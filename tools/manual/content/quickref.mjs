@@ -49,7 +49,7 @@ const card = () => {
   <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>Running</b> / <b>Paused</b>', 'Live simulation on or paused. ' + k('Space') + '.'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red or amber badge', 'Errors or warnings: ' + k('Alt+4')]])}
   <h4>Voltage colours</h4><p>Default: positive green, negative red, zero grey, current dots yellow. ${k('Ctrl+Shift+K')} switches to orange and blue.</p>
   <h4>Which result to trust</h4><p>Live shows. Simulate (${k('F5')}) measures, with vendor models in ngspice or PSpice for TI.</p></div>
-  <div><h4>Codes you will meet</h4>${tbl(['Code', 'Fix'], CARD_CODES.map(c => [`<code>${c}</code>`, FIX1[c] ?? '']))}
+  <div><h4>Codes you meet most</h4>${tbl(['Code', 'Fix'], CARD_CODES.map(c => [`<code>${c}</code>`, FIX1[c] ?? '']))}
   <h4>When stuck</h4><p>${ref('trouble')}. ${ref('diagnostics')}. ${ref('tasks', 'Task index')}.</p></div>
 </div></div>`;
 };
@@ -131,7 +131,7 @@ const G = [
   ['Live engine', 'The solver behind the live simulation: Live MNA · WASM, or · JS as a fallback.', 'live'],
   ['Live simulation', 'The simulation that runs all the time while you draw, colouring wires and moving dots.', 'live'],
   ['Margins strip', 'The line above an AC result with the −3 dB points, crossovers and phase and gain margins.', 'analyses#AC sweep'],
-  ['max step', 'The largest timestep a Simulate run may take. The Transient tab calls it Maximum timestep.', 'analyses#Transient'],
+  ['max step', 'The largest timestep a Simulate run can take. The Transient tab calls it Maximum timestep.', 'analyses#Transient'],
   ['MCP', 'Model Context Protocol: how AI agents connect to BetterSPICE through bspice mcp.', 'agents'],
   ['MNA', 'Modified nodal analysis: the method both engines use to write the circuit equations.', 'live'],
   ['Model', 'The description of how a part behaves that an engine simulates.', 'models'],

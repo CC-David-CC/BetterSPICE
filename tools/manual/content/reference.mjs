@@ -1,11 +1,11 @@
 // Part V and VI reference chapters: file formats, AI agents, the command line, diagnostics, environment variables.
-import { tbl, k, note, bullets, steps, example, fields, code, ref, esc, fig } from '../lib.mjs';
+import { tbl, k, note, bullets, steps, example, fields, code, ref, esc, fig, m } from '../lib.mjs';
 
 // ------------------------------------------------------------------ files and formats
 export const files = () => `
 <p>BetterSPICE keeps everything in plain JSON text files that you can read, diff and keep in version control. All three formats are UTF-8. A file saved by Notepad with a byte-order mark opens normally. UTF-16, binary files and files over 64 MB are refused with a message that says so. Keys BetterSPICE does not know are kept when a file is saved, so other tools can store their own data.</p>
 ${tbl(['Extension', 'What it is', 'Opened by'], [
-  ['<code>.bsc</code>', 'A circuit', 'Double-click, File, Open, the command line, AI agents'],
+  ['<code>.bsc</code>', 'A circuit', 'Double-click, ' + m('File', 'Open') + ', the command line, AI agents'],
   ['<code>.bspart</code>', 'A part: identity, datasheet values, pins, optional symbol and SPICE model', 'Double-click (adds to My parts), the Part Wizard, <code>bspice parts</code>'],
   ['<code>.bssym</code>', 'A schematic symbol', 'Double-click (adds to My parts), the symbol editor'],
   ['<code>.cir</code>', 'An ngspice netlist, written by Export SPICE netlist', '<code>bspice ngspice</code>, ngspice'],
@@ -41,7 +41,7 @@ ${tbl(['sim key', 'Meaning'], [
   ['<code>simulate</code>', '{stop, maxStep, method, uic, options}: the Transient setup, also used by <code>bspice tran</code>. <code>method</code> is trap, gear or be. <code>uic: true</code> always starts from 0 V. <code>options</code> is a string of ngspice <i>name=value</i> options (' + ref('accurate#Settings saved in the circuit') + ').'],
   ['<code>ac</code>', '{source, fStart, fStop, ppd, out}: the AC setup.'],
 ])}
-<p>A part is <code>{id, type, variant, pins, p}</code>: the designator, the device type, the symbol variant, its pin points in the order the device lists them, and its parameters in SI units. A part may also have <code>sliders</code> (the inspector slider ranges), <code>symbol</code> and <code>symPins</code> for a custom symbol. Model references live in <code>p</code>: <code>model</code>, <code>lib</code>, <code>libSource</code>, <code>modelId</code>, <code>modelLine</code>, <code>pinmap</code>.</p>
+<p>A part is <code>{id, type, variant, pins, p}</code>: the designator, the device type, the symbol variant, its pin points in the order the device lists them, and its parameters in SI units. A part can also have <code>sliders</code> (the inspector slider ranges), <code>symbol</code> and <code>symPins</code> for a custom symbol. Model references live in <code>p</code>: <code>model</code>, <code>lib</code>, <code>libSource</code>, <code>modelId</code>, <code>modelLine</code>, <code>pinmap</code>.</p>
 ${code(`{
   "bsc": 1,
   "name": "RC step",
@@ -81,7 +81,7 @@ ${code(`"vdo": { "typ": 0.25, "max": 0.4, "unit": "V",
          "source": { "page": 4, "table": "Electrical Characteristics", "row": "Dropout Voltage" } }`)}
 <p>Rules: units are SI base units (store 0.25 V, never 250 mV), min ≤ typ ≤ max, every value inside its field\'s sanity range, pin numbers unique, every simulation pin on a package pin. A bare number is shorthand for a typical value. The live model uses the typical value, or the middle of min and max. <code>bspice parts validate</code> checks a file and names every problem, for example <i>"electrical.vout: min 3.4 V is greater than typ 3.3 V, expected min ≤ typ ≤ max"</i>. A template\'s TODO placeholders give <code>E_PART_TODO</code> until they are filled.</p>
 <h3>Symbol files (.bssym)</h3>
-<p>Symbols are outlines on the 20 px grid, with the origin near the body centre and y pointing down. Pin connection points are whole grid units, drawings may use tenths.</p>
+<p>Symbols are outlines on the 20 px grid, with the origin near the body centre and y pointing down. Pin connection points are whole grid units, drawings can use tenths.</p>
 ${tbl(['Key', 'Meaning'], [
   ['<code>bssym</code>', '1, in standalone files.'], ['<code>id</code>', 'Lower-case letters, digits, dots, dashes and underscores. Parts refer to it by id.'],
   ['<code>name</code>, <code>description</code>, <code>title</code>, <code>titleAt</code>', 'Library text, and the bold title in the body.'], ['<code>body</code>', '[x0, y0, x1, y1]: the body box.'],

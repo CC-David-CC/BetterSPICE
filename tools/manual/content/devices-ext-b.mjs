@@ -1,6 +1,6 @@
 // Device reference, extended library part B: light and field sensors, LED assemblies and lamps, power ICs,
 // protection parts, and the transmission line chapter.
-import { fig, pair, tbl, k, note, bullets, example, params, fields, esc, ref, code } from '../lib.mjs';
+import { fig, pair, tbl, k, note, bullets, example, params, fields, esc, ref, code, m } from '../lib.mjs';
 import { facts } from './devices-ext-a.mjs';
 
 const D = 'Default, inspector, part file';
@@ -112,7 +112,7 @@ ${tbl(['Part', 'Type', 'Pins', 'Cross sections'], [
   ['Transmission line', '<code>tline</code> (T)', 'A+, A-, B+, B-. A- and B- are the reference (return) conductor of each end.', 'ideal (Z0, delay), microstrip, stripline, cpwg (coplanar waveguide with ground), wire (over ground), pair, coax, twisted'],
   ['Differential pair', '<code>tline_diff</code> (T)', 'A1, A2, B1, B2, refA, refB', 'microstrip, stripline, twisted (over ground), wires (parallel, over ground), ideal (Zodd, Zeven)'],
 ])}
-<p>Place them from the library's Transmission lines family or Place, Transmission line. The cross section picker in the inspector changes the geometry. Changing it resets the geometry fields to that section's defaults but keeps the length, the loss fit frequency, the sections and the reference tie.</p>
+<p>Place them from the library's Transmission lines family or ${m('Place', 'Transmission line')}. The cross section picker in the inspector changes the geometry. Changing it resets the geometry fields to that section's defaults but keeps the length, the loss fit frequency, the sections and the reference tie.</p>
 <h3>The geometry fields</h3>
 ${params([
   ['Length', 'len', 'm', 'ideal 1, PCB 0.1 (cpwg 0.05), cables 1', '> 0', D, 'Every section.'],

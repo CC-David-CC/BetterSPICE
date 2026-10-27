@@ -34,7 +34,7 @@ T('howto-draw', 'Name nets and use ground and power flags', ['net label', 'node 
     'For a supply, press ' + k('Shift+G') + ' (power flag), click the wire and type <code>VCC</code>. Every flag and label named VCC is one net.',
     'Press ' + k('G') + ' for ground: the 0 V reference, net <code>0</code>. Every circuit needs one.',
   ],
-  result: 'Hovering a wire shows its name and voltage. Probes on it are named after it, like <code>V OUT</code>.',
+  result: 'Holding the pointer over a wire shows its name and voltage. Probes on it are named after it, like <code>V OUT</code>.',
   ifNot: [['<i>"Type a name or press Esc."</i>', 'An empty name is refused. Type one, or press ' + k('Esc') + '.'], ['Two labels with the same name did not join', 'Net labels join only on the same sheet. Use a global label (' + k('Shift+N') + ') across sheets.']],
   seeAlso: `${ref('drawing#Labels, flags and ground')}, ${ref('concepts#Nets and ground')}.`,
 }),

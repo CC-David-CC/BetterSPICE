@@ -18,7 +18,7 @@ export const DIAG = [
   ['Parameters and models', [
     ['E_PARAM', 'R1 parameter r = 0 is out of range, allowed > 0. Or: is not a number. Also wrong PWL points, unknown power block kinds, bad filter coefficients, LUT tables, state machines, wire sizes, unknown variants, min-max order, unknown logic families.', 'Set the value inside the range given in the message.'],
     ['W_NO_MODEL', 'X3 has no model: assign one. Or: U2 has no functional model, it only loads its supply pins.', 'Double-click the part and choose a model.'],
-    ['E_MODEL (Simulate only)', 'X3 (vendor model …) is accurate-only: it runs in Simulate, the live view leaves its pins open. A warning.', 'Press Simulate, or give it a behavioural equivalent.'],
+    ['E_MODEL (Simulate only)', 'X3 (vendor model …) is accurate-only: it runs in Simulate, and the live simulation leaves its pins open. A warning.', 'Press Simulate, or give it a behavioural equivalent.'],
     ['W_SYMBOL_ONLY', 'A part the engine has no model for is left unconnected and the rest runs.', 'Replace it with a simulated part, or keep it for the drawing.'],
     ['E_PARSE', 'The circuit file is not valid .bsc JSON at line L, column C.', 'Fix the JSON there.'],
     ['E_MODEL (sheets)', 'A sheet refers to a file that is not loaded, cannot be read, or nests more than 16 levels.', 'Put the file next to the parent, or remove the recursion.'],
@@ -180,7 +180,7 @@ ${bullets([
 ])}
 <p>Click a row or a marker to ring the parts, select the first one and zoom to it. With no problems the tab says <i>"No problems. The circuit passed every pre-solve check."</i> Diagnostics from a failed analysis clear when a later run succeeds.</p>
 ${example('Find a floating net', ['Place a DC source, a resistor and a capacitor in series to ground, and a second capacitor from the middle to ground.', 'Look at the status bar.'], 'The badge turns red with <code>E_FLOATING_NET</code>. Click it: the net and both capacitors are ringed, and the fix says to add a resistor to ground or connect the net.')}
-<h3>The codes you will meet most</h3>
+<h3>The codes you meet most</h3>
 ${tbl(['Code', 'What it means', 'What to do'], COMMON.map(c => { const d = FLAT.find(x => x.c === c); return [`<code>${c}</code>`, d.msg, d.fix]; }), 'diag')}
 <h3>Rejected edits</h3>
 <p>An edit that would break the circuit, for example a value that is not a number, is refused. It raises <code>E_OP</code> and a message <i>"Edit rejected (user): …"</i>. A file that cannot be opened or saved raises <code>E_FILE</code> with the reason.</p>

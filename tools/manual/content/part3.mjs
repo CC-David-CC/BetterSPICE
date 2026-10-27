@@ -1,5 +1,5 @@
 // Part III: simulating (live, probes and scopes, dock tabs, Simulate, analyses, the Analysis view, diagnostics)
-import { fig, pair, tbl, k, note, tip, caution, steps, bullets, example, fields, ref, code, callout, pins, pin } from '../lib.mjs';
+import { fig, pair, tbl, k, note, tip, caution, steps, bullets, example, fields, ref, code, callout, pins, pin, m } from '../lib.mjs';
 
 // ------------------------------------------------------------------ live
 const live = () => `
@@ -39,7 +39,7 @@ ${bullets([
 ${tbl(['Control', 'Key', 'What it does'], [
   ['Current slider', 'toolbar', 'Dot speed from 0.01x to 100x. It snaps to 1x in the middle. Double-click for 1x.'],
   ['Faster / slower', k(']') + ' / ' + k('['), 'x1.5 or /1.5 per press, beyond the slider\'s range if needed.'],
-  ['Fit', k('Shift+]') + ' or <b>Fit</b>', 'Sets the speed so the largest current in the selection, or in the whole circuit, moves about 150 pixels per second. Pick a part first to study its current.'],
+  ['Fit', k('Shift+]') + ' or <b>Fit</b>', 'Sets the speed so the largest current in the selection, or in the whole circuit, moves about 150 pixels per second. Select a part first to study its current.'],
   ['Reset', 'View menu', 'Back to 1x.'],
 ])}
 <p>If Windows is set to reduce motion, the wires show fixed arrows for the current direction instead of moving dots.</p>
@@ -74,7 +74,7 @@ ${bullets([
   'The scope keeps the most recent 6 seconds of real time. At a timebase of 10 ms/s that is 60 ms of circuit time. The axis shows the time since the run started: it starts at 0 when you press Restart, and the right end shows the time of the newest sample in brighter text.',
   'The header of each scope shows its name, a chip per trace with its colour and latest value, and buttons for the probe tool, pop out and remove.',
   'Click a trace chip to hide or show it. Drag a chip onto another scope to move the trace there.',
-  'Hover the plot to read every trace at that instant. Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
+  'Hold the pointer over the plot to read every trace at that instant. Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
   'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Link time axes</b> (the chain button, on by default), <b>Clear</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>.',
   'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
 ])}
@@ -155,11 +155,11 @@ ${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a bin
 <h3>Console</h3>
 <p>The Console tab shows the lines that programmable control blocks print with <code>log()</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines. ${ref('ctrl')} describes the scripting.</p>
 <h3>Activity</h3>
-<p>The Activity tab (${k('Alt+5')}) lists every edit and run, by you or by an AI agent: the time, the author (<b>you</b>, or the agent's name in violet), what happened and the parts. It includes undo and redo, opening, importing and exporting, runs such as <i>"Ran transient in 42 ms"</i>, reloads from disk and take-overs. Click a row to highlight its parts and zoom to them. It keeps the last 2000 entries. Tools, <b>Clear activity log</b> (${k('Ctrl+Alt+L')}) empties it.</p>
+<p>The Activity tab (${k('Alt+5')}) lists every edit and run, by you or by an AI agent: the time, the author (<b>you</b>, or the agent's name in violet), what happened and the parts. It includes undo and redo, opening, importing and exporting, runs such as <i>"Ran transient in 42 ms"</i>, reloads from disk and take-overs. Click a row to highlight its parts and zoom to them. It keeps the last 2000 entries. ${m('Tools', 'Clear activity log')} (${k('Ctrl+Alt+L')}) empties it.</p>
 
 `;
 
-// ------------------------------------------------------------------ Simulate and the accurate engines
+// ------------------------------------------------------------------ Simulate and its engines
 const accurate = () => `
 <p class="lead">Simulate runs a transient from t = 0 to the stop time in the toolbar and plots your probes in the Analysis view. BetterSPICE picks the engine, so you never choose one.</p>
 <h3>Running Simulate</h3>
@@ -210,7 +210,7 @@ ${tip('Large vendor models.', 'A transient with many vendor subcircuits, for exa
 <p>About 18 000 models in the catalogue are encrypted by Cadence, mostly Texas Instruments parts. ngspice cannot read them, but PSpice for TI can. When the circuit contains one and PSpice for TI is installed, Simulate runs the whole circuit in PSpice, hidden, and reads the result back.</p>
 ${tbl(['Limit', 'Why', 'What to do'], [
   ['One run at a time', 'PSpice for TI runs one simulation per Windows session.', 'Wait for a run to finish, or close your own PSpice window, before pressing Simulate.'],
-  ['At most four probed signals', 'The free PSpice for TI keeps at most four traces.', 'Probe the four signals you need. The run repeats with the ones you pick. The full Cadence PSpice has no such limit (point <code>BSPICE_PSPICE</code> to it).'],
+  ['At most four probed signals', 'The free PSpice for TI keeps at most four traces.', 'Probe the four signals you need. The run repeats with the ones you choose. The full Cadence PSpice has no such limit (point <code>BSPICE_PSPICE</code> to it).'],
   ['Desktop only', 'PSpice is a Windows program.', 'Use the desktop app.'],
   ['Approximate live simulation', 'The live simulation uses parameters fitted in PSpice.', 'Use Simulate for numbers you rely on.'],
 ])}
@@ -249,9 +249,9 @@ ${fig('setup-tran', 'Setup, Transient tab.')}
 ${fields([
   ['Stop time', 'seconds, above 0', '200m', 'How long the simulated capture is. Also the <b>Simulate for</b> field in the toolbar.'],
   ['Start saving at', 'seconds, 0 or more', '0', 'Results before this time are computed but not kept, to skip the start-up.'],
-  ['Maximum timestep', 'seconds, above 0', '1u', 'The solver never takes a longer step. Smaller is more accurate and slower. Also the <b>max step</b> field in the toolbar.'],
-  ['Integration method', 'trap, gear, be', 'trap', 'Trapezoidal is accurate. Gear damps ringing in stiff circuits. Backward Euler is the most robust. Used by ngspice runs. The native engine uses trapezoidal with backward-Euler restarts and says so under the plot.'],
-  ['Start from initial conditions', 'no, yes', 'no', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The native engine starts from <code>ic</code> values when the circuit sets them. A circuit can set this, the method and ngspice options itself (' + ref('accurate#Settings saved in the circuit') + ').'],
+  ['Maximum timestep', 'seconds, above 0', '1u', 'The solver never takes a longer step. Smaller is more precise and slower. Also the <b>max step</b> field in the toolbar.'],
+  ['Integration method', 'trap, gear, be', 'trap', 'Trapezoidal keeps the most detail. Gear damps ringing in stiff circuits. Backward Euler is the most robust. Used by ngspice runs. The BetterSPICE engine uses trapezoidal with backward-Euler restarts and says so under the plot.'],
+  ['Start from initial conditions', 'no, yes', 'no', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The BetterSPICE engine starts from <code>ic</code> values when the circuit sets them. A circuit can set this, the method and ngspice options itself (' + ref('accurate#Settings saved in the circuit') + ').'],
 ])}
 ${example('A buck converter start-up', ['Open <b>Switching converters</b>, a synchronous buck.', 'Press ' + k('Shift+F5') + '. Set Stop time <code>2m</code> and Maximum timestep <code>50n</code>. Press Enter.'], 'The output rises to its set voltage with the soft start, and the inductor current shows the ripple. Zoom into the end to read the steady ripple.')}
 <h3>AC sweep</h3>
@@ -283,13 +283,13 @@ ${fields([
   ['Gmin stepping', 'auto, off', 'auto', 'If the first attempt fails, adds tiny conductances to ground and removes them step by step.'],
   ['Source stepping', 'auto, off', 'auto', 'If gmin stepping fails too, ramps the sources up from zero.'],
 ])}
-<p>Off only applies to ngspice runs. The native engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for native runs, <code>P(part)</code>. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. Export CSV writes Quantity, Value and Unit.</p>
+<p>Off only applies to ngspice runs. The BetterSPICE engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for runs in the BetterSPICE engine, <code>P(part)</code>. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. Export CSV writes Quantity, Value and Unit.</p>
 ${fig('analysis-op', 'Operating point table.')}
 <h3>Parameter step</h3>
 ${fig('setup-step', 'Setup, Parameter step tab.')}
 <p><i>Repeats the chosen analysis once per parameter value and overlays the results.</i></p>
 ${fields([
-  ['Parameter', '<code>part.key</code>', 'the first resistor, <code>R1.r</code>', 'The value to step, written as the designator, a point and the parameter key: <code>R1.r</code>, <code>C1.c</code>, <code>V1.v</code>. The keys are in the parameter tables of ' + ref('dev-passive') + ' to ' + ref('dev-iface') + '.'],
+  ['Parameter', '<code>part.key</code>', 'the first resistor, <code>R1.r</code>', 'The value to step, written as the designator, a point and the parameter key: <code>R1.r</code>, <code>C1.c</code>, <code>V1.v</code>. The keys are in the parameter tables of the device chapters, from ' + ref('dev-passive') + ' on.'],
   ['Values', 'a comma list, at most 12', '100, 220, 470, 1k, 2.2k', 'The values to run. For parameters other than resistance the default is half, the same and double the present value.'],
   ['Analysis to repeat', 'tran, ac, dc', 'tran', 'Which analysis, with the setup of its own tab.'],
   ['Probe to plot', 'a probe label, optional', 'every probe', 'Only this probe, for example <code>V out</code>.'],
@@ -335,12 +335,12 @@ ${tbl(['Tool', 'What it does'], [
 ])}
 <h3>Working with the plot</h3>
 ${tbl(['Action', 'How'], [
-  ['Read values', 'Hover. A line follows the mouse and a box lists every trace at that point, up to 16.'],
+  ['Read values', 'Hold the pointer over the plot. A line follows the pointer and a box lists every trace at that point, up to 16.'],
   ['Zoom', 'Drag a box. A box taller than 12 px also zooms that pane vertically. The wheel zooms in time around the mouse. The axis labels gain digits as you zoom in, down to the nanosecond, so neighbouring ticks never read the same.'],
   ['Go to a time', 'The <b>Go to</b> bar below a transient plot: type a time such as <code>65.5m</code> and press Enter, or drag the slider through the run (zoomed in, it moves at the scale of the plot). An orange playhead marks the time with a box of the value of every trace there. When you are zoomed in, the view centres on it and keeps the zoom. Drag the playhead line to move it, and click × to remove it.'],
   ['Pan', 'Ctrl-drag, Shift-drag, right-drag or middle-drag.'],
   ['Reset', 'Double-click.'],
-  ['Find a trace on the schematic', 'Hover its name in the legend. The net or part lights up on the canvas.'],
+  ['Find a trace on the schematic', 'Hold the pointer over its name in the legend. The net or part lights up on the canvas.'],
   ['Add a trace', 'In Split view, click a net for its voltage or a two-pin part for its current. If the last run kept only the probes, it reruns with the new trace and says so.'],
 ])}
 ${fig('split-crossprobe', 'Split view: a trace added by clicking a net on the schematic.')}

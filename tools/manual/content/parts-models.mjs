@@ -1,7 +1,7 @@
 // Part IV (second half): the model dialog, the Part Wizard, the symbol editor and My parts, and the template reference
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { root, fig, pair, tbl, k, note, steps, bullets, example, fields, ref, code, esc, prose } from '../lib.mjs';
+import { root, fig, pair, tbl, k, note, steps, bullets, example, fields, ref, code, esc, prose, m } from '../lib.mjs';
 
 const TDIR = path.join(root, 'parts', 'templates');
 const TINDEX = JSON.parse(readFileSync(path.join(TDIR, 'index.json'), 'utf8'));
@@ -19,14 +19,14 @@ ${bullets([
   'The list puts BetterSPICE part files first, then working vendor models, then encrypted ones. The present model is marked <b>· current</b>.',
   'Click a row to see it on the right. Double-click to assign it and close.',
 ])}
-${fig('model-preview', 'A vendor op-amp selected in the Library tab: maker, format, status, pins and the live view line.')}
+${fig('model-preview', 'A vendor op-amp selected in the Library tab: maker, format, status, pins and the Live view line.')}
 <p>The preview on the right shows the model name and description, the manufacturer, the format, the status, the pins of a subcircuit, the file, and for part files the electrical, noise and thermal values and the package. The <b>Live view</b> line says how the live engine will treat it:</p>
 ${tbl(['Live view line', 'Meaning'], [
   ['Vendor model card, exact', 'A discrete model. The live engine uses the same equations as ngspice.'],
   ['Fitted from the vendor model', 'A subcircuit whose live parameters were measured by running the vendor model.'],
   ['Live view: fitted from PSpice (approximate)', 'A Cadence-encrypted model, measured in PSpice. Simulate runs the vendor model in PSpice.'],
-  ['No fit: left out of the live view', 'Simulate only. The live view treats the part as open.'],
-  ['No mapping: generic values in the live view', 'The live view uses typical values. Simulate uses the vendor card.'],
+  ['No fit: left out of the live simulation', 'Simulate only. The live simulation treats the part as open.'],
+  ['No mapping: generic values in the live simulation', 'The live simulation uses typical values. Simulate uses the vendor card.'],
 ])}
 <p><b>Assign</b> is one undo step. It sets the model, changes the symbol variant if the model needs other pins, sets the live parameters and the pin map, and stores the file reference that Simulate loads. A message confirms it, with a warning when something needs attention:</p>
 ${bullets(['<i>"its N pins (…) do not match this op-amp: Simulate may wire it wrongly. Place it from the library to get its own pins."</i>', '<i>"encrypted: Simulate cannot run it"</i>, for models no engine can read.', 'For a model with a working stand-in, the stand-in is assigned and the message says so.'])}
@@ -54,7 +54,7 @@ ${example('Model a MOSFET from its datasheet', ['Place an N-channel MOSFET (' + 
 ${fig('model-advanced', 'Advanced: every parameter of the part.')}
 <p>A table of every parameter of the part: <b>Parameter</b>, <b>Key</b>, <b>Value</b> and <b>Range</b>. It includes the ones the inspector does not show. Numbers take SI prefixes, choices are lists and text is a text box. Each edit is a normal undo step. The key is what a parameter step uses (<code>Q1.bf</code>) and what an AI agent sets.</p>
 <h3>How models run</h3>
-${tbl(['Model type', 'Live view', 'Simulate'], [
+${tbl(['Model type', 'Live simulation', 'Simulate'], [
   ['Built-in parts', 'Exact device equations', 'The same engine with an adaptive timestep'],
   ['Discrete vendor models (.model D, NPN, PNP, NMOS, PMOS, NJF, PJF)', 'ngspice\'s equations for that model, in the live engine', 'The same, or ngspice when the circuit also has subcircuits'],
   ['Vendor subcircuits (.subckt: op-amps, regulators, current-sense amplifiers, references)', 'A fitted behavioural model where one exists, typical values otherwise', 'The vendor\'s subcircuit in ngspice (desktop)'],
@@ -65,7 +65,7 @@ ${tbl(['Model type', 'Live view', 'Simulate'], [
 
 // ------------------------------------------------------------------ the Part Wizard
 export const wizard = () => `
-<p>Tools, <b>Part Wizard</b> (${k('Ctrl+Shift+N')}), or <b>New part…</b> in My parts, turns a datasheet into a BetterSPICE part file (<code>.bspart</code>) in seven steps. Every value takes a minimum, typical and maximum, with the datasheet page it came from. The file holds the part number, the values, the pins and package, an optional custom symbol and an optional reference to the vendor's SPICE model. ${ref('files#Part files (.bspart)')} describes the file.</p>
+<p>${m('Tools', 'Part Wizard…')} (${k('Ctrl+Shift+N')}), or <b>New part…</b> in My parts, turns a datasheet into a BetterSPICE part file (<code>.bspart</code>) in seven steps. Every value takes a minimum, typical and maximum, with the datasheet page it came from. The file holds the part number, the values, the pins and package, an optional custom symbol and an optional reference to the vendor's SPICE model. ${ref('files#Part files (.bspart)')} describes the file.</p>
 <p>Progress is saved as you type. Close the wizard and open it again, and it continues where you left it. The right side always shows the file as it is being written and a <b>Checks</b> card. Fields marked * are required for simulation. Everything else improves accuracy.</p>
 ${tbl(['Button', 'What it does'], [
   ['The step bar', 'Click any step once a template is chosen. Finished steps show a tick.'],
@@ -75,7 +75,7 @@ ${tbl(['Button', 'What it does'], [
 ])}
 <h3>Step 1: Part type</h3>
 ${fig('wizard-0', 'Step 1, Part type.')}
-<p>Pick a template. Search by name, kind or device, or browse the templates grouped by library family. Each tile shows the symbol, the name, the number of fields, how many are required and the device type. Choosing one fills the pin table with the pins the simulation needs. There are ${TEMPLATES.length} templates. ${ref('templates')} lists every one with its fields.</p>
+<p>Choose a template. Search by name, kind or device, or browse the templates grouped by library family. Each tile shows the symbol, the name, the number of fields, how many are required and the device type. Choosing one fills the pin table with the pins the simulation needs. There are ${TEMPLATES.length} templates. ${ref('templates')} lists every one with its fields.</p>
 <h3>Step 2: Identity</h3>
 ${fig('wizard-1', 'Step 2, Identity.')}
 ${fields([
@@ -114,7 +114,7 @@ ${tbl(['Button', 'What it does'], [
   ['Copy JSON', 'Copies the file text to the clipboard.'],
   ['Start over', 'Press twice. Clears every field and the saved progress.'],
 ])}
-<p>A part with failing checks can be saved as a draft. It will not validate until the checks pass.</p>
+<p>A part with failing checks can be saved as a draft. It does not validate until the checks pass.</p>
 <h3>The checks</h3>
 ${tbl(['Kind', 'Check'], [
   ['Error', 'Part number missing. A required field empty. A value that is not a number. Min, typ and max not in order. A pin number used twice. A simulation pin with no package pin.'],
@@ -130,7 +130,7 @@ ${example('An LDO part from a datasheet', ['Press ' + k('Ctrl+Shift+N') + ' and 
 
 // ------------------------------------------------------------------ symbol editor and My parts
 export const symbols = () => `
-<p>Tools, <b>Symbol editor</b> (${k('Ctrl+Alt+B')}) draws a schematic symbol: pins, lines, rectangles, circles, arcs, polylines and text. It also opens from <b>New symbol…</b> and <b>Edit symbol</b> in My parts and from <b>Edit symbol…</b> in the Part Wizard. While it is open every other shortcut is off except Esc.</p>
+<p>${m('Tools', 'Symbol editor…')} (${k('Ctrl+Alt+B')}) draws a schematic symbol: pins, lines, rectangles, circles, arcs, polylines and text. It also opens from <b>New symbol…</b> and <b>Edit symbol</b> in My parts and from <b>Edit symbol…</b> in the Part Wizard. While it is open every other shortcut is off except Esc.</p>
 ${fig('symbol-editor', 'The symbol editor with the IC-box generator.')}
 <h3>What Save does</h3>
 ${tbl(['Opened from', 'Title', 'Main button', 'Result'], [

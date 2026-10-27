@@ -1,5 +1,5 @@
 // Part II: drawing circuits (placing and wiring, sheets and buses, the library, the inspector)
-import { fig, pair, tbl, k, note, caution, steps, bullets, example, fields, params, ref, term, code } from '../lib.mjs';
+import { fig, pair, tbl, k, note, caution, steps, bullets, example, fields, params, ref, term, code, m } from '../lib.mjs';
 
 // ------------------------------------------------------------------ drawing
 const drawing = () => `
@@ -25,7 +25,7 @@ ${tbl(['Key', 'Part', 'Key', 'Part'], [
   [k('Alt+T'), 'Transformers', k('Shift+O'), 'Optocouplers'],
   [k('Z') + ' / ' + k('Shift+Z'), 'Analog / Hall sensor', k('Alt+M'), 'DC motors and fans'],
 ])}
-<p>The keys in the last four rows come from the library's families and are only registered when the key is free and the part exists, so Help, Keyboard shortcuts shows the exact set in your version.</p>
+<p>The keys in the last four rows come from the library's families and are only registered when the key is free and the part exists, so ${m('Help', 'Keyboard shortcuts')} shows the exact set in your version.</p>
 <h3>Wires</h3>
 ${bullets([
   '<b>Drag from a pin.</b> Move over a pin or a wire end until the cursor becomes a crosshair, press and drag to another pin, and release.',
@@ -74,7 +74,7 @@ ${tbl(['On', 'Entries'], [
   ['A wire, label or flag', '<b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
   ['Anywhere with a tool active', 'Cancels the wire in progress, otherwise returns to the Select tool.'],
 ])}
-<h3>Hover readings</h3>
+<h3>Readings under the pointer</h3>
 <p>Hold the mouse over anything while the circuit runs.</p>
 ${tbl(['Over', 'Shows'], [
   ['A part', 'Its designator, type and value, and its voltage, current and power. Parts with 3 to 10 pins also list each pin\'s voltage and current. Controllers show their duty cycle.'],
@@ -193,7 +193,7 @@ ${tbl(['Section', 'What it shows'], [
 <p>Every number field in BetterSPICE uses one parser.</p>
 ${tbl(['You type', 'Value', 'Rule'], [
   ['<code>4700</code>, <code>4.7e3</code>', '4700', 'Plain numbers and exponents.'],
-  ['<code>4.7k</code>, <code>4k7</code>', '4700', 'An SI prefix, which may stand in for the decimal point.'],
+  ['<code>4.7k</code>, <code>4k7</code>', '4700', 'An SI prefix, which can stand in for the decimal point.'],
   ['<code>2u2</code>, <code>2.2u</code>, <code>2.2µ</code>', '2.2 x 10<sup>-6</sup>', 'u, U, µ and μ all mean micro.'],
   ['<code>1R5</code>', '1.5', 'R as the decimal point.'],
   ['<code>10m</code>', '0.01', 'm is milli.'],
@@ -226,7 +226,7 @@ ${tbl(['Source', 'When', 'Example'], [
   ['Imported board', 'A part read from KiCad or EasyEDA keeps the value printed on the schematic, and the catalogue model of the same name where one is found.', '10k on the KiCad symbol becomes r = 10 kΩ.'],
   ['You', 'Typed in the inspector, in place on the canvas, with a slider, in the Advanced tab, or by an AI agent.', ''],
 ])}
-<p>${ref('dev-passive')} to ${ref('dev-iface')} list every parameter of every device with its default, unit, range and source.</p>
+<p>The device chapters of Part VI, from ${ref('dev-passive')} on, list every parameter of every device with its default, unit, range and source.</p>
 <h3>All parameters</h3>
 <p><b>All N parameters</b> opens the Advanced tab of the model dialog with every parameter of the part in a table: Parameter, Key, Value and Range. Numbers, choices and text can all be edited there, and every edit is a normal undo step. ${ref('models#Advanced tab')} describes it.</p>
 <h3>Measurements</h3>

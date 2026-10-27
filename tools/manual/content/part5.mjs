@@ -6,12 +6,12 @@ import { EXAMPLES, N } from './part1.mjs';
 
 // ------------------------------------------------------------------ import
 export const importCh = () => `
-<p>File, <b>Import KiCad / EasyEDA Pro…</b> (${k('Ctrl+I')}), or Import in the toolbar, reads a schematic from another tool and opens it as a new circuit in its own tab.</p>
+<p>${m('File', 'Import KiCad / EasyEDA Pro…')} (${k('Ctrl+I')}), or Import in the toolbar, reads a schematic from another tool and opens it as a new circuit in its own tab.</p>
 ${tbl(['Tool', 'Files'], [
   ['KiCad 6 to 10', '<code>.kicad_sch</code>, <code>.kicad_pro</code>, or a <code>.zip</code> of the project'],
   ['EasyEDA Pro', '<code>.epro</code>, <code>.epro2</code>, or a local <code>.eprj</code>'],
 ])}
-${caution('Hierarchical KiCad designs.', 'Pick the project <code>.zip</code>. A <code>.kicad_sch</code> or <code>.kicad_pro</code> picked on its own cannot bring its sub-sheet files with it. LTspice schematics (<code>.asc</code>) cannot be imported. LTspice models can, through the library.')}
+${caution('Hierarchical KiCad designs.', 'Choose the project <code>.zip</code>. A <code>.kicad_sch</code> or <code>.kicad_pro</code> chosen on its own cannot bring its sub-sheet files with it. LTspice schematics (<code>.asc</code>) cannot be imported. LTspice models can, through the library.')}
 <h3>What the importer does</h3>
 ${steps([
   'Reads every symbol, wire, label, power flag, junction and sheet.',
@@ -19,7 +19,7 @@ ${steps([
   'Maps the symbol\'s pins to the device\'s pins and checks that every net still has the same pins as in the source.',
   'Keeps parts it cannot match as boxes with their pins, so the drawing is complete.',
   'Adds a DC source for each supply rail named like a voltage (for example <code>+3V3</code>) that nothing drives, so the board can run.',
-  'Where a part names a vendor model in the project, keeps it for Simulate and fits the live view from the catalogue model of the same name.',
+  'Where a part names a vendor model in the project, keeps it for Simulate and fits the live model from the catalogue model of the same name.',
 ])}
 <h3>The Import report</h3>
 ${fig('import-report', 'The Import report after a KiCad import.')}
@@ -36,7 +36,7 @@ ${tbl(['Item', 'Meaning'], [
   ['Skipped, Added supplies, Sheets', 'What was left out, which sources were added, and the sheet structure.'],
 ])}
 ${note('Boards without supplies or models.', 'An imported board draws completely, but ICs without a model leave their nets undetermined, and a board with no source runs at 0 V. A circuit with no source raises <code>W_NO_SOURCE</code> and the message <i>"No supply in the imported circuit: add a DC source."</i> Assign models to the ICs that matter and add a source.')}
-${example('Import a KiCad project', ['Zip the KiCad project folder.', 'Press ' + k('Ctrl+I') + ' and pick the zip.', 'Read the Not recognised section. Assign a model to each IC that matters (' + k('Ctrl+M') + ').', 'Add a DC source if the report did not add one, and press Space.'], 'The board runs. Hover any net to read its voltage, and probe the rails to check them.')}
+${example('Import a KiCad project', ['Zip the KiCad project folder.', 'Press ' + k('Ctrl+I') + ' and choose the zip.', 'Read the Not recognised section. Assign a model to each IC that matters (' + k('Ctrl+M') + ').', 'Add a DC source if the report did not add one, and press Space.'], 'The board runs. Hover any net to read its voltage, and probe the rails to check them.')}
 <p>Command line: <code>bspice import board.kicad_sch --out board.bsc --report report.json</code>, with <code>--flat</code> for one flat sheet and <code>--no-supplies</code> to add no sources (${ref('cli')}).</p>
 `;
 
@@ -44,7 +44,7 @@ ${example('Import a KiCad project', ['Zip the KiCad project folder.', 'Press ' +
 export const exportCh = () => `
 <h3>Export image</h3>
 ${fig('export-image', 'Export image: format, colours, background and what to include.')}
-<p>File, <b>Export image (SVG / PNG)…</b> (${k('Ctrl+Shift+P')}) saves a picture of the whole open sheet with a small margin, without the grid or the selection. The preview updates as you change the options.</p>
+<p>${m('File', 'Export image (SVG / PNG)…')} (${k('Ctrl+Shift+P')}) saves a picture of the whole open sheet with a small margin, without the grid or the selection. The preview updates as you change the options.</p>
 ${fields([
   ['Format', 'SVG, PNG', 'SVG', 'SVG stays sharp at any size, for documents. PNG is for chat and slides.'],
   ['Colours', 'Light (print), Dark, As on screen', 'Light (print)', 'The colour theme of the picture.'],
@@ -56,7 +56,7 @@ ${fields([
 <p>The file is named after the circuit, for example <code>rc-filter.svg</code> or <code>rc-filter@2x.png</code>. A PNG is at most 16 384 px on a side, and a sheet too large for 4x is exported at the largest scale that fits, with a message. An empty sheet gives <i>"Nothing to export: the sheet is empty."</i></p>
 <h3>Export SPICE netlist</h3>
 ${fig('export-netlist', 'Export SPICE netlist confirms where the file went.')}
-<p>File, <b>Export SPICE netlist…</b> (${k('Ctrl+Alt+N')}) writes the circuit as an ngspice netlist (<code>.cir</code>), with hierarchical sheets flattened. Parts that are only a symbol are left out and the message counts them. If the export fails, the message gives the first problems with their fixes and the rest go to Diagnostics as <code>E_EXPORT</code>.</p>
+<p>${m('File', 'Export SPICE netlist…')} (${k('Ctrl+Alt+N')}) writes the circuit as an ngspice netlist (<code>.cir</code>), with hierarchical sheets flattened. Parts that are only a symbol are left out and the message counts them. If the export fails, the message gives the first problems with their fixes and the rest go to Diagnostics as <code>E_EXPORT</code>.</p>
 <p>The example <code>basics/rc-charge.bsc</code> exports as:</p>
 ${code(`* RC charge and discharge
 * exported by bs-engine for ngspice
@@ -65,7 +65,7 @@ R1 IN C1 1e3
 C1 C1 0 1e-6`)}
 <p>Every model parameter is written out, so ngspice's own defaults never change the result. Transmission lines export as T or LTRA elements. Behavioural parts (power blocks, controllers, most of the extended library) are written as comments, because ngspice has no equivalent.</p>
 <h3>Generate report</h3>
-<p>File, <b>Generate report…</b> (${k('Ctrl+Shift+G')}) builds one self-contained HTML file. Open it in a browser and print it to PDF.</p>
+<p>${m('File', 'Generate report…')} (${k('Ctrl+Shift+G')}) builds one self-contained HTML file. Open it in a browser and print it to PDF.</p>
 ${tbl(['Section', 'Desktop', 'Browser'], [
   ['Header: name, description, file, date, engine, transient settings', 'Yes', 'Yes'],
   ['Schematic (light theme)', 'Yes', 'Yes'],

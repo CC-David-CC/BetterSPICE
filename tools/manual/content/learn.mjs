@@ -100,7 +100,7 @@ const t2 = () => `
 <div class="outcome"><div><span class="lbl">You need</span>The circuit from ${ref('t1')}, open and running. Or open the example <b>RC low-pass, 1.6 kHz</b> (${k('E')}): it has the same R and C.</div><div><span class="lbl">You will learn</span>Simulate (${k('F5')}), the Analysis view, cursors, the AC sweep, the parameter step and saving.</div></div>
 <h3>Run a transient</h3>
 ${steps([
-  'In the toolbar, click <b>Simulate for</b>, type <code>5m</code> and press ' + k('Enter') + '.' + see('The field reads 5 ms: the run will cover the first 5 ms of the circuit\'s life.'),
+  'In the toolbar, click <b>Simulate for</b>, type <code>5m</code> and press ' + k('Enter') + '.' + see('The field reads 5 ms: the run covers the first 5 ms of the circuit\'s life.'),
   'Click <b>max step</b>, type <code>1u</code> and press ' + k('Enter') + '.' + see('1 µs: the solver never takes a longer step, so a 1 ms period gets at least 1000 points.'),
   'Press ' + k('F5') + '.' + see('The view splits. The schematic stays on top and the ' + term('Analysis view') + ' below shows V IN and V OUT from 0 to 5 ms. V OUT starts at 0 V and settles within about 0.5 ms (five time constants of 100 µs).') + ifsee('a banner that starts <i>Simulation failed:</i>,', 'read the reason in it, press <b>Dismiss</b>, and go to ' + ref('trouble') + '.'),
 ])}
@@ -251,7 +251,7 @@ ${tbl(['Your question', 'Use'], [
 ${caution('Vendor models have limits too.', 'A vendor macromodel is a model, not the part. The TI TLV9062 model cannot drive its output below about 50 mV from the negative rail, while the datasheet allows 20 mV. Check results that depend on the edge of a model against the datasheet.')}
 <h3>If you know SPICE</h3>
 ${bullets([
-  'There are two engines and you never choose between them. Simulate picks BetterSPICE, ngspice or PSpice for TI from the models in the circuit.',
+  'There are two engines and you never choose between them. Simulate chooses BetterSPICE, ngspice or PSpice for TI from the models in the circuit.',
   'Probes and every analysis setting are saved in the circuit file.',
   'In input fields, <code>M</code> and <code>Meg</code> both mean mega. In a netlist or vendor file, and on the <code>bspice</code> command line, <code>M</code> means milli. Type <code>1Meg</code> to be safe everywhere.',
   'The ' + term('timebase') + ' is circuit time per real second, not time per division.',

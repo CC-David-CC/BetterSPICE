@@ -28,7 +28,7 @@ ${tbl(['Column', 'Meaning'], [
   ['Variants', 'Symbol styles and physics variants. Most variants only change the symbol. Where a variant changes the behaviour, the text says so.'],
   ['Class', '<b>exact</b>: the same equations as ngspice, compared point by point. <b>approximate</b>: a behavioural model, measured against a reference (' + ref('concepts#Exact and approximate') + ').'],
   ['Parameter, Key, Unit', 'The label in the inspector, the key used in the file, in a parameter step (<code>R1.r</code>) and by AI agents, and the unit.'],
-  ['Default', 'The value the engine uses when the part does not set one. A part placed from the library may carry its own starting value, given in the text.'],
+  ['Default', 'The value the engine uses when the part does not set one. A part placed from the library can carry its own starting value, given in the text.'],
   ['Range', 'Values outside the range are refused with <code>E_PARAM</code>, for example <i>"R1 parameter r = 0 is out of range, allowed > 0."</i>'],
   ['Value comes from', 'Where the value can be set: the default, the inspector (typed or with a slider), the Quick model fit, a vendor model card, a part file, or a board import. Every parameter can also be set in the Advanced tab and by an AI agent.'],
 ])}
@@ -234,7 +234,7 @@ ${dev({ name: 'IGBT', type: 'igbt', pins: 'c, g, e', prefix: 'Q', cls: 'approxim
 
 // ------------------------------------------------------------------ analog ICs and blocks
 export const ics = () => `
-<p>These parts are behavioural models: fast enough for the live view and good for design, measured against vendor models and reference circuits (${ref('concepts#Exact and approximate')}). When a vendor model is assigned, Simulate runs the vendor model instead. In a Simulate run that goes to ngspice because of another part's vendor model, behavioural parts without their own vendor model are left out with a warning, so give every IC a vendor model when you need ngspice results.</p>
+<p>These parts are behavioural models: fast enough for the live simulation and good for design, measured against vendor models and reference circuits (${ref('concepts#Exact and approximate')}). When a vendor model is assigned, Simulate runs the vendor model instead. In a Simulate run that goes to ngspice because of another part's vendor model, behavioural parts without their own vendor model are left out with a warning, so give every IC a vendor model when you need ngspice results.</p>
 ${dev({ name: 'Op-amp', type: 'opamp', key: 'U', pins: 'in+, in-, out (3-pin), v+, v- (5-pin), null1, null2 (8-pin), en (shutdown)', prefix: 'U', cls: 'approximate', variants: '3pin (ideal, internal ±15 V rails), 5pin (supplies), 8pin (offset null pins, not loaded), sd (with shutdown)' },
   `<p>A macromodel with gain, bandwidth, slew rate, offset, output swing and supply current. A slew-limited transconductance drives a dominant pole set so that the DC gain is <b>gain</b> and the unity-gain frequency <b>gbw</b>. The output follows, limited to the supplies minus <b>rail</b>, behind <b>rout</b>. The 3-pin variant has internal ±15 V rails. The shutdown variant turns its output off when <b>en</b> is below v- + 0.8 V.</p>`,
   [['Gain-bandwidth', 'gbw', 'Hz', '1 MHz', '> 0. Slider 1 kHz to 1 GHz.', SRC.q + ', vendor fit', 'Unity-gain frequency.'],
@@ -301,7 +301,7 @@ ${code(`"states": [ { "name": "idle", "out": "00" }, { "name": "run", "out": "10
 <p>A condition uses <code>in0</code>, <code>in1</code> …, <code>true</code>, <code>false</code>, <code>!</code>, <code>&&</code>, <code>||</code> and parentheses. <code>after</code> is the time in the state before the transition may fire. The first matching transition wins. <code>"*"</code> matches every state.</p>
 <h3>Generic IC box (subcircuit)</h3>
 ${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [['<code>subckt</code> (X)', k('X'), 'From its pinout, for example <code>1:l 2:l 3:r 4:r</code>', 'none', 'approximate']], 'facts')}
-<p>A box with any number of pins for a vendor subcircuit. <code>pinout</code> lists the pins as name:side (l, r, t, b) and <code>title</code> is drawn in the box. With no model its pins are open and it warns <code>W_NO_MODEL</code>. With a vendor model and no behavioural equivalent it runs only in Simulate, and the live view leaves its pins open with a message. With <code>equiv</code> (a behavioural part and a pin list) the live view runs that equivalent. Placing a vendor model from the library normally places it as the fitted device type instead, so the IC box is mainly for models with their own pins.</p>
+<p>A box with any number of pins for a vendor subcircuit. <code>pinout</code> lists the pins as name:side (l, r, t, b) and <code>title</code> is drawn in the box. With no model its pins are open and it warns <code>W_NO_MODEL</code>. With a vendor model and no behavioural equivalent it runs only in Simulate, and the live simulation leaves its pins open with a message. With <code>equiv</code> (a behavioural part and a pin list) the live simulation runs that equivalent. Placing a vendor model from the library normally places it as the fitted device type instead, so the IC box is mainly for models with their own pins.</p>
 `;
 
 // ------------------------------------------------------------------ digital (core gates; families are in devices-ext)
@@ -316,7 +316,7 @@ ${digitalExt()}
 
 // ------------------------------------------------------------------ programmable control blocks
 export const ctrl = () => `
-<p>A <b>Controller (code)</b> block (<code>ctrl</code>) runs a short program at a fixed rate: it samples its analogue inputs, runs your code, and drives its outputs with PWM, digital levels or analogue levels. A digital power-supply loop, a motor controller or a battery charger can be simulated together with its power stage. The code is written in Rhai, a small scripting language that reads like Rust or JavaScript.</p>
+<p>A <b>Controller (code)</b> block (<code>ctrl</code>) runs a short program at a fixed rate: it samples its analog inputs, runs your code, and drives its outputs with PWM, digital levels or analog levels. A digital power-supply loop, a motor controller or a battery charger can be simulated together with its power stage. The code is written in Rhai, a small scripting language that reads like Rust or JavaScript.</p>
 ${fig('console-code', 'A digital PI buck converter: the Code tab in the inspector and log() output in the Console.')}
 <h3>Pins and parameters</h3>
 ${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [['<code>ctrl</code> (U)', '<span class="dim">library</span>', 'ain0 … ain(inputs-1), out0 … out(outputs-1), gnd', 'none', 'approximate']], 'facts')}
@@ -350,7 +350,7 @@ ${tbl(['Call', 'What it does'], [
   ['<code>timer_pwm(ch, freq, duty, opts)</code>', 'A full timer. opts: <code>complementary</code> (a second channel with the inverted signal), <code>deadtime</code> (s, delays each rising edge of both), <code>center_aligned</code> (true or false), <code>phase</code> (0 to 1 of a period).'],
   ['<code>pwm_off(ch)</code>', 'Cycle-by-cycle limit: the output goes low now and stays low until the next period.'],
   ['<code>dout(ch, b)</code>', 'A digital level: true is vhi, false is 0. Stops PWM on that channel.'],
-  ['<code>dac(ch, volts)</code>', 'An analogue level, clamped to 0 … vhi. Stops PWM on that channel.'],
+  ['<code>dac(ch, volts)</code>', 'An analog level, clamped to 0 … vhi. Stops PWM on that channel.'],
   ['<code>timer_every(period, "name")</code>', 'Calls <code>fn name(s, t)</code> every period seconds, at exact instants. Up to 16 timers.'],
   ['<code>adc_config(ch, opts)</code>', 'Input ch converts on its own: opts <code>bits</code>, <code>fs</code>, or <code>trigger</code> = <code>"pwm0_start"</code>, <code>"pwm0_mid"</code> or <code>"pwm0_end"</code> to sample in step with a PWM channel. Calls on_adc.'],
   ['<code>comp_config(ch, opts)</code>', 'Comparator ch (0 to 15) on an input: opts <code>ain</code>, <code>threshold</code> (V, default 1), <code>hyst</code> (V, default 0). Calls on_comp.'],
@@ -360,7 +360,7 @@ ${tbl(['Call', 'What it does'], [
   ['<code>q15(x)</code>, <code>q15_to_f(q)</code>, <code>q15_mul</code>, <code>q15_add</code>, <code>q15_sub</code>', 'Q15 fixed point with saturation, as in DSP firmware.'],
 ])}
 <h3>Limits and errors</h3>
-<p>Each call may run at most 100 000 operations. A script error becomes an <code>E_SCRIPT</code> diagnostic with the line and column, for example <i>"U3 line 4 col 18: Variable not found: erro"</i>, and stops that block until the code is fixed. A missing step function, an output channel that does not exist and an unknown trigger are reported the same way. The console keeps the last 5000 lines.</p>
+<p>Each call runs at most 100 000 operations. A script error becomes an <code>E_SCRIPT</code> diagnostic with the line and column, for example <i>"U3 line 4 col 18: Variable not found: erro"</i>, and stops that block until the code is fixed. A missing step function, an output channel that does not exist and an unknown trigger are reported the same way. The console keeps the last 5000 lines.</p>
 <h3>The default program</h3>
 ${code(`fn init(s) {
     s.integ = 0.0;

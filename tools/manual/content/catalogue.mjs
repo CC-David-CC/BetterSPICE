@@ -26,7 +26,7 @@ ${steps([
   '<b>Extract.</b> The definition is cut out with everything it uses, so it runs on its own.',
   '<b>Run in a test circuit for its kind</b> in ngspice, first exactly as the vendor wrote it, then converted to ngspice syntax if that fails.',
   '<b>Check the behaviour.</b> Running is not enough: a MOSFET must switch, an op-amp must follow as a buffer, a regulator must regulate. If the named pin order does not work, BetterSPICE searches for the pins electrically.',
-  '<b>Fit the live view.</b> The measurements give the parameters the live engine uses for that part.',
+  '<b>Fit the live model.</b> The measurements give the parameters the live engine uses for that part.',
 ])}
 <h3>The test circuits</h3>
 ${tbl(['Kind', 'Test', 'What is measured'], [
@@ -65,7 +65,7 @@ ${tbl(['Construct', 'Becomes'], [
 ])}
 <p>When Simulate has to use the converted text, it says so in a warning. Constructs with no ngspice equivalent (for example a PSpice Chebyshev filter or a delay in a Laplace function) make the model fail with that reason.</p>
 <h3>PSpice for encrypted models</h3>
-<p>Many Texas Instruments models are encrypted by Cadence, readable only by PSpice. BetterSPICE never decrypts them. On the desktop, with PSpice for TI installed, the catalogue check ran each one in PSpice, hidden, through the same test circuits, and fitted the live view from the results. Simulate runs a circuit with such a model in PSpice (${ref('accurate#PSpice for encrypted models')}). Models encrypted for other simulators (LTspice encrypted files, HSPICE <code>.protect</code>) cannot run in either engine.</p>
+<p>Many Texas Instruments models are encrypted by Cadence, readable only by PSpice. BetterSPICE never decrypts them. On the desktop, with PSpice for TI installed, the catalogue check ran each one in PSpice, hidden, through the same test circuits, and fitted the live simulation from the results. Simulate runs a circuit with such a model in PSpice (${ref('accurate#PSpice for encrypted models')}). Models encrypted for other simulators (LTspice encrypted files, HSPICE <code>.protect</code>) cannot run in either engine.</p>
 <h3>Replacements</h3>
 <p>A model that does not run, but whose part exists elsewhere in a form that does, is replaced: the library row says "replaced by <i>X</i> from <i>Y</i>" and placing it places the working one. Same part means the same part number (ignoring case, spaces, dashes and a package suffix), the same device class and compatible pins. Vendor downloads rank above other libraries, and models that work as written rank above converted ones.</p>
 <h3>Retired models</h3>

@@ -1,7 +1,7 @@
 // Part I: getting started (what it is, install, a first circuit, the window, menus and the palette)
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { root, meta, fig, pair, tbl, k, note, caution, steps, bullets, example, fields, ref, term, callout, esc } from '../lib.mjs';
+import { root, meta, fig, pair, tbl, k, note, caution, steps, bullets, example, fields, ref, term, callout, esc, m } from '../lib.mjs';
 
 const CATALOG = JSON.parse(readFileSync(path.join(root, 'ui', 'public', 'catalog', 'categories.json'), 'utf8'));
 export const EXAMPLES = JSON.parse(readFileSync(path.join(root, 'examples', 'index.json'), 'utf8'));
@@ -22,7 +22,7 @@ ${tbl(['Location', 'What it holds'], [
   ['<code>%APPDATA%\\BetterSPICE\\recent.json</code>', 'The last 10 circuits you opened or saved. File shows 8 of them.'],
   ['<code>%APPDATA%\\BetterSPICE\\parts\\</code>', 'My parts: the <code>.bspart</code> and <code>.bssym</code> files you made or added.'],
   ['<code>%APPDATA%\\BetterSPICE\\agent-token</code>', 'The key an AI agent needs to reach the running app (' + ref('agents') + ').'],
-  ['<code>%APPDATA%\\BetterSPICE\\betterspice.log</code>', 'Problems the app cannot show anywhere else, and start-up timings. It restarts at 1 MB and keeps the previous one as <code>.old</code>. Help, About shows the folder.'],
+  ['<code>%APPDATA%\\BetterSPICE\\betterspice.log</code>', 'Problems the app cannot show anywhere else, and start-up timings. It restarts at 1 MB and keeps the previous one as <code>.old</code>. ' + m('Help', 'About BetterSPICE') + ' shows the folder.'],
 ])}
 <h3>ngspice for vendor models</h3>
 <p>Simulate runs circuits with vendor subcircuit models (op-amps, regulators, current-sense amplifiers, references) in ngspice-47 through <code>ngspice.dll</code>. The installer ships it. BetterSPICE looks for it in this order:</p>
@@ -98,7 +98,7 @@ ${tbl(['Item', 'Shows'], [
   ['Hint', 'What the active tool does, for example <i>"Wire: click to start, click to bend or end · double-click ends · Esc stops"</i>. With no tool active: <i>"Space run · . step · R C L D place · Ctrl K everything · E examples"</i>.'],
 ])}
 <h3>Canvas pills and overlays</h3>
-<p>The top of the canvas shows <b>Running</b> or <b>Paused</b>, or a red <b>Halted · <i>code</i></b> pill that opens Diagnostics. Next to it the pill <b>Live engine · real MNA, Newton, companion models</b> says which engine draws the colours. An AI agent at work adds the presence bar (${ref('agents')}). Inside a hierarchical sheet a breadcrumb sits at the top left (${ref('sheets')}). The <b>Overview</b> button at the bottom right opens the minimap (${ref('drawing#Moving around')}).</p>
+<p>The top of the canvas shows <b>Running</b> or <b>Paused</b>, or a red <b>Halted · <i>code</i></b> pill that opens Diagnostics. Next to it a pill names the engine that draws the colours: <b>Live engine</b>. Its full text also lists the methods it uses (MNA, Newton iteration, companion models), which ${ref('live#How the live engine works')} explains. An AI agent at work adds the presence bar (${ref('agents')}). Inside a hierarchical sheet a breadcrumb sits at the top left (${ref('sheets')}). The <b>Overview</b> button at the bottom right opens the minimap (${ref('drawing#Moving around')}).</p>
 <h3>Tabs</h3>
 <p>Every open circuit has a tab above the canvas once two or more are open. The tab shows the file name, with a dot when there are unsaved changes, and the full path as its tooltip. Click to switch. The <b>×</b> on a tab with unsaved changes first turns into <b>Discard changes?</b> for four seconds. Press it again to close without saving. New, Open, Import, opening an example while you have work open, crash recovery and files opened from Explorer all open new tabs.</p>
 <h3>Views</h3>
@@ -108,7 +108,7 @@ ${tbl(['View', 'Key', 'Shows'], [
   ['Split', k('Ctrl+3'), 'The schematic on top and the Analysis view below. Click a net or a part in the schematic to add its trace. Simulate (F5) switches to Split.'],
 ])}
 <h3>Resizing panes</h3>
-<p>Every pane edge can be dragged: the library width, the inspector width (260 px to 45 % of the window), the Measurements height, the dock height and the split height. Double-click an edge to put that one back. With an edge focused, the arrow keys move it by 16 px, with Shift by 64 px. The sizes are remembered. View, <b>Reset pane sizes</b> puts every pane back.</p>
+<p>Every pane edge can be dragged: the library width, the inspector width (260 px to 45 % of the window), the Measurements height, the dock height and the split height. Double-click an edge to put that one back. With an edge focused, the arrow keys move it by 16 px, with Shift by 64 px. The sizes are remembered. ${m('View', 'Reset pane sizes')} puts every pane back.</p>
 <h3>Themes and colours</h3>
 ${pair('window', 'The dark theme (default).', 'window-light', 'The light theme, for printing and bright rooms.')}
 ${tbl(['Setting', 'Key', 'What changes'], [
@@ -160,14 +160,14 @@ const MENUS = {
 const menus = () => `
 <p>Every command lives in a menu. The same commands are in the command palette, and most have a key. The tables list each entry as the app shows it.</p>
 <h3>Using the menus</h3>
-${bullets(['Click a menu title to open it. While one is open, hovering another title switches to it. Click outside to close.',
+${bullets(['Click a menu title to open it. While one is open, moving the pointer over another title switches to it. Click outside to close.',
   'Keyboard: ' + k('F10') + ' opens File. Up and Down move between entries, Left and Right switch menus, Enter runs, Esc closes.',
   'Each row shows a tick when the setting is on, the label and the first shortcut. Greyed rows cannot run now. Running one anyway, from the palette or a key, shows a message saying why, for example <i>"Select a part first, then assign its model (or double-click the part)."</i>',
-  'Long menus use two or three columns. Submenus such as Place, Transmission line open to the side.'])}
+  'Long menus use two or three columns. Submenus such as ' + m('Place', 'Transmission line') + ' open to the side.'])}
 ${Object.entries(MENUS).map(([m, rows]) => `<h3>${m}</h3>${has0('menu-' + m.toLowerCase()) ? `<div class="menurow"><div class="mshot">${fig('menu-' + m.toLowerCase(), `The ${m} menu.`, 'menu')}</div><div class="mtable">${menuTbl(rows)}</div></div>` : menuTbl(rows)}`).join('')}
 <h3>Command palette</h3>
 <p>${k('Ctrl+K')} opens a search box over every command and every part and model in the library. Type part of a name, for example <code>exp png</code> or <code>tlv9062</code>. The search matches letters in order, so a few letters are enough, and whole-word matches rank first. Up and Down choose, Enter runs, Esc closes. Every row shows the command's menu and shortcut, so the palette is also the quickest way to learn the keys. It shows up to 60 results.</p>
-${pair('palette', 'The command palette (Ctrl+K).', 'shortcuts', 'Help, Keyboard shortcuts (?).')}
+${pair('palette', 'The command palette (Ctrl+K).', 'shortcuts', 'Help › Keyboard shortcuts (?).')}
 <h3>Keyboard rules</h3>
 ${bullets(['Keys are matched by letter, so they work on any keyboard layout.',
   'While you type in a text field, only Ctrl combinations, F-keys and Esc reach the app. Ctrl+S, Ctrl+Shift+S and Ctrl+O always work.',
@@ -175,7 +175,7 @@ ${bullets(['Keys are matched by letter, so they work on any keyboard layout.',
   'The symbol editor turns every other key off while it is open, except Esc.',
   'Esc does the most useful thing first: close a dialog, close a menu, take over from an AI agent, clear the selection, and finally return to the Select tool.'])}
 <h3>About</h3>
-${fig('about', 'Help, About BetterSPICE.', 'narrow')}
+${fig('about', 'Help › About BetterSPICE.', 'narrow')}
 <p>About lists the version, the live engine, the ngspice version, WebView2, Tauri, Windows and the settings folder (<code>%APPDATA%\\BetterSPICE</code>). The browser version shows the version and engine only.</p>
 `;
 const has0 = n => existsSync(path.join(root, 'docs', 'manual', 'img', n + '.jpg'));
