@@ -22,7 +22,7 @@ const toolHint = computed<string | null>(() => {
   const t = tool.value;
   switch (t.kind) {
     case 'select': return null;
-    case 'place': return `Placing ${t.label || CATALOG[t.type]?.name || t.type}: click to drop · R rotate · X mirror · Esc stops`;
+    case 'place': return `Placing ${t.label || CATALOG[t.type]?.name || t.type}: click to drop · its key or Ctrl+R rotate · Ctrl+E mirror · another part's key switches · Esc stops`;
     case 'wire': return 'Wire: click to start, click to bend or end · double-click ends · Esc stops';
     case 'bus': return 'Bus: click to start, click to bend or end · Esc stops';
     case 'busEntry': return 'Bus entry: click a member wire end next to the bus · Esc stops';

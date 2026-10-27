@@ -15,7 +15,7 @@ export const EDITOR_KEYS: EditorKey[] = [
   { keys: 'Shift+N', action: 'Global label tool' }, { keys: 'Shift+G', action: 'Power flag tool (VCC)' },
   { keys: 'T', action: 'Text tool' }, { keys: 'Shift+L', action: 'Line tool' }, { keys: 'Shift+R', action: 'Rectangle tool' },
   // while placing
-  { keys: 'R', action: 'Rotate the part being placed', when: 'placing' }, { keys: 'X', action: 'Mirror the part being placed', when: 'placing' },
+  { keys: 'Same part key', action: 'Rotate the part being placed (another part key switches to that part)', when: 'placing' }, { keys: 'Ctrl+R / Ctrl+E', action: 'Rotate / mirror the part being placed', when: 'placing' },
   // edit
   { keys: 'Ctrl+R', action: 'Rotate selection (Shift: counter-clockwise)' }, { keys: 'Ctrl+E', action: 'Mirror selection' },
   { keys: 'Delete / Backspace', action: 'Delete selection' }, { keys: 'Ctrl+C', action: 'Copy' }, { keys: 'Ctrl+X', action: 'Cut' },

@@ -1684,9 +1684,11 @@ export class Editor {
     if (k === 'Backspace' && !C.selection.peek().length && C.sheetPath.peek().length) { C.closeSheet(); return handled(); }
     if (k === 'Delete' || k === 'Backspace') { C.deleteSelection(); return handled(); }
     if (k === ' ') { if (!this.spaceDown) { this.spaceDown = true; this.spaceUsed = false; } return handled(); }
-    if (t.kind === 'place' && (k === 'r' || k === 'x')) {
-      C.tool.value = k === 'r' ? { ...t, rot: (t.rot + 1) & 3 } : { ...t, mirror: !t.mirror };
-      return handled();
+    // while placing (the tool stays after a drop), the key of the part being placed turns it; another part's key
+    // switches the ghost to that part below (V, click, R gives a resistor). Ctrl+R / Ctrl+E rotate and mirror any part.
+    if (t.kind === 'place') {
+      const kt = KEY_TYPES[k];
+      if (kt && (e.shiftKey && kt[1] ? kt[1] : kt[0]) === t.type) { C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; return handled(); }
     }
     if (k === 'f' && !e.shiftKey) { this.fit(true); return handled(); }
     if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
