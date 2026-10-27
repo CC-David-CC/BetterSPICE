@@ -213,6 +213,16 @@ function assemble(pages) {
     if (a) return all;
     return ids.has(`code-${code}`) ? `<a class="code" href="#code-${code}"><code>${code}</code></a>` : all;
   });
+  // print-sized images: every picture is resampled to about 220 pixels per inch at the width it is printed
+  body = body.replace(/<figure class="([^"]*)"(?: style="max-width:(\d+)mm")?>([\s\S]*?)<\/figure>|<figure(?: style="max-width:(\d+)mm")?>([\s\S]*?)<\/figure>|(<div class="covshot">)([\s\S]*?<\/div>)/g, (all, cls, mw, inner, mw2, inner2, cov, covInner) => {
+    const html = inner ?? inner2 ?? covInner;
+    const c = cls ?? '';
+    let mm = Number(mw ?? mw2) || (cov ? 170 : /half/.test(c) ? 84 : /narrow/.test(c) ? 108 : /menu/.test(c) ? 80 : 174);
+    if (/half/.test(c) && mw) mm = Math.min(Number(mw), 84);
+    const px = Math.round(mm / 25.4 * 220);
+    const out = html.replace(/src="img\/([^"]+?)\.jpg"/g, (m0, f) => `src="img/print/${printImage(f, px)}"`);
+    return all.replace(html, out);
+  });
   const css = CSS.replace('${VERSION}', VERSION).replace('${DATE}', DATE) + pageCss;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BetterSPICE User Manual</title><meta name="description" content="User manual for BetterSPICE ${VERSION}"><style>${css}</style></head><body>${body}</body></html>`;
   const kinds = chapters.map(c => ({ num: c.num, title: c.title, kind: c.kind ?? (c.part.reference ? 'reference' : '?'), part: c.part.roman }));
@@ -225,6 +235,30 @@ function voice(html) {
   const bad = [['em dash', /\u2014/g], ['exclamation mark', /![^=]/g], ['semicolon', /;/g], ['click on', /click on\b/gi], ['e.g.', /\be\.g\./g], ['i.e.', /\bi\.e\./g], ['accurate engine', /accurate engine/gi]]
     .map(([nm, re]) => [nm, prose.match(re)?.length ?? 0, (prose.match(new RegExp('.{0,40}' + re.source + '.{0,20}', re.flags.replace('g', ''))) ?? [''])[0]]).filter(x => x[1]);
   for (const [nm, c, ctx] of bad) console.warn(`VOICE: ${c} x ${nm}, e.g. "${ctx.trim()}"`);
+}
+
+// ------------------------------------------------------------------ print-sized images
+const PRINT = new Map();
+function printImage(f, px) {
+  const name = `${f.replace(/\//g, '_')}__${px}.jpg`;
+  PRINT.set(name, { src: path.join(imgDir, f + '.jpg'), px });
+  return name;
+}
+function makePrintImages() {
+  const dir = path.join(imgDir, 'print');
+  mkdirSync(dir, { recursive: true });
+  const todo = [...PRINT.entries()].filter(([n]) => !existsSync(path.join(dir, n)));
+  if (!todo.length) return;
+  execFileSync('python', ['-c', `
+import json, sys
+from PIL import Image
+for j in json.loads(sys.stdin.read()):
+    im = Image.open(j['src']).convert('RGB')
+    if im.width > j['px']:
+        im = im.resize((j['px'], round(im.height * j['px'] / im.width)), Image.LANCZOS)
+    im.save(j['out'], quality=80, optimize=True, progressive=True, subsampling=0)
+`], { input: JSON.stringify(todo.map(([n, j]) => ({ out: path.join(dir, n), src: j.src, px: j.px }))), encoding: 'utf8', cwd: root });
+  console.log(`resampled ${todo.length} images for print`);
 }
 
 // ------------------------------------------------------------------ crops
@@ -273,6 +307,7 @@ let info, b;
 try {
   const a = assemble(null);
   makeCrops();
+  makePrintImages();
   voice(a.html);
   const r1 = await render(browser, a.html, pass1);
   const missing = a.ids.filter(id => !(id in r1.dests));
@@ -296,19 +331,19 @@ try {
   writeFileSync(path.join(tmp, 'bs_manual_kinds.json'), JSON.stringify({ chapters: b.kinds.map((k, i) => ({ ...k, start: starts[i], pages: (starts[i + 1] ?? end) - starts[i] })), tally, pages: info.pages, index: info.dests.index }, null, 1));
 }
 
-// metadata and page labels (incremental, so the tag tree is untouched); check links and accessibility structure
+// metadata, page labels and object streams (a full save that keeps the tag tree); check links and accessibility structure
 const out = path.join(outDir, 'BetterSPICE-User-Manual.pdf');
 console.log(py(`
 import sys, shutil, pymupdf, pypdf, warnings
 warnings.filterwarnings("ignore")
-shutil.copyfile(sys.argv[1], sys.argv[2])
-d = pymupdf.open(sys.argv[2])
+d = pymupdf.open(sys.argv[1])
 m = d.metadata
 m.update({"title": "BetterSPICE User Manual", "author": "BetterSPICE", "subject": "User manual, version ${VERSION}", "keywords": "BetterSPICE, circuit simulator, SPICE, user manual"})
 d.set_metadata(m)
 d.set_page_labels([{"startpage": 0, "prefix": "", "style": "D", "firstpagenum": 1}])
 d.set_pagemode("UseOutlines")
-d.saveIncr()
+# object streams pack the tag tree (about 60 000 structure elements) without dropping it
+d.save(sys.argv[2], garbage=1, deflate=True, use_objstms=1)
 d.close()
 r = pypdf.PdfReader(sys.argv[2])
 cat = r.trailer["/Root"]
