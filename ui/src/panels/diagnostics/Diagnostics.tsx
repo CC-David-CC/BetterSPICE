@@ -53,7 +53,7 @@ export function Diagnostics() {
             <span class="sev" aria-label={d.severity} />
             <code class="dcode">{d.code}</code>
             <span class="dmsg">{prettyNetText(d.message, root.value)}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
-            <span class="dfix"><b>Fix</b> {d.fix}
+            <span class="dfix"><b>Fix</b> {prettyNetText(d.fix, root.value)}
               {fixes.map(f => <button key={f.label} class="btn2 sm dqf" title={f.title} onClick={e => { e.stopPropagation(); f.run(); }}>{f.label}</button>)}</span>
             {d.parts.length > 0 && <span class="dparts">{d.parts.join(', ')}</span>}
           </div>
