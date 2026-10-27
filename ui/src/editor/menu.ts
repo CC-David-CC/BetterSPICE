@@ -10,6 +10,7 @@ import { engv, parseEng, TS } from '../engine/format';
 import { pkey, type BscProbe } from '../engine/types';
 import { elementIds, labelId, wireId } from './docops';
 import { showToast } from '../state/ui';
+import { quickKindOf } from '../panels/model/quick';
 
 const SHELL = import.meta.glob(['../shell/index.ts', '../shell/index.tsx']);
 
@@ -114,7 +115,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
   const items: Item[] = [
     ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || ''))) ? [['Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
     ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
-    ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', 'Dbl-click', () => openModelDialog(partId, 'library')], ['Quick model…', '', () => openModelDialog(partId, 'quick')]] as Item[] : []),
+    ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', 'Dbl-click', () => openModelDialog(partId, 'library')], ...(quickKindOf(part) ? [['Quick model…', '', () => openModelDialog(partId, 'quick')]] : [])] as Item[] : []),
     ['Copy', 'Ctrl C', () => C.copySelection()],
     ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
     ['Rotate', 'Ctrl R', () => C.rotateSelection()],

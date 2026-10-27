@@ -75,6 +75,13 @@ export const QUICK: Record<QuickKind, QField[]> = {
   ],
 };
 
+/** The quick-model kind worth offering ("Quick model…" in the menus, the dialog tab, the inspector): none for resistors
+ *  and capacitors, whose datasheet basics are just the value the inspector already edits. */
+export function quickKindOf(p: Pick<BscPart, 'type' | 'variant' | 'p'>): QuickKind | null {
+  const k = kindOf(p);
+  return k === 'resistor' || k === 'capacitor' ? null : k;
+}
+
 export function kindOf(p: Pick<BscPart, 'type' | 'variant' | 'p'>): QuickKind | null {
   switch (p.type) {
     case 'diode': return p.variant === 'zener' ? 'zener' : 'diode';

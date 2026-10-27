@@ -15,7 +15,7 @@ import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
-import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, bspartKind, type QuickKind } from './quick';
+import { QUICK, kindOf, quickKindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, bspartKind, type QuickKind } from './quick';
 
 export type ModelTab = 'library' | 'quick' | 'advanced';
 export const modelTarget = signal<{ partId: string; tab: ModelTab } | null>(null);
@@ -320,7 +320,7 @@ export function ModelDialog() {
   // the part is gone (an agent deleted it, an undo): close instead of leaving an invisible dialog that blocks the keys
   useEffect(() => { if (!part) closeDialog(); }, [part]);
   if (!part) return null;
-  const kind = kindOf(part);
+  const kind = quickKindOf(part);
   const tabs: [ModelTab, string][] = [['library', 'Library'], ...(kind ? [['quick', 'Quick model'] as [ModelTab, string]] : []), ['advanced', 'Advanced']];
   const curTab = tab === 'quick' && !kind ? 'library' : tab;
   return (

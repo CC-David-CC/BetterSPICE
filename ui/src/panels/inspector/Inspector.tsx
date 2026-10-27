@@ -9,7 +9,7 @@ import { Sym } from '@/panels/library/symbols';
 import { models } from '@/panels/library/catalog';
 import { PARAMS, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params';
 import { openModelDialog } from '@/panels/model/ModelDialog';
-import { kindOf } from '@/panels/model/quick';
+import { quickKindOf } from '@/panels/model/quick';
 import { TlineExtra, TlineGeo, tlineDefs } from './tline';
 import { ParamSlider } from './ParamSlider';
 
@@ -174,7 +174,7 @@ export function Inspector() {
           <TlineExtra part={part} />
           {!group && <div class="insp-more">
             {/* a resistor's "quick model" only restates its value */}
-            {kindOf(part) && kindOf(part) !== 'resistor' && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
+            {quickKindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
             <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>{((n: number) => `All ${n} parameter${n === 1 ? '' : 's'}`)(advancedCount(part, defs))}</button>
           </div>}
           {defs.length === 0 && <div class="insp-note">No editable parameters.</div>}
