@@ -237,6 +237,8 @@ function emptyState(q: string, active: string[]): Row {
   return { k: 'z', q, filtered, withoutFilters: all.length, near, shorter };
 }
 
+/** Most search results grouped by part number (see results). */
+const GROUP_MAX = 50000;
 const results = computed<Row[]>(() => {
   const q = query.value.trim();
   const sa = showAll.value;
@@ -267,14 +269,22 @@ const results = computed<Row[]>(() => {
   const ld = catalogLoading.value;
   const ce = catalogErrors.value;
   if (ce.length) rows.push({ k: 'h', text: `${ce.length} catalog file${ce.length > 1 ? 's' : ''} did not load, so some models are missing: ${ce.slice(0, 2).join('; ')}` });
-  // one row per part number (the best-ranked source first, filterModels' order), the other models of it behind "+N"
-  const groups = new Map<string, Model[]>();
-  for (const m of ms) { const k = m.mpn.toLowerCase(); const g = groups.get(k); if (g) g.push(m); else groups.set(k, [m]); }
-  rows.push({ k: 'h', text: `Models · ${fmtCount(groups.size)}${groups.size !== ms.length ? ` parts, ${fmtCount(ms.length)} models` : ''}${ld ? ` · loading catalog ${ld.done} of ${ld.total}` : ''}` });
-  const open = expanded.value;
-  for (const [k, g] of groups) {
-    rows.push({ k: 'm', m: g[0], more: g.length - 1 });
-    if (open.has(k)) for (const m of g.slice(1)) rows.push({ k: 'm', m });
+  // one row per part number (the best-ranked source first, filterModels' order), the other models of it behind "+N".
+  // Not for a huge list (a one-letter query hits ~200 k models): grouping it added ~80 ms to every such keystroke,
+  // for rows nobody scrolls to; it is listed model by model as before.
+  const loading = ld ? ` · loading catalog ${ld.done} of ${ld.total}` : '';
+  if (ms.length > GROUP_MAX) {
+    rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}${loading}` });
+    for (const m of ms) rows.push({ k: 'm', m });
+  } else {
+    const groups = new Map<string, Model[]>();
+    for (const m of ms) { const k = m.mpn.toLowerCase(); const g = groups.get(k); if (g) g.push(m); else groups.set(k, [m]); }
+    rows.push({ k: 'h', text: `Models · ${fmtCount(groups.size)}${groups.size !== ms.length ? ` parts, ${fmtCount(ms.length)} models` : ''}${loading}` });
+    const open = expanded.value;
+    for (const [k, g] of groups) {
+      rows.push({ k: 'm', m: g[0], more: g.length - 1 });
+      if (open.has(k)) for (const m of g.slice(1)) rows.push({ k: 'm', m });
+    }
   }
   if (q && !ms.length && !ld) rows.push(emptyState(q, chips.value));
   return rows;
