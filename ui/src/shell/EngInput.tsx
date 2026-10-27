@@ -1,6 +1,7 @@
 // Text input for engineering values: shows "200 ms" when idle, accepts "200m", "0.2", "1u" while editing.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng, parseEng } from './format';
+import { parseValue } from '@/editor/inline';
 import { showToast } from '@/state/ui';
 
 interface Props { value: string; unit?: string; onChange: (v: string) => void; class?: string; label: string; id?: string; width?: number }
@@ -23,14 +24,14 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
   props.current = { value, unit, onChange, label };
   const n = parseEng(value);
   const shown = edit ?? (isFinite(n) ? eng(n, unit, 4) : value);
-  const bad = edit !== null && edit.trim() !== '' && !isFinite(parseEng(edit));
+  const bad = edit !== null && edit.trim() !== '' && !isFinite(parseValue(edit, unit));
   const commit = (text: string | null) => {
     const { value, unit, onChange, label } = props.current;
     const n = parseEng(value);
     // text that is not a number is not applied: say so instead of silently putting the old value back
-    if (text !== null && text !== value && text.trim() !== '' && !isFinite(parseEng(text))) { showToast(`${label}: "${text.trim()}" is not a value (try 4.7k, 100n, 2.2u); kept ${isFinite(n) ? eng(n, unit, 4) : value}.`, 5000); return; }
+    if (text !== null && text !== value && text.trim() !== '' && !isFinite(parseValue(text, unit))) { showToast(`${label}: "${text.trim()}" is not a value (try 4.7k, 100n, 2.2u); kept ${isFinite(n) ? eng(n, unit, 4) : value}.`, 5000); return; }
     // commit only a real change: focusing a field and leaving it must not add an undo step
-    if (text !== null && isFinite(parseEng(text)) && parseEng(text) !== parseEng(value)) onChange(text.replace(/\s+/g, '').replace(new RegExp(escapeRe(unit) + '$'), ''));
+    if (text !== null && isFinite(parseValue(text, unit)) && parseEng(text) !== parseEng(value)) onChange(text.replace(/\s+/g, '').replace(new RegExp(escapeRe(unit) + '$'), ''));
   };
   // unmounted while typing (the inspector switched to another part): the text still belongs to the part it was typed for
   useEffect(() => () => { const t = editRef.current; editRef.current = null; if (t !== null && !cancelled.current) commit(t); }, []);

@@ -1,6 +1,7 @@
 // In-canvas inline text editor (net label names, value edits, text, sheet names): replaces window.prompt.
 // One editor at a time, positioned at host-relative CSS px, design tokens only. Enter applies, Esc cancels,
 // clicking elsewhere cancels. A validator can reject the text with a message shown under the field.
+import { parseEng } from '../engine/format';
 
 export interface InlineAsk {
   /** caption above the field, e.g. "Net label name" or "R1 resistance" */
@@ -124,4 +125,16 @@ export function inlineAsk(a: InlineAsk, at?: [number, number]): boolean {
   const r = h.getBoundingClientRect();
   inlineEdit(h, at ? at[0] : r.width / 2 - 120, at ? at[1] : 48, a);
   return true;
+}
+
+/** Text after the number a value may carry: a unit (or `unit`, the field's own). Anything else is a typo. */
+const VALUE_UNIT = /^(Ω|ohms?|Hz|F|H|V|A|W|s|S|%|°C?|dB)?$/i;
+/** A value the user typed (parseEng), refusing text after the number that is not a unit: "4k7x" or "1meter" used to be
+ *  taken as 4.7 k and 1 m without a word. NaN when refused, so the field's own "not a number" message shows. */
+export function parseValue(text: string, unit = ''): number {
+  const t = String(text ?? '').trim().replace(/\s+/g, '');
+  const m = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(?:[mM][eE][gG]|[TGMkKmuUnNpPfµμRr])?\d*(.*)$/.exec(t);
+  if (!m) return NaN;
+  const tail = m[1];
+  return VALUE_UNIT.test(tail) || (!!unit && tail.toLowerCase() === unit.toLowerCase()) ? parseEng(t) : NaN;
 }

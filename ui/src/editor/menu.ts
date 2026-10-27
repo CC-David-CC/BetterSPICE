@@ -5,7 +5,7 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { uiRequest } from './signals';
 import { CATALOG } from './symbols/index';
-import { inlineAsk, inlineEdit, validName } from './inline';
+import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
 import { engv, parseEng, TS } from '../engine/format';
 import { pkey, type BscProbe } from '../engine/types';
 import { elementIds, labelId, wireId } from './docops';
@@ -81,8 +81,8 @@ export function editPartValue(host: HTMLElement, x: number, y: number, partId: s
   inlineEdit(host, x, y, {
     label: `${part.id} ${PARAM_NAME[key] ?? key}`, value: shown, kind: 'value',
     hint: 'For example 4.7k, 10u or 2.2e-3 · Enter to apply',
-    validate: txt => (txt && isFinite(parseEng(txt)) ? null : `"${txt}" is not a number. Type a value such as 4.7k, 10u or 2.2e-3.`),
-    onCommit: txt => { if (txt !== shown && parseEng(txt) !== cur) S.setParam(part.id, key, parseEng(txt)); },
+    validate: txt => (txt && isFinite(parseValue(txt)) ? null : `"${txt}" is not a number. Type a value such as 4.7k, 10u or 2.2e-3.`),
+    onCommit: txt => { if (txt !== shown && parseValue(txt) !== cur) S.setParam(part.id, key, parseValue(txt)); },
   });
   return true;
 }
