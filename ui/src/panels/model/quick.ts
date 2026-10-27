@@ -188,3 +188,9 @@ export const BSPART_KIND: Record<QuickKind, string> = {
   diode: 'diode.rectifier', zener: 'diode.zener', led: 'diode.led', bjt: 'transistor.npn', mosfet: 'transistor.nmos', opamp: 'analog.opamp',
   relay: 'electromech.relay', inductor: 'passive.inductor', capacitor: 'passive.capacitor', switch: 'electromech.switch', resistor: 'passive.resistor',
 };
+/** .bspart kind for a part: PNP / P-MOSFET / Schottky keep their own (a pnp saved as transistor.npn fails validation). */
+export function bspartKind(kind: QuickKind, p: Pick<BscPart, 'type' | 'variant'>): string {
+  if (p.type === 'pnp' || p.type === 'pmos') return `transistor.${p.type}`;
+  if (kind === 'diode' && p.variant === 'schottky') return 'diode.schottky';
+  return BSPART_KIND[kind];
+}

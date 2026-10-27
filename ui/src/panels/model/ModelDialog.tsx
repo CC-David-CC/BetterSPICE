@@ -15,7 +15,7 @@ import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
-import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, BSPART_KIND, type QuickKind } from './quick';
+import { QUICK, kindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, bspartKind, type QuickKind } from './quick';
 
 export type ModelTab = 'library' | 'quick' | 'advanced';
 export const modelTarget = signal<{ partId: string; tab: ModelTab } | null>(null);
@@ -228,7 +228,7 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   };
   const saveBspart = async () => {
     const mpn = ((typeof part.p?.model === 'string' && part.p.model.replace(/ \(fitted\)$/, '')) || part.id) + '-quick';
-    const j = { bspart: '1.0', kind: BSPART_KIND[kind], identity: { mpn, description: `Quick model from datasheet basics (${kind})` }, electrical: bspartElectrical(kind, nums),
+    const j = { bspart: '1.0', kind: bspartKind(kind, part), identity: { mpn, description: `Quick model from datasheet basics (${kind})` }, electrical: bspartElectrical(kind, nums),
       model: { live: { device: part.type, ...(part.variant ? { variant: part.variant } : {}), p: fit?.params ?? {} } },
       provenance: { author: 'BetterSPICE quick model', created: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), tool: fit?.source === 'wasm' ? 'bs-parts quick_model' : 'ui local fit' } };
     const name = mpn.toLowerCase().replace(/[^a-z0-9.+-]+/g, '-') + '.bspart';
