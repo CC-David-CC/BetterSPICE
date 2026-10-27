@@ -6,7 +6,7 @@ import { eng } from '@/shell/format';
 import { applyOps, root, topology } from '@/state/circuit';
 import { pkey } from '@/engine/types';
 import { prettyNetText } from '@/editor/netname';
-import { activeTool } from '@/state/ui';
+import { activeTool, showToast } from '@/state/ui';
 
 type Pt = [number, number];
 const SOURCES = /^(vdc|vsin|vpulse|vpwl|vsquare|vfunc|battery|idc|isin|ifunc)$/;
@@ -24,20 +24,23 @@ function quickFixes(d: Diag): { label: string; title: string; run: () => void }[
   if (d.code === 'E_FLOATING_NET' && d.at.length) {
     // from the net's point to a ground 4 grid away, in a direction where the bleeder touches nothing: dropped blindly
     // below the point it could cut a wire it lay on or put the ground on another net. A point that is not on the open
-    // sheet (a diagnostic of a child sheet) gets no button.
-    const [x, y] = d.at[0] as Pt, t = topology.value;
-    if (!t.netOf.has(pkey(x, y))) return [];
-    // wires and the bodies of straight two-pin parts (the line between their pins)
-    const segs = [...doc.value.wires, ...parts.filter(p => p.pins.length === 2).map(p => [p.pins[0][0], p.pins[0][1], p.pins[1][0], p.pins[1][1]])];
-    const onWire = ([qx, qy]: Pt) => segs.some(w => qx >= Math.min(w[0], w[2]) && qx <= Math.max(w[0], w[2]) && qy >= Math.min(w[1], w[3]) && qy <= Math.max(w[1], w[3])
-      && (w[2] - w[0]) * (qy - w[1]) === (w[3] - w[1]) * (qx - w[0]));
-    const dir = ([[0, 1], [1, 0], [-1, 0], [0, -1]] as Pt[]).find(([dx, dy]) => [1, 2, 3, 4].every(k => { const q: Pt = [x + dx * k, y + dy * k]; return !t.netOf.has(pkey(q[0], q[1])) && !onWire(q); }));
-    if (!dir) return [];
-    const g: Pt = [x + dir[0] * 4, y + dir[1] * 4];
-    return [{ label: 'Add 1 GΩ to ground', title: 'A 1 GΩ bleeder from this net to ground gives it a DC path without loading it', run: () => applyOps([
-      { op: 'add', splice: false, part: { type: 'res', pins: [[x, y], g], p: { r: 1e9 } } },
-      { op: 'add', splice: false, part: { type: 'gnd', pins: [g] } },
-    ], 'user', { summary: 'Added a 1 GΩ bleeder to ground' }) }];
+    // sheet (a diagnostic of a child sheet) gets no button. The spot is looked for on click (every row renders this).
+    const [x, y] = d.at[0] as Pt;
+    if (!topology.value.netOf.has(pkey(x, y))) return [];
+    return [{ label: 'Add 1 GΩ to ground', title: 'A 1 GΩ bleeder from this net to ground gives it a DC path without loading it', run: () => {
+      const t = topology.peek(), d0 = doc.peek();
+      // wires and the bodies of straight two-pin parts (the line between their pins)
+      const segs = [...d0.wires, ...d0.parts.filter(p => p.pins.length === 2).map(p => [p.pins[0][0], p.pins[0][1], p.pins[1][0], p.pins[1][1]])];
+      const onWire = ([qx, qy]: Pt) => segs.some(w => qx >= Math.min(w[0], w[2]) && qx <= Math.max(w[0], w[2]) && qy >= Math.min(w[1], w[3]) && qy <= Math.max(w[1], w[3])
+        && (w[2] - w[0]) * (qy - w[1]) === (w[3] - w[1]) * (qx - w[0]));
+      const dir = ([[0, 1], [1, 0], [-1, 0], [0, -1]] as Pt[]).find(([dx, dy]) => [1, 2, 3, 4].every(k => { const q: Pt = [x + dx * k, y + dy * k]; return !t.netOf.has(pkey(q[0], q[1])) && !onWire(q); }));
+      if (!dir) { showToast('No free spot next to this net for the bleeder: place a 1 GΩ resistor to ground by hand.', 5000, { kind: 'warn' }); return; }
+      const g: Pt = [x + dir[0] * 4, y + dir[1] * 4];
+      applyOps([
+        { op: 'add', splice: false, part: { type: 'res', pins: [[x, y], g], p: { r: 1e9 } } },
+        { op: 'add', splice: false, part: { type: 'gnd', pins: [g] } },
+      ], 'user', { summary: 'Added a 1 GΩ bleeder to ground' });
+    } }];
   }
   if (d.code === 'E_UNCONNECTED_PIN' && d.parts.length === 1 && parts.some(p => p.id === d.parts[0])) {
     const id = d.parts[0];
