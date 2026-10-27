@@ -135,7 +135,8 @@ export function WaveView(props: WaveViewProps) {
     let lo = Infinity, hi = -Infinity;
     for (const s of p.series) { const [a, b] = rangeMinMax(s.values, i0, i1); if (a < lo) lo = a; if (b > hi) hi = b; }
     if (!isFinite(lo)) return [-1, 1];
-    if (hi - lo < 1e-12) { const m = Math.abs(hi) * 0.1 || 1; return [lo - m, hi + m]; }
+    // a flat line: ±10 % of its value, or ±1 when it is zero or numerical noise (a phase of −3.5e-15° gave seven "0°" ticks)
+    if (hi - lo < 1e-12) { const m = Math.abs(hi) >= 1e-13 ? Math.abs(hi) * 0.1 : 1; return [lo - m, hi + m]; }
     const pad = (hi - lo) * 0.08;
     return [lo - pad, hi + pad];
   }
