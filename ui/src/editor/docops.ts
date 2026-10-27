@@ -690,9 +690,15 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         if (op.value === undefined || op.value === null) delete p[op.key];
         np = { ...part, p };
         if (part.type === 'reg' && op.key === 'kind') np.variant = String(op.value);
-        if (part.type === 'ctrl' && (op.key === 'inputs' || op.key === 'outputs')) {
-          const pins = relayout(part, part.variant, p);
-          if (pins) { np.pins = pins; kind = 'topology'; }
+        // a parameter that sets the pins (ctrl inputs / outputs, ADC bits, a subcircuit's pinout and title, ...): the symbol
+        // is laid out again, as for a variant change
+        const info = CATALOG[part.type];
+        if (info && !info.twoPin && !(part as any).symbol) {
+          const was = info.pins(part.variant, { ...info.params, ...(part.p || {}) }), now = info.pins(np.variant, { ...info.params, ...p });
+          if (was.length !== now.length || now.some((q, k) => !eqPt(q, was[k]))) {
+            const pins = relayout(part, np.variant, p);
+            if (pins) { np.pins = pins; kind = 'topology'; }
+          }
         }
       }
       let nd = { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) };
