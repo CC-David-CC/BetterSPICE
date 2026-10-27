@@ -2,9 +2,9 @@
 // flat virtualized results for search and "Show all".
 import { Resizer } from '@/shell/Resizer';
 import { signal, computed, effect } from '@preact/signals';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { editor } from '@/shell/adapters';
-import { activeTool, showToast } from '@/state/ui';
+import { activeTool, showToast, rememberPref } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
@@ -40,6 +40,9 @@ effect(() => { const v = JSON.stringify([...openCats.value]); try { localStorage
 export function openAllCategories() { openCats.value = new Set(families.value.map(f => f.id)); }
 const chosen = signal<Record<string, number>>({});
 const showAll = signal<{ label: string; kinds: string[] } | null>(null);
+rememberPref('libShowAll', showAll, v => v === null || (typeof v === 'object' && Array.isArray((v as { kinds?: unknown }).kinds)));
+/** scroll position of the tree, restored when it is shown again (search, Show all, a restart) */
+const TREE_SCROLL = 'bs.libScroll';
 
 /** Schematic-only items start their tool (same as the P / N hotkeys) instead of placing a part. */
 const TOOL_ITEMS: Record<string, string> = { probe: 'tool.probe', label: 'tool.label' };
@@ -150,16 +153,20 @@ const FAMILY_SYM: Record<string, [string, string?]> = {
 };
 
 function Tree() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { try { const y = Number(localStorage.getItem(TREE_SCROLL)); if (ref.current && y > 0) ref.current.scrollTop = y; } catch { /* no storage */ } }, []);
+  const saveScroll = (e: Event) => { try { localStorage.setItem(TREE_SCROLL, String(Math.round((e.currentTarget as HTMLElement).scrollTop))); } catch { /* no storage */ } };
   const mineOpen = openCats.value.has('myparts');
   const nMine = userParts.value.filter(i => i.source === 'user').length;
+  const nLib = userParts.value.length - nMine;
   return (
-    <div class="tree">
+    <div class="tree" ref={ref} onScroll={saveScroll}>
       <RecentFamily />
       <div>
         <button class={'cat' + (mineOpen ? ' open' : '')} aria-expanded={mineOpen} title="Parts and symbols you or an AI saved, and the shared part library" onClick={() => {
           const s = new Set(openCats.value); mineOpen ? s.delete('myparts') : s.add('myparts'); openCats.value = s;
         }}>
-          <span class="car">{mineOpen ? '▾' : '▸'}</span><PartSym type="subckt" fallback="ic" w={22} h={16} /><span class="cl">My parts</span><em>{nMine ? fmtCount(nMine) : 'empty'}</em>
+          <span class="car">{mineOpen ? '▾' : '▸'}</span><PartSym type="subckt" fallback="ic" w={22} h={16} /><span class="cl">My parts</span><em>{nMine ? fmtCount(nMine) : nLib ? `${fmtCount(nLib)} in the part library` : 'empty'}</em>
         </button>
         {mineOpen && <MyPartsBody />}
       </div>
@@ -247,7 +254,11 @@ const results = computed<Row[]>(() => {
       if (`${info.label} ${s.label} ${f.label} ${p.type}`.toLowerCase().includes(ql)) { seen.add(k); vs.push({ k: 'v', p, label: info.label, cat: s.label, sym: info.sym }); }
     }
     const us = userParts.value.filter(u => `${u.name} ${u.description ?? ''} ${u.file} ${u.type ?? ''}`.toLowerCase().includes(ql));
-    if (us.length) rows.push({ k: 'h', text: `My parts · ${us.length}` }, ...us.slice(0, 12).map(u => ({ k: 'u' as const, u })));
+    // the same names as the My parts family: the user's own parts, then the shared part library
+    for (const [src, title] of [['user', 'My parts'], ['library', 'Part library']] as const) {
+      const g = us.filter(u => u.source === src);
+      if (g.length) rows.push({ k: 'h', text: `${title} · ${g.length}` }, ...g.slice(0, 12).map(u => ({ k: 'u' as const, u })));
+    }
     if (vs.length) rows.push({ k: 'h', text: `Symbols · ${vs.length}` }, ...vs.slice(0, 12));
     const ex = examples.value.filter(e => `${e.name} ${e.description} ${e.category}`.toLowerCase().includes(ql));
     if (ex.length) rows.push({ k: 'h', text: `Examples · ${ex.length}` }, ...ex.slice(0, 6).map(e => ({ k: 'e' as const, e })));
