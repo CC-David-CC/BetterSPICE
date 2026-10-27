@@ -636,7 +636,9 @@ async function startTauri() {
     const path = C.filePath.value;
     unwatch?.(); unwatch = null;
     const mine = ++watchSeq;
-    if (!path) return;
+    // a bare file name (an opened example, a dropped file) is no file on disk: watching and re-reading it (SH-10) would
+    // load whatever file of that name sits in the app's working folder over the circuit
+    if (!path || !/^([a-zA-Z]:|[\\/])/.test(path)) return;
     // The watcher follows exactly this file (one watch at a time), and our own saves are filtered out in Rust.
     // `mine`: a watch that finished starting after the file changed again must not replace the newer one's handle.
     D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }, msg => {
