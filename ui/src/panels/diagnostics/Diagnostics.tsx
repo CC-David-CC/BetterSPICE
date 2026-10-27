@@ -1,6 +1,7 @@
 // Diagnostics: every Diag with code, message and fix; click highlights parts / points via the editor API.
 import { useState } from 'preact/hooks';
-import { diags, doc, editor, selection, type Diag } from '@/shell/adapters';
+import { doc, editor, selection, type Diag } from '@/shell/adapters';
+import { shownDiags as diags } from '@/shell/CanvasSlot';
 import { eng } from '@/shell/format';
 
 export function Diagnostics() {

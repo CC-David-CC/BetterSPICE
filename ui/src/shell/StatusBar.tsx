@@ -1,5 +1,6 @@
 import { computed } from '@preact/signals';
-import { diags, dt, usPerStep, nodeCount, fps, engineName, halted, running } from './adapters';
+import { shownDiags, emptySheet } from './CanvasSlot';
+import { dt, usPerStep, nodeCount, fps, engineName, halted, running } from './adapters';
 import { eng } from './format';
 import { runCommand } from './commands';
 import { tool } from '@/state/circuit';
@@ -35,13 +36,13 @@ const toolHint = computed<string | null>(() => {
   }
 });
 
-const errs = computed(() => diags.value.filter(d => d.severity === 'error').length);
-const warns = computed(() => diags.value.filter(d => d.severity !== 'error').length);
+const errs = computed(() => shownDiags.value.filter(d => d.severity === 'error').length);
+const warns = computed(() => shownDiags.value.filter(d => d.severity !== 'error').length);
 
 export function StatusBar() {
   return (
     <footer class={'status' + (toolHint.value ? ' tooling' : '')}>
-      <span>Engine <b>Live MNA · {engineName.value === 'wasm' ? 'WASM' : 'JS'}{halted.value ? ' · halted' : ''}</b></span>
+      <span>Engine <b>Live MNA · {emptySheet.value ? 'idle' : engineName.value === 'wasm' ? 'WASM' : 'JS'}{halted.value ? ' · halted' : ''}</b></span>
       <span title={accurate.value.tip} class={accurate.value.ok ? undefined : 'warn'}>Accurate <b>{accurate.value.text}</b></span>
       <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>

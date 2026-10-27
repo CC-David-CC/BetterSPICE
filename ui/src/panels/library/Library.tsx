@@ -1,7 +1,7 @@
 // Left library: search, vendor / dialect chips, taxonomy tree (families -> subcategories -> symbol variants -> models),
 // flat virtualized results for search and "Show all".
 import { Resizer } from '@/shell/Resizer';
-import { signal, computed } from '@preact/signals';
+import { signal, computed, effect } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { editor } from '@/shell/adapters';
 import { activeTool } from '@/state/ui';
@@ -31,7 +31,11 @@ function symbolOnly(p: TaxPart): boolean {
   try { pins = placePartPins({ type: p.type, variant: p.variant }, [0, 0]); } catch { return false; }
   return probeSimulates(p.type, p.variant, pins, { ...(CATALOG[p.type]?.params || {}) }) === false;
 }
-export const openCats = signal<Set<string>>(new Set(['power', 'transistors', 'analog']));
+// open families, remembered per viewer; a first run opens the everyday ones (Passives, Sources)
+const CATS_KEY = 'bs.libOpen';
+function savedCats(): string[] { try { const v = JSON.parse(localStorage.getItem(CATS_KEY) || 'null'); return Array.isArray(v) ? v.map(String) : ['passives', 'sources']; } catch { return ['passives', 'sources']; } }
+export const openCats = signal<Set<string>>(new Set(savedCats()));
+effect(() => { const v = JSON.stringify([...openCats.value]); try { localStorage.setItem(CATS_KEY, v); } catch { /* session only */ } });
 export function openAllCategories() { openCats.value = new Set(families.value.map(f => f.id)); }
 const chosen = signal<Record<string, number>>({});
 const showAll = signal<{ label: string; kinds: string[] } | null>(null);
