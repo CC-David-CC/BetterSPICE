@@ -34,3 +34,6 @@ bsim4v*.out
 
 # copies of retired entries' model files (tools/model-index/retire.py); README.md and index.csv are committed when small
 /library/broken/files/
+.claude/settings.local.json
+.claude/agent-gate.log
+.claude/gate-*.count
