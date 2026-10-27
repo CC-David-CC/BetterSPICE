@@ -96,6 +96,8 @@ function isTyping(t: EventTarget | null): boolean {
 
 /** Editor-scope hotkeys that still work while a text field has focus (file operations). */
 const TYPING_OK = new Set(['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O']);
+/** Browser reload keys: the WebView would reload the whole page when nothing prevents them. */
+const RELOAD = new Set(['F5', 'Ctrl+R', 'Ctrl+Shift+R', 'Ctrl+F5']);
 
 function findCommand(n: string): Command | undefined {
   for (const c of registry.values()) {
@@ -118,20 +120,26 @@ export function installHotkeys(isBlocked: () => boolean, isSuspended: () => bool
     const typing = isTyping(e.target);
     if (typing && !hk.startsWith('Ctrl') && !/^F\d+$/.test(hk) && hk !== 'Esc') return;
     const blocked = isBlocked();
+    // a key no command takes must not reload the page from a text field or behind a dialog either
+    const noReload = () => { if (capture && (typing || blocked) && RELOAD.has(hk)) e.preventDefault(); };
     const c = findCommand(normalise(hk));
-    if (!c) return;
+    if (!c) { noReload(); return; }
     // Canvas-level commands (undo, select all, copy / cut / paste, duplicate, rotate, ...) never run from a text field:
     // the field owns those keys (native select-all, copy, undo). Only the file keys keep working while typing.
-    if (typing && c.scope === 'editor' && !TYPING_OK.has(normalise(hk))) return;
-    const prio = typeof c.priority === 'function' ? c.priority() : !!c.priority;
+    if (typing && c.scope === 'editor' && !TYPING_OK.has(normalise(hk))) { noReload(); return; }
+    // a text field has focus, so the editor ignores the key: the shell runs it in the capture phase, after the field
+    // commits its text (blur), because number fields stop propagation and the bubble phase never saw F5 or Ctrl+S
+    const fromField = typing && hk !== 'Esc' && !blocked;
+    const prio = fromField || (typeof c.priority === 'function' ? c.priority() : !!c.priority);
     if (capture) {
       if (!prio && !blocked) return;
-      if (blocked && !prio && hk !== 'Ctrl+K') return; // dialog open: swallow nothing else
+      if (blocked && !prio && hk !== 'Ctrl+K') { noReload(); return; } // dialog open: swallow nothing else
     } else {
       if (prio || blocked || e.defaultPrevented) return;
     }
     if (c.enabled && !c.enabled()) { if (c.disabledHint) { e.preventDefault(); showToast(c.disabledHint, 3500); } return; }
     e.preventDefault();
+    if (fromField) (e.target as HTMLElement).blur();
     c.run();
   };
   const onCap = (e: KeyboardEvent) => handle(e, true);
