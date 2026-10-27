@@ -50,6 +50,18 @@ export function ExportImage() {
     } catch (e) { showToast(`Export failed: ${(e as Error).message}`); }
   };
 
+  /** The picture as a PNG on the clipboard (the usual way into a chat or a slide), at the chosen resolution. */
+  const copy = async () => {
+    const d0 = doc.peek();
+    if (!d0.parts.length && !d0.wires.length && !(d0.graphics?.length)) { showToast('Nothing to copy: the sheet is empty.'); return; }
+    try {
+      if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) throw new Error('this window has no image clipboard');
+      const png = await exportPng(Number(scale), opts);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      showToast(`Copied the schematic as a PNG (${pngScaleUsed()}×)`); logActivity('user', 'Copied the schematic image');
+    } catch (e) { showToast(`Copy failed: ${(e as Error).message}. Use Export PNG instead.`); }
+  };
+
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg expimg" role="dialog" aria-label="Export image">
@@ -67,7 +79,7 @@ export function ExportImage() {
             {err ? <p class="badtxt">Preview failed: {err}</p> : previewUrl ? <img src={previewUrl} alt="Export preview" /> : <p class="muted">Rendering…</p>}
           </div>
         </div>
-        <div class="dlg-f"><span>SVG stays sharp at any size; PNG is for chat and slides.</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2 pri" disabled={!!err} onClick={save}>Export {fmt.toUpperCase()}</button></div>
+        <div class="dlg-f"><span>SVG stays sharp at any size; PNG is for chat and slides.</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Cancel</button><button class="btn2" disabled={!!err} onClick={copy} title="PNG on the clipboard, at the resolution set for PNG">Copy PNG</button><button class="btn2 pri" disabled={!!err} onClick={save}>Export {fmt.toUpperCase()}</button></div>
       </div>
     </div>
   );
