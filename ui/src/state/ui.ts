@@ -75,6 +75,9 @@ export const lastAuthor = signal<Record<string, Author>>({});
 export const activity = signal<ActivityEntry[]>([]);
 export const agentPresence = signal<AgentPresence | null>(null);
 export const followAI = signal(true);
+/** An AI agent has talked to this window this session (the Follow AI pill appears only then). */
+export const agentSeen = signal(false);
+effect(() => { if (agentPresence.value) agentSeen.value = true; });
 /** Part ids highlighted by clicking an activity entry or diagnostic. */
 export const highlight = signal<{ parts: string[]; points: [number, number][] }>({ parts: [], points: [] });
 

@@ -553,6 +553,7 @@ async function handle(req: AgentRequest): Promise<{ result?: Json; error?: Json 
   const m = Object.prototype.hasOwnProperty.call(methods, req.method) ? methods[req.method] : undefined;
   // list_examples, list_parts, create_part and unknown methods: the hub answers natively.
   if (!m) return { error: { code: E_METHOD, message: `The window does not implement ${req.method}.` } };
+  if (req.author?.startsWith('ai:')) U.agentSeen.value = true;
   // The user pressed Take over: refuse AI requests until the block expires (read-only queries still answer).
   const blocked = (U as any).isAIBlocked?.() as boolean | undefined;
   const readOnly = /^(get_|list_|screenshot|parts[._]|symbols[._])/.test(req.method);
