@@ -5,9 +5,10 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { uiRequest } from './signals';
 import { CATALOG } from './symbols/index';
-import { inlineAsk } from './inline';
-import { parseEng } from '../engine/format';
+import { inlineAsk, inlineEdit, validName } from './inline';
+import { engv, parseEng, TS } from '../engine/format';
 import { pkey, type BscProbe } from '../engine/types';
+import { elementIds, labelId, wireId } from './docops';
 import { showToast } from '../state/ui';
 
 const SHELL = import.meta.glob(['../shell/index.ts', '../shell/index.tsx']);
@@ -58,60 +59,84 @@ export function probeOnce(p: BscProbe): boolean {
 }
 
 let open: HTMLDivElement | null = null;
-/** Removes the window listeners of the open menu (outside click, Esc). */
+/** Removes the window listeners of the open menu (outside click, keys). */
 let release: (() => void) | null = null;
 export function closeMenu() { release?.(); release = null; if (open) { open.remove(); open = null; } }
-const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+type Item = [string, string, () => void];
+
+/** Main value of a type, edited from its label (double-click) or "Edit value…". */
+export const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
+const PARAM_NAME: Record<string, string> = { r: 'resistance', c: 'capacitance', l: 'inductance', v: 'voltage', amp: 'amplitude', i: 'current', vset: 'output voltage', itrip: 'trip current', gain: 'gain', gm: 'transconductance', freq: 'frequency', fs: 'sample rate', gbw: 'gain-bandwidth' };
+
+/** Edit a part's main value in place at host px (x, y) ("4k7", "10u", ...). False when the type has none. */
+export function editPartValue(host: HTMLElement, x: number, y: number, partId: string): boolean {
+  const part = C.doc.peek().parts.find(p => p.id === partId);
+  const key = part ? MAIN_PARAM[part.type] : undefined;
+  if (!part || !key) return false;
+  const cur = part.p?.[key] ?? CATALOG[part.type]?.params[key];
+  // the short form ("4.7k") only when it is the exact value: Enter on 4.753k must not round it to 4.75k
+  const short = typeof cur === 'number' ? engv(cur, '').replace(TS, '') : '';
+  const shown = typeof cur === 'number' ? (parseEng(short) === cur ? short : String(Number(cur.toPrecision(12)))) : String(cur ?? '');
+  inlineEdit(host, x, y, {
+    label: `${part.id} ${PARAM_NAME[key] ?? key}`, value: shown, kind: 'value',
+    hint: 'For example 4.7k, 10u or 2.2e-3 · Enter to apply',
+    validate: txt => (txt && isFinite(parseEng(txt)) ? null : `"${txt}" is not a number. Type a value such as 4.7k, 10u or 2.2e-3.`),
+    onCommit: txt => { if (txt !== shown && parseEng(txt) !== cur) S.setParam(part.id, key, parseEng(txt)); },
+  });
+  return true;
+}
+
+/** Toggle a switch, or step a selector switch to its next position (click on the part, "Toggle" in its menu). */
+export function toggleSwitch(id: string): boolean {
+  const part = C.doc.peek().parts.find(p => p.id === id);
+  if (part && part.type === 'switch') {
+    const closed = part.p?.closed === 0 || part.p?.closed === false ? 1 : 0;
+    C.applyOps({ op: 'set', id: part.id, key: 'closed', value: closed }, 'user', { summary: `${part.id} ${closed ? 'closed' : 'opened'}` });
+    return true;
+  }
+  if (part && part.type === 'sw' && !/^(push_|dip)/.test(part.variant || '')) {
+    const n = part.variant === 'rotary' ? Math.max(2, Math.round(Number(part.p?.positions ?? (part.pins.length - 1)))) : 2;
+    const st = (Math.round(Number(part.p?.state ?? 0)) + 1) % n;
+    C.applyOps({ op: 'set', id: part.id, key: 'state', value: st }, 'user', { summary: `${part.id} → position ${st}` });
+    return true;
+  }
+  return false;
+}
+
+/** Types that take no device model: no Assign / Quick model in their menu. */
+const NO_MODEL = /^(gnd|switch|sw|wireseg|vdc|vsin|vpulse|vpwl|vsquare|vfunc|ifunc|idc|isin|battery)$/;
 
 /** Show the part context menu at host-relative CSS px. */
 export function showPartMenu(host: HTMLElement, x: number, y: number, partId: string) {
-  closeMenu();
   if (!C.selection.peek().includes(partId)) C.select([partId]);
-  const items: [string, string, () => void][] = [
-    ['Assign model…', 'Dbl-click', () => openModelDialog(partId, 'library')],
-    ['Quick model…', '', () => openModelDialog(partId, 'quick')],
+  const part = C.doc.peek().parts.find(p => p.id === partId);
+  const items: Item[] = [
+    ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || ''))) ? [['Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
+    ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
+    ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', 'Dbl-click', () => openModelDialog(partId, 'library')], ['Quick model…', '', () => openModelDialog(partId, 'quick')]] as Item[] : []),
+    ['Copy', 'Ctrl C', () => C.copySelection()],
+    ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
     ['Rotate', 'Ctrl R', () => C.rotateSelection()],
     ['Mirror', 'Ctrl E', () => C.mirrorSelection()],
     ['Delete', 'Del', () => C.deleteSelection()],
-    ...((): [string, string, () => void][] => {
+    ...((): Item[] => {
       // a part already probed offers to remove that probe instead of adding a second one
       const want = partProbe(partId), have = want ? existingProbe(want) : undefined;
       return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]] : [['Add probe', '', () => probePart(partId)]];
     })(),
-    ...(C.selection.peek().length > 1 || C.selection.peek().length === 1 ? [['Create subcircuit from selection', '', () => { inlineAsk({ label: 'Subcircuit sheet name', value: 'Subcircuit', hint: 'Enter to create · Esc to cancel', onCommit: n => C.createSubcircuitFromSelection(n) }, [x, y]); }] as [string, string, () => void]] : []),
+    ['Create subcircuit from selection', '', () => { inlineAsk({ label: 'Subcircuit sheet name', value: 'Subcircuit', hint: 'Enter to create · Esc to cancel', onCommit: n => C.createSubcircuitFromSelection(n) }, [x, y]); }],
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
-  const m = document.createElement('div');
-  m.className = 'bs-menu';
-  m.setAttribute('role', 'menu');
-  m.innerHTML = `<div class="bs-menu-head">${escHtml(partId)}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${l}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('');
-  host.appendChild(m);
-  const r = host.getBoundingClientRect();
-  const w = m.offsetWidth, h = m.offsetHeight;
-  m.style.left = Math.max(4, Math.min(x, r.width - w - 4)) + 'px';
-  m.style.top = Math.max(4, Math.min(y, r.height - h - 4)) + 'px';
-  m.addEventListener('mousedown', e => e.stopPropagation());
-  m.addEventListener('click', e => {
-    const b = (e.target as HTMLElement).closest('button');
-    if (!b) return;
-    const it = items[+b.dataset.i!];
-    closeMenu();
-    it[2]();
-  });
-  const off = (e: Event) => { if (!m.contains(e.target as Node)) closeMenu(); };
-  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); } };
-  // armed on the next tick so the click that opened the menu does not close it; closeMenu() (item click, another menu,
-  // editor teardown) always removes both listeners, so an Escape later is not swallowed by a menu that is already gone
-  let armed = true;
-  setTimeout(() => { if (!armed) return; window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true); });
-  release = () => { armed = false; window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); };
-  (m.querySelector('button') as HTMLButtonElement | null)?.focus();
-  open = m;
+  showMenu(host, x, y, partId, items);
 }
 
-/** Context menu for a net (wire, label, flag): probe it on the scope or add it to the logic analyzer. */
+/** Context menu for a net (wire, label, flag) at grid point `at`: probe, label, highlight or select it. */
 export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number, number], netName: string) {
-  showMenu(host, x, y, netName, [
+  const d = C.doc.peek(), t = C.topology.peek(), n = t.netOf.get(pkey(at[0], at[1]));
+  const onNet = (q: [number, number]) => n !== undefined && t.netOf.get(pkey(q[0], q[1])) === n;
+  const labels = d.labels.filter(l => onNet(l.at));
+  const items: Item[] = [
     ['Add probe (scope)', '', () => probeOnce({ label: `V ${netName}`, kind: 'v', at })],
     ['Add to logic analyzer…', '', () => {
       inlineAsk({
@@ -120,16 +145,38 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
         onCommit: t => S.addLogicProbe(at, `D ${netName}`, parseEng(t)),
       }, [x, y]);
     }],
+    // a labelled net renames every label of it in this sheet (one undo step); an unnamed one gets its first label
+    labels.length
+      ? ['Rename net…', '', () => inlineAsk({ label: `Rename net ${labels[0].name}`, value: labels[0].name, validate: validName, onCommit: name => {
+        if (name !== labels[0].name) C.applyOps([{ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name, at: l.at }))], 'user', { summary: `Renamed net ${labels[0].name} to ${name}` });
+      } }, [x, y])]
+      : ['Add net label…', 'N', () => inlineAsk({ label: 'Net label name', value: 'NET1', validate: validName, onCommit: name => C.applyOps({ op: 'label', name, at }) }, [x, y])],
+    ['Highlight net', '', () => { const h = { at }; C.netHighlight.value = h; setTimeout(() => { if (C.netHighlight.peek() === h) C.netHighlight.value = null; }, 3000); }],
+    ['Select connected', '', () => C.select([...d.wires.filter((_, i) => n !== undefined && t.wireNet[i] === n).map(wireId), ...labels.map(labelId)])],
+  ];
+  showMenu(host, x, y, netName, items);
+}
+
+/** Context menu of the empty canvas at grid point `at`: paste there, place the common parts, fit, select all. */
+export function showCanvasMenu(host: HTMLElement, x: number, y: number, at: [number, number]) {
+  const place = (type: string, name: string, key: string): Item => [`Place ${name}`, key, () => C.startPlacing(type)];
+  showMenu(host, x, y, 'Schematic', [
+    ...(C.hasClipboard() ? [['Paste here', 'Ctrl V', () => C.paste(at)] as Item] : []),
+    place('res', 'resistor', 'R'), place('cap', 'capacitor', 'C'), place('vdc', 'DC source', 'V'), place('gnd', 'ground', 'G'),
+    ['Wire', 'W', () => C.setTool('wire')],
+    ['Net label', 'N', () => C.setTool('label', '')],
+    ['Fit view', 'F', () => C.viewFit()],
+    ['Select all', 'Ctrl A', () => C.select(elementIds(C.doc.peek(), false))],
   ]);
 }
 
-function showMenu(host: HTMLElement, x: number, y: number, head: string, items: [string, string, () => void][]) {
+function showMenu(host: HTMLElement, x: number, y: number, head: string, items: Item[]) {
   closeMenu();
   const m = document.createElement('div');
   m.className = 'bs-menu';
   m.setAttribute('role', 'menu');
   const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  m.innerHTML = `<div class="bs-menu-head">${esc(head)}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${esc(l)}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('');
+  m.innerHTML = `<div class="bs-menu-head">${esc(head)}</div>` + items.map(([l, k], i) => `<button role="menuitem" data-i="${i}"><span>${esc(l)}</span>${k ? `<kbd>${esc(k)}</kbd>` : ''}</button>`).join('');
   host.appendChild(m);
   const r = host.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(x, r.width - m.offsetWidth - 4)) + 'px';
@@ -137,11 +184,22 @@ function showMenu(host: HTMLElement, x: number, y: number, head: string, items: 
   m.addEventListener('mousedown', e => e.stopPropagation());
   m.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; const it = items[+b.dataset.i!]; closeMenu(); it[2](); });
   const off = (e: Event) => { if (!m.contains(e.target as Node)) closeMenu(); };
-  // Escape closes it like the part menu (it used to stay open until the next click)
-  const escKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); } };
+  // Esc closes; ↑ / ↓ (Home / End) move between the items and Enter runs the focused one
+  const keys = (e: KeyboardEvent) => {
+    const bs = [...m.querySelectorAll('button')] as HTMLButtonElement[], i = bs.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (k: number) => { e.preventDefault(); e.stopPropagation(); bs[(k + bs.length) % bs.length]?.focus(); };
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); }
+    else if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i < 0 ? bs.length - 1 : i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(bs.length - 1);
+    else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); e.stopPropagation(); bs[i].click(); }
+  };
+  // armed on the next tick so the click that opened the menu does not close it; closeMenu() (item click, another menu,
+  // editor teardown) always removes both listeners, so a key later is not swallowed by a menu that is already gone
   let armed = true;
-  setTimeout(() => { if (armed) { window.addEventListener('mousedown', off, true); window.addEventListener('keydown', escKey, true); } });
-  release = () => { armed = false; window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', escKey, true); };
+  setTimeout(() => { if (armed) { window.addEventListener('mousedown', off, true); window.addEventListener('keydown', keys, true); } });
+  release = () => { armed = false; window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', keys, true); };
   (m.querySelector('button') as HTMLButtonElement | null)?.focus();
   open = m;
 }

@@ -19,7 +19,7 @@ import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signal
 import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showPartMenu, showNetMenu, closeMenu, openModelDialog, probeOnce, MENU_STYLE } from './menu';
+import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, toggleSwitch, editPartValue, MENU_STYLE } from './menu';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
@@ -1472,7 +1472,8 @@ export class Editor {
           const hit = this.hitTest(sx, sy);
           if (hit && isWireId(hit)) { const w = parseWireId(hit)!; showNetMenu(this.host, sx, sy, [w[0], w[1]], this.netDisplayAt([w[0], w[1]])); }
           else if (hit && /^(l|pw|g|po):/.test(hit)) { const m = /@(-?\d+),(-?\d+)$/.exec(hit)!; const at: Pt = [+m[1], +m[2]]; showNetMenu(this.host, sx, sy, at, this.netDisplayAt(at)); }
-          else if (hit && !hit.startsWith('p:') && !hit.startsWith('gr:') && !hit.startsWith('sh:')) showPartMenu(this.host, sx, sy, hit);
+          else if (hit && C.doc.peek().parts.some(p => p.id === hit)) showPartMenu(this.host, sx, sy, hit);
+          else if (!hit) showCanvasMenu(this.host, sx, sy, this.snap(sx, sy));
         }
       }
     } else if (dr.kind === 'move') {
@@ -1481,16 +1482,8 @@ export class Editor {
         // moved wires, labels and flags stay selected under their new ids
         C.moveElements(dr.ids, dr.dx, dr.dy);
       } else if (!dr.moved && dr.clickId && !dr.additive) {
-        const part = C.doc.peek().parts.find(p => p.id === dr.clickId);
-        if (part && part.type === 'switch') {
-          const closed = part.p?.closed === 0 || part.p?.closed === false ? 1 : 0;
-          C.applyOps({ op: 'set', id: part.id, key: 'closed', value: closed }, 'user', { summary: `${part.id} ${closed ? 'closed' : 'opened'}` });
-        } else if (part && part.type === 'sw' && !/^(push_|dip)/.test(part.variant || '')) {
-          // click toggles / cycles the switch position
-          const n = part.variant === 'rotary' ? Math.max(2, Math.round(Number(part.p?.positions ?? (part.pins.length - 1)))) : 2;
-          const st = (Math.round(Number(part.p?.state ?? 0)) + 1) % n;
-          C.applyOps({ op: 'set', id: part.id, key: 'state', value: st }, 'user', { summary: `${part.id} → position ${st}` });
-        }
+        // click toggles / cycles a switch
+        toggleSwitch(dr.clickId);
         C.select([dr.clickId]);
       }
     } else if (dr.kind === 'gfx') {
@@ -1541,20 +1534,7 @@ export class Editor {
       const [wx, wy] = this.toWorld(sx, sy);
       for (const lb of this.ensureGeo().labels.values()) {
         if (wx < lb.x || wx > lb.x + lb.w || wy < lb.y || wy > lb.y + lb.h) continue;
-        const part = C.doc.peek().parts.find(p => p.id === lb.owner);
-        const key = part ? MAIN_PARAM[part.type] : undefined;
-        if (!part || !key) break;
-        const cur = part.p?.[key] ?? CATALOG[part.type]?.params[key];
-        const [lx, ly] = [lb.x * this.scale + this.ox, (lb.y + lb.h) * this.scale + this.oy];
-        // the short form ("4.7k") only when it is the exact value: Enter on 4.753k must not round it to 4.75k
-        const short = typeof cur === 'number' ? engv(cur, '').replace(TS, '') : '';
-        const shown = typeof cur === 'number' ? (parseEng(short) === cur ? short : String(Number(cur.toPrecision(12)))) : String(cur ?? '');
-        inlineEdit(this.host, lx - 8, ly - 4, {
-          label: `${part.id} ${PARAM_NAME[key] ?? key}`, value: shown, kind: 'value',
-          hint: 'For example 4.7k, 10u or 2.2e-3 · Enter to apply',
-          validate: txt => (txt && isFinite(parseEng(txt)) ? null : `"${txt}" is not a number. Type a value such as 4.7k, 10u or 2.2e-3.`),
-          onCommit: txt => { if (txt !== shown && parseEng(txt) !== cur) S.setParam(part.id, key, parseEng(txt)); },
-        });
+        if (!editPartValue(this.host, lb.x * this.scale + this.ox - 8, (lb.y + lb.h) * this.scale + this.oy - 4, lb.owner)) break;
         return;
       }
     }
@@ -1725,8 +1705,6 @@ export class Editor {
   }
 }
 
-/** Main value edited from the canvas label (double-click). */
-const PARAM_NAME: Record<string, string> = { r: 'resistance', c: 'capacitance', l: 'inductance', v: 'voltage', amp: 'amplitude', i: 'current', vset: 'output voltage', itrip: 'trip current', gain: 'gain', gm: 'transconductance', freq: 'frequency', fs: 'sample rate', gbw: 'gain-bandwidth' };
 /** Net label tool: the name suggested for the next label (NET1, then one past the last placed name). */
 let lastLabel = '';
 function suggestLabel(): string {
@@ -1735,7 +1713,6 @@ function suggestLabel(): string {
   for (let k = 0; used.has(n) && k < 999; k++) n = nextName(n);
   return n;
 }
-const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
 
 function isTyping(e: Event): boolean {
   return fieldOwnsKey(e.target, (e as KeyboardEvent).key ?? '');
