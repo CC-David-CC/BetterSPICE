@@ -7,6 +7,8 @@ import * as C from './circuit';
 import { showToast } from './ui';
 
 export const AUTOSAVE_KEY = 'bspice.autosave.v1';
+/** Copies that did not reopen at the last start (kept for the user or support, never overwritten by autosave). */
+export const AUTOSAVE_FAILED_KEY = 'bspice.autosave.failed';
 interface Saved { time: number; docs: { title: string; path: string | null; text: string }[] }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -39,16 +41,20 @@ export function recoverAutosave(): number {
   if (!saved || !Array.isArray(saved.docs) || !saved.docs.length) return 0;
   let n = 0;
   const when = new Date(saved.time).toLocaleString();
+  const failed: Saved['docs'] = [];
   for (const d of saved.docs) {
     if (typeof d?.text !== 'string') continue;
     const id = C.openTab(d.text, d.path ?? null, 'file');
-    if (id === null) continue;
+    // a copy that does not open is kept aside (the next autosave would overwrite it), never dropped silently
+    if (id === null) { failed.push(d); continue; }
     // the recovered copy is not on disk yet
     C.markUnsaved();
     n++;
   }
-  if (n) showToast(`Recovered ${n} unsaved circuit${n > 1 ? 's' : ''} from ${when}. Save to keep ${n > 1 ? 'them' : 'it'}.`, 9000);
-  else showToast('An autosaved circuit could not be reopened (the copy is damaged); it was discarded.', 8000);
+  if (failed.length) { try { localStorage.setItem(AUTOSAVE_FAILED_KEY, JSON.stringify({ time: saved.time, docs: failed } satisfies Saved)); } catch { /* storage unavailable */ } }
+  const lost = failed.length ? ` ${failed.map(d => d.title).join(', ')} could not be reopened; the copy is kept in browser storage under "${AUTOSAVE_FAILED_KEY}".` : '';
+  if (n) showToast(`Recovered ${n} unsaved circuit${n > 1 ? 's' : ''} from ${when}. Save to keep ${n > 1 ? 'them' : 'it'}.${lost}`, 9000);
+  else if (lost) showToast(`An autosaved circuit from ${when} could not be reopened:${lost}`, 10000);
   autosaveNow();
   return n;
 }
