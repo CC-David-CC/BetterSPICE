@@ -14,7 +14,7 @@ import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probe
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
-import { flatten, hasSheets, pathPrefix } from '@/editor/flatten';
+import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
 import type { BscProbe } from '@/engine/types';
 
 function resampleTo(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
@@ -207,10 +207,16 @@ export const editor = {
 effect(() => { activeTool.value = C.tool.value.kind; });
 
 // ---------- analyses (Simulate button; real call goes through Tauri / WASM, AG2) ----------
-/** The document analyses run on: the root, flattened when it has sheets (same as the live engine). */
+/** The document analyses run on: the root, flattened when it has sheets, custom-symbol package pins tied (same as the
+ *  live engine and the desktop bridge). One copy per root, so the net map cache keeps working. */
+const auxDocs = new WeakMap<Doc, Doc>();
 export function analysisDoc(): { doc: Doc; offset: (at: [number, number]) => [number, number] } {
   const r = C.root.peek();
-  if (!hasSheets(r)) return { doc: r, offset: at => at };
+  if (!hasSheets(r)) {
+    let d = auxDocs.get(r);
+    if (!d) { d = withAuxLabels(r); auxDocs.set(r, d); }
+    return { doc: d, offset: at => at };
+  }
   const f = flatten(r);
   const o = f.offsets.get(pathPrefix(C.sheetPath.peek())) ?? [0, 0];
   return { doc: f.doc, offset: at => [at[0] + o[0], at[1] + o[1]] };
