@@ -62,8 +62,12 @@ function runOn<T = TranOut>(w: Worker, job: TranJob | CallJob, progress: (p: num
   });
 }
 
+/** Calls and transient batches in flight: the idle timer never terminates a worker while one of them still runs
+ *  (an operating point started with its net map would otherwise be killed 30 s after the net map returned). */
+let inflight = 0;
 function idleLater() {
   if (idleTimer) clearTimeout(idleTimer);
+  if (inflight > 0) { idleTimer = null; return; }
   idleTimer = setTimeout(() => { workers.forEach(w => w.terminate()); workers = []; idleTimer = null; }, IDLE_MS);
 }
 
@@ -75,11 +79,12 @@ export async function runCall<T = any>(call: CallJob['call'], args: unknown[]): 
   const inline = async () => { const m = await loadWasmModule(); const r = m[call](...args); return (typeof r === 'string' ? JSON.parse(r) : r) as T; };
   if (broken) return inline();
   if (!workers.length) { const w = spawn(); if (!w) return inline(); workers.push(w); }
+  inflight++;
   try { return await runOn<T>(workers[0], { call, args }, () => {}); }
   catch (e) {
     if ((e as any)?.workerFailed) { broken = true; workers.forEach(w => w.terminate()); workers = []; return inline(); }
     throw e;
-  } finally { idleLater(); }
+  } finally { inflight--; idleLater(); }
 }
 
 /** Run transients in parallel; results in job order. progress(0..1) is the mean over all jobs. */
@@ -110,8 +115,10 @@ export async function runTrans(jobs: TranJob[], progress: (p: number) => void = 
       prog[k] = 1; report();
     }
   };
+  inflight++;
   try { await Promise.all(workers.slice(0, n).map(lane)); }
   finally {
+    inflight--;
     if (broken) { workers.forEach(w => w.terminate()); workers = []; }
     idleLater();
   }
