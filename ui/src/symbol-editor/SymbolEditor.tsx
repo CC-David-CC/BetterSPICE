@@ -104,6 +104,11 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   const init = useMemo(() => initialSymbol(target), []);
   const [sym, setSymRaw] = useState<SymbolDoc>(init.sym);
   const hist = useRef<{ undo: SymbolDoc[]; redo: SymbolDoc[] }>({ undo: [], redo: [] });
+  /** the symbol as last saved (or opened): Esc / a click outside asks once before discarding anything newer */
+  const saved = useRef<SymbolDoc>(init.sym);
+  const closeArmed = useRef(-Infinity);
+  /** Id as typed (null = show sym.id): slugging every keystroke ate a typed "-" and an emptied field */
+  const [idText, setIdText] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('select');
   const [sel, setSel] = useState<Sel>(null);
   const [view, setView] = useState({ cx: 0, cy: 0, z: 2.2 });
@@ -278,7 +283,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName || '');
-      if (e.key === 'Escape') { if (draft) { setDraft(null); return; } if (tool !== 'select') { setTool('select'); return; } e.stopPropagation(); onClose(); return; }
+      if (e.key === 'Escape') { if (draft) { setDraft(null); return; } if (tool !== 'select') { setTool('select'); return; } e.stopPropagation(); requestClose(); return; }
       if (typing) return;
       const lk = latinKey(e).toLowerCase();
       if ((e.ctrlKey || e.metaKey) && lk === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -294,6 +299,13 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     return () => window.removeEventListener('keydown', k, true);
   });
 
+  /** Esc / backdrop: closes at once when nothing changed since the last save, else the second request within 4 s does */
+  const requestClose = () => {
+    if (sym === saved.current || performance.now() - closeArmed.current < 4000) { onClose(); return; }
+    closeArmed.current = performance.now();
+    setStatus('Unsaved changes: press Esc or click outside again to discard them (Cancel discards at once).');
+  };
+
   /* ---------------------------------------------------------- save */
   const canSave = !audit.errors.length;
   const doSave = async (mode: 'target' | 'library' | 'download') => {
@@ -303,7 +315,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
       if (mode === 'download') {
         const text = JSON.stringify(out, null, 2) + '\n';
         const p = await saveUserFile(`${out.id}.bssym`, text, { name: 'BetterSPICE symbol', extensions: ['bssym'] });
-        if (p) setStatus(`Saved ${p}`);
+        if (p) { saved.current = sym; setStatus(`Saved ${p}`); }
         return;
       }
       if (target.kind === 'pins') { target.onSave(out); onClose(); return; }
@@ -311,12 +323,13 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
         const { bssym: _v, ...section } = out;
         const bs = { ...target.bspart, symbol: section };
         if (target.onSave && mode === 'target') target.onSave(bs);
-        else { const it = await saveUserPart(bs); setStatus(`Saved ${it.file} to My parts`); }
+        else { const it = await saveUserPart(bs); saved.current = sym; setStatus(`Saved ${it.file} to My parts`); }
         if (mode === 'target') onClose();
         return;
       }
       if (target.onSave && mode === 'target') { target.onSave(out); onClose(); return; }
       const it = await saveUserSymbol(out);
+      saved.current = sym;
       setStatus(`Saved ${it.file} to My parts`);
       if (mode === 'target') onClose();
     } catch (e) { setStatus(`Could not save: ${e instanceof Error ? e.message : String(e)}`); }
@@ -350,12 +363,12 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   const saveLabel = target.kind === 'pins' ? 'Use in part' : target.kind === 'bspart' ? (target.onSave ? 'Save to part' : 'Save part to My parts') : (target.onSave ? 'Save' : 'Save to My parts');
 
   return (
-    <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) requestClose(); }}>
       <style>{SYMED_STYLE}</style>
       <div class="dlg symed" role="dialog" aria-label="Symbol editor">
         <div class="dlg-h">
           <h2>{title}</h2>
-          <label class="se-idf"><span>Id</span><input class="input" value={sym.id} onInput={e => setSym({ ...sym, id: slugId((e.currentTarget as HTMLInputElement).value) }, false)} /></label>
+          <label class="se-idf"><span>Id</span><input class="input" value={idText ?? sym.id} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setIdText(v); setSym({ ...sym, id: slugId(v) }, false); }} onBlur={() => setIdText(null)} /></label>
           <label class="se-idf"><span>Title</span><input class="input" value={sym.title || ''} onInput={e => setSym({ ...sym, title: (e.currentTarget as HTMLInputElement).value }, false)} /></label>
           <span class="pill">Pins <b>{sym.pins.length}</b></span>
           <span class={'pill'}><i class={audit.errors.length ? 'err' : audit.warnings.length ? 'off' : ''} />{audit.errors.length ? `${audit.errors.length} error${audit.errors.length > 1 ? 's' : ''}` : audit.warnings.length ? `${audit.warnings.length} warning${audit.warnings.length > 1 ? 's' : ''}` : 'Audit clean'}</span>
