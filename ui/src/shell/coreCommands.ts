@@ -62,6 +62,7 @@ const place = (type: string, variant?: string) => () => { activeTool.value = 'pl
 const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
 const setDock = (t: typeof scopeTab.value) => () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; scopeTab.value = t; dockExtra.value = 'none'; };
 const hasSel = () => selection.value.length > 0;
+const timebase = (v: number, text: string) => () => { sim.setSpeed(v); showToast(`Timebase ${text}`, 1500); };
 /** set the current-dot speed and say it: paused, the dots do not move, so the change was invisible */
 const dotSpeed = (v: number) => { setCurrentSpeed(v); showToast(`Current dots ${+currentSpeed.peek().toPrecision(2)}×`, 1500); };
 
@@ -91,7 +92,7 @@ export function registerCoreCommands() {
     { id: 'edit.undo', label: 'Undo', hotkey: 'Ctrl+Z', scope: 'editor', menuPath: 'Edit/Undo', group: 0, run: undo, enabled: () => canUndo.value },
     { id: 'edit.redo', label: 'Redo', hotkey: 'Ctrl+Y / Ctrl+Shift+Z', scope: 'editor', menuPath: 'Edit/Redo', group: 0, run: redo, enabled: () => canRedo.value },
     { id: 'edit.cut', label: 'Cut', hotkey: 'Ctrl+X', scope: 'editor', menuPath: 'Edit/Cut', group: 1, enabled: hasSel, run: () => editor.cut() },
-    { id: 'edit.copy', label: 'Copy', hotkey: 'Ctrl+C', scope: 'editor', menuPath: 'Edit/Copy', group: 1, enabled: hasSel, run: () => { if (editor.copy()) showToast(`Copied ${selection.value.length} item(s)`); } },
+    { id: 'edit.copy', label: 'Copy', hotkey: 'Ctrl+C', scope: 'editor', menuPath: 'Edit/Copy', group: 1, enabled: hasSel, run: () => { if (editor.copy()) showToast(`Copied ${selection.value.length} item${selection.value.length === 1 ? '' : 's'}`); } },
     { id: 'edit.paste', label: 'Paste', hotkey: 'Ctrl+V', scope: 'editor', menuPath: 'Edit/Paste', group: 1, enabled: () => editor.hasClipboard(), run: () => editor.paste() },
     { id: 'edit.delete', label: 'Delete', hotkey: 'Del / Backspace', scope: 'editor', menuPath: 'Edit/Delete', group: 1, enabled: hasSel, run: () => editor.deleteSelection() },
     { id: 'edit.duplicate', label: 'Duplicate', hotkey: 'Ctrl+D', scope: 'editor', menuPath: 'Edit/Duplicate', group: 1, enabled: hasSel, run: () => { C.duplicateSelection(); } },
@@ -120,9 +121,11 @@ export function registerCoreCommands() {
     { id: 'view.scope', label: 'Scope', hotkey: 'Alt+1', menuPath: 'View/Scope', group: 2, run: setDock('scope') },
     { id: 'view.bode', label: 'Bode plot', hotkey: 'Alt+2', menuPath: 'View/Bode', group: 2, run: setDock('bode') },
     { id: 'view.fft', label: 'FFT', hotkey: 'Alt+3', menuPath: 'View/FFT', group: 2, run: setDock('fft') },
-    { id: 'view.logic', label: 'Logic analyzer', hotkey: 'Alt+6', menuPath: 'View/Logic', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'logic'; } },
-    { id: 'view.diagnostics', label: 'Diagnostics', hotkey: 'Alt+4', menuPath: 'View/Diagnostics', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'diagnostics'; } },
-    { id: 'view.activity', label: 'Activity', hotkey: 'Alt+5', menuPath: 'View/Activity', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'activity'; } },
+    { id: 'view.logic', label: 'Logic analyzer', hotkey: 'Alt+4', menuPath: 'View/Logic', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'logic'; } },
+    { id: 'view.console', label: 'Console', hotkey: 'Alt+5', menuPath: 'View/Console', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'console'; } },
+    // Alt+1 ... 7 follow the dock tabs left to right: Scope, Bode, FFT, Logic, Console, Diagnostics, Activity
+    { id: 'view.diagnostics', label: 'Diagnostics', hotkey: 'Alt+6', menuPath: 'View/Diagnostics', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'diagnostics'; } },
+    { id: 'view.activity', label: 'Activity', hotkey: 'Alt+7', menuPath: 'View/Activity', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'activity'; } },
     { id: 'view.followAI', label: 'Follow AI', hotkey: 'Ctrl+Shift+F', menuPath: 'View/Follow AI', group: 3, run: () => { followAI.value = !followAI.value; }, checked: () => followAI.value },
     { id: 'view.theme', label: 'Light theme', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Light theme', group: 3, run: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark'; }, checked: () => theme.value === 'light' },
     { id: 'view.vcolor', label: 'Design voltage colours', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design' },
@@ -180,10 +183,11 @@ export function registerCoreCommands() {
     { id: 'sim.toggle', label: 'Run / pause live simulation', hotkey: 'Space', scope: 'editor', menuPath: 'Simulate/Run', group: 0, run: () => { sim.toggle(); }, checked: () => running.value },
     { id: 'sim.step', label: 'Step one timestep', hotkey: '.', scope: 'editor', menuPath: 'Simulate/Step', group: 0, run: () => sim.step() },
     { id: 'sim.reset', label: 'Reset to t = 0', hotkey: 'Ctrl+Shift+Backspace', menuPath: 'Simulate/Reset', group: 0, run: () => sim.reset() },
-    { id: 'sim.speed1000', label: 'Speed 1/1000', hotkey: '1', menuPath: 'Simulate/Speed', group: 1, run: () => sim.setSpeed(0.001), checked: () => speed.value === 0.001 },
-    { id: 'sim.speed100', label: 'Speed 1/100', hotkey: '2', menuPath: 'Simulate/Speed', group: 1, run: () => sim.setSpeed(0.01), checked: () => speed.value === 0.01 },
-    { id: 'sim.speed10', label: 'Speed 1/10', hotkey: '3', menuPath: 'Simulate/Speed', group: 1, run: () => sim.setSpeed(0.1), checked: () => speed.value === 0.1 },
-    { id: 'sim.speed1', label: 'Speed 1× (real time)', hotkey: '4', menuPath: 'Simulate/Speed', group: 1, run: () => sim.setSpeed(1), checked: () => speed.value === 1 },
+    // named like the toolbar's Timebase (simulated time per real second), and said: a stray digit changed it silently
+    { id: 'sim.speed1000', label: 'Timebase 1 ms/s', hotkey: '1', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.001, '1 ms/s'), checked: () => speed.value === 0.001 },
+    { id: 'sim.speed100', label: 'Timebase 10 ms/s', hotkey: '2', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.01, '10 ms/s'), checked: () => speed.value === 0.01 },
+    { id: 'sim.speed10', label: 'Timebase 100 ms/s', hotkey: '3', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.1, '100 ms/s'), checked: () => speed.value === 0.1 },
+    { id: 'sim.speed1', label: 'Timebase 1 s/s (real time)', hotkey: '4', menuPath: 'Simulate/Speed', group: 1, run: timebase(1, '1 s/s (real time)'), checked: () => speed.value === 1 },
     { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: 'F5', menuPath: 'Simulate/Simulate', group: 2, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); viewMode.value = viewMode.value === 'schematic' ? 'split' : viewMode.value; } },
     { id: 'sim.setup', label: 'Simulation setup…', hotkey: 'F6', menuPath: 'Simulate/Setup', group: 2, run: () => openDialog('simsetup') },
     // Analysis
@@ -200,7 +204,12 @@ export function registerCoreCommands() {
     { id: 'tools.myParts', label: 'My parts (library)', hotkey: 'Ctrl+Alt+M', menuPath: 'Tools/My parts', group: 0, run: showMyParts },
     { id: 'tools.search', label: 'Search models and parts', hotkey: '/', menuPath: 'Tools/Search', group: 0, run: () => { document.querySelector<HTMLInputElement>('#lib-search')?.focus(); } },
     { id: 'tools.aiDemo', label: 'Simulate an AI agent session (demo)', hotkey: 'Ctrl+Alt+I', menuPath: 'Tools/AI demo', group: 1, run: aiDemo },
-    { id: 'tools.clearActivity', label: 'Clear activity log', hotkey: 'Ctrl+Alt+L', menuPath: 'Tools/Clear activity', group: 1, run: () => { activity.value = []; } },
+    { id: 'tools.clearActivity', label: 'Clear activity log', hotkey: 'Ctrl+Alt+L', menuPath: 'Tools/Clear activity', group: 1, run: () => {
+      // no confirmation: the toast offers Undo instead
+      const before = activity.value;
+      activity.value = [];
+      showToast(`Cleared ${before.length} activity entr${before.length === 1 ? 'y' : 'ies'}`, 6000, { action: { label: 'Undo', run: () => { activity.value = [...before, ...activity.peek()]; } } });
+    } },
     // Examples
     // priority (before the editor) only when no other dialog is open: E used to swap the Model dialog or the wizard for Examples
     { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, priority: () => dialog.value === null || dialog.value === 'examples', run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },

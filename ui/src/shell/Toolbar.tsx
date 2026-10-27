@@ -126,7 +126,7 @@ const GROUPS: Group[] = [
     {haltReason.value
       ? <button class="run halt" aria-label={`Halted on ${haltReason.value}: open Diagnostics`} title={`The engine stopped on ${haltReason.value}: open Diagnostics`} onClick={() => runCommand('view.diagnostics')}>
           <Icon name="close" size={16} />Halted</button>
-      : <button class="run" aria-label="Run or pause (Space)" title="Run or pause (Space)" onClick={() => runCommand('sim.toggle')}>
+      : <button class="run" aria-label="Run or pause the live simulation (Space)" title="Live simulation: runs as you edit. Run or pause (Space)" onClick={() => runCommand('sim.toggle')}>
           <Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
     <TB cmd="sim.step" icon="step" /><TB cmd="sim.reset" icon="reset" />
     <div class="read"><small>Sim time</small><span class="figure">{simTimeText}</span></div></> },
@@ -152,7 +152,7 @@ const GROUPS: Group[] = [
         ? <button class="simbtn busy" title="A simulation is running: click to cancel it" onClick={cancelAnalysis}>
             <span class="simspin" />{runStatus.value?.percent != null ? `${runStatus.value.percent.toFixed(0)} %` : 'Running'} · {((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s · Cancel
           </button>
-        : <button class="simbtn" title="Run an accurate transient (F5)" onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate <kbd>F5</kbd></button>}
+        : <button class="simbtn" title="Simulate: an accurate transient run for the Analysis view (F5)" onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate <kbd>F5</kbd></button>}
     </div>;
   } },
   { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7)" onClick={() => runCommand('analysis.ac')}><code>.ac</code>{acLabel()}</button> },

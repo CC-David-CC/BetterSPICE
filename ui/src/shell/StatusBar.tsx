@@ -48,7 +48,7 @@ export function StatusBar() {
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>
       {/* paused, the canvas only redraws on demand: a frame count then reads as "2 fps", which looks broken */}
       <span class="opt">Render <b>{fps.value && running.value ? `${fps.value} fps` : '–'}</b></span>
-      <button class="diag" title="Show diagnostics (Alt+4)" onClick={() => runCommand('view.diagnostics')}>
+      <button class="diag" title="Show diagnostics (Alt+6)" onClick={() => runCommand('view.diagnostics')}>
         Diagnostics
         {errs.value > 0 && <span class="count" aria-label={`${errs.value} errors`}>{errs.value}</span>}
         {warns.value > 0 && <span class="count warn" aria-label={`${warns.value} warnings`}>{warns.value}</span>}

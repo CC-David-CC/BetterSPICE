@@ -55,7 +55,13 @@ async function syncRecentMenu(list: RecentFile[]) {
     registered.push(id);
   });
   if (list.length) {
-    cmds.register('file.recent.clear', 'Clear recent files', undefined, () => { invoke('clear_recent').catch(e => toast(`Cannot clear the recent list: ${e}`)); }, 'File/Clear recent', { group: 8 });
+    cmds.register('file.recent.clear', 'Clear recent files', undefined, () => {
+      // no confirmation: Undo puts the list back (oldest first, so the newest ends on top)
+      const before = recentFiles.peek();
+      invoke('clear_recent').then(async () => (await import('../state/ui')).showToast('Cleared the recent files', 6000, {
+        action: { label: 'Undo', run: () => { for (const r of [...before].reverse()) invoke('add_recent', { path: r.path }).catch(() => { /* file gone */ }); } },
+      })).catch(e => toast(`Cannot clear the recent list: ${e}`));
+    }, 'File/Clear recent', { group: 8 });
     registered.push('file.recent.clear');
   }
 }
