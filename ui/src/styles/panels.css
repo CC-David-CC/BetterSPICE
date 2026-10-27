@@ -438,6 +438,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .mrow2.sel span { color: var(--accent-text); }
 .mrow2.mhd { min-height: 0; padding: 0 0 8px; font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); cursor: default; flex: none; }
 .mrow2.mhd:hover { background: none; }
+.mrow2.mhd .m-sort { cursor: pointer; }
+.mrow2.mhd .m-sort:hover { color: var(--text); }
+.meas-filter { flex: none; max-width: none; margin-bottom: 8px; }
 .subc + .subc { border-top: 1px solid var(--rule); margin-top: 6px; padding-top: 4px; }
 .subc h5 { display: flex; align-items: center; gap: 8px; }
 .subc h5 > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
