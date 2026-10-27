@@ -10,7 +10,7 @@ import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
-import { models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, type Model } from '@/panels/library/catalog';
+import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, type Model } from '@/panels/library/catalog';
 import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
@@ -163,13 +163,18 @@ function LibraryTab({ part }: { part: Part }) {
   const [dia, setDia] = useState<string | null>(null);
   // one list per catalog state: a fresh array every render reset the scroll on each click (resetOn) and refiltered 300 k models
   const all = useMemo(() => compatible(part), [models.value, part.type]);
-  const mfrs = useMemo(() => [...new Set(all.map(m => m.mfr).filter(Boolean))].sort().slice(0, 12), [all]);
+  // makers as companies (aliases merged, collector tags dropped), the 12 with the most models
+  const mfrs = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const m of all) { const k = makerName(m.mfr); if (k) n.set(k, (n.get(k) ?? 0) + 1); }
+    return [...n].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k]) => k).sort();
+  }, [all]);
   const dias = useMemo(() => [...new Set(all.map(m => m.dialect))].sort(), [all]);
   const list = useMemo(() => {
     const t = q.toLowerCase().split(/\s+/).filter(Boolean);
     // models that run first (a broken copy of the same part listed first was picked by default)
     const rankQ = (m: Model) => (m.dialect === 'BSPART' ? 0 : m.issue || m.status === 'bad' ? 3 : m.status === 'enc' ? 2 : 1);
-    return all.filter(m => (!mfr || m.mfr === mfr) && (!dia || m.dialect === dia) && t.every(x => m.hay.includes(x))).sort((a, b) => rankQ(a) - rankQ(b));
+    return all.filter(m => (!mfr || makerName(m.mfr) === mfr) && (!dia || m.dialect === dia) && t.every(x => m.hay.includes(x))).sort((a, b) => rankQ(a) - rankQ(b));
   }, [all, q, mfr, dia]);
   const cur = typeof part.p?.model === 'string' ? part.p.model : '';
   const [sel, setSel] = useState<Model | null>(null);
@@ -177,7 +182,7 @@ function LibraryTab({ part }: { part: Part }) {
   return (
     <div class="md-lib">
       <div class="md-list">
-        <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${all.length} compatible models`} value={q} aria-label="Search compatible models" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
+        <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${all.length.toLocaleString('en-US')} compatible model${all.length === 1 ? '' : 's'}`} value={q} aria-label="Search compatible models" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
         <div class="chips">
           <button class={'chip' + (!mfr ? ' on' : '')} onClick={() => setMfr(null)}>Any maker</button>
           {mfrs.map(x => <button key={x} class={'chip' + (mfr === x ? ' on' : '')} onClick={() => setMfr(mfr === x ? null : x)}>{x}</button>)}

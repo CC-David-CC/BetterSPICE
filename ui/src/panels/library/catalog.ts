@@ -120,12 +120,30 @@ const KIND_TO: Record<string, [string, string, string?]> = {
 const DIALECT: Record<string, string> = { ltspice: 'LTspice', pspice: 'PSpice', hspice: 'HSPICE', generic: 'SPICE' };
 const base = () => (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 
+/** Comment lines the indexer took for descriptions: pin lists ("PINOUT ORDER 1 2 3 4 5", "5 NEGATIVE POWER SUPPLY",
+ *  "5 - OUTPUT"), date / author stamps ("88-08-25 bam creation"), separators. The row then says "Subcircuit · 5 pins". */
+export function junkDesc(d: string): boolean {
+  return /\b(pinout|pin ?order|node ?order|connections?:?$|creation|created by|revision|copyright|all rights)\b/i.test(d)
+    || /\b\d{2}[-/.]\d{2}[-/.]\d{2,4}\b/.test(d)
+    || /^\d+\s+[-:]?\s*[A-Z][A-Z0-9 +\-/]*$/.test(d);
+}
+
+/** Maker names as one company: "Analog Devices (Linear Technology)" is Analog Devices; library-collector tags such as
+ *  "VishIH1907" or "Ca012111" are not makers (their known prefix is kept, the rest dropped). */
+const MAKER_PREFIX: Record<string, string> = { vish: 'Vishay', inf: 'Infineon', dioinc: 'Diodes Incorporated', ti: 'Texas Instruments', nxp: 'NXP', st: 'STMicroelectronics' };
+export function makerName(mfr: string): string {
+  const n = mfr.replace(/\s*\(.*\)\s*$/, '').trim();
+  if (!/\d{3,}/.test(n)) return n;
+  const p = /^[a-z]+/i.exec(n)?.[0].toLowerCase() ?? '';
+  return Object.entries(MAKER_PREFIX).find(([k]) => p.startsWith(k) && (p.length - k.length) <= 2)?.[1] ?? '';
+}
+
 function fromCatalog(r: Raw, kind: string): Model {
   const k = KIND_TO[kind] ?? ['other', 'subckt'];
   const d = str(r.dialect).toLowerCase();
   const pins = Array.isArray(r.pins) && r.pins.length ? ` · ${r.pins.length} pins` : '';
   let d0 = str(r.description).replace(/SYM=\S+/g, '').replace(/[|*=_#~]{2,}/g, ' ').trim();
-  if (!/[a-z]{3}/i.test(d0)) d0 = '';
+  if (!/[a-z]{3}/i.test(d0) || junkDesc(d0)) d0 = '';
   // status is the ngspice validation result (bake.py `st`); the dialect says nothing about whether a model runs
   const st = str(r.st);
   // `p`: Cadence-encrypted, runs in PSpice (bspice models validate through PSpice for TI): usable, not "encrypted"

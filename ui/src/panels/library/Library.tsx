@@ -99,7 +99,11 @@ function EmptyModels({ r }: { r: Extract<Row, { k: 'z' }> }) {
   );
 }
 
-function ModelRow({ m, hl }: { m: Model; hl?: boolean }) {
+/** Part numbers whose other models are listed (search results). */
+const expanded = signal<Set<string>>(new Set());
+function toggleMore(mpn: string) { const s = new Set(expanded.peek()); const k = mpn.toLowerCase(); s.has(k) ? s.delete(k) : s.add(k); expanded.value = s; }
+
+function ModelRow({ m, hl, more }: { m: Model; hl?: boolean; more?: number }) {
   const st = statusText(m);
   const bad = !!m.issue || m.status === 'bad' || m.status === 'enc';
   const rep = replacedText(m);
@@ -107,6 +111,8 @@ function ModelRow({ m, hl }: { m: Model; hl?: boolean }) {
     <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}`} onClick={() => placeModelRow(m)} {...dragFrom(modelItem(m))}>
       <b>{m.mpn}</b><span class="d">{rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
       <em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={st} aria-label={st} />
+      {more ? <span class="more mrow-more" role="button" tabIndex={0} title={`Show the other ${more} model${more > 1 ? 's' : ''} named ${m.mpn}`}
+        onClick={e => { e.stopPropagation(); toggleMore(m.mpn); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); toggleMore(m.mpn); } }}>{expanded.value.has(m.mpn.toLowerCase()) ? '− fewer' : `+${more} other model${more > 1 ? 's' : ''}`}</span> : null}
     </button>
   );
 }
@@ -203,7 +209,7 @@ type Row =
   | { k: 'h'; text: string }
   | { k: 'q'; it: PlaceItem }
   | { k: 'v'; p: TaxPart; label: string; cat: string; sym: string }
-  | { k: 'm'; m: Model }
+  | { k: 'm'; m: Model; more?: number }
   | { k: 'e'; e: ExampleEntry }
   | { k: 'u'; u: UserPart }
   | { k: 'z'; q: string; filtered: boolean; withoutFilters: number; near: string[]; shorter?: string };
@@ -250,8 +256,15 @@ const results = computed<Row[]>(() => {
   const ld = catalogLoading.value;
   const ce = catalogErrors.value;
   if (ce.length) rows.push({ k: 'h', text: `${ce.length} catalog file${ce.length > 1 ? 's' : ''} did not load, so some models are missing: ${ce.slice(0, 2).join('; ')}` });
-  rows.push({ k: 'h', text: `Models · ${fmtCount(ms.length)}${ld ? ` · loading catalog ${ld.done} of ${ld.total}` : ''}` });
-  for (const m of ms) rows.push({ k: 'm', m });
+  // one row per part number (the best-ranked source first, filterModels' order), the other models of it behind "+N"
+  const groups = new Map<string, Model[]>();
+  for (const m of ms) { const k = m.mpn.toLowerCase(); const g = groups.get(k); if (g) g.push(m); else groups.set(k, [m]); }
+  rows.push({ k: 'h', text: `Models · ${fmtCount(groups.size)}${groups.size !== ms.length ? ` parts, ${fmtCount(ms.length)} models` : ''}${ld ? ` · loading catalog ${ld.done} of ${ld.total}` : ''}` });
+  const open = expanded.value;
+  for (const [k, g] of groups) {
+    rows.push({ k: 'm', m: g[0], more: g.length - 1 });
+    if (open.has(k)) for (const m of g.slice(1)) rows.push({ k: 'm', m });
+  }
   if (q && !ms.length && !ld) rows.push(emptyState(q, chips.value));
   return rows;
 });
@@ -282,7 +295,7 @@ function Results() {
       <VirtualList items={results.value} resetOn={sa ?? query.value} focusIndex={h} rowHeight={44} label="Search results" class="tree-v" render={(r, i) => {
         const on = i === h ? ' hl' : '';
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
-        if (r.k === 'm') return <ModelRow m={r.m} hl={!!on} />;
+        if (r.k === 'm') return <ModelRow m={r.m} hl={!!on} more={r.more} />;
         if (r.k === 'z') return <EmptyModels r={r} />;
         if (r.k === 'q') return <button class={'mrow vres' + on} title={`Place ${itemLabel(r.it)}`} onClick={() => activate(r)} {...dragFrom(r.it)}>{r.it.k === 'part' && <PartSym type={r.it.type} fallback="res" w={34} h={24} />}<b>{itemLabel(r.it)}</b><span class="d">Enter or click to place</span></button>;
         if (r.k === 'u') return <button class={'mrow vres' + on} title={r.u.error ?? `Place ${r.u.name}`} onClick={() => placeLibraryItem(r.u)}><span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: userPartSvg(r.u.id, { width: 34, height: 24 }) }} /><b>{r.u.name}</b><span class="d">{r.u.source === 'user' ? 'My parts' : 'Part library'}{r.u.description ? ' · ' + r.u.description : ''}</span></button>;
