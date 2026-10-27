@@ -262,7 +262,8 @@ function ingestRows(m: FrameMsg) {
     const off = r * st, t = rows[off];
     digitalRow(rows, off);
     if (!traceOk) continue;
-    if (t < nextSample && !(m.force && r === m.nRows - 1)) continue;
+    // (a tolerance: the core's peak-detect rows come exactly one interval apart and must not be dropped by round-off)
+    if (t < nextSample - iv * 1e-3 && !(m.force && r === m.nRows - 1)) continue;
     nextSample = t + iv;
     const h = s.head;
     s.t[h] = t;
