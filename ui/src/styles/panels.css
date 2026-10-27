@@ -257,7 +257,12 @@ div.diag-row { cursor: pointer; }
 .an-empty b { color: var(--text); font-size: 15px; }
 .an-missing { position: absolute; right: 10px; bottom: 28px; max-width: min(70%, 640px); padding: 2px 8px; border-radius: 4px; background: color-mix(in srgb, var(--warn) 14%, var(--panel, transparent)); color: var(--text); font-size: 11px; pointer-events: none; }
 .op-wrap { position: absolute; inset: 0; overflow: auto; padding: 14px 18px; }
-table.meas.op { max-width: 420px; }
+table.meas.op { max-width: 560px; width: 100%; }
+.op-tools { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; max-width: 560px; }
+.op-tools .op-filter { margin: 0; flex: 1; }
+table.meas.op tr.op-row { cursor: pointer; }
+table.meas.op tr.op-row:hover td { background: var(--surface); }
+table.meas.op tr.op-row.on td { color: var(--accent-text); }
 .op-filter { display: block; width: 100%; max-width: 420px; margin: 0 0 10px; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
 .op-more { display: block; margin-top: 10px; color: var(--muted); font-size: 12px; }
 

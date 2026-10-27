@@ -233,7 +233,10 @@ export function hoverTrace(name: string | null) {
   const pr = doc.peek().probes.find(p => p.label === base);
   if (pr) { netHighlight.value = pr.kind === 'i' ? { part: pr.part } : { at: pr.at }; return; }
   const m = /^V\((.+)\)$/.exec(base) ?? /^I\((.+)\)$/.exec(base);
-  if (m) netHighlight.value = base.startsWith('I(') ? { part: m[1] } : { net: m[1] };
+  // an unnamed net (engine name N@x,y) is marked by its grid point
+  const at = m && /^N@(-?\d+),(-?\d+)$/.exec(m[1]);
+  if (at) netHighlight.value = { at: [+at[1], +at[2]] };
+  else if (m) netHighlight.value = base.startsWith('I(') ? { part: m[1] } : { net: m[1] };
   else netHighlight.value = null;
 }
 

@@ -105,15 +105,25 @@ const ALL_CAP = 120;
 function OpTable({ rows, note }: { rows: { name: string; value: number; unit: string }[]; note?: string }) {
   const [q, setQ] = useState('');
   const [all, setAll] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const f = q.trim().toLowerCase();
   const hit = f ? rows.filter(x => x.name.toLowerCase().includes(f)) : rows;
   const show = all ? hit : hit.slice(0, OP_PAGE);
+  // a row click marks its net or part on the schematic (as hovering a trace does)
+  const pick = (name: string) => { setPicked(name); hoverTrace(name); };
+  const copy = () => {
+    const text = ['Quantity\tValue\tUnit', ...hit.map(x => `${x.name}\t${x.value}\t${x.unit}`)].join('\n');
+    navigator.clipboard?.writeText(text).then(() => showToast(`Copied ${hit.length.toLocaleString('en-US')} rows (tab-separated, pastes into a spreadsheet)`), () => showToast('Could not copy to the clipboard.'));
+  };
   return (
     <div class="op-wrap">
       {note && <div class="op-more op-note" role="note">{note}</div>}
-      {rows.length > 12 && <input class="op-filter" type="search" placeholder={`Filter ${rows.length.toLocaleString('en-US')} values (net, part)`} aria-label="Filter the operating point" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
+      <div class="op-tools">
+        {rows.length > 12 && <input class="op-filter" type="search" placeholder={`Filter ${rows.length.toLocaleString('en-US')} values (net, part)`} aria-label="Filter the operating point" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
+        <button class="btn2 sm" title="Copy the rows shown (all of them, filtered) as a tab-separated table" onClick={copy}>Copy as table</button>
+      </div>
       <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
-        <tbody>{show.map(row => <tr key={row.name}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
+        <tbody>{show.map(row => <tr key={row.name} class={'op-row' + (picked === row.name ? ' on' : '')} title="Click to mark it on the schematic" onClick={() => pick(row.name)}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
       {hit.length > show.length && <button class="linkbtn op-more" onClick={() => setAll(true)}>Show all {hit.length.toLocaleString('en-US')} rows</button>}
       {f && !hit.length && <div class="op-more">Nothing matches "{q}".</div>}
     </div>
