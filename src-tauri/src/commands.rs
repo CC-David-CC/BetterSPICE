@@ -56,8 +56,8 @@ mod path_tests {
 
 /// Show the native Open dialog and read the chosen file. `null` when the user cancels.
 #[tauri::command]
-pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Option<String>, filters: Option<Vec<Filter>>) -> Result<Option<OpenedFile>, String> {
-    let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Open circuit".into()));
+pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Option<String>, filters: Option<Vec<Filter>>, directory: Option<String>) -> Result<Option<OpenedFile>, String> {
+    let mut d = start_in(app.dialog().file().set_title(title.unwrap_or_else(|| "Open circuit".into())), directory);
     for f in filters.unwrap_or_else(default_filters) {
         let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
         d = d.add_filter(f.name, &ext);
@@ -71,6 +71,15 @@ pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Optio
     Ok(Some(OpenedFile { path: norm(&path), text }))
 }
 
+/// The dialog opens in `directory` (the open file's folder or the last one used, sent by the window) when it exists;
+/// without it Windows picked its own folder each time.
+fn start_in<R: tauri::Runtime>(d: tauri_plugin_dialog::FileDialogBuilder<R>, directory: Option<String>) -> tauri_plugin_dialog::FileDialogBuilder<R> {
+    match directory.filter(|p| std::path::Path::new(p).is_dir()) {
+        Some(p) => d.set_directory(p),
+        None => d,
+    }
+}
+
 /// Write `text` to `path`, or (no path) show the Save dialog first. Returns the written path, `null` on cancel.
 #[tauri::command]
 pub async fn save_file<R: tauri::Runtime>(
@@ -79,11 +88,12 @@ pub async fn save_file<R: tauri::Runtime>(
     path: Option<String>,
     suggested_name: Option<String>,
     filters: Option<Vec<Filter>>,
+    directory: Option<String>,
 ) -> Result<Option<String>, String> {
     let target = match path {
         Some(p) => std::path::PathBuf::from(p),
         None => {
-            let mut d = app.dialog().file().set_title("Save circuit");
+            let mut d = start_in(app.dialog().file().set_title("Save circuit"), directory);
             if let Some(n) = suggested_name {
                 d = d.set_file_name(n);
             }
@@ -121,9 +131,10 @@ pub async fn save_bytes<R: tauri::Runtime>(
     suggested_name: Option<String>,
     filters: Option<Vec<Filter>>,
     title: Option<String>,
+    directory: Option<String>,
 ) -> Result<Option<String>, String> {
     let bytes = decode_base64(&base64)?;
-    let mut d = app.dialog().file().set_title(title.unwrap_or_else(|| "Save file".into()));
+    let mut d = start_in(app.dialog().file().set_title(title.unwrap_or_else(|| "Save file".into())), directory);
     if let Some(n) = suggested_name {
         d = d.set_file_name(n);
     }

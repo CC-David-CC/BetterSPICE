@@ -1,5 +1,6 @@
 // Model catalog: loaded from ui/public/catalog/models.json (AG5) with a bundled sample as fallback.
 import { signal, computed } from '@preact/signals';
+import { rememberPref } from '@/state/ui';
 import sample from '@/shell/samples/models.json';
 import { CATEGORIES } from './categories';
 import { ensureFits, fitOf, loadFit, type Fit } from './fits';
@@ -326,6 +327,7 @@ export const totalModels = computed(() => (catalogIndex.value?.total ?? 0) + (ca
 // ---------- filters ----------
 export const CHIPS = ['All', 'BSPART', 'LTspice', 'PSpice', 'TI', 'ADI', 'HSPICE', 'Verified only'] as const;
 export const chips = signal<string[]>(['All']);
+rememberPref('libChips', chips, v => Array.isArray(v) && v.length > 0 && v.every(x => (CHIPS as readonly string[]).includes(x)));
 
 export function toggleChip(c: string) {
   if (c === 'All') { chips.value = ['All']; return; }

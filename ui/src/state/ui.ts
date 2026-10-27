@@ -22,6 +22,15 @@ export interface AgentPresence {
 }
 
 export const viewMode = signal<ViewMode>('schematic');
+/** A signal remembered per viewer under `key` (localStorage `bs.prefs`); automated runs start from the defaults. */
+export function rememberPref<T>(key: string, s: { value: T; peek(): T }, ok: (v: unknown) => boolean) {
+  if (automated) return;
+  try { const v = JSON.parse(localStorage.getItem('bs.prefs') || '{}')[key]; if (v !== undefined && ok(v)) s.value = v as T; } catch { /* no prefs yet */ }
+  effect(() => {
+    const v = s.value;
+    try { const all = JSON.parse(localStorage.getItem('bs.prefs') || '{}'); all[key] = v; localStorage.setItem('bs.prefs', JSON.stringify(all)); } catch { /* session only */ }
+  });
+}
 export const dialog = signal<DialogId>(null);
 export const openMenu = signal<string | null>(null);
 export const scopeTab = signal<ScopeTab>('scope');
@@ -37,6 +46,7 @@ function savedView(): { theme?: string; vcolor?: string } {
 const view0 = savedView();
 export const theme = signal<'dark' | 'light'>(view0.theme === 'light' ? 'light' : 'dark');
 export const voltageColours = signal<'standard' | 'design'>(view0.vcolor === 'design' ? 'design' : 'standard');
+rememberPref('viewMode', viewMode, v => v === 'schematic' || v === 'analysis' || v === 'split');
 if (!automated) effect(() => {
   const v = JSON.stringify({ theme: theme.value, vcolor: voltageColours.value });
   try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: the choice lasts for this session */ }

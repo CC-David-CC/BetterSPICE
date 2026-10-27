@@ -17,14 +17,27 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   return invoke<T>(cmd, args);
 }
 
+/** Folder the native file dialogs start in: the open file's, else the last one a dialog returned (remembered). */
+const LAST_DIR = 'bs.lastDir';
+const folderOf = (p: string) => p.replace(/[\\/][^\\/]*$/, '');
+async function startDir(): Promise<string | undefined> {
+  const f = (await import('../state/circuit')).filePath.peek();
+  if (f && /[\\/]/.test(f)) return folderOf(f);
+  try { return localStorage.getItem(LAST_DIR) ?? undefined; } catch { return undefined; }
+}
+function remember<T>(p: T): T {
+  const path = typeof p === 'string' ? p : (p as { path?: string } | null)?.path;
+  if (path) try { localStorage.setItem(LAST_DIR, folderOf(path)); } catch { /* storage blocked */ }
+  return p;
+}
 /** Native Open dialog. Resolves null when the user cancels. */
-export const openFile = (title?: string, filters?: FileFilter[]) => call<OpenedFile | null>('open_file', { title, filters });
+export const openFile = async (title?: string, filters?: FileFilter[]) => remember(await call<OpenedFile | null>('open_file', { title, filters, directory: await startDir() }));
 /** Write to `path`, or show the Save dialog when `path` is omitted. Resolves the path, or null on cancel. */
-export const saveFile = (text: string, path?: string | null, suggestedName?: string, filters?: FileFilter[]) =>
-  call<string | null>('save_file', { text, path: path ?? undefined, suggestedName, filters });
+export const saveFile = async (text: string, path?: string | null, suggestedName?: string, filters?: FileFilter[]) =>
+  remember(await call<string | null>('save_file', { text, path: path ?? undefined, suggestedName, filters, directory: path ? undefined : await startDir() }));
 /** Save binary content (base64) through the Save dialog. Resolves the path, or null on cancel. */
-export const saveBytes = (base64: string, suggestedName?: string, filters?: FileFilter[], title?: string) =>
-  call<string | null>('save_bytes', { base64, suggestedName, filters, title });
+export const saveBytes = async (base64: string, suggestedName?: string, filters?: FileFilter[], title?: string) =>
+  remember(await call<string | null>('save_bytes', { base64, suggestedName, filters, title, directory: await startDir() }));
 export const readText = (path: string) => call<string>('read_text', { path });
 export const writeText = (path: string, text: string) => call<void>('write_text', { path, text });
 export const listExamples = () => call<ExampleInfo[]>('list_examples');
