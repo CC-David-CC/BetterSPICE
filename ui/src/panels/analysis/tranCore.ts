@@ -113,6 +113,7 @@ export async function runTran(job: TranJob, tick?: (progress: number) => void | 
   const { stop, maxStep, start, extra, only } = job;
   if (!(maxStep > 0)) throw new TranError('The maximum step must be greater than zero (for example 1u).');
   if (!(stop > 0)) throw new TranError('"Simulate for" must be greater than zero (for example 200m).');
+  if (!(start < stop)) throw new TranError('"Start saving at" must be earlier than the stop time, or nothing is kept.');
   const m = await wasmAnalysis();
   if (m) return rustTran(m, job);
   const d: BscDoc = structuredClone(job.doc);

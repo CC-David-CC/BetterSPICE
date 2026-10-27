@@ -11,11 +11,14 @@ export function SimSetup() {
   const kind = analysisKind.value;
   const p = analysisParams.value[kind];
   const bad = FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !isFinite(parseEng(p[f.key] ?? '')));
+  // "Start saving at" at or past the stop time would keep nothing
+  const late = kind === 'tran' && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
+  const blocked = bad.length > 0 || late;
   const run = () => { closeDialog(); runCurrentAnalysis(); if (viewMode.value === 'schematic') viewMode.value = 'analysis'; };
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg setup" role="dialog" aria-label="Simulation setup"
-        onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON' && !bad.length) { e.preventDefault(); run(); } }}>
+        onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON' && !blocked) { e.preventDefault(); run(); } }}>
         <div class="dlg-h"><h2>Simulation setup</h2><span class="x">Esc to close · Enter runs</span></div>
         <div class="tabs" role="tablist">
           {KINDS.map(k => <button key={k} role="tab" aria-selected={k === kind} class={k === kind ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
@@ -24,7 +27,8 @@ export function SimSetup() {
           <p class="setup-help">{KIND_HELP[kind]}</p>
           {FIELDS[kind].map(f => {
             const v = p[f.key] ?? f.def;
-            const invalid = bad.includes(f);
+            const tooLate = late && f.key === 'start';
+            const invalid = bad.includes(f) || tooLate;
             return (
               <div key={f.key} class="setup-row">
                 <label for={`s-${f.key}`} class="setup-lab">{f.label}</label>
@@ -38,7 +42,7 @@ export function SimSetup() {
                   )}
                   {f.unit && <span class="unit">{f.unit}</span>}
                 </div>
-                <span class="setup-exp">{invalid ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : f.help}</span>
+                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b> : f.help}</span>
               </div>
             );
           })}
@@ -47,7 +51,7 @@ export function SimSetup() {
           <button class="btn2" onClick={() => { for (const f of FIELDS[kind]) setParam(kind, f.key, defaults(kind)[f.key]); }}>Reset tab</button>
           <span class="grow" />
           <button class="btn2" onClick={closeDialog}>Close</button>
-          <button class="btn2 pri" disabled={bad.length > 0} onClick={run}>Run {kindInText(kind)}</button>
+          <button class="btn2 pri" disabled={blocked} onClick={run}>Run {kindInText(kind)}</button>
         </div>
       </div>
     </div>
