@@ -206,7 +206,7 @@ ${recover([
 // ------------------------------------------------------------------ concepts
 const FLOW_SVG = `<svg viewBox="0 0 520 96" width="100%" role="img" aria-label="From drawing to answer: the drawing becomes nets and parts, the checks run, then the live simulation or Simulate solves it and you read the result" style="font-family:Barlow;font-size:11px">
 <g fill="none" stroke="#0D0D0D" stroke-width="1.2">${[0, 1, 2, 3].map(i => `<rect x="${i * 132}" y="20" width="110" height="52" rx="2"/>`).join('')}</g>
-<g fill="#FF6B00">${[0, 1, 2].map(i => `<path d="M${i * 132 + 112} 46 l14 -5 v10 z"/>`).join('')}</g>
+<g fill="#FF6B00">${[0, 1, 2].map(i => `<path d="M${i * 132 + 126} 46 l-14 -5 v10 z"/>`).join('')}</g>
 <g fill="#0D0D0D" font-weight="700">${['Your drawing', 'Nets and parts', 'Live or Simulate', 'What you read'].map((t, i) => `<text x="${i * 132 + 8}" y="38">${t}</text>`).join('')}</g>
 <g fill="#444">${[['parts, wires,', 'labels, values'], ['checks run here:', 'E_ and W_ codes'], ['solve the circuit', 'equations'], ['colours, scope,', 'plots, tables']].map(([a, b], i) => `<text x="${i * 132 + 8}" y="54">${a}</text><text x="${i * 132 + 8}" y="66">${b}</text>`).join('')}</g>
 </svg>`;
