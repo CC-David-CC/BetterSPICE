@@ -76,7 +76,9 @@ select.input { padding-right: 4px; }
 #toast {
   position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 90;
   padding: 8px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface);
-  font-weight: 500; pointer-events: none; white-space: nowrap;
+  font-weight: 500; pointer-events: none;
+  /* long failure messages wrap inside the window instead of running off both edges */
+  max-width: min(900px, calc(100vw - 32px)); width: max-content; overflow-wrap: anywhere; text-align: center;
 }
 
 /* modal backdrop shared by dialogs */
