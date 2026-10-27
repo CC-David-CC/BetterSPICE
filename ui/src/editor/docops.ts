@@ -12,7 +12,7 @@ import { flatten } from './flatten';
 
 export type Op =
   | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean }; /** false: never put in series with a wire it lands on (paste, duplicate) */ splice?: boolean }
-  | { op: 'wire'; a: Pt; b: Pt; via?: 'hv' | 'vh' }
+  | { op: 'wire'; a: Pt; b: Pt; via?: 'hv' | 'vh'; /** a drawn wire: routed so it joins only what its two ends touch */ avoid?: boolean }
   | { op: 'move'; ids: string[]; dx: number; dy: number }
   | { op: 'rotate'; ids: string[]; dir?: 1 | -1 }
   | { op: 'mirror'; ids: string[] }
@@ -678,13 +678,27 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     }
     case 'wire': {
       const a = op.a, b = op.b;
-      const segs: BscWire[] = [];
-      if (a[0] === b[0] || a[1] === b[1]) segs.push([a[0], a[1], b[0], b[1]]);
+      let segs: BscWire[] = [];
+      let tie: BscLabel[] = [];
+      if (op.avoid) {
+        // a drawn wire joins the nets of its two ends and nothing else: the L the mouse chose could run through another
+        // part's pins and short them. The route search of moves (routeWire) keeps to these two nets; when every route
+        // is blocked the ends are tied by a net label pair instead.
+        const topo = topologyOf(doc), na = topo.netOf.get(pkey(a[0], a[1])), nb = topo.netOf.get(pkey(b[0], b[1]));
+        const OWN = 1e9, own = (n: number | undefined) => n !== undefined && (n === na || n === nb);
+        const pts = new Map<string, number>();
+        for (const [k, n] of topo.netOf) pts.set(k, own(n) ? OWN : n);
+        const nw: NetWire[] = doc.wires.map((w, i) => ({ w, n: own(topo.wireNet[i]) ? OWN : topo.wireNet[i] }));
+        routeBudget = ROUTE_BUDGET;
+        const route = routeWire(a, b, op.via !== 'vh', nw, pts, [], OWN);
+        if (route) { for (let i = 0; i + 1 < route.length; i++) if (route[i][0] !== route[i + 1][0] || route[i][1] !== route[i + 1][1]) segs.push([route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]]); }
+        else tie = tieLabels(doc, doc.labels, [{ net: na ?? nb ?? -1, at: [a, b] }], topo);
+      } else if (a[0] === b[0] || a[1] === b[1]) segs.push([a[0], a[1], b[0], b[1]]);
       else {
         const c: Pt = op.via === 'vh' ? [a[0], b[1]] : [b[0], a[1]];
         segs.push([a[0], a[1], c[0], c[1]], [c[0], c[1], b[0], b[1]]);
       }
-      const nd = { ...doc, wires: [...doc.wires, ...segs] };
+      const nd = { ...doc, wires: [...doc.wires, ...segs], ...(tie.length ? { labels: [...doc.labels, ...tie] } : {}) };
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Wired (${a[0]}, ${a[1]}) to (${b[0]}, ${b[1]})`, partIds: [], kind: 'topology' };
     }

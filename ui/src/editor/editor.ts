@@ -1332,7 +1332,7 @@ export class Editor {
       const a = this.wireStart;
       if (a[0] === p[0] && a[1] === p[1]) { this.wireStart = null; this.markDirty(); return; }
       const endsOnConnection = this.isConnection(p);
-      C.applyOps({ op: 'wire', a, b: p, via: this.wireVia || 'hv' });
+      C.applyOps({ op: 'wire', a, b: p, via: this.wireVia || 'hv', avoid: true });
       this.wireStart = endsOnConnection ? null : p;
       this.wireVia = null;
       return;
@@ -1521,12 +1521,12 @@ export class Editor {
       const b = this.snap(sx, sy), f = dr.fixed, w = dr.wire;
       if (dr.moved && (b[0] !== dr.start[0] || b[1] !== dr.start[1])) {
         const ops: any[] = [{ op: 'del', ids: [`w:${w[0]},${w[1]},${w[2]},${w[3]}`] }];
-        if (b[0] !== f[0] || b[1] !== f[1]) ops.push({ op: 'wire', a: f, b, via: w[1] === w[3] ? 'hv' : 'vh' });
+        if (b[0] !== f[0] || b[1] !== f[1]) ops.push({ op: 'wire', a: f, b, via: w[1] === w[3] ? 'hv' : 'vh', avoid: true });
         C.applyOps(ops);
       } else { const hit = this.hitTest(sx, sy); C.select(hit ? [hit] : []); }
     } else if (dr.kind === 'wire') {
       const b = this.snap(sx, sy), a = dr.start;
-      if (dr.moved && (a[0] !== b[0] || a[1] !== b[1])) C.applyOps({ op: 'wire', a, b, via: this.wireVia || 'hv' });
+      if (dr.moved && (a[0] !== b[0] || a[1] !== b[1])) C.applyOps({ op: 'wire', a, b, via: this.wireVia || 'hv', avoid: true });
       else { const hit = this.hitTest(sx, sy); C.select(hit ? [hit] : []); }
       this.wireVia = null;
     } else if (dr.kind === 'box') {
