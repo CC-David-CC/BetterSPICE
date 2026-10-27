@@ -392,6 +392,8 @@ function loadEngine(r: BscDoc): Promise<void> {
   const v = ++docV; sentV = v;
   topoInflight++;
   resetTraces();
+  // a restart is not an edit of the running state: its halts are reported, never retried (handleReport)
+  lastEditT = null;
   // a load restarts at t = 0; the previous document's frame must not be drawn on the new one meanwhile
   raw.t = 0; rawValid = false;
   batch(() => { time.value = 0; frame.value = null; frameSlow.value = null; });
@@ -510,7 +512,7 @@ function handleReport(nd: Diag[], halt?: boolean) {
   // The engine sometimes cannot continue from the state carried over by Live::edit (e.g. a ctrl block's outputs
   // restart while a converter is switching) and fails with E_TIMESTEP / E_NEWTON right after the edit. Rather than
   // leaving the user halted, restart once from t = 0 with the edited circuit and say so.
-  if (halt && lastEditT !== null && raw.t - lastEditT < 2e-3 && nd.some(d => d.code === 'E_TIMESTEP' || d.code === 'E_NEWTON')) {
+  if (halt && lastEditT !== null && raw.t >= lastEditT && raw.t - lastEditT < 2e-3 && nd.some(d => d.code === 'E_TIMESTEP' || d.code === 'E_NEWTON')) {
     const at = raw.t;
     lastEditT = null;
     void loadEngine(root.peek()).then(() => {
