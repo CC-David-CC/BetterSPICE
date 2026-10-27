@@ -24,6 +24,7 @@ import { Palette } from './Palette';
 import { CanvasSlot } from './CanvasSlot';
 import { DocTabs } from './DocTabs';
 import { HelpDialogs } from './HelpDialogs';
+import { Modal } from './Modal';
 import { Library } from '@/panels/library/Library';
 import { Inspector } from '@/panels/inspector/Inspector';
 import { Measurements } from '@/panels/measurements/Measurements';
@@ -108,14 +109,15 @@ export function App() {
       {m === 'split' && !analysisOut.value ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><AnalysisView /></div> : <Dock />}
       <StatusBar />
       <Popouts />
-      {dialog.value === 'palette' && <Palette />}
-      {dialog.value === 'examples' && <Examples />}
-      {dialog.value === 'simsetup' && <SimSetup />}
-      {dialog.value === 'wizard' && <PartWizard />}
-      {dialog.value === 'model' && <ModelDialog />}
-      {dialog.value === 'import' && <ImportReport />}
-      {dialog.value === 'export' && <ExportImage />}
-      <HelpDialogs />
+      {/* Modal: focus in, Tab trapped, Enter = primary action, focus back on close */}
+      {dialog.value === 'palette' && <Modal><Palette /></Modal>}
+      {dialog.value === 'examples' && <Modal><Examples /></Modal>}
+      {dialog.value === 'simsetup' && <Modal><SimSetup /></Modal>}
+      {dialog.value === 'wizard' && <Modal><PartWizard /></Modal>}
+      {dialog.value === 'model' && <Modal><ModelDialog /></Modal>}
+      {dialog.value === 'import' && <Modal><ImportReport /></Modal>}
+      {dialog.value === 'export' && <Modal><ExportImage /></Modal>}
+      {(dialog.value === 'about' || dialog.value === 'shortcuts') && <Modal key={dialog.value}><HelpDialogs /></Modal>}
       {toast.value && <div id="toast" role="status">{toast.value.text}</div>}
     </div>
   );
