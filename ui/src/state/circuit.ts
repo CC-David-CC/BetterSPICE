@@ -132,6 +132,8 @@ export interface ApplyOptions {
   silent?: boolean;
   /** custom activity summary */
   summary?: string;
+  /** false: no undo step and the redo list is kept (bookkeeping the user did not edit, e.g. the analysis last run) */
+  history?: false;
 }
 
 /**
@@ -167,9 +169,10 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   const newRoot = replaceAtPath(prevRoot, path, d);
   const top = undoStack[undoStack.length - 1];
   const merged = !!(opts.merge && top && top.merge === opts.merge && (opts.mergeAny || now - top.time < 1500));
-  if (merged) { top.after = newRoot; top.time = now; top.summary = summary; }
+  if (opts.history === false) { /* not an edit of the user's: nothing to undo */ }
+  else if (merged) { top.after = newRoot; top.time = now; top.summary = summary; }
   else { undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
-  redoStack.length = 0;
+  if (opts.history !== false) redoStack.length = 0;
   batch(() => {
     root.value = newRoot;
     doc.value = d;

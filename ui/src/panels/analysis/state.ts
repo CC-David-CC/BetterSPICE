@@ -134,10 +134,11 @@ export async function runCurrentAnalysis() {
     lastRun.value = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs };
     analysisError.value = null;
     logActivity('user', `Ran ${kindInText(kind)} in ${r.elapsedMs.toFixed(0)} ms`);
-    // the circuit remembers which analysis it was last run with
+    // the circuit remembers which analysis it was last run with (no undo step: Ctrl+Z after a run undid only this mark,
+    // and the run dropped the redo list)
     if (!sheetPath.peek().length && (root.peek().sim as any)?.analysis !== kind) {
       ownWrite = true;
-      try { applyOps({ op: 'set', id: '$doc', key: 'sim.analysis', value: kind } as any, 'user', { summary: `Analysis: ${KIND_LABEL[kind]}` }); }
+      try { applyOps({ op: 'set', id: '$doc', key: 'sim.analysis', value: kind } as any, 'user', { summary: `Analysis: ${KIND_LABEL[kind]}`, history: false, silent: true }); }
       finally { ownWrite = false; }
     }
   } catch (e) {
@@ -259,7 +260,7 @@ export function removeExtraTraces() {
 
 /** Per-circuit defaults: the setups saved in doc.sim (simulate, ac, dc, op, step, fft; the last analysis kind in
  *  doc.sim.analysis) fill the setup when a circuit opens; what the file does not set comes from its parts. */
-function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; method?: string; uic?: boolean | string }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }) {
+function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; method?: string; uic?: boolean | string }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }, kindToo = true) {
   const p = { ...analysisParams.peek() };
   const s = d.sim?.simulate, a = d.sim?.ac;
   const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? String(v) : typeof v === 'string' && v ? v : undefined);
@@ -289,7 +290,7 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   if (isFinite(stop) && parseEng(p.fft.from) >= stop * 0.5) p.fft.from = String(+(stop / 2).toPrecision(3));
   analysisParams.value = readSetups(d.sim as Record<string, any> | undefined, p);
   const k = (d.sim as any)?.analysis;
-  if (typeof k === 'string' && k in SIM_KEY) analysisKind.value = k as AnalysisKind;
+  if (kindToo && typeof k === 'string' && k in SIM_KEY) analysisKind.value = k as AnalysisKind;
 }
 // undo / redo (or an agent) changed the saved setups: the dialog follows the circuit
 let simSeen = root.peek().sim as Record<string, any> | undefined;
@@ -298,7 +299,8 @@ onChange(e => {
   if (sim === was) return;
   simSeen = sim;
   if (e.kind === 'load' || ownWrite || !e.root) return;
-  if ([...Object.values(SIM_KEY), 'analysis'].some(k => sim?.[k] !== was?.[k])) applyDocDefaults(e.root);
+  // (the last-run mark has no undo step of its own: an undo that restores an older one leaves the selected tab alone)
+  if (Object.values(SIM_KEY).some(k => sim?.[k] !== was?.[k])) applyDocDefaults(e.root, false);
 });
 // A probe placed or deleted (P / Add to scope / Delete) while a result is on screen: the plot follows at once, read
 // from the result when it kept every signal, else by running again when the last run was quick (< 2 s).
