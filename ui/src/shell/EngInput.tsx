@@ -1,5 +1,5 @@
 // Text input for engineering values: shows "200 ms" when idle, accepts "200m", "0.2", "1u" while editing.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eng, parseEng } from './format';
 import { showToast } from '@/state/ui';
 
@@ -14,6 +14,11 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
   const setEdit = (t: string | null) => { editRef.current = t; setEditState(t); };
   // Escape cancels: the blur it triggers must not commit the text typed so far
   const cancelled = useRef(false);
+  // focus selects the whole value, so typing replaces it: selected after the edit text renders (selecting in onFocus
+  // was lost when the value changed to the edit text) and kept through the mouseup of the click that focused it
+  const inp = useRef<HTMLInputElement>(null);
+  const selectAll = useRef(false), focusClick = useRef(false);
+  useLayoutEffect(() => { if (selectAll.current && inp.current) { selectAll.current = false; inp.current.select(); } });
   const props = useRef({ value, unit, onChange, label });
   props.current = { value, unit, onChange, label };
   const n = parseEng(value);
@@ -30,15 +35,16 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
   // unmounted while typing (the inspector switched to another part): the text still belongs to the part it was typed for
   useEffect(() => () => { const t = editRef.current; editRef.current = null; if (t !== null && !cancelled.current) commit(t); }, []);
   return (
-    <input id={id} class={cls + (bad ? ' bad' : '')} aria-label={label} value={shown} spellcheck={false} style={width ? { width: `${width}px` } : undefined}
-      onFocus={e => { cancelled.current = false; setEdit(value); (e.currentTarget as HTMLInputElement).select(); }}
-      onInput={e => setEdit((e.currentTarget as HTMLInputElement).value)}
+    <input ref={inp} id={id} class={cls + (bad ? ' bad' : '')} aria-label={label} value={shown} spellcheck={false} style={width ? { width: `${width}px` } : undefined}
+      onFocus={e => { cancelled.current = false; selectAll.current = true; focusClick.current = true; setEdit(value); (e.currentTarget as HTMLInputElement).select(); }}
+      onMouseUp={e => { if (focusClick.current) { focusClick.current = false; e.preventDefault(); } }}
+      onInput={e => { focusClick.current = false; setEdit((e.currentTarget as HTMLInputElement).value); }}
       onBlur={() => {
         const text = editRef.current;
         setEdit(null);
         if (cancelled.current) { cancelled.current = false; return; }
         commit(text);
       }}
-      onKeyDown={e => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); if (e.key === 'Escape') { cancelled.current = true; setEdit(null); (e.currentTarget as HTMLInputElement).blur(); } e.stopPropagation(); }} />
+      onKeyDown={e => { focusClick.current = false; if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); if (e.key === 'Escape') { cancelled.current = true; setEdit(null); (e.currentTarget as HTMLInputElement).blur(); } e.stopPropagation(); }} />
   );
 }
