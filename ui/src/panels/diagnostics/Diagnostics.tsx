@@ -3,7 +3,8 @@ import { useState } from 'preact/hooks';
 import { doc, editor, selection, type Diag } from '@/shell/adapters';
 import { shownDiags as diags } from '@/shell/CanvasSlot';
 import { eng } from '@/shell/format';
-import { applyOps } from '@/state/circuit';
+import { applyOps, root } from '@/state/circuit';
+import { prettyNetText } from '@/editor/netname';
 import { activeTool } from '@/state/ui';
 
 type Pt = [number, number];
@@ -51,7 +52,7 @@ export function Diagnostics() {
           <div key={i} role="listitem" class={'diag-row' + (i === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d, i)}>
             <span class="sev" aria-label={d.severity} />
             <code class="dcode">{d.code}</code>
-            <span class="dmsg">{d.message}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
+            <span class="dmsg">{prettyNetText(d.message, root.value)}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
             <span class="dfix"><b>Fix</b> {d.fix}
               {fixes.map(f => <button key={f.label} class="btn2 sm dqf" title={f.title} onClick={e => { e.stopPropagation(); f.run(); }}>{f.label}</button>)}</span>
             {d.parts.length > 0 && <span class="dparts">{d.parts.join(', ')}</span>}

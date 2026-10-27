@@ -19,7 +19,8 @@ import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signal
 import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
+import { showPartMenu, showNetMenu, closeMenu, openModelDialog, probeOnce, MENU_STYLE } from './menu';
+import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
 
@@ -1113,7 +1114,7 @@ export class Editor {
     }
     if (this.hoverDiag && m && !this.drag) {
       const d = this.hoverDiag;
-      const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(d.message)}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(d.fix)}</span>` : ''}`;
+      const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(prettyNetText(d.message, C.root.peek()))}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(d.fix)}</span>` : ''}`;
       if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
       this.placeTip(m);
       return;
@@ -1144,8 +1145,9 @@ export class Editor {
       const i = this.wireIndex.get(h);
       const w = parseWireId(h)!;
       const n = f.netOfPoint.get(pkey(w[0], w[1]));
-      const name = n !== undefined ? (C.topology.peek().netNames.get(n) || 'N' + n) : 'net';
-      html = `<b>Net ${esc(name)}</b><span>Wire</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${eng(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
+      // the name from the sheet's own topology (the frame's net ids are the engine's), same rule as probes and diagnostics
+      const name = netName(C.topology.peek(), C.topology.peek().netOf.get(pkey(w[0], w[1])), pathPrefix(C.sheetPath.peek()));
+      html = `<b>${esc(name.startsWith('net at ') ? 'Net at ' + name.slice(7) : 'Net ' + name)}</b><span>Wire</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${eng(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
     } else {
       const g = geo.byId.get(h);
       if (!g) { tip.classList.remove('on'); return; }
@@ -1468,8 +1470,8 @@ export class Editor {
         else if (C.tool.peek().kind !== 'select') C.setTool('select');
         else {
           const hit = this.hitTest(sx, sy);
-          if (hit && isWireId(hit)) { const w = parseWireId(hit)!; showNetMenu(this.host, sx, sy, [w[0], w[1]], this.netNameAt([w[0], w[1]])); }
-          else if (hit && /^(l|pw|g|po):/.test(hit)) { const m = /@(-?\d+),(-?\d+)$/.exec(hit)!; const at: Pt = [+m[1], +m[2]]; showNetMenu(this.host, sx, sy, at, this.netNameAt(at)); }
+          if (hit && isWireId(hit)) { const w = parseWireId(hit)!; showNetMenu(this.host, sx, sy, [w[0], w[1]], this.netDisplayAt([w[0], w[1]])); }
+          else if (hit && /^(l|pw|g|po):/.test(hit)) { const m = /@(-?\d+),(-?\d+)$/.exec(hit)!; const at: Pt = [+m[1], +m[2]]; showNetMenu(this.host, sx, sy, at, this.netDisplayAt(at)); }
           else if (hit && !hit.startsWith('p:') && !hit.startsWith('gr:') && !hit.startsWith('sh:')) showPartMenu(this.host, sx, sy, hit);
         }
       }
@@ -1572,6 +1574,8 @@ export class Editor {
     if (hit && !isWireId(hit) && !hit.startsWith('p:') && !hit.startsWith('gr:') && !/^(pw|g|po):/.test(hit)) openModelDialog(hit, 'library');
   }
 
+  /** User-facing short name of the net at grid point p (probe labels, menu heads; see netname.ts). */
+  netDisplayAt(p: Pt): string { const t = C.topology.peek(); return netShortName(t, t.netOf.get(pkey(p[0], p[1])), pathPrefix(C.sheetPath.peek())); }
   /** Flat net name of grid point p in the open sheet (see probeRequest). */
   netNameAt(p: Pt): string {
     const topo = C.topology.peek(), d = C.doc.peek();
@@ -1620,9 +1624,8 @@ export class Editor {
       const p = this.snap(sx, sy);
       // the wire end nearer the click: only connection points carry a net (a point inside a wire reads nothing)
       const at: Pt = Math.abs(p[0] - w[0]) + Math.abs(p[1] - w[1]) <= Math.abs(p[0] - w[2]) + Math.abs(p[1] - w[3]) ? [w[0], w[1]] : [w[2], w[3]];
-      const n = C.topology.peek().netOf.get(pkey(at[0], at[1]));
-      const nm = n !== undefined ? C.topology.peek().netNames.get(n) : undefined;
-      S.addProbe({ label: `V ${nm || 'N' + n}`, kind: 'v', at });
+      const topo = C.topology.peek();
+      probeOnce({ label: `V ${netShortName(topo, topo.netOf.get(pkey(at[0], at[1])), pathPrefix(C.sheetPath.peek()))}`, kind: 'v', at });
       return;
     }
     const part = doc.parts.find(p => p.id === hit);
@@ -1630,11 +1633,11 @@ export class Editor {
     const near = part.pins.findIndex(q => Math.hypot(wx - q[0] * G, wy - q[1] * G) < 10);
     if (near >= 0 && part.type !== 'gnd') {
       const pn = CATALOG[part.type]?.pinNames(part.variant, part.p)[near] || String(near + 1);
-      S.addProbe({ label: `V ${part.id}.${pn}`, kind: 'v', at: [part.pins[near][0], part.pins[near][1]] });
+      probeOnce({ label: `V ${part.id}.${pn}`, kind: 'v', at: [part.pins[near][0], part.pins[near][1]] });
     } else if (part.pins.length === 2 && part.type !== 'gnd') {
-      S.addProbe({ label: `I ${part.id}`, kind: 'i', part: part.id });
+      probeOnce({ label: `I ${part.id}`, kind: 'i', part: part.id });
     } else if (part.pins.length) {
-      S.addProbe({ label: `V ${part.id}`, kind: 'v', at: [part.pins[part.pins.length > 1 ? 1 : 0][0], part.pins[part.pins.length > 1 ? 1 : 0][1]] });
+      probeOnce({ label: `V ${part.id}`, kind: 'v', at: [part.pins[part.pins.length > 1 ? 1 : 0][0], part.pins[part.pins.length > 1 ? 1 : 0][1]] });
     }
   }
 

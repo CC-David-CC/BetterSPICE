@@ -7,6 +7,8 @@ import { uiRequest } from './signals';
 import { CATALOG } from './symbols/index';
 import { inlineAsk } from './inline';
 import { parseEng } from '../engine/format';
+import { pkey, type BscProbe } from '../engine/types';
+import { showToast } from '../state/ui';
 
 const SHELL = import.meta.glob(['../shell/index.ts', '../shell/index.tsx']);
 
@@ -25,15 +27,34 @@ export async function openModelDialog(partId: string, tab: ModelTab = 'library')
   uiRequest.value = { kind: 'model', id: partId, tab, t: Date.now() };
 }
 
-/** Add a scope probe for a part: current for two-pin parts, else the voltage at its first pin. */
-export function probePart(id: string) {
+/** The probe a part gets from "Add probe": current for two-pin parts, else the voltage at its first pin. */
+function partProbe(id: string): BscProbe | null {
   const part = C.doc.peek().parts.find(p => p.id === id);
-  if (!part || !part.pins.length) return;
-  if (part.pins.length === 2 && part.type !== 'gnd') S.addProbe({ label: `I ${part.id}`, kind: 'i', part: part.id });
-  else {
-    const pn = CATALOG[part.type]?.pinNames(part.variant, part.p)[0] || '1';
-    S.addProbe({ label: `V ${part.id}.${pn}`, kind: 'v', at: [part.pins[0][0], part.pins[0][1]] });
-  }
+  if (!part || !part.pins.length) return null;
+  if (part.pins.length === 2 && part.type !== 'gnd') return { label: `I ${part.id}`, kind: 'i', part: part.id };
+  const pn = CATALOG[part.type]?.pinNames(part.variant, part.p)[0] || '1';
+  return { label: `V ${part.id}.${pn}`, kind: 'v', at: [part.pins[0][0], part.pins[0][1]] };
+}
+/** Add a scope probe for a part (see partProbe). */
+export function probePart(id: string) { const p = partProbe(id); if (p) probeOnce(p); }
+
+/** The probe already showing what `p` would: the same part's current, or a voltage on the same net. */
+export function existingProbe(p: BscProbe): BscProbe | undefined {
+  const d = C.doc.peek(), t = C.topology.peek();
+  if (p.kind === 'i') return d.probes.find(q => q.kind === 'i' && q.part === p.part);
+  if (p.kind !== 'v' || !p.at) return undefined;
+  const n = t.netOf.get(pkey(p.at[0], p.at[1]));
+  return n === undefined ? undefined : d.probes.find(q => q.kind === 'v' && q.at && t.netOf.get(pkey(q.at[0], q.at[1])) === n);
+}
+/** Add a scope probe unless one already shows that net or current: then say which, select it and flash its point. */
+export function probeOnce(p: BscProbe): boolean {
+  const have = existingProbe(p);
+  if (!have) { S.addProbe(p); return true; }
+  showToast(`${have.label} already shows this ${p.kind === 'i' ? 'current' : 'net'}`, 3000);
+  C.select(['p:' + have.label]);
+  const at = have.at || C.doc.peek().parts.find(q => q.id === have.part)?.pins[0];
+  if (at) { C.highlight([], [at]); const h = C.highlights.peek(); setTimeout(() => { if (C.highlights.peek() === h) C.highlight([]); }, 1600); }
+  return false;
 }
 
 let open: HTMLDivElement | null = null;
@@ -52,7 +73,11 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ['Rotate', 'Ctrl R', () => C.rotateSelection()],
     ['Mirror', 'Ctrl E', () => C.mirrorSelection()],
     ['Delete', 'Del', () => C.deleteSelection()],
-    ['Add probe', '', () => probePart(partId)],
+    ...((): [string, string, () => void][] => {
+      // a part already probed offers to remove that probe instead of adding a second one
+      const want = partProbe(partId), have = want ? existingProbe(want) : undefined;
+      return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]] : [['Add probe', '', () => probePart(partId)]];
+    })(),
     ...(C.selection.peek().length > 1 || C.selection.peek().length === 1 ? [['Create subcircuit from selection', '', () => { inlineAsk({ label: 'Subcircuit sheet name', value: 'Subcircuit', hint: 'Enter to create · Esc to cancel', onCommit: n => C.createSubcircuitFromSelection(n) }, [x, y]); }] as [string, string, () => void]] : []),
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
@@ -87,7 +112,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
 /** Context menu for a net (wire, label, flag): probe it on the scope or add it to the logic analyzer. */
 export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number, number], netName: string) {
   showMenu(host, x, y, netName, [
-    ['Add probe (scope)', '', () => S.addProbe({ label: `V ${netName}`, kind: 'v', at })],
+    ['Add probe (scope)', '', () => probeOnce({ label: `V ${netName}`, kind: 'v', at })],
     ['Add to logic analyzer…', '', () => {
       inlineAsk({
         label: `Logic threshold for ${netName} (V)`, value: '1.65', kind: 'value', hint: '5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4',
