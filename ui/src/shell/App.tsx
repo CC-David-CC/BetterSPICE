@@ -8,7 +8,7 @@ import { effect } from '@preact/signals';
 import '@/styles/base.css';
 import '@/styles/shell.css';
 import '@/styles/panels.css';
-import { viewMode, dialog, theme, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes, docTitle, docSaved } from '@/state/ui';
+import { viewMode, dialog, theme, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes, showPane, docTitle, docSaved } from '@/state/ui';
 import { installHotkeys } from './commands';
 import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
@@ -95,9 +95,10 @@ export function App() {
   }, []);
   useEffect(() => uiRequest.subscribe(r => {
     if (!r) return;
+    if (r.kind === 'edit') showPane('side');
     if (r.kind === 'edit') requestAnimationFrame(() => document.querySelector<HTMLElement>('.insp-fields input, .insp-fields select')?.focus());
     if (r.kind === 'model' && r.id) openModelDialog(r.id, (r.tab as 'library' | 'quick' | 'advanced') ?? 'library');
-    if (r.kind === 'power-blocks') { const s = new Set(openCats.value); s.add('power'); openCats.value = s; }
+    if (r.kind === 'power-blocks') { showPane('lib'); const s = new Set(openCats.value); s.add('power'); openCats.value = s; }
   }), []);
   useEffect(() => { hotkeysEnabled.value = dialog.value === null && openMenu.value === null; }, [dialog.value, openMenu.value]);
 

@@ -65,6 +65,9 @@ export function togglePane(p: Pane) {
   hiddenPanes.value = h.includes(p) ? h.filter(x => x !== p) : [...h, p];
   requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); // canvases and the toolbar re-measure
 }
+/** Bring a hidden pane back: a command that needs it (a dock tab key, / search, My parts) shows it instead of acting
+ *  on something the user cannot see. */
+export function showPane(p: Pane) { if (hiddenPanes.peek().includes(p)) togglePane(p); }
 export const activeTool = signal<string>('select');
 export const docTitle = signal('rectifier_ldo.bsc');
 export const docSaved = signal(true);

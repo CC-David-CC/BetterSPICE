@@ -5,7 +5,7 @@ import { resetLayout } from './Resizer';
 import { registerAll, type Command } from './commands';
 import {
   viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, theme, voltageColours, followAI, agentPresence, takeOver,
-  activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane,
+  activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane, showPane,
 } from '@/state/ui';
 import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, selection, doc, sim, running, speed, editor, type Doc } from './adapters';
 import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
@@ -60,13 +60,16 @@ async function exportNetlist() {
 
 /** Opens the "My parts" family at the top of the library tree and scrolls it into view. */
 function showMyParts() {
+  showPane('lib');
   const s = new Set(openCats.value); s.add('myparts'); openCats.value = s;
   requestAnimationFrame(() => document.querySelector('.lib .tree')?.scrollTo({ top: 0 }));
 }
 
 const place = (type: string, variant?: string) => () => { activeTool.value = 'place'; editor.place(type, variant); };
 const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
-const setDock = (t: typeof scopeTab.value) => () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; scopeTab.value = t; dockExtra.value = 'none'; };
+/** A dock tab was asked for: leave the Analysis view and show the dock if the user hid it (Ctrl+J). */
+const toDock = () => { showPane('dock'); if (viewMode.value === 'analysis') viewMode.value = 'schematic'; };
+const setDock = (t: typeof scopeTab.value) => () => { toDock(); scopeTab.value = t; dockExtra.value = 'none'; };
 const hasSel = () => selection.value.length > 0;
 const debugFlag = () => { try { return localStorage.getItem('bspice.debug') === '1'; } catch { return false; } };
 const timebase = (v: number, text: string) => () => { sim.setSpeed(v); showToast(`Timebase ${text}`, 1500); };
@@ -131,11 +134,11 @@ export function registerCoreCommands() {
     { id: 'view.scope', label: 'Scope', hotkey: 'Alt+1', menuPath: 'View/Scope', group: 2, run: setDock('scope') },
     { id: 'view.bode', label: 'Bode plot', hotkey: 'Alt+2', menuPath: 'View/Bode', group: 2, run: setDock('bode') },
     { id: 'view.fft', label: 'FFT', hotkey: 'Alt+3', menuPath: 'View/FFT', group: 2, run: setDock('fft') },
-    { id: 'view.logic', label: 'Logic analyzer', hotkey: 'Alt+4', menuPath: 'View/Logic', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'logic'; } },
-    { id: 'view.console', label: 'Console', hotkey: 'Alt+5', menuPath: 'View/Console', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'console'; } },
+    { id: 'view.logic', label: 'Logic analyzer', hotkey: 'Alt+4', menuPath: 'View/Logic', group: 2, run: () => { toDock(); dockExtra.value = 'logic'; } },
+    { id: 'view.console', label: 'Console', hotkey: 'Alt+5', menuPath: 'View/Console', group: 2, run: () => { toDock(); dockExtra.value = 'console'; } },
     // Alt+1 ... 7 follow the dock tabs left to right: Scope, Bode, FFT, Logic, Console, Diagnostics, Activity
-    { id: 'view.diagnostics', label: 'Diagnostics', hotkey: 'Alt+6', menuPath: 'View/Diagnostics', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'diagnostics'; } },
-    { id: 'view.activity', label: 'Activity', hotkey: 'Alt+7', menuPath: 'View/Activity', group: 2, run: () => { if (viewMode.value === 'analysis') viewMode.value = 'schematic'; dockExtra.value = 'activity'; } },
+    { id: 'view.diagnostics', label: 'Diagnostics', hotkey: 'Alt+6', menuPath: 'View/Diagnostics', group: 2, run: () => { toDock(); dockExtra.value = 'diagnostics'; } },
+    { id: 'view.activity', label: 'Activity', hotkey: 'Alt+7', menuPath: 'View/Activity', group: 2, run: () => { toDock(); dockExtra.value = 'activity'; } },
     { id: 'view.followAI', label: 'Follow AI', hotkey: 'Ctrl+Shift+F', menuPath: 'View/Follow AI', group: 3, run: () => { followAI.value = !followAI.value; }, checked: () => followAI.value },
     { id: 'view.theme', label: 'Light theme', hotkey: 'Ctrl+Shift+L', menuPath: 'View/Light theme', group: 3, run: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark'; }, checked: () => theme.value === 'light' },
     { id: 'view.vcolor', label: 'Design voltage colours', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design' },
@@ -212,7 +215,7 @@ export function registerCoreCommands() {
     { id: 'tools.wizard', label: 'Part Wizard…', hotkey: 'Ctrl+Shift+N', menuPath: 'Tools/Part Wizard', group: 0, run: () => openDialog('wizard') },
     { id: 'tools.symbolEditor', label: 'Symbol editor…', hotkey: 'Ctrl+Alt+B', menuPath: 'Tools/Symbol editor', group: 0, run: () => { openSymbolEditorFor(); } },
     { id: 'tools.myParts', label: 'My parts (library)', hotkey: 'Ctrl+Alt+M', menuPath: 'Tools/My parts', group: 0, run: showMyParts },
-    { id: 'tools.search', label: 'Search models and parts', hotkey: '/', menuPath: 'Tools/Search', group: 0, run: () => { document.querySelector<HTMLInputElement>('#lib-search')?.focus(); } },
+    { id: 'tools.search', label: 'Search models and parts', hotkey: '/', menuPath: 'Tools/Search', group: 0, run: () => { showPane('lib'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#lib-search')?.focus()); } },
     // the demo edits the open circuit (RL, C1): development builds or localStorage bspice.debug = 1 only
     ...(import.meta.env.DEV || debugFlag() ? [{ id: 'tools.aiDemo', label: 'Simulate an AI agent session (demo)', hotkey: 'Ctrl+Alt+I', menuPath: 'Tools/AI demo', group: 1, run: aiDemo }] : []),
     { id: 'tools.clearActivity', label: 'Clear activity log', hotkey: 'Ctrl+Alt+L', menuPath: 'Tools/Clear activity', group: 1, run: () => {
