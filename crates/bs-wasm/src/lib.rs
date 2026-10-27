@@ -20,7 +20,7 @@
 //! eng.netOfPoint();                         // { "x,y": netId }   (changes only on edit)
 //! eng.netNames(); eng.partIds();
 //! op(json); tran(json, stop, maxStep); tranPick(json, stop, maxStep, names); netMap(json); ac(json, source, fStart, fStop, ptsPerDec);
-//! dcSweep(json, source, start, stop, step); validate(json)  // plain JS objects; analyses throw EngineError
+//! dcSweep(json, source, start, stop, step, names?); validate(json)  // plain JS objects; analyses throw EngineError
 //! ```
 //!
 //! Errors are thrown as a JS `Error` whose `name` is `"EngineError"`, `message` is the first error's
@@ -462,9 +462,21 @@ mod imp {
         }
         Ok(js)
     }
-    pub fn dc_sweep(json: &str, source: &str, start: f64, stop: f64, step: f64) -> Result<JsValue, JsValue> {
+    pub fn dc_sweep(json: &str, source: &str, start: f64, stop: f64, step: f64, names: Option<Array>) -> Result<JsValue, JsValue> {
         let c = load(json)?;
-        e::analysis::dc_sweep(&c, source, start, stop, step).map(|r| to_js(&r)).map_err(|d| throw(&d))
+        let Some(names) = names else {
+            return e::analysis::dc_sweep(&c, source, start, stop, step).map(|r| to_js(&r)).map_err(|d| throw(&d));
+        };
+        // only the named series are kept (as tranPick: a long sweep of a big circuit would not fit in memory)
+        let all = e::analysis::series_names(&c);
+        let mut keep = vec![false; all.len()];
+        for n in names.iter() {
+            let n = n.as_string().unwrap_or_default();
+            if let Some(k) = all.iter().position(|s| *s == n || (n.ends_with('.') && s.starts_with(&n))) {
+                keep[k] = true;
+            }
+        }
+        e::analysis::dc_sweep_keep(&c, source, start, stop, step, &e::analysis::SimOptions::default(), Some(&keep)).map(|r| to_js(&r)).map_err(|d| throw(&d))
     }
     pub fn validate(json: &str) -> JsValue {
         match e::parse(json) {
@@ -553,7 +565,7 @@ mod imp {
     pub fn ac(_j: &str, _s: &str, _a: f64, _b: f64, _c: u32) -> Result<JsValue, JsValue> {
         Err(missing())
     }
-    pub fn dc_sweep(_j: &str, _s: &str, _a: f64, _b: f64, _c: f64) -> Result<JsValue, JsValue> {
+    pub fn dc_sweep(_j: &str, _s: &str, _a: f64, _b: f64, _c: f64, _n: Option<Array>) -> Result<JsValue, JsValue> {
         Err(missing())
     }
     pub fn validate(_j: &str) -> JsValue {
@@ -597,10 +609,11 @@ pub fn ac(bsc_json: &str, source: &str, f_start: f64, f_stop: f64, pts_per_dec: 
     imp::ac(bsc_json, source, f_start, f_stop, pts_per_dec)
 }
 
-/// DC sweep of a source (Waves). Throws EngineError.
+/// DC sweep of a source (Waves). `names` (optional): keep only these series (`"V(OUT)"`, `"I(R1)"`, a name ending in
+/// "." matches the first series with that prefix). Throws EngineError.
 #[wasm_bindgen(js_name = dcSweep)]
-pub fn dc_sweep(bsc_json: &str, source: &str, start: f64, stop: f64, step: f64) -> Result<JsValue, JsValue> {
-    imp::dc_sweep(bsc_json, source, start, stop, step)
+pub fn dc_sweep(bsc_json: &str, source: &str, start: f64, stop: f64, step: f64, names: Option<Array>) -> Result<JsValue, JsValue> {
+    imp::dc_sweep(bsc_json, source, start, stop, step, names)
 }
 
 /// Every Diag (errors and warnings) for a circuit. Never throws.

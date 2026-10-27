@@ -8,7 +8,7 @@ import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, 
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
 import { synthesize, fftOf } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress } from '@/panels/analysis/engineRun';
-import { plotted, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
+import { plotted, probeSeries, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors, unwrapDeg } from '@/panels/analysis/probed';
 import { parseEng } from './format';
@@ -284,7 +284,7 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
       return accurateDesktop(d) ? stepNative(d, params, tran, probes) : engineStep(d, params, tran, extra);
     case 'fft': return accurateDesktop(d) ? fftNative(d, params, tran, probes) : engineFft(d, params, tran, extra);
     case 'ac': case 'dc': {
-      const r = await wasmSweep(kind, params, d);
+      const r = await wasmSweep(kind, params, d, probes);
       return r ? withProbes(r, d, probes, params) : ({ ...synthesize(kind, params), synthetic: true } as AnalysisResult);
     }
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
@@ -344,7 +344,7 @@ async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): P
 
 /** One AC / DC sweep for a parameter step: native (ngspice) for a vendor-model circuit in the desktop app, else WASM. */
 async function sweepOnce(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[]): Promise<AnalysisResult | null> {
-  return accurateDesktop(d) ? nativeAnalysis(kind, p, d, probes) : wasmSweep(kind, p, d);
+  return accurateDesktop(d) ? nativeAnalysis(kind, p, d, probes) : wasmSweep(kind, p, d, probes);
 }
 
 /** The waveforms from time `start` on. */
@@ -478,8 +478,9 @@ async function netMapOf(d: Doc): Promise<NetMap | null> {
 }
 
 /** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`): every node and current it returns
- *  (withProbes narrows the plot to the probes). Null when the package is absent. */
-async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<AnalysisResult | null> {
+ *  (withProbes narrows the plot to the probes), except a DC sweep too big to hold them all: then only the probes'
+ *  signals. Null when the package is absent. */
+async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = []): Promise<AnalysisResult | null> {
   if (!wasmAvailable()) return null;
   const t0 = performance.now();
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
@@ -494,11 +495,23 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<Analysis
   const src = named?.id ?? (kind === 'dc' ? sweepable.find(x => x.type === 'vdc' || x.type === 'idc') ?? sweepable[0] : sources[0])?.id;
   if (!src) throw new Error(`The circuit has no source to ${kind === 'ac' ? 'drive the AC sweep' : 'sweep'}${kind === 'dc' && sources.length ? ' (a battery cannot be stepped; use a vdc / idc source)' : ''}; add one or name it in the setup.`);
   const json = JSON.stringify(d);
+  // points x signals past the budget: the engine keeps only the probed series (and the Output node)
+  let names: string[] | undefined;
+  if (kind === 'dc') {
+    const map = await netMapOf(d);
+    const pts = Math.floor(Math.abs((n(p.stop, 12) - n(p.start, 0)) / n(p.step, 0.01))) + 1;
+    if (map && pts * (map.netNames.length + d.parts.length) > ALL_BUDGET) {
+      names = [];
+      for (const pr of probes) { const s = probeSeries(pr, d, map); for (const x of [s.a, s.b]) if (x && x !== 'gnd' && !names.includes(x)) names.push(x); }
+      const out = (p.out || '').trim();
+      if (out) names.push(out, `V(${out})`);
+    }
+  }
   let r: any;
   try {
     // in a pool worker: a sweep can take minutes (slow convergence at every point) and must stay cancellable
     r = kind === 'ac' ? await runCall('ac', [json, src, n(p.fStart, 1), n(p.fStop, 1e6), Math.max(1, Math.round(n(p.ppd, 50)))])
-      : await runCall('dcSweep', [json, src, n(p.start, 0), n(p.stop, 12), n(p.step, 0.01)]);
+      : await runCall('dcSweep', [json, src, n(p.start, 0), n(p.stop, 12), n(p.step, 0.01), ...(names ? [names] : [])]);
   } catch (e) {
     if (/cancelled/i.test((e as Error)?.message ?? '')) throw e;
     const ds = toDiags(e);
@@ -511,7 +524,8 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<Analysis
   const ms = performance.now() - t0;
   if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: unwrapDeg(Float64Array.from(s.phase_deg ?? s.phaseDeg ?? [])) })) } };
   const unit = d.parts.find(x => x.id === src)?.type.startsWith('i') ? 'A' : 'V';
-  return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
+  const note = names ? `All signals skipped: this sweep would hold every net and current at ${Math.round(Math.abs((n(p.stop, 12) - n(p.start, 0)) / n(p.step, 0.01)) + 1).toLocaleString('en-US')} points; only the probes were kept.` : undefined;
+  return { kind, elapsedMs: ms, ...(note ? { note } : {}), waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
 }
 
 /** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command; ngspice for circuits with

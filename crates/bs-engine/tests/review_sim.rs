@@ -40,3 +40,19 @@ fn rank_minus_one_label_does_not_name_the_net() {
     assert_eq!(c.net_at([4, 0]), Some(n));
     assert_eq!(c.net_name(n), "OUT");
 }
+
+/// dc_sweep_keep returns only the kept series, with the same values as a full sweep (SIM-21).
+#[test]
+fn dc_sweep_keep_matches_full_sweep() {
+    let c = load(RC.replace("vsin", "vdc").as_str()).unwrap();
+    let names = analysis::series_names(&c);
+    let full = analysis::dc_sweep(&c, "V1", 0.0, 1.0, 0.1).unwrap();
+    let k = names.iter().position(|n| n == "I(R1)").unwrap();
+    let mut keep = vec![false; names.len()];
+    keep[k] = true;
+    let w = analysis::dc_sweep_keep(&c, "V1", 0.0, 1.0, 0.1, &analysis::SimOptions::default(), Some(&keep)).unwrap();
+    assert_eq!(w.t, full.t);
+    assert_eq!(w.series.len(), 1);
+    assert_eq!(w.series[0].name, "I(R1)");
+    assert_eq!(w.series[0].values, full.series[k].values);
+}

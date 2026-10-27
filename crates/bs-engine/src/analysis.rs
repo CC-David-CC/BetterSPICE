@@ -510,6 +510,13 @@ pub fn dc_sweep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64) -> 
 }
 
 pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64, o: &SimOptions) -> Result<Waves, Vec<Diag>> {
+    dc_sweep_keep(c, source, start, stop, step, o, None)
+}
+
+/// `dc_sweep_with` keeping only the series with `keep[k]` set (index as in `series_names`); the others are left out of
+/// the result. A long sweep of a big circuit then holds just the signals asked for (the WASM `dcSweep` with names).
+pub fn dc_sweep_keep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64, o: &SimOptions, keep: Option<&[bool]>) -> Result<Waves, Vec<Diag>> {
+    let kept = |k: usize| keep.is_none_or(|m| m.get(k).copied().unwrap_or(false));
     let Some(si) = c.part_index(source) else {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Sweep source {source} is not in the circuit."), "Pick a voltage or current source id.")]);
     };
@@ -582,13 +589,24 @@ pub fn dc_sweep_with(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
         })?;
         w.t.push(v);
         for n in 1..nn {
-            w.series[n - 1].values.push(e.x[n]);
+            if kept(n - 1) {
+                w.series[n - 1].values.push(e.x[n]);
+            }
         }
         e.pin_currents_into(&mut pin_i);
         for (k2, (pi, pin, _)) in cur.iter().enumerate() {
-            w.series[nn - 1 + k2].values.push(pin_i[*pi][*pin]);
+            if kept(nn - 1 + k2) {
+                w.series[nn - 1 + k2].values.push(pin_i[*pi][*pin]);
+            }
         }
     }
     w.diags = std::mem::take(&mut e.diags);
+    if keep.is_some() {
+        let mut k = 0;
+        w.series.retain(|_| {
+            k += 1;
+            kept(k - 1)
+        });
+    }
     Ok(w)
 }
