@@ -61,7 +61,9 @@ export function Diagnostics() {
       {list.map((d, i) => {
         const fixes = quickFixes(d);
         return (
-          <div key={i} role="listitem" class={'diag-row' + (i === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d, i)}>
+          // a row holds buttons now (quick fixes), so it is no button itself; Tab and Enter still reach it
+          <div key={i} role="listitem" tabIndex={0} class={'diag-row' + (i === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d, i)}
+            onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(d, i); } }}>
             <span class="sev" aria-label={d.severity} />
             <code class="dcode">{d.code}</code>
             <span class="dmsg">{prettyNetText(d.message, root.value)}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
