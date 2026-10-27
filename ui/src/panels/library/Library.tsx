@@ -3,8 +3,7 @@
 import { Resizer } from '@/shell/Resizer';
 import { signal, computed, effect } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { editor } from '@/shell/adapters';
-import { activeTool, showToast, rememberPref } from '@/state/ui';
+import { showToast, rememberPref } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';

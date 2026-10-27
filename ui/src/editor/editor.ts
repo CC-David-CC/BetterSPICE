@@ -3,7 +3,7 @@
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, Diag, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
-import { eng, engv, parseEng, TS } from '../engine/format';
+import { eng, TS } from '../engine/format';
 import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
 import * as S from '../state/sim';
