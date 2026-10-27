@@ -1,7 +1,11 @@
 // Simulation setup fields: each with a one-line plain-English explanation.
 import type { AnalysisKind, Params } from './types';
 
-export interface Field { key: string; label: string; unit?: string; def: string; help: string; options?: string[]; /** placeholder when empty */ ph?: string }
+export interface Field {
+  key: string; label: string; unit?: string; def: string; help: string; options?: string[]; /** placeholder when empty */ ph?: string;
+  /** words shown for the option codes (the codes stay the saved values) */ labels?: Record<string, string>;
+  /** suggestions from the circuit: its sources, named nets, probes, or part.key values */ pick?: 'source' | 'node' | 'probe' | 'param';
+}
 
 export const KIND_LABEL: Record<AnalysisKind, string> = {
   tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT',
@@ -26,36 +30,36 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'stop', label: 'Stop time', unit: 's', def: '200m', help: 'How long the simulated capture lasts.' },
     { key: 'start', label: 'Start saving at', unit: 's', def: '0', help: 'Results before this time are computed but not kept, useful to skip start-up.' },
     { key: 'maxStep', label: 'Maximum timestep', unit: 's', def: '1u', help: 'The solver never takes a step longer than this. Smaller is more accurate and slower.' },
-    { key: 'method', label: 'Integration method', def: 'trap', options: ['trap', 'gear', 'be'], help: 'Trapezoidal is accurate; Gear damps ringing in stiff circuits; backward Euler is the most robust.' },
-    { key: 'uic', label: 'Start from initial conditions', def: 'no', options: ['no', 'yes'], help: 'Yes skips the DC operating point and starts capacitors and inductors at their ic values.' },
+    { key: 'method', label: 'Integration method', def: 'trap', options: ['trap', 'gear', 'be'], labels: { trap: 'Trapezoidal (accurate)', gear: 'Gear (damps ringing)', be: 'Backward Euler (most robust)' }, help: 'Trapezoidal is accurate; Gear damps ringing in stiff circuits; backward Euler is the most robust.' },
+    { key: 'uic', label: 'Start from initial conditions', def: 'no', options: ['no', 'yes'], labels: { no: 'No: start from the operating point', yes: 'Yes: start from the ic values' }, help: 'Yes skips the DC operating point and starts capacitors and inductors at their ic values.' },
   ],
   ac: [
-    { key: 'source', label: 'Input source', def: 'V1', help: 'The source that gets the 1 V small-signal stimulus; the plot is relative to it.' },
+    { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The source that gets the 1 V small-signal stimulus; the plot is relative to it.' },
     { key: 'fStart', label: 'Start frequency', unit: 'Hz', def: '1', help: 'Lowest frequency in the sweep.' },
     { key: 'fStop', label: 'Stop frequency', unit: 'Hz', def: '1Meg', help: 'Highest frequency in the sweep.' },
     { key: 'ppd', label: 'Points per decade', def: '50', help: 'How many frequencies are computed per factor of ten. More points give smoother curves.' },
-    { key: 'out', label: 'Output node', def: '', help: 'Also plot this net, e.g. VOUT or V(VOUT). The plot always shows the probes (press P and click a net to add one).' },
+    { key: 'out', label: 'Output node', def: '', pick: 'node', help: 'Also plot this net, e.g. VOUT or V(VOUT). The plot always shows the probes (press P and click a net to add one).' },
   ],
   dc: [
-    { key: 'source', label: 'Swept source', def: 'V1', help: 'The voltage or current source whose value is stepped.' },
+    { key: 'source', label: 'Swept source', def: 'V1', pick: 'source', help: 'The voltage or current source whose value is stepped.' },
     { key: 'start', label: 'Start value', unit: 'V', def: '0', help: 'First value of the sweep.' },
     { key: 'stop', label: 'Stop value', unit: 'V', def: '12', help: 'Last value of the sweep.' },
     { key: 'step', label: 'Increment', unit: 'V', def: '10m', help: 'Distance between two sweep points. Smaller gives finer curves.' },
   ],
   op: [
-    { key: 'gmin', label: 'Gmin stepping', def: 'auto', options: ['auto', 'off'], help: 'Adds tiny conductances to ground and removes them gradually if the first attempt does not converge.' },
-    { key: 'srcStep', label: 'Source stepping', def: 'auto', options: ['auto', 'off'], help: 'Ramps all sources up from zero if gmin stepping alone does not converge.' },
+    { key: 'gmin', label: 'Gmin stepping', def: 'auto', options: ['auto', 'off'], labels: { auto: 'Automatic', off: 'Off' }, help: 'Adds tiny conductances to ground and removes them gradually if the first attempt does not converge.' },
+    { key: 'srcStep', label: 'Source stepping', def: 'auto', options: ['auto', 'off'], labels: { auto: 'Automatic', off: 'Off' }, help: 'Ramps all sources up from zero if gmin stepping alone does not converge.' },
   ],
   step: [
-    { key: 'param', label: 'Parameter', def: '', ph: 'part.key, for example R1.r', help: 'Which part value to vary, written as part.key, for example R1.r or C1.c. Defaults to the first resistor of the circuit.' },
+    { key: 'param', label: 'Parameter', def: '', pick: 'param', ph: 'part.key, for example R1.r', help: 'Which part value to vary, written as part.key, for example R1.r or C1.c. Defaults to the first resistor of the circuit.' },
     { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', help: 'Comma-separated list of values, one run each.' },
-    { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc'], help: 'The analysis that runs once per value with its own settings from its tab.' },
-    { key: 'signal', label: 'Probe to plot', def: '', ph: 'empty: every probe', help: 'The probe label to compare across the values, for example V out. Empty plots every probe once per value.' },
+    { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc'], labels: { tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep' }, help: 'The analysis that runs once per value with its own settings from its tab.' },
+    { key: 'signal', label: 'Probe to plot', def: '', pick: 'probe', ph: 'empty: every probe', help: 'The probe label to compare across the values, for example V out. Empty plots every probe once per value.' },
   ],
   fft: [
-    { key: 'signal', label: 'Signal', def: '', ph: 'empty: the first probe', help: 'The probe (its label) whose transient waveform is analysed.' },
-    { key: 'window', label: 'Window', def: 'hann', options: ['hann', 'blackman', 'rect'], help: 'Tapers the capture edges to reduce leakage. Hann is a good default; rect keeps exact amplitudes for periodic signals.' },
-    { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], help: 'Number of samples resampled from the waveform. More points give finer frequency resolution.' },
+    { key: 'signal', label: 'Signal', def: '', pick: 'probe', ph: 'empty: the first probe', help: 'The probe (its label) whose transient waveform is analysed.' },
+    { key: 'window', label: 'Window', def: 'hann', options: ['hann', 'blackman', 'rect'], labels: { hann: 'Hann', blackman: 'Blackman', rect: 'Rectangular (none)' }, help: 'Tapers the capture edges to reduce leakage. Hann is a good default; rect keeps exact amplitudes for periodic signals.' },
+    { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], labels: { 4096: '4,096', 16384: '16,384', 65536: '65,536', 262144: '262,144' }, help: 'Number of samples resampled from the waveform. More points give finer frequency resolution.' },
     { key: 'from', label: 'Use data from', unit: 's', def: '100m', help: 'Skips start-up transients: only data after this time is analysed.' },
   ],
 };

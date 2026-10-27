@@ -3,9 +3,26 @@ import { closeDialog, viewMode } from '@/state/ui';
 import { analysisKind, analysisParams, setParam, runCurrentAnalysis } from './state';
 import { FIELDS, KIND_HELP, KIND_LABEL, kindInText, defaults } from './fields';
 import type { AnalysisKind } from './types';
-import { parseEng } from '@/shell/format';
+import { parseEng, eng } from '@/shell/format';
+import { analysisDoc } from '@/shell/adapters';
+import type { BscDoc } from '@/engine/types';
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
+const SOURCE = /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/;
+
+/** What the circuit offers for each kind of pick field (the run uses the same flat document). */
+function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param', string[]> {
+  const names = new Set<string>();
+  for (const l of [...d.labels, ...(d.globals ?? [])]) if (!l.name.startsWith('~') && !/\[/.test(l.name)) names.add(l.name);
+  for (const pw of d.power ?? []) names.add(pw.net);
+  return {
+    source: d.parts.filter(x => SOURCE.test(x.type)).map(x => x.id),
+    node: [...names],
+    probe: d.probes.map(x => x.label),
+    param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([, v]) => typeof v === 'number').map(([k]) => `${q.id}.${k}`)),
+  };
+}
+const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value' } as const;
 
 export function SimSetup() {
   const kind = analysisKind.value;
@@ -15,6 +32,13 @@ export function SimSetup() {
   const late = kind === 'tran' && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
   const blocked = bad.length > 0 || late;
   const run = () => { closeDialog(); runCurrentAnalysis(); if (viewMode.value === 'schematic') viewMode.value = 'analysis'; };
+  const d = analysisDoc().doc, opts = picks(d);
+  // a DC sweep of a current source is in amperes
+  const srcType = d.parts.find(x => x.id === (p.source ?? '').trim())?.type ?? '';
+  const unitOf = (u: string | undefined) => (kind === 'dc' && u === 'V' && srcType.startsWith('i') ? 'A' : u);
+  // the FFT can only use data from the first half of the transient
+  const tStop = parseEng(analysisParams.value.tran.stop ?? ''), fftFrom = parseEng(p.from ?? '');
+  const fftLate = kind === 'fft' && isFinite(tStop) && fftFrom >= tStop * 0.5;
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg setup" role="dialog" aria-label="Simulation setup"
@@ -35,14 +59,17 @@ export function SimSetup() {
                 <div class="setup-in">
                   {f.options ? (
                     <select id={`s-${f.key}`} class="input" value={v} onChange={e => setParam(kind, f.key, (e.currentTarget as HTMLSelectElement).value)}>
-                      {f.options.map(o => <option key={o} value={o}>{o}</option>)}
+                      {f.options.map(o => <option key={o} value={o}>{f.labels?.[o] ?? o}</option>)}
                     </select>
                   ) : (
-                    <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '')} value={v} placeholder={f.ph} spellcheck={false} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
+                    <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '')} value={v} placeholder={f.ph} spellcheck={false} list={f.pick ? `dl-${f.key}` : undefined} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
                   )}
-                  {f.unit && <span class="unit">{f.unit}</span>}
+                  {f.pick && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
+                  {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
                 </div>
-                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b> : f.help}</span>
+                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
+                  : f.pick && f.pick !== 'node' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `; pick one from the list (${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''})` : ''}.</b>
+                  : f.key === 'from' && fftLate ? <b class="badtxt">Past the first half of the transient (stop {eng(tStop, 's')}): the FFT uses data from {eng(tStop / 2, 's')}.</b> : f.help}</span>
               </div>
             );
           })}

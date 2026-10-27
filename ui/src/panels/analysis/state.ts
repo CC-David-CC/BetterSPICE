@@ -265,6 +265,9 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   const probes: { label: string }[] = (d as any).probes ?? [];
   p.fft = { ...defaults('fft') };
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
+  // "Use data from" inside the run: half the transient when the default is past it
+  const stop = parseEng(p.tran.stop);
+  if (isFinite(stop) && parseEng(p.fft.from) >= stop * 0.5) p.fft.from = String(+(stop / 2).toPrecision(3));
   analysisParams.value = readSetups(d.sim as Record<string, any> | undefined, p);
   const k = (d.sim as any)?.analysis;
   if (typeof k === 'string' && k in SIM_KEY) analysisKind.value = k as AnalysisKind;
