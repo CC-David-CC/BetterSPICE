@@ -62,7 +62,8 @@ export function seriesFinder<T extends { name: string }>(series: T[], d: BscDoc 
   return (name: string) => {
     if (name.endsWith('.')) {
       const u = up(name);
-      return series.find(s => s.name.startsWith(name)) ?? series.find(s => up(s.name).startsWith(u));
+      // the native operating point lists a multi-pin part's pin 0 current as I(part)
+      return series.find(s => s.name.startsWith(name)) ?? series.find(s => up(s.name).startsWith(u)) ?? loose.get(up(name.slice(0, -1) + ')'));
     }
     const hit = exact.get(name) ?? loose.get(up(name));
     if (hit) return hit;
