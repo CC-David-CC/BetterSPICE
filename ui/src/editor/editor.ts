@@ -694,7 +694,7 @@ export class Editor {
     };
     const markWire = (wid: string, solid: boolean) => {
       const w = parseWireId(wid); if (!w) return;
-      ctx.strokeStyle = T.sel; ctx.globalAlpha = solid ? 0.45 : 0.25; ctx.lineWidth = 8; ctx.lineCap = 'round';
+      ctx.strokeStyle = T.sel; ctx.globalAlpha = solid ? 0.45 : 0.32; ctx.lineWidth = 8; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(w[0] * G, w[1] * G); ctx.lineTo(w[2] * G, w[3] * G); ctx.stroke();
       ctx.globalAlpha = 1; ctx.lineCap = 'square';
     };
@@ -1206,8 +1206,9 @@ export class Editor {
     }
     if (best) return best;
     const doc = C.doc.peek();
-    let bw: string | null = null, bd = tol;
-    for (const w of wiresNear(geo, doc, [wx - tol, wy - tol, wx + tol, wy + tol])) {
+    // wires: at least a quarter grid either side (at the default zoom a click a few px off a visible wire missed it)
+    let bw: string | null = null, bd = Math.max(tol, 0.25 * G);
+    for (const w of wiresNear(geo, doc, [wx - bd, wy - bd, wx + bd, wy + bd])) {
       const dd = distSeg(wx, wy, w[0] * G, w[1] * G, w[2] * G, w[3] * G);
       if (dd <= bd) { bd = dd; bw = wireId(w); }
     }
