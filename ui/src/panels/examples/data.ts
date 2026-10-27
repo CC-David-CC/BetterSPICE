@@ -3,7 +3,7 @@ import { signal, computed } from '@preact/signals';
 import sample from '@/shell/samples/examples.json';
 import sampleCircuit from '@/shell/samples/rectifier_ldo.json';
 import { openDoc, type Doc } from '@/shell/adapters';
-import { showToast, closeDialog } from '@/state/ui';
+import { showToast, closeDialog, docSaved } from '@/state/ui';
 import * as D from '@/agent/desktop';
 
 export interface ExampleEntry { path: string; name: string; category: string; description: string; thumb?: string }
@@ -73,5 +73,8 @@ export async function openExample(e: ExampleEntry, replace: boolean) {
     if (examplesSource.value === 'repo') { showToast(`Could not load ${e.path}`); return; }
     d = { ...(structuredClone(sampleCircuit) as unknown as Doc), name: e.name, category: e.category, description: e.description };
   }
-  openDoc(d, e.path.split('/').pop(), { newTab: !replace });
+  // Shift+Enter replaces the open circuit, but never one with unsaved changes: replacing clears its undo history
+  const keep = replace && !docSaved.peek();
+  openDoc(d, e.path.split('/').pop(), { newTab: !replace || keep });
+  if (keep) showToast('The open circuit has unsaved changes, so the example opened in a new tab.', 5000);
 }

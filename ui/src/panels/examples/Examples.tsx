@@ -13,7 +13,8 @@ export function Examples() {
   const input = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState(0);
-  useEffect(() => { input.current?.focus(); }, []);
+  // the last search is kept; selected, so typing starts a new one (it used to append: "rc lowvoltage divider")
+  useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
 
   const cats = categories.value;
   const cat = exCategory.value ?? cats[0]?.name ?? null;
