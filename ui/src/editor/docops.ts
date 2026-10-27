@@ -524,7 +524,9 @@ export function selectionMap(doc: BscDoc, op: { op: 'move'; ids: string[]; dx: n
   else if (((x0 + x1) & 1) !== ((y0 + y1) & 1)) {
     const anchored = doc.parts.find(p => op.ids.includes(p.id) && partOrient(p));
     const o = anchored ? partOrient(anchored) : null;
-    [cx, cy] = o ? o.off : center(pts);
+    // no part with an orientation (two-pin parts, wires): the first point of the selection, which a turn about it
+    // keeps in place (a rounded centre moved with every turn and walked the selection across the sheet)
+    [cx, cy] = o ? o.off : pts[0];
   }
   const dir = op.dir || 1;
   return q => (dir > 0 ? [cx - (q[1] - cy), cy + (q[0] - cx)] : [cx + (q[1] - cy), cy - (q[0] - cx)]);
