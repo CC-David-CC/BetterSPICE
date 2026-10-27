@@ -3,6 +3,7 @@
 // Browser: file input + download. Errors become E_FILE diagnostics through circuit.openDoc / docDiags; nothing is swallowed.
 import * as C from '../state/circuit';
 import * as D from '../agent/desktop';
+import { inlineAsk } from './inline';
 
 const FILTERS = [{ name: 'BetterSPICE circuit', extensions: ['bsc', 'json'] }];
 
@@ -57,6 +58,18 @@ export async function openFile(): Promise<boolean> {
   } catch (e) { fileError('Open', e); return false; }
 }
 
+/** The file name for a browser Save as, asked in the canvas (null = cancelled). */
+function askName(name: string): Promise<string | null> {
+  return new Promise(resolve => {
+    const shown = inlineAsk({
+      label: 'Save as (file name)', value: name, hint: 'Enter to download · Esc to cancel',
+      validate: t => (t && !/[\\/:*?"<>|]/.test(t) ? null : 'Type a file name without \\ / : * ? " < > |.'),
+      onCommit: t => resolve(t), onCancel: () => resolve(null),
+    });
+    if (!shown) resolve(name);
+  });
+}
+
 /** Save to the current path (desktop), or show Save As / download. Resolves the saved path or name, null on cancel. */
 export async function saveFile(saveAs = false): Promise<string | null> {
   // what is written, and for which tab: edits (an agent, a slider) can land while the dialog or the write is open
@@ -78,9 +91,13 @@ export async function saveFile(saveAs = false): Promise<string | null> {
       }
       return path;
     }
-    download(/\.bsc$/i.test(name) ? name : name + '.bsc', text);
-    C.markSaved(name, r, tab);
-    return name;
+    // browser Save as: ask for the file name first (a download cannot show a dialog); without a canvas it downloads as is
+    const asked = saveAs ? await askName(name) : name;
+    if (asked === null) return null;
+    const file = /\.bsc$/i.test(asked) ? asked : asked + '.bsc';
+    download(file, text);
+    C.markSaved(file, r, tab);
+    return file;
   } catch (e) { fileError('Save', e); return null; }
 }
 export const saveFileAs = () => saveFile(true);
