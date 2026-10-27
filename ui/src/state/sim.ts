@@ -311,11 +311,12 @@ function onCore(m: FromCore) {
         applyInfo(m.info);
         batch(() => {
           engineName.value = m.info.engine;
-          engineDiags.value = m.engineDiags;
-          loadDiags.value = m.diags;
+          // an empty sheet is not a broken circuit: no "no ground" error, no JS-engine fallback warning
+          engineDiags.value = emptyDoc() ? [] : m.engineDiags;
+          loadDiags.value = emptyDoc() ? [] : m.diags;
           scriptDiagsToConsole(m.diags);
           runDiags.value = [];
-          halted.value = !m.info.runnable;
+          halted.value = !m.info.runnable && !emptyDoc();
           dt.value = infoDt = m.info.dt;
         });
         // an edit that needed a reload starts over like a load
@@ -334,9 +335,10 @@ function onCore(m: FromCore) {
         scriptDiagsToConsole(m.stepDiags);
         batch(() => {
           runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning'), ...m.stepDiags];
-          loadDiags.value = m.diags;
+          loadDiags.value = emptyDoc() ? [] : m.diags;
+          if (emptyDoc()) engineDiags.value = [];
           scriptDiagsToConsole(m.diags);
-          halted.value = !m.info.runnable;
+          halted.value = !m.info.runnable && !emptyDoc();
           dt.value = infoDt = m.info.dt;
         });
         digitalReset(curChannels, engineDoc, true, colOf);
@@ -412,7 +414,9 @@ function loadEngine(r: BscDoc): Promise<void> {
   raw.t = 0; rawValid = false;
   batch(() => { time.value = 0; frame.value = null; frameSlow.value = null; });
   const sampler = buildSampler(d);
-  return request({ t: 'load', id: ++reqId, v, doc: d, sampler }).then(() => {});
+  const done = request({ t: 'load', id: ++reqId, v, doc: d, sampler }).then(() => {});
+  sendRun();
+  return done;
 }
 
 /** Edits wait while one is in flight in the core; only the latest waiting document is sent (big documents: a drag
@@ -436,6 +440,7 @@ function sendEdit(r: BscDoc) {
   const sampler = buildSampler(d);
   if (!slowTimer) slowTimer = setTimeout(() => { slowTimer = null; if (editInflight && !editPending.peek()) batch(() => { editPending.value = true; frame.value = null; }); }, 120);
   void request({ t: 'edit', id: ++reqId, v, doc: d, sampler }, 'edit');
+  sendRun();
 }
 function editDone(_ms: number) {
   editInflight = false;
@@ -491,7 +496,10 @@ export function probeValue(p: BscProbe, f: Frame, d: BscDoc = engineDoc): number
 export function play() { running.value = true; }
 export function pause() { running.value = false; }
 export function toggle() { running.value = !running.peek(); }
-running.subscribe(on => send({ t: 'run', on }));
+/** An empty sheet has nothing to simulate: its clock stays at 0 until the first part is placed. */
+const emptyDoc = () => !engineDoc.parts.length;
+function sendRun() { send({ t: 'run', on: running.peek() && !emptyDoc() }); }
+running.subscribe(() => sendRun());
 /** Advance n timesteps while paused; resolves when the stepped frame is published. */
 export function step(n = 50): Promise<void> {
   running.value = false;
@@ -617,7 +625,7 @@ function tick(now: number) {
 
 // start: engine preference first (the core loads the WASM module), then the document
 function startEngine() {
-  send({ t: 'run', on: running.peek() });
+  sendRun();
   send({ t: 'speed', speed: speed.peek() });
   send({ t: 'sampleDt', dt: traces.peek().window / H });
   const js = typeof location !== 'undefined' && /[?&]engine=js/.test(location.search);
