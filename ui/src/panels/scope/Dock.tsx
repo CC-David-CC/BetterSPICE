@@ -1,5 +1,6 @@
 // Bottom dock: Scope / Bode / FFT / Console / Diagnostics / Activity.
 import { Resizer } from '@/shell/Resizer';
+import { ScrollTabs } from '@/shell/ScrollTabs';
 import { computed } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
@@ -341,13 +342,13 @@ export function Dock({ popout }: { popout?: number } = {}) {
     <section class="scope" aria-label="Scope and panels">
       {!popout && <Resizer v="--dock-h" edge="top" min={90} max={() => window.innerHeight - 260} label="the scope dock" />}
       <div class="scope-h">
-        <div class="stabs" role="tablist">
+        <ScrollTabs label="Dock tabs">
           {tabBtn('scope', scopesShown.value > 1 ? `Scopes (${scopesShown.value})` : 'Scope')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}
           <span class="sep" />
           {extraBtn('console', 'Console', consoleLog.value.some(c => c.level === 'error') ? <span class="count">{consoleLog.value.filter(c => c.level === 'error').length}</span> : null)}
           {extraBtn('diagnostics', 'Diagnostics', errCount.value ? <span class="count">{errCount.value}</span> : null)}
           {extraBtn('activity', 'Activity', null)}
-        </div>
+        </ScrollTabs>
         <span class="legend" />
         {isWave && (
           <div class="r">
