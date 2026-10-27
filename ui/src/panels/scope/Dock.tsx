@@ -307,7 +307,7 @@ function PopScopes({ id }: { id: number }) {
           <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
           <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
-          <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="del" size={14} />Clear</button>
+          <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>
           <button class="tb wide-tb" title="Put these scopes back in the main window and close this window" aria-label="Dock back" onClick={() => dockBack(id)}><Icon name="dockin" size={14} />Dock back</button>
         </div>
       </div>
@@ -347,7 +347,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
             <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
-            {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="del" size={14} />Clear</button>}
+            {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>}
           </div>
         )}
         <div class="r pop-r">
