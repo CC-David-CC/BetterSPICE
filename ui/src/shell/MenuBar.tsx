@@ -3,6 +3,7 @@ import { openMenu, viewMode, docTitle, docSaved, followAI, agentSeen, type ViewM
 import { commandsVersion, menuCommands, type Command } from './commands';
 import { Logo } from './icons';
 import { exampleMenuExtras } from '@/panels/examples/menu';
+import { filePath } from '@/state/circuit';
 
 export const MENUS = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'] as const;
 
@@ -125,7 +126,7 @@ export function MenuBar() {
       <div class="right">
         {agentSeen.value && <button class={'follow-ai' + (followAI.value ? ' on' : '')} aria-pressed={followAI.value} title="Follow AI: your view follows an AI agent while it works (Ctrl+Shift+F)"
           onClick={() => { followAI.value = !followAI.value; }}><i />Follow AI</button>}
-        <span class="docname" title={docTitle.value}>{docTitle.value} · {docSaved.value ? 'saved' : 'edited'}</span>
+        <span class="docname" title={docTitle.value}>{docTitle.value} · {!filePath.value ? 'not saved' : docSaved.value ? 'saved' : 'edited'}</span>
         <div class="viewsw" role="tablist" aria-label="View mode">
           {MODES.map(([m, l]) => (
             <button key={m} role="tab" aria-selected={viewMode.value === m} class={viewMode.value === m ? 'on' : ''} onClick={() => { viewMode.value = m; }}>{l}</button>
