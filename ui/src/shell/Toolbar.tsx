@@ -1,7 +1,7 @@
 // Toolbar: all groups from the approved design. Low-priority groups fold into a "More" menu when the window is narrow,
 // so nothing is ever clipped.
 import { computed, signal } from '@preact/signals';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { activeTool, openMenu } from '@/state/ui';
 import { getCommand, runCommand, commandsVersion, type Command } from './commands';
@@ -23,7 +23,8 @@ function TB({ cmd, icon, on }: { cmd: string; icon: string; on?: boolean }) {
   return <button class={'tb' + (on ? ' on' : '')} title={title} aria-label={c?.label ?? cmd} disabled={dis} onClick={() => runCommand(cmd)}><Icon name={icon} /></button>;
 }
 
-interface Group { id: string; prio: number; cmds: string[]; render: () => ComponentChildren; cls?: string }
+/** `compact`: a narrower form the toolbar uses before it folds the group into More (`est`: its width before measured). */
+interface Group { id: string; prio: number; cmds: string[]; render: () => ComponentChildren; cls?: string; compact?: { render: () => ComponentChildren; est: number } }
 
 const simTimeText = computed(() => eng(simTime.value, 's', 4));
 const dtText = computed(() => eng(dt.value, 's'));
@@ -95,6 +96,29 @@ function Timebase() {
   );
 }
 
+/** Compact timebase: "10 ms/s ▾", the full slider / value / unit in a popover. */
+function CompactTimebase() {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!at) return;
+    const off = (e: MouseEvent) => { if (!pop.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.tbc')) setAt(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setAt(null); } };
+    window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true);
+    return () => { window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); };
+  }, [at]);
+  const u = tbUnit.value;
+  return (
+    <>
+      <button class="tbc" aria-expanded={!!at} title="Timebase: simulated time per real second (click to change)"
+        onClick={e => { if (at) { setAt(null); return; } const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setAt({ x: r.left, y: r.bottom + 6 }); }}>
+        <small>Timebase</small><span class="figure">{Number((speed.value / u).toPrecision(4))} {tbName(u)}/s</span><span class="tbc-arrow">▾</span>
+      </button>
+      {at && <div ref={pop} class="tb-pop" style={{ left: `${at.x}px`, top: `${at.y}px` }}><Timebase /></div>}
+    </>
+  );
+}
+
 function stepLabel(): string {
   const p = analysisParams.value.step;
   const n = (p.values || '').split(',').filter(s => s.trim()).length;
@@ -131,7 +155,7 @@ const GROUPS: Group[] = [
           <Icon name={running.value ? 'pause' : 'play'} size={16} />{running.value ? 'Pause' : 'Run'}</button>}
     <TB cmd="sim.step" icon="step" /><TB cmd="sim.reset" icon="reset" />
     <div class="read"><small>Sim time</small><span class="figure">{simTimeText}</span></div></> },
-  { id: 'speed', prio: 9.5, cls: 'wide', cmds: ['sim.speed1000', 'sim.speed100', 'sim.speed10', 'sim.speed1'], render: () => <Timebase /> },
+  { id: 'speed', prio: 9.5, cls: 'wide', cmds: ['sim.speed1000', 'sim.speed100', 'sim.speed10', 'sim.speed1'], render: () => <Timebase />, compact: { render: () => <CompactTimebase />, est: 120 } },
   { id: 'dots', prio: 6, cls: 'wide', cmds: ['view.currentFaster', 'view.currentSlower', 'view.currentFit', 'view.currentReset'], render: () => (
     <div class="speedgrp" role="group" aria-label="Current dot speed" title="How fast the current dots move (display only; the simulation is unchanged)">
       <small>Current</small>
@@ -142,12 +166,18 @@ const GROUPS: Group[] = [
       <button class="mini-btn" title="Fit the dot speed to the selected parts (or the whole circuit): pick a part to study its current" onClick={fitCurrentSpeed}>Fit</button>
     </div>) },
   { id: 'dt', prio: 2, cmds: [], render: () => <div class="read" style={{ minWidth: '76px' }}><small>Timestep</small><span class="figure">{dtText}</span></div> },
-  { id: 'simulate', prio: 10, cmds: ['sim.simulate', 'sim.setup'], render: () => {
+  { id: 'simulate', prio: 10, cmds: ['sim.simulate', 'sim.setup'], render: () => <SimulateGroup />, compact: { render: () => <SimulateGroup compact />, est: 280 } },
+  { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7)" onClick={() => runCommand('analysis.ac')}><code>.ac</code>{acLabel()}</button> },
+  { id: 'step', prio: 0, cls: 'last', cmds: ['analysis.step'], render: () => <button class="anbtn" title="Parameter step setup (Shift+F7)" onClick={() => runCommand('analysis.step')}><code>.step</code>{stepLabel()}</button> },
+];
+
+/** "Simulate for [200 ms] max step [1 µs] [Simulate F5]"; compact: the fields without their labels (named in the tooltip). */
+function SimulateGroup({ compact = false }: { compact?: boolean }) {
     const p = analysisParams.value.tran;
-    return <div class="simgrp">
-      <span class="simlab">Simulate for</span>
+    return <div class="simgrp" title={compact ? 'Simulate for (stop time) · maximum step' : undefined}>
+      {!compact && <span class="simlab">Simulate for</span>}
       <EngInput class="simfield" label="Simulate for" unit="s" value={p.stop} onChange={v => setParam('tran', 'stop', v)} />
-      <span class="simlab">max step</span>
+      {!compact && <span class="simlab">max step</span>}
       <EngInput class="simfield" label="Maximum step" unit="s" value={p.maxStep} onChange={v => setParam('tran', 'maxStep', v)} />
       {analysisBusy.value
         // one width running or idle (QL-26): the toolbar does not shift when a run starts
@@ -156,40 +186,56 @@ const GROUPS: Group[] = [
           </button>
         : <button class="simbtn" style={SIMBTN_W} title="Simulate: an accurate transient run for the Analysis view (F5)" onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate <kbd>F5</kbd></button>}
     </div>;
-  } },
-  { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7)" onClick={() => runCommand('analysis.ac')}><code>.ac</code>{acLabel()}</button> },
-  { id: 'step', prio: 0, cls: 'last', cmds: ['analysis.step'], render: () => <button class="anbtn" title="Parameter step setup (Shift+F7)" onClick={() => runCommand('analysis.step')}><code>.step</code>{stepLabel()}</button> },
-];
+}
+
+/** Groups at or above this priority (File and up) are kept by compacting the timebase and Simulate first. */
+const COMPACT_BEFORE = 7;
 
 export function Toolbar() {
   commandsVersion.value;
   const row = useRef<HTMLDivElement>(null);
   const widths = useRef<Record<string, number>>({});
+  const compactW = useRef<Record<string, number>>({});
   const [hidden, setHidden] = useState<string[]>([]);
+  const [compact, setCompact] = useState<string[]>([]);
 
   useLayoutEffect(() => {
     const el = row.current!;
     const fit = () => {
-      for (const g of el.querySelectorAll<HTMLElement>('[data-group]')) widths.current[g.dataset.group!] = g.offsetWidth;
+      for (const g of el.querySelectorAll<HTMLElement>('[data-group]')) (g.dataset.compact ? compactW : widths).current[g.dataset.group!] = g.offsetWidth;
+      const full = (id: string) => widths.current[id] ?? 0;
+      const small = (g: Group) => compactW.current[g.id] ?? g.compact!.est;
       const avail = el.clientWidth - 46;
-      const total = GROUPS.reduce((s, g) => s + (widths.current[g.id] ?? 0), 0);
-      if (total <= el.clientWidth) { if (hidden.length) setHidden([]); return; }
-      const byPrio = [...GROUPS].sort((a, b) => a.prio - b.prio);
-      let sum = total; let h: string[] = [];
-      for (const g of byPrio) { if (sum <= avail || g.prio === Infinity) break; sum -= widths.current[g.id] ?? 0; h.push(g.id); }
-      // back-fill: hiding a wide group can leave room for smaller, more important ones hidden before it
-      for (const g of [...byPrio].reverse()) {
-        const w = widths.current[g.id] ?? 0;
-        if (h.includes(g.id) && sum + w <= avail) { sum += w; h = h.filter(x => x !== g.id); }
+      const total = GROUPS.reduce((s, g) => s + full(g.id), 0);
+      let c: string[] = [], h: string[] = [];
+      if (total > el.clientWidth) {
+        // fold the minor groups first; before File, Undo or the drawing tools would go, switch to the compact forms
+        // (the timebase as "10 ms/s ▾", Simulate without its labels), then fold on
+        let sum = total;
+        const byPrio = [...GROUPS].sort((a, b) => a.prio - b.prio);
+        const w = (g: Group) => (c.includes(g.id) ? small(g) : full(g.id));
+        for (const g of byPrio) {
+          if (sum <= avail || g.prio === Infinity) break;
+          if (g.prio >= COMPACT_BEFORE && !c.length) {
+            for (const k of GROUPS) if (k.compact && !h.includes(k.id)) { sum -= full(k.id) - small(k); c.push(k.id); }
+            if (sum <= avail) break;
+          }
+          sum -= w(g); h.push(g.id);
+        }
+        // room left: the full timebase / Simulate first (they outrank what back-fill would bring back), then back-fill:
+        // hiding a wide group can leave room for smaller, more important ones hidden before it
+        for (const g of [...byPrio].reverse()) if (c.includes(g.id) && sum + full(g.id) - small(g) <= avail) { sum += full(g.id) - small(g); c = c.filter(x => x !== g.id); }
+        for (const g of [...byPrio].reverse()) if (h.includes(g.id) && sum + w(g) <= avail) { sum += w(g); h = h.filter(x => x !== g.id); }
+        h = GROUPS.filter(g => h.includes(g.id)).map(g => g.id);
       }
-      h = GROUPS.filter(g => h.includes(g.id)).map(g => g.id);
       if (h.join() !== hidden.join()) setHidden(h);
+      if (c.join() !== compact.join()) setCompact(c);
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [hidden]);
+  }, [hidden, compact]);
 
   const hiddenCmds: Command[] = GROUPS.filter(g => hidden.includes(g.id)).flatMap((g, gi) =>
     g.cmds.map(id => getCommand(id)).filter((c): c is Command => !!c).map(c => ({ ...c, group: gi })));
@@ -198,7 +244,9 @@ export function Toolbar() {
   return (
     <div class="tool" role="toolbar" aria-label="Tools">
       <div class="tool-row" ref={row}>
-        {GROUPS.map(g => hidden.includes(g.id) ? null : <div key={g.id} class={'tg ' + (g.cls ?? '')} data-group={g.id}>{g.render()}</div>)}
+        {GROUPS.map(g => hidden.includes(g.id) ? null : compact.includes(g.id)
+          ? <div key={g.id + '-c'} class={'tg ' + (g.cls ?? '')} data-group={g.id} data-compact="1">{g.compact!.render()}</div>
+          : <div key={g.id} class={'tg ' + (g.cls ?? '')} data-group={g.id}>{g.render()}</div>)}
       </div>
       {hidden.length > 0 && (
         <div class="tool-more">
