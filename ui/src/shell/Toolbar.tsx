@@ -14,6 +14,7 @@ import { EngInput } from './EngInput';
 import { haltReason } from './CanvasSlot';
 import { MenuItems } from './MenuBar';
 import { analysisParams, setParam, analysisBusy, runStatus, cancelAnalysis } from '@/panels/analysis/state';
+const SIMBTN_W = { width: '9.6em', justifyContent: 'center' };
 
 function TB({ cmd, icon, on }: { cmd: string; icon: string; on?: boolean }) {
   const c = getCommand(cmd);
@@ -149,10 +150,11 @@ const GROUPS: Group[] = [
       <span class="simlab">max step</span>
       <EngInput class="simfield" label="Maximum step" unit="s" value={p.maxStep} onChange={v => setParam('tran', 'maxStep', v)} />
       {analysisBusy.value
-        ? <button class="simbtn busy" title="A simulation is running: click to cancel it" onClick={cancelAnalysis}>
-            <span class="simspin" />{runStatus.value?.percent != null ? `${runStatus.value.percent.toFixed(0)} %` : 'Running'} · {((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s · Cancel
+        // one width running or idle (QL-26): the toolbar does not shift when a run starts
+        ? <button class="simbtn busy" style={SIMBTN_W} title={`A simulation is running (${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s): click to cancel it`} onClick={cancelAnalysis}>
+            <span class="simspin" />{runStatus.value?.percent != null ? `${runStatus.value.percent.toFixed(0)} %` : `${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s`} · Cancel
           </button>
-        : <button class="simbtn" title="Simulate: an accurate transient run for the Analysis view (F5)" onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate <kbd>F5</kbd></button>}
+        : <button class="simbtn" style={SIMBTN_W} title="Simulate: an accurate transient run for the Analysis view (F5)" onClick={() => runCommand('sim.simulate')}><Icon name="simgo" size={16} />Simulate <kbd>F5</kbd></button>}
     </div>;
   } },
   { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7)" onClick={() => runCommand('analysis.ac')}><code>.ac</code>{acLabel()}</button> },

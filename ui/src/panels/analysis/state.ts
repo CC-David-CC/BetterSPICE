@@ -5,7 +5,7 @@ import { showToast, logActivity, viewMode } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc, applyOps, sheetPath } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, FIELDS, KIND_LABEL, kindInText } from './fields';
-import { parseEng } from '@/shell/format';
+import { parseEng, eng } from '@/shell/format';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam } from './engineRun';
@@ -16,6 +16,17 @@ export const analysisParams = signal<Record<AnalysisKind, Params>>({
   tran: defaults('tran'), ac: defaults('ac'), dc: defaults('dc'), op: defaults('op'), step: defaults('step'), fft: defaults('fft'),
 });
 export const analysisResult = signal<AnalysisResult | null>(null);
+/** What the shown result was run with, for the caption: kind, a few words of setup, when, how long. */
+export const lastRun = signal<{ kind: AnalysisKind; desc: string; at: number; ms: number } | null>(null);
+function setupWords(kind: AnalysisKind, p: Params): string {
+  const e = (s: string | undefined, u: string) => { const v = parseEng(s ?? ''); return isFinite(v) ? eng(v, u).replace(/⁠/g, '') : `${s} ${u}`; };
+  if (kind === 'tran') return e(p.stop, 's');
+  if (kind === 'ac') return `${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
+  if (kind === 'dc') return `${p.source} ${e(p.start, '')} to ${e(p.stop, '')}`;
+  if (kind === 'step') return `${p.param} = ${p.values}`;
+  if (kind === 'fft') return p.signal || 'first probe';
+  return '';
+}
 export const analysisBusy = signal(false);
 /** Message of the last failed run (null after a successful one). */
 export const analysisError = signal<string | null>(null);
@@ -118,6 +129,7 @@ export async function runCurrentAnalysis() {
     // the circuit changed while it ran: its waveforms belong to the previous circuit
     if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran; its result was discarded.`, 5000); return; }
     analysisResult.value = r;
+    lastRun.value = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs };
     analysisError.value = null;
     logActivity('user', `Ran ${kindInText(kind)} in ${r.elapsedMs.toFixed(0)} ms`);
     // the circuit remembers which analysis it was last run with

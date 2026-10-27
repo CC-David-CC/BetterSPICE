@@ -234,6 +234,9 @@ div.diag-row { cursor: pointer; }
 /* narrow windows: the analysis kind tabs scroll instead of pushing Setup / Run off the bar */
 .an-bar .stabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .an-meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+/* the run the plot shows; dimmed when another analysis tab is selected */
+.an-cap { margin-left: auto; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-cap.stale { opacity: .5; font-style: italic; }
 .an-tools { flex: none; height: 36px; display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .an-tools .tb { width: 30px; height: 28px; }
 .an-hint { margin-left: 12px; color: var(--muted); font-size: 11px; white-space: nowrap; }

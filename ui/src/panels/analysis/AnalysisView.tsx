@@ -7,7 +7,7 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll } from './state';
+import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun } from './state';
 import { NO_PROBES_HINT } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { analysisProgress } from './engineRun';
@@ -175,7 +175,6 @@ function AnalysisBody({ popout }: { popout?: number }) {
         </div>
         <span class="grow" />
         {analysisProgress.value !== null && <span class="an-meta">Running · {(analysisProgress.value * 100).toFixed(0)} %</span>}
-        {r && analysisProgress.value === null && <span class="an-meta">{KIND_LABEL[r.kind]}{r.synthetic ? ' (preview data, engine AC / DC arrive with the native build)' : ''} · {points ? `${points.toLocaleString('en-US')} points · ` : ''}{r.elapsedMs.toFixed(0)} ms</span>}
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup <kbd>F6</kbd></button>
         {analysisBusy.value
           ? <button class="btn2 sm" onClick={cancelAnalysis} title="Stop the running simulation">Cancel</button>
@@ -183,7 +182,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
       </div>
       {analysisBusy.value && (() => {
         const s = runStatus.value;
-        const pct = s?.percent ?? null;
+        // ngspice reports its own percentage; a run in the WASM pool its transient progress
+        const pct = s?.percent ?? (analysisProgress.value !== null ? analysisProgress.value * 100 : null);
         const secs = s ? s.elapsedMs / 1000 : 0;
         return (
           <div class="an-run" role="status" aria-live="polite">
@@ -214,6 +214,14 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
         {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={removeExtraTraces}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
+        {r && (() => {
+          // which run the plot shows, dimmed when another analysis is selected
+          const lr = lastRun.value, stale = analysisKind.value !== r.kind;
+          const when = lr ? new Date(lr.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          const took = r.elapsedMs < 1000 ? `${r.elapsedMs.toFixed(0)} ms` : `${(r.elapsedMs / 1000).toFixed(1)} s`;
+          return <span class={'an-cap' + (stale ? ' stale' : '')} title={`${stale ? `The plot shows the last ${kindInText(r.kind)}; Run for the ${kindInText(analysisKind.value)}. ` : ''}${points ? `${points.toLocaleString('en-US')} points` : ''}${r.synthetic ? ' (preview data)' : ''}`}>
+            {KIND_LABEL[r.kind]}{lr?.kind === r.kind && lr.desc ? ` · ${lr.desc}` : ''}{when && lr?.kind === r.kind ? ` · ${when}` : ''} · {took}</span>;
+        })()}
         <span class="an-hint">{viewMode.value === 'split' ? 'Click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>
       </div>
       {r?.kind === 'ac' && (() => { const m = bodeMargins(r.bode); if (!m) return null; return (
@@ -226,7 +234,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
           {m.gm !== undefined && <span>Gain margin <b class={m.gm < 6 ? 'warnfig' : ''}>{m.gm.toFixed(1)} dB</b></span>}
         </div>); })()}
       <div class="an-body">
-        {!r && <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>}
+        {!r && (analysisBusy.value
+          ? <div class="an-empty" role="status"><b>Simulating…</b><span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>
+          : <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
