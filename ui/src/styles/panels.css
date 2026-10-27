@@ -289,7 +289,7 @@ table.meas.op { max-width: 420px; }
 
 /* ---------- help dialogs ---------- */
 .dlg.keys { width: 980px; }
-.keys-b { padding: 8px 22px 20px; overflow: auto; columns: 3 260px; column-gap: 28px; }
+.keys-b { flex: 1 1 auto; padding: 8px 22px 20px; overflow: auto; columns: 3 260px; column-gap: 28px; }
 .keys-g { break-inside: avoid; padding-top: 10px; }
 .keys-g h4 { margin: 0 0 6px; font-size: 10px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .keys-r { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
@@ -373,7 +373,10 @@ table.meas.op { max-width: 420px; }
 /* ---------- model dialog ---------- */
 .dlg.mdl { width: 1180px; height: 760px; }
 .mdl-b { flex: 1; min-height: 0; display: flex; }
-.md-lib, .md-quick { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 0; }
+.md-lib, .md-quick { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+/* Assign / Apply stay at the bottom of the preview pane while its specs scroll (a short window cut them off) */
+.md-prev > .btn2.pri, .md-prev > .save-row { position: sticky; bottom: 0; flex: none; }
+.md-prev > .save-row { background: var(--surface); padding: 6px 0; }
 .md-list { display: flex; flex-direction: column; gap: 8px; padding: 14px 22px; border-right: 1px solid var(--rule); min-height: 0; min-width: 0; }
 .md-list .chips { flex: none; }
 .md-v { flex: 1; min-height: 0; }

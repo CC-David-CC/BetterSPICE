@@ -40,6 +40,20 @@ if (!automated) effect(() => {
   const v = JSON.stringify({ theme: theme.value, vcolor: voltageColours.value });
   try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: the choice lasts for this session */ }
 });
+/** Panes the user hid (View > Hide library / inspector / dock), remembered per viewer like the theme. */
+export type Pane = 'lib' | 'side' | 'dock';
+const PANES_KEY = 'bs.panes';
+function savedPanes(): Pane[] {
+  if (automated) return [];
+  try { const v = JSON.parse(localStorage.getItem(PANES_KEY) || '[]'); return Array.isArray(v) ? v.filter((p): p is Pane => ['lib', 'side', 'dock'].includes(p)) : []; } catch { return []; }
+}
+export const hiddenPanes = signal<Pane[]>(savedPanes());
+if (!automated) effect(() => { const v = JSON.stringify(hiddenPanes.value); try { localStorage.setItem(PANES_KEY, v); } catch { /* session only */ } });
+export function togglePane(p: Pane) {
+  const h = hiddenPanes.peek();
+  hiddenPanes.value = h.includes(p) ? h.filter(x => x !== p) : [...h, p];
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); // canvases and the toolbar re-measure
+}
 export const activeTool = signal<string>('select');
 export const docTitle = signal('rectifier_ldo.bsc');
 export const docSaved = signal(true);

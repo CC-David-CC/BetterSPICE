@@ -90,6 +90,8 @@ select.input { padding-right: 4px; }
   background: var(--surface); border: 1px solid var(--rule); border-top: 2px solid var(--accent); border-radius: 0;
   display: flex; flex-direction: column; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); min-height: 0;
 }
+.dlg > * { min-height: 0; }
+.dlg > .dlg-h, .dlg > .dlg-f, .dlg > .tabs, .dlg > .steps { flex: none; }
 .dlg-h { display: flex; align-items: center; gap: 14px; padding: 16px 22px 12px; flex-wrap: wrap; }
 .dlg-h h2 { margin: 0; font-size: 20px; font-weight: 700; }
 .dlg-h .x { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
