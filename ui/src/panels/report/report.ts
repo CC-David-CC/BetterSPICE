@@ -98,7 +98,7 @@ export async function generateReport() {
   const svg = schematicSvg();
   const partRows = d.parts.filter(p => p.type !== 'gnd').map(p => {
     const params = Object.entries(p.p ?? {}).filter(([k, v]) => k !== 'code' && typeof v !== 'object').map(([k, v]) => `${k} = ${typeof v === 'number' ? eng(v, '') : String(v)}`).join(', ');
-    const model = typeof p.p?.model === 'string' ? `${p.p.model}${typeof p.p?.lib === 'string' ? ` (${p.p.lib})` : ''}` : 'Draft (typical values)';
+    const model = typeof p.p?.model === 'string' ? `${p.p.model}${typeof p.p?.lib === 'string' ? ` (${p.p.lib})` : ''}` : 'Generic (no vendor model)';
     return `<tr><td>${esc(p.id)}</td><td>${esc(p.type)}${p.variant ? ' · ' + esc(p.variant) : ''}</td><td>${esc(model)}</td><td>${esc(params)}</td></tr>`;
   }).join('');
   const waveHtml = wave ? wave.series.map((s, i) => {

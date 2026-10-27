@@ -20,7 +20,7 @@ function advancedCount(part: Part, defs: ParamDef[]) {
 }
 import { CodeTab } from './CodeTab';
 import { basicDefaultsFor } from './basicDefaults';
-import { describeIds, parseWireId } from '@/state/circuit';
+import { applyOps, describeIds, parseWireId } from '@/state/circuit';
 import { frameSlow, pointV } from '@/state/sim';
 import { CATALOG } from '@/editor';
 import { SOURCE_TYPES, isSourceType } from '@/editor/retype';
@@ -37,15 +37,23 @@ function catalogDefs(type: string): ParamDef[] {
 import { addToScope } from '@/panels/scope/scope-state';
 
 
-function Field({ part, d }: { part: Part; d: ParamDef }) {
+function Field({ part, d, all }: { part: Part; d: ParamDef; all?: Part[] }) {
   const typical = basicDefaultsFor(part.type, part.variant);
-  const raw = part.p?.[d.key] ?? typical?.[d.key] ?? d.def;
-  const set = (value: unknown) => setParam(part.id, d.key, value);
+  const rawOf = (p: Part) => p.p?.[d.key] ?? typical?.[d.key] ?? d.def;
+  const raw = rawOf(part);
+  // several parts of one type selected: the field edits all of them (one undo step) and says "mixed" where they differ
+  const many = all && all.length > 1 ? all : null;
+  const mixed = !!many && many.some(p => String(rawOf(p)) !== String(raw));
+  const set = (value: unknown) => {
+    if (!many) { setParam(part.id, d.key, value); return; }
+    applyOps(many.map(p => ({ op: 'set', id: p.id, key: d.key, value })), 'user', { summary: `${d.label} of ${many.map(p => p.id).join(', ')}` });
+  };
   if (d.options) {
     return (
       <div class="insp-field">
         <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
-        <select id={`f-${d.key}`} class="input" value={String(raw)} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; set(isFinite(Number(v)) ? Number(v) : v); }}>
+        <select id={`f-${d.key}`} class="input" value={mixed ? '' : String(raw)} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; if (v !== '') set(isFinite(Number(v)) ? Number(v) : v); }}>
+          {mixed && <option value="">mixed</option>}
           {d.options.map(o => <option key={o} value={o}>{o === '0' ? 'No' : o === '1' ? 'Yes' : o}</option>)}
         </select>
         {d.note && <span class="insp-note">{d.note}</span>}
@@ -56,7 +64,7 @@ function Field({ part, d }: { part: Part; d: ParamDef }) {
     return (
       <div class="insp-field">
         <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
-        <input id={`f-${d.key}`} class="input insp-in" value={String(raw)} onChange={e => set((e.currentTarget as HTMLInputElement).value)} />
+        <input id={`f-${d.key}`} class="input insp-in" value={mixed ? '' : String(raw)} placeholder={mixed ? 'mixed' : undefined} onChange={e => set((e.currentTarget as HTMLInputElement).value)} />
       </div>
     );
   }
@@ -64,8 +72,8 @@ function Field({ part, d }: { part: Part; d: ParamDef }) {
   return (
     <div class={'insp-field' + (d.main ? ' main' : '')}>
       <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
-      <EngInput id={`f-${d.key}`} class="input insp-in" label={d.label} unit={d.unit} value={isFinite(v) ? String(v) : '∞'} onChange={s => set(parseEng(s))} />
-      {isFinite(v) && <ParamSlider part={part} k={d.key} label={d.label} v={v} unit={d.unit} dmin={d.min} dmax={d.max} def={typeof (typical?.[d.key] ?? d.def) === 'number' ? Number(typical?.[d.key] ?? d.def) : undefined} />}
+      <EngInput id={`f-${d.key}`} class="input insp-in" label={d.label} unit={d.unit} value={mixed ? 'mixed' : isFinite(v) ? String(v) : '∞'} onChange={s => set(parseEng(s))} />
+      {isFinite(v) && !many && <ParamSlider part={part} k={d.key} label={d.label} v={v} unit={d.unit} dmin={d.min} dmax={d.max} def={typeof (typical?.[d.key] ?? d.def) === 'number' ? Number(typical?.[d.key] ?? d.def) : undefined} />}
     </div>
   );
 }
@@ -120,18 +128,25 @@ export function Inspector() {
   const tl = tlineDefs(part);
   const defs = tl ?? PARAMS[part.type] ?? catalogDefs(part.type);
   const isCtrl = part.type === 'ctrl';
+  // every selected element is a part of this type: edit them together (plain parameter fields only)
+  const selParts = sel.map(i => doc.value.parts.find(p => p.id === i)).filter((p): p is Part => !!p);
+  const group = sel.length > 1 && selParts.length === sel.length && selParts.every(p => p.type === part.type && p.variant === part.variant)
+    && !tl && part.type !== 'wireseg' && !PREVIEW_TYPES.has(part.type) && !isCtrl ? selParts : null;
+  // ground, flags, labels and other parts with nothing to set: no model or parameter rows
+  const bare = defs.length === 0 && Object.keys(part.p ?? {}).length === 0 && !Object.keys(CATALOG[part.type]?.params ?? {}).length;
   // keyed by part: a field being typed in belongs to its part, never to the next one selected (an AI select, a reload)
   return (
-    <div class="insp" key={part.id}>
+    <div class="insp" key={group ? sel.join(' ') : part.id}>
       <div class="insp-head">
         <span class="insp-icon"><Sym name={TYPE_SYM[part.type] ?? 'reg'} w={30} h={22} /></span>
         <div class="insp-t">
-          <div class="insp-title">{part.id}{who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
+          <div class="insp-title">{group ? `${group.length} × ${TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}` : part.id}{!group && who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
           <div class="insp-type">{TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}{part.variant ? ` · ${part.variant}` : ''}{typeof part.p?.model === 'string' ? ` · ${part.p.model}` : ''}</div>
         </div>
       </div>
-      {selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
-      <Readouts id={part.id} />
+      {group ? <div class="insp-note multi">Editing {group.map(p => p.id).join(', ')} together; a value set here goes to all of them.</div>
+        : selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
+      {!group && <Readouts id={part.id} />}
       {part.type === 'pot' && <PotSplit part={part} />}
       {isCtrl && (
         <div class="insp-tabs" role="tablist">
@@ -139,13 +154,13 @@ export function Inspector() {
           <button role="tab" aria-selected={tab === 'code'} class={tab === 'code' ? 'on' : ''} onClick={() => setTab('code')}>Code</button>
         </div>
       )}
-      {isCtrl && tab === 'code' ? <CodeTab part={part} /> : (
+      {isCtrl && tab === 'code' ? <CodeTab part={part} /> : bare ? null : (
         <div class="insp-fields">
-          <div class="insp-model">
+          {!group && <div class="insp-model">
             <span class="insp-lab">Model</span>
-            <span class="mname">{typeof part.p?.model === 'string' && part.p.model ? part.p.model : 'Draft · typical values'}</span>
+            <span class="mname">{typeof part.p?.model === 'string' && part.p.model ? part.p.model : 'Generic (no vendor model)'}</span>
             <button class="insp-btn" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
-          </div>
+          </div>}
           {isSourceType(part.type) && (
             <div class="insp-field wide">
               <label class="insp-lab" for="f-srctype">Source type</label>
@@ -155,17 +170,18 @@ export function Inspector() {
             </div>
           )}
           <TlineGeo part={part} />
-          {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : (tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} />)}
+          {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : (tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} all={group ?? undefined} />)}
           <TlineExtra part={part} />
-          <div class="insp-more">
-            {kindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
-            <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>All {advancedCount(part, defs)} parameters</button>
-          </div>
+          {!group && <div class="insp-more">
+            {/* a resistor's "quick model" only restates its value */}
+            {kindOf(part) && kindOf(part) !== 'resistor' && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
+            <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>{((n: number) => `All ${n} parameter${n === 1 ? '' : 's'}`)(advancedCount(part, defs))}</button>
+          </div>}
           {defs.length === 0 && <div class="insp-note">No editable parameters.</div>}
         </div>
       )}
       <div class="insp-actions">
-        <button class="insp-btn" onClick={() => { editor.addProbe(part.id); addToScope(part.id); }}>Add to scope</button>
+        {!bare && !group && <button class="insp-btn" onClick={() => { editor.addProbe(part.id); addToScope(part.id); }}>Add to scope</button>}
         <button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button>
       </div>
     </div>
