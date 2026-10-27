@@ -67,8 +67,9 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `W` | Wire | editor | Place |
 | `Wheel` | Zoom at cursor | editor |  |
 | `X` | Subcircuit / IC | editor | Place |
-| `R` | Rotate the part being placed | editor · placing |  |
-| `X` | Mirror the part being placed | editor · placing |  |
+| `Ctrl+E` | Rotate / mirror the part being placed | editor · placing |  |
+| `Ctrl+R` | Rotate / mirror the part being placed | editor · placing |  |
+| `Same part key` | Rotate the part being placed (another part key switches to that part) | editor · placing |  |
 | `Arrow keys` | Nudge selection 1 grid (Shift: 5) | editor · selection |  |
 | `?` | Keyboard shortcuts | shell | Help |
 | `[` | Current dots slower | shell | View |
@@ -120,7 +121,10 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Shift+M` | Quick model from datasheet… | shell | Edit |
 | `Ctrl+Shift+N` | Part Wizard… | shell | Tools |
 | `Ctrl+Shift+P` | Export image (SVG / PNG)… | shell | File |
+| `Ctrl+Shift+Tab` | Previous tab | shell | View |
 | `Ctrl+Shift+W` | Show waveform viewer | shell | Analysis |
+| `Ctrl+Tab` | Next tab | shell | View |
+| `Ctrl+W` | Close tab | shell | File |
 | `E` | Browse examples… | shell | Examples |
 | `F10` | Open the menu bar | shell | View |
 | `F5` | Simulate (transient, accurate) | shell | Simulate |
