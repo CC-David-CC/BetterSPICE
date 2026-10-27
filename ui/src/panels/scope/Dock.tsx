@@ -55,14 +55,15 @@ function niceStep(span: number) {
   const p = Math.pow(10, Math.floor(Math.log10(span))), m = span / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 }
-function stableRange(key: string, now: [number, number] | null): [number, number] | null {
+/** `instant`: fit at once (a paused scope does not redraw again a second later, so a hidden trace would never shrink it). */
+function stableRange(key: string, now: [number, number] | null, instant = false): [number, number] | null {
   if (!now) { autoRanges.delete(key); return null; }
   let [lo, hi] = now;
   if (!(hi > lo)) { const m = Math.abs(hi) * 0.1 || 1; lo -= m; hi += m; }
   const step = niceStep((hi - lo) / 4);
   const want: [number, number] = [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
   const prev = autoRanges.get(key), t = performance.now();
-  if (!prev) { autoRanges.set(key, { r: want, small: 0 }); return want; }
+  if (!prev || instant) { autoRanges.set(key, { r: want, small: 0 }); return want; }
   const [a, b] = prev.r;
   if (want[0] < a || want[1] > b) { const r: [number, number] = [Math.min(a, want[0]), Math.max(b, want[1])]; autoRanges.set(key, { r, small: 0 }); return r; }
   const used = (want[1] - want[0]) / (b - a);
@@ -163,7 +164,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   const panes = groups.map(g => {
     const key = `${i}|${o.stacked ? (g[0]?.name ?? '') : units.length > 1 ? 'u:' + (g[0]?.unit ?? '') : '*'}`;
     let yRange: [number, number] | undefined;
-    if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g)) ?? undefined;
+    if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g), !running.value) ?? undefined;
     if (o.scale !== 'auto') {
       const now = rangeOf(g), prev = heldRanges.get(key);
       const r = o.scale === 'fixed' ? (prev ?? now) : (now && prev ? [Math.min(prev[0], now[0]), Math.max(prev[1], now[1])] as [number, number] : (now ?? prev));
