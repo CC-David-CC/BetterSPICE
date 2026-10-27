@@ -126,7 +126,27 @@ const base = () => (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 export function junkDesc(d: string): boolean {
   return /\b(pinout|pin ?order|node ?order|connections?:?$|creation|created by|revision|copyright|all rights)\b/i.test(d)
     || /\b\d{2}[-/.]\d{2}[-/.]\d{2,4}\b/.test(d)
-    || /^\d+\s+[-:]?\s*[A-Z][A-Z0-9 +\-/]*$/.test(d);
+    || /^\d+\s+[-:]?\s*[A-Z][A-Z0-9 +\-/]*$/.test(d)
+    // netlist lines, file paths and links: ".SUBCKT LM324/NS 1 2 99 50 28", "E2 110 0 Value=…", "c:\…\tl072.sub", "NE555.asc"
+    || /^\s*\.\w|^[A-Z]\w*\s+\d+\s+\d+\b|[a-z]:\\|\/home\/|https?:\/\/|\.(asc|sub|lib|model|cir)\b/i.test(d)
+    // pin lists: "1=drain 2=gate 3=source", "8= Vcc", "K A Ref", "Node 3 -> Out", parameter lists "RS=0 BV=infinite"
+    || /^\s*\d+\s*=|^node\s+\d|^(anode|cathode|ref|k|a|in|out|gnd|vcc|vee|v\+|v-)(\s+(anode|cathode|ref|k|a|in|out|gnd|vcc|vee|v\+|v-))+$|^(\w+=\S+\s*)+$/i.test(d)
+    // tool and author notes: "MODEL FORMAT: PSpice", "Simulator: PSPICE", "Changed by GMVT", "rename of Thomatronik model",
+    // "Model developed by …", "made by …", "Doc. ID: …", "No attempts were made …", "1. This model characterizes …"
+    || /^(model format|simulator|model type)\s*:/i.test(d)
+    || /\b(nodes are|temperature dependen\w*|auto toggling|zero of output|changed by|rename of|developed by|made by|doc\. id|included spice model|begin spice netlist|proprietary|testing of the part|the same type name|attempts were made|been tested with|not modeled|seems to be the same|adjusted to|estimated|derived using|dummy|esd cells|symbol definitions|component generator)\b/i.test(d)
+    || /^\d+\.\s|^\d+\s*-\s*\w+$|^rev\b/i.test(d)
+    // lone words the indexer took from comment headers
+    || /^(models?|device models|models used|spice3|spice_net|just in case|release to web\.?|noise|limits\.?|bordodynov|cdnencfinish\w*|case=\S+|subcircuit \S+|\w+ dsq)$/i.test(d);
+}
+
+/** Description text worth keeping from a catalog comment: "SRC=1N4148;1N4148;Diodes;Si;100V 150mA 4.0ns Central Semi"
+ *  becomes "Diodes · Si · 100V 150mA 4.0ns Central Semi"; pin maps after a package ("pkg:DIP8 (A:3,2,8,4,1)(B:…)",
+ *  "pkg:DIODE0.4 1,2") are dropped. */
+export function cleanDesc(d: string): string {
+  const src = /^SRC=[^;]*;[^;]*;(.*)$/i.exec(d);
+  if (src) d = src[1].split(';').map(s => s.trim()).filter(Boolean).join(' · ');
+  return d.replace(/(\([A-H]:[\d,]+\))+/g, '').replace(/(pkg:\S+)\s+\d+(,\d+)+\s*$/, '$1').replace(/\s{2,}/g, ' ').trim();
 }
 
 /** Maker names as one company: "Analog Devices (Linear Technology)" is Analog Devices; library-collector tags such as
@@ -143,7 +163,7 @@ function fromCatalog(r: Raw, kind: string): Model {
   const k = KIND_TO[kind] ?? ['other', 'subckt'];
   const d = str(r.dialect).toLowerCase();
   const pins = Array.isArray(r.pins) && r.pins.length ? ` · ${r.pins.length} pins` : '';
-  let d0 = str(r.description).replace(/SYM=\S+/g, '').replace(/[|*=_#~]{2,}/g, ' ').trim();
+  let d0 = cleanDesc(str(r.description).replace(/SYM=\S+/g, '').replace(/[|*=_#~]{2,}/g, ' ').trim());
   if (!/[a-z]{3}/i.test(d0) || junkDesc(d0)) d0 = '';
   // status is the ngspice validation result (bake.py `st`); the dialect says nothing about whether a model runs
   const st = str(r.st);
