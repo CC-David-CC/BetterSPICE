@@ -19,7 +19,7 @@ const LABEL: Record<string, string> = {
   format: 'Format', gridMm: 'Grid', components: 'Components', matchedCount: 'Recognised', unmatchedCount: 'Not recognised',
   skippedCount: 'Skipped (no simulation)', matchedPercent: 'Recognised share', unmatchedPassives: 'Passives not recognised', parts: 'Simulated parts',
   source: 'Nets in the source', bsc: 'Nets in the circuit', pinsChecked: 'Pins checked', rejoined: 'Joined with ~ labels', merged: 'Nets merged',
-  addedSupplies: 'Added supplies', unmatched: 'Not recognised (placed as boxes)', matched: 'Recognised', skipped: 'Skipped', warnings: 'Warnings', sheets: 'Sheets',
+  addedSupplies: 'Added supplies', errors: 'Errors', unmatched: 'Not recognised (placed as boxes)', matched: 'Recognised', skipped: 'Skipped', warnings: 'Warnings', sheets: 'Sheets',
 };
 const human = (k: string) => LABEL[k] ?? k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 const trim = (v: number, d = 3) => String(+v.toFixed(d));
@@ -56,7 +56,7 @@ export function ImportReport() {
   const scalars = Object.entries(rep).filter(([k, v]) => typeof v !== 'object' && k !== 'summary' && k !== 'file');
   // nested counters (nets: { source, bsc, pinsChecked, ... }) are tiles too
   for (const [k, v] of Object.entries(rep)) if (k === 'nets' && v && typeof v === 'object' && !Array.isArray(v)) for (const [a, b] of Object.entries(v)) if (typeof b !== 'object') scalars.push([a, b]);
-  const order = ['unmatched', 'warnings', 'matched', 'skipped', 'addedSupplies', 'unmatchedPassives', 'sheets'];
+  const order = ['errors', 'unmatched', 'warnings', 'matched', 'skipped', 'addedSupplies', 'unmatchedPassives', 'sheets'];
   const sections = Object.entries(rep).filter(([k, v]) => k !== 'nets' && v && typeof v === 'object' && (!Array.isArray(v) || v.length))
     .sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
   return (
@@ -74,7 +74,7 @@ export function ImportReport() {
                 {list.map((x, i) => {
                   // rows that name a part: click shows it; an unrecognised part offers its model picker
                   const ids = rowParts(x);
-                  return <div key={i} class={'imp-row' + (k === 'unmatched' || k === 'warnings' ? ' warn' : '') + (ids.length ? ' act' : '')} role={ids.length ? 'button' : undefined} tabIndex={ids.length ? 0 : undefined}
+                  return <div key={i} class={'imp-row' + (k === 'errors' ? ' bad' : k === 'unmatched' || k === 'warnings' ? ' warn' : '') + (ids.length ? ' act' : '')} role={ids.length ? 'button' : undefined} tabIndex={ids.length ? 0 : undefined}
                     title={ids.length ? `Show ${ids.join(', ')} on the schematic` : undefined}
                     onClick={ids.length ? () => showParts(ids) : undefined} onKeyDown={ids.length ? e => { if (e.key === 'Enter') showParts(ids); } : undefined}>
                     {rowText(x)}

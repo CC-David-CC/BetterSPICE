@@ -70,10 +70,11 @@ pub fn build(ir: &Ir, ms: &[Matched], b: &Built, chk: &CheckResult, diags: &[Dia
     // share of the components that need a model; with none (only skipped parts) there is no share: "0 matched (100%)" read wrong
     let pct = if total > 0 { Some((1000.0 * n_match as f64 / total as f64).round() / 10.0) } else { None };
     let pct_txt = match pct { Some(p) => format!("{p}%"), None => "none needs a model".to_string() };
-    let warnings: Vec<Value> = diags.iter().map(|d| serde_json::to_value(d).unwrap_or(Value::Null)).collect();
-    let errors = diags.iter().filter(|d| d.is_error()).count();
+    // errors and warnings in their own lists, so the summary's counts and the report's sections agree
+    let errors: Vec<Value> = diags.iter().filter(|d| d.is_error()).map(|d| serde_json::to_value(d).unwrap_or(Value::Null)).collect();
+    let warnings: Vec<Value> = diags.iter().filter(|d| !d.is_error()).map(|d| serde_json::to_value(d).unwrap_or(Value::Null)).collect();
     let summary = format!(
-        "{}: {} components, {} matched ({pct_txt}), {} as boxes, {} skipped; {} parts; {} nets; {} sheet(s); {} warnings, {} errors{}.",
+        "{}: {} components, {} matched ({pct_txt}), {} as boxes, {} skipped; {} parts; {} nets; {} sheet(s); {}{}.",
         ir.file,
         n_match + n_un + n_skip,
         n_match,
@@ -82,8 +83,7 @@ pub fn build(ir: &Ir, ms: &[Matched], b: &Built, chk: &CheckResult, diags: &[Dia
         n_dev,
         chk.nets_source,
         ir.sheets.len(),
-        diags.len() - errors,
-        errors,
+        tally(warnings.len(), errors.len()),
         if chk.repaired > 0 { format!("; {} connections joined with ~ labels", chk.repaired) } else { String::new() }
     );
     json!({
@@ -104,8 +104,15 @@ pub fn build(ir: &Ir, ms: &[Matched], b: &Built, chk: &CheckResult, diags: &[Dia
         "matched": matched,
         "unmatched": unmatched,
         "skipped": skipped,
+        "errors": errors,
         "warnings": warnings,
     })
+}
+
+/// "2 warnings, 1 error" (the summary's counts).
+pub fn tally(warnings: usize, errors: usize) -> String {
+    let n = |k: usize, w: &str| format!("{k} {w}{}", if k == 1 { "" } else { "s" });
+    format!("{}, {}", n(warnings, "warning"), n(errors, "error"))
 }
 
 /// Human summary (CLI): the summary line plus unmatched parts and errors.
@@ -124,8 +131,8 @@ pub fn text(r: &Value) -> String {
             }
         }
     }
-    if let Some(w) = r["warnings"].as_array() {
-        for x in w.iter().filter(|x| x["severity"] == "Error") {
+    if let Some(w) = r["errors"].as_array() {
+        for x in w {
             s.push_str(&format!("ERROR {}: {} {}\n", x["code"].as_str().unwrap_or(""), x["message"].as_str().unwrap_or(""), x["fix"].as_str().unwrap_or("")));
         }
     }
@@ -135,4 +142,13 @@ pub fn text(r: &Value) -> String {
         }
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn tally_counts_in_words() {
+        assert_eq!(super::tally(0, 1), "0 warnings, 1 error");
+        assert_eq!(super::tally(1, 2), "1 warning, 2 errors");
+    }
 }

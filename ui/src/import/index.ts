@@ -102,7 +102,7 @@ export async function importFile(src: File | ImportSource, options: ImportOption
   }
   if (!raw || typeof raw !== 'object' || !raw.doc) throw fail(name, 'the importer returned no circuit.');
   const report = raw.report || {};
-  if (Array.isArray(report.warnings)) report.warnings = lower(report.warnings);
+  for (const k of ['errors', 'warnings'] as const) if (Array.isArray(report[k])) report[k] = lower(report[k] as any[]);
   await applyCatalogFits(raw.doc, report).catch(() => { /* the catalog is optional: parts keep the generic values */ });
   return { doc: raw.doc, name: raw.doc?.name || stem(name), report, diags: lower(raw.diags || []) };
 }
