@@ -1,6 +1,7 @@
 // Simulation setup dialog: tabs per analysis, each field with a one-line plain-English explanation.
 import { closeDialog, viewMode } from '@/state/ui';
-import { analysisKind, analysisParams, setParam, runCurrentAnalysis } from './state';
+import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick } from './state';
+import { Icon } from '@/shell/icons';
 import { FIELDS, KIND_HELP, KIND_LABEL, kindInText, defaults } from './fields';
 import type { AnalysisKind } from './types';
 import { parseEng, eng } from '@/shell/format';
@@ -65,6 +66,7 @@ export function SimSetup() {
                     <input id={`s-${f.key}`} class={'input' + (invalid ? ' bad' : '')} value={v} placeholder={f.ph} spellcheck={false} list={f.pick ? `dl-${f.key}` : undefined} onInput={e => setParam(kind, f.key, (e.currentTarget as HTMLInputElement).value)} />
                   )}
                   {f.pick && <datalist id={`dl-${f.key}`}>{opts[f.pick].map(o => <option key={o} value={o} />)}</datalist>}
+                  {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe')}><Icon name="probe" size={14} /></button>}
                   {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
                 </div>
                 <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>

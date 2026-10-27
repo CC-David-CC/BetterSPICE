@@ -1,8 +1,8 @@
 // Analysis view state: chosen kind, parameters per kind, last result, cross-probed traces.
 import { signal, effect } from '@preact/signals';
 import { runAnalysis, analysisDoc, addTracesFromAll, reprobe } from '@/shell/adapters';
-import { showToast, logActivity, viewMode } from '@/state/ui';
-import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc, applyOps, sheetPath } from '@/state/circuit';
+import { showToast, logActivity, viewMode, openDialog, closeDialog } from '@/state/ui';
+import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc, applyOps, sheetPath, topology } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, FIELDS, KIND_LABEL, kindInText } from './fields';
 import { parseEng, eng } from '@/shell/format';
@@ -176,7 +176,29 @@ async function stopRun(quiet: boolean) {
 }
 
 // cross-probing: canvas clicks request traces while the Analysis view is visible
-effect(() => { crossProbe.value = viewMode.value === 'analysis' || viewMode.value === 'split'; });
+/** "Pick on schematic" from the setup dialog: the next net / part click fills this field (instead of adding a trace),
+ *  then the dialog comes back; Esc cancels. */
+export const pickField = signal<{ kind: AnalysisKind; key: string; pick: 'source' | 'node' | 'probe' } | null>(null);
+export function startPick(kind: AnalysisKind, key: string, pick: 'source' | 'node' | 'probe') {
+  pickField.value = { kind, key, pick };
+  closeDialog();
+  if (viewMode.peek() === 'analysis') viewMode.value = 'split';
+  showToast(`Click ${pick === 'source' ? 'a source' : pick === 'node' ? 'a net' : 'a probed net or part'} on the schematic (Esc cancels).`, 6000);
+}
+if (typeof window !== 'undefined') window.addEventListener('keydown', e => { if (e.key === 'Escape' && pickField.peek()) { pickField.value = null; openDialog('simsetup'); } });
+/** The field value a canvas click gives, or why it gives none. */
+function pickedValue(pf: NonNullable<typeof pickField.value>, req: { kind: 'v' | 'i'; net?: string; at?: Pt; part?: string }): string | { why: string } {
+  const d = doc.peek();
+  if (pf.pick === 'source') {
+    const p = req.part ? d.parts.find(x => x.id === req.part!.split('/').pop()) : undefined;
+    return p && /^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|idc|isin|ifunc|battery)$/.test(p.type) ? req.part! : { why: 'That is not a source: click the body of a voltage or current source.' };
+  }
+  if (pf.pick === 'node') return req.net ?? { why: 'Click a wire or a label to pick its net.' };
+  const t = topology.peek(), net = req.at ? t.netOf.get(req.at[0] + ',' + req.at[1]) : undefined;
+  const pr = d.probes.find(p => (req.part && p.part === req.part) || (net !== undefined && p.at && t.netOf.get(p.at[0] + ',' + p.at[1]) === net));
+  return pr ? pr.label : { why: 'There is no probe there: press P and click the net first, or pick a probed one.' };
+}
+effect(() => { crossProbe.value = viewMode.value === 'analysis' || viewMode.value === 'split' || !!pickField.value; });
 
 function seriesNames(): string[] {
   const r = analysisResult.peek();
@@ -188,6 +210,14 @@ function seriesNames(): string[] {
 
 probeRequest.subscribe(req => {
   if (!req) return;
+  const pf = pickField.peek();
+  if (pf) {
+    pickField.value = null;
+    const v = pickedValue(pf, req);
+    if (typeof v === 'string') setParam(pf.kind, pf.key, v); else showToast(v.why, 6000);
+    openDialog('simsetup');
+    return;
+  }
   const target = { net: req.net, at: req.at, part: req.part };
   const names = seriesNames();
   const known = [req.label, req.net ? `V(${req.net})` : '', req.part ? `I(${req.part})` : ''].find(n => n && names.includes(n));
