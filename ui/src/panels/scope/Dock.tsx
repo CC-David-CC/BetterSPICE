@@ -23,7 +23,8 @@ import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu } from './ScopeMenu';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
-import { clearTraces, running } from '@/state/sim';
+import { clearTraces, running, traces } from '@/state/sim';
+import { lowerBound } from '@/panels/analysis/decimate';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
 import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout';
@@ -230,17 +231,42 @@ function BodeBody() {
   return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
+/** Most points the live spectrum transforms (a paused run zoomed out holds up to 262,144 samples per trace). */
+const FFT_MAX = 1 << 18;
+/** Samples [i0, i1) of a trace for the live spectrum, box-averaged down to at most `max` points (resampling more
+ *  samples than FFT points straight onto the FFT grid folds high frequencies down). */
+function fftInput(x: ArrayLike<number>, v: ArrayLike<number>, i0: number, i1: number, max = FFT_MAX): [Float64Array, Float64Array] {
+  const k = Math.max(1, Math.ceil((i1 - i0) / max)), m = Math.floor((i1 - i0) / k);
+  const xo = new Float64Array(m), vo = new Float64Array(m);
+  for (let j = 0; j < m; j++) {
+    let sx = 0, sv = 0, c = 0;
+    for (let q = i0 + j * k; q < i0 + (j + 1) * k; q++) { sx += Number(x[q]); const y = Number(v[q]); if (isFinite(y)) { sv += y; c++; } }
+    xo[j] = sx / k; vo[j] = c ? sv / c : NaN;
+  }
+  return [xo, vo];
+}
+
 /** Live spectrum of a scope trace. Recomputed at most 10 times a second and averaged over time in power (like a
  *  spectrum analyser's averaging), with the stable auto scale: a scrolling window no longer makes it flicker. */
 function FftBody() {
   const sc = scope.value;
   const st = useRef<{ key: string; pow: Float64Array | null; f: ArrayLike<number> | null; at: number; out: ReturnType<typeof fftMag> | null }>({ key: '', pow: null, f: null, at: 0, out: null });
   const pick = fftTrace.value;
-  const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0], n = sc.x.length;
+  const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0];
+  // paused, the data is the whole run: transform what the linked scopes show, else one screen ending at the playhead
+  let i0 = 0, i1 = sc.x.length;
+  const H = traces.peek().store.H;
+  if (i1 > H) {
+    const lr = scopeLink.value ? scopeLinkedRange.value : null, ph = scopePlayhead.value;
+    if (lr) [i0, i1] = windowIdx(sc.x, lr);
+    else { i1 = ph === null ? i1 : Math.min(i1, lowerBound(sc.x, ph) + 1); i0 = Math.max(0, i1 - H); }
+  }
+  const n = i1 - i0;
   if (s0 && n >= 64) {
     const now = performance.now(), m = st.current;
     if (!m.out || now - m.at > 100) {
-      const w = fftOf(sc.x, s0.values, 'hann', 4096);
+      // at least as many points as samples (4096 for one live screen), so nothing above the data's Nyquist is folded
+      const w = fftOf(...fftInput(sc.x, s0.values, i0, i1), 'hann', Math.min(FFT_MAX, Math.max(4096, n)));
       const db = w.series[0].values as ArrayLike<number>;
       const key = `${s0.name}|${db.length}|${Number(w.t[1]).toPrecision(4)}`;
       if (key !== m.key || !m.pow) { m.key = key; m.pow = Float64Array.from(db, v => Math.pow(10, v / 10)); }
