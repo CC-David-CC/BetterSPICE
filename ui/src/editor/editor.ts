@@ -168,12 +168,13 @@ export class Editor {
   /** True when the GPU layer draws background, grid, wires and junctions (not for exports). */
   get glOn() { return !!this.gl && !this.gl.lost && !this.exportOpts; }
 
-  constructor(public host: HTMLElement) {
+  /** offscreen: a hidden editor that only renders an export; it never writes the shared view, viewport or inline host */
+  constructor(public host: HTMLElement, public offscreen = false) {
     if (!document.getElementById('bs-editor-style')) {
       const st = document.createElement('style'); st.id = 'bs-editor-style'; st.textContent = STYLE + MENU_STYLE; document.head.appendChild(st);
     }
     host.classList.add('bs-editor');
-    setInlineHost(host);
+    if (!offscreen) setInlineHost(host);
     this.canvas = document.createElement('canvas');
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute('aria-label', 'Schematic');
@@ -260,9 +261,9 @@ export class Editor {
     this.canvas.width = Math.round(this.w * d); this.canvas.height = Math.round(this.h * d);
     this.canvas.style.width = this.w + 'px'; this.canvas.style.height = this.h + 'px';
     if (this.gl) { this.gl.resize(this.canvas.width, this.canvas.height); this.gl.canvas.style.width = this.w + 'px'; this.gl.canvas.style.height = this.h + 'px'; }
-    C.viewport.value = { w: this.w, h: this.h };
+    if (!this.offscreen) C.viewport.value = { w: this.w, h: this.h };
     if (had) { this.ox = this.w / 2 - cx * this.scale; this.oy = this.h / 2 - cy * this.scale; }
-    if (!this.fitted && r.width > 10 && r.height > 10) {
+    if (!this.fitted && r.width > 10 && r.height > 10 && !this.offscreen) {
       // a canvas mounted again (Analysis view and back) keeps the view the last one had, unless a document was opened since
       if (viewKept && C.fitRequest.peek() === fitSeen) { const v = C.view.peek(); this.setView(v.zoom, v.cx, v.cy); this.lastView = v; }
       else this.fit(false);
@@ -275,7 +276,7 @@ export class Editor {
   writeView() {
     const v = { zoom: this.scale, cx: (this.w / 2 - this.ox) / this.scale / G, cy: (this.h / 2 - this.oy) / this.scale / G };
     this.lastView = v;
-    C.view.value = v;
+    if (!this.offscreen) C.view.value = v;
   }
   onViewSignal(v: { zoom: number; cx: number; cy: number; animate?: boolean }) {
     this.lastView = v;

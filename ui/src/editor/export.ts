@@ -35,7 +35,7 @@ function withEditor<T>(fn: (e: Editor) => T): T {
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-20000px;top:0;width:800px;height:600px;';
   document.body.appendChild(host);
-  const e = new Editor(host);
+  const e = new Editor(host, true); // offscreen: the schematic's view is left as it is
   try { return fn(e); } finally { e.destroy(); host.remove(); }
 }
 
