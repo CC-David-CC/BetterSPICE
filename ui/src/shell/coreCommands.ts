@@ -29,7 +29,10 @@ import { openCats } from '@/panels/library/Library';
 /** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir. */
 async function exportNetlist() {
   const r = C.root.peek();
-  const d = hasSheets(r) ? flatten(r).doc : withAuxLabels(r);
+  const fl = hasSheets(r) ? flatten(r) : null;
+  const d = fl ? fl.doc : withAuxLabels(r);
+  // sheets whose contents are not loaded (a file that was never opened) are missing from the netlist: say so
+  const gone = fl?.missing.length ? ` · sheet${fl.missing.length > 1 ? 's' : ''} ${fl.missing.join(', ')} not loaded, left out` : '';
   const name = (docTitle.value || r.name || 'circuit').replace(/\.bsc$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.cir';
   try {
     const { exportSpiceNetlist } = await import('@/engine/wasm');
@@ -37,10 +40,10 @@ async function exportNetlist() {
     if (D.isDesktop()) {
       const path = await D.saveFile(text, null, name, [{ name: 'SPICE netlist', extensions: ['cir', 'sp', 'net'] }]);
       if (!path) return;
-      showToast(`Exported ${path.split(/[\\/]/).pop()}${left.length ? ` · left out ${left.length} symbol-only part(s)` : ''}`);
+      showToast(`Exported ${path.split(/[\\/]/).pop()}${left.length ? ` · left out ${left.length} symbol-only part(s)` : ''}${gone}`, gone ? 8000 : undefined);
     } else {
       downloadText(name, text, 'text/plain');
-      showToast(`Exported ${name}${left.length ? ` · left out ${left.length} symbol-only part(s): ${left.join(', ')}` : ''}`);
+      showToast(`Exported ${name}${left.length ? ` · left out ${left.length} symbol-only part(s): ${left.join(', ')}` : ''}${gone}`, gone ? 8000 : undefined);
     }
     logActivity('user', `Exported SPICE netlist ${name}`);
   } catch (e) {
