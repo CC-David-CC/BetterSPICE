@@ -32,6 +32,8 @@ function remember<T>(p: T): T {
 }
 /** Native Open dialog. Resolves null when the user cancels. */
 export const openFile = async (title?: string, filters?: FileFilter[]) => remember(await call<OpenedFile | null>('open_file', { title, filters, directory: await startDir() }));
+/** Native Open dialog that only returns the chosen path (the file is not read). Null on cancel. */
+export const pickFile = async (title?: string, filters?: FileFilter[]) => remember(await call<string | null>('pick_file', { title, filters, directory: await startDir() }));
 /** Write to `path`, or show the Save dialog when `path` is omitted. Resolves the path, or null on cancel. */
 export const saveFile = async (text: string, path?: string | null, suggestedName?: string, filters?: FileFilter[]) =>
   remember(await call<string | null>('save_file', { text, path: path ?? undefined, suggestedName, filters, directory: path ? undefined : await startDir() }));

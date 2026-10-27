@@ -15,6 +15,7 @@ import { buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers } from
 import { TYPE_SYM } from '@/panels/inspector/params';
 import { saveUserPart } from '@/editor/userlib';
 import { symbolDocSvg } from '@/editor/symbols/index';
+import { placeLibraryItem } from '@/panels/library/MyParts';
 
 /** Opens the symbol editor on the wizard's package pins; "Use in part" stores the symbol in the wizard state. */
 export async function editWizardSymbol() {
@@ -150,7 +151,10 @@ function StepIdentity() {
       <TextField label="Datasheet URL" value={id.datasheetUrl} onInput={set('datasheetUrl')} ph="https://…" hint="Link to the manufacturer PDF; stored in provenance so anyone can check the numbers." />
       <label class="idrow">
         <span class="nm">Datasheet file</span>
-        <input class="input" type="file" accept=".pdf" aria-label="Attach datasheet PDF" onChange={e => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) set('datasheetFile')(f.name); }} />
+        {D.isDesktop()
+          // desktop: the path, so the PDF can be found again; the webview's file input only knows the name
+          ? <span class="wiz-pick"><input class="input" value={id.datasheetFile} placeholder="AP2112.pdf" aria-label="Datasheet file" onInput={e => set('datasheetFile')((e.currentTarget as HTMLInputElement).value)} /><button class="btn2 sm" onClick={async e => { e.preventDefault(); const p = await D.pickFile('Datasheet', [{ name: 'PDF', extensions: ['pdf'] }]); if (p) set('datasheetFile')(p); }}>Browse…</button></span>
+          : <input class="input" type="file" accept=".pdf" aria-label="Attach datasheet PDF" onChange={e => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) set('datasheetFile')(f.name); }} />}
         <span class="hint"><span>{id.datasheetFile ? `Attached: ${id.datasheetFile}` : 'Optional. The file name is recorded; keep the PDF next to the .bspart.'}</span></span>
       </label>
     </div>
@@ -197,7 +201,7 @@ function StepModel({ t }: { t: Template }) {
       <p class="wiz-p">The fast behavioural model for the live view is generated from your fields: device <b>{t.device}</b>{t.reg_kind ? <> with kind <b>{t.reg_kind}</b></> : null}. No extra input is needed.</p>
     </div>
     <div class="fgrp"><h4>SPICE model (optional, used by Simulate)</h4>
-      <label class="idrow"><span class="nm">Model file</span><input class="input" value={sp.file} placeholder="vendor/AP2112.lib" onInput={e => set({ file: (e.currentTarget as HTMLInputElement).value })} /><span class="hint"><span>Path relative to the .bspart file. Download it from the manufacturer's design resources page.</span></span></label>
+      <label class="idrow"><span class="nm">Model file</span><span class="wiz-pick"><input class="input" value={sp.file} placeholder="vendor/AP2112.lib" onInput={e => set({ file: (e.currentTarget as HTMLInputElement).value })} />{D.isDesktop() && <button class="btn2 sm" onClick={async e => { e.preventDefault(); const p = await D.pickFile('SPICE model file', [{ name: 'SPICE models', extensions: ['lib', 'mod', 'sub', 'cir', 'sp', 'spi', 'txt'] }, { name: 'All files', extensions: ['*'] }]); if (p) set({ file: p }); }}>Browse…</button>}</span><span class="hint"><span>Path relative to the .bspart file. Download it from the manufacturer's design resources page.</span></span></label>
       <label class="idrow"><span class="nm">Subcircuit name</span><input class="input" value={sp.subckt} placeholder="AP2112K-3.3" onInput={e => set({ subckt: (e.currentTarget as HTMLInputElement).value })} /><span class="hint"><span>The name after .SUBCKT in the model file.</span></span></label>
       <label class="idrow"><span class="nm">Dialect</span><select class="input" value={sp.dialect} onChange={e => set({ dialect: (e.currentTarget as HTMLSelectElement).value as typeof sp.dialect })}>{['spice3', 'pspice', 'ltspice', 'hspice'].map(d => <option key={d}>{d}</option>)}</select><span class="hint"><span>Which simulator the file was written for; BetterSPICE converts it.</span></span></label>
       <label class="idrow"><span class="nm">Encrypted</span><select class="input" value={sp.encrypted ? 'yes' : 'no'} onChange={e => set({ encrypted: (e.currentTarget as HTMLSelectElement).value === 'yes' })}><option value="no">No</option><option value="yes">Yes</option></select><span class="hint"><span>Encrypted files cannot be converted; Simulate then uses the live model and says so.</span></span></label>
@@ -217,7 +221,8 @@ function StepModel({ t }: { t: Template }) {
 async function savePartToLibrary(json: string) {
   try {
     const it = await saveUserPart(JSON.parse(json));
-    logActivity('user', `Saved part ${it.file} to My parts`); showToast(`Saved ${it.name} to My parts`);
+    logActivity('user', `Saved part ${it.file} to My parts`);
+    showToast(`Saved ${it.name} to My parts`, 6000, { kind: 'ok', action: { label: 'Place now', run: () => { closeDialog(); placeLibraryItem(it); } } });
   } catch (e) { showToast(`Could not save to My parts: ${e instanceof Error ? e.message : String(e)}`); }
 }
 

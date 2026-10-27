@@ -80,6 +80,20 @@ fn start_in<R: tauri::Runtime>(d: tauri_plugin_dialog::FileDialogBuilder<R>, dir
     }
 }
 
+/// `pick_file({ title?, filters?, directory? }) -> path | null`: the Open dialog without reading the file (a datasheet PDF,
+/// a vendor model file for the Part Wizard's Browse buttons).
+#[tauri::command]
+pub async fn pick_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Option<String>, filters: Option<Vec<Filter>>, directory: Option<String>) -> Result<Option<String>, String> {
+    let mut d = start_in(app.dialog().file().set_title(title.unwrap_or_else(|| "Choose a file".into())), directory);
+    for f in filters.unwrap_or_default() {
+        let ext: Vec<&str> = f.extensions.iter().map(|s| s.as_str()).collect();
+        d = d.add_filter(f.name, &ext);
+    }
+    let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
+    let p = fp.into_path().map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
+    Ok(Some(norm(&p)))
+}
+
 /// Write `text` to `path`, or (no path) show the Save dialog first. Returns the written path, `null` on cancel.
 #[tauri::command]
 pub async fn save_file<R: tauri::Runtime>(

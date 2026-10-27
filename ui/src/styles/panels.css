@@ -337,6 +337,7 @@ table.meas.op { max-width: 420px; }
 .frow.active { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
 .idrow { display: grid; grid-template-columns: 220px minmax(0, 320px) minmax(0, 1fr); gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rule); }
 .idrow .input { width: 100%; }
+.wiz-pick { display: flex; gap: 6px; min-width: 0; } .wiz-pick .input { flex: 1; min-width: 0; }
 .idrow input[type=file] { padding: 3px 6px; height: 30px; }
 .prow { display: grid; grid-template-columns: 110px minmax(0, 200px) minmax(0, 200px) auto; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--rule); }
 .prow.hd { font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }

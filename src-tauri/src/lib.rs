@@ -112,6 +112,7 @@ pub fn run() {
         .on_window_event(desktop::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::open_file,
+            commands::pick_file,
             commands::save_file,
             commands::save_bytes,
             commands::read_text,
