@@ -36,6 +36,7 @@ export function LogicAnalyzer(props: { class?: string }) {
   const [, force] = useState(0);
   const cursors = useRef<{ a: number | null; b: number | null }>({ a: null, b: null });
   const lastTrig = useRef<number>(-Infinity);
+  const lastNow = useRef(0);
   const nameW = useRef(140);
   const fmtRef = useRef(fmt); fmtRef.current = fmt;
   const hiddenRef = useRef(hidden); hiddenRef.current = hidden;
@@ -58,12 +59,15 @@ export function LogicAnalyzer(props: { class?: string }) {
     const window_ = () => {
       const lv = logicView.peek();
       const span = lv.span ?? S.traces.peek().window ?? 0.06;
-      let end = lv.end ?? S.time.peek();
+      const now = S.time.peek();
+      let end = lv.end ?? now;
+      // time went back (Restart, another circuit): the last trigger belongs to the old run
+      if (now < lastNow.current) lastTrig.current = -Infinity;
+      lastNow.current = now;
       // trigger: latest matching edge with enough post-trigger data, newer than the last one
       const tg = logicTrigger.peek();
       if (tg.mode !== 'off' && tg.trace) {
         const tr = digital.peek().traces.find(t => t.name === tg.trace);
-        const now = S.time.peek();
         if (tr) {
           let found = -Infinity, prev = tr.base;
           forEachEdge(tr, (t, v) => {
