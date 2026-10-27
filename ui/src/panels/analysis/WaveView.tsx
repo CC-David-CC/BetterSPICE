@@ -365,7 +365,7 @@ export function WaveView(props: WaveViewProps) {
               else if (e.key === 'Escape') setPhText(null);
             }}
             onBlur={() => setPhText(null)} />
-          <ScrubTrack lo={fullX[0]} hi={fullX[1]} value={ph} span={vx[1] - vx[0]} label="Scrub through the run" onChange={goTo} />
+          <ScrubTrack lo={fullX[0]} hi={fullX[1]} value={ph} span={vx[1] - vx[0]} win={props.xRange ?? xr} label="Scrub through the run" onChange={goTo} />
           <span class="ws-end">{eng(fullX[1] + off, xUnit, 4)}</span>
           {ph !== null && <button class="ws-x" title="Remove the playhead" aria-label="Remove the playhead" onClick={() => setPh(null)}>×</button>}
         </div>

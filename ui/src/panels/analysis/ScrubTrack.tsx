@@ -3,10 +3,12 @@
 // across the whole run. A click on the track jumps there; the shaded band is the window the plots show.
 import { useRef } from 'preact/hooks';
 
-export function ScrubTrack({ lo, hi, value, span, label, onChange }: {
+export function ScrubTrack({ lo, hi, value, span, win, label, onChange }: {
   lo: number; hi: number; value: number | null;
   /** visible x span (the zoom): drag sensitivity and keyboard step */
   span: number;
+  /** the window the plots show (null: the whole run), drawn as the band */
+  win: [number, number] | null;
   label: string;
   onChange: (x: number) => void;
 }) {
@@ -18,8 +20,7 @@ export function ScrubTrack({ lo, hi, value, span, label, onChange }: {
   const at = (cx: number) => { const r = el.current!.getBoundingClientRect(); return lo + ((cx - r.left) / (r.width || 1)) * full; };
   const v = value ?? lo;
   const pct = (x: number) => `${((clamp(x) - lo) / full) * 100}%`;
-  // the shaded window: centred on the playhead when zoomed (the plots follow it), the whole run otherwise
-  const w0 = vis < full ? clamp(v - vis / 2) : lo, w1 = vis < full ? Math.min(hi, w0 + vis) : hi;
+  const w0 = win ? clamp(win[0]) : lo, w1 = win ? clamp(win[1]) : hi;
   return (
     <div ref={el} class="ws-track" role="slider" tabIndex={0} aria-label={label} aria-valuemin={lo} aria-valuemax={hi} aria-valuenow={v}
       title="Drag to scrub: zoomed in it moves at the plot's scale. Click to jump. Arrow keys step (Shift: bigger steps)."
@@ -27,7 +28,8 @@ export function ScrubTrack({ lo, hi, value, span, label, onChange }: {
         const target = e.currentTarget as HTMLDivElement;
         try { target.setPointerCapture(e.pointerId); } catch { /* not an active pointer (synthetic events) */ }
         const thumb = (e.target as HTMLElement).classList.contains('ws-thumb');
-        const start = thumb || value === null ? v : clamp(at(e.clientX));
+        // a click on the track jumps there (with no playhead yet too); the thumb is grabbed where it is
+        const start = thumb ? v : clamp(at(e.clientX));
         if (!thumb) onChange(start);
         drag.current = { x: e.clientX, v: start };
         e.preventDefault();
@@ -47,7 +49,7 @@ export function ScrubTrack({ lo, hi, value, span, label, onChange }: {
         else if (e.key === 'End') { onChange(hi); e.preventDefault(); }
       }}>
       <div class="ws-rail" />
-      {vis < full && <div class="ws-win" style={{ left: pct(w0), width: `${((w1 - w0) / full) * 100}%` }} />}
+      {w1 - w0 < full && <div class="ws-win" style={{ left: pct(w0), width: `${((w1 - w0) / full) * 100}%` }} />}
       <div class="ws-thumb" style={{ left: pct(v) }} />
     </div>
   );

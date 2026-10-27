@@ -119,7 +119,7 @@ function MasterScrub() {
         }}
         onBlur={() => setText(null)} />
       <span class="ws-end">{eng(x0 + sc.tEnd, 's', 4)}</span>
-      <ScrubTrack lo={x0} hi={x1} value={ph} label="Scrub through the scope history" onChange={goTo}
+      <ScrubTrack lo={x0} hi={x1} value={ph} label="Scrub through the scope history" onChange={goTo} win={scopeLink.value ? scopeLinkedRange.value : null}
         span={scopeLink.value && scopeLinkedRange.value ? scopeLinkedRange.value[1] - scopeLinkedRange.value[0] : span} />
       <span class="ws-end">{eng(x1 + sc.tEnd, 's', 4)}</span>
       {ph !== null && <button class="ws-x" title="Remove the playhead" aria-label="Remove the playhead" onClick={() => { scopePlayhead.value = null; }}>×</button>}
