@@ -47,6 +47,10 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     let next = AtomicU32::new(1);
     tauri::WebviewWindowBuilder::from_config(app, &cfg)?
         .visible(false)
+        // the page sets document.title to "<file> • — BetterSPICE": the taskbar tells windows and unsaved work apart
+        .on_document_title_changed(|w, title| {
+            let _ = w.set_title(&title);
+        })
         .on_new_window(move |url, features| {
             if url.as_str() != "about:blank" {
                 return NewWindowResponse::Deny;

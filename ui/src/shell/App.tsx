@@ -8,7 +8,7 @@ import { effect } from '@preact/signals';
 import '@/styles/base.css';
 import '@/styles/shell.css';
 import '@/styles/panels.css';
-import { viewMode, dialog, theme, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes } from '@/state/ui';
+import { viewMode, dialog, theme, voltageColours, toasts, dismissToast, holdToast, openMenu, hiddenPanes, docTitle, docSaved } from '@/state/ui';
 import { installHotkeys } from './commands';
 import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
@@ -44,6 +44,8 @@ import { openDoc } from './adapters';
 registerCoreCommands();
 // theme attributes change synchronously, before any canvas redraws
 effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
+// window / taskbar title: the open file and an unsaved-changes dot (the desktop window follows document.title)
+effect(() => { document.title = `${docTitle.value}${docSaved.value ? '' : ' •'} — BetterSPICE`; });
 installTestHooks();
 registerTaxonomyHotkeys();
 loadStressDoc().catch(e => console.error('stress doc failed', e));
