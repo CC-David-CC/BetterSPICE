@@ -805,8 +805,10 @@ pub fn to_json(b: &Built, name: &str, meta: &Map<String, Value>) -> Value {
                 .sheets
                 .iter()
                 .map(|s| {
+                    // the child is embedded: its source schematic is `source`, never `file` (a .bsc sheet file the
+                    // editor would write the child to on save, over the KiCad file)
                     json!({
-                        "id": s.id, "name": s.name, "file": s.file,
+                        "id": s.id, "name": s.name, "source": s.file,
                         "at": [s.at.0, s.at.1], "size": [s.size.0, s.size.1],
                         "pins": s.pins.iter().map(|(n, side, off)| json!({"name": n, "side": side.to_string(), "offset": off})).collect::<Vec<_>>(),
                         "doc": doc(b, s.child, &s.name),
