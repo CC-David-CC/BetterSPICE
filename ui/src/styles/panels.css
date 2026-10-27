@@ -128,7 +128,7 @@
 .ps-log { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; }
 .ps-log input { margin: 0; accent-color: var(--accent); }
 .ps-log.off { opacity: .45; cursor: not-allowed; }
-.insp-range { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; margin-top: -4px; }
+.insp-range { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; margin-top: -4px; }
 .insp-actions { display: flex; gap: 8px; padding-top: 12px; flex-wrap: wrap; }
 .insp-btn {
   height: 30px; padding: 0 12px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: transparent;
@@ -203,7 +203,7 @@ div.diag-row { cursor: pointer; }
 .console { font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 0; }
 .con-row { display: grid; grid-template-columns: 70px 100px 60px minmax(0, 1fr); gap: 10px; padding: 3px 14px; cursor: pointer; }
 .con-row:hover { background: var(--raised); }
-.con-row .ctime, .con-row .csim { color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.con-row .ctime, .con-row .csim { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .con-row .cpart { color: var(--muted); }
 .con-row .cmsg { overflow-wrap: anywhere; white-space: pre-wrap; }
 .con-row.err .cmsg { color: var(--danger); }
@@ -222,7 +222,7 @@ div.diag-row { cursor: pointer; }
 .wave-read td { text-align: right; padding: 4px 0 4px 6px; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .wave-read th:first-child, .wave-read td:first-child { text-align: left; padding-left: 0; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
 .wave-read .sw { display: inline-block; width: 10px; height: 2px; margin-right: 6px; vertical-align: middle; }
-.wave-hint { color: var(--faint); font-size: 11px; line-height: 1.4; padding-top: 8px; }
+.wave-hint { color: var(--muted); font-size: 11px; line-height: 1.4; padding-top: 8px; }
 
 /* ---------- analysis view ---------- */
 .analysis { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--ground); }
@@ -231,7 +231,7 @@ div.diag-row { cursor: pointer; }
 .an-meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .an-tools { flex: none; height: 36px; display: flex; align-items: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--rule); min-width: 0; }
 .an-tools .tb { width: 30px; height: 28px; }
-.an-hint { margin-left: 12px; color: var(--faint); font-size: 11px; white-space: nowrap; }
+.an-hint { margin-left: 12px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 @media (max-width: 1600px) { .an-hint, .an-meta { display: none; } }
 /* run in flight: progress bar (ngspice percentage, or an indeterminate sweep) + elapsed time */
 .an-run { flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-bottom: 1px solid var(--rule); background: var(--surface); }
