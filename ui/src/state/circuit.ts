@@ -335,6 +335,9 @@ export function reloadDoc(json: string | object, author: Author = 'file'): strin
     doc.value = v;
     pruneSelection(v, prevView);
     flash.value = { ids: changed, until: performance.now() + 1600 };
+    // the document now is the file on disk: saved (undo back to the edits before the reload marks it edited again)
+    savedRoot = d;
+    dirty.value = false;
     syncHist();
   });
   record(author, `Reloaded: ${changed.length ? changed.slice(0, 6).join(', ') + (changed.length > 6 ? '…' : '') + ' changed' : 'no part changes'}`, changed, []);
@@ -344,13 +347,21 @@ export function reloadDoc(json: string | object, author: Author = 'file'): strin
 
 /** The document as pretty .bsc JSON. */
 export function serialize(d: BscDoc = root.peek()): string {
-  if (d.sheets && d.sheets.some(sh => sh.file && sh.doc)) d = { ...d, sheets: d.sheets.map(sh => (sh.file && sh.doc ? (({ doc: _drop, ...rest }) => rest)(sh) as typeof sh : sh)) };
+  if (d.sheets && d.sheets.some(sheetFileBacked)) d = { ...d, sheets: d.sheets.map(sh => (sheetFileBacked(sh) ? (({ doc: _drop, ...rest }) => rest)(sh) as typeof sh : sh)) };
   // compact arrays of numbers on one line for readable diffs
   const s = JSON.stringify(d, null, 2);
   return s.replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2]')
     .replace(/\[\s+(-?\d+),\s+(-?\d+),\s+(-?\d+),\s+(-?\d+)\s+\]/g, '[$1, $2, $3, $4]') + '\n';
 }
 /** The open document is not on disk (a recovered autosave copy): no undo step leads back to a saved state. */
+/** True when `text` (the open file's content) is a document other than the one last opened or saved and other than the
+ *  one in memory: someone else changed the file. Formatting is ignored; text that does not parse counts as a change. */
+export function fileChangedOnDisk(text: string): boolean {
+  let d: BscDoc;
+  try { d = parse(text); } catch { return true; }
+  const s = serialize(d);
+  return s !== serialize() && (!savedRoot || s !== serialize(savedRoot));
+}
 export function markUnsaved() { savedRoot = null; dirty.value = true; }
 export function markSaved(path?: string) { if (path) filePath.value = path; dirty.value = false; savedRoot = root.peek(); }
 
@@ -593,10 +604,15 @@ export function gotoSheetLevel(level: number) {
   const view = resolvePath(root.peek(), path);
   if (view) goTo(path, view);
 }
+/** A sheet whose child lives in its own .bsc file (loaded by openSheet): saved there, referenced from the parent.
+ *  Any other sheet with a `doc` stays embedded, whatever its `file` says (imports used `file` for the KiCad source). */
+function sheetFileBacked(sh: { file?: string; doc?: unknown }): boolean {
+  return !!(sh.file && sh.doc && /\.bsc$/i.test(sh.file) && loadedSheetFiles.has(sh.file));
+}
 /** Child sheet files edited in this session (file name -> .bsc text), for saving next to the root file. */
 export function sheetFilesToSave(): { file: string; text: string }[] {
   const out: { file: string; text: string }[] = [];
-  const walk = (d: BscDoc) => { for (const sh of d.sheets || []) { if (sh.doc) { if (sh.file) out.push({ file: sh.file, text: serialize(sh.doc as BscDoc) }); walk(sh.doc as BscDoc); } } };
+  const walk = (d: BscDoc) => { for (const sh of d.sheets || []) { if (sh.doc) { if (sheetFileBacked(sh)) out.push({ file: sh.file!, text: serialize(sh.doc as BscDoc) }); walk(sh.doc as BscDoc); } } };
   walk(root.peek());
   return out;
 }

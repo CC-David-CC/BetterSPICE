@@ -628,7 +628,13 @@ async function startTauri() {
     // `mine`: a watch that finished starting after the file changed again must not replace the newer one's handle.
     D.watchFile(path, text => { if (text !== C.serialize()) C.reloadDoc(text, 'file'); }, msg => {
       try { U.showToast(`${path} changed on disk but could not be reloaded: ${msg}`); } catch { /* ui.ts not loaded */ }
-    }).then(u => { if (mine === watchSeq) unwatch = u; else u(); }).catch(e => {
+    }).then(u => {
+      if (mine !== watchSeq) { u(); return; }
+      unwatch = u;
+      // a tab switched to (or a file reopened) may have changed on disk while it was not watched: the watch follows one
+      // file, so an agent's edit to a background tab's file was never seen and the next Save overwrote it
+      D.readText(path).then(text => { if (mine === watchSeq && C.filePath.peek() === path && C.fileChangedOnDisk(text)) C.reloadDoc(text, 'file'); }).catch(() => { /* gone: Save says so */ });
+    }).catch(e => {
       console.warn(`File watch for ${path} not started: ${e}`);
       try { U.showToast(`Changes made to ${path} outside BetterSPICE will not reload automatically: ${e}`); } catch { /* ui.ts not loaded */ }
     });
