@@ -30,12 +30,14 @@ export function fftMag(x: ArrayLike<number>, dt: number, windowName: string, poi
   let n = 1; while (n < points) n <<= 1;
   const re = new Float64Array(n), im = new Float64Array(n);
   const m = x.length;
+  let wsum = 0;
   for (let k = 0; k < n; k++) {
     const src = (k / (n - 1)) * (m - 1), i0 = Math.floor(src), fr = src - i0;
     const v = x[i0] * (1 - fr) + (x[Math.min(m - 1, i0 + 1)] ?? 0) * fr;
     const a = (2 * Math.PI * k) / (n - 1);
     const wv = windowName === 'hann' ? 0.5 - 0.5 * Math.cos(a) : windowName === 'blackman' ? 0.42 - 0.5 * Math.cos(a) + 0.08 * Math.cos(2 * a) : 1;
     re[k] = v * wv;
+    wsum += wv;
   }
   // iterative radix-2
   for (let i = 1, j = 0; i < n; i++) {
@@ -58,7 +60,8 @@ export function fftMag(x: ArrayLike<number>, dt: number, windowName: string, poi
   const f = new Float64Array(half - 1), mag = new Float32Array(half - 1);
   for (let k = 1; k < half; k++) {
     f[k - 1] = k / (n * sdt);
-    mag[k - 1] = 20 * Math.log10(Math.max(1e-12, (2 * Math.hypot(re[k], im[k])) / n));
+    // amplitude: divided by the window's sum (its coherent gain times n), so a 1 V sine reads 0 dBV with every window
+    mag[k - 1] = 20 * Math.log10(Math.max(1e-12, (2 * Math.hypot(re[k], im[k])) / (wsum || n)));
   }
   return { t: f, xUnit: 'Hz', xLog: true, series: [{ name: 'Magnitude', unit: 'dBV', values: mag }] };
 }
