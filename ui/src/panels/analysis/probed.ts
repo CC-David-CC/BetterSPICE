@@ -95,6 +95,18 @@ export function pickProbes(series: Series[], len: number, probes: BscProbe[], d:
 /** An AC node with a small-signal response: supply rails and ground-tied nets sit at the engine floor (about -6000 dB). */
 export const acLive = (x: { magDb: ArrayLike<number> }) => { for (let i = 0; i < x.magDb.length; i++) if (x.magDb[i] > -200) return true; return false; };
 
+/** Phase made continuous along the sweep (engines report it in (−180°, 180°]): a step of more than 180° between
+ *  neighbours is a wrap, so a loop's phase reads −200° instead of +160° and the margins see it cross −180°. In place. */
+export function unwrapDeg(ph: Float64Array): Float64Array {
+  let off = 0;
+  for (let i = 1; i < ph.length; i++) {
+    const raw = ph[i] + off, d = raw - ph[i - 1];
+    if (d > 180) off -= 360 * Math.round(d / 360); else if (d < -180) off += 360 * Math.round(-d / 360);
+    ph[i] += off;
+  }
+  return ph;
+}
+
 /** Complex a − b of two Bode responses, scaled by the complex admittance y(i) when given (current through a part). */
 function phasorDiff(a: { magDb: ArrayLike<number>; phaseDeg: ArrayLike<number> }, b: { magDb: ArrayLike<number>; phaseDeg: ArrayLike<number> }, nf: number, y?: (i: number) => [number, number]): { magDb: Float64Array; phaseDeg: Float64Array } {
   const magDb = new Float64Array(nf), phaseDeg = new Float64Array(nf);
@@ -106,7 +118,7 @@ function phasorDiff(a: { magDb: ArrayLike<number>; phaseDeg: ArrayLike<number> }
     magDb[i] = 20 * Math.log10(Math.max(Math.hypot(re, im), 1e-300));
     phaseDeg[i] = Math.atan2(im, re) * 180 / Math.PI;
   }
-  return { magDb, phaseDeg };
+  return { magDb, phaseDeg: unwrapDeg(phaseDeg) };
 }
 
 /** Small-signal admittance of a two-pin passive at frequency f (resistor, capacitor with its ESR, inductor with its

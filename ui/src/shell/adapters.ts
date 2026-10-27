@@ -10,7 +10,7 @@ import { synthesize, fftOf } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress } from '@/panels/analysis/engineRun';
 import { plotted, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
-import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors } from '@/panels/analysis/probed';
+import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors, unwrapDeg } from '@/panels/analysis/probed';
 import { parseEng } from './format';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
@@ -492,7 +492,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc): Promise<Analysis
   // a successful run clears the previous run's errors
   if (C.docDiags.peek().some(x => x.source === 'wasm-analysis')) C.docDiags.value = C.docDiags.peek().filter(x => x.source !== 'wasm-analysis');
   const ms = performance.now() - t0;
-  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? s.phaseDeg ?? []) })) } };
+  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: unwrapDeg(Float64Array.from(s.phase_deg ?? s.phaseDeg ?? [])) })) } };
   const unit = d.parts.find(x => x.id === src)?.type.startsWith('i') ? 'A' : 'V';
   return { kind, elapsedMs: ms, waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
 }
@@ -530,7 +530,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // (only ngspice names them so: bs-engine nets keep their label text, which may contain a dot)
   const keep = (s: any) => !ngspice || !internalVector(String(s.name));
   if (kind === 'ac') {
-    return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), limited, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: Float64Array.from(s.phase_deg ?? []) })) } };
+    return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), limited, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: unwrapDeg(Float64Array.from(s.phase_deg ?? [])) })) } };
   }
   if (kind === 'op') {
     const rows: { name: string; value: number; unit: string }[] = [];
