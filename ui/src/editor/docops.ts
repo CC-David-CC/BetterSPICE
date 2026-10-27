@@ -11,7 +11,7 @@ import { retypePart } from './retype';
 import { flatten } from './flatten';
 
 export type Op =
-  | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean } }
+  | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean }; /** false: never put in series with a wire it lands on (paste, duplicate) */ splice?: boolean }
   | { op: 'wire'; a: Pt; b: Pt; via?: 'hv' | 'vh' }
   | { op: 'move'; ids: string[]; dx: number; dy: number }
   | { op: 'rotate'; ids: string[]; dir?: 1 | -1 }
@@ -663,7 +663,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       for (const k of Object.keys(src)) if (!['id', 'type', 'variant', 'pins', 'p', 'at', 'rot', 'mirror'].includes(k)) (part as any)[k] = (src as any)[k];
       const nd = { ...nd0, parts: [...doc.parts, part] };
       nd.wires = normalizeWires(nd);
-      nd.wires = spliceParts(nd, [id], doc.wires);
+      if (op.splice !== false) nd.wires = spliceParts(nd, [id], doc.wires);
       return { doc: nd, summary: `Added ${id}`, partIds: [id], kind: 'topology', added: [id] };
     }
     case 'wire': {
@@ -886,7 +886,8 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
   for (const p of src.parts) {
     const id = nextId(doc, p.type, taken);
     taken.add(id); ids.push(id); renamed.set(p.id, id);
-    ops.push({ op: 'add', part: { ...JSON.parse(JSON.stringify(p)), id, pins: p.pins.map(q => [q[0] + dx, q[1] + dy] as Pt) } });
+    // a copy is not dropped onto a wire on purpose: it must not cut one it happens to land on
+    ops.push({ op: 'add', splice: false, part: { ...JSON.parse(JSON.stringify(p)), id, pins: p.pins.map(q => [q[0] + dx, q[1] + dy] as Pt) } });
   }
   for (const w of src.wires) { ops.push({ op: 'wire', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
   for (const l of src.labels) { ops.push({ op: 'label', name: l.name, at: [l.at[0] + dx, l.at[1] + dy] }); ids.push(`l:${l.name}@${l.at[0] + dx},${l.at[1] + dy}`); }
