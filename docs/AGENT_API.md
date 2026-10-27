@@ -93,7 +93,7 @@ Requests are JSON-RPC 2.0. Params are objects. MCP tools have the same names and
 | `select` | `{ids}` | `{selection}` |
 | `view_focus` | `{ids}` or `{points}` | `{applied}` (false when the user turned off Follow AI) |
 | `view_set` | `{zoom, center: [x,y]}` | `{applied}` |
-| `open_panel` | `{name}`: inspector, diagnostics, activity, scope, bode, fft, examples, palette, wizard, simsetup | `{opened}` |
+| `open_panel` | `{name}`: inspector, diagnostics, activity, console, logic, scope, bode, fft (dock tabs leave the Analysis view), examples, palette, wizard, simsetup | `{opened}` |
 | `set_mode` | `{mode}`: schematic, analysis, split | `{mode}` |
 | `show_trace` | `{probe}` (probe label) | `{shown}` |
 | `annotate` | `{at, text}` | `{id}`: a pinned note on the canvas |

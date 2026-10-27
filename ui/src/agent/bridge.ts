@@ -219,8 +219,11 @@ function openRule(p: Json, author: string) {
   return (d: any, path: string | null) => (tab ? C.openTab(d, path, author) !== null : C.openDoc(d, path, author));
 }
 let annId = 0;
-const PANELS_SIDE = ['inspector', 'diagnostics', 'activity'];
+const PANELS_SIDE = ['inspector', 'diagnostics', 'activity', 'console', 'logic'];
 const PANELS_SCOPE = ['scope', 'bode', 'fft'];
+/** Panels by the shell command that shows them (dock tab, leaving the Analysis view): setting a tab signal alone showed
+ *  nothing while the dock was on another tab or hidden. */
+const PANEL_CMD: Record<string, string> = { diagnostics: 'view.diagnostics', activity: 'view.activity', logic: 'view.logic', scope: 'view.scope', bode: 'view.bode', fft: 'view.fft' };
 const DIALOGS = ['examples', 'palette', 'wizard', 'simsetup', 'about', 'shortcuts'];
 
 const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>> = {
@@ -290,11 +293,15 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     presence(author, 'Moved the view');
     return { applied: true };
   },
-  open_panel(p, author) {
+  async open_panel(p, author) {
     const name = String(need(p.name, 'name')).toLowerCase();
-    if (PANELS_SIDE.includes(name)) U.sidePanel.value = name as any;
-    else if (PANELS_SCOPE.includes(name)) U.scopeTab.value = name as any;
-    else if (DIALOGS.includes(name)) U.openDialog(name as any);
+    const { runCommand } = await import('../shell/commands');
+    if (PANEL_CMD[name]) runCommand(PANEL_CMD[name]);
+    else if (name === 'console' || name === 'inspector') {
+      if (U.viewMode.peek() === 'analysis') U.viewMode.value = 'schematic';
+      if (name === 'console') (await import('../panels/dock-state')).dockExtra.value = 'console';
+      else requestAnimationFrame(() => document.querySelector('.insp-panel')?.scrollIntoView({ block: 'nearest' }));
+    } else if (DIALOGS.includes(name)) U.openDialog(name as any);
     else throw new RpcError(E_PARAMS, `Unknown panel "${name}". Panels: ${[...PANELS_SIDE, ...PANELS_SCOPE, ...DIALOGS].join(', ')}.`);
     presence(author, `Opened ${name}`);
     return { opened: name };
@@ -306,13 +313,13 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     presence(author, `Switched to ${mode} view`);
     return { mode };
   },
-  show_trace(p, author) {
+  async show_trace(p, author) {
     const label = String(need(p.probe, 'probe'));
     const pr = C.doc.peek().probes.find(x => x.label === label);
     if (!pr) throw new RpcError(E_TOOL, `No probe labelled "${label}". Probes: ${C.doc.peek().probes.map(x => x.label).join(', ') || 'none (add one with apply {op:"probe"})'}.`);
     const custom = fn(U, 'showTrace') || fn(S, 'showTrace');
     if (custom) custom(label);
-    U.scopeTab.value = 'scope';
+    (await import('../shell/commands')).runCommand('view.scope');
     presence(author, `Showing ${label}`, (pr as any).at || null);
     return { shown: label };
   },
