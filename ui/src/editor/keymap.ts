@@ -15,6 +15,19 @@ export const PUNCT: Record<string, [string, string]> = {
 let nonLatin = false;
 (globalThis.navigator as any)?.keyboard?.getLayoutMap?.().then((m: Map<string, string>) => { const q = m.get('KeyQ'); if (q) nonLatin = q.charCodeAt(0) > 127; }).catch(() => {});
 
+/** Does a focused control take this key itself? Text fields take every key; a slider only its arrows (a slider or tick box
+ *  that had been clicked used to swallow every single-key shortcut until the canvas was clicked), a tick box Space. */
+export function fieldOwnsKey(t: EventTarget | null, key: string): boolean {
+  const el = t as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  if (el.tagName === 'INPUT') {
+    const type = (el as HTMLInputElement).type;
+    if (type === 'range') return /^(Arrow|Home$|End$|Page)/.test(key);
+    if (/^(checkbox|radio|button|submit|reset|color|file)$/.test(type)) return key === ' ' || key === 'Enter';
+  }
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
+}
+
 /** `e.key`, with the letter or digit of the key position when the key produced a non-Latin character. */
 export function latinKey(e: KeyboardEvent): string {
   const k = e.key;

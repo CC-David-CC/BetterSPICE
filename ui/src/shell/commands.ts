@@ -1,7 +1,7 @@
 // Command registry: one source for menus, toolbar, palette and global hotkeys.
 // The editor (AG4) registers its own commands here via `register`.
 import { signal } from '@preact/signals';
-import { latinKey, PUNCT } from '@/editor/keymap';
+import { latinKey, PUNCT, fieldOwnsKey } from '@/editor/keymap';
 import { showToast } from '@/state/ui';
 
 export interface Command {
@@ -94,11 +94,7 @@ function normalise(h: string): string {
   return [...mods, key.length === 1 ? key.toUpperCase() : key].join('+');
 }
 
-function isTyping(t: EventTarget | null): boolean {
-  const el = t as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
-}
+const isTyping = (e: KeyboardEvent) => fieldOwnsKey(e.target, e.key);
 
 /** Editor-scope hotkeys that still work while a text field has focus (file operations). */
 const TYPING_OK = new Set(['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O']);
@@ -123,7 +119,7 @@ export function installHotkeys(isBlocked: () => boolean, isSuspended: () => bool
     if (!hk) return;
     // a modal editor outside the shell (the symbol editor) owns the keyboard; only Esc still reaches it
     if (hk !== 'Esc' && isSuspended()) return;
-    const typing = isTyping(e.target);
+    const typing = isTyping(e);
     if (typing && !hk.startsWith('Ctrl') && !/^F\d+$/.test(hk) && hk !== 'Esc') return;
     const blocked = isBlocked();
     // a key no command takes must not reload the page from a text field or behind a dialog either

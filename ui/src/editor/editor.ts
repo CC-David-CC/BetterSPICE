@@ -16,7 +16,7 @@ import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, t
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signals';
-import { latinKey } from './keymap';
+import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
 import { showPartMenu, showNetMenu, closeMenu, openModelDialog, MENU_STYLE } from './menu';
@@ -1714,9 +1714,7 @@ function suggestLabel(): string {
 const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
 
 function isTyping(e: Event): boolean {
-  const t = e.target as HTMLElement | null;
-  if (!t || !t.tagName) return false;
-  return /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
+  return fieldOwnsKey(e.target, (e as KeyboardEvent).key ?? '');
 }
 
 /** Geometry without label placement (fast, for drag previews). */
