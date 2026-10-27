@@ -4,8 +4,24 @@
 //! `invoke('import_file', { name, bytes })` imports in-memory bytes (a single file or a .zip of a project).
 //! Optional `options: { flat?: boolean, addSupplies?: boolean }`.
 //! Resolves `{ doc, report, diags }`; rejects with a Diag[] when the file cannot be read.
+//! `invoke('pick_import_file')` shows the Open dialog and resolves the chosen path (`null` on cancel): a file picked in
+//! the webview has no path, so its sub-sheets and the schematic of a .kicad_pro could not be found.
 
 use serde_json::{json, Value};
+use tauri_plugin_dialog::DialogExt;
+
+#[tauri::command]
+pub async fn pick_import_file<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<Option<String>, String> {
+    let d = app
+        .dialog()
+        .file()
+        .set_title("Import schematic")
+        .add_filter("KiCad / EasyEDA Pro schematic", &["kicad_sch", "kicad_pro", "zip", "epro", "epro2", "eprj"])
+        .add_filter("All files", &["*"]);
+    let Some(fp) = d.blocking_pick_file() else { return Ok(None) };
+    let p = fp.into_path().map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
+    Ok(Some(p.to_string_lossy().into_owned()))
+}
 
 #[tauri::command]
 pub async fn import_file(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, options: Option<Value>) -> Result<Value, Value> {

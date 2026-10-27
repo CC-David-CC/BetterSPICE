@@ -5,6 +5,7 @@ import { openDialog, showToast, logActivity } from '@/state/ui';
 import { openDoc } from '@/shell/adapters';
 import { pickFile } from '@/shell/files';
 import * as C from '@/state/circuit';
+import { isDesktop } from '@/agent/desktop';
 /** File types bs-import reads (same list as IMPORT_ACCEPT in @/import; no LTspice reader exists). */
 const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.epro,.epro2,.eprj,.zip';
 
@@ -29,10 +30,13 @@ export function noSourceHint(d: any) {
 export async function runImport() {
   const key = Object.keys(mod)[0];
   if (!key) { showToast('Import is not in this build yet (KiCad / EasyEDA Pro importer, @/import).'); return; }
-  const f = await pickFile(IMPORT_ACCEPT);
+  const m = (await mod[key]()) as { importFile?: (file: File | { name: string; bytes: number[]; path?: string }) => Promise<any>; pickImportFile?: () => Promise<string | null> };
+  // desktop: picked by path, so sub-sheets next to the file and the schematic of a .kicad_pro are found
+  const path = isDesktop() && m.pickImportFile ? await m.pickImportFile() : undefined;
+  if (path === null) return;
+  const f = path ? { name: path.split(/[\\/]/).pop()!, bytes: [], path } : await pickFile(IMPORT_ACCEPT);
   if (!f) return;
   try {
-    const m = (await mod[key]()) as { importFile?: (file: File) => Promise<any> };
     if (typeof m.importFile !== 'function') throw new Error('@/import has no importFile export');
     const r = await m.importFile(f);
     const d = r?.doc ?? r?.bsc ?? r;

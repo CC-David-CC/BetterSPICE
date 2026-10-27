@@ -66,6 +66,13 @@ function messageOf(e: any, d: any[]): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** Desktop: the native Open dialog for a schematic; resolves its path (null on cancel). A file picked in the webview
+ *  has no path, so the importer could not find its sub-sheets or the schematic next to a .kicad_pro. */
+export async function pickImportFile(): Promise<string | null> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<string | null>('pick_import_file');
+}
+
 export async function importFile(src: File | ImportSource, options: ImportOptions = {}): Promise<ImportResult> {
   const name = (src as any).name || 'schematic';
   const path: string | undefined = (src as any).path;

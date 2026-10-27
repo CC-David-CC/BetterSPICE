@@ -118,7 +118,7 @@ pub fn run() {
             packed::simulate_packed,
             models::simulate_accurate, models::needs_accurate,
             commands::validate,
-            import::import_file,
+            import::import_file, import::pick_import_file,
             report::report,
             report::verification_status,
             commands::list_examples,
