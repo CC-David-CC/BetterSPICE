@@ -250,9 +250,14 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     return { path: C.filePath.peek(), dirty: C.dirty.peek(), doc: C.doc.peek(), selection: C.selection.peek(), view: { zoom: v.zoom, center: [v.cx, v.cy] } };
   },
   async save_circuit(p, author) {
-    const path = await D.saveFile(C.serialize(), p.path || C.filePath.peek(), `${C.doc.peek().name || 'circuit'}.bsc`).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
+    // as File > Save (ED-02, ED-12): only a real location is written without the dialog (an example or a dropped file
+    // carries just its file name, which the desktop side would write into its own working folder), and the save marks
+    // what it wrote, for the tab it was asked in
+    const r = C.root.peek(), tab = C.activeDoc.peek(), cur = C.filePath.peek();
+    const at = p.path || (cur && /^([a-zA-Z]:|[\\/])/.test(cur) ? cur : undefined);
+    const path = await D.saveFile(C.serialize(r), at, `${r.name || 'circuit'}.bsc`).catch((e: any) => { throw new RpcError(E_TOOL, String(e)); });
     if (!path) return { saved: false, reason: 'The user cancelled the Save dialog.' };
-    C.markSaved(path);
+    C.markSaved(path, r, tab);
     presence(author, `Saved ${path}`);
     return { saved: true, path };
   },
