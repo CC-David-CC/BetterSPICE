@@ -1600,7 +1600,8 @@ export class Editor {
     if (isWireId(hit)) {
       const w = parseWireId(hit)!;
       const p = this.snap(sx, sy);
-      const at: Pt = w[0] === w[2] ? [w[0], Math.max(Math.min(w[1], w[3]), Math.min(Math.max(w[1], w[3]), p[1]))] : [Math.max(Math.min(w[0], w[2]), Math.min(Math.max(w[0], w[2]), p[0])), w[1]];
+      // the wire end nearer the click: only connection points carry a net (a point inside a wire reads nothing)
+      const at: Pt = Math.abs(p[0] - w[0]) + Math.abs(p[1] - w[1]) <= Math.abs(p[0] - w[2]) + Math.abs(p[1] - w[3]) ? [w[0], w[1]] : [w[2], w[3]];
       const n = C.topology.peek().netOf.get(pkey(at[0], at[1]));
       const nm = n !== undefined ? C.topology.peek().netNames.get(n) : undefined;
       S.addProbe({ label: `V ${nm || 'N' + n}`, kind: 'v', at });
