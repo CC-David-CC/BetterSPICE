@@ -45,16 +45,17 @@ ${steps([
 ${steps([
   'Press ' + k('A') + ' (AC source, a sine).' + see('A sine source follows the pointer.'),
   'Click the left part of the sheet.' + see('The source <b>V1</b> stays there. Another one follows the pointer, because placing stays on until you stop it.'),
-  'Press ' + k('Esc') + '.' + see('The pointer is free again: you are back to the Select tool.') + ifsee('a source still following the pointer,', 'press ' + k('Esc') + ' once more.'),
-  'Press ' + k('R') + ' (resistor), then ' + k('Ctrl+R') + ' to turn it.' + see('A resistor follows the pointer, lying horizontally.'),
-  'Click to the right of V1, level with its top pin. Press ' + k('Esc') + '.' + see('<b>R1</b> is placed.'),
-  'Press ' + k('C') + ' (capacitor), click to the right of R1 and press ' + k('Esc') + '.' + see('<b>C1</b> stands upright, right of R1.'),
-  'Press ' + k('G') + ' (ground) and click under V1. Click again under C1, then press ' + k('Esc') + '.' + see('The sheet holds V1, R1, C1 and two grounds. Nothing is connected yet.'),
+  'Press ' + k('R') + ' (resistor).' + see('The part following the pointer turns into a resistor: another part\'s key switches the part you are placing.'),
+  'Press ' + k('R') + ' again.' + see('The resistor turns to lie horizontally. While placing, the part\'s own key (or ' + k('Ctrl+R') + ') rotates it.'),
+  'Click to the right of V1, level with its top pin.' + see('<b>R1</b> is placed.'),
+  'Press ' + k('C') + ' (capacitor) and click to the right of R1.' + see('<b>C1</b> stands upright, right of R1.'),
+  'Press ' + k('G') + ' (ground) and click under V1. Click again under C1.',
+  'Press ' + k('Esc') + '.' + see('The pointer is free again: one Esc always leaves a placing tool. The sheet holds V1, R1, C1 and two grounds. Nothing is connected yet.'),
 ])}
 <h3>Wire it</h3>
 ${steps([
-  'Move the pointer onto the top pin of V1.' + see('The pointer becomes a crosshair.'),
-  'Press the mouse button, drag to the left pin of R1 and release.' + see('A wire joins them.') + ifsee('no wire, and a part selected instead,', 'press ' + k('W') + ' for the Wire tool, click the first pin, then click the second.'),
+  'Move the pointer onto the top pin of V1.' + see('The pointer becomes a crosshair and the hint says <i>"Drag to draw a wire"</i>.'),
+  'Press the mouse button, drag to the left pin of R1 and release.' + see('A wire joins them.') + ifsee('a wire end in mid-air,', 'it missed the pin. Drag that end onto the pin, or press ' + k('Ctrl+Z') + ' and drag again.'),
   'Drag from the right pin of R1 to the top pin of C1.',
   'Drag from the bottom pin of V1 to the ground under it, and from the bottom pin of C1 to its ground.' + see('As the loop closes, the wires take colour and dots start to move. The circuit was running all along and now has something to run.'),
 ])}
@@ -86,7 +87,8 @@ ${caution('The timebase is not time per division.', 'In BetterSPICE the timebase
 ${recover([
   ['Grey wires, no dots, a red badge with <code>E_NO_GROUND</code>', 'Place a ground (' + k('G') + ') and wire it to the bottom of V1 and C1.'],
   ['<b>Paused</b> at the top of the canvas', 'Press ' + k('Space') + '.'],
-  ['A trace named like <b>V N@12,4</b>', 'The probe is on an unnamed net. Name the net (' + k('N') + '), then probe the label again.'],
+  ['A trace named after a pin, like <b>V C1 pin 1</b>', 'The probe is on a net with no name. Name the net (' + k('N') + '), then probe the label again.'],
+  ['A message that the net is already probed', 'Probing the same net twice adds nothing. The existing probe is selected and flashes.'],
   ['A blur on the scope', 'The timebase is too fast. Press ' + k('1') + '.'],
   ['A wire that does not connect', 'Wires join only at their ends and at pins. Drag from pin to pin, or press ' + k('W') + ' and click both pins.'],
 ])}
@@ -119,7 +121,7 @@ ${steps([
 ${steps([
   'Press ' + k('Shift+F7') + '.' + see('The <b>Parameter step</b> tab. <b>Parameter</b> is already <code>R1.r</code>, the resistance of R1.'),
   'In <b>Values</b>, type <code>500, 1k, 2k, 4k</code>.',
-  'In <b>Analysis to repeat</b>, choose <b>ac</b>.',
+  'In <b>Analysis to repeat</b>, choose <b>AC sweep</b>.',
   'Click <b>Run parameter step</b>.' + see('Four Bode curves named <code>V OUT · R1.r = 500</code> and so on. Their corners are at about 3.18 kHz, 1.59 kHz, 796 Hz and 398 Hz: double R, half the frequency.'),
 ])}
 <h3>Save</h3>
@@ -225,7 +227,7 @@ ${tbl(['', 'When it runs', 'Use it to'], [
 <p>A ${term('net')} is a set of pins joined by wires, labels or flags. Every pin on a net has the same voltage. Two labels with the same name are one net even with no wire between them. A wire that only crosses another does not connect to it.</p>
 <p>${term('Ground')} (key ${k('G')}) is net <code>0</code>, the 0 V reference. Every voltage BetterSPICE shows is measured from it, so every circuit needs one, and every net needs a DC path to it. A net that only connects through capacitors has nothing to set its voltage (<code>E_FLOATING_NET</code>).</p>
 <h3>Parts, models and where a value comes from</h3>
-<p>A ${term('part')} is what you place: R1, Q3, U2. Its ${term('model')} says how it behaves. A new part simulates with built-in typical values, and the inspector says <b>Draft · typical values</b>. Assigning a model from the library replaces them.</p>
+<p>A ${term('part')} is what you place: R1, Q3, U2. Its ${term('model')} says how it behaves. A new part simulates with built-in typical values, and the inspector says <b>Generic (no vendor model)</b>. Assigning a model from the library replaces them.</p>
 ${tbl(['Value comes from', 'When', 'Example'], [
   ['Built-in typical value', 'A part placed from a key or a tile, with no model.', 'A new NPN has bf = 100.'],
   ['Vendor model card', 'A discrete model (.model D, NPN, NMOS and so on) from the library. The live simulation uses the same equations as ngspice.', 'A 2N3904 takes bf, is and vaf from the vendor file.'],
@@ -292,7 +294,7 @@ ${tbl(['', 'Area', 'What it is for'], [
 ${tbl(['You see', 'It means'], [
   ['<b>Running</b> or <b>Paused</b> at the top of the canvas', 'The live simulation is on, or paused (' + k('Space') + ').'],
   ['A red <b>Halted · <i>code</i></b> pill and a red <b>Halted</b> button', 'The live simulation stopped on an error. Click either to open Diagnostics.'],
-  ['A red or amber number on the status bar\'s Diagnostics badge', 'Errors or warnings. Click it, or press ' + k('Alt+4') + '.'],
+  ['A red or amber number on the status bar\'s Diagnostics badge', 'Errors or warnings. Click it, or press ' + k('Alt+6') + '.'],
   ['<b>Live MNA · WASM</b> in the status bar', 'The fast live engine. <b>Live MNA · JS</b> is the slower fallback a few parts need.'],
   ['<b>ngspice 47 ready</b>', 'Simulate can run vendor models (desktop).'],
   ['A dot on a tab', 'Unsaved changes. They are autosaved for recovery all the same.'],

@@ -23,7 +23,7 @@ ${steps([
 ])}
 <h3>The Import report</h3>
 ${fig('import-report', 'The Import report after a KiCad import.')}
-<p>The report opens after the import. It has a summary sentence, number tiles and sections.</p>
+<p>While the importer runs, a message says <i>"Importing &lt;file&gt;…"</i>, and a second import waits for it. The report opens after the import. It has a summary sentence, number tiles and sections. Rows that name a part are links: a click selects the part, zooms to it and closes the report. Parts that were not recognised have an <b>Assign model…</b> button. ${m('File', 'Import report…')} reopens the report of an imported tab.</p>
 ${tbl(['Item', 'Meaning'], [
   ['Format, Grid in mm', 'The source tool and its grid.'],
   ['Components, Recognised, Not recognised, Skipped', 'How many symbols, how many became simulated devices, how many stayed boxes, and how many have no electrical meaning (logos, mounting holes).'],
@@ -56,7 +56,7 @@ ${fields([
 <p>The file is named after the circuit, for example <code>rc-filter.svg</code> or <code>rc-filter@2x.png</code>. A PNG is at most 16 384 px on a side, and a sheet too large for 4x is exported at the largest scale that fits, with a message. An empty sheet gives <i>"Nothing to export: the sheet is empty."</i></p>
 <h3>Export SPICE netlist</h3>
 ${fig('export-netlist', 'Export SPICE netlist confirms where the file went.')}
-<p>${m('File', 'Export SPICE netlist…')} (${k('Ctrl+Alt+N')}) writes the circuit as an ngspice netlist (<code>.cir</code>), with hierarchical sheets flattened. Parts that are only a symbol are left out and the message counts them. If the export fails, the message gives the first problems with their fixes and the rest go to Diagnostics as <code>E_EXPORT</code>.</p>
+<p>${m('File', 'Export SPICE netlist…')} (${k('Ctrl+Alt+N')}) writes the circuit as an ngspice netlist (<code>.cir</code>), with hierarchical sheets flattened. Parts that are only a symbol are left out and the message counts them; it also names sheets left out because their contents are not loaded. If the export fails, the message gives the first problems with their fixes and the rest go to Diagnostics as <code>E_EXPORT</code>.</p>
 <p>The example <code>basics/rc-charge.bsc</code> exports as:</p>
 ${code(`* RC charge and discharge
 * exported by bs-engine for ngspice
@@ -155,7 +155,7 @@ ${tbl(['Key or gesture', 'What it does'], [
   [k('Shift+Enter') + ' or ' + act('Shift-click'), 'Replaces the circuit in the current tab. There is no unsaved-changes question and the undo history is cleared, so use Enter if in doubt.'],
   [k('Esc'), 'Closes the browser.'],
 ])}
-<p>The Examples menu has one entry per category, and the library search lists matching examples too. The desktop reads the <code>examples</code> folder next to the app, or the folder in <code>BSPICE_EXAMPLES</code>.</p>
+<p>While you search, the browser shows the number of results and each category's match count. The Examples menu has one entry per category, and the library search lists matching examples too. The desktop reads the <code>examples</code> folder next to the app, or the folder in <code>BSPICE_EXAMPLES</code>.</p>
 ${CURATED.map(([group, list]) => `<h3>${group}</h3>${tbl(['Example', 'What it teaches'], list.filter(([f]) => byFile[f]).map(([f, why]) => [`<b>${esc(byFile[f].name)}</b><br><span class="dim small"><code>${esc(f)}</code></span>`, why]), 'ex2')}`).join('')}
 <h3>Every category</h3>
 <p>${cats.map(c => `${esc(c)} <span class="dim">(${EXAMPLES.filter(e => e.category === c).length})</span>`).join(', ')}.</p>

@@ -72,6 +72,7 @@ ${fig('scope', 'The Scope tab: two voltage probes, each with its live value in t
 <h3>The scope</h3>
 ${bullets([
   'The scope keeps the most recent 6 seconds of real time. At a timebase of 10 ms/s that is 60 ms of circuit time. The axis shows the time since the run started: it starts at 0 when you press Restart, and the right end shows the time of the newest sample in brighter text.',
+  'Traces of different units on one scope, such as a voltage and a current, get a pane each, with a shared time axis, so both stay readable.',
   'The header of each scope shows its name, a chip per trace with its colour and latest value, and buttons for the probe tool, pop out and remove.',
   'Click a trace chip to hide or show it. Drag a chip onto another scope to move the trace there.',
   'Hold the pointer over the plot to read every trace at that instant. Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
@@ -121,7 +122,7 @@ ${tbl(['Section', 'Entry', 'What it does'], [
   ['', 'Show stats', 'A table per trace with Max, Min, Avg, RMS, P-P, Freq and Duty over the visible window.'],
   ['', 'Cursors', 'Cursor lines A and B with a readout.'],
   ['', 'Hold picture', 'Freezes the picture while the simulation keeps running.'],
-  ['', 'Export CSV', 'Saves the visible data as <code>scopeN.csv</code>: a time column and one column per trace with its unit.'],
+  ['', 'Export CSV', 'Saves the rows in the visible window as <code>scopeN.csv</code>: a time column in run time (the time on the axis) and one column per trace with its unit.'],
 ])}
 ${fig('scope-stats', 'Show stats: maximum, minimum, average, RMS, peak to peak, frequency and duty cycle for each trace.')}
 <p>Average and RMS are weighted by time. Frequency and duty cycle are measured at the middle level with hysteresis, and show a dash when the signal has no real swing.</p>
@@ -133,10 +134,10 @@ ${fig('bode-dock', 'The Bode tab in the dock.')}
 <p>The Bode tab shows the last AC sweep: magnitude in dB and phase in degrees against a logarithmic frequency axis, for the probes. Before any AC sweep it says <i>"No AC result yet. Set up an AC sweep (F7) to see gain and phase here."</i> Zoom and cursors work as in the scope.</p>
 <h3>FFT tab</h3>
 ${fig('fft-dock', 'The FFT tab: the spectrum of a Wien-bridge oscillator.')}
-<p>The FFT tab shows the live spectrum of one scope trace, the one chosen with <b>FFT</b> in the scope menu or the first trace. It uses a Hann window and 4096 points, recomputes up to ten times a second and averages the power over time (30 % new, 70 % old) so the picture is steady. For the spectrum of an accurate transient, use the FFT analysis (${ref('analyses#FFT')}).</p>
+<p>The FFT tab shows the spectrum of one scope trace, the one chosen with <b>FFT</b> in the scope menu or the first trace. It uses a Hann window and 4096 points, recomputes up to ten times a second and averages the power over time (30 % new, 70 % old) so the picture is steady. For the spectrum of an accurate transient, use the FFT analysis (${ref('analyses#FFT')}).</p>
 <h3>Logic analyzer</h3>
 ${fig('logic', 'A binary counter driving LEDs, with the Logic tab open.')}
-<p>${k('Alt+6')} opens the Logic tab, a digital waveform viewer that shares its time axis with the first scope (with linked scopes, with the shared window).</p>
+<p>${k('Alt+4')} opens the Logic tab, a digital waveform viewer that shares its time axis with the first scope (with linked scopes, with the shared window).</p>
 ${tbl(['Group', 'What appears'], [
   ['DEVICE OUTPUTS', 'The digital outputs of logic gates, flip-flops, counters and control blocks, named like <code>U3.q0</code>, and buses like <code>U2.d</code>.'],
   ['PROBED NETS', 'Nets you added with <b>Add to logic analyzer…</b> from a wire\'s right-click menu, labelled <code>D net</code>, read as high or low at the threshold you chose.'],
@@ -151,11 +152,11 @@ ${tbl(['Control', 'What it does'], [
   ['Mouse', 'Click sets cursor A, Shift-click cursor B (Δt and 1/Δt top right), wheel zooms, drag pans.'],
 ])}
 <p>Buses are drawn as segments with their value, single bits as high and low lines, and unknown states as a red band. Each signal keeps its last 8192 edges.</p>
-${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+6') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
+${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+4') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
 <h3>Console</h3>
 <p>The Console tab shows the lines that programmable control blocks print with <code>log()</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines. ${ref('ctrl')} describes the scripting.</p>
 <h3>Activity</h3>
-<p>The Activity tab (${k('Alt+5')}) lists every edit and run, by you or by an AI agent: the time, the author (<b>you</b>, or the agent's name in violet), what happened and the parts. It includes undo and redo, opening, importing and exporting, runs such as <i>"Ran transient in 42 ms"</i>, reloads from disk and take-overs. Click a row to highlight its parts and zoom to them. It keeps the last 2000 entries. ${m('Tools', 'Clear activity log')} (${k('Ctrl+Alt+L')}) empties it.</p>
+<p>The Activity tab (${k('Alt+7')}) lists every edit and run, by you or by an AI agent: the time, the author (<b>you</b>, or the agent's name in violet), what happened and the parts. It includes undo and redo, opening, importing and exporting, runs such as <i>"Ran transient in 42 ms"</i>, reloads from disk and take-overs. Click a row to highlight its parts and zoom to them. It keeps the last 2000 entries. ${m('Tools', 'Clear activity log')} (${k('Ctrl+Alt+L')}) empties it.</p>
 
 `;
 
@@ -226,14 +227,16 @@ ${tbl(['', 'Live simulation', 'Simulate'], [
 
 // ------------------------------------------------------------------ analyses
 const analyses = () => `
-<p>The Analysis menu runs the classic SPICE analyses. ${k('F6')} opens <b>Simulation setup</b>, with one tab per analysis, an explanation beside every field, and a Run button. The setup is remembered per circuit tab and saved in the circuit file.</p>
+<p>The Analysis menu runs the classic SPICE analyses. ${k('F6')} opens <b>Simulation setup</b>, with one tab per analysis, an explanation beside every field, and a Run button. The setup is saved in the circuit file.</p>
 <h3>The setup dialog</h3>
 ${bullets([
   'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT.',
   'Number fields check what you type as you type. Text that is not a number turns red with <i>"Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg."</i> and disables Run.',
-  'Enter anywhere runs. <b>Reset tab</b> restores that tab\'s defaults. <b>Close</b> keeps your changes without running.',
+  'The dialog puts the focus in its first field and keeps ' + k('Tab') + ' inside. ' + k('Enter') + ' anywhere runs, also from a number field. <b>Reset tab</b> restores that tab\'s defaults. <b>Close</b> (or ' + k('Esc') + ') keeps your changes without running.',
   '<b>Run</b> closes the dialog, runs, and switches the Schematic view to the Analysis view.',
   'A new circuit fills the setup from its own parts: the AC and DC sources are real sources of the circuit, the step parameter is its first resistor, the FFT signal its first probe.',
+  'Source, output node, parameter and probe fields list what the circuit has to choose from, and say when a name you typed is not in it. A current source\'s DC sweep is in amperes.',
+  'The settings of every tab are saved in the circuit file, as an undoable edit that marks the circuit changed, and a circuit reopens on the analysis it showed last.',
 ])}
 ${tbl(['Analysis', 'Key', 'Result'], [
   ['Transient', k('Shift+F5') + ', or ' + k('F5') + ' to run it directly', 'Signals against time'],
@@ -248,10 +251,10 @@ ${fig('setup-tran', 'Setup, Transient tab.')}
 <p><i>Runs the circuit through time, like a scope capture: voltages and currents from t = 0 to the stop time.</i></p>
 ${fields([
   ['Stop time', 'seconds, above 0', '200m', 'How long the simulated capture is. Also the <b>Simulate for</b> field in the toolbar.'],
-  ['Start saving at', 'seconds, 0 or more', '0', 'Results before this time are computed but not kept, to skip the start-up.'],
+  ['Start saving at', 'seconds, 0 or more', '0', 'Results before this time are computed but not kept, to skip the start-up. It must be earlier than the stop time: otherwise the field says <i>"Must be earlier than the stop time…"</i> and Run is greyed.'],
   ['Maximum timestep', 'seconds, above 0', '1u', 'The solver never takes a longer step. Smaller is more precise and slower. Also the <b>max step</b> field in the toolbar.'],
-  ['Integration method', 'trap, gear, be', 'trap', 'Trapezoidal keeps the most detail. Gear damps ringing in stiff circuits. Backward Euler is the most robust. Used by ngspice runs. The BetterSPICE engine uses trapezoidal with backward-Euler restarts and says so under the plot.'],
-  ['Start from initial conditions', 'no, yes', 'no', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The BetterSPICE engine starts from <code>ic</code> values when the circuit sets them. A circuit can set this, the method and ngspice options itself (' + ref('accurate#Settings saved in the circuit') + ').'],
+  ['Integration method', 'Trapezoidal (accurate), Gear (damps ringing), Backward Euler (most robust)', 'Trapezoidal', 'Trapezoidal keeps the most detail. Gear damps ringing in stiff circuits. Backward Euler is the most robust. Used by ngspice runs. The BetterSPICE engine uses trapezoidal with backward-Euler restarts and says so under the plot.'],
+  ['Start from initial conditions', 'No: start from the operating point, Yes: start from the ic values', 'No', 'Yes skips the DC operating point and starts capacitors and inductors at their <code>ic</code> values. Used by ngspice runs. The BetterSPICE engine starts from <code>ic</code> values when the circuit sets them. A circuit can set this, the method and ngspice options itself (' + ref('accurate#Settings saved in the circuit') + ').'],
 ])}
 ${example('A buck converter start-up', ['Open <b>Switching converters</b>, a synchronous buck.', 'Press ' + k('Shift+F5') + '. Set Stop time <code>2m</code> and Maximum timestep <code>50n</code>. Press Enter.'], 'The output rises to its set voltage with the soft start, and the inductor current shows the ripple. Zoom into the end to read the steady ripple.')}
 <h3>AC sweep</h3>
@@ -264,7 +267,7 @@ ${fields([
   ['Points per decade', 'number, at least 1', '50', 'Frequencies per decade.'],
   ['Output node', 'a net name, optional', 'empty', 'Also plot this net, written <code>VOUT</code> or <code>V(VOUT)</code>. Probes are always plotted.'],
 ])}
-<p>The result is a Bode plot: magnitude in dB and phase in degrees. The margins strip above it shows, for the output trace, the <b>-3 dB</b> frequencies (up to two), the <b>Gain crossover</b>, the <b>Phase margin</b> (amber below 45°), the <b>Phase crossover</b> and the <b>Gain margin</b> (amber below 6 dB).</p>
+<p>The result is a Bode plot: magnitude in dB and phase in degrees. The phase is unwrapped, so it runs on past −180° without jumping by 360°, in the plot and in <code>bode.csv</code>. The margins strip above it shows, for the output trace, the <b>-3 dB</b> frequencies (up to two), the <b>Gain crossover</b>, the <b>Phase margin</b> (amber below 45°), the <b>Phase crossover</b> and the <b>Gain margin</b> (amber below 6 dB).</p>
 ${fig('analysis-ac', 'AC sweep of the active high-pass filter: gain and phase.')}
 <h3>DC sweep</h3>
 ${fig('setup-dc', 'Setup, DC sweep tab.')}
@@ -280,8 +283,8 @@ ${example('A diode curve', ['Place a DC source, a 100 Ω resistor and a diode in
 ${fig('setup-op', 'Setup, Operating point tab.')}
 <p><i>Solves the DC steady state once.</i> ${k('F9')} runs it at once without the dialog.</p>
 ${fields([
-  ['Gmin stepping', 'auto, off', 'auto', 'If the first attempt fails, adds tiny conductances to ground and removes them step by step.'],
-  ['Source stepping', 'auto, off', 'auto', 'If gmin stepping fails too, ramps the sources up from zero.'],
+  ['Gmin stepping', 'Automatic, Off', 'Automatic', 'If the first attempt fails, adds tiny conductances to ground and removes them step by step.'],
+  ['Source stepping', 'Automatic, Off', 'Automatic', 'If gmin stepping fails too, ramps the sources up from zero.'],
 ])}
 <p>Off only applies to ngspice runs. The BetterSPICE engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for runs in the BetterSPICE engine, <code>P(part)</code>. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. Export CSV writes Quantity, Value and Unit.</p>
 ${fig('analysis-op', 'Operating point table.')}
@@ -291,7 +294,7 @@ ${fig('setup-step', 'Setup, Parameter step tab.')}
 ${fields([
   ['Parameter', '<code>part.key</code>', 'the first resistor, <code>R1.r</code>', 'The value to step, written as the designator, a point and the parameter key: <code>R1.r</code>, <code>C1.c</code>, <code>V1.v</code>. The keys are in the parameter tables of the device chapters, from ' + ref('dev-passive') + ' on.'],
   ['Values', 'a comma list, at most 12', '100, 220, 470, 1k, 2.2k', 'The values to run. For parameters other than resistance the default is half, the same and double the present value.'],
-  ['Analysis to repeat', 'tran, ac, dc', 'tran', 'Which analysis, with the setup of its own tab.'],
+  ['Analysis to repeat', 'Transient, AC sweep, DC sweep', 'Transient', 'Which analysis, with the setup of its own tab.'],
   ['Probe to plot', 'a probe label, optional', 'every probe', 'Only this probe, for example <code>V out</code>.'],
 ])}
 <p>Each curve is named like <code>V out · R1.r = 470</code>. The Analysis bar shows the progress as a percentage. In the browser the values run in parallel, one per processor core. Errors name the problem, for example <i>"X has no value "key", its values: …"</i>.</p>
@@ -301,12 +304,12 @@ ${fig('setup-fft', 'Setup, FFT tab.')}
 <p><i>Turns a transient result into a spectrum.</i> The FFT first runs a transient with the Transient tab's stop time and maximum timestep, then analyses one probe.</p>
 ${fields([
   ['Signal', 'a probe label', 'the first probe', 'Whose waveform is analysed.'],
-  ['Window', 'hann, blackman, rect', 'hann', 'The taper against leakage. Rect keeps exact amplitudes for signals that are periodic in the window.'],
+  ['Window', 'Hann, Blackman, Rectangular (none)', 'Hann', 'The taper against leakage. Amplitudes are corrected for the window: a 1 V sine reads 0 dBV with every window. Rect keeps exact amplitudes for signals that are periodic in the window.'],
   ['Points', '4096, 16384, 65536, 262144', '65536', 'Samples taken from the waveform.'],
-  ['Use data from', 'seconds', '100m', 'Skips the start-up. At most the first half of the run is skipped. With fewer than 16 samples left the run asks for a longer stop time.'],
+  ['Use data from', 'seconds', 'half the transient', 'Skips the start-up. The field warns when it is past the end of the run. At most the first half of the run is skipped. With fewer than 16 samples left the run asks for a longer stop time.'],
 ])}
 ${fig('analysis-fft', 'FFT of a Wien-bridge oscillator.')}
-${example('Distortion of an amplifier', ['Open a transistor amplifier example and probe its output.', 'Set the Transient stop time to <code>50m</code>, then press ' + k('Shift+F8') + '. Window <b>blackman</b>, Use data from <code>10m</code>.'], 'The fundamental stands out with its harmonics below it. Their height in dB below the fundamental is the distortion.')}
+${example('Distortion of an amplifier', ['Open a transistor amplifier example and probe its output.', 'Set the Transient stop time to <code>50m</code>, then press ' + k('Shift+F8') + '. Window <b>Blackman</b>, Use data from <code>10m</code>.'], 'The fundamental stands out with its harmonics below it. Their height in dB below the fundamental is the distortion.')}
 `;
 
 // ------------------------------------------------------------------ the Analysis view

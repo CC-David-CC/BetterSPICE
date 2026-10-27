@@ -1,7 +1,7 @@
 // Part I: getting started (what it is, install, a first circuit, the window, menus and the palette)
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { root, meta, fig, pair, tbl, k, note, caution, steps, bullets, example, fields, ref, term, callout, esc, m } from '../lib.mjs';
+import { root, meta, fig, pair, tbl, k, act, note, caution, steps, bullets, example, fields, ref, term, callout, esc, m } from '../lib.mjs';
 
 const CATALOG = JSON.parse(readFileSync(path.join(root, 'ui', 'public', 'catalog', 'categories.json'), 'utf8'));
 export const EXAMPLES = JSON.parse(readFileSync(path.join(root, 'examples', 'index.json'), 'utf8'));
@@ -84,7 +84,8 @@ ${tbl(['Group', 'Controls'], [
   ['.ac', 'Shows the AC range, for example <code>1 Hz–1 MHz</code>. Click to open the AC setup.'],
   ['.step', 'Shows the stepped parameter and the number of values, for example <code>R1.r ×5</code>. Click to open the step setup.'],
 ])}
-<p>Number fields in the toolbar show the value with its unit, such as <code>200 ms</code>. Click to edit, type <code>200m</code>, <code>0.2</code> or <code>1u</code>, and press Enter. Esc cancels. Text that is not a number turns the field red and a message says what was kept, for example <i>"Simulate for: "abc" is not a value (try 4.7k, 100n, 2.2u), kept 200 ms."</i></p>
+<p>When the window is narrow, the groups that matter least fold into a <b>More tools</b> menu, and they come back as soon as there is room. Select, Wire and Probe never fold, and Undo and Redo fold last. Below 1500 px the timebase and dot sliders get shorter.</p>
+<p>Number fields in the toolbar show the value with its unit, such as <code>200 ms</code>. Click a field to select its value, type <code>200m</code>, <code>0.2</code> or <code>1u</code>, and press Enter. A second click places the caret. Esc cancels. Text that is not a number turns the field red and a message says what was kept, for example <i>"Simulate for: "abc" is not a value (try 4.7k, 100n, 2.2u), kept 200 ms."</i></p>
 <h3>The status bar in detail</h3>
 ${fig('statusbar', 'The status bar.')}
 ${tbl(['Item', 'Shows'], [
@@ -94,13 +95,18 @@ ${tbl(['Item', 'Shows'], [
   ['Cost', 'Microseconds of computer time per simulated step.'],
   ['Nodes', 'The number of nets in the circuit.'],
   ['Render', 'Frames per second while running, a dash when paused.'],
-  ['Diagnostics', 'A red badge with the number of errors, an amber badge with the warnings, or <b>none</b>. Click it to open Diagnostics (' + k('Alt+4') + ').'],
+  ['Diagnostics', 'A red badge with the number of errors, an amber badge with the warnings, <b>none</b>, or <b>idle</b> on an empty sheet. Click it to open Diagnostics (' + k('Alt+6') + ').'],
   ['Hint', 'What the active tool does, for example <i>"Wire: click to start, click to bend or end · double-click ends · Esc stops"</i>. With no tool active: <i>"Space run · . step · R C L D place · Ctrl K everything · E examples"</i>.'],
 ])}
 <h3>Canvas pills and overlays</h3>
 <p>The top of the canvas shows <b>Running</b> or <b>Paused</b>, or a red <b>Halted · <i>code</i></b> pill that opens Diagnostics. Next to it a pill names the engine that draws the colours: <b>Live engine</b>. Its full text also lists the methods it uses (MNA, Newton iteration, companion models), which ${ref('live#How the live engine works')} explains. An AI agent at work adds the presence bar (${ref('agents')}). Inside a hierarchical sheet a breadcrumb sits at the top left (${ref('sheets')}). The <b>Overview</b> button at the bottom right opens the minimap (${ref('drawing#Moving around')}).</p>
 <h3>Tabs</h3>
-<p>Every open circuit has a tab above the canvas once two or more are open. The tab shows the file name, with a dot when there are unsaved changes, and the full path as its tooltip. Click to switch. The <b>×</b> on a tab with unsaved changes first turns into <b>Discard changes?</b> for four seconds. Press it again to close without saving. New, Open, Import, opening an example while you have work open, crash recovery and files opened from Explorer all open new tabs.</p>
+<p>Every open circuit has a tab above the canvas. The tab shows the file name, with a dot when there are unsaved changes, and the full path as its tooltip. A circuit that was never saved reads <b>untitled · not saved</b>. The window title follows the active tab: <i>name</i> • — BetterSPICE, where the dot marks unsaved changes.</p>
+${tbl(['To', 'Do this'], [
+  ['Switch tab', act('Click') + ' it, or ' + k('Ctrl+Tab') + ' and ' + k('Ctrl+Shift+Tab') + '.'],
+  ['Close a tab', act('Click') + ' its <b>×</b>, ' + act('middle-click') + ' it, or press ' + k('Ctrl+W') + '. A tab with unsaved changes asks <b>Save</b>, <b>Don\'t save</b> or <b>Cancel</b> in place.'],
+  ['Open a new tab', 'New, Open, Import, opening an example while you have work open, crash recovery, files opened from Explorer and files dropped on the window all open new tabs.'],
+])}
 <h3>Views</h3>
 ${tbl(['View', 'Key', 'Shows'], [
   ['Schematic', k('Ctrl+1'), 'The canvas and the dock.'],
@@ -108,14 +114,17 @@ ${tbl(['View', 'Key', 'Shows'], [
   ['Split', k('Ctrl+3'), 'The schematic on top and the Analysis view below. Click a net or a part in the schematic to add its trace. Simulate (F5) switches to Split.'],
 ])}
 <h3>Resizing panes</h3>
-<p>Every pane edge can be dragged: the library width, the inspector width (260 px to 45 % of the window), the Measurements height, the dock height and the split height. Double-click an edge to put that one back. With an edge focused, the arrow keys move it by 16 px, with Shift by 64 px. The sizes are remembered. ${m('View', 'Reset pane sizes')} puts every pane back.</p>
+<p>${m('View', 'Hide library')} (${k('Ctrl+B')}), ${m('View', 'Hide inspector and measurements')} (${k('Ctrl+Shift+B')}) and ${m('View', 'Hide dock')} (${k('Ctrl+J')}) give the canvas more room. They are remembered.</p>
+<p>Every pane edge can be dragged: the library width, the inspector width (260 px to 45 % of the window), the Measurements height, the dock height and the split height. Double-click an edge to put that one back. With an edge focused, the arrow keys move it by 16 px, with Shift by 64 px. The sizes are remembered, and sizes saved on a larger monitor are fitted to the window. ${m('View', 'Reset pane sizes')} puts every pane back.</p>
 <h3>Themes and colours</h3>
 ${pair('window', 'The dark theme (default).', 'window-light', 'The light theme, for printing and bright rooms.')}
 ${tbl(['Setting', 'Key', 'What changes'], [
   ['Light theme', k('Ctrl+Shift+L'), 'The whole interface switches to a light background. The layout stays the same.'],
   ['Voltage colours', k('Ctrl+Shift+K'), 'Default: positive wires green, negative red, zero grey, current dots yellow. Design colours: positive orange, negative blue, zero grey, dots white. The colour saturates at the circuit\'s voltage range, 10 V by default.'],
 ])}
-<p>The theme, the voltage colours, the pane sizes and the current dot speed are remembered for the next start. There is no separate settings dialog.</p>
+<p>The theme, the voltage colours, the pane sizes, hidden panes, the current dot speed, the view mode, the dock tab, the library filter chips, the open library families and its scroll position are remembered for the next start. There is no separate settings dialog. Open, Save and Export dialogs start in the open file's folder, or the last folder you used.</p>
+<h3>Messages</h3>
+<p>Short messages (toasts) appear at the top right of the canvas, up to three at a time. A coloured rule marks the kind: red for a failure. Some carry one button, such as <b>Undo</b> after Clear activity log, or <b>Place now</b> after a part is saved to My parts. Click a message to close it; it stays while the pointer is over it. Every message is also listed in Activity as a <b>notice</b>, so you can read it again later.</p>
 <h3>Pop-out windows</h3>
 <p>The whole dock, any scope, all scopes together and the Analysis view can each move into their own window, which you can put on a second monitor. They show the same live data, with no copying. Close the window or press <b>Dock back</b> to return it. Keys pressed in a pop-out, such as Space, reach the main window. Pop-outs close when the app closes.</p>
 <h3>Autosave and recovery</h3>
@@ -125,59 +134,86 @@ ${caution("Don't save cannot be undone.", "<b>Don't save</b> discards your unsav
 `;
 
 // ------------------------------------------------------------------ 05
-const MENUS = {
-  File: [['New circuit', 'Ctrl+N', 'Opens an empty circuit in a new tab.'], ['Open…', 'Ctrl+O', 'Opens a <code>.bsc</code> (or <code>.json</code>) circuit. A file that is already open is brought to the front.'],
-    ['Save', 'Ctrl+S', 'Saves to the circuit\'s file. The first save asks for a name. The browser downloads <code>name.bsc</code>.'], ['Save as…', 'Ctrl+Shift+S', 'Saves under a new name or in another folder.'],
-    ['Generate report…', 'Ctrl+Shift+G', 'Builds one HTML file with the schematic, parts, results and diagnostics (' + ref('export#Generate report') + ').'],
-    ['Import KiCad / EasyEDA Pro…', 'Ctrl+I', 'Reads a schematic from another tool into a new tab (' + ref('import') + ').'], ['Export SPICE netlist…', 'Ctrl+Alt+N', 'Writes the circuit as an ngspice netlist (<code>.cir</code>).'],
-    ['Export image (SVG / PNG)…', 'Ctrl+Shift+P', 'Saves a picture of the schematic.'], ['Recent: <i>file</i>', '', 'Desktop only. The last 8 circuits.'], ['Clear recent files', '', 'Desktop only. Empties the recent list.']],
-  Edit: [['Undo', 'Ctrl+Z', 'Reverses the last edit. 300 steps per tab.'], ['Redo', 'Ctrl+Y / Ctrl+Shift+Z', 'Repeats an undone edit.'], ['Cut', 'Ctrl+X', 'Copies the selection and deletes it.'],
-    ['Copy', 'Ctrl+C', 'Copies the selection, also to the system clipboard as text.'], ['Paste', 'Ctrl+V', 'Pastes at the mouse with new designators.'], ['Delete', 'Del / Backspace', 'Deletes the selection.'],
-    ['Duplicate', 'Ctrl+D', 'Copies and pastes the selection two grid steps away.'], ['Select all', 'Ctrl+A', 'Selects everything on the sheet.'], ['Rotate', 'Ctrl+R', 'Rotates the selection 90° clockwise. With Shift, counter-clockwise.'],
-    ['Mirror', 'Ctrl+E', 'Mirrors the selection left to right.'], ['Create subcircuit from selection', 'Ctrl+G', 'Turns the selection into a hierarchical sheet (' + ref('sheets') + ').'],
-    ['Assign model…', 'Ctrl+M', 'Opens the model dialog for the selected part.'], ['Quick model from datasheet…', 'Ctrl+Shift+M', 'Fits a model to datasheet numbers.']],
-  View: [['Schematic view / Analysis view / Split view', 'Ctrl+1 / Ctrl+2 / Ctrl+3', 'Chooses what the main area shows.'], ['Zoom in / Zoom out', 'Ctrl+= / Ctrl+-', 'Zooms at the centre.'], ['Fit', 'F', 'Fits the whole circuit in the window.'],
-    ['Current dots faster / slower', '] / [', 'Dot speed x1.5 or /1.5.'], ['Fit current dots to selection', 'Shift+]', 'Sets the dot speed from the selected part\'s current.'], ['Reset current dot speed', '', 'Back to 1x.'],
-    ['Reset pane sizes', '', 'Every pane back to its default size.'], ['Scope / Bode / FFT', 'Alt+1 / Alt+2 / Alt+3', 'Opens that dock tab.'], ['Logic', 'Alt+6', 'Opens the logic analyzer.'], ['Diagnostics', 'Alt+4', 'Opens the Diagnostics tab.'],
-    ['Activity', 'Alt+5', 'Opens the Activity log.'], ['Follow AI', 'Ctrl+Shift+F', 'Your view follows an AI agent while it works.'], ['Light theme', 'Ctrl+Shift+L', 'Light or dark interface.'],
-    ['Voltage colours', 'Ctrl+Shift+K', 'Default or design colour scale for wires.'], ['Command palette', 'Ctrl+K', 'Search and run any command.'], ['Menu bar', 'F10', 'Opens the File menu for keyboard use.']],
-  Place: [['Select tool', 'Esc', 'Back to selecting and moving.'], ['Wire / Bus / Bus entry', 'W / Shift+W / Shift+E', 'Draw connections.'], ['Net label / Global label / Sheet port', 'N / Shift+N / Alt+P', 'Name nets.'],
-    ['Power flag / Ground', 'Shift+G / G', 'Supply flags and the 0 V reference.'], ['Probe', 'P', 'Probe a voltage or a current.'], ['Text / Line / Rectangle / Circle', 'T / Shift+L / Shift+R / Alt+C', 'Drawing with no electrical meaning.'],
-    ['Resistor, Capacitor, Inductor', 'R, C, L', ''], ['Diode, LED', 'D, Shift+D', ''], ['NPN, PNP transistor', 'Q, Shift+Q', ''], ['N-channel, P-channel MOSFET', 'M, Shift+M', ''], ['JFET', 'J', ''], ['Op-amp', 'U', ''],
-    ['Subcircuit / IC', 'X', 'A generic IC box for a vendor model.'], ['Power block', 'B', 'LDO, buck, boost and more. Also opens the Power family in the library.'], ['Relay, Switch', 'K, S', ''],
-    ['DC voltage source, AC (sine) source, Pulse source, Current source', 'V, A, Alt+A, I', ''], ['Transmission line', '', 'Submenu: ideal line, PCB microstrip, stripline, coplanar waveguide, wire over ground, wire pair, coax, twisted pair, plain wire, and the differential pairs.']],
-  Simulate: [['Run', 'Space', 'Runs or pauses the live simulation.'], ['Step', '.', 'Advances the paused simulation by one timestep.'], ['Reset', 'Ctrl+Shift+Backspace', 'Restarts the live simulation at t = 0.'],
-    ['Speed 1/1000, 1/100, 1/10, 1×', '1, 2, 3, 4', 'Sets the timebase to 1 ms, 10 ms, 100 ms or 1 s of simulated time per real second.'], ['Simulate (transient, accurate)', 'F5', 'Runs the accurate transient. Switches Schematic to Split.'],
-    ['Simulation setup…', 'F6', 'Opens the setup with a tab for every analysis.']],
-  Analysis: [['Transient…', 'Shift+F5', 'Setup on the Transient tab.'], ['AC sweep (.ac)…', 'F7', 'Setup on the AC tab.'], ['DC sweep…', 'F8', 'Setup on the DC tab.'], ['Operating point', 'F9', 'Runs at once and shows the table.'],
-    ['Parameter step (.step)…', 'Shift+F7', 'Setup on the Step tab.'], ['FFT…', 'Shift+F8', 'Setup on the FFT tab.'], ['Show waveform viewer', 'Ctrl+Shift+W', 'Switches to the Analysis view.'], ['Run last analysis again', 'Ctrl+F5', 'Repeats the last analysis with its setup.']],
-  Tools: [['Part Wizard…', 'Ctrl+Shift+N', 'Builds a part file from a datasheet (' + ref('wizard') + ').'], ['Symbol editor…', 'Ctrl+Alt+B', 'Draws a schematic symbol (' + ref('symbols') + ').'], ['My parts (library)', 'Ctrl+Alt+M', 'Opens My parts at the top of the library.'],
-    ['Search models and parts', '/', 'Jumps to the library search box.'], ['Simulate an AI agent session (demo)', 'Ctrl+Alt+I', 'Plays a short scripted agent session to show the presence bar and Activity. It edits parts named RL and C1 if the circuit has them.'],
-    ['Clear activity log', 'Ctrl+Alt+L', 'Empties the Activity tab.']],
-  Examples: [['Browse examples…', 'E', 'Opens the example browser.'], ['<i>Category</i> (N)', '', 'One entry per category. Opens the browser on that category.']],
-  Help: [['Keyboard shortcuts', '?', 'Every shortcut, grouped by menu.'], ['About BetterSPICE', 'Ctrl+Alt+H', 'Version, engines, ngspice, WebView2, the settings folder.']],
+// The menu tables are generated from the app's command registry (meta.commands, written by capture.mjs from
+// window.__bs.commands()), so a renamed or new command shows up here by itself. DESC adds what each one does.
+const fixText = s => String(s ?? '').replace(/â€¦/g, '…').replace(/Â·/g, '·').replace(/Ã—/g, '×').replace(/â€“/g, '–').replace(/â†’/g, '→');
+const DESC = {
+  'file.new': 'Opens an empty circuit in a new tab.', 'file.open': 'Opens a <code>.bsc</code> (or <code>.json</code>) circuit in a new tab. A file that is already open is brought to the front.',
+  'file.save': 'Saves to the circuit\'s file. A circuit with no file of its own (new, an example, an import) asks for a name first.', 'file.saveAs': 'Saves under a new name or in another folder. The browser asks for the name, then downloads.',
+  'file.close': 'Closes the tab. With unsaved changes it asks <b>Save</b>, <b>Don\'t save</b> or <b>Cancel</b> first.',
+  'file.report': 'Builds one HTML file with the schematic, parts, results and diagnostics (' + ref('export#Generate report') + ').',
+  'file.import': 'Reads a schematic from another tool into a new tab (' + ref('import') + ').', 'file.importReport': 'Reopens the Import report of an imported tab. Greyed for other tabs.',
+  'file.exportNetlist': 'Writes the circuit as an ngspice netlist (<code>.cir</code>).', 'file.exportPng': 'Saves or copies a picture of the schematic.',
+  'edit.undo': 'Reverses the last edit. 300 steps per tab.', 'edit.redo': 'Repeats an undone edit.', 'edit.cut': 'Copies the selection and deletes it.',
+  'edit.copy': 'Copies the selection, also to the system clipboard as text.', 'edit.paste': 'Pastes at the pointer with new designators.', 'edit.delete': 'Deletes the selection.',
+  'edit.duplicate': 'Copies and pastes the selection two grid steps away.', 'edit.selectAll': 'Selects everything on the sheet.', 'edit.rotate': 'Rotates the selection 90° clockwise. With Shift, counter-clockwise. Also rotates the part being placed.',
+  'edit.mirror': 'Mirrors the selection left to right. Also mirrors the part being placed.', 'edit.subcircuit': 'Turns the selection into a hierarchical sheet (' + ref('sheets') + ').',
+  'part.assignModel': 'Opens the model dialog for the selected part.', 'part.quickModel': 'Fits a model to datasheet numbers.',
+  'tab.next': 'The next tab.', 'tab.prev': 'The previous tab.', 'view.schematic': 'The canvas and the dock.', 'view.analysis': 'Only the Analysis view.', 'view.split': 'The schematic on top, the Analysis view below.',
+  'view.zoomIn': 'Zooms at the centre.', 'view.zoomOut': 'Zooms at the centre.', 'view.fit': 'Fits the whole circuit in the window, at most 1.3× so a small circuit is not blown up.',
+  'view.currentFaster': 'Dot speed ×1.5.', 'view.currentSlower': 'Dot speed ÷1.5.', 'view.currentFit': 'Sets the dot speed from the selected part\'s current.', 'view.currentReset': 'Back to 1×.',
+  'view.hideLibrary': 'Hides or shows the library pane. Remembered.', 'view.hideInspector': 'Hides or shows the inspector and Measurements. Remembered.', 'view.hideDock': 'Hides or shows the dock. Remembered.',
+  'view.resetLayout': 'Every pane back to its default size.', 'view.scope': 'Opens that dock tab.', 'view.bode': 'Opens that dock tab.', 'view.fft': 'Opens that dock tab.', 'view.logic': 'Opens the logic analyzer.',
+  'view.console': 'Opens the Console tab.', 'view.diagnostics': 'Opens the Diagnostics tab.', 'view.activity': 'Opens the Activity log.', 'view.followAI': 'Your view follows an AI agent while it works.',
+  'view.theme': 'Light or dark interface.', 'view.vcolor': 'Default or design colour scale for wires.', palette: 'Search and run any command.', 'view.menuBar': 'Opens the File menu for keyboard use.',
+  'scope.addSelection': 'Probes the selected parts.', 'scope.new': 'Adds a scope pane.', 'scope.cursors': 'Cursor lines A and B on the scopes.', 'scope.link': 'Zoom and pan every scope together.', 'scope.fit': 'Every scope back to the full window.',
+  'tool.select': 'Back to selecting and moving.', 'tool.wire': 'Draw wires.', 'tool.bus': 'Draw a bus.', 'tool.busEntry': 'Join a wire to a bus.', 'tool.label': 'Name a net.', 'tool.global': 'Name a net on every sheet.', 'tool.port': 'A connection out of a hierarchical sheet.',
+  'tool.power': 'A named supply symbol.', 'tool.gnd': 'The 0 V reference.', 'tool.probe': 'Probe a voltage or a current.', 'tool.text': 'A note with no electrical meaning.', 'tool.line': 'Drawing only.', 'tool.rect': 'Drawing only.', 'tool.circle': 'Drawing only.',
+  'place.subckt': 'A generic IC box for a vendor model.', 'place.reg': 'LDO, buck, boost and more. Also opens the Power family in the library.',
+  'sim.toggle': 'Runs or pauses the live simulation.', 'sim.step': 'Advances the paused simulation by one timestep.', 'sim.reset': 'Restarts the live simulation at t = 0.',
+  'sim.speed1000': 'Sets the timebase. A message confirms it.', 'sim.speed100': 'Sets the timebase.', 'sim.speed10': 'Sets the timebase.', 'sim.speed1': 'Sets the timebase.',
+  'sim.simulate': 'Runs a transient with Simulate. Switches Schematic to Split.', 'sim.setup': 'Opens the setup with a tab for every analysis.',
+  'analysis.tran': 'Setup on the Transient tab.', 'analysis.ac': 'Setup on the AC tab.', 'analysis.dc': 'Setup on the DC tab.', 'analysis.op': 'Runs at once and shows the table.', 'analysis.step': 'Setup on the Step tab.', 'analysis.fft': 'Setup on the FFT tab.',
+  'analysis.view': 'Switches to the Analysis view.', 'analysis.rerun': 'Repeats the last analysis with its setup.',
+  'tools.wizard': 'Builds a part file from a datasheet (' + ref('wizard') + ').', 'tools.symbolEditor': 'Draws a schematic symbol (' + ref('symbols') + ').', 'tools.myParts': 'Opens My parts at the top of the library.',
+  'tools.search': 'Jumps to the library search box.', 'tools.clearActivity': 'Empties the Activity tab. The message offers Undo.',
+  'examples.open': 'Opens the example browser.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder.',
 };
-const menus = () => `
-<p>Every command lives in a menu. The same commands are in the command palette, and most have a key. The tables list each entry as the app shows it.</p>
+const ORDER = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'];
+// Commands that exist only in development builds are left out.
+const DEV_ONLY = /demo/i;
+function menuRows() {
+  const cmds = (meta.commands ?? []).filter(c => c.menu && !DEV_ONLY.test(c.id + ' ' + c.label));
+  const out = {};
+  for (const mn of ORDER) {
+    let rows = cmds.filter(c => c.menu === mn).map(c => [fixText(c.label), c.hotkey ?? '', DESC[c.id] ?? '']);
+    // the place menu: the transmission line submenu as one row, the part keys without a description grouped
+    if (mn === 'Place') {
+      const tl = rows.filter(r => /^(Transmission line|Differential pair):/.test(r[0]));
+      rows = rows.filter(r => !/^(Transmission line|Differential pair):/.test(r[0]));
+      if (tl.length) rows.push(['Transmission line ›', '', 'Submenu: ' + tl.map(r => r[0].replace(/^(Transmission line|Differential pair): /, (_, a) => a === 'Differential pair' ? 'differential ' : '')).join(', ') + '.']);
+    }
+    if (mn === 'File') rows.push(['Recent: <i>file</i>', '', 'Desktop only. The last 8 circuits.'], ['Clear recent files', '', 'Desktop only. Empties the list; the message offers Undo.']);
+    if (mn === 'Examples') rows.push(['<i>Category</i> (N)', '', 'One entry per category. Opens the browser on that category.']);
+    if (rows.length) out[mn] = rows;
+  }
+  return out;
+}
+const menus = () => {
+  const MENUS = menuRows();
+  return `
+<p>Every command lives in a menu. The same commands are in the command palette, and most have a key. The tables list each entry as the app shows it; they are read from the app's own command list.</p>
 <h3>Using the menus</h3>
 ${bullets(['Click a menu title to open it. While one is open, moving the pointer over another title switches to it. Click outside to close.',
-  'Keyboard: ' + k('F10') + ' opens File. Up and Down move between entries, Left and Right switch menus, Enter runs, Esc closes.',
+  'Keyboard: ' + k('F10') + ' opens File. ' + k('Up') + ' and ' + k('Down') + ' move between entries, ' + k('Left') + ' and ' + k('Right') + ' switch menus, ' + k('Enter') + ' runs, ' + k('Esc') + ' closes.',
   'Each row shows a tick when the setting is on, the label and the first shortcut. Greyed rows cannot run now. Running one anyway, from the palette or a key, shows a message saying why, for example <i>"Select a part first, then assign its model (or double-click the part)."</i>',
-  'Long menus use two or three columns. Submenus such as ' + m('Place', 'Transmission line') + ' open to the side.'])}
-${Object.entries(MENUS).map(([m, rows]) => `<h3>${m}</h3>${has0('menu-' + m.toLowerCase()) ? `<div class="menurow"><div class="mshot">${fig('menu-' + m.toLowerCase(), `The ${m} menu.`, 'menu')}</div><div class="mtable">${menuTbl(rows)}</div></div>` : menuTbl(rows)}`).join('')}
+  'Long menus use two or three columns. Submenus such as ' + m('Place', 'Transmission line') + ' and ' + m('View', 'Scope tools') + ' open to the side.'])}
+${Object.entries(MENUS).map(([mn, rows]) => `<h3>${mn}</h3>${has0('menu-' + mn.toLowerCase()) ? `<div class="menurow"><div class="mshot">${fig('menu-' + mn.toLowerCase(), `The ${mn} menu.`, 'menu')}</div><div class="mtable">${menuTbl(rows)}</div></div>` : menuTbl(rows)}`).join('')}
 <h3>Command palette</h3>
-<p>${k('Ctrl+K')} opens a search box over every command and every part and model in the library. Type part of a name, for example <code>exp png</code> or <code>tlv9062</code>. The search matches letters in order, so a few letters are enough, and whole-word matches rank first. Up and Down choose, Enter runs, Esc closes. Every row shows the command's menu and shortcut, so the palette is also the quickest way to learn the keys. It shows up to 60 results.</p>
-${pair('palette', 'The command palette (Ctrl+K).', 'shortcuts', 'Help › Keyboard shortcuts (?).')}
+<p>${k('Ctrl+K')} opens a search box over every command and every part and model in the library. Type part of a name, for example <code>exp png</code> or <code>tlv9062</code>. The search matches letters in order, so a few letters are enough, and whole-word matches rank first. ${k('Up')} and ${k('Down')} choose, ${k('Enter')} runs, ${k('Esc')} closes. With nothing typed, it lists the last five commands you ran from it under <b>Recent</b>. Commands that cannot run now are listed dimmed; ${k('Enter')} on one shows why. Every row shows the command's menu and shortcut, so the palette is also the quickest way to learn the keys.</p>
+${pair('palette', 'The command palette (Ctrl+K).', 'shortcuts', 'Help › Keyboard shortcuts (?), with its filter box.')}
 <h3>Keyboard rules</h3>
-${bullets(['Keys are matched by letter, so they work on any keyboard layout.',
-  'While you type in a text field, only Ctrl combinations, F-keys and Esc reach the app. Ctrl+S, Ctrl+Shift+S and Ctrl+O always work.',
-  'While a dialog or menu is open, only Esc, Ctrl+K and E reach the app.',
-  'The symbol editor turns every other key off while it is open, except Esc.',
-  'Esc does the most useful thing first: close a dialog, close a menu, take over from an AI agent, clear the selection, and finally return to the Select tool.'])}
+${bullets(['Keys are matched by letter, so they work on any keyboard layout. With a non-Latin layout, punctuation keys follow the key position.',
+  'While you type in a text or number field, every shell shortcut with Ctrl or an F-key still works, and the field commits its text first: type a stop time, then press ' + k('F5') + '. Canvas keys such as ' + k('Ctrl+Z') + ' and ' + k('Ctrl+C') + ' act on the text in the field.',
+  'A focused slider keeps only its arrow, Home, End and Page keys, and a tick box or button only Space and Enter. Every other shortcut works.',
+  'While a dialog or menu is open, only ' + k('Esc') + ' and ' + k('Ctrl+K') + ' reach the app. ' + k('E') + ' opens the examples only when no other dialog is open.',
+  'The symbol editor turns every other key off while it is open, except ' + k('Esc') + '.',
+  k('Esc') + ' does the most useful thing first: close a dialog, close a menu, take over from an AI agent, leave a placing or drawing tool, and then clear the selection.'])}
 <h3>About</h3>
 ${fig('about', 'Help › About BetterSPICE.', 'narrow')}
 <p>About lists the version, the live engine, the ngspice version, WebView2, Tauri, Windows and the settings folder (<code>%APPDATA%\\BetterSPICE</code>). The browser version shows the version and engine only.</p>
 `;
+};
 const has0 = n => existsSync(path.join(root, 'docs', 'manual', 'img', n + '.jpg'));
 const menuTbl = rows => tbl(['Command', 'Shortcut', 'What it does'], rows.map(([l, h, w]) => [`<b>${l}</b>`, h ? k(h) : '<span class="dim">none</span>', w]), 'cmds');
 

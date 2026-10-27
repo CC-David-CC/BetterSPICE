@@ -6,9 +6,9 @@ const drawing = () => `
 <p>Draw on the canvas, the large area in the middle of the window. Parts, wires and labels snap to a grid of 20 px at 100 % zoom. The live simulation keeps running while you draw, so a part starts working the moment its pins connect.</p>
 <h3>Placing parts</h3>
 ${steps([
-  'Press the part\'s key, click its symbol in the library, or choose it from the Place menu.',
-  'The part follows the mouse as a ghost. While it does, ' + k('R') + ' rotates it 90° and ' + k('X') + ' mirrors it. ' + k('Ctrl+R') + ' and ' + k('Ctrl+E') + ' also work.',
-  'Click to drop it. The tool stays active so you can drop another. ' + k('Esc') + ' or a right-click stops placing.',
+  'Press the part\'s key, click its symbol in the library, drag its tile from the library onto the canvas, or choose it from the Place menu.',
+  'The part follows the pointer as a ghost. While it does, press its own key again or ' + k('Ctrl+R') + ' to rotate it 90°, and ' + k('Ctrl+E') + ' to mirror it. Another part\'s key switches the ghost to that part: ' + k('V') + ', click, ' + k('R') + ' gives a resistor.',
+  'Click to drop it. The tool stays active so you can drop another. A double-click drops one part and opens nothing. One ' + k('Esc') + ' or a right-click stops placing; the next ' + k('Esc') + ' clears the selection.',
 ])}
 ${fig('placing', 'Placing a resistor: the part follows the pointer until you click.')}
 ${tbl(['Key', 'Part', 'Key', 'Part'], [
@@ -28,11 +28,13 @@ ${tbl(['Key', 'Part', 'Key', 'Part'], [
 <p>The keys in the last four rows come from the library's families and are only registered when the key is free and the part exists, so ${m('Help', 'Keyboard shortcuts')} shows the exact set in your version.</p>
 <h3>Wires</h3>
 ${bullets([
-  '<b>Drag from a pin.</b> Move over a pin or a wire end until the cursor becomes a crosshair, press and drag to another pin, and release.',
+  '<b>Drag from a pin.</b> Move over a pin or a wire end until the pointer becomes a crosshair and the hint says <i>"Drag to draw a wire"</i>, press and drag to another pin, and release. A press on a pin always starts a wire, even where a diagnostic marker sits.',
   '<b>Wire tool.</b> Press ' + k('W') + ', click a start point, click each corner, and the chain ends by itself when it lands on a pin, a wire end or another wire. Double-click, a right-click or ' + k('Esc') + ' also ends it.',
   '<b>Bends.</b> Each click places a two-segment orthogonal wire. Whether it goes across first or down first follows the direction you moved the mouse first.',
   '<b>Junctions.</b> A wire that ends on the middle of another wire connects to it, and a dot is drawn where three or more wires meet. Wires that only cross do not connect.',
-  '<b>Stretching.</b> Moving a part drags its wires with it. Drag a free wire end, or the end of a selected wire, to lengthen or shorten it.',
+  '<b>Stretching.</b> Moving a part drags its wires with it, each wire staying on its own net. Where every route is blocked by other pins, the two ends get a pair of net labels with the net\'s name instead of a wire through a pin. Drag a free wire end, or the end of a selected wire, to lengthen or shorten it.',
+  '<b>Hitting a wire.</b> A wire can be clicked within a quarter grid of it, more at high zoom. The wire under the pointer is marked.',
+  '<b>Open pins.</b> A pin with nothing on it gets a small open dot 1.5 s after your last edit, so it does not flicker while you draw. Hold the pointer over it for the message.',
 ])}
 ${example('Wire a voltage divider', ['Place a DC source (' + k('V') + '), two resistors (' + k('R') + ') and a ground (' + k('G') + ').', 'Drag from the source\'s top pin to the first resistor, from the first resistor to the second, and from the second to ground.', 'Drag from the source\'s bottom pin to the same ground.'], 'The wires take colour as soon as the loop closes. Hover the middle wire to read its voltage.')}
 <h3>Labels, flags and ground</h3>
@@ -66,12 +68,13 @@ ${tbl(['Action', 'How'], [
   ['Open the model dialog', 'Double-click the part.'],
   ['Toggle a switch', 'Click it while the circuit runs. Push buttons are pressed only while you hold the mouse button. Rotary switches step through their positions.'],
 ])}
-<p>Copy also puts the selection on the system clipboard as text, so it can be pasted into another BetterSPICE window. Paste also accepts a whole <code>.bsc</code> file's text from the clipboard. Dragging a file from Explorer onto the window does not open it. Use Open or double-click the file.</p>
+<p>Copy also puts the selection on the system clipboard as text, so it can be pasted into another BetterSPICE window. Paste also accepts a whole <code>.bsc</code> file's text from the clipboard. Dropping files on the window works too: a <code>.bsc</code> or <code>.json</code> opens in a new tab (as an unsaved copy, without its path), a <code>.bspart</code> or <code>.bssym</code> goes to My parts, and a KiCad or EasyEDA Pro file is imported.</p>
 <h3>The right-click menus</h3>
 ${fig('context-menu', 'Right-click a part.')}
 ${tbl(['On', 'Entries'], [
-  ['A part', '<b>Assign model…</b>, <b>Quick model…</b>, <b>Rotate</b>, <b>Mirror</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1), <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector).'],
-  ['A wire, label or flag', '<b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
+  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take a model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it is probed, <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector).'],
+  ['A wire, label or flag', '<b>Rename net…</b> (renames every label of the net on this sheet) or <b>Add net label…</b>, <b>Highlight net</b> (for 3 s), <b>Select connected</b>, <b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
+  ['Empty canvas', '<b>Paste here</b>, <b>Place resistor</b>, <b>Place capacitor</b>, <b>Place DC source</b>, <b>Place ground</b>, <b>Wire</b>, <b>Net label</b>, <b>Fit view</b>, <b>Select all</b>.'],
   ['Anywhere with a tool active', 'Cancels the wire in progress, otherwise returns to the Select tool.'],
 ])}
 <h3>Readings under the pointer</h3>
@@ -132,10 +135,11 @@ const library = () => `
 ${pair('library', 'The library tree.', 'library-search', 'Searching TLV9062: the TI model, with pins and maker.')}
 <h3>Searching</h3>
 ${bullets([
-  'Press ' + k('/') + ' to jump to the search box. ' + k('Esc') + ' clears it.',
+  'Press ' + k('/') + ' to jump to the search box. ' + k('Esc') + ' clears it. ' + k('Up') + ' and ' + k('Down') + ' highlight a result and ' + k('Enter') + ' places it; ' + k('Enter') + ' with nothing highlighted places the first one.',
+  'Type a value with a kind of part, such as <code>10k resistor</code>, <code>100nF</code>, <code>5V source</code> or <code>4.7uH</code>, and the first result is a generic part with that value.',
   'Type part numbers, makers, functions or descriptions. Every word must match. <code>IRLZ44</code>, <code>logic level mosfet</code> and <code>texas instruments comparator</code> all work.',
   'Spelling of part numbers is forgiving: <code>irf 540</code>, <code>irf-540</code> and <code>IRF540</code> are the same search, and a part number one or two letters off still finds the part.',
-  'Results are listed in sections: <b>My parts</b>, <b>Symbols</b> (part types, click to place), <b>Examples</b> (click to open) and <b>Models</b>. Exact part numbers rank first, then prefixes, then other matches, working models before ones with problems, and BetterSPICE part files first.',
+  'Results are listed in sections: <b>My parts</b>, <b>Symbols</b> (part types, click to place), <b>Examples</b> (click to open) and <b>Models</b>. Exact part numbers rank first, then prefixes, then other matches, working models before ones with problems, and BetterSPICE part files first. Each part number has one row, from its best source, with <b>+N other models</b> to show the rest.',
   'The catalogue loads in pieces. The first results appear at once and a line says how much is loaded.',
   'When nothing matches, the card shows near matches, how many results there would be without the filters, and buttons to <b>Clear filters</b> or <b>Clear search</b>. It suggests a function search such as <code>ldo 3.3</code> or building a Quick model.',
 ])}
@@ -148,7 +152,7 @@ ${tbl(['Chip', 'Shows'], [
 ])}
 <p>Chips can be combined. They apply to the search results and to the model lists in the tree.</p>
 <h3>Families and subcategories</h3>
-<p>The tree opens with Power management, Transistors and Analog ICs expanded. Each subcategory shows:</p>
+<p>The tree opens with Passives and Sources expanded and remembers which families you opened, and where you scrolled to. A <b>Recent</b> family at the top lists the parts you placed last. Tiles and model rows can be dragged onto the canvas; the part drops where you release it. Each subcategory shows:</p>
 ${tbl(['Item', 'Meaning'], [
   ['Hotkey chip', 'The key that places this part, where there is one.'],
   ['Level badge', '<b>Exact</b>: device equations, checked against ngspice. <b>Behavioural</b>: a fitted behavioural model. <b>Pass-through</b>: the vendor model runs as it is. <b>Placeholder</b>: drawn and exported, not simulated yet.'],
@@ -170,7 +174,7 @@ ${bullets(['the device type,', 'the pin map from the symbol pins to the model pi
 <p>A message appears in three special cases: the model has no live fit, the model is placed as its own IC box with the vendor's pins, or a working stand-in replaces the model.</p>
 ${example('Place a vendor op-amp', ['Press ' + k('/') + ' and type <code>tlv9062</code>.', 'Click the TLV9062 row in Models, then click the canvas.', 'Wire it as a follower and press ' + k('F5') + '.'], 'The live simulation runs the fitted op-amp model. Simulate runs TI\'s own model in ngspice, and the progress line says so.')}
 <h3>My parts</h3>
-<p>My parts is the first family. It lists the parts and symbols you made with the Part Wizard and the symbol editor, those an AI agent made, and files you added. Its header has <b>New symbol…</b> and <b>New part…</b>. Each row has <b>Edit symbol</b>, and your own items have <b>Remove</b>, which asks <b>Confirm</b> first. Below your own parts, <b>Part library</b> lists the read-only parts shipped with BetterSPICE. ${ref('symbols#My parts')} has the details.</p>
+<p>My parts is the first family. It lists the parts and symbols you made with the Part Wizard and the symbol editor, those an AI agent made, and files you added. Its header has <b>New symbol…</b> and <b>New part…</b>. Each row has <b>Edit symbol</b>, and your own items have <b>Remove</b>, which asks <b>Confirm</b> first. Below your own parts, <b>Part library</b> lists the read-only parts shipped with BetterSPICE. With none of your own, the My parts row reads <b>N in the part library</b>. ${ref('symbols#My parts')} has the details.</p>
 `;
 
 // ------------------------------------------------------------------ inspector
@@ -182,12 +186,13 @@ ${tbl(['Section', 'What it shows'], [
   ['Header', 'The part\'s symbol, its designator, and type · variant · model. A violet <b>AI · <i>name</i></b> badge marks a part an AI agent edited last. With several parts selected: <i>"N parts selected, showing R1."</i>'],
   ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused.'],
   ['Potentiometer', '<b>A → wiper</b> and <b>Wiper → B</b> in ohms, updated as you move the wiper.'],
-  ['Model', 'The model name, or <b>Draft · typical values</b> when none is assigned, and <b>Assign model…</b>.'],
+  ['Model', 'The model name, or <b>Generic (no vendor model)</b> when none is assigned, and <b>Assign model…</b>. Parts with nothing to set, such as ground, show no model or parameter rows.'],
   ['Source type', 'For sources: change the kind of source in place (' + ref('dev-sources#Changing the source type') + ').'],
   ['Parameters', 'The main parameters of the part, each with a field and a slider.'],
   ['Links', '<b>Quick model from datasheet</b> (for parts that have one) and <b>All N parameters</b>, which opens the Advanced tab of the model dialog.'],
   ['Buttons', '<b>Add to scope</b> probes the voltage across the part. <b>Delete</b>.'],
 ])}
+<p>Select several parts of one type and variant, and the inspector edits them together: a field shows <b>mixed</b> where their values differ, and one change is one undo step. Sliders, readouts and Add to scope are hidden then.</p>
 <p>Selecting a wire, label or probe shows a small card with its voltage, the number of items and the grid point, and <b>Delete</b>.</p>
 <h3>Typing numbers</h3>
 <p>Every number field in BetterSPICE uses one parser.</p>
@@ -201,6 +206,7 @@ ${tbl(['You type', 'Value', 'Rule'], [
   ['<code>100n</code>, <code>47p</code>, <code>1f</code>', '100 x 10<sup>-9</sup> …', 'n, p, f. Also T and G.'],
   ['<code>10 kΩ</code>, <code>5V</code>, <code>1kHz</code>', '10 000, 5, 1000', 'Spaces and a trailing unit are ignored.'],
   ['<code>1,5</code>, <code>1.2.3</code>, <code>12/3</code>', 'refused', 'A comma decimal, two points or arithmetic are errors, never a silent zero.'],
+  ['<code>4k7x</code>, <code>1meter</code>', 'refused', 'Junk after the number is refused with the field\'s message. Units after the number (Ω, ohm, F, H, V, A, W, Hz, s, %, °, dB) and the field\'s own unit are fine.'],
 ])}
 <p>Values are shown with three significant digits and a prefix, for example <code>4.7 kΩ</code> or <code>220 µF</code>. dB, degrees and percent never take prefixes. Enter applies, Esc cancels, and text that is not a number turns the field red.</p>
 ${caution('M is mega here, milli in SPICE files.', 'In BetterSPICE fields <code>1M</code> is one million. In a netlist, a vendor model file and on the <code>bspice</code> command line, <code>M</code> means milli. Type <code>1Meg</code> and you get a million everywhere.')}
@@ -217,7 +223,7 @@ ${example('Tune an LED resistor with a slider', ['Open <b>Basics</b> and an LED 
 <h3>Where parameter values come from</h3>
 <p>Every value a part simulates with has a source. The inspector shows the result, and the model dialog shows the source.</p>
 ${tbl(['Source', 'When', 'Example'], [
-  ['Built-in typical value', 'A part placed from a key or a symbol tile, with no model assigned. The inspector says <b>Draft · typical values</b>.', 'A new NPN has bf = 100, is = 10 fA.'],
+  ['Built-in typical value', 'A part placed from a key or a symbol tile, with no model assigned. The inspector says <b>Generic (no vendor model)</b>.', 'A new NPN has bf = 100, is = 10 fA.'],
   ['Vendor model card', 'A discrete model (.model D, NPN, PNP, NMOS, PMOS, NJF, PJF) assigned from the library. The live engine uses the same equations as ngspice for that card.', 'A 2N3904 takes bf, is, vaf and the capacitances from the vendor file.'],
   ['Fitted from the vendor model', 'A vendor subcircuit (op-amp, regulator). The live simulation uses a behavioural model whose parameters were fitted by running the vendor model. Simulate runs the vendor file itself.', 'TLV9062: gbw and slew measured from TI\'s model.'],
   ['Fitted from PSpice', 'A Cadence-encrypted vendor model, measured in PSpice for TI. Approximate in the live simulation. Simulate runs the vendor model itself.', 'A TI LDO whose model only PSpice can read.'],

@@ -160,7 +160,7 @@ ${dev({ name: 'Diode', type: 'diode', key: 'D', pins: 'anode, cathode', prefix: 
    ['Emission coefficient', 'n', '', '1', '> 0', SRC.q + ', card', ''],
    ['Series resistance', 'rs', 'Ω', '0', '≥ 0', SRC.q + ', card', ''],
    ['Breakdown voltage', 'bv', 'V', 'none (no breakdown)', '> 0', SRC.q + ', card', 'A positive number. Aliases vb, vrb.'],
-   ['Breakdown current', 'ibv', 'A', '1 mA', '> 0', 'Quick model (Zener), card', 'Current at bv.'],
+   ['Breakdown current', 'ibv', 'A', '1 mA', '> 0', 'Inspector (Zener: <b>Current at breakdown</b>), Quick model (Zener), card', 'Current at bv.'],
    ['Breakdown emission', 'nbv', '', '= n', '> 0', SRC.card, ''],
    ['Junction capacitance', 'cj0', 'F', '0', '≥ 0', SRC.q + ', card', 'Zero-bias capacitance. Aliases cjo, cj.'],
    ['Junction potential', 'vj', 'V', '1', '> 0', SRC.card, 'Alias pb.'],

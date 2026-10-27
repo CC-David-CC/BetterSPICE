@@ -12,9 +12,10 @@ function hotkeys() {
   return readFileSync(f, 'utf8').split(/\r?\n/).filter(l => /^\| `/.test(l)).map(l => l.split('|').slice(1, -1).map(c => c.trim()))
     .map(([key, action, scope, menu]) => ({ key: key.replace(/`/g, ''), action, scope, menu }));
 }
-const HK = hotkeys();
+// Commands that exist only in development builds (the AI demo) are left out of the manual.
+const HK = hotkeys().filter(h => !/\(demo\)/i.test(h.action));
 const GESTURE = /click|drag|wheel|pinch|scroll|middle|arrow keys/i;
-const keyCell = key => GESTURE.test(key) ? act(key) : k(key);
+const keyCell = key => GESTURE.test(key) || /\s/.test(key.replace(/^Arrow keys$/, '')) ? act(key) : k(key);
 export const missingKeys = [];
 const look = (key, label) => {
   const h = HK.find(x => x.key === key && !/placing|selection/.test(x.scope));
@@ -22,12 +23,12 @@ const look = (key, label) => {
   return `<span>${k(key)}</span><span>${label ?? esc(h.action.replace(/…$/, ''))}</span>`;
 };
 const CARD_KEYS = [
-  ['Place', [['R'], ['C'], ['L'], ['D'], ['Q'], ['M'], ['U', 'Op-amp'], ['V'], ['A', 'Sine source'], ['G'], ['W'], ['N'], ['P', 'Probe'], ['Esc', 'Stop placing, Select tool']]],
-  ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Ctrl+R', 'Rotate (also while placing)'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+G', 'Make a sheet from the selection']]],
+  ['Place', [['R'], ['C'], ['L'], ['D'], ['Q'], ['M'], ['U', 'Op-amp'], ['V'], ['A', 'Sine source'], ['G'], ['W'], ['N'], ['P', 'Probe'], ['Esc', 'Stop placing (once), then clear the selection']]],
+  ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Ctrl+R', 'Rotate (also while placing; so does the part\'s own key)'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+G', 'Make a sheet from the selection']]],
   ['Run the live simulation', [['Space', 'Run / Pause'], ['.', 'Step one timestep'], ['Ctrl+Shift+Backspace', 'Reset to t = 0'], ['1', '1 ms per second'], ['2', '10 ms per second'], ['3', '100 ms per second'], ['4', 'Real time']]],
   ['Simulate and analyse', [['F5', 'Simulate (transient)'], ['F6', 'Simulation setup'], ['F7', 'AC sweep'], ['Shift+F7', 'Parameter step'], ['F8', 'DC sweep'], ['F9', 'Operating point'], ['Shift+F8', 'FFT'], ['Ctrl+F5', 'Run the last analysis again']]],
-  ['View and find', [['Ctrl+1', 'Schematic'], ['Ctrl+2', 'Analysis view'], ['Ctrl+3', 'Split'], ['F', 'Zoom to fit'], ['/', 'Search the library'], ['Ctrl+K', 'Command palette'], ['E', 'Examples'], ['Alt+1', 'Scope tab'], ['Alt+4', 'Diagnostics tab'], ['?', 'Every shortcut']]],
-  ['Files', [['Ctrl+N', 'New circuit'], ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+I', 'Import KiCad or EasyEDA Pro'], ['Ctrl+Shift+G', 'Report'], ['Ctrl+Shift+N', 'Part Wizard']]],
+  ['View and find', [['Ctrl+1', 'Schematic'], ['Ctrl+2', 'Analysis view'], ['Ctrl+3', 'Split'], ['F', 'Zoom to fit'], ['/', 'Search the library'], ['Ctrl+K', 'Command palette'], ['E', 'Examples'], ['Alt+1', 'Scope tab'], ['Alt+6', 'Diagnostics tab'], ['Ctrl+B', 'Hide library'], ['Ctrl+J', 'Hide dock'], ['?', 'Every shortcut']]],
+  ['Files and tabs', [['Ctrl+N', 'New circuit'], ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+W', 'Close tab'], ['Ctrl+Tab', 'Next tab'], ['Ctrl+I', 'Import KiCad or EasyEDA Pro'], ['Ctrl+Shift+G', 'Report']]],
 ];
 const CARD_CODES = ['E_NO_GROUND', 'E_FLOATING_NET', 'E_VSRC_LOOP', 'E_NEWTON', 'E_TIMESTEP', 'E_PARAM', 'W_NO_MODEL', 'E_NGSPICE_MISSING'];
 const FIX1 = Object.fromEntries(DIAG.flatMap(([, rows]) => rows).map(([c, , f]) => [c, f]));
@@ -39,14 +40,14 @@ const card = () => {
   <div>${CARD_KEYS.slice(0, 2).map(keysBlock).join('')}</div>
   <div>${CARD_KEYS.slice(2, 4).map(keysBlock).join('')}</div>
   <div>${CARD_KEYS.slice(4).map(keysBlock).join('')}
-    <h4>Mouse</h4><div class="keys"><span>${act('Drag from a pin')}</span><span>Draw a wire</span><span>${act('Double-click a part')}</span><span>Assign model</span><span>${act('Double-click a value')}</span><span>Edit it in place</span><span>${act('Right-click')}</span><span>Part or net menu</span><span>${act('Wheel')}</span><span>Zoom at the pointer</span><span>${act('Middle-drag')}</span><span>Pan</span></div>
+    <h4>Mouse</h4><div class="keys"><span>${act('Drag from a pin')}</span><span>Draw a wire</span><span>${act('Double-click a part')}</span><span>Assign model</span><span>${act('Double-click a value')}</span><span>Edit it in place</span><span>${act('Right-click')}</span><span>Part or net menu</span><span>${act('Wheel')}</span><span>Zoom at the pointer</span><span>${act('Middle-drag')}</span><span>Pan</span><span>${act('Right-click empty canvas')}</span><span>Paste here, place, fit</span><span>${act('Drag a library tile')}</span><span>Place it where you drop</span></div>
   </div>
 </div></div>
 <div class="card" style="break-before:page"><div class="grid">
   <div><h4>Typing numbers</h4>${tbl(['Type', 'Means'], [['<code>4k7</code>, <code>4.7k</code>', '4 700'], ['<code>100n</code>', '100 × 10⁻⁹'], ['<code>2u2</code>, <code>2.2µ</code>', '2.2 × 10⁻⁶'], ['<code>10m</code>', '0.01 (milli)'], ['<code>1Meg</code>, <code>1M</code>', '1 000 000 in fields'], ['<code>1R5</code>', '1.5'], ['<code>10 kΩ</code>, <code>5V</code>', 'units are ignored']])}
   <p>On the command line and in netlists <code>1M</code> is milli. Write <code>1Meg</code> everywhere.</p>
   <h4>Files</h4>${tbl(['File', 'Holds'], [['<code>.bsc</code>', 'A circuit, with probes and settings'], ['<code>.bspart</code>', 'A part from a datasheet'], ['<code>.bssym</code>', 'A schematic symbol'], ['<code>.cir</code>', 'An exported ngspice netlist']])}</div>
-  <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>Running</b> / <b>Paused</b>', 'Live simulation on or paused. ' + k('Space') + '.'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red or amber badge', 'Errors or warnings: ' + k('Alt+4')]])}
+  <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>Running</b> / <b>Paused</b>', 'Live simulation on or paused. ' + k('Space') + '.'], ['<b>idle</b>', 'Empty sheet: nothing to run'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red or amber badge', 'Errors or warnings: ' + k('Alt+6')]])}
   <h4>Voltage colours</h4><p>Default: positive green, negative red, zero grey, current dots yellow. ${k('Ctrl+Shift+K')} switches to orange and blue.</p>
   <h4>Which result to trust</h4><p>Live shows. Simulate (${k('F5')}) measures, with vendor models in ngspice or PSpice for TI.</p></div>
   <div><h4>Codes you meet most</h4>${tbl(['Code', 'Fix'], CARD_CODES.map(c => [`<code>${c}</code>`, FIX1[c] ?? '']))}
@@ -93,7 +94,7 @@ ${tbl(['Gesture', 'Result'], [[act('Click'), 'Cursor A.'], [act('Shift-click'), 
 // ------------------------------------------------------------------ glossary
 const G = [
   ['AC sweep', 'A small-signal analysis that plots gain and phase against frequency around the DC operating point. Key ' + k('F7') + '.', 'analyses#AC sweep'],
-  ['Activity', 'The dock tab that logs every edit and run, by you or an AI agent. ' + k('Alt+5') + '.', 'scope#Activity'],
+  ['Activity', 'The dock tab that logs every edit and run, by you or an AI agent. ' + k('Alt+7') + '.', 'scope#Activity'],
   ['AI agent', 'A program such as Claude Code that edits and simulates the open circuit through the bspice MCP server.', 'agents'],
   ['Analysis view', 'The area that shows the result of the last analysis: plots, cursors, the operating point table. ' + k('Ctrl+2') + '.', 'analysis-view'],
   ['Approximate', 'The class of behavioural device models, measured against a vendor model or a reference circuit.', 'concepts#Exact and approximate'],
@@ -111,7 +112,7 @@ const G = [
   ['DC sweep', 'An analysis that steps one source slowly and plots the steady result. Key ' + k('F8') + '.', 'analyses#DC sweep'],
   ['Diagnostic', 'A coded report of a problem: severity, code, a message naming the part and net, and the fix.', 'diagnostics'],
   ['Dock', 'The tabbed area under the canvas: Scope, Bode, FFT, Logic, Console, Diagnostics, Activity.', 'tour'],
-  ['Draft · typical values', 'What the inspector shows for a part with no model: it simulates with built-in typical values.', 'concepts#Parts, models and where a value comes from'],
+  ['Generic (no vendor model)', 'What the inspector shows for a part with no model: it simulates with built-in typical values.', 'concepts#Parts, models and where a value comes from'],
   ['E_ code', 'An error diagnostic. The run stops until you fix it.', 'diagnostics'],
   ['Encrypted model', 'A vendor model that Cadence encrypted, so only PSpice can read it. Mostly Texas Instruments parts.', 'accurate#PSpice for encrypted models'],
   ['Exact', 'The class of devices that use the same equations as ngspice and are compared with it signal by signal.', 'concepts#Exact and approximate'],

@@ -45,7 +45,6 @@ ${tbl(['Part', 'Datasheet fields (default)', 'Keys for bspice parts quick'], [
   ['Inductor', 'Inductance (10 µH), DC resistance (50 mΩ), saturation current (3 A)', '<code>l, dcr, isat</code>'],
   ['Capacitor', 'Capacitance (10 µF), ESR (10 mΩ), ESL (1 nH)', '<code>c, esr, esl</code>'],
   ['Switch', 'On resistance (10 mΩ), off resistance (1 GΩ)', '<code>ron, roff</code>'],
-  ['Resistor', 'Resistance (1 kΩ)', '<code>r</code>'],
   ['TVS, varactor, JFET', 'Command line and AI tools only', '<code>vbr, vc, ipp, cj</code>, <code>cj, vbr</code>, <code>vgs_off, idss</code>'],
 ])}
 <p>The fields start from the part's present part file where it has one. <b>Apply to <i>part</i></b> sets the fitted values. A part that had a vendor model is renamed <i>model</i> (fitted) and no longer loads the vendor file. <b>Save as .bspart</b> writes the result as a part file (<code>mpn-quick.bspart</code>).</p>
@@ -84,7 +83,7 @@ ${fields([
   ['Family', 'text', '', 'The series name shared by all options, for example AP2112.'],
   ['Description', 'text', '', 'One line: what it is, the key ratings, the package.'],
   ['Datasheet URL', 'text', '', 'Stored in the file\'s provenance.'],
-  ['Datasheet file', 'a PDF', '', 'Only the file name is recorded. Keep the PDF next to the part file.'],
+  ['Datasheet file', 'a PDF', '', '<b>Browse…</b> picks it (desktop). Only the file name is recorded. Keep the PDF next to the part file.'],
 ])}
 <h3>Step 3: Electrical</h3>
 ${fig('wizard-2', 'Step 3, Electrical: min, typ, max and page.')}
@@ -103,14 +102,14 @@ ${fig('wizard-4', 'Step 5, Thermal.')}
 ${fig('wizard-5', 'Step 6, Model and verify.')}
 ${bullets([
   '<b>Live model</b>: generated from your fields, nothing to enter. The text names the device type it becomes.',
-  '<b>SPICE model</b> (optional, used by Simulate): the model file path relative to the part file, the subcircuit name after <code>.SUBCKT</code>, the dialect (spice3, pspice, ltspice, hspice) and whether it is encrypted.',
+  '<b>SPICE model</b> (optional, used by Simulate): the model file path relative to the part file (<b>Browse…</b> picks it on the desktop), the subcircuit name after <code>.SUBCKT</code>, the dialect (spice3, pspice, ltspice, hspice) and whether it is encrypted.',
   '<b>Curves</b> (optional): points read from the datasheet graphs, written <code>x y; x y</code>, for example <code>100 68; 1k 65; 10k 52</code> for PSRR against frequency.',
 ])}
 <h3>Step 7: Save</h3>
 ${fig('wizard-6', 'Step 7, Save.')}
 ${tbl(['Button', 'What it does'], [
   ['Save <i>file</i>', 'Desktop: a Save dialog. Browser: a download.'],
-  ['Save to My parts', 'Stores the part in My parts so it appears in the library at once.'],
+  ['Save to My parts', 'Stores the part in My parts so it appears in the library at once. The message has <b>Place now</b>, which starts placing it.'],
   ['Copy JSON', 'Copies the file text to the clipboard.'],
   ['Start over', 'Press twice. Clears every field and the saved progress.'],
 ])}
@@ -155,7 +154,7 @@ ${tbl(['Tool', 'Key', 'How it works'], [
   ['Delete', k('Del'), 'Removes the selected pin or drawing.'],
   ['Undo / redo', k('Ctrl+Z') + ' / ' + k('Ctrl+Y'), '200 steps.'],
 ])}
-<p>The wheel zooms, right or middle drag pans. Esc cancels a drawing in progress, then returns to Select, then closes the editor.</p>
+<p>The wheel zooms, right or middle drag pans. Esc cancels a drawing in progress, then returns to Select, then closes the editor. With unsaved edits, Esc or a click outside first shows a line saying so; press again within 4 seconds to discard them. <b>Cancel</b> discards at once.</p>
 <h3>Properties</h3>
 ${tbl(['Selected', 'Fields'], [
   ['A pin', '<b>Name</b>, <b>Number</b>, <b>X</b>, <b>Y</b>, <b>Side</b> (left, right, top, bottom), <b>Role</b> (in, out, bidir, tristate, passive, power in, power out, open collector, open emitter, nc, unspecified), <b>Shape</b> (line, inverted, clock, inverted clock) and <b>Length</b> of the lead.'],

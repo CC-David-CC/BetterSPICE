@@ -13,15 +13,15 @@ T('howto-draw', 'Place, rotate and wire parts', ['add a component', 'draw a sche
   before: 'An open circuit. ' + k('Ctrl+N') + ' starts a new one.',
   steps: [
     'Press the part\'s key, for example ' + k('R') + ' for a resistor, or click its tile in the library.' + see('The part follows the pointer.'),
-    'Press ' + k('Ctrl+R') + ' to rotate it 90° or ' + k('Ctrl+E') + ' to mirror it while it follows the pointer.',
+    'Press the same key again, or ' + k('Ctrl+R') + ', to rotate it 90°. ' + k('Ctrl+E') + ' mirrors it. Another part\'s key switches to that part.',
     'Click to drop it. Click again to drop another of the same part.',
-    'Press ' + k('Esc') + ' to stop placing.',
+    'Press ' + k('Esc') + ' once to stop placing.',
     'Move the pointer onto a pin until it becomes a crosshair, drag to another pin and release.' + see('A wire joins the two pins. Each click of the Wire tool (' + k('W') + ') places a corner instead.'),
   ],
   result: 'The parts are connected and the live simulation runs them at once: wires take colour as soon as a loop closes.',
   ifNot: [
     ['A second copy of the part when you meant to stop', 'Press ' + k('Esc') + ' after the last drop, or ' + k('Ctrl+Z') + ' to remove the extra one.'],
-    ['Dragging from a pin selects the part instead of drawing a wire', 'Press ' + k('W') + ' and click both pins.'],
+    ['A wire end in mid-air', 'It missed the pin. Drag the end onto the pin: the pointer is a crosshair when it is on one.'],
     ['Two wires cross but do not connect', 'Wires connect only at ends and pins. End one wire on the other: a junction dot appears.'],
   ],
   seeAlso: `${ref('drawing#Placing parts')} (every place key), ${ref('drawing#Wires')}, ${ref('shortcuts')}.`,
@@ -53,9 +53,9 @@ T('howto-draw', 'Find a part or a vendor model in the library', ['search parts',
   goal: 'Find a part by its number, maker or function and place it with its model.',
   steps: [
     'Press ' + k('/') + ' to jump to the library search.',
-    'Type a part number, maker or function, for example <code>IRLZ44</code> or <code>logic level mosfet</code>. Every word must match.' + see('Results in sections: <b>My parts</b>, <b>Symbols</b>, <b>Examples</b> and <b>Models</b>. Exact part numbers come first.'),
+    'Type a part number, maker or function, for example <code>IRLZ44</code> or <code>logic level mosfet</code>. Every word must match. A value and a kind, such as <code>10k resistor</code>, offers a generic part with that value first.' + see('Results in sections: <b>My parts</b>, <b>Symbols</b>, <b>Examples</b> and <b>Models</b>. Exact part numbers come first, one row per part number with <b>+N other models</b>.'),
     'Optional: click a source chip such as <b>TI</b> or <b>Verified only</b> to narrow the list.',
-    'Click a model row, then click the sheet.' + see('The part is placed with its model, its pin map and its live values.'),
+    'Press ' + k('Down') + ' to highlight a row and ' + k('Enter') + ' to place it, or click a row, or drag it onto the canvas. Click the sheet to drop it.' + see('The part is placed with its model, its pin map and its live values.'),
   ],
   result: 'Simulate runs the vendor\'s own file for that part. A green status dot means it runs in ngspice as it is.',
   ifNot: [['No results', 'The card shows near matches and <b>Clear filters</b>. Try a function search such as <code>ldo 3.3</code>.'], ['A message that the model was replaced', 'The model fails in every engine. A working model of the same part was placed instead.']],
@@ -64,13 +64,13 @@ T('howto-draw', 'Find a part or a vendor model in the library', ['search parts',
 T('howto-draw', 'Type exact values and tune them with sliders', ['change a value', 'SI prefix', 'potentiometer', 'slider range', 'set resistance'], {
   goal: 'Set a part\'s value exactly, or sweep it by hand while the circuit runs.',
   steps: [
-    'Click the part. The inspector shows its main parameters.',
-    'Click a field, type the value with an SI prefix, for example <code>4k7</code>, <code>100n</code> or <code>1Meg</code>, and press ' + k('Enter') + '.' + see('The value applies at once and keeps the circuit running.'),
+    'Click the part. The inspector shows its main parameters. Select several parts of one type to set them all at once.',
+    'Click a field (its value is selected), type the value with an SI prefix, for example <code>4k7</code>, <code>100n</code> or <code>1Meg</code>, and press ' + k('Enter') + '.' + see('The value applies at once and keeps the circuit running.'),
     'To tune, drag the slider under the field. The whole drag is one undo step.',
     'Optional: set the slider\'s <b>Min</b>, <b>Max</b> and <b>Log</b> under it for a useful range.',
   ],
   result: 'The value is saved with the part. Double-clicking a value label on the canvas edits it in place too.',
-  ifNot: [['The field turns red', 'The text is not a number. <code>1,5</code> (comma decimal), <code>1.2.3</code> and <code>12/3</code> are refused.'], ['A value a million times off', 'In fields, <code>M</code> is mega. Write <code>1Meg</code> for mega and <code>1m</code> for milli to be safe.']],
+  ifNot: [['The field turns red', 'The text is not a number. <code>1,5</code> (comma decimal), <code>1.2.3</code>, <code>12/3</code> and junk after the number such as <code>4k7x</code> are refused.'], ['A value a million times off', 'In fields, <code>M</code> is mega. Write <code>1Meg</code> for mega and <code>1m</code> for milli to be safe.']],
   seeAlso: `${ref('inspector#Typing numbers')}, ${ref('inspector#Sliders')}.`,
 }),
 T('howto-draw', 'Organise a big circuit with sheets and buses', ['hierarchy', 'subcircuit', 'block', 'sub-sheet', 'bus'], {
@@ -108,7 +108,7 @@ T('howto-sim', 'Probe a signal and read it on the scope', ['scope', 'oscilloscop
     'Hold the pointer over the plot to read every trace at that instant.',
   ],
   result: 'Probes are saved in the circuit. Simulate and the analyses plot them, and the report includes them.',
-  ifNot: [['A current trace flat at 0 on a voltage scope', 'Right-click the plot and choose <b>Move <i>trace</i> to a new scope</b>.'], ['A probe named like <code>V N@24,2</code>', 'The net has no name. Label it (' + k('N') + ') and probe the label.']],
+  ifNot: [['A probe named after a pin, like <code>V C1 pin 1</code>', 'The net has no name. Label it (' + k('N') + ') and probe the label.'], ['<i>"… already shows this net"</i> and nothing new on the scope', 'That net or current is already probed. Its probe is selected and flashes on the canvas.']],
   seeAlso: `${ref('scope#Adding probes')}, ${ref('scope#The scope menu')}.`,
 }),
 T('howto-sim', 'Measure time, amplitude and frequency with cursors and stats', ['delay', 'rise time', 'peak to peak', 'RMS', 'frequency', 'duty cycle', 'measure'], {
@@ -153,7 +153,7 @@ T('howto-sim', 'Sweep a part value and compare the curves', ['parameter step', '
     'Press ' + k('Shift+F7') + '.',
     'In <b>Parameter</b>, type the part and key, for example <code>R1.r</code> or <code>C1.c</code>. The keys are in the device tables.',
     'In <b>Values</b>, type up to 12 values separated by commas, for example <code>500, 1k, 2k, 4k</code>.',
-    'Choose the analysis in <b>Analysis to repeat</b>: <b>tran</b>, <b>ac</b> or <b>dc</b>.',
+    'Choose the analysis in <b>Analysis to repeat</b>: <b>Transient</b>, <b>AC sweep</b> or <b>DC sweep</b>.',
     'Click <b>Run parameter step</b>.' + see('One curve per value, named like <code>V OUT · R1.r = 2k</code>.'),
   ],
   result: 'Each run uses the setup on its own tab. In the browser the values run in parallel.',
@@ -188,7 +188,7 @@ T('howto-sim', 'See the spectrum and distortion of a signal', ['FFT', 'harmonics
   before: 'A probe on the signal, and a Transient stop time long enough for many periods.',
   steps: [
     'Press ' + k('Shift+F8') + '.',
-    'Choose the <b>Signal</b> (a probe) and a <b>Window</b>: <b>blackman</b> for distortion, <b>rect</b> for signals periodic in the window.',
+    'Choose the <b>Signal</b> (a probe) and a <b>Window</b>: <b>Blackman</b> for distortion, <b>Rectangular (none)</b> for signals periodic in the window.',
     'Set <b>Use data from</b> past the start-up, for example <code>10m</code>.',
     'Click <b>Run FFT</b>.' + see('The spectrum in dB. The harmonics sit below the fundamental by the distortion.'),
   ],
@@ -215,7 +215,7 @@ T('howto-sim', 'Check a circuit across component tolerances', ['tolerance', 'wor
   steps: [
     'Choose the part that matters most, for example C1 of a filter.',
     'Press ' + k('Shift+F7') + '. In <b>Parameter</b> type <code>C1.c</code>, in <b>Values</b> its minimum, typical and maximum, for example <code>90n, 100n, 110n</code> for ±10 %.',
-    'Choose the analysis to repeat, for example <b>ac</b>, and click <b>Run parameter step</b>.' + see('Three curves. The spread between them is the tolerance band.'),
+    'Choose the analysis to repeat, for example <b>AC sweep</b>, and click <b>Run parameter step</b>.' + see('Three curves. The spread between them is the tolerance band.'),
     'Repeat for the next part that matters.',
   ],
   result: 'A min, typ and max view of the response. BetterSPICE steps one parameter at a time. There is no Monte Carlo analysis.',
@@ -224,7 +224,7 @@ T('howto-sim', 'Check a circuit across component tolerances', ['tolerance', 'wor
 T('howto-sim', 'Look at digital signals on the logic analyzer', ['logic analyzer', 'digital waveform', 'bus value', 'trigger on edge', 'counter'], {
   goal: 'See gates, counters and buses as high and low lines with their values.',
   steps: [
-    'Press ' + k('Alt+6') + '.' + see('The Logic tab lists the digital outputs of gates, flip-flops, counters and control blocks.'),
+    'Press ' + k('Alt+4') + '.' + see('The Logic tab lists the digital outputs of gates, flip-flops, counters and control blocks.'),
     'To add an analog net, right-click its wire and choose <b>Add to logic analyzer…</b>. Give the threshold in volts (1.65 for 3.3 V CMOS).',
     'Set <b>Trigger</b> to <b>Normal</b>, choose the signal and <b>Rising edge</b>.',
     'Click one edge and ' + act('Shift-click') + ' another.' + see('Δt and 1/Δt at the top right.'),
@@ -311,7 +311,7 @@ T('howto-parts', 'Run a model that is encrypted', ['PSpice', 'Cadence encrypted'
 T('howto-parts', 'Replace a model that does not run', ['broken model', 'retired model', 'model fails', 'stand-in', 'replacement'], {
   goal: 'Get a working model for a part whose model fails.',
   steps: [
-    'Read the diagnostic (' + k('Alt+4') + '). It names the part and the file.',
+    'Read the diagnostic (' + k('Alt+6') + '). It names the part and the file.',
     'Double-click the part and search its part number.',
     'Choose a row with a green or amber dot, from another library if needed, and click <b>Assign</b>.',
     'If nothing fits, build one with Quick model (' + k('Ctrl+Shift+M') + ').',
@@ -327,9 +327,9 @@ T('howto-io', 'Import a KiCad or EasyEDA Pro design', ['KiCad', 'EasyEDA', 'impo
   goal: 'Open a schematic from another tool as a circuit that runs.',
   before: 'For a hierarchical KiCad design, a zip of the whole project folder.',
   steps: [
-    'Press ' + k('Ctrl+I') + ' and choose the file: <code>.kicad_sch</code>, <code>.kicad_pro</code>, a project <code>.zip</code>, <code>.epro</code> or <code>.eprj</code>.' + see('A new tab and the <b>Import report</b>.'),
-    'Read <b>Not recognised</b> in the report: parts placed as boxes.',
-    'Assign a model to each IC that matters (' + k('Ctrl+M') + ').',
+    'Press ' + k('Ctrl+I') + ' and choose the file: <code>.kicad_sch</code>, <code>.kicad_pro</code>, a project <code>.zip</code>, <code>.epro</code> or <code>.eprj</code>. You can also drop the file on the window.' + see('<i>"Importing &lt;file&gt;…"</i> while it runs, then a new tab and the <b>Import report</b>.'),
+    'Read <b>Not recognised</b> in the report: parts placed as boxes. Click a row to select and zoom to its part.',
+    'Click <b>Assign model…</b> on each IC that matters. ' + m('File', 'Import report…') + ' reopens the report later.',
     'If the report added no supply, place a DC source on the supply net.',
     'Press ' + k('Space') + ' if the circuit is paused.' + see('The board runs. Hold the pointer over a net to read its voltage.'),
   ],
@@ -340,7 +340,7 @@ T('howto-io', 'Import a KiCad or EasyEDA Pro design', ['KiCad', 'EasyEDA', 'impo
 T('howto-io', 'Save a picture, a plot or the data', ['export image', 'PNG', 'SVG', 'CSV', 'screenshot', 'copy plot'], {
   goal: 'Get the schematic, a plot or the numbers into a document or a spreadsheet.',
   steps: [
-    'For the schematic, press ' + k('Ctrl+Shift+P') + '. Choose <b>SVG</b> for documents or <b>PNG</b> for slides, and <b>Light (print)</b> colours.',
+    'For the schematic, press ' + k('Ctrl+Shift+P') + '. Choose <b>SVG</b> for documents or <b>PNG</b> for slides, and <b>Light (print)</b> colours. <b>Copy PNG</b> puts the picture on the clipboard for a chat or a slide.',
     'For a plot, click <b>PNG</b> in the Analysis view\'s toolbar.',
     'For data, click <b>Export CSV</b> in the Analysis view, or right-click a scope and choose <b>Export CSV</b>.',
   ],
@@ -387,7 +387,7 @@ T('howto-io', 'Hand a task to an AI agent and check what it did', ['Claude', 'AI
     'Open the circuit in the desktop app.',
     'Ask the agent, for example <i>"Add a 10 µF output capacitor and show me the ripple."</i>' + see('A bar at the top of the canvas names the agent and what it is doing. Its cursor moves to each part it touches.'),
     'Press ' + k('Esc') + ' or <b>Take over</b> at any time to stop it.',
-    'Open <b>Activity</b> (' + k('Alt+5') + ') to read every edit and run it made.',
+    'Open <b>Activity</b> (' + k('Alt+7') + ') to read every edit and run it made.',
     'Press ' + k('Ctrl+Z') + ' to undo any of its edits.',
   ],
   result: 'Parts it changed carry an <b>AI · <i>name</i></b> badge in the inspector. Parts and symbols it creates go to My parts.',

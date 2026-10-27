@@ -118,7 +118,7 @@ const TOOLS = [
   ['list_parts', 'query', 'Part files in the parts library.'], ['parts_list', 'query, kind, source', 'My parts and the part library.'], ['parts_get', 'id', 'One part or symbol with its data.'],
   ['create_part', 'bspart, replace', 'Validates a part file and saves it to My parts and the circuit.'], ['create_symbol', 'symbol, replace', 'Saves a symbol.'],
   ['place_part', 'partRef, at, rot, mirror, id, p', 'Places a part from My parts or the library (app only).'], ['symbols_list', 'builtin', 'The symbols, and optionally the built-in ones.'],
-  ['list_examples', 'query, category, offset, limit', 'The example circuits.'], ['open_example', 'path or name', 'Opens an example as an unsaved copy.'],
+  ['list_examples', 'query, category, offset, limit', 'The example circuits.'], ['open_example', 'path or name, newTab', 'Opens an example as an unsaved copy, in a new tab unless the current one is empty.'],
   ['import_file', 'path or name and base64, flat, addSupplies, open', 'Imports a KiCad or EasyEDA Pro file.'],
   ['get_report', 'out, fftProbe, maxChars', 'Writes the HTML report and returns its text.'], ['verify_circuit', '', 'Compares the engine with ngspice on this circuit.'],
   ['get_events', '', 'Events since the last call: edits, selection, view, simulation state, diagnostics, activity.'],
@@ -140,7 +140,7 @@ ${bullets([
 ${fig('ai-presence', 'An agent at work: the top bar says what it is doing, its cursor marks the part, and Activity logs each edit.')}
 ${tbl(['What you see', 'Meaning'], [
   ['<b>Following AI: <i>name</i> · <i>action</i></b>', 'The bar at the top of the canvas names the agent and what it is doing. Its cursor moves to each part it touches. The bar fades four seconds after its last action.'],
-  ['<b>Follow AI</b>', 'On by default: your view pans and zooms to what the agent touches. Turn it off (' + k('Ctrl+Shift+F') + ') to keep your view where it is while its edits still appear.'],
+  ['<b>Follow AI</b>', 'The pill appears once an agent has talked to the window in this session; the View menu entry is always there. On by default: your view pans and zooms to what the agent touches. Turn it off (' + k('Ctrl+Shift+F') + ') to keep your view where it is while its edits still appear.'],
   ['<b>Take over</b> or ' + k('Esc'), 'Stops the agent: its edits are refused for 10 seconds, and Follow AI turns off. Reading tools still work.'],
   ['<b>AI badge</b>', 'In the inspector, on parts an agent changed last.'],
   ['<b>Activity</b>', 'Every edit and run, with the agent\'s name in violet.'],
