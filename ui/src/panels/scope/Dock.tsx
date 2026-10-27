@@ -285,6 +285,12 @@ function FftBody() {
 }
 
 const errCount = computed(() => diags.value.length);
+/** Whether each plot tab has something to zoom, measure or fit (its tools are disabled otherwise). A boolean per tab,
+ *  so the dock header re-renders only when one flips, not with every scope frame. */
+const plotData = computed(() => {
+  const sc = scope.value, r = analysisResult.value;
+  return { scope: sc.x.length > 1 && sc.series.length > 0, bode: r?.kind === 'ac' && r.bode.series.length > 0, fft: sc.series.length > 0 && sc.x.length >= 64 };
+});
 
 /** Pop-out windows: their content is rendered from here into the other window's document (same state). */
 export function Popouts() {
@@ -321,11 +327,14 @@ export function Dock({ popout }: { popout?: number } = {}) {
   const extra = dockExtra.value;
   const tab = scopeTab.value;
   const isWave = extra === 'none';
+  const hasData = plotData.value[tab];
+  // the tabs in the order of their keys, Alt+1 ... Alt+7
+  const key = (id: string) => `Alt+${['scope', 'bode', 'fft', 'logic', 'console', 'diagnostics', 'activity'].indexOf(id) + 1}`;
   const tabBtn = (id: 'scope' | 'bode' | 'fft', label: string) => (
-    <button class={isWave && tab === id ? 'on' : ''} role="tab" aria-selected={isWave && tab === id} onClick={() => { scopeTab.value = id; dockExtra.value = 'none'; }}>{label}</button>
+    <button class={isWave && tab === id ? 'on' : ''} role="tab" aria-selected={isWave && tab === id} title={key(id)} onClick={() => { scopeTab.value = id; dockExtra.value = 'none'; }}>{label}</button>
   );
   const extraBtn = (id: 'logic' | 'console' | 'diagnostics' | 'activity', label: string, badge?: preact.JSX.Element | null) => (
-    <button class={extra === id ? 'on' : ''} role="tab" aria-selected={extra === id} onClick={() => { dockExtra.value = id; }}>{label}{badge}</button>
+    <button class={extra === id ? 'on' : ''} role="tab" aria-selected={extra === id} title={key(id)} onClick={() => { dockExtra.value = id; }}>{label}{badge}</button>
   );
   return (
     <section class="scope" aria-label="Scope and panels">
@@ -342,10 +351,10 @@ export function Dock({ popout }: { popout?: number } = {}) {
         {isWave && (
           <div class="r">
             {tab === 'scope' && <button class="tb wide-tb" title="Add another scope below (traces can be dragged between scopes)" aria-label="Add scope" onClick={() => { activeScope.value = addScope(); }}><Icon name="new" size={14} />Scope</button>}
-            <button class="tb" title="Zoom in" aria-label="Zoom in" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
-            <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
-            <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
-            <button class="tb" title="Fit" aria-label="Fit" onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
+            <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
+            <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
+            <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} disabled={!hasData} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
+            <button class="tb" title="Fit" aria-label="Fit" disabled={!hasData} onClick={() => { scopeReset.value++; clearAutoRanges(); }}><Icon name="fit" /></button>
           <button class={'tb' + (scopeLink.value ? ' on' : '')} title={scopeLink.value ? 'Time axes linked: zoom and pan move every scope together (click to zoom each on its own)' : 'Time axes separate (click to link: zoom and pan move every scope together)'} aria-label="Link scope time axes" aria-pressed={scopeLink.value} onClick={() => { scopeLink.value = !scopeLink.value; }}><Icon name="link" /></button>
             {tab === 'scope' && <button class="tb wide-tb" title="Clear the scope history (all scopes) and restart the auto scale" aria-label="Clear scope" onClick={() => { clearTraces(); clearAutoRanges(); clearHeldRanges(); }}><Icon name="erase" size={14} />Clear history</button>}
           </div>
