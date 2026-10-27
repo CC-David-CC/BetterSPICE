@@ -25,6 +25,8 @@ import { requestCloseTab, cycleTab } from './DocTabs';
 import * as D from '@/agent/desktop';
 import type { Diag } from '@/engine/types';
 import { openCats } from '@/panels/library/Library';
+import { addToScope, scopeCursors, scopeLink, scopeReset } from '@/panels/scope/scope-state';
+import { addScope } from '@/panels/scope/scopes';
 
 /** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir. */
 async function exportNetlist() {
@@ -219,6 +221,17 @@ export function registerCoreCommands() {
       activity.value = [];
       showToast(`Cleared ${before.length} activity entr${before.length === 1 ? 'y' : 'ies'}`, 6000, { action: { label: 'Undo', run: () => { activity.value = [...before, ...activity.peek()]; } } });
     } },
+    // scope and Analysis-view actions that lived only in their own menus and tabs: in the palette too (QL-47)
+    { id: 'scope.addSelection', label: 'Add the selected parts to the scope', menuPath: 'View/Scope tools/Add selection to scope', group: 2.5, enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), disabledHint: 'Select the parts to plot first.', run: () => { setDock('scope')(); for (const id of selection.value) if (doc.value.parts.some(p => p.id === id)) { editor.addProbe(id); addToScope(id); } } },
+    { id: 'scope.new', label: 'New scope pane', menuPath: 'View/Scope tools/New scope', group: 2.5, run: () => { setDock('scope')(); addScope(); } },
+    { id: 'scope.cursors', label: 'Scope cursors', menuPath: 'View/Scope tools/Cursors', group: 2.5, run: () => { setDock('scope')(); scopeCursors.value = !scopeCursors.value; }, checked: () => scopeCursors.value },
+    { id: 'scope.link', label: 'Link scope time axes', menuPath: 'View/Scope tools/Link time axes', group: 2.5, run: () => { scopeLink.value = !scopeLink.value; }, checked: () => scopeLink.value },
+    { id: 'scope.fit', label: 'Scope: reset zoom', menuPath: 'View/Scope tools/Reset zoom', group: 2.5, run: () => { setDock('scope')(); scopeReset.value++; } },
+    ...(['tran', 'ac', 'dc', 'op', 'step', 'fft'] as const).map((k): Command => ({
+      id: `analysis.show.${k}`, label: `Analysis view: ${({ tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT' })[k]} tab`,
+      menuPath: `Analysis/Show tab/${({ tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step', fft: 'FFT' })[k]}`, group: 1.5,
+      run: () => { analysisKind.value = k; if (viewMode.value === 'schematic') viewMode.value = 'analysis'; }, checked: () => analysisKind.value === k,
+    })),
     // Examples
     // priority (before the editor) only when no other dialog is open: E used to swap the Model dialog or the wizard for Examples
     { id: 'examples.open', label: 'Browse examples…', hotkey: 'E', menuPath: 'Examples/Browse', group: 0, priority: () => dialog.value === null || dialog.value === 'examples', run: () => { dialog.value === 'examples' ? closeDialog() : openDialog('examples'); } },

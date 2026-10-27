@@ -4,6 +4,11 @@ import { closeDialog } from '@/state/ui';
 import { allCommands, commandsVersion, fuzzyScore, runCommand } from './commands';
 import { searchPaletteExtras, type PaletteItem } from '@/panels/library/palette';
 
+/** Ids of the commands last run from the palette (newest first, 5), remembered per viewer. */
+const RECENT = 'bs.palRecent';
+function recentIds(): string[] { try { const v = JSON.parse(localStorage.getItem(RECENT) || '[]'); return Array.isArray(v) ? v.map(String).slice(0, 5) : []; } catch { return []; } }
+function remember(id: string) { try { localStorage.setItem(RECENT, JSON.stringify([id, ...recentIds().filter(x => x !== id)].slice(0, 5))); } catch { /* session only */ } }
+
 export function Palette() {
   commandsVersion.value;
   const [q, setQ] = useState('');
@@ -13,11 +18,13 @@ export function Palette() {
   useEffect(() => { input.current?.focus(); }, []);
 
   const items = useMemo<PaletteItem[]>(() => {
+    const recent = recentIds();
     // commands that cannot run now are listed dimmed; running one says why (disabledHint), as the menus and keys do
     const cmds: PaletteItem[] = allCommands().filter(c => c.id !== 'escape' && c.id !== 'palette')
       .map(c => ({ id: c.id, label: c.label, path: c.menuPath?.split('/')[0] ?? '', hotkey: c.hotkey?.split(' / ')[0], run: () => { runCommand(c.id); }, disabled: !!c.enabled && !c.enabled() }));
     const all = [...cmds, ...searchPaletteExtras(q)];
-    if (!q.trim()) return cmds.slice(0, 60);
+    // empty query: the commands last run from here first
+    if (!q.trim()) return [...recent.map(id => cmds.find(c => c.id === id)).filter((c): c is PaletteItem => !!c).map(c => ({ ...c, path: 'Recent' })), ...cmds.filter(c => !recent.includes(c.id))].slice(0, 60);
     return all.map(i => ({ i, s: Math.max(fuzzyScore(q, i.label), fuzzyScore(q, i.path + ' ' + i.label) - 5) }))
       .filter(x => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 60).map(x => x.i);
   }, [q, commandsVersion.value]);
@@ -25,7 +32,7 @@ export function Palette() {
   useEffect(() => { setSel(0); }, [q]);
   useEffect(() => { list.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
 
-  const go = (i: number) => { const it = items[i]; closeDialog(); it?.run(); };
+  const go = (i: number) => { const it = items[i]; closeDialog(); if (it && !it.id.includes(':')) remember(it.id); it?.run(); };
   return (
     <div class="backdrop pal-back" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="pal" role="dialog" aria-label="Command palette">
