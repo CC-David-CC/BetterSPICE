@@ -11,9 +11,11 @@ interface Props<T> {
   class?: string; overscan?: number; label?: string;
   /** scroll back to the top when this value changes (e.g. a new search) */
   resetOn?: unknown;
+  /** logs: follow new items at the end while the user is scrolled to the bottom */
+  stickToEnd?: boolean;
 }
 
-export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label, resetOn }: Props<T>) {
+export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label, resetOn, stickToEnd }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [h, setH] = useState(600);
@@ -25,6 +27,11 @@ export function VirtualList<T>({ items, rowHeight, render, class: cls = '', over
     return () => ro.disconnect();
   }, []);
   useLayoutEffect(() => { if (ref.current) { ref.current.scrollTop = 0; setTop(0); } }, [resetOn]);
+  const atEnd = useRef(true);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (stickToEnd && el && atEnd.current) { el.scrollTop = el.scrollHeight; setTop(el.scrollTop); }
+  }, [items, h, top]);
 
   const prefix = useMemo(() => {
     const p = new Float64Array(items.length + 1);
@@ -37,7 +44,7 @@ export function VirtualList<T>({ items, rowHeight, render, class: cls = '', over
   const rows: ComponentChildren[] = [];
   for (let i = first; i < last; i++) rows.push(<div key={i} class="vrow" role="listitem">{render(items[i], i)}</div>);
   return (
-    <div ref={ref} class={'vlist ' + cls} role="list" aria-label={label} onScroll={e => setTop((e.currentTarget as HTMLDivElement).scrollTop)}>
+    <div ref={ref} class={'vlist ' + cls} role="list" aria-label={label} onScroll={e => { const el = e.currentTarget as HTMLDivElement; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; setTop(el.scrollTop); }}>
       <div style={{ height: `${prefix[first]}px` }} />
       {rows}
       <div style={{ height: `${prefix[items.length] - prefix[last]}px` }} />

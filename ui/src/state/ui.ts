@@ -102,8 +102,14 @@ export function takeOver() {
 export interface ConsoleEntry { id: number; time: number; simTime?: number; part: string; level: 'log' | 'error'; text: string }
 export const consoleLog = signal<ConsoleEntry[]>([]);
 let consoleId = 1;
+const CONSOLE_MAX = 5000;
+let consoleQueue: ConsoleEntry[] = [];
 export function pushConsole(part: string, text: string, level: 'log' | 'error' = 'log', simTime?: number) {
-  const e: ConsoleEntry = { id: consoleId++, time: Date.now(), simTime, part, level, text };
-  const l = consoleLog.value;
-  consoleLog.value = l.length >= 5000 ? [...l.slice(-4999), e] : [...l, e];
+  // the lines of one frame land in one update (one copy of the list, one render), not one per line
+  if (!consoleQueue.length) queueMicrotask(() => {
+    const q = consoleQueue; consoleQueue = [];
+    const l = consoleLog.peek();
+    consoleLog.value = l.length + q.length > CONSOLE_MAX ? [...l, ...q].slice(-CONSOLE_MAX) : [...l, ...q];
+  });
+  consoleQueue.push({ id: consoleId++, time: Date.now(), simTime, part, level, text });
 }
