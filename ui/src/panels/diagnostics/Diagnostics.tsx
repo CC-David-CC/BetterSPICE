@@ -3,6 +3,38 @@ import { useState } from 'preact/hooks';
 import { doc, editor, selection, type Diag } from '@/shell/adapters';
 import { shownDiags as diags } from '@/shell/CanvasSlot';
 import { eng } from '@/shell/format';
+import { applyOps } from '@/state/circuit';
+import { activeTool } from '@/state/ui';
+
+type Pt = [number, number];
+const SOURCES = /^(vdc|vsin|vpulse|vpwl|vsquare|vfunc|battery|idc|isin|ifunc)$/;
+
+/** One-click repairs for the frequent codes, each one undo step. Null when there is nothing safe to offer. */
+function quickFixes(d: Diag): { label: string; title: string; run: () => void }[] {
+  const parts = doc.value.parts;
+  if (d.code === 'E_NO_GROUND') {
+    // ground the negative pin (pin 2) of the first source, else the last pin of the first part
+    const src = parts.find(p => SOURCES.test(p.type)) ?? parts.find(p => p.type !== 'gnd');
+    const at = src?.pins[src.type.startsWith('v') || src.type === 'battery' ? 1 : src.pins.length - 1] as Pt | undefined;
+    if (!src || !at) return [];
+    return [{ label: 'Add ground', title: `Place a ground at ${src.id} pin 2`, run: () => applyOps([{ op: 'add', part: { type: 'gnd', pins: [at] } }], 'user', { summary: `Grounded ${src.id} pin 2` }) }];
+  }
+  if (d.code === 'E_FLOATING_NET' && d.at.length) {
+    const [x, y] = d.at[0] as Pt;
+    return [{ label: 'Add 1 GΩ to ground', title: 'A 1 GΩ bleeder from this net to ground gives it a DC path without loading it', run: () => applyOps([
+      { op: 'add', part: { type: 'res', pins: [[x, y], [x, y + 4]], p: { r: 1e9 } } },
+      { op: 'add', part: { type: 'gnd', pins: [[x, y + 4]] } },
+    ], 'user', { summary: 'Added a 1 GΩ bleeder to ground' }) }];
+  }
+  if (d.code === 'E_UNCONNECTED_PIN' && d.parts.length === 1 && parts.some(p => p.id === d.parts[0])) {
+    const id = d.parts[0];
+    return [
+      { label: 'Wire it', title: `Select ${id} and start the wire tool`, run: () => { selection.value = [id]; editor.focus([id]); activeTool.value = 'wire'; editor.setTool('wire'); } },
+      { label: `Delete ${id}`, title: `Remove ${id} from the circuit`, run: () => applyOps([{ op: 'del', ids: [id] }], 'user', { summary: `Deleted ${id}` }) },
+    ];
+  }
+  return [];
+}
 
 export function Diagnostics() {
   const [sel, setSel] = useState(-1);
@@ -13,15 +45,19 @@ export function Diagnostics() {
     if (here.length) { selection.value = [here[0]]; editor.focus(here); } };
   return (
     <div class="diag-list" role="list">
-      {list.map((d, i) => (
-        <button key={i} class={'diag-row' + (i === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d, i)}>
-          <span class="sev" aria-label={d.severity} />
-          <code class="dcode">{d.code}</code>
-          <span class="dmsg">{d.message}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
-          <span class="dfix"><b>Fix</b> {d.fix}</span>
-          {d.parts.length > 0 && <span class="dparts">{d.parts.join(', ')}</span>}
-        </button>
-      ))}
+      {list.map((d, i) => {
+        const fixes = quickFixes(d);
+        return (
+          <div key={i} role="listitem" class={'diag-row' + (i === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d, i)}>
+            <span class="sev" aria-label={d.severity} />
+            <code class="dcode">{d.code}</code>
+            <span class="dmsg">{d.message}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
+            <span class="dfix"><b>Fix</b> {d.fix}
+              {fixes.map(f => <button key={f.label} class="btn2 sm dqf" title={f.title} onClick={e => { e.stopPropagation(); f.run(); }}>{f.label}</button>)}</span>
+            {d.parts.length > 0 && <span class="dparts">{d.parts.join(', ')}</span>}
+          </div>
+        );
+      })}
     </div>
   );
 }

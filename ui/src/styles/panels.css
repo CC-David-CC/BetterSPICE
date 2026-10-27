@@ -179,6 +179,8 @@ table.meas tr.sel td { color: var(--accent-text); }
   padding: 8px 14px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--text); text-align: left;
 }
 .diag-row:hover, .diag-row.on { background: var(--raised); }
+div.diag-row { cursor: pointer; }
+.dfix .dqf { height: 22px; margin-left: 8px; padding: 0 8px; font-size: 11px; }
 .diag-row.on { box-shadow: inset 2px 0 0 var(--accent); }
 .diag-row .sev { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); align-self: center; }
 .diag-row.warn .sev { background: var(--warn); }
