@@ -139,7 +139,7 @@ T('howto-sim', 'Find the frequency response and the phase margin', ['Bode plot',
   goal: 'Plot gain and phase against frequency and read the −3 dB point and the margins.',
   steps: [
     'Press ' + k('F7') + '.' + see('Simulation setup on the <b>AC sweep</b> tab.'),
-    'Check <b>Input source</b>: the source that gets the 1 V small-signal stimulus.',
+    'Check <b>Input source</b>: the source that gets the 1 V small-signal stimulus. Its pick button lets you click the source on the schematic instead.',
     'Set the range, for example <code>1</code> Hz to <code>1Meg</code> Hz, and <b>Points per decade</b>.',
     'Click <b>Run AC sweep</b>.' + see('A Bode plot of every probe. The strip above it gives the −3 dB frequencies and, for a loop, the gain crossover, the phase margin, the phase crossover and the gain margin.'),
   ],
@@ -260,7 +260,7 @@ T('howto-parts', 'Choose the model a part uses', ['assign model', 'vendor model'
   seeAlso: `${ref('models#Library tab')}, ${ref('t3')}.`,
 }),
 T('howto-parts', 'Get a model from datasheet numbers', ['Quick model', 'fit a model', 'datasheet values', 'no model available'], {
-  goal: 'Build a working model from a few datasheet numbers when the library has none.',
+  goal: 'Build a working model from a few datasheet numbers when the library has none. Resistors and capacitors need none: type their value.',
   steps: [
     'Select the part and press ' + k('Ctrl+Shift+M') + '.' + see('The Quick model tab: datasheet fields on the left, fitted parameters on the right.'),
     'Type the values from the datasheet, for example for a MOSFET V_GS(th) <code>1.8</code>, R_DS(on) <code>8m</code> at V_GS <code>4.5</code>.' + see('The fitted parameters update as you type.'),

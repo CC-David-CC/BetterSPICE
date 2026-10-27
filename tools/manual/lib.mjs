@@ -48,7 +48,7 @@ export const CROP = {
   'model-library': DIALOG_MODEL, 'model-quick': DIALOG_MODEL, 'model-advanced': DIALOG_MODEL, 'model-preview': DIALOG_MODEL,
   'wizard-1': DIALOG_WIZ, 'wizard-3': DIALOG_WIZ, 'wizard-4': DIALOG_WIZ, 'wizard-5': DIALOG_WIZ, 'wizard-6': DIALOG_WIZ,
   'symbol-editor': DIALOG_SYM, 'symbol-pins': DIALOG_SYM, 'console-code': [280, 84, 1320, 890],
-  placing: [290, 250, 960, 280], 'voltage-colours': [290, 250, 990, 330], 'context-menu': [700, 280, 600, 380], 'scope-menu': [640, 84, 480, 916],
+  placing: [290, 250, 960, 280], 'voltage-colours': [290, 250, 990, 330], 'context-menu': [700, 280, 600, 380], 'scope-menu': [740, 620, 480, 375],
   overview: [700, 400, 580, 340], palette: [470, 130, 640, 600], examples: [280, 84, 800, 880], 'my-parts': [0, 84, 280, 890],
   'import-report': [380, 280, 830, 440], 'export-image': [300, 170, 1000, 660], about: [530, 352, 535, 296], 'export-netlist': [560, 700, 720, 290],
 };

@@ -272,7 +272,7 @@ const SCENES = [
   { name: 'insp-wire', steps: [ev(d => window.__bs.openDocJson(d, 'wire.bsc'), wireDoc()), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 700) },
   { name: 'insp-pot', steps: [ev(d => window.__bs.openDocJson(d, 'pot.bsc'), potDoc()), wait(900), warm(0.01), select(['P1']), wait(1200)], clip: clipSel('aside.side', 0, 560) },
   { name: 'tline-coax', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'coax')), wait(1200)], clip: clipSel('aside.side', 0, 640) },
-  { name: 'scope-stats', steps: [...ex(HP), warm(0.02), run('view.scope'), wait(800), async page => { await page.mouse.click(780, Math.round(H * 0.84), { button: 'right' }); await sleep(500); }, clickText('Show stats'), wait(1500)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.66), width: 1040, height: Math.round(innerHeight * 0.34) - 26 })) },
+  { name: 'scope-stats', steps: [...ex(HP), warm(0.02), run('view.scope'), wait(800), async page => { await page.mouse.click(780, Math.round(H * 0.84), { button: 'right' }); await sleep(500); }, clickText('Display$'), clickText('Show stats'), wait(1500)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.66), width: 1040, height: Math.round(innerHeight * 0.34) - 26 })) },
   { name: 'analysis-cursors', steps: [...ex(HP), warm(0.01), ...analysis('tran', { stop: '5m' }), clickText('^Cursors$', 'button'), wait(1200)] },
   // paused scope: the master Go to bar under the scopes, playhead in the middle of the history
   { name: 'scope-scrub', steps: [...ex(HP), warm(0.02), dock('none'), run('view.scope'), wait(1500), pause, wait(600), async page => {

@@ -43,11 +43,10 @@ ${tbl(['Part', 'Datasheet fields (default)', 'Keys for bspice parts quick'], [
   ['Op-amp, comparator', 'Gain-bandwidth (1 MHz), slew rate (0.5 V/µs, typed as <code>500k</code>), offset voltage (2 mV), output headroom to the rails (1.5 V, 0 for rail-to-rail), supply current (0.5 mA)', '<code>gbw, slew, vos, rail, iq, avol_db, rout</code> (comparator: <code>tpd, hyst, opendrain</code>)'],
   ['Relay', 'Coil voltage (5 V), coil resistance (125 Ω), pick-up voltage (3.75 V), drop-out voltage (0.5 V), contact resistance (0.1 Ω)', '<code>v_coil, r_coil, v_pick, v_drop, r_contact</code>'],
   ['Inductor', 'Inductance (10 µH), DC resistance (50 mΩ), saturation current (3 A)', '<code>l, dcr, isat</code>'],
-  ['Capacitor', 'Capacitance (10 µF), ESR (10 mΩ), ESL (1 nH)', '<code>c, esr, esl</code>'],
   ['Switch', 'On resistance (10 mΩ), off resistance (1 GΩ)', '<code>ron, roff</code>'],
   ['TVS, varactor, JFET', 'Command line and AI tools only', '<code>vbr, vc, ipp, cj</code>, <code>cj, vbr</code>, <code>vgs_off, idss</code>'],
 ])}
-<p>The fields start from the part's present part file where it has one. <b>Apply to <i>part</i></b> sets the fitted values. A part that had a vendor model is renamed <i>model</i> (fitted) and no longer loads the vendor file. <b>Save as .bspart</b> writes the result as a part file (<code>mpn-quick.bspart</code>).</p>
+<p>Resistors and capacitors have no Quick model tab: type their value in the inspector. The fields start from the part's present part file where it has one. <b>Apply to <i>part</i></b> sets the fitted values. A part that had a vendor model is renamed <i>model</i> (fitted) and no longer loads the vendor file. <b>Save as .bspart</b> writes the result as a part file (<code>mpn-quick.bspart</code>).</p>
 ${example('Model a MOSFET from its datasheet', ['Place an N-channel MOSFET (' + k('M') + ') and select it.', 'Press ' + k('Ctrl+Shift+M') + '. Type V_GS(th) <code>1.8</code>, R_DS(on) <code>8m</code> at V_GS <code>4.5</code>, C_iss <code>2.2n</code>.', 'Press <b>Apply</b>.'], 'The fitted vto and kp appear on the right and in the inspector. The part now switches at about 1.8 V and conducts with 8 mΩ at 4.5 V of gate drive.')}
 <h3>Advanced tab</h3>
 ${fig('model-advanced', 'Advanced: every parameter of the part.')}

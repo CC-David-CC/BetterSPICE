@@ -23,7 +23,7 @@ ${steps([
 ])}
 <h3>The Import report</h3>
 ${fig('import-report', 'The Import report after a KiCad import.')}
-<p>While the importer runs, a message says <i>"Importing &lt;file&gt;…"</i>, and a second import waits for it. The report opens after the import. It has a summary sentence, number tiles and sections. Rows that name a part are links: a click selects the part, zooms to it and closes the report. Parts that were not recognised have an <b>Assign model…</b> button. ${m('File', 'Import report…')} reopens the report of an imported tab.</p>
+<p>While the importer runs, a message says <i>"Importing &lt;file&gt;…"</i>, and a second import waits for it. The report opens after the import. It has a summary sentence, number tiles and sections. Rows that name a part are links: a click selects the part, zooms to it (no further than a fit, 1.3×) and closes the report. Parts that were not recognised have an <b>Assign model…</b> button. ${m('File', 'Import report…')} reopens the report of an imported tab.</p>
 ${tbl(['Item', 'Meaning'], [
   ['Format, Grid in mm', 'The source tool and its grid.'],
   ['Components, Recognised, Not recognised, Skipped', 'How many symbols, how many became simulated devices, how many stayed boxes, and how many have no electrical meaning (logos, mounting holes).'],
@@ -31,7 +31,8 @@ ${tbl(['Item', 'Meaning'], [
   ['Nets in the source / in the circuit, Pins checked', 'The net check: every net must keep the same pins.'],
   ['Joined with ~ labels, Nets merged', 'Nets joined by name, as the source tool did.'],
   ['Not recognised (placed as boxes)', 'Shown first. Each part with its symbol and the reason.'],
-  ['Warnings', 'Shown first, amber: importer diagnostics with their codes and fixes, and <code>I_MODEL_FIT</code> where live values came from a catalogue model.'],
+  ['Errors', 'Shown first, red: problems that stopped part of the import, counted in the summary line, such as <i>"0 warnings, 1 error"</i>.'],
+  ['Warnings', 'Amber: importer diagnostics with their codes and fixes, and <code>I_MODEL_FIT</code> where live values came from a catalogue model.'],
   ['Recognised', 'Each part: reference, symbol → device type and variant, value, model, confidence, pin map and the rule that matched it.'],
   ['Skipped, Added supplies, Sheets', 'What was left out, which sources were added, and the sheet structure.'],
 ])}
@@ -152,7 +153,7 @@ ${tbl(['Key or gesture', 'What it does'], [
   [k('Up') + ' / ' + k('Down'), 'Moves through the list.'],
   [k('Left') + ' / ' + k('Right'), 'Changes category, when not searching.'],
   [k('Enter') + ' or ' + act('click'), 'Opens the example in a new tab.'],
-  [k('Shift+Enter') + ' or ' + act('Shift-click'), 'Replaces the circuit in the current tab. There is no unsaved-changes question and the undo history is cleared, so use Enter if in doubt.'],
+  [k('Shift+Enter') + ' or ' + act('Shift-click'), 'Opens it in a new tab too; the browser says so. Nothing is replaced, so no unsaved work is lost.'],
   [k('Esc'), 'Closes the browser.'],
 ])}
 <p>While you search, the browser shows the number of results and each category's match count. The Examples menu has one entry per category, and the library search lists matching examples too. The desktop reads the <code>examples</code> folder next to the app, or the folder in <code>BSPICE_EXAMPLES</code>.</p>

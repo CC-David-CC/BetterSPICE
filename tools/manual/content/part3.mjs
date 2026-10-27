@@ -72,11 +72,11 @@ ${fig('scope', 'The Scope tab: two voltage probes, each with its live value in t
 <h3>The scope</h3>
 ${bullets([
   'The scope keeps the most recent 6 seconds of real time. At a timebase of 10 ms/s that is 60 ms of circuit time. The axis shows the time since the run started: it starts at 0 when you press Restart, and the right end shows the time of the newest sample in brighter text.',
-  'Traces of different units on one scope, such as a voltage and a current, get a pane each, with a shared time axis, so both stay readable.',
+  'Traces of different units on one scope, such as a voltage and a current, get a pane each, with a shared time axis, so both stay readable. Even a small pane shows at least three labelled values on its axis.',
   'The header of each scope shows its name, a chip per trace with its colour and latest value, and buttons for the probe tool, pop out and remove.',
   'Click a trace chip to hide or show it. Drag a chip onto another scope to move the trace there.',
   'Hold the pointer over the plot to read every trace at that instant. Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
-  'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Link time axes</b> (the chain button, on by default), <b>Clear</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>.',
+  'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Link time axes</b> (the chain button, on by default), <b>Clear history</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>. Zoom, cursors and fit are greyed on a tab with no data yet. When the window is narrow, the dock tabs scroll, with ‹ and › arrows on the side that has more tabs; each tab\'s tooltip shows its key.',
   'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
 ])}
 <h3>Several scopes</h3>
@@ -86,7 +86,7 @@ ${bullets([
 <p>Pause the simulation (${k('Space')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes. Its ends are the start of the run (0 s after Restart or Clear) and the time you paused. While running, the scopes show only the last screen of time. Once paused they hold the whole run, so you can scrub or zoom out back to the start.</p>
 ${fig('scope-scrub', 'A paused run: the Go to bar under the scopes and the orange playhead with the value of each trace.')}
 ${bullets([
-  'The playhead starts at the end of the paused run. Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
+  'The playhead starts at the end of the paused run, and Restart clears the paused window and the playhead. Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
   'The slider follows the zoom. Zoomed out, a drag sweeps the whole run. Zoomed in, the playhead moves at the scale of the plot, so a drag of one plot width moves it one screen of time. Click the track to jump there. The shaded band on the track, the window the scopes show, can be dragged too. The shaded band on the track is the window the scopes show. With the slider focused, the arrow keys step (Shift for bigger steps), Home and End go to the ends.',
   'An orange playhead marks that time on every scope, with a box listing the value of each trace there.',
   'When the scopes are zoomed in and linked, they centre on the playhead and keep their zoom, so you can step through the run in detail.',
@@ -97,20 +97,16 @@ ${bullets([
 ${example('Step through an overload', ['Open a circuit with a load step and press ' + k('Space') + ' a little after the step.', 'Wheel-zoom one scope until the step fills the window: all scopes follow.', 'Type the step time in <b>Go to</b> and press Enter, then drag the slider a little either side.'], 'Every scope centres on the step, and the playhead boxes show the voltages and currents at each instant.')}
 <h3>The scope menu</h3>
 ${fig('scope-menu', 'The scope menu, opened by right-clicking the plot.')}
-${tbl(['Section', 'Entry', 'What it does'], [
+<p>The menu has groups, and one group is open at a time: <b>Traces</b>, <b>Scale</b>, <b>Time (all scopes)</b>, <b>Trigger</b>, <b>Display</b>, <b>Scopes and windows</b>, then <b>Export CSV</b>. It fits the window height and scrolls when it must.</p>
+${tbl(['Group', 'Entry', 'What it does'], [
   ['Traces', 'A tick per trace', 'Shows or hides the trace.'],
+  ['', '<b>Rename</b>', 'Renames the trace in place: one undo step; the probe keeps its point, scope and colour.'],
+  ['', 'Colour swatches', 'One of the six trace colours, or the default (by order). Saved with the probe.'],
   ['', '<b>→ 2</b>, <b>→ 3</b> …', 'Moves the trace to that scope.'],
   ['', '<b>FFT</b>', 'Shows the spectrum of that trace in the FFT tab.'],
   ['', '<b>Remove</b>', 'Deletes the probe from the circuit.'],
   ['', '<b>Add probe to this scope</b> (P)', 'Makes this scope the target and starts the probe tool.'],
-  ['Windows', 'Pop scope N out / Put scope N back', 'Moves the scope into its own window and back.'],
-  ['', 'Move scope N to scope window k', 'Joins another pop-out scope window.'],
-  ['', 'Pop all scopes out into one window', 'All scopes in one window.'],
-  ['', 'Pop the whole dock out', 'Scopes, Bode, FFT and the other tabs in their own window.'],
-  ['Scopes', 'New scope', 'Adds a scope.'],
-  ['', 'Move <i>trace</i> to a new scope', 'A new scope with that trace.'],
-  ['', 'Remove scope N', 'Its traces move to a neighbour.'],
-  ['Scale', 'Auto fit', 'The vertical range follows the data. It grows at once and shrinks only after the traces used less than half of it for a second, so it does not jump.'],
+  ['Scale', 'Auto fit', 'The vertical range follows the data. It grows at once and shrinks only after the traces used less than half of it for a second, so it does not jump. Paused, it fits at once.'],
   ['', 'Max hold (grow only)', 'The range only grows.'],
   ['', 'Fix current scale', 'Freezes the range as it is now.'],
   ['Time (all scopes)', 'Faster (window ÷ 2) / Slower (window × 2)', 'Halves or doubles the time window.'],
@@ -119,10 +115,13 @@ ${tbl(['Section', 'Entry', 'What it does'], [
   ['', 'Rising edge / Falling edge', 'Holds the newest matching edge of the source trace at a quarter of the window, at the middle of the trace\'s range, so a periodic signal stands still.'],
   ['', 'Source: <i>trace</i>', 'Click to cycle the trigger source.'],
   ['Display', 'Stack traces', 'One pane per trace instead of overlaid.'],
-  ['', 'Show stats', 'A table per trace with Max, Min, Avg, RMS, P-P, Freq and Duty over the visible window.'],
+  ['', 'Show stats (max, min, RMS, freq, duty)', 'A table per trace with Max, Min, Avg, RMS, P-P, Freq and Duty over the visible window.'],
   ['', 'Cursors', 'Cursor lines A and B with a readout.'],
   ['', 'Hold picture', 'Freezes the picture while the simulation keeps running.'],
-  ['', 'Export CSV', 'Saves the rows in the visible window as <code>scopeN.csv</code>: a time column in run time (the time on the axis) and one column per trace with its unit.'],
+  ['Scopes and windows', 'New scope, Move <i>trace</i> to a new scope, Remove scope N', 'Adds or removes a scope. A removed scope\'s traces move to a neighbour.'],
+  ['', 'Pop scope N out / Put scope N back', 'Moves the scope into its own window and back. Move scope N to scope window k joins another one.'],
+  ['', 'Pop all scopes out / Pop the whole dock out', 'All scopes, or the whole dock, in their own window.'],
+  ['Export CSV', '', 'Saves the rows in the visible window as <code>scopeN.csv</code>: a time column in run time and one column per trace with its unit.'],
 ])}
 ${fig('scope-stats', 'Show stats: maximum, minimum, average, RMS, peak to peak, frequency and duty cycle for each trace.')}
 <p>Average and RMS are weighted by time. Frequency and duty cycle are measured at the middle level with hysteresis, and show a dash when the signal has no real swing.</p>
@@ -236,7 +235,8 @@ ${bullets([
   '<b>Run</b> closes the dialog, runs, and switches the Schematic view to the Analysis view.',
   'A new circuit fills the setup from its own parts: the AC and DC sources are real sources of the circuit, the step parameter is its first resistor, the FFT signal its first probe.',
   'Source, output node, parameter and probe fields list what the circuit has to choose from, and say when a name you typed is not in it. A current source\'s DC sweep is in amperes.',
-  'The settings of every tab are saved in the circuit file, as an undoable edit that marks the circuit changed, and a circuit reopens on the analysis it showed last.',
+  'The source, output-node and probe fields have a <b>pick on schematic</b> button: the dialog closes, you click the source, net or probe on the canvas, and it opens again with the field filled. Esc cancels; a click on something that does not fit says why.',
+  'The settings of every tab are saved in the circuit file, as an undoable edit that marks the circuit changed, and a circuit reopens on the analysis it showed last. Running an analysis does not mark the circuit changed and is not an undo step.',
 ])}
 ${tbl(['Analysis', 'Key', 'Result'], [
   ['Transient', k('Shift+F5') + ', or ' + k('F5') + ' to run it directly', 'Signals against time'],
@@ -267,7 +267,7 @@ ${fields([
   ['Points per decade', 'number, at least 1', '50', 'Frequencies per decade.'],
   ['Output node', 'a net name, optional', 'empty', 'Also plot this net, written <code>VOUT</code> or <code>V(VOUT)</code>. Probes are always plotted.'],
 ])}
-<p>The result is a Bode plot: magnitude in dB and phase in degrees. The phase is unwrapped, so it runs on past −180° without jumping by 360°, in the plot and in <code>bode.csv</code>. The margins strip above it shows, for the output trace, the <b>-3 dB</b> frequencies (up to two), the <b>Gain crossover</b>, the <b>Phase margin</b> (amber below 45°), the <b>Phase crossover</b> and the <b>Gain margin</b> (amber below 6 dB).</p>
+<p>The result is a Bode plot: magnitude in dB and phase in degrees. Where the gain is below −200 dB the phase is not drawn, and when every probe sits at that floor the result says <i>"No small-signal path from V1 to … at this operating point"</i>. The phase is unwrapped, so it runs on past −180° without jumping by 360°, in the plot and in <code>bode.csv</code>. The margins strip above it shows, for the output trace, the <b>-3 dB</b> frequencies (up to two), the <b>Gain crossover</b>, the <b>Phase margin</b> (amber below 45°), the <b>Phase crossover</b> and the <b>Gain margin</b> (amber below 6 dB).</p>
 ${fig('analysis-ac', 'AC sweep of the active high-pass filter: gain and phase.')}
 <h3>DC sweep</h3>
 ${fig('setup-dc', 'Setup, DC sweep tab.')}

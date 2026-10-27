@@ -84,7 +84,7 @@ ${tbl(['Group', 'Controls'], [
   ['.ac', 'Shows the AC range, for example <code>1 Hz–1 MHz</code>. Click to open the AC setup.'],
   ['.step', 'Shows the stepped parameter and the number of values, for example <code>R1.r ×5</code>. Click to open the step setup.'],
 ])}
-<p>When the window is narrow, the groups that matter least fold into a <b>More tools</b> menu, and they come back as soon as there is room. Select, Wire and Probe never fold, and Undo and Redo fold last. Below 1500 px the timebase and dot sliders get shorter.</p>
+<p>When the window is narrow, the toolbar first turns the timebase into a compact <b>Timebase 10 ms/s ▾</b> button (a click opens the full slider, value and unit; Esc or a click outside closes it) and drops the <b>Simulate for</b> and <b>max step</b> labels; the fields keep their tooltips. If that is not enough, the groups that matter least fold into a <b>More tools</b> menu, and they come back as soon as there is room. Select, Wire and Probe never fold, and Undo and Redo fold last.</p>
 <p>Number fields in the toolbar show the value with its unit, such as <code>200 ms</code>. Click a field to select its value, type <code>200m</code>, <code>0.2</code> or <code>1u</code>, and press Enter. A second click places the caret. Esc cancels. Text that is not a number turns the field red and a message says what was kept, for example <i>"Simulate for: "abc" is not a value (try 4.7k, 100n, 2.2u), kept 200 ms."</i></p>
 <h3>The status bar in detail</h3>
 ${fig('statusbar', 'The status bar.')}
@@ -114,7 +114,7 @@ ${tbl(['View', 'Key', 'Shows'], [
   ['Split', k('Ctrl+3'), 'The schematic on top and the Analysis view below. Click a net or a part in the schematic to add its trace. Simulate (F5) switches to Split.'],
 ])}
 <h3>Resizing panes</h3>
-<p>${m('View', 'Hide library')} (${k('Ctrl+B')}), ${m('View', 'Hide inspector and measurements')} (${k('Ctrl+Shift+B')}) and ${m('View', 'Hide dock')} (${k('Ctrl+J')}) give the canvas more room. They are remembered.</p>
+<p>${m('View', 'Hide library')} (${k('Ctrl+B')}), ${m('View', 'Hide inspector and measurements')} (${k('Ctrl+Shift+B')}) and ${m('View', 'Hide dock')} (${k('Ctrl+J')}) give the canvas more room. They are remembered, and a command that needs a hidden pane (a dock tab key, the library search, My parts) shows it again.</p>
 <p>Every pane edge can be dragged: the library width, the inspector width (260 px to 45 % of the window), the Measurements height, the dock height and the split height. Double-click an edge to put that one back. With an edge focused, the arrow keys move it by 16 px, with Shift by 64 px. The sizes are remembered, and sizes saved on a larger monitor are fitted to the window. ${m('View', 'Reset pane sizes')} puts every pane back.</p>
 <h3>Themes and colours</h3>
 ${pair('window', 'The dark theme (default).', 'window-light', 'The light theme, for printing and bright rooms.')}
@@ -201,7 +201,7 @@ ${bullets(['Click a menu title to open it. While one is open, moving the pointer
   'Long menus use two or three columns. Submenus such as ' + m('Place', 'Transmission line') + ' and ' + m('View', 'Scope tools') + ' open to the side.'])}
 ${Object.entries(MENUS).map(([mn, rows]) => `<h3>${mn}</h3>${has0('menu-' + mn.toLowerCase()) ? `<div class="menurow"><div class="mshot">${fig('menu-' + mn.toLowerCase(), `The ${mn} menu.`, 'menu')}</div><div class="mtable">${menuTbl(rows)}</div></div>` : menuTbl(rows)}`).join('')}
 <h3>Command palette</h3>
-<p>${k('Ctrl+K')} opens a search box over every command and every part and model in the library. Type part of a name, for example <code>exp png</code> or <code>tlv9062</code>. The search matches letters in order, so a few letters are enough, and whole-word matches rank first. ${k('Up')} and ${k('Down')} choose, ${k('Enter')} runs, ${k('Esc')} closes. With nothing typed, it lists the last five commands you ran from it under <b>Recent</b>. Commands that cannot run now are listed dimmed; ${k('Enter')} on one shows why. Every row shows the command's menu and shortcut, so the palette is also the quickest way to learn the keys.</p>
+<p>${k('Ctrl+K')} opens a search box over every command and every part and model in the library. Type part of a name, for example <code>exp png</code> or <code>tlv9062</code>. The search matches letters in order, so a few letters are enough, and whole-word matches rank first. ${k('Up')} and ${k('Down')} choose, ${k('Enter')} runs, ${k('Esc')} closes. With nothing typed, it lists the last five commands you ran from it under <b>Recent</b>. Commands that cannot run now are listed dimmed; ${k('Enter')} on one says why, for example <i>"Select a part first."</i> or <i>"Nothing to undo."</i> Every row shows the command's menu and shortcut, so the palette is also the quickest way to learn the keys.</p>
 ${pair('palette', 'The command palette (Ctrl+K).', 'shortcuts', 'Help › Keyboard shortcuts (?), with its filter box.')}
 <h3>Keyboard rules</h3>
 ${bullets(['Keys are matched by letter, so they work on any keyboard layout. With a non-Latin layout, punctuation keys follow the key position.',
