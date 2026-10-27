@@ -1267,7 +1267,7 @@ export class Editor {
   bind() {
     const c = this.canvas;
     const pos = (e: MouseEvent): [number, number] => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement | Window, ev: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions) => {
+    const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement | Window | Document, ev: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions) => {
       el.addEventListener(ev, fn as EventListener, opts);
       this.disposers.push(() => el.removeEventListener(ev, fn as EventListener, opts));
     };
@@ -1298,8 +1298,12 @@ export class Editor {
       if (this.pressed) { const id = this.pressed; this.pressed = null; S.pressParam(id, 'state', 0); }
       if (this.drag) { this.drag = null; this.preview = null; this.markDirty(); }
     });
-    on(window, 'keydown', e => this.onKey(e));
-    on(window, 'keyup', e => {
+    // keys on the document, not the window: a document listener always runs before the window's bubble listeners, so
+    // the editor's keys (R turns the part being placed, ...) come before the shell's commands however often the canvas
+    // was mounted again (a window listener added later ran after the shell's). The shell's capture-phase keys, menus
+    // and text fields still come first.
+    on(document, 'keydown', e => this.onKey(e));
+    on(document, 'keyup', e => {
       if (e.key === ' ' && this.spaceDown) {
         this.spaceDown = false;
         if (!this.spaceUsed && !isTyping(e) && hotkeysEnabled.peek()) S.toggle();
