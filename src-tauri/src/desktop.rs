@@ -261,9 +261,14 @@ pub fn restore_window<R: Runtime>(app: &tauri::AppHandle<R>) {
 
 pub fn save_window<R: Runtime>(w: &tauri::Window<R>) {
     let maximized = w.is_maximized().unwrap_or(false);
+    let minimized = w.is_minimized().unwrap_or(false);
     let mut s: WinState = std::fs::read_to_string(win_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    s.maximized = maximized;
-    if !maximized && !w.is_minimized().unwrap_or(false) {
+    // Windows reports a minimized window as not maximized: closed from the taskbar while minimized, it kept "maximized"
+    // false and the next start came up restored. Minimized, the stored state stays as it was.
+    if !minimized {
+        s.maximized = maximized;
+    }
+    if !maximized && !minimized {
         if let (Ok(p), Ok(z)) = (w.outer_position(), w.inner_size()) {
             s.x = p.x;
             s.y = p.y;
