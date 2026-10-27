@@ -82,7 +82,7 @@ immediately, with no restart; parameter edits keep the circuit's state.
   a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
   cursors, hold, and CSV export.
 - **Layout**: drag any pane edge to resize it (double-click an edge to reset); View → Reset pane sizes.
-- **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button. **Alt+4** lists every
+- **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button. **Alt+6** lists every
   problem with its code, a sentence naming the part and net, and the fix. Click a row to highlight the parts.
   Examples: `E_NO_GROUND`, `E_FLOATING_NET`, `E_VSRC_LOOP`, `E_NEWTON`.
 - A few part types are not simulated by the fast engine yet: gate drivers, H-bridges, LED controllers and
@@ -162,7 +162,7 @@ and more. Each opens running, with probes on the signals worth watching.
 
 ## 10. Logic analyzer and digital control
 
-**Alt+6** opens the Logic tab: digital channels and buses with their states. Right-click a net → **Add to logic
+**Alt+4** opens the Logic tab: digital channels and buses with their states. Right-click a net → **Add to logic
 analyzer…** adds a channel with a threshold. Programmable `ctrl` blocks (Rhai code: `init`, `step`, ADC inputs,
 PWM / digital / DAC outputs) show their code in the inspector's **Code** tab. `log()` output goes to the
 **Console** tab, and script errors show up as `E_SCRIPT` diagnostics with the line and column. Try
@@ -177,7 +177,7 @@ edits the same document you see, with the same operations as your own clicks.
   touches.
 - **Esc** or **Take over** stops it. Turning **Follow AI** off (Ctrl+Shift+F) keeps your view where it is while
   its edits still appear.
-- **Activity** (Alt+5) logs every edit and run by `user` or `ai:<name>`. Click an entry to highlight what it
+- **Activity** (Alt+7) logs every edit and run by `user` or `ai:<name>`. Click an entry to highlight what it
   touched. Parts last changed by an agent carry an **AI** badge in the inspector.
 - Agents can also run analyses, read measurements and waveforms, take screenshots, build reports, verify against
   ngspice, create parts and symbols, open examples and import projects ([AGENT_API.md](AGENT_API.md)).
