@@ -9,7 +9,8 @@ export function eng(v: number, unit = '', digits = 3): string {
   if (NO_PREFIX.has(unit)) {
     // logarithmic and angular units never take SI prefixes: -6000 dB, not -6 kdB
     const a = Math.abs(v), d = a >= 100 ? 0 : a >= 10 ? 1 : 2;
-    return v.toFixed(d).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1') + (unit === '°' || unit === '%' ? '' : TS) + unit;
+    // (a value that rounds to zero is "0", never "-0")
+    return v.toFixed(d).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1').replace(/^-0$/, '0') + (unit === '°' || unit === '%' ? '' : TS) + unit;
   }
   const a = Math.abs(v);
   if (a < 1e-15) return '0' + TS + unit;
