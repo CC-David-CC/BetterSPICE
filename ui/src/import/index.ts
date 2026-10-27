@@ -55,9 +55,12 @@ function stem(name: string): string {
   return base.replace(/\.[^.]+$/, '');
 }
 
+/** The importer writes severity like the engine ("Error" / "Warning"); the UI compares lower case. */
+const lower = (ds: any[]): any[] => ds.map(d => (d && typeof d === 'object' ? { ...d, severity: String(d.severity ?? 'error').toLowerCase() } : d));
+
 function diagsOf(e: any): any[] {
-  if (Array.isArray(e)) return e;
-  if (e && Array.isArray(e.diags)) return e.diags;
+  if (Array.isArray(e)) return lower(e);
+  if (e && Array.isArray(e.diags)) return lower(e.diags);
   return [];
 }
 
@@ -99,8 +102,9 @@ export async function importFile(src: File | ImportSource, options: ImportOption
   }
   if (!raw || typeof raw !== 'object' || !raw.doc) throw fail(name, 'the importer returned no circuit.');
   const report = raw.report || {};
+  if (Array.isArray(report.warnings)) report.warnings = lower(report.warnings);
   await applyCatalogFits(raw.doc, report).catch(() => { /* the catalog is optional: parts keep the generic values */ });
-  return { doc: raw.doc, name: raw.doc?.name || stem(name), report, diags: raw.diags || [] };
+  return { doc: raw.doc, name: raw.doc?.name || stem(name), report, diags: lower(raw.diags || []) };
 }
 
 /** Typed parts (op-amp, diode, ...) that name a vendor model from the project (p.model + p.lib) get the live-view
