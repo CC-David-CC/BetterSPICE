@@ -9,11 +9,30 @@ function load(): Sizes { try { return JSON.parse(localStorage.getItem(KEY) || '{
 function save(s: Sizes) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable: session only */ } }
 const sizes: Sizes = load();
 const root = () => document.documentElement;
-for (const [k, v] of Object.entries(sizes)) if (typeof document !== 'undefined' && isFinite(v)) root().style.setProperty(k, v + 'px');
+
+/** The size a pane may take in the current window. A size saved on a bigger monitor must not squeeze the canvas to
+ *  nothing or push the side panel and status bar off screen; the saved size comes back when the window grows. */
+function fitted(v: string, px: number): number {
+  const W = window.innerWidth, H = window.innerHeight;
+  if (v === '--lib-w' || v === '--side-w') {
+    const other = v === '--lib-w' ? '--side-w' : '--lib-w';
+    const mine = Math.min(px, W * 0.45), theirs = Math.min(sizes[other] ?? (other === '--lib-w' ? 312 : 340), W * 0.45);
+    const room = W - 320; // the canvas keeps at least 320 px
+    return mine + theirs > room ? Math.max(v === '--lib-w' ? 200 : 260, Math.round((mine * room) / (mine + theirs))) : mine;
+  }
+  if (v === '--wave-read-w') return Math.min(px, W * 0.5);
+  if (v === '--dock-h' || v === '--split-h' || v === '--meas-h') return Math.max(90, Math.min(px, H - 260));
+  return px;
+}
+function applySizes() {
+  if (document.body?.classList.contains('resizing-x') || document.body?.classList.contains('resizing-y')) return; // a drag sets its own
+  for (const [k, v] of Object.entries(sizes)) if (isFinite(v)) root().style.setProperty(k, Math.round(fitted(k, v)) + 'px');
+}
+if (typeof document !== 'undefined') { applySizes(); window.addEventListener('resize', applySizes); }
 
 export function setPaneSize(v: string, px: number | null) {
   if (px === null) { delete sizes[v]; root().style.removeProperty(v); }
-  else { sizes[v] = Math.round(px); root().style.setProperty(v, Math.round(px) + 'px'); }
+  else { sizes[v] = Math.round(px); root().style.setProperty(v, Math.round(fitted(v, px)) + 'px'); }
   save(sizes);
   window.dispatchEvent(new Event('resize')); // canvases and the toolbar re-measure
 }
