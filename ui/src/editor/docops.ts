@@ -340,7 +340,14 @@ function topologyOf(d: BscDoc) { let t = topoCache.get(d); if (!t) topoCache.set
 /** Net labels that join the ends of rubber bands no route could reach without touching another net: the net's own
  *  label name when it has one, else the next free NET<n>. */
 function tieLabels(doc: BscDoc, labels: BscLabel[], tie: { net: number; at: Pt[] }[], topo: ReturnType<typeof buildTopology>): BscLabel[] {
-  const taken = new Set([...doc.labels.map(l => l.name), ...(doc.power || []).map(p => p.net), ...(doc.globals || []).map(g => g.name), ...(doc.ports || []).map(p => p.name)]);
+  // every name of this sheet and of the sheets inside it: a new NET<k> must not meet a global label of a child sheet
+  // (the engine keeps sheet-local labels apart, but a name used nowhere needs no rule to stay apart)
+  const taken = new Set<string>();
+  const names = (d: BscDoc, depth: number) => {
+    for (const x of [...d.labels.map(l => l.name), ...(d.power || []).map(p => p.net), ...(d.globals || []).map(g => g.name), ...(d.ports || []).map(p => p.name)]) taken.add(x);
+    if (depth < 16) for (const sh of d.sheets || []) if (sh.doc && typeof sh.doc === 'object') names(sh.doc as BscDoc, depth + 1);
+  };
+  names(doc, 0);
   const named = new Map<number, string>(), out: BscLabel[] = [];
   let k = 1;
   for (const t of tie) {
