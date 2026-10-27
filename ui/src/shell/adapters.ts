@@ -407,8 +407,11 @@ async function withProbes(r: AnalysisResult, d: Doc, probes: BscProbe[], params:
     const { out, missing } = pickBodeProbes(r.bode.series, r.bode.f, probes, d, map);
     if (want) { const s = byOut(r.bode.series); if (!s) missing.push({ label: want, kind: 'v' }); else if (!out.some(x => x.name === s.name)) out.push(s); }
     // "All signals" leaves out nodes with no small-signal response (supply rails, ground-tied nets, at the engine
-    // floor near -6000 dB); a probe on one still shows it
-    return { ...r, bode: { ...r.bode, series: out, all: r.bode.series.filter(acLive) }, missing: missing.map(x => x.label) };
+    // floor near -6000 dB); a probe on one still shows it, without the phase (round-off noise down there)
+    const quiet = <T extends { magDb: ArrayLike<number>; phaseDeg: Float64Array }>(s: T): T => ({ ...s, phaseDeg: s.phaseDeg.map((ph, i) => (s.magDb[i] > -200 ? ph : NaN)) });
+    const dead = out.length > 0 && !out.some(acLive);
+    const note = dead ? `No small-signal path from ${(params.source || '').trim() || 'the source'} to ${out.map(s => s.name).join(', ')} at this operating point: the response is at the engine floor (about −300 dB).` : undefined;
+    return { ...r, ...(note ? { note: r.note ? `${r.note} ${note}` : note } : {}), bode: { ...r.bode, series: out.map(quiet), all: r.bode.series.filter(acLive) }, missing: missing.map(x => x.label) };
   }
   if (r.kind === 'tran' || r.kind === 'dc') {
     const all = r.waves.series;
