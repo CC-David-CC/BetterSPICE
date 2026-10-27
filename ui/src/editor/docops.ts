@@ -596,6 +596,14 @@ function relayout(p: BscPart, variant: string | undefined, params: Record<string
 }
 
 /* ------------------------------------------------------------ apply */
+/** `rot` of add / place_part as quarter turns 0-3: quarter turns or degrees (90, 180, 270) are both accepted (a 90
+ *  read as quarter turns used to give 180°). */
+function quarterTurns(rot: unknown, what: string): number {
+  const r = Number(rot || 0), q = Math.abs(r) >= 4 && r % 90 === 0 ? r / 90 : r;
+  if (!Number.isInteger(q)) throw new Error(`${what}: rot ${JSON.stringify(rot)} must be quarter turns (0-3) or degrees (90, 180, 270)`);
+  return ((q % 4) + 4) % 4;
+}
+
 const isGridPt = (q: unknown): q is Pt => Array.isArray(q) && q.length === 2 && Number.isInteger(q[0]) && Number.isInteger(q[1]);
 const isNumPt = (q: unknown) => Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && isFinite(v));
 const isName = (v: unknown) => typeof v === 'string' && v.trim() !== '';
@@ -653,7 +661,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if ((src as any).symbol !== undefined) nd0 = embedSymbol(doc, (src as any).symbol, id);
       if (!pins) {
         const at = src.at || [0, 0];
-        const o = { r: (src.rot || 0) & 3, m: !!src.mirror };
+        const o = { r: quarterTurns(src.rot, `Part ${id}`), m: !!src.mirror };
         pins = (src as any).symbol !== undefined ? placePartPins({ ...(src as any), variant, p }, at, o) : placePins(src.type, variant, at, o, p);
       } else if ((src as any).symbol !== undefined) {
         const us = partSymbol({ ...(src as any), variant, p, pins });
@@ -1238,9 +1246,7 @@ function placePart(doc: BscDoc, op: Extract<Op, { op: 'place_part' }>): OpResult
   if (!docPartDef(doc, draft.ref)) d = { ...d, partDefs: { ...((d.partDefs as object) || {}), [draft.ref]: bs } };
   if (draft.symbol && !(d.symbols as any)?.[draft.symbol.id]) d = { ...d, symbols: { ...((d.symbols as object) || {}), [draft.symbol.id]: { bssym: 1, ...draft.symbol } } };
   useDocSymbols(d);
-  const rot = Number(op.rot || 0), q = Math.abs(rot) >= 4 && rot % 90 === 0 ? rot / 90 : rot;
-  if (!Number.isInteger(q)) throw new Error(`place_part: rot ${JSON.stringify(op.rot)} must be quarter turns (0-3) or degrees (90, 180, 270)`);
-  const part = { ...draftPart(draft), p: { ...draft.p, ...(op.p || {}) }, ...(op.id ? { id: op.id } : {}), at: op.at || [0, 0], rot: ((q % 4) + 4) % 4, mirror: !!op.mirror } as any;
+  const part = { ...draftPart(draft), p: { ...draft.p, ...(op.p || {}) }, ...(op.id ? { id: op.id } : {}), at: op.at || [0, 0], rot: quarterTurns(op.rot, 'place_part'), mirror: !!op.mirror } as any;
   const r = applyOp(d, { op: 'add', part });
   return { ...r, summary: `Placed ${draft.ref} as ${r.partIds[0]}` };
 }
