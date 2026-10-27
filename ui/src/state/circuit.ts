@@ -459,10 +459,14 @@ export function mirrorSelection(author: Author = 'user') {
   if (s.length) transformSelected({ op: 'mirror', ids: s }, author);
 }
 /** Move the selection by (dx, dy) grid units (arrow keys) as one undo step per burst of nudges. */
+let nudgeSeq = 0, nudgeSel = '';
 export function nudgeSelection(dx: number, dy: number, author: Author = 'user') {
   const s = selection.peek();
-  // the merge key uses the ids that do not carry coordinates, so repeated nudges of one selection form one undo step
-  if (s.length) transformSelected({ op: 'move', ids: s, dx, dy }, author, { merge: 'nudge:' + s.filter(i => !/^(w|bu|be):|@/.test(i)).join(',') });
+  if (!s.length) return;
+  // repeated nudges of one selection form one undo step: a burst goes on while the selection is exactly what the last
+  // nudge left (wire / label ids change with every nudge); another selection starts a new step
+  if (s.join('|') !== nudgeSel) nudgeSeq++;
+  if (transformSelected({ op: 'move', ids: s, dx, dy }, author, { merge: 'nudge:' + nudgeSeq })) nudgeSel = selection.peek().join('|');
 }
 /** Move the given ids (end of a mouse drag) and keep them selected under their new ids. */
 export function moveElements(ids: string[], dx: number, dy: number, author: Author = 'user') {
