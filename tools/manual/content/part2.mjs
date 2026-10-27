@@ -10,7 +10,7 @@ ${steps([
   'The part follows the mouse as a ghost. While it does, ' + k('R') + ' rotates it 90° and ' + k('X') + ' mirrors it. ' + k('Ctrl+R') + ' and ' + k('Ctrl+E') + ' also work.',
   'Click to drop it. The tool stays active so you can drop another. ' + k('Esc') + ' or a right-click stops placing.',
 ])}
-${fig('placing', 'Placing a resistor. The ghost follows the mouse until you click. The status bar says what the keys do.')}
+${fig('placing', 'Placing a resistor: the part follows the pointer until you click.')}
 ${tbl(['Key', 'Part', 'Key', 'Part'], [
   [k('R'), 'Resistor', k('Q') + ' / ' + k('Shift+Q'), 'NPN / PNP transistor'],
   [k('C'), 'Capacitor', k('M') + ' / ' + k('Shift+M'), 'N / P-channel MOSFET'],
@@ -204,7 +204,7 @@ ${tbl(['You type', 'Value', 'Rule'], [
 ])}
 <p>Values are shown with three significant digits and a prefix, for example <code>4.7 kΩ</code> or <code>220 µF</code>. dB, degrees and percent never take prefixes. Enter applies, Esc cancels, and text that is not a number turns the field red.</p>
 ${caution('M is mega here, milli in SPICE files.', 'In BetterSPICE fields <code>1M</code> is one million. In a netlist, a vendor model file and on the <code>bspice</code> command line, <code>M</code> means milli. Type <code>1Meg</code> and you get a million everywhere.')}
-${note('Mils.', 'The inspector does not know mil: <code>10mil</code> reads as 10 milli, 0.01. Type 0.254 mm as <code>254u</code> instead. The circuit file and the command line do accept <code>10mil</code> as 254 µm.')}
+${caution('Mils.', 'The inspector does not know mil: <code>10mil</code> reads as 10 milli, 0.01. Type 0.254 mm as <code>254u</code> instead. The circuit file and the command line do accept <code>10mil</code> as 254 µm.')}
 <h3>Sliders</h3>
 <p>Every number in the inspector has a slider under it. Drag it and the running circuit follows, at most once per screen frame. The whole drag is one undo step. Under the slider:</p>
 ${fields([

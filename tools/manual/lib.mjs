@@ -36,7 +36,25 @@ const cropFile = (name, [x, y, w, h]) => {
  * A crop is printed at about 0.21 mm per CSS pixel (11 px UI text prints at 6.5 pt) up to the column width.
  * cls: '' (full width), 'narrow', 'menu', 'half', 'col' (prose column only).
  */
+// Default crops (CSS pixels of the 1600 x 1000 capture): the region the text is about, so UI text prints legibly.
+// Full-window shots stay only as maps (window, window-light, the cover). Re-check these after a re-capture.
+const AREA = [280, 84, 1000, 890], CANVAS = [280, 84, 1000, 654], DOCK = [280, 738, 1000, 236];
+const DIALOG_MODEL = [205, 115, 1190, 890], DIALOG_WIZ = [60, 48, 1480, 955], DIALOG_SYM = [120, 68, 1360, 935];
+export const CROP = {
+  'analysis-tran': AREA, 'analysis-ac': AREA, 'analysis-dc': AREA, 'analysis-op': AREA, 'analysis-step': AREA, 'analysis-step-ac': AREA, 'analysis-fft': AREA,
+  'analysis-cursors': AREA, 'analysis-goto': AREA, 'simulate-f5': AREA, 'split-crossprobe': AREA, 'live-run': AREA, logic: AREA, 'ai-presence': AREA,
+  hierarchy: CANVAS, 'bode-dock': DOCK, 'fft-dock': DOCK,
+  'setup-tran': [420, 262, 760, 475], 'setup-ac': [420, 264, 760, 475], 'setup-dc': [420, 292, 760, 372], 'setup-op': [420, 339, 760, 325], 'setup-step': [420, 289, 760, 374], 'setup-fft': [420, 278, 760, 402],
+  'model-library': DIALOG_MODEL, 'model-quick': DIALOG_MODEL, 'model-advanced': DIALOG_MODEL, 'model-preview': DIALOG_MODEL,
+  'wizard-1': DIALOG_WIZ, 'wizard-3': DIALOG_WIZ, 'wizard-4': DIALOG_WIZ, 'wizard-5': DIALOG_WIZ, 'wizard-6': DIALOG_WIZ,
+  'symbol-editor': DIALOG_SYM, 'symbol-pins': DIALOG_SYM, 'console-code': [280, 84, 1320, 890],
+  placing: [290, 250, 960, 280], 'voltage-colours': [290, 250, 990, 330], 'context-menu': [700, 280, 600, 380], 'scope-menu': [640, 84, 480, 916],
+  overview: [700, 400, 580, 340], palette: [470, 130, 640, 600], examples: [280, 84, 800, 880], 'my-parts': [0, 84, 280, 890],
+  'import-report': [380, 280, 830, 440], 'export-image': [300, 170, 1000, 660], about: [530, 352, 535, 296], 'export-netlist': [560, 700, 720, 290],
+};
 export const fig = (name, caption, cls = '', opts = {}) => {
+  if (opts.crop === undefined && CROP[name]) opts = { ...opts, crop: CROP[name] };
+  if (opts.crop === false) opts = { ...opts, crop: undefined };
   if (!has(name)) return `<div class="adm caution"><span class="sig">Missing</span> Picture ${esc(name)}. Run tools/manual/capture.mjs.</div>`;
   const src = opts.crop ? cropFile(name, opts.crop) : name + '.jpg';
   const w = opts.width ?? (opts.crop ? Math.min(174, Math.max(70, Math.round(opts.crop[2] * 0.21))) : null);
@@ -200,7 +218,7 @@ table.fields td:first-child { width:19%; } table.fields td:nth-child(2) { width:
 table.tpl { font-size:8.2pt; line-height:11.2pt; } table.tpl td { padding:.8mm 2mm .8mm 0; }
 table.tpl td:first-child { width:21%; } table.tpl td:nth-child(2) { width:11%; } table.tpl td:nth-child(3) { width:6%; } table.tpl td:nth-child(4) { width:11%; } table.tpl td:nth-child(5) { width:9%; }
 table.ex2 td:first-child { width:34%; }
-table.legend td:first-child { width:8mm; }
+table.legend td:first-child { width:8mm; } table.bars td:first-child { width:28mm; white-space:nowrap; }
 table.cmds td:first-child { width:38%; } table.cmds td:nth-child(2) { width:22%; white-space:nowrap; }
 table.keys td, table.diag td, table.cli td { padding-top:1mm; padding-bottom:1mm; font-size:8.5pt; line-height:11.8pt; }
 table.keys td:first-child { width:30%; } table.keys td:nth-child(2) { width:50%; }

@@ -219,7 +219,7 @@ function assemble(pages) {
 
 // ------------------------------------------------------------------ voice rules (other VOICE.md): no em dash, no exclamation mark, no semicolon in prose
 function voice(html) {
-  const prose = html.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<pre[\s\S]*?<\/pre>/g, '').replace(/<code[^>]*>[\s\S]*?<\/code>/g, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, '');
+  const prose = html.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<i>"[\s\S]*?"<\/i>/g, '').replace(/<pre[\s\S]*?<\/pre>/g, '').replace(/<code[^>]*>[\s\S]*?<\/code>/g, '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, '');
   const bad = [['em dash', /\u2014/g], ['exclamation mark', /![^=]/g], ['semicolon', /;/g], ['click on', /click on\b/gi], ['e.g.', /\be\.g\./g], ['i.e.', /\bi\.e\./g], ['accurate engine', /accurate engine/gi]]
     .map(([nm, re]) => [nm, prose.match(re)?.length ?? 0, (prose.match(new RegExp('.{0,40}' + re.source + '.{0,20}', re.flags.replace('g', ''))) ?? [''])[0]]).filter(x => x[1]);
   for (const [nm, c, ctx] of bad) console.warn(`VOICE: ${c} x ${nm}, e.g. "${ctx.trim()}"`);

@@ -1,5 +1,5 @@
 // Part III: simulating (live, probes and scopes, dock tabs, Simulate, analyses, the Analysis view, diagnostics)
-import { fig, pair, tbl, k, note, steps, bullets, example, fields, ref, code } from '../lib.mjs';
+import { fig, pair, tbl, k, note, tip, caution, steps, bullets, example, fields, ref, code, callout, pins, pin } from '../lib.mjs';
 
 // ------------------------------------------------------------------ live
 const live = () => `
@@ -205,7 +205,7 @@ ${tbl(['Key', 'Example', 'What it does'], [
 <p>Use <code>options</code> for models that need a looser tolerance. The op-amp macromodels from TI, for example, can stall ngspice with <i>"timestep too small"</i> when their output reaches a rail, and <code>abstol=1e-9</code> cures that without changing the results.</p>
 <h3>ngspice and vendor models</h3>
 <p>When a part has a vendor model, Simulate writes a netlist with the vendor's own <code>.lib</code> or <code>.sub</code> file included, the pin map from the symbol to the model, and the analysis. Models written for PSpice, LTspice or HSPICE are converted to ngspice syntax first where needed. ${ref('catalogue#Dialects and conversion')} describes what is converted.</p>
-${note('Large vendor models.', 'A transient with many vendor subcircuits, for example five op-amps and fifteen current-sense amplifiers, takes about 30 seconds in ngspice. The progress bar shows how far it has got.')}
+${tip('Large vendor models.', 'A transient with many vendor subcircuits, for example five op-amps and fifteen current-sense amplifiers, takes about 30 seconds in ngspice. The progress bar shows how far it has got.')}
 <h3>PSpice for encrypted models</h3>
 <p>About 18 000 models in the catalogue are encrypted by Cadence, mostly Texas Instruments parts. ngspice cannot read them, but PSpice for TI can. When the circuit contains one and PSpice for TI is installed, Simulate runs the whole circuit in PSpice, hidden, and reads the result back.</p>
 ${tbl(['Limit', 'Why', 'What to do'], [
@@ -312,15 +312,16 @@ ${example('Distortion of an amplifier', ['Open a transistor amplifier example an
 // ------------------------------------------------------------------ the Analysis view
 const analysisView = () => `
 <p>The Analysis view shows the result of the last analysis. ${k('Ctrl+2')} shows it alone, ${k('Ctrl+3')} under the schematic.</p>
-${fig('analysis-tran', 'Transient result in the Analysis view.')}
+${callout('analysis-ac', pins([[1, 47.5, 2.3], [2, 72.5, 2.3], [3, 32.5, 6.4], [4, 49, 10.1], [5, 33, 13.6], [6, 60, 32], [7, 60, 76]]), 'An AC sweep in the Analysis view. <b>1</b> analysis tabs, <b>2</b> Setup and Run, <b>3</b> tools, <b>4</b> margins strip, <b>5</b> legend, <b>6</b> magnitude pane, <b>7</b> phase pane.', { crop: [280, 84, 1000, 890] })}
 <h3>The bars</h3>
 ${tbl(['Bar', 'Contents'], [
-  ['Top', 'The six analysis tabs, a line such as <code>Transient · 4 002 points · 37 ms</code>, <b>Setup F6</b> and <b>Run</b>, which becomes <b>Cancel</b> during a run.'],
+  [pin(1) + ' ' + pin(2) + ' Top', 'The six analysis tabs, a line such as <code>Transient · 4 002 points · 37 ms</code>, <b>Setup F6</b> and <b>Run</b>, which becomes <b>Cancel</b> during a run.'],
   ['Progress', 'While running: a bar and <i>"Simulating in ngspice (vendor models) · 42 % · 6 s"</i>.'],
   ['Error', 'After a failure: <b>Simulation failed:</b> with the reason, and <b>Dismiss</b>.'],
-  ['Tools', 'Pop out, Cursors, One pane per unit, Fit, Export CSV, PNG, All signals, Remove probed traces.'],
-  ['Margins', 'AC results only: -3 dB points, crossovers, phase and gain margin.'],
-])}
+  [pin(3) + ' Tools', 'Pop out, Cursors, One pane per unit, Fit, Export CSV, PNG, All signals, Remove probed traces.'],
+  [pin(4) + ' Margins', 'AC results only: −3 dB points, crossovers, phase and gain margin.'],
+  [pin(5) + ' Legend', 'One entry per trace. Hold the pointer over a name to light up its net or part on the schematic.'],
+], 'bars')}
 <h3>The tools</h3>
 ${tbl(['Tool', 'What it does'], [
   ['Pop out / Dock back', 'Moves the Analysis view into its own window. The main window then says where it is and offers to bring it back.'],

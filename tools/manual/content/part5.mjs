@@ -1,7 +1,7 @@
 // Part V (UI side): import and export. Part VI: examples, shortcuts, accuracy, troubleshooting.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { root, fig, pair, tbl, k, act, m, note, steps, bullets, example, fields, ref, code, esc, prose } from '../lib.mjs';
+import { root, fig, pair, tbl, k, act, m, note, caution, steps, bullets, example, fields, ref, code, esc, prose } from '../lib.mjs';
 import { EXAMPLES, N } from './part1.mjs';
 
 // ------------------------------------------------------------------ import
@@ -11,7 +11,7 @@ ${tbl(['Tool', 'Files'], [
   ['KiCad 6 to 10', '<code>.kicad_sch</code>, <code>.kicad_pro</code>, or a <code>.zip</code> of the project'],
   ['EasyEDA Pro', '<code>.epro</code>, <code>.epro2</code>, or a local <code>.eprj</code>'],
 ])}
-${note('Hierarchical KiCad designs.', 'Pick the project <code>.zip</code>. A <code>.kicad_sch</code> or <code>.kicad_pro</code> picked on its own cannot bring its sub-sheet files with it. LTspice schematics (<code>.asc</code>) cannot be imported. LTspice models can, through the library.')}
+${caution('Hierarchical KiCad designs.', 'Pick the project <code>.zip</code>. A <code>.kicad_sch</code> or <code>.kicad_pro</code> picked on its own cannot bring its sub-sheet files with it. LTspice schematics (<code>.asc</code>) cannot be imported. LTspice models can, through the library.')}
 <h3>What the importer does</h3>
 ${steps([
   'Reads every symbol, wire, label, power flag, junction and sheet.',
