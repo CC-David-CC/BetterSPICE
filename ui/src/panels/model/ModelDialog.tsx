@@ -312,6 +312,8 @@ export function ModelDialog() {
   }, [part?.id, part?.type]);
   const [tab, setTab] = useState<ModelTab>(t?.tab ?? 'library');
   useEffect(() => { if (t) setTab(t.tab); }, [t?.partId, t?.tab]);
+  // the part is gone (an agent deleted it, an undo): close instead of leaving an invisible dialog that blocks the keys
+  useEffect(() => { if (!part) closeDialog(); }, [part]);
   if (!part) return null;
   const kind = kindOf(part);
   const tabs: [ModelTab, string][] = [['library', 'Library'], ...(kind ? [['quick', 'Quick model'] as [ModelTab, string]] : []), ['advanced', 'Advanced']];
