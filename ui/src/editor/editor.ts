@@ -148,6 +148,9 @@ export class Editor {
   notes: { id: number; x: number; y: number; w: number; h: number; lines: string[]; ax: number; ay: number; ai: boolean }[] = [];
   notesKey: [Geometry | null, unknown] = [null, null];
   diagHits: { r: Rect; d: Diag }[] = [];
+  /** time of the last edit and the redraw after it that shows the open-pin markers */
+  lastEdit = 0;
+  openPinTimer: ReturnType<typeof setTimeout> | undefined = undefined;
   base: HTMLCanvasElement = document.createElement('canvas');
   baseCtx: CanvasRenderingContext2D = this.base.getContext('2d')!;
   baseDirty = true;
@@ -199,6 +202,14 @@ export class Editor {
     this.bind();
     // react to state
     this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; reducedMotion.value; this.markDirty(); }));
+    // open-pin markers wait for a pause in the edits (drawDiags): redraw once it has passed
+    this.disposers.push(C.onChange(e => {
+      if (e.kind === 'meta') return;
+      this.lastEdit = performance.now();
+      clearTimeout(this.openPinTimer);
+      this.openPinTimer = setTimeout(() => this.markDirty(), 1600);
+    }));
+    this.disposers.push(() => clearTimeout(this.openPinTimer));
     this.disposers.push(effect(() => { if (C.crossProbe.value) this.canvas.title = 'Click a net or part to add its trace'; else this.canvas.removeAttribute('title'); }));
     this.crumbs = document.createElement('div');
     this.crumbs.className = 'bs-crumbs';
@@ -928,16 +939,27 @@ export class Editor {
       ctx.fillText(code, r[0] + 4, r[1] + 7);
       if (dg) this.diagHits.push({ r, d: dg });
     };
+    // a pin left open while drawing is normal: shown only once the edits pause, as a small open dot, not a red ring
+    const settled = performance.now() - this.lastEdit > 1500;
     for (const dg of diags) {
       const col = dg.severity === 'error' ? T.danger : T.warn;
       const ringOnly = dg.code === 'E_UNCONNECTED_PIN';
+      if (ringOnly) {
+        if (!settled) continue;
+        ctx.strokeStyle = col; ctx.globalAlpha = 0.75; ctx.lineWidth = 1.25;
+        for (const pt of dg.at) {
+          ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, 3.5, 0, 6.2832); ctx.stroke();
+          this.diagHits.push({ r: [pt[0] * G - 6, pt[1] * G - 6, pt[0] * G + 6, pt[1] * G + 6], d: dg });
+        }
+        ctx.globalAlpha = 1;
+        continue;
+      }
       ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, 1.5 / s);
-      const rr = ringOnly ? 6 : 9;
+      const rr = 9;
       for (const pt of dg.at) {
         ctx.beginPath(); ctx.arc(pt[0] * G, pt[1] * G, rr, 0, 6.2832); ctx.stroke();
         this.diagHits.push({ r: [pt[0] * G - rr - 2, pt[1] * G - rr - 2, pt[0] * G + rr + 2, pt[1] * G + rr + 2], d: dg });
       }
-      if (ringOnly) continue;
       let u: Rect | null = null;
       for (const id of dg.parts) {
         const g = geo.byId.get(id); if (!g) continue;
