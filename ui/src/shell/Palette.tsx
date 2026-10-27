@@ -2,6 +2,16 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { closeDialog } from '@/state/ui';
 import { allCommands, commandsVersion, fuzzyScore, runCommand } from './commands';
+import { showToast } from '@/state/ui';
+
+/** Why a command without its own hint cannot run (palette: Enter on a dimmed row closed it without a word). */
+function whyNot(id: string): string {
+  if (id === 'edit.undo') return 'Nothing to undo.';
+  if (id === 'edit.redo') return 'Nothing to redo.';
+  if (id === 'edit.paste') return 'Nothing to paste: copy or cut parts first.';
+  if (/^edit\.|^part\.|^scope\.addSelection/.test(id)) return 'Select a part first.';
+  return 'Not available now.';
+}
 import { searchPaletteExtras, type PaletteItem } from '@/panels/library/palette';
 
 /** Ids of the commands last run from the palette (newest first, 5), remembered per viewer. */
@@ -21,7 +31,7 @@ export function Palette() {
     const recent = recentIds();
     // commands that cannot run now are listed dimmed; running one says why (disabledHint), as the menus and keys do
     const cmds: PaletteItem[] = allCommands().filter(c => c.id !== 'escape' && c.id !== 'palette')
-      .map(c => ({ id: c.id, label: c.label, path: c.menuPath?.split('/')[0] ?? '', hotkey: c.hotkey?.split(' / ')[0], run: () => { runCommand(c.id); }, disabled: !!c.enabled && !c.enabled() }));
+      .map(c => ({ id: c.id, label: c.label, path: c.menuPath?.split('/')[0] ?? '', hotkey: c.hotkey?.split(' / ')[0], run: () => { if (c.enabled && !c.enabled() && !c.disabledHint) showToast(whyNot(c.id), 3500); else runCommand(c.id); }, disabled: !!c.enabled && !c.enabled() }));
     const all = [...cmds, ...searchPaletteExtras(q)];
     // empty query: the commands last run from here first
     if (!q.trim()) return [...recent.map(id => cmds.find(c => c.id === id)).filter((c): c is PaletteItem => !!c).map(c => ({ ...c, path: 'Recent' })), ...cmds.filter(c => !recent.includes(c.id))].slice(0, 60);
