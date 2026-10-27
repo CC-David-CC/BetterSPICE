@@ -1139,7 +1139,7 @@ export class Editor {
     }
     if (this.hoverDiag && m && !this.drag) {
       const d = this.hoverDiag;
-      const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(prettyNetText(d.message, C.root.peek()))}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(d.fix)}</span>` : ''}`;
+      const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(prettyNetText(d.message, C.root.peek()))}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(prettyNetText(d.fix, C.root.peek()))}</span>` : ''}`;
       if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
       this.placeTip(m);
       return;
@@ -1701,7 +1701,8 @@ export class Editor {
     // switches the ghost to that part below (V, click, R gives a resistor). Ctrl+R / Ctrl+E rotate and mirror any part.
     if (t.kind === 'place') {
       const kt = KEY_TYPES[k];
-      if (kt && (e.shiftKey && kt[1] ? kt[1] : kt[0]) === t.type) { C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; return handled(); }
+      // (Shift + a key with no shifted part is its own command: Shift+G power flag, Shift+L line, Shift+R rectangle)
+      if (kt && (e.shiftKey ? kt[1] : kt[0]) === t.type) { C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; return handled(); }
     }
     if (k === 'f' && !e.shiftKey) { this.fit(true); return handled(); }
     if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {
