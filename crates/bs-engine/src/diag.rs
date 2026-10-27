@@ -28,6 +28,8 @@ pub mod codes {
     pub const E_PARSE: &str = "E_PARSE";
     /// A result that is not a finite number (overflow / 0 * inf in a model).
     pub const E_NUMERIC: &str = "E_NUMERIC";
+    /// An isolated ground domain is wired to the main ground or to another domain.
+    pub const W_ISO_TIED: &str = "W_ISO_TIED";
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

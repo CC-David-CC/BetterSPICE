@@ -235,6 +235,7 @@ const SCENES = [
   { name: 'bode-dock', steps: [...ex(HP), warm(0.02), run('view.bode'), wait(1500)] },
   { name: 'fft-dock', steps: [...ex('oscillators/wien-bridge-diode-limited.bsc'), warm(0.05), run('view.fft'), wait(1500)] },
   { name: 'logic', steps: [...ex('digital-and-mixed/binary-counter-leds.bsc'), warm(0.02), dock('logic'), wait(2000)] },
+  { name: 'iso-grounds', steps: [...ex('interface/isolated-grounds-transformer-opto.bsc'), wait(2500), select(['GNDI1']), wait(800), ev(() => window.__bs.pause()), wait(300)] },
   { name: 'diagnostics', steps: [ev(d => window.__bs.openDocJson(d, 'broken-divider.bsc'), BROKEN), wait(900), dock('diagnostics'), wait(600), ev(() => window.__bs.clickDiag()), run('view.fit'), wait(1500)] },
   { name: 'console-code', steps: [...ex('digital-control/digital-pi-buck.bsc'),
     ev(() => { const c = window.__bs.firstPartOfType(['ctrl']); return c && window.__bs.patchCode(c, 'pwm(0, 100000.0, duty);', '\n    if (t * 2000.0) % 1.0 < 0.05 { log("vout=" + vout + " duty=" + duty); }', ''); }),

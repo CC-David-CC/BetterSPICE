@@ -94,7 +94,7 @@ fam("sources", "Sources", "voltage and current sources, batteries, solar cells, 
     S("controlled", "Controlled sources", "vcvs vccs"),
     S("battery", "Batteries", "battery battery:liion battery:lifepo4 battery:nimh battery:alkaline battery:coin battery:leadacid", "", ["battery"]),
     S("solar", "Solar cells", "solar"),
-    S("ground", "Ground and power flags", "gnd", "G"),
+    S("ground", "Ground and power flags", "gnd gnd:iso", "G", note="an isolated ground has its own name (ISO1, ...) and is a separate ground domain"),
 ])
 fam("diodes", "Diodes and thyristors", "rectifier, signal, Schottky, Zener, varactor, bridges, thyristors", [
     S("rectifier", "Rectifier diodes", "diode:rectifier diode:fast", "D", ["diode"], ["diode"]),

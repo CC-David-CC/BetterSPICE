@@ -39,7 +39,7 @@ Voltage and current sources, batteries, solar cells, ground.
 | Controlled sources | `sources.controlled` | `vcvs`, `vccs` |  |  |
 | Batteries | `sources.battery` | `battery`, `battery:liion`, `battery:lifepo4`, `battery:nimh`, `battery:alkaline`, `battery:coin`, `battery:leadacid` |  | battery |
 | Solar cells | `sources.solar` | `solar` |  |  |
-| Ground and power flags | `sources.ground` | `gnd` | `G` |  |
+| Ground and power flags (an isolated ground has its own name (ISO1, ...) and is a separate ground domain) | `sources.ground` | `gnd`, `gnd:iso` | `G` |  |
 
 ## 3. Diodes and thyristors (`diodes`)
 

@@ -38,6 +38,25 @@ T('howto-draw', 'Name nets and use ground and power flags', ['net label', 'node 
   ifNot: [['<i>"Type a name or press Esc."</i>', 'An empty name is refused. Type one, or press ' + k('Esc') + '.'], ['Two labels with the same name did not join', 'Net labels join only on the same sheet. Use a global label (' + k('Shift+N') + ') across sheets.']],
   seeAlso: `${ref('drawing#Labels, flags and ground')}, ${ref('concepts#Nets and ground')}.`,
 }),
+T('howto-draw', 'Keep sides isolated with their own grounds', ['isolated ground', 'floating ground', 'galvanic isolation', 'optocoupler', 'transformer', 'ISO1', 'secondary side', 'second ground'], {
+  goal: 'Draw circuits whose sides do not share the main ground, such as the secondary of a transformer or the output of an optocoupler, and tie them together only through the isolating part.',
+  before: 'A circuit with a main ground (' + k('G') + ').',
+  steps: [
+    'In the library, open <b>Sources</b> and place <b>Isolated ground</b> (the open triangle) on the 0 V wire of the isolated side.' + see('It is named <code>ISO1</code>, or the name of the last isolated ground you placed, under the triangle.'),
+    'Place more isolated grounds on that side as needed. Grounds with the same name are one net, like labels.',
+    'For another isolated side, select its ground and type a new name in <b>Ground name</b> in the inspector, for example <code>ISO2</code>. The list offers the names in use and the next free one.',
+    'Join the sides only through the isolating part: a transformer (' + ref('dev-passive') + '), an optocoupler or a digital isolator.',
+    'To read a voltage on an isolated side, probe it against that side’s ground: a differential probe, or a scope trace minus the ground net.',
+  ],
+  result: 'Each isolated side is its own net family, tied to the main ground only through its isolation barrier: <b>Isolation resistance</b> (1 GΩ) in parallel with <b>Isolation capacitance</b> (10 pF), both in the inspector. The example <b>Isolated grounds: transformer and optocoupler</b> has two such sides.',
+  ifNot: [
+    ['<code>W_ISO_TIED</code>: <i>"Isolated ground ISO1 is joined to the main ground, so it is not isolated."</i>', 'A wire, label or main ground symbol sits on the isolated side. Remove it, or clear <b>Ground name</b> if that ground should be the main one.'],
+    ['<code>E_NO_GROUND</code>: <i>"The circuit has only isolated grounds (ISO1) and no main ground."</i>', 'Isolated grounds are measured from the main ground. Place one ground (' + k('G') + ') with no name.'],
+    ['<code>E_SINGULAR</code> on a net of an isolated side', 'Its isolation is too perfect for the solver at that step. Raise <b>Isolation capacitance</b> or lower <b>Isolation resistance</b> of that side’s ground.'],
+  ],
+  seeAlso: `${ref('drawing#Labels, flags and ground')}, ${ref('concepts#Nets and ground')}.`,
+  extra: fig('iso-grounds', 'Two isolated grounds, ISO1 and ISO2 (open triangles), next to the main ground. T1 and U1 are the only links between the sides; the inspector shows the selected ground’s name and its isolation barrier.', '', { crop: [280, 120, 1312, 456] }),
+}),
 T('howto-draw', 'Select, move, copy and undo', ['duplicate', 'copy paste', 'box select', 'nudge', 'undo', 'redo'], {
   goal: 'Change the drawing without breaking connections.',
   steps: [

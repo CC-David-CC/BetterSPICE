@@ -74,6 +74,24 @@ impl PowerDef {
     }
 }
 
+/// Isolation resistance of a ground domain whose symbols set no `r_iso`.
+pub const ISO_R_DEFAULT: f64 = 1e9;
+/// Isolation capacitance of a ground domain whose symbols set no `c_iso`: a typical optocoupler or small
+/// transformer barrier. It also keeps a domain's common-mode voltage solvable at tiny time steps, where 1 GΩ
+/// alone vanishes next to the domain's own capacitors.
+pub const ISO_C_DEFAULT: f64 = 1e-11;
+
+/// Isolated ground domain of a `gnd` part: its `net` parameter ("ISO1", "PGND_SEC"), trimmed. `None` is the
+/// main ground (no name, `GND` or `0`, any case). Rule 3a of SYMBOLS.md "Connectivity rules".
+pub fn gnd_domain(p: &Map<String, Value>) -> Option<String> {
+    let n = p.get("net")?.as_str()?.trim();
+    if n.is_empty() || n == "0" || n.eq_ignore_ascii_case("gnd") {
+        None
+    } else {
+        Some(n.to_string())
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SheetPinDef {
     pub name: String,
@@ -437,9 +455,52 @@ fn net_names(file: &BscFile, blocks: &[String], nets: &[Net], label_pts: &[usize
     out
 }
 
+/// The first symbol of each isolated ground domain carries the domain's isolation barrier from the domain's
+/// net to the main ground: `_iso` (the domain), `r_iso` and `c_iso` (from the first symbol of the domain that
+/// sets each, else 1 GΩ and 10 pF). A domain wired to the main ground gets none (checks warn).
+fn mark_iso_barriers(parts: &mut [Part]) {
+    let mut doms: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (i, p) in parts.iter().enumerate() {
+        if p.kind == "gnd" && !p.nets.is_empty() {
+            if let Some(d) = gnd_domain(&p.p) {
+                doms.entry(d).or_default().push(i);
+            }
+        }
+    }
+    for (d, idx) in doms {
+        let a = idx[0];
+        if parts[a].nets[0] == 0 {
+            continue;
+        }
+        let pick = |k: &str, dflt: f64| idx.iter().find(|&&i| parts[i].has(k)).map(|&i| parts[i].num(k, dflt)).unwrap_or(dflt);
+        let (r, c) = (pick("r_iso", ISO_R_DEFAULT), pick("c_iso", ISO_C_DEFAULT));
+        let p = &mut parts[a].p;
+        p.insert("_iso".into(), Value::String(d));
+        p.insert("r_iso".into(), Value::from(r));
+        p.insert("c_iso".into(), Value::from(c));
+    }
+}
+
 /// Build nets from geometry. Never fails; problems become diags later.
 pub fn netlist(file: BscFile) -> Circuit {
-    let (file, flat_diags, blocks) = if crate::hier::is_hier(&file) { crate::hier::flatten(&file) } else { (file, Vec::new(), vec![String::new()]) };
+    let (mut file, flat_diags, blocks) = if crate::hier::is_hier(&file) { crate::hier::flatten(&file) } else { (file, Vec::new(), vec![String::new()]) };
+    // isolated grounds (rule 3a): a gnd part with a domain name is a named point of that global net, like a
+    // power flag, so its symbols, power flags and the sheet's labels of the same name join; it names the net
+    let iso_labels: Vec<LabelDef> = file
+        .parts
+        .iter()
+        .filter(|p| p.kind == "gnd" && !p.pins.is_empty())
+        .filter_map(|p| {
+            let d = gnd_domain(&p.p)?;
+            let prefix = p.id.rfind('/').map(|i| &p.id[..=i]).unwrap_or("");
+            let mut extra = Map::new();
+            extra.insert("keys".into(), serde_json::json!([format!("G|{d}"), format!("L|{prefix}{d}")]));
+            extra.insert("rank".into(), Value::from(3));
+            extra.insert("iso".into(), Value::Bool(true));
+            Some(LabelDef { name: d, at: p.pins[0], extra })
+        })
+        .collect();
+    file.labels.extend(iso_labels);
     // Collect points.
     let mut idx: BTreeMap<[i32; 2], usize> = BTreeMap::new();
     let mut pts: Vec<[i32; 2]> = Vec::new();
@@ -483,7 +544,7 @@ pub fn netlist(file: BscFile) -> Circuit {
     }
     let mut has_ground = false;
     for (p, pp) in file.parts.iter().zip(&part_pts) {
-        if p.kind == "gnd" {
+        if p.kind == "gnd" && gnd_domain(&p.p).is_none() {
             has_ground = true;
             for &q in pp {
                 dsu.union(q, gnd_v);
@@ -593,6 +654,7 @@ pub fn netlist(file: BscFile) -> Circuit {
             p: p.p.clone(),
         });
     }
+    mark_iso_barriers(&mut parts);
     let mut net_of_point = BTreeMap::new();
     for (i, &p) in pts.iter().enumerate() {
         net_of_point.insert(point_key(p), net_of_pt[i]);

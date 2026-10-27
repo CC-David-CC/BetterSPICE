@@ -2762,6 +2762,14 @@
   {
     "category": "Interface",
     "family": "interface",
+    "slug": "isolated-grounds-transformer-opto",
+    "name": "Isolated grounds: transformer and optocoupler",
+    "description": "One main ground and two isolated grounds. T1 carries 1 kHz across to the ISO1 side, where D1 and C1 make an isolated rail VISO1 of about 4 V (0.4 V of ripple) against ISO1. U1 carries a 2 kHz logic signal to the ISO2 side, whose own 5 V supply and RC give an inverted copy at OUT. Each isolated ground (the open triangle) has its name in the inspector; symbols with the same name are one net, tied to the main ground only through its isolation barrier (1 GΩ and 10 pF). The probes read each side against its own ground.",
+    "file": "interface/isolated-grounds-transformer-opto.bsc"
+  },
+  {
+    "category": "Interface",
+    "family": "interface",
     "slug": "manchester-encoder-xor",
     "name": "Manchester encoder from a single XOR gate",
     "description": "Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; a 0 gives a high-to-low and a 1 a low-to-high transition in mid-bit (or the opposite, depending on convention).",

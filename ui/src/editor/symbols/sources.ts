@@ -1,6 +1,7 @@
 // Sources: vdc, vsin, vpulse, vpwl, idc, isin, battery, vcvs, vccs, gnd.
 import type { Pen } from './pen';
 import { grad, type SymDef, type SymState } from './types';
+import { gndDomain } from '../../engine/types';
 import { funcShape, shapePoints, type FuncShape } from '../../engine/funcgen';
 import { squareShape } from '../../engine/sourcewave';
 
@@ -94,11 +95,15 @@ export const sources: Record<string, SymDef> = {
       pen.begin(); pen.M(-14, -12); pen.L(-10, -12); pen.M(-12, -14); pen.L(-12, -10); pen.stroke(0, 1.5);
     },
   },
+  // the main ground: three bars; an isolated ground (a domain name in p.net): an open triangle with its name under it
   gnd: {
     leads: s => [{ pin: 0, pts: [s.pins[0], [0, 12]] }],
-    bbox: () => [-12, 0, 12, 24],
-    draw(pen) {
-      pen.begin(); pen.M(-11, 12); pen.L(11, 12); pen.M(-6, 17); pen.L(6, 17); pen.M(-2, 22); pen.L(2, 22); pen.stroke(0);
+    bbox: s => { const d = gndDomain(s.p); const w = Math.max(12, d.length * 3 + 4); return d ? [-w, 0, w, 37] : [-12, 0, 12, 24]; },
+    draw(pen, s) {
+      const d = gndDomain(s.p);
+      if (!d) { pen.begin(); pen.M(-11, 12); pen.L(11, 12); pen.M(-6, 17); pen.L(6, 17); pen.M(-2, 22); pen.L(2, 22); pen.stroke(0); return; }
+      pen.begin(); pen.M(-11, 12); pen.L(11, 12); pen.L(0, 24); pen.Z(); pen.stroke(0);
+      pen.upright(0, 31, () => pen.text(d, 0, 31, { size: 9, weight: 600 }));
     },
   },
 };

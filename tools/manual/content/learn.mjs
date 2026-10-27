@@ -227,6 +227,7 @@ ${tbl(['', 'When it runs', 'Use it to'], [
 <h3>Nets and ground</h3>
 <p>A ${term('net')} is a set of pins joined by wires, labels or flags. Every pin on a net has the same voltage. Two labels with the same name are one net even with no wire between them. A wire that only crosses another does not connect to it.</p>
 <p>${term('Ground')} (key ${k('G')}) is net <code>0</code>, the 0 V reference. Every voltage BetterSPICE shows is measured from it, so every circuit needs one, and every net needs a DC path to it. A net that only connects through capacitors has nothing to set its voltage (<code>E_FLOATING_NET</code>).</p>
+<p>A side that must not share that ground, such as a transformer secondary or the output of an optocoupler, gets an ${term('isolated ground')}: a ground symbol with its own name, like <code>ISO1</code>. Its side is referenced to net 0 only through a 1 GΩ, 10 pF isolation barrier, the way a real isolation barrier leaks.</p>
 <h3>Parts, models and where a value comes from</h3>
 <p>A ${term('part')} is what you place: R1, Q3, U2. Its ${term('model')} says how it behaves. A new part simulates with built-in typical values, and the inspector says <b>Generic (no vendor model)</b>. Assigning a model from the library replaces them.</p>
 ${tbl(['Value comes from', 'When', 'Example'], [

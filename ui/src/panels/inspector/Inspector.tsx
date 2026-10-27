@@ -1,6 +1,7 @@
 // Inspector: selected part header, live V / I / P, parameters with units and sliders, model picker, AI badge.
 import { useState } from 'preact/hooks';
 import { selection, doc, readingOf, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
+import { gndDomain } from '@/engine/types';
 import { lastAuthor } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
 import { potSplit } from '@/engine/pot';
@@ -61,10 +62,14 @@ function Field({ part, d, all }: { part: Part; d: ParamDef; all?: Part[] }) {
     );
   }
   if (d.text || (typeof raw === 'string' && !isFinite(parseEng(raw)))) {
+    // a ground's name: suggest the isolated domains in use and the next free one
+    const doms = part.type === 'gnd' && d.key === 'net' ? groundNames() : null;
     return (
       <div class="insp-field">
         <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
-        <input id={`f-${d.key}`} class="input insp-in" value={mixed ? '' : String(raw)} placeholder={mixed ? 'mixed' : undefined} onChange={e => set((e.currentTarget as HTMLInputElement).value)} />
+        <input id={`f-${d.key}`} class="input insp-in" value={mixed ? '' : String(raw)} placeholder={mixed ? 'mixed' : doms ? 'main ground' : undefined} list={doms ? 'f-gnd-names' : undefined} onChange={e => set((e.currentTarget as HTMLInputElement).value.trim())} />
+        {doms && <datalist id="f-gnd-names">{doms.map(n => <option key={n} value={n} />)}</datalist>}
+        {d.note && <span class="insp-note">{d.note}</span>}
       </div>
     );
   }
@@ -76,6 +81,14 @@ function Field({ part, d, all }: { part: Part; d: ParamDef; all?: Part[] }) {
       {isFinite(v) && !many && <ParamSlider part={part} k={d.key} label={d.label} v={v} unit={d.unit} dmin={d.min} dmax={d.max} def={typeof (typical?.[d.key] ?? d.def) === 'number' ? Number(typical?.[d.key] ?? d.def) : undefined} />}
     </div>
   );
+}
+
+/** Isolated ground names in the circuit, then the next free ISOn (a new domain). */
+function groundNames(): string[] {
+  const used = [...new Set(doc.value.parts.filter(p => p.type === 'gnd').map(p => gndDomain(p.p)).filter(Boolean))];
+  let k = 1;
+  while (used.includes(`ISO${k}`)) k++;
+  return [...used, `ISO${k}`];
 }
 
 function ModelPicker({ part }: { part: Part }) {
@@ -138,10 +151,10 @@ export function Inspector() {
   return (
     <div class="insp" key={group ? sel.join(' ') : part.id}>
       <div class="insp-head">
-        <span class="insp-icon"><Sym name={TYPE_SYM[part.type] ?? 'reg'} w={30} h={22} /></span>
+        <span class="insp-icon"><Sym name={part.type === 'gnd' && gndDomain(part.p) ? 'gndIso' : TYPE_SYM[part.type] ?? 'reg'} w={30} h={22} /></span>
         <div class="insp-t">
           <div class="insp-title">{group ? `${group.length} × ${TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}` : part.id}{!group && who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
-          <div class="insp-type">{TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}{part.variant ? ` · ${part.variant}` : ''}{typeof part.p?.model === 'string' ? ` · ${part.p.model}` : ''}</div>
+          <div class="insp-type">{part.type === 'gnd' ? (gndDomain(part.p) ? `Isolated ground · ${gndDomain(part.p)}` : 'Main ground') : <>{TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type}{part.variant ? ` · ${part.variant}` : ''}</>}{typeof part.p?.model === 'string' ? ` · ${part.p.model}` : ''}</div>
         </div>
       </div>
       {group ? <div class="insp-note multi">Editing {group.map(p => p.id).join(', ')} together; a value set here goes to all of them.</div>
@@ -156,7 +169,7 @@ export function Inspector() {
       )}
       {isCtrl && tab === 'code' ? <CodeTab part={part} /> : bare ? null : (
         <div class="insp-fields">
-          {!group && <div class="insp-model">
+          {!group && part.type !== 'gnd' && <div class="insp-model">
             <span class="insp-lab">Model</span>
             <span class="mname">{typeof part.p?.model === 'string' && part.p.model ? part.p.model : 'Generic (no vendor model)'}</span>
             <button class="insp-btn" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
@@ -172,7 +185,7 @@ export function Inspector() {
           <TlineGeo part={part} />
           {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : (tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} all={group ?? undefined} />)}
           <TlineExtra part={part} />
-          {!group && <div class="insp-more">
+          {!group && part.type !== 'gnd' && <div class="insp-more">
             {/* a resistor's "quick model" only restates its value */}
             {quickKindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
             <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>{((n: number) => `All ${n} parameter${n === 1 ? '' : 's'}`)(advancedCount(part, defs))}</button>

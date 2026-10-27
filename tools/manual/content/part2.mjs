@@ -44,6 +44,7 @@ ${tbl(['Key', 'Element', 'What it connects'], [
   [k('Shift+N'), 'Global label', 'Every global label with the same name is one net on every sheet. The default name is SDA.'],
   [k('Shift+G'), 'Power flag', 'A named supply symbol, VCC by default. A flag connects to every flag and label with the same name. Styles: bar, arrow, ground, chassis.'],
   [k('G'), 'Ground', 'The 0 V reference, net 0. Every circuit needs at least one.'],
+  ['Library', 'Isolated ground', 'The open triangle under <b>Sources</b>: a ground with its own name (<b>Ground name</b> in the inspector, ISO1 by default). Grounds with the same name are one net, kept apart from net 0 except through the isolation resistance (1 GΩ) and capacitance (10 pF). A ground whose name is cleared, GND or 0 is the main ground again.'],
   [k('Alt+P'), 'Sheet port', 'Inside a hierarchical sheet, a named connection to the sheet symbol in the parent. On the top sheet a message explains that a net label does that job there.'],
 ])}
 <p>Names cannot contain spaces. Use an underscore instead. An empty name is refused with <i>"Type a name or press Esc."</i> Double-click a net label to rename that net.</p>

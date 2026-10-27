@@ -162,6 +162,9 @@ export function sheetPinAt(sh: BscSheet, p: BscSheetPin): Pt {
   }
 }
 export const isGroundPower = (p: BscPower) => p.style === 'gnd' || /^(gnd|0)$/i.test(p.net);
+/** Isolated ground domain of a gnd part (its `net` parameter, e.g. "ISO1"); '' for the main ground (no name, GND or 0).
+ *  Rule 3a of SYMBOLS.md; bs-engine circuit.rs gnd_domain agrees. */
+export const gndDomain = (p?: Record<string, any>) => { const n = String(p?.net ?? '').trim(); return !n || n === '0' || /^gnd$/i.test(n) ? '' : n; };
 
 const BUS_RE = /^(.*?)\[(\d+)(?:\.\.|:)(\d+)\]$/;
 /** Widest bus whose members are listed (a typed `D[0..1000000]` must not freeze the editor); bs-engine hier.rs agrees. */

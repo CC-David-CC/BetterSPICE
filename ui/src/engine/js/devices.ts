@@ -1,6 +1,7 @@
 // Device models for the JS live engine. Backward-Euler companion models, Newton for junctions.
 // Pin currents are reported INTO the part (docs/DEVICES.md).
 import type { BscPart } from '../types';
+import { gndDomain } from '../types';
 import { pnjlim } from './solver';
 import { funcShape, shapeValue, type FuncShape } from '../funcgen';
 import { squareShape } from '../sourcewave';
@@ -115,6 +116,18 @@ class Res extends Dev {
   spec: ParamSpec = { r: { def: 1000, gt: 0 } };
   stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / this.p.r); }
   accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1])) / this.p.r; this.pinI[0] = i; this.pinI[1] = -i; }
+}
+/** First symbol of an isolated ground domain: r_iso in parallel with c_iso (backward Euler) to the main ground.
+ *  JsEngine creates it for one symbol per domain. */
+export class IsoGnd extends Dev {
+  spec: ParamSpec = { r_iso: { def: 1e9, gt: 0 }, c_iso: { def: 1e-11, min: 0 } };
+  vprev = 0;
+  geq(c: Ctx) { return this.p.c_iso / c.dt; }
+  stampA(c: Ctx) { stG(c, this.n[0], 0, 1 / this.p.r_iso + this.geq(c)); }
+  stampZ(c: Ctx) { stI(c, this.n[0], 0, -this.geq(c) * this.vprev); }
+  accept(c: Ctx) { const v = nv(c, this.n[0]); this.pinI[0] = v / this.p.r_iso + this.geq(c) * (v - this.vprev); this.vprev = v; }
+  save() { return [this.vprev]; }
+  restore(s: any) { if (Array.isArray(s)) this.vprev = s[0]; }
 }
 class Pot extends Dev {
   spec: ParamSpec = { r: { def: 10000, gt: 0 }, pos: { def: 0.5, min: 0, max: 1 } };
@@ -957,7 +970,8 @@ export const ISRC_TYPES = new Set(['idc', 'isin', 'ifunc', 'vccs']);
 export function dcGroups(part: BscPart): number[][] {
   const n = part.pins.length;
   switch (part.type) {
-    case 'cap': case 'idc': case 'isin': case 'ifunc': case 'gnd': return [];
+    case 'gnd': return gndDomain(part.p) ? [[0, -1]] : [];
+    case 'cap': case 'idc': case 'isin': case 'ifunc': return [];
     case 'vccs': case 'vcvs': return [[0, 1]];
     case 'xfmr': return [[0, 1], [2, 3]];
     case 'vswitch': return [[0, 1]];

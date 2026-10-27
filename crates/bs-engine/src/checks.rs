@@ -152,11 +152,17 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
         params::check_part(p, &mut out);
     }
     if !c.has_ground {
-        let mut d = Diag::error(
-            codes::E_NO_GROUND,
-            "The circuit has no ground.",
-            "Place a ground symbol on the 0 V net.",
-        );
+        let iso: BTreeSet<String> = c.parts.iter().filter(|p| p.kind == "gnd").filter_map(|p| crate::circuit::gnd_domain(&p.p)).collect();
+        let mut d = if iso.is_empty() {
+            Diag::error(codes::E_NO_GROUND, "The circuit has no ground.", "Place a ground symbol on the 0 V net.")
+        } else {
+            let names: Vec<String> = iso.into_iter().collect();
+            Diag::error(
+                codes::E_NO_GROUND,
+                format!("The circuit has only isolated grounds ({}) and no main ground.", names.join(", ")),
+                "Place a ground symbol with no name on the main 0 V net; isolated grounds are referenced to it.",
+            )
+        };
         // highlight the minus pin of the first source, a natural place for ground
         if let Some(p) = c.parts.iter().find(|p| p.kind.starts_with('v') && p.pins.len() >= 2) {
             d = d.with_parts([p.id.clone()]).with_at([p.pins[1]]);
@@ -169,6 +175,7 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
     }
     // DC connectivity per part, computed once (the checks below are linear in pins)
     let infos: Vec<DcInfo> = c.parts.iter().map(dc_info).collect();
+    check_iso_grounds(c, &mut out);
     check_unconnected(c, &infos, &mut out);
     check_vsrc(c, &infos, &mut out);
     check_floating(c, &infos, &mut out);
@@ -240,6 +247,39 @@ fn check_structure(c: &Circuit, out: &mut Vec<Diag>) {
                 .with_at(p.pins.iter().copied()),
             );
         }
+    }
+}
+
+/// Isolated ground domains (rule 3a) must stay apart from the main ground and from each other: a wire, label
+/// or tie that joins them makes one net, and the isolation is gone.
+fn check_iso_grounds(c: &Circuit, out: &mut Vec<Diag>) {
+    // net -> domains on it, with their symbols
+    let mut on: BTreeMap<usize, BTreeMap<String, Vec<usize>>> = BTreeMap::new();
+    for (i, p) in c.parts.iter().enumerate() {
+        if let (true, Some(d), Some(&n)) = (p.kind == "gnd", crate::circuit::gnd_domain(&p.p), p.nets.first()) {
+            on.entry(n).or_default().entry(d).or_default().push(i);
+        }
+    }
+    for (n, doms) in on {
+        let ids: Vec<String> = doms.values().flatten().map(|&i| c.parts[i].id.clone()).collect();
+        let at: Vec<[i32; 2]> = doms.values().flatten().filter_map(|&i| c.parts[i].pins.first().copied()).collect();
+        let names: Vec<&str> = doms.keys().map(String::as_str).collect();
+        let d = if n == 0 {
+            Diag::warning(
+                codes::W_ISO_TIED,
+                format!("Isolated ground {} is joined to the main ground, so it is not isolated.", names.join(" and ")),
+                format!("Remove the wire, label or tie that joins {} to GND, or clear the ground's name to make it the main ground.", names.join(" / ")),
+            )
+        } else if names.len() > 1 {
+            Diag::warning(
+                codes::W_ISO_TIED,
+                format!("Isolated grounds {} are joined into one net.", names.join(" and ")),
+                "Remove the wire or label that joins them, or give their ground symbols the same name.",
+            )
+        } else {
+            continue;
+        };
+        out.push(d.with_parts(ids).with_at(at));
     }
 }
 

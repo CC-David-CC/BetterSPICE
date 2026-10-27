@@ -1,4 +1,4 @@
-//! Passive parts: res, pot, cap, ind, xfmr, switch, vswitch, fuse, gnd.
+//! Passive parts: res, pot, cap, ind, xfmr, switch, vswitch, fuse, gnd (and the isolated-ground barrier).
 
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, G2, Vccs};
@@ -12,6 +12,47 @@ impl Device for Gnd {
     fn load(&mut self, _cx: &mut LoadCtx) {}
     fn pin_currents(&self, _x: &[f64], _st: &States, out: &mut [f64]) {
         out.iter_mut().for_each(|v| *v = 0.0);
+    }
+}
+
+/// First symbol of an isolated ground domain (`_iso` set by the netlister): the isolation barrier, `r_iso`
+/// in parallel with `c_iso`, from the domain's net to the main ground. Other ground symbols are [`Gnd`].
+pub struct IsoGnd {
+    a: usize,
+    r: f64,
+    c: f64,
+    g: G2,
+    cap: Cap2,
+}
+impl IsoGnd {
+    pub fn new(p: &Part) -> IsoGnd {
+        IsoGnd { a: p.nets[0], r: p.num("r_iso", crate::circuit::ISO_R_DEFAULT).max(1e-3), c: p.num("c_iso", crate::circuit::ISO_C_DEFAULT).max(0.0), g: G2::default(), cap: Cap2::default() }
+    }
+}
+impl Device for IsoGnd {
+    fn setup(&mut self, s: &mut Setup) {
+        self.g = G2::new(s, self.a, 0);
+        if self.c > 0.0 {
+            self.cap = Cap2::new(s, self.a, 0);
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        self.g.conductance(cx, 1.0 / self.r);
+        if self.c > 0.0 {
+            self.cap.load(cx, self.c);
+        }
+    }
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        out[0] = self.g.v(x) / self.r + if self.c > 0.0 { self.cap.current(st) } else { 0.0 };
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        let c = p.num("c_iso", crate::circuit::ISO_C_DEFAULT).max(0.0);
+        if (c > 0.0) != (self.c > 0.0) || !p.has("_iso") {
+            return Ok(false);
+        }
+        self.r = p.num("r_iso", crate::circuit::ISO_R_DEFAULT).max(1e-3);
+        self.c = c;
+        Ok(true)
     }
 }
 

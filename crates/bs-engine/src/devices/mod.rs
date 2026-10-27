@@ -130,6 +130,7 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         return d.map(|b| liveguard::guard(b, p));
     }
     Ok(match p.kind.as_str() {
+        "gnd" if p.has("_iso") => Box::new(passive::IsoGnd::new(p)),
         "gnd" => Box::new(passive::Gnd),
         "res" => Box::new(passive::Res::new(p)),
         "pot" => Box::new(passive::Pot::new(p)),

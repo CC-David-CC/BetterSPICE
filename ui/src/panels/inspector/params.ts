@@ -56,6 +56,12 @@ export const PARAMS: Record<string, ParamDef[]> = {
   ctrl: [P('fs', 'Update rate', 'Hz', 1e5, { main: true, min: 10, max: 1e7 }), P('bits', 'ADC bits', '', 12, { min: 1, max: 24 }), P('vref', 'ADC reference', 'V', 3.3),
     P('inputs', 'Analog inputs', '', 2, { min: 0, max: 16 }), P('outputs', 'Outputs', '', 2, { min: 0, max: 16 }), P('vhi', 'Output high', 'V', 3.3), P('rout', 'Output resistance', 'Ω', 50), P('tr', 'Edge time', 's', 1e-8)],
 };
+// a ground's name makes it the main ground (empty, GND, 0) or an isolated ground domain (rule 3a of SYMBOLS.md)
+PARAMS.gnd = [
+  { key: 'net', label: 'Ground name', def: '', text: true, note: 'Empty = main ground (0 V). Any other name (ISO1, PGND2) is an isolated ground: symbols with the same name are one net, tied to the main ground only through the isolation below.' },
+  P('r_iso', 'Isolation resistance', 'Ω', 1e9),
+  P('c_iso', 'Isolation capacitance', 'F', 1e-11),
+];
 PARAMS.pnp = PARAMS.npn.map(p => p.key === 'vaf' ? p : p);
 PARAMS.pmos = PARAMS.nmos.map(p => (p.key === 'vto' ? { ...p, def: -2 } : p));
 PARAMS.pjf = PARAMS.njf.map(p => (p.key === 'vto' ? { ...p, def: 2 } : p));
@@ -67,7 +73,7 @@ const BASIC: Record<string, string[]> = {
   diode: ['n', 'bv', 'rs', 'cj0'], 'diode:zener': ['bv', 'rs', 'ibv'], 'diode:schottky': ['is', 'n', 'bv'], led: ['color', 'rs'],
   npn: ['bf', 'vaf'], pnp: ['bf', 'vaf'], nmos: ['vto', 'kp', 'lambda'], pmos: ['vto', 'kp', 'lambda'], njf: ['vto', 'beta'], pjf: ['vto', 'beta'],
   igbt: ['vth', 'vce_sat'], opamp: ['gbw', 'slew', 'rail', 'vos'], comparator: ['hyst', 'tpd'], vref: ['v'], reg: ['kind', 'vset', 'vdo', 'ilim'],
-  pwmgen: ['freq', 'vhi'], ctrl: ['fs', 'bits', 'vref'], not: ['vdd'], and: ['vdd'], or: ['vdd'], nand: ['vdd'], nor: ['vdd'], xor: ['vdd'], dff: ['vdd'],
+  gnd: ['net', 'r_iso', 'c_iso'], pwmgen: ['freq', 'vhi'], ctrl: ['fs', 'bits', 'vref'], not: ['vdd'], and: ['vdd'], or: ['vdd'], nand: ['vdd'], nor: ['vdd'], xor: ['vdd'], dff: ['vdd'],
 };
 export function basicDefs(type: string, variant: string | undefined, all: ParamDef[]): ParamDef[] {
   const keys = BASIC[`${type}:${variant}`] ?? BASIC[type];

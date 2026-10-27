@@ -91,13 +91,14 @@ Required codes (detect **before** solving where possible):
 
 | Code | Meaning |
 |---|---|
-| `E_NO_GROUND` | no ground part in the circuit |
+| `E_NO_GROUND` | no main ground part in the circuit (isolated grounds alone are not enough) |
 | `E_FLOATING_NET` | a net with no DC path to ground (only caps / current sources / nothing) |
 | `E_UNCONNECTED_PIN` (warning) | a pin touching nothing |
 | `E_VSRC_LOOP` | a loop made only of voltage sources and/or inductors |
 | `E_VSRC_SHORT` | a voltage source with both pins on the same net |
 | `E_ISRC_OPEN` | a current source with no path (series with caps or open) |
 | `E_PARAM` | invalid parameter value (names part, key, value, allowed range) |
+| `W_ISO_TIED` (warning) | an isolated ground domain is wired to the main ground or to another domain (SYMBOLS.md rule 3a) |
 | `E_SINGULAR` | matrix singular: names the net or source the bad row belongs to |
 | `E_NEWTON` | Newton did not converge: names the device(s) with the largest update, their pin voltages, time and step |
 | `E_TIMESTEP` | step fell below minimum: names the device driving it and the time |

@@ -1054,7 +1054,8 @@ export class Editor {
     const m = this.mouse;
     if (m && t.kind === 'place' && !this.drag) {
       const at = this.snap(m[0], m[1]);
-      const proto = { type: t.type, variant: t.variant, p: { ...(CATALOG[t.type]?.params || {}), ...(t.params || {}) }, ...(t.extra || {}) };
+      const cat = CATALOG[t.type];
+      const proto = { type: t.type, variant: t.variant, p: { ...(cat?.params || {}), ...(t.variant && cat?.variantParams?.[t.variant] || {}), ...(t.params || {}) }, ...(t.extra || {}) };
       let pins: Pt[] = [];
       try { pins = placePartPins(proto, at, { r: t.rot, m: t.mirror }); } catch { /* unusable symbol: the click reports the reason */ }
       const part: BscPart = { id: '', ...proto, pins };

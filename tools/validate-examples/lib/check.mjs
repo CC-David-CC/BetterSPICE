@@ -214,7 +214,13 @@ export function checkCircuit(c) {
   const byLabel = new Map();
   for (const l of labels) { if (!l || !Array.isArray(l.at)) continue; if (byLabel.has(l.name)) uni(byLabel.get(l.name), K(l.at)); else byLabel.set(l.name, K(l.at)); }
   add('GND');
-  for (const p of good) if (p.type === 'gnd') uni('GND', K(p.pins[0]));
+  // a named ground is an isolated ground domain: it joins the net of that name, not GND (SYMBOLS.md rule 3a)
+  const isoName = (p) => { const n = String(p.p?.net ?? '').trim(); return !n || n === '0' || /^gnd$/i.test(n) ? '' : n; };
+  for (const p of good) if (p.type === 'gnd') {
+    const d = isoName(p), k = K(p.pins[0]);
+    if (!d) uni('GND', k);
+    else if (byLabel.has(d)) uni(byLabel.get(d), k); else byLabel.set(d, k);
+  }
   { // two different net labels on one connected set of wires = two nets shorted together
     const names = new Map();
     for (const l of labels) { if (!l || !Array.isArray(l.at)) continue; const r = find(K(l.at)); if (!names.has(r)) names.set(r, new Set()); names.get(r).add(l.name); }
@@ -227,7 +233,8 @@ export function checkCircuit(c) {
   for (const p of good) {
     const ks = p.pins.map(K);
     for (const k of ks.slice(1)) cuni(ks[0], k);
-    if (IMPLICIT_GND.has(p.type) || (p.type === 'opamp' && p.variant === '3pin')) cuni(ks[0], 'GND');
+    // an isolated ground reaches GND through its isolation barrier
+    if (IMPLICIT_GND.has(p.type) || (p.type === 'opamp' && p.variant === '3pin') || (p.type === 'gnd' && isoName(p))) cuni(ks[0], 'GND');
   }
   const g0 = cfind(find('GND'));
   for (const p of good) {
@@ -254,6 +261,7 @@ export function checkCircuit(c) {
     if (p.type === 'ctrl') { for (const k of ks) duni(k, 'GND'); conducting = []; }
     if (p.type === 'opamp' && p.variant === '3pin') duni(ks[2], 'GND');
     if (p.type === 'xfmr') { duni(ks[0], ks[1]); duni(ks[2], ks[3]); conducting = []; }
+    if (p.type === 'gnd' && isoName(p)) duni(ks[0], 'GND'); // the isolation resistance
     for (let x = 1; x < conducting.length; x++) duni(ks[conducting[0]], ks[conducting[x]]);
   }
   const d0 = dfind(find('GND'));

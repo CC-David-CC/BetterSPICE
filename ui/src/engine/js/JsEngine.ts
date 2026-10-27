@@ -1,9 +1,9 @@
 // JsEngine: TypeScript live engine (port and extension of the design mockup Sim).
 // Dense MNA, backward Euler, Newton with junction limiting, step halving, exact diagnostics.
 import type { AdvanceReport, BscDoc, Diag, Frame, LiveEngine, Pt } from '../types';
-import { pkey } from '../types';
+import { pkey, gndDomain } from '../types';
 import { buildTopology, describeNet, type Topology } from '../topology';
-import { DEVICES, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev } from './devices';
+import { DEVICES, IsoGnd, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev } from './devices';
 import { Lu } from './solver';
 
 const GMIN = 1e-9;
@@ -72,8 +72,11 @@ export class JsEngine implements LiveEngine {
     this.devOfPart = [];
     let N = topo.nNets;
     const unsupported = new Map<string, string[]>();
+    const isoSeen = new Set<string>();
     parts.forEach((p, i) => {
-      const C = DEVICES[p.type];
+      // one symbol per isolated ground domain carries the barrier (unless the domain is wired to the main ground)
+      const dom = p.type === 'gnd' ? gndDomain(p.p) : '';
+      const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : DEVICES[p.type];
       if (!C) {
         this.devOfPart.push(null);
         if (p.type !== 'gnd') { const l = unsupported.get(p.type) || []; l.push(p.id); unsupported.set(p.type, l); }

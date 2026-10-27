@@ -1,8 +1,9 @@
 // Geometric netlist shared by the JS engine and the renderer.
 // Rules (docs/ARCHITECTURE.md): pins and wire endpoints on the same grid point are one net;
-// labels with the same name join nets; gnd parts join net 0. Wires join only at endpoints.
+// labels with the same name join nets; gnd parts join net 0, except named (isolated) grounds, which join their
+// domain's net by name. Wires join only at endpoints.
 import type { BscDoc, Pt } from './types';
-import { pkey, sheetPinAt, isGroundPower, isBusName } from './types';
+import { pkey, sheetPinAt, isGroundPower, isBusName, gndDomain } from './types';
 import { auxPinPoints, useDocSymbols } from '../editor/symbols/index';
 
 export interface TreeEdge { child: string; parent: string; wire: number; aIsParent: boolean }
@@ -54,7 +55,7 @@ export function buildTopology(doc: BscDoc): Topology {
   let gk: string | null = null;
   for (const p of doc.parts) {
     for (const pin of p.pins) { const k = pkey(pin[0], pin[1]); add(k); inc(k); }
-    if (p.type === 'gnd' && p.pins.length) {
+    if (p.type === 'gnd' && p.pins.length && !gndDomain(p.p)) {
       const k = pkey(p.pins[0][0], p.pins[0][1]);
       if (gk) uni(gk, k); else gk = k;
     }
@@ -79,6 +80,14 @@ export function buildTopology(doc: BscDoc): Topology {
   for (const pw of doc.power || []) {
     const k = named(pw.net, pw.at);
     if (isGroundPower(pw)) { if (gk) uni(gk, k); else gk = k; }
+  }
+  // isolated grounds: a named ground symbol joins the net of that name (its pin is already counted, so no degree)
+  for (const p of doc.parts) {
+    const d = p.type === 'gnd' && p.pins.length ? gndDomain(p.p) : '';
+    if (!d) continue;
+    const k = pkey(p.pins[0][0], p.pins[0][1]);
+    const prev = byName.get(d);
+    if (prev) uni(prev, k); else byName.set(d, k);
   }
   // sheet pins are connection points of the parent sheet (the engine joins them to the child ports when flattening)
   for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const at = sheetPinAt(sh, sp); const k = pkey(at[0], at[1]); add(k); inc(k); }
@@ -107,6 +116,7 @@ export function buildTopology(doc: BscDoc): Topology {
   for (const g of doc.globals || []) netNames.set(netOf.get(pkey(g.at[0], g.at[1]))!, g.name);
   for (const p of doc.ports || []) netNames.set(netOf.get(pkey(p.at[0], p.at[1]))!, p.name);
   for (const pw of doc.power || []) netNames.set(netOf.get(pkey(pw.at[0], pw.at[1]))!, pw.net);
+  for (const p of doc.parts) { const d = p.type === 'gnd' && p.pins.length ? gndDomain(p.p) : ''; if (d) netNames.set(netOf.get(pkey(p.pins[0][0], p.pins[0][1]))!, d); }
 
   const junctions: Pt[] = [];
   for (const [k, d] of degree) if (d >= 3) junctions.push(k.split(',').map(Number) as Pt);

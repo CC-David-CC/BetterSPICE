@@ -535,6 +535,10 @@
      "parts": [
       {
        "type": "gnd"
+      },
+      {
+       "type": "gnd",
+       "variant": "iso"
       }
      ],
      "hotkey": "G",
@@ -543,7 +547,8 @@
      "templates": [],
      "lcsc": [],
      "level": "exact",
-     "status": "engine"
+     "status": "engine",
+     "note": "an isolated ground has its own name (ISO1, ...) and is a separate ground domain"
     }
    ]
   },

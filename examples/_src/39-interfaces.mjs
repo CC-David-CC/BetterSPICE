@@ -154,6 +154,33 @@ fn step(s, t, ain) {
     probes(L, 'IN', 'OUT');
   });
 
+  // drawn by hand: the layout helper only knows the main ground
+  def0({ slug: 'isolated-grounds-transformer-opto', category: cat, name: 'Isolated grounds: transformer and optocoupler',
+    description: 'One main ground and two isolated grounds. T1 carries 1 kHz across to the ISO1 side, where D1 and C1 make an isolated rail VISO1 of about 4 V (0.4 V of ripple) against ISO1. U1 carries a 2 kHz logic signal to the ISO2 side, whose own 5 V supply and RC give an inverted copy at OUT. Each isolated ground (the open triangle) has its name in the inspector; symbols with the same name are one net, tied to the main ground only through its isolation barrier (1 GΩ and 10 pF). The probes read each side against its own ground.',
+    sim: { dt: 1e-6, speed: 5e-4, vRange: 10, simulate: { stop: 10e-3, maxStep: 5e-6 } } }, c => {
+    c.add('V1', 'vsin', [[2, 4], [2, 8]], { amp: 10, freq: 1000 });
+    c.add('T1', 'xfmr', [[6, 4], [6, 8], [10, 4], [10, 8]], { lp: 0.01, ratio: 0.5, k: 0.999 });
+    c.wire([2, 4], [6, 4]); c.wire([2, 8], [6, 8]); c.wire([2, 8], [2, 9]); c.gnd([2, 9]);
+    // ISO1: half-wave rectifier on the secondary
+    c.add('D1', 'diode', [[12, 4], [16, 4]], { is: 1e-9, n: 1.8 }, 'rectifier');
+    c.add('C1', 'cap', [[18, 4], [18, 8]], { c: 10e-6 });
+    c.add('RL', 'res', [[22, 4], [22, 8]], { r: 1000 });
+    c.wire([10, 4], [12, 4]); c.wire([16, 4], [18, 4], [22, 4]); c.wire([10, 8], [14, 8], [18, 8], [22, 8]); c.wire([14, 8], [14, 9]);
+    c.add('GNDI1', 'gnd', [[14, 9]], { net: 'ISO1' }, 'iso');
+    // main side drives the optocoupler LED
+    c.add('VP', 'vsquare', [[2, 18], [2, 22]], { vlo: 0, vhi: 5, freq: 2000, duty: 0.5 });
+    c.add('R1', 'res', [[6, 16], [10, 16]], { r: 380 });
+    c.add('U1', 'opto', [[14, 16], [14, 18], [20, 16], [20, 18]], { ctr: 1 }, 'transistor');
+    c.wire([2, 18], [2, 16], [6, 16]); c.wire([10, 16], [14, 16]); c.wire([14, 18], [14, 22]); c.wire([2, 22], [8, 22], [14, 22]); c.wire([8, 22], [8, 23]); c.gnd([8, 23]);
+    // ISO2: the transistor side with its own supply
+    c.add('V2', 'vdc', [[28, 14], [28, 18]], { v: 5 });
+    c.add('RC', 'res', [[24, 12], [24, 16]], { r: 4700 });
+    c.wire([20, 16], [24, 16]); c.wire([24, 12], [28, 12], [28, 14]); c.wire([20, 18], [24, 18], [28, 18]); c.wire([24, 18], [24, 19]);
+    c.add('GNDI2', 'gnd', [[24, 19]], { net: 'ISO2' }, 'iso');
+    c.label('VISO1', [22, 4]).label('OUT', [24, 16]).label('DRIVE', [2, 16]);
+    c.vd('V secondary (ISO1)', [10, 4], [14, 8]).vd('VISO1 (ISO1)', [22, 4], [14, 8]).v('DRIVE', [2, 16]).vd('OUT (ISO2)', [24, 16], [24, 18]);
+  });
+
   def({ slug: 'manchester-encoder-xor', category: cat, name: 'Manchester encoder from a single XOR gate',
     description: 'Manchester coding sends the data XOR the clock: every bit has a transition in its middle, so the receiver can recover the clock from the data stream itself. One XOR of the 10 kHz clock and the NRZ data does the encoding; a 0 gives a high-to-low and a 1 a low-to-high transition in mid-bit (or the opposite, depending on convention).',
     sim: sim(1.2e-3, 1.2e-4, 5e-7) }, L => {
@@ -227,6 +254,13 @@ export const checks = {
     return bad;
   },
   'optocoupler-24v-plc-input': R => R.each(10e-3, 3, (t) => { const f = R.v('FIELD', t) > 12; const o = R.v('LOGIC', t); return (f ? o < 0.8 : o > 4) ? undefined : `field ${R.v('FIELD', t).toFixed(1)} V, logic ${o.toFixed(2)} V`; }, { phase: 0.4, t0: 1e-3 }),
+  'isolated-grounds-transformer-opto': R => {
+    const bad = [], iso = R.win('VISO1', 5e-3, 10e-3), g1 = R.win('ISO1', 0, 10e-3), out = R.win('OUT', 5e-3, 10e-3);
+    if (!(iso.min - g1.max > 3.5 && iso.max - g1.min < 4.6)) bad.push(`VISO1 ${iso.min.toFixed(2)}..${iso.max.toFixed(2)} V against ISO1`);
+    if (Math.max(Math.abs(g1.min), Math.abs(g1.max)) > 0.1) bad.push(`ISO1 drifts ${g1.max.toFixed(3)} V from the main ground`);
+    if (!(out.min < 0.5 && out.max > 4.5)) bad.push(`OUT ${out.min.toFixed(2)}..${out.max.toFixed(2)} V`);
+    return bad;
+  },
   'optocoupler-6n137-high-speed': R => { const f = R.freq('OUT', 10e-6), lo = R.win('OUT', 10e-6, 60e-6); return Math.abs(f - 2e5) < 1e4 && lo.min < 0.6 && lo.max > 4.5 ? [] : [`OUT ${f.toFixed(0)} Hz ${lo.min.toFixed(2)}..${lo.max.toFixed(2)} V`]; },
   'manchester-encoder-xor': R => R.each(3.1e-6, 300, (t) => { const m = R.b('MAN', t), x = R.b('CLK', t) ^ R.b('DATA', t); return m === x ? undefined : `MAN=${m} CLK^DATA=${x}`; }, { phase: 0.5, t0: 5e-6 }).filter(Boolean).slice(0, 3),
   'pwm-to-0-10v-converter': R => R.each(20e-3, 4, (t) => { const want = 10 * R.v('CTRL', t - 3e-3), g = R.v('OUT', t); return Math.abs(g - want) < 0.5 ? undefined : `OUT ${g.toFixed(2)} V, expected ${want.toFixed(2)} V`; }, { phase: 1, t0: 15e-3 }),

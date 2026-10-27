@@ -26,7 +26,7 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | `isin` | +, − | `amp`, `freq`, `offset` | |
 | `vcvs` | +, −, c+, c− | `gain` (1) | E |
 | `vccs` | +, −, c+, c− | `gm` (1e-3) | G |
-| `gnd` | a | | joins net 0 |
+| `gnd` | a | `net` (""), `r_iso` (1e9), `c_iso` (1e-11) | no name (or `GND` / `0`): joins net 0. A name (`ISO1`) makes an isolated ground domain, tied to net 0 only through `r_iso` ∥ `c_iso` (SYMBOLS.md rule 3a); variant `iso` is the library's isolated-ground symbol |
 | `battery` | +, − | `v` (3.7), `r` (0.05), `capacity_ah` (2) | voltage falls with charge, optional |
 
 ## Semiconductors

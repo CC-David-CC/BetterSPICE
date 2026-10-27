@@ -253,6 +253,7 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
         return s;
     }
     match kind {
+        "gnd" => vec![gt0("r_iso"), ge0("c_iso")],
         "res" => vec![gt0("r")],
         "cap" => vec![gt0("c"), ge0("esr"), any("ic")],
         "ind" => vec![gt0("l"), ge0("dcr"), any("ic")],

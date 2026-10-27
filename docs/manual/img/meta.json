@@ -525,6 +525,11 @@
    "w": 1000,
    "h": 855,
    "errors": []
+  },
+  "iso-grounds": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
   }
  },
  "regions": {
@@ -1930,6 +1935,7 @@
     "i2c-bus-pull-ups-rise-time.bsc",
     "i2c-level-shifter-txs0102.bsc",
     "i2c-master-write-byte.bsc",
+    "isolated-grounds-transformer-opto.bsc",
     "level-shifter-74lvc1t45.bsc",
     "manchester-encoder-xor.bsc",
     "one-wire-reset-presence-pulse.bsc",

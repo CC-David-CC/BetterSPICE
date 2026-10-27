@@ -1,6 +1,6 @@
 // Pure document operations. Every edit (user, hotkey, AI) is one of these ops; applyOp returns a new doc.
 import type { BscDoc, BscLabel, BscPart, BscProbe, BscWire, Pt, BscPower, BscGlobal, BscGraphic, BscSheet, BscPort } from '../engine/types';
-import { sheetPinAt } from '../engine/types';
+import { sheetPinAt, gndDomain } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
@@ -663,6 +663,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const variant = src.variant ?? defaultVariant(src.type);
       const p = { ...(info ? info.params : {}), ...(variant && info?.variantParams?.[variant] || {}), ...(src.p || {}) };
       if (src.type === 'reg' && variant) p.kind = variant;
+      // a new isolated ground joins the domain placed last (rename it in the inspector to start another domain)
+      if (src.type === 'gnd' && variant === 'iso' && !gndDomain(src.p)) p.net = [...doc.parts].reverse().map(q => q.type === 'gnd' ? gndDomain(q.p) : '').find(Boolean) || 'ISO1';
       let pins = src.pins;
       let nd0 = doc;
       if ((src as any).symbol !== undefined) nd0 = embedSymbol(doc, (src as any).symbol, id);

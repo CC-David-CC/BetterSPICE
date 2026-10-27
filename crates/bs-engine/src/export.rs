@@ -97,6 +97,14 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
     let n = |k: usize| names[p.nets[k]].clone();
     let id = &p.id;
     match p.kind.as_str() {
+        // the first symbol of an isolated ground domain carries the barrier to the main ground
+        "gnd" if p.has("_iso") => {
+            out.push_str(&format!("{}_ISO {} 0 {}\n", elem(id, 'R'), n(0), num(p.num("r_iso", crate::circuit::ISO_R_DEFAULT))));
+            let c = p.num("c_iso", crate::circuit::ISO_C_DEFAULT);
+            if c > 0.0 {
+                out.push_str(&format!("{}_ISO {} 0 {}\n", elem(id, 'C'), n(0), num(c)));
+            }
+        }
         "gnd" => {}
         "res" => out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(p.num("r", 1000.0)))),
         "pot" => {

@@ -128,6 +128,7 @@ const G = [
   ['Hierarchical sheet', 'A block of the circuit inside a box with ports, opened by double-click.', 'sheets'],
   ['ic', 'A part parameter that sets the initial voltage of a capacitor or current of an inductor at t = 0.', 'dev-passive'],
   ['Inspector', 'The pane on the right that shows and edits the selected part.', 'inspector'],
+  ['Isolated ground', 'A ground with its own name (ISO1): a separate 0 V for a transformer secondary or an optocoupler output, tied to the main ground only through 1 GΩ and 10 pF.', 'concepts#Nets and ground'],
   ['Library', 'The left pane: every placeable part type and every model, in families.', 'library'],
   ['Live engine', 'The solver behind the live simulation: Live MNA · WASM, or · JS as a fallback.', 'live'],
   ['Live simulation', 'The simulation that runs all the time while you draw, colouring wires and moving dots.', 'live'],

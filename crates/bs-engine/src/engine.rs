@@ -237,6 +237,8 @@ pub struct PartRef {
     pub vlike: bool,
     pub nets: Vec<usize>,
     pub pins: Vec<[i32; 2]>,
+    /// Carries an isolated ground domain's barrier (circuit.rs mark_iso_barriers).
+    pub iso: bool,
 }
 
 pub enum NewtonFail {
@@ -706,7 +708,14 @@ impl Engine {
             Diag::error(
                 codes::E_SINGULAR,
                 format!("The circuit equations are singular at net {} ({}): its voltage is not determined.", self.net_names[net], pins.join(", ")),
-                format!("Connect net {} to ground through a resistor or a source.", self.net_names[net]),
+                if self.parts.iter().any(|p| p.iso) {
+                    format!(
+                        "Connect net {} to ground through a resistor or a source; on an isolated ground's side, give that ground more isolation capacitance (c_iso) or less isolation resistance (r_iso).",
+                        self.net_names[net]
+                    )
+                } else {
+                    format!("Connect net {} to ground through a resistor or a source.", self.net_names[net])
+                },
             )
             .with_parts(self.parts.iter().filter(|p| p.nets.contains(&net)).map(|p| p.id.clone()))
         } else if let Some(lp) = u.part.filter(|_| u.is_current).and_then(|p| self.source_loop(p)) {
@@ -1696,6 +1705,7 @@ fn part_ref(p: &crate::circuit::Part) -> PartRef {
             || (matches!(p.kind.as_str(), "res" | "fuse") && p.num("r", 1000.0) <= 1e-3),
         nets: p.nets.clone(),
         pins: p.pins.clone(),
+        iso: p.kind == "gnd" && p.has("_iso"),
     }
 }
 

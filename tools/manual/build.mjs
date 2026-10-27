@@ -366,7 +366,8 @@ try {
 }
 
 // metadata, page labels and object streams (a full save that keeps the tag tree); check links and accessibility structure
-const out = path.join(outDir, 'BetterSPICE-User-Manual.pdf');
+// BS_MANUAL_PDF writes elsewhere (the usual file may be open, and locked, in a PDF viewer)
+const out = process.env.BS_MANUAL_PDF || path.join(outDir, 'BetterSPICE-User-Manual.pdf');
 console.log(py(`
 import sys, shutil, pymupdf, pypdf, warnings
 warnings.filterwarnings("ignore")

@@ -44,6 +44,7 @@ export const SYM: Record<string, string> = {
   vcvs: P('M2 16 L12 16 M34 16 L44 16 M23 5 L34 16 L23 27 L12 16 Z M18 16 L22 16 M20 14 L20 18 M25 16 L29 16'),
   vccs: P('M2 16 L12 16 M34 16 L44 16 M23 5 L34 16 L23 27 L12 16 Z M17 16 L29 16 M25 12.5 L29 16 L25 19.5'),
   gnd: P('M23 3 L23 15 M11 15 L35 15 M15 20 L31 20 M19 25 L27 25'),
+  gndIso: P('M23 3 L23 12 M12 12 L34 12 L23 24 Z') + T(23, 31, 'ISO', 7),
   // diodes
   diode: P(diodeBase + ' M29 9 L29 23'),
   zener: P(diodeBase + ' M29 9 L29 23 M29 9 L32 6 M29 23 L26 26'),
