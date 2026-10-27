@@ -103,7 +103,10 @@ export function LogicAnalyzer(props: { class?: string }) {
       for (let k = 0; k <= 6; k++) { const x = Math.round(NW + (k / 6) * (W - NW - 8)) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, H - AX); }
       ctx.moveTo(NW + 0.5, 0); ctx.lineTo(NW + 0.5, H); ctx.stroke();
       ctx.fillStyle = th.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `500 10px ${th.font}`;
-      for (let k = 0; k <= 6; k++) ctx.fillText(eng(start + (k / 6) * span, 's', 3), Math.min(W - 24, Math.max(NW + 20, NW + (k / 6) * (W - NW - 8))), H - AX / 2);
+      // enough digits that neighbouring ticks read differently (1.0601 s, 1.0602 s, not 1.06 s three times)
+      let td = 3, ticks: string[] = [];
+      for (; td <= 12; td++) { ticks = Array.from({ length: 7 }, (_, k) => eng(start + (k / 6) * span, 's', td)); if (new Set(ticks).size === 7) break; }
+      for (let k = 0; k <= 6; k++) ctx.fillText(ticks[k], Math.min(W - 24, Math.max(NW + 20, NW + (k / 6) * (W - NW - 8))), H - AX / 2);
       if (!traces.length) {
         ctx.fillStyle = th.muted; ctx.textAlign = 'center'; ctx.font = `500 12px ${th.font}`;
         ctx.fillText('No digital signals: add logic parts, a ctrl block, or Add to logic analyzer on a net.', W / 2, (H - AX) / 2);
