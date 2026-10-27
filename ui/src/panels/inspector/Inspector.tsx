@@ -181,7 +181,7 @@ export function Inspector() {
         </div>
       )}
       <div class="insp-actions">
-        {!bare && !group && <button class="insp-btn" onClick={() => { editor.addProbe(part.id); addToScope(part.id); }}>Add to scope</button>}
+        {!bare && !group && <button class="insp-btn" onClick={() => addToScope(part.id, editor.addProbe(part.id))}>Add to scope</button>}
         <button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button>
       </div>
     </div>

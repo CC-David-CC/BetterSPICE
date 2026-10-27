@@ -204,11 +204,13 @@ export const editor = {
   paste() { C.paste(); },
   hasClipboard() { return C.hasClipboard(); },
   setTool(t: string) { if (t === 'select' || t === 'wire' || t === 'probe' || t === 'label') C.setTool(t); },
-  addProbe(partId: string) {
+  /** Probe a part's voltage; false when it has no pins or is already probed. */
+  addProbe(partId: string): boolean {
     const p = C.partById(partId);
-    if (!p || !p.pins.length) return;
-    if (C.doc.peek().probes.some(q => q.label === `V ${partId}`)) return;
+    if (!p || !p.pins.length) return false;
+    if (C.doc.peek().probes.some(q => q.label === `V ${partId}`)) return false;
     S.addProbe(p.pins.length >= 2 ? { label: `V ${partId}`, kind: 'vd', at: p.pins[0], ref: p.pins[1] } : { label: `V ${partId}`, kind: 'v', at: p.pins[0] });
+    return true;
   },
 };
 // keep the toolbar's active tool in sync with the editor's
