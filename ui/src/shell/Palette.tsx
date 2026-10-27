@@ -1,7 +1,7 @@
 // Command palette (Ctrl+K): fuzzy search over every registered command plus library models.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { closeDialog } from '@/state/ui';
-import { allCommands, commandsVersion, fuzzyScore } from './commands';
+import { allCommands, commandsVersion, fuzzyScore, runCommand } from './commands';
 import { searchPaletteExtras, type PaletteItem } from '@/panels/library/palette';
 
 export function Palette() {
@@ -13,8 +13,9 @@ export function Palette() {
   useEffect(() => { input.current?.focus(); }, []);
 
   const items = useMemo<PaletteItem[]>(() => {
-    const cmds: PaletteItem[] = allCommands().filter(c => c.id !== 'escape' && c.id !== 'palette' && (!c.enabled || c.enabled()))
-      .map(c => ({ id: c.id, label: c.label, path: c.menuPath?.split('/')[0] ?? '', hotkey: c.hotkey?.split(' / ')[0], run: c.run }));
+    // commands that cannot run now are listed dimmed; running one says why (disabledHint), as the menus and keys do
+    const cmds: PaletteItem[] = allCommands().filter(c => c.id !== 'escape' && c.id !== 'palette')
+      .map(c => ({ id: c.id, label: c.label, path: c.menuPath?.split('/')[0] ?? '', hotkey: c.hotkey?.split(' / ')[0], run: () => { runCommand(c.id); }, disabled: !!c.enabled && !c.enabled() }));
     const all = [...cmds, ...searchPaletteExtras(q)];
     if (!q.trim()) return cmds.slice(0, 60);
     return all.map(i => ({ i, s: Math.max(fuzzyScore(q, i.label), fuzzyScore(q, i.path + ' ' + i.label) - 5) }))
@@ -37,7 +38,7 @@ export function Palette() {
           }} />
         <ul ref={list} role="listbox">
           {items.map((it, i) => (
-            <li key={it.id} role="option" aria-selected={i === sel} class={i === sel ? 'on' : ''} onMouseMove={() => setSel(i)} onClick={() => go(i)}>
+            <li key={it.id} role="option" aria-selected={i === sel} aria-disabled={it.disabled || undefined} class={(i === sel ? 'on' : '') + (it.disabled ? ' dis' : '')} onMouseMove={() => setSel(i)} onClick={() => go(i)}>
               <span class="lab">{it.label}</span><span class="path">{it.path}</span>{it.hotkey ? <kbd>{it.hotkey}</kbd> : <span />}
             </li>
           ))}

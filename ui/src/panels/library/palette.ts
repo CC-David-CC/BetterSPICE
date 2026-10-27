@@ -5,7 +5,7 @@ import { filterModels, ensureAll, loadCatalog } from './catalog';
 import { examples, openExample } from '@/panels/examples/data';
 import { placeModel } from '@/panels/model/ModelDialog';
 
-export interface PaletteItem { id: string; label: string; path: string; hotkey?: string; run: () => void }
+export interface PaletteItem { id: string; label: string; path: string; hotkey?: string; run: () => void; disabled?: boolean }
 
 export function searchPaletteExtras(q: string): PaletteItem[] {
   const ql = q.trim().toLowerCase();
