@@ -210,7 +210,7 @@ export function itemDraft(it: UserPart): PartDraft {
   };
 }
 
-/** Start placing a user / library part (click on the canvas drops it; R rotates, X mirrors). Returns false with a Diag when it cannot be placed. */
+/** Start placing a user / library part (click on the canvas drops it; Ctrl+R rotates, Ctrl+E mirrors). Returns false with a Diag when it cannot be placed. */
 export function placeUserPart(id: string): boolean {
   const it = userParts.peek().find(p => p.id === id) || findUserPart(id);
   if (!it) { reject(`No part "${id}" in the parts library.`, 'Refresh the library or check the id.'); return false; }

@@ -21,7 +21,9 @@ bar from the keyboard. Light theme: **Ctrl+Shift+L**.
 
 ## 2. Drawing
 
-- **Place a part**: press its key, move the mouse, click. While placing, **R** rotates and **X** mirrors.
+- **Place a part**: press its key, move the mouse, click. The tool stays on: click again for another copy. While
+  placing, the part's own key (or **Ctrl+R**) rotates it, **Ctrl+E** mirrors it, and another part's key switches to that
+  part (V, click, R gives a resistor).
   **Esc** returns to the select tool.
 
   | Key | Part | Key | Part |
