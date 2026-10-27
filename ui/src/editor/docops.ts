@@ -77,9 +77,17 @@ export function normalizeDoc(raw: any): BscDoc {
   for (const k of ['symbols', 'partDefs'] as const) {
     if (raw[k] !== undefined && (typeof raw[k] !== 'object' || raw[k] === null || Array.isArray(raw[k]))) throw new Error(`"${k}" must be an object of id → definition.`);
   }
-  for (const k of ['power', 'globals', 'graphics', 'sheets', 'ports'] as const) {
+  for (const k of ['power', 'globals', 'graphics', 'sheets', 'ports', 'buses', 'busEntries'] as const) {
     if (raw[k] !== undefined && !Array.isArray(raw[k])) throw new Error(`"${k}" must be an array.`);
   }
+  // names and points of everything drawn: a missing one used to crash every redraw instead of failing here
+  d.labels.forEach((l, i) => { if (!l || !isName(l.name) || !isGridPt(l.at)) throw new Error(`labels[${i}] needs "name" and an integer [x, y] "at".`); });
+  (d.power || []).forEach((p, i) => { if (!p || !isName(p.net) || !isGridPt(p.at)) throw new Error(`power[${i}] needs "net" and an integer [x, y] "at".`); });
+  for (const k of ['globals', 'ports'] as const) (d[k] || []).forEach((g, i) => { if (!g || !isName(g.name) || !isGridPt(g.at)) throw new Error(`${k}[${i}] needs "name" and an integer [x, y] "at".`); });
+  (d.graphics || []).forEach((g, i) => { if (!g || typeof g.kind !== 'string' || !isNumPt(g.at)) throw new Error(`graphics[${i}] needs "kind" and an [x, y] "at".`); });
+  d.probes.forEach((p, i) => { if (!p || typeof p.label !== 'string' || (p.at !== undefined && !isGridPt(p.at)) || (p.ref !== undefined && !isGridPt(p.ref))) throw new Error(`probes[${i}] needs a "label" and integer [x, y] points.`); });
+  (d.buses || []).forEach((w, i) => { if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`buses[${i}] must be [x1, y1, x2, y2] integers.`); });
+  (d.busEntries || []).forEach((e, i) => { if (!e || !isGridPt(e.at) || !isGridPt(e.to)) throw new Error(`busEntries[${i}] needs integer [x, y] "at" and "to".`); });
   (d.sheets || []).forEach((sh, i) => {
     if (!sh || typeof sh.id !== 'string' || !Array.isArray(sh.at) || !Array.isArray(sh.size)) throw new Error(`sheets[${i}] needs "id", "at" and "size".`);
     if (!Array.isArray(sh.pins)) sh.pins = [];
@@ -586,8 +594,46 @@ function relayout(p: BscPart, variant: string | undefined, params: Record<string
 }
 
 /* ------------------------------------------------------------ apply */
+const isGridPt = (q: unknown): q is Pt => Array.isArray(q) && q.length === 2 && Number.isInteger(q[0]) && Number.isInteger(q[1]);
+const isNumPt = (q: unknown) => Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && isFinite(v));
+const isName = (v: unknown) => typeof v === 'string' && v.trim() !== '';
+function need(ok: boolean, what: string, got: unknown) { if (!ok) throw new Error(`${what}, got ${JSON.stringify(got)}.`); }
+const needPt = (q: unknown, what: string) => need(isGridPt(q), `${what} must be an [x, y] integer grid point`, q);
+
+/** Shape checks of an op before it is applied: a fractional coordinate gave a document that does not open again,
+ *  a missing name or point crashed every redraw. Graphics may sit on fractional points. */
+function checkOp(op: Op) {
+  const o = op as any;
+  switch (op.op) {
+    case 'add':
+      need(!!o.part && typeof o.part === 'object' && typeof o.part.type === 'string', 'add needs part: {type, ...}', o.part);
+      if (o.part.pins !== undefined) need(Array.isArray(o.part.pins) && o.part.pins.every(isGridPt), 'part.pins must be [x, y] integer grid points', o.part.pins);
+      if (o.part.at !== undefined) needPt(o.part.at, 'part.at');
+      break;
+    case 'wire': case 'bus': needPt(o.a, `${op.op}.a`); needPt(o.b, `${op.op}.b`); break;
+    case 'move': need(Number.isInteger(o.dx ?? 0) && Number.isInteger(o.dy ?? 0), 'move dx and dy must be whole grid units', [o.dx, o.dy]); break;
+    case 'set': if (o.key === 'pins') need(Array.isArray(o.value) && o.value.every(isGridPt), 'pins must be [x, y] integer grid points', o.value); break;
+    case 'label': need(isName(o.name), 'label needs a name', o.name); needPt(o.at, 'label.at'); break;
+    case 'power': if (o.net !== undefined) need(isName(o.net), 'power.net must be a net name', o.net); needPt(o.at, 'power.at'); break;
+    case 'global': case 'port': need(isName(o.name), `${op.op} needs a name`, o.name); needPt(o.at, `${op.op}.at`); break;
+    case 'sheet': need(!!o.sheet && isName(o.sheet.name), 'sheet needs a name', o.sheet); needPt(o.sheet.at, 'sheet.at'); if (o.sheet.size !== undefined) needPt(o.sheet.size, 'sheet.size'); break;
+    case 'busEntry': needPt(o.at, 'busEntry.at'); needPt(o.to, 'busEntry.to'); break;
+    case 'probe':
+      need(!!o.probe && typeof o.probe === 'object', 'probe needs probe: {label, kind, ...}', o.probe);
+      for (const k of ['at', 'ref']) if (o.probe[k] !== undefined) needPt(o.probe[k], `probe.${k}`);
+      break;
+    case 'graphic':
+      need(!!o.g && typeof o.g.kind === 'string', 'graphic needs g: {kind, at, ...}', o.g);
+      need(isNumPt(o.g.at), 'graphic.at must be an [x, y] point', o.g.at);
+      if (o.g.to !== undefined) need(isNumPt(o.g.to), 'graphic.to must be an [x, y] point', o.g.to);
+      if (o.g.pts !== undefined) need(Array.isArray(o.g.pts) && o.g.pts.every(isNumPt), 'graphic.pts must be [x, y] points', o.g.pts);
+      break;
+  }
+}
+
 export function applyOp(doc: BscDoc, op: Op): OpResult {
   useDocSymbols(doc);
+  checkOp(op);
   switch (op.op) {
     case 'create_symbol': return createSymbol(doc, op.symbol, !!op.replace);
     case 'create_part': return createPart(doc, op.bspart, !!op.replace);
