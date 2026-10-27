@@ -11,7 +11,8 @@ import { launch, sleep, opt, root, OUT, URL0 } from './lib.mjs';
 const port = opt('--port', '47816');
 const exe = opt('--bspice', path.join(root, 'target', 'debug', 'bspice.exe'));
 if (!existsSync(exe)) { console.error(`bspice not found at ${exe}: build it (cargo build -p bs-cli) or pass --bspice <path>.`); process.exit(2); }
-const serve = spawn(exe, ['serve', '--port', port], { stdio: ['ignore', 'pipe', 'pipe'] });
+// the relay takes a UI only from the dev server origin (localhost:5173) or BSPICE_UI_ORIGIN
+const serve = spawn(exe, ['serve', '--port', port], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BSPICE_UI_ORIGIN: new URL(URL0).origin } });
 serve.on('exit', c => { if (c) console.error(`bspice serve exited with ${c}: ${serveLog.slice(-400)}`); });
 let serveLog = '';
 serve.stdout.on('data', d => { serveLog += d; });

@@ -668,7 +668,10 @@ function startRelay() {
   let delay = 3000;
   let ws: WebSocket | null = null;
   const connect = () => {
-    try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui`); } catch (e) { console.warn(`agent relay: cannot connect to ws://127.0.0.1:${port}/ui: ${e}`); return; }
+    // the relay accepts the dev server's own origin (localhost:5173); any other page needs the token
+    let token: string | null = null;
+    try { token = localStorage.getItem('bspice.agentToken'); } catch { /* storage blocked */ }
+    try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui${token ? `?token=${encodeURIComponent(token)}` : ''}`); } catch (e) { console.warn(`agent relay: cannot connect to ws://127.0.0.1:${port}/ui: ${e}`); return; }
     ws.onopen = () => {
       delay = 3000;
       bridgeState.value = { ...bridgeState.peek(), transport: 'relay', connected: true };

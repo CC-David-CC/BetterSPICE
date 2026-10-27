@@ -209,6 +209,16 @@ fn origin_is_local(o: &str) -> bool {
         .any(|p| o == *p || o.starts_with(&format!("{p}:")) || o.starts_with(&format!("{p}/")))
 }
 
+/// Origins whose pages may connect as the relay's UI (`/ui`) without the token: the Vite dev server of docs/AGENT_API.md
+/// (`http://localhost:5173`), plus `BSPICE_UI_ORIGIN` (comma separated). Any local page used to be accepted, so any
+/// localhost site could take over as the window and receive every agent request.
+fn ui_origin_ok(o: &str) -> bool {
+    let o = o.trim_end_matches('/').to_ascii_lowercase();
+    let extra = std::env::var("BSPICE_UI_ORIGIN").unwrap_or_default();
+    ["http://localhost:5173", "http://127.0.0.1:5173"].iter().any(|a| o == *a)
+        || extra.split(',').map(|s| s.trim().trim_end_matches('/').to_ascii_lowercase()).any(|a| !a.is_empty() && a == o)
+}
+
 impl Hub {
     pub fn new(token: String, token_path: Option<PathBuf>, accept_ui_ws: bool, app_name: &str) -> Arc<Hub> {
         Arc::new(Hub {
@@ -426,7 +436,7 @@ impl Hub {
                 let _ = ws.close(None);
                 return;
             }
-            if origin.as_deref().map(origin_is_local).unwrap_or(false) || token_ok {
+            if origin.as_deref().map(ui_origin_ok).unwrap_or(false) || token_ok {
                 self.ui_connection(ws);
             } else {
                 let _ = ws.close(None);

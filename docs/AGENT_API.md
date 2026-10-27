@@ -43,7 +43,7 @@ Only 127.0.0.1 is bound. Browser pages from non-local origins are refused.
 
 ### Browser UI (dev mode)
 
-`bspice serve` runs the same server without a window. A UI tab on `http://localhost:5173` connects its agent bridge to `ws://127.0.0.1:47800/ui`, and agents connect as usual. Turn the tab's relay off with `localStorage.setItem('bspice.agentRelay', 'off')`.
+`bspice serve` runs the same server without a window. A UI tab on `http://localhost:5173` connects its agent bridge to `ws://127.0.0.1:47800/ui`, and agents connect as usual. Only that origin (and those in `BSPICE_UI_ORIGIN`, comma separated) may connect as the UI without the token; a tab on another port sets `localStorage.setItem('bspice.agentToken', '<token>')`. Turn the tab's relay off with `localStorage.setItem('bspice.agentRelay', 'off')`.
 
 ## Coordinates, ids and ops
 
