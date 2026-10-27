@@ -96,6 +96,8 @@ type Drag =
  *  and the level-of-detail thresholds in screen px per grid unit. */
 const OVERSCAN = 256;
 export const MIN_ZOOM = 0.02;
+/** largest zoom of a fit (F, opening a circuit) */
+const FIT_MAX_ZOOM = 1.3;
 /** below: parts are drawn as plain boxes, junction dots and pin colours are skipped */
 const LOD_BOX_PX = 5;
 /** below: net label text is skipped (the tag outline stays) */
@@ -309,7 +311,8 @@ export class Editor {
     const b = geo.bounds;
     if (!b || !this.w) { this.setView(1, 20, 10); this.writeView(); return; }
     const pad = 40;
-    const zoom = Math.max(MIN_ZOOM, Math.min(2.4, (this.w - pad * 2) / Math.max(40, b[2] - b[0]), (this.h - pad * 2) / Math.max(40, b[3] - b[1])));
+    // capped where 11 px label text reaches about 14 px: a tiny circuit used to fill the window at 2.4x
+    const zoom = Math.max(MIN_ZOOM, Math.min(FIT_MAX_ZOOM, (this.w - pad * 2) / Math.max(40, b[2] - b[0]), (this.h - pad * 2) / Math.max(40, b[3] - b[1])));
     const cx = (b[0] + b[2]) / 2 / G, cy = (b[1] + b[3]) / 2 / G;
     if (animate) { C.view.value = { zoom, cx, cy, animate: true }; }
     else { this.setView(zoom, cx, cy); this.writeView(); }
