@@ -34,6 +34,7 @@
   border: 0; border-top: 1px solid var(--rule); background: none; color: var(--text); text-align: left;
 }
 .mrow:hover b { color: var(--accent-text); }
+.mrow.hl { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
 .mrow b { grid-column: 1; grid-row: 1; font-weight: 600; font-size: 12.5px; overflow-wrap: anywhere; }
 .mrow .d { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 .mrow .tag { grid-column: 2; grid-row: 1 / span 2; }

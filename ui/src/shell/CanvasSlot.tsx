@@ -4,6 +4,7 @@ import { running, halted, diags, doc } from './adapters';
 import { AgentPresence } from './AgentPresence';
 import { EditorCanvas } from './editor-slot';
 import { runCommand } from './commands';
+import { placeItem, DRAG_MIME } from '@/panels/library/place';
 
 /** A sheet with no parts yet: nothing to diagnose. "No ground" and the JS-engine fallback it triggers made the first
  *  screen of a new circuit look broken. */
@@ -13,10 +14,26 @@ export const shownDiags = computed(() => (emptySheet.value ? [] : diags.value));
 /** The error that stopped the engine (first error diagnostic), or null while it can run. */
 export const haltReason = computed(() => (halted.value && !emptySheet.value ? shownDiags.value.find(d => d.severity === 'error')?.code ?? 'error' : null));
 
+/** A library tile or row dropped on the canvas: start placing it and drop it at the pointer (a press there, as a click
+ *  would; the tool stays on, as after any placement). */
+function onDragOver(e: DragEvent) {
+  if (e.dataTransfer?.types.includes(DRAG_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+}
+async function onDrop(e: DragEvent) {
+  const raw = e.dataTransfer?.getData(DRAG_MIME);
+  if (!raw) return;
+  e.preventDefault();
+  const { clientX, clientY } = e;
+  if (!(await placeItem(JSON.parse(raw)))) return;
+  const c = document.querySelector<HTMLCanvasElement>('.bs-editor canvas[tabindex]');
+  c?.dispatchEvent(new MouseEvent('mousedown', { clientX, clientY, button: 0, bubbles: true }));
+  window.dispatchEvent(new MouseEvent('mouseup', { clientX, clientY, button: 0 }));
+}
+
 export function CanvasSlot() {
   const why = haltReason.value;
   return (
-    <main class="canvas" aria-label="Schematic">
+    <main class="canvas" aria-label="Schematic" onDragOver={onDragOver} onDrop={onDrop}>
       <EditorCanvas />
       {emptySheet.value && (
         <div class="empty-hint" role="note">

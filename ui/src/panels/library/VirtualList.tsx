@@ -13,9 +13,11 @@ interface Props<T> {
   resetOn?: unknown;
   /** logs: follow new items at the end while the user is scrolled to the bottom */
   stickToEnd?: boolean;
+  /** keyboard selection: scroll this row into view when it changes */
+  focusIndex?: number;
 }
 
-export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label, resetOn, stickToEnd }: Props<T>) {
+export function VirtualList<T>({ items, rowHeight, render, class: cls = '', overscan = 6, label, resetOn, stickToEnd, focusIndex }: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [h, setH] = useState(600);
@@ -38,6 +40,14 @@ export function VirtualList<T>({ items, rowHeight, render, class: cls = '', over
     for (let i = 0; i < items.length; i++) p[i + 1] = p[i] + (typeof rowHeight === 'number' ? rowHeight : rowHeight(items[i]));
     return p;
   }, [items, rowHeight]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || focusIndex === undefined || focusIndex < 0 || focusIndex >= items.length) return;
+    const y0 = prefix[focusIndex], y1 = prefix[focusIndex + 1];
+    if (y0 < el.scrollTop) el.scrollTop = y0;
+    else if (y1 > el.scrollTop + el.clientHeight) el.scrollTop = y1 - el.clientHeight;
+    setTop(el.scrollTop);
+  }, [focusIndex]);
   const find = (y: number) => { let lo = 0, hi = items.length; while (lo < hi) { const m = (lo + hi) >> 1; if (prefix[m + 1] <= y) lo = m + 1; else hi = m; } return lo; };
   const first = Math.max(0, find(top) - overscan);
   const last = Math.min(items.length, find(top + h) + overscan + 1);

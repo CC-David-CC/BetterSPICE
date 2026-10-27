@@ -4,7 +4,7 @@ import { Resizer } from '@/shell/Resizer';
 import { signal, computed, effect } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { editor } from '@/shell/adapters';
-import { activeTool } from '@/state/ui';
+import { activeTool, showToast } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
@@ -14,6 +14,7 @@ import { VirtualList } from './VirtualList';
 import { examples, openExample, type ExampleEntry } from '@/panels/examples/data';
 import { MyPartsBody, placeLibraryItem } from './MyParts';
 import { placeModel, placementOf, placementTarget } from '@/panels/model/ModelDialog';
+import { placeItem, recentItems, valueItem, itemLabel, DRAG_MIME, type PlaceItem } from './place';
 import { onEngineCaps, probeSimulates } from '@/engine/wasm';
 import { placePartPins, CATALOG } from '@/editor/symbols/index';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
@@ -45,8 +46,13 @@ const TOOL_ITEMS: Record<string, string> = { probe: 'tool.probe', label: 'tool.l
 function placePart(p: TaxPart) {
   const cmd = TOOL_ITEMS[p.type];
   if (cmd) { runCommand(cmd); return; }
-  activeTool.value = 'place'; editor.place(p.type, p.variant);
+  void placeItem(partItem(p));
 }
+const partItem = (p: TaxPart): PlaceItem => ({ k: 'part', type: p.type, variant: p.variant, label: partInfo(p).label });
+const modelItem = (m: Model): PlaceItem | null => (m.id ? { k: 'model', id: m.id, mpn: m.mpn, kind: m.kind } : null);
+/** drag a tile or row onto the canvas: it is placed where it is dropped (CanvasSlot) */
+const dragFrom = (it: PlaceItem | null) => it ? { draggable: true, onDragStart: (e: DragEvent) => { e.dataTransfer?.setData(DRAG_MIME, JSON.stringify(it)); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'; } } : {};
+const placeModelRow = (m: Model) => { const it = modelItem(m); if (it) void placeItem(it); else void placeModel(m); };
 // the part gets what Assign model would give it (library file for Simulate, fitted values, pin map), not just a name
 // one formatter: toLocaleString builds a new one per call (~10 ms of the library's first render at startup)
 const COUNT_FMT = new Intl.NumberFormat('en-US');
@@ -71,7 +77,7 @@ function VariantGrid({ sub }: { sub: Subcategory }) {
         return (
           <button key={p.type + (p.variant ?? '') + i} class={'var' + (i === sel ? ' on' : '') + (info.known || TOOL_ITEMS[p.type] ? '' : ' planned') + (so ? ' symonly' : '')}
             title={so ? `${info.label}: symbol only. The engine has no simulation model for ${p.type}${p.variant ? ' ' + p.variant : ''} yet; it is drawn and exported but left out of the live simulation.` : TOOL_ITEMS[p.type] ? (p.type === 'probe' ? `${info.label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)') : info.known ? `Place ${info.label} (${p.type}${p.variant ? ', ' + p.variant : ''})` : `${info.label}: planned, not in the editor yet`}
-            onClick={() => { chosen.value = { ...chosen.value, [sub.id]: i }; placePart(p); }}>
+            onClick={() => { chosen.value = { ...chosen.value, [sub.id]: i }; placePart(p); }} {...(TOOL_ITEMS[p.type] ? {} : dragFrom(partItem(p)))}>
             <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>{so && <em class="so">symbol only</em>}
           </button>
         );
@@ -93,12 +99,12 @@ function EmptyModels({ r }: { r: Extract<Row, { k: 'z' }> }) {
   );
 }
 
-function ModelRow({ m }: { m: Model }) {
+function ModelRow({ m, hl }: { m: Model; hl?: boolean }) {
   const st = statusText(m);
   const bad = !!m.issue || m.status === 'bad' || m.status === 'enc';
   const rep = replacedText(m);
   return (
-    <button class={'mrow' + (m.issue ? ' issue' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}`} onClick={() => { void placeModel(m); }}>
+    <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}`} onClick={() => placeModelRow(m)} {...dragFrom(modelItem(m))}>
       <b>{m.mpn}</b><span class="d">{rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
       <em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={st} aria-label={st} />
     </button>
@@ -142,6 +148,7 @@ function Tree() {
   const nMine = userParts.value.filter(i => i.source === 'user').length;
   return (
     <div class="tree">
+      <RecentFamily />
       <div>
         <button class={'cat' + (mineOpen ? ' open' : '')} aria-expanded={mineOpen} title="Parts and symbols you or an AI saved, and the shared part library" onClick={() => {
           const s = new Set(openCats.value); mineOpen ? s.delete('myparts') : s.add('myparts'); openCats.value = s;
@@ -171,8 +178,30 @@ function Tree() {
   );
 }
 
+/** The last placed parts and models, at the top of the tree. */
+function RecentFamily() {
+  const list = recentItems.value;
+  if (!list.length) return null;
+  const open = openCats.value.has('recent');
+  return (
+    <div>
+      <button class={'cat' + (open ? ' open' : '')} aria-expanded={open} title="Parts and models you placed last" onClick={() => {
+        const s = new Set(openCats.value); open ? s.delete('recent') : s.add('recent'); openCats.value = s;
+      }}>
+        <span class="car">{open ? '▾' : '▸'}</span><PartSym type="res" fallback="res" w={22} h={16} /><span class="cl">Recent</span><em>{list.length}</em>
+      </button>
+      {open && <div class="sub">{list.map((it, i) => (
+        <button key={i} class="mrow vres" title={`Place ${itemLabel(it)}`} onClick={() => { void placeItem(it).then(ok => { if (!ok) showToast(`${itemLabel(it)} is no longer in the catalog`); }); }} {...dragFrom(it)}>
+          {it.k === 'part' ? <PartSym type={it.type} variant={it.variant} fallback="ic" w={34} h={24} /> : <span class="exi">IC</span>}<b>{itemLabel(it)}</b><span class="d">{it.k === 'part' ? 'Part' : 'Model'}</span>
+        </button>
+      ))}</div>}
+    </div>
+  );
+}
+
 type Row =
   | { k: 'h'; text: string }
+  | { k: 'q'; it: PlaceItem }
   | { k: 'v'; p: TaxPart; label: string; cat: string; sym: string }
   | { k: 'm'; m: Model }
   | { k: 'e'; e: ExampleEntry }
@@ -201,6 +230,8 @@ const results = computed<Row[]>(() => {
   const rows: Row[] = [];
   if (q) {
     const ql = q.toLowerCase();
+    const vi = valueItem(q);
+    if (vi) rows.push({ k: 'h', text: 'Part with this value' }, { k: 'q', it: vi });
     const vs: Row[] = [];
     const seen = new Set<string>();
     for (const f of families.value) for (const s of f.subcategories) for (const p of s.parts) {
@@ -225,19 +256,38 @@ const results = computed<Row[]>(() => {
   return rows;
 });
 
+/** Rows the keyboard can pick (headings and the empty state are skipped). */
+const pickable = (r: Row) => r.k !== 'h' && r.k !== 'z';
+/** Keyboard selection in the search results (↑ / ↓ from the search box, Enter places). */
+const hl = signal(-1);
+function activate(r: Row) {
+  if (r.k === 'q') void placeItem(r.it);
+  else if (r.k === 'm') placeModelRow(r.m);
+  else if (r.k === 'u') placeLibraryItem(r.u);
+  else if (r.k === 'v') placePart(r.p);
+  else if (r.k === 'e') void openExample(r.e, false);
+}
+function moveHl(d: number) {
+  const rows = results.peek();
+  for (let i = hl.peek() + d; i >= 0 && i < rows.length; i += d) if (pickable(rows[i])) { hl.value = i; return; }
+}
+
 function Results() {
   const sa = showAll.value;
   useEffect(() => { if (sa) ensureKinds(sa.kinds); }, [sa]);
+  const h = hl.value;
   return (
     <div class="results">
       {sa && !query.value && <button class="back" onClick={() => { showAll.value = null; }}>← {sa.label}</button>}
-      <VirtualList items={results.value} resetOn={sa ?? query.value} rowHeight={44} label="Search results" class="tree-v" render={r => {
+      <VirtualList items={results.value} resetOn={sa ?? query.value} focusIndex={h} rowHeight={44} label="Search results" class="tree-v" render={(r, i) => {
+        const on = i === h ? ' hl' : '';
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
-        if (r.k === 'm') return <ModelRow m={r.m} />;
+        if (r.k === 'm') return <ModelRow m={r.m} hl={!!on} />;
         if (r.k === 'z') return <EmptyModels r={r} />;
-        if (r.k === 'u') return <button class="mrow vres" title={r.u.error ?? `Place ${r.u.name}`} onClick={() => placeLibraryItem(r.u)}><span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: userPartSvg(r.u.id, { width: 34, height: 24 }) }} /><b>{r.u.name}</b><span class="d">{r.u.source === 'user' ? 'My parts' : 'Part library'}{r.u.description ? ' · ' + r.u.description : ''}</span></button>;
-        if (r.k === 'v') return <button class="mrow vres" onClick={() => placePart(r.p)}><PartSym type={r.p.type} variant={r.p.variant} fallback={r.sym} w={34} h={24} /><b>{r.label}</b><span class="d">{r.cat}</span></button>;
-        return <button class="mrow vres" onClick={() => openExample(r.e, false)}><span class="exi">EX</span><b>{r.e.name}</b><span class="d">{r.e.category}</span></button>;
+        if (r.k === 'q') return <button class={'mrow vres' + on} title={`Place ${itemLabel(r.it)}`} onClick={() => activate(r)} {...dragFrom(r.it)}>{r.it.k === 'part' && <PartSym type={r.it.type} fallback="res" w={34} h={24} />}<b>{itemLabel(r.it)}</b><span class="d">Enter or click to place</span></button>;
+        if (r.k === 'u') return <button class={'mrow vres' + on} title={r.u.error ?? `Place ${r.u.name}`} onClick={() => placeLibraryItem(r.u)}><span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: userPartSvg(r.u.id, { width: 34, height: 24 }) }} /><b>{r.u.name}</b><span class="d">{r.u.source === 'user' ? 'My parts' : 'Part library'}{r.u.description ? ' · ' + r.u.description : ''}</span></button>;
+        if (r.k === 'v') return <button class={'mrow vres' + on} onClick={() => placePart(r.p)} {...(TOOL_ITEMS[r.p.type] ? {} : dragFrom(partItem(r.p)))}><PartSym type={r.p.type} variant={r.p.variant} fallback={r.sym} w={34} h={24} /><b>{r.label}</b><span class="d">{r.cat}</span></button>;
+        return <button class={'mrow vres' + on} onClick={() => openExample(r.e, false)}><span class="exi">EX</span><b>{r.e.name}</b><span class="d">{r.e.category}</span></button>;
       }} />
     </div>
   );
@@ -256,8 +306,16 @@ export function Library() {
           <Icon name="search" size={18} />
           <input id="lib-search" placeholder={`Search ${fmtCount(total)} models, parts`} value={query.value}
             aria-label="Search models, parts and examples"
-            onInput={e => { query.value = (e.currentTarget as HTMLInputElement).value; }}
-            onKeyDown={e => { if (e.key === 'Escape') { query.value = ''; (e.currentTarget as HTMLInputElement).blur(); e.stopPropagation(); } }} />
+            onInput={e => { query.value = (e.currentTarget as HTMLInputElement).value; hl.value = -1; }}
+            onKeyDown={e => {
+              if (e.key === 'Escape') { query.value = ''; hl.value = -1; (e.currentTarget as HTMLInputElement).blur(); e.stopPropagation(); }
+              else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (query.value.trim() || showAll.value)) { e.preventDefault(); moveHl(e.key === 'ArrowDown' ? 1 : -1); }
+              else if (e.key === 'Enter' && query.value.trim()) {
+                // the highlighted row, else the first one that can be placed ("/ lm358 Enter")
+                const rows = results.peek(), r = rows[hl.peek()] ?? rows.find(pickable);
+                if (r && pickable(r)) { e.preventDefault(); activate(r); (e.currentTarget as HTMLInputElement).blur(); }
+              }
+            }} />
           <kbd>/</kbd>
         </label>
         <div class="chips" role="group" aria-label="Filter by vendor or dialect">

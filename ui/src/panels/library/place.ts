@@ -1,0 +1,70 @@
+// Placing from the library by click, keyboard (search ↑ / ↓ / Enter) or drag onto the canvas, the Recent list, and
+// value-aware search ("10k resistor" -> Resistor 10 kΩ).
+import { signal, effect } from '@preact/signals';
+import { editor } from '@/shell/adapters';
+import { activeTool } from '@/state/ui';
+import { eng, parseEng } from '@/shell/format';
+import { models, ensureKinds } from './catalog';
+import { placeModel } from '@/panels/model/ModelDialog';
+
+/** Something the library can place: a generic part (type, variant, preset values) or a catalog model. */
+export type PlaceItem =
+  | { k: 'part'; type: string; variant?: string; label: string; params?: Record<string, unknown> }
+  | { k: 'model'; id: string; mpn: string; kind: string };
+
+/** dataTransfer type of a library drag (CanvasSlot drops it) */
+export const DRAG_MIME = 'application/x-bspice-place';
+
+/** Last placed items, newest first, remembered per viewer. */
+const RECENT_KEY = 'bs.libRecent';
+function savedRecent(): PlaceItem[] { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.slice(0, 8) : []; } catch { return []; } }
+export const recentItems = signal<PlaceItem[]>(savedRecent());
+effect(() => { const v = JSON.stringify(recentItems.value); try { localStorage.setItem(RECENT_KEY, v); } catch { /* session only */ } });
+const same = (a: PlaceItem, b: PlaceItem) => (a.k === 'model' && b.k === 'model' ? a.id === b.id : a.k === 'part' && b.k === 'part' && a.type === b.type && a.variant === b.variant && JSON.stringify(a.params ?? {}) === JSON.stringify(b.params ?? {}));
+function remember(it: PlaceItem) { recentItems.value = [it, ...recentItems.peek().filter(x => !same(x, it))].slice(0, 8); }
+
+export const itemLabel = (it: PlaceItem) => (it.k === 'part' ? it.label : it.mpn);
+
+/** Start placing `it` (the next canvas click drops it). Resolves false when a catalog model is no longer listed. */
+export async function placeItem(it: PlaceItem): Promise<boolean> {
+  if (it.k === 'part') {
+    activeTool.value = 'place';
+    editor.place(it.type, it.variant, undefined, it.params);
+    remember(it);
+    return true;
+  }
+  const find = () => models.peek().find(m => m.id === it.id);
+  let m = find();
+  if (!m) { await ensureKinds([it.kind]); m = find(); }
+  if (!m) return false;
+  await placeModel(m);
+  remember(it);
+  return true;
+}
+
+/** Generic parts a value can name, by words and by unit. */
+const VALUE_KINDS: { words: RegExp; unit: RegExp; type: string; key: string; unitText: string; name: string }[] = [
+  { words: /^(r|res|resistor|resistance|ohm)$/i, unit: /^(Ω|ohms?|r)$/i, type: 'res', key: 'r', unitText: 'Ω', name: 'Resistor' },
+  { words: /^(c|cap|capacitor|capacitance)$/i, unit: /^f$/i, type: 'cap', key: 'c', unitText: 'F', name: 'Capacitor' },
+  { words: /^(l|ind|inductor|inductance|coil)$/i, unit: /^h$/i, type: 'ind', key: 'l', unitText: 'H', name: 'Inductor' },
+  { words: /^(v|vdc|source|supply|voltage)$/i, unit: /^v$/i, type: 'vdc', key: 'v', unitText: 'V', name: 'DC voltage source' },
+  { words: /^(i|idc|current)$/i, unit: /^a$/i, type: 'idc', key: 'i', unitText: 'A', name: 'DC current source' },
+];
+
+/** "10k resistor", "100n cap", "5V source", "4.7uH": the generic part with that value, or null. */
+export function valueItem(q: string): PlaceItem | null {
+  const words = q.trim().split(/\s+/);
+  if (!words.length || words.length > 2) return null;
+  for (const w of words) {
+    const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?(?:meg|[TGMkKmuUnNpPfµμ])?)(.*)$/.exec(w);
+    if (!m) continue;
+    const v = parseEng(m[1]);
+    if (!isFinite(v)) continue;
+    const other = words.find(x => x !== w);
+    const kind = VALUE_KINDS.find(k => (other ? k.words.test(other) : false) || (m[2] ? k.unit.test(m[2]) : false));
+    if (!kind || (other && !kind.words.test(other) && !m[2])) continue;
+    const label = `${kind.name} · ${eng(v, kind.unitText)}`;
+    return { k: 'part', type: kind.type, label, params: { [kind.key]: v } };
+  }
+  return null;
+}
