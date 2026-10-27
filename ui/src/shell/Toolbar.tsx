@@ -106,14 +106,17 @@ function acLabel(): string {
 
 const GROUPS: Group[] = [
   { id: 'file', prio: 7, cmds: ['file.new', 'file.open', 'file.save', 'file.import'], render: () => <><TB cmd="file.new" icon="new" /><TB cmd="file.open" icon="open" /><TB cmd="file.save" icon="save" /><TB cmd="file.import" icon="import" /></> },
-  { id: 'undo', prio: 8, cmds: ['edit.undo', 'edit.redo'], render: () => <><TB cmd="edit.undo" icon="undo" /><TB cmd="edit.redo" icon="redo" /></> },
+  { id: 'undo', prio: 9.8, cmds: ['edit.undo', 'edit.redo'], render: () => <><TB cmd="edit.undo" icon="undo" /><TB cmd="edit.redo" icon="redo" /></> },
   { id: 'clip', prio: 4, cmds: ['edit.cut', 'edit.copy', 'edit.paste'], render: () => <><TB cmd="edit.cut" icon="cut" /><TB cmd="edit.copy" icon="copy" /><TB cmd="edit.paste" icon="paste" /></> },
   { id: 'xform', prio: 5, cmds: ['edit.rotate', 'edit.mirror', 'edit.delete'], render: () => <><TB cmd="edit.rotate" icon="rotate" /><TB cmd="edit.mirror" icon="mirror" /><TB cmd="edit.delete" icon="del" /></> },
   { id: 'zoom', prio: 3, cmds: ['view.zoomIn', 'view.zoomOut', 'view.fit'], render: () => <><TB cmd="view.zoomIn" icon="zin" /><TB cmd="view.zoomOut" icon="zout" /><TB cmd="view.fit" icon="fit" /></> },
-  { id: 'draw', prio: 9, cmds: ['tool.select', 'tool.wire', 'tool.bus', 'tool.gnd', 'tool.power', 'tool.probe'], render: () => <>
+  // Select, Wire and Probe never fold (prio Infinity): without them the canvas cannot be used from the toolbar
+  { id: 'draw', prio: Infinity, cmds: ['tool.select', 'tool.wire', 'tool.probe'], render: () => <>
     <TB cmd="tool.select" icon="select" on={activeTool.value === 'select'} /><TB cmd="tool.wire" icon="wire" on={activeTool.value === 'wire'} />
+    <TB cmd="tool.probe" icon="probe" on={activeTool.value === 'probe'} /></> },
+  { id: 'draw2', prio: 8, cmds: ['tool.bus', 'tool.gnd', 'tool.power'], render: () => <>
     <TB cmd="tool.bus" icon="bus" on={activeTool.value === 'bus'} /><TB cmd="tool.gnd" icon="gnd" />
-    <TB cmd="tool.power" icon="power" on={activeTool.value === 'power'} /><TB cmd="tool.probe" icon="probe" on={activeTool.value === 'probe'} /></> },
+    <TB cmd="tool.power" icon="power" on={activeTool.value === 'power'} /></> },
   { id: 'nets', prio: 3.5, cmds: ['tool.label', 'tool.global', 'tool.port', 'tool.busEntry'], render: () => <>
     <TB cmd="tool.label" icon="label" on={activeTool.value === 'label'} /><TB cmd="tool.global" icon="global" on={activeTool.value === 'global'} />
     <TB cmd="tool.port" icon="port" on={activeTool.value === 'port'} /><TB cmd="tool.busEntry" icon="busEntry" on={activeTool.value === 'busEntry'} /></> },
@@ -128,7 +131,7 @@ const GROUPS: Group[] = [
     <TB cmd="sim.step" icon="step" /><TB cmd="sim.reset" icon="reset" />
     <div class="read"><small>Sim time</small><span class="figure">{simTimeText}</span></div></> },
   { id: 'speed', prio: 9.5, cls: 'wide', cmds: ['sim.speed1000', 'sim.speed100', 'sim.speed10', 'sim.speed1'], render: () => <Timebase /> },
-  { id: 'dots', prio: 8.5, cls: 'wide', cmds: ['view.currentFaster', 'view.currentSlower', 'view.currentFit', 'view.currentReset'], render: () => (
+  { id: 'dots', prio: 6, cls: 'wide', cmds: ['view.currentFaster', 'view.currentSlower', 'view.currentFit', 'view.currentReset'], render: () => (
     <div class="speedgrp" role="group" aria-label="Current dot speed" title="How fast the current dots move (display only; the simulation is unchanged)">
       <small>Current</small>
       <input type="range" class="speed-range short" aria-label="Current dot speed slider" min={-2} max={2} step={0.02}
@@ -170,8 +173,14 @@ export function Toolbar() {
       const total = GROUPS.reduce((s, g) => s + (widths.current[g.id] ?? 0), 0);
       if (total <= el.clientWidth) { if (hidden.length) setHidden([]); return; }
       const byPrio = [...GROUPS].sort((a, b) => a.prio - b.prio);
-      let sum = total; const h: string[] = [];
-      for (const g of byPrio) { if (sum <= avail) break; sum -= widths.current[g.id] ?? 0; h.push(g.id); }
+      let sum = total; let h: string[] = [];
+      for (const g of byPrio) { if (sum <= avail || g.prio === Infinity) break; sum -= widths.current[g.id] ?? 0; h.push(g.id); }
+      // back-fill: hiding a wide group can leave room for smaller, more important ones hidden before it
+      for (const g of [...byPrio].reverse()) {
+        const w = widths.current[g.id] ?? 0;
+        if (h.includes(g.id) && sum + w <= avail) { sum += w; h = h.filter(x => x !== g.id); }
+      }
+      h = GROUPS.filter(g => h.includes(g.id)).map(g => g.id);
       if (h.join() !== hidden.join()) setHidden(h);
     };
     fit();
