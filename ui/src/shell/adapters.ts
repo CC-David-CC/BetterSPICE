@@ -131,6 +131,8 @@ export function readingOf(id: string): Reading | null {
 export const frameSlow = S.frameSlow;
 
 const TRV = ['var(--tr1)', 'var(--tr2)', 'var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)'];
+/** A probe's trace colour: its own (scope menu > Colour), else by its order in the circuit. */
+const probeColour = (p: BscProbe, j: number) => { const c = (p as { color?: unknown }).color; return typeof c === 'string' && c ? c : TRV[j % TRV.length]; };
 /** Scope traces in time order, x relative to the newest sample (0 = now). */
 // The scope follows the display: at most one update per animation frame (coalesced), so the trace
 // scrolls smoothly instead of jumping at ~12 Hz.
@@ -163,7 +165,7 @@ export const scope = computed(() => {
       const values = new Float64Array(n);
       values.set(hs.v[j].subarray(0, n0));
       if (tail) values[n0] = st.v[j] ? st.v[j][newest] : NaN;
-      return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: TRV[j % TRV.length], values, dt: (hs.t[n0 - 1] - hs.t[0]) / Math.max(1, n0 - 1), scope: Math.max(0, Math.floor(Number(p.scope) || 0)) };
+      return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values, dt: (hs.t[n0 - 1] - hs.t[0]) / Math.max(1, n0 - 1), scope: Math.max(0, Math.floor(Number(p.scope) || 0)) };
     });
     return { x: hxBuf, series, window: tr.window, tEnd };
   }
@@ -177,7 +179,7 @@ export const scope = computed(() => {
   const series: Trace[] = tr.probes.map((p, j) => {
     const v = vBufs[j], src = st.v[j];
     for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % H] : NaN;
-    return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: TRV[j % TRV.length], values: v, dt: tr.window / H, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) };
+    return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values: v, dt: tr.window / H, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) };
   });
   // x keeps the newest sample at 0 (trigger, FFT and the logic analyzer use that); tEnd is the run time to show
   return { x, series, window: tr.window, tEnd };

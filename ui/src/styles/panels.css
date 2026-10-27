@@ -489,6 +489,14 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .ctx-menu .ctx-hint { color: var(--muted); font-size: 11px; }
 .ctx-menu button:disabled { color: var(--faint); cursor: default; }
 .ctx-trace { display: grid; grid-template-columns: 1fr auto auto; align-items: center; padding-right: 8px; gap: 4px; }
+/* scope menu groups (one open at a time) and per-trace rename / colour */
+.ctx-menu .ctx-group { font-weight: 600; }
+.ctx-menu .ctx-sub { padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.ctx-menu .ctx-sub .ctx-trace { grid-template-columns: 1fr repeat(6, auto); }
+.ctx-menu .ctx-rename { height: 24px; margin: 2px 0 2px 12px; min-width: 0; }
+.ctx-swatches { display: inline-flex; gap: 2px; }
+.drop .ctx-swatches button.sw { width: 14px; height: 14px; min-height: 0; padding: 0; box-shadow: none; border: 1px solid var(--rule); border-radius: 50%; font-size: 9px; line-height: 12px; color: var(--muted); display: inline-grid; place-content: center; }
+.drop .ctx-swatches button.sw.on { outline: 2px solid var(--text); outline-offset: 1px; }
 .ctx-trace > button:first-child { min-width: 0; }
 .ctx-trace > button:first-child span:nth-child(2) { overflow: hidden; text-overflow: clip; }
 .drop .ctx-trace button.mini { display: inline-flex; width: auto; height: 22px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 2px; color: var(--muted); font-size: 11px; box-shadow: none; }
