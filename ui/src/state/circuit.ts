@@ -132,7 +132,8 @@ export interface ApplyOptions {
   silent?: boolean;
   /** custom activity summary */
   summary?: string;
-  /** false: no undo step and the redo list is kept (bookkeeping the user did not edit, e.g. the analysis last run) */
+  /** false: no undo step, the redo list is kept and the document is not marked edited (bookkeeping the user did not
+   *  edit, e.g. the analysis last run: it is saved with the next save) */
   history?: false;
 }
 
@@ -176,7 +177,7 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   batch(() => {
     root.value = newRoot;
     doc.value = d;
-    dirty.value = true;
+    if (opts.history !== false) dirty.value = true;
     // a renamed part stays selected; entries that no longer exist are dropped
     const renamed = list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && o.key === 'id' && typeof o.value === 'string');
     if (renamed.length) { const m = new Map(renamed.map(o => [o.id, String(o.value)])); selection.value = selection.peek().map(x => m.get(x) ?? x); }
