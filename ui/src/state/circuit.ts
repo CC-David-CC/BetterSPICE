@@ -428,7 +428,8 @@ export function viewFocus(target: string[] | Pt[], author: Author = 'user') {
   if (!bb) return;
   const vp = viewport.peek();
   const w = Math.max(6, bb[2] - bb[0] + 8), h = Math.max(6, bb[3] - bb[1] + 8);
-  const zoom = vp.w ? Math.min(2.4, Math.max(0.2, Math.min(vp.w / (w * 20), vp.h / (h * 20)))) : 1;
+  // the same cap as a fit (editor.ts FIT_MAX_ZOOM): focusing one part used to zoom to 2.4x, labels about 26 px
+  const zoom = vp.w ? Math.min(1.3, Math.max(0.2, Math.min(vp.w / (w * 20), vp.h / (h * 20)))) : 1;
   view.value = { zoom, cx: (bb[0] + bb[2]) / 2, cy: (bb[1] + bb[3]) / 2, animate: true };
   if (author.startsWith('ai:')) moveAiCursor(author.slice(3), [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]);
 }
