@@ -23,6 +23,13 @@ export function Examples() {
     return examples.value.filter(e => e.category === cat);
   }, [q, cat, examples.value]);
   useEffect(() => { setSel(0); }, [q, cat]);
+  // while searching, each category counts its matches (the totals did not change as you typed)
+  const hits = useMemo(() => {
+    if (!q) return null;
+    const n = new Map<string, number>();
+    for (const e of list) n.set(e.category, (n.get(e.category) ?? 0) + 1);
+    return n;
+  }, [q, list]);
   useEffect(() => { listRef.current?.querySelector('.ex-item.on')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
 
   const onKey = (e: KeyboardEvent) => {
@@ -48,7 +55,7 @@ export function Examples() {
           {cats.map(c => (
             <button key={c.name} role="tab" aria-selected={!q && c.name === cat} class={!q && c.name === cat ? 'on' : ''}
               onClick={() => { exCategory.value = c.name; exQuery.value = ''; input.current?.focus(); }}>
-              <span>{c.name}</span><em>{c.count}</em>
+              <span>{c.name}</span><em>{hits ? hits.get(c.name) ?? 0 : c.count}</em>
             </button>
           ))}
         </div>
@@ -61,7 +68,7 @@ export function Examples() {
           ))}
           {list.length === 0 && <div class="ex-none">No example matches “{exQuery.value}”.</div>}
         </div>
-        <div class="ex-f"><span>↑ ↓ to browse · ← → category · Enter opens in a new tab · Shift Enter replaces</span><span>Every example is verified to converge</span></div>
+        <div class="ex-f"><span>{q ? `${list.length} result${list.length === 1 ? '' : 's'} · ` : ''}↑ ↓ to browse · ← → category · Enter opens in a new tab · Shift Enter replaces</span><span>Every example is verified to converge</span></div>
       </div>
     </div>
   );
