@@ -44,7 +44,7 @@ export const CROP = {
   'analysis-tran': AREA, 'analysis-ac': AREA, 'analysis-dc': AREA, 'analysis-op': AREA, 'analysis-step': AREA, 'analysis-step-ac': AREA, 'analysis-fft': AREA,
   'analysis-cursors': AREA, 'analysis-goto': AREA, 'simulate-f5': AREA, 'split-crossprobe': AREA, 'live-run': AREA, logic: AREA, 'ai-presence': AREA,
   hierarchy: CANVAS, 'bode-dock': DOCK, 'fft-dock': DOCK,
-  'setup-tran': [420, 262, 760, 475], 'setup-ac': [420, 264, 760, 475], 'setup-dc': [420, 292, 760, 372], 'setup-op': [420, 339, 760, 325], 'setup-step': [420, 289, 760, 374], 'setup-fft': [420, 278, 760, 402],
+  'setup-tran': [420, 262, 760, 515], 'setup-ac': [420, 264, 760, 515], 'setup-dc': [420, 292, 760, 412], 'setup-op': [420, 339, 760, 365], 'setup-step': [420, 289, 760, 414], 'setup-fft': [420, 278, 760, 442],
   'model-library': DIALOG_MODEL, 'model-quick': DIALOG_MODEL, 'model-advanced': DIALOG_MODEL, 'model-preview': DIALOG_MODEL,
   'wizard-1': DIALOG_WIZ, 'wizard-3': DIALOG_WIZ, 'wizard-4': DIALOG_WIZ, 'wizard-5': DIALOG_WIZ, 'wizard-6': DIALOG_WIZ,
   'symbol-editor': DIALOG_SYM, 'symbol-pins': DIALOG_SYM, 'console-code': [280, 84, 1320, 890],

@@ -40,7 +40,7 @@ ${steps([
   'Press ' + k('C') + ' again.' + see('The capacitor stands upright. While placing, the part\'s own key (or ' + k('Ctrl+R') + ') rotates it.'),
   'Click to the right of R1.' + see('<b>C1</b> stands upright, right of R1.'),
   'Press ' + k('G') + ' (ground) and click under V1. Click again under C1.',
-  'Press ' + k('Esc') + '.' + see('The pointer is free again: one Esc always leaves a placing tool. The sheet holds V1, R1, C1 and two grounds. Nothing is connected yet.'),
+  'Press ' + k('Esc') + '.' + see('The pointer is free again: one Esc always leaves a placing tool. The sheet holds V1, R1, C1 and two grounds. Nothing is connected yet, so a red marker such as <code>E_SINGULAR</code> can sit on a part: it clears once the circuit is wired.'),
 ])}
 ${fig('t1-parts', 'The parts placed, not yet wired.', '', { width: 100, crop: false })}
 <h3>Wire it</h3>

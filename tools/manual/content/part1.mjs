@@ -125,6 +125,7 @@ ${tbl(['Setting', 'Key', 'What changes'], [
 <p>The theme, the voltage colours, the pane sizes, hidden panes, the current dot speed, the view mode, the dock tab, the library filter chips, the open library families and its scroll position are remembered for the next start. There is no separate settings dialog. Open, Save and Export dialogs start in the open file's folder, or the last folder you used.</p>
 <h3>Messages</h3>
 <p>Short messages (toasts) appear at the top right of the canvas, up to three at a time. A coloured rule marks the kind: red for a failure. Some carry one button, such as <b>Undo</b> after Clear activity log, or <b>Place now</b> after a part is saved to My parts. Click a message to close it; it stays while the pointer is over it. Every message is also listed in Activity as a <b>notice</b>, so you can read it again later.</p>
+${fig('t1-duplicate-toast', 'A message at the top right of the canvas: probing a net twice adds nothing.', '', { width: 120, crop: false })}
 <h3>Pop-out windows</h3>
 <p>The whole dock, any scope, all scopes together and the Analysis view can each move into their own window, which you can put on a second monitor. They show the same live data, with no copying. Close the window or press <b>Dock back</b> to return it. Keys pressed in a pop-out, such as Space, reach the main window. Pop-outs close when the app closes.</p>
 <h3>Autosave and recovery</h3>

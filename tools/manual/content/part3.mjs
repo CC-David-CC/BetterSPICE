@@ -80,14 +80,14 @@ ${bullets([
   'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
 ])}
 <h3>Several scopes</h3>
-<p><b>+ Scope</b>, or <b>New scope</b> in the right-click menu, adds a scope below. Click a scope to make it the target: new probes go there. Removing a scope moves its traces to the scope above it. Which scope each probe is on is saved in the circuit, so a file with probes on scope 3 opens with three scopes.</p>
+<p><b>+ Scope</b>, or <b>New scope</b> in the right-click menu, adds a scope below. Click a scope to make it the target: new probes go there. Removing a scope moves its traces to the scope above it. Which scope each probe is on is saved in the circuit, so a file with probes on scope 3 opens with three scopes. Each scope remembers its display choices (stacked, stats, scale, trigger and its edge), and Link time axes is remembered too.</p>
 <p>With <b>Link time axes</b> on (the chain button in the dock header, on by default), zooming, panning or resetting any scope moves every scope to the same time window, so related signals line up. Turn it off to zoom each scope on its own. <b>Fit</b> returns every scope to the full window.</p>
 <h3>Scrubbing a paused run</h3>
 <p>Pause the simulation (${k('Space')} or <b>Pause</b>) and one <b>Go to</b> bar appears below all the scopes. Its ends are the start of the run (0 s after Restart or Clear) and the time you paused. While running, the scopes show only the last screen of time. Once paused they hold the whole run, so you can scrub or zoom out back to the start.</p>
 ${fig('scope-scrub', 'A paused run: the Go to bar under the scopes and the orange playhead with the value of each trace.')}
 ${bullets([
-  'Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
-  'The slider follows the zoom. Zoomed out, a drag sweeps the whole run. Zoomed in, the playhead moves at the scale of the plot, so a drag of one plot width moves it one screen of time. Click the track to jump. The shaded band on the track is the window the scopes show. With the slider focused, the arrow keys step (Shift for bigger steps), Home and End go to the ends.',
+  'The playhead starts at the end of the paused run. Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
+  'The slider follows the zoom. Zoomed out, a drag sweeps the whole run. Zoomed in, the playhead moves at the scale of the plot, so a drag of one plot width moves it one screen of time. Click the track to jump there. The shaded band on the track, the window the scopes show, can be dragged too. The shaded band on the track is the window the scopes show. With the slider focused, the arrow keys step (Shift for bigger steps), Home and End go to the ends.',
   'An orange playhead marks that time on every scope, with a box listing the value of each trace there.',
   'When the scopes are zoomed in and linked, they centre on the playhead and keep their zoom, so you can step through the run in detail.',
   'The view stays on what you were looking at when you paused. Double-click a plot, or zoom out, to see the whole run.',
@@ -286,7 +286,7 @@ ${fields([
   ['Gmin stepping', 'Automatic, Off', 'Automatic', 'If the first attempt fails, adds tiny conductances to ground and removes them step by step.'],
   ['Source stepping', 'Automatic, Off', 'Automatic', 'If gmin stepping fails too, ramps the sources up from zero.'],
 ])}
-<p>Off only applies to ngspice runs. The BetterSPICE engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for runs in the BetterSPICE engine, <code>P(part)</code>. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. Export CSV writes Quantity, Value and Unit.</p>
+<p>Off only applies to ngspice runs. The BetterSPICE engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for runs in the BetterSPICE engine, <code>P(part)</code>. Nets are named as on the schematic: a label, else a part pin such as <code>V(C1 pin 2)</code>. Click a row to mark its net or part on the schematic. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. <b>Copy as table</b> puts the table on the clipboard; Export CSV writes Quantity, Value and Unit.</p>
 ${fig('analysis-op', 'Operating point table.')}
 <h3>Parameter step</h3>
 ${fig('setup-step', 'Setup, Parameter step tab.')}
@@ -314,7 +314,7 @@ ${example('Distortion of an amplifier', ['Open a transistor amplifier example an
 
 // ------------------------------------------------------------------ the Analysis view
 const analysisView = () => `
-<p>The Analysis view shows the result of the last analysis. ${k('Ctrl+2')} shows it alone, ${k('Ctrl+3')} under the schematic.</p>
+<p>The Analysis view shows the result of the last analysis, with a caption that names the run (dimmed while another analysis tab is open). While a run is going, the plot area says <b>Simulating</b> with a <b>Cancel</b> button. ${k('Ctrl+2')} shows it alone, ${k('Ctrl+3')} under the schematic.</p>
 ${callout('analysis-ac', pins([[1, 47.5, 2.3], [2, 72.5, 2.3], [3, 32.5, 6.4], [4, 49, 10.1], [5, 33, 13.6], [6, 60, 32], [7, 60, 76]]), 'An AC sweep in the Analysis view. <b>1</b> analysis tabs, <b>2</b> Setup and Run, <b>3</b> tools, <b>4</b> margins strip, <b>5</b> legend, <b>6</b> magnitude pane, <b>7</b> phase pane.', { crop: [280, 84, 1000, 890] })}
 <h3>The bars</h3>
 ${tbl(['Bar', 'Contents'], [

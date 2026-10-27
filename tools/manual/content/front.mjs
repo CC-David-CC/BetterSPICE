@@ -1,5 +1,5 @@
 // Front matter: Start here (one page, five doors) and Quick start (two pages, no choices).
-import { meta, callout, k, m, ref, see, ifsee, steps, tip } from '../lib.mjs';
+import { meta, callout, fig, k, m, ref, see, ifsee, steps, tip } from '../lib.mjs';
 
 // ------------------------------------------------------------------ Start here
 const startHere = () => `
@@ -25,18 +25,11 @@ const startHere = () => `
 `;
 
 // ------------------------------------------------------------------ Quick start
-function quickFigure() {
-  const R = meta.regions ?? {};
-  const W = 1600, H = 1000;
-  const marks = [['library', 1, 0.5, 0.3], ['canvas', 2, 0.5, 0.35], ['inspector', 3, 0.5, 0.3], ['dock', 4, 0.35, 0.45], ['simgrp', 5, 0.85, 0.5]]
-    .filter(([nm]) => R[nm]).map(([nm, i, fx, fy]) => { const r = R[nm]; return `<span class="pin" style="left:${((r.x + r.w * fx) / W * 100).toFixed(2)}%;top:${((r.y + r.h * fy) / H * 100).toFixed(2)}%">${i}</span>`; }).join('');
-  return callout('window', marks, '<b>1</b> library, <b>2</b> canvas, <b>3</b> inspector, <b>4</b> dock with the scope, <b>5</b> Simulate. ' + ref('tour') + ' names every other part of the window.', { alt: 'The BetterSPICE window with five numbered areas: library, canvas, inspector, dock and the Simulate button' });
-}
 const quickStart = () => `
 <div class="kicker">Five minutes · no drawing</div>
 <h1 class="h2">Quick start</h1>
 <p class="lead">Open a filter that is already built, change one value while it runs, and read its frequency response. You need BetterSPICE installed (${ref('install')}) and nothing else.</p>
-${quickFigure()}
+${fig('qs-example', 'The example <b>RC low-pass, 1.6 kHz</b> running: the circuit on the canvas, V in and V out on the scope below it. The library is to the left of the canvas and the inspector to the right.', '', { width: 120, crop: false })}
 <h3>Open a running circuit</h3>
 ${steps([
   'Start BetterSPICE from the Start menu.' + see('A demonstration circuit opens. The wires are coloured and dots move along them: the circuit is already running.'),

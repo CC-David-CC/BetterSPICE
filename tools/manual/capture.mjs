@@ -82,6 +82,130 @@ const BROKEN = {
 };
 const HP = 'filters/active-high-pass.bsc';
 
+
+// ---- tutorial sequences: one page, many pictures (snap(name, clip)). They follow the steps in the manual with real keys and
+// mouse, so a capture that fails here means the tutorial text no longer matches the app.
+const gxy = (page, gx, gy) => page.evaluate((gx, gy) => { const e = window.__bsEditor, r = e.canvas.getBoundingClientRect(); return [r.left + e.ox + gx * 20 * e.scale, r.top + e.oy + gy * 20 * e.scale]; }, gx, gy);
+const gmove = async (page, gx, gy) => { const [x, y] = await gxy(page, gx, gy); await page.mouse.move(x, y, { steps: 4 }); await sleep(150); return [x, y]; };
+const gclick = async (page, gx, gy, opts) => { const [x, y] = await gmove(page, gx, gy); await page.mouse.click(x, y, opts); await sleep(250); };
+const gdrag = async (page, a, b) => { await gmove(page, ...a); await page.mouse.down(); const [x1, y1] = await gxy(page, ...b); await page.mouse.move(x1, y1, { steps: 12 }); await sleep(120); await page.mouse.up(); await sleep(300); };
+const docNow = page => page.evaluate(() => window.__bsState.C.doc.peek());
+/** clip around the circuit's parts (page px), with room for labels, and optionally the dock below the canvas */
+const circuitClip = (pad = 70, withDock = false) => page => page.evaluate((pad, withDock) => {
+  const e = window.__bsEditor, r = e.canvas.getBoundingClientRect(), d = window.__bsState.C.doc.peek();
+  const pts = d.parts.flatMap(p => p.pins ?? []);
+  if (!pts.length) return { x: r.left, y: r.top, width: r.width, height: r.height };
+  const px = pts.map(q => r.left + e.ox + q[0] * 20 * e.scale), py = pts.map(q => r.top + e.oy + q[1] * 20 * e.scale);
+  const x = Math.max(r.left, Math.min(...px) - pad), y = Math.max(r.top, Math.min(...py) - pad);
+  const right = Math.min(r.right, Math.max(...px) + pad);
+  let bottom = Math.min(r.bottom, Math.max(...py) + pad);
+  if (withDock) bottom = innerHeight - 30;
+  return { x, y, width: right - x, height: bottom - y };
+}, pad, withDock);
+const canvasDock = page => page.evaluate(() => { const r = document.querySelector('main.canvas').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: innerHeight - 30 - r.top }; });
+const RC_DOC = {
+  bsc: 1, name: 'rc-lowpass', sim: { dt: 1e-6, speed: 0.001, vRange: 2 },
+  parts: [
+    { id: 'V1', type: 'vsin', pins: [[10, 8], [10, 12]], p: { amp: 1, freq: 1000 } }, { id: 'R1', type: 'res', pins: [[16, 8], [20, 8]], p: { r: 1000 } },
+    { id: 'C1', type: 'cap', pins: [[26, 8], [26, 12]], p: { c: 1e-7 } }, { id: 'GND1', type: 'gnd', pins: [[10, 15]] }, { id: 'GND2', type: 'gnd', pins: [[26, 15]] },
+  ],
+  wires: [[10, 8, 13, 8], [13, 8, 16, 8], [20, 8, 23, 8], [23, 8, 26, 8], [10, 12, 10, 15], [26, 12, 26, 15]],
+  labels: [{ name: 'IN', at: [13, 8] }, { name: 'OUT', at: [23, 8] }],
+  probes: [{ label: 'V IN', kind: 'v', at: [10, 8] }, { label: 'V OUT', kind: 'v', at: [23, 8] }],
+};
+const SEQS = [
+  { name: 't1', seq: async (page, snap) => {
+    await page.mouse.click(800, 400); await key('n', 'Control')(page); await sleep(900);
+    await snap('t1-empty', page => page.evaluate(() => { const el = [...document.querySelectorAll('main.canvas *')].find(e => /^Empty sheet/.test(e.innerText ?? '') && e.getBoundingClientRect().width < 700); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left - 60, y: r.top - 50, width: r.width + 120, height: r.height + 100 }; }));
+    await gmove(page, 10, 10); await key('a')(page); await gmove(page, 10, 10); await sleep(300);
+    await gclick(page, 10, 10);
+    await key('r')(page); await gmove(page, 18, 8); await sleep(300);
+    await snap('t1-placing', circuitClip(110));
+    await gclick(page, 18, 8);
+    await key('c')(page); await key('c')(page); await gclick(page, 26, 10);
+    await key('g')(page); await gclick(page, 10, 15); await gclick(page, 26, 15);
+    await key('Escape')(page);
+    // zoom in on the small circuit so the pictures read at print size
+    await page.mouse.click(5, 500); await key('f')(page); await key('=', 'Control')(page); await key('=', 'Control')(page);
+    await page.mouse.move(5, 500); await sleep(600);
+    await snap('t1-parts', circuitClip(120));
+    let d = await docNow(page);
+    const P = id => d.parts.find(x => x.id === id).pins;
+    await gmove(page, ...P('V1')[0]); await sleep(500);
+    await snap('t1-pin', circuitClip(120));
+    await gdrag(page, P('V1')[0], P('R1')[0]); await gdrag(page, P('R1')[1], P('C1')[0]);
+    await gdrag(page, P('V1')[1], P('GND1')[0]); await gdrag(page, P('C1')[1], P('GND2')[0]);
+    await page.mouse.move(5, 500); await sleep(1200);
+    await snap('t1-wired', circuitClip(120));
+    await key('n')(page); await gclick(page, 13, 8); await sleep(300); await page.keyboard.type('IN'); await key('Enter')(page);
+    await gclick(page, 23, 8); await sleep(300); await page.keyboard.type('OUT'); await key('Enter')(page); await key('Escape')(page);
+    await page.mouse.move(5, 500); await sleep(500);
+    await snap('t1-labels', circuitClip(120));
+    // values through the inspector, as a reader would
+    const field = label => page.evaluate(label => { const l = [...document.querySelectorAll('label.insp-lab')].find(e => e.textContent.trim().startsWith(label)); const i = l ? (document.getElementById(l.getAttribute('for')) ?? l.parentElement.querySelector('input')) : null; if (!i) return null; const r = i.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, label);
+    const typeIn = async (label, v) => { const f = await field(label); if (!f) throw new Error('no field ' + label); await page.mouse.click(f[0], f[1]); await sleep(150); await page.keyboard.type(v); await key('Enter')(page); };
+    await gclick(page, 26, 10); await typeIn('Capacitance', '100n');
+    await snap('t1-capacitance', clipSel('aside.side', 0, 420));
+    await gclick(page, 10, 10); await typeIn('Amplitude', '1'); await typeIn('Frequency', '1k');
+    await snap('t1-source', clipSel('aside.side', 0, 560));
+    await gclick(page, 4, 4); await key('p')(page); await gclick(page, 11, 8); await gclick(page, 25, 8); await sleep(400);
+    await snap('t1-duplicate-toast', canvasDock); await key('Escape')(page);
+    await gclick(page, 4, 4); await key('1')(page); await sleep(4500);
+    await snap('t1-running', page => page.evaluate(() => { const e = window.__bsEditor, r = e.canvas.getBoundingClientRect(), d = window.__bsState.C.doc.peek(); const py = d.parts.flatMap(p => p.pins).map(q => r.top + e.oy + q[1] * 20 * e.scale); const y = Math.max(r.top, Math.min(...py) - 90); return { x: r.left, y, width: r.width, height: innerHeight - 30 - y }; }));
+    await key('Escape')(page);
+  } },
+  { name: 't2', seq: async (page, snap) => {
+    await ev(d => window.__bs.openDocJson(d, 'rc-lowpass.bsc'), RC_DOC)(page); await sleep(1200);
+    await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '5m'); window.__bs.setAnalysisParam('tran', 'maxStep', '1u'); })(page);
+    await page.mouse.click(800, 400); await key('F5')(page); await sleep(4000);
+    await snap('t2-split', canvasDock);
+    await clickText('^Cursors$', 'button')(page); await sleep(800);
+    await snap('t2-cursors', canvasDock);
+    await key('F7')(page); await sleep(900);
+    await snap('t2-ac-setup', clipSel('.dlg', 0));
+    await page.evaluate(() => [...document.querySelectorAll('.dlg button')].find(b => /^Run AC sweep$/.test(b.innerText.trim()))?.click()); await sleep(2500);
+    await snap('t2-ac', canvasDock);
+    await ev(() => { window.__bs.setAnalysisParam('step', 'param', 'R1.r'); window.__bs.setAnalysisParam('step', 'values', '500, 1k, 2k, 4k'); window.__bs.setAnalysisParam('step', 'base', 'ac'); })(page);
+    await ev(() => window.__bs.setup('step'))(page); await sleep(900);
+    await snap('t2-step-setup', clipSel('.dlg', 0));
+    await page.evaluate(() => [...document.querySelectorAll('.dlg button')].find(b => /^Run parameter step$/.test(b.innerText.trim()))?.click()); await sleep(4500);
+    await snap('t2-step', canvasDock);
+  } },
+  { name: 'qs', seq: async (page, snap) => {
+    await ex('filters/rc-low-pass.bsc')[0](page); await sleep(1500); await warm(0.012)(page); await sleep(1500);
+    await snap('qs-example', canvasDock);
+  } },
+  { name: 't3', seq: async (page, snap) => {
+    await ex('linear-regulators/opamp-series-regulator.bsc')[0](page); await sleep(1500);
+    await ev(() => window.__bs.model('U1', 'library'))(page); await sleep(1200);
+    await page.keyboard.type('lm358'); await sleep(1500);
+    const ok = await page.evaluate(() => { const r = [...document.querySelectorAll('button.mrow')].find(e => /Subcircuit · 5 pins · Texas Instruments/.test(e.innerText)); if (r) r.click(); return !!r; });
+    if (!ok) throw new Error('no TI LM358 subcircuit row');
+    await sleep(900);
+    await snap('t3-model', clipSel('.dlg', 0));
+  } },
+  { name: 't4', seq: async (page, snap) => {
+    await page.keyboard.down('Control'); await page.keyboard.down('Shift'); await page.keyboard.press('N'); await page.keyboard.up('Shift'); await page.keyboard.up('Control'); await sleep(1200);
+    await page.keyboard.type('ldo'); await sleep(900);
+    await snap('t4-template', clipSel('.dlg', 0));
+    await ev(() => window.__bs.wizard(6))(page); await sleep(1200);
+    await clickText('^Save to My parts$', 'button')(page); await sleep(400);
+    await page.keyboard.press('Escape'); await sleep(500);
+    await snap('t4-saved', page => page.evaluate(() => { const t = [...document.querySelectorAll('[class*=toast]')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0); if (!t.length) return null; const x = Math.min(...t.map(r => r.left)) - 300, y = Math.min(...t.map(r => r.top)) - 20; return { x, y, width: Math.max(...t.map(r => r.right)) - x + 20, height: Math.max(...t.map(r => r.bottom)) - y + 120 }; }));
+  } },
+  { name: 'menus-ctx', seq: async (page, snap) => {
+    await ev(d => window.__bs.openDocJson(d, 'rc-lowpass.bsc'), RC_DOC)(page); await sleep(1200); await pause(page);
+    await gclick(page, 11, 8, { button: 'right' }); await sleep(500);
+    await snap('context-net', circuitClip(220));
+    await key('Escape')(page);
+    await gclick(page, 18, 18, { button: 'right' }); await sleep(500);
+    await snap('context-canvas', circuitClip(260));
+    await key('Escape')(page);
+    await ev(d => window.__bs.openDocJson(d, 'broken-divider.bsc'), BROKEN)(page); await sleep(900); await dock('diagnostics')(page); await sleep(800);
+    await snap('diagnostics-quickfix', canvasDock);
+  } },
+];
+
 const SCENES = [
   // ---- the window
   { name: 'window', steps: [warm(0.12), select(['U1']), wait(1500)], regions: true },
@@ -148,7 +272,7 @@ const SCENES = [
   { name: 'insp-wire', steps: [ev(d => window.__bs.openDocJson(d, 'wire.bsc'), wireDoc()), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 700) },
   { name: 'insp-pot', steps: [ev(d => window.__bs.openDocJson(d, 'pot.bsc'), potDoc()), wait(900), warm(0.01), select(['P1']), wait(1200)], clip: clipSel('aside.side', 0, 560) },
   { name: 'tline-coax', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'coax')), wait(1200)], clip: clipSel('aside.side', 0, 640) },
-  { name: 'scope-stats', steps: [...ex(HP), warm(0.02), run('view.scope'), wait(800), async page => { await page.mouse.click(780, Math.round(H * 0.84), { button: 'right' }); await sleep(500); }, clickText('^Show stats'), wait(1500)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.66), width: 1040, height: Math.round(innerHeight * 0.34) - 26 })) },
+  { name: 'scope-stats', steps: [...ex(HP), warm(0.02), run('view.scope'), wait(800), async page => { await page.mouse.click(780, Math.round(H * 0.84), { button: 'right' }); await sleep(500); }, clickText('Show stats'), wait(1500)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.66), width: 1040, height: Math.round(innerHeight * 0.34) - 26 })) },
   { name: 'analysis-cursors', steps: [...ex(HP), warm(0.01), ...analysis('tran', { stop: '5m' }), clickText('^Cursors$', 'button'), wait(1200)] },
   // paused scope: the master Go to bar under the scopes, playhead in the middle of the history
   { name: 'scope-scrub', steps: [...ex(HP), warm(0.02), dock('none'), run('view.scope'), wait(1500), pause, wait(600), async page => {
@@ -166,6 +290,7 @@ const SCENES = [
   { name: 'symbol-pins', steps: [pause, run('tools.symbolEditor'), wait(1200), async page => {
     const ta = await page.$('textarea'); if (ta) { await ta.click(); await page.keyboard.type('1 VIN in\n2 GND gnd\n3 EN in\n4 NC nc\n5 VOUT out'); }
     await sleep(300); }, clickText('Auto-place pins'), wait(900)] },
+  ...SEQS,
 ];
 // a one-part circuit: the part X1 across a load, for inspector pictures
 function one(type, variant, p) {
@@ -215,6 +340,17 @@ async function main() {
         await page.evaluate(() => document.fonts.ready);
         await page.waitForFunction(() => !!window.__bs && !!window.__bsEditor, { timeout: 30000 });
         await sleep(1200);
+        if (sc.seq) {
+          const snap = async (name, clipFn) => {
+            const clip = clipFn ? await clipFn(page) : null;
+            await page.screenshot({ path: path.join(outDir, name + '.jpg'), type: 'jpeg', quality: 88, ...(clip ? { clip } : {}) });
+            meta.taken[name] = { w: Math.round(clip?.width ?? W), h: Math.round(clip?.height ?? H), errors: errs.slice(0, 3) };
+            console.log(`✓ ${name}${clip ? ' (clip)' : ''}`);
+          };
+          await sc.seq(page, snap);
+          await page.close();
+          continue;
+        }
         for (const st of sc.steps) await st(page);
         if (sc.regions) meta.regions = await regions(page);
         if (sc.name === 'window') meta.commands = await page.evaluate(() => window.__bs.commands());

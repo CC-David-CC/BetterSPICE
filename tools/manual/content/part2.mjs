@@ -71,6 +71,7 @@ ${tbl(['Action', 'How'], [
 <p>Copy also puts the selection on the system clipboard as text, so it can be pasted into another BetterSPICE window. Paste also accepts a whole <code>.bsc</code> file's text from the clipboard. Dropping files on the window works too: a <code>.bsc</code> or <code>.json</code> opens in a new tab (as an unsaved copy, without its path), a <code>.bspart</code> or <code>.bssym</code> goes to My parts, and a KiCad or EasyEDA Pro file is imported.</p>
 <h3>The right-click menus</h3>
 ${fig('context-menu', 'Right-click a part.')}
+<div class="g2">${fig('context-net', 'Right-click a wire: the net menu.', 'half', { crop: false })}${fig('context-canvas', 'Right-click empty canvas.', 'half', { crop: false })}</div>
 ${tbl(['On', 'Entries'], [
   ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take a model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it is probed, <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector).'],
   ['A wire, label or flag', '<b>Rename net…</b> (renames every label of the net on this sheet) or <b>Add net label…</b>, <b>Highlight net</b> (for 3 s), <b>Select connected</b>, <b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
@@ -237,7 +238,7 @@ ${tbl(['Source', 'When', 'Example'], [
 <p><b>All N parameters</b> opens the Advanced tab of the model dialog with every parameter of the part in a table: Parameter, Key, Value and Range. Numbers, choices and text can all be edited there, and every edit is a normal undo step. ${ref('models#Advanced tab')} describes it.</p>
 <h3>Measurements</h3>
 ${fig('measurements', 'The Measurements panel.', 'narrow')}
-<p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>
+<p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas; the view pans to it if it is off screen. A filter box narrows the list, and the Part, V, I and P column heads sort it. Long values stay on one line, with the full text on hover. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>
 `;
 
 export { drawing, sheets, library, inspector };

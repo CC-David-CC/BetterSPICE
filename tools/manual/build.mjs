@@ -286,7 +286,7 @@ for j in json.loads(sys.stdin.read()):
     im = Image.open(j['src']).convert('RGB')
     if im.width > j['px']:
         im = im.resize((j['px'], round(im.height * j['px'] / im.width)), Image.LANCZOS)
-    im.save(j['out'], quality=80, optimize=True, progressive=True, subsampling=0)
+    im.save(j['out'], quality=76, optimize=True, progressive=True, subsampling=0)
 `], { input: JSON.stringify(todo.map(([n, j]) => ({ out: path.join(dir, n), src: j.src, px: j.px }))), encoding: 'utf8', cwd: root });
   console.log(`resampled ${todo.length} images for print`);
 }
