@@ -211,6 +211,13 @@ async function screenshot(p: Json = {}): Promise<Json> {
 }
 
 /* ------------------------------------------------------------ methods */
+/** Only the untouched start document (one tab, no file, no parts, not edited) may be replaced by an agent's load. */
+const freshStart = () => C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.doc.peek().parts.length === 0;
+/** How an agent's load opens a document: over the fresh start document, else in a new tab; `newTab` forces either. */
+function openRule(p: Json, author: string) {
+  const tab = p.newTab ?? !freshStart();
+  return (d: any, path: string | null) => (tab ? C.openTab(d, path, author) !== null : C.openDoc(d, path, author));
+}
 let annId = 0;
 const PANELS_SIDE = ['inspector', 'diagnostics', 'activity'];
 const PANELS_SCOPE = ['scope', 'bode', 'fft'];
@@ -220,9 +227,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   async open_circuit(p, author) {
     // same rule as File > Open: the empty start document is replaced, anything else opens a new tab (an agent
     // never loads over the user's work); newTab: true / false forces it
-    const fresh = C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.doc.peek().parts.length === 0;
-    const tab = p.newTab ?? !fresh;
-    const open = (d: any, path: string | null) => (tab ? C.openTab(d, path, author) !== null : C.openDoc(d, path, author));
+    const open = openRule(p, author);
     let ok: boolean;
     if (p.json !== undefined) ok = open(p.json, null);
     else if (p.path) {
@@ -394,6 +399,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
 
   /* ---------------- examples, import, analyses, report, verification */
   async open_example(p, author) {
+    // like open_circuit: the empty start document is replaced, the user's work never is (newTab forces either)
     const want = String(need(p.path ?? p.name, 'path or name')).toLowerCase();
     const list: { path: string; name: string }[] = D.isDesktop() ? await D.listExamples() : (await import('../panels/examples/data')).examples.peek();
     const e = list.find(x => x.path.toLowerCase() === want) || list.find(x => x.path.replace(/\\/g, '/').toLowerCase().endsWith('/' + want.replace(/\\/g, '/')))
@@ -403,7 +409,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       // An unsaved copy (no file path): binding the shipped example as the document's file made Save / save_circuit
       // and the file watcher write to the example itself.
       const text = await D.readText(e.path).catch((err: any) => { throw new RpcError(E_TOOL, String(err)); });
-      if (!C.openDoc(text, null, author)) {
+      if (!openRule(p, author)(text, null)) {
         const dg = C.docDiags.peek().slice(-1)[0];
         throw new RpcError(E_TOOL, dg ? dg.message : 'The example could not be opened.', { diags: dg ? [dg] : [] });
       }
@@ -412,7 +418,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       return methods.get_circuit({}, author);
     }
     const d = await import('../panels/examples/data');
-    await d.openExample(e as any, true);
+    await d.openExample(e as any, !(p.newTab ?? !freshStart()));
     presence(author, `Opened example ${e.name}`);
     return methods.get_circuit({}, author);
   },
@@ -430,7 +436,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     let r;
     try { r = await importFile(src, opts); } catch (e: any) { throw new RpcError(E_TOOL, e?.message || String(e), { diags: e?.diags }); }
     if (p.open !== false) {
-      if (!C.openDoc(r.doc, null, author)) throw new RpcError(E_TOOL, C.docDiags.peek().slice(-1)[0]?.message || 'The imported circuit could not be opened.');
+      if (!openRule(p, author)(r.doc, null)) throw new RpcError(E_TOOL, C.docDiags.peek().slice(-1)[0]?.message || 'The imported circuit could not be opened.');
       fn(C, 'viewFit')?.();
       presence(author, `Imported ${src.name}`);
     }
