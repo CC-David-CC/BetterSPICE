@@ -47,6 +47,8 @@ export interface WaveViewProps {
   /** playhead owned by the parent (the scope dock's master scrub): x, or null for none; dragging it calls onPlayhead */
   playhead?: number | null;
   onPlayhead?: (x: number | null) => void;
+  /** the name shown for a series (legend, readouts); the series keeps its own name for hover and lookups */
+  nameOf?: (name: string) => string;
 }
 
 /** Most rows the hover readout lists (the cursor table lists every trace). */
@@ -307,13 +309,14 @@ export function WaveView(props: WaveViewProps) {
   });
 
   const allSeries = panes.flatMap((p, pi) => p.series.map((s, si) => ({ s, ci: si + pi * 3 })));
+  const shown = (s: Series) => (props.nameOf ? props.nameOf(s.name) : s.name);
   const showRead = readout && cur;
   return (
     <div class={'wave' + (showRead ? ' with-read' : '')}>
       <div class="wave-main">
       {props.legend && allSeries.length > 0 && (
         <div class="wave-legend">
-          {allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg" onMouseEnter={() => props.onSeriesHover?.(s.name)} onMouseLeave={() => props.onSeriesHover?.(null)}><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{s.name}</span>)}
+          {allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg" onMouseEnter={() => props.onSeriesHover?.(s.name)} onMouseLeave={() => props.onSeriesHover?.(null)}><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{shown(s)}</span>)}
         </div>
       )}
       <div class="wave-plot" ref={host}
@@ -332,7 +335,7 @@ export function WaveView(props: WaveViewProps) {
               <div class="wt-x">{eng(tx + off, xUnit, rd)}</div>
               {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, tx);
-                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{s.name}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
+                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
               })}
               {allSeries.length > TIP_ROWS && <div class="wt-row"><span>… {allSeries.length - TIP_ROWS} more (cursors list them all)</span></div>}
             </div>
@@ -345,7 +348,7 @@ export function WaveView(props: WaveViewProps) {
               <div class="wt-x">{eng(ph + off, xUnit, rd)}</div>
               {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, ph);
-                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{s.name}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
+                return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
               })}
               {allSeries.length > TIP_ROWS && <div class="wt-row"><span>… {allSeries.length - TIP_ROWS} more (cursors list them all)</span></div>}
             </div>
@@ -381,7 +384,7 @@ export function WaveView(props: WaveViewProps) {
               {xUnit === 's' && <tr><td>1/Δ</td><td /><td /><td>{eng(1 / Math.abs(cur[1] - cur[0] || 1e-30), 'Hz')}</td></tr>}
               {allSeries.map(({ s, ci }) => {
                 const a = interpAt(x, s.values, cur[0]), b = interpAt(x, s.values, cur[1]);
-                return <tr key={s.name + ci}><td><i class="sw" style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{s.name}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
+                return <tr key={s.name + ci}><td><i class="sw" style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{shown(s)}</td><td>{eng(a, s.unit)}</td><td>{eng(b, s.unit)}</td><td>{eng(b - a, s.unit)}</td></tr>;
               })}
             </tbody>
           </table>

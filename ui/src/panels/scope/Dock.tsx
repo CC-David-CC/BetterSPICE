@@ -20,7 +20,7 @@ import { Activity } from '@/panels/activity/Activity';
 import { Console } from '@/panels/console/Console';
 import { scopeCursors, scopeZoom, scopeReset, scopeLink, scopeLinkedRange, scopePlayhead, scopePaneRange, scopePauseRange } from './scope-state';
 import { parseEng } from '@/engine/format';
-import { bodePanes, AnalysisView } from '@/panels/analysis/AnalysisView';
+import { bodePanes, AnalysisView, prettyName } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu } from './ScopeMenu';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
 import { clearTraces, running, traces } from '@/state/sim';
@@ -230,7 +230,7 @@ function BodeBody() {
   if (r?.kind !== 'ac') return <div class="empty pad">No AC result yet. <button class="linkbtn" onClick={() => runCommand('analysis.ac')}>Set up an AC sweep (F7)</button> to see gain and phase here.</div>;
   // the Bode plot shows the probes, like the Analysis view
   if (!r.bode.series.length) return <div class="empty pad">{NO_PROBES_HINT}{r.missing?.length ? ` (the AC run has no signal for ${r.missing.join(', ')})` : ''}.</div>;
-  return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
+  return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} nameOf={prettyName} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
 /** Most points the live spectrum transforms (a paused run zoomed out holds up to 262,144 samples per trace). */

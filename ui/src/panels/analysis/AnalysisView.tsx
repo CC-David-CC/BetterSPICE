@@ -12,6 +12,11 @@ import { NO_PROBES_HINT } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
+import { prettyNetText } from '@/editor/netname';
+import { root } from '@/state/circuit';
+
+/** User-facing name of a result name: engine names of unnamed nets ("V(N@4,2)") read as the net ("V(C1 pin 2)"). */
+export const prettyName = (name: string) => prettyNetText(name, root.peek());
 
 export function bodePanes(b: BodeResult): Pane[] {
   return [
@@ -112,7 +117,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   // a row click marks its net or part on the schematic (as hovering a trace does)
   const pick = (name: string) => { setPicked(name); hoverTrace(name); };
   const copy = () => {
-    const text = ['Quantity\tValue\tUnit', ...hit.map(x => `${x.name}\t${x.value}\t${x.unit}`)].join('\n');
+    const text = ['Quantity\tValue\tUnit', ...hit.map(x => `${prettyName(x.name)}\t${x.value}\t${x.unit}`)].join('\n');
     navigator.clipboard?.writeText(text).then(() => showToast(`Copied ${hit.length.toLocaleString('en-US')} rows (tab-separated, pastes into a spreadsheet)`), () => showToast('Could not copy to the clipboard.'));
   };
   return (
@@ -123,7 +128,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
         <button class="btn2 sm" title="Copy the rows shown (all of them, filtered) as a tab-separated table" onClick={copy}>Copy as table</button>
       </div>
       <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
-        <tbody>{show.map(row => <tr key={row.name} class={'op-row' + (picked === row.name ? ' on' : '')} title="Click to mark it on the schematic" onClick={() => pick(row.name)}><td class="m-id">{row.name}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
+        <tbody>{show.map(row => <tr key={row.name} class={'op-row' + (picked === row.name ? ' on' : '')} title="Click to mark it on the schematic" onClick={() => pick(row.name)}><td class="m-id">{prettyName(row.name)}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
       {hit.length > show.length && <button class="linkbtn op-more" onClick={() => setAll(true)}>Show all {hit.length.toLocaleString('en-US')} rows</button>}
       {f && !hit.length && <div class="op-more">Nothing matches "{q}".</div>}
     </div>
@@ -171,8 +176,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
   // exports what the plot shows
   const exportCsv = () => {
     if (!r || !shown) return;
-    if (r.kind === 'ac') saveCsv('bode.csv', toCsv(r.bode.f, 'f', (shown as BodeResult).series.flatMap(s => [{ name: s.name + ' dB', values: s.magDb }, { name: s.name + ' deg', values: s.phaseDeg }])));
-    else if (r.kind !== 'op') saveCsv(`${r.kind}.csv`, toCsv(r.waves.t, r.waves.xUnit ?? 'x', (shown as Waves).series));
+    if (r.kind === 'ac') saveCsv('bode.csv', toCsv(r.bode.f, 'f', (shown as BodeResult).series.flatMap(s => [{ name: prettyName(s.name) + ' dB', values: s.magDb }, { name: prettyName(s.name) + ' deg', values: s.phaseDeg }])));
+    else if (r.kind !== 'op') saveCsv(`${r.kind}.csv`, toCsv(r.waves.t, r.waves.xUnit ?? 'x', (shown as Waves).series.map(s => ({ ...s, name: prettyName(s.name) }))));
   };
   const exportOpCsv = () => { if (r?.kind === 'op') saveCsv('operating-point.csv', ['Quantity,Value,Unit', ...r.op.rows.map(x => [csvField(x.name), x.value, x.unit].join(','))].join('\n')); };
 
@@ -252,8 +257,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend onSeriesHover={hoverTrace} scrub={!view.xLog && view.xUnit === 's'} />}
-        {view && ((!all && r?.missing?.length) || r?.note) ? <div class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</div> : null}
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend nameOf={prettyName} onSeriesHover={hoverTrace} scrub={!view.xLog && view.xUnit === 's'} />}
+        {view && ((!all && r?.missing?.length) || r?.note) ? <div class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.map(prettyName).join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</div> : null}
         {view && all && (allCount ?? 0) > ALL_CAP ? <div class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: click a net or part to plot it, or press P to probe it</div> : null}
       </div>
     </main>

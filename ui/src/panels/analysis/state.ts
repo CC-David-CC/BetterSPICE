@@ -6,6 +6,7 @@ import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs
 import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, FIELDS, KIND_LABEL, kindInText } from './fields';
 import { parseEng, eng } from '@/shell/format';
+import { prettyNetText } from '@/editor/netname';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam } from './engineRun';
@@ -146,8 +147,10 @@ export async function runCurrentAnalysis() {
       showToast(`${KIND_LABEL[kind]} cancelled`, 3000);
       logActivity('user', `Cancelled ${kindInText(kind)} after ${((Date.now() - startedAt) / 1000).toFixed(1)} s`);
     } else {
-      analysisError.value = msg;
-      showToast(`${KIND_LABEL[kind]} failed: ${msg}`, 8000);
+      // engine messages name unnamed nets as N@x,y: say which net that is
+      const said = prettyNetText(msg, root.peek());
+      analysisError.value = said;
+      showToast(`${KIND_LABEL[kind]} failed: ${said}`, 8000);
     }
   } finally {
     clearInterval(timer);
