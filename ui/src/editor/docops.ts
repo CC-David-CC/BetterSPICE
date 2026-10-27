@@ -240,19 +240,33 @@ function fmtParam(type: string, key: string, v: unknown): string {
   return engv(v, unit[key] || '');
 }
 
-/** True when the polyline touches anything it must not: a connection point other than its two ends, or a wire except
- *  where it crosses one square (interior to interior) or meets it at its own two ends. Touching would join nets. */
-function routeClash(poly: Pt[], F: Pt, M: Pt, wires: BscWire[], pts: Set<string>): boolean {
+/** Connection points a route must keep clear of: a Set (every point is foreign) or point key -> net (-1 = shared by
+ *  several nets); a route may touch points and wires of its own net. */
+type RoutePts = Set<string> | Map<string, number>;
+/** Wires with the net they carry (-1 = foreign to every route). */
+type NetWire = { w: BscWire; n: number };
+
+/** True when the polyline touches anything it must not: a connection point of another net other than its two ends,
+ *  or a wire of another net except where it crosses one square (interior to interior) or meets it at its own two
+ *  ends. Touching would join nets. */
+function routeClash(poly: Pt[], F: Pt, M: Pt, wires: NetWire[], pts: RoutePts, net: number): boolean {
   const own = (x: number, y: number) => (x === F[0] && y === F[1]) || (x === M[0] && y === M[1]);
+  const foreign = (x: number, y: number) => {
+    if (own(x, y)) return false;
+    if (pts instanceof Set) return pts.has(pkey(x, y));
+    const n = pts.get(pkey(x, y));
+    return n !== undefined && (n < 0 || n !== net);
+  };
   for (let i = 0; i + 1 < poly.length; i++) {
     const [ax, ay] = poly[i], [bx, by] = poly[i + 1];
     if (ax === bx && ay === by) continue;
     const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
     routeBudget -= wires.length + x1 - x0 + y1 - y0;
-    if (x0 === x1) { for (let y = y0; y <= y1; y++) if (!own(x0, y) && pts.has(pkey(x0, y))) return true; }
-    else for (let x = x0; x <= x1; x++) if (!own(x, y0) && pts.has(pkey(x, y0))) return true;
-    for (const w of wires) {
+    if (x0 === x1) { for (let y = y0; y <= y1; y++) if (foreign(x0, y)) return true; }
+    else for (let x = x0; x <= x1; x++) if (foreign(x, y0)) return true;
+    for (const { w, n } of wires) {
       if (w[0] !== w[2] && w[1] !== w[3]) continue; // diagonal drawing wires never join
+      if (n >= 0 && n === net) continue; // its own net: touching changes nothing
       const ix0 = Math.max(x0, Math.min(w[0], w[2])), ix1 = Math.min(x1, Math.max(w[0], w[2]));
       const iy0 = Math.max(y0, Math.min(w[1], w[3])), iy1 = Math.min(y1, Math.max(w[1], w[3]));
       if (ix0 > ix1 || iy0 > iy1) continue;
@@ -266,42 +280,73 @@ function routeClash(poly: Pt[], F: Pt, M: Pt, wires: BscWire[], pts: Set<string>
   return false;
 }
 
+/** The plain L from F to M (first run along the wire's original direction `hv`). */
+export function lRoute(F: Pt, M: Pt, hv: boolean): Pt[] { return [F, hv ? [M[0], F[1]] : [F[0], M[1]], M]; }
+
 /**
- * Route a wire between the fixed end F and the moved end M (not on one line): an L bend (the first run along the
- * wire's original direction `hv`), the other L, then Z routes with the middle run in a free column or row. The first
- * route that touches no other wire or connection point wins: a route that touched one would join nets (two inputs of
- * an op-amp dragged down used to run into each other and short). `bodies` are segments no route may touch (the line
- * between the two pins of a moved part: a wire along it would run through the symbol). When every route is blocked
- * the plain L is used.
+ * Route a wire of net `net` between the fixed end F and the moved end M: the straight run or an L bend (the first run
+ * along the wire's original direction `hv`), the other L, then Z / U routes with the middle run in a free column or
+ * row. The first route that touches no wire or connection point of another net wins: a route that touched one would
+ * join nets (two inputs of an op-amp dragged down used to run into each other and short). `bodies` are segments no
+ * route may touch (the line between the two pins of a moved part: a wire along it would run through the symbol).
+ * Returns null when every route is blocked (the caller ties the ends with net labels instead of shorting nets).
  */
-export function routeWire(F: Pt, M: Pt, hv: boolean, wires: BscWire[], pts: Set<string>, bodies: BscWire[] = []): Pt[] {
-  const c1: Pt = hv ? [M[0], F[1]] : [F[0], M[1]], c2: Pt = hv ? [F[0], M[1]] : [M[0], F[1]];
-  const first: Pt[] = [F, c1, M];
-  if (routeBudget <= 0) return first; // this edit has searched enough (see ROUTE_BUDGET)
+export function routeWire(F: Pt, M: Pt, hv: boolean, wires: BscWire[] | NetWire[], pts: RoutePts, bodies: BscWire[] = [], net = -1): Pt[] | null {
+  const first = lRoute(F, M, hv), c2: Pt = hv ? [F[0], M[1]] : [M[0], F[1]];
   // only wires near the two ends can be in the way: filter once instead of per candidate
   const m = 6, bx0 = Math.min(F[0], M[0]) - m, bx1 = Math.max(F[0], M[0]) + m, by0 = Math.min(F[1], M[1]) - m, by1 = Math.max(F[1], M[1]) + m;
-  const near = wires.filter(w => Math.max(w[0], w[2]) >= bx0 && Math.min(w[0], w[2]) <= bx1 && Math.max(w[1], w[3]) >= by0 && Math.min(w[1], w[3]) <= by1).concat(bodies);
-  if (!routeClash(first, F, M, near, pts)) return first;
-  const cand: Pt[][] = [[F, c2, M]];
+  const near: NetWire[] = [];
+  for (const x of wires) {
+    const nw: NetWire = Array.isArray(x) ? { w: x, n: -1 } : x, w = nw.w;
+    if (Math.max(w[0], w[2]) >= bx0 && Math.min(w[0], w[2]) <= bx1 && Math.max(w[1], w[3]) >= by0 && Math.min(w[1], w[3]) <= by1) near.push(nw);
+  }
+  for (const w of bodies) near.push({ w, n: -1 });
+  if (!routeClash(first, F, M, near, pts, net)) return first;
+  if (!routeClash([F, c2, M], F, M, near, pts, net)) return [F, c2, M];
+  if (routeBudget <= 0) return null; // this edit has searched enough (see ROUTE_BUDGET): only the two Ls were tried
+  const cand: Pt[][] = [];
   const span = (a: number, b: number) => {
     const lo = Math.min(a, b), hi = Math.max(a, b), mid = (a + b) / 2, out: number[] = [];
-    for (let v = lo - 4; v <= hi + 4; v++) if (v !== a && v !== b) out.push(v);
+    for (let v = lo - 8; v <= hi + 8; v++) if (v !== a && v !== b) out.push(v);
     // the columns / rows nearest the middle: a long move used to try hundreds, each against every nearby wire
-    return out.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid)).slice(0, 24);
+    return out.sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid)).slice(0, 32);
   };
   for (const x of span(F[0], M[0])) cand.push([F, [x, F[1]], [x, M[1]], M]);
   for (const y of span(F[1], M[1])) cand.push([F, [F[0], y], [M[0], y], M]);
-  for (const c of cand) if (!routeClash(c, F, M, near, pts)) return c;
-  return first;
+  for (const c of cand) if (!routeClash(c, F, M, near, pts, net)) return c;
+  return null;
 }
 
 /* ------------------------------------------------------------ selection transform with rubber-band wires */
 type PtMap = (p: Pt) => Pt;
 
 /** Work allowed for the route search of one edit (wire comparisons + grid steps). Rotating 340 parts of a big sheet
- *  as a group re-routes hundreds of long wires; unbounded, that took 52 s. Past the budget the plain L is used. */
+ *  as a group re-routes hundreds of long wires; unbounded, that took 52 s. Past the budget only the two Ls are tried. */
 const ROUTE_BUDGET = 4e6;
 let routeBudget = ROUTE_BUDGET;
+
+const topoCache = new WeakMap<BscDoc, ReturnType<typeof buildTopology>>();
+/** Topology of a document, built once per document object (drag previews ask every frame). */
+function topologyOf(d: BscDoc) { let t = topoCache.get(d); if (!t) topoCache.set(d, t = buildTopology(d)); return t; }
+
+/** Net labels that join the ends of rubber bands no route could reach without touching another net: the net's own
+ *  label name when it has one, else the next free NET<n>. */
+function tieLabels(doc: BscDoc, labels: BscLabel[], tie: { net: number; at: Pt[] }[], topo: ReturnType<typeof buildTopology>): BscLabel[] {
+  const taken = new Set([...doc.labels.map(l => l.name), ...(doc.power || []).map(p => p.net), ...(doc.globals || []).map(g => g.name), ...(doc.ports || []).map(p => p.name)]);
+  const named = new Map<number, string>(), out: BscLabel[] = [];
+  let k = 1;
+  for (const t of tie) {
+    let name = named.get(t.net);
+    if (!name) {
+      const nm = t.net >= 0 ? topo.netNames.get(t.net) : undefined;
+      if (nm && doc.labels.some(l => l.name === nm)) name = nm;
+      else { while (taken.has('NET' + k)) k++; name = 'NET' + k; taken.add(name); }
+      if (t.net >= 0) named.set(t.net, name);
+    }
+    for (const q of t.at) if (![...labels, ...out].some(l => l.name === name && l.at[0] === q[0] && l.at[1] === q[1])) out.push({ name, at: [q[0], q[1]] });
+  }
+  return out;
+}
 
 function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   routeBudget = ROUTE_BUDGET;
@@ -344,15 +389,20 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   }) : undefined;
   // Wires with one moved end are re-routed from their fixed end to the moved end (rubber band); so are the unselected
   // pins / labels that touched a moved point (they keep their connection through a new wire). The routes are chosen
-  // after everything else is placed, so they can keep clear of it (see routeWire).
-  const bends: { fixed: Pt; mov: Pt; hv: boolean }[] = [];
+  // after everything else is placed, so they can keep clear of it (see routeWire). Every element keeps the net it had
+  // before the edit: a route may touch its own net, never another one.
+  const topo = topologyOf(doc);
+  const netAt = (q: Pt) => topo.netOf.get(pkey(q[0], q[1])) ?? -1;
+  const wireNets: number[] = [];
+  const bends: { fixed: Pt; mov: Pt; hv: boolean; net: number }[] = [];
   doc.wires.forEach((w, i) => {
-    if (selWires.has(i)) { const a = f([w[0], w[1]]), b = f([w[2], w[3]]); wires.push([a[0], a[1], b[0], b[1]]); return; }
+    if (selWires.has(i)) { const a = f([w[0], w[1]]), b = f([w[2], w[3]]); wires.push([a[0], a[1], b[0], b[1]]); wireNets.push(topo.wireNet[i]); return; }
     const ma = moved.get(pkey(w[0], w[1])), mb = moved.get(pkey(w[2], w[3]));
-    if (!ma && !mb) { wires.push(w); return; }
+    if (!ma && !mb) { wires.push(w); wireNets.push(topo.wireNet[i]); return; }
     const a: Pt = ma || [w[0], w[1]], b: Pt = mb || [w[2], w[3]];
-    if (a[0] === b[0] || a[1] === b[1]) { wires.push([a[0], a[1], b[0], b[1]]); return; }
-    bends.push({ fixed: ma ? b : a, mov: ma ? a : b, hv: w[1] === w[3] });
+    if (a[0] === b[0] && a[1] === b[1]) return;
+    // a straight stretch is routed too: it may now run over a pin of another net
+    bends.push({ fixed: ma ? b : a, mov: ma ? a : b, hv: w[1] === w[3], net: topo.wireNet[i] });
   });
   const stay = new Set<string>();
   for (const p of doc.parts) if (!sel.has(p.id)) for (const q of p.pins) stay.add(pkey(q[0], q[1]));
@@ -365,23 +415,34 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     if (!stay.has(k)) continue;
     const [ox, oy] = k.split(',').map(Number);
     if (ox === np[0] && oy === np[1]) continue;
-    if (ox === np[0] || oy === np[1]) wires.push([ox, oy, np[0], np[1]]);
-    else bends.push({ fixed: [ox, oy], mov: np, hv: true });
+    bends.push({ fixed: [ox, oy], mov: np, hv: ox !== np[0] || oy === np[1], net: topo.netOf.get(k) ?? -1 });
   }
+  const tie: { net: number; at: Pt[] }[] = [];
   if (bends.length) {
-    const pts = new Set<string>();
-    for (const p of parts) for (const q of p.pins) pts.add(pkey(q[0], q[1]));
-    for (const l of labels) pts.add(pkey(l.at[0], l.at[1]));
-    for (const o of [...(power || []), ...(globals || []), ...(ports || [])]) pts.add(pkey(o.at[0], o.at[1]));
-    for (const sh of sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); pts.add(pkey(q[0], q[1])); }
-    for (const bd of bends) pts.add(pkey(bd.fixed[0], bd.fixed[1])); // a route must not run through another wire's fixed end
+    // every connection point with the net it carries (-1 where a moved point landed on another net's point)
+    const pts = new Map<string, number>();
+    const put = (q: Pt, n: number) => { const k = pkey(q[0], q[1]), o = pts.get(k); pts.set(k, o === undefined || o === n ? n : -1); };
+    // pins of moved parts are foreign even to their own net: a route through one would be cut by spliceParts
+    parts.forEach((p, i) => p.pins.forEach((q, j) => put(q, sel.has(p.id) ? -1 : topo.pinNets[i]?.[j] ?? -1)));
+    labels.forEach((l, i) => put(l.at, netAt(doc.labels[i].at)));
+    const flags = (now: { at: Pt }[] | undefined, was: { at: Pt }[] | undefined) => (now || []).forEach((o, i) => put(o.at, netAt(was![i].at)));
+    flags(power, doc.power); flags(globals, doc.globals); flags(ports, doc.ports);
+    (sheets || []).forEach((sh, i) => sh.pins.forEach(sp => put(sheetPinAt(sh, sp), netAt(sheetPinAt(doc.sheets![i], sp)))));
+    for (const bd of bends) put(bd.fixed, bd.net); // a route must not run through another wire's fixed end
     const bodies: BscWire[] = [];
     for (const p of parts) if (sel.has(p.id) && p.pins.length === 2 && (p.pins[0][0] === p.pins[1][0] || p.pins[0][1] === p.pins[1][1])) bodies.push([p.pins[0][0], p.pins[0][1], p.pins[1][0], p.pins[1][1]]);
+    const nw: NetWire[] = wires.map((w, i) => ({ w, n: wireNets[i] }));
     for (const bd of bends) {
-      const route = routeWire(bd.fixed, bd.mov, bd.hv, wires, pts, bodies);
-      for (let i = 0; i + 1 < route.length; i++) wires.push([route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]]);
+      const route = routeWire(bd.fixed, bd.mov, bd.hv, nw, pts, bodies, bd.net);
+      // every route blocked: the two ends are tied by net labels instead of a wire that would short two nets
+      if (!route) { tie.push({ net: bd.net, at: [bd.fixed, bd.mov] }); continue; }
+      for (let i = 0; i + 1 < route.length; i++) {
+        const w: BscWire = [route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]];
+        wires.push(w); wireNets.push(bd.net); nw.push({ w, n: bd.net });
+      }
     }
   }
+  if (tie.length) labels.push(...tieLabels(doc, labels, tie, topo));
   const probes = doc.probes.map(pr => {
     const out = { ...pr };
     if (pr.at) { const m = moved.get(pkey(pr.at[0], pr.at[1])); if (m) out.at = m; }
@@ -1044,7 +1105,8 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
     for (const pp of pinPos.values()) keepPts.add(pkey(pp[0], pp[1]));
     for (const bd of bends) keepPts.add(pkey(bd.fixed[0], bd.fixed[1]));
     for (const bd of bends) {
-      const route = routeWire(bd.fixed, bd.mov, bd.hv, keepWires, keepPts);
+      // blocked everywhere: the plain L (the connection check of subcircuitFromSelection then moves the sheet aside)
+      const route = routeWire(bd.fixed, bd.mov, bd.hv, keepWires, keepPts) ?? lRoute(bd.fixed, bd.mov, bd.hv);
       for (let i = 0; i + 1 < route.length; i++) keepWires.push([route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]]);
     }
   }
