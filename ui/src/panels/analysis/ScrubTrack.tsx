@@ -13,7 +13,7 @@ export function ScrubTrack({ lo, hi, value, span, win, label, onChange }: {
   onChange: (x: number) => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; v: number } | null>(null);
+  const drag = useRef<{ x: number; v: number; k: number } | null>(null);
   const full = hi - lo || 1;
   const vis = Math.min(full, Math.max(full * 1e-9, span || full));
   const clamp = (x: number) => Math.max(lo, Math.min(hi, x));
@@ -27,17 +27,18 @@ export function ScrubTrack({ lo, hi, value, span, win, label, onChange }: {
       onPointerDown={e => {
         const target = e.currentTarget as HTMLDivElement;
         try { target.setPointerCapture(e.pointerId); } catch { /* not an active pointer (synthetic events) */ }
-        const thumb = (e.target as HTMLElement).classList.contains('ws-thumb');
-        // a click on the track jumps there (with no playhead yet too); the thumb is grabbed where it is
-        const start = thumb ? v : clamp(at(e.clientX));
+        const thumb = (e.target as HTMLElement).classList.contains('ws-thumb'), band = (e.target as HTMLElement).classList.contains('ws-win');
+        // a click on the track jumps there (with no playhead yet too); the thumb is grabbed where it is; the band (the
+        // window on screen) is grabbed at its centre and follows the pointer at the track's scale
+        const start = thumb ? v : band ? (w0 + w1) / 2 : clamp(at(e.clientX));
         if (!thumb) onChange(start);
-        drag.current = { x: e.clientX, v: start };
+        drag.current = { x: e.clientX, v: start, k: band ? full : vis };
         e.preventDefault();
       }}
       onPointerMove={e => {
         const d = drag.current; if (!d) return;
         const r = el.current!.getBoundingClientRect();
-        onChange(clamp(d.v + ((e.clientX - d.x) / (r.width || 1)) * vis));
+        onChange(clamp(d.v + ((e.clientX - d.x) / (r.width || 1)) * d.k));
       }}
       onPointerUp={() => { drag.current = null; }}
       onPointerCancel={() => { drag.current = null; }}
@@ -49,7 +50,7 @@ export function ScrubTrack({ lo, hi, value, span, win, label, onChange }: {
         else if (e.key === 'End') { onChange(hi); e.preventDefault(); }
       }}>
       <div class="ws-rail" />
-      {w1 - w0 < full && <div class="ws-win" style={{ left: pct(w0), width: `${((w1 - w0) / full) * 100}%` }} />}
+      {w1 - w0 < full && <div class="ws-win" title="The window on screen: drag it to move the view" style={{ left: `min(${pct(w0)}, calc(100% - 24px))`, width: `${((w1 - w0) / full) * 100}%` }} />}
       <div class="ws-thumb" style={{ left: pct(v) }} />
     </div>
   );

@@ -30,6 +30,8 @@ effect(() => {
       if (!scopeLink.peek()) scopePauseRange.value = [t0 - tEnd, 0];
       else if (!scopeLinkedRange.peek()) scopeLinkedRange.value = pauseRange = [t0 - tEnd, 0];
     }
+    // the playhead starts where the run stopped (the newest sample, at the right of the plots)
+    if (scopePlayhead.peek() === null) scopePlayhead.value = 0;
   }
   if (on && !wasRunning) {
     // back to following the run: the window set on pause goes; a zoom made while paused keeps its width at the end
@@ -48,7 +50,7 @@ effect(() => {
 /** master scrub playhead (scope x coordinates, the newest sample at 0) shared by every pane; null = none */
 export const scopePlayhead = signal<number | null>(null);
 // Paused, a Step adds samples and moves the newest one (x = 0): the playhead and a zoomed window keep their run time
-// (a window that ends at the newest sample keeps following it).
+// (a playhead or window at the newest sample keeps following it).
 let lastStoreT: Float64Array | null = null, lastEnd = 0;
 effect(() => {
   const end = scope.value.tEnd, st = traces.peek().store;
@@ -57,7 +59,7 @@ effect(() => {
     const move = (r: [number, number] | null): [number, number] | null => (r && r[1] < 0 ? [r[0] - d, r[1] - d] : r);
     batch(() => {
       const ph = scopePlayhead.peek();
-      if (ph !== null) scopePlayhead.value = ph - d;
+      if (ph !== null && ph < 0) scopePlayhead.value = ph - d; // at the newest sample it keeps following it
       scopeLinkedRange.value = move(scopeLinkedRange.peek());
       const pr = scopePaneRange.peek();
       if (Object.keys(pr).length) scopePaneRange.value = Object.fromEntries(Object.entries(pr).map(([k, r]) => [k, move(r)]));
