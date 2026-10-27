@@ -41,7 +41,7 @@ function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; p?: 
   const x = readingOf(part.id); // subscribes this row to the 10 Hz frame only
   return (
     <div class={'mrow2' + (sel ? ' sel' : '')} onClick={() => { selection.value = [part.id]; panTo((part as BscPart).pins ?? []); }}>
-      <span class="m-id">{prefix}{part.id}</span><span class="m-val" title={valueOf(part)}>{valueOf(part).split(' · ').map((t, i) => <Fragment key={i}>{i ? ' · ' : ''}<span class="m-tok">{t}</span></Fragment>)}</span>
+      <span class="m-id">{prefix}{part.id}</span><span class="m-val" title={valueOf(part)}>{valueOf(part).split(' · ').map((t, i, a) => <Fragment key={i}>{i ? ' ' : ''}<span class="m-tok">{t}{i < a.length - 1 ? ' ·' : ''}</span></Fragment>)}</span>
       <span class="fig">{x ? eng(x.v, 'V') : '–'}</span><span class="fig">{x ? eng(x.i, 'A') : '–'}</span><span class="fig">{x ? eng(x.p, 'W') : '–'}</span>
     </div>
   );
