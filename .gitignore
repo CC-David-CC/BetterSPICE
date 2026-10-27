@@ -37,3 +37,4 @@ bsim4v*.out
 .claude/settings.local.json
 .claude/agent-gate.log
 .claude/gate-*.count
+review/*/scratch-*/
