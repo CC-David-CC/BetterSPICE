@@ -146,7 +146,7 @@ const G = [
   ['Part', 'What you place on the sheet, such as R1 or U2.', 'concepts#Parts, models and where a value comes from'],
   ['Part file', 'A .bspart file: a real part with datasheet values, pins and an optional model.', 'files#Part files (.bspart)'],
   ['Part Wizard', 'The seven-step dialog that makes a part file from a datasheet. ' + k('Ctrl+Shift+N') + '.', 'wizard'],
-  ['Pill', 'A state label at the top of the canvas: Running, Paused or Halted.', 'tour#Signs of state'],
+  ['Pill', 'A state label at the bottom left of the canvas: Running, Paused or Halted.', 'tour#Signs of state'],
   ['Power flag', 'A named supply symbol such as VCC that joins every flag of that name. ' + k('Shift+G') + '.', 'drawing#Labels, flags and ground'],
   ['Probe', 'A measurement point you place and save: a net voltage, a pin voltage or a part current. ' + k('P') + '.', 'scope#Adding probes'],
   ['PSpice for TI', 'Texas Instruments\' free PSpice, which Simulate runs hidden for encrypted models.', 'accurate#PSpice for encrypted models'],

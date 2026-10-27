@@ -41,7 +41,7 @@ ${quickFigure()}
 ${steps([
   'Start BetterSPICE from the Start menu.' + see('A demonstration circuit opens. The wires are coloured and dots move along them: the circuit is already running.'),
   'Press ' + k('E') + '.' + see('The example browser opens.'),
-  'Type <code>rc low</code>, select <b>RC low-pass, 1.6 kHz</b> and press ' + k('Enter') + '.' + see('A new tab opens. The scope at the bottom shows two traces: <b>V in</b>, a 200 Hz sine with a fast 20 kHz ripple on it, and <b>V out</b>, the same slow sine with almost none of the ripple.') + ifsee('Paused at the top of the canvas.', 'Press ' + k('Space') + '.'),
+  'Type <code>rc low</code>, select <b>RC low-pass, 1.6 kHz</b> and press ' + k('Enter') + '.' + see('A new tab opens. The scope at the bottom shows two traces: <b>V in</b>, a 200 Hz sine with a fast 20 kHz ripple on it, and <b>V out</b>, the same slow sine with almost none of the ripple.') + ifsee('Paused at the bottom left of the canvas.', 'Press ' + k('Space') + '.'),
 ])}
 <h3>Change a value while it runs</h3>
 ${steps([

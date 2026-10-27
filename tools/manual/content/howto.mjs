@@ -103,7 +103,7 @@ T('howto-sim', 'Probe a signal and read it on the scope', ['scope', 'oscilloscop
   goal: 'Plot a voltage or a current live, and keep it for every analysis and the report.',
   steps: [
     'Press ' + k('P') + ' (probe tool).',
-    'Click a wire or label for the net voltage, near a pin for that pin\'s voltage, or the body of a two-pin part for its current.' + see('A trace named like <code>V OUT</code> or <code>I R1</code> appears on the scope, with its latest value in the header.'),
+    'Click a wire for the net voltage (not the label itself), near a pin for that pin\'s voltage, or the body of a two-pin part for its current.' + see('A trace named like <code>V OUT</code> or <code>I R1</code> appears on the scope, with its latest value in the header.'),
     'Press ' + k('Esc') + ' to stop probing.',
     'Hold the pointer over the plot to read every trace at that instant.',
   ],

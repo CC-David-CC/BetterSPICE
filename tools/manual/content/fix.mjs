@@ -86,7 +86,7 @@ export const DIAG_COUNT = new Set(DIAG.flatMap(([, rows]) => rows.map(r => r[0].
 
 // ------------------------------------------------------------------ troubleshooting
 const GROUPS = [
-  ['Nothing happens, or every reading is 0 V', 'First look at the pill at the top of the canvas: <b>Running</b>, <b>Paused</b> or <b>Halted</b>.', [
+  ['Nothing happens, or every reading is 0 V', 'First look at the pill at the bottom left of the canvas: <b>Running</b>, <b>Paused</b> or <b>Halted</b>.', [
     ['Every voltage reads 0 V and the pill says <b>Paused</b>', 'The live simulation is paused.', 'Press ' + k('Space') + '. The colours and readings start to move.'],
     ['Every voltage reads 0 V and the pill says <b>Running</b>', 'The circuit has no source, or the source is not wired in.', 'Place a source (' + k('V') + ' for DC, ' + k('A') + ' for a sine) and wire both of its pins.'],
     ['Wires stay grey after you drew them', 'The wire ends are not on pins, so nothing is connected.', 'Wires join only at their ends and at pins. Drag from pin to pin, or use the Wire tool (' + k('W') + ') and click the pins.'],

@@ -59,7 +59,7 @@ const scope = () => `
 <p>Probes are the signals you want to watch. The scope plots them live, the analyses plot them in the Analysis view, and the report includes them. Probes are saved in the circuit file, can be selected on the canvas and are part of undo.</p>
 <h3>Adding probes</h3>
 ${tbl(['How', 'Probe', 'Label'], [
-  ['Probe tool ' + k('P') + ', click a wire or label', 'The net voltage to ground', '<code>V out</code>'],
+  ['Probe tool ' + k('P') + ', click a wire', 'The net voltage to ground, named after the net (a label, or a part pin)', '<code>V OUT</code>'],
   ['Probe tool, click near a pin', 'The voltage at that pin', '<code>V U1.out</code>'],
   ['Probe tool, click the body of a two-pin part', 'The current through it', '<code>I R1</code>'],
   ['Inspector, <b>Add to scope</b>', 'The voltage across a two-pin part, or at pin 1 of a one-pin part', '<code>V C1</code>'],

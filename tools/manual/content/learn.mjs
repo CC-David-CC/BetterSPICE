@@ -38,17 +38,18 @@ ${rcFigure('What you will build: a 1 V, 1 kHz sine into a 1 kΩ resistor and a 1
 <div class="outcome"><div><span class="lbl">You need</span>BetterSPICE running (${ref('install')}). Nothing else.</div><div><span class="lbl">You will learn</span>Placing parts by key, wiring, net labels, typing values, probes, the timebase and sliders.</div></div>
 <h3>Start a new circuit</h3>
 ${steps([
-  'Press ' + k('Ctrl+N') + '.' + see('A new tab named <b>untitled</b> opens with an empty sheet. The pill at the top of the canvas says <b>Running</b>: the ' + term('live simulation') + ' is on, with nothing in it yet.'),
+  'Press ' + k('Ctrl+N') + '.' + see('A new tab named <b>untitled · not saved</b> opens with an empty sheet and a start hint. The pill at the bottom left of the canvas says <b>Running</b>: the ' + term('live simulation') + ' is on, and the status bar says <b>idle</b> because there is nothing in it yet.'),
 ])}
 <h3>Place the parts</h3>
 <p>Each part has a key. The letter is also on its tile in the library on the left.</p>
 ${steps([
   'Press ' + k('A') + ' (AC source, a sine).' + see('A sine source follows the pointer.'),
   'Click the left part of the sheet.' + see('The source <b>V1</b> stays there. Another one follows the pointer, because placing stays on until you stop it.'),
-  'Press ' + k('R') + ' (resistor).' + see('The part following the pointer turns into a resistor: another part\'s key switches the part you are placing.'),
-  'Press ' + k('R') + ' again.' + see('The resistor turns to lie horizontally. While placing, the part\'s own key (or ' + k('Ctrl+R') + ') rotates it.'),
+  'Press ' + k('R') + ' (resistor).' + see('The part following the pointer turns into a resistor, lying horizontally: another part\'s key switches the part you are placing.'),
   'Click to the right of V1, level with its top pin.' + see('<b>R1</b> is placed.'),
-  'Press ' + k('C') + ' (capacitor) and click to the right of R1.' + see('<b>C1</b> stands upright, right of R1.'),
+  'Press ' + k('C') + ' (capacitor).' + see('A capacitor follows the pointer, lying horizontally.'),
+  'Press ' + k('C') + ' again.' + see('The capacitor stands upright. While placing, the part\'s own key (or ' + k('Ctrl+R') + ') rotates it.'),
+  'Click to the right of R1.' + see('<b>C1</b> stands upright, right of R1.'),
   'Press ' + k('G') + ' (ground) and click under V1. Click again under C1.',
   'Press ' + k('Esc') + '.' + see('The pointer is free again: one Esc always leaves a placing tool. The sheet holds V1, R1, C1 and two grounds. Nothing is connected yet.'),
 ])}
@@ -76,8 +77,8 @@ ${steps([
 ])}
 <h3>Watch it run</h3>
 ${steps([
-  'Press ' + k('P') + ' (probe) and click the <b>IN</b> label.' + see('The Scope tab at the bottom shows a trace named <b>V IN</b>.'),
-  'Click the <b>OUT</b> label, then press ' + k('Esc') + '.' + see('A second trace, <b>V OUT</b>.'),
+  'Press ' + k('P') + ' (probe) and click the wire that carries the <b>IN</b> label, beside the label.' + see('The Scope tab at the bottom shows a trace named <b>V IN</b>.'),
+  'Click the wire that carries the <b>OUT</b> label, then press ' + k('Esc') + '.' + see('A second trace, <b>V OUT</b>. Clicking a probed wire again adds nothing: a message says <i>"V OUT already shows this net"</i>.'),
   'In the toolbar, set the ' + term('timebase') + ' to <code>1m</code> by pressing ' + k('1') + '.' + see('The toolbar shows <b>1 ms/s</b>: one millisecond of circuit time per real second. One 1 kHz period now takes a second to draw.'),
   'Read the scope.' + see('V OUT peaks at about 0.85 V against 1 V at IN, and its peaks come about 89 µs (32°) after the input\'s. At 1 kHz the filter, with its corner at 1.59 kHz, has already started to cut.'),
   'Click C1 and drag the slider under <b>Capacitance</b> to the right.' + see('V OUT shrinks and slides later while the circuit keeps running.'),
@@ -86,7 +87,7 @@ ${steps([
 ${caution('The timebase is not time per division.', 'In BetterSPICE the timebase is how much circuit time passes per real second. The scope always shows the last 6 real seconds, so at 1 ms/s it spans 6 ms.')}
 ${recover([
   ['Grey wires, no dots, a red badge with <code>E_NO_GROUND</code>', 'Place a ground (' + k('G') + ') and wire it to the bottom of V1 and C1.'],
-  ['<b>Paused</b> at the top of the canvas', 'Press ' + k('Space') + '.'],
+  ['<b>Paused</b> at the bottom left of the canvas', 'Press ' + k('Space') + '.'],
   ['A trace named after a pin, like <b>V C1 pin 1</b>', 'The probe is on a net with no name. Name the net (' + k('N') + '), then probe the label again.'],
   ['A message that the net is already probed', 'Probing the same net twice adds nothing. The existing probe is selected and flashes.'],
   ['A blur on the scope', 'The timebase is too fast. Press ' + k('1') + '.'],
@@ -126,7 +127,7 @@ ${steps([
 ])}
 <h3>Save</h3>
 ${steps([
-  'Press ' + k('Ctrl+S') + '.' + see('A Save dialog opens. In the browser version the file downloads instead.'),
+  'Press ' + k('Ctrl+S') + '.' + see('A Save dialog opens. The browser version asks for the name in the window, then downloads the file.'),
   'Type <code>rc-lowpass</code> and press ' + k('Enter') + '.' + see('The tab is named <b>rc-lowpass.bsc</b> and its unsaved dot is gone. The file keeps the parts, wires, probes and every analysis setting you used.'),
 ])}
 ${recover([
@@ -142,7 +143,7 @@ ${recover([
 // ------------------------------------------------------------------ Tutorial 3
 const t3 = () => `
 <p class="lead">Real chips come with the manufacturer's own SPICE model. We will open a ready-made linear regulator, give its op-amp a Texas Instruments model, and let Simulate run that model in ngspice. About ten minutes. Desktop app only.</p>
-<div class="outcome"><div><span class="lbl">You need</span>The desktop app with <b>ngspice 47 ready</b> in the status bar.</div><div><span class="lbl">You will learn</span>Assigning a ${term('vendor model')}, what the live simulation does with it, and how to read start-up and ripple from a Simulate run.</div></div>
+<div class="outcome"><div><span class="lbl">You need</span>The desktop app with <b>ngspice 47 ready</b> in the status bar.</div><div><span class="lbl">You will learn</span>Assigning a ${term('vendor model')}, what the live simulation does with it, and how to read the output and its ripple from a Simulate run.</div></div>
 <h3>Open the regulator</h3>
 ${steps([
   'Press ' + k('E') + ', type <code>op-amp series</code>, select <b>Op-amp series regulator (LM317 principle)</b> and press ' + k('Enter') + '.' + see('A 12 V supply with 1 V of 100 Hz ripple feeds transistor Q1. Op-amp U1 compares the divided output (FB) with a 1.25 V reference and holds V out at 5 V. The scope shows V in, V out and V FB.'),
@@ -150,17 +151,18 @@ ${steps([
 <h3>Give the op-amp a vendor model</h3>
 ${steps([
   'Double-click U1.' + see('The model dialog opens on the <b>Library</b> tab, listing op-amp models.'),
-  'Type <code>lm358</code> in the search box.' + see('Several LM358 rows from different libraries.'),
-  'Click an LM358 row whose maker is <b>Texas Instruments</b> and whose status dot is green.' + see('The preview on the right shows the maker, the pins and the line <b>Fitted from the vendor model</b>: the live simulation uses a model fitted to TI\'s, and Simulate runs TI\'s file itself.'),
-  'Click <b>Assign</b>.' + see('A message confirms the model. The inspector header for U1 now names LM358.') + ifsee('a warning that the pins do not match,', 'choose another LM358 row with five pins, or place the LM358 from the library instead.'),
+  'Type <code>lm358</code> in the search box.' + see('LM358 rows from several libraries. The first, marked <b>BSPART</b>, is a BetterSPICE part file; the others are vendor SPICE models.'),
+  'Click the row <b>LM358 · Subcircuit · 5 pins · Texas Instruments</b>, format <b>SPICE</b>.' + see('The preview on the right shows the maker, the pins and the <b>Live view</b> line: the live simulation uses a model fitted to TI\'s, and Simulate runs TI\'s file itself.'),
+  'Click <b>Assign LM358</b>.' + see('A message says <i>"LM358 assigned to U1"</i>. The inspector header for U1 now names LM358.') + ifsee('a warning that the pins do not match,', 'choose another LM358 row with five pins, or place the LM358 from the library instead.'),
 ])}
 <h3>Run it with the vendor's model</h3>
 ${steps([
   'Press ' + k('F5') + '.' + see('The progress line says <b>in ngspice (vendor models)</b>. After a few seconds the Analysis view shows the three probes over 100 ms.'),
-  'Look at the start of V out.' + see('V out rises from 0 V and settles near 5 V within a few milliseconds: the start-up.'),
-  'Drag a box around the flat part of V out to zoom in.' + see('A small ripple at 100 Hz, millivolts high, where V in swings by 2 V peak to peak. The loop gain of the op-amp removes almost all of it.'),
+  'Read V out.' + see('V out sits at 5.00 V from the first instant, because a transient starts from the DC operating point, while V in swings between 11 V and 13 V.'),
+  'Drag a box around V out to zoom in on it.' + see('A ripple of about 0.26 mV peak to peak at 100 Hz, against 2 V peak to peak at the input: the loop gain of the op-amp removes about 78 dB of it.'),
 ])}
-${note('Live and Simulate can differ here.', 'The live simulation runs a model fitted to the LM358, so its ripple and start-up are close but not identical. The Simulate result comes from TI\'s own file. ' + ref('concepts#When to trust which result') + ' says which to use for what.')}
+${note('Live and Simulate differ here.', 'The live simulation runs a model fitted to the LM358, and its ripple is far smaller, about a microvolt: the fit does not carry the finite power-supply rejection of TI\'s model. The Simulate result comes from TI\'s own file. ' + ref('concepts#When to trust which result') + ' says which to use for what.')}
+${tip('See the start-up.', 'Press ' + k('F6') + ', set <b>Start from initial conditions</b> to <b>Yes: start from the ic values</b>, and run again. The run then starts from 0 V and shows the output rising.')}
 ${recover([
   ['<b>ngspice not found</b>, and a banner with <code>E_NGSPICE_MISSING</code>', 'Reinstall BetterSPICE, or point <code>BSPICE_NGSPICE</code> to <code>ngspice.dll</code> (' + ref('env') + ').'],
   ['<i>"timestep too small"</i> in the banner', 'The model stalled at a rail. ' + ref('accurate#Settings saved in the circuit') + ' shows the <code>abstol=1e-9</code> option that cures it.'],
@@ -177,7 +179,7 @@ const t4 = () => `
 <h3>Choose the template</h3>
 ${steps([
   'Press ' + k('Ctrl+Shift+N') + '.' + see('<b>New part</b> opens on step 1, <b>Part type</b>, with templates grouped by family.'),
-  'Type <code>ldo</code> and click <b>Power · LDO regulator IC</b>.' + see('The step bar unlocks and the right side starts showing the file being written.'),
+  'Type <code>ldo</code> and click the tile <b>LDO regulator IC</b>.' + see('The header reads <b>Template Power · LDO regulator IC</b>, the step bar unlocks, and the right side starts showing the file being written.'),
 ])}
 ${fig('wizard-0', 'Step 1, Part type: search the templates or browse them by family.', '', { crop: [62, 50, 1100, 600] })}
 <h3>Fill in what the datasheet says</h3>
@@ -185,21 +187,21 @@ ${steps([
   'Click <b>Next</b>. In <b>Part number (MPN)</b>, type <code>AP2112K-3.3TRG1</code>. In <b>Manufacturer</b>, type <code>Diodes Incorporated</code>.',
   'Click <b>Next</b>. In the <b>Output voltage</b> row, type <code>3.234</code>, <code>3.3</code> and <code>3.366</code> under Min, Typ and Max, and <code>4</code> as the page.' + see('The <b>Checks</b> card turns the output voltage check green.'),
   'In <b>Dropout voltage</b>, type <code>250m</code> under Typ and <code>400m</code> under Max, page <code>4</code>.',
-  'Click <b>Next</b>. Map the package pins: 1 VIN to <b>in</b>, 2 GND to <b>gnd</b>, 3 EN to <b>en</b>, 5 VOUT to <b>out</b>.' + see('The heading of the pin table stops listing missing simulation pins.'),
-  'Click <b>Skip optional</b> until you reach step 7, <b>Save</b>. Click <b>Save to My parts</b>.' + see('A message: <i>Saved AP2112K-3.3TRG1 to My parts</i>.'),
+  'Click <b>Next</b>. Map the package pins: 1 VIN to <b>in</b>, 2 GND to <b>gnd</b>, 3 EN to <b>en</b>, 5 VOUT to <b>out</b>.' + see('The heading of the pin table stops listing missing simulation pins. The simulation uses IN, GND and OUT; EN is kept for the drawing and the datasheet.'),
+  'Click <b>Skip optional</b> until you reach step 7, <b>Save</b>. Click <b>Save to My parts</b>.' + see('A message: <i>Saved AP2112K-3.3TRG1 to My parts</i>, with a <b>Place now</b> button.'),
 ])}
 ${fig('wizard-2', 'Step 3, Electrical: Min, Typ and Max, the unit, and the page of the datasheet each value came from.', '', { crop: [62, 50, 1100, 560] })}
 <h3>Try the part</h3>
 ${steps([
   'Open a new circuit (' + k('Ctrl+N') + '). In the library, open <b>My parts</b> and click <b>AP2112K-3.3TRG1</b>, then click the sheet.',
-  'Place a DC source (' + k('V') + ') of <code>5</code> V on its input, a <code>33</code> Ω resistor (' + k('R') + ') from its output to ground, and a ground. Tie EN to the input.',
-  'Hold the pointer over the output wire.' + see('About 3.3 V: the typical value you typed. The load draws 100 mA.'),
-  'Select the source and drag its slider down towards 3.4 V.' + see('The output stays at 3.3 V until the input comes within the dropout, then follows the input down.'),
+  'Place a DC source (' + k('V') + ') of <code>5</code> V on its input, a <code>33</code> Ω resistor (' + k('R') + ') from its output to ground, and a ground on its GND pin.',
+  'Hold the pointer over the output wire.' + see('3.30 V: the typical value you typed. The load draws 100 mA.'),
+  'Select the source and type <code>3.4</code>, then <code>3.3</code>, in its voltage field.' + see('At 3.4 V in, the output still reads 3.30 V. At 3.3 V in it falls to 3.25 V: the input has come within the dropout. At 100 mA the dropout is only about 50 mV; the 250 mV you typed is at the full 600 mA.'),
 ])}
 ${recover([
   ['A red check, <i>No package pin is mapped to IN, GND, OUT</i>', 'Go back to step 4 and give each of those functions a package pin.'],
   ['The part is missing from My parts', 'Step 7 has two buttons. <b>Save to My parts</b> adds it to the library. <b>Save</b> only writes a file.'],
-  ['The output reads 0 V', 'EN is not connected. Wire EN to the input.'],
+  ['The output reads 0 V', 'Check that the GND pin is wired to ground and the source is on IN, not OUT.'],
 ])}
 <h3>What you did</h3>
 <p>You made a part file (<code>.bspart</code>) with real datasheet limits, and BetterSPICE built its live model from the typical values. ${ref('wizard')} describes every step and check, and ${ref('templates')} lists every template.</p>
@@ -292,7 +294,7 @@ ${tbl(['', 'Area', 'What it is for'], [
 ], 'legend')}
 <h3>Signs of state</h3>
 ${tbl(['You see', 'It means'], [
-  ['<b>Running</b> or <b>Paused</b> at the top of the canvas', 'The live simulation is on, or paused (' + k('Space') + ').'],
+  ['<b>Running</b> or <b>Paused</b> at the bottom left of the canvas', 'The live simulation is on, or paused (' + k('Space') + ').'],
   ['A red <b>Halted · <i>code</i></b> pill and a red <b>Halted</b> button', 'The live simulation stopped on an error. Click either to open Diagnostics.'],
   ['A red or amber number on the status bar\'s Diagnostics badge', 'Errors or warnings. Click it, or press ' + k('Alt+6') + '.'],
   ['<b>Live MNA · WASM</b> in the status bar', 'The fast live engine. <b>Live MNA · JS</b> is the slower fallback a few parts need.'],
