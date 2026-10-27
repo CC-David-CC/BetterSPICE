@@ -11,25 +11,35 @@ export const scopeReset = signal(0);
 export const scopeLink = signal(true);
 /** the shared time window of linked panes (scope x coordinates; null = full range) */
 export const scopeLinkedRange = signal<[number, number] | null>(null);
-effect(() => { scopeReset.value; scopeLink.value; scopeLinkedRange.value = null; });
+/** each pane's own time window while the axes are not linked (null = full range; absent = not set) */
+export const scopePaneRange = signal<Record<number, [number, number] | null>>({});
+/** paused, not linked: the window panes without one of their own keep showing (the screen they showed at the pause) */
+export const scopePauseRange = signal<[number, number] | null>(null);
+effect(() => { scopeReset.value; scopeLink.value; scopeLinkedRange.value = null; scopePaneRange.value = {}; });
 // On pause the scope data grows to the whole run (state/sim history): linked panes keep showing the window they were
 // showing, and zooming out or scrubbing reaches t = 0. On play, a window set here goes back to following the run.
 let wasRunning = running.peek();
 let pauseRange: [number, number] | null = null;
 effect(() => {
   const on = running.value;
-  if (wasRunning && !on && scopeLink.peek() && !scopeLinkedRange.peek()) {
+  if (wasRunning && !on) {
     const st = traces.peek().store;
     if (st.count > 1 && history.n > st.count) {
       const tEnd = st.t[(st.head - 1 + st.H) % st.H], t0 = st.t[(st.head - st.count + st.H) % st.H];
-      scopeLinkedRange.value = pauseRange = [t0 - tEnd, 0];
+      if (!scopeLink.peek()) scopePauseRange.value = [t0 - tEnd, 0];
+      else if (!scopeLinkedRange.peek()) scopeLinkedRange.value = pauseRange = [t0 - tEnd, 0];
     }
   }
   if (on && !wasRunning) {
     // back to following the run: the window set on pause goes; a zoom made while paused keeps its width at the end
+    const w = traces.peek().window;
+    const follow = (r: [number, number] | null): [number, number] | null => (!r || r[1] - r[0] >= w ? null : r[1] < 0 ? [r[0] - r[1], 0] : r);
     const r = scopeLinkedRange.peek();
-    if (r && (r === pauseRange || r[1] - r[0] >= traces.peek().window)) scopeLinkedRange.value = null;
-    else if (r && r[1] < 0) scopeLinkedRange.value = [r[0] - r[1], 0];
+    if (r) scopeLinkedRange.value = r === pauseRange ? null : follow(r);
+    const pr = scopePaneRange.peek(), next: Record<number, [number, number] | null> = {};
+    for (const [k, v] of Object.entries(pr)) { const f = follow(v); if (f) next[+k] = f; }
+    if (Object.keys(pr).length) scopePaneRange.value = next;
+    scopePauseRange.value = null;
     pauseRange = null;
   }
   wasRunning = on;

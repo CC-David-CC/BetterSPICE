@@ -3,6 +3,7 @@
 import { signal, effect } from '@preact/signals';
 import { setProbeScopeDefault } from '@/editor/docops';
 import { onChange } from '@/state/circuit';
+import { lowerBound } from '@/panels/analysis/decimate';
 
 export type ScaleMode = 'auto' | 'max' | 'fixed';
 export type TriggerEdge = 'rise' | 'fall';
@@ -59,6 +60,15 @@ onChange(e => {
   activeScope.value = 0;
   fftTrace.value = null;
 });
+
+/** Sample indexes [i0, i1) inside the window r (scope x coordinates; null = everything). */
+export function windowIdx(x: ArrayLike<number>, r: [number, number] | null): [number, number] {
+  if (!r) return [0, x.length];
+  const i0 = lowerBound(x, r[0]);
+  let i1 = lowerBound(x, r[1]);
+  if (i1 < x.length && Number(x[i1]) <= r[1]) i1++;
+  return [i0, i1];
+}
 
 export interface TraceStats { min: number; max: number; avg: number; rms: number; pp: number; freq: number; duty: number }
 

@@ -18,11 +18,11 @@ import { runCommand } from '@/shell/commands';
 import { Diagnostics } from '@/panels/diagnostics/Diagnostics';
 import { Activity } from '@/panels/activity/Activity';
 import { Console } from '@/panels/console/Console';
-import { scopeCursors, scopeZoom, scopeReset, scopeLink, scopeLinkedRange, scopePlayhead } from './scope-state';
+import { scopeCursors, scopeZoom, scopeReset, scopeLink, scopeLinkedRange, scopePlayhead, scopePaneRange, scopePauseRange } from './scope-state';
 import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu } from './ScopeMenu';
-import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, findTrigger, fftTrace, activeScope } from './scope-options';
+import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
 import { clearTraces, running } from '@/state/sim';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
@@ -133,6 +133,9 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   const active = activeScope.value === i;
   const [menu, setMenu] = useState<{ x: number; y: number; doc: Document } | null>(null);
   const [dropOver, setDropOver] = useState(false);
+  /** the window the plot last reported (its own zoom; null = full range) */
+  const [seen, setSeen] = useState<[number, number] | null>(null);
+  useEffect(() => setSeen(null), [scopeReset.value]);
   const mine: ScopeData = { x: sc.x, window: sc.window, tEnd: sc.tEnd, series: sc.series.filter(t => t.scope === i) };
   const held = useRef<ScopeData | null>(null);
   if (o.hold && !held.current) held.current = snapshot(mine);
@@ -168,9 +171,14 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
 
   // linked panes share one time window; the logic analyzer follows the first scope's (or the linked) window
   const linked = scopeLink.value;
-  if (!xRange && linked) xRange = scopeLinkedRange.value;
+  // unlinked panes keep their own window (paused: the screen they showed when paused, until zoomed)
+  if (!xRange) { const own = scopePaneRange.value[i]; xRange = linked ? scopeLinkedRange.value : own !== undefined ? own : scopePauseRange.value; }
+  // stats and CSV export cover what the plot shows
+  const vis = xRange ?? seen;
   const onRange = (r: [number, number] | null) => {
+    setSeen(r);
     if (scopeLink.peek()) scopeLinkedRange.value = r;
+    else scopePaneRange.value = { ...scopePaneRange.peek(), [i]: r };
     if (i === 0 || scopeLink.peek()) logicView.value = r ? { span: r[1] - r[0], end: frameSlow.peek() ? (frameSlow.peek()!.t + r[1]) : null } : { span: null, end: null };
   };
   // drag a legend chip from one scope onto another to move the trace
@@ -203,13 +211,13 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         {o.stats && visible.length > 0 && (
           <table class="scope-stats">
             <thead><tr><th /><th>Max</th><th>Min</th><th>Avg</th><th>RMS</th><th>P-P</th><th>Freq</th><th>Duty</th></tr></thead>
-            <tbody>{visible.map(t => { const s = traceStats(data.x, t.values); return (
+            <tbody>{visible.map(t => { const s = traceStats(data.x, t.values, ...windowIdx(data.x, vis)); return (
               <tr key={t.name}><td><i style={{ background: t.color }} />{t.name}</td><td>{eng(s.max, t.unit)}</td><td>{eng(s.min, t.unit)}</td><td>{eng(s.avg, t.unit)}</td><td>{eng(s.rms, t.unit)}</td><td>{eng(s.pp, t.unit)}</td><td>{isFinite(s.freq) ? eng(s.freq, 'Hz') : '–'}</td><td>{isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–'}</td></tr>
             ); })}</tbody>
           </table>
         )}
       </div>
-      {menu && <ScopeMenu at={menu} doc={menu.doc} home={home} scope={i} count={n} traces={data.series} x={data.x} onClose={() => setMenu(null)} />}
+      {menu && <ScopeMenu at={menu} doc={menu.doc} home={home} scope={i} count={n} traces={data.series} x={data.x} tEnd={data.tEnd} range={vis} onClose={() => setMenu(null)} />}
     </div>
   );
 }

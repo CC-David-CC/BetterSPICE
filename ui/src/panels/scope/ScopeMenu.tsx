@@ -10,12 +10,14 @@ import * as C from '@/state/circuit';
 import { scopeTab } from '@/state/ui';
 import { csvField } from '@/shell/files';
 import { saveCsv } from '@/panels/analysis/AnalysisView';
+import { windowIdx } from './scope-options';
 
 export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
 
-interface Props { at: { x: number; y: number }; doc: Document; home: number; scope: number; count: number; traces: MenuTrace[]; x: ArrayLike<number>; onClose: () => void }
+/** `x` in scope coordinates (newest sample 0), `tEnd` the run time there; `range` the window the plot shows (null = all) */
+interface Props { at: { x: number; y: number }; doc: Document; home: number; scope: number; count: number; traces: MenuTrace[]; x: ArrayLike<number>; tEnd: number; range: [number, number] | null; onClose: () => void }
 
-export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, onClose }: Props) {
+export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, range, onClose }: Props) {
   const view = doc.defaultView ?? window;
   const o = optsOf(scope);
   const set = (patch: Parameters<typeof setOpts>[1]) => setOpts(scope, patch);
@@ -51,7 +53,9 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, onClos
   };
   const exportCsv = () => {
     const rows = ['t,' + list.map(t => csvField(`${t.name} (${t.unit})`)).join(',')];
-    for (let k = 0; k < x.length; k++) rows.push([Number(x[k]).toPrecision(9), ...list.map(t => (isFinite(t.values[k]) ? t.values[k].toPrecision(7) : ''))].join(','));
+    // the visible data, against run time (the scope keeps its newest sample at x = 0)
+    const [i0, i1] = windowIdx(x, range);
+    for (let k = i0; k < i1; k++) rows.push([(Number(x[k]) + tEnd).toPrecision(9), ...list.map(t => (isFinite(t.values[k]) ? t.values[k].toPrecision(7) : ''))].join(','));
     // the Save dialog in the desktop app (a webview download has nowhere to go), a download in the browser
     saveCsv(`scope${scope + 1}.csv`, rows.join('\n'));
   };

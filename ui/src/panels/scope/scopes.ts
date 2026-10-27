@@ -3,6 +3,7 @@ import { computed } from '@preact/signals';
 import * as C from '@/state/circuit';
 import { scopeCount, activeScope, scopeOptsAll, clearHeldRanges } from './scope-options';
 import { shiftHomesAfterRemove } from './popout';
+import { scopePaneRange } from './scope-state';
 
 /** Panes to show: the user's count, or more when a probe names a higher scope (e.g. an opened file). */
 export const scopesShown = computed(() => {
@@ -40,6 +41,7 @@ export function removeScope(i: number) {
   scopeOptsAll.value = next;
   shiftHomesAfterRemove(i);
   clearHeldRanges();
+  scopePaneRange.value = {};
   scopeCount.value = Math.max(1, n - 1);
   if (activeScope.peek() >= n - 1) activeScope.value = Math.max(0, n - 2);
 }
