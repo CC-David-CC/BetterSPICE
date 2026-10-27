@@ -290,7 +290,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
   const prev = doc.peek();
   undoStack.length = 0; redoStack.length = 0;
   batch(() => {
-    clearDocDiags('E_FILE');
+    clearDocDiags(); // the editor's messages belong to the document that was open (E_OP, import hints, ...)
     root.value = d;
     sheetPath.value = [];
     doc.value = d;
@@ -646,7 +646,7 @@ export function createSubcircuitFromSelection(name = 'Subcircuit', author: Autho
 
 /* ------------------------------------------------------------ document tabs */
 export interface DocTab { id: number; title: string; path: string | null; dirty: boolean }
-interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[] }
+interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[]; diags: Diag[] }
 const tabStates = new Map<number, TabState>();
 let tabSeq = 1;
 const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
@@ -667,7 +667,7 @@ effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
 function stashActive() {
   tabStates.set(activeDoc.peek(), {
     root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(), saved: savedRoot,
-    undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(),
+    undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(), diags: docDiags.peek(),
   });
   refreshTabInfo();
 }
@@ -683,7 +683,7 @@ function restoreTab(id: number) {
   batch(() => {
     root.value = st.root; sheetPath.value = resolvePath(st.root, st.path) ? st.path : []; doc.value = v;
     filePath.value = st.file; dirty.value = st.dirty; savedRoot = st.saved; selection.value = st.selection; highlights.value = null;
-    lastAuthor.value = {}; annotations.value = [];
+    lastAuthor.value = {}; annotations.value = []; docDiags.value = st.diags;
     view.value = { ...st.view, animate: false };
     syncHist();
   });
@@ -710,9 +710,11 @@ export function openTab(json: string | object, path: string | null = null, autho
   docs.value = [...docs.peek(), { id, title: 'untitled.bsc', path, dirty: false }];
   activeDoc.value = id;
   if (!openDoc(json, path, author)) {
-    // invalid document: drop the tab, go back
+    // invalid document: drop the tab, go back (keeping the message that says why)
+    const why = docDiags.peek().filter(d => d.code === 'E_FILE');
     docs.value = docs.peek().filter(t => t.id !== id);
     restoreTab(prevId);
+    for (const d of why) pushDocDiag(d);
     return null;
   }
   refreshTabInfo();
