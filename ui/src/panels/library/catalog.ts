@@ -216,8 +216,13 @@ export function whenIdle(fn: () => void, timeout = 2000): () => void {
   return () => clearTimeout(id);
 }
 
-/** Load every shard (search across everything), reporting progress. */
-export async function ensureAll() {
+/** Load every shard (search across everything), reporting progress. One run at a time: the palette asks on every
+ *  keystroke, and overlapping runs shared the counter ("loading catalog 35 of 8") and the first to end hid it. */
+let allRun: Promise<void> | null = null;
+export function ensureAll(): Promise<void> {
+  return (allRun ??= ensureAllOnce().finally(() => { allRun = null; }));
+}
+async function ensureAllOnce() {
   const idx = catalogIndex.peek();
   if (!idx) return;
   const kinds = Object.keys(idx.files).filter(k => !loadedKinds.has(k));
