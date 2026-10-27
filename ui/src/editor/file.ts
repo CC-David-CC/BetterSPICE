@@ -63,7 +63,11 @@ export async function saveFile(saveAs = false): Promise<string | null> {
   const name = (C.filePath.peek() || `${C.doc.peek().name || 'circuit'}.bsc`).split(/[\\/]/).pop()!;
   try {
     if (isDesktop()) {
-      const path = await D.saveFile(text, saveAs ? undefined : C.filePath.peek(), name, FILTERS);
+      // only a real location is saved to without asking: an example or import carries just a file name, which the
+      // desktop side would write into its own working folder
+      const cur = C.filePath.peek();
+      const at = !saveAs && cur && /^([a-zA-Z]:|[\\/])/.test(cur) ? cur : undefined;
+      const path = await D.saveFile(text, at, name, FILTERS);
       if (path) {
         // file-based child sheets that were opened are saved next to the root file
         const dir = path.replace(/[\\/][^\\/]*$/, '');

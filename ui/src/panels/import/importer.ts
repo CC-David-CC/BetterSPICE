@@ -36,8 +36,8 @@ export async function runImport() {
     if (typeof m.importFile !== 'function') throw new Error('@/import has no importFile export');
     const r = await m.importFile(f);
     const d = r?.doc ?? r?.bsc ?? r;
-    const name = (r?.name ?? f.name.replace(/\.[^.]+$/, '')) + '.bsc';
-    if (!openDoc(d, name, { newTab: true })) throw new Error('the converted circuit did not open; see Diagnostics');
+    // no path: the circuit is not on disk yet (Save asks where; the tab is named after the document)
+    if (!openDoc(d, undefined, { newTab: true })) throw new Error('the converted circuit did not open; see Diagnostics');
     importReport.value = { file: f.name, report: r?.report ?? {} };
     noSourceHint(d);
     logActivity('user', `Imported ${f.name}`);
