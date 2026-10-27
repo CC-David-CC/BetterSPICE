@@ -791,7 +791,7 @@ export class Editor {
     }
 
     // part labels (id + value), placed without overlap by geometry
-    if (s >= 0.35) {
+    if (s >= 0.35 || ex) { // exports keep every label, however small the scale
       ctx.textBaseline = 'middle';
       const lab = mainGeo.labels;
       for (const [id, lb] of lab) {
