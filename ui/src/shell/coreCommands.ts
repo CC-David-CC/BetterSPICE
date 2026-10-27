@@ -65,7 +65,13 @@ function showMyParts() {
   requestAnimationFrame(() => document.querySelector('.lib .tree')?.scrollTo({ top: 0 }));
 }
 
-const place = (type: string, variant?: string) => () => { activeTool.value = 'place'; editor.place(type, variant); };
+// the key of the part being placed turns it (QL-04), as in the editor: this command sees the key first once the canvas
+// has been mounted again (Analysis view and back), and starting over reset the rotation instead
+const place = (type: string, variant?: string) => () => {
+  const t = C.tool.peek();
+  if (t.kind === 'place' && t.type === type) { C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; return; }
+  activeTool.value = 'place'; editor.place(type, variant);
+};
 const tool = (t: string) => () => { activeTool.value = t; editor.setTool(t); };
 /** A dock tab was asked for: leave the Analysis view and show the dock if the user hid it (Ctrl+J). */
 const toDock = () => { showPane('dock'); if (viewMode.value === 'analysis') viewMode.value = 'schematic'; };
