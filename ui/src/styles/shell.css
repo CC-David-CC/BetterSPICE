@@ -19,6 +19,8 @@
 .mbtn { height: 26px; padding: 0 10px; border: 0; border-radius: var(--radius-surface); background: none; color: var(--muted); font-weight: 500; white-space: nowrap; }
 .mbtn:hover, .mbtn.open { color: var(--text); background: var(--raised); }
 .menu .right { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--muted); white-space: nowrap; min-width: 0; }
+/* the file name gives way first (ellipsis): at 1024 px the view switch ran off the window and Split was unreachable */
+.menu .right .docname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .viewsw { display: flex; border: 1px solid var(--rule); border-radius: var(--radius-surface); height: 26px; flex: none; }
 .viewsw button { border: 0; background: none; color: var(--muted); padding: 0 12px; font-weight: 600; font-size: 12px; white-space: nowrap; }
 .viewsw button.on { background: var(--raised); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }

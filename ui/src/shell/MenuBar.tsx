@@ -125,7 +125,7 @@ export function MenuBar() {
       <div class="right">
         <button class={'follow-ai' + (followAI.value ? ' on' : '')} aria-pressed={followAI.value} title="Follow AI: your view follows an AI agent while it works (Ctrl+Shift+F)"
           onClick={() => { followAI.value = !followAI.value; }}><i />Follow AI</button>
-        <span>{docTitle.value} · {docSaved.value ? 'saved' : 'edited'}</span>
+        <span class="docname" title={docTitle.value}>{docTitle.value} · {docSaved.value ? 'saved' : 'edited'}</span>
         <div class="viewsw" role="tablist" aria-label="View mode">
           {MODES.map(([m, l]) => (
             <button key={m} role="tab" aria-selected={viewMode.value === m} class={viewMode.value === m ? 'on' : ''} onClick={() => { viewMode.value = m; }}>{l}</button>
