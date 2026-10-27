@@ -64,10 +64,13 @@ async function nativeReport(): Promise<string | null> {
   if (!D.isDesktop()) return null;
   try {
     const { invoke } = await import('@tauri-apps/api/core');
-    return await invoke<string>('report', { json: C.serialize(), path: C.filePath.peek() ?? undefined });
+    // the editor's own drawing (custom symbols, imported parts), as the browser report embeds it, not the CLI render
+    const svg = schematicSvg();
+    return await invoke<string>('report', { json: C.serialize(), path: C.filePath.peek() ?? undefined, schematicSvg: svg || undefined });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
-    if (/not found|unknown command|not allowed/i.test(msg)) return null;
+    // only a missing command falls back: a report error that says "model file not found" is the answer
+    if (/command \S+ not found|unknown command|not allowed/i.test(msg)) return null;
     throw new Error(msg);
   }
 }
