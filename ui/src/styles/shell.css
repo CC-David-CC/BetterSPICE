@@ -139,6 +139,7 @@
 
 /* command palette */
 .pal-back { align-items: flex-start; padding-top: 14vh; }
+.keys-q { flex: 1; max-width: 320px; } .keys-q input { height: 30px; padding: 0 10px; }
 .pal { width: min(620px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--rule); border-top: 2px solid var(--accent); }
 .pal input { width: 100%; height: 48px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--rule); background: transparent; font-size: 15px; outline: none; }
 .pal ul { list-style: none; margin: 0; padding: 6px 0; max-height: 52vh; overflow: auto; }
