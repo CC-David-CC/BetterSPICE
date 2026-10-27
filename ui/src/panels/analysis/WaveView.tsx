@@ -163,14 +163,26 @@ export function WaveView(props: WaveViewProps) {
       g.strokeStyle = cRule; g.lineWidth = 1;
       g.beginPath();
       for (const t of xt) { const px = Math.round(toPx(t)) + 0.5; g.moveTo(px, top); g.lineTo(px, top + paneH); }
-      const yt = niceTicks(y0, y1, Math.max(2, Math.floor(paneH / 36)));
+      // at least 3 labelled ticks, also in a small pane (a split scope pane is often 40-60 px): finer steps until 3 fit
+      const inPane = (t: number) => { const py = toPy(t); return py > top + 4 && py < top + paneH - 4; };
+      let yt = niceTicks(y0, y1, Math.max(2, Math.floor(paneH / 36)));
+      for (let m = 3; yt.filter(inPane).length < 3 && m <= 12; m++) yt = niceTicks(y0, y1, m);
       for (const t of yt) { const py = Math.round(toPy(t)) + 0.5; g.moveTo(PAD_L, py); g.lineTo(PAD_L + plotW, py); }
       g.stroke();
       g.strokeRect(PAD_L + 0.5, top + 0.5, plotW - 1, paneH - 1);
       g.fillStyle = cMuted; g.textAlign = 'right';
       const unit = p.yLabel ?? p.series[0]?.unit ?? '';
       const yd = tickDigits(yt);
-      for (const t of yt) { const py = toPy(t); if (py > top + 5 && py < top + paneH - 5) g.fillText(eng(t, unit, yd), PAD_L - 6, py); }
+      const shownT = yt.filter(inPane);
+      if (shownT.length >= 3 || paneH < 30) for (const t of shownT) g.fillText(eng(t, unit, yd), PAD_L - 6, toPy(t));
+      else {
+        // too short for 3 round ticks: label the top, middle and bottom of the range
+        const ed = digitsFor(y0, y1, (y1 - y0) / 2);
+        g.textBaseline = 'top'; g.fillText(eng(y1, unit, ed), PAD_L - 6, top + 1);
+        g.textBaseline = 'middle'; g.fillText(eng((y0 + y1) / 2, unit, ed), PAD_L - 6, top + paneH / 2);
+        g.textBaseline = 'bottom'; g.fillText(eng(y0, unit, ed), PAD_L - 6, top + paneH - 1);
+        g.textBaseline = 'middle';
+      }
       // series
       g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
       p.series.forEach((s, si) => {
