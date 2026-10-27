@@ -1105,6 +1105,12 @@ export class Editor {
     const f = S.frame.peek();
     // names come from the document (imports, AI): never markup
     const esc = (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    if (this.pinHover && m && !this.drag) {
+      const html = '<span style="margin:0">Drag to draw a wire</span>';
+      if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
+      this.placeTip(m);
+      return;
+    }
     if (this.hoverDiag && m && !this.drag) {
       const d = this.hoverDiag;
       const html = `<b style="color:var(${d.severity === 'error' ? '--danger' : '--warn'})">${esc(d.code)}</b><span style="white-space:normal;max-width:320px;color:var(--text)">${esc(d.message)}</span>${d.fix ? `<span style="white-space:normal;max-width:320px">${esc(d.fix)}</span>` : ''}`;
@@ -1206,6 +1212,16 @@ export class Editor {
     if (bw) return bw;
     return hitExtras(geo.extras.filter(x => x.kind === 'bus' || x.kind === 'entry'), C.doc.peek(), wx, wy, tol)
       || hitExtras(geo.extras.filter(x => x.kind === 'sheet' || x.kind === 'graphic'), C.doc.peek(), wx, wy, tol);
+  }
+
+  /** pointer over a pin / wire end in the select tool (crosshair, "drag to draw a wire") */
+  pinHover = false;
+  /** The pin or wire end under screen point (sx, sy), or null: within max(8 px, 0.4 grid), not at box-level zoom. */
+  pinNear(sx: number, sy: number): Pt | null {
+    if (this.scale * G < 10) return null;
+    const p = this.snap(sx, sy);
+    const d = Math.hypot(this.ox + p[0] * G * this.scale - sx, this.oy + p[1] * G * this.scale - sy);
+    return d <= Math.max(8, 0.4 * G * this.scale) && C.topology.peek().degree.has(pkey(p[0], p[1])) ? p : null;
   }
 
   /** True when grid point p is an existing connection (pin, wire end or on a wire). */
@@ -1334,31 +1350,29 @@ export class Editor {
     }
     // Analysis view: clicks request traces (cross-probing) instead of selecting
     if (C.crossProbe.peek()) { this.crossProbeAt(sx, sy); return; }
+    const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+    // press on a pin / wire end and drag: draw a wire from it. Tested before the diagnostic markers: an unconnected
+    // pin's marker sits right on the pin, and the press used to select the diagnostic instead of starting the wire
+    const p = additive ? null : this.pinNear(sx, sy);
+    if (p) {
+      // a free wire end, or an end of a selected wire: move that end (shorten / lengthen); otherwise draw a new wire
+      const ends = C.doc.peek().wires.filter(w => (w[0] === p[0] && w[1] === p[1]) || (w[2] === p[0] && w[3] === p[1]));
+      const sel = C.selection.peek();
+      const free = ends.length === 1 && (C.topology.peek().degree.get(pkey(p[0], p[1])) || 0) <= 1;
+      const w = free ? ends[0] : ends.find(x => sel.includes(`w:${x[0]},${x[1]},${x[2]},${x[3]}`));
+      if (w) {
+        const fixed: Pt = w[0] === p[0] && w[1] === p[1] ? [w[2], w[3]] : [w[0], w[1]];
+        this.drag = { kind: 'end', sx, sy, wire: [w[0], w[1], w[2], w[3]], fixed, start: p, moved: false };
+        return;
+      }
+      this.drag = { kind: 'wire', sx, sy, start: p, moved: false };
+      return;
+    }
     // select tool: clicking a diagnostic marker highlights what it names
     if (this.hoverDiag) { const d = this.hoverDiag; C.highlight(d.parts, d.at, d.code); C.select(d.parts.filter(id => C.doc.peek().parts.some(p => p.id === id))); return; }
     // clicking a pinned note dismisses it
     const note = this.noteAt(sx, sy);
     if (note !== null) { C.removeAnnotation(note); return; }
-    const additive = e.shiftKey || e.ctrlKey || e.metaKey;
-    // press on a pin / wire end (within 6 screen px) and drag: draw a wire from it
-    if (!additive) {
-      const p = this.snap(sx, sy);
-      const d = Math.hypot(this.ox + p[0] * G * this.scale - sx, this.oy + p[1] * G * this.scale - sy);
-      if (d <= 6 && this.scale * G >= 10 && C.topology.peek().degree.has(pkey(p[0], p[1]))) {
-        // a free wire end, or an end of a selected wire: move that end (shorten / lengthen); otherwise draw a new wire
-        const ends = C.doc.peek().wires.filter(w => (w[0] === p[0] && w[1] === p[1]) || (w[2] === p[0] && w[3] === p[1]));
-        const sel = C.selection.peek();
-        const free = ends.length === 1 && (C.topology.peek().degree.get(pkey(p[0], p[1])) || 0) <= 1;
-        const w = free ? ends[0] : ends.find(x => sel.includes(`w:${x[0]},${x[1]},${x[2]},${x[3]}`));
-        if (w) {
-          const fixed: Pt = w[0] === p[0] && w[1] === p[1] ? [w[2], w[3]] : [w[0], w[1]];
-          this.drag = { kind: 'end', sx, sy, wire: [w[0], w[1], w[2], w[3]], fixed, start: p, moved: false };
-          return;
-        }
-        this.drag = { kind: 'wire', sx, sy, start: p, moved: false };
-        return;
-      }
-    }
     const hit = this.hitTest(sx, sy);
     const hp = hit ? C.doc.peek().parts.find(p => p.id === hit) : undefined;
     if (hp && hp.type === 'sw' && /^push_/.test(hp.variant || '')) {
@@ -1418,14 +1432,14 @@ export class Editor {
       else if (!this.wireVia) this.wireVia = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? 'hv' : 'vh';
     }
     const [wx, wy] = this.toWorld(sx, sy);
-    const dh = t.kind === 'select' ? this.diagHits.find(x => wx >= x.r[0] && wx <= x.r[2] && wy >= x.r[1] && wy <= x.r[3]) : undefined;
+    // over a pin the press draws a wire: its diagnostic marker neither takes the hover nor shows its card
+    this.pinHover = t.kind === 'select' && !C.crossProbe.peek() && !!this.pinNear(sx, sy);
+    const dh = t.kind === 'select' && !this.pinHover ? this.diagHits.find(x => wx >= x.r[0] && wx <= x.r[2] && wy >= x.r[1] && wy <= x.r[3]) : undefined;
     this.hoverDiag = dh ? dh.d : null;
     const h = !dh && (t.kind === 'select' || t.kind === 'probe') ? this.hitTest(sx, sy) : null;
     if (h !== this.hover) { this.hover = h; this.baseDirty = true; }
     if (t.kind === 'select') {
-      const p = this.snap(sx, sy);
-      const near = this.scale * G >= 10 && Math.hypot(this.ox + p[0] * G * this.scale - sx, this.oy + p[1] * G * this.scale - sy) <= 6 && C.topology.peek().degree.has(pkey(p[0], p[1]));
-      const cur = near ? 'crosshair' : h ? 'pointer' : 'default';
+      const cur = this.pinHover ? 'crosshair' : h ? 'pointer' : 'default';
       if (this.canvas.style.cursor !== cur) this.canvas.style.cursor = cur;
     }
     this.needDraw = true;
