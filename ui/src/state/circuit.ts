@@ -632,7 +632,7 @@ export interface DocTab { id: number; title: string; path: string | null; dirty:
 interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[] }
 const tabStates = new Map<number, TabState>();
 let tabSeq = 1;
-const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
+const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
 /** Open documents (tab strip). The active one is `activeDoc`. */
 export const docs = signal<DocTab[]>([{ id: 0, title: titleOf(null, root.peek()), path: null, dirty: false }]);
 export const activeDoc = signal(0);
