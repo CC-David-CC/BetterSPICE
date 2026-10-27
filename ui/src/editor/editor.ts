@@ -1529,11 +1529,14 @@ export class Editor {
         if (!part || !key) break;
         const cur = part.p?.[key] ?? CATALOG[part.type]?.params[key];
         const [lx, ly] = [lb.x * this.scale + this.ox, (lb.y + lb.h) * this.scale + this.oy];
+        // the short form ("4.7k") only when it is the exact value: Enter on 4.753k must not round it to 4.75k
+        const short = typeof cur === 'number' ? engv(cur, '').replace(TS, '') : '';
+        const shown = typeof cur === 'number' ? (parseEng(short) === cur ? short : String(Number(cur.toPrecision(12)))) : String(cur ?? '');
         inlineEdit(this.host, lx - 8, ly - 4, {
-          label: `${part.id} ${PARAM_NAME[key] ?? key}`, value: typeof cur === 'number' ? engv(cur, '').replace(TS, '') : String(cur ?? ''), kind: 'value',
+          label: `${part.id} ${PARAM_NAME[key] ?? key}`, value: shown, kind: 'value',
           hint: 'For example 4.7k, 10u or 2.2e-3 · Enter to apply',
           validate: txt => (txt && isFinite(parseEng(txt)) ? null : `"${txt}" is not a number. Type a value such as 4.7k, 10u or 2.2e-3.`),
-          onCommit: txt => S.setParam(part.id, key, parseEng(txt)),
+          onCommit: txt => { if (txt !== shown && parseEng(txt) !== cur) S.setParam(part.id, key, parseEng(txt)); },
         });
         return;
       }
