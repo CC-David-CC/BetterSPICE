@@ -1317,6 +1317,8 @@ export class Editor {
     if (e.button !== 0) return;
     const t = C.tool.peek();
     if (t.kind === 'place') {
+      // a double-click drops one part, not two
+      if (e.detail > 1) return;
       const at = this.snap(sx, sy);
       const before = new Set(C.doc.peek().parts.map(p => p.id));
       C.applyOps({ op: 'add', part: { type: t.type, variant: t.variant, p: { ...(t.params || {}) }, ...(t.extra || {}), at, rot: t.rot, mirror: t.mirror } }); // the add op merges the catalog and variant defaults
@@ -1555,6 +1557,8 @@ export class Editor {
   onDbl(_e: MouseEvent, [sx, sy]: [number, number]) {
     const t = C.tool.peek();
     if (t.kind === 'wire') { this.wireStart = null; this.markDirty(); return; }
+    // placing: the double-click only dropped a part (it must not open the model dialog of the new part)
+    if (t.kind === 'place') return;
     // double-click a part's value label: edit its main value in place ("4k7", "10u", ...)
     {
       const [wx, wy] = this.toWorld(sx, sy);
