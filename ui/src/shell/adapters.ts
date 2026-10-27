@@ -198,8 +198,10 @@ export const editor = {
   zoomIn() { C.zoomIn(); },
   zoomOut() { C.zoomOut(); },
   zoomFit() { C.viewFit(); },
-  rotate() { C.rotateSelection(); },
-  mirror() { C.mirrorSelection(); },
+  // while placing, Ctrl+R / Ctrl+E (and the toolbar buttons) turn the part being placed, as the editor's own keys do:
+  // the part just dropped is selected, and the shell's handler used to rotate that one instead of the ghost
+  rotate() { const t = C.tool.peek(); if (t.kind === 'place') C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; else C.rotateSelection(); },
+  mirror() { const t = C.tool.peek(); if (t.kind === 'place') C.tool.value = { ...t, mirror: !t.mirror }; else C.mirrorSelection(); },
   deleteSelection() { C.deleteSelection(); },
   cut() { C.cutSelection(); },
   copy() { return C.copySelection(); },
