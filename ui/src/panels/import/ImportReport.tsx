@@ -1,6 +1,18 @@
 // Import report: summary, matched / unmatched parts with pin maps, warnings from the importer.
 import { closeDialog } from '@/state/ui';
 import { importReport } from './importer';
+import * as C from '@/state/circuit';
+import { openModelDialog } from '@/editor/menu';
+
+/** Parts a report row names (its ref, or a warning's parts) that exist in the open sheet. */
+function rowParts(x: unknown): string[] {
+  if (!x || typeof x !== 'object') return [];
+  const o = x as Record<string, unknown>, ids = [o.ref, o.id, o.designator, ...(Array.isArray(o.parts) ? o.parts : [])].filter((v): v is string => typeof v === 'string');
+  const have = new Set(C.doc.peek().parts.map(p => p.id));
+  return [...new Set(ids)].filter(id => have.has(id));
+}
+/** Select and show the parts of a row on the canvas (the report closes so they can be seen). */
+function showParts(ids: string[]) { C.select(ids); C.viewFocus(ids); closeDialog(); }
 
 /** Human labels for the importer's report keys (crates/bs-import/src/report.rs); others are split from camelCase. */
 const LABEL: Record<string, string> = {
@@ -59,7 +71,16 @@ export function ImportReport() {
             const list = Array.isArray(v) ? v : Object.entries(v as object).map(([a, b]) => ({ ref: a, value: b }));
             return (
               <div key={k} class="fgrp"><h4>{human(k)} · {list.length}</h4>
-                {list.map((x, i) => <div key={i} class={'imp-row' + (k === 'unmatched' || k === 'warnings' ? ' warn' : '')}>{rowText(x)}</div>)}
+                {list.map((x, i) => {
+                  // rows that name a part: click shows it; an unrecognised part offers its model picker
+                  const ids = rowParts(x);
+                  return <div key={i} class={'imp-row' + (k === 'unmatched' || k === 'warnings' ? ' warn' : '') + (ids.length ? ' act' : '')} role={ids.length ? 'button' : undefined} tabIndex={ids.length ? 0 : undefined}
+                    title={ids.length ? `Show ${ids.join(', ')} on the schematic` : undefined}
+                    onClick={ids.length ? () => showParts(ids) : undefined} onKeyDown={ids.length ? e => { if (e.key === 'Enter') showParts(ids); } : undefined}>
+                    {rowText(x)}
+                    {k === 'unmatched' && ids.length === 1 && <button class="btn2 sm imp-assign" onClick={e => { e.stopPropagation(); closeDialog(); C.select(ids); openModelDialog(ids[0], 'library'); }}>Assign model…</button>}
+                  </div>;
+                })}
               </div>
             );
           })}

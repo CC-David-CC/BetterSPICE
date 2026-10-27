@@ -463,6 +463,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .imp-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; margin-bottom: 12px; border-bottom: 1px solid var(--rule); }
 .imp-stats .stat + .stat { padding-left: 0; border-left: 0; }
 .imp-row.warn { color: var(--warn); }
+.imp-row.act { cursor: pointer; }
+.imp-row.act:hover, .imp-row.act:focus-visible { background: var(--raised); outline: none; }
+.imp-row .imp-assign { margin-left: 8px; }
 
 /* scope: right-click menu, stats overlay, mode flags */
 .scope-live { position: relative; width: 100%; height: 100%; min-height: 0; }

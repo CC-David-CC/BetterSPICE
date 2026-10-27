@@ -1,7 +1,8 @@
 // File -> Import (KiCad / EasyEDA Pro). Calls importFile from '@/import' (AG8) when that module exists.
 // Expected shape (tolerant): importFile(file: File) -> { doc | bsc, name?, report?: { matched?: [], unmatched?: [], pinMaps?: [], warnings?: [] } }
 import { signal } from '@preact/signals';
-import { openDialog, showToast, logActivity } from '@/state/ui';
+import { openDialog, showToast, logActivity, toasts, dismissToast } from '@/state/ui';
+import { register } from '@/shell/commands';
 import { openDoc } from '@/shell/adapters';
 import { pickFile } from '@/shell/files';
 import * as C from '@/state/circuit';
@@ -11,6 +12,14 @@ const IMPORT_ACCEPT = '.kicad_sch,.kicad_pro,.epro,.epro2,.eprj,.zip';
 
 const mod = import.meta.glob('../../import/index.ts');
 export const importReport = signal<{ file: string; report: Record<string, unknown> } | null>(null);
+/** The import report of each tab opened by an import this session (File → Import report… shows it again). */
+const reports = new Map<number, { file: string; report: Record<string, unknown> }>();
+/** File name of the import in progress (a big board takes seconds): a second import waits for it. */
+export const importing = signal<string | null>(null);
+register('file.importReport', 'Import report…', undefined, () => {
+  const r = reports.get(C.activeDoc.peek());
+  if (r) { importReport.value = r; openDialog('import'); }
+}, 'File/Import report', { group: 2, enabled: () => reports.has(C.activeDoc.peek()), disabledHint: 'This circuit was not imported in this session.' });
 export function importAvailable() { return Object.keys(mod).length > 0; }
 
 /** Device types that drive a circuit (a board with none runs live at 0 V everywhere). */
@@ -36,17 +45,25 @@ export async function runImport() {
   if (path === null) return;
   const f = path ? { name: path.split(/[\\/]/).pop()!, bytes: [], path } : await pickFile(IMPORT_ACCEPT);
   if (!f) return;
+  if (importing.peek()) { showToast(`Still importing ${importing.peek()}…`); return; }
+  // busy notice while the importer runs (a big board takes seconds), gone when it is done
+  showToast(`Importing ${f.name}…`, 120000, { kind: 'info' });
+  const busy = toasts.peek()[toasts.peek().length - 1]?.id;
+  importing.value = f.name;
   try {
     if (typeof m.importFile !== 'function') throw new Error('@/import has no importFile export');
     const r = await m.importFile(f);
+    if (busy !== undefined) dismissToast(busy);
     const d = r?.doc ?? r?.bsc ?? r;
     // no path: the circuit is not on disk yet (Save asks where; the tab is named after the document)
     if (!openDoc(d, undefined, { newTab: true })) throw new Error('the converted circuit did not open; see Diagnostics');
     importReport.value = { file: f.name, report: r?.report ?? {} };
+    reports.set(C.activeDoc.peek(), importReport.value);
     noSourceHint(d);
     logActivity('user', `Imported ${f.name}`);
     openDialog('import');
   } catch (e) {
+    if (busy !== undefined) dismissToast(busy);
     showToast(`Import of ${f.name} failed: ${e instanceof Error ? e.message : String(e)}`);
-  }
+  } finally { importing.value = null; }
 }
