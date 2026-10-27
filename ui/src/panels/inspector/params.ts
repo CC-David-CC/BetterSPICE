@@ -38,7 +38,7 @@ export const PARAMS: Record<string, ParamDef[]> = {
   vcvs: [P('gain', 'Gain', 'V/V', 1, { main: true, min: -1e3, max: 1e3 })],
   vccs: [P('gm', 'Transconductance', 'S', 1e-3, { main: true })],
   battery: [P('v', 'Voltage', 'V', 3.7, { main: true, min: 0.5, max: 60 }), P('r', 'Internal resistance', 'Ω', 0.05), P('capacity_ah', 'Capacity', 'Ah', 2)],
-  diode: [P('is', 'Saturation current', 'A', 1e-14), P('n', 'Emission coefficient', '', 1), P('rs', 'Series resistance', 'Ω', 0), P('bv', 'Breakdown voltage', 'V', Infinity), P('cj0', 'Junction capacitance', 'F', 0)],
+  diode: [P('is', 'Saturation current', 'A', 1e-14), P('n', 'Emission coefficient', '', 1), P('rs', 'Series resistance', 'Ω', 0), P('bv', 'Breakdown voltage', 'V', Infinity), P('cj0', 'Junction capacitance', 'F', 0), P('ibv', 'Current at breakdown', 'A', 1e-3)],
   led: [P('is', 'Saturation current', 'A', 1e-18), P('n', 'Emission coefficient', '', 1.9), P('rs', 'Series resistance', 'Ω', 2), { key: 'color', label: 'Colour', def: 'red', options: ['red', 'green', 'blue', 'yellow', 'white'] }],
   npn: [P('bf', 'Forward beta', '', 100, { main: true, min: 10, max: 1000 }), P('is', 'Saturation current', 'A', 1e-14), P('vaf', 'Early voltage', 'V', Infinity), P('cje', 'B-E capacitance', 'F', 0), P('cjc', 'B-C capacitance', 'F', 0)],
   nmos: [P('vto', 'Threshold', 'V', 2, { main: true, min: -10, max: 10 }), P('kp', 'Transconductance', 'A/V²', 0.1), P('lambda', 'Channel-length modulation', '1/V', 0.01), P('cgs', 'Cgs', 'F', 0), P('cgd', 'Cgd', 'F', 0)],
