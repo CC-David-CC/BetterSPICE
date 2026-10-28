@@ -66,14 +66,41 @@ export function fftMag(x: ArrayLike<number>, dt: number, windowName: string, poi
   return { t: f, xUnit: 'Hz', xLog: true, series: [{ name: 'Magnitude', unit: 'dBV', values: mag }] };
 }
 
+/** Most points the spectrum of a transient transforms. */
+export const FFT_CAP = 1 << 20;
+
 /** Spectrum of a waveform sampled at times `t` (any spacing: the engines' transients take adaptive steps, from below a
  *  nanosecond at an edge to the maximum step elsewhere): resampled onto a uniform grid in time first, so a 1 kHz sine
- *  peaks at 1 kHz however unevenly it was sampled. */
+ *  peaks at 1 kHz however unevenly it was sampled. `points` is a minimum: the grid has at least one point per sample
+ *  (up to FFT_CAP), since a coarser grid folds what lies between its Nyquist frequency and the data's down as false
+ *  peaks (a 400 kHz tone sampled every 1 us read 255 kHz on 65,536 points over 100 ms). Past FFT_CAP each point is the
+ *  average of the waveform over its interval. */
 export function fftOf(t: ArrayLike<number>, v: ArrayLike<number>, windowName: string, points: number): Waves {
-  let n = 1; while (n < points) n <<= 1;
   const m = t.length, t0 = Number(t[0]), t1 = Number(t[m - 1]);
+  let n = 1; while (n < Math.min(FFT_CAP, Math.max(points, m))) n <<= 1;
   const dt = (t1 - t0) / (n - 1);
   const u = new Float64Array(n);
+  const val = (k: number) => { const x = Number(v[k]); return isFinite(x) ? x : 0; };
+  if (m > n) {
+    // box average of the piecewise-linear waveform over [tk - dt/2, tk + dt/2], from its running integral
+    const area = new Float64Array(m);
+    for (let k = 1; k < m; k++) area[k] = area[k - 1] + (Number(t[k]) - Number(t[k - 1])) * (val(k) + val(k - 1)) / 2;
+    let j = 0;
+    const integral = (x: number) => {
+      while (j < m - 2 && Number(t[j + 1]) < x) j++;
+      const a = Number(t[j]), b = Number(t[j + 1]), f = b > a ? Math.max(0, Math.min(1, (x - a) / (b - a))) : 0;
+      const vx = val(j) + (val(j + 1) - val(j)) * f;
+      return area[j] + (x - a) * (val(j) + vx) / 2;
+    };
+    let lo = integral(t0);
+    for (let k = 0; k < n; k++) {
+      const a = Math.max(t0, t0 + (k - 0.5) * dt), b = Math.min(t1, t0 + (k + 0.5) * dt);
+      const hi = integral(b);
+      u[k] = b > a ? (hi - lo) / (b - a) : val(j);
+      lo = hi;
+    }
+    return fftMag(u, dt, windowName, n);
+  }
   let j = 0;
   for (let k = 0; k < n; k++) {
     const tk = t0 + k * dt;
