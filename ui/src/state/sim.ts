@@ -615,7 +615,9 @@ function resumeEngine(r: BscDoc, key: number, st: TabLive) {
   digital.value = st.digital;
   resumeStash = st;
   raw.t = st.t; rawValid = false;
-  batch(() => { time.value = st.t; frame.value = null; frameSlow.value = null; running.value = st.running; });
+  // its diagnostics and run state at once, not on the reply: a tab left again before the reply was parked with the
+  // previous tab's (a blown fuse's warning then showed in a circuit without a fuse)
+  batch(() => { time.value = st.t; frame.value = null; frameSlow.value = null; running.value = st.running; [loadDiags.value, engineDiags.value, runDiags.value] = st.diags; halted.value = st.halted; });
   void request({ t: 'resume', id: ++reqId, v, key, doc: d, sampler: buildSampler(d) }, 'resume');
   sendRun();
 }
@@ -636,8 +638,8 @@ onChange(e => {
     if (st && st.root === d) { resumeEngine(d, tab, st); return; }
     if (st) send({ t: 'drop', key: tab });
     batch(() => { if (d.sim.speed) setSpeed(d.sim.speed); });
-    // a newly opened circuit runs, whatever the previous one was doing
-    running.value = true;
+    // a newly opened circuit runs, whatever the previous one was doing; the previous one's diagnostics are not its own
+    batch(() => { running.value = true; loadDiags.value = []; engineDiags.value = []; runDiags.value = []; halted.value = false; });
     void loadEngine(d);
     return;
   }
