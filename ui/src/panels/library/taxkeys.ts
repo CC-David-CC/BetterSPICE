@@ -3,8 +3,7 @@
 // and the part type exists in the editor catalog. docs/HOTKEYS.md and its conflict check pick them up.
 import { CATALOG, EDITOR_KEYS } from '@/editor';
 import { allCommands, registerAll, type Command } from '@/shell/commands';
-import { editor } from '@/shell/adapters';
-import { activeTool } from '@/state/ui';
+import { placeOrTurn } from './place';
 import { families, loadTaxonomy, partInfo } from './taxonomy';
 
 const norm = (k: string) => {
@@ -25,7 +24,7 @@ export async function registerTaxonomyHotkeys() {
     if (taken.has(key) || editorKeys.has(key) || (m && editorKeys.has(m[1])) || !CATALOG[p.type]) continue;
     taken.add(key);
     cmds.push({ id: `place.tax.${s.id}`, label: s.label, hotkey: key, menuPath: 'Place/' + s.label, group: 5,
-      run: () => { activeTool.value = 'place'; editor.place(p.type, p.variant); } });
+      run: () => placeOrTurn(p.type, p.variant) });
   }
   if (cmds.length) registerAll(cmds);
 }

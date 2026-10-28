@@ -1,5 +1,5 @@
 // Library entries offered in the command palette: symbols, models and examples.
-import { editor } from '@/shell/adapters';
+import { placeOrTurn } from './place';
 import { CATEGORIES } from './categories';
 import { filterModels, ensureAll, loadCatalog } from './catalog';
 import { examples, openExample } from '@/panels/examples/data';
@@ -13,7 +13,7 @@ export function searchPaletteExtras(q: string): PaletteItem[] {
   const out: PaletteItem[] = [];
   for (const c of CATEGORIES) for (const v of c.variants) {
     if (`${v.label} ${c.label}`.toLowerCase().includes(ql) || ql.split(/\s+/).every(t => `${v.label} ${c.label}`.toLowerCase().includes(t)))
-      out.push({ id: `sym:${c.id}:${v.label}`, label: `Place ${v.label}`, path: c.label, run: () => editor.place(v.type, v.variant) });
+      out.push({ id: `sym:${c.id}:${v.label}`, label: `Place ${v.label}`, path: c.label, run: () => placeOrTurn(v.type, v.variant) });
   }
   // search the whole catalog, not just the kinds the library happened to open (results fill in as shards arrive)
   void loadCatalog().then(() => ensureAll());
