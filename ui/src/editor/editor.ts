@@ -14,6 +14,7 @@ import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type 
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
 import { defaultVariant } from './symbols/catalog';
+import { diagTag } from './diagtag';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signals';
@@ -983,7 +984,7 @@ export class Editor {
         u = u ? [Math.min(u[0], r[0]), Math.min(u[1], r[1]), Math.max(u[2], r[2]), Math.max(u[3], r[3])] : [r[0], r[1], r[2], r[3]];
       }
       if (!u && dg.at.length) { const p = dg.at[0]; u = [p[0] * G - 6, p[1] * G - 6, p[0] * G + 6, p[1] * G + 6]; }
-      if (u) tag(u, dg.code, col, dg); // one code tag per diagnostic, placed clear of symbols and labels
+      if (u) tag(u, diagTag(dg), col, dg); // one tag per diagnostic, in words, placed clear of symbols and labels
     }
     const hl = C.highlights.peek();
     if (hl) {
@@ -1610,7 +1611,9 @@ export class Editor {
     const n = topo.netOf.get(pkey(p[0], p[1]));
     const prefix = pathPrefix(C.sheetPath.peek());
     const nm = n !== undefined ? topo.netNames.get(n) : undefined;
-    if (nm) return (d.power || []).some(x => x.net === nm) || (d.globals || []).some(x => x.name === nm) ? nm : prefix + nm;
+    // global names stay bare: power flags, global labels and isolated ground domains (the engines name a domain's net
+    // after the domain in every sheet; "S1/ISO1" found no trace)
+    if (nm) return (d.power || []).some(x => x.net === nm) || (d.globals || []).some(x => x.name === nm) || d.parts.some(p => p.type === 'gnd' && gndDomain(p.p) === nm) ? nm : prefix + nm;
     if (n === 0 && topo.hasGround) return '0';
     // unnamed net: its lexicographically smallest grid point (x, then y) in this sheet (same rule as the Rust netlister)
     let bx = p[0], by = p[1];
