@@ -52,11 +52,14 @@ function quickFixes(d: Diag): { label: string; title: string; run: () => void }[
   return [];
 }
 
+/** A diagnostic told apart from the others: the picked row stays on it when the list changes (an index moved to another). */
+const dkey = (d: Diag) => `${d.code}|${d.message}|${d.parts.join(',')}`;
+
 export function Diagnostics() {
-  const [sel, setSel] = useState(-1);
+  const [sel, setSel] = useState<string | null>(null);
   const list = diags.value;
   if (!list.length) return <div class="empty pad">No problems. The circuit passed every pre-solve check.</div>;
-  const pick = (d: Diag, i: number) => { setSel(i); editor.highlight(d.parts, d.at); // ids of another sheet or an older document may not exist here: select only what does
+  const pick = (d: Diag) => { setSel(dkey(d)); editor.highlight(d.parts, d.at); // ids of another sheet or an older document may not exist here: select only what does
     const here = d.parts.filter(id => doc.value.parts.some(p => p.id === id));
     if (here.length) { selection.value = [here[0]]; editor.focus(here); } };
   return (
@@ -65,8 +68,8 @@ export function Diagnostics() {
         const fixes = quickFixes(d);
         return (
           // a row holds buttons now (quick fixes), so it is no button itself; Tab and Enter still reach it
-          <div key={i} role="listitem" tabIndex={0} class={'diag-row' + (i === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d, i)}
-            onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(d, i); } }}>
+          <div key={dkey(d) + '#' + i} role="listitem" tabIndex={0} class={'diag-row' + (dkey(d) === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d)}
+            onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(d); } }}>
             <span class="sev" aria-label={d.severity} />
             <code class="dcode">{d.code}</code>
             <span class="dmsg">{prettyNetText(d.message, root.value)}{d.time != null && <em> at t = {eng(d.time, 's')}</em>}</span>
