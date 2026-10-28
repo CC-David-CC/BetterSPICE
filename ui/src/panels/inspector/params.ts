@@ -59,7 +59,7 @@ export const PARAMS: Record<string, ParamDef[]> = {
 };
 // a ground's name makes it the main ground (empty, GND, 0) or an isolated ground domain (rule 3a of SYMBOLS.md)
 PARAMS.gnd = [
-  { key: 'net', label: 'Ground name', def: '', text: true, note: 'Empty = main ground (0 V). Any other name (ISO1, PGND2) is an isolated ground: symbols with the same name are one net, tied to the main ground only through the isolation below, which is the same for every symbol of the domain.' },
+  { key: 'net', label: 'Ground name', def: '', text: true, note: 'Empty = main ground (0 V). Any other name (ISO1, PGND2) is an isolated ground: symbols with the same name are one net, tied to the main ground only through the domain’s isolation resistance and capacitance (one setting for every symbol of the domain).' },
   P('r_iso', 'Isolation resistance', 'Ω', 1e9),
   P('c_iso', 'Isolation capacitance', 'F', 1e-11),
 ];

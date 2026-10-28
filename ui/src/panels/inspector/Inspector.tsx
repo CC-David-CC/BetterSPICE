@@ -164,7 +164,8 @@ export function Inspector() {
       </div>
       {group ? <div class="insp-note multi">Editing {group.map(p => p.id).join(', ')} together; a value set here goes to all of them.</div>
         : selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
-      {!group && <Readouts id={part.id} />}
+      {/* the main ground is 0 V by definition: no readouts and nothing to add to a scope */}
+      {!group && !(part.type === 'gnd' && !dom) && <Readouts id={part.id} />}
       {part.type === 'pot' && <PotSplit part={part} />}
       {isCtrl && (
         <div class="insp-tabs" role="tablist">
@@ -199,7 +200,7 @@ export function Inspector() {
         </div>
       )}
       <div class="insp-actions">
-        {!bare && !group && <button class="insp-btn" onClick={() => addToScope(part.id, editor.addProbe(part.id))}>Add to scope</button>}
+        {!bare && !group && !(part.type === 'gnd' && !dom) && <button class="insp-btn" onClick={() => addToScope(part.id, editor.addProbe(part.id))}>Add to scope</button>}
         <button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button>
       </div>
     </div>
