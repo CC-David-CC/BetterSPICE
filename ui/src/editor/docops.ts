@@ -406,11 +406,13 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     ? { ...g, at: fx(g.at), ...(g.to ? { to: fx(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(fx) } : {}) } : g)) : undefined;
   const buses = doc.buses ? doc.buses.map(w => { if (!sel.has(busId(w))) return w; const a = f([w[0], w[1]]), b = f([w[2], w[3]]); return [a[0], a[1], b[0], b[1]] as BscWire; }) : undefined;
   const busEntries = doc.busEntries ? doc.busEntries.map(e => (sel.has(busEntryId(e)) ? { ...e, at: f(e.at), to: f(e.to) } : e)) : undefined;
+  /** pins of selected sheets: original point key -> new point */
+  const sheetPins = new Map<string, Pt>();
   const sheets = doc.sheets ? doc.sheets.map(sh => {
     if (!sel.has(sheetId(sh))) return sh;
     // sheets translate only (rotate / mirror keep the box upright): use the move of the top-left corner
     const n = f(sh.at), dx = n[0] - sh.at[0], dy = n[1] - sh.at[1];
-    for (const sp of sh.pins) { const p = sheetPinAt(sh, sp); moved.set(pkey(p[0], p[1]), [p[0] + dx, p[1] + dy]); }
+    for (const sp of sh.pins) { const p = sheetPinAt(sh, sp), q: Pt = [p[0] + dx, p[1] + dy]; moved.set(pkey(p[0], p[1]), q); sheetPins.set(pkey(p[0], p[1]), q); }
     return { ...sh, at: [sh.at[0] + dx, sh.at[1] + dy] as Pt };
   }) : undefined;
   // Wires with one moved end are re-routed from their fixed end to the moved end (rubber band); so are the unselected
@@ -422,7 +424,13 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   const wireNets: number[] = [];
   const bends: { fixed: Pt; mov: Pt; hv: boolean; net: number }[] = [];
   doc.wires.forEach((w, i) => {
-    if (selWires.has(i)) { const a = f([w[0], w[1]]), b = f([w[2], w[3]]); wires.push([a[0], a[1], b[0], b[1]]); wireNets.push(topo.wireNet[i]); return; }
+    if (selWires.has(i)) {
+      // an end on a pin of a selected sheet follows that pin (sheets only translate; a turned wire end left the pin open)
+      const sa = sheetPins.get(pkey(w[0], w[1])), sb = sheetPins.get(pkey(w[2], w[3]));
+      const a = sa || f([w[0], w[1]]), b = sb || f([w[2], w[3]]);
+      if ((sa || sb) && a[0] !== b[0] && a[1] !== b[1]) { bends.push({ fixed: sa ? a : b, mov: sa ? b : a, hv: w[1] === w[3], net: topo.wireNet[i] }); return; }
+      wires.push([a[0], a[1], b[0], b[1]]); wireNets.push(topo.wireNet[i]); return;
+    }
     const ma = moved.get(pkey(w[0], w[1])), mb = moved.get(pkey(w[2], w[3]));
     if (!ma && !mb) { wires.push(w); wireNets.push(topo.wireNet[i]); return; }
     const a: Pt = ma || [w[0], w[1]], b: Pt = mb || [w[2], w[3]];
