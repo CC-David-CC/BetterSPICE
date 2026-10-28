@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, cloneOps, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, cloneOps, freeOffset, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
@@ -519,15 +519,22 @@ export function cutSelection(author: Author = 'user') { if (copySelection()) del
 /** Paste the clipboard with its top-left corner at `at` (grid), or offset by 2 from the original. */
 export function paste(at?: Pt, author: Author = 'user'): string[] {
   if (!clip) return [];
-  const dx = at ? at[0] - clip.origin[0] : 2, dy = at ? at[1] - clip.origin[1] : 2;
+  // the copy goes where it touches nothing (at the mouse, or nudged from there): one landing on a wire was joined to it
+  const [dx, dy] = freeOffset(doc.peek(), clip, at ? copyTries(at[0] - clip.origin[0], at[1] - clip.origin[1], 1) : copyTries(0, 0, 2));
   const { ops, ids } = cloneOps(doc.peek(), clip, dx, dy);
   if (applyOps(ops, author, { summary: `Pasted ${clip.parts.map(p => p.id).join(', ') || 'wires'}` })) {
     selection.value = liveIds(doc.peek(), ids);
-    if (!at) clip = { ...clip, origin: [clip.origin[0] + 2, clip.origin[1] + 2] };
+    if (!at) clip = { ...clip, origin: [clip.origin[0] + dx, clip.origin[1] + dy] };
   }
   return ids;
 }
 export function hasClipboard() { return !!clip; }
+/** Offsets a copy tries (freeOffset): (x0, y0) itself when `step` is 1 (paste at the mouse), then down-right in steps. */
+function copyTries(x0: number, y0: number, step: number): Pt[] {
+  const out: Pt[] = step === 1 ? [[x0, y0]] : [];
+  for (let k = 1; k <= 10; k++) out.push([x0 + k * step, y0 + k * step]);
+  return out;
+}
 /** Paste from the system clipboard: an editor copy ({ bscClip: 1, ... }) or a whole .bsc document (its parts are added). */
 export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise<string[]> {
   let text = '';
@@ -545,7 +552,8 @@ export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise
 export function duplicateSelection(author: Author = 'user'): string[] {
   const c = gather(selection.peek());
   if (!c) return [];
-  const { ops, ids } = cloneOps(doc.peek(), c, 2, 2);
+  const [dx, dy] = freeOffset(doc.peek(), c, copyTries(0, 0, 2));
+  const { ops, ids } = cloneOps(doc.peek(), c, dx, dy);
   if (applyOps(ops, author, { summary: `Duplicated ${c.parts.map(p => p.id).join(', ') || 'wires'}` })) selection.value = liveIds(doc.peek(), ids);
   return ids;
 }

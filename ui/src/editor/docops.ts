@@ -924,6 +924,40 @@ export function describeIds(ids: string[]): string {
 
 /** Ops that recreate the selected elements shifted by (dx, dy) with fresh ids. */
 export interface ClipSrc { parts: BscPart[]; wires: BscWire[]; labels: BscLabel[]; power?: BscPower[]; globals?: BscGlobal[]; graphics?: BscGraphic[]; ports?: BscPort[]; buses?: BscWire[]; busEntries?: { at: Pt; to: Pt }[]; sheets?: BscSheet[]; probes?: BscProbe[] }
+/** The first offset of `tries` at which a copy of `src` touches nothing in `doc` (no copied pin, wire end, label or flag
+ *  on a connection point or inside a wire, no copied wire over a connection point), else one past the right edge of
+ *  the copy. A duplicate that landed on a wire was joined to it (both pins on the wire's net) and dragged wires along
+ *  when it was moved away. */
+export function freeOffset(doc: BscDoc, src: ClipSrc, tries: Pt[]): Pt {
+  const occ = topologyOf(doc).degree;
+  const occX = new Map<number, number[]>(), occY = new Map<number, number[]>();
+  for (const k of occ.keys()) { const [x, y] = k.split(',').map(Number); let a = occX.get(x); if (!a) occX.set(x, a = []); a.push(y); let b = occY.get(y); if (!b) occY.set(y, b = []); b.push(x); }
+  const wX = new Map<number, BscWire[]>(), wY = new Map<number, BscWire[]>();
+  for (const w of doc.wires) {
+    if (w[0] === w[2]) { let a = wX.get(w[0]); if (!a) wX.set(w[0], a = []); a.push(w); }
+    else if (w[1] === w[3]) { let a = wY.get(w[1]); if (!a) wY.set(w[1], a = []); a.push(w); }
+  }
+  const pts: Pt[] = [...src.parts.flatMap(p => p.pins), ...src.wires.flatMap(w => [[w[0], w[1]], [w[2], w[3]]] as Pt[]), ...src.labels.map(l => l.at),
+    ...[...(src.power || []), ...(src.globals || []), ...(src.ports || [])].map(o => o.at), ...(src.sheets || []).flatMap(sh => (sh.pins || []).map(sp => sheetPinAt(sh, sp)))];
+  const between = (v: number, a: number, b: number) => v > Math.min(a, b) && v < Math.max(a, b);
+  const clash = (dx: number, dy: number) => {
+    for (const q of pts) {
+      const x = q[0] + dx, y = q[1] + dy;
+      if (occ.has(pkey(x, y))) return true;
+      if ((wX.get(x) || []).some(w => between(y, w[1], w[3])) || (wY.get(y) || []).some(w => between(x, w[0], w[2]))) return true;
+    }
+    for (const w of src.wires) {
+      const x1 = w[0] + dx, y1 = w[1] + dy, x2 = w[2] + dx, y2 = w[3] + dy;
+      if (x1 === x2 && (occX.get(x1) || []).some(y => between(y, y1, y2))) return true;
+      if (y1 === y2 && (occY.get(y1) || []).some(x => between(x, x1, x2))) return true;
+    }
+    return false;
+  };
+  for (const t of tries) if (!clash(t[0], t[1])) return t;
+  const xs = pts.map(q => q[0]), last = tries[tries.length - 1] || [0, 0];
+  return [last[0] + Math.max(...xs, 0) - Math.min(...xs, 0) + 4, last[1]];
+}
+
 export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { ops: Op[]; ids: string[] } {
   const taken = new Set(doc.parts.map(p => p.id));
   const ops: Op[] = [], ids: string[] = [];
