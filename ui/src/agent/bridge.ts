@@ -676,13 +676,20 @@ function startRelay() {
   })();
   let delay = 3000;
   let ws: WebSocket | null = null;
+  // B7: every failed attempt makes the browser log "WebSocket connection … failed" (16 times in a session without
+  // `bspice serve`). After 3 misses in a row the relay stops trying on a timer and tries again when the window gets
+  // focus (at most every 30 s), saying so once.
+  let misses = 0, lastTry = 0, sleeping = false;
+  const wake = () => { if (sleeping && !ws && Date.now() - lastTry > 30000) { sleeping = false; connect(); } };
+  window.addEventListener('focus', wake);
   const connect = () => {
+    lastTry = Date.now();
     // the relay accepts the dev server's own origin (localhost:5173); any other page needs the token
     let token: string | null = null;
     try { token = localStorage.getItem('bspice.agentToken'); } catch { /* storage blocked */ }
     try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui${token ? `?token=${encodeURIComponent(token)}` : ''}`); } catch (e) { console.warn(`agent relay: cannot connect to ws://127.0.0.1:${port}/ui: ${e}`); return; }
     ws.onopen = () => {
-      delay = 3000;
+      delay = 3000; misses = 0;
       bridgeState.value = { ...bridgeState.peek(), transport: 'relay', connected: true };
       emitFn('bridge.ready', { title: document.title });
     };
@@ -694,9 +701,15 @@ function startRelay() {
         ws?.send(JSON.stringify({ jsonrpc: '2.0', id: msg.id, ...(r.error ? { error: r.error } : { result: r.result ?? null }) }));
       }
     };
-    ws.onclose = () => {
+    ws.onclose = ev => {
       bridgeState.value = { ...bridgeState.peek(), connected: false };
       ws = null;
+      // a relay that was there and went away is retried as before (backing off); one that never answered sleeps
+      if (!ev.wasClean && ++misses >= 3) {
+        if (misses === 3) console.info(`agent relay: no \`bspice serve\` answers on ws://127.0.0.1:${port}/ui; trying again when this window gets focus`);
+        sleeping = true;
+        return;
+      }
       setTimeout(connect, delay);
       delay = Math.min(delay * 2, 60000); // relay not running: back off quietly
     };
