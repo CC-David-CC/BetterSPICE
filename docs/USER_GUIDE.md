@@ -57,8 +57,11 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
 - **Isolated grounds**: *Isolated ground* in the library (Sources) places a ground with a name (ISO1). Symbols with
   the same name are one ground domain, tied to the main ground only through its isolation (1 GΩ ∥ 10 pF, set in the
   inspector). Rename it in the inspector's **Ground name** to start another domain; clear the name to make it the main
-  ground. A wire or label that joins a domain to the main ground is warning `W_ISO_TIED`, with **Show the tie** and
-  **Make it the main ground** in Diagnostics.
+  ground. While placing a ground, **Tab** steps main ground → each isolated domain → a new one (ISO2, …); a ground's
+  right-click menu starts a new domain or renames one everywhere. The probe tool reads a net on an isolated side
+  against that side's own ground ("V OUT (ISO2)"); **Shift+click** reads it against the main ground. A wire or label
+  that joins a domain to the main ground is warning `W_ISO_TIED`, with **Show the tie** and **Make it the main ground**
+  in Diagnostics.
 - **Graphics** (no electrical meaning): **T** text, **Shift+L** line, **Shift+R** rectangle, **Alt+C** circle.
   Buses: **Shift+W** bus, **Shift+E** bus entry.
 - **Edit**: select with a click or a drag box. Then Ctrl+R rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
@@ -81,7 +84,10 @@ and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the insp
 The circuit runs as you draw. **Space** runs or pauses (the status bar says *running* or *paused*), **.** steps one
 timestep, and **Ctrl+Shift+Backspace** resets to t = 0. **1 / 2 / 3 / 4** set the Timebase to 1 ms/s, 10 ms/s,
 100 ms/s or 1 s/s (real time). Edits take effect immediately, with no restart; parameter edits keep the circuit's
-state.
+state. A new circuit starts at rest (every node at 0 V, capacitors empty), so an RC visibly charges; **Simulate →
+Start at rest (power-on)** switches a circuit between that and starting at its operating point (examples and older
+files start at the operating point). Each document tab keeps its own live state: back on a tab, it continues where it
+stopped.
 
 - **Speed**: the toolbar **Timebase** sets simulated time per real second, 1 ps/s to 10 s/s. The slider spans 1 to
   1000 of the unit picked next to it (ps, ns, µs, ms, s); type a number in that unit, or a value with a unit
