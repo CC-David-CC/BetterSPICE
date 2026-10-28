@@ -2,6 +2,7 @@
 // Used by the inspector's "Source type" field and by `{ op: 'set', key: 'type' }` (agents, MCP).
 import type { BscPart } from '../engine/types';
 import { funcShape } from '../engine/funcgen';
+import { defaultVariant } from './symbols/catalog';
 
 /** Interchangeable two-terminal sources (all + / − with the same pin layout). */
 export const SOURCE_TYPES: { type: string; label: string; current?: boolean }[] = [
@@ -133,6 +134,7 @@ export function retypePart(part: BscPart, to: string): BscPart | undefined {
     const was = part.type === 'vfunc' || part.type === 'ifunc' ? (part.p?.wave ?? part.variant) : part.type === 'vsin' || part.type === 'isin' ? 'sine' : 'square';
     (np as any).variant = String(was || 'square');
     delete np.p!.wave;
-  } else if (to !== 'battery') delete (np as any).variant;
+  } else if (to === 'battery') (np as any).variant = defaultVariant('battery'); // the old source's variant (square, sine) is no chemistry: the engine refused the part
+  else delete (np as any).variant;
   return np;
 }
