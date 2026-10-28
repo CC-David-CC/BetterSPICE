@@ -133,11 +133,16 @@ export function installHotkeys(isBlocked: () => boolean, isSuspended: () => bool
     // commits its text (blur), because number fields stop propagation and the bubble phase never saw F5 or Ctrl+S
     const fromField = typing && hk !== 'Esc' && !blocked;
     const prio = fromField || (typeof c.priority === 'function' ? c.priority() : !!c.priority);
+    // Esc from a text field reaches the field first (it cancels the edit there and stops the key); the dialog closes or
+    // the AI is taken over only when the field lets the key through. Closing the dialog in the capture phase unmounted
+    // the field mid-edit, and its unmount commit applied the text Esc was meant to throw away.
+    const fieldEsc = typing && hk === 'Esc';
     if (capture) {
+      if (fieldEsc) return;
       if (!prio && !blocked) return;
       if (blocked && !prio && hk !== 'Ctrl+K') { noReload(); return; } // dialog open: swallow nothing else
     } else {
-      if (prio || blocked || e.defaultPrevented) return;
+      if (fieldEsc ? e.defaultPrevented : prio || blocked || e.defaultPrevented) return;
     }
     if (c.enabled && !c.enabled()) { if (c.disabledHint) { e.preventDefault(); showToast(c.disabledHint, 3500); } return; }
     e.preventDefault();

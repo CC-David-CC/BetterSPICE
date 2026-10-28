@@ -7,6 +7,10 @@ import { showToast } from '@/state/ui';
 interface Props { value: string; unit?: string; onChange: (v: string) => void; class?: string; label: string; id?: string; width?: number }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Esc is down right now (seen before any other key handler): a field unmounted by that key (its dialog closing) was
+ *  cancelled, not left, so its text must not be committed. */
+let escDown = false;
+if (typeof window !== 'undefined') window.addEventListener('keydown', e => { if (e.key === 'Escape') { escDown = true; setTimeout(() => { escDown = false; }); } }, true);
 
 export function EngInput({ value, unit = '', onChange, class: cls = 'input', label, id, width }: Props) {
   const [edit, setEditState] = useState<string | null>(null);
@@ -34,7 +38,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
     if (text !== null && isFinite(parseValue(text, unit)) && parseEng(text) !== parseEng(value)) onChange(text.replace(/\s+/g, '').replace(new RegExp(escapeRe(unit) + '$'), ''));
   };
   // unmounted while typing (the inspector switched to another part): the text still belongs to the part it was typed for
-  useEffect(() => () => { const t = editRef.current; editRef.current = null; if (t !== null && !cancelled.current) commit(t); }, []);
+  useEffect(() => () => { const t = editRef.current; editRef.current = null; if (t !== null && !cancelled.current && !escDown) commit(t); }, []);
   return (
     <input ref={inp} id={id} class={cls + (bad ? ' bad' : '')} aria-label={label} value={shown} spellcheck={false} style={width ? { width: `${width}px` } : undefined}
       onFocus={e => { cancelled.current = false; selectAll.current = true; focusClick.current = true; setEdit(value); (e.currentTarget as HTMLInputElement).select(); }}
