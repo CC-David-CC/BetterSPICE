@@ -11,8 +11,9 @@ use tauri::{Emitter, Manager, Runtime};
 #[derive(Default)]
 pub struct WatchState {
     inner: Mutex<Option<Active>>,
-    /// Last text we wrote ourselves (path, text) so the change notification is suppressed.
-    own: Arc<Mutex<Option<(PathBuf, String)>>>,
+    /// Texts we wrote ourselves (path, text), newest last, so their change notifications are suppressed. One per path:
+    /// a save writes the circuit and then its sheet files, and a single slot forgot the circuit before its event came.
+    own: Arc<Mutex<Vec<(PathBuf, String)>>>,
 }
 
 struct Active {
@@ -28,9 +29,19 @@ struct Changed {
 
 pub fn note_own_write<R: Runtime>(app: &tauri::AppHandle<R>, path: &Path, text: &str) {
     if let Some(st) = app.try_state::<WatchState>() {
-        *st.own.lock().unwrap_or_else(|e| e.into_inner()) = Some((canon(path), text.to_string()));
+        let p = canon(path);
+        let mut own = st.own.lock().unwrap_or_else(|e| e.into_inner());
+        own.retain(|(q, _)| q != &p);
+        own.push((p, text.to_string()));
+        let n = own.len();
+        if n > OWN_MAX {
+            own.drain(..n - OWN_MAX);
+        }
     }
 }
+
+/// Own writes remembered (a circuit and its sheet files, parts saved to the library meanwhile).
+const OWN_MAX: usize = 32;
 
 fn canon(p: &Path) -> PathBuf {
     std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
@@ -124,17 +135,14 @@ pub fn unwatch_file(state: tauri::State<'_, WatchState>) -> Option<String> {
 /// Is `text` what our own last write (`note_own_write`) put into `target`? Then the change notification is just
 /// the echo of our save. Different content clears the record: when someone else later writes the very text we
 /// saved earlier (an agent undoing its edit, git checkout), that is a real change and must reach the window.
-fn is_own_echo(own: &mut Option<(PathBuf, String)>, target: &Path, text: &str) -> bool {
-    match own {
-        Some((p, t)) if p == target => {
-            if t == text {
-                true
-            } else {
-                *own = None;
-                false
-            }
+fn is_own_echo(own: &mut Vec<(PathBuf, String)>, target: &Path, text: &str) -> bool {
+    match own.iter().position(|(p, _)| p == target) {
+        Some(i) if own[i].1 == text => true,
+        Some(i) => {
+            own.remove(i);
+            false
         }
-        _ => false,
+        None => false,
     }
 }
 
@@ -145,11 +153,13 @@ mod tests {
     #[test]
     fn own_write_is_forgotten_once_someone_else_writes_something_else() {
         let f = PathBuf::from("c.bsc");
-        let mut own = Some((f.clone(), "A".to_string()));
-        assert!(is_own_echo(&mut own, &f, "A"), "the echo of our save");
+        // the circuit, then a sheet file written after it (the save of a circuit with sheets)
+        let mut own = vec![(f.clone(), "A".to_string()), (PathBuf::from("s1.bsc"), "S".to_string())];
+        assert!(is_own_echo(&mut own, &f, "A"), "the echo of our save, though a sheet file was written after it");
         assert!(is_own_echo(&mut own, &f, "A"), "several notifications per write");
         assert!(!is_own_echo(&mut own, &f, "B"), "an agent wrote B");
         assert!(!is_own_echo(&mut own, &f, "A"), "the agent wrote our old text A back: that is a change to show");
-        assert!(!is_own_echo(&mut Some((PathBuf::from("other.bsc"), "A".into())), &f, "A"), "another file");
+        assert!(is_own_echo(&mut own, Path::new("s1.bsc"), "S"), "the sheet file's own echo is still known");
+        assert!(!is_own_echo(&mut vec![(PathBuf::from("other.bsc"), "A".into())], &f, "A"), "another file");
     }
 }
