@@ -7,6 +7,7 @@ import type { BscProbe, Pt } from '@/engine/types';
 import { defaults, FIELDS, KIND_LABEL, kindInText } from './fields';
 import { parseEng, eng } from '@/shell/format';
 import { prettyNetText } from '@/editor/netname';
+import { pickOnSchematic } from '@/editor/signals';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam } from './engineRun';
@@ -225,7 +226,7 @@ function pickedValue(pf: NonNullable<typeof pickField.value>, req: { kind: 'v' |
   const pr = d.probes.find(p => (req.part && p.part === req.part) || (net !== undefined && p.at && t.netOf.get(p.at[0] + ',' + p.at[1]) === net));
   return pr ? pr.label : { why: 'There is no probe there: press P and click the net first, or pick a probed one.' };
 }
-effect(() => { crossProbe.value = viewMode.value === 'analysis' || viewMode.value === 'split' || !!pickField.value; });
+effect(() => { crossProbe.value = viewMode.value === 'analysis' || viewMode.value === 'split' || !!pickField.value; pickOnSchematic.value = !!pickField.value; });
 
 function seriesNames(): string[] {
   const r = analysisResult.peek();

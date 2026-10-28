@@ -18,7 +18,7 @@ import { defaultVariant } from './symbols/catalog';
 import { diagTag } from './diagtag';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
-import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signals';
+import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic } from './signals';
 import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
@@ -225,7 +225,7 @@ export class Editor {
       this.wireStart = null; this.wireVia = null; this.drag = null; this.preview = null; this.pendingPreview = null;
       this.markDirty();
     }));
-    this.disposers.push(effect(() => { if (C.crossProbe.value) this.canvas.title = 'Click a net or part to add its trace'; else this.canvas.removeAttribute('title'); }));
+    this.disposers.push(effect(() => { if (C.crossProbe.value) this.canvas.title = pickOnSchematic.value ? 'Click a net or part to pick it' : 'Alt+click a net or part to add its trace'; else this.canvas.removeAttribute('title'); }));
     this.crumbs = document.createElement('div');
     this.crumbs.className = 'bs-crumbs';
     host.appendChild(this.crumbs);
@@ -1399,7 +1399,10 @@ export class Editor {
       return;
     }
     // Analysis view: clicks request traces (cross-probing) instead of selecting
-    if (C.crossProbe.peek()) { this.crossProbeAt(sx, sy); return; }
+    // Split view: Alt+click adds a trace and a plain click edits (a click to focus the canvas added "V N(20,6)" to the
+    // plot); "Pick on schematic" from the setup takes plain clicks
+    const xprobe = C.crossProbe.peek() && (e.altKey || pickOnSchematic.peek());
+    if (xprobe) { this.crossProbeAt(sx, sy); return; }
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     // press on a pin / wire end and drag: draw a wire from it. Tested before the diagnostic markers: an unconnected
     // pin's marker sits right on the pin, and the press used to select the diagnostic instead of starting the wire
@@ -1483,7 +1486,7 @@ export class Editor {
     }
     const [wx, wy] = this.toWorld(sx, sy);
     // over a pin the press draws a wire: its diagnostic marker neither takes the hover nor shows its card
-    this.pinHover = t.kind === 'select' && !C.crossProbe.peek() && !!this.pinNear(sx, sy);
+    this.pinHover = t.kind === 'select' && !pickOnSchematic.peek() && !_e.altKey && !!this.pinNear(sx, sy);
     const dh = t.kind === 'select' && !this.pinHover ? this.diagHits.find(x => wx >= x.r[0] && wx <= x.r[2] && wy >= x.r[1] && wy <= x.r[3]) : undefined;
     this.hoverDiag = dh ? dh.d : null;
     const h = !dh && (t.kind === 'select' || t.kind === 'probe') ? this.hitTest(sx, sy) : null;

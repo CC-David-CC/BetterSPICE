@@ -32,5 +32,6 @@ export const EDITOR_KEYS: EditorKey[] = [
   { keys: 'Right-click part', action: 'Context menu' }, { keys: 'Double-click part', action: 'Assign model' },
   { keys: 'Double-click value label', action: 'Edit value' }, { keys: 'Double-click net label', action: 'Rename net' },
   { keys: 'Double-click sheet', action: 'Open sheet' }, { keys: 'Drag from a pin', action: 'Draw a wire' },
+  { keys: 'Alt+click', action: 'Add the net or part current as a trace to the plot', when: 'Split view' },
   { keys: 'Shift+click', action: 'Probe against GND (on an isolated side the probe reads against its own ground)', when: 'probe tool' },
 ];

@@ -1,6 +1,9 @@
 // Editor-level signals shared with the shell.
 import { signal } from '@preact/signals';
 
+/** "Pick on schematic" from the analysis setup is waiting for a click: plain canvas clicks pick (elsewhere in Split
+ *  view a trace takes Alt+click). Set by panels/analysis/state.ts. */
+export const pickOnSchematic = signal(false);
 /** Set false when the shell handles hotkeys itself (dialogs, menus). */
 export const hotkeysEnabled = signal(true);
 /** Requests from the canvas to the shell: 'power-blocks' (B pressed), 'edit' (Properties), 'model' (open the model dialog). */
