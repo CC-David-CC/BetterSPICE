@@ -214,13 +214,14 @@
 .rsz-left { left: 0; } .rsz-right { right: 0; }
 .rsz-top, .rsz-bottom { left: 0; right: 0; height: 7px; cursor: row-resize; }
 .rsz-top { top: 0; } .rsz-bottom { bottom: 0; }
-.rsz::after { content: ''; position: absolute; background: var(--accent); opacity: 0; transition: opacity .12s; }
+.rsz::after { content: ''; position: absolute; background: var(--accent); opacity: 0; transition: opacity .15s; }
 .rsz-left::after, .rsz-right::after { top: 0; bottom: 0; width: 2px; }
 .rsz-left::after { left: 0; } .rsz-right::after { right: 0; }
 .rsz-top::after, .rsz-bottom::after { left: 0; right: 0; height: 2px; }
 .rsz-top::after { top: 0; } .rsz-bottom::after { bottom: 0; }
 .rsz:hover::after, .rsz.on::after, .rsz:focus-visible::after { opacity: 1; }
-.rsz:focus-visible { outline: none; }
+.rsz:focus-visible { outline: none; background: color-mix(in srgb, var(--accent) 22%, transparent); } /* the whole 7 px handle, not only its 2 px edge: Tab lands here */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body.resizing-x, body.resizing-x * { cursor: col-resize !important; user-select: none !important; }
 body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select: none !important; }
 /* dialogs: drag the bottom-right corner to resize */

@@ -117,6 +117,8 @@ export function App() {
       {m === 'split' && !analysisOut.value ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><AnalysisView /></div> : <Dock />}
       <StatusBar />
       <Popouts />
+      {/* Ctrl+F6 says which pane has the keys */}
+      <span id="pane-live" class="sr-only" aria-live="polite" />
       {/* Modal: focus in, Tab trapped, Enter = primary action, focus back on close */}
       {dialog.value === 'palette' && <Modal><Palette /></Modal>}
       {dialog.value === 'examples' && <Modal><Examples /></Modal>}

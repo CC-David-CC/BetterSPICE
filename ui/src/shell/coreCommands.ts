@@ -80,6 +80,29 @@ const timebase = (v: number, text: string) => () => { sim.setSpeed(v); showToast
 /** set the current-dot speed and say it: paused, the dots do not move, so the change was invisible */
 const dotSpeed = (v: number) => { setCurrentSpeed(v); showToast(`Current dots ${+currentSpeed.peek().toPrecision(2)}×`, 1500); };
 
+/** Ctrl+F6 / Ctrl+Shift+F6: keyboard focus to the next shown pane, its name said to screen readers (QL-22). */
+const PANES: { sel: string; name: string; focus: string }[] = [
+  { sel: '.lib', name: 'Library', focus: '#lib-search' },
+  { sel: '.canvas', name: 'Schematic', focus: '.bs-editor canvas[tabindex]' },
+  { sel: '.side', name: 'Inspector', focus: '.insp-fields input, .insp-fields select, .insp button, .meas button' },
+  { sel: '.scope, .split-an', name: 'Dock', focus: '[role=tab][aria-selected=true], [role=tab], button' },
+];
+/** the element that had the keys last: a text field (the library search) is blurred before a Ctrl key's command runs */
+let lastFocus: Element | null = null;
+if (typeof document !== 'undefined') document.addEventListener('focusin', e => { lastFocus = e.target as Element; });
+function cyclePane(d: number) {
+  const shown = PANES.filter(p => { const el = document.querySelector<HTMLElement>(p.sel); return !!el && el.offsetParent !== null && el.getClientRects().length > 0; });
+  if (!shown.length) return;
+  const a = document.activeElement && document.activeElement !== document.body ? document.activeElement : lastFocus;
+  const cur = shown.findIndex(p => a?.isConnected && a.closest(p.sel));
+  const next = shown[(cur < 0 ? (d > 0 ? 0 : shown.length - 1) : cur + d + shown.length) % shown.length];
+  const box = document.querySelector<HTMLElement>(next.sel)!;
+  const el = box.querySelector<HTMLElement>(next.focus);
+  if (el) el.focus(); else { box.tabIndex = -1; box.focus(); }
+  const live = document.getElementById('pane-live');
+  if (live) live.textContent = `${next.name} pane`;
+}
+
 function escape() {
   if (dialog.value) { closeDialog(); return; }
   if (openMenu.value) { openMenu.value = null; return; }
@@ -133,6 +156,8 @@ export function registerCoreCommands() {
     { id: 'view.hideLibrary', label: 'Hide library', hotkey: 'Ctrl+B', menuPath: 'View/Hide library', group: 9, run: () => togglePane('lib'), checked: () => hiddenPanes.value.includes('lib') },
     { id: 'view.hideInspector', label: 'Hide inspector and measurements', hotkey: 'Ctrl+Shift+B', menuPath: 'View/Hide inspector', group: 9, run: () => togglePane('side'), checked: () => hiddenPanes.value.includes('side') },
     { id: 'view.hideDock', label: 'Hide dock (scope and panels)', hotkey: 'Ctrl+J', menuPath: 'View/Hide dock', group: 9, run: () => togglePane('dock'), checked: () => hiddenPanes.value.includes('dock') },
+    { id: 'view.nextPane', label: 'Next pane (library, canvas, inspector, dock)', hotkey: 'Ctrl+F6', menuPath: 'View/Next pane', group: 9, run: () => cyclePane(1) },
+    { id: 'view.prevPane', label: 'Previous pane', hotkey: 'Ctrl+Shift+F6', menuPath: 'View/Previous pane', group: 9, run: () => cyclePane(-1) },
     { id: 'view.resetLayout', label: 'Reset pane sizes', menuPath: 'View/Reset pane sizes', group: 9, run: () => resetLayout() },
     { id: 'view.currentReset', label: 'Reset current dot speed', menuPath: 'View/Reset current dot speed', group: 1.5, run: () => dotSpeed(1) },
     { id: 'view.scope', label: 'Scope', hotkey: 'Alt+1', menuPath: 'View/Scope', group: 2, run: setDock('scope') },

@@ -74,6 +74,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+E` | Rotate / mirror the part being placed | editor · placing |  |
 | `Ctrl+R` | Rotate / mirror the part being placed | editor · placing |  |
 | `Same part key` | Rotate the part being placed (another part key switches to that part) | editor · placing |  |
+| `Shift+click` | Probe against GND (on an isolated side the probe reads against its own ground) | editor · probe tool |  |
 | `Arrow keys` | Nudge selection 1 grid (Shift: 5) | editor · selection |  |
 | `?` | Keyboard shortcuts | shell | Help |
 | `[` | Current dots slower | shell | View |
@@ -110,6 +111,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Alt+N` | Export SPICE netlist… | shell | File |
 | `Ctrl+B` | Hide library | shell | View |
 | `Ctrl+F5` | Run last analysis again | shell | Analysis |
+| `Ctrl+F6` | Next pane (library, canvas, inspector, dock) | shell | View |
 | `Ctrl+G` | Create subcircuit from selection | shell | Edit |
 | `Ctrl+I` | Import KiCad / EasyEDA Pro… | shell | File |
 | `Ctrl+J` | Hide dock (scope and panels) | shell | View |
@@ -119,6 +121,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Shift+B` | Hide inspector and measurements | shell | View |
 | `Ctrl+Shift+Backspace` | Reset to t = 0 | shell | Simulate |
 | `Ctrl+Shift+F` | Follow AI | shell | View |
+| `Ctrl+Shift+F6` | Previous pane | shell | View |
 | `Ctrl+Shift+G` | Generate report… | shell | File |
 | `Ctrl+Shift+K` | Design voltage colours | shell | View |
 | `Ctrl+Shift+L` | Light theme | shell | View |
