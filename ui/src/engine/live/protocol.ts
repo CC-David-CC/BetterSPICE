@@ -12,6 +12,9 @@ export interface SamplerSpec {
   parts: number[];
 }
 
+/** Engines of background document tabs the core keeps running state for (QL-04); more tabs restart from t = 0. */
+export const PARK_MAX = 4;
+
 export type ToCore =
   | { t: 'prefer'; id: number; engine: 'js' | 'wasm' }
   | { t: 'load'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }

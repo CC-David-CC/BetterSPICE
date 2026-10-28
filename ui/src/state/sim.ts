@@ -11,7 +11,7 @@ import { wireCurrents, buildTopology } from '../engine/topology';
 import { probeValue as probeValueOf } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
-import type { CoreInfo, FrameMsg, FromCore, SamplerSpec, ToCore } from '../engine/live/protocol';
+import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type ToCore } from '../engine/live/protocol';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, type DigitalState } from '../logic/digital';
@@ -597,6 +597,10 @@ function parkTab(key: number, r: BscDoc) {
   tabLive.set(key, { root: r, traces: traces.peek(), history, digital: digital.peek(), nextSample, running: running.peek(), speed: speed.peek(), t: raw.t,
     diags: [loadDiags.peek(), engineDiags.peek(), runDiags.peek()], halted: halted.peek() });
   send({ t: 'park', key });
+  // as many as the core keeps engines for: the traces and history (MBs per tab) of a tab whose engine the core let go
+  // were kept for nothing, as were those of a background tab closed since
+  for (const k of [...tabLive.keys()]) if (!docs.peek().some(t => t.id === k)) { tabLive.delete(k); send({ t: 'drop', key: k }); }
+  for (const k of tabLive.keys()) { if (tabLive.size <= PARK_MAX) break; tabLive.delete(k); send({ t: 'drop', key: k }); }
 }
 function resumeEngine(r: BscDoc, key: number, st: TabLive) {
   const d = engineInput(r);

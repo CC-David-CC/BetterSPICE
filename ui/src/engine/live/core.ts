@@ -7,7 +7,7 @@ import type { BscDoc, Diag, LiveEngine } from '../types';
 import { pkey } from '../types';
 import { JsEngine } from '../js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../wasm';
-import type { CoreInfo, FrameMsg, FromCore, SamplerSpec, ToCore } from './protocol';
+import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type ToCore } from './protocol';
 
 /** Longest uninterrupted advance (ms); commands wait at most this long. */
 const SLICE_MS = 8;
@@ -20,8 +20,6 @@ const IDLE_MS = 2;
 /** The live max step follows the timebase: at least this many engine steps per simulated second shown in one real
  *  second, so a ns / ps timebase steps in ps / fs instead of overshooting by the circuit's own (µs) dt. */
 const STEPS_PER_TIMEBASE = 200;
-/** Engines of background document tabs kept running state (QL-04); more tabs restart from t = 0 when they come back. */
-const PARK_MAX = 4;
 
 /** The circuit's own live max step, as each engine picks it when nothing overrides it (live.rs live_dt, JsEngine). */
 function circuitDt(doc: BscDoc, engine: string): number {
@@ -188,6 +186,8 @@ export class LiveCore {
       case 'sampler': this.setSampler(m.sampler); return;
       case 'park': {
         if (!this.doc) return;
+        const old = this.parked.get(m.key);
+        if (old && old.engine !== this.engine) old.engine.dispose?.();
         this.parked.delete(m.key);
         this.parked.set(m.key, { engine: this.engine, at: performance.now() });
         for (const [k, p] of this.parked) { if (this.parked.size <= PARK_MAX) break; p.engine.dispose?.(); this.parked.delete(k); }
