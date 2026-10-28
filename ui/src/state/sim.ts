@@ -395,7 +395,13 @@ function publishPending() {
   ack();
 }
 
-const client = new LiveClient(onCore, () => { engineThread.value = 'inline'; startEngine(); },
+/** The engine worker died: the replies to the commands in flight will never come (their waits end with no result). */
+function dropInflight() {
+  topoInflight = 0; editInflight = false; queuedEdit = null;
+  for (const [id, w] of [...waiters]) { waiters.delete(id); w({ ok: false, error: 'the engine worker stopped', bad: null, runnable: false, diag: null }); }
+  reqKind.clear();
+}
+const client = new LiveClient(onCore, () => { engineThread.value = 'inline'; dropInflight(); startEngine(); },
   !(typeof location !== 'undefined' && /[?&]worker=0/.test(location.search)));
 engineThread.value = client.mode;
 

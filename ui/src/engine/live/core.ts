@@ -86,7 +86,32 @@ export class LiveCore {
   }
 
   /* ------------------------------------------------------------ commands */
+  /** Every command is answered, also one that throws (a WASM trap, a model bug): the UI would otherwise wait for its
+   *  reply forever and drop every later frame. The engine then halts with the error as a diagnostic. */
   async handle(m: ToCore) {
+    try { await this.command(m); } catch (e) { this.failed(m, e); }
+  }
+
+  private failed(m: ToCore, e: unknown) {
+    console.error('live engine:', e);
+    const d: Diag = { severity: 'error', code: 'E_ENGINE', message: `The live engine failed: ${e instanceof Error ? e.message : String(e)}`, fix: 'Restart the simulation; report it if it happens again.', parts: [], at: [], time: null, source: 'wasm' };
+    this.halted = true;
+    if (m.t === 'load' || m.t === 'edit') {
+      let info: CoreInfo;
+      try { info = this.info(); } catch { info = { v: this.v, engine: this.engine.name as 'js' | 'wasm', runnable: false, dt: 1e-6, pinOff: this.pinOff, netOfPoint: [], nNodes: 0, channels: null }; }
+      this.post({ t: 'loaded', id: m.id, info: { ...info, runnable: false }, diags: [d], engineDiags: [], ms: 0 }, []);
+    } else if (m.t === 'params') this.post({ t: 'params', id: m.id, bad: d, runnable: false }, []);
+    else if (m.t === 'press') this.post({ t: 'press', id: m.id, diag: d }, []);
+    else if (m.t === 'prefer') this.post({ t: 'prefer', id: m.id, ok: false, error: d.message }, []);
+    else {
+      this.diags.push(d);
+      const id = m.t === 'step' ? m.id : undefined;
+      // a step waits for its frame; with no frame to build, any reply with its id ends the wait
+      try { this.postFrame(true, id); } catch { if (id !== undefined) this.post({ t: 'press', id, diag: d }, []); }
+    }
+  }
+
+  private async command(m: ToCore) {
     switch (m.t) {
       case 'prefer': {
         if (m.engine === 'js') { this.preferred = 'js'; this.post({ t: 'prefer', id: m.id, ok: true }, []); return; }
@@ -433,6 +458,16 @@ export class LiveCore {
   }
 
   private loop() {
+    try { this.loopOnce(); } catch (e) {
+      // halt with the error rather than stopping silently (in the worker it would take the whole engine down)
+      console.error('live engine:', e);
+      this.halted = true;
+      this.diags.push({ severity: 'error', code: 'E_ENGINE', message: `The live engine failed: ${e instanceof Error ? e.message : String(e)}`, fix: 'Restart the simulation; report it if it happens again.', parts: [], at: [], time: null, source: 'wasm' });
+      try { this.postFrame(true); } catch { /* nothing left to show */ }
+    }
+  }
+
+  private loopOnce() {
     this.scheduled = 'none';
     const now = performance.now();
     const dtw = Math.min(0.1, Math.max(0, (now - this.lastLoop) / 1000));
