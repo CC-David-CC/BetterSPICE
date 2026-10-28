@@ -629,7 +629,10 @@ export async function openSheet(sheetId: string, loader?: (file: string) => Prom
     loadedSheetFiles.set(sh.file, child);
     // keep the loaded child in memory (not an edit); serialize() leaves file-backed sheets as references
     const withChild: BscDoc = { ...cur, sheets: (cur.sheets || []).map(s => (s.id === sh.id ? { ...s, doc: child } : s)) };
+    const was = r;
     r = replaceAtPath(r, sheetPath.peek(), withChild);
+    // loading a file is not an edit: undoing every edit made after it leaves the circuit saved again
+    if (savedRoot === was) savedRoot = r;
   }
   goTo(path, child!, r);
   return true;
