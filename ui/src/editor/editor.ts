@@ -1737,7 +1737,8 @@ export class Editor {
     }
     // one timestep, like Simulate > Step (adapters sim.step) and docs/HOTKEYS.md; S.step() defaults to 50
     if (k === '.') { S.step(1); return handled(); }
-    if (e.shiftKey && k === 'f') { C.startPlacing('fuse'); return handled(); }
+    // Shift+F turns a fuse being placed like every other part key (it restarted placing, losing the rotation)
+    if (e.shiftKey && k === 'f') { if (t.kind === 'place' && t.type === 'fuse' && (t.label || t.variant === defaultVariant('fuse'))) C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; else C.startPlacing('fuse'); return handled(); }
     if (e.shiftKey && k === 'w') { C.startBus(); return handled(); }
     if (e.shiftKey && k === 'e') { C.startBusEntry('ne'); return handled(); }
     if (t.kind === 'busEntry' && k === 'r') { const order = ['ne', 'se', 'sw', 'nw'] as const; C.tool.value = { kind: 'busEntry', dir: order[(order.indexOf(t.dir) + 1) % 4] }; return handled(); }
