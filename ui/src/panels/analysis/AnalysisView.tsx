@@ -116,6 +116,11 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   const show = all ? hit : hit.slice(0, OP_PAGE);
   // a row click marks its net or part on the schematic (as hovering a trace does)
   const pick = (name: string) => { setPicked(name); hoverTrace(name); };
+  // solver residue ("-2.318 fV" on a net the circuit holds at 0) reads 0: the floor is 1e-9 of the largest value of each
+  // unit in this result, as the live readouts do (QL-05); the exact value stays in the tooltip and in Copy as table
+  const top: Record<string, number> = {};
+  for (const x of rows) { const a = Math.abs(x.value); if (isFinite(a) && a > (top[x.unit] ?? 0)) top[x.unit] = a; }
+  const shown = (x: { value: number; unit: string }) => (Math.abs(x.value) < (top[x.unit] ?? 0) * 1e-9 ? 0 : x.value);
   const copy = () => {
     const text = ['Quantity\tValue\tUnit', ...hit.map(x => `${prettyName(x.name)}\t${x.value}\t${x.unit}`)].join('\n');
     navigator.clipboard?.writeText(text).then(() => showToast(`Copied ${hit.length.toLocaleString('en-US')} rows (tab-separated, pastes into a spreadsheet)`), () => showToast('Could not copy to the clipboard.'));
@@ -128,7 +133,7 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
         <button class="btn2 sm" title="Copy the rows shown (all of them, filtered) as a tab-separated table" onClick={copy}>Copy as table</button>
       </div>
       <table class="meas op"><thead><tr><th>Quantity</th><th>Value</th></tr></thead>
-        <tbody>{show.map(row => <tr key={row.name} class={'op-row' + (picked === row.name ? ' on' : '')} title="Click to mark it on the schematic" onClick={() => pick(row.name)}><td class="m-id">{prettyName(row.name)}</td><td class="fig">{eng(row.value, row.unit, 4)}</td></tr>)}</tbody></table>
+        <tbody>{show.map(row => <tr key={row.name} class={'op-row' + (picked === row.name ? ' on' : '')} title="Click to mark it on the schematic" onClick={() => pick(row.name)}><td class="m-id">{prettyName(row.name)}</td><td class="fig" title={eng(shown(row), row.unit, 4) !== eng(row.value, row.unit, 4) ? `${eng(row.value, row.unit, 7)} (solver residue)` : undefined}>{eng(shown(row), row.unit, 4)}</td></tr>)}</tbody></table>
       {hit.length > show.length && <button class="linkbtn op-more" onClick={() => setAll(true)}>Show all {hit.length.toLocaleString('en-US')} rows</button>}
       {f && !hit.length && <div class="op-more">Nothing matches "{q}".</div>}
     </div>
