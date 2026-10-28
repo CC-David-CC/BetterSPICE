@@ -1162,33 +1162,35 @@ export class Editor {
     }
     if (!h || !m || this.drag || !f || this.preview) { if (tip.classList.contains('on')) tip.classList.remove('on'); return; }
     let html = '';
+    // the live readouts' display floor (QL-05): solver residue reads 0, as in the inspector and measurements
+    const ev = (x: number, unit: 'V' | 'A' | 'W') => eng(S.floored(x, unit), unit);
     if (/^(pw|g|po):/.test(h)) {
       const m = /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[3], +m[4])) : undefined;
       const kind = m?.[1] === 'pw' ? 'Power flag' : m?.[1] === 'g' ? 'Global label' : 'Sheet port';
-      html = `<b>Net ${m ? esc(m[2]) : ''}</b><span>${kind}</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+      html = `<b>Net ${m ? esc(m[2]) : ''}</b><span>${kind}</span><i>V</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
     } else if (h.startsWith('sh:')) {
       const sh = (doc.sheets || []).find(x => 'sh:' + x.id === h);
       html = `<b>${esc(sh ? sh.name : h.slice(3))}</b><span>Sheet ${esc(h.slice(3))}${sh?.file ? ' · ' + esc(sh.file) : ''} · double-click to open</span>`;
-      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); html += `<i>${esc(sp.name)}</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
+      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); html += `<i>${esc(sp.name)}</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
     } else if (h.startsWith('gr:')) {
       if (tip.classList.contains('on')) tip.classList.remove('on');
       return;
     } else if (h.startsWith('p:')) {
       const pr = doc.probes.find(q => 'p:' + q.label === h);
       const v = pr ? S.probeValue(pr, f, doc) : NaN;
-      html = `<b>${esc(h.slice(2))}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + esc(String(pr.part)) : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${eng(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
+      html = `<b>${esc(h.slice(2))}</b><span>Probe · ${pr?.kind === 'i' ? 'current into ' + esc(String(pr.part)) : pr?.kind === 'vd' ? 'differential voltage' : 'node voltage'} · Del removes</span><i>${pr?.kind === 'i' ? 'I' : 'V'}</i><em>${ev(v, pr?.kind === 'i' ? 'A' : 'V')}</em>`;
     } else if (h.startsWith('l:')) {
       const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(h);
       const n = m ? f.netOfPoint.get(pkey(+m[2], +m[3])) : undefined;
-      html = `<b>Net ${m ? esc(m[1]) : ''}</b><span>Net label</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
+      html = `<b>Net ${m ? esc(m[1]) : ''}</b><span>Net label</span><i>V</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
     } else if (isWireId(h)) {
       const i = this.wireIndex.get(h);
       const w = parseWireId(h)!;
       const n = f.netOfPoint.get(pkey(w[0], w[1]));
       // the name from the sheet's own topology (the frame's net ids are the engine's), same rule as probes and diagnostics
       const name = netName(C.topology.peek(), C.topology.peek().netOf.get(pkey(w[0], w[1])), pathPrefix(C.sheetPath.peek()));
-      html = `<b>${esc(name.startsWith('net at ') ? 'Net at ' + name.slice(7) : 'Net ' + name)}</b><span>Wire</span><i>V</i><em>${eng(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${eng(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
+      html = `<b>${esc(name.startsWith('net at ') ? 'Net at ' + name.slice(7) : 'Net ' + name)}</b><span>Wire</span><i>V</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em><i>I</i><em>${ev(i !== undefined ? f.wireI[i] : NaN, 'A')}</em>`;
     } else {
       const g = geo.byId.get(h);
       if (!g) { tip.classList.remove('on'); return; }
@@ -1198,13 +1200,13 @@ export class Editor {
       const dom = g.part.type === 'gnd' ? gndDomain(g.part.p) : '';
       const name = g.part.type === 'gnd' ? (dom ? `Isolated ground · ${dom}` : 'Main ground') : CATALOG[g.part.type]?.name || g.part.type;
       html = `<b>${esc(h)}</b><span>${esc(name)}${g.value ? ' · ' + esc(g.value) : ''}</span>`;
-      if (g.part.type === 'gnd') html += dom ? `<i>V vs GND</i><em>${eng(r.pinV[0], 'V')}</em><i>I barrier</i><em>${eng(-r.pinI[0], 'A')}</em>` : `<i>I</i><em>${eng(-r.pinI[0], 'A')}</em>`;
-      else html += `<i>V</i><em>${eng(r.v, 'V')}</em><i>I</i><em>${eng(r.i, 'A')}</em><i>P</i><em>${eng(r.p, 'W')}</em>`;
+      if (g.part.type === 'gnd') html += dom ? `<i>V vs GND</i><em>${ev(r.pinV[0], 'V')}</em><i>I barrier</i><em>${ev(-r.pinI[0], 'A')}</em>` : `<i>I</i><em>${ev(-r.pinI[0], 'A')}</em>`;
+      else html += `<i>V</i><em>${ev(r.v, 'V')}</em><i>I</i><em>${ev(r.i, 'A')}</em><i>P</i><em>${ev(r.p, 'W')}</em>`;
       const ex = f.extra?.[h];
       if (ex && typeof ex.duty === 'number') html += `<i>DUTY</i><em>${(ex.duty * 100).toFixed(1)}${TS}%</em>`;
       if (g.part.pins.length > 2 && g.part.pins.length <= 10) {
         const names = CATALOG[g.part.type]?.pinNames(g.part.variant, g.part.p) || [];
-        g.part.pins.forEach((_, k) => { html += `<i>${esc((names[k] || String(k + 1)).toUpperCase())}</i><em>${eng(r.pinV[k], 'V')} · ${eng(r.pinI[k] ?? NaN, 'A')}</em>`; });
+        g.part.pins.forEach((_, k) => { html += `<i>${esc((names[k] || String(k + 1)).toUpperCase())}</i><em>${ev(r.pinV[k], 'V')} · ${ev(r.pinI[k] ?? NaN, 'A')}</em>`; });
       }
     }
     if (html !== this.tipHtml) { tip.innerHTML = html; this.tipHtml = html; }
