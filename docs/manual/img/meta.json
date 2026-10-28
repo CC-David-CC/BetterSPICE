@@ -23,7 +23,7 @@
   },
   "menu-view": {
    "w": 620,
-   "h": 542,
+   "h": 572,
    "errors": []
   },
   "menu-place": {
@@ -33,7 +33,7 @@
   },
   "menu-simulate": {
    "w": 285,
-   "h": 343,
+   "h": 373,
    "errors": []
   },
   "menu-analysis": {
@@ -187,33 +187,33 @@
    "errors": []
   },
   "setup-tran": {
-   "w": 1600,
-   "h": 1000,
+   "w": 760,
+   "h": 471,
    "errors": []
   },
   "setup-ac": {
-   "w": 1600,
-   "h": 1000,
+   "w": 760,
+   "h": 468,
    "errors": []
   },
   "setup-dc": {
-   "w": 1600,
-   "h": 1000,
+   "w": 760,
+   "h": 411,
    "errors": []
   },
   "setup-op": {
-   "w": 1600,
-   "h": 1000,
+   "w": 760,
+   "h": 317,
    "errors": []
   },
   "setup-step": {
-   "w": 1600,
-   "h": 1000,
+   "w": 760,
+   "h": 419,
    "errors": []
   },
   "setup-fft": {
-   "w": 1600,
-   "h": 1000,
+   "w": 760,
+   "h": 489,
    "errors": []
   },
   "analysis-tran": {
@@ -529,6 +529,31 @@
   "iso-grounds": {
    "w": 1600,
    "h": 1000,
+   "errors": []
+  },
+  "iso-menu": {
+   "w": 294,
+   "h": 431,
+   "errors": []
+  },
+  "tabs-list": {
+   "w": 1000,
+   "h": 191,
+   "errors": []
+  },
+  "analysis-edited": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "analysis-notrun": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "scope-empty": {
+   "w": 1000,
+   "h": 354,
    "errors": []
   }
  },
@@ -858,6 +883,20 @@
    "id": "view.hideDock",
    "label": "Hide dock (scope and panels)",
    "hotkey": "Ctrl+J",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.nextPane",
+   "label": "Next pane (library, canvas, inspector, dock)",
+   "hotkey": "Ctrl+F6",
+   "scope": "shell",
+   "menu": "View"
+  },
+  {
+   "id": "view.prevPane",
+   "label": "Previous pane",
+   "hotkey": "Ctrl+Shift+F6",
    "scope": "shell",
    "menu": "View"
   },
@@ -1310,6 +1349,13 @@
    "menu": "Simulate"
   },
   {
+   "id": "sim.startRest",
+   "label": "Start at rest (power-on)",
+   "hotkey": "",
+   "scope": "shell",
+   "menu": "Simulate"
+  },
+  {
    "id": "sim.speed1000",
    "label": "Timebase 1 ms/s",
    "hotkey": "1",
@@ -1353,21 +1399,21 @@
   },
   {
    "id": "analysis.tran",
-   "label": "Transient…",
+   "label": "Transient",
    "hotkey": "Shift+F5",
    "scope": "shell",
    "menu": "Analysis"
   },
   {
    "id": "analysis.ac",
-   "label": "AC sweep (.ac)…",
+   "label": "AC sweep (.ac)",
    "hotkey": "F7",
    "scope": "shell",
    "menu": "Analysis"
   },
   {
    "id": "analysis.dc",
-   "label": "DC sweep…",
+   "label": "DC sweep",
    "hotkey": "F8",
    "scope": "shell",
    "menu": "Analysis"
@@ -1381,14 +1427,14 @@
   },
   {
    "id": "analysis.step",
-   "label": "Parameter step (.step)…",
+   "label": "Parameter step (.step)",
    "hotkey": "Shift+F7",
    "scope": "shell",
    "menu": "Analysis"
   },
   {
    "id": "analysis.fft",
-   "label": "FFT…",
+   "label": "FFT",
    "hotkey": "Shift+F8",
    "scope": "shell",
    "menu": "Analysis"
