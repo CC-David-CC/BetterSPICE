@@ -1,6 +1,7 @@
 // Inspector editor for the function generator sources (vfunc / ifunc): waveform buttons, a live preview drawn from
 // the same waveform code the engines use (engine/funcgen.ts), and the fields that apply to the chosen waveform.
 import { setParam, type Part } from '@/shell/adapters';
+import * as C from '@/state/circuit';
 import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { FUNC_WAVES, FUNC_LEVELS, funcShape, funcWaveOf, type FuncWave } from '@/engine/funcgen';
@@ -71,6 +72,7 @@ export function FuncGenFields({ part }: { part: Part }) {
   const ppKey = current ? 'ipp' : 'vpp', unit = current ? 'A' : 'V';
   const sh = funcShape(p, part.variant, current);
   const lo = sh.kind === 'sin' ? sh.offset - sh.amp : sh.v1, hi = sh.kind === 'sin' ? sh.offset + sh.amp : sh.v2;
+  const mid = (lo + hi) / 2;
   return (
     <div class="fg">
       <div class="fg-waves" role="radiogroup" aria-label="Waveform">
@@ -80,13 +82,24 @@ export function FuncGenFields({ part }: { part: Part }) {
       <div class="fg-sum">{eng(lo, unit)} … {eng(hi, unit)}{wave === 'square' || wave === 'triangle' ? ` · duty ${Math.round(Number(p.duty ?? 0.5) * 1000) / 10} %` : ''}</div>
       <Num part={part} k="freq" label="Frequency" unit="Hz" def={1e3} />
       <Num part={part} k={ppKey} label="Amplitude (peak to peak)" unit={unit} def={current ? 2e-3 : 5} />
+      {/* the DC offset is always there (it was hidden until Levels was set to Custom): typing one switches Levels to
+          Custom in the same undo step; From 0 and Centred stay as one-click presets that set it */}
+      <div class="insp-field">
+        <label class="insp-lab" for="fg-offset">DC offset (mid level)</label>
+        <EngInput id="fg-offset" class="input insp-in" label="DC offset" unit={unit} value={String(Number(mid.toPrecision(6)))}
+          onChange={s => { const x = parseEng(s); if (isFinite(x)) C.applyOps([{ op: 'set', id: part.id, key: 'offset', value: x }, { op: 'set', id: part.id, key: 'levels', value: 'custom' }], 'user', { summary: `${part.id} DC offset ${eng(x, unit)}` }); }} />
+      </div>
       <div class="insp-field">
         <label class="insp-lab" for="fg-levels">Levels</label>
-        <select id="fg-levels" class="input" value={levels} onChange={e => setParam(part.id, 'levels', (e.currentTarget as HTMLSelectElement).value)}>
+        <select id="fg-levels" class="input" value={levels} onChange={e => {
+          const v = (e.currentTarget as HTMLSelectElement).value;
+          // Custom starts from the offset in use, so the waveform does not jump
+          if (v === 'custom') C.applyOps([{ op: 'set', id: part.id, key: 'offset', value: mid }, { op: 'set', id: part.id, key: 'levels', value: v }], 'user');
+          else setParam(part.id, 'levels', v);
+        }}>
           {FUNC_LEVELS.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
         </select>
       </div>
-      {levels === 'custom' && <Num part={part} k="offset" label="Offset (mid level)" unit={unit} def={0} />}
       {(wave === 'square' || wave === 'triangle') && <Num part={part} k="duty" label={wave === 'square' ? 'Duty cycle (high time)' : 'Symmetry (rising part)'} unit="%" def={0.5} scale={100} />}
       {wave === 'square' && <Num part={part} k="rise" label="Rise time" unit="s" def={1e-9} />}
       {(wave === 'square' || wave === 'sawtooth') && <Num part={part} k="fall" label="Fall time" unit="s" def={wave === 'sawtooth' ? 1 / Number(p.freq || 1e3) / 1000 : 1e-9} />}
