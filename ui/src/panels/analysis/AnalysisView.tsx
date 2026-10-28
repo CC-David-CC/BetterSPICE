@@ -245,7 +245,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
               {KIND_LABEL[lr?.kind ?? r.kind]}{lr?.desc ? ` · ${lr.desc}` : ''}{when ? ` · ${when}` : ''} · {took}</span>
           </>;
         })()}
-        <span class="an-hint">{viewMode.value === 'split' ? 'Click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>
+        <span class="an-hint">{viewMode.value === 'split' ? 'Alt+click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>
       </div>
       {r?.kind === 'ac' && (() => { const m = bodeMargins(r.bode); if (!m) return null; return (
         <div class="an-margins">
@@ -267,7 +267,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         )}
         {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend nameOf={prettyName} onSeriesHover={hoverTrace} legendExtra={<>
           {(!all && r?.missing?.length) || r?.note ? <span class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.map(prettyName).join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
-          {all && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: click a net or part to plot it, or press P to probe it</span> : null}
+          {all && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
       </div>
     </main>

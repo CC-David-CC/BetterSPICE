@@ -179,4 +179,4 @@ export function probeVectors(probes: BscProbe[], d: BscDoc, map: NetMap | null):
 export const internalVector = (name: string) => /^(?:[VI]\((?:[A-Z]\.)?X[^.()]*\.|@[A-Z]?\.?X[^.\[]*\.)/i.test(name);
 
 /** Analysis-view hint when a run has nothing to plot. */
-export const NO_PROBES_HINT = 'No probes — press P and click a net, or click a net/part to add a trace';
+export const NO_PROBES_HINT = 'No probes — press P and click a net, or Alt+click a net/part in Split view to add a trace';
