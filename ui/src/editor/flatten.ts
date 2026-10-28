@@ -7,7 +7,7 @@
 //  - globals and power flags keep their names (global nets), gnd parts stay ground,
 //  - a child port "VIN" and the parent's sheet pin "VIN" become the same label "S1:VIN".
 import type { BscDoc, BscPart, BscSheet, Pt } from '../engine/types';
-import { pkey, sheetPinAt, isBusName } from '../engine/types';
+import { pkey, sheetPinAt, isBusName, gndDomain } from '../engine/types';
 import type { BscLabel } from '../engine/types';
 import { auxPinPoints, useDocSymbols } from './symbols/index';
 
@@ -92,6 +92,12 @@ export function flatten(root: BscDoc): FlatResult {
       if (isBusName(l.name)) continue; // bus names never join nets
       const name = globalNames.has(l.name) ? l.name : portNames.has(l.name) ? prefix.slice(0, -1) + ':' + l.name : (prefix || '/') + l.name;
       out.labels.push({ ...l, name, at: P(l.at) });
+    }
+    // an isolated ground (rule 3a) is a named point of its domain: it joins this sheet's labels and ports of that name,
+    // so it gets the name they get here (bs-engine joins the domain's symbols and power flags itself)
+    for (const p of d.parts) {
+      const dm = p.type === 'gnd' && p.pins.length ? gndDomain(p.p) : '';
+      if (dm && !globalNames.has(dm)) out.labels.push({ name: portNames.has(dm) ? prefix.slice(0, -1) + ':' + dm : (prefix || '/') + dm, at: P(p.pins[0]) });
     }
     for (const g of d.globals || []) out.globals!.push({ ...g, at: P(g.at) });
     for (const pw of d.power || []) out.power!.push({ ...pw, at: P(pw.at) });

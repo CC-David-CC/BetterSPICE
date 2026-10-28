@@ -198,3 +198,25 @@ fn domains_are_global_across_sheets() {
     let op = analysis::op(&c).unwrap();
     assert!(close(v(&op, "TOP") - v(&op, "ISO1"), 3.0, 1e-6));
 }
+
+#[test]
+fn root_label_of_a_domain_joins_it_in_a_file_with_sheets() {
+    // SIM-03: a root-sheet local label ISO1 is a point of domain ISO1, also when the file has sheets. Two shapes: the
+    // file as saved (bs-engine flattens it) and the UI's flat copy, where root local labels are "/ISO1" and the UI
+    // writes the same "/ISO1" at each isolated ground's pin
+    let sheet = r#""sheets":[{"id":"S1","name":"x","at":[30,0],"size":[4,4],"pins":[],
+        "doc":{"bsc":1,"parts":[{"id":"R9","type":"res","pins":[[0,0],[0,4]]},{"id":"G9","type":"gnd","pins":[[0,4]]}]}}]"#;
+    let parts = r#""parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":10}},{"id":"G","type":"gnd","pins":[[0,4]]},
+        {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1e6}},{"id":"GI","type":"gnd","pins":[[4,0]],"p":{"net":"ISO1"}},
+        {"id":"R2","type":"res","pins":[[10,0],[10,4]],"p":{"r":1e6}},{"id":"G2","type":"gnd","pins":[[10,4]]}]"#;
+    let saved = format!(r#"{{"bsc":1,{parts},"labels":[{{"name":"ISO1","at":[10,0]}}],{sheet}}}"#);
+    let ui_flat = format!(r#"{{"bsc":1,{parts},"labels":[{{"name":"/ISO1","at":[10,0]}},{{"name":"/ISO1","at":[4,0]}}]}}"#);
+    for (what, json) in [("saved", saved), ("ui flat", ui_flat)] {
+        let c = load(&json).unwrap_or_else(|d| panic!("{what}: {d:#?}"));
+        let (gi, y) = (c.net_at([4, 0]).unwrap(), c.net_at([10, 0]).unwrap());
+        assert_eq!(gi, y, "{what}: the label must join the domain");
+        assert_eq!(c.nets[gi].name, "ISO1", "{what}: the domain names its net");
+        let op = analysis::op(&c).unwrap();
+        assert!(close(v(&op, "ISO1"), 5.0, 0.01), "{what}: V(ISO1) = {}", v(&op, "ISO1"));
+    }
+}
