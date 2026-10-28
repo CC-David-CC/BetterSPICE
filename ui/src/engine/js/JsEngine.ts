@@ -9,6 +9,9 @@ import { Lu } from './solver';
 // as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
 // node of the domain
 const GMIN = 1e-12;
+/** The gmin a circuit starts again with when its first step is too near singular for 1 pS (a node held only by off
+ *  transistors: the CMOS Schmitt trigger example halted with E_SINGULAR in the JS engine at 1 pS, ran at this). */
+const GMIN_SAFE = 1e-9;
 const MAX_ITER = 60;
 
 function diag(code: string, message: string, fix: string, parts: string[] = [], at: Pt[] = [], severity: 'error' | 'warning' = 'error', time: number | null = null): Diag {
@@ -41,9 +44,11 @@ export class JsEngine implements LiveEngine {
   private v = new Float64Array(1);
   private pinZero: number[][] = [];
   iters = 0;
+  private gmin = GMIN;
 
   load(doc: BscDoc): Diag[] {
     this.t = 0;
+    this.gmin = GMIN;
     return this.build(doc, null);
   }
 
@@ -239,7 +244,7 @@ export class JsEngine implements LiveEngine {
     const S = this.S, A = this.Alin;
     A.fill(0);
     const cc: Ctx = { ...c, A, dt };
-    for (let r = 0; r < this.N - 1; r++) A[r * S + r] += GMIN;
+    for (let r = 0; r < this.N - 1; r++) A[r * S + r] += this.gmin;
     for (const d of this.devs) if (!d.perStep) d.stampA(cc);
     this.linDirty = false;
   }
@@ -321,6 +326,8 @@ export class JsEngine implements LiveEngine {
           this.t = save;
           sub /= 2;
         }
+        // too near singular for 1 pS on the very first step: start again with 1 nS (fresh devices: the failed tries left theirs)
+        if (!ok && f2.singular >= 0 && this.gmin < GMIN_SAFE && this.t === 0) { this.load(this.doc); this.gmin = GMIN_SAFE; this.linDirty = true; k--; continue; }
         if (!ok) {
           rep.diags.push(this.failDiag(f2, dt));
           this.ok = false;
