@@ -47,8 +47,9 @@ export const frame = signal<LiveFrame | null>(null);
 /** same frame, updated at most 30 times per second (for panels and tables) */
 export const frameSlow = signal<LiveFrame | null>(null);
 /** The frame the readouts show (Measurements, the inspector, the values on the canvas's probe tags): a copy of the
- *  live frame 4 times a second, so the numbers can be read (at 30 Hz they flickered). */
+ *  live frame `readoutHz` times a second (Measurements header: 4, 10 or 30; 30 flickered, 4 felt slow). */
 export const frameRead = signal<LiveFrame | null>(null);
+export const readoutHz = signal(10);
 /** Run time the scope's playhead points at while paused (set by the scope dock), else null. */
 export const scrubTime = signal<number | null>(null);
 /** engine steps since the previous published frame */
@@ -256,7 +257,7 @@ function publishFrame(force = false) {
       lastSlow = now; frameSlow.value = lf;
       const c = copyFrame(lf);
       snapPush(c);
-      if (force || now - lastRead > 250) { lastRead = now; frameRead.value = c; }
+      if (force || now - lastRead > 1000 / readoutHz.peek() - 8) { lastRead = now; frameRead.value = c; }
     }
   });
 }

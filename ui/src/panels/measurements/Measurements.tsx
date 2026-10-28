@@ -11,7 +11,11 @@ import { eng } from '@/shell/format';
 import { potText } from '@/engine/pot';
 import type { BscPart } from '@/engine/types';
 import { running } from '@/shell/adapters';
-import { floored } from '@/state/sim';
+import { floored, readoutHz } from '@/state/sim';
+import { rememberPref } from '@/state/ui';
+
+const RATES = [4, 10, 30];
+rememberPref('readoutHz', readoutHz, v => RATES.includes(v as number));
 
 function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
   const p = { type: part.type, p: part.p ?? {}, model: typeof part.p?.model === 'string' ? part.p.model as string : undefined };
@@ -88,7 +92,11 @@ export function Measurements() {
   return (
     <section class="panel meas-panel">
       <Resizer v="--meas-h" edge="top" min={120} max={() => window.innerHeight - 260} label="measurements" />
-      <h2>Measurements <span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Live' : 'Paused'}</span></h2>
+      <h2>Measurements <span class="meas-h-r"><span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Live' : 'Paused'}</span>
+        <label class="meas-rate" title="How often the readouts change: Measurements, the inspector and the values on the probe tags">Update
+          <select aria-label="Readout updates per second" value={readoutHz.value} onChange={e => { readoutHz.value = +(e.currentTarget as HTMLSelectElement).value; }}>
+            {RATES.map(r => <option key={r} value={r}>{r}/s</option>)}
+          </select></label></span></h2>
       {d.parts.length > 12 && <input class="op-filter meas-filter" type="search" placeholder={`Filter ${d.parts.length.toLocaleString('en-US')} parts (id, type, value)`} aria-label="Filter the measurements" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
       {parts.length === 0 ? <div class="empty">{q.trim() ? `Nothing matches "${q.trim()}".` : 'No parts yet.'}</div> : <>
         <div class="mrow2 mhd">{head('id', 'Part')}<span>Value</span>{head('v', 'V')}{head('i', 'I')}{head('p', 'P')}</div>
