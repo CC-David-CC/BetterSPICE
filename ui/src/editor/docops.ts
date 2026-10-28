@@ -122,6 +122,28 @@ function normalizeChild(doc: unknown, what: string, depth: number): BscDoc {
   try { return normalizeDoc({ bsc: 1, ...doc }, depth + 1); } catch (e) { throw new Error(`${what}: ${e instanceof Error ? e.message : e}`); }
 }
 
+/** Isolated ground domains of a sheet, in the order their first symbol appears. */
+export function groundDomains(doc: BscDoc): string[] {
+  return [...new Set(doc.parts.map(p => (p.type === 'gnd' ? gndDomain(p.p) : '')).filter(Boolean))];
+}
+/** A domain name no ground, flag, label or global of the sheet uses yet: ISO1, ISO2, ... */
+export function freeDomain(doc: BscDoc): string {
+  const used = new Set([...groundDomains(doc), ...doc.labels.map(l => l.name), ...(doc.power || []).map(p => p.net), ...(doc.globals || []).map(g => g.name)]);
+  let k = 1;
+  while (used.has('ISO' + k)) k++;
+  return 'ISO' + k;
+}
+/** Ops renaming domain `from` to `to` in one sheet: every ground symbol, power flag, global and net label of that name. */
+export function renameDomainOps(doc: BscDoc, from: string, to: string): Op[] {
+  const ops: Op[] = [];
+  for (const p of doc.parts) if (p.type === 'gnd' && gndDomain(p.p) === from) ops.push({ op: 'set', id: p.id, key: 'net', value: to });
+  for (const p of doc.power || []) if (p.net === from) ops.push({ op: 'set', id: powerId(p), key: 'net', value: to });
+  for (const g of doc.globals || []) if (g.name === from) ops.push({ op: 'set', id: globalId(g), key: 'name', value: to });
+  const labels = doc.labels.filter(l => l.name === from);
+  if (labels.length) ops.push({ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name: to, at: l.at })));
+  return ops;
+}
+
 export function nextId(doc: BscDoc, type: string, taken?: Set<string>): string {
   const pre = CATALOG[type]?.prefix || type.toUpperCase().slice(0, 2);
   let max = 0;

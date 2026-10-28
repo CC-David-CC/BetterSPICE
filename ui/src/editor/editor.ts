@@ -9,7 +9,8 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
-import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds } from './docops';
+import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds, groundDomains, freeDomain } from './docops';
+import { showToast } from '../state/ui';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
@@ -1720,6 +1721,15 @@ export class Editor {
     if (k === 'Backspace' && !C.selection.peek().length && C.sheetPath.peek().length) { C.closeSheet(); return handled(); }
     if (k === 'Delete' || k === 'Backspace') { C.deleteSelection(); return handled(); }
     if (k === ' ') { if (!this.spaceDown) { this.spaceDown = true; this.spaceUsed = false; } return handled(); }
+    // placing a ground: Tab steps main ground → each isolated domain of the sheet → a new domain (starting ISO2 meant
+    // typing its name in the inspector)
+    if (k === 'Tab' && !e.shiftKey && t.kind === 'place' && t.type === 'gnd') {
+      const d = C.doc.peek(), doms = groundDomains(d), order = ['', ...doms, freeDomain(d)];
+      const next = order[(order.indexOf(gndDomain(t.params)) + 1) % order.length];
+      C.tool.value = { ...t, variant: next ? 'iso' : undefined, params: { ...(t.params || {}), net: next || undefined } };
+      showToast(!next ? 'Main ground · Tab: isolated ground' : `Isolated ground ${next}${doms.includes(next) ? '' : ' (new domain)'} · Tab: next`, 2500);
+      return handled();
+    }
     // while placing (the tool stays after a drop), the key of the part being placed turns it; another part's key
     // switches the ghost to that part below (V, click, R gives a resistor). Ctrl+R / Ctrl+E rotate and mirror any part.
     if (t.kind === 'place') {

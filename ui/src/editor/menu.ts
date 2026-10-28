@@ -7,8 +7,8 @@ import { uiRequest } from './signals';
 import { CATALOG } from './symbols/index';
 import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
 import { engv, parseEng, TS } from '../engine/format';
-import { pkey, type BscProbe, type Pt } from '../engine/types';
-import { elementIds, labelId, wireId } from './docops';
+import { pkey, gndDomain, type BscPart, type BscProbe, type Pt } from '../engine/types';
+import { elementIds, labelId, wireId, freeDomain, renameDomainOps } from './docops';
 import { showToast } from '../state/ui';
 import { netGroundDomain, netShortName } from './netname';
 import { pathPrefix } from './flatten';
@@ -120,12 +120,28 @@ export function toggleSwitch(id: string): boolean {
 /** Types that take no device model: no Assign / Quick model in their menu. */
 const NO_MODEL = /^(gnd|switch|sw|wireseg|vdc|vsin|vpulse|vpwl|vsquare|vfunc|ifunc|idc|isin|battery)$/;
 
+/** A ground symbol's domain items: start a new isolated domain, rename the domain everywhere in the sheet (one undo
+ *  step: before, every symbol, flag and label had to be edited by hand), or make it the main ground again. */
+function groundItems(part: BscPart, x: number, y: number): Item[] {
+  const dom = gndDomain(part.p), d = C.doc.peek(), fresh = freeDomain(d);
+  const items: Item[] = [[`Start a new ground domain (${fresh})`, '', () => C.applyOps({ op: 'set', id: part.id, key: 'net', value: fresh }, 'user', { summary: `${part.id} starts ground domain ${fresh}` })]];
+  if (!dom) return items;
+  items.push([`Rename domain ${dom}…`, '', () => inlineAsk({
+    label: `Rename ground domain ${dom}`, value: dom, hint: 'Every ground symbol, flag and label of this name · Enter to apply',
+    validate: t => validName(t) ?? (/^(gnd|0)$/i.test(t) ? 'GND and 0 are the main ground; use "Make it the main ground".' : null),
+    onCommit: name => { if (name !== dom) C.applyOps(renameDomainOps(C.doc.peek(), dom, name), 'user', { summary: `Renamed ground domain ${dom} to ${name}` }); },
+  }, [x, y])]);
+  items.push(['Make it the main ground', '', () => C.applyOps({ op: 'set', id: part.id, key: 'net', value: null }, 'user', { summary: `${part.id} is the main ground` })]);
+  return items;
+}
+
 /** Show the part context menu at host-relative CSS px. */
 export function showPartMenu(host: HTMLElement, x: number, y: number, partId: string) {
   if (!C.selection.peek().includes(partId)) C.select([partId]);
   const part = C.doc.peek().parts.find(p => p.id === partId);
   const items: Item[] = [
     ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || ''))) ? [['Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
+    ...(part && part.type === 'gnd' ? groundItems(part, x, y) : []),
     ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
     ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', 'Dbl-click', () => openModelDialog(partId, 'library')], ...(quickKindOf(part) ? [['Quick model…', '', () => openModelDialog(partId, 'quick')]] : [])] as Item[] : []),
     ['Copy', 'Ctrl C', () => C.copySelection()],
