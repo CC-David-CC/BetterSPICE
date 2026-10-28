@@ -123,7 +123,7 @@ export const isError = (d: Diag) => d.severity === 'error';
 
 /** Live V / I / P of one part from the 10 Hz frame (read inside a component to subscribe at 10 Hz). */
 export function readingOf(id: string): Reading | null {
-  const f = S.frameSlow.value;
+  const f = S.readoutFrame.value;
   if (!f) return null;
   const r = S.partReading(id, f);
   return r && isFinite(r.v) ? { v: r.v, i: r.i, p: r.p } : null;

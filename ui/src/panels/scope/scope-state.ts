@@ -2,7 +2,7 @@
 import { batch, effect, signal } from '@preact/signals';
 import { logActivity, showToast, rememberPref } from '@/state/ui';
 import { activeScope, scopeCount } from './scope-options';
-import { running, traces, history, setZoomSpan } from '@/state/sim';
+import { running, traces, history, setZoomSpan, scrubTime } from '@/state/sim';
 import { scope } from '@/shell/adapters';
 
 export const scopeCursors = signal(false);
@@ -91,3 +91,9 @@ export function addToScope(partId: string, added = true) {
   logActivity('user', `Added ${partId} to ${where}`, [partId]);
   showToast(`${partId} added to ${where}`);
 }
+// paused, the readouts (Measurements, inspector, the values on the canvas's probe tags) show the moment under the
+// playhead; running, the live values
+effect(() => {
+  const ph = scopePlayhead.value, on = running.value, end = scope.value.tEnd;
+  scrubTime.value = !on && ph !== null ? end + ph : null;
+});

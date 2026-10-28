@@ -23,10 +23,11 @@ function advancedCount(part: Part, defs: ParamDef[]) {
 import { CodeTab } from './CodeTab';
 import { basicDefaultsFor } from './basicDefaults';
 import { applyOps, describeIds, parseWireId } from '@/state/circuit';
-import { frameSlow, pointV } from '@/state/sim';
+import { readoutFrame, pointV } from '@/state/sim';
 import { CATALOG } from '@/editor';
 import { SOURCE_TYPES, isSourceType } from '@/editor/retype';
 import { SourceFields } from './FuncGen';
+import { LiveValues } from './LiveValues';
 import { WireFields } from './WireFields';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
 
@@ -166,6 +167,7 @@ export function Inspector() {
         : selection.value.length > 1 && <div class="insp-note multi">{selection.value.length} parts selected; showing {part.id}.</div>}
       {/* the main ground is 0 V by definition: no readouts and nothing to add to a scope */}
       {!group && !(part.type === 'gnd' && !dom) && <Readouts id={part.id} />}
+      {!group && <LiveValues part={part} />}
       {part.type === 'pot' && <PotSplit part={part} />}
       {isCtrl && (
         <div class="insp-tabs" role="tablist">
@@ -209,14 +211,14 @@ export function Inspector() {
 
 /** Wires, net labels and probes: what they are and the live voltage there. */
 function OtherSelection({ ids }: { ids: string[] }) {
-  frameSlow.value;
+  readoutFrame.value;
   const first = ids[0];
   let pt: [number, number] | undefined, title = describeIds(ids), kind = 'Selection';
   const w = parseWireId(first);
   if (w) { pt = [w[0], w[1]]; kind = 'Wire'; }
   else if (first.startsWith('l:')) { const m = /@(-?\d+),(-?\d+)$/.exec(first); if (m) pt = [+m[1], +m[2]]; kind = 'Net label'; }
   else if (first.startsWith('p:')) { const pr = doc.value.probes.find(p => 'p:' + p.label === first); pt = pr?.at; kind = 'Probe'; }
-  const v = pt ? pointV(pt) : NaN;
+  const v = pt ? pointV(pt, readoutFrame.value) : NaN;
   return (
     <div class="insp" key={ids.join(' ')}>
       <div class="insp-head"><div class="insp-t"><div class="insp-title">{kind}</div><div class="insp-type">{title}</div></div></div>

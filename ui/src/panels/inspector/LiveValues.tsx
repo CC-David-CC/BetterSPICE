@@ -1,0 +1,64 @@
+// Inspector "Live values": everything the simulation knows about one part, refreshed with the readouts (4 Hz live, or
+// the moment under the scope's playhead while paused): the device's own quantities (a MOSFET's Vgs, Vds, Id and
+// region, a BJT's Vbe, Vce, Ic, Ib and beta, a diode's Vf and If), every pin's voltage and current, the power it
+// takes, and the engine's extra readouts for it.
+import { useState } from 'preact/hooks';
+import { readoutFrame, partReading, floored } from '@/state/sim';
+import { eng } from '@/shell/format';
+import { CATALOG } from '@/editor';
+import type { BscPart } from '@/engine/types';
+
+type Row = { label: string; value: number | string; unit?: string; title?: string };
+
+const num = (p: BscPart, k: string, d: number) => { const v = Number(p.p?.[k]); return isFinite(v) ? v : d; };
+
+/** The device's own quantities, from its pin voltages and currents (pins in docs/DEVICES.md order). */
+function deviceRows(part: BscPart, V: number[], I: number[]): Row[] {
+  const t = part.type;
+  if (t === 'nmos' || t === 'pmos') {
+    const [d, g, s] = [0, 1, 2];
+    const vgs = V[g] - V[s], vds = V[d] - V[s], vto = num(part, 'vto', t === 'nmos' ? 2 : -2);
+    const sg = t === 'nmos' ? 1 : -1, ov = sg * (vgs - vto);
+    const region = ov <= 0 ? 'Off (cut-off)' : sg * vds < ov ? 'Linear (triode)' : 'Saturation';
+    return [{ label: 'Vgs', value: vgs, unit: 'V' }, { label: 'Vds', value: vds, unit: 'V' }, { label: 'Id', value: I[d], unit: 'A', title: 'Drain current, into the drain' },
+      { label: 'Ig', value: I[g], unit: 'A' }, { label: 'Vgs − Vth', value: vgs - vto, unit: 'V', title: `Overdrive against Vth = ${eng(vto, 'V')} (the model's vto)` }, { label: 'Region', value: region, title: 'From the model\'s Vth and the pin voltages' }];
+  }
+  if (t === 'npn' || t === 'pnp') {
+    const [c, b, e] = [0, 1, 2];
+    const vbe = V[b] - V[e], vce = V[c] - V[e], sg = t === 'npn' ? 1 : -1;
+    const beta = Math.abs(I[b]) > 1e-15 ? I[c] / I[b] : NaN;
+    const region = sg * vbe < 0.5 ? 'Off (cut-off)' : sg * vce < 0.2 ? 'Saturation' : 'Active';
+    return [{ label: 'Vbe', value: vbe, unit: 'V' }, { label: 'Vce', value: vce, unit: 'V' }, { label: 'Ic', value: I[c], unit: 'A', title: 'Collector current, into the collector' },
+      { label: 'Ib', value: I[b], unit: 'A' }, { label: 'Ie', value: I[e], unit: 'A' }, { label: 'β (Ic / Ib)', value: isFinite(beta) ? beta.toFixed(1) : '–' }, { label: 'Region', value: region }];
+  }
+  if (t === 'diode' || t === 'led') return [{ label: 'Vf (A − K)', value: V[0] - V[1], unit: 'V' }, { label: 'If (A → K)', value: I[0], unit: 'A' }];
+  if (t === 'igbt') return [{ label: 'Vge', value: V[1] - V[2], unit: 'V' }, { label: 'Vce', value: V[0] - V[2], unit: 'V' }, { label: 'Ic', value: I[0], unit: 'A' }];
+  if (t === 'njf' || t === 'pjf') return [{ label: 'Vgs', value: V[1] - V[2], unit: 'V' }, { label: 'Vds', value: V[0] - V[2], unit: 'V' }, { label: 'Id', value: I[0], unit: 'A' }];
+  return [];
+}
+
+export function LiveValues({ part }: { part: BscPart }) {
+  const [open, setOpen] = useState(true);
+  const f = readoutFrame.value;
+  if (!f || part.pins.length < 2) return null;
+  const r = partReading(part.id, f);
+  if (!r) return null;
+  let names: string[] = [];
+  try { names = CATALOG[part.type]?.pinNames(part.variant, part.p) ?? []; } catch { names = []; }
+  const pin = (j: number) => names[j] || `pin ${j + 1}`;
+  const rows: Row[] = [...deviceRows(part, r.pinV, r.pinI)];
+  rows.push({ label: 'Power', value: r.pinI.reduce((s, c, j) => s + c * (r.pinV[j] || 0), 0), unit: 'W', title: 'Σ V·I over the pins: the power the part takes (negative: it delivers power)' });
+  r.pinV.forEach((v, j) => rows.push({ label: `V ${pin(j)}`, value: v, unit: 'V', title: 'Pin voltage against ground' }));
+  r.pinI.forEach((c, j) => rows.push({ label: `I ${pin(j)}`, value: c, unit: 'A', title: 'Current into the part at this pin' }));
+  const ex = f.extra?.[part.id];
+  if (ex) for (const [k, v] of Object.entries(ex)) if (typeof v === 'number') rows.push({ label: k, value: v, title: 'Engine readout' });
+  const show = (x: Row) => typeof x.value === 'string' ? x.value : !isFinite(x.value) ? '–' : x.unit ? eng(floored(x.value, x.unit), x.unit) : eng(x.value, '');
+  return (
+    <div class="insp-live">
+      <button class="insp-live-h" aria-expanded={open} onClick={() => setOpen(!open)}><span>{open ? '▾' : '▸'}</span>Live values<span class="insp-live-t">{eng(f.t, 's')}</span></button>
+      {open && <dl class="insp-live-g">
+        {rows.map(x => <div key={x.label} title={x.title ?? (typeof x.value === 'number' && x.unit ? eng(x.value, x.unit, 6) : undefined)}><dt>{x.label}</dt><dd>{show(x)}</dd></div>)}
+      </dl>}
+    </div>
+  );
+}

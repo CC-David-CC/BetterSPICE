@@ -46,6 +46,11 @@ export const dt = signal(doc.peek().sim.dt || 20e-6);
 export const frame = signal<LiveFrame | null>(null);
 /** same frame, updated at most 30 times per second (for panels and tables) */
 export const frameSlow = signal<LiveFrame | null>(null);
+/** The frame the readouts show (Measurements, the inspector, the values on the canvas's probe tags): a copy of the
+ *  live frame 4 times a second, so the numbers can be read (at 30 Hz they flickered). */
+export const frameRead = signal<LiveFrame | null>(null);
+/** Run time the scope's playhead points at while paused (set by the scope dock), else null. */
+export const scrubTime = signal<number | null>(null);
 /** engine steps since the previous published frame */
 export const stepsPerFrame = signal(0);
 export const usPerStep = signal(0);
@@ -201,6 +206,40 @@ function sheetPinCurrents(raw: Frame): Map<string, number> | undefined {
   return out;
 }
 
+/** Copies of the whole frame (every node voltage and pin current) at ~30 Hz since the last Restart / Clear, so the
+ *  readouts can show any moment the scope's playhead is put on while paused. When the budget is full every other
+ *  copy goes (like the scope history), so a long run keeps its start at a coarser spacing. */
+let snaps: LiveFrame[] = [];
+const SNAP_FLOATS = 8e6;
+function copyFrame(f: LiveFrame): LiveFrame {
+  return { ...f, nodeV: Float64Array.from(f.nodeV), pinI: f.pinI.map(a => (a ? Float64Array.from(a) : a)), wireI: Float64Array.from(f.wireI),
+    extra: f.extra ? Object.fromEntries(Object.entries(f.extra).map(([k, v]) => [k, { ...v }])) : f.extra };
+}
+function snapPush(f: LiveFrame) {
+  const last = snaps[snaps.length - 1];
+  if (last && f.t < last.t) snaps = [];
+  else if (last && f.t === last.t) snaps.pop();
+  snaps.push(f);
+  let size = f.nodeV.length + f.wireI.length;
+  for (const a of f.pinI) size += a ? a.length : 0;
+  const max = Math.max(64, Math.min(20000, Math.floor(SNAP_FLOATS / Math.max(1, size))));
+  if (snaps.length > max) snaps = snaps.filter((_, k) => k % 2 === 0 || k === snaps.length - 1);
+}
+/** The copy nearest to run time t. */
+function snapAt(t: number): LiveFrame | null {
+  if (!snaps.length) return null;
+  let lo = 0, hi = snaps.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (snaps[m].t < t) lo = m + 1; else hi = m; }
+  return lo > 0 && Math.abs(snaps[lo - 1].t - t) < Math.abs(snaps[lo].t - t) ? snaps[lo - 1] : snaps[lo];
+}
+/** What the readouts show: the moment under the scope's playhead while paused, else the live frame (4 Hz). */
+export const readoutFrame = computed<LiveFrame | null>(() => {
+  const t = scrubTime.value, f = frameRead.value;
+  if (t !== null && !running.value) return snapAt(t) ?? f;
+  return f;
+});
+let lastRead = 0;
+
 function publishFrame(force = false) {
   if (!rawValid) return;
   const f = viewFrame(raw);
@@ -213,7 +252,12 @@ function publishFrame(force = false) {
     time.value = f.t;
     // Panels (measurements, inspector, sim time) at ~30 Hz: smooth to the eye, still cheap because the
     // measurements table is virtualized and only visible rows re-render.
-    if (force || now - lastSlow > 33) { lastSlow = now; frameSlow.value = lf; }
+    if (force || now - lastSlow > 33) {
+      lastSlow = now; frameSlow.value = lf;
+      const c = copyFrame(lf);
+      snapPush(c);
+      if (force || now - lastRead > 250) { lastRead = now; frameRead.value = c; }
+    }
   });
 }
 
@@ -430,7 +474,7 @@ function loadEngine(r: BscDoc): Promise<void> {
   lastEditT = null;
   // a load restarts at t = 0; the previous document's frame must not be drawn on the new one meanwhile
   raw.t = 0; rawValid = false;
-  batch(() => { time.value = 0; frame.value = null; frameSlow.value = null; });
+  batch(() => { time.value = 0; frame.value = null; frameSlow.value = null; frameRead.value = null; });
   const sampler = buildSampler(d);
   const done = request({ t: 'load', id: ++reqId, v, doc: d, sampler }).then(() => {});
   sendRun();
@@ -493,6 +537,7 @@ export async function useEngine(prefer?: 'js' | 'wasm') {
 export function clearTraces() { resetTraces(); }
 function resetTraces() {
   const d = engineDoc;
+  snaps = [];
   history = newHistory(d.probes.length);
   traces.value = { probes: d.probes, store: newStore(d.probes.length), window: traces.peek().window, version: traces.peek().version + 1 };
   nextSample = 0;
@@ -638,6 +683,7 @@ function resumeEngine(r: BscDoc, key: number, st: TabLive) {
   raw.t = st.t; rawValid = false;
   // its diagnostics and run state at once, not on the reply: a tab left again before the reply was parked with the
   // previous tab's (a blown fuse's warning then showed in a circuit without a fuse)
+  snaps = []; frameRead.value = null;
   batch(() => { time.value = st.t; frame.value = null; frameSlow.value = null; running.value = st.running; [loadDiags.value, engineDiags.value, runDiags.value] = st.diags; halted.value = st.halted; });
   void request({ t: 'resume', id: ++reqId, v, key, doc: d, sampler: buildSampler(d) }, 'resume');
   sendRun();
@@ -751,7 +797,7 @@ export function partReading(id: string, f: Frame | null = frame.peek()): { v: nu
 
 /** V / I / P per part id, refreshed with frameSlow (measurements table, inspector). */
 export const readings = computed<Record<string, { v: number; i: number; p: number }>>(() => {
-  const f = frameSlow.value;
+  const f = readoutFrame.value;
   const out: Record<string, { v: number; i: number; p: number }> = {};
   if (!f) return out;
   for (const part of doc.value.parts) {
@@ -765,7 +811,7 @@ export const readings = computed<Record<string, { v: number; i: number; p: numbe
  *  power). Below it a value is solver residue (pV and fA on an idle resistor of a 5 V circuit) and reads 0; a real
  *  small signal of the circuit's own scale stays. Exports (CSV, copy) keep the exact values. */
 export const readoutFloor = computed(() => {
-  const f = frameSlow.value;
+  const f = readoutFrame.value;
   let v = 0, i = 0;
   if (f) {
     for (let k = 0; k < f.nodeV.length; k++) { const x = Math.abs(f.nodeV[k]); if (x > v && isFinite(x)) v = x; }

@@ -207,6 +207,8 @@ export class Editor {
     this.bind();
     // react to state
     this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; reducedMotion.value; this.markDirty(); }));
+    // the values on the probe tags (4 Hz live, or the scope's playhead while paused)
+    this.disposers.push(effect(() => { S.readoutFrame.value; this.markDirty(); }));
     // open-pin markers wait for a pause in the edits (drawDiags): redraw once it has passed
     this.disposers.push(C.onChange(e => {
       if (e.kind === 'meta') return;
@@ -886,8 +888,16 @@ export class Editor {
     const obst: Rect[] = [];
     const free = (r: Rect) => !fixedObst.hits(r) && !obst.some(o => o[0] < r[2] && o[2] > r[0] && o[1] < r[3] && o[3] > r[1]);
     ctx.font = `600 10px ${T.font}`;
+    // every tag carries its probe's value, always visible (not only on hover): a fixed-width box beside the name, so
+    // the tag keeps its place while the number changes
+    const rf = S.readoutFrame.peek();
+    const valW = Math.ceil(ctx.measureText('-000.0 mV').width) + 10;
     doc.probes.forEach((p, j) => {
       const col = T.tr[j % T.tr.length];
+      const unit = p.kind === 'i' ? 'A' : 'V';
+      const pv = rf ? S.probeValue(p, rf, doc) : NaN;
+      const valText = isFinite(pv) ? eng(S.floored(pv, unit), unit) : '–';
+      const vw = Math.max(valW, Math.ceil(ctx.measureText(valText).width) + 10);
       const id = 'p:' + p.label;
       const selected = sel.has(id);
       let anchor: Pt | undefined;
@@ -900,7 +910,7 @@ export class Editor {
       else { anchor = p.at; ring(p.at, false); if (p.kind === 'vd') ring(p.ref, true); }
       if (!anchor) return;
       const ax = anchor[0] * G, ay = anchor[1] * G;
-      const tw = Math.ceil(ctx.measureText(p.label).width) + 10, th = 14;
+      const lw = Math.ceil(ctx.measureText(p.label).width) + 10, tw = lw + vw, th = 14;
       let best: Rect | null = null;
       // nearest free spot: diagonals first, then straight out, stepping away from the ring
       const cands: Rect[] = [];
@@ -922,10 +932,15 @@ export class Editor {
       }
       if (!best) best = [ax + 9, ay - 9 - th, ax + 9 + tw, ay - 9];
       obst.push(best);
-      ctx.fillStyle = col; ctx.fillRect(best[0], best[1], tw, th);
+      ctx.fillStyle = col; ctx.fillRect(best[0], best[1], lw, th);
+      ctx.fillStyle = T.bg; ctx.fillRect(best[0] + lw, best[1], vw, th);
+      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(best[0] + lw + 0.5, best[1] + 0.5, vw - 1, th - 1);
       if (selected) { ctx.strokeStyle = T.sel; ctx.lineWidth = 1.5 / this.scale; ctx.strokeRect(best[0] - 1, best[1] - 1, tw + 2, th + 2); }
       ctx.fillStyle = T.bg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(p.label, best[0] + 5, best[1] + th / 2 + 0.5);
+      ctx.fillStyle = T.text; ctx.textAlign = 'right';
+      ctx.fillText(valText, best[0] + tw - 5, best[1] + th / 2 + 0.5);
+      ctx.textAlign = 'left';
       this.probeHits.push({ r: best, id, label: p.label });
       this.probeHits.push({ r: [ax - 9, ay - 9, ax + 9, ay + 9], id, label: p.label });
     });
