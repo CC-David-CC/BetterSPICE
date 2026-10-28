@@ -74,7 +74,9 @@ export function Resizer({ v, edge, min, max, label }: Props) {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
       el.classList.remove('on'); document.body.classList.remove('resizing-x', 'resizing-y');
       if (raf) cancelAnimationFrame(raf);
-      setPaneSize(v, last);
+      // a click without a drag keeps the remembered size: storing the rendered one replaced a size saved on a bigger
+      // window with the squeezed one shown on this window
+      if (last !== s0) setPaneSize(v, last);
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   };
