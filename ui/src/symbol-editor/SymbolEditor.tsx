@@ -116,6 +116,9 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   const [draft, setDraft] = useState<{ a: [number, number]; b: [number, number]; pts?: [number, number][] } | null>(null);
   const [listText, setListText] = useState(() => (target.kind === 'pins' ? target.pins : init.sym.pins).map((p: any) => `${p.number} ${p.name || '-'}${p.function ? ' ' + p.function : ''}`).join('\n'));
   const [status, setStatus] = useState('');
+  /** a Save was tried: the audit's errors read as errors from then on; before, they are the steps still to do (a blank
+   *  new symbol greeted the user with a red "1 error") */
+  const [tried, setTried] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ kind: 'move' | 'pan' | 'draw'; sx: number; sy: number; start: [number, number]; orig: SymbolDoc; cx: number; cy: number; moved: boolean } | null>(null);
@@ -311,7 +314,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   /* ---------------------------------------------------------- save */
   const canSave = !audit.errors.length;
   const doSave = async (mode: 'target' | 'library' | 'download') => {
-    if (!canSave) { setStatus(`Fix ${audit.errors.length} error${audit.errors.length > 1 ? 's' : ''} first: ${audit.errors[0]}`); return; }
+    if (!canSave) { setTried(true); setStatus(`Fix ${audit.errors.length} error${audit.errors.length > 1 ? 's' : ''} first: ${audit.errors[0]}`); return; }
     const out: SymbolDoc = { bssym: 1, ...sym };
     try {
       if (mode === 'download') {
@@ -373,7 +376,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
           <label class="se-idf"><span>Id</span><input class="input" value={idText ?? sym.id} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setIdText(v); setSym({ ...sym, id: slugId(v) }, false); }} onBlur={() => setIdText(null)} /></label>
           <label class="se-idf"><span>Title</span><input class="input" value={sym.title || ''} onInput={e => setSym({ ...sym, title: (e.currentTarget as HTMLInputElement).value }, false)} /></label>
           <span class="pill">Pins <b>{sym.pins.length}</b></span>
-          <span class={'pill'}><i class={audit.errors.length ? 'err' : audit.warnings.length ? 'off' : ''} />{audit.errors.length ? `${audit.errors.length} error${audit.errors.length > 1 ? 's' : ''}` : audit.warnings.length ? `${audit.warnings.length} warning${audit.warnings.length > 1 ? 's' : ''}` : 'Audit clean'}</span>
+          <span class={'pill'}><i class={audit.errors.length ? (tried ? 'err' : 'off') : audit.warnings.length ? 'off' : ''} />{audit.errors.length ? (tried ? `${audit.errors.length} error${audit.errors.length > 1 ? 's' : ''}` : `${audit.errors.length} to do`) : audit.warnings.length ? `${audit.warnings.length} warning${audit.warnings.length > 1 ? 's' : ''}` : 'Audit clean'}</span>
           <span class="x">Esc closes · Ctrl+Z undo · wheel zoom · right-drag pan</span>
         </div>
         <div class="se-body">
@@ -435,7 +438,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
             <div class="card"><h5>Audit <span>live</span></h5>
               <ul class="se-audit">
                 {!audit.errors.length && !audit.warnings.length && <li class="ok">No drawing outside the body, no overlapping names, every pin on the grid.</li>}
-                {audit.errors.map((m, i) => <li key={'e' + i} class="e">{m}</li>)}
+                {audit.errors.map((m, i) => <li key={'e' + i} class={tried ? 'e' : 'todo'}>{m}</li>)}
                 {audit.warnings.map((m, i) => <li key={'w' + i} class="w">{m}</li>)}
               </ul>
             </div>
@@ -452,7 +455,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
           <button class="btn2" onClick={onClose}>Cancel</button>
           <button class="btn2" onClick={() => doSave('download')} disabled={!canSave}>Download .bssym</button>
           {target.kind !== 'pins' && target.onSave && <button class="btn2" onClick={() => doSave('library')} disabled={!canSave}>Save to My parts</button>}
-          <button class="btn2 pri" onClick={() => doSave('target')} disabled={!canSave} title={canSave ? '' : audit.errors[0]}>{saveLabel}</button>
+          <button class="btn2 pri" onClick={() => doSave('target')} title={canSave ? '' : audit.errors[0]}>{saveLabel}</button>
         </div>
       </div>
     </div>

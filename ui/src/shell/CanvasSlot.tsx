@@ -1,5 +1,5 @@
 // Center canvas slot: the editor canvas, the AI presence bar and the engine state pills.
-import { computed } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { running, halted, diags, doc } from './adapters';
 import { AgentPresence } from './AgentPresence';
 import { EditorCanvas } from './editor-slot';
@@ -12,6 +12,13 @@ import { tool } from '@/state/circuit';
 export const emptySheet = computed(() => doc.value.parts.length === 0);
 /** Diagnostics as the shell shows them (status bar, Diagnostics panel, halt pill): none for an empty sheet. */
 export const shownDiags = computed(() => (emptySheet.value ? [] : diags.value));
+/** Edits have paused for 1.5 s. A pin left open while drawing is normal: the canvas waits that long before it draws the
+ *  open dot, and the badges wait too (they jumped to 6 while an optocoupler and a source were being wired). */
+const quiet = signal(true);
+let quietTimer: ReturnType<typeof setTimeout> | undefined;
+effect(() => { doc.value; quiet.value = false; clearTimeout(quietTimer); quietTimer = setTimeout(() => { quiet.value = true; }, 1500); });
+/** Diagnostics the badges count (status bar, dock tab): open pins only once the edits pause. */
+export const badgeDiags = computed(() => (quiet.value ? shownDiags.value : shownDiags.value.filter(d => d.code !== 'E_UNCONNECTED_PIN')));
 /** The error that stopped the engine (first error diagnostic), or null while it can run. */
 export const haltReason = computed(() => (halted.value && !emptySheet.value ? shownDiags.value.find(d => d.severity === 'error')?.code ?? 'error' : null));
 

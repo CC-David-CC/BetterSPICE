@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
 import { scope, diags, frameSlow } from '@/shell/adapters';
+import { badgeDiags } from '@/shell/CanvasSlot';
 import { LogicAnalyzer, logicView } from '@/logic';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
@@ -286,7 +287,9 @@ function FftBody() {
   return <WaveView x={w.t} xUnit="Hz" xLog panes={[{ series: w.series, yRange }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
-const errCount = computed(() => diags.value.length);
+// the badges' list (open pins once edits pause), red only when there is an error: a warning alone was a red "1"
+const errCount = computed(() => badgeDiags.value.length);
+const errOnly = computed(() => badgeDiags.value.some(d => d.severity === 'error'));
 /** Whether each plot tab has something to zoom, measure or fit (its tools are disabled otherwise). A boolean per tab,
  *  so the dock header re-renders only when one flips, not with every scope frame. */
 const plotData = computed(() => {
@@ -346,7 +349,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
           {tabBtn('scope', scopesShown.value > 1 ? `Scopes (${scopesShown.value})` : 'Scope')}{tabBtn('bode', 'Bode')}{tabBtn('fft', 'FFT')}{extraBtn('logic', 'Logic', null)}
           <span class="sep" />
           {extraBtn('console', 'Console', consoleLog.value.some(c => c.level === 'error') ? <span class="count">{consoleLog.value.filter(c => c.level === 'error').length}</span> : null)}
-          {extraBtn('diagnostics', 'Diagnostics', errCount.value ? <span class="count">{errCount.value}</span> : null)}
+          {extraBtn('diagnostics', 'Diagnostics', errCount.value ? <span class={'count' + (errOnly.value ? '' : ' warn')}>{errCount.value}</span> : null)}
           {extraBtn('activity', 'Activity', null)}
         </ScrollTabs>
         <span class="legend" />

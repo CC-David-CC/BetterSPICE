@@ -37,6 +37,8 @@ export const SYMED_STYLE = `
 .symed .se-audit li::before { content: ''; position: absolute; left: 0; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 .symed .se-audit li.w::before { background: var(--warn); }
 .symed .se-audit li.e::before { background: var(--danger); }
+.symed .se-audit li.todo { color: var(--muted); }
+.symed .se-audit li.todo::before { background: none; border: 1px solid var(--muted); width: 5px; height: 5px; }
 .symed .se-orient { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 10px; }
 .symed .se-orient figure { margin: 0; display: grid; gap: 2px; justify-items: center; }
 .symed .se-orient canvas { width: 100%; aspect-ratio: 1; display: block; background: var(--sch-bg); border: 1px solid var(--rule); border-radius: var(--radius-surface); }

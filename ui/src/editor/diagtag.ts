@@ -1,0 +1,20 @@
+// Canvas tags of diagnostics (QL-09): a short phrase instead of the raw code ("ISO2 tied to GND", not "W_ISO_TIED").
+// The hover card and the Diagnostics panel keep the code.
+import type { Diag } from '../engine/types';
+
+const TITLE: Record<string, string> = {
+  E_NO_GROUND: 'No ground', E_FLOATING_NET: 'Floating net', E_UNCONNECTED_PIN: 'Unconnected pin', E_VSRC_LOOP: 'Source loop',
+  E_VSRC_SHORT: 'Shorted source', E_ISRC_OPEN: 'Current source open', E_PARAM: 'Bad value', E_SINGULAR: 'No solution',
+  E_NEWTON: 'Did not converge', E_TIMESTEP: 'Step too small', E_MODEL: 'Model problem', E_SCRIPT: 'Script error',
+  E_PARSE: 'Unreadable', E_NUMERIC: 'Numeric error',
+};
+
+export function diagTag(d: Pick<Diag, 'code' | 'message'>): string {
+  if (d.code === 'W_ISO_TIED') {
+    // "Isolated ground ISO2 is joined to the main ground" / "Isolated grounds ISO1 and ISO2 are joined into one net"
+    const m = /^Isolated grounds? (.+?) (?:is|are) joined (to the main ground|into one net)/.exec(d.message);
+    if (m) return m[2].startsWith('to') ? `${m[1]} tied to GND` : `${m[1].replace(/ and /g, ' + ')} tied`;
+    return 'Isolated ground tied';
+  }
+  return TITLE[d.code] ?? d.code;
+}

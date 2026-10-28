@@ -4,7 +4,7 @@ import { doc, editor, selection, type Diag } from '@/shell/adapters';
 import { shownDiags as diags } from '@/shell/CanvasSlot';
 import { eng } from '@/shell/format';
 import { applyOps, root, topology } from '@/state/circuit';
-import { pkey } from '@/engine/types';
+import { pkey, gndDomain } from '@/engine/types';
 import { prettyNetText } from '@/editor/netname';
 import { activeTool, showToast } from '@/state/ui';
 
@@ -41,6 +41,27 @@ function quickFixes(d: Diag): { label: string; title: string; run: () => void }[
         { op: 'add', splice: false, part: { type: 'gnd', pins: [g] } },
       ], 'user', { summary: 'Added a 1 GΩ bleeder to ground' });
     } }];
+  }
+  if (d.code === 'W_ISO_TIED') {
+    // the isolated ground symbols of the joined net (the diagnostic names them)
+    const gs = parts.filter(p => p.type === 'gnd' && d.parts.includes(p.id) && gndDomain(p.p));
+    if (!gs.length) return [];
+    const names = [...new Set(gs.map(p => gndDomain(p.p)))];
+    const toMain = /main ground/.test(d.message);
+    const show = { label: 'Show the tie', title: 'Select the wires and labels of the net that joins the grounds', run: () => {
+      const t = topology.peek(), d0 = doc.peek(), p0 = gs[0].pins[0];
+      const net = t.netOf.get(pkey(p0[0], p0[1]));
+      if (net === undefined) return;
+      const on = (x: number, y: number) => t.netOf.get(pkey(x, y)) === net;
+      selection.value = [...d0.wires.filter(w => on(w[0], w[1])).map(w => `w:${w.join(',')}`), ...d0.labels.filter(l => on(l.at[0], l.at[1])).map(l => `l:${l.name}@${l.at[0]},${l.at[1]}`)];
+      editor.focus(gs.map(p => p.id));
+    } };
+    const ids = gs.map(p => p.id);
+    // tied to GND: the symbols become main grounds; two domains tied: one name for both
+    const fix = toMain
+      ? { label: 'Make it the main ground', title: `Clear the name of ${ids.join(', ')}: they become main grounds`, run: () => applyOps(ids.map(id => ({ op: 'set', id, key: 'net', value: '' })), 'user', { summary: `Made ${ids.join(', ')} main grounds` }) }
+      : { label: `Name them all ${names[0]}`, title: `${names.join(' and ')} are one net already: give their symbols one name`, run: () => applyOps(ids.map(id => ({ op: 'set', id, key: 'net', value: names[0] })), 'user', { summary: `Renamed ${ids.join(', ')} to ${names[0]}` }) };
+    return [show, fix];
   }
   if (d.code === 'E_UNCONNECTED_PIN' && d.parts.length === 1 && parts.some(p => p.id === d.parts[0])) {
     const id = d.parts[0];

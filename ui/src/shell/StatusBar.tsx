@@ -1,5 +1,5 @@
 import { computed } from '@preact/signals';
-import { shownDiags, emptySheet } from './CanvasSlot';
+import { badgeDiags, emptySheet } from './CanvasSlot';
 import { dt, usPerStep, nodeCount, fps, engineName, halted, running } from './adapters';
 import { eng } from './format';
 import { runCommand } from './commands';
@@ -36,8 +36,8 @@ const toolHint = computed<string | null>(() => {
   }
 });
 
-const errs = computed(() => shownDiags.value.filter(d => d.severity === 'error').length);
-const warns = computed(() => shownDiags.value.filter(d => d.severity !== 'error').length);
+const errs = computed(() => badgeDiags.value.filter(d => d.severity === 'error').length);
+const warns = computed(() => badgeDiags.value.filter(d => d.severity !== 'error').length);
 
 export function StatusBar() {
   return (
