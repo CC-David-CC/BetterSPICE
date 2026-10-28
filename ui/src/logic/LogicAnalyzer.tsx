@@ -36,6 +36,10 @@ export function LogicAnalyzer(props: { class?: string }) {
   const [, force] = useState(0);
   const cursors = useRef<{ a: number | null; b: number | null }>({ a: null, b: null });
   const lastTrig = useRef<number>(-Infinity);
+  /** trigger mode at the last redraw, and the sim time it was armed at (off -> normal / single): only edges after
+   *  arming trigger, as on a scope (Single fired at once on an edge recorded long before) */
+  const lastMode = useRef<TrigMode>('off');
+  const armedAt = useRef(-Infinity);
   const lastNow = useRef(0);
   const nameW = useRef(140);
   const fmtRef = useRef(fmt); fmtRef.current = fmt;
@@ -62,10 +66,12 @@ export function LogicAnalyzer(props: { class?: string }) {
       const now = S.time.peek();
       let end = lv.end ?? now;
       // time went back (Restart, another circuit): the last trigger belongs to the old run
-      if (now < lastNow.current) lastTrig.current = -Infinity;
+      if (now < lastNow.current) { lastTrig.current = -Infinity; armedAt.current = -Infinity; }
       lastNow.current = now;
       // trigger: latest matching edge with enough post-trigger data, newer than the last one
       const tg = logicTrigger.peek();
+      if (tg.mode !== 'off' && lastMode.current === 'off') armedAt.current = now;
+      lastMode.current = tg.mode;
       if (tg.mode !== 'off' && tg.trace) {
         const tr = digital.peek().traces.find(t => t.name === tg.trace);
         if (tr) {
@@ -73,12 +79,13 @@ export function LogicAnalyzer(props: { class?: string }) {
           forEachEdge(tr, (t, v) => {
             const ok = tg.cond === 'rise' ? prev === 0 && v >= 1 : tg.cond === 'fall' ? prev >= 1 && v === 0 : tg.cond === 'any' ? true
               : Number(tg.cond.replace(/^=/, '')) === v;
-            if (ok && t <= now - span / 2 && t > lastTrig.current) found = t;
+            if (ok && t <= now - span / 2 && t > lastTrig.current && t > armedAt.current) found = t;
             prev = v;
           });
           if (found > -Infinity) {
             lastTrig.current = found;
-            if (tg.mode === 'single') { S.pause(); logicTrigger.value = { ...tg, mode: 'off' }; }
+            // single: pause and hold the window on the edge (the view stays there, not back at the live end)
+            if (tg.mode === 'single') { S.pause(); lastMode.current = 'off'; logicTrigger.value = { ...tg, mode: 'off' }; logicView.value = { span: lv.span, end: found + span / 2 }; }
           }
           if (lastTrig.current > -Infinity) end = lastTrig.current + span / 2;
         }
@@ -174,7 +181,8 @@ export function LogicAnalyzer(props: { class?: string }) {
         ctx.fillStyle = th.surface; ctx.fillRect(W - tw - 10, 4, tw, 20); ctx.strokeStyle = th.rule; ctx.strokeRect(W - tw - 10 + 0.5, 4.5, tw, 20);
         ctx.fillStyle = th.text; ctx.textAlign = 'left'; ctx.fillText(txt, W - tw - 2, 14.5);
       }
-      if (logicTrigger.peek().mode !== 'off' && lastTrig.current > -Infinity) {
+      // the trigger point: while armed, and on the window a Single trigger holds
+      if ((logicTrigger.peek().mode !== 'off' || logicView.peek().end !== null) && lastTrig.current > -Infinity) {
         const x = Math.round(X(lastTrig.current)) + 0.5;
         ctx.fillStyle = th.cur; ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x, 7); ctx.closePath(); ctx.fill();
       }
