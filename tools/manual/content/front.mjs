@@ -32,9 +32,9 @@ const quickStart = () => `
 ${fig('qs-example', 'The example <b>RC low-pass, 1.6 kHz</b> running: the circuit on the canvas, V in and V out on the scope below it. The library is to the left of the canvas and the inspector to the right.', '', { width: 120, crop: false })}
 <h3>Open a running circuit</h3>
 ${steps([
-  'Start BetterSPICE from the Start menu.' + see('A demonstration circuit opens. The wires are coloured and dots move along them: the circuit is already running.'),
+  'Start BetterSPICE from the Start menu.' + see('A demonstration circuit opens, named <b>Rectifier and LDO · example</b>. The wires are coloured and dots move along them: the circuit is already running.'),
   'Press ' + k('E') + '.' + see('The example browser opens.'),
-  'Type <code>rc low</code>, select <b>RC low-pass, 1.6 kHz</b> and press ' + k('Enter') + '.' + see('A new tab opens. The scope at the bottom shows two traces: <b>V in</b>, a 200 Hz sine with a fast 20 kHz ripple on it, and <b>V out</b>, the same slow sine with almost none of the ripple.') + ifsee('Paused at the bottom left of the canvas.', 'Press ' + k('Space') + '.'),
+  'Type <code>rc low</code>, select <b>RC low-pass, 1.6 kHz</b> and press ' + k('Enter') + '.' + see('A new tab named <b>RC low-pass, 1.6 kHz · example</b> opens. The scope at the bottom shows two traces: <b>V in</b>, a 200 Hz sine with a fast 20 kHz ripple on it, and <b>V out</b>, the same slow sine with almost none of the ripple.') + ifsee('<b>paused</b> in the status bar,', 'press ' + k('Space') + '.'),
 ])}
 <h3>Change a value while it runs</h3>
 ${steps([
@@ -44,9 +44,8 @@ ${steps([
 ])}
 <h3>Read the frequency response</h3>
 ${steps([
-  'Press ' + k('F7') + '.' + see('<b>Simulation setup</b> opens on the <b>AC sweep</b> tab. <b>Input source</b> is V1, from 1 Hz to 1 MHz.'),
-  'Click <b>Run AC sweep</b>.' + see('The Analysis view shows the Bode plot: flat, then falling 20 dB per decade. The strip above the plot reads <b>−3 dB at 1.59 kHz</b>, which is 1 / (2π × 1 kΩ × 100 nF).') + ifsee('nothing plotted,', 'press ' + k('Ctrl+1') + ' and then ' + k('Ctrl+2') + ' to bring the Analysis view to the front.'),
-  'Press ' + k('Ctrl+1') + '.' + see('The schematic is back, still running.'),
+  'Press ' + k('F7') + '.' + see('The example already has an AC setup (V1, 1 Hz to 1 MHz), so the sweep runs at once. The window splits: the schematic on top, the Analysis view below with the Bode plot, flat, then falling 20 dB per decade. The strip above the plot reads <b>−3 dB at 1.59 kHz</b>, which is 1 / (2π × 1 kΩ × 100 nF).') + ifsee('the <b>Simulation setup</b> dialog instead,', 'the circuit has no AC setup yet. Click <b>Run AC sweep</b> in it: the setup is saved, and ' + k('F7') + ' runs it from then on.'),
+  'Press ' + k('Ctrl+1') + '.' + see('The schematic fills the window again, still running.'),
 ])}
 ${tip('Where next.', `Draw a circuit of your own in ${ref('t1')}. Look up a job in the ${ref('tasks', 'task index')}. If a step did not work, go to ${ref('trouble')}.`)}
 `;

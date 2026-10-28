@@ -26,7 +26,12 @@ mkdirSync(outDir, { recursive: true });
 const ev = (fn, ...a) => page => page.evaluate(fn, ...a);
 const wait = ms => () => sleep(ms);
 const ex = file => [ev(f => window.__bs.openExamplePath(f), file), wait(900)];
-const warm = s => ev(s => window.__bs.warm(s), s);
+// Let the live simulation run until its time reaches s seconds. (The old warm() hook stepped the engine by hand; since the
+// engine runs in the core worker, that queued thousands of steps and stalled the page, so we just wait for real time.)
+const warm = s => async page => {
+  await page.waitForFunction(s => window.__bsState.S.time.peek() >= s, { timeout: 45000, polling: 250 }, s).catch(() => {});
+  await sleep(150);
+};
 const pause = ev(() => window.__bs.pause());
 const run = id => ev(id => window.__bs.run(id), id);
 const key = (k, mod) => async page => { if (mod) await page.keyboard.down(mod); await page.keyboard.press(k); if (mod) await page.keyboard.up(mod); await sleep(400); };
@@ -54,6 +59,9 @@ const partXY = (page, id) => page.evaluate(id => {
   return [r.left + e.ox + gx * 20 * e.scale, r.top + e.oy + gy * 20 * e.scale];
 }, id);
 const rightClickPart = id => async page => { const xy = await partXY(page, id); if (!xy) throw new Error('no part ' + id); await page.mouse.click(xy[0], xy[1], { button: 'right' }); await sleep(500); };
+// make the open circuit "touched" so the next example or File > New opens a tab of its own instead of reusing this one
+const touch = ev(() => { const C = window.__bsState.C, r = window.__bs.firstPartOfType(['res']); C.applyOps({ op: 'set', id: r, key: 'r', value: 1234 }, 'user', { summary: 'Changed a resistor' }); });
+const addR = ev(() => window.__bsState.C.applyOps({ op: 'add', part: { type: 'res', id: 'R1', pins: [[10, 10], [14, 10]], p: { r: 1000 } } }, 'user', { summary: 'Added R1' }));
 const firstOf = types => ev(t => window.__bs.firstPartOfType(t), types);
 const analysis = (k, params = {}) => [...Object.entries(params).map(([p, v]) => ev((k, p, v) => window.__bs.setAnalysisParam(k, p, v), k, p, v)), ev(k => window.__bs.runAnalysis(k), k), wait(1800)];
 const setup = k => [ev(k => window.__bs.setup(k), k), wait(700)];
@@ -244,7 +252,7 @@ const SCENES = [
   { name: 'tline', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'microstrip')), wait(1200)], clip: clipSel('aside.side', 0, 560) },
   { name: 'tline-diff', steps: [warm(0.02), ev(() => window.__bs.addTline('tline_diff', 'microstrip')), wait(1200)], clip: clipSel('aside.side', 0, 560) },
   // ---- simulate and analyses
-  ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: 'setup-' + k, steps: [...ex(HP), pause, ...setup(k)] })),
+  ...['tran', 'ac', 'dc', 'op', 'step', 'fft'].map(k => ({ name: 'setup-' + k, steps: [...ex(HP), pause, ...setup(k)], clip: clipSel('.dlg', 0) })),
   { name: 'analysis-tran', steps: [...ex(HP), warm(0.01), ...analysis('tran', { stop: '20m' })] },
   { name: 'analysis-ac', steps: [...ex(HP), ...analysis('ac')] },
   { name: 'analysis-dc', steps: [...ex('basics/voltage-divider.bsc'), ...analysis('dc')] },
@@ -291,6 +299,13 @@ const SCENES = [
   { name: 'symbol-pins', steps: [pause, run('tools.symbolEditor'), wait(1200), async page => {
     const ta = await page.$('textarea'); if (ta) { await ta.click(); await page.keyboard.type('1 VIN in\n2 GND gnd\n3 EN in\n4 NC nc\n5 VOUT out'); }
     await sleep(300); }, clickText('Auto-place pins'), wait(900)] },
+  // ---- third edition: ground domains, document tabs, per-tab analysis results, the empty scope
+  { name: 'iso-menu', steps: [...ex('interface/isolated-grounds-transformer-opto.bsc'), wait(1500), pause, rightClickPart('GNDI1'), wait(500)], clip: clipSel('.bs-menu', 40) },
+  { name: 'tabs-list', steps: [...ex('filters/rc-low-pass.bsc'), touch, ...ex('filters/active-high-pass.bsc'), touch, ...ex('basics/voltage-divider.bsc'), touch, key('n', 'Control'), wait(600), addR, key('n', 'Control'), wait(600), addR,
+    wait(9000), ev(() => document.querySelector('.dt-list')?.click()), wait(600)], clip: page => page.evaluate(() => { const r = document.querySelector('.doctabs').getBoundingClientRect(), m = document.querySelector('.dt-menu')?.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: (m ? m.bottom : r.bottom) - r.top + 10 }; }) },
+  { name: 'analysis-edited', steps: [...ex(HP), warm(0.01), ...analysis('ac'), ev(() => { const r = window.__bs.firstPartOfType(['res']); window.__bsState.C.applyOps({ op: 'set', id: r, key: 'r', value: 2200 }, 'user', { summary: 'Changed a resistor' }); }), wait(1200)] },
+  { name: 'analysis-notrun', steps: [...ex(HP), warm(0.01), ...analysis('ac'), run('analysis.show.fft'), wait(1200)] },
+  { name: 'scope-empty', steps: [key('n', 'Control'), wait(800), run('view.scope'), wait(800)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.62), width: 1000, height: Math.round(innerHeight * 0.38) - 26 })) },
   ...SEQS,
 ];
 // a one-part circuit: the part X1 across a load, for inspector pictures

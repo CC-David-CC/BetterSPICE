@@ -7,7 +7,7 @@ export const DIAG = [
     ['E_NO_GROUND', 'The circuit has no ground.', 'Place a ground symbol on the 0 V net.'],
     ['E_FLOATING_NET', 'Net N (pins…) has no DC path to ground.', 'Add a resistor from the net to ground, or connect the capacitor or gate that isolates it.'],
     ['W_FLOATING_NET', 'The same, for a net named like GND or SHIELD, or held only by connectors: it is held at 0 V by gmin.', 'Usually harmless. Connect it if it matters.'],
-    ['W_ISO_TIED', 'Isolated ground ISO1 is joined to the main ground, so it is not isolated. Or: isolated grounds ISO1 and ISO2 are joined into one net.', 'Remove the wire, label or ground that joins them, or clear the ground’s name to make it the main ground.'],
+    ['W_ISO_TIED', 'Isolated ground ISO1 is joined to the main ground, so it is not isolated. Or: isolated grounds ISO1 and ISO2 are joined into one net. The canvas tag reads <i>ISO1 tied to GND</i>.', 'Click <b>Show the tie</b> to select the joining wires and labels and remove them. Or click <b>Make it the main ground</b> (<b>Name them all ISO1</b> for two joined domains).'],
     ['E_UNCONNECTED_PIN', 'R1 pin 2 is not connected to anything. A warning, drawn as a small open dot 1.5 s after the last edit.', 'Wire the pin or delete the part. The Diagnostics row has <b>Wire it</b> and <b>Delete</b>.'],
     ['E_VSRC_SHORT', 'V1 is shorted: both pins are on one net.', 'Remove the wire across it.'],
     ['E_VSRC_LOOP', 'V1 and L1 form a loop of voltage sources and inductors, the current around it is undefined.', 'Add a series resistor, or give the inductor a small dcr.'],
@@ -87,14 +87,17 @@ export const DIAG_COUNT = new Set(DIAG.flatMap(([, rows]) => rows.map(r => r[0].
 
 // ------------------------------------------------------------------ troubleshooting
 const GROUPS = [
-  ['Nothing happens, or every reading is 0 V', 'First look at the pill at the bottom left of the canvas: <b>Running</b>, <b>Paused</b> or <b>Halted</b>.', [
-    ['Every voltage reads 0 V and the pill says <b>Paused</b>', 'The live simulation is paused.', 'Press ' + k('Space') + '. The colours and readings start to move.'],
-    ['Every voltage reads 0 V and the pill says <b>Running</b>', 'The circuit has no source, or the source is not wired in.', 'Place a source (' + k('V') + ' for DC, ' + k('A') + ' for a sine) and wire both of its pins.'],
+  ['Nothing happens, or every reading is 0 V', 'First look at the status bar: <b>Live MNA · WASM · running</b>, <b>· paused</b> or <b>· halted</b>. Only a halt is also shown on the canvas.', [
+    ['Every voltage reads 0 V and the status bar says <b>paused</b>', 'The live simulation is paused.', 'Press ' + k('Space') + '. The colours and readings start to move.'],
+    ['Every voltage reads 0 V and the status bar says <b>running</b>', 'The circuit has no source, or the source is not wired in.', 'Place a source (' + k('V') + ' for DC, ' + k('A') + ' for a sine) and wire both of its pins.'],
     ['A wire ends in a pair of net labels instead of a line', 'Every route between its two ends would have run through another pin.', 'Nothing is wrong: the labels join the two ends. Move a part to make room and draw the wire again if you want a line.'],
     ['Wires stay grey after you drew them', 'The wire ends are not on pins, so nothing is connected.', 'Wires join only at their ends and at pins. Drag from pin to pin, or use the Wire tool (' + k('W') + ') and click the pins.'],
     ['An empty sheet with a start hint, and <b>idle</b> in the status bar', 'There is nothing to run yet.', 'Place parts, or click <b>Open an example</b> or <b>Import</b> in the hint. The live simulation starts on the parts by itself.'],
-    ['The scope is empty: <i>"No probes. Select a part and press Add to scope, or use the probe tool (P)."</i>', 'Nothing is probed.', 'Press ' + k('P') + ' and click a net, or select a part and click <b>Add to scope</b> (' + ref('howto-sim#Probe a signal and read it on the scope') + ').'],
+    ['The scope shows one line, <i>"No probes yet. Select a part and press Add to scope, drag a trace name here, or"</i>, and a <b>Probe tool (P)</b> button', 'Nothing is probed.', 'Click <b>Probe tool (P)</b>, or press ' + k('P') + ' and click a net, or select a part and click <b>Add to scope</b> (' + ref('howto-sim#Probe a signal and read it on the scope') + ').'],
     ['The scope shows a blur', 'The timebase is too fast for the signal.', 'Press ' + k('1') + ' (1 ms/s) or ' + k('2') + ', or type a slower timebase in the toolbar.'],
+    ['An analysis key (' + k('F7') + ', ' + k('F8') + ', ' + k('Shift+F7') + '…) opens the setup instead of running', 'The circuit has no saved setup for that analysis yet.', 'Click <b>Run</b> in the setup. It is saved, and the key runs the analysis from then on. ' + k('F6') + ' opens the setup again.'],
+    ['In Split view, clicking the schematic selects a part instead of adding a trace', 'A plain click edits, as in the Schematic view.', 'Hold ' + k('Alt') + ' and click the net or part to add its trace.'],
+    ['<b>Esc</b> did not close the dialog', 'In a dialog field, the first Esc cancels that field\'s edit.', 'Press ' + k('Esc') + ' again.'],
     ['A key does nothing', 'A text field, a slider or a dialog has the focus.', 'Ctrl combinations and F-keys work everywhere. For a single-letter key, press ' + k('Esc') + ' or click the canvas first. A focused slider keeps its arrow keys, a tick box its Space.'],
     ['Probing a net adds nothing: <i>"… already shows this net"</i>', 'The net or current is already probed.', 'Nothing to fix. The existing probe is selected and flashes.'],
   ]],
@@ -102,7 +105,7 @@ const GROUPS = [
     ['Red <b>Halted</b> button and <b>Halted · <i>code</i></b> pill', 'The live simulation cannot continue.', 'Click the button. Fix what the diagnostic says. The simulation restarts by itself.'],
     ['<code>E_NO_GROUND</code>: <i>"The circuit has no ground."</i>', 'No 0 V reference.', 'Click <b>Add ground</b> in the Diagnostics row, or place a ground (' + k('G') + ') and wire it to the 0 V side of the circuit.'],
     ['<code>E_FLOATING_NET</code>: <i>"Net … has no DC path to ground."</i>', 'A net joins only through capacitors or open gates, so nothing sets its voltage.', 'Click <b>Add 1 GΩ to ground</b> in the Diagnostics row, or add a resistor from the net to ground yourself, or connect the net. The badge clears.'],
-    ['<code>W_ISO_TIED</code>: <i>"Isolated ground ISO1 is joined to the main ground"</i>', 'A wire, label or main ground symbol sits on the isolated side, so the two grounds are one net.', 'Remove it, or clear <b>Ground name</b> of the isolated ground if it should be the main ground.'],
+    ['<code>W_ISO_TIED</code>: <i>"Isolated ground ISO1 is joined to the main ground"</i>, and an amber tag <b>ISO1 tied to GND</b> on the canvas', 'A wire, label or main ground symbol sits on the isolated side, so the two grounds are one net.', 'Click <b>Show the tie</b> in the Diagnostics row to select the joining wires and labels, then delete them. Or click <b>Make it the main ground</b> if the two sides are meant to be one.'],
     ['<code>E_VSRC_LOOP</code>', 'Two voltage sources, or a source and an inductor, in parallel.', 'Add a small series resistance (1 mΩ), or give the inductor a small <code>dcr</code>.'],
     ['<code>E_VSRC_SHORT</code>: <i>"V1 is shorted"</i>', 'A wire joins both pins of a source.', 'Delete that wire.'],
     ['<code>E_NEWTON</code> or <code>E_TIMESTEP</code> (did not converge)', 'The solver could not find a solution at that instant, often at a hard switching edge.', 'The message names the part. Add series resistance, slow the edges of sources, or lower <b>max step</b>. In Simulate, try the Gear method (' + ref('analyses#Transient') + ').'],
@@ -116,6 +119,12 @@ const GROUPS = [
     ['An op-amp output stops short of the rail', 'The vendor model limits the swing, sometimes more than the datasheet.', 'Check against the datasheet. A model is not the part.'],
     ['Ripple or overshoot looks smooth or too small in Simulate', '<b>max step</b> is too large for the fastest edge.', 'Set <b>max step</b> to a tenth of the shortest rise time and run again.'],
     ['A capacitor starts charged, or a run skips the start-up', 'A part sets <code>ic</code>, or the circuit sets <code>uic</code>.', 'Check the Transient tab and the circuit settings (' + ref('accurate#Settings saved in the circuit') + ').'],
+    ['The live simulation starts with every capacitor empty, but I expected the settled state', 'A circuit made with File → New starts at rest.', 'Untick ' + m('Simulate', 'Start at rest (power-on)') + ' (' + ref('howto-sim#Start a circuit from rest or from the operating point') + '). Examples and older files start settled.'],
+    ['An example shows the output settled from the first instant, with no start-up', 'Examples start from the DC operating point.', 'Tick ' + m('Simulate', 'Start at rest (power-on)') + ' to see the power-on.'],
+    ['A probe on an isolated side reads a different voltage from the parts beside it: <i>"… (vs GND)"</i>', 'It was made with Shift+click, which measures against the main ground, so it includes the float of the isolated side.', 'Remove it and probe again with a plain click (<i>"… (ISO2)"</i>, against that side\'s ground).'],
+    ['A reading shows <b>0</b> and its tooltip gives a tiny number such as <i>−2.3 fV (solver residue)</i>', 'A value below a billionth of the circuit\'s own scale is solver noise and is shown as 0.', 'Nothing. The exact value is in the tooltip, and CSV and Copy keep the raw numbers.'],
+    ['An analysis tab says <i>No FFT result yet</i> (or another analysis name) with a <b>Run</b> button', 'Each analysis tab keeps its own result and this one has not been run.', 'Click <b>Run</b>. The other tabs keep their results.'],
+    ['A chip <b>Circuit edited since this run</b> above the result', 'Parts or wires changed after the run, so the plot may no longer match the circuit.', 'Run the analysis again (' + k('Ctrl+F5') + ').'],
     ['A warning that Simulate ran again from 0 V', 'ngspice found no DC operating point, common for some vendor op-amp models.', 'Nothing. The run starts from power-up, with every capacitor discharged.'],
     ['The plot says a trace could not be read: <i>"this run has no signal for it"</i>', 'The signal is not in this result, for example the AC current of a part that has none.', 'Probe a nearby net or part instead.'],
     ['The Bode plot has no margins in the strip', 'The output trace never crosses 0 dB or −180°.', 'Margins exist only for a loop gain. Probe the loop, not the closed-loop output.'],
@@ -142,8 +151,10 @@ const GROUPS = [
     ['<i>"No compatible model … Use the Quick model tab"</i>', 'Nothing in the catalogue fits this kind of part.', 'Build one from the datasheet (' + ref('howto-parts#Get a model from datasheet numbers') + ').'],
   ]],
   ['Files, import, agents and install', 'First look at the message at the bottom of the window. It names the file and the reason.', [
-    ['A circuit dropped on the window opens as <b>untitled · not saved</b>', 'A dropped file opens as an unsaved copy, without its path.', 'Use ' + m('File', 'Open') + ' (' + k('Ctrl+O') + ') or double-click the file in Explorer to keep working on the file itself.'],
-    ['Ctrl+S on an example or an import asks for a name', 'They have no file of their own yet.', 'Choose a folder and a name. Later saves go there without asking.'],
+    ['A circuit dropped on the window opens as <b>… · not saved</b>', 'A dropped file opens as an unsaved copy, without its path.', 'Use ' + m('File', 'Open') + ' (' + k('Ctrl+O') + ') or double-click the file in Explorer to keep working on the file itself.'],
+    ['Ctrl+S on an example or an import asks for a name', 'They have no file of their own yet. A tab marked <b>example</b> is not your file.', 'Choose a folder and a name. Later saves go there without asking. In the browser the name is asked for in the window, and Esc keeps the circuit unsaved.'],
+    ['<b>Help › User manual</b> is missing, or F1 does nothing', 'BetterSPICE did not find <code>BetterSPICE-User-Manual.pdf</code> next to the app or in the repository, or the browser\'s server does not serve it.', 'Put the PDF in <code>docs\\manual</code> next to <code>betterspice.exe</code>.'],
+    ['I cannot find a tab', 'Many tabs are open and the strip scrolls.', 'Click the down-arrow button at the right end of the tab strip for the list, or use the ‹ › arrows.'],
     ['<code>E_FILE</code>: a file cannot be opened or saved', 'Missing, read-only, a folder, over 64 MB, or not UTF-8 JSON.', 'The message names the file and the reason.'],
     ['<i>"Recovered N unsaved circuits from &lt;date&gt;. Save to keep it."</i>', 'The app closed with unsaved work. Autosave kept a copy.', 'Save each recovered tab (' + k('Ctrl+S') + ').'],
     ['An imported board reads 0 V everywhere: <i>"No supply in the imported circuit: add a DC source"</i>', 'No source in the import, or ICs without models.', 'Add a DC source on the supply net, and assign models to the ICs that matter (' + ref('howto-io#Import a KiCad or EasyEDA Pro design') + ').'],
@@ -179,12 +190,12 @@ ${fig('diagnostics-quickfix', 'C2 leaves the middle net with no DC path to groun
 <h3>Where diagnostics appear</h3>
 ${bullets([
   'The <b>Diagnostics</b> tab (' + k('Alt+6') + '): one row per diagnostic with a red or amber dot, the code, the message, <b>Fix</b> with the advice, and the parts. Run-time problems add the circuit time.',
-  'The status bar badge: the number of errors and warnings.',
-  'Markers on the canvas: a red or amber badge at the place of the problem. Hold the pointer over it for the text.',
+  'The status bar badge: the number of errors (red) and warnings (amber). The badge is red only when there is an error. Open pins are counted once your edits have paused for 1.5 s.',
+  'Markers and tags on the canvas: a red or amber badge at the place of the problem, and short tags in words such as <i>ISO1 tied to GND</i> or <i>Floating net</i>. Hold the pointer over a marker for the text.',
   'The red <b>Halted</b> button and pill, which open the tab.',
   'A message at the bottom of the window for the most important ones, such as files that cannot be opened.',
 ])}
-<p>Click a row or a marker to ring the parts, select the first one and zoom to it. The rows can also be reached with ${k('Tab')}; ${k('Enter')} picks one. Some rows have quick-fix buttons, each one undo step: <b>Add ground</b> for <code>E_NO_GROUND</code>, <b>Add 1 GΩ to ground</b> for <code>E_FLOATING_NET</code> (placed in the first free direction from the net, so it never cuts a wire), and <b>Wire it</b> or <b>Delete</b> for <code>E_UNCONNECTED_PIN</code>. With no problems the tab says <i>"No problems. The circuit passed every pre-solve check."</i> Diagnostics from a failed analysis clear when a later run succeeds.</p>
+<p>Click a row or a marker to ring the parts, select the first one and zoom to it. The rows can also be reached with ${k('Tab')}; ${k('Enter')} picks one. Some rows have quick-fix buttons, each one undo step: <b>Add ground</b> for <code>E_NO_GROUND</code>, <b>Add 1 GΩ to ground</b> for <code>E_FLOATING_NET</code> (placed in the first free direction from the net, so it never cuts a wire), <b>Wire it</b> or <b>Delete</b> for <code>E_UNCONNECTED_PIN</code>, and <b>Show the tie</b> and <b>Make it the main ground</b> for <code>W_ISO_TIED</code>. With no problems the tab says <i>"No problems. The circuit passed every pre-solve check."</i> Diagnostics from a failed analysis clear when a later run succeeds.</p>
 ${example('Find a floating net', ['Place a DC source, a resistor and a capacitor in series to ground, and a second capacitor from the middle to ground.', 'Look at the status bar.', 'Click the badge, then <b>Add 1 GΩ to ground</b> in the row.'], 'The badge turns red with <code>E_FLOATING_NET</code>. Clicking it rings the net and both capacitors. The quick fix adds the resistor and the badge clears.')}
 <h3>The codes you meet most</h3>
 ${tbl(['Code', 'What it means', 'What to do'], COMMON.map(c => { const d = FLAT.find(x => x.c === c); return [`<code>${c}</code>`, d.msg, d.fix]; }), 'diag')}

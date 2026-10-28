@@ -7,7 +7,7 @@ const drawing = () => `
 <h3>Placing parts</h3>
 ${steps([
   'Press the part\'s key, click its symbol in the library, drag its tile from the library onto the canvas, or choose it from the Place menu.',
-  'The part follows the pointer as a ghost. While it does, press its own key again or ' + k('Ctrl+R') + ' to rotate it 90°, and ' + k('Ctrl+E') + ' to mirror it. Another part\'s key switches the ghost to that part: ' + k('V') + ', click, ' + k('R') + ' gives a resistor.',
+  'The part follows the pointer as a ghost. While it does, press its own key again or ' + k('Ctrl+R') + ' to rotate it 90°, and ' + k('Ctrl+E') + ' to mirror it. Another part\'s key switches the ghost to that part: ' + k('V') + ', click, ' + k('R') + ' gives a resistor. So does the key of another variant of the same part, for example ' + k('Shift+D') + ' while placing a diode gives an LED.',
   'Click to drop it. The tool stays active so you can drop another. A double-click drops one part and opens nothing. One ' + k('Esc') + ' or a right-click stops placing; the next ' + k('Esc') + ' clears the selection.',
 ])}
 ${fig('placing', 'Placing a resistor: the part follows the pointer until you click.')}
@@ -43,8 +43,8 @@ ${tbl(['Key', 'Element', 'What it connects'], [
   [k('N'), 'Net label', 'Every label with the same name on the same sheet is one net. Click a point and type the name. The tool suggests NET1, NET2 and so on.'],
   [k('Shift+N'), 'Global label', 'Every global label with the same name is one net on every sheet. The default name is SDA.'],
   [k('Shift+G'), 'Power flag', 'A named supply symbol, VCC by default. A flag connects to every flag and label with the same name. Styles: bar, arrow, ground, chassis.'],
-  [k('G'), 'Ground', 'The 0 V reference, net 0. Every circuit needs at least one.'],
-  ['Library', 'Isolated ground', 'The open triangle under <b>Sources</b>: a ground with its own name (<b>Ground name</b> in the inspector, ISO1 by default). Grounds with the same name are one net, kept apart from net 0 except through the isolation resistance (1 GΩ) and capacitance (10 pF). A ground whose name is cleared, GND or 0 is the main ground again.'],
+  [k('G'), 'Ground', 'The 0 V reference, net 0: the main ground. Every circuit needs at least one. While the ground follows the pointer, ' + k('Tab') + ' steps through the main ground, each isolated domain already on the sheet (ISO1, ISO2…) and a new domain.'],
+  ['Library', 'Isolated ground', 'The open triangle under <b>Sources</b>, or ' + k('G') + ' then ' + k('Tab') + ': a ground of its own ground domain, named ISO1, ISO2 and so on (<b>Ground name</b> in the inspector). Grounds with the same name are one net, kept apart from net 0 except through the isolation resistance (1 GΩ) and capacitance (10 pF), which belong to the domain: set them on any symbol of it and every symbol follows. A ground whose name is cleared, GND or 0 is the main ground again, and the main ground has no isolation fields. ' + ref('howto-draw#Keep sides isolated with their own grounds') + ' has the steps.'],
   [k('Alt+P'), 'Sheet port', 'Inside a hierarchical sheet, a named connection to the sheet symbol in the parent. On the top sheet a message explains that a net label does that job there.'],
 ])}
 <p>Names cannot contain spaces. Use an underscore instead. An empty name is refused with <i>"Type a name or press Esc."</i> Double-click a net label to rename that net.</p>
@@ -77,14 +77,16 @@ ${fig('context-menu', 'Right-click a part.')}
 ${tbl(['On', 'Entries'], [
   ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one; resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it is probed, <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector).'],
   ['A wire, label or flag', '<b>Rename net…</b> (renames every label of the net on this sheet) or <b>Add net label…</b>, <b>Highlight net</b> (for 3 s), <b>Select connected</b>, <b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
+  ['A ground', 'On any ground: <b>Start a new ground domain (ISO3)</b>, which makes that ground the first symbol of the next free domain. On an isolated ground also <b>Rename domain ISO1…</b> (renames every ground symbol, power flag, global and net label of that name on the sheet, in one undo step) and <b>Make it the main ground</b>.'],
   ['Empty canvas', '<b>Paste here</b>, <b>Place resistor</b>, <b>Place capacitor</b>, <b>Place DC source</b>, <b>Place ground</b>, <b>Wire</b>, <b>Net label</b>, <b>Fit view</b>, <b>Select all</b>.'],
   ['Anywhere with a tool active', 'Cancels the wire in progress, otherwise returns to the Select tool.'],
 ])}
 <h3>Readings under the pointer</h3>
 <p>Hold the mouse over anything while the circuit runs.</p>
 ${tbl(['Over', 'Shows'], [
-  ['A part', 'Its designator, type and value, and its voltage, current and power. Parts with 3 to 10 pins also list each pin\'s voltage and current. Controllers show their duty cycle.'],
+  ['A part', 'Its designator, type and value, and its voltage, current and power. Parts with 3 to 10 pins also list each pin\'s voltage and current. Controllers show their duty cycle. A reading smaller than a billionth of the circuit\'s own scale shows as 0, not as solver residue such as 4 fA.'],
   ['A wire', 'The net name, its voltage and the current in that wire.'],
+  ['A ground', 'The main ground: <i>Main ground</i> and the current into it. An isolated ground: <i>Isolated ground · ISO1</i>, <i>V vs GND</i> (how far the isolated side floats from the main ground) and <i>I barrier</i> (the current through the isolation barrier).'],
   ['A label or flag', 'The net name and voltage.'],
   ['A sheet symbol', 'The sheet name and file, and the voltage on each of its ports.'],
   ['A probe', 'What it measures and its value. Del removes it.'],
@@ -142,8 +144,8 @@ ${bullets([
   'Type a value with a kind of part, such as <code>10k resistor</code>, <code>100nF</code>, <code>5V source</code> or <code>4.7uH</code>, and the first result is a generic part with that value.',
   'Type part numbers, makers, functions or descriptions. Every word must match. <code>IRLZ44</code>, <code>logic level mosfet</code> and <code>texas instruments comparator</code> all work.',
   'Spelling of part numbers is forgiving: <code>irf 540</code>, <code>irf-540</code> and <code>IRF540</code> are the same search, and a part number one or two letters off still finds the part.',
-  'Results are listed in sections: <b>My parts</b>, <b>Symbols</b> (part types, click to place), <b>Examples</b> (click to open) and <b>Models</b>. Exact part numbers rank first, then prefixes, then other matches, working models before ones with problems, and BetterSPICE part files first. Each part number has one row, from its best source, with <b>+N other models</b> to show the rest.',
-  'The catalogue loads in pieces. The first results appear at once and a line says how much is loaded.',
+  'Results are listed in sections: <b>My parts</b>, <b>Symbols</b> (part types, click to place), <b>Examples</b> (click to open) and <b>Models</b>. Exact part numbers rank first, then prefixes, then other matches, working models before ones with problems, and BetterSPICE part files first. Symbols rank by their own name (exact, then prefix, then a word, then anywhere) before matches in a group\'s name, so <code>isolated</code> lists <b>Isolated ground</b> ahead of the resistor arrays named <i>4 isolated</i>. Each part number has one row, from its best source, with <b>+N other models</b> to show the rest.',
+  'The catalogue loads in pieces. The first results appear at once and a line says how much is loaded. When the search finds parts, symbols or examples but no model, the models section is one quiet line instead of an empty block.',
   'When nothing matches, the card shows near matches, how many results there would be without the filters, and buttons to <b>Clear filters</b> or <b>Clear search</b>. It suggests a function search such as <code>ldo 3.3</code> or building a Quick model.',
 ])}
 ${fig('library-search-mosfet', 'Searching IRLZ44: every IRLZ44 model from every library, with its source.', 'narrow')}
@@ -158,7 +160,7 @@ ${tbl(['Chip', 'Shows'], [
 <p>The tree opens with Passives and Sources expanded and remembers which families you opened, and where you scrolled to. A <b>Recent</b> family at the top lists the parts you placed last. Tiles and model rows can be dragged onto the canvas; the part drops where you release it. Each subcategory shows:</p>
 ${tbl(['Item', 'Meaning'], [
   ['Hotkey chip', 'The key that places this part, where there is one.'],
-  ['Level badge', '<b>Exact</b>: device equations, checked against ngspice. <b>Behavioural</b>: a fitted behavioural model. <b>Pass-through</b>: the vendor model runs as it is. <b>Placeholder</b>: drawn and exported, not simulated yet.'],
+  ['Level badge', 'Shown only when a group is not exact, so no badge means the device equations are exact (checked against ngspice). <b>Behavioural</b>: a fitted behavioural model. <b>Pass-through</b>: the vendor model runs as it is. <b>Placeholder</b>: drawn and exported, not simulated yet. The tooltip of a badge has this legend.'],
   ['Symbol variants', 'Tiles with each symbol style, for example a resistor as a box or a zigzag. Click one to place it. <b>symbol only</b> means the engine has no model for it, so it is drawn and exported but left out of the simulation. <b>planned</b> means it is not in the editor yet.'],
   ['Model rows', 'Up to three example models, and <b>Show all N →</b> for the full list. <b>← back</b> returns to the tree.'],
 ])}
@@ -187,7 +189,9 @@ ${pair('inspector', 'A power block in the inspector.', 'inspector-resistor', 'A 
 <h3>Layout</h3>
 ${tbl(['Section', 'What it shows'], [
   ['Header', 'The part\'s symbol, its designator, and type · variant · model. A violet <b>AI · <i>name</i></b> badge marks a part an AI agent edited last. With several parts selected: <i>"N parts selected, showing R1."</i>'],
-  ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused.'],
+  ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused. A reading below a billionth of the circuit\'s largest voltage or current reads <b>0</b>, so an idle part does not show pV or fA; hold the pointer over it for the exact value. A real small signal of the circuit\'s own scale still shows.'],
+  ['Ground', 'The main ground shows only its <b>Ground name</b>. An isolated ground shows its name, the voltage across the barrier, and <b>Isolation resistance</b> and <b>Isolation capacitance</b>, which apply to every symbol of that domain (<b>mixed</b> appears if an old file disagrees).'],
+  ['Capacitor, inductor', 'Under <b>All N parameters</b>: <b>Initial voltage</b> (capacitor) and <b>Initial current</b> (inductor), where a part starts. See ' + ref('live#Start at rest or from the operating point') + '.'],
   ['Potentiometer', '<b>A → wiper</b> and <b>Wiper → B</b> in ohms, updated as you move the wiper.'],
   ['Model', 'The model name, or <b>Generic (no vendor model)</b> when none is assigned, and <b>Assign model…</b>. Parts with nothing to set, such as ground, show no model or parameter rows.'],
   ['Source type', 'For sources: change the kind of source in place (' + ref('dev-sources#Changing the source type') + ').'],

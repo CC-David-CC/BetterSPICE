@@ -27,7 +27,7 @@ const CARD_KEYS = [
   ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Ctrl+R', 'Rotate (also while placing; so does the part\'s own key)'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+G', 'Make a sheet from the selection']]],
   ['Run the live simulation', [['Space', 'Run / Pause'], ['.', 'Step one timestep'], ['Ctrl+Shift+Backspace', 'Reset to t = 0'], ['1', '1 ms per second'], ['2', '10 ms per second'], ['3', '100 ms per second'], ['4', 'Real time']]],
   ['Simulate and analyse', [['F5', 'Simulate (transient)'], ['F6', 'Simulation setup'], ['F7', 'AC sweep'], ['Shift+F7', 'Parameter step'], ['F8', 'DC sweep'], ['F9', 'Operating point'], ['Shift+F8', 'FFT'], ['Ctrl+F5', 'Run the last analysis again']]],
-  ['View and find', [['Ctrl+1', 'Schematic'], ['Ctrl+2', 'Analysis view'], ['Ctrl+3', 'Split'], ['F', 'Zoom to fit'], ['/', 'Search the library'], ['Ctrl+K', 'Command palette'], ['E', 'Examples'], ['Alt+1', 'Scope tab'], ['Alt+6', 'Diagnostics tab'], ['Ctrl+B', 'Hide library'], ['Ctrl+J', 'Hide dock'], ['?', 'Every shortcut']]],
+  ['View and find', [['Ctrl+1', 'Schematic'], ['Ctrl+2', 'Analysis view'], ['Ctrl+3', 'Split'], ['F', 'Zoom to fit'], ['/', 'Search the library'], ['Ctrl+K', 'Command palette'], ['E', 'Examples'], ['Alt+1', 'Scope tab'], ['Alt+6', 'Diagnostics tab'], ['Ctrl+B', 'Hide library'], ['Ctrl+J', 'Hide dock'], ['Ctrl+F6', 'Next pane'], ['?', 'Every shortcut']]],
   ['Files and tabs', [['Ctrl+N', 'New circuit'], ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+W', 'Close tab'], ['Ctrl+Tab', 'Next tab'], ['Ctrl+I', 'Import KiCad or EasyEDA Pro'], ['Ctrl+Shift+G', 'Report']]],
 ];
 const CARD_CODES = ['E_NO_GROUND', 'E_FLOATING_NET', 'E_VSRC_LOOP', 'E_NEWTON', 'E_TIMESTEP', 'E_PARAM', 'W_NO_MODEL', 'E_NGSPICE_MISSING'];
@@ -47,7 +47,7 @@ const card = () => {
   <div><h4>Typing numbers</h4>${tbl(['Type', 'Means'], [['<code>4k7</code>, <code>4.7k</code>', '4 700'], ['<code>100n</code>', '100 × 10⁻⁹'], ['<code>2u2</code>, <code>2.2µ</code>', '2.2 × 10⁻⁶'], ['<code>10m</code>', '0.01 (milli)'], ['<code>1Meg</code>, <code>1M</code>', '1 000 000 in fields'], ['<code>1R5</code>', '1.5'], ['<code>10 kΩ</code>, <code>5V</code>', 'units are ignored']])}
   <p>On the command line and in netlists <code>1M</code> is milli. Write <code>1Meg</code> everywhere.</p>
   <h4>Files</h4>${tbl(['File', 'Holds'], [['<code>.bsc</code>', 'A circuit, with probes and settings'], ['<code>.bspart</code>', 'A part from a datasheet'], ['<code>.bssym</code>', 'A schematic symbol'], ['<code>.cir</code>', 'An exported ngspice netlist']])}</div>
-  <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>Running</b> / <b>Paused</b>', 'Live simulation on or paused. ' + k('Space') + '.'], ['<b>idle</b>', 'Empty sheet: nothing to run'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red or amber badge', 'Errors or warnings: ' + k('Alt+6')]])}
+  <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>running</b> / <b>paused</b> (status bar)', 'Live simulation on or paused. ' + k('Space') + '.'], ['<b>idle</b>', 'Empty sheet: nothing to run'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red badge', 'An error: ' + k('Alt+6')], ['Amber badge', 'Warnings only'], ['<b>example</b> on a tab', 'Not your file: Save as']])}
   <h4>Voltage colours</h4><p>Default: positive green, negative red, zero grey, current dots yellow. ${k('Ctrl+Shift+K')} switches to orange and blue.</p>
   <h4>Which result to trust</h4><p>Live shows. Simulate (${k('F5')}) measures, with vendor models in ngspice or PSpice for TI.</p></div>
   <div><h4>Codes you meet most</h4>${tbl(['Code', 'Fix'], CARD_CODES.map(c => [`<code>${c}</code>`, FIX1[c] ?? '']))}
@@ -96,9 +96,9 @@ const G = [
   ['AC sweep', 'A small-signal analysis that plots gain and phase against frequency around the DC operating point. Key ' + k('F7') + '.', 'analyses#AC sweep'],
   ['Activity', 'The dock tab that logs every edit and run, by you or an AI agent. ' + k('Alt+7') + '.', 'scope#Activity'],
   ['AI agent', 'A program such as Claude Code that edits and simulates the open circuit through the bspice MCP server.', 'agents'],
-  ['Analysis view', 'The area that shows the result of the last analysis: plots, cursors, the operating point table. ' + k('Ctrl+2') + '.', 'analysis-view'],
+  ['Analysis view', 'The area that shows the result of the analysis tab you have open (each tab keeps its own last result): plots, cursors, the operating point table. ' + k('Ctrl+2') + '.', 'analysis-view'],
   ['Approximate', 'The class of behavioural device models, measured against a vendor model or a reference circuit.', 'concepts#Exact and approximate'],
-  ['Badge', 'A small count, such as the number of errors on the status bar\'s Diagnostics item.', 'tour#Signs of state'],
+  ['Badge', 'A small count on the status bar\'s Diagnostics item: red for errors, amber when there are only warnings.', 'tour#Signs of state'],
   ['BetterSPICE engine', 'The built-in solver that Simulate uses for circuits without vendor model files. In the browser it runs as WebAssembly.', 'accurate#Which engine runs'],
   ['Bode plot', 'Gain in dB and phase in degrees against frequency on a log axis: the result of an AC sweep.', 'analyses#AC sweep'],
   ['Bus', 'A thick line that stands for a group of signals. The member wires carry the connections.', 'sheets#Buses'],
@@ -111,6 +111,7 @@ const G = [
   ['DC operating point', 'The steady DC state of the circuit: every net voltage and part current. Key ' + k('F9') + '.', 'analyses#Operating point'],
   ['DC sweep', 'An analysis that steps one source slowly and plots the steady result. Key ' + k('F8') + '.', 'analyses#DC sweep'],
   ['Diagnostic', 'A coded report of a problem: severity, code, a message naming the part and net, and the fix.', 'diagnostics'],
+  ['Document tab', 'The tab above the canvas for each open circuit. Untitled circuits are numbered, examples say example, and the list at the right end of the strip shows them all.', 'window#Tabs'],
   ['Dock', 'The tabbed area under the canvas: Scope, Bode, FFT, Logic, Console, Diagnostics, Activity.', 'tour'],
   ['Generic (no vendor model)', 'What the inspector shows for a part with no model: it simulates with built-in typical values.', 'concepts#Parts, models and where a value comes from'],
   ['E_ code', 'An error diagnostic. The run stops until you fix it.', 'diagnostics'],
@@ -126,9 +127,10 @@ const G = [
   ['Ground', 'Net 0, the 0 V reference every voltage is measured from. Every circuit needs one. ' + k('G') + '.', 'concepts#Nets and ground'],
   ['Halted', 'The state of the live simulation after an error it cannot get past. Click the red Halted button.', 'live#Halted'],
   ['Hierarchical sheet', 'A block of the circuit inside a box with ports, opened by double-click.', 'sheets'],
-  ['ic', 'A part parameter that sets the initial voltage of a capacitor or current of an inductor at t = 0.', 'dev-passive'],
+  ['ic', 'A part parameter that sets the initial voltage of a capacitor or current of an inductor at t = 0. The inspector calls it Initial voltage or Initial current.', 'dev-passive'],
   ['Inspector', 'The pane on the right that shows and edits the selected part.', 'inspector'],
-  ['Isolated ground', 'A ground with its own name (ISO1): a separate 0 V for a transformer secondary or an optocoupler output, tied to the main ground only through 1 GΩ and 10 pF.', 'concepts#Nets and ground'],
+  ['Ground domain', 'All grounds with the same name, such as ISO1: one net with its own isolation values. The main ground is the domain with no name.', 'howto-draw#Start a new ground domain'],
+  ['Isolated ground', 'A ground with its own name (ISO1): a separate 0 V for a transformer secondary or an optocoupler output, tied to the main ground only through 1 GΩ and 10 pF, which belong to its domain.', 'concepts#Nets and ground'],
   ['Library', 'The left pane: every placeable part type and every model, in families.', 'library'],
   ['Live engine', 'The solver behind the live simulation: Live MNA · WASM, or · JS as a fallback.', 'live'],
   ['Live simulation', 'The simulation that runs all the time while you draw, colouring wires and moving dots.', 'live'],
@@ -147,7 +149,7 @@ const G = [
   ['Part', 'What you place on the sheet, such as R1 or U2.', 'concepts#Parts, models and where a value comes from'],
   ['Part file', 'A .bspart file: a real part with datasheet values, pins and an optional model.', 'files#Part files (.bspart)'],
   ['Part Wizard', 'The seven-step dialog that makes a part file from a datasheet. ' + k('Ctrl+Shift+N') + '.', 'wizard'],
-  ['Pill', 'A state label at the bottom left of the canvas: Running, Paused or Halted.', 'tour#Signs of state'],
+  ['Pill', 'A state label at the bottom left of the canvas. Only Halted remains. Running and paused are in the status bar.', 'tour#Signs of state'],
   ['Power flag', 'A named supply symbol such as VCC that joins every flag of that name. ' + k('Shift+G') + '.', 'drawing#Labels, flags and ground'],
   ['Probe', 'A measurement point you place and save: a net voltage, a pin voltage or a part current. ' + k('P') + '.', 'scope#Adding probes'],
   ['PSpice for TI', 'Texas Instruments\' free PSpice, which Simulate runs hidden for encrypted models.', 'accurate#PSpice for encrypted models'],
@@ -156,8 +158,9 @@ const G = [
   ['Sheet port', 'A connection inside a hierarchical sheet to a pin of its symbol in the parent. ' + k('Alt+P') + '.', 'sheets#Ports and global labels'],
   ['SI prefix', 'A letter that scales a number: f, p, n, u (µ), m, k, Meg, G, T.', 'inspector#Typing numbers'],
   ['Simulate', 'The command (' + k('F5') + ') that runs a transient you can measure, with vendor models where there are any. Also the analyses.', 'accurate'],
-  ['Split view', 'The schematic on top and the Analysis view below. ' + k('Ctrl+3') + '.', 'window#Views'],
-  ['Status bar', 'The line at the bottom: engines, timestep, diagnostics badge and a hint.', 'window#The status bar in detail'],
+  ['Split view', 'The schematic on top and the Analysis view below. A plain click edits, Alt+click adds a trace. ' + k('Ctrl+3') + '.', 'window#Views'],
+  ['Start at rest', 'Starting the live simulation at 0 V with every capacitor empty, as at power-on. New circuits do. Examples start from the operating point. Simulate › Start at rest (power-on).', 'live#Start at rest or from the operating point'],
+  ['Status bar', 'The line at the bottom: the live engine and whether it is running or paused, timestep, diagnostics badge and a hint.', 'window#The status bar in detail'],
   ['Subcircuit', 'A SPICE model built from other elements (.subckt), as vendors ship for op-amps and regulators.', 'models#How models run'],
   ['Symbol', 'The drawing of a part on the schematic, with its pins. Stored in .bssym files.', 'symbols'],
   ['Timebase', 'How much circuit time the live simulation covers per real second. Not time per division.', 'live#Timebase and speed'],

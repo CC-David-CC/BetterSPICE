@@ -26,7 +26,7 @@ ${fig('t1-running', 'What you will build: a 1 V, 1 kHz sine into a 1 kΩ resisto
 <div class="outcome"><div><span class="lbl">You need</span>BetterSPICE running (${ref('install')}). Nothing else.</div><div><span class="lbl">You will learn</span>Placing parts by key, wiring, net labels, typing values, probes, the timebase and sliders.</div></div>
 <h3>Start a new circuit</h3>
 ${steps([
-  'Press ' + k('Ctrl+N') + '.' + see('A new tab named <b>untitled · not saved</b> opens with an empty sheet and a start hint. The pill at the bottom left of the canvas says <b>Running</b>: the ' + term('live simulation') + ' is on, and the status bar says <b>idle</b> because there is nothing in it yet.'),
+  'Press ' + k('Ctrl+N') + '.' + see('A new tab named <b>untitled · not saved</b> opens with an empty sheet and a start hint. The status bar says <b>Live MNA · idle</b>: the ' + term('live simulation') + ' is on, but there is nothing in it yet. If the open tab is already an untouched empty untitled circuit, ' + k('Ctrl+N') + ' reuses it. Otherwise a second new circuit is named <b>untitled 2</b>.'),
 ])}
 ${fig('t1-empty', 'A new circuit: an empty sheet with the start hint.', '', { width: 110, crop: false })}
 <h3>Place the parts</h3>
@@ -73,14 +73,15 @@ ${steps([
   'Press ' + k('P') + ' (probe) and click the wire that carries the <b>IN</b> label, beside the label.' + see('The Scope tab at the bottom shows a trace named <b>V IN</b>.'),
   'Click the wire that carries the <b>OUT</b> label, then press ' + k('Esc') + '.' + see('A second trace, <b>V OUT</b>. Clicking a probed wire again adds nothing: a message says <i>"V OUT already shows this net"</i>.'),
   'In the toolbar, set the ' + term('timebase') + ' to <code>1m</code> by pressing ' + k('1') + '.' + see('The toolbar shows <b>1 ms/s</b>: one millisecond of circuit time per real second. One 1 kHz period now takes a second to draw.'),
-  'Read the scope.' + see('V OUT peaks at about 0.85 V against 1 V at IN, and its peaks come about 89 µs (32°) after the input\'s. At 1 kHz the filter, with its corner at 1.59 kHz, has already started to cut.'),
+  'Read the scope.' + see('V OUT peaks at about 0.85 V against 1 V at IN, and its peaks come about 89 µs (32°) after the input\'s. At 1 kHz the filter, with its corner at 1.59 kHz, has already started to cut. The note below shows the start-up.'),
   'Click C1 and drag the slider under <b>Capacitance</b> to the right.' + see('V OUT shrinks and slides later while the circuit keeps running.'),
   'Press ' + k('Ctrl+Z') + '.' + see('C1 is back to 100 nF.'),
 ])}
+${note('A new circuit starts at rest.', 'A circuit made with File → New starts at 0 V with every capacitor empty, as if it had just been switched on. C1 charged while you closed the loop, before the probes were on. To watch it, press ' + k('Ctrl+Shift+Backspace') + ': the simulation restarts at t = 0, and V OUT climbs from 0 V and settles into the steady wave within about 0.5 ms of circuit time. To start from the settled DC state instead, turn off ' + m('Simulate', 'Start at rest (power-on)') + '. Examples and older files start from the DC operating point. ' + ref('live#Start at rest or from the operating point') + ' has the details.')}
 ${caution('The timebase is not time per division.', 'In BetterSPICE the timebase is how much circuit time passes per real second. The scope always shows the last 6 real seconds, so at 1 ms/s it spans 6 ms.')}
 ${recover([
   ['Grey wires, no dots, a red badge with <code>E_NO_GROUND</code>', 'Place a ground (' + k('G') + ') and wire it to the bottom of V1 and C1.'],
-  ['<b>Paused</b> at the bottom left of the canvas', 'Press ' + k('Space') + '.'],
+  ['<b>paused</b> in the status bar (<b>Live MNA · WASM · paused</b>)', 'Press ' + k('Space') + '.'],
   ['A trace named after a pin, like <b>V C1 pin 1</b>', 'The probe is on a net with no name. Name the net (' + k('N') + '), then probe the label again.'],
   ['A message that the net is already probed', 'Probing the same net twice adds nothing. The existing probe is selected and flashes.'],
   ['A blur on the scope', 'The timebase is too fast. Press ' + k('1') + '.'],
@@ -110,13 +111,13 @@ ${steps([
 ${fig('t2-cursors', 'Cursors A and B on a peak of V IN and the next peak of V OUT.', '', { width: 130, crop: false })}
 <h3>Find the corner frequency</h3>
 ${steps([
-  'Press ' + k('F7') + '.' + see('<b>Simulation setup</b> opens on the <b>AC sweep</b> tab. <b>Input source</b> is already V1, from 1 Hz to 1 MHz.'),
-  'Click <b>Run AC sweep</b>.' + see('A Bode plot: gain flat at 0 dB, then falling 20 dB per decade, and phase going from 0° to −90°. The strip above it reads <b>−3 dB at 1.59 kHz</b>.'),
+  'Press ' + k('F7') + '.' + see('<b>Simulation setup</b> opens on the <b>AC sweep</b> tab, because this circuit has no AC setup yet. <b>Input source</b> is already V1, from 1 Hz to 1 MHz. The header says <i>"F7 runs it from now on · F6 opens this setup"</i>.'),
+  'Click <b>Run AC sweep</b>.' + see('A Bode plot: gain flat at 0 dB, then falling 20 dB per decade, and phase going from 0° to −90°. The strip above it reads <b>−3 dB at 1.59 kHz</b>. The window stays split. The setup is saved in the circuit, so the next ' + k('F7') + ' runs the sweep at once.'),
 ])}
 ${fig('t2-ac', 'The AC sweep. The strip above the plot reads −3 dB at 1.59 kHz.', '', { width: 130, crop: false })}
 <h3>Sweep the resistor</h3>
 ${steps([
-  'Press ' + k('Shift+F7') + '.' + see('The <b>Parameter step</b> tab. <b>Parameter</b> is already <code>R1.r</code>, the resistance of R1.'),
+  'Press ' + k('Shift+F7') + '.' + see('The <b>Parameter step</b> tab opens, as the circuit has no step setup yet. <b>Parameter</b> is already <code>R1.r</code>, the resistance of R1.'),
   'In <b>Values</b>, type <code>500, 1k, 2k, 4k</code>.',
   'In <b>Analysis to repeat</b>, choose <b>AC sweep</b>.',
   'Click <b>Run parameter step</b>.' + see('Four Bode curves named <code>V OUT · R1.r = 500</code> and so on. Their corners are at about 3.18 kHz, 1.59 kHz, 796 Hz and 398 Hz: double R, half the frequency.'),
@@ -128,7 +129,7 @@ ${steps([
   'Type <code>rc-lowpass</code> and press ' + k('Enter') + '.' + see('The tab is named <b>rc-lowpass.bsc</b> and its unsaved dot is gone. The file keeps the parts, wires, probes and every analysis setting you used.'),
 ])}
 ${recover([
-  ['A plot with no traces and <i>No probes</i>', 'Probe IN and OUT first (Tutorial 1), or click a net in the schematic above the plot.'],
+  ['A plot with no traces and <i>No probes</i>', 'Probe IN and OUT first (Tutorial 1), or hold ' + k('Alt') + ' and click a net in the schematic above the plot. A plain click only selects.'],
   ['The cursors are missing', 'Click <b>Cursors</b> in the toolbar of the plot, not in the dock.'],
   ['A −3 dB point far from 1.59 kHz', 'Check R1 (1 kΩ) and C1 (100 nF) in the inspector, then press ' + k('Ctrl+F5') + ' to run the sweep again.'],
   ['Only one curve after the parameter step', 'Separate the values with commas: <code>500, 1k, 2k, 4k</code>.'],
@@ -221,13 +222,15 @@ ${tbl(['', 'When it runs', 'Use it to'], [
   ['<b>Simulate</b>', 'When you press ' + k('F5') + ', or run an analysis from the <b>Analysis</b> menu.', 'Measure: transient, AC sweep, DC sweep, operating point, parameter step, FFT. Circuits with vendor chips run the vendor\'s own model files in ngspice, or in PSpice for TI when Cadence encrypted the model. Both run hidden.'],
 ])}
 <p>You never choose the engine. A Simulate run of built-in parts uses the ${term('BetterSPICE engine')}. A circuit with a vendor model file goes to ${term('ngspice')}, and one with an encrypted file goes to ${term('PSpice for TI')}. ${ref('accurate#Which engine runs')} has the full rule.</p>
+<h3>How a run starts</h3>
+<p>The live simulation of a circuit made with ${m('File', 'New')} starts <b>at rest</b>: every node at 0 V, every capacitor empty, as at power-on. A first RC filter then charges where you can see it. Examples and files saved before this option start from the ${term('DC operating point')}, the settled state, so a regulator opens already regulating. ${m('Simulate', 'Start at rest (power-on)')} switches the circuit between the two and restarts it from t = 0. Simulate always starts from the operating point, unless the circuit asks for initial conditions (${ref('accurate#Settings saved in the circuit')}).</p>
 <h3>From drawing to answer</h3>
 <figure class="col"><div style="padding:2mm 0">${FLOW_SVG}</div><figcaption><span class="fn">Flow</span><span>Every change to the drawing goes through the same path, many times a second for the live simulation.</span></figcaption></figure>
 <p>Before the circuit is solved, BetterSPICE checks it: is there a ground, does every net have a path to it, does any source short itself. A problem becomes a ${term('diagnostic')}: a code, a sentence that names the part and the net, and the fix. <code>E_</code> codes stop the run. <code>W_</code> codes are warnings and it keeps running. There are ${DIAG_COUNT} codes, all in ${ref('diagnostics')}.</p>
 <h3>Nets and ground</h3>
 <p>A ${term('net')} is a set of pins joined by wires, labels or flags. Every pin on a net has the same voltage. Two labels with the same name are one net even with no wire between them. A wire that only crosses another does not connect to it.</p>
 <p>${term('Ground')} (key ${k('G')}) is net <code>0</code>, the 0 V reference. Every voltage BetterSPICE shows is measured from it, so every circuit needs one, and every net needs a DC path to it. A net that only connects through capacitors has nothing to set its voltage (<code>E_FLOATING_NET</code>).</p>
-<p>A side that must not share that ground, such as a transformer secondary or the output of an optocoupler, gets an ${term('isolated ground')}: a ground symbol with its own name, like <code>ISO1</code>. Its side is referenced to net 0 only through a 1 GΩ, 10 pF isolation barrier, the way a real isolation barrier leaks.</p>
+<p>A side that must not share that ground, such as a transformer secondary or the output of an optocoupler, gets an ${term('isolated ground')}: a ground symbol with its own name, like <code>ISO1</code>. All grounds with that name are one ${term('ground domain')}. Its side is referenced to net 0 only through a 1 GΩ, 10 pF isolation barrier, the way a real isolation barrier leaks. The barrier belongs to the domain: change it on any symbol of the domain and it changes for all of them.</p>
 <h3>Parts, models and where a value comes from</h3>
 <p>A ${term('part')} is what you place: R1, Q3, U2. Its ${term('model')} says how it behaves. A new part simulates with built-in typical values, and the inspector says <b>Generic (no vendor model)</b>. Assigning a model from the library replaces them.</p>
 ${tbl(['Value comes from', 'When', 'Example'], [
@@ -281,7 +284,7 @@ const tour = () => `
 <p class="lead">One window holds everything. There is no settings dialog: what you change is remembered.</p>
 ${windowFigure()}
 ${tbl(['', 'Area', 'What it is for'], [
-  [pinCell(1), '<b>Menu bar</b>', 'File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: the <b>Follow AI</b> switch, the file name with <b>saved</b> or <b>edited</b>, and the view switch.'],
+  [pinCell(1), '<b>Menu bar</b>', 'File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: the <b>Follow AI</b> switch, the circuit name with <b>saved</b>, <b>edited</b>, <b>not saved</b> or <b>example (Save as to keep a copy)</b>, and the view switch.'],
   [pinCell(2), '<b>Toolbar</b>', 'File, undo, drawing tools, <b>Run</b> / <b>Pause</b>, Step, Reset, the circuit time, the timebase and the current dots.'],
   [pinCell(3), '<b>Simulate group</b>', '<b>Simulate for</b> (stop time), <b>max step</b> and the <b>Simulate</b> button (' + k('F5') + ').'],
   [pinCell(4), '<b>View switch</b>', 'Schematic, Analysis or Split.'],
@@ -290,16 +293,17 @@ ${tbl(['', 'Area', 'What it is for'], [
   [pinCell(7), '<b>Inspector</b>', 'The selected part: live readings, model, parameters with sliders.'],
   [pinCell(8), '<b>Measurements</b>', 'Every part with its value, voltage, current and power, live.'],
   [pinCell(9), '<b>Dock</b>', 'The Scope, Bode, FFT, Logic, Console, Diagnostics and Activity tabs.'],
-  [pinCell(10), '<b>Status bar</b>', 'The engines, the timestep, the diagnostics badge and a hint for the active tool.'],
+  [pinCell(10), '<b>Status bar</b>', 'The live engine and whether it is running or paused, the timestep, the diagnostics badge and a hint for the active tool.'],
 ], 'legend')}
 <h3>Signs of state</h3>
 ${tbl(['You see', 'It means'], [
-  ['<b>Running</b> or <b>Paused</b> at the bottom left of the canvas', 'The live simulation is on, or paused (' + k('Space') + ').'],
-  ['A red <b>Halted · <i>code</i></b> pill and a red <b>Halted</b> button', 'The live simulation stopped on an error. Click either to open Diagnostics.'],
-  ['A red or amber number on the status bar\'s Diagnostics badge', 'Errors or warnings. Click it, or press ' + k('Alt+6') + '.'],
-  ['<b>Live MNA · WASM</b> in the status bar', 'The fast live engine. <b>Live MNA · JS</b> is the slower fallback a few parts need.'],
+  ['<b>running</b> or <b>paused</b> after the engine name in the status bar', 'The live simulation is on, or paused (' + k('Space') + '). Nothing is drawn on the canvas for these two states.'],
+  ['A red <b>Halted · <i>code</i></b> pill on the canvas and a red <b>Halted</b> button in the toolbar', 'The live simulation stopped on an error. Click either to open Diagnostics. This is the only state that is also shown on the canvas.'],
+  ['A number on the status bar\'s Diagnostics badge', 'Red when there is an error, amber when there are only warnings. Click it, or press ' + k('Alt+6') + '.'],
+  ['<b>Live MNA · WASM · running</b> in the status bar', 'The fast live engine. <b>Live MNA · JS</b> is the slower fallback a few parts need. <b>idle</b> instead of running: the sheet is empty.'],
   ['<b>ngspice 47 ready</b>', 'Simulate can run vendor models (desktop).'],
   ['A dot on a tab', 'Unsaved changes. They are autosaved for recovery all the same.'],
+  ['<b>example</b> after a tab name', 'An example you opened. It is not your file: Save as keeps a copy.'],
   ['A violet <b>AI · <i>name</i></b>', 'An AI agent is working in this circuit (' + ref('agents') + ').'],
 ])}
 <p>Every area is described in detail in ${ref('window')}.</p>

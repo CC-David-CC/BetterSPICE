@@ -89,33 +89,44 @@ ${tbl(['Group', 'Controls'], [
 <h3>The status bar in detail</h3>
 ${fig('statusbar', 'The status bar.')}
 ${tbl(['Item', 'Shows'], [
-  ['Engine', '<b>Live MNA · WASM</b> for the fast engine, <b>Live MNA · JS</b> when a part forces the slower fallback, and <b>· halted</b> after an error.'],
+  ['Engine', '<b>Live MNA · WASM</b> for the fast engine, <b>Live MNA · JS</b> when a part forces the slower fallback, then <b>· running</b>, <b>· paused</b> or <b>· halted</b> (after an error). <b>Live MNA · idle</b> on an empty sheet. Hold the pointer over it for what the engine does. This is where the run state is shown: the canvas no longer has Running and Paused pills.'],
   ['Accurate', 'Desktop: <b>checking…</b>, then <b>ngspice 47 ready</b> or <b>ngspice not found</b>. Browser: <b>built-in engine</b>.'],
   ['Step', 'The live engine\'s timestep.'],
   ['Cost', 'Microseconds of computer time per simulated step.'],
   ['Nodes', 'The number of nets in the circuit.'],
   ['Render', 'Frames per second while running, a dash when paused.'],
-  ['Diagnostics', 'A red badge with the number of errors, an amber badge with the warnings, <b>none</b>, or <b>idle</b> on an empty sheet. Click it to open Diagnostics (' + k('Alt+6') + ').'],
+  ['Diagnostics', 'A red badge with the number of errors, an amber badge with the number of warnings, or <b>none</b>. The badge is red only when there is an error. Warnings alone are amber. Open pins are counted once your edits have paused for 1.5 s. Click it to open Diagnostics (' + k('Alt+6') + ').'],
   ['Hint', 'What the active tool does, for example <i>"Wire: click to start, click to bend or end · double-click ends · Esc stops"</i>. With no tool active: <i>"Space run · . step · R C L D place · Ctrl K everything · E examples"</i>.'],
 ])}
-<h3>Canvas pills and overlays</h3>
-<p>The bottom left of the canvas shows <b>Running</b> or <b>Paused</b>, or a red <b>Halted · <i>code</i></b> pill that opens Diagnostics. Next to it a pill names the engine that draws the colours: <b>Live engine</b>. Its full text also lists the methods it uses (MNA, Newton iteration, companion models), which ${ref('live#How the live engine works')} explains. An AI agent at work adds the presence bar (${ref('agents')}). Inside a hierarchical sheet a breadcrumb sits at the top left (${ref('sheets')}). The <b>Overview</b> button at the bottom right opens the minimap (${ref('drawing#Moving around')}).</p>
+<h3>Canvas overlays</h3>
+<p>The canvas shows only what needs your attention. The one state pill is the red <b>Halted · <i>code</i></b> pill at the bottom left, which opens Diagnostics. Running and paused are not drawn on the canvas: they are in the status bar and on the toolbar's <b>Run</b> / <b>Pause</b> button. The engine's description (MNA, Newton iteration, companion models, explained in ${ref('live#How the live engine works')}) is the tooltip of the status bar's engine item. An AI agent at work adds the presence bar (${ref('agents')}). Inside a hierarchical sheet a breadcrumb sits at the top left (${ref('sheets')}). The <b>Overview</b> button at the bottom right opens the minimap (${ref('drawing#Moving around')}).</p>
 <h3>Tabs</h3>
-<p>Every open circuit has a tab above the canvas. The tab shows the file name, with a dot when there are unsaved changes, and the full path as its tooltip. A circuit that was never saved reads <b>untitled · not saved</b>. The window title follows the active tab: <i>name</i> • — BetterSPICE, where the dot marks unsaved changes.</p>
+<p>Every open circuit has a tab above the canvas. The tab shows the file name, with a dot when there are unsaved changes, and the full path as its tooltip. The window title follows the active tab: <i>name</i> • — BetterSPICE, where the dot marks unsaved changes. What a tab says depends on where the circuit came from:</p>
+${tbl(['The tab reads', 'It is'], [
+  ['<b>rc-lowpass.bsc</b>', 'A circuit saved in a file.'],
+  ['<b>untitled · not saved</b>, <b>untitled 2 · not saved</b>, …', 'A new circuit that was never saved. Each new one gets the next number, so tabs never share a name. ' + m('File', 'New') + ' reuses an untouched empty untitled tab instead of opening another.'],
+  ['<b>RC low-pass, 1.6 kHz · example</b>', 'An example, named by its title. It is not your file: ' + m('File', 'Save as') + ' keeps a copy, and the first Save asks for a name. The menu bar says <i>example (Save as to keep a copy)</i> until you do.'],
+])}
+${fig('tabs-list', 'Five open circuits, three examples and two untitled ones, with the list open from the arrow at the right end.', '', { crop: [350, 0, 650, 191], width: 136 })}
+<p>Double-click the tab of an unsaved circuit or an example to rename the circuit in place (one undo step). With many tabs, ‹ and › arrows appear at the ends of the tab strip and the active tab always scrolls into view. The down-arrow button (▾) at the right end of the strip lists every open circuit with its state and unsaved dot: pick one to switch to it.</p>
+<p>Switching tabs keeps each circuit's live simulation as you left it: its traces, scope history, logic recordings, timebase, and whether it was running or paused. A circuit you open fresh always runs. BetterSPICE keeps up to four background tabs this way; a tab beyond that restarts from t = 0 when you return. The tool goes back to Select on a switch.</p>
 ${tbl(['To', 'Do this'], [
   ['Switch tab', act('Click') + ' it, or ' + k('Ctrl+Tab') + ' and ' + k('Ctrl+Shift+Tab') + '.'],
   ['Close a tab', act('Click') + ' its <b>×</b>, ' + act('middle-click') + ' it, or press ' + k('Ctrl+W') + '. A tab with unsaved changes asks <b>Save</b>, <b>Don\'t save</b> or <b>Cancel</b> in place.'],
-  ['Open a new tab', 'New, Open, Import, opening an example while you have work open, crash recovery, files opened from Explorer and files dropped on the window all open new tabs.'],
+  ['Open a new tab', 'New (unless the open tab is an untouched empty circuit), Open, Import, opening an example while you have work open, crash recovery, files opened from Explorer and files dropped on the window all open new tabs.'],
+  ['See every tab', 'Click the down-arrow button at the right end of the tab strip, or use the ‹ and › arrows.'],
+  ['Rename an unsaved circuit', act('Double-click') + ' its tab, type the name and press ' + k('Enter') + '.'],
 ])}
 <h3>Views</h3>
 ${tbl(['View', 'Key', 'Shows'], [
   ['Schematic', k('Ctrl+1'), 'The canvas and the dock.'],
   ['Analysis', k('Ctrl+2'), 'Only the Analysis view: the result of the last analysis.'],
-  ['Split', k('Ctrl+3'), 'The schematic on top and the Analysis view below. Click a net or a part in the schematic to add its trace. Simulate (F5) switches to Split.'],
+  ['Split', k('Ctrl+3'), 'The schematic on top and the Analysis view below. In Split a plain click selects, drags and wires as in the Schematic view. ' + act('Alt+click') + ' a net or a two-pin part adds its trace.'],
 ])}
+<p>Every way of starting a run shows its result the same way: ${k('F5')}, ${k('Ctrl+F5')}, ${k('F9')}, the analysis keys, and <b>Run</b> in the setup. From the Schematic view the window splits, so the schematic stays visible. In Split and Analysis the view stays as it is.</p>
 <h3>Resizing panes</h3>
 <p>${m('View', 'Hide library')} (${k('Ctrl+B')}), ${m('View', 'Hide inspector and measurements')} (${k('Ctrl+Shift+B')}) and ${m('View', 'Hide dock')} (${k('Ctrl+J')}) give the canvas more room. They are remembered, and a command that needs a hidden pane (a dock tab key, the library search, My parts) shows it again.</p>
-<p>Every pane edge can be dragged: the library width, the inspector width (260 px to 45 % of the window), the Measurements height, the dock height and the split height. Double-click an edge to put that one back. With an edge focused, the arrow keys move it by 16 px, with Shift by 64 px. The sizes are remembered, and sizes saved on a larger monitor are fitted to the window. ${m('View', 'Reset pane sizes')} puts every pane back.</p>
+<p>Every pane edge can be dragged: the library width, the inspector width (260 px to 45 % of the window), the Measurements height, the dock height and the split height. Double-click an edge to put that one back. ${k('Ctrl+F6')} moves the keyboard focus to the next pane (library search, canvas, inspector or dock, skipping hidden panes) and ${k('Ctrl+Shift+F6')} to the previous one. The pane's name is announced to screen readers. With an edge focused, the arrow keys move it by 16 px, with Shift by 64 px. The sizes are remembered, and sizes saved on a larger monitor are fitted to the window. ${m('View', 'Reset pane sizes')} puts every pane back.</p>
 <h3>Themes and colours</h3>
 ${pair('window', 'The dark theme (default).', 'window-light', 'The light theme, for printing and bright rooms.')}
 ${tbl(['Setting', 'Key', 'What changes'], [
@@ -139,7 +150,7 @@ ${caution("Don't save cannot be undone.", "<b>Don't save</b> discards your unsav
 // window.__bs.commands()), so a renamed or new command shows up here by itself. DESC adds what each one does.
 const fixText = s => String(s ?? '').replace(/â€¦/g, '…').replace(/Â·/g, '·').replace(/Ã—/g, '×').replace(/â€“/g, '–').replace(/â†’/g, '→');
 const DESC = {
-  'file.new': 'Opens an empty circuit in a new tab.', 'file.open': 'Opens a <code>.bsc</code> (or <code>.json</code>) circuit in a new tab. A file that is already open is brought to the front.',
+  'file.new': 'Opens an empty circuit in a new tab, or reuses the open tab when it is an untouched empty untitled circuit. A new circuit starts at rest.', 'file.open': 'Opens a <code>.bsc</code> (or <code>.json</code>) circuit in a new tab. A file that is already open is brought to the front.',
   'file.save': 'Saves to the circuit\'s file. A circuit with no file of its own (new, an example, an import) asks for a name first.', 'file.saveAs': 'Saves under a new name or in another folder. The browser asks for the name, then downloads.',
   'file.close': 'Closes the tab. With unsaved changes it asks <b>Save</b>, <b>Don\'t save</b> or <b>Cancel</b> first.',
   'file.report': 'Builds one HTML file with the schematic, parts, results and diagnostics (' + ref('export#Generate report') + ').',
@@ -161,14 +172,15 @@ const DESC = {
   'tool.select': 'Back to selecting and moving.', 'tool.wire': 'Draw wires.', 'tool.bus': 'Draw a bus.', 'tool.busEntry': 'Join a wire to a bus.', 'tool.label': 'Name a net.', 'tool.global': 'Name a net on every sheet.', 'tool.port': 'A connection out of a hierarchical sheet.',
   'tool.power': 'A named supply symbol.', 'tool.gnd': 'The 0 V reference.', 'tool.probe': 'Probe a voltage or a current.', 'tool.text': 'A note with no electrical meaning.', 'tool.line': 'Drawing only.', 'tool.rect': 'Drawing only.', 'tool.circle': 'Drawing only.',
   'place.subckt': 'A generic IC box for a vendor model.', 'place.reg': 'LDO, buck, boost and more. Also opens the Power family in the library.',
-  'sim.toggle': 'Runs or pauses the live simulation.', 'sim.step': 'Advances the paused simulation by one timestep.', 'sim.reset': 'Restarts the live simulation at t = 0.',
+  'sim.toggle': 'Runs or pauses the live simulation.', 'sim.step': 'Advances the paused simulation by one timestep.', 'sim.reset': 'Restarts the live simulation at t = 0.', 'sim.startRest': 'Ticked: the live simulation starts from rest (every node 0 V, capacitors empty, as at power-on). Unticked: from the DC operating point. Restarts at t = 0. Saved in the circuit. New circuits are ticked. Examples and older files are not.',
+  'view.nextPane': 'Moves the keyboard focus to the next pane: library search, canvas, inspector, dock.', 'view.prevPane': 'Moves the focus to the previous pane.',
   'sim.speed1000': 'Sets the timebase. A message confirms it.', 'sim.speed100': 'Sets the timebase.', 'sim.speed10': 'Sets the timebase.', 'sim.speed1': 'Sets the timebase.',
-  'sim.simulate': 'Runs a transient with Simulate. Switches Schematic to Split.', 'sim.setup': 'Opens the setup with a tab for every analysis.',
-  'analysis.tran': 'Setup on the Transient tab.', 'analysis.ac': 'Setup on the AC tab.', 'analysis.dc': 'Setup on the DC tab.', 'analysis.op': 'Runs at once and shows the table.', 'analysis.step': 'Setup on the Step tab.', 'analysis.fft': 'Setup on the FFT tab.',
+  'sim.simulate': 'Runs a transient with Simulate. From the Schematic view the window splits to show the result.', 'sim.setup': 'Opens the setup with a tab for every analysis.',
+  'analysis.tran': 'Runs the transient with the setup saved in the circuit. With none yet, opens the Transient tab. Run there saves it.', 'analysis.ac': 'Runs the AC sweep with the saved setup, or opens the AC tab the first time.', 'analysis.dc': 'Runs the DC sweep with the saved setup, or opens the DC tab the first time.', 'analysis.op': 'Runs at once and shows the table.', 'analysis.step': 'Runs the parameter step with the saved setup, or opens the Step tab the first time.', 'analysis.fft': 'Runs the FFT with the saved setup, or opens the FFT tab the first time.',
   'analysis.view': 'Switches to the Analysis view.', 'analysis.rerun': 'Repeats the last analysis with its setup.',
   'tools.wizard': 'Builds a part file from a datasheet (' + ref('wizard') + ').', 'tools.symbolEditor': 'Draws a schematic symbol (' + ref('symbols') + ').', 'tools.myParts': 'Opens My parts at the top of the library.',
   'tools.search': 'Jumps to the library search box.', 'tools.clearActivity': 'Empties the Activity tab. The message offers Undo.',
-  'examples.open': 'Opens the example browser.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder.',
+  'examples.open': 'Opens the example browser.', 'help.manual': 'Opens this manual (the PDF) in your PDF viewer.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder.',
 };
 const ORDER = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'];
 // Commands that exist only in development builds are left out.
@@ -185,6 +197,8 @@ function menuRows() {
       if (tl.length) rows.push(['Transmission line ›', '', 'Submenu: ' + tl.map(r => r[0].replace(/^(Transmission line|Differential pair): /, (_, a) => a === 'Differential pair' ? 'differential ' : '')).join(', ') + '.']);
     }
     if (mn === 'File') rows.push(['Recent: <i>file</i>', '', 'Desktop only. The last 8 circuits.'], ['Clear recent files', '', 'Desktop only. Empties the list; the message offers Undo.']);
+    // Help > User manual is offered only where the PDF can be found (desktop, or a server that serves it), so the app's command list may not carry it
+    if (mn === 'Help' && !rows.some(r => /manual/i.test(r[0]))) rows.unshift(['User manual (PDF)', 'F1', DESC['help.manual'] + ' Desktop, and a browser whose server has the manual.']);
     if (mn === 'Examples') rows.push(['<i>Category</i> (N)', '', 'One entry per category. Opens the browser on that category.']);
     if (rows.length) out[mn] = rows;
   }
@@ -209,7 +223,7 @@ ${bullets(['Keys are matched by letter, so they work on any keyboard layout. Wit
   'A focused slider keeps only its arrow, Home, End and Page keys, and a tick box or button only Space and Enter. Every other shortcut works.',
   'While a dialog or menu is open, only ' + k('Esc') + ' and ' + k('Ctrl+K') + ' reach the app. ' + k('E') + ' opens the examples only when no other dialog is open.',
   'The symbol editor turns every other key off while it is open, except ' + k('Esc') + '.',
-  k('Esc') + ' does the most useful thing first: close a dialog, close a menu, take over from an AI agent, leave a placing or drawing tool, and then clear the selection.'])}
+  k('Esc') + ' does the most useful thing first: in a dialog field, give up the edit of that field, then close a dialog, close a menu, take over from an AI agent, leave a placing or drawing tool, and then clear the selection. So typing <code>999</code> into a field and pressing ' + k('Esc') + ' keeps the old value and leaves the dialog open. The next ' + k('Esc') + ' closes it.'])}
 <h3>About</h3>
 ${fig('about', 'Help › About BetterSPICE.', 'narrow')}
 <p>About lists the version, the live engine, the ngspice version, WebView2, Tauri, Windows and the settings folder (<code>%APPDATA%\\BetterSPICE</code>). The browser version shows the version and engine only.</p>

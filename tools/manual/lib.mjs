@@ -42,18 +42,19 @@ const AREA = [280, 84, 1000, 890], CANVAS = [280, 84, 1000, 654], DOCK = [280, 7
 const DIALOG_MODEL = [205, 115, 1190, 890], DIALOG_WIZ = [60, 48, 1480, 955], DIALOG_SYM = [120, 68, 1360, 935];
 export const CROP = {
   'analysis-tran': AREA, 'analysis-ac': AREA, 'analysis-dc': AREA, 'analysis-op': AREA, 'analysis-step': AREA, 'analysis-step-ac': AREA, 'analysis-fft': AREA,
-  'analysis-cursors': AREA, 'analysis-goto': AREA, 'simulate-f5': AREA, 'split-crossprobe': AREA, 'live-run': AREA, logic: AREA, 'ai-presence': AREA,
+  'analysis-cursors': AREA, 'analysis-goto': AREA, 'analysis-edited': [280, 84, 1000, 580], 'analysis-notrun': [280, 84, 1000, 580], 'simulate-f5': AREA, 'split-crossprobe': AREA, 'live-run': AREA, logic: AREA, 'ai-presence': AREA,
   hierarchy: CANVAS, 'bode-dock': DOCK, 'fft-dock': DOCK,
-  'setup-tran': [420, 262, 760, 515], 'setup-ac': [420, 264, 760, 515], 'setup-dc': [420, 292, 760, 412], 'setup-op': [420, 339, 760, 365], 'setup-step': [420, 289, 760, 414], 'setup-fft': [420, 278, 760, 442],
   'model-library': DIALOG_MODEL, 'model-quick': DIALOG_MODEL, 'model-advanced': DIALOG_MODEL, 'model-preview': DIALOG_MODEL,
   'wizard-1': DIALOG_WIZ, 'wizard-3': DIALOG_WIZ, 'wizard-4': DIALOG_WIZ, 'wizard-5': DIALOG_WIZ, 'wizard-6': DIALOG_WIZ,
   'symbol-editor': DIALOG_SYM, 'symbol-pins': DIALOG_SYM, 'console-code': [280, 84, 1320, 890],
-  placing: [290, 250, 960, 280], 'voltage-colours': [290, 250, 990, 330], 'context-menu': [700, 280, 600, 380], 'scope-menu': [740, 620, 480, 375],
+  placing: [290, 250, 960, 280], 'voltage-colours': [290, 250, 990, 330], 'context-menu': [700, 280, 600, 450], 'scope-menu': [740, 620, 480, 375],
   overview: [700, 400, 580, 340], palette: [470, 130, 640, 600], examples: [280, 84, 800, 880], 'my-parts': [0, 84, 280, 890],
-  'import-report': [380, 280, 830, 440], 'export-image': [300, 170, 1000, 660], about: [530, 352, 535, 296], 'export-netlist': [560, 700, 720, 290],
+  'import-report': [380, 280, 830, 440], 'export-image': [300, 170, 1000, 660], about: [530, 352, 535, 296], 'export-netlist': [880, 84, 400, 70],
 };
 export const fig = (name, caption, cls = '', opts = {}) => {
   if (opts.crop === undefined && CROP[name]) opts = { ...opts, crop: CROP[name] };
+  // a dialog captured on its own (setup-*): printed at the usual 0.21 mm per CSS pixel, from the size the capture recorded
+  if (/^setup-/.test(name) && opts.width === undefined && meta.taken?.[name]) opts = { ...opts, width: Math.min(174, Math.max(70, Math.round(meta.taken[name].w * 0.21))) };
   if (opts.crop === false) opts = { ...opts, crop: undefined };
   if (!has(name)) return `<div class="adm caution"><span class="sig">Missing</span> Picture ${esc(name)}. Run tools/manual/capture.mjs.</div>`;
   const src = opts.crop ? cropFile(name, opts.crop) : name + '.jpg';

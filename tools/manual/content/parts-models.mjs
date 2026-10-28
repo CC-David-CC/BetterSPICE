@@ -74,6 +74,7 @@ ${tbl(['Button', 'What it does'], [
 <h3>Step 1: Part type</h3>
 ${fig('wizard-0', 'Step 1, Part type.')}
 <p>Choose a template. Search by name, kind or device, or browse the templates grouped by library family. Each tile shows the symbol, the name, the number of fields, how many are required and the device type. Choosing one fills the pin table with the pins the simulation needs. There are ${TEMPLATES.length} templates. ${ref('templates')} lists every one with its fields.</p>
+<p>You can also type a part number in the search box, for example <code>TL431</code>. When the library knows it, a line reads <i>TL431 is a Voltage reference in the library</i> with a <b>Start from it</b> button, which fills in the template, the part number, the maker and the description for you. The cards read like <i>10 settings, 1 needed</i>.</p>
 <h3>Step 2: Identity</h3>
 ${fig('wizard-1', 'Step 2, Identity.')}
 ${fields([
@@ -140,6 +141,8 @@ ${tbl(['Opened from', 'Title', 'Main button', 'Result'], [
 <p><b>Download .bssym</b> saves the symbol as a file. Saving is disabled while the audit lists errors.</p>
 <h3>The layout</h3>
 <p>The header has the symbol's <b>Id</b> (lower case, cleaned as you type), its <b>Title</b> (text drawn in the body), the pin count and the audit state. The tools are on the left, the canvas in the middle on a 20 px grid, and on the right the Properties, Audit, Orientations and Pin list cards.</p>
+<h3>Start from an existing symbol</h3>
+<p>The <b>Start from</b> card has a search field. Type a name and pick a library symbol: its body, pins and drawing are copied into the editor, while the id and the title you gave stay. It is one undo step. <b>Import .kicad_sym…</b> reads a KiCad symbol library: the pins of unit 1 with their side, role and shape, and the rectangles, polylines and circles, at 1.27 mm to one grid step. The editor opens on the first symbol of the file, and the others are offered in the same search as <i>kicad: NAME</i>. A new symbol's audit reads <b>to do</b> until the first Save.</p>
 <h3>Tools</h3>
 ${tbl(['Tool', 'Key', 'How it works'], [
   ['Select', k('V'), 'Click a pin or drawing. Drag to move. Pins snap to whole grid steps and take the side they are on. Drawings snap to half steps, with Alt to tenths. Drag empty space to pan.'],
@@ -151,7 +154,7 @@ ${tbl(['Tool', 'Key', 'How it works'], [
   ['Fit body', '', 'Fits the body rectangle around the pins.'],
   ['Zoom fit', k('F'), 'Fits the view.'],
   ['Delete', k('Del'), 'Removes the selected pin or drawing.'],
-  ['Undo / redo', k('Ctrl+Z') + ' / ' + k('Ctrl+Y'), '200 steps.'],
+  ['Undo / redo', k('Ctrl+Z') + ' / ' + k('Ctrl+Y') + ' or ' + k('Ctrl+Shift+Z'), '200 steps. Each has a button in the tool column, Redo under Undo.'],
 ])}
 <p>The wheel zooms, right or middle drag pans. Esc cancels a drawing in progress, then returns to Select, then closes the editor. With unsaved edits, Esc or a click outside first shows a line saying so; press again within 4 seconds to discard them. <b>Cancel</b> discards at once.</p>
 <h3>Properties</h3>

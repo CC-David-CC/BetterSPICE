@@ -165,7 +165,7 @@ ${CURATED.map(([group, list]) => `<h3>${group}</h3>${tbl(['Example', 'What it te
 
 // ------------------------------------------------------------------ verification (the data behind the class labels)
 export const verify = () => `
-<p>BetterSPICE sorts its devices into two classes, exact and approximate, and says which class every part is in, in reports and in the library's level badges. ${ref('concepts#Exact and approximate')} explains what the classes mean. This chapter is how they are checked.</p>
+<p>BetterSPICE sorts its devices into two classes, exact and approximate, and says which class every part is in, in reports and in the library's level badges (a group shows a badge only when it is not exact). ${ref('concepts#Exact and approximate')} explains what the classes mean. This chapter is how they are checked.</p>
 <h3>The verification set</h3>
 <p>${N.verify} circuits in <code>verification/circuits</code> each come with an expected result. Run the check yourself:</p>
 ${code('bspice verify verification/circuits --html verification/report.html')}

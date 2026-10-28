@@ -37,6 +37,7 @@ ${tbl(['Key', 'Type', 'Meaning'], [
 ${tbl(['sim key', 'Meaning'], [
   ['<code>dt</code>', 'The live engine\'s maximum timestep in seconds.'],
   ['<code>speed</code>', 'The starting timebase: simulated seconds per real second.'],
+  ['<code>start</code>', '<code>"rest"</code>: the live simulation starts at 0 V with capacitors empty (power-on). Absent or <code>"op"</code>: it starts from the DC operating point. New circuits write <code>"rest"</code>. Simulate › Start at rest (power-on) toggles it. The live simulation only: Simulate does not use it.'],
   ['<code>vRange</code>', 'The voltage at which wire colours are full.'],
   ['<code>simulate</code>', '{stop, maxStep, method, uic, options}: the Transient setup, also used by <code>bspice tran</code>. <code>method</code> is trap, gear or be. <code>uic: true</code> always starts from 0 V. <code>options</code> is a string of ngspice <i>name=value</i> options (' + ref('accurate#Settings saved in the circuit') + ').'],
   ['<code>ac</code>', '{source, fStart, fStop, ppd, out}: the AC setup.'],

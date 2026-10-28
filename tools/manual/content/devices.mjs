@@ -47,7 +47,7 @@ ${dev({ name: 'Capacitor', type: 'cap', key: 'C', pins: '1, 2', prefix: 'C', var
   '<p>An ideal capacitor, i = C dV/dt, with an optional series resistance. Open in a DC operating point. A part placed from the library starts at 10 µF.</p>',
   [['Capacitance', 'c', 'F', '1 µF', '> 0. Slider 1 pF to 1 F.', SRC.all, ''],
    ['ESR', 'esr', 'Ω', '0', '≥ 0', SRC.q, 'Equivalent series resistance. Above 0 it adds an internal node.'],
-   ['Initial voltage', 'ic', 'V', 'none', 'any', SRC.file, 'Voltage at t = 0. When any capacitor or inductor sets ic, a transient skips the operating point and starts from these values, like ngspice <code>uic</code>.']],
+   ['Initial voltage', 'ic', 'V', 'none', 'any', SRC.file, 'Voltage at t = 0. When any capacitor or inductor sets ic, a transient skips the operating point and starts from these values, like ngspice <code>uic</code>. The live simulation does the same. Shown as Initial voltage under All N parameters. It reads 0 while unset.']],
   '<p>Quick model also takes ESL. It is kept with the part but not simulated: add a series inductor to see self-resonance.</p>')}
 ${dev({ name: 'Inductor', type: 'ind', key: 'L', pins: '1, 2', prefix: 'L', variants: 'ideal, power, rf, adjustable' },
   '<p>An inductor with winding resistance: V = dcr · i + L di/dt. A short in DC. A part placed from the library starts at 10 mH.</p>',
@@ -139,7 +139,9 @@ ${dev({ name: 'Voltage-controlled current source (G)', type: 'vccs', pins: '+, -
 <p>A battery placed from the library is a chemistry model with state of charge, described in ${ref('dev-board#Batteries and supercapacitors')}. A battery with no variant (from a file or a source type change) is an ideal source with series resistance:</p>
 ${params([['Voltage', 'v', 'V', '3.7', 'any. Slider 0.5 to 60 V.', SRC.insp, 'Open-circuit voltage.'], ['Internal resistance', 'r', 'Ω', '0.05', '≥ 0', SRC.insp, 'r = 0 counts as an ideal source in loop checks.'], ['Capacity', 'capacity_ah', 'Ah', '2', '> 0', SRC.insp, 'Not used by this simple form.']])}
 <h3>Ground and power flags</h3>
-<p>Ground (${k('G')}, type <code>gnd</code>) joins net 0. Power flags (${k('Shift+G')}) are names, not parts: every flag and label with the same name is one net. A power flag does not supply voltage. Place a source to drive the net.</p>
+<p>Ground (${k('G')}, type <code>gnd</code>) joins net 0, the main ground. A ground with a name other than GND or 0, such as ISO1, is an isolated ground: every ground of that name is one ground domain, tied to net 0 only through its isolation barrier (${ref('howto-draw#Keep sides isolated with their own grounds')}).</p>
+${params([['Ground name', 'net', '', 'empty', 'a name without spaces', SRC.insp, 'Empty, GND or 0: the main ground. Any other name: an isolated ground of that domain. Press Tab while placing a ground to step through the domains.'], ['Isolation resistance', 'r_iso', 'Ω', '1 GΩ', '> 0', SRC.insp, 'Isolated ground only. Belongs to the domain: setting it on any symbol sets every symbol of the domain. When symbols of an old file disagree, the first symbol that sets it wins.'], ['Isolation capacitance', 'c_iso', 'F', '10 pF', '≥ 0', SRC.insp, 'Isolated ground only, same rule. 0 leaves only the resistance.']])}
+<p>Power flags (${k('Shift+G')}) are names, not parts: every flag and label with the same name is one net. A power flag does not supply voltage. Place a source to drive the net.</p>
 `;
 
 // ------------------------------------------------------------------ semiconductors
