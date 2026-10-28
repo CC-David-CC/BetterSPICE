@@ -24,6 +24,12 @@ pub struct Live {
     ro_buf: Vec<(&'static str, f64)>,
 }
 
+/// `sim.start: "rest"`: the live view starts with every node at 0 V and every capacitor empty (power-on), not from
+/// the DC operating point, so a first RC visibly charges. New documents in the editor set it.
+pub fn starts_at_rest(c: &Circuit) -> bool {
+    c.file.sim.extra.get("start").and_then(|v| v.as_str()) == Some("rest")
+}
+
 fn live_dt(c: &Circuit) -> f64 {
     match (c.file.sim.dt, c.file.sim.speed) {
         (Some(dt), _) if dt > 0.0 => dt.max(MIN_DT),
@@ -42,7 +48,7 @@ impl Live {
             return Err(d);
         }
         let mut eng = Engine::new(c)?;
-        if crate::analysis::needs_uic(c) {
+        if crate::analysis::needs_uic(c) || starts_at_rest(c) {
             eng.uic_start();
         } else {
             eng.op().map_err(|d| vec![d])?;
@@ -414,6 +420,23 @@ mod tests {
         c.file.sim.dt = Some(3e-7);
         l.edit(&c).unwrap();
         assert_eq!(l.eng.max_step, 3e-7);
+    }
+
+    /// `sim.start: "rest"`: the live view starts with the capacitor empty (power-on), not at the operating point.
+    #[test]
+    fn start_at_rest_charges_the_capacitor() {
+        let json = r#"{"bsc":1,"sim":{"start":"rest"},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+          {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":1000}},{"id":"C1","type":"cap","pins":[[4,0],[4,4]],"p":{"c":1e-6}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[0,4,4,4]]}"#;
+        let c = crate::load(json).unwrap();
+        let out = c.net_at([4, 0]).unwrap();
+        let mut l = Live::new(&c).unwrap();
+        assert!(l.frame().node_v[out].abs() < 1e-9, "{}", l.frame().node_v[out]);
+        l.advance(1e-3, 1e9);
+        let v = l.frame().node_v[out];
+        assert!((v - 5.0 * (1.0 - (-1.0f64).exp())).abs() < 0.05, "one time constant: {v}");
+        let op = crate::load(&json.replace(r#""start":"rest""#, r#""speed":0.001"#)).unwrap();
+        assert!((Live::new(&op).unwrap().frame().node_v[out] - 5.0).abs() < 1e-6);
     }
 
     /// A moved part keeps its nets: the fast edit path must still tell diagnostics where it is now.

@@ -225,6 +225,15 @@ export function registerCoreCommands() {
     { id: 'sim.toggle', label: 'Run / pause live simulation', hotkey: 'Space', scope: 'editor', menuPath: 'Simulate/Run', group: 0, run: () => { sim.toggle(); }, checked: () => running.value },
     { id: 'sim.step', label: 'Step one timestep', hotkey: '.', scope: 'editor', menuPath: 'Simulate/Step', group: 0, run: () => sim.step() },
     { id: 'sim.reset', label: 'Reset to t = 0', hotkey: 'Ctrl+Shift+Backspace', menuPath: 'Simulate/Reset', group: 0, run: () => sim.reset() },
+    // the live view starts with everything at rest (power-on: capacitors empty, a first RC charges) or from the DC
+    // operating point; saved in the circuit (sim.start), new circuits start at rest. Applies from t = 0 again (QL-06)
+    { id: 'sim.startRest', label: 'Start at rest (power-on)', menuPath: 'Simulate/Start at rest', group: 0, checked: () => C.root.value.sim?.start === 'rest',
+      run: () => {
+        const rest = C.root.peek().sim?.start !== 'rest';
+        applyOps({ op: 'set', id: '$doc', key: 'sim.start', value: rest ? 'rest' : 'op' } as any, 'user', rest ? 'Live view starts at rest' : 'Live view starts from the operating point');
+        sim.reset();
+        showToast(rest ? 'Restarted at rest: every capacitor empty, every node at 0 V (power-on).' : 'Restarted from the DC operating point.');
+      } },
     // named like the toolbar's Timebase (simulated time per real second), and said: a stray digit changed it silently
     { id: 'sim.speed1000', label: 'Timebase 1 ms/s', hotkey: '1', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.001, '1 ms/s'), checked: () => speed.value === 0.001 },
     { id: 'sim.speed100', label: 'Timebase 10 ms/s', hotkey: '2', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.01, '10 ms/s'), checked: () => speed.value === 0.01 },

@@ -315,7 +315,8 @@ export function openDoc(json: string | object, path: string | null = null, autho
 }
 
 /** New empty document. */
-export function newDoc() { openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] }); }
+// a new circuit's live view starts at rest (power-on: capacitors empty), so a first RC visibly charges (QL-06)
+export function newDoc() { openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10, start: 'rest' }, parts: [], wires: [], labels: [], probes: [] }); }
 /** File > New: the open tab when it is an untouched empty untitled (New used to stack those up), else a new tab named
  *  "untitled", "untitled 2", ... (four tabs could all read "untitled"). Returns the tab id. */
 export function newTab(): number | null {
@@ -324,7 +325,7 @@ export function newTab(): number | null {
   const used = new Set([r.name, ...[...tabStates.values()].map(s => s.root.name)]);
   let name = 'untitled';
   for (let k = 2; used.has(name); k++) name = `untitled ${k}`;
-  return openTab({ bsc: 1, name, sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] });
+  return openTab({ bsc: 1, name, sim: { dt: 1e-6, speed: 1e-3, vRange: 10, start: 'rest' }, parts: [], wires: [], labels: [], probes: [] });
 }
 
 /** Reload in place (file changed on disk / pushed by the bridge): keeps the view, is one undo step, flashes changed parts. */
