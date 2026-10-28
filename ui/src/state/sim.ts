@@ -325,8 +325,9 @@ function onCore(m: FromCore) {
         // an edit that needed a reload starts over like a load (a tab whose engine was no longer kept, too)
         if (wasEdit || (wasResume && !m.resumed)) resetTraces();
         digitalReset(curChannels, engineDoc, !!m.resumed, colOf);
+        // (only the reply of the current resume: a late one for a tab already left again dropped the next tab's stash)
+        if (wasResume) resumeStash = null;
       }
-      if (wasResume) resumeStash = null;
       settle(m.id, m);
       return;
     }
