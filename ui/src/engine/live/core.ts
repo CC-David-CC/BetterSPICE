@@ -521,7 +521,7 @@ export class LiveCore {
         // several engine steps per sample interval: step finely and peak-detect, else one advance per sample
         const fine = this.sampleDt > 2 * edt && this.stride > 1;
         if (fine !== this.pk.on) { this.pk.n = 0; this.pk.on = fine; }
-        const want = fine ? Math.min(this.acc, Math.max(edt, this.sampleDt / 16)) : Math.min(this.acc, Math.max(this.sampleDt, edt));
+        const want = fine ? Math.min(this.acc, Math.max(edt, this.sampleDt / 4)) : Math.min(this.acc, Math.max(this.sampleDt, edt));
         const rep = e.advance(want, left);
         this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
         this.acc -= rep.simTime;

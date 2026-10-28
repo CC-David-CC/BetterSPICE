@@ -2,7 +2,7 @@
 import { batch, effect, signal } from '@preact/signals';
 import { logActivity, showToast, rememberPref } from '@/state/ui';
 import { activeScope, scopeCount } from './scope-options';
-import { running, traces, history } from '@/state/sim';
+import { running, traces, history, setZoomSpan } from '@/state/sim';
 import { scope } from '@/shell/adapters';
 
 export const scopeCursors = signal(false);
@@ -18,6 +18,11 @@ export const scopePaneRange = signal<Record<number, [number, number] | null>>({}
 /** paused, not linked: the window panes without one of their own keep showing (the screen they showed at the pause) */
 export const scopePauseRange = signal<[number, number] | null>(null);
 effect(() => { scopeReset.value; scopeLink.value; scopeLinkedRange.value = null; scopePaneRange.value = {}; });
+// the narrowest zoomed-in view sets the live sample rate (state/sim setZoomSpan), like a scope's time/div
+effect(() => {
+  const spans = [scopeLinkedRange.value, ...Object.values(scopePaneRange.value)].filter((r): r is [number, number] => !!r).map(r => r[1] - r[0]);
+  setZoomSpan(spans.length ? Math.min(...spans) : null);
+});
 // On pause the scope data grows to the whole run (state/sim history): linked panes keep showing the window they were
 // showing, and zooming out or scrubbing reaches t = 0. On play, a window set here goes back to following the run.
 let wasRunning = running.peek();

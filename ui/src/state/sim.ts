@@ -66,7 +66,10 @@ const engineDiags = signal<Diag[]>([]);
 /** Every diagnostic: editor (file / op), engine load (pre-solve checks), runtime (E_NEWTON, ...). Exact engine messages. */
 export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value]);
 
-const H = 2400;
+/** Scope samples per live window (6 s of wall time). 2400 left a 13 kHz 555 at 12 ms/s with 2.6 samples per period,
+ *  drawn as triangles; at this size a zoomed-in scope still shows each cycle's shape, and the plot draws a per-pixel
+ *  min / max envelope when the whole window is on screen. */
+const H = 1 << 15;
 function newStore(n: number): TraceStore { return { H, t: new Float64Array(H), v: Array.from({ length: n }, () => new Float64Array(H).fill(NaN)), head: 0, count: 0 }; }
 export const traces = signal<Traces>({ probes: doc.peek().probes, store: newStore(doc.peek().probes.length), window: (doc.peek().sim.speed || 0.01) * 6, version: 0 });
 
@@ -267,7 +270,7 @@ function ingestRows(m: FrameMsg) {
   const rows = m.rows, st = m.stride;
   const tr = traces.peek(), s = tr.store;
   const traceOk = tr.probes === layout.probes;
-  const iv = tr.window / H;
+  const iv = sampleIv();
   const cols = layout.cols;
   for (let r = 0; r < m.nRows; r++) {
     const off = r * st, t = rows[off];
@@ -526,9 +529,20 @@ export function setSpeed(s: number) {
   const t = traces.peek();
   traces.value = { ...t, window: speed.peek() * 6, version: t.version + 1 };
   send({ t: 'speed', speed: speed.peek() });
-  send({ t: 'sampleDt', dt: traces.peek().window / H });
+  send({ t: 'sampleDt', dt: sampleIv() });
 }
-export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; send({ t: 'sampleDt', dt: w / H }); }
+export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; send({ t: 'sampleDt', dt: sampleIv() }); }
+/** Width of the live scope's zoomed-in view (null: the whole window). Like a real scope's time/div, a shorter view
+ *  samples faster: the ring then holds 8 views' worth of samples instead of the whole window, so a fast signal zoomed
+ *  to a few cycles shows their shape at any timebase (the part of the window older than that refills as it runs). */
+let zoomSpan: number | null = null;
+function sampleIv() { const w = traces.peek().window; return (zoomSpan && zoomSpan * 8 < w ? zoomSpan * 8 : w) / H; }
+export function setZoomSpan(span: number | null) {
+  const z = span && span > 0 && isFinite(span) ? span : null;
+  if (z === zoomSpan) return;
+  zoomSpan = z;
+  send({ t: 'sampleDt', dt: sampleIv() });
+}
 /** Add a probe to the document (one undo step) and to the scope. */
 export function addProbe(p: BscProbe, author: Author = 'user') { applyOps({ op: 'probe', probe: p }, author); }
 /** Live parameter edit: goes through applyOps (undo + activity) and reaches the engine via setParam, no restart. */
@@ -694,7 +708,7 @@ function tick(now: number) {
 function startEngine() {
   sendRun();
   send({ t: 'speed', speed: speed.peek() });
-  send({ t: 'sampleDt', dt: traces.peek().window / H });
+  send({ t: 'sampleDt', dt: sampleIv() });
   const js = typeof location !== 'undefined' && /[?&]engine=js/.test(location.search);
   if (wasmAvailable() && !js && preferred !== 'js') useEngine('wasm').catch(e => {
     engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed: ${e instanceof Error ? e.message : e}`, fix: 'Using the JS live engine.', parts: [], at: [], time: null, source: 'editor' }];
