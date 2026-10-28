@@ -92,8 +92,9 @@ export async function saveFile(saveAs = false): Promise<string | null> {
       }
       return path;
     }
-    // browser Save as: ask for the file name first (a download cannot show a dialog); without a canvas it downloads as is
-    const asked = saveAs ? await askName(name) : name;
+    // browser Save as, and the first Save of a circuit that has no file yet (it downloaded "untitled.bsc" without a word):
+    // ask for the file name first (a download cannot show a dialog); without a canvas it downloads as is
+    const asked = saveAs || !C.filePath.peek() ? await askName(name) : name;
     if (asked === null) return null;
     const file = /\.bsc$/i.test(asked) ? asked : asked + '.bsc';
     download(file, text);
