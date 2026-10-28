@@ -102,7 +102,7 @@ export function WaveView(props: WaveViewProps) {
   // the hover readout: one digit finer than the axis ticks (7.70 ms against 2 ms ticks, not 7.6962 ms); cursors and the
   // playhead keep the finer readout above
   const tk = xLog ? [] : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(Math.max(10, size.w - PAD_L - PAD_R) / 110)));
-  const hd = xLog || tk.length < 2 ? rd : Math.max(3, digitsFor(vx[0] + off, vx[1] + off, (tk[1] - tk[0]) / 10));
+  const hd = xLog || tk.length < 2 ? rd : Math.max(3, digitsFor(vx[0] + off, vx[1] + off, tk[1] - tk[0]));
   const fx = (v: number) => (xLog ? Math.log10(Math.max(v, 1e-30)) : v);
   const ifx = (v: number) => (xLog ? Math.pow(10, v) : v);
   const plotW = Math.max(10, size.w - PAD_L - PAD_R);
