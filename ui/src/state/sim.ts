@@ -729,6 +729,23 @@ export const readings = computed<Record<string, { v: number; i: number; p: numbe
   }
   return out;
 });
+/** Display floor of the live readouts: 1e-9 of the circuit's largest |V| and |I| in the frame (their product for
+ *  power). Below it a value is solver residue (pV and fA on an idle resistor of a 5 V circuit) and reads 0; a real
+ *  small signal of the circuit's own scale stays. Exports (CSV, copy) keep the exact values. */
+export const readoutFloor = computed(() => {
+  const f = frameSlow.value;
+  let v = 0, i = 0;
+  if (f) {
+    for (let k = 0; k < f.nodeV.length; k++) { const x = Math.abs(f.nodeV[k]); if (x > v && isFinite(x)) v = x; }
+    for (const pi of f.pinI) if (pi) for (let k = 0; k < pi.length; k++) { const x = Math.abs(pi[k]); if (x > i && isFinite(x)) i = x; }
+  }
+  return { V: v * 1e-9, A: i * 1e-9, W: v * i * 1e-9 };
+});
+/** A live readout as shown: 0 below the display floor of its unit (V, A, W), else the value. */
+export function floored(x: number, unit: string): number {
+  const fl = (readoutFloor.value as Record<string, number>)[unit];
+  return fl !== undefined && Math.abs(x) < fl ? 0 : x;
+}
 /** Number of nets (nodes) in the circuit. */
 export const nodeCount = computed(() => topology.value.nNets);
 

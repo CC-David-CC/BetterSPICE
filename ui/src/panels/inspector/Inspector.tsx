@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks';
 import { selection, doc, readingOf, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
 import { gndDomain } from '@/engine/types';
+import { floored } from '@/state/sim';
 import { lastAuthor } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
 import { potSplit } from '@/engine/pot';
@@ -123,9 +124,9 @@ function Readouts({ id }: { id: string }) {
   const r = readingOf(id);
   return (
     <div class="insp-read">
-      <div class="stat"><div class="stat-lab">Voltage</div><div class="stat-fig">{r ? eng(r.v, 'V') : '–'}</div></div>
-      <div class="stat"><div class="stat-lab">Current</div><div class="stat-fig">{r ? eng(r.i, 'A') : '–'}</div></div>
-      <div class="stat"><div class="stat-lab">Power</div><div class="stat-fig">{r ? eng(r.p, 'W') : '–'}</div></div>
+      <div class="stat" title={r ? eng(r.v, 'V', 6) : undefined}><div class="stat-lab">Voltage</div><div class="stat-fig">{r ? eng(floored(r.v, 'V'), 'V') : '–'}</div></div>
+      <div class="stat" title={r ? eng(r.i, 'A', 6) : undefined}><div class="stat-lab">Current</div><div class="stat-fig">{r ? eng(floored(r.i, 'A'), 'A') : '–'}</div></div>
+      <div class="stat" title={r ? eng(r.p, 'W', 6) : undefined}><div class="stat-lab">Power</div><div class="stat-fig">{r ? eng(floored(r.p, 'W'), 'W') : '–'}</div></div>
     </div>
   );
 }

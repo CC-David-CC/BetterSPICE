@@ -11,6 +11,7 @@ import { eng } from '@/shell/format';
 import { potText } from '@/engine/pot';
 import type { BscPart } from '@/engine/types';
 import { running } from '@/shell/adapters';
+import { floored } from '@/state/sim';
 
 function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
   const p = { type: part.type, p: part.p ?? {}, model: typeof part.p?.model === 'string' ? part.p.model as string : undefined };
@@ -42,7 +43,8 @@ function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; p?: 
   return (
     <div class={'mrow2' + (sel ? ' sel' : '')} onClick={() => { selection.value = [part.id]; panTo((part as BscPart).pins ?? []); }}>
       <span class="m-id">{prefix}{part.id}</span><span class="m-val" title={valueOf(part)}>{valueOf(part).split(' · ').map((t, i, a) => <Fragment key={i}>{i ? ' ' : ''}<span class="m-tok">{t}{i < a.length - 1 ? ' ·' : ''}</span></Fragment>)}</span>
-      <span class="fig">{x ? eng(x.v, 'V') : '–'}</span><span class="fig">{x ? eng(x.i, 'A') : '–'}</span><span class="fig">{x ? eng(x.p, 'W') : '–'}</span>
+      {/* solver residue reads 0 (the exact value on hover) */}
+      <span class="fig" title={x ? eng(x.v, 'V', 6) : undefined}>{x ? eng(floored(x.v, 'V'), 'V') : '–'}</span><span class="fig" title={x ? eng(x.i, 'A', 6) : undefined}>{x ? eng(floored(x.i, 'A'), 'A') : '–'}</span><span class="fig" title={x ? eng(x.p, 'W', 6) : undefined}>{x ? eng(floored(x.p, 'W'), 'W') : '–'}</span>
     </div>
   );
 }

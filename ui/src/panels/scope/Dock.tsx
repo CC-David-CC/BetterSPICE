@@ -25,7 +25,7 @@ import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView, prettyName } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu } from './ScopeMenu';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
-import { clearTraces, running, traces } from '@/state/sim';
+import { clearTraces, running, traces, floored } from '@/state/sim';
 import { lowerBound } from '@/panels/analysis/decimate';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
@@ -201,7 +201,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
             <span key={t.name} class={'lg' + (o.hidden.includes(t.name) ? ' off' : '')} draggable title={`${t.name}: click to hide or show, drag onto another scope to move it`}
               onDragStart={e => { e.dataTransfer!.setData('application/x-bs-trace', t.name); e.dataTransfer!.effectAllowed = 'move'; }}
               onClick={() => setOpts(i, { hidden: o.hidden.includes(t.name) ? o.hidden.filter(h => h !== t.name) : [...o.hidden, t.name] })}>
-              <i style={{ background: t.color }} />{t.name}<b>{eng(lastFinite(t.values), t.unit)}</b></span>
+              <i style={{ background: t.color }} />{t.name}<b>{eng(floored(lastFinite(t.values), t.unit), t.unit)}</b></span>
           ))}
           {data.series.length === 0 && <span class="lg">{i === 0 && n === 1 ? 'No probes. Select a part and press Add to scope, or use the probe tool (P).' : 'Empty: click here, then add probes (P or Add to scope), or drag a trace name here.'}</span>}
         </div>
