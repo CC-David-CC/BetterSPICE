@@ -1,7 +1,7 @@
 // Editor: Canvas2D schematic renderer + interaction. Every edit goes through circuit.applyOps (same path as AI edits).
 // Redraws only when something changed; while simulating it animates at display rate.
 import { effect, signal } from '@preact/signals';
-import type { BscDoc, BscPart, Diag, Pt } from '../engine/types';
+import type { BscDoc, BscPart, BscProbe, Diag, Pt } from '../engine/types';
 import { pkey, sheetPinAt, gndDomain } from '../engine/types';
 import { eng, TS } from '../engine/format';
 import { buildTopology, type Topology } from '../engine/topology';
@@ -22,7 +22,7 @@ import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic
 import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, netProbe, toggleSwitch, editPartValue, MENU_STYLE } from './menu';
+import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE } from './menu';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
@@ -92,7 +92,9 @@ type Drag =
   | { kind: 'wire'; sx: number; sy: number; start: Pt; moved: boolean }
   /** dragging one end of an existing wire (shorter or longer); `fixed` is the other end */
   | { kind: 'end'; sx: number; sy: number; wire: [number, number, number, number]; fixed: Pt; start: Pt; moved: boolean }
-  | { kind: 'gfx'; g: 'line' | 'rect' | 'circle'; start: Pt };
+  | { kind: 'gfx'; g: 'line' | 'rect' | 'circle'; start: Pt }
+  /** dragging a probe's value tag to where it should sit (saved as probe.tag, grid units from the probed point) */
+  | { kind: 'tag'; label: string; sx: number; sy: number; anchor: Pt; r0: Rect; moved: boolean };
 
 /** Draft-part hotkeys (docs/ARCHITECTURE.md "Draft parts"): key -> [type, type with Shift]. */
 /** Static-layer overscan in css px (pan without re-rendering), lowest zoom (whole 5,000-part sheets fit),
@@ -878,7 +880,9 @@ export class Editor {
 
   }
 
-  probeHits: { r: Rect; id: string; label: string }[] = [];
+  probeHits: { r: Rect; id: string; label: string; tag?: { anchor: Pt } }[] = [];
+  /** a tag being dragged: its top-left in world px */
+  tagDrag: { label: string; x: number; y: number } | null = null;
   drawProbes(doc: BscDoc, geo: Geometry, mainGeo: Geometry, sel: Set<string>) {
     const ctx = this.ctx, T = this.theme;
     this.probeHits = [];
@@ -910,8 +914,11 @@ export class Editor {
       else { anchor = p.at; ring(p.at, false); if (p.kind === 'vd') ring(p.ref, true); }
       if (!anchor) return;
       const ax = anchor[0] * G, ay = anchor[1] * G;
+      // a tag the user placed (dragged): there, joined to its probe by a thin line when it is not beside it
+      const own = this.tagDrag && this.tagDrag.label === p.label ? [this.tagDrag.x - ax, this.tagDrag.y - ay]
+        : Array.isArray(p.tag) && p.tag.length === 2 && p.tag.every(v => typeof v === 'number' && isFinite(v)) ? [(p.tag as number[])[0] * G, (p.tag as number[])[1] * G] : null;
       const lw = Math.ceil(ctx.measureText(p.label).width) + 10, tw = lw + vw, th = 14;
-      let best: Rect | null = null;
+      let best: Rect | null = own ? [ax + own[0], ay + own[1], ax + own[0] + tw, ay + own[1] + th] : null;
       // nearest free spot: diagonals first, then straight out, stepping away from the ring
       const cands: Rect[] = [];
       for (const k of [1, 2, 3, 4, 5, 6, 8, 10, 12]) {
@@ -922,7 +929,7 @@ export class Editor {
         cands.push([ax + 8 * k + 2, ay - th / 2, ax + 8 * k + 2 + tw, ay + th / 2], [ax - 8 * k - 2 - tw, ay - th / 2, ax - 8 * k - 2, ay + th / 2],
           [ax - tw / 2, ay - 8 * k - 2 - th, ax + tw / 2, ay - 8 * k - 2], [ax - tw / 2, ay + 8 * k + 2, ax + tw / 2, ay + 8 * k + 2 + th]);
       }
-      for (const r of cands) if (free(r)) { best = r; break; }
+      if (!own) for (const r of cands) if (free(r)) { best = r; break; }
       if (!best) { // nothing free: the spot covering the least of other things
         let bestA = Infinity;
         for (const r of cands) {
@@ -932,6 +939,12 @@ export class Editor {
       }
       if (!best) best = [ax + 9, ay - 9 - th, ax + 9 + tw, ay - 9];
       obst.push(best);
+      if (own) {
+        // leader from the ring to the nearest point of the tag, when the tag is away from the ring
+        const nx = Math.max(best[0], Math.min(ax, best[2])), ny = Math.max(best[1], Math.min(ay, best[3]));
+        const d = Math.hypot(nx - ax, ny - ay);
+        if (d > 9) { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(ax + ((nx - ax) / d) * 7, ay + ((ny - ay) / d) * 7); ctx.lineTo(nx, ny); ctx.stroke(); ctx.setLineDash([]); }
+      }
       ctx.fillStyle = col; ctx.fillRect(best[0], best[1], lw, th);
       ctx.fillStyle = T.bg; ctx.fillRect(best[0] + lw, best[1], vw, th);
       ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(best[0] + lw + 0.5, best[1] + 0.5, vw - 1, th - 1);
@@ -941,7 +954,7 @@ export class Editor {
       ctx.fillStyle = T.text; ctx.textAlign = 'right';
       ctx.fillText(valText, best[0] + tw - 5, best[1] + th / 2 + 0.5);
       ctx.textAlign = 'left';
-      this.probeHits.push({ r: best, id, label: p.label });
+      this.probeHits.push({ r: best, id, label: p.label, tag: { anchor: [ax, ay] } });
       this.probeHits.push({ r: [ax - 9, ay - 9, ax + 9, ay + 9], id, label: p.label });
     });
   }
@@ -1445,6 +1458,16 @@ export class Editor {
     // clicking a pinned note dismisses it
     const note = this.noteAt(sx, sy);
     if (note !== null) { C.removeAnnotation(note); return; }
+    {
+      // a probe's value tag: drag it anywhere (double-click puts it back in its automatic place)
+      const [wx, wy] = this.toWorld(sx, sy);
+      const th = this.probeHits.find(ph => ph.tag && wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]);
+      if (th && th.tag && !additive) {
+        C.select([th.id]);
+        this.drag = { kind: 'tag', label: th.label, sx, sy, anchor: th.tag.anchor, r0: th.r, moved: false };
+        return;
+      }
+    }
     const hit = this.hitTest(sx, sy);
     const hp = hit ? C.doc.peek().parts.find(p => p.id === hit) : undefined;
     if (hp && hp.type === 'sw' && /^push_/.test(hp.variant || '')) {
@@ -1484,6 +1507,10 @@ export class Editor {
           }
         }
       } else if (dr.kind === 'box') { dr.x2 = sx; dr.y2 = sy; }
+      else if (dr.kind === 'tag') {
+        if (Math.abs(sx - dr.sx) + Math.abs(sy - dr.sy) > 3) dr.moved = true;
+        if (dr.moved) { this.tagDrag = { label: dr.label, x: dr.r0[0] + (sx - dr.sx) / this.scale, y: dr.r0[1] + (sy - dr.sy) / this.scale }; this.markDirty(); }
+      }
       else if (dr.kind === 'end') { if (Math.abs(sx - dr.sx) + Math.abs(sy - dr.sy) > 3) dr.moved = true; this.markDirty(); }
       else if (dr.kind === 'wire') {
         if (Math.abs(sx - dr.sx) + Math.abs(sy - dr.sy) > 3) dr.moved = true;
@@ -1556,6 +1583,14 @@ export class Editor {
         toggleSwitch(dr.clickId);
         C.select([dr.clickId]);
       }
+    } else if (dr.kind === 'tag') {
+      const td = this.tagDrag;
+      this.tagDrag = null;
+      if (dr.moved && td) {
+        // grid units from the probed point, to a quarter unit
+        const q = (v: number) => Math.round((v / G) * 4) / 4;
+        C.applyOps({ op: 'set', id: 'p:' + dr.label, key: 'tag', value: [q(td.x - dr.anchor[0]), q(td.y - dr.anchor[1])] } as any, 'user', { summary: `Moved the ${dr.label} tag` });
+      }
     } else if (dr.kind === 'gfx') {
       const b = this.snap(sx, sy), a = dr.start;
       if (a[0] !== b[0] || a[1] !== b[1]) C.applyOps({ op: 'graphic', g: { kind: dr.g, at: a, to: b } });
@@ -1601,6 +1636,13 @@ export class Editor {
     if (t.kind === 'wire') { this.wireStart = null; this.markDirty(); return; }
     // placing: the double-click only dropped a part (it must not open the model dialog of the new part)
     if (t.kind === 'place') return;
+    // double-click a probe tag the user placed: back to its automatic place beside the probe
+    {
+      const [wx, wy] = this.toWorld(sx, sy);
+      const th = this.probeHits.find(ph => ph.tag && wx >= ph.r[0] && wx <= ph.r[2] && wy >= ph.r[1] && wy <= ph.r[3]);
+      const pr = th ? C.doc.peek().probes.find(q => q.label === th.label) : undefined;
+      if (pr) { if (pr.tag !== undefined) C.applyOps({ op: 'set', id: 'p:' + pr.label, key: 'tag', value: undefined } as any, 'user', { summary: `${pr.label} tag back beside its probe` }); return; }
+    }
     // double-click a part's value label: edit its main value in place ("4k7", "10u", ...)
     {
       const [wx, wy] = this.toWorld(sx, sy);
@@ -1675,6 +1717,15 @@ export class Editor {
     const [wx, wy] = this.toWorld(sx, sy);
     const doc = C.doc.peek();
     if (!hit) return;
+    // the value tag goes where you clicked (along a wire, on a part's body); a click on the point itself keeps the
+    // automatic place beside the ring
+    const probeOnce = (pr: BscProbe) => {
+      const anc = pr.kind === 'i' ? doc.parts.find(q => q.id === pr.part)?.pins[0] : pr.at;
+      if (!anc) return placeProbe(pr);
+      const dx = wx / G - anc[0], dy = wy / G - anc[1];
+      const q4 = (v: number) => Math.round(v * 4) / 4;
+      return placeProbe(Math.hypot(dx, dy) < 0.6 ? pr : { ...pr, tag: [q4(dx), q4(dy - 0.35)] });
+    };
     if (isWireId(hit)) {
       const w = parseWireId(hit)!;
       const p = this.snap(sx, sy);
