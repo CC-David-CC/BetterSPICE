@@ -19,7 +19,8 @@ import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks } from './decima
 import type { Series } from './types';
 import { ScrubTrack } from './ScrubTrack';
 
-export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number] }
+/** `series2`: traces on a second axis at the right (the live scope's currents over its voltages), own range `y2Range`. */
+export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number]; series2?: Series[]; y2Range?: [number, number] }
 export interface WaveViewProps {
   x: ArrayLike<number>; xUnit: string; xLog?: boolean; panes: Pane[];
   /** live scope: x axis labels are the time since the run started, and the right end shows the latest sample's time */
@@ -101,11 +102,13 @@ export function WaveView(props: WaveViewProps) {
   const rd = xLog ? 4 : Math.max(4, digitsFor(vx[0] + off, vx[1] + off, (vx[1] - vx[0]) / 1000));
   // the hover readout: one digit finer than the axis ticks (7.70 ms against 2 ms ticks, not 7.6962 ms); cursors and the
   // playhead keep the finer readout above
-  const tk = xLog ? [] : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(Math.max(10, size.w - PAD_L - PAD_R) / 110)));
+  // a pane with a right-hand axis needs room for its labels
+  const padR = panes.some(p => p.series2?.length) ? PAD_L : PAD_R;
+  const tk = xLog ? [] : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(Math.max(10, size.w - PAD_L - padR) / 110)));
   const hd = xLog || tk.length < 2 ? rd : Math.max(3, digitsFor(vx[0] + off, vx[1] + off, tk[1] - tk[0]));
   const fx = (v: number) => (xLog ? Math.log10(Math.max(v, 1e-30)) : v);
   const ifx = (v: number) => (xLog ? Math.pow(10, v) : v);
-  const plotW = Math.max(10, size.w - PAD_L - PAD_R);
+  const plotW = Math.max(10, size.w - PAD_L - padR);
   const paneH = Math.max(20, (size.h - PAD_T - PAD_B - GAP * (panes.length - 1)) / Math.max(1, panes.length));
   const toPx = (v: number) => PAD_L + ((fx(v) - fx(vx[0])) / (fx(vx[1]) - fx(vx[0]) || 1)) * plotW;
   const toX = (px: number) => ifx(fx(vx[0]) + ((px - PAD_L) / plotW) * (fx(vx[1]) - fx(vx[0])));
@@ -135,9 +138,13 @@ export function WaveView(props: WaveViewProps) {
     if (yr[i]) return yr[i]!;
     const p = panes[i];
     if (p.yRange) return p.yRange;
+    return autoRange(p.series);
+  }
+  function y2RangeFor(i: number): Range { const p = panes[i]; return p.y2Range ?? autoRange(p.series2 ?? []); }
+  function autoRange(list: Series[]): Range {
     const [i0, i1] = visibleIdx();
     let lo = Infinity, hi = -Infinity;
-    for (const s of p.series) { const [a, b] = rangeMinMax(s.values, i0, i1); if (a < lo) lo = a; if (b > hi) hi = b; }
+    for (const s of list) { const [a, b] = rangeMinMax(s.values, i0, i1); if (a < lo) lo = a; if (b > hi) hi = b; }
     if (!isFinite(lo)) return [-1, 1];
     // a flat line: ±10 % of its value, or ±1 when it is zero or numerical noise (a phase of −3.5e-15° gave seven "0°" ticks)
     if (hi - lo < 1e-12) { const m = Math.abs(hi) >= 1e-13 ? Math.abs(hi) * 0.1 : 1; return [lo - m, hi + m]; }
@@ -187,10 +194,24 @@ export function WaveView(props: WaveViewProps) {
         g.textBaseline = 'bottom'; g.fillText(eng(y0, unit, ed), PAD_L - 6, top + paneH - 1);
         g.textBaseline = 'middle';
       }
+      // right-hand axis (series2): its own range, labels at the right edge in its unit
+      const s2 = p.series2 ?? [];
+      const [z0, z1] = s2.length ? y2RangeFor(pi) : [0, 1];
+      const toPy2 = (v: number) => top + paneH - ((v - z0) / (z1 - z0)) * paneH;
+      if (s2.length) {
+        const u2 = s2[0].unit ?? '';
+        let zt = niceTicks(z0, z1, Math.max(2, Math.floor(paneH / 36)));
+        const in2 = (t: number) => { const py = toPy2(t); return py > top + 4 && py < top + paneH - 4; };
+        for (let m = 3; zt.filter(in2).length < 3 && m <= 12; m++) zt = niceTicks(z0, z1, m);
+        const zd = tickDigits(zt);
+        g.textAlign = 'left'; g.fillStyle = seriesColor(el, s2[0], p.series.length + pi * 3);
+        for (const t of zt.filter(in2)) g.fillText(eng(t, u2, zd), PAD_L + plotW + 6, toPy2(t));
+      }
       // series
       g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
-      p.series.forEach((s, si) => {
-        g.strokeStyle = seriesColor(el, s, si + pi * 3); g.lineWidth = 1.5; g.beginPath();
+      const onAxis: [Series, number, (v: number) => number][] = [...p.series.map((s, si) => [s, si + pi * 3, toPy] as [Series, number, (v: number) => number]), ...s2.map((s, si) => [s, p.series.length + si + pi * 3, toPy2] as [Series, number, (v: number) => number])];
+      onAxis.forEach(([s, ci, toPy]) => {
+        g.strokeStyle = seriesColor(el, s, ci); g.lineWidth = 1.5; g.beginPath();
         const count = i1 - i0;
         if (count <= plotW * 2) {
           for (let k = i0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === i0 ? g.moveTo(px, py) : g.lineTo(px, py); }
@@ -215,11 +236,11 @@ export function WaveView(props: WaveViewProps) {
       });
       if (hov) {
         const tx = toX(hov[0]);
-        p.series.forEach((s, si) => {
+        onAxis.forEach(([s, ci, toPy]) => {
           const v = interpAt(x, s.values, tx);
           if (!isFinite(v)) return;
           g.beginPath(); g.arc(hov[0], toPy(v), 3.5, 0, 6.2832);
-          g.fillStyle = seriesColor(el, s, si + pi * 3); g.fill();
+          g.fillStyle = seriesColor(el, s, ci); g.fill();
           g.lineWidth = 1.5; g.strokeStyle = cBg; g.stroke();
         });
       }
@@ -333,7 +354,7 @@ export function WaveView(props: WaveViewProps) {
     return () => { win.removeEventListener('mousemove', onMove); win.removeEventListener('mouseup', onUp); };
   });
 
-  const allSeries = panes.flatMap((p, pi) => p.series.map((s, si) => ({ s, ci: si + pi * 3 })));
+  const allSeries = panes.flatMap((p, pi) => [...p.series, ...(p.series2 ?? [])].map((s, si) => ({ s, ci: si + pi * 3 })));
   const shown = (s: Series) => (props.nameOf ? props.nameOf(s.name) : s.name);
   const showRead = readout && cur;
   return (

@@ -23,13 +23,84 @@ import { Console } from '@/panels/console/Console';
 import { scopeCursors, scopeZoom, scopeReset, scopeLink, scopeLinkedRange, scopePlayhead, scopePaneRange, scopePauseRange } from './scope-state';
 import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView, prettyName } from '@/panels/analysis/AnalysisView';
-import { ScopeMenu } from './ScopeMenu';
+import { ScopeMenu, removeTrace } from './ScopeMenu';
+import { netProbe, probeOnce, existingProbe } from '@/editor/menu';
+import { netShortName } from '@/editor/netname';
+import type { BscProbe } from '@/engine/types';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
 import { clearTraces, running, traces, floored } from '@/state/sim';
 import { lowerBound } from '@/panels/analysis/decimate';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
 import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout';
+
+/** The scope header's "+" list: every net (voltage) and every two-pin part (current) of the circuit, searchable. A
+ *  click adds it to this scope; an entry the scope already shows (✓) is removed by a click. */
+function TracePicker({ scope, at, doc, onClose }: { scope: number; at: { x: number; y: number }; doc: Document; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  const view = doc.defaultView ?? window;
+  useEffect(() => {
+    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
+    view.addEventListener('mousedown', down, true); view.addEventListener('keydown', key, true);
+    return () => { view.removeEventListener('mousedown', down, true); view.removeEventListener('keydown', key, true); };
+  }, []);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.right > view.innerWidth - 8) el.style.left = Math.max(8, view.innerWidth - 8 - r.width) + 'px';
+    if (r.bottom > view.innerHeight - 8) el.style.top = Math.max(8, view.innerHeight - 8 - r.height) + 'px';
+  });
+  const d = C.doc.value, t = C.topology.value;
+  const items = useMemo(() => {
+    const out: { key: string; kind: 'V' | 'A'; probe: BscProbe; name: string }[] = [];
+    const seen = new Set<number>();
+    d.parts.forEach((part, i) => part.pins.forEach((pt, j) => {
+      const n = t.pinNets[i]?.[j];
+      if (n === undefined || seen.has(n) || (t.hasGround && n === 0)) return;
+      seen.add(n);
+      out.push({ key: 'n' + n, kind: 'V', probe: netProbe(pt), name: netShortName(t, n) });
+    }));
+    for (const part of d.parts) if (part.pins.length === 2 && part.type !== 'gnd') out.push({ key: 'p' + part.id, kind: 'A', probe: { label: `I ${part.id}`, kind: 'i', part: part.id }, name: part.id });
+    // named nets first (OUT, VCC ...), then the "R1 pin 2" kind, each in natural order
+    const auto = (s: string) => (/ pin \d+$/.test(s) ? 1 : 0);
+    return out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'V' ? -1 : 1) || auto(a.name) - auto(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }, [d, t]);
+  const ql = q.trim().toLowerCase();
+  const shown = items.filter(it => !ql || it.name.toLowerCase().includes(ql) || it.probe.label.toLowerCase().includes(ql));
+  const toggle = (it: typeof items[number]) => {
+    const have = existingProbe(it.probe);
+    if (have) { removeTrace(have.label); return; }
+    activeScope.value = scope;
+    probeOnce(it.probe);
+  };
+  const row = (it: typeof items[number]) => {
+    const have = existingProbe(it.probe);
+    const where = have ? Math.floor(Number(have.scope) || 0) : -1;
+    return (
+      <button key={it.key} role="menuitemcheckbox" aria-checked={!!have} title={have ? `Remove ${have.label} from the scope` : `Add ${it.probe.label} to scope ${scope + 1}`} onClick={() => toggle(it)}>
+        <span class="ck">{have ? '✓' : ''}</span><span>{have?.label ?? it.probe.label}</span><span class="ctx-hint">{have && where !== scope ? `scope ${where + 1}` : ''}</span>
+      </button>
+    );
+  };
+  const volts = shown.filter(it => it.kind === 'V'), amps = shown.filter(it => it.kind === 'A');
+  return createPortal(
+    <div ref={ref} class="drop ctx-menu trace-picker" role="menu" aria-label={`Add traces to scope ${scope + 1}`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
+      <div class="ctx-h">Scope {scope + 1}: click to add, ✓ to remove</div>
+      <input class="input" placeholder="Search nets and parts" aria-label="Search nets and parts" value={q} ref={el => el?.focus()} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)}
+        onKeyDown={e => { if (e.key === 'Enter' && shown.length) toggle(shown[0]); }} />
+      <div class="tp-list">
+        {volts.length > 0 && <div class="ctx-note">Voltage of a net</div>}
+        {volts.map(row)}
+        {amps.length > 0 && <div class="ctx-note">Current through a part</div>}
+        {amps.map(row)}
+        {!shown.length && <div class="ctx-note">Nothing matches "{q}".</div>}
+      </div>
+    </div>,
+    doc.body,
+  );
+}
 
 function lastFinite(v: ArrayLike<number>) { for (let i = v.length - 1; i >= 0; i--) if (isFinite(v[i])) return v[i]; return NaN; }
 
@@ -135,7 +206,8 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   scopeOptsAll.value; // re-render on option changes
   const o = optsOf(i);
   const active = activeScope.value === i;
-  const [menu, setMenu] = useState<{ x: number; y: number; doc: Document } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; doc: Document; only?: string } | null>(null);
+  const [picker, setPicker] = useState<{ x: number; y: number; doc: Document } | null>(null);
   const [dropOver, setDropOver] = useState(false);
   /** the window the plot last reported (its own zoom; null = full range) */
   const [seen, setSeen] = useState<[number, number] | null>(null);
@@ -162,9 +234,10 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
 
   // overlaid traces share an axis per unit: a current probe on a voltage scope gets its own pane below, readable
   const units = [...new Set(visible.map(t => t.unit))];
-  const groups = o.stacked ? visible.map(t => [t]) : units.length > 1 ? units.map(u => visible.filter(t => t.unit === u)) : [visible];
-  const panes = groups.map(g => {
-    const key = `${i}|${o.stacked ? (g[0]?.name ?? '') : units.length > 1 ? 'u:' + (g[0]?.unit ?? '') : '*'}`;
+  // currents over the voltages (right axis) when the scope is set so, else each unit in its own chart
+  const overlay = !o.stacked && o.currents === 'overlay' && units.length === 2 && units.includes('V') && units.includes('A');
+  const groups = o.stacked ? visible.map(t => [t]) : overlay ? [visible] : units.length > 1 ? units.map(u => visible.filter(t => t.unit === u)) : [visible];
+  const rangeFor = (key: string, g: typeof visible) => {
     let yRange: [number, number] | undefined;
     if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g), !running.value) ?? undefined;
     if (o.scale !== 'auto') {
@@ -172,7 +245,16 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
       const r = o.scale === 'fixed' ? (prev ?? now) : (now && prev ? [Math.min(prev[0], now[0]), Math.max(prev[1], now[1])] as [number, number] : (now ?? prev));
       if (r) { heldRanges.set(key, r); yRange = r; }
     }
-    return { series: g.map(t => ({ name: t.name, unit: t.unit, values: t.values as Float64Array, color: t.color })), yRange };
+    return yRange;
+  };
+  const ser = (g: typeof visible) => g.map(t => ({ name: t.name, unit: t.unit, values: t.values as Float64Array, color: t.color }));
+  const panes = groups.map(g => {
+    if (overlay) {
+      const v = g.filter(t => t.unit === 'V'), a = g.filter(t => t.unit === 'A');
+      return { series: ser(v), yRange: rangeFor(`${i}|u:V`, v), series2: ser(a), y2Range: rangeFor(`${i}|u:A`, a) };
+    }
+    const key = `${i}|${o.stacked ? (g[0]?.name ?? '') : units.length > 1 ? 'u:' + (g[0]?.unit ?? '') : '*'}`;
+    return { series: ser(g), yRange: rangeFor(key, g) };
   });
 
   // linked panes share one time window; the logic analyzer follows the first scope's (or the linked) window
@@ -198,12 +280,23 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         <span class="sp-name" title={active ? 'New probes go to this scope' : 'Click to send new probes to this scope'}>Scope {i + 1}</span>
         <div class="sp-legend">
           {data.series.map(t => (
-            <span key={t.name} class={'lg' + (o.hidden.includes(t.name) ? ' off' : '')} draggable title={`${t.name}: click to hide or show, drag onto another scope to move it`}
+            <span key={t.name} class={'lg' + (o.hidden.includes(t.name) ? ' off' : '')} draggable title={`${t.name}: click to hide or show, right-click for options (remove, move, colour), drag onto another scope to move it`}
               onDragStart={e => { e.dataTransfer!.setData('application/x-bs-trace', t.name); e.dataTransfer!.effectAllowed = 'move'; }}
+              onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: t.name }); }}
               onClick={() => setOpts(i, { hidden: o.hidden.includes(t.name) ? o.hidden.filter(h => h !== t.name) : [...o.hidden, t.name] })}>
-              <i style={{ background: t.color }} />{t.name}<b>{eng(floored(lastFinite(t.values), t.unit), t.unit)}</b></span>
+              <i style={{ background: t.color }} />{t.name}<b>{eng(floored(lastFinite(t.values), t.unit), t.unit)}</b>
+              <button class="lg-x" title={`Remove ${t.name} from the scope`} aria-label={`Remove ${t.name} from the scope`} onClick={e => { e.stopPropagation(); removeTrace(t.name); }}><Icon name="close" size={10} /></button></span>
           ))}
         </div>
+        {units.includes('V') && units.includes('A') && !o.stacked && (
+          <span class="sp-seg" role="group" aria-label={`Currents in scope ${i + 1}`}>
+            <span class="sp-seg-l">Current:</span>
+            <button aria-pressed={!overlay} title="Currents in their own chart below the voltages" onClick={() => setOpts(i, { currents: 'own' })}>Own chart</button>
+            <button aria-pressed={overlay} title="Currents on the voltage chart, with their own scale on the right" onClick={() => setOpts(i, { currents: 'overlay' })}>On V chart</button>
+          </span>
+        )}
+        <button class="sp-btn" title={`Add or remove traces in scope ${i + 1}: nets and parts`} aria-label={`Add or remove traces in scope ${i + 1}`} aria-haspopup="menu"
+          onClick={e => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPicker(picker ? null : { x: r.left, y: r.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}><Icon name="plus" size={14} /></button>
         <button class="sp-btn" title={`Add a probe to scope ${i + 1} (probe tool)`} aria-label={`Add a probe to scope ${i + 1}`} onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} /></button>
         {home === 0
           ? <button class="sp-btn" title={`Pop scope ${i + 1} out into its own window`} aria-label={`Pop out scope ${i + 1}`} onClick={() => sendScope(i, 'new')}><Icon name="popout" size={14} /></button>
@@ -227,7 +320,8 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
           </table>
         )}
       </div>
-      {menu && <ScopeMenu at={menu} doc={menu.doc} home={home} scope={i} count={n} traces={data.series} x={data.x} tEnd={data.tEnd} range={vis} onClose={() => setMenu(null)} />}
+      {menu && <ScopeMenu at={menu} doc={menu.doc} home={home} scope={i} count={n} traces={data.series} x={data.x} tEnd={data.tEnd} range={vis} only={menu.only} onClose={() => setMenu(null)} />}
+      {picker && <TracePicker scope={i} at={picker} doc={picker.doc} onClose={() => setPicker(null)} />}
     </div>
   );
 }

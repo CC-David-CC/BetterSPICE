@@ -17,10 +17,17 @@ const SWATCHES = ['', 'var(--tr1)', 'var(--tr2)', 'var(--tr3)', 'var(--tr4)', 'v
 
 export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
 
-/** `x` in scope coordinates (newest sample 0), `tEnd` the run time there; `range` the window the plot shows (null = all) */
-interface Props { at: { x: number; y: number }; doc: Document; home: number; scope: number; count: number; traces: MenuTrace[]; x: ArrayLike<number>; tEnd: number; range: [number, number] | null; onClose: () => void }
+/** `x` in scope coordinates (newest sample 0), `tEnd` the run time there; `range` the window the plot shows (null = all);
+ *  `only`: the menu of one trace (right-click on its name in the legend) */
+interface Props { at: { x: number; y: number }; doc: Document; home: number; scope: number; count: number; traces: MenuTrace[]; x: ArrayLike<number>; tEnd: number; range: [number, number] | null; only?: string; onClose: () => void }
 
-export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, range, onClose }: Props) {
+/** Take a trace off the scope: its probe is deleted (one undo step). */
+export function removeTrace(name: string) {
+  const pr = C.doc.peek().probes.find(p => p.label === name);
+  if (pr) C.applyOps({ op: 'del', ids: [C.probeId(pr)] } as any, 'user', { summary: `Removed ${name} from the scope` });
+}
+
+export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, range, only, onClose }: Props) {
   const view = doc.defaultView ?? window;
   const o = optsOf(scope);
   const set = (patch: Parameters<typeof setOpts>[1]) => setOpts(scope, patch);
@@ -29,7 +36,11 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
   // close on outside click / Esc; keep the menu inside the window
   useEffect(() => {
     const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+      // a trace's own menu: Delete removes it (not while renaming it)
+      else if (only && e.key === 'Delete' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); removeTrace(only); onClose(); }
+    };
     view.addEventListener('mousedown', down, true); view.addEventListener('keydown', key, true);
     return () => { view.removeEventListener('mousedown', down, true); view.removeEventListener('keydown', key, true); };
   }, []);
@@ -43,10 +54,6 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
   const act = (f: () => void) => () => { f(); onClose(); };
   const ck = (on: boolean) => <span class="ck">{on ? '✓' : ''}</span>;
   const toggleHidden = (name: string) => set({ hidden: o.hidden.includes(name) ? o.hidden.filter(n => n !== name) : [...o.hidden, name] });
-  const removeTrace = (name: string) => {
-    const pr = C.doc.peek().probes.find(p => p.label === name);
-    if (pr) C.applyOps({ op: 'del', ids: [C.probeId(pr)] } as any, 'user');
-  };
   const setScale = (s: ScaleMode) => { clearHeldRanges(scope); set({ scale: s }); };
   const trigTrace = o.trigger.trace && list.some(t => t.name === o.trigger.trace) ? o.trigger.trace : list[0]?.name ?? '';
   const cycleTrigTrace = () => {
@@ -87,6 +94,32 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
       {open === id && <div class="ctx-sub">{content()}</div>}
     </>
   );
+
+  const one = only ? list.find(t => t.name === only) : undefined;
+  if (one) {
+    const t = one, hidden = o.hidden.includes(t.name);
+    const mixed = list.some(u => u.unit !== t.unit);
+    return createPortal(
+      <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.name} options`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
+        <div class="ctx-h">{t.name}</div>
+        <button role="menuitem" onClick={act(() => removeTrace(t.name))}><span />Remove from scope<kbd>Del</kbd></button>
+        <button role="menuitemcheckbox" aria-checked={hidden} onClick={act(() => toggleHidden(t.name))}>{ck(hidden)}Hide (keep recording)<span /></button>
+        {renaming === t.name
+          ? <input class="input ctx-rename" aria-label={`New name for ${t.name}`} value={t.name} ref={el => el?.focus()}
+              onKeyDown={e => { if (e.key === 'Enter') { renameTrace(t.name, (e.currentTarget as HTMLInputElement).value); onClose(); } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
+          : <button onClick={() => setRenaming(t.name)}><span />Rename…<span /></button>}
+        <div class="ctx-trace"><span class="ctx-note">Colour</span><span class="ctx-swatches" role="group" aria-label={`Colour of ${t.name}`}>
+          {SWATCHES.map(c => <button key={c} class={'sw' + ((colourOf(t.name) ?? '') === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => setColour(t.name, c)}>{c ? '' : '×'}</button>)}
+        </span></div>
+        {mixed && <button onClick={act(() => set({ currents: o.currents === 'overlay' ? 'own' : 'overlay' }))}>{ck(o.currents === 'overlay')}Currents on the voltage chart (right axis)<span /></button>}
+        <hr />
+        {others.map(i => <button key={i} onClick={act(() => moveTrace(t.name, i))}><span />Move to scope {i + 1}<span /></button>)}
+        <button onClick={act(() => { const k = addScope(); if (home) sendScope(k, home); moveTrace(t.name, k); })}><span />Move to a new scope<span /></button>
+        <button onClick={act(() => { fftTrace.value = t.name; scopeTab.value = 'fft'; })}><span />Spectrum (FFT)<span /></button>
+      </div>,
+      doc.body,
+    );
+  }
 
   // portal to <body>: the dock is a CSS container (containment), which would make position: fixed relative to it
   return createPortal(
@@ -130,6 +163,7 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
       </>)}
       {group('display', 'Display', () => <>
         <button onClick={act(() => set({ stacked: !o.stacked }))}>{ck(o.stacked)}Stack traces<span /></button>
+        <button onClick={act(() => set({ currents: o.currents === 'overlay' ? 'own' : 'overlay' }))}>{ck(o.currents === 'overlay')}Currents on the voltage chart (right axis)<span /></button>
         <button onClick={act(() => set({ stats: !o.stats }))}>{ck(o.stats)}Show stats (max, min, RMS, freq, duty)<span /></button>
         <button onClick={act(() => { scopeCursors.value = !scopeCursors.peek(); })}>{ck(scopeCursors.value)}Cursors<span /></button>
         <button onClick={act(() => set({ hold: !o.hold }))}>{ck(o.hold)}Hold picture<span /></button>
