@@ -66,7 +66,7 @@ export function emptyDoc(name = 'untitled'): BscDoc {
 }
 
 /** Fill in missing arrays/fields; throws Error with an exact message on a malformed document. */
-export function normalizeDoc(raw: any): BscDoc {
+export function normalizeDoc(raw: any, depth = 0): BscDoc {
   if (!raw || typeof raw !== 'object') throw new Error('The file is not a JSON object.');
   if (raw.bsc !== 1) throw new Error(`Unsupported .bsc version: "bsc" is ${JSON.stringify(raw.bsc)}, expected 1.`);
   const d: BscDoc = { ...raw, name: String(raw.name ?? 'untitled'), sim: { ...(raw.sim || {}) } } as BscDoc;
@@ -88,9 +88,13 @@ export function normalizeDoc(raw: any): BscDoc {
   d.probes.forEach((p, i) => { if (!p || typeof p.label !== 'string' || (p.at !== undefined && !isGridPt(p.at)) || (p.ref !== undefined && !isGridPt(p.ref))) throw new Error(`probes[${i}] needs a "label" and integer [x, y] points.`); });
   (d.buses || []).forEach((w, i) => { if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`buses[${i}] must be [x1, y1, x2, y2] integers.`); });
   (d.busEntries || []).forEach((e, i) => { if (!e || !isGridPt(e.at) || !isGridPt(e.to)) throw new Error(`busEntries[${i}] needs integer [x, y] "at" and "to".`); });
-  (d.sheets || []).forEach((sh, i) => {
+  if (d.sheets) d.sheets = d.sheets.map((sh, i) => {
     if (!sh || typeof sh.id !== 'string' || !Array.isArray(sh.at) || !Array.isArray(sh.size)) throw new Error(`sheets[${i}] needs "id", "at" and "size".`);
-    if (!Array.isArray(sh.pins)) sh.pins = [];
+    const out = { ...sh, pins: Array.isArray(sh.pins) ? sh.pins : [] };
+    // an embedded child gets the same checks and wire clean-up as the root: a child without "wires" opened and then
+    // crashed every redraw, and a wire ending on another one connected on the root sheet but not inside a sheet
+    if (sh.doc !== undefined && sh.doc !== null) out.doc = normalizeChild(sh.doc, `Sheet ${sh.id}`, depth);
+    return out;
   });
   const ids = new Set<string>();
   d.parts.forEach((p, i) => {
@@ -109,6 +113,13 @@ export function normalizeDoc(raw: any): BscDoc {
   // on a wire is split here, as every edit does, so it opens with the connectivity it shows
   d.wires = normalizeWires(d);
   return d;
+}
+
+/** normalizeDoc for the circuit embedded in a sheet; the message names the sheet. */
+function normalizeChild(doc: unknown, what: string, depth: number): BscDoc {
+  if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) throw new Error(`${what}: "doc" must be a circuit object.`);
+  if (depth >= 32) throw new Error(`${what}: sheets are nested more than 32 deep.`);
+  try { return normalizeDoc({ bsc: 1, ...doc }, depth + 1); } catch (e) { throw new Error(`${what}: ${e instanceof Error ? e.message : e}`); }
 }
 
 export function nextId(doc: BscDoc, type: string, taken?: Set<string>): string {
@@ -838,6 +849,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       let id = op.sheet.id && !taken.has(op.sheet.id) ? op.sheet.id : '';
       for (let k = 1; !id; k++) if (!taken.has('S' + k)) id = 'S' + k;
       const sh: BscSheet = { size: [8, 6], pins: [], ...op.sheet, id } as BscSheet;
+      if (sh.doc !== undefined && sh.doc !== null) sh.doc = normalizeChild(sh.doc, `Sheet ${id}`, 0);
       const nd: BscDoc = { ...doc, sheets: [...(doc.sheets || []), sh] };
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Sheet ${id} (${sh.name})`, partIds: [], kind: 'topology', added: [id] };
