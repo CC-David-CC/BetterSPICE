@@ -119,6 +119,9 @@ function ModelRow({ m, hl, more }: { m: Model; hl?: boolean; more?: number }) {
   );
 }
 
+/** Fidelity of a group: badged only when it is not exact (every group carried a green "Exact" badge). */
+const LEVEL_TIP = 'How closely the live view models this group. Unmarked: exact (the device equations). Behavioural: a model of the function, not the transistors. Pass-through: drawn and exported, simplified in the live view. Placeholder: drawn only.';
+
 function SubBody({ sub }: { sub: Subcategory }) {
   const kinds = shardKinds(sub.models);
   const sel = chosen.value[sub.id];
@@ -129,7 +132,7 @@ function SubBody({ sub }: { sub: Subcategory }) {
   const key = sub.parts[0] ? activeKey(sub.parts[0].type) : undefined;
   return (
     <div class="subc">
-      <h5><span>{sub.label}</span>{key && <kbd>{key}</kbd>}<em class={'lvl ' + sub.level}>{LEVEL_LABEL[sub.level] ?? sub.level}</em></h5>
+      <h5><span>{sub.label}</span>{key && <kbd>{key}</kbd>}{sub.level !== 'exact' && <em class={'lvl ' + sub.level} title={LEVEL_TIP}>{LEVEL_LABEL[sub.level] ?? sub.level}</em>}</h5>
       <VariantGrid sub={sub} />
       {list.length > 0 && <>
         {list.slice(0, 3).map((m, i) => <ModelRow key={m.mpn + '|' + m.dialect + '|' + i} m={m} />)}
