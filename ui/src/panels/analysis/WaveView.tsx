@@ -99,6 +99,10 @@ export function WaveView(props: WaveViewProps) {
   const vx: Range = props.xRange ?? xr ?? fullX;
   // readout digits: resolve a thousandth of the visible span (65.50123 ms when zoomed in, not 65.5 ms)
   const rd = xLog ? 4 : Math.max(4, digitsFor(vx[0] + off, vx[1] + off, (vx[1] - vx[0]) / 1000));
+  // the hover readout: one digit finer than the axis ticks (7.70 ms against 2 ms ticks, not 7.6962 ms); cursors and the
+  // playhead keep the finer readout above
+  const tk = xLog ? [] : niceTicks(vx[0] + off, vx[1] + off, Math.max(2, Math.floor(Math.max(10, size.w - PAD_L - PAD_R) / 110)));
+  const hd = xLog || tk.length < 2 ? rd : Math.max(3, digitsFor(vx[0] + off, vx[1] + off, (tk[1] - tk[0]) / 10));
   const fx = (v: number) => (xLog ? Math.log10(Math.max(v, 1e-30)) : v);
   const ifx = (v: number) => (xLog ? Math.pow(10, v) : v);
   const plotW = Math.max(10, size.w - PAD_L - PAD_R);
@@ -348,7 +352,7 @@ export function WaveView(props: WaveViewProps) {
           const top = Math.max(4, Math.min(hov[1] + 12, size.h - 26 - 19 * (Math.min(allSeries.length, TIP_ROWS + 1) + 1)));
           return (
             <div class={'wave-tip' + (flip ? ' flip' : '')} style={{ left: `${flip ? hov[0] - 12 : hov[0] + 12}px`, top: `${top}px` }} aria-hidden="true">
-              <div class="wt-x">{eng(tx + off, xUnit, rd)}</div>
+              <div class="wt-x">{eng(tx + off, xUnit, hd)}</div>
               {allSeries.slice(0, TIP_ROWS).map(({ s, ci }) => {
                 const v = interpAt(x, s.values, tx);
                 return <div key={s.name + ci} class="wt-row"><i style={{ background: seriesColor(host.current ?? document.body, s, ci) }} /><span>{shown(s)}</span><b>{isFinite(v) ? eng(v, s.unit, 4) : '–'}</b></div>;
