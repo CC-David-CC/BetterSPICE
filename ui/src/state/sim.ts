@@ -12,9 +12,9 @@ import { probeValue as probeValueOf } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
 import type { CoreInfo, FrameMsg, FromCore, SamplerSpec, ToCore } from '../engine/live/protocol';
-import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, type Author } from './circuit';
+import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
-import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick } from '../logic/digital';
+import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, type DigitalState } from '../logic/digital';
 import { pushConsole, showToast } from './ui';
 
 export interface LiveFrame extends Frame {
@@ -304,7 +304,7 @@ function onCore(m: FromCore) {
     case 'frame': onFrame(m); return;
     case 'prefer': settle(m.id, m); return;
     case 'loaded': {
-      const wasEdit = reqKind.get(m.id) === 'edit';
+      const wasEdit = reqKind.get(m.id) === 'edit', wasResume = reqKind.get(m.id) === 'resume';
       topoInflight--;
       if (wasEdit) editDone(m.ms);
       if (m.info.v === sentV) {
@@ -319,10 +319,14 @@ function onCore(m: FromCore) {
           halted.value = !m.info.runnable && !emptyDoc();
           dt.value = infoDt = m.info.dt;
         });
-        // an edit that needed a reload starts over like a load
-        if (wasEdit) resetTraces();
-        digitalReset(curChannels, engineDoc, false, colOf);
+        // a tab that came back: its diagnostics and run state as it left them
+        const st = resumeStash;
+        if (m.resumed && st) batch(() => { [loadDiags.value, engineDiags.value, runDiags.value] = st.diags; halted.value = st.halted || !m.info.runnable; });
+        // an edit that needed a reload starts over like a load (a tab whose engine was no longer kept, too)
+        if (wasEdit || (wasResume && !m.resumed)) resetTraces();
+        digitalReset(curChannels, engineDoc, !!m.resumed, colOf);
       }
+      if (wasResume) resumeStash = null;
       settle(m.id, m);
       return;
     }
@@ -577,12 +581,58 @@ function scriptDiagsToConsole(ds: Diag[]) {
   for (const d of ds) if (d.code === 'E_SCRIPT') pushConsole(d.parts[0] || 'ctrl', d.message, 'error', d.time ?? undefined);
 }
 
+/* ------------------------------------------------------------ document tabs (QL-04) */
+/** The live state of documents in other tabs: the engine waits parked in the core, its traces, history, logic
+ *  recordings, run state and diagnostics here; back on the tab it all continues where it stopped. */
+interface TabLive { root: BscDoc; traces: Traces; history: TraceHistory; digital: DigitalState; nextSample: number; running: boolean; speed: number; t: number; diags: [Diag[], Diag[], Diag[]]; halted: boolean }
+const tabLive = new Map<number, TabLive>();
+let liveTab = activeDoc.peek();
+/** The root document the engine runs (the tab being left still has it when the next one loads). */
+let liveRoot: BscDoc = root.peek();
+let resumeStash: TabLive | null = null;
+function parkTab(key: number, r: BscDoc) {
+  flushEdit();
+  if (!engineDoc.parts.length) return;
+  tabLive.delete(key);
+  tabLive.set(key, { root: r, traces: traces.peek(), history, digital: digital.peek(), nextSample, running: running.peek(), speed: speed.peek(), t: raw.t,
+    diags: [loadDiags.peek(), engineDiags.peek(), runDiags.peek()], halted: halted.peek() });
+  send({ t: 'park', key });
+}
+function resumeEngine(r: BscDoc, key: number, st: TabLive) {
+  const d = engineInput(r);
+  const v = ++docV; sentV = v;
+  topoInflight++;
+  lastEditT = null;
+  setSpeed(st.speed);
+  history = st.history; nextSample = st.nextSample;
+  // the same probes (a document with sheets gets a new flat copy of them)
+  traces.value = { ...st.traces, probes: d.probes, version: traces.peek().version + 1 };
+  digital.value = st.digital;
+  resumeStash = st;
+  raw.t = st.t; rawValid = false;
+  batch(() => { time.value = st.t; frame.value = null; frameSlow.value = null; running.value = st.running; });
+  void request({ t: 'resume', id: ++reqId, v, key, doc: d, sampler: buildSampler(d) }, 'resume');
+  sendRun();
+}
+
 /* ------------------------------------------------------------ document follow */
 onChange(e => {
-  const d = e.root;
+  const d = e.root, prevRoot = liveRoot;
+  liveRoot = d;
   if (e.kind === 'load') {
     queuedEdit = null;
+    // a tool picked in the previous document (placing a part, wiring) does not follow to this one
+    if (tool.peek().kind !== 'select') setTool('select');
+    const tab = activeDoc.peek();
+    if (tab !== liveTab) { parkTab(liveTab, prevRoot); liveTab = tab; }
+    for (const k of [...tabLive.keys()]) if (!docs.peek().some(t => t.id === k)) { tabLive.delete(k); send({ t: 'drop', key: k }); }
+    const st = tabLive.get(tab);
+    tabLive.delete(tab);
+    if (st && st.root === d) { resumeEngine(d, tab, st); return; }
+    if (st) send({ t: 'drop', key: tab });
     batch(() => { if (d.sim.speed) setSpeed(d.sim.speed); });
+    // a newly opened circuit runs, whatever the previous one was doing
+    running.value = true;
     void loadEngine(d);
     return;
   }

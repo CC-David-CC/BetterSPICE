@@ -23,6 +23,12 @@ export type ToCore =
   | { t: 'speed'; speed: number }
   | { t: 'sampleDt'; dt: number }
   | { t: 'sampler'; sampler: SamplerSpec }
+  /** another document tab comes forward: keep this engine as it is, under the tab's key */
+  | { t: 'park'; key: number }
+  /** back to a tab: continue its parked engine where it stopped (a plain load when it is no longer parked) */
+  | { t: 'resume'; id: number; v: number; key: number; doc: BscDoc; sampler: SamplerSpec }
+  /** a closed tab: free its parked engine */
+  | { t: 'drop'; key: number }
   /** the UI published the last frame: the core may post the next one; buffers come back for reuse */
   | { t: 'ack'; bufs: ArrayBuffer[] };
 
@@ -77,7 +83,7 @@ export interface FrameMsg {
 export type FromCore =
   | FrameMsg
   | { t: 'prefer'; id: number; ok: boolean; error?: string }
-  | { t: 'loaded'; id: number; info: CoreInfo; diags: Diag[]; engineDiags: Diag[]; ms: number }
+  | { t: 'loaded'; id: number; info: CoreInfo; diags: Diag[]; engineDiags: Diag[]; ms: number; /** a parked engine continued */ resumed?: boolean }
   | { t: 'edited'; id: number; info: CoreInfo; diags: Diag[]; stepDiags: Diag[]; ms: number }
   | { t: 'params'; id: number; bad: Diag | null; runnable: boolean }
   | { t: 'press'; id: number; diag: Diag | null };

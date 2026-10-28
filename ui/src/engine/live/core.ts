@@ -20,6 +20,8 @@ const IDLE_MS = 2;
 /** The live max step follows the timebase: at least this many engine steps per simulated second shown in one real
  *  second, so a ns / ps timebase steps in ps / fs instead of overshooting by the circuit's own (µs) dt. */
 const STEPS_PER_TIMEBASE = 200;
+/** Engines of background document tabs kept running state (QL-04); more tabs restart from t = 0 when they come back. */
+const PARK_MAX = 4;
 
 /** The circuit's own live max step, as each engine picks it when nothing overrides it (live.rs live_dt, JsEngine). */
 function circuitDt(doc: BscDoc, engine: string): number {
@@ -76,6 +78,8 @@ export class LiveCore {
   private scheduled: 'none' | 'now' | 'timer' = 'none';
   private timer: ReturnType<typeof setTimeout> | null = null;
   private chan: MessageChannel | null = null;
+  /** Engines of the documents in other tabs, kept where they stopped (at most PARK_MAX, the oldest go first). */
+  private parked = new Map<number, { engine: LiveEngine; at: number }>();
 
   constructor(private post: Post) {
     this.lastAck = performance.now();
@@ -182,6 +186,38 @@ export class LiveCore {
       case 'speed': this.speed = m.speed; this.acc = 0; this.applyDt(false); return;
       case 'sampleDt': this.sampleDt = m.dt > 0 ? m.dt : 1e-5; return;
       case 'sampler': this.setSampler(m.sampler); return;
+      case 'park': {
+        if (!this.doc) return;
+        this.parked.delete(m.key);
+        this.parked.set(m.key, { engine: this.engine, at: performance.now() });
+        for (const [k, p] of this.parked) { if (this.parked.size <= PARK_MAX) break; p.engine.dispose?.(); this.parked.delete(k); }
+        this.engine = this.preferred === 'wasm' && this.wasmMod ? this.newWasm() : new JsEngine();
+        this.doc = null;
+        return;
+      }
+      case 'drop': { const p = this.parked.get(m.key); if (p && p.engine !== this.engine) p.engine.dispose?.(); this.parked.delete(m.key); return; }
+      case 'resume': {
+        const t0 = performance.now();
+        this.v = m.v;
+        const p = this.parked.get(m.key);
+        this.parked.delete(m.key);
+        let diags: Diag[] = [], engineDiags: Diag[] = [];
+        if (p) {
+          this.engine.dispose?.();
+          this.engine = p.engine;
+          this.doc = m.doc;
+          this.afterTopology(m.doc, m.sampler);
+          // the timebase may have changed meanwhile: give the engine its max step again
+          this.dtSet = NaN; this.applyDt(false);
+          this.acc = 0;
+          this.resetAccum();
+        } else ({ diags, engineDiags } = this.load(m.doc, m.sampler));
+        this.post({ t: 'loaded', id: m.id, info: this.info(), diags, engineDiags, ms: performance.now() - t0, resumed: !!p }, []);
+        this.record();
+        this.postFrame(true, m.id);
+        this.kick();
+        return;
+      }
       case 'ack':
         this.acked = true;
         this.lastAck = performance.now();

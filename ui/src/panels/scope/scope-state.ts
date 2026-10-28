@@ -69,6 +69,7 @@ effect(() => {
     // Restart, Clear history or another circuit: the old windows and playhead belong to the old run; the view
     // follows the new one (paused, the playhead waits at its newest sample)
     batch(() => {
+      scopeReset.value++; // the plots' own zoom too
       scopeLinkedRange.value = null; scopePaneRange.value = {}; scopePauseRange.value = null;
       scopePlayhead.value = running.peek() ? null : 0;
     });

@@ -179,6 +179,8 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   const linked = scopeLink.value;
   // unlinked panes keep their own window (paused: the screen they showed when paused, until zoomed)
   if (!xRange) { const own = scopePaneRange.value[i]; xRange = linked ? scopeLinkedRange.value : own !== undefined ? own : scopePauseRange.value; }
+  // no data yet: the axis shows the first screen, 0 .. window (never negative times)
+  if (data.x.length < 2) xRange = [0, data.window];
   // stats and CSV export cover what the plot shows
   const vis = xRange ?? seen;
   const onRange = (r: [number, number] | null) => {
