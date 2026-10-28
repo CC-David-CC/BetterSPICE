@@ -1,10 +1,12 @@
 // User-facing net names, one rule everywhere (hover cards, probe labels, diagnostics, OP table, analysis legends):
 // the label / flag name when the net has one, else the net of its first part pin ("net at C1 pin 2"), else N<n>.
 // The netlister's internal name for unnamed nets ("N@24,2", "S1/N@3,4") is never shown as such.
-import type { BscDoc } from '../engine/types';
-import { pkey } from '../engine/types';
+import type { BscDoc, BscPart, Pt } from '../engine/types';
+import { pkey, gndDomain } from '../engine/types';
 import { buildTopology, type Topology } from '../engine/topology';
+import { dcGroups } from '../engine/js/devices';
 import { resolvePath } from './flatten';
+import { CATALOG } from './symbols/catalog';
 
 const topoCache = new WeakMap<BscDoc, Topology>();
 const topoOf = (d: BscDoc) => { let t = topoCache.get(d); if (!t) topoCache.set(d, t = buildTopology(d)); return t; };
@@ -50,4 +52,36 @@ export function prettyNetText(text: string, root: BscDoc): string {
       return !nm ? m : nm.startsWith('net at ') ? `${c === 'N' ? 'The' : 'the'} ${nm}` : `${c}et ${nm}`;
     })
     .replace(/((?:[\w.-]+\/)*)N@(-?\d+),(-?\d+)/g, (m, p, x, y) => name(p, +x, +y)?.replace(/^net at /, '') ?? m);
+}
+
+/** Parts whose two sides are galvanically apart: input pins left of the symbol's origin, output pins right of it. */
+const SPLIT = new Set(['opto', 'ssr', 'relay', 'relay_latch', 'xfmr_multi']);
+/** Pin groups of a part that conduct at DC, for finding a net's ground domain (isolating parts keep their sides apart). */
+function conductGroups(p: BscPart): number[][] {
+  const info = CATALOG[p.type];
+  if (info && SPLIT.has(p.type) && !(p as any).symbol) {
+    const local = info.pins(p.variant, p.p);
+    if (local.length === p.pins.length) return [local.flatMap((q, i) => (q[0] < 0 ? [i] : [])), local.flatMap((q, i) => (q[0] >= 0 ? [i] : []))];
+  }
+  if (info && p.type === 'isolator') {
+    const side2 = info.pinNames(p.variant, p.p).map(n => /2$|^OUT/i.test(n));
+    if (side2.length === p.pins.length) return [side2.flatMap((b, i) => (b ? [] : [i])), side2.flatMap((b, i) => (b ? [i] : []))];
+  }
+  return dcGroups(p).map(g => g.filter(i => i >= 0));
+}
+
+/** The isolated ground domain net `n` lives in: its DC-connected group (wires and conducting parts; capacitors,
+ *  transformers, optocouplers, relays and isolators keep their sides apart) holds a ground symbol of that domain and not
+ *  the main ground. Null for the main ground side, the domain's own net and a net in no domain. */
+export function netGroundDomain(d: BscDoc, topo: Topology, n: number): { name: string; at: Pt } | null {
+  const up = Array.from({ length: topo.nNets }, (_, i) => i);
+  const find = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+  d.parts.forEach((p, i) => { for (const g of conductGroups(p)) for (let k = 1; k < g.length; k++) { const a = topo.pinNets[i]?.[g[0]], b = topo.pinNets[i]?.[g[k]]; if (a !== undefined && b !== undefined) up[find(a)] = find(b); } });
+  const r = find(n);
+  if (topo.hasGround && find(0) === r) return null;
+  for (let i = 0; i < d.parts.length; i++) {
+    const p = d.parts[i], dom = p.type === 'gnd' && p.pins.length ? gndDomain(p.p) : '', gn = topo.pinNets[i]?.[0];
+    if (dom && gn !== undefined && gn !== n && find(gn) === r) return { name: dom, at: [p.pins[0][0], p.pins[0][1]] };
+  }
+  return null;
 }

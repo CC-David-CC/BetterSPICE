@@ -21,7 +21,7 @@ import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signal
 import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, toggleSwitch, editPartValue, MENU_STYLE } from './menu';
+import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, netProbe, toggleSwitch, editPartValue, MENU_STYLE } from './menu';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
@@ -1356,7 +1356,7 @@ export class Editor {
       this.wireVia = null;
       return;
     }
-    if (t.kind === 'probe') { this.probeAt(sx, sy); return; }
+    if (t.kind === 'probe') { this.probeAt(sx, sy, e.shiftKey); return; }
     if (t.kind === 'power') { C.applyOps({ op: 'power', net: t.net, at: this.snap(sx, sy), style: t.style }); return; }
     if (t.kind === 'busEntry') {
       const at = this.snap(sx, sy), dx = t.dir.includes('e') ? 1 : -1, dy = t.dir.includes('n') ? -1 : 1;
@@ -1629,7 +1629,8 @@ export class Editor {
     if (!hit) return;
     const [wx, wy] = this.toWorld(sx, sy);
     const prefix = pathPrefix(C.sheetPath.peek());
-    const reqV = (at: Pt) => { const net = this.netNameAt(at); C.probeRequest.value = { kind: 'v', net, at, label: 'V ' + net.replace(/N@.*/, 'N(' + at.join(',') + ')'), t: Date.now() }; };
+    // the trace is named like the hover card ("V OUT", "V R1 pin 2"), never by the netlister's grid name ("V N(20,6)")
+    const reqV = (at: Pt) => { const net = this.netNameAt(at); C.probeRequest.value = { kind: 'v', net, at, label: 'V ' + this.netDisplayAt(at), t: Date.now() }; };
     if (isWireId(hit)) {
       // name the net by a wire endpoint (a real connection point of the netlist)
       const w = parseWireId(hit)!;
@@ -1645,7 +1646,8 @@ export class Editor {
     C.probeRequest.value = { kind: 'i', part: prefix + part.id, label: 'I ' + prefix + part.id, t: Date.now() };
   }
 
-  probeAt(sx: number, sy: number) {
+  /** Probe tool click; `singleEnded` (Shift) reads against GND even on an isolated side (see netProbe). */
+  probeAt(sx: number, sy: number, singleEnded = false) {
     const hit = this.hitTest(sx, sy, true);
     const [wx, wy] = this.toWorld(sx, sy);
     const doc = C.doc.peek();
@@ -1655,26 +1657,21 @@ export class Editor {
       const p = this.snap(sx, sy);
       // the wire end nearer the click: only connection points carry a net (a point inside a wire reads nothing)
       const at: Pt = Math.abs(p[0] - w[0]) + Math.abs(p[1] - w[1]) <= Math.abs(p[0] - w[2]) + Math.abs(p[1] - w[3]) ? [w[0], w[1]] : [w[2], w[3]];
-      const topo = C.topology.peek();
-      probeOnce({ label: `V ${netShortName(topo, topo.netOf.get(pkey(at[0], at[1])), pathPrefix(C.sheetPath.peek()))}`, kind: 'v', at });
+      probeOnce(netProbe(at, singleEnded));
       return;
     }
     // a net label, power flag, global label or port probes its net; a sheet the pin clicked (these clicks did nothing)
     const fm = /^(l|pw|g|po):.*@(-?\d+),(-?\d+)$/.exec(hit);
     const sh = hit.startsWith('sh:') ? (doc.sheets || []).find(s => 'sh:' + s.id === hit) : undefined;
     const fat: Pt | undefined = fm ? [+fm[2], +fm[3]] : sh?.pins.map(sp => sheetPinAt(sh, sp)).find(q => Math.hypot(wx - q[0] * G, wy - q[1] * G) < 10);
-    if (fat) { probeOnce({ label: `V ${this.netDisplayAt(fat)}`, kind: 'v', at: fat }); return; }
+    if (fat) { probeOnce(netProbe(fat, singleEnded)); return; }
     const part = doc.parts.find(p => p.id === hit);
     if (!part) return;
     const near = part.pins.findIndex(q => Math.hypot(wx - q[0] * G, wy - q[1] * G) < 10);
-    if (near >= 0 && part.type !== 'gnd') {
-      const pn = CATALOG[part.type]?.pinNames(part.variant, part.p)[near] || String(near + 1);
-      probeOnce({ label: `V ${part.id}.${pn}`, kind: 'v', at: [part.pins[near][0], part.pins[near][1]] });
-    } else if (part.pins.length === 2 && part.type !== 'gnd') {
-      probeOnce({ label: `I ${part.id}`, kind: 'i', part: part.id });
-    } else if (part.pins.length) {
-      probeOnce({ label: `V ${part.id}`, kind: 'v', at: [part.pins[part.pins.length > 1 ? 1 : 0][0], part.pins[part.pins.length > 1 ? 1 : 0][1]] });
-    }
+    // a pin probes its net, named like the hover card ("V OUT", "V R1 pin 2"; "R1.b" was a notation used nowhere else)
+    if (near >= 0 && part.type !== 'gnd') probeOnce(netProbe(part.pins[near], singleEnded));
+    else if (part.pins.length === 2 && part.type !== 'gnd') probeOnce({ label: `I ${part.id}`, kind: 'i', part: part.id });
+    else if (part.pins.length) probeOnce(netProbe(part.pins[part.pins.length > 1 ? 1 : 0], singleEnded));
   }
 
   onKey(e: KeyboardEvent) {

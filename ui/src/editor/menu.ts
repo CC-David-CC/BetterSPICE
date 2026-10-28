@@ -7,9 +7,11 @@ import { uiRequest } from './signals';
 import { CATALOG } from './symbols/index';
 import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
 import { engv, parseEng, TS } from '../engine/format';
-import { pkey, type BscProbe } from '../engine/types';
+import { pkey, type BscProbe, type Pt } from '../engine/types';
 import { elementIds, labelId, wireId } from './docops';
 import { showToast } from '../state/ui';
+import { netGroundDomain, netShortName } from './netname';
+import { pathPrefix } from './flatten';
 import { quickKindOf } from '../panels/model/quick';
 
 const SHELL = import.meta.glob(['../shell/index.ts', '../shell/index.tsx']);
@@ -29,13 +31,22 @@ export async function openModelDialog(partId: string, tab: ModelTab = 'library')
   uiRequest.value = { kind: 'model', id: partId, tab, t: Date.now() };
 }
 
-/** The probe a part gets from "Add probe": current for two-pin parts, else the voltage at its first pin. */
+/** The voltage probe of the net at grid point `at`, named like the hover card ("V OUT", "V R1 pin 2"). On the
+ *  isolated side of a circuit it reads against that side's own ground ("V OUT (ISO2)"): against GND it showed only
+ *  the barrier's float. `singleEnded` (Shift+click) keeps the reading against GND. */
+export function netProbe(at: Pt, singleEnded = false): BscProbe {
+  const d = C.doc.peek(), t = C.topology.peek(), n = t.netOf.get(pkey(at[0], at[1]));
+  const name = netShortName(t, n, pathPrefix(C.sheetPath.peek()));
+  const dom = !singleEnded && n !== undefined ? netGroundDomain(d, t, n) : null;
+  return dom ? { label: `V ${name} (${dom.name})`, kind: 'vd', at: [at[0], at[1]], ref: dom.at } : { label: `V ${name}`, kind: 'v', at: [at[0], at[1]] };
+}
+
+/** The probe a part gets from "Add probe": current for two-pin parts, else the voltage of the net at its first pin. */
 function partProbe(id: string): BscProbe | null {
   const part = C.doc.peek().parts.find(p => p.id === id);
   if (!part || !part.pins.length) return null;
   if (part.pins.length === 2 && part.type !== 'gnd') return { label: `I ${part.id}`, kind: 'i', part: part.id };
-  const pn = CATALOG[part.type]?.pinNames(part.variant, part.p)[0] || '1';
-  return { label: `V ${part.id}.${pn}`, kind: 'v', at: [part.pins[0][0], part.pins[0][1]] };
+  return netProbe(part.pins[0]);
 }
 /** Add a scope probe for a part (see partProbe). */
 export function probePart(id: string) { const p = partProbe(id); if (p) probeOnce(p); }
@@ -44,9 +55,10 @@ export function probePart(id: string) { const p = partProbe(id); if (p) probeOnc
 export function existingProbe(p: BscProbe): BscProbe | undefined {
   const d = C.doc.peek(), t = C.topology.peek();
   if (p.kind === 'i') return d.probes.find(q => q.kind === 'i' && q.part === p.part);
-  if (p.kind !== 'v' || !p.at) return undefined;
-  const n = t.netOf.get(pkey(p.at[0], p.at[1]));
-  return n === undefined ? undefined : d.probes.find(q => q.kind === 'v' && q.at && t.netOf.get(pkey(q.at[0], q.at[1])) === n);
+  if ((p.kind !== 'v' && p.kind !== 'vd') || !p.at) return undefined;
+  const net = (q?: Pt) => (q ? t.netOf.get(pkey(q[0], q[1])) : undefined);
+  const n = net(p.at), r = p.kind === 'vd' ? net(p.ref) : undefined;
+  return n === undefined ? undefined : d.probes.find(q => q.kind === p.kind && net(q.at) === n && (p.kind !== 'vd' || net(q.ref) === r));
 }
 /** Add a scope probe unless one already shows that net or current: then say which, select it and flash its point. */
 export function probeOnce(p: BscProbe): boolean {
@@ -138,7 +150,7 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
   const onNet = (q: [number, number]) => n !== undefined && t.netOf.get(pkey(q[0], q[1])) === n;
   const labels = d.labels.filter(l => onNet(l.at));
   const items: Item[] = [
-    ['Add probe (scope)', '', () => probeOnce({ label: `V ${netName}`, kind: 'v', at })],
+    ['Add probe (scope)', '', () => probeOnce(netProbe(at))],
     ['Add to logic analyzer…', '', () => {
       inlineAsk({
         label: `Logic threshold for ${netName} (V)`, value: '1.65', kind: 'value', hint: '5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4',
