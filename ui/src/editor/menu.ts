@@ -37,8 +37,10 @@ export async function openModelDialog(partId: string, tab: ModelTab = 'library')
 export function netProbe(at: Pt, singleEnded = false): BscProbe {
   const d = C.doc.peek(), t = C.topology.peek(), n = t.netOf.get(pkey(at[0], at[1]));
   const name = netShortName(t, n, pathPrefix(C.sheetPath.peek()));
-  const dom = !singleEnded && n !== undefined ? netGroundDomain(d, t, n) : null;
-  return dom ? { label: `V ${name} (${dom.name})`, kind: 'vd', at: [at[0], at[1]], ref: dom.at } : { label: `V ${name}`, kind: 'v', at: [at[0], at[1]] };
+  const dom = n !== undefined ? netGroundDomain(d, t, n) : null;
+  // on an isolated side, a Shift+click probe says what it reads against: "V OUT (vs GND)" next to "V OUT (ISO2)"
+  return dom && !singleEnded ? { label: `V ${name} (${dom.name})`, kind: 'vd', at: [at[0], at[1]], ref: dom.at }
+    : { label: `V ${name}${dom ? ' (vs GND)' : ''}`, kind: 'v', at: [at[0], at[1]] };
 }
 
 /** The probe a part gets from "Add probe": current for two-pin parts, else the voltage of the net at its first pin. */
