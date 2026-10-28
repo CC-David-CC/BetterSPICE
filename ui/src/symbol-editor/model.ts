@@ -27,7 +27,8 @@ export function parsePinList(text: string): PinSpec[] {
   text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')).forEach((l, i) => {
     const t = l.split(/[\s,;\t]+/).filter(Boolean);
     let number = String(i + 1), name = '', fn: string | undefined, side: PinSide | undefined;
-    if (t.length === 1) { const [nm, sd] = t[0].split(':'); name = nm; if (sd && 'lrtb'.includes(sd)) side = sd as PinSide; }
+    // a side is one of l r t b ("OUT:rt" used to pass as a side and broke the IC box)
+    if (t.length === 1) { const [nm, sd] = t[0].split(':'); name = nm; if (sd && /^[lrtb]$/.test(sd)) side = sd as PinSide; }
     else { number = t[0]; name = t[1]; fn = t[2]; }
     const m = /^(.*):([lrtb])$/.exec(name);
     if (m) { name = m[1]; side = m[2] as PinSide; }

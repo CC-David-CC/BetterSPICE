@@ -176,7 +176,8 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   const genIcBox = () => {
     const specs: PinSpec[] = sym.pins.length ? sym.pins.map(p => ({ number: p.number, name: p.name, role: p.role })) : target.kind === 'pins' ? target.pins : [];
     if (!specs.length) { setStatus('Add pins first (pin tool or the pin list), then generate the IC box.'); return; }
-    const g = icBox(specs, sym.title || sym.name || '');
+    let g: ReturnType<typeof icBox>;
+    try { g = icBox(specs, sym.title || sym.name || ''); } catch (e) { setStatus(`Cannot lay out the IC box: ${e instanceof Error ? e.message : e}`); return; }
     setSym({ ...sym, ...g, graphics: undefined, titleAt: g.titleAt });
     setSel(null); setStatus(`IC box: ${g.pins.length} pins, body ${g.body.join(', ')}`);
     requestAnimationFrame(fitView);
@@ -186,7 +187,8 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     if (!specs.length) { setStatus('The pin list is empty: one pin per line, "number name function" (e.g. "1 VIN in").'); return; }
     // keep functions from the wizard's package table when the numbers match
     const fn = new Map((target.kind === 'pins' ? target.pins : []).map(p => [p.number, p.function]));
-    const g = icBox(specs.map(s => ({ ...s, function: s.function || fn.get(s.number) })), sym.title || sym.name || '', true);
+    let g: ReturnType<typeof icBox>;
+    try { g = icBox(specs.map(s => ({ ...s, function: s.function || fn.get(s.number) })), sym.title || sym.name || '', true); } catch (e) { setStatus(`Cannot place the pins: ${e instanceof Error ? e.message : e}`); return; }
     setSym({ ...sym, ...g, graphics: undefined, titleAt: g.titleAt });
     setSel(null); setStatus(`Placed ${g.pins.length} pins from the list`);
     requestAnimationFrame(fitView);
