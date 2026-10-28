@@ -326,12 +326,17 @@ pub async fn list_dir(path: String) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// Delete one file. Missing files are not an error (the result is the same). Refuses folders.
+/// Delete one part or symbol file (.bspart / .bssym: the user parts library is its only caller). Missing files are not
+/// an error (the result is the same). Refuses folders and every other kind of file, so a script that got into the
+/// window cannot delete the user's documents.
 #[tauri::command]
 pub async fn remove_file(path: String) -> Result<(), String> {
     let p = std::path::Path::new(&path);
     if p.is_dir() {
         return Err(format!("{path} is a folder; remove_file only deletes single files."));
+    }
+    if !p.extension().map(|e| e.eq_ignore_ascii_case("bspart") || e.eq_ignore_ascii_case("bssym")).unwrap_or(false) {
+        return Err(format!("{path} is not a .bspart / .bssym file; remove_file only deletes parts and symbols of the parts library."));
     }
     match std::fs::remove_file(p) {
         Ok(()) => Ok(()),

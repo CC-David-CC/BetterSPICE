@@ -165,15 +165,15 @@ fn save_file_with_a_path_writes_and_goes_on_the_recent_list() {
     let h = a.handle().clone();
     let d = tmp("save");
     let f = d.join("saved.bsc");
-    let got = block(commands::save_file(h.clone(), RC.into(), Some(s(&f)), None, None)).unwrap();
+    let got = block(commands::save_file(h.clone(), RC.into(), Some(s(&f)), None, None, None)).unwrap();
     assert_eq!(got.as_deref(), Some(s(&f).as_str()));
     let rec = block(desktop::recent_files(h.clone())).unwrap();
     assert!(rec.iter().any(|r| r.name == "saved.bsc"), "{rec:?}");
     // a .bspart is saved but stays off the circuit list
     let p = d.join("x.bspart");
-    block(commands::save_file(h.clone(), "{}".into(), Some(s(&p)), None, None)).unwrap();
+    block(commands::save_file(h.clone(), "{}".into(), Some(s(&p)), None, None, None)).unwrap();
     assert!(!block(desktop::recent_files(h.clone())).unwrap().iter().any(|r| r.name == "x.bspart"));
-    let e = block(commands::save_file(h, "x".into(), Some(s(&d.join("nope/x.bsc"))), None, None)).unwrap_err();
+    let e = block(commands::save_file(h, "x".into(), Some(s(&d.join("nope/x.bsc"))), None, None, None)).unwrap_err();
     assert!(e.contains("does not exist"), "{e}");
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -194,6 +194,9 @@ fn list_dir_and_remove_file_edges() {
     block(commands::remove_file(s(&d.join("b.bspart")))).unwrap(); // already gone: same result
     assert!(block(commands::remove_file(s(&d.join("sub")))).unwrap_err().contains("folder"));
     assert!(d.join("sub").is_dir());
+    std::fs::write(d.join("keep.txt"), "x").unwrap();
+    assert!(block(commands::remove_file(s(&d.join("keep.txt")))).unwrap_err().contains("not a .bspart"), "only parts and symbols are deleted");
+    assert!(d.join("keep.txt").is_file());
     let _ = std::fs::remove_dir_all(&d);
 }
 
