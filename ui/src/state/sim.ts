@@ -15,7 +15,7 @@ import type { CoreInfo, FrameMsg, FromCore, SamplerSpec, ToCore } from '../engin
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, type DigitalState } from '../logic/digital';
-import { pushConsole, showToast } from './ui';
+import { pushConsole, showToast, viewMode } from './ui';
 
 export interface LiveFrame extends Frame {
   /** wire currents, index = doc.wires index, positive from end a to end b */
@@ -669,10 +669,14 @@ onChange(e => {
 /** Wall time on the UI thread per animation frame for the simulation (frame copy, wire currents, traces), smoothed. */
 export const tickMs = signal(0);
 let tickAvg = 0, tickPub = 0, procMs = 0, pausedRows = false;
+let lastPub = 0;
 function tick(now: number) {
   const tStart = performance.now();
-  if (pending) publishPending();
-  if ((running.peek() || pausedRows) && now - lastTraceSig > 33) { lastTraceSig = now; pausedRows = false; bumpTraces(); digitalTick(); }
+  // the Analysis view fills the window and the schematic is not shown: about 4 frames a second, not 60, while the
+  // engine keeps running and the scope keeps every sample (QL-26)
+  const hidden = viewMode.peek() === 'analysis', every = hidden ? 250 : 0;
+  if (pending && now - lastPub >= every) { lastPub = now; publishPending(); }
+  if ((running.peek() || pausedRows) && now - lastTraceSig > Math.max(33, every)) { lastTraceSig = now; pausedRows = false; bumpTraces(); digitalTick(); }
   tickAvg = tickAvg * 0.9 + 0.1 * (performance.now() - tStart + procMs);
   procMs = 0;
   if (now - tickPub > 500) { tickPub = now; tickMs.value = +tickAvg.toFixed(2); }
