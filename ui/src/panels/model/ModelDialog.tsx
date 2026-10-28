@@ -32,6 +32,9 @@ function compatible(part: Part): Model[] {
   return models.value.filter(m => generic ? m.dialect !== 'BSPART' : m.type === part.type);
 }
 
+/** .bspart units as written: Ohm -> Ω, and the degree sign the files leave out (C, C/W, ppm/C, V/C are degrees Celsius). */
+const unitText = (u: unknown) => (u === 'Ohm' ? 'Ω' : typeof u === 'string' ? u.replace(/(^|\/)C$/, '$1°C').replace(/^C\/W$/, '°C/W') : '');
+
 function specRows(m: Model): [string, string][] {
   const j = partDocs.get(m.mpn);
   const rows: [string, string][] = [['Manufacturer', m.mfr || '–'], ['Model format', m.dialect], ['Status', statusText(m)]];
@@ -40,7 +43,7 @@ function specRows(m: Model): [string, string][] {
     for (const sec of ['electrical', 'noise', 'thermal'] as const) {
       for (const [k, q] of Object.entries<any>(j[sec] ?? {}).slice(0, 10)) {
         const v = q?.typ ?? q?.max ?? q?.min;
-        if (typeof v === 'number') rows.push([k.replace(/_/g, ' '), eng(v, q.unit === 'Ohm' ? 'Ω' : q.unit ?? '')]);
+        if (typeof v === 'number') rows.push([k.replace(/_/g, ' '), eng(v, unitText(q.unit))]);
       }
     }
     if (j.package?.name) rows.push(['Package', `${j.package.name}${j.package.pins ? ` · ${j.package.pins.length} pins` : ''}`]);
@@ -172,9 +175,14 @@ function LibraryTab({ part }: { part: Part }) {
   const dias = useMemo(() => [...new Set(all.map(m => m.dialect))].sort(), [all]);
   const list = useMemo(() => {
     const t = q.toLowerCase().split(/\s+/).filter(Boolean);
-    // models that run first (a broken copy of the same part listed first was picked by default)
+    // models that run first (a broken copy of the same part listed first was picked by default); within that, models of
+    // the part's own variant (a rectifier's list began with Zeners and TVS), and last the subcircuits whose pins cannot
+    // be mapped onto this part
     const rankQ = (m: Model) => (m.dialect === 'BSPART' ? 0 : m.issue || m.status === 'bad' ? 3 : m.status === 'enc' ? 2 : 1);
-    return all.filter(m => (!mfr || makerName(m.mfr) === mfr) && (!dia || m.dialect === dia) && t.every(x => m.hay.includes(x))).sort((a, b) => rankQ(a) - rankQ(b));
+    const own = (m: Model) => (!part.variant || !m.variant || m.variant === part.variant ? 0 : 1);
+    const unmapped = (m: Model) => (part.type !== 'subckt' && CATALOG[part.type] && m.card === 'subckt' && m.pins?.length && m.pins.length !== part.pins.length && !rolePinmap(part.type, part.variant, m.pins) ? 1 : 0);
+    const score = (m: Model) => unmapped(m) * 100 + own(m) * 10 + rankQ(m);
+    return all.filter(m => (!mfr || makerName(m.mfr) === mfr) && (!dia || m.dialect === dia) && t.every(x => m.hay.includes(x))).sort((a, b) => score(a) - score(b));
   }, [all, q, mfr, dia]);
   const cur = typeof part.p?.model === 'string' ? part.p.model : '';
   const [sel, setSel] = useState<Model | null>(null);

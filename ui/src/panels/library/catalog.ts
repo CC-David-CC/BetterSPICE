@@ -134,6 +134,8 @@ export function junkDesc(d: string): boolean {
     // tool and author notes: "MODEL FORMAT: PSpice", "Simulator: PSPICE", "Changed by GMVT", "rename of Thomatronik model",
     // "Model developed by …", "made by …", "Doc. ID: …", "No attempts were made …", "1. This model characterizes …"
     || /^(model format|simulator|model type)\s*:/i.test(d)
+    // dated changelog lines: "2/6/02 change to 0.5pF so as not to …"
+    || /^\d{1,2}\/\d{1,2}\/\d{2,4}\s/.test(d)
     || /\b(nodes are|temperature dependen\w*|auto toggling|zero of output|changed by|rename of|developed by|made by|doc\. id|included spice model|begin spice netlist|proprietary|testing of the part|the same type name|attempts were made|been tested with|not modeled|seems to be the same|adjusted to|estimated|derived using|dummy|esd cells|symbol definitions|component generator)\b/i.test(d)
     || /^\d+\.\s|^\d+\s*-\s*\w+$|^rev\b/i.test(d)
     // lone words the indexer took from comment headers
