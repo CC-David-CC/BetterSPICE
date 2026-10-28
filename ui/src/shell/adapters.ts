@@ -72,7 +72,7 @@ C.onChange(e => { if (e.kind === 'load') uiLastAuthor.value = {}; });
 
 effect(() => {
   const p = C.filePath.value;
-  docTitle.value = p ? p.split(/[\\/]/).pop()! : (C.doc.value.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc';
+  docTitle.value = p ? p.split(/[\\/]/).pop()! : (C.root.value.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc';
   docSaved.value = !C.dirty.value;
 });
 

@@ -1,13 +1,14 @@
 // File -> Generate report: a self-contained HTML report (docs/ARCHITECTURE.md "Reports") built in the UI:
 // schematic picture, part list with parameters and model sources, operating point, every probe's waveform with
 // measurements, diagnostics and engine version. Print to PDF from the browser.
-import { doc, diags, runAnalysis, engineName } from '@/shell/adapters';
+import { diags, runAnalysis, engineName } from '@/shell/adapters';
 import { analysisParams } from '@/panels/analysis/state';
 import { eng, parseEng } from '@/shell/format';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import * as C from '@/state/circuit';
 import { exportSvg } from '@/editor';
+import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
 import { showToast, logActivity, docTitle } from '@/state/ui';
 import type { Series } from '@/panels/analysis/types';
 
@@ -55,9 +56,13 @@ function plotSvg(t: ArrayLike<number>, s: Series, colour: string): string {
     + `<path d="${d}" fill="none" stroke="${colour}" stroke-width="1.5"/></svg>`;
 }
 
+/** The picture of the top sheet; '' inside a child sheet (the export draws the open sheet, not the whole circuit). */
 function schematicSvg(): string {
+  if (C.sheetPath.peek().length) return '';
   try { return exportSvg({ theme: 'light', live: false }); } catch { return ''; }
 }
+/** The whole circuit as the engines run it (sheets flattened with their unsaved edits, extra symbol pins tied). */
+const engineDoc = () => { const r = C.root.peek(); return hasSheets(r) ? flatten(r).doc : withAuxLabels(r); };
 
 /** Desktop: AG6's `report` command (same as `bspice report`). Returns null when the command is not available. */
 async function nativeReport(): Promise<string | null> {
@@ -66,7 +71,9 @@ async function nativeReport(): Promise<string | null> {
     const { invoke } = await import('@tauri-apps/api/core');
     // the editor's own drawing (custom symbols, imported parts), as the browser report embeds it, not the CLI render
     const svg = schematicSvg();
-    return await invoke<string>('report', { json: C.serialize(), path: C.filePath.peek() ?? undefined, schematicSvg: svg || undefined });
+    // the whole circuit with its unsaved sheet edits (C.serialize() leaves out the contents of sheets kept in files, so the
+    // report read the old ones from disk), as get_report sends it; the CLI draws the schematic when the editor cannot
+    return await invoke<string>('report', { json: JSON.stringify(engineDoc()), path: C.filePath.peek() ?? undefined, schematicSvg: svg || undefined });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
     // only a missing command falls back: a report error that says "model file not found" is the answer
@@ -76,7 +83,8 @@ async function nativeReport(): Promise<string | null> {
 }
 
 export async function generateReport() {
-  const d = doc.peek();
+  // the whole circuit, also when a child sheet is open (the report was named after it and listed only its parts)
+  const d = C.root.peek();
   const name = (d.name || 'circuit').replace(/[^\w.-]+/g, '_').toLowerCase() + '-report.html';
   try {
     const native = await nativeReport();
@@ -96,7 +104,7 @@ export async function generateReport() {
   if (rt.status === 'fulfilled') { if (rt.value.kind === 'tran') wave = { t: rt.value.waves.t, series: rt.value.waves.series }; } else errors.push(`Transient: ${(rt.reason as Error).message}`);
   const colours = ['#C9A400', '#15803D', '#BA4E00', '#1D4ED8', '#6D28D9', '#B91C1C'];
   const svg = schematicSvg();
-  const partRows = d.parts.filter(p => p.type !== 'gnd').map(p => {
+  const partRows = engineDoc().parts.filter(p => p.type !== 'gnd').map(p => {
     const params = Object.entries(p.p ?? {}).filter(([k, v]) => k !== 'code' && typeof v !== 'object').map(([k, v]) => `${k} = ${typeof v === 'number' ? eng(v, '') : String(v)}`).join(', ');
     const model = typeof p.p?.model === 'string' ? `${p.p.model}${typeof p.p?.lib === 'string' ? ` (${p.p.lib})` : ''}` : 'Generic (no vendor model)';
     return `<tr><td>${esc(p.id)}</td><td>${esc(p.type)}${p.variant ? ' · ' + esc(p.variant) : ''}</td><td>${esc(model)}</td><td>${esc(params)}</td></tr>`;
@@ -116,7 +124,7 @@ table.m td{font-size:12px;color:#555}table.m b{color:#111;font-variant-numeric:t
 <h1>${esc(d.name)}</h1><p class="muted">${esc(d.description ?? '')}</p>
 <p class="muted">File ${esc(docTitle.peek())} · generated ${new Date().toLocaleString('en-GB')} · live engine ${engineName.peek().toUpperCase()} · transient ${esc(eng(parseEng(tran.stop), 's'))}, max step ${esc(eng(parseEng(tran.maxStep), 's'))}</p>
 ${errors.map(e => `<p class="err">${esc(e)}</p>`).join('')}
-<h2>Schematic</h2>${svg ? `<div class="sch">${svg}</div>` : '<p class="muted">Open the schematic view to include the picture.</p>'}
+<h2>Schematic</h2>${svg ? `<div class="sch">${svg}</div>` : '<p class="muted">Open the top sheet in the schematic view to include the picture.</p>'}
 <h2>Parts</h2><table><tr><th>Part</th><th>Type</th><th>Model and source</th><th>Parameters</th></tr>${partRows}</table>
 <h2>Operating point</h2><table>${op.map(r => `<tr><td>${esc(r.name)}</td><td><b>${esc(eng(r.value, r.unit, 4))}</b></td></tr>`).join('') || '<tr><td class="muted">Not available</td></tr>'}</table>
 <h2>Waveforms</h2>${waveHtml}
