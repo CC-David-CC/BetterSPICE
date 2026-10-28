@@ -1,6 +1,6 @@
 // Pure document operations. Every edit (user, hotkey, AI) is one of these ops; applyOp returns a new doc.
 import type { BscDoc, BscLabel, BscPart, BscProbe, BscWire, Pt, BscPower, BscGlobal, BscGraphic, BscSheet, BscPort } from '../engine/types';
-import { sheetPinAt, gndDomain } from '../engine/types';
+import { sheetPinAt, gndDomain, isGroundPower } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
@@ -1028,8 +1028,10 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
   // (flattened, pin by pin) and the sheet is moved aside until nothing is joined or lost.
   const shifts: Pt[] = [[0, 0]];
   for (let d = 4; d <= 48; d += 4) shifts.push([d, 0], [-d, 0], [0, d], [0, -d]);
-  for (const link of ['wires', 'labels'] as const) for (const sh of shifts) {
-    const r = buildSubcircuit(doc, ids, name, sh, link);
+  // ground: no GND pin when the sheet holds its own ground symbol, unless a part inside reaches ground only through
+  // wiring that stays outside (then the GND pin is needed; without it every attempt failed)
+  for (const gndPin of [false, true]) for (const link of ['wires', 'labels'] as const) for (const sh of shifts) {
+    const r = buildSubcircuit(doc, ids, name, sh, link, gndPin);
     if (sameConnections(doc, r.doc, r.inside, r.sheetId)) return { doc: r.doc, sheetId: r.sheetId };
   }
   throw new Error('This selection cannot be moved into a sheet without changing the connections around it (wires or labels that stay behind run into the new sheet). Select the whole block, wires and labels included, or move it to an empty area first.');
@@ -1047,7 +1049,7 @@ export function sameConnections(before: BscDoc, after: BscDoc, inside: Set<strin
   return classes(flatten(before).doc, id => (inside.has(id) ? sid + '/' + id : id)) === classes(flat, id => id);
 }
 
-export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift: Pt, link: 'wires' | 'labels' = 'wires'): { doc: BscDoc; sheetId: string; inside: Set<string> } {
+export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift: Pt, link: 'wires' | 'labels' = 'wires', gndPin = false): { doc: BscDoc; sheetId: string; inside: Set<string> } {
   const sel = new Set(ids);
   const inParts = doc.parts.filter(p => sel.has(p.id));
   if (!inParts.length) throw new Error('Select at least one part to create a subcircuit.');
@@ -1106,8 +1108,9 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   for (const l of doc.labels) (sel.has(labelId(l)) ? inside : outside).add(topo.netOf.get(pkey(l.at[0], l.at[1]))!);
   for (const p of doc.power || []) (sel.has(powerId(p)) ? inside : outside).add(topo.netOf.get(pkey(p.at[0], p.at[1]))!);
   for (const g of doc.globals || []) (sel.has(globalId(g)) ? inside : outside).add(topo.netOf.get(pkey(g.at[0], g.at[1]))!);
-  const childHasGround = inParts.some(p => p.type === 'gnd') || inPower.some(p => p.style === 'gnd' || /^(gnd|0)$/i.test(p.net));
-  const boundary = [...inside].filter(n => outside.has(n) && !(n === 0 && topo.hasGround && childHasGround));
+  // only the main ground counts: an isolated ground (a named domain) is not net 0
+  const childHasGround = inParts.some(p => p.type === 'gnd' && !gndDomain(p.p)) || inPower.some(isGroundPower);
+  const boundary = [...inside].filter(n => outside.has(n) && !(n === 0 && topo.hasGround && childHasGround && !gndPin));
 
   // bounding box of the selection
   const pts: Pt[] = [];
