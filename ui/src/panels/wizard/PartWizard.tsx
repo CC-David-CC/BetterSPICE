@@ -13,6 +13,7 @@ import { Icon } from '@/shell/icons';
 import { wiz, patch, setValue, resetWizard, STEPS, type PinRow } from './state';
 import { buildBspart, runChecks, fileName, isFilled, toJson, fieldNumbers } from './build';
 import { TYPE_SYM } from '@/panels/inspector/params';
+import { filterModels, loadCatalog, ensureAll, models, partDocs, makerName, type Model } from '@/panels/library/catalog';
 import { saveUserPart } from '@/editor/userlib';
 import { symbolDocSvg } from '@/editor/symbols/index';
 import { placeLibraryItem } from '@/panels/library/MyParts';
@@ -87,9 +88,39 @@ function FieldTable({ fields }: { fields: TField[] }) {
   </>;
 }
 
+/** Catalog kind -> the part template that describes it (a part number typed in the type search starts from it). */
+const KIND_TEMPLATE: Record<string, string> = {
+  nmos: 'transistor.nmos', pmos: 'transistor.pmos', npn: 'transistor.npn', pnp: 'transistor.pnp', jfet: 'transistor.jfet', diode: 'diode.rectifier',
+  zener: 'diode.zener', schottky: 'diode.schottky', led: 'diode.led', opamp: 'analog.opamp', comparator: 'analog.comparator',
+  regulator: 'regulator.ldo', reference: 'analog.reference', timer: 'analog.timer555', logic: 'logic.gate',
+};
+const templateOf = (m: Model) => (m.dialect === 'BSPART' ? partDocs.get(m.mpn)?.kind : undefined) ?? KIND_TEMPLATE[m.kind];
+
+/** Library parts whose part number matches the search ("TL431"): one per part number, with the template to start from. */
+function catalogHits(q: string): { m: Model; t: Template }[] {
+  models.value; // re-run as the catalog loads
+  if (q.trim().length < 3) return [];
+  const out: { m: Model; t: Template }[] = [], seen = new Set<string>();
+  for (const m of filterModels(q, null, ['All'])) {
+    const k = m.mpn.toLowerCase(), t = templates.value.find(x => x.kind === templateOf(m));
+    if (!t || seen.has(k) || !m.mpn.toLowerCase().includes(q.trim().toLowerCase().replace(/\s+/g, ''))) continue;
+    seen.add(k); out.push({ m, t });
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
 function StepType() {
   const st = wiz.value;
   const [q, setQ] = useState('');
+  // a part number is looked up in the whole catalog (loaded once something is typed)
+  useEffect(() => { if (q.trim().length >= 3) void loadCatalog().then(() => ensureAll()); }, [q.trim().length >= 3]);
+  const hits = catalogHits(q);
+  const startFrom = (m: Model, t: Template) => {
+    const pins: PinRow[] = (t.pins ?? []).map((fn, i) => ({ number: String(i + 1), name: fn.toUpperCase(), function: fn }));
+    patch({ template: t.kind, step: 1, focus: null, pkg: { ...st.pkg, pins },
+      identity: { ...st.identity, mpn: m.mpn, manufacturer: makerName(m.mfr) || st.identity.manufacturer, description: m.desc || st.identity.description } });
+  };
   const fams = families.value;
   const groups = new Map<string, { label: string; list: Template[] }>();
   const order = [...fams.map(f => f.id), 'other'];
@@ -108,6 +139,15 @@ function StepType() {
     <div class="tpl-search">
       <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${templates.value.length} part types`} value={q} aria-label="Search part types" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} /></label>
     </div>
+    {hits.length > 0 && <div class="fgrp"><h4>In the library</h4>
+      {hits.map(({ m, t }) => (
+        <div class="idrow" key={m.mpn + m.dialect}>
+          <span class="nm">{m.mpn}<small>{m.mfr || m.dialect}</small></span>
+          <span>{m.mpn} is a {t.label.split(' · ').pop()} in the library{m.desc ? ` (${m.desc})` : ''}.</span>
+          <span class="hint"><button class="btn2 sm" onClick={() => startFrom(m, t)}>Start from it</button></span>
+        </div>
+      ))}
+    </div>}
     {order.filter(id => groups.has(id)).map(id => {
       const g = groups.get(id)!;
       return (
@@ -118,14 +158,14 @@ function StepType() {
               <button key={t.kind} class={'tpl' + (isChosen(t, st.template) ? ' on' : '')} onClick={() => pick(t)}>
                 <PartSym type={t.device} fallback={TYPE_SYM[t.device] ?? 'ic'} />
                 <b>{t.label.split(' · ').pop()}</b>
-                <span>{t.fields.length} fields · {t.fields.filter(f => f.required).length} required · {t.device}</span>
+                <span>{t.fields.length} settings, {t.fields.filter(f => f.required).length} needed</span>
               </button>
             ))}
           </div>
         </div>
       );
     })}
-    {groups.size === 0 && <div class="empty">No part type matches “{q}”.</div>}
+    {groups.size === 0 && !hits.length && <div class="empty">No part type or library part matches “{q}”.</div>}
   </>;
 }
 
