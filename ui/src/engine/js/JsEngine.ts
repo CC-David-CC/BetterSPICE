@@ -6,7 +6,9 @@ import { buildTopology, describeNet, type Topology } from '../topology';
 import { DEVICES, IsoGnd, VSRC_TYPES, ISRC_TYPES, dcGroups, type Ctx, type Dev } from './devices';
 import { Lu } from './solver';
 
-const GMIN = 1e-9;
+// as bs-engine's gmin: 1 nS from every node to ground leaked as much as an isolated ground's 1 GΩ barrier, once per
+// node of the domain
+const GMIN = 1e-12;
 const MAX_ITER = 60;
 
 function diag(code: string, message: string, fix: string, parts: string[] = [], at: Pt[] = [], severity: 'error' | 'warning' = 'error', time: number | null = null): Diag {
@@ -73,10 +75,13 @@ export class JsEngine implements LiveEngine {
     let N = topo.nNets;
     const unsupported = new Map<string, string[]>();
     const isoSeen = new Set<string>();
+    // r_iso / c_iso of a domain: from the first of its symbols that sets each, as bs-engine (circuit.rs mark_iso_barriers)
+    const isoVal = (dom: string, k: string) => parts.find(q => q.type === 'gnd' && gndDomain(q.p) === dom && q.p?.[k] != null)?.p?.[k];
     parts.forEach((p, i) => {
       // one symbol per isolated ground domain carries the barrier (unless the domain is wired to the main ground)
       const dom = p.type === 'gnd' ? gndDomain(p.p) : '';
       const C = dom && !isoSeen.has(dom) && topo.pinNets[i][0] !== 0 ? (isoSeen.add(dom), IsoGnd) : DEVICES[p.type];
+      if (C === IsoGnd) p = { ...p, p: { ...p.p, r_iso: isoVal(dom, 'r_iso'), c_iso: isoVal(dom, 'c_iso') } };
       if (!C) {
         this.devOfPart.push(null);
         if (p.type !== 'gnd') { const l = unsupported.get(p.type) || []; l.push(p.id); unsupported.set(p.type, l); }
@@ -216,6 +221,8 @@ export class JsEngine implements LiveEngine {
     const newPart = { ...part, p: np };
     if (key === 'variant') { delete np.variant; (newPart as any).variant = value; }
     this.doc = { ...this.doc, parts: this.doc.parts.map((p, i) => (i === idx ? newPart : p)) };
+    // an isolated ground's r_iso / c_iso are its domain's, carried by the domain's first symbol: rebuild (state kept)
+    if (part.type === 'gnd') return this.edit(this.doc).find(x => x.severity === 'error') ?? null;
     if (!d) return null;
     d.part = newPart;
     const errs = d.init();
