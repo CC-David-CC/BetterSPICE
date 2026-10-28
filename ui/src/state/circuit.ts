@@ -480,6 +480,8 @@ export function moveElements(ids: string[], dx: number, dy: number, author: Auth
 
 interface Clip extends ClipSrc { origin: Pt }
 let clip: Clip | null = null;
+/** The clipboard holds something (a signal, so the toolbar's Paste button enables on Copy). */
+const clipFilled = signal(false);
 function gather(ids: string[]): Clip | null {
   const d = doc.peek(), sel = new Set(ids);
   const parts = d.parts.filter(p => sel.has(p.id));
@@ -512,6 +514,7 @@ export function copySelection(): boolean {
   const c = gather(selection.peek());
   if (!c) return false;
   clip = JSON.parse(JSON.stringify(c));
+  clipFilled.value = true;
   try { navigator.clipboard?.writeText(JSON.stringify({ bscClip: 1, ...c })).catch(() => { /* clipboard permission denied: internal clipboard still works */ }); } catch { /* not available */ }
   return true;
 }
@@ -528,7 +531,7 @@ export function paste(at?: Pt, author: Author = 'user'): string[] {
   }
   return ids;
 }
-export function hasClipboard() { return !!clip; }
+export function hasClipboard() { return clipFilled.value && !!clip; }
 /** Offsets a copy tries (freeOffset): (x0, y0) itself when `step` is 1 (paste at the mouse), then down-right in steps. */
 function copyTries(x0: number, y0: number, step: number): Pt[] {
   const out: Pt[] = step === 1 ? [[x0, y0]] : [];
@@ -547,6 +550,7 @@ export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise
   const bb = bboxOf(pts);
   if (!bb) return [];
   clip = { parts, wires, labels, power: Array.isArray(o.power) ? o.power : [], globals: Array.isArray(o.globals) ? o.globals : [], graphics: Array.isArray(o.graphics) ? o.graphics : [], ports: Array.isArray(o.ports) ? o.ports : [], buses: Array.isArray(o.buses) ? o.buses : [], busEntries: Array.isArray(o.busEntries) ? o.busEntries : [], sheets: Array.isArray(o.sheets) ? o.sheets : [], origin: o.origin || [Math.floor(bb[0]), Math.floor(bb[1])] };
+  clipFilled.value = true;
   return paste(at, author);
 }
 export function duplicateSelection(author: Author = 'user'): string[] {
