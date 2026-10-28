@@ -8,22 +8,25 @@ something is known to be broken, the guide says so.
 | Area | What it is |
 |---|---|
 | Menu bar | File, Edit, View, Place, Simulate, Analysis, Tools, Examples, Help. On the right: **Follow AI**, the file name and saved state, and the view switch **Schematic / Analysis / Split** (Ctrl+1 / Ctrl+2 / Ctrl+3) |
-| Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, speed (1/1000, 1/100, 1/10, 1×), and the accurate **Simulate** group: *Simulate for*, *max step*, **Simulate (F5)** |
+| Toolbar | file and edit buttons, drawing tools, **Run / Pause**, step, reset, sim time, **Timebase** (simulated time per real second), the **Current** dot speed, and the accurate **Simulate** group: *Simulate for*, *max step*, **Simulate (F5)**. In a narrow window the timebase shrinks to "10 ms/s ▾" and less-used groups move into **More** |
 | Library (left) | search box (**/**), source chips (All, BSPART, LTspice, PSpice, TI, ADI, HSPICE, Verified only), then the part tree: 21 families → subcategories → symbol variants → models |
 | Canvas | the schematic. While it runs, wire colour shows voltage and moving dots show current. Hover a part for a V / I / P readout |
-| Inspector (right) | the selected part: live V / I / P, model, main parameters (editable while it runs), **Assign model…**, **Quick model from datasheet**, **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks get a **Code** tab |
+| Inspector (right) | the selected part: live V / I / P, model, main parameters (editable while it runs), **Assign model…**, **Quick model from datasheet** (not for resistors and capacitors), **All N parameters**, **Add to scope**, **Delete**. Programmable `ctrl` blocks get a **Code** tab; a ground gets its **Ground name** |
 | Measurements (right) | every part's value, V, I and P, live |
 | Dock (bottom) | Scope, Bode, FFT, Logic, Console, Diagnostics, Activity |
-| Status bar | engine (`Live MNA · WASM` is the fast one; `· JS` is the fallback), ngspice state, step, cost per step, node count, frame rate, diagnostics count |
+| Status bar | engine and its state (`Live MNA · WASM · running`; `· JS` is the fallback, `· paused`, `· halted`), ngspice state, step, cost per step, node count, frame rate, diagnostics count (red with errors, amber with warnings only) |
 
 **Ctrl+K** opens the command palette (every command, searchable). **?** lists all shortcuts. **F10** opens the menu
-bar from the keyboard. Light theme: **Ctrl+Shift+L**.
+bar from the keyboard, and **Ctrl+F6** / **Ctrl+Shift+F6** move the keyboard between the library, canvas, inspector
+and dock. **Ctrl+B**, **Ctrl+Shift+B** and **Ctrl+J** hide the library, the inspector and the dock. Light theme:
+**Ctrl+Shift+L**. **F1** (Help → User manual) opens the PDF manual in the desktop app.
 
 ## 2. Drawing
 
 - **Place a part**: press its key, move the mouse, click. The tool stays on: click again for another copy. While
   placing, the part's own key (or **Ctrl+R**) rotates it, **Ctrl+E** mirrors it, and another part's key switches to that
-  part (V, click, R gives a resistor).
+  part (V, click, R gives a resistor). Picking another variant of the same part (Place → Transmission line → Coax after
+  Microstrip, or **G** while placing an isolated ground) switches to it.
   **Esc** returns to the select tool.
 
   | Key | Part | Key | Part |
@@ -41,12 +44,21 @@ bar from the keyboard. Light theme: **Ctrl+Shift+L**.
   | Alt+T | transformers | Shift+O | optocouplers |
   | Z / Shift+Z | analog sensor / Hall sensor | Alt+M | DC motors |
 
-- **From the library**: open a family, click a variant tile (or a model row), then click on the canvas.
-  Search with **/**: it finds parts, variants, vendor models and examples.
+- **From the library**: open a family, click a variant tile (or a model row), then click on the canvas, or drag the
+  tile onto the canvas. Search with **/**: it finds parts, variants, vendor models and examples, parts named by the
+  search first; ↑ ↓ and Enter place from the keyboard, and a value works too ("10k resistor", "100n cap"). The last
+  placed parts are under **Recent**. A group marked *Behavioural*, *Pass-through* or *Placeholder* is modelled
+  less exactly than the unmarked ones (its tooltip explains).
 - **Wires**: drag from a pin, or press **W** and click points. A wire that ends on another wire makes a junction.
   Right-click ends a wire chain.
 - **Labels**: **N** net label (same name = same net), **Shift+N** global label, **Shift+G** power flag,
-  **G** ground. **N** and renaming a label ask for the name in a small browser prompt (QA B-07).
+  **G** ground. **N** and renaming a label ask for the name in a small box on the canvas (Enter to place, Esc to
+  cancel).
+- **Isolated grounds**: *Isolated ground* in the library (Sources) places a ground with a name (ISO1). Symbols with
+  the same name are one ground domain, tied to the main ground only through its isolation (1 GΩ ∥ 10 pF, set in the
+  inspector). Rename it in the inspector's **Ground name** to start another domain; clear the name to make it the main
+  ground. A wire or label that joins a domain to the main ground is warning `W_ISO_TIED`, with **Show the tie** and
+  **Make it the main ground** in Diagnostics.
 - **Graphics** (no electrical meaning): **T** text, **Shift+L** line, **Shift+R** rectangle, **Alt+C** circle.
   Buses: **Shift+W** bus, **Shift+E** bus entry.
 - **Edit**: select with a click or a drag box. Then Ctrl+R rotates, Ctrl+E mirrors, Del deletes, Ctrl+D duplicates,
@@ -56,8 +68,9 @@ bar from the keyboard. Light theme: **Ctrl+Shift+L**.
   that changes it live while the simulation runs. Set its **Min** and **Max** (negative is fine, e.g. −12 V to
   +12 V) and tick **Log** for equal steps per decade (both ends on the same side of zero). The range is saved with
   the circuit; one drag is one undo step.
-- **Right-click a part**: Properties, Assign model…, Quick model…, Add probe, Add to logic analyzer…, Rotate,
-  Mirror, Create subcircuit from selection, Delete.
+- **Right-click a part**: Edit value…, Assign model…, Quick model… (not for resistors and capacitors), Copy, Duplicate,
+  Rotate, Mirror, Delete, Add probe (or Remove probe), Create subcircuit from selection, Properties. Right-click a wire
+  for Add probe, Add to logic analyzer…, Rename net… / Add net label…, Highlight net and Select connected.
 - **View**: wheel zooms at the cursor. Middle or right drag pans, and so does a two-finger scroll. **F** fits.
   The **Overview** button opens a minimap.
 - **Hierarchy**: select parts → **Ctrl+G** makes a sheet. Double-click a sheet to open it in a tab. **Alt+P** places
@@ -65,9 +78,10 @@ bar from the keyboard. Light theme: **Ctrl+Shift+L**.
 
 ## 3. Live simulation
 
-The circuit runs as you draw. **Space** runs or pauses, **.** steps one timestep, and **Ctrl+Shift+Backspace**
-resets to t = 0. **1 / 2 / 3 / 4** set the speed to 1/1000, 1/100, 1/10 or real time. Edits take effect
-immediately, with no restart; parameter edits keep the circuit's state.
+The circuit runs as you draw. **Space** runs or pauses (the status bar says *running* or *paused*), **.** steps one
+timestep, and **Ctrl+Shift+Backspace** resets to t = 0. **1 / 2 / 3 / 4** set the Timebase to 1 ms/s, 10 ms/s,
+100 ms/s or 1 s/s (real time). Edits take effect immediately, with no restart; parameter edits keep the circuit's
+state.
 
 - **Speed**: the toolbar **Timebase** sets simulated time per real second, 1 ps/s to 10 s/s. The slider spans 1 to
   1000 of the unit picked next to it (ps, ns, µs, ms, s); type a number in that unit, or a value with a unit
@@ -84,9 +98,12 @@ immediately, with no restart; parameter edits keep the circuit's state.
   a rising or falling edge, stacked traces, stats (max, min, average, RMS, peak-to-peak, frequency, duty),
   cursors, hold, and CSV export.
 - **Layout**: drag any pane edge to resize it (double-click an edge to reset); View → Reset pane sizes.
-- **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button. **Alt+6** lists every
-  problem with its code, a sentence naming the part and net, and the fix. Click a row to highlight the parts.
-  Examples: `E_NO_GROUND`, `E_FLOATING_NET`, `E_VSRC_LOOP`, `E_NEWTON`.
+- **Diagnostics**: when the engine cannot go on it stops with a red *Halted* button on the canvas. **Alt+6** lists
+  every problem with its code, a sentence naming the part and net, and the fix; click a row to highlight the parts.
+  The canvas marks problems with a short tag in words ("Floating net", "ISO1 tied to GND"). Frequent problems have
+  one-click fixes in the row: *Add ground*, *Add 1 GΩ to ground*, *Wire it*, *Delete*, *Show the tie*. A pin left open
+  while you draw is counted only once the edits pause. The counts are red when there is an error and amber for
+  warnings only. Examples: `E_NO_GROUND`, `E_FLOATING_NET`, `E_VSRC_LOOP`, `E_NEWTON`, `W_ISO_TIED`.
 - A few part types are not simulated by the fast engine yet: gate drivers, H-bridges, LED controllers and
   supervisors. With one of these in the circuit, the whole circuit runs on the slower JS engine, and the status
   bar says `· JS` (QA B-03).
@@ -106,6 +123,9 @@ models. In the browser it runs the WASM engine.
 | Parameter step | Shift+F7 | repeats another analysis for a list of values of `part.key` (e.g. `R1.r` = `100, 220, 470, 1k`). **Type a part that exists**: the default `RL.r` fails on most circuits (QA B-01) |
 | FFT | Shift+F8 | spectrum of a probe |
 
+The analysis keys run the analysis with the setup saved in the circuit; the first time (no setup yet) they open the
+setup, and **Run** there saves it. Every run shows its results the same way: from the Schematic view the window
+splits (the schematic is refitted when parts would be cut off); Split and Analysis stay as they are.
 **F6** opens Simulation setup with one tab per analysis, an explanation for each field, and **Run**. In the
 Analysis view: drag a box to zoom, use the wheel to zoom, Ctrl-drag to pan, and double-click to reset. The
 toolbar there toggles cursors and exports the data. In **Split** view (Ctrl+3), clicking a net or part on the
