@@ -2,7 +2,7 @@
 // Redraws only when something changed; while simulating it animates at display rate.
 import { effect, signal } from '@preact/signals';
 import type { BscDoc, BscPart, Diag, Pt } from '../engine/types';
-import { pkey, sheetPinAt } from '../engine/types';
+import { pkey, sheetPinAt, gndDomain } from '../engine/types';
 import { eng, TS } from '../engine/format';
 import { buildTopology, type Topology } from '../engine/topology';
 import * as C from '../state/circuit';
@@ -1067,6 +1067,8 @@ export class Editor {
       const at = this.snap(m[0], m[1]);
       const cat = CATALOG[t.type];
       const proto = { type: t.type, variant: t.variant, p: { ...(cat?.params || {}), ...(t.variant && cat?.variantParams?.[t.variant] || {}), ...(t.params || {}) }, ...(t.extra || {}) };
+      // a new isolated ground joins the domain placed last (docops add): the ghost names that domain, not the ISO1 default
+      if (t.type === 'gnd' && t.variant === 'iso' && !gndDomain(t.params)) proto.p.net = [...doc.parts].reverse().map(q => (q.type === 'gnd' ? gndDomain(q.p) : '')).find(Boolean) || 'ISO1';
       let pins: Pt[] = [];
       try { pins = placePartPins(proto, at, { r: t.rot, m: t.mirror }); } catch { /* unusable symbol: the click reports the reason */ }
       const part: BscPart = { id: '', ...proto, pins };
