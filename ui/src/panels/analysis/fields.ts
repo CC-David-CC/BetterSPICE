@@ -1,5 +1,6 @@
 // Simulation setup fields: each with a one-line plain-English explanation.
 import type { AnalysisKind, Params } from './types';
+import { eng } from '@/shell/format';
 
 export interface Field {
   key: string; label: string; unit?: string; def: string; help: string; options?: string[]; /** placeholder when empty */ ph?: string;
@@ -63,6 +64,11 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'from', label: 'Use data from', unit: 's', def: '100m', help: 'Skips start-up transients: only data after this time is analysed.' },
   ],
 };
+
+/** A setup number as the fields show it, in engineering notation the fields read back ("1M", "10", "100µ", "1.59155k"). */
+export function engText(x: number): string {
+  return eng(x, '', 6).replace(/[\u2060\u2009]/g, '');
+}
 
 export function defaults(kind: AnalysisKind): Params {
   return Object.fromEntries(FIELDS[kind].map(f => [f.key, f.def]));

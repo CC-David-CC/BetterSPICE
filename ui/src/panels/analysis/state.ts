@@ -4,7 +4,7 @@ import { runAnalysis, analysisDoc, addTracesFromAll, reprobe } from '@/shell/ada
 import { showToast, logActivity, viewMode, openDialog, closeDialog } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc, applyOps, sheetPath, topology } from '@/state/circuit';
 import type { BscProbe, Pt } from '@/engine/types';
-import { defaults, FIELDS, KIND_LABEL, kindInText } from './fields';
+import { defaults, FIELDS, KIND_LABEL, kindInText, engText } from './fields';
 import { parseEng, eng } from '@/shell/format';
 import { prettyNetText } from '@/editor/netname';
 import { pickOnSchematic } from '@/editor/signals';
@@ -42,7 +42,7 @@ function setupWords(kind: AnalysisKind, p: Params): string {
   const e = (s: string | undefined, u: string) => { const v = parseEng(s ?? ''); return isFinite(v) ? eng(v, u).replace(/⁠/g, '') : `${s} ${u}`; };
   if (kind === 'tran') return e(p.stop, 's');
   if (kind === 'ac') return `${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
-  if (kind === 'dc') return `${p.source} ${e(p.start, '')} to ${e(p.stop, '')}`;
+  if (kind === 'dc') { const u = root.peek().parts.find(x => x.id === (p.source ?? '').trim())?.type.startsWith('i') ? 'A' : 'V'; return `${p.source} ${e(p.start, u)} to ${e(p.stop, u)}`; }
   if (kind === 'step') return `${p.param} = ${p.values}`;
   if (kind === 'fft') return p.signal || 'first probe';
   return '';
@@ -103,7 +103,7 @@ function readSetups(sim: Record<string, any> | undefined, base: Record<AnalysisK
     const q = { ...p[kind] };
     for (const f of FIELDS[kind]) {
       const v = s[f.key];
-      const t = typeof v === 'number' && isFinite(v) ? String(v) : typeof v === 'boolean' ? (v ? 'yes' : 'no') : typeof v === 'string' ? v : undefined;
+      const t = typeof v === 'number' && isFinite(v) ? (f.unit ? engText(v) : String(v)) : typeof v === 'boolean' ? (v ? 'yes' : 'no') : typeof v === 'string' ? v : undefined;
       if (t !== undefined && (!f.options || f.options.includes(t))) q[f.key] = t;
     }
     p[kind] = q;
@@ -321,7 +321,7 @@ export function removeExtraTraces() {
 function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; method?: string; uic?: boolean | string }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }, kindToo = true) {
   const p = { ...analysisParams.peek() };
   const s = d.sim?.simulate, a = d.sim?.ac;
-  const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? String(v) : typeof v === 'string' && v ? v : undefined);
+  const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? engText(v) : typeof v === 'string' && v ? v : undefined);
   // method (trap | gear | be) and uic (start from initial conditions: a power-up from 0 V, no operating point) too
   const method = typeof s?.method === 'string' && ['trap', 'gear', 'be'].includes(s.method) ? s.method : undefined;
   const uic = s?.uic === true || s?.uic === 'yes' ? 'yes' : undefined;
@@ -340,6 +340,9 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   if (!a?.source && !parts.some(x => x.id === p.ac.source)) p.ac.source = src(['vsin', 'vfunc', 'vsquare', 'vdc', 'vpulse', 'isin', 'ifunc', 'idc', 'battery']) ?? '';
   p.dc = { ...defaults('dc') };
   if (!parts.some(x => x.id === p.dc.source)) p.dc.source = src(['vdc', 'idc', 'vsin', 'vfunc', 'vsquare', 'vpulse']) ?? '';
+  // the sweep covers 0 .. twice the source's own value in 500 steps (0 .. 12 V in 10 mV for a 300 mV source was far off)
+  const sp = parts.find(x => x.id === p.dc.source), sv = Number(sp?.type === 'idc' ? sp.p?.i : sp?.type === 'vdc' ? sp.p?.v : NaN);
+  if (isFinite(sv) && sv !== 0) { const stop = +(2 * sv).toPrecision(2); p.dc.stop = engText(stop); p.dc.step = engText(+(stop / 500).toPrecision(1)); }
   const probes: { label: string }[] = (d as any).probes ?? [];
   p.fft = { ...defaults('fft') };
   if (!probes.some(x => x.label === p.fft.signal)) p.fft.signal = probes[0]?.label ?? '';
