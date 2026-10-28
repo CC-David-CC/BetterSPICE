@@ -312,7 +312,7 @@ function PopScopes({ id }: { id: number }) {
         <div class="stabs"><button class="on" role="tab" aria-selected>{mine.length > 1 ? `Scopes ${mine.map(s => s + 1).join(', ')}` : mine.length ? `Scope ${mine[0] + 1}` : 'Scopes'}</button></div>
         <span class="legend" />
         <div class="r">
-          <button class="tb wide-tb" title="Add another scope to this window" aria-label="Add scope" onClick={() => { const k = addScope(); sendScope(k, id); activeScope.value = k; }}><Icon name="new" size={14} />Scope</button>
+          <button class="tb wide-tb" title="Add another scope to this window" aria-label="Add scope" onClick={() => { const k = addScope(); sendScope(k, id); activeScope.value = k; }}><Icon name="plus" size={14} />Scope</button>
           <button class="tb" title="Zoom in" aria-label="Zoom in" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
           <button class="tb" title="Zoom out" aria-label="Zoom out" onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
           <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>
@@ -355,7 +355,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
         <span class="legend" />
         {isWave && (
           <div class="r">
-            {tab === 'scope' && <button class="tb wide-tb" title="Add another scope below (traces can be dragged between scopes)" aria-label="Add scope" onClick={() => { activeScope.value = addScope(); }}><Icon name="new" size={14} />Scope</button>}
+            {tab === 'scope' && <button class="tb wide-tb" title="Add another scope below (traces can be dragged between scopes)" aria-label="Add scope" onClick={() => { activeScope.value = addScope(); }}><Icon name="plus" size={14} />Scope</button>}
             <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: 1 }; }}><Icon name="zin" /></button>
             <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!hasData} onClick={() => { scopeZoom.value = { n: scopeZoom.value.n + 1, dir: -1 }; }}><Icon name="zout" /></button>
             <button class={'tb' + (scopeCursors.value ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={scopeCursors.value} disabled={!hasData} onClick={() => { scopeCursors.value = !scopeCursors.value; }}><Icon name="cursor" /></button>

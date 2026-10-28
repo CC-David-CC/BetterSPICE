@@ -3,6 +3,7 @@ const ICONS: Record<string, string> = {
   popout: 'M11 3 L17 3 L17 9 M17 3 L9 11 M14 12 L14 17 L3 17 L3 6 L8 6',
   dockin: 'M3 3 L17 3 L17 17 L3 17 Z M14 6 L7 13 M7 8 L7 13 L12 13',
   new: 'M5 2 L12 2 L16 6 L16 18 L5 18 Z M12 2 L12 6 L16 6',
+  plus: 'M10 4 L10 16 M4 10 L16 10',
   open: 'M2 6 L8 6 L10 8 L18 8 L18 17 L2 17 Z',
   save: 'M3 3 L14 3 L17 6 L17 17 L3 17 Z M6 3 L6 8 L13 8 L13 3 M6 17 L6 12 L14 12 L14 17',
   import: 'M10 2 L10 12 M6 8 L10 12 L14 8 M3 14 L3 18 L17 18 L17 14',
