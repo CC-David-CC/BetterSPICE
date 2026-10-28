@@ -213,6 +213,16 @@ export class Editor {
       this.openPinTimer = setTimeout(() => this.markDirty(), 1600);
     }));
     this.disposers.push(() => clearTimeout(this.openPinTimer));
+    // another document (open, tab switch) or sheet ends a wire or drag in progress: a wire started in one tab was
+    // finished in the next one, from the first tab's coordinates
+    let shown = C.sheetPath.peek().map(r => r.id).join('/');
+    this.disposers.push(C.onChange(e => {
+      const p = e.path.map(r => r.id).join('/');
+      if (e.kind !== 'load' && p === shown) return;
+      shown = p;
+      this.wireStart = null; this.wireVia = null; this.drag = null; this.preview = null; this.pendingPreview = null;
+      this.markDirty();
+    }));
     this.disposers.push(effect(() => { if (C.crossProbe.value) this.canvas.title = 'Click a net or part to add its trace'; else this.canvas.removeAttribute('title'); }));
     this.crumbs = document.createElement('div');
     this.crumbs.className = 'bs-crumbs';
