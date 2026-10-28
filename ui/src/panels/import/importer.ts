@@ -36,6 +36,18 @@ export function noSourceHint(d: any) {
   showToast('No supply in the imported circuit: add a DC source (see Diagnostics)');
 }
 
+/** Open an importer result in a new tab with its report (File > Import and files dropped on the window alike). */
+export function finishImport(file: string, r: any, how = '') {
+  const d = r?.doc ?? r?.bsc ?? r;
+  // no path: the circuit is not on disk yet (Save asks where; the tab is named after the document)
+  if (!openDoc(d, undefined, { newTab: true })) throw new Error('the converted circuit did not open; see Diagnostics');
+  importReport.value = { file, report: r?.report ?? {} };
+  reports.set(C.activeDoc.peek(), importReport.value);
+  noSourceHint(d);
+  logActivity('user', `Imported ${file}${how}`);
+  openDialog('import');
+}
+
 export async function runImport() {
   const key = Object.keys(mod)[0];
   if (!key) { showToast('Import is not in this build yet (KiCad / EasyEDA Pro importer, @/import).'); return; }
@@ -54,14 +66,7 @@ export async function runImport() {
     if (typeof m.importFile !== 'function') throw new Error('@/import has no importFile export');
     const r = await m.importFile(f);
     if (busy !== undefined) dismissToast(busy);
-    const d = r?.doc ?? r?.bsc ?? r;
-    // no path: the circuit is not on disk yet (Save asks where; the tab is named after the document)
-    if (!openDoc(d, undefined, { newTab: true })) throw new Error('the converted circuit did not open; see Diagnostics');
-    importReport.value = { file: f.name, report: r?.report ?? {} };
-    reports.set(C.activeDoc.peek(), importReport.value);
-    noSourceHint(d);
-    logActivity('user', `Imported ${f.name}`);
-    openDialog('import');
+    finishImport(f.name, r);
   } catch (e) {
     if (busy !== undefined) dismissToast(busy);
     showToast(`Import of ${f.name} failed: ${e instanceof Error ? e.message : String(e)}`);

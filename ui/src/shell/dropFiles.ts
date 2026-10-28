@@ -3,7 +3,7 @@
 // (tauri.conf.json dragDropEnabled: false) so library drags onto the canvas keep working; a dropped file therefore
 // arrives without its path and opens as an unsaved copy.
 import { openDoc } from './adapters';
-import { logActivity, openDialog, showToast } from '@/state/ui';
+import { logActivity, showToast } from '@/state/ui';
 
 const IMPORTS = /\.(kicad_sch|kicad_pro|zip|epro2?|eprj)$/i;
 
@@ -24,13 +24,11 @@ export async function openDroppedFiles(files: File[]) {
         showToast(`Added ${it.name} to My parts`, 2400, { kind: 'ok' });
       } else if (IMPORTS.test(f.name)) {
         const { importFile } = await import('@/import/index');
-        const { importReport, noSourceHint } = await import('@/panels/import/importer');
-        const r = await importFile(f);
-        if (!openDoc(r.doc, undefined, { newTab: true })) throw new Error('the converted circuit did not open; see Diagnostics');
-        importReport.value = { file: f.name, report: (r.report ?? {}) as Record<string, unknown> };
-        noSourceHint(r.doc);
-        logActivity('user', `Imported ${f.name} (dropped)`);
-        openDialog('import');
+        // the same flow as File > Import: one import at a time, the report kept for File > Import report…
+        const { finishImport, importing } = await import('@/panels/import/importer');
+        if (importing.peek()) { showToast(`Still importing ${importing.peek()}…`); continue; }
+        importing.value = f.name;
+        try { finishImport(f.name, await importFile(f), ' (dropped)'); } finally { importing.value = null; }
       } else {
         showToast(`${f.name}: BetterSPICE opens .bsc circuits, .bspart / .bssym parts and KiCad / EasyEDA Pro files.`, 5000, { kind: 'warn' });
       }
