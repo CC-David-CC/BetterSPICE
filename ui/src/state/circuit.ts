@@ -349,9 +349,10 @@ export function reloadDoc(json: string | object, author: Author = 'file'): strin
   return changed;
 }
 
-/** The document as pretty .bsc JSON. */
-export function serialize(d: BscDoc = root.peek()): string {
-  if (d.sheets && d.sheets.some(sheetFileBacked)) d = { ...d, sheets: d.sheets.map(sh => (sheetFileBacked(sh) ? (({ doc: _drop, ...rest }) => rest)(sh) as typeof sh : sh)) };
+/** The document as pretty .bsc JSON. Sheets kept in their own .bsc file are left as references unless `embedSheets`
+ *  (the autosave copy keeps them: edits inside such a sheet were lost on crash recovery). */
+export function serialize(d: BscDoc = root.peek(), embedSheets = false): string {
+  if (!embedSheets && d.sheets && d.sheets.some(sheetFileBacked)) d = { ...d, sheets: d.sheets.map(sh => (sheetFileBacked(sh) ? (({ doc: _drop, ...rest }) => rest)(sh) as typeof sh : sh)) };
   // compact arrays of numbers on one line for readable diffs
   const s = JSON.stringify(d, null, 2);
   return s.replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2]')
@@ -709,14 +710,25 @@ function restoreTab(id: number) {
 }
 
 /** Every open document with unsaved edits (active tab and background tabs), serialised: what autosave keeps. */
-export function dirtyDocs(): { title: string; path: string | null; text: string }[] {
-  const out: { title: string; path: string | null; text: string }[] = [];
+export function dirtyDocs(): { title: string; path: string | null; text: string; sheetFiles?: string[] }[] {
+  const out: { title: string; path: string | null; text: string; sheetFiles?: string[] }[] = [];
+  // file-backed sheets travel embedded, with their file names so a recovered copy saves them back to their files
+  const entry = (title: string, path: string | null, r: BscDoc) => {
+    const sheetFiles = sheetFilesToSave(r).map(f => f.file);
+    out.push({ title, path, text: serialize(r, true), ...(sheetFiles.length ? { sheetFiles } : {}) });
+  };
   for (const t of docs.peek()) {
-    if (t.id === activeDoc.peek()) { if (dirty.peek()) out.push({ title: t.title, path: filePath.peek(), text: serialize(root.peek()) }); continue; }
+    if (t.id === activeDoc.peek()) { if (dirty.peek()) entry(t.title, filePath.peek(), root.peek()); continue; }
     const st = tabStates.get(t.id);
-    if (st?.dirty) out.push({ title: t.title, path: st.file, text: serialize(st.root) });
+    if (st?.dirty) entry(t.title, st.file, st.root);
   }
   return out;
+}
+/** A recovered autosave copy of the active document: its sheets named in `files` are file-backed again (Save writes them). */
+export function adoptSheetFiles(files: string[]) {
+  const want = new Set(files);
+  const walk = (d: BscDoc) => { for (const sh of d.sheets || []) { if (sh.doc && typeof sh.doc === 'object') { if (sh.file && want.has(sh.file)) loadedSheetFiles.set(sh.file, sh.doc as BscDoc); walk(sh.doc as BscDoc); } } };
+  walk(root.peek());
 }
 
 /** Open a document in a new tab (examples, imports). Returns the tab id, or null when the document is invalid. */

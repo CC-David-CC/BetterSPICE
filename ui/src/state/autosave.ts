@@ -9,7 +9,7 @@ import { showToast } from './ui';
 export const AUTOSAVE_KEY = 'bspice.autosave.v1';
 /** Copies that did not reopen at the last start (kept for the user or support, never overwritten by autosave). */
 export const AUTOSAVE_FAILED_KEY = 'bspice.autosave.failed';
-interface Saved { time: number; docs: { title: string; path: string | null; text: string }[] }
+interface Saved { time: number; docs: { title: string; path: string | null; text: string; sheetFiles?: string[] }[] }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let warned = false;
@@ -47,7 +47,8 @@ export function recoverAutosave(): number {
     const id = C.openTab(d.text, d.path ?? null, 'file');
     // a copy that does not open is kept aside (the next autosave would overwrite it), never dropped silently
     if (id === null) { failed.push(d); continue; }
-    // the recovered copy is not on disk yet
+    // the recovered copy is not on disk yet; its file-backed sheets came embedded and are saved to their files again
+    if (Array.isArray(d.sheetFiles)) C.adoptSheetFiles(d.sheetFiles.filter((f: unknown) => typeof f === 'string'));
     C.markUnsaved();
     n++;
   }
