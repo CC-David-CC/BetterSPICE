@@ -264,6 +264,11 @@ export function auditSymbol(raw: any, packagePins?: string[]): SymAudit {
       default: errors.push(`${at}.kind: ${JSON.stringify(g.kind)} is not a graphic kind; use line, polyline, rect, circle, arc or text`);
     }
     if (g.width !== undefined && !(isNum(g.width) && g.width > 0 && g.width <= 4)) errors.push(`${at}.width: stroke width ${JSON.stringify(g.width)} px is outside 0 to 4`);
+    if (g.kind === 'text') {
+      if (g.size !== undefined && !(isNum(g.size) && g.size > 0 && g.size <= 4)) errors.push(`${at}.size: text size ${JSON.stringify(g.size)} is not a number of grid units from 0 to 4`);
+      if (g.weight !== undefined && !(isNum(g.weight) && g.weight >= 100 && g.weight <= 900)) errors.push(`${at}.weight: font weight ${JSON.stringify(g.weight)} is not a number from 100 to 900`);
+      if (g.align !== undefined && !['left', 'center', 'right'].includes(g.align)) errors.push(`${at}.align: ${JSON.stringify(g.align)} is not left, center or right`);
+    }
   });
   if (sym.labels?.ref && !isPair(sym.labels.ref.at)) errors.push(`labels.ref.at: expected [x, y], got ${JSON.stringify(sym.labels.ref.at)}`);
   if (sym.variants !== undefined && (typeof sym.variants !== 'object' || Array.isArray(sym.variants))) errors.push('variants: expected an object of variant id → overrides');
@@ -314,7 +319,7 @@ function strokeG(pen: Pen, g: SymGraphic, style: Style) {
     case 'circle': { const c = P(g.at); pen.circle(c[0], c[1], g.r * G); break; }
     case 'arc': { const c = P(g.at); pen.A(c[0], c[1], g.r * G, (g.start * Math.PI) / 180, (g.end * Math.PI) / 180); break; }
     case 'text': {
-      pen.text(g.text, g.at[0] * G, g.at[1] * G, { size: (g.size ?? 0.5) * G, weight: g.weight ?? 500, align: g.align || 'center', style: g.style || 'label' });
+      pen.text(g.text, g.at[0] * G, g.at[1] * G, { size: (Number(g.size) || 0.5) * G, weight: Math.min(900, Math.max(100, Number(g.weight) || 500)), align: g.align === 'left' || g.align === 'right' ? g.align : 'center', style: g.style === 'value' ? 'value' : 'label' });
       return;
     }
   }

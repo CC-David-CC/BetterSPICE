@@ -109,7 +109,10 @@ export class CanvasPen implements Pen {
 
 /* ------------------------------------------------------------ svg */
 const f = (v: number) => (Math.round(v * 100) / 100).toString();
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// symbol files are user data: text and quotes escaped, every attribute value a formatted number (a crafted
+// `weight: "500\"/><image onerror=…"` in a .bssym used to break out of the attribute and run script)
+const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : d);
 
 export class SvgPen implements Pen {
   out: string[] = [];
@@ -142,7 +145,7 @@ export class SvgPen implements Pen {
   stroke(style: Style, width = 2.5, dash?: number[]) {
     if (!this.d) return;
     if (typeof style === 'object' && 'glow' in style) return;
-    this.out.push(`<path d="${this.d}" stroke-width="${f(width * this.widthScale)}"${dash ? ` stroke-dasharray="${dash.join(' ')}"` : ''}/>`);
+    this.out.push(`<path d="${this.d}" stroke-width="${f(width * this.widthScale)}"${dash ? ` stroke-dasharray="${dash.map(x => f(num(x, 0))).join(' ')}"` : ''}/>`);
   }
   fill(style: Style) {
     if (!this.d) return;
@@ -152,6 +155,6 @@ export class SvgPen implements Pen {
   upright(_cx: number, _cy: number, fn: () => void) { fn(); }
   text(s: string, x: number, y: number, o: TextOpts = {}) {
     const anchor = o.align === 'left' ? 'start' : o.align === 'right' ? 'end' : 'middle';
-    this.out.push(`<text x="${f(x)}" y="${f(y)}" text-anchor="${anchor}" dominant-baseline="central" font-family="Barlow, sans-serif" font-weight="${o.weight || 500}" font-size="${o.size || 10}" fill="currentColor" stroke="none">${esc(s)}</text>`);
+    this.out.push(`<text x="${f(x)}" y="${f(y)}" text-anchor="${anchor}" dominant-baseline="central" font-family="Barlow, sans-serif" font-weight="${f(num(o.weight, 500))}" font-size="${f(num(o.size, 10) || 10)}" fill="currentColor" stroke="none">${esc(s)}</text>`);
   }
 }
