@@ -74,8 +74,10 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+E` | Rotate / mirror the part being placed | editor · placing |  |
 | `Ctrl+R` | Rotate / mirror the part being placed | editor · placing |  |
 | `Same part key` | Rotate the part being placed (another part key switches to that part) | editor · placing |  |
+| `Tab` | Next ground domain: main, ISO1, …, a new one | editor · placing a ground |  |
 | `Shift+click` | Probe against GND (on an isolated side the probe reads against its own ground) | editor · probe tool |  |
 | `Arrow keys` | Nudge selection 1 grid (Shift: 5) | editor · selection |  |
+| `Alt+click` | Add the net or part current as a trace to the plot | editor · Split view |  |
 | `?` | Keyboard shortcuts | shell | Help |
 | `[` | Current dots slower | shell | View |
 | `]` | Current dots faster | shell | View |
