@@ -127,6 +127,8 @@ pub fn run() {
             report::report,
             report::verification_status,
             commands::list_examples,
+            commands::manual_path,
+            commands::open_manual,
             commands::user_parts_dir,
             commands::list_dir,
             commands::remove_file,

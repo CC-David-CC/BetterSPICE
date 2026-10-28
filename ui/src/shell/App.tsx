@@ -41,6 +41,7 @@ import { loadExamples } from '@/panels/examples/data';
 import { installTestHooks, loadStressDoc } from './testHooks';
 import { registerTaxonomyHotkeys } from '@/panels/library/taxkeys';
 import { openDoc } from './adapters';
+import { registerManual } from './manual';
 
 registerCoreCommands();
 // theme attributes change synchronously, before any canvas redraws
@@ -49,6 +50,7 @@ effect(() => { document.documentElement.dataset.ground = theme.value; document.d
 effect(() => { document.title = `${docTitle.value}${docSaved.value ? '' : ' •'} — BetterSPICE`; });
 installTestHooks();
 registerTaxonomyHotkeys();
+registerManual().catch(e => console.warn('Help > User manual not offered', e));
 loadStressDoc().catch(e => console.error('stress doc failed', e));
 
 function Side() {

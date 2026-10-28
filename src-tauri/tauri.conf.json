@@ -91,7 +91,8 @@
     },
     "resources": {
       "../examples/": "examples/",
-      "../parts/library/": "parts/library/"
+      "../parts/library/": "parts/library/",
+      "../docs/manual/BetterSPICE-User-Manual.pdf": "docs/manual/BetterSPICE-User-Manual.pdf"
     }
   }
 }

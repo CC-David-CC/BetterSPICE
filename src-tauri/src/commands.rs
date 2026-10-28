@@ -287,6 +287,41 @@ pub async fn validate(json: String) -> Result<Value, String> {
     Ok(serde_json::to_value(d).unwrap_or(Value::Null))
 }
 
+/// The user manual PDF: `docs/manual/BetterSPICE-User-Manual.pdf` next to the executable (the installer's resources) or in
+/// any folder above it (the repository), then above the working directory. Found the way the examples are.
+pub fn find_manual() -> Option<std::path::PathBuf> {
+    let rel = std::path::Path::new("docs").join("manual").join("BetterSPICE-User-Manual.pdf");
+    let mut starts = vec![];
+    if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
+        starts.push(d);
+    }
+    if let Ok(c) = std::env::current_dir() {
+        starts.push(c);
+    }
+    starts.iter().flat_map(|s| s.ancestors().map(|a| a.join(&rel))).find(|p| p.is_file())
+}
+
+/// `manual_path() -> path | null`: where the user manual is (Help > User manual is offered only when it is there).
+#[tauri::command]
+pub async fn manual_path() -> Option<String> {
+    find_manual().map(|p| plain_path(&p))
+}
+
+/// `open_manual()`: opens the user manual PDF in the system's PDF viewer. Only that file: the window cannot ask to open
+/// anything else through it.
+#[tauri::command]
+pub async fn open_manual() -> Result<String, String> {
+    let p = find_manual().ok_or("The user manual (docs/manual/BetterSPICE-User-Manual.pdf) is not installed next to BetterSPICE.")?;
+    #[cfg(windows)]
+    let mut cmd = std::process::Command::new("explorer");
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(&p).spawn().map_err(|e| format!("Cannot open {}: {e}. Open the PDF from that folder yourself.", p.display()))?;
+    Ok(plain_path(&p))
+}
+
 /// Example circuits from `../examples` (or `$BSPICE_EXAMPLES`).
 #[tauri::command]
 pub async fn list_examples() -> Result<Vec<bs_cli::examples::ExampleInfo>, String> {
