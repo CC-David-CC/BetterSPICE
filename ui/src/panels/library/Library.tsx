@@ -204,7 +204,7 @@ function RecentFamily() {
       </button>
       {open && <div class="sub">{list.map((it, i) => (
         <button key={i} class="mrow vres" title={`Place ${itemLabel(it)}`} onClick={() => { void placeItem(it).then(ok => { if (!ok) showToast(`${itemLabel(it)} is no longer in the catalog`); }); }} {...dragFrom(it)}>
-          {it.k === 'part' ? <PartSym type={it.type} variant={it.variant} fallback="ic" w={34} h={24} /> : <span class="exi">IC</span>}<b>{itemLabel(it)}</b><span class="d">{it.k === 'part' ? 'Part' : 'Model'}</span>
+          {it.k === 'part' ? <PartSym type={it.type} variant={it.variant} fallback="ic" w={40} h={28} /> : <span class="exi">IC</span>}<b>{itemLabel(it)}</b><span class="d">{it.k === 'part' ? 'Part' : 'Model'}</span>
         </button>
       ))}</div>}
     </div>
@@ -254,6 +254,10 @@ const results = computed<Row[]>(() => {
       if (seen.has(k)) continue;
       if (`${info.label} ${s.label} ${f.label} ${p.type}`.toLowerCase().includes(ql)) { seen.add(k); vs.push({ k: 'v', p, label: info.label, cat: s.label, sym: info.sym }); }
     }
+    // the part's own name first: exact, then starting with the query, then a word of it, then anywhere; a match in the group
+    // name only ("isolated" in "Resistor arrays · 4 isolated") comes last
+    const rankV = (r: Row) => { if (r.k !== 'v') return 9; const l = r.label.toLowerCase(); return l === ql ? 0 : l.startsWith(ql) ? 1 : l.split(/[^a-z0-9µ]+/).some(w => w.startsWith(ql)) ? 2 : l.includes(ql) ? 3 : 4; };
+    vs.sort((a, b) => rankV(a) - rankV(b));
     const us = userParts.value.filter(u => `${u.name} ${u.description ?? ''} ${u.file} ${u.type ?? ''}`.toLowerCase().includes(ql));
     // the same names as the My parts family: the user's own parts, then the shared part library
     for (const [src, title] of [['user', 'My parts'], ['library', 'Part library']] as const) {
@@ -285,7 +289,8 @@ const results = computed<Row[]>(() => {
       if (open.has(k)) for (const m of g.slice(1)) rows.push({ k: 'm', m });
     }
   }
-  if (q && !ms.length && !ld) rows.push(emptyState(q, chips.value));
+  // no model, but a part, symbol or example matched: one quiet line, not the "nothing close either" block
+  if (q && !ms.length && !ld) rows.push(rows.some(pickable) ? { k: 'h', text: `No model matches “${q}”` } : emptyState(q, chips.value));
   return rows;
 });
 
@@ -321,9 +326,9 @@ function Results() {
         if (r.k === 'h') return <div class="rh">{r.text}</div>;
         if (r.k === 'm') return <ModelRow m={r.m} hl={!!on} more={r.more} />;
         if (r.k === 'z') return <EmptyModels r={r} />;
-        if (r.k === 'q') return <button class={'mrow vres' + on} title={`Place ${itemLabel(r.it)}`} onClick={() => activate(r)} {...dragFrom(r.it)}>{r.it.k === 'part' && <PartSym type={r.it.type} fallback="res" w={34} h={24} />}<b>{itemLabel(r.it)}</b><span class="d">Enter or click to place</span></button>;
-        if (r.k === 'u') return <button class={'mrow vres' + on} title={r.u.error ?? `Place ${r.u.name}`} onClick={() => placeLibraryItem(r.u)}><span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: userPartSvg(r.u.id, { width: 34, height: 24 }) }} /><b>{r.u.name}</b><span class="d">{r.u.source === 'user' ? 'My parts' : 'Part library'}{r.u.description ? ' · ' + r.u.description : ''}</span></button>;
-        if (r.k === 'v') return <button class={'mrow vres' + on} onClick={() => placePart(r.p)} {...(TOOL_ITEMS[r.p.type] ? {} : dragFrom(partItem(r.p)))}><PartSym type={r.p.type} variant={r.p.variant} fallback={r.sym} w={34} h={24} /><b>{r.label}</b><span class="d">{r.cat}</span></button>;
+        if (r.k === 'q') return <button class={'mrow vres' + on} title={`Place ${itemLabel(r.it)}`} onClick={() => activate(r)} {...dragFrom(r.it)}>{r.it.k === 'part' && <PartSym type={r.it.type} fallback="res" w={40} h={28} />}<b>{itemLabel(r.it)}</b><span class="d">Enter or click to place</span></button>;
+        if (r.k === 'u') return <button class={'mrow vres' + on} title={r.u.error ?? `Place ${r.u.name}`} onClick={() => placeLibraryItem(r.u)}><span class="usym" aria-hidden="true" dangerouslySetInnerHTML={{ __html: userPartSvg(r.u.id, { width: 40, height: 28 }) }} /><b>{r.u.name}</b><span class="d">{r.u.source === 'user' ? 'My parts' : 'Part library'}{r.u.description ? ' · ' + r.u.description : ''}</span></button>;
+        if (r.k === 'v') return <button class={'mrow vres' + on} onClick={() => placePart(r.p)} {...(TOOL_ITEMS[r.p.type] ? {} : dragFrom(partItem(r.p)))}><PartSym type={r.p.type} variant={r.p.variant} fallback={r.sym} w={40} h={28} /><b>{r.label}</b><span class="d">{r.cat}</span></button>;
         return <button class={'mrow vres' + on} onClick={() => openExample(r.e, false)}><span class="exi">EX</span><b>{r.e.name}</b><span class="d">{r.e.category}</span></button>;
       }} />
     </div>

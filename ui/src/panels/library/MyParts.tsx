@@ -23,7 +23,7 @@ export function placeLibraryItem(it: UserPart) {
 }
 
 function ItemRow({ it }: { it: UserPart }) {
-  const svg = useMemo(() => userPartSvg(it.id, { width: 34, height: 24 }), [it]);
+  const svg = useMemo(() => userPartSvg(it.id, { width: 40, height: 28 }), [it]);
   const isArmed = armed.value === it.id;
   const sub = it.error ? it.error : [it.kind === 'symbol' ? 'Symbol' : (it.type ?? 'part') + (it.variant ? ' · ' + it.variant : ''), it.description].filter(Boolean).join(' · ');
   return (

@@ -56,7 +56,8 @@
 .tree-v .vrow { padding: 0 14px; }
 .tree-v .vrow .mrow { min-height: 44px; padding: 5px 0; }
 .tree-v .rh { height: 44px; display: flex; align-items: flex-end; padding-bottom: 6px; font-size: 9.5px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-.mrow.vres { grid-template-columns: 38px minmax(0, 1fr); }
+.mrow.vres { grid-template-columns: 44px minmax(0, 1fr); }
+.mrow.vres > .psym { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
 .mrow.vres svg, .mrow.vres .exi { grid-column: 1; grid-row: 1 / span 2; color: var(--text); }
 .mrow.vres b, .mrow.vres .d { grid-column: 2; }
 .myparts .uhead { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0 8px; }
@@ -66,7 +67,7 @@
 .urow.bad .d { color: var(--danger); }
 .urow.lib .uact { display: none; }
 .urow.lib:hover .uact, .urow.lib:focus-within .uact { display: flex; }
-.usym { grid-column: 1; grid-row: 1 / span 2; display: inline-flex; width: 34px; height: 24px; color: var(--text); }
+.usym { grid-column: 1; grid-row: 1 / span 2; display: inline-flex; width: 40px; height: 28px; color: var(--text); }
 .usym svg { width: 100%; height: 100%; }
 .btn2.danger { color: var(--danger); border-color: var(--danger); }
 .exi { font-size: 10px; font-weight: 700; color: var(--accent-text) !important; border: 1px solid var(--rule); border-radius: var(--radius-surface); padding: 2px 4px; justify-self: start; }
