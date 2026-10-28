@@ -1,8 +1,11 @@
 // Document tabs above the canvas (state in @/state/circuit). Always shown, so the open circuit and its saved state are
 // visible; × or a middle click closes a tab, a tab with unsaved changes asks Save / Don't save / Cancel in place.
 import { signal } from '@preact/signals';
+import { useLayoutEffect } from 'preact/hooks';
 import { tabs, activeTab, switchTab, closeTab } from './adapters';
 import { saveFile } from '@/editor/file';
+import { applyOps, root, type DocTab } from '@/state/circuit';
+import { ScrollTabs } from './ScrollTabs';
 
 /** Tab whose close was asked while it had unsaved changes: it shows Save / Don't save / Cancel. */
 const asking = signal<number | null>(null);
@@ -28,28 +31,62 @@ export function cycleTab(dir: 1 | -1) {
   switchTab(list[(i + dir + list.length) % list.length].id);
 }
 
+/** The tab's name: the file name once saved, else (and for an opened example) the circuit's own name. */
+const tabName = (t: DocTab) => (t.path && !t.example ? t.title : t.name);
+const tabState = (t: DocTab) => (t.example ? ' · example' : t.path ? '' : ' · not saved');
+/** The tab list (▾) is open; the tab being renamed (double-click on a circuit that has no file yet). */
+const listOpen = signal(false);
+const renaming = signal<number | null>(null);
+
+/** Rename the active circuit (doc.name, one undo step). */
+function rename(text: string) {
+  const name = text.trim();
+  renaming.value = null;
+  if (name && name !== root.peek().name) applyOps({ op: 'doc', key: 'name', value: name }, 'user', { summary: `Renamed the circuit to ${name}` });
+}
+
 export function DocTabs() {
+  // the tab list closes on a click elsewhere or Esc
+  useLayoutEffect(() => {
+    if (!listOpen.value) return;
+    const off = (e: Event) => { if (!(e.target as HTMLElement).closest?.('.dt-menu, .dt-list')) listOpen.value = false; };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); listOpen.value = false; } };
+    window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true);
+    return () => { window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); };
+  }, [listOpen.value]);
+  const list = tabs.value;
   return (
-    <div class="doctabs" role="tablist" aria-label="Open circuits">
-      {tabs.value.map(t => {
-        const on = t.id === activeTab.value;
-        // a circuit that was never saved has no file name yet: "untitled · not saved"
-        const name = t.path ? t.title : t.title.replace(/\.bsc$/i, '');
-        return (
-          <div key={t.id} class={'doctab' + (on ? ' on' : '')} role="tab" aria-selected={on}
-            onMouseDown={e => { if (e.button === 1) e.preventDefault(); }}
-            onMouseUp={e => { if (e.button === 1) { e.preventDefault(); requestCloseTab(t.id); } }}>
-            <button class="dt-l" onClick={() => switchTab(t.id)} title={t.path ?? `${name} · not saved yet`}>{name}{t.path ? '' : ' · not saved'}{t.dirty ? ' •' : ''}</button>
-            {asking.value === t.id
-              ? <span class="dt-ask" role="group" aria-label={`${name} has unsaved changes`}>
-                <button class="dt-x dt-confirm dt-save" onClick={() => saveAndClose(t.id)}>Save</button>
-                <button class="dt-x dt-confirm" title="Close and lose the unsaved changes" onClick={() => { asking.value = null; closeTab(t.id, true); }}>Don't save</button>
-                <button class="dt-x dt-confirm dt-cancel" onClick={() => { asking.value = null; }}>Cancel</button>
-              </span>
-              : <button class="dt-x" aria-label={`Close ${name}`} title="Close (Ctrl+W, middle click)" onClick={() => requestCloseTab(t.id)}>×</button>}
-          </div>
-        );
-      })}
+    <div class="doctabs">
+      {/* many tabs scroll, with ‹ › arrows; the active tab is scrolled into view */}
+      <ScrollTabs label="Open circuits" cls="doctabs-strip">
+        {list.map(t => {
+          const on = t.id === activeTab.value, name = tabName(t);
+          const canRename = on && (!t.path || !!t.example);
+          return (
+            <div key={t.id} class={'doctab' + (on ? ' on' : '')} role="tab" aria-selected={on}
+              onMouseDown={e => { if (e.button === 1) e.preventDefault(); }}
+              onMouseUp={e => { if (e.button === 1) { e.preventDefault(); requestCloseTab(t.id); } }}>
+              {renaming.value === t.id && on
+                ? <input class="input dt-ren" aria-label="Circuit name" value={t.name} ref={el => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
+                  onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') rename((e.currentTarget as HTMLInputElement).value); if (e.key === 'Escape') renaming.value = null; }}
+                  onBlur={e => { if (renaming.value === t.id) rename((e.currentTarget as HTMLInputElement).value); }} />
+                : <button class="dt-l" onClick={() => switchTab(t.id)} onDblClick={() => { if (canRename) renaming.value = t.id; }}
+                  title={t.example ? `${name} · an example: Save as keeps a copy` : t.path ? t.path : `${name} · not saved yet${canRename ? ' · double-click to rename' : ''}`}>{name}{tabState(t)}{t.dirty ? ' •' : ''}</button>}
+              {asking.value === t.id
+                ? <span class="dt-ask" role="group" aria-label={`${name} has unsaved changes`}>
+                  <button class="dt-x dt-confirm dt-save" onClick={() => saveAndClose(t.id)}>Save</button>
+                  <button class="dt-x dt-confirm" title="Close and lose the unsaved changes" onClick={() => { asking.value = null; closeTab(t.id, true); }}>Don't save</button>
+                  <button class="dt-x dt-confirm dt-cancel" onClick={() => { asking.value = null; }}>Cancel</button>
+                </span>
+                : <button class="dt-x" aria-label={`Close ${name}`} title="Close (Ctrl+W, middle click)" onClick={() => requestCloseTab(t.id)}>×</button>}
+            </div>
+          );
+        })}
+      </ScrollTabs>
+      {list.length > 1 && <button class="dt-list" aria-label="All open circuits" title="All open circuits" aria-haspopup="menu" aria-expanded={listOpen.value} onClick={() => { listOpen.value = !listOpen.value; }}>▾</button>}
+      {listOpen.value && <div class="dt-menu" role="menu" aria-label="Open circuits">
+        {list.map(t => <button key={t.id} role="menuitem" class={t.id === activeTab.value ? 'on' : ''} onClick={() => { listOpen.value = false; switchTab(t.id); }}>{tabName(t)}{tabState(t)}{t.dirty ? ' •' : ''}</button>)}
+      </div>}
     </div>
   );
 }

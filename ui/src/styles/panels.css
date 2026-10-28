@@ -78,7 +78,18 @@
 .app.m-analysis .center-an { grid-row: 3 / 5; }
 .split-an { grid-area: scope; border-top: 1px solid var(--rule); min-height: 0; min-width: 0; display: flex; }
 .split-an .analysis { flex: 1; }
-.doctabs { display: flex; border-bottom: 1px solid var(--rule); background: var(--ground); overflow-x: auto; flex: none; }
+.doctabs { display: flex; align-items: center; position: relative; border-bottom: 1px solid var(--rule); background: var(--ground); flex: none; min-width: 0; }
+.doctabs > .stabs-wrap { flex: 1 1 auto; }
+.doctabs-strip { display: flex; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.doctabs-strip::-webkit-scrollbar { display: none; }
+.dt-list { flex: none; width: 30px; height: 30px; border: 0; border-left: 1px solid var(--rule); background: none; color: var(--muted); }
+.dt-list:hover, .dt-list[aria-expanded="true"] { color: var(--text); }
+.dt-menu { position: absolute; right: 4px; top: 31px; z-index: 20; min-width: 220px; max-height: 60vh; overflow-y: auto; padding: 4px 0;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); }
+.dt-menu button { display: block; width: 100%; border: 0; background: none; color: var(--muted); padding: 6px 12px; text-align: left; font: 500 13px var(--font-sans); white-space: nowrap; }
+.dt-menu button:hover, .dt-menu button:focus-visible { background: var(--raised); color: var(--text); outline: none; }
+.dt-menu button.on { color: var(--text); font-weight: 600; }
+.dt-ren { width: 180px; height: 24px; margin: 0 2px 0 8px; }
 .doctab { display: flex; align-items: center; border-right: 1px solid var(--rule); flex: none; }
 .doctab.on { background: var(--surface); box-shadow: inset 0 -2px 0 var(--accent); }
 .dt-l { border: 0; background: none; color: var(--muted); height: 30px; padding: 0 6px 0 12px; font-weight: 500; white-space: nowrap; }

@@ -4,7 +4,8 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
-export function ScrollTabs({ children, label }: { children: ComponentChildren; label?: string }) {
+/** `cls`: class of the scrolling strip (default `stabs`, the dock's tab style; the document tabs use their own). */
+export function ScrollTabs({ children, label, cls = 'stabs' }: { children: ComponentChildren; label?: string; cls?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ left: false, right: false });
   const shown = useRef<string | null>(null);
@@ -17,7 +18,8 @@ export function ScrollTabs({ children, label }: { children: ComponentChildren; l
     update();
     // only when the selection changes: a re-render must not undo the user's scrolling
     const sel = [...el.querySelectorAll<HTMLElement>('[aria-selected="true"]')].pop() ?? null;
-    if (sel && sel.textContent !== shown.current) { shown.current = sel.textContent; sel.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    // on the next frame: the arrows that appear with the overflow narrow the strip (the new tab's × was left cut off)
+    if (sel && sel.textContent !== shown.current) { shown.current = sel.textContent; requestAnimationFrame(() => sel.scrollIntoView({ block: 'nearest', inline: 'nearest' })); }
     el.addEventListener('scroll', update, { passive: true });
     const ro = new ResizeObserver(update);
     ro.observe(el);
@@ -27,7 +29,7 @@ export function ScrollTabs({ children, label }: { children: ComponentChildren; l
   return (
     <div class="stabs-wrap">
       {edge.left && <button class="stabs-arrow" aria-label="Earlier tabs" title="Earlier tabs" onClick={() => step(-1)}>‹</button>}
-      <div class="stabs" role="tablist" aria-label={label} ref={ref}
+      <div class={cls} role="tablist" aria-label={label} ref={ref}
         onWheel={e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && ref.current) { ref.current.scrollLeft += e.deltaY; e.preventDefault(); } }}>
         {children}
       </div>

@@ -71,8 +71,9 @@ effect(() => { const c = C.aiCursor.value; if (c?.action) aiActive(c.name, c.act
 C.onChange(e => { if (e.kind === 'load') uiLastAuthor.value = {}; });
 
 effect(() => {
-  const p = C.filePath.value;
-  docTitle.value = p ? p.split(/[\\/]/).pop()! : (C.root.value.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc';
+  const p = C.filePath.value, t = C.docs.value.find(x => x.id === C.activeDoc.value);
+  // the file name once saved; before that (and for an opened example) the circuit's own name
+  docTitle.value = p && !t?.example ? p.split(/[\\/]/).pop()! : C.root.value.name || 'untitled';
   docSaved.value = !C.dirty.value;
 });
 
@@ -91,9 +92,8 @@ export function openDoc(d: Doc | object, fileName?: string, opts: { newTab?: boo
   if (opts.newTab) return C.openTab(d, fileName ?? null) !== null;
   return C.openDoc(d, fileName ?? null);
 }
-export function newDoc() {
-  openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] }, undefined, { newTab: true });
-}
+/** File > New: reuses an untouched empty untitled tab, else opens "untitled 2", ... (state/circuit newTab). */
+export function newDoc() { C.newTab(); }
 /** Prefix for part ids inside an open child sheet ("S1/"), empty at the root. */
 export const sheetPrefix = computed(() => C.sheetPath.value.map(s => s.id).join('/') + (C.sheetPath.value.length ? '/' : ''));
 

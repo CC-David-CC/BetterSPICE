@@ -75,7 +75,8 @@ export async function saveFile(saveAs = false): Promise<string | null> {
   // what is written, and for which tab: edits (an agent, a slider) can land while the dialog or the write is open
   const r = C.root.peek(), tab = C.activeDoc.peek();
   const text = C.serialize(r);
-  const name = (C.filePath.peek() || `${r.name || 'circuit'}.bsc`).split(/[\\/]/).pop()!;
+  // a circuit's own name may hold characters no file name can ("Isolated grounds: transformer and optocoupler")
+  const name = C.filePath.peek()?.split(/[\\/]/).pop() || `${(r.name || 'circuit').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'circuit'}.bsc`;
   try {
     if (isDesktop()) {
       // only a real location is saved to without asking: an example or import carries just a file name, which the

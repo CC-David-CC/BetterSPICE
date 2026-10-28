@@ -3,6 +3,7 @@ import { signal, computed } from '@preact/signals';
 import sample from '@/shell/samples/examples.json';
 import sampleCircuit from '@/shell/samples/rectifier_ldo.json';
 import { openDoc, type Doc } from '@/shell/adapters';
+import { markExample } from '@/state/circuit';
 import { showToast, closeDialog, docSaved } from '@/state/ui';
 import * as D from '@/agent/desktop';
 
@@ -77,6 +78,7 @@ export async function openExample(e: ExampleEntry, replace: boolean) {
   const keep = replace && !docSaved.peek();
   // an unsaved copy, as the agent's open_example opens it: a bare file name made the menu bar say "saved" and was taken
   // for a location (the desktop report resolved it against the app's working folder)
-  openDoc(d, undefined, { newTab: !replace || keep });
+  // the tab is named by the example's title and reads "example" until it is saved
+  if (openDoc(d, undefined, { newTab: !replace || keep })) markExample();
   if (keep) showToast('The open circuit has unsaved changes, so the example opened in a new tab.', 5000);
 }

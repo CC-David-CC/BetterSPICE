@@ -307,6 +307,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
     savedRoot = d;
     syncHist();
     fitRequest.value++;
+    setExample(activeDoc.peek(), false); // markExample() after this when it is one
   });
   record(author, `Opened ${path || d.name}`, [], []);
   emit({ ops: [], author, kind: 'load', doc: d, prev, root: d, path: [] });
@@ -315,6 +316,16 @@ export function openDoc(json: string | object, path: string | null = null, autho
 
 /** New empty document. */
 export function newDoc() { openDoc({ bsc: 1, name: 'untitled', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] }); }
+/** File > New: the open tab when it is an untouched empty untitled (New used to stack those up), else a new tab named
+ *  "untitled", "untitled 2", ... (four tabs could all read "untitled"). Returns the tab id. */
+export function newTab(): number | null {
+  const r = root.peek(), cur = docs.peek().find(t => t.id === activeDoc.peek());
+  if (!filePath.peek() && !dirty.peek() && !undoStack.length && !cur?.example && !r.parts.length && !r.wires.length && !r.labels.length && !(r.sheets?.length)) return activeDoc.peek();
+  const used = new Set([r.name, ...[...tabStates.values()].map(s => s.root.name)]);
+  let name = 'untitled';
+  for (let k = 2; used.has(name); k++) name = `untitled ${k}`;
+  return openTab({ bsc: 1, name, sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [], wires: [], labels: [], probes: [] });
+}
 
 /** Reload in place (file changed on disk / pushed by the bridge): keeps the view, is one undo step, flashes changed parts. */
 export function reloadDoc(json: string | object, author: Author = 'file'): string[] | null {
@@ -377,11 +388,12 @@ export function markSaved(path?: string, r: BscDoc = root.peek(), tab: number = 
     if (!st) return;
     if (path) st.file = path;
     st.saved = r; st.dirty = st.root !== r;
-    docs.value = docs.peek().map(t => (t.id === tab ? { ...t, path: st.file, title: titleOf(st.file, st.root), dirty: st.dirty } : t));
+    docs.value = docs.peek().map(t => (t.id === tab ? { ...t, path: st.file, title: titleOf(st.file, st.root), dirty: st.dirty, example: false } : t));
     return;
   }
   if (path) filePath.value = path;
   savedRoot = r; dirty.value = root.peek() !== r;
+  setExample(tab, false); // a saved copy is the user's circuit
 }
 
 /* ------------------------------------------------------------ selection, tools, view */
@@ -669,21 +681,27 @@ export function createSubcircuitFromSelection(name = 'Subcircuit', author: Autho
 }
 
 /* ------------------------------------------------------------ document tabs */
-export interface DocTab { id: number; title: string; path: string | null; dirty: boolean }
+/** `name` is the circuit's own name (doc.name); `example`: an opened example, not the user's file until saved. */
+export interface DocTab { id: number; title: string; name: string; path: string | null; dirty: boolean; example?: boolean }
 interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[]; diags: Diag[]; notes: Annotation[]; authors: Record<string, Author>; sheetFiles: Map<string, BscDoc> }
 const tabStates = new Map<number, TabState>();
 let tabSeq = 1;
 const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
 /** Open documents (tab strip). The active one is `activeDoc`. */
-export const docs = signal<DocTab[]>([{ id: 0, title: titleOf(null, root.peek()), path: null, dirty: false }]);
+export const docs = signal<DocTab[]>([{ id: 0, title: titleOf(null, root.peek()), name: root.peek().name, path: null, dirty: false, example: true }]);
 export const activeDoc = signal(0);
+function setExample(id: number, on: boolean) {
+  if (docs.peek().some(t => t.id === id && !!t.example !== on)) docs.value = docs.peek().map(t => (t.id === id ? { ...t, example: on } : t));
+}
+/** The active tab holds an opened example (named by its title, "example" instead of "saved"; Save asks where). */
+export function markExample() { setExample(activeDoc.peek(), true); }
 
 function refreshTabInfo() {
-  const id = activeDoc.peek(), t = titleOf(filePath.peek(), root.peek()), d = dirty.peek(), p = filePath.peek();
+  const id = activeDoc.peek(), t = titleOf(filePath.peek(), root.peek()), d = dirty.peek(), p = filePath.peek(), nm = root.peek().name || 'untitled';
   const list = docs.peek();
   const cur = list.find(x => x.id === id);
-  if (cur && cur.title === t && cur.dirty === d && cur.path === p) return;
-  docs.value = list.map(x => (x.id === id ? { ...x, title: t, dirty: d, path: p } : x));
+  if (cur && cur.title === t && cur.dirty === d && cur.path === p && cur.name === nm) return;
+  docs.value = list.map(x => (x.id === id ? { ...x, title: t, dirty: d, path: p, name: nm } : x));
 }
 onChange(() => refreshTabInfo());
 effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
@@ -744,7 +762,7 @@ export function openTab(json: string | object, path: string | null = null, autho
   const prevId = activeDoc.peek();
   stashActive();
   const id = tabSeq++;
-  docs.value = [...docs.peek(), { id, title: 'untitled.bsc', path, dirty: false }];
+  docs.value = [...docs.peek(), { id, title: 'untitled.bsc', name: 'untitled', path, dirty: false }];
   activeDoc.value = id;
   if (!openDoc(json, path, author)) {
     // invalid document: drop the tab, go back (keeping the message that says why)
