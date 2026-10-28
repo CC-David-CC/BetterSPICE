@@ -13,6 +13,7 @@ import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds } from 
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
+import { defaultVariant } from './symbols/catalog';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed } from './signals';
@@ -1707,7 +1708,8 @@ export class Editor {
     if (t.kind === 'place') {
       const kt = KEY_TYPES[k];
       // (Shift + a key with no shifted part is its own command: Shift+G power flag, Shift+L line, Shift+R rectangle)
-      if (kt && (e.shiftKey ? kt[1] : kt[0]) === t.type) { C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; return handled(); }
+      // (a library model keeps turning; another variant of the type, an isolated ground under G, switches to the plain part)
+      if (kt && (e.shiftKey ? kt[1] : kt[0]) === t.type && (t.label || t.variant === defaultVariant(t.type))) { C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; return handled(); }
     }
     if (k === 'f' && !e.shiftKey) { this.fit(true); return handled(); }
     if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') && C.selection.peek().length && t.kind === 'select') {

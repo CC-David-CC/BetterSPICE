@@ -6,6 +6,18 @@ import { activeTool } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
 import { models, ensureKinds } from './catalog';
 import { placeModel } from '@/panels/model/ModelDialog';
+import { tool } from '@/state/circuit';
+import { defaultVariant } from '@/editor/symbols/catalog';
+
+/** Start placing a generic part (menus, hotkeys, palette). The key of the part already being placed turns it instead
+ *  (QL-04); another variant of the same type (Coax after Microstrip, the main ground after an isolated one) switches; a library
+ *  model being placed keeps turning under its type's key. */
+export function placeOrTurn(type: string, variant?: string) {
+  const t = tool.peek();
+  if (t.kind === 'place' && t.type === type && (t.label || t.variant === (variant ?? defaultVariant(type)))) { tool.value = { ...t, rot: (t.rot + 1) & 3 }; return; }
+  activeTool.value = 'place';
+  editor.place(type, variant);
+}
 
 /** Something the library can place: a generic part (type, variant, preset values) or a catalog model. */
 export type PlaceItem =
