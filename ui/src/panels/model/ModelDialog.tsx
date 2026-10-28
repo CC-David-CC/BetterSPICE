@@ -220,18 +220,23 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   const [fit, setFit] = useState<{ params: Record<string, number>; source: 'wasm' | 'local'; notes?: string[]; error?: string } | null>(null);
   const nums = useMemo(() => Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, parseEng(v)]).filter(([, v]) => isFinite(v as number))) as Record<string, number>, [vals]);
   useEffect(() => { let live = true; quickModel(kind, nums, part).then(r => { if (live) setFit(r); }); return () => { live = false; }; }, [nums, kind]);
-  const apply = () => {
+  // fitted from the values as they are now: Enter in a field applies at once, before the effect above has refitted
+  // (the previous fit, for the value before the last one typed, used to be applied)
+  const fitNow = () => quickModel(kind, nums, part).then(r => { setFit(r); return r; });
+  const apply = async () => {
     if (!fit) return;
+    const now = await fitNow();
     // the fitted parameters replace a vendor model: say so in the name and drop the vendor file reference, so the
     // inspector, measurements, report and Simulate (ngspice) never claim or load the vendor model
     const cur = typeof part.p?.model === 'string' ? (part.p.model as string).replace(/ \(fitted\)$/, '') : '';
     const meta: { op: 'set'; id: string; key: string; value: unknown }[] = [];
     if (cur) meta.push({ op: 'set', id: part.id, key: 'model', value: `${cur} (fitted)` });
     for (const k of ['lib', 'libSource', 'modelId', 'modelLine']) if (part.p?.[k] !== undefined) meta.push({ op: 'set', id: part.id, key: k, value: null });
-    applyOps([...Object.entries(fit.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), ...meta], 'user', `Quick model for ${part.id} from datasheet values`);
+    applyOps([...Object.entries(now.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), ...meta], 'user', `Quick model for ${part.id} from datasheet values`);
     showToast(`Quick model applied to ${part.id}${cur ? `: ${cur} (fitted)` : ''}`);
   };
   const saveBspart = async () => {
+    const fit = await fitNow();
     const mpn = ((typeof part.p?.model === 'string' && part.p.model.replace(/ \(fitted\)$/, '')) || part.id) + '-quick';
     const j = { bspart: '1.0', kind: bspartKind(kind, part), identity: { mpn, description: `Quick model from datasheet basics (${kind})` }, electrical: bspartElectrical(kind, nums),
       model: { live: { device: part.type, ...(part.variant ? { variant: part.variant } : {}), p: fit?.params ?? {} } },
