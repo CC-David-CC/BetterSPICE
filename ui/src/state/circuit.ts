@@ -293,6 +293,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
   }
   const prev = doc.peek();
   undoStack.length = 0; redoStack.length = 0;
+  loadedSheetFiles.clear(); // sheet files of the document that was open
   batch(() => {
     clearDocDiags(); // the editor's messages belong to the document that was open (E_OP, import hints, ...)
     root.value = d;
@@ -352,7 +353,7 @@ export function reloadDoc(json: string | object, author: Author = 'file'): strin
 /** The document as pretty .bsc JSON. Sheets kept in their own .bsc file are left as references unless `embedSheets`
  *  (the autosave copy keeps them: edits inside such a sheet were lost on crash recovery). */
 export function serialize(d: BscDoc = root.peek(), embedSheets = false): string {
-  if (!embedSheets && d.sheets && d.sheets.some(sheetFileBacked)) d = { ...d, sheets: d.sheets.map(sh => (sheetFileBacked(sh) ? (({ doc: _drop, ...rest }) => rest)(sh) as typeof sh : sh)) };
+  if (!embedSheets && d.sheets && d.sheets.some(sh => sheetFileBacked(sh))) d = { ...d, sheets: d.sheets.map(sh => (sheetFileBacked(sh) ? (({ doc: _drop, ...rest }) => rest)(sh) as typeof sh : sh)) };
   // compact arrays of numbers on one line for readable diffs
   const s = JSON.stringify(d, null, 2);
   return s.replace(/\[\s+(-?[\d.e+-]+),\s+(-?[\d.e+-]+)\s+\]/g, '[$1, $2]')
@@ -595,7 +596,9 @@ export function assignModel(id: string, model: string, opts: { variant?: string;
 }
 
 /* ------------------------------------------------------------ hierarchy navigation */
-/** Child sheets loaded from files: sheet file name -> document (to save them back). */
+/** Child sheets loaded from files: sheet file name -> document (to save them back). The active tab's; every tab keeps
+ *  its own (TabState.sheetFiles), and opening a document clears it: shared, a sheet of another design with the same
+ *  file name was split out of its file and written over that design's own sheet file. */
 export const loadedSheetFiles = new Map<string, BscDoc>();
 
 function goTo(path: SheetRef[], view: BscDoc, r: BscDoc = root.peek()) {
@@ -641,13 +644,13 @@ export function gotoSheetLevel(level: number) {
 }
 /** A sheet whose child lives in its own .bsc file (loaded by openSheet): saved there, referenced from the parent.
  *  Any other sheet with a `doc` stays embedded, whatever its `file` says (imports used `file` for the KiCad source). */
-function sheetFileBacked(sh: { file?: string; doc?: unknown }): boolean {
-  return !!(sh.file && sh.doc && /\.bsc$/i.test(sh.file) && loadedSheetFiles.has(sh.file));
+function sheetFileBacked(sh: { file?: string; doc?: unknown }, files: Map<string, BscDoc> = loadedSheetFiles): boolean {
+  return !!(sh.file && sh.doc && /\.bsc$/i.test(sh.file) && files.has(sh.file));
 }
 /** Child sheet files edited in this session (file name -> .bsc text), for saving next to the root file. */
-export function sheetFilesToSave(r: BscDoc = root.peek()): { file: string; text: string }[] {
+export function sheetFilesToSave(r: BscDoc = root.peek(), files: Map<string, BscDoc> = loadedSheetFiles): { file: string; text: string }[] {
   const out: { file: string; text: string }[] = [];
-  const walk = (d: BscDoc) => { for (const sh of d.sheets || []) { if (sh.doc) { if (sheetFileBacked(sh)) out.push({ file: sh.file!, text: serialize(sh.doc as BscDoc) }); walk(sh.doc as BscDoc); } } };
+  const walk = (d: BscDoc) => { for (const sh of d.sheets || []) { if (sh.doc) { if (sheetFileBacked(sh, files)) out.push({ file: sh.file!, text: serialize(sh.doc as BscDoc) }); walk(sh.doc as BscDoc); } } };
   walk(r);
   return out;
 }
@@ -664,7 +667,7 @@ export function createSubcircuitFromSelection(name = 'Subcircuit', author: Autho
 
 /* ------------------------------------------------------------ document tabs */
 export interface DocTab { id: number; title: string; path: string | null; dirty: boolean }
-interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[]; diags: Diag[]; notes: Annotation[]; authors: Record<string, Author> }
+interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[]; diags: Diag[]; notes: Annotation[]; authors: Record<string, Author>; sheetFiles: Map<string, BscDoc> }
 const tabStates = new Map<number, TabState>();
 let tabSeq = 1;
 const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
@@ -685,7 +688,7 @@ effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
 function stashActive() {
   tabStates.set(activeDoc.peek(), {
     root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(), saved: savedRoot,
-    undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(), diags: docDiags.peek(), notes: annotations.peek(), authors: lastAuthor.peek(),
+    undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(), diags: docDiags.peek(), notes: annotations.peek(), authors: lastAuthor.peek(), sheetFiles: new Map(loadedSheetFiles),
   });
   refreshTabInfo();
 }
@@ -703,6 +706,7 @@ function restoreTab(id: number) {
     filePath.value = st.file; dirty.value = st.dirty; savedRoot = st.saved; selection.value = st.selection; highlights.value = null;
     // pinned notes and AI badges belong to the tab (switching away and back dropped them)
     lastAuthor.value = st.authors; annotations.value = st.notes; docDiags.value = st.diags;
+    loadedSheetFiles.clear(); for (const [k, v] of st.sheetFiles) loadedSheetFiles.set(k, v);
     view.value = { ...st.view, animate: false };
     syncHist();
   });
@@ -714,14 +718,14 @@ function restoreTab(id: number) {
 export function dirtyDocs(): { title: string; path: string | null; text: string; sheetFiles?: string[] }[] {
   const out: { title: string; path: string | null; text: string; sheetFiles?: string[] }[] = [];
   // file-backed sheets travel embedded, with their file names so a recovered copy saves them back to their files
-  const entry = (title: string, path: string | null, r: BscDoc) => {
-    const sheetFiles = sheetFilesToSave(r).map(f => f.file);
+  const entry = (title: string, path: string | null, r: BscDoc, files?: Map<string, BscDoc>) => {
+    const sheetFiles = sheetFilesToSave(r, files).map(f => f.file);
     out.push({ title, path, text: serialize(r, true), ...(sheetFiles.length ? { sheetFiles } : {}) });
   };
   for (const t of docs.peek()) {
     if (t.id === activeDoc.peek()) { if (dirty.peek()) entry(t.title, filePath.peek(), root.peek()); continue; }
     const st = tabStates.get(t.id);
-    if (st?.dirty) entry(t.title, st.file, st.root);
+    if (st?.dirty) entry(t.title, st.file, st.root, st.sheetFiles);
   }
   return out;
 }
