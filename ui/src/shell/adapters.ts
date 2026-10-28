@@ -410,12 +410,13 @@ async function withProbes(r: AnalysisResult, d: Doc, probes: BscProbe[], params:
   if (r.kind === 'ac') {
     const { out, missing } = pickBodeProbes(r.bode.series, r.bode.f, probes, d, map);
     if (want) { const s = byOut(r.bode.series); if (!s) missing.push({ label: want, kind: 'v' }); else if (!out.some(x => x.name === s.name)) out.push(s); }
-    // "All signals" leaves out nodes with no small-signal response (supply rails, ground-tied nets, at the engine
-    // floor near -6000 dB); a probe on one still shows it, without the phase (round-off noise down there)
+    // a probe on a node with no small-signal response (supply rail, ground-tied net, at the engine floor near
+    // -6000 dB) still shows it, without the phase (round-off noise down there); `all` keeps every node, rails too, so
+    // a later probe or cross-probe can read a rail (a passive's current needs both pin voltages; the view hides dead nodes)
     const quiet = <T extends { magDb: ArrayLike<number>; phaseDeg: Float64Array }>(s: T): T => ({ ...s, phaseDeg: s.phaseDeg.map((ph, i) => (s.magDb[i] > -200 ? ph : NaN)) });
     const dead = out.length > 0 && !out.some(acLive);
     const note = dead ? `No small-signal path from ${(params.source || '').trim() || 'the source'} to ${out.map(s => s.name).join(', ')} at this operating point: the response is at the engine floor (about −300 dB).` : undefined;
-    return { ...r, ...(note ? { note: r.note ? `${r.note} ${note}` : note } : {}), bode: { ...r.bode, series: out.map(quiet), all: r.bode.series.filter(acLive) }, missing: missing.map(x => x.label) };
+    return { ...r, ...(note ? { note: r.note ? `${r.note} ${note}` : note } : {}), bode: { ...r.bode, series: out.map(quiet), all: r.bode.series }, missing: missing.map(x => x.label) };
   }
   if (r.kind === 'tran' || r.kind === 'dc') {
     const all = r.waves.series;
@@ -446,7 +447,7 @@ export async function addTracesFromAll(r: AnalysisResult, extra: BscProbe[]): Pr
     return { result: { ...r, waves: { ...r.waves, series: [...r.waves.series, ...out] } }, missing: missing.map(x => x.label) };
   }
   if (r.kind === 'ac' && r.bode.all) {
-    // the full AC set (r.bode.all) drops dead nodes; look the trace up in it
+    // the full AC set (r.bode.all, rails included): look the trace up in it
     const { out, missing } = pickBodeProbes(r.bode.all, r.bode.f, extra.filter(x => !r.bode.series.some(s => s.name === x.label)), d, map);
     return { result: { ...r, bode: { ...r.bode, series: [...r.bode.series, ...out] } }, missing: missing.map(x => x.label) };
   }

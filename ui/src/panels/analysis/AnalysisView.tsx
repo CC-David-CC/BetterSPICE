@@ -8,7 +8,7 @@ import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
 import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun } from './state';
-import { NO_PROBES_HINT } from './probed';
+import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
@@ -159,8 +159,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
     // "All signals" on a board-sized circuit is thousands of traces (seconds per redraw, an unreadable legend):
-    // the first ALL_CAP are drawn and the note says how many there are
-    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.slice(0, ALL_CAP) : r.bode.series };
+    // the first ALL_CAP are drawn and the note says how many there are; AC leaves out nodes at the engine floor (rails)
+    if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : r.bode.series };
     return { ...r.waves, series: all && r.waves.all ? r.waves.all.slice(0, ALL_CAP) : r.waves.series };
   }, [r, all]);
   const view = useMemo(() => {
@@ -170,7 +170,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const panes = split ? panesByUnit(w) : [{ series: w.series }];
     return { x: w.t, xUnit: w.xUnit ?? 's', xLog: !!w.xLog, panes };
   }, [r, shown, split]);
-  const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.length : r.waves.all?.length) : undefined;
+  const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.filter(acLive).length : r.waves.all?.length) : undefined;
   const canAll = !!r && (r.kind === 'tran' || r.kind === 'dc' || (r.kind === 'ac' && !!r.bode.all));
 
   // exports what the plot shows
