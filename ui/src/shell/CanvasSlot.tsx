@@ -1,6 +1,6 @@
 // Center canvas slot: the editor canvas, the AI presence bar and the engine state pills.
 import { computed, effect, signal } from '@preact/signals';
-import { running, halted, diags, doc } from './adapters';
+import { halted, diags, doc } from './adapters';
 import { AgentPresence } from './AgentPresence';
 import { EditorCanvas } from './editor-slot';
 import { runCommand } from './commands';
@@ -53,14 +53,11 @@ export function CanvasSlot() {
         </div>
       )}
       <AgentPresence />
-      <div class="ctag">
-        {why ? (
-          <button class="pill halt" title="The engine stopped on an error: open Diagnostics" onClick={() => runCommand('view.diagnostics')}><i class="err" />Halted · {why}</button>
-        ) : (
-          <span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Running' : 'Paused'}</span>
-        )}
-        <span class="pill">Live engine · real MNA, Newton, companion models</span>
-      </div>
+      {/* only a halt is shown on the canvas: the Running / Paused and engine pills covered parts in Split and repeated the
+          toolbar's Run button and the status bar, which now says running / paused (QL-17) */}
+      {why && <div class="ctag">
+        <button class="pill halt" title="The engine stopped on an error: open Diagnostics" onClick={() => runCommand('view.diagnostics')}><i class="err" />Halted · {why}</button>
+      </div>}
     </main>
   );
 }

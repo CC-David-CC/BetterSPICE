@@ -42,7 +42,7 @@ const warns = computed(() => badgeDiags.value.filter(d => d.severity !== 'error'
 export function StatusBar() {
   return (
     <footer class={'status' + (toolHint.value ? ' tooling' : '')}>
-      <span>Engine <b>Live MNA · {emptySheet.value ? 'idle' : engineName.value === 'wasm' ? 'WASM' : 'JS'}{halted.value ? ' · halted' : ''}</b></span>
+      <span title="Live engine: real MNA, Newton, companion models">Engine <b>Live MNA · {emptySheet.value ? 'idle' : engineName.value === 'wasm' ? 'WASM' : 'JS'}{halted.value ? ' · halted' : running.value ? ' · running' : ' · paused'}</b></span>
       <span title={accurate.value.tip} class={accurate.value.ok ? undefined : 'warn'}>Accurate <b>{accurate.value.text}</b></span>
       <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>
