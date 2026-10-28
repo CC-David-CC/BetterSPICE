@@ -203,7 +203,6 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
               onClick={() => setOpts(i, { hidden: o.hidden.includes(t.name) ? o.hidden.filter(h => h !== t.name) : [...o.hidden, t.name] })}>
               <i style={{ background: t.color }} />{t.name}<b>{eng(floored(lastFinite(t.values), t.unit), t.unit)}</b></span>
           ))}
-          {data.series.length === 0 && <span class="lg">{i === 0 && n === 1 ? 'No probes. Select a part and press Add to scope, or use the probe tool (P).' : 'Empty: click here, then add probes (P or Add to scope), or drag a trace name here.'}</span>}
         </div>
         <button class="sp-btn" title={`Add a probe to scope ${i + 1} (probe tool)`} aria-label={`Add a probe to scope ${i + 1}`} onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} /></button>
         {home === 0
@@ -212,7 +211,10 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         {n > 1 && <button class="sp-btn" title={`Remove scope ${i + 1}`} aria-label={`Remove scope ${i + 1}`} onClick={() => removeScope(i)}><Icon name="close" size={14} /></button>}
       </div>
       <div class="sp-plot scope-live">
-        <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
+        {/* no probes: say how to add one, with no axes of a plot that has nothing to show */}
+        {data.series.length ? <WaveView x={data.x} xOffset={data.tEnd} xUnit="s" live playhead={running.value ? null : scopePlayhead.value} onPlayhead={t => { scopePlayhead.value = t; }} panes={panes} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} onRangeChange={onRange} xRange={xRange} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} />
+          : <div class="sp-empty" role="status"><span>{i === 0 && n === 1 ? 'No probes yet.' : 'Empty scope.'} Select a part and press Add to scope, drag a trace name here, or</span>
+            <button class="btn2 sm" onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} />Probe tool (P)</button></div>}
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
           <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}</div>
         )}

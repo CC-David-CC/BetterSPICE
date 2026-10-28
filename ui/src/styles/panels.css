@@ -542,6 +542,7 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .sp-btn { flex: none; width: 24px; height: 22px; display: grid; place-items: center; border: 0; border-radius: var(--radius-surface); background: none; color: var(--muted); }
 .sp-btn:hover { color: var(--text); background: var(--raised); }
 .sp-plot.scope-live { flex: 1; min-height: 0; height: auto; }
+.sp-empty { height: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; color: var(--muted); font-size: 12px; text-align: center; }
 .tb.wide-tb, .scope-h .r .tb.wide-tb { width: auto; padding: 0 9px; gap: 5px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* waveform hover readout: value of every trace under the pointer */
