@@ -59,7 +59,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
   fft: [
     { key: 'signal', label: 'Signal', def: '', pick: 'probe', ph: 'empty: the first probe', help: 'The probe (its label) whose transient waveform is analysed.' },
     { key: 'window', label: 'Window', def: 'hann', options: ['hann', 'blackman', 'rect'], labels: { hann: 'Hann', blackman: 'Blackman', rect: 'Rectangular (none)' }, help: 'Tapers the capture edges to reduce leakage. Hann is a good default; rect keeps exact amplitudes for periodic signals.' },
-    { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], labels: { 4096: '4,096', 16384: '16,384', 65536: '65,536', 262144: '262,144' }, help: 'Number of samples resampled from the waveform. More points give finer frequency resolution.' },
+    { key: 'points', label: 'Points', def: '65536', options: ['4096', '16384', '65536', '262144'], labels: { 4096: '4,096', 16384: '16,384', 65536: '65,536', 262144: '262,144' }, help: 'Least number of points taken from the waveform (the FFT takes at least one per simulated sample, so nothing folds down). More points show higher frequencies; the frequency resolution is set by the length of the data: stop time minus "Use data from".' },
     { key: 'from', label: 'Use data from', unit: 's', def: '100m', help: 'Skips start-up transients: only data after this time is analysed.' },
   ],
 };
