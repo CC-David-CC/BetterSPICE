@@ -75,6 +75,8 @@ export async function openExample(e: ExampleEntry, replace: boolean) {
   }
   // Shift+Enter replaces the open circuit, but never one with unsaved changes: replacing clears its undo history
   const keep = replace && !docSaved.peek();
-  openDoc(d, e.path.split('/').pop(), { newTab: !replace || keep });
+  // an unsaved copy, as the agent's open_example opens it: a bare file name made the menu bar say "saved" and was taken
+  // for a location (the desktop report resolved it against the app's working folder)
+  openDoc(d, undefined, { newTab: !replace || keep });
   if (keep) showToast('The open circuit has unsaved changes, so the example opened in a new tab.', 5000);
 }
