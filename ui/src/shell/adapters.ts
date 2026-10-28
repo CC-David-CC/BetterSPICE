@@ -7,7 +7,7 @@ import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, showToast, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
 import { synthesize, fftOf } from '@/panels/analysis/synthetic';
-import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress } from '@/panels/analysis/engineRun';
+import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress, warningNote, joinNotes } from '@/panels/analysis/engineRun';
 import { plotted, probeSeries, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors, unwrapDeg } from '@/panels/analysis/probed';
@@ -275,7 +275,8 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
       const t0 = performance.now();
       const r = await engineTran(d, n(params.stop, 0.2), n(params.maxStep, 1e-6), n(params.start, 0), extra, false, !!opts.all);
       const missing = r.series.filter(s => !s.values.some(v => isFinite(v))).map(s => s.name);
-      return withSetupNote({ kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}), ...(r.note ? { note: r.note } : {}) }, kind, params);
+      const note = joinNotes(r.note, warningNote(r.diags));
+      return withSetupNote({ kind, waves: { t: r.t, xUnit: 's', series: r.series.filter(s => !missing.includes(s.name)), all: r.all }, elapsedMs: performance.now() - t0, ...(missing.length ? { missing } : {}), ...(note ? { note } : {}) }, kind, params);
     }
     case 'op': {
       const r = await withProbes(await engineOp(d), d, extra, params);
@@ -530,9 +531,10 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
   // a successful run clears the previous run's errors
   if (C.docDiags.peek().some(x => x.source === 'wasm-analysis')) C.docDiags.value = C.docDiags.peek().filter(x => x.source !== 'wasm-analysis');
   const ms = performance.now() - t0;
-  if (kind === 'ac') return { kind, elapsedMs: ms, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: unwrapDeg(Float64Array.from(s.phase_deg ?? s.phaseDeg ?? [])) })) } };
+  const warn = warningNote(r.diags);
+  if (kind === 'ac') return { kind, elapsedMs: ms, ...(warn ? { note: warn } : {}), bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? s.magDb ?? []), phaseDeg: unwrapDeg(Float64Array.from(s.phase_deg ?? s.phaseDeg ?? [])) })) } };
   const unit = d.parts.find(x => x.id === src)?.type.startsWith('i') ? 'A' : 'V';
-  const note = names ? `All signals skipped: this sweep would hold every net and current at ${Math.round(Math.abs((n(p.stop, 12) - n(p.start, 0)) / n(p.step, 0.01)) + 1).toLocaleString('en-US')} points; only the probes were kept.` : undefined;
+  const note = joinNotes(names ? `All signals skipped: this sweep would hold every net and current at ${Math.round(Math.abs((n(p.stop, 12) - n(p.start, 0)) / n(p.step, 0.01)) + 1).toLocaleString('en-US')} points; only the probes were kept.` : undefined, warn);
   return { kind, elapsedMs: ms, ...(note ? { note } : {}), waves: { t: Float64Array.from(r.t ?? []), xUnit: unit, series: (r.series ?? []).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } };
 }
 
@@ -564,12 +566,14 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   const ms = performance.now() - t0;
   const ngspice = accurate;
   const pspice = r.engine === 'pspice';
+  // a bs-engine run's own warnings (W_DC_CYCLE, W_GMIN_SHUNT, a fuse that blew) go with its result
+  const note = accurate ? undefined : warningNote(r.diags);
   // accurate-mode (ngspice) runs can return every node and source inside the vendor subcircuits too
   // (V(XU9_A.21), V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0), I(B.XU9_A.XCL_AMP.BGVO+), hundreds per op-amp): never kept
   // (only ngspice names them so: bs-engine nets keep their label text, which may contain a dot)
   const keep = (s: any) => !ngspice || !internalVector(String(s.name));
   if (kind === 'ac') {
-    return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), limited, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: unwrapDeg(Float64Array.from(s.phase_deg ?? [])) })) } };
+    return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), limited, bode: { f: Float64Array.from(r.f ?? []), series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, magDb: Float64Array.from(s.mag_db ?? []), phaseDeg: unwrapDeg(Float64Array.from(s.phase_deg ?? [])) })) } };
   }
   if (kind === 'op') {
     const rows: { name: string; value: number; unit: string }[] = [];
@@ -580,9 +584,9 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     });
     // ngspice reports branch currents by vector name (I(V1), I(RLOAD)), not per part
     for (const [nm, v] of Object.entries(r.currents ?? {})) if (keep({ name: nm }) && typeof v === 'number') rows.push({ name: nm, value: v, unit: 'A' });
-    return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), op: { rows } };
+    return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), op: { rows } };
   }
-  return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), limited, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
+  return { kind, elapsedMs: ms, ngspice, ...(pspice ? { pspice } : {}), ...(note ? { note } : {}), limited, waves: { t: Float64Array.from(r.t ?? []), xUnit: kind === 'tran' ? 's' : (d.parts.find(q => q.id === p.source)?.type?.startsWith('i') ? 'A' : 'V'),
     series: (r.series ?? []).filter(keep).map((s: any) => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values ?? []) })) } } as AnalysisResult;
 }
 

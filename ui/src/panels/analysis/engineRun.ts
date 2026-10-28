@@ -5,7 +5,8 @@
 import { signal } from '@preact/signals';
 import type { BscDoc, BscProbe } from '@/engine';
 import type { Frame } from '@/engine/types';
-import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
+import { wasmAvailable, loadWasmModule, toDiags, asDiag } from '@/engine/wasm';
+import { diags as liveDiags } from '@/state/sim';
 import { probeValue } from '@/engine/probe';
 import { plotted, TranError, type TranOut } from './tranCore';
 import { runTrans, runCall } from './pool';
@@ -17,6 +18,17 @@ export const analysisProgress = signal<number | null>(null);
 const num = (s: string | undefined, d: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : d; };
 
 export class AnalysisError extends Error {}
+
+/** The warnings an engine run reported (W_DC_CYCLE at sweep points, W_GMIN_SHUNT, a fuse that blew ...) as one note,
+ *  leaving out those Diagnostics already lists from the live engine; undefined when there are none. */
+export function warningNote(ds: unknown): string | undefined {
+  const known = new Set(liveDiags.peek().map(d => d.code + '|' + d.message));
+  const list = (Array.isArray(ds) ? ds.map(asDiag) : []).filter(d => d.severity === 'warning' && !known.has(d.code + '|' + d.message));
+  const msgs = [...new Set(list.map(d => d.message))];
+  return msgs.length ? msgs.slice(0, 3).join(' ') + (msgs.length > 3 ? ` (and ${msgs.length - 3} more warnings)` : '') : undefined;
+}
+/** Notes joined into one (undefined when there are none). */
+export const joinNotes = (...n: (string | undefined)[]) => n.filter(Boolean).join(' ') || undefined;
 
 /** Runs a transient on a copy of the document (in the analysis worker pool, off the UI thread). */
 export async function engineTran(src: BscDoc, stop: number, maxStep: number, start = 0, extra: BscProbe[] = [], only = false, all = false): Promise<TranOut> {
@@ -30,7 +42,7 @@ export async function engineTran(src: BscDoc, stop: number, maxStep: number, sta
 
 /** Operating point on the Rust engine (WASM `op`, as the CLI / desktop app), as a frame the probes can read. Null
  *  when the pkg is missing or has no netMap. */
-async function rustOpFrame(src: BscDoc): Promise<(Frame & { netNames?: string[] }) | null> {
+async function rustOpFrame(src: BscDoc): Promise<(Frame & { netNames?: string[]; diags?: unknown[] }) | null> {
   if (!wasmAvailable()) return null;
   let m: any;
   try { m = await loadWasmModule(); } catch { return null; }
@@ -45,7 +57,7 @@ async function rustOpFrame(src: BscDoc): Promise<(Frame & { netNames?: string[] 
   }
   const at = new Map<string, number>((r.part_ids as string[]).map((id, i) => [id, i]));
   return {
-    t: 0, nodeV: r.node_v, netOfPoint: new Map(Object.entries(map.netOfPoint as Record<string, number>)), netNames: map.netNames,
+    t: 0, nodeV: r.node_v, netOfPoint: new Map(Object.entries(map.netOfPoint as Record<string, number>)), netNames: map.netNames, diags: r.diags,
     pinI: src.parts.map(p => { const i = at.get(p.id); return i === undefined ? [] : r.pin_i[i]; }),
   };
 }
@@ -75,7 +87,8 @@ export async function engineOp(src: BscDoc): Promise<AnalysisResult> {
     const pi = f.pinI[i];
     if (pi && pi.length) rows.push({ name: `I(${p.id})`, value: pi[0], unit: 'A' });
   });
-  return { kind: 'op', op: { rows }, elapsedMs: performance.now() - t0 };
+  const note = warningNote((f as { diags?: unknown[] }).diags);
+  return { kind: 'op', op: { rows }, elapsedMs: performance.now() - t0, ...(note ? { note } : {}) };
 }
 
 /** The parts of a parameter-step setup, checked: part, key, values (at most 12). Throws with what to fix. */
@@ -145,7 +158,8 @@ export async function engineStep(src: BscDoc, p: Params, tran: Params, extra: Bs
     for (const s0 of chosen(r.series, p.signal))
       series.push({ name: `${s0.name} · ${id}.${key} = ${values[k]}`, unit: s0.unit, values: s0.values.length === tRef.length ? s0.values : resample(r.t, s0.values, tRef) });
   });
-  return { kind: 'step', waves: { t: tRef ?? new Float64Array(0), xUnit: 's', series }, elapsedMs: performance.now() - t0 };
+  const note = warningNote(runs.flatMap(r => r.diags ?? []));
+  return { kind: 'step', waves: { t: tRef ?? new Float64Array(0), xUnit: 's', series }, elapsedMs: performance.now() - t0, ...(note ? { note } : {}) };
 }
 
 function resample(t: ArrayLike<number>, v: ArrayLike<number>, to: ArrayLike<number>): Float64Array {
@@ -172,5 +186,6 @@ export async function engineFft(src: BscDoc, p: Params, tran: Params, extra: Bsc
   if (r.t.length < 16) throw new AnalysisError('Not enough data for an FFT: use a longer stop time or an earlier "Use data from".');
   const w = fftOf(r.t, s.values, p.window || 'hann', num(p.points, 65536));
   w.series[0].name = `|${s.name}|`;
-  return { kind: 'fft', waves: w, elapsedMs: performance.now() - t0 };
+  const note = warningNote(r.diags);
+  return { kind: 'fft', waves: w, elapsedMs: performance.now() - t0, ...(note ? { note } : {}) };
 }

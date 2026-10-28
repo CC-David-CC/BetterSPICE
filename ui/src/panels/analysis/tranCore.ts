@@ -7,7 +7,7 @@ import type { BscDoc, BscProbe } from '@/engine/types';
 
 /** `all`: also return every signal of the run (the "All signals" view), not only the probed ones. */
 export interface TranJob { doc: BscDoc; stop: number; maxStep: number; start: number; extra: BscProbe[]; only: boolean; all?: boolean }
-export interface TranOut { t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; all?: { name: string; unit: string; values: Float64Array }[]; note?: string }
+export interface TranOut { t: Float64Array; series: { name: string; unit: string; values: Float64Array }[]; all?: { name: string; unit: string; values: Float64Array }[]; note?: string; /** the engine's run-time diagnostics (warnings) */ diags?: unknown[] }
 
 /** Most values (points x signals) an "All signals" transient may hold: 30 M doubles, 240 MB. */
 export const ALL_BUDGET = 3e7;
@@ -79,7 +79,7 @@ function rustTran(m: any, job: TranJob): TranOut {
   // a probe reads one or two series; "I(id." (multi-pin part) makes tranPick return the first series with that prefix
   const names: string[] = [];
   for (const p of probes) { const s = probeSeries(p, d, map!); for (const x of [s.a, s.b]) if (x && x !== 'gnd' && !names.includes(x)) names.push(x); }
-  let r: { t: Float64Array; series: (Float64Array | null)[] };
+  let r: { t: Float64Array; series: (Float64Array | null)[]; diags?: unknown[] };
   try { r = m.tranPick(json, stop, maxStep, names); } catch (e) { fail(e); }
   const t0 = start > 0 ? r!.t.findIndex(x => x + 1e-15 >= start) : 0;
   const from = t0 < 0 ? r!.t.length : t0;
@@ -88,6 +88,7 @@ function rustTran(m: any, job: TranJob): TranOut {
   return {
     t,
     series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, d, map!, find, t.length) ?? new Float64Array(t.length).fill(NaN) })),
+    diags: r!.diags,
   };
 }
 
@@ -104,7 +105,7 @@ function rustTranAll(m: any, job: TranJob, json: string, map: NetMap, probes: Bs
   const all = (r.series as { name: string; unit: string; values: ArrayLike<number> }[]).map(s => ({ name: s.name, unit: s.unit, values: Float64Array.from(s.values).slice(from) }));
   const byName = new Map(all.map(s => [s.name, s.values]));
   const find = (name: string) => name.endsWith('.') ? all.find(s => s.name.startsWith(name))?.values : byName.get(name);
-  return { t, all, series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, job.doc, map, find, t.length) ?? new Float64Array(t.length).fill(NaN) })) };
+  return { t, all, diags: r.diags, series: probes.map(p => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', values: probeFromSeries(p, job.doc, map, find, t.length) ?? new Float64Array(t.length).fill(NaN) })) };
 }
 
 /** Runs a transient on a copy of the document. `tick` is called about every 30 ms with the progress (0..1); when it
