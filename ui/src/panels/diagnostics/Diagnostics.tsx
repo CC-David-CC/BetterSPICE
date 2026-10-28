@@ -4,12 +4,36 @@ import { doc, editor, selection, type Diag } from '@/shell/adapters';
 import { shownDiags as diags } from '@/shell/CanvasSlot';
 import { eng } from '@/shell/format';
 import { applyOps, root, topology } from '@/state/circuit';
-import { pkey, gndDomain } from '@/engine/types';
+import { pkey, gndDomain, isGroundPower } from '@/engine/types';
 import { prettyNetText } from '@/editor/netname';
 import { activeTool, showToast } from '@/state/ui';
 
 type Pt = [number, number];
 const SOURCES = /^(vdc|vsin|vpulse|vpwl|vsquare|vfunc|battery|idc|isin|ifunc)$/;
+
+/** Wire ids of the shortest wire path from any start point to a target point; null when wires alone do not join them
+ *  (a tie through a label or a part). */
+function tiePath(wires: number[][], starts: string[], targets: Set<string>): string[] | null {
+  if (!targets.size) return null;
+  const adj = new Map<string, [string, number][]>();
+  wires.forEach((w, i) => {
+    const a = pkey(w[0], w[1]), b = pkey(w[2], w[3]);
+    (adj.get(a) ?? adj.set(a, []).get(a)!).push([b, i]);
+    (adj.get(b) ?? adj.set(b, []).get(b)!).push([a, i]);
+  });
+  const prev = new Map<string, [string, number] | null>(starts.map(k => [k, null]));
+  const queue = [...starts];
+  while (queue.length) {
+    const k = queue.shift()!;
+    if (targets.has(k) && prev.get(k)) {
+      const ids: string[] = [];
+      for (let c = k, e = prev.get(c); e; c = e[0], e = prev.get(c)) ids.push(`w:${wires[e[1]].join(',')}`);
+      return ids;
+    }
+    for (const [n, i] of adj.get(k) ?? []) if (!prev.has(n)) { prev.set(n, [k, i]); queue.push(n); }
+  }
+  return null;
+}
 
 /** One-click repairs for the frequent codes, each one undo step. Null when there is nothing safe to offer. */
 function quickFixes(d: Diag): { label: string; title: string; run: () => void }[] {
@@ -53,7 +77,13 @@ function quickFixes(d: Diag): { label: string; title: string; run: () => void }[
       const net = t.netOf.get(pkey(p0[0], p0[1]));
       if (net === undefined) return;
       const on = (x: number, y: number) => t.netOf.get(pkey(x, y)) === net;
-      selection.value = [...d0.wires.filter(w => on(w[0], w[1])).map(w => `w:${w.join(',')}`), ...d0.labels.filter(l => on(l.at[0], l.at[1])).map(l => `l:${l.name}@${l.at[0]},${l.at[1]}`)];
+      // the wires from the isolated symbols to the nearest main ground (or other domain) point: the tie itself
+      const at = (p: { pins: number[][] }) => pkey(p.pins[0][0], p.pins[0][1]);
+      const first = gs.filter(p => gndDomain(p.p) === names[0]);
+      const path = tiePath(d0.wires, first.map(at), new Set(toMain
+        ? [...parts.filter(p => p.type === 'gnd' && p.pins.length && !gndDomain(p.p)).map(at), ...(d0.power || []).filter(isGroundPower).map(pw => pkey(pw.at[0], pw.at[1]))]
+        : parts.filter(p => p.type === 'gnd' && p.pins.length && gndDomain(p.p) && gndDomain(p.p) !== names[0]).map(at)));
+      selection.value = path ?? [...d0.wires.filter(w => on(w[0], w[1])).map(w => `w:${w.join(',')}`), ...d0.labels.filter(l => on(l.at[0], l.at[1])).map(l => `l:${l.name}@${l.at[0]},${l.at[1]}`)];
       editor.focus(gs.map(p => p.id));
     } };
     const ids = gs.map(p => p.id);
