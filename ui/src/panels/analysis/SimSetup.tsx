@@ -1,5 +1,6 @@
 // Simulation setup dialog: tabs per analysis, each field with a one-line plain-English explanation.
-import { closeDialog, viewMode } from '@/state/ui';
+import { closeDialog } from '@/state/ui';
+import { revealResults } from '@/shell/reveal';
 import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick } from './state';
 import { Icon } from '@/shell/icons';
 import { FIELDS, KIND_HELP, KIND_LABEL, kindInText, defaults } from './fields';
@@ -32,7 +33,7 @@ export function SimSetup() {
   // "Start saving at" at or past the stop time would keep nothing
   const late = kind === 'tran' && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
   const blocked = bad.length > 0 || late;
-  const run = () => { closeDialog(); runCurrentAnalysis(); if (viewMode.value === 'schematic') viewMode.value = 'analysis'; };
+  const run = () => { closeDialog(); runCurrentAnalysis(); revealResults(); };
   const d = analysisDoc().doc, opts = picks(d);
   // a DC sweep of a current source is in amperes
   const srcType = d.parts.find(x => x.id === (p.source ?? '').trim())?.type ?? '';

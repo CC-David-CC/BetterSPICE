@@ -469,7 +469,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && k !== 'all' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k] = String(v);
     A.analysisParams.value = { ...A.analysisParams.peek(), [kind]: cur };
     A.analysisKind.value = kind;
-    if (U.viewMode.peek() === 'schematic' && following()) U.viewMode.value = 'split';
+    if (following()) (await import('../shell/reveal')).revealResults();
     A.analysisBusy.value = true;
     let r: any;
     try { r = await shellRun(kind, cur, A.analysisParams.peek().tran, A.extraProbes.peek(), { all }); }

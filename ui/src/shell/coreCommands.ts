@@ -28,6 +28,7 @@ import { openCats } from '@/panels/library/Library';
 import { addToScope, scopeCursors, scopeLink, scopeReset } from '@/panels/scope/scope-state';
 import { addScope } from '@/panels/scope/scopes';
 import { placeOrTurn } from '@/panels/library/place';
+import { revealResults } from './reveal';
 
 /** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir. */
 async function exportNetlist() {
@@ -204,16 +205,16 @@ export function registerCoreCommands() {
     { id: 'sim.speed100', label: 'Timebase 10 ms/s', hotkey: '2', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.01, '10 ms/s'), checked: () => speed.value === 0.01 },
     { id: 'sim.speed10', label: 'Timebase 100 ms/s', hotkey: '3', menuPath: 'Simulate/Speed', group: 1, run: timebase(0.1, '100 ms/s'), checked: () => speed.value === 0.1 },
     { id: 'sim.speed1', label: 'Timebase 1 s/s (real time)', hotkey: '4', menuPath: 'Simulate/Speed', group: 1, run: timebase(1, '1 s/s (real time)'), checked: () => speed.value === 1 },
-    { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: 'F5', menuPath: 'Simulate/Simulate', group: 2, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); viewMode.value = viewMode.value === 'schematic' ? 'split' : viewMode.value; } },
+    { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: 'F5', menuPath: 'Simulate/Simulate', group: 2, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); revealResults(); } },
     { id: 'sim.setup', label: 'Simulation setup…', hotkey: 'F6', menuPath: 'Simulate/Setup', group: 2, run: () => openDialog('simsetup') },
     // Analysis
     ...(['tran', 'ac', 'dc', 'op', 'step', 'fft'] as const).map((k, i): Command => ({
       id: `analysis.${k}`, label: ({ tran: 'Transient…', ac: 'AC sweep (.ac)…', dc: 'DC sweep…', op: 'Operating point', step: 'Parameter step (.step)…', fft: 'FFT…' })[k],
       hotkey: ['Shift+F5', 'F7', 'F8', 'F9', 'Shift+F7', 'Shift+F8'][i], menuPath: `Analysis/${k}`, group: 0,
-      run: () => { analysisKind.value = k; if (k === 'op') { runCurrentAnalysis(); viewMode.value = 'analysis'; } else openDialog('simsetup'); },
+      run: () => { analysisKind.value = k; if (k === 'op') { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
     })),
     { id: 'analysis.view', label: 'Show waveform viewer', hotkey: 'Ctrl+Shift+W', menuPath: 'Analysis/View', group: 1, run: () => { viewMode.value = 'analysis'; } },
-    { id: 'analysis.rerun', label: 'Run last analysis again', hotkey: 'Ctrl+F5', menuPath: 'Analysis/Rerun', group: 1, run: () => { runCurrentAnalysis(); if (viewMode.value === 'schematic') viewMode.value = 'split'; } },
+    { id: 'analysis.rerun', label: 'Run last analysis again', hotkey: 'Ctrl+F5', menuPath: 'Analysis/Rerun', group: 1, run: () => { runCurrentAnalysis(); revealResults(); } },
     // Tools
     { id: 'tools.wizard', label: 'Part Wizard…', hotkey: 'Ctrl+Shift+N', menuPath: 'Tools/Part Wizard', group: 0, run: () => openDialog('wizard') },
     { id: 'tools.symbolEditor', label: 'Symbol editor…', hotkey: 'Ctrl+Alt+B', menuPath: 'Tools/Symbol editor', group: 0, run: () => { openSymbolEditorFor(); } },
