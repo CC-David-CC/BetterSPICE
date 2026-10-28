@@ -245,6 +245,16 @@ impl Live {
         if let Some(d) = ds.into_iter().find(|d| d.is_error()) {
             return Err(d);
         }
+        // an isolated ground's barrier belongs to its domain and sits on the domain's first symbol: an edit on any
+        // symbol of the domain goes through the file and the barrier rule again (fast edit path: the barrier updates)
+        if np.kind == "gnd" && matches!(key, "r_iso" | "c_iso") {
+            let mut c = self.circuit.clone();
+            if let Some(fp) = c.file.parts.get_mut(pi) {
+                fp.p.insert(key.to_string(), serde_json::json!(value));
+            }
+            crate::circuit::remark_iso_barriers(&mut c);
+            return self.edit(&c).map_err(|mut v| v.remove(0));
+        }
         match self.eng.devs[pi].update(&np) {
             Ok(true) => {
                 self.eng.refresh_part_ref(pi, &np);

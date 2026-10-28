@@ -458,6 +458,8 @@ fn net_names(file: &BscFile, blocks: &[String], nets: &[Net], label_pts: &[usize
 /// The first symbol of each isolated ground domain carries the domain's isolation barrier from the domain's
 /// net to the main ground: `_iso` (the domain), `r_iso` and `c_iso` (from the first symbol of the domain that
 /// sets each, else 1 GΩ and 10 pF). A domain wired to the main ground gets none (checks warn).
+/// `r_iso` / `c_iso` belong to the domain (the editor writes them to every symbol of it); the "first symbol that
+/// sets it" rule only settles symbols that disagree (an old file), the same in the SPICE export and the JS engine.
 fn mark_iso_barriers(parts: &mut [Part]) {
     let mut doms: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (i, p) in parts.iter().enumerate() {
@@ -479,6 +481,17 @@ fn mark_iso_barriers(parts: &mut [Part]) {
         p.insert("r_iso".into(), Value::from(r));
         p.insert("c_iso".into(), Value::from(c));
     }
+}
+
+/// The barriers again after an isolated ground's `r_iso` / `c_iso` changed in `c.file` (a live edit): the ground
+/// parts' parameters back from the file (its parts are `c.parts`, in order), then [`mark_iso_barriers`].
+pub fn remark_iso_barriers(c: &mut Circuit) {
+    for (p, fp) in c.parts.iter_mut().zip(&c.file.parts) {
+        if p.kind == "gnd" {
+            p.p = fp.p.clone();
+        }
+    }
+    mark_iso_barriers(&mut c.parts);
 }
 
 /// Build nets from geometry. Never fails; problems become diags later.

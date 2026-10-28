@@ -147,6 +147,10 @@ export function Inspector() {
     && !tl && part.type !== 'wireseg' && !PREVIEW_TYPES.has(part.type) && !isCtrl ? selParts : null;
   // ground, flags, labels and other parts with nothing to set: no model or parameter rows
   const bare = defs.length === 0 && Object.keys(part.p ?? {}).length === 0 && !Object.keys(CATALOG[part.type]?.params ?? {}).length;
+  // an isolated ground's isolation belongs to its domain: shown and set for every symbol of it; the main ground has none
+  const dom = part.type === 'gnd' ? gndDomain(part.p) : '';
+  const domParts = dom ? doc.value.parts.filter(p => p.type === 'gnd' && gndDomain(p.p) === dom) : null;
+  const shownDefs = (ds: ParamDef[]) => (part.type === 'gnd' && !dom ? ds.filter(d => d.key !== 'r_iso' && d.key !== 'c_iso') : ds);
   // keyed by part: a field being typed in belongs to its part, never to the next one selected (an AI select, a reload)
   return (
     <div class="insp" key={group ? sel.join(' ') : part.id}>
@@ -183,7 +187,7 @@ export function Inspector() {
             </div>
           )}
           <TlineGeo part={part} />
-          {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : (tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} all={group ?? undefined} />)}
+          {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : shownDefs(tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} all={group ?? (domParts && d.key !== 'net' ? domParts : undefined)} />)}
           <TlineExtra part={part} />
           {!group && part.type !== 'gnd' && <div class="insp-more">
             {/* a resistor's "quick model" only restates its value */}

@@ -13,6 +13,10 @@ impl Device for Gnd {
     fn pin_currents(&self, _x: &[f64], _st: &States, out: &mut [f64]) {
         out.iter_mut().for_each(|v| *v = 0.0);
     }
+    /// Nothing to update in place, unless the symbol now carries its domain's barrier ([`IsoGnd`]).
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        Ok(!p.has("_iso"))
+    }
 }
 
 /// First symbol of an isolated ground domain (`_iso` set by the netlister): the isolation barrier, `r_iso`

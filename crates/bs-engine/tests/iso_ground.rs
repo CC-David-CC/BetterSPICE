@@ -220,3 +220,35 @@ fn root_label_of_a_domain_joins_it_in_a_file_with_sheets() {
         assert!(close(v(&op, "ISO1"), 5.0, 0.01), "{what}: V(ISO1) = {}", v(&op, "ISO1"));
     }
 }
+
+/// 10 V - 1 MΩ - ISO1, with two ISO1 symbols (G1 carries the barrier); `g2` = G2's own params.
+fn two_symbol_domain(g2: &str) -> String {
+    format!(
+        r#"{{"bsc":1,"parts":[{{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{{"v":10}}}},{{"id":"GND1","type":"gnd","pins":[[0,4]]}},
+        {{"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{{"r":1e6}}}},{{"id":"G1","type":"gnd","pins":[[4,0]],"p":{{"net":"ISO1"}}}},
+        {{"id":"G2","type":"gnd","pins":[[8,0]],"p":{{"net":"ISO1"{g2}}}}}],"wires":[[4,0,8,0]]}}"#
+    )
+}
+
+#[test]
+fn live_edit_of_the_isolation_on_any_symbol_of_a_domain_takes_effect() {
+    // SIM-04: r_iso set live on the domain's second symbol (not the one with the barrier) used to change nothing
+    // until Restart, while Simulate used it
+    let c = load(&two_symbol_domain("")).unwrap();
+    let x = c.net_at([4, 0]).unwrap();
+    let mut l = Live::new(&c).unwrap();
+    assert!(close(l.frame().node_v[x], 10.0 * 1e9 / (1e9 + 1e6), 1e-6), "{}", l.frame().node_v[x]);
+    l.set_param("G2", "r_iso", 1e6).unwrap();
+    l.advance(1e-3, 1e9);
+    assert!(close(l.frame().node_v[x], 5.0, 1e-3), "live after the edit: {}", l.frame().node_v[x]);
+    // the same value in the file: the operating point and the SPICE export use it too
+    let c2 = load(&two_symbol_domain(r#","r_iso":1e6"#)).unwrap();
+    assert!(close(v(&analysis::op(&c2).unwrap(), "ISO1"), 5.0, 1e-6));
+    let s = export::to_spice(&c2);
+    assert!(s.lines().any(|l| l == "RG1_ISO ISO1 0 1e6"), "{s}");
+    // c_iso to 0 and back (the barrier device changes shape): still live
+    l.set_param("G2", "c_iso", 0.0).unwrap();
+    l.set_param("G2", "r_iso", 3e6).unwrap();
+    l.advance(1e-3, 1e9);
+    assert!(close(l.frame().node_v[x], 7.5, 1e-3), "{}", l.frame().node_v[x]);
+}
