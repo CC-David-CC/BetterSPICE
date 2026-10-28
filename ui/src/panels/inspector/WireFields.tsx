@@ -1,6 +1,7 @@
 // Inspector for the plain wire (wireseg): length, size in mm² (with AWG / metric pickers), material, temperature,
 // and the live resistance / inductance it simulates as.
 import { setParam, type Part } from '@/shell/adapters';
+import { showToast } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { wireGeom, awgDiameter, METRIC_MM2, AWG_LIST } from '@/engine/wiregeom';
@@ -18,7 +19,12 @@ export function WireFields({ part }: { part: Part }) {
   const num = (k: string, label: string, unit: string, v: number) => (
     <div class="insp-field">
       <label class="insp-lab" for={`w-${k}`}>{label}</label>
-      <EngInput id={`w-${k}`} class="input insp-in" label={label} unit={unit} value={String(v)} onChange={s => { const x = parseEng(s); if (isFinite(x) && x > 0) (k === 'mm2' ? setSize(x) : setParam(part.id, k, x)); }} />
+      <EngInput id={`w-${k}`} class="input insp-in" label={label} unit={unit} value={String(v)} onChange={s => {
+        // a length or size must be positive; a temperature only above absolute zero (−40 °C and 0 °C were refused)
+        const x = parseEng(s), ok = isFinite(x) && (k === 'temp' ? x > -273.15 : x > 0);
+        if (!ok) { showToast(`${label}: ${s} is out of range (${k === 'temp' ? 'above −273.15 °C' : 'above 0'}); kept the old value.`, 5000, { kind: 'warn' }); return; }
+        if (k === 'mm2') setSize(x); else setParam(part.id, k, x);
+      }} />
     </div>
   );
   return (
