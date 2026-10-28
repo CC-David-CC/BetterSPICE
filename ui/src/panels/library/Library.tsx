@@ -291,8 +291,12 @@ const results = computed<Row[]>(() => {
 
 /** Rows the keyboard can pick (headings and the empty state are skipped). */
 const pickable = (r: Row) => r.k !== 'h' && r.k !== 'z';
-/** Keyboard selection in the search results (↑ / ↓ from the search box, Enter places). */
-const hl = signal(-1);
+/** Keyboard selection in the search results (↑ / ↓ from the search box, Enter places), held by the row it is on: an
+ *  index went to whatever row moved there when a chip, a "+N other models" or a loading catalog shard changed the list. */
+const rowKey = (r: Row): string => r.k === 'm' ? `m:${r.m.id ?? r.m.mpn + '|' + r.m.dialect + '|' + (r.m.file ?? '')}` : r.k === 'q' ? `q:${itemLabel(r.it)}`
+  : r.k === 'u' ? `u:${r.u.id}` : r.k === 'v' ? `v:${r.p.type}|${r.p.variant ?? ''}` : r.k === 'e' ? `e:${r.e.path}` : '';
+const hlKey = signal<string | null>(null);
+const hl = computed(() => { const k = hlKey.value; return k ? results.value.findIndex(r => rowKey(r) === k) : -1; });
 function activate(r: Row) {
   if (r.k === 'q') void placeItem(r.it);
   else if (r.k === 'm') placeModelRow(r.m);
@@ -302,7 +306,7 @@ function activate(r: Row) {
 }
 function moveHl(d: number) {
   const rows = results.peek();
-  for (let i = hl.peek() + d; i >= 0 && i < rows.length; i += d) if (pickable(rows[i])) { hl.value = i; return; }
+  for (let i = hl.peek() + d; i >= 0 && i < rows.length; i += d) if (pickable(rows[i])) { hlKey.value = rowKey(rows[i]); return; }
 }
 
 function Results() {
@@ -339,11 +343,11 @@ export function Library() {
           <Icon name="search" size={18} />
           <input id="lib-search" placeholder={`Search ${fmtCount(total)} models, parts`} value={query.value}
             aria-label="Search models, parts and examples"
-            onInput={e => { query.value = (e.currentTarget as HTMLInputElement).value; hl.value = -1; }}
+            onInput={e => { query.value = (e.currentTarget as HTMLInputElement).value; hlKey.value = null; }}
             onKeyDown={e => {
-              if (e.key === 'Escape') { query.value = ''; hl.value = -1; (e.currentTarget as HTMLInputElement).blur(); e.stopPropagation(); }
+              if (e.key === 'Escape') { query.value = ''; hlKey.value = null; (e.currentTarget as HTMLInputElement).blur(); e.stopPropagation(); }
               else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (query.value.trim() || showAll.value)) { e.preventDefault(); moveHl(e.key === 'ArrowDown' ? 1 : -1); }
-              else if (e.key === 'Enter' && query.value.trim()) {
+              else if (e.key === 'Enter' && (query.value.trim() || showAll.value)) {
                 // the highlighted row, else the first one that can be placed ("/ lm358 Enter")
                 const rows = results.peek(), r = rows[hl.peek()] ?? rows.find(pickable);
                 if (r && pickable(r)) { e.preventDefault(); activate(r); (e.currentTarget as HTMLInputElement).blur(); }
