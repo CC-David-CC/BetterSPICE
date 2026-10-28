@@ -21,7 +21,14 @@ export function ScrollTabs({ children, label, cls = 'stabs' }: { children: Compo
     // on the next frame: the arrows that appear with the overflow narrow the strip (the new tab's × was left cut off)
     if (sel && sel.textContent !== shown.current) { shown.current = sel.textContent; requestAnimationFrame(() => sel.scrollIntoView({ block: 'nearest', inline: 'nearest' })); }
     el.addEventListener('scroll', update, { passive: true });
-    const ro = new ResizeObserver(update);
+    // a narrower strip (window or pane resized) must not leave the selected tab out of sight
+    const ro = new ResizeObserver(() => {
+      update();
+      const s = [...el.querySelectorAll<HTMLElement>('[aria-selected="true"]')].pop();
+      if (!s) return;
+      const a = s.getBoundingClientRect(), b = el.getBoundingClientRect();
+      if (a.left < b.left - 1 || a.right > b.right + 1) s.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
     ro.observe(el);
     return () => { el.removeEventListener('scroll', update); ro.disconnect(); };
   });
