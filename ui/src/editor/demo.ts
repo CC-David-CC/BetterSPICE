@@ -5,7 +5,7 @@ export function bridgeLdoDoc(): BscDoc {
   const D = { is: 1e-9, n: 1.8, model: '1N4007' };
   return {
     bsc: 1,
-    name: 'rectifier_ldo',
+    name: 'Rectifier and LDO',
     category: 'Power supplies',
     description: 'Bridge rectifier, 470 µF reservoir and a 5 V LDO driving a load and an LED. Watch the ripple disappear after the LDO.',
     sim: { dt: 20e-6, speed: 0.01, vRange: 13 },
