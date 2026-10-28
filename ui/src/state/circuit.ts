@@ -664,7 +664,7 @@ export function createSubcircuitFromSelection(name = 'Subcircuit', author: Autho
 
 /* ------------------------------------------------------------ document tabs */
 export interface DocTab { id: number; title: string; path: string | null; dirty: boolean }
-interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[]; diags: Diag[] }
+interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[]; diags: Diag[]; notes: Annotation[]; authors: Record<string, Author> }
 const tabStates = new Map<number, TabState>();
 let tabSeq = 1;
 const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
@@ -685,7 +685,7 @@ effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
 function stashActive() {
   tabStates.set(activeDoc.peek(), {
     root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(), saved: savedRoot,
-    undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(), diags: docDiags.peek(),
+    undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(), diags: docDiags.peek(), notes: annotations.peek(), authors: lastAuthor.peek(),
   });
   refreshTabInfo();
 }
@@ -701,7 +701,8 @@ function restoreTab(id: number) {
   batch(() => {
     root.value = st.root; sheetPath.value = resolvePath(st.root, st.path) ? st.path : []; doc.value = v;
     filePath.value = st.file; dirty.value = st.dirty; savedRoot = st.saved; selection.value = st.selection; highlights.value = null;
-    lastAuthor.value = {}; annotations.value = []; docDiags.value = st.diags;
+    // pinned notes and AI badges belong to the tab (switching away and back dropped them)
+    lastAuthor.value = st.authors; annotations.value = st.notes; docDiags.value = st.diags;
     view.value = { ...st.view, animate: false };
     syncHist();
   });
