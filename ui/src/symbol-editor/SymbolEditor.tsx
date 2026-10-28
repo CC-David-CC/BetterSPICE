@@ -9,8 +9,9 @@ import type { SymState } from '../editor/symbols/types';
 import { hotkeysEnabled } from '../editor/signals';
 import { latinKey } from '../editor/keymap';
 import { saveUserPart, saveUserSymbol } from '../editor/userlib';
-import { saveUserFile } from '../shell/files';
-import { blankSymbol, fitBody, hitSymbol, icBox, moveGraphic, nextPinNumber, parsePinList, problemIndex, round, sideFor, type PinSpec, type Sel } from './model';
+import { saveUserFile, pickFile } from '../shell/files';
+import { registeredSymbols } from '../editor/symbols/usersym';
+import { blankSymbol, fitBody, hitSymbol, icBox, kicadSymbols, moveGraphic, nextPinNumber, parsePinList, problemIndex, round, sideFor, type PinSpec, type Sel } from './model';
 import { SYMED_STYLE } from './style';
 
 export type SymbolEditorTarget =
@@ -116,6 +117,8 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   const [draft, setDraft] = useState<{ a: [number, number]; b: [number, number]; pts?: [number, number][] } | null>(null);
   const [listText, setListText] = useState(() => (target.kind === 'pins' ? target.pins : init.sym.pins).map((p: any) => `${p.number} ${p.name || '-'}${p.function ? ' ' + p.function : ''}`).join('\n'));
   const [status, setStatus] = useState('');
+  /** symbols read from a .kicad_sym this session (offered under "Start from" with the library's) */
+  const [kicad, setKicad] = useState<{ name: string; sym: SymbolDoc }[]>([]);
   /** a Save was tried: the audit's errors read as errors from then on; before, they are the steps still to do (a blank
    *  new symbol greeted the user with a red "1 error") */
   const [tried, setTried] = useState(false);
@@ -184,6 +187,35 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     setSym({ ...sym, ...g, graphics: undefined, titleAt: g.titleAt });
     setSel(null); setStatus(`IC box: ${g.pins.length} pins, body ${g.body.join(', ')}`);
     requestAnimationFrame(fitView);
+  };
+  /** Start from another symbol: its body, pins and drawing replace this one's (the id and name stay); one undo step. */
+  const startFrom = (src: SymbolDoc, what: string) => {
+    const { id: _id, name: _name, bssym: _v, ...rest } = structuredClone(src);
+    setSym({ ...rest, id: sym.id, name: sym.name || src.name || src.id, bssym: 1 } as SymbolDoc);
+    setSel(null); setStatus(`Started from ${what}: ${src.pins.length} pins. Ctrl+Z goes back.`);
+    requestAnimationFrame(fitView);
+  };
+  /** a name picked from the list (or typed in full) */
+  const pickable = (text: string) => { const t = text.trim().toLowerCase(); return !!t && (kicad.some(x => `kicad: ${x.name}`.toLowerCase() === t) || registeredSymbols().some(x => x.id.toLowerCase() === t)); };
+  const fromList = (text: string) => {
+    const t = text.trim().toLowerCase();
+    if (!t) return;
+    const k = kicad.find(x => `kicad: ${x.name}`.toLowerCase() === t);
+    if (k) { startFrom(k.sym, `KiCad symbol ${k.name}`); return; }
+    const s = registeredSymbols().find(x => x.id.toLowerCase() === t || (x.name || '').toLowerCase() === t);
+    if (s) startFrom(s, `symbol ${s.name || s.id}`);
+    else setStatus(`No symbol "${text.trim()}": type part of a name and pick one from the list.`);
+  };
+  const importKicad = async () => {
+    const f = await pickFile('.kicad_sym');
+    if (!f) return;
+    try {
+      const list = kicadSymbols(await f.text());
+      if (!list.length) { setStatus(`${f.name} has no symbol with pins of its own.`); return; }
+      setKicad(list);
+      startFrom(list[0].sym, `KiCad symbol ${list[0].name}`);
+      if (list.length > 1) setStatus(`Read ${list.length} symbols from ${f.name}; started from ${list[0].name}. Pick another under "Start from" (they read "kicad: …").`);
+    } catch (e) { setStatus(`Cannot read ${f.name}: ${e instanceof Error ? e.message : e}`); }
   };
   const placeFromList = () => {
     const specs = parsePinList(listText);
@@ -387,7 +419,8 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
             <button class="se-tool" onClick={() => { setSym({ ...sym, body: fitBody(sym) }); }} title="Shrink / grow the body to the pins"><span>Fit body</span></button>
             <button class="se-tool" onClick={fitView} title="Zoom to the symbol (F)"><span>Zoom fit</span><kbd>F</kbd></button>
             <button class="se-tool" disabled={!sel} onClick={del} title="Delete the selection (Del)"><span>Delete</span><kbd>Del</kbd></button>
-            <button class="se-tool" disabled={!hist.current.undo.length} onClick={undo}><span>Undo</span></button>
+            <button class="se-tool" disabled={!hist.current.undo.length} onClick={undo} title="Undo (Ctrl+Z)"><span>Undo</span></button>
+            <button class="se-tool" disabled={!hist.current.redo.length} onClick={redo} title="Redo (Ctrl+Y, Ctrl+Shift+Z)"><span>Redo</span></button>
           </div>
           <div class="se-canvas" ref={wrapRef}>
             <svg ref={svgRef} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} width={size.w} height={size.h}
@@ -406,6 +439,18 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
             {status && <div class="se-status" role="status">{status}</div>}
           </div>
           <div class="se-side">
+            <div class="card"><h5>Start from <span>or IC box from the pins</span></h5>
+              <div class="se-row se-start">
+                <input class="input" list="se-syms" placeholder="Copy a symbol: type to search" aria-label="Start from a library symbol"
+                  onInput={e => { const el = e.currentTarget as HTMLInputElement; if (pickable(el.value)) { fromList(el.value); el.value = ''; } }}
+                  onKeyDown={e => { if (e.key === 'Enter') { const el = e.currentTarget as HTMLInputElement; fromList(el.value); el.value = ''; } }} />
+                <datalist id="se-syms">
+                  {kicad.map(k => <option key={'k' + k.name} value={`kicad: ${k.name}`} />)}
+                  {registeredSymbols().map(s => <option key={s.id} value={s.id}>{s.name && s.name !== s.id ? s.name : ''}</option>)}
+                </datalist>
+                <button class="btn2 sm" onClick={importKicad} title="Read a KiCad symbol library and start from one of its symbols">Import .kicad_sym…</button>
+              </div>
+            </div>
             <div class="card"><h5>{selPin ? `Pin ${selPin.number}` : selG ? `Graphic · ${selG.kind}` : 'Body'} <span>{selPin || selG ? 'selected' : 'grid units'}</span></h5>
               <div class="se-props">
                 {selPin && sel?.kind === 'pin' && <>

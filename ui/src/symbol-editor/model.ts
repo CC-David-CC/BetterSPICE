@@ -141,3 +141,84 @@ export function problemIndex(msgs: string[]): { pins: Set<number>; graphics: Set
 export function blankSymbol(id = 'new-symbol'): SymbolDoc {
   return { bssym: 1, id, name: '', body: [-3, -2, 3, 2], title: '', pins: [] };
 }
+
+/* ---------------------------------------------------------- KiCad .kicad_sym import */
+type Sx = string | Sx[];
+/** S-expression reader for KiCad files (strings unquoted, lists as arrays). */
+function parseSexpr(text: string): Sx[] {
+  const out: Sx[] = [], stack: Sx[][] = [out];
+  const re = /\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+))/gy;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) && m[0].length) {
+    const top = stack[stack.length - 1];
+    if (m[1]) { const l: Sx[] = []; top.push(l); stack.push(l); }
+    else if (m[2]) { if (stack.length > 1) stack.pop(); }
+    else top.push(m[3] !== undefined ? m[3].replace(/\\(.)/g, '$1') : m[4]);
+  }
+  return out;
+}
+const kids = (l: Sx[], head: string) => l.filter((x): x is Sx[] => Array.isArray(x) && x[0] === head);
+const kid = (l: Sx[], head: string) => kids(l, head)[0];
+const num = (x: Sx | undefined) => (typeof x === 'string' ? parseFloat(x) : NaN);
+const KI_ROLE: Record<string, PinRole> = { input: 'in', output: 'out', bidirectional: 'bidir', tri_state: 'tristate', passive: 'passive', power_in: 'power_in',
+  power_out: 'power_out', open_collector: 'open_collector', open_emitter: 'open_emitter', no_connect: 'nc', unspecified: 'unspecified', free: 'unspecified' };
+
+/**
+ * Symbols of a KiCad symbol library (.kicad_sym) as symbol documents: pins (unit 1, the normal body style) with
+ * their side, role and shape, rectangles, polylines and circles. KiCad millimetres become grid units of 1.27 mm (50 mil,
+ * the schematic grid the importer uses), y pointing down. Symbols that only extend another one are skipped.
+ */
+export function kicadSymbols(text: string): { name: string; sym: SymbolDoc }[] {
+  const lib = parseSexpr(text).find((x): x is Sx[] => Array.isArray(x) && x[0] === 'kicad_symbol_lib');
+  if (!lib) throw new Error('not a KiCad symbol library (no "kicad_symbol_lib")');
+  const g = (mm: number) => round(mm / 1.27);
+  const out: { name: string; sym: SymbolDoc }[] = [];
+  for (const s of kids(lib, 'symbol')) {
+    const name = String(s[1] ?? '');
+    // the symbol itself and its unit / body-style sub-symbols ("NAME_1_1"); unit 0 is common to every unit
+    const parts = [s, ...kids(s, 'symbol').filter(u => { const m = /_(\d+)_(\d+)$/.exec(String(u[1] ?? '')); return !m || ((m[1] === '0' || m[1] === '1') && m[2] !== '2'); })];
+    const pins: SymPin[] = [], graphics: SymGraphic[] = [];
+    for (const p of parts) {
+      for (const pin of kids(p, 'pin')) {
+        const at = kid(pin, 'at') || [];
+        const x = Math.round(num(at[1]) / 1.27), y = Math.round(-num(at[2]) / 1.27), ang = ((Math.round(num(at[3]) || 0) % 360) + 360) % 360;
+        if (!isFinite(x) || !isFinite(y)) continue;
+        const shape = String(pin[2] ?? 'line');
+        pins.push({
+          name: String((kid(pin, 'name') || [])[1] ?? ''), number: String((kid(pin, 'number') || [])[1] ?? pins.length + 1), at: [x, y],
+          // the pin points from its connection point into the body: 0° = body to the right of it
+          side: ang === 180 ? 'r' : ang === 90 ? 'b' : ang === 270 ? 't' : 'l',
+          role: KI_ROLE[String(pin[1])] ?? 'unspecified',
+          ...(shape === 'inverted' || shape === 'clock' || shape === 'inverted_clock' ? { shape } : {}),
+        });
+      }
+      for (const r of kids(p, 'rectangle')) {
+        const a = kid(r, 'start') || [], b = kid(r, 'end') || [];
+        const x0 = g(num(a[1])), y0 = g(-num(a[2])), x1 = g(num(b[1])), y1 = g(-num(b[2]));
+        if ([x0, y0, x1, y1].every(isFinite)) graphics.push({ kind: 'rect', at: [Math.min(x0, x1), Math.min(y0, y1)], to: [Math.max(x0, x1), Math.max(y0, y1)] });
+      }
+      for (const l of kids(p, 'polyline')) {
+        const pts = kids(kid(l, 'pts') || [], 'xy').map(q => [g(num(q[1])), g(-num(q[2]))] as [number, number]).filter(q => q.every(isFinite));
+        if (pts.length >= 2) graphics.push({ kind: 'polyline', pts });
+      }
+      for (const c of kids(p, 'circle')) {
+        const ce = kid(c, 'center') || [], r = g(num((kid(c, 'radius') || [])[1]));
+        if (isFinite(r) && r > 0) graphics.push({ kind: 'circle', at: [g(num(ce[1])), g(-num(ce[2]))], r });
+      }
+    }
+    if (!pins.length && !graphics.length) continue; // "extends" another symbol: nothing of its own to draw
+    // body: the graphics' extent, else the box the pins' inner ends span
+    const xs: number[] = [], ys: number[] = [];
+    for (const gr of graphics) {
+      const pts: [number, number][] = gr.kind === 'rect' ? [gr.at, gr.to] : gr.kind === 'polyline' ? gr.pts : gr.kind === 'circle' ? [[gr.at[0] - gr.r, gr.at[1] - gr.r], [gr.at[0] + gr.r, gr.at[1] + gr.r]] : [];
+      for (const q of pts) { xs.push(q[0]); ys.push(q[1]); }
+    }
+    const sym: SymbolDoc = { bssym: 1, id: name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'kicad-symbol', name, body: [-3, -2, 3, 2], title: '', pins };
+    if (xs.length) sym.body = [round(Math.min(...xs)), round(Math.min(...ys)), round(Math.max(...xs)), round(Math.max(...ys))];
+    else if (pins.length) sym.body = fitBody(sym);
+    // a single rectangle is the body itself (drawn without a graphics list); anything more is kept as drawn
+    if (graphics.length > 1 || (graphics.length === 1 && graphics[0].kind !== 'rect')) sym.graphics = graphics;
+    out.push({ name, sym });
+  }
+  return out;
+}

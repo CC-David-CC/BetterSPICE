@@ -45,6 +45,8 @@ export const SYMED_STYLE = `
 .symed .se-orient figcaption { font-size: 10px; color: var(--muted); }
 .symed .se-list { width: calc(100% - 24px); margin: 10px 12px 6px; height: 110px; padding: 6px 8px; resize: vertical; font-size: 12px; line-height: 1.4; }
 .symed .se-row { display: flex; align-items: center; gap: 10px; padding: 0 12px 10px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+.symed .se-start { padding-top: 10px; }
+.symed .se-start .input { flex: 1 1 140px; min-width: 0; }
 .symed .se-hint { min-width: 0; flex: 1 1 200px; line-height: 1.4; }
 @media (max-width: 1400px) { .symed .se-body { grid-template-columns: 104px minmax(0, 1fr) 330px; } }
 `;
