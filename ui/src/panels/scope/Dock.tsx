@@ -5,7 +5,7 @@ import { computed } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
-import { scope, diags, frameSlow } from '@/shell/adapters';
+import { scope, frameSlow } from '@/shell/adapters';
 import { badgeDiags } from '@/shell/CanvasSlot';
 import { LogicAnalyzer, logicView } from '@/logic';
 import { Icon } from '@/shell/icons';
