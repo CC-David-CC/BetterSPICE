@@ -356,10 +356,11 @@ export class LiveCore {
     pk.n++;
     const bin = 2 * this.sampleDt;
     if (t - pk.t0 < bin) return;
-    // two rows at 1/4 and 3/4 of the bin: per channel the extreme that came first, then the other one
+    // two rows at the bin's first and last step: per channel the extreme that came first, then the other one. On a
+    // slope those are the bin's ends, so the trace stays a slope (rows at 1/4 and 3/4 drew it as a staircase).
     for (let r = 0; r < 2; r++) {
       const off = this.reserveRow();
-      this.rows[off] = pk.t0 + (r ? 0.75 : 0.25) * (t - pk.t0);
+      this.rows[off] = r ? t : pk.t0;
       for (let k = 0; k < nc; k++) {
         const loFirst = pk.tlo[k] <= pk.thi[k];
         this.rows[off + 1 + k] = (r === 0) === loFirst ? pk.lo[k] : pk.hi[k];

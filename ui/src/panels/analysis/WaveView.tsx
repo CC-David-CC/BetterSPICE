@@ -194,18 +194,24 @@ export function WaveView(props: WaveViewProps) {
         const count = i1 - i0;
         if (count <= plotW * 2) {
           for (let k = i0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === i0 ? g.moveTo(px, py) : g.lineTo(px, py); }
+          g.stroke();
         } else {
-          let first = true;
+          // one filled bar per pixel column, from its min to its max, stretched to touch the previous column's bar so
+          // the trace stays connected. A single stroke zig-zagging over thousands of columns (a fast signal zoomed
+          // out) took the GPU tens of ms per frame; bars cost about as much as a plain line.
+          g.fillStyle = g.strokeStyle;
+          let pLo = NaN, pHi = NaN;
           for (let col = 0; col < plotW; col++) {
             const a = lowerBound(x, toX(PAD_L + col)), b = Math.min(n, lowerBound(x, toX(PAD_L + col + 1)));
             if (b <= a) continue;
-            const [lo, hi] = rangeMinMax(s.values, a, b);
-            const px = PAD_L + col + 0.5;
-            if (first) { g.moveTo(px, toPy(hi)); first = false; } else g.lineTo(px, toPy(hi));
-            g.lineTo(px, toPy(lo));
+            let [lo, hi] = rangeMinMax(s.values, a, b);
+            if (!(lo <= hi)) { pLo = pHi = NaN; continue; }
+            if (hi < pLo) hi = pLo; else if (lo > pHi) lo = pHi;
+            pLo = lo; pHi = hi;
+            const y0 = toPy(hi), y1 = toPy(lo), h = Math.max(1.5, y1 - y0);
+            g.fillRect(PAD_L + col, (y0 + y1) / 2 - h / 2, 1, h);
           }
         }
-        g.stroke();
       });
       if (hov) {
         const tx = toX(hov[0]);

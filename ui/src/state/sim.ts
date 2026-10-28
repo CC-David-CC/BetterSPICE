@@ -66,10 +66,12 @@ const engineDiags = signal<Diag[]>([]);
 /** Every diagnostic: editor (file / op), engine load (pre-solve checks), runtime (E_NEWTON, ...). Exact engine messages. */
 export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value]);
 
-/** Scope samples per live window (6 s of wall time). 2400 left a 13 kHz 555 at 12 ms/s with 2.6 samples per period,
- *  drawn as triangles; at this size a zoomed-in scope still shows each cycle's shape, and the plot draws a per-pixel
- *  min / max envelope when the whole window is on screen. */
-const H = 1 << 15;
+/** Scope samples in the live ring: a few per pixel of a wide screen, so the whole window (zoomed out) costs little;
+ *  detail comes from sampling faster when the scope is zoomed in (setZoomSpan), like a real scope's time/div. */
+const H = 1 << 13;
+/** Most scope rows per real second, whatever the zoom: a zoomed-in view at a fast timebase would otherwise ingest a
+ *  row per engine step (500 k/s at 100 ms/s) on the UI thread. */
+const ROWS_MAX = 60_000;
 function newStore(n: number): TraceStore { return { H, t: new Float64Array(H), v: Array.from({ length: n }, () => new Float64Array(H).fill(NaN)), head: 0, count: 0 }; }
 export const traces = signal<Traces>({ probes: doc.peek().probes, store: newStore(doc.peek().probes.length), window: (doc.peek().sim.speed || 0.01) * 6, version: 0 });
 
@@ -86,7 +88,8 @@ function histPush(t: number, vals: (j: number) => number) {
   hs.skip = hs.stride - 1;
   if (hs.n === HIST_MAX) {
     const half = HIST_MAX >> 1;
-    for (let k = 0; k < half; k++) hs.t[k] = hs.t[2 * k];
+    // each new pair spans its four: the first one's time and the last one's (a slope stays a slope, not a staircase)
+    for (let k = 0; k < half; k += 2) { hs.t[k] = hs.t[2 * k]; hs.t[k + 1] = hs.t[2 * k + 3]; }
     // every 4 samples become 2 at the times of the 1st and 3rd: the lowest and the highest of the 4, in the order they
     // came (the live core's peak detect sends min / max pairs; keeping every other sample would drop one of each pair)
     for (const a of hs.v) {
@@ -278,7 +281,8 @@ function ingestRows(m: FrameMsg) {
     if (!traceOk) continue;
     // (a tolerance: the core's peak-detect rows come exactly one interval apart and must not be dropped by round-off)
     if (t < nextSample - iv * 1e-3 && !(m.force && r === m.nRows - 1)) continue;
-    nextSample = t + iv;
+    // peak-detect pairs sit at their bin's first and last step, closer than one interval to the next bin's first
+    nextSample = t + iv * 0.2;
     const h = s.head;
     s.t[h] = t;
     for (let j = 0; j < cols.length; j++) {
@@ -533,10 +537,13 @@ export function setSpeed(s: number) {
 }
 export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; send({ t: 'sampleDt', dt: sampleIv() }); }
 /** Width of the live scope's zoomed-in view (null: the whole window). Like a real scope's time/div, a shorter view
- *  samples faster: the ring then holds 8 views' worth of samples instead of the whole window, so a fast signal zoomed
- *  to a few cycles shows their shape at any timebase (the part of the window older than that refills as it runs). */
+ *  samples faster: the ring then covers two views instead of the whole window, so a fast signal zoomed to a few
+ *  cycles shows their shape at any timebase (the part of the window older than that refills as it runs). */
 let zoomSpan: number | null = null;
-function sampleIv() { const w = traces.peek().window; return (zoomSpan && zoomSpan * 8 < w ? zoomSpan * 8 : w) / H; }
+function sampleIv() {
+  const w = traces.peek().window, cover = zoomSpan && zoomSpan * 2 < w ? zoomSpan * 2 : w;
+  return Math.max(cover / H, speed.peek() / ROWS_MAX);
+}
 export function setZoomSpan(span: number | null) {
   const z = span && span > 0 && isFinite(span) ? span : null;
   if (z === zoomSpan) return;
