@@ -1,5 +1,5 @@
 // Analysis view state: chosen kind, parameters per kind, last result, cross-probed traces.
-import { signal, effect } from '@preact/signals';
+import { signal, effect, batch } from '@preact/signals';
 import { runAnalysis, analysisDoc, addTracesFromAll, reprobe } from '@/shell/adapters';
 import { showToast, logActivity, viewMode, openDialog, closeDialog } from '@/state/ui';
 import { crossProbe, probeRequest, netHighlight, onChange, root, activeDoc, docs, doc, applyOps, sheetPath, topology } from '@/state/circuit';
@@ -16,9 +16,27 @@ export const analysisKind = signal<AnalysisKind>('tran');
 export const analysisParams = signal<Record<AnalysisKind, Params>>({
   tran: defaults('tran'), ac: defaults('ac'), dc: defaults('dc'), op: defaults('op'), step: defaults('step'), fft: defaults('fft'),
 });
+/** The result the selected analysis tab shows: that tab's own last result (each tab keeps its own, see below). */
 export const analysisResult = signal<AnalysisResult | null>(null);
-/** What the shown result was run with, for the caption: kind, a few words of setup, when, how long. */
-export const lastRun = signal<{ kind: AnalysisKind; desc: string; at: number; ms: number } | null>(null);
+/** What the shown result was run with, for the caption: kind, a few words of setup, when, how long; the circuit's
+ *  parts and wires then (an edit since makes new arrays: the caption says the circuit changed). */
+export interface RunInfo { kind: AnalysisKind; desc: string; at: number; ms: number; parts?: unknown; wires?: unknown }
+export const lastRun = signal<RunInfo | null>(null);
+/** Each analysis tab's last result and run, per document (an operating point tab never shows a DC sweep). */
+export const analysisResults = signal<Partial<Record<AnalysisKind, { result: AnalysisResult; run: RunInfo | null }>>>({});
+// the selected tab shows its own result
+effect(() => {
+  const e = analysisResults.peek()[analysisKind.value];
+  batch(() => { lastRun.value = e?.run ?? null; analysisResult.value = e?.result ?? null; });
+});
+// a result changed in place (probes added or removed, cross-probed traces) stays that tab's
+analysisResult.subscribe(r => {
+  const k = analysisKind.peek(), all = analysisResults.peek(), cur = all[k];
+  if (cur?.result === r || (!r && !cur)) return;
+  const next = { ...all };
+  if (r) next[k] = { result: r, run: cur?.run ?? lastRun.peek() }; else delete next[k];
+  analysisResults.value = next;
+});
 function setupWords(kind: AnalysisKind, p: Params): string {
   const e = (s: string | undefined, u: string) => { const v = parseEng(s ?? ''); return isFinite(v) ? eng(v, u).replace(/⁠/g, '') : `${s} ${u}`; };
   if (kind === 'tran') return e(p.stop, 's');
@@ -137,8 +155,10 @@ export async function runCurrentAnalysis() {
     const r = await runAnalysis(kind, p[kind], p.tran, extraProbes.value, { all: showAllSignals.value, sweep: kind === 'step' && (p.step.base === 'ac' || p.step.base === 'dc') ? p[p.step.base] : undefined });
     // the circuit changed while it ran: its waveforms belong to the previous circuit
     if (gen !== runGen) { showToast(`The circuit changed while the ${kindInText(kind)} ran; its result was discarded.`, 5000); return; }
-    analysisResult.value = r;
-    lastRun.value = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs };
+    const run: RunInfo = { kind, desc: setupWords(kind, p[kind]), at: Date.now(), ms: r.elapsedMs, parts: root.peek().parts, wires: root.peek().wires };
+    // the tab that ran it keeps it, also when another tab was picked meanwhile
+    analysisResults.value = { ...analysisResults.peek(), [kind]: { result: r, run } };
+    if (analysisKind.peek() === kind) batch(() => { lastRun.value = run; analysisResult.value = r; });
     analysisError.value = null;
     logActivity('user', `Ran ${kindInText(kind)} in ${r.elapsedMs.toFixed(0)} ms`);
     // the circuit remembers which analysis it was last run with (no undo step: Ctrl+Z after a run undid only this mark,
@@ -360,17 +380,24 @@ onChange(e => {
 
 /** Setup of each open document tab: switching tabs (also a 'load') brings back what was typed there, not the defaults. */
 const tabParams = new Map<number, Record<AnalysisKind, Params>>();
+const tabResults = new Map<number, typeof analysisResults.value>();
 let paramsTab = activeDoc.peek();
 onChange(e => {
   if (e.kind !== 'load') return;
   const tab = activeDoc.peek();
-  if (tab !== paramsTab) tabParams.set(paramsTab, analysisParams.peek());
+  if (tab !== paramsTab) { tabParams.set(paramsTab, analysisParams.peek()); tabResults.set(paramsTab, analysisResults.peek()); }
   const kept = tab !== paramsTab ? tabParams.get(tab) : undefined;
+  const results = tab !== paramsTab ? tabResults.get(tab) : undefined;
   paramsTab = tab;
-  // a closed tab's setup goes with it
-  for (const id of [...tabParams.keys()]) if (!docs.peek().some(t => t.id === id)) tabParams.delete(id);
+  // a closed tab's setup and results go with it
+  for (const id of [...tabParams.keys()]) if (!docs.peek().some(t => t.id === id)) { tabParams.delete(id); tabResults.delete(id); }
   if (kept) { tabParams.delete(tab); analysisParams.value = kept; } else applyDocDefaults(e.root ?? e.doc);
-  analysisResult.value = null; clearExtraTraces();
+  // the results of this tab's circuit come back with it (another circuit opened here starts with none)
+  tabResults.delete(tab);
+  analysisResults.value = results ?? {};
+  const own = analysisResults.peek()[analysisKind.peek()];
+  batch(() => { lastRun.value = own?.run ?? null; analysisResult.value = own?.result ?? null; });
+  clearExtraTraces();
   // a run in flight belongs to the previous circuit: stop it (ngspice / worker pool) and drop its result
   runGen++;
   if (analysisBusy.peek()) stopRun(true);

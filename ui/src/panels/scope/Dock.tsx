@@ -13,7 +13,7 @@ import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
 import { ScrubTrack } from '@/panels/analysis/ScrubTrack';
 import { fftMag, fftOf } from '@/panels/analysis/synthetic';
-import { analysisResult } from '@/panels/analysis/state';
+import { analysisResult, analysisResults } from '@/panels/analysis/state';
 import { NO_PROBES_HINT } from '@/panels/analysis/probed';
 import { dockExtra } from '@/panels/dock-state';
 import { runCommand } from '@/shell/commands';
@@ -228,8 +228,10 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   );
 }
 
+/** The AC result for the Bode tab: the shown one when it is an AC plot (an AC step too), else the AC tab's last run. */
+const bodeResult = () => { const cur = analysisResult.value; return cur?.kind === 'ac' ? cur : analysisResults.value.ac?.result ?? null; };
 function BodeBody() {
-  const r = analysisResult.value;
+  const r = bodeResult();
   if (r?.kind !== 'ac') return <div class="empty pad">No AC result yet. <button class="linkbtn" onClick={() => runCommand('analysis.ac')}>Set up an AC sweep (F7)</button> to see gain and phase here.</div>;
   // the Bode plot shows the probes, like the Analysis view
   if (!r.bode.series.length) return <div class="empty pad">{NO_PROBES_HINT}{r.missing?.length ? ` (the AC run has no signal for ${r.missing.join(', ')})` : ''}.</div>;
@@ -293,7 +295,7 @@ const errOnly = computed(() => badgeDiags.value.some(d => d.severity === 'error'
 /** Whether each plot tab has something to zoom, measure or fit (its tools are disabled otherwise). A boolean per tab,
  *  so the dock header re-renders only when one flips, not with every scope frame. */
 const plotData = computed(() => {
-  const sc = scope.value, r = analysisResult.value;
+  const sc = scope.value, r = bodeResult();
   return { scope: sc.x.length > 1 && sc.series.length > 0, bode: r?.kind === 'ac' && r.bode.series.length > 0, fft: sc.series.length > 0 && sc.x.length >= 64 };
 });
 

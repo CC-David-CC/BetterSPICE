@@ -230,12 +230,15 @@ function AnalysisBody({ popout }: { popout?: number }) {
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
         {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={removeExtraTraces}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
         {r && (() => {
-          // which run the plot shows, dimmed when another analysis is selected
-          const lr = lastRun.value, stale = analysisKind.value !== r.kind;
+          // which run the plot shows (this tab's own), and whether the circuit changed since
+          const lr = lastRun.value, rt = root.value, edited = !!lr && (rt.parts !== lr.parts || rt.wires !== lr.wires);
           const when = lr ? new Date(lr.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
           const took = r.elapsedMs < 1000 ? `${r.elapsedMs.toFixed(0)} ms` : `${(r.elapsedMs / 1000).toFixed(1)} s`;
-          return <span class={'an-cap' + (stale ? ' stale' : '')} title={`${stale ? `The plot shows the last ${kindInText(r.kind)}; Run for the ${kindInText(analysisKind.value)}. ` : ''}${points ? `${points.toLocaleString('en-US')} points` : ''}${r.synthetic ? ' (preview data)' : ''}`}>
-            {KIND_LABEL[r.kind]}{lr?.kind === r.kind && lr.desc ? ` · ${lr.desc}` : ''}{when && lr?.kind === r.kind ? ` · ${when}` : ''} · {took}</span>;
+          return <>
+            {edited && <span class="chip an-edited" title="Parts or wires changed after this run: Run again for the current circuit">Circuit edited since this run</span>}
+            <span class="an-cap" title={`${points ? `${points.toLocaleString('en-US')} points` : ''}${r.synthetic ? ' (preview data)' : ''}`}>
+              {KIND_LABEL[lr?.kind ?? r.kind]}{lr?.desc ? ` · ${lr.desc}` : ''}{when ? ` · ${when}` : ''} · {took}</span>
+          </>;
         })()}
         <span class="an-hint">{viewMode.value === 'split' ? 'Click a net or part on the schematic to add its trace · ' : ''}Drag to zoom a box · wheel zooms · Ctrl drag pans · double-click resets</span>
       </div>
@@ -251,7 +254,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
       <div class="an-body">
         {!r && (analysisBusy.value
           ? <div class="an-empty" role="status"><b>Simulating…</b><span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>
-          : <div class="an-empty"><b>No results yet</b><span>Press Simulate (F5) for a transient, or pick an analysis above and press Run.</span></div>)}
+          : <div class="an-empty"><b>No {kindInText(analysisKind.value)} result yet</b><span><button class="btn2 sm pri" onClick={runCurrentAnalysis}><Icon name="simgo" size={16} />{`Run ${kindInText(analysisKind.value)}`}</button></span></div>)}
         {r?.kind === 'op' && <OpTable rows={r.op.rows} note={r.note} />}
         {r && shown && !shown.series.length && (
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
