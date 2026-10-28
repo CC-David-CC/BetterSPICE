@@ -102,7 +102,12 @@ function CompactTimebase() {
   const pop = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!at) return;
-    const off = (e: MouseEvent) => { if (!pop.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.tbc')) setAt(null); };
+    // a value being typed is committed first (its blur): closing removed the field before it ever blurred
+    const off = (e: MouseEvent) => {
+      if (pop.current?.contains(e.target as Node) || (e.target as HTMLElement).closest?.('.tbc')) return;
+      if (pop.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      setAt(null);
+    };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setAt(null); } };
     window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true);
     return () => { window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); };
