@@ -676,11 +676,12 @@ function startRelay() {
   })();
   let delay = 3000;
   let ws: WebSocket | null = null;
-  // B7: every failed attempt makes the browser log "WebSocket connection … failed" (16 times in a session without
-  // `bspice serve`). After 3 misses in a row the relay stops trying on a timer and tries again when the window gets
-  // focus (at most every 30 s), saying so once.
-  let misses = 0, lastTry = 0, sleeping = false;
-  const wake = () => { if (sleeping && !ws && Date.now() - lastTry > 30000) { sleeping = false; connect(); } };
+  // B7: every failed attempt makes the browser itself log "WebSocket connection … failed"; page code cannot silence
+  // that line, so the relay tries rarely. After 2 misses in a row (the page load and 3 s later) it stops trying on a timer and tries once more when the
+  // window gets focus, at most every `wakeGap` (60 s, doubling after each failed wake up to 15 min). Its own console
+  // note is written once per page session.
+  let misses = 0, lastTry = 0, sleeping = false, wakeGap = 60000, noted = false;
+  const wake = () => { if (sleeping && !ws && Date.now() - lastTry > wakeGap) { sleeping = false; connect(); } };
   window.addEventListener('focus', wake);
   const connect = () => {
     lastTry = Date.now();
@@ -689,7 +690,7 @@ function startRelay() {
     try { token = localStorage.getItem('bspice.agentToken'); } catch { /* storage blocked */ }
     try { ws = new WebSocket(`ws://127.0.0.1:${port}/ui${token ? `?token=${encodeURIComponent(token)}` : ''}`); } catch (e) { console.warn(`agent relay: cannot connect to ws://127.0.0.1:${port}/ui: ${e}`); return; }
     ws.onopen = () => {
-      delay = 3000; misses = 0;
+      delay = 3000; misses = 0; wakeGap = 60000;
       bridgeState.value = { ...bridgeState.peek(), transport: 'relay', connected: true };
       emitFn('bridge.ready', { title: document.title });
     };
@@ -705,8 +706,9 @@ function startRelay() {
       bridgeState.value = { ...bridgeState.peek(), connected: false };
       ws = null;
       // a relay that was there and went away is retried as before (backing off); one that never answered sleeps
-      if (!ev.wasClean && ++misses >= 3) {
-        if (misses === 3) console.info(`agent relay: no \`bspice serve\` answers on ws://127.0.0.1:${port}/ui; trying again when this window gets focus`);
+      if (!ev.wasClean && ++misses >= 2) {
+        if (!noted) { noted = true; console.info(`agent relay: no \`bspice serve\` answers on ws://127.0.0.1:${port}/ui; trying again now and then when this window gets focus`); }
+        if (misses > 2) wakeGap = Math.min(wakeGap * 2, 15 * 60000); // a failed wake: wait longer before the next one
         sleeping = true;
         return;
       }
