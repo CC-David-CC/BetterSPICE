@@ -1654,6 +1654,11 @@ export class Editor {
       probeOnce({ label: `V ${netShortName(topo, topo.netOf.get(pkey(at[0], at[1])), pathPrefix(C.sheetPath.peek()))}`, kind: 'v', at });
       return;
     }
+    // a net label, power flag, global label or port probes its net; a sheet the pin clicked (these clicks did nothing)
+    const fm = /^(l|pw|g|po):.*@(-?\d+),(-?\d+)$/.exec(hit);
+    const sh = hit.startsWith('sh:') ? (doc.sheets || []).find(s => 'sh:' + s.id === hit) : undefined;
+    const fat: Pt | undefined = fm ? [+fm[2], +fm[3]] : sh?.pins.map(sp => sheetPinAt(sh, sp)).find(q => Math.hypot(wx - q[0] * G, wy - q[1] * G) < 10);
+    if (fat) { probeOnce({ label: `V ${this.netDisplayAt(fat)}`, kind: 'v', at: fat }); return; }
     const part = doc.parts.find(p => p.id === hit);
     if (!part) return;
     const near = part.pins.findIndex(q => Math.hypot(wx - q[0] * G, wy - q[1] * G) < 10);
