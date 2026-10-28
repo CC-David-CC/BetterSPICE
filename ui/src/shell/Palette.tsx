@@ -13,6 +13,7 @@ function whyNot(id: string): string {
   return 'Not available now.';
 }
 import { searchPaletteExtras, type PaletteItem } from '@/panels/library/palette';
+import { models } from '@/panels/library/catalog';
 
 /** Ids of the commands last run from the palette (newest first, 5), remembered per viewer. */
 const RECENT = 'bs.palRecent';
@@ -37,7 +38,8 @@ export function Palette() {
     if (!q.trim()) return [...recent.map(id => cmds.find(c => c.id === id)).filter((c): c is PaletteItem => !!c).map(c => ({ ...c, path: 'Recent' })), ...cmds.filter(c => !recent.includes(c.id))].slice(0, 60);
     return all.map(i => ({ i, s: Math.max(fuzzyScore(q, i.label), fuzzyScore(q, i.path + ' ' + i.label) - 5) }))
       .filter(x => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 60).map(x => x.i);
-  }, [q, commandsVersion.value]);
+  // models: the catalog loads while the palette is open (search asks for every shard): its results fill in as it does
+  }, [q, commandsVersion.value, models.value]);
 
   useEffect(() => { setSel(0); }, [q]);
   useEffect(() => { list.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
