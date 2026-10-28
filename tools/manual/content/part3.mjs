@@ -36,6 +36,7 @@ ${tbl(['Key', 'Speed preset', 'Good for'], [
   [k('4'), '1x: real time', 'Thermal and battery circuits, relays, motors'],
 ])}
 <p>The live engine also has a timestep, shown in the toolbar and status bar. It is set per circuit (1 µs for a new circuit) and kept small enough for the circuit's fastest events. When the computer cannot keep up, simulated time runs slower than the timebase rather than becoming inaccurate.</p>
+<p>The scope shows the last 6 real seconds, so a fast timebase puts many cycles on screen. At 12 ms/s a 13 kHz oscillator fills the window with about 900 cycles, and the scope draws them as a solid band between each trace's lowest and highest value, as an oscilloscope does. Zoom in with the wheel while it runs: like shortening an oscilloscope's time per division, a zoomed view makes the scope sample faster, and each cycle keeps its real shape at any timebase. The part of the window older than eight zoomed views is dropped and fills in again when you zoom out.</p>
 <h3>Changing the circuit while it runs</h3>
 ${bullets([
   'Changing a value, by typing or with a slider, applies at once and keeps the circuit\'s state. Turn a potentiometer and watch a capacitor charge to the new level.',
