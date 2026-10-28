@@ -69,7 +69,7 @@ ${fig('voltage-colours', 'Design voltage colours: orange positive, blue negative
 
 // ------------------------------------------------------------------ probes and scopes
 const scope = () => `
-<p>Probes are the signals you want to watch. The scope plots them live, the analyses plot them in the Analysis view, and the report includes them. Probes are saved in the circuit file, can be selected on the canvas and are part of undo.</p>
+<p>Probes are the signals you want to watch. The scope plots them live, the analyses plot them in the Analysis view, and the report includes them. On the schematic each probe has a tag in its trace colour with its name and its value beside it, always shown (four updates a second; while paused, the value at the scope's playhead). Probes are saved in the circuit file, can be selected on the canvas and are part of undo.</p>
 <h3>Adding probes</h3>
 ${tbl(['How', 'Probe', 'Label'], [
   ['Probe tool ' + k('P') + ', click a wire', 'The net voltage to ground, named after the net (a label, or a part pin)', '<code>V OUT</code>'],

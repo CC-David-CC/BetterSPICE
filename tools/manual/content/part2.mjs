@@ -240,11 +240,20 @@ ${tbl(['Source', 'When', 'Example'], [
   ['You', 'Typed in the inspector, in place on the canvas, with a slider, in the Advanced tab, or by an AI agent.', ''],
 ])}
 <p>The device chapters of Part VI, from ${ref('dev-passive')} on, list every parameter of every device with its default, unit, range and source.</p>
+<h3>Live values</h3>
+<p>Under the Voltage, Current and Power readouts, <b>Live values</b> lists everything the simulation knows about the selected part, with the run time it shows at the right. Click the heading to fold it.</p>
+${bullets([
+  'The part\'s own quantities first. A MOSFET shows Vgs, Vds, Id, Ig, its overdrive (Vgs − Vth, from the model\'s threshold) and its region: Off, Linear or Saturation. A BJT shows Vbe, Vce, Ic, Ib, Ie, β (Ic / Ib) and its region: Off, Active or Saturation. A diode or LED shows Vf and If, an IGBT Vge, Vce and Ic, and a JFET Vgs, Vds and Id.',
+  'Power: the sum of V·I over its pins. Negative means the part delivers power, as a source does.',
+  'The voltage and the current at every pin, named as on the symbol (V d, I g ...). A current is positive into the part.',
+  'Any extra readouts the engine keeps for the device, such as a regulator\'s target voltage.',
+])}
+<p>The readouts change four times a second, so they can be read while the circuit runs. While the simulation is paused, put the scope's playhead on an earlier moment (drag it, or type a time in <b>Go to</b>): the inspector, Measurements and the values on the probe tags show that moment. Press Run to go back to live values.</p>
 <h3>All parameters</h3>
 <p><b>All N parameters</b> opens the Advanced tab of the model dialog with every parameter of the part in a table: Parameter, Key, Value and Range. Numbers, choices and text can all be edited there, and every edit is a normal undo step. ${ref('models#Advanced tab')} describes it.</p>
 <h3>Measurements</h3>
 ${fig('measurements', 'The Measurements panel.', 'narrow')}
-<p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas; the view pans to it if it is off screen. A filter box narrows the list, and the Part, V, I and P column heads sort it. Long values stay on one line, with the full text on hover. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>
+<p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. The numbers change four times a second. While paused, they show the moment under the scope's playhead, so scrubbing the scope scrubs this table too. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas; the view pans to it if it is off screen. A filter box narrows the list, and the Part, V, I and P column heads sort it. Long values stay on one line, with the full text on hover. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>
 `;
 
 export { drawing, sheets, library, inspector };
