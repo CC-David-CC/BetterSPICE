@@ -1,7 +1,8 @@
 // Simulation setup dialog: tabs per analysis, each field with a one-line plain-English explanation.
 import { closeDialog } from '@/state/ui';
 import { revealResults } from '@/shell/reveal';
-import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick } from './state';
+import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick, keepSetup } from './state';
+import { getCommand } from '@/shell/commands';
 import { Icon } from '@/shell/icons';
 import { FIELDS, KIND_HELP, KIND_LABEL, kindInText, defaults } from './fields';
 import type { AnalysisKind } from './types';
@@ -33,7 +34,9 @@ export function SimSetup() {
   // "Start saving at" at or past the stop time would keep nothing
   const late = kind === 'tran' && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
   const blocked = bad.length > 0 || late;
-  const run = () => { closeDialog(); runCurrentAnalysis(); revealResults(); };
+  const run = () => { keepSetup(kind); closeDialog(); runCurrentAnalysis(); revealResults(); };
+  // its key runs this analysis directly once the circuit has a setup for it (QL-13); F6 comes back here
+  const key = getCommand(`analysis.${kind}`)?.hotkey;
   const d = analysisDoc().doc, opts = picks(d);
   // a DC sweep of a current source is in amperes
   const srcType = d.parts.find(x => x.id === (p.source ?? '').trim())?.type ?? '';
@@ -45,7 +48,7 @@ export function SimSetup() {
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg setup" role="dialog" aria-label="Simulation setup"
         onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON' && !blocked) { e.preventDefault(); run(); } }}>
-        <div class="dlg-h"><h2>Simulation setup</h2><span class="x">Esc to close · Enter runs</span></div>
+        <div class="dlg-h"><h2>Simulation setup</h2><span class="x">{key && kind !== 'op' ? `${key} runs it from now on · F6 opens this setup · ` : ''}Esc to close · Enter runs</span></div>
         <div class="tabs" role="tablist">
           {KINDS.map(k => <button key={k} role="tab" aria-selected={k === kind} class={k === kind ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
         </div>

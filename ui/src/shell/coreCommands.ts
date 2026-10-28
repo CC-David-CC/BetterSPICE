@@ -8,7 +8,7 @@ import {
   activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane, showPane,
 } from '@/state/ui';
 import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, selection, doc, sim, running, speed, editor, type Doc } from './adapters';
-import { analysisKind, runCurrentAnalysis } from '@/panels/analysis/state';
+import { analysisKind, runCurrentAnalysis, hasSetup } from '@/panels/analysis/state';
 import * as FILE from '@/editor/file';
 import { runImport } from '@/panels/import/importer';
 import { generateReport } from '@/panels/report/report';
@@ -209,9 +209,11 @@ export function registerCoreCommands() {
     { id: 'sim.setup', label: 'Simulation setup…', hotkey: 'F6', menuPath: 'Simulate/Setup', group: 2, run: () => openDialog('simsetup') },
     // Analysis
     ...(['tran', 'ac', 'dc', 'op', 'step', 'fft'] as const).map((k, i): Command => ({
-      id: `analysis.${k}`, label: ({ tran: 'Transient…', ac: 'AC sweep (.ac)…', dc: 'DC sweep…', op: 'Operating point', step: 'Parameter step (.step)…', fft: 'FFT…' })[k],
+      id: `analysis.${k}`, label: ({ tran: 'Transient', ac: 'AC sweep (.ac)', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step (.step)', fft: 'FFT' })[k],
       hotkey: ['Shift+F5', 'F7', 'F8', 'F9', 'Shift+F7', 'Shift+F8'][i], menuPath: `Analysis/${k}`, group: 0,
-      run: () => { analysisKind.value = k; if (k === 'op') { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
+      // QL-13: the key runs the analysis once the circuit has its setup (saved by the setup dialog); the first time, or with
+      // no setup in the file, it opens the setup. F6 opens the setup of the current analysis at any time.
+      run: () => { analysisKind.value = k; if (k === 'op' || hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
     })),
     { id: 'analysis.view', label: 'Show waveform viewer', hotkey: 'Ctrl+Shift+W', menuPath: 'Analysis/View', group: 1, run: () => { viewMode.value = 'analysis'; } },
     { id: 'analysis.rerun', label: 'Run last analysis again', hotkey: 'Ctrl+F5', menuPath: 'Analysis/Rerun', group: 1, run: () => { runCurrentAnalysis(); revealResults(); } },

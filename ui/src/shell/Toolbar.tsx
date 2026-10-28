@@ -13,7 +13,10 @@ import { eng, parseEng } from './format';
 import { EngInput } from './EngInput';
 import { haltReason } from './CanvasSlot';
 import { MenuItems } from './MenuBar';
-import { analysisParams, setParam, analysisBusy, runStatus, cancelAnalysis } from '@/panels/analysis/state';
+import { analysisParams, setParam, analysisBusy, runStatus, cancelAnalysis, analysisKind } from '@/panels/analysis/state';
+import { openDialog } from '@/state/ui';
+/** the toolbar's .ac / .step buttons show their settings: a click edits them (their keys run them) */
+const openSetup = (k: 'ac' | 'step') => { analysisKind.value = k; openDialog('simsetup'); };
 const SIMBTN_W = { width: '9.6em', justifyContent: 'center' };
 
 function TB({ cmd, icon, on }: { cmd: string; icon: string; on?: boolean }) {
@@ -172,8 +175,8 @@ const GROUPS: Group[] = [
     </div>) },
   { id: 'dt', prio: 2, cmds: [], render: () => <div class="read" style={{ minWidth: '76px' }}><small>Timestep</small><span class="figure">{dtText}</span></div> },
   { id: 'simulate', prio: 10, cmds: ['sim.simulate', 'sim.setup'], render: () => <SimulateGroup />, compact: { render: () => <SimulateGroup compact />, est: 280 } },
-  { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7)" onClick={() => runCommand('analysis.ac')}><code>.ac</code>{acLabel()}</button> },
-  { id: 'step', prio: 0, cls: 'last', cmds: ['analysis.step'], render: () => <button class="anbtn" title="Parameter step setup (Shift+F7)" onClick={() => runCommand('analysis.step')}><code>.step</code>{stepLabel()}</button> },
+  { id: 'ac', prio: 1, cmds: ['analysis.ac'], render: () => <button class="anbtn" title="AC sweep setup (F7 runs it)" onClick={() => openSetup('ac')}><code>.ac</code>{acLabel()}</button> },
+  { id: 'step', prio: 0, cls: 'last', cmds: ['analysis.step'], render: () => <button class="anbtn" title="Parameter step setup (Shift+F7 runs it)" onClick={() => openSetup('step')}><code>.step</code>{stepLabel()}</button> },
 ];
 
 /** "Simulate for [200 ms] max step [1 µs] [Simulate F5]"; compact: the fields without their labels (named in the tooltip). */

@@ -68,6 +68,13 @@ function saveSetup(kind: AnalysisKind) {
   try { applyOps({ op: 'set', id: '$doc', key: `sim.${SIM_KEY[kind]}`, value: out } as any, 'user', { merge: `analysis|${kind}`, summary: `${KIND_LABEL[kind]} setup` }); }
   finally { ownWrite = false; }
 }
+/** The circuit has a saved setup for `kind` (its F-key then runs it; QL-13). */
+export function hasSetup(kind: AnalysisKind): boolean {
+  const s = (root.peek().sim as any)?.[SIM_KEY[kind]];
+  return !!s && typeof s === 'object';
+}
+/** Save the setup as shown (Run in the setup dialog: the next F-key runs it, even when no field was changed). */
+export function keepSetup(kind: AnalysisKind) { saveSetup(kind); }
 /** The setups saved in a circuit's sim block, over `base` (fields the file does not set keep their value). */
 function readSetups(sim: Record<string, any> | undefined, base: Record<AnalysisKind, Params>): Record<AnalysisKind, Params> {
   const p = { ...base };
