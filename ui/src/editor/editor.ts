@@ -1194,9 +1194,11 @@ export class Editor {
       if (!g) { tip.classList.remove('on'); return; }
       const r = S.partReading(h, f);
       if (!r) { tip.classList.remove('on'); return; }
-      const name = CATALOG[g.part.type]?.name || g.part.type;
+      // a ground says which one it is: the main ground, or the isolated domain (its V is the float across the barrier)
+      const dom = g.part.type === 'gnd' ? gndDomain(g.part.p) : '';
+      const name = g.part.type === 'gnd' ? (dom ? `Isolated ground · ${dom}` : 'Main ground') : CATALOG[g.part.type]?.name || g.part.type;
       html = `<b>${esc(h)}</b><span>${esc(name)}${g.value ? ' · ' + esc(g.value) : ''}</span>`;
-      if (g.part.type === 'gnd') html += `<i>V</i><em>${eng(r.pinV[0], 'V')}</em><i>I</i><em>${eng(-r.pinI[0], 'A')}</em>`;
+      if (g.part.type === 'gnd') html += dom ? `<i>V vs GND</i><em>${eng(r.pinV[0], 'V')}</em><i>I barrier</i><em>${eng(-r.pinI[0], 'A')}</em>` : `<i>I</i><em>${eng(-r.pinI[0], 'A')}</em>`;
       else html += `<i>V</i><em>${eng(r.v, 'V')}</em><i>I</i><em>${eng(r.i, 'A')}</em><i>P</i><em>${eng(r.p, 'W')}</em>`;
       const ex = f.extra?.[h];
       if (ex && typeof ex.duty === 'number') html += `<i>DUTY</i><em>${(ex.duty * 100).toFixed(1)}${TS}%</em>`;
