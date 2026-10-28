@@ -223,7 +223,7 @@ const PANELS_SIDE = ['inspector', 'diagnostics', 'activity', 'console', 'logic']
 const PANELS_SCOPE = ['scope', 'bode', 'fft'];
 /** Panels by the shell command that shows them (dock tab, leaving the Analysis view): setting a tab signal alone showed
  *  nothing while the dock was on another tab or hidden. */
-const PANEL_CMD: Record<string, string> = { diagnostics: 'view.diagnostics', activity: 'view.activity', logic: 'view.logic', scope: 'view.scope', bode: 'view.bode', fft: 'view.fft' };
+const PANEL_CMD: Record<string, string> = { console: 'view.console', diagnostics: 'view.diagnostics', activity: 'view.activity', logic: 'view.logic', scope: 'view.scope', bode: 'view.bode', fft: 'view.fft' };
 const DIALOGS = ['examples', 'palette', 'wizard', 'simsetup', 'about', 'shortcuts'];
 
 const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>> = {
@@ -302,10 +302,11 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const name = String(need(p.name, 'name')).toLowerCase();
     const { runCommand } = await import('../shell/commands');
     if (PANEL_CMD[name]) runCommand(PANEL_CMD[name]);
-    else if (name === 'console' || name === 'inspector') {
+    else if (name === 'inspector') {
+      // shown even when the user hid it (Ctrl+Shift+B): the answer says it opened
+      U.showPane('side');
       if (U.viewMode.peek() === 'analysis') U.viewMode.value = 'schematic';
-      if (name === 'console') (await import('../panels/dock-state')).dockExtra.value = 'console';
-      else requestAnimationFrame(() => document.querySelector('.insp-panel')?.scrollIntoView({ block: 'nearest' }));
+      requestAnimationFrame(() => document.querySelector('.insp-panel')?.scrollIntoView({ block: 'nearest' }));
     } else if (DIALOGS.includes(name)) U.openDialog(name as any);
     else throw new RpcError(E_PARAMS, `Unknown panel "${name}". Panels: ${[...PANELS_SIDE, ...PANELS_SCOPE, ...DIALOGS].join(', ')}.`);
     presence(author, `Opened ${name}`);
