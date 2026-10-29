@@ -1,6 +1,6 @@
 {
   "bsc": 1,
-  "name": "Wien-bridge oscillator with diode amplitude control",
+  "name": "Wien-bridge oscillator, 1 kHz, soft diode limiting (1.6 V peak)",
   "category": "Oscillators",
   "description": "R = 10 kΩ and C = 16 nF set 1 kHz. The gain 1 + Rf/Rg starts above 3 and the diodes across part of Rf shunt more of it as the swing grows, so the amplitude settles at about 1.6 V peak with low distortion instead of clipping at the supply.",
   "sim": {"dt":0.000005,"speed":0.005,"vRange":4,"simulate":{"stop":0.06,"maxStep":0.00001}},
