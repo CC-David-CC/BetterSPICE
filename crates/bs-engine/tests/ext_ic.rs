@@ -40,7 +40,8 @@ fn chip_placeholder_draws_idd_and_leaks() {
     let k = op.part_ids.iter().position(|p| p == "U1").unwrap();
     assert!(close(op.pin_i[k][7], 1e-3, 1e-3), "{}", op.pin_i[k][7]);
     assert!(v(&op, "sda") > 3.29);
-    assert!(op.diags.iter().any(|d| d.code == "W_NO_MODEL"), "{:?}", op.diags);
+    // the eeprom variant has a functional model now (chip_mem.rs): no W_NO_MODEL
+    assert!(!op.diags.iter().any(|d| d.code == "W_NO_MODEL"), "{:?}", op.diags);
     // a generic chip with a pinout and an undriven output pin: no error, pin floats at 0 through the leak
     let c = net_var(
         &[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U2", "chip", &["v", "0", "o1", "o2"], r#"{"pinout":"VDD:l GND:l OUT1:r OUT2:r"}"#), ("R1", "res", &["o1", "o2"], r#"{"r":1000}"#)],

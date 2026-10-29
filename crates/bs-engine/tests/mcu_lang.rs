@@ -394,4 +394,63 @@ fn mcu_examples_run() {
     let d = run(&mut l, 0.012);
     quiet("can", &d);
     assert_eq!(logs(&mut l, "U2"), ["frame 0 button 0"]);
+    let mut l = open("mcu-i2c-rtc-clock");
+    let d = run(&mut l, 2.05);
+    quiet("rtc", &d);
+    assert_eq!(logs(&mut l, "U1"), ["time 12 h 30 min 0 s", "time 12 h 30 min 1 s"]);
+}
+
+// ------------------------------------------------------------- memories and RTC on the chip part
+
+fn i2c_chip(variant: &str, code: &str, t: f64) -> (Live, Vec<Diag>) {
+    let pins: &[&str] = if variant == "eeprom" { &["0", "0", "0", "0", "sda", "scl", "0", "v"] } else { &["", "v", "", "", "0", "", "sda", "scl"] };
+    let mut l = live(
+        &[
+            ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+            ("U1", "mcu", &["v", "0", "sda", "scl"], prog(code)),
+            ("U2", "chip", pins, "{}"),
+            ("RP1", "res", &["sda", "v"], r#"{"r":4700}"#),
+            ("RP2", "res", &["scl", "v"], r#"{"r":4700}"#),
+        ],
+        &[("U2", variant)],
+        1e-5,
+    );
+    let d = run(&mut l, t);
+    (l, d)
+}
+
+#[test]
+fn eeprom_page_write_ack_polling_and_read_back() {
+    let code = "bus E i2c SDA SCL 400kHz\nsend E 0x50 0x10 11 22 33\nsend E 0x50 0x10\nprint \"busy ack\" E.ack\nwait 6ms\nsend E 0x50 0x10\nread E 0x50 3 into x\nprint E.byte(0) E.byte(1) E.byte(2) x\n";
+    let (mut l, d) = i2c_chip("eeprom", code, 10e-3);
+    assert!(d.iter().all(|d| d.code != "W_NO_MODEL" && d.code != "E_SCRIPT"), "{d:?}");
+    assert_eq!(logs(&mut l, "U1"), ["busy ack 0", "11 22 33 726561"]);
+}
+
+#[test]
+fn rtc_counts_seconds_after_it_is_started() {
+    let code = "bus R i2c SDA SCL 100kHz\nsend R 0x68 0 0x55 0x59 0x23\nwait 2s\nsend R 0x68 0\nread R 0x68 3 into t\nprint R.byte(0) R.byte(1) R.byte(2)\n";
+    let (mut l, d) = i2c_chip("rtc", code, 2.1);
+    assert!(d.iter().all(|d| d.code != "W_NO_MODEL"), "{d:?}");
+    // 23:59:55 + 2 s = 23:59:57 (BCD 0x57 0x59 0x23)
+    assert_eq!(logs(&mut l, "U1"), ["87 89 35"]);
+    assert_eq!(ro(&l, "U2", "seconds"), 57.0);
+}
+
+#[test]
+fn spi_flash_id_program_and_read() {
+    let code = "bus F spi SCK MOSI MISO CS 1MHz\nsend F 0x9F 0 0 0\nprint \"id\" F.byte(1) F.byte(2) F.byte(3)\nsend F 0x06\nsend F 0x02 0 1 0 0xA5 0x3C\nsend F 0x05 0\nprint \"busy\" F.byte(1) & 1\nwait 1ms\nsend F 0x03 0 1 0 0 0\nprint F.byte(4) F.byte(5)\n";
+    let mut l = live(
+        &[
+            ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+            ("U1", "mcu", &["v", "0", "sck", "mosi", "miso", "cs"], prog(code)),
+            ("U2", "chip", &["cs", "miso", "v", "0", "mosi", "sck", "v", "v"], "{}"),
+            ("RC", "res", &["cs", "v"], r#"{"r":10000}"#),
+        ],
+        &[("U2", "spi_flash")],
+        1e-6,
+    );
+    let d = run(&mut l, 2e-3);
+    assert!(d.iter().all(|d| d.code != "W_NO_MODEL" && !d.code.starts_with("W_MCU")), "{d:?}");
+    assert_eq!(logs(&mut l, "U1"), ["id 239 64 21", "busy 1", "165 60"]);
 }

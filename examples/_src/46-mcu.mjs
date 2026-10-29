@@ -213,4 +213,30 @@ export default function (def) {
     down(c, 'D1', 'led', [66, 12], 'A', 0, LED);
     c.v('V CANH', [40, 39]).v('V TXA', u1.TX).i('I LED', 'D1');
   });
+  def({ slug: 'mcu-i2c-rtc-clock', category: cat, name: 'MCU reads an I2C real-time clock',
+    description: 'U1 starts the DS1307-style RTC U2 at 12:30:00 (writing the seconds register clears its clock-halt bit), then reads the BCD time registers once a second and prints the time to the Console. SDA and SCL share the 4.7 kΩ pull-ups R1 and R2.',
+    sim: { dt: 1e-5, speed: 0.5, vRange: 3.3, simulate: { stop: 3.5, maxStep: 2e-5 } } }, c => {
+    supply(c);
+    mcu(c, 'U1', [16, 12], [
+      '# DS1307-style RTC at 0x68: registers 0, 1, 2 = seconds, minutes, hours in BCD',
+      'bus RTC i2c SDA SCL 100kHz',
+      'send RTC 0x68 0 0x00 0x30 0x12   # pointer 0, then 00 s, 30 min, 12 h: the clock starts',
+      'wait 500ms                        # read between two ticks of the clock',
+      '',
+      'loop',
+      '  send RTC 0x68 0                 # set the register pointer to 0',
+      '  read RTC 0x68 3 into t          # seconds, minutes, hours',
+      '  s = (RTC.byte(0) >> 4) * 10 + (RTC.byte(0) & 15)',
+      '  m = (RTC.byte(1) >> 4) * 10 + (RTC.byte(1) & 15)',
+      '  h = (RTC.byte(2) >> 4) * 10 + (RTC.byte(2) & 15)',
+      '  print "time" h "h" m "min" s "s"',
+      '  wait 1s',
+      'end',
+    ], { SDA: 'SDA', SCL: 'SCL' });
+    down(c, 'R1', 'res', [30, 4], '3V3', 'SDA', { r: 4700 });
+    down(c, 'R2', 'res', [34, 4], '3V3', 'SCL', { r: 4700 });
+    c.sym('U2', 'chip', [48, 12], 'r', {}, 'rtc');
+    stubs(c, 'U2', { VCC: '3V3', GND: 0, VBAT: '3V3', SDA: 'SDA', SCL: 'SCL' });
+    c.v('V SDA', [30, 9]).v('V SCL', [34, 9]);
+  });
 }

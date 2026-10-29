@@ -20,6 +20,7 @@ use crate::params::Spec;
 pub mod amux;
 pub mod analog;
 pub mod board;
+pub mod chip_mem;
 pub mod audio;
 pub mod common;
 pub mod ctrl;

@@ -93,4 +93,4 @@ channels), so old circuits keep working.
 ## Examples
 
 `examples/digital-control/`: `mcu-blink`, `mcu-button-led`, `mcu-pot-pwm-fan`, `mcu-uart-two-mcus`, `mcu-i2c-oled`,
-`mcu-can-two-nodes` (sources: `examples/_src/46-mcu.mjs`).
+`mcu-can-two-nodes`, `mcu-i2c-rtc-clock` (sources: `examples/_src/46-mcu.mjs`). The `chip` variants `eeprom` (24C02), `spi_flash` (W25Q) and `rtc` (DS1307) answer the I2C / SPI masters (DEVICES_EXT.md `chip`).

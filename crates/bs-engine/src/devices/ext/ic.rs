@@ -163,6 +163,9 @@ impl Chip {
         if p.variant.as_deref().is_some_and(|v| !CHIP_VARIANTS.contains(&v)) {
             return Err(variant_err(p, CHIP_VARIANTS));
         }
+        if matches!(p.variant.as_deref(), Some("eeprom" | "spi_flash" | "rtc")) {
+            return super::chip_mem::MemChip::build(p, chip_names(p));
+        }
         Self::build_with(p, chip_names(p))
     }
 

@@ -1904,6 +1904,14 @@
     "file": "digital-control/mcu-can-two-nodes.bsc"
   },
   {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-i2c-rtc-clock",
+    "name": "MCU reads an I2C real-time clock",
+    "description": "U1 starts the DS1307-style RTC U2 at 12:30:00 (writing the seconds register clears its clock-halt bit), then reads the BCD time registers once a second and prints the time to the Console. SDA and SCL share the 4.7 kΩ pull-ups R1 and R2.",
+    "file": "digital-control/mcu-i2c-rtc-clock.bsc"
+  },
+  {
     "category": "Sensors",
     "family": "sensors",
     "slug": "wheatstone-strain-gauge",
