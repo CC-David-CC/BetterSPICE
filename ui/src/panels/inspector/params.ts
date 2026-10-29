@@ -15,6 +15,7 @@ export interface ParamDef {
 }
 export interface ParamLimit { gt?: number; ge?: number; le?: number; int?: boolean }
 
+const IC_UNSET: Partial<ParamDef> = { unset: 'from the operating point', note: 'Empty: the run starts from the operating point. A value on any capacitor or inductor starts the whole circuit from the initial values instead.' };
 const P = (key: string, label: string, unit: string, def: number, extra: Partial<ParamDef> = {}): ParamDef => ({ key, label, unit, def, ...extra });
 
 export const TYPE_NAME: Record<string, string> = {
@@ -35,9 +36,10 @@ export const TYPE_SYM: Record<string, string> = {
 
 export const PARAMS: Record<string, ParamDef[]> = {
   res: [P('r', 'Resistance', 'Ω', 1000, { main: true, min: 0.1, max: 1e7 })],
-  // ic: the value at t = 0 (set on any capacitor or inductor, the circuit starts from these instead of the operating point)
-  cap: [P('c', 'Capacitance', 'F', 1e-6, { main: true, min: 1e-12, max: 1 }), P('esr', 'ESR', 'Ω', 0), P('ic', 'Initial voltage', 'V', 0)],
-  ind: [P('l', 'Inductance', 'H', 1e-3, { main: true, min: 1e-9, max: 10 }), P('dcr', 'Winding resistance', 'Ω', 0), P('ic', 'Initial current', 'A', 0)],
+  // ic: the value at t = 0 (set on any capacitor or inductor, the circuit starts from these instead of the operating
+  // point); unset is not 0: it means "from the operating point"
+  cap: [P('c', 'Capacitance', 'F', 1e-6, { main: true, min: 1e-12, max: 1 }), P('esr', 'ESR', 'Ω', 0), P('ic', 'Initial voltage', 'V', 0, IC_UNSET)],
+  ind: [P('l', 'Inductance', 'H', 1e-3, { main: true, min: 1e-9, max: 10 }), P('dcr', 'Winding resistance', 'Ω', 0), P('ic', 'Initial current', 'A', 0, IC_UNSET)],
   pot: [P('r', 'Total resistance', 'Ω', 10000, { min: 10, max: 1e7 }), P('pos', 'Wiper position', '', 0.5, { main: true, min: 0, max: 1 }), P('r_end', 'End resistance', 'Ω', 50, { note: 'Left at each end of the track (default 0.5 % of the total).' })],
   xfmr: [P('lp', 'Primary inductance', 'H', 1e-3), P('ratio', 'Turns ratio', '', 1, { main: true, min: 0.01, max: 100 }), P('k', 'Coupling', '', 0.999)],
   switch: [P('closed', 'Closed', '', 1, { options: ['0', '1'], note: 'Click the switch on the canvas to toggle it.' }), P('ron', 'On resistance', 'Ω', 0.01), P('roff', 'Off resistance', 'Ω', 1e9)],
@@ -50,7 +52,8 @@ export const PARAMS: Record<string, ParamDef[]> = {
   vcvs: [P('gain', 'Gain', 'V/V', 1, { main: true, min: -1e3, max: 1e3 })],
   vccs: [P('gm', 'Transconductance', 'S', 1e-3, { main: true })],
   // with a chemistry (variant) the voltage follows soc x cells on the chemistry curve; `v` set pins it (ext/board.rs Battery)
-  battery: [P('v', 'Fixed voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, note: 'Leave empty on a battery with a chemistry: its voltage then follows the state of charge.' }), P('soc', 'State of charge', '', 0.8, { min: 0, max: 1 }), P('cells', 'Cells in series', '', 1, { min: 1, max: 24 }),
+  battery: [P('v', 'Fixed voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, unset: 'from the chemistry curve', when: p => !!p.variant, note: 'Leave empty on a battery with a chemistry: its voltage then follows the state of charge.' }),
+    P('v', 'Voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, when: p => !p.variant }), P('soc', 'State of charge', '', 0.8, { min: 0, max: 1 }), P('cells', 'Cells in series', '', 1, { min: 1, max: 24 }),
     P('capacity_ah', 'Capacity', 'Ah', 2), P('r', 'Internal resistance', 'Ω', 0.05), P('r1', 'Polarisation resistance', 'Ω', 0.02), P('c1', 'Polarisation capacitance', 'F', 2000)],
   comparator: [P('hyst', 'Hysteresis', 'V', 0, { main: true, min: 0, max: 1 }), P('tpd', 'Propagation delay', 's', 1e-7), P('opendrain', 'Open drain', '', 0, { options: ['0', '1'] })],
   vref: [P('v', 'Voltage', 'V', 2.5, { main: true, min: 0.5, max: 10 }), P('rout', 'Output resistance', 'Ω', 0.1)],
