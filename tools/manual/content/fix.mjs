@@ -18,7 +18,7 @@ export const DIAG = [
   ]],
   ['Parameters and models', [
     ['E_PARAM', 'R1 parameter r = 0 is out of range, allowed > 0. Or: is not a number. Also wrong PWL points, unknown power block kinds, bad filter coefficients, LUT tables, state machines, wire sizes, unknown variants, min-max order, unknown logic families.', 'Set the value inside the range given in the message.'],
-    ['W_NO_MODEL', 'X3 has no model: assign one. Or: U2 has no functional model, it only loads its supply pins.', 'Double-click the part and choose a model.'],
+    ['W_NO_MODEL', 'X3 has no model: assign one. Or: U2 has no functional model, it only loads its supply pins. Only a few chips are left that behave this way (the generic and USB-UART chips, the I\u00b2C and SPI device placeholders).', 'Double-click the part and choose a model, or, for a blank Subcircuit / IC, choose <b>Edit subcircuit</b> and draw the inside.'],
     ['E_MODEL (Simulate only)', 'X3 (vendor model …) is accurate-only: it runs in Simulate, and the live simulation leaves its pins open. A warning.', 'Press Simulate, or give it a behavioural equivalent.'],
     ['W_SYMBOL_ONLY', 'A part the engine has no model for is left unconnected and the rest runs.', 'Replace it with a simulated part, or keep it for the drawing.'],
     ['E_PARSE', 'The circuit file is not valid .bsc JSON at line L, column C.', 'Fix the JSON there.'],
@@ -33,8 +33,10 @@ export const DIAG = [
     ['E_NUMERIC', 'The voltage of a net or the current of a pin is not a finite number.', 'Look for parameters near 10<sup>308</sup> or 10<sup>-308</sup>.'],
     ['E_PARAM (analyses)', 'Transient stop time, AC source and range, DC sweep source and step problems, too many points, and Simulation cancelled.', 'The message names the setting.'],
   ]],
-  ['Control blocks', [
-    ['E_SCRIPT', 'U3 line 4 col 18: the Rhai message. Or: the code has no step function. Or: step() exceeded 100 000 operations.', 'Fix the code at the line and column.'],
+  ['Control blocks and microcontrollers', [
+    ['E_SCRIPT', 'U3 line 4 col 18: the Rhai message. Or: the code has no step function. Or: step() exceeded 100 000 operations. For an MCU program: <i>U1 line 3 col 3: FAN is a pwm pin; write FAN = 0.5 for 50 % duty</i>, <i>wait 10 needs a unit</i>, <i>y has no value</i>.', 'Fix the code at the line and column. The message says what to write.'],
+    ['W_MCU_PIN', 'U1 pin BTN floats: it sits at 1.1 V, between the logic levels, so it reads random values. Or: pin LED sources 40 mA (a pin is rated about 25 mA). Or: pin X drives high but sits at 0.2 V, shorted or fights another output.', 'Give an input a pull (<code>pin BTN in pullup</code>). Add a series resistor, or drive the load through a transistor. Never join two outputs.'],
+    ['W_MCU_BUS', 'U1 bus OLED: SDA has no pull-up resistor, so the transfer fails. Or: no target answered (NACK). Or: a UART framing error. Or: chip select CS floats while the MCU is in reset. Or: nobody acknowledged the CAN frame.', 'Add 2.2 to 10 kΩ pull-ups on SDA and SCL, check the address and the wiring, use the same baud rate on both UARTs, add a 10 kΩ pull-up on CS, add a second CAN node and 120 Ω terminations.'],
     ['E_SCRIPT (warning)', 'An output or input channel that does not exist, or an unknown adc_config trigger.', 'Use a channel the block has.'],
   ]],
   ['Device warnings', [
@@ -110,8 +112,14 @@ const GROUPS = [
     ['<code>E_VSRC_SHORT</code>: <i>"V1 is shorted"</i>', 'A wire joins both pins of a source.', 'Delete that wire.'],
     ['<code>E_NEWTON</code> or <code>E_TIMESTEP</code> (did not converge)', 'The solver could not find a solution at that instant, often at a hard switching edge.', 'The message names the part. Add series resistance, slow the edges of sources, or lower <b>max step</b>. In Simulate, try the Gear method (' + ref('analyses#Transient') + ').'],
     ['<code>E_PARAM</code>: <i>"R1 parameter r = 0 is out of range"</i>', 'A value outside what the part accepts.', 'Type a value inside the range the message gives. For a link, use a wire, not 0 Ω.'],
-    ['A field turns red and the toolbar says <i>"… is not a value (try 4.7k, 100n, 2.2u), kept …"</i>', 'The text is not a number BetterSPICE reads.', 'Type a plain number or an SI prefix: <code>4k7</code>, <code>100n</code>, <code>1Meg</code>. A comma decimal (<code>1,5</code>) is refused.'],
-    ['<code>W_NO_MODEL</code>: <i>"X3 has no model: assign one."</i>', 'An IC box or vendor part with no model.', 'Double-click the part and choose a model (' + ref('howto-parts#Choose the model a part uses') + ').'],
+    ['A red line under a field, <i>"abc" is not a value: try 4k7, 10u, 1meg</i>, and a message <i>"… kept …"</i>', 'The text is not a number the part can take: not a number, zero for a resistance, or a negative delay.', 'Type a plain number or an SI prefix: <code>4k7</code>, <code>100n</code>, <code>1Meg</code>. A comma decimal (<code>1,5</code>) is refused. The line says what the field needs.'],
+    ['<code>W_NO_MODEL</code>: <i>"X3 has no model: assign one."</i>', 'An IC box or vendor part with no model.', 'Double-click the part and choose a model (' + ref('howto-parts#Choose the model a part uses') + '). A blank Subcircuit / IC can instead be built: double-click it (' + ref('sheets#Editing a subcircuit') + ').'],
+    ['<code>W_MCU_PIN</code>: <i>"U1 pin BTN floats … so it reads random values"</i>', 'An MCU input that nothing drives rests at half the supply.', 'Write <code>pin BTN in pullup</code> in the code, or wire a 10 kΩ resistor to VDD or GND (' + ref('mcu#GPIO: outputs and inputs') + ').'],
+    ['<code>W_MCU_PIN</code>: <i>"pin LED sources 40 mA (an MCU pin is rated about 25 mA)"</i>', 'The pin drives more than its limit, or two outputs are joined.', 'Add a series resistor (330 Ω for an LED) or drive the load through a transistor.'],
+    ['<code>W_MCU_BUS</code>: <i>"SDA … has no pull-up resistor, so the transfer fails"</i>, and <code>OLED.ack</code> is 0', 'I²C lines are open-drain and go high only through pull-ups.', 'Add 2.2 kΩ to 10 kΩ from SDA and from SCL to VDD (' + ref('mcu#I²C') + ').'],
+    ['<code>W_MCU_BUS</code>: <i>"no target answered (NACK)"</i>', 'The 7-bit address is wrong, or the target is not powered or not wired.', 'Check the address in the datasheet (0x3C for an SSD1306), the target\u2019s supply and the wiring.'],
+    ['An MCU line is marked red in the code box, and the chip does not run', 'The program has a mistake, <code>E_SCRIPT</code>.', 'Read the status line under the code: it names the line and says what to write, for example <code>wait 10ms</code> instead of <code>wait 10</code> (' + ref('mcu#Errors in the code') + ').'],
+    ['The MCU has no pin I declared', 'The code has an error above that line, or the name is a supply pin, or the program is the old script API (<code>fn step()</code>).', 'Fix the error shown under the code. Declare I/O pins with other names than VDD and GND.'],
     ['A small open dot on a pin, <code>E_UNCONNECTED_PIN</code>', 'A pin with nothing on it, shown 1.5 s after your last edit. It is a warning.', 'Wire the pin, or leave it if it is meant to be open. <b>Wire it</b> and <b>Delete</b> in the Diagnostics row do it in one step.'],
   ]],
   ['The result looks wrong', 'First ask which result you are reading: the live simulation or a Simulate run (' + ref('concepts#When to trust which result') + ').', [

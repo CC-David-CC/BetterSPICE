@@ -106,11 +106,12 @@ T('howto-draw', 'Type exact values and tune them with sliders', ['change a value
   steps: [
     'Click the part. The inspector shows its main parameters. Select several parts of one type to set them all at once.',
     'Click a field (its value is selected), type the value with an SI prefix, for example <code>4k7</code>, <code>100n</code> or <code>1Meg</code>, and press ' + k('Enter') + '.' + see('The value applies at once and keeps the circuit running.'),
-    'To tune, drag the slider under the field. The whole drag is one undo step.',
-    'Optional: set the slider\'s <b>Min</b>, <b>Max</b> and <b>Log</b> under it for a useful range.',
+    'To step to a neighbour, press ' + k('Up') + ' or ' + k('Down') + ' in the field, or ' + k('PageUp') + ' and ' + k('PageDown') + ' for the next standard value. The chevron at the right of the field lists the standard values.',
+    'To tune, drag the slider under the field, or drag the field\'s label sideways. The whole drag is one undo step.',
+    'Optional: set the slider\'s <b>Min</b>, <b>Max</b> and <b>Log</b> under it for a useful range. A field with no slider has a small slider button beside its label.',
   ],
   result: 'The value is saved with the part. Double-clicking a value label on the canvas edits it in place too.',
-  ifNot: [['The field turns red', 'The text is not a number. <code>1,5</code> (comma decimal), <code>1.2.3</code>, <code>12/3</code> and junk after the number such as <code>4k7x</code> are refused.'], ['A value a million times off', 'In fields, <code>M</code> is mega. Write <code>1Meg</code> for mega and <code>1m</code> for milli to be safe.']],
+  ifNot: [['A red line under the field', 'The text is not a value the part can take. <code>1,5</code> (comma decimal), <code>1.2.3</code>, <code>12/3</code>, junk after the number such as <code>4k7x</code>, zero for a resistance and a negative delay are refused with a reason, and the old value stays.'], ['A value a million times off', 'In fields, <code>M</code> is mega. Write <code>1Meg</code> for mega and <code>1m</code> for milli to be safe.']],
   seeAlso: `${ref('inspector#Typing numbers')}, ${ref('inspector#Sliders')}.`,
 }),
 T('howto-draw', 'Organise a big circuit with sheets and buses', ['hierarchy', 'subcircuit', 'block', 'sub-sheet', 'bus'], {
@@ -123,6 +124,18 @@ T('howto-draw', 'Organise a big circuit with sheets and buses', ['hierarchy', 's
   ],
   result: 'The circuit simulates exactly as before. Parts inside are named with a prefix, like <code>S1/R3</code>.',
   seeAlso: `${ref('sheets')}.`,
+}),
+T('howto-draw', 'Build the inside of a subcircuit myself', ['edit subcircuit', 'blank IC', 'make a block', 'sub-sheet tab', 'X1', 'subckt'], {
+  goal: 'Place a box with pins and draw what is inside it, without a vendor model.',
+  steps: [
+    'Press ' + k('X') + ' and place a <b>Subcircuit / IC</b>. Wire the circuit around it to its pins.',
+    'Double-click it, or right-click it and choose <b>Edit subcircuit</b>.' + see('The box becomes a sheet and opens in its own tab, <b>\u21b3 X1</b>, with one port for every pin.'),
+    'Draw the circuit between the ports, as on any sheet.',
+    'Click the circuit\'s tab to go back to the top level, and <b>\u21b3 X1</b> to go back in. The \u00d7 on the \u21b3 tab closes only that tab.',
+  ],
+  result: 'The circuit runs with what you drew inside. One undo brings the plain box back.',
+  ifNot: [['A double-click opens the model dialog', 'The part has a vendor model. Only a blank Subcircuit / IC can be edited this way.']],
+  seeAlso: `${ref('sheets#Editing a subcircuit')}.`,
 }),
 ].join('');
 
@@ -325,6 +338,19 @@ T('howto-parts', 'Get a model from datasheet numbers', ['Quick model', 'fit a mo
   ],
   result: 'The part now behaves as the datasheet says at the test point. A part that had a vendor model is renamed <i>model</i> (fitted) and no longer loads the vendor file.',
   seeAlso: `${ref('models#Quick model tab')}.`,
+}),
+T('howto-parts', 'Run a program on a microcontroller', ['MCU', 'Arduino', 'firmware', 'GPIO', 'blink an LED', 'code', 'UART', 'I2C', 'SPI', 'CAN', 'PWM', 'ADC'], {
+  goal: 'Write a short program for a microcontroller and watch its pins drive the circuit around it.',
+  before: 'A circuit with a supply, and an LED with a resistor to wire to the chip.',
+  steps: [
+    'Place the generic MCU (type <code>microcontroller</code> in the library search) and wire VDD and GND.',
+    'Select it, click <b>Code</b> in the inspector and pick a <b>Template…</b>, for example <b>Blink</b>.' + see('The chip grows a pin for every <code>pin</code> and <code>bus</code> line.'),
+    'Wire the new pins to the circuit and press ' + k('Space') + '. Edit the program in the code box and click away to apply it.',
+    'Open Diagnostics (' + k('Alt+6') + ') if the status line under the code shows a warning, and add what it says: a pull-up, a series resistor.',
+  ],
+  result: 'The program runs in simulated time and drives the pins like real ones. Probe a pin to see it on the scope.',
+  ifNot: [['A red line in the code box', 'The status line says what to write instead, for example a unit after <code>wait</code>.'], ['<code>W_MCU_PIN</code> or <code>W_MCU_BUS</code>', 'A floating input, an overloaded pin or a missing I\u00b2C pull-up. ' + ref('mcu#Warnings you may see') + ' lists each fix.']],
+  seeAlso: `${ref('mcu')}, ${ref('mcu#Templates and examples')}.`,
 }),
 T('howto-parts', 'Make a part from a datasheet', ['Part Wizard', 'new part', 'custom part', 'bspart', 'create component'], {
   goal: 'Turn a datasheet into a part file with min, typ and max values, pins and an optional symbol and SPICE model.',

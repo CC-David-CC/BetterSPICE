@@ -28,7 +28,7 @@ ${tbl(['Key', 'Type', 'Meaning'], [
   ['<code>labels</code>', 'list of {name, at}', 'Net labels. The same name is the same net on a sheet.'],
   ['<code>power</code>', 'list of {net, at, style}', 'Power flags, global by name. style: bar, arrow, gnd, chassis.'],
   ['<code>globals</code>, <code>ports</code>', 'list of {name, at}', 'Global labels, and sheet ports inside a child sheet.'],
-  ['<code>probes</code>', 'list', 'Scope probes: {label, kind (v, vd or i), at, ref, part, pin, scope}.'],
+  ['<code>probes</code>', 'list', 'Scope probes: {label, kind (v, vd or i), at, ref, part, pin, scope, color, value, tag}. <code>value: true</code> shows the live value in the probe\u2019s tag. <code>tag: [dx, dy]</code> is where the tag sits, in grid units from the probed point (absent: beside the probe). <code>color</code> is the trace colour.'],
   ['<code>graphics</code>', 'list', 'Text, lines, rectangles, circles, arcs, polylines. No electrical meaning.'],
   ['<code>sheets</code>', 'list', 'Hierarchical sheets: {id, name, file or doc, at, size, pins}.'],
   ['<code>buses</code>, <code>busEntries</code>', 'list', 'Drawing aids. They never connect.'],
@@ -43,6 +43,7 @@ ${tbl(['sim key', 'Meaning'], [
   ['<code>ac</code>', '{source, fStart, fStop, ppd, out}: the AC setup.'],
 ])}
 <p>A part is <code>{id, type, variant, pins, p}</code>: the designator, the device type, the symbol variant, its pin points in the order the device lists them, and its parameters in SI units. A part can also have <code>sliders</code> (the inspector slider ranges), <code>symbol</code> and <code>symPins</code> for a custom symbol. Model references live in <code>p</code>: <code>model</code>, <code>lib</code>, <code>libSource</code>, <code>modelId</code>, <code>modelLine</code>, <code>pinmap</code>.</p>
+<p>A microcontroller (<code>mcu</code>) keeps its program in <code>p.code</code>, as text in the MCU language (${ref('mcu')}); its pins come from the <code>pin</code> and <code>bus</code> lines of that text, and the part\u2019s <code>pins</code> are laid out again when the code changes. The memory, flash and RTC chips are <code>chip</code> parts with the variants <code>eeprom</code>, <code>spi_flash</code> and <code>rtc</code>. A battery keeps its chemistry in <code>variant</code> and its start in <code>soc</code>. A sine source can carry <code>delay</code>. A sheet made with <b>Edit subcircuit</b> is an ordinary entry in <code>sheets</code>, with the inside in <code>doc</code>.</p>
 ${code(`{
   "bsc": 1,
   "name": "RC step",

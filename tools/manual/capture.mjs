@@ -76,6 +76,7 @@ const clipSel = (sel, pad = 0, maxH = 0) => page => page.evaluate((sel, pad, max
   const height = Math.min(innerHeight - y, Math.max(...rs.map(r => r.bottom)) - y + pad);
   return { x, y, width: Math.min(innerWidth - x, Math.max(...rs.map(r => r.right)) - x + pad), height: maxH ? Math.min(maxH, height) : height };
 }, sel, pad, maxH);
+const codeClip = page => page.evaluate(() => { const a = document.querySelector('aside.side').getBoundingClientRect(), c = document.querySelector('.code-tab').getBoundingClientRect(), mp = document.querySelector('.meas-panel')?.getBoundingClientRect(); return { x: a.left, y: a.top, width: a.width, height: Math.min(innerHeight - a.top, c.bottom - a.top + 8, mp ? mp.top - a.top - 2 : 9999) }; });
 const clipBox = (x, y, width, height) => () => ({ x, y, width, height });
 
 const BROKEN = {
@@ -212,6 +213,26 @@ const SEQS = [
     await ev(d => window.__bs.openDocJson(d, 'broken-divider.bsc'), BROKEN)(page); await sleep(900); await dock('diagnostics')(page); await sleep(800);
     await snap('diagnostics-quickfix', canvasDock);
   } },
+  // ---- fourth edition: editable subcircuits (double-click a blank Subcircuit: it becomes a sheet and opens in a "↳ X1" tab)
+  { name: 'subckt-edit', seq: async (page, snap) => {
+    await ev(() => { const { C } = window.__bsState; C.newTab(); }) (page); await sleep(500);
+    await ev(() => { const { C } = window.__bsState; C.applyOps({ op: 'add', part: { type: 'subckt', at: [20, 10] } }); window.__bsEditor.fit(false); })(page); await sleep(500);
+    await rightClickPart('X1')(page); await sleep(500);
+    await snap('subckt-menu', clipSel('.bs-menu', 60));
+    await key('Escape')(page);
+    const [x, y] = await partXY(page, 'X1');
+    await page.mouse.click(x, y); await sleep(150); await page.evaluate(([x, y]) => window.__bsEditor.canvas.dispatchEvent(new MouseEvent('dblclick', { clientX: x, clientY: y, bubbles: true })), [x, y]); await sleep(900);
+    await ev(() => {
+      const { C } = window.__bsState; const P = n => C.doc.peek().ports.find(p => p.name === n).at;
+      const p1 = P('1'), p2 = P('2'), p3 = P('3');
+      C.applyOps({ op: 'add', part: { id: 'R1', type: 'res', pins: [[p1[0] + 4, p1[1]], [p1[0] + 8, p1[1]]], p: { r: 1000 } } });
+      C.applyOps({ op: 'add', part: { id: 'R2', type: 'res', pins: [[p2[0] + 4, p2[1]], [p2[0] + 8, p2[1]]], p: { r: 1000 } } });
+      C.applyOps({ op: 'wire', a: p1, b: [p1[0] + 4, p1[1]] }); C.applyOps({ op: 'wire', a: p2, b: [p2[0] + 4, p2[1]] });
+      C.applyOps({ op: 'wire', a: [p1[0] + 8, p1[1]], b: p3, via: 'hv' }); C.applyOps({ op: 'wire', a: [p2[0] + 8, p2[1]], b: p3, via: 'hv' });
+      window.__bsEditor.fit(false);
+    })(page); await sleep(900);
+    await snap('subckt-tab', page => page.evaluate(() => { const t = document.querySelector('.doctabs').getBoundingClientRect(), c = document.querySelector('main.canvas').getBoundingClientRect(); return { x: c.left, y: t.top, width: c.width, height: Math.min(c.bottom - t.top, 520) }; }));
+  } },
 ];
 
 const SCENES = [
@@ -265,6 +286,8 @@ const SCENES = [
   { name: 'model-library', steps: [...ex('switching-converters/sync-buck.bsc'), warm(0.002), ev(() => { const m = window.__bs.firstPartOfType(['nmos', 'pmos']); if (m) window.__bs.model(m, 'library'); }), wait(3500)] },
   { name: 'model-quick', steps: [...ex('switching-converters/sync-buck.bsc'), pause, ev(() => { const m = window.__bs.firstPartOfType(['nmos', 'pmos']); if (m) window.__bs.model(m, 'quick'); }), wait(1500)] },
   { name: 'model-advanced', steps: [...ex('switching-converters/sync-buck.bsc'), pause, ev(() => { const m = window.__bs.firstPartOfType(['nmos', 'pmos']); if (m) window.__bs.model(m, 'advanced'); }), wait(1500)] },
+  { name: 'model-params-search', steps: [...ex('switching-converters/sync-buck.bsc'), pause, ev(() => { const m = window.__bs.firstPartOfType(['nmos', 'pmos']); if (m) window.__bs.model(m, 'advanced'); }), wait(1200),
+    async page => { const inp = await page.$('.modal input'); if (inp) { await inp.click(); await page.keyboard.type('capac'); await sleep(900); } }] },
   ...[0, 1, 2, 3, 4, 5, 6].map(s => ({ name: 'wizard-' + s, steps: [pause, ev(s => window.__bs.wizard(s), s), wait(1300)] })),
   { name: 'symbol-editor', steps: [pause, run('tools.symbolEditor'), wait(1500)] },
   { name: 'my-parts', steps: [pause, run('tools.myParts'), wait(1500)] },
@@ -306,6 +329,23 @@ const SCENES = [
   { name: 'analysis-edited', steps: [...ex(HP), warm(0.01), ...analysis('ac'), ev(() => { const r = window.__bs.firstPartOfType(['res']); window.__bsState.C.applyOps({ op: 'set', id: r, key: 'r', value: 2200 }, 'user', { summary: 'Changed a resistor' }); }), wait(1200)] },
   { name: 'analysis-notrun', steps: [...ex(HP), warm(0.01), ...analysis('ac'), run('analysis.show.fft'), wait(1200)] },
   { name: 'scope-empty', steps: [key('n', 'Control'), wait(800), run('view.scope'), wait(800)], clip: page => page.evaluate(() => ({ x: 280, y: Math.round(innerHeight * 0.62), width: 1000, height: Math.round(innerHeight * 0.38) - 26 })) },
+  // ---- fourth edition: the MCU language, the new inspector, probe tags
+  { name: 'mcu-code', steps: [...ex('digital-control/mcu-pot-pwm-fan.bsc'), pause, select(['U1']), wait(800), ev(() => { [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code')?.click(); }), wait(900)], clip: codeClip },
+  { name: 'mcu-code-syntax', steps: [...ex('digital-control/mcu-blink.bsc'), pause, select(['U1']), wait(800), ev(() => { [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code')?.click(); }), wait(600),
+    ev(() => { const d = document.querySelector('details.code-ref'); d?.setAttribute('open', ''); d?.scrollIntoView({ block: 'end' }); }), wait(700)], clip: codeClip },
+  { name: 'mcu-code-error', steps: [...ex('digital-control/mcu-blink.bsc'), pause, select(['U1']), wait(800), ev(() => { [...document.querySelectorAll('.insp-tabs button')].find(x => x.textContent === 'Code')?.click(); }), wait(600),
+    ev(() => window.__bsState.C.applyOps([{ op: 'set', id: 'U1', key: 'code', value: '# Blink\npin LED out\n\nloop\n  LED toggle\n  wait 500\nend\n' }], 'user', 'Edited U1 code')), wait(1200)], clip: codeClip },
+  { name: 'mcu-symbol', steps: [...ex('digital-control/mcu-i2c-oled.bsc'), warm(0.01), pause, select(['U1']), wait(800)], clip: page => page.evaluate(() => { const e = window.__bsEditor, r = e.canvas.getBoundingClientRect(), p = window.__bsState.C.doc.peek().parts.find(x => x.id === 'U1'); const xs = p.pins.map(q => r.left + e.ox + q[0] * 20 * e.scale), ys = p.pins.map(q => r.top + e.oy + q[1] * 20 * e.scale); const x = Math.max(r.left, Math.min(...xs) - 120), y = Math.max(r.top, Math.min(...ys) - 90); return { x, y, width: Math.min(r.right, Math.max(...xs) + 260) - x, height: Math.min(r.bottom, Math.max(...ys) + 90) - y }; }) },
+  { name: 'mcu-blink-run', steps: [...ex('digital-control/mcu-blink.bsc'), warm(0.2), wait(500)] },
+  { name: 'mcu-uart-run', steps: [...ex('digital-control/mcu-uart-two-mcus.bsc'), warm(0.1), dock('console'), wait(1500)] },
+  { name: 'mcu-warn-float', steps: [...ex('digital-control/mcu-button-led.bsc'),
+    ev(() => window.__bsState.C.applyOps([{ op: 'set', id: 'U1', key: 'code', value: '# Button to LED, no pull-up\npin BTN in\npin LED out\n\nloop\n  if BTN is low\n    LED on\n  else\n    LED off\n  end\n  wait 10ms\nend\n' }], 'user', 'Edited U1 code')), wait(500), warm(0.02), dock('diagnostics'), wait(1500)] },
+  { name: 'mcu-warn-i2c', steps: [...ex('digital-control/mcu-i2c-oled.bsc'),
+    ev(() => window.__bsState.C.applyOps([{ op: 'del', ids: ['R1', 'R2'] }], 'user', 'Removed the pull-ups')), wait(500), warm(0.02), dock('diagnostics'), wait(1500)] },
+  { name: 'insp-presets', steps: [...ex(HP), warm(0.01), ev(() => { const r = window.__bs.firstPartOfType(['res']); window.__bs.select([r]); }), wait(1000), pause,
+    async page => { await page.click('button.pi-pre'); await sleep(700); }] },
+  { name: 'insp-battery', steps: [ev(d => window.__bs.openDocJson(d, 'battery.bsc'), one('battery', 'liion', { cells: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 760) },
+  { name: 'probe-tags', steps: [...ex(HP), warm(0.03), ev(() => { const C = window.__bsState.C; for (const p of C.doc.peek().probes) C.applyOps({ op: 'set', id: C.probeId(p), key: 'value', value: true }, 'user', { summary: 'value on' }); }), warm(0.04), wait(800)], clip: clipSel('main.canvas', 0, 600) },
   ...SEQS,
 ];
 // a one-part circuit: the part X1 across a load, for inspector pictures

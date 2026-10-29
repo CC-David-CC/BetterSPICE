@@ -14,7 +14,7 @@ ${rows?.length ? params(rows) : ''}
 ${after}`;
 
 const SRC = {
-  insp: 'Default, inspector', imp: 'Default, inspector, board import', file: 'File or Advanced tab only', card: 'Vendor model card, Advanced tab',
+  insp: 'Default, inspector', imp: 'Default, inspector, board import', file: 'File or All parameters only', card: 'Vendor model card, All parameters tab',
   q: 'Default, inspector, Quick model', all: 'Default, inspector, Quick model, board import',
 };
 
@@ -30,7 +30,7 @@ ${tbl(['Column', 'Meaning'], [
   ['Parameter, Key, Unit', 'The label in the inspector, the key used in the file, in a parameter step (<code>R1.r</code>) and by AI agents, and the unit.'],
   ['Default', 'The value the engine uses when the part does not set one. A part placed from the library can carry its own starting value, given in the text.'],
   ['Range', 'Values outside the range are refused with <code>E_PARAM</code>, for example <i>"R1 parameter r = 0 is out of range, allowed > 0."</i>'],
-  ['Value comes from', 'Where the value can be set: the default, the inspector (typed or with a slider), the Quick model fit, a vendor model card, a part file, or a board import. Every parameter can also be set in the Advanced tab and by an AI agent.'],
+  ['Value comes from', 'Where the value can be set: the default, the inspector (typed or with a slider), the Quick model fit, a vendor model card, a part file, or a board import. Every parameter can also be set in the All parameters tab and by an AI agent.'],
 ])}
 <p>Numbers in a circuit file are plain SI values. Text with a suffix (<code>"4.7k"</code>) is accepted too. A key that is missing takes its default. A key the device does not know is kept in the file and ignored.</p>
 <h3>Typical values in the inspector</h3>
@@ -81,7 +81,7 @@ ${dev({ name: 'Wire (length, gauge)', type: 'wireseg', pins: '1, 2', prefix: 'W'
 export const sources = () => `
 <p>Every voltage source has a <b>+</b> and a <b>-</b> pin and forces V(+) - V(-). Every current source drives its current out of the <b>+</b> pin into the circuit and back in at <b>-</b>. A source delivering power shows a negative current at its + pin, because pin currents are measured into the part.</p>
 <h3>Changing the source type</h3>
-<p>The inspector's <b>Source type</b> list turns a source into another kind in place, keeping its pins and wires: DC voltage, Sine (AC), Square, Function generator, Pulse, PWL, Battery, DC current, Sine current, Function generator current. Levels and frequency carry over as far as the new waveform allows. Every source shows a live preview of its waveform.</p>
+<p>The inspector's <b>Source type</b> list turns a source into another kind in place, keeping its pins and wires: DC voltage, Sine (AC), Square, Function generator, Pulse, PWL, Battery, DC current, Sine current, Function generator current. Levels and frequency carry over as far as the new waveform allows. Every source shows a live preview of its waveform. A battery keeps its chemistry and never gets pinned to a made-up voltage.</p>
 ${pair('insp-sine', 'A sine source: amplitude, frequency, offset and phase, with the preview.', 'insp-funcgen', 'A function generator set to a 30 % square wave.')}
 <h3>How sources behave in each analysis</h3>
 ${tbl(['Analysis', 'Behaviour'], [
@@ -97,7 +97,8 @@ ${dev({ name: 'Sine source', type: 'vsin', key: 'A', pins: '+, -', prefix: 'V' }
   [['Amplitude (peak)', 'amp', 'V', '5', 'any. Slider 0 to 400 V.', SRC.insp, 'Peak, not peak to peak or RMS. 230 V RMS mains is 325 V peak.'],
    ['Frequency', 'freq', 'Hz', '50', '0 to 10<sup>15</sup>. Slider 0.1 Hz to 10 MHz.', SRC.insp, ''],
    ['DC offset', 'offset', 'V', '0', 'any', SRC.insp, ''],
-   ['Phase', 'phase', '°', '0', 'any', SRC.insp, '']])}
+   ['Phase', 'phase', '°', '0', 'any', SRC.insp, ''],
+   ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'The source holds its starting value (offset + amp · sin(phase)) until then, with no jump. Like SIN TD in SPICE.']])}
 ${dev({ name: 'Pulse source', type: 'vpulse', key: 'Alt+A', pins: '+, -', prefix: 'V' }, '<p>The SPICE pulse: low, a linear rise, high for the width, a linear fall, low until the end of the period.</p>',
   [['Low (initial)', 'v1', 'V', '0', 'any', SRC.insp, 'Level before the delay and between pulses.'],
    ['High (pulsed)', 'v2', 'V', '5', 'any', SRC.insp, ''],
@@ -107,9 +108,10 @@ ${dev({ name: 'Pulse source', type: 'vpulse', key: 'Alt+A', pins: '+, -', prefix
    ['Pulse width', 'width', 's', '5 µs', '≥ 0', SRC.insp, 'Time at the high level between the end of the rise and the start of the fall.'],
    ['Period', 'period', 's', '10 µs', '≥ 1 fs', SRC.insp, 'If rise + width + fall is longer, the pulse is cut at the period.']],
   '<p>For a PWM signal of duty D at the 50 % level, set width = D · period - (rise + fall) / 2.</p>')}
-${dev({ name: 'Square wave source', type: 'vsquare', pins: '+, -', prefix: 'V', cls: 'approximate' }, '<p>A square wave with fixed edges of 1 ns or a thousandth of the period, whichever is shorter. For delay, phase or slow edges use the function generator.</p>',
+${dev({ name: 'Square wave source', type: 'vsquare', pins: '+, -', prefix: 'V', cls: 'approximate' }, '<p>A square wave with fixed edges of 1 ns or a thousandth of the period, whichever is shorter, and an optional start delay. For phase or slow edges use the function generator.</p>',
   [['Low level', 'vlo', 'V', '0', 'any', SRC.insp, ''], ['High level', 'vhi', 'V', '5', 'any', SRC.insp, ''],
-   ['Frequency', 'freq', 'Hz', '1 kHz', '> 0', SRC.insp, ''], ['Duty cycle', 'duty', '% (stored 0 to 1)', '50 %', '0 to 1', SRC.insp, 'High time at the 50 % level.']])}
+   ['Frequency', 'freq', 'Hz', '1 kHz', '> 0', SRC.insp, ''], ['Duty cycle', 'duty', '% (stored 0 to 1)', '50 %', '0 to 1', SRC.insp, 'High time at the 50 % level.'],
+   ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'The output stays low until then.']])}
 ${dev({ name: 'Function generator', type: 'vfunc', pins: '+, -', prefix: 'V', cls: 'approximate', variants: 'square, sine, triangle, sawtooth (the waveform)' },
   '<p>A bench function generator. The variant is the waveform, chosen with the Square, Sine, Triangle and Sawtooth buttons. The current version, <code>ifunc</code>, is the same with <b>ipp</b> in amps (default 2 mA, centred).</p>',
   [['Frequency', 'freq', 'Hz', '1 kHz', '> 0', SRC.insp, ''],
@@ -120,24 +122,34 @@ ${dev({ name: 'Function generator', type: 'vfunc', pins: '+, -', prefix: 'V', cl
    ['Rise time', 'rise', 's', '1 ns', '≥ 0 (up to 45 % of the period)', SRC.insp, 'Square edges.'],
    ['Fall time', 'fall', 's', '1 ns (sawtooth: period / 1000)', '≥ 0', SRC.insp, 'Square falling edge, or the sawtooth flyback.'],
    ['Phase', 'phase', '°', '0', 'any', SRC.insp, 'A positive phase advances the waveform.'],
-   ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'A pulse waveform holds its low level until then. A sine is only shifted.']])}
+   ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'Every waveform, the sine too, holds its starting level until then and then starts its first period.']])}
 ${dev({ name: 'Piecewise-linear source', type: 'vpwl', pins: '+, -', prefix: 'V' },
-  '<p>Straight lines between time and value points. Before the first point the first value holds, after the last the last value holds. Two points at the same time make a step. Type one point per line, <code>1ms 5V</code>, or several separated by commas: <code>0 0, 1m 5, 2m 5, 3m 0</code>. Press Ctrl+Enter or click away to apply. The points are sorted by time.</p>',
+  '<p>Straight lines between time and value points. Before the first point the first value holds, after the last the last value holds. Two points at the same time make a step. The points are sorted by time. The inspector shows them as a table, under a preview of the waveform.</p>' +
+  tbl(['In the table', 'What it does'], [
+    ['A cell', 'Type a time or a value, with units such as <code>1ms</code> or <code>5V</code>. Enter or Tab applies, Esc puts the stored value back.'],
+    ['<b>+</b>', 'Adds a point after the last one.'],
+    ['<b>×</b> on a row', 'Deletes the point. At least one point stays.'],
+    ['<b>Edit as text</b>', 'The same points as text, one per line (<code>1ms 5V</code>) or separated by commas (<code>0 0, 1m 5, 2m 5, 3m 0</code>). Press Ctrl+Enter or click away to apply.'],
+    ['Right-click the source, <b>Edit points…</b>', 'Opens the inspector with the first cell of the table selected.'],
+  ], 'fields') +
+  '<p>Undo, and an AI agent\u2019s edits, show in the table at once.</p>',
   [['Points', 'points', 's, V', '[[0, 0]] (placed: 0 V, then 5 V at 1 ms)', 'times rising from 0', SRC.insp, 'A list of [time, value] pairs in the file.']],
-  fig('insp-pwl', 'A PWL source: a ramp to 5 V, a hold and a ramp back, with the preview.', 'narrow'))}
+  fig('insp-pwl', 'A PWL source: a ramp to 5 V, a hold and a ramp back, with the preview and the points table.', 'narrow'))}
 ${dev({ name: 'DC current source', type: 'idc', key: 'I', pins: '+, -', prefix: 'I' }, '',
   [['Current', 'i', 'A', '1 mA', 'any. Slider -10 to 10 A.', SRC.insp, 'Leaves the + pin into the circuit.']],
   '<p>A current source with nowhere to send its current is refused (<code>E_ISRC_OPEN</code>).</p>')}
 ${dev({ name: 'Sine current source', type: 'isin', pins: '+, -', prefix: 'I' }, '',
-  [['Amplitude', 'amp', 'A', '1 mA', 'any', SRC.insp, 'Peak.'], ['Frequency', 'freq', 'Hz', '50', '0 to 10<sup>15</sup>', SRC.insp, ''], ['Offset', 'offset', 'A', '0', 'any', SRC.insp, ''], ['Phase', 'phase', '°', '0', 'any', SRC.file, '']])}
+  [['Amplitude', 'amp', 'A', '1 mA', 'any', SRC.insp, 'Peak.'], ['Frequency', 'freq', 'Hz', '50', '0 to 10<sup>15</sup>', SRC.insp, ''], ['Offset', 'offset', 'A', '0', 'any', SRC.insp, ''], ['Phase', 'phase', '°', '0', 'any', SRC.insp, ''], ['Start delay', 'delay', 's', '0', '≥ 0', SRC.insp, 'As for the sine voltage source.']])}
 ${dev({ name: 'Voltage-controlled voltage source (E)', type: 'vcvs', pins: '+, -, c+, c-', prefix: 'E' }, '<p>V(+) - V(-) = gain · (V(c+) - V(c-)). The control pins draw no current.</p>',
   [['Gain', 'gain', 'V/V', '1', 'any. Slider -1000 to 1000.', SRC.insp, '']])}
 ${dev({ name: 'Voltage-controlled current source (G)', type: 'vccs', pins: '+, -, c+, c-', prefix: 'G' }, '<p>A current gm · (V(c+) - V(c-)) flows from + through the part to -. The control pins draw no current.</p>',
   [['Transconductance', 'gm', 'S', '1 mS', 'any', SRC.insp, '']],
   '<p>There are no current-controlled sources (H, F). Measure the current with a small resistor and use a VCVS or VCCS.</p>')}
 <h3>Battery</h3>
-<p>A battery placed from the library is a chemistry model with state of charge, described in ${ref('dev-board#Batteries and supercapacitors')}. A battery with no variant (from a file or a source type change) is an ideal source with series resistance:</p>
-${params([['Voltage', 'v', 'V', '3.7', 'any. Slider 0.5 to 60 V.', SRC.insp, 'Open-circuit voltage.'], ['Internal resistance', 'r', 'Ω', '0.05', '≥ 0', SRC.insp, 'r = 0 counts as an ideal source in loop checks.'], ['Capacity', 'capacity_ah', 'Ah', '2', '> 0', SRC.insp, 'Not used by this simple form.']])}
+<p>The inspector of a battery shows its <b>Chemistry</b> (Li-ion, LiFePO4, NiMH, alkaline, coin, lead-acid, LiPo pack), a graph of the open-circuit voltage, and the fields below. The open-circuit voltage is the one the chemistry’s curve gives at the charge you set, so the inspector, the preview, the canvas label and the simulation agree: a NiMH cell reads 1.30 V, not 3.7 V. The full model is in ${ref('dev-board#Batteries and supercapacitors')}.</p>
+${fig('insp-battery', 'A Li-ion battery: chemistry, the curve, charge at the start, cells in series and capacity.', 'narrow')}
+${params([['Chemistry', 'variant', '', 'liion', 'liion, lifepo4, nimh, alkaline, coin, leadacid, lipo_pack', SRC.insp, 'Picks the voltage curve, resistance and polarisation.'], ['Charge at start', 'soc', '0 to 1', '0.8', '', SRC.insp, 'Shown as a percentage. Falls as the battery delivers charge.'], ['Cells in series', 'cells', '', '1 (LiPo pack 3)', 'whole number, 1 or more', SRC.insp, ''], ['Capacity', 'capacity_ah', 'Ah', '2 (coin cell 0.22)', '> 0', SRC.insp, ''], ['Internal resistance', 'r', 'Ω', 'from the chemistry (coin 15)', '≥ 0', SRC.insp, ''], ['Fixed voltage', 'v', 'V', 'none', 'any', SRC.insp, 'If set, the battery is an ideal source with a series resistance and does not discharge. The inspector shows <b>Fixed voltage</b> and a <b>Use the … curve instead</b> button.']])}
+<p>A battery with no chemistry (from a file or a source type change) shows <b>Voltage</b> (3.7 V) and <b>Internal resistance</b> (0.05 Ω) only. The browser’s fallback engine uses the curve at the starting charge and does not discharge it.</p>
 <h3>Ground and power flags</h3>
 <p>Ground (${k('G')}, type <code>gnd</code>) joins net 0, the main ground. A ground with a name other than GND or 0, such as ISO1, is an isolated ground: every ground of that name is one ground domain, tied to net 0 only through its isolation barrier (${ref('howto-draw#Keep sides isolated with their own grounds')}).</p>
 ${params([['Ground name', 'net', '', 'empty', 'a name without spaces', SRC.insp, 'Empty, GND or 0: the main ground. Any other name: an isolated ground of that domain. Press Tab while placing a ground to step through the domains.'], ['Isolation resistance', 'r_iso', 'Ω', '1 GΩ', '> 0', SRC.insp, 'Isolated ground only. Belongs to the domain: setting it on any symbol sets every symbol of the domain. When symbols of an old file disagree, the first symbol that sets it wins.'], ['Isolation capacitance', 'c_iso', 'F', '10 pF', '≥ 0', SRC.insp, 'Isolated ground only, same rule. 0 leaves only the resistance.']])}
@@ -153,7 +165,7 @@ ${tbl(['Source', 'What it sets'], [
   ['A vendor model card', 'Assigning a model from the library merges every parameter of its card into the part. Simulate uses the vendor card itself.'],
   ['Quick model', 'Datasheet values fitted exactly at the stated test point (' + ref('models#Quick model tab') + ').'],
   ['A part file', 'Values from a .bspart.'],
-  ['The Advanced tab or the file', 'Any other ngspice parameter by its ngspice name.'],
+  ['The All parameters tab or the file', 'Any other ngspice parameter by its ngspice name.'],
 ])}
 <p>Shared instance parameters: <code>temp</code> (°C, default 27, the ngspice default), <code>dtemp</code> (offset from the circuit temperature), <code>tnom</code> (the temperature the model was measured at, default 27), <code>mult</code> (parallel devices), and <code>area</code> for diodes, BJTs and JFETs. Variants such as rectifier or darlington only change the symbol, except where the text says otherwise.</p>
 ${dev({ name: 'Diode', type: 'diode', key: 'D', pins: 'anode, cathode', prefix: 'D', variants: 'rectifier, signal, schottky, zener, tvs, varactor, switching, fast (symbols). The bidirectional TVS is a separate model.' },
@@ -179,7 +191,7 @@ ${dev({ name: 'Diode', type: 'diode', key: 'D', pins: 'anode, cathode', prefix: 
 ${example('A 3.3 V Zener regulator', ['Place a 12 V DC source, a 470 Ω resistor and a diode with its cathode towards the resistor and anode to ground.', 'Select the diode, press ' + k('Ctrl+Shift+M') + ' and type V_Z <code>3.3</code>, I_Z <code>20m</code>, Z_Z <code>10</code>. Press Apply.', 'Hover the cathode wire.'], 'The cathode sits near 3.3 V. Change the source with its slider: the Zener voltage barely moves while the current through it changes.')}`)}
 ${dev({ name: 'LED', type: 'led', key: 'Shift+D', pins: 'anode, cathode', prefix: 'LED', variants: 'standard, laser (symbols)' },
   '<p>The diode model with colour-dependent defaults. It glows on the canvas in proportion to its current, full at 20 mA.</p>',
-  [['Colour', 'color', '', 'red', 'red, green, blue, yellow, white (also orange, amber, uv, ir in files)', SRC.insp, 'Sets is, n and rs unless they are given: red is = 10<sup>-18</sup> A, n 1.9. Green 10<sup>-20</sup>, 2.0. Blue and white 10<sup>-22</sup>, 2.6. Infrared 10<sup>-16</sup>, 1.6.'],
+  [['Colour', 'color', '', 'red', 'red, orange, yellow, green, blue, white, uv, ir', SRC.insp, 'Sets is, n and rs unless they are given (is / n / rs): red 10<sup>-18</sup> A / 1.9 / 2 Ω, orange and yellow 10<sup>-19</sup> / 1.9 / 2, green 10<sup>-20</sup> / 2.0 / 2, blue, white and uv 10<sup>-22</sup> / 2.6 / 2, infrared 10<sup>-16</sup> / 1.6 / 1. The inspector and All parameters show the values of the chosen colour, and the note under the colour gives the forward voltages.'],
    ['Saturation current', 'is', 'A', 'by colour', '> 0', SRC.q, ''], ['Emission coefficient', 'n', '', 'by colour', '> 0', SRC.q, ''], ['Series resistance', 'rs', 'Ω', '2', '≥ 0', SRC.q, '']])}
 ${dev({ name: 'Bipolar transistor (NPN, PNP)', type: 'npn, pnp', key: 'Q / Shift+Q', pins: 'c, b, e', prefix: 'Q', variants: 'default, darlington (symbol), prebias (digital transistor with base resistors)' },
   '<p>The ngspice Gummel-Poon model, with quasi-saturation (Kull) when rco is set. The <b>prebias</b> variant adds R1 in series with the base and R2 from base to emitter. The substrate capacitance goes to ground. A part placed from the library starts with bf = 100.</p>',
@@ -303,7 +315,7 @@ ${code(`"states": [ { "name": "idle", "out": "00" }, { "name": "run", "out": "10
 <p>A condition uses <code>in0</code>, <code>in1</code> …, <code>true</code>, <code>false</code>, <code>!</code>, <code>&&</code>, <code>||</code> and parentheses. <code>after</code> is the time in the state before the transition may fire. The first matching transition wins. <code>"*"</code> matches every state.</p>
 <h3>Generic IC box (subcircuit)</h3>
 ${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [['<code>subckt</code> (X)', k('X'), 'From its pinout, for example <code>1:l 2:l 3:r 4:r</code>', 'none', 'approximate']], 'facts')}
-<p>A box with any number of pins for a vendor subcircuit. <code>pinout</code> lists the pins as name:side (l, r, t, b) and <code>title</code> is drawn in the box. With no model its pins are open and it warns <code>W_NO_MODEL</code>. With a vendor model and no behavioural equivalent it runs only in Simulate, and the live simulation leaves its pins open with a message. With <code>equiv</code> (a behavioural part and a pin list) the live simulation runs that equivalent. Placing a vendor model from the library normally places it as the fitted device type instead, so the IC box is mainly for models with their own pins.</p>
+<p>A box with any number of pins for a vendor subcircuit. <code>pinout</code> lists the pins as name:side (l, r, t, b) and <code>title</code> is drawn in the box. With no model its pins are open and it warns <code>W_NO_MODEL</code>. Double-click it, or right-click it and choose <b>Edit subcircuit</b>, to build its inside yourself: it becomes a sheet with one port per pin (${ref('sheets#Editing a subcircuit')}). With a vendor model and no behavioural equivalent it runs only in Simulate, and the live simulation leaves its pins open with a message. With <code>equiv</code> (a behavioural part and a pin list) the live simulation runs that equivalent. Placing a vendor model from the library normally places it as the fitted device type instead, so the IC box is mainly for models with their own pins.</p>
 `;
 
 // ------------------------------------------------------------------ digital (core gates; families are in devices-ext)
@@ -319,6 +331,7 @@ ${digitalExt()}
 // ------------------------------------------------------------------ programmable control blocks
 export const ctrl = () => `
 <p>A <b>Controller (code)</b> block (<code>ctrl</code>) runs a short program at a fixed rate: it samples its analog inputs, runs your code, and drives its outputs with PWM, digital levels or analog levels. A digital power-supply loop, a motor controller or a battery charger can be simulated together with its power stage. The code is written in Rhai, a small scripting language that reads like Rust or JavaScript.</p>
+<p>For a program that drives named pins, with GPIO, UART, I²C, SPI and CAN, use the microcontroller and its own small language instead (${ref('mcu')}). The control block stays the choice for fixed-rate control loops, complementary PWM with dead time, and ADC triggers.</p>
 ${fig('console-code', 'A digital PI buck converter: the Code tab in the inspector and log() output in the Console.')}
 <h3>Pins and parameters</h3>
 ${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [['<code>ctrl</code> (U)', '<span class="dim">library</span>', 'ain0 … ain(inputs-1), out0 … out(outputs-1), gnd', 'none', 'approximate']], 'facts')}

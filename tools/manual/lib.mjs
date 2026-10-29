@@ -44,12 +44,13 @@ export const CROP = {
   'analysis-tran': AREA, 'analysis-ac': AREA, 'analysis-dc': AREA, 'analysis-op': AREA, 'analysis-step': AREA, 'analysis-step-ac': AREA, 'analysis-fft': AREA,
   'analysis-cursors': AREA, 'analysis-goto': AREA, 'analysis-edited': [280, 84, 1000, 580], 'analysis-notrun': [280, 84, 1000, 580], 'simulate-f5': AREA, 'split-crossprobe': AREA, 'live-run': AREA, logic: AREA, 'ai-presence': AREA,
   hierarchy: CANVAS, 'bode-dock': DOCK, 'fft-dock': DOCK,
-  'model-library': DIALOG_MODEL, 'model-quick': DIALOG_MODEL, 'model-advanced': DIALOG_MODEL, 'model-preview': DIALOG_MODEL,
+  'model-library': DIALOG_MODEL, 'model-quick': DIALOG_MODEL, 'model-advanced': DIALOG_MODEL, 'model-params-search': DIALOG_MODEL, 'model-preview': DIALOG_MODEL,
   'wizard-1': DIALOG_WIZ, 'wizard-3': DIALOG_WIZ, 'wizard-4': DIALOG_WIZ, 'wizard-5': DIALOG_WIZ, 'wizard-6': DIALOG_WIZ,
   'symbol-editor': DIALOG_SYM, 'symbol-pins': DIALOG_SYM, 'console-code': [280, 84, 1320, 890],
   placing: [290, 250, 960, 280], 'voltage-colours': [290, 250, 990, 330], 'context-menu': [700, 280, 600, 450], 'scope-menu': [740, 620, 480, 375],
   overview: [700, 400, 580, 340], palette: [470, 130, 640, 600], examples: [280, 84, 800, 880], 'my-parts': [0, 84, 280, 890],
   'import-report': [380, 280, 830, 440], 'export-image': [300, 170, 1000, 660], about: [530, 352, 535, 296], 'export-netlist': [880, 84, 400, 70],
+  'mcu-blink-run': AREA, 'mcu-uart-run': AREA, 'mcu-warn-float': AREA, 'mcu-warn-i2c': AREA, 'insp-presets': [1280, 84, 320, 640],
 };
 export const fig = (name, caption, cls = '', opts = {}) => {
   if (opts.crop === undefined && CROP[name]) opts = { ...opts, crop: CROP[name] };
@@ -117,7 +118,7 @@ ${extra}
 ${ifNot?.length ? `<div class="ifnot"><div class="rh">If it does not work</div>${tbl(['If you see', 'Do this'], ifNot, 'rec')}</div>` : ''}
 ${seeAlso ? `<p class="seealso"><span class="lbl">See also</span>${seeAlso}</p>` : ''}
 </div>`;
-const PKEY = 'Key: the name in the circuit file, in a parameter step (<code>R1.r</code>) and for AI agents. Range: a value outside it is refused with <code>E_PARAM</code>. Value comes from: where you can set it. The Advanced tab and agents can set every parameter.';
+const PKEY = 'Key: the name in the circuit file, in a parameter step (<code>R1.r</code>) and for AI agents. Range: a value outside it is refused with <code>E_PARAM</code>. Value comes from: where you can set it. The All parameters tab and agents can set every parameter.';
 /** Parameter table: rows of [label, key, unit, default, range, source, meaning] (any may be empty), with a column key under it. */
 export const params = rows => tbl(['Parameter', 'Key', 'Unit', 'Default', 'Range', 'Value comes from', 'What it does'],
   rows.map(([l, key, u, d, r, src, mm]) => [`<b>${l}</b>`, key ? `<code class="pk">${esc(key)}</code>` : '', u ?? '', d ?? '', r ?? '', src ?? '', mm ?? '']), 'params') + `<p class="tkey">${PKEY}</p>`;

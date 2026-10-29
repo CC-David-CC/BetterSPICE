@@ -4,7 +4,7 @@
 import { tbl, k, note, bullets, example, params, esc, ref } from '../lib.mjs';
 
 const D = 'Default, inspector, part file';
-const F = 'File or Advanced tab';
+const F = 'File or All parameters';
 const L = 'Live slider';
 export const facts = (type, prefix, pins, variants, cls) => tbl(['Type', 'Pins', 'Variants', 'Class'], [[`<code>${esc(type)}</code> <span class="dim">(${prefix})</span>`, pins, variants ?? '<span class="dim">none</span>', cls]], 'facts4');
 

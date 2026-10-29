@@ -4,7 +4,7 @@ import { fig, pair, tbl, k, note, bullets, example, params, fields, esc, ref, co
 import { facts } from './devices-ext-a.mjs';
 
 const D = 'Default, inspector, part file';
-const F = 'File or Advanced tab';
+const F = 'File or All parameters';
 const L = 'Live slider';
 
 export const sensors = () => `

@@ -4,7 +4,7 @@ import { tbl, k, note, bullets, example, params, esc, ref, code } from '../lib.m
 import { facts } from './devices-ext-a.mjs';
 
 const D = 'Default, inspector, part file';
-const F = 'File or Advanced tab';
+const F = 'File or All parameters';
 const L = 'Live slider';
 
 // ------------------------------------------------------------------ logic families (in the digital chapter)
@@ -67,13 +67,14 @@ ${facts('amux', 'U', '1x8 (4051): Y0 … Y7, Z, S0 … S2, EN, VDD, VSS, VEE. 1x
 ${params([['On resistance', 'ron', 'Ω', '100', '> 0', D, 'At ron_vdd.'], ['Off resistance', 'roff', 'Ω', '1 GΩ', '> 0', D, ''], ['Supply for ron', 'ron_vdd', 'V', '5', '> 0', D, 'ron scales with (ron_vdd / supply)<sup>0.8</sup>.'], ['Ron flatness', 'ron_flat', '', '0.3', '≥ 0', D, 'Signal dependence.'], ['Switching time', 'tsw', 's', '100 ns', '> 0', D, ''], ['Break-before-make', 't_bbm', 's', '10 ns', '≥ 0', D, ''],
   ['Channel / common capacitance', 'cs, cd', 'F', '5 pF, 25 pF', '≥ 0', D, ''], ['Charge injection', 'qinj', 'C', '2 pC', 'any', D, ''], ['Supply current', 'icc', 'A', '1 µA', '≥ 0', D, ''], ['EN active high', 'en_high', '0 / 1', '0', '', D, ''], ['Normally closed', 'nc', '0 / 1', '0', '', D, 'spst.'], ['Logic family', 'family', '', 'hc', '', D, '']])}
 <h3>Microcontrollers</h3>
-${facts('mcu', 'U', 'generic: any number of pins, named from pinout. atmega328p_tqfp32, attiny85_dip8, stm32f103c8_lqfp48: the package pins.', 'generic, atmega328p_tqfp32, attiny85_dip8, stm32f103c8_lqfp48', 'placeholder, or a ctrl program')}
-<p>Without a program a microcontroller only draws its supply current (10 mA by default) and its pins are high impedance with clamp diodes, and it warns <code>W_NO_MODEL</code>. Give it <b>code</b> (a program as for the control block, ${ref('ctrl')}) and a <b>pinmap</b> that maps its pins to channels, and it runs the program on those pins:</p>
+${facts('mcu', 'U', 'generic: the pins you declare in the code, else the pins named in pinout. atmega328p_tqfp32, attiny85_dip8, stm32f103c8_lqfp48: the package pins.', 'generic, atmega328p_tqfp32, attiny85_dip8, stm32f103c8_lqfp48', 'behavioural, runs your program')}
+<p>A microcontroller runs the program on its <b>Code</b> tab, in a small language made for pins: GPIO, ADC, DAC, PWM, UART, I²C, SPI and CAN. Each pin or bus you declare is added to the chip. ${ref('mcu')} describes the language, every peripheral and the warnings. Without a program the chip only draws its supply current (10 mA by default), its pins are inputs with clamp diodes, and the generic variant has just VDD and GND. A program that contains <code>fn name(</code> is the old control-block script and runs with a <b>pinmap</b>, as in ${ref('ctrl')}:</p>
 ${code(`"pinmap": { "PA0": "ain0", "PA1": "ain1", "PB0": "out0", "PB1": "out1" }`)}
-<p>vref and vhi default to <code>vdd</code> (3.3 V) and the outputs have 25 Ω.</p>
-<h3>Placeholder ICs and displays</h3>
-${facts('chip, display', 'U, DS', 'chip: generic (any pins, named from pinout), eeprom, spi_flash, i2c_dev, spi_dev, usb_uart, rtc. display: hd44780, oled_i2c, oled_spi, tft_spi, epaper.', 'as listed', 'placeholder')}
-<p>A placeholder draws <b>idd</b> from each supply pin and leaves every other pin high impedance with clamp diodes, so the board around it can be simulated. It warns <code>W_NO_MODEL</code> once. <b>pullups</b> lists pins that get 50 kΩ to the supply. A display adds its backlight LED (vf_bl 3.1 V).</p>
+<p>The parameters are in ${ref('mcu#Parameters')}. For a chip without a program, <b>gpio</b> sets the mode of each pin: <code>PB0=out1 PB1=pwm:1000:0.25 PA0=in_pu</code>.</p>
+<h3>Chips and displays</h3>
+${facts('chip, display', 'U, DS', 'chip: generic (any pins, named from pinout), eeprom, spi_flash, rtc, i2c_dev, spi_dev, usb_uart. display: hd44780, oled_i2c, oled_spi, tft_spi, epaper.', 'as listed', 'eeprom, spi_flash, rtc and the displays work, the rest are placeholders')}
+<p>Three chips answer a microcontroller: <code>eeprom</code> (24C02, I²C at 0x50), <code>spi_flash</code> (W25Q, JEDEC id, read, page program, sector erase) and <code>rtc</code> (DS1307, I²C at 0x68, BCD time that counts simulated time). ${ref('mcu#Memory, flash and RTC chips')} lists their commands. The displays decode what is written to them: the HD44780 shows its text on the symbol, the SSD1306 OLED takes I²C or SPI, and the ILI9341 TFT and the e-paper take SPI. A display adds its backlight LED (vf_bl 3.1 V).</p>
+<p>The other chip variants (<code>generic</code>, <code>i2c_dev</code>, <code>spi_dev</code>, <code>usb_uart</code>) are placeholders: they draw <b>idd</b> from each supply pin and leave every other pin high impedance with clamp diodes, so the board around them can be simulated. A placeholder warns <code>W_NO_MODEL</code> once. <b>pullups</b> lists pins that get 50 kΩ to the supply.</p>
 `;
 
 // ------------------------------------------------------------------ batteries, board parts, analog blocks, modules

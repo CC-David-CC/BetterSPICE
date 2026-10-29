@@ -128,6 +128,10 @@ const CURATED = [
     ['digital-and-mixed/comparator-pwm.bsc', 'PWM from a comparator and a triangle wave.'],
     ['mixed-signal/fsm-traffic-light.bsc', 'A programmable state machine block.'],
     ['digital-control/digital-pi-buck.bsc', 'A control block closing a buck converter loop.'],
+    ['digital-control/mcu-blink.bsc', 'The smallest MCU program: an LED toggled every 500 ms.'],
+    ['digital-control/mcu-pot-pwm-fan.bsc', 'ADC to PWM: a pot sets a fan speed.'],
+    ['digital-control/mcu-i2c-oled.bsc', 'An MCU writes text to an I2C OLED. Delete a pull-up to see the warning.'],
+    ['digital-control/mcu-can-two-nodes.bsc', 'Two MCUs on a CAN bus with transceivers.'],
     ['mixed-signal/pll-lock.bsc', 'A PLL locking: watch the control voltage settle.'],
   ]],
   ['Lines, motors and interfaces', [

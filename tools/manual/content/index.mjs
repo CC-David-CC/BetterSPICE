@@ -12,11 +12,12 @@ import { drawing, sheets, library, inspector } from './part2.mjs';
 import { live, scope, accurate, analyses, analysisView } from './part3.mjs';
 import { models, wizard, symbols, templates } from './parts-models.mjs';
 import { importCh, exportCh, examples, verify } from './part5.mjs';
+import { mcuCh } from './mcu.mjs';
 import * as D from './devices.mjs';
 import * as R from './reference.mjs';
 
-export const VERSION = '1.1';
-export const DATE = '25 October 2026';
+export const VERSION = '1.2';
+export const DATE = '29 October 2026';
 export const FRONT = FRONT_PAGES;
 
 const ref = (key, extra = {}) => ({ kind: 'reference', ...extra, key });
@@ -50,6 +51,7 @@ export const PARTS = [
     { ...ref('dev-iface'), title: 'Devices: interface chips, switches and microcontrollers', short: 'Interface chips', body: D.ifaceCh },
     { ...ref('digital'), title: 'Digital logic', body: D.digital },
     { ...ref('ctrl'), title: 'Programmable control blocks', short: 'Control blocks', body: D.ctrl },
+    { ...ref('mcu'), title: 'Programming the MCU', short: 'MCU programs', body: mcuCh },
     { ...ref('tline'), title: 'Transmission lines, PCB traces and cables', short: 'Transmission lines', body: D.tline },
     { ...ref('catalogue'), title: 'The model catalogue', body: D.catalogue },
     { ...ref('models'), title: 'The model dialog', body: models },

@@ -1,5 +1,5 @@
 // Part II: drawing circuits (placing and wiring, sheets and buses, the library, the inspector)
-import { fig, pair, tbl, k, note, caution, steps, bullets, example, fields, params, ref, term, code, m } from '../lib.mjs';
+import { fig, pair, tbl, k, note, caution, steps, bullets, example, fields, params, ref, term, code, m, act, see } from '../lib.mjs';
 
 // ------------------------------------------------------------------ drawing
 const drawing = () => `
@@ -68,14 +68,15 @@ ${tbl(['Action', 'How'], [
   ['Undo / redo', k('Ctrl+Z') + ' / ' + k('Ctrl+Y') + '. Each tab keeps 300 steps. One slider drag, one typed edit or one drag is one step. Edits made by an AI agent undo the same way.'],
   ['Edit a value in place', 'Double-click the value label (4k7, 10u) and type. The hint says <i>"For example 4.7k, 10u or 2.2e-3 · Enter to apply"</i>.'],
   ['Open the model dialog', 'Double-click the part.'],
-  ['Toggle a switch', 'Click it while the circuit runs. Push buttons are pressed only while you hold the mouse button. Rotary switches step through their positions.'],
+  ['Toggle a switch', 'Click it while the circuit runs. Push buttons are pressed only while you hold the mouse button. Rotary switches step through their positions. The same click works on a latching relay’s test lever, solder jumpers, a touch pad, a PIR motion sensor and an opto-interrupter slot (each flips its live state), and steps an encoder knob by one detent. <b>Toggle</b> and <b>Step one detent</b> are in the part’s right-click menu too.'],
 ])}
 <p>Copy also puts the selection on the system clipboard as text, so it can be pasted into another BetterSPICE window. Paste also accepts a whole <code>.bsc</code> file's text from the clipboard. Dropping files on the window works too: a <code>.bsc</code> or <code>.json</code> opens in a new tab (as an unsaved copy, without its path), a <code>.bspart</code> or <code>.bssym</code> goes to My parts, and a KiCad or EasyEDA Pro file is imported.</p>
 <h3>The right-click menus</h3>
 ${fig('context-menu', 'Right-click a part.')}
 <div class="g2">${fig('context-net', 'Right-click a wire: the net menu.', 'half', { crop: false })}${fig('context-canvas', 'Right-click empty canvas.', 'half', { crop: false })}</div>
 ${tbl(['On', 'Entries'], [
-  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one; resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it is probed, <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector).'],
+  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one; resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it is probed, <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector). On a Subcircuit / IC with no vendor model also <b>Edit subcircuit</b>.'],
+  ['A sheet', '<b>Edit subcircuit</b> (opens the inside in its own tab), <b>Copy</b>, <b>Duplicate</b>, <b>Rotate</b>, <b>Delete</b>.'],
   ['A wire, label or flag', '<b>Rename net…</b> (renames every label of the net on this sheet) or <b>Add net label…</b>, <b>Highlight net</b> (for 3 s), <b>Select connected</b>, <b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
   ['A ground', 'On any ground: <b>Start a new ground domain (ISO3)</b>, which makes that ground the first symbol of the next free domain. On an isolated ground also <b>Rename domain ISO1…</b> (renames every ground symbol, power flag, global and net label of that name on the sheet, in one undo step) and <b>Make it the main ground</b>.'],
   ['Empty canvas', '<b>Paste here</b>, <b>Place resistor</b>, <b>Place capacitor</b>, <b>Place DC source</b>, <b>Place ground</b>, <b>Wire</b>, <b>Net label</b>, <b>Fit view</b>, <b>Select all</b>.'],
@@ -114,10 +115,26 @@ ${steps([
 ])}
 <p>The selection becomes one sheet symbol, named S1, S2 and so on, with a port for every net that crossed the edge of the selection. The whole change is one undo step and the new symbol is selected.</p>
 ${example('Pack a filter into a block', ['Open the example <b>Filters, Active high-pass</b>.', 'Box-select the op-amp and its two resistors and two capacitors.', 'Press ' + k('Ctrl+G') + ', type <code>HPF</code>, press Enter.'], 'One box named HPF replaces the filter, with ports for the input, output and supplies. The scope still shows the same waveforms, because the circuit has not changed.')}
+<h3>Editing a subcircuit</h3>
+<p>The <b>Subcircuit / IC</b> part (${k('X')}) is a box with pins and, until you give it a vendor model, nothing inside. You can build its inside yourself.</p>
+${steps([
+  'Place a Subcircuit / IC (' + k('X') + ') and wire the things around it to its pins.',
+  'Double-click it, or right-click it and choose <b>Edit subcircuit</b>.' + see('The part becomes a sheet in the same place, with the same name (X1), and the wiring around it is kept. The canvas shows the inside, with one port for every pin, and a new tab <b>↳ X1</b> appears after the circuit\u2019s tab.'),
+  'Draw the circuit between the ports.',
+  'Click the circuit\u2019s own tab to go back to the top level. Click <b>↳ X1</b> to go back in.' + see('The circuit simulates with what you drew: the sheet is flattened into the circuit as for any sheet.'),
+])}
+${fig('subckt-tab', 'The inside of X1: ports 1 and 2 on the left, 3 and 4 on the right, and two 1 kΩ resistors drawn between them. The tab strip shows the circuit\u2019s tab and the tab <b>↳ X1</b>.')}
+${tbl(['Detail', 'How it works'], [
+  ['Which parts', 'Only a Subcircuit / IC with no vendor model, no <code>lib</code> and no custom symbol. With a vendor model, a double-click still opens the model dialog.'],
+  ['Pins and ports', 'Every pin becomes a port at the same place on the same side, so the wires keep their connections. Two pins with the same name become <code>name</code> and <code>name_2</code>. The sheet is named after the part\u2019s title, or its id.'],
+  ['Undo', 'The whole change is one undo step. Undo brings the part back and removes the tab.'],
+  ['The ↳ tab', 'Every sheet you open shows as a <b>↳</b> tab after its circuit\u2019s tab, however you opened it. It is the same document: edits go straight into the circuit and are saved, simulated and undone with it. The tab has no file of its own. The <b>×</b> or a middle click closes only the tab, and so does ' + k('Ctrl+W') + ' while it is showing.'],
+  ['Existing sheets', 'Right-clicking any sheet gives the same <b>Edit subcircuit</b>. Rotate and Mirror turn the box with its wires.'],
+])}
 <h3>Opening and leaving a sheet</h3>
 ${fig('hierarchy', 'Inside a sheet. The breadcrumb at the top left leads back to the parent.')}
 ${bullets([
-  '<b>Open:</b> double-click the sheet symbol. The canvas shows the inside of the sheet, in the same tab.',
+  '<b>Open:</b> double-click the sheet symbol. The canvas shows the inside of the sheet, and a <b>↳</b> tab for it appears next to the circuit’s tab.',
   '<b>Breadcrumb:</b> the bar at the top left shows <code>Top › Sheet name</code>. Click a level to go there.',
   '<b>Up:</b> the Up button, or ' + k('Backspace') + ' with nothing selected, goes up one level.',
   '<b>Names inside a sheet:</b> parts inside a sheet are listed with a prefix, such as <code>S1/R3</code>, in Measurements, probes and diagnostics.',
@@ -145,6 +162,7 @@ ${bullets([
   'Type part numbers, makers, functions or descriptions. Every word must match. <code>IRLZ44</code>, <code>logic level mosfet</code> and <code>texas instruments comparator</code> all work.',
   'Spelling of part numbers is forgiving: <code>irf 540</code>, <code>irf-540</code> and <code>IRF540</code> are the same search, and a part number one or two letters off still finds the part.',
   'Results are listed in sections: <b>My parts</b>, <b>Symbols</b> (part types, click to place), <b>Examples</b> (click to open) and <b>Models</b>. Exact part numbers rank first, then prefixes, then other matches, working models before ones with problems, and BetterSPICE part files first. Symbols rank by their own name (exact, then prefix, then a word, then anywhere) before matches in a group\'s name, so <code>isolated</code> lists <b>Isolated ground</b> ahead of the resistor arrays named <i>4 isolated</i>. Each part number has one row, from its best source, with <b>+N other models</b> to show the rest.',
+  'When models match, only the first two examples are shown, headed <i>Examples · 2 of 6 · E opens all</i>, so the models stay in view. With no model match, all matching examples show.',
   'The catalogue loads in pieces. The first results appear at once and a line says how much is loaded. When the search finds parts, symbols or examples but no model, the models section is one quiet line instead of an empty block.',
   'When nothing matches, the card shows near matches, how many results there would be without the filters, and buttons to <b>Clear filters</b> or <b>Clear search</b>. It suggests a function search such as <code>ldo 3.3</code> or building a Quick model.',
 ])}
@@ -188,19 +206,26 @@ const inspector = () => `
 ${pair('inspector', 'A power block in the inspector.', 'inspector-resistor', 'A resistor: value and slider.')}
 <h3>Layout</h3>
 ${tbl(['Section', 'What it shows'], [
-  ['Header', 'The part\'s symbol, its designator, and type · variant · model. A violet <b>AI · <i>name</i></b> badge marks a part an AI agent edited last. With several parts selected: <i>"N parts selected, showing R1."</i>'],
-  ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused. A reading below a billionth of the circuit\'s largest voltage or current reads <b>0</b>, so an idle part does not show pV or fA; hold the pointer over it for the exact value. A real small signal of the circuit\'s own scale still shows.'],
-  ['Ground', 'The main ground shows only its <b>Ground name</b>. An isolated ground shows its name, the voltage across the barrier, and <b>Isolation resistance</b> and <b>Isolation capacitance</b>, which apply to every symbol of that domain (<b>mixed</b> appears if an old file disagrees).'],
-  ['Capacitor, inductor', 'Under <b>All N parameters</b>: <b>Initial voltage</b> (capacitor) and <b>Initial current</b> (inductor), where a part starts. See ' + ref('live#Start at rest or from the operating point') + '.'],
-  ['Potentiometer', '<b>A → wiper</b> and <b>Wiper → B</b> in ohms, updated as you move the wiper.'],
-  ['Model', 'The model name, or <b>Generic (no vendor model)</b> when none is assigned, and <b>Assign model…</b>. Parts with nothing to set, such as ground, show no model or parameter rows.'],
+  ['Header', 'The part\u2019s symbol, its designator (a long one is cut with an ellipsis, the full id shows on hover) and its type · variant. A violet <b>AI · <i>name</i></b> badge marks a part an AI agent edited last. With several parts selected: <i>"N parts selected, showing R1."</i>'],
+  ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused. A reading below a billionth of the circuit\u2019s largest voltage or current reads <b>0</b>, so an idle part does not show pV or fA; hold the pointer over it for the exact value. A real small signal of the circuit\u2019s own scale still shows.'],
   ['Source type', 'For sources: change the kind of source in place (' + ref('dev-sources#Changing the source type') + ').'],
-  ['Parameters', 'The main parameters of the part, each with a field and a slider.'],
-  ['Links', '<b>Quick model from datasheet</b> (for parts that have one) and <b>All N parameters</b>, which opens the Advanced tab of the model dialog.'],
+  ['<b>Parameters</b> (folds)', 'The main parameters of the part, the most useful first, with its label in bold. A slider sits under the main field. Every other number has a small slider button beside its label.'],
+  ['<b>Model</b> (folds)', 'One line: the model name, or <b>Generic · no vendor model</b>, with a note at the right (<i>generic</i> or <i>vendor</i>). Then <b>Assign model…</b>, <b>Quick model</b> (for parts that have one) and <b>All N parameters</b>.'],
+  ['<b>Live values</b> (folds)', 'Everything the simulation knows about the part (below), with the run time at the right.'],
   ['Buttons', '<b>Add to scope</b> probes the voltage across the part. <b>Delete</b>.'],
 ])}
+<p>Click a section heading to fold it. BetterSPICE remembers which sections you folded, for every part. The inspector fits a narrow pane (260 px) and uses the room when you make it wider.</p>
+${tbl(['Part', 'What is special'], [
+  ['Ground', 'The main ground shows only its <b>Ground name</b>. An isolated ground shows its name, the voltage across the barrier, and <b>Isolation resistance</b> and <b>Isolation capacitance</b>, which apply to every symbol of that domain (<b>mixed</b> appears if an old file disagrees).'],
+  ['Capacitor, inductor', 'Under <b>All N parameters</b>: <b>Initial voltage</b> (capacitor) and <b>Initial current</b> (inductor), where a part starts. Empty means <i>from the operating point</i>. See ' + ref('live#Start at rest or from the operating point') + '.'],
+  ['Potentiometer', '<b>A → wiper</b> and <b>Wiper → B</b> in ohms, updated as you move the wiper. The wiper position is a plain fraction, 0.75, not 750 m.'],
+  ['Battery', 'The chemistry, its curve and the charge at the start (' + ref('dev-sources#Battery') + ').'],
+  ['PWL source', 'A table of points (' + ref('dev-sources') + ').'],
+  ['Parts with a program', 'A <b>Code</b> tab beside <b>Parameters</b> for the control block and the microcontroller (' + ref('mcu') + ').'],
+  ['Probe, wire, label', 'A small card with the voltage, the number of items and the grid point, and <b>Delete</b>. A probe also has <b>Show value on the schematic</b>, and shows the difference for a differential probe and the current for a current probe.'],
+])}
 <p>Select several parts of one type and variant, and the inspector edits them together: a field shows <b>mixed</b> where their values differ, and one change is one undo step. Sliders, readouts and Add to scope are hidden then.</p>
-<p>Selecting a wire, label or probe shows a small card with its voltage, the number of items and the grid point, and <b>Delete</b>.</p>
+<p>Right-click a part and choose <b>Properties</b>: the inspector unfolds Parameters and puts the cursor in the main field. For a part with no inspector fields, such as a 555, it opens <b>All parameters</b>.</p>
 <h3>Typing numbers</h3>
 <p>Every number field in BetterSPICE uses one parser.</p>
 ${tbl(['You type', 'Value', 'Rule'], [
@@ -213,19 +238,46 @@ ${tbl(['You type', 'Value', 'Rule'], [
   ['<code>100n</code>, <code>47p</code>, <code>1f</code>', '100 x 10<sup>-9</sup> …', 'n, p, f. Also T and G.'],
   ['<code>10 kΩ</code>, <code>5V</code>, <code>1kHz</code>', '10 000, 5, 1000', 'Spaces and a trailing unit are ignored.'],
   ['<code>1,5</code>, <code>1.2.3</code>, <code>12/3</code>', 'refused', 'A comma decimal, two points or arithmetic are errors, never a silent zero.'],
-  ['<code>4k7x</code>, <code>1meter</code>', 'refused', 'Junk after the number is refused with the field\'s message. Units after the number (Ω, ohm, F, H, V, A, W, Hz, s, %, °, dB) and the field\'s own unit are fine.'],
+  ['<code>4k7x</code>, <code>1meter</code>', 'refused', 'Junk after the number is refused with the field\u2019s message. Units after the number (Ω, ohm, F, H, V, A, W, Hz, s, %, °, dB) and the field\u2019s own unit are fine.'],
 ])}
-<p>Values are shown with three significant digits and a prefix, for example <code>4.7 kΩ</code> or <code>220 µF</code>. dB, degrees and percent never take prefixes. Enter applies, Esc cancels, and text that is not a number turns the field red.</p>
+<p>While you edit, the value is written the short way, <code>4.7k</code> or <code>100n</code>, with the unit as a muted tag inside the field, so what you see is what you type. Leaving a field you did not change adds no undo step. A fraction with no unit reads plainly (<code>0.75</code>). dB, degrees and percent never take prefixes.</p>
+${tbl(['Key or gesture', 'In a number field'], [
+  [k('Enter'), 'Applies the value. In a text field (the ground name) too.'],
+  [k('Esc'), 'Cancels and puts the old value back.'],
+  [k('Tab'), 'Applies, then moves to the next field.'],
+  [k('Up') + ' / ' + k('Down'), 'Steps the second significant digit: 4.7 k becomes 4.8 k, and 1.0 goes down to 0.99. ' + k('Shift') + ' steps the third digit, ' + k('Ctrl') + ' a whole decade. Some fields step linearly (a wiper by 0.01, ADC bits by 1).'],
+  [act('Alt + mouse wheel') + ' over a field', 'The same as Up and Down.'],
+  [k('PageUp') + ' / ' + k('PageDown'), 'Jumps to the next or previous standard value.'],
+  ['The small chevron at the right of the field', 'Opens the list of standard values with the nearest one marked. ' + k('Up') + ', ' + k('Down') + ', ' + k('Home') + ', ' + k('End') + ', ' + k('Enter') + ' and ' + k('Esc') + ' work in it.'],
+  [act('Drag a label sideways'), 'Scrubs the value: 6 pixels per step, ' + k('Shift') + ' for finer steps, held inside the field\u2019s limits. The whole drag is one undo step, also with several parts selected.'],
+])}
+${fig('insp-presets', 'The standard values of a resistor: E12 values around the present one, the nearest marked.', 'narrow', { crop: undefined })}
+${tbl(['Field', 'Standard values'], [
+  ['Resistance', 'E12 (1.0, 1.2, 1.5 … 8.2) in each decade.'],
+  ['Capacitance, inductance', 'E6 over the decade below, the value\u2019s own decade and the decade above.'],
+  ['Supply and source voltages', 'DC source, pulse and square high levels, logic supply, regulator output, reference voltage, battery voltage: the common rails (1.8, 3.3, 5, 12 V …).'],
+  ['Frequency', 'Sine, function generator, PWM and controller rate.'],
+  ['Others', 'Battery capacity, fuse trip currents, Zener voltages, op-amp gain-bandwidth and BJT beta.'],
+])}
+<p>A value the part cannot take is refused as you type, with a red line under the field that says why. The old value stays.</p>
+${tbl(['Refused', 'Message'], [
+  ['<code>abc</code>', '<i>"abc" is not a value: try 4k7, 10u, 1meg</i> (with the field\u2019s unit).'],
+  ['Zero or below, for resistance, capacitance, inductance, frequency and period', '<i>must be above zero</i>'],
+  ['A negative ESR, series resistance, delay, rise or fall time', '<i>cannot be negative</i>'],
+  ['A wiper outside 0 to 1', 'Held inside the range.'],
+  ['2.5 for ADC bits or a cell count', '<i>must be a whole number</i>'],
+])}
+<p>A field can also be empty on purpose. An empty field with a grey hint, such as <i>auto</i> or <i>from the operating point</i>, means the key is not set and the simulation uses its own rule. Type a number to override it. Clear the field, or type <code>auto</code>, to go back. A diode\u2019s breakdown voltage takes <code>∞</code> or an empty field for no breakdown.</p>
 ${caution('M is mega here, milli in SPICE files.', 'In BetterSPICE fields <code>1M</code> is one million. In a netlist, a vendor model file and on the <code>bspice</code> command line, <code>M</code> means milli. Type <code>1Meg</code> and you get a million everywhere.')}
 ${caution('Mils.', 'The inspector does not know mil: <code>10mil</code> reads as 10 milli, 0.01. Type 0.254 mm as <code>254u</code> instead. The circuit file and the command line do accept <code>10mil</code> as 254 µm.')}
 <h3>Sliders</h3>
-<p>Every number in the inspector has a slider under it. Drag it and the running circuit follows, at most once per screen frame. The whole drag is one undo step. Under the slider:</p>
+<p>The main field of a part has a slider under it, and so does any field you gave a range. For every other number, a small slider button beside its label shows the slider on demand, and BetterSPICE remembers it for that part type and field. On sources the slider sits on the field that matters: pulse and square High, sine Amplitude, generator Frequency, battery charge. Drag it and the running circuit follows, at most once per screen frame. The whole drag is one undo step. Under the slider:</p>
 ${fields([
-  ['Min', 'number', 'see below', 'The left end of the slider. Negative values are allowed.'],
+  ['Min', 'number', 'see below', 'The left end of the slider. Negative values are allowed. It reads as quiet text until you hover it.'],
   ['Max', 'number', 'see below', 'The right end.'],
   ['Log', 'on or off', 'on for wide positive ranges', 'Equal steps per decade instead of equal steps. Needs Min and Max on the same side of zero.'],
 ])}
-<p>The default range is the parameter's own range where it has one, logarithmic when it spans 100:1 or more. Signed quantities such as volts and amps get a range around zero, percentages 0 to 1, angles -180° to 180°, and anything else one tenth to ten times the value. The range you set is saved with the part in the circuit file and is part of undo.</p>
+<p>The default range is the parameter\u2019s own range where it has one, logarithmic when it spans 100:1 or more. Signed quantities such as volts and amps get a range around zero (a signed value at 0 gets ±10 V), percentages 0 to 1, angles -180° to 180°, and anything else one tenth to ten times the value. The range you set is saved with the part in the circuit file and is part of undo.</p>
 ${example('Tune an LED resistor with a slider', ['Open <b>Basics</b> and an LED example, or place a DC source, a resistor and an LED.', 'Select the resistor. Set Min to <code>100</code>, Max to <code>10k</code> and tick Log.', 'Drag the slider and watch the LED and the current in the readouts.'], 'The LED glows brighter as the resistance falls. The Current readout follows the slider.')}
 <h3>Where parameter values come from</h3>
 <p>Every value a part simulates with has a source. The inspector shows the result, and the model dialog shows the source.</p>
@@ -237,20 +289,21 @@ ${tbl(['Source', 'When', 'Example'], [
   ['Quick model', 'You typed datasheet numbers in the Quick model tab and pressed Apply.', 'Vth = 2 V and Rds(on) = 20 mΩ at 10 V become vto and kp.'],
   ['Part file (.bspart)', 'A part made with the Part Wizard. Each value has a minimum, typical and maximum and the datasheet page. The live model uses the typical value, or the middle of min and max.', 'An LDO with V_OUT min 3.234, typ 3.3, max 3.366 V, page 4.'],
   ['Imported board', 'A part read from KiCad or EasyEDA keeps the value printed on the schematic, and the catalogue model of the same name where one is found.', '10k on the KiCad symbol becomes r = 10 kΩ.'],
-  ['You', 'Typed in the inspector, in place on the canvas, with a slider, in the Advanced tab, or by an AI agent.', ''],
+  ['You', 'Typed in the inspector, in place on the canvas, with a slider, in the All parameters tab, or by an AI agent.', ''],
 ])}
 <p>The device chapters of Part VI, from ${ref('dev-passive')} on, list every parameter of every device with its default, unit, range and source.</p>
 <h3>Live values</h3>
-<p>Under the Voltage, Current and Power readouts, <b>Live values</b> lists everything the simulation knows about the selected part, with the run time it shows at the right. Click the heading to fold it.</p>
+<p>Under the Voltage, Current and Power readouts, <b>Live values</b> lists everything the simulation knows about the selected part, with the run time it shows at the right. Click the heading to fold it, and it stays folded for the next part you select.</p>
 ${bullets([
-  'The part\'s own quantities first. A MOSFET shows Vgs, Vds, Id, Ig, its overdrive (Vgs − Vth, from the model\'s threshold) and its region: Off, Linear or Saturation. A BJT shows Vbe, Vce, Ic, Ib, Ie, β (Ic / Ib) and its region: Off, Active or Saturation. A diode or LED shows Vf and If, an IGBT Vge, Vce and Ic, and a JFET Vgs, Vds and Id.',
+  'The part\u2019s own quantities first. A MOSFET shows Vgs, Vds, Id, Ig, its overdrive (Vgs − Vth, from the model\u2019s threshold) and its region: Off, Linear or Saturation (a conducting depletion MOSFET is not Off). A BJT shows Vbe, Vce, Ic, Ib, Ie, β (Ic / Ib) and its region: Off, Active or Saturation. β is left out when the transistor is off. A diode or LED shows Vf and If, an IGBT Vge, Vce and Ic, and a JFET Vgs, Vds and Id.',
+  'ICs show what matters for them. An op-amp: Vin+ − Vin−, Vout, Iout and the headroom to the rails. A comparator: its output state. A power block: Vin, Vout, Iout, Iin, efficiency and dissipation. A reference: Vout, or Vka and Ika for a shunt.',
+  'Parts from the extended library (sensors, relays, thermal parts, batteries, chargers) show their readouts under names with units, such as <i>Body temperature (°C)</i> or <i>Resistance</i>. Hold the pointer over one for the raw key.',
   'Power: the sum of V·I over its pins. Negative means the part delivers power, as a source does.',
   'The voltage and the current at every pin, named as on the symbol (V d, I g ...). A current is positive into the part.',
-  'Any extra readouts the engine keeps for the device, such as a regulator\'s target voltage.',
 ])}
-<p>The readouts change 10 times a second. <b>Update</b> in the Measurements header sets it to 4, 10 or 30 times a second for Measurements, the inspector and the probe tags, and BetterSPICE remembers the choice. While the simulation is paused, put the scope's playhead on an earlier moment (drag it, or type a time in <b>Go to</b>): the inspector, Measurements and the values on the probe tags show that moment. Press Run to go back to live values.</p>
+<p>The readouts change 10 times a second. <b>Update</b> in the Measurements header sets it to 4, 10 or 30 times a second for Measurements, the inspector and the probe tags, and BetterSPICE remembers the choice. While the simulation is paused, put the scope\u2019s playhead on an earlier moment (drag it, or type a time in <b>Go to</b>): the inspector, Measurements and the values on the probe tags show that moment, also inside a sheet. Press Run to go back to live values.</p>
 <h3>All parameters</h3>
-<p><b>All N parameters</b> opens the Advanced tab of the model dialog with every parameter of the part in a table: Parameter, Key, Value and Range. Numbers, choices and text can all be edited there, and every edit is a normal undo step. ${ref('models#Advanced tab')} describes it.</p>
+<p>The inspector shows the main parameters. <b>All N parameters</b> in its Model section opens the <b>All parameters</b> tab of the model dialog, which lists every parameter the part\u2019s model reads, with the value the simulation uses. ${ref('models#All parameters tab')} describes it. A value you have not set shows the engine\u2019s own default for that part, so what you read is what is simulated.</p>
 <h3>Measurements</h3>
 ${fig('measurements', 'The Measurements panel.', 'narrow')}
 <p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. The numbers change 10 times a second, or as set with <b>Update</b> in its header (4/s, 10/s or 30/s). While paused, they show the moment under the scope's playhead, so scrubbing the scope scrubs this table too. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas; the view pans to it if it is off screen. A filter box narrows the list, and the Part, V, I and P column heads sort it. Long values stay on one line, with the full text on hover. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>

@@ -23,7 +23,7 @@ const look = (key, label) => {
   return `<span>${k(key)}</span><span>${label ?? esc(h.action.replace(/…$/, ''))}</span>`;
 };
 const CARD_KEYS = [
-  ['Place', [['R'], ['C'], ['L'], ['D'], ['Q'], ['M'], ['U', 'Op-amp'], ['V'], ['A', 'Sine source'], ['G'], ['W'], ['N'], ['P', 'Probe'], ['Esc', 'Stop placing (once), then clear the selection']]],
+  ['Place', [['R'], ['C'], ['L'], ['D'], ['Q'], ['M'], ['U', 'Op-amp'], ['V'], ['A', 'Sine source'], ['G'], ['W'], ['N'], ['P', 'Probe'], ['Shift+P', 'Meter probe (shows its value)'], ['Esc', 'Stop placing (once), then clear the selection']]],
   ['Edit', [['Ctrl+Z'], ['Ctrl+Y'], ['Ctrl+R', 'Rotate (also while placing; so does the part\'s own key)'], ['Ctrl+E', 'Mirror'], ['Del'], ['Ctrl+D'], ['Ctrl+C'], ['Ctrl+V'], ['Ctrl+M', 'Assign model'], ['Ctrl+G', 'Make a sheet from the selection']]],
   ['Run the live simulation', [['Space', 'Run / Pause'], ['.', 'Step one timestep'], ['Ctrl+Shift+Backspace', 'Reset to t = 0'], ['1', '1 ms per second'], ['2', '10 ms per second'], ['3', '100 ms per second'], ['4', 'Real time']]],
   ['Simulate and analyse', [['F5', 'Simulate (transient)'], ['F6', 'Simulation setup'], ['F7', 'AC sweep'], ['Shift+F7', 'Parameter step'], ['F8', 'DC sweep'], ['F9', 'Operating point'], ['Shift+F8', 'FFT'], ['Ctrl+F5', 'Run the last analysis again']]],
@@ -44,11 +44,12 @@ const card = () => {
   </div>
 </div></div>
 <div class="card" style="break-before:page"><div class="grid">
-  <div><h4>Typing numbers</h4>${tbl(['Type', 'Means'], [['<code>4k7</code>, <code>4.7k</code>', '4 700'], ['<code>100n</code>', '100 × 10⁻⁹'], ['<code>2u2</code>, <code>2.2µ</code>', '2.2 × 10⁻⁶'], ['<code>10m</code>', '0.01 (milli)'], ['<code>1Meg</code>, <code>1M</code>', '1 000 000 in fields'], ['<code>1R5</code>', '1.5'], ['<code>10 kΩ</code>, <code>5V</code>', 'units are ignored']])}
+  <div><h4>Typing numbers</h4>${tbl(['Type', 'Means'], [['<code>4k7</code>, <code>4.7k</code>', '4 700'], ['<code>100n</code>', '100 × 10⁻⁹'], ['<code>2u2</code>, <code>2.2µ</code>', '2.2 × 10⁻⁶'], ['<code>10m</code>', '0.01 (milli)'], ['<code>1Meg</code>, <code>1M</code>', '1 000 000 in fields'], ['<code>1R5</code>', '1.5'], ['<code>10 kΩ</code>, <code>5V</code>', 'units are ignored'], [k('Up') + ' / ' + k('Down'), 'next value (Shift: finer, Ctrl: a decade)'], [k('PageUp') + ' / ' + k('PageDown'), 'next standard value (E12, E6, rails)']])}
   <p>On the command line and in netlists <code>1M</code> is milli. Write <code>1Meg</code> everywhere.</p>
   <h4>Files</h4>${tbl(['File', 'Holds'], [['<code>.bsc</code>', 'A circuit, with probes and settings'], ['<code>.bspart</code>', 'A part from a datasheet'], ['<code>.bssym</code>', 'A schematic symbol'], ['<code>.cir</code>', 'An exported ngspice netlist']])}</div>
   <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>running</b> / <b>paused</b> (status bar)', 'Live simulation on or paused. ' + k('Space') + '.'], ['<b>idle</b>', 'Empty sheet: nothing to run'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red badge', 'An error: ' + k('Alt+6')], ['Amber badge', 'Warnings only'], ['<b>example</b> on a tab', 'Not your file: Save as']])}
   <h4>Voltage colours</h4><p>Default: positive green, negative red, zero grey, current dots yellow. ${k('Ctrl+Shift+K')} switches to orange and blue.</p>
+  <h4>MCU code</h4><p><code>pin LED out</code>, <code>pin BTN in pullup</code>, <code>bus I i2c SDA SCL</code>. <code>loop</code>, <code>every 1ms</code>, <code>when BTN falls</code>, <code>wait 10ms</code>. I²C needs pull-ups. ${ref('mcu')}.</p>
   <h4>Which result to trust</h4><p>Live shows. Simulate (${k('F5')}) measures, with vendor models in ngspice or PSpice for TI.</p></div>
   <div><h4>Codes you meet most</h4>${tbl(['Code', 'Fix'], CARD_CODES.map(c => [`<code>${c}</code>`, FIX1[c] ?? '']))}
   <h4>When stuck</h4><p>${ref('trouble')}. ${ref('diagnostics')}. ${ref('tasks', 'Task index')}.</p></div>
@@ -137,6 +138,8 @@ const G = [
   ['Margins strip', 'The line above an AC result with the −3 dB points, crossovers and phase and gain margins.', 'analyses#AC sweep'],
   ['max step', 'The largest timestep a Simulate run can take. The Transient tab calls it Maximum timestep.', 'analyses#Transient'],
   ['MCP', 'Model Context Protocol: how AI agents connect to BetterSPICE through bspice mcp.', 'agents'],
+  ['MCU program', 'The code of a microcontroller, written in a small language of pins, buses and blocks (<code>loop</code>, <code>every</code>, <code>when</code>). Edited on the Code tab.', 'mcu'],
+  ['Meter probe', 'A probe that shows its live value in its tag on the schematic. ' + k('Shift+P') + '.', 'scope#Probe tags and meter probes'],
   ['MNA', 'Modified nodal analysis: the method both engines use to write the circuit equations.', 'live'],
   ['Model', 'The description of how a part behaves that an engine simulates.', 'models'],
   ['Model card', 'A one-line SPICE model (.model) for a diode, transistor or JFET.', 'models#How models run'],
@@ -153,15 +156,18 @@ const G = [
   ['Power flag', 'A named supply symbol such as VCC that joins every flag of that name. ' + k('Shift+G') + '.', 'drawing#Labels, flags and ground'],
   ['Probe', 'A measurement point you place and save: a net voltage, a pin voltage or a part current. ' + k('P') + '.', 'scope#Adding probes'],
   ['PSpice for TI', 'Texas Instruments\' free PSpice, which Simulate runs hidden for encrypted models.', 'accurate#PSpice for encrypted models'],
+  ['Pull-up', 'A resistor from a line to the supply, so it rests high. I²C lines and an open-drain output need one. An MCU input can use its own with <code>pullup</code>.', 'mcu#I²C'],
   ['Quick model', 'A model fitted to a few datasheet numbers. ' + k('Ctrl+Shift+M') + '.', 'models#Quick model tab'],
   ['Scope', 'The live plot of your probes in the dock, like an oscilloscope.', 'scope#The scope'],
   ['Sheet port', 'A connection inside a hierarchical sheet to a pin of its symbol in the parent. ' + k('Alt+P') + '.', 'sheets#Ports and global labels'],
+  ['Sheet tab', 'The <b>↳</b> tab of a sheet you opened, after its circuit’s tab. It is the same document, not a file.', 'sheets#Editing a subcircuit'],
   ['SI prefix', 'A letter that scales a number: f, p, n, u (µ), m, k, Meg, G, T.', 'inspector#Typing numbers'],
   ['Simulate', 'The command (' + k('F5') + ') that runs a transient you can measure, with vendor models where there are any. Also the analyses.', 'accurate'],
   ['Split view', 'The schematic on top and the Analysis view below. A plain click edits, Alt+click adds a trace. ' + k('Ctrl+3') + '.', 'window#Views'],
+  ['Standard value', 'A value from a preferred series, such as E12 for resistors. PageUp and PageDown step through them in a number field.', 'inspector#Typing numbers'],
   ['Start at rest', 'Starting the live simulation at 0 V with every capacitor empty, as at power-on. New circuits do. Examples start from the operating point. Simulate › Start at rest (power-on).', 'live#Start at rest or from the operating point'],
   ['Status bar', 'The line at the bottom: the live engine and whether it is running or paused, timestep, diagnostics badge and a hint.', 'window#The status bar in detail'],
-  ['Subcircuit', 'A SPICE model built from other elements (.subckt), as vendors ship for op-amps and regulators.', 'models#How models run'],
+  ['Subcircuit', 'A SPICE model built from other elements (.subckt), as vendors ship for op-amps and regulators. A blank Subcircuit / IC can also be built by hand: double-click it and it becomes a sheet.', 'sheets#Editing a subcircuit'],
   ['Symbol', 'The drawing of a part on the schematic, with its pins. Stored in .bssym files.', 'symbols'],
   ['Timebase', 'How much circuit time the live simulation covers per real second. Not time per division.', 'live#Timebase and speed'],
   ['Timestep', 'The length of one solver step. The live engine uses a fixed one, Simulate an adaptive one up to max step.', 'live#Timebase and speed'],
@@ -188,7 +194,7 @@ export const SYNONYMS = [
   ['.model', 'model card', 'models#How models run'], ['did not converge', 'E_NEWTON', 'trouble#Red Halted, a red badge, or a diagnostic code'],
   ['convergence failure', 'E_NEWTON, E_TIMESTEP', 'trouble#Red Halted, a red badge, or a diagnostic code'], ['timestep too small', 'E_TIMESTEP', 'trouble#Models and the library'],
   ['singular matrix', 'E_SINGULAR', 'diagnostics'], ['error codes', 'diagnostics', 'diagnostics'], ['speed', 'timebase', 'live#Timebase and speed'],
-  ['time per division', 'timebase', 'live#Timebase and speed'], ['waveform viewer', 'Analysis view', 'analysis-view'], ['results window', 'Analysis view', 'analysis-view'],
+  ['time per division', 'timebase', 'live#Timebase and speed'], ['waveform viewer', 'Analysis view (Show results)', 'analysis-view'], ['results window', 'Analysis view', 'analysis-view'],
   ['bottom panel', 'dock', 'tour'], ['hotkeys', 'keyboard shortcuts', 'shortcuts'], ['keyboard', 'keyboard shortcuts', 'shortcuts'], ['settings', 'there is no settings dialog; see window', 'window#Themes and colours'],
   ['preferences', 'there is no settings dialog; see window', 'window#Themes and colours'], ['ripple', 'check a power supply', 'howto-sim#Check a power supply: start-up, load step and ripple'],
   ['overshoot', 'check a power supply', 'howto-sim#Check a power supply: start-up, load step and ripple'], ['settling time', 'Simulate', 'concepts#When to trust which result'],
@@ -206,3 +212,4 @@ export const QUICKREF = { id: 'p4', roman: 'IV', title: 'Quick reference', tab: 
   { key: 'shortcuts', title: 'Keyboard shortcuts by task', short: 'Keyboard shortcuts', kind: 'lookup', body: shortcuts, indexHeadings: 'sub' },
   { key: 'glossary', title: 'Glossary', kind: 'lookup', body: glossary, indexHeadings: false, minitoc: false },
 ] };
+

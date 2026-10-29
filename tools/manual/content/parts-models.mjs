@@ -9,8 +9,8 @@ const TEMPLATES = TINDEX.map(t => ({ ...t, ...JSON.parse(readFileSync(path.join(
 
 // ------------------------------------------------------------------ the model dialog
 export const models = () => `
-<p>Every part can carry a model: the description of how it behaves that the engines simulate. The model dialog finds, fits and edits models. Open it by double-clicking the part, with ${k('Ctrl+M')}, the right-click menu, or <b>Assign model…</b> in the inspector. ${k('Ctrl+Shift+M')} opens it on the Quick model tab, and <b>All N parameters</b> in the inspector on the Advanced tab.</p>
-<p>The header shows the part, its type and variant, and its model. The three tabs are <b>Library</b>, <b>Quick model</b> (for part kinds that have one) and <b>Advanced</b>. All three change the same model, so switching tabs never loses a value. <b>Done</b>, Esc or a click outside closes it.</p>
+<p>Every part can carry a model: the description of how it behaves that the engines simulate. The model dialog finds, fits and edits models. Open it by double-clicking the part, with ${k('Ctrl+M')}, the right-click menu, or <b>Assign model…</b> in the inspector. ${k('Ctrl+Shift+M')} opens it on the Quick model tab, and <b>All N parameters</b> in the inspector on the All parameters tab.</p>
+<p>The header shows the part, its type and variant, and its model. The three tabs are <b>Library</b>, <b>Quick model</b> (for part kinds that have one) and <b>All parameters</b>. All three change the same model, so switching tabs never loses a value. <b>Done</b>, Esc or a click outside closes it.</p>
 <h3>Library tab</h3>
 ${fig('model-library', 'Assign model, Library tab, for an N-channel MOSFET.')}
 ${bullets([
@@ -48,9 +48,28 @@ ${tbl(['Part', 'Datasheet fields (default)', 'Keys for bspice parts quick'], [
 ])}
 <p>Resistors and capacitors have no Quick model tab: type their value in the inspector. The fields start from the part's present part file where it has one. <b>Apply to <i>part</i></b> sets the fitted values. A part that had a vendor model is renamed <i>model</i> (fitted) and no longer loads the vendor file. <b>Save as .bspart</b> writes the result as a part file (<code>mpn-quick.bspart</code>).</p>
 ${example('Model a MOSFET from its datasheet', ['Place an N-channel MOSFET (' + k('M') + ') and select it.', 'Press ' + k('Ctrl+Shift+M') + '. Type V_GS(th) <code>1.8</code>, R_DS(on) <code>8m</code> at V_GS <code>4.5</code>, C_iss <code>2.2n</code>.', 'Press <b>Apply</b>.'], 'The fitted vto and kp appear on the right and in the inspector. The part now switches at about 1.8 V and conducts with 8 mΩ at 4.5 V of gate drive.')}
-<h3>Advanced tab</h3>
-${fig('model-advanced', 'Advanced: every parameter of the part.')}
-<p>A table of every parameter of the part: <b>Parameter</b>, <b>Key</b>, <b>Value</b> and <b>Range</b>. It includes the ones the inspector does not show. Numbers take SI prefixes, choices are lists and text is a text box. Each edit is a normal undo step. The key is what a parameter step uses (<code>Q1.bf</code>) and what an AI agent sets.</p>
+<h3>All parameters tab</h3>
+${fig('model-advanced', 'All parameters: every parameter of the part, in groups, with search.')}
+<p>Every parameter the part\u2019s model reads, with the value the simulation uses. The list starts with a sticky <b>search</b> box that matches the name, the key, the unit and the group (Esc clears it) and a <b>Changed from default</b> filter with its count.</p>
+${tbl(['Group', 'Holds'], [
+  ['<b>Main</b>', 'The fields the inspector shows.'],
+  ['<b>Model</b>', 'The rest of the type\u2019s documented parameters. A diode shows saturation current, ideality, series resistance, breakdown, capacitances and transit time. A MOSFET its level-1, 2 or 3 or VDMOS fields. An op-amp, a regulator, a logic gate and the mixed-signal blocks show every key the engine reads, with a label and a unit.'],
+  ['<b>Vendor model file</b>', 'The lib, libSource, modelId and modelLine of an assigned card.'],
+  ['<b>Other</b>', 'Keys the part carries that no field describes.'],
+])}
+${tbl(['In each row', 'What it does'], [
+  ['Name and key', 'The name in bold, the key under it. Drag the name sideways to scrub the value.'],
+  ['The value', 'The same field as in the inspector: short form while you type, ' + k('Up') + ' / ' + k('Down') + ' and ' + k('PageUp') + ' / ' + k('PageDown') + ', the standard values list, a red line for a refused value. Choices read <b>No</b> and <b>Yes</b> or by name, not 0 and 1.'],
+  ['<i>in Ω · 0.1 Ω … 10 MΩ · default 1 kΩ</i>', 'The unit, the allowed range and the default the engine uses for this part. Some defaults depend on other fields: an LED\u2019s colour, a fuse\u2019s rating, a depletion MOSFET\u2019s threshold.'],
+  ['<b>Reset</b>', 'Shown when the value differs from the default. It removes the key, so the engine uses its own default again. An orange bar marks a changed row.'],
+])}
+<p>Edits apply live and are normal undo steps. Esc in a field cancels that edit, not the dialog. In a window narrower than 900 px the table has two columns. When a vendor card has a different name for a key, such as <code>cjo</code> for <code>cj0</code>, the row edits the key the part carries. The key is what a parameter step uses (<code>Q1.bf</code>) and what an AI agent sets.</p>
+<h3>Cards, variants and quick models</h3>
+${bullets([
+  '<b>Assigning a vendor card replaces the model.</b> For a diode, LED, BJT, MOSFET or JFET card, the part\u2019s own model values that the card does not set are cleared, so the part simulates as the card says. Instance settings (colour, temperature, area, multiplier) stay. Power MOSFET cards (VDMOS) are placed as the <i>power</i> variant, with their gate-drain capacitance, gate resistance and body diode.',
+  '<b>Changing the variant brings the variant\u2019s physics.</b> A rectifier switched to Zener gets a 5 V breakdown, and back again loses it. Only values still at the old variant\u2019s preset change. Values you set, or that a card set, are kept.',
+  '<b>Quick models fit what the part reads.</b> A comparator gets a delay, a hysteresis and an open-collector choice, a P-channel MOSFET a negative threshold, a relay its coil and contact values, and a BJT its transit time from fT.',
+])}
 <h3>How models run</h3>
 ${tbl(['Model type', 'Live simulation', 'Simulate'], [
   ['Built-in parts', 'Exact device equations', 'The same engine with an adaptive timestep'],

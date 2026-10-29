@@ -61,6 +61,7 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Shift+L` | Line | editor | Place |
 | `Shift+M` | P-channel MOSFET | editor | Place |
 | `Shift+N` | Global label | editor | Place |
+| `Shift+P` | Meter probe (shows its value on the schematic) | editor | Place |
 | `Shift+Q` | PNP transistor | editor | Place |
 | `Shift+R` | Rectangle | editor | Place |
 | `Shift+W` | Bus | editor | Place |
@@ -125,13 +126,13 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `Ctrl+Shift+F` | Follow AI | shell | View |
 | `Ctrl+Shift+F6` | Previous pane | shell | View |
 | `Ctrl+Shift+G` | Generate report… | shell | File |
-| `Ctrl+Shift+K` | Design voltage colours | shell | View |
+| `Ctrl+Shift+K` | Orange and blue voltage colours (off: green and red) | shell | View |
 | `Ctrl+Shift+L` | Light theme | shell | View |
 | `Ctrl+Shift+M` | Quick model from datasheet… | shell | Edit |
 | `Ctrl+Shift+N` | Part Wizard… | shell | Tools |
 | `Ctrl+Shift+P` | Export image (SVG / PNG)… | shell | File |
 | `Ctrl+Shift+Tab` | Previous tab | shell | View |
-| `Ctrl+Shift+W` | Show waveform viewer | shell | Analysis |
+| `Ctrl+Shift+W` | Show results (Analysis view) | shell | Analysis |
 | `Ctrl+Tab` | Next tab | shell | View |
 | `Ctrl+W` | Close tab | shell | File |
 | `E` | Browse examples… | shell | Examples |
@@ -139,11 +140,11 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `F5` | Simulate (transient, accurate) | shell | Simulate |
 | `F6` | Simulation setup… | shell | Simulate |
 | `F7` | AC sweep (.ac) | shell | Analysis |
-| `F8` | DC sweep | shell | Analysis |
-| `F9` | Operating point | shell | Analysis |
+| `F8` | DC sweep (.dc) | shell | Analysis |
+| `F9` | Operating point (.op) | shell | Analysis |
 | `H` | Headers, terminals and board connectors | shell | Place |
 | `Shift+]` | Fit current dot speed to selection | shell | View |
-| `Shift+F5` | Transient | shell | Analysis |
+| `Shift+F5` | Transient (.tran) | shell | Analysis |
 | `Shift+F7` | Parameter step (.step) | shell | Analysis |
 | `Shift+F8` | FFT | shell | Analysis |
 | `Shift+H` | Test points | shell | Place |

@@ -37,13 +37,13 @@
    "errors": []
   },
   "menu-analysis": {
-   "w": 295,
+   "w": 322,
    "h": 343,
    "errors": []
   },
   "menu-tools": {
-   "w": 280,
-   "h": 214,
+   "w": 352,
+   "h": 274,
    "errors": []
   },
   "menu-examples": {
@@ -555,6 +555,76 @@
    "w": 1000,
    "h": 354,
    "errors": []
+  },
+  "mcu-code": {
+   "w": 320,
+   "h": 568,
+   "errors": []
+  },
+  "mcu-code-syntax": {
+   "w": 320,
+   "h": 568,
+   "errors": []
+  },
+  "mcu-code-error": {
+   "w": 320,
+   "h": 568,
+   "errors": []
+  },
+  "mcu-symbol": {
+   "w": 436,
+   "h": 368,
+   "errors": []
+  },
+  "mcu-blink-run": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "mcu-uart-run": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "mcu-warn-float": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "mcu-warn-i2c": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "subckt-menu": {
+   "w": 329,
+   "h": 445,
+   "errors": []
+  },
+  "insp-presets": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
+  },
+  "insp-battery": {
+   "w": 320,
+   "h": 760,
+   "errors": []
+  },
+  "probe-tags": {
+   "w": 1000,
+   "h": 600,
+   "errors": []
+  },
+  "subckt-tab": {
+   "w": 1000,
+   "h": 520,
+   "errors": []
+  },
+  "model-params-search": {
+   "w": 1600,
+   "h": 1000,
+   "errors": []
   }
  },
  "regions": {
@@ -577,9 +647,9 @@
    "h": 50
   },
   "simgrp": {
-   "x": 1049.578125,
+   "x": 1129.03125,
    "y": 42.5,
-   "w": 394.859375,
+   "w": 280.796875,
    "h": 32
   },
   "library": {
@@ -979,7 +1049,7 @@
   },
   {
    "id": "view.vcolor",
-   "label": "Design voltage colours",
+   "label": "Orange and blue voltage colours (off: green and red)",
    "hotkey": "Ctrl+Shift+K",
    "scope": "shell",
    "menu": "View"
@@ -1406,7 +1476,7 @@
   },
   {
    "id": "analysis.tran",
-   "label": "Transient",
+   "label": "Transient (.tran)",
    "hotkey": "Shift+F5",
    "scope": "shell",
    "menu": "Analysis"
@@ -1420,14 +1490,14 @@
   },
   {
    "id": "analysis.dc",
-   "label": "DC sweep",
+   "label": "DC sweep (.dc)",
    "hotkey": "F8",
    "scope": "shell",
    "menu": "Analysis"
   },
   {
    "id": "analysis.op",
-   "label": "Operating point",
+   "label": "Operating point (.op)",
    "hotkey": "F9",
    "scope": "shell",
    "menu": "Analysis"
@@ -1448,7 +1518,7 @@
   },
   {
    "id": "analysis.view",
-   "label": "Show waveform viewer",
+   "label": "Show results (Analysis view)",
    "hotkey": "Ctrl+Shift+W",
    "scope": "shell",
    "menu": "Analysis"
@@ -1489,9 +1559,23 @@
    "menu": "Tools"
   },
   {
+   "id": "tools.aiDemo",
+   "label": "Simulate an AI agent session (demo)",
+   "hotkey": "Ctrl+Alt+I",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
    "id": "tools.clearActivity",
    "label": "Clear activity log",
    "hotkey": "Ctrl+Alt+L",
+   "scope": "shell",
+   "menu": "Tools"
+  },
+  {
+   "id": "tools.clearConsole",
+   "label": "Clear console",
+   "hotkey": "",
    "scope": "shell",
    "menu": "Tools"
   },
@@ -1845,6 +1929,13 @@
     "adc-led-dimmer.bsc",
     "analog-pwm-loop.bsc",
     "digital-pi-buck.bsc",
+    "mcu-blink.bsc",
+    "mcu-button-led.bsc",
+    "mcu-can-two-nodes.bsc",
+    "mcu-i2c-oled.bsc",
+    "mcu-i2c-rtc-clock.bsc",
+    "mcu-pot-pwm-fan.bsc",
+    "mcu-uart-two-mcus.bsc",
     "mppt-boost.bsc",
     "pwm-motor-speed-loop.bsc",
     "sigma-delta-modulator.bsc"
