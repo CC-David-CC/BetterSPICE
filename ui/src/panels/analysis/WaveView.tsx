@@ -84,6 +84,8 @@ export function WaveView(props: WaveViewProps) {
   /** zoom / pan to r (null = full range) and tell the owner (linked scopes follow it) */
   const setXr = (r: Range | null) => { setXrState(r); props.onRangeChange?.(r); };
   const [yr, setYr] = useState<(Range | null)[]>([]);
+  /** the same for the right-hand axis (series2): a box zoom zooms both axes of its pane */
+  const [yr2, setYr2] = useState<(Range | null)[]>([]);
   const [cur, setCur] = useState<[number, number] | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; pane: number } | null>(null);
   /** pointer position over the plot (px) for the hover readout; null when outside or dragging */
@@ -122,7 +124,7 @@ export function WaveView(props: WaveViewProps) {
     ro.observe(el); setSize({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
-  useEffect(() => { setXrState(null); setYr([]); setPhOwn(null); }, [props.resetKey]);
+  useEffect(() => { setXrState(null); setYr([]); setYr2([]); setPhOwn(null); }, [props.resetKey]);
   useEffect(() => { if (!props.scrub) setPhOwn(null); }, [props.scrub]);
   useEffect(() => { if (cursors && !cur) { const a = fx(vx[0]), b = fx(vx[1]); setCur([ifx(a + (b - a) * 0.3), ifx(a + (b - a) * 0.7)]); } if (!cursors) setCur(null); }, [cursors]);
   const lastZoom = useRef(props.zoomCmd?.n ?? 0);
@@ -140,7 +142,7 @@ export function WaveView(props: WaveViewProps) {
     if (p.yRange) return p.yRange;
     return autoRange(p.series);
   }
-  function y2RangeFor(i: number): Range { const p = panes[i]; return p.y2Range ?? autoRange(p.series2 ?? []); }
+  function y2RangeFor(i: number): Range { if (yr2[i]) return yr2[i]!; const p = panes[i]; return p.y2Range ?? autoRange(p.series2 ?? []); }
   function autoRange(list: Series[]): Range {
     const [i0, i1] = visibleIdx();
     let lo = Infinity, hi = -Infinity;
@@ -348,6 +350,10 @@ export function WaveView(props: WaveViewProps) {
           const top = paneTop(box.pane), [y0, y1] = yRangeFor(box.pane);
           const toV = (py: number) => y0 + ((top + paneH - py) / paneH) * (y1 - y0);
           const ny = [...yr]; ny[box.pane] = [toV(Math.max(box.y0, box.y1)), toV(Math.min(box.y0, box.y1))]; setYr(ny);
+          if (panes[box.pane]?.series2?.length) {
+            const [z0, z1] = y2RangeFor(box.pane), toV2 = (py: number) => z0 + ((top + paneH - py) / paneH) * (z1 - z0);
+            const n2 = [...yr2]; n2[box.pane] = [toV2(Math.max(box.y0, box.y1)), toV2(Math.min(box.y0, box.y1))]; setYr2(n2);
+          }
         }
       }
     }
@@ -374,7 +380,7 @@ export function WaveView(props: WaveViewProps) {
       <div class="wave-plot" ref={host}
         onMouseDown={onDown} onContextMenu={e => { e.preventDefault(); props.onContextMenu?.(e as unknown as MouseEvent); }}
         onWheel={e => { e.preventDefault(); const [mx] = local(e); zoomBy(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
-        onDblClick={() => { setXr(null); setYr([]); }}
+        onDblClick={() => { setXr(null); setYr([]); setYr2([]); }}
         onMouseMove={e => { if (drag.current) return; const [mx, my] = local(e); setHov(n && mx >= PAD_L && mx <= PAD_L + plotW && my >= PAD_T && my <= size.h - PAD_B ? [mx, my] : null); }}
         onMouseLeave={() => setHov(null)}>
         <canvas ref={cv} style={{ width: `${size.w}px`, height: `${size.h}px` }} aria-label="Waveform plot" role="img" />
