@@ -33,7 +33,7 @@ ${facts('led_rgb, led_bar, seg7, seg7x4, ledmatrix', 'LED, DS', 'led_rgb: r, g, 
 ${params([['Forward voltage', 'vf', 'V', '2.0', '> 0', D, 'Every LED of a bar, display or matrix.'], ['Forward voltage, red / green / blue', 'vf_r, vf_g, vf_b', 'V', '2.0, 3.1, 3.1', '> 0', D, 'RGB LED.'], ['Test current', 'if_test', 'A', '10 mA (RGB 20 mA)', '> 0', D, 'Where vf is measured, and full brightness.']])}
 <h3>Lamps</h3>
 ${facts('lamp', 'LA', 'a, b', 'lamp (incandescent), neon', 'approximate, verified ±0 %')}
-<p>An incandescent lamp is a tungsten filament: its resistance rises with temperature (about 14 times from cold to hot), its temperature comes from the power it radiates, so it shows the real inrush current. A neon lamp strikes at v_strike and holds at v_maint.</p>
+<p>An incandescent lamp is a tungsten filament: its resistance rises with temperature (about 14 times from cold to hot), and its temperature comes from the power it radiates. It shows the real inrush current. A neon lamp strikes at v_strike and holds at v_maint.</p>
 ${params([['Rated voltage', 'v_rated', 'V', '12', '> 0', D, ''], ['Rated power', 'p_rated', 'W', '5', '> 0', D, ''], ['Filament time constant', 'tau', 's', '50 ms', '> 0', D, ''], ['Strike voltage', 'v_strike', 'V', '90', '> 0', D, 'Neon.'], ['Maintaining voltage', 'v_maint', 'V', '60', '> 0', D, 'Neon.'], ['Rated current', 'i_rated', 'A', '1 mA', '> 0', D, 'Neon.']])}
 <h3>Addressable LEDs</h3>
 ${facts('ws2812', 'LED', 'VDD, DOUT, GND, DIN', 'ws2812b (24 bits, GRB), sk6812_rgbw (32 bits)', 'approximate')}
@@ -51,7 +51,7 @@ ${params([['Output voltage', 'vset', 'V', '3.3 (neg3 5)', 'any (magnitude used)'
 ${example('An LM317 at 5 V', ['Place an LDO IC, variant adj3. Wire IN to 9 V, a 240 Ω resistor from OUT to ADJ and 720 Ω from ADJ to ground, and a 100 mA load.', 'Probe OUT.'], 'OUT settles at 1.25 x (1 + 720/240) = 5.0 V. Lower the input with its slider and the output follows the input 1.2 V below once it is in dropout.')}
 <h4>Buck converter ICs</h4>
 ${facts('buckic', 'U', 'async, module: VIN, SW, GND, FB, EN, BST. sync: plus PG.', 'async (external diode), sync, module', 'approximate')}
-<p>Regulates V(FB) to vref, so the external divider sets the output, and sources the inductor current from SW. By default it is an averaged model, fast and smooth. Set <b>ripple</b> above 0.5 for the switching peak-current-mode form, which shows the real switch node and ripple in a transient. EN has a pull-up to VIN, so an open EN enables. The reference soft-starts over ss_time.</p>
+<p>Regulates V(FB) to vref, so the external divider sets the output, and sources the inductor current from SW. By default it’s an averaged model, fast and smooth. Set <b>ripple</b> above 0.5 for the switching peak-current-mode form, which shows the real switch node and ripple in a transient. EN has a pull-up to VIN, so an open EN enables. The reference soft-starts over ss_time.</p>
 ${params([['Feedback voltage', 'vref', 'V', '0.8', '> 0', D, ''], ['Switching frequency', 'fsw', 'Hz', '500 kHz', '> 0', D, 'Switching form.'], ['Switch current limit', 'ilim', 'A', '3', '> 0', D, ''], ['High-side / low-side Rds(on)', 'ron_hs, ron_ls', 'Ω', '0.1, 0.08', '> 0', D, ''], ['Soft-start time', 'ss_time', 's', '1 ms', '≥ 0', D, ''], ['Maximum duty', 'dmax', '', '0.95', '0.05 to 1', F, ''], ['Enable threshold', 'ven_on', 'V', '1.2', '≥ 0', F, ''], ['Quiescent current', 'iq', 'A', '0.5 mA', '≥ 0', D, ''],
   ['Switching form', 'ripple', '', '0', '0 to 1', F, 'Above 0.5: switching.'], ['Error-amp gain', 'kp', 'A/V', '2', '> 0', F, ''], ['Dead time', 'deadtime', 's', '20 ns', '≥ 0', F, 'sync.'], ['Reverse current limit', 'ilim_neg', 'A', '0 (diode emulation)', '≥ 0', F, '']])}
 <h4>Boost converter ICs</h4>
@@ -71,7 +71,7 @@ ${facts('batprot', 'U', 'OD, CS, OC, TD, VCC, GND', 'none (DW01A class)', 'appro
 ${params([['Overcharge detection', 'v_oc', 'V', '4.25', '> 0', D, ''], ['Overdischarge detection', 'v_od', 'V', '2.4', '> 0', D, ''], ['Overcurrent detection', 'v_ocp', 'V', '0.15', '> 0', D, 'On CS.'], ['Delays', 't_oc, t_od, t_ocp', 's', '80 ms, 40 ms, 10 ms', '≥ 0', D, ''], ['Short-circuit threshold', 'v_sc', 'V', '1.35', '> 0', F, 'Trips with no delay.']])}
 <h4>Power modules and off-line switchers</h4>
 ${facts('psu_module', 'PS', 'dcdc: VIN, GND, VOUT, EN. dcdc_iso: VIN+, VIN-, VOUT+, VOUT-. acdc: L, N, V+, V-.', 'dcdc, dcdc_iso, acdc', 'approximate')}
-<p>A finished module: a Thevenin output of vout behind rout, input power = output power / eff, on above vin_min. The isolated and AC types keep input and output separate. The output is not current limited, it warns above 110 % of pout.</p>
+<p>A finished module: a Thevenin output of vout behind rout, input power = output power / eff, on above vin_min. The isolated and AC types keep input and output separate. The output isn’t current limited. It warns above 110 % of pout.</p>
 ${params([['Output voltage', 'vout', 'V', '5', 'any', D, ''], ['Output power', 'pout', 'W', '3', '> 0', D, ''], ['Efficiency', 'eff', '', '0.75', '0.05 to 1', D, ''], ['Input range', 'vin_min, vin_max', 'V', '4.5, 5.5 (acdc 85, 265 V RMS)', '', D, ''], ['Output resistance', 'rout', 'Ω', '0.05', '> 0', F, ''], ['Ripple', 'ripple, fsw', 'V p-p, Hz', '0.05, 65 kHz', '', D, '']])}
 ${facts('offline', 'U', 'buck: D, S, FB, BP. flyback: D, S, FB, VDD.', 'buck, flyback', 'approximate')}
 <p>An averaged on/off off-line switcher (LNK, TNY class): the switch current from D to S rises while FB is below vfb, limited to half of ilim and by Rds(on). The supply pin is regulated from the drain.</p>
@@ -158,12 +158,12 @@ ${tbl(['Far-end termination', 'What returns to the source after the round trip']
 ${example('See a reflection', ['Open <b>Transmission lines</b>, the open-end example, or place a pulse source with 50 Ω in series, a 1 m coax and nothing at the far end.', 'Probe both ends and simulate 50 ns with a 50 ps maximum step.'], 'The near end steps to half, the far end jumps to the full value 5 ns later, and the near end reaches the full value after 10 ns. Put 50 Ω at the far end and the near end steps once to half and stays.')}
 <h3>Simulation</h3>
 ${bullets([
-  'Transient: the exact method of characteristics, as ngspice\'s T element. Arriving edges are breakpoints, so they are not smeared. The timestep is limited to the line delay only while waves are travelling.',
+  'Transient: the exact method of characteristics, as ngspice\'s T element. Arriving edges are breakpoints, so they aren’t smeared. The timestep is limited to the line delay only while waves are travelling.',
   'Loss: the line is split into sections with lumped resistance, skin cells and dielectric cells fitted at floss, so the DC resistance and the loss at floss are exact.',
   'AC: the exact lossy two-port at every frequency.',
   'DC: the line is a wire with its resistance.',
-  'A line shorter than about 0.2 mm (under 1 ps of delay) acts as a wire and does not slow the simulation.',
+  'A line shorter than about 0.2 mm (under 1 ps of delay) acts as a wire and doesn’t slow the simulation.',
   'Exported to ngspice as T, LTRA or a ladder of R, L, C and T elements, so Simulate and the netlist export include it.',
 ])}
-<p>Command line: <code>bspice tline-calc microstrip w=3m h=1.6m er=4.5 len=0.1</code> prints the same numbers, and <code>bspice tline-calc board.bsc --part T1</code> computes a line from a circuit. Note that <code>3m</code> is 3 mm (milli).</p>
+<p>Command line: <code>bspice tline-calc microstrip w=3m h=1.6m er=4.5 len=0.1</code> prints the same numbers, and <code>bspice tline-calc board.bsc --part T1</code> computes a line from a circuit. <code>3m</code> is 3 mm (milli).</p>
 `;

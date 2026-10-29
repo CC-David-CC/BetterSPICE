@@ -23,18 +23,18 @@ const howToRead = () => `
 <p>Each device below has a facts line and a parameter table.</p>
 ${tbl(['Column', 'Meaning'], [
   ['Type', 'The device type in the circuit file and the AI tools, and the designator prefix.'],
-  ['Key', 'The key that places it. "library" means it is placed from the library or the Place menu.'],
+  ['Key', 'The key that places it. "library" means it’s placed from the library or the Place menu.'],
   ['Pins', 'The pins in order. The order matters for the pin map of a vendor model.'],
   ['Variants', 'Symbol styles and physics variants. Most variants only change the symbol. Where a variant changes the behaviour, the text says so.'],
   ['Class', '<b>exact</b>: the same equations as ngspice, compared point by point. <b>approximate</b>: a behavioural model, measured against a reference (' + ref('concepts#Exact and approximate') + ').'],
   ['Parameter, Key, Unit', 'The label in the inspector, the key used in the file, in a parameter step (<code>R1.r</code>) and by AI agents, and the unit.'],
-  ['Default', 'The value the engine uses when the part does not set one. A part placed from the library can carry its own starting value, given in the text.'],
+  ['Default', 'The value the engine uses when the part doesn’t set one. A part placed from the library can carry its own starting value, given in the text.'],
   ['Range', 'Values outside the range are refused with <code>E_PARAM</code>, for example <i>"R1 parameter r = 0 is out of range, allowed > 0."</i>'],
   ['Value comes from', 'Where the value can be set: the default, the inspector (typed or with a slider), the Quick model fit, a vendor model card, a part file, or a board import. Every parameter can also be set in the All parameters tab and by an AI agent.'],
 ])}
-<p>Numbers in a circuit file are plain SI values. Text with a suffix (<code>"4.7k"</code>) is accepted too. A key that is missing takes its default. A key the device does not know is kept in the file and ignored.</p>
+<p>Numbers in a circuit file are plain SI values. Text with a suffix (<code>"4.7k"</code>) is accepted too. A key that is missing takes its default. A key the device doesn’t know is kept in the file and ignored.</p>
 <h3>Typical values in the inspector</h3>
-<p>For a part with no model, the inspector shows typical values for its variant where the part does not set a key, for example a Schottky diode's saturation current. These values are shown, not stored: the part simulates with the engine default until you type a value, assign a model or apply a Quick model. The tables give the engine default.</p>
+<p>For a part with no model, the inspector shows typical values for its variant where the part doesn’t set a key, for example a Schottky diode's saturation current. These values are shown, not stored: the part simulates with the engine default until you type a value, assign a model or apply a Quick model. The tables give the engine default.</p>
 <p>The Zener, Schottky, TVS and varactor diode variants start with the values their name promises, for example a Zener with a 5.1 V breakdown (bv 5.075 V at 5 mA). Set your own with the inspector, a model or Quick model.</p>
 `;
 
@@ -48,7 +48,7 @@ ${dev({ name: 'Capacitor', type: 'cap', key: 'C', pins: '1, 2', prefix: 'C', var
   [['Capacitance', 'c', 'F', '1 µF', '> 0. Slider 1 pF to 1 F.', SRC.all, ''],
    ['ESR', 'esr', 'Ω', '0', '≥ 0', SRC.q, 'Equivalent series resistance. Above 0 it adds an internal node.'],
    ['Initial voltage', 'ic', 'V', 'none', 'any', SRC.file, 'Voltage at t = 0. When any capacitor or inductor sets ic, a transient skips the operating point and starts from these values, like ngspice <code>uic</code>. The live simulation does the same. Shown as Initial voltage under All N parameters. It reads 0 while unset.']],
-  '<p>Quick model also takes ESL. It is kept with the part but not simulated: add a series inductor to see self-resonance.</p>')}
+  '<p>Quick model also takes ESL. It’s kept with the part but not simulated: add a series inductor to see self-resonance.</p>')}
 ${dev({ name: 'Inductor', type: 'ind', key: 'L', pins: '1, 2', prefix: 'L', variants: 'ideal, power, rf, adjustable' },
   '<p>An inductor with winding resistance: V = dcr · i + L di/dt. A short in DC. A part placed from the library starts at 10 mH.</p>',
   [['Inductance', 'l', 'H', '1 mH', '> 0. Slider 1 nH to 10 H.', SRC.all, ''],
@@ -62,7 +62,7 @@ ${dev({ name: 'Potentiometer', type: 'pot', pins: '1 (A), 2 (B), wiper', prefix:
    ['End resistance', 'r_end', 'Ω', '0.5 % of r', '≥ 0', SRC.file, 'Added to both sides, so neither segment reaches zero.']],
   fig('insp-pot', 'A potentiometer in the inspector: the two segment resistances update as the wiper moves.', 'narrow'))}
 ${dev({ name: 'Transformer', type: 'xfmr', key: 'Alt+T', pins: 'p1, p2, s1, s2', prefix: 'T', variants: 'standard, centre tap, coupled L (symbols)' },
-  '<p>Two coupled inductors: L1 = lp, L2 = lp · ratio², mutual inductance M = k · lp · ratio. Dots at p1 and s1. Each winding has a fixed 1 µΩ resistance so DC is well defined. There is no core loss or winding resistance parameter. Multi-winding transformers are a separate model (' + ref('dev-board#Analog building blocks') + ').</p>',
+  '<p>Two coupled inductors: L1 = lp, L2 = lp · ratio², mutual inductance M = k · lp · ratio. Dots at p1 and s1. Each winding has a fixed 1 µΩ resistance so DC is well defined. There’s no core loss or winding resistance parameter. Multi-winding transformers are a separate model (' + ref('dev-board#Analog building blocks') + ').</p>',
   [['Primary inductance', 'lp', 'H', '1 mH', '> 0', SRC.insp, 'L1. The magnetising inductance seen from the primary.'],
    ['Turns ratio', 'ratio', '', '1', '> 0. Slider 0.01 to 100.', SRC.insp, 'Ns / Np. Open-circuit voltage ratio ≈ k · ratio.'],
    ['Coupling', 'k', '', '0.999', '0 to 1 (used up to 0.999999)', SRC.insp, 'Coupling coefficient. 1 - k sets the leakage inductance.']])}
@@ -108,7 +108,7 @@ ${dev({ name: 'Pulse source', type: 'vpulse', key: 'Alt+A', pins: '+, -', prefix
    ['Pulse width', 'width', 's', '5 µs', '≥ 0', SRC.insp, 'Time at the high level between the end of the rise and the start of the fall.'],
    ['Period', 'period', 's', '10 µs', '≥ 1 fs', SRC.insp, 'If rise + width + fall is longer, the pulse is cut at the period and the run warns <code>W_PARAM</code>.']],
   '<p>For a PWM signal of duty D at the 50 % level, set width = D · period - (rise + fall) / 2.</p>' +
-  '<p>A pulse that does not fit in its period is cut off when the next period starts, so it never settles back to the low level. The run says so with a <code>W_PARAM</code> warning that names the numbers and the fix: <i>"V2: rise 1 µs + width 9 µs + fall 1 µs = 11 µs is longer than the period 10 µs; each pulse is cut off when the next period starts …"</i>, then <i>"Make V2 width at most 8 µs (period − rise − fall), or the period at least 11 µs."</i> When the two edges alone are longer than the period, the fix says to shorten them. A negative delay, rise, fall or width is still an <code>E_PARAM</code> error that names the key and <code>&gt;= 0</code>.</p>')}
+  '<p>A pulse that doesn’t fit in its period is cut off when the next period starts, so it never settles back to the low level. The run says so with a <code>W_PARAM</code> warning that names the numbers and the fix: <i>"V2: rise 1 µs + width 9 µs + fall 1 µs = 11 µs is longer than the period 10 µs; each pulse is cut off when the next period starts …"</i>, then <i>"Make V2 width at most 8 µs (period − rise − fall), or the period at least 11 µs."</i> When the two edges alone are longer than the period, the fix says to shorten them. A negative delay, rise, fall or width is still an <code>E_PARAM</code> error that names the key and <code>&gt;= 0</code>.</p>')}
 ${dev({ name: 'Square wave source', type: 'vsquare', pins: '+, -', prefix: 'V', cls: 'approximate' }, '<p>A square wave with fixed edges of 1 ns or a thousandth of the period, whichever is shorter, and an optional start delay. For phase or slow edges use the function generator.</p>',
   [['Low level', 'vlo', 'V', '0', 'any', SRC.insp, ''], ['High level', 'vhi', 'V', '5', 'any', SRC.insp, ''],
    ['Frequency', 'freq', 'Hz', '1 kHz', '> 0', SRC.insp, ''], ['Duty cycle', 'duty', '% (stored 0 to 1)', '50 %', '0 to 1', SRC.insp, 'High time at the 50 % level.'],
@@ -134,7 +134,7 @@ ${dev({ name: 'Piecewise-linear source', type: 'vpwl', pins: '+, -', prefix: 'V'
     ['Right-click the source, <b>Edit points…</b>', 'Opens the inspector with the first cell of the table selected.'],
   ], 'fields') +
   '<p>Undo, and an AI agent\u2019s edits, show in the table at once.</p>' +
-  '<p>Under the table, <b>Time offset</b> starts the whole list later (the first value holds until then), and <b>Repeat the points</b> plays the list again and again, like <code>td=</code> and <code>r=</code> in a SPICE PWL source. Ticking the box sets <b>Repeat from</b> to the first time, so the whole list repeats. Raise it to repeat only the later part: with <b>Repeat from</b> at 1 ms, a list that ends at 3 ms plays once from the start, and from then on the section from 1 ms to 3 ms repeats every 2 ms. The note under the field says what repeats and how often, for example <i>"After the last point the points from 0 s on repeat, every 2 ms."</i> Each pass jumps back to the value at the repeat time, and the corners of every pass are exact breakpoints. A repeat time that is not before the last point is a mistake: the points play once and the run warns <code>W_PARAM</code>.</p>',
+  '<p>Under the table, <b>Time offset</b> starts the whole list later (the first value holds until then), and <b>Repeat the points</b> plays the list again and again, like <code>td=</code> and <code>r=</code> in a SPICE PWL source. Ticking the box sets <b>Repeat from</b> to the first time, so the whole list repeats. Raise it to repeat only the later part: with <b>Repeat from</b> at 1 ms, a list that ends at 3 ms plays once from the start, and from then on the section from 1 ms to 3 ms repeats every 2 ms. The note under the field says what repeats and how often, for example <i>"After the last point the points from 0 s on repeat, every 2 ms."</i> Each pass jumps back to the value at the repeat time, and the corners of every pass are exact breakpoints. A repeat time that isn’t before the last point is a mistake: the points play once and the run warns <code>W_PARAM</code>.</p>',
   [['Points', 'points', 's, V', '[[0, 0]] (placed: 0 V, then 5 V at 1 ms)', 'times rising from 0', SRC.insp, 'A list of [time, value] pairs in the file.'],
    ['Time offset', 'td', 's', '0', 'any', SRC.insp, 'Shifts the whole list later. The first value holds until then. Its slider spans the length of the list.'],
    ['Repeat from', 'r', 's', 'none (plays once)', '≥ 0, before the last point', SRC.insp, 'A time in the list. After the last point, the section from r to the last point repeats forever. 0 repeats the whole list. Unticking <b>Repeat the points</b> removes it. Exported as <code>r=</code> and <code>td=</code>.']],
@@ -160,11 +160,11 @@ ${dev({ name: 'Current-controlled current source (F)', type: 'cccs', pins: '+, -
 <p>The inspector of a battery shows its <b>Chemistry</b> (Li-ion, LiFePO4, NiMH, alkaline, coin, lead-acid, LiPo pack), a graph of the open-circuit voltage, and the fields below. The open-circuit voltage is the one the chemistry’s curve gives at the charge you set, so the inspector, the preview, the canvas label and the simulation agree: a NiMH cell reads 1.30 V, not 3.7 V. The full model is in ${ref('dev-board#Batteries and supercapacitors')}.</p>
 ${fig('insp-battery', 'A Li-ion battery: chemistry, the curve, charge at the start, cells in series and capacity.', 'narrow')}
 ${params([['Chemistry', 'variant', '', 'liion', 'liion, lifepo4, nimh, alkaline, coin, leadacid, lipo_pack', SRC.insp, 'Picks the voltage curve, resistance and polarisation.'], ['Charge at start', 'soc', '0 to 1', '0.8', '', SRC.insp, 'Shown as a percentage. Falls as the battery delivers charge.'], ['Cells in series', 'cells', '', '1 (LiPo pack 3)', 'whole number, 1 or more', SRC.insp, ''], ['Capacity', 'capacity_ah', 'Ah', '2 (coin cell 0.22)', '> 0', SRC.insp, ''], ['Internal resistance', 'r', 'Ω', 'from the chemistry (coin 15)', '≥ 0', SRC.insp, ''], ['Fixed voltage', 'v', 'V', 'none', 'any', SRC.insp, 'If set, the battery is an ideal source with a series resistance and does not discharge. The inspector shows <b>Fixed voltage</b> and a <b>Use the … curve instead</b> button.']])}
-<p>A battery with no chemistry (from a file or a source type change) shows <b>Voltage</b> (3.7 V) and <b>Internal resistance</b> (0.05 Ω) only. The browser’s fallback engine uses the curve at the starting charge and does not discharge it.</p>
+<p>A battery with no chemistry (from a file or a source type change) shows <b>Voltage</b> (3.7 V) and <b>Internal resistance</b> (0.05 Ω) only. The browser’s fallback engine uses the curve at the starting charge and doesn’t discharge it.</p>
 <h3>Ground and power flags</h3>
 <p>Ground (${k('G')}, type <code>gnd</code>) joins net 0, the main ground. A ground with a name other than GND or 0, such as ISO1, is an isolated ground: every ground of that name is one ground domain, tied to net 0 only through its isolation barrier (${ref('howto-draw#Keep sides isolated with their own grounds')}).</p>
 ${params([['Ground name', 'net', '', 'empty', 'a name without spaces', SRC.insp, 'Empty, GND or 0: the main ground. Any other name: an isolated ground of that domain. Press Tab while placing a ground to step through the domains.'], ['Isolation resistance', 'r_iso', 'Ω', '1 GΩ', '> 0', SRC.insp, 'Isolated ground only. Belongs to the domain: setting it on any symbol sets every symbol of the domain. When symbols of an old file disagree, the first symbol that sets it wins.'], ['Isolation capacitance', 'c_iso', 'F', '10 pF', '≥ 0', SRC.insp, 'Isolated ground only, same rule. 0 leaves only the resistance.']])}
-<p>Power flags (${k('Shift+G')}) are names, not parts: every flag and label with the same name is one net. A power flag does not supply voltage. Place a source to drive the net.</p>
+<p>Power flags (${k('Shift+G')}) are names, not parts: every flag and label with the same name is one net. A power flag doesn’t supply voltage. Place a source to drive the net.</p>
 `;
 
 // ------------------------------------------------------------------ semiconductors
@@ -225,7 +225,7 @@ ${dev({ name: 'Bipolar transistor (NPN, PNP)', type: 'npn, pnp', key: 'Q / Shift
 ${dev({ name: 'MOSFET (N, P)', type: 'nmos, pmos', key: 'M / Shift+M', pins: 'd, g, s, and optionally b', prefix: 'M', variants: 'enh, dep, 4pin, power, gan, sic' },
   `<p>The ngspice MOSFET levels 1, 2 and 3, and the VDMOS model for power devices. With three pins the bulk is tied to the source. Variants that change the behaviour:</p>
 ${bullets(['<b>dep</b>: depletion mode, the threshold sign is flipped.', '<b>power</b>, <b>gan</b>, <b>sic</b>: a body diode from source to drain is on by default.', '<b>4pin</b>: the symbol with the bulk pin.', '<b>vdmos</b> (from a vendor card or the file): the VDMOS model instead of level 1 to 3.'])}
-<p>A plain MOSFET with no card uses level 1 with vto = ±2 V, kp = 0.1 A/V² and lambda = 0.01 /V. If <code>rds_on</code> is set and kp is not, kp = 1 / (rds_on · (10 - |vto|)), so rds_on is the on-resistance at 10 V of gate drive.</p>`,
+<p>A plain MOSFET with no card uses level 1 with vto = ±2 V, kp = 0.1 A/V² and lambda = 0.01 /V. If <code>rds_on</code> is set and kp isn’t, kp = 1 / (rds_on · (10 - |vto|)), so rds_on is the on-resistance at 10 V of gate drive.</p>`,
   [['Threshold', 'vto', 'V', '2 (pmos -2)', 'any. Slider -10 to 10 V.', SRC.all + ', card', 'Alias vt0.'],
    ['Transconductance', 'kp', 'A/V²', '0.1', '> 0', SRC.q + ', card', ''],
    ['Channel-length modulation', 'lambda', '1/V', '0.01', '≥ 0', SRC.q + ', card', 'Output conductance in saturation.'],
@@ -318,7 +318,7 @@ ${tbl(['Block', 'Type', 'Pins', 'What it does', 'Its own parameters (default)'],
 ], 'blocks')}
 
 <h3>Editing the filter, lookup table and state machine</h3>
-<p>The filter coefficients, the lookup table and the state machine are edited as tables in the inspector, under the block's own fields, in the same look as the PWL points table. You no longer need to write the JSON. An old circuit that stores them as JSON text opens in the tables too.</p>
+<p>The filter coefficients, the lookup table and the state machine are edited as tables in the inspector, under the block's own fields, in the same look as the PWL points table. You don’t write the JSON. An old circuit that stores them as JSON text opens in the tables too.</p>
 ${tbl(['Block', 'What the inspector shows'], [
   ['Digital filter', 'The table follows the <b>Kind</b>. <b>FIR</b>: one row per tap <b>h</b>, with the sum of the taps under it (the DC gain). <b>IIR</b>: a table of the numerator <b>b</b> and one of the denominator <b>a</b>, with the difference equation under them. <b>a[0]</b> may not be 0. <b>Biquad</b>: a table of sections with columns <b>b0 b1 b2 a1 a2</b> (a0 = 1), run in series.'],
   ['Lookup table', 'Two columns, <b>In (V)</b> and <b>Out (V)</b>, at least two rows. The rows sort themselves by input, and outside the table the end values hold.'],
@@ -327,7 +327,7 @@ ${tbl(['Block', 'What the inspector shows'], [
 ${bullets([
   'Each cell takes a number with SI prefixes (<code>1k</code>, <code>5m</code>). Enter or Tab applies it, Esc puts the stored value back. <b>+</b> on a row inserts a copy of it after the row, <b>×</b> deletes it, <b>+ Add row</b> (<b>+ Add state</b>, <b>+ Add transition</b>) appends one. One change is one undo step.',
   'Renaming a state renames it in the transitions and in <b>Starts in</b>. Deleting a state drops the transitions that use it.',
-  'A bad entry is not saved. A line in red says why: a state name must be letters, digits and underscores, and unique. The output bits must be as many 0 and 1 as Outputs says. A time must be 0 or more. A condition may use only in0 …, <code>!</code>, <code>&amp;&amp;</code>, <code>||</code>, parentheses, <code>true</code> and <code>false</code>.',
+  'A bad entry isn’t saved. A line in red says why: a state name must be letters, digits and underscores, and unique. The output bits must be as many 0 and 1 as Outputs says. A time must be 0 or more. A condition may use only in0 …, <code>!</code>, <code>&amp;&amp;</code>, <code>||</code>, parentheses, <code>true</code> and <code>false</code>.',
 ])}
 ${pair('insp-filter', 'An IIR digital filter: the numerator b and denominator a as tables.', 'insp-fsm', 'A state machine: the states with their output bits, the starting state, and the transitions on two lines each.')}
 <h4>State machine example</h4>
@@ -346,7 +346,7 @@ ${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [['<code>subckt</code> (X)',
 export const digital = () => `
 <p>BetterSPICE has two kinds of digital parts. The simple gates below have no supply pins and switch at half their supply parameter. The logic families (74HC, 74LS, CD4000 and others) have real supply pins, real thresholds and output drive (${ref('digital#Logic families')}). Both run in the same analogue simulation as the rest of the circuit, so edges have real rise times and real loading.</p>
 ${dev({ name: 'Simple gates, flip-flop and counter', type: 'not, and, or, nand, nor, xor, dff, counter4', pins: 'not: in, out. Gates: in1, in2, out. dff: d, clk, q, qn. counter4: clk, q0 … q3', prefix: 'U', cls: 'approximate' },
-  '<p>The supply is the parameter <b>vdd</b>. Outputs are referenced to ground behind rout. An input is high above vdd/2, with no hysteresis and no input current. Each output edge starts half a propagation delay after the input crosses and lasts one tpd. The D flip-flop samples d on the rising clock edge. The counter counts rising clock edges and wraps from 15 to 0, q0 is the least significant bit.</p>',
+  '<p>The supply is the parameter <b>vdd</b>. Outputs are referenced to ground behind rout. An input is high above vdd/2, with no hysteresis and no input current. Each output edge starts half a propagation delay after the input crosses and lasts one tpd. The D flip-flop samples d on the rising clock edge. The counter counts rising clock edges and wraps from 15 to 0. q0 is the least significant bit.</p>',
   [['Supply', 'vdd', 'V', '5', '> 0. Slider 1 to 15 V.', SRC.insp, 'High level and threshold basis.'], ['Propagation delay', 'tpd', 's', '10 ns', '≥ 0', SRC.insp, ''], ['Output resistance', 'rout', 'Ω', '50', '> 0', SRC.file, '']],
   note('Inputs need a driver.', 'A gate input draws no current, so a net with only gate inputs on it has no DC path and is reported as floating. Drive every input, or tie it to a supply.'))}
 ${digitalExt()}
@@ -372,7 +372,7 @@ ${params([
 ])}
 <p>Each input is high impedance (1 MΩ to the gnd pin) and is read relative to gnd. A sample is quantised: code = round(clamp(V, 0, vref) / vref · (2<sup>bits</sup> - 1)), and <code>ain[k]</code> is that code converted back to volts. Outputs are voltage sources referenced to the gnd pin.</p>
 <h3>The Code tab</h3>
-<p>The inspector shows <b>Parameters</b> and <b>Code</b> tabs. The code editor has line numbers and syntax colours, marks error lines in red, and inserts four spaces for Tab. Changes apply when you leave the editor or press ${k('Ctrl+S')}. The line under the editor says <b>No script errors</b>, <b>Edited · applies when you leave the editor or press Ctrl+S</b>, or the error. Editing the code keeps the script's state, so <code>init</code> does not run again.</p>
+<p>The inspector shows <b>Parameters</b> and <b>Code</b> tabs. The code editor has line numbers and syntax colours, marks error lines in red, and inserts four spaces for Tab. Changes apply when you leave the editor or press ${k('Ctrl+S')}. The line under the editor says <b>No script errors</b>, <b>Edited · applies when you leave the editor or press Ctrl+S</b>, or the error. Editing the code keeps the script's state, so <code>init</code> doesn’t run again.</p>
 <h3>The functions you write</h3>
 ${tbl(['Function', 'When it runs'], [
   ['<code>fn init(s)</code>', 'Optional. Once, before the first step. <code>s</code> is a map that keeps its contents between calls: create fields by assigning them, <code>s.integ = 0.0;</code>.'],
@@ -399,7 +399,7 @@ ${tbl(['Call', 'What it does'], [
   ['<code>q15(x)</code>, <code>q15_to_f(q)</code>, <code>q15_mul</code>, <code>q15_add</code>, <code>q15_sub</code>', 'Q15 fixed point with saturation, as in DSP firmware.'],
 ])}
 <h3>Limits and errors</h3>
-<p>Each call runs at most 100 000 operations. A script error becomes an <code>E_SCRIPT</code> diagnostic with the line and column, for example <i>"U3 line 4 col 18: Variable not found: erro"</i>, and stops that block until the code is fixed. A missing step function, an output channel that does not exist and an unknown trigger are reported the same way. The console keeps the last 5000 lines.</p>
+<p>Each call runs at most 100 000 operations. A script error becomes an <code>E_SCRIPT</code> diagnostic with the line and column, for example <i>"U3 line 4 col 18: Variable not found: erro"</i>, and stops that block until the code is fixed. A missing step function, an output channel that doesn’t exist and an unknown trigger are reported the same way. The console keeps the last 5000 lines.</p>
 <h3>The default program</h3>
 ${code(`fn init(s) {
     s.integ = 0.0;

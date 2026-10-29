@@ -42,7 +42,7 @@ ${params([
   ['Contact resistance', 'ron', 'Ω', '0.05', '> 0', D, ''], ['Rated contact current', 'imax', 'A', '2', '> 0', D, ''],
   ['State', 'state', '0 / 1', '0', '', 'Click it on the canvas', 'Set or reset.'],
 ])}
-<p>Energising both coils of a dual-coil latch at once does not move it and warns <code>W_LATCH_BOTH</code>.</p>
+<p>Energising both coils of a dual-coil latch at once doesn’t move it and warns <code>W_LATCH_BOTH</code>.</p>
 <h3>Solid-state relays</h3>
 ${facts('ssr', 'K', 'in+, in-, out1, out2', 'dc (MOSFET output), ac (triac, zero cross), photomos (AC and DC)', 'approximate, LED exact')}
 <p>An LED input that turns the output on above if_on and off below if_off, after t_on or t_off. The dc output is a MOSFET with a body diode from out2 to out1. The photomos output conducts both ways. The ac output is a triac: it fires only when the output voltage is below vzc and stays on until its current falls below ih, so a DC load never turns it off.</p>
@@ -162,7 +162,7 @@ export const motors = () => `
 <h3>DC motors</h3>
 ${facts('dcmotor', 'M', '+, -', 'brushed, fan, vibration, gear', 'approximate, verified ±0 % at no load')}
 <p>An armature resistance and inductance with a back-EMF ke · ω, and a rotor with inertia, viscous friction and a load torque: J dω/dt = kt · i - b ω - T_load, with kt = ke. All of it comes from datasheet numbers: R = v_rated / i_stall, ke from the no-load speed and current, J from the mechanical time constant. A fan adds an aerodynamic load that rises with speed squared. Reversing the voltage reverses it, and driving it from outside makes it a generator. Readouts: rpm (of the output shaft), torque, mechanical power and efficiency.</p>
-<p>The <b>gear</b> variant places a yellow TT gear motor: 6 V, a motor of 10 000 rpm at no load, a 1:48 gear (so about 208 rpm at the output), 1.5 A stall and 0.15 A no load. Note the two shafts: <b>No-load speed</b> belongs to the motor shaft, while the <b>rpm</b> readout and the <b>Load torque</b> belong to the output shaft after the gear.</p>
+<p>The <b>gear</b> variant places a yellow TT gear motor: 6 V, a motor of 10 000 rpm at no load, a 1:48 gear (so about 208 rpm at the output), 1.5 A stall and 0.15 A no load. The two shafts differ: <b>No-load speed</b> belongs to the motor shaft, while the <b>rpm</b> readout and the <b>Load torque</b> belong to the output shaft after the gear.</p>
 ${params([['Rated voltage', 'v_rated', 'V', '12', '> 0', D, ''], ['No-load speed', 'rpm_noload', 'rpm', '3000', '> 0', D, 'At v_rated, of the <b>motor shaft</b>, before any gear. The <b>rpm</b> live value is the output shaft: this number divided by the gear ratio.'], ['Stall current', 'i_stall', 'A', '1', '> 0', D, 'Sets R = v_rated / i_stall.'], ['No-load current', 'i_noload', 'A', '0.05', '≥ 0, below i_stall', D, ''],
   ['Armature inductance', 'l', 'H', '1 mH', '≥ 0', D, ''], ['Mechanical time constant', 'tau_mech', 's', '50 ms', '> 0', D, 'Start-up to 63 %.'], ['Load torque', 't_load', 'N·m', '0', '≥ 0', L, ''], ['Gear ratio', 'gear', '', '1', '> 0', D, 'Gear variant: output speed = motor speed / gear. The load torque acts on the output shaft.'],
   ['Commutation ripple', 'ripple, segments', '', '0, 3', '0 to 0.3, 1 to 64', D, 'Adds current ripple at segments x 2 per revolution.'], ['Max current', 'i_max', 'A', '2 x i_stall', '> 0', D, 'Warns when exceeded, and when stalled above 80 % of i_stall for 2 s.']])}
