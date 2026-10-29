@@ -5,7 +5,7 @@ import { resetLayout } from './Resizer';
 import { registerAll, type Command } from './commands';
 import {
   viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, theme, voltageColours, followAI, agentPresence, takeOver,
-  activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane, showPane,
+  activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane, showPane, consoleLog,
 } from '@/state/ui';
 import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, selection, doc, sim, running, speed, editor, type Doc } from './adapters';
 import { analysisKind, runCurrentAnalysis, hasSetup } from '@/panels/analysis/state';
@@ -264,6 +264,12 @@ export function registerCoreCommands() {
       const before = activity.value;
       activity.value = [];
       showToast(`Cleared ${before.length} activity entr${before.length === 1 ? 'y' : 'ies'}`, 6000, { action: { label: 'Undo', run: () => { activity.value = [...before, ...activity.peek()]; } } });
+    } },
+    // the console only grew (log() lines of every circuit opened this session) and had no way to empty it
+    { id: 'tools.clearConsole', label: 'Clear console', menuPath: 'Tools/Clear console', group: 1, enabled: () => consoleLog.value.length > 0, disabledHint: 'The console is empty.', run: () => {
+      const before = consoleLog.value;
+      consoleLog.value = [];
+      showToast(`Cleared ${before.length} console line${before.length === 1 ? '' : 's'}`, 6000, { action: { label: 'Undo', run: () => { consoleLog.value = [...before, ...consoleLog.peek()]; } } });
     } },
     // scope and Analysis-view actions that lived only in their own menus and tabs: in the palette too (QL-47)
     { id: 'scope.addSelection', label: 'Add the selected parts to the scope', menuPath: 'View/Scope tools/Add selection to scope', group: 2.5, enabled: () => selection.value.some(id => doc.value.parts.some(p => p.id === id)), disabledHint: 'Select the parts to plot first.', run: () => { setDock('scope')(); for (const id of selection.value) if (doc.value.parts.some(p => p.id === id)) addToScope(id, editor.addProbe(id)); } },
