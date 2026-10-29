@@ -28,7 +28,7 @@ const startHere = () => `
 const quickStart = () => `
 <div class="kicker">Five minutes · no drawing</div>
 <h1 class="h2">Quick start</h1>
-<p class="lead">Open a filter that is already built, change one value while it runs, and read its frequency response. You need BetterSPICE installed (${ref('install')}) and nothing else.</p>
+<p class="lead">Open a filter that's already built, change one value while it runs, and read its frequency response. You need BetterSPICE installed (${ref('install')}) and nothing else.</p>
 ${fig('qs-example', 'The example <b>RC low-pass, 1.6 kHz</b> running: the circuit on the canvas, V in and V out on the scope below it. The library is to the left of the canvas and the inspector to the right.', '', { width: 120, crop: false })}
 <h3>Open a running circuit</h3>
 ${steps([
@@ -47,7 +47,7 @@ ${steps([
   'Press ' + k('F7') + '.' + see('The example already has an AC setup (V1, 1 Hz to 1 MHz), so the sweep runs at once. The window splits: the schematic on top, the Analysis view below with the Bode plot, flat, then falling 20 dB per decade. The strip above the plot reads <b>−3 dB at 1.59 kHz</b>, which is 1 / (2π × 1 kΩ × 100 nF).') + ifsee('the <b>Simulation setup</b> dialog instead,', 'the circuit has no AC setup yet. Click <b>Run AC sweep</b> in it: the setup is saved, and ' + k('F7') + ' runs it from then on.'),
   'Press ' + k('Ctrl+1') + '.' + see('The schematic fills the window again, still running.'),
 ])}
-${tip('Where next.', `Draw a circuit of your own in ${ref('t1')}. Look up a job in the ${ref('tasks', 'task index')}. If a step did not work, go to ${ref('trouble')}.`)}
+${tip('Where next.', `Draw a circuit of your own in ${ref('t1')}. Look up a job in the ${ref('tasks', 'task index')}. If a step didn't work, go to ${ref('trouble')}.`)}
 `;
 
 export const FRONT = [
