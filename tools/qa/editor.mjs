@@ -241,13 +241,14 @@ if (only.includes('ctx')) {
       await sleep(300); await ev(() => window.__bsEditor.fit(false)); await sleep(150);
       const [x2, y2] = await g2s(...pt);
       await page.mouse.click(x2, y2, { button: 'right' }); await sleep(200);
-      const before = await ev(() => JSON.stringify([window.__bsState.C.root.peek(), window.__bsState.C.selection.peek(), window.__bsState.C.tool.peek(), window.__bs.uiState(), document.querySelector('.viewsw [aria-selected="true"]')?.textContent, [...document.querySelectorAll('[role=dialog]')].filter(e => e.getBoundingClientRect().width > 0).length, document.activeElement?.closest('.insp-fields') ? 'inspector field' : '']));
+      const before = await ev(() => JSON.stringify([window.__bsState.C.root.peek(), window.__bsState.C.selection.peek(), window.__bsState.C.tool.peek(), window.__bs.uiState(), document.querySelector('.viewsw [aria-selected="true"]')?.textContent, [...document.querySelectorAll('[role=dialog]')].filter(e => e.getBoundingClientRect().width > 0).length, document.activeElement?.closest('.insp-fields') ? 'inspector field' : '', window.__bsState.C.netHighlight.peek(), window.__bsState.C.fitRequest.peek()]));
       const clicked = await ev(t => { const b = [...document.querySelectorAll('[role="menu"] [role="menuitem"], .ctxmenu button, .bs-ctx button')].find(x => x.textContent.trim() === t && x.getBoundingClientRect().width > 0); if (!b) return false; b.click(); return true; }, it.t);
       await sleep(350);
-      const after = await ev(() => JSON.stringify([window.__bsState.C.root.peek(), window.__bsState.C.selection.peek(), window.__bsState.C.tool.peek(), window.__bs.uiState(), document.querySelector('.viewsw [aria-selected="true"]')?.textContent, [...document.querySelectorAll('[role=dialog]')].filter(e => e.getBoundingClientRect().width > 0).length, document.activeElement?.closest('.insp-fields') ? 'inspector field' : '']));
+      const after = await ev(() => JSON.stringify([window.__bsState.C.root.peek(), window.__bsState.C.selection.peek(), window.__bsState.C.tool.peek(), window.__bs.uiState(), document.querySelector('.viewsw [aria-selected="true"]')?.textContent, [...document.querySelectorAll('[role=dialog]')].filter(e => e.getBoundingClientRect().width > 0).length, document.activeElement?.closest('.insp-fields') ? 'inspector field' : '', window.__bsState.C.netHighlight.peek(), window.__bsState.C.fitRequest.peek()]));
       const vis = await ev(() => [...document.querySelectorAll('[role="dialog"], .inline-edit, .bs-inline')].filter(e => e.getBoundingClientRect().width > 0).length);
       const errs = takeErrors();
-      it.effect = !clicked ? 'not found' : before !== after ? 'changed' : vis ? 'dialog' : 'none';
+      // Copy only fills the clipboard (no document, selection or view change to see; the paste checks cover it)
+      it.effect = !clicked ? 'not found' : before !== after ? 'changed' : vis ? 'dialog' : /^Copy/.test(it.t) ? 'clipboard' : 'none';
       it.errs = errs;
       await page.keyboard.press('Escape'); await sleep(80);
       report(clicked && !errs.length && it.effect !== 'none', `ctx ${kind} / ${it.t}`, `${it.effect} ${errs.join(' / ')}`);
