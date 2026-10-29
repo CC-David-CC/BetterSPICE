@@ -230,11 +230,13 @@ ${bullets([
 ])}
 ${example('Two nodes on a CAN bus', ['Open <b>Digital control</b> and <b>Two MCUs on a CAN bus</b>.', 'Click SW1 while it runs.'], 'U2 lights its LED while SW1 is pressed, and prints every 50th frame. RT1 and RT2 are the terminations.')}
 <h3>Memory, flash and RTC chips</h3>
-<p>Three variants of the <code>chip</code> part answer the I²C and SPI masters, so a program can read and write them. They are no longer placeholders (${ref('dev-iface#Chips and displays')}).</p>
+<p>Five variants of the <code>chip</code> part answer the I²C and SPI masters, so a program can read and write them (${ref('dev-iface#Chips and displays')}).</p>
 ${tbl(['Chip variant', 'Bus and address', 'What it does'], [
   ['<code>eeprom</code> (24C02)', 'I²C, <code>0x50</code> plus A2 A1 A0', '256 bytes, 8-byte page write, a 5 ms write cycle during which it does not answer its address (poll with <code>.ack</code>), sequential read, WP high ignores writes.'],
   ['<code>spi_flash</code> (W25Q)', 'SPI mode 0, nCS', 'JEDEC id <code>0x9F</code> (EF 40 15), read <code>0x03</code>, write enable <code>0x06</code>, status <code>0x05</code>, page program <code>0x02</code> (only 1 to 0), sector erase <code>0x20</code> (45 ms).'],
   ['<code>rtc</code> (DS1307)', 'I²C, <code>0x68</code>', 'BCD seconds, minutes, hours, day, date, month and year registers that count simulated time. The clock starts when the seconds register is written.'],
+  ['<code>i2c_dev</code> (any I²C sensor)', 'I²C, <b>addr</b> (0x48), +1 with ADDR high', 'Your register map (<b>regs</b>, <b>ro</b>) and a live reading you drag. <code>send D 0x48 REG BYTES</code> writes from REG. <code>send D 0x48 REG</code> then <code>read D 0x48 N into x</code> reads N registers from REG. Other addresses are not acknowledged.'],
+  ['<code>spi_dev</code> (any SPI peripheral)', 'SPI mode 0 (cpol, cpha), CS', 'The same register map. <code>send D REG BYTES</code> writes from REG, and <code>send D 0x80+REG 0 0</code> reads, the data in <code>D.byte(1)</code> on.'],
 ])}
 ${code(`bus RTC i2c SDA SCL 100kHz
 send RTC 0x68 0 0x00 0x30 0x12   # register 0, then 00 s, 30 min, 12 h

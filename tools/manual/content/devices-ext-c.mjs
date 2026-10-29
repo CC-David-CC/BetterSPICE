@@ -1,5 +1,5 @@
 // Device reference, extended library part C: logic families, interface chips, analog switches, batteries and board
-// parts, analog building blocks, modules, controller ICs and placeholders.
+// parts, analog building blocks, modules, controller ICs and chips.
 import { tbl, k, note, bullets, example, params, esc, ref, code } from '../lib.mjs';
 import { facts } from './devices-ext-a.mjs';
 
@@ -43,7 +43,7 @@ ${tbl(['Variant', 'Function', 'Notes'], [
 ${example('Shift out a byte', ['Open <b>Counters and registers</b>, a 74HC595 example, or wire a ctrl block to SER, SRCLK and RCLK of a 595 with LEDs on QA to QH.', 'Open the logic analyzer and add QA to QH.'], 'Each SRCLK edge shifts a bit in, and the LEDs change all at once on the RCLK edge.')}
 `;
 
-// ------------------------------------------------------------------ interface, analog switches, placeholders
+// ------------------------------------------------------------------ interface, analog switches, chips
 export const iface = () => `
 <h3>Level translators</h3>
 ${facts('lvlshift', 'U', '1t45: VCCA, GND, A, B, DIR, VCCB. 2t45: 8 pins. txs2: VCCA, VCCB, OE, GND, A1, A2, B1, B2. txs8: 20 pins.', '1t45, 2t45 (direction pin), txs2, txs8 (automatic direction)', 'approximate')}
@@ -72,8 +72,8 @@ ${facts('mcu', 'U', 'generic: the pins you declare in the code, else the pins na
 ${code(`"pinmap": { "PA0": "ain0", "PA1": "ain1", "PB0": "out0", "PB1": "out1" }`)}
 <p>The parameters are in ${ref('mcu#Parameters')}. For a chip without a program, <b>gpio</b> sets the mode of each pin: <code>PB0=out1 PB1=pwm:1000:0.25 PA0=in_pu</code>.</p>
 <h3>Chips and displays</h3>
-${facts('chip, display', 'U, DS', 'chip: generic (any pins, named from pinout), eeprom, spi_flash, rtc, i2c_dev, spi_dev, usb_uart. display: hd44780, oled_i2c, oled_spi, tft_spi, epaper.', 'as listed', 'eeprom, spi_flash, rtc, usb_uart and the displays work. generic, i2c_dev and spi_dev are placeholders')}
-<p>Three chips answer a microcontroller: <code>eeprom</code> (24C02, I²C at 0x50), <code>spi_flash</code> (W25Q, JEDEC id, read, page program, sector erase) and <code>rtc</code> (DS1307, I²C at 0x68, BCD time that counts simulated time). ${ref('mcu#Memory, flash and RTC chips')} lists their commands. The displays decode what is written to them: the HD44780 shows its text on the symbol, the SSD1306 OLED takes I²C or SPI, and the ILI9341 TFT and the e-paper take SPI. A display adds its backlight LED (vf_bl 3.1 V).</p>
+${facts('chip, display', 'U, DS', 'chip: generic (any pins, named from pinout), eeprom, spi_flash, rtc, i2c_dev, spi_dev, usb_uart. display: hd44780, oled_i2c, oled_spi, tft_spi, epaper.', 'as listed', 'every variant works: eeprom, spi_flash, rtc, i2c_dev, spi_dev and usb_uart talk on their bus, generic is an IC box you can open as a subcircuit, and the displays decode what they are sent')}
+<p>Five chips answer a microcontroller: <code>eeprom</code> (24C02, I²C at 0x50), <code>spi_flash</code> (W25Q, JEDEC id, read, page program, sector erase), <code>rtc</code> (DS1307, I²C at 0x68, BCD time that counts simulated time), and the configurable <code>i2c_dev</code> and <code>spi_dev</code> (below). ${ref('mcu#Memory, flash and RTC chips')} lists their commands. The displays decode what is written to them: the HD44780 shows its text on the symbol, the SSD1306 OLED takes I²C or SPI, and the ILI9341 TFT and the e-paper take SPI. A display adds its backlight LED (vf_bl 3.1 V).</p>
 <h4>USB-UART bridge</h4>
 <p>The <code>usb_uart</code> variant is a CH340C-class USB-to-UART bridge (SOP-16: GND, TXD, RXD, V3, UD+, UD−, NC1, NC2, CTS, DSR, RI, DCD, DTR, RTS, R232, VCC). Its UART side is real. Its USB side is the <b>Console</b>: what the chip receives on RXD shows there as text, and text you type in the Console goes out on TXD. It is how a program running on a microcontroller talks to the PC (${ref('mcu#UART')}).</p>
 ${bullets([
@@ -86,7 +86,22 @@ ${bullets([
 ])}
 ${params([['Supply current', 'idd', 'A', '1 mA', '≥ 0', D, ''], ['Baud rate', 'baud', 'baud', '115200', '300 to 3 000 000', D, '8N1, the same on both sides.'], ['Text to send on TXD', 'send', 'text', 'empty', '', D, 'Sent at send_at, and again whenever it changes.'], ['Send start time', 'send_at', 's', '1 ms', '≥ 0', F, ''], ['Console line ending', 'eol', '', 'lf', 'lf, cr, crlf, none', D, 'Added to text typed in the Console input.'], ['DTR asserted', 'dtr', '0 / 1', '0', '', L, 'Live toggle.'], ['RTS asserted', 'rts', '0 / 1', '0', '', L, 'Live toggle.'], ['Hardware flow control', 'flow', '0 / 1', '0', '', F, 'TXD waits while CTS# is high.']])}
 <p>Live values: <b>rx_bytes</b>, <b>tx_bytes</b> (bytes received and sent) and <b>tx_queued</b> (bytes waiting). The Console input bar and the way to use it are in ${ref('scope#Console')}.</p>
-<p>The other chip variants (<code>generic</code>, <code>i2c_dev</code>, <code>spi_dev</code>) are placeholders: they draw <b>idd</b> from each supply pin and leave every other pin high impedance with clamp diodes, so the board around them can be simulated. A placeholder warns <code>W_NO_MODEL</code> once. <b>pullups</b> lists pins that get 50 kΩ to the supply.</p>
+<h4>I²C and SPI register devices</h4>
+<p><code>i2c_dev</code> (VDD, GND, SCL, SDA, INT, ADDR) and <code>spi_dev</code> (VDD, GND, SCK, MOSI, MISO, CS, INT) stand in for any sensor or peripheral that is a block of 8-bit registers: a temperature sensor, an accelerometer, an ADC, a port expander. You give the register map. The chip answers a microcontroller (${ref('mcu#Memory, flash and RTC chips')}) or any bus you drive yourself.</p>
+${bullets([
+  '<b>Register map:</b> <b>regs</b> sets the starting values as register=value pairs, hex or decimal: <code>0x00=0x12 0x01=0x34</code>. Registers not listed start at 0. <b>ro</b> lists read-only registers or ranges (<code>0x00 0x10-0x13</code>): writes to them are acknowledged and ignored. After each byte the register pointer moves to the next register, and it wraps after <b>size</b> registers (256 for I²C, 128 for SPI).',
+  '<b>A live reading:</b> with <b>value_reg</b> set, <b>value</b> × <b>scale</b>, rounded, sits in <b>value_bytes</b> (1 or 2) read-only registers from value_reg, most significant byte first, two’s complement when negative. Drag <b>value</b> while the circuit runs, as you would turn up the heat on a sensor. A TMP102 is <code>value_reg</code> 0 and <code>scale</code> 16 (0.0625 °C per count).',
+  '<b>INT</b> is open drain: it pulls low while value is at or above <b>int_above</b>, and stays released when int_above is empty. Give it a pull-up.',
+  '<b>I²C:</b> the chip answers at <b>addr</b> (7 bit, 0x48 by default), or at addr + 1 with ADDR high, and does not acknowledge any other address. The first data byte of a write sets the register pointer and the next bytes are written from there. A read returns the registers from the pointer, so a program writes the pointer, then reads, as with most sensors. SDA is open drain: SDA and SCL need pull-ups (2.2 kΩ to 10 kΩ).',
+  '<b>SPI:</b> CS is active low, mode 0 by default (<b>cpol</b>, <b>cpha</b> choose modes 1 to 3). The first byte after CS falls is the command: bit 7 set reads, bit 7 clear writes, and bits 6 to 0 are the first register. Then data goes in (write) or comes out (read). MISO sends 0x00 during the command byte and is high impedance while CS is high, so several chips can share it.',
+  'Inputs switch at 0.3 and 0.7 of VDD. The live values show the register pointer and the contents of registers 0x00 to 0x0F and of every listed register.',
+])}
+${params([['I²C address', 'addr', '', '72 (0x48)', '0 to 127', D, 'i2c_dev. ADDR high adds 1.'], ['Initial register values', 'regs', 'text', 'empty', '', D, 'register=value pairs.'], ['Read-only registers', 'ro', 'text', 'empty', '', D, 'Numbers or ranges.'], ['Number of registers', 'size', '', '256 / 128', '1 to 256', F, 'The pointer wraps here.'],
+  ['Live reading', 'value', '', '0', 'any', L, 'Changes in place while running.'], ['Counts per unit', 'scale', '', '1', 'any', D, ''], ['Register of the reading', 'value_reg', '', 'none', '0 to 255', D, 'Empty: no reading.'], ['Reading width', 'value_bytes', 'bytes', '2', '1 or 2', D, ''],
+  ['INT low at a reading of', 'int_above', '', 'never', 'any', D, ''], ['Clock idles high', 'cpol', '0 / 1', '0', '', D, 'spi_dev.'], ['Sample on the second edge', 'cpha', '0 / 1', '0', '', D, 'spi_dev.'], ['Supply current', 'idd', 'A', '1 mA', '≥ 0', D, '']])}
+${example('Read a temperature sensor over I²C', ['Place a microcontroller, a chip (variant i2c_dev) with value_reg 0 and scale 16, and 4.7 kΩ pull-ups from SDA and SCL to VDD.', 'Give the microcontroller this program: <code>bus T i2c SDA SCL 400kHz</code>, then a loop of <code>send T 0x48 0</code>, <code>read T 0x48 2 into raw</code>, <code>print "counts" raw</code> and <code>wait 100ms</code>.', 'Run, then drag the chip’s <b>Live reading</b> from 25 to 30.'], 'The Console shows counts 400 (25 × 16), then 480 after you drag the reading.')}
+<h4>Generic IC</h4>
+<p>The <code>generic</code> variant is an IC box with any pins, named by <b>pinout</b> (name:side, as the Subcircuit / IC). It draws <b>idd</b> from each supply pin (a pin named VCC, VDD, V3, VBAT, AVDD, DVDD, VIN or V+) to the ground pin, and every other pin is a high-impedance input with clamp diodes and a 1 GΩ leak, so the board around it simulates. <b>pullups</b> lists pins that get 50 kΩ to the supply. To give it a behaviour, double-click it, or right-click it and choose <b>Edit subcircuit</b>: it becomes a sheet in place, with one sheet pin on each pin (the wiring stays connected) and one port per pin inside, and it opens in its own ↳ tab. Draw the inside there (${ref('sheets#Editing a subcircuit')}).</p>
 `;
 
 // ------------------------------------------------------------------ batteries, board parts, analog blocks, modules
