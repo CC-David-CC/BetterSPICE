@@ -70,7 +70,8 @@ const BASE: Record<string, Base> = {
   xfmr: { name: 'Transformer', prefix: 'T', family: 'passive', params: { lp: 1e-3, ratio: 1, k: 0.999 } },
   switch: { name: 'Switch', prefix: 'SW', family: 'passive', params: { closed: 1 }, key: 'S' },
   vswitch: { name: 'Voltage-controlled switch', prefix: 'SW', family: 'passive', params: { von: 1, voff: 0 } },
-  fuse: { name: 'Fuse', prefix: 'F', family: 'passive', params: { r: 0.01, itrip: 1 }, variants: vn('fast slow breaker thermal', { fast: 'Fast', slow: 'Slow (time-lag)', breaker: 'Circuit breaker', thermal: 'Thermal fuse' }) },
+  // the rating sets the cold resistance (0.1 Ω / irated^1.3), the trip current (1.5 × irated) and I²t (ext/thermal.rs)
+  fuse: { name: 'Fuse', prefix: 'F', family: 'passive', params: { irated: 1 }, variants: vn('fast slow breaker thermal', { fast: 'Fast', slow: 'Slow (time-lag)', breaker: 'Circuit breaker', thermal: 'Thermal fuse' }) },
   vdc: { name: 'DC voltage source', prefix: 'V', family: 'source', params: { v: 5 }, key: 'V' },
   vsin: { name: 'Sine voltage source', prefix: 'V', family: 'source', params: { amp: 5, freq: 50 }, key: 'A' },
   vpulse: { name: 'Pulse voltage source', prefix: 'V', family: 'source', params: { v1: 0, v2: 5, width: 5e-6, period: 1e-5 } },
@@ -92,6 +93,10 @@ const BASE: Record<string, Base> = {
   diode: { name: 'Diode', prefix: 'D', family: 'semi', params: { is: 1e-9, n: 1.8 }, variants: DIODE_VARIANTS, key: 'D',
     // the typical values of bs-parts basic_defaults for these variants, so a placed Zener breaks down and a Schottky drops ~0.4 V
     variantParams: {
+      rectifier: { rs: 0.042, bv: 1000, cj0: 2.6e-11 },
+      signal: { is: 2.52e-9, n: 1.752, rs: 0.568, bv: 100, cj0: 4e-12, tt: 2e-8 },
+      switching: { is: 2.52e-9, n: 1.752, rs: 0.568, bv: 100, cj0: 4e-12, tt: 2e-8 },
+      fast: { rs: 0.042, bv: 600, cj0: 2.6e-11, tt: 1e-7 },
       zener: { is: 1e-14, n: 1.5, rs: 5, bv: 5.075, ibv: 5e-3 },
       schottky: { is: 3e-5, n: 1.05, rs: 0.03, bv: 40, cj0: 1.1e-10 },
       tvs: { is: 1e-12, n: 1.5, rs: 0.04, bv: 6.7, ibv: 1e-3, cj0: 1e-9 },
@@ -100,8 +105,11 @@ const BASE: Record<string, Base> = {
   led: { name: 'LED', prefix: 'LED', family: 'semi', params: { color: 'red' }, variants: [{ id: 'standard', name: 'LED' }, { id: 'laser', name: 'Laser diode' }] },
   npn: { name: 'NPN transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS },
   pnp: { name: 'PNP transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS },
-  nmos: { name: 'N-channel MOSFET', prefix: 'M', family: 'semi', params: { vto: 2, kp: 0.1 }, variants: MOS_VARIANTS },
-  pmos: { name: 'P-channel MOSFET', prefix: 'M', family: 'semi', params: { vto: -2, kp: 0.1 }, variants: MOS_VARIANTS },
+  // a power MOSFET conducts like one (about 10 mΩ at 10 V, bs-parts basic_defaults); a depletion part's threshold has its sign
+  nmos: { name: 'N-channel MOSFET', prefix: 'M', family: 'semi', params: { vto: 2, kp: 0.1 }, variants: MOS_VARIANTS,
+    variantParams: { dep: { vto: -2, kp: 0.05 }, ...Object.fromEntries(['power', 'gan', 'sic'].map(v => [v, { vto: 1.5, kp: 11.4, cgs: 1.5e-9, cgd: 1.5e-10 }])) } },
+  pmos: { name: 'P-channel MOSFET', prefix: 'M', family: 'semi', params: { vto: -2, kp: 0.1 }, variants: MOS_VARIANTS,
+    variantParams: { dep: { vto: 2, kp: 0.05 }, ...Object.fromEntries(['power', 'gan', 'sic'].map(v => [v, { vto: -2, kp: 6, cgs: 1e-9, cgd: 1e-10 }])) } },
   njf: { name: 'N-channel JFET', prefix: 'J', family: 'semi', params: { vto: -2, beta: 1e-3 } },
   pjf: { name: 'P-channel JFET', prefix: 'J', family: 'semi', params: { vto: 2, beta: 1e-3 } },
   igbt: { name: 'IGBT', prefix: 'Q', family: 'semi', params: { vth: 5, kp: 1 } },

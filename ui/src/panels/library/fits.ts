@@ -74,6 +74,8 @@ export function placeAs(m: Model, f = fitOf(m)): { type: string; variant?: strin
   const type = f && CATALOG[f.type] ? f.type : m.type;
   const variants = CATALOG[type]?.variants;
   const ok = (v?: string) => !!v && (!variants?.length || variants.some(x => x.id === v));
-  const variant = f?.type === type && ok(f.variant) ? f.variant : type === m.type ? m.variant : undefined;
+  // a VDMOS card is drawn as the power MOSFET (body diode); modelParams sets the engine's `vdmos` flag
+  const fv = f?.variant === 'vdmos' && ok('power') ? 'power' : f?.variant;
+  const variant = f?.type === type && ok(fv) ? fv : type === m.type ? m.variant : undefined;
   return { type, variant };
 }

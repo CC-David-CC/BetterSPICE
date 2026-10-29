@@ -705,6 +705,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       let id = typeof src.id === 'string' && src.id && !taken.has(src.id) ? src.id : nextId(doc, src.type);
       const variant = src.variant ?? defaultVariant(src.type);
       const p = { ...(info ? info.params : {}), ...(variant && info?.variantParams?.[variant] || {}), ...(src.p || {}) };
+      // null: a default the caller clears (a vendor .model card that leaves the key to the engine's default)
+      for (const k of Object.keys(p)) if (p[k] === null) delete p[k];
       if (src.type === 'reg' && variant) p.kind = variant;
       // a new isolated ground joins the domain placed last (rename it in the inspector to start another domain)
       if (src.type === 'gnd' && variant === 'iso' && !gndDomain(src.p)) p.net = [...doc.parts].reverse().map(q => q.type === 'gnd' ? gndDomain(q.p) : '').find(Boolean) || 'ISO1';
@@ -795,6 +797,18 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         const v = String(op.value);
         const p = { ...(part.p || {}) };
         if (part.type === 'reg') p.kind = v;
+        // the physics a variant promises (a Zener's breakdown, a power MOSFET's channel, a pack's cells): every key still at
+        // the old variant's preset (or unset) takes the new variant's, and a preset key the new variant lacks is cleared;
+        // values the user or a vendor model set are kept
+        const info = CATALOG[part.type];
+        const vp = info?.variantParams;
+        if (vp && v !== part.variant) {
+          const was: Record<string, unknown> = { ...info.params, ...(part.variant ? vp[part.variant] : {}) }, now: Record<string, unknown> = { ...info.params, ...vp[v] };
+          for (const k of new Set([...Object.keys(part.variant ? vp[part.variant] ?? {} : {}), ...Object.keys(vp[v] ?? {})])) {
+            if (p[k] !== undefined && p[k] !== was[k]) continue;
+            if (now[k] === undefined) delete p[k]; else p[k] = now[k];
+          }
+        }
         np = { ...part, variant: v, p };
         const pins = relayout(part, v, p);
         if (pins && (pins.length !== part.pins.length || pins.some((q, k) => !eqPt(q, part.pins[k])))) { np.pins = pins; kind = 'topology'; }

@@ -15,7 +15,10 @@ import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kinds
 import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
-import { PARAMS, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
+import { paramDefs, typeKeys, basicDefs, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
+import { hinted } from '@/panels/inspector/paramHints';
+import { ParamInput, ScrubLabel } from '@/panels/inspector/ParamInput';
+import { liveStart, livePush, liveEnd } from '@/panels/inspector/ParamSlider';
 import { QUICK, kindOf, quickKindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, bspartKind, type QuickKind } from './quick';
 
 export type ModelTab = 'library' | 'quick' | 'advanced';
@@ -65,6 +68,15 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
   if (fit && fit.type === part.type) {
     Object.assign(params, fit.params);
     if (Array.isArray(fit.pinmap)) params.pinmap = fit.pinmap;
+    // a vendor .model card is the whole device model: the part's own model values (defaults, a variant's preset, an earlier
+    // card's keys) that the card does not set are cleared (null), so the engine uses its defaults there, as ngspice does
+    if (m.card !== 'subckt' && CARD_TYPES.has(part.type)) {
+      const info = CATALOG[part.type];
+      const own = [...typeKeys(part.type), ...Object.keys(info?.params ?? {}), ...Object.values(info?.variantParams ?? {}).flatMap(o => Object.keys(o)), ...Object.keys(part.p ?? {})];
+      for (const k of own) if (!(k in params) && !INSTANCE_KEYS.has(k) && typeof part.p?.[k] !== 'string') params[k] = null;
+    }
+    // a VDMOS card runs the ngspice VDMOS model (engine flag `vdmos`); the symbol is the power MOSFET (placeAs)
+    if (fit.variant === 'vdmos') params.vdmos = 1;
   }
   // a .bspart's values and package pin map belong to that part only, not to a vendor model that shares its name (a
   // TL431 from the catalog got the TL431.bspart's {function: pin number} map, which Simulate cannot use)
@@ -80,6 +92,11 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
   if (m.file && m.dialect !== 'BSPART') { params.lib = m.file; if (m.source) params.libSource = m.source; if (m.id) params.modelId = m.id; if (m.line) params.modelLine = m.line; }
   return params;
 }
+
+/** Types a vendor `.model` card describes completely (diode, BJT, MOSFET / VDMOS, JFET). */
+const CARD_TYPES = new Set(['diode', 'led', 'npn', 'pnp', 'nmos', 'pmos', 'njf', 'pjf']);
+/** Instance settings a card never carries: kept when a card is assigned (colour, temperature, parallel count, pre-bias resistors). */
+const INSTANCE_KEYS = new Set(['color', 'temp', 'dtemp', 'mult', 'area', 'r1', 'r2', 'lib', 'libSource', 'modelId', 'modelLine', 'pinmap', 'sliders']);
 
 /** Subcircuit pins a live-view device must not drop: supplies, inputs and enables. */
 const DRIVE_PIN = /^(v?in\w*|vcc\w*|vdd\w*|v\+|vs\+?|vpos|vbat|vbus|en\w*|shdn\w*|sd|on|ctrl)$/i;
@@ -147,7 +164,7 @@ async function assign(part: Part, picked: Model) {
   const { model: m, note: rep } = await placementTarget(picked);
   const fit = await loadFit(m);
   const params = modelParams(part, m);
-  const want = fit?.type === part.type && fit.variant ? fit.variant : m.variant;
+  const want = fit?.type === part.type && fit.variant ? (fit.variant === 'vdmos' ? 'power' : fit.variant) : m.variant;
   const variant = want && want !== part.variant && CATALOG[part.type]?.variants?.some(v => v.id === want) ? want : undefined;
   let warn = '';
   if (m.card === 'subckt' && m.dialect !== 'BSPART' && !(fit && fit.type === part.type) && part.type !== 'subckt') {
@@ -285,8 +302,10 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
 }
 
 function advancedDefs(part: Part): ParamDef[] {
-  const defs = [...(PARAMS[part.type] ?? [])];
-  const known = new Set(defs.map(d => d.key));
+  const defs = [...(paramDefs(part) ?? [])];
+  // a key covered by a field that does not apply to this part (a buck's dropout, a level-3 parameter on a level-1
+  // MOSFET) is one the engine ignores: not listed
+  const known = new Set([...defs.map(d => d.key), ...typeKeys(part.type)]);
   const extra = { ...(CATALOG[part.type]?.params ?? {}), ...(part.p ?? {}) } as Record<string, unknown>;
   for (const [k, v] of Object.entries(extra)) {
     if (known.has(k) || k === 'model' || k === 'code' || k === 'pinmap' || typeof v === 'object') continue;
@@ -295,32 +314,79 @@ function advancedDefs(part: Part): ParamDef[] {
   return defs;
 }
 
+/** Heading a parameter is listed under in All parameters: its own group, else the inspector's fields (Main), the rest
+ *  of the type's documented fields (Model), the vendor model file references, and anything else the part carries. */
+const VENDOR_KEYS = new Set(['lib', 'libSource', 'modelId', 'modelLine']);
+const GROUP_ORDER = ['Main', 'Model', 'Vendor model file', 'Other'];
+function groupOf(d: ParamDef, main: Set<string>, documented: Set<string>): string {
+  if (d.group) return d.group;
+  if (main.has(d.key) || (d.canon && main.has(d.canon))) return 'Main';
+  if (VENDOR_KEYS.has(d.key)) return 'Vendor model file';
+  return documented.has(d.key) ? 'Model' : 'Other';
+}
+
 function AdvancedTab({ part }: { part: Part }) {
-  const defs = advancedDefs(part);
+  const [q, setQ] = useState('');
+  const [changedOnly, setChangedOnly] = useState(false);
+  const typed = paramDefs(part) ?? [];
+  const documented = new Set(typed.map(d => d.key));
+  const main = new Set(basicDefs(part.type, part.variant, typed).map(d => d.key));
+  const defs = advancedDefs(part).map(d => hinted(part.type, d));
+  /** the value a key goes back to: the documented default, else what the editor places the part with */
+  const dfltOf = (d: ParamDef) => (documented.has(d.key) ? d.def : CATALOG[part.type]?.params?.[d.key] ?? d.def);
+  const changed = (d: ParamDef) => { const raw = part.p?.[d.key]; const df = dfltOf(d); return raw !== undefined && String(raw) !== String(df) && !(typeof df === 'number' && parseEng(String(raw)) === df); };
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = defs.filter(d => (!changedOnly || changed(d)) && terms.every(t => `${d.label} ${d.key} ${d.unit ?? ''} ${groupOf(d, main, documented)}`.toLowerCase().includes(t)));
+  const groups = GROUP_ORDER.concat([...new Set(shown.map(d => groupOf(d, main, documented)))].filter(g => !GROUP_ORDER.includes(g)))
+    .map(g => [g, shown.filter(d => groupOf(d, main, documented) === g)] as const).filter(([, ds]) => ds.length);
+  const nChanged = defs.filter(changed).length;
   return (
     <div class="md-adv">
-      <div class="arow hd"><span>Parameter</span><span>Key</span><span>Value</span><span>Range</span></div>
-      {defs.map(d => {
-        const raw = part.p?.[d.key] ?? d.def;
-        // PWL points: the points table, not one long comma-separated line
-        if (d.key === 'points' && (part.type === 'vpwl' || Array.isArray(raw))) return <div key={d.key} class="arow pwl-row"><span class="nm">{d.label}</span><code class="key">{d.key}</code><PwlEditor part={part} compact /></div>;
-        return (
-          <div key={d.key} class="arow">
-            <span class="nm">{d.label}</span>
-            <code class="key">{d.key}</code>
-            {d.options ? (
-              <select class="input" value={String(raw)} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; setParam(part.id, d.key, isFinite(Number(v)) ? Number(v) : v); }}>
-                {d.options.map(o => <option key={o} value={o}>{o}</option>)}
-              </select>
-            ) : d.text || typeof raw === 'string' && !isFinite(parseEng(raw)) ? (
-              <input class="input" value={String(raw)} onChange={e => setParam(part.id, d.key, (e.currentTarget as HTMLInputElement).value)} />
-            ) : (
-              <EngInput class="input" label={d.label} unit={d.unit} value={String(raw)} onChange={v => setParam(part.id, d.key, parseEng(v))} />
-            )}
-            <span class="rng">{d.min !== undefined && d.max !== undefined ? `${eng(d.min, d.unit ?? '')} to ${eng(d.max, d.unit ?? '')}` : d.unit ? `in ${d.unit}` : '–'}</span>
-          </div>
-        );
-      })}
+      <div class="md-adv-bar">
+        <label class="srch"><Icon name="search" size={18} /><input placeholder={`Search ${defs.length} parameter${defs.length === 1 ? '' : 's'} by name, key or unit`} value={q} aria-label="Search parameters" onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ(''); } }} /></label>
+        <button class={'chip' + (changedOnly ? ' on' : '')} aria-pressed={changedOnly} onClick={() => setChangedOnly(!changedOnly)}>Changed from default · {nChanged}</button>
+      </div>
+      <p class="md-adv-hint">Edits apply to {part.id} at once and can be undone (Ctrl+Z). Type 4k7, 10u or 1meg; Up / Down step a value; drag a name sideways to scrub it.</p>
+      <div class="arow hd"><span>Parameter</span><span>Value</span><span>Unit · range · default</span><span /></div>
+      {groups.length === 0 && <div class="empty">No parameter matches “{q}”.</div>}
+      {groups.map(([g, ds]) => (
+        <section key={g} class="agrp">
+          <h4 class="agrp-h">{g}<span>{ds.length}</span></h4>
+          {ds.map(d => {
+            const raw = part.p?.[d.key] ?? d.def;
+            const id = `adv-${d.key}`;
+            const nm = <span class="nm"><b>{d.label}</b><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span>;
+            // PWL points: the points table, not one long comma-separated line
+            if (d.key === 'points' && (part.type === 'vpwl' || Array.isArray(raw))) return <div key={d.key} class="arow pwl-row">{nm}<PwlEditor part={part} compact /></div>;
+            const df = dfltOf(d);
+            const isNum = !d.options && !(d.text || typeof raw === 'string' && !isFinite(parseEng(raw)));
+            const v = isNum ? (typeof raw === 'number' ? raw : parseEng(String(raw))) : NaN;
+            const unit = d.unit ?? '';
+            const range = d.min !== undefined && d.max !== undefined ? `${eng(d.min, unit)} … ${eng(d.max, unit)}` : '';
+            const dtext = typeof df === 'number' ? (isFinite(df) ? eng(df, unit, 4) : '∞') : String(df || '–');
+            return (
+              <div key={d.key} class={'arow' + (changed(d) ? ' changed' : '')}>
+                {isNum ? <span class="nm"><ScrubLabel htmlFor={id} text={d.label} def={d} v={v} onStart={() => liveStart(`${part.id}.${d.key}`)} onLive={x => livePush(part.id, d.key, x)} onEnd={liveEnd} /><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span> : nm}
+                <div class="aval">
+                  {d.options ? (
+                    <select id={id} class="input" value={String(raw)} onChange={e => { const x = (e.currentTarget as HTMLSelectElement).value; setParam(part.id, d.key, isFinite(Number(x)) ? Number(x) : x); }}>
+                      {d.options.map(o => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  ) : !isNum ? (
+                    <input id={id} class="input" value={String(raw)} aria-label={d.label}
+                      onKeyDown={e => { const t = e.currentTarget as HTMLInputElement; if (e.key === 'Enter') t.blur(); else if (e.key === 'Escape') { e.stopPropagation(); t.value = String(raw); t.blur(); } }}
+                      onChange={e => setParam(part.id, d.key, (e.currentTarget as HTMLInputElement).value)} />
+                  ) : (
+                    <ParamInput id={id} label={d.label} def={d} class="input" value={isFinite(v) ? String(v) : '∞'} onChange={x => setParam(part.id, d.key, x)} />
+                  )}
+                </div>
+                <span class="rng">{[unit && `in ${unit}`, range, `default ${dtext}`].filter(Boolean).join(' · ')}</span>
+                <span class="ares">{changed(d) && <button class="linkbtn" title={`Back to ${dtext}`} aria-label={`Reset ${d.label} to ${dtext}`} onClick={() => setParam(part.id, d.key, df)}>Reset</button>}</span>
+              </div>
+            );
+          })}
+        </section>
+      ))}
     </div>
   );
 }
@@ -337,7 +403,7 @@ export function ModelDialog() {
   useEffect(() => { if (!part) closeDialog(); }, [part]);
   if (!part) return null;
   const kind = quickKindOf(part);
-  const tabs: [ModelTab, string][] = [['library', 'Library'], ...(kind ? [['quick', 'Quick model'] as [ModelTab, string]] : []), ['advanced', 'Advanced']];
+  const tabs: [ModelTab, string][] = [['library', 'Library'], ...(kind ? [['quick', 'Quick model'] as [ModelTab, string]] : []), ['advanced', 'All parameters']];
   const curTab = tab === 'quick' && !kind ? 'library' : tab;
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
@@ -357,7 +423,7 @@ export function ModelDialog() {
           {curTab === 'quick' && kind && <QuickTab part={part} kind={kind} />}
           {curTab === 'advanced' && <AdvancedTab part={part} />}
         </div>
-        <div class="dlg-f"><span>Basic fields stay in the inspector; every tier maps onto the same model, so switching never loses values.</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
+        <div class="dlg-f"><span>{curTab === 'advanced' ? 'The inspector shows the main fields; every value here is the same one, so switching never loses anything.' : 'Basic fields stay in the inspector; every tier maps onto the same model, so switching never loses values.'}</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
       </div>
     </div>
   );
