@@ -1,8 +1,7 @@
 // Scope dock state: zoom / cursor commands shared by the header buttons and the viewer.
-import { batch, effect, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import { logActivity, showToast, rememberPref } from '@/state/ui';
 import { activeScope, scopeCount, scopeOptsAll, optsOf } from './scope-options';
-import * as C from '@/state/circuit';
 import { running, traces, history, setZoomSpan, scrubTime } from '@/state/sim';
 import { scope } from '@/shell/adapters';
 
@@ -23,10 +22,14 @@ effect(() => { scopeReset.value; scopeLink.value; scopeLinkedRange.value = null;
 // the run as the shown panes reach back from the newest sample. A zoomed view needs two of its widths or back to its
 // left edge, whichever is more (a view zoomed on an older part of the window went blank); a pane that is not zoomed, or
 // is triggered (it shows the whole window), needs the whole window; a held pane draws its snapshot and needs nothing.
+// The panes are those of the probes the scope shows: the engine's list, the whole design with its sub-sheets (the probes
+// of the sheet on screen left a zoomed pane sampling at the whole window's rate while a sheet without probes was open).
+// A computed: traces itself changes at 30 Hz while running, its probe list only when probes change.
+const scopeProbes = computed(() => traces.value.probes);
 effect(() => {
   const link = scopeLink.value, lr = scopeLinkedRange.value, pr = scopePaneRange.value;
   scopeOptsAll.value;
-  const panes = new Set(C.doc.value.probes.map(p => Math.max(0, Math.floor(Number(p.scope) || 0))));
+  const panes = new Set(scopeProbes.value.map(p => Math.max(0, Math.floor(Number(p.scope) || 0))));
   const reach = (r: [number, number] | null | undefined) => (r ? Math.max(2 * (r[1] - r[0]), -r[0]) : Infinity);
   let need = 0;
   for (const i of panes) {
