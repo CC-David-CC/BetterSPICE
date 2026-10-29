@@ -207,7 +207,7 @@ export function registerCoreCommands() {
     { id: 'place.vdc', label: 'DC voltage source', hotkey: 'V', scope: 'editor', menuPath: 'Place/DC source', group: 4, run: place('vdc') },
     { id: 'place.vsin', label: 'AC (sine) source', hotkey: 'A', scope: 'editor', menuPath: 'Place/Sine source', group: 4, run: place('vsin') },
     { id: 'place.vpulse', label: 'Pulse source', hotkey: 'Alt+A', menuPath: 'Place/Pulse source', group: 4, run: place('vpulse') },
-    { id: 'place.wireseg', label: 'Wire (length, gauge): R + L, no ground', menuPath: 'Place/Transmission line/Plain wire (length, mm² / AWG)', group: 0, run: place('wireseg') },
+    { id: 'place.wireseg', label: 'Wire (length, gauge): R + L, no ground', menuPath: 'Place/Transmission line/Plain wire (length, mm² or AWG)', group: 0, run: place('wireseg') },
     { id: 'place.tline.ideal', label: 'Transmission line: Ideal line (Z0, delay)', menuPath: 'Place/Transmission line/Ideal line (Z0, delay)', group: 0, run: place('tline', 'ideal') },
     { id: 'place.tline.microstrip', label: 'Transmission line: PCB trace (microstrip)', menuPath: 'Place/Transmission line/PCB trace (microstrip)', group: 0, run: place('tline', 'microstrip') },
     { id: 'place.tline.stripline', label: 'Transmission line: PCB trace (stripline)', menuPath: 'Place/Transmission line/PCB trace (stripline)', group: 0, run: place('tline', 'stripline') },
@@ -244,13 +244,13 @@ export function registerCoreCommands() {
     { id: 'sim.setup', label: 'Simulation setup…', hotkey: 'F6', menuPath: 'Simulate/Setup', group: 2, run: () => openDialog('simsetup') },
     // Analysis
     ...(['tran', 'ac', 'dc', 'op', 'step', 'fft'] as const).map((k, i): Command => ({
-      id: `analysis.${k}`, label: ({ tran: 'Transient', ac: 'AC sweep (.ac)', dc: 'DC sweep', op: 'Operating point', step: 'Parameter step (.step)', fft: 'FFT' })[k],
+      id: `analysis.${k}`, label: ({ tran: 'Transient (.tran)', ac: 'AC sweep (.ac)', dc: 'DC sweep (.dc)', op: 'Operating point (.op)', step: 'Parameter step (.step)', fft: 'FFT' })[k],
       hotkey: ['Shift+F5', 'F7', 'F8', 'F9', 'Shift+F7', 'Shift+F8'][i], menuPath: `Analysis/${k}`, group: 0,
       // QL-13: the key runs the analysis once the circuit has its setup (saved by the setup dialog); the first time, or with
       // no setup in the file, it opens the setup. F6 opens the setup of the current analysis at any time.
       run: () => { analysisKind.value = k; if (k === 'op' || hasSetup(k)) { runCurrentAnalysis(); revealResults(); } else openDialog('simsetup'); },
     })),
-    { id: 'analysis.view', label: 'Show waveform viewer', hotkey: 'Ctrl+Shift+W', menuPath: 'Analysis/View', group: 1, run: () => { viewMode.value = 'analysis'; } },
+    { id: 'analysis.view', label: 'Show results (Analysis view)', hotkey: 'Ctrl+Shift+W', menuPath: 'Analysis/View', group: 1, run: () => { viewMode.value = 'analysis'; } },
     { id: 'analysis.rerun', label: 'Run last analysis again', hotkey: 'Ctrl+F5', menuPath: 'Analysis/Rerun', group: 1, run: () => { runCurrentAnalysis(); revealResults(); } },
     // Tools
     { id: 'tools.wizard', label: 'Part Wizard…', hotkey: 'Ctrl+Shift+N', menuPath: 'Tools/Part Wizard', group: 0, run: () => openDialog('wizard') },

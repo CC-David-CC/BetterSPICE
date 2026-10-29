@@ -23,7 +23,9 @@ export async function registerTaxonomyHotkeys() {
     const m = /^Shift\+([A-Z])$/.exec(key);
     if (taken.has(key) || editorKeys.has(key) || (m && editorKeys.has(m[1])) || !CATALOG[p.type]) continue;
     taken.add(key);
-    cmds.push({ id: `place.tax.${s.id}`, label: s.label, hotkey: key, menuPath: 'Place/' + s.label, group: 5,
+    cmds.push({ id: `place.tax.${s.id}`, label: s.label, hotkey: key,
+      // no "/" in the path: "Classic 74xx / 4000 packages" became a fly-out "Classic 74xx" holding one "4000 packages"
+      menuPath: 'Place/' + s.label.replace(/\//g, '-'), group: 5,
       run: () => placeOrTurn(p.type, p.variant) });
   }
   if (cmds.length) registerAll(cmds);
