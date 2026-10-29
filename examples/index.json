@@ -816,6 +816,14 @@
     "file": "switching-converters/buck-constant-on-time.bsc"
   },
   {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "tps54202-buck-adjustable",
+    "name": "TPS54202 buck with adjustable feedback",
+    "description": "TPS54202-equivalent synchronous buck (12 V to 5 V, 2 A, 500 kHz, Vref 0.596 V, 148/78 mΩ switches, 10 µH, 2×22 µF). The feedback bottom resistor is a 50k pot: turn it while the circuit runs and watch Vout, the output ripple and the inductor current change.",
+    "file": "switching-converters/tps54202-buck-adjustable.bsc"
+  },
+  {
     "category": "Linear regulators",
     "family": "power",
     "slug": "zener-bjt-pass",
