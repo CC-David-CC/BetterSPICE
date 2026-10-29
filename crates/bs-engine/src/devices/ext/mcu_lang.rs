@@ -309,6 +309,9 @@ pub enum PinKind {
     Analog { bits: u32 },
     Dac { bits: u32 },
     Pwm { freq: f64 },
+    /// complementary output of pwm pin `of` (index in `pins`): high while that pin's PWM is low, with `dead` seconds
+    /// of dead time before each output turns on (`pin LO complement HI dead 200ns`)
+    Comp { of: usize, dead: f64 },
     /// bus line: bus index, line index within the bus (uart TX RX, i2c SDA SCL, spi SCK MOSI MISO CS, can TX RX)
     Bus { bus: usize, line: u8 },
 }
@@ -633,8 +636,32 @@ impl Parser {
                 };
                 PinKind::Pwm { freq }
             }
+            "complement" => {
+                let mc = c.col();
+                let main = c.word(&format!("the pwm pin {name} complements, e.g. pin {name} complement HI dead 200ns"))?;
+                let Some(m) = self.pin(&main) else {
+                    return err(c.ln, mc, format!("{main} is not declared; declare the pwm pin first: pin {main} pwm 20kHz"));
+                };
+                if !matches!(self.prog.pins[m].kind, PinKind::Pwm { .. }) {
+                    return err(c.ln, mc, format!("{main} is not a pwm pin; a complement follows a pin declared pin {main} pwm 20kHz"));
+                }
+                if self.prog.pins.iter().any(|p| matches!(p.kind, PinKind::Comp { of, .. } if of == m)) {
+                    return err(c.ln, mc, format!("{main} already has a complementary pin; a pwm pin has at most one"));
+                }
+                let mut dead = 0.0;
+                if c.is_word("dead") {
+                    c.next();
+                    let dc = c.col();
+                    dead = match c.next() {
+                        Some(Tk::Num(v, 's')) if *v >= 0.0 => *v,
+                        Some(Tk::Num(v, ' ')) if *v == 0.0 => 0.0,
+                        _ => return err(c.ln, dc, "dead takes a time, e.g. dead 200ns"),
+                    };
+                }
+                PinKind::Comp { of: m, dead }
+            }
             "input" | "output" | "adc" => return err(c.ln, kc, format!("write {} instead of {kw}", match kw.as_str() { "input" => "in", "output" => "out", _ => "analog" })),
-            _ => return err(c.ln, kc, format!("{kw} is not a pin kind; write out, in, analog, dac or pwm")),
+            _ => return err(c.ln, kc, format!("{kw} is not a pin kind; write out, in, analog, dac, pwm or complement")),
         };
         c.end_of_line("the pin declaration")?;
         self.prog.pins.push(PinDecl { name, kind, line: c.ln });
@@ -1309,7 +1336,7 @@ impl Parser {
                         Self::emit(seg, Ins::Level(p, match kw { "on" | "high" => 1, "off" | "low" => 0, _ => 2 }), ln);
                     } else if c.is_op("=") {
                         c.next();
-                        if matches!(kind, PinKind::In { .. } | PinKind::Analog { .. } | PinKind::Bus { .. }) {
+                        if matches!(kind, PinKind::In { .. } | PinKind::Analog { .. } | PinKind::Bus { .. } | PinKind::Comp { .. }) {
                             return err(ln, col0, pin_hint(&w, kind, false));
                         }
                         let e = self.expr(&mut c)?;
@@ -1349,6 +1376,7 @@ fn pin_hint(n: &str, kind: PinKind, level: bool) -> String {
         PinKind::In { .. } => format!("{n} is an input; it cannot be set{}. Declare it pin {n} out to drive it", if level { " on or off" } else { "" }),
         PinKind::Analog { .. } => format!("{n} is an analog input; it cannot be set. Read it: x = {n}"),
         PinKind::Bus { .. } => format!("{n} is a bus line; the bus drives it. Use send / read on the bus"),
+        PinKind::Comp { .. } => format!("{n} is a complementary pwm pin; it follows its pwm pin. Set the duty on that pin"),
     }
 }
 

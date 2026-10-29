@@ -4,7 +4,7 @@ import type { Tok } from './rhai';
 
 const KW = new Set(['pin', 'bus', 'loop', 'every', 'when', 'end', 'if', 'else', 'while', 'repeat', 'wait', 'print', 'send', 'read', 'into',
   'and', 'or', 'not', 'is', 'rises', 'falls', 'changes', 'gets']);
-const WORDS = new Set(['on', 'off', 'toggle', 'high', 'low', 'true', 'false', 'time', 'font', 'out', 'in', 'analog', 'dac', 'pwm', 'pullup',
+const WORDS = new Set(['on', 'off', 'toggle', 'high', 'low', 'true', 'false', 'time', 'font', 'out', 'in', 'analog', 'dac', 'pwm', 'complement', 'dead', 'pullup',
   'pulldown', 'opendrain', 'bits', 'uart', 'i2c', 'spi', 'can', 'min', 'max', 'abs', 'clamp', 'round', 'floor', 'map']);
 
 export function tokenizeMcu(line: string): Tok[] {
@@ -31,6 +31,7 @@ export const SYNTAX: [string, string][] = [
   ['pin POT analog', 'ADC input, reads volts (POT.counts = raw code; bits 10)'],
   ['pin OUT dac', 'analog output: OUT = 1.2V'],
   ['pin FAN pwm 25kHz', 'PWM output: FAN = 0.5 is 50 % duty'],
+  ['pin LO complement HI dead 200ns', 'complementary output of pwm pin HI with dead time (LO follows HI; set HI)'],
   ['bus U uart TX RX 115200', 'UART on new pins TX, RX'],
   ['bus I i2c SDA SCL 400kHz', 'I2C master (needs pull-ups)'],
   ['bus S spi SCK MOSI MISO CS 1MHz', 'SPI master, mode 0'],

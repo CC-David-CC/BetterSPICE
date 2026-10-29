@@ -52,6 +52,27 @@ struct Pwm {
     duty: f64,
     pend: Option<f64>,
     start: f64,
+    /// dead time before each turn-on when the pin has a complement (0 without one)
+    dead: f64,
+}
+
+impl Pwm {
+    /// (pin, complement) levels at t inside the period that starts at `start`: duty 0 / 1 are steady (no dead time,
+    /// as a timer with CCR = 0 or ARR); otherwise the pin is high from start + dead to start + duty T and the
+    /// complement from start + duty T + dead to the end of the period.
+    fn levels(&self, t: f64) -> (bool, bool) {
+        if self.duty <= 0.0 {
+            return (false, true);
+        }
+        if self.duty >= 1.0 {
+            return (true, false);
+        }
+        let per = 1.0 / self.freq;
+        let off = self.start + self.duty * per;
+        let main = reached(t, self.start + self.dead) && !reached(t, off) && self.dead < self.duty * per;
+        let comp = reached(t, off + self.dead) && off + self.dead < self.start + per;
+        (main, comp)
+    }
 }
 
 struct Pin {
@@ -302,7 +323,7 @@ impl McuRun {
                 PinKind::In { pull } => (Drv::None, 0.0, true, pull == 0, pull),
                 PinKind::Analog { .. } => (Drv::None, 0.0, false, false, 2),
                 PinKind::Dac { .. } => (Drv::Dac, 0.0, false, false, 2),
-                PinKind::Pwm { .. } => (Drv::Push, 0.0, false, false, 0),
+                PinKind::Pwm { .. } | PinKind::Comp { .. } => (Drv::Push, 0.0, false, false, 0),
                 PinKind::Bus { bus, line } => match line_kind(bus, line) {
                     (BusKind::Uart, 0) | (BusKind::Can, 0) => (Drv::Push, 1.0, false, false, 0),
                     (BusKind::Uart, _) | (BusKind::Can, _) => (Drv::None, 0.0, true, true, 0),
@@ -318,7 +339,11 @@ impl McuRun {
                 0 => base.pull(k, vdd, 1e9),
                 _ => {}
             }
-            let pwm = if let PinKind::Pwm { freq } = d.kind { Some(Pwm { freq, duty: 0.0, pend: None, start: 0.0 }) } else { None };
+            let dead = prog.pins.iter().find_map(|q| match q.kind {
+                PinKind::Comp { of, dead } if prog.pins[of].name == d.name => Some(dead),
+                _ => None,
+            });
+            let pwm = if let PinKind::Pwm { freq } = d.kind { Some(Pwm { freq, duty: 0.0, pend: None, start: 0.0, dead: dead.unwrap_or(0.0) }) } else { None };
             pins.push(Pin {
                 k,
                 name: d.name.clone(),
@@ -500,9 +525,18 @@ impl McuRun {
                     pw.duty = d;
                 }
             }
-            let want = pw.duty >= 1.0 || (pw.duty > 0.0 && !reached(t, pw.start + pw.duty * per));
+            let want = pw.levels(t).0;
             self.pins[i].pwm = Some(pw);
             self.drive(i, want as u8 as f64, t);
+        }
+        // complementary pins follow their pwm pin's period and duty
+        for i in 0..self.pins.len() {
+            if let PinKind::Comp { of, .. } = self.pins[i].kind {
+                if let Some(pw) = self.pins[of].pwm {
+                    let want = pw.levels(t).1;
+                    self.drive(i, want as u8 as f64, t);
+                }
+            }
         }
     }
 
@@ -515,7 +549,7 @@ impl McuRun {
             p.mid_since = f64::NAN;
             p.oc_since = f64::NAN;
             if let Some(pw) = p.pwm.as_mut() {
-                *pw = Pwm { freq: pw.freq, duty: 0.0, pend: None, start: t };
+                *pw = Pwm { freq: pw.freq, duty: 0.0, pend: None, start: t, dead: pw.dead };
             }
         }
         for b in self.buses.iter_mut() {
@@ -1544,6 +1578,12 @@ impl Device for McuRun {
                     take(s + pw.duty * per);
                     take(s + per);
                     take(s + per + pw.duty * per);
+                    if pw.dead > 0.0 {
+                        take(s + pw.dead);
+                        take(s + pw.duty * per + pw.dead);
+                        take(s + per + pw.dead);
+                        take(s + per + pw.duty * per + pw.dead);
+                    }
                 }
             }
         }

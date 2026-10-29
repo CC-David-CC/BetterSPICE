@@ -13,7 +13,7 @@ BetterSPICE emulates electrically, and the statement for each. Code tab: select 
 | Edge interrupt | EXTI rising / falling / both | event-located threshold crossing runs the block at the exact instant | `when BTN falls` … `end` (`rises`, `changes`) |
 | ADC | 10-12 bit SAR, Vref = VDDA | quantizes the pin voltage against the actual VDD at the instant it is read | `pin POT analog` (`bits 10`); `POT` = volts, `POT.counts` = code |
 | DAC | 8-12 bit, buffered | code = round(v / `vdd` · (2^bits − 1)), drives code / 2^bits of the actual VDD behind `rdac` (100 Ω) | `pin OUT dac`; `OUT = 1.2V` |
-| PWM (timer output) | edge-aligned, preload register | exact edges on breakpoints; a new duty takes effect at the next period, as with a preload | `pin FAN pwm 25kHz`; `FAN = 0.5` or `50%`; readout `FAN_duty` |
+| PWM (timer output) | edge-aligned, preload register | exact edges on breakpoints; a new duty takes effect at the next period, as with a preload; a complementary pin (timer CHxN with dead-time insertion) is high while the pwm pin is low, both turn-on edges delayed by the dead time, so the two are never high together; duty 0 / 1 hold steady levels with no dead-time notches | `pin FAN pwm 25kHz`; `FAN = 0.5` or `50%`; readout `FAN_duty`; `pin LO complement HI dead 200ns` |
 | Timers, periodic interrupt | SysTick, timer update | drift-free periodic block | `every 1ms` … `end` |
 | Delay | busy wait / sleep | the block parks until the breakpoint; others keep running | `wait 10ms` |
 | UART | 8N1, idle high | TX bit by bit at the baud rate; RX samples mid-bit from the start edge; a low stop bit is a framing error (`W_MCU_BUS`, wrong baud); a floating RX warns | `bus U uart TX RX 115200`; `send U "hi" 10`; `when U gets` … `U.byte`; `read U into x` (waits); to talk to the PC, wire TX / RX crossed to a `chip:usb_uart` bridge (CH340C): what the MCU sends shows in the Console, text typed in the Console input reaches RX |
@@ -25,8 +25,8 @@ BetterSPICE emulates electrically, and the statement for each. Code tab: select 
 
 Not emulated (listed so nobody looks for them): watchdog, RTC calendar, DMA, input capture, quadrature encoder mode,
 sleep modes, USB, Ethernet, I2C / SPI target (slave) mode, CAN arbitration between two senders that start in the
-same bit, CAN remote / extended frames, UART parity / 2 stop bits, SPI modes 1-3, I2C clock stretching. Complementary
-PWM with dead time and ADC triggers from PWM exist on the Rhai `ctrl` block (DEVICES.md "ctrl peripherals").
+same bit, CAN remote / extended frames, UART parity / 2 stop bits, SPI modes 1-3, I2C clock stretching. ADC triggers
+from PWM exist on the Rhai `ctrl` block (DEVICES.md "ctrl peripherals").
 
 ## The language
 
@@ -41,6 +41,7 @@ Variables are global, start at 0 and need a value assigned somewhere before they
 | `pin NAME analog [bits N]` | ADC input (volts) | `pin POT analog bits 10` |
 | `pin NAME dac [bits N]` | analog output (volts) | `pin OUT dac` |
 | `pin NAME pwm FREQ` | PWM output (duty 0..1) | `pin FAN pwm 25kHz` |
+| `pin NAME complement PWMPIN [dead TIME]` | complementary output of a pwm pin declared above it (one per pwm pin): high while PWMPIN is low, with TIME of dead time before each output turns on; it follows PWMPIN's period and duty and cannot be set itself | `pin HI pwm 20kHz` / `pin LO complement HI dead 200ns` |
 | `bus NAME uart TX RX [baud]` | UART, pins TX and RX (named as written) | `bus U uart TX RX 9600` |
 | `bus NAME i2c SDA SCL [rate]` | I2C master | `bus OLED i2c SDA SCL 400kHz` |
 | `bus NAME spi SCK MOSI MISO CS [rate]` | SPI master | `bus D spi SCK MOSI MISO CS 1MHz` |
