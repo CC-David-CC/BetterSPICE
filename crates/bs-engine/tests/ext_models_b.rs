@@ -120,12 +120,24 @@ fn asensor_and_bridge() {
 fn gas_sensor_rs_curve_and_heater() {
     // MQ-2: heater 33 ohm at 5 V (151 mA); Rs = r0 (ppm / ppm0)^-k = 10 k * 0.1^-0.4 = 25.1 k into RL 10 k
     let op = op_of(
-        &[("VH", "vdc", &["h", "0"], r#"{"v":5}"#), ("VC", "vdc", &["c", "0"], r#"{"v":5}"#), ("U1", "gas", &["h", "0", "c", "s"], r#"{"ppm":100}"#), ("RL", "res", &["s", "0"], r#"{"r":10000}"#)],
+        &[("VH", "vdc", &["h", "0"], r#"{"v":5}"#), ("VC", "vdc", &["c", "0"], r#"{"v":5}"#), ("U1", "gas", &["h", "0", "c", "s"], r#"{"ppm":100,"r0":1e4,"ppm0":1000,"k":0.4}"#), ("RL", "res", &["s", "0"], r#"{"r":10000}"#)],
         &[("U1", "mq2")],
     );
     let rs = 1e4 * 0.1f64.powf(-0.4);
     assert!(close(v(&op, "s"), 5.0 * 1e4 / (1e4 + rs), 2e-3), "{}", v(&op, "s"));
     assert!(close(pin_i(&op, "U1", 0), 5.0 / 33.0, 1e-3), "{}", pin_i(&op, "U1", 0));
+    // per-variant datasheet curves when r0 / ppm0 / k are not set: MQ-2 LPG, MQ-135 CO2, MQ-7 CO
+    for (var, ppm, r0, ppm0, k) in [("mq2", 1000.0f64, 10e3, 574.25, 1.0 / 2.222), ("mq135", 400.0, 76.6e3, 116.6, 1.0 / 2.769), ("mq7", 50.0, 10e3, 99.04, 1.0 / 1.518)] {
+        let pp = format!(r#"{{"ppm":{ppm}}}"#);
+        let op = op_of(
+            &[("VH", "vdc", &["h", "0"], r#"{"v":5}"#), ("VC", "vdc", &["c", "0"], r#"{"v":5}"#), ("U1", "gas", &["h", "0", "c", "s"], &pp), ("RL", "res", &["s", "0"], r#"{"r":10000}"#)],
+            &[("U1", var)],
+        );
+        let rs: f64 = r0 * (ppm as f64 / ppm0).powf(-k);
+        assert!(close(v(&op, "s"), 5.0 * 1e4 / (1e4 + rs), 2e-3), "{var}: {} vs Rs {rs}", v(&op, "s"));
+    }
+    // MQ-135 in 400 ppm CO2 reads about 49 k (Rs / R0 = 0.64)
+    assert!(close(76.6e3 * (400.0f64 / 116.6).powf(-1.0 / 2.769), 49.1e3, 1e-2));
 }
 
 #[test]

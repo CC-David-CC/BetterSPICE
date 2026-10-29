@@ -209,7 +209,7 @@ const T: Record<string, Row[]> = {
     ['ratiometric', 'Ratiometric to the supply', '', 0, 'b'], ['vcc_ref', 'Supply the sensitivity is given at', 'V', 5], ['rout', 'Output resistance', 'Ω', 100], ['icc', 'Supply current', 'A', 60e-6], ['tau', 'Response time', 's', 0],
   ],
   bridge_sensor: [['x', 'Load (fraction of full scale)', '', 0, 'M', { min: -1, max: 1 }], ['sens', 'Full-scale output (mV/V)', '', 2], ['r_bridge', 'Bridge resistance', 'Ω', 350], ['zero', 'Zero offset (mV/V)', '', 0]],
-  gas: [['ppm', 'Gas concentration (ppm)', '', 100, 'M', { min: 10, max: 10000 }], ['r_h', 'Heater resistance', 'Ω', 33], ['r0', 'Sensor resistance at ppm0', 'Ω', 10e3], ['ppm0', 'Reference concentration (ppm)', '', 1000], ['k', 'Log slope', '', 0.4], ['tau_heat', 'Heater warm-up time', 's', 30]],
+  gas: [['ppm', 'Gas concentration (ppm)', '', 100, 'M', { min: 10, max: 10000 }], ['r_h', 'Heater resistance', 'Ω', 33], ['r0', 'Sensor resistance at ppm0', 'Ω', 'auto', '', auto('Default from the variant’s datasheet curve: MQ-2 10 kΩ, MQ-135 76.6 kΩ, MQ-7 10 kΩ.')], ['ppm0', 'Reference concentration (ppm)', '', 'auto', '', auto('Default from the variant: MQ-2 574 (LPG), MQ-135 117 (CO2), MQ-7 99 (CO).')], ['k', 'Log slope', '', 'auto', '', auto('Default from the variant: MQ-2 0.45, MQ-135 0.361, MQ-7 0.659 (Rs = r0 · (ppm / ppm0)^−k).')], ['tau_heat', 'Heater warm-up time', 's', 30]],
   mic: [
     ['spl', 'Sound level, test tone (dB SPL)', '', 94, 'M', { min: 30, max: 130 }], ['tone_f', 'Tone frequency', 'Hz', 1e3], ['sens', 'Sensitivity (dBV/Pa)', '', -42], ['sens_dbfs', 'Sensitivity, PDM (dBFS)', '', -26],
     ['i_d', 'Drain current (electret)', 'A', 0.5e-3], ['vbias', 'Output bias (MEMS analog)', 'V', 0.9],

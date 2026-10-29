@@ -766,10 +766,23 @@ pub struct Gas {
     p_ref: f64,
 }
 
+/// Datasheet sensitivity curve per variant as Rs = r0 (ppm / ppm0)^-k: (r0, ppm0, k). Fits of the log-log curves
+/// of the MQ datasheets (Rs / R0 = (ppm / a)^(1 / b), the widely used MQUnifiedsensor fits): MQ-2 LPG
+/// (a 574.25, b -2.222, R0 ~ 10 k), MQ-135 CO2 (a 116.6, b -2.769, R0 ~ 76.6 k), MQ-7 CO (a 99.04, b -1.518,
+/// R0 ~ 10 k). A part's own r0 / ppm0 / k win.
+pub fn gas_curve(variant: Option<&str>) -> (f64, f64, f64) {
+    match variant {
+        Some("mq135") => (76.6e3, 116.6, 1.0 / 2.769),
+        Some("mq7") => (10e3, 99.04, 1.0 / 1.518),
+        _ => (10e3, 574.25, 1.0 / 2.222),
+    }
+}
+
 impl Gas {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let rh = p.num("r_h", 33.0);
-        let rs = p.num("r0", 10e3) * (p.num("ppm", 100.0) / p.num("ppm0", 1000.0)).powf(-p.num("k", 0.4));
+        let (r0, ppm0, k) = gas_curve(p.variant.as_deref());
+        let rs = p.num("r0", r0) * (p.num("ppm", 100.0) / p.num("ppm0", ppm0)).powf(-p.num("k", k));
         Ok(Box::new(Gas { nets: p.nets.clone(), gh: G2::default(), gs: G2::default(), rh, rs_clean: rs, tau: p.num("tau_heat", 30.0), warm: 0.0, p_ref: 25.0 / rh }))
     }
     fn rs(&self) -> f64 {
