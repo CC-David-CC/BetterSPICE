@@ -64,7 +64,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 /// from `analog::specs` / `modules::specs`).
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "mcu" => vec![ge0("idd"), gt0("vdd"), gt0("fs"), gt0("rout"), gt0("tr"), gt0("vbor"), gt0("r_pull")],
+        "mcu" => vec![ge0("idd"), gt0("vdd"), gt0("fs"), gt0("rout"), gt0("tr"), gt0("vbor"), gt0("r_pull"), gt0("tick"), gt0("rdac"), gt0("imax")],
         "display" => vec![ge0("idd"), gt0("vf_bl"), range("addr", 0.0, 127.0), gt0("t_refresh"), ge0("r_pull")],
         "irrx" => vec![gt0("f0"), gt0("i_th"), gt0("n_min"), gt0("t_gap"), ge0("code"), range("carrier", 0.0, 1.0)],
         "rfamp" => vec![any("gain_db"), gt0("f3db"), any("p1db"), ge0("nf_db"), ge0("icc"), gt0("z_in"), gt0("z_out"), gt0("vcc_min")],
@@ -89,6 +89,13 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
 /// Pin names of a part of one of these types (mcu generic: `pinout`, the 6-pin default or numbers).
 pub fn names_of(p: &Part) -> Vec<String> {
     if any_count(&p.kind, p.variant.as_deref()) {
+        // a program in the MCU language declares the pins (VDD, GND, then in declaration order)
+        if let Some(code) = p.str("code").filter(|c| p.kind == "mcu" && !c.trim().is_empty() && !super::mcu_lang::is_rhai(c)) {
+            let v = super::mcu_lang::pin_names(code);
+            if v.len() == p.pins.len() {
+                return v;
+            }
+        }
         if let Some(po) = p.str("pinout") {
             let v: Vec<String> = po.split_whitespace().map(|t| t.rsplit_once(':').map_or(t, |x| x.0).to_string()).collect();
             if v.len() == p.pins.len() {

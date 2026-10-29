@@ -28,6 +28,8 @@ pub mod iface;
 pub mod leds;
 pub mod ic;
 pub mod mcu;
+pub mod mcu_lang;
+pub mod mcu_run;
 pub mod mech;
 pub mod models_b;
 pub mod models_b_display;

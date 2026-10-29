@@ -1,0 +1,339 @@
+//! The MCU language on the `mcu` part (docs/MCU_PERIPHERALS.md): interpreter timing, pins
+//! with real electrical behaviour, and every peripheral talking to real models.
+mod common;
+use bs_engine::analysis;
+use bs_engine::*;
+use common::*;
+
+fn leak(s: String) -> &'static str {
+    Box::leak(s.into_boxed_str())
+}
+
+/// mcu parameters with a program.
+fn prog(code: &str) -> &'static str {
+    leak(serde_json::json!({ "code": code }).to_string())
+}
+
+fn live(parts: &[(&str, &str, &[&str], &str)], variants: &[(&str, &str)], dt: f64) -> Live {
+    let mut l = Live::new(&net_var(parts, variants)).unwrap_or_else(|d| panic!("{d:#?}"));
+    l.set_dt(dt);
+    l
+}
+
+fn node(l: &Live, n: &str) -> f64 {
+    let f = l.frame();
+    f.node_v[f.net_names.iter().position(|x| x == n).unwrap_or_else(|| panic!("no net {n}"))]
+}
+
+fn ro(l: &Live, part: &str, name: &str) -> f64 {
+    let k = l.circuit().part_index(part).unwrap();
+    let f = l.frame();
+    let j = f.extra_names[k].iter().position(|x| x == name).unwrap_or_else(|| panic!("{part} has no readout {name}: {:?}", f.extra_names[k]));
+    f.extra[k][j]
+}
+
+fn logs(l: &mut Live, part: &str) -> Vec<String> {
+    l.take_logs().into_iter().filter(|x| x.1 == part).map(|x| x.2).collect()
+}
+
+/// Run and collect every diag (advance in slices so nothing is missed).
+fn run(l: &mut Live, t: f64) -> Vec<Diag> {
+    let mut d = Vec::new();
+    let n = 20;
+    for _ in 0..n {
+        d.extend(l.advance(t / n as f64, 1e9).diags);
+    }
+    d
+}
+
+/// Times where a waveform crosses `th` upwards.
+fn rises(w: &Waves, name: &str, th: f64) -> Vec<f64> {
+    let s = &w.get(name).unwrap_or_else(|| panic!("no {name}")).values;
+    (1..s.len()).filter(|&k| s[k - 1] < th && s[k] >= th).map(|k| w.t[k]).collect()
+}
+
+// ------------------------------------------------------------- language and timing
+
+#[test]
+fn blink_toggles_on_exact_wait_times() {
+    let code = "pin LED out\nloop\n  LED toggle\n  wait 5ms\nend\n";
+    let c = net(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "led"], prog(code)), ("R1", "res", &["led", "0"], r#"{"r":1000}"#)]);
+    let w = analysis::tran(&c, 26e-3, 1e-4).unwrap();
+    let r = rises(&w, "V(led)", 1.6);
+    assert_eq!(r.len(), 3, "{r:?}");
+    for (k, t) in r.iter().enumerate() {
+        assert!((t - 10e-3 * k as f64).abs() < 2e-6, "rise {k} at {t}");
+    }
+    // high level: 3.3 V behind rout 25 ohm into 1 k
+    let v = wave_at(&w, "V(led)", 2.5e-3);
+    assert!(close(v, 3.3 * 1000.0 / 1025.0, 1e-3), "{v}");
+    assert!(wave_at(&w, "V(led)", 7.5e-3) < 0.01);
+}
+
+#[test]
+fn every_when_variables_and_print() {
+    let code = "pin BTN in pullup\nn = 0\npresses = 0\nevery 1ms\n  n = n + 1\nend\nwhen BTN falls\n  presses = presses + 1\n  print \"press\" presses \"at tick\" n\nend\nloop\n  wait 10ms\n  print \"ticks\" n\nend\n";
+    // BTN pulled low through 1 k at 3.5 ms and 7.5 ms
+    let pts = r#"{"points":[[0,5],[3.5e-3,5],[3.50001e-3,0],[4e-3,0],[4.00001e-3,5],[7.5e-3,5],[7.50001e-3,0],[8e-3,0],[8.00001e-3,5]]}"#;
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("VB", "vpwl", &["b0", "0"], pts), ("RB", "res", &["b0", "btn"], r#"{"r":100}"#), ("U1", "mcu", &["v", "0", "btn"], prog(code))], &[], 1e-5);
+    let d = run(&mut l, 10.5e-3);
+    assert!(d.is_empty(), "{d:?}");
+    let lg = logs(&mut l, "U1");
+    assert_eq!(lg, ["press 1 at tick 3", "press 2 at tick 7", "ticks 10"], "{lg:?}");
+}
+
+#[test]
+fn loop_without_wait_lasts_one_tick_and_while_does_not_hang() {
+    let code = "pin A in pullup\nn = 0\nloop\n  n = n + 1\n  while A is low\n  end\n  if n == 5\n    print \"five at\" time\n  end\nend\n";
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "a"], prog(code))], &[], 1e-4);
+    let d = run(&mut l, 6e-3);
+    assert!(d.is_empty(), "{d:?}");
+    let lg = logs(&mut l, "U1");
+    assert_eq!(lg.len(), 1, "{lg:?}");
+    assert!(lg[0].starts_with("five at 0.004"), "{lg:?}");
+}
+
+#[test]
+fn compile_errors_name_the_line() {
+    let code = "pin FAN pwm 25kHz\nloop\n  FAN on\n  wait 1ms\nend\n";
+    let c = net(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "fan"], prog(code))]);
+    let e = match Live::new(&c) {
+        Err(e) => e,
+        Ok(_) => panic!("compiled"),
+    };
+    let d = e.iter().find(|d| d.code == "E_SCRIPT").unwrap_or_else(|| panic!("{e:?}"));
+    assert!(d.message.contains("U1 line 3 col 3") && d.message.contains("FAN = 0.5"), "{}", d.message);
+}
+
+// ------------------------------------------------------------- pins
+
+#[test]
+fn floating_input_warns_and_pullup_fixes_it() {
+    let code = |pull: &str| format!("pin BTN in {pull}\npin LED out\nloop\n  LED = BTN\n  wait 1ms\nend\n");
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "btn", "led"], prog(&code("")))], &[], 1e-4);
+    let d = run(&mut l, 5e-3);
+    assert!(d.iter().any(|d| d.code == "W_MCU_PIN" && d.message.contains("BTN floats")), "{d:?}");
+    assert!((node(&l, "btn") - 1.65).abs() < 0.05, "{}", node(&l, "btn"));
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "btn", "led"], prog(&code("pullup")))], &[], 1e-4);
+    let d = run(&mut l, 5e-3);
+    assert!(d.is_empty(), "{d:?}");
+    assert!(node(&l, "btn") > 3.29 && node(&l, "led") > 3.2);
+}
+
+#[test]
+fn shorted_output_warns() {
+    let code = "pin LED out high\nloop\n  wait 1ms\nend\n";
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "led"], prog(code)), ("D1", "led", &["led", "0"], "{}")], &[], 1e-4);
+    let d = run(&mut l, 3e-3);
+    assert!(d.iter().any(|d| d.code == "W_MCU_PIN" && d.message.contains("LED sources")), "{d:?}");
+}
+
+#[test]
+fn adc_to_pwm_and_dac() {
+    let code = "pin POT analog bits 10\npin FAN pwm 20kHz\npin OUT dac\nloop\n  FAN = POT / 3.3V\n  OUT = POT / 2\n  print POT.counts\n  wait 1ms\nend\n";
+    let c = net(&[
+        ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+        ("VP", "vdc", &["pot", "0"], r#"{"v":0.825}"#),
+        ("U1", "mcu", &["v", "0", "pot", "fan", "out"], prog(code)),
+        ("RF", "res", &["fan", "0"], r#"{"r":10000}"#),
+        ("RO", "res", &["out", "0"], r#"{"r":1e6}"#),
+    ]);
+    let w = analysis::tran(&c, 5e-3, 2e-6).unwrap();
+    // duty 0.25 at 20 kHz from the second period after the first write
+    let fan = &w.get("V(fan)").unwrap().values;
+    let (t0, t1) = (3e-3, 4e-3);
+    let mut hi = 0.0;
+    for k in 1..w.t.len() {
+        if w.t[k] > t0 && w.t[k] <= t1 && fan[k - 1] > 1.6 {
+            hi += w.t[k] - w.t[k - 1];
+        }
+    }
+    assert!((hi / (t1 - t0) - 0.25).abs() < 0.01, "duty {}", hi / (t1 - t0));
+    let r = rises(&w, "V(fan)", 1.6);
+    let per = r[r.len() - 1] - r[r.len() - 2];
+    assert!((per - 50e-6).abs() < 1e-8, "{per}");
+    // DAC: 0.4125 V (12 bits of 3.3 V) into 1 Mohm behind 100 ohm
+    let vo = wave_at(&w, "V(out)", 4.5e-3);
+    assert!((vo - 0.4125).abs() < 1e-3, "{vo}");
+    let mut l = Live::new(&c).unwrap();
+    l.set_dt(1e-5);
+    l.advance(1.5e-3, 1e9);
+    let lg = logs(&mut l, "U1");
+    assert_eq!(lg[0], "256", "{lg:?}");
+}
+
+// ------------------------------------------------------------- UART
+
+#[test]
+fn two_mcus_talk_over_uart() {
+    let a = "bus U uart TX RX 115200\nwait 1ms\nsend U \"hi\" 65\n";
+    let b = "bus U uart TX RX 115200\nwhen U gets\n  print \"got\" U.byte\nend\n";
+    let parts: Vec<(&str, &str, &[&str], &str)> = vec![
+        ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+        ("UA", "mcu", &["v", "0", "ab", "ba"], prog(a)),
+        ("UB", "mcu", &["v", "0", "ba", "ab"], prog(b)),
+    ];
+    let mut l = live(&parts, &[], 1e-6);
+    let d = run(&mut l, 1.5e-3);
+    assert!(d.is_empty(), "{d:?}");
+    assert_eq!(logs(&mut l, "UB"), ["got 104", "got 105", "got 65"]);
+    // bit timing on the wire: start bit low for 1/115200 s from 1 ms
+    let w = analysis::tran(&net(&parts), 1.2e-3, 1e-6).unwrap();
+    let tb = 1.0 / 115200.0;
+    assert!(wave_at(&w, "V(ab)", 1e-3 - 1e-6) > 3.2);
+    assert!(wave_at(&w, "V(ab)", 1e-3 + 0.5 * tb) < 0.1);
+    // 'h' = 0x68 = 0b01101000, LSB first: bits 0..2 low, bit 3 high
+    assert!(wave_at(&w, "V(ab)", 1e-3 + 4.5 * tb) > 3.2);
+}
+
+#[test]
+fn uart_baud_mismatch_is_a_framing_error() {
+    let a = "bus U uart TX RX 9600\nwait 1ms\nsend U 0\n";
+    let b = "bus U uart TX RX 19200\nwhen U gets\n  print U.byte\nend\n";
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("UA", "mcu", &["v", "0", "ab", "ba"], prog(a)), ("UB", "mcu", &["v", "0", "ba", "ab"], prog(b))], &[], 1e-6);
+    let d = run(&mut l, 3e-3);
+    assert!(d.iter().any(|d| d.code == "W_MCU_BUS" && d.message.contains("framing error")), "{d:?}");
+}
+
+// ------------------------------------------------------------- I2C
+
+fn digipot_i2c(pullups: bool, addr: u8) -> (Live, Vec<Diag>) {
+    let code = format!("bus POT i2c SDA SCL 100kHz\nwait 100us\nsend POT 0x{addr:02X} 32\nprint \"ack\" POT.ack\n");
+    let mut parts: Vec<(&str, &str, &[&str], &str)> = vec![
+        ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+        ("U1", "mcu", &["v", "0", "sda", "scl"], prog(&code)),
+        ("U2", "digipot", &["v", "0", "scl", "sda", "w", "0"], "{}"),
+        ("I1", "idc", &["w", "0"], r#"{"i":1e-4}"#),
+    ];
+    if pullups {
+        parts.push(("RP1", "res", &["sda", "v"], r#"{"r":4700}"#));
+        parts.push(("RP2", "res", &["scl", "v"], r#"{"r":4700}"#));
+    }
+    let mut l = live(&parts, &[("U2", "i2c")], 1e-6);
+    let d = run(&mut l, 0.5e-3);
+    (l, d)
+}
+
+#[test]
+fn i2c_writes_the_digipot_with_pullups() {
+    let (mut l, d) = digipot_i2c(true, 0x2F);
+    assert!(d.is_empty(), "{d:?}");
+    assert_eq!(ro(&l, "U2", "code"), 32.0);
+    assert_eq!(logs(&mut l, "U1"), ["ack 1"]);
+}
+
+#[test]
+fn i2c_without_pullups_fails_and_says_why() {
+    let (mut l, d) = digipot_i2c(false, 0x2F);
+    assert!(d.iter().any(|d| d.code == "W_MCU_BUS" && d.message.contains("no pull-up")), "{d:?}");
+    assert_ne!(ro(&l, "U2", "code"), 32.0);
+    assert_eq!(logs(&mut l, "U1"), ["ack 0"]);
+}
+
+#[test]
+fn i2c_wrong_address_is_a_nack() {
+    let (mut l, d) = digipot_i2c(true, 0x2C);
+    assert!(d.iter().any(|d| d.code == "W_MCU_BUS" && d.message.contains("NACK")), "{d:?}");
+    assert_eq!(logs(&mut l, "U1"), ["ack 0"]);
+}
+
+#[test]
+fn i2c_oled_shows_font_text() {
+    let code = "bus OLED i2c SDA SCL 400kHz\nsend OLED 0x3C 0x00 0x8D 0x14 0x20 0x00 0xAF\nsend OLED 0x3C 0x40 font \"HI\"\nprint OLED.ack\n";
+    let mut l = live(
+        &[
+            ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+            ("U1", "mcu", &["v", "0", "sda", "scl"], prog(code)),
+            ("U2", "display", &["0", "v", "scl", "sda"], "{}"),
+            ("RP1", "res", &["sda", "v"], r#"{"r":2200}"#),
+            ("RP2", "res", &["scl", "v"], r#"{"r":2200}"#),
+        ],
+        &[("U2", "oled_i2c")],
+        1e-6,
+    );
+    let d = run(&mut l, 1e-3);
+    assert!(d.is_empty(), "{d:?}");
+    assert_eq!(logs(&mut l, "U1"), ["1"]);
+    assert_eq!(ro(&l, "U2", "on"), 1.0);
+    assert_eq!(ro(&l, "U2", "bytes"), 12.0);
+    // H: 7+1+1+1+7 lit pixels, I: 2+7+2 -> 28 of 8192
+    assert!(close(ro(&l, "U2", "lit"), 28.0 / 8192.0, 1e-9), "{}", ro(&l, "U2", "lit"));
+}
+
+// ------------------------------------------------------------- SPI
+
+#[test]
+fn spi_writes_the_digipot_and_cs_floats_in_reset() {
+    let code = "bus D spi SCK MOSI MISO CS 1MHz\nwait 50us\nsend D 0x00 100\n";
+    let parts = |pull: bool| {
+        let mut v: Vec<(&str, &str, &[&str], &str)> = vec![
+            ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+            ("U1", "mcu", &["v", "0", "sck", "mosi", "miso", "cs"], prog(code)),
+            ("U2", "digipot", &["cs", "sck", "mosi", "0", "v", "w", "0", "v"], "{}"),
+        ];
+        if pull {
+            v.push(("RCS", "res", &["cs", "v"], r#"{"r":10000}"#));
+        }
+        v
+    };
+    let mut l = live(&parts(false), &[("U2", "spi")], 1e-6);
+    let d0 = l.advance(0.0, 1e9).diags;
+    let d = run(&mut l, 0.2e-3);
+    let all: Vec<&Diag> = d0.iter().chain(d.iter()).collect();
+    assert!(all.iter().any(|d| d.code == "W_MCU_BUS" && d.message.contains("chip select CS floats")), "{all:?}");
+    assert_eq!(ro(&l, "U2", "code"), 100.0);
+    let mut l = live(&parts(true), &[("U2", "spi")], 1e-6);
+    let d0 = l.advance(0.0, 1e9).diags;
+    let d = run(&mut l, 0.2e-3);
+    assert!(d0.is_empty() && d.is_empty(), "{d0:?} {d:?}");
+    assert_eq!(ro(&l, "U2", "code"), 100.0);
+}
+
+// ------------------------------------------------------------- CAN
+
+#[test]
+fn can_frame_between_two_mcus() {
+    let a = "bus CAN can TX RX 500k\nwait 100us\nsend CAN 0x123 1 2 0xAB\nprint \"ack\" CAN.ack\n";
+    let b = "bus CAN can TX RX 500k\nwhen CAN gets\n  print \"id\" CAN.id \"len\" CAN.len CAN.byte(0) CAN.byte(1) CAN.byte(2)\nend\n";
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("UA", "mcu", &["v", "0", "ab", "ba"], prog(a)), ("UB", "mcu", &["v", "0", "ba", "ab"], prog(b))], &[], 1e-6);
+    let d = run(&mut l, 0.5e-3);
+    assert!(d.is_empty(), "{d:?}");
+    let lg = l.take_logs();
+    let of = |p: &str| lg.iter().filter(|x| x.1 == p).map(|x| x.2.clone()).collect::<Vec<_>>();
+    assert_eq!(of("UB"), ["id 291 len 3 1 2 171"]);
+    assert_eq!(of("UA"), ["ack 1"]);
+}
+
+#[test]
+fn can_through_transceivers() {
+    let a = "bus CAN can TX RX 250k\nwait 100us\nsend CAN 0x7F0 42\nprint \"ack\" CAN.ack\n";
+    let b = "bus CAN can TX RX 250k\nwhen CAN gets\n  print CAN.id CAN.byte\nend\n";
+    let mut l = live(
+        &[
+            ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+            ("UA", "mcu", &["v", "0", "txa", "rxa"], prog(a)),
+            ("UB", "mcu", &["v", "0", "txb", "rxb"], prog(b)),
+            ("XA", "can", &["txa", "0", "v", "rxa", "", "canl", "canh", "0"], "{}"),
+            ("XB", "can", &["txb", "0", "v", "rxb", "", "canl", "canh", "0"], "{}"),
+            ("RT1", "res", &["canh", "canl"], r#"{"r":120}"#),
+            ("RT2", "res", &["canh", "canl"], r#"{"r":120}"#),
+        ],
+        &[("XA", "3v3"), ("XB", "3v3")],
+        1e-6,
+    );
+    let d = run(&mut l, 1e-3);
+    assert!(d.iter().all(|d| d.code != "W_MCU_BUS"), "{d:?}");
+    let lg = l.take_logs();
+    let of = |p: &str| lg.iter().filter(|x| x.1 == p).map(|x| x.2.clone()).collect::<Vec<_>>();
+    assert_eq!(of("UB"), ["2032 42"]);
+    assert_eq!(of("UA"), ["ack 1"]);
+}
+
+#[test]
+fn old_rhai_program_on_mcu_still_uses_ctrl() {
+    let code = "fn step(s, t, ain) { dout(0, t > 1e-3); }";
+    let p = serde_json::json!({ "code": code, "pinout": "VDD:l GND:l PA0:r", "pinmap": { "PA0": "out0" } }).to_string();
+    let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", &["v", "0", "o"], leak(p)), ("R1", "res", &["o", "0"], r#"{"r":10000}"#)], &[("U1", "generic")], 1e-5);
+    run(&mut l, 2e-3);
+    assert!(node(&l, "o") > 3.2);
+}

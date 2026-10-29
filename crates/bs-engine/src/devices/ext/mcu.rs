@@ -5,6 +5,8 @@
 //! GPIO block (supply pins draw idd, ESD clamps and a 1 GOhm leak on every
 //! IO, modes from `gpio`: inputs, pull-ups, outputs, PWM; brown-out and
 //! reset). Without `code` / `pinmap` the part is that GPIO block alone.
+//! Code in the MCU language (mcu_lang.rs: `pin LED out`, `loop` ... `end`)
+//! runs on `mcu_run::McuRun` instead; its declarations name the pins.
 
 use super::models_b;
 use crate::circuit::Part;
@@ -58,6 +60,12 @@ fn parse_pinmap(p: &Part) -> Result<Vec<(String, char, usize)>, Diag> {
 
 impl Mcu {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        // a program in the MCU language (no `fn name(...)`): its declarations are the pins
+        if let Some(code) = p.str("code") {
+            if !code.trim().is_empty() && !super::mcu_lang::is_rhai(code) {
+                return super::mcu_run::McuRun::build(p, models_b::names_of(p));
+            }
+        }
         let pm = parse_pinmap(p)?;
         if pm.is_empty() || !p.has("code") {
             return models_b::Gpio::build(p);
