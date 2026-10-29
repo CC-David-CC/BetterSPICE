@@ -42,6 +42,8 @@ export const REG_KINDS: VariantInfo[] = [
   { id: 'ldo', name: 'LDO' }, { id: 'buck', name: 'Buck module' }, { id: 'boost', name: 'Boost module' }, { id: 'buckboost', name: 'Buck-boost' },
   { id: 'chargepump', name: 'Charge pump' }, { id: 'iso', name: 'Isolated DC/DC' }, { id: 'ref', name: 'Reference' },
 ];
+/** a Darlington pair as one transistor: beta of the product, about 1.2 V base-emitter (emission coefficient 2) */
+const DARLINGTON = { bf: 1000, is: 1e-12, nf: 2, vaf: 100 };
 const BJT_VARIANTS: VariantInfo[] = [{ id: 'default', name: 'Standard' }, { id: 'darlington', name: 'Darlington' }, { id: 'prebias', name: 'Pre-biased (digital)' }];
 /** variant list with display names */
 const vn = (ids: string, names: Record<string, string>): VariantInfo[] => ids.split(' ').map(id => ({ id, name: names[id] || id }));
@@ -103,8 +105,8 @@ const BASE: Record<string, Base> = {
       varactor: { is: 1e-14, n: 1, bv: 30, cj0: 30e-12 },
     } },
   led: { name: 'LED', prefix: 'LED', family: 'semi', params: { color: 'red' }, variants: [{ id: 'standard', name: 'LED' }, { id: 'laser', name: 'Laser diode' }] },
-  npn: { name: 'NPN transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS },
-  pnp: { name: 'PNP transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS },
+  npn: { name: 'NPN transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS, variantParams: { darlington: DARLINGTON } },
+  pnp: { name: 'PNP transistor', prefix: 'Q', family: 'semi', params: { bf: 100 }, variants: BJT_VARIANTS, variantParams: { darlington: DARLINGTON } },
   // a power MOSFET conducts like one (about 10 mΩ at 10 V, bs-parts basic_defaults); a depletion part's threshold has its sign
   nmos: { name: 'N-channel MOSFET', prefix: 'M', family: 'semi', params: { vto: 2, kp: 0.1 }, variants: MOS_VARIANTS,
     variantParams: { dep: { vto: -2, kp: 0.05 }, ...Object.fromEntries(['power', 'gan', 'sic'].map(v => [v, { vto: 1.5, kp: 11.4, cgs: 1.5e-9, cgd: 1.5e-10 }])) } },
