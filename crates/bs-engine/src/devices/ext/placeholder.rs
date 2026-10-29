@@ -14,9 +14,9 @@ use crate::diag::Diag;
 
 /// Types handled here (a type is removed when it gets a real model).
 pub const PLACEHOLDER_TYPES: &[&str] = &[
-    "mcu", "display", "darr", "boostic", "charger", "batprot", "timer556", "digipot", "asensor", "bridge_sensor", "mic", "touch", "pir", "ultrasonic",
-    "irrx", "inamp", "mult", "ota", "audioamp", "isense_hall", "hbridge2", "stepdrv", "psu_module", "offline", "antenna", "saw", "balun", "rfamp",
-    "attenuator", "pot_dual", "xfmr_multi", "peltier", "gas",
+    "mcu", "display", "asensor", "bridge_sensor", "mic", "touch", "pir", "ultrasonic",
+    "irrx", "antenna", "saw", "balun", "rfamp",
+    "gas",
 ];
 
 pub fn owns(kind: &str) -> bool {

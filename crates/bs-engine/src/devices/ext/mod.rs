@@ -29,6 +29,7 @@ pub mod leds;
 pub mod ic;
 pub mod mcu;
 pub mod mech;
+pub mod models_a;
 pub mod modules;
 pub mod motors;
 pub mod opto;
@@ -100,12 +101,12 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
 
 /// Pin names of an ext type in DEVICES_EXT.md order.
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
-    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant)).or_else(|| motors::pin_names(kind, variant)).or_else(|| mech::pin_names(kind, variant)).or_else(|| audio::pin_names(kind, variant)).or_else(|| sensors::pin_names(kind, variant)).or_else(|| digital::pin_names(kind, variant)).or_else(|| iface::pin_names(kind, variant)).or_else(|| board::pin_names(kind, variant)).or_else(|| power::pin_names(kind, variant)).or_else(|| prot::pin_names(kind, variant)).or_else(|| ic::pin_names(kind, variant)).or_else(|| leds::pin_names(kind, variant)).or_else(|| ctrl::pin_names(kind, variant)).or_else(|| placeholder::pin_names(kind, variant)).or_else(|| tline::pin_names(kind, variant))
+    relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant)).or_else(|| motors::pin_names(kind, variant)).or_else(|| mech::pin_names(kind, variant)).or_else(|| audio::pin_names(kind, variant)).or_else(|| sensors::pin_names(kind, variant)).or_else(|| digital::pin_names(kind, variant)).or_else(|| iface::pin_names(kind, variant)).or_else(|| board::pin_names(kind, variant)).or_else(|| power::pin_names(kind, variant)).or_else(|| prot::pin_names(kind, variant)).or_else(|| ic::pin_names(kind, variant)).or_else(|| leds::pin_names(kind, variant)).or_else(|| ctrl::pin_names(kind, variant)).or_else(|| models_a::pin_names(kind, variant)).or_else(|| placeholder::pin_names(kind, variant)).or_else(|| tline::pin_names(kind, variant))
 }
 
 /// Allowed pin counts of an ext type.
 pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
-    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant)).or_else(|| motors::pin_counts(kind, variant)).or_else(|| mech::pin_counts(kind, variant)).or_else(|| audio::pin_counts(kind, variant)).or_else(|| sensors::pin_counts(kind, variant)).or_else(|| digital::pin_counts(kind, variant)).or_else(|| iface::pin_counts(kind, variant)).or_else(|| board::pin_counts(kind, variant)).or_else(|| power::pin_counts(kind, variant)).or_else(|| prot::pin_counts(kind, variant)).or_else(|| ic::pin_counts(kind, variant)).or_else(|| leds::pin_counts(kind, variant)).or_else(|| ctrl::pin_counts(kind, variant)).or_else(|| placeholder::pin_counts(kind, variant)).or_else(|| tline::pin_counts(kind, variant))
+    relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant)).or_else(|| motors::pin_counts(kind, variant)).or_else(|| mech::pin_counts(kind, variant)).or_else(|| audio::pin_counts(kind, variant)).or_else(|| sensors::pin_counts(kind, variant)).or_else(|| digital::pin_counts(kind, variant)).or_else(|| iface::pin_counts(kind, variant)).or_else(|| board::pin_counts(kind, variant)).or_else(|| power::pin_counts(kind, variant)).or_else(|| prot::pin_counts(kind, variant)).or_else(|| ic::pin_counts(kind, variant)).or_else(|| leds::pin_counts(kind, variant)).or_else(|| ctrl::pin_counts(kind, variant)).or_else(|| models_a::pin_counts(kind, variant)).or_else(|| placeholder::pin_counts(kind, variant)).or_else(|| tline::pin_counts(kind, variant))
 }
 
 /// Parameter ranges of an ext type.
@@ -135,6 +136,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         _ if board::owns(p) => board::check_part(p, out),
         _ if prot::owns(p) => prot::check_part(p, out),
         k if ctrl::owns(k) => ctrl::check_part(p, out),
+        k if models_a::owns(k) => models_a::check_part(p, out),
         k if placeholder::owns(k) => placeholder::check_part(p, out),
         k if tline::owns(k) => tline::check_part(p, out),
         _ => {}
