@@ -19,7 +19,7 @@ export const importing = signal<string | null>(null);
 register('file.importReport', 'Import report…', undefined, () => {
   const r = reports.get(C.activeDoc.peek());
   if (r) { importReport.value = r; openDialog('import'); }
-}, 'File/Import report', { group: 2, enabled: () => reports.has(C.activeDoc.peek()), disabledHint: 'This circuit was not imported in this session.' });
+}, 'File/Import report', { group: 2, after: 'file.import', enabled: () => reports.has(C.activeDoc.peek()), disabledHint: 'This circuit was not imported in this session.' });
 export function importAvailable() { return Object.keys(mod).length > 0; }
 
 /** Device types that drive a circuit (a board with none runs live at 0 V everywhere). */

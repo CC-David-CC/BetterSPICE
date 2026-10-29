@@ -14,6 +14,9 @@ export interface Command {
   menuPath?: string;
   /** Menu group number; separators are drawn between groups. */
   group?: number;
+  /** in its menu, right after this command (same group): a command registered from another module (File > Import
+   *  report… loads before the core commands, so registry order put it above Import) */
+  after?: string;
   enabled?: () => boolean;
   /** said (toast) when the command runs while disabled, e.g. its hotkey with nothing selected */
   disabledHint?: string;
@@ -57,9 +60,17 @@ export function runCommand(id: string): boolean {
 }
 
 export function menuCommands(menu: string): Command[] {
-  return allCommands()
+  const list = allCommands()
     .filter(c => c.menuPath && c.menuPath.split('/')[0] === menu)
     .sort((a, b) => (a.group ?? 0) - (b.group ?? 0));
+  // commands that follow another one move right behind it (when it is in this menu and group)
+  for (const c of list.filter(c => c.after)) {
+    const at = list.findIndex(x => x.id === c.after);
+    if (at < 0 || (list[at].group ?? 0) !== (c.group ?? 0)) continue;
+    list.splice(list.indexOf(c), 1);
+    list.splice(list.findIndex(x => x.id === c.after) + 1, 0, c);
+  }
+  return list;
 }
 
 // ---------- hotkeys ----------
