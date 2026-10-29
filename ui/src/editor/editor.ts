@@ -895,13 +895,15 @@ export class Editor {
     // every tag carries its probe's value, always visible (not only on hover): a fixed-width box beside the name, so
     // the tag keeps its place while the number changes
     const rf = S.readoutFrame.peek();
+    // the value shows only on probes set to (a meter probe, or Show value on the schematic in the inspector)
     const valW = Math.ceil(ctx.measureText('-000.0 mV').width) + 10;
     doc.probes.forEach((p, j) => {
       const col = T.tr[j % T.tr.length];
       const unit = p.kind === 'i' ? 'A' : 'V';
-      const pv = rf ? S.probeValue(p, rf, doc) : NaN;
+      const showV = p.value === true;
+      const pv = showV && rf ? S.probeValue(p, rf, doc) : NaN;
       const valText = isFinite(pv) ? eng(S.floored(pv, unit), unit) : '–';
-      const vw = Math.max(valW, Math.ceil(ctx.measureText(valText).width) + 10);
+      const vw = showV ? Math.max(valW, Math.ceil(ctx.measureText(valText).width) + 10) : 0;
       const id = 'p:' + p.label;
       const selected = sel.has(id);
       let anchor: Pt | undefined;
@@ -946,13 +948,11 @@ export class Editor {
         if (d > 9) { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(ax + ((nx - ax) / d) * 7, ay + ((ny - ay) / d) * 7); ctx.lineTo(nx, ny); ctx.stroke(); ctx.setLineDash([]); }
       }
       ctx.fillStyle = col; ctx.fillRect(best[0], best[1], lw, th);
-      ctx.fillStyle = T.bg; ctx.fillRect(best[0] + lw, best[1], vw, th);
-      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(best[0] + lw + 0.5, best[1] + 0.5, vw - 1, th - 1);
+      if (showV) { ctx.fillStyle = T.bg; ctx.fillRect(best[0] + lw, best[1], vw, th); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(best[0] + lw + 0.5, best[1] + 0.5, vw - 1, th - 1); }
       if (selected) { ctx.strokeStyle = T.sel; ctx.lineWidth = 1.5 / this.scale; ctx.strokeRect(best[0] - 1, best[1] - 1, tw + 2, th + 2); }
       ctx.fillStyle = T.bg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(p.label, best[0] + 5, best[1] + th / 2 + 0.5);
-      ctx.fillStyle = T.text; ctx.textAlign = 'right';
-      ctx.fillText(valText, best[0] + tw - 5, best[1] + th / 2 + 0.5);
+      if (showV) { ctx.fillStyle = T.text; ctx.textAlign = 'right'; ctx.fillText(valText, best[0] + tw - 5, best[1] + th / 2 + 0.5); }
       ctx.textAlign = 'left';
       this.probeHits.push({ r: best, id, label: p.label, tag: { anchor: [ax, ay] } });
       this.probeHits.push({ r: [ax - 9, ay - 9, ax + 9, ay + 9], id, label: p.label });
@@ -1724,7 +1724,8 @@ export class Editor {
       if (!anc) return placeProbe(pr);
       const dx = wx / G - anc[0], dy = wy / G - anc[1];
       const q4 = (v: number) => Math.round(v * 4) / 4;
-      return placeProbe(Math.hypot(dx, dy) < 0.6 ? pr : { ...pr, tag: [q4(dx), q4(dy - 0.35)] });
+      const m = C.probeMeter.peek() ? { value: true } : {};
+      return placeProbe(Math.hypot(dx, dy) < 0.6 ? { ...pr, ...m } : { ...pr, ...m, tag: [q4(dx), q4(dy - 0.35)] });
     };
     if (isWireId(hit)) {
       const w = parseWireId(hit)!;

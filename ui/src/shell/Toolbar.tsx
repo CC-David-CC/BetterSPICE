@@ -10,6 +10,7 @@ import { running, speed, simTime, dt, sim } from './adapters';
 import { currentSpeed, setCurrentSpeed } from '@/editor/signals';
 import { fitCurrentSpeed } from './currentSpeed';
 import { eng, parseEng } from './format';
+import { probeMeter } from '@/state/circuit';
 import { EngInput } from './EngInput';
 import { haltReason } from './CanvasSlot';
 import { MenuItems } from './MenuBar';
@@ -144,9 +145,9 @@ const GROUPS: Group[] = [
   { id: 'xform', prio: 5, cmds: ['edit.rotate', 'edit.mirror', 'edit.delete'], render: () => <><TB cmd="edit.rotate" icon="rotate" /><TB cmd="edit.mirror" icon="mirror" /><TB cmd="edit.delete" icon="del" /></> },
   { id: 'zoom', prio: 3, cmds: ['view.zoomIn', 'view.zoomOut', 'view.fit'], render: () => <><TB cmd="view.zoomIn" icon="zin" /><TB cmd="view.zoomOut" icon="zout" /><TB cmd="view.fit" icon="fit" /></> },
   // Select, Wire and Probe never fold (prio Infinity): without them the canvas cannot be used from the toolbar
-  { id: 'draw', prio: Infinity, cmds: ['tool.select', 'tool.wire', 'tool.probe'], render: () => <>
+  { id: 'draw', prio: Infinity, cmds: ['tool.select', 'tool.wire', 'tool.probe', 'tool.meter'], render: () => <>
     <TB cmd="tool.select" icon="select" on={activeTool.value === 'select'} /><TB cmd="tool.wire" icon="wire" on={activeTool.value === 'wire'} />
-    <TB cmd="tool.probe" icon="probe" on={activeTool.value === 'probe'} /></> },
+    <TB cmd="tool.probe" icon="probe" on={activeTool.value === 'probe' && !probeMeter.value} /><TB cmd="tool.meter" icon="meter" on={activeTool.value === 'probe' && probeMeter.value} /></> },
   { id: 'draw2', prio: 8, cmds: ['tool.bus', 'tool.gnd', 'tool.power'], render: () => <>
     <TB cmd="tool.bus" icon="bus" on={activeTool.value === 'bus'} /><TB cmd="tool.gnd" icon="gnd" />
     <TB cmd="tool.power" icon="power" on={activeTool.value === 'power'} /></> },

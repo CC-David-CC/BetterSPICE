@@ -217,7 +217,8 @@ function OtherSelection({ ids }: { ids: string[] }) {
   const w = parseWireId(first);
   if (w) { pt = [w[0], w[1]]; kind = 'Wire'; }
   else if (first.startsWith('l:')) { const m = /@(-?\d+),(-?\d+)$/.exec(first); if (m) pt = [+m[1], +m[2]]; kind = 'Net label'; }
-  else if (first.startsWith('p:')) { const pr = doc.value.probes.find(p => 'p:' + p.label === first); pt = pr?.at; kind = 'Probe'; }
+  const probe = first.startsWith('p:') ? doc.value.probes.find(p => 'p:' + p.label === first) : undefined;
+  if (probe) { pt = probe.at; kind = 'Probe'; }
   const v = pt ? pointV(pt, readoutFrame.value) : NaN;
   return (
     <div class="insp" key={ids.join(' ')}>
@@ -227,6 +228,13 @@ function OtherSelection({ ids }: { ids: string[] }) {
         <div class="stat"><div class="stat-lab">Items</div><div class="stat-fig">{ids.length}</div></div>
         <div class="stat"><div class="stat-lab">Grid point</div><div class="stat-fig">{pt ? `${pt[0]}, ${pt[1]}` : '–'}</div></div>
       </div>
+      {probe && (
+        <label class="insp-check">
+          <input type="checkbox" checked={probe.value === true}
+            onChange={e => applyOps({ op: 'set', id: first, key: 'value', value: (e.currentTarget as HTMLInputElement).checked || undefined } as any, 'user', { summary: `${probe.label}: value ${(e.currentTarget as HTMLInputElement).checked ? 'shown' : 'hidden'} on the schematic` })} />
+          Show value on the schematic
+        </label>
+      )}
       <div class="insp-actions"><button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button></div>
     </div>
   );

@@ -418,6 +418,9 @@ export function startBus() { tool.value = { kind: 'bus' }; }
 export function startBusEntry(dir: 'ne' | 'nw' | 'se' | 'sw' = 'ne') { tool.value = { kind: 'busEntry', dir }; }
 /** Draw graphics: text (click), line / rect / circle (drag). */
 export function startGraphic(g: 'text' | 'line' | 'rect' | 'circle') { tool.value = { kind: 'graphic', g }; }
+/** The probe tool places meter probes: their value is shown on the schematic beside the name (probe.value). */
+export const probeMeter = signal(false);
+
 export function setTool(kind: 'select' | 'wire' | 'probe' | 'label', labelName = 'NET1') {
   tool.value = kind === 'label' ? { kind, name: labelName } : ({ kind } as Tool);
 }

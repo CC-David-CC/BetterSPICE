@@ -25,6 +25,7 @@ const ICONS: Record<string, string> = {
   label: 'M2 7 L13 7 L18 10 L13 13 L2 13 Z',
   gnd: 'M10 2 L10 10 M3 10 L17 10 M6 13.5 L14 13.5 M8.5 17 L11.5 17',
   probe: 'M3 17 L9 11 M8 6 L14 12 M11 3 L17 9 L14 12 L8 6 Z',
+  meter: 'M3 4 H17 V13 H3 Z M6 10 L9 7 L11 9 L14 6 M7 13 L5 17 M13 13 L15 17',
   text: 'M4 4 L16 4 M10 4 L10 17',
   power: 'M10 18 L10 6 M4 6 L16 6 M7 3 L13 3',
   bus: 'M3 16 L3 10 L17 10 L17 4 M3 12 L17 12',

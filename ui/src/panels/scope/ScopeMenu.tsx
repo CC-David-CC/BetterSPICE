@@ -104,6 +104,9 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
         <div class="ctx-h">{t.name}</div>
         <button role="menuitem" onClick={act(() => removeTrace(t.name))}><span />Remove from scope<kbd>Del</kbd></button>
         <button role="menuitemcheckbox" aria-checked={hidden} onClick={act(() => toggleHidden(t.name))}>{ck(hidden)}Hide (keep recording)<span /></button>
+        {(() => { const pr = C.doc.peek().probes.find(p => p.label === t.name); const on = pr?.value === true; return pr && (
+          <button role="menuitemcheckbox" aria-checked={on} onClick={act(() => C.applyOps({ op: 'set', id: C.probeId(pr), key: 'value', value: on ? undefined : true } as any, 'user', { summary: `${t.name}: value ${on ? 'hidden' : 'shown'} on the schematic` }))}>{ck(on)}Show value on the schematic<span /></button>
+        ); })()}
         {renaming === t.name
           ? <input class="input ctx-rename" aria-label={`New name for ${t.name}`} value={t.name} ref={el => el?.focus()}
               onKeyDown={e => { if (e.key === 'Enter') { renameTrace(t.name, (e.currentTarget as HTMLInputElement).value); onClose(); } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
