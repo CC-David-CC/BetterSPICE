@@ -43,7 +43,7 @@ export function SimSetup() {
   const unitOf = (u: string | undefined) => (kind === 'dc' && u === 'V' && srcType.startsWith('i') ? 'A' : u);
   // the FFT can only use data from the first half of the transient
   const tStop = parseEng(analysisParams.value.tran.stop ?? ''), fftFrom = parseEng(p.from ?? '');
-  const fftLate = kind === 'fft' && isFinite(tStop) && fftFrom >= tStop * 0.5;
+  const fftLate = kind === 'fft' && isFinite(tStop) && fftFrom > tStop * 0.5 * (1 + 1e-6); // exactly half (the clamped default) is fine
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
       <div class="dlg setup" role="dialog" aria-label="Simulation setup"

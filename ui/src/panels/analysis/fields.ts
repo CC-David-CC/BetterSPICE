@@ -32,7 +32,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
     { key: 'start', label: 'Start saving at', unit: 's', def: '0', help: 'Results before this time are computed but not kept, useful to skip start-up.' },
     { key: 'maxStep', label: 'Maximum timestep', unit: 's', def: '1u', help: 'The solver never takes a step longer than this. Smaller is more accurate and slower.' },
     { key: 'method', label: 'Integration method', def: 'trap', options: ['trap', 'gear', 'be'], labels: { trap: 'Trapezoidal (accurate)', gear: 'Gear (damps ringing)', be: 'Backward Euler (most robust)' }, help: 'Trapezoidal is accurate; Gear damps ringing in stiff circuits; backward Euler is the most robust.' },
-    { key: 'uic', label: 'Start from initial conditions', def: 'no', options: ['no', 'yes'], labels: { no: 'No: start from the operating point', yes: 'Yes: start from the ic values' }, help: 'Yes skips the DC operating point and starts capacitors and inductors at their ic values.' },
+    { key: 'uic', label: 'Start from initial conditions', def: 'no', options: ['no', 'yes'], labels: { no: 'No (DC operating point)', yes: 'Yes (ic values)' }, help: 'Yes skips the DC operating point and starts capacitors and inductors at their ic values.' },
   ],
   ac: [
     { key: 'source', label: 'Input source', def: 'V1', pick: 'source', help: 'The source that gets the 1 V small-signal stimulus; the plot is relative to it.' },
