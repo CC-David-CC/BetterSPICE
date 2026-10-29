@@ -121,7 +121,7 @@ export function valueText(part: BscPart): string {
     case 'ccvs': return engv(p.rt ?? 1000, 'Ω');
     case 'cccs': return '×' + (p.gain ?? 1);
     case 'switch': return p.closed === 0 || p.closed === false ? 'Open' : 'Closed';
-    case 'fuse': return engv(p.itrip ?? 1, 'A');
+    case 'fuse': return part.variant === 'thermal' ? `${p.t_open ?? 98} °C` : part.variant === 'thermostat' ? `${p.t_open ?? 98} / ${p.t_close ?? 83} °C` : engv(p.itrip ?? 1, 'A');
     case 'diode': {
       // breakdown parts show their voltage; others the catalog name of the variant (never a raw id like "tvs_bi")
       const v = part.variant || '';

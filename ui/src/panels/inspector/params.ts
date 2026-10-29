@@ -99,7 +99,7 @@ export function typeKeys(type: string): Set<string> {
 /** Basic tier: the 2-4 most important fields per type (and variant), shown in the inspector. */
 const BASIC: Record<string, string[]> = {
   res: ['r'], cap: ['c', 'esr'], ind: ['l', 'dcr'], pot: ['r', 'pos'], xfmr: ['ratio', 'lp'], switch: ['closed', 'ron'], vswitch: ['von', 'voff', 'ron'],
-  fuse: ['irated', 'itrip', 'r'], vdc: ['v'], vsin: ['amp', 'freq', 'offset'], vpulse: ['v1', 'v2', 'period', 'width'], idc: ['i'], battery: ['v', 'r', 'capacity_ah'],
+  fuse: ['irated', 'itrip', 'r'], 'fuse:thermal': ['t_open', 't_amb', 'r'], 'fuse:thermostat': ['t_open', 't_close', 't_amb', 'rth'], vdc: ['v'], vsin: ['amp', 'freq', 'offset'], vpulse: ['v1', 'v2', 'period', 'width'], idc: ['i'], battery: ['v', 'r', 'capacity_ah'],
   diode: ['n', 'bv', 'rs', 'cj0'], 'diode:zener': ['bv', 'rs', 'ibv'], 'diode:schottky': ['is', 'n', 'bv'], led: ['color', 'rs'],
   npn: ['bf', 'vaf'], pnp: ['bf', 'vaf'], nmos: ['vto', 'kp', 'lambda'], pmos: ['vto', 'kp', 'lambda'], njf: ['vto', 'beta'], pjf: ['vto', 'beta'],
   igbt: ['vth', 'vce_sat'], opamp: ['gbw', 'slew', 'rail', 'vos'], comparator: ['hyst', 'tpd'], vref: ['v'], reg: ['kind', 'vset', 'vdo', 'ilim'],
