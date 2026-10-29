@@ -68,8 +68,13 @@ export function shapeValue(s: FuncShape, t: number): number {
 export function shapePoints(s: FuncShape, t0: number, periods = 2, n = 400): [number, number][] {
   const T = s.kind === 'sin' ? 1 / s.freq : s.period, t1 = t0 + periods * T;
   const ts: number[] = [];
-  for (let k = 0; k <= n; k++) ts.push(t0 + ((t1 - t0) * k) / n);
-  if (s.kind === 'sin' && s.delay > t0 && s.delay < t1) ts.push(s.delay);
+  if (s.kind === 'sin' && s.delay > t0) {
+    // a sine holds flat until its start delay: sample only the running part (a long delay spread the n points over
+    // it, a few per period, and the preview drew an aliased beat instead of the sine)
+    ts.push(t0);
+    const a = Math.min(s.delay, t1), m = Math.min(4000, Math.max(n, Math.ceil(((t1 - a) / T) * 40)));
+    for (let k = 0; k <= m; k++) ts.push(a + ((t1 - a) * k) / m);
+  } else for (let k = 0; k <= n; k++) ts.push(t0 + ((t1 - t0) * k) / n);
   if (s.kind === 'pulse') {
     const k0 = Math.floor((t0 - s.delay) / T) - 1, k1 = Math.ceil((t1 - s.delay) / T) + 1;
     for (let k = k0; k <= k1; k++) {
