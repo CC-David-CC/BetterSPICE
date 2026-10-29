@@ -200,7 +200,7 @@ export function Inspector() {
   const who = docAuthor.value[part.id] ?? lastAuthor.value[part.id];
   const tl = tlineDefs(part);
   const defs = tl ?? paramDefs(part) ?? catalogDefs(part.type);
-  const isCtrl = part.type === 'ctrl';
+  const isCtrl = part.type === 'ctrl' || part.type === 'mcu'; // parts with a Code tab
   // every selected element is a part of this type: edit them together (plain parameter fields only)
   const selParts = sel.map(i => doc.value.parts.find(p => p.id === i)).filter((p): p is Part => !!p);
   const group = sel.length > 1 && selParts.length === sel.length && selParts.every(p => p.type === part.type && p.variant === part.variant)

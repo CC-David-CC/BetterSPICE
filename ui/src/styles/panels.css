@@ -173,6 +173,10 @@
 .tk-kw { color: var(--accent-text); } .tk-fn { color: var(--tr4); } .tk-num { color: var(--tr1); } .tk-str { color: var(--tr2); } .tk-com { color: var(--faint); font-style: italic; } .tk-op { color: var(--muted); }
 .code-status { font-size: 11px; display: grid; gap: 3px; }
 .code-status .ok { color: var(--muted); } .code-status .bad { color: var(--danger); }
+.code-status .warn { color: var(--warn); }
+.code-tools { display: flex; gap: 8px; align-items: center; min-width: 0; } .code-tools select { height: 26px; flex: none; } .code-hint { font-size: 11px; color: var(--muted); min-width: 0; }
+.code-ref { font-size: 11px; color: var(--muted); } .code-ref summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.code-ref table { border-collapse: collapse; width: 100%; margin-top: 6px; } .code-ref td { padding: 2px 6px 2px 0; vertical-align: top; } .code-ref code { font-family: 'JetBrains Mono', monospace; color: var(--text); white-space: nowrap; }
 
 /* ---------- measurements ---------- */
 table.meas { width: 100%; border-collapse: collapse; }

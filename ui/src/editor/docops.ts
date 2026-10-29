@@ -4,6 +4,7 @@ import { sheetPinAt, gndDomain, isGroundPower } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
+import { pinNames } from './symbols/pins';
 import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbols, auditSymbol, auxPinPoints, type SymbolDoc } from './symbols/index';
 import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
@@ -839,9 +840,18 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       }
       let nd = { ...doc, parts: doc.parts.map((p, i) => (i === idx ? np : p)) };
       if (np.pins !== part.pins && op.key !== 'pins') {
-        // pins moved (variant / pin-count change): wires on the old pin points follow pin by pin (rubber band)
+        // pins moved (variant / pin-count change): wires on the old pin points follow pin by pin (rubber band);
+        // pins listed by the user (an MCU program's declarations, a pinout) follow by name: a wire stays on the pin
+        // that keeps its name, a wire on a pin that is gone stays where it was
         const map = new Map<string, Pt>();
-        part.pins.forEach((q, k) => { if (np.pins[k]) map.set(pkey(q[0], q[1]), np.pins[k]); });
+        const info = CATALOG[part.type];
+        const byName = (op.key === 'code' || op.key === 'pinout') && info && !(part as any).symbol;
+        const was = byName ? pinNames(part.type, part.variant, { ...info.params, ...(part.p || {}) }) : [];
+        const now = byName ? pinNames(np.type, np.variant, { ...info.params, ...(np.p || {}) }) : [];
+        const unique = (v: string[]) => new Set(v).size === v.length;
+        if (byName && unique(was) && unique(now) && was.length === part.pins.length && now.length === np.pins.length) {
+          part.pins.forEach((q, k) => { const j = now.indexOf(was[k]); if (j >= 0) map.set(pkey(q[0], q[1]), np.pins[j]); });
+        } else part.pins.forEach((q, k) => { if (np.pins[k]) map.set(pkey(q[0], q[1]), np.pins[k]); });
         const moved = transformSelection(doc, [part.id], q => map.get(pkey(q[0], q[1])) || q);
         nd = { ...moved, parts: moved.parts.map(p => (p.id === part.id ? np : p)) };
       }

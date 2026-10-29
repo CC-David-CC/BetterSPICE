@@ -337,3 +337,24 @@ fn old_rhai_program_on_mcu_still_uses_ctrl() {
     run(&mut l, 2e-3);
     assert!(node(&l, "o") > 3.2);
 }
+
+/// Every template of the code tab (ui/src/panels/inspector/mculang.ts) compiles and runs.
+#[test]
+fn code_tab_templates_compile() {
+    let src = std::fs::read_to_string(format!("{}/../../ui/src/panels/inspector/mculang.ts", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let mut n = 0;
+    for chunk in src.split("code: `").skip(1) {
+        let code: String = chunk.split('`').next().unwrap().lines().filter(|l| !l.contains("${")).collect::<Vec<_>>().join("\n");
+        let pins = bs_engine::devices::ext::mcu_lang::pin_names(&code);
+        let mut nets: Vec<&'static str> = vec!["v", "0"];
+        for k in 2..pins.len() {
+            nets.push(leak(format!("n{k}")));
+        }
+        let nets: &'static [&'static str] = Box::leak(nets.into_boxed_slice());
+        let mut l = live(&[("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("U1", "mcu", nets, prog(&code))], &[], 1e-5);
+        let d = run(&mut l, 2e-3);
+        assert!(d.iter().all(|d| d.code != "E_SCRIPT"), "{code}\n{d:?}");
+        n += 1;
+    }
+    assert_eq!(n, 8);
+}

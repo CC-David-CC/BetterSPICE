@@ -198,6 +198,31 @@ for (const f of ['tri_buf', 'tri_inv']) addGate(f, [['in', -3, 0], ['oe', 0, -2]
 type BoxTable = Record<string, { title: string; pins: string } | { title: string; list: IcPin[] }>;
 const boxes = (t: BoxTable, def: string, note?: string): PinDef => ic(v => { const d: any = t[v || def] || t[def]; return { title: d.title, pins: d.list || pt(d.pins) }; }, note);
 
+/** Old Rhai ctrl programs have `fn name(`; anything else is the MCU language (crates/bs-engine/src/devices/ext/mcu_lang.rs). */
+export function isRhai(code: string): boolean { return /(^|[^A-Za-z0-9_])fn\s+[A-Za-z0-9_]+\s*\(/.test(code); }
+/** Pins a program in the MCU language declares, in order (mirror of `declared_pins` in mcu_lang.rs): `pin NAME kind`
+ *  (in / analog on the left, the rest on the right) and `bus NAME kind A B ...` (uart TX RX, i2c SDA SCL,
+ *  spi SCK MOSI MISO CS, can TX RX). Tolerant: a line with an error still gives its pins. */
+export function mcuPins(code: string): IcPin[] {
+  const out: IcPin[] = [];
+  const ident = /^[A-Za-z_][A-Za-z0-9_]*$/;
+  const push = (n: string, side: Side) => { if (ident.test(n) && n !== 'VDD' && n !== 'GND' && !out.some(q => q.name === n)) out.push({ name: n, side }); };
+  const BUS: Record<string, Side[]> = { uart: ['r', 'l'], i2c: ['r', 'r'], spi: ['r', 'r', 'l', 'r'], can: ['r', 'l'] };
+  for (const raw of code.split('\n')) {
+    let line = raw, q = false;
+    for (let k = 0; k < raw.length; k++) {
+      const c = raw[k];
+      if (c === '"') q = !q; else if (c === '\\' && q) k++;
+      else if (!q && (c === '#' || (c === '/' && raw[k + 1] === '/'))) { line = raw.slice(0, k); break; }
+    }
+    const t = line.trim().split(/\s+/);
+    if (t.length < 3) continue;
+    if (t[0] === 'pin') push(t[1], t[2] === 'in' || t[2] === 'analog' ? 'l' : 'r');
+    else if (t[0] === 'bus') for (const [k, s] of (BUS[t[2]] || []).entries()) { if (!ident.test(t[3 + k] || '')) break; push(t[3 + k], s); }
+  }
+  return out;
+}
+
 const MCU: Record<string, { title: string; pins: string }> = {
   atmega328p_tqfp32: { title: 'ATmega328P', pins: 'PD3 PD4 GND_3 VCC_4 GND_5 VCC_6 PB6 PB7 PD5 PD6 PD7 PB0 PB1 PB2 PB3 PB4 PB5 AVCC ADC6 AREF GND_21 ADC7 PC0 PC1 PC2 PC3 PC4 PC5 PC6 PD0 PD1 PD2' },
   attiny85_dip8: { title: 'ATtiny85', pins: 'PB5 PB3 PB4 GND PB0 PB1 PB2 VCC' },
@@ -367,8 +392,10 @@ const PINS_B: Record<string, PinDef> = {
   mcu: ic((v, p) => {
     const d = MCU[v || ''];
     if (d) return { title: d.title, pins: halves(d.pins) };
+    const code = typeof p?.code === 'string' ? p.code : '';
+    if (code.trim() && !isRhai(code)) return { title: String(p?.title || 'MCU').slice(0, 12), pins: [{ name: 'VDD', side: 't' }, { name: 'GND', side: 'b' }, ...mcuPins(code)] };
     return { title: String(p?.title || 'MCU').slice(0, 12), pins: pt(String(p?.pinout || 'VDD:t GND:b PA0:l PA1:l PB0:r PB1:r')) };
-  }, 'presets, or p.pinout ("name:side ...") for generic'),
+  }, 'presets, the declarations of a program in the MCU language, or p.pinout ("name:side ...") for generic'),
   /* timing, mixed-signal */
   timer556: ic(() => ({ title: '556', pins: pt('DIS1:l THR1:l CTRL1:l RST1:t OUT1:r TRIG1:l GND:b TRIG2:l OUT2:r RST2:t CTRL2:l THR2:l DIS2:l VCC:t') })),
   digipot: boxes({
