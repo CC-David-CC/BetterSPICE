@@ -230,7 +230,7 @@ const T: Record<string, Row[]> = {
   balun: [['ratio', 'Turns ratio', '', 'auto', '', auto('Default: from the variant (1:1, 1:2, 1:4).')], ['lp', 'Primary inductance', 'H', 200e-9], ['k', 'Coupling', '', 0.9999]],
   rfamp: [['gain_db', 'Gain', 'dB', 15, 'M'], ['f3db', '−3 dB bandwidth', 'Hz', 3e9], ['p1db', 'Output P1dB', 'dBm', 15], ['icc', 'Supply current', 'A', 30e-3], ['vcc_min', 'Minimum supply', 'V', 2.7], ['z_in', 'Input impedance', 'Ω', 50], ['z_out', 'Output impedance', 'Ω', 50]],
   attenuator: [['atten_db', 'Attenuation', 'dB', 10, 'M'], ['z0', 'Impedance', 'Ω', 50]],
-  conn: [['n', 'Pins', '', 4, 'M', { min: 1, max: 40 }]],
+  conn: [['n', 'Pins (per row on 2×N)', '', 4, 'M', { min: 1, max: 40 }], ['title', 'Title on the symbol', '', '', '', { text: true }]],
 };
 
 /** Fields that only some variants read: key -> variants ("!a b" = every variant but a, b). A part with no variant is
@@ -261,10 +261,11 @@ const ONLY: Record<string, Record<string, string>> = {
   hall: { sens: 'linear', bop: '!linear', brp: '!linear', od: '!linear' },
   mic: { sens: '!mems_pdm', sens_dbfs: 'mems_pdm', i_d: 'electret', vbias: 'mems_analog' },
   digipot: { addr: 'i2c' },
+  conn: { n: '1xN 2xN' },
 };
 const DEFAULT_VARIANT: Record<string, string> = {
   relay: 'spdt', relay_latch: 'single_coil', ssr: 'dc', sw: 'spst', encoder: '3pin', opto: 'transistor', ntc: 'sensor', ptc: 'switching', diac: 'diac', lamp: 'lamp', dcmotor: 'brushed',
-  xtal: '2pin', resonator: '3pin', xo: 'xo', xfmr_multi: 'ct', loadsw: 'loadsw', inamp: 'rg', audioamp: 'btl', ldo: 'fixed3', buckic: 'async', display: 'hd44780', hall: 'switch', mic: 'electret', digipot: 'updown',
+  xtal: '2pin', resonator: '3pin', xo: 'xo', xfmr_multi: 'ct', loadsw: 'loadsw', inamp: 'rg', audioamp: 'btl', ldo: 'fixed3', buckic: 'async', display: 'hd44780', hall: 'switch', mic: 'electret', digipot: 'updown', conn: '1xN',
 };
 /** Basic tier, in order: the inspector shows the first four fields that apply to the part (variant-only fields are
  *  listed where they should appear); the rest follow in table order under "All parameters". */

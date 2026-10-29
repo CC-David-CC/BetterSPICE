@@ -529,6 +529,11 @@ const VARIANT_PARAMS: Record<string, Record<string, Record<string, any>>> = {
   display: { oled_i2c: { idd: 0.4e-3 }, oled_spi: { idd: 0.4e-3 }, tft_spi: { idd: 6e-3 }, epaper: { idd: 0.1e-3 } },
   hall: { latch: { brp: -10 } },
   digipot: { spi: { steps: 129 }, i2c: { steps: 128 } },
+  // a coin vibration motor (3 V, 12 000 rpm) and a 12 V case fan, not the 12 V / 3000 rpm / 1 A brushed default
+  dcmotor: { vibration: { v_rated: 3, rpm_noload: 12000, i_stall: 0.12 }, fan: { i_stall: 0.3 } },
+  psu_module: { acdc: { vin_min: 85, vin_max: 265 } },
+  // radiation resistance of a quarter-wave monopole and a half-wave dipole
+  antenna: { mono: { r_rad: 36.5 }, dipole: { r_rad: 73 } },
   // typical parts: MPX5100-class pressure (kPa), HIH-4030 humidity (%RH), TEMT6000 + 10 kΩ light (lx), ADXL335 axis (g) at 3.3 V
   asensor: {
     pressure: { x: 50, sens: 0.045, offset: 0.2, ratiometric: 1 }, humidity: { x: 50, sens: 0.031, offset: 0.958, ratiometric: 1 },
