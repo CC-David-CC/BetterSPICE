@@ -170,11 +170,15 @@ pub struct Network {
     caps: Vec<(Cap2, f64, usize, usize)>,
     links: Vec<(G2, usize, usize)>,
     diags: Vec<Diag>,
+    /// bridge: rated average output current (W_RATING), its running average and the part id
+    irated: f64,
+    iavg: f64,
+    id: String,
 }
 
 impl Network {
     fn new(p: &Part) -> Network {
-        Network { nets: p.nets.clone(), diodes: Vec::new(), clamps: Vec::new(), caps: Vec::new(), links: Vec::new(), diags: Vec::new() }
+        Network { nets: p.nets.clone(), diodes: Vec::new(), clamps: Vec::new(), caps: Vec::new(), links: Vec::new(), diags: Vec::new(), irated: f64::INFINITY, iavg: 0.0, id: p.id.clone() }
     }
     fn diode(&mut self, a: usize, k: usize, vf: f64, ifv: f64, n: f64) {
         self.diodes.push((Led::new(self.nets[a], self.nets[k], vf, ifv, n), a, k));
@@ -201,6 +205,7 @@ impl Network {
             "bridge" => {
                 // vf: forward voltage of each diode at if_test (datasheet VF @ IF)
                 let (vf1, ift) = (p.num("vf", 1.0), p.num("if_test", 1.0));
+                n.irated = p.num("irated", 2.0);
                 let bv = p.num("bv", 1000.0);
                 for (a, k) in [(0, 2), (1, 2), (3, 0), (3, 1)] {
                     n.diode(a, k, vf1, ift, 1.8);
@@ -240,7 +245,9 @@ impl Network {
                 let idx = |s: &str| names.iter().position(|x| *x == s);
                 let gnd = idx("gnd").unwrap();
                 let vbus = idx("vbus");
-                let (vbr, vc, ipp) = (p.num("vbr", 6.5), p.num("vc", 12.0), p.num("ipp", 5.0));
+                // VBR and VC follow the working voltage unless given (6.5 V / 12 V at the 5 V default)
+                let vrwm = p.num("vrwm", 5.0);
+                let (vbr, vc, ipp) = (p.num("vbr", 1.3 * vrwm), p.num("vc", 2.4 * vrwm), p.num("ipp", 5.0));
                 let rdyn = ((vc - vbr) / ipp).max(1e-3);
                 let cj = p.num("cj", 1e-12);
                 let ios: Vec<usize> = names.iter().enumerate().filter(|(_, s)| s.starts_with("io") && !s.ends_with('b')).map(|(k, _)| k).collect();
@@ -305,6 +312,20 @@ impl Device for Network {
     }
     fn converged(&self, x: &[f64]) -> bool {
         self.diodes.iter().all(|d| d.0.converged(x))
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        // bridge: the output current is half the sum of the diode currents (two conduct at a time); IF(AV) is an
+        // average rating, so a 0.2 s running mean is compared, not the capacitor-charging peaks
+        if self.irated.is_finite() {
+            let i = 0.5 * self.diodes.iter().map(|d| d.0.current(a.x).abs()).sum::<f64>();
+            let k = if a.dc { 1.0 } else { ((a.t - a.t_prev) / 0.2).clamp(0.0, 1.0) };
+            self.iavg += (i - self.iavg) * k;
+            if self.iavg > self.irated {
+                self.diags.push(rating(&self.id, "average output current", self.iavg, "A", "irated", self.irated, a.t));
+                self.irated = f64::INFINITY;
+            }
+        }
+        false
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         for v in out.iter_mut() {

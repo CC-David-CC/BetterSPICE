@@ -459,7 +459,7 @@ const BASE_B: typeof EXT_BASE = {
   charger: { name: 'Li-ion charger IC', prefix: 'U', family: 'power', params: { vfloat: 4.2, k_prog: 1200 }, variants: V('tp4056 mcp73831', { tp4056: 'TP4056', mcp73831: 'MCP73831' }) },
   batprot: { name: 'Battery protection IC', prefix: 'U', family: 'power', params: { v_oc: 4.25, v_od: 2.4 } },
   psu_module: { name: 'Power module', prefix: 'PS', family: 'power', params: { vout: 5, pout: 3 }, variants: V('dcdc dcdc_iso acdc', { dcdc: 'DC/DC module', dcdc_iso: 'Isolated DC/DC', acdc: 'AC/DC module' }) },
-  offline: { name: 'Off-line switcher IC', prefix: 'U', family: 'power', params: { ilim: 0.25, fsw: 66e3 }, variants: V('buck flyback') },
+  offline: { name: 'Off-line switcher IC', prefix: 'U', family: 'power', params: { ilim: 0.25, vfb: 1.65 }, variants: V('buck flyback') },
   led_rgb: { name: 'RGB LED', prefix: 'LED', family: 'opto', params: { vf_r: 2, vf_g: 3.1, vf_b: 3.1 }, variants: V('cc ca', { cc: 'Common cathode', ca: 'Common anode' }) },
   led_bar: { name: 'LED bar graph', prefix: 'LED', family: 'opto', params: { vf: 2, color: 'red' }, variants: V('10 8 4', { '4': '4 LEDs', '8': '8 LEDs', '10': '10 LEDs' }) },
   seg7: { name: '7-segment display', prefix: 'DS', family: 'displays', params: { vf: 2, color: 'red' }, variants: V('cc ca', { cc: 'Common cathode', ca: 'Common anode' }) },

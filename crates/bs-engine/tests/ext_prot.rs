@@ -134,3 +134,26 @@ fn gdt_glow_then_arc() {
         }
     }
 }
+
+/// audit-ext EXT-03: the working voltage sets the clamp (VBR 1.3 x, VC 2.4 x VRWM) unless VBR / VC are given.
+#[test]
+fn esd_clamp_follows_vrwm() {
+    let op = op_of(&[("VS", "vdc", &["s", "0"], r#"{"v":60}"#), ("RS", "res", &["s", "io"], r#"{"r":1000}"#), ("U1", "esd", &["io", "0"], r#"{"vrwm":24}"#)], &[("U1", "1ch")]);
+    let vio = v(&op, "io");
+    // vbr 31.2 V, rdyn (57.6 - 31.2) / 5 = 5.28 ohm at ~29 mA
+    assert!(vio > 31.0 && vio < 31.6, "{vio}");
+    let op = op_of(&[("VS", "vdc", &["s", "0"], r#"{"v":60}"#), ("RS", "res", &["s", "io"], r#"{"r":1000}"#), ("U1", "esd", &["io", "0"], r#"{"vrwm":24,"vbr":26.7}"#)], &[("U1", "1ch")]);
+    assert!(v(&op, "io") > 26.6 && v(&op, "io") < 27.0, "{}", v(&op, "io"));
+}
+
+/// audit-ext EXT-04: a bridge warns once its average output current passes irated.
+#[test]
+fn bridge_warns_above_irated() {
+    let parts: Vec<P> = vec![("V1", "vsin", &["ac1", "ac2"], r#"{"amp":17,"freq":50}"#), ("B1", "bridge", &["ac1", "ac2", "p", "m"], r#"{"irated":1}"#), ("RL", "res", &["p", "m"], r#"{"r":5}"#), ("RG", "res", &["m", "0"], r#"{"r":1e9}"#), ("RG2", "res", &["ac2", "0"], r#"{"r":1e9}"#)];
+    let w = analysis::tran(&net_var(&parts, &[]), 0.6, 1e-4).unwrap();
+    assert!(w.diags.iter().any(|d| d.code == "W_RATING" && d.message.contains("B1")), "{:?}", w.diags);
+    // 0.3 A average on a 1 A bridge: no warning
+    let parts: Vec<P> = vec![("V1", "vsin", &["ac1", "ac2"], r#"{"amp":17,"freq":50}"#), ("B1", "bridge", &["ac1", "ac2", "p", "m"], r#"{"irated":1}"#), ("RL", "res", &["p", "m"], r#"{"r":50}"#), ("RG", "res", &["m", "0"], r#"{"r":1e9}"#), ("RG2", "res", &["ac2", "0"], r#"{"r":1e9}"#)];
+    let w = analysis::tran(&net_var(&parts, &[]), 0.6, 1e-4).unwrap();
+    assert!(!w.diags.iter().any(|d| d.code == "W_RATING"), "{:?}", w.diags);
+}
