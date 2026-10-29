@@ -67,7 +67,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "chip" => vec![ge0("idd")],
+        "chip" => vec![ge0("idd"), range("baud", 50.0, 12e6), ge0("send_at")],
         "csa" => vec![any("gain"), gt0("bw"), any("vos"), gt0("vcm_max"), ge0("rail"), ge0("ib")],
         _ => return None,
     })
@@ -165,6 +165,9 @@ impl Chip {
         }
         if matches!(p.variant.as_deref(), Some("eeprom" | "spi_flash" | "rtc")) {
             return super::chip_mem::MemChip::build(p, chip_names(p));
+        }
+        if p.variant.as_deref() == Some("usb_uart") {
+            return super::chip_uart::UsbUart::build(p, chip_names(p));
         }
         Self::build_with(p, chip_names(p))
     }

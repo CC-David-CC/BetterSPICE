@@ -131,6 +131,8 @@ export interface LiveEngine {
   frame(): Frame;
   /** Live parameter change without restart. Returns a Diag on invalid key/value. */
   setParam(id: string, key: string, value: unknown): Diag | null;
+  /** Text typed into the Console for a part that takes it (a USB-UART bridge sends it on TXD). */
+  sendText?(id: string, text: string): Diag | null;
   /** Topology edit: rebuild, keep state where nets / parts survive. */
   edit(doc: BscDoc): Diag[];
   /** Current timestep in seconds. */

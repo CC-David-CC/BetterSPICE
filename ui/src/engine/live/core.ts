@@ -103,7 +103,7 @@ export class LiveCore {
       try { info = this.info(); } catch { info = { v: this.v, engine: this.engine.name as 'js' | 'wasm', runnable: false, dt: 1e-6, pinOff: this.pinOff, netOfPoint: [], nNodes: 0, channels: null }; }
       this.post({ t: 'loaded', id: m.id, info: { ...info, runnable: false }, diags: [d], engineDiags: [], ms: 0 }, []);
     } else if (m.t === 'params') this.post({ t: 'params', id: m.id, bad: d, runnable: false }, []);
-    else if (m.t === 'press') this.post({ t: 'press', id: m.id, diag: d }, []);
+    else if (m.t === 'press' || m.t === 'text') this.post({ t: 'press', id: m.id, diag: d }, []);
     else if (m.t === 'prefer') this.post({ t: 'prefer', id: m.id, ok: false, error: d.message }, []);
     else {
       this.diags.push(d);
@@ -162,6 +162,13 @@ export class LiveCore {
         const d = this.engine.setParam(m.part, m.key, m.value);
         this.post({ t: 'press', id: m.id, diag: d }, []);
         if (!this.running) { this.record(); this.postFrame(true, m.id); }
+        return;
+      }
+      case 'text': {
+        const d = this.engine.sendText ? this.engine.sendText(m.part, m.text) : { severity: 'error' as const, code: 'E_ENGINE', message: `The ${this.engine.name} engine cannot send Console text to ${m.part}.`, fix: 'Use the WASM engine.', parts: [m.part], at: [], time: null, source: this.engine.name };
+        this.post({ t: 'press', id: m.id, diag: d }, []);
+        if (!this.running) { this.record(); this.postFrame(true, m.id); }
+        this.kick();
         return;
       }
       case 'step': {

@@ -21,6 +21,8 @@ export type ToCore =
   | { t: 'edit'; id: number; v: number; doc: BscDoc; sampler: SamplerSpec }
   | { t: 'params'; id: number; ops: { id: string; key: string; value: unknown }[] }
   | { t: 'press'; id: number; part: string; key: string; value: unknown }
+  /** Console input for a part (USB-UART bridge); answered with a 'press' reply */
+  | { t: 'text'; id: number; part: string; text: string }
   | { t: 'step'; id: number; n: number }
   | { t: 'run'; on: boolean }
   | { t: 'speed'; speed: number }

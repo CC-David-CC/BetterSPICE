@@ -21,6 +21,7 @@ pub mod amux;
 pub mod analog;
 pub mod board;
 pub mod chip_mem;
+pub mod chip_uart;
 pub mod audio;
 pub mod common;
 pub mod ctrl;
@@ -249,6 +250,7 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
         ("loadsw", l(power::LSW_VARIANTS)),
         ("ws2812", l(power::WS_VARIANTS)),
         ("csa", l(ic::CSA_VARIANTS)),
+        ("chip", vec!["eeprom", "spi_flash", "rtc", "usb_uart"]),
         ("led_rgb", l(leds::RGB_VARIANTS)),
         ("led_bar", l(leds::BAR_VARIANTS)),
         ("seg7", vec![]),

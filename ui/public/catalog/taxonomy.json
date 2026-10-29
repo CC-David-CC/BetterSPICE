@@ -3418,7 +3418,7 @@
       "Integrated Circuits (ICs) > Interface > UARTs",
       "Integrated Circuits (ICs) > Specialized ICs"
      ],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec"
     }
    ]
@@ -3551,7 +3551,7 @@
      "lcsc": [
       "Integrated Circuits (ICs) > Clock/Timing > Real Time Clocks"
      ],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec"
     },
     {
@@ -3827,7 +3827,7 @@
       "Integrated Circuits (ICs) > Memory > Memory",
       "Integrated Circuits (ICs) > Memory > Memory Controllers"
      ],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec"
     },
     {

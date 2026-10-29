@@ -184,6 +184,12 @@ pub trait Device {
         Vec::new()
     }
 
+    /// Text typed into the Console for this part (a USB-UART bridge sends it out on TXD).
+    /// false = the part takes no text.
+    fn text_in(&mut self, _s: &str) -> bool {
+        false
+    }
+
     /// Internal discrete state for `Live::edit` (latches etc.).
     fn save(&self) -> Vec<f64> {
         Vec::new()

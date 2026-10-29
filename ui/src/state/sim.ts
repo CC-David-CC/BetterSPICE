@@ -892,6 +892,14 @@ export function pressParam(id: string, key: string, value: unknown) {
   });
 }
 
+/** Console input: text for a part that takes it (a USB-UART bridge sends it on TXD to the MCU). Echoed to the Console. */
+export function sendConsoleText(part: string, text: string) {
+  pushConsole(part, '→ ' + text, 'log');
+  void request<{ diag: Diag | null }>({ t: 'text', id: ++reqId, part, text }).then(r => {
+    if (r.diag) { pushConsole(part, r.diag.message, 'error'); runDiags.value = [...runDiags.peek(), r.diag].slice(-50); }
+  });
+}
+
 /** Add a net to the logic analyzer (probe with logic: true), thresholded at `thr` volts (family threshold). */
 export function addLogicProbe(at: Pt, label: string, thr = 1.65, author: Author = 'user') {
   applyOps({ op: 'probe', probe: { label, kind: 'v', at, logic: true, thr } as any }, author);

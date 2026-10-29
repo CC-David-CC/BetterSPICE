@@ -34,6 +34,8 @@ cmc cap3 xfmr_multi bridge diode2 esd darr pot_dual strain xtal resonator speake
 led_bar seg7 seg7x4 ledmatrix photodiode solar jumper tline tline_diff""".split())
 PASS = set("conn tp mhole fiducial net_tie probe label".split())
 PLACEHOLDER = set("chip subckt".split())
+# Variants of placeholder types that have a functional model (devices/ext/chip_mem.rs, chip_uart.rs).
+FUNCTIONAL = set("chip:eeprom chip:spi_flash chip:rtc chip:usb_uart".split())
 
 
 def level(t):
@@ -541,7 +543,7 @@ def check():
 
 def sub_level(s):
     order = ["exact", "behavioural", "pass-through", "placeholder"]
-    levels = [level(part_type(p)) for p in s["parts"]]
+    levels = ["behavioural" if p in FUNCTIONAL else level(part_type(p)) for p in s["parts"]]
     return min(levels, key=order.index)
 
 
@@ -650,7 +652,7 @@ def build_coverage_md(idx):
     out += rows
     out += ["", "## Types waiting for the engine", "", ", ".join(f"`{t}`" for t in spec), "",
             "## What is still approximate", "",
-            "- **Placeholders** (no functional model yet): FPGAs / CPLDs, memories, RF transceivers and modules, codecs, Ethernet / USB bridges, camera / image sensors, digital (I2C / SPI) sensors, display controllers. They load their supplies and present realistic pins; protocol-level models are future work (an MCU can already drive them through `mcu` code).",
+            "- **Placeholders** (no functional model yet): FPGAs / CPLDs, RAM and other memories (the 24Cxx EEPROM, W25Qxx flash and DS1307 / DS3231 RTC variants are functional), RF transceivers and modules, codecs, Ethernet bridges (the CH340C USB-UART bridge is functional: its USB side is the Console), camera / image sensors, digital (I2C / SPI) sensors, display controllers. They load their supplies and present realistic pins; protocol-level models are future work (an MCU can already drive them through `mcu` code).",
             "- **Approximations**: programmable unijunction (via `scr`), xenon flash lamps (via `lamp:neon`), LVDT (via `xfmr_multi`), RF circulators / couplers / splitters (placeholder), mixers (`mult` as ideal mixer), thumbwheel BCD switches (`sw:dip4`).",
             ""]
     return "\n".join(out) + "\n", covered, total

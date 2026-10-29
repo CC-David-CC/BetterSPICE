@@ -324,6 +324,12 @@ export class WasmEngine implements LiveEngine {
     try { this.eng.setParam(id, key, num); return null; } catch (e) { return toDiags(e)[0]; }
   }
 
+  sendText(id: string, text: string): Diag | null {
+    if (!this.eng) return engDiag('The WASM engine is not loaded.');
+    if (typeof this.eng.sendText !== 'function') return engDiag('This WASM build cannot send Console text; rebuild it (scripts/build-wasm.sh).');
+    try { this.eng.sendText(id, text); return null; } catch (e) { return toDiags(e)[0]; }
+  }
+
   edit(doc: BscDoc): Diag[] {
     if (!this.eng) return this.create(doc);
     this.doc = doc;

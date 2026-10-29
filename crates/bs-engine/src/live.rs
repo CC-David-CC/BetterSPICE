@@ -229,6 +229,18 @@ impl Live {
         Ok(())
     }
 
+    /// Text typed into the Console for a part that takes it (a USB-UART bridge sends it on TXD).
+    pub fn send_text(&mut self, part: &str, text: &str) -> Result<(), Diag> {
+        let Some(pi) = self.circuit.part_index(part) else {
+            return Err(Diag::error(codes::E_PARAM, format!("There is no part {part}."), "Pick an existing part id."));
+        };
+        if self.eng.devs[pi].text_in(text) {
+            Ok(())
+        } else {
+            Err(Diag::error(codes::E_PARAM, format!("{part} does not take text from the Console."), "Send text to a USB-UART bridge (chip, variant usb_uart).").with_parts([part.to_string()]))
+        }
+    }
+
     /// Change one parameter while running.
     pub fn set_param(&mut self, part: &str, key: &str, value: f64) -> Result<(), Diag> {
         let Some(pi) = self.circuit.part_index(part) else {

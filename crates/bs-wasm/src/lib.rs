@@ -383,6 +383,13 @@ mod imp {
             self.live.set_param(id, key, value).map_err(|d| throw(&[d]))
         }
 
+        /// Text typed into the Console for a part (a USB-UART bridge sends it on TXD). Throws EngineError when the
+        /// part takes no text.
+        #[wasm_bindgen(js_name = sendText)]
+        pub fn send_text(&mut self, id: &str, text: &str) -> Result<(), JsValue> {
+            self.live.send_text(id, text).map_err(|d| throw(&[d]))
+        }
+
         /// Topology edit: keeps state where nets survive. Throws EngineError with the Diags.
         pub fn edit(&mut self, bsc_json: &str) -> Result<(), JsValue> {
             let c = load(bsc_json)?;
@@ -541,6 +548,10 @@ mod imp {
         }
         #[wasm_bindgen(js_name = setParam)]
         pub fn set_param(&mut self, _id: &str, _key: &str, _value: f64) -> Result<(), JsValue> {
+            Err(missing())
+        }
+        #[wasm_bindgen(js_name = sendText)]
+        pub fn send_text(&mut self, _id: &str, _text: &str) -> Result<(), JsValue> {
             Err(missing())
         }
         pub fn edit(&mut self, _bsc_json: &str) -> Result<(), JsValue> {

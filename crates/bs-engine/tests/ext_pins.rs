@@ -127,7 +127,9 @@ fn every_editor_variant_simulates() {
 fn capabilities_cover_buildable_types() {
     let caps = bs_engine::devices::ext::capabilities();
     assert!(caps.iter().any(|(k, v)| *k == "ldo" && v.contains(&"en5")));
-    assert!(!caps.iter().any(|(k, _)| *k == "chip"));
+    // chip: only the variants with a functional model (memories, RTC, USB-UART); generic / i2c_dev / spi_dev stay placeholders
+    let chip = caps.iter().find(|(k, _)| *k == "chip").unwrap();
+    assert!(chip.1.contains(&"usb_uart") && chip.1.contains(&"eeprom") && !chip.1.contains(&"generic"));
     // the displays have controller models (models_b_display.rs): every variant simulates
     let disp = caps.iter().find(|(k, _)| *k == "display").unwrap();
     assert!(disp.1.contains(&"hd44780") && disp.1.contains(&"epaper"));

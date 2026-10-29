@@ -224,7 +224,15 @@ const T: Record<string, Row[]> = {
   can: [['v_dom', 'Dominant differential voltage', 'V', 2, 'M'], ['vth', 'Receiver threshold', 'V', 0.7], ['tpd', 'Propagation delay', 's', 100e-9], ['rin', 'Bus input resistance', 'Ω', 25e3]],
   rs232: [['vth', 'Receiver threshold', 'V', 1.3, 'M'], ['v_pump', 'Charge-pump voltage', 'V', 0, '', { note: '0 = 2 × VCC − 1.' }], ['rout_pump', 'Charge-pump output resistance', 'Ω', 200], ['rin', 'Receiver input resistance', 'Ω', 5e3]],
   isolator: [['tpd', 'Propagation delay', 's', 10e-9, 'M'], ['icc', 'Supply current (per side)', 'A', 1.5e-3]],
-  chip: [['idd', 'Supply current', 'A', 1e-3, 'M']],
+  chip: [
+    ['idd', 'Supply current', 'A', 1e-3, 'M'],
+    ['baud', 'Baud rate', '', 115200, '', { min: 300, max: 3e6, note: '8N1, the same on both sides: 9600, 115200, …' }],
+    ['send', 'Text to send on TXD', '', '', '', { text: true, note: 'Sent once at the start time, again whenever you change it. Escapes: \\n \\r \\t \\xNN. Bytes received on RXD and text typed in the Console input go to and from the Console.' }],
+    ['send_at', 'Send start time', 's', 1e-3],
+    ['eol', 'Console line ending', '', 'lf', '', { options: ['lf', 'cr', 'crlf', 'none'], note: 'Added to text typed in the Console input.' }],
+    ['dtr', 'DTR asserted (pin low)', '', 0, 'b', { note: 'As a terminal opening the port: through 100 nF it resets an Arduino.' }], ['rts', 'RTS asserted (pin low)', '', 0, 'b'],
+    ['flow', 'Hardware flow control (wait for CTS low)', '', 0, 'b'],
+  ],
   mcu: [['idd', 'Supply current', 'A', 10e-3, 'M'], ['rout', 'Pin output resistance', 'Ω', 25], ['r_pull', 'Internal pull-up / pull-down', 'Ω', 40e3], ['vbor', 'Brown-out threshold', 'V', 1.8], ['tr', 'Pin edge time', 's', 10e-9]],
   digipot: [['code', 'Wiper code', '', 50, 'M', { min: 0, max: 255 }], ['r', 'End-to-end resistance', 'Ω', 10e3], ['steps', 'Steps', '', 100, '', { min: 2, max: 1024 }], ['r_w', 'Wiper resistance', 'Ω', 75], ['addr', 'I2C address (i2c)', '', 47, '', { min: 0, max: 127, note: '47 = 0x2F.' }]],
   antenna: [['r_rad', 'Radiation resistance', 'Ω', 50, 'M'], ['f0', 'Resonant frequency', 'Hz', 2.45e9], ['x', 'Reactance at f0', 'Ω', 0]],
@@ -264,6 +272,7 @@ const ONLY: Record<string, Record<string, string>> = {
   mic: { sens: '!mems_pdm', sens_dbfs: 'mems_pdm', i_d: 'electret', vbias: 'mems_analog' },
   digipot: { addr: 'i2c' },
   conn: { n: '1xN 2xN' },
+  chip: { baud: 'usb_uart', send: 'usb_uart', send_at: 'usb_uart', eol: 'usb_uart', dtr: 'usb_uart', rts: 'usb_uart', flow: 'usb_uart' },
 };
 const DEFAULT_VARIANT: Record<string, string> = {
   relay: 'spdt', relay_latch: 'single_coil', ssr: 'dc', sw: 'spst', encoder: '3pin', opto: 'transistor', ntc: 'sensor', ptc: 'switching', diac: 'diac', lamp: 'lamp', dcmotor: 'brushed',
@@ -290,7 +299,7 @@ const FIRST: Record<string, string[]> = {
   phototr: ['lux', 's_lux', 'link'], irrx: ['carrier', 'f0', 'link'], display: ['idd', 'vf_bl', 'addr', 't_refresh'], hall: ['b', 'sens', 'bop', 'brp'],
   asensor: ['x', 'sens', 'offset'], bridge_sensor: ['x', 'sens', 'r_bridge'], gas: ['ppm', 'r0'], mic: ['spl', 'tone_f', 'sens', 'sens_dbfs'],
   touch: ['touch'], pir: ['motion', 't_hold'], ultrasonic: ['dist'], gate: ['family', 'vcc', 'schmitt'], logic: ['family', 'tpd'], lvlshift: ['tpd'], rs485: ['vod', 'vth'], can: ['v_dom', 'vth'],
-  rs232: ['vth'], isolator: ['tpd'], chip: ['idd'], mcu: ['idd', 'rout', 'vbor'], digipot: ['code', 'r', 'steps'], antenna: ['r_rad', 'f0'], saw: ['f0', 'bw', 'il_db'], balun: ['ratio'],
+  rs232: ['vth'], isolator: ['tpd'], chip: ['baud', 'send', 'dtr', 'idd'], mcu: ['idd', 'rout', 'vbor'], digipot: ['code', 'r', 'steps'], antenna: ['r_rad', 'f0'], saw: ['f0', 'bw', 'il_db'], balun: ['ratio'],
   rfamp: ['gain_db', 'f3db', 'p1db'], attenuator: ['atten_db'], conn: ['n'],
 };
 
