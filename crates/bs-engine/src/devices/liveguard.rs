@@ -27,7 +27,7 @@ pub fn live_keys(kind: &str) -> Option<&'static [&'static str]> {
         "pir" => &["motion"],
         "ultrasonic" => &["dist"],
         "touch" => &["touch"],
-        "irrx" => &[],
+        "irrx" => &["ir"],
         "gas" => &["r0", "ppm", "ppm0", "k"],
         "dcmotor" | "stepper" | "bldc" => &["t_load"],
         "opto" => &["blocked", "reflect"],

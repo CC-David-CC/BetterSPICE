@@ -1,11 +1,12 @@
 //! `mcu` (DEVICES_EXT B9): a pin-level microcontroller that runs a `ctrl`
 //! Rhai program. Pins named in `pinmap` ({"PA0": "ain0", "PB1": "out0"})
 //! become the ctrl block's inputs / outputs (same API: step, pwm, dout,
-//! dac, timers, on_edge ...); every other pin behaves like the `chip`
-//! placeholder (supply pins draw idd, IOs are high-Z with ESD clamps and a
-//! 1 GOhm leak). Without `code` / `pinmap` the part is a placeholder.
+//! dac, timers, on_edge ...); every other pin is a GPIO of the `models_b`
+//! GPIO block (supply pins draw idd, ESD clamps and a 1 GOhm leak on every
+//! IO, modes from `gpio`: inputs, pull-ups, outputs, PWM; brown-out and
+//! reset). Without `code` / `pinmap` the part is that GPIO block alone.
 
-use super::{ic, placeholder};
+use super::models_b;
 use crate::circuit::Part;
 use crate::device::{Device, DigitalValue};
 use crate::diag::{codes, Diag};
@@ -59,9 +60,9 @@ impl Mcu {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let pm = parse_pinmap(p)?;
         if pm.is_empty() || !p.has("code") {
-            return placeholder::build(p);
+            return models_b::Gpio::build(p);
         }
-        let names = placeholder::names_of(p);
+        let names = models_b::names_of(p);
         let pos = |n: &str| names.iter().position(|x| x == n);
         let gnd = (0..names.len()).find(|&k| {
             let u = names[k].to_ascii_uppercase();
@@ -117,8 +118,10 @@ impl Mcu {
             q.p.insert("rout".into(), serde_json::json!(25.0));
         }
         let ctrl = crate::devices::mixed::Ctrl::new(&q)?;
-        // supply current, ESD clamps and leaks on every pin (mapped ones too, as on a real MCU)
-        let rest = ic::Chip::build_with(p, names)?;
+        // supply current, ESD clamps and leaks on every pin (mapped ones too, as on a real MCU);
+        // the unmapped pins follow their `gpio` modes
+        let mapped: Vec<usize> = ains.iter().chain(&outs).map(|x| x.1).collect();
+        let rest: Box<dyn Device> = Box::new(models_b::Gpio::new(p, names, &mapped)?);
         if map.len() > MAXCH {
             return Err(Diag::error(codes::E_PARAM, format!("{} (mcu) maps more than {} channels.", p.id, MAXCH - 1), format!("Map fewer pins of {}.", p.id)).with_parts([p.id.clone()]));
         }

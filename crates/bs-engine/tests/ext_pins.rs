@@ -127,7 +127,10 @@ fn every_editor_variant_simulates() {
 fn capabilities_cover_buildable_types() {
     let caps = bs_engine::devices::ext::capabilities();
     assert!(caps.iter().any(|(k, v)| *k == "ldo" && v.contains(&"en5")));
-    assert!(!caps.iter().any(|(k, _)| *k == "chip" || *k == "display"));
+    assert!(!caps.iter().any(|(k, _)| *k == "chip"));
+    // the displays have controller models (models_b_display.rs): every variant simulates
+    let disp = caps.iter().find(|(k, _)| *k == "display").unwrap();
+    assert!(disp.1.contains(&"hd44780") && disp.1.contains(&"epaper"));
     let mic = caps.iter().find(|(k, _)| *k == "mic").unwrap();
     assert!(mic.1.contains(&"mems_pdm"));
     // no duplicates

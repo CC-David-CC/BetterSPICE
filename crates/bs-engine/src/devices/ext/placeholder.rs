@@ -13,11 +13,7 @@ use crate::device::Device;
 use crate::diag::Diag;
 
 /// Types handled here (a type is removed when it gets a real model).
-pub const PLACEHOLDER_TYPES: &[&str] = &[
-    "mcu", "display", "asensor", "bridge_sensor", "mic", "touch", "pir", "ultrasonic",
-    "irrx", "antenna", "saw", "balun", "rfamp",
-    "gas",
-];
+pub const PLACEHOLDER_TYPES: &[&str] = &[];
 
 pub fn owns(kind: &str) -> bool {
     PLACEHOLDER_TYPES.contains(&kind)

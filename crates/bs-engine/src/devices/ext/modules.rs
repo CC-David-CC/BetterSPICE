@@ -375,10 +375,11 @@ impl Mic {
     fn vs(&self, t: f64) -> f64 {
         self.amp * (2.0 * PI * self.f * t).sin()
     }
-    /// electret: JFET drain current i_d + gm v_sound (gm 1 mS), saturating near 0 V.
+    /// electret: JFET drain current i_d + v_sound / 2.2 k (the datasheet sensitivity is the output
+    /// voltage into the standard 2.2 k load), saturating near 0 V.
     fn ie(&self, v: f64, t: f64) -> (f64, f64) {
         let th = (v / 0.3).tanh();
-        let i0 = (self.i_d + 1e-3 * self.vs(t)).max(0.0);
+        let i0 = (self.i_d + self.vs(t) / 2.2e3).max(0.0);
         (i0 * th, i0 * (1.0 - th * th) / 0.3)
     }
 }
@@ -491,8 +492,8 @@ impl Rlc {
                     Some("1:4") => 2.0,
                     _ => p.num("ratio", 1.0),
                 };
-                let lp = p.num("lp", 100e-9);
-                let k = p.num("k", 0.98);
+                let lp = p.num("lp", 200e-9);
+                let k = p.num("k", 0.9999);
                 el.push((1, 0, 1, lp));
                 el.push((1, 2, 3, lp * ratio * ratio));
                 mutual = Some((k * (lp * lp * ratio * ratio).sqrt(), 0, 1, [0; 2], [0; 2]));

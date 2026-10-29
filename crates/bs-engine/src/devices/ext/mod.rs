@@ -29,6 +29,8 @@ pub mod leds;
 pub mod ic;
 pub mod mcu;
 pub mod mech;
+pub mod models_b;
+pub mod models_b_display;
 pub mod models_a;
 pub mod modules;
 pub mod motors;
@@ -49,6 +51,9 @@ pub mod tline_geom;
 
 /// Build the model for an ext type (`None` = not an ext type).
 pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
+    if let Some(r) = models_b::build(p) {
+        return Some(r);
+    }
     Some(match p.kind.as_str() {
         "relay" | "relay_latch" => relay::Relay::build(p),
         "sw" => switch::Sw::build(p),
@@ -101,21 +106,33 @@ pub fn build(p: &Part) -> Option<Result<Box<dyn Device>, Diag>> {
 
 /// Pin names of an ext type in DEVICES_EXT.md order.
 pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static str]> {
+    if let Some(n) = models_b::pin_names(kind, variant) {
+        return Some(n);
+    }
     relay::pin_names(kind, variant).or_else(|| switch::pin_names(kind, variant)).or_else(|| ssr::pin_names(kind, variant)).or_else(|| opto::pin_names(kind, variant)).or_else(|| amux::pin_names(kind, variant)).or_else(|| thermal::pin_names(kind, variant)).or_else(|| osc::pin_names(kind, variant)).or_else(|| motors::pin_names(kind, variant)).or_else(|| mech::pin_names(kind, variant)).or_else(|| audio::pin_names(kind, variant)).or_else(|| sensors::pin_names(kind, variant)).or_else(|| digital::pin_names(kind, variant)).or_else(|| iface::pin_names(kind, variant)).or_else(|| board::pin_names(kind, variant)).or_else(|| power::pin_names(kind, variant)).or_else(|| prot::pin_names(kind, variant)).or_else(|| ic::pin_names(kind, variant)).or_else(|| leds::pin_names(kind, variant)).or_else(|| ctrl::pin_names(kind, variant)).or_else(|| models_a::pin_names(kind, variant)).or_else(|| placeholder::pin_names(kind, variant)).or_else(|| tline::pin_names(kind, variant))
 }
 
 /// Allowed pin counts of an ext type.
 pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
+    if let Some(n) = models_b::pin_counts(kind, variant) {
+        return Some(n);
+    }
     relay::pin_counts(kind, variant).or_else(|| switch::pin_counts(kind, variant)).or_else(|| ssr::pin_counts(kind, variant)).or_else(|| opto::pin_counts(kind, variant)).or_else(|| amux::pin_counts(kind, variant)).or_else(|| thermal::pin_counts(kind, variant)).or_else(|| osc::pin_counts(kind, variant)).or_else(|| motors::pin_counts(kind, variant)).or_else(|| mech::pin_counts(kind, variant)).or_else(|| audio::pin_counts(kind, variant)).or_else(|| sensors::pin_counts(kind, variant)).or_else(|| digital::pin_counts(kind, variant)).or_else(|| iface::pin_counts(kind, variant)).or_else(|| board::pin_counts(kind, variant)).or_else(|| power::pin_counts(kind, variant)).or_else(|| prot::pin_counts(kind, variant)).or_else(|| ic::pin_counts(kind, variant)).or_else(|| leds::pin_counts(kind, variant)).or_else(|| ctrl::pin_counts(kind, variant)).or_else(|| models_a::pin_counts(kind, variant)).or_else(|| placeholder::pin_counts(kind, variant)).or_else(|| tline::pin_counts(kind, variant))
 }
 
 /// Parameter ranges of an ext type.
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
+    if let Some(s) = models_b::specs(kind) {
+        return Some(s);
+    }
     relay::specs(kind).or_else(|| switch::specs(kind)).or_else(|| ssr::specs(kind)).or_else(|| opto::specs(kind)).or_else(|| amux::specs(kind)).or_else(|| thermal::specs(kind)).or_else(|| osc::specs(kind)).or_else(|| motors::specs(kind)).or_else(|| mech::specs(kind)).or_else(|| audio::specs(kind)).or_else(|| sensors::specs(kind)).or_else(|| digital::specs(kind)).or_else(|| iface::specs(kind)).or_else(|| board::specs(kind)).or_else(|| power::specs(kind)).or_else(|| prot::specs(kind)).or_else(|| ic::specs(kind)).or_else(|| leds::specs(kind)).or_else(|| analog::specs(kind)).or_else(|| power2::specs(kind)).or_else(|| modules::specs(kind)).or_else(|| ctrl::specs(kind)).or_else(|| placeholder::specs(kind)).or_else(|| tline::specs(kind))
 }
 
 /// Extra checks (variants, cross-parameter rules) for ext types.
 pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
+    if models_b::owns(&p.kind) {
+        return models_b::check_part(p, out);
+    }
     match p.kind.as_str() {
         "relay" | "relay_latch" => relay::check_part(p, out),
         "sw" => switch::check_part(p, out),
@@ -145,6 +162,9 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
 
 /// DC connectivity of an ext type for the pre-solve graph checks.
 pub fn dc_info(p: &Part) -> Option<DcInfo> {
+    if let Some(d) = models_b::dc_info(p) {
+        return Some(d);
+    }
     Some(match p.kind.as_str() {
         "relay" | "relay_latch" => relay::dc_info(p),
         "sw" => switch::dc_info(p),
@@ -177,7 +197,7 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
 /// Ext types and the variants that have real physics (not the supply-only
 /// placeholder), for the UI's "symbol only" marking. An empty variant list
 /// means the type has no variants (or every variant is modelled the same).
-/// `mcu` is listed: it is a placeholder until it has `code` + `pinmap`.
+/// `mcu` is listed: without `code` + `pinmap` it is a GPIO chip (`gpio` pin modes).
 pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
     let tv = |kind: &str| -> Vec<&'static str> {
         let mut v: Vec<&'static str> = tables::TABLES.iter().filter(|t| t.0 == kind && t.1 != "*").map(|t| t.1).collect();
@@ -264,9 +284,6 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
     ];
     for &k in analog::ANALOG_TYPES.iter().chain(power2::TYPES).chain(modules::TYPES) {
         let v = tv(k);
-        if k == "display" {
-            continue; // placeholder plus a backlight LED
-        }
         out.push((k, v));
     }
     out

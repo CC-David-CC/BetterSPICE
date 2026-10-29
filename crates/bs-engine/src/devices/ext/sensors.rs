@@ -24,7 +24,7 @@ pub const PD_VARIANTS: &[&str] = &["pin", "ir", "uv"];
 /// Sensor part with the nets and junction model of its `link` emitter appended (None when the
 /// part has no link, or the link names no `led` / `diode` part).
 pub fn with_link(c: &crate::circuit::Circuit, p: &Part) -> Option<Part> {
-    if !matches!(p.kind.as_str(), "photodiode" | "phototr") {
+    if !matches!(p.kind.as_str(), "photodiode" | "phototr" | "irrx") {
         return None;
     }
     let id = p.str("link")?;

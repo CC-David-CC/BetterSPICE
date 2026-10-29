@@ -93,7 +93,7 @@ fn rf_attenuator_saw_antenna_rfamp() {
     let r = analysis::ac(&c, "I1", 2.45e9, 2.45e9, 1).unwrap();
     let z = 10f64.powf(r.get("V(f)").unwrap().mag_db[0] / 20.0);
     assert!(close(z, (50.0f64 * 50.0 + 400.0).sqrt(), 1e-3), "{z}");
-    // RF amplifier: 15 dB voltage gain into 50 ohm (output 50 ohm: half at the load)
+    // RF amplifier: |S21| 15 dB: an ideal 1 mV source gives 10^(15/20) mV across the 50 ohm load
     let c = net(&[
         ("V5", "vdc", &["v", "0"], r#"{"v":5}"#),
         ("V1", "vsin", &["in", "0"], r#"{"amp":1e-3,"freq":1}"#),
@@ -102,7 +102,7 @@ fn rf_attenuator_saw_antenna_rfamp() {
     ]);
     let r = analysis::ac(&c, "V1", 1e8, 1e8, 1).unwrap();
     let g = 10f64.powf(r.get("V(out)").unwrap().mag_db[0] / 20.0);
-    assert!(close(g, 0.5 * 10f64.powf(0.75), 1e-2), "{g}");
+    assert!(close(g, 10f64.powf(0.75), 1e-2), "{g}");
     let _ = PI;
 }
 
