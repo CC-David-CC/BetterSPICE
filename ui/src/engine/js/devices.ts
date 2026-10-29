@@ -210,21 +210,41 @@ class Switch extends Dev {
   accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g(); this.pinI[0] = i; this.pinI[1] = -i; }
 }
 class Fuse extends Dev {
-  spec: ParamSpec = { r: { def: 0.01, gt: 0 }, itrip: { def: 1, gt: 0 } };
+  spec: ParamSpec = { r: { def: undefined }, itrip: { def: undefined }, irated: { def: 1, gt: 0 }, i2t: { def: undefined }, imag: { def: undefined } };
   blown = false;
   perStep = true;
+  // Rust thermal.rs Fuse: a fuse with a variant (every new one: fast, slow, breaker) follows its rating, irated:
+  // cold resistance 0.1 / irated^1.3, melting I²t with tau = i2t / itrip² (never blows below itrip = 1.5 irated);
+  // without a variant (older documents) a fixed 10 mΩ that blows at once above itrip (1 A).
+  legacy = true; thermal = false; w = 0; i2 = 0; tau = 1; i2t = 1; imag = Infinity;
+  setup() {
+    const v = this.part.variant, ir = this.p.irated;
+    this.legacy = !v; this.thermal = v === 'thermal' || v === 'thermostat';
+    const set = (k: string) => this.p[k] !== undefined && this.p[k] !== null;
+    if (!set('r')) this.p.r = this.legacy ? 0.01 : 0.1 / ir ** 1.3;
+    if (!set('itrip')) this.p.itrip = this.legacy ? 1 : 1.5 * ir;
+    this.i2t = set('i2t') ? this.p.i2t : (v === 'fast' ? 0.7 : 20) * ir * ir;
+    this.tau = this.i2t / (this.p.itrip * this.p.itrip);
+    this.imag = v === 'breaker' ? (set('imag') ? this.p.imag : 10 * ir) : Infinity;
+  }
   g() { return this.blown ? 1e-9 : 1 / this.p.r; }
   stampA(c: Ctx) { stG(c, this.n[0], this.n[1], this.g()); }
   accept(c: Ctx) {
     const i = (nv(c, this.n[0]) - nv(c, this.n[1])) * this.g();
     this.pinI[0] = i; this.pinI[1] = -i;
-    if (!this.blown && Math.abs(i) > this.p.itrip) {
+    if (this.blown || this.thermal) return;
+    const d = Math.exp(-Math.max(0, c.dt) / this.tau), i2 = i * i;
+    this.w = this.w * d + 0.5 * (this.i2 + i2) * this.tau * (1 - d);
+    this.i2 = i2;
+    const blow = this.legacy ? Math.abs(i) > this.p.itrip : Math.abs(i) >= this.imag || this.w >= this.i2t;
+    if (blow) {
       this.blown = true; this.matrixChanged = true;
-      this.events.push(`${this.id} blew at ${Math.abs(i).toPrecision(3)} A (itrip ${this.p.itrip} A).`);
+      this.events.push(this.legacy ? `${this.id} blew at ${Math.abs(i).toPrecision(3)} A (itrip ${this.p.itrip} A).`
+        : `${this.id} ${this.part.variant === 'breaker' ? 'tripped' : 'blew'} at ${Math.abs(i).toPrecision(3)} A (I²t ${this.w.toPrecision(3)} A²s).`);
     }
   }
-  save() { return this.blown; }
-  restore(s: any) { this.blown = !!s; }
+  save() { return [this.blown, this.w, this.i2]; }
+  restore(s: any) { if (Array.isArray(s)) { this.blown = !!s[0]; this.w = +s[1] || 0; this.i2 = +s[2] || 0; } else this.blown = !!s; }
   extra() { return { blown: this.blown ? 1 : 0 }; }
 }
 class VSwitch extends Dev {
