@@ -181,7 +181,8 @@ function liveProbes(): Record<string, number> {
   const out: Record<string, number> = {};
   if (!f) return out;
   for (const p of C.doc.peek().probes) {
-    try { out[p.label] = S.probeValue(p, f); } catch { /* probe not resolvable */ }
+    // the frame is mapped onto the sheet on screen: its part currents follow that sheet's part order, not the engine's
+    try { out[p.label] = S.probeValue(p, f, C.doc.peek()); } catch { /* probe not resolvable */ }
   }
   return out;
 }
