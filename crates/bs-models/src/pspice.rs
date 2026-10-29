@@ -770,6 +770,47 @@ pub fn bench_circ_libs(b: &Bench, libs: &[PathBuf], prefix: char, model: &str) -
     Circ { lines: l, group: None }
 }
 
+/// A copy of a vendor library PSpice for TI will open. PSpice for TI refuses libraries under the user's AppData folders
+/// ("ORPSIM-16276: library ... is not available"; found with PSpice 23.1: `%LOCALAPPDATA%\BetterSPICE\models`,
+/// `%APPDATA%` fail, the same file under Documents, Public or `%TEMP%` runs), which is where the installers put the
+/// model library. Such a file's folder (its sibling library files, which it may `.LIB` by relative name) is copied
+/// once to `%TEMP%\bspice-pspice\libs\<hash of the folder>` and that copy is used. Other paths are returned as they are.
+pub(crate) fn pspice_readable(p: &Path) -> PathBuf {
+    if !cfg!(windows) {
+        return p.to_path_buf();
+    }
+    let s = p.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let temp = std::env::temp_dir().to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    if !s.contains("\\appdata\\") || s.starts_with(temp.trim_end_matches('\\')) {
+        return p.to_path_buf();
+    }
+    let (Some(dir), Some(name)) = (p.parent(), p.file_name()) else { return p.to_path_buf() };
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.hash(&mut h);
+    let dest = std::env::temp_dir().join("bspice-pspice").join("libs").join(format!("{:016x}", h.finish()));
+    let target = dest.join(name);
+    if !target.is_file() {
+        let _ = std::fs::create_dir_all(&dest);
+        // the folder's library files (not sub-folders; a vendor folder of a few files, capped at 64 MB in all)
+        let mut total = 0u64;
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for e in rd.flatten() {
+                let src = e.path();
+                let len = e.metadata().map(|m| m.len()).unwrap_or(u64::MAX);
+                if src.is_file() && (src == p || total + len <= 64 << 20) {
+                    total = total.saturating_add(len);
+                    let _ = std::fs::copy(&src, dest.join(e.file_name()));
+                }
+            }
+        }
+        if !target.is_file() && std::fs::copy(p, &target).is_err() {
+            return p.to_path_buf();
+        }
+    }
+    target
+}
+
 /// A path PSpice can open: without the `\?\` verbatim prefix of canonicalised Windows paths.
 /// Under Wine (Linux / macOS) an absolute path is written on Wine's `Z:` drive (the whole file system):
 /// `/home/u/x.lib` -> `Z:\home\u\x.lib`.
@@ -995,13 +1036,13 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
             // dependencies its file does not define: PSpice must see their files too
             for r in &deck.resolved {
                 let f = lib.files[r.file].path.clone();
-                let card = format!(".LIB \"{}\"", plain(&f));
+                let card = format!(".LIB \"{}\"", plain(&pspice_readable(&f)));
                 if !lib_cards.contains(&card) {
                     lib_cards.push(card);
                 }
             }
         }
-        let card = format!(".LIB \"{}\"", plain(&v.path));
+        let card = format!(".LIB \"{}\"", plain(&pspice_readable(&v.path)));
         if !lib_cards.contains(&card) {
             lib_cards.push(card);
         }

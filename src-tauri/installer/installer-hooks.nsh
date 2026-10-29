@@ -109,18 +109,22 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  ; Tauri's unassociate restores the previous default and leaves an empty .bsc / .bspart / .bssym key behind
+  ; Tauri's unassociate restores the previous default, which leaves an empty .bsc / .bspart / .bssym key behind, or
+  ; one naming our own (now deleted) class after a reinstall: either way the key is ours to remove
   ${If} $UpdateMode <> 1
     ReadRegStr $0 SHCTX "Software\Classes\.bsc" ""
     ${If} $0 == ""
+    ${OrIf} $0 == "BetterSPICE circuit"
       DeleteRegKey SHCTX "Software\Classes\.bsc"
     ${EndIf}
     ReadRegStr $0 SHCTX "Software\Classes\.bspart" ""
     ${If} $0 == ""
+    ${OrIf} $0 == "BetterSPICE part"
       DeleteRegKey SHCTX "Software\Classes\.bspart"
     ${EndIf}
     ReadRegStr $0 SHCTX "Software\Classes\.bssym" ""
     ${If} $0 == ""
+    ${OrIf} $0 == "BetterSPICE symbol"
       DeleteRegKey SHCTX "Software\Classes\.bssym"
     ${EndIf}
   ${EndIf}
