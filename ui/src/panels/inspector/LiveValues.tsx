@@ -8,6 +8,7 @@ import { eng } from '@/shell/format';
 import { CATALOG } from '@/editor';
 import type { BscPart } from '@/engine/types';
 import { rememberPref } from '@/state/ui';
+import { readoutLabel } from './ext-readouts';
 
 /** Folded or open, for every part (the inspector remounts on each selection) and remembered with the view prefs. */
 const liveOpen = signal(true);
@@ -75,7 +76,8 @@ export function LiveValues({ part }: { part: BscPart }) {
   r.pinV.forEach((v, j) => rows.push({ label: `V ${pin(j)}`, value: v, unit: 'V', title: 'Pin voltage against ground' }));
   r.pinI.forEach((c, j) => rows.push({ label: `I ${pin(j)}`, value: c, unit: 'A', title: 'Current into the part at this pin' }));
   const ex = f.extra?.[part.id];
-  if (ex) for (const [k, v] of Object.entries(ex)) if (typeof v === 'number') rows.push({ label: k, value: v, title: 'Engine readout' });
+  // the model's own readouts, named (ext-readouts.ts); an unnamed key shows as the engine gives it
+  if (ex) for (const [k, v] of Object.entries(ex)) if (typeof v === 'number') { const d = readoutLabel(part.type, k); rows.push({ label: d?.label ?? k, value: v, unit: d?.unit, title: `Engine readout ${k}` }); }
   const show = (x: Row) => typeof x.value === 'string' ? x.value : !isFinite(x.value) ? '–' : x.unit ? eng(floored(x.value, x.unit), x.unit) : eng(x.value, '');
   return (
     <div class={'insp-live insp-sec' + (open ? ' open' : '')}>

@@ -1,0 +1,45 @@
+// Names and units for the engine's extra readouts (Frame.extra[part]: a relay's armature, a motor's speed, a
+// thermistor's temperature), shown in the inspector's Live values. Keys come from the ext models' `readouts`
+// (crates/bs-engine/src/devices/ext/**). A key without an entry keeps its raw name.
+
+type R = { label: string; unit?: string };
+
+const GENERIC: Record<string, R> = {
+  state: { label: 'State' }, on: { label: 'On (1) / off (0)' }, a: { label: 'Armature position (0–1)' }, i_coil: { label: 'Coil current', unit: 'A' },
+  rpm: { label: 'Speed (rpm)' }, torque: { label: 'Torque', unit: 'N·m' }, p_mech: { label: 'Mechanical power', unit: 'W' }, eff: { label: 'Efficiency (0–1)' },
+  angle: { label: 'Angle (°)' }, target: { label: 'Target angle (°)' }, step: { label: 'Step' }, pos: { label: 'Detent position' }, x: { label: 'Plunger travel', unit: 'm' },
+  T: { label: 'Body temperature (°C)' }, temp: { label: 'Temperature (°C)' }, dT: { label: 'Temperature rise (K)' }, r: { label: 'Resistance', unit: 'Ω' },
+  tripped: { label: 'Tripped' }, blown: { label: 'Blown' }, w: { label: 'Melting I²t used (0–1)' },
+  lux: { label: 'Illuminance (lx)' }, i_ph: { label: 'Photocurrent', unit: 'A' }, ic: { label: 'Collector current', unit: 'A' }, if: { label: 'LED current', unit: 'A' },
+  i: { label: 'Current (model)', unit: 'A' }, v: { label: 'Voltage (model)', unit: 'V' }, p: { label: 'Power (model)', unit: 'W' }, energy: { label: 'Energy', unit: 'J' },
+  vout: { label: 'Output voltage', unit: 'V' }, duty: { label: 'Duty (0–1)' }, i_chg: { label: 'Charge current', unit: 'A' }, i_sw: { label: 'Switch current', unit: 'A' },
+  idd: { label: 'Supply current (model)', unit: 'A' }, icc: { label: 'Supply current (model)', unit: 'A' }, vdd: { label: 'Supply voltage', unit: 'V' },
+  soc: { label: 'State of charge (0–1)' }, load: { label: 'Load (× rated)' }, i_cm: { label: 'Common-mode current', unit: 'A' }, i_dm: { label: 'Differential current', unit: 'A' },
+  f_osc: { label: 'Oscillation frequency', unit: 'Hz' }, f: { label: 'Frequency', unit: 'Hz' }, p_drive: { label: 'Drive level', unit: 'W' },
+  spl: { label: 'Loudness (0–1)' }, backlight: { label: 'Backlight (0–1)' }, contrast: { label: 'Contrast (0–1)' }, busy: { label: 'Busy' }, cursor: { label: 'Cursor address' },
+  lit: { label: 'Pixels lit (0–1)' }, bytes: { label: 'Bytes received' }, pixels: { label: 'Pixels written' }, black: { label: 'Black (0–1)' }, refreshes: { label: 'Refreshes' }, sleep: { label: 'Asleep' },
+  run: { label: 'Running' }, out: { label: 'Output' }, carrier: { label: 'Carrier received' }, emf: { label: 'Thermo-EMF', unit: 'V' }, in_reg: { label: 'In regulation' },
+  fault: { label: 'Fault' }, od: { label: 'OD (discharge FET)' }, oc: { label: 'OC (charge FET)' }, vab: { label: 'Bus A − B', unit: 'V' }, vdiff: { label: 'CANH − CANL', unit: 'V' },
+  dominant: { label: 'Dominant' }, ro: { label: 'Receiver output' }, density: { label: 'PDM ones density' }, warm: { label: 'Warmed up (0–1)' }, rs: { label: 'Sensor resistance', unit: 'Ω' },
+  i_out: { label: 'Output current', unit: 'A' }, i_abc: { label: 'Bias current (IABC)', unit: 'A' }, code: { label: 'Wiper code' }, glow: { label: 'Glowing' },
+  i_load: { label: 'Load current', unit: 'A' }, uvlo_ok: { label: 'Above UVLO' }, ok: { label: 'OK' }, vref: { label: 'Reference', unit: 'V' }, comp: { label: 'COMP voltage', unit: 'V' },
+  cycles: { label: 'Switching cycles' }, phase: { label: 'Charge phase' }, in: { label: 'Input bits' }, dir_or_oe: { label: 'DIR / OE' },
+};
+
+/** keys whose meaning depends on the type */
+const BY_TYPE: Record<string, Record<string, R>> = {
+  hall: { b: { label: 'Magnetic field (mT)' }, state: { label: 'Output active' } },
+  solar: { g: { label: 'Irradiance (W/m²)' }, p: { label: 'Power delivered', unit: 'W' } },
+  display: { r: { label: 'Mean red (0–255)' }, g: { label: 'Mean green (0–255)' }, b: { label: 'Mean blue (0–255)' } },
+  ws2812: { r: { label: 'Red (0–255)' }, g: { label: 'Green (0–255)' }, b: { label: 'Blue (0–255)' } },
+  lamp: { p: { label: 'Lamp power', unit: 'W' } },
+  buzzer: { p: { label: 'Drive power', unit: 'W' } }, speaker: { p: { label: 'Drive power', unit: 'W' } },
+  relay: { state: { label: 'Operated' } }, relay_latch: { state: { label: 'Set' } }, ssr: { state: { label: 'Output on' } },
+  charger: { state: { label: 'State (0 off, 1 charging, 2 done)' } },
+  scr: { state: { label: 'Conducting' } }, triac: { state: { label: 'Conducting' } }, diac: { state: { label: 'Conducting' } }, gdt: { state: { label: 'State (0 off, 1 glow, 2 arc)' } },
+  solenoid: { state: { label: 'Pulled in' } }, sw: { state: { label: 'Position' } }, jumper: { state: { label: 'Closed' } },
+};
+
+export function readoutLabel(type: string, key: string): R | undefined {
+  return BY_TYPE[type]?.[key] ?? GENERIC[key];
+}
