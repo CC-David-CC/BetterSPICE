@@ -137,3 +137,19 @@ fn encoder_quadrature_order_and_rpm() {
     };
     assert!(ds.iter().any(|d| d.message.contains("rpm")), "rpm = 1e12 must be rejected: {ds:?}");
 }
+
+#[test]
+fn servo_easing_into_target_keeps_the_live_step() {
+    // the horn closing in on its target used to report a discrete change on every step, which pinned the
+    // live step at the 1 ns event size (servo-pwm-sweep: ~650 k steps for 40 ms of the sweep)
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/power-and-drives/servo-pwm-sweep.bsc");
+    let c = load_path(&p).unwrap();
+    let mut l = Live::new(&c).unwrap();
+    let mut steps = 0u64;
+    while l.frame().t < 0.4 {
+        steps += l.advance(2e-3, 1e9).steps as u64;
+    }
+    assert!(steps < 80_000, "{steps} steps for 0.4 s at dt 10 us");
+    let a = state(&l, "M1");
+    assert!(a > 20.0 && a < 180.0, "the horn follows the sweep: {a}");
+}

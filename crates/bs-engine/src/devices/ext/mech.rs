@@ -277,6 +277,8 @@ pub struct Servo {
     last_pulse: f64,
     holding: bool,
     i_now: f64,
+    /// Supply current at the last step reported as a discrete change (`accept`).
+    i_ev: f64,
     t_acc: f64,
     warned: bool,
     diags: Vec<Diag>,
@@ -314,6 +316,7 @@ impl Servo {
             last_pulse: -1.0,
             holding: false,
             i_now: p.num("i_idle", 6e-3),
+            i_ev: p.num("i_idle", 6e-3),
             t_acc: 0.0,
             warned: false,
             diags: Vec::new(),
@@ -397,7 +400,6 @@ impl Device for Servo {
                 err = (self.target - self.angle).abs();
             }
         }
-        let i_old = self.i_now;
         self.i_now = if !powered {
             0.2 * self.i_idle
         } else if self.holding {
@@ -406,7 +408,14 @@ impl Device for Servo {
         } else {
             self.i_idle
         };
-        (self.i_now - i_old).abs() > 1e-6
+        // Only a jump (a new pulse width, holding or power on / off) restarts the integration. The current eases
+        // off continuously as the horn closes in on its target; reporting every step of that as a change pinned
+        // the step at the 1 ns event size for the whole approach (servo-pwm-sweep ran at 1/8 of real time live).
+        let jump = (self.i_now - self.i_ev).abs() > 0.05 * self.i_stall.max(self.i_idle);
+        if jump {
+            self.i_ev = self.i_now;
+        }
+        jump
     }
     fn max_step(&self) -> f64 {
         5e-4
