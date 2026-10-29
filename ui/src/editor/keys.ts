@@ -11,7 +11,7 @@ export const EDITOR_KEYS: EditorKey[] = [
   { keys: 'V', action: 'Place DC voltage source' }, { keys: 'A', action: 'Place AC (sine) source' }, { keys: 'I', action: 'Place current source' },
   { keys: 'B', action: 'Place power block (opens Power blocks)' }, { keys: 'X', action: 'Place subcircuit / IC' }, { keys: 'G', action: 'Place ground' }, { keys: 'Shift+F', action: 'Place fuse' },
   // tools
-  { keys: 'W', action: 'Wire tool' }, { keys: 'Shift+W', action: 'Bus tool' }, { keys: 'Shift+E', action: 'Bus entry tool (R turns it)' }, { keys: 'P', action: 'Probe tool' }, { keys: 'N', action: 'Net label tool' },
+  { keys: 'W', action: 'Wire tool' }, { keys: 'Shift+W', action: 'Bus tool' }, { keys: 'Shift+E', action: 'Bus entry tool (R turns it)' }, { keys: 'P', action: 'Probe tool' }, { keys: 'Shift+P', action: 'Meter probe tool (the probe shows its value on the schematic)' }, { keys: 'N', action: 'Net label tool' },
   { keys: 'Shift+N', action: 'Global label tool' }, { keys: 'Shift+G', action: 'Power flag tool (VCC)' },
   { keys: 'T', action: 'Text tool' }, { keys: 'Shift+L', action: 'Line tool' }, { keys: 'Shift+R', action: 'Rectangle tool' },
   // while placing
