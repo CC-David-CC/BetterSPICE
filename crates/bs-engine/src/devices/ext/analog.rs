@@ -45,7 +45,7 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
         "isense_hall" => vec![any("sens"), gt0("r_ip"), gt0("bw")],
         "mult" => vec![gt0("scale"), gt0("bw")],
         "audioamp" => vec![any("gain"), gt0("pout"), ge0("iq"), range("eff", 0.05, 1.0), ge0("rail"), ge0("fsw")],
-        "digipot" => vec![gt0("r"), range("steps", 2.0, 1024.0), ge0("code"), ge0("r_w")],
+        "digipot" => vec![gt0("r"), range("steps", 2.0, 1024.0), ge0("code"), ge0("r_w"), range("addr", 0.0, 127.0)],
         "display" => vec![ge0("idd"), gt0("vf_bl")],
         _ => return None,
     })
@@ -496,6 +496,11 @@ struct AmpP {
     kind: AmpKind,
     rail: f64,
     vos: f64,
+    /// slew limit of the pole node, as tau * slew (V): the pole current saturates at it,
+    /// so dY/dt never exceeds `slew` (INFINITY = no limit)
+    sv: f64,
+    /// common-mode gain over differential gain (1 / CMRR), input referred
+    cm: f64,
 }
 
 /// v: [Y, n1 .. n7]; nodes per kind:
@@ -513,11 +518,17 @@ fn amp_target(p: &AmpP, v: &[f64], i: &mut [f64]) {
     let (t, lo, hi) = match p.kind {
         AmpKind::InampRg { rf, rbuf } => {
             let (ip, im, r1, r2, rf_, vp, vn) = (v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
-            let i1 = (ip - r1) / rbuf;
-            let i2 = (im - r2) / rbuf;
-            (rf_ + (r1 - r2) + rf * (i1 - i2) + p.vos, vn, vp)
+            // buffer currents through rbuf, their targets carrying the input-referred error (buf_i)
+            let d = 0.5 * (p.vos + p.cm * (0.5 * (ip + im) - 0.5 * (vp + vn)));
+            let i1 = (ip + d - r1) / rbuf;
+            let i2 = (im - d - r2) / rbuf;
+            // the offset and common-mode error are input referred, in the input buffers
+            (rf_ + (r1 - r2) + rf * (i1 - i2), vn, vp)
         }
-        AmpKind::Diff { gain } => (v[3] + gain * (v[1] - v[2] - p.vos), v[5], v[4]),
+        AmpKind::Diff { gain } => {
+            let vcm = 0.5 * (v[1] + v[2]) - 0.5 * (v[4] + v[5]);
+            (v[3] + gain * (v[1] - v[2] - p.vos + p.cm * vcm), v[5], v[4])
+        }
         AmpKind::Mult { scale } => ((v[1] - v[2]) * (v[3] - v[4]) / scale + v[5], v[7], v[6]),
         AmpKind::Hall { sens, rip } => {
             let i_ip = (v[1] - v[2]) / rip;
@@ -542,7 +553,17 @@ fn amp_target(p: &AmpP, v: &[f64], i: &mut [f64]) {
     };
     let rail = p.rail.min(0.25 * (hi - lo).abs().max(1e-3));
     let tc = sclamp(t, lo + rail, hi - rail, 0.02);
-    i[0] = v[0] - tc;
+    let e = v[0] - tc;
+    i[0] = if p.sv.is_finite() { p.sv * (e / p.sv).tanh() } else { e };
+}
+
+/// Input buffer of the rg inamp with its input-referred error: nodes [rg, v+, v-, in, other in];
+/// `off` = (sign, vos, 1 / CMRR): rg follows in + sign (vos + vcm / CMRR) / 2.
+fn buf_i(r: f64, off: (f64, f64, f64), v: &[f64], i: &mut [f64]) {
+    let vcm = 0.5 * (v[3] + v[4]) - 0.5 * (v[1] + v[2]);
+    let w = [v[0], v[1], v[2], v[3] + off.0 * 0.5 * (off.1 + off.2 * vcm)];
+    out_stage(r, &w, i);
+    i[4] = 0.0;
 }
 
 struct OutDef {
@@ -567,6 +588,11 @@ pub struct Amp {
     isrc: Vec<(G2, f64, usize, usize)>,
     /// Input buffers of the rg inamp: nodes [rg pin, in pin, v+, v-] through rbuf.
     bufs: Vec<(FdBlock, usize, usize, f64)>,
+    /// rg inamp: per buffer (other input pin, sign, vos, 1 / CMRR) of the input-referred error
+    buf_off: Vec<Option<(usize, f64, f64, f64)>>,
+    /// audioamp shutdown: (SD pin, GND pin) and the enabled state (SD high or open)
+    sd: Option<(usize, usize)>,
+    on: bool,
     /// LM386: in+/in- drive a Norton into the gain pins (VCCS): handles and pins.
     vccs: Option<([usize; 4], [usize; 4])>,
     readout: &'static str,
@@ -575,7 +601,7 @@ pub struct Amp {
 impl Amp {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         let i = |n: &str| idx(p, n);
-        let mut a = Amp { nets: p.nets.clone(), outs: Vec::new(), taus: Vec::new(), lin: Vec::new(), isrc: Vec::new(), bufs: Vec::new(), vccs: None, readout: "out" };
+        let mut a = Amp { nets: p.nets.clone(), outs: Vec::new(), taus: Vec::new(), lin: Vec::new(), isrc: Vec::new(), bufs: Vec::new(), buf_off: Vec::new(), sd: None, on: true, vccs: None, readout: "out" };
         let none = usize::MAX;
         let mk = |pin: usize, vp: usize, vn: usize, r: f64, kind: AmpKind, tn: [usize; 7], rail: f64, vos: f64| OutDef {
             pin,
@@ -585,27 +611,36 @@ impl Amp {
             fd: FdBlock::default(),
             pole: None,
             tgt: FdBlock::default(),
-            p: AmpP { kind, rail, vos },
+            p: AmpP { kind, rail, vos, sv: f64::INFINITY, cm: 0.0 },
             tnodes: tn,
         };
         match p.kind.as_str() {
             "inamp" => {
                 let var = p.variant.as_deref().unwrap_or("rg");
                 let (vp, vn) = (i("v+"), i("v-"));
+                let (vos, cm) = (p.num("vos", 50e-6), 10f64.powf(-p.num("cmrr_db", 100.0) / 20.0));
                 if var == "rg" {
                     let rf = p.num("rf", 24.7e3);
                     let rbuf = 0.01;
                     let tn = [i("in+"), i("in-"), i("rg1"), i("rg2"), i("ref"), vp, vn];
-                    a.outs.push(mk(i("out"), vp, vn, 1.0, AmpKind::InampRg { rf, rbuf }, tn, p.num("rail", 1.2), p.num("vos", 50e-6)));
+                    let mut o = mk(i("out"), vp, vn, 1.0, AmpKind::InampRg { rf, rbuf }, tn, p.num("rail", 1.2), vos);
+                    o.p.cm = cm;
+                    a.outs.push(o);
                     a.bufs.push((FdBlock::default(), i("rg1"), i("in+"), rbuf));
                     a.bufs.push((FdBlock::default(), i("rg2"), i("in-"), rbuf));
+                    a.buf_off.push(Some((i("in-"), 1.0, vos, cm)));
+                    a.buf_off.push(Some((i("in+"), -1.0, vos, cm)));
                 } else {
                     let tn = [i("in+"), i("in-"), i("ref"), vp, vn, none, none];
-                    a.outs.push(mk(i("out"), vp, vn, 1.0, AmpKind::Diff { gain: p.num("gain", 1.0) }, tn, p.num("rail", 1.2), p.num("vos", 50e-6)));
+                    let mut o = mk(i("out"), vp, vn, 1.0, AmpKind::Diff { gain: p.num("gain", 1.0) }, tn, p.num("rail", 1.2), vos);
+                    o.p.cm = cm;
+                    a.outs.push(o);
                 }
-                // pole at gbw / gain (closed loop)
+                // pole at gbw / gain (closed loop), slew-limited at `slew`
                 let g = if var == "rg" { 10.0 } else { p.num("gain", 1.0).abs().max(1.0) };
-                a.taus.push(g / (2.0 * PI * p.num("gbw", 1e6)));
+                let tau = g / (2.0 * PI * p.num("gbw", 1e6));
+                a.taus.push(tau);
+                a.outs[0].p.sv = tau * p.num("slew", 1.2e6);
                 a.isrc.push((G2::default(), p.num("iq", 1.3e-3), vp, vn));
             }
             "mult" => {
@@ -627,6 +662,7 @@ impl Amp {
                 a.taus.push(1.0 / (2.0 * PI * p.num("bw", 80e3)));
                 a.lin.push((G2::default(), 1.0 / rip, i("ip+"), i("ip-")));
                 a.bufs.push((FdBlock::default(), i("out"), i("filt"), 10.0));
+                a.buf_off.push(None);
                 a.isrc.push((G2::default(), 10e-3, vcc, gnd));
                 a.readout = "out";
             }
@@ -670,7 +706,9 @@ impl Amp {
                         let tn = [i("IN"), gnd, vdd, gnd, none, none, none];
                         a.outs.push(mk(i("OUT"), vdd, gnd, 0.2, AmpKind::Audio { gain, sign: 1.0 }, tn, p.num("rail", 0.3), 0.0));
                         a.lin.push((G2::default(), 1.0 / 20e3, i("IN"), gnd));
-                        a.lin.push((G2::default(), 1e-9, i("SD"), gnd));
+                        // SD: active low, 300 k internal pull-up (open = on)
+                        a.lin.push((G2::default(), 1.0 / 300e3, i("SD"), vdd));
+                        a.sd = Some((i("SD"), gnd));
                         a.isrc.push((G2::default(), p.num("iq", 4e-3), vdd, gnd));
                     }
                     _ => {
@@ -680,7 +718,8 @@ impl Amp {
                         a.outs.push(mk(i("OUT-"), vdd, gnd, 0.2, AmpKind::Audio { gain: 0.5 * gain, sign: -1.0 }, tn, p.num("rail", 0.3), 0.0));
                         a.lin.push((G2::default(), 1.0 / 20e3, i("IN+"), gnd));
                         a.lin.push((G2::default(), 1.0 / 20e3, i("IN-"), gnd));
-                        a.lin.push((G2::default(), 1e-9, i("SD"), gnd));
+                        a.lin.push((G2::default(), 1.0 / 300e3, i("SD"), vdd));
+                        a.sd = Some((i("SD"), gnd));
                         a.isrc.push((G2::default(), p.num("iq", 4e-3), vdd, gnd));
                     }
                 }
@@ -695,6 +734,12 @@ impl Amp {
             a.taus.push(t);
         }
         Ok(Box::new(a))
+    }
+    /// SD level with hysteresis (VIL 0.7 V / VIH 1.1 V above GND): Some(enabled) for audio amps with SD.
+    fn sd_level(&self, x: &[f64]) -> Option<bool> {
+        let (sd, gnd) = self.sd?;
+        let v = x[self.nets[sd]] - x[self.nets[gnd]];
+        Some(if self.on { v > 0.7 } else { v > 1.1 })
     }
     fn node(&self, pin: usize) -> usize {
         if pin == usize::MAX {
@@ -723,10 +768,13 @@ impl Device for Amp {
             *g = G2::new(s, nets[*a], nets[*b]);
         }
         let n = |p: usize| nets[p];
-        for (fd, rg, inp, _) in self.bufs.iter_mut() {
-            // buffer: nodes [rg, v+, v-, in]
+        for (k, (fd, rg, inp, _)) in self.bufs.iter_mut().enumerate() {
+            // buffer: nodes [rg, v+, v-, in] (+ the other input for the input-referred error)
             let (vp, vn) = (self.outs[0].vp, self.outs[0].vn);
-            *fd = FdBlock::new(s, &[n(*rg), n(vp), n(vn), n(*inp)]);
+            *fd = match self.buf_off[k] {
+                Some((other, ..)) => FdBlock::new(s, &[n(*rg), n(vp), n(vn), n(*inp), n(other)]),
+                None => FdBlock::new(s, &[n(*rg), n(vp), n(vn), n(*inp)]),
+            };
         }
         if let Some((h, pins)) = self.vccs.as_mut() {
             // current (v(in+) - v(in-)) / 150 into GAIN1, out of GAIN8
@@ -734,28 +782,36 @@ impl Device for Amp {
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
+        let on = self.on;
         for o in self.outs.iter_mut() {
-            let p = o.p;
+            // the slew limit is a rate: none in a DC solve
+            let p = if cx.ag0 == 0.0 { AmpP { sv: f64::INFINITY, ..o.p } } else { o.p };
             o.tgt.load(cx, |v, i| amp_target(&p, v, i));
             if let Some(pl) = &o.pole {
                 pl.load(cx);
             }
-            let r = o.r;
+            // shutdown: outputs high impedance
+            let r = if on { o.r } else { 1e9 };
             o.fd.load(cx, |v, i| out_stage(r, v, i));
         }
         for (g, c, _, _) in &self.lin {
             g.conductance(cx, *c);
         }
+        let kq = if on { 1.0 } else { 1e-3 };
         for (g, i0, _, _) in &self.isrc {
+            let i0 = i0 * kq;
             let v = g.v(cx.x);
             let th = (v / 0.3).tanh();
             let gg = i0 * (1.0 - th * th) / 0.3;
             g.conductance(cx, gg);
             g.current(cx, i0 * th - gg * v);
         }
-        for (fd, _, _, r) in self.bufs.iter_mut() {
+        for (k, (fd, _, _, r)) in self.bufs.iter_mut().enumerate() {
             let r = *r;
-            fd.load(cx, |v, i| out_stage(r, v, i));
+            match self.buf_off[k] {
+                Some((_, sg, vos, cm)) => fd.load(cx, |v, i| buf_i(r, (sg, vos, cm), v, i)),
+                None => fd.load(cx, |v, i| out_stage(r, v, i)),
+            }
         }
         if let Some((h, _)) = &self.vccs {
             let g = 1.0 / 150.0;
@@ -771,10 +827,11 @@ impl Device for Amp {
             *v = 0.0;
         }
         let nn = |p: usize| if p == usize::MAX { 0 } else { self.nets[p] };
-        let mut i4 = [0.0; 4];
+        let mut i4 = [0.0; 5];
+        let kq = if self.on { 1.0 } else { 1e-3 };
         for o in &self.outs {
             let y = o.pole.as_ref().map_or(0, |p| p.y);
-            out_stage(o.r, &[x[nn(o.pin)], x[nn(o.vp)], x[nn(o.vn)], x[y]], &mut i4);
+            out_stage(if self.on { o.r } else { 1e9 }, &[x[nn(o.pin)], x[nn(o.vp)], x[nn(o.vn)], x[y]], &mut i4);
             out[o.pin] += i4[0];
             out[o.vp] += i4[1];
             out[o.vn] += i4[2];
@@ -785,13 +842,16 @@ impl Device for Amp {
             out[*b] -= i;
         }
         for (g, i0, a, b) in &self.isrc {
-            let i = i0 * (g.v(x) / 0.3).tanh();
+            let i = kq * i0 * (g.v(x) / 0.3).tanh();
             out[*a] += i;
             out[*b] -= i;
         }
-        for (_, rg, inp, r) in &self.bufs {
+        for (k, (_, rg, inp, r)) in self.bufs.iter().enumerate() {
             let (vp, vn) = (self.outs[0].vp, self.outs[0].vn);
-            out_stage(*r, &[x[nn(*rg)], x[nn(vp)], x[nn(vn)], x[nn(*inp)]], &mut i4);
+            match self.buf_off[k] {
+                Some((other, sg, vos, cm)) => buf_i(*r, (sg, vos, cm), &[x[nn(*rg)], x[nn(vp)], x[nn(vn)], x[nn(*inp)], x[nn(other)]], &mut i4),
+                None => out_stage(*r, &[x[nn(*rg)], x[nn(vp)], x[nn(vn)], x[nn(*inp)]], &mut i4),
+            }
             out[*rg] += i4[0];
             out[vp] += i4[1];
             out[vn] += i4[2];
@@ -802,9 +862,36 @@ impl Device for Amp {
             out[pins[1]] += i;
         }
     }
+    fn event(&self, a: &AcceptCtx) -> bool {
+        !a.dc && self.sd_level(a.x).is_some_and(|on| on != self.on)
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        match self.sd_level(a.x) {
+            Some(on) if on != self.on => {
+                self.on = on;
+                true
+            }
+            _ => false,
+        }
+    }
+    fn save(&self) -> Vec<f64> {
+        if self.sd.is_some() {
+            vec![self.on as u8 as f64]
+        } else {
+            Vec::new()
+        }
+    }
+    fn restore(&mut self, s: &[f64]) {
+        if let (Some(_), Some(&on)) = (self.sd, s.first()) {
+            self.on = on != 0.0;
+        }
+    }
     fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         if let Some(p) = self.outs.first().and_then(|o| o.pole.as_ref()) {
             out.push((self.readout, x[p.y]));
+        }
+        if self.sd.is_some() {
+            out.push(("on", self.on as u8 as f64));
         }
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
@@ -840,6 +927,8 @@ pub struct Digipot {
     lv: u8,
     shift: u32,
     nbits: u32,
+    /// i2c: bit-level target (MCP4017, address `addr`) and its open-drain SDA pull-down
+    i2c: Option<(super::models_a::I2cTarget, Contact)>,
 }
 
 impl Digipot {
@@ -848,10 +937,16 @@ impl Digipot {
         let i = |n: &str| idx(p, n);
         let (pins, ctl, vss, vdd, mode) = match var {
             "spi" => ([i("P0A"), i("P0W"), i("P0B")], vec![i("nCS"), i("SCK"), i("SDI_SDO")], i("VSS"), i("VDD"), 1),
-            "i2c" => ([i("W"), i("W"), i("B")], vec![], i("VSS"), i("VDD"), 2),
+            "i2c" => ([i("W"), i("W"), i("B")], vec![i("SCL"), i("SDA")], i("VSS"), i("VDD"), 2),
             _ => ([i("VH"), i("VW"), i("VL")], vec![i("nINC"), i("U_nD"), i("nCS")], i("VSS"), i("VCC"), 0),
         };
-        let steps = p.num("steps", if var == "spi" { 129.0 } else { 100.0 });
+        let steps = p.num("steps", match var {
+            "spi" => 129.0,
+            "i2c" => 128.0,
+            _ => 100.0,
+        });
+        // MCP4017: fixed address 0101111; SDA pulls low through about 100 ohm (VOL 0.4 V at 3 mA)
+        let i2c = (var == "i2c").then(|| (super::models_a::I2cTarget::new(p.num("addr", 47.0).round().clamp(0.0, 127.0) as u8), Contact::new(p.nets[i("SDA")], p.nets[i("VSS")], 100.0, 1e9, 20e-9, false)));
         Ok(Box::new(Digipot {
             nets: p.nets.clone(),
             pins,
@@ -870,6 +965,7 @@ impl Digipot {
             lv: 0,
             shift: 0,
             nbits: 0,
+            i2c,
         }))
     }
     fn rest(p: &Part) -> (Option<String>, serde_json::Map<String, serde_json::Value>) {
@@ -903,6 +999,9 @@ impl Device for Digipot {
         let n = &self.nets;
         self.gh = G2::new(s, n[self.pins[0]], n[self.pins[1]]);
         self.gl = G2::new(s, n[self.pins[1]], n[self.pins[2]]);
+        if let Some((_, sw)) = self.i2c.as_mut() {
+            sw.setup(s);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let (rh, rl) = self.rs();
@@ -910,6 +1009,15 @@ impl Device for Digipot {
             self.gh.conductance(cx, 1.0 / rh);
         }
         self.gl.conductance(cx, 1.0 / rl);
+        if let Some((_, sw)) = &self.i2c {
+            sw.load(cx);
+        }
+    }
+    fn has_breakpoints(&self) -> bool {
+        self.i2c.is_some()
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        self.i2c.as_ref().map_or(f64::INFINITY, |(_, sw)| sw.next_breakpoint(t))
     }
     fn event(&self, a: &AcceptCtx) -> bool {
         !a.dc && !self.ctl.is_empty() && self.read(a.x) != self.lv
@@ -921,6 +1029,25 @@ impl Device for Digipot {
         let b = self.read(a.x);
         let prev = self.lv;
         self.lv = b;
+        if let Some((tg, sw)) = self.i2c.as_mut() {
+            // I2C: SCL bit 0, SDA bit 1; a write sets the wiper (7 bits, MCP4017), a read returns it
+            let (scl, sda) = (b & 1 == 1, b >> 1 & 1 == 1);
+            if a.dc {
+                tg.set_levels(scl, sda);
+                return sw.accept(a.t);
+            }
+            let old = self.code;
+            let mask = if self.steps > 128.0 { 0xff } else { 0x7f };
+            if let Some(w) = tg.step(scl, sda, (self.code.round() as u8) & mask) {
+                self.code = ((w & mask) as f64).clampf(0.0, self.steps - 1.0);
+            }
+            let mut ch = self.code != old;
+            if tg.low() != sw.closed() {
+                sw.go(a.t, tg.low(), 0.0);
+                ch = true;
+            }
+            return sw.accept(a.t) | ch;
+        }
         if a.dc || b == prev {
             return false;
         }
@@ -968,6 +1095,11 @@ impl Device for Digipot {
         out[self.pins[0]] += ih;
         out[self.pins[1]] += il - ih;
         out[self.pins[2]] -= il;
+        if let Some((_, sw)) = &self.i2c {
+            let i = sw.current(x);
+            out[self.ctl[1]] += i;
+            out[self.vss] -= i;
+        }
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("code", self.code));
@@ -983,12 +1115,21 @@ impl Device for Digipot {
         Ok(Self::rest(p) == self.rest)
     }
     fn save(&self) -> Vec<f64> {
-        vec![self.code, self.lv as f64, self.shift as f64, self.nbits as f64]
+        let mut v = vec![self.code, self.lv as f64, self.shift as f64, self.nbits as f64];
+        if let Some((tg, sw)) = &self.i2c {
+            v.extend_from_slice(&tg.save());
+            v.push(sw.closed() as u8 as f64);
+        }
+        v
     }
     fn restore(&mut self, s: &[f64]) {
         if let [code, lv, shift, nbits, ..] = *s {
             self.code = code.clampf(0.0, self.steps - 1.0);
             (self.lv, self.shift, self.nbits) = (lv as u8, shift as u32, nbits as u32);
+        }
+        if let (Some((tg, sw)), Some(r)) = (self.i2c.as_mut(), s.get(4..11)) {
+            tg.restore(r);
+            sw.set_now(r[6] != 0.0);
         }
     }
 }

@@ -871,7 +871,18 @@ pub struct Hbridge2 {
     deadtime: f64,
     sup: G2,
     t_acc: f64,
+    /// overcurrent protection per bridge (DRV8833): a switch current above `ilim` turns
+    /// that bridge off until `ocp[ch]` (retry after OCP_RETRY)
+    ilim: f64,
+    ocp: [f64; 2],
+    ocp_on: [bool; 2],
+    id: String,
+    warned: bool,
+    diags: Vec<Diag>,
 }
+
+/// DRV8833 overcurrent retry time (tOCR).
+const OCP_RETRY: f64 = 1.6e-3;
 
 impl Hbridge2 {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
@@ -900,7 +911,29 @@ impl Hbridge2 {
                 dl: Led::with_is(n[gnd], n[o], 1e-12, 1.3),
             })
             .collect();
-        Ok(Box::new(Hbridge2 { nets: n.clone(), halves, ins, vm, gnd, ctl_ref, pwm_dir, lv: 0, deadtime: p.num("deadtime", 2e-7), sup: G2::default(), t_acc: 0.0 }))
+        Ok(Box::new(Hbridge2 {
+            nets: n.clone(),
+            halves,
+            ins,
+            vm,
+            gnd,
+            ctl_ref,
+            pwm_dir,
+            lv: 0,
+            deadtime: p.num("deadtime", 2e-7),
+            sup: G2::default(),
+            t_acc: 0.0,
+            ilim: p.num("ilim", 2.0),
+            ocp: [f64::NEG_INFINITY; 2],
+            ocp_on: [false; 2],
+            id: p.id.clone(),
+            warned: false,
+            diags: Vec::new(),
+        }))
+    }
+    /// Largest switch current (high or low side, either direction) of bridge `ch` at time t.
+    fn sw_i(&self, x: &[f64], t: f64, ch: usize) -> f64 {
+        self.halves[2 * ch..2 * ch + 2].iter().map(|h| h.hi.current_at(x, t).abs().max(h.lo.current_at(x, t).abs())).fold(0.0, f64::max)
     }
     fn read(&self, x: &[f64]) -> u32 {
         let g = x[self.nets[self.gnd]];
@@ -976,16 +1009,42 @@ impl Device for Hbridge2 {
         self.halves.iter().all(|h| h.dh.converged(x) && h.dl.converged(x))
     }
     fn event(&self, a: &AcceptCtx) -> bool {
-        !a.dc && self.read(a.x) != self.lv
+        !a.dc && (self.read(a.x) != self.lv || (0..2).any(|c| !self.ocp_on[c] && self.sw_i(a.x, a.t, c) > self.ilim))
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let t = a.t;
         self.t_acc = t;
         let b = self.read(a.x);
         let mut ch = false;
-        if b != self.lv || a.dc {
+        let mut redo = b != self.lv || a.dc;
+        if !a.dc {
+            for c in 0..2 {
+                if self.ocp_on[c] && t >= self.ocp[c] - 1e-12 {
+                    self.ocp_on[c] = false; // retry
+                    redo = true;
+                } else if !self.ocp_on[c] {
+                    let i = self.sw_i(a.x, t, c);
+                    if i > self.ilim {
+                        self.ocp_on[c] = true;
+                        self.ocp[c] = t + OCP_RETRY;
+                        redo = true;
+                        if !self.warned {
+                            self.warned = true;
+                            self.diags.push(rating(&self.id, "output current (overcurrent shutdown)", i, "A", "ilim", self.ilim, t));
+                        }
+                    }
+                }
+            }
+        }
+        if redo {
             self.lv = b;
-            let st = self.states(b);
+            let mut st = self.states(b);
+            for c in 0..2 {
+                if self.ocp_on[c] {
+                    st[2 * c] = (false, false);
+                    st[2 * c + 1] = (false, false);
+                }
+            }
             let dt = self.deadtime;
             for (h, (on_h, on_l)) in self.halves.iter_mut().zip(st) {
                 for (c, on) in [(&mut h.hi, on_h), (&mut h.lo, on_l)] {
@@ -1010,7 +1069,11 @@ impl Device for Hbridge2 {
         true
     }
     fn next_breakpoint(&self, t: f64) -> f64 {
-        self.halves.iter().map(|h| h.hi.next_breakpoint(t).min(h.lo.next_breakpoint(t))).fold(f64::INFINITY, f64::min)
+        let b = self.halves.iter().map(|h| h.hi.next_breakpoint(t).min(h.lo.next_breakpoint(t))).fold(f64::INFINITY, f64::min);
+        (0..2).filter(|&c| self.ocp_on[c] && self.ocp[c] > t).map(|c| self.ocp[c]).fold(b, f64::min)
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        std::mem::take(&mut self.diags)
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         for v in out.iter_mut() {

@@ -832,11 +832,17 @@ fn ota_i(rout: f64, v: &[f64], i: &mut [f64]) {
     let iabc = 0.05 * softplus((v[2] - v[5] - 1.2) / 0.05) / 100.0;
     // output current delivered out of OUT; positive is sourced from v+, negative sunk into v-
     let io = iabc * (vd / (2.0 * crate::num::VT)).tanh();
+    // output compliance: the current mirrors saturate within 0.8 V of either rail
+    // (LM13700 VOM +-14.2 V on +-15 V), so OUT never passes the supplies
+    let room = |h: f64| 0.5 * (1.0 + ((h - 0.8) / 0.05).tanh());
+    let src = smax(io, 0.0, 1e-12);
+    let src_c = src * room(v[4] - v[3]);
+    let io = src_c + (io - src) * room(v[3] - v[5]);
     i[0] = 0.0;
     i[1] = 0.0;
     i[2] = iabc;
     i[3] = -io + (v[3] - v[5]) / rout;
-    i[4] = smax(io, 0.0, 1e-12);
+    i[4] = src_c;
     i[5] = -(i[2] + i[3] + i[4]);
 }
 
