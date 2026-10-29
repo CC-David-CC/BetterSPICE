@@ -816,6 +816,14 @@
     "file": "switching-converters/buck-constant-on-time.bsc"
   },
   {
+    "category": "Switching converters",
+    "family": "power",
+    "slug": "tps54202-buck-adjustable",
+    "name": "TPS54202 buck with adjustable feedback",
+    "description": "TPS54202-equivalent synchronous buck (12 V to 5 V, 2 A, 500 kHz, Vref 0.596 V, 148/78 mΩ switches, 10 µH, 2×22 µF). The feedback bottom resistor is a 50k pot: turn it while the circuit runs and watch Vout, the output ripple and the inductor current change.",
+    "file": "switching-converters/tps54202-buck-adjustable.bsc"
+  },
+  {
     "category": "Linear regulators",
     "family": "power",
     "slug": "zener-bjt-pass",
@@ -1275,7 +1283,7 @@
     "category": "Oscillators",
     "family": "timing",
     "slug": "wien-bridge-diode-limited",
-    "name": "Wien-bridge oscillator with diode amplitude control",
+    "name": "Wien-bridge oscillator, 1 kHz, soft diode limiting (1.6 V peak)",
     "description": "R = 10 kΩ and C = 16 nF set 1 kHz. The gain 1 + Rf/Rg starts above 3 and the diodes across part of Rf shunt more of it as the swing grows, so the amplitude settles at about 1.6 V peak with low distortion instead of clipping at the supply.",
     "file": "oscillators/wien-bridge-diode-limited.bsc"
   },

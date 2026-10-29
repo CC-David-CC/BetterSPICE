@@ -1,0 +1,917 @@
+{
+ "bsc": 1,
+ "name": "TPS54202 buck with adjustable feedback",
+ "category": "Switching converters",
+ "description": "TPS54202-equivalent synchronous buck (12 V to 5 V, 2 A, 500 kHz, Vref 0.596 V, 148/78 mΩ switches, 10 µH, 2×22 µF). The feedback bottom resistor is a 50k pot: turn it while the circuit runs and watch Vout, the output ripple and the inductor current change.",
+ "sim": {
+  "dt": 2e-8,
+  "speed": 0.0001,
+  "vRange": 12,
+  "simulate": {
+   "stop": 0.006,
+   "maxStep": 2e-8
+  }
+ },
+ "parts": [
+  {
+   "id": "V_IN",
+   "type": "vdc",
+   "pins": [
+    [
+     -14,
+     4
+    ],
+    [
+     -14,
+     8
+    ]
+   ],
+   "p": {
+    "ref": "V_IN",
+    "v": 12,
+    "value": "12 V input"
+   }
+  },
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     -14,
+     8
+    ]
+   ],
+   "p": {
+    "ref": "GND1"
+   }
+  },
+  {
+   "id": "V_REF",
+   "type": "vpwl",
+   "pins": [
+    [
+     -14,
+     14
+    ],
+    [
+     -14,
+     18
+    ]
+   ],
+   "p": {
+    "ref": "V_REF",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.002,
+      0.596
+     ],
+     [
+      1,
+      0.596
+     ]
+    ],
+    "value": "0.596 V ref, 2 ms soft start"
+   }
+  },
+  {
+   "id": "GND2",
+   "type": "gnd",
+   "pins": [
+    [
+     -14,
+     18
+    ]
+   ],
+   "p": {
+    "ref": "GND2"
+   }
+  },
+  {
+   "id": "V_RAMP",
+   "type": "vpulse",
+   "pins": [
+    [
+     -14,
+     24
+    ],
+    [
+     -14,
+     28
+    ]
+   ],
+   "p": {
+    "ref": "V_RAMP",
+    "v1": 0.05,
+    "v2": 1.05,
+    "delay": 0,
+    "rise": 0.00000198,
+    "fall": 1e-8,
+    "width": 0,
+    "period": 0.000002,
+    "value": "500 kHz ramp 0.05-1.05 V"
+   }
+  },
+  {
+   "id": "GND3",
+   "type": "gnd",
+   "pins": [
+    [
+     -14,
+     28
+    ]
+   ],
+   "p": {
+    "ref": "GND3"
+   }
+  },
+  {
+   "id": "V_5",
+   "type": "vdc",
+   "pins": [
+    [
+     -8,
+     14
+    ],
+    [
+     -8,
+     18
+    ]
+   ],
+   "p": {
+    "ref": "V_5",
+    "v": 5,
+    "value": "5 V (internal)"
+   }
+  },
+  {
+   "id": "GND4",
+   "type": "gnd",
+   "pins": [
+    [
+     -8,
+     18
+    ]
+   ],
+   "p": {
+    "ref": "GND4"
+   }
+  },
+  {
+   "id": "V_HALF",
+   "type": "vdc",
+   "pins": [
+    [
+     -8,
+     24
+    ],
+    [
+     -8,
+     28
+    ]
+   ],
+   "p": {
+    "ref": "V_HALF",
+    "v": 2.5,
+    "value": "2.5 V (gate logic)"
+   }
+  },
+  {
+   "id": "GND5",
+   "type": "gnd",
+   "pins": [
+    [
+     -8,
+     28
+    ]
+   ],
+   "p": {
+    "ref": "GND5"
+   }
+  },
+  {
+   "id": "S_HS",
+   "type": "vswitch",
+   "pins": [
+    [
+     10,
+     2
+    ],
+    [
+     10,
+     6
+    ],
+    [
+     8,
+     3
+    ],
+    [
+     8,
+     5
+    ]
+   ],
+   "p": {
+    "ref": "S_HS",
+    "von": 2.5,
+    "voff": 2,
+    "ron": 0.148,
+    "roff": 1000000000,
+    "value": "high-side FET 148 mΩ"
+   }
+  },
+  {
+   "id": "GND6",
+   "type": "gnd",
+   "pins": [
+    [
+     8,
+     5
+    ]
+   ],
+   "p": {
+    "ref": "GND6"
+   }
+  },
+  {
+   "id": "S_LS",
+   "type": "vswitch",
+   "pins": [
+    [
+     10,
+     8
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     8,
+     9
+    ],
+    [
+     8,
+     11
+    ]
+   ],
+   "p": {
+    "ref": "S_LS",
+    "von": 1,
+    "voff": 0,
+    "ron": 0.078,
+    "roff": 1000000000,
+    "value": "low-side FET 78 mΩ"
+   }
+  },
+  {
+   "id": "GND7",
+   "type": "gnd",
+   "pins": [
+    [
+     10,
+     12
+    ]
+   ],
+   "p": {
+    "ref": "GND7"
+   }
+  },
+  {
+   "id": "L1",
+   "type": "ind",
+   "pins": [
+    [
+     12,
+     6
+    ],
+    [
+     16,
+     6
+    ]
+   ],
+   "p": {
+    "ref": "L1",
+    "l": 0.00001,
+    "dcr": 0.025,
+    "value": "10µH"
+   }
+  },
+  {
+   "id": "C_OUT",
+   "type": "cap",
+   "pins": [
+    [
+     20,
+     6
+    ],
+    [
+     20,
+     10
+    ]
+   ],
+   "p": {
+    "ref": "C_OUT",
+    "c": 0.000044,
+    "esr": 0.004,
+    "value": "2×22µF X5R"
+   }
+  },
+  {
+   "id": "GND8",
+   "type": "gnd",
+   "pins": [
+    [
+     20,
+     10
+    ]
+   ],
+   "p": {
+    "ref": "GND8"
+   }
+  },
+  {
+   "id": "R_LOAD",
+   "type": "res",
+   "pins": [
+    [
+     24,
+     6
+    ],
+    [
+     24,
+     10
+    ]
+   ],
+   "p": {
+    "ref": "R_LOAD",
+    "r": 2.5,
+    "value": "2.5Ω (2 A)"
+   }
+  },
+  {
+   "id": "GND9",
+   "type": "gnd",
+   "pins": [
+    [
+     24,
+     10
+    ]
+   ],
+   "p": {
+    "ref": "GND9"
+   }
+  },
+  {
+   "id": "R_TOP",
+   "type": "res",
+   "pins": [
+    [
+     28,
+     6
+    ],
+    [
+     28,
+     10
+    ]
+   ],
+   "p": {
+    "ref": "R_TOP",
+    "r": 100000,
+    "value": "100k"
+   }
+  },
+  {
+   "id": "R_MIN",
+   "type": "res",
+   "pins": [
+    [
+     28,
+     10
+    ],
+    [
+     28,
+     14
+    ]
+   ],
+   "p": {
+    "ref": "R_MIN",
+    "r": 8200,
+    "value": "8.2k"
+   }
+  },
+  {
+   "id": "P_ADJ",
+   "type": "pot",
+   "pins": [
+    [
+     28,
+     14
+    ],
+    [
+     28,
+     18
+    ],
+    [
+     30,
+     16
+    ]
+   ],
+   "p": {
+    "ref": "P_ADJ",
+    "r": 50000,
+    "pos": 0.1,
+    "value": "50k VOUT ADJ"
+   }
+  },
+  {
+   "id": "GND10",
+   "type": "gnd",
+   "pins": [
+    [
+     28,
+     18
+    ]
+   ],
+   "p": {
+    "ref": "GND10"
+   }
+  },
+  {
+   "id": "U_EA",
+   "type": "opamp",
+   "variant": "5pin",
+   "pins": [
+    [
+     39,
+     25
+    ],
+    [
+     39,
+     23
+    ],
+    [
+     45,
+     24
+    ],
+    [
+     42,
+     22
+    ],
+    [
+     42,
+     26
+    ]
+   ],
+   "p": {
+    "ref": "U_EA",
+    "gain": 100000,
+    "gbw": 10000000,
+    "slew": 10000000,
+    "vos": 0,
+    "rail": 0,
+    "rout": 50,
+    "value": "error amp"
+   }
+  },
+  {
+   "id": "GND11",
+   "type": "gnd",
+   "pins": [
+    [
+     42,
+     26
+    ]
+   ],
+   "p": {
+    "ref": "GND11"
+   }
+  },
+  {
+   "id": "C_COMP",
+   "type": "cap",
+   "pins": [
+    [
+     45,
+     20
+    ],
+    [
+     41,
+     20
+    ]
+   ],
+   "p": {
+    "ref": "C_COMP",
+    "c": 3.3e-8,
+    "value": "33nF"
+   }
+  },
+  {
+   "id": "U_PWM",
+   "type": "comparator",
+   "pins": [
+    [
+     52,
+     25
+    ],
+    [
+     52,
+     23
+    ],
+    [
+     58,
+     24
+    ],
+    [
+     55,
+     22
+    ],
+    [
+     55,
+     26
+    ]
+   ],
+   "p": {
+    "ref": "U_PWM",
+    "hyst": 0,
+    "tpd": 2e-8,
+    "value": "PWM comparator"
+   }
+  },
+  {
+   "id": "GND12",
+   "type": "gnd",
+   "pins": [
+    [
+     55,
+     26
+    ]
+   ],
+   "p": {
+    "ref": "GND12"
+   }
+  }
+ ],
+ "wires": [
+  [
+   10,
+   6,
+   10,
+   8
+  ],
+  [
+   10,
+   6,
+   12,
+   6
+  ],
+  [
+   16,
+   6,
+   20,
+   6
+  ],
+  [
+   20,
+   6,
+   24,
+   6
+  ],
+  [
+   24,
+   6,
+   28,
+   6
+  ],
+  [
+   30,
+   16,
+   30,
+   18
+  ],
+  [
+   30,
+   18,
+   28,
+   18
+  ],
+  [
+   45,
+   24,
+   47,
+   24
+  ],
+  [
+   45,
+   24,
+   45,
+   20
+  ],
+  [
+   41,
+   20,
+   38,
+   20
+  ],
+  [
+   38,
+   20,
+   38,
+   23
+  ],
+  [
+   38,
+   23,
+   39,
+   23
+  ]
+ ],
+ "labels": [
+  {
+   "name": "VIN",
+   "at": [
+    -14,
+    4
+   ]
+  },
+  {
+   "name": "VREF",
+   "at": [
+    -14,
+    14
+   ]
+  },
+  {
+   "name": "RAMP",
+   "at": [
+    -14,
+    24
+   ]
+  },
+  {
+   "name": "+5V",
+   "at": [
+    -8,
+    14
+   ]
+  },
+  {
+   "name": "VHALF",
+   "at": [
+    -8,
+    24
+   ]
+  },
+  {
+   "name": "VIN",
+   "at": [
+    10,
+    2
+   ]
+  },
+  {
+   "name": "PWM",
+   "at": [
+    8,
+    3
+   ]
+  },
+  {
+   "name": "VHALF",
+   "at": [
+    8,
+    9
+   ]
+  },
+  {
+   "name": "PWM",
+   "at": [
+    8,
+    11
+   ]
+  },
+  {
+   "name": "SW",
+   "at": [
+    12,
+    6
+   ]
+  },
+  {
+   "name": "VOUT",
+   "at": [
+    20,
+    6
+   ]
+  },
+  {
+   "name": "FB",
+   "at": [
+    28,
+    10
+   ]
+  },
+  {
+   "name": "VREF",
+   "at": [
+    39,
+    25
+   ]
+  },
+  {
+   "name": "FB",
+   "at": [
+    39,
+    23
+   ]
+  },
+  {
+   "name": "+5V",
+   "at": [
+    42,
+    22
+   ]
+  },
+  {
+   "name": "COMP",
+   "at": [
+    47,
+    24
+   ]
+  },
+  {
+   "name": "COMP",
+   "at": [
+    52,
+    25
+   ]
+  },
+  {
+   "name": "RAMP",
+   "at": [
+    52,
+    23
+   ]
+  },
+  {
+   "name": "+5V",
+   "at": [
+    55,
+    22
+   ]
+  },
+  {
+   "name": "PWM",
+   "at": [
+    58,
+    24
+   ]
+  }
+ ],
+ "probes": [
+  {
+   "label": "V out",
+   "kind": "v",
+   "at": [
+    20,
+    6
+   ],
+   "scope": 0
+  },
+  {
+   "label": "I L1",
+   "kind": "i",
+   "part": "L1",
+   "scope": 1
+  },
+  {
+   "label": "V SW",
+   "kind": "v",
+   "at": [
+    12,
+    6
+   ],
+   "scope": 2
+  },
+  {
+   "label": "V COMP",
+   "kind": "v",
+   "at": [
+    47,
+    24
+   ],
+   "scope": 2
+  }
+ ],
+ "graphics": [
+  {
+   "kind": "rect",
+   "at": [
+    -18,
+    0
+   ],
+   "to": [
+    -4,
+    32
+   ],
+   "color": "#8b949e",
+   "dash": true,
+   "width": 0.1
+  },
+  {
+   "kind": "text",
+   "at": [
+    -18,
+    -1
+   ],
+   "text": "TPS54202 internals (supplies, reference, oscillator)",
+   "size": 0.45,
+   "color": "#8b949e",
+   "bold": true
+  },
+  {
+   "kind": "rect",
+   "at": [
+    5,
+    0
+   ],
+   "to": [
+    34,
+    21
+   ],
+   "color": "#8b949e",
+   "dash": true,
+   "width": 0.1
+  },
+  {
+   "kind": "text",
+   "at": [
+    5,
+    -1
+   ],
+   "text": "Power stage, output filter and feedback divider (the parts you would place)",
+   "size": 0.45,
+   "color": "#8b949e",
+   "bold": true
+  },
+  {
+   "kind": "rect",
+   "at": [
+    35,
+    17
+   ],
+   "to": [
+    61,
+    29
+   ],
+   "color": "#8b949e",
+   "dash": true,
+   "width": 0.1
+  },
+  {
+   "kind": "text",
+   "at": [
+    35,
+    16
+   ],
+   "text": "TPS54202 control loop (inside the chip)",
+   "size": 0.45,
+   "color": "#8b949e",
+   "bold": true
+  },
+  {
+   "kind": "text",
+   "at": [
+    -18,
+    -7
+   ],
+   "text": "TPS54202 buck: 12 V → 5 V, 2 A, 500 kHz. Turn P_ADJ while it runs and watch Vout, the ripple and the inductor current follow.",
+   "size": 0.75,
+   "color": "#a783e3",
+   "bold": true
+  },
+  {
+   "kind": "text",
+   "at": [
+    -18,
+    -5
+   ],
+   "text": "Select P_ADJ, drag its position slider in the inspector. Vout = 0.596 V × (1 + R_TOP / (R_MIN + R_P_ADJ)); range about 1.6 V to 7.9 V. Also try R_LOAD, L1, C_OUT and its ESR.",
+   "size": 0.5,
+   "color": "#a783e3",
+   "bold": false
+  },
+  {
+   "kind": "text",
+   "at": [
+    36,
+    1
+   ],
+   "text": "What the scopes show\n• Scope 1, V out: the DC level set by the divider, and the\n  ripple: ΔIL / (8 · fsw · C) + ΔIL · ESR, about 3 mV p-p here.\n• Scope 2, I L1: the triangle ripple ΔIL = Vout (1 − D) / (L · fsw),\n  about 0.58 A p-p at 5 V around the 2 A load.\n• Scope 3, V SW and V COMP: the switch node and the error amplifier\n  output (duty = V COMP / 1 V).\n\nEquivalent model, not the TI vendor model: the live view needs\nparts it can solve in real time. Same specs as the datasheet:\nVref 0.596 V, 500 kHz, 148 / 78 mΩ switches. The loop is voltage\nmode (the real chip is current mode), so transients differ.",
+   "size": 0.45,
+   "color": "#a783e3",
+   "bold": false
+  }
+ ]
+}
