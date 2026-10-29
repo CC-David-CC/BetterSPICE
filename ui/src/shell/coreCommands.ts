@@ -21,7 +21,7 @@ import { inlineAsk } from '@/editor/inline';
 import { flatten, hasSheets, withAuxLabels } from '@/editor/flatten';
 import { elementIds } from '@/editor/docops';
 import { downloadText } from './files';
-import { requestCloseTab, cycleTab } from './DocTabs';
+import { closeActiveTab, cycleTab } from './DocTabs';
 import * as D from '@/agent/desktop';
 import type { Diag } from '@/engine/types';
 import { openCats } from '@/panels/library/Library';
@@ -121,7 +121,7 @@ export function registerCoreCommands() {
     { id: 'file.open', label: 'Open…', hotkey: 'Ctrl+O', scope: 'editor', menuPath: 'File/Open', group: 0, run: () => { FILE.openFile(); } },
     { id: 'file.save', label: 'Save', hotkey: 'Ctrl+S', scope: 'editor', menuPath: 'File/Save', group: 1, run: () => { FILE.saveFile().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
     { id: 'file.saveAs', label: 'Save as…', hotkey: 'Ctrl+Shift+S', scope: 'editor', menuPath: 'File/Save as', group: 1, run: () => { FILE.saveFileAs().then(p => { if (p) showToast(`Saved ${p.split(/[\\/]/).pop()}`); }); } },
-    { id: 'file.close', label: 'Close tab', hotkey: 'Ctrl+W', menuPath: 'File/Close tab', group: 1, run: () => requestCloseTab(C.activeDoc.peek()) },
+    { id: 'file.close', label: 'Close tab', hotkey: 'Ctrl+W', menuPath: 'File/Close tab', group: 1, run: () => closeActiveTab() },
     { id: 'tab.next', label: 'Next tab', hotkey: 'Ctrl+Tab', menuPath: 'View/Next tab', group: 4, run: () => cycleTab(1) },
     { id: 'tab.prev', label: 'Previous tab', hotkey: 'Ctrl+Shift+Tab', menuPath: 'View/Previous tab', group: 4, run: () => cycleTab(-1) },
     { id: 'file.report', label: 'Generate report…', hotkey: 'Ctrl+Shift+G', menuPath: 'File/Report', group: 2, run: () => { generateReport(); } },

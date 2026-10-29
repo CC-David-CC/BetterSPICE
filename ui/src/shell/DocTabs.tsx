@@ -16,6 +16,13 @@ export function requestCloseTab(id: number) {
   asking.value = id;
 }
 
+/** Ctrl+W: closes the tab shown. In a sheet's tab ("↳ X1") that is the sheet's tab: the circuit's whole tab closed
+ *  (at once when saved) while the user meant to leave the sheet. */
+export function closeActiveTab() {
+  const ids = sheetPath.peek().map(r => r.id);
+  if (ids.length) closeSheetTab(activeTab.peek(), ids); else requestCloseTab(activeTab.peek());
+}
+
 /** Save the tab (it becomes the active one: Save works on the open circuit), then close it; a cancelled Save keeps it. */
 async function saveAndClose(id: number) {
   asking.value = null;
