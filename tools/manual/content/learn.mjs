@@ -258,7 +258,7 @@ ${tbl(['Your question', 'Use'], [
 ${caution('Vendor models have limits too.', 'A vendor macromodel is a model, not the part. The TI TLV9062 model cannot drive its output below about 50 mV from the negative rail, while the datasheet allows 20 mV. Check results that depend on the edge of a model against the datasheet.')}
 <h3>If you know SPICE</h3>
 ${bullets([
-  'There are two engines and you never choose between them. Simulate chooses BetterSPICE, ngspice or PSpice for TI from the models in the circuit.',
+  'You never choose an engine. The live view always runs the BetterSPICE engine, and Simulate picks BetterSPICE, ngspice or PSpice for TI from the models in the circuit.',
   'Probes and every analysis setting are saved in the circuit file.',
   'In input fields, <code>M</code> and <code>Meg</code> both mean mega. In a netlist or vendor file, and on the <code>bspice</code> command line, <code>M</code> means milli. Type <code>1Meg</code> to be safe everywhere.',
   'The ' + term('timebase') + ' is circuit time per real second, not time per division.',
