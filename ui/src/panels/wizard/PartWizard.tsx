@@ -206,7 +206,9 @@ const PIN_FUNCS = ['a', 'b', 'anode', 'cathode', 'c', 'e', 'd', 'g', 's', 'in+',
 function StepPins({ t }: { t: Template }) {
   const pk = wiz.value.pkg;
   const setPins = (pins: PinRow[]) => patch({ pkg: { ...wiz.value.pkg, pins } });
-  const funcs = [...new Set([...(t.pins ?? []), ...PIN_FUNCS])];
+  // the template's own names first; the generic list without the ones it already has in another case ("IN" and "in"
+  // were both offered)
+  const funcs = [...new Set([...(t.pins ?? []), ...PIN_FUNCS.filter(f => !(t.pins ?? []).some(p => p.toLowerCase().replace(/−/g, '-') === f))])];
   return <>
     <div class="fgrp"><h4>Package</h4>
       <label class="idrow"><span class="nm">Package name</span><input class="input" value={pk.name} placeholder="SOT-23-5" onInput={e => patch({ pkg: { ...pk, name: (e.currentTarget as HTMLInputElement).value } })} /><span class="hint"><span>Package outline name from the ordering information or the mechanical drawing.</span></span></label>
@@ -220,7 +222,7 @@ function StepPins({ t }: { t: Template }) {
         <div class="prow" key={i}>
           <input class="input" value={p.number} aria-label={`Pin ${i + 1} number`} onInput={e => setPins(pk.pins.map((x, j) => j === i ? { ...x, number: (e.currentTarget as HTMLInputElement).value } : x))} />
           <input class="input" value={p.name} aria-label={`Pin ${i + 1} name`} onInput={e => setPins(pk.pins.map((x, j) => j === i ? { ...x, name: (e.currentTarget as HTMLInputElement).value } : x))} />
-          <select class="input" value={p.function} aria-label={`Pin ${i + 1} function`} onChange={e => setPins(pk.pins.map((x, j) => j === i ? { ...x, function: (e.currentTarget as HTMLSelectElement).value } : x))}>
+          <select class="input" value={funcs.find(f => f.toLowerCase() === (p.function || '').toLowerCase()) ?? p.function} aria-label={`Pin ${i + 1} function`} onChange={e => setPins(pk.pins.map((x, j) => j === i ? { ...x, function: (e.currentTarget as HTMLSelectElement).value } : x))}>
             <option value="">Unassigned</option>{funcs.map(f => <option key={f} value={f}>{f}</option>)}
           </select>
           <button class="btn2 sm" onClick={() => setPins(pk.pins.filter((_, j) => j !== i))}>Remove</button>
