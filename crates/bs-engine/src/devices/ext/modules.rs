@@ -1,6 +1,7 @@
 //! Sensor modules, RF parts and the rest (DEVICES_EXT B4, B6, B7, B13, B1):
-//! `pir`, `ultrasonic`, `touch`, `mic`, `irrx`, `antenna`, `attenuator`,
-//! `balun`, `saw`, `rfamp`, `peltier`, `gas`, `ota`.
+//! `pir`, `ultrasonic`, `touch`, `mic`, `antenna`, `attenuator`, `balun`,
+//! `saw`, `peltier`, `gas`, `ota`. (`irrx` and `rfamp` stay in TYPES for the
+//! capability list; their models are in models_b.rs, which is asked first.)
 
 use super::common::*;
 use super::tables;
@@ -28,12 +29,10 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
         "ultrasonic" => vec![ge0("dist"), ge0("icc")],
         "touch" => vec![range("touch", 0.0, 1.0), ge0("t_resp")],
         "mic" => vec![any("sens"), any("spl"), gt0("tone_f"), ge0("i_d"), any("vbias"), any("sens_dbfs")],
-        "irrx" => vec![gt0("f0"), gt0("i_th"), gt0("n_min"), gt0("t_gap"), ge0("code")],
         "antenna" => vec![gt0("r_rad"), any("x"), gt0("f0")],
         "attenuator" => vec![gt0("atten_db"), gt0("z0")],
         "balun" => vec![gt0("ratio"), gt0("lp"), range("k", 0.0, 1.0)],
         "saw" => vec![gt0("f0"), gt0("bw"), ge0("il_db"), gt0("z0")],
-        "rfamp" => vec![any("gain_db"), gt0("f3db"), any("p1db"), ge0("nf_db"), ge0("icc")],
         "peltier" => vec![gt0("r"), any("seebeck"), gt0("rth")],
         "gas" => vec![gt0("r_h"), gt0("ppm"), gt0("r0"), gt0("ppm0"), any("k"), gt0("tau_heat")],
         "ota" => vec![gt0("rout")],
@@ -74,7 +73,6 @@ enum ModKind {
     Pir,
     Sonar,
     Touch,
-    Irrx,
 }
 
 /// A module with one push-pull (or open collector) output and timed behaviour.
@@ -105,22 +103,7 @@ pub struct Module {
     toggled: bool,
     pend: Option<(f64, bool)>,
     io: [Option<usize>; 2], // AHLB, TOG
-    // irrx: burst schedule (start, end) times, active low
-    bursts: Vec<(f64, f64)>,
     t_acc: f64,
-}
-
-/// NEC frame for a 32-bit code starting at t0: (start, end) of each carrier burst.
-fn nec(code: u32, t0: f64) -> Vec<(f64, f64)> {
-    let mut v = vec![(t0, t0 + 9e-3)];
-    let mut t = t0 + 9e-3 + 4.5e-3;
-    for k in 0..32 {
-        let bit = code >> k & 1 == 1;
-        v.push((t, t + 562.5e-6));
-        t += 562.5e-6 + if bit { 1687.5e-6 } else { 562.5e-6 };
-    }
-    v.push((t, t + 562.5e-6));
-    v
 }
 
 impl Module {
@@ -130,11 +113,8 @@ impl Module {
         let (kind, out_pin, vcc, gnd, icc) = match p.kind.as_str() {
             "pir" => (ModKind::Pir, i("OUT"), i("VCC"), i("GND"), p.num("icc", 65e-6)),
             "ultrasonic" => (ModKind::Sonar, i("ECHO"), i("VCC"), i("GND"), p.num("icc", 2e-3)),
-            "touch" => (ModKind::Touch, i("Q"), i("VDD"), i("VSS"), 2e-6),
-            _ => (ModKind::Irrx, i("OUT"), i("VS"), i("GND"), 0.4e-3),
+            _ => (ModKind::Touch, i("Q"), i("VDD"), i("VSS"), 2e-6),
         };
-        let code = p.num("code", 0.0) as u32;
-        let bursts = if kind == ModKind::Irrx && p.has("code") { nec(code, 10e-3) } else { Vec::new() };
         let motion = p.num("motion", 0.0) >= 0.5;
         Ok(Box::new(Module {
             kind,
@@ -145,7 +125,7 @@ impl Module {
             gnd,
             sup: G2::default(),
             pull: G2::default(),
-            lvl: Edge::new(if kind == ModKind::Irrx { 1.0 } else { 0.0 }, 1e-6),
+            lvl: Edge::new(0.0, 1e-6),
             icc,
             motion,
             t_hold: p.num("t_hold", 2.0),
@@ -160,7 +140,6 @@ impl Module {
             toggled: false,
             pend: None,
             io: if kind == ModKind::Touch { [Some(i("AHLB")), Some(i("TOG"))] } else { [None, None] },
-            bursts,
             t_acc: 0.0,
         }))
     }
@@ -173,8 +152,6 @@ impl Module {
         match self.kind {
             // PIR modules have a 3.3 V regulator: output high = 3.3 V
             ModKind::Pir => (1.0 / 100.0, 0.0, 3.3 * s),
-            // open collector, active low, 30 k pull-up separately
-            ModKind::Irrx => (((1.0 - s) / 50.0).max(1e-9), 0.0, 0.0),
             _ => (1.0 / 50.0, s, 0.0),
         }
     }
@@ -188,7 +165,6 @@ impl Module {
                 let on = if tog { self.toggled } else { self.touch };
                 on != active_low
             }
-            ModKind::Irrx => !self.bursts.iter().any(|&(a, b)| t >= a && t < b),
         }
     }
 }
@@ -198,18 +174,16 @@ impl Device for Module {
         self.out.setup(s);
         let n = &self.nets;
         self.sup = G2::new(s, n[self.vcc], n[self.gnd]);
-        self.pull = match (self.kind, self.trig) {
-            (ModKind::Irrx, _) => G2::new(s, n[self.out_pin], n[self.vcc]),
-            (_, Some(tg)) => G2::new(s, n[tg], n[self.gnd]),
-            _ => G2::new(s, n[self.gnd], n[self.gnd]),
+        self.pull = match self.trig {
+            Some(tg) => G2::new(s, n[tg], n[self.gnd]),
+            None => G2::new(s, n[self.gnd], n[self.gnd]),
         };
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let (g, w, c) = self.drive(cx.t);
         self.out.load(cx, g, w, c);
         supply(&self.sup, cx, self.icc);
-        let gp = if self.kind == ModKind::Irrx { 1.0 / 30e3 } else { 1e-6 };
-        self.pull.conductance(cx, gp);
+        self.pull.conductance(cx, 1e-6);
     }
     fn event(&self, a: &AcceptCtx) -> bool {
         match (self.kind, self.trig) {
@@ -266,13 +240,6 @@ impl Device for Module {
                 b = c;
             }
         }
-        for &(s, e) in &self.bursts {
-            for c in [s, e] {
-                if c > t && c < b {
-                    b = c;
-                }
-            }
-        }
         b
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
@@ -287,18 +254,10 @@ impl Device for Module {
         let is = supply_i(&self.sup, x, self.icc);
         out[self.vcc] += is;
         out[self.gnd] -= is;
-        match (self.kind, self.trig) {
-            (ModKind::Irrx, _) => {
-                let ip = self.pull.v(x) / 30e3;
-                out[self.out_pin] += ip;
-                out[self.vcc] -= ip;
-            }
-            (_, Some(tg)) => {
-                let ip = self.pull.v(x) * 1e-6;
-                out[tg] += ip;
-                out[self.gnd] -= ip;
-            }
-            _ => {}
+        if let Some(tg) = self.trig {
+            let ip = self.pull.v(x) * 1e-6;
+            out[tg] += ip;
+            out[self.gnd] -= ip;
         }
     }
     fn readouts(&self, _x: &[f64], out: &mut Vec<(&'static str, f64)>) {
@@ -323,7 +282,6 @@ impl Device for Module {
                     self.pend = Some((self.t_acc + self.t_resp, t));
                 }
             }
-            ModKind::Irrx => {}
         }
         Ok(true)
     }
@@ -607,97 +565,6 @@ impl Device for Rlc {
     }
 }
 
-// ------------------------------------------------------------------- rfamp
-
-#[derive(Clone, Copy, Debug)]
-struct RfP {
-    gain: f64,
-    vsat: f64,
-}
-
-/// Nodes Y, IN, GND: target gain * vin with tanh compression at vsat.
-fn rf_target(p: &RfP, v: &[f64], i: &mut [f64]) {
-    let vin = v[1] - v[2];
-    let t = p.vsat * (p.gain * vin / p.vsat).tanh();
-    i[0] = v[0] - (v[2] + t);
-    i[1] = 0.0;
-    i[2] = 0.0;
-}
-
-/// Output stage: OUT follows Y through 50 ohm; current from VCC / to GND.
-fn rf_out(v: &[f64], i: &mut [f64]) {
-    let io = (v[0] - v[3]) / 50.0;
-    i[0] = io;
-    i[1] = smax(-io, 0.0, 1e-7);
-    i[2] = -smax(io, 0.0, 1e-7);
-    i[3] = 0.0;
-}
-
-pub struct RfAmp {
-    nets: Vec<usize>,
-    p: RfP,
-    y: usize,
-    cy: Cap2,
-    tau: f64,
-    tgt: FdBlock,
-    out: FdBlock,
-    rin: G2,
-    sup: G2,
-    icc: f64,
-}
-
-impl RfAmp {
-    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
-        let p1 = p.num("p1db", 15.0);
-        // output voltage amplitude at the 1 dB point into 50 ohm
-        let vsat = (2.0 * 50.0 * 10f64.powf((p1 - 30.0) / 10.0)).sqrt() * 2.0;
-        Ok(Box::new(RfAmp {
-            nets: p.nets.clone(),
-            p: RfP { gain: 10f64.powf(p.num("gain_db", 15.0) / 20.0), vsat },
-            y: 0,
-            cy: Cap2::default(),
-            tau: 1.0 / (2.0 * PI * p.num("f3db", 3e9)),
-            tgt: FdBlock::default(),
-            out: FdBlock::default(),
-            rin: G2::default(),
-            sup: G2::default(),
-            icc: p.num("icc", 30e-3),
-        }))
-    }
-}
-
-impl Device for RfAmp {
-    fn setup(&mut self, s: &mut Setup) {
-        // IN, OUT, VCC, GND
-        let n = &self.nets;
-        self.y = s.internal("rf out");
-        self.cy = Cap2::new(s, self.y, 0);
-        self.tgt = FdBlock::new(s, &[self.y, n[0], n[3]]);
-        self.out = FdBlock::new(s, &[n[1], n[2], n[3], self.y]);
-        self.rin = G2::new(s, n[0], n[3]);
-        self.sup = G2::new(s, n[2], n[3]);
-    }
-    fn load(&mut self, cx: &mut LoadCtx) {
-        let p = self.p;
-        self.tgt.load(cx, |v, i| rf_target(&p, v, i));
-        self.cy.load(cx, self.tau);
-        self.out.load(cx, rf_out);
-        self.rin.conductance(cx, 1.0 / 50.0);
-        supply(&self.sup, cx, self.icc);
-    }
-    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        let n = &self.nets;
-        let mut i = [0.0; 4];
-        rf_out(&[x[n[1]], x[n[2]], x[n[3]], x[self.y]], &mut i);
-        let ir = self.rin.v(x) / 50.0;
-        let is = supply_i(&self.sup, x, self.icc);
-        out[0] = ir;
-        out[1] = i[0];
-        out[2] = i[1] + is;
-        out[3] = i[2] - ir - is;
-    }
-}
-
 // ----------------------------------------------------------------- peltier
 
 pub struct Peltier {
@@ -902,10 +769,9 @@ impl Device for Ota {
 
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
     match p.kind.as_str() {
-        "pir" | "ultrasonic" | "touch" | "irrx" => Module::build(p),
+        "pir" | "ultrasonic" | "touch" => Module::build(p),
         "mic" => Mic::build(p),
         "antenna" | "attenuator" | "saw" | "balun" => Rlc::build(p),
-        "rfamp" => RfAmp::build(p),
         "peltier" => Peltier::build(p),
         "gas" => Gas::build(p),
         _ => Ota::build(p),

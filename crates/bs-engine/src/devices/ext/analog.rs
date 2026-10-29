@@ -1,7 +1,8 @@
 //! Real models replacing placeholders: `darr` (ULN2003 / ULN2803), `timer556`
 //! (two core 555 cores), `pot_dual`, `xfmr_multi`, `bridge_sensor`,
-//! `asensor`, `inamp`, `isense_hall`, `mult`, `audioamp`, `digipot`,
-//! `display` (placeholder plus an exact backlight LED).
+//! `asensor`, `inamp`, `isense_hall`, `mult`, `audioamp`, `digipot`.
+//! (`display` stays in ANALOG_TYPES for the capability list; its model, specs and
+//! DC info are in models_b.rs / models_b_display.rs, which are asked first.)
 //!
 //! Amplifier-like blocks share one structure: a target function of the pin
 //! voltages (clamped to the rails) drives an internal node through a single
@@ -10,7 +11,7 @@
 
 use crate::num::ClampF;
 use super::common::*;
-use super::{ic, tables};
+use super::tables;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, FdBlock, G2};
@@ -46,7 +47,6 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
         "mult" => vec![gt0("scale"), gt0("bw")],
         "audioamp" => vec![any("gain"), gt0("pout"), ge0("iq"), range("eff", 0.05, 1.0), ge0("rail"), ge0("fsw")],
         "digipot" => vec![gt0("r"), range("steps", 2.0, 1024.0), ge0("code"), ge0("r_w"), range("addr", 0.0, 127.0)],
-        "display" => vec![ge0("idd"), gt0("vf_bl")],
         _ => return None,
     })
 }
@@ -62,10 +62,6 @@ pub fn dc_info(p: &Part) -> Option<DcInfo> {
         "xfmr_multi" => {
             let w = windings(p);
             d(w.iter().map(|x| vec![x.0, x.1]).collect(), vec![])
-        }
-        "display" => {
-            let nm: Vec<String> = names(p).iter().map(|s| s.to_string()).collect();
-            Some(ic::placeholder_dc(p, &nm))
         }
         "audioamp" if p.variant.as_deref() == Some("lm386") => d(vec![all], vec![idx(p, "BYP")]),
         _ => d(vec![all], vec![]),
@@ -1181,65 +1177,6 @@ impl Device for Digipot {
     }
 }
 
-// ----------------------------------------------------------------- display
-
-pub struct Display {
-    inner: Box<dyn Device>,
-    bl: Option<(Led, usize, usize)>,
-}
-
-impl Display {
-    pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
-        let nm: Vec<String> = names(p).iter().map(|s| s.to_string()).collect();
-        let pos = |n: &str| nm.iter().position(|x| x == n);
-        let vf = p.num("vf_bl", 3.1);
-        let bl = match (pos("A"), pos("K"), pos("LED"), pos("GND")) {
-            (Some(a), Some(k), _, _) => Some((Led::new(p.nets[a], p.nets[k], vf, 20e-3, 2.0), a, k)),
-            (_, _, Some(l), Some(g)) => Some((Led::new(p.nets[l], p.nets[g], vf, 20e-3, 2.0), l, g)),
-            _ => None,
-        };
-        Ok(Box::new(Display { inner: ic::Chip::build_with(p, nm)?, bl }))
-    }
-}
-
-impl Device for Display {
-    fn setup(&mut self, s: &mut Setup) {
-        self.inner.setup(s);
-        if let Some((l, _, _)) = self.bl.as_mut() {
-            l.setup(s);
-        }
-    }
-    fn load(&mut self, cx: &mut LoadCtx) {
-        self.inner.load(cx);
-        if let Some((l, _, _)) = self.bl.as_mut() {
-            l.load(cx);
-        }
-    }
-    fn converged(&self, x: &[f64]) -> bool {
-        self.inner.converged(x) && self.bl.as_ref().is_none_or(|b| b.0.converged(x))
-    }
-    fn accept(&mut self, a: &AcceptCtx) -> bool {
-        self.inner.accept(a)
-    }
-    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
-        self.inner.pin_currents(x, st, out);
-        if let Some((l, a, k)) = &self.bl {
-            let i = l.current(x);
-            out[*a] += i;
-            out[*k] -= i;
-        }
-    }
-    fn take_diags(&mut self) -> Vec<Diag> {
-        self.inner.take_diags()
-    }
-    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
-        if let Some((l, _, _)) = &self.bl {
-            out.push(("backlight", (l.current(x) / 20e-3).clamp(0.0, 1.0)));
-        }
-    }
-}
-
-/// Builds every type this module owns.
 pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
     match p.kind.as_str() {
         "darr" => Darr::build(p),
@@ -1247,7 +1184,6 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "pot_dual" | "bridge_sensor" => Resistors::build(p),
         "xfmr_multi" => XfmrMulti::build(p),
         "digipot" => Digipot::build(p),
-        "display" => Display::build(p),
         _ => Amp::build(p),
     }
 }
