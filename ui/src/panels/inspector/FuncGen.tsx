@@ -8,6 +8,7 @@ import { FUNC_WAVES, FUNC_LEVELS, funcShape, funcWaveOf, type FuncWave } from '@
 import { sourceWave, wavePoints } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor';
 import { ParamSlider } from './ParamSlider';
+import { PwlEditor } from './PwlEditor';
 
 const W = 300, H = 120, PL = 46, PR = 8, PT = 10, PB = 20;
 
@@ -121,38 +122,6 @@ const SOURCE_DEFS: Record<string, Def[]> = {
     ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0]],
 };
 
-/** PWL points as editable "time value" lines. */
-function PwlField({ part }: { part: Part }) {
-  const pts: any[] = Array.isArray(part.p?.points) ? part.p!.points as any[] : (CATALOG.vpwl?.params?.points ?? [[0, 0]]);
-  // plain text ("1ms  5V") at full precision: the 3 digits of eng() rounded every point (1.2345 ms -> 1.23 ms) on each blur
-  const PRE: Record<number, string> = { 12: 'T', 9: 'G', 6: 'M', 3: 'k', 0: '', [-3]: 'm', [-6]: 'u', [-9]: 'n', [-12]: 'p', [-15]: 'f' };
-  const plain = (x: number, u: string) => {
-    if (!x || !isFinite(x)) return `${x}${u}`;
-    const e = Math.max(-15, Math.min(12, Math.floor(Math.log10(Math.abs(x)) / 3) * 3));
-    return `${Number((x / 10 ** e).toPrecision(12))}${PRE[e]}${u}`;
-  };
-  const text = pts.map(q => `${plain(Number(q[0]), 's')}  ${plain(Number(q[1]), 'V')}`).join('\n');
-  const commit = (t: string) => {
-    const out: [number, number][] = [];
-    for (const line of t.split(/\r?\n/)) {
-      const [a, b] = line.trim().split(/[\s,;]+/);
-      if (a === undefined || b === undefined) continue;
-      const tt = parseEng(a.replace(/s$/, '')), vv = parseEng(b.replace(/V$/, ''));
-      if (isFinite(tt) && isFinite(vv)) out.push([tt, vv]);
-    }
-    if (out.length) setParam(part.id, 'points', out.sort((x, y) => x[0] - y[0]));
-  };
-  return (
-    <div class="insp-field wide-col">
-      <label class="insp-lab" for="pwl-pts">Points (time value per line)</label>
-      <textarea id="pwl-pts" class="input pwl-ta" rows={Math.min(10, Math.max(3, pts.length + 1))} spellcheck={false} value={text}
-        onBlur={e => { const v = (e.currentTarget as HTMLTextAreaElement).value; if (v !== text) commit(v); }}
-        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) (e.currentTarget as HTMLTextAreaElement).blur(); }} />
-      <span class="insp-note">e.g. 0 0, 1m 5, 2m 5, 3m 0 — Ctrl+Enter or click away to apply</span>
-    </div>
-  );
-}
-
 /** Every independent source: live preview plus all of its parameters (no "All parameters" dialog needed). */
 export function SourceFields({ part }: { part: Part }) {
   if (part.type === 'vfunc' || part.type === 'ifunc') return <FuncGenFields part={part} />;
@@ -160,7 +129,7 @@ export function SourceFields({ part }: { part: Part }) {
   return (
     <div class="fg">
       <WavePreview part={part} />
-      {part.type === 'vpwl' ? <PwlField part={part} /> : defs?.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} />)}
+      {part.type === 'vpwl' ? <PwlEditor part={part} /> : defs?.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} />)}
     </div>
   );
 }

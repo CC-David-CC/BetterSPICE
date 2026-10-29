@@ -617,3 +617,16 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 /* probe inspector: show the value on the schematic */
 .insp-check { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--rule); font-size: 12px; color: var(--text); cursor: pointer; }
 .insp-check input { accent-color: var(--accent); margin: 0; }
+/* PWL points table (inspector, All parameters) */
+.pwl-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.pwl-t { display: grid; gap: 2px; max-height: 320px; overflow-y: auto; }
+.pwl-r { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 48px; gap: 4px; align-items: center; }
+.pwl-r.hd span { color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; }
+.pwl-r .input { height: 24px; min-width: 0; padding: 0 6px; font-variant-numeric: tabular-nums; }
+.pwl-n { color: var(--muted); font-size: 11px; text-align: right; }
+.pwl-act { display: inline-flex; gap: 2px; }
+.pwl-act .mini { width: 22px; height: 22px; padding: 0; }
+.pwl-bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.insp-note.bad { color: var(--err, #e5484d); }
+.arow.pwl-row { align-items: start; }
+.arow.pwl-row .pwl { grid-column: 3 / -1; }

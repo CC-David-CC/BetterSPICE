@@ -1,0 +1,106 @@
+// PWL source points as a table: one row per point (time, value), add / insert / delete, Tab and Enter move between
+// cells, and "Edit as text" for pasting a list ("1ms 5V" per line, or a pasted spreadsheet column pair). Every change
+// is one undo step on the part's `points`. Used by the inspector and the model dialog's All parameters tab.
+import { useState } from 'preact/hooks';
+import { setParam, type Part } from '@/shell/adapters';
+import { eng, parseEng } from '@/shell/format';
+import { CATALOG } from '@/editor';
+
+type Pts = [number, number][];
+const PRE: Record<number, string> = { 12: 'T', 9: 'G', 6: 'M', 3: 'k', 0: '', [-3]: 'm', [-6]: 'u', [-9]: 'n', [-12]: 'p', [-15]: 'f' };
+/** Full precision with an SI prefix ("1.2345m"): eng() rounds to 3 digits, which would change a point on every edit. */
+export function plain(x: number, u = '') {
+  if (!x || !isFinite(x)) return `${x}${u}`;
+  const e = Math.max(-15, Math.min(12, Math.floor(Math.log10(Math.abs(x)) / 3) * 3));
+  return `${Number((x / 10 ** e).toPrecision(12))}${PRE[e]}${u}`;
+}
+const num = (s: string, unit: string) => parseEng(s.trim().replace(/\s+/g, '').replace(new RegExp(unit + '$', 'i'), ''));
+export function pointsOf(part: Part): Pts {
+  const raw = Array.isArray(part.p?.points) ? part.p!.points as unknown[] : (CATALOG[part.type]?.params?.points ?? [[0, 0]]) as unknown[];
+  return raw.map(q => (Array.isArray(q) ? [Number(q[0]), Number(q[1])] : [NaN, NaN]) as [number, number]).filter(q => isFinite(q[0]) && isFinite(q[1]));
+}
+/** "time value" per line; commas, semicolons, tabs (a spreadsheet paste) or spaces between them. */
+export function parsePoints(text: string, unit: string): Pts {
+  const out: Pts = [];
+  for (const line of text.split(/\r?\n/)) {
+    const f = line.trim().split(/[\t,;]+|\s+/).filter(Boolean);
+    if (f.length < 2) continue;
+    const t = num(f[0], 's'), v = num(f[1], unit);
+    if (isFinite(t) && isFinite(v)) out.push([t, v]);
+  }
+  return out;
+}
+
+export function PwlEditor({ part, compact = false }: { part: Part; compact?: boolean }) {
+  const unit = part.type === 'ipwl' ? 'A' : 'V';
+  const pts = pointsOf(part);
+  const [text, setText] = useState<string | null>(null);
+  const [bad, setBad] = useState<string | null>(null);
+  // points stay in time order; a time typed out of order moves its row there
+  const save = (next: Pts) => { setBad(null); setParam(part.id, 'points', [...next].sort((a, b) => a[0] - b[0])); };
+  const setCell = (k: number, c: 0 | 1, s: string) => {
+    const x = num(s, c ? unit : 's');
+    if (!isFinite(x)) { setBad(`Point ${k + 1}: "${s}" is not a number`); return; }
+    if (c === 0 && x < 0) { setBad(`Point ${k + 1}: time cannot be negative`); return; }
+    if (pts[k][c] === x) return;
+    const n = pts.map(q => [...q] as [number, number]); n[k][c] = x; save(n);
+  };
+  // a new point after row k: as far after it as the step before it (1 ms when there is none), same value
+  const insertAfter = (k: number) => {
+    const a = pts[k], prev = pts[k - 1];
+    const step = prev ? a[0] - prev[0] : a[0] > 0 ? a[0] : 1e-3;
+    const next = pts[k + 1];
+    const t = next ? (a[0] + next[0]) / 2 : a[0] + (step || 1e-3);
+    const n = [...pts]; n.splice(k + 1, 0, [t, a[1]]); save(n);
+  };
+  const del = (k: number) => { if (pts.length > 1) save(pts.filter((_, i) => i !== k)); };
+  const key = (e: KeyboardEvent, k: number, c: 0 | 1) => {
+    e.stopPropagation(); // editor hotkeys (Delete, R, W ...) must not fire while typing
+    if (e.key === 'Enter') {
+      (e.currentTarget as HTMLInputElement).blur();
+      // Enter on the last value adds a row, else moves down
+      const host = (e.currentTarget as HTMLElement).closest('.pwl-t');
+      setTimeout(() => { if (k === pts.length - 1 && c === 1) insertAfter(k); const nx = host?.querySelector<HTMLInputElement>(`input[data-cell="${Math.min(k + 1, pts.length)}-${c}"]`); nx?.focus(); nx?.select(); }, 0);
+    }
+  };
+  if (text !== null) {
+    return (
+      <div class="insp-field wide-col pwl">
+        <label class="insp-lab" for={`pwl-ta-${part.id}`}>Points as text: time value per line</label>
+        <textarea id={`pwl-ta-${part.id}`} class="input pwl-ta" rows={Math.min(14, Math.max(4, pts.length + 2))} spellcheck={false} value={text}
+          onInput={e => setText((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={e => e.stopPropagation()} />
+        <span class="insp-note">e.g. <code>0 0</code>, <code>1m 5</code>, <code>2m 5</code>, <code>3m 0</code>. Commas, tabs or spaces; a two-column paste from a spreadsheet works.</span>
+        {bad && <span class="insp-note bad">{bad}</span>}
+        <div class="pwl-bar">
+          <button class="btn2 sm" onClick={() => { const p = parsePoints(text, unit); if (!p.length) { setBad('No "time value" lines found'); return; } save(p); setText(null); }}>Apply</button>
+          <button class="btn2 sm ghost" onClick={() => { setText(null); setBad(null); }}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div class={'insp-field wide-col pwl' + (compact ? ' compact' : '')}>
+      <div class="pwl-h"><span class="insp-lab">Points ({pts.length})</span>
+        <button class="linkbtn" title="Edit or paste the whole list as text" onClick={() => setText(pts.map(q => `${plain(q[0], 's')}  ${plain(q[1], unit)}`).join('\n'))}>Edit as text</button></div>
+      <div class="pwl-t" role="table" aria-label={`${part.id} PWL points`}>
+        <div class="pwl-r hd" role="row"><span>#</span><span>Time</span><span>Value</span><span /></div>
+        {pts.map((q, k) => (
+          <div class="pwl-r" role="row" key={k + ':' + q[0]}>
+            <span class="pwl-n">{k + 1}</span>
+            <input class="input" data-cell={`${k}-0`} aria-label={`Point ${k + 1} time`} defaultValue={plain(q[0], 's')} title={eng(q[0], 's', 6)}
+              onBlur={e => setCell(k, 0, (e.currentTarget as HTMLInputElement).value)} onKeyDown={e => key(e, k, 0)} onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
+            <input class="input" data-cell={`${k}-1`} aria-label={`Point ${k + 1} value`} defaultValue={plain(q[1], unit)} title={eng(q[1], unit, 6)}
+              onBlur={e => setCell(k, 1, (e.currentTarget as HTMLInputElement).value)} onKeyDown={e => key(e, k, 1)} onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
+            <span class="pwl-act">
+              <button class="mini" title="Insert a point after this one" aria-label={`Insert a point after point ${k + 1}`} onClick={() => insertAfter(k)}>+</button>
+              <button class="mini" title="Delete this point" aria-label={`Delete point ${k + 1}`} disabled={pts.length < 2} onClick={() => del(k)}>×</button>
+            </span>
+          </div>
+        ))}
+      </div>
+      {bad && <span class="insp-note bad">{bad}</span>}
+      <div class="pwl-bar"><button class="btn2 sm" onClick={() => insertAfter(pts.length - 1)}>+ Add point</button>
+        <span class="insp-note">Tab or Enter moves between cells; Enter on the last value adds a point. Times sort themselves.</span></div>
+    </div>
+  );
+}

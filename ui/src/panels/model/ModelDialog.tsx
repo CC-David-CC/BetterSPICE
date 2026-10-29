@@ -6,6 +6,7 @@ import { doc, applyOps, setParam, editor, type Part } from '@/shell/adapters';
 import { assignModel } from '@/state/circuit';
 import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
+import { PwlEditor } from '@/panels/inspector/PwlEditor';
 import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
@@ -301,6 +302,8 @@ function AdvancedTab({ part }: { part: Part }) {
       <div class="arow hd"><span>Parameter</span><span>Key</span><span>Value</span><span>Range</span></div>
       {defs.map(d => {
         const raw = part.p?.[d.key] ?? d.def;
+        // PWL points: the points table, not one long comma-separated line
+        if (d.key === 'points' && (part.type === 'vpwl' || Array.isArray(raw))) return <div key={d.key} class="arow pwl-row"><span class="nm">{d.label}</span><code class="key">{d.key}</code><PwlEditor part={part} compact /></div>;
         return (
           <div key={d.key} class="arow">
             <span class="nm">{d.label}</span>

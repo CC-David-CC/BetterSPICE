@@ -145,6 +145,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || ''))) ? [['Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
     ...(part && part.type === 'gnd' ? groundItems(part, x, y) : []),
     ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
+    ...(part && part.type === 'vpwl' ? [['Edit points…', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }] as Item] : []),
     ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', 'Dbl-click', () => openModelDialog(partId, 'library')], ...(quickKindOf(part) ? [['Quick model…', '', () => openModelDialog(partId, 'quick')]] : [])] as Item[] : []),
     ['Copy', 'Ctrl C', () => C.copySelection()],
     ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
