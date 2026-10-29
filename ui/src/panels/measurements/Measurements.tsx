@@ -9,6 +9,8 @@ import { view, viewport, viewSet } from '@/state/circuit';
 import type { Pt } from '@/engine/types';
 import { eng } from '@/shell/format';
 import { potText } from '@/engine/pot';
+import { batteryVoc } from '@/engine/sourcewave';
+import { CATALOG } from '@/editor';
 import type { BscPart } from '@/engine/types';
 import { running } from '@/shell/adapters';
 import { floored, readoutHz } from '@/state/sim';
@@ -17,7 +19,7 @@ import { rememberPref } from '@/state/ui';
 const RATES = [4, 10, 30];
 rememberPref('readoutHz', readoutHz, v => RATES.includes(v as number));
 
-function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
+function valueOf(part: { type: string; variant?: string; p?: Record<string, unknown> }): string {
   const p = { type: part.type, p: part.p ?? {}, model: typeof part.p?.model === 'string' ? part.p.model as string : undefined };
   const n = (k: string) => Number(p.p[k]);
   switch (p.type) {
@@ -32,7 +34,8 @@ function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
     case 'vsquare': return `${eng(n('vlo') || 0, 'V')}–${eng(n('vhi'), 'V')} · ${eng(n('freq'), 'Hz')}`;
     case 'vfunc': return `${eng(n('vpp'), 'V')}pp · ${eng(n('freq'), 'Hz')}`;
     case 'ifunc': return `${eng(n('ipp'), 'A')}pp · ${eng(n('freq'), 'Hz')}`;
-    case 'battery': return eng(n('v'), 'V');
+    // a battery with a chemistry has no `v`: its open-circuit voltage at the starting charge (the inspector's figure)
+    case 'battery': return eng(batteryVoc(part.variant, { ...(CATALOG.battery?.params ?? {}), ...p.p }).v, 'V');
     case 'pot': return potText(part as BscPart);
     case 'opamp': case 'comparator': case 'ctrl': case 'pwmgen': return p.model ?? (part.p?.fs ? eng(n('fs'), 'Hz') : '');
     case 'switch': return n('closed') ? 'Closed' : 'Open';
@@ -42,7 +45,7 @@ function valueOf(part: { type: string; p?: Record<string, unknown> }): string {
   }
 }
 
-function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; p?: Record<string, unknown> }; sel: boolean; prefix: string }) {
+function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; variant?: string; p?: Record<string, unknown> }; sel: boolean; prefix: string }) {
   const x = readingOf(part.id); // subscribes this row to the 10 Hz frame only
   return (
     <div class={'mrow2' + (sel ? ' sel' : '')} onClick={() => { selection.value = [part.id]; panTo((part as BscPart).pins ?? []); }}>
