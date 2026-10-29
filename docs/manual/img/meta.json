@@ -358,7 +358,7 @@
   },
   "insp-pwl": {
    "w": 320,
-   "h": 640,
+   "h": 585,
    "errors": []
   },
   "insp-wire": {
@@ -624,6 +624,21 @@
   "model-params-search": {
    "w": 1600,
    "h": 1000,
+   "errors": []
+  },
+  "console-send": {
+   "w": 1000,
+   "h": 231,
+   "errors": []
+  },
+  "insp-fsm": {
+   "w": 320,
+   "h": 522,
+   "errors": []
+  },
+  "insp-filter": {
+   "w": 320,
+   "h": 640,
    "errors": []
   }
  },

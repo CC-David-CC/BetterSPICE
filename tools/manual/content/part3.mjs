@@ -185,6 +185,15 @@ ${tbl(['Control', 'What it does'], [
 ${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+4') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
 <h3>Console</h3>
 <p>The Console tab shows the lines that programmable control blocks print with <code>log()</code> and that microcontrollers print with <code>print</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines, from every circuit you opened in the session. ${m('Tools', 'Clear console')} empties it (greyed when it is empty; the message offers Undo). ${ref('ctrl')} and ${ref('mcu')} describe the scripting.</p>
+<h4>The input bar for a USB-UART bridge</h4>
+<p>When the circuit has a USB-UART bridge (a <code>chip</code> of variant <code>usb_uart</code>, ${ref('dev-iface#Chips and displays')}), the Console gets an input bar under the lines. The bridge is the Console's other end: what the microcontroller sends to it shows as lines, tagged with the bridge's designator, and what you type goes out on the bridge's TXD pin to the microcontroller's RX.</p>
+${fig('console-send', 'The Console with a USB-UART bridge: the MCU\’s line from UB, and below the input bar with the text sent, echoed as →.')}
+${tbl(['Part of the bar', 'What it does'], [
+  ['Name of the bridge', 'The bridge that sends. With more than one bridge in the circuit it is a list: pick the one to send through.'],
+  ['Text box', 'Type text and press Enter, or click <b>Send</b>. The bridge adds the ending set in its <b>Console line ending</b> field (<code>lf</code> by default, or <code>cr</code>, <code>crlf</code>, <code>none</code>) and sends the bytes as 8N1 at its baud rate.'],
+  ['<code>→ text</code> line', 'Each text you send is echoed in the Console with an arrow, so the log shows both directions.'],
+], 'fields')}
+<p>Text goes out only once the live simulation has started (press Play first, otherwise an error line follows the arrow line), and the bridge must be powered (VCC above 2.5 V). A line that reaches the bridge with the wrong baud rate arrives garbled and raises <code>W_UART</code> (${ref('diagnostics')}).</p>
 <h3>Activity</h3>
 <p>The Activity tab (${k('Alt+7')}) lists every edit and run, by you or by an AI agent: the time, the author (<b>you</b>, or the agent's name in violet), what happened and the parts. It includes undo and redo, opening, importing and exporting, runs such as <i>"Ran transient in 42 ms"</i>, reloads from disk and take-overs. Click a row to highlight its parts and zoom to them. It keeps the last 2000 entries. ${m('Tools', 'Clear activity log')} (${k('Ctrl+Alt+L')}) empties it.</p>
 

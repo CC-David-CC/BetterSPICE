@@ -49,7 +49,7 @@ const card = () => {
   <h4>Files</h4>${tbl(['File', 'Holds'], [['<code>.bsc</code>', 'A circuit, with probes and settings'], ['<code>.bspart</code>', 'A part from a datasheet'], ['<code>.bssym</code>', 'A schematic symbol'], ['<code>.cir</code>', 'An exported ngspice netlist']])}</div>
   <div><h4>Signs on screen</h4>${tbl(['You see', 'Means'], [['<b>running</b> / <b>paused</b> (status bar)', 'Live simulation on or paused. ' + k('Space') + '.'], ['<b>idle</b>', 'Empty sheet: nothing to run'], ['Red <b>Halted</b>', 'Stopped on an error. Click it.'], ['<b>Live MNA · WASM</b>', 'Fast live engine'], ['<b>Live MNA · JS</b>', 'Slower fallback, same results'], ['<b>ngspice 47 ready</b>', 'Vendor models can run'], ['Red badge', 'An error: ' + k('Alt+6')], ['Amber badge', 'Warnings only'], ['<b>example</b> on a tab', 'Not your file: Save as']])}
   <h4>Voltage colours</h4><p>Default: positive green, negative red, zero grey, current dots yellow. ${k('Ctrl+Shift+K')} switches to orange and blue.</p>
-  <h4>MCU code</h4><p><code>pin LED out</code>, <code>pin BTN in pullup</code>, <code>bus I i2c SDA SCL</code>. <code>loop</code>, <code>every 1ms</code>, <code>when BTN falls</code>, <code>wait 10ms</code>. I²C needs pull-ups. ${ref('mcu')}.</p>
+  <h4>MCU code</h4><p><code>pin LED out</code>, <code>pin BTN in pullup</code>, <code>bus I i2c SDA SCL</code>. <code>loop</code>, <code>every 1ms</code>, <code>when BTN falls</code>, <code>wait 10ms</code>. <code>pin LO complement HI dead 200ns</code>. I²C needs pull-ups. ${ref('mcu')}.</p>
   <h4>Which result to trust</h4><p>Live shows. Simulate (${k('F5')}) measures, with vendor models in ngspice or PSpice for TI.</p></div>
   <div><h4>Codes you meet most</h4>${tbl(['Code', 'Fix'], CARD_CODES.map(c => [`<code>${c}</code>`, FIX1[c] ?? '']))}
   <h4>When stuck</h4><p>${ref('trouble')}. ${ref('diagnostics')}. ${ref('tasks', 'Task index')}.</p></div>
@@ -106,13 +106,17 @@ const G = [
   ['Catalogue', 'The searchable set of vendor models inside the library, each run in a test circuit before it was listed.', 'catalogue'],
   ['Class', 'Exact or approximate: how closely a device type matches ngspice, shown in every device table.', 'concepts#Exact and approximate'],
   ['Command palette', 'A search box over every command, part and model. ' + k('Ctrl+K') + '.', 'menus#Command palette'],
+  ['Complementary PWM', 'Two PWM outputs that are never high together, with a dead time between them: <code>pin LO complement HI dead 200ns</code> in the MCU language.', 'mcu#PWM'],
+  ['Console', 'The dock tab that shows what programs print and what a USB-UART bridge receives, with an input bar to send text through the bridge. ' + k('Alt+5') + '.', 'scope#Console'],
   ['Convergence', 'The solver finding a consistent set of voltages at an instant. When it cannot, you get E_NEWTON or E_TIMESTEP.', 'trouble#Red Halted, a red badge, or a diagnostic code'],
+  ['CCVS, CCCS', 'Current-controlled voltage source (H) and current source (F). The current they sense goes through their own <b>s+ / s-</b> port, wired in series with the branch.', 'dev-sources#Current-controlled voltage source (H)'],
   ['Current dots', 'Moving dots on wires whose speed shows the current. Display only.', 'live#Current dots'],
   ['Cursor', 'One of two vertical lines, A and B, that read values and the time between them on a plot.', 'scope#Cursors'],
   ['DC operating point', 'The steady DC state of the circuit: every net voltage and part current. Key ' + k('F9') + '.', 'analyses#Operating point'],
   ['DC sweep', 'An analysis that steps one source slowly and plots the steady result. Key ' + k('F8') + '.', 'analyses#DC sweep'],
   ['Diagnostic', 'A coded report of a problem: severity, code, a message naming the part and net, and the fix.', 'diagnostics'],
   ['Document tab', 'The tab above the canvas for each open circuit. Untitled circuits are numbered, examples say example, and the list at the right end of the strip shows them all.', 'window#Tabs'],
+  ['Dead time', 'The gap between one PWM output turning off and its complement turning on, so a half bridge never shorts. <code>dead 200ns</code>.', 'mcu#PWM'],
   ['Dock', 'The tabbed area under the canvas: Scope, Bode, FFT, Logic, Console, Diagnostics, Activity.', 'tour'],
   ['Generic (no vendor model)', 'What the inspector shows for a part with no model: it simulates with built-in typical values.', 'concepts#Parts, models and where a value comes from'],
   ['E_ code', 'An error diagnostic. The run stops until you fix it.', 'diagnostics'],
@@ -159,6 +163,7 @@ const G = [
   ['Pull-up', 'A resistor from a line to the supply, so it rests high. I²C lines and an open-drain output need one. An MCU input can use its own with <code>pullup</code>.', 'mcu#I²C'],
   ['Quick model', 'A model fitted to a few datasheet numbers. ' + k('Ctrl+Shift+M') + '.', 'models#Quick model tab'],
   ['Scope', 'The live plot of your probes in the dock, like an oscilloscope.', 'scope#The scope'],
+  ['Sense port', 'The s+ and s- pins of a CCVS or CCCS: a 0 V branch (an ideal ammeter) whose current controls the source.', 'dev-sources#Current-controlled voltage source (H)'],
   ['Sheet port', 'A connection inside a hierarchical sheet to a pin of its symbol in the parent. ' + k('Alt+P') + '.', 'sheets#Ports and global labels'],
   ['Sheet tab', 'The <b>↳</b> tab of a sheet you opened, after its circuit’s tab. It is the same document, not a file.', 'sheets#Editing a subcircuit'],
   ['SI prefix', 'A letter that scales a number: f, p, n, u (µ), m, k, Meg, G, T.', 'inspector#Typing numbers'],
@@ -173,6 +178,7 @@ const G = [
   ['Timestep', 'The length of one solver step. The live engine uses a fixed one, Simulate an adaptive one up to max step.', 'live#Timebase and speed'],
   ['Transient', 'An analysis through time from t = 0 to the stop time. Simulate (' + k('F5') + ') runs one.', 'analyses#Transient'],
   ['uic', 'Use initial conditions: start a transient from the ic values instead of the DC operating point.', 'accurate#Settings saved in the circuit'],
+  ['USB-UART bridge', 'A <code>chip</code> of variant <code>usb_uart</code> (CH340C). Its UART side sends and receives 8N1 bytes, and its USB side is the Console.', 'dev-iface#Chips and displays'],
   ['Vendor model', 'A model file from a part\'s manufacturer, such as TI or ADI, run in ngspice or PSpice.', 'catalogue'],
   ['W_ code', 'A warning diagnostic. The run continues.', 'diagnostics'],
 ];
@@ -205,6 +211,9 @@ export const SYNONYMS = [
   ['scripting', 'command line; control blocks', 'cli'], ['hierarchy', 'hierarchical sheet', 'sheets'], ['schematic symbol', 'symbol', 'symbols'],
   ['datasheet', 'Part Wizard; Quick model', 'wizard'], ['crash', 'autosave and recovery', 'window#Autosave and recovery'], ['dark mode', 'themes', 'window#Themes and colours'],
   ['light mode', 'themes', 'window#Themes and colours'], ['print', 'export image; report', 'export'], ['Halted', 'troubleshooting', 'trouble#Red Halted, a red badge, or a diagnostic code'],
+  ['H source', 'CCVS', 'dev-sources#Current-controlled voltage source (H)'], ['F source', 'CCCS', 'dev-sources#Current-controlled current source (F)'], ['current-controlled source', 'CCVS, CCCS', 'dev-sources#Current-controlled voltage source (H)'],
+  ['serial terminal', 'USB-UART bridge, Console', 'scope#Console'], ['send text to the MCU', 'USB-UART bridge, Console', 'scope#Console'], ['CH340', 'USB-UART bridge', 'dev-iface#Chips and displays'],
+  ['half bridge', 'complementary PWM, dead time', 'mcu#PWM'], ['shoot-through', 'complementary PWM, dead time', 'mcu#PWM'], ['td, r= (PWL)', 'PWL source: Time offset, Repeat', 'dev-sources#Piecewise-linear source'],
 ];
 
 export const QUICKREF = { id: 'p4', roman: 'IV', title: 'Quick reference', tab: 'Quick ref', blurb: 'The one-sheet card, every keyboard shortcut grouped by task, and a glossary of the words this manual uses.', chapters: [

@@ -220,7 +220,10 @@ ${tbl(['Part', 'What is special'], [
   ['Capacitor, inductor', 'Under <b>All N parameters</b>: <b>Initial voltage</b> (capacitor) and <b>Initial current</b> (inductor), where a part starts. Empty means <i>from the operating point</i>. See ' + ref('live#Start at rest or from the operating point') + '.'],
   ['Potentiometer', '<b>A → wiper</b> and <b>Wiper → B</b> in ohms, updated as you move the wiper. The wiper position is a plain fraction, 0.75, not 750 m.'],
   ['Battery', 'The chemistry, its curve and the charge at the start (' + ref('dev-sources#Battery') + ').'],
-  ['PWL source', 'A table of points (' + ref('dev-sources') + ').'],
+  ['PWL source', 'A table of points, a <b>Time offset</b> and a <b>Repeat the points</b> check box (' + ref('dev-sources') + ').'],
+  ['CCVS, CCCS', 'One field (<b>Transresistance</b> or <b>Current gain</b>) and a note on the <b>s+ / s−</b> sense port, which goes in series with the branch to sense. Live value: <b>Sensed current</b> (' + ref('dev-sources') + ').'],
+  ['Digital filter, lookup table, state machine', 'Their coefficients, table and states are edited as tables under the block’s fields, with <b>+</b> and <b>×</b> on each row (' + ref('dev-ics#Editing the filter, lookup table and state machine') + ').'],
+  ['USB-UART bridge', 'Baud, the text to send, its start time, the line ending of the Console input, DTR, RTS and flow control (' + ref('dev-iface#Chips and displays') + ').'],
   ['Parts with a program', 'A <b>Code</b> tab beside <b>Parameters</b> for the control block and the microcontroller (' + ref('mcu') + ').'],
   ['Probe, wire, label', 'A small card with the voltage, the number of items and the grid point, and <b>Delete</b>. A probe also has <b>Show value on the schematic</b>, and shows the difference for a differential probe and the current for a current probe.'],
 ])}
@@ -277,7 +280,7 @@ ${fields([
   ['Max', 'number', 'see below', 'The right end.'],
   ['Log', 'on or off', 'on for wide positive ranges', 'Equal steps per decade instead of equal steps. Needs Min and Max on the same side of zero.'],
 ])}
-<p>The default range is the parameter\u2019s own range where it has one, logarithmic when it spans 100:1 or more. Signed quantities such as volts and amps get a range around zero (a signed value at 0 gets ±10 V), percentages 0 to 1, angles -180° to 180°, and anything else one tenth to ten times the value. The range you set is saved with the part in the circuit file and is part of undo.</p>
+<p>The default range is the parameter\u2019s own range where it has one, logarithmic when it spans 100:1 or more. Signed quantities such as volts and amps get a range around zero (a signed value at 0 gets ±10 V), percentages 0 to 1, angles -180° to 180°, and anything else one tenth to ten times the value. A start delay (the sine, square, pulse and function generator <b>Start delay</b>, the PWL <b>Time offset</b>) is the exception: its slider spans one period of the source, 0 to 1 / frequency, so on a 100 kHz source it runs from 0 to 10 µs instead of 0 to 1 s. The range you set is saved with the part in the circuit file and is part of undo.</p>
 ${example('Tune an LED resistor with a slider', ['Open <b>Basics</b> and an LED example, or place a DC source, a resistor and an LED.', 'Select the resistor. Set Min to <code>100</code>, Max to <code>10k</code> and tick Log.', 'Drag the slider and watch the LED and the current in the readouts.'], 'The LED glows brighter as the resistance falls. The Current readout follows the slider.')}
 <h3>Where parameter values come from</h3>
 <p>Every value a part simulates with has a source. The inspector shows the result, and the model dialog shows the source.</p>

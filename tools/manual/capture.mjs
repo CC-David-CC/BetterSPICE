@@ -300,7 +300,8 @@ const SCENES = [
   // ---- second edition: the inspector for sources, wires and pots, scope stats, cursors, step over AC, model preview, pin list
   { name: 'insp-funcgen', steps: [ev(d => window.__bs.openDocJson(d, 'funcgen.bsc'), one('vfunc', 'square', { freq: 1000, vpp: 5, duty: 0.3 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },
   { name: 'insp-sine', steps: [ev(d => window.__bs.openDocJson(d, 'sine.bsc'), one('vsin', undefined, { amp: 2, freq: 1000, offset: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },
-  { name: 'insp-pwl', steps: [ev(d => window.__bs.openDocJson(d, 'pwl.bsc'), one('vpwl', undefined, { points: [[0, 0], [1e-3, 5], [2e-3, 5], [3e-3, 0]] })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 640) },
+  { name: 'insp-pwl', steps: [ev(d => window.__bs.openDocJson(d, 'pwl.bsc'), one('vpwl', undefined, { points: [[0, 0], [1e-3, 5], [2e-3, 5], [3e-3, 0]] })), wait(900), warm(0.002), select(['X1']), wait(1200),
+    ev(() => { [...document.querySelectorAll('.insp label')].find(l => l.textContent.includes('Repeat the points'))?.querySelector('input')?.click(); }), wait(800), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500), ev((t, b) => { const e = [...document.querySelectorAll('.insp .insp-lab, .insp label, .insp .fg-sum')].find(x => x.textContent.trim().startsWith(t)); e?.scrollIntoView({ block: b }); }, 'After the last', 'end'), wait(500)], clip: clipSel('aside.side', 0, 585) },
   { name: 'insp-wire', steps: [ev(d => window.__bs.openDocJson(d, 'wire.bsc'), wireDoc()), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 700) },
   { name: 'insp-pot', steps: [ev(d => window.__bs.openDocJson(d, 'pot.bsc'), potDoc()), wait(900), warm(0.01), select(['P1']), wait(1200)], clip: clipSel('aside.side', 0, 560) },
   { name: 'tline-coax', steps: [warm(0.02), ev(() => window.__bs.addTline('tline', 'coax')), wait(1200)], clip: clipSel('aside.side', 0, 640) },
@@ -346,8 +347,39 @@ const SCENES = [
     async page => { await page.click('button.pi-pre'); await sleep(700); }] },
   { name: 'insp-battery', steps: [ev(d => window.__bs.openDocJson(d, 'battery.bsc'), one('battery', 'liion', { cells: 1 })), wait(900), warm(0.002), select(['X1']), wait(1200)], clip: clipSel('aside.side', 0, 760) },
   { name: 'probe-tags', steps: [...ex(HP), warm(0.03), ev(() => { const C = window.__bsState.C; for (const p of C.doc.peek().probes) C.applyOps({ op: 'set', id: C.probeId(p), key: 'value', value: true }, 'user', { summary: 'value on' }); }), warm(0.04), wait(800)], clip: clipSel('main.canvas', 0, 600) },
+  // ---- fifth edition: the Console input bar for a USB-UART bridge, the table editors of the filter and the state machine, PWL repeat
+  { name: 'console-send', steps: [page => page.evaluate(uartCircuit, UART_CODE), wait(900), dock('console'), wait(500), async page => {
+      await page.evaluate(() => window.__bsState.S.play());
+      await page.waitForFunction(() => window.__bsState.S.time.peek() >= 0.0045, { timeout: 60000, polling: 250 }).catch(() => {});
+      await sleep(400);
+      await page.click('.con-send input'); await page.keyboard.type('hi'); await page.keyboard.press('Enter');
+      const t1 = await page.evaluate(() => window.__bsState.S.time.peek());
+      await page.waitForFunction(t => window.__bsState.S.time.peek() >= t + 0.0030, { timeout: 60000, polling: 250 }, t1).catch(() => {});
+      await sleep(700);
+    }], clip: page => page.evaluate(() => { const c = document.querySelector('.con-wrap')?.getBoundingClientRect(); const r = c ?? document.querySelector('.console').getBoundingClientRect(); return { x: r.left, y: Math.max(0, r.top - 34), width: r.width, height: r.height + 34 }; }) },
+  { name: 'insp-fsm', steps: [...ex('mixed-signal/fsm-traffic-light.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500), ev((t, b) => { const e = [...document.querySelectorAll('.insp .insp-lab, .insp label, .insp .fg-sum')].find(x => x.textContent.trim().startsWith(t)); e?.scrollIntoView({ block: b }); }, 'States', 'start'), wait(500)], clip: clipSel('aside.side', 0, 522) },
+  { name: 'insp-filter', steps: [...ex('control-systems/iir-low-pass-filter-block.bsc'), pause, select(['U1']), wait(1200), ev(() => { const m = document.querySelector('.meas-panel'); if (m) m.style.display = 'none'; }), wait(500)], clip: clipSel('aside.side', 0, 640) },
   ...SEQS,
 ];
+const UART_CODE = 'bus U uart TX RX 115200\nwait 1ms\nsend U "hello from the MCU" 10\nwhen U gets\n  print "got" U.byte\nend\n';
+async function uartCircuit(code) {
+  const { C } = window.__bsState;
+  C.openDoc(JSON.stringify({ bsc: 1, name: 'usb-uart', sim: { dt: 1e-6, speed: 0.01 }, parts: [], wires: [], labels: [], probes: [] }), 'usb-uart.bsc');
+  await new Promise(r => setTimeout(r, 300));
+  C.applyOps([
+    { op: 'add', part: { id: 'V1', type: 'vdc', at: [2, 4], p: { v: 3.3 } } },
+    { op: 'add', part: { id: 'UM', type: 'mcu', at: [20, 10], p: { code } } },
+    { op: 'add', part: { id: 'UB', type: 'chip', variant: 'usb_uart', at: [50, 10], p: { baud: 115200 } } },
+  ]);
+  await new Promise(r => setTimeout(r, 300));
+  const pins = Object.fromEntries(C.doc.peek().parts.map(p => [p.id, p.pins]));
+  const L = (name, at) => ({ op: 'label', name, at });
+  C.applyOps([L('3V3', pins.V1[0]), L('0', pins.V1[1]), L('3V3', pins.UM[0]), L('0', pins.UM[1]), L('M2B', pins.UM[2]), L('B2M', pins.UM[3]),
+    L('0', pins.UB[0]), L('B2M', pins.UB[1]), L('M2B', pins.UB[2]), L('3V3', pins.UB[3]), L('3V3', pins.UB[15])]);
+  C.applyOps([{ op: 'add', part: { id: 'G1', type: 'gnd', at: [2, 12] } }]);
+  const g = C.doc.peek().parts.find(p => p.id === 'G1').pins[0];
+  C.applyOps([{ op: 'label', name: '0', at: g }]);
+}
 // a one-part circuit: the part X1 across a load, for inspector pictures
 function one(type, variant, p) {
   return { bsc: 1, name: type, sim: { dt: 1e-6, speed: 0.001, vRange: 10 }, parts: [

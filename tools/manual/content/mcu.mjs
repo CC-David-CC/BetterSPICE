@@ -46,6 +46,7 @@ ${tbl(['Line', 'Adds', 'Options'], [
   ['<code>pin NAME analog</code>', 'ADC input, reads volts', '<code>bits N</code> (default 12).'],
   ['<code>pin NAME dac</code>', 'Analog output, volts', '<code>bits N</code>.'],
   ['<code>pin NAME pwm FREQ</code>', 'PWM output, value is the duty 0 to 1', 'FREQ such as <code>25kHz</code>.'],
+  ['<code>pin NAME complement PWMPIN [dead TIME]</code>', 'Complementary PWM output of a pwm pin declared above it', '<code>dead 200ns</code>: dead time before each output turns on. Set the duty on PWMPIN, not on NAME.'],
   ['<code>bus NAME uart TX RX [baud]</code>', 'Two pins, TX and RX', 'Baud, default 9600.'],
   ['<code>bus NAME i2c SDA SCL [rate]</code>', 'Two open-drain pins, master', 'Rate such as <code>400kHz</code> (default 100 kHz).'],
   ['<code>bus NAME spi SCK MOSI MISO CS [rate]</code>', 'Four pins, master, mode 0', 'Rate such as <code>1MHz</code> (default 1 MHz).'],
@@ -141,7 +142,18 @@ loop
   FAN = POT / 3.3V
   wait 5ms
 end`)}
-<p>The edges are exact, not sampled on a tick. A new duty takes effect at the next period, as with a timer preload register. The pin reads back its duty, and the live values show <code>FAN_duty</code>. A duty above 1 is clamped and warns. Complementary outputs with dead time are not in this language: use the control block (${ref('ctrl')}).</p>
+<p>The edges are exact, not sampled on a tick. A new duty takes effect at the next period, as with a timer preload register. The pin reads back its duty, and the live values show <code>FAN_duty</code>. A duty above 1 is clamped and warns.</p>
+<h4>Complementary outputs with dead time</h4>
+<p>A half bridge needs two outputs that are never on together. Declare the second pin as the <b>complement</b> of the first, with a dead time:</p>
+${code(`pin HI pwm 20kHz
+pin LO complement HI dead 200ns
+
+HI = 0.3`)}
+<p><code>LO</code> follows the period and the duty of <code>HI</code>, including the rule that a new duty starts at the next period. <code>HI</code> goes high one dead time after the period starts and low at duty · T. <code>LO</code> goes high one dead time after <code>HI</code> falls and low at the end of the period. They are never high together, and the edges are exact. At duty 0 and duty 1 the pins hold steady levels, with no dead-time notches, as a timer does at CCR = 0 and CCR = ARR. A pwm pin has at most one complement, and the complement is drawn on the right of the chip like any output.</p>
+${bullets([
+  'Write the duty on the main pin. <code>LO = 0.5</code> is an error: <i>"LO is a complementary pwm pin; it follows its pwm pin. Set the duty on that pin"</i>.',
+  'The main pin must be a pwm pin declared above the complement, and <code>dead</code> needs a time (<code>dead 200ns</code>).',
+])}
 ${example('A pot sets a fan speed', ['Open <b>Digital control</b> and <b>MCU pot to PWM fan speed</b>.', 'Click the potentiometer RV1 and change its wiper with the slider.'], 'The duty and the fan current follow the pot. M1 switches the 12 V fan, and D1 catches the motor current when M1 turns off.')}
 <h3>UART</h3>
 ${code(`bus U uart TX RX 9600
@@ -159,6 +171,7 @@ ${bullets([
   'The receiver samples in the middle of each bit, from the start edge it finds. A low stop bit is a framing error: <code>W_MCU_BUS</code> says the baud rates probably differ.',
   'Wire TX of one chip to RX of the other. A floating RX warns, because an idle line must be high.',
   '<code>send U "text" 10 0x41</code> sends text and bytes. <code>read U into x</code> waits for the next byte.',
+  'To talk to the PC, wire TX and RX crossed to a USB-UART bridge (<code>chip</code>, variant <code>usb_uart</code>) at the same baud rate. What the MCU sends shows in the Console as lines, and text typed in the Console input bar arrives in <code>when U gets</code> (' + ref('dev-iface#Chips and displays') + ').',
 ])}
 ${example('Send a pot reading to another MCU', ['Open <b>Digital control</b> and <b>Two MCUs over UART</b>.', 'Open the Console (' + k('Alt+5') + ') and turn the pot.'], 'U2 prints <i>got 127</i>, <i>got 140</i> and so on as the byte changes, and its LED brightness follows.')}
 ${fig('mcu-uart-run', 'Two MCUs over UART: the byte from U1 shows in the Console and sets the LED brightness of U2.')}
@@ -232,7 +245,7 @@ loop
   print "seconds" s
   wait 1s
 end`)}
-<p>The USB-UART variant (<code>usb_uart</code>) is still a placeholder.</p>
+<p>The fourth variant, <code>usb_uart</code>, is a USB-to-UART bridge whose USB side is the Console. It is the way to talk to the PC from a program (${ref('dev-iface#Chips and displays')}).</p>
 <h3>Reset, brown-out and supply current</h3>
 ${bullets([
   'While the circuit finds its DC operating point, and whenever VDD is below <b>vbor</b> (1.8 V), the pins are released and the program is stopped. It starts again from the top when the supply returns.',
@@ -247,6 +260,7 @@ ${tbl(['Code and message', 'Cause', 'Fix'], [
   ['<code>W_MCU_BUS</code> <i>"SDA sits at 0.0 V when released … has no pull-up resistor"</i>', 'An I²C line with no pull-up.', 'Add 2.2 kΩ to 10 kΩ from SDA and SCL to VDD.'],
   ['<code>W_MCU_BUS</code> <i>"no target answered (NACK) on line 7"</i>', 'Wrong address, target not powered, or not wired.', 'Check the 7-bit address, the target\’s supply and the wiring.'],
   ['<code>W_MCU_BUS</code> <i>framing error</i>', 'The baud rates of the two UARTs differ.', 'Use the same rate in both <code>bus … uart</code> lines.'],
+  ['<code>W_UART</code> <i>"framing error on RXD (the stop bit is low) …"</i>', 'A USB-UART bridge received a byte at another baud rate than its own.', 'Set the bridge\’s <b>baud</b> to the MCU\’s rate (' + ref('dev-iface#Chips and displays') + ').'],
   ['<code>W_MCU_BUS</code> <i>"chip select CS floats while the MCU is in reset"</i>', 'An SPI target could be selected at power-up.', 'Add a 10 kΩ pull-up from CS to VDD.'],
   ['<code>W_MCU_BUS</code> <i>"nobody acknowledged the CAN frame"</i>', 'No other node, or a different bit rate.', 'Add a second node with <code>when CAN gets</code> and 120 Ω terminations.'],
   ['<code>E_SCRIPT</code> <i>U1 line 3 col 3: …</i>', 'A mistake in the program.', 'Fix the line the message names.'],
@@ -293,7 +307,7 @@ ${tbl(['Not emulated', 'Instead'], [
   ['Watchdog, sleep modes, DMA', 'Use <code>every</code> and <code>wait</code>.'],
   ['The RTC calendar inside the MCU', 'Use an RTC chip on I²C.'],
   ['Input capture, quadrature encoder mode', 'Use <code>when PIN changes</code> and count in a variable.'],
-  ['Complementary PWM with dead time, ADC triggered by PWM', 'Use the control block (' + ref('ctrl') + ').'],
+  ['ADC triggered by PWM', 'Sample in an <code>every</code> block.'],
   ['USB, Ethernet', 'Not available.'],
   ['I²C and SPI target (slave) mode', 'The MCU is always the master.'],
   ['CAN arbitration between senders that start together, remote and extended frames', 'Standard data frames only.'],

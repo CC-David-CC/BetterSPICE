@@ -106,8 +106,9 @@ ${dev({ name: 'Pulse source', type: 'vpulse', key: 'Alt+A', pins: '+, -', prefix
    ['Rise time', 'rise', 's', '1 ns', '≥ 0 (used ≥ 1 ps)', SRC.insp, ''],
    ['Fall time', 'fall', 's', '1 ns', '≥ 0 (used ≥ 1 ps)', SRC.insp, ''],
    ['Pulse width', 'width', 's', '5 µs', '≥ 0', SRC.insp, 'Time at the high level between the end of the rise and the start of the fall.'],
-   ['Period', 'period', 's', '10 µs', '≥ 1 fs', SRC.insp, 'If rise + width + fall is longer, the pulse is cut at the period.']],
-  '<p>For a PWM signal of duty D at the 50 % level, set width = D · period - (rise + fall) / 2.</p>')}
+   ['Period', 'period', 's', '10 µs', '≥ 1 fs', SRC.insp, 'If rise + width + fall is longer, the pulse is cut at the period and the run warns <code>W_PARAM</code>.']],
+  '<p>For a PWM signal of duty D at the 50 % level, set width = D · period - (rise + fall) / 2.</p>' +
+  '<p>A pulse that does not fit in its period is cut off when the next period starts, so it never settles back to the low level. The run says so with a <code>W_PARAM</code> warning that names the numbers and the fix: <i>"V2: rise 1 µs + width 9 µs + fall 1 µs = 11 µs is longer than the period 10 µs; each pulse is cut off when the next period starts …"</i>, then <i>"Make V2 width at most 8 µs (period − rise − fall), or the period at least 11 µs."</i> When the two edges alone are longer than the period, the fix says to shorten them. A negative delay, rise, fall or width is still an <code>E_PARAM</code> error that names the key and <code>&gt;= 0</code>.</p>')}
 ${dev({ name: 'Square wave source', type: 'vsquare', pins: '+, -', prefix: 'V', cls: 'approximate' }, '<p>A square wave with fixed edges of 1 ns or a thousandth of the period, whichever is shorter, and an optional start delay. For phase or slow edges use the function generator.</p>',
   [['Low level', 'vlo', 'V', '0', 'any', SRC.insp, ''], ['High level', 'vhi', 'V', '5', 'any', SRC.insp, ''],
    ['Frequency', 'freq', 'Hz', '1 kHz', '> 0', SRC.insp, ''], ['Duty cycle', 'duty', '% (stored 0 to 1)', '50 %', '0 to 1', SRC.insp, 'High time at the 50 % level.'],
@@ -132,9 +133,12 @@ ${dev({ name: 'Piecewise-linear source', type: 'vpwl', pins: '+, -', prefix: 'V'
     ['<b>Edit as text</b>', 'The same points as text, one per line (<code>1ms 5V</code>) or separated by commas (<code>0 0, 1m 5, 2m 5, 3m 0</code>). Press Ctrl+Enter or click away to apply.'],
     ['Right-click the source, <b>Edit points…</b>', 'Opens the inspector with the first cell of the table selected.'],
   ], 'fields') +
-  '<p>Undo, and an AI agent\u2019s edits, show in the table at once.</p>',
-  [['Points', 'points', 's, V', '[[0, 0]] (placed: 0 V, then 5 V at 1 ms)', 'times rising from 0', SRC.insp, 'A list of [time, value] pairs in the file.']],
-  fig('insp-pwl', 'A PWL source: a ramp to 5 V, a hold and a ramp back, with the preview and the points table.', 'narrow'))}
+  '<p>Undo, and an AI agent\u2019s edits, show in the table at once.</p>' +
+  '<p>Under the table, <b>Time offset</b> starts the whole list later (the first value holds until then), and <b>Repeat the points</b> plays the list again and again, like <code>td=</code> and <code>r=</code> in a SPICE PWL source. Ticking the box sets <b>Repeat from</b> to the first time, so the whole list repeats. Raise it to repeat only the later part: with <b>Repeat from</b> at 1 ms, a list that ends at 3 ms plays once from the start, and from then on the section from 1 ms to 3 ms repeats every 2 ms. The note under the field says what repeats and how often, for example <i>"After the last point the points from 0 s on repeat, every 2 ms."</i> Each pass jumps back to the value at the repeat time, and the corners of every pass are exact breakpoints. A repeat time that is not before the last point is a mistake: the points play once and the run warns <code>W_PARAM</code>.</p>',
+  [['Points', 'points', 's, V', '[[0, 0]] (placed: 0 V, then 5 V at 1 ms)', 'times rising from 0', SRC.insp, 'A list of [time, value] pairs in the file.'],
+   ['Time offset', 'td', 's', '0', 'any', SRC.insp, 'Shifts the whole list later. The first value holds until then. Its slider spans the length of the list.'],
+   ['Repeat from', 'r', 's', 'none (plays once)', '≥ 0, before the last point', SRC.insp, 'A time in the list. After the last point, the section from r to the last point repeats forever. 0 repeats the whole list. Unticking <b>Repeat the points</b> removes it. Exported as <code>r=</code> and <code>td=</code>.']],
+  fig('insp-pwl', 'A PWL source set to repeat: the preview shows the passes, and under the points table are the Time offset, Repeat the points and Repeat from.', 'narrow'))}
 ${dev({ name: 'DC current source', type: 'idc', key: 'I', pins: '+, -', prefix: 'I' }, '',
   [['Current', 'i', 'A', '1 mA', 'any. Slider -10 to 10 A.', SRC.insp, 'Leaves the + pin into the circuit.']],
   '<p>A current source with nowhere to send its current is refused (<code>E_ISRC_OPEN</code>).</p>')}
@@ -144,7 +148,14 @@ ${dev({ name: 'Voltage-controlled voltage source (E)', type: 'vcvs', pins: '+, -
   [['Gain', 'gain', 'V/V', '1', 'any. Slider -1000 to 1000.', SRC.insp, '']])}
 ${dev({ name: 'Voltage-controlled current source (G)', type: 'vccs', pins: '+, -, c+, c-', prefix: 'G' }, '<p>A current gm · (V(c+) - V(c-)) flows from + through the part to -. The control pins draw no current.</p>',
   [['Transconductance', 'gm', 'S', '1 mS', 'any', SRC.insp, '']],
-  '<p>There are no current-controlled sources (H, F). Measure the current with a small resistor and use a VCVS or VCCS.</p>')}
+  '<p>For a source controlled by a current, use the CCVS or CCCS below.</p>')}
+${dev({ name: 'Current-controlled voltage source (H)', type: 'ccvs', pins: '+, -, s+, s-', prefix: 'H' }, '<p>V(+) - V(-) = rt · I(sense), where I(sense) is the current that flows into <b>s+</b> and out of <b>s-</b>. The sense port is a 0 V branch, an ideal ammeter: wire it <b>in series with the branch whose current you want to sense</b>, the way you put a meter in a line. A positive current goes into s+. Swap the two pins to reverse the sign. The port needs no extra 0 V source in the schematic.</p>',
+  [['Transresistance', 'rt', 'Ω', '1 kΩ', 'any. Slider -1 MΩ to 1 MΩ.', SRC.insp, 'Volts out per amp sensed. A sensed 5 mA with rt = 200 Ω gives 1.000 V.']],
+  '<p>Live value: <b>Sensed current</b> (<code>i_sense</code>), and every pin shows its current. The exported SPICE netlist has an H element with a 0 V source for the sense port.</p>')}
+${dev({ name: 'Current-controlled current source (F)', type: 'cccs', pins: '+, -, s+, s-', prefix: 'F' }, '<p>A current gain · I(sense) flows into + and out of - through the source, as for the VCCS. I(sense) is the current into s+ and out of s-, through the same 0 V sense port as the CCVS. A source may sense the branch it feeds: a gain of 0.5 on its own load current is allowed, and settles at the current the equations give.</p>',
+  [['Current gain', 'gain', 'A/A', '1', 'any. Slider -1000 to 1000.', SRC.insp, 'Amps out per amp sensed. A sensed 5 mA with a gain of 3 gives 15 mA.']],
+  '<p>Live value: <b>Sensed current</b> (<code>i_sense</code>). Both are linear and exact, like the VCVS and VCCS, and a change of the field applies while the circuit runs.</p>')}
+<p>Start delay sliders (the <b>delay</b> of the sine, square, pulse and function generator sources, and the PWL <b>Time offset</b>) span one period of the source, from 0 to 1 / frequency, so a slider on a 100 kHz source runs from 0 to 10 µs instead of 0 to 1 s. A source with a delay that is already longer than one period gets a slider that spans two or more periods. A range you typed yourself wins.</p>
 <h3>Battery</h3>
 <p>The inspector of a battery shows its <b>Chemistry</b> (Li-ion, LiFePO4, NiMH, alkaline, coin, lead-acid, LiPo pack), a graph of the open-circuit voltage, and the fields below. The open-circuit voltage is the one the chemistry’s curve gives at the charge you set, so the inspector, the preview, the canvas label and the simulation agree: a NiMH cell reads 1.30 V, not 3.7 V. The full model is in ${ref('dev-board#Batteries and supercapacitors')}.</p>
 ${fig('insp-battery', 'A Li-ion battery: chemistry, the curve, charge at the start, cells in series and capacity.', 'narrow')}
@@ -306,13 +317,26 @@ ${tbl(['Block', 'Type', 'Pins', 'What it does', 'Its own parameters (default)'],
   ['State machine', '<code>fsm</code>', 'in0 …, out0 …, gnd', 'States with output bits and transitions with a condition over the inputs and an optional dwell time.', 'inputs (2), outputs (2), states, transitions, initial, clk (0 = event driven)'],
 ], 'blocks')}
 
+<h3>Editing the filter, lookup table and state machine</h3>
+<p>The filter coefficients, the lookup table and the state machine are edited as tables in the inspector, under the block's own fields, in the same look as the PWL points table. You no longer need to write the JSON. An old circuit that stores them as JSON text opens in the tables too.</p>
+${tbl(['Block', 'What the inspector shows'], [
+  ['Digital filter', 'The table follows the <b>Kind</b>. <b>FIR</b>: one row per tap <b>h</b>, with the sum of the taps under it (the DC gain). <b>IIR</b>: a table of the numerator <b>b</b> and one of the denominator <b>a</b>, with the difference equation under them. <b>a[0]</b> may not be 0. <b>Biquad</b>: a table of sections with columns <b>b0 b1 b2 a1 a2</b> (a0 = 1), run in series.'],
+  ['Lookup table', 'Two columns, <b>In (V)</b> and <b>Out (V)</b>, at least two rows. The rows sort themselves by input, and outside the table the end values hold.'],
+  ['State machine', '<b>States</b>: a name and the output bits for each state (out0 first, as many bits as <b>Outputs</b>), and a <b>Starts in</b> list for the initial state. <b>Transitions</b>: two lines each. The first has <b>From</b> (a state, or <b>*</b> for any) and <b>To</b>. The second has <b>After</b> (the dwell time, such as <code>5m</code>) and <b>When</b> (the condition over in0, in1 …, empty means always).'],
+], 'fields')}
+${bullets([
+  'Each cell takes a number with SI prefixes (<code>1k</code>, <code>5m</code>). Enter or Tab applies it, Esc puts the stored value back. <b>+</b> on a row inserts a copy of it after the row, <b>×</b> deletes it, <b>+ Add row</b> (<b>+ Add state</b>, <b>+ Add transition</b>) appends one. One change is one undo step.',
+  'Renaming a state renames it in the transitions and in <b>Starts in</b>. Deleting a state drops the transitions that use it.',
+  'A bad entry is not saved. A line in red says why: a state name must be letters, digits and underscores, and unique. The output bits must be as many 0 and 1 as Outputs says. A time must be 0 or more. A condition may use only in0 …, <code>!</code>, <code>&amp;&amp;</code>, <code>||</code>, parentheses, <code>true</code> and <code>false</code>.',
+])}
+${pair('insp-filter', 'An IIR digital filter: the numerator b and denominator a as tables.', 'insp-fsm', 'A state machine: the states with their output bits, the starting state, and the transitions on two lines each.')}
 <h4>State machine example</h4>
 ${code(`"states": [ { "name": "idle", "out": "00" }, { "name": "run", "out": "10" }, { "name": "done", "out": "01" } ],
 "transitions": [
   { "from": "idle", "to": "run",  "when": "in0 && !in1" },
   { "from": "run",  "to": "done", "after": 0.002 },
   { "from": "*",    "to": "idle", "when": "in1" } ]`)}
-<p>A condition uses <code>in0</code>, <code>in1</code> …, <code>true</code>, <code>false</code>, <code>!</code>, <code>&&</code>, <code>||</code> and parentheses. <code>after</code> is the time in the state before the transition may fire. The first matching transition wins. <code>"*"</code> matches every state.</p>
+<p>The same machine in the file. A condition uses <code>in0</code>, <code>in1</code> …, <code>true</code>, <code>false</code>, <code>!</code>, <code>&&</code>, <code>||</code> and parentheses. <code>after</code> is the time in the state before the transition may fire. The first matching transition wins. <code>"*"</code> matches every state.</p>
 <h3>Generic IC box (subcircuit)</h3>
 ${tbl(['Type', 'Key', 'Pins', 'Variants', 'Class'], [['<code>subckt</code> (X)', k('X'), 'From its pinout, for example <code>1:l 2:l 3:r 4:r</code>', 'none', 'approximate']], 'facts')}
 <p>A box with any number of pins for a vendor subcircuit. <code>pinout</code> lists the pins as name:side (l, r, t, b) and <code>title</code> is drawn in the box. With no model its pins are open and it warns <code>W_NO_MODEL</code>. Double-click it, or right-click it and choose <b>Edit subcircuit</b>, to build its inside yourself: it becomes a sheet with one port per pin (${ref('sheets#Editing a subcircuit')}). With a vendor model and no behavioural equivalent it runs only in Simulate, and the live simulation leaves its pins open with a message. With <code>equiv</code> (a behavioural part and a pin list) the live simulation runs that equivalent. Placing a vendor model from the library normally places it as the fitted device type instead, so the IC box is mainly for models with their own pins.</p>

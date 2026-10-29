@@ -72,9 +72,21 @@ ${facts('mcu', 'U', 'generic: the pins you declare in the code, else the pins na
 ${code(`"pinmap": { "PA0": "ain0", "PA1": "ain1", "PB0": "out0", "PB1": "out1" }`)}
 <p>The parameters are in ${ref('mcu#Parameters')}. For a chip without a program, <b>gpio</b> sets the mode of each pin: <code>PB0=out1 PB1=pwm:1000:0.25 PA0=in_pu</code>.</p>
 <h3>Chips and displays</h3>
-${facts('chip, display', 'U, DS', 'chip: generic (any pins, named from pinout), eeprom, spi_flash, rtc, i2c_dev, spi_dev, usb_uart. display: hd44780, oled_i2c, oled_spi, tft_spi, epaper.', 'as listed', 'eeprom, spi_flash, rtc and the displays work, the rest are placeholders')}
+${facts('chip, display', 'U, DS', 'chip: generic (any pins, named from pinout), eeprom, spi_flash, rtc, i2c_dev, spi_dev, usb_uart. display: hd44780, oled_i2c, oled_spi, tft_spi, epaper.', 'as listed', 'eeprom, spi_flash, rtc, usb_uart and the displays work. generic, i2c_dev and spi_dev are placeholders')}
 <p>Three chips answer a microcontroller: <code>eeprom</code> (24C02, I²C at 0x50), <code>spi_flash</code> (W25Q, JEDEC id, read, page program, sector erase) and <code>rtc</code> (DS1307, I²C at 0x68, BCD time that counts simulated time). ${ref('mcu#Memory, flash and RTC chips')} lists their commands. The displays decode what is written to them: the HD44780 shows its text on the symbol, the SSD1306 OLED takes I²C or SPI, and the ILI9341 TFT and the e-paper take SPI. A display adds its backlight LED (vf_bl 3.1 V).</p>
-<p>The other chip variants (<code>generic</code>, <code>i2c_dev</code>, <code>spi_dev</code>, <code>usb_uart</code>) are placeholders: they draw <b>idd</b> from each supply pin and leave every other pin high impedance with clamp diodes, so the board around them can be simulated. A placeholder warns <code>W_NO_MODEL</code> once. <b>pullups</b> lists pins that get 50 kΩ to the supply.</p>
+<h4>USB-UART bridge</h4>
+<p>The <code>usb_uart</code> variant is a CH340C-class USB-to-UART bridge (SOP-16: GND, TXD, RXD, V3, UD+, UD−, NC1, NC2, CTS, DSR, RI, DCD, DTR, RTS, R232, VCC). Its UART side is real. Its USB side is the <b>Console</b>: what the chip receives on RXD shows there as text, and text you type in the Console goes out on TXD. It is how a program running on a microcontroller talks to the PC (${ref('mcu#UART')}).</p>
+${bullets([
+  '<b>TXD</b> idles high and sends each byte as an 8N1 frame at <b>baud</b>, push-pull from VCC behind 50 Ω with 20 ns edges. The bit times are exact.',
+  '<b>RXD</b> has a 50 kΩ pull-up and thresholds at 0.3 and 0.4 of VCC. A start edge is found as an event and every bit is sampled in the middle. Each byte received becomes Console text: a line feed ends a line, a carriage return is dropped, a partial line is shown after 5 idle byte times or at 120 characters, and other control bytes show as <code>\\xNN</code>.',
+  '<b>Send:</b> the <b>send</b> text goes out at <b>send_at</b> once the chip is powered, and again whenever you change it while the circuit runs (a rebuild does not send it twice). Escapes: <code>\\n</code> <code>\\r</code> <code>\\t</code> <code>\\\\</code> <code>\\xNN</code>.',
+  '<b>DTR#</b> and <b>RTS#</b> are outputs, high until <b>dtr</b> or <b>rts</b> is 1, which drives the pin low, as a terminal does when it opens the port. Through 100 nF, DTR resets an Arduino. <b>CTS#</b>, <b>DSR#</b>, <b>RI#</b> and <b>DCD#</b> have 50 kΩ pull-ups. With <b>flow</b> at 1, TXD waits while CTS# is high.',
+  '<b>V3</b> is the internal 3.3 V regulator output when VCC is 5 V (give it a decoupling capacitor to GND). It only sources: tied to a 3.3 V VCC it carries nothing. Below 2.5 V on VCC the chip sends and receives nothing.',
+  'A stop bit that is low on RXD is a framing error. The sender\’s baud rate differs from the chip\’s, so the chip warns <code>W_UART</code> once. More than 4096 bytes waiting to be sent warn <code>W_UART</code> too, and the rest are dropped.',
+])}
+${params([['Supply current', 'idd', 'A', '1 mA', '≥ 0', D, ''], ['Baud rate', 'baud', 'baud', '115200', '300 to 3 000 000', D, '8N1, the same on both sides.'], ['Text to send on TXD', 'send', 'text', 'empty', '', D, 'Sent at send_at, and again whenever it changes.'], ['Send start time', 'send_at', 's', '1 ms', '≥ 0', F, ''], ['Console line ending', 'eol', '', 'lf', 'lf, cr, crlf, none', D, 'Added to text typed in the Console input.'], ['DTR asserted', 'dtr', '0 / 1', '0', '', L, 'Live toggle.'], ['RTS asserted', 'rts', '0 / 1', '0', '', L, 'Live toggle.'], ['Hardware flow control', 'flow', '0 / 1', '0', '', F, 'TXD waits while CTS# is high.']])}
+<p>Live values: <b>rx_bytes</b>, <b>tx_bytes</b> (bytes received and sent) and <b>tx_queued</b> (bytes waiting). The Console input bar and the way to use it are in ${ref('scope#Console')}.</p>
+<p>The other chip variants (<code>generic</code>, <code>i2c_dev</code>, <code>spi_dev</code>) are placeholders: they draw <b>idd</b> from each supply pin and leave every other pin high impedance with clamp diodes, so the board around them can be simulated. A placeholder warns <code>W_NO_MODEL</code> once. <b>pullups</b> lists pins that get 50 kΩ to the supply.</p>
 `;
 
 // ------------------------------------------------------------------ batteries, board parts, analog blocks, modules
@@ -127,8 +139,11 @@ ${tbl(['Part', 'Type', 'Pins', 'What it does', 'Parameters (default)'], [
   ['SAW filter', '<code>saw</code> (FL)', 'IN, OUT, GND', 'A series resonance at f0 with the bandwidth and insertion loss.', 'f0 (433.92 MHz), bw (1 MHz), il_db (2.5 dB), z0 (50 Ω)'],
   ['RF amplifier', '<code>rfamp</code> (U)', 'IN, OUT, VCC, GND', 'Gain with compression at p1db and a pole at f3db, 50 Ω in and out.', 'gain_db (15), f3db (3 GHz), p1db (15 dBm), icc (30 mA)'],
   ['Peltier (TEC)', '<code>peltier</code> (TEC)', '+, -', 'Resistance plus a Seebeck voltage from the temperature difference it pumps.', 'r (2 Ω), seebeck (50 mV/K), rth (1 K/W)'],
-  ['Gas sensor', '<code>gas</code> (U)', 'h1, h2, a, b', 'MQ-x: the sensing resistance falls with ppm and needs the heater warm.', 'r_h (33 Ω), ppm (100, live), r0 (10 kΩ at ppm0 1000), k (0.4), tau_heat (30 s)'],
+  ['Gas sensor', '<code>gas</code> (U)', 'h1, h2, a, b', 'MQ-x: the sensing resistance falls with ppm and needs the heater warm.', 'r_h (33 Ω), ppm (100, live), r0, ppm0, k (the variant’s datasheet curve, below), tau_heat (30 s)'],
 ], 'blocks')}
+<p>The gas sensor (<code>gas</code>) has three variants, and each starts with its own datasheet curve: the sensing resistance is Rs = r0 · (ppm / ppm0)<sup>-k</sup>. The fields <b>r0</b>, <b>ppm0</b> and <b>k</b> show <i>auto</i> with the variant's values until you type your own, and a value you typed wins.</p>
+${tbl(['Variant', 'Gas', 'r0', 'ppm0', 'k'], [['<code>mq2</code>', 'LPG', '10 kΩ', '574 ppm', '0.45'], ['<code>mq135</code>', 'CO<sub>2</sub>', '76.6 kΩ', '117 ppm', '0.361'], ['<code>mq7</code>', 'CO', '10 kΩ', '99 ppm', '0.659']], 'fields')}
+<p>The MQ-135 in 400 ppm of CO<sub>2</sub> reads about 49 kΩ. The sensor still needs its heater warm (<b>tau_heat</b> 30 s) before the resistance follows the gas.</p>
 `;
 
 // ------------------------------------------------------------------ controller and driver ICs (in the power chapter)
