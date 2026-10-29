@@ -9,23 +9,23 @@ const S = CAT.status_counts ?? {};
 const BROKEN = (() => { const f = path.join(root, 'library', 'broken', 'catalog', '_summary.json'); try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; } catch { return null; } })();
 
 export const catalogue = () => `
-<p class="lead">The library holds ${fmt(CAT.total)} models. Every one was run before it was listed, and a model that cannot run in any engine is not in the app.</p>
+<p class="lead">The library holds ${fmt(CAT.total)} models. Every one was run before it was listed, and a model that cannot run in any engine isn’t in the app.</p>
 <h3>Where the models come from</h3>
-${tbl(['Source', 'What it is', 'Models'], [
+${tbl(['Source', 'What it’s', 'Models'], [
   ['Vendor downloads (<code>library/raw</code>)', 'Model files from manufacturers\' websites (TI, Analog Devices, Infineon, Vishay, Murata, Würth, Rohm, Nexperia, onsemi and many more) and curated community collections, each folder with a SOURCE.md naming where and when it came from.', fmt(CAT.sources?.raw?.count)],
-  ['Vendor fixes (<code>library/raw-fix</code>)', 'Newer or corrected files fetched from vendor sites to replace models that did not run, with the URL, date, licence and checksum of every file.', fmt(CAT.sources?.rawfix?.count)],
+  ['Vendor fixes (<code>library/raw-fix</code>)', 'Newer or corrected files fetched from vendor sites to replace models that didn’t run, with the URL, date, licence and checksum of every file.', fmt(CAT.sources?.rawfix?.count)],
   ['KiCad Spice Library', 'The KiCad community collection of vendor models.', fmt(CAT.sources?.kicad?.count)],
   ['LTspice library', 'The models of your LTspice installation, read from <code>%LOCALAPPDATA%\\LTspice\\lib</code>.', fmt(CAT.sources?.ltspice?.count)],
   ['BetterSPICE part files', 'Parts made with the Part Wizard, in <code>parts/library</code> and My parts.', ''],
 ])}
-<p>Identical definitions found in several places are listed once, keeping the vendor's own copy first. The vendor model files themselves are not part of the installer: the library lists them, and Simulate needs the files, so run from a folder that has the model library or point <code>BSPICE_MODELS</code> at it (${ref('env')}). A file a model includes is looked for next to it, in its folder and collection, in LTspice's standard libraries and in BetterSPICE's own generic library.</p>
+<p>Identical definitions found in several places are listed once, keeping the vendor's own copy first. The vendor model files themselves aren’t part of the installer: the library lists them, and Simulate needs the files, so run from a folder that has the model library or point <code>BSPICE_MODELS</code> at it (${ref('env')}). A file a model includes is looked for next to it, in its folder and collection, in LTspice's standard libraries and in BetterSPICE's own generic library.</p>
 <h3>How every model is checked</h3>
 ${steps([
   '<b>Parse.</b> The file is read in any of the usual encodings, and each <code>.model</code> or <code>.subckt</code> becomes an entry with its part number, maker, format (PSpice, LTspice, HSPICE or generic SPICE), pins and kind.',
   '<b>Classify.</b> The kind (diode, Zener, Schottky, LED, NPN, PNP, N or P MOSFET, JFET, op-amp, comparator, regulator, reference, timer, logic, other) comes from the card type, the part number, the pin names and the vendor\'s comments. Pins win over names: a "MOSFET" with VDD and VOUT pins is an IC.',
   '<b>Extract.</b> The definition is cut out with everything it uses, so it runs on its own.',
   '<b>Run in a test circuit for its kind</b> in ngspice, first exactly as the vendor wrote it, then converted to ngspice syntax if that fails.',
-  '<b>Check the behaviour.</b> Running is not enough: a MOSFET must switch, an op-amp must follow as a buffer, a regulator must regulate. If the named pin order does not work, BetterSPICE searches for the pins electrically.',
+  '<b>Check the behaviour.</b> Running isn’t enough: a MOSFET must switch, an op-amp must follow as a buffer, a regulator must regulate. If the named pin order doesn’t work, BetterSPICE searches for the pins electrically.',
   '<b>Fit the live model.</b> The measurements give the parameters the live engine uses for that part.',
 ])}
 <h3>The test circuits</h3>
@@ -48,7 +48,7 @@ ${tbl(['Status', 'Dot in the library', 'Meaning', 'Models'], [
   ['Works', 'green', 'Runs in ngspice exactly as the vendor wrote it.', fmt(S.w)],
   ['Converted', 'amber', 'Runs after conversion to ngspice syntax. Simulate runs the converted text.', fmt(S.c)],
   ['Verified in PSpice', 'green', 'Cadence-encrypted, runs in PSpice for TI. Simulate runs it in PSpice.', fmt(S.p)],
-  ['Replaced', 'red, with "replaced by"', 'Does not run, but a working model of the same part stands in for it.', fmt(S.replaced)],
+  ['Replaced', 'red, with "replaced by"', 'Doesn’t run, but a working model of the same part stands in for it.', fmt(S.replaced)],
 ])}
 <p>A model whose file has a problem the catalogue check found, such as a missing include, shows a red dot with the reason. Fit classes in the model dialog: <b>exact</b> (the live engine uses the vendor card with ngspice\'s equations), <b>approx</b> (a behavioural fit from the measurements, with its error), <b>accurate-only</b> (Simulate only).</p>
 <h3>Dialects and conversion</h3>
@@ -67,9 +67,9 @@ ${tbl(['Construct', 'Becomes'], [
 <h3>PSpice for encrypted models</h3>
 <p>Many Texas Instruments models are encrypted by Cadence, readable only by PSpice. BetterSPICE never decrypts them. On the desktop, with PSpice for TI installed, the catalogue check ran each one in PSpice, hidden, through the same test circuits, and fitted the live simulation from the results. Simulate runs a circuit with such a model in PSpice (${ref('accurate#PSpice for encrypted models')}). Models encrypted for other simulators (LTspice encrypted files, HSPICE <code>.protect</code>) cannot run in either engine.</p>
 <h3>Replacements</h3>
-<p>A model that does not run, but whose part exists elsewhere in a form that does, is replaced: the library row says "replaced by <i>X</i> from <i>Y</i>" and placing it places the working one. Same part means the same part number (ignoring case, spaces, dashes and a package suffix), the same device class and compatible pins. Vendor downloads rank above other libraries, and models that work as written rank above converted ones.</p>
+<p>A model that doesn’t run, but whose part exists elsewhere in a form that does, is replaced: the library row says "replaced by <i>X</i> from <i>Y</i>" and placing it places the working one. Same part means the same part number (ignoring case, spaces, dashes and a package suffix), the same device class and compatible pins. Vendor downloads rank above other libraries, and models that work as written rank above converted ones.</p>
 <h3>Retired models</h3>
-<p>A model that does not run in ngspice, does not pass in PSpice and has no working replacement is retired after every fix has been tried: it is removed from the app and recorded in <code>library/broken</code>. ${BROKEN ? `The last run retired ${fmt(BROKEN.total ?? BROKEN.count)} models.` : ''}</p>
+<p>A model that doesn’t run in ngspice, doesn’t pass in PSpice and has no working replacement is retired after every fix has been tried: it’s removed from the app and recorded in <code>library/broken</code>. ${BROKEN ? `The last run retired ${fmt(BROKEN.total ?? BROKEN.count)} models.` : ''}</p>
 ${tbl(['File', 'What it holds'], [
   ['<code>library/broken/README.md</code>', 'Counts per kind, the main causes and examples.'],
   ['<code>library/broken/index.csv</code>', 'One row per retired model: id, part number, kind, maker, source, file, line, status, reason, and what was tried.'],

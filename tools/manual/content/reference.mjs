@@ -3,8 +3,8 @@ import { tbl, k, note, bullets, steps, example, fields, code, ref, esc, fig, m }
 
 // ------------------------------------------------------------------ files and formats
 export const files = () => `
-<p>BetterSPICE keeps everything in plain JSON text files that you can read, diff and keep in version control. All three formats are UTF-8. A file saved by Notepad with a byte-order mark opens normally. UTF-16, binary files and files over 64 MB are refused with a message that says so. Keys BetterSPICE does not know are kept when a file is saved, so other tools can store their own data.</p>
-${tbl(['Extension', 'What it is', 'Opened by'], [
+<p>BetterSPICE keeps everything in plain JSON text files that you can read, diff and keep in version control. All three formats are UTF-8. A file saved by Notepad with a byte-order mark opens normally. UTF-16, binary files and files over 64 MB are refused with a message that says so. Keys BetterSPICE doesn’t know are kept when a file is saved, so other tools can store their own data.</p>
+${tbl(['Extension', 'What it’s', 'Opened by'], [
   ['<code>.bsc</code>', 'A circuit', 'Double-click, ' + m('File', 'Open') + ', the command line, AI agents'],
   ['<code>.bspart</code>', 'A part: identity, datasheet values, pins, optional symbol and SPICE model', 'Double-click (adds to My parts), the Part Wizard, <code>bspice parts</code>'],
   ['<code>.bssym</code>', 'A schematic symbol', 'Double-click (adds to My parts), the symbol editor'],
@@ -14,7 +14,7 @@ ${tbl(['Extension', 'What it is', 'Opened by'], [
 <h3>Saving</h3>
 ${bullets([
   'Save writes to a temporary file first and then replaces the old one, so a crash cannot leave a half-written circuit.',
-  'The desktop app watches the open file: if another program changes it, such as an AI agent, a text editor or git, the circuit reloads in place as one undo step, and the changed parts flash. Its own saves are not reloaded.',
+  'The desktop app watches the open file: if another program changes it, such as an AI agent, a text editor or git, the circuit reloads in place as one undo step, and the changed parts flash. Its own saves aren’t reloaded.',
   'Hierarchical sheets are stored inside the circuit file, or as separate files next to it.',
   'Custom symbols and part files a circuit uses are copied into it, so it opens on another computer.',
 ])}
@@ -37,7 +37,7 @@ ${tbl(['Key', 'Type', 'Meaning'], [
 ${tbl(['sim key', 'Meaning'], [
   ['<code>dt</code>', 'The live engine\'s maximum timestep in seconds.'],
   ['<code>speed</code>', 'The starting timebase: simulated seconds per real second.'],
-  ['<code>start</code>', '<code>"rest"</code>: the live simulation starts at 0 V with capacitors empty (power-on). Absent or <code>"op"</code>: it starts from the DC operating point. New circuits write <code>"rest"</code>. Simulate › Start at rest (power-on) toggles it. The live simulation only: Simulate does not use it.'],
+  ['<code>start</code>', '<code>"rest"</code>: the live simulation starts at 0 V with capacitors empty (power-on). Absent or <code>"op"</code>: it starts from the DC operating point. New circuits write <code>"rest"</code>. Simulate › Start at rest (power-on) toggles it. The live simulation only: Simulate doesn’t use it.'],
   ['<code>vRange</code>', 'The voltage at which wire colours are full.'],
   ['<code>simulate</code>', '{stop, maxStep, method, uic, options}: the Transient setup, also used by <code>bspice tran</code>. <code>method</code> is trap, gear or be. <code>uic: true</code> always starts from 0 V. <code>options</code> is a string of ngspice <i>name=value</i> options (' + ref('accurate#Settings saved in the circuit') + ').'],
   ['<code>ac</code>', '{source, fStart, fStop, ppd, out}: the AC setup.'],
@@ -69,7 +69,7 @@ ${code(`{
 }`)}
 <h4>How nets are formed</h4>
 ${bullets([
-  'Pins, wire ends, labels, flags and ports on the same grid point are one net. A point in the middle of a wire does not connect, the editor splits the wire at a T.',
+  'Pins, wire ends, labels, flags and ports on the same grid point are one net. A point in the middle of a wire doesn’t connect, the editor splits the wire at a T.',
   'Labels, flags and ports with the same name join. Global labels and power flags join across sheets, labels and ports only within their sheet.',
   'Ground is every gnd part, a flag with style gnd or net GND, and a label named GND or 0.',
   'Net names come from labels and flags. Unnamed nets are named after their first point, like <code>N@12,4</code>. Inside sheets names get the sheet prefix, <code>S1/</code>.',
@@ -126,7 +126,7 @@ const TOOLS = [
   ['run_analysis', 'as simulate, plus out, all, start', 'Runs the analysis in the Analysis view you see.'],
   ['get_measurements', 'names', 'Live probe values and min, max, mean, RMS, peak to peak and final of the last run.'],
   ['get_waveform', 'name, maxPoints, from, to', 'A signal\'s data, thinned to maxPoints (500).'], ['get_diags', '', 'The diagnostics.'],
-  ['screenshot', '', 'A picture of your canvas, or a render when there is no window.'],
+  ['screenshot', '', 'A picture of your canvas, or a render when there’s no window.'],
   ['list_parts', 'query', 'Part files in the parts library.'], ['parts_list', 'query, kind, source', 'My parts and the part library.'], ['parts_get', 'id', 'One part or symbol with its data.'],
   ['create_part', 'bspart, replace', 'Validates a part file and saves it to My parts and the circuit.'], ['create_symbol', 'symbol, replace', 'Saves a symbol.'],
   ['place_part', 'partRef, at, rot, mirror, id, p', 'Places a part from My parts or the library (app only).'], ['symbols_list', 'builtin', 'The symbols, and optionally the built-in ones.'],
@@ -136,7 +136,7 @@ const TOOLS = [
   ['get_events', '', 'Events since the last call: edits, selection, view, simulation state, diagnostics, activity.'],
 ];
 export const agents = () => `
-<p>An AI agent such as Claude Code works in the same circuit you see, with the same operations as your own clicks, and you watch it happen. It connects through MCP, the Model Context Protocol, with the server <code>bspice mcp</code>. When the desktop app is not running, the same tools edit circuit files on disk instead.</p>
+<p>An AI agent such as Claude Code works in the same circuit you see, with the same operations as your own clicks, and you watch it happen. It connects through MCP, the Model Context Protocol, with the server <code>bspice mcp</code>. When the desktop app isn’t running, the same tools edit circuit files on disk instead.</p>
 <h3>Setting up Claude Code</h3>
 ${code(`claude mcp add bspice -- "C:\\Program Files\\BetterSPICE\\bspice.exe" mcp`)}
 <p>Or in an MCP configuration file:</p>
@@ -146,13 +146,13 @@ ${bullets([
   'The app listens on <code>ws://127.0.0.1:47800</code>, on this computer only. <code>BSPICE_PORT</code> changes the port for both the app and the agent.',
   'The agent needs the key in <code>%APPDATA%\\BetterSPICE\\agent-token</code>, which the MCP server reads by itself. Treat it as a secret.',
   'The agent\'s name, shown as <b>AI · <i>name</i></b>, is <code>BSPICE_AGENT_NAME</code>, else the name the agent reports, else <i>agent</i>.',
-  'If the app is not running, the tools work on files ("headless"). If the app is running but the connection fails, every result says so: <i>"Note: this ran headless on files, NOT in the BetterSPICE window: …"</i>',
+  'If the app isn’t running, the tools work on files ("headless"). If the app is running but the connection fails, every result says so: <i>"Note: this ran headless on files, NOT in the BetterSPICE window: …"</i>',
 ])}
 <h3>What you see while an agent works</h3>
 ${fig('ai-presence', 'An agent at work: the top bar says what it is doing, its cursor marks the part, and Activity logs each edit.')}
 ${tbl(['What you see', 'Meaning'], [
-  ['<b>Following AI: <i>name</i> · <i>action</i></b>', 'The bar at the top of the canvas names the agent and what it is doing. Its cursor moves to each part it touches. The bar fades four seconds after its last action.'],
-  ['<b>Follow AI</b>', 'The pill appears once an agent has talked to the window in this session; the View menu entry is always there. On by default: your view pans and zooms to what the agent touches. Turn it off (' + k('Ctrl+Shift+F') + ') to keep your view where it is while its edits still appear.'],
+  ['<b>Following AI: <i>name</i> · <i>action</i></b>', 'The bar at the top of the canvas names the agent and what it’s doing. Its cursor moves to each part it touches. The bar fades four seconds after its last action.'],
+  ['<b>Follow AI</b>', 'The pill appears once an agent has talked to the window in this session; the View menu entry is always there. On by default: your view pans and zooms to what the agent touches. Turn it off (' + k('Ctrl+Shift+F') + ') to keep your view where it’s while its edits still appear.'],
   ['<b>Take over</b> or ' + k('Esc'), 'Stops the agent: its edits are refused for 10 seconds, and Follow AI turns off. Reading tools still work.'],
   ['<b>AI badge</b>', 'In the inspector, on parts an agent changed last.'],
   ['<b>Activity</b>', 'Every edit and run, with the agent\'s name in violet.'],
@@ -175,9 +175,9 @@ ${tbl(['Op', 'Fields', 'Effect'], [
 ${example('Ask an agent to design a filter', ['Open the app and start Claude Code with the bspice server configured.', 'Ask: <i>"Build a 1 kHz second-order Sallen-Key low-pass with a TL072 and show me its Bode plot."</i>'], 'The presence bar shows each step as the agent places parts, wires them, probes the output and runs the AC sweep in the Analysis view in front of you. Press Esc at any time to take over.')}
 <h3>Errors an agent can get</h3>
 ${tbl(['Code', 'Meaning'], [
-  ['-32700, -32600', 'The message is not JSON, or not a valid request.'], ['-32601', 'Unknown tool or method.'], ['-32602', 'A missing or wrong argument. The message names it.'],
+  ['-32700, -32600', 'The message isn’t JSON, or not a valid request.'], ['-32601', 'Unknown tool or method.'], ['-32602', 'A missing or wrong argument. The message names it.'],
   ['-32001', 'Not authenticated, or you took over (retry in N seconds).'], ['-32002', 'No BetterSPICE window is connected.'],
-  ['-32003', 'The window did not answer within 30 s (600 s for simulations).'], ['-32010', 'The tool ran and failed. The diagnostics are attached.'], ['-32603', 'An unexpected failure in the window.'],
+  ['-32003', 'The window didn’t answer within 30 s (600 s for simulations).'], ['-32010', 'The tool ran and failed. The diagnostics are attached.'], ['-32603', 'An unexpected failure in the window.'],
 ])}
 <h3>The control API for your own scripts</h3>
 <p>Any program can drive the app over WebSocket JSON-RPC 2.0: connect to <code>ws://127.0.0.1:47800/?token=&lt;token&gt;&amp;agent=&lt;name&gt;</code>, call <code>hello</code>, then <code>subscribe</code> to events (<code>circuit.changed</code>, <code>selection.changed</code>, <code>view.changed</code>, <code>sim.state</code>, <code>sim.diags</code>, <code>sim.frame</code> at most ten a second, <code>file.changed</code>, <code>activity</code>), and call the same methods as the tools above. <code>bspice serve</code> runs the same server without a window, for the browser version.</p>
@@ -185,13 +185,13 @@ ${tbl(['Code', 'Meaning'], [
 
 // ------------------------------------------------------------------ command line
 export const cli = () => `
-<p><code>bspice.exe</code> runs the BetterSPICE engine without a window, with the same circuit files. It is installed next to the app.</p>
+<p><code>bspice.exe</code> runs the BetterSPICE engine without a window, with the same circuit files. It’s installed next to the app.</p>
 <h3>Conventions</h3>
 ${tbl(['Topic', 'Rule'], [
   ['Invocation', '<code>bspice &lt;command&gt; [file] [options]</code>. No command prints the usage.'],
   ['Exit codes', '0 success, 1 diagnostics with errors or a failed check, 2 a usage error.'],
   ['Output', 'Results (JSON, CSV, netlists, tables) on standard output. Diagnostics as one JSON object per line. Progress and summaries on standard error.'],
-  ['Options', '<code>--name value</code>, <code>--name=value</code> or <code>-o value</code>. Negative numbers work: <code>--start -5</code>. An option a command does not know is an error that lists the ones it does know, never ignored.'],
+  ['Options', '<code>--name value</code>, <code>--name=value</code> or <code>-o value</code>. Negative numbers work: <code>--start -5</code>. An option a command doesn’t know is an error that lists the ones it does know, never ignored.'],
   ['Numbers', 'SI suffixes f, p, n, u (or µ), m, k, meg, g, t and mil, case-insensitive (so <code>1M</code> is milli, <code>1meg</code> mega). Trailing units are ignored: <code>5ms</code>.'],
   ['Parallel runs', 'validate and verify use every core. <code>BSPICE_THREADS=1</code> makes them sequential.'],
   ['Engine', 'op, tran, ac and dc use the built-in engine. Vendor-model runs in ngspice need export-spice and ngspice, or the app.'],
@@ -281,7 +281,7 @@ ${tbl(['Variable', 'Meaning'], [
 ${tbl(['In %APPDATA%\\BetterSPICE', 'Purpose'], [
   ['<code>agent-token</code>', 'The AI agent key, made at the first start.'], ['<code>betterspice.log</code>', 'The log, restarted at 1 MB with the previous kept as .old.'],
   ['<code>recent.json</code>', 'Recent files. A damaged one is kept as recent.json.bad.'], ['<code>window.json</code>', 'Window size and position.'],
-  ['<code>autosave-discarded</code>', 'Written by Don\'t save, so the autosave copy is not recovered.'], ['<code>parts\\</code>', 'My parts.'], ['<code>models\\</code>', 'An optional place for the vendor model library.'],
+  ['<code>autosave-discarded</code>', 'Written by Don\'t save, so the autosave copy isn’t recovered.'], ['<code>parts\\</code>', 'My parts.'], ['<code>models\\</code>', 'An optional place for the vendor model library.'],
 ])}
 <h3>Browser storage</h3>
 ${tbl(['Key', 'Purpose'], [

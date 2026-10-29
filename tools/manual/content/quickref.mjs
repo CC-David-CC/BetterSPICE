@@ -73,7 +73,7 @@ const shortcuts = () => {
   const used = new Set();
   const groups = TASK_GROUPS.map(([g, test]) => [g, keys.filter(h => !used.has(h) && test(h) && used.add(h))]);
   return `
-<p class="lead">Every key the app knows, grouped by what you are doing. The list is read from <code>docs/HOTKEYS.md</code>, which the app generates. ${k('?')} shows the same list in the app.</p>
+<p class="lead">Every key the app knows, grouped by what you’re doing. The list is read from <code>docs/HOTKEYS.md</code>, which the app generates. ${k('?')} shows the same list in the app.</p>
 <p>Editor keys act on the schematic canvas. Shell keys work everywhere outside text fields. While you type in a field, only Ctrl combinations, F-keys and ${k('Esc')} reach the app. While a dialog or menu is open, only ${k('Esc')} and ${k('Ctrl+K')} do. Keys are matched by letter, so they work on any keyboard layout. In the browser version on a Mac, ${k('Cmd')} works wherever this manual says ${k('Ctrl')}.</p>
 ${groups.filter(([, l]) => l.length).map(([g, list]) => `<h3>${g}</h3>${tbl(['Key', 'Action', 'Where it works'], list.map(h => [keyCell(h.key), esc(h.action), `<span class="small dim">${esc(h.scope)}</span>`]), 'keys')}`).join('')}
 <h3>Mouse on the canvas</h3>
@@ -156,7 +156,7 @@ const G = [
   ['Part', 'What you place on the sheet, such as R1 or U2.', 'concepts#Parts, models and where a value comes from'],
   ['Part file', 'A .bspart file: a real part with datasheet values, pins and an optional model.', 'files#Part files (.bspart)'],
   ['Part Wizard', 'The seven-step dialog that makes a part file from a datasheet. ' + k('Ctrl+Shift+N') + '.', 'wizard'],
-  ['Pill', 'A state label at the bottom left of the canvas. Only Halted remains. Running and paused are in the status bar.', 'tour#Signs of state'],
+  ['Pill', 'A state label at the bottom left of the canvas. It shows only Halted. Running and paused are in the status bar.', 'tour#Signs of state'],
   ['Power flag', 'A named supply symbol such as VCC that joins every flag of that name. ' + k('Shift+G') + '.', 'drawing#Labels, flags and ground'],
   ['Probe', 'A measurement point you place and save: a net voltage, a pin voltage or a part current. ' + k('P') + '.', 'scope#Adding probes'],
   ['PSpice for TI', 'Texas Instruments\' free PSpice, which Simulate runs hidden for encrypted models.', 'accurate#PSpice for encrypted models'],
@@ -165,13 +165,13 @@ const G = [
   ['Scope', 'The live plot of your probes in the dock, like an oscilloscope.', 'scope#The scope'],
   ['Sense port', 'The s+ and s- pins of a CCVS or CCCS: a 0 V branch (an ideal ammeter) whose current controls the source.', 'dev-sources#Current-controlled voltage source (H)'],
   ['Sheet port', 'A connection inside a hierarchical sheet to a pin of its symbol in the parent. ' + k('Alt+P') + '.', 'sheets#Ports and global labels'],
-  ['Sheet tab', 'The <b>↳</b> tab of a sheet you opened, after its circuit’s tab. It is the same document, not a file.', 'sheets#Editing a subcircuit'],
+  ['Sheet tab', 'The <b>↳</b> tab of a sheet you opened, after its circuit’s tab. It’s the same document, not a file.', 'sheets#Editing a subcircuit'],
   ['SI prefix', 'A letter that scales a number: f, p, n, u (µ), m, k, Meg, G, T.', 'inspector#Typing numbers'],
   ['Simulate', 'The command (' + k('F5') + ') that runs a transient you can measure, with vendor models where there are any. Also the analyses.', 'accurate'],
   ['Split view', 'The schematic on top and the Analysis view below. A plain click edits, Alt+click adds a trace. ' + k('Ctrl+3') + '.', 'window#Views'],
   ['Standard value', 'A value from a preferred series, such as E12 for resistors. PageUp and PageDown step through them in a number field.', 'inspector#Typing numbers'],
-  ['Start at rest', 'Starting the live simulation at 0 V with every capacitor empty, as at power-on. New circuits do. Examples start from the operating point. Simulate › Start at rest (power-on).', 'live#Start at rest or from the operating point'],
-  ['Status bar', 'The line at the bottom: the live engine and whether it is running or paused, timestep, diagnostics badge and a hint.', 'window#The status bar in detail'],
+  ['Start at rest', 'Starting the live simulation at 0 V with every capacitor empty, as at power-on. New circuits start this way. Examples start from the operating point. Simulate › Start at rest (power-on).', 'live#Start at rest or from the operating point'],
+  ['Status bar', 'The line at the bottom: the live engine and whether it’s running or paused, timestep, diagnostics badge and a hint.', 'window#The status bar in detail'],
   ['Subcircuit', 'A SPICE model built from other elements (.subckt), as vendors ship for op-amps and regulators. A blank Subcircuit / IC can also be built by hand: double-click it and it becomes a sheet.', 'sheets#Editing a subcircuit'],
   ['Symbol', 'The drawing of a part on the schematic, with its pins. Stored in .bssym files.', 'symbols'],
   ['Timebase', 'How much circuit time the live simulation covers per real second. Not time per division.', 'live#Timebase and speed'],
@@ -186,7 +186,7 @@ export const GLOSSARY_COUNT = G.length;
 /** Glossary terms and where each is explained, for the index. */
 export const GLOSSARY = G.map(([t, , r]) => ({ term: t, ref: r }));
 const glossary = () => `
-<p class="lead">The words this manual uses with a set meaning. Each entry ends with where it is explained.</p>
+<p class="lead">The words this manual uses with a set meaning. Each entry ends with where it’s explained.</p>
 <dl class="gloss">${G.map(([t, d, r]) => `<div><dt>${idx(t + '>glossary')}${esc(t)}</dt><dd>${d} <span class="gref">p.&nbsp;${pref(r)}</span></dd></div>`).join('')}</dl>
 `;
 
@@ -201,8 +201,8 @@ export const SYNONYMS = [
   ['convergence failure', 'E_NEWTON, E_TIMESTEP', 'trouble#Red Halted, a red badge, or a diagnostic code'], ['timestep too small', 'E_TIMESTEP', 'trouble#Models and the library'],
   ['singular matrix', 'E_SINGULAR', 'diagnostics'], ['error codes', 'diagnostics', 'diagnostics'], ['speed', 'timebase', 'live#Timebase and speed'],
   ['time per division', 'timebase', 'live#Timebase and speed'], ['waveform viewer', 'Analysis view (Show results)', 'analysis-view'], ['results window', 'Analysis view', 'analysis-view'],
-  ['bottom panel', 'dock', 'tour'], ['hotkeys', 'keyboard shortcuts', 'shortcuts'], ['keyboard', 'keyboard shortcuts', 'shortcuts'], ['settings', 'there is no settings dialog; see window', 'window#Themes and colours'],
-  ['preferences', 'there is no settings dialog; see window', 'window#Themes and colours'], ['ripple', 'check a power supply', 'howto-sim#Check a power supply: start-up, load step and ripple'],
+  ['bottom panel', 'dock', 'tour'], ['hotkeys', 'keyboard shortcuts', 'shortcuts'], ['keyboard', 'keyboard shortcuts', 'shortcuts'], ['settings', 'there’s no settings dialog; see window', 'window#Themes and colours'],
+  ['preferences', 'there’s no settings dialog; see window', 'window#Themes and colours'], ['ripple', 'check a power supply', 'howto-sim#Check a power supply: start-up, load step and ripple'],
   ['overshoot', 'check a power supply', 'howto-sim#Check a power supply: start-up, load step and ripple'], ['settling time', 'Simulate', 'concepts#When to trust which result'],
   ['THD', 'FFT', 'howto-sim#See the spectrum and distortion of a signal'], ['harmonic distortion', 'FFT', 'howto-sim#See the spectrum and distortion of a signal'],
   ['worst case', 'parameter step', 'howto-sim#Check a circuit across component tolerances'], ['Monte Carlo', 'parameter step (no Monte Carlo analysis)', 'howto-sim#Check a circuit across component tolerances'],
