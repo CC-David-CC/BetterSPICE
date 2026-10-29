@@ -51,6 +51,21 @@ const HINTS: Record<string, Hint> = {
   '*.vhi': { presets: [1.8, 3.3, 5, 12] },
 };
 
+/** Slider range for a source's time offsets (Start delay, PWL time offset): 0 to one period of the source (two
+ *  periods when the value is already past one), so a kHz source's delay slider moves in microseconds, not over 1 s.
+ *  undefined for any other field (the default range applies). */
+export function periodRange(type: string, key: string, p: Record<string, any> | undefined, v: number): { min: number; max: number } | undefined {
+  if (key !== 'delay' && key !== 'td') return undefined;
+  const n = (x: unknown) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' ? Number(x) : NaN);
+  let per = NaN;
+  if (type === 'vpulse') per = n(p?.period ?? 1e-5);
+  else if (['vsin', 'isin', 'vsquare', 'vfunc', 'ifunc'].includes(type)) per = 1 / n(p?.freq ?? (type === 'vsin' || type === 'isin' ? 50 : 1e3));
+  else if (type === 'vpwl' && Array.isArray(p?.points)) per = Math.max(0, ...p!.points.map((q: any) => n(Array.isArray(q) ? q[0] : NaN)).filter(isFinite));
+  if (!(per > 0) || !isFinite(per)) return undefined;
+  const max = isFinite(v) && v > per ? 2 * Math.ceil(v / per) * per : per;
+  return { min: 0, max: Number(max.toPrecision(6)) };
+}
+
 /** The def with its hints filled in (own fields win). */
 export function hinted(type: string, d: ParamDef): ParamDef {
   const h = HINTS[`${type}.${d.key}`] ?? HINTS[`*.${d.key}`];

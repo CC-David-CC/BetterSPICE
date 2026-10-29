@@ -5,6 +5,7 @@ import { applyOps, doc } from '@/state/circuit';
 import type { Part } from '@/shell/adapters';
 import { EngInput } from '@/shell/EngInput';
 import { eng, parseEng } from '@/shell/format';
+import { periodRange } from './paramHints';
 
 export interface SliderRange { min: number; max: number; log: boolean }
 
@@ -100,7 +101,9 @@ interface Props {
 export function ParamSlider({ part, k, label, v, unit = '', scale = 1, dmin, dmax, def }: Props) {
   const stored = (part.sliders as Record<string, SliderRange> | undefined)?.[k];
   const dk = `${part.id}.${k}`;
-  const r = stored ?? (dragRange?.key === dk ? dragRange.r : defaultRange(v, unit, dmin, dmax, def));
+  // a source's start delay follows its period (paramHints.periodRange) unless the field has its own range
+  const pr = dmin === undefined && dmax === undefined ? periodRange(part.type, k, part.p, v) : undefined;
+  const r = stored ?? (dragRange?.key === dk ? dragRange.r : defaultRange(v, unit, pr?.min ?? dmin, pr?.max ?? dmax, def));
   const canLog = logOk(r);
   const log = r.log && canLog;
   const set = (nr: Partial<SliderRange>) => saveRange(part.id, k, { ...r, ...nr }, unit, scale);
