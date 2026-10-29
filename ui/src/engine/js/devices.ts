@@ -4,7 +4,7 @@ import type { BscPart } from '../types';
 import { gndDomain } from '../types';
 import { pnjlim } from './solver';
 import { funcShape, shapeValue, type FuncShape } from '../funcgen';
-import { squareShape } from '../sourcewave';
+import { squareShape, batteryVoc, batR } from '../sourcewave';
 import { wireGeom } from '../wiregeom';
 import { Script, ScriptError } from './rhai';
 
@@ -308,7 +308,10 @@ class Vpwl extends VSrc {
   value(t: number) { return pwl(this.p.points, t); }
 }
 class Battery extends Dev {
-  spec: ParamSpec = { v: { def: 3.7 }, r: { def: 0.05, gt: 0 }, capacity_ah: { def: 2, gt: 0 } };
+  spec: ParamSpec = { v: { def: undefined }, r: { def: undefined }, soc: { def: undefined }, cells: { def: undefined }, capacity_ah: { def: 2, gt: 0 } };
+  // the chemistry's open-circuit voltage at the starting charge (engine/sourcewave.ts batteryVoc); this engine does not
+  // discharge it (the Rust engine does)
+  setup() { const { v, soc, cells, r } = this.p; this.p.v = batteryVoc(this.part.variant, { v, soc, cells }).v; this.p.r = Math.max(1e-4, r ?? batR(this.part.variant)); }
   // Norton equivalent: v / r in parallel with r
   stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / this.p.r); }
   stampZ(c: Ctx) { stI(c, this.n[1], this.n[0], this.p.v / this.p.r); }

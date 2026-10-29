@@ -27,7 +27,7 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | `vcvs` | +, −, c+, c− | `gain` (1) | E |
 | `vccs` | +, −, c+, c− | `gm` (1e-3) | G |
 | `gnd` | a | `net` (""), `r_iso` (1e9), `c_iso` (1e-11) | no name (or `GND` / `0`): joins net 0. A name (`ISO1`) makes an isolated ground domain, tied to net 0 only through `r_iso` ∥ `c_iso` (SYMBOLS.md rule 3a); variant `iso` is the library's isolated-ground symbol |
-| `battery` | +, − | `v` (3.7), `r` (0.05), `capacity_ah` (2) | voltage falls with charge, optional |
+| `battery` | +, − | `v` (3.7), `r` (0.05), `capacity_ah` (2); with a chemistry variant also `soc` (0.8), `cells` (1; 3 for `lipo_pack`), `r1` (0.02), `c1` (2000 F) | variant `liion` \| `lifepo4` \| `nimh` \| `alkaline` \| `coin` \| `leadacid` \| `lipo_pack`: open-circuit voltage = cells × the chemistry's curve at `soc`, `soc` falls with the charge drawn (`capacity_ah`), polarisation `r1` ∥ `c1` in series with `r` (coin `r` 15 Ω). Setting `v` pins the voltage (no discharge). No variant: a fixed `v` behind `r` |
 
 ## Semiconductors
 

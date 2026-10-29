@@ -4,6 +4,7 @@ import type { BscDoc, BscPart, Pt } from '../engine/types';
 import { pkey } from '../engine/types';
 import { engv } from '../engine/format';
 import { potText } from '../engine/pot';
+import { batteryVoc } from '../engine/sourcewave';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
 import { partOrient, labelId } from './docops';
 import { layoutExtras, type ExtraItem } from './extras';
@@ -106,7 +107,7 @@ export function valueText(part: BscPart): string {
     case 'pot': return potText(part);
     case 'xfmr': return '1:' + (p.ratio ?? 1);
     case 'vdc': return engv(p.v ?? 5, 'V');
-    case 'battery': return engv(p.v ?? 3.7, 'V');
+    case 'battery': return engv(batteryVoc(part.variant, p).v, 'V');
     case 'vsin': return engv(p.amp ?? 5, 'V') + ' · ' + engv(p.freq ?? 50, 'Hz');
     case 'vpulse': return engv(p.v1 ?? 0, 'V') + '–' + engv(p.v2 ?? 5, 'V') + ' · ' + engv(1 / (p.period ?? 1e-5), 'Hz');
     case 'vpwl': return 'PWL';

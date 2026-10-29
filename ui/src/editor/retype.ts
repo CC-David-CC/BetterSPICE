@@ -62,7 +62,8 @@ export function retypeParams(from: string, to: string, p: Record<string, any> = 
   const f = isFinite(e.freq) && e.freq > 0 ? e.freq : 50;
   switch (to) {
     case 'vdc': out.v = same ? e.dc : 5; break;
-    case 'battery': out.v = same ? e.dc : 3.7; out.r = num(p.r, 0.05); if (p.capacity_ah !== undefined) out.capacity_ah = p.capacity_ah; break;
+    // a current source has no voltage to keep: the battery follows its chemistry's curve
+    case 'battery': if (same) out.v = e.dc; out.r = num(p.r, 0.05); if (p.capacity_ah !== undefined) out.capacity_ah = p.capacity_ah; break;
     case 'idc': out.i = same ? e.dc : 1e-3; break;
     case 'vsin': case 'isin': {
       const swing = same ? (e.hi - e.lo) / 2 : 0;

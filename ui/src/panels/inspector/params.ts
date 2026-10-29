@@ -38,7 +38,9 @@ export const PARAMS: Record<string, ParamDef[]> = {
   isin: [P('amp', 'Amplitude', 'A', 1e-3, { main: true }), P('freq', 'Frequency', 'Hz', 50), P('offset', 'Offset', 'A', 0)],
   vcvs: [P('gain', 'Gain', 'V/V', 1, { main: true, min: -1e3, max: 1e3 })],
   vccs: [P('gm', 'Transconductance', 'S', 1e-3, { main: true })],
-  battery: [P('v', 'Voltage', 'V', 3.7, { main: true, min: 0.5, max: 60 }), P('r', 'Internal resistance', 'Ω', 0.05), P('capacity_ah', 'Capacity', 'Ah', 2)],
+  // with a chemistry (variant) the voltage follows soc x cells on the chemistry curve; `v` set pins it (ext/board.rs Battery)
+  battery: [P('v', 'Fixed voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, note: 'Leave empty on a battery with a chemistry: its voltage then follows the state of charge.' }), P('soc', 'State of charge', '', 0.8, { min: 0, max: 1 }), P('cells', 'Cells in series', '', 1, { min: 1, max: 24 }),
+    P('capacity_ah', 'Capacity', 'Ah', 2), P('r', 'Internal resistance', 'Ω', 0.05), P('r1', 'Polarisation resistance', 'Ω', 0.02), P('c1', 'Polarisation capacitance', 'F', 2000)],
   diode: [P('is', 'Saturation current', 'A', 1e-14), P('n', 'Emission coefficient', '', 1), P('rs', 'Series resistance', 'Ω', 0), P('bv', 'Breakdown voltage', 'V', Infinity), P('cj0', 'Junction capacitance', 'F', 0), P('ibv', 'Current at breakdown', 'A', 1e-3)],
   led: [P('is', 'Saturation current', 'A', 1e-18), P('n', 'Emission coefficient', '', 1.9), P('rs', 'Series resistance', 'Ω', 2), { key: 'color', label: 'Colour', def: 'red', options: ['red', 'green', 'blue', 'yellow', 'white'] }],
   npn: [P('bf', 'Forward beta', '', 100, { main: true, min: 10, max: 1000 }), P('is', 'Saturation current', 'A', 1e-14), P('vaf', 'Early voltage', 'V', Infinity), P('cje', 'B-E capacitance', 'F', 0), P('cjc', 'B-C capacitance', 'F', 0)],

@@ -86,7 +86,9 @@ const BASE: Record<string, Base> = {
   vccs: { name: 'VCCS (G)', prefix: 'G', family: 'source', params: { gm: 1e-3 } },
   // the iso variant only picks the symbol in the library; the ground's domain is its `net` (gndDomain), set to ISO1 on placing
   gnd: { name: 'Ground', prefix: 'GND', family: 'source', params: {}, key: 'G', variants: [{ id: 'iso', name: 'Isolated ground' }], variantParams: { iso: { net: 'ISO1' } } },
-  battery: { name: 'Battery', prefix: 'BT', family: 'source', params: { capacity_ah: 2, cells: 1, soc: 0.8 }, variants: vn('liion lifepo4 nimh alkaline coin leadacid lipo_pack', { liion: 'Li-ion 3.7 V', lifepo4: 'LiFePO4 3.2 V', nimh: 'NiMH 1.2 V', alkaline: 'Alkaline 1.5 V', coin: 'Coin CR2032 3 V', leadacid: 'Lead-acid 2 V/cell', lipo_pack: 'LiPo pack' }) },
+  battery: { name: 'Battery', prefix: 'BT', family: 'source', params: { capacity_ah: 2, cells: 1, soc: 0.8 }, variants: vn('liion lifepo4 nimh alkaline coin leadacid lipo_pack', { liion: 'Li-ion 3.7 V', lifepo4: 'LiFePO4 3.2 V', nimh: 'NiMH 1.2 V', alkaline: 'Alkaline 1.5 V', coin: 'Coin CR2032 3 V', leadacid: 'Lead-acid 2 V/cell', lipo_pack: 'LiPo pack' }),
+    // a pack is 3 cells (3S, 11.1 V nominal) and a CR2032 holds 0.22 Ah (the engine's own defaults for these variants)
+    variantParams: { lipo_pack: { cells: 3 }, coin: { capacity_ah: 0.22 } } },
   diode: { name: 'Diode', prefix: 'D', family: 'semi', params: { is: 1e-9, n: 1.8 }, variants: DIODE_VARIANTS, key: 'D',
     // the typical values of bs-parts basic_defaults for these variants, so a placed Zener breaks down and a Schottky drops ~0.4 V
     variantParams: {

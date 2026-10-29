@@ -22,10 +22,33 @@ export function squareShape(p: Record<string, any> = {}): FuncShape {
   return { kind: 'pulse', v1: lo, v2: hi, delay: 0, rise: edge, fall: edge, width, period };
 }
 
+/** Open-circuit voltage per cell at state of charge 0, 0.1 … 1 for each chemistry (variant): the table of
+ *  crates/bs-engine/src/devices/ext/board.rs `ocv_table` (Li-ion is the default). */
+export const BAT_OCV: Record<string, number[]> = {
+  liion: [3.0, 3.45, 3.6, 3.68, 3.74, 3.79, 3.84, 3.9, 3.97, 4.07, 4.2],
+  lifepo4: [2.5, 3.0, 3.2, 3.25, 3.28, 3.3, 3.31, 3.32, 3.33, 3.35, 3.6],
+  nimh: [1.0, 1.15, 1.2, 1.22, 1.24, 1.25, 1.26, 1.28, 1.3, 1.33, 1.4],
+  alkaline: [0.9, 1.1, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6],
+  coin: [2.0, 2.6, 2.8, 2.85, 2.9, 2.92, 2.95, 2.97, 3.0, 3.05, 3.2],
+  leadacid: [1.75, 1.9, 1.95, 1.98, 2.0, 2.03, 2.06, 2.08, 2.1, 2.12, 2.15],
+};
+/** Battery defaults per chemistry that differ from the generic ones (Rust Battery::build). */
+export const batCells = (variant?: string) => (variant === 'lipo_pack' ? 3 : 1);
+export const batR = (variant?: string) => (variant === 'coin' ? 15 : 0.05);
+
+/** Open-circuit voltage of a battery as the engines build it: a battery without a chemistry (variant) is a fixed
+ *  `v` (default 3.7 V); with one, `v` (when set) pins it, else cells x the chemistry curve at `soc`. */
+export function batteryVoc(variant: string | undefined, p: Record<string, any> = {}): { v: number; curve: boolean } {
+  if (variant === undefined || p.v !== undefined && p.v !== null && p.v !== '') return { v: num(p.v, 3.7), curve: false };
+  const t = BAT_OCV[variant] ?? BAT_OCV.liion;
+  const x = Math.min(1, Math.max(0, num(p.soc, 0.8))) * 10, k = Math.min(9, Math.floor(x)), f = x - k;
+  return { v: num(p.cells, batCells(variant)) * (t[k] + f * (t[k + 1] - t[k])), curve: true };
+}
+
 export function sourceWave(type: string, variant: string | undefined, p: Record<string, any> = {}): SourceWave | null {
   switch (type) {
     case 'vdc': return { kind: 'dc', v: num(p.v, 5), unit: 'V' };
-    case 'battery': return { kind: 'dc', v: num(p.v, 3.7), unit: 'V' };
+    case 'battery': return { kind: 'dc', v: batteryVoc(variant, p).v, unit: 'V' };
     case 'idc': return { kind: 'dc', v: num(p.i, 1e-3), unit: 'A' };
     case 'vsin': return { kind: 'shape', unit: 'V', sh: { kind: 'sin', amp: num(p.amp, 5), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0) } };
     case 'isin': return { kind: 'shape', unit: 'A', sh: { kind: 'sin', amp: num(p.amp, 1e-3), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0) } };

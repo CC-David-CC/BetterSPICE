@@ -5,7 +5,7 @@ import * as C from '@/state/circuit';
 import { eng, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { FUNC_WAVES, FUNC_LEVELS, funcShape, funcWaveOf, type FuncWave } from '@/engine/funcgen';
-import { sourceWave, wavePoints } from '@/engine/sourcewave';
+import { sourceWave, wavePoints, batteryVoc, batCells, batR } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor';
 import { ParamSlider } from './ParamSlider';
 import { PwlEditor } from './PwlEditor';
@@ -113,7 +113,6 @@ export function FuncGenFields({ part }: { part: Part }) {
 type Def = [key: string, label: string, unit: string, def: number, scale?: number];
 const SOURCE_DEFS: Record<string, Def[]> = {
   vdc: [['v', 'Voltage', 'V', 5]],
-  battery: [['v', 'Voltage', 'V', 3.7], ['r', 'Internal resistance', 'Ω', 0.05], ['capacity_ah', 'Capacity', 'Ah', 2]],
   idc: [['i', 'Current', 'A', 1e-3]],
   vsin: [['amp', 'Amplitude (peak)', 'V', 5], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'V', 0], ['phase', 'Phase', '°', 0]],
   isin: [['amp', 'Amplitude (peak)', 'A', 1e-3], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'A', 0], ['phase', 'Phase', '°', 0]],
@@ -122,9 +121,41 @@ const SOURCE_DEFS: Record<string, Def[]> = {
     ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0]],
 };
 
+/** Battery: the chemistry (variant) sets the open-circuit curve over the state of charge; without one, or with `v`
+ *  set, the voltage is fixed (crates/bs-engine/src/devices/ext/board.rs Battery, sources.rs VSource). */
+function BatteryFields({ part }: { part: Part }) {
+  const p = { ...(CATALOG.battery?.params ?? {}), ...(part.p ?? {}) };
+  const chem = part.variant;
+  const voc = batteryVoc(chem, p);
+  const chems = CATALOG.battery?.variants ?? [];
+  const chemName = chems.find(c => c.id === chem)?.name ?? chem;
+  return (
+    <div class="fg">
+      <div class="insp-field">
+        <label class="insp-lab" for="fg-chem">Chemistry</label>
+        <select id="fg-chem" class="input" value={chem ?? ''} onChange={e => setParam(part.id, 'variant', (e.currentTarget as HTMLSelectElement).value)}>
+          {!chem && <option value="" disabled>None (fixed voltage)</option>}
+          {chems.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+      <WavePreview part={part} />
+      <div class="fg-sum">{voc.curve
+        ? `Open circuit ${eng(voc.v, 'V')}: ${chemName} curve at ${Math.round(Math.min(1, Math.max(0, Number(p.soc ?? 0.8))) * 100)} % charge; it falls as the battery discharges (Live values: soc)`
+        : `Fixed ${eng(voc.v, 'V')}${chem ? ': the charge does not change it' : ''}`}</div>
+      {(!chem || !voc.curve) && <Num part={part} k="v" label={chem ? 'Fixed voltage' : 'Voltage'} unit="V" def={3.7} />}
+      {chem && !voc.curve && <button class="linkbtn" onClick={() => setParam(part.id, 'v', undefined)}>Use the {chemName} curve instead</button>}
+      {chem && voc.curve && <Num part={part} k="soc" label="Charge at start" unit="%" def={0.8} scale={100} />}
+      {chem && <Num part={part} k="cells" label="Cells in series" unit="" def={batCells(chem)} />}
+      {chem && <Num part={part} k="capacity_ah" label="Capacity" unit="Ah" def={2} />}
+      <Num part={part} k="r" label="Internal resistance" unit="Ω" def={batR(chem)} />
+    </div>
+  );
+}
+
 /** Every independent source: live preview plus all of its parameters (no "All parameters" dialog needed). */
 export function SourceFields({ part }: { part: Part }) {
   if (part.type === 'vfunc' || part.type === 'ifunc') return <FuncGenFields part={part} />;
+  if (part.type === 'battery') return <BatteryFields part={part} />;
   const defs = SOURCE_DEFS[part.type];
   return (
     <div class="fg">
