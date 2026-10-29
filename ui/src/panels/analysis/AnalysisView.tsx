@@ -10,6 +10,7 @@ import { WaveView, type Pane } from './WaveView';
 import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun } from './state';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
+import { ScrollTabs } from '@/shell/ScrollTabs';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
 import { prettyNetText } from '@/editor/netname';
@@ -190,9 +191,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
   return (
     <main class="analysis" aria-label="Analysis">
       <div class="an-bar">
-        <div class="stabs" role="tablist" aria-label="Analysis kind">
+        {/* scrolls with ‹ › arrows when the view is narrow (at 1280 px "Parameter step" was cut and FFT hidden, no sign of it) */}
+        <ScrollTabs label="Analysis kind">
           {KINDS.map(k => <button key={k} role="tab" aria-selected={analysisKind.value === k} class={analysisKind.value === k ? 'on' : ''} onClick={() => { analysisKind.value = k; }}>{KIND_LABEL[k]}</button>)}
-        </div>
+        </ScrollTabs>
         <span class="grow" />
         {analysisProgress.value !== null && <span class="an-meta">Running · {(analysisProgress.value * 100).toFixed(0)} %</span>}
         <button class="btn2 sm" onClick={() => openDialog('simsetup')}><Icon name="setup" size={16} />Setup <kbd>F6</kbd></button>
