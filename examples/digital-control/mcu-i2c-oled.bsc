@@ -1,0 +1,39 @@
+{
+  "bsc": 1,
+  "name": "MCU writes text to an I2C OLED",
+  "category": "Digital control",
+  "description": "U1 initialises an SSD1306 at address 0x3C and writes HELLO in a 5×7 font (send OLED 0x3C 0x40 font \"HELLO\"). SDA and SCL are open-drain: R1 and R2 pull them up. Delete a pull-up and the transfer fails with a diagnostic that says so.",
+  "sim": {"dt":2e-7,"speed":0.001,"vRange":3.3,"simulate":{"stop":0.004,"maxStep":5e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"U1","type":"mcu","pins":[[16,7],[16,17],[19,11],[19,13]],"p":{"code":"# SSD1306 OLED at 0x3C; SDA and SCL need pull-ups\nbus OLED i2c SDA SCL 400kHz\n\nsend OLED 0x3C 0x00 0x8D 0x14 0x20 0x00 0xAF   # charge pump on, horizontal mode, display on\nsend OLED 0x3C 0x40 font \"HELLO\"\nif OLED.ack == 0\n  print \"no answer from the OLED: check the address and the pull-ups\"\nelse\n  print \"text written\"\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[14,17]]},
+    {"id":"R1","type":"res","pins":[[30,4],[30,8]],"p":{"r":4700}},
+    {"id":"R2","type":"res","pins":[[34,4],[34,8]],"p":{"r":4700}},
+    {"id":"U2","type":"display","variant":"oled_i2c","pins":[[46,17],[46,7],[43,11],[43,13]]},
+    {"id":"GND3","type":"gnd","pins":[[48,17]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [14,7,16,7], [14,17,16,17], [19,11,21,11], [19,13,21,13],
+    [30,3,30,4], [30,8,30,9], [34,3,34,4], [34,8,34,9], [46,17,48,17], [46,7,48,7],
+    [41,11,43,11], [41,13,43,13]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"3V3","at":[14,7]},
+    {"name":"SDA","at":[21,11]},
+    {"name":"SCL","at":[21,13]},
+    {"name":"3V3","at":[30,3]},
+    {"name":"SDA","at":[30,9]},
+    {"name":"3V3","at":[34,3]},
+    {"name":"SCL","at":[34,9]},
+    {"name":"3V3","at":[48,7]},
+    {"name":"SCL","at":[41,11]},
+    {"name":"SDA","at":[41,13]}
+  ],
+  "probes": [
+    {"label":"V SDA","kind":"v","at":[30,9]},
+    {"label":"V SCL","kind":"v","at":[34,9]}
+  ]
+}

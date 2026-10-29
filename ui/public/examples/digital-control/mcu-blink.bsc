@@ -1,0 +1,32 @@
+{
+  "bsc": 1,
+  "name": "MCU blink (MCU language)",
+  "category": "Digital control",
+  "description": "The smallest program: LED toggles every 500 ms. The pin LED is declared in the code (pin LED out) and appears on the chip; R1 limits the LED current to about 4 mA. Open the Code tab of U1 to edit it.",
+  "sim": {"dt":0.0001,"speed":1,"vRange":3.3,"simulate":{"stop":2,"maxStep":0.001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"U1","type":"mcu","pins":[[16,6],[16,14],[19,10]],"p":{"code":"# Blink: LED -> R1 -> D1 -> GND\npin LED out\n\nloop\n  LED toggle\n  wait 500ms\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[14,14]]},
+    {"id":"R1","type":"res","pins":[[28,6],[28,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[28,14],[28,18]],"p":{"color":"red"}},
+    {"id":"GND3","type":"gnd","pins":[[28,19]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [14,6,16,6], [14,14,16,14], [19,10,21,10], [28,5,28,6],
+    [28,10,28,11], [28,13,28,14], [28,18,28,19]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"3V3","at":[14,6]},
+    {"name":"LED","at":[21,10]},
+    {"name":"LED","at":[28,5]},
+    {"name":"A","at":[28,11]},
+    {"name":"A","at":[28,13]}
+  ],
+  "probes": [
+    {"label":"V LED pin","kind":"v","at":[28,5]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ]
+}

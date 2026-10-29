@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "MCU pot to PWM fan speed",
+  "category": "Digital control",
+  "description": "The ADC reads the pot wiper (0 to 3.3 V) and sets the duty of a 25 kHz PWM: FAN = POT / 3.3V. M1 switches the 12 V fan, D1 catches the motor current at turn-off. Turn RV1 and watch the duty and the fan current follow.",
+  "sim": {"dt":0.000001,"speed":0.02,"vRange":12,"simulate":{"stop":0.1,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"V2","type":"vdc","pins":[[40,2],[40,6]],"p":{"v":12}},
+    {"id":"GND2","type":"gnd","pins":[[40,7]]},
+    {"id":"RV1","type":"pot","pins":[[2,20],[6,20],[4,18]],"p":{"r":10000,"pos":0.5}},
+    {"id":"GND3","type":"gnd","pins":[[0,20]]},
+    {"id":"U1","type":"mcu","pins":[[16,10],[16,18],[12,14],[20,14]],"p":{"code":"# Pot to PWM fan: the duty follows the wiper voltage\npin POT analog\npin FAN pwm 25kHz\n\nloop\n  FAN = POT / 3.3V\n  wait 5ms\nend\n"}},
+    {"id":"GND4","type":"gnd","pins":[[16,20]]},
+    {"id":"RG","type":"res","pins":[[26,22],[30,22]],"p":{"r":100}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[34,20],[31,22],[34,24]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"GND5","type":"gnd","pins":[[34,25]]},
+    {"id":"M2","type":"dcmotor","variant":"fan","pins":[[44,10],[44,14]],"p":{"v_rated":12,"rpm_noload":3000,"i_stall":1,"tau_mech":0.01}},
+    {"id":"D1","type":"diode","variant":"schottky","pins":[[50,10],[50,14]],"p":{"is":0.00001,"n":1.1,"rs":0.05,"bv":40,"cj0":1.1e-10}}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [40,1,40,2], [40,6,40,7], [0,20,2,20], [6,20,8,20],
+    [4,16,4,18], [16,8,16,10], [16,18,16,20], [10,14,12,14], [20,14,22,14], [24,22,26,22],
+    [30,22,31,22], [34,24,34,25], [34,18,34,20], [44,9,44,10], [44,14,44,15], [50,9,50,10],
+    [50,14,50,15]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"V12","at":[40,1]},
+    {"name":"3V3","at":[8,20]},
+    {"name":"POT","at":[4,16]},
+    {"name":"3V3","at":[16,8]},
+    {"name":"POT","at":[10,14]},
+    {"name":"PWM","at":[22,14]},
+    {"name":"PWM","at":[24,22]},
+    {"name":"DRAIN","at":[34,18]},
+    {"name":"V12","at":[44,9]},
+    {"name":"DRAIN","at":[44,15]},
+    {"name":"DRAIN","at":[50,9]},
+    {"name":"V12","at":[50,15]}
+  ],
+  "probes": [
+    {"label":"V POT","kind":"v","at":[4,16]},
+    {"label":"V PWM","kind":"v","at":[24,22]},
+    {"label":"I fan","kind":"i","part":"M2"}
+  ]
+}

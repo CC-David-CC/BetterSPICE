@@ -1,0 +1,46 @@
+{
+  "bsc": 1,
+  "name": "Two MCUs over UART",
+  "category": "Digital control",
+  "description": "U1 reads its pot and sends one byte (0 to 255) at 9600 baud every 20 ms; U2 receives it (when U gets) and sets its LED brightness with a 1 kHz PWM, printing each new value to the Console. TX of each chip goes to RX of the other; the lines idle high.",
+  "sim": {"dt":0.000002,"speed":0.05,"vRange":3.3,"simulate":{"stop":0.1,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"RV1","type":"pot","pins":[[2,20],[6,20],[4,18]],"p":{"r":10000,"pos":0.5}},
+    {"id":"GND2","type":"gnd","pins":[[0,20]]},
+    {"id":"U1","type":"mcu","pins":[[16,9],[16,19],[19,14],[13,13],[13,15]],"p":{"code":"# Sender: one byte per 20 ms\nbus U uart TX RX 9600\npin POT analog\n\nloop\n  send U round(POT / 3.3V * 255)\n  wait 20ms\nend\n"}},
+    {"id":"GND3","type":"gnd","pins":[[16,21]]},
+    {"id":"U2","type":"mcu","pins":[[40,9],[40,19],[43,13],[37,14],[43,15]],"p":{"code":"# Receiver: LED brightness from the byte\nbus U uart TX RX 9600\npin LED pwm 1kHz\nlast = -1\n\nwhen U gets\n  LED = U.byte / 255\n  if U.byte != last\n    print \"got\" U.byte\n    last = U.byte\n  end\nend\n"}},
+    {"id":"GND4","type":"gnd","pins":[[40,21]]},
+    {"id":"R1","type":"res","pins":[[54,6],[54,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[54,14],[54,18]],"p":{"color":"red"}},
+    {"id":"GND5","type":"gnd","pins":[[54,19]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [0,20,2,20], [6,20,8,20], [4,16,4,18], [16,7,16,9],
+    [16,19,16,21], [19,14,21,14], [11,13,13,13], [11,15,13,15], [40,7,40,9], [40,19,40,21],
+    [43,13,45,13], [35,14,37,14], [43,15,45,15], [54,5,54,6], [54,10,54,11], [54,13,54,14],
+    [54,18,54,19]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"3V3","at":[8,20]},
+    {"name":"POT","at":[4,16]},
+    {"name":"3V3","at":[16,7]},
+    {"name":"U1TX","at":[21,14]},
+    {"name":"U2TX","at":[11,13]},
+    {"name":"POT","at":[11,15]},
+    {"name":"3V3","at":[40,7]},
+    {"name":"U2TX","at":[45,13]},
+    {"name":"U1TX","at":[35,14]},
+    {"name":"LED","at":[45,15]},
+    {"name":"LED","at":[54,5]},
+    {"name":"A","at":[54,11]},
+    {"name":"A","at":[54,13]}
+  ],
+  "probes": [
+    {"label":"V TX","kind":"v","at":[21,14]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ]
+}

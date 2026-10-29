@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "MCU button to LED with the internal pull-up",
+  "category": "Digital control",
+  "description": "SW1 pulls BTN to ground; the internal pull-up (pin BTN in pullup) holds it high otherwise, so the input never floats. Press SW1 in the live view: the LED follows within 10 ms. Delete \"pullup\" from the code to see the floating-input warning.",
+  "sim": {"dt":0.0001,"speed":1,"vRange":3.3,"simulate":{"stop":0.1,"maxStep":0.001}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[2,2],[2,6]],"p":{"v":3.3}},
+    {"id":"GND1","type":"gnd","pins":[[2,7]]},
+    {"id":"U1","type":"mcu","pins":[[16,6],[16,14],[12,10],[20,10]],"p":{"code":"# Button to LED: SW1 from BTN to GND, no external resistor needed\npin BTN in pullup\npin LED out\n\nloop\n  if BTN is low\n    LED on\n  else\n    LED off\n  end\n  wait 10ms\nend\n"}},
+    {"id":"GND2","type":"gnd","pins":[[16,16]]},
+    {"id":"SW1","type":"sw","variant":"push_no","pins":[[4,14],[4,18]],"p":{"ron":0.05}},
+    {"id":"GND3","type":"gnd","pins":[[4,19]]},
+    {"id":"R1","type":"res","pins":[[28,6],[28,10]],"p":{"r":330}},
+    {"id":"D1","type":"led","pins":[[28,14],[28,18]],"p":{"color":"red"}},
+    {"id":"GND4","type":"gnd","pins":[[28,19]]}
+  ],
+  "wires": [
+    [2,1,2,2], [2,6,2,7], [16,4,16,6], [16,14,16,16], [10,10,12,10], [20,10,22,10],
+    [4,13,4,14], [4,18,4,19], [28,5,28,6], [28,10,28,11], [28,13,28,14], [28,18,28,19]
+  ],
+  "labels": [
+    {"name":"3V3","at":[2,1]},
+    {"name":"3V3","at":[16,4]},
+    {"name":"BTN","at":[10,10]},
+    {"name":"LED","at":[22,10]},
+    {"name":"BTN","at":[4,13]},
+    {"name":"LED","at":[28,5]},
+    {"name":"A","at":[28,11]},
+    {"name":"A","at":[28,13]}
+  ],
+  "probes": [
+    {"label":"V BTN","kind":"v","at":[4,13]},
+    {"label":"I LED","kind":"i","part":"D1"}
+  ]
+}

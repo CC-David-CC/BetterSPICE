@@ -306,8 +306,8 @@ fn can_frame_between_two_mcus() {
 
 #[test]
 fn can_through_transceivers() {
-    let a = "bus CAN can TX RX 250k\nwait 100us\nsend CAN 0x7F0 42\nprint \"ack\" CAN.ack\n";
-    let b = "bus CAN can TX RX 250k\nwhen CAN gets\n  print CAN.id CAN.byte\nend\n";
+    let a = "bus CAN can TX RX 500k\nwait 100us\nsend CAN 0x100 0 0\nprint \"ack\" CAN.ack\n";
+    let b = "bus CAN can TX RX 500k\nwhen CAN gets\n  print CAN.id CAN.byte\nend\n";
     let mut l = live(
         &[
             ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
@@ -325,7 +325,7 @@ fn can_through_transceivers() {
     assert!(d.iter().all(|d| d.code != "W_MCU_BUS"), "{d:?}");
     let lg = l.take_logs();
     let of = |p: &str| lg.iter().filter(|x| x.1 == p).map(|x| x.2.clone()).collect::<Vec<_>>();
-    assert_eq!(of("UB"), ["2032 42"]);
+    assert_eq!(of("UB"), ["256 0"]);
     assert_eq!(of("UA"), ["ack 1"]);
 }
 
@@ -357,4 +357,41 @@ fn code_tab_templates_compile() {
         n += 1;
     }
     assert_eq!(n, 8);
+}
+
+/// The MCU-language examples (examples/_src/46-mcu.mjs) run without warnings and do what they say.
+#[test]
+fn mcu_examples_run() {
+    let open = |f: &str| {
+        let txt = std::fs::read_to_string(format!("{}/../../examples/digital-control/{f}.bsc", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let mut l = Live::new(&load(&txt).unwrap_or_else(|d| panic!("{f}: {d:#?}"))).unwrap_or_else(|d| panic!("{f}: {d:#?}"));
+        l.set_steps_per_ms(1e9);
+        l
+    };
+    let quiet = |f: &str, d: &[Diag]| assert!(d.iter().all(|d| !d.code.starts_with("W_MCU") && d.code != "E_SCRIPT"), "{f}: {d:?}");
+    let mut l = open("mcu-blink");
+    let d = run(&mut l, 0.25);
+    quiet("blink", &d);
+    assert!(ro(&l, "U1", "run") == 1.0 && node(&l, "A") > 1.5, "LED on for the first 0.5 s: {}", node(&l, "A"));
+    let mut l = open("mcu-button-led");
+    let d = run(&mut l, 0.05);
+    quiet("button", &d);
+    assert!(node(&l, "BTN") > 3.2 && node(&l, "LED") < 0.1);
+    let mut l = open("mcu-pot-pwm-fan");
+    let d = run(&mut l, 0.03);
+    quiet("pot", &d);
+    assert!((ro(&l, "U1", "FAN_duty") - 0.5).abs() < 0.01, "{}", ro(&l, "U1", "FAN_duty"));
+    let mut l = open("mcu-uart-two-mcus");
+    let d = run(&mut l, 0.05);
+    quiet("uart", &d);
+    assert_eq!(logs(&mut l, "U2"), ["got 127"]);
+    let mut l = open("mcu-i2c-oled");
+    let d = run(&mut l, 2e-3);
+    quiet("oled", &d);
+    assert_eq!(logs(&mut l, "U1"), ["text written"]);
+    assert!(ro(&l, "U2", "on") == 1.0 && ro(&l, "U2", "lit") > 0.005);
+    let mut l = open("mcu-can-two-nodes");
+    let d = run(&mut l, 0.012);
+    quiet("can", &d);
+    assert_eq!(logs(&mut l, "U2"), ["frame 0 button 0"]);
 }

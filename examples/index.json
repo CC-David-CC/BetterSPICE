@@ -1864,6 +1864,54 @@
     "file": "digital-control/analog-pwm-loop.bsc"
   },
   {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-blink",
+    "name": "MCU blink (MCU language)",
+    "description": "The smallest program: LED toggles every 500 ms. The pin LED is declared in the code (pin LED out) and appears on the chip; R1 limits the LED current to about 4 mA. Open the Code tab of U1 to edit it.",
+    "file": "digital-control/mcu-blink.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-button-led",
+    "name": "MCU button to LED with the internal pull-up",
+    "description": "SW1 pulls BTN to ground; the internal pull-up (pin BTN in pullup) holds it high otherwise, so the input never floats. Press SW1 in the live view: the LED follows within 10 ms. Delete \"pullup\" from the code to see the floating-input warning.",
+    "file": "digital-control/mcu-button-led.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-pot-pwm-fan",
+    "name": "MCU pot to PWM fan speed",
+    "description": "The ADC reads the pot wiper (0 to 3.3 V) and sets the duty of a 25 kHz PWM: FAN = POT / 3.3V. M1 switches the 12 V fan, D1 catches the motor current at turn-off. Turn RV1 and watch the duty and the fan current follow.",
+    "file": "digital-control/mcu-pot-pwm-fan.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-uart-two-mcus",
+    "name": "Two MCUs over UART",
+    "description": "U1 reads its pot and sends one byte (0 to 255) at 9600 baud every 20 ms; U2 receives it (when U gets) and sets its LED brightness with a 1 kHz PWM, printing each new value to the Console. TX of each chip goes to RX of the other; the lines idle high.",
+    "file": "digital-control/mcu-uart-two-mcus.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-i2c-oled",
+    "name": "MCU writes text to an I2C OLED",
+    "description": "U1 initialises an SSD1306 at address 0x3C and writes HELLO in a 5×7 font (send OLED 0x3C 0x40 font \"HELLO\"). SDA and SCL are open-drain: R1 and R2 pull them up. Delete a pull-up and the transfer fails with a diagnostic that says so.",
+    "file": "digital-control/mcu-i2c-oled.bsc"
+  },
+  {
+    "category": "Digital control",
+    "family": "mcu",
+    "slug": "mcu-can-two-nodes",
+    "name": "Two MCUs on a CAN bus",
+    "description": "U1 sends a standard frame (id 0x100: button state and a counter) every 10 ms through transceiver X1; U2 receives it through X2 (when CAN gets), acknowledges it in the ACK slot and lights its LED while SW1 is pressed. RT1 and RT2 are the 120 Ω bus terminations.",
+    "file": "digital-control/mcu-can-two-nodes.bsc"
+  },
+  {
     "category": "Sensors",
     "family": "sensors",
     "slug": "wheatstone-strain-gauge",

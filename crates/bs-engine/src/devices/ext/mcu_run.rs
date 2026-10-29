@@ -157,6 +157,9 @@ struct BusRt {
     rxq: VecDeque<Frame>,
     rx: Rx,
     ack_drive: Option<(f64, f64)>,
+    /// CAN: RX recessive since (INFINITY while dominant); a node starts a frame or takes a SOF only
+    /// after 11 recessive bits (bus integration, as the CAN controller does)
+    idle_since: f64,
     warned: Vec<String>,
 }
 
@@ -351,6 +354,7 @@ impl McuRun {
                 rxq: VecDeque::new(),
                 rx: Rx::Idle,
                 ack_drive: None,
+                idle_since: f64::INFINITY,
                 warned: Vec::new(),
             })
             .collect();
@@ -773,6 +777,14 @@ impl McuRun {
     fn bus_step(&mut self, x: &[f64], t: f64) {
         for b in 0..self.buses.len() {
             loop {
+                if self.buses[b].kind == BusKind::Can && self.buses[b].xf.as_ref().is_some_and(|x| x.k == 0) {
+                    // wait for an idle bus (11 recessive bits) and for no frame being received
+                    let start = self.can_start(b);
+                    if !reached(t, start) || !matches!(self.buses[b].rx, Rx::Idle) {
+                        break;
+                    }
+                    self.buses[b].xf.as_mut().unwrap().t0 = t;
+                }
                 let Some(xf) = self.buses[b].xf.as_mut() else { break };
                 let Some(&(at, act)) = xf.acts.get(xf.k) else {
                     self.finish(b, t);
@@ -894,6 +906,13 @@ impl McuRun {
 
     // -------------------------------------------------------------- receivers
 
+    /// Earliest start of a pending CAN frame: requested time and 11 recessive bits.
+    fn can_start(&self, b: usize) -> f64 {
+        let bus = &self.buses[b];
+        let req = bus.xf.as_ref().map_or(f64::INFINITY, |x| x.t0);
+        req.max(bus.idle_since + 11.0 / bus.rate)
+    }
+
     fn rx_pin(&self, b: usize) -> usize {
         self.buses[b].pins[1]
     }
@@ -903,7 +922,7 @@ impl McuRun {
         let bus = &mut self.buses[b];
         match (bus.kind, &bus.rx) {
             (BusKind::Uart, Rx::Idle) => bus.rx = Rx::Uart { t0: t, k: 0, sr: 0 },
-            (BusKind::Can, Rx::Idle) if bus.xf.is_none() => bus.rx = Rx::Can { t0: t, n: 0, bits: Vec::with_capacity(128), run: 0, last: true, need: usize::MAX, tail: 0, skip: false, ok: false },
+            (BusKind::Can, Rx::Idle) if bus.xf.as_ref().is_none_or(|x| x.k == 0) && t - bus.idle_since >= 10.0 / bus.rate => bus.rx = Rx::Can { t0: t, n: 0, bits: Vec::with_capacity(128), run: 0, last: true, need: usize::MAX, tail: 0, skip: false, ok: false },
             _ => {}
         }
     }
@@ -1407,6 +1426,12 @@ impl Device for McuRun {
             for i in 0..self.pins.len() {
                 self.pins[i].lv = self.schmitt(x, i);
             }
+            for b in 0..self.buses.len() {
+                if self.buses[b].kind == BusKind::Can {
+                    let lv = self.pins[self.rx_pin(b)].lv;
+                    self.buses[b].idle_since = if lv { t } else { f64::INFINITY };
+                }
+            }
         }
         if self.failed {
             return changed;
@@ -1425,6 +1450,9 @@ impl Device for McuRun {
             if let PinKind::Bus { bus, line: 1 } = self.pins[i].kind {
                 if !lv && matches!(self.buses[bus].kind, BusKind::Uart | BusKind::Can) {
                     self.rx_edge(bus, t);
+                }
+                if self.buses[bus].kind == BusKind::Can {
+                    self.buses[bus].idle_since = if lv { t } else { f64::INFINITY };
                 }
             }
             for (k, td) in prog.threads.iter().enumerate() {
@@ -1521,7 +1549,9 @@ impl Device for McuRun {
         }
         for (k, bus) in self.buses.iter().enumerate() {
             if let Some(xf) = &bus.xf {
-                if let Some(&(at, _)) = xf.acts.get(xf.k) {
+                if bus.kind == BusKind::Can && xf.k == 0 {
+                    take(self.can_start(k));
+                } else if let Some(&(at, _)) = xf.acts.get(xf.k) {
                     take(xf.t0 + at);
                 }
             }
