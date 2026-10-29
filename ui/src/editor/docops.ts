@@ -435,8 +435,10 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
   const sheetPins = new Map<string, Pt>();
   const sheets = doc.sheets ? doc.sheets.map(sh => {
     if (!sel.has(sheetId(sh))) return sh;
-    // sheets translate only (rotate / mirror keep the box upright): use the move of the top-left corner
-    const n = f(sh.at), dx = n[0] - sh.at[0], dy = n[1] - sh.at[1];
+    // sheets translate only (rotate / mirror keep the box upright): use the move of the box's centre. The top-left
+    // corner's move shifted a sheet turned on its own by its width (the corner went round the centre to another corner)
+    const c: Pt = [sh.at[0] + (sh.size?.[0] ?? 0) / 2, sh.at[1] + (sh.size?.[1] ?? 0) / 2], n = f(c);
+    const dx = Math.round(n[0] - c[0]), dy = Math.round(n[1] - c[1]);
     for (const sp of sh.pins) { const p = sheetPinAt(sh, sp), q: Pt = [p[0] + dx, p[1] + dy]; moved.set(pkey(p[0], p[1]), q); sheetPins.set(pkey(p[0], p[1]), q); }
     return { ...sh, at: [sh.at[0] + dx, sh.at[1] + dy] as Pt };
   }) : undefined;

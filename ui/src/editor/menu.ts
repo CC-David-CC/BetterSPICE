@@ -201,7 +201,7 @@ export function showSheetMenu(host: HTMLElement, x: number, y: number, sheetId: 
     ['Edit subcircuit', 'Dbl-click', () => editSubcircuit(id)],
     ['Copy', 'Ctrl C', () => C.copySelection()],
     ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
-    ['Rotate', 'Ctrl R', () => C.rotateSelection()],
+    // no Rotate: a sheet's box stays upright (rotating one on its own only moved it)
     ['Delete', 'Del', () => C.deleteSelection()],
   ]);
 }
