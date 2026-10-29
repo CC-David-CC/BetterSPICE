@@ -97,7 +97,7 @@ export function CodeTab({ part }: { part: Part }) {
       </div>
       <div class="code-status">
         {errs.length === 0 ? <span class="ok">{dirty ? 'Edited · applies when you leave the editor or press Ctrl+S' : 'No script errors'}</span> :
-          errs.map(({ d, pos }, i) => <span key={i} class="bad">{pos ? `Line ${pos.line}: ` : ''}{d.message.replace(/^\S+ line \d+(?: col \d+)?: /, '')}</span>)}
+          errs.map(({ d, pos }, i) => <span key={i} class="bad">{pos ? `Line ${pos.line}: ` : ''}{pos ? d.message.replace(/^.*?line \d+(?: col \d+)?: /, '').replace(/ Using the JS live engine.*$/, '') : d.message}</span>)}
         {warns.map((d, i) => <span key={'w' + i} class="warn">{d.message} {d.fix}</span>)}
       </div>
       {lang === 'mcu' && (
