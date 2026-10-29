@@ -1,6 +1,7 @@
 // Symbol editor styles: design tokens only (tokens.css); dialog chrome (.backdrop, .dlg, .btn2, .input, .pill, .card) comes from base.css.
 export const SYMED_STYLE = `
 .dlg.symed { width: 1360px; height: 860px; }
+.dlg.symed:focus { outline: none; }
 .symed .se-idf { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .symed .se-idf .input { width: 160px; }
 .symed .se-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr) 380px; border-top: 1px solid var(--rule); }

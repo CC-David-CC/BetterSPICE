@@ -140,6 +140,9 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
 
   // hotkeys of the schematic are off while the dialog is open
   useEffect(() => { const prev = hotkeysEnabled.peek(); hotkeysEnabled.value = false; return () => { hotkeysEnabled.value = prev; }; }, []);
+  // focus moves into the editor when it opens (it stayed on the app behind, so its tool keys and Tab went there)
+  const dlgRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const d = dlgRef.current; if (d && !d.contains(document.activeElement)) d.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     const el = wrapRef.current; if (!el) return;
     const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
@@ -319,6 +322,15 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   /* ---------------------------------------------------------- keys */
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      // Tab stays inside the editor (it walked on into the toolbar and library behind the backdrop)
+      if (e.key === 'Tab' && dlgRef.current) {
+        const list = [...dlgRef.current.querySelectorAll<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')].filter(el => el.getClientRects().length > 0);
+        const i = list.indexOf(document.activeElement as HTMLElement);
+        if (!list.length) e.preventDefault();
+        else if (e.shiftKey && i <= 0) { e.preventDefault(); list[list.length - 1].focus(); }
+        else if (!e.shiftKey && (i === -1 || i === list.length - 1)) { e.preventDefault(); list[0].focus(); }
+        return;
+      }
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName || '');
       if (e.key === 'Escape') { if (draft) { setDraft(null); return; } if (tool !== 'select') { setTool('select'); return; } e.stopPropagation(); requestClose(); return; }
       if (typing) return;
@@ -402,7 +414,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) requestClose(); }}>
       <style>{SYMED_STYLE}</style>
-      <div class="dlg symed" role="dialog" aria-label="Symbol editor">
+      <div class="dlg symed" role="dialog" aria-modal="true" aria-label="Symbol editor" tabIndex={-1} ref={dlgRef}>
         <div class="dlg-h">
           <h2>{title}</h2>
           <label class="se-idf"><span>Id</span><input class="input" value={idText ?? sym.id} onInput={e => { const v = (e.currentTarget as HTMLInputElement).value; setIdText(v); setSym({ ...sym, id: slugId(v) }, false); }} onBlur={() => setIdText(null)} /></label>
