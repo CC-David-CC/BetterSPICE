@@ -6,7 +6,19 @@ import * as C from '../state/circuit';
 import * as D from './desktop';
 
 export interface RecentFile { path: string; name: string; time: number }
-export interface AppInfo { app: string; version: string; engine: string; ngspice: string; webview?: string; tauri?: string; os?: string; configDir?: string; mode: 'desktop' | 'browser' }
+/** PSpice for Cadence-encrypted vendor models (desktop app_info): found or not, its path, Wine on Linux, how to enable it. */
+export interface PspiceInfo { found: boolean; path?: string | null; wine?: string | null; via?: 'native' | 'wine'; steps?: string }
+export interface AppInfo { app: string; version: string; engine: string; ngspice: string; webview?: string; tauri?: string; os?: string; configDir?: string; mode: 'desktop' | 'browser'; pspice?: PspiceInfo }
+
+/** PSpice on this computer: true / false in the desktop app once app_info answered, null in the browser or before. */
+export function pspiceAvailable(): boolean | null {
+  const p = appInfo.value.pspice;
+  return appInfo.value.mode === 'desktop' && p ? !!p.found : null;
+}
+/** How to make PSpice available here (the backend's text for this OS), for tooltips. */
+export function pspiceSteps(): string {
+  return appInfo.value.pspice?.steps ?? 'Install PSpice for TI (Windows), or Wine + PSpice for TI (Linux); not available on macOS or in the browser.';
+}
 
 /** Most recently opened / saved circuits (desktop), newest first. */
 export const recentFiles = signal<RecentFile[]>([]);

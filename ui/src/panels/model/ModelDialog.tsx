@@ -11,7 +11,8 @@ import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
-import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, type Model } from '@/panels/library/catalog';
+import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, pspiceBadge, type Model } from '@/panels/library/catalog';
+import { pspiceAvailable } from '@/agent/desktop-shell';
 import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
@@ -220,7 +221,7 @@ function LibraryTab({ part }: { part: Part }) {
         {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
           <VirtualList items={list} resetOn={`${part.id}|${q}|${mfr}|${dia}`} rowHeight={44} label="Compatible models" class="md-v" render={m => (
             <button class={'mrow' + (pick === m ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
-              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span><em class="tag">{m.dialect}</em><i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
+              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>{m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={statusText(m)}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
             </button>
           )} />}
       </div>

@@ -91,13 +91,22 @@ impl Catalog {
     }
 
     /// Default location: `$BETTERSPICE_CATALOG`, else `ui/public/catalog` under the working directory, the
-    /// executable's folder (the desktop app is started from anywhere) or one of their ancestors.
+    /// executable's folder (the desktop app is started from anywhere) or one of their ancestors, else the
+    /// installed model library (`<models>/catalog` in one of [`installed_model_dirs`]).
     pub fn find_default() -> Option<PathBuf> {
         if let Some(d) = std::env::var_os("BETTERSPICE_CATALOG").map(PathBuf::from) {
             if d.join("categories.json").is_file() {
                 return Some(d);
             }
         }
+        if let Some(c) = Self::find_in_tree() {
+            return Some(c);
+        }
+        installed_model_dirs().into_iter().map(|m| m.join("catalog")).find(|c| c.join("categories.json").is_file())
+    }
+
+    /// `ui/public/catalog` above the working directory or the executable (a source checkout).
+    fn find_in_tree() -> Option<PathBuf> {
         let starts = [std::env::current_dir().ok(), std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf()))];
         for start in starts.into_iter().flatten() {
             let mut cur = Some(start);
@@ -134,18 +143,60 @@ impl Catalog {
     }
 }
 
+/// Where the BetterSPICE Model library package installs (`catalog/`, `library/raw`, `library/raw-fix`,
+/// `sources/models/...` below it), in order: every folder in `BSPICE_MODELS`, `<exe dir>/models` (the Windows model
+/// library setup and the Full installer put it in the app's folder; Linux Full packages in `<exe>/../lib/BetterSPICE/models`),
+/// `%APPDATA%\BetterSPICE\models`, and on Linux
+/// `$XDG_DATA_HOME/BetterSPICE/models` (default `~/.local/share/BetterSPICE/models`), `/usr/share/betterspice/models`
+/// and `/opt/betterspice/models`.
+pub fn installed_model_dirs() -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = vec![];
+    if let Some(m) = std::env::var_os("BSPICE_MODELS") {
+        v.extend(std::env::split_paths(&m).filter(|p| !p.as_os_str().is_empty()));
+    }
+    if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
+        v.push(d.join("models"));
+        // Linux Full packages: the library inside the app's resources (/usr/lib/BetterSPICE/models, AppImage too)
+        #[cfg(all(unix, not(target_os = "macos")))]
+        v.push(d.join("..").join("lib").join("BetterSPICE").join("models"));
+    }
+    if let Some(a) = std::env::var_os("APPDATA") {
+        v.push(PathBuf::from(a).join("BetterSPICE").join("models"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let xdg = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")));
+        if let Some(x) = xdg {
+            v.push(x.join("BetterSPICE").join("models"));
+        }
+        v.push(PathBuf::from("/usr/share/betterspice/models"));
+        v.push(PathBuf::from("/opt/betterspice/models"));
+    }
+    v
+}
+
 /// Where model roots are looked for, in order: every folder in `BSPICE_MODELS` (`;`-separated), the repository
-/// the catalog lives in (`<repo>/ui/public/catalog`), `%APPDATA%\BetterSPICE\models`, and the working directory.
+/// the catalog lives in (`<repo>/ui/public/catalog`) or the installed model library the catalog lives in
+/// (`<models>/catalog`), the other [`installed_model_dirs`], and the working directory.
 pub fn model_bases(catalog_dir: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = vec![];
     if let Some(m) = std::env::var_os("BSPICE_MODELS") {
         v.extend(std::env::split_paths(&m).filter(|p| !p.as_os_str().is_empty()));
     }
-    if let Some(repo) = catalog_dir.parent().and_then(|p| p.parent()).and_then(|p| p.parent()) {
-        v.push(repo.to_path_buf());
+    let in_tree = catalog_dir.parent().is_some_and(|p| p.ends_with("public")) && catalog_dir.parent().and_then(|p| p.parent()).is_some_and(|p| p.ends_with("ui"));
+    if in_tree {
+        if let Some(repo) = catalog_dir.parent().and_then(|p| p.parent()).and_then(|p| p.parent()) {
+            v.push(repo.to_path_buf());
+        }
+    } else {
+        // the installed model library (`<models>/catalog`), and the old rule for a catalog elsewhere (three levels up)
+        v.extend(catalog_dir.parent().map(|p| p.to_path_buf()));
+        v.extend(catalog_dir.parent().and_then(|p| p.parent()).and_then(|p| p.parent()).map(|p| p.to_path_buf()));
     }
-    if let Some(a) = std::env::var_os("APPDATA") {
-        v.push(PathBuf::from(a).join("BetterSPICE").join("models"));
+    for d in installed_model_dirs() {
+        if !v.contains(&d) {
+            v.push(d);
+        }
     }
     if let Ok(c) = std::env::current_dir() {
         v.push(c);

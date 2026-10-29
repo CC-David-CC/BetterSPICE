@@ -41,6 +41,9 @@
 .mrow .tag { grid-column: 2; grid-row: 1 / span 2; }
 .mrow .st { grid-column: 3; grid-row: 1 / span 2; }
 .tag { font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: .04em; padding: 1px 6px; border-radius: var(--radius-surface); border: 1px solid var(--rule); color: var(--muted); white-space: nowrap; }
+/* Needs PSpice (Cadence-encrypted vendor model): accent when PSpice is here, dashed when it is not (fitted model used) */
+.tag.psp { color: var(--accent-text); border-color: var(--accent); }
+.tag.psp.off { color: var(--muted); border-style: dashed; }
 .st { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .st.enc { background: var(--warn); } .st.cv { background: var(--info); } .st.bad { background: var(--danger); }
 .mrow.issue .d { color: var(--danger); }

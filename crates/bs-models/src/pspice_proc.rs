@@ -492,7 +492,42 @@ pub fn run_hidden(exe: &Path, args: &[&str], cwd: &Path, timeout: Duration, canc
     imp::run(exe, args, cwd, timeout, cancel, done, on_pid)
 }
 
+/// Linux / macOS: `wine <exe> args` in `cwd` (Wine runs pspice.exe only; BetterSPICE itself is native), in its own
+/// process group so that stopping the run stops every Wine process it started. `WINEPREFIX` is the prefix the exe lies
+/// in; Wine's own debug output is off.
 #[cfg(not(windows))]
-pub fn run_hidden(_exe: &Path, _args: &[&str], _cwd: &Path, _timeout: Duration, _cancel: &dyn Fn() -> bool, _done: &mut dyn FnMut() -> bool, _on_pid: &mut dyn FnMut(u32)) -> std::io::Result<Ended> {
-    Err(std::io::Error::other("PSpice runs are supported on Windows only"))
+pub fn run_hidden(exe: &Path, args: &[&str], cwd: &Path, timeout: Duration, cancel: &dyn Fn() -> bool, done: &mut dyn FnMut() -> bool, on_pid: &mut dyn FnMut(u32)) -> std::io::Result<Ended> {
+    use std::os::unix::process::CommandExt;
+    use std::process::Stdio;
+    let wine = crate::pspice::find_wine().ok_or_else(|| std::io::Error::other("Wine is not installed (PSpice runs under Wine on this system)"))?;
+    let mut cmd = std::process::Command::new(&wine);
+    cmd.arg(exe).args(args).current_dir(cwd).env("WINEDEBUG", "-all").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
+    if let Some(p) = crate::pspice::wine_prefix_of(exe) {
+        cmd.env("WINEPREFIX", p);
+    }
+    let mut child = cmd.spawn()?;
+    let pid = child.id();
+    on_pid(pid);
+    let t0 = Instant::now();
+    let ended = loop {
+        if let Some(st) = child.try_wait()? {
+            break Ended::Exited(st.code().unwrap_or(0) as u32);
+        }
+        if done() {
+            break Ended::Done;
+        }
+        if cancel() {
+            break Ended::Cancelled;
+        }
+        if t0.elapsed() > timeout {
+            break Ended::Timeout;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    if !matches!(ended, Ended::Exited(_)) {
+        let _ = std::process::Command::new("kill").args(["-KILL", &format!("-{pid}")]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    Ok(ended)
 }

@@ -19,6 +19,9 @@ pub fn find_parts_dir() -> Option<PathBuf> {
     if let Ok(e) = std::env::current_exe() {
         if let Some(d) = e.parent() {
             starts.push(d.to_path_buf());
+            // Linux packages: resources in <exe dir>/../lib/BetterSPICE (deb, AppImage)
+            #[cfg(all(unix, not(target_os = "macos")))]
+            starts.push(d.join("..").join("lib").join("BetterSPICE"));
         }
     }
     if let Ok(c) = std::env::current_dir() {

@@ -6,15 +6,21 @@ import { runCommand } from './commands';
 import { tool, probeMeter } from '@/state/circuit';
 import { CATALOG } from '@/editor/symbols/index';
 import { isDesktop } from '@/agent/desktop';
-import { appInfo } from '@/agent/desktop-shell';
+import { appInfo, type PspiceInfo } from '@/agent/desktop-shell';
 
 /** The accurate engine as the backend reports it (desktop: ngspice found or not, from app_info). */
 const accurate = computed(() => {
   if (!isDesktop()) return { text: 'built-in engine', ok: true, tip: 'In the browser Simulate (F5) runs the built-in engine; ngspice comes with the desktop app' };
-  const i = appInfo.value as { mode?: string; ngspiceFound?: boolean; ngspice?: string };
+  const i = appInfo.value as { mode?: string; ngspiceFound?: boolean; ngspice?: string; pspice?: PspiceInfo };
+  // PSpice: Cadence-encrypted vendor models only (under Wine on Linux); without it those parts use fitted models
+  const ps = i.pspice;
+  const psText = !ps ? '' : ps.found ? ' · PSpice found' : ' · no PSpice';
+  const psTip = !ps ? '' : ps.found
+    ? ` PSpice found (${ps.path ?? 'pspice.exe'}${ps.via === 'wine' ? `, run under Wine ${ps.wine ?? ''}`.trimEnd() : ''}): parts with Cadence-encrypted vendor models run in PSpice.`
+    : ` PSpice not found: parts with Cadence-encrypted vendor models (badge "Needs PSpice") use their fitted behavioural models (approximate). ${ps.steps ?? ''}`.trimEnd();
   if (i.mode !== 'desktop') return { text: 'checking…', ok: true, tip: 'Asking the desktop app whether ngspice is installed' };
   if (i.ngspiceFound === false) return { text: 'ngspice not found', ok: false, tip: `${i.ngspice ?? 'ngspice is missing'}. Circuits with vendor subcircuit models cannot run in Simulate until ngspice.dll is next to betterspice.exe (vendor\\ngspice\\bin) or BSPICE_NGSPICE points to its folder; the installer ships it.` };
-  return { text: `${i.ngspice?.replace(/^ngspice-?/i, 'ngspice ') ?? 'ngspice'} ready`, ok: true, tip: 'Simulate (F5) runs ngspice for circuits with vendor models' };
+  return { text: `${i.ngspice?.replace(/^ngspice-?/i, 'ngspice ') ?? 'ngspice'} ready${psText}`, ok: true, tip: `Simulate (F5) runs ngspice for circuits with vendor models.${psTip}` };
 });
 
 /** What the active placing / drawing tool does and how to leave it (null for the select tool). */

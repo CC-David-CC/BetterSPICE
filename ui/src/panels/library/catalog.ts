@@ -1,4 +1,5 @@
 // Model catalog: loaded from ui/public/catalog/models.json (AG5) with a bundled sample as fallback.
+import { pspiceAvailable, pspiceSteps } from '@/agent/desktop-shell';
 import { signal, computed } from '@preact/signals';
 import { rememberPref } from '@/state/ui';
 import sample from '@/shell/samples/models.json';
@@ -201,10 +202,20 @@ export async function replacementOf(m: Pick<Model, 'replacedBy'>): Promise<Model
   return hit;
 }
 
+/** Whether Simulate can run a Needs-PSpice model here, and what happens when it cannot. */
+export function pspiceStatusLine(): string {
+  const a = pspiceAvailable();
+  if (a === true) return 'PSpice was found on this computer: Simulate runs the vendor model in PSpice; the live view uses values fitted from PSpice (approximate).';
+  if (a === false) return `PSpice is not available on this computer: Simulate and the live view use the fitted behavioural model (approximate). To run the vendor model: ${pspiceSteps()}`;
+  return 'In the browser the fitted behavioural model is used (approximate); the desktop app runs the vendor model in PSpice when PSpice for TI is installed.';
+}
+/** The Needs-PSpice badge text: says when PSpice is missing here. */
+export function pspiceBadge(): string { return pspiceAvailable() === true ? 'Needs PSpice' : 'Needs PSpice · not found'; }
+
 /** What a status means, for row tooltips and the model dialog. */
 export function statusText(m: Pick<Model, 'status' | 'issue' | 'dialect'> & Partial<Pick<Model, 'replacedBy' | 'pspice'>>): string {
   const rep = replacedText(m);
-  if (m.pspice && !m.issue) return 'Cadence-encrypted, verified in PSpice: Simulate runs the vendor model in PSpice (desktop app with PSpice for TI); the live view is fitted from PSpice';
+  if (m.pspice && !m.issue) return `Needs PSpice: encrypted by Cadence, so only PSpice can run the vendor model (BetterSPICE never decrypts it); verified in PSpice. ${pspiceStatusLine()}`;
   if (rep) return `${m.issue ? `Cannot be used as listed (${m.issue})` : m.status === 'enc' ? 'Encrypted vendor model' : 'Failed validation in ngspice'}: ${rep}${m.replacedBy?.reason ? ` (${m.replacedBy.reason})` : ''}, which is placed instead`;
   if (m.issue) return `Cannot be used as listed: ${m.issue}`;
   if (m.dialect === 'BSPART') return 'BetterSPICE part, verified';

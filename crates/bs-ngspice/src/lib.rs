@@ -294,7 +294,8 @@ const DLL_NAME: &str = "libngspice.so";
 
 /// Where the DLL is looked for: `$BSPICE_NGSPICE` (file or folder), then `vendor/ngspice/bin`
 /// in the current directory or any ancestor, then any ancestor of the executable, then the
-/// executable's folder (bundled app).
+/// executable's folder (bundled app). Linux packages (.deb, AppImage) keep it in the app's resource folder
+/// `<exe dir>/../lib/BetterSPICE/vendor/ngspice/bin`; the system's `libngspice.so.0` (distro package) is the last resort.
 pub fn find_library() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("BSPICE_NGSPICE") {
         let p = PathBuf::from(p);
@@ -315,6 +316,9 @@ pub fn find_library() -> Option<PathBuf> {
                 return Some(d.join(DLL_NAME));
             }
             starts.push(d.to_path_buf());
+            // Linux bundles: /usr/bin/betterspice + /usr/lib/BetterSPICE/vendor/ngspice/bin (deb, AppImage)
+            #[cfg(all(unix, not(target_os = "macos")))]
+            starts.push(d.join("..").join("lib").join("BetterSPICE"));
         }
     }
     for s in starts {
@@ -327,7 +331,65 @@ pub fn find_library() -> Option<PathBuf> {
             cur = d.parent();
         }
     }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    for c in ["/usr/lib/x86_64-linux-gnu/libngspice.so.0", "/usr/lib/aarch64-linux-gnu/libngspice.so.0", "/usr/lib64/libngspice.so.0", "/usr/lib/libngspice.so.0", "/usr/local/lib/libngspice.so"] {
+        if Path::new(c).is_file() {
+            return Some(PathBuf::from(c));
+        }
+    }
     None
+}
+
+/// `codemodel` commands for the XSPICE code models next to the library (`<dll dir>/lib/ngspice/*.cm`) when the
+/// spinit ngspice read does not load them: the shipped spinit names the folder it was unpacked to on the build machine
+/// (scripts/fetch-ngspice.ps1 writes absolute paths), which does not exist on another computer, and a Linux build's
+/// spinit names its compile-time prefix. Empty when every `codemodel` path in spinit exists.
+fn codemodel_fallback(dll: &Path) -> Vec<String> {
+    let Some(dir) = dll.parent() else { return vec![] };
+    let spinit = std::env::var_os("SPICE_LIB_DIR").map(PathBuf::from).unwrap_or_else(|| dir.join("share").join("ngspice")).join("scripts").join("spinit");
+    let named: Vec<PathBuf> = std::fs::read_to_string(&spinit)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("codemodel").map(|r| PathBuf::from(r.trim())))
+        .collect();
+    if !named.is_empty() && named.iter().all(|p| p.is_file()) {
+        return vec![];
+    }
+    let cm = dir.join("lib").join("ngspice");
+    let mut v: Vec<String> = std::fs::read_dir(&cm)
+        .map(|rd| rd.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "cm")).map(|p| format!("codemodel {}", no_spaces(&p).replace('\\', "/"))).collect())
+        .unwrap_or_default();
+    // spice2poly first, as in ngspice's own spinit (the others do not depend on it, but keep the order stable)
+    v.sort_by_key(|c| (!c.ends_with("spice2poly.cm"), c.clone()));
+    v
+}
+
+/// A path ngspice's command line can take: it splits words at spaces and keeps quotes as part of the name, so a folder
+/// with a space (`C:\Users\Jane Doe\...`, an install folder the user chose) is passed in its Windows short (8.3) form.
+/// Unchanged when it has no space or no short form exists.
+fn no_spaces(p: &Path) -> String {
+    let s = p.display().to_string();
+    if !s.contains(' ') {
+        return s;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetShortPathNameW(long: *const u16, short: *mut u16, len: u32) -> u32;
+        }
+        let wide: Vec<u16> = p.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        let mut buf = vec![0u16; 1024];
+        let n = unsafe { GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
+        if n > 0 && n < buf.len() {
+            let short = String::from_utf16_lossy(&buf[..n]);
+            if !short.contains(' ') {
+                return short;
+            }
+        }
+    }
+    s
 }
 
 /// `\\?\C:\x` -> `C:\x` and `\\?\UNC\srv\share\x` -> `\\srv\share\x` (canonicalize on Windows returns verbatim
@@ -425,6 +487,10 @@ impl NgSpice {
             return Err(err("NG_INIT", format!("ngSpice_Init in {} returned {rc}.", path.display()), "Reinstall ngspice with scripts/fetch-ngspice.ps1 -Force."));
         }
         let ng = NgSpice { _lib: lib, path, command, circ, running, get_vec, cur_plot, all_vecs, lock: Mutex::new(()) };
+        // XSPICE code models the spinit could not load (installed copy on another computer, Linux build)
+        for c in codemodel_fallback(&ng.path) {
+            let _ = ng.raw_command(&c);
+        }
         // LTspice + PSpice compatibility for vendor models.
         let _ = ng.raw_command("set ngbehavior=ltpsa");
         Ok(ng)

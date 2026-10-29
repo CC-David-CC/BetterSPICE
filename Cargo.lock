@@ -369,6 +369,7 @@ dependencies = [
  "bs-verify",
  "serde",
  "serde_json",
+ "static_vcruntime",
  "tiny-skia",
  "tungstenite",
 ]

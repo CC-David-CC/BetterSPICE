@@ -257,7 +257,9 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
     const map = await netMapOf(d);
     return Math.ceil(n(params.stop, 0.2) / n(params.maxStep, 1e-6)) * ((map?.netNames.length ?? 0) + d.parts.length) > ALL_BUDGET;
   };
-  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc') && !(await huge())) {
+  // PSpice not available for parts with Cadence-encrypted models: the run below uses their fitted behavioural models
+  let fallback: string | undefined;
+  if (D.isDesktop() && (kind === 'tran' || kind === 'op' || kind === 'ac' || kind === 'dc') && !(await huge())) try {
     const r = await withProbes(await nativeAnalysis(kind, params, d, probes), d, probes, params);
     // a probe the native bs-engine run has no series for (a pin current of a multi-pin part) runs again in the
     // analysis pool on the same circuit; never for an ngspice (vendor model) run, whose models the pool lacks
@@ -270,7 +272,16 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
     // "Start saving at": the native engines return the run from t = 0
     if (r.kind === 'tran' && n(params.start, 0) > 0) r.waves = sliceFrom(r.waves, n(params.start, 0));
     return withSetupNote(r, kind, params);
+  } catch (e) {
+    if (!(e instanceof PspiceMissing)) throw e;
+    fallback = e.message;
   }
+  const r = await builtInAnalysis(kind, params, tran, extra, opts, d, probes, n);
+  return fallback ? { ...r, note: joinNotes(fallback, r.note) } : r;
+}
+
+/** The built-in engine's run of an analysis (WASM pool / live engine; Cadence-encrypted parts use their fitted models). */
+async function builtInAnalysis(kind: AnalysisKind, params: Params, tran: Params, extra: BscProbe[], opts: RunOpts, d: Doc, probes: BscProbe[], n: (s: string | undefined, def: number) => number): Promise<AnalysisResult> {
   switch (kind) {
     case 'tran': {
       const t0 = performance.now();
@@ -287,13 +298,27 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
     }
     case 'step':
       if (params.base === 'ac' || params.base === 'dc') return stepSweep(params.base, d, params, probes, opts.sweep ?? {});
-      return accurateDesktop(d) ? stepNative(d, params, tran, probes) : engineStep(d, params, tran, extra);
-    case 'fft': return accurateDesktop(d) ? fftNative(d, params, tran, probes) : engineFft(d, params, tran, extra);
+      return accurateDesktop(d) ? orFitted(() => stepNative(d, params, tran, probes), () => engineStep(d, params, tran, extra)) : engineStep(d, params, tran, extra);
+    case 'fft': return accurateDesktop(d) ? orFitted(() => fftNative(d, params, tran, probes), () => engineFft(d, params, tran, extra)) : engineFft(d, params, tran, extra);
     case 'ac': case 'dc': {
       const r = await wasmSweep(kind, params, d, probes);
       return r ? withProbes(r, d, probes, params) : ({ ...synthesize(kind, params), synthetic: true } as AnalysisResult);
     }
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
+  }
+}
+
+/** Simulate needed PSpice (Cadence-encrypted vendor models) and it is not installed: the message says which parts, why,
+ *  that their fitted behavioural models are used instead (approximate) and how to enable PSpice on this OS. The
+ *  backend's Diag (E_PSPICE_MISSING) stays in Diagnostics as a warning with the same steps as its fix. */
+class PspiceMissing extends Error {}
+/** The native (PSpice) run, or the built-in run with fitted models when PSpice is missing, with the reason as note. */
+async function orFitted(native: () => Promise<AnalysisResult>, fitted: () => Promise<AnalysisResult>): Promise<AnalysisResult> {
+  try { return await native(); }
+  catch (e) {
+    if (!(e instanceof PspiceMissing)) throw e;
+    const r = await fitted();
+    return { ...r, note: joinNotes(e.message, r.note) };
   }
 }
 
@@ -350,7 +375,7 @@ async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): P
 
 /** One AC / DC sweep for a parameter step: native (ngspice) for a vendor-model circuit in the desktop app, else WASM. */
 async function sweepOnce(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[]): Promise<AnalysisResult | null> {
-  return accurateDesktop(d) ? nativeAnalysis(kind, p, d, probes) : wasmSweep(kind, p, d, probes);
+  return accurateDesktop(d) ? orFitted(() => nativeAnalysis(kind, p, d, probes), async () => (await wasmSweep(kind, p, d, probes)) ?? ({ ...synthesize(kind, p), synthetic: true } as AnalysisResult)) : wasmSweep(kind, p, d, probes);
 }
 
 /** The waveforms from time `start` on. */
@@ -553,6 +578,12 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   try { r = await D.simulate(JSON.stringify(d), kind, args); }
   catch (e) {
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
+    const psp = ds.find(x => x.code === 'E_PSPICE_MISSING');
+    if (psp) {
+      // not an error of the circuit: a warning in Diagnostics (with the steps as its fix), and the built-in run follows
+      C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), { ...psp, severity: 'warning' as const, source: 'native' as const }];
+      throw new PspiceMissing(psp.message);
+    }
     C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds.map(x => ({ ...x, source: 'native' as const }))];
     throw new Error(ds[0]?.message ?? 'The native engine failed.');
   }

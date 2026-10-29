@@ -26,6 +26,9 @@ pub fn find_examples_dir() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(d) = exe.parent() {
             starts.push(d.to_path_buf());
+            // Linux packages: /usr/bin/betterspice, resources in /usr/lib/BetterSPICE (deb, AppImage)
+            #[cfg(all(unix, not(target_os = "macos")))]
+            starts.push(d.join("..").join("lib").join("BetterSPICE"));
         }
     }
     if let Ok(cwd) = std::env::current_dir() {

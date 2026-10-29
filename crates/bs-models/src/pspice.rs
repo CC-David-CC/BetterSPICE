@@ -15,6 +15,12 @@
 //!
 //! PSpice is found at `BSPICE_PSPICE` (the exe or its install folder), the registry's App Paths entry, then
 //! `C:\Cadence\PSpiceTI\tools\bin\pspice.exe` and `C:\Cadence\*\tools\bin\pspice.exe`.
+//!
+//! Linux: BetterSPICE itself is native; only `pspice.exe` runs under Wine, and only for Cadence-encrypted models.
+//! Wine is `BSPICE_WINE` or `wine` / `wine64` on PATH; PSpice is `BSPICE_PSPICE` (the exe inside a Wine prefix) or
+//! `<prefix>/drive_c/Cadence/PSpiceTI/tools/bin/pspice.exe` with `<prefix>` = `$WINEPREFIX` or `~/.wine`. The run is
+//! the same batch mode (`wine pspice.exe -r bspice.cir`); paths in the deck are written on Wine's `Z:` drive.
+//! Without Wine and PSpice nothing else changes: those parts fall back to their fitted behavioural models.
 
 use crate::bench::{Ana, Bench, El, Src};
 use crate::catalog::default_search_dirs;
@@ -30,8 +36,63 @@ use std::time::{Duration, Instant};
 
 // ---------------------------------------------------------------- finding PSpice
 
+/// Wine for running `pspice.exe` on Linux / macOS: `BSPICE_WINE` (a file), else `wine`, then `wine64` on PATH.
+/// Always None on Windows.
+pub fn find_wine() -> Option<PathBuf> {
+    if cfg!(windows) {
+        return None;
+    }
+    if let Some(w) = std::env::var_os("BSPICE_WINE").map(PathBuf::from) {
+        return w.is_file().then_some(w);
+    }
+    let path = std::env::var_os("PATH")?;
+    for name in ["wine", "wine64"] {
+        if let Some(p) = std::env::split_paths(&path).map(|d| d.join(name)).find(|p| p.is_file()) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// The Wine prefix a `pspice.exe` path lies in (`<prefix>/drive_c/...`), else `$WINEPREFIX`.
+pub fn wine_prefix_of(exe: &Path) -> Option<PathBuf> {
+    let s = exe.to_string_lossy();
+    if let Some(i) = s.find("/drive_c/") {
+        return Some(PathBuf::from(&s[..i]));
+    }
+    std::env::var_os("WINEPREFIX").map(PathBuf::from)
+}
+
+/// How to make PSpice available on this operating system (Diagnostics fix text, status bar tip, manual).
+pub fn enable_steps() -> &'static str {
+    if cfg!(windows) {
+        "Install PSpice for TI (free from ti.com, needs a TI account sign-in) at its default folder C:\\Cadence\\PSpiceTI, or set BSPICE_PSPICE to pspice.exe, then run Simulate again."
+    } else if cfg!(target_os = "macos") {
+        "PSpice is not available on macOS: these parts always use their fitted behavioural models. For the vendor model itself, run the circuit in BetterSPICE on Windows with PSpice for TI."
+    } else {
+        "Linux: install Wine (sudo apt install wine), install PSpice for TI into its prefix (wine PSpice-For-TI_setup.exe, default folder C:\\Cadence\\PSpiceTI), or set BSPICE_PSPICE to that pspice.exe and BSPICE_WINE to wine; then restart BetterSPICE. Wine runs pspice.exe only, nothing else."
+    }
+}
+
+/// PSpice availability for the status bar and app_info: `{found, path, wine, via, steps}`.
+pub fn status() -> serde_json::Value {
+    let exe = find_pspice();
+    let wine = find_wine();
+    serde_json::json!({
+        "found": exe.is_some(),
+        "path": exe.as_ref().map(|p| p.display().to_string()),
+        "wine": wine.as_ref().map(|p| p.display().to_string()),
+        "via": if cfg!(windows) { "native" } else { "wine" },
+        "steps": enable_steps(),
+    })
+}
+
 /// `pspice.exe`: `BSPICE_PSPICE` (the exe or its folder), the App Paths registry key, then the standard install folders.
+/// On Linux / macOS only when Wine is there too (the exe inside a Wine prefix).
 pub fn find_pspice() -> Option<PathBuf> {
+    if !cfg!(windows) && find_wine().is_none() {
+        return None;
+    }
     if let Some(v) = std::env::var_os("BSPICE_PSPICE") {
         let p = PathBuf::from(v);
         if p.as_os_str().is_empty() || p.as_os_str() == "0" || p.as_os_str().eq_ignore_ascii_case("off") {
@@ -49,8 +110,24 @@ pub fn find_pspice() -> Option<PathBuf> {
             if let Some(p) = registry_app_path() {
                 cands.push(p);
             }
-            cands.push(PathBuf::from(r"C:\Cadence\PSpiceTI\tools\bin\pspice.exe"));
-            for root in [r"C:\Cadence", r"C:\Program Files\Cadence", r"C:\OrCAD"] {
+            #[cfg(windows)]
+            let roots: Vec<PathBuf> = {
+                cands.push(PathBuf::from(r"C:\Cadence\PSpiceTI\tools\bin\pspice.exe"));
+                [r"C:\Cadence", r"C:\Program Files\Cadence", r"C:\OrCAD"].iter().map(PathBuf::from).collect()
+            };
+            // Wine: the same folders inside the prefix ($WINEPREFIX, else ~/.wine)
+            #[cfg(not(windows))]
+            let roots: Vec<PathBuf> = {
+                let prefix = std::env::var_os("WINEPREFIX").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".wine")));
+                match prefix.map(|p| p.join("drive_c")) {
+                    Some(c) => {
+                        cands.push(c.join("Cadence").join("PSpiceTI").join("tools").join("bin").join("pspice.exe"));
+                        vec![c.join("Cadence"), c.join("Program Files").join("Cadence"), c.join("OrCAD")]
+                    }
+                    None => vec![],
+                }
+            };
+            for root in roots {
                 if let Ok(rd) = std::fs::read_dir(root) {
                     let mut v: Vec<PathBuf> = rd.filter_map(|e| e.ok()).map(|e| e.path().join("tools").join("bin").join("pspice.exe")).collect();
                     v.sort();
@@ -95,7 +172,15 @@ pub fn trace_limit() -> usize {
 
 /// "PSpice is not installed" text for Diags and validation reasons.
 pub fn missing_text() -> String {
-    "PSpice was not found (set BSPICE_PSPICE to pspice.exe, or install PSpice for TI at C:\\Cadence\\PSpiceTI)".to_string()
+    if cfg!(windows) {
+        "PSpice was not found (set BSPICE_PSPICE to pspice.exe, or install PSpice for TI at C:\\Cadence\\PSpiceTI)".to_string()
+    } else if cfg!(target_os = "macos") {
+        "PSpice is not available on macOS".to_string()
+    } else if find_wine().is_none() {
+        "PSpice was not found: on Linux it runs under Wine, and Wine is not installed (install wine, then PSpice for TI into its prefix, or set BSPICE_WINE / BSPICE_PSPICE)".to_string()
+    } else {
+        "PSpice was not found in the Wine prefix (install PSpice for TI with wine at C:\\Cadence\\PSpiceTI, or set BSPICE_PSPICE to its pspice.exe)".to_string()
+    }
 }
 
 // ---------------------------------------------------------------- progress / cancel (the app's simulate_progress / simulate_cancel)
@@ -686,8 +771,13 @@ pub fn bench_circ_libs(b: &Bench, libs: &[PathBuf], prefix: char, model: &str) -
 }
 
 /// A path PSpice can open: without the `\?\` verbatim prefix of canonicalised Windows paths.
+/// Under Wine (Linux / macOS) an absolute path is written on Wine's `Z:` drive (the whole file system):
+/// `/home/u/x.lib` -> `Z:\home\u\x.lib`.
 pub(crate) fn plain(p: &Path) -> String {
     let s = p.display().to_string();
+    if !cfg!(windows) && s.starts_with('/') {
+        return format!("Z:{}", s.replace('/', "\\"));
+    }
     s.strip_prefix(r"\\?\").or_else(|| s.strip_prefix("//?/")).unwrap_or(&s).to_string()
 }
 
@@ -794,6 +884,25 @@ pub fn needs_pspice(c: &Circuit, base_dir: &Path) -> bool {
 }
 
 // ---------------------------------------------------------------- PSpice deck of a circuit
+
+/// Code of the Diag [`simulate_pspice`] returns when PSpice is not available: the app then runs the circuit with the
+/// parts' fitted behavioural models (approximate) and shows this Diag as a warning.
+pub const E_PSPICE_MISSING: &str = "E_PSPICE_MISSING";
+
+/// "These parts need PSpice, which is not here": the reason, the fallback and the steps for this OS.
+pub fn missing_diag(parts: &[String]) -> Diag {
+    let who = if parts.is_empty() { "Some parts".to_string() } else { parts.join(", ") };
+    let verb = if parts.len() == 1 { "uses a vendor model" } else { "use vendor models" };
+    Diag::error(
+        E_PSPICE_MISSING,
+        format!(
+            "{who} {verb} encrypted by Cadence: only PSpice can run them (BetterSPICE never decrypts them), and {}. Simulate uses their fitted behavioural models instead (approximate).",
+            missing_text()
+        ),
+        enable_steps(),
+    )
+    .with_parts(parts.iter().cloned())
+}
 
 fn err(msg: String, fix: &str, parts: Vec<String>) -> Diag {
     Diag::error(bs_engine::codes::E_MODEL, msg, fix).with_parts(parts)
@@ -1023,11 +1132,7 @@ fn parts_in(msg: &str, c: &Circuit) -> Vec<String> {
 pub fn simulate_pspice(c: &Circuit, analysis: &str, params: &serde_json::Value, base_dir: &Path) -> Result<serde_json::Value, Vec<Diag>> {
     if find_pspice().is_none() {
         let enc = encrypted_parts(c, base_dir);
-        return Err(vec![err(
-            format!("{} use Cadence-encrypted vendor models, which only PSpice can run, and {}.", enc.join(", "), missing_text()),
-            "Install PSpice for TI (free from ti.com) or set BSPICE_PSPICE to pspice.exe; or pick an unencrypted / replacement model of the part.",
-            enc,
-        )]);
+        return Err(vec![missing_diag(&enc)]);
     }
     let num = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(crate::text::spice_num)));
     let text = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_str()).map(|s| s.to_string());

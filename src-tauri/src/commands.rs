@@ -293,6 +293,9 @@ pub fn find_manual() -> Option<std::path::PathBuf> {
     let rel = std::path::Path::new("docs").join("manual").join("BetterSPICE-User-Manual.pdf");
     let mut starts = vec![];
     if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
+        // Linux packages: resources in <exe dir>/../lib/BetterSPICE (deb, AppImage)
+        #[cfg(all(unix, not(target_os = "macos")))]
+        starts.push(d.join("..").join("lib").join("BetterSPICE"));
         starts.push(d);
     }
     if let Ok(c) = std::env::current_dir() {

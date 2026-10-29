@@ -19,6 +19,9 @@ engine = []
 # bs_engine::export::to_spice (bspice export-spice). Needs the engine exporter on main.
 spice-export = ["engine"]
 
+[build-dependencies]
+static_vcruntime = "3.0"
+
 [dependencies]
 bs-engine = { path = "../bs-engine" }
 bs-parts = { path = "../bs-parts" }

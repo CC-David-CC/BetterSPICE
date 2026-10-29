@@ -80,9 +80,19 @@ fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog
         }
         let Some(path) = tried.iter().find(|q| q.is_file()).cloned() else {
             let list: Vec<String> = tried.iter().take(6).map(|q| q.display().to_string()).collect();
+            // a model placed from the library (libSource) on a computer without the Model library package
+            let no_library = p.p.get("libSource").is_some() && cat.as_ref().is_some_and(|c| c.is_none());
             return Err(err(
-                format!("{}: model file {lib} (p.lib) was not found. Looked in: {}.", p.id, list.join("; ")),
-                "Pick the model again from the library (Assign model), or set p.lib to the full path of the .lib file.",
+                if no_library {
+                    format!("{}: model file {lib} (p.lib) comes from the BetterSPICE Model library, which is not installed on this computer. Looked in: {}.", p.id, list.join("; "))
+                } else {
+                    format!("{}: model file {lib} (p.lib) was not found. Looked in: {}.", p.id, list.join("; "))
+                },
+                if no_library {
+                    "Install the BetterSPICE Model library (BetterSPICE-Model-Library setup on Windows, install-model-library.sh on Linux) and restart BetterSPICE; or set p.lib to the full path of the .lib file."
+                } else {
+                    "Pick the model again from the library (Assign model), or set p.lib to the full path of the .lib file."
+                },
                 &p.id,
             ));
         };
@@ -96,7 +106,7 @@ fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog
     let Some(c) = c.as_ref() else {
         return Err(err(
             format!("{}: the vendor model library is not installed with this copy of BetterSPICE: modelId {id} needs the model catalog (ui/public/catalog) and the vendor model files, and neither was found.", p.id),
-            "Run BetterSPICE from a source checkout with the model library (or set BETTERSPICE_CATALOG), or point p.lib at the model file (Assign model, or download the .lib from the maker).",
+            "Install the BetterSPICE Model library (BetterSPICE-Model-Library setup on Windows, install-model-library.sh on Linux), or point p.lib at the model file (Assign model, or download the .lib from the maker).",
             &p.id,
         ));
     };
@@ -109,7 +119,7 @@ fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog
                     if !path.is_file() {
                         return Err(err(
                             format!("{}: the vendor model file for {} is not installed on this computer (expected at {}).", p.id, e.mpn, path.display()),
-                            "Vendor model files are not part of the installer: download the model from the maker and set p.lib to it (Assign model), or run from a source checkout that has the model library.",
+                            "Vendor model files come with the separate BetterSPICE Model library package: install it (or reinstall it if this file is missing), or download the model from the maker and set p.lib to it (Assign model).",
                             &p.id,
                         ));
                     }
