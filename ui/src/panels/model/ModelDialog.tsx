@@ -82,7 +82,7 @@ export function modelParams(part: Pick<Part, 'type' | 'variant' | 'p'>, m: Model
   // TL431 from the catalog got the TL431.bspart's {function: pin number} map, which Simulate cannot use)
   const j = m.dialect === 'BSPART' ? partDocs.get(m.mpn) : undefined;
   const kind = kindOf(part);
-  if (j && kind) Object.assign(params, fitLocal(kind, { ...Object.fromEntries(QUICK[kind].map(f => [f.key, f.def])), ...fieldsFromBspart(j, kind) }));
+  if (j && kind) Object.assign(params, fitLocal(kind, { ...Object.fromEntries(QUICK[kind].map(f => [f.key, f.def])), ...fieldsFromBspart(j, kind) }, part.type));
   if (j && Array.isArray(j.package?.pins)) {
     const map: Record<string, string> = {};
     for (const p of j.package.pins) if (p.function && p.function !== 'nc' && !(p.function in map)) map[p.function] = String(p.number);

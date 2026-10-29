@@ -4,7 +4,7 @@
 import { wasmAvailable, loadWasmModule } from '@/engine/wasm';
 import type { BscPart } from '@/engine/types';
 
-export type QuickKind = 'diode' | 'zener' | 'led' | 'bjt' | 'mosfet' | 'opamp' | 'relay' | 'inductor' | 'capacitor' | 'switch' | 'resistor';
+export type QuickKind = 'diode' | 'zener' | 'led' | 'bjt' | 'mosfet' | 'opamp' | 'comparator' | 'relay' | 'inductor' | 'capacitor' | 'switch' | 'resistor';
 export interface QField { key: string; label: string; unit: string; def: number; help: string }
 
 /** Field keys follow parts/templates/*.json so .bspart values map 1:1; "_at" keys are test conditions. */
@@ -49,6 +49,11 @@ export const QUICK: Record<QuickKind, QField[]> = {
     { key: 'vout_swing_headroom', label: 'Output headroom to rails', unit: 'V', def: 1.5, help: 'Supply minus maximum output swing; 0 for rail-to-rail.' },
     { key: 'iq', label: 'Supply current', unit: 'A', def: 0.5e-3, help: '"Supply Current" per amplifier.' },
   ],
+  comparator: [
+    { key: 'tpd', label: 'Propagation delay', unit: 's', def: 1e-7, help: '"Propagation Delay" (typ), e.g. 1.3 µs for an LM393.' },
+    { key: 'hyst', label: 'Hysteresis', unit: 'V', def: 0, help: 'Built-in input hysteresis; 0 if not given.' },
+    { key: 'opendrain', label: 'Open-collector output', unit: '', def: 0, help: '1 for an open-collector / open-drain output (needs a pull-up), 0 for push-pull.' },
+  ],
   relay: [
     { key: 'v_coil', label: 'Coil voltage', unit: 'V', def: 5, help: 'Nominal coil voltage.' },
     { key: 'r_coil', label: 'Coil resistance', unit: 'Ω', def: 125, help: '"Coil Resistance".' },
@@ -88,7 +93,8 @@ export function kindOf(p: Pick<BscPart, 'type' | 'variant' | 'p'>): QuickKind | 
     case 'led': return 'led';
     case 'npn': case 'pnp': return 'bjt';
     case 'nmos': case 'pmos': return 'mosfet';
-    case 'opamp': case 'comparator': return 'opamp';
+    case 'opamp': return 'opamp';
+    case 'comparator': return 'comparator';
     case 'vswitch': return p.variant === 'relay' ? 'relay' : 'switch';
     case 'relay': return 'relay';
     case 'ind': return 'inductor';
@@ -102,8 +108,9 @@ export function kindOf(p: Pick<BscPart, 'type' | 'variant' | 'p'>): QuickKind | 
 const VT = 0.025852;
 const pos = (v: number | undefined, d: number) => (v !== undefined && isFinite(v) && v > 0 ? v : d);
 
-/** Local fit (BSPART.md §10 rules). */
-export function fitLocal(kind: QuickKind, f: Record<string, number>): Record<string, number> {
+/** Local fit (BSPART.md §10 rules); `type` is the part's type (a P-channel threshold is negative, a relay part reads
+ *  its coil and contacts under its own keys). */
+export function fitLocal(kind: QuickKind, f: Record<string, number>, type?: string): Record<string, number> {
   switch (kind) {
     case 'diode': {
       const n = 1.8, vf = pos(f.vf, 1), iF = pos(f.vf_if, 1);
@@ -116,11 +123,16 @@ export function fitLocal(kind: QuickKind, f: Record<string, number>): Record<str
       return { bf, is: ic / Math.exp(vbe / VT), tf: 1 / (2 * Math.PI * pos(f.ft, 300e6)), ...(f.vce_sat ? { rc: Math.max(0, (f.vce_sat - 0.05) / ic) } : {}) };
     }
     case 'mosfet': {
-      const vto = pos(f.vgs_th, 2), vgs = pos(f.rds_vgs, 10), r = pos(f.rds_on, 0.02);
-      return { vto, kp: 1 / (r * Math.max(0.2, vgs - vto)), cgs: f.ciss ?? 0, bodyDiode: 1, ...(f.vsd ? { vsd: f.vsd } : {}) };
+      // as bs-parts quick_model: level-1 triode 1/Rds = kp (Vgs - Vth); C_rss about 0.1 C_iss; a body diode on parts rated 1 A or more
+      const vth = Math.abs(pos(Math.abs(f.vgs_th), 2)), vgs = Math.abs(pos(Math.abs(f.rds_vgs), 10)), r = pos(f.rds_on, 0.02), ci = f.ciss ?? 0;
+      return { vto: type === 'pmos' ? -vth : vth, kp: 1 / (r * Math.max(0.2, vgs - vth)), lambda: 0.01, cgs: 0.9 * ci, cgd: 0.1 * ci, ...(pos(f.id_max, 0) >= 1 ? { bodyDiode: 1 } : {}) };
     }
     case 'opamp': return { gbw: pos(f.gbw, 1e6), slew: pos(f.slew, 5e5), vos: f.vos ?? 0, rail: f.vout_swing_headroom ?? 0, iq: f.iq ?? 1e-3 };
-    case 'relay': return { von: pos(f.v_pickup, 3.75), voff: f.v_dropout ?? 0.5, rcoil: pos(f.r_coil, 125), ron: pos(f.contact_resistance, 0.1), roff: 1e9 };
+    case 'comparator': return { tpd: pos(f.tpd, 1e-7), hyst: Math.max(0, f.hyst ?? 0), opendrain: f.opendrain ? 1 : 0 };
+    // a relay part (ext/relay.rs) reads vcoil / rcoil / vpick / vdrop; a voltage-controlled switch von / voff
+    case 'relay': return type === 'vswitch'
+      ? { von: pos(f.v_pickup, 3.75), voff: f.v_dropout ?? 0.5, ron: pos(f.contact_resistance, 0.1), roff: 1e9 }
+      : { vcoil: pos(f.v_coil, 5), rcoil: pos(f.r_coil, 125), vpick: pos(f.v_pickup, 3.75), vdrop: f.v_dropout ?? 0.5, ron: pos(f.contact_resistance, 0.1) };
     case 'inductor': return { l: pos(f.inductance, 1e-5), dcr: f.dcr ?? 0, isat: f.isat ?? 0 };
     case 'capacitor': return { c: pos(f.capacitance, 1e-5), esr: f.esr ?? 0, esl: f.esl ?? 0 };
     case 'switch': return { ron: pos(f.ron, 0.01), roff: pos(f.roff, 1e9) };
@@ -143,6 +155,8 @@ export function wasmKind(kind: QuickKind, p?: Pick<BscPart, 'type' | 'variant'>)
 /** WASM bs-parts quickModel when the package exports it (same fit as the CLI and the AI tools), else the local fit. */
 export async function quickModel(kind: QuickKind, f: Record<string, number>, part?: Pick<BscPart, 'type' | 'variant'>):
   Promise<{ params: Record<string, number>; source: 'wasm' | 'local'; notes?: string[]; error?: string }> {
+  // bs-parts fits a relay as a voltage-controlled switch (von / voff): a relay part needs its own keys
+  if (kind === 'relay' && part?.type === 'relay') return { params: fitLocal(kind, f, part.type), source: 'local' };
   if (wasmAvailable()) {
     try {
       const m = await loadWasmModule();
@@ -153,14 +167,19 @@ export async function quickModel(kind: QuickKind, f: Record<string, number>, par
         const r = fn(wasmKind(kind, part), JSON.stringify(fields));
         const q = typeof r === 'string' ? JSON.parse(r) : r;
         const params = (q?.p ?? q?.params ?? q) as Record<string, number>;
-        if (params && typeof params === 'object') return { params, source: 'wasm', notes: Array.isArray(q?.notes) ? q.notes.map(String) : undefined };
+        if (params && typeof params === 'object') {
+          let notes: string[] | undefined = Array.isArray(q?.notes) ? q.notes.map(String) : undefined;
+          // an engine package built before bs-parts set TF from fT: the BJT does have a transit time
+          if (kind === 'bjt' && params.tf === undefined && f.ft > 0) { params.tf = 1 / (2 * Math.PI * f.ft); notes = notes?.filter(n => !/^fT recorded/.test(n)); }
+          return { params, source: 'wasm', notes };
+        }
       }
     } catch (e) {
       const err = e as { name?: string; message?: string };
-      if (err?.name === 'QuickModelError') return { params: fitLocal(kind, f), source: 'local', error: err.message };
+      if (err?.name === 'QuickModelError') return { params: fitLocal(kind, f, part?.type), source: 'local', error: err.message };
     }
   }
-  return { params: fitLocal(kind, f), source: 'local' };
+  return { params: fitLocal(kind, f, part?.type), source: 'local' };
 }
 
 /** Quick keys that are test conditions of another quantity: key -> [quantity, condition]. */
@@ -192,7 +211,7 @@ export function bspartElectrical(kind: QuickKind, f: Record<string, number>): Re
 }
 
 export const BSPART_KIND: Record<QuickKind, string> = {
-  diode: 'diode.rectifier', zener: 'diode.zener', led: 'diode.led', bjt: 'transistor.npn', mosfet: 'transistor.nmos', opamp: 'analog.opamp',
+  diode: 'diode.rectifier', zener: 'diode.zener', led: 'diode.led', bjt: 'transistor.npn', mosfet: 'transistor.nmos', opamp: 'analog.opamp', comparator: 'analog.comparator',
   relay: 'electromech.relay', inductor: 'passive.inductor', capacitor: 'passive.capacitor', switch: 'electromech.switch', resistor: 'passive.resistor',
 };
 /** .bspart kind for a part: PNP / P-MOSFET / Schottky keep their own (a pnp saved as transistor.npn fails validation). */

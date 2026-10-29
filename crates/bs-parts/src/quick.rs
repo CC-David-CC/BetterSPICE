@@ -226,7 +226,8 @@ pub fn quick_model(kind: &str, fields: &Map<String, Value>) -> Result<QuickModel
             put(&mut p, "is", vbe_ic / ((vbe / nvt).exp() * early));
             if let Some(c) = num(f, "cob") { put(&mut p, "cjc", c); }
             if let Some(c) = num(f, "cib") { put(&mut p, "cje", c); }
-            if num(f, "ft").is_some() { notes.push("fT recorded; the live BJT model has no transit-time parameter yet, so it is not used.".into()); }
+            // transit time from the transition frequency (Gummel-Poon TF; fT ≈ 1 / (2π TF) at currents well above the junction-capacitance knee)
+            if let Some(ft) = num(f, "ft").filter(|v| *v > 0.0) { put(&mut p, "tf", 1.0 / (2.0 * std::f64::consts::PI * ft)); }
             put(&mut p, "br", 1.0);
         }
         "nmos" | "pmos" => {
@@ -471,6 +472,9 @@ mod tests {
         let ic = g(&q, "is") * (0.7f64 / VT).exp() * early;
         assert!(close(ic, 0.01, 0.01), "ic {ic}");
         assert!(close(g(&q, "bf") * early, 200.0, 0.01));
+        assert!(q.p.get("tf").is_none());
+        let f = quick_model("npn", &m(json!({"hfe": 200, "ft": 300e6}))).unwrap();
+        assert!(close(g(&f, "tf"), 1.0 / (2.0 * std::f64::consts::PI * 300e6), 1e-9));
     }
 
     #[test]
