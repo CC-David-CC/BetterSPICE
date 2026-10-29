@@ -99,8 +99,8 @@ const T: Record<string, Row[]> = {
     ['v_strike', 'Strike voltage (neon)', 'V', 90], ['v_maint', 'Maintaining voltage (neon)', 'V', 60], ['i_rated', 'Rated current (neon)', 'A', 1e-3],
   ],
   dcmotor: [
-    ['t_load', 'Load torque', 'N·m', 0, 'M', { min: 0, max: 0.05 }], ['v_rated', 'Rated voltage', 'V', 12], ['rpm_noload', 'No-load speed (rpm)', '', 3000], ['i_stall', 'Stall current', 'A', 1],
-    ['i_noload', 'No-load current', 'A', 0.05], ['l', 'Winding inductance', 'H', 1e-3], ['tau_mech', 'Mechanical time constant', 's', 0.05], ['gear', 'Gear ratio', '', 1],
+    ['t_load', 'Load torque', 'N·m', 0, 'M', { min: 0, max: 0.05 }], ['v_rated', 'Rated voltage', 'V', 12], ['rpm_noload', 'No-load speed (rpm)', '', 3000, '', { note: 'Of the motor shaft, before any gear; the output turns this / Gear ratio (Live values: rpm is the output).' }], ['i_stall', 'Stall current', 'A', 1],
+    ['i_noload', 'No-load current', 'A', 0.05], ['l', 'Winding inductance', 'H', 1e-3], ['tau_mech', 'Mechanical time constant', 's', 0.05], ['gear', 'Gear ratio', '', 1, '', { note: 'Output speed = motor speed / gear ratio; the load torque is at the output shaft.' }],
     ['i_max', 'Current rating', 'A', 2], ['ripple', 'Commutation ripple', '', 0, '', { min: 0, max: 0.3 }], ['segments', 'Commutator segments', '', 3, '', { min: 1, max: 64 }],
   ],
   solenoid: [

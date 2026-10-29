@@ -479,13 +479,13 @@ Pins: +, − (two-pin, vertical, stretchable). Variants: `brushed` (default), `f
 | param | default | unit | tier | meaning |
 |---|---|---|---|---|
 | `v_rated` | 12 | V | B | rated voltage |
-| `rpm_noload` | 3000 | rpm | B | no-load speed at v_rated |
+| `rpm_noload` | 3000 | rpm | B | no-load speed at v_rated, of the motor shaft (before the gear; the `rpm` readout is the output shaft) |
 | `i_stall` | 1.0 | A | B | stall current at v_rated |
 | `i_noload` | 0.05 | A | Q | no-load current at v_rated |
 | `l` | 1e-3 | H | Q | armature inductance |
 | `tau_mech` | 0.05 | s | Q | mechanical time constant (start-up to 63 %) |
 | `t_load` | 0 | N·m | B | load torque (live slider; fan: load ∝ ω², see below) |
-| `gear` | 1 | – | B (gear) | gear ratio (output speed = motor speed / gear) |
+| `gear` | 1 | – | B (gear) | gear ratio (output speed = motor speed / gear; `t_load` acts on the output shaft). The `gear` variant's library preset is a TT gear motor: v_rated 6 V, rpm_noload 10 000 (motor), gear 48 (≈ 208 rpm out), i_stall 1.5 A, i_noload 0.15 A |
 | `ripple` | 0 | – | A | commutation current ripple depth (0…0.3) |
 | `segments` | 3 | – | A | commutator segments (ripple at segments·2·rpm/60 Hz) |
 | `i_max` | 2 · i_stall | A | A | W_RATING (stalled too long: > 2 s at > 0.8 · i_stall) |

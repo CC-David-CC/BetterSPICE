@@ -557,7 +557,8 @@ const VARIANT_PARAMS: Record<string, Record<string, Record<string, any>>> = {
   hall: { latch: { brp: -10 } },
   digipot: { spi: { steps: 129 }, i2c: { steps: 128 } },
   // a coin vibration motor (3 V, 12 000 rpm) and a 12 V case fan, not the 12 V / 3000 rpm / 1 A brushed default
-  dcmotor: { vibration: { v_rated: 3, rpm_noload: 12000, i_stall: 0.12 }, fan: { i_stall: 0.3 } },
+  // gear: a yellow TT gear motor (6 V, 1:48): rpm_noload is the motor shaft, so the output turns 10 000 / 48 ≈ 208 rpm
+  dcmotor: { vibration: { v_rated: 3, rpm_noload: 12000, i_stall: 0.12 }, fan: { i_stall: 0.3 }, gear: { v_rated: 6, rpm_noload: 10000, gear: 48, i_stall: 1.5, i_noload: 0.15 } },
   psu_module: { acdc: { vin_min: 85, vin_max: 265 } },
   // radiation resistance of a quarter-wave monopole and a half-wave dipole
   antenna: { mono: { r_rad: 36.5 }, dipole: { r_rad: 73 } },
