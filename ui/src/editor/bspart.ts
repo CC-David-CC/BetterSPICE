@@ -97,7 +97,9 @@ export function liveMapping(bs: any): { type?: string; variant?: string; p: Reco
     case 'diode.zener': {
       const q = e.vf, vf = (q && typeof q === 'object' ? q.typ ?? q.max : undefined) ?? 0.8, i = cond(q, 'if') ?? 0.01;
       p.n = 1.5; put('is', i / (Math.exp(vf / (1.5 * Vt)) - 1));
-      put('bv', v('vz')); p.ibv = cond(e.vz, 'iz') ?? 0.005; put('rs', v('zzt'));
+      // V_Z is quoted at I_ZT across the whole part: the junction breaks down at V_Z − I_ZT·Z_ZT, the rest drops in rs
+      const vz = v('vz'), iz = cond(e.vz, 'iz') ?? 0.005, zz = v('zzt');
+      put('bv', vz !== undefined ? vz - iz * (zz ?? 0) : undefined); p.ibv = iz; put('rs', zz);
       break;
     }
     case 'diode.tvs': {
@@ -174,6 +176,8 @@ export function liveMapping(bs: any): { type?: string; variant?: string; p: Reco
       for (const k of ['vref', 'fsw', 'dmax', 'dmin', 'ea_gm', 'ea_gbw', 'cs_limit', 'cs_gain', 'slope', 'ss_time', 'uvlo_on', 'uvlo_off', 'deadtime', 'ton', 'blanking']) put(k, v(k));
       const g = v('ea_gain'); if (g !== undefined) put('ea_gain', Math.pow(10, g / 20));
       put('gate_drive', v('gate_source'));
+      // the engine checks uvlo_off < uvlo_on with uvlo_off defaulting to 4 V: an EN-pin threshold (1.2 V) alone failed
+      if (p.uvlo_on !== undefined && p.uvlo_off === undefined) p.uvlo_off = Math.max(p.uvlo_on - 0.5, 0);
       break;
     }
     case 'driver.gate': variant = id.variant || 'low'; for (const k of ['src_a', 'snk_a', 'tpd', 'vdd_uvlo', 'deadtime']) put(k, v(k)); break;

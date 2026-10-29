@@ -750,8 +750,10 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             let iff = part.get("vf").and_then(|q| q.cond("if")).unwrap_or(0.01);
             set(&mut p, "is", Some(iff / ((vf / (nid * VT)).exp() - 1.0)));
             let vzq = part.get("vz").expect("required");
-            set(&mut p, "bv", Some(need("vz", "needed for the breakdown voltage")?));
-            set(&mut p, "ibv", Some(vzq.cond("iz").unwrap_or(0.005)));
+            // V_Z is quoted at I_ZT across the whole part: the junction breaks down at V_Z - I_ZT * Z_ZT
+            let iz = vzq.cond("iz").unwrap_or(0.005);
+            set(&mut p, "bv", Some(need("vz", "needed for the breakdown voltage")? - iz * n("zzt").unwrap_or(0.0)));
+            set(&mut p, "ibv", Some(iz));
             set(&mut p, "rs", n("zzt"));
         }
         "diode.tvs" => {
@@ -940,6 +942,10 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             set(&mut p, "gate_drive", n("gate_source"));
             set(&mut p, "ton", n("ton"));
             set(&mut p, "blanking", n("blanking"));
+            // the engine checks uvlo_off < uvlo_on with uvlo_off defaulting to 4 V; an EN-pin threshold alone would fail
+            if let (Some(on), None) = (n("uvlo_on"), n("uvlo_off")) {
+                set(&mut p, "uvlo_off", Some((on - 0.5).max(0.0)));
+            }
         }
         "driver.gate" => {
             device = "gatedrv".into();
