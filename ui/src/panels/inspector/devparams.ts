@@ -200,6 +200,7 @@ export function engineDefault(part: Part, d: ParamDef): number | string {
     if (k === 'mjsw') return level(part) === 1 ? 0.5 : 0.33;
   }
   if ((t === 'njf' || t === 'pjf') && k === 'vto') return t === 'pjf' ? 2 : -2;
+  if (t === 'pot' && k === 'r_end') return Number((0.005 * num(part, 'r', 1e4)).toPrecision(4));
   if (t === 'reg' && k === 'mult') return part.p?.kind === 'doubler' ? 2 : -1;
   if (t === 'fuse' && part.variant) {
     const ir = num(part, 'irated', 1);

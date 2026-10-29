@@ -10,7 +10,7 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | `cap` | a, b | `c` (1e-6), `ic` (none), `esr` (0) | |
 | `ind` | a, b | `l` (1e-3), `ic` (none), `dcr` (0) | |
 | `wireseg` | a, b | `len` (1 m), size: `mm2` (0.5) or `awg` or `d` (m), `material` cu / al, `temp` (20 °C) | plain wire: R = ρ(T)·len/A, L = 2e-7·len·(ln(2 len/r) − 0.75); simulates and exports as L + series R |
-| `pot` | a, b, wiper | `r` (10000), `pos` (0.5) | variant: none |
+| `pot` | a, b, wiper | `r` (10000), `pos` (0.5), `r_end` (0.005·r, at each end) | variant sets the taper: `log` (audio), `rlog` (reverse log), else linear (`lin`, `trimmer`, `slide`, `rheostat`) |
 | `xfmr` | p1, p2, s1, s2 | `lp` (1e-3), `ratio` (1), `k` (0.999) | coupled inductors |
 | `switch` | a, b | `closed` (1), `ron` (0.01), `roff` (1e9) | clicking toggles |
 | `vswitch` | a, b, c+, c− | `von` (1), `voff` (0), `ron` (0.01), `roff` (1e9) | smooth transition between voff and von |

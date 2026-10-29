@@ -34,7 +34,7 @@ export const PARAMS: Record<string, ParamDef[]> = {
   // ic: the value at t = 0 (set on any capacitor or inductor, the circuit starts from these instead of the operating point)
   cap: [P('c', 'Capacitance', 'F', 1e-6, { main: true, min: 1e-12, max: 1 }), P('esr', 'ESR', 'Ω', 0), P('ic', 'Initial voltage', 'V', 0)],
   ind: [P('l', 'Inductance', 'H', 1e-3, { main: true, min: 1e-9, max: 10 }), P('dcr', 'Winding resistance', 'Ω', 0), P('ic', 'Initial current', 'A', 0)],
-  pot: [P('r', 'Total resistance', 'Ω', 10000, { min: 10, max: 1e7 }), P('pos', 'Wiper position', '', 0.5, { main: true, min: 0, max: 1 })],
+  pot: [P('r', 'Total resistance', 'Ω', 10000, { min: 10, max: 1e7 }), P('pos', 'Wiper position', '', 0.5, { main: true, min: 0, max: 1 }), P('r_end', 'End resistance', 'Ω', 50, { note: 'Left at each end of the track (default 0.5 % of the total).' })],
   xfmr: [P('lp', 'Primary inductance', 'H', 1e-3), P('ratio', 'Turns ratio', '', 1, { main: true, min: 0.01, max: 100 }), P('k', 'Coupling', '', 0.999)],
   switch: [P('closed', 'Closed', '', 1, { options: ['0', '1'], note: 'Click the switch on the canvas to toggle it.' }), P('ron', 'On resistance', 'Ω', 0.01), P('roff', 'Off resistance', 'Ω', 1e9)],
   vswitch: [P('von', 'On above', 'V', 1), P('voff', 'Off below', 'V', 0), P('ron', 'On resistance', 'Ω', 0.01), P('roff', 'Off resistance', 'Ω', 1e9)],
