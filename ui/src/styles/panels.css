@@ -649,9 +649,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .insp-sec .insp-more { padding-bottom: 12px; }
 .insp-live-g { padding: 0 0 10px; gap: 3px 16px; }
 /* one field: label (drag sideways to scrub) | value; slider, notes and errors on full-width rows below */
-.insp-field { grid-template-columns: minmax(0, 1fr) minmax(112px, 46%); gap: 4px 10px; }
+.insp-field { grid-template-columns: minmax(0, 1fr) minmax(104px, 44%); gap: 4px 8px; }
 .insp-lc { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.insp-lc .insp-lab { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.insp-lc .insp-lab { min-width: 0; overflow-wrap: break-word; hyphens: auto; line-height: 1.25; }
 .insp-lab.scrub { cursor: ew-resize; user-select: none; touch-action: none; }
 .insp-lab.scrub:hover { color: var(--text); }
 .insp-field.main .insp-lab { color: var(--text); font-weight: 600; }

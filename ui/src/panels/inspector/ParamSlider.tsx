@@ -25,7 +25,8 @@ function around(v: number, unit: string, dmin?: number, dmax?: number): SliderRa
   if (unit === '%') return { min: 0, max: 1, log: false };
   if (unit === '°') return { min: -180, max: 180, log: false };
   if (!isFinite(v)) return { min: 0, max: 1, log: false };
-  if (SIGNED.has(unit) || v < 0) { const m = nice(Math.max(2 * Math.abs(v), 1e-12) || 1); return { min: -m, max: m, log: false }; }
+  // a signed value at zero (a pulse's low level) gets a range of practical size, not ±1 p
+  if (SIGNED.has(unit) || v < 0) { const m = v === 0 ? (unit === 'V' ? 10 : 1) : nice(2 * Math.abs(v)); return { min: -m, max: m, log: false }; }
   if (v > 0) return { min: r4(v / 10), max: r4(v * 10), log: true };
   return { min: 0, max: 1, log: false };
 }

@@ -120,6 +120,8 @@ export function FuncGenFields({ part }: { part: Part }) {
 }
 
 type Def = [key: string, label: string, unit: string, def: number, scale?: number];
+/** the field that gets a slider by default (otherwise the first) */
+const MAIN_KEY: Record<string, string> = { vpulse: 'v2', vsquare: 'vhi' };
 const SOURCE_DEFS: Record<string, Def[]> = {
   vdc: [['v', 'Voltage', 'V', 5]],
   idc: [['i', 'Current', 'A', 1e-3]],
@@ -169,7 +171,7 @@ export function SourceFields({ part }: { part: Part }) {
   return (
     <div class="fg">
       <WavePreview part={part} />
-      {part.type === 'vpwl' ? <PwlEditor part={part} /> : defs?.map(([k, label, unit, def, scale], i) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={i === 0} />)}
+      {part.type === 'vpwl' ? <PwlEditor part={part} /> : defs?.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={k === (MAIN_KEY[part.type] ?? defs[0][0])} />)}
     </div>
   );
 }
