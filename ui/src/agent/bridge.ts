@@ -220,7 +220,7 @@ function openRule(p: Json, author: string) {
   return (d: any, path: string | null) => (tab ? C.openTab(d, path, author) !== null : C.openDoc(d, path, author));
 }
 let annId = 0;
-const PANELS_SIDE = ['inspector', 'diagnostics', 'activity', 'console', 'logic'];
+const PANELS_SIDE = ['inspector', 'library', 'diagnostics', 'activity', 'console', 'logic'];
 const PANELS_SCOPE = ['scope', 'bode', 'fft'];
 /** Panels by the shell command that shows them (dock tab, leaving the Analysis view): setting a tab signal alone showed
  *  nothing while the dock was on another tab or hidden. */
@@ -308,6 +308,10 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       U.showPane('side');
       if (U.viewMode.peek() === 'analysis') U.viewMode.value = 'schematic';
       requestAnimationFrame(() => document.querySelector('.insp-panel')?.scrollIntoView({ block: 'nearest' }));
+    } else if (name === 'library') {
+      // bspice mcp advertises it: the part library pane, shown even when hidden (Ctrl+B), beside the schematic
+      U.showPane('lib');
+      if (U.viewMode.peek() === 'analysis') U.viewMode.value = 'schematic';
     } else if (DIALOGS.includes(name)) U.openDialog(name as any);
     else throw new RpcError(E_PARAMS, `Unknown panel "${name}". Panels: ${[...PANELS_SIDE, ...PANELS_SCOPE, ...DIALOGS].join(', ')}.`);
     presence(author, `Opened ${name}`);
