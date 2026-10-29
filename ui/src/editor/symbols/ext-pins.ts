@@ -467,7 +467,7 @@ const BASE_B: typeof EXT_BASE = {
   ledmatrix: { name: 'LED matrix 8×8', prefix: 'DS', family: 'displays', params: { vf: 2, color: 'red' }, variants: V('row_anode row_cathode', { row_anode: 'Row anode', row_cathode: 'Row cathode' }) },
   ws2812: { name: 'Addressable LED', prefix: 'LED', family: 'opto', params: { i_led: 12e-3 }, variants: V('ws2812b sk6812_rgbw', { ws2812b: 'WS2812B', sk6812_rgbw: 'SK6812 RGBW' }) },
   phototr: { name: 'Phototransistor', prefix: 'Q', family: 'opto', params: { s_lux: 1e-6, lux: 100 }, variants: V('2pin 3pin', { '2pin': 'C, E', '3pin': 'C, E, B' }) },
-  irrx: { name: 'IR receiver module', prefix: 'U', family: 'opto', params: { f0: 38e3 } },
+  irrx: { name: 'IR receiver module', prefix: 'U', family: 'opto', params: { f0: 38e3, carrier: 0 } },
   display: { name: 'Display module', prefix: 'DS', family: 'displays', params: { idd: 1.5e-3 }, variants: V('hd44780 oled_i2c oled_spi tft_spi epaper', { hd44780: 'Character LCD (HD44780)', oled_i2c: 'OLED, I2C', oled_spi: 'OLED, SPI', tft_spi: 'TFT, SPI', epaper: 'E-paper' }) },
   hall: { name: 'Hall sensor', prefix: 'U', family: 'sensors', params: { b: 0, bop: 10, brp: 7 }, variants: V('switch latch omni linear', { switch: 'Unipolar switch', latch: 'Bipolar latch', omni: 'Omnipolar', linear: 'Linear (analog)' }) },
   asensor: { name: 'Analog sensor', prefix: 'U', family: 'sensors', params: { x: 25, sens: 0.01, offset: 0 }, variants: V('temp pressure humidity light accel generic', { temp: 'Temperature IC (LM35)', pressure: 'Pressure', humidity: 'Humidity', light: 'Ambient light', accel: 'Accelerometer axis', generic: 'Generic' }), suggestedKey: 'Z' },
@@ -485,7 +485,7 @@ const BASE_B: typeof EXT_BASE = {
   rs232: { name: 'RS-232 transceiver', prefix: 'U', family: 'interface', params: {}, variants: V('max232 max3232', { max232: 'MAX232', max3232: 'MAX3232' }) },
   isolator: { name: 'Digital isolator', prefix: 'U', family: 'interface', params: {}, variants: V('2ch 4ch i2c', { '2ch': '2 channel', '4ch': '4 channel', i2c: 'I2C isolator' }) },
   chip: { name: 'IC placeholder', prefix: 'U', family: 'interface', params: { idd: 1e-3 }, variants: V('generic eeprom spi_flash i2c_dev spi_dev usb_uart rtc', { generic: 'Generic (pinout)', eeprom: 'I2C EEPROM (24Cxx)', spi_flash: 'SPI flash (W25Qxx)', i2c_dev: 'I2C device', spi_dev: 'SPI device', usb_uart: 'USB-UART (CH340C)', rtc: 'RTC (DS3231)' }) },
-  mcu: { name: 'Microcontroller', prefix: 'U', family: 'mcu', params: { idd: 10e-3 }, variants: V('generic atmega328p_tqfp32 attiny85_dip8 stm32f103c8_lqfp48', { generic: 'Generic (pinout)', atmega328p_tqfp32: 'ATmega328P (TQFP-32)', attiny85_dip8: 'ATtiny85 (DIP-8)', stm32f103c8_lqfp48: 'STM32F103C8 (LQFP-48)' }) },
+  mcu: { name: 'Microcontroller', prefix: 'U', family: 'mcu', params: { idd: 10e-3, gpio: '' }, variants: V('generic atmega328p_tqfp32 attiny85_dip8 stm32f103c8_lqfp48', { generic: 'Generic (pinout)', atmega328p_tqfp32: 'ATmega328P (TQFP-32)', attiny85_dip8: 'ATtiny85 (DIP-8)', stm32f103c8_lqfp48: 'STM32F103C8 (LQFP-48)' }) },
   timer556: { name: '556 dual timer', prefix: 'U', family: 'timing', params: {} },
   digipot: { name: 'Digital potentiometer', prefix: 'U', family: 'mixed', params: { r: 10e3, steps: 100, code: 50 }, variants: V('updown spi i2c', { updown: 'Up/down (X9C)', spi: 'SPI (MCP41xx)', i2c: 'I2C' }) },
   conn: {
@@ -498,7 +498,7 @@ const BASE_B: typeof EXT_BASE = {
   antenna: { name: 'Antenna', prefix: 'AE', family: 'rf', params: { r_rad: 50, f0: 2.45e9 }, variants: V('mono dipole chip pcb', { mono: 'Monopole', dipole: 'Dipole', chip: 'Chip antenna', pcb: 'PCB antenna' }) },
   saw: { name: 'SAW filter', prefix: 'FL', family: 'rf', params: { f0: 433.92e6, bw: 1e6 } },
   balun: { name: 'Balun', prefix: 'T', family: 'rf', params: {}, variants: V('1:1 1:2 1:4') },
-  rfamp: { name: 'RF amplifier', prefix: 'U', family: 'rf', params: { gain_db: 15, f3db: 3e9 } },
+  rfamp: { name: 'RF amplifier', prefix: 'U', family: 'rf', params: { gain_db: 15, f3db: 3e9, p1db: 15 } },
   attenuator: { name: 'RF attenuator', prefix: 'AT', family: 'rf', params: { atten_db: 10 } },
   tline: {
     name: 'Transmission line', prefix: 'T', family: 'rf', params: {},

@@ -562,6 +562,9 @@ struct Roles {
 
 const NONE: usize = usize::MAX;
 
+/// A write the part ignores because it came faster than its datasheet timing (DEVICES_EXT 0.4).
+pub const W_TIMING: &str = "W_TIMING";
+
 pub struct Display {
     id: String,
     var: u8, // 0 lcd, 1 oled i2c, 2 oled spi, 3 tft, 4 epaper
@@ -862,7 +865,7 @@ impl Display {
                     l.lost = true;
                     self.diags.push(
                         Diag::warning(
-                            "W_TIMING",
+                            W_TIMING,
                             format!("{} (HD44780) got a {} while busy; the LCD ignores it (37 us per instruction, 1.52 ms for clear / home).", self.id, if rs { "data write" } else { "command" }),
                             format!("Wait for the busy flag or delay longer between writes to {}.", self.id),
                         )

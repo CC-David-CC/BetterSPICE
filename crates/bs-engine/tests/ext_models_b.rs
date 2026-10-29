@@ -182,7 +182,7 @@ fn pir_touch_ultrasonic_timing() {
 
 #[test]
 fn irrx_live_carrier_and_linked_led() {
-    // ir switch: OUT low n_min / f0 = 263 us after the carrier starts, released t_gap = 300 us after it stops
+    // carrier switch: OUT low n_min / f0 = 263 us after the carrier starts, released t_gap = 300 us after it stops
     let c = net(&[("V1", "vdc", &["v", "0"], r#"{"v":5}"#), ("U1", "irrx", &["o", "0", "v"], "{}")]);
     let op = analysis::op(&c).unwrap();
     assert!(!op.diags.iter().any(|d| d.code == "W_NO_MODEL"));
@@ -190,12 +190,12 @@ fn irrx_live_carrier_and_linked_led() {
     let mut l = Live::new(&c).unwrap();
     l.set_dt(2e-6);
     l.advance(1e-4, 1e9);
-    l.set_param("U1", "ir", 1.0).unwrap();
+    l.set_param("U1", "carrier", 1.0).unwrap();
     l.advance(0.2e-3, 1e9);
     assert!(node(&l, "o") > 4.9, "{}", node(&l, "o"));
     l.advance(0.1e-3, 1e9);
     assert!(node(&l, "o") < 0.1, "{}", node(&l, "o"));
-    l.set_param("U1", "ir", 0.0).unwrap();
+    l.set_param("U1", "carrier", 0.0).unwrap();
     l.advance(0.25e-3, 1e9);
     assert!(node(&l, "o") < 0.1);
     l.advance(0.1e-3, 1e9);
@@ -522,4 +522,56 @@ fn ili9341_and_epaper_over_spi() {
     assert_eq!(ro(&l, "U1", "refreshes"), 1.0);
     assert!(close(ro(&l, "U1", "black"), 80.0 / 32000.0, 1e-9), "{}", ro(&l, "U1", "black"));
     assert_eq!(ro(&l, "U1", "busy"), 1.0);
+}
+
+/// End to end: an MCU program (ctrl engine on mapped pins) runs the HD44780 4-bit init and writes "OK".
+#[test]
+fn mcu_program_drives_an_hd44780() {
+    let code = r#"
+fn init(s) {
+    s.k = 0; s.ph = 0; s.wait = 0;
+    // [rs, nibble, steps to wait after it] (10 us steps)
+    s.q = [[0,3,500],[0,3,20],[0,3,20],[0,2,20],
+           [0,2,0],[0,8,10],[0,0,0],[0,12,10],[0,0,0],[0,6,10],[0,0,0],[0,1,200],
+           [1,4,0],[1,15,10],[1,4,0],[1,11,10]];
+}
+fn step(s, t, ain) {
+    if s.wait > 0 { s.wait -= 1; return; }
+    if s.k >= s.q.len() { return; }
+    let w = s.q[s.k];
+    if s.ph == 0 {
+        dout(0, w[0] == 1);
+        for b in 0..4 { dout(2 + b, ((w[1] >> b) & 1) == 1); }
+        s.ph = 1;
+    } else if s.ph == 1 {
+        dout(1, true);
+        s.ph = 2;
+    } else {
+        dout(1, false);
+        s.ph = 0;
+        s.wait = w[2];
+        s.k += 1;
+    }
+}"#;
+    let p = serde_json::json!({
+        "vdd": 5, "fs": 1e5, "code": code,
+        "pinout": "VDD:l GND:l RS:r E:r D4:r D5:r D6:r D7:r",
+        "pinmap": {"RS": "out0", "E": "out1", "D4": "out2", "D5": "out3", "D6": "out4", "D7": "out5"},
+    })
+    .to_string();
+    let c = net_var(
+        &[
+            ("V1", "vdc", &["v", "0"], r#"{"v":5}"#),
+            ("U1", "mcu", &["v", "0", "rs", "e", "d4", "d5", "d6", "d7"], leak(p)),
+            ("U2", "display", &["0", "v", "0", "rs", "0", "e", "", "", "", "", "d4", "d5", "d6", "d7", "", ""], "{}"),
+        ],
+        &[("U1", "generic"), ("U2", "hd44780")],
+    );
+    let mut l = Live::new(&c).unwrap();
+    l.set_dt(2e-6);
+    let rep = l.advance(12e-3, 1e9);
+    assert!(rep.diags.is_empty(), "{:?}", rep.diags);
+    let text: String = (0..16).map(|k| ro(&l, "U2", &format!("c{k}")) as u8 as char).collect();
+    assert_eq!(ro(&l, "U2", "on"), 1.0, "{text:?} {:?} {:?}", rep.diags, l.take_logs());
+    assert_eq!(text, "OK              ");
 }

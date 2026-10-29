@@ -18,7 +18,23 @@ function codeGlyph(pen: Pen, x: number, y: number) {
 }
 
 /** Types that report a live duty per output (extra.<pin>_duty). */
-export const DUTY_TYPES = new Set(['ctrl', 'pwmgen']);
+export const DUTY_TYPES = new Set(['ctrl', 'pwmgen', 'mcu']);
+
+/** HD44780 glass: the 32 visible characters (live extra.c0..c31) in four lines of eight under the title. */
+function lcdGlass(pen: Pen, L: IcLayout, ex: Record<string, number> | undefined) {
+  const cw = 5.5, lh = 10, x0 = -4 * cw, y0 = L.title.y + 12;
+  pen.begin(); pen.rect(x0 - 2, y0 - 2, 8 * cw + 4, 4 * lh + 4);
+  const bl = ex?.backlight ?? 0;
+  if (bl > 0.05) pen.fill({ glow: 0.1 + 0.3 * Math.min(1, bl), color: 'green' });
+  pen.stroke('body', 1);
+  if (!ex || ex.on !== 1 || (ex.contrast ?? 1) < 0.2) return;
+  for (let k = 0; k < 32; k++) {
+    const c = ex['c' + k];
+    if (typeof c !== 'number' || c <= 32 || c > 126) continue;
+    const row = (k >> 4) * 2 + ((k & 15) >> 3), col = k & 7;
+    pen.text(String.fromCharCode(c), x0 + (col + 0.5) * cw, y0 + (row + 0.5) * lh, { size: 8, weight: 600, style: 'value' });
+  }
+}
 
 export const icSymbol: SymDef = {
   leads: s => {
@@ -44,6 +60,7 @@ export const icSymbol: SymDef = {
     });
     pen.text(L.spec.title, L.title.x, L.title.y, { size: L.title.size, weight: 700, style: 'value' });
     if (L.spec.glyph === 'code') codeGlyph(pen, x1 - 14, y0 + 10);
+    if (s.type === 'display' && (s.variant ?? 'hd44780') === 'hd44780') lcdGlass(pen, L, s.live?.extra);
     // live duty readout next to PWM outputs (ctrl / pwmgen engines report extra.out<k>_duty)
     const ex = s.live?.extra;
     if (ex) {

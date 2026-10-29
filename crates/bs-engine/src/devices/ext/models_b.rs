@@ -10,7 +10,7 @@
 //!   engine drives the mapped pins (`mcu.rs`) and this GPIO block the rest;
 //! - `display` (`models_b_display.rs`): HD44780 bus decoder, SSD1306,
 //!   ILI9341 and e-paper SPI / I2C controllers with their supply currents;
-//! - `irrx`: carrier detector (live `ir`, NEC `code` replay or a linked IR
+//! - `irrx`: carrier detector (live `carrier`, NEC `code` replay or a linked IR
 //!   LED whose carrier frequency must sit within 10 % of f0);
 //! - `rfamp`: S21 = gain_db in a 50 ohm system, z_in / z_out, P1dB from the
 //!   describing function of the tanh compression, supply gating.
@@ -66,7 +66,7 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
         "mcu" => vec![ge0("idd"), gt0("vdd"), gt0("fs"), gt0("rout"), gt0("tr"), gt0("vbor"), gt0("r_pull")],
         "display" => vec![ge0("idd"), gt0("vf_bl"), range("addr", 0.0, 127.0), gt0("t_refresh"), ge0("r_pull")],
-        "irrx" => vec![gt0("f0"), gt0("i_th"), gt0("n_min"), gt0("t_gap"), ge0("code"), range("ir", 0.0, 1.0)],
+        "irrx" => vec![gt0("f0"), gt0("i_th"), gt0("n_min"), gt0("t_gap"), ge0("code"), range("carrier", 0.0, 1.0)],
         "rfamp" => vec![any("gain_db"), gt0("f3db"), any("p1db"), ge0("nf_db"), ge0("icc"), gt0("z_in"), gt0("z_out"), gt0("vcc_min")],
         _ => return None,
     })
@@ -669,7 +669,7 @@ impl Emitter {
 /// carrier within 10 % of f0 starts and is released t_gap after it stops
 /// (output pulse = burst + 37 us at the defaults, inside the datasheet's
 /// burst - 5/f0 ... burst + 6/f0). Unmodulated light is ignored.
-/// Carrier sources: the live `ir` switch (an ideal f0 carrier), the NEC
+/// Carrier sources: the live `carrier` switch (an ideal f0 carrier), the NEC
 /// frame of `code` (sent at 10 ms) and a `link`ed IR LED whose current
 /// crosses i_th.
 pub struct Irrx {
@@ -708,7 +708,7 @@ impl Irrx {
         let n = &p.nets;
         let f0 = p.num("f0", 38e3);
         let bursts = if p.has("code") { nec(p.num("code", 0.0) as u32, 10e-3) } else { Vec::new() };
-        let ir = p.num("ir", 0.0) >= 0.5;
+        let ir = p.num("carrier", 0.0) >= 0.5;
         Ok(Box::new(Irrx {
             nets: n.clone(),
             out: Drive::new(n[IR_OUT], n[IR_VS], n[IR_GND]),
@@ -847,7 +847,7 @@ impl Device for Irrx {
         out.push(DigitalValue::bit("out", self.lvl.target > 0.5));
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
-        let ir = p.num("ir", 0.0) >= 0.5;
+        let ir = p.num("carrier", 0.0) >= 0.5;
         if ir != self.ir {
             self.ir = ir;
             if ir {
