@@ -574,7 +574,7 @@ impl Device for ThermR {
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.th.load(cx);
-        let mut t = cx.x[self.th.n];
+        let mut t = self.th.t(cx.x);
         if cx.init {
             t = self.th.t_amb;
         }
@@ -595,7 +595,9 @@ impl Device for ThermR {
         let jt = v * dg;
         cx.m[self.h[0]] += jt;
         cx.m[self.h[1]] -= jt;
-        self.g2.current(cx, -jt * t);
+        // the unknown is the rise over ambient: linearise against it
+        let rise = t - self.th.t_amb;
+        self.g2.current(cx, -jt * rise);
         // P = v^2 g(T) into the thermal row
         let p = v * v * g;
         let dpv = 2.0 * v * g;
@@ -604,10 +606,10 @@ impl Device for ThermR {
         cx.m[self.h[2]] -= dpv;
         cx.m[self.h[3]] += dpv;
         cx.m[self.th_nn()] -= dpt;
-        cx.rhs[n] += p - dpv * v - dpt * t;
+        cx.rhs[n] += p - dpv * v - dpt * rise;
     }
     fn converged(&self, x: &[f64]) -> bool {
-        (x[self.th.n] - self.t_last).abs() < 1e-3
+        (self.th.t(x) - self.t_last).abs() < 1e-3
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
         let t = self.th.t(a.x);

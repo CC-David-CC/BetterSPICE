@@ -470,9 +470,11 @@ impl Armature {
 
 // ------------------------------------------------------------- thermal node
 
-/// Thermal node (DEVICES_EXT 0.3) as an internal unknown holding T in degC:
-/// `cth dT/dt = P_self - (T - t_amb)/rth`. The caller stamps P_self (and its
-/// Jacobian) into row `n`.
+/// Thermal node (DEVICES_EXT 0.3): `cth dT/dt = P_self - (T - t_amb)/rth`. The internal unknown holds the
+/// self-heating rise T - t_amb (K), so a zero state is the ambient temperature: a circuit started at rest (live
+/// view, `sim.start: "rest"`) begins at t_amb, not at 0 degC, and moving the ambient slider moves T at once (only
+/// the self-heating has the thermal time constant). The caller stamps P_self (and its Jacobian) into row `n`;
+/// the Jacobian against the rise is the one against T.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Thermal {
     pub n: usize,
@@ -497,7 +499,6 @@ impl Thermal {
         let g = 1.0 / self.rth;
         let t = cx.x[self.n];
         cx.m[self.hnn] += g;
-        cx.rhs[self.n] += g * self.t_amb;
         let q = self.cth * t;
         let (cq, ag0) = cx.integrate(self.st, q);
         if ag0 != 0.0 {
@@ -505,9 +506,10 @@ impl Thermal {
             cx.rhs[self.n] -= cq - ag0 * self.cth * t;
         }
     }
+    /// Temperature (degC).
     #[inline]
     pub fn t(&self, x: &[f64]) -> f64 {
-        x[self.n]
+        self.t_amb + x[self.n]
     }
     /// Matrix handle of the (T, T) entry.
     pub fn hnn(&self) -> usize {

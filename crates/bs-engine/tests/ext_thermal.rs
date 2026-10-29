@@ -233,3 +233,24 @@ fn thermostat_opens_hot_and_recloses() {
     assert!(opens >= 2, "{opens} recloses");
     assert!(wave(&w, "I(RL)").iter().any(|i| i.abs() < 1e-3));
 }
+
+/// audit-ext EXT-07: a thermistor in a document that starts at rest (every new editor document) is at its ambient
+/// temperature from the first frame, not at 0 degC warming up over minutes; the temperature slider acts at once.
+#[test]
+fn ntc_starts_at_ambient_from_rest() {
+    let json = r#"{"bsc":1,"sim":{"start":"rest"},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+      {"id":"R1","type":"res","pins":[[0,0],[4,0]],"p":{"r":10000}},{"id":"RT1","type":"ntc","variant":"sensor","pins":[[4,0],[4,4]],"p":{"r25":10000,"beta":3950,"t_amb":25}},
+      {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[[0,4,4,4]]}"#;
+    let c = bs_engine::load(json).unwrap();
+    let mid = c.net_at([4, 0]).unwrap();
+    let mut l = Live::new(&c).unwrap();
+    l.advance(1e-3, 1e9);
+    let v = l.frame().node_v[mid];
+    assert!((v - 2.5).abs() < 0.02, "10 k / 10 k at 25 degC: {v}");
+    // 50 degC: R = 10k exp(3950 (1/323.15 - 1/298.15)) = 3.59 k
+    l.set_param("RT1", "t_amb", 50.0).unwrap();
+    l.advance(1e-3, 1e9);
+    let v = l.frame().node_v[mid];
+    let want = 5.0 * 3.588e3 / (10e3 + 3.588e3);
+    assert!((v - want).abs() < 0.03, "{v} {want}");
+}
