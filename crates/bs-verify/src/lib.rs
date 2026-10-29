@@ -41,7 +41,7 @@ pub const AC_FLOOR_REL: f64 = 1e-8;
 
 /// Device types of the "exact" class (ARCHITECTURE.md).
 pub const EXACT_TYPES: &[&str] = &[
-    "res", "cap", "ind", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "switch", "diode", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "vcvs", "vccs", "xfmr",
+    "res", "cap", "ind", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "switch", "diode", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "vcvs", "vccs", "ccvs", "cccs", "xfmr",
     // exported with exact device equations too: led = diode with LED defaults, pot = two resistors
     "led", "pot",
     // transmission lines: lossless = ngspice T, constant R/G = LTRA (our lumped-loss sections

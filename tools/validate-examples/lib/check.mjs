@@ -253,6 +253,7 @@ export function checkCircuit(c) {
     else if (p.type === 'nmos' || p.type === 'pmos' || p.type === 'igbt') conducting = names.map((n, j) => j).filter(j => names[j] !== 'g');
     else if (p.type === 'opamp' || p.type === 'comparator') conducting = names.map((n, j) => j).filter(j => !names[j].startsWith('in'));
     else if (p.type === 'vcvs' || p.type === 'vccs' || p.type === 'vswitch') conducting = [0, 1];
+    else if (p.type === 'ccvs' || p.type === 'cccs') { duni(ks[2], ks[3]); conducting = [0, 1]; } // the sense port is a 0 V branch
     if (IMPLICIT_GND.has(p.type) || p.type === 'pwmgen') { // outputs referenced to ground, inputs high impedance
       const outs = names.map((n, j) => j).filter(j => names[j].startsWith('out') || names[j] === 'q' || names[j] === 'qn' || /^q\d$/.test(names[j]) || names[j] === 'gnd');
       for (const j of outs) duni(ks[j], 'GND');

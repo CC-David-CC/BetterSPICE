@@ -36,7 +36,7 @@ Voltage and current sources, batteries, solar cells, ground.
 | Voltage sources (pulse source: Alt+A) | `sources.vsrc` | `vdc`, `vsin`, `vpulse`, `vpwl` | `V` | source |
 | AC source | `sources.acsrc` | `vsin` | `A` |  |
 | Current sources | `sources.isrc` | `idc`, `isin` | `I` |  |
-| Controlled sources | `sources.controlled` | `vcvs`, `vccs` |  |  |
+| Controlled sources | `sources.controlled` | `vcvs`, `vccs`, `ccvs`, `cccs` |  |  |
 | Batteries | `sources.battery` | `battery`, `battery:liion`, `battery:lifepo4`, `battery:nimh`, `battery:alkaline`, `battery:coin`, `battery:leadacid` |  | battery |
 | Solar cells | `sources.solar` | `solar` |  |  |
 | Ground and power flags (an isolated ground has its own name (ISO1, ...) and is a separate ground domain) | `sources.ground` | `gnd`, `gnd:iso` | `G` |  |

@@ -29,7 +29,7 @@ export const CATEGORIES: Category[] = [
       { label: 'Function generator', sym: 'vac', type: 'vfunc', variant: 'square' }, { label: 'Pulse / PWM', sym: 'vpulse', type: 'vpulse' },
       { label: 'Function gen. (current)', sym: 'ifn', type: 'ifunc', variant: 'square' },
       { label: 'Piecewise linear', sym: 'vpwl', type: 'vpwl' }, { label: 'DC current', sym: 'idc', type: 'idc' }, { label: 'Battery', sym: 'battery', type: 'battery' },
-      { label: 'VCVS (E)', sym: 'vcvs', type: 'vcvs' }, { label: 'VCCS (G)', sym: 'vccs', type: 'vccs' }, { label: 'Ground', sym: 'gnd', type: 'gnd' }, { label: 'Isolated ground', sym: 'gndIso', type: 'gnd', variant: 'iso' },
+      { label: 'VCVS (E)', sym: 'vcvs', type: 'vcvs' }, { label: 'VCCS (G)', sym: 'vccs', type: 'vccs' }, { label: 'CCVS (H)', sym: 'ccvs', type: 'ccvs' }, { label: 'CCCS (F)', sym: 'cccs', type: 'cccs' }, { label: 'Ground', sym: 'gnd', type: 'gnd' }, { label: 'Isolated ground', sym: 'gndIso', type: 'gnd', variant: 'iso' },
     ] },
   { id: 'diodes', label: 'Diodes', sym: 'diode', modelCats: ['diode', 'zener', 'schottky', 'led', 'tvs'],
     variants: [

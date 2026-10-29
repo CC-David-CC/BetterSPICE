@@ -182,6 +182,13 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
         }
         "vcvs" => out.push_str(&format!("{} {} {} {} {} {}\n", elem(id, 'E'), n(0), n(1), n(2), n(3), num(p.num("gain", 1.0)))),
         "vccs" => out.push_str(&format!("{} {} {} {} {} {}\n", elem(id, 'G'), n(0), n(1), n(2), n(3), num(p.num("gm", 1e-3)))),
+        // H / F name a voltage source: the sense port becomes a 0 V source from s+ to s- (current into s+ is positive)
+        "ccvs" | "cccs" => {
+            let vs = elem(&format!("{id}_sense"), 'V');
+            out.push_str(&format!("{} {} {} 0\n", vs, n(2), n(3)));
+            let (pre, val) = if p.kind == "ccvs" { ('H', p.num("rt", 1000.0)) } else { ('F', p.num("gain", 1.0)) };
+            out.push_str(&format!("{} {} {} {} {}\n", elem(id, pre), n(0), n(1), vs, num(val)));
+        }
         "diode" | "led" => {
             let md = crate::devices::semi::DiodeModel::from_part(p, p.kind == "led");
             let mname = format!("DM_{}", elem(id, 'D'));

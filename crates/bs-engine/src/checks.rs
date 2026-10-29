@@ -65,6 +65,17 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
             d.vbranches.push((0, 1));
         }
         "vccs" => d.ibranches.push((0, 1)),
+        // the sense port is a 0 V branch (a short at DC); the output a voltage (ccvs) or current (cccs) source
+        "ccvs" => {
+            d.groups = g(&[&[0, 1], &[2, 3]]);
+            d.vbranches.push((0, 1));
+            d.vbranches.push((2, 3));
+        }
+        "cccs" => {
+            d.groups = g(&[&[2, 3]]);
+            d.ibranches.push((0, 1));
+            d.vbranches.push((2, 3));
+        }
         "gnd" => d.groups = g(&[&[0, GND]]),
         "npn" | "pnp" | "igbt" => d.groups = g(&[&[0, 1, 2]]),
         "njf" | "pjf" => d.groups = g(&[&[0, 1, 2]]),

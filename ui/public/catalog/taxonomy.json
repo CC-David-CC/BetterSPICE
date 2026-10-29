@@ -455,6 +455,12 @@
       },
       {
        "type": "vccs"
+      },
+      {
+       "type": "ccvs"
+      },
+      {
+       "type": "cccs"
       }
      ],
      "hotkey": null,

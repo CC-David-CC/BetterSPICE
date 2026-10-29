@@ -81,8 +81,8 @@ export function closeMenu() { release?.(); release = null; if (open) { open.remo
 type Item = [string, string, () => void];
 
 /** Main value of a type, edited from its label (double-click) or "Edit value…". */
-export const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
-const PARAM_NAME: Record<string, string> = { r: 'resistance', c: 'capacitance', l: 'inductance', v: 'voltage', amp: 'amplitude', i: 'current', vset: 'output voltage', itrip: 'trip current', gain: 'gain', gm: 'transconductance', freq: 'frequency', fs: 'sample rate', gbw: 'gain-bandwidth' };
+export const MAIN_PARAM: Record<string, string> = { res: 'r', cap: 'c', ind: 'l', vdc: 'v', battery: 'v', vsin: 'amp', idc: 'i', isin: 'amp', reg: 'vset', vref: 'v', pot: 'r', fuse: 'itrip', vcvs: 'gain', vccs: 'gm', ccvs: 'rt', cccs: 'gain', pwmgen: 'freq', ctrl: 'fs', opamp: 'gbw' };
+const PARAM_NAME: Record<string, string> = { r: 'resistance', c: 'capacitance', l: 'inductance', v: 'voltage', amp: 'amplitude', i: 'current', vset: 'output voltage', itrip: 'trip current', gain: 'gain', gm: 'transconductance', rt: 'transresistance', freq: 'frequency', fs: 'sample rate', gbw: 'gain-bandwidth' };
 
 /** Edit a part's main value in place at host px (x, y) ("4k7", "10u", ...). False when the type has none. */
 export function editPartValue(host: HTMLElement, x: number, y: number, partId: string): boolean {

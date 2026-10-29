@@ -402,3 +402,106 @@ impl Device for VccsDev {
         Ok(true)
     }
 }
+
+/// Stamps of a 0 V sense branch from s+ (c) to s- (d): KCL rows carry the branch current, the branch row
+/// forces V(s+) = V(s-). Returns the matrix handles [c,br  d,br  br,c  br,d].
+fn sense_branch(s: &mut Setup, c: usize, d: usize, br: usize) -> [usize; 4] {
+    [s.entry(c, br), s.entry(d, br), s.entry(br, c), s.entry(br, d)]
+}
+fn load_sense(m: &mut [f64], h: &[usize; 4]) {
+    m[h[0]] += 1.0;
+    m[h[1]] -= 1.0;
+    m[h[2]] += 1.0;
+    m[h[3]] -= 1.0;
+}
+
+/// CCVS (SPICE H): V(+, -) = rt * I(sense), I(sense) = the current into s+ through the 0 V sense branch and out of
+/// s- (wire the sense port in series with the branch to measure).
+pub struct Ccvs {
+    n: [usize; 4],
+    rt: f64,
+    bs: usize,
+    bo: usize,
+    hs: [usize; 4],
+    h: [usize; 5],
+}
+impl Ccvs {
+    pub fn new(p: &Part) -> Ccvs {
+        Ccvs { n: [p.nets[0], p.nets[1], p.nets[2], p.nets[3]], rt: p.num("rt", 1000.0), bs: 0, bo: 0, hs: [0; 4], h: [0; 5] }
+    }
+}
+impl Device for Ccvs {
+    fn setup(&mut self, s: &mut Setup) {
+        let [a, b, c, d] = self.n;
+        self.bs = s.branch("sense");
+        self.bo = s.branch("output");
+        self.hs = sense_branch(s, c, d, self.bs);
+        let bo = self.bo;
+        self.h = [s.entry(a, bo), s.entry(b, bo), s.entry(bo, a), s.entry(bo, b), s.entry(bo, self.bs)];
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let m = &mut *cx.m;
+        load_sense(m, &self.hs);
+        m[self.h[0]] += 1.0;
+        m[self.h[1]] -= 1.0;
+        m[self.h[2]] += 1.0;
+        m[self.h[3]] -= 1.0;
+        m[self.h[4]] -= self.rt;
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        out[0] = x[self.bo];
+        out[1] = -x[self.bo];
+        out[2] = x[self.bs];
+        out[3] = -x[self.bs];
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("i_sense", x[self.bs]));
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.rt = p.num("rt", 1000.0);
+        Ok(true)
+    }
+}
+
+/// CCCS (SPICE F): gain * I(sense) flows into + through the part and out of - (as a VCCS); I(sense) is the current
+/// into s+ through the 0 V sense branch.
+pub struct Cccs {
+    n: [usize; 4],
+    gain: f64,
+    bs: usize,
+    hs: [usize; 4],
+    h: [usize; 2],
+}
+impl Cccs {
+    pub fn new(p: &Part) -> Cccs {
+        Cccs { n: [p.nets[0], p.nets[1], p.nets[2], p.nets[3]], gain: p.num("gain", 1.0), bs: 0, hs: [0; 4], h: [0; 2] }
+    }
+}
+impl Device for Cccs {
+    fn setup(&mut self, s: &mut Setup) {
+        let [a, b, c, d] = self.n;
+        self.bs = s.branch("sense");
+        self.hs = sense_branch(s, c, d, self.bs);
+        self.h = [s.entry(a, self.bs), s.entry(b, self.bs)];
+    }
+    fn load(&mut self, cx: &mut LoadCtx) {
+        let m = &mut *cx.m;
+        load_sense(m, &self.hs);
+        m[self.h[0]] += self.gain;
+        m[self.h[1]] -= self.gain;
+    }
+    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
+        let is = x[self.bs];
+        out[0] = self.gain * is;
+        out[1] = -self.gain * is;
+        out[2] = is;
+        out[3] = -is;
+    }
+    fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
+        out.push(("i_sense", x[self.bs]));
+    }
+    fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        self.gain = p.num("gain", 1.0);
+        Ok(true)
+    }
+}

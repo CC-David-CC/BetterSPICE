@@ -206,7 +206,7 @@
           "minLength": 1
         },
         "type": {
-          "enum": ["res", "cap", "ind", "pot", "xfmr", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl", "wireseg", "vfunc", "ifunc", "vsquare", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator", "tline", "tline_diff"]
+          "enum": ["res", "cap", "ind", "pot", "xfmr", "switch", "vswitch", "fuse", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "vcvs", "vccs", "ccvs", "cccs", "gnd", "battery", "diode", "led", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "igbt", "opamp", "comparator", "vref", "timer555", "reg", "not", "and", "or", "nand", "nor", "xor", "dff", "counter4", "pwmgen", "ctrl", "wireseg", "vfunc", "ifunc", "vsquare", "pwmctl", "gatedrv", "ledctl", "chgctl", "hbridge", "supervisor", "adc", "dac", "sh", "vco", "pfd", "divider", "pid", "filter", "fsm", "lut", "deadtime", "softstart", "uvlo", "ocp", "subckt", "relay", "relay_latch", "ssr", "sw", "encoder", "amux", "opto", "pptc", "ntc", "ptc", "rtd", "ldr", "ferrite", "mov", "diac", "crd", "strain", "photodiode", "lamp", "tcouple", "dcmotor", "solenoid", "buzzer", "speaker", "solar", "peltier", "xtal", "resonator", "xo", "stepper", "servo", "bldc", "pot_dual", "rnet", "cmc", "cap3", "xfmr_multi", "jumper", "net_tie", "bridge", "diode2", "esd", "scr", "triac", "gdt", "darr", "loadsw", "hbridge2", "stepdrv", "inamp", "csa", "isense_hall", "mult", "ota", "audioamp", "ldo", "buckic", "boostic", "charger", "batprot", "psu_module", "offline", "led_rgb", "led_bar", "seg7", "seg7x4", "ledmatrix", "ws2812", "phototr", "irrx", "display", "hall", "asensor", "bridge_sensor", "gas", "mic", "touch", "pir", "ultrasonic", "gate", "logic", "lvlshift", "rs485", "can", "rs232", "isolator", "chip", "mcu", "timer556", "digipot", "conn", "tp", "mhole", "fiducial", "antenna", "saw", "balun", "rfamp", "attenuator", "tline", "tline_diff"]
         },
         "variant": {
           "type": "string"
@@ -940,6 +940,78 @@
               }
             },
             "description": "vccs: pins +, -, c+, c-"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ccvs"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "rt": {
+                    "type": "number",
+                    "description": "default 1000"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "description": "ccvs has no variants"
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "description": "ccvs: pins +, -, s+, s-"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cccs"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "p": {
+                "type": "object",
+                "properties": {
+                  "gain": {
+                    "type": "number",
+                    "description": "default 1"
+                  }
+                },
+                "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
+              },
+              "variant": {
+                "description": "cccs has no variants"
+              },
+              "pins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "description": "cccs: pins +, -, s+, s-"
           }
         },
         {
@@ -9287,6 +9359,14 @@
                   "t_reg": {
                     "type": "number",
                     "description": "default none"
+                  },
+                  "rth": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_amb": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."
@@ -9443,11 +9523,11 @@
                   },
                   "fsw": {
                     "type": "number",
-                    "description": "default 66000"
+                    "description": "default none"
                   },
                   "vfb": {
                     "type": "number",
-                    "description": "default none"
+                    "description": "default 1.65"
                   },
                   "rds_on": {
                     "type": "number",
@@ -9809,6 +9889,10 @@
                     "type": "number",
                     "description": "default 38000"
                   },
+                  "carrier": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
                   "link": {
                     "type": "number",
                     "description": "default none"
@@ -9866,7 +9950,15 @@
                     "type": "number",
                     "description": "default none"
                   },
-                  "decode": {
+                  "addr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r_pull": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "t_refresh": {
                     "type": "number",
                     "description": "default none"
                   }
@@ -10666,12 +10758,16 @@
               "p": {
                 "type": "object",
                 "properties": {
+                  "gpio": {
+                    "type": "string",
+                    "description": "default \"\""
+                  },
                   "pinmap": {
                     "type": "number",
                     "description": "default none"
                   },
                   "code": {
-                    "type": "number",
+                    "type": "string",
                     "description": "default none"
                   },
                   "vdd": {
@@ -10683,6 +10779,34 @@
                     "description": "default 0.01"
                   },
                   "fs": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rout": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tr": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vbor": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "r_pull": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "tick": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "rdac": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "imax": {
                     "type": "number",
                     "description": "default none"
                   }
@@ -11066,13 +11190,25 @@
                   },
                   "p1db": {
                     "type": "number",
-                    "description": "default none"
+                    "description": "default 15"
                   },
                   "nf_db": {
                     "type": "number",
                     "description": "default none"
                   },
                   "icc": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "z_in": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "z_out": {
+                    "type": "number",
+                    "description": "default none"
+                  },
+                  "vcc_min": {
                     "type": "number",
                     "description": "default none"
                   }

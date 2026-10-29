@@ -15,6 +15,7 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         "vswitch" => &["1", "2", "c+", "c-"],
         "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "battery" => &["+", "-"],
         "vcvs" | "vccs" => &["+", "-", "c+", "c-"],
+        "ccvs" | "cccs" => &["+", "-", "s+", "s-"],
         "gnd" => &["a"],
         "diode" | "led" => &["anode", "cathode"],
         "npn" | "pnp" | "igbt" => {
@@ -275,6 +276,8 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
         "ifunc" => vec![Spec { key: "freq", min: 0.0, max: 1e15, open_min: true }, any("ipp"), any("offset"), range("duty", 0.0, 1.0), ge0("rise"), ge0("fall"), any("phase"), ge0("delay")],
         "vcvs" => vec![any("gain")],
         "vccs" => vec![any("gm")],
+        "ccvs" => vec![any("rt")],
+        "cccs" => vec![any("gain")],
         "battery" => vec![any("v"), ge0("r"), gt0("capacity_ah")],
         "diode" => vec![
             gt0("is"),

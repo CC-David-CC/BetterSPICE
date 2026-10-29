@@ -1,4 +1,4 @@
-// Sources: vdc, vsin, vpulse, vpwl, idc, isin, battery, vcvs, vccs, gnd.
+// Sources: vdc, vsin, vpulse, vpwl, idc, isin, battery, vcvs, vccs, ccvs, cccs, gnd.
 import type { Pen } from './pen';
 import { grad, type SymDef, type SymState } from './types';
 import { gndDomain } from '../../engine/types';
@@ -123,6 +123,28 @@ const controlled = (glyph: (pen: Pen) => void): SymDef => ({
 });
 sources.vcvs = controlled(pen => {
   pen.begin(); pen.M(-3, -7); pen.L(3, -7); pen.M(0, -10); pen.L(0, -4); pen.M(-3, 7); pen.L(3, 7); pen.stroke('body', 1.6);
+});
+/** Current-controlled: the sense port is a wire from s+ to s− (a 0 V ammeter branch) with an arrow for the sensed current. */
+const sensed = (glyph: (pen: Pen) => void): SymDef => ({
+  leads: s => [
+    { pin: 0, pts: [s.pins[0], [0, -16]] }, { pin: 1, pts: [s.pins[1], [0, 16]] },
+    { pin: 2, pts: [s.pins[2], [-26, -20]] }, { pin: 3, pts: [s.pins[3], [-26, 20]] },
+  ],
+  bbox: () => [-34, -20, 17, 26],
+  draw(pen) {
+    pen.begin(); pen.M(0, -16); pen.L(16, 0); pen.L(0, 16); pen.L(-16, 0); pen.Z(); pen.stroke(grad(0, 1, 0, -16, 0, 16), 2.5);
+    glyph(pen);
+    pen.begin(); pen.M(-26, -20); pen.L(-26, 20); pen.stroke(grad(2, 3, 0, -20, 0, 20), 2.5);
+    pen.begin(); pen.M(-26, 7); pen.L(-30, -1); pen.L(-22, -1); pen.Z(); pen.fill('body');
+    pen.text('I', -33, -8, { size: 9, weight: 600 });
+  },
+});
+sources.ccvs = sensed(pen => {
+  pen.begin(); pen.M(-3, -7); pen.L(3, -7); pen.M(0, -10); pen.L(0, -4); pen.M(-3, 7); pen.L(3, 7); pen.stroke('body', 1.6);
+});
+sources.cccs = sensed(pen => {
+  pen.begin(); pen.M(0, -8); pen.L(0, 6); pen.stroke('body', 1.8);
+  pen.begin(); pen.M(0, 9); pen.L(-4, 2); pen.L(4, 2); pen.Z(); pen.fill('body');
 });
 sources.vccs = controlled(pen => {
   pen.begin(); pen.M(0, -8); pen.L(0, 6); pen.stroke('body', 1.8);

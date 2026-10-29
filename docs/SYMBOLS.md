@@ -44,6 +44,8 @@ The editor (`ui/src/engine/topology.ts`, `ui/src/editor/flatten.ts`) and the Rus
 | `isin` | – | *two-pin*, default + (0, -2), − (0, 2) | centred, 1.6 long × 1.7 wide |
 | `vcvs` | – | + (0, -2), − (0, 2), c+ (-2, -1), c− (-2, 1) | (-1.4, -0.95) – (0.95, 1.4) |
 | `vccs` | – | + (0, -2), − (0, 2), c+ (-2, -1), c− (-2, 1) | (-1.4, -0.95) – (0.95, 1.4) |
+| `ccvs` | – | + (0, -2), − (0, 2), s+ (-2, -1), s− (-2, 1) | (-1.8, -1.1) – (0.95, 1.4) |
+| `cccs` | – | + (0, -2), − (0, 2), s+ (-2, -1), s− (-2, 1) | (-1.8, -1.1) – (0.95, 1.4) |
 | `gnd` | – | a (0, 0) | (-0.7, -0.1) – (0.7, 1.3) |
 | `battery` | liion, lifepo4, nimh, alkaline, coin, leadacid, lipo_pack | *two-pin*, default + (0, -2), − (0, 2) | centred, 0.8 long × 1.3 wide |
 | `diode` | rectifier, signal, schottky, zener, tvs, varactor, tvs_bi, switching, fast | *two-pin*, default anode (-2, 0), cathode (2, 0) | centred, 0.8 long × 1 wide |

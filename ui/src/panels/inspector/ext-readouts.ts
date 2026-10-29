@@ -24,6 +24,7 @@ const GENERIC: Record<string, R> = {
   i_out: { label: 'Output current', unit: 'A' }, i_abc: { label: 'Bias current (IABC)', unit: 'A' }, code: { label: 'Wiper code' }, glow: { label: 'Glowing' },
   i_load: { label: 'Load current', unit: 'A' }, uvlo_ok: { label: 'Above UVLO' }, ok: { label: 'OK' }, vref: { label: 'Reference', unit: 'V' }, comp: { label: 'COMP voltage', unit: 'V' },
   cycles: { label: 'Switching cycles' }, phase: { label: 'Charge phase' }, in: { label: 'Input bits' }, dir_or_oe: { label: 'DIR / OE' },
+  i_sense: { label: 'Sensed current (s+ → s−)', unit: 'A' }, rx_bytes: { label: 'Bytes received on RXD' }, tx_bytes: { label: 'Bytes sent on TXD' }, tx_queued: { label: 'Bytes waiting to be sent' },
 };
 
 /** keys whose meaning depends on the type */

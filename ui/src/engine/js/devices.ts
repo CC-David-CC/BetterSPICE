@@ -379,6 +379,28 @@ class Vccs extends Dev {
   stampA(c: Ctx) { stGm(c, this.n[0], this.n[1], this.n[2], this.n[3], this.p.gm); }
   accept(c: Ctx) { const i = this.p.gm * (nv(c, this.n[2]) - nv(c, this.n[3])); this.pinI = [i, -i, 0, 0]; }
 }
+/** CCVS (H): V(+, −) = rt · I(sense); the sense port s+ -> s− is a 0 V branch (bs-engine sources.rs Ccvs). */
+class Ccvs extends Dev {
+  spec: ParamSpec = { rt: { def: 1000 } };
+  nBranch = 2;
+  stampA(c: Ctx) {
+    const [p, m, sp, sm] = this.n.map(row), rs = this.br, ro = this.br + 1;
+    at(c, sp, rs, 1); at(c, sm, rs, -1); at(c, rs, sp, 1); at(c, rs, sm, -1);
+    at(c, p, ro, 1); at(c, m, ro, -1); at(c, ro, p, 1); at(c, ro, m, -1); at(c, ro, rs, -this.p.rt);
+  }
+  accept(c: Ctx) { const io = c.x[this.br + 1], is = c.x[this.br]; this.pinI = [io, -io, is, -is]; }
+}
+/** CCCS (F): gain · I(sense) flows into + through the part to − (as a VCCS); the sense port is a 0 V branch. */
+class Cccs extends Dev {
+  spec: ParamSpec = { gain: { def: 1 } };
+  nBranch = 1;
+  stampA(c: Ctx) {
+    const [p, m, sp, sm] = this.n.map(row), rs = this.br, g = this.p.gain;
+    at(c, sp, rs, 1); at(c, sm, rs, -1); at(c, rs, sp, 1); at(c, rs, sm, -1);
+    at(c, p, rs, g); at(c, m, rs, -g);
+  }
+  accept(c: Ctx) { const is = c.x[this.br], i = this.p.gain * is; this.pinI = [i, -i, is, -is]; }
+}
 class Vref extends Dev {
   spec: ParamSpec = { v: { def: 2.5 }, rout: { def: 0.1, gt: 0 } };
   // shunt variant (TL431 style: cathode, anode, ref): it sinks cathode -> anode until ref - anode = v (Rust ics.rs
@@ -1042,15 +1064,15 @@ class Logic extends Dev {
 type DevCtor = new (part: BscPart, n: number[]) => Dev;
 export const DEVICES: Record<string, DevCtor> = {
   res: Res, pot: Pot, cap: Cap, ind: Ind, wireseg: Wireseg, xfmr: Xfmr, switch: Switch, fuse: Fuse, vswitch: VSwitch,
-  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: Vcvs, vccs: Vccs,
+  vdc: Vdc, vsin: Vsin, vpulse: Vpulse, vpwl: Vpwl, vfunc: Vfunc, vsquare: Vsquare, battery: Battery, idc: Idc, isin: Isin, ifunc: Ifunc, vcvs: Vcvs, vccs: Vccs, ccvs: Ccvs, cccs: Cccs,
   diode: Diode, led: Led, npn: Bjt, pnp: Bjt, nmos: Mos, pmos: Mos,
   opamp: OpAmp, comparator: Comparator, vref: Vref, timer555: Timer555, reg: Reg, pwmgen: PwmGen, ctrl: Ctrl,
   not: Logic, and: Logic, or: Logic, nand: Logic, nor: Logic, xor: Logic, dff: Logic, counter4: Logic,
 };
 
 /** Types whose two pins act as an ideal voltage source (for E_VSRC_LOOP / E_VSRC_SHORT). */
-export const VSRC_TYPES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vfunc', 'vsquare', 'vcvs']);
-export const ISRC_TYPES = new Set(['idc', 'isin', 'ifunc', 'vccs']);
+export const VSRC_TYPES = new Set(['vdc', 'vsin', 'vpulse', 'vpwl', 'vfunc', 'vsquare', 'vcvs', 'ccvs']);
+export const ISRC_TYPES = new Set(['idc', 'isin', 'ifunc', 'vccs', 'cccs']);
 
 /** Pin groups that conduct at DC (for E_FLOATING_NET). -1 in a group means "ground". */
 export function dcGroups(part: BscPart): number[][] {
@@ -1059,6 +1081,7 @@ export function dcGroups(part: BscPart): number[][] {
     case 'gnd': return gndDomain(part.p) ? [[0, -1]] : [];
     case 'cap': case 'idc': case 'isin': case 'ifunc': return [];
     case 'vccs': case 'vcvs': return [[0, 1]];
+    case 'ccvs': case 'cccs': return [[0, 1], [2, 3]];
     case 'xfmr': return [[0, 1], [2, 3]];
     case 'vswitch': return [[0, 1]];
     case 'nmos': case 'pmos': return n > 3 ? [[0, 2, 3]] : [[0, 2]];

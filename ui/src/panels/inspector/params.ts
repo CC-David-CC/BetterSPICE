@@ -21,7 +21,7 @@ const P = (key: string, label: string, unit: string, def: number, extra: Partial
 export const TYPE_NAME: Record<string, string> = {
   res: 'Resistor', cap: 'Capacitor', ind: 'Inductor', pot: 'Potentiometer', xfmr: 'Transformer', switch: 'Switch', vswitch: 'Voltage-controlled switch',
   fuse: 'Fuse', vdc: 'DC voltage source', vsin: 'Sine source', vpulse: 'Pulse source', vpwl: 'PWL source', idc: 'DC current source', isin: 'Sine current source',
-  vcvs: 'VCVS (E)', vccs: 'VCCS (G)', gnd: 'Ground', battery: 'Battery', diode: 'Diode', led: 'LED', npn: 'NPN transistor', pnp: 'PNP transistor',
+  vcvs: 'VCVS (E)', vccs: 'VCCS (G)', ccvs: 'CCVS (H)', cccs: 'CCCS (F)', gnd: 'Ground', battery: 'Battery', diode: 'Diode', led: 'LED', npn: 'NPN transistor', pnp: 'PNP transistor',
   nmos: 'N-channel MOSFET', pmos: 'P-channel MOSFET', njf: 'N-channel JFET', pjf: 'P-channel JFET', igbt: 'IGBT', opamp: 'Op-amp', comparator: 'Comparator',
   vref: 'Voltage reference', timer555: '555 timer', reg: 'Power block', not: 'Inverter', and: 'AND gate', or: 'OR gate', nand: 'NAND gate', nor: 'NOR gate',
   wireseg: 'Wire', vsquare: 'Square wave source', vfunc: 'Function generator', ifunc: 'Function generator (current)', xor: 'XOR gate', dff: 'D flip-flop', counter4: '4-bit counter', ctrl: 'Programmable controller', pwmgen: 'PWM generator', probe: 'Probe', label: 'Net label', subckt: 'Subcircuit / IC',
@@ -29,7 +29,7 @@ export const TYPE_NAME: Record<string, string> = {
 
 export const TYPE_SYM: Record<string, string> = {
   res: 'res', cap: 'cap', ind: 'ind', pot: 'pot', xfmr: 'xfmr', switch: 'sw', vswitch: 'vsw', fuse: 'fuse', vdc: 'vdc', vsin: 'vac', vpulse: 'vpulse', vpwl: 'vpwl',
-  idc: 'idc', isin: 'idc', vfunc: 'vac', wireseg: 'fuse', vsquare: 'vsq', ifunc: 'ifn', vcvs: 'vcvs', vccs: 'vccs', gnd: 'gnd', battery: 'battery', diode: 'diode', led: 'led', npn: 'npn', pnp: 'pnp', nmos: 'nmos', pmos: 'pmos',
+  idc: 'idc', isin: 'idc', vfunc: 'vac', wireseg: 'fuse', vsquare: 'vsq', ifunc: 'ifn', vcvs: 'vcvs', vccs: 'vccs', ccvs: 'ccvs', cccs: 'cccs', gnd: 'gnd', battery: 'battery', diode: 'diode', led: 'led', npn: 'npn', pnp: 'pnp', nmos: 'nmos', pmos: 'pmos',
   njf: 'njf', pjf: 'pjf', igbt: 'igbt', opamp: 'op5', comparator: 'comp', vref: 'vref', timer555: 'timer', reg: 'blk_ldo', not: 'not', and: 'and', or: 'or', nand: 'nand',
   nor: 'nor', xor: 'xor', dff: 'dff', counter4: 'counter', ctrl: 'ctrl', pwmgen: 'pwmgen', probe: 'probeV', label: 'label',
 };
@@ -51,6 +51,8 @@ export const PARAMS: Record<string, ParamDef[]> = {
   isin: [P('amp', 'Amplitude', 'A', 1e-3, { main: true }), P('freq', 'Frequency', 'Hz', 50), P('offset', 'Offset', 'A', 0), P('phase', 'Phase', '°', 0), P('delay', 'Start delay', 's', 0)],
   vcvs: [P('gain', 'Gain', 'V/V', 1, { main: true, min: -1e3, max: 1e3 })],
   vccs: [P('gm', 'Transconductance', 'S', 1e-3, { main: true })],
+  ccvs: [P('rt', 'Transresistance', 'Ω', 1000, { main: true, min: -1e6, max: 1e6, note: 'V(+, −) = transresistance × the current into s+. Wire the s+ / s− sense port in series with the branch to sense: it is a 0 V ammeter.' })],
+  cccs: [P('gain', 'Current gain', 'A/A', 1, { main: true, min: -1e3, max: 1e3, note: 'gain × the current into s+ flows into + and out of − through the source. Wire the s+ / s− sense port in series with the branch to sense: it is a 0 V ammeter.' })],
   // with a chemistry (variant) the voltage follows soc x cells on the chemistry curve; `v` set pins it (ext/board.rs Battery)
   battery: [P('v', 'Fixed voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, unset: 'from the chemistry curve', when: p => !!p.variant, note: 'Leave empty on a battery with a chemistry: its voltage then follows the state of charge.' }),
     P('v', 'Voltage', 'V', 3.7, { main: true, min: 0.5, max: 60, when: p => !p.variant }), P('soc', 'State of charge', '', 0.8, { min: 0, max: 1 }), P('cells', 'Cells in series', '', 1, { min: 1, max: 24 }),

@@ -24,7 +24,7 @@ pub mod wireseg;
 pub fn is_linear(kind: &str) -> bool {
     matches!(
         kind,
-        "res" | "cap" | "ind" | "wireseg" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "vcvs" | "vccs" | "gnd" | "battery" | "tline" | "tline_diff"
+        "res" | "cap" | "ind" | "wireseg" | "pot" | "xfmr" | "switch" | "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" | "idc" | "isin" | "ifunc" | "vcvs" | "vccs" | "ccvs" | "cccs" | "gnd" | "battery" | "tline" | "tline_diff"
     )
 }
 
@@ -53,6 +53,8 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
         ("isin", none()),
         ("vcvs", none()),
         ("vccs", none()),
+        ("ccvs", none()),
+        ("cccs", none()),
         ("gnd", none()),
         ("battery", none()),
         // every diode variant is the same level-1 model (the variant is the symbol, DEVICES.md)
@@ -145,6 +147,8 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "idc" | "isin" | "ifunc" => Box::new(sources::ISource::new(p)),
         "vcvs" => Box::new(sources::Vcvs::new(p)),
         "vccs" => Box::new(sources::VccsDev::new(p)),
+        "ccvs" => Box::new(sources::Ccvs::new(p)),
+        "cccs" => Box::new(sources::Cccs::new(p)),
         "diode" => Box::new(semi::Diode::new(p, false)),
         "led" => Box::new(semi::Diode::new(p, true)),
         "npn" | "pnp" if p.variant.as_deref() == Some("prebias") => Box::new(semi::PreBias::new(p)),

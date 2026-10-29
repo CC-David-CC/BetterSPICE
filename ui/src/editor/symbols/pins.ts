@@ -42,6 +42,8 @@ export const PINS: Record<string, PinDef> = {
   vfunc: two('+', '−', true), ifunc: two('+', '−', true), vsquare: two('+', '−', true),
   vcvs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]] }),
   vccs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['c+', -2, -1], ['c−', -2, 1]] }),
+  ccvs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['s+', -2, -1], ['s−', -2, 1]] }),
+  cccs: fixed({ '*': [['+', 0, -2], ['−', 0, 2], ['s+', -2, -1], ['s−', -2, 1]] }),
   gnd: fixed({ '*': [['a', 0, 0]] }),
   diode: two('anode', 'cathode'), led: two('anode', 'cathode'),
   npn: fixed({ '*': CBE('c', 'b', 'e') }), pnp: fixed({ '*': CBE('c', 'b', 'e') }),

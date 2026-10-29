@@ -118,6 +118,8 @@ export function valueText(part: BscPart): string {
     case 'isin': return engv(p.amp ?? 1e-3, 'A') + ' · ' + engv(p.freq ?? 50, 'Hz');
     case 'vcvs': return '×' + (p.gain ?? 1);
     case 'vccs': return engv(p.gm ?? 1e-3, 'S');
+    case 'ccvs': return engv(p.rt ?? 1000, 'Ω');
+    case 'cccs': return '×' + (p.gain ?? 1);
     case 'switch': return p.closed === 0 || p.closed === false ? 'Open' : 'Closed';
     case 'fuse': return engv(p.itrip ?? 1, 'A');
     case 'diode': {

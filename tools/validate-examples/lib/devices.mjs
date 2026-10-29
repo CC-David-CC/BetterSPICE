@@ -29,6 +29,8 @@ export const DEVICES = {
   isin: { pins: ['+', '-'], two: true, p: { amp: [N, 1e-3], freq: [N, 50], offset: [N, 0] } },
   vcvs: { pins: ['+', '-', 'c+', 'c-'], p: { gain: [N, 1] } },
   vccs: { pins: ['+', '-', 'c+', 'c-'], p: { gm: [N, 1e-3] } },
+  ccvs: { pins: ['+', '-', 's+', 's-'], p: { rt: [N, 1000] } },
+  cccs: { pins: ['+', '-', 's+', 's-'], p: { gain: [N, 1] } },
   gnd: { pins: ['a'], variants: ['iso'], p: { net: [S, ''], r_iso: [N, 1e9], c_iso: [N, 1e-11] } },
   battery: { pins: ['+', '-'], two: true, p: { v: [N, 3.7], r: [N, 0.05], capacity_ah: [N, 2] } },
 

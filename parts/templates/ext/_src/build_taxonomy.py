@@ -17,7 +17,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..",
 # ------------------------------------------------------------------ device status
 # Types the engine (crates/bs-engine on main) already simulates.
 ENGINE = set("""res cap ind pot xfmr switch vswitch fuse vdc vsin vpulse vpwl idc isin vcvs vccs gnd battery diode led npn pnp
-nmos pmos njf pjf igbt opamp comparator vref timer555 reg not and or nand nor xor dff counter4 pwmgen ctrl wireseg vsquare vfunc ifunc""".split())
+nmos pmos njf pjf igbt opamp comparator vref timer555 reg not and or nand nor xor dff counter4 pwmgen ctrl wireseg vsquare vfunc ifunc ccvs cccs""".split())
 # Types specified in DEVICES.md (contract) but not yet in the engine.
 DEVICES_MD = set("""pwmctl gatedrv ledctl chgctl hbridge supervisor adc dac sh vco pfd divider pid filter fsm lut deadtime softstart uvlo
 ocp relay relay_latch ssr sw amux opto subckt probe label""".split())
@@ -29,7 +29,7 @@ led_bar seg7 seg7x4 ledmatrix ws2812 photodiode phototr ldr solar irrx lamp disp
 ultrasonic gate logic lvlshift rs485 can rs232 isolator chip mcu timer556 digipot conn tp mhole fiducial antenna saw balun rfamp
 attenuator tline tline_diff""".split())
 
-EXACT = set("""res cap ind pot xfmr switch vdc vsin vpulse vpwl idc isin vcvs vccs gnd diode led npn pnp nmos pmos njf pjf rnet ferrite
+EXACT = set("""res cap ind pot xfmr switch vdc vsin vpulse vpwl idc isin vcvs vccs ccvs cccs gnd diode led npn pnp nmos pmos njf pjf rnet ferrite
 cmc cap3 xfmr_multi bridge diode2 esd darr pot_dual strain xtal resonator speaker antenna saw balun attenuator bridge_sensor led_rgb
 led_bar seg7 seg7x4 ledmatrix photodiode solar jumper tline tline_diff""".split())
 PASS = set("conn tp mhole fiducial net_tie probe label".split())
@@ -93,7 +93,7 @@ fam("sources", "Sources", "voltage and current sources, batteries, solar cells, 
     S("vsrc", "Voltage sources", "vdc vsin vpulse vpwl", "V", ["source"], note="pulse source: Alt+A"),
     S("acsrc", "AC source", "vsin", "A"),
     S("isrc", "Current sources", "idc isin", "I"),
-    S("controlled", "Controlled sources", "vcvs vccs"),
+    S("controlled", "Controlled sources", "vcvs vccs ccvs cccs"),
     S("battery", "Batteries", "battery battery:liion battery:lifepo4 battery:nimh battery:alkaline battery:coin battery:leadacid", "", ["battery"]),
     S("solar", "Solar cells", "solar"),
     S("ground", "Ground and power flags", "gnd gnd:iso", "G", note="an isolated ground has its own name (ISO1, ...) and is a separate ground domain"),
