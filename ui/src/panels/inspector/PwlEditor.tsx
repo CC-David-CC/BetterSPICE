@@ -46,7 +46,7 @@ function Cell({ k, c, x, unit, onCommit, onKey }: { k: number; c: 0 | 1; x: numb
 }
 
 export function PwlEditor({ part, compact = false }: { part: Part; compact?: boolean }) {
-  const unit = part.type === 'ipwl' ? 'A' : 'V';
+  const unit = 'V';
   const pts = pointsOf(part);
   const [text, setText] = useState<string | null>(null);
   const [bad, setBad] = useState<string | null>(null);

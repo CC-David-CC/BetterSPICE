@@ -8,7 +8,20 @@ const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v
 export type SourceWave =
   | { kind: 'dc'; v: number; unit: string }
   | { kind: 'shape'; sh: FuncShape; unit: string }
-  | { kind: 'pwl'; pts: [number, number][]; unit: string };
+  | { kind: 'pwl'; pts: [number, number][]; unit: string; td: number; r?: number };
+
+/** PWL repeat time `r` when it repeats: a time inside the list, before its last point (else no repeat). */
+export function pwlRepeat(pts: [number, number][], r: unknown): number | undefined {
+  const x = typeof r === 'number' ? r : typeof r === 'string' && r.trim() !== '' ? Number(r) : NaN;
+  return isFinite(x) && pts.length > 1 && x >= pts[0][0] && x < pts[pts.length - 1][0] ? x : undefined;
+}
+/** PWL time mapping (bs-engine sources.rs Wave::Pwl): the list starts `td` later; with `r` the section r .. last
+ *  point repeats forever after the last point (SPICE PWL r= td=). Returns the time to look up in the list. */
+export function pwlLocal(t: number, pts: [number, number][], td = 0, r?: number): number {
+  const u = t - td, last = pts[pts.length - 1][0];
+  if (r === undefined || u <= last) return u;
+  return r + ((u - last) % (last - r));
+}
 
 export const PREVIEW_TYPES = new Set(['vdc', 'battery', 'idc', 'vsin', 'isin', 'vpulse', 'vsquare', 'vpwl', 'vfunc', 'ifunc']);
 
@@ -61,7 +74,8 @@ export function sourceWave(type: string, variant: string | undefined, p: Record<
     case 'ifunc': return { kind: 'shape', unit: 'A', sh: funcShape(p, variant, true) };
     case 'vpwl': {
       const pts: [number, number][] = Array.isArray(p.points) ? p.points.filter((q: any) => Array.isArray(q) && q.length >= 2).map((q: any) => [num(q[0], 0), num(q[1], 0)] as [number, number]) : [];
-      return { kind: 'pwl', unit: 'V', pts: pts.length ? pts : [[0, 0]] };
+      const list: [number, number][] = pts.length ? [...pts].sort((a, b) => a[0] - b[0]) : [[0, 0]];
+      return { kind: 'pwl', unit: 'V', pts: list, td: num(p.td, 0), r: pwlRepeat(list, p.r) };
     }
   }
   return null;
@@ -71,11 +85,18 @@ export function sourceWave(type: string, variant: string | undefined, p: Record<
 export function wavePoints(w: SourceWave, n = 400): { pts: [number, number][]; span: number } {
   if (w.kind === 'dc') return { pts: [[0, w.v], [1, w.v]], span: 1 };
   if (w.kind === 'pwl') {
-    const tEnd = Math.max(...w.pts.map(q => q[0]), 0);
+    // the list shifted by td; a repeating list shows two more passes of its repeated section
+    const td = w.td || 0, last = w.pts[w.pts.length - 1][0];
+    const list: [number, number][] = w.pts.map(q => [q[0] + td, q[1]]);
+    if (w.r !== undefined) {
+      const sec = w.pts.filter(q => q[0] >= w.r!), per = last - w.r;
+      for (let k = 0; k < 2; k++) for (const q of sec) list.push([td + last + k * per + (q[0] - w.r) + (q[0] === w.r ? 1e-12 * per : 0), q[1]]);
+    }
+    const tEnd = Math.max(list[list.length - 1][0], 0);
     const span = tEnd > 0 ? tEnd * 1.15 : 1;
     const pts: [number, number][] = [];
-    if (w.pts[0][0] > 0) pts.push([0, w.pts[0][1]]);
-    pts.push(...w.pts, [span, w.pts[w.pts.length - 1][1]]);
+    if (list[0][0] > 0) pts.push([0, list[0][1]]);
+    pts.push(...list, [span, list[list.length - 1][1]]);
     return { pts, span };
   }
   const sh = w.sh;

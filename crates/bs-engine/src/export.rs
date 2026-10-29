@@ -284,9 +284,11 @@ fn source_spec(p: &Part, ac_on: bool) -> String {
             let delay = if delay < 0.0 { delay.rem_euclid(period) } else { delay };
             format!("DC {}{} PULSE({} {} {} {} {} {} {})", num(v1), ac, num(v1), num(v2), num(delay), num(rise), num(fall), num(width), num(period))
         }
-        Wave::Pwl(pts) => {
+        Wave::Pwl { pts, td, rep } => {
             let s: Vec<String> = pts.iter().map(|(t, v)| format!("{} {}", num(*t), num(*v))).collect();
-            format!("DC {}{} PWL({})", num(pts[0].1), ac, s.join(" "))
+            let r = rep.map_or(String::new(), |r| format!(" r={}", num(r)));
+            let d = if td != 0.0 { format!(" td={}", num(td)) } else { String::new() };
+            format!("DC {}{} PWL({}){}{}", num(pts[0].1), ac, s.join(" "), r, d)
         }
     }
 }

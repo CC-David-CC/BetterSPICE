@@ -268,6 +268,7 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
         // frequencies up to 1 PHz (periods from 1 fs, the smallest time step): faster is below the
         // time resolution and every step would sit on a breakpoint
         "vsin" => vec![any("amp"), range("freq", 0.0, 1e15), any("offset"), any("phase"), ge0("delay")],
+        "vpwl" => vec![any("td"), ge0("r")],
         "vpulse" => vec![any("v1"), any("v2"), ge0("delay"), ge0("rise"), ge0("fall"), ge0("width"), range("period", 1e-15, INF)],
         "idc" => vec![any("i")],
         "isin" => vec![any("amp"), range("freq", 0.0, 1e15), any("offset"), any("phase"), ge0("delay")],
@@ -526,6 +527,22 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
                     .with_parts([part.id.clone()])
                     .with_at(part.pins.first().copied()),
                 );
+            } else if let Some(r) = part.p.get("r").and_then(|v| v.as_f64()) {
+                // repeat (SPICE r=): a time inside the list, before its last point; otherwise the list plays once
+                let ts: Vec<f64> = v.as_array().map(|a| a.iter().filter_map(|q| q.get(0).and_then(|t| t.as_f64())).collect()).unwrap_or_default();
+                if let (Some(&first), Some(&last)) = (ts.first(), ts.last()) {
+                    if !(r >= first && r < last) {
+                        out.push(
+                            Diag::warning(
+                                "W_PARAM",
+                                format!("{} repeats from r = {} s, which is not inside its points ({} to {} s): the points play once.", part.id, fmt_num(r), fmt_num(first), fmt_num(last)),
+                                format!("Set {} r to a time of its list before the last point (e.g. {}), or clear it.", part.id, fmt_num(first)),
+                            )
+                            .with_parts([part.id.clone()])
+                            .with_at(part.pins.first().copied()),
+                        );
+                    }
+                }
             }
         }
     }

@@ -60,7 +60,7 @@ fn source_waveforms() {
     assert!((w.value(6e-6) - 2.5).abs() < 1e-9);
     assert_eq!(w.value(9e-6), 0.0);
     assert!((w.next_breakpoint(1.2e-6) - 2e-6).abs() < 1e-15);
-    let p = Wave::Pwl(vec![(0.0, 0.0), (1e-3, 2.0), (2e-3, 2.0)]);
+    let p = Wave::Pwl { pts: vec![(0.0, 0.0), (1e-3, 2.0), (2e-3, 2.0)], td: 0.0, rep: None };
     assert!((p.value(0.5e-3) - 1.0).abs() < 1e-12);
     assert_eq!(p.value(5e-3), 2.0);
     assert_eq!(p.next_breakpoint(0.2e-3), 1e-3);

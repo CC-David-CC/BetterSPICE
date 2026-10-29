@@ -24,7 +24,7 @@ export const DEVICES = {
   vdc: { pins: ['+', '-'], two: true, p: { v: [N, 5] } },
   vsin: { pins: ['+', '-'], two: true, p: { amp: [N, 5], freq: [N, 50], offset: [N, 0], phase: [N, 0] } },
   vpulse: { pins: ['+', '-'], two: true, p: { v1: [N, 0], v2: [N, 5], delay: [N, 0], rise: [N, 1e-9], fall: [N, 1e-9], width: [N, 5e-6], period: [N, 1e-5] } },
-  vpwl: { pins: ['+', '-'], two: true, p: { points: [A, [[0, 0]]] } },
+  vpwl: { pins: ['+', '-'], two: true, p: { points: [A, [[0, 0]]], td: [N, 0], r: [N, null] } },
   idc: { pins: ['+', '-'], two: true, p: { i: [N, 1e-3] } },
   isin: { pins: ['+', '-'], two: true, p: { amp: [N, 1e-3], freq: [N, 50], offset: [N, 0] } },
   vcvs: { pins: ['+', '-', 'c+', 'c-'], p: { gain: [N, 1] } },

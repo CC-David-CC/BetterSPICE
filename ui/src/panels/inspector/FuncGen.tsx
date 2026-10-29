@@ -163,6 +163,27 @@ function BatteryFields({ part }: { part: Part }) {
   );
 }
 
+/** PWL time offset (SPICE td=) and repeat (r=: the points from that time to the last one repeat forever). */
+function PwlTiming({ part }: { part: Part }) {
+  const pts: [number, number][] = Array.isArray(part.p?.points) ? (part.p!.points as [number, number][]).filter(q => Array.isArray(q)) : [];
+  const times = pts.map(q => Number(q[0])).filter(isFinite).sort((a, b) => a - b);
+  const r = part.p?.r;
+  const on = typeof r === 'number' && isFinite(r);
+  const bad = on && times.length > 1 && !(r >= times[0] && r < times[times.length - 1]);
+  return (
+    <>
+      <Num part={part} k="td" label="Time offset" unit="s" def={0} />
+      <label class="insp-check">
+        <input type="checkbox" checked={on} disabled={times.length < 2}
+          onChange={e => setParam(part.id, 'r', (e.currentTarget as HTMLInputElement).checked ? (times[0] ?? 0) : undefined)} />
+        Repeat the points
+      </label>
+      {on && <Num part={part} k="r" label="Repeat from (a time in the list)" unit="s" def={0} />}
+      {on && <div class="fg-sum">{bad ? `Repeat from must be a time before the last point (${eng(times[times.length - 1], 's')}); the points play once.` : `After the last point the points from ${eng(r as number, 's')} on repeat, every ${eng(times[times.length - 1] - (r as number), 's')}.`}</div>}
+    </>
+  );
+}
+
 /** Every independent source: live preview plus all of its parameters (no "All parameters" dialog needed). */
 export function SourceFields({ part }: { part: Part }) {
   if (part.type === 'vfunc' || part.type === 'ifunc') return <FuncGenFields part={part} />;
@@ -171,7 +192,7 @@ export function SourceFields({ part }: { part: Part }) {
   return (
     <div class="fg">
       <WavePreview part={part} />
-      {part.type === 'vpwl' ? <PwlEditor part={part} /> : defs?.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={k === (MAIN_KEY[part.type] ?? defs[0][0])} />)}
+      {part.type === 'vpwl' ? <><PwlEditor part={part} /><PwlTiming part={part} /></> : defs?.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={k === (MAIN_KEY[part.type] ?? defs[0][0])} />)}
     </div>
   );
 }

@@ -18,7 +18,7 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | `vdc` | +, − | `v` (5) | |
 | `vsin` | +, − | `amp` (5), `freq` (50), `offset` (0), `phase` (0, degrees), `delay` (0, s) | before `delay` the value holds where the sine starts (offset + amp·sin(phase)); exports as SPICE SIN with TD |
 | `vpulse` | +, − | `v1` (0), `v2` (5), `delay` (0), `rise` (1e-9), `fall` (1e-9), `width` (5e-6), `period` (1e-5) | PWM / clock |
-| `vpwl` | +, − | `points` ([[0,0]]) | array of [t, v] |
+| `vpwl` | +, − | `points` ([[0,0]]), `td` (0, s), `r` (unset, s) | array of [t, v]; `td` starts the list that much later (the first value holds until then); `r` (SPICE `r=`) repeats the section from time `r` to the last point forever after the last point (`r` = 0 repeats the whole list); an `r` outside the list warns `W_PARAM` and the list plays once. SPICE export `PWL(...) r= td=` |
 | `vfunc` | +, − | variant / `wave` square \| sine \| triangle \| sawtooth; `freq` (1e3), `vpp` (5), `levels` from0 (0…vpp) \| centred (±vpp/2) \| custom (`offset` = mid level), `duty` (0.5: square high time at the 50 % level, triangle rising part), `rise`, `fall` (1e-9; sawtooth fall), `phase` (deg, advances), `delay` (s: every wave holds its start-of-period level until then; the sine holds the mid level) | function generator; square/triangle/sawtooth are exact PWL pulses (SPICE PULSE on export) |
 | `vsquare` | +, − | `vlo` (0), `vhi` (5), `freq` (1e3), `duty` (0.5, high time at the 50 % level), `delay` (0, s: low until then) | simple square wave, 1 ns edges |
 | `ifunc` | +, − | as `vfunc` with `ipp` (2e-3) | current function generator; current leaves the + pin |

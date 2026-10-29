@@ -4,7 +4,7 @@ import type { BscPart } from '../types';
 import { gndDomain } from '../types';
 import { pnjlim } from './solver';
 import { funcShape, shapeValue, type FuncShape } from '../funcgen';
-import { squareShape, batteryVoc, batR } from '../sourcewave';
+import { squareShape, batteryVoc, batR, pwlRepeat, pwlLocal } from '../sourcewave';
 import { wireGeom } from '../wiregeom';
 import { Script, ScriptError } from './rhai';
 
@@ -326,8 +326,15 @@ function pwl(points: any, t: number): number {
   return +points[points.length - 1][1];
 }
 class Vpwl extends VSrc {
-  spec: ParamSpec = { points: { def: [[0, 0]], str: true } };
-  value(t: number) { return pwl(this.p.points, t); }
+  spec: ParamSpec = { points: { def: [[0, 0]], str: true }, td: { def: 0 }, r: { def: undefined } };
+  private list: [number, number][] = [[0, 0]];
+  private rep: number | undefined;
+  setup() {
+    const a = Array.isArray(this.p.points) ? this.p.points.filter((q: any) => Array.isArray(q) && q.length >= 2).map((q: any) => [+q[0], +q[1]] as [number, number]) : [];
+    this.list = a.length ? a.sort((x: [number, number], y: [number, number]) => x[0] - y[0]) : [[0, 0]];
+    this.rep = pwlRepeat(this.list, this.p.r);
+  }
+  value(t: number) { return pwl(this.list, pwlLocal(t, this.list, +this.p.td || 0, this.rep)); }
 }
 class Battery extends Dev {
   spec: ParamSpec = { v: { def: undefined }, r: { def: undefined }, soc: { def: undefined }, cells: { def: undefined }, capacity_ah: { def: 2, gt: 0 } };

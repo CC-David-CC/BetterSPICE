@@ -771,6 +771,14 @@
                   "points": {
                     "type": "array",
                     "description": "default [[0,0]]"
+                  },
+                  "td": {
+                    "type": "number",
+                    "description": "default 0"
+                  },
+                  "r": {
+                    "type": "number",
+                    "description": "default none"
                   }
                 },
                 "description": "Parameters in SI units. Unknown keys are kept and ignored (validator warns)."

@@ -16,7 +16,16 @@ pub enum Wave {
     /// negative delay is a plain time shift)
     Sin { amp: f64, freq: f64, offset: f64, phase: f64, delay: f64 },
     Pulse { v1: f64, v2: f64, delay: f64, rise: f64, fall: f64, width: f64, period: f64 },
-    Pwl(Vec<(f64, f64)>),
+    /// points (time order), time offset `td` (the list starts td later) and the repeat time `rep` (SPICE `r=`:
+    /// after the last point the section from `rep` to the last point repeats forever; None = play once)
+    Pwl { pts: Vec<(f64, f64)>, td: f64, rep: Option<f64> },
+}
+
+/// Repeat time of a PWL list: `r` when it lies inside the list, before the last point (else no repeat).
+pub fn pwl_repeat(pts: &[(f64, f64)], r: Option<f64>) -> Option<f64> {
+    let r = r?;
+    let (first, last) = (pts.first()?.0, pts.last()?.0);
+    (r.is_finite() && r >= first && r < last).then_some(r)
 }
 
 impl Wave {
@@ -68,7 +77,8 @@ impl Wave {
                 }
                 // lookups bisect: keep the table in time order (stable, so equal times keep their order)
                 pts.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-                Wave::Pwl(pts)
+                let rep = pwl_repeat(&pts, p.p.get("r").and_then(|v| v.as_f64()));
+                Wave::Pwl { td: p.num("td", 0.0), rep, pts }
             }
             _ => Wave::Dc(0.0),
         }
@@ -141,7 +151,8 @@ impl Wave {
                     *v1
                 }
             }
-            Wave::Pwl(p) => {
+            Wave::Pwl { pts: p, td, rep } => {
+                let t = Self::pwl_local(p, *td, *rep, t);
                 if t <= p[0].0 {
                     return p[0].1;
                 }
@@ -161,7 +172,7 @@ impl Wave {
     }
 
     pub fn has_breakpoints(&self) -> bool {
-        matches!(self, Wave::Pulse { .. } | Wave::Pwl(_)) || matches!(self, Wave::Sin { delay, .. } if *delay > 0.0)
+        matches!(self, Wave::Pulse { .. } | Wave::Pwl { .. }) || matches!(self, Wave::Sin { delay, .. } if *delay > 0.0)
     }
 
     pub fn next_breakpoint(&self, t: f64) -> f64 {
@@ -180,9 +191,40 @@ impl Wave {
                 }
                 base + 2.0 * period
             }
-            Wave::Pwl(p) => p.get(p.partition_point(|q| q.0 <= t)).map(|q| q.0).unwrap_or(f64::INFINITY),
+            Wave::Pwl { pts: p, td, rep } => {
+                let u = t - td;
+                let last = p[p.len() - 1].0;
+                match rep {
+                    // repeating: corners of the pass that holds u (and the start of the next pass)
+                    Some(r) if u >= last => {
+                        let per = last - r;
+                        let k = ((u - last) / per).floor();
+                        let base = last + k * per;
+                        let i0 = p.partition_point(|q| q.0 < *r);
+                        for q in &p[i0..] {
+                            let b = base + (q.0 - r) + td;
+                            if b > t && q.0 > *r {
+                                return b;
+                            }
+                        }
+                        base + per + td
+                    }
+                    _ => p.get(p.partition_point(|q| q.0 <= u)).map(|q| q.0 + td).unwrap_or(if rep.is_some() { last + td } else { f64::INFINITY }),
+                }
+            }
             Wave::Sin { delay, .. } if t < *delay => *delay,
             _ => f64::INFINITY,
+        }
+    }
+
+    /// Time to look up in a PWL list: shifted by `td`; past the last point of a repeating list, folded back into
+    /// the section rep .. last.
+    fn pwl_local(p: &[(f64, f64)], td: f64, rep: Option<f64>, t: f64) -> f64 {
+        let u = t - td;
+        let last = p[p.len() - 1].0;
+        match rep {
+            Some(r) if u > last => r + (u - last).rem_euclid(last - r),
+            _ => u,
         }
     }
 

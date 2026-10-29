@@ -98,6 +98,7 @@ Required codes (detect **before** solving where possible):
 | `E_VSRC_SHORT` | a voltage source with both pins on the same net |
 | `E_ISRC_OPEN` | a current source with no path (series with caps or open) |
 | `E_PARAM` | invalid parameter value (names part, key, value, allowed range) |
+| `W_PARAM` (warning) | parameters that are valid one by one but do not fit together, so the part runs differently than written: a vpwl repeat time `r` outside its points, a vpulse whose rise + width + fall is longer than its period (says what to change) |
 | `W_ISO_TIED` (warning) | an isolated ground domain is wired to the main ground or to another domain (SYMBOLS.md rule 3a) |
 | `E_SINGULAR` | matrix singular: names the net or source the bad row belongs to |
 | `E_NEWTON` | Newton did not converge: names the device(s) with the largest update, their pin voltages, time and step |
