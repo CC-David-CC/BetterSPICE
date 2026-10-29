@@ -254,10 +254,19 @@ function snapAt(t: number): Frame | null {
   const best = lo > 0 && Math.abs(snaps[lo - 1].t - t) < Math.abs(snaps[lo].t - t) ? snaps[lo - 1] : snaps[lo];
   return snapTail && Math.abs(snapTail.t - t) < Math.abs(best.t - t) ? snapTail : best;
 }
-/** A raw copy as the readouts see it: on the sheet being viewed, with its wire currents. */
+/** A raw copy as the readouts see it: on the sheet being viewed, with its wire currents. The same copy on the same
+ *  doc and sheet gives the same frame: readoutFrame re-runs on every new live frame, and a new object each time made
+ *  every readout (Measurements, the inspector, the canvas's probe tags) re-render on each stepped frame while paused,
+ *  however still the playhead stood (Step ran 5 to 10 times slower). */
+let viewMemo: { s: Frame; d: BscDoc; path: unknown; topo: unknown; flat: unknown; f: LiveFrame } | null = null;
 function snapView(s: Frame): LiveFrame {
-  const f = viewFrame(s);
-  return { ...f, wireI: wireCurrents(doc.peek(), topology.peek(), f.pinI, undefined, sheetPinCurrents(s)), seq: -1 };
+  const d = doc.peek(), path = sheetPath.peek(), topo = topology.peek();
+  const m = viewMemo;
+  if (m && m.s === s && m.d === d && m.path === path && m.topo === topo && m.flat === flat) return m.f;
+  const v = viewFrame(s);
+  const f: LiveFrame = { ...v, wireI: wireCurrents(d, topo, v.pinI, undefined, sheetPinCurrents(s)), seq: -1 };
+  viewMemo = { s, d, path, topo, flat, f };
+  return f;
 }
 /** What the readouts show: the moment under the scope's playhead while paused, else the live frame (4 Hz). */
 export const readoutFrame = computed<LiveFrame | null>(() => {
