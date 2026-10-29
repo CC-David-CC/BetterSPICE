@@ -23,7 +23,7 @@ function advancedCount(part: Part, defs: ParamDef[]) {
 import { CodeTab } from './CodeTab';
 import { basicDefaultsFor } from './basicDefaults';
 import { applyOps, describeIds, parseWireId } from '@/state/circuit';
-import { readoutFrame, pointV } from '@/state/sim';
+import { readoutFrame, pointV, probeValue } from '@/state/sim';
 import { CATALOG } from '@/editor';
 import { SOURCE_TYPES, isSourceType } from '@/editor/retype';
 import { SourceFields } from './FuncGen';
@@ -211,7 +211,6 @@ export function Inspector() {
 
 /** Wires, net labels and probes: what they are and the live voltage there. */
 function OtherSelection({ ids }: { ids: string[] }) {
-  readoutFrame.value;
   const first = ids[0];
   let pt: [number, number] | undefined, title = describeIds(ids), kind = 'Selection';
   const w = parseWireId(first);
@@ -219,12 +218,15 @@ function OtherSelection({ ids }: { ids: string[] }) {
   else if (first.startsWith('l:')) { const m = /@(-?\d+),(-?\d+)$/.exec(first); if (m) pt = [+m[1], +m[2]]; kind = 'Net label'; }
   const probe = first.startsWith('p:') ? doc.value.probes.find(p => 'p:' + p.label === first) : undefined;
   if (probe) { pt = probe.at; kind = 'Probe'; }
-  const v = pt ? pointV(pt, readoutFrame.value) : NaN;
+  // a probe reads what its tag and the scope show: V(at), V(at) − V(ref) or the current into its part
+  const f = readoutFrame.value;
+  const v = probe ? (f ? probeValue(probe, f, doc.value) : NaN) : pt ? pointV(pt, f) : NaN;
+  const unit = probe?.kind === 'i' ? 'A' : 'V', what = probe?.kind === 'i' ? 'Current' : probe?.kind === 'vd' ? 'Difference' : 'Voltage';
   return (
     <div class="insp" key={ids.join(' ')}>
       <div class="insp-head"><div class="insp-t"><div class="insp-title">{kind}</div><div class="insp-type">{title}</div></div></div>
       <div class="insp-read">
-        <div class="stat"><div class="stat-lab">Voltage</div><div class="stat-fig">{isFinite(v) ? eng(v, 'V') : '–'}</div></div>
+        <div class="stat" title={isFinite(v) ? eng(v, unit, 6) : undefined}><div class="stat-lab">{what}</div><div class="stat-fig">{isFinite(v) ? eng(floored(v, unit), unit) : '–'}</div></div>
         <div class="stat"><div class="stat-lab">Items</div><div class="stat-fig">{ids.length}</div></div>
         <div class="stat"><div class="stat-lab">Grid point</div><div class="stat-fig">{pt ? `${pt[0]}, ${pt[1]}` : '–'}</div></div>
       </div>
