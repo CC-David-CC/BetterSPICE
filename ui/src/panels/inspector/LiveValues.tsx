@@ -2,11 +2,16 @@
 // the moment under the scope's playhead while paused): the device's own quantities (a MOSFET's Vgs, Vds, Id and
 // region, a BJT's Vbe, Vce, Ic, Ib and beta, a diode's Vf and If), every pin's voltage and current, the power it
 // takes, and the engine's extra readouts for it.
-import { useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { readoutFrame, partReading, floored } from '@/state/sim';
 import { eng } from '@/shell/format';
 import { CATALOG } from '@/editor';
 import type { BscPart } from '@/engine/types';
+import { rememberPref } from '@/state/ui';
+
+/** Folded or open, for every part (the inspector remounts on each selection) and remembered with the view prefs. */
+const liveOpen = signal(true);
+rememberPref('liveValuesOpen', liveOpen, v => typeof v === 'boolean');
 
 type Row = { label: string; value: number | string; unit?: string; title?: string };
 
@@ -42,7 +47,7 @@ function deviceRows(part: BscPart, V: number[], I: number[]): Row[] {
 }
 
 export function LiveValues({ part }: { part: BscPart }) {
-  const [open, setOpen] = useState(true);
+  const open = liveOpen.value, setOpen = (v: boolean) => { liveOpen.value = v; };
   const f = readoutFrame.value;
   if (!f || part.pins.length < 2) return null;
   const r = partReading(part.id, f);
