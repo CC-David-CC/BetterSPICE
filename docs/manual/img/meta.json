@@ -28,7 +28,7 @@
   },
   "menu-place": {
    "w": 920,
-   "h": 534,
+   "h": 554,
    "errors": []
   },
   "menu-simulate": {
@@ -42,8 +42,8 @@
    "errors": []
   },
   "menu-tools": {
-   "w": 352,
-   "h": 244,
+   "w": 280,
+   "h": 214,
    "errors": []
   },
   "menu-examples": {
@@ -577,7 +577,7 @@
    "h": 50
   },
   "simgrp": {
-   "x": 1014.578125,
+   "x": 1049.578125,
    "y": 42.5,
    "w": 394.859375,
    "h": 32
@@ -1069,6 +1069,13 @@
    "menu": "Place"
   },
   {
+   "id": "tool.meter",
+   "label": "Meter probe (shows its value on the schematic)",
+   "hotkey": "Shift+P",
+   "scope": "editor",
+   "menu": "Place"
+  },
+  {
    "id": "tool.text",
    "label": "Text",
    "hotkey": "T",
@@ -1478,13 +1485,6 @@
    "id": "tools.search",
    "label": "Search models and parts",
    "hotkey": "/",
-   "scope": "shell",
-   "menu": "Tools"
-  },
-  {
-   "id": "tools.aiDemo",
-   "label": "Simulate an AI agent session (demo)",
-   "hotkey": "Ctrl+Alt+I",
    "scope": "shell",
    "menu": "Tools"
   },
