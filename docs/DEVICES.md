@@ -14,7 +14,7 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | `xfmr` | p1, p2, s1, s2 | `lp` (1e-3), `ratio` (1), `k` (0.999) | coupled inductors |
 | `switch` | a, b | `closed` (1), `ron` (0.01), `roff` (1e9) | clicking toggles |
 | `vswitch` | a, b, c+, c− | `von` (1), `voff` (0), `ron` (0.01), `roff` (1e9) | smooth transition between voff and von |
-| `fuse` | a, b | `r` (0.01), `itrip` (1) | opens permanently above itrip |
+| `fuse` | a, b | `irated` (1), `itrip` (1.5·irated), `i2t` (0.7·irated² fast, 20·irated² slow / breaker), `r` (0.1/irated^1.3 cold), `r_hot` (4), `vrated` (250), `imag` (10·irated, breaker), `t_open` (98 °C; 70 thermostat), `t_close` (t_open − 15), `t_amb` (25), `rth` (50 °C/W), `tau_th` (10 s), `roff` (1e9), `blown` (0) | variant `fast` \| `slow` \| `breaker` (I²t melting, breaker also trips at once above `imag`), `thermal` (open when `t_amb` ≥ `t_open`), `thermostat` (self-heating, recloses at `t_close`); no variant: `r` (0.01), opens at once above `itrip` (1) |
 | `vdc` | +, − | `v` (5) | |
 | `vsin` | +, − | `amp` (5), `freq` (50), `offset` (0), `phase` (0, degrees), `delay` (0, s) | before `delay` the value holds where the sine starts (offset + amp·sin(phase)); exports as SPICE SIN with TD |
 | `vpulse` | +, − | `v1` (0), `v2` (5), `delay` (0), `rise` (1e-9), `fall` (1e-9), `width` (5e-6), `period` (1e-5) | PWM / clock |
@@ -34,11 +34,11 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | type | pins | params (default) | variants |
 |---|---|---|---|
 | `diode` | anode, cathode | `is` (1e-14), `n` (1), `rs` (0), `bv` (inf), `ibv` (1e-3), `cj0` (0), `tt` (0); plus every ngspice level-1 diode parameter (see "Full SPICE device models" below) | `rectifier`, `signal`, `schottky`, `zener`, `tvs`, `varactor` (symbol only; physics from params) |
-| `led` | anode, cathode | `is` (1e-18), `n` (1.9), `rs` (2), `color` ("red") | glow ∝ current |
+| `led` | anode, cathode | `color` ("red"; orange, yellow, green, blue, white, uv, ir); `is`, `n`, `rs` default by colour: red 1e-18 / 1.9 / 2, orange / yellow 1e-19 / 1.9 / 2, green 1e-20 / 2.0 / 2, blue / white / uv 1e-22 / 2.6 / 2, ir 1e-16 / 1.6 / 1; plus the diode parameters | glow ∝ current |
 | `npn`, `pnp` | c, b, e | `is` (1e-14), `bf` (100), `br` (1), `vaf` (inf), `rb` (0), `cje` (0), `cjc` (0); plus the full ngspice Gummel-Poon set | `darlington` (symbol) |
 | `nmos`, `pmos` | d, g, s [, b] | `vto` (2 / −2), `kp` (0.1), `lambda` (0.01), `bodyDiode` (1 for power), `cgs` (0), `cgd` (0), `rds_on` (derived); `level` 1/2/3 with all ngspice MOS1/2/3 parameters, or `vdmos` (variant or param) for the ngspice VDMOS | `enh` (default), `dep` (depletion: vto sign flipped), `4pin` (adds bulk pin b), `power` (3-pin, body diode drawn), `gan`, `sic` (symbols) |
 | `njf`, `pjf` | d, g, s | `vto` (−2 / 2), `beta` (1e-3), `lambda` (0); plus every ngspice JFET (level 1) parameter | |
-| `igbt` | c, g, e | `vth` (5), `kp` (1), `vce_sat` (1.5) | |
+| `igbt` | c, g, e | `vth` (5), `kp` (1), `vce_sat` (1.5), `cgs` (0), `cgd` (0) | |
 
 ## Analog ICs
 
@@ -53,7 +53,7 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 
 | type | pins | params (default) | physics |
 |---|---|---|---|
-| `reg` | in, out, gnd | `kind` ("ldo"), `vset` (5), `vdo` (0.3), `rout` (0.05), `iq` (1e-3), `ilim` (1), `psrr_db` (60), `noise_vrms` (0), `eff` (0.9), `fsw` (5e5), `ripple` (0.02), `tau` (2e-5) | `ldo`: out = min(vset, vin − vdo) + PSRR-scaled input ripple; `buck`/`boost`/`buckboost`: averaged out with first-order response `tau`, triangle ripple at fsw, input current = Pout / (eff · vin); `chargepump`: out = −vin or 2·vin with rout; `iso`: isolated (gnd = output return); `ref`: precision source |
+| `reg` | in, out, gnd | `kind` ("ldo"), `vset` (5), `vdo` (0.3), `rout` (0.05), `iq` (1e-3), `ilim` (1), `psrr_db` (60), `eff` (0.9), `fsw` (5e5), `ripple` (0.02), `tau` (2e-5), `uvlo` (1, input voltage where the block turns on), `mult` (−1; charge pump out / in: −1 inverter, 2 doubler) | `ldo`: out = min(vset, vin − vdo) + PSRR-scaled input ripple; `buck`/`boost`/`buckboost`: averaged out with first-order response `tau`, triangle ripple at fsw, input current = Pout / (eff · vin); `chargepump`: out = −vin or 2·vin with rout; `iso`: isolated (gnd = output return); `ref`: precision source |
 
 All power-block kinds limit output current at `ilim` and report thermal power `(vin − vout)·i` (LDO) or `Pout·(1/eff − 1)` (switchers).
 
@@ -61,10 +61,10 @@ All power-block kinds limit output current at `ilim` and report thermal power `(
 
 | type | pins | params |
 |---|---|---|
-| `not` | in, out | `vdd` (5), `tpd` (1e-8) |
-| `and`, `or`, `nand`, `nor`, `xor` | in1, in2, out | `vdd`, `tpd` |
-| `dff` | d, clk, q, qn | `vdd`, `tpd` |
-| `counter4` | clk, q0, q1, q2, q3 | `vdd` |
+| `not` | in, out | `vdd` (5), `tpd` (1e-8), `rout` (50) |
+| `and`, `or`, `nand`, `nor`, `xor` | in1, in2, out | `vdd`, `tpd`, `rout` |
+| `dff` | d, clk, q, qn | `vdd`, `tpd`, `rout` |
+| `counter4` | clk, q0, q1, q2, q3 | `vdd`, `tpd`, `rout` |
 
 ## Mixed-signal control (digital code drives the analog circuit)
 
@@ -115,10 +115,10 @@ One engine model per control architecture; real parts are `.bspart` presets that
 
 | type | pins | key params | notes |
 |---|---|---|---|
-| `adc` | ain, clk (optional), d0…d(n−1) or `bus` output, gnd | `bits`, `fs`, `vref`, `arch` (sar / sigma_delta) | digital bus shown in the logic analyzer |
+| `adc` | ain, clk (optional), d0…d(n−1) or `bus` output, gnd | `bits` (8), `fs` (1e5; 0 = on clk edges), `vref` (vhi), `arch` (sar / sigma_delta), `tconv` (0.5/fs), `osr` (64, sigma-delta); digital I/O `vhi` (5), `vth` (vhi/2), `hyst` (0.02·vhi), `rout` (50), `tr` (1e-8) | digital bus shown in the logic analyzer |
 | `dac` | d0…d(n−1) or `bus`, out, gnd | `bits`, `vref`, `tsettle` | |
 | `sh` | in, ctrl, out, gnd | `tacq`, `droop` | sample and hold |
-| `vco` | ctrl, out, gnd | `f0`, `kvco` (Hz/V), `vhi` | |
+| `vco` | ctrl, out, gnd | `f0` (1e3), `kvco` (1e3 Hz/V), `fmin` (1e-3·f0), `fmax` (inf), `duty` (0.5), `vhi`, `rout`, `tr` | |
 | `pfd` | ref, fb, up, dn, gnd | | phase-frequency detector for PLLs |
 | `divider` | in, out, gnd | `n` | frequency divider |
 | `pid` | in, sp, out, gnd | `kp`, `ki`, `kd`, `fs`, `out_min`, `out_max` | no-code discrete PID |
@@ -126,7 +126,7 @@ One engine model per control architecture; real parts are `.bspart` presets that
 | `fsm` | inputs…, outputs…, gnd | `states`, `transitions` (JSON), `clk` | state machine, like LTspice `.machine` |
 | `lut` | in, out, gnd | `table` ([[x, y]…]), `interp` | lookup table / nonlinear map |
 | `deadtime` | in, outA, outB, gnd | `td` | complementary PWM with dead time |
-| `softstart`, `uvlo`, `ocp` | per block | thresholds, times | protection building blocks |
+| `softstart`, `uvlo`, `ocp` | per block | softstart `vset` (1), `tss` (1e-3), `tdis` (1e-5); uvlo `von` (4.5), `voff` (von − 0.5), `tpd` (1e-7); ocp `vth` (0.1), `tdelay` (1e-6), `latch` (1), `tretry` (1e-3), `invert` (0); all with the digital I/O keys | protection building blocks |
 | `hdl` | per module ports | `source` (Verilog subset), `clk` | phase 2: Verilog-subset interpreter for logic; accurate mode via ngspice XSPICE / GHDL |
 
 All digital outputs are sources with finite edge time; digital buses and states are recorded for the **logic analyzer** view next to the analog scope. Every block reports exact Diags (e.g. `E_PARAM` "U2 pwmctl: dmax 1.2 out of range 0..1").
