@@ -17,6 +17,12 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
   );
 }
 
+/** Nothing drawn on the sheet. Sheets, labels, flags, ports and buses count: a top level of sheet boxes joined by labels
+ *  was refused as empty ("Nothing to export") while the preview showed it. */
+function isEmpty(d: ReturnType<typeof doc.peek>): boolean {
+  return ![d.parts, d.wires, d.labels, d.graphics, d.sheets, d.power, d.globals, d.ports, d.buses].some(l => Array.isArray(l) && l.length > 0);
+}
+
 export function ExportImage() {
   const [fmt, setFmt] = useState<Fmt>('svg');
   const [theme, setTheme] = useState<'light' | 'dark' | 'current'>('light');
@@ -34,7 +40,7 @@ export function ExportImage() {
 
   const save = async () => {
     const d0 = doc.peek();
-    if (!d0.parts.length && !d0.wires.length && !(d0.graphics?.length)) { showToast('Nothing to export: the sheet is empty.'); return; }
+    if (isEmpty(d0)) { showToast('Nothing to export: the sheet is empty.'); return; }
     try {
       if (fmt === 'svg') {
         const name = base + '.svg';
@@ -53,7 +59,7 @@ export function ExportImage() {
   /** The picture as a PNG on the clipboard (the usual way into a chat or a slide), at the chosen resolution. */
   const copy = async () => {
     const d0 = doc.peek();
-    if (!d0.parts.length && !d0.wires.length && !(d0.graphics?.length)) { showToast('Nothing to copy: the sheet is empty.'); return; }
+    if (isEmpty(d0)) { showToast('Nothing to copy: the sheet is empty.'); return; }
     try {
       if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) throw new Error('this window has no image clipboard');
       const png = await exportPng(Number(scale), opts);
