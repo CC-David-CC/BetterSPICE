@@ -98,6 +98,8 @@ Beyond `step`, the `ctrl` block exposes MCU-style peripherals so real firmware p
 - **DAC:** `dac(ch, volts)`; **UART text:** `print(msg)` goes to the Console.
 - Fixed-point option: `#{ q: 15 }` in `init` makes arithmetic helpers saturate like Q15 firmware.
 
+The `mcu` part (DEVICES_EXT.md B9) runs the same Rhai API on mapped pins, or, the usual choice for new circuits, a program in the MCU language (`pin LED out`, `loop` ... `end`, `send OLED 0x3C ...`): GPIO, ADC, DAC, PWM, UART, I2C, SPI and CAN with electrical behaviour at the pins; its declarations become the chip's pins. See docs/MCU_PERIPHERALS.md. The `ctrl` block stays Rhai-only (a behavioural block without supply pins); the MCU language lives on `mcu`, which has the VDD / GND pins its drives, pull-ups and thresholds need.
+
 ## Controller and driver ICs (behavioural, parametrised from datasheets)
 
 One engine model per control architecture; real parts are `.bspart` presets that fill the params (see `parts/library/`).
