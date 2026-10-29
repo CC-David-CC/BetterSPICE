@@ -1593,7 +1593,7 @@ export class Editor {
         C.moveElements(dr.ids, dr.dx, dr.dy);
       } else if (!dr.moved && dr.clickId && !dr.additive) {
         // click toggles / cycles a switch
-        toggleSwitch(dr.clickId);
+        toggleSwitch(dr.clickId, dr.start);
         C.select([dr.clickId]);
       }
     } else if (dr.kind === 'tag') {

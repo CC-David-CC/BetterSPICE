@@ -35,7 +35,7 @@ const T: Record<string, Row[]> = {
     ['imax', 'Load current rating', 'A', 2], ['vtm', 'On-state voltage (AC)', 'V', 1], ['ih', 'Holding current (AC)', 'A', 0.05], ['vzc', 'Zero-cross window (AC)', 'V', 15], ['roff', 'Off-state resistance', 'Ω', 1e7],
   ],
   sw: [
-    ['state', 'Position', '', 0, 'M', { note: 'Click the switch on the canvas: toggles, steps a rotary, holds a push button. DIP switches: a bit mask (bit k = switch k + 1 on).' }],
+    ['state', 'Position', '', 0, 'M', { note: 'Click the switch on the canvas: toggles, steps a rotary, holds a push button. DIP switches: click the switch under the pointer; here a bit mask (bit k = switch k + 1 on).' }],
     ['ron', 'Contact resistance', 'Ω', 0.02], ['positions', 'Positions (rotary)', '', 8, '', { min: 2, max: 8 }], ['bounce', 'Bounce window on closing', 's', 0],
     ['b_field', 'Applied magnetic field (reed)', 'T', 0, '', { min: 0, max: 5e-3 }], ['b_close', 'Closing field (reed)', 'T', 1e-3],
     ['imax', 'Contact current rating', 'A', 3], ['t_break', 'Break-before-make gap', 's', 1e-3], ['roff', 'Open-contact resistance', 'Ω', 1e9],

@@ -102,9 +102,22 @@ export function editPartValue(host: HTMLElement, x: number, y: number, partId: s
   return true;
 }
 
-/** Toggle a switch, or step a selector switch to its next position (click on the part, "Toggle" in its menu). */
-export function toggleSwitch(id: string): boolean {
+/** Toggle a switch, or step a selector switch to its next position (click on the part, "Toggle" in its menu). On a DIP
+ *  switch `at` (the grid point clicked) picks the switch under the pointer: its row runs from pin com k to pin a k;
+ *  `state` is a bit mask (bit k-1 = switch k on). */
+export function toggleSwitch(id: string, at?: Pt): boolean {
   const part = C.doc.peek().parts.find(p => p.id === id);
+  if (part && part.type === 'sw' && /^dip\d+$/.test(part.variant || '') && at && part.pins.length >= 2) {
+    let k = 0, best = Infinity;
+    for (let j = 0; 2 * j + 1 < part.pins.length; j++) {
+      const [a, b] = [part.pins[2 * j], part.pins[2 * j + 1]];
+      const d = Math.hypot(at[0] - (a[0] + b[0]) / 2, at[1] - (a[1] + b[1]) / 2);
+      if (d < best) { best = d; k = j; }
+    }
+    const st = (Math.round(Number(part.p?.state ?? 0)) || 0) ^ (1 << k);
+    C.applyOps({ op: 'set', id: part.id, key: 'state', value: st }, 'user', { summary: `${part.id}: switch ${k + 1} ${st & (1 << k) ? 'on' : 'off'}` });
+    return true;
+  }
   if (part && part.type === 'switch') {
     const closed = part.p?.closed === 0 || part.p?.closed === false ? 1 : 0;
     C.applyOps({ op: 'set', id: part.id, key: 'closed', value: closed }, 'user', { summary: `${part.id} ${closed ? 'closed' : 'opened'}` });
