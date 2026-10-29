@@ -226,22 +226,30 @@ function copyRaw(): Frame {
   return { t: raw.t, nodeV: Float64Array.from(raw.nodeV), pinI, netOfPoint: raw.netOfPoint,
     extra: raw.extra ? Object.fromEntries(Object.entries(raw.extra).map(([k, v]) => [k, { ...v }])) : raw.extra };
 }
+/** Every `snapStride`-th copy is kept (like the scope history's stride: halving alone thinned the start of a long run
+ *  again at every halving, a 30-minute run kept 1 copy in its first 15); the newest one is always kept as the tail. */
+let snapStride = 1, snapSkip = 0;
+let snapTail: Frame | null = null;
+function snapReset() { snaps = []; snapStride = 1; snapSkip = 0; snapTail = null; }
 function snapPush(f: Frame) {
-  const last = snaps[snaps.length - 1];
-  if (last && f.t < last.t) snaps = [];
-  else if (last && f.t === last.t) snaps.pop();
+  const last = snapTail ?? snaps[snaps.length - 1];
+  if (last && f.t < last.t) snapReset();
+  else if (last && f.t === last.t) { if (snapTail) snapTail = f; else snaps[snaps.length - 1] = f; return; }
+  if (snapSkip > 0) { snapSkip--; snapTail = f; return; }
+  snapSkip = snapStride - 1; snapTail = null;
   snaps.push(f);
   let size = f.nodeV.length;
   for (const a of f.pinI) size += a ? a.length : 0;
   const max = Math.max(64, Math.min(20000, Math.floor(SNAP_FLOATS / Math.max(1, size))));
-  if (snaps.length > max) snaps = snaps.filter((_, k) => k % 2 === 0 || k === snaps.length - 1);
+  if (snaps.length > max) { snaps = snaps.filter((_, k) => k % 2 === 0); snapStride *= 2; snapSkip = snapStride - 1; }
 }
 /** The copy nearest to run time t. */
 function snapAt(t: number): Frame | null {
-  if (!snaps.length) return null;
+  if (!snaps.length) return snapTail;
   let lo = 0, hi = snaps.length - 1;
   while (lo < hi) { const m = (lo + hi) >> 1; if (snaps[m].t < t) lo = m + 1; else hi = m; }
-  return lo > 0 && Math.abs(snaps[lo - 1].t - t) < Math.abs(snaps[lo].t - t) ? snaps[lo - 1] : snaps[lo];
+  const best = lo > 0 && Math.abs(snaps[lo - 1].t - t) < Math.abs(snaps[lo].t - t) ? snaps[lo - 1] : snaps[lo];
+  return snapTail && Math.abs(snapTail.t - t) < Math.abs(best.t - t) ? snapTail : best;
 }
 /** A raw copy as the readouts see it: on the sheet being viewed, with its wire currents. */
 function snapView(s: Frame): LiveFrame {
@@ -515,7 +523,7 @@ function editEngine(r: BscDoc) {
 function sendEdit(r: BscDoc) {
   lastEditT = raw.t;
   // the readouts' copies follow the old part and net list: a paused playhead now reads the frames after the edit
-  snaps = [];
+  snapReset();
   const d = engineInput(r);
   const v = ++docV; sentV = v;
   topoInflight++;
@@ -559,7 +567,7 @@ export async function useEngine(prefer?: 'js' | 'wasm') {
 export function clearTraces() { resetTraces(); }
 function resetTraces() {
   const d = engineDoc;
-  snaps = [];
+  snapReset();
   history = newHistory(d.probes.length);
   traces.value = { probes: d.probes, store: newStore(d.probes.length), window: traces.peek().window, version: traces.peek().version + 1 };
   nextSample = 0;
@@ -706,7 +714,7 @@ function resumeEngine(r: BscDoc, key: number, st: TabLive) {
   raw.t = st.t; rawValid = false;
   // its diagnostics and run state at once, not on the reply: a tab left again before the reply was parked with the
   // previous tab's (a blown fuse's warning then showed in a circuit without a fuse)
-  snaps = []; frameRead.value = null;
+  snapReset(); frameRead.value = null;
   batch(() => { time.value = st.t; frame.value = null; frameSlow.value = null; running.value = st.running; [loadDiags.value, engineDiags.value, runDiags.value] = st.diags; halted.value = st.halted; });
   void request({ t: 'resume', id: ++reqId, v, key, doc: d, sampler: buildSampler(d) }, 'resume');
   sendRun();
