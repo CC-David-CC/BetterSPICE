@@ -65,6 +65,8 @@ function Section({ id, title, aside, children }: { id: string; title: string; as
 }
 
 let scrubSeq = 0;
+/** merge key of the group scrub in progress: one undo step per drag */
+let groupScrubKey = '';
 function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) {
   const d = hinted(part.type, d0);
   const typical = basicDefaultsFor(part.type, part.variant);
@@ -109,9 +111,9 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
   const canSlide = isFinite(v) && !many;
   const slider = canSlide && sliderShown(part, d.key, !!d.main);
   // scrubbing the label: a live edit per step, one undo step per drag (several parts: one op for all of them)
-  let gkey = '';
+  // (the key lives outside the render: every step re-renders the inspector, and a key kept in this closure was lost)
   const scrub = many
-    ? { onStart: () => { gkey = `scrub:group:${++scrubSeq}`; }, onLive: (x: number) => applyOps(many.map(p => ({ op: 'set' as const, id: p.id, key: d.key, value: x })), 'user', { merge: gkey, mergeAny: true, summary: `${d.label} of ${many.map(p => p.id).join(', ')}` }), onEnd: () => {} }
+    ? { onStart: () => { groupScrubKey = `scrub:group:${++scrubSeq}`; }, onLive: (x: number) => applyOps(many.map(p => ({ op: 'set' as const, id: p.id, key: d.key, value: x })), 'user', { merge: groupScrubKey, mergeAny: true, summary: `${d.label} of ${many.map(p => p.id).join(', ')}` }), onEnd: () => {} }
     : { onStart: () => liveStart(`${part.id}.${d.key}`), onLive: (x: number) => livePush(part.id, d.key, x), onEnd: () => liveEnd() };
   return (
     <div class={'insp-field' + (d.main ? ' main' : '')}>
