@@ -1035,11 +1035,17 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
   for (const e of src.busEntries || []) { const at: Pt = [e.at[0] + dx, e.at[1] + dy], to: Pt = [e.to[0] + dx, e.to[1] + dy]; ops.push({ op: 'busEntry', at, to }); ids.push(busEntryId({ at })); }
   // a pasted sheet gets a fresh id (S1, S2, ...): the first one no sheet of the document or of this paste uses
   const sheetsTaken = new Set((doc.sheets || []).map(sh => sh.id));
+  // ... and a name of its own: a sheet named after its id (an edited subcircuit X1) is named after the new id, a name
+  // the user gave gets " 2", " 3" ... (the copy of X1 read "X1" on its box and in its "↳ X1" tab)
+  const namesTaken = new Set((doc.sheets || []).map(sh => sh.name));
   for (const sh of src.sheets || []) {
     let sid = ''; for (let k = 1; !sid; k++) if (!sheetsTaken.has('S' + k)) sid = 'S' + k;
     sheetsTaken.add(sid);
     const { id: _old, ...rest } = JSON.parse(JSON.stringify(sh)) as BscSheet;
-    ops.push({ op: 'sheet', sheet: { ...rest, id: sid, at: [sh.at[0] + dx, sh.at[1] + dy] } });
+    let name = rest.name === sh.id ? sid : rest.name;
+    if (namesTaken.has(name)) { let k = 2; while (namesTaken.has(`${name} ${k}`)) k++; name = `${name} ${k}`; }
+    namesTaken.add(name);
+    ops.push({ op: 'sheet', sheet: { ...rest, id: sid, name, at: [sh.at[0] + dx, sh.at[1] + dy] } });
     ids.push('sh:' + sid);
   }
   let gi = (doc.graphics || []).length;
