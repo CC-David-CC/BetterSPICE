@@ -245,6 +245,7 @@ const results = computed<Row[]>(() => {
   const q = query.value.trim();
   const sa = showAll.value;
   const rows: Row[] = [];
+  const ms = filterModels(q, q ? null : sa?.kinds ?? null, chips.value);
   if (q) {
     const ql = q.toLowerCase();
     const vi = valueItem(q);
@@ -269,9 +270,11 @@ const results = computed<Row[]>(() => {
     }
     if (vs.length) rows.push({ k: 'h', text: `Symbols · ${vs.length}` }, ...vs.slice(0, 12));
     const ex = examples.value.filter(e => `${e.name} ${e.description} ${e.category}`.toLowerCase().includes(ql));
-    if (ex.length) rows.push({ k: 'h', text: `Examples · ${ex.length}` }, ...ex.slice(0, 6).map(e => ({ k: 'e' as const, e })));
+    // a part number search ("lm317") is mostly after the model: two examples then, not six that pushed every model row
+    // below the fold at 1280 x 800; the Examples browser (E) has them all
+    const exMax = ms.length ? 2 : 6;
+    if (ex.length) rows.push({ k: 'h', text: ex.length > exMax ? `Examples · ${exMax} of ${ex.length} · E opens all` : `Examples · ${ex.length}` }, ...ex.slice(0, exMax).map(e => ({ k: 'e' as const, e })));
   }
-  const ms = filterModels(q, q ? null : sa?.kinds ?? null, chips.value);
   const ld = catalogLoading.value;
   const ce = catalogErrors.value;
   if (ce.length) rows.push({ k: 'h', text: `${ce.length} catalog file${ce.length > 1 ? 's' : ''} did not load, so some models are missing: ${ce.slice(0, 2).join('; ')}` });
