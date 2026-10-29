@@ -29,8 +29,9 @@ function deviceRows(part: BscPart, V: number[], I: number[]): Row[] {
   if (t === 'npn' || t === 'pnp') {
     const [c, b, e] = [0, 1, 2];
     const vbe = V[b] - V[e], vce = V[c] - V[e], sg = t === 'npn' ? 1 : -1;
-    const beta = Math.abs(I[b]) > 1e-15 ? I[c] / I[b] : NaN;
     const region = sg * vbe < 0.5 ? 'Off (cut-off)' : sg * vce < 0.2 ? 'Saturation' : 'Active';
+    // no beta in cut-off: Ic / Ib is then a ratio of leakage currents (β −0.3); in saturation it is the forced beta
+    const beta = region !== 'Off (cut-off)' && Math.abs(I[b]) > 1e-15 ? I[c] / I[b] : NaN;
     return [{ label: 'Vbe', value: vbe, unit: 'V' }, { label: 'Vce', value: vce, unit: 'V' }, { label: 'Ic', value: I[c], unit: 'A', title: 'Collector current, into the collector' },
       { label: 'Ib', value: I[b], unit: 'A' }, { label: 'Ie', value: I[e], unit: 'A' }, { label: 'β (Ic / Ib)', value: isFinite(beta) ? beta.toFixed(1) : '–' }, { label: 'Region', value: region }];
   }
