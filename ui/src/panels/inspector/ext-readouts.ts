@@ -39,8 +39,12 @@ const BY_TYPE: Record<string, Record<string, R>> = {
   charger: { state: { label: 'State (0 off, 1 charging, 2 done)' } },
   scr: { state: { label: 'Conducting' } }, triac: { state: { label: 'Conducting' } }, diac: { state: { label: 'Conducting' } }, gdt: { state: { label: 'State (0 off, 1 glow, 2 arc)' } },
   solenoid: { state: { label: 'Pulled in' } }, sw: { state: { label: 'Position' } }, jumper: { state: { label: 'Closed' } },
+  chip: { ptr: { label: 'Register pointer' } },
 };
 
 export function readoutLabel(type: string, key: string): R | undefined {
+  // chip i2c_dev / spi_dev register contents: reg_1f -> "Register 0x1F"
+  const m = /^reg_([0-9a-f]{2})$/.exec(key);
+  if (m) return { label: `Register 0x${m[1].toUpperCase()}` };
   return BY_TYPE[type]?.[key] ?? GENERIC[key];
 }

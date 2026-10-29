@@ -3509,7 +3509,7 @@
   }
  },
  "chip": {
-  "name": "IC placeholder",
+  "name": "Integrated circuit",
   "family": "interface",
   "params": {
    "idd": 0.001

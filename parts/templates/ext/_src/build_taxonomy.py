@@ -34,8 +34,9 @@ cmc cap3 xfmr_multi bridge diode2 esd darr pot_dual strain xtal resonator speake
 led_bar seg7 seg7x4 ledmatrix photodiode solar jumper tline tline_diff""".split())
 PASS = set("conn tp mhole fiducial net_tie probe label".split())
 PLACEHOLDER = set("chip subckt".split())
-# Variants of placeholder types that have a functional model (devices/ext/chip_mem.rs, chip_uart.rs).
-FUNCTIONAL = set("chip:eeprom chip:spi_flash chip:rtc chip:usb_uart".split())
+# Variants of placeholder types that have a functional model (devices/ext/chip_mem.rs, chip_uart.rs, chip_reg.rs;
+# chip:generic is a documented IC box whose inside can be drawn as a sheet).
+FUNCTIONAL = set("chip:eeprom chip:spi_flash chip:rtc chip:usb_uart chip:i2c_dev chip:spi_dev chip:generic".split())
 
 
 def level(t):
@@ -454,7 +455,7 @@ lc("RF and Wireless", [
     ("RF Transceiver ICs", "rf.ics"), ("RF Transceiver Modules and Modems", "rf.ics"), ("RF Transmitters", "rf.ics"),
     ("RFID Antennas", "rf.antenna"), ("RFID Reader Modules", "rf.ics"), ("RFID, RF Access, Monitoring ICs", "rf.ics")])
 lc("Sensors, Transducers", [
-    ("Color Sensors", "sensors.light", "chip placeholder (I2C)"), ("Current Sensors", "sensors.current"), ("Encoders", "electromech.encoder"),
+    ("Color Sensors", "sensors.light", "chip:i2c_dev (register map)"), ("Current Sensors", "sensors.current"), ("Encoders", "electromech.encoder"),
     ("Float, Level Sensors", "sensors.proximity", "reed-switch floats: sw:reed"), ("Flow Sensors", "sensors.other", "Hall pulse output: hall:switch driven by a vpulse"),
     ("Force Sensors, Load Cells", "sensors.pressure"), ("Gas Sensors", "sensors.gas"), ("Humidity, Moisture Sensors", "sensors.humidity"),
     ("IrDA Transceiver Modules", "opto.irrx"), ("LVDT Transducers", "sensors.other", "xfmr_multi:dual with a moving k"),

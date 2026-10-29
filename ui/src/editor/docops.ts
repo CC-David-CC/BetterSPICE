@@ -1078,17 +1078,19 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
  * sheet. Every net that crosses the selection boundary gets a port in the child and a pin on the new sheet
  * symbol; the outside wiring is rubber-banded from the old connection point to that pin.
  */
-/** A generic Subcircuit / IC part (type subckt) with no vendor model: its inside can be drawn as a sheet instead. */
+/** A generic Subcircuit / IC part (type subckt) or generic IC box (chip, variant generic) with no vendor model: its
+ *  inside can be drawn as a sheet instead. */
 export function isBlankSubckt(p: BscPart | undefined): boolean {
-  return !!p && p.type === 'subckt' && !p.p?.model && !p.p?.modelId && !p.p?.lib && typeof (p as { symbol?: unknown }).symbol !== 'string';
+  const generic = !!p && (p.type === 'subckt' || (p.type === 'chip' && (!p.variant || p.variant === 'generic')));
+  return generic && !p!.p?.model && !p!.p?.modelId && !p!.p?.lib && typeof (p as { symbol?: unknown }).symbol !== 'string';
 }
 
 /** Ops that turn a blank subckt part into a hierarchical sheet in place: same id (when free), same pins (each pin a
  *  sheet pin on the same side, so the wiring around it stays connected) and a child document with a port per pin. */
 export function sheetFromSubcktOps(doc: BscDoc, partId: string): { ops: Op[]; sheetId: string } {
   const part = doc.parts.find(p => p.id === partId);
-  if (!part || !isBlankSubckt(part)) throw new Error(`${partId} is not a Subcircuit / IC part without a model.`);
-  const info = CATALOG.subckt;
+  if (!part || !isBlankSubckt(part)) throw new Error(`${partId} is not a Subcircuit / IC or generic IC part without a model.`);
+  const info = CATALOG[part.type];
   const params = { ...info.params, ...(part.p || {}) };
   const local = info.pins(part.variant, params), spec = info.ic!(part.variant, params);
   const fit = fitOrient(local, part.pins);

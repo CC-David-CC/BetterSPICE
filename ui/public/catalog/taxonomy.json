@@ -1577,7 +1577,7 @@
       "Integrated Circuits (ICs) > Power Management (PMIC) > RMS to DC Converters",
       "Integrated Circuits (ICs) > Power Management (PMIC) > Thermal Management"
      ],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec",
      "note": "energy metering, PoE, RMS-to-DC, fan / thermal controllers: placeholder"
     }
@@ -2864,7 +2864,7 @@
       "Sensors, Transducers > Optical Sensors > Photonics - Counters, Detectors, SPCM",
       "Sensors, Transducers > Specialized Sensors"
      ],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec"
     }
    ]
@@ -3259,7 +3259,7 @@
       "Integrated Circuits (ICs) > Logic > Parity Generators and Checkers",
       "Integrated Circuits (ICs) > Logic > Specialty Logic"
      ],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec"
     }
    ]
@@ -3803,7 +3803,7 @@
       "Integrated Circuits (ICs) > Embedded > FPGAs with Microcontrollers",
       "Integrated Circuits (ICs) > Embedded > PLDs"
      ],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec"
     },
     {
@@ -3853,7 +3853,7 @@
      "models": [],
      "templates": [],
      "lcsc": [],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec"
     }
    ]
@@ -4625,7 +4625,7 @@
       "Integrated Circuits (ICs) > Interface > CODECS",
       "Integrated Circuits (ICs) > Interface > Voice Record and Playback"
      ],
-     "level": "placeholder",
+     "level": "behavioural",
      "status": "spec"
     }
    ]
@@ -5899,7 +5899,7 @@
   },
   "Sensors, Transducers > Color Sensors": {
    "category": "sensors.light",
-   "note": "chip placeholder (I2C)"
+   "note": "chip:i2c_dev (register map)"
   },
   "Sensors, Transducers > Current Sensors": {
    "category": "sensors.current"

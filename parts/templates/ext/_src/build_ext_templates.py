@@ -622,7 +622,7 @@ tpl("isolator", "Interface · Digital isolator", [
     F("icc", "Supply current per side", "I_CC", "A", "tx", False, "E", [1e-5, 0.05], "\"Supply current\" (side 1 / side 2, DC).", "icc", "A"),
     F("viso", "Isolation rating", "V_ISO", "V", "m", False, "E", [100, 10000], "\"Isolation voltage\" (informational).", None, "A"),
     pkg()])
-tpl("chip", "Interface · IC placeholder", [
+tpl("chip", "Interface · Integrated circuit", [
     F("idd", "Supply current", "I_DD", "A", "tx", False, "E", [1e-9, 5], "Electrical characteristics, \"Supply / operating current\" in your mode.", "idd", "B"),
     F("vdd", "Supply range", "V_DD", "V", "mx", False, "E", [0.5, 60], "Recommended operating conditions.", None, "A"),
     pkg()])

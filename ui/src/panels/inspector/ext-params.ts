@@ -232,6 +232,17 @@ const T: Record<string, Row[]> = {
     ['eol', 'Console line ending', '', 'lf', '', { options: ['lf', 'cr', 'crlf', 'none'], note: 'Added to text typed in the Console input.' }],
     ['dtr', 'DTR asserted (pin low)', '', 0, 'b', { note: 'As a terminal opening the port: through 100 nF it resets an Arduino.' }], ['rts', 'RTS asserted (pin low)', '', 0, 'b'],
     ['flow', 'Hardware flow control (wait for CTS low)', '', 0, 'b'],
+    ['addr', 'I2C address (7 bit)', '', 72, '', { min: 0, max: 127, note: '72 = 0x48. It ACKs this address and NACKs every other; ADDR high answers at address + 1.' }],
+    ['value', 'Live reading', '', 0, '', { note: 'Drag it while running: value × counts per unit, rounded, is read from the reading register (big-endian, two’s complement when negative).' }],
+    ['regs', 'Initial register values', '', '', '', { text: true, note: 'register=value pairs, hex or decimal: 0x00=0x12 0x01=0x34. Unlisted registers start at 0. Live values show 0x00–0x0F and every listed register.' }],
+    ['cpol', 'Clock idles high (CPOL)', '', 0, 'b', { note: 'Mode 0 = CPOL 0, CPHA 0. The first byte after CS falls is the command: bit 7 = 1 reads, 0 writes, bits 6–0 the first register.' }],
+    ['cpha', 'Sample on the second edge (CPHA)', '', 0, 'b'],
+    ['ro', 'Read-only registers', '', '', '', { text: true, note: 'Numbers or ranges: 0x00 0x10-0x13. Writes to them are acknowledged and ignored.' }],
+    ['value_reg', 'Register of the reading', '', 'auto', '', { unset: 'none', note: 'First of the reading’s registers (read-only). Empty: no reading.' }],
+    ['value_bytes', 'Reading width (bytes)', '', 2, '', { min: 1, max: 2 }],
+    ['scale', 'Counts per unit of the reading', '', 1, '', { note: 'TMP102: 16 counts per °C (0.0625 °C, 12 bits left-justified).' }],
+    ['int_above', 'INT low at a reading of', '', 'auto', '', { unset: 'never', note: 'INT is open drain (needs a pull-up), low while the reading is at or above this.' }],
+    ['size', 'Number of registers', '', 'auto', '', { unset: '256 (I2C) / 128 (SPI)', min: 1, max: 256, note: 'The register pointer wraps here.' }],
   ],
   mcu: [['idd', 'Supply current', 'A', 10e-3, 'M'], ['rout', 'Pin output resistance', 'Ω', 25], ['r_pull', 'Internal pull-up / pull-down', 'Ω', 40e3], ['vbor', 'Brown-out threshold', 'V', 1.8], ['tr', 'Pin edge time', 's', 10e-9]],
   digipot: [['code', 'Wiper code', '', 50, 'M', { min: 0, max: 255 }], ['r', 'End-to-end resistance', 'Ω', 10e3], ['steps', 'Steps', '', 100, '', { min: 2, max: 1024 }], ['r_w', 'Wiper resistance', 'Ω', 75], ['addr', 'I2C address (i2c)', '', 47, '', { min: 0, max: 127, note: '47 = 0x2F.' }]],
@@ -272,7 +283,11 @@ const ONLY: Record<string, Record<string, string>> = {
   mic: { sens: '!mems_pdm', sens_dbfs: 'mems_pdm', i_d: 'electret', vbias: 'mems_analog' },
   digipot: { addr: 'i2c' },
   conn: { n: '1xN 2xN' },
-  chip: { baud: 'usb_uart', send: 'usb_uart', send_at: 'usb_uart', eol: 'usb_uart', dtr: 'usb_uart', rts: 'usb_uart', flow: 'usb_uart' },
+  chip: {
+    baud: 'usb_uart', send: 'usb_uart', send_at: 'usb_uart', eol: 'usb_uart', dtr: 'usb_uart', rts: 'usb_uart', flow: 'usb_uart',
+    addr: 'i2c_dev', cpol: 'spi_dev', cpha: 'spi_dev', regs: 'i2c_dev spi_dev', ro: 'i2c_dev spi_dev', value: 'i2c_dev spi_dev', value_reg: 'i2c_dev spi_dev',
+    value_bytes: 'i2c_dev spi_dev', scale: 'i2c_dev spi_dev', int_above: 'i2c_dev spi_dev', size: 'i2c_dev spi_dev',
+  },
 };
 const DEFAULT_VARIANT: Record<string, string> = {
   relay: 'spdt', relay_latch: 'single_coil', ssr: 'dc', sw: 'spst', encoder: '3pin', opto: 'transistor', ntc: 'sensor', ptc: 'switching', diac: 'diac', lamp: 'lamp', dcmotor: 'brushed',
@@ -299,7 +314,7 @@ const FIRST: Record<string, string[]> = {
   phototr: ['lux', 's_lux', 'link'], irrx: ['carrier', 'f0', 'link'], display: ['idd', 'vf_bl', 'addr', 't_refresh'], hall: ['b', 'sens', 'bop', 'brp'],
   asensor: ['x', 'sens', 'offset'], bridge_sensor: ['x', 'sens', 'r_bridge'], gas: ['ppm', 'r0'], mic: ['spl', 'tone_f', 'sens', 'sens_dbfs'],
   touch: ['touch'], pir: ['motion', 't_hold'], ultrasonic: ['dist'], gate: ['family', 'vcc', 'schmitt'], logic: ['family', 'tpd'], lvlshift: ['tpd'], rs485: ['vod', 'vth'], can: ['v_dom', 'vth'],
-  rs232: ['vth'], isolator: ['tpd'], chip: ['baud', 'send', 'dtr', 'idd'], mcu: ['idd', 'rout', 'vbor'], digipot: ['code', 'r', 'steps'], antenna: ['r_rad', 'f0'], saw: ['f0', 'bw', 'il_db'], balun: ['ratio'],
+  rs232: ['vth'], isolator: ['tpd'], chip: ['baud', 'send', 'dtr', 'addr', 'value', 'regs', 'cpol', 'cpha', 'idd'], mcu: ['idd', 'rout', 'vbor'], digipot: ['code', 'r', 'steps'], antenna: ['r_rad', 'f0'], saw: ['f0', 'bw', 'il_db'], balun: ['ratio'],
   rfamp: ['gain_db', 'f3db', 'p1db'], attenuator: ['atten_db'], conn: ['n'],
 };
 

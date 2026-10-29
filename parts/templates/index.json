@@ -178,7 +178,7 @@
   {
     "name": "chip",
     "kind": "interface.chip",
-    "label": "Interface · IC placeholder",
+    "label": "Interface · Integrated circuit",
     "device": "chip",
     "fields": 3,
     "file": "ext/chip.json"

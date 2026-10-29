@@ -2,7 +2,7 @@
   "template": 1,
   "name": "chip",
   "kind": "interface.chip",
-  "label": "Interface · IC placeholder",
+  "label": "Interface · Integrated circuit",
   "device": "chip",
   "variants": [
     "generic",
