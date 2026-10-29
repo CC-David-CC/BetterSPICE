@@ -1832,7 +1832,9 @@ export class Editor {
     if (e.shiftKey && k === 'r') { C.startGraphic('rect'); return handled(); }
     if (!e.shiftKey && k === 't') { C.startGraphic('text'); return handled(); }
     if (k === 'w') { C.setTool('wire'); return handled(); }
-    if (k === 'p') { C.setTool('probe'); return handled(); }
+    // P is the Probe, Shift+P the Meter probe (its value on the schematic): this handler runs before the shell's
+    // commands and takes both, so it sets the meter flag itself
+    if (k === 'p') { C.probeMeter.value = e.shiftKey; C.setTool('probe'); return handled(); }
     if (k === 'n') { C.setTool('label', ''); return handled(); }
     const kt = KEY_TYPES[k];
     const type = kt ? (e.shiftKey && kt[1] ? kt[1] : kt[0]) : undefined;
