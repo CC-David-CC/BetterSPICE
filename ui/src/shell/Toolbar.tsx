@@ -165,7 +165,8 @@ const GROUPS: Group[] = [
     <TB cmd="sim.step" icon="step" /><TB cmd="sim.reset" icon="reset" />
     <div class="read"><small>Sim time</small><span class="figure">{simTimeText}</span></div></> },
   { id: 'speed', prio: 9.5, cls: 'wide', cmds: ['sim.speed1000', 'sim.speed100', 'sim.speed10', 'sim.speed1'], render: () => <Timebase />, compact: { render: () => <CompactTimebase />, est: 120 } },
-  { id: 'dots', prio: 6, cls: 'wide', cmds: ['view.currentFaster', 'view.currentSlower', 'view.currentFit', 'view.currentReset'], render: () => (
+  // the current-dot speed slider stays with the timebase: it folds only after File and the bus / ground / power tools
+  { id: 'dots', prio: 9.4, cls: 'wide', cmds: ['view.currentFaster', 'view.currentSlower', 'view.currentFit', 'view.currentReset'], render: () => (
     <div class="speedgrp" role="group" aria-label="Current dot speed" title="How fast the current dots move (display only; the simulation is unchanged)">
       <small>Current</small>
       <input type="range" class="speed-range short" aria-label="Current dot speed slider" min={-2} max={2} step={0.02}
@@ -199,6 +200,10 @@ function SimulateGroup({ compact = false }: { compact?: boolean }) {
 
 /** Groups at or above this priority (File and up) are kept by compacting the timebase and Simulate first. */
 const COMPACT_BEFORE = 7;
+/** When a group with a compact form shrinks: Simulate (its labels) as soon as folding reaches COMPACT_BEFORE; the
+ *  timebase slider only when its own turn to fold comes (after File and the bus / ground / power tools), because it
+ *  is used all the time. */
+const COMPACT_AT: Record<string, number> = { speed: 9.5 };
 
 export function Toolbar() {
   commandsVersion.value;
@@ -218,22 +223,22 @@ export function Toolbar() {
       const total = GROUPS.reduce((s, g) => s + full(g.id), 0);
       let c: string[] = [], h: string[] = [];
       if (total > el.clientWidth) {
-        // fold the minor groups first; before File, Undo or the drawing tools would go, switch to the compact forms
-        // (the timebase as "10 ms/s ▾", Simulate without its labels), then fold on
+        // fold the minor groups first; before File, Undo or the drawing tools would go, Simulate drops its labels; the
+        // timebase becomes "10 ms/s ▾" only when its own turn comes (COMPACT_AT), then folding goes on
         let sum = total;
         const byPrio = [...GROUPS].sort((a, b) => a.prio - b.prio);
         const w = (g: Group) => (c.includes(g.id) ? small(g) : full(g.id));
         for (const g of byPrio) {
           if (sum <= avail || g.prio === Infinity) break;
-          if (g.prio >= COMPACT_BEFORE && !c.length) {
-            for (const k of GROUPS) if (k.compact && !h.includes(k.id)) { sum -= full(k.id) - small(k); c.push(k.id); }
-            if (sum <= avail) break;
-          }
+          for (const k of GROUPS) if (k.compact && !c.includes(k.id) && !h.includes(k.id) && g.prio >= (COMPACT_AT[k.id] ?? COMPACT_BEFORE)) { sum -= full(k.id) - small(k); c.push(k.id); }
+          if (sum <= avail) break;
           sum -= w(g); h.push(g.id);
         }
         // room left: the full timebase / Simulate first (they outrank what back-fill would bring back), then back-fill:
         // hiding a wide group can leave room for smaller, more important ones hidden before it
-        for (const g of [...byPrio].reverse()) if (c.includes(g.id) && sum + full(g.id) - small(g) <= avail) { sum += full(g.id) - small(g); c = c.filter(x => x !== g.id); }
+        // the timebase slider comes back first
+        const restore = [...byPrio].reverse().sort((a, b) => (b.id === 'speed' ? 1 : 0) - (a.id === 'speed' ? 1 : 0));
+        for (const g of restore) if (c.includes(g.id) && sum + full(g.id) - small(g) <= avail) { sum += full(g.id) - small(g); c = c.filter(x => x !== g.id); }
         for (const g of [...byPrio].reverse()) if (h.includes(g.id) && sum + w(g) <= avail) { sum += w(g); h = h.filter(x => x !== g.id); }
         h = GROUPS.filter(g => h.includes(g.id)).map(g => g.id);
       }
