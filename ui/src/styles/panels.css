@@ -638,6 +638,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .pwl-act { display: inline-flex; gap: 2px; }
 .pwl-act .mini { width: 22px; height: 22px; padding: 0; }
 .pwl-bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.fsm-tr { display: grid; gap: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+.insp-field .pwl-r select.input, .pwl-r select.input { grid-column: auto; width: 100%; min-width: 0; height: 24px; padding: 0 4px; }
+.pwl-bar select.input { grid-column: auto; width: auto; height: 24px; }
 .insp-note.bad { color: var(--err, #e5484d); }
 .arow.pwl-row { align-items: start; }
 .arow.pwl-row .pwl { grid-column: 3 / -1; }

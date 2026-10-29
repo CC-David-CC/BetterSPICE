@@ -159,7 +159,7 @@ export function FsmEditor({ part }: { part: Part }) {
       onFocus={e => (e.currentTarget as HTMLInputElement).select()}
       onBlur={e => on((e.currentTarget as HTMLInputElement).value)} onKeyDown={e => { stop(e); if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }} />
   );
-  const sg = '22px minmax(0, 1fr) minmax(0, 1fr) 48px', tg = '22px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr) 26px';
+  const sg = '22px minmax(0, 1fr) minmax(0, 1fr) 48px', tg = '22px minmax(0, 1fr) minmax(0, 1fr) 26px', tg2 = '22px minmax(0, 0.7fr) minmax(0, 1.3fr) 26px';
   return (
     <>
       <div class="insp-field wide-col pwl">
@@ -187,15 +187,22 @@ export function FsmEditor({ part }: { part: Part }) {
       <div class="insp-field wide-col pwl">
         <div class="pwl-h"><span class="insp-lab">Transitions ({trans.length})</span></div>
         <div class="pwl-t" role="table" aria-label={`${part.id} transitions`}>
-          <div class="pwl-r hd" role="row" style={{ gridTemplateColumns: tg }}><span>#</span><span>From</span><span>To</span><span>After</span><span>When</span><span /></div>
+          <div class="pwl-r hd" role="row" style={{ gridTemplateColumns: tg }}><span>#</span><span>From</span><span>To</span><span /></div>
+          <div class="pwl-r hd" role="row" style={{ gridTemplateColumns: tg2 }}><span /><span>After</span><span>When</span><span /></div>
           {trans.map((t, k) => (
-            <div class="pwl-r" role="row" key={k + t.from + t.to + t.after + t.when} style={{ gridTemplateColumns: tg }}>
-              <span class="pwl-n">{k + 1}</span>
-              {sel(t.from, ['*', ...names], `Transition ${k + 1} from`, v => setT(k, 'from', v))}
-              {sel(t.to, names, `Transition ${k + 1} to`, v => setT(k, 'to', v))}
-              {txt(t.after ? plain(t.after, 's') : '', `Transition ${k + 1} after`, v => setT(k, 'after', v), '0')}
-              {txt(t.when, `Transition ${k + 1} when`, v => setT(k, 'when', v), 'always')}
-              <span class="pwl-act"><button class="mini" title="Delete this transition" aria-label={`Delete transition ${k + 1}`} onClick={() => saveT(trans.filter((_, i) => i !== k))}>×</button></span>
+            <div class="fsm-tr" role="row" key={k + t.from + t.to + t.after + t.when}>
+              <div class="pwl-r" style={{ gridTemplateColumns: tg }}>
+                <span class="pwl-n">{k + 1}</span>
+                {sel(t.from, ['*', ...names], `Transition ${k + 1} from`, v => setT(k, 'from', v))}
+                {sel(t.to, names, `Transition ${k + 1} to`, v => setT(k, 'to', v))}
+                <span class="pwl-act"><button class="mini" title="Delete this transition" aria-label={`Delete transition ${k + 1}`} onClick={() => saveT(trans.filter((_, i) => i !== k))}>×</button></span>
+              </div>
+              <div class="pwl-r" style={{ gridTemplateColumns: tg2 }}>
+                <span />
+                {txt(t.after ? plain(t.after, 's') : '', `Transition ${k + 1} after`, v => setT(k, 'after', v), '0 s')}
+                {txt(t.when, `Transition ${k + 1} when`, v => setT(k, 'when', v), 'always')}
+                <span />
+              </div>
             </div>
           ))}
         </div>
