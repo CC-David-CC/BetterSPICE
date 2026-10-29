@@ -207,36 +207,56 @@ function sheetPinCurrents(raw: Frame): Map<string, number> | undefined {
   return out;
 }
 
-/** Copies of the whole frame (every node voltage and pin current) at ~30 Hz since the last Restart / Clear, so the
- *  readouts can show any moment the scope's playhead is put on while paused. When the budget is full every other
- *  copy goes (like the scope history), so a long run keeps its start at a coarser spacing. */
-let snaps: LiveFrame[] = [];
+/** Copies of the engine's whole frame (every node voltage and pin current, in engine order) at ~30 Hz since the last
+ *  Restart / Clear, so the readouts can show any moment the scope's playhead is put on while paused. They are raw
+ *  engine frames, mapped onto the sheet on screen when read (a copy of the view frame read wrongly once another sheet was
+ *  opened), and they go when the circuit's topology changes (sendEdit): an old copy's arrays follow the old part list.
+ *  When the budget is full every other copy goes (like the scope history), so a long run keeps its start at a coarser
+ *  spacing. */
+let snaps: Frame[] = [];
 const SNAP_FLOATS = 8e6;
 function copyFrame(f: LiveFrame): LiveFrame {
   return { ...f, nodeV: Float64Array.from(f.nodeV), pinI: f.pinI.map(a => (a ? Float64Array.from(a) : a)), wireI: Float64Array.from(f.wireI),
     extra: f.extra ? Object.fromEntries(Object.entries(f.extra).map(([k, v]) => [k, { ...v }])) : f.extra };
 }
-function snapPush(f: LiveFrame) {
+/** A copy of the engine's raw frame (one buffer for the pin currents, as in `raw`). */
+function copyRaw(): Frame {
+  const pinFlat = Float64Array.from(raw.pinFlat);
+  const pinI = raw.pinI.map(a => { const o = (a as Float64Array).byteOffset / 8; return pinFlat.subarray(o, o + a.length); });
+  return { t: raw.t, nodeV: Float64Array.from(raw.nodeV), pinI, netOfPoint: raw.netOfPoint,
+    extra: raw.extra ? Object.fromEntries(Object.entries(raw.extra).map(([k, v]) => [k, { ...v }])) : raw.extra };
+}
+function snapPush(f: Frame) {
   const last = snaps[snaps.length - 1];
   if (last && f.t < last.t) snaps = [];
   else if (last && f.t === last.t) snaps.pop();
   snaps.push(f);
-  let size = f.nodeV.length + f.wireI.length;
+  let size = f.nodeV.length;
   for (const a of f.pinI) size += a ? a.length : 0;
   const max = Math.max(64, Math.min(20000, Math.floor(SNAP_FLOATS / Math.max(1, size))));
   if (snaps.length > max) snaps = snaps.filter((_, k) => k % 2 === 0 || k === snaps.length - 1);
 }
 /** The copy nearest to run time t. */
-function snapAt(t: number): LiveFrame | null {
+function snapAt(t: number): Frame | null {
   if (!snaps.length) return null;
   let lo = 0, hi = snaps.length - 1;
   while (lo < hi) { const m = (lo + hi) >> 1; if (snaps[m].t < t) lo = m + 1; else hi = m; }
   return lo > 0 && Math.abs(snaps[lo - 1].t - t) < Math.abs(snaps[lo].t - t) ? snaps[lo - 1] : snaps[lo];
 }
+/** A raw copy as the readouts see it: on the sheet being viewed, with its wire currents. */
+function snapView(s: Frame): LiveFrame {
+  const f = viewFrame(s);
+  return { ...f, wireI: wireCurrents(doc.peek(), topology.peek(), f.pinI, undefined, sheetPinCurrents(s)), seq: -1 };
+}
 /** What the readouts show: the moment under the scope's playhead while paused, else the live frame (4 Hz). */
 export const readoutFrame = computed<LiveFrame | null>(() => {
   const t = scrubTime.value, f = frameRead.value;
-  if (t !== null && !running.value) return snapAt(t) ?? f;
+  if (t !== null && !running.value) {
+    // mapped onto the doc and sheet on screen: follow them
+    sheetPath.value; doc.value;
+    const s = snapAt(t);
+    if (s) return snapView(s);
+  }
   return f;
 });
 let lastRead = 0;
@@ -255,9 +275,8 @@ function publishFrame(force = false) {
     // measurements table is virtualized and only visible rows re-render.
     if (force || now - lastSlow > 33) {
       lastSlow = now; frameSlow.value = lf;
-      const c = copyFrame(lf);
-      snapPush(c);
-      if (force || now - lastRead > 1000 / readoutHz.peek() - 8) { lastRead = now; frameRead.value = c; }
+      snapPush(copyRaw());
+      if (force || now - lastRead > 1000 / readoutHz.peek() - 8) { lastRead = now; frameRead.value = copyFrame(lf); }
     }
   });
 }
@@ -495,6 +514,8 @@ function editEngine(r: BscDoc) {
 }
 function sendEdit(r: BscDoc) {
   lastEditT = raw.t;
+  // the readouts' copies follow the old part and net list: a paused playhead now reads the frames after the edit
+  snaps = [];
   const d = engineInput(r);
   const v = ++docV; sentV = v;
   topoInflight++;
