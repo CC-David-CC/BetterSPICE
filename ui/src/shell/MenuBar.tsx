@@ -102,7 +102,24 @@ export function MenuBar() {
     const onKey = (e: KeyboardEvent) => {
       const m = openMenu.value;
       if (!m || !MENUS.includes(m as typeof MENUS[number])) return;
-      const items = [...document.querySelectorAll<HTMLButtonElement>('.menu .drop button:not(:disabled)')];
+      // fly-outs: → or Enter on a "▸" row opens it and moves in, ← goes back to its row; ↑ ↓ stay inside the open one
+      // (the keyboard could open a fly-out but never reach its rows: → switched to the next menu)
+      const a = document.activeElement as HTMLElement | null;
+      const sub = a?.closest<HTMLElement>('.msub-drop');
+      if (a?.classList.contains('msub-btn') && (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault(); e.stopPropagation();
+        if (a.getAttribute('aria-expanded') !== 'true') a.click();
+        requestAnimationFrame(() => a.parentElement?.querySelector<HTMLButtonElement>('.msub-drop button:not(:disabled)')?.focus());
+        return;
+      }
+      if (sub && e.key === 'ArrowLeft') {
+        e.preventDefault(); e.stopPropagation();
+        const btn = sub.closest('.msub')?.querySelector<HTMLButtonElement>('.msub-btn');
+        btn?.click(); btn?.focus();
+        return;
+      }
+      const items = sub ? [...sub.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+        : [...document.querySelectorAll<HTMLButtonElement>('.menu .drop button:not(:disabled)')].filter(b => !b.closest('.msub-drop'));
       const i = items.indexOf(document.activeElement as HTMLButtonElement);
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); e.stopPropagation();
