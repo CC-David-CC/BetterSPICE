@@ -364,3 +364,27 @@ fn charger_thermal_regulation() {
     assert!(close(ib(3.0), 95.0 / 120.0, 2e-2), "{}", ib(3.0));
     assert!(close(ib(3.7), 1.0, 2e-2), "{}", ib(3.7));
 }
+
+/// ULN2003A VCE(sat): 0.9 V at 200 mA by default (datasheet typ 0.9 / 1.0 / 1.2 V at 100 / 200 /
+/// 350 mA, max 1.1 / 1.3 / 1.6 V); `vce_sat` moves the 200 mA point.
+#[test]
+fn darr_vce_sat_follows_the_param() {
+    let vce = |i: f64, extra: &str| {
+        let (s, pp) = (format!(r#"{{"i":{i}}}"#), format!("{{{extra}}}"));
+        let op = analysis::op(&net_var(
+            &[
+                ("V1", "vdc", &["v12", "0"], r#"{"v":12}"#),
+                ("VI", "vdc", &["in1", "0"], r#"{"v":5}"#),
+                ("U1", "darr", &["in1", "0", "0", "0", "0", "0", "0", "0", "v12", "", "", "", "", "", "", "out1"], &pp),
+                ("I1", "idc", &["out1", "0"], &s),
+            ],
+            &[("U1", "uln2003")],
+        ))
+        .unwrap();
+        v(&op, "out1")
+    };
+    assert!(close(vce(0.2, ""), 0.9, 5e-3), "{}", vce(0.2, ""));
+    let (a, b) = (vce(0.1, ""), vce(0.35, ""));
+    assert!(a > 0.75 && a < 0.9 && b > 0.95 && b < 1.3, "{a} {b}");
+    assert!(close(vce(0.2, r#""vce_sat":1.1"#), 1.1, 5e-3), "{}", vce(0.2, r#""vce_sat":1.1"#));
+}

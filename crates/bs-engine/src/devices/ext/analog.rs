@@ -103,6 +103,9 @@ impl Pole {
 
 // -------------------------------------------------------------------- darr
 
+/// VCE(sat) of the bare Darlington pair (no collector resistance) at 200 mA, 5 V input.
+const DARL_VSAT_200MA: f64 = 0.771;
+
 pub struct Darr {
     nets: Vec<usize>,
     ch: Vec<(usize, usize, usize, usize)>, // (in pin, out pin, b1 node, b2 node)
@@ -115,6 +118,9 @@ pub struct Darr {
     /// and Miller capacitance (out - b1): datasheet
     /// switching times (ULN2003A: t_on ~ 0.25 us, t_off ~ 1 us)
     caps: Vec<(Cap2, f64)>,
+    /// output (collector) resistance per channel, from `vce_sat` at 200 mA, and its stamps
+    rc: f64,
+    rcg: Vec<G2>,
     rin: f64,
     imax: f64,
     warned: bool,
@@ -135,6 +141,11 @@ impl Darr {
             res: Vec::new(),
             clamp: Vec::new(),
             caps: Vec::new(),
+            // the Darlington pair alone saturates at 0.771 V at 200 mA (bf 150, is 1e-14 / 5e-14);
+            // the bulk collector resistance adds the rest of the datasheet VCE(sat): 0.9 V at
+            // 200 mA -> 0.65 ohm (ULN2003A: 0.9 / 1.0 / 1.2 V typ at 100 / 200 / 350 mA)
+            rc: ((p.num("vce_sat", 0.9) - DARL_VSAT_200MA) / 0.2).max(1e-3),
+            rcg: Vec::new(),
             rin: p.num("rin", 2.7e3),
             imax: p.num("imax", 0.5),
             warned: false,
@@ -152,8 +163,10 @@ impl Device for Darr {
             c.2 = s.internal("darlington base");
             c.3 = s.internal("darlington emitter");
             let (inp, out, b1, b2) = (n[c.0], n[c.1], c.2, c.3);
-            let mut q1 = Npn::new(out, b1, b2, 1e-14, 150.0, 1.0);
-            let mut q2 = Npn::new(out, b2, g, 5e-14, 150.0, 1.0);
+            let col = s.internal("darlington collector");
+            self.rcg.push(G2::new(s, out, col));
+            let mut q1 = Npn::new(col, b1, b2, 1e-14, 150.0, 1.0);
+            let mut q2 = Npn::new(col, b2, g, 5e-14, 150.0, 1.0);
             q1.setup(s);
             q2.setup(s);
             self.q.push((q1, q2));
@@ -175,6 +188,9 @@ impl Device for Darr {
         }
         for (g, r, _, _) in &self.res {
             g.conductance(cx, 1.0 / r);
+        }
+        for g in &self.rcg {
+            g.conductance(cx, 1.0 / self.rc);
         }
         for d in self.clamp.iter_mut() {
             d.load(cx);
@@ -212,7 +228,9 @@ impl Device for Darr {
             let i3k = self.res[3 * k + 2].0.v(x) / 3e3;
             let id = self.clamp[k].current(x);
             out[c.0] += iin;
-            out[c.1] += ic1 + ic2 + id;
+            // collector current through the output resistance (= ic1 + ic2 at the internal node)
+            let irc = self.rcg[k].v(x) / self.rc;
+            out[c.1] += irc + id;
             out[self.com] -= id;
             // emitter of Q2 and the 3 k return to gnd
             out[self.gnd] -= ic2 + ib2 + i3k;
