@@ -438,6 +438,8 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
         let x = match v {
             serde_json::Value::Number(n) => n.as_f64(),
             serde_json::Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+            // an emptied field (an inspector "auto" default cleared) is no value: the model uses its default
+            serde_json::Value::String(t) if t.trim().is_empty() => continue,
             serde_json::Value::String(t) => parse_value(t),
             serde_json::Value::Null => continue,
             _ => None,

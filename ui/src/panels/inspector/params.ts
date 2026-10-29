@@ -1,5 +1,6 @@
 // Inspector parameter definitions per part type (keys, defaults and units from docs/DEVICES.md).
 import { DEV_PARAMS, engineDefault } from './devparams';
+import { EXT_PARAMS } from './ext-params';
 export interface ParamDef {
   key: string; label: string; unit?: string; def: number | string; main?: boolean; min?: number; max?: number; options?: string[]; note?: string; text?: boolean;
   /** optional presentation hints (inspector/paramHints.ts fills them for the common types when absent): the heading in
@@ -63,6 +64,8 @@ PARAMS.gnd = [
 ];
 // semiconductors, analog ICs, power blocks, logic, mixed-signal blocks and fuses: devparams.ts (every key the engine reads)
 Object.assign(PARAMS, DEV_PARAMS);
+// the DEVICES_EXT types (relays, sensors, power ICs, ...): ext-params.ts
+for (const [t, d] of Object.entries(EXT_PARAMS)) PARAMS[t] ??= d;
 
 /** The fields of a part: those of its type that its model reads (variant, kind, level), each with the default the
  *  engine uses for this part when the key is missing, under the key the part carries (a vendor card's `cjo`). The
