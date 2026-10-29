@@ -1,7 +1,7 @@
 // PWL source points as a table: one row per point (time, value), add / insert / delete, Tab and Enter move between
 // cells, and "Edit as text" for pasting a list ("1ms 5V" per line, or a pasted spreadsheet column pair). Every change
 // is one undo step on the part's `points`. Used by the inspector and the model dialog's All parameters tab.
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { setParam, type Part } from '@/shell/adapters';
 import { eng, parseEng } from '@/shell/format';
 import { CATALOG } from '@/editor';
@@ -29,6 +29,20 @@ export function parsePoints(text: string, unit: string): Pts {
     if (isFinite(t) && isFinite(v)) out.push([t, v]);
   }
   return out;
+}
+
+/** One time or value cell. The stored point is put back into the input whenever it changes (an undo, an agent edit)
+ *  and the cell is not being typed in: an uncontrolled input kept the text typed before. Esc puts it back too. */
+function Cell({ k, c, x, unit, onCommit, onKey }: { k: number; c: 0 | 1; x: number; unit: string; onCommit: (k: number, c: 0 | 1, s: string) => void; onKey: (e: KeyboardEvent, k: number, c: 0 | 1) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const text = plain(x, unit);
+  useLayoutEffect(() => { const el = ref.current; if (el && document.activeElement !== el && el.value !== text) el.value = text; }, [text]);
+  return (
+    <input ref={ref} class="input" data-cell={`${k}-${c}`} aria-label={`Point ${k + 1} ${c ? 'value' : 'time'}`} defaultValue={text} title={eng(x, unit, 6)}
+      onBlur={e => onCommit(k, c, (e.currentTarget as HTMLInputElement).value)}
+      onKeyDown={e => { if (e.key === 'Escape') { (e.currentTarget as HTMLInputElement).value = text; e.stopPropagation(); return; } onKey(e, k, c); }}
+      onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
+  );
 }
 
 export function PwlEditor({ part, compact = false }: { part: Part; compact?: boolean }) {
@@ -87,10 +101,8 @@ export function PwlEditor({ part, compact = false }: { part: Part; compact?: boo
         {pts.map((q, k) => (
           <div class="pwl-r" role="row" key={k + ':' + q[0]}>
             <span class="pwl-n">{k + 1}</span>
-            <input class="input" data-cell={`${k}-0`} aria-label={`Point ${k + 1} time`} defaultValue={plain(q[0], 's')} title={eng(q[0], 's', 6)}
-              onBlur={e => setCell(k, 0, (e.currentTarget as HTMLInputElement).value)} onKeyDown={e => key(e, k, 0)} onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
-            <input class="input" data-cell={`${k}-1`} aria-label={`Point ${k + 1} value`} defaultValue={plain(q[1], unit)} title={eng(q[1], unit, 6)}
-              onBlur={e => setCell(k, 1, (e.currentTarget as HTMLInputElement).value)} onKeyDown={e => key(e, k, 1)} onFocus={e => (e.currentTarget as HTMLInputElement).select()} />
+            <Cell k={k} c={0} x={q[0]} unit="s" onCommit={setCell} onKey={key} />
+            <Cell k={k} c={1} x={q[1]} unit={unit} onCommit={setCell} onKey={key} />
             <span class="pwl-act">
               <button class="mini" title="Insert a point after this one" aria-label={`Insert a point after point ${k + 1}`} onClick={() => insertAfter(k)}>+</button>
               <button class="mini" title="Delete this point" aria-label={`Delete point ${k + 1}`} disabled={pts.length < 2} onClick={() => del(k)}>×</button>
