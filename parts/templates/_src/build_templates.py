@@ -680,8 +680,19 @@ def main():
         doc["curves"] = t.get("curves", [])
         with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(dumps(doc))
+    def live_params(fields):
+        # field key -> device parameter (the generic mapping of docs/BSPART.md §9); the UI part loader reads it from
+        # index.json so it needs no template file at start-up. "%" fields are stored in percent, devices take fractions.
+        out = {}
+        params = {f["key"]: f["param"] for f in fields if f.get("param")}
+        if params:
+            out["params"] = params
+            pct = [f["key"] for f in fields if f.get("param") and f.get("unit") == "%"]
+            if pct:
+                out["percent"] = pct
+        return out
     index = [{"name": n, "kind": T[n]["kind"], "label": T[n]["label"], "device": T[n]["device"],
-              "fields": len(T[n]["fields"]), "file": n + ".json"} for n in names]
+              "fields": len(T[n]["fields"]), "file": n + ".json", **live_params(T[n]["fields"])} for n in names]
     for top, ext in REPLACED.items():
         with open(os.path.join(EXT, ext + ".json"), encoding="utf-8") as fh:
             doc = json.load(fh)
@@ -689,7 +700,7 @@ def main():
         with open(os.path.join(OUT, top + ".json"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(dumps(doc))
         index.append({"name": top, "kind": doc["kind"], "label": doc["label"], "device": doc["device"],
-                      "fields": len(doc["fields"]), "file": top + ".json"})
+                      "fields": len(doc["fields"]), "file": top + ".json", **live_params(doc["fields"])})
     # every extended template (skipping the ones copied to the top level above)
     top_kinds = {e["kind"] for e in index}
     with open(os.path.join(EXT, "index.json"), encoding="utf-8") as fh:
@@ -698,8 +709,10 @@ def main():
     for e in ext_index:
         if e["kind"] in top_kinds:
             continue
+        with open(os.path.join(EXT, e["name"] + ".json"), encoding="utf-8") as fh:
+            ext_fields = json.load(fh)["fields"]
         index.append({"name": e["name"], "kind": e["kind"], "label": e["label"], "device": e["device"],
-                      "fields": e["fields"], "file": "ext/" + e["name"] + ".json"})
+                      "fields": e["fields"], "file": "ext/" + e["name"] + ".json", **live_params(ext_fields)})
         n_ext += 1
     index.sort(key=lambda e: e["name"])
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8", newline="\n") as fh:

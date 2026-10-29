@@ -11,11 +11,18 @@ const KIND_VARIANT: Record<string, string> = {
   'diode.rectifier': 'rectifier', 'diode.signal': 'signal', 'diode.schottky': 'schottky', 'diode.zener': 'zener', 'diode.tvs': 'tvs',
   'analog.opamp': '5pin', 'regulator.ldo': 'ldo', 'regulator.buck': 'buck', 'regulator.boost': 'boost', 'regulator.chargepump': 'chargepump',
 };
+interface IndexEntry { kind: string; device: string; params?: Record<string, string>; percent?: string[] }
 /** kind -> [device, variant]: every template in parts/templates/index.json (docs/BSPART.md §3, DEVICES / DEVICES_EXT types). */
 export const KIND_DEVICE: Record<string, [string, string | null]> = {};
-for (const t of TEMPLATE_INDEX as { kind: string; device: string }[]) if (t?.kind && t.device) KIND_DEVICE[t.kind] = [t.device, KIND_VARIANT[t.kind] ?? null];
-// kinds used by older .bspart files and generic subcircuits
-for (const [k, v] of Object.entries({ 'diode.signal': ['diode', 'signal'], 'transistor.njf': ['njf', null], 'transistor.pjf': ['pjf', null], 'generic.subckt': ['subckt', null] } as Record<string, [string, string | null]>)) if (!KIND_DEVICE[k]) KIND_DEVICE[k] = v;
+/** kind -> field key -> device parameter (extended templates: the generic mapping of docs/BSPART.md §9) */
+const KIND_PARAMS: Record<string, { params: Record<string, string>; percent: Set<string> }> = {};
+for (const t of TEMPLATE_INDEX as IndexEntry[]) {
+  if (!t?.kind) continue;
+  if (t.device) KIND_DEVICE[t.kind] = [t.device, KIND_VARIANT[t.kind] ?? null];
+  if (t.params) KIND_PARAMS[t.kind] = { params: t.params, percent: new Set(t.percent ?? []) };
+}
+// kinds used by older .bspart files and generic subcircuits; generic.device: any device type, named by model.live.device
+for (const [k, v] of Object.entries({ 'diode.signal': ['diode', 'signal'], 'transistor.njf': ['njf', null], 'transistor.pjf': ['pjf', null], 'generic.subckt': ['subckt', null], 'generic.device': ['subckt', null] } as Record<string, [string, string | null]>)) if (!KIND_DEVICE[k]) KIND_DEVICE[k] = v;
 
 /** Every known kind with its device type and whether this build has that device (e2e: all must be true). */
 export function kindDeviceReport(): { kind: string; type: string; known: boolean }[] {
@@ -48,53 +55,145 @@ export function qval(q: any): number | undefined {
   return undefined;
 }
 const cond = (q: any, k: string): number | undefined => (q && typeof q === 'object' && typeof q.conditions?.[k] === 'number' ? q.conditions[k] : undefined);
+/** typ, else max, else min (the value bs-parts reads for V_F and R_DS(on)) */
+const tmm = (q: any): number | undefined => (typeof q === 'number' ? q : q && typeof q === 'object' ? (typeof q.typ === 'number' ? q.typ : typeof q.max === 'number' ? q.max : typeof q.min === 'number' ? q.min : undefined) : undefined);
 
-/** Live parameters from datasheet quantities (docs/BSPART.md §10, the direct mappings). model.live.p overrides. */
-export function deriveParams(bs: any, type: string, variant: string | undefined): Record<string, any> {
-  const e = { ...(bs.electrical || {}), ...(bs.noise || {}) };
+/** Device type, variant and live parameters a .bspart maps to: the rules of crates/bs-parts `to_bsc_part` (docs/BSPART.md
+ *  §10, and §9 for the extended kinds, whose fields name the parameter they fill), so a part placed in the editor
+ *  simulates with the values the Part Wizard or an agent wrote. model.live (device, variant, p) is applied by the caller. */
+export function liveMapping(bs: any): { type?: string; variant?: string; p: Record<string, any> } {
+  // every section the reader looks in (bs-parts Part::get): electrical, noise, thermal, package.fields
+  const e = { ...(bs.package?.fields || {}), ...(bs.thermal || {}), ...(bs.noise || {}), ...(bs.electrical || {}) };
   const v = (k: string) => qval(e[k]);
   const p: Record<string, any> = {};
   const put = (k: string, x: number | undefined) => { if (x !== undefined && isFinite(x)) p[k] = x; };
-  switch (type) {
-    case 'res': put('r', v('resistance')); break;
-    case 'cap': put('c', v('capacitance')); put('esr', v('esr')); break;
-    case 'ind': put('l', v('inductance')); put('dcr', v('dcr')); break;
-    case 'diode': case 'led': {
-      const n = v('n_ideality') ?? (type === 'led' ? 1.9 : variant === 'schottky' ? 1.0 : variant === 'zener' ? 1.5 : 1.8);
-      const vf = v('vf'), iF = cond(e.vf, 'if');
-      if (vf !== undefined && iF !== undefined) { p.n = n; put('is', iF / (Math.exp(vf / (n * Vt)) - 1)); }
-      put('rs', v('rs')); put('bv', variant === 'zener' ? v('vz') : variant === 'tvs' ? v('vbr') : v('vrrm')); put('cj0', v('cj'));
-      const trr = v('trr'); if (trr !== undefined) p.tt = trr / 1.5;
-      if (type === 'led' && bs.identity?.color) p.color = bs.identity.color;
+  const id = bs.identity || {};
+  const kind = String(bs.kind);
+  let type: string | undefined, variant: string | undefined = KIND_VARIANT[kind];
+  const diodeIs = (n: number) => {
+    const vf = tmm(e.vf);
+    if (vf === undefined) return undefined;
+    const i = cond(e.vf, 'if') ?? 0.01;
+    return i / (Math.exp(vf / (n * Vt)) - 1);
+  };
+  switch (kind) {
+    case 'passive.resistor': put('r', v('resistance')); break;
+    case 'passive.capacitor': put('c', v('capacitance')); put('esr', v('esr')); break;
+    case 'passive.inductor': put('l', v('inductance')); put('dcr', v('dcr')); break;
+    case 'passive.transformer': {
+      put('lp', v('lp')); put('ratio', v('turns_ratio'));
+      const ll = v('leakage_inductance'), lp = v('lp');
+      put('k', v('coupling') ?? (ll !== undefined && lp !== undefined && lp > 0 && ll < lp ? Math.sqrt(1 - ll / lp) : undefined));
       break;
     }
-    case 'npn': case 'pnp': {
+    case 'diode.rectifier': case 'diode.schottky': case 'diode.signal': {
+      const sch = kind === 'diode.schottky';
+      variant = sch ? 'schottky' : kind === 'diode.signal' || (v('if_avg') ?? 1) < 0.5 ? 'signal' : 'rectifier';
+      const n = v('n_ideality') ?? (sch ? 1.0 : 1.8);
+      p.n = n; put('is', diodeIs(n)); put('rs', v('rs')); put('bv', v('vrrm')); put('cj0', v('cj'));
+      const trr = v('trr'); if (trr !== undefined) p.tt = trr / 1.5;
+      break;
+    }
+    case 'diode.zener': {
+      const q = e.vf, vf = (q && typeof q === 'object' ? q.typ ?? q.max : undefined) ?? 0.8, i = cond(q, 'if') ?? 0.01;
+      p.n = 1.5; put('is', i / (Math.exp(vf / (1.5 * Vt)) - 1));
+      put('bv', v('vz')); p.ibv = cond(e.vz, 'iz') ?? 0.005; put('rs', v('zzt'));
+      break;
+    }
+    case 'diode.tvs': {
+      const vbr = v('vbr'), vc = v('vc'), ipp = v('ipp');
+      p.n = 1.5; p.is = 1e-12; put('bv', vbr); p.ibv = cond(e.vbr, 'iz') ?? 1e-3;
+      if (vbr !== undefined && vc !== undefined && ipp) put('rs', Math.max(0, (vc - vbr) / ipp));
+      put('cj0', v('cj'));
+      break;
+    }
+    case 'diode.led': {
+      const n = v('n_ideality') ?? 1.9, rs = v('rs') ?? 2, vf = v('vf') ?? 2, i = cond(e.vf, 'if') ?? 0.02;
+      const vj = Math.max(vf - i * rs, 0.3);
+      put('is', i / (Math.exp(vj / (n * Vt)) - 1)); p.n = n; p.rs = rs;
+      if (id.color) p.color = id.color;
+      break;
+    }
+    case 'transistor.npn': case 'transistor.pnp': {
       put('bf', v('hfe')); put('vaf', v('vaf'));
-      const vbe = v('vbe'), ic = cond(e.vbe, 'ic');
-      if (vbe !== undefined && ic !== undefined) put('is', ic / Math.exp(Math.abs(vbe) / Vt));
+      if (e.vbe !== undefined) { const vbe = Math.abs(v('vbe') ?? 0.65), ic = Math.abs(cond(e.vbe, 'ic') ?? 0.01); put('is', ic / Math.exp(vbe / Vt)); }
       put('cjc', v('cob')); put('cje', v('cib'));
       break;
     }
-    case 'nmos': case 'pmos': {
-      const vth = v('vgs_th');
-      if (vth !== undefined) p.vto = type === 'pmos' ? -Math.abs(vth) : Math.abs(vth);
-      const ron = v('rds_on'), vgs = cond(e.rds_on, 'vgs');
-      if (ron && vgs !== undefined && vth !== undefined && Math.abs(vgs) > Math.abs(vth)) put('kp', 1 / (ron * (Math.abs(vgs) - Math.abs(vth))));
+    case 'transistor.nmos': case 'transistor.pmos': {
+      const nch = kind.endsWith('nmos'), vt0 = v('vgs_th');
+      const rds = tmm(e.rds_on) ?? 1, vgs = Math.abs(cond(e.rds_on, 'vgs') ?? 10);
+      if (vt0 !== undefined) {
+        const vth = Math.abs(vt0);
+        p.vto = nch ? vth : -vth;
+        put('kp', vgs > vth ? 1 / (rds * (vgs - vth)) : 1 / rds);
+      }
       const ciss = v('ciss'), crss = v('crss');
-      if (ciss !== undefined && crss !== undefined) { p.cgs = ciss - crss; p.cgd = crss; }
+      if (ciss !== undefined && crss !== undefined) { p.cgs = Math.max(0, ciss - crss); p.cgd = crss; }
+      const pins: any[] = Array.isArray(bs.package?.pins) ? bs.package.pins : [];
+      const power = (v('id_max') ?? 0) >= 1;
+      if (power || pins.filter(x => x?.number !== 'tab').length === 3) p.bodyDiode = 1;
+      variant = power ? 'power' : 'enh';
       break;
     }
-    case 'opamp': { const a = v('avol'); if (a !== undefined) p.gain = Math.pow(10, a / 20); put('gbw', v('gbw')); put('slew', v('slew')); put('vos', v('vos')); put('iq', v('iq')); put('rout', v('rout')); break; }
-    case 'vref': put('v', v('vref')); put('rout', v('zout')); break;
-    case 'reg': {
-      put('vset', v('vout')); put('vdo', v('vdo')); put('iq', v('iq')); put('ilim', v('ilim') ?? v('iout_max'));
-      put('eff', v('eff')); put('fsw', v('fsw')); put('rout', v('rout'));
-      if (variant) p.kind = variant;
+    case 'transistor.jfet': {
+      type = id.polarity === 'p' ? 'pjf' : 'njf';
+      const voff = v('vgs_off'), idss = v('idss');
+      put('vto', voff); if (voff && idss !== undefined) put('beta', idss / (voff * voff));
       break;
+    }
+    case 'transistor.igbt': {
+      const vth = v('vge_th'); put('vth', vth); put('vce_sat', v('vce_sat'));
+      const ic = cond(e.vce_sat, 'ic'), vge = cond(e.vce_sat, 'vgs');
+      if (vth !== undefined && ic !== undefined && vge !== undefined && vge > vth) put('kp', 2 * ic / ((vge - vth) * (vge - vth)));
+      break;
+    }
+    case 'analog.opamp': {
+      const a = v('avol'); if (a !== undefined) p.gain = Math.pow(10, a / 20);
+      put('gbw', v('gbw')); put('slew', v('slew')); put('vos', v('vos')); put('iq', v('iq')); put('rout', v('rout')); put('rail', v('vout_swing_headroom'));
+      break;
+    }
+    case 'analog.comparator': put('tpd', v('tpd')); put('hyst', v('hyst')); p.opendrain = (v('output_type') ?? 0) >= 0.5 ? 1 : 0; break;
+    case 'analog.reference': if (id.topology === 'shunt') variant = 'shunt'; put('v', v('vref')); put('rout', v('zout')); break;
+    case 'analog.timer555': break;
+    case 'regulator.ldo': put('vset', v('vout')); put('vdo', v('vdo')); put('iq', v('iq')); put('ilim', v('ilim') ?? v('iout_max')); put('psrr_db', v('psrr')); put('noise_vrms', v('noise')); break;
+    case 'regulator.buck': case 'regulator.boost': {
+      const vout = v('vout'); put('vset', vout); put('eff', v('eff')); put('fsw', v('fsw')); put('ilim', v('iout_max')); put('iq', v('iq'));
+      const r = v('vripple'); if (r !== undefined && vout) put('ripple', r / Math.abs(vout));
+      const tss = v('t_ss'); if (tss !== undefined) put('tau', tss / 3);
+      break;
+    }
+    case 'regulator.chargepump': put('mode', v('mode')); put('rout', v('rout')); put('iq', v('iq')); put('ilim', v('ilim')); put('fsw', v('fsw')); break;
+    case 'logic.gate': if (id.function) type = String(id.function); put('vdd', v('vcc')); put('tpd', v('tpd')); break;
+    case 'digital.mcu':
+      p.inputs = 1; p.outputs = 1; put('bits', v('adc_bits')); put('fs', v('adc_rate')); put('vref', v('vref')); put('vhi', v('vdd')); put('rout', v('io_rout')); put('tr', v('t_rise'));
+      p.code = '// write the firmware here\nfn init(s) { }\nfn step(s, t, ain) { }\n';
+      break;
+    case 'controller.pwm': {
+      variant = id.variant || 'vmode';
+      for (const k of ['vref', 'fsw', 'dmax', 'dmin', 'ea_gm', 'ea_gbw', 'cs_limit', 'cs_gain', 'slope', 'ss_time', 'uvlo_on', 'uvlo_off', 'deadtime', 'ton', 'blanking']) put(k, v(k));
+      const g = v('ea_gain'); if (g !== undefined) put('ea_gain', Math.pow(10, g / 20));
+      put('gate_drive', v('gate_source'));
+      break;
+    }
+    case 'driver.gate': variant = id.variant || 'low'; for (const k of ['src_a', 'snk_a', 'tpd', 'vdd_uvlo', 'deadtime']) put(k, v(k)); break;
+    case 'controller.led': variant = id.variant || 'buck_cc'; put('vcs', v('vcs')); put('fsw', v('fsw')); break;
+    case 'controller.charger': variant = id.variant || 'cccv'; for (const k of ['vfloat', 'ichg', 'iterm', 'precharge']) put(k, v(k)); break;
+    case 'converter.adc': put('bits', v('bits')); put('fs', v('fs')); put('vref', v('vref')); p.arch = (v('arch_sd') ?? 0) >= 0.5 ? 'sigma_delta' : 'sar'; break;
+    case 'converter.dac': put('bits', v('bits')); put('vref', v('vref')); put('tsettle', v('tsettle')); break;
+    case 'timing.pll': put('f0', v('f0')); put('kvco', v('kvco')); put('vhi', v('vhi')); break;
+    default: {
+      // extended kinds (and relay / fuse / crystal): each template field names the device parameter it fills
+      const m = KIND_PARAMS[kind];
+      if (m) for (const [key, param] of Object.entries(m.params)) { const x = v(key); put(param, x !== undefined && m.percent.has(key) ? x / 100 : x); }
+      if (id.variant) variant = String(id.variant);
     }
   }
-  return p;
+  return { type, variant, p };
 }
+
+/** Live parameters from datasheet quantities (kept for callers that only want the parameters). */
+export function deriveParams(bs: any, _type?: string, _variant?: string): Record<string, any> { return liveMapping(bs).p; }
 
 const norm = (s: string) => String(s).toLowerCase().replace(/−/g, '-').replace(/\s+/g, '');
 /** bspart pin function names that differ from the catalog's device pin names */
@@ -109,16 +208,16 @@ export function bspartToDraft(bs: any): PartDraft {
   const kd = KIND_DEVICE[bs.kind];
   if (!kd) throw new Error(`kind: ${JSON.stringify(bs.kind)} is not a known kind; expected one of ${Object.keys(KIND_DEVICE).join(', ')}`);
   const live = bs.model?.live || {};
-  let type = typeof live.device === 'string' && live.device ? live.device : kd[0];
-  if (bs.kind === 'logic.gate' && !live.device && bs.identity?.function) type = String(bs.identity.function);
-  if (bs.kind === 'transistor.jfet' && !live.device) type = bs.identity?.polarity === 'p' ? 'pjf' : 'njf';
+  const mapped = liveMapping(bs);
+  if (bs.kind === 'generic.device' && !(typeof live.device === 'string' && live.device)) throw new Error('model.live.device: missing; a generic.device part names the device type it simulates as (docs/BSPART.md §3)');
+  const type: string = typeof live.device === 'string' && live.device ? live.device : mapped.type ?? kd[0];
   const info = CATALOG[type];
   if (!info) throw new Error(`model.live.device: "${type}" is not a device type of this build`);
-  let variant: string | undefined = live.variant ?? kd[1] ?? bs.identity?.variant ?? undefined;
-  if (bs.kind === 'analog.reference' && !live.variant && bs.identity?.topology === 'shunt') variant = 'shunt';
+  let variant: string | undefined = live.variant ?? mapped.variant ?? bs.identity?.variant ?? undefined;
   if (variant && info.variants && !info.variants.some(x => x.id === variant)) variant = info.variants[0].id;
   if (!variant && info.variants) variant = type === 'opamp' ? '5pin' : info.variants[0].id;
-  const p: Record<string, any> = { ...info.params, ...deriveParams(bs, type, variant), ...(live.p && typeof live.p === 'object' ? live.p : {}) };
+  const vp = variant ? info.variantParams?.[variant] : undefined;
+  const p: Record<string, any> = { ...info.params, ...(vp || {}), ...mapped.p, ...(live.p && typeof live.p === 'object' ? live.p : {}) };
   if (type === 'reg' && variant) p.kind = variant;
   p.model = mpn;
   const draft: PartDraft = { ref: mpn, type, variant, p, name: mpn, description: bs.identity?.description };
