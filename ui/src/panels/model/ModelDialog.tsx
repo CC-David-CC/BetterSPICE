@@ -334,6 +334,9 @@ function AdvancedTab({ part }: { part: Part }) {
   const defs = advancedDefs(part).map(d => hinted(part.type, d));
   /** the value a key goes back to: the documented default, else what the editor places the part with */
   const dfltOf = (d: ParamDef) => (documented.has(d.key) ? d.def : CATALOG[part.type]?.params?.[d.key] ?? d.def);
+  /** Reset: a documented key is removed, so the engine uses its own default (which the def shows; writing it back would
+   *  store "auto" as text, or an `ic` that puts the whole circuit on initial conditions); a catalog key gets its value */
+  const resetKey = (d: ParamDef) => setParam(part.id, d.key, documented.has(d.key) ? undefined : dfltOf(d));
   const changed = (d: ParamDef) => { const raw = part.p?.[d.key]; const df = dfltOf(d); return raw !== undefined && String(raw) !== String(df) && !(typeof df === 'number' && parseEng(String(raw)) === df); };
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = defs.filter(d => (!changedOnly || changed(d)) && terms.every(t => `${d.label} ${d.key} ${d.unit ?? ''} ${groupOf(d, main, documented)}`.toLowerCase().includes(t)));
@@ -381,7 +384,7 @@ function AdvancedTab({ part }: { part: Part }) {
                   )}
                 </div>
                 <span class="rng">{[unit && `in ${unit}`, range, `default ${dtext}`].filter(Boolean).join(' · ')}</span>
-                <span class="ares">{changed(d) && <button class="linkbtn" title={`Back to ${dtext}`} aria-label={`Reset ${d.label} to ${dtext}`} onClick={() => setParam(part.id, d.key, df)}>Reset</button>}</span>
+                <span class="ares">{changed(d) && <button class="linkbtn" title={`Back to ${dtext}`} aria-label={`Reset ${d.label} to ${dtext}`} onClick={() => resetKey(d)}>Reset</button>}</span>
               </div>
             );
           })}
