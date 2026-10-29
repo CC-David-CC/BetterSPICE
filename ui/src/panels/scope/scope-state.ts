@@ -1,7 +1,8 @@
 // Scope dock state: zoom / cursor commands shared by the header buttons and the viewer.
 import { batch, effect, signal } from '@preact/signals';
 import { logActivity, showToast, rememberPref } from '@/state/ui';
-import { activeScope, scopeCount } from './scope-options';
+import { activeScope, scopeCount, scopeOptsAll, optsOf } from './scope-options';
+import * as C from '@/state/circuit';
 import { running, traces, history, setZoomSpan, scrubTime } from '@/state/sim';
 import { scope } from '@/shell/adapters';
 
@@ -18,10 +19,22 @@ export const scopePaneRange = signal<Record<number, [number, number] | null>>({}
 /** paused, not linked: the window panes without one of their own keep showing (the screen they showed at the pause) */
 export const scopePauseRange = signal<[number, number] | null>(null);
 effect(() => { scopeReset.value; scopeLink.value; scopeLinkedRange.value = null; scopePaneRange.value = {}; });
-// the narrowest zoomed-in view sets the live sample rate (state/sim setZoomSpan), like a scope's time/div
+// Zoomed-in views set the live sample rate (state/sim setZoomSpan), like a scope's time/div: the ring keeps as much of
+// the run as the shown panes reach back from the newest sample. A zoomed view needs two of its widths or back to its
+// left edge, whichever is more (a view zoomed on an older part of the window went blank); a pane that is not zoomed, or
+// is triggered (it shows the whole window), needs the whole window; a held pane draws its snapshot and needs nothing.
 effect(() => {
-  const spans = [scopeLinkedRange.value, ...Object.values(scopePaneRange.value)].filter((r): r is [number, number] => !!r).map(r => r[1] - r[0]);
-  setZoomSpan(spans.length ? Math.min(...spans) : null);
+  const link = scopeLink.value, lr = scopeLinkedRange.value, pr = scopePaneRange.value;
+  scopeOptsAll.value;
+  const panes = new Set(C.doc.value.probes.map(p => Math.max(0, Math.floor(Number(p.scope) || 0))));
+  const reach = (r: [number, number] | null | undefined) => (r ? Math.max(2 * (r[1] - r[0]), -r[0]) : Infinity);
+  let need = 0;
+  for (const i of panes) {
+    const o = optsOf(i);
+    if (o.hold) continue;
+    need = Math.max(need, o.trigger.on ? Infinity : reach(link ? lr : pr[i]));
+  }
+  setZoomSpan(need > 0 && isFinite(need) ? need : null);
 });
 // On pause the scope data grows to the whole run (state/sim history): linked panes keep showing the window they were
 // showing, and zooming out or scrubbing reaches t = 0. On play, a window set here goes back to following the run.

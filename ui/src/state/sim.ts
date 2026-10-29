@@ -582,12 +582,13 @@ export function setSpeed(s: number) {
   send({ t: 'sampleDt', dt: sampleIv() });
 }
 export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; send({ t: 'sampleDt', dt: sampleIv() }); }
-/** Width of the live scope's zoomed-in view (null: the whole window). Like a real scope's time/div, a shorter view
- *  samples faster: the ring then covers two views instead of the whole window, so a fast signal zoomed to a few
- *  cycles shows their shape at any timebase (the part of the window older than that refills as it runs). */
+/** How far back from the newest sample the live scope's zoomed-in views reach (null: the whole window; the scope works
+ *  it out, panels/scope/scope-state). Like a real scope's time/div, a shorter view samples faster: the ring then covers
+ *  that much instead of the whole window, so a fast signal zoomed to a few cycles shows their shape at any timebase
+ *  (the part of the window older than that refills as it runs). */
 let zoomSpan: number | null = null;
 function sampleIv() {
-  const w = traces.peek().window, cover = zoomSpan && zoomSpan * 2 < w ? zoomSpan * 2 : w;
+  const w = traces.peek().window, cover = zoomSpan && zoomSpan < w ? zoomSpan : w;
   return Math.max(cover / H, speed.peek() / ROWS_MAX);
 }
 export function setZoomSpan(span: number | null) {
