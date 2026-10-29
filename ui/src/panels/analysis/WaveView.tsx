@@ -224,8 +224,13 @@ export function WaveView(props: WaveViewProps) {
           let pLo = NaN, pHi = NaN;
           for (let col = 0; col < plotW; col++) {
             const a = lowerBound(x, toX(PAD_L + col)), b = Math.min(n, lowerBound(x, toX(PAD_L + col + 1)));
-            if (b <= a) continue;
-            let [lo, hi] = rangeMinMax(s.values, a, b);
+            let lo: number, hi: number;
+            // a column with no sample of its own (sparser data in part of the window) takes the line between its
+            // neighbours: skipping it left dark slits in the band
+            if (b <= a) { if (a <= 0 || a >= n) continue; lo = hi = interpAt(x, s.values, toX(PAD_L + col + 0.5)); }
+            // ...and a column with samples also takes the one just before and after it: the live scope's min / max pairs sit at
+            // their bin's ends, so a peak can be timed in the neighbouring column and this one showed only the lows
+            else [lo, hi] = rangeMinMax(s.values, Math.max(0, a - 1), Math.min(n, b + 1));
             if (!(lo <= hi)) { pLo = pHi = NaN; continue; }
             if (hi < pLo) hi = pLo; else if (lo > pHi) lo = pHi;
             pLo = lo; pHi = hi;
