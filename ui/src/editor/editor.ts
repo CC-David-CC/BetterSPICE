@@ -22,7 +22,7 @@ import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic
 import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE } from './menu';
+import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE } from './menu';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
@@ -1725,6 +1725,14 @@ export class Editor {
       const dx = wx / G - anc[0], dy = wy / G - anc[1];
       const q4 = (v: number) => Math.round(v * 4) / 4;
       const m = C.probeMeter.peek() ? { value: true } : {};
+      // the Meter probe on a net or part that already has a probe: that probe shows its value (it only said it exists)
+      const have = C.probeMeter.peek() ? existingProbe(pr) : undefined;
+      if (have && have.value !== true) {
+        C.applyOps({ op: 'set', id: 'p:' + have.label, key: 'value', value: true } as any, 'user', { summary: `${have.label}: value shown on the schematic` });
+        C.select(['p:' + have.label]);
+        showToast(`${have.label} now shows its value on the schematic`, 3000);
+        return true;
+      }
       return placeProbe(Math.hypot(dx, dy) < 0.6 ? { ...pr, ...m } : { ...pr, ...m, tag: [q4(dx), q4(dy - 0.35)] });
     };
     if (isWireId(hit)) {
