@@ -546,6 +546,9 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
             }
         }
     }
+    if part.kind == "vpulse" {
+        pulse_fit(part, out);
+    }
     if part.kind == "reg" {
         if let Some(k) = part.p.get("kind") {
             let ok = matches!(
@@ -563,6 +566,42 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
                 );
             }
         }
+    }
+}
+
+/// vpulse: rise + width + fall must fit in the period (the engines and SPICE cut the pulse at the next period
+/// otherwise, so it never returns to v1 or never reaches v2). Values out of range are reported by the specs.
+fn pulse_fit(part: &Part, out: &mut Vec<Diag>) {
+    let n = |k: &str, d: f64| part.p.get(k).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(parse_value))).unwrap_or(d);
+    let (rise, fall, width, period) = (n("rise", 1e-9), n("fall", 1e-9), n("width", 5e-6), n("period", 1e-5));
+    if !(rise >= 0.0 && fall >= 0.0 && width >= 0.0 && period > 0.0) {
+        return;
+    }
+    let busy = rise + width + fall;
+    if busy > period * (1.0 + 1e-9) {
+        let room = period - rise - fall;
+        let fix = if room > 0.0 {
+            format!("Make {} width at most {} (period − rise − fall), or the period at least {}.", part.id, eng(room, "s"), eng(busy, "s"))
+        } else {
+            format!("Rise + fall ({}) alone are longer than the period: shorten them, or make {} period at least {}.", eng(rise + fall, "s"), part.id, eng(busy, "s"))
+        };
+        out.push(
+            Diag::warning(
+                "W_PARAM",
+                format!(
+                    "{}: rise {} + width {} + fall {} = {} is longer than the period {}; each pulse is cut off when the next period starts, so it never settles back at the low level.",
+                    part.id,
+                    eng(rise, "s"),
+                    eng(width, "s"),
+                    eng(fall, "s"),
+                    eng(busy, "s"),
+                    eng(period, "s")
+                ),
+                fix,
+            )
+            .with_parts([part.id.clone()])
+            .with_at(part.pins.first().copied()),
+        );
     }
 }
 

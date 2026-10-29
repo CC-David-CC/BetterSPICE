@@ -65,3 +65,25 @@ fn repeating_source_in_transient_and_check() {
     let s = bs_engine::export::to_spice(&c);
     assert!(s.contains("PWL(0 0 1e-3 1e0) r=0 td=2e-3"), "{s}");
 }
+
+#[test]
+fn pulse_that_does_not_fit_its_period_warns() {
+    let warn = |p: &str| {
+        let c = net(&[("V1", "vpulse", &["a", "0"], p), ("R1", "res", &["a", "0"], r#"{"r":1000}"#)]);
+        c.diags.into_iter().filter(|d| d.code == "W_PARAM").collect::<Vec<_>>()
+    };
+    // 1 us + 9 us + 1 us = 11 us > 10 us: says to make the width at most 8 us or the period at least 11 us
+    let d = warn(r#"{"rise":1e-6,"fall":1e-6,"width":9e-6,"period":1e-5}"#);
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].message.contains("longer than the period") && d[0].fix.contains("8 µs") && d[0].fix.contains("11 µs"), "{:?}", d[0]);
+    // edges alone longer than the period
+    let d = warn(r#"{"rise":6e-6,"fall":6e-6,"width":0,"period":1e-5}"#);
+    assert!(d[0].fix.contains("Rise + fall"), "{:?}", d[0]);
+    // a pulse that fits, and the defaults: no warning
+    assert!(warn(r#"{"rise":1e-6,"fall":1e-6,"width":8e-6,"period":1e-5}"#).is_empty());
+    assert!(warn("{}").is_empty());
+    // negative times are errors that name the key and the allowed range
+    let c = net_unchecked(&[("V1", "vpulse", &["a", "0"], r#"{"delay":-1e-6}"#), ("R1", "res", &["a", "0"], r#"{"r":1000}"#)]);
+    let ds = match c { Ok(c) => c.diags, Err(d) => d };
+    assert!(ds.iter().any(|d| d.code == "E_PARAM" && d.message.contains("delay") && d.fix.contains(">= 0")), "{ds:?}");
+}
