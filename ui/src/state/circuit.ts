@@ -420,6 +420,8 @@ export function startBusEntry(dir: 'ne' | 'nw' | 'se' | 'sw' = 'ne') { tool.valu
 export function startGraphic(g: 'text' | 'line' | 'rect' | 'circle') { tool.value = { kind: 'graphic', g }; }
 /** The probe tool places meter probes: their value is shown on the schematic beside the name (probe.value). */
 export const probeMeter = signal(false);
+// leaving the probe tool ends meter mode: the next probe tool (P, a scope's "Add probe" button) places plain probes
+effect(() => { if (tool.value.kind !== 'probe') probeMeter.value = false; });
 // the meter flag belongs to the probe tool: any other tool ends it, so a later plain Probe (P, a scope's "Add a probe")
 // does not keep placing meter probes
 tool.subscribe(t => { if (t.kind !== 'probe' && probeMeter.peek()) probeMeter.value = false; });
