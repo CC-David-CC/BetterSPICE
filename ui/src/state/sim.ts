@@ -231,6 +231,9 @@ function copyRaw(): Frame {
 let snapStride = 1, snapSkip = 0;
 let snapTail: Frame | null = null;
 function snapReset() { snaps = []; snapStride = 1; snapSkip = 0; snapTail = null; }
+interface SnapState { snaps: Frame[]; stride: number; skip: number; tail: Frame | null }
+function snapSave(): SnapState { return { snaps, stride: snapStride, skip: snapSkip, tail: snapTail }; }
+function snapRestore(s: SnapState) { snaps = s.snaps; snapStride = s.stride; snapSkip = s.skip; snapTail = s.tail; }
 function snapPush(f: Frame) {
   const last = snapTail ?? snaps[snaps.length - 1];
   if (last && f.t < last.t) snapReset();
@@ -682,7 +685,7 @@ function scriptDiagsToConsole(ds: Diag[]) {
 /* ------------------------------------------------------------ document tabs (QL-04) */
 /** The live state of documents in other tabs: the engine waits parked in the core, its traces, history, logic
  *  recordings, run state and diagnostics here; back on the tab it all continues where it stopped. */
-interface TabLive { root: BscDoc; traces: Traces; history: TraceHistory; digital: DigitalState; nextSample: number; running: boolean; speed: number; t: number; diags: [Diag[], Diag[], Diag[]]; halted: boolean }
+interface TabLive { root: BscDoc; traces: Traces; history: TraceHistory; digital: DigitalState; nextSample: number; running: boolean; speed: number; t: number; diags: [Diag[], Diag[], Diag[]]; halted: boolean; snaps: SnapState }
 const tabLive = new Map<number, TabLive>();
 let liveTab = activeDoc.peek();
 /** The root document the engine runs (the tab being left still has it when the next one loads). */
@@ -693,7 +696,7 @@ function parkTab(key: number, r: BscDoc) {
   if (!engineDoc.parts.length) return;
   tabLive.delete(key);
   tabLive.set(key, { root: r, traces: traces.peek(), history, digital: digital.peek(), nextSample, running: running.peek(), speed: speed.peek(), t: raw.t,
-    diags: [loadDiags.peek(), engineDiags.peek(), runDiags.peek()], halted: halted.peek() });
+    diags: [loadDiags.peek(), engineDiags.peek(), runDiags.peek()], halted: halted.peek(), snaps: snapSave() });
   send({ t: 'park', key });
   // as many as the core keeps engines for: the traces and history (MBs per tab) of a tab whose engine the core let go
   // were kept for nothing, as were those of a background tab closed since
@@ -714,7 +717,8 @@ function resumeEngine(r: BscDoc, key: number, st: TabLive) {
   raw.t = st.t; rawValid = false;
   // its diagnostics and run state at once, not on the reply: a tab left again before the reply was parked with the
   // previous tab's (a blown fuse's warning then showed in a circuit without a fuse)
-  snapReset(); frameRead.value = null;
+  // the readouts' copies too: back on a paused tab, its playhead moves them again
+  snapRestore(st.snaps); frameRead.value = null;
   batch(() => { time.value = st.t; frame.value = null; frameSlow.value = null; running.value = st.running; [loadDiags.value, engineDiags.value, runDiags.value] = st.diags; halted.value = st.halted; });
   void request({ t: 'resume', id: ++reqId, v, key, doc: d, sampler: buildSampler(d) }, 'resume');
   sendRun();
