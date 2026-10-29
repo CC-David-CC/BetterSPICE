@@ -594,6 +594,22 @@ struct OutDef {
     tgt: FdBlock,
     p: AmpP,
     tnodes: [usize; 7],
+    /// switching (class D) output: the supply delivers the output power / eff instead of the
+    /// output current (None = linear stage)
+    eff: Option<f64>,
+}
+
+/// Class D output stage: nodes OUT, VP, VN, Y as `out_stage`, but the half bridge returns its
+/// current to VN and the supply VP -> VN carries the delivered power / eff (signed per output,
+/// so the two halves of a BTL pair add up to the load power).
+fn out_stage_d(r: f64, eff: f64, v: &[f64], i: &mut [f64]) {
+    let io = (v[0] - v[3]) / r;
+    let p = -io * (v[0] - v[2]);
+    let isup = p / (eff * smax(v[1] - v[2], 0.5, 0.05));
+    i[0] = io;
+    i[1] = isup;
+    i[2] = -io - isup;
+    i[3] = 0.0;
 }
 
 pub struct Amp {
@@ -629,6 +645,7 @@ impl Amp {
             fd: FdBlock::default(),
             pole: None,
             tgt: FdBlock::default(),
+            eff: None,
             p: AmpP { kind, rail, vos, sv: f64::INFINITY, cm: 0.0 },
             tnodes: tn,
         };
@@ -732,8 +749,13 @@ impl Amp {
                     _ => {
                         let (vdd, gnd) = (i("VDD"), i("GND"));
                         let tn = [i("IN+"), i("IN-"), vdd, gnd, none, none, none];
-                        a.outs.push(mk(i("OUT+"), vdd, gnd, 0.2, AmpKind::Audio { gain: 0.5 * gain, sign: 1.0 }, tn, p.num("rail", 0.3), 0.0));
-                        a.outs.push(mk(i("OUT-"), vdd, gnd, 0.2, AmpKind::Audio { gain: 0.5 * gain, sign: -1.0 }, tn, p.num("rail", 0.3), 0.0));
+                        // class D (PAM8302 / TPA2005): the supply draws the load power / eff
+                        let eff = p.num("eff", 0.85);
+                        for (pin, sign) in [("OUT+", 1.0), ("OUT-", -1.0)] {
+                            let mut o = mk(i(pin), vdd, gnd, 0.2, AmpKind::Audio { gain: 0.5 * gain, sign }, tn, p.num("rail", 0.3), 0.0);
+                            o.eff = Some(eff);
+                            a.outs.push(o);
+                        }
                         a.lin.push((G2::default(), 1.0 / 20e3, i("IN+"), gnd));
                         a.lin.push((G2::default(), 1.0 / 20e3, i("IN-"), gnd));
                         a.lin.push((G2::default(), 1.0 / 300e3, i("SD"), vdd));
@@ -810,7 +832,10 @@ impl Device for Amp {
             }
             // shutdown: outputs high impedance
             let r = if on { o.r } else { 1e9 };
-            o.fd.load(cx, |v, i| out_stage(r, v, i));
+            match o.eff {
+                Some(eff) => o.fd.load(cx, |v, i| out_stage_d(r, eff, v, i)),
+                None => o.fd.load(cx, |v, i| out_stage(r, v, i)),
+            }
         }
         for (g, c, _, _) in &self.lin {
             g.conductance(cx, *c);
@@ -849,7 +874,11 @@ impl Device for Amp {
         let kq = if self.on { 1.0 } else { 1e-3 };
         for o in &self.outs {
             let y = o.pole.as_ref().map_or(0, |p| p.y);
-            out_stage(if self.on { o.r } else { 1e9 }, &[x[nn(o.pin)], x[nn(o.vp)], x[nn(o.vn)], x[y]], &mut i4);
+            let (r, w) = (if self.on { o.r } else { 1e9 }, [x[nn(o.pin)], x[nn(o.vp)], x[nn(o.vn)], x[y]]);
+            match o.eff {
+                Some(eff) => out_stage_d(r, eff, &w, &mut i4),
+                None => out_stage(r, &w, &mut i4),
+            }
             out[o.pin] += i4[0];
             out[o.vp] += i4[1];
             out[o.vn] += i4[2];

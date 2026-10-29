@@ -270,7 +270,7 @@ fn inamp_cmrr_and_slew() {
     assert!(close(wave_at(&w, "V(o)", 2.4e-5), 10.0, 2e-3));
 }
 
-/// PAM8302-style BTL amp: SD low shuts it down (outputs high impedance; supply current = the
+/// PAM8302-style BTL class D amp: supply current = iq + Pout / (eff VDD); SD low shuts it down (outputs high impedance; supply current = the
 /// 300 k SD pull-up, 16.7 uA, plus 4 uA); SD open (internal pull-up) or high: gain 20 across 8 ohm.
 #[test]
 fn audioamp_shutdown_pin() {
@@ -290,8 +290,11 @@ fn audioamp_shutdown_pin() {
         let k = op.part_ids.iter().position(|p| p == "U1").unwrap();
         (v(&op, "op") - v(&op, "om"), op.pin_i[k][4])
     };
-    let (vd, _) = run(None);
+    let (vd, idd) = run(None);
     assert!(close(vd, 8.0 / 8.4, 2e-2), "{vd}");
+    // class D: VDD supplies iq + the load power / eff (0.85), not the load current
+    let want = 4e-3 + vd * vd / 8.0 / (0.85 * 5.0);
+    assert!(close(idd, want, 2e-2), "{idd} {want}");
     let (vd, _) = run(Some(3.3));
     assert!(close(vd, 8.0 / 8.4, 2e-2), "{vd}");
     let (vd, idd) = run(Some(0.0));
