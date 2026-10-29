@@ -3,7 +3,7 @@ import { badgeDiags, emptySheet } from './CanvasSlot';
 import { dt, usPerStep, nodeCount, fps, engineName, halted, running } from './adapters';
 import { eng } from './format';
 import { runCommand } from './commands';
-import { tool } from '@/state/circuit';
+import { tool, probeMeter } from '@/state/circuit';
 import { CATALOG } from '@/editor/symbols/index';
 import { isDesktop } from '@/agent/desktop';
 import { appInfo } from '@/agent/desktop-shell';
@@ -26,7 +26,9 @@ const toolHint = computed<string | null>(() => {
     case 'wire': return 'Wire: click to start, click to bend or end · double-click ends · Esc stops';
     case 'bus': return 'Bus: click to start, click to bend or end · Esc stops';
     case 'busEntry': return 'Bus entry: click a member wire end next to the bus · Esc stops';
-    case 'probe': return 'Probe: click a net for its voltage, a two-pin part for its current · Esc stops';
+    case 'probe': return probeMeter.value
+      ? 'Meter probe: click a net for its voltage, a two-pin part for its current; its value shows on the schematic · Esc stops'
+      : 'Probe: click a net for its voltage, a two-pin part for its current · Esc stops';
     case 'label': return t.name ? `Net label ${t.name}: click a point to place · Esc stops` : 'Net label: click a point, then type the name · Esc stops';
     case 'power': return `Power flag ${t.net}: click a point to place · Esc stops`;
     case 'global': return 'Global label: click a point, then type the name · Esc stops';
