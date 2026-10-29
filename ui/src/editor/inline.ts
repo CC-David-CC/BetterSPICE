@@ -70,6 +70,7 @@ export function inlineEdit(host: HTMLElement, x: number, y: number, a: InlineAsk
   const finish = () => {
     done = true;
     window.removeEventListener('mousedown', outside, true);
+    window.removeEventListener('keydown', escAnywhere, true);
     el.remove();
     if (open?.el === el) open = null;
   };
@@ -89,7 +90,12 @@ export function inlineEdit(host: HTMLElement, x: number, y: number, a: InlineAsk
     e.stopPropagation();
     if (e.key === 'Enter') { e.preventDefault(); commit(); }
     else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+    // one field: Tab stays in it (it walked out into the app, and Esc then no longer closed the pop-up)
+    else if (e.key === 'Tab') e.preventDefault();
   });
+  // Esc closes the pop-up wherever the focus went (a click on the app's chrome, a screen reader moving it)
+  const escAnywhere = (e: KeyboardEvent) => { if (e.key === 'Escape' && !el.contains(e.target as Node)) { e.preventDefault(); e.stopPropagation(); cancel(); } };
+  window.addEventListener('keydown', escAnywhere, true);
   inp.addEventListener('input', () => { if (msg.classList.contains('bad')) { msg.classList.remove('bad'); inp.classList.remove('bad'); msg.textContent = hint; } });
   el.addEventListener('mousedown', e => e.stopPropagation());
   setTimeout(() => { if (!done) window.addEventListener('mousedown', outside, true); });
