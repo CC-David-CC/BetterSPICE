@@ -269,7 +269,10 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     setSeen(r);
     if (scopeLink.peek()) scopeLinkedRange.value = r;
     else scopePaneRange.value = { ...scopePaneRange.peek(), [i]: r };
-    if (i === 0 || scopeLink.peek()) logicView.value = r ? { span: r[1] - r[0], end: frameSlow.peek() ? (frameSlow.peek()!.t + r[1]) : null } : { span: null, end: null };
+    // a window at the newest sample while running keeps the logic analyzer following the run (a fixed end drifted out
+    // of its recording and left the lanes empty)
+    const live = running.peek() && r !== null && r[1] > -(r[1] - r[0]) * 0.02;
+    if (i === 0 || scopeLink.peek()) logicView.value = r ? { span: r[1] - r[0], end: live || !frameSlow.peek() ? null : frameSlow.peek()!.t + r[1] } : { span: null, end: null };
   };
   // drag a legend chip from one scope onto another to move the trace
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDropOver(false); const label = e.dataTransfer?.getData('application/x-bs-trace'); if (label) moveTrace(label, i); };

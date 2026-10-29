@@ -4,11 +4,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal, effect } from '@preact/signals';
 import * as S from '../state/sim';
+import { activeDoc } from '../state/circuit';
 import { digital, valueAt, forEachEdge, type DigitalTrace } from './digital';
 import { eng } from '../engine/format';
 
 /** Time window shown: span (s) and end (s) or null = follow the live time. Shared so the scope can sync. */
 export const logicView = signal<{ span: number | null; end: number | null }>({ span: null, end: null });
+// another document tab: its run has its own times, so the window goes back to following it live
+effect(() => { activeDoc.value; logicView.value = { span: null, end: null }; });
 export type TrigMode = 'off' | 'normal' | 'single';
 export const logicTrigger = signal<{ mode: TrigMode; trace: string; cond: string }>({ mode: 'off', trace: '', cond: 'rise' });
 
@@ -62,9 +65,27 @@ export function LogicAnalyzer(props: { class?: string }) {
     };
     const window_ = () => {
       const lv = logicView.peek();
-      const span = lv.span ?? S.traces.peek().window ?? 0.06;
+      let span = lv.span ?? S.traces.peek().window ?? 0.06;
       const now = S.time.peek();
       let end = lv.end ?? now;
+      // always show the recording: a held window that lies outside it (left over from a scope zoom, a Restart or a
+      // long run) goes back to the live end, and the automatic span widens until the busiest trace shows a few edges
+      const trs = digital.peek().traces;
+      if (trs.length) {
+        let first = Infinity, edgesIn = 0;
+        const recent: number[] = [];
+        for (const tr of trs) {
+          if (isFinite(tr.first)) first = Math.min(first, tr.first);
+          let n = 0;
+          forEachEdge(tr, t => { if (t > end - span && t <= end) n++; });
+          edgesIn += n;
+        }
+        if (lv.end !== null && (end < first || end - span > now)) { end = now; queueMicrotask(() => { logicView.value = { span: lv.span, end: null }; }); }
+        if (lv.span === null && edgesIn === 0) {
+          for (const tr of trs) { const ts: number[] = []; forEachEdge(tr, t => { if (t <= end) ts.push(t); }); if (ts.length > recent.length) recent.splice(0, recent.length, ...ts); }
+          if (recent.length >= 2) span = Math.max(span, (end - recent[Math.max(0, recent.length - 8)]) * 1.15);
+        }
+      }
       // time went back (Restart, another circuit): the last trigger belongs to the old run
       if (now < lastNow.current) { lastTrig.current = -Infinity; armedAt.current = -Infinity; }
       lastNow.current = now;
