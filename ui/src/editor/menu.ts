@@ -116,7 +116,28 @@ export function toggleSwitch(id: string): boolean {
     C.applyOps({ op: 'set', id: part.id, key: 'state', value: st }, 'user', { summary: `${part.id} → position ${st}` });
     return true;
   }
+  const c = part && clickAction(part);
+  if (part && c) {
+    const v = c.next(Number(part.p?.[c.key] ?? 0) || 0);
+    C.applyOps({ op: 'set', id: part.id, key: c.key, value: v }, 'user', { summary: `${part.id}: ${c.what(v)}` });
+    return true;
+  }
   return false;
+}
+
+/** The other parts a click works like a hand on (DEVICES_EXT "clickable"): the latching relay's test lever, a solder
+ *  jumper, a touch pad, a PIR's motion, an opto-interrupter's slot, an encoder's knob (one detent per click). */
+function clickAction(part: BscPart): { key: string; next: (v: number) => number; what: (v: number) => string } | null {
+  const flip = (v: number) => (v >= 0.5 ? 0 : 1);
+  switch (part.type) {
+    case 'relay_latch': return { key: 'state', next: flip, what: v => (v ? 'set' : 'reset') };
+    case 'jumper': return { key: 'state', next: flip, what: v => (part.variant === '3way' ? `c joined to ${v ? 'b' : 'a'}` : v ? 'closed' : 'opened') };
+    case 'touch': return { key: 'touch', next: flip, what: v => (v ? 'touched' : 'released') };
+    case 'pir': return { key: 'motion', next: flip, what: v => (v ? 'motion' : 'no motion') };
+    case 'opto': return part.variant === 'slot' ? { key: 'blocked', next: flip, what: v => (v ? 'slot blocked' : 'slot clear') } : null;
+    case 'encoder': return { key: 'pos', next: v => Math.round(v) + 1, what: v => `detent ${v}` };
+    default: return null;
+  }
 }
 
 /** Types that take no device model: no Assign / Quick model in their menu. */
@@ -142,7 +163,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
   if (!C.selection.peek().includes(partId)) C.select([partId]);
   const part = C.doc.peek().parts.find(p => p.id === partId);
   const items: Item[] = [
-    ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || ''))) ? [['Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
+    ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || '')) || clickAction(part)) ? [[part.type === 'encoder' ? 'Step one detent' : 'Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
     ...(part && part.type === 'gnd' ? groundItems(part, x, y) : []),
     ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
     ...(part && part.type === 'vpwl' ? [['Edit points…', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }] as Item] : []),
