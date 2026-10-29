@@ -247,7 +247,8 @@ export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Para
   await new Promise(r => setTimeout(r, 0));
   const d = analysisDoc().doc;
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
-  if (kind === 'tran' && n(params.start, 0) >= n(params.stop, 0.2)) throw new Error('"Start saving at" must be earlier than the stop time, or nothing is kept. Fix it in the setup (F6).');
+  // a stop time of 0 or less gets its own message from the transient core ("Simulate for" must be greater than zero)
+  if (kind === 'tran' && n(params.stop, 0.2) > 0 && n(params.start, 0) >= n(params.stop, 0.2)) throw new Error('"Start saving at" must be earlier than the stop time, or nothing is kept. Fix it in the setup (F6).');
   const probes = plotted(d, extra);
   // a long transient of a big plain circuit would come back from the native engine with every net and current
   // (signals x steps doubles as one JSON string): the WASM pool computes only the probed series of the same engine
