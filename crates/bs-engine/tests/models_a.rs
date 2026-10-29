@@ -340,3 +340,27 @@ fn hbridge2_overcurrent_shutdown_and_retry() {
     let on: Vec<f64> = w.t.iter().copied().filter(|&t| t > 1e-4 && i(t).abs() > 1.0).collect();
     assert!(!on.is_empty() && on.iter().all(|&t| (t - 1.6e-3).abs() < 2e-5), "{on:?}");
 }
+
+/// TP4056 thermal regulation: 1.2 k on PROG asks for 1 A; from 5 V into a 3.0 V cell the pass
+/// element would dissipate 2 W, so the current folds back to (t_reg - t_amb) / (rth (VCC - BAT))
+/// = 95 / (60 * 2) = 0.79 A. At 3.7 V (1.3 W, 103 degC) the full 1 A flows.
+#[test]
+fn charger_thermal_regulation() {
+    let ib = |vbat: f64| {
+        let sb = format!(r#"{{"v":{vbat}}}"#);
+        let op = analysis::op(&net_var(
+            &[
+                ("V1", "vdc", &["vcc", "0"], r#"{"v":5}"#),
+                ("VB", "vdc", &["bat", "0"], &sb),
+                ("RP", "res", &["prog", "0"], r#"{"r":1200}"#),
+                ("U1", "charger", &["0", "prog", "0", "vcc", "bat", "", "", "vcc"], "{}"),
+            ],
+            &[("U1", "tp4056")],
+        ))
+        .unwrap();
+        let k = op.part_ids.iter().position(|p| p == "U1").unwrap();
+        -op.pin_i[k][4]
+    };
+    assert!(close(ib(3.0), 95.0 / 120.0, 2e-2), "{}", ib(3.0));
+    assert!(close(ib(3.7), 1.0, 2e-2), "{}", ib(3.7));
+}

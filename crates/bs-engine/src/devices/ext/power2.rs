@@ -26,7 +26,7 @@ fn idx(p: &Part, n: &str) -> usize {
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
         "boostic" => vec![gt0("vref"), gt0("fsw"), gt0("ilim"), gt0("ron"), range("dmax", 0.05, 0.98), ge0("ss_time"), ge0("slope")],
-        "charger" => vec![gt0("vfloat"), gt0("k_prog"), range("i_term", 0.0, 1.0), gt0("v_trickle"), gt0("vin_min"), gt0("t_reg")],
+        "charger" => vec![gt0("vfloat"), gt0("k_prog"), range("i_term", 0.0, 1.0), gt0("v_trickle"), gt0("vin_min"), gt0("t_reg"), gt0("rth"), any("t_amb")],
         "batprot" => vec![gt0("v_oc"), gt0("v_od"), gt0("v_ocp"), ge0("t_oc"), ge0("t_od"), ge0("t_ocp"), gt0("v_sc")],
         "psu_module" => vec![any("vout"), gt0("pout"), range("eff", 0.05, 1.0), ge0("vin_min"), gt0("vin_max"), gt0("rout"), ge0("ripple"), gt0("fsw")],
         "hbridge2" => vec![gt0("ron"), gt0("ilim"), ge0("deadtime")],
@@ -301,6 +301,8 @@ struct ChgP {
     k_prog: f64,
     v_trickle: f64,
     on: bool,
+    /// thermal regulation: the die may dissipate (t_reg - t_amb) / rth (W) in the pass element
+    pmax: f64,
 }
 
 /// Nodes: BAT, VCC, GND, PROG. Charge current into BAT from VCC.
@@ -314,7 +316,10 @@ fn chg_i(p: &ChgP, v: &[f64], i: &mut [f64]) {
     let w = 1e-4 + 1e-3 * ichg;
     let icv = (p.vfloat - vb) / 0.05;
     let ido = (vc - vb) / 0.3;
-    let ic = if p.on { smax(smin(smin(icc, icv, w), ido, w), 0.0, w) } else { 0.0 };
+    // thermal regulation (TP4056 / MCP73831 at t_reg): the current folds back so that
+    // (VCC - BAT) * I stays at pmax
+    let ith = p.pmax / smax(vc - vb, 0.05, 0.01);
+    let ic = if p.on { smax(smin(smin(smin(icc, icv, w), ido, w), ith, w), 0.0, w) } else { 0.0 };
     // the PROG source current comes from VCC and returns through the PROG resistor to GND
     i[0] = -ic;
     i[1] = ic + ip;
@@ -354,7 +359,14 @@ impl Charger {
             ce: (!mcp).then(|| idx(p, "CE")),
             temp: (!mcp).then(|| idx(p, "TEMP")),
             fd: FdBlock::default(),
-            pv: ChgP { vfloat: p.num("vfloat", 4.2), k_prog: p.num("k_prog", if mcp { 1000.0 } else { 1200.0 }), v_trickle: p.num("v_trickle", 2.9), on: false },
+            pv: ChgP {
+                vfloat: p.num("vfloat", 4.2),
+                k_prog: p.num("k_prog", if mcp { 1000.0 } else { 1200.0 }),
+                v_trickle: p.num("v_trickle", 2.9),
+                on: false,
+                // junction-to-ambient: SOT-23-5 230 K/W (MCP73831), ESOP-8 with pad about 60 K/W (TP4056)
+                pmax: ((p.num("t_reg", 120.0) - p.num("t_amb", 25.0)) / p.num("rth", if mcp { 230.0 } else { 60.0 })).max(1e-3),
+            },
             st: ChgState::Off,
             i_term: p.num("i_term", 0.1),
             vin_min: p.num("vin_min", 4.0),
