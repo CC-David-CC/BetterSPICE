@@ -1,7 +1,8 @@
 // Command palette (Ctrl+K): fuzzy search over every registered command plus library models.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { closeDialog } from '@/state/ui';
-import { allCommands, commandsVersion, fuzzyScore, runCommand } from './commands';
+import { allCommands, commandsVersion, fuzzyScore, runCommand, type Command } from './commands';
+import { MENUS } from './MenuBar';
 import { showToast } from '@/state/ui';
 
 /** Why a command without its own hint cannot run (palette: Enter on a dimmed row closed it without a word). */
@@ -31,12 +32,20 @@ export function Palette() {
   const items = useMemo<PaletteItem[]>(() => {
     const recent = recentIds();
     // commands that cannot run now are listed dimmed; running one says why (disabledHint), as the menus and keys do
+    // menu order (File, Edit, ... then group), not registration order: "Next tab" sat between Close tab and Generate report
+    const mIdx = (c: Command) => { const m = MENUS.indexOf((c.menuPath?.split('/')[0] ?? '') as typeof MENUS[number]); return m < 0 ? MENUS.length : m; };
     const cmds: PaletteItem[] = allCommands().filter(c => c.id !== 'escape' && c.id !== 'palette')
+      .map((c, i) => ({ c, i })).sort((a, b) => mIdx(a.c) - mIdx(b.c) || (a.c.group ?? 0) - (b.c.group ?? 0) || a.i - b.i).map(x => x.c)
       .map(c => ({ id: c.id, label: c.label, path: c.menuPath?.split('/')[0] ?? '', hotkey: c.hotkey?.split(' / ')[0], run: () => { if (c.enabled && !c.enabled() && !c.disabledHint) showToast(whyNot(c.id), 3500); else runCommand(c.id); }, disabled: !!c.enabled && !c.enabled() }));
     const all = [...cmds, ...searchPaletteExtras(q)];
     // empty query: the commands last run from here first
-    if (!q.trim()) return [...recent.map(id => cmds.find(c => c.id === id)).filter((c): c is PaletteItem => !!c).map(c => ({ ...c, path: 'Recent' })), ...cmds.filter(c => !recent.includes(c.id))].slice(0, 60);
-    return all.map(i => ({ i, s: Math.max(fuzzyScore(q, i.label), fuzzyScore(q, i.path + ' ' + i.label) - 5) }))
+    // (commands that cannot run now go after the ones that can: a dimmed "Import report…" headed the list, selected)
+    const usable = (c: PaletteItem) => !c.disabled;
+    if (!q.trim()) {
+      const rest = cmds.filter(c => !recent.includes(c.id));
+      return [...recent.map(id => cmds.find(c => c.id === id)).filter((c): c is PaletteItem => !!c).map(c => ({ ...c, path: 'Recent' })), ...rest.filter(usable), ...rest.filter(c => !usable(c))].slice(0, 60);
+    }
+    return all.map(i => ({ i, s: Math.max(fuzzyScore(q, i.label), fuzzyScore(q, i.path + ' ' + i.label) - 5) - (i.disabled ? 40 : 0) }))
       .filter(x => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 60).map(x => x.i);
   // models: the catalog loads while the palette is open (search asks for every shard): its results fill in as it does
   }, [q, commandsVersion.value, models.value]);

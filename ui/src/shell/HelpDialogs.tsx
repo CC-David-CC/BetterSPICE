@@ -1,6 +1,6 @@
 // Keyboard shortcuts and About dialogs.
 import { dialog, closeDialog } from '@/state/ui';
-import { allCommands, commandsVersion } from './commands';
+import { allCommands, commandsVersion, menuCommands } from './commands';
 import { MENUS } from './MenuBar';
 import { EDITOR_KEYS } from '@/editor/keys';
 import { appInfo } from '@/agent/desktop-shell';
@@ -32,7 +32,8 @@ function Shortcuts() {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hit = (...s: string[]) => { const t = s.join(' ').toLowerCase(); return words.every(w => t.includes(w)); };
   const cmds = allCommands().filter(c => c.hotkey && hit(c.label, c.hotkey!, c.menuPath ?? ''));
-  const groups = [...MENUS, 'Other'].map(m => ({ m, list: cmds.filter(c => (c.menuPath?.split('/')[0] ?? 'Other') === m) })).filter(g => g.list.length);
+  // each menu's rows in its menu order (registration order put Next tab first under View, Create subcircuit before Select all)
+  const groups = [...MENUS.map(m => ({ m, list: menuCommands(m).filter(c => cmds.includes(c)) })), { m: 'Other', list: cmds.filter(c => !c.menuPath) }].filter(g => g.list.length);
   const canvas = EDITOR_KEYS.filter(k => (k.when || /(wheel|drag|click|pinch|scroll|arrow)/i.test(k.keys)) && hit(k.action, k.keys));
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
