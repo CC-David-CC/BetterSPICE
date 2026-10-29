@@ -657,6 +657,8 @@ def dumps(obj):
 # device (relay / fuse / xtal) instead of the old stand-ins (vswitch, legacy fuse, no device).
 REPLACED = {"relay": "relay", "fuse": "fuse", "crystal": "xtal"}
 EXT = os.path.join(OUT, "ext")
+# templates written by hand in parts/templates (kept as they are, listed in index.json and the schema)
+HAND = ["generic"]
 
 
 def main():
@@ -714,6 +716,12 @@ def main():
         index.append({"name": e["name"], "kind": e["kind"], "label": e["label"], "device": e["device"],
                       "fields": e["fields"], "file": "ext/" + e["name"] + ".json", **live_params(ext_fields)})
         n_ext += 1
+    # hand-written templates (not generated): generic.json, the "Any device" kind (model.live.device names the type)
+    for hand in HAND:
+        with open(os.path.join(OUT, hand + ".json"), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        index.append({"name": hand, "kind": doc["kind"], "label": doc["label"], "device": doc["device"],
+                      "fields": len(doc["fields"]), "file": hand + ".json", **live_params(doc["fields"])})
     index.sort(key=lambda e: e["name"])
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(index, fh, indent=2, ensure_ascii=False)
@@ -735,6 +743,9 @@ def all_templates():
     for top, ext in REPLACED.items():
         with open(os.path.join(EXT, ext + ".json"), encoding="utf-8") as fh:
             out.append(dict(json.load(fh), name=top))
+    for hand in HAND:
+        with open(os.path.join(OUT, hand + ".json"), encoding="utf-8") as fh:
+            out.append(dict(json.load(fh), name=hand))
     kinds = {t["kind"] for t in out}
     for f in sorted(os.listdir(EXT)):
         if not f.endswith(".json") or f == "index.json":

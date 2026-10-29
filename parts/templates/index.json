@@ -553,6 +553,14 @@
     }
   },
   {
+    "name": "generic",
+    "kind": "generic.device",
+    "label": "Any device · Device type of your choice",
+    "device": null,
+    "fields": 0,
+    "file": "generic.json"
+  },
+  {
     "name": "hall",
     "kind": "sensors.hall",
     "label": "Sensors · Hall sensor",

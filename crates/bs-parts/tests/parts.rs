@@ -48,7 +48,8 @@ fn all_templates_parse_and_have_hints() {
     let t = templates();
     assert!(t.len() >= 120, "expected at least 120 templates (top level + ext), got {}", t.len());
     for tpl in t {
-        assert!(!tpl.fields.is_empty(), "{} has no fields", tpl.name);
+        // generic.device keeps its parameters in model.live.p (the device type is the user's choice)
+        assert!(!tpl.fields.is_empty() || tpl.kind == "generic.device", "{} has no fields", tpl.name);
         for f in &tpl.fields {
             assert!(f.datasheet_hint.len() > 10, "{}.{} hint too short", tpl.name, f.key);
             assert!(f.range[0] <= f.range[1], "{}.{} range inverted", tpl.name, f.key);
@@ -324,4 +325,38 @@ fn quick_models_survive_edge_values() {
         }
     }
     assert!(bad.is_empty(), "{} problems, first: {:?}", bad.len(), &bad[..bad.len().min(3)]);
+}
+
+#[test]
+fn generic_device_maps_live_device_and_params() {
+    let src = r#"{
+      "bspart": "1.0", "kind": "generic.device",
+      "identity": { "mpn": "MY-BAT", "variant": "liion" },
+      "package": { "pins": [ {"number":"1","name":"+","function":"+"}, {"number":"2","name":"-","function":"-"} ] },
+      "model": { "live": { "device": "battery", "p": { "capacity_ah": 3.4, "cells": 2 } } }
+    }"#;
+    let part = load(src).expect("generic.device loads");
+    let b = to_bsc_part(&part).expect("maps");
+    assert_eq!(b.device, "battery");
+    assert_eq!(b.variant.as_deref(), Some("liion"));
+    assert_eq!(b.p.get("capacity_ah").and_then(|v| v.as_f64()), Some(3.4));
+    // without model.live.device the part says what is missing
+    let bad = with(src, r#""device": "battery", "#, "");
+    let e = to_bsc_part(&load(&bad).unwrap()).unwrap_err().to_string();
+    assert!(e.contains("model.live.device: missing"), "{e}");
+    // a device the template does not list is refused by validate
+    let bad = with(src, r#""device": "battery""#, r#""device": "warp_drive""#);
+    assert!(errors(&bad).iter().any(|m| m.contains("model.live.device")), "{:?}", errors(&bad));
+}
+
+#[test]
+fn percent_fields_become_fractions() {
+    let src = r#"{
+      "bspart": "1.0", "kind": "opto.opto",
+      "identity": { "mpn": "PC817C" },
+      "electrical": { "ctr": { "typ": 200, "unit": "%" } }
+    }"#;
+    let part = load(src).expect("loads");
+    let b = to_bsc_part(&part).expect("maps");
+    assert_eq!(b.p.get("ctr").and_then(|v| v.as_f64()), Some(2.0));
 }

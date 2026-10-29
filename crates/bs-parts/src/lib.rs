@@ -985,6 +985,15 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
         }
         // extended templates (parts/templates/ext/, also relay / fuse / crystal): every field names the device
         // parameter it fills, so the mapping is generic; a required field without a value is reported as missing
+        // generic.device (parts/templates/generic.json): any device type, named by model.live.device; its parameters
+        // are model.live.p (applied below)
+        "generic.device" => {
+            device = part.model.as_ref().and_then(|m| m.live.as_ref()).and_then(|l| l.device.clone()).ok_or_else(|| MapError::Missing {
+                path: "model.live.device".into(),
+                why: "a generic.device part names the device type it simulates as".into(),
+            })?;
+            variant = part.identity.variant.clone();
+        }
         other => {
             let dev = match &tpl.device {
                 Some(d) if tpl.fields.iter().any(|f| f.param.is_some()) => d.clone(),
@@ -994,7 +1003,11 @@ pub fn to_bsc_part(part: &Part) -> Result<BscPart, MapError> {
             for f in tpl.fields.iter() {
                 let Some(k) = &f.param else { continue };
                 let v = if f.required { Some(need(&f.key, &format!("needed for the {} parameter {}", device, k))?) } else { n(&f.key) };
-                set(&mut p, k, v);
+                // percentages are stored as written ("ctr": 100 %), device parameters are fractions (1 A/A)
+                set(&mut p, k, if f.unit == "%" { v.map(|x| x / 100.0) } else { v });
+            }
+            if part.identity.variant.is_some() {
+                variant = part.identity.variant.clone();
             }
         }
     }

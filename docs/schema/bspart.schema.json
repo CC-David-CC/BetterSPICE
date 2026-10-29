@@ -11,7 +11,7 @@
       "pattern": "^1\\.[0-9]+$"
     },
     "kind": {
-      "enum": ["analog.comparator", "analog.csa", "analog.inamp", "analog.mult", "analog.opamp", "analog.ota", "analog.reference", "analog.timer555", "audio.audioamp", "audio.buzzer", "audio.mic", "audio.speaker", "connectors.conn", "connectors.fiducial", "connectors.jumper", "connectors.mhole", "connectors.net_tie", "connectors.tp", "controller.charger", "controller.led", "controller.pwm", "converter.adc", "converter.dac", "digital.mcu", "diode.led", "diode.rectifier", "diode.schottky", "diode.tvs", "diode.zener", "diodes.bridge", "diodes.crd", "diodes.diac", "diodes.diode2", "diodes.scr", "diodes.triac", "displays.display", "displays.ledmatrix", "displays.seg7", "displays.seg7x4", "driver.gate", "electromech.encoder", "electromech.relay", "electromech.relay_latch", "electromech.ssr", "electromech.sw", "interface.amux", "interface.can", "interface.chip", "interface.isolator", "interface.rs232", "interface.rs485", "logic.gate", "logic.logic", "logic.lvlshift", "mcu.mcu", "mixed.digipot", "motors.bldc", "motors.dcmotor", "motors.hbridge2", "motors.peltier", "motors.servo", "motors.solenoid", "motors.stepdrv", "motors.stepper", "opto.irrx", "opto.lamp", "opto.led_bar", "opto.led_rgb", "opto.opto", "opto.photodiode", "opto.phototr", "opto.ws2812", "passive.capacitor", "passive.inductor", "passive.resistor", "passive.transformer", "passives.cap3", "passives.cmc", "passives.ferrite", "passives.pot_dual", "passives.rnet", "passives.xfmr_multi", "power.batprot", "power.boostic", "power.buckic", "power.charger", "power.ldo", "power.loadsw", "power.offline", "power.psu_module", "protection.esd", "protection.fuse", "protection.gdt", "protection.mov", "protection.pptc", "regulator.boost", "regulator.buck", "regulator.chargepump", "regulator.ldo", "rf.antenna", "rf.attenuator", "rf.balun", "rf.rfamp", "rf.saw", "sensors.asensor", "sensors.bridge_sensor", "sensors.gas", "sensors.hall", "sensors.isense_hall", "sensors.ldr", "sensors.ntc", "sensors.pir", "sensors.ptc", "sensors.rtd", "sensors.strain", "sensors.tcouple", "sensors.touch", "sensors.ultrasonic", "sources.solar", "timing.pll", "timing.resonator", "timing.timer556", "timing.xo", "timing.xtal", "transistor.igbt", "transistor.jfet", "transistor.nmos", "transistor.npn", "transistor.pmos", "transistor.pnp", "transistors.darr"]
+      "enum": ["analog.comparator", "analog.csa", "analog.inamp", "analog.mult", "analog.opamp", "analog.ota", "analog.reference", "analog.timer555", "audio.audioamp", "audio.buzzer", "audio.mic", "audio.speaker", "connectors.conn", "connectors.fiducial", "connectors.jumper", "connectors.mhole", "connectors.net_tie", "connectors.tp", "controller.charger", "controller.led", "controller.pwm", "converter.adc", "converter.dac", "digital.mcu", "diode.led", "diode.rectifier", "diode.schottky", "diode.tvs", "diode.zener", "diodes.bridge", "diodes.crd", "diodes.diac", "diodes.diode2", "diodes.scr", "diodes.triac", "displays.display", "displays.ledmatrix", "displays.seg7", "displays.seg7x4", "driver.gate", "electromech.encoder", "electromech.relay", "electromech.relay_latch", "electromech.ssr", "electromech.sw", "generic.device", "interface.amux", "interface.can", "interface.chip", "interface.isolator", "interface.rs232", "interface.rs485", "logic.gate", "logic.logic", "logic.lvlshift", "mcu.mcu", "mixed.digipot", "motors.bldc", "motors.dcmotor", "motors.hbridge2", "motors.peltier", "motors.servo", "motors.solenoid", "motors.stepdrv", "motors.stepper", "opto.irrx", "opto.lamp", "opto.led_bar", "opto.led_rgb", "opto.opto", "opto.photodiode", "opto.phototr", "opto.ws2812", "passive.capacitor", "passive.inductor", "passive.resistor", "passive.transformer", "passives.cap3", "passives.cmc", "passives.ferrite", "passives.pot_dual", "passives.rnet", "passives.xfmr_multi", "power.batprot", "power.boostic", "power.buckic", "power.charger", "power.ldo", "power.loadsw", "power.offline", "power.psu_module", "protection.esd", "protection.fuse", "protection.gdt", "protection.mov", "protection.pptc", "regulator.boost", "regulator.buck", "regulator.chargepump", "regulator.ldo", "rf.antenna", "rf.attenuator", "rf.balun", "rf.rfamp", "rf.saw", "sensors.asensor", "sensors.bridge_sensor", "sensors.gas", "sensors.hall", "sensors.isense_hall", "sensors.ldr", "sensors.ntc", "sensors.pir", "sensors.ptc", "sensors.rtd", "sensors.strain", "sensors.tcouple", "sensors.touch", "sensors.ultrasonic", "sources.solar", "timing.pll", "timing.resonator", "timing.timer556", "timing.xo", "timing.xtal", "transistor.igbt", "transistor.jfet", "transistor.nmos", "transistor.npn", "transistor.pmos", "transistor.pnp", "transistors.darr"]
     },
     "identity": {
       "type": "object",
@@ -3061,6 +3061,32 @@
           }
         },
         "required": ["electrical"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "generic.device"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "electrical": {
+            "type": "object",
+            "properties": {}
+          },
+          "noise": {
+            "type": "object",
+            "properties": {}
+          },
+          "thermal": {
+            "type": "object",
+            "properties": {}
+          }
+        }
       }
     },
     {
