@@ -271,6 +271,16 @@ export const readoutFrame = computed<LiveFrame | null>(() => {
   return f;
 });
 let lastRead = 0;
+/** seq of the frame last given to frameSlow / the snapshots, and to frameRead */
+let slowSeq = -1, readSeq = -1;
+/** Panels (measurements, inspector, sim time) at ~30 Hz and the readouts at readoutHz: smooth to the eye, still cheap
+ *  because the measurements table is virtualized and only visible rows re-render. A frame that came too soon after the
+ *  last refresh is taken by the animation loop once its turn comes (tick): the last frames before Pause or a halt
+ *  usually came inside the gap, and no frame follows them (the readouts stayed up to 100 ms behind the scope). */
+function slowPublish(lf: LiveFrame, force: boolean, now: number) {
+  if (lf.seq !== slowSeq && (force || now - lastSlow > 33)) { lastSlow = now; slowSeq = lf.seq; frameSlow.value = lf; snapPush(copyRaw()); }
+  if (lf.seq !== readSeq && (force || now - lastRead > 1000 / readoutHz.peek() - 8)) { lastRead = now; readSeq = lf.seq; frameRead.value = copyFrame(lf); }
+}
 
 function publishFrame(force = false) {
   if (!rawValid) return;
@@ -282,13 +292,7 @@ function publishFrame(force = false) {
   batch(() => {
     frame.value = lf;
     time.value = f.t;
-    // Panels (measurements, inspector, sim time) at ~30 Hz: smooth to the eye, still cheap because the
-    // measurements table is virtualized and only visible rows re-render.
-    if (force || now - lastSlow > 33) {
-      lastSlow = now; frameSlow.value = lf;
-      snapPush(copyRaw());
-      if (force || now - lastRead > 1000 / readoutHz.peek() - 8) { lastRead = now; frameRead.value = copyFrame(lf); }
-    }
+    slowPublish(lf, force, now);
   });
 }
 
@@ -785,6 +789,9 @@ function tick(now: number) {
   // engine keeps running and the scope keeps every sample (QL-26)
   const hidden = viewMode.peek() === 'analysis', every = hidden ? 250 : 0;
   if (pending && now - lastPub >= every) { lastPub = now; publishPending(); }
+  // a frame the panels or readouts skipped (too soon after their last refresh): theirs once the gap has passed
+  const lf = frame.peek();
+  if (lf && rawValid && (lf.seq !== slowSeq || lf.seq !== readSeq)) { const t = performance.now(); batch(() => slowPublish(lf, false, t)); }
   if ((running.peek() || pausedRows) && now - lastTraceSig > Math.max(33, every)) { lastTraceSig = now; pausedRows = false; bumpTraces(); digitalTick(); }
   tickAvg = tickAvg * 0.9 + 0.1 * (performance.now() - tStart + procMs);
   procMs = 0;
