@@ -257,9 +257,11 @@ abstract class VSrc extends Dev {
   accept(c: Ctx) { const i = c.x[this.br]; this.pinI[0] = i; this.pinI[1] = -i; }
 }
 class Vdc extends VSrc { spec: ParamSpec = { v: { def: 5 } }; value() { return this.p.v; } }
+// sine from `delay` on, holding its starting value before (Rust Wave::Sin)
+const sinAt = (p: Record<string, number>, t: number) => p.offset + p.amp * Math.sin(2 * Math.PI * p.freq * Math.max(0, t - p.delay) + p.phase * Math.PI / 180);
 class Vsin extends VSrc {
-  spec: ParamSpec = { amp: { def: 5 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 } };
-  value(t: number) { return this.p.offset + this.p.amp * Math.sin(2 * Math.PI * this.p.freq * t + this.p.phase * Math.PI / 180); }
+  spec: ParamSpec = { amp: { def: 5 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 } };
+  value(t: number) { return sinAt(this.p, t); }
 }
 function pulse(p: Record<string, number>, t: number) {
   const { v1, v2, delay, rise, fall, width, period } = p;
@@ -326,11 +328,11 @@ abstract class ISrc extends Dev {
 }
 class Idc extends ISrc { spec: ParamSpec = { i: { def: 1e-3 } }; value() { return this.p.i; } }
 class Isin extends ISrc {
-  spec: ParamSpec = { amp: { def: 1e-3 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 } };
-  value(t: number) { return this.p.offset + this.p.amp * Math.sin(2 * Math.PI * this.p.freq * t + this.p.phase * Math.PI / 180); }
+  spec: ParamSpec = { amp: { def: 1e-3 }, freq: { def: 50, min: 0 }, offset: { def: 0 }, phase: { def: 0 }, delay: { def: 0, min: 0 } };
+  value(t: number) { return sinAt(this.p, t); }
 }
 class Vsquare extends VSrc {
-  spec: ParamSpec = { vlo: { def: 0 }, vhi: { def: 5 }, freq: { def: 1e3, gt: 0 }, duty: { def: 0.5, min: 0 } };
+  spec: ParamSpec = { vlo: { def: 0 }, vhi: { def: 5 }, freq: { def: 1e3, gt: 0 }, duty: { def: 0.5, min: 0 }, delay: { def: 0, min: 0 } };
   private sh: FuncShape | null = null; private shp: unknown = null;
   value(t: number) { if (this.shp !== this.p) { this.shp = this.p; this.sh = squareShape(this.p); } return shapeValue(this.sh!, t); }
 }

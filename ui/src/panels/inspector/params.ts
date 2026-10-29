@@ -92,7 +92,7 @@ const BASIC: Record<string, string[]> = {
   diode: ['n', 'bv', 'rs', 'cj0'], 'diode:zener': ['bv', 'rs', 'ibv'], 'diode:schottky': ['is', 'n', 'bv'], led: ['color', 'rs'],
   npn: ['bf', 'vaf'], pnp: ['bf', 'vaf'], nmos: ['vto', 'kp', 'lambda'], pmos: ['vto', 'kp', 'lambda'], njf: ['vto', 'beta'], pjf: ['vto', 'beta'],
   igbt: ['vth', 'vce_sat'], opamp: ['gbw', 'slew', 'rail', 'vos'], comparator: ['hyst', 'tpd'], vref: ['v'], reg: ['kind', 'vset', 'vdo', 'ilim'],
-  gnd: ['net', 'r_iso', 'c_iso'], pwmgen: ['freq', 'vhi'], ctrl: ['fs', 'bits', 'vref'], not: ['vdd'], and: ['vdd'], or: ['vdd'], nand: ['vdd'], nor: ['vdd'], xor: ['vdd'], dff: ['vdd'],
+  gnd: ['net', 'r_iso', 'c_iso'], pwmgen: ['freq', 'vramp_lo', 'vramp_hi', 'vhi'], ctrl: ['fs', 'bits', 'vref'], not: ['vdd'], and: ['vdd'], or: ['vdd'], nand: ['vdd'], nor: ['vdd'], xor: ['vdd'], dff: ['vdd'],
   counter4: ['vdd'], 'npn:prebias': ['r1', 'r2', 'bf'], 'pnp:prebias': ['r1', 'r2', 'bf'], 'nmos:power': ['vto', 'kp', 'bodyDiode'], 'pmos:power': ['vto', 'kp', 'bodyDiode'],
   'reg:buck': ['kind', 'vset', 'eff', 'ilim'], 'reg:boost': ['kind', 'vset', 'eff', 'ilim'], 'reg:buckboost': ['kind', 'vset', 'eff', 'ilim'], 'reg:iso': ['kind', 'vset', 'eff', 'ilim'],
   'reg:chargepump': ['kind', 'mult', 'rout', 'ilim'], 'reg:ref': ['kind', 'vset', 'rout'],

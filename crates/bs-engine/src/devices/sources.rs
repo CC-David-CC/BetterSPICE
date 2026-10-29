@@ -12,7 +12,9 @@ use crate::engine::{LoadCtx, Setup, States};
 #[derive(Clone, Debug)]
 pub enum Wave {
     Dc(f64),
-    Sin { amp: f64, freq: f64, offset: f64, phase: f64 },
+    /// `offset + amp sin(2π freq (t - delay) + phase)` from `delay` on; before it the value at `delay` (no jump; a
+    /// negative delay is a plain time shift)
+    Sin { amp: f64, freq: f64, offset: f64, phase: f64, delay: f64 },
     Pulse { v1: f64, v2: f64, delay: f64, rise: f64, fall: f64, width: f64, period: f64 },
     Pwl(Vec<(f64, f64)>),
 }
@@ -22,8 +24,13 @@ impl Wave {
         match p.kind.as_str() {
             "vdc" | "battery" => Wave::Dc(p.num("v", if p.kind == "battery" { 3.7 } else { 5.0 })),
             "idc" => Wave::Dc(p.num("i", 1e-3)),
-            "vsin" => Wave::Sin { amp: p.num("amp", 5.0), freq: p.num("freq", 50.0), offset: p.num("offset", 0.0), phase: p.num("phase", 0.0) },
-            "isin" => Wave::Sin { amp: p.num("amp", 1e-3), freq: p.num("freq", 50.0), offset: p.num("offset", 0.0), phase: p.num("phase", 0.0) },
+            "vsin" | "isin" => Wave::Sin {
+                amp: p.num("amp", if p.kind == "vsin" { 5.0 } else { 1e-3 }),
+                freq: p.num("freq", 50.0),
+                offset: p.num("offset", 0.0),
+                phase: p.num("phase", 0.0),
+                delay: p.num("delay", 0.0).max(0.0),
+            },
             "vpulse" => {
                 let period = p.num("period", 1e-5).max(1e-15);
                 Wave::Pulse {
@@ -43,7 +50,7 @@ impl Wave {
                 let duty = p.num("duty", 0.5).clamp(0.0, 1.0);
                 let edge = (1e-9f64).min(period * 1e-3);
                 let width = (duty * period - edge).clampf(0.0, (period - 2.0 * edge).max(0.0));
-                Wave::Pulse { v1: p.num("vlo", 0.0), v2: p.num("vhi", 5.0), delay: 0.0, rise: edge, fall: edge, width, period }
+                Wave::Pulse { v1: p.num("vlo", 0.0), v2: p.num("vhi", 5.0), delay: p.num("delay", 0.0).max(0.0), rise: edge, fall: edge, width, period }
             }
             "vpwl" => {
                 let mut pts = Vec::new();
@@ -94,7 +101,9 @@ impl Wave {
         // phase as a time shift; a negative delay keeps the waveform periodic from t = 0
         let shift = delay - (phase / 360.0).rem_euclid(1.0) * period;
         match wave.as_str() {
-            "sine" | "sin" => Wave::Sin { amp: pp / 2.0, freq, offset: mid, phase: phase - 360.0 * freq * delay },
+            // starts at the beginning of its period (the mid level, rising) at `shift`, like the other waves: a start
+            // delay holds the mid level until then
+            "sine" | "sin" => Wave::Sin { amp: pp / 2.0, freq, offset: mid, phase: 0.0, delay: shift },
             "triangle" | "tri" => {
                 let rise = (duty * period).clampf(period * 1e-6, period * (1.0 - 1e-6));
                 Wave::Pulse { v1: lo, v2: hi, delay: shift, rise, fall: period - rise, width: 0.0, period }
@@ -116,7 +125,7 @@ impl Wave {
     pub fn value(&self, t: f64) -> f64 {
         match self {
             Wave::Dc(v) => *v,
-            Wave::Sin { amp, freq, offset, phase } => offset + amp * (2.0 * PI * freq * t + phase * PI / 180.0).sin(),
+            Wave::Sin { amp, freq, offset, phase, delay } => offset + amp * (2.0 * PI * freq * (t - delay).max(0.0) + phase * PI / 180.0).sin(),
             Wave::Pulse { v1, v2, delay, rise, fall, width, period } => {
                 if t < *delay {
                     return *v1;
@@ -152,7 +161,7 @@ impl Wave {
     }
 
     pub fn has_breakpoints(&self) -> bool {
-        matches!(self, Wave::Pulse { .. } | Wave::Pwl(_))
+        matches!(self, Wave::Pulse { .. } | Wave::Pwl(_)) || matches!(self, Wave::Sin { delay, .. } if *delay > 0.0)
     }
 
     pub fn next_breakpoint(&self, t: f64) -> f64 {
@@ -172,6 +181,7 @@ impl Wave {
                 base + 2.0 * period
             }
             Wave::Pwl(p) => p.get(p.partition_point(|q| q.0 <= t)).map(|q| q.0).unwrap_or(f64::INFINITY),
+            Wave::Sin { delay, .. } if t < *delay => *delay,
             _ => f64::INFINITY,
         }
     }

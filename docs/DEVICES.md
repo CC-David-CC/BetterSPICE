@@ -16,14 +16,14 @@ Pin order is fixed per type. Pin currents are reported **into** the part. Defaul
 | `vswitch` | a, b, c+, c− | `von` (1), `voff` (0), `ron` (0.01), `roff` (1e9) | smooth transition between voff and von |
 | `fuse` | a, b | `r` (0.01), `itrip` (1) | opens permanently above itrip |
 | `vdc` | +, − | `v` (5) | |
-| `vsin` | +, − | `amp` (5), `freq` (50), `offset` (0), `phase` (0, degrees) | |
+| `vsin` | +, − | `amp` (5), `freq` (50), `offset` (0), `phase` (0, degrees), `delay` (0, s) | before `delay` the value holds where the sine starts (offset + amp·sin(phase)); exports as SPICE SIN with TD |
 | `vpulse` | +, − | `v1` (0), `v2` (5), `delay` (0), `rise` (1e-9), `fall` (1e-9), `width` (5e-6), `period` (1e-5) | PWM / clock |
 | `vpwl` | +, − | `points` ([[0,0]]) | array of [t, v] |
-| `vfunc` | +, − | variant / `wave` square \| sine \| triangle \| sawtooth; `freq` (1e3), `vpp` (5), `levels` from0 (0…vpp) \| centred (±vpp/2) \| custom (`offset` = mid level), `duty` (0.5: square high time at the 50 % level, triangle rising part), `rise`, `fall` (1e-9; sawtooth fall), `phase` (deg, advances), `delay` (s) | function generator; square/triangle/sawtooth are exact PWL pulses (SPICE PULSE on export) |
-| `vsquare` | +, − | `vlo` (0), `vhi` (5), `freq` (1e3), `duty` (0.5, high time at the 50 % level) | simple square wave, 1 ns edges |
+| `vfunc` | +, − | variant / `wave` square \| sine \| triangle \| sawtooth; `freq` (1e3), `vpp` (5), `levels` from0 (0…vpp) \| centred (±vpp/2) \| custom (`offset` = mid level), `duty` (0.5: square high time at the 50 % level, triangle rising part), `rise`, `fall` (1e-9; sawtooth fall), `phase` (deg, advances), `delay` (s: every wave holds its start-of-period level until then; the sine holds the mid level) | function generator; square/triangle/sawtooth are exact PWL pulses (SPICE PULSE on export) |
+| `vsquare` | +, − | `vlo` (0), `vhi` (5), `freq` (1e3), `duty` (0.5, high time at the 50 % level), `delay` (0, s: low until then) | simple square wave, 1 ns edges |
 | `ifunc` | +, − | as `vfunc` with `ipp` (2e-3) | current function generator; current leaves the + pin |
 | `idc` | +, − | `i` (1e-3) | current leaves the + pin into the circuit |
-| `isin` | +, − | `amp`, `freq`, `offset` | |
+| `isin` | +, − | `amp` (1e-3), `freq` (50), `offset` (0), `phase` (0), `delay` (0) | as `vsin`; current leaves the + pin |
 | `vcvs` | +, −, c+, c− | `gain` (1) | E |
 | `vccs` | +, −, c+, c− | `gm` (1e-3) | G |
 | `gnd` | a | `net` (""), `r_iso` (1e9), `c_iso` (1e-11) | no name (or `GND` / `0`): joins net 0. A name (`ISO1`) makes an isolated ground domain, tied to net 0 only through `r_iso` ∥ `c_iso` (SYMBOLS.md rule 3a); variant `iso` is the library's isolated-ground symbol |

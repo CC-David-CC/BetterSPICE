@@ -77,3 +77,18 @@ fn simple_square() {
     assert!((mean(&w, 1e-3) - (-2.0 + 5.0 * 0.3)).abs() < 1e-3);
     assert!(bs_engine::analysis::tran(&c, 2e-3, 1e-6).is_ok());
 }
+
+#[test]
+fn sine_start_delay_holds_mid_level_like_the_other_waves() {
+    // a start delay holds the mid level, then the sine rises from it (the square holds its low level)
+    let d = wave(r#"{"wave":"sine","freq":1000,"vpp":4,"levels":"centred","delay":1e-3}"#, None);
+    assert_eq!(d.value(0.5e-3), 0.0);
+    assert!((d.value(1.25e-3) - 2.0).abs() < 1e-9);
+    assert!(d.has_breakpoints() && (d.next_breakpoint(0.0) - 1e-3).abs() < 1e-15);
+    // phase alone still advances it from t = 0, and exports with TD 0
+    let ph = wave(r#"{"wave":"sine","freq":1000,"vpp":4,"levels":"centred","phase":90}"#, None);
+    assert!((ph.value(0.0) - 2.0).abs() < 1e-9);
+    let c = bs_engine::parse(r#"{"bsc":1,"name":"t","parts":[{"id":"V1","type":"vfunc","pins":[[0,0],[0,4]],"p":{"wave":"sine","freq":1000,"vpp":4,"levels":"centred","phase":90}},{"id":"R1","type":"res","pins":[[0,0],[0,4]],"p":{"r":1000}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[]}"#).unwrap();
+    let s = bs_engine::export::to_spice_deck(&c, &[".op"]);
+    assert!(s.contains("SIN(0 2e0 1e3 0 0 9e1)"), "{s}");
+}

@@ -22,7 +22,8 @@ export function funcWaveOf(p: Record<string, any> | undefined, variant?: string)
 
 /** Resolved waveform: either a sine or an exact piecewise-linear pulse (like SPICE PULSE). */
 export type FuncShape =
-  | { kind: 'sin'; amp: number; freq: number; offset: number; phase: number }
+  // a sine runs from `delay` on and holds its starting value before (a negative delay is a plain time shift)
+  | { kind: 'sin'; amp: number; freq: number; offset: number; phase: number; delay: number }
   | { kind: 'pulse'; v1: number; v2: number; delay: number; rise: number; fall: number; width: number; period: number };
 
 export function funcShape(p: Record<string, any> = {}, variant?: string, current = false): FuncShape {
@@ -37,7 +38,8 @@ export function funcShape(p: Record<string, any> = {}, variant?: string, current
   const phase = num(p.phase, 0);
   const delay = Math.max(0, num(p.delay, 0));
   const shift = delay - remEuclid(phase / 360, 1) * period;
-  if (wave === 'sine') return { kind: 'sin', amp: pp / 2, freq, offset: mid, phase: phase - 360 * freq * delay };
+  // starts at the beginning of its period (mid level, rising) at `shift`, like the other waves: a start delay holds the mid level
+  if (wave === 'sine') return { kind: 'sin', amp: pp / 2, freq, offset: mid, phase: 0, delay: shift };
   if (wave === 'triangle') {
     const rise = clamp(duty * period, period * 1e-6, period * (1 - 1e-6));
     return { kind: 'pulse', v1: lo, v2: hi, delay: shift, rise, fall: period - rise, width: 0, period };
@@ -53,7 +55,7 @@ export function funcShape(p: Record<string, any> = {}, variant?: string, current
 }
 
 export function shapeValue(s: FuncShape, t: number): number {
-  if (s.kind === 'sin') return s.offset + s.amp * Math.sin(2 * Math.PI * s.freq * t + (s.phase * Math.PI) / 180);
+  if (s.kind === 'sin') return s.offset + s.amp * Math.sin(2 * Math.PI * s.freq * Math.max(0, t - s.delay) + (s.phase * Math.PI) / 180);
   if (t < s.delay) return s.v1;
   const u = (t - s.delay) % s.period;
   if (u < s.rise) return s.v1 + ((s.v2 - s.v1) * u) / s.rise;
@@ -67,6 +69,7 @@ export function shapePoints(s: FuncShape, t0: number, periods = 2, n = 400): [nu
   const T = s.kind === 'sin' ? 1 / s.freq : s.period, t1 = t0 + periods * T;
   const ts: number[] = [];
   for (let k = 0; k <= n; k++) ts.push(t0 + ((t1 - t0) * k) / n);
+  if (s.kind === 'sin' && s.delay > t0 && s.delay < t1) ts.push(s.delay);
   if (s.kind === 'pulse') {
     const k0 = Math.floor((t0 - s.delay) / T) - 1, k1 = Math.ceil((t1 - s.delay) / T) + 1;
     for (let k = k0; k <= k1; k++) {
@@ -80,7 +83,7 @@ export function shapePoints(s: FuncShape, t0: number, periods = 2, n = 400): [nu
 
 /** Breakpoints (corners) strictly after t, for the JS engine's step control. */
 export function shapeNextBreak(s: FuncShape, t: number): number {
-  if (s.kind === 'sin') return Infinity;
+  if (s.kind === 'sin') return t < s.delay ? s.delay : Infinity;
   if (t < s.delay) return s.delay;
   const base = s.delay + Math.floor((t - s.delay) / s.period) * s.period;
   for (const off of [0, s.rise, s.rise + s.width, s.rise + s.width + s.fall, s.period, s.period + s.rise]) { const b = base + off; if (b > t + 1e-18) return b; }

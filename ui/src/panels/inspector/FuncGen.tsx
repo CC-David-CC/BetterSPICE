@@ -125,7 +125,7 @@ const SOURCE_DEFS: Record<string, Def[]> = {
   idc: [['i', 'Current', 'A', 1e-3]],
   vsin: [['amp', 'Amplitude (peak)', 'V', 5], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'V', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0]],
   isin: [['amp', 'Amplitude (peak)', 'A', 1e-3], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'A', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0]],
-  vsquare: [['vlo', 'Low level', 'V', 0], ['vhi', 'High level', 'V', 5], ['freq', 'Frequency', 'Hz', 1e3], ['duty', 'Duty cycle', '%', 0.5, 100]],
+  vsquare: [['vlo', 'Low level', 'V', 0], ['vhi', 'High level', 'V', 5], ['freq', 'Frequency', 'Hz', 1e3], ['duty', 'Duty cycle', '%', 0.5, 100], ['delay', 'Start delay', 's', 0]],
   vpulse: [['v1', 'Low (initial)', 'V', 0], ['v2', 'High (pulsed)', 'V', 5], ['period', 'Period', 's', 1e-5], ['width', 'Pulse width', 's', 5e-6],
     ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0]],
 };

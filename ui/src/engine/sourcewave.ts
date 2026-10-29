@@ -12,14 +12,14 @@ export type SourceWave =
 
 export const PREVIEW_TYPES = new Set(['vdc', 'battery', 'idc', 'vsin', 'isin', 'vpulse', 'vsquare', 'vpwl', 'vfunc', 'ifunc']);
 
-/** Simple square (vsquare): low / high levels, frequency, duty; 1 ns edges inside the period (Rust: same). */
+/** Simple square (vsquare): low / high levels, frequency, duty, start delay; 1 ns edges inside the period (Rust: same). */
 export function squareShape(p: Record<string, any> = {}): FuncShape {
   const lo = num(p.vlo, 0), hi = num(p.vhi, 5);
   const period = 1 / Math.max(1e-12, num(p.freq, 1e3));
   const duty = Math.min(1, Math.max(0, num(p.duty, 0.5)));
   const edge = Math.min(1e-9, period * 1e-3);
   const width = Math.min(Math.max(0, duty * period - edge), Math.max(0, period - 2 * edge));
-  return { kind: 'pulse', v1: lo, v2: hi, delay: 0, rise: edge, fall: edge, width, period };
+  return { kind: 'pulse', v1: lo, v2: hi, delay: Math.max(0, num(p.delay, 0)), rise: edge, fall: edge, width, period };
 }
 
 /** Open-circuit voltage per cell at state of charge 0, 0.1 … 1 for each chemistry (variant): the table of
@@ -50,8 +50,8 @@ export function sourceWave(type: string, variant: string | undefined, p: Record<
     case 'vdc': return { kind: 'dc', v: num(p.v, 5), unit: 'V' };
     case 'battery': return { kind: 'dc', v: batteryVoc(variant, p).v, unit: 'V' };
     case 'idc': return { kind: 'dc', v: num(p.i, 1e-3), unit: 'A' };
-    case 'vsin': return { kind: 'shape', unit: 'V', sh: { kind: 'sin', amp: num(p.amp, 5), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0) } };
-    case 'isin': return { kind: 'shape', unit: 'A', sh: { kind: 'sin', amp: num(p.amp, 1e-3), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0) } };
+    case 'vsin': return { kind: 'shape', unit: 'V', sh: { kind: 'sin', amp: num(p.amp, 5), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0), delay: Math.max(0, num(p.delay, 0)) } };
+    case 'isin': return { kind: 'shape', unit: 'A', sh: { kind: 'sin', amp: num(p.amp, 1e-3), freq: num(p.freq, 50), offset: num(p.offset, 0), phase: num(p.phase, 0), delay: Math.max(0, num(p.delay, 0)) } };
     case 'vpulse': {
       const period = Math.max(1e-15, num(p.period, 1e-5));
       return { kind: 'shape', unit: 'V', sh: { kind: 'pulse', v1: num(p.v1, 0), v2: num(p.v2, 5), delay: Math.max(0, num(p.delay, 0)), rise: Math.max(1e-12, num(p.rise, 1e-9)), fall: Math.max(1e-12, num(p.fall, 1e-9)), width: Math.max(0, num(p.width, 5e-6)), period } };
@@ -80,8 +80,8 @@ export function wavePoints(w: SourceWave, n = 400): { pts: [number, number][]; s
   }
   const sh = w.sh;
   const T = sh.kind === 'sin' ? 1 / Math.max(sh.freq, 1e-12) : sh.period;
-  // a pulse with a start delay shows the delay plus two periods
-  const t0 = 0, periods = sh.kind === 'pulse' && sh.delay > 0 ? 2 + sh.delay / T : 2;
+  // a start delay shows the delay plus two periods
+  const t0 = 0, periods = sh.delay > 0 ? 2 + sh.delay / T : 2;
   const pts = shapePoints(sh, t0, periods, n);
   return { pts, span: periods * T };
 }

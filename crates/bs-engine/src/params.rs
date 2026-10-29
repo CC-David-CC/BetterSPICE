@@ -266,11 +266,11 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
         "vdc" => vec![any("v")],
         // frequencies up to 1 PHz (periods from 1 fs, the smallest time step): faster is below the
         // time resolution and every step would sit on a breakpoint
-        "vsin" => vec![any("amp"), range("freq", 0.0, 1e15), any("offset"), any("phase")],
+        "vsin" => vec![any("amp"), range("freq", 0.0, 1e15), any("offset"), any("phase"), ge0("delay")],
         "vpulse" => vec![any("v1"), any("v2"), ge0("delay"), ge0("rise"), ge0("fall"), ge0("width"), range("period", 1e-15, INF)],
         "idc" => vec![any("i")],
-        "isin" => vec![any("amp"), range("freq", 0.0, 1e15), any("offset")],
-        "vsquare" => vec![any("vlo"), any("vhi"), Spec { key: "freq", min: 0.0, max: 1e15, open_min: true }, range("duty", 0.0, 1.0)],
+        "isin" => vec![any("amp"), range("freq", 0.0, 1e15), any("offset"), any("phase"), ge0("delay")],
+        "vsquare" => vec![any("vlo"), any("vhi"), Spec { key: "freq", min: 0.0, max: 1e15, open_min: true }, range("duty", 0.0, 1.0), ge0("delay")],
         "vfunc" => vec![Spec { key: "freq", min: 0.0, max: 1e15, open_min: true }, any("vpp"), any("offset"), range("duty", 0.0, 1.0), ge0("rise"), ge0("fall"), any("phase"), ge0("delay")],
         "ifunc" => vec![Spec { key: "freq", min: 0.0, max: 1e15, open_min: true }, any("ipp"), any("offset"), range("duty", 0.0, 1.0), ge0("rise"), ge0("fall"), any("phase"), ge0("delay")],
         "vcvs" => vec![any("gain")],
