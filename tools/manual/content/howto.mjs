@@ -21,8 +21,8 @@ T('howto-draw', 'Place, rotate and wire parts', ['add a component', 'draw a sche
   result: 'The parts are connected and the live simulation runs them at once: wires take colour as soon as a loop closes.',
   ifNot: [
     ['A second copy of the part when you meant to stop', 'Press ' + k('Esc') + ' after the last drop, or ' + k('Ctrl+Z') + ' to remove the extra one.'],
-    ['A wire end in mid-air', 'It missed the pin. Drag the end onto the pin: the pointer is a crosshair when it is on one.'],
-    ['Two wires cross but do not connect', 'Wires connect only at ends and pins. End one wire on the other: a junction dot appears.'],
+    ['A wire end in mid-air', 'It missed the pin. Drag the end onto the pin: the pointer is a crosshair when it\'s on one.'],
+    ['Two wires cross but don\'t connect', 'Wires connect only at ends and pins. End one wire on the other: a junction dot appears.'],
   ],
   seeAlso: `${ref('drawing#Placing parts')} (every place key), ${ref('drawing#Wires')}, ${ref('shortcuts')}.`,
 }),
@@ -30,16 +30,16 @@ T('howto-draw', 'Name nets and use ground and power flags', ['net label', 'node 
   goal: 'Give nets names, so readings and probes say OUT and VCC, and join nets without drawing wires.',
   steps: [
     'Press ' + k('N') + ' (net label) and click a wire.',
-    'Type the name, for example <code>OUT</code>, and press ' + k('Enter') + '. Names cannot contain spaces: use an underscore.',
+    'Type the name, for example <code>OUT</code>, and press ' + k('Enter') + '. Names can\'t contain spaces: use an underscore.',
     'For a supply, press ' + k('Shift+G') + ' (power flag), click the wire and type <code>VCC</code>. Every flag and label named VCC is one net.',
     'Press ' + k('G') + ' for ground: the 0 V reference, net <code>0</code>. Every circuit needs one.',
   ],
   result: 'Holding the pointer over a wire shows its name and voltage. Probes on it are named after it, like <code>V OUT</code>.',
-  ifNot: [['<i>"Type a name or press Esc."</i>', 'An empty name is refused. Type one, or press ' + k('Esc') + '.'], ['Two labels with the same name did not join', 'Net labels join only on the same sheet. Use a global label (' + k('Shift+N') + ') across sheets.']],
+  ifNot: [['<i>"Type a name or press Esc."</i>', 'An empty name is refused. Type one, or press ' + k('Esc') + '.'], ['Two labels with the same name didn\'t join', 'Net labels join only on the same sheet. Use a global label (' + k('Shift+N') + ') across sheets.']],
   seeAlso: `${ref('drawing#Labels, flags and ground')}, ${ref('concepts#Nets and ground')}.`,
 }),
 T('howto-draw', 'Keep sides isolated with their own grounds', ['isolated ground', 'floating ground', 'galvanic isolation', 'optocoupler', 'transformer', 'ISO1', 'secondary side', 'second ground', 'ground domain'], {
-  goal: 'Draw circuits whose sides do not share the main ground, such as the secondary of a transformer or the output of an optocoupler, and tie them together only through the isolating part.',
+  goal: 'Draw circuits whose sides don\'t share the main ground, such as the secondary of a transformer or the output of an optocoupler, and tie them together only through the isolating part.',
   before: 'A circuit with a main ground (' + k('G') + ').',
   steps: [
     'Press ' + k('G') + ', then ' + k('Tab') + ' until the ghost under the pointer is named <code>ISO1</code>. Or open <b>Sources</b> in the library and take <b>Isolated ground</b> (the open triangle). Click it onto the 0 V wire of the isolated side.' + see('A message names the domain, for example <i>Isolated ground ISO1 (new domain)</i>, and the name is under the triangle.'),
@@ -66,14 +66,14 @@ T('howto-draw', 'Start a new ground domain', ['new ground', 'ISO2', 'another iso
     'Press ' + k('G') + '.' + see('A ground follows the pointer.'),
     'While the ground follows the pointer, press ' + k('Tab') + ' until the ghost shows the name you want.' + see('The ghost steps main ground, then each isolated domain on the sheet (ISO1, ISO2…), then a new free domain (<code>ISO<i>n</i></code>). A message names the choice. Another ' + k('Tab') + ' returns to the main ground.'),
     'Click the 0 V wire of the new side.',
-    'To start a domain from a ground that is already placed, right-click it and choose <b>Start a new ground domain (ISO3)</b>. That ground becomes the first symbol of the next free domain.',
+    'To start a domain from a ground that\'s already placed, right-click it and choose <b>Start a new ground domain (ISO3)</b>. That ground becomes the first symbol of the next free domain.',
     'To rename a domain, right-click any of its grounds and choose <b>Rename domain ISO1…</b>, type the new name and press ' + k('Enter') + '.' + see('Every ground symbol, power flag, global label and net label of that name on the sheet takes the new name, in one undo step.'),
     'To turn an isolated side back into the main ground, right-click one of its grounds and choose <b>Make it the main ground</b>.' + see('The side joins net 0, and the <b>ISO1 tied to GND</b> tag and its warning go away. One undo brings the isolation back.'),
   ],
   result: 'Every ground with the same name is one domain, with its own isolation resistance and capacitance. The inspector’s <b>Ground name</b> field does the same job by hand: empty, GND or 0 is the main ground, any other name is a domain.',
   ifNot: [
     ['Pressing ' + k('G') + ' again turned the ground instead of changing it', 'While placing, a part’s own key rotates it. Use ' + k('Tab') + ' to change the domain.'],
-    ['The new name is refused', 'Names cannot contain spaces, and GND and 0 mean the main ground: use <b>Make it the main ground</b>.'],
+    ['The new name is refused', 'Names can\'t contain spaces, and GND and 0 mean the main ground: use <b>Make it the main ground</b>.'],
   ],
   seeAlso: `${ref('howto-draw#Keep sides isolated with their own grounds')}, ${ref('drawing#Labels, flags and ground')}.`,
   extra: fig('iso-menu', 'The right-click menu of an isolated ground: start a new domain, rename this one, or make it the main ground.', '', { crop: false, width: 70 }),
@@ -111,7 +111,7 @@ T('howto-draw', 'Type exact values and tune them with sliders', ['change a value
     'Optional: set the slider\'s <b>Min</b>, <b>Max</b> and <b>Log</b> under it for a useful range. A field with no slider has a small slider button beside its label.',
   ],
   result: 'The value is saved with the part. Double-clicking a value label on the canvas edits it in place too.',
-  ifNot: [['A red line under the field', 'The text is not a value the part can take. <code>1,5</code> (comma decimal), <code>1.2.3</code>, <code>12/3</code>, junk after the number such as <code>4k7x</code>, zero for a resistance and a negative delay are refused with a reason, and the old value stays.'], ['A value a million times off', 'In fields, <code>M</code> is mega. Write <code>1Meg</code> for mega and <code>1m</code> for milli to be safe.']],
+  ifNot: [['A red line under the field', 'The text isn\'t a value the part can take. <code>1,5</code> (comma decimal), <code>1.2.3</code>, <code>12/3</code>, junk after the number such as <code>4k7x</code>, zero for a resistance and a negative delay are refused with a reason, and the old value stays.'], ['A value a million times off', 'In fields, <code>M</code> is mega. Write <code>1Meg</code> for mega and <code>1m</code> for milli to be safe.']],
   seeAlso: `${ref('inspector#Typing numbers')}, ${ref('inspector#Sliders')}.`,
 }),
 T('howto-draw', 'Organise a big circuit with sheets and buses', ['hierarchy', 'subcircuit', 'block', 'sub-sheet', 'bus'], {
@@ -156,14 +156,14 @@ T('howto-sim', 'Start a circuit from rest or from the operating point', ['power-
   goal: 'Choose whether the live simulation shows the start-up, a capacitor charging from empty, or begins already settled.',
   before: 'An open circuit with a capacitor or an inductor in it.',
   steps: [
-    'Open the ' + m('Simulate') + ' menu and look at <b>Start at rest (power-on)</b>.' + see('A tick means the circuit starts at rest: 0 V everywhere, capacitors empty. A circuit made with File → New is ticked. Examples and older files are not.'),
+    'Open the ' + m('Simulate') + ' menu and look at <b>Start at rest (power-on)</b>.' + see('A tick means the circuit starts at rest: 0 V everywhere, capacitors empty. A circuit made with File → New is ticked. Examples and older files aren\'t.'),
     'Choose it to change the tick.' + see('The simulation restarts at t = 0. At rest, a first RC charges on the scope. Unticked, the same circuit sits at its DC operating point from the first instant. A message says which one you got.'),
     'To start one part somewhere else, select the capacitor or inductor and click <b>All N parameters</b>. Type a value in <b>Initial voltage</b> (capacitor) or <b>Initial current</b> (inductor).' + see('The circuit starts with that value instead.'),
     'Press ' + k('Ctrl+Shift+Backspace') + ' any time to start again the same way.',
   ],
   result: 'The choice is saved in the circuit file. It changes the live simulation only. Simulate (' + k('F5') + ') starts from the operating point unless the circuit asks for initial conditions.',
   ifNot: [
-    ['A capacitor shows 0 in <b>Initial voltage</b> but starts charged', 'Without an initial value a part starts from the operating point when the circuit does not start at rest. The field shows 0 until you set one.'],
+    ['A capacitor shows 0 in <b>Initial voltage</b> but starts charged', 'Without an initial value a part starts from the operating point when the circuit doesn\'t start at rest. The field shows 0 until you set one.'],
     ['After setting one initial value every other capacitor also starts at 0', 'Setting any initial value, even 0, makes the whole start use initial conditions, as <code>uic</code> does in SPICE.'],
   ],
   seeAlso: `${ref('live#Start at rest or from the operating point')}, ${ref('accurate#Settings saved in the circuit')}, ${ref('concepts#How a run starts')}.`,
@@ -238,7 +238,7 @@ T('howto-sim', 'Plot a transfer curve with a DC sweep', ['DC analysis', 'transfe
     'Click <b>Run DC sweep</b>.' + see('The probes against the source value.'),
   ],
   result: 'For a diode in series with 100 Ω the current stays near zero until about 0.6 V, then rises steeply.',
-  ifNot: [['A battery cannot be swept', 'Use a DC voltage or current source.']],
+  ifNot: [['A battery can\'t be swept', 'Use a DC voltage or current source.']],
   seeAlso: `${ref('analyses#DC sweep')}.`,
 }),
 T('howto-sim', 'Find the DC operating point of every net', ['bias point', 'quiescent point', 'DC voltages', 'node voltages', 'OP'], {
@@ -248,7 +248,7 @@ T('howto-sim', 'Find the DC operating point of every net', ['bias point', 'quies
     'Type in the filter box to find a row.',
     'Click <b>Export CSV</b> to keep it.',
   ],
-  result: 'Nets are named after their labels, which is one more reason to label them. A value that is only solver residue, such as a femtovolt on a net that is really at 0 V, reads 0. Hold the pointer over it for the exact value. <b>Copy as table</b> keeps the raw numbers.',
+  result: 'Nets are named after their labels, so label them. A value that\'s only solver residue, such as a femtovolt on a net that\'s really at 0 V, reads 0. Hold the pointer over it for the exact value. <b>Copy as table</b> keeps the raw numbers.',
   ifNot: [['<code>W_GMIN_SHUNT</code>', 'Some net has no real DC path. Give it one.'], ['<code>W_DC_CYCLE</code>', 'The circuit oscillates and has no DC point. Use a transient.']],
   seeAlso: `${ref('analyses#Operating point')}.`,
 }),
@@ -287,7 +287,7 @@ T('howto-sim', 'Check a circuit across component tolerances', ['tolerance', 'wor
     'Choose the analysis to repeat, for example <b>AC sweep</b>, and click <b>Run parameter step</b>.' + see('Three curves. The spread between them is the tolerance band.'),
     'Repeat for the next part that matters.',
   ],
-  result: 'A min, typ and max view of the response. BetterSPICE steps one parameter at a time. There is no Monte Carlo analysis.',
+  result: 'A min, typ and max view of the response. BetterSPICE steps one parameter at a time. There\'s no Monte Carlo analysis.',
   seeAlso: `${ref('analyses#Parameter step')}, ${ref('concepts#When to trust which result')}.`,
 }),
 T('howto-sim', 'Look at digital signals on the logic analyzer', ['logic analyzer', 'digital waveform', 'bus value', 'trigger on edge', 'counter'], {
@@ -325,7 +325,7 @@ T('howto-parts', 'Choose the model a part uses', ['assign model', 'vendor model'
     'Click <b>Assign</b>.' + see('A message confirms it. The inspector header names the model.'),
   ],
   result: 'Assign is one undo step. It sets the model, the pin map and the live values, and the file Simulate loads.',
-  ifNot: [['<i>"its N pins (…) do not match this op-amp"</i>', 'Place the model from the library instead, so it brings its own pins.'], ['<i>"encrypted: Simulate cannot run it"</i>', 'Choose another model of the part, or install PSpice for TI if it is a TI model.']],
+  ifNot: [['<i>"its N pins (…) do not match this op-amp"</i>', 'Place the model from the library instead, so it brings its own pins.'], ['<i>"encrypted: Simulate cannot run it"</i>', 'Choose another model of the part, or install PSpice for TI if it\'s a TI model.']],
   seeAlso: `${ref('models#Library tab')}, ${ref('t3')}.`,
 }),
 T('howto-parts', 'Get a model from datasheet numbers', ['Quick model', 'fit a model', 'datasheet values', 'no model available'], {
@@ -358,12 +358,12 @@ T('howto-parts', 'Make a part from a datasheet', ['Part Wizard', 'new part', 'cu
     'Press ' + k('Ctrl+Shift+N') + ' and choose a template, for example <b>Power · LDO regulator IC</b>. Or type a part number in step 1, for example <code>TL431</code>: when the library knows it, a line says <i>TL431 is a Voltage reference in the library</i>, and <b>Start from it</b> fills the template, the part number, the maker and the description.',
     'Type the part number and the manufacturer (already filled if you started from a part number).',
     'Fill in the electrical values with their datasheet pages. Fields marked * are required for simulation.',
-    'Pick the package (SOT-23-5, SOIC-8, ...), name the pins as the datasheet does and click <b>Auto-assign functions</b>; check each device pin has a package pin. Optionally draw a symbol, import a KiCad one or pick one from My parts.',
-    'On step 6, press <b>Run the test circuit</b> to compare the model with your values, and attach the vendor SPICE file if there is one.',
+    'Pick the package (SOT-23-5, SOIC-8, ...), name the pins as the datasheet does and click <b>Auto-assign functions</b>, then check each device pin has a package pin. Optionally draw a symbol, import a KiCad one or pick one from My parts.',
+    'On step 6, press <b>Run the test circuit</b> to compare the model with your values, and attach the vendor SPICE file if there\'s one.',
     'On step 7, click <b>Save to My parts</b>.' + see('The part appears in My parts at the top of the library.'),
   ],
   result: 'A <code>.bspart</code> file. The live model uses the typical values. Progress is saved as you type, so you can close the wizard and come back.',
-  ifNot: [['A red check in <b>Checks</b>', 'Click it to jump to its step; the field itself says what is wrong.'], ['Save to My parts is greyed', 'A check still fails. <b>Download draft</b> saves the file as it is.'], ['Change a saved part', 'Press <b>Edit part</b> on it in My parts.']],
+  ifNot: [['A red check in <b>Checks</b>', 'Click it to jump to its step. The field itself says what is wrong.'], ['Save to My parts is greyed', 'A check still fails. <b>Download draft</b> saves the file as it is.'], ['Change a saved part', 'Press <b>Edit part</b> on it in My parts.']],
   seeAlso: `${ref('t4')}, ${ref('wizard')}, ${ref('templates')}.`,
 }),
 T('howto-parts', 'Draw or edit a symbol', ['symbol editor', 'custom symbol', 'pinout', 'IC box', 'bssym'], {
@@ -388,8 +388,8 @@ T('howto-parts', 'Run a model that is encrypted', ['PSpice', 'Cadence encrypted'
     'Close any PSpice window of your own.',
     'Press ' + k('F5') + '.' + see('The progress line says <b>in PSpice (encrypted vendor models)</b>. The result appears like any other run.'),
   ],
-  result: 'The whole circuit ran in PSpice, hidden. The live simulation uses parameters fitted in PSpice, so it is approximate.',
-  ifNot: [['A message that names PSpice for TI', 'It is not installed, or <code>BSPICE_PSPICE</code> points elsewhere.'], ['<code>E_MODEL</code>: needs PSpice for some parts and ngspice for others', 'Replace the parts on one side.']],
+  result: 'The whole circuit ran in PSpice, hidden. The live simulation uses parameters fitted in PSpice, so it\'s approximate.',
+  ifNot: [['A message that names PSpice for TI', 'It\'s not installed, or <code>BSPICE_PSPICE</code> points elsewhere.'], ['<code>E_MODEL</code>: needs PSpice for some parts and ngspice for others', 'Replace the parts on one side.']],
   seeAlso: `${ref('accurate#PSpice for encrypted models')}.`,
 }),
 T('howto-parts', 'Replace a model that does not run', ['broken model', 'retired model', 'model fails', 'stand-in', 'replacement'], {
@@ -400,7 +400,7 @@ T('howto-parts', 'Replace a model that does not run', ['broken model', 'retired 
     'Choose a row with a green or amber dot, from another library if needed, and click <b>Assign</b>.',
     'If nothing fits, build one with Quick model (' + k('Ctrl+Shift+M') + ').',
   ],
-  result: 'Models that fail in every engine are not in the library at all. Where a working model of the same part exists, placing the broken one places that instead, with a message.',
+  result: 'Models that fail in every engine aren\'t in the library at all. Where a working model of the same part exists, placing the broken one places that instead, with a message.',
   seeAlso: `${ref('catalogue#Retired models')}, ${ref('trouble#Models and the library')}.`,
 }),
 ].join('');
@@ -418,7 +418,7 @@ T('howto-io', 'Import a KiCad or EasyEDA Pro design', ['KiCad', 'EasyEDA', 'impo
     'Press ' + k('Space') + ' if the circuit is paused.' + see('The board runs. Hold the pointer over a net to read its voltage.'),
   ],
   result: 'Every net keeps the same pins as in the source. The report says how many it checked.',
-  ifNot: [['<i>"No supply in the imported circuit: add a DC source"</i>', 'Place a DC source on the supply net.'], ['<code>E_IMPORT_FORMAT</code>', 'KiCad 5 files are not read. Save the design in KiCad 6 or later.']],
+  ifNot: [['<i>"No supply in the imported circuit: add a DC source"</i>', 'Place a DC source on the supply net.'], ['<code>E_IMPORT_FORMAT</code>', 'KiCad 5 files aren\'t read. Save the design in KiCad 6 or later.']],
   seeAlso: `${ref('import')}.`,
 }),
 T('howto-io', 'Save a picture, a plot or the data', ['export image', 'PNG', 'SVG', 'CSV', 'screenshot', 'copy plot'], {
@@ -469,7 +469,7 @@ T('howto-io', 'Hand a task to an AI agent and check what it did', ['Claude', 'AI
   before: 'Claude Code (or another MCP client) set up with the <code>bspice mcp</code> server (' + ref('agents#Setting up Claude Code') + ').',
   steps: [
     'Open the circuit in the desktop app.',
-    'Ask the agent, for example <i>"Add a 10 µF output capacitor and show me the ripple."</i>' + see('A bar at the top of the canvas names the agent and what it is doing. Its cursor moves to each part it touches.'),
+    'Ask the agent, for example <i>"Add a 10 µF output capacitor and show me the ripple."</i>' + see('A bar at the top of the canvas names the agent and what it\'s doing. Its cursor moves to each part it touches.'),
     'Press ' + k('Esc') + ' or <b>Take over</b> at any time to stop it.',
     'Open <b>Activity</b> (' + k('Alt+7') + ') to read every edit and run it made.',
     'Press ' + k('Ctrl+Z') + ' to undo any of its edits.',
@@ -483,7 +483,7 @@ T('howto-io', 'Hand a task to an AI agent and check what it did', ['Claude', 'AI
 // ------------------------------------------------------------------ the task index
 // Extra phrases readers use that lead to a troubleshooting or reference page rather than a task.
 const PHRASES = [
-  ['Stop it halting (did not converge, E_NEWTON)', 'trouble#Red Halted, a red badge, or a diagnostic code'],
+  ['Stop it halting (didn\'t converge, E_NEWTON)', 'trouble#Red Halted, a red badge, or a diagnostic code'],
   ['Find out why every voltage is 0 V', 'trouble#Nothing happens, or every reading is 0 V'],
   ['Understand an E_ or W_ code', 'diagnostics'],
   ['Know which result to trust', 'concepts#When to trust which result'],
@@ -512,7 +512,7 @@ ${tbl(['I want to …', 'Page'], rows.map(r => [`<b>${esc(r.goal)}</b>${r.syn.le
 /** Index see-entries from the task synonyms. */
 export const taskSee = () => TASKS.flatMap(t => t.syn.map(s => ({ from: s, to: t.title, ref: `${t.group}#${t.title}` })));
 
-export const HOWTO = { id: 'p2', roman: 'II', title: 'How do I…?', tab: 'How do I', blurb: 'One page per job, titled by the goal. Each says what you need first, gives the steps, what you should see, what to do if it does not work, and where to read more.', chapters: [
+export const HOWTO = { id: 'p2', roman: 'II', title: 'How do I…?', tab: 'How do I', blurb: 'One page per job, titled by the goal. Each says what you need first, gives the steps, what you should see, what to do if it doesn\'t work, and where to read more.', chapters: [
   { key: 'tasks', title: 'Task index', kind: 'lookup', body: taskIndex, indexHeadings: false, minitoc: false },
   { key: 'howto-draw', title: 'Draw and edit', kind: 'howto', body: () => BODIES.draw, indexHeadings: false },
   { key: 'howto-sim', title: 'Simulate and measure', kind: 'howto', body: () => BODIES.sim, indexHeadings: false },
