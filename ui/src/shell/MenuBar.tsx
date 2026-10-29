@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { openMenu, viewMode, docTitle, docSaved, followAI, agentSeen, type ViewMode } from '@/state/ui';
 import { commandsVersion, menuCommands, type Command } from './commands';
 import { Logo } from './icons';
@@ -72,6 +72,15 @@ function Menu({ name }: { name: string }) {
   const open = openMenu.value === name;
   const cmds = menuCommands(name);
   const extras = name === 'Examples' ? exampleMenuExtras() : [];
+  // a wide menu (Place, 3 columns) opened under its button ran off the right edge at 1024 px: shift it back inside
+  const dropRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const d = dropRef.current;
+    if (!open || !d) return;
+    d.style.left = '';
+    const r = d.getBoundingClientRect(), over = r.right - (window.innerWidth - 8);
+    if (over > 0) d.style.left = `${-Math.min(over, r.left - 8)}px`;
+  }, [open]);
   return (
     <div class="mwrap">
       <button class={'mbtn' + (open ? ' open' : '')} aria-haspopup="menu" aria-expanded={open} data-menu={name}
@@ -80,7 +89,7 @@ function Menu({ name }: { name: string }) {
         {name}
       </button>
       {open && (
-        <div class={'drop' + (cmds.length + extras.length > 36 ? ' cols3' : cmds.length + extras.length > 18 ? ' cols2' : '')} role="menu" aria-label={name}>
+        <div ref={dropRef} class={'drop' + (cmds.length + extras.length > 36 ? ' cols3' : cmds.length + extras.length > 18 ? ' cols2' : '')} role="menu" aria-label={name}>
           <MenuItems cmds={[...cmds, ...extras]} onDone={() => { openMenu.value = null; }} />
         </div>
       )}

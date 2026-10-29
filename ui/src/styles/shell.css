@@ -175,9 +175,9 @@
 .follow-ai i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
 .follow-ai.on { color: var(--text); border-color: var(--ai); }
 .follow-ai.on i { background: var(--ai); }
-.drop.cols2 { width: 600px; column-count: 2; column-gap: 0; }
+.drop.cols2 { width: min(600px, calc(100vw - 16px)); column-count: 2; column-gap: 0; }
 .drop.cols2 button, .drop.cols2 hr { break-inside: avoid; }
-.drop.cols3 { width: 900px; column-count: 3; column-gap: 0; }
+.drop.cols3 { width: min(900px, calc(100vw - 16px)); column-count: 3; column-gap: 0; }
 .drop.cols3 button, .drop.cols3 hr { break-inside: avoid; }
 .drop button { height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; }
 .drop button > span:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
