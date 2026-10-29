@@ -4,13 +4,15 @@
 //
 // Row: [key, label, unit, default, flags?, extra?]
 //   flags: 'M' main field (the headline value or the live stimulus), 'b' a 0 / 1 switch (No / Yes)
-//   default 'auto': the engine derives it from other parameters (the note says how); typing a number overrides it.
+//   default 'auto': the engine derives it from other parameters (the note says how); typing a number overrides it,
+//   and an empty field (or "auto") goes back to the derived value.
 import type { ParamDef } from './params';
 
 type Row = [string, string, string, number | string, string?, Partial<ParamDef>?];
 const FAMILIES = ['hc', 'hct', 'ahc', 'lvc', 'cd4000', 'ls'];
 const COLORS = ['red', 'green', 'blue', 'yellow', 'white'];
-const auto = (note: string): Partial<ParamDef> => ({ text: true, note });
+// (a numeric field left unset: empty with a muted "auto" placeholder; empty or "auto" typed puts it back, paramHints.unsetText)
+const auto = (note: string): Partial<ParamDef> => ({ note });
 
 const T: Record<string, Row[]> = {
   relay: [

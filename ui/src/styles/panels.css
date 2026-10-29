@@ -666,6 +666,8 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .insp-sl:focus-visible { outline: 1px solid var(--accent); }
 .pi { position: relative; min-width: 0; }
 .pi .input { width: 100%; }
+/* a field left unset (∞, auto, from the operating point): the engine's own choice, muted so it never reads as a typed value */
+.pi .input.unset::placeholder { color: var(--muted); font-style: italic; font-weight: 400; opacity: 1; }
 .pi.has-pre .input { padding-right: 24px; }
 .pi.has-unit .input { padding-right: 34px; }
 .pi.has-pre.has-unit .input { padding-right: 52px; }
