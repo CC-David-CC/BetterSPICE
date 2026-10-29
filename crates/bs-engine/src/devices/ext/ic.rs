@@ -17,7 +17,7 @@ use crate::checks::DcInfo;
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, FdBlock, G2};
 use crate::diag::Diag;
-use crate::engine::{LoadCtx, Setup, States};
+use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use std::sync::OnceLock;
 
 pub const CHIP_VARIANTS: &[&str] = &["generic", "eeprom", "spi_flash", "i2c_dev", "spi_dev", "usb_uart", "rtc"];
@@ -350,6 +350,10 @@ pub struct Csa {
     bias: [G2; 2],
     ib: f64,
     sup: G2,
+    /// common-mode rating (W_RATING once the inputs pass it), part id, pending warnings
+    vcm_max: f64,
+    id: String,
+    diags: Vec<Diag>,
 }
 
 impl Csa {
@@ -369,6 +373,9 @@ impl Csa {
             bias: [G2::default(); 2],
             ib: p.num("ib", 75e-6),
             sup: G2::default(),
+            vcm_max: p.num("vcm_max", 26.0),
+            id: p.id.clone(),
+            diags: Vec::new(),
         }))
     }
 }
@@ -427,5 +434,18 @@ impl Device for Csa {
     }
     fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
         out.push(("out", x[self.y]));
+    }
+    fn accept(&mut self, a: &AcceptCtx) -> bool {
+        // pins IN+, IN-, OUT, VS, GND, ...: the shunt's common mode against GND
+        let n = &self.nets;
+        let vcm = a.x[n[0]].max(a.x[n[1]]) - a.x[n[4]];
+        if vcm > self.vcm_max {
+            self.diags.push(rating(&self.id, "input common-mode voltage", vcm, "V", "vcm_max", self.vcm_max, a.t));
+            self.vcm_max = f64::INFINITY;
+        }
+        false
+    }
+    fn take_diags(&mut self) -> Vec<Diag> {
+        std::mem::take(&mut self.diags)
     }
 }

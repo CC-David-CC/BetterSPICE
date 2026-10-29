@@ -134,3 +134,25 @@ fn hc123_pulse_width_from_external_rc() {
     let want = 10e3 * 10e-9 * (1.0f64 / (1.0 - 0.362)).ln();
     assert!((width / want - 1.0).abs() < 0.05, "{width} {want}");
 }
+
+/// audit-ext EXT-06: a current-sense amp on a bus above its common-mode rating warns (vcm_max did nothing).
+#[test]
+fn csa_warns_above_vcm_max() {
+    let run = |vbus: f64| {
+        let vb = format!(r#"{{"v":{vbus}}}"#);
+        let c = net_var(
+            &[
+                ("V5", "vdc", &["vs", "0"], r#"{"v":5}"#),
+                ("VB", "vdc", &["bus", "0"], &vb),
+                ("RS", "res", &["bus", "load"], r#"{"r":0.01}"#),
+                ("RL", "res", &["load", "0"], r#"{"r":100}"#),
+                ("U1", "csa", &["bus", "load", "out", "vs", "0"], "{}"),
+                ("RO", "res", &["out", "0"], r#"{"r":1e5}"#),
+            ],
+            &[("U1", "uni")],
+        );
+        analysis::tran(&c, 1e-4, 1e-6).unwrap().diags
+    };
+    assert!(run(36.0).iter().any(|d| d.code == "W_RATING" && d.message.contains("vcm_max")));
+    assert!(!run(24.0).iter().any(|d| d.code == "W_RATING"));
+}
