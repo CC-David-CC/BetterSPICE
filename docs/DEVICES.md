@@ -126,9 +126,9 @@ One engine model per control architecture; real parts are `.bspart` presets that
 | `pfd` | ref, fb, up, dn, gnd | | phase-frequency detector for PLLs |
 | `divider` | in, out, gnd | `n` | frequency divider |
 | `pid` | in, sp, out, gnd | `kp`, `ki`, `kd`, `fs`, `out_min`, `out_max` | no-code discrete PID |
-| `filter` | in, out, gnd | `kind` (fir / iir / biquad), `coeffs`, `fs` | digital filter block |
-| `fsm` | inputs…, outputs…, gnd | `states`, `transitions` (JSON), `clk` | state machine, like LTspice `.machine` |
-| `lut` | in, out, gnd | `table` ([[x, y]…]), `interp` | lookup table / nonlinear map |
+| `filter` | in, out, gnd | `kind` (fir / iir / biquad), `coeffs`, `fs` | digital filter block; the inspector edits `coeffs` as tables: FIR taps, IIR b and a, biquad sections b0 b1 b2 a1 a2 |
+| `fsm` | inputs…, outputs…, gnd | `states`, `transitions` (JSON), `clk` | state machine, like LTspice `.machine`; the inspector edits states (name, output bits), the initial state and transitions (from, to, after, when) as tables, renaming a state renames it in the transitions |
+| `lut` | in, out, gnd | `table` ([[x, y]…]), `interp` | lookup table / nonlinear map; the inspector edits `table` as an In / Out table (inputs sort themselves) |
 | `deadtime` | in, outA, outB, gnd | `td` | complementary PWM with dead time |
 | `softstart`, `uvlo`, `ocp` | per block | softstart `vset` (1), `tss` (1e-3), `tdis` (1e-5); uvlo `von` (4.5), `voff` (von − 0.5), `tpd` (1e-7); ocp `vth` (0.1), `tdelay` (1e-6), `latch` (1), `tretry` (1e-3), `invert` (0); all with the digital I/O keys | protection building blocks |
 | `hdl` | per module ports | `source` (Verilog subset), `clk` | phase 2: Verilog-subset interpreter for logic; accurate mode via ngspice XSPICE / GHDL |
