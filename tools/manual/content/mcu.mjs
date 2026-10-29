@@ -80,7 +80,7 @@ ${tbl(['Statement', 'What it does', 'Example'], [
   ['<code>read BUS … into VAR</code>', 'UART: the next byte (waits for it). I²C: <code>ADDR COUNT</code>. SPI: <code>COUNT</code>.', '<code>read T 0x48 2 into raw</code>'],
   ['<code>font "TEXT"</code>', 'Inside a <code>send</code>: the 5 × 7 font column bytes of the text, for a display.', '<code>send OLED 0x3C 0x40 font "HI"</code>'],
 ])}
-<p>Variables are global. They start at 0, and must be given a value somewhere before they are read. Write a negative number in brackets inside <code>print</code> and <code>send</code>: <code>(-1)</code>.</p>
+<p>Variables are global. Each one must be set somewhere in the program, or the code is refused with <i>y has no value: set it first</i>. Until that line runs, the variable reads 0. Write a negative number in brackets inside <code>print</code> and <code>send</code>: <code>(-1)</code>.</p>
 <h3>Expressions, units and functions</h3>
 ${tbl(['Item', 'Forms', 'Notes'], [
   ['Numbers with units', '<code>10ms</code> <code>100us</code> <code>2s</code> <code>25kHz</code> <code>1MHz</code> <code>3.3V</code> <code>4k7</code> <code>50%</code>', 'A time needs its unit: <code>wait 10</code> is an error. <code>50%</code> is 0.5.'],
