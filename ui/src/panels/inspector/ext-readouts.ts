@@ -32,7 +32,7 @@ const BY_TYPE: Record<string, Record<string, R>> = {
   solar: { g: { label: 'Irradiance (W/m²)' }, p: { label: 'Power delivered', unit: 'W' } },
   display: { r: { label: 'Mean red (0–255)' }, g: { label: 'Mean green (0–255)' }, b: { label: 'Mean blue (0–255)' } },
   ws2812: { r: { label: 'Red (0–255)' }, g: { label: 'Green (0–255)' }, b: { label: 'Blue (0–255)' } },
-  lamp: { p: { label: 'Lamp power', unit: 'W' } },
+  lamp: { p: { label: 'Lamp power', unit: 'W' }, T: { label: 'Filament temperature (K)' } },
   buzzer: { p: { label: 'Drive power', unit: 'W' } }, speaker: { p: { label: 'Drive power', unit: 'W' } },
   relay: { state: { label: 'Operated' } }, relay_latch: { state: { label: 'Set' } }, ssr: { state: { label: 'Output on' } },
   charger: { state: { label: 'State (0 off, 1 charging, 2 done)' } },

@@ -271,7 +271,8 @@ impl Device for Lamp {
             n.load(cx);
             return;
         }
-        let mut t = if cx.init { T_AMB } else { cx.x[self.th] };
+        // the unknown is the filament's rise over T_AMB (a circuit started at rest begins at room temperature)
+        let mut t = if cx.init { T_AMB } else { T_AMB + cx.x[self.th] };
         let dt = t - self.t_last;
         if dt.abs() > 300.0 {
             t = self.t_last + 300.0 * dt.signum();
@@ -286,7 +287,8 @@ impl Device for Lamp {
         self.g2.conductance(cx, g);
         cx.m[self.h[1]] += v * dg;
         cx.m[self.h[2]] -= v * dg;
-        self.g2.current(cx, -v * dg * t);
+        let u = t - T_AMB;
+        self.g2.current(cx, -v * dg * u);
         // heat balance: cth dT/dt + k (T^4 - Ta^4) = v^2 g(T)
         let n = self.th;
         let loss = self.k_rad * (t.powi(4) - T_AMB.powi(4));
@@ -297,15 +299,15 @@ impl Device for Lamp {
         cx.m[self.h[0]] += dloss - dpt;
         cx.m[self.h[3]] -= dpv;
         cx.m[self.h[4]] += dpv;
-        cx.rhs[n] += p - dpv * v - dpt * t - (loss - dloss * t);
-        let (cq, ag0) = cx.integrate(self.st, self.cth * t);
+        cx.rhs[n] += p - dpv * v - dpt * u - (loss - dloss * u);
+        let (cq, ag0) = cx.integrate(self.st, self.cth * u);
         if ag0 != 0.0 {
             cx.m[self.h[0]] += ag0 * self.cth;
-            cx.rhs[n] -= cq - ag0 * self.cth * t;
+            cx.rhs[n] -= cq - ag0 * self.cth * u;
         }
     }
     fn converged(&self, x: &[f64]) -> bool {
-        self.neon.is_some() || (x[self.th] - self.t_last).abs() < 0.1
+        self.neon.is_some() || (T_AMB + x[self.th] - self.t_last).abs() < 0.1
     }
     fn event(&self, a: &AcceptCtx) -> bool {
         match &self.neon {
@@ -329,7 +331,7 @@ impl Device for Lamp {
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let i = match &self.neon {
             Some(n) => n.current(x),
-            None => self.g2.v(x) / self.r(x[self.th]).0,
+            None => self.g2.v(x) / self.r(T_AMB + x[self.th]).0,
         };
         out[0] = i;
         out[1] = -i;
@@ -338,9 +340,9 @@ impl Device for Lamp {
         match &self.neon {
             Some(n) => out.push(("glow", n.on() as u8 as f64)),
             None => {
-                out.push(("T", x[self.th]));
+                out.push(("T", T_AMB + x[self.th]));
                 let v = self.g2.v(x);
-                out.push(("p", v * v / self.r(x[self.th]).0));
+                out.push(("p", v * v / self.r(T_AMB + x[self.th]).0));
             }
         }
     }

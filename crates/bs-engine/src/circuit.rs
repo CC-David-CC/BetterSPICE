@@ -256,8 +256,9 @@ impl Part {
             _ => default,
         }
     }
+    /// Is the parameter set? An emptied text field ("") is not: the model uses its default, as `num` does.
     pub fn has(&self, key: &str) -> bool {
-        matches!(self.p.get(key), Some(v) if !v.is_null())
+        matches!(self.p.get(key), Some(v) if !v.is_null() && v.as_str().is_none_or(|s| !s.trim().is_empty()))
     }
     pub fn str(&self, key: &str) -> Option<&str> {
         self.p.get(key).and_then(|v| v.as_str())

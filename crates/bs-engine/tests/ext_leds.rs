@@ -1,6 +1,7 @@
 //! LED assemblies and lamps (DEVICES_EXT B6).
 mod common;
 use bs_engine::analysis;
+use bs_engine::Live;
 use common::*;
 
 #[test]
@@ -49,4 +50,18 @@ fn neon_strikes_and_maintains() {
     // v_maint + i ron with ron = 0.1 v_maint / i_rated = 6 k
     let i = (150.0 - vend) / 1e5;
     assert!(close(vend, 60.0 + 6000.0 * i, 2e-3), "{vend}");
+}
+
+/// audit-ext: a lamp in a document started at rest begins at room temperature: the first inrush is the cold
+/// filament's V / R_cold (R_hot / (2700/300)^1.215 = 2.0 ohm at 12 V 5 W -> about 6 A), not twice that.
+#[test]
+fn lamp_cold_inrush_from_rest() {
+    let json = r#"{"bsc":1,"sim":{"start":"rest"},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":12}},
+      {"id":"L1","type":"lamp","variant":"lamp","pins":[[0,0],[0,4]],"p":{}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[]}"#;
+    let c = bs_engine::load(json).unwrap();
+    let mut l = Live::new(&c).unwrap();
+    l.advance(1e-5, 1e9);
+    let k = c.parts.iter().position(|p| p.id == "L1").unwrap();
+    let i = l.frame().pin_i[k][0].abs();
+    assert!(i > 4.5 && i < 7.0, "{i}");
 }
