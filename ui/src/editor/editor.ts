@@ -897,8 +897,20 @@ export class Editor {
     const rf = S.readoutFrame.peek();
     // the value shows only on probes set to (a meter probe, or Show value on the schematic in the inspector)
     const valW = Math.ceil(ctx.measureText('-000.0 mV').width) + 10;
+    // the trace's colour, by the scope's rule (shell/adapters probeColour): the probe's own (scope menu > Colour), else
+    // its place in the engine's probe list (the whole design, root first: a sub-sheet's first probe is not the first)
+    const pre = pathPrefix(C.sheetPath.peek());
+    const order = new Map(S.traces.peek().probes.map((q, k) => [q.label, k]));
+    const colour = (p: BscProbe, j: number): string => {
+      const c = typeof p.color === 'string' ? p.color.trim() : '';
+      const m = /^var\(--tr(\d+)\)$/.exec(c);
+      if (m) return T.tr[(Math.max(1, +m[1]) - 1) % T.tr.length];
+      if (c.startsWith('var(')) { const v = getComputedStyle(this.host).getPropertyValue(c.slice(4, -1).split(',')[0].trim()).trim(); if (v) return v; }
+      else if (c) return c;
+      return T.tr[(order.get(pre + p.label) ?? j) % T.tr.length];
+    };
     doc.probes.forEach((p, j) => {
-      const col = T.tr[j % T.tr.length];
+      const col = colour(p, j);
       const unit = p.kind === 'i' ? 'A' : 'V';
       const showV = p.value === true;
       const pv = showV && rf ? S.probeValue(p, rf, doc) : NaN;
