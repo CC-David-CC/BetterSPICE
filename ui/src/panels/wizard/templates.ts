@@ -8,7 +8,13 @@ export interface TField {
 }
 export interface TCurve { key: string; label: string; x: string; x_unit: string; y_unit: string; group?: string; datasheet_hint?: string }
 export interface Template {
-  template: number; name: string; kind: string; label: string; device: string; reg_kind?: string;
+  template: number; name: string; kind: string; label: string;
+  /** device type ('' for generic.device, whose part names it in model.live.device) */
+  device: string; reg_kind?: string;
+  /** device variants the part can be (relay contact forms, sensor kinds, ...) and their pin lists */
+  variants?: string[]; pins_by_variant?: Record<string, string[]>;
+  /** generic.device: every device type the part may simulate as */
+  devices?: string[];
   groups: string[]; pins: string[]; fields: TField[]; curves?: TCurve[];
 }
 
@@ -22,10 +28,14 @@ function sortT(l: Template[]) { return [...l].sort((a, b) => a.label.localeCompa
 
 export interface IndexEntry { name: string; kind: string; label: string; device: string; fields: number; file: string }
 
-let loaded = false;
-/** Loads every template listed in parts/templates/index.json (top level and ext/), falling back to the bundled set. */
-export async function loadTemplates() {
-  if (loaded) return; loaded = true;
+let loading: Promise<void> | null = null;
+/** Loads every template listed in parts/templates/index.json (top level and ext/), falling back to the bundled set.
+ *  Every caller waits for the same load (editing a part needs the full set, not the bundled samples). */
+export function loadTemplates(): Promise<void> {
+  if (!loading) loading = loadAll();
+  return loading;
+}
+async function loadAll() {
   const key = (f: string) => Object.keys(repo).find(k => k.endsWith('/parts/templates/' + f));
   const idxKey = key('index.json');
   try {
@@ -35,7 +45,8 @@ export async function loadTemplates() {
     const list = (await Promise.all(files.map(f => { const k = key(f); return k ? repo[k]().catch(() => null) : Promise.resolve(null); }))) as (Template | null)[];
     // one template per kind (parts/templates and parts/templates/ext both carry fuse and relay)
     const seen = new Set<string>();
-    const ok = list.filter((t): t is Template => !!t && Array.isArray(t.fields) && !!t.name).filter(t => !seen.has(t.kind) && !!seen.add(t.kind));
+    const ok = list.filter((t): t is Template => !!t && Array.isArray(t.fields) && !!t.name).filter(t => !seen.has(t.kind) && !!seen.add(t.kind))
+      .map(t => ({ ...t, device: t.device ?? '', pins: Array.isArray(t.pins) ? t.pins : [] }));
     if (ok.length) { templates.value = sortT(ok); templatesSource.value = 'repo'; }
   } catch { /* keep bundled */ }
 }

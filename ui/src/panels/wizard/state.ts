@@ -1,41 +1,99 @@
-// Part Wizard state, persisted to localStorage so "progress is saved".
+// Part Wizard state, persisted to localStorage so "progress is saved" (closing the dialog, Back / Next and a reload
+// keep every field). Drafts written by older versions are filled in field by field (load()).
 import { signal, effect } from '@preact/signals';
 import type { Col } from './templates';
 import type { SymbolDoc } from '@/editor/symbols/usersym';
 
-export interface FieldVal { min?: string; typ?: string; max?: string; page?: string }
+export interface FieldVal {
+  min?: string; typ?: string; max?: string; page?: string;
+  /** test conditions as typed ("10m" at I_F), keyed by the template's condition names */
+  cond?: Record<string, string>;
+  /** quantity keys the wizard has no input for (note, unverified, source.table, ...), kept from an imported part */
+  extra?: Record<string, unknown>;
+}
 export interface PinRow { number: string; name: string; function: string }
+export type Mounting = 'smd' | 'tht' | 'chassis' | 'module';
+export interface WizIdentity {
+  mpn: string; manufacturer: string; family: string; description: string; datasheetUrl: string; datasheetFile: string;
+  /** device variant (relay contact form, sensor kind, controller mode, ...); '' = the type's default */
+  variant: string;
+  /** logic gate function, JFET polarity, reference topology, LED colour ('' = default) */
+  function: string; polarity: string; topology: string; color: string;
+}
 export interface WizState {
   step: number;
   template: string | null;
-  identity: { mpn: string; manufacturer: string; family: string; description: string; datasheetUrl: string; datasheetFile: string };
+  identity: WizIdentity;
+  /** "Any device" (generic.device): the device type the part simulates as */
+  device: string;
   values: Record<string, FieldVal>;
-  pkg: { name: string; mounting: 'smd' | 'tht' | 'other'; pins: PinRow[] };
-  spice: { file: string; dialect: 'spice3' | 'pspice' | 'ltspice' | 'hspice'; subckt: string; encrypted: boolean };
+  /** model.live.p: parameters typed on the model step (override the values fitted from the datasheet fields) */
+  live: Record<string, string>;
+  pkg: { name: string; mounting: Mounting; pins: PinRow[] };
+  spice: { file: string; dialect: 'spice3' | 'pspice' | 'ltspice' | 'hspice'; subckt: string; encrypted: boolean;
+    /** package pin number per .subckt node, in node order (model.spice.pins) */
+    pins: string[];
+    /** .subckt node names read from the attached file (for the mapping table) */
+    nodes: string[];
+    /** every .subckt in the attached file: name and nodes */
+    found: { name: string; nodes: string[] }[] };
   curves: Record<string, string>; // "x y; x y" text per curve key
-  /** custom symbol from the symbol editor (written as the .bspart `symbol` section) */
+  /** custom symbol (symbol editor, a library symbol or a KiCad import), written as the .bspart `symbol` section */
   symbol?: SymbolDoc | null;
+  /** the part being edited: its My parts item (Save replaces it, a new part number renames it) */
+  editing: { id: string; file: string; mpn: string } | null;
+  /** the imported .bspart: keys the wizard does not edit are written back unchanged */
+  orig: any | null;
   focus: string | null;
 }
 
 export const STEPS = ['Part type', 'Identity', 'Electrical', 'Pins and package', 'Thermal', 'Model and verify', 'Save'] as const;
 
-const empty = (): WizState => ({
-  step: 0, template: null,
-  identity: { mpn: '', manufacturer: '', family: '', description: '', datasheetUrl: '', datasheetFile: '' },
-  values: {}, pkg: { name: '', mounting: 'smd', pins: [] },
-  spice: { file: '', dialect: 'spice3', subckt: '', encrypted: false }, curves: {}, focus: null,
+const emptyIdentity = (): WizIdentity => ({ mpn: '', manufacturer: '', family: '', description: '', datasheetUrl: '', datasheetFile: '', variant: '', function: '', polarity: '', topology: '', color: '' });
+export const emptySpice = (): WizState['spice'] => ({ file: '', dialect: 'spice3', subckt: '', encrypted: false, pins: [], nodes: [], found: [] });
+export const empty = (): WizState => ({
+  step: 0, template: null, identity: emptyIdentity(), device: '',
+  values: {}, live: {}, pkg: { name: '', mounting: 'smd', pins: [] },
+  spice: emptySpice(), curves: {}, symbol: null, editing: null, orig: null, focus: null,
 });
+
+const MOUNTINGS: Mounting[] = ['smd', 'tht', 'chassis', 'module'];
+/** A draft or an imported state with every section present and of the right shape (a missing or wrong field would crash a step). */
+export function normalize(j: any): WizState {
+  const e = empty();
+  if (!j || typeof j !== 'object') return e;
+  const obj = (x: any) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const str = (x: any) => (typeof x === 'string' ? x : x === undefined || x === null ? '' : String(x));
+  const id = obj(j.identity), pkg = obj(j.pkg), sp = obj(j.spice);
+  const identity = { ...e.identity };
+  for (const k of Object.keys(identity) as (keyof WizIdentity)[]) identity[k] = str(id[k]);
+  // "other" mounting (older drafts) is not a value the part standard knows; a module / chassis part is the closest
+  const mounting = MOUNTINGS.includes(pkg.mounting) ? pkg.mounting : pkg.mounting === 'other' ? 'module' : 'smd';
+  const pins: PinRow[] = Array.isArray(pkg.pins) ? pkg.pins.filter((p: any) => p && typeof p === 'object').map((p: any) => ({ number: str(p.number), name: str(p.name), function: str(p.function) })) : [];
+  const values: Record<string, FieldVal> = {};
+  for (const [k, v] of Object.entries(obj(j.values))) if (v && typeof v === 'object') values[k] = v as FieldVal;
+  return {
+    ...e,
+    step: Number.isInteger(j.step) && j.step >= 0 && j.step < STEPS.length ? j.step : 0,
+    template: typeof j.template === 'string' ? j.template : null,
+    identity, device: str(j.device), values,
+    live: Object.fromEntries(Object.entries(obj(j.live)).map(([k, v]) => [k, str(v)])),
+    pkg: { name: str(pkg.name), mounting, pins },
+    spice: { ...e.spice, file: str(sp.file), subckt: str(sp.subckt), encrypted: !!sp.encrypted, dialect: ['spice3', 'pspice', 'ltspice', 'hspice'].includes(sp.dialect) ? sp.dialect : 'spice3',
+      pins: Array.isArray(sp.pins) ? sp.pins.map(str) : [], nodes: Array.isArray(sp.nodes) ? sp.nodes.map(str) : [], found: Array.isArray(sp.found) ? sp.found.filter((f: any) => f && typeof f.name === 'string' && Array.isArray(f.nodes)) : [] },
+    curves: Object.fromEntries(Object.entries(obj(j.curves)).map(([k, v]) => [k, str(v)])),
+    symbol: j.symbol && typeof j.symbol === 'object' && Array.isArray(j.symbol.pins) ? j.symbol : null,
+    editing: j.editing && typeof j.editing.id === 'string' ? { id: j.editing.id, file: str(j.editing.file), mpn: str(j.editing.mpn) } : null,
+    orig: j.orig && typeof j.orig === 'object' ? j.orig : null,
+    focus: null,
+  };
+}
 
 const KEY = 'bs.partWizard.v1';
 function load(): WizState {
   try {
     const s = localStorage.getItem(KEY);
-    if (s) {
-      // saved by an older version: fill the nested sections it does not have (a missing field would crash the dialog)
-      const j = JSON.parse(s), e = empty();
-      return { ...e, ...j, identity: { ...e.identity, ...j.identity }, pkg: { ...e.pkg, ...j.pkg }, spice: { ...e.spice, ...j.spice }, values: j.values ?? {}, curves: j.curves ?? {} };
-    }
+    if (s) return normalize(JSON.parse(s));
   } catch { /* storage unavailable or not JSON */ }
   return empty();
 }
@@ -46,5 +104,9 @@ export function patch(p: Partial<WizState>) { wiz.value = { ...wiz.value, ...p }
 export function setValue(key: string, col: Col | 'page', v: string) {
   const cur = wiz.value.values[key] ?? {};
   wiz.value = { ...wiz.value, values: { ...wiz.value.values, [key]: { ...cur, [col]: v } } };
+}
+export function setCond(key: string, c: string, v: string) {
+  const cur = wiz.value.values[key] ?? {};
+  wiz.value = { ...wiz.value, values: { ...wiz.value.values, [key]: { ...cur, cond: { ...(cur.cond ?? {}), [c]: v } } } };
 }
 export function resetWizard() { wiz.value = empty(); }

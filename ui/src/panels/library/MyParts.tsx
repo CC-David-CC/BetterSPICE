@@ -3,7 +3,7 @@
 import { signal } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import { userParts, userLibReady, userLibLocation, placeUserPart, removeUserItem, userPartSvg, type UserPart } from '@/editor/userlib';
-import { activeTool, showToast, logActivity, openDialog } from '@/state/ui';
+import { activeTool, showToast, logActivity } from '@/state/ui';
 
 /** Id of the item whose Remove button was pressed once (second press removes). */
 const armed = signal<string | null>(null);
@@ -33,6 +33,8 @@ function ItemRow({ it }: { it: UserPart }) {
         <b>{it.name}</b><span class="d">{sub}</span>
       </button>
       <span class="uact">
+        {it.kind === 'part' && <button class="btn2 sm" disabled={!it.data} title={it.source === 'user' ? `Edit ${it.name} in the Part Wizard (Save replaces ${it.file})` : `Open a copy of ${it.name} in the Part Wizard (saves to My parts)`}
+          onClick={() => { void import('@/panels/wizard/open').then(m => m.editPartInWizard(it)); }}>Edit part</button>}
         <button class="btn2 sm" disabled={!!it.error && !it.data} title={`Edit the symbol of ${it.name}`} onClick={() => { openSymbolEditorFor(it); }}>Edit symbol</button>
         {it.source === 'user' && <button class={'btn2 sm' + (isArmed ? ' danger' : '')} title={isArmed ? `Press again to remove ${it.file}` : `Remove ${it.file} from My parts`}
           onClick={() => {
@@ -54,7 +56,7 @@ export function MyPartsBody() {
     <div class="sub myparts">
       <div class="uhead">
         <button class="btn2 sm" onClick={() => { openSymbolEditorFor(); }}>New symbol…</button>
-        <button class="btn2 sm" onClick={() => openDialog('wizard')}>New part…</button>
+        <button class="btn2 sm" title="Part Wizard: a new part (an unfinished new-part draft opens where you left it)" onClick={() => { void import('@/panels/wizard/open').then(m => m.openNewPart()); }}>New part…</button>
       </div>
       <div class="subc">
         <h5><span>My parts</span><em class="lvl">{mine.length}</em></h5>
