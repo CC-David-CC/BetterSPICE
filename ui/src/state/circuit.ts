@@ -144,7 +144,11 @@ export interface ApplyOptions {
 export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: ApplyOptions = {}): string | null {
   const list = (Array.isArray(ops) ? ops : [ops]).map(normalizeOp);
   if (!list.length) return null;
-  const prev = doc.peek();
+  const path = sheetPath.peek();
+  // document-level ops (the circuit's name, its sim settings) belong to the circuit, also while a sheet is open: they
+  // went into the open sheet's own document (a tab renamed inside a sheet renamed the sheet)
+  const onRoot = path.length > 0 && list.every(o => { const x = o as any; return x && (x.op === 'doc' || (x.op === 'set' && (x.id === '$doc' || x.id === ''))); });
+  const prev = onRoot ? root.peek() : doc.peek();
   let d = prev;
   let kind: ChangeKind | null = null;
   const summaries: string[] = [], partIds = new Set<string>(), added: string[] = [];
@@ -165,9 +169,10 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   if (d === prev) return null;
   const summary = opts.summary || (summaries.length > 3 ? summaries.slice(0, 3).join('; ') + ` (+${summaries.length - 3})` : summaries.join('; '));
   const now = Date.now();
-  const path = sheetPath.peek();
   const prevRoot = root.peek();
-  const newRoot = replaceAtPath(prevRoot, path, d);
+  const newRoot = onRoot ? d : replaceAtPath(prevRoot, path, d);
+  // the view stays on the open sheet (unchanged by a document-level op)
+  const shown = onRoot ? doc.peek() : d, shownPrev = onRoot ? shown : prev;
   const top = undoStack[undoStack.length - 1];
   const merged = !!(opts.merge && top && top.merge === opts.merge && (opts.mergeAny || now - top.time < 1500));
   if (opts.history === false) { /* not an edit of the user's: nothing to undo */ }
@@ -176,12 +181,12 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   if (opts.history !== false) redoStack.length = 0;
   batch(() => {
     root.value = newRoot;
-    doc.value = d;
+    doc.value = shown;
     if (opts.history !== false) dirty.value = true;
     // a renamed part stays selected; entries that no longer exist are dropped
     const renamed = list.filter((o): o is Extract<Op, { op: 'set' }> => o.op === 'set' && o.key === 'id' && typeof o.value === 'string');
     if (renamed.length) { const m = new Map(renamed.map(o => [o.id, String(o.value)])); selection.value = selection.peek().map(x => m.get(x) ?? x); }
-    pruneSelection(d, prev);
+    pruneSelection(shown, shownPrev);
     if (partIds.size) { const la = { ...lastAuthor.peek() }; partIds.forEach(id => { la[id] = author; }); lastAuthor.value = la; }
     syncHist();
   });
@@ -193,12 +198,12 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   }
   if (author.startsWith('ai:')) {
     // the AI pointer moves to whatever it touched
-    const pts = selectionPoints(d, [...partIds]);
+    const pts = selectionPoints(shown, [...partIds]);
     const last = list[list.length - 1] as any;
     const at: Pt | undefined = pts.length ? centerOf(pts) : last?.b || last?.at || last?.probe?.at;
     if (at) moveAiCursor(author.slice(3), at, summary.length > 60 ? summary.slice(0, 57) + '…' : summary);
   }
-  emit({ ops: list, author, kind: kind || 'meta', doc: d, prev, root: newRoot, path });
+  emit({ ops: list, author, kind: kind || 'meta', doc: shown, prev: shownPrev, root: newRoot, path });
   return summary;
 }
 
