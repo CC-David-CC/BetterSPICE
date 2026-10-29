@@ -82,80 +82,119 @@ ${tbl(['Model type', 'Live simulation', 'Simulate'], [
 
 // ------------------------------------------------------------------ the Part Wizard
 export const wizard = () => `
-<p>${m('Tools', 'Part Wizard…')} (${k('Ctrl+Shift+N')}), or <b>New part…</b> in My parts, turns a datasheet into a BetterSPICE part file (<code>.bspart</code>) in seven steps. Every value takes a minimum, typical and maximum, with the datasheet page it came from. The file holds the part number, the values, the pins and package, an optional custom symbol and an optional reference to the vendor's SPICE model. ${ref('files#Part files (.bspart)')} describes the file.</p>
-<p>Progress is saved as you type. Close the wizard and open it again, and it continues where you left it. The right side always shows the file as it is being written and a <b>Checks</b> card. Fields marked * are required for simulation. Everything else improves accuracy.</p>
+<p>${m('Tools', 'Part Wizard…')} (${k('Ctrl+Shift+N')}), or <b>New part…</b> in My parts, turns a datasheet into a BetterSPICE part file (<code>.bspart</code>) in seven steps. Every value takes a minimum, typical and maximum, its test conditions and the datasheet page it came from. The file holds the part number, the values, the pins and package, an optional custom symbol, model parameters you tuned and an optional vendor SPICE model. ${ref('files#Part files (.bspart)')} describes the file.</p>
+<p>Progress is saved as you type. Close the wizard, go back and forth between steps or reload the app, and every field is still there. The right side always shows the file as it is being written and a <b>Checks</b> card. Fields marked * are required for simulation. Everything else improves accuracy.</p>
 ${tbl(['Button', 'What it does'], [
-  ['The step bar', 'Click any step once a template is chosen. Finished steps show a tick.'],
-  ['Back / Next', 'Moves one step. Next is disabled until a part type is chosen.'],
+  ['The step bar', 'Click any step once a part type is chosen. Finished steps show a tick; a step you left with a problem shows a red mark.'],
+  ['Back / Next', 'Moves one step. Next waits for a part type (and, for Any device, the device type). Problems never block Next: the footer says how many are on this step, and nothing is lost.'],
   ['Skip optional', 'On steps 3 to 6, jumps one step ahead.'],
-  ['Save <i>file</i>', 'On the last step, saves the file.'],
+  ['Save to My parts', 'On the last step. Waits until every check passes.'],
 ])}
 <h3>Step 1: Part type</h3>
 ${fig('wizard-0', 'Step 1, Part type.')}
-<p>Choose a template. Search by name, kind or device, or browse the templates grouped by library family. Each tile shows the symbol, the name, the number of fields, how many are required and the device type. Choosing one fills the pin table with the pins the simulation needs. There are ${TEMPLATES.length} templates. ${ref('templates')} lists every one with its fields.</p>
-<p>You can also type a part number in the search box, for example <code>TL431</code>. When the library knows it, a line reads <i>TL431 is a Voltage reference in the library</i> with a <b>Start from it</b> button, which fills in the template, the part number, the maker and the description for you. The cards read like <i>10 settings, 1 needed</i>.</p>
+<p>Choose a part type. Search by name, kind or device, or browse the types grouped by library family. Each tile shows the symbol, the name, the number of fields, how many are required and how many variants the type has. Choosing one fills the pin table with the pins the simulation needs. There are ${TEMPLATES.length} part types. ${ref('templates')} lists every one with its fields.</p>
+<p>You can also type a part number in the search box, for example <code>TL431</code>. When the library knows it, a line reads <i>TL431 is a Voltage reference in the library</i> with a <b>Start from it</b> button, which fills in the type, the part number, the maker and the description for you.</p>
+${tbl(['Control', 'What it does'], [
+  ['Open .bspart…', 'Opens a part file to edit it (or to start from it). A file that does not read is refused with the reason and your draft stays. Saving puts the part in My parts.'],
+  ['Edit a saved part…', 'Lists My parts and the shipped part library. A My parts item is edited in place: Save replaces it, and a new part number renames it. A library part opens as a copy that saves to My parts.'],
+  ['Any device', 'In <b>Other</b>: a part of any device type the engine simulates, for the ones without a datasheet template (potentiometer, battery, flip-flop, supervisor, transmission line and more). Pick the device type below the search; the part keeps that device\'s own parameters (step 3).'],
+])}
+<p>Switching to another type keeps what you typed for the first one (switching back brings it back). The pin table follows the new type only while it still is the old type's default; a table you edited stays.</p>
 <h3>Step 2: Identity</h3>
 ${fig('wizard-1', 'Step 2, Identity.')}
 ${fields([
-  ['Part number (MPN) *', 'text', '', 'The full orderable part number, with the voltage option and package suffix, from the ordering table. It names the file: lower case, unsafe characters replaced by dashes.'],
+  ['Part number (MPN) *', 'text', '', 'The full orderable part number, with the voltage option and package suffix, from the ordering table. It names the file: lower case, unsafe characters replaced by dashes. When My parts already has this number, the hint says so at once.'],
   ['Manufacturer', 'text', '', 'The company on the datasheet cover.'],
   ['Family', 'text', '', 'The series name shared by all options, for example AP2112.'],
-  ['Description', 'text', '', 'One line: what it is, the key ratings, the package.'],
-  ['Datasheet URL', 'text', '', 'Stored in the file\'s provenance.'],
+  ['Description', 'text', '', 'One line: what it is, the key ratings, the package. The library search finds it.'],
+  ['Datasheet URL', 'text', '', 'Stored in the file\'s provenance. A link without <code>https://</code> is flagged.'],
   ['Datasheet file', 'a PDF', '', '<b>Browse…</b> picks it (desktop). Only the file name is recorded. Keep the PDF next to the part file.'],
 ])}
+<p><b>Type options</b> below the identity appear for the types that have them:</p>
+${tbl(['Option', 'For', 'What it sets'], [
+  ['Variant', 'every type with variants (relay contact form, sensor kind, controller mode, MOSFET depletion or 4-pin, Any device)', 'The device variant; it decides the pins the model has.'],
+  ['Gate function', 'Logic gate', 'NOT, AND, OR, NAND, NOR or XOR (NAND until set).'],
+  ['Channel', 'JFET', 'N or P channel.'],
+  ['Topology', 'Voltage reference', 'Series (out, gnd) or shunt (cathode, anode, ref; TL431 style).'],
+  ['Colour', 'LED', 'The colour it glows in the live view.'],
+])}
 <h3>Step 3: Electrical</h3>
-${fig('wizard-2', 'Step 3, Electrical: min, typ, max and page.')}
-<p>A table per group of the template, such as Electrical characteristics and Noise and ripple. Each row has the parameter with its symbol and test conditions, the <b>Min</b>, <b>Typ</b> and <b>Max</b> columns the template allows, the unit, and <b>Where to find it in the datasheet</b> with a box for the page number. Values take SI prefixes: <code>250m</code>, <code>55u</code>. A bar above the table names the attached datasheet and counts how many fields are filled.</p>
+${fig('wizard-2', 'Step 3, Electrical: min, typ, max, conditions and page.')}
+<p>A table per group of the part type, such as Electrical characteristics and Noise and ripple. Each row has the parameter with its symbol, the <b>Min</b>, <b>Typ</b> and <b>Max</b> columns the type allows, the unit, and <b>Where to find it in the datasheet</b> with a box for the page number. Under a row with test conditions, small boxes take them: V<sub>F</sub> <i>at</i> I<sub>F</sub>, R<sub>DS(on)</sub> <i>at</i> V<sub>GS</sub>. They matter: the model is fitted at those conditions (a MOSFET's R<sub>DS(on)</sub> at 4.5 V gives another model than the same value at 10 V). A bar above the table names the attached datasheet and counts how many fields are filled.</p>
+<p>Values take SI prefixes and may carry their unit: <code>250m</code>, <code>55u</code>, <code>4k7</code>, <code>2.2 µF</code>, <code>250 mV</code> in a volt field. A slew rate typed as <code>13 V/us</code> is converted to V/s. Every value is checked as you type, and the message stands under the field:</p>
+${tbl(['You type', 'The message'], [
+  ['<code>abc</code>', '"abc" is not a number (examples: 4.7k, 10m, 2.2u, 1e-3)'],
+  ['<code>5 mA</code> in an Ω field', '"mA" is not Ω; type the value in Ω (prefixes like m, µ, k are fine)'],
+  ['<code>-1</code> for a resistance', 'outside 1 µΩ to 1000 TΩ (the sanity range of the part standard; check the sign and the prefix)'],
+  ['min 5k, typ 4k7', 'min, typ and max must be in increasing order (min ≤ typ ≤ max)'],
+  ['page <code>0</code>', 'datasheet page "0" must be a whole number from 1'],
+  ['a required field left empty', 'required: the live model needs this value'],
+])}
+<p>For an <b>Any device</b> part this step is the device's own parameter table instead: the same fields as the inspector, with the model default as the placeholder.</p>
 <h3>Step 4: Pins and package</h3>
 ${fig('wizard-3', 'Step 4, Pins and package.')}
 ${bullets([
-  '<b>Package</b>: the package name, for example SOT-23-5, and the mounting: surface mount, through hole or other.',
-  '<b>Pins</b>: one row per package pin with its number, its name on the datasheet and its function. <b>+ Add pin</b> adds a row. The function list has the template\'s simulation pins and a generic list (anode, cathode, in+, in-, out, v+, v-, gnd, en, nc and more). The heading says which simulation pins still need a package pin.',
-  '<b>Symbol</b>: the built-in symbol of the device type, or <b>Edit symbol…</b> to draw a custom one in the symbol editor with the package pins. <b>Use built-in</b> discards the custom one.',
+  '<b>Common package</b>: SOT-23, SOT-23-5, SOT-223, SOIC-8, TSSOP, DIP-8 to DIP-40, TO-92, TO-220, DPAK, QFN-16 to QFN-48 (with the exposed pad as the last pin), LQFP, headers and more. Picking one names the package, sets the mounting and gives the pin table that many rows. Rows are never removed silently: with more rows than the package has, a line offers <b>Remove the last N</b>.',
+  '<b>Package name</b> and <b>Mounting</b>: surface mount, through hole, chassis (screw, panel) or module / board. Any name can be typed.',
+  '<b>Device pins</b>: a chip per pin of the simulation model, for example <i>in → 1</i>, <i>out → 5</i>, <i>gnd → 2</i>. A device pin with no package pin is red.',
+  '<b>Pins</b>: one row per package pin with its number, its name on the datasheet and its <b>Function</b>: one of the device pins, <b>nc</b> (not connected) or <b>other</b> (kept in the file, left open in the simulation). A number used twice or left empty is flagged on its row.',
+  '<b>+ Add pin</b> adds a row; <b>Pin count</b> and <b>Set</b> make the table exactly that long (any count up to 1024); <b>Auto-assign functions</b> fills unassigned functions from the datasheet names (VIN → in, GND → gnd, +IN → in+, NC → nc); <b>One pin per device pin</b> (press twice) starts the table again from the device.',
+  'Several package pins may share a function, such as the four source pins of an SO-8 MOSFET: they are tied together in the model. Power pins are pins like any other (v+, vcc, gnd). One part is one unit: for a dual op-amp or a quad gate, map one unit and mark the other unit\'s pins nc. The checks say so when two pins share a function.',
 ])}
+<p><b>Symbol</b>: the preview shows the symbol the part will have.</p>
+${tbl(['Button', 'What it does'], [
+  ['Draw symbol… / Edit symbol…', 'Opens the symbol editor over the wizard on the pin table (number, name, function). <b>Use in part</b> brings the symbol back attached.'],
+  ['Library symbol…', 'Attaches a symbol you saved in My parts (or one of a saved part).'],
+  ['Import KiCad symbol…', 'Reads a <code>.kicad_sym</code> library and attaches its first symbol; with several, a list picks one.'],
+  ['Sync symbol', 'Shown when the symbol and the pin table differ: renamed pins take the table\'s names, pins the table lacks are removed, new table pins are added (a plain box is laid out again).'],
+  ['Use built-in', 'Drops the custom symbol.'],
+])}
+<p>Symbol and pin table stay one list: when a symbol is attached (from the editor, the library or KiCad), the table takes its pin numbers and names and gets a row for every symbol pin it lacks. When the table was still the type's default, the functions are assigned again from the symbol's pin names.</p>
 <h3>Step 5: Thermal</h3>
 ${fig('wizard-4', 'Step 5, Thermal.')}
-<p>The template's thermal fields, such as θJA, θJC and the maximum junction temperature, in the same table layout as step 3.</p>
+<p>The type's thermal fields, such as θJA, θJC and the maximum junction temperature, in the same table layout as step 3.</p>
 <h3>Step 6: Model and verify</h3>
 ${fig('wizard-5', 'Step 6, Model and verify.')}
 ${bullets([
-  '<b>Live model</b>: generated from your fields, nothing to enter. The text names the device type it becomes.',
-  '<b>SPICE model</b> (optional, used by Simulate): the model file path relative to the part file (<b>Browse…</b> picks it on the desktop), the subcircuit name after <code>.SUBCKT</code>, the dialect (spice3, pspice, ltspice, hspice) and whether it is encrypted.',
+  '<b>Live model</b>: names the device type and variant the part simulates as.',
+  '<b>Model parameters</b>: the parameters of that device, the same as in the inspector. <b>Used now</b> is what the simulation uses, marked <i>from the datasheet fields</i> (fitted from your values: V<sub>F</sub> at I<sub>F</sub> gives the diode\'s saturation current, R<sub>DS(on)</sub> at V<sub>GS</sub> and V<sub>GS(th)</sub> the MOSFET\'s transconductance, h<sub>FE</sub> the transistor\'s gain) or <i>model default</i>. Type a value in <b>Your value</b> to override one, for example to match a curve; it is saved in the file\'s <code>model.live.p</code>. <b>Show all N parameters</b> lists every one.',
+  '<b>Verify</b>: <b>Run the test circuit</b> places the part, exactly as it will be placed from My parts, in a small test circuit for its type and compares the result with your values: forward current into a diode (V<sub>F</sub>, and V<sub>Z</sub> or V<sub>BR</sub> in reverse), h<sub>FE</sub> and V<sub>BE</sub> of a transistor, R<sub>DS(on)</sub> and the off state of a MOSFET, I<sub>DSS</sub> of a JFET, an op-amp follower, a comparator both ways, a loaded regulator, a reference. Other types are checked to load and solve with every pin tied to ground through 1 MΩ. A green line matches within the tolerance; an amber one tells you to check the field and its test condition.',
+  '<b>Vendor SPICE model</b> (optional, used by Simulate): <b>Attach…</b> picks the model file and reads its <code>.SUBCKT</code> lines: the subcircuit (the one named like the part, else the first; a list when there are several) and its nodes. A table maps each node to a package pin, filled in by name, number or order. Also the dialect (spice3, pspice, ltspice, hspice) and whether it is encrypted (detected from the file). The path is relative to the part file.',
   '<b>Curves</b> (optional): points read from the datasheet graphs, written <code>x y; x y</code>, for example <code>100 68; 1k 65; 10k 52</code> for PSRR against frequency.',
 ])}
 <h3>Step 7: Save</h3>
 ${fig('wizard-6', 'Step 7, Save.')}
 ${tbl(['Button', 'What it does'], [
-  ['Save <i>file</i>', 'Desktop: a Save dialog. Browser: a download.'],
-  ['Save to My parts', 'Stores the part in My parts so it appears in the library at once. The message has <b>Place now</b>, which starts placing it.'],
+  ['Save to My parts', 'Stores the part in My parts: it is in the library at once, the library search finds it, with its symbol. The message has <b>Place now</b>. When My parts already has another part with this number, a line asks <b>Replace</b> or <b>Cancel</b> first. Editing a saved part, the button reads <b>Save changes to My parts</b>; a new part number renames the part (the old file goes).'],
+  ['Save file / Download', 'Desktop: a Save dialog. Browser: a download. With failing checks it reads <b>Download draft</b>.'],
   ['Copy JSON', 'Copies the file text to the clipboard.'],
-  ['Start over', 'Press twice. Clears every field and the saved progress.'],
+  ['Start a new part', 'Press twice. Clears every field and the saved progress.'],
 ])}
-<p>A part with failing checks can be saved as a draft. It does not validate until the checks pass.</p>
+<p>My parts takes only a part that passes every check, and the last check is the library's own load of the file: what is saved always loads back. Opening a saved part again shows every value as saved, and keys the wizard has no field for (notes, the table a value came from, aliases, a later version's sections) are written back unchanged.</p>
 <h3>The checks</h3>
 ${tbl(['Kind', 'Check'], [
-  ['Error', 'Part number missing. A required field empty. A value that is not a number. Min, typ and max not in order. A pin number used twice. A simulation pin with no package pin.'],
-  ['Warning', 'A value outside the usual range for that field. Package pins without a function. No package pins yet. For an LDO: the minimum input voltage minus the output voltage is below the dropout.'],
-  ['OK', 'Typ inside min and max for every field. Every value inside its range. Dropout below V_IN min minus V_OUT.'],
+  ['Error', 'Part number missing. Any device without a device type. A required field empty. A value that is not a number, in another unit or outside the part standard\'s range. Min, typ and max not in order. A bad datasheet page or test condition. A pin row without a number, or a number used twice. With a custom symbol: a device pin with no package pin, or a symbol error. A SPICE node without a package pin. The file would not load.'],
+  ['Warning', 'A pin without a function. A device pin with no package pin (built-in symbol). Several pins sharing one device pin. A function that is not a pin of the model. A package whose pin count differs from the table. A symbol out of step with the pin table. For an LDO: the minimum input voltage minus the output voltage is below the dropout.'],
+  ['OK', 'Every value is a number in its unit, in range and in order. Every device pin has a package pin. The SPICE nodes are mapped. The part loads back as it will be saved.'],
 ])}
-<p>Click a check to jump to its step. An LDO also shows a dropout preview: the output voltage against the input voltage.</p>
+<p>Each check starts with its step number; click it to jump there. An LDO also shows a dropout preview: the output voltage against the input voltage.</p>
 <h3>What placing a part file does</h3>
-<p>Placing a part from My parts turns its kind into a device type, for example <code>regulator.ldo</code> into a power block of kind LDO, and sets the live parameters from the datasheet values: the typical value, or the middle of min and max. A custom symbol replaces the built-in one. Extra package pins, such as several ground pins or an exposed pad, are tied to their device pin for simulation. A broken file shows its error on the library row.</p>
-${example('An LDO part from a datasheet', ['Press ' + k('Ctrl+Shift+N') + ' and choose <b>Regulator · LDO</b>.', 'Part number <code>AP2112K-3.3TRG1</code>, manufacturer Diodes Incorporated.', 'Output voltage min <code>3.234</code>, typ <code>3.3</code>, max <code>3.366</code>, page <code>4</code>. Dropout typ <code>250m</code> at 600 mA. Maximum output current <code>600m</code>.', 'Map pins 1 VIN to in, 2 GND to gnd, 3 EN to en, 5 VOUT to out.', 'Press <b>Save to My parts</b>.'], 'The part appears in My parts. Placed in a circuit, it regulates to 3.3 V and drops out 250 mV below its input at full load.')}
+<p>Placing a part from My parts turns its kind into a device type, for example <code>regulator.ldo</code> into a power block of kind LDO, and sets the live parameters from the datasheet values (the typical value, or the middle of min and max) with the same rules as the command line's <code>bspice parts</code>: every part type's values reach the model, a relay's coil voltage as much as a MOSFET's threshold. Parameters typed on step 6 win. A custom symbol replaces the built-in one. Extra package pins, such as several ground pins or an exposed pad, are tied to their device pin for simulation. A broken file shows its error on the library row.</p>
+${example('An LDO part from a datasheet', ['Press ' + k('Ctrl+Shift+N') + ' and choose <b>Regulator · LDO</b>.', 'Part number <code>AP2112K-3.3TRG1</code>, manufacturer Diodes Incorporated.', 'Output voltage min <code>3.234</code>, typ <code>3.3</code>, max <code>3.366</code>, page <code>4</code>. Dropout typ <code>250m</code> at I<sub>OUT</sub> <code>600m</code>. Maximum output current <code>600m</code>. Minimum output capacitor <code>1u</code>.', 'Pick <b>SOT-23-5</b>, name the pins 1 VIN, 2 GND, 3 EN, 4 NC, 5 VOUT and press <b>Auto-assign functions</b>.', 'On step 6 press <b>Run the test circuit</b>: the output reads 3.3 V under load.', 'Press <b>Save to My parts</b>.'], 'The part appears in My parts. Placed in a circuit, it regulates to 3.3 V and drops out 250 mV below its input at full load.')}
+${example('Edit a saved part', ['In My parts, press <b>Edit part</b> on the part.', 'Change a value, or the part number to rename it.', 'Press <b>Save changes to My parts</b>.'], 'The part is replaced (or renamed) and every placed copy you place from now on uses the new values.')}
 <p>Command line: <code>bspice parts new --template ldo -o my.bspart</code> writes a template with TODO markers, and <code>bspice parts validate my.bspart</code> lists what is still missing (${ref('cli')}).</p>
 `;
 
 // ------------------------------------------------------------------ symbol editor and My parts
 export const symbols = () => `
-<p>${m('Tools', 'Symbol editor…')} (${k('Ctrl+Alt+B')}) draws a schematic symbol: pins, lines, rectangles, circles, arcs, polylines and text. It also opens from <b>New symbol…</b> and <b>Edit symbol</b> in My parts and from <b>Edit symbol…</b> in the Part Wizard. While it is open every other shortcut is off except Esc.</p>
+<p>${m('Tools', 'Symbol editor…')} (${k('Ctrl+Alt+B')}) draws a schematic symbol: pins, lines, rectangles, circles, arcs, polylines and text. It also opens from <b>New symbol…</b> and <b>Edit symbol</b> in My parts and from <b>Draw symbol…</b> / <b>Edit symbol…</b> on step 4 of the Part Wizard, over the wizard, on the part's pin table. While it is open every other shortcut is off except Esc.</p>
 ${fig('symbol-editor', 'The symbol editor with the IC-box generator.')}
 <h3>What Save does</h3>
 ${tbl(['Opened from', 'Title', 'Main button', 'Result'], [
   ['Tools or New symbol…', 'New symbol', 'Save to My parts', 'A <code>.bssym</code> file in My parts'],
   ['Edit symbol on a symbol', 'Edit symbol <i>id</i>', 'Save to My parts', 'Replaces that symbol'],
   ['Edit symbol on a part', 'Symbol of <i>MPN</i>', 'Save part to My parts', 'The part file with its new symbol'],
-  ['The Part Wizard', 'Symbol for <i>MPN</i>', 'Use in part', 'The symbol goes into the part being made'],
+  ['The Part Wizard', 'Symbol for <i>MPN</i>', 'Use in part', 'The symbol goes into the part being made; the pin table of the wizard takes its pin numbers and names, so both stay one list'],
 ])}
 <p><b>Download .bssym</b> saves the symbol as a file. Saving is disabled while the audit lists errors.</p>
 <h3>The layout</h3>
@@ -203,15 +242,16 @@ ${fig('my-parts', 'My parts in the library.')}
 ${bullets([
   'My parts is the first family in the library. It lists what you saved from the Part Wizard and the symbol editor, what AI agents made, and files you added.',
   'Desktop: the files are in <code>%APPDATA%\\BetterSPICE\\parts</code> as <code>.bspart</code> and <code>.bssym</code>. Files you copy there appear at the next start. Browser: they are kept in the browser\'s storage.',
-  'Saving a part with the same part number replaces it.',
-  'Click a row to place it. <b>Edit symbol</b> opens the symbol editor on it. <b>Remove</b> deletes your own items after <b>Confirm</b>.',
+  'Saving a part with the number of another part in My parts asks before replacing it.',
+  'Click a row to place it. <b>Edit part</b> opens a part in the Part Wizard: your own parts are saved back in place (a new part number renames them), a library part opens as a copy. <b>Edit symbol</b> opens the symbol editor on it. <b>Remove</b> deletes your own items after <b>Confirm</b>.',
+  '<b>New part…</b> opens the Part Wizard on the new part you were making, or on a fresh one after an edit.',
   '<b>Part library</b> below lists the parts shipped with BetterSPICE. They are read only.',
   'A damaged file shows its error on its row and cannot be placed.',
 ])}
 `;
 
 // ------------------------------------------------------------------ the template reference (Part VI)
-const FAMILY = { analog: 'Analog ICs', audio: 'Audio', connectors: 'Connectors and mechanical', controller: 'Power management', converter: 'Data converters', digital: 'Logic and digital', logic: 'Logic and digital', diode: 'Diodes and thyristors', diodes: 'Diodes and thyristors', displays: 'Displays', driver: 'Power management', electromech: 'Electromechanical', interface: 'Interface', mcu: 'Microcontrollers and programmable', mixed: 'Mixed-signal', motors: 'Motors and actuators', opto: 'Optoelectronics', passive: 'Passives', passives: 'Passives', power: 'Power management', regulator: 'Power management', protection: 'Protection', rf: 'RF', sensors: 'Sensors', sources: 'Sources', timing: 'Timing', transistor: 'Transistors', transistors: 'Transistors' };
+const FAMILY = { generic: 'Any device', analog: 'Analog ICs', audio: 'Audio', connectors: 'Connectors and mechanical', controller: 'Power management', converter: 'Data converters', digital: 'Logic and digital', logic: 'Logic and digital', diode: 'Diodes and thyristors', diodes: 'Diodes and thyristors', displays: 'Displays', driver: 'Power management', electromech: 'Electromechanical', interface: 'Interface', mcu: 'Microcontrollers and programmable', mixed: 'Mixed-signal', motors: 'Motors and actuators', opto: 'Optoelectronics', passive: 'Passives', passives: 'Passives', power: 'Power management', regulator: 'Power management', protection: 'Protection', rf: 'RF', sensors: 'Sensors', sources: 'Sources', timing: 'Timing', transistor: 'Transistors', transistors: 'Transistors' };
 export const templates = () => {
   const groups = {};
   for (const t of TEMPLATES) { const f = t.kind.split('.')[0]; const fam = FAMILY[f] ?? f[0].toUpperCase() + f.slice(1); (groups[fam] ??= []).push(t); }
@@ -220,8 +260,9 @@ export const templates = () => {
 <p>Every Part Wizard template, with every field it asks for, where in the datasheet to find it, and the live-model parameter it sets. <b>Columns</b> says which of min, typ and max the field takes. Required fields are marked *. <b>Sets</b> names the simulation parameter the value feeds, where it feeds one directly. The others are kept in the part file and used by checks, reports and the datasheet limits.</p>
 <p>The template files are in <code>parts/templates</code>. A template's <b>kind</b> becomes the device type shown after the arrow when the part is placed.</p>
 ${Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([fam, ts]) => `<h3>${esc(fam)}</h3>` + ts.sort((a, b) => a.label.localeCompare(b.label)).map(t => `
-<h4>${esc(t.label.replace(/·/g, '·'))} <span class="dim small">(<code>${esc(t.kind)}</code> → device <code>${esc(t.device)}${t.reg_kind ? ' ' + esc(t.reg_kind) : ''}</code>)</span></h4>
+<h4>${esc(t.label.replace(/·/g, '·'))} <span class="dim small">(<code>${esc(t.kind)}</code> → device <code>${esc(t.device ?? 'of your choice')}${t.reg_kind ? ' ' + esc(t.reg_kind) : ''}</code>)</span></h4>
+${t.kind === 'generic.device' ? `<p class="small">A part of any of the ${(t.devices ?? []).length} device types the engine simulates. It has no datasheet fields: the Part Wizard asks for the device's own parameters (the inspector's fields), saved in <code>model.live.p</code>, and maps its pins like any other part.</p>` : ''}
 <p class="small">Simulation pins: ${(t.pins ?? []).map(p => `<code>${esc(p)}</code>`).join(', ') || 'none'}.${t.variants?.length ? ` Symbol variants: ${t.variants.map(v => esc(typeof v === 'string' ? v : v.name ?? v.id ?? '')).filter(Boolean).join(', ')}.` : ''}${t.curves?.length ? ` Curves: ${t.curves.map(c => esc(c.label)).join(', ')}.` : ''}</p>
-${tbl(['Field', 'Symbol', 'Unit', 'Columns', 'Sets', 'Where to find it in the datasheet'], (t.fields ?? []).map(f => [`<b>${esc(f.label)}</b>${f.required ? ' *' : ''}`, esc(f.symbol ?? ''), esc(f.unit ?? ''), cols(f.columns), f.param ? `<code>${esc(f.param)}</code>` : '', prose(f.datasheet_hint)]), 'tpl')}`).join('')).join('')}`;
+${!(t.fields ?? []).length ? '' : tbl(['Field', 'Symbol', 'Unit', 'Columns', 'Sets', 'Where to find it in the datasheet'], (t.fields ?? []).map(f => [`<b>${esc(f.label)}</b>${f.required ? ' *' : ''}`, esc(f.symbol ?? ''), esc(f.unit ?? ''), cols(f.columns), f.param ? `<code>${esc(f.param)}</code>` : '', prose(f.datasheet_hint)]), 'tpl')}`).join('')).join('')}`;
 };
 export const TEMPLATE_COUNT = TEMPLATES.length;

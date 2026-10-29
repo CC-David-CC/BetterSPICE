@@ -177,8 +177,8 @@ const t4 = () => `
 <div class="outcome"><div><span class="lbl">You need</span>The AP2112 datasheet (Diodes Incorporated). Any LDO datasheet works the same way.</div><div><span class="lbl">You will learn</span>Templates, min / typ / max values with page numbers, pin mapping, and My parts.</div></div>
 <h3>Choose the template</h3>
 ${steps([
-  'Press ' + k('Ctrl+Shift+N') + '.' + see('<b>New part</b> opens on step 1, <b>Part type</b>, with templates grouped by family.'),
-  'Type <code>ldo</code> and click the tile <b>LDO regulator IC</b>.' + see('The header reads <b>Template Power · LDO regulator IC</b>, the step bar unlocks, and the right side starts showing the file being written.'),
+  'Press ' + k('Ctrl+Shift+N') + '.' + see('<b>New part</b> opens on step 1, <b>Part type</b>, with the part types grouped by family.'),
+  'Type <code>ldo</code> and click the tile <b>LDO regulator IC</b>.' + see('The header reads <b>Type Power · LDO regulator IC</b>, the step bar unlocks, and the right side starts showing the file being written.'),
 ])}
 ${fig('t4-template', 'Step 1, Part type, after typing ldo: the LDO templates.', '', { width: 150, crop: false })}
 <h3>Fill in what the datasheet says</h3>
@@ -186,8 +186,8 @@ ${steps([
   'Click <b>Next</b>. In <b>Part number (MPN)</b>, type <code>AP2112K-3.3TRG1</code>. In <b>Manufacturer</b>, type <code>Diodes Incorporated</code>.',
   'Click <b>Next</b>. In the <b>Output voltage</b> row, type <code>3.234</code>, <code>3.3</code> and <code>3.366</code> under Min, Typ and Max, and <code>4</code> as the page.' + see('The <b>Checks</b> card turns the output voltage check green.'),
   'In <b>Dropout voltage</b>, type <code>250m</code> under Typ and <code>400m</code> under Max, page <code>4</code>.',
-  'Click <b>Next</b>. Map the package pins: 1 VIN to <b>in</b>, 2 GND to <b>gnd</b>, 3 EN to <b>en</b>, 5 VOUT to <b>out</b>.' + see('The heading of the pin table stops listing missing simulation pins. The simulation uses IN, GND and OUT; EN is kept for the drawing and the datasheet.'),
-  'Click <b>Skip optional</b> until you reach step 7, <b>Save</b>. Click <b>Save to My parts</b>.' + see('A message: <i>Saved AP2112K-3.3TRG1 to My parts</i>, with a <b>Place now</b> button.'),
+  'Click <b>Next</b>. In <b>Common package</b>, pick <b>SOT-23-5</b>: the pin table gets five rows. Name them 1 VIN, 2 GND, 3 EN, 4 NC, 5 VOUT and click <b>Auto-assign functions</b>. Set EN to <b>other</b>.' + see('The device pin chips read <i>in → 1</i>, <i>gnd → 2</i>, <i>out → 5</i>. The simulation uses IN, GND and OUT; EN is kept in the file for the drawing and the datasheet. (The variant <b>en5</b> on step 2 has an EN pin in the model too.)'),
+  'Click <b>Skip optional</b> until step 6 and press <b>Run the test circuit</b>, then go on to step 7, <b>Save</b>. Click <b>Save to My parts</b>.' + see('A message: <i>Saved AP2112K-3.3TRG1 to My parts</i>, with a <b>Place now</b> button.'),
 ])}
 ${fig('wizard-2', 'Step 3, Electrical: Min, Typ and Max, the unit, and the page of the datasheet each value came from.', '', { crop: [62, 50, 1100, 560] })}
 ${fig('t4-saved', 'Saved to My parts: the message offers Place now.', '', { width: 120, crop: false })}
