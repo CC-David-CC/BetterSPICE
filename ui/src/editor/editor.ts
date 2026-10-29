@@ -226,7 +226,7 @@ export class Editor {
       const p = e.path.map(r => r.id).join('/');
       if (e.kind !== 'load' && p === shown) return;
       shown = p;
-      this.wireStart = null; this.wireVia = null; this.drag = null; this.preview = null; this.pendingPreview = null;
+      this.wireStart = null; this.wireVia = null; this.drag = null; this.tagDrag = null; this.preview = null; this.pendingPreview = null;
       this.markDirty();
     }));
     this.disposers.push(effect(() => { if (C.crossProbe.value) this.canvas.title = pickOnSchematic.value ? 'Click a net or part to pick it' : 'Alt+click a net or part to add its trace'; else this.canvas.removeAttribute('title'); }));
@@ -917,7 +917,7 @@ export class Editor {
       if (!anchor) return;
       const ax = anchor[0] * G, ay = anchor[1] * G;
       // a tag the user placed (dragged): there, joined to its probe by a thin line when it is not beside it
-      const own = this.tagDrag && this.tagDrag.label === p.label ? [this.tagDrag.x - ax, this.tagDrag.y - ay]
+      const own = this.tagDrag && this.drag?.kind === 'tag' && this.tagDrag.label === p.label ? [this.tagDrag.x - ax, this.tagDrag.y - ay]
         : Array.isArray(p.tag) && p.tag.length === 2 && p.tag.every(v => typeof v === 'number' && isFinite(v)) ? [(p.tag as number[])[0] * G, (p.tag as number[])[1] * G] : null;
       const lw = Math.ceil(ctx.measureText(p.label).width) + 10, tw = lw + vw, th = 14;
       let best: Rect | null = own ? [ax + own[0], ay + own[1], ax + own[0] + tw, ay + own[1] + th] : null;
@@ -1344,7 +1344,7 @@ export class Editor {
     on(window, 'blur', () => {
       this.spaceDown = false;
       if (this.pressed) { const id = this.pressed; this.pressed = null; S.pressParam(id, 'state', 0); }
-      if (this.drag) { this.drag = null; this.preview = null; this.markDirty(); }
+      if (this.drag) { this.drag = null; this.tagDrag = null; this.preview = null; this.markDirty(); }
     });
     // keys on the document, not the window: a document listener always runs before the window's bubble listeners, so
     // the editor's keys (R turns the part being placed, ...) come before the shell's commands however often the canvas
@@ -1786,7 +1786,7 @@ export class Editor {
     }
     if (e.altKey) return;
     if (k === 'Escape') {
-      if (this.drag) { this.drag = null; this.preview = null; }
+      if (this.drag) { this.drag = null; this.tagDrag = null; this.preview = null; }
       else if (this.wireStart) this.wireStart = null;
       else if (t.kind !== 'select') C.setTool('select');
       else { C.select([]); C.highlight([]); }
