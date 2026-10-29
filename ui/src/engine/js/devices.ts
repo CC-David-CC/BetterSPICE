@@ -361,17 +361,58 @@ class Vccs extends Dev {
 }
 class Vref extends Dev {
   spec: ParamSpec = { v: { def: 2.5 }, rout: { def: 0.1, gt: 0 } };
-  stampA(c: Ctx) { stG(c, this.n[0], this.n[1], 1 / this.p.rout); }
-  stampZ(c: Ctx) { stI(c, this.n[1], this.n[0], this.p.v / this.p.rout); }
-  accept(c: Ctx) { const i = (nv(c, this.n[0]) - nv(c, this.n[1]) - this.p.v) / this.p.rout; this.pinI[0] = i; this.pinI[1] = -i; }
+  // shunt variant (TL431 style: cathode, anode, ref): it sinks cathode -> anode until ref - anode = v (Rust ics.rs
+  // Vref::shunt_currents). It used to be a 2.5 V source from cathode to anode, ignoring the ref divider.
+  shunt = false;
+  vka = 0; vra = 0;
+  setup() { this.shunt = this.part.variant === 'shunt' && this.n.length >= 3; this.nl = this.iter = this.shunt; }
+  /** cathode -> anode current and its derivatives against vka and vra */
+  ika(vka: number, vra: number): [number, number, number] {
+    const gm = 50, x = gm * (vra - this.p.v), w = 1e-5;
+    const ps = x <= 0 ? 0 : x < w ? (x * x) / (2 * w) : x - 0.5 * w, dps = x <= 0 ? 0 : x < w ? x / w : 1;
+    const s = 1 / (1 + Math.exp(-(vka - 1) / 0.1)), ds = (s * (1 - s)) / 0.1;
+    const e = Math.exp(Math.min(-vka / 0.0259, 80)), rev = 1e-12 * (e - 1), drev = (-1e-12 * e) / 0.0259;
+    return [ps * s + 1e-9 * vka - rev, ps * ds + 1e-9 - drev, dps * gm * s];
+  }
+  stampA(c: Ctx) { if (!this.shunt) stG(c, this.n[0], this.n[1], 1 / this.p.rout); }
+  stampZ(c: Ctx) { if (!this.shunt) stI(c, this.n[1], this.n[0], this.p.v / this.p.rout); }
+  stampNL(c: Ctx) {
+    if (!this.shunt) return;
+    const [k, a, r] = this.n, [i, gk, gr] = this.ika(this.vka, this.vra);
+    stG(c, k, a, gk);
+    stGm(c, k, a, r, a, gr);
+    stI(c, k, a, i - gk * this.vka - gr * this.vra);
+  }
+  update(c: Ctx) {
+    if (!this.shunt) return 0;
+    const [k, a, r] = this.n;
+    const vka = nv(c, k) - nv(c, a), vra = nv(c, r) - nv(c, a);
+    // the reverse diode: limit the step like a junction
+    const lim = vka < 0 ? pnjlim(-vka, -this.vka, 0.0259, 0.6) : vka;
+    const nk = vka < 0 ? -lim : lim, d = Math.max(Math.abs(nk - this.vka), Math.abs(vra - this.vra));
+    this.vka = nk; this.vra = vra;
+    return d > 1e-6 + 1e-4 * Math.max(Math.abs(nk), Math.abs(vra)) ? d : 0;
+  }
+  accept(c: Ctx) {
+    if (this.shunt) {
+      const [k, a, r] = this.n, [i] = this.ika(nv(c, k) - nv(c, a), nv(c, r) - nv(c, a));
+      this.pinI[0] = i; this.pinI[1] = -i; this.pinI[2] = 0;
+      return;
+    }
+    const i = (nv(c, this.n[0]) - nv(c, this.n[1]) - this.p.v) / this.p.rout; this.pinI[0] = i; this.pinI[1] = -i;
+  }
+  save() { return [this.vka, this.vra]; }
+  restore(s: any) { if (Array.isArray(s)) [this.vka, this.vra] = s; }
 }
 
 /* ------------------------------------------------------------ junctions */
 class Junction {
   is = 1e-14; nvt = VT; vcrit = 0.6; bv = Infinity;
+  /** reverse current at v = -bv (SPICE IBV: the zener voltage is where the breakdown current reaches ibv) */
+  ibv = 1e-3;
   vd = 0;
-  set(is: number, n: number, bv: number) {
-    this.is = is; this.nvt = n * VT; this.bv = bv;
+  set(is: number, n: number, bv: number, ibv = 1e-3) {
+    this.is = is; this.nvt = n * VT; this.bv = bv; this.ibv = Math.max(is, ibv > 0 ? ibv : 1e-3);
     this.vcrit = this.nvt * Math.log(this.nvt / (Math.SQRT2 * is));
   }
   limit(vnew: number): number {
@@ -388,7 +429,7 @@ class Junction {
     let i = this.is * (e - 1), g = this.is * e / this.nvt;
     if (isFinite(this.bv)) {
       const eb = Math.exp(Math.min(-(v + this.bv) / this.nvt, 80));
-      i -= this.is * eb; g += this.is * eb / this.nvt;
+      i -= this.ibv * eb; g += this.ibv * eb / this.nvt;
     }
     return [i, g + 1e-12];
   }
@@ -399,7 +440,7 @@ class Diode extends Dev {
   j = new Junction();
   vlast = 0;
   setup() {
-    this.j.set(this.p.is, this.p.n, this.p.bv);
+    this.j.set(this.p.is, this.p.n, this.p.bv, this.p.ibv);
     this.nInternal = this.p.rs > 0 ? 1 : 0;
   }
   ja() { return this.nInternal ? this.internal[0] : this.n[0]; }
@@ -426,8 +467,27 @@ class Diode extends Dev {
   restore(s: any) { if (typeof s === 'number') this.j.vd = s; }
   nlDesc(c: Ctx) { return `anode ${nv(c, this.n[0]).toFixed(3)} V, cathode ${nv(c, this.n[1]).toFixed(3)} V`; }
 }
+/** LED IS, N, RS by colour when not set (about 1.9 / 2.0 / 2.2 / 3.2 V at 20 mA; Rust DiodeModel::from_part). */
+function ledDefaults(color: unknown): [number, number, number] {
+  switch (String(color ?? 'red').toLowerCase()) {
+    case 'orange': case 'yellow': case 'amber': return [1e-19, 1.9, 2];
+    case 'green': return [1e-20, 2.0, 2];
+    case 'blue': case 'white': case 'uv': case 'violet': case 'pink': return [1e-22, 2.6, 2];
+    case 'ir': case 'infrared': return [1e-16, 1.6, 1];
+    default: return [1e-18, 1.9, 2];
+  }
+}
 class Led extends Diode {
   spec: ParamSpec = { is: { def: 1e-18, gt: 0 }, n: { def: 1.9, gt: 0 }, rs: { def: 2, min: 0 }, color: { def: 'red', str: true }, bv: { def: Infinity, gt: 0 } };
+  setup() {
+    // a white or blue LED is not a red one: the colour picks the defaults of the parameters left unset
+    const [is, n, rs] = ledDefaults(this.p.color), src = this.part.p || {};
+    const unset = (k: string) => src[k] === undefined || src[k] === null || src[k] === '';
+    if (unset('is')) this.p.is = is;
+    if (unset('n')) this.p.n = n;
+    if (unset('rs')) this.p.rs = rs;
+    super.setup();
+  }
 }
 
 class Bjt extends Dev {
@@ -576,7 +636,8 @@ class OpAmp extends Dev {
   supplies = false;
   setup() { this.supplies = this.n.length >= 5; }
   rails(c: Ctx): [number, number] {
-    if (!this.supplies) return [-15, 15];
+    // 3-pin: internal ±15 V supplies, with the same rail headroom as wired ones (Rust ics.rs)
+    if (!this.supplies) return [-15 + this.p.rail, 15 - this.p.rail];
     return [nv(c, this.n[4]) + this.p.rail, nv(c, this.n[3]) - this.p.rail];
   }
   coef(c: Ctx) {
