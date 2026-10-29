@@ -46,10 +46,11 @@ export function StatusBar() {
     <footer class={'status' + (toolHint.value ? ' tooling' : '')}>
       <span title="Live engine: real MNA, Newton, companion models">Engine <b>Live MNA · {emptySheet.value ? 'idle' : engineName.value === 'wasm' ? 'WASM' : 'JS'}{emptySheet.value ? '' : halted.value ? ' · halted' : running.value ? ' · running' : ' · paused'}</b></span>
       <span title={accurate.value.tip} class={accurate.value.ok ? undefined : 'warn'}>Accurate <b>{accurate.value.text}</b></span>
-      <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
+      <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value && !emptySheet.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>
-      {/* paused, the canvas only redraws on demand: a frame count then reads as "2 fps", which looks broken */}
-      <span class="opt">Render <b>{fps.value && running.value ? `${fps.value} fps` : '–'}</b></span>
+      {/* paused, the canvas only redraws on demand: a frame count then reads as "2 fps", which looks broken; an empty
+          sheet said "Engine … idle" beside "Render 66 fps" and the last circuit's step cost */}
+      <span class="opt">Render <b>{fps.value && running.value && !emptySheet.value ? `${fps.value} fps` : '–'}</b></span>
       <button class="diag" title="Show diagnostics (Alt+6)" onClick={() => runCommand('view.diagnostics')}>
         Diagnostics
         {errs.value > 0 && <span class="count" aria-label={`${errs.value} errors`}>{errs.value}</span>}
