@@ -16,13 +16,13 @@ ${tbl(['You want', 'Do this'], [
 ])}
 <p>The program runs in the live simulation and in Simulate, on the same pins, in simulated time. Several MCUs in one circuit each run their own program. It runs from the top when the supply comes up, and stops when VDD falls below the brown-out level.</p>
 <h3>Your first program: Blink</h3>
-<p>We will blink an LED once a second. It takes five minutes. At the end the LED pin of the chip toggles every 500 ms and the LED lights in step.</p>
+<p>This program blinks an LED once a second and takes about five minutes to build. The LED pin of the chip toggles every 500 ms, and the LED lights in step.</p>
 ${steps([
   'Press ' + k('Ctrl+N') + ' for a new circuit. Press ' + k('V') + ', click once, then press ' + k('G') + ' and click under it. Set the source to <code>3.3</code> V and wire its two pins.' + see('A 3.3 V source with a ground. This is the supply.'),
   'Click the library search box, type <code>microcontroller</code>, and click the tile <b>MCU · Generic</b>. Click the sheet to place it, then press ' + k('Esc') + '.' + see('A box named U1 with only <b>VDD</b> and <b>GND</b>. Wire VDD to the + of the source and GND to ground.'),
   'Select U1. In the inspector click the <b>Code</b> tab. Open the <b>Template…</b> list and pick <b>Blink</b>.' + see('The code box holds <code>pin LED out</code> and a <code>loop</code>. The chip now has a third pin, <b>LED</b>, on its right side.'),
   'Place a resistor (' + k('R') + ', <code>330</code> Ω) and an LED (type <code>LED</code> in the library search and click the red LED), and wire <b>LED pin → R1 → LED anode → LED cathode → ground</b>. Press ' + k('P') + ' and click the wire at the LED pin.' + see('A probe tag <b>V LED pin</b> on the wire.'),
-  'Press ' + k('Space') + ' if the simulation is paused.' + see('The pin goes between 0 V and 3.3 V every 500 ms on the scope, the LED lights and goes dark, and the current through it is about 4 mA.'),
+  'Press ' + k('Space') + ' if the simulation is paused.' + see('The pin goes between 0 V and 3.3 V every 500 ms on the scope, the LED lights and goes dark, and the current through it’s about 4 mA.'),
 ])}
 ${fig('mcu-blink-run', 'The finished Blink circuit running: the LED pin on the scope, and the current through the LED below it. The example <b>MCU blink</b> in Digital control is the same circuit.')}
 ${ifsee('no LED pin on the chip,', 'the code does not declare one. Check that the first line is <code>pin LED out</code> and that the Code tab shows <i>No script errors</i>.')}
@@ -63,8 +63,8 @@ ${tbl(['Block', 'Runs', 'Example'], [
 ])}
 ${bullets([
   '<code>every</code> and <code>when</code> blocks run before <code>loop</code> at the same instant, like interrupts.',
-  'An <code>every</code> or <code>when</code> block that is still running when it is due again is skipped.',
-  '<code>wait TIME</code> pauses only its own block. The time counts from when the block woke up, so a loop of <code>wait 10ms</code> does not drift.',
+  'An <code>every</code> or <code>when</code> block that is still running when it’s due again is skipped.',
+  '<code>wait TIME</code> pauses only its own block. The time counts from when the block woke up, so a loop of <code>wait 10ms</code> doesn’t drift.',
   'A <code>send</code> or <code>read</code> holds its own block until the transfer is done. While one block uses a bus, another block\’s transfer on that bus queues.',
 ])}
 <h3>Statements</h3>
@@ -96,7 +96,7 @@ ${tbl(['Item', 'Forms', 'Notes'], [
   ['Comments', '<code>#</code> or <code>//</code>', 'To the end of the line.'],
 ])}
 <h3>Errors in the code</h3>
-<p>A mistake in the program is an <code>E_SCRIPT</code> error. The message names the line and column and says what to write. It shows under the code and in the Diagnostics tab, and the line is marked red. The program does not run until it is fixed.</p>
+<p>A mistake in the program is an <code>E_SCRIPT</code> error. The message names the line and column and says what to write. It shows under the code and in the Diagnostics tab, and the line is marked red. The program doesn’t run until it’s fixed.</p>
 ${fig('mcu-code-error', '<code>wait 500</code> has no unit: line 6 is marked and the message says what to write.', 'narrow', { crop: false, width: 80 })}
 ${tbl(['Message', 'Fix'], [
   ['<i>"FAN is a pwm pin; write FAN = 0.5 for 50 % duty"</i>', 'Write a duty from 0 to 1 (or <code>50%</code>), not <code>on</code>.'],
@@ -112,9 +112,9 @@ pin BTN in pullup
 pin SDA_X out opendrain
 pin CS out high`)}
 ${tbl(['Part', 'What happens electrically'], [
-  ['Output', 'Driven from the chip\’s own VDD and GND pins through <b>rout</b> (25 Ω), with 10 ns edges. An output is not a power source: with the supply unwired it cannot drive anything.'],
+  ['Output', 'Driven from the chip\’s own VDD and GND pins through <b>rout</b> (25 Ω), with 10 ns edges. An output isn’t a power source: with the supply unwired it cannot drive anything.'],
   ['Open-drain output', 'Pulls low only. It needs a pull-up to go high.'],
-  ['Drive limit', 'More than <b>imax</b> (25 mA) for 10 µs warns <code>W_MCU_PIN</code>. If the pin sits at the opposite level the message says it is shorted or fights another output.'],
+  ['Drive limit', 'More than <b>imax</b> (25 mA) for 10 µs warns <code>W_MCU_PIN</code>. If the pin sits at the opposite level the message says it’s shorted or fights another output.'],
   ['Input', 'Low below 0.3 VDD, high above 0.7 VDD, with hysteresis, measured against the actual supply.'],
   ['<code>pullup</code>, <code>pulldown</code>', 'An internal 40 kΩ resistor to VDD or GND. A push button to ground needs nothing else.'],
   ['A floating input', 'A pin with no pull and nothing connected rests at half the supply, reads random bits, and warns <code>W_MCU_PIN</code> after 1 ms.'],
@@ -132,7 +132,7 @@ end
 
 OUT = 1.2V`)}
 ${bullets([
-  '<b>ADC:</b> the pin voltage is measured at the instant it is read and quantised against the actual supply, with <code>bits</code> bits (default 12). <code>POT</code> reads volts, <code>POT.counts</code> the code. If VDD sags, the reading changes, as on a real chip.',
+  '<b>ADC:</b> the pin voltage is measured at the instant it’s read and quantised against the actual supply, with <code>bits</code> bits (default 12). <code>POT</code> reads volts, <code>POT.counts</code> the code. If VDD sags, the reading changes, as on a real chip.',
   '<b>DAC:</b> <code>OUT = 1.2V</code> sets the code <code>round(v / vdd · (2<sup>bits</sup> − 1))</code>. The pin drives that fraction of the actual supply through <b>rdac</b> (100 Ω). Set the full scale with <b>vdd</b> in the quick fields.',
 ])}
 <h3>PWM</h3>
@@ -232,10 +232,10 @@ ${example('Two nodes on a CAN bus', ['Open <b>Digital control</b> and <b>Two MCU
 <h3>Memory, flash and RTC chips</h3>
 <p>Five variants of the <code>chip</code> part answer the I²C and SPI masters, so a program can read and write them (${ref('dev-iface#Chips and displays')}).</p>
 ${tbl(['Chip variant', 'Bus and address', 'What it does'], [
-  ['<code>eeprom</code> (24C02)', 'I²C, <code>0x50</code> plus A2 A1 A0', '256 bytes, 8-byte page write, a 5 ms write cycle during which it does not answer its address (poll with <code>.ack</code>), sequential read, WP high ignores writes.'],
+  ['<code>eeprom</code> (24C02)', 'I²C, <code>0x50</code> plus A2 A1 A0', '256 bytes, 8-byte page write, a 5 ms write cycle during which it doesn’t answer its address (poll with <code>.ack</code>), sequential read, WP high ignores writes.'],
   ['<code>spi_flash</code> (W25Q)', 'SPI mode 0, nCS', 'JEDEC id <code>0x9F</code> (EF 40 15), read <code>0x03</code>, write enable <code>0x06</code>, status <code>0x05</code>, page program <code>0x02</code> (only 1 to 0), sector erase <code>0x20</code> (45 ms).'],
   ['<code>rtc</code> (DS1307)', 'I²C, <code>0x68</code>', 'BCD seconds, minutes, hours, day, date, month and year registers that count simulated time. The clock starts when the seconds register is written.'],
-  ['<code>i2c_dev</code> (any I²C sensor)', 'I²C, <b>addr</b> (0x48), +1 with ADDR high', 'Your register map (<b>regs</b>, <b>ro</b>) and a live reading you drag. <code>send D 0x48 REG BYTES</code> writes from REG. <code>send D 0x48 REG</code> then <code>read D 0x48 N into x</code> reads N registers from REG. Other addresses are not acknowledged.'],
+  ['<code>i2c_dev</code> (any I²C sensor)', 'I²C, <b>addr</b> (0x48), +1 with ADDR high', 'Your register map (<b>regs</b>, <b>ro</b>) and a live reading you drag. <code>send D 0x48 REG BYTES</code> writes from REG. <code>send D 0x48 REG</code> then <code>read D 0x48 N into x</code> reads N registers from REG. Other addresses aren’t acknowledged.'],
   ['<code>spi_dev</code> (any SPI peripheral)', 'SPI mode 0 (cpol, cpha), CS', 'The same register map. <code>send D REG BYTES</code> writes from REG, and <code>send D 0x80+REG 0 0</code> reads, the data in <code>D.byte(1)</code> on.'],
 ])}
 ${code(`bus RTC i2c SDA SCL 100kHz
@@ -247,7 +247,7 @@ loop
   print "seconds" s
   wait 1s
 end`)}
-<p>The fourth variant, <code>usb_uart</code>, is a USB-to-UART bridge whose USB side is the Console. It is the way to talk to the PC from a program (${ref('dev-iface#Chips and displays')}).</p>
+<p>The fourth variant, <code>usb_uart</code>, is a USB-to-UART bridge whose USB side is the Console. It’s the way to talk to the PC from a program (${ref('dev-iface#Chips and displays')}).</p>
 <h3>Reset, brown-out and supply current</h3>
 ${bullets([
   'While the circuit finds its DC operating point, and whenever VDD is below <b>vbor</b> (1.8 V), the pins are released and the program is stopped. It starts again from the top when the supply returns.',
@@ -292,7 +292,7 @@ ${tbl(['Example', 'Shows'], [
 <h3>Parameters</h3>
 <p>The part\’s own settings, set in the inspector\’s <b>Parameters</b> (the first three also on the Code tab), or in <b>All parameters</b>.</p>
 ${params([
-  ['DAC full scale (supply)', 'vdd', 'V', '3.3', '> 0', P, 'The supply that the logic levels, the ADC and the DAC are measured against. It is the DAC full scale.'],
+  ['DAC full scale (supply)', 'vdd', 'V', '3.3', '> 0', P, 'The supply that the logic levels, the ADC and the DAC are measured against. It’s the DAC full scale.'],
   ['Loop tick', 'tick', 's', '1 ms', '> 0', P, 'How long a loop pass that waits for nothing lasts.'],
   ['Pin resistance', 'rout', 'Ω', '25', '> 0', P, 'Output resistance of a push-pull pin.'],
   ['Edge time', 'tr', 's', '10 ns', '≥ 0', 'Default, file', 'Output rise and fall time.'],
@@ -304,7 +304,7 @@ ${params([
   ['Program', 'code', 'text', 'empty', '', 'Code tab', 'The program, in the MCU language.'],
 ])}
 <h3>What is not emulated</h3>
-<p>These exist on real microcontrollers and are not in the model, so do not look for them:</p>
+<p>Real microcontrollers have these. The model does not:</p>
 ${tbl(['Not emulated', 'Instead'], [
   ['Watchdog, sleep modes, DMA', 'Use <code>every</code> and <code>wait</code>.'],
   ['The RTC calendar inside the MCU', 'Use an RTC chip on I²C.'],
@@ -315,5 +315,5 @@ ${tbl(['Not emulated', 'Instead'], [
   ['CAN arbitration between senders that start together, remote and extended frames', 'Standard data frames only.'],
   ['UART parity and 2 stop bits, SPI modes 1 to 3, I²C clock stretching', 'Fixed at 8N1 and mode 0.'],
 ])}
-${note('Keep it simple.', 'The code is simpler than real firmware on purpose. The pins are not: the same circuit mistakes that bite on a bench, a missing pull-up, a floating input or an overloaded pin, show up here with a warning that says what to add.')}
+${note('Simple code, real pins.', 'The code is simpler than real firmware on purpose. The pins are not simplified. A missing pull-up, a floating input or an overloaded pin causes the same trouble here as on a bench, and a warning says what to add.')}
 `;
