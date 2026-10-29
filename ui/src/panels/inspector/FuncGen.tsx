@@ -7,7 +7,10 @@ import { EngInput } from '@/shell/EngInput';
 import { FUNC_WAVES, FUNC_LEVELS, funcShape, funcWaveOf, type FuncWave } from '@/engine/funcgen';
 import { sourceWave, wavePoints, batteryVoc, batCells, batR } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor';
-import { ParamSlider } from './ParamSlider';
+import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
+import { ParamInput, ScrubLabel, SliderToggle, sliderShown } from './ParamInput';
+import { hinted } from './paramHints';
+import type { ParamDef } from './params';
 import { PwlEditor } from './PwlEditor';
 
 const W = 300, H = 120, PL = 46, PR = 8, PT = 10, PB = 20;
@@ -47,15 +50,21 @@ export function WavePreview({ part }: { part: Part }) {
   );
 }
 
-function Num({ part, k, label, unit, def, scale = 1 }: { part: Part; k: string; label: string; unit: string; def: number; scale?: number }) {
+function Num({ part, k, label, unit, def, scale = 1, main = false }: { part: Part; k: string; label: string; unit: string; def: number; scale?: number; main?: boolean }) {
   const raw = part.p?.[k] ?? CATALOG[part.type]?.params?.[k] ?? def;
   const v = (typeof raw === 'number' ? raw : parseEng(String(raw))) * scale;
+  // standard values and refused values are in SI units: only for an unscaled field (duty in % steps by 1 %)
+  const d: ParamDef = scale === 1 ? hinted(part.type, { key: k, label, unit, def }) : { key: k, label, unit, def: def * scale, step: 1 };
+  const slider = isFinite(v) && sliderShown(part, k, main);
   return (
-    <div class="insp-field">
-      <label class="insp-lab" for={`fg-${k}`}>{label}</label>
-      <EngInput id={`fg-${k}`} class="input insp-in" label={label} unit={unit} value={isFinite(v) ? String(Number(v.toPrecision(6))) : String(def * scale)}
-        onChange={s => { const x = parseEng(s); if (isFinite(x)) setParam(part.id, k, x / scale); }} />
-      {isFinite(v) && <ParamSlider part={part} k={k} label={label} v={v / scale} unit={unit} scale={scale} def={def} />}
+    <div class={'insp-field' + (main ? ' main' : '')}>
+      <div class="insp-lc">
+        <ScrubLabel htmlFor={`fg-${k}`} text={label} def={d} v={v} onStart={() => liveStart(`${part.id}.${k}`)} onLive={x => livePush(part.id, k, x / scale)} onEnd={liveEnd} />
+        {isFinite(v) && !main && <SliderToggle part={part} k={k} label={label} on={slider} />}
+      </div>
+      <ParamInput id={`fg-${k}`} label={label} def={d} value={isFinite(v) ? String(Number(v.toPrecision(6))) : String(def * scale)}
+        onChange={x => { if (isFinite(x)) setParam(part.id, k, x / scale); }} />
+      {slider && <ParamSlider part={part} k={k} label={label} v={v / scale} unit={unit} scale={scale} def={def} />}
     </div>
   );
 }
@@ -81,7 +90,7 @@ export function FuncGenFields({ part }: { part: Part }) {
       </div>
       <WavePreview part={part} />
       <div class="fg-sum">{eng(lo, unit)} … {eng(hi, unit)}{wave === 'square' || wave === 'triangle' ? ` · duty ${Math.round(Number(p.duty ?? 0.5) * 1000) / 10} %` : ''}</div>
-      <Num part={part} k="freq" label="Frequency" unit="Hz" def={1e3} />
+      <Num part={part} k="freq" label="Frequency" unit="Hz" def={1e3} main />
       <Num part={part} k={ppKey} label="Amplitude (peak to peak)" unit={unit} def={current ? 2e-3 : 5} />
       {/* the DC offset is always there (it was hidden until Levels was set to Custom): typing one switches Levels to
           Custom in the same undo step; From 0 and Centred stay as one-click presets that set it */}
@@ -114,8 +123,8 @@ type Def = [key: string, label: string, unit: string, def: number, scale?: numbe
 const SOURCE_DEFS: Record<string, Def[]> = {
   vdc: [['v', 'Voltage', 'V', 5]],
   idc: [['i', 'Current', 'A', 1e-3]],
-  vsin: [['amp', 'Amplitude (peak)', 'V', 5], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'V', 0], ['phase', 'Phase', '°', 0]],
-  isin: [['amp', 'Amplitude (peak)', 'A', 1e-3], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'A', 0], ['phase', 'Phase', '°', 0]],
+  vsin: [['amp', 'Amplitude (peak)', 'V', 5], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'V', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0]],
+  isin: [['amp', 'Amplitude (peak)', 'A', 1e-3], ['freq', 'Frequency', 'Hz', 50], ['offset', 'DC offset', 'A', 0], ['phase', 'Phase', '°', 0], ['delay', 'Start delay', 's', 0]],
   vsquare: [['vlo', 'Low level', 'V', 0], ['vhi', 'High level', 'V', 5], ['freq', 'Frequency', 'Hz', 1e3], ['duty', 'Duty cycle', '%', 0.5, 100]],
   vpulse: [['v1', 'Low (initial)', 'V', 0], ['v2', 'High (pulsed)', 'V', 5], ['period', 'Period', 's', 1e-5], ['width', 'Pulse width', 's', 5e-6],
     ['rise', 'Rise time', 's', 1e-9], ['fall', 'Fall time', 's', 1e-9], ['delay', 'Start delay', 's', 0]],
@@ -142,9 +151,9 @@ function BatteryFields({ part }: { part: Part }) {
       <div class="fg-sum">{voc.curve
         ? `Open circuit ${eng(voc.v, 'V')}: ${chemName} curve at ${Math.round(Math.min(1, Math.max(0, Number(p.soc ?? 0.8))) * 100)} % charge; it falls as the battery discharges (Live values: soc)`
         : `Fixed ${eng(voc.v, 'V')}${chem ? ': the charge does not change it' : ''}`}</div>
-      {(!chem || !voc.curve) && <Num part={part} k="v" label={chem ? 'Fixed voltage' : 'Voltage'} unit="V" def={3.7} />}
+      {(!chem || !voc.curve) && <Num part={part} k="v" label={chem ? 'Fixed voltage' : 'Voltage'} unit="V" def={3.7} main />}
       {chem && !voc.curve && <button class="linkbtn" onClick={() => setParam(part.id, 'v', undefined)}>Use the {chemName} curve instead</button>}
-      {chem && voc.curve && <Num part={part} k="soc" label="Charge at start" unit="%" def={0.8} scale={100} />}
+      {chem && voc.curve && <Num part={part} k="soc" label="Charge at start" unit="%" def={0.8} scale={100} main />}
       {chem && <Num part={part} k="cells" label="Cells in series" unit="" def={batCells(chem)} />}
       {chem && <Num part={part} k="capacity_ah" label="Capacity" unit="Ah" def={2} />}
       <Num part={part} k="r" label="Internal resistance" unit="Ω" def={batR(chem)} />
@@ -160,7 +169,7 @@ export function SourceFields({ part }: { part: Part }) {
   return (
     <div class="fg">
       <WavePreview part={part} />
-      {part.type === 'vpwl' ? <PwlEditor part={part} /> : defs?.map(([k, label, unit, def, scale]) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} />)}
+      {part.type === 'vpwl' ? <PwlEditor part={part} /> : defs?.map(([k, label, unit, def, scale], i) => <Num key={k} part={part} k={k} label={label} unit={unit} def={def} scale={scale} main={i === 0} />)}
     </div>
   );
 }

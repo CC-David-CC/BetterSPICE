@@ -1,0 +1,80 @@
+// Presentation hints for parameter fields: standard values (E-series, supply voltages), linear steps and refused values
+// for the common part types. A ParamDef's own group / step / presets / limit win over these (params.ts may set them).
+import { eng } from '@/shell/format';
+import type { ParamDef, ParamLimit } from './params';
+
+const E6 = [1.0, 1.5, 2.2, 3.3, 4.7, 6.8];
+const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
+const E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+const SERIES = { E6, E12, E24 };
+
+const SUPPLY = [1.2, 1.8, 2.5, 3.3, 5, 9, 12, 15, 24, 48];
+const LOGIC = [1.8, 2.5, 3.3, 5, 12, 15];
+const POS: ParamLimit = { gt: 0 }, NONNEG: ParamLimit = { ge: 0 };
+
+type Hint = Pick<ParamDef, 'step' | 'presets' | 'limit'>;
+/** keyed "type.key", or "*.key" for every type */
+const HINTS: Record<string, Hint> = {
+  'res.r': { presets: 'E12', limit: POS },
+  'pot.r': { presets: [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6], limit: POS },
+  'pot.pos': { step: 0.01, limit: { ge: 0, le: 1 } },
+  'cap.c': { presets: 'E6', limit: POS },
+  'ind.l': { presets: 'E6', limit: POS },
+  '*.esr': { limit: NONNEG }, '*.dcr': { limit: NONNEG }, '*.rs': { limit: NONNEG }, '*.rout': { limit: NONNEG },
+  '*.ron': { limit: POS }, '*.roff': { limit: POS },
+  'vdc.v': { presets: SUPPLY },
+  'battery.v': { presets: [1.2, 1.5, 3, 3.7, 7.4, 9, 11.1, 12, 14.8, 24] },
+  'battery.cells': { step: 1, limit: { ge: 1, int: true } },
+  'battery.capacity_ah': { presets: [0.22, 0.5, 1, 2, 2.6, 3.5, 5, 7, 12, 100], limit: POS },
+  'vsin.freq': { presets: [50, 60, 400, 1e3, 1e4, 1e5, 1e6], limit: POS },
+  'isin.freq': { presets: [50, 60, 400, 1e3, 1e4, 1e5, 1e6], limit: POS },
+  'vsin.amp': { presets: [0.1, 1, 5, 12, 120 * Math.SQRT2, 230 * Math.SQRT2].map(v => Number(v.toPrecision(4))) },
+  'vsin.phase': { step: 1 },
+  'vpulse.v2': { presets: SUPPLY }, 'vsquare.vhi': { presets: SUPPLY }, 'vsquare.freq': { presets: [50, 60, 1e3, 1e4, 1e5, 1e6], limit: POS },
+  'vfunc.freq': { presets: [50, 60, 1e3, 1e4, 1e5, 1e6], limit: POS }, 'ifunc.freq': { presets: [50, 60, 1e3, 1e4, 1e5, 1e6], limit: POS }, 'vpulse.period': { limit: POS }, 'vpulse.width': { limit: NONNEG },
+  '*.rise': { limit: NONNEG }, '*.fall': { limit: NONNEG }, '*.delay': { limit: NONNEG },
+  'idc.i': { presets: [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 0.1, 1] },
+  'fuse.itrip': { presets: [0.1, 0.25, 0.5, 1, 2, 3, 5, 10, 20], limit: POS },
+  'vref.v': { presets: [1.2, 1.25, 2.048, 2.5, 3, 3.3, 4.096, 5] },
+  'reg.vset': { presets: [0.8, 1.2, 1.8, 2.5, 3.3, 5, 9, 12, 15, 24] },
+  'reg.eff': { step: 0.01, limit: { gt: 0, le: 1 } },
+  'diode.bv': { presets: [2.7, 3.3, 3.9, 4.7, 5.1, 5.6, 6.2, 6.8, 8.2, 10, 12, 15, 18, 24] },
+  'opamp.gbw': { presets: [1e5, 1e6, 3e6, 1e7, 1e8], limit: POS },
+  'pwmgen.freq': { presets: [1e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6], limit: POS },
+  'ctrl.fs': { presets: [1e3, 1e4, 2e4, 5e4, 1e5, 1e6], limit: POS },
+  'ctrl.bits': { step: 1, presets: [8, 10, 12, 14, 16, 24], limit: { ge: 1, le: 24, int: true } },
+  'ctrl.inputs': { step: 1, limit: { ge: 0, le: 16, int: true } }, 'ctrl.outputs': { step: 1, limit: { ge: 0, le: 16, int: true } },
+  'xfmr.k': { step: 0.001, limit: { gt: 0, le: 1 } },
+  'xfmr.ratio': { limit: POS },
+  'npn.bf': { presets: [20, 50, 100, 200, 300, 500], limit: POS }, 'pnp.bf': { presets: [20, 50, 100, 200, 300, 500], limit: POS },
+  '*.vdd': { presets: LOGIC, limit: POS },
+  '*.vhi': { presets: [1.8, 3.3, 5, 12] },
+};
+
+/** The def with its hints filled in (own fields win). */
+export function hinted(type: string, d: ParamDef): ParamDef {
+  const h = HINTS[`${type}.${d.key}`] ?? HINTS[`*.${d.key}`];
+  if (!h) return d;
+  return { ...d, step: d.step ?? h.step, presets: d.presets ?? h.presets, limit: d.limit ?? h.limit };
+}
+
+/** Standard values to offer around v: an E-series over the decade below, of and above v; a list as given. */
+export function presetValues(p: ParamDef['presets'], v: number): number[] {
+  if (!p) return [];
+  if (Array.isArray(p)) return p;
+  const base = SERIES[p];
+  const d = isFinite(v) && v > 0 ? Math.floor(Math.log10(v) + 1e-9) : 0;
+  const out: number[] = [];
+  for (let e = d - 1; e <= d + 1; e++) for (const m of base) out.push(Number((m * Math.pow(10, e)).toPrecision(3)));
+  return out;
+}
+
+/** Why v is refused by the limit, or null. */
+export function limitReason(l: ParamLimit | undefined, v: number, unit = ''): string | null {
+  if (!l) return null;
+  if (l.int && !Number.isInteger(v)) return 'must be a whole number';
+  if (l.gt !== undefined && !(v > l.gt)) return l.gt === 0 ? 'must be above zero' : `must be above ${eng(l.gt, unit)}`;
+  if (l.ge !== undefined && !(v >= l.ge)) return l.ge === 0 ? 'cannot be negative' : `must be at least ${eng(l.ge, unit)}`;
+  if (l.le !== undefined && !(v <= l.le)) return `must be at most ${eng(l.le, unit)}`;
+  return null;
+}

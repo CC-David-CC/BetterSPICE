@@ -63,8 +63,8 @@ export function LiveValues({ part }: { part: BscPart }) {
   if (ex) for (const [k, v] of Object.entries(ex)) if (typeof v === 'number') rows.push({ label: k, value: v, title: 'Engine readout' });
   const show = (x: Row) => typeof x.value === 'string' ? x.value : !isFinite(x.value) ? '–' : x.unit ? eng(floored(x.value, x.unit), x.unit) : eng(x.value, '');
   return (
-    <div class="insp-live">
-      <button class="insp-live-h" aria-expanded={open} onClick={() => setOpen(!open)}><span>{open ? '▾' : '▸'}</span>Live values<span class="insp-live-t">{eng(f.t, 's')}</span></button>
+    <div class={'insp-live insp-sec' + (open ? ' open' : '')}>
+      <button type="button" class="insp-sec-h insp-live-h" aria-expanded={open} onClick={() => setOpen(!open)}><svg class="insp-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 6.5 5 3.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>Live values<span class="insp-live-t">{eng(f.t, 's')}</span></button>
       {open && <dl class="insp-live-g">
         {rows.map(x => <div key={x.label} title={x.title ?? (typeof x.value === 'number' && x.unit ? eng(x.value, x.unit, 6) : undefined)}><dt>{x.label}</dt><dd>{show(x)}</dd></div>)}
       </dl>}

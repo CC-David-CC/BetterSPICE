@@ -630,3 +630,57 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .insp-note.bad { color: var(--err, #e5484d); }
 .arow.pwl-row { align-items: start; }
 .arow.pwl-row .pwl { grid-column: 3 / -1; }
+/* ---------- inspector layout and parameter fields (panels/inspector/Inspector.tsx, ParamInput.tsx) ---------- */
+.insp-title { min-width: 0; flex-wrap: nowrap; }
+.insp-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-title .ai-badge { flex: none; }
+.insp-t { flex: 1; }
+.insp-mtag { display: inline-block; max-width: 100%; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: var(--radius-pill); font-size: 11px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+/* foldable sections: Parameters, Model, Live values */
+.insp-sec { border-bottom: 1px solid var(--rule); }
+.insp-sec-h, .insp-live-h { width: 100%; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.insp-sec-h:hover, .insp-live-h:hover { color: var(--text); }
+.insp-sec-h:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.insp-chev { flex: none; transition: transform var(--motion-micro) var(--ease-move); }
+.insp-sec.open > .insp-sec-h .insp-chev { transform: rotate(90deg); }
+.insp-sec-x { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+.insp-sec .insp-fields { padding: 2px 0 14px; border-bottom: 0; gap: 10px; }
+.insp-sec .insp-model { padding-bottom: 8px; }
+.insp-sec .insp-more { padding-bottom: 12px; }
+.insp-live-g { padding: 0 0 10px; gap: 3px 16px; }
+/* one field: label (drag sideways to scrub) | value; slider, notes and errors on full-width rows below */
+.insp-field { grid-template-columns: minmax(0, 1fr) minmax(112px, 46%); gap: 4px 10px; }
+.insp-lc { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.insp-lc .insp-lab { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.insp-lab.scrub { cursor: ew-resize; user-select: none; touch-action: none; }
+.insp-lab.scrub:hover { color: var(--text); }
+.insp-field.main .insp-lab { color: var(--text); font-weight: 600; }
+body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: none !important; }
+.insp-sl { flex: none; margin-left: auto; width: 22px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-surface); background: none; color: var(--faint); opacity: .7; cursor: pointer; }
+.insp-sl:hover { color: var(--text); opacity: 1; }
+.insp-sl.on { color: var(--accent-text); opacity: 1; }
+.insp-sl:focus-visible { outline: 1px solid var(--accent); }
+.pi { position: relative; min-width: 0; }
+.pi .input { width: 100%; }
+.pi.has-pre .input { padding-right: 24px; }
+.pi.has-unit .input { padding-right: 34px; }
+.pi.has-pre.has-unit .input { padding-right: 52px; }
+.pi-unit { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); color: var(--muted); font-size: 12px; font-weight: 500; pointer-events: none; white-space: nowrap; }
+.pi.has-pre .pi-unit { right: 26px; }
+.pi-pre { position: absolute; top: 1px; right: 1px; bottom: 1px; width: 22px; display: grid; place-items: center; padding: 0; border: 0; border-left: 1px solid var(--rule); border-radius: 0 var(--radius-surface) var(--radius-surface) 0; background: none; color: var(--muted); cursor: pointer; }
+.pi-pre:hover, .pi-pre[aria-expanded="true"] { color: var(--text); background: var(--raised); }
+.pi-pre:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.pi-err { grid-column: 1 / -1; color: var(--danger); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+.pi-menu { position: fixed; z-index: 1000; max-height: 228px; overflow-y: auto; display: grid; padding: 3px 0; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); }
+.pi-menu button { height: 24px; padding: 0 12px; border: 0; background: none; color: var(--text); text-align: right; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.pi-menu button:hover, .pi-menu button:focus { background: var(--raised); outline: none; }
+.pi-menu button.on { color: var(--accent-text); }
+.pi-menu button.cur { box-shadow: inset 2px 0 0 var(--accent); }
+/* slider limits read as quiet text until pointed at */
+.insp-field .ps-lims .input.ps-lim { border-color: transparent; background: transparent; padding: 0 2px; }
+.insp-field .ps-lims .input.ps-lim:hover { border-color: var(--rule); }
+.insp-field .ps-lims .input.ps-lim:focus { border-color: var(--accent); background: var(--ground); color: var(--text); }
+/* model row: name on one line (full name on hover), button at the end */
+.insp-model { grid-template-columns: minmax(0, 1fr) auto; }
+.insp-model .mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.insp-btn.sm { height: 26px; padding: 0 10px; font-size: 12px; }

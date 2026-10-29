@@ -1,5 +1,11 @@
 // Inspector parameter definitions per part type (keys, defaults and units from docs/DEVICES.md).
-export interface ParamDef { key: string; label: string; unit?: string; def: number | string; main?: boolean; min?: number; max?: number; options?: string[]; note?: string; text?: boolean }
+export interface ParamDef {
+  key: string; label: string; unit?: string; def: number | string; main?: boolean; min?: number; max?: number; options?: string[]; note?: string; text?: boolean;
+  /** optional presentation hints (inspector/paramHints.ts fills them for the common types when absent): the heading in
+   *  All parameters, a linear Up / Down step, standard values to pick from, and the values that are refused */
+  group?: string; step?: number; presets?: number[] | 'E6' | 'E12' | 'E24'; limit?: ParamLimit;
+}
+export interface ParamLimit { gt?: number; ge?: number; le?: number; int?: boolean }
 
 const P = (key: string, label: string, unit: string, def: number, extra: Partial<ParamDef> = {}): ParamDef => ({ key, label, unit, def, ...extra });
 

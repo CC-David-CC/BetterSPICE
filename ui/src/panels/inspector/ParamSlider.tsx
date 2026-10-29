@@ -73,6 +73,11 @@ function push(id: string, k: string, v: number) {
 }
 function endDrag() { flush(); drag = null; dragRange = null; }
 
+/** Live edits from elsewhere (scrubbing a field's label): the same one-per-frame path, one undo step per drag. */
+export function liveStart(key: string) { endDrag(); drag = `scrub:${key}:${++dragSeq}`; }
+export function livePush(id: string, k: string, v: number) { push(id, k, v); }
+export function liveEnd() { endDrag(); }
+
 function saveRange(id: string, k: string, r: SliderRange, unit: string, scale: number) {
   const part = doc.peek().parts.find(p => p.id === id);
   if (!part) return;
