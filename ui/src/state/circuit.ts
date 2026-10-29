@@ -307,6 +307,8 @@ export function openDoc(json: string | object, path: string | null = null, autho
     selection.value = [];
     highlights.value = null;
     lastAuthor.value = {}; annotations.value = []; // belong to the document that was open
+    // so do its sheet tabs: a "↳ X1" tab stayed for the new circuit's own X1, which was never opened
+    { const st = sheetTabs.peek(), id = activeDoc.peek(); if (st[id]) { const rest = { ...st }; delete rest[id]; sheetTabs.value = rest; } }
     filePath.value = path;
     dirty.value = false;
     savedRoot = d;
