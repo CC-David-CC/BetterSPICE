@@ -8,7 +8,7 @@ const drawing = () => `
 ${steps([
   'Press the part\'s key, click its symbol in the library, drag its tile from the library onto the canvas, or choose it from the Place menu.',
   'The part follows the pointer as a ghost. While it does, press its own key again or ' + k('Ctrl+R') + ' to rotate it 90°, and ' + k('Ctrl+E') + ' to mirror it. Another part\'s key switches the ghost to that part: ' + k('V') + ', click, ' + k('R') + ' gives a resistor. So does the key of another variant of the same part, for example ' + k('Shift+D') + ' while placing a diode gives an LED.',
-  'Click to drop it. The tool stays active so you can drop another. A double-click drops one part and opens nothing. One ' + k('Esc') + ' or a right-click stops placing; the next ' + k('Esc') + ' clears the selection.',
+  'Click to drop it. The tool stays active so you can drop another. A double-click drops one part and opens nothing. One ' + k('Esc') + ' or a right-click stops placing. The next ' + k('Esc') + ' clears the selection.',
 ])}
 ${fig('placing', 'Placing a resistor: the part follows the pointer until you click.')}
 ${tbl(['Key', 'Part', 'Key', 'Part'], [
@@ -31,11 +31,11 @@ ${bullets([
   '<b>Drag from a pin.</b> Move over a pin or a wire end until the pointer becomes a crosshair and the hint says <i>"Drag to draw a wire"</i>, press and drag to another pin, and release. A press on a pin always starts a wire, even where a diagnostic marker sits.',
   '<b>Wire tool.</b> Press ' + k('W') + ', click a start point, click each corner, and the chain ends by itself when it lands on a pin, a wire end or another wire. Double-click, a right-click or ' + k('Esc') + ' also ends it.',
   '<b>Bends.</b> Each click places a two-segment orthogonal wire. Whether it goes across first or down first follows the direction you moved the mouse first.',
-  '<b>No accidental shorts.</b> A drawn or dragged wire joins only the nets of its two ends. If the bend you chose would run through another pin or wire end, the wire takes the other bend or a detour; when every route is blocked, the two ends get a pair of net labels instead. The dashed preview while dragging still shows the plain bend.',
-  '<b>Junctions.</b> A wire that ends on the middle of another wire connects to it, and a dot is drawn where three or more wires meet. Wires that only cross do not connect.',
+  '<b>No accidental shorts.</b> A drawn or dragged wire joins only the nets of its two ends. If the bend you chose would run through another pin or wire end, the wire takes the other bend or a detour. When every route is blocked, the two ends get a pair of net labels instead. The dashed preview while dragging still shows the plain bend.',
+  '<b>Junctions.</b> A wire that ends on the middle of another wire connects to it, and a dot is drawn where three or more wires meet. Wires that only cross don\'t connect.',
   '<b>Stretching.</b> Moving a part drags its wires with it, each wire staying on its own net. Where every route is blocked by other pins, the two ends get a pair of net labels with the net\'s name instead of a wire through a pin. Drag a free wire end, or the end of a selected wire, to lengthen or shorten it.',
   '<b>Hitting a wire.</b> A wire can be clicked within a quarter grid of it, more at high zoom. The wire under the pointer is marked.',
-  '<b>Open pins.</b> A pin with nothing on it gets a small open dot 1.5 s after your last edit, so it does not flicker while you draw. Hold the pointer over it for the message.',
+  '<b>Open pins.</b> A pin with nothing on it gets a small open dot 1.5 s after your last edit, so it doesn\'t flicker while you draw. Hold the pointer over it for the message.',
 ])}
 ${example('Wire a voltage divider', ['Place a DC source (' + k('V') + '), two resistors (' + k('R') + ') and a ground (' + k('G') + ').', 'Drag from the source\'s top pin to the first resistor, from the first resistor to the second, and from the second to ground.', 'Drag from the source\'s bottom pin to the same ground.'], 'The wires take colour as soon as the loop closes. Hover the middle wire to read its voltage.')}
 <h3>Labels, flags and ground</h3>
@@ -47,7 +47,7 @@ ${tbl(['Key', 'Element', 'What it connects'], [
   ['Library', 'Isolated ground', 'The open triangle under <b>Sources</b>, or ' + k('G') + ' then ' + k('Tab') + ': a ground of its own ground domain, named ISO1, ISO2 and so on (<b>Ground name</b> in the inspector). Grounds with the same name are one net, kept apart from net 0 except through the isolation resistance (1 GΩ) and capacitance (10 pF), which belong to the domain: set them on any symbol of it and every symbol follows. A ground whose name is cleared, GND or 0 is the main ground again, and the main ground has no isolation fields. ' + ref('howto-draw#Keep sides isolated with their own grounds') + ' has the steps.'],
   [k('Alt+P'), 'Sheet port', 'Inside a hierarchical sheet, a named connection to the sheet symbol in the parent. On the top sheet a message explains that a net label does that job there.'],
 ])}
-<p>Names cannot contain spaces. Use an underscore instead. An empty name is refused with <i>"Type a name or press Esc."</i> Double-click a net label to rename that net.</p>
+<p>Names can't contain spaces. Use an underscore instead. An empty name is refused with <i>"Type a name or press Esc."</i> Double-click a net label to rename that net.</p>
 <h3>Graphics</h3>
 <p>Text (${k('T')}), lines (${k('Shift+L')}), rectangles (${k('Shift+R')}) and circles (${k('Alt+C')}) have no electrical meaning. Use them for notes, titles and boxes around blocks. Drag to draw a line, rectangle or circle. Click and type for text.</p>
 <h3>Selecting</h3>
@@ -75,7 +75,7 @@ ${tbl(['Action', 'How'], [
 ${fig('context-menu', 'Right-click a part.')}
 <div class="g2">${fig('context-net', 'Right-click a wire: the net menu.', 'half', { crop: false })}${fig('context-canvas', 'Right-click empty canvas.', 'half', { crop: false })}</div>
 ${tbl(['On', 'Entries'], [
-  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one; resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it is probed, <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector). On a Subcircuit / IC with no vendor model also <b>Edit subcircuit</b>.'],
+  ['A part', '<b>Edit value…</b> (the inline editor), <b>Toggle</b> (switches), <b>Assign model…</b> and <b>Quick model…</b> (only for types that take one: resistors and capacitors have no Quick model), <b>Rotate</b>, <b>Mirror</b>, <b>Copy</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Add probe</b> (the current through a two-pin part, otherwise the voltage at pin 1) or <b>Remove probe <i>label</i></b> when it\'s probed, <b>Create subcircuit from selection</b>, <b>Properties</b> (jumps to the inspector). On a Subcircuit / IC with no vendor model also <b>Edit subcircuit</b>.'],
   ['A sheet', '<b>Edit subcircuit</b> (opens the inside in its own tab), <b>Copy</b>, <b>Duplicate</b>, <b>Rotate</b>, <b>Delete</b>.'],
   ['A wire, label or flag', '<b>Rename net…</b> (renames every label of the net on this sheet) or <b>Add net label…</b>, <b>Highlight net</b> (for 3 s), <b>Select connected</b>, <b>Add probe (scope)</b> for the net voltage, and <b>Add to logic analyzer…</b>, which asks for the logic threshold in volts (default 1.65, with the hint "5 V CMOS 2.5 · 3.3 V CMOS 1.65 · TTL 1.4").'],
   ['A ground', 'On any ground: <b>Start a new ground domain (ISO3)</b>, which makes that ground the first symbol of the next free domain. On an isolated ground also <b>Rename domain ISO1…</b> (renames every ground symbol, power flag, global and net label of that name on the sheet, in one undo step) and <b>Make it the main ground</b>.'],
@@ -114,7 +114,7 @@ ${steps([
   'Type a name for the sheet (default <code>Subcircuit</code>) and press Enter.',
 ])}
 <p>The selection becomes one sheet symbol, named S1, S2 and so on, with a port for every net that crossed the edge of the selection. The whole change is one undo step and the new symbol is selected.</p>
-${example('Pack a filter into a block', ['Open the example <b>Filters, Active high-pass</b>.', 'Box-select the op-amp and its two resistors and two capacitors.', 'Press ' + k('Ctrl+G') + ', type <code>HPF</code>, press Enter.'], 'One box named HPF replaces the filter, with ports for the input, output and supplies. The scope still shows the same waveforms, because the circuit has not changed.')}
+${example('Pack a filter into a block', ['Open the example <b>Filters, Active high-pass</b>.', 'Box-select the op-amp and its two resistors and two capacitors.', 'Press ' + k('Ctrl+G') + ', type <code>HPF</code>, press Enter.'], 'One box named HPF replaces the filter, with ports for the input, output and supplies. The scope still shows the same waveforms, because the circuit hasn\'t changed.')}
 <h3>Editing a subcircuit</h3>
 <p>The <b>Subcircuit / IC</b> part (${k('X')}) is a box with pins and, until you give it a vendor model, nothing inside. You can build its inside yourself.</p>
 ${steps([
@@ -128,7 +128,7 @@ ${tbl(['Detail', 'How it works'], [
   ['Which parts', 'Only a Subcircuit / IC with no vendor model, no <code>lib</code> and no custom symbol. With a vendor model, a double-click still opens the model dialog.'],
   ['Pins and ports', 'Every pin becomes a port at the same place on the same side, so the wires keep their connections. Two pins with the same name become <code>name</code> and <code>name_2</code>. The sheet is named after the part\u2019s title, or its id.'],
   ['Undo', 'The whole change is one undo step. Undo brings the part back and removes the tab.'],
-  ['The ↳ tab', 'Every sheet you open shows as a <b>↳</b> tab after its circuit\u2019s tab, however you opened it. It is the same document: edits go straight into the circuit and are saved, simulated and undone with it. The tab has no file of its own. The <b>×</b> or a middle click closes only the tab, and so does ' + k('Ctrl+W') + ' while it is showing.'],
+  ['The ↳ tab', 'Every sheet you open shows as a <b>↳</b> tab after its circuit\u2019s tab, however you opened it. It\'s the same document: edits go straight into the circuit and are saved, simulated and undone with it. The tab has no file of its own. The <b>×</b> or a middle click closes only the tab, and so does ' + k('Ctrl+W') + ' while it\'s showing.'],
   ['Existing sheets', 'Right-clicking any sheet gives the same <b>Edit subcircuit</b>. Rotate and Mirror turn the box with its wires.'],
 ])}
 <h3>Opening and leaving a sheet</h3>
@@ -142,7 +142,7 @@ ${bullets([
 <h3>Ports and global labels</h3>
 <p>Inside a sheet, place a <b>Sheet port</b> (${k('Alt+P')}) on each net that must reach the parent. The sheet symbol grows a matching port. Use a <b>Global label</b> (${k('Shift+N')}) for a net that every sheet shares without wiring, such as a clock or a supply.</p>
 <h3>Sheets in files</h3>
-<p>A sheet is normally stored inside the circuit file. A sheet can also live in its own file next to the circuit, which is how imported KiCad designs keep their sub-sheets. The desktop app reads and writes those files next to the top circuit. If a sheet file cannot be read, a message names it.</p>
+<p>A sheet is normally stored inside the circuit file. A sheet can also live in its own file next to the circuit, which is how imported KiCad designs keep their sub-sheets. The desktop app reads and writes those files next to the top circuit. If a sheet file can't be read, a message names it.</p>
 <h3>Buses</h3>
 ${bullets([
   '<b>Bus</b> (' + k('Shift+W') + ') draws a thick line that stands for a group of signals.',
@@ -157,7 +157,7 @@ const library = () => `
 ${pair('library', 'The library tree.', 'library-search', 'Searching TLV9062: the TI model, with pins and maker.')}
 <h3>Searching</h3>
 ${bullets([
-  'Press ' + k('/') + ' to jump to the search box. ' + k('Esc') + ' clears it. ' + k('Up') + ' and ' + k('Down') + ' highlight a result and ' + k('Enter') + ' places it; ' + k('Enter') + ' with nothing highlighted places the first one.',
+  'Press ' + k('/') + ' to jump to the search box. ' + k('Esc') + ' clears it. ' + k('Up') + ' and ' + k('Down') + ' highlight a result and ' + k('Enter') + ' places it. ' + k('Enter') + ' with nothing highlighted places the first one.',
   'Type a value with a kind of part, such as <code>10k resistor</code>, <code>100nF</code>, <code>5V source</code> or <code>4.7uH</code>, and the first result is a generic part with that value.',
   'Type part numbers, makers, functions or descriptions. Every word must match. <code>IRLZ44</code>, <code>logic level mosfet</code> and <code>texas instruments comparator</code> all work.',
   'Spelling of part numbers is forgiving: <code>irf 540</code>, <code>irf-540</code> and <code>IRF540</code> are the same search, and a part number one or two letters off still finds the part.',
@@ -175,11 +175,11 @@ ${tbl(['Chip', 'Shows'], [
 ])}
 <p>Chips can be combined. They apply to the search results and to the model lists in the tree.</p>
 <h3>Families and subcategories</h3>
-<p>The tree opens with Passives and Sources expanded and remembers which families you opened, and where you scrolled to. A <b>Recent</b> family at the top lists the parts you placed last. Tiles and model rows can be dragged onto the canvas; the part drops where you release it. Each subcategory shows:</p>
+<p>The tree opens with Passives and Sources expanded and remembers which families you opened, and where you scrolled to. A <b>Recent</b> family at the top lists the parts you placed last. Tiles and model rows can be dragged onto the canvas. The part drops where you release it. Each subcategory shows:</p>
 ${tbl(['Item', 'Meaning'], [
-  ['Hotkey chip', 'The key that places this part, where there is one.'],
-  ['Level badge', 'Shown only when a group is not exact, so no badge means the device equations are exact (checked against ngspice). <b>Behavioural</b>: a fitted behavioural model. <b>Pass-through</b>: the vendor model runs as it is. <b>Placeholder</b>: drawn and exported, not simulated yet. The tooltip of a badge has this legend.'],
-  ['Symbol variants', 'Tiles with each symbol style, for example a resistor as a box or a zigzag. Click one to place it. <b>symbol only</b> means the engine has no model for it, so it is drawn and exported but left out of the simulation. <b>planned</b> means it is not in the editor yet.'],
+  ['Hotkey chip', 'The key that places this part, where there\'s one.'],
+  ['Level badge', 'Shown only when a group isn\'t exact, so no badge means the device equations are exact (checked against ngspice). <b>Behavioural</b>: a fitted behavioural model. <b>Pass-through</b>: the vendor model runs as it is. <b>Placeholder</b>: drawn and exported, not simulated yet. The tooltip of a badge has this legend.'],
+  ['Symbol variants', 'Tiles with each symbol style, for example a resistor as a box or a zigzag. Click one to place it. <b>symbol only</b> means the engine has no model for it, so it\'s drawn and exported but left out of the simulation. <b>planned</b> means it\'s not in the editor yet.'],
   ['Model rows', 'Up to three example models, and <b>Show all N →</b> for the full list. <b>← back</b> returns to the tree.'],
 ])}
 <h3>Model rows</h3>
@@ -190,7 +190,7 @@ ${tbl(['Dot', 'Tooltip', 'What Simulate does'], [
   ['Green, PSpice', 'Cadence-encrypted, verified in PSpice.', 'Runs the vendor model in PSpice for TI (desktop with PSpice installed).'],
   ['Red with a replacement', 'Replaced by <i>X</i> from <i>Y</i>.', 'Placing it places the working stand-in instead and a message says so.'],
 ])}
-<p>Models that cannot run in any engine are no longer in the catalogue (${ref('catalogue#Retired models')}).</p>
+<p>Models that can't run in any engine are no longer in the catalogue (${ref('catalogue#Retired models')}).</p>
 <h3>Placing from the library</h3>
 <p>Click a symbol tile or a model row, then click the canvas. Placing a model from the library sets up everything the part needs to simulate:</p>
 ${bullets(['the device type,', 'the pin map from the symbol pins to the model pins,', 'the parameters the live simulation uses,', 'the reference to the vendor file that Simulate loads.'])}
@@ -207,7 +207,7 @@ ${pair('inspector', 'A power block in the inspector.', 'inspector-resistor', 'A 
 <h3>Layout</h3>
 ${tbl(['Section', 'What it shows'], [
   ['Header', 'The part\u2019s symbol, its designator (a long one is cut with an ellipsis, the full id shows on hover) and its type · variant. A violet <b>AI · <i>name</i></b> badge marks a part an AI agent edited last. With several parts selected: <i>"N parts selected, showing R1."</i>'],
-  ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused. A reading below a billionth of the circuit\u2019s largest voltage or current reads <b>0</b>, so an idle part does not show pV or fA; hold the pointer over it for the exact value. A real small signal of the circuit\u2019s own scale still shows.'],
+  ['Readouts', '<b>Voltage</b>, <b>Current</b> and <b>Power</b>, live, ten times a second. A dash when paused. A reading below a billionth of the circuit\u2019s largest voltage or current reads <b>0</b>, so an idle part doesn\'t show pV or fA. Hold the pointer over it for the exact value. A real small signal of the circuit\u2019s own scale still shows.'],
   ['Source type', 'For sources: change the kind of source in place (' + ref('dev-sources#Changing the source type') + ').'],
   ['<b>Parameters</b> (folds)', 'The main parameters of the part, the most useful first, with its label in bold. A slider sits under the main field. Every other number has a small slider button beside its label.'],
   ['<b>Model</b> (folds)', 'One line: the model name, or <b>Generic · no vendor model</b>, with a note at the right (<i>generic</i> or <i>vendor</i>). Then <b>Assign model…</b>, <b>Quick model</b> (for parts that have one) and <b>All N parameters</b>.'],
@@ -243,7 +243,7 @@ ${tbl(['You type', 'Value', 'Rule'], [
   ['<code>1,5</code>, <code>1.2.3</code>, <code>12/3</code>', 'refused', 'A comma decimal, two points or arithmetic are errors, never a silent zero.'],
   ['<code>4k7x</code>, <code>1meter</code>', 'refused', 'Junk after the number is refused with the field\u2019s message. Units after the number (Ω, ohm, F, H, V, A, W, Hz, s, %, °, dB) and the field\u2019s own unit are fine.'],
 ])}
-<p>While you edit, the value is written the short way, <code>4.7k</code> or <code>100n</code>, with the unit as a muted tag inside the field, so what you see is what you type. Leaving a field you did not change adds no undo step. A fraction with no unit reads plainly (<code>0.75</code>). dB, degrees and percent never take prefixes.</p>
+<p>While you edit, the value is written the short way, <code>4.7k</code> or <code>100n</code>, with the unit as a muted tag inside the field, so what you see is what you type. Leaving a field you didn't change adds no undo step. A fraction with no unit reads plainly (<code>0.75</code>). dB, degrees and percent never take prefixes.</p>
 ${tbl(['Key or gesture', 'In a number field'], [
   [k('Enter'), 'Applies the value. In a text field (the ground name) too.'],
   [k('Esc'), 'Cancels and puts the old value back.'],
@@ -262,7 +262,7 @@ ${tbl(['Field', 'Standard values'], [
   ['Frequency', 'Sine, function generator, PWM and controller rate.'],
   ['Others', 'Battery capacity, fuse trip currents, Zener voltages, op-amp gain-bandwidth and BJT beta.'],
 ])}
-<p>A value the part cannot take is refused as you type, with a red line under the field that says why. The old value stays.</p>
+<p>A value the part can't take is refused as you type, with a red line under the field that says why. The old value stays.</p>
 ${tbl(['Refused', 'Message'], [
   ['<code>abc</code>', '<i>"abc" is not a value: try 4k7, 10u, 1meg</i> (with the field\u2019s unit).'],
   ['Zero or below, for resistance, capacitance, inductance, frequency and period', '<i>must be above zero</i>'],
@@ -270,7 +270,7 @@ ${tbl(['Refused', 'Message'], [
   ['A wiper outside 0 to 1', 'Held inside the range.'],
   ['2.5 for ADC bits or a cell count', '<i>must be a whole number</i>'],
 ])}
-<p>A field can also be empty on purpose. An empty field with a grey hint, such as <i>auto</i> or <i>from the operating point</i>, means the key is not set and the simulation uses its own rule. Type a number to override it. Clear the field, or type <code>auto</code>, to go back. A diode\u2019s breakdown voltage takes <code>∞</code> or an empty field for no breakdown.</p>
+<p>A field can also be empty on purpose. An empty field with a grey hint, such as <i>auto</i> or <i>from the operating point</i>, means the key isn't set and the simulation uses its own rule. Type a number to override it. Clear the field, or type <code>auto</code>, to go back. A diode\u2019s breakdown voltage takes <code>∞</code> or an empty field for no breakdown.</p>
 ${caution('M is mega here, milli in SPICE files.', 'In BetterSPICE fields <code>1M</code> is one million. In a netlist, a vendor model file and on the <code>bspice</code> command line, <code>M</code> means milli. Type <code>1Meg</code> and you get a million everywhere.')}
 ${caution('Mils.', 'The inspector does not know mil: <code>10mil</code> reads as 10 milli, 0.01. Type 0.254 mm as <code>254u</code> instead. The circuit file and the command line do accept <code>10mil</code> as 254 µm.')}
 <h3>Sliders</h3>
@@ -298,7 +298,7 @@ ${tbl(['Source', 'When', 'Example'], [
 <h3>Live values</h3>
 <p>Under the Voltage, Current and Power readouts, <b>Live values</b> lists everything the simulation knows about the selected part, with the run time it shows at the right. Click the heading to fold it, and it stays folded for the next part you select.</p>
 ${bullets([
-  'The part\u2019s own quantities first. A MOSFET shows Vgs, Vds, Id, Ig, its overdrive (Vgs − Vth, from the model\u2019s threshold) and its region: Off, Linear or Saturation (a conducting depletion MOSFET is not Off). A BJT shows Vbe, Vce, Ic, Ib, Ie, β (Ic / Ib) and its region: Off, Active or Saturation. β is left out when the transistor is off. A diode or LED shows Vf and If, an IGBT Vge, Vce and Ic, and a JFET Vgs, Vds and Id.',
+  'The part\u2019s own quantities first. A MOSFET shows Vgs, Vds, Id, Ig, its overdrive (Vgs − Vth, from the model\u2019s threshold) and its region: Off, Linear or Saturation (a conducting depletion MOSFET isn\'t Off). A BJT shows Vbe, Vce, Ic, Ib, Ie, β (Ic / Ib) and its region: Off, Active or Saturation. β is left out when the transistor is off. A diode or LED shows Vf and If, an IGBT Vge, Vce and Ic, and a JFET Vgs, Vds and Id.',
   'ICs show what matters for them. An op-amp: Vin+ − Vin−, Vout, Iout and the headroom to the rails. A comparator: its output state. A power block: Vin, Vout, Iout, Iin, efficiency and dissipation. A reference: Vout, or Vka and Ika for a shunt.',
   'Parts from the extended library (sensors, relays, thermal parts, batteries, chargers) show their readouts under names with units, such as <i>Body temperature (°C)</i> or <i>Resistance</i>. Hold the pointer over one for the raw key.',
   'Power: the sum of V·I over its pins. Negative means the part delivers power, as a source does.',
@@ -306,10 +306,10 @@ ${bullets([
 ])}
 <p>The readouts change 10 times a second. <b>Update</b> in the Measurements header sets it to 4, 10 or 30 times a second for Measurements, the inspector and the probe tags, and BetterSPICE remembers the choice. While the simulation is paused, put the scope\u2019s playhead on an earlier moment (drag it, or type a time in <b>Go to</b>): the inspector, Measurements and the values on the probe tags show that moment, also inside a sheet. Press Run to go back to live values.</p>
 <h3>All parameters</h3>
-<p>The inspector shows the main parameters. <b>All N parameters</b> in its Model section opens the <b>All parameters</b> tab of the model dialog, which lists every parameter the part\u2019s model reads, with the value the simulation uses. ${ref('models#All parameters tab')} describes it. A value you have not set shows the engine\u2019s own default for that part, so what you read is what is simulated.</p>
+<p>The inspector shows the main parameters. <b>All N parameters</b> in its Model section opens the <b>All parameters</b> tab of the model dialog, which lists every parameter the part\u2019s model reads, with the value the simulation uses. ${ref('models#All parameters tab')} describes it. A value you haven't set shows the engine\u2019s own default for that part, so what you read is what is simulated.</p>
 <h3>Measurements</h3>
 ${fig('measurements', 'The Measurements panel.', 'narrow')}
-<p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. The numbers change 10 times a second, or as set with <b>Update</b> in its header (4/s, 10/s or 30/s). While paused, they show the moment under the scope's playhead, so scrubbing the scope scrubs this table too. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas; the view pans to it if it is off screen. A filter box narrows the list, and the Part, V, I and P column heads sort it. Long values stay on one line, with the full text on hover. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>
+<p>The Measurements panel under the inspector lists every part except ground, with its value and its live voltage, current and power. The numbers change 10 times a second, or as set with <b>Update</b> in its header (4/s, 10/s or 30/s). While paused, they show the moment under the scope's playhead, so scrubbing the scope scrubs this table too. Parts inside sheets carry the sheet prefix. Click a row to select the part on the canvas. The view pans to it if it's off screen. A filter box narrows the list, and the Part, V, I and P column heads sort it. Long values stay on one line, with the full text on hover. The panel says <b>Live</b> or <b>Paused</b>, and its top edge can be dragged to make it taller. The list scrolls smoothly even with thousands of parts.</p>
 `;
 
 export { drawing, sheets, library, inspector };

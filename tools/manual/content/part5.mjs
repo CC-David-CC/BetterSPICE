@@ -17,7 +17,7 @@ ${steps([
   'Reads every symbol, wire, label, power flag, junction and sheet.',
   'Matches each symbol to a BetterSPICE device by its library name, value and reference, with a rule for each kind of part: resistors, capacitors, inductors, diodes, transistors, op-amps, regulators, connectors and more.',
   'Maps the symbol\'s pins to the device\'s pins and checks that every net still has the same pins as in the source.',
-  'Keeps parts it cannot match as boxes with their pins, so the drawing is complete.',
+  'Keeps parts it can\'t match as boxes with their pins, so the drawing is complete.',
   'Adds a DC source for each supply rail named like a voltage (for example <code>+3V3</code>) that nothing drives, so the board can run.',
   'Where a part names a vendor model in the project, keeps it for Simulate and fits the live model from the catalogue model of the same name.',
 ])}
@@ -37,7 +37,7 @@ ${tbl(['Item', 'Meaning'], [
   ['Skipped, Added supplies, Sheets', 'What was left out, which sources were added, and the sheet structure.'],
 ])}
 ${note('Boards without supplies or models.', 'An imported board draws completely, but ICs without a model leave their nets undetermined, and a board with no source runs at 0 V. A circuit with no source raises <code>W_NO_SOURCE</code> and the message <i>"No supply in the imported circuit: add a DC source."</i> Assign models to the ICs that matter and add a source.')}
-${example('Import a KiCad project', ['Zip the KiCad project folder.', 'Press ' + k('Ctrl+I') + ' and choose the zip.', 'Read the Not recognised section. Assign a model to each IC that matters (' + k('Ctrl+M') + ').', 'Add a DC source if the report did not add one, and press Space.'], 'The board runs. Hover any net to read its voltage, and probe the rails to check them.')}
+${example('Import a KiCad project', ['Zip the KiCad project folder.', 'Press ' + k('Ctrl+I') + ' and choose the zip.', 'Read the Not recognised section. Assign a model to each IC that matters (' + k('Ctrl+M') + ').', 'Add a DC source if the report didn\'t add one, and press Space.'], 'The board runs. Hover any net to read its voltage, and probe the rails to check them.')}
 <p>Command line: <code>bspice import board.kicad_sch --out board.bsc --report report.json</code>, with <code>--flat</code> for one flat sheet and <code>--no-supplies</code> to add no sources (${ref('cli')}).</p>
 `;
 
@@ -57,7 +57,7 @@ ${fields([
 <p>The file is named after the circuit, for example <code>rc-filter.svg</code> or <code>rc-filter@2x.png</code>. A PNG is at most 16 384 px on a side, and a sheet too large for 4x is exported at the largest scale that fits, with a message. An empty sheet gives <i>"Nothing to export: the sheet is empty."</i></p>
 <h3>Export SPICE netlist</h3>
 ${fig('export-netlist', 'Export SPICE netlist confirms where the file went.')}
-<p>${m('File', 'Export SPICE netlist…')} (${k('Ctrl+Alt+N')}) writes the circuit as an ngspice netlist (<code>.cir</code>), with hierarchical sheets flattened. Parts that are only a symbol are left out and the message counts them; it also names sheets left out because their contents are not loaded. If the export fails, the message gives the first problems with their fixes and the rest go to Diagnostics as <code>E_EXPORT</code>.</p>
+<p>${m('File', 'Export SPICE netlist…')} (${k('Ctrl+Alt+N')}) writes the circuit as an ngspice netlist (<code>.cir</code>), with hierarchical sheets flattened. Parts that are only a symbol are left out and the message counts them. It also names sheets left out because their contents aren't loaded. If the export fails, the message gives the first problems with their fixes and the rest go to Diagnostics as <code>E_EXPORT</code>.</p>
 <p>The example <code>basics/rc-charge.bsc</code> exports as:</p>
 ${code(`* RC charge and discharge
 * exported by bs-engine for ngspice
@@ -157,7 +157,7 @@ ${tbl(['Key or gesture', 'What it does'], [
   [k('Up') + ' / ' + k('Down'), 'Moves through the list.'],
   [k('Left') + ' / ' + k('Right'), 'Changes category, when not searching.'],
   [k('Enter') + ' or ' + act('click'), 'Opens the example in a new tab.'],
-  [k('Shift+Enter') + ' or ' + act('Shift-click'), 'Opens it in a new tab too; the browser says so. Nothing is replaced, so no unsaved work is lost.'],
+  [k('Shift+Enter') + ' or ' + act('Shift-click'), 'Opens it in a new tab too. The browser says so. Nothing is replaced, so no unsaved work is lost.'],
   [k('Esc'), 'Closes the browser.'],
 ])}
 <p>While you search, the browser shows the number of results and each category's match count. The Examples menu has one entry per category, and the library search lists matching examples too. The desktop reads the <code>examples</code> folder next to the app, or the folder in <code>BSPICE_EXAMPLES</code>.</p>
@@ -169,13 +169,13 @@ ${CURATED.map(([group, list]) => `<h3>${group}</h3>${tbl(['Example', 'What it te
 
 // ------------------------------------------------------------------ verification (the data behind the class labels)
 export const verify = () => `
-<p>BetterSPICE sorts its devices into two classes, exact and approximate, and says which class every part is in, in reports and in the library's level badges (a group shows a badge only when it is not exact). ${ref('concepts#Exact and approximate')} explains what the classes mean. This chapter is how they are checked.</p>
+<p>BetterSPICE sorts its devices into two classes, exact and approximate, and says which class every part is in, in reports and in the library's level badges (a group shows a badge only when it's not exact). ${ref('concepts#Exact and approximate')} explains what the classes mean. This chapter is how they are checked.</p>
 <h3>The verification set</h3>
 <p>${N.verify} circuits in <code>verification/circuits</code> each come with an expected result. Run the check yourself:</p>
 ${code('bspice verify verification/circuits --html verification/report.html')}
 <p>It runs every circuit in both engines, compares every signal and writes an HTML report with overlay plots: BetterSPICE solid, ngspice dashed. It exits with 1 if any circuit fails. <code>--failures</code> lists only failures, <code>--json</code> writes machine-readable results.</p>
 <h3>The model catalogue</h3>
-<p>Every model in the library was run before it was listed. ${ref('catalogue')} explains how: each model is placed in a test circuit for its kind, run in ngspice (or PSpice for encrypted models), and checked for sensible behaviour. Models that cannot run in any engine are not in the app.</p>
+<p>Every model in the library was run before it was listed. ${ref('catalogue')} explains how: each model is placed in a test circuit for its kind, run in ngspice (or PSpice for encrypted models), and checked for sensible behaviour. Models that can't run in any engine aren't in the app.</p>
 <h3>The numbers</h3>
 ${tbl(['What', 'Number'], [
   ['Models in the library search', `<span class="n">${Number(N.catalog).toLocaleString('en-US').replace(/,/g, ' ')}</span>`],

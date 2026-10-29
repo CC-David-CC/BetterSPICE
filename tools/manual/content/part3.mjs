@@ -35,8 +35,8 @@ ${tbl(['Key', 'Speed preset', 'Good for'], [
   [k('3'), '1/10: 100 ms per second', 'RC charging, slow filters'],
   [k('4'), '1x: real time', 'Thermal and battery circuits, relays, motors'],
 ])}
-<p>The live engine also has a timestep, shown in the toolbar and status bar. It is set per circuit (1 µs for a new circuit) and kept small enough for the circuit's fastest events. When the computer cannot keep up, simulated time runs slower than the timebase rather than becoming inaccurate.</p>
-<p>The scope shows the last 6 real seconds, so a fast timebase puts many cycles on screen. At 12 ms/s a 13 kHz oscillator fills the window with about 900 cycles, and the scope draws them as a solid band between each trace's lowest and highest value, as an oscilloscope does. Zoom in with the wheel while it runs: like shortening an oscilloscope's time per division, a zoomed view makes the scope sample faster, and each cycle keeps its real shape at any timebase. Zoomed out, the scope keeps only a few points per screen pixel, so a fast timebase does not load the computer. Detail is captured only while you are zoomed in: zoom in before you pause to inspect cycles, because data recorded while zoomed out stays coarse. The part of the window older than two zoomed views is dropped and fills in again when you zoom out.</p>
+<p>The live engine also has a timestep, shown in the toolbar and status bar. It's set per circuit (1 µs for a new circuit) and kept small enough for the circuit's fastest events. When the computer can't keep up, simulated time runs slower than the timebase rather than becoming inaccurate.</p>
+<p>The scope shows the last 6 real seconds, so a fast timebase puts many cycles on screen. At 12 ms/s a 13 kHz oscillator fills the window with about 900 cycles, and the scope draws them as a solid band between each trace's lowest and highest value, as an oscilloscope does. Zoom in with the wheel while it runs: like shortening an oscilloscope's time per division, a zoomed view makes the scope sample faster, and each cycle keeps its real shape at any timebase. Zoomed out, the scope keeps only a few points per screen pixel, so a fast timebase doesn't load the computer. Detail is captured only while you're zoomed in: zoom in before you pause to inspect cycles, because data recorded while zoomed out stays coarse. The part of the window older than two zoomed views is dropped and fills in again when you zoom out.</p>
 <h3>Changing the circuit while it runs</h3>
 ${bullets([
   'Changing a value, by typing or with a slider, applies at once and keeps the circuit\'s state. Turn a potentiometer and watch a capacitor charge to the new level.',
@@ -60,16 +60,16 @@ ${tbl(['Control', 'Key', 'What it does'], [
 ${fig('voltage-colours', 'Orange and blue voltage colours: orange positive, blue negative.')}
 <p>Wire colour goes from the zero colour at 0 V to the full positive or negative colour at the circuit's voltage range, 10 V unless the circuit file sets another. ${k('Ctrl+Shift+K')}, or ${m('View', 'Orange and blue voltage colours (off: green and red)')}, switches between the default green and red scale and the orange and blue scale.</p>
 <h3>Halted</h3>
-<p>When the engine cannot continue, for example because a node has no DC path to ground, it stops. The Run button turns into a red <b>Halted</b> button, the canvas shows <b>Halted · <i>code</i></b>, and the Diagnostics tab lists the reason with the part, the net and the fix (${ref('diagnostics')}). Fix the circuit and the simulation starts again.</p>
+<p>When the engine can't continue, for example because a node has no DC path to ground, it stops. The Run button turns into a red <b>Halted</b> button, the canvas shows <b>Halted · <i>code</i></b>, and the Diagnostics tab lists the reason with the part, the net and the fix (${ref('diagnostics')}). Fix the circuit and the simulation starts again.</p>
 <h3>Live MNA · JS</h3>
-<p><b>What you see:</b> the status bar says <b>Live MNA · JS</b> and the live simulation runs slower than usual. <b>Cause:</b> a few part types are not in the fast WebAssembly engine, and one of them is in your circuit, so BetterSPICE runs the whole circuit on the slower JavaScript engine. <b>Fix:</b> none is needed. The results are the same. A diagnostic names the part.</p>
+<p><b>What you see:</b> the status bar says <b>Live MNA · JS</b> and the live simulation runs slower than usual. <b>Cause:</b> a few part types aren't in the fast WebAssembly engine, and one of them is in your circuit, so BetterSPICE runs the whole circuit on the slower JavaScript engine. <b>Fix:</b> none is needed. The results are the same. A diagnostic names the part.</p>
 <h3>How the live engine works</h3>
-<p>The live engine is a circuit solver, not an animation. It writes the circuit as equations by modified nodal analysis (MNA), turns capacitors and inductors into companion models for each timestep, and solves the nonlinear parts by Newton iteration. It is compiled to WebAssembly so it keeps up with your edits.</p>
+<p>The live engine is a circuit solver, not an animation. It writes the circuit as equations by modified nodal analysis (MNA), turns capacitors and inductors into companion models for each timestep, and solves the nonlinear parts by Newton iteration. It's compiled to WebAssembly so it keeps up with your edits.</p>
 `;
 
 // ------------------------------------------------------------------ probes and scopes
 const scope = () => `
-<p>Probes are the signals you want to watch. The scope plots them live, the analyses plot them in the Analysis view, and the report includes them. On the schematic each probe has a tag in its trace colour with its name. A <b>meter probe</b> also shows its value in the tag, all the time (10 updates a second, set with <b>Update</b> in the Measurements header; while paused, the value at the scope's playhead). Place one with the <b>Meter probe</b> tool (${k('Shift+P')}, the gauge button next to the probe in the toolbar, or Place → Meter probe), or tick <b>Show value on the schematic</b> for any probe: in the inspector when the probe is selected, or in the right-click menu of its name in the scope. Put a tag wherever you want the reading: with the probe tool, click the wire or part where the value should show, and the tag lands there. Drag any tag to move it; away from its probe a dashed line joins them. Double-click a tag to put it back beside its probe. Tag positions are saved with the circuit and are part of undo. Probes are saved in the circuit file, can be selected on the canvas and are part of undo.</p>
+<p>Probes are the signals you want to watch. The scope plots them live, the analyses plot them in the Analysis view, and the report includes them. On the schematic each probe has a tag in its trace colour with its name. A <b>meter probe</b> also shows its value in the tag, all the time (10 updates a second, set with <b>Update</b> in the Measurements header, and while paused the value at the scope's playhead). Place one with the <b>Meter probe</b> tool (${k('Shift+P')}, the gauge button next to the probe in the toolbar, or Place → Meter probe), or tick <b>Show value on the schematic</b> for any probe: in the inspector when the probe is selected, or in the right-click menu of its name in the scope. Put a tag wherever you want the reading: with the probe tool, click the wire or part where the value should show, and the tag lands there. Drag any tag to move it. Away from its probe, a dashed line joins them. Double-click a tag to put it back beside its probe. Tag positions are saved with the circuit and are part of undo. Probes are saved in the circuit file, can be selected on the canvas and are part of undo.</p>
 <h3>Probe tags and meter probes</h3>
 ${tbl(['What', 'How'], [
   ['Place a tag where you want it', 'With the probe tool, click the wire or part where the reading should show: the tag lands there. A tag is a small box in the trace colour with the probe\u2019s name, and the value when the probe shows it.'],
@@ -94,7 +94,7 @@ ${tbl(['How', 'Probe', 'Label'], [
   ['Probe tool, ' + act('Shift+click') + ' on an isolated side', 'The voltage against the main ground GND, even on an isolated side', '<code>V OUT (vs GND)</code>'],
   ['Split view, ' + act('Alt+click') + ' a net or part', 'A trace in the Analysis view, not a saved probe', ''],
 ])}
-<p>Labels follow one rule everywhere: the net\'s name if it has one (<code>V OUT</code>), else the part and pin (<code>V R1 pin 2</code>), the same words the hover card uses. On an isolated side the probe, the part menu\'s <b>Add probe</b> and the net menu\'s <b>Add probe (scope)</b> measure against that side\'s ground, because a voltage against a ground the side is not connected to would show the float of the whole side. Capacitors, transformers, optocouplers, solid-state relays, relays and isolators keep their two sides apart, so they are not joined by a probe. Probing the same pair twice finds the existing probe.</p>
+<p>Labels follow one rule everywhere: the net\'s name if it has one (<code>V OUT</code>), else the part and pin (<code>V R1 pin 2</code>), the same words the hover card uses. On an isolated side the probe, the part menu\'s <b>Add probe</b> and the net menu\'s <b>Add probe (scope)</b> measure against that side\'s ground, because a voltage against a ground the side isn't connected to would show the float of the whole side. Capacitors, transformers, optocouplers, solid-state relays, relays and isolators keep their two sides apart, so they aren't joined by a probe. Probing the same pair twice finds the existing probe.</p>
 <p>To remove a probe, right-click its name in the scope header and choose <b>Remove from scope</b> (or press Del while that menu is open), click the <b>×</b> that appears when you hold the pointer over the name, or click the probe on the canvas and press Del. Undo brings it back.</p>
 ${fig('scope', 'The Scope tab: two voltage probes, each with its live value in the header.')}
 <h3>The scope</h3>
@@ -106,7 +106,7 @@ ${bullets([
   'The <b>+</b> button lists every net of the circuit (its voltage) and every two-pin part (its current), with a search box. Click an entry to add it to that scope. An entry with a ✓ is already shown, and a click removes it. Enter picks the first match.',
   'Click a trace chip to hide or show it. Right-click it for its own menu: <b>Remove from scope</b>, <b>Hide (keep recording)</b>, <b>Show value on the schematic</b>, <b>Rename…</b>, its colour, <b>Currents on the voltage chart (right axis)</b> when the scope has both, <b>Move to scope 2</b> or <b>Move to a new scope</b>, and <b>Spectrum (FFT)</b>. Drag a chip onto another scope to move the trace there.',
   'Hold the pointer over the plot to read every trace at that instant. The readout has one digit more than the axis ticks (2.92 ms against 1 ms ticks). Drag a box to zoom, use the wheel to zoom in time, Ctrl-drag or right-drag to pan, and double-click to reset. The axis labels gain digits as you zoom in (65.501 ms, 65.502 ms), so neighbouring ticks never read the same.',
-  'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Link time axes</b> (the chain button, on by default), <b>Clear history</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>. Zoom, cursors and fit are greyed on a tab with no data yet. When the window is narrow, the dock tabs scroll, with ‹ and › arrows on the side that has more tabs; each tab\'s tooltip shows its key.',
+  'The dock header has <b>+ Scope</b>, <b>Zoom in</b>, <b>Zoom out</b>, <b>Cursors</b>, <b>Fit</b>, <b>Link time axes</b> (the chain button, on by default), <b>Clear history</b> (clears the history of all scopes and restarts the auto scale) and <b>Pop out the dock</b>. Zoom, cursors and fit are greyed on a tab with no data yet. When the window is narrow, the dock tabs scroll, with ‹ and › arrows on the side that has more tabs. Each tab\'s tooltip shows its key.',
   'The corner of a scope shows <b>Hold</b>, <b>Trig ↑</b> or <b>Trig ↓</b>, <b>Max</b> or <b>Fixed</b> while those options are on.',
 ])}
 ${fig('scope-empty', 'A new circuit’s scope before any probe: one line and a Probe tool button, no axes.', '', { crop: false, width: 150 })}
@@ -118,7 +118,7 @@ ${fig('scope-empty', 'A new circuit’s scope before any probe: one line and a P
 ${fig('scope-scrub', 'A paused run: the Go to bar under the scopes and the orange playhead with the value of each trace.')}
 ${bullets([
   'The playhead starts at the end of the paused run, and Restart clears the paused window and the playhead. Type a time in the box, for example <code>65.5m</code> or <code>65.5 ms</code>, and press Enter, or drag the slider through the run.',
-  'The slider follows the zoom. Zoomed out, a drag sweeps the whole run. Zoomed in, the playhead moves at the scale of the plot, so a drag of one plot width moves it one screen of time. Click the track to jump there. The shaded band on the track, the window the scopes show, can be dragged too. The shaded band on the track is the window the scopes show. With the slider focused, the arrow keys step (Shift for bigger steps), Home and End go to the ends.',
+  'The slider follows the zoom. Zoomed out, a drag sweeps the whole run. Zoomed in, the playhead moves at the scale of the plot, so a drag of one plot width moves it one screen of time. Click the track to jump there. The shaded band on the track, the window the scopes show, can be dragged too. With the slider focused, the arrow keys step (Shift for bigger steps), Home and End go to the ends.',
   'An orange playhead marks that time on every scope, with a box listing the value of each trace there.',
   'When the scopes are zoomed in and linked, they centre on the playhead and keep their zoom, so you can step through the run in detail.',
   'The view stays on what you were looking at when you paused. Double-click a plot, or zoom out, to see the whole run.',
@@ -131,15 +131,15 @@ ${fig('scope-menu', 'The scope menu, opened by right-clicking the plot.')}
 <p>The menu has groups, and one group is open at a time: <b>Traces</b>, <b>Scale</b>, <b>Time (all scopes)</b>, <b>Trigger</b>, <b>Display</b>, <b>Scopes and windows</b>, then <b>Export CSV</b>. It fits the window height and scrolls when it must.</p>
 ${tbl(['Group', 'Entry', 'What it does'], [
   ['Traces', 'A tick per trace', 'Shows or hides the trace.'],
-  ['', '<b>Rename</b>', 'Renames the trace in place: one undo step; the probe keeps its point, scope and colour.'],
+  ['', '<b>Rename</b>', 'Renames the trace in place: one undo step. The probe keeps its point, scope and colour.'],
   ['', 'Colour swatches', 'One of the six trace colours, or the default (by order). Saved with the probe.'],
   ['', '<b>→ 2</b>, <b>→ 3</b> …', 'Moves the trace to that scope.'],
   ['', '<b>FFT</b>', 'Shows the spectrum of that trace in the FFT tab.'],
   ['', '<b>Remove</b>', 'Deletes the probe from the circuit.'],
   ['', '<b>Add probe to this scope</b> (P)', 'Makes this scope the target and starts the probe tool.'],
-  ['Scale', 'Auto fit', 'The vertical range follows the data. It grows at once and shrinks only after the traces used less than half of it for a second, so it does not jump. Paused, it fits at once.'],
+  ['Scale', 'Auto fit', 'The vertical range follows the data. It grows at once and shrinks only after the traces used less than half of it for a second, so it doesn\'t jump. Paused, it fits at once.'],
   ['', 'Max hold (grow only)', 'The range only grows.'],
-  ['', 'Fix current scale', 'Freezes the range as it is now.'],
+  ['', 'Fix current scale', 'Freezes the range as it\'s now.'],
   ['Time (all scopes)', 'Faster (window ÷ 2) / Slower (window × 2)', 'Halves or doubles the time window.'],
   ['', 'Reset zoom, Clear scope history', ''],
   ['Trigger', 'Off (free running)', 'The trace scrolls.'],
@@ -176,20 +176,20 @@ ${tbl(['Control', 'What it does'], [
   ['Live / Hold', 'Follows the live time, or holds the picture. Double-clicking the plot returns to Live.'],
   ['+ / −', 'Zooms time in or out by a factor of two.'],
   ['Bus format', 'Hex, Dec or Bin for bus values.'],
-  ['Trigger', 'Off, Normal or Single. Single waits for the next matching edge after you arm it (earlier edges do not count), then pauses the simulation with the window held on that edge and the trigger marker still shown.'],
+  ['Trigger', 'Off, Normal or Single. Single waits for the next matching edge after you arm it (earlier edges don\'t count), then pauses the simulation with the window held on that edge and the trigger marker still shown.'],
   ['Signal and condition', 'The trigger signal and Rising edge, Falling edge, Any change, or Value = with a value box.'],
   ['Clear cursors', 'Removes cursors A and B.'],
   ['Mouse', 'Click sets cursor A, Shift-click cursor B (Δt and 1/Δt top right), wheel zooms, drag pans.'],
 ])}
-<p>Buses are drawn as segments with their value, single bits as high and low lines, and unknown states as a red band. Each signal keeps its last 8192 edges.</p><p>The window always shows the recording. Zooming the running scope keeps the Logic tab live with the scope's time span; it only holds when the scope is paused or zoomed into the past. A held window that has drifted outside the recording (after a long run, a Restart or a scope zoom) goes back to Live by itself. While you have not set a zoom of your own, the time span widens until the busiest signal shows a few edges, so a slow signal is never an empty lane. Switching to another document tab starts the Logic tab live for that circuit.</p>
+<p>Buses are drawn as segments with their value, single bits as high and low lines, and unknown states as a red band. Each signal keeps its last 8192 edges.</p><p>The window always shows the recording. Zooming the running scope keeps the Logic tab live with the scope's time span. It only holds when the scope is paused or zoomed into the past. A held window that has drifted outside the recording (after a long run, a Restart or a scope zoom) goes back to Live by itself. While you haven't set a zoom of your own, the time span widens until the busiest signal shows a few edges, so a slow signal is never an empty lane. Switching to another document tab starts the Logic tab live for that circuit.</p>
 ${example('Trigger on a counter', ['Open <b>Counters and registers</b> and a binary counter example.', 'Press ' + k('Alt+4') + '. Set Trigger to <b>Normal</b>, the signal to the most significant bit and the condition to <b>Rising edge</b>.'], 'The picture locks on each rollover of the top bit. Click and Shift-click two edges to read their spacing.')}
 <h3>Console</h3>
-<p>The Console tab shows the lines that programmable control blocks print with <code>log()</code> and that microcontrollers print with <code>print</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines, from every circuit you opened in the session. ${m('Tools', 'Clear console')} empties it (greyed when it is empty; the message offers Undo). ${ref('ctrl')} and ${ref('mcu')} describe the scripting.</p>
+<p>The Console tab shows the lines that programmable control blocks print with <code>log()</code> and that microcontrollers print with <code>print</code>, and their script errors: the clock time, the simulated time, the part and the message. Error lines are red and counted on the tab. Click a line to select the part. It keeps the last 5000 lines, from every circuit you opened in the session. ${m('Tools', 'Clear console')} empties it (greyed when it's empty, and the message offers Undo). ${ref('ctrl')} and ${ref('mcu')} describe the scripting.</p>
 <h4>The input bar for a USB-UART bridge</h4>
 <p>When the circuit has a USB-UART bridge (a <code>chip</code> of variant <code>usb_uart</code>, ${ref('dev-iface#Chips and displays')}), the Console gets an input bar under the lines. The bridge is the Console's other end: what the microcontroller sends to it shows as lines, tagged with the bridge's designator, and what you type goes out on the bridge's TXD pin to the microcontroller's RX.</p>
 ${fig('console-send', 'The Console with a USB-UART bridge: the MCU\’s line from UB, and below the input bar with the text sent, echoed as →.')}
 ${tbl(['Part of the bar', 'What it does'], [
-  ['Name of the bridge', 'The bridge that sends. With more than one bridge in the circuit it is a list: pick the one to send through.'],
+  ['Name of the bridge', 'The bridge that sends. With more than one bridge in the circuit, it is a list: pick the one to send through.'],
   ['Text box', 'Type text and press Enter, or click <b>Send</b>. The bridge adds the ending set in its <b>Console line ending</b> field (<code>lf</code> by default, or <code>cr</code>, <code>crlf</code>, <code>none</code>) and sends the bytes as 8N1 at its baud rate.'],
   ['<code>→ text</code> line', 'Each text you send is echoed in the Console with an arrow, so the log shows both directions.'],
 ], 'fields')}
@@ -231,9 +231,9 @@ ${bullets([
   'A run never fails silently. A run that takes more than a moment shows its progress.',
   'Pressing ' + k('F5') + ' during a run says <i>"A simulation is already running (N s, P %). Press Cancel to stop it, then Simulate again."</i>',
   'A failed run shows a red banner, <b>Simulation failed:</b> with the reason, which stays until you press <b>Dismiss</b>.',
-  'A run in the browser\'s built-in engine cannot be cancelled halfway. It says so and stops by itself at the stop time.',
+  'A run in the browser\'s built-in engine can\'t be cancelled halfway. It says so and stops by itself at the stop time.',
   'Results belong to the circuit they ran on. Opening another circuit clears them, and a run in flight on a changed circuit is discarded with a message.',
-  'Some vendor op-amp and current-sense models have no DC operating point at 0 V. If ngspice finds none, BetterSPICE runs the transient again from 0 V with every capacitor discharged, as at power-up. A warning tells you it did this. The run does not fail.',
+  'Some vendor op-amp and current-sense models have no DC operating point at 0 V. If ngspice finds none, BetterSPICE runs the transient again from 0 V with every capacitor discharged, as at power-up. A warning tells you it did this. The run doesn\'t fail.',
 ])}
 <h3>Settings saved in the circuit</h3>
 <p>A circuit file can carry the Simulate settings it needs in <code>sim.simulate</code>. The Transient tab opens with them, and Simulate applies them:</p>
@@ -241,21 +241,21 @@ ${tbl(['Key', 'Example', 'What it does'], [
   ['<code>stop</code>, <code>maxStep</code>', '<code>0.075</code>, <code>1e-6</code>', 'The stop time and largest timestep, as in the toolbar.'],
   ['<code>method</code>', '<code>"gear"</code>', 'The integration method: <code>trap</code>, <code>gear</code> or <code>be</code>.'],
   ['<code>uic</code>', '<code>true</code>', 'Start from initial conditions (a power-up from 0 V). A circuit that sets it always starts this way, even when the Transient tab says no.'],
-  ['<code>options</code>', '<code>"rshunt=1e10 abstol=1e-9"</code>', 'ngspice options the circuit needs, added as an <code>.options</code> line. Only <i>name=value</i> words pass, so a file cannot add other commands to the run.'],
+  ['<code>options</code>', '<code>"rshunt=1e10 abstol=1e-9"</code>', 'ngspice options the circuit needs, added as an <code>.options</code> line. Only <i>name=value</i> words pass, so a file can\'t add other commands to the run.'],
 ])}
 <p>Use <code>options</code> for models that need a looser tolerance. The op-amp macromodels from TI, for example, can stall ngspice with <i>"timestep too small"</i> when their output reaches a rail, and <code>abstol=1e-9</code> cures that without changing the results.</p>
 <h3>ngspice and vendor models</h3>
 <p>When a part has a vendor model, Simulate writes a netlist with the vendor's own <code>.lib</code> or <code>.sub</code> file included, the pin map from the symbol to the model, and the analysis. Models written for PSpice, LTspice or HSPICE are converted to ngspice syntax first where needed. ${ref('catalogue#Dialects and conversion')} describes what is converted.</p>
 ${tip('Large vendor models.', 'A transient with many vendor subcircuits, for example five op-amps and fifteen current-sense amplifiers, takes about 30 seconds in ngspice. The progress bar shows how far it has got.')}
 <h3>PSpice for encrypted models</h3>
-<p>About 18 000 models in the catalogue are encrypted by Cadence, mostly Texas Instruments parts. ngspice cannot read them, but PSpice for TI can. When the circuit contains one and PSpice for TI is installed, Simulate runs the whole circuit in PSpice, hidden, and reads the result back.</p>
+<p>About 18 000 models in the catalogue are encrypted by Cadence, mostly Texas Instruments parts. ngspice can't read them, but PSpice for TI can. When the circuit contains one and PSpice for TI is installed, Simulate runs the whole circuit in PSpice, hidden, and reads the result back.</p>
 ${tbl(['Limit', 'Why', 'What to do'], [
   ['One run at a time', 'PSpice for TI runs one simulation per Windows session.', 'Wait for a run to finish, or close your own PSpice window, before pressing Simulate.'],
   ['At most four probed signals', 'The free PSpice for TI keeps at most four traces.', 'Probe the four signals you need. The run repeats with the ones you choose. The full Cadence PSpice has no such limit (point <code>BSPICE_PSPICE</code> to it).'],
   ['Desktop only', 'PSpice is a Windows program.', 'Use the desktop app.'],
   ['Approximate live simulation', 'The live simulation uses parameters fitted in PSpice.', 'Use Simulate for numbers you rely on.'],
 ])}
-<p>Library rows for these models say <i>"Cadence-encrypted, verified in PSpice"</i>. If PSpice is not installed, the run stops with a message that names PSpice for TI and where to get it.</p>
+<p>Library rows for these models say <i>"Cadence-encrypted, verified in PSpice"</i>. If PSpice isn't installed, the run stops with a message that names PSpice for TI and where to get it.</p>
 <h3>Simulate and the live simulation</h3>
 ${tbl(['', 'Live simulation', 'Simulate'], [
   ['Purpose', 'Watch the circuit while you design', 'A result you can measure, for a fixed stop time'],
@@ -272,13 +272,13 @@ const analyses = () => `
 ${bullets([
   'Tabs: Transient, AC sweep, DC sweep, Operating point, Parameter step, FFT.',
   'Values read from the circuit show in engineering notation (<code>1G</code>, <code>1µ</code>, <code>1.59155k</code>, up to six digits so nothing is lost on save), and the fields read them back.',
-  'Number fields check what you type as you type. Text that is not a number turns red with <i>"Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg."</i> and disables Run.',
+  'Number fields check what you type as you type. Text that\'s not a number turns red with <i>"Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg."</i> and disables Run.',
   'The dialog puts the focus in its first field and keeps ' + k('Tab') + ' inside. ' + k('Enter') + ' anywhere runs, also from a number field. <b>Reset tab</b> restores that tab\'s defaults. <b>Close</b> (or ' + k('Esc') + ') keeps your changes without running.',
   '<b>Run</b> closes the dialog and runs, and the result shows as for every run: from the Schematic view the window splits. In Split and Analysis it stays.',
   'A new circuit fills the setup from its own parts: the AC and DC sources are real sources of the circuit, the step parameter is its first resistor, the FFT signal its first probe.',
-  'Source, output node, parameter and probe fields list what the circuit has to choose from, and say when a name you typed is not in it. A current source\'s DC sweep is in amperes.',
-  'The source, output-node and probe fields have a <b>pick on schematic</b> button: the dialog closes, you click the source, net or probe on the canvas, and it opens again with the field filled. Esc cancels; a click on something that does not fit says why.',
-  'The settings of every tab are saved in the circuit file, as an undoable edit that marks the circuit changed, and a circuit reopens on the analysis it showed last. Running an analysis does not mark the circuit changed and is not an undo step.',
+  'Source, output node, parameter and probe fields list what the circuit has to choose from, and say when a name you typed isn\'t in it. A current source\'s DC sweep is in amperes.',
+  'The source, output-node and probe fields have a <b>pick on schematic</b> button: the dialog closes, you click the source, net or probe on the canvas, and it opens again with the field filled. Esc cancels. Clicking something that doesn\'t fit says why.',
+  'The settings of every tab are saved in the circuit file, as an undoable edit that marks the circuit changed, and a circuit reopens on the analysis it showed last. Running an analysis doesn\'t mark the circuit changed and isn\'t an undo step.',
 ])}
 <p><b>The analysis keys.</b> ${k('Shift+F5')} (transient), ${k('F7')} (AC), ${k('F8')} (DC), ${k('Shift+F7')} (step) and ${k('Shift+F8')} (FFT) run that analysis with the setup saved in the circuit. The first time, when the circuit has no setup for it, the key opens the setup instead, and <b>Run</b> there saves it, so the key runs it from then on. The setup header says so: <i>F7 runs it from now on · F6 opens this setup</i>. ${k('F6')} opens the setup of the current analysis at any time, and the toolbar\'s <b>.ac</b> and <b>.step</b> buttons open theirs. ${k('F9')} runs the operating point at once. ${k('F5')} runs a transient with the toolbar\'s stop time and max step.</p>
 ${tbl(['Analysis', 'Key', 'Result'], [
@@ -310,13 +310,13 @@ ${fields([
   ['Points per decade', 'number, at least 1', '50', 'Frequencies per decade.'],
   ['Output node', 'a net name, optional', 'empty', 'Also plot this net, written <code>VOUT</code> or <code>V(VOUT)</code>. Probes are always plotted.'],
 ])}
-<p>The result is a Bode plot: magnitude in dB and phase in degrees. Where the gain is below −200 dB the phase is not drawn, and when every probe sits at that floor the result says <i>"No small-signal path from V1 to … at this operating point"</i>. The phase is unwrapped, so it runs on past −180° without jumping by 360°, in the plot and in <code>bode.csv</code>. The margins strip above it shows, for the output trace, the <b>-3 dB</b> frequencies (up to two), the <b>Gain crossover</b>, the <b>Phase margin</b> (amber below 45°), the <b>Phase crossover</b> and the <b>Gain margin</b> (amber below 6 dB).</p>
+<p>The result is a Bode plot: magnitude in dB and phase in degrees. Where the gain is below −200 dB the phase isn't drawn, and when every probe sits at that floor the result says <i>"No small-signal path from V1 to … at this operating point"</i>. The phase is unwrapped, so it runs on past −180° without jumping by 360°, in the plot and in <code>bode.csv</code>. The margins strip above it shows, for the output trace, the <b>-3 dB</b> frequencies (up to two), the <b>Gain crossover</b>, the <b>Phase margin</b> (amber below 45°), the <b>Phase crossover</b> and the <b>Gain margin</b> (amber below 6 dB).</p>
 ${fig('analysis-ac', 'AC sweep of the active high-pass filter: gain and phase.')}
 <h3>DC sweep</h3>
 ${fig('setup-dc', 'Setup, DC sweep tab.')}
 <p><i>Slowly sweeps one source and records the steady-state result at each value.</i></p>
 ${fields([
-  ['Swept source', 'a DC voltage or current source', 'the circuit\'s first source', 'A battery cannot be swept. The message suggests a DC voltage or current source instead.'],
+  ['Swept source', 'a DC voltage or current source', 'the circuit\'s first source', 'A battery can\'t be swept. The message suggests a DC voltage or current source instead.'],
   ['Start value', 'V or A', '0', 'The first value.'],
   ['Stop value', 'V or A', 'twice the source\'s value', 'The last value. For a 300 mV source the default sweep is 0 to 600 mV.'],
   ['Increment', 'V or A', 'about 1/500 of the range', 'The step between values (1 mV for a 300 mV source).'],
@@ -330,7 +330,7 @@ ${fields([
   ['Gmin stepping', 'Automatic, Off', 'Automatic', 'If the first attempt fails, adds tiny conductances to ground and removes them step by step.'],
   ['Source stepping', 'Automatic, Off', 'Automatic', 'If gmin stepping fails too, ramps the sources up from zero.'],
 ])}
-<p>Off only applies to ngspice runs. The BetterSPICE engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for runs in the BetterSPICE engine, <code>P(part)</code>. Nets are named as on the schematic: a label, else a part pin such as <code>V(C1 pin 2)</code>. Click a row to mark its net or part on the schematic. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. <b>Copy as table</b> puts the table on the clipboard; Export CSV writes Quantity, Value and Unit.</p>
+<p>Off only applies to ngspice runs. The BetterSPICE engine uses both when it needs them and says so. The result is a table: probes first, then <code>V(net)</code> for every net, then <code>I(part)</code> and, for runs in the BetterSPICE engine, <code>P(part)</code>. Nets are named as on the schematic: a label, else a part pin such as <code>V(C1 pin 2)</code>. Click a row to mark its net or part on the schematic. With more than 12 rows a filter box appears, and 300 rows show until <b>Show all</b>. <b>Copy as table</b> puts the table on the clipboard. Export CSV writes Quantity, Value and Unit.</p>
 ${fig('analysis-op', 'Operating point table.')}
 <h3>Parameter step</h3>
 ${fig('setup-step', 'Setup, Parameter step tab.')}
@@ -350,7 +350,7 @@ ${fields([
   ['Signal', 'a probe label', 'the first probe', 'Whose waveform is analysed.'],
   ['Window', 'Hann, Blackman, Rectangular (none)', 'Hann', 'The taper against leakage. Amplitudes are corrected for the window: a 1 V sine reads 0 dBV with every window. Rect keeps exact amplitudes for signals that are periodic in the window.'],
   ['Points', '4096, 16384, 65536, 262144', '65536', 'The least number of points taken from the waveform. The FFT takes at least one per simulated sample, so nothing folds down, and past 2<sup>20</sup> points each point is the average of the waveform over its interval. More points show higher frequencies. The frequency resolution is set by the length of the data: the stop time minus <b>Use data from</b>.'],
-  ['Use data from', 'seconds', 'half the transient', 'Skips the start-up. The field warns when it is past the end of the run. At most the first half of the run is skipped. With fewer than 16 samples left the run asks for a longer stop time.'],
+  ['Use data from', 'seconds', 'half the transient', 'Skips the start-up. The field warns when it\'s past the end of the run. At most the first half of the run is skipped. With fewer than 16 samples left the run asks for a longer stop time.'],
 ])}
 ${fig('analysis-fft', 'FFT of a Wien-bridge oscillator.')}
 ${example('Distortion of an amplifier', ['Open a transistor amplifier example and probe its output.', 'Set the Transient stop time to <code>50m</code>, then press ' + k('Shift+F8') + '. Window <b>Blackman</b>, Use data from <code>10m</code>.'], 'The fundamental stands out with its harmonics below it. Their height in dB below the fundamental is the distortion.')}
@@ -358,7 +358,7 @@ ${example('Distortion of an amplifier', ['Open a transistor amplifier example an
 
 // ------------------------------------------------------------------ the Analysis view
 const analysisView = () => `
-<p>The Analysis view shows the result of the analysis tab you have open, with a caption that names the run. When the window is too narrow for every tab, the strip scrolls and shows ‹ and › arrows, and the open tab is kept in view. Each tab keeps its own last result, per circuit, also across circuit tabs: an AC result is still there after you ran a DC sweep, and a result that arrives after you switched tabs goes to the tab that ran it. A tab that has not been run says <i>No operating point result yet</i> (or the name of its analysis) with a <b>Run</b> button. When you change parts or wires after a run, a <b>Circuit edited since this run</b> chip appears. Run again for the current circuit. The Bode dock tab shows the AC result. While a run is going, the plot area says <b>Simulating</b> with a <b>Cancel</b> button. ${k('Ctrl+2')} shows it alone, ${k('Ctrl+3')} under the schematic.</p>
+<p>The Analysis view shows the result of the analysis tab you have open, with a caption that names the run. When the window is too narrow for every tab, the strip scrolls and shows ‹ and › arrows, and the open tab is kept in view. Each tab keeps its own last result, per circuit, also across circuit tabs: an AC result is still there after you ran a DC sweep, and a result that arrives after you switched tabs goes to the tab that ran it. A tab that hasn't been run says <i>No operating point result yet</i> (or the name of its analysis) with a <b>Run</b> button. When you change parts or wires after a run, a <b>Circuit edited since this run</b> chip appears. Run again for the current circuit. The Bode dock tab shows the AC result. While a run is going, the plot area says <b>Simulating</b> with a <b>Cancel</b> button. ${k('Ctrl+2')} shows it alone, ${k('Ctrl+3')} under the schematic.</p>
 ${callout('analysis-ac', pins([[1, 47.5, 2.3], [2, 72.5, 2.3], [3, 32.5, 6.4], [4, 49, 10.1], [5, 33, 13.6], [6, 60, 32], [7, 60, 76]]), 'An AC sweep in the Analysis view. <b>1</b> analysis tabs, <b>2</b> Setup and Run, <b>3</b> tools, <b>4</b> margins strip, <b>5</b> legend, <b>6</b> magnitude pane, <b>7</b> phase pane.', { crop: [280, 84, 1000, 890] })}
 ${pair('analysis-edited', 'An AC result after a resistor was changed: the chip <b>Circuit edited since this run</b> appears.', 'analysis-notrun', 'The FFT tab of the same circuit, not run yet: it says so and offers Run.')}
 <h3>The bars</h3>
@@ -385,7 +385,7 @@ ${tbl(['Tool', 'What it does'], [
 ${tbl(['Action', 'How'], [
   ['Read values', 'Hold the pointer over the plot. A line follows the pointer and a box lists every trace at that point, up to 16.'],
   ['Zoom', 'Drag a box. A box taller than 12 px also zooms that pane vertically. The wheel zooms in time around the mouse. The axis labels gain digits as you zoom in, down to the nanosecond, so neighbouring ticks never read the same.'],
-  ['Go to a time', 'The <b>Go to</b> bar below a transient plot: type a time such as <code>65.5m</code> and press Enter, or drag the slider through the run (zoomed in, it moves at the scale of the plot). An orange playhead marks the time with a box of the value of every trace there. When you are zoomed in, the view centres on it and keeps the zoom. Drag the playhead line to move it, and click × to remove it.'],
+  ['Go to a time', 'The <b>Go to</b> bar below a transient plot: type a time such as <code>65.5m</code> and press Enter, or drag the slider through the run (zoomed in, it moves at the scale of the plot). An orange playhead marks the time with a box of the value of every trace there. When you\'re zoomed in, the view centres on it and keeps the zoom. Drag the playhead line to move it, and click × to remove it.'],
   ['Pan', 'Ctrl-drag, Shift-drag, right-drag or middle-drag.'],
   ['Reset', 'Double-click.'],
   ['Find a trace on the schematic', 'Hold the pointer over its name in the legend. The net or part lights up on the canvas.'],
