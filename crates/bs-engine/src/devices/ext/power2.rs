@@ -7,7 +7,7 @@ use super::common::*;
 use super::tables;
 use crate::checks::DcInfo;
 use crate::circuit::Part;
-use crate::device::{Device, DigitalValue, Edge, FdBlock, G2};
+use crate::device::{Cap2, Device, DigitalValue, Edge, FdBlock, G2};
 use crate::diag::Diag;
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::{smax, smin};
@@ -312,7 +312,8 @@ fn chg_i(p: &ChgP, v: &[f64], i: &mut [f64]) {
     // PROG held at 1 V (1 ohm source); Ichg = k_prog / R_PROG = k_prog * I_prog / 1 V
     let ip = (1.0 - vp) / 1.0;
     let ichg = p.k_prog * ip.max(0.0) / 1.0;
-    let icc = if vb < p.v_trickle { 0.1 * ichg } else { ichg };
+    // trickle (0.1 Ichg) below v_trickle, full current above: a 20 mV smooth step, so Newton can cross it
+    let icc = ichg * (0.1 + 0.9 * crate::num::sigmoid((vb - p.v_trickle) / 0.02));
     let w = 1e-4 + 1e-3 * ichg;
     let icv = (p.vfloat - vb) / 0.05;
     let ido = (vc - vb) / 0.3;
@@ -342,7 +343,15 @@ pub struct Charger {
     i_term: f64,
     vin_min: f64,
     sup: G2,
+    /// a termination / recharge waiting out its deglitch time: (target state, time it was first seen)
+    pend: Option<(ChgState, f64)>,
+    /// output capacitance of the BAT pin (100 nF): keeps a charger with no battery, only a resistive load, solvable
+    cout: Cap2,
 }
+
+/// Termination and recharge deglitch (s): a charge state change between charging and done must hold this long, as on
+/// the real parts; without it a charger with no battery (only a resistive load) toggled at one time point.
+const CHG_DEGLITCH: f64 = 1e-3;
 
 impl Charger {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
@@ -371,6 +380,8 @@ impl Charger {
             i_term: p.num("i_term", 0.1),
             vin_min: p.num("vin_min", 4.0),
             sup: G2::default(),
+            pend: None,
+            cout: Cap2::default(),
         }))
     }
     fn v(&self, x: &[f64], pin: usize) -> f64 {
@@ -426,10 +437,12 @@ impl Device for Charger {
             *g = G2::new(s, n[*pin], n[self.gnd]);
         }
         self.sup = G2::new(s, n[self.vcc], n[self.gnd]);
+        self.cout = Cap2::new(s, n[self.bat], n[self.gnd]);
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let p = self.pv;
         self.fd.load(cx, |v, i| chg_i(&p, v, i));
+        self.cout.load(cx, 100e-9);
         let charging = self.st == ChgState::Charging;
         let done = self.st == ChgState::Done;
         for (_, g, when_chg) in &self.stat {
@@ -439,7 +452,18 @@ impl Device for Charger {
         supply(&self.sup, cx, 0.3e-3);
     }
     fn event(&self, a: &AcceptCtx) -> bool {
-        !a.dc && self.next(a.x) != self.st
+        // input lost / restored is located exactly; termination and recharge wait out the deglitch time instead
+        let n = self.next(a.x);
+        !a.dc && n != self.st && (n == ChgState::Off || self.st == ChgState::Off)
+    }
+    fn has_breakpoints(&self) -> bool {
+        true
+    }
+    fn next_breakpoint(&self, t: f64) -> f64 {
+        match self.pend {
+            Some((_, t0)) if t0 + CHG_DEGLITCH > t => t0 + CHG_DEGLITCH,
+            _ => f64::INFINITY,
+        }
     }
     fn save(&self) -> Vec<f64> {
         // termination latches (Done until the battery sags): keep the charge state
@@ -457,6 +481,7 @@ impl Device for Charger {
                 _ => ChgState::Off,
             };
             self.pv.on = self.st == ChgState::Charging;
+            self.pend = None;
         }
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
@@ -464,8 +489,27 @@ impl Device for Charger {
         for _ in 0..3 {
             let n = self.next(a.x);
             if n == self.st {
+                self.pend = None;
                 break;
             }
+            if n != ChgState::Off && self.st != ChgState::Off {
+                // the operating point is the start of a charge: it never terminates there
+                if a.dc {
+                    break;
+                }
+                match self.pend {
+                    Some((p, t0)) if p == n => {
+                        if a.t < t0 + CHG_DEGLITCH * (1.0 - 1e-9) {
+                            break;
+                        }
+                    }
+                    _ => {
+                        self.pend = Some((n, a.t));
+                        break;
+                    }
+                }
+            }
+            self.pend = None;
             self.st = n;
             ch = true;
         }
@@ -483,6 +527,9 @@ impl Device for Charger {
         out[self.vcc] += i[1];
         out[self.gnd] += i[2];
         out[self.prog] += i[3];
+        let ic = self.cout.current(_st);
+        out[self.bat] += ic;
+        out[self.gnd] -= ic;
         let charging = self.st == ChgState::Charging;
         let done = self.st == ChgState::Done;
         for (pin, g, when_chg) in &self.stat {

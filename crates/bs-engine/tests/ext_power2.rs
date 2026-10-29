@@ -192,3 +192,31 @@ fn stepdrv_chopper_ripple() {
     let (lo, hi) = win("I(L2)", 2.4e-3, 2.85e-3);
     assert!(hi < r * 1.03 && lo > r * 0.8, "B {lo}..{hi}");
 }
+
+/// audit-ext EXT-05: an MCP73831 with no battery (only a resistor on VBAT) used to stop the transient at t = 0
+/// (termination and recharge toggled at one time point); with the 1 ms deglitch it runs and STAT flickers.
+#[test]
+fn charger_without_battery_runs() {
+    let c = net_var(
+        &[
+            ("V1", "vdc", &["vdd", "0"], r#"{"v":5}"#),
+            ("U1", "charger", &["stat", "0", "bat", "vdd", "prog"], "{}"),
+            ("RP", "res", &["prog", "0"], r#"{"r":10e3}"#),
+            ("RB", "res", &["bat", "0"], r#"{"r":10e3}"#),
+            ("RS", "res", &["vdd", "stat"], r#"{"r":10e3}"#),
+        ],
+        &[("U1", "mcp73831")],
+    );
+    let op = analysis::op(&c).unwrap();
+    assert!(!op.diags.iter().any(|d| d.code == "W_DC_CYCLE"), "{:?}", op.diags);
+    let w = analysis::tran(&c, 10e-3, 1e-5).unwrap_or_else(|d| panic!("{d:#?}"));
+    // the state flips no faster than the deglitch time
+    let s = w.series.iter().find(|s| s.name == "V(stat)").unwrap();
+    let mut flips = 0;
+    for k in 1..s.values.len() {
+        if (s.values[k] > 2.5) != (s.values[k - 1] > 2.5) {
+            flips += 1;
+        }
+    }
+    assert!(flips >= 2 && flips <= 12, "{flips}");
+}
