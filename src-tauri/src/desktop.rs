@@ -38,6 +38,9 @@ pub struct DesktopState {
     dirty: Mutex<(bool, Vec<String>)>,
     /// Set once the user confirmed closing (or there was nothing to save): the next close goes through.
     closing: Mutex<bool>,
+    /// The unsaved-changes question is on screen: a second close click (the box is not modal to the window) must not
+    /// stack another one, whose "Save" would start a second save of every tab.
+    asking: Mutex<bool>,
 }
 
 /// Lock that survives a panic in another holder (a poisoned lock must not take every later command down with it).
@@ -364,6 +367,13 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
     let Some(st) = app.try_state::<DesktopState>() else { return };
     let Some(what) = close_prompt(&st) else { return };
     api.prevent_close();
+    {
+        let mut asking = lock(&st.asking);
+        if *asking {
+            return;
+        }
+        *asking = true;
+    }
     std::thread::spawn(move || {
         let r = app
             .dialog()
@@ -373,6 +383,7 @@ pub fn on_window_event<R: Runtime>(w: &tauri::Window<R>, ev: &tauri::WindowEvent
             .buttons(MessageDialogButtons::YesNoCancelCustom("Save".into(), "Don't save".into(), "Cancel".into()))
             .blocking_show_with_result();
         let st = app.state::<DesktopState>();
+        *lock(&st.asking) = false;
         match r {
             MessageDialogResult::Yes => save_and_close(&app),
             MessageDialogResult::Custom(ref s) if s == "Save" => save_and_close(&app),
