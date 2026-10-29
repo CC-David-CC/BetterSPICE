@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "linux": {
+      "deb": {
+        "section": "electronics",
+        "files": {
+          "/usr/share/mime/packages/betterspice.xml": "installer/linux/betterspice-mime.xml",
+          "/usr/share/icons/hicolor/48x48/mimetypes/application-x-betterspice-circuit.png": "icons/filetypes/linux/application-x-betterspice-circuit-48.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/application-x-betterspice-circuit.png": "icons/filetypes/linux/application-x-betterspice-circuit-256.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/application-x-betterspice-part.png": "icons/filetypes/linux/application-x-betterspice-part-48.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/application-x-betterspice-part.png": "icons/filetypes/linux/application-x-betterspice-part-256.png",
+          "/usr/share/icons/hicolor/48x48/mimetypes/application-x-betterspice-symbol.png": "icons/filetypes/linux/application-x-betterspice-symbol-48.png",
+          "/usr/share/icons/hicolor/256x256/mimetypes/application-x-betterspice-symbol.png": "icons/filetypes/linux/application-x-betterspice-symbol-256.png"
+        },
+        "postInstallScript": "installer/linux/postinst.sh",
+        "postRemoveScript": "installer/linux/postrm.sh",
+        "desktopTemplate": "installer/linux/betterspice.desktop",
+        "depends": [
+          "libgomp1"
+        ]
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
+  }
+}

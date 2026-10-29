@@ -403,10 +403,30 @@ impl Headless {
                 let d = self.doc_mut()?.to_string();
                 let r = if accurate_needed(&d) {
                     let base = self.path.as_ref().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-                    accurate_simulate(&d, &analysis, a, &base).map_err(|e| {
-                        let first = e.get(0).map(|x| format!("{} {}", x["message"].as_str().unwrap_or(""), x["fix"].as_str().unwrap_or(""))).unwrap_or_else(|| "The accurate (ngspice) run failed.".into());
-                        hub::RpcError { code: -32010, message: first, data: Some(json!({ "diags": e })) }
-                    })?
+                    match accurate_simulate(&d, &analysis, a, &base) {
+                        Ok(r) => r,
+                        // Cadence-encrypted models and no PSpice here: the built-in engine with the parts' fitted
+                        // models, the reason kept as a warning (as the app's Simulate does)
+                        Err(e) if e.as_array().is_some_and(|v| v.iter().any(|x| x["code"] == "E_PSPICE_MISSING")) => {
+                            let mut r = crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?;
+                            let warn: Vec<Value> = e.as_array().into_iter().flatten().filter(|x| x["code"] == "E_PSPICE_MISSING").map(|x| {
+                                let mut w = x.clone();
+                                w["severity"] = json!("Warning");
+                                w
+                            }).collect();
+                            if let Some(o) = r.as_object_mut() {
+                                let mut ds = o.get("diags").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                                ds.extend(warn);
+                                o.insert("diags".into(), Value::Array(ds));
+                                o.insert("engine".into(), json!("bs-engine (fitted models: PSpice not available)"));
+                            }
+                            r
+                        }
+                        Err(e) => {
+                            let first = e.get(0).map(|x| format!("{} {}", x["message"].as_str().unwrap_or(""), x["fix"].as_str().unwrap_or(""))).unwrap_or_else(|| "The accurate (ngspice) run failed.".into());
+                            return Err(hub::RpcError { code: -32010, message: first, data: Some(json!({ "diags": e })) });
+                        }
+                    }
                 } else {
                     crate::sim::simulate_in(&d, self.path.as_deref(), &analysis, a).map_err(diags_err)?
                 };

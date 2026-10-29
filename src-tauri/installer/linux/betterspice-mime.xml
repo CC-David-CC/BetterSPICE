@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- BetterSPICE file types (installed by the .deb to /usr/share/mime/packages) -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-betterspice-circuit">
+    <comment>BetterSPICE circuit</comment>
+    <glob pattern="*.bsc"/>
+    <icon name="application-x-betterspice-circuit"/>
+  </mime-type>
+  <mime-type type="application/x-betterspice-part">
+    <comment>BetterSPICE part definition</comment>
+    <glob pattern="*.bspart"/>
+    <icon name="application-x-betterspice-part"/>
+  </mime-type>
+  <mime-type type="application/x-betterspice-symbol">
+    <comment>BetterSPICE schematic symbol</comment>
+    <glob pattern="*.bssym"/>
+    <icon name="application-x-betterspice-symbol"/>
+  </mime-type>
+</mime-info>

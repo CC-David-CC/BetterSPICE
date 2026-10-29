@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../target/installer-stage/ti/PSpice-For-TI_setup.exe": "prereq/PSpice-For-TI_setup.exe"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Categories=Development;Electronics;Engineering;
+Comment={{comment}}
+Exec={{exec}} %F
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name={{name}}
+GenericName=Circuit simulator
+Keywords=spice;circuit;simulator;electronics;schematic;ngspice;
+Terminal=false
+Type=Application
+MimeType=application/x-betterspice-circuit;application/x-betterspice-part;application/x-betterspice-symbol;

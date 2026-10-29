@@ -131,9 +131,22 @@ const numP = (p: Json, key: string, d?: number): number | undefined => {
 
 async function runAnalysis(analysis: string, p: Json): Promise<Json> {
   const json = JSON.stringify(engineInputDoc());
+  // Cadence-encrypted models and no PSpice here: the built-in engine runs the parts' fitted models, the reason stays
+  // with the result as a warning (as the Simulate button does)
+  let fallback: Json | null = null;
   if (D.isDesktop()) {
-    try { return await D.simulate(json, analysis, p); } catch (diags: any) { throw new RpcError(E_TOOL, diags?.[0] ? `${diags[0].message} ${diags[0].fix}` : String(diags), { diags }); }
+    try { return await D.simulate(json, analysis, p); } catch (diags: any) {
+      const psp = Array.isArray(diags) ? diags.find((x: any) => x?.code === 'E_PSPICE_MISSING') : null;
+      if (!psp) throw new RpcError(E_TOOL, diags?.[0] ? `${diags[0].message} ${diags[0].fix}` : String(diags), { diags });
+      fallback = { ...psp, severity: 'Warning' };
+    }
   }
+  const r = await builtIn(analysis, p, json);
+  return fallback ? { ...r, diags: [...((r as any).diags ?? []), fallback], note: (fallback as any).message } : r;
+}
+
+/** The analysis in the built-in (WASM) engine. */
+async function builtIn(analysis: string, p: Json, json: string): Promise<Json> {
   const m = await wasmEngine();
   const d = C.doc.peek();
   try {
