@@ -78,3 +78,6 @@ export function limitReason(l: ParamLimit | undefined, v: number, unit = ''): st
   if (l.le !== undefined && !(v <= l.le)) return `must be at most ${eng(l.le, unit)}`;
   return null;
 }
+
+/** a 0 / 1 choice reads No / Yes (a model level 1 / 2 / 3 stays numbers) */
+export const yesNo = (o: string[]) => o.length === 2 && o.includes('0') && o.includes('1');

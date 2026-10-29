@@ -684,3 +684,22 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .insp-model { grid-template-columns: minmax(0, 1fr) auto; }
 .insp-model .mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 .insp-btn.sm { height: 26px; padding: 0 10px; font-size: 12px; }
+/* All parameters (model dialog): search, groups, one row per parameter with the inspector's inputs */
+.md-adv { padding-top: 0; }
+.md-adv-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 12px 0 6px; background: var(--surface); }
+.md-adv-bar .srch { flex: 1; min-width: 0; }
+.md-adv-bar .chip { flex: none; }
+.md-adv-hint { margin: 0 0 6px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.arow { grid-template-columns: minmax(170px, 1.1fr) minmax(150px, 210px) minmax(0, 1fr) 52px; padding: 6px 0 6px 10px; }
+.arow.hd { padding-top: 4px; padding-bottom: 4px; }
+.arow.changed { box-shadow: inset 2px 0 0 var(--accent); }
+.arow .nm { display: grid; gap: 1px; min-width: 0; }
+.arow .nm b, .arow .nm .insp-lab { color: var(--text); font-size: 13px; font-weight: 600; }
+.arow .nm .key { font-size: 11px; color: var(--faint); }
+.aval { display: grid; gap: 3px; min-width: 0; }
+.aval .input { height: 28px; }
+.ares { text-align: right; }
+.agrp-h { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--rule); font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.agrp-h span { color: var(--faint); letter-spacing: 0; font-weight: 500; }
+.arow.pwl-row .pwl { grid-column: 2 / -1; }
+@media (max-width: 900px) { .arow { grid-template-columns: minmax(0, 1fr) minmax(130px, 45%); } .arow .rng { grid-column: 1; } .arow .ares { grid-column: 2; } .arow.hd span:nth-child(n+3) { display: none; } }

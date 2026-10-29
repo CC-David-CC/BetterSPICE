@@ -16,7 +16,7 @@ import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { paramDefs, typeKeys, basicDefs, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
-import { hinted } from '@/panels/inspector/paramHints';
+import { hinted, yesNo } from '@/panels/inspector/paramHints';
 import { ParamInput, ScrubLabel } from '@/panels/inspector/ParamInput';
 import { liveStart, livePush, liveEnd } from '@/panels/inspector/ParamSlider';
 import { QUICK, kindOf, quickKindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, bspartKind, type QuickKind } from './quick';
@@ -363,14 +363,14 @@ function AdvancedTab({ part }: { part: Part }) {
             const v = isNum ? (typeof raw === 'number' ? raw : parseEng(String(raw))) : NaN;
             const unit = d.unit ?? '';
             const range = d.min !== undefined && d.max !== undefined ? `${eng(d.min, unit)} … ${eng(d.max, unit)}` : '';
-            const dtext = typeof df === 'number' ? (isFinite(df) ? eng(df, unit, 4) : '∞') : String(df || '–');
+            const dtext = d.options && yesNo(d.options) ? (String(df) === '1' ? 'Yes' : 'No') : typeof df === 'number' ? (isFinite(df) ? eng(df, unit, 4) : '∞') : String(df || '–');
             return (
               <div key={d.key} class={'arow' + (changed(d) ? ' changed' : '')}>
                 {isNum ? <span class="nm"><ScrubLabel htmlFor={id} text={d.label} def={d} v={v} onStart={() => liveStart(`${part.id}.${d.key}`)} onLive={x => livePush(part.id, d.key, x)} onEnd={liveEnd} /><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span> : nm}
                 <div class="aval">
                   {d.options ? (
                     <select id={id} class="input" value={String(raw)} onChange={e => { const x = (e.currentTarget as HTMLSelectElement).value; setParam(part.id, d.key, isFinite(Number(x)) ? Number(x) : x); }}>
-                      {d.options.map(o => <option key={o} value={o}>{o}</option>)}
+                      {d.options.map(o => <option key={o} value={o}>{yesNo(d.options!) ? (o === '0' ? 'No' : 'Yes') : o}</option>)}
                     </select>
                   ) : !isNum ? (
                     <input id={id} class="input" value={String(raw)} aria-label={d.label}

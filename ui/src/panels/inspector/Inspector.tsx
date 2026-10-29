@@ -17,7 +17,7 @@ import { quickKindOf } from '@/panels/model/quick';
 import { TlineExtra, TlineGeo, tlineDefs } from './tline';
 import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
 import { ParamInput, ScrubLabel, SliderToggle, sliderShown } from './ParamInput';
-import { hinted } from './paramHints';
+import { hinted, yesNo } from './paramHints';
 import { uiRequest } from '@/editor/signals';
 
 function advancedCount(part: Part, defs: ParamDef[]) {
@@ -85,7 +85,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
         <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
         <select id={`f-${d.key}`} class="input" value={mixed ? '' : String(raw)} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; if (v !== '') set(isFinite(Number(v)) ? Number(v) : v); }}>
           {mixed && <option value="">mixed</option>}
-          {d.options.map(o => <option key={o} value={o}>{o === '0' ? 'No' : o === '1' ? 'Yes' : o}</option>)}
+          {d.options.map(o => <option key={o} value={o}>{yesNo(d.options!) ? (o === '0' ? 'No' : 'Yes') : o}</option>)}
         </select>
         {d.note && <span class="insp-note">{d.note}</span>}
       </div>

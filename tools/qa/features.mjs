@@ -116,7 +116,7 @@ await step('model', async () => {
   await sleep(400);
   const afterQ = JSON.stringify(await ev(id => window.__bsState.C.doc.peek().parts.find(p => p.id === id)?.p, d1.id));
   check('model', 'quick model changes the part parameters', afterQ !== before, `apply=${applyQ} before=${before.slice(0, 120)} after=${afterQ.slice(0, 160)}`);
-  await clickText(/^Advanced/);
+  await clickText(/^(Advanced|All parameters)/);
   await sleep(300);
   await shot('feat-model-advanced');
   const advInputs = (await page.$$('[role="dialog"] input')).length;
