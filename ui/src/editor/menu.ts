@@ -140,6 +140,22 @@ function clickAction(part: BscPart): { key: string; next: (v: number) => number;
   }
 }
 
+/** "Edit points…": the first cell of the inspector's PWL table takes the focus. The edit request alone focused the
+ *  inspector's first field, the Source type list (a typed letter turned the source into DC or sine). Waits for the
+ *  table (the inspector may still be opening), then a few frames more: the shell and the inspector focus their own
+ *  first field a frame or two after the request. */
+function focusPwlTable() {
+  const until = performance.now() + 1500;
+  let after = -1;
+  const tick = () => {
+    const cell = document.querySelector<HTMLElement>('.insp-field.pwl input[data-cell="0-0"], .insp-field.pwl input');
+    if (cell && after < 0) after = 3;
+    if (cell && after-- === 0) { cell.focus(); cell.scrollIntoView({ block: 'nearest' }); if (cell instanceof HTMLInputElement) cell.select(); return; }
+    if (performance.now() < until) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 /** Types that take no device model: no Assign / Quick model in their menu. */
 const NO_MODEL = /^(gnd|switch|sw|wireseg|vdc|vsin|vpulse|vpwl|vsquare|vfunc|ifunc|idc|isin|battery)$/;
 
@@ -166,7 +182,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ...(part && (part.type === 'switch' || (part.type === 'sw' && !/^(push_|dip)/.test(part.variant || '')) || clickAction(part)) ? [[part.type === 'encoder' ? 'Step one detent' : 'Toggle', 'Click', () => toggleSwitch(partId)] as Item] : []),
     ...(part && part.type === 'gnd' ? groundItems(part, x, y) : []),
     ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
-    ...(part && part.type === 'vpwl' ? [['Edit points…', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }] as Item] : []),
+    ...(part && part.type === 'vpwl' ? [['Edit points…', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; focusPwlTable(); }] as Item] : []),
     // a Subcircuit / IC without a model: draw its inside as a sheet (it opens in its own tab)
     ...(part && isBlankSubckt(part) ? [['Edit subcircuit', 'Dbl-click', () => editSubcircuit(partId)] as Item] : []),
     ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', isBlankSubckt(part) ? '' : 'Dbl-click', () => openModelDialog(partId, 'library')], ...(quickKindOf(part) ? [['Quick model…', '', () => openModelDialog(partId, 'quick')]] : [])] as Item[] : []),
