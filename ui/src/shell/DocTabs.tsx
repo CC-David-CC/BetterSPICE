@@ -95,6 +95,7 @@ export function DocTabs() {
               const open = async () => { if (t.id !== activeTab.peek()) switchTab(t.id); await gotoSheetPath(sh.ids); };
               return (
                 <div key={t.id + ':' + key} class={'doctab dt-sheet' + (son ? ' on' : '')} role="tab" aria-selected={son}
+                  onMouseDown={e => { if (e.button === 1) e.preventDefault(); /* no autoscroll on a middle click, as on the circuit's tab */ }}
                   onMouseUp={e => { if (e.button === 1) { e.preventDefault(); closeSheetTab(t.id, sh.ids); } }}>
                   <button class="dt-l" onClick={open} title={`Subcircuit ${sh.name} of ${name}: its edits are part of ${name} (saved and simulated with it)`}>↳ {sh.name}</button>
                   <button class="dt-x" aria-label={`Close subcircuit ${sh.name}`} title="Close this sheet's tab" onClick={() => closeSheetTab(t.id, sh.ids)}>×</button>
