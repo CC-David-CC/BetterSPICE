@@ -50,6 +50,32 @@ fn chip_placeholder_draws_idd_and_leaks() {
     let op = analysis::op(&c).unwrap();
     // only the clamp leakage (1 pS to VDD) against the 1 nS leak: millivolts
     assert!(v(&op, "o1").abs() < 0.01, "{}", v(&op, "o1"));
+    // the generic IC box is documented behaviour (supply load, high-impedance pins), not a missing model
+    assert!(!op.diags.iter().any(|d| d.code == "W_NO_MODEL"), "{:?}", op.diags);
+    let k = op.part_ids.iter().position(|p| p == "U2").unwrap();
+    assert!(close(op.pin_i[k][0], 1e-3, 1e-3), "{}", op.pin_i[k][0]);
+}
+
+#[test]
+fn reg_chip_rejects_a_bad_register_map() {
+    // i2c_dev / spi_dev: regs needs register=value pairs inside the map, ro numbers or ranges, value_reg inside the map
+    for (variant, params, key) in [
+        ("i2c_dev", r#"{"regs":"0x00"}"#, "regs"),
+        ("i2c_dev", r#"{"regs":"0x10=0x01","size":16}"#, "regs"),
+        ("spi_dev", r#"{"regs":"0x80=1"}"#, "regs"),
+        ("spi_dev", r#"{"ro":"0x05-0x02"}"#, "ro"),
+        ("i2c_dev", r#"{"value_reg":15,"size":16}"#, "value_reg"),
+    ] {
+        let n = if variant == "spi_dev" { 7 } else { 6 };
+        let pins: Vec<String> = (0..n).map(|k| format!("[{},0]", 10 + 2 * k)).collect();
+        let j = format!(
+            r#"{{"bsc":1,"name":"t","parts":[{{"id":"V1","type":"vdc","pins":[[10,0],[12,0]],"p":{{"v":3.3}}}},{{"id":"G","type":"gnd","pins":[[12,0]]}},{{"id":"U1","type":"chip","variant":"{variant}","pins":[{}],"p":{params}}}],"wires":[]}}"#,
+            pins.join(",")
+        );
+        let r = bs_engine::load(&j);
+        let d = r.err().unwrap_or_else(|| panic!("{variant} {params} loads"));
+        assert!(d.iter().any(|d| d.code == "E_PARAM" && d.message.contains(key)), "{variant} {params}: {d:?}");
+    }
 }
 
 #[test]

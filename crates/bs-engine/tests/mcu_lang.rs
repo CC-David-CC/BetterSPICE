@@ -454,3 +454,79 @@ fn spi_flash_id_program_and_read() {
     assert!(d.iter().all(|d| d.code != "W_NO_MODEL" && !d.code.starts_with("W_MCU")), "{d:?}");
     assert_eq!(logs(&mut l, "U1"), ["id 239 64 21", "busy 1", "165 60"]);
 }
+
+// ------------------------------------------------------------- generic I2C / SPI register devices (chip_reg.rs)
+
+/// An MCU, an `i2c_dev` (VDD GND SCL SDA INT ADDR, ADDR on `addr_net`) with pull-ups on SDA, SCL and INT.
+fn i2c_dev(code: &str, params: &str, addr_net: &str, t: f64) -> (Live, Vec<Diag>) {
+    let mut l = live(
+        &[
+            ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+            ("U1", "mcu", &["v", "0", "sda", "scl"], prog(code)),
+            ("U2", "chip", leak_pins(&["v", "0", "scl", "sda", "int", addr_net]), leak(params.to_string())),
+            ("RP1", "res", &["sda", "v"], r#"{"r":4700}"#),
+            ("RP2", "res", &["scl", "v"], r#"{"r":4700}"#),
+            ("RP3", "res", &["int", "v"], r#"{"r":10000}"#),
+        ],
+        &[("U2", "i2c_dev")],
+        1e-5,
+    );
+    let d = run(&mut l, t);
+    (l, d)
+}
+
+fn leak_pins(p: &[&str]) -> &'static [&'static str] {
+    Box::leak(p.iter().map(|s| leak(s.to_string())).collect::<Vec<_>>().into_boxed_slice())
+}
+
+#[test]
+fn i2c_dev_register_map_read_write_ro_value_and_nack() {
+    // TMP102-like map: 0x00 / 0x01 initial values, 0x05 read-only, the dragged reading (25 x 16 = 0x0190) at 0x02..0x03
+    let params = r#"{"addr":72,"regs":"0x00=0x12 0x01=0x34 0x05=0xAB","ro":"0x05","value":25,"scale":16,"value_reg":2,"int_above":20}"#;
+    let code = "bus I i2c SDA SCL 400kHz\nsend I 0x48 0x00\nread I 0x48 4 into x\nprint I.byte(0) I.byte(1) I.byte(2) I.byte(3)\nsend I 0x48 0x01 0x77\nsend I 0x48 0x05 0x00\nsend I 0x48 0x01\nread I 0x48 1 into y\nprint \"w\" I.byte(0)\nsend I 0x48 0x05\nread I 0x48 1 into z\nprint \"ro\" I.byte(0)\nsend I 0x49 0x00\nprint \"other\" I.ack\nsend I 0x48 0x00\nprint \"mine\" I.ack\n";
+    let (mut l, d) = i2c_dev(code, params, "0", 3e-3);
+    assert!(d.iter().all(|d| d.code != "W_NO_MODEL" && d.code != "E_SCRIPT"), "{d:?}");
+    assert_eq!(logs(&mut l, "U1"), ["18 52 1 144", "w 119", "ro 171", "other 0", "mine 1"]);
+    // the register contents are live values; INT (open drain) is low: value 25 >= int_above 20
+    assert_eq!(ro(&l, "U2", "reg_01"), 119.0);
+    assert_eq!(ro(&l, "U2", "reg_02"), 1.0);
+    assert_eq!(ro(&l, "U2", "reg_03"), 144.0);
+    assert_eq!(ro(&l, "U2", "reg_05"), 171.0);
+    assert!(node(&l, "int") < 0.3, "{}", node(&l, "int"));
+    // dragging the reading while running: 10 x 16 = 0x00A0 in place, below int_above, so INT is released
+    l.set_param("U2", "value", 10.0).unwrap();
+    run(&mut l, 1e-4);
+    assert_eq!((ro(&l, "U2", "reg_02"), ro(&l, "U2", "reg_03")), (0.0, 160.0));
+    assert!(node(&l, "int") > 3.2, "{}", node(&l, "int"));
+    assert_eq!(ro(&l, "U2", "reg_01"), 119.0, "the registers keep their contents");
+    // ADDR high: the device answers at addr + 1 (0x49) and no longer at 0x48
+    let code = "bus I i2c SDA SCL 400kHz\nsend I 0x48 0x00\nprint \"0x48\" I.ack\nsend I 0x49 0x00\nread I 0x49 1 into x\nprint \"0x49\" I.ack I.byte(0)\n";
+    let (mut l, _) = i2c_dev(code, r#"{"addr":72,"regs":"0x00=0x5A"}"#, "v", 2e-3);
+    assert_eq!(logs(&mut l, "U1"), ["0x48 0", "0x49 1 90"]);
+    // no int_above: INT stays released (pulled up)
+    assert!(node(&l, "int") > 3.2, "{}", node(&l, "int"));
+}
+
+#[test]
+fn spi_dev_command_byte_write_read_and_miso_high_z() {
+    // two spi_dev on one MISO: U3 is never selected (CS tied high), so its MISO must be high impedance
+    let code = "bus S spi SCK MOSI MISO CS 1MHz\nsend S 0x80 0 0\nprint S.byte(1) S.byte(2)\nsend S 0x02 0xC3 0x3C\nsend S 0x82 0 0\nprint S.byte(1) S.byte(2)\nsend S 0xA0 0 0\nprint S.byte(1) S.byte(2)\nsend S 0x00 0x99\nsend S 0x80 0\nprint \"ro\" S.byte(1)\n";
+    let mut l = live(
+        &[
+            ("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#),
+            ("U1", "mcu", &["v", "0", "sck", "mosi", "miso", "cs"], prog(code)),
+            ("U2", "chip", &["v", "0", "sck", "mosi", "miso", "cs", ""], r#"{"regs":"0x00=0x12 0x01=0x34","ro":"0x00","value":-1,"value_reg":32}"#),
+            ("U3", "chip", &["v", "0", "sck", "mosi", "miso", "v", ""], r#"{"regs":"0x00=0xFF 0x01=0xFF"}"#),
+            ("RC", "res", &["cs", "v"], r#"{"r":10000}"#),
+        ],
+        &[("U2", "spi_dev"), ("U3", "spi_dev")],
+        1e-6,
+    );
+    let d = run(&mut l, 1e-3);
+    assert!(d.iter().all(|d| d.code != "W_NO_MODEL" && !d.code.starts_with("W_MCU") && d.code != "E_SCRIPT"), "{d:?}");
+    assert_eq!(logs(&mut l, "U1"), ["18 52", "195 60", "255 255", "ro 18"]);
+    assert_eq!(ro(&l, "U2", "reg_02"), 195.0);
+    assert_eq!(ro(&l, "U2", "reg_03"), 60.0);
+    assert_eq!(ro(&l, "U2", "reg_00"), 18.0);
+    assert_eq!(ro(&l, "U3", "reg_02"), 0.0);
+}

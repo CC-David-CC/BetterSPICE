@@ -32,22 +32,22 @@ enum Ph {
     Ign,
 }
 
-/// Bit-level I2C target with a register pointer.
+/// Bit-level I2C target with a register pointer (also used by `chip_reg.rs`).
 #[derive(Clone, Debug)]
-struct I2cT {
-    addr: u8,
+pub(super) struct I2cT {
+    pub(super) addr: u8,
     ph: Ph,
     bit: u8,
     sh: u8,
     out: u8,
     mack: bool,
-    low: bool,
+    pub(super) low: bool,
     first: bool,
-    scl: bool,
-    sda: bool,
+    pub(super) scl: bool,
+    pub(super) sda: bool,
 }
 
-enum Ev {
+pub(super) enum Ev {
     Start,
     Stop,
     /// a data byte written (first = the first after the address)
@@ -57,11 +57,11 @@ enum Ev {
 }
 
 impl I2cT {
-    fn new(addr: u8) -> I2cT {
+    pub(super) fn new(addr: u8) -> I2cT {
         I2cT { addr, ph: Ph::Idle, bit: 0, sh: 0, out: 0xFF, mack: false, low: false, first: true, scl: true, sda: true }
     }
     /// New levels; `ready` = the device answers its address; `next` gives a read byte.
-    fn step(&mut self, scl: bool, sda: bool, ready: bool, ev: &mut Vec<Ev>) {
+    pub(super) fn step(&mut self, scl: bool, sda: bool, ready: bool, ev: &mut Vec<Ev>) {
         let (scl0, sda0) = (self.scl, self.sda);
         (self.scl, self.sda) = (scl, sda);
         if scl && scl0 && sda != sda0 {
@@ -128,7 +128,7 @@ impl I2cT {
         }
     }
     /// Load the byte to send and drive its first bit.
-    fn load(&mut self, b: u8) {
+    pub(super) fn load(&mut self, b: u8) {
         self.out = b;
         self.low = b >> 7 & 1 == 0;
     }

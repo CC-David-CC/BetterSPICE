@@ -1,12 +1,15 @@
 //! `chip` placeholder ICs (DEVICES_EXT B9) and the `csa` current-sense
 //! amplifier (B4).
 //!
-//! chip: supply pins (VCC, VDD, V3, VBAT, AVDD, DVDD, VIN, V+) draw `idd`
-//! to the ground pins (GND, VSS, AGND, DGND, V-); every other pin is a
+//! chip: the bus variants are built in chip_mem.rs (eeprom, spi_flash, rtc),
+//! chip_uart.rs (usb_uart) and chip_reg.rs (i2c_dev, spi_dev). `generic` is a
+//! generic IC box: supply pins (VCC, VDD, V3, VBAT, AVDD, DVDD, VIN, V+) draw
+//! `idd` to the ground pins (GND, VSS, AGND, DGND, V-); every other pin is a
 //! high-impedance input: ESD clamps to the first supply / ground pin, 1 GOhm
 //! to ground (so nets driven only by the chip still have a DC path),
-//! optional 50 k pull-ups (`pullups`). W_NO_MODEL once. `generic` takes its
-//! pin names from `pinout` ("name:side name:side ...") or numbers them.
+//! optional 50 k pull-ups (`pullups`). Its inside can be drawn as a sheet in
+//! the editor (Edit subcircuit). `generic` takes its pin names from `pinout`
+//! ("name:side name:side ...") or numbers them.
 //!
 //! csa: out = clamp(gain (V(IN+) - V(IN-) - vos) + V(REF), rails) with a
 //! single pole at `bw` (internal node), output stage from VS / GND, bias
@@ -67,7 +70,20 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
     Some(match kind {
-        "chip" => vec![ge0("idd"), range("baud", 50.0, 12e6), ge0("send_at")],
+        "chip" => vec![
+            ge0("idd"),
+            range("baud", 50.0, 12e6),
+            ge0("send_at"),
+            range("addr", 0.0, 127.0),
+            range("size", 1.0, 256.0),
+            range("value_reg", 0.0, 255.0),
+            range("value_bytes", 1.0, 2.0),
+            any("value"),
+            any("scale"),
+            any("int_above"),
+            range("cpol", 0.0, 1.0),
+            range("cpha", 0.0, 1.0),
+        ],
         "csa" => vec![any("gain"), gt0("bw"), any("vos"), gt0("vcm_max"), ge0("rail"), ge0("ib")],
         _ => return None,
     })
@@ -78,6 +94,12 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
     if let Some(v) = p.variant.as_deref() {
         if !allowed.contains(&v) {
             out.push(variant_err(p, allowed));
+        }
+        // register map text (regs, ro, value_reg) of the I2C / SPI devices
+        if v == "i2c_dev" || v == "spi_dev" {
+            if let Err(d) = super::chip_reg::RegMap::parse(p, if v == "spi_dev" { 128 } else { 256 }) {
+                out.push(d);
+            }
         }
     }
 }
@@ -169,6 +191,10 @@ impl Chip {
         if p.variant.as_deref() == Some("usb_uart") {
             return super::chip_uart::UsbUart::build(p, chip_names(p));
         }
+        if matches!(p.variant.as_deref(), Some("i2c_dev" | "spi_dev")) {
+            return super::chip_reg::RegChip::build(p, chip_names(p));
+        }
+        // generic: a documented IC box (supply load, high-impedance pins); its inside can be drawn as a sheet
         Self::build_with(p, chip_names(p))
     }
 
@@ -186,7 +212,8 @@ impl Chip {
             clamps: Vec::new(),
             idd: p.num("idd", match p.kind.as_str() { "mcu" => 10e-3, "display" => 1.5e-3, _ => 1e-3 }),
             gnd_pin: gnds.first().copied(),
-            warned: false,
+            // chip generic is a documented IC box, not a missing model: no W_NO_MODEL (other placeholder types warn)
+            warned: p.kind == "chip",
             diags: Vec::new(),
         };
         let g0 = gnds.first().copied();

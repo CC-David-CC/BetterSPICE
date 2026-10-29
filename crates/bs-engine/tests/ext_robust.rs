@@ -469,7 +469,7 @@ fn every_library_part_builds_or_is_refused_by_name() {
                             built.push(format!("{ty}/{v}"));
                             // supply-current placeholders (pins open until a model is assigned, W_NO_MODEL style) and
                             // mechanical parts have no physics: capabilities() leaves them out on purpose
-                            let placeholder = matches!(ty.as_str(), "chip" | "display" | "tp" | "mhole" | "fiducial");
+                            let placeholder = matches!(ty.as_str(), "display" | "tp" | "mhole" | "fiducial");
                             if !claimed && !placeholder {
                                 bad.push(format!("{ty}/{v} builds but capabilities() does not list it (the library tags it symbol only)"));
                             }
