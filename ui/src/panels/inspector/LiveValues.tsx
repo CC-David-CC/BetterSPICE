@@ -17,7 +17,10 @@ function deviceRows(part: BscPart, V: number[], I: number[]): Row[] {
   const t = part.type;
   if (t === 'nmos' || t === 'pmos') {
     const [d, g, s] = [0, 1, 2];
-    const vgs = V[g] - V[s], vds = V[d] - V[s], vto = num(part, 'vto', t === 'nmos' ? 2 : -2);
+    const vgs = V[g] - V[s], vds = V[d] - V[s];
+    // the engines flip a depletion part's threshold (bs-engine mos.rs): N-channel -|vto|, P-channel +|vto|
+    let vto = num(part, 'vto', t === 'nmos' ? 2 : -2);
+    if (part.variant === 'dep') vto = t === 'nmos' ? -Math.abs(vto) : Math.abs(vto);
     const sg = t === 'nmos' ? 1 : -1, ov = sg * (vgs - vto);
     const region = ov <= 0 ? 'Off (cut-off)' : sg * vds < ov ? 'Linear (triode)' : 'Saturation';
     return [{ label: 'Vgs', value: vgs, unit: 'V' }, { label: 'Vds', value: vds, unit: 'V' }, { label: 'Id', value: I[d], unit: 'A', title: 'Drain current, into the drain' },
