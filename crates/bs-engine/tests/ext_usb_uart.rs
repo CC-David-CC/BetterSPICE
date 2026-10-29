@@ -145,3 +145,18 @@ fn unescape_send_text() {
     use bs_engine::devices::ext::chip_uart::unescape;
     assert_eq!(unescape(r"a\nb\r\t\\\x41\x7"), b"a\nb\r\t\\A\\x7".to_vec());
 }
+
+#[test]
+fn console_text_after_a_long_run_with_a_coarse_step() {
+    let code = "bus U uart TX RX 115200\nwhen U gets\n  send U U.byte + 1\nend\n";
+    let mcu_p = leak(serde_json::json!({ "code": code }).to_string());
+    let pins = bridge_pins("v", "v", "b2m", "m2b");
+    let parts: Vec<(&str, &str, &[&str], &str)> = vec![("V1", "vdc", &["v", "0"], r#"{"v":3.3}"#), ("UM", "mcu", &["v", "0", "m2b", "b2m"], mcu_p), ("UB", "chip", &pins, "{}")];
+    let mut l = Live::new(&net_var(&parts, &[("UB", "usb_uart")])).unwrap();
+    l.set_dt(1e-3);
+    run(&mut l, 2.0);
+    l.send_text("UB", "xyz").unwrap();
+    let d = run(&mut l, 0.5);
+    assert!(d.is_empty(), "{d:?}");
+    assert_eq!(logs(&mut l, "UB"), ["yz{\\x0B"]);
+}
