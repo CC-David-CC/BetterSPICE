@@ -6,6 +6,9 @@ export interface ParamDef {
   /** optional presentation hints (inspector/paramHints.ts fills them for the common types when absent): the heading in
    *  All parameters, a linear Up / Down step, standard values to pick from, and the values that are refused */
   group?: string; step?: number; presets?: number[] | 'E6' | 'E12' | 'E24'; limit?: ParamLimit;
+  /** the key may be left unset (the engine then derives the value): the text shown in its place ("from the operating
+   *  point"); an empty entry removes the key. A def whose default is ∞ or "auto" can always be unset (paramHints.ts) */
+  unset?: string;
   /** only for parts whose model reads it (a variant, a regulator kind, a MOSFET level); other names the engine accepts
    *  for the key (`cj0` for `cjo`); `canon`: the documented key when paramDefs shows the alias a part carries */
   when?: (part: { type: string; variant?: string; p?: Record<string, unknown> }) => boolean; aliases?: string[]; canon?: string;

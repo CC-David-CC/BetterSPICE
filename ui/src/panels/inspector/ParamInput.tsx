@@ -8,18 +8,20 @@ import type { Part } from '@/shell/adapters';
 import { EngInput, stepValue } from '@/shell/EngInput';
 import { eng, parseEng } from '@/shell/format';
 import type { ParamDef } from './params';
-import { limitReason, presetValues } from './paramHints';
+import { limitReason, presetValues, unsetText } from './paramHints';
 
 interface InputProps {
   id: string; label: string; def: ParamDef;
-  /** raw value as text: a number, "mixed" or "∞" */
+  /** raw value as text: a number, "mixed" or "∞"; "" when the key is not set (see onUnset) */
   value: string;
   onChange: (v: number) => void;
   class?: string;
+  /** the field can be left unset (unsetText(def)): empty, ∞ or "auto" calls this (the key is removed) */
+  onUnset?: () => void;
 }
 
 /** The field's input and, under the row, why the text typed cannot be used. Renders two grid items. */
-export function ParamInput({ id, label, def, value, onChange, class: cls = 'input insp-in' }: InputProps) {
+export function ParamInput({ id, label, def, value, onChange, class: cls = 'input insp-in', onUnset }: InputProps) {
   const [why, setWhy] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const unit = def.unit ?? '';
@@ -29,7 +31,7 @@ export function ParamInput({ id, label, def, value, onChange, class: cls = 'inpu
     <>
       <div class={'pi' + (presets.length ? ' has-pre' : '') + (editing && unit ? ' has-unit' : '')}>
         <EngInput id={id} class={cls} label={label} unit={unit} value={value} step={def.step} presets={presets.length ? presets : undefined}
-          validate={x => limitReason(def.limit, x, unit)} onInvalid={setWhy} onEditing={setEditing}
+          validate={x => limitReason(def.limit, x, unit)} onInvalid={setWhy} onEditing={setEditing} unset={onUnset ? unsetText(def) : undefined} onUnset={onUnset}
           onChange={s => onChange(parseEng(s))} />
         {editing && unit && <span class="pi-unit" aria-hidden="true">{unit}</span>}
         {presets.length > 0 && <PresetMenu label={label} unit={unit} v={v} values={presets} onPick={onChange} />}

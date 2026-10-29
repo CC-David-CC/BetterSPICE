@@ -79,5 +79,16 @@ export function limitReason(l: ParamLimit | undefined, v: number, unit = ''): st
   return null;
 }
 
+/** What a field shows when its key is not set, for a field that can be left unset (else undefined): the def's own
+ *  `unset` text, "∞" for an infinite default (no breakdown, no Early effect), "auto" for a derived one. */
+export function unsetText(d: ParamDef): string | undefined {
+  return d.unset ?? (d.def === Infinity ? '∞' : d.def === 'auto' ? 'auto' : undefined);
+}
+
+/** A part's raw value for a field that can be unset counts as unset: missing, empty, or the word auto. */
+export function isUnsetRaw(raw: unknown): boolean {
+  return raw === undefined || raw === null || (typeof raw === 'string' && /^\s*(auto)?\s*$/i.test(raw));
+}
+
 /** a 0 / 1 choice reads No / Yes (a model level 1 / 2 / 3 stays numbers) */
 export const yesNo = (o: string[]) => o.length === 2 && o.includes('0') && o.includes('1');

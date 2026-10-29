@@ -16,7 +16,7 @@ import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { paramDefs, typeKeys, basicDefs, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
-import { hinted, yesNo } from '@/panels/inspector/paramHints';
+import { hinted, isUnsetRaw, unsetText, yesNo } from '@/panels/inspector/paramHints';
 import { ParamInput, ScrubLabel } from '@/panels/inspector/ParamInput';
 import { liveStart, livePush, liveEnd } from '@/panels/inspector/ParamSlider';
 import { QUICK, kindOf, quickKindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, bspartKind, type QuickKind } from './quick';
@@ -337,7 +337,7 @@ function AdvancedTab({ part }: { part: Part }) {
   /** Reset: a documented key is removed, so the engine uses its own default (which the def shows; writing it back would
    *  store "auto" as text, or an `ic` that puts the whole circuit on initial conditions); a catalog key gets its value */
   const resetKey = (d: ParamDef) => setParam(part.id, d.key, documented.has(d.key) ? undefined : dfltOf(d));
-  const changed = (d: ParamDef) => { const raw = part.p?.[d.key]; const df = dfltOf(d); return raw !== undefined && String(raw) !== String(df) && !(typeof df === 'number' && parseEng(String(raw)) === df); };
+  const changed = (d: ParamDef) => { const raw = part.p?.[d.key]; const df = dfltOf(d); return raw !== undefined && !(unsetText(d) !== undefined && isUnsetRaw(raw)) && String(raw) !== String(df) && !(typeof df === 'number' && parseEng(String(raw)) === df); };
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = defs.filter(d => (!changedOnly || changed(d)) && terms.every(t => `${d.label} ${d.key} ${d.unit ?? ''} ${groupOf(d, main, documented)}`.toLowerCase().includes(t)));
   const groups = GROUP_ORDER.concat([...new Set(shown.map(d => groupOf(d, main, documented)))].filter(g => !GROUP_ORDER.includes(g)))
@@ -356,17 +356,19 @@ function AdvancedTab({ part }: { part: Part }) {
         <section key={g} class="agrp">
           <h4 class="agrp-h">{g}<span>{ds.length}</span></h4>
           {ds.map(d => {
-            const raw = part.p?.[d.key] ?? d.def;
+            // a key that can be unset (∞, auto, from the operating point) and is not set: an empty field with that text
+            const ut = unsetText(d);
+            const raw = ut !== undefined && isUnsetRaw(part.p?.[d.key]) ? '' : part.p?.[d.key] ?? d.def;
             const id = `adv-${d.key}`;
             const nm = <span class="nm"><b>{d.label}</b><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span>;
             // PWL points: the points table, not one long comma-separated line
             if (d.key === 'points' && (part.type === 'vpwl' || Array.isArray(raw))) return <div key={d.key} class="arow pwl-row">{nm}<PwlEditor part={part} compact /></div>;
             const df = dfltOf(d);
-            const isNum = !d.options && !(d.text || typeof raw === 'string' && !isFinite(parseEng(raw)));
-            const v = isNum ? (typeof raw === 'number' ? raw : parseEng(String(raw))) : NaN;
+            const isNum = !d.options && !((d.text && ut === undefined) || typeof raw === 'string' && raw !== '' && !isFinite(parseEng(raw)));
+            const v = isNum && raw !== '' ? (typeof raw === 'number' ? raw : parseEng(String(raw))) : NaN;
             const unit = d.unit ?? '';
             const range = d.min !== undefined && d.max !== undefined ? `${eng(d.min, unit)} … ${eng(d.max, unit)}` : '';
-            const dtext = d.options && yesNo(d.options) ? (String(df) === '1' ? 'Yes' : 'No') : typeof df === 'number' ? (isFinite(df) ? eng(df, unit, 4) : '∞') : String(df || '–');
+            const dtext = ut !== undefined && documented.has(d.key) ? ut : d.options && yesNo(d.options) ? (String(df) === '1' ? 'Yes' : 'No') : typeof df === 'number' ? (isFinite(df) ? eng(df, unit, 4) : '∞') : String(df || '–');
             return (
               <div key={d.key} class={'arow' + (changed(d) ? ' changed' : '')}>
                 {isNum ? <span class="nm"><ScrubLabel htmlFor={id} text={d.label} def={d} v={v} onStart={() => liveStart(`${part.id}.${d.key}`)} onLive={x => livePush(part.id, d.key, x)} onEnd={liveEnd} /><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span> : nm}
@@ -380,7 +382,7 @@ function AdvancedTab({ part }: { part: Part }) {
                       onKeyDown={e => { const t = e.currentTarget as HTMLInputElement; if (e.key === 'Enter') t.blur(); else if (e.key === 'Escape') { e.stopPropagation(); t.value = String(raw); t.blur(); } }}
                       onChange={e => setParam(part.id, d.key, (e.currentTarget as HTMLInputElement).value)} />
                   ) : (
-                    <ParamInput id={id} label={d.label} def={d} class="input" value={isFinite(v) ? String(v) : '∞'} onChange={x => setParam(part.id, d.key, x)} />
+                    <ParamInput id={id} label={d.label} def={d} class="input" value={raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => setParam(part.id, d.key, x)} onUnset={ut !== undefined ? () => setParam(part.id, d.key, undefined) : undefined} />
                   )}
                 </div>
                 <span class="rng">{[unit && `in ${unit}`, range, `default ${dtext}`].filter(Boolean).join(' · ')}</span>

@@ -20,6 +20,10 @@ interface Props {
   onInvalid?: (reason: string | null) => void;
   /** told when the field starts or stops being edited (the unit suffix shows while editing) */
   onEditing?: (editing: boolean) => void;
+  /** the field can be unset (value ""): shown as this placeholder ("∞", "auto", "from the operating point"); an empty
+   *  entry, ∞ / inf or "auto" calls onUnset */
+  unset?: string;
+  onUnset?: () => void;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -66,15 +70,21 @@ export function nextPreset(v: number, dir: 1 | -1, presets: number[]): number | 
   return null;
 }
 
+/** Text that means "not set" in a field that can be unset: empty, ∞ / inf / infinity, auto, or its own placeholder. */
+export function isUnsetText(text: string, unset?: string): boolean {
+  const t = text.trim().toLowerCase();
+  return t === '' || /^(\+?(∞|inf|infinity)|auto)$/.test(t) || (!!unset && t === unset.trim().toLowerCase());
+}
+
 /** Why `text` cannot be applied, or null. */
-export function invalidReason(text: string, unit: string, validate?: (v: number) => string | null): string | null {
-  if (text.trim() === '') return null;
+export function invalidReason(text: string, unit: string, validate?: (v: number) => string | null, unset?: string): string | null {
+  if (text.trim() === '' || (unset !== undefined && isUnsetText(text, unset))) return null;
   const v = parseValue(text, unit);
   if (!isFinite(v)) return `"${text.trim()}" is not a value: try 4k7, 10u, 1meg${unit ? ` (in ${unit})` : ''}`;
   return validate?.(v) ?? null;
 }
 
-export function EngInput({ value, unit = '', onChange, class: cls = 'input', label, id, width, step, presets, validate, onInvalid, onEditing }: Props) {
+export function EngInput({ value, unit = '', onChange, class: cls = 'input', label, id, width, step, presets, validate, onInvalid, onEditing, unset, onUnset }: Props) {
   const [edit, setEditState] = useState<string | null>(null);
   // the text being typed, read synchronously: the unmount commit and a blur fired by the removal must not both apply it
   const editRef = useRef<string | null>(null);
@@ -88,17 +98,19 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
   const inp = useRef<HTMLInputElement>(null);
   const selectAll = useRef(false), focusClick = useRef(false);
   useLayoutEffect(() => { if (selectAll.current && inp.current) { selectAll.current = false; inp.current.select(); } });
-  const props = useRef({ value, unit, onChange, label, validate, onInvalid, onEditing });
-  props.current = { value, unit, onChange, label, validate, onInvalid, onEditing };
+  const props = useRef({ value, unit, onChange, label, validate, onInvalid, onEditing, unset, onUnset });
+  props.current = { value, unit, onChange, label, validate, onInvalid, onEditing, unset, onUnset };
   const n = parseEng(value);
   const shown = edit ?? (isFinite(n) ? eng(n, unit, 4) : value);
-  const reason = edit !== null ? invalidReason(edit, unit, validate) : null;
+  const reason = edit !== null ? invalidReason(edit, unit, validate, onUnset ? unset ?? '' : undefined) : null;
   const lastReason = useRef<string | null>(null);
   useEffect(() => { if (reason !== lastReason.current) { lastReason.current = reason; onInvalid?.(reason); } });
   const commit = (text: string | null) => {
-    const { value, unit, onChange, label, validate } = props.current;
+    const { value, unit, onChange, label, validate, unset, onUnset } = props.current;
     const n = parseEng(value);
     if (text === null || text === startText.current) return;
+    // a field that can be unset: empty (or ∞, auto) removes the value, so the engine uses its own default
+    if (onUnset && isUnsetText(text, unset)) { if (value.trim() !== '') onUnset(); return; }
     // text that is not a usable value is not applied: say why instead of silently putting the old value back
     const why = invalidReason(text, unit, validate);
     if (why) { showToast(`${label}: ${why}; kept ${isFinite(n) ? eng(n, unit, 4) : value}.`, 5000); return; }
@@ -120,7 +132,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
   // unmounted while typing (the inspector switched to another part): the text still belongs to the part it was typed for
   useEffect(() => () => { const t = editRef.current; editRef.current = null; if (t !== null && !cancelled.current && !escDown) commit(t); }, []);
   return (
-    <input ref={inp} id={id} class={cls + (reason ? ' bad' : '')} aria-label={label} aria-invalid={reason ? true : undefined} title={reason ?? undefined} value={shown} spellcheck={false} style={width ? { width: `${width}px` } : undefined}
+    <input ref={inp} id={id} class={cls + (reason ? ' bad' : '') + (onUnset && value === '' ? ' unset' : '')} aria-label={label} aria-invalid={reason ? true : undefined} title={reason ?? undefined} value={shown} placeholder={onUnset ? unset : undefined} spellcheck={false} style={width ? { width: `${width}px` } : undefined}
       onFocus={e => { cancelled.current = false; selectAll.current = true; focusClick.current = true; const t = editText(value, unit); startText.current = t; setEdit(t); props.current.onEditing?.(true); (e.currentTarget as HTMLInputElement).select(); }}
       onMouseUp={e => { if (focusClick.current) { focusClick.current = false; e.preventDefault(); } }}
       onInput={e => { focusClick.current = false; setEdit((e.currentTarget as HTMLInputElement).value); }}

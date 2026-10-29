@@ -17,7 +17,7 @@ import { quickKindOf } from '@/panels/model/quick';
 import { TlineExtra, TlineGeo, tlineDefs } from './tline';
 import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
 import { ParamInput, ScrubLabel, SliderToggle, sliderShown } from './ParamInput';
-import { hinted, yesNo } from './paramHints';
+import { hinted, isUnsetRaw, unsetText, yesNo } from './paramHints';
 import { uiRequest } from '@/editor/signals';
 
 function advancedCount(part: Part, defs: ParamDef[]) {
@@ -72,7 +72,9 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
   const typical = basicDefaultsFor(part.type, part.variant);
   // a key the part does not set shows the default the engine uses (paramDefs), not bs-parts' typical values: those
   // are only where the slider starts
-  const rawOf = (p: Part) => p.p?.[d.key] ?? d.def;
+  // a field that can be unset (∞, auto, from the operating point) shows "" with that text as its placeholder
+  const ut = unsetText(d);
+  const rawOf = (p: Part) => (ut !== undefined && isUnsetRaw(p.p?.[d.key]) ? '' : p.p?.[d.key] ?? d.def);
   const raw = rawOf(part);
   // several parts of one type selected: the field edits all of them (one undo step) and says "mixed" where they differ
   const many = all && all.length > 1 ? all : null;
@@ -93,7 +95,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
       </div>
     );
   }
-  if (d.text || (typeof raw === 'string' && !isFinite(parseEng(raw)))) {
+  if ((d.text && ut === undefined) || (typeof raw === 'string' && raw !== '' && !isFinite(parseEng(raw)))) {
     // a ground's name: suggest the isolated domains in use and the next free one
     const doms = part.type === 'gnd' && d.key === 'net' ? groundNames() : null;
     return (
@@ -107,7 +109,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
       </div>
     );
   }
-  const v = typeof raw === 'number' ? raw : parseEng(String(raw));
+  const v = typeof raw === 'number' ? raw : raw === '' ? NaN : parseEng(String(raw));
   const canSlide = isFinite(v) && !many;
   const slider = canSlide && sliderShown(part, d.key, !!d.main);
   // scrubbing the label: a live edit per step, one undo step per drag (several parts: one op for all of them)
@@ -121,7 +123,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
         <ScrubLabel htmlFor={`f-${d.key}`} text={d.label} def={d} v={mixed ? NaN : v} {...scrub} />
         {canSlide && !d.main && <SliderToggle part={part} k={d.key} label={d.label} on={slider} />}
       </div>
-      <ParamInput id={`f-${d.key}`} label={d.label} def={d} value={mixed ? 'mixed' : isFinite(v) ? String(v) : '∞'} onChange={x => set(x)} />
+      <ParamInput id={`f-${d.key}`} label={d.label} def={d} value={mixed ? 'mixed' : raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => set(x)} onUnset={ut !== undefined ? () => set(undefined) : undefined} />
       {slider && <ParamSlider part={part} k={d.key} label={d.label} v={v} unit={d.unit} dmin={d.min} dmax={d.max} def={typeof (typical?.[d.key] ?? d.def) === 'number' ? Number(typical?.[d.key] ?? d.def) : undefined} />}
       {d.note && <span class="insp-note">{d.note}</span>}
     </div>
