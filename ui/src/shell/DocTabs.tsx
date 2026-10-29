@@ -4,7 +4,7 @@ import { signal } from '@preact/signals';
 import { useLayoutEffect } from 'preact/hooks';
 import { tabs, activeTab, switchTab, closeTab } from './adapters';
 import { saveFile } from '@/editor/file';
-import { applyOps, root, type DocTab } from '@/state/circuit';
+import { applyOps, root, sheetPath, sheetTabs, liveSheetTabs, gotoSheetPath, gotoSheetLevel, closeSheetTab, type DocTab } from '@/state/circuit';
 import { ScrollTabs } from './ScrollTabs';
 
 /** Tab whose close was asked while it had unsaved changes: it shows Save / Don't save / Cancel. */
@@ -55,14 +55,17 @@ export function DocTabs() {
     return () => { window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); };
   }, [listOpen.value]);
   const list = tabs.value;
+  // sheets opened for editing get their own tabs after their circuit's tab (same document: edits are the circuit's)
+  sheetTabs.value; root.value;
+  const here = sheetPath.value.map(r => r.id).join('/');
   return (
     <div class="doctabs">
       {/* many tabs scroll, with ‹ › arrows; the active tab is scrolled into view */}
       <ScrollTabs label="Open circuits" cls="doctabs-strip">
-        {list.map(t => {
-          const on = t.id === activeTab.value, name = tabName(t);
+        {list.flatMap(t => {
+          const on = t.id === activeTab.value && !here, name = tabName(t);
           const canRename = on && (!t.path || !!t.example);
-          return (
+          return [
             <div key={t.id} class={'doctab' + (on ? ' on' : '')} role="tab" aria-selected={on}
               onMouseDown={e => { if (e.button === 1) e.preventDefault(); }}
               onMouseUp={e => { if (e.button === 1) { e.preventDefault(); requestCloseTab(t.id); } }}>
@@ -70,7 +73,7 @@ export function DocTabs() {
                 ? <input class="input dt-ren" aria-label="Circuit name" value={t.name} ref={el => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }}
                   onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') rename((e.currentTarget as HTMLInputElement).value); if (e.key === 'Escape') renaming.value = null; }}
                   onBlur={e => { if (renaming.value === t.id) rename((e.currentTarget as HTMLInputElement).value); }} />
-                : <button class="dt-l" onClick={() => switchTab(t.id)} onDblClick={() => { if (canRename) renaming.value = t.id; }}
+                : <button class="dt-l" onClick={() => { if (t.id === activeTab.peek()) gotoSheetLevel(0); else switchTab(t.id); }} onDblClick={() => { if (canRename) renaming.value = t.id; }}
                   title={t.example ? `${name} · an example: Save as keeps a copy` : t.path ? t.path : `${name} · not saved yet${canRename ? ' · double-click to rename' : ''}`}>{name}{tabState(t)}{t.dirty ? ' •' : ''}</button>}
               {asking.value === t.id
                 ? <span class="dt-ask" role="group" aria-label={`${name} has unsaved changes`}>
@@ -79,8 +82,19 @@ export function DocTabs() {
                   <button class="dt-x dt-confirm dt-cancel" onClick={() => { asking.value = null; }}>Cancel</button>
                 </span>
                 : <button class="dt-x" aria-label={`Close ${name}`} title="Close (Ctrl+W, middle click)" onClick={() => requestCloseTab(t.id)}>×</button>}
-            </div>
-          );
+            </div>,
+            ...liveSheetTabs(t.id).map(sh => {
+              const key = sh.ids.join('/'), son = t.id === activeTab.value && here === key;
+              const open = async () => { if (t.id !== activeTab.peek()) switchTab(t.id); await gotoSheetPath(sh.ids); };
+              return (
+                <div key={t.id + ':' + key} class={'doctab dt-sheet' + (son ? ' on' : '')} role="tab" aria-selected={son}
+                  onMouseUp={e => { if (e.button === 1) { e.preventDefault(); closeSheetTab(t.id, sh.ids); } }}>
+                  <button class="dt-l" onClick={open} title={`Subcircuit ${sh.name} of ${name}: its edits are part of ${name} (saved and simulated with it)`}>↳ {sh.name}</button>
+                  <button class="dt-x" aria-label={`Close subcircuit ${sh.name}`} title="Close this sheet's tab" onClick={() => closeSheetTab(t.id, sh.ids)}>×</button>
+                </div>
+              );
+            }),
+          ];
         })}
       </ScrollTabs>
       {list.length > 1 && <button class="dt-list" aria-label="All open circuits" title="All open circuits" aria-haspopup="menu" aria-expanded={listOpen.value} onClick={() => { listOpen.value = !listOpen.value; }}>▾</button>}

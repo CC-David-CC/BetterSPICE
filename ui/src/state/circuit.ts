@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, cloneOps, freeOffset, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, cloneOps, freeOffset, sheetFromSubcktOps, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
@@ -690,6 +690,60 @@ export function createSubcircuitFromSelection(name = 'Subcircuit', author: Autho
   const sh = (doc.peek().sheets || []).find(s => !before.has(s.id));
   if (sh) selection.value = ['sh:' + sh.id];
   return sh ? sh.id : null;
+}
+
+/** Turn a blank Subcircuit / IC part into a hierarchical sheet in place (same id and pins, a port per pin inside; one
+ *  undo step). Returns the sheet id, or null (the reason goes to Diagnostics). The caller opens it. */
+export function subcktToSheet(partId: string, author: Author = 'user'): string | null {
+  let r: { ops: Op[]; sheetId: string };
+  try { r = sheetFromSubcktOps(doc.peek(), partId); } catch (e) {
+    pushDocDiag({ severity: 'error', code: 'E_OP', message: `Cannot edit ${partId} as a subcircuit: ${e instanceof Error ? e.message : String(e)}`, fix: 'Check its pin list (Properties), or draw a sheet with "Create subcircuit from selection".', parts: [partId], at: [], time: null, source: 'editor' });
+    return null;
+  }
+  if (!applyOps(r.ops, author, { summary: `${partId} is now an editable subcircuit (sheet ${r.sheetId})` })) return null;
+  selection.value = ['sh:' + r.sheetId];
+  return r.sheetId;
+}
+
+/** Sheets opened for editing, per document tab (shown as their own tabs after the circuit's tab): sheet id paths. */
+export const sheetTabs = signal<Record<number, string[][]>>({});
+const pathKey = (ids: string[]) => ids.join('/');
+// every sheet the user goes into gets its tab (double-click, Edit subcircuit, breadcrumbs, the agent)
+sheetPath.subscribe(p => {
+  if (!p.length) return;
+  const ids = p.map(r => r.id), id = activeDoc.peek(), cur = sheetTabs.peek()[id] || [];
+  if (cur.some(x => pathKey(x) === pathKey(ids))) return;
+  sheetTabs.value = { ...sheetTabs.peek(), [id]: [...cur, ids] };
+});
+/** Close a sheet's tab (the view goes back to the circuit when it was showing that sheet). */
+export function closeSheetTab(tab: number, ids: string[]) {
+  const cur = sheetTabs.peek()[tab] || [];
+  sheetTabs.value = { ...sheetTabs.peek(), [tab]: cur.filter(x => pathKey(x) !== pathKey(ids) && !pathKey(x).startsWith(pathKey(ids) + '/')) };
+  const cur2 = sheetPath.peek().map(r => r.id);
+  if (tab === activeDoc.peek() && cur2.length >= ids.length && ids.every((x, k) => cur2[k] === x)) gotoSheetLevel(ids.length - 1);
+}
+/** Show the sheet at `ids` (sheet ids from the root) of the active circuit. False when it no longer exists. */
+export async function gotoSheetPath(ids: string[], loader?: (file: string) => Promise<string>): Promise<boolean> {
+  const cur = sheetPath.peek().map(r => r.id);
+  let k = 0;
+  while (k < cur.length && k < ids.length && cur[k] === ids[k]) k++;
+  if (k === cur.length && k === ids.length) return true;
+  gotoSheetLevel(k);
+  for (const id of ids.slice(k)) if (!(await openSheet(id, loader))) return false;
+  return true;
+}
+/** The sheet tabs of a document that still exist, with their names (the sheet's name, its parents' before it). */
+export function liveSheetTabs(tab: number): { ids: string[]; name: string }[] {
+  const r = tab === activeDoc.peek() ? root.peek() : tabStates.get(tab)?.root;
+  if (!r) return [];
+  const out: { ids: string[]; name: string }[] = [];
+  for (const ids of sheetTabs.peek()[tab] || []) {
+    let d: BscDoc | undefined = r;
+    const names: string[] = [];
+    for (const id of ids) { const sh: any = (d?.sheets || []).find(x => x.id === id); if (!sh) { d = undefined; break; } names.push(sh.name || sh.id); d = sh.doc; }
+    if (d) out.push({ ids, name: names.join(' / ') });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------ document tabs */

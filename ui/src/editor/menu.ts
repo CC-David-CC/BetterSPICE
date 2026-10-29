@@ -8,7 +8,7 @@ import { CATALOG } from './symbols/index';
 import { inlineAsk, inlineEdit, validName, parseValue } from './inline';
 import { engv, parseEng, TS } from '../engine/format';
 import { pkey, gndDomain, type BscPart, type BscProbe, type Pt } from '../engine/types';
-import { elementIds, labelId, wireId, freeDomain, renameDomainOps } from './docops';
+import { elementIds, labelId, wireId, freeDomain, renameDomainOps, isBlankSubckt } from './docops';
 import { showToast } from '../state/ui';
 import { netGroundDomain, netShortName } from './netname';
 import { pathPrefix } from './flatten';
@@ -146,7 +146,9 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ...(part && part.type === 'gnd' ? groundItems(part, x, y) : []),
     ...(part && MAIN_PARAM[part.type] ? [['Edit value…', 'Dbl-click value', () => editPartValue(host, x, y, partId)] as Item] : []),
     ...(part && part.type === 'vpwl' ? [['Edit points…', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }] as Item] : []),
-    ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', 'Dbl-click', () => openModelDialog(partId, 'library')], ...(quickKindOf(part) ? [['Quick model…', '', () => openModelDialog(partId, 'quick')]] : [])] as Item[] : []),
+    // a Subcircuit / IC without a model: draw its inside as a sheet (it opens in its own tab)
+    ...(part && isBlankSubckt(part) ? [['Edit subcircuit', 'Dbl-click', () => editSubcircuit(partId)] as Item] : []),
+    ...(part && !NO_MODEL.test(part.type) ? [['Assign model…', isBlankSubckt(part) ? '' : 'Dbl-click', () => openModelDialog(partId, 'library')], ...(quickKindOf(part) ? [['Quick model…', '', () => openModelDialog(partId, 'quick')]] : [])] as Item[] : []),
     ['Copy', 'Ctrl C', () => C.copySelection()],
     ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
     ['Rotate', 'Ctrl R', () => C.rotateSelection()],
@@ -161,6 +163,26 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
   showMenu(host, x, y, partId, items);
+}
+
+/** Opens a sheet of the current view (the editor sets it: file-backed sheets are read next to the open file). */
+export const sheetOpener = { open: (id: string): Promise<unknown> => C.openSheet(id) };
+/** Edit a subcircuit: a sheet ("sh:S1" or its id) opens; a blank Subcircuit / IC part becomes a sheet first. */
+export function editSubcircuit(id: string) {
+  const sid = id.startsWith('sh:') ? id.slice(3) : (C.doc.peek().sheets || []).some(s => s.id === id) && !C.doc.peek().parts.some(p => p.id === id) ? id : C.subcktToSheet(id);
+  if (sid) void sheetOpener.open(sid);
+}
+/** Context menu for a sheet: edit (open) it, or the usual edits. */
+export function showSheetMenu(host: HTMLElement, x: number, y: number, sheetId: string) {
+  const id = 'sh:' + sheetId;
+  if (!C.selection.peek().includes(id)) C.select([id]);
+  showMenu(host, x, y, sheetId, [
+    ['Edit subcircuit', 'Dbl-click', () => editSubcircuit(id)],
+    ['Copy', 'Ctrl C', () => C.copySelection()],
+    ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
+    ['Rotate', 'Ctrl R', () => C.rotateSelection()],
+    ['Delete', 'Del', () => C.deleteSelection()],
+  ]);
 }
 
 /** Context menu for a net (wire, label, flag) at grid point `at`: probe, label, highlight or select it. */

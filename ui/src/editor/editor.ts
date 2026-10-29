@@ -9,7 +9,7 @@ import * as C from '../state/circuit';
 import * as S from '../state/sim';
 import { openFile, saveFile, isDesktop } from './file';
 import { readText } from '../agent/desktop';
-import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds, groundDomains, freeDomain } from './docops';
+import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds, groundDomains, freeDomain, isBlankSubckt } from './docops';
 import { showToast } from '../state/ui';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
 import { pathPrefix } from './flatten';
@@ -22,7 +22,7 @@ import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic
 import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE } from './menu';
+import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
@@ -1582,6 +1582,7 @@ export class Editor {
           if (hit && isWireId(hit)) { const w = parseWireId(hit)!; showNetMenu(this.host, sx, sy, [w[0], w[1]], this.netDisplayAt([w[0], w[1]])); }
           else if (hit && /^(l|pw|g|po):/.test(hit)) { const m = /@(-?\d+),(-?\d+)$/.exec(hit)!; const at: Pt = [+m[1], +m[2]]; showNetMenu(this.host, sx, sy, at, this.netDisplayAt(at)); }
           else if (hit && C.doc.peek().parts.some(p => p.id === hit)) showPartMenu(this.host, sx, sy, hit);
+          else if (hit && hit.startsWith('sh:')) showSheetMenu(this.host, sx, sy, hit.slice(3));
           else if (!hit) showCanvasMenu(this.host, sx, sy, this.snap(sx, sy));
         }
       }
@@ -1677,6 +1678,8 @@ export class Editor {
       return;
     }
     if (hit && hit.startsWith('sh:')) { openSheetById(hit.slice(3)); return; }
+    // a Subcircuit / IC without a vendor model: its inside is drawn as a sheet (with a model: the model dialog, below)
+    if (hit && isBlankSubckt(C.doc.peek().parts.find(p => p.id === hit))) { editSubcircuit(hit); return; }
     if (hit && !isWireId(hit) && !hit.startsWith('p:') && !hit.startsWith('gr:') && !/^(pw|g|po):/.test(hit)) openModelDialog(hit, 'library');
   }
 
@@ -1890,6 +1893,8 @@ function buildGeometryLite(doc: BscDoc): Geometry {
 export type { PartGeom };
 
 /** Open a sheet of the current view; file-based sheets are read next to the open file (desktop). */
+// the menu's "Edit subcircuit" opens sheets the same way (file-backed ones are read next to the open file)
+sheetOpener.open = id => openSheetById(id);
 async function openSheetById(id: string) {
   const fp = C.filePath.peek();
   const loader = isDesktop() ? (file: string) => {

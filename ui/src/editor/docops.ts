@@ -149,6 +149,8 @@ export function nextId(doc: BscDoc, type: string, taken?: Set<string>): string {
   let max = 0;
   const re = new RegExp('^' + pre + '(\\d+)$');
   for (const p of doc.parts) { const m = re.exec(p.id); if (m) max = Math.max(max, +m[1]); }
+  // a subcircuit edited as a sheet keeps its id (X1): the next part does not take it again
+  for (const sh of doc.sheets || []) { const m = re.exec(sh.id); if (m) max = Math.max(max, +m[1]); }
   if (taken) for (const id of taken) { const m = re.exec(id); if (m) max = Math.max(max, +m[1]); }
   return pre + (max + 1);
 }
@@ -1044,6 +1046,49 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
  * sheet. Every net that crosses the selection boundary gets a port in the child and a pin on the new sheet
  * symbol; the outside wiring is rubber-banded from the old connection point to that pin.
  */
+/** A generic Subcircuit / IC part (type subckt) with no vendor model: its inside can be drawn as a sheet instead. */
+export function isBlankSubckt(p: BscPart | undefined): boolean {
+  return !!p && p.type === 'subckt' && !p.p?.model && !p.p?.modelId && !p.p?.lib && typeof (p as { symbol?: unknown }).symbol !== 'string';
+}
+
+/** Ops that turn a blank subckt part into a hierarchical sheet in place: same id (when free), same pins (each pin a
+ *  sheet pin on the same side, so the wiring around it stays connected) and a child document with a port per pin. */
+export function sheetFromSubcktOps(doc: BscDoc, partId: string): { ops: Op[]; sheetId: string } {
+  const part = doc.parts.find(p => p.id === partId);
+  if (!part || !isBlankSubckt(part)) throw new Error(`${partId} is not a Subcircuit / IC part without a model.`);
+  const info = CATALOG.subckt;
+  const params = { ...info.params, ...(part.p || {}) };
+  const local = info.pins(part.variant, params), spec = info.ic!(part.variant, params);
+  const fit = fitOrient(local, part.pins);
+  if (!fit || spec.pins.length !== local.length) throw new Error(`The pins of ${partId} do not match its pin list (${String(params.pinout)}).`);
+  // the local rectangle the pins sit on (left / right pins at x = ±xg, top / bottom at y = ±yg)
+  const lr = local.filter((_, i) => spec.pins[i].side === 'l' || spec.pins[i].side === 'r');
+  const tb = local.filter((_, i) => spec.pins[i].side === 't' || spec.pins[i].side === 'b');
+  const xg = lr.length ? Math.max(...lr.map(q => Math.abs(q[0]))) : Math.max(0, ...tb.map(q => Math.abs(q[0]))) + 2;
+  const yg = tb.length ? Math.max(...tb.map(q => Math.abs(q[1]))) : Math.max(0, ...lr.map(q => Math.abs(q[1]))) + 2;
+  const corners = [[-xg, -yg], [xg, yg]].map(q => { const t = xform(fit.o, q as Pt); return [t[0] + fit.off[0], t[1] + fit.off[1]] as Pt; });
+  const x0 = Math.min(corners[0][0], corners[1][0]), y0 = Math.min(corners[0][1], corners[1][1]);
+  const x1 = Math.max(corners[0][0], corners[1][0]), y1 = Math.max(corners[0][1], corners[1][1]);
+  const names = new Set<string>();
+  const pins: BscSheet['pins'] = part.pins.map((q, i) => {
+    const side: 'l' | 'r' | 't' | 'b' = q[0] === x0 ? 'l' : q[0] === x1 ? 'r' : q[1] === y0 ? 't' : 'b';
+    let name = String(spec.pins[i].name || i + 1);
+    if (names.has(name)) { let k = 2; while (names.has(`${name}_${k}`)) k++; name = `${name}_${k}`; }
+    names.add(name);
+    return { name, side, offset: side === 'l' || side === 'r' ? q[1] - y0 : q[0] - x0 };
+  });
+  const sheet = { name: String(params.title && params.title !== 'X' ? params.title : part.id), at: [x0, y0] as Pt, size: [x1 - x0, y1 - y0] as Pt, pins };
+  if (pins.some((sp, i) => { const q = sheetPinAt(sheet as BscSheet, sp); return q[0] !== part.pins[i][0] || q[1] !== part.pins[i][1]; }))
+    throw new Error(`The pins of ${partId} are not on the edge of its box.`);
+  // the child: one port per pin, laid out like the sheet's pins at twice the spacing (room to draw between them)
+  const ports: BscPort[] = part.pins.map((q, i) => ({ name: pins[i].name, at: [4 + 2 * (q[0] - x0), 4 + 2 * (q[1] - y0)] as Pt }));
+  const child: BscDoc = { bsc: 1, name: sheet.name, sim: { ...doc.sim }, parts: [], wires: [], labels: [], probes: [], ports };
+  const taken = new Set((doc.sheets || []).map(sh => sh.id));
+  let sheetId = taken.has(part.id) ? '' : part.id;
+  for (let k = 1; !sheetId; k++) if (!taken.has('S' + k)) sheetId = 'S' + k;
+  return { ops: [{ op: 'del', ids: [part.id] }, { op: 'sheet', sheet: { id: sheetId, ...sheet, doc: child } }], sheetId };
+}
+
 export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subcircuit'): { doc: BscDoc; sheetId: string } {
   // The new sheet box and its pins go where the selection was. Wiring and labels that stay behind can sit on a pin or
   // under the box and join nets that must stay apart, so every result is checked against the original connections
