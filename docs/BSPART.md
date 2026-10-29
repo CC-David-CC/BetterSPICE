@@ -71,9 +71,10 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `converter.adc` | `adc.json` | `adc` |
 | `converter.dac` | `dac.json` | `dac` |
 | `timing.pll` | `pll.json` | `vco` (the PFD and divider are separate blocks) |
-| every other extended kind | `ext/<type>.json` (AG7, one per DEVICES_EXT.md type) | the template's `device`; each field's `param` names the device parameter it fills |
+| every other extended kind | `ext/<type>.json` (AG7, one per DEVICES_EXT.md type) | the template's `device`; each field's `param` names the device parameter it fills; variant from `identity.variant` |
+| `generic.device` | `generic.json` (hand-written) | any device type the engine simulates, named by `model.live.device` (the template's `devices` list); its parameters are `model.live.p`, its variant `identity.variant` |
 
-`parts/templates/index.json` lists every template (top level and `ext/`) with its `file`. The relay, fuse and crystal templates at the top level are copies of their extended versions (`parts/templates/_src/build_templates.py` copies them), so the old stand-in kinds `passive.crystal` / `passive.fuse` and the `vswitch` relay mapping are gone. Extended templates also use the groups *Mechanical* and *Optical* (both stored in `electrical`).
+`parts/templates/index.json` lists every template (top level and `ext/`) with its `file`, and for the extended kinds `params` (field key → device parameter) and `percent` (fields stored in percent), so the editor's loader maps a part without reading every template. The relay, fuse and crystal templates at the top level are copies of their extended versions (`parts/templates/_src/build_templates.py` copies them), so the old stand-in kinds `passive.crystal` / `passive.fuse` and the `vswitch` relay mapping are gone. Extended templates also use the groups *Mechanical* and *Optical* (both stored in `electrical`).
 
 ## 4. `identity`
 
@@ -87,7 +88,8 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 | `polarity` | `"n"` / `"p"` | JFET only |
 | `topology` | `"series"` / `"shunt"` | references only |
 | `function` | `"not"`, `"and"`, `"or"`, `"nand"`, `"nor"`, `"xor"` | logic gates only |
-| `variant` | string | device variant for controllers and drivers (see §3) |
+| `variant` | string | device variant: controllers and drivers (see §3), every extended kind and `generic.device` (relay contact form, sensor kind, ...) |
+| `color` | string | LEDs: the colour drawn in the live view (`red`, `green`, `blue`, `yellow`, `white`, ...) |
 | `lifecycle` | `"active"`, `"nrnd"`, `"obsolete"` | |
 | `tags` | string[] | free search keywords |
 
@@ -107,7 +109,7 @@ Required: `bspart`, `kind`, `identity.mpn`, and every field the template marks `
 }
 ```
 
-Pin `number` is a string (BGA balls are `A1`). Numbers must be unique. `function` is one of the device-pin names of the live device (`a`, `b`, `anode`, `cathode`, `c`, `b`, `e`, `d`, `g`, `s`, `in+`, `in-`, `out`, `v+`, `v-`, `in`, `gnd`, `en`, `ref`, `trig`, `thr`, `dis`, `reset`, `ctrl`, `vcc`, `p1`, `p2`, `s1`, `s2`, `coil+`, `coil-`, `com`, `no`, `nc_contact`, `tab`) or `nc` (not connected) / `other`. Several physical pins may share a function (e.g. four `s` pins on an SO-8 MOSFET; they are tied together in the live model).
+`mounting` is `smd`, `tht`, `chassis` or `module`. Pin `number` is a string (BGA balls are `A1`). Numbers must be unique and not empty. `function` is one of the device-pin names of the live device (`a`, `b`, `anode`, `cathode`, `c`, `b`, `e`, `d`, `g`, `s`, `in+`, `in-`, `out`, `v+`, `v-`, `in`, `gnd`, `en`, `ref`, `trig`, `thr`, `dis`, `reset`, `ctrl`, `vcc`, `p1`, `p2`, `s1`, `s2`, `coil+`, `coil-`, `com`, `no`, `nc_contact`, `tab`) or `nc` (not connected) / `other`. Several physical pins may share a function (e.g. four `s` pins on an SO-8 MOSFET; they are tied together in the live model).
 
 ## 6. Quantities
 
@@ -188,9 +190,10 @@ Points are `[x, y]` in SI units, sorted by strictly increasing `x`, at least one
 }
 ```
 
-- `live` is optional. When absent, `to_bsc_part()` derives the device and its parameters from the quantities (rules in §10). When present, `live.p` **overrides** derived values key by key (use it to tune a model to match a curve). `live.device` must be the template's device (or one of its allowed devices). `live.pins` maps each device pin name (DEVICES.md order) to a package pin number.
-- `spice` is optional and used only by **Simulate** (through ngspice). `file` is relative to the `.bspart` file. `pins` lists, in `.subckt` node order, the package pin number each subckt node connects to. `dialect` is `spice3`, `pspice`, `ltspice` or `hspice` (see docs/MODELS.md). `encrypted: true` means the file cannot be converted; Simulate falls back to the live model and says so.
-- Kinds with no live device (a template with no `device`, or one whose fields name no `param`) make `to_bsc_part()` return an error that says so; they still validate and can be simulated through `model.spice`. Extended templates map generically: device = template `device`, `p[field.param]` = the field's nominal value, a missing required field is reported by key.
+- `live` is optional. When absent, `to_bsc_part()` derives the device and its parameters from the quantities (rules in §10). When present, `live.p` **overrides** derived values key by key (use it to tune a model to match a curve; the Part Wizard's *Model parameters* table writes it). `live.device` must be the template's device (or one of its allowed devices; `generic.device` requires it). `live.variant` overrides the variant. `live.pins` maps each device pin name (DEVICES.md order) to a package pin number.
+- `spice` is optional and used only by **Simulate** (through ngspice). `file` is relative to the `.bspart` file. `name` is the `.SUBCKT` name (Part Wizard drafts before 2026-10-29 wrote it as `subckt`; the wizard reads both and writes `name`). `pins` lists, in `.subckt` node order, the package pin number each subckt node connects to. `dialect` is `spice3`, `pspice`, `ltspice` or `hspice` (see docs/MODELS.md). `encrypted: true` means the file cannot be converted; Simulate falls back to the live model and says so.
+- Kinds with no live device (a template with no `device`, or one whose fields name no `param`) make `to_bsc_part()` return an error that says so; they still validate and can be simulated through `model.spice`. Extended templates map generically: device = template `device`, `p[field.param]` = the field's nominal value (a field in `%` is divided by 100: devices take fractions), a missing required field is reported by key.
+- The editor's loader (`ui/src/editor/bspart.ts`, used by My parts, `place_part` and the Part Wizard's last check) applies the same rules as `to_bsc_part()`, so a part simulates alike in the app and from the command line.
 
 ## 10. Mapping to a `.bsc` part (`to_bsc_part`)
 
@@ -202,7 +205,7 @@ Rules used when `model.live.p` does not set a key (typ value used; if only min/m
 | capacitor | `c` = `capacitance`, `esr` = `esr` |
 | inductor | `l` = `inductance`, `dcr` = `dcr` |
 | diode, schottky | `n` = `n_ideality` or 1.0 (schottky), 1.8 (rectifier); `is` = `if_test / (exp(vf / (n·Vt)) − 1)` from `vf` at `conditions.if`; `rs` = `rs`; `bv` = `vrrm`; `cj0` = `cj`; `tt` = `trr` / 1.5 |
-| zener | as diode with `n` = 1.5, plus `bv` = `vz`, `ibv` = `vz.conditions.iz`, `rs` = `zzt` |
+| zener | as diode with `n` = 1.5, plus `bv` = `vz` − `iz`·`zzt` (V_Z is quoted across the whole part at I_ZT), `ibv` = `vz.conditions.iz` (default 5 mA), `rs` = `zzt` |
 | tvs | as diode, `bv` = `vbr`, `rs` = (`vc` − `vbr`) / `ipp` |
 | led | `is` from `vf` at `if` with `n` = 1.9 (or `n_ideality`), `rs` = `rs` (default 2), `color` from `identity.color` / `color` field |
 | npn / pnp | `bf` = `hfe`, `vaf` = `vaf`, `is` from `vbe` at `ic`, `cjc` = `cob`, `cje` = `cib` |
@@ -217,11 +220,10 @@ Rules used when `model.live.p` does not set a key (typ value used; if only min/m
 | buck / boost | `reg`, `kind` `buck` / `boost`: `vset` = `vout`, `eff`, `fsw`, `ilim` = `iout_max`, `ripple` = `vripple` / `vout` |
 | chargepump | `reg`, `kind` `chargepump`: `rout`, `iq`, `ilim` |
 | transformer | `lp`, `ratio` = `turns_ratio`, `k` = `coupling` |
-| fuse | `r` = `cold_resistance`, `itrip` = `i_rated` × `trip_factor` (default 2) |
-| relay | `vswitch`: `von` = `v_pickup`, `voff` = `v_dropout`, `ron` = `contact_resistance` |
+| fuse, relay, crystal | the extended templates' generic mapping (§9): `fuse` `irated` = `i_rated`, `r` = `r_cold`, ...; `relay` `vcoil` = `v_coil`, `rcoil` = `r_coil`, `vpick` = `v_pickup`, ... |
 | logic | gate from `identity.function`, `vdd` = `vcc`, `tpd` |
 | mcu | `ctrl` with 1 input / 1 output: `bits` = `adc_bits`, `fs` = `adc_rate`, `vref`, `vhi` = `vdd`, `rout` = `io_rout`, `tr` = `t_rise`, empty `code` |
-| pwm controller | `pwmctl`: `vref`, `fsw`, `dmax`, `dmin`, `ea_gain` = 10^(dB/20), `ea_gm`, `ea_gbw`, `cs_limit`, `cs_gain`, `slope`, `ss_time`, `uvlo_on`, `uvlo_off`, `deadtime`, `gate_drive` = `gate_source`, `ton`, `blanking` |
+| pwm controller | `pwmctl`: `vref`, `fsw`, `dmax`, `dmin`, `ea_gain` = 10^(dB/20), `ea_gm`, `ea_gbw`, `cs_limit`, `cs_gain`, `slope`, `ss_time`, `uvlo_on`, `uvlo_off` (default `uvlo_on` − 0.5 V when only `uvlo_on` is given), `deadtime`, `gate_drive` = `gate_source`, `ton`, `blanking` |
 | gate driver | `gatedrv`: `src_a`, `snk_a`, `tpd`, `vdd_uvlo`, `deadtime` |
 | led driver / charger | `ledctl`: `vcs`, `fsw`; `chgctl`: `vfloat`, `ichg`, `iterm`, `precharge` |
 | adc / dac / pll | `adc`: `bits`, `fs`, `vref`, `arch` (sar / sigma_delta from `arch_sd`); `dac`: `bits`, `vref`, `tsettle`; `vco`: `f0`, `kvco`, `vhi` |
