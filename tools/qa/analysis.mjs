@@ -241,7 +241,7 @@ await test('no probes: nothing plotted, the hint says how to add one', async che
     const r = await run(k);
     check(!r.error, `${k}: error ${r.error}`);
     check(r.series.length === 0 && r.legend.length === 0, `${k}: plotted ${r.series}`);
-    check(r.hint && r.hint.includes('No probes — press P and click a net, or click a net/part to add a trace'), `${k}: hint ${r.hint}`);
+    check(r.hint && r.hint.includes('No probes — press P and click a net, or Alt+click a net/part'), `${k}: hint ${r.hint}`);
   }
   const op = await run('op');
   check(op.rows.length > 2 && op.rows.includes('V(IN)'), `op table still lists values: ${op.rows}`);
@@ -295,13 +295,15 @@ await test('cross-probe by clicking the schematic in split view', async check =>
   const r1 = noProbeDoc.parts.find(p => p.id === 'R1');
   const mid = [(r1.pins[0][0] + r1.pins[1][0]) / 2, (r1.pins[0][1] + r1.pins[1][1]) / 2];
   const [x, y] = await gridToScreen(page, mid[0], mid[1]);
-  await page.mouse.click(x, y);
+  // cross-probing from the schematic is Alt+click (a plain click selects)
+  const altClick = async (cx, cy) => { await page.keyboard.down('Alt'); await page.mouse.click(cx, cy); await page.keyboard.up('Alt'); };
+  await altClick(x, y);
   await sleep(200); await ev(() => window.__qa.idle());
   const r = await ev(() => window.__qa.res());
   check(r.series.includes('I R1') && r.series.length === 1, `split view (${mode}) click on R1: ${r.series}`);
   const w = noProbeDoc.wires[0];
   const [wx, wy] = await gridToScreen(page, (w[0] + w[2]) / 2, (w[1] + w[3]) / 2);
-  await page.mouse.click(wx, wy);
+  await altClick(wx, wy);
   await sleep(200); await ev(() => window.__qa.idle());
   const r2 = await ev(() => window.__qa.res());
   check(r2.series.length === 2 && r2.series.some(n => n.startsWith('V ')), `click on a wire: ${r2.series}`);
@@ -323,7 +325,7 @@ await test('errors reach the user: banner for every failing analysis, none silen
   await openEx(EX);
   await ev(() => window.__bs.setAnalysisParam('tran', 'stop', '0'));
   let r = await run('tran');
-  check(r.err && /greater than zero/.test(r.err), `stop 0: ${r.err}`);
+  check(r.err && /Simulate for" must be greater than zero/.test(r.err), `stop 0: ${r.err}`);
   await ev(() => { window.__bs.setAnalysisParam('tran', 'stop', '20m'); window.__bs.setAnalysisParam('tran', 'maxStep', 'abc'); });
   r = await run('tran');
   check(!r.err || /step/i.test(r.err), `max step abc: ${r.err ?? 'ran with the default step'}`);
@@ -453,8 +455,8 @@ await test('live scope: stats table, trigger, hold, time /2 x2, scale modes, sev
   const num = s => parseFloat(s);
   check(vin && /^5\s*V$/.test(vin[0]) && /^0\s*V$/.test(vin[1]) && /^5\s*V$/.test(vin[4]), `V in max/min/p-p: ${vin}`);
   check(vin && Math.abs(num(vin[5]) - 100) <= 0.5 && /Hz$/.test(vin[5]) && Math.abs(num(vin[6]) - 50) <= 0.5, `V in freq ${vin?.[5]} (100 Hz), duty ${vin?.[6]} (50 %)`);
-  // the window holds about three periods, not a whole number: the average is close to 2.5 V, the RMS to 3.54 V
-  check(vin && Math.abs(num(vin[2]) - 2.5) <= 0.15 && Math.abs(num(vin[3]) - 3.536) <= 0.15, `V in avg ${vin?.[2]} rms ${vin?.[3]}`);
+  // the window holds about three periods, not a whole number: the average is close to 2.5 V, the RMS to 3.54 V (the window edge cuts a part period: ±0.25 V)
+  check(vin && Math.abs(num(vin[2]) - 2.5) <= 0.25 && Math.abs(num(vin[3]) - 3.536) <= 0.25, `V in avg ${vin?.[2]} rms ${vin?.[3]}`);
   // cursors: the dock's cursor button opens the A / B readout with a row per trace and the 1/Δ frequency
   await page.evaluate(() => document.querySelector('.scope-h button[aria-label="Cursors"]')?.click()); await sleep(200);
   const cur = await ev(() => [...document.querySelectorAll('.sp .wave-read tbody tr')].map(r => r.firstElementChild.textContent));
@@ -488,6 +490,9 @@ await test('live scope: stats table, trigger, hold, time /2 x2, scale modes, sev
   const menu = async item => {
     const b = await (await page.$('.sp-plot .wave-plot')).boundingBox();
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await sleep(150);
+    // the menu's groups open one at a time: open the one that holds the item
+    const grp = /Faster|Slower/.test(item) ? 'Time' : /scale|Max hold|Auto fit/.test(item) ? 'Scale' : '';
+    if (grp) { await page.evaluate(g => { const b = [...document.querySelectorAll('.ctx-menu button.ctx-group')].find(x => x.textContent.includes(g)); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, grp); await sleep(100); }
     await page.evaluate(t => [...document.querySelectorAll('.ctx-menu button')].find(x => x.textContent.includes(t))?.click(), item); await sleep(150);
   };
   await menu('Faster');
@@ -651,7 +656,8 @@ await test('a slow DC sweep runs off the UI thread and Cancel stops it', async (
   await ev(() => window.__qaP);
   const s = await ev(() => ({ err: window.__bs.A.analysisError.value, toasts: window.__qa.toasts.slice(), diags: window.__bsState.C.docDiags.peek().filter(d => d.source === 'wasm-analysis').length }));
   check(Date.now() - t1 < 3000 && !s.err && !s.diags && s.toasts.some(t => /cancelled/i.test(t)), `cancel: ${JSON.stringify(s)} after ${Date.now() - t1} ms`);
-  await ev(() => { window.__bs.setAnalysisParam('dc', 'step', '1'); });
+  // explicit range: the default range follows the swept source
+  await ev(() => { window.__bs.setAnalysisParam('dc', 'start', '0'); window.__bs.setAnalysisParam('dc', 'stop', '12'); window.__bs.setAnalysisParam('dc', 'step', '1'); });
   const r = await run('dc');
   check(!r.error && r.points === 13, `coarse sweep after cancel: ${r.error ?? r.points + ' points'}`);
   note(`UI lag while sweeping ${lag} ms; cancel ${Date.now() - t1} ms`);
