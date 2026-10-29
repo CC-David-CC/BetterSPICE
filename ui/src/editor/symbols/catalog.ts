@@ -159,7 +159,7 @@ const BASE: Record<string, Base> = {
 for (const type of Object.keys(PINS)) {
   if (BASE[type]) continue;
   const e = EXT_BASE[type] || {};
-  BASE[type] = { name: e.name || type, prefix: e.prefix || 'U', family: e.family || 'analog', params: e.params || {}, variants: e.variants, key: e.key };
+  BASE[type] = { name: e.name || type, prefix: e.prefix || 'U', family: e.family || 'analog', params: e.params || {}, variants: e.variants, key: e.key, variantParams: e.variantParams };
 }
 
 export const CATALOG: Record<string, TypeInfo> = {};

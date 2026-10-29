@@ -94,7 +94,7 @@ export const EXT_PINS: Record<string, PinDef> = {
 const V = (ids: string, names?: Record<string, string>) => ids.split(' ').map(id => ({ id, name: names?.[id] || id.replace(/_/g, ' ') }));
 
 /** Base info per extension type: name, reference prefix, CATEGORIES.md family id, Basic-tier defaults, variants, hotkey. */
-export const EXT_BASE: Record<string, { name: string; prefix: string; family: string; params: Record<string, any>; variants?: { id: string; name: string }[]; key?: string; suggestedKey?: string }> = {
+export const EXT_BASE: Record<string, { name: string; prefix: string; family: string; params: Record<string, any>; variants?: { id: string; name: string }[]; key?: string; suggestedKey?: string; variantParams?: Record<string, Record<string, any>> }> = {
   relay: {
     name: 'Relay', prefix: 'K', family: 'electromech', key: 'K',
     params: { vcoil: 5, rcoil: 70, ron: 0.05, t_op: 5e-3, t_rel: 3e-3 },
@@ -511,3 +511,28 @@ const BASE_B: typeof EXT_BASE = {
 };
 Object.assign(EXT_PINS, PINS_B);
 Object.assign(EXT_BASE, BASE_B);
+
+// Parameters a variant starts with on top of `params` (catalog.ts variantParams): the engine's own defaults for that
+// variant, which the type-wide `params` would otherwise override on placement (a Pt1000 placed as 100 Ω, a reed relay
+// with a power relay's coil, a closed solder jumper placed open, a bipolar latch that releases at +7 mT).
+const VARIANT_PARAMS: Record<string, Record<string, Record<string, any>>> = {
+  relay: { reed: { rcoil: 500, ron: 0.15, t_op: 0.5e-3, t_rel: 0.1e-3 } },
+  opto: { darlington: { ctr: 5 }, slot: { ctr: 0.2 }, reflective: { ctr: 0.05 } },
+  ntc: { icl: { r25: 5, beta: 2800 } },
+  ptc: { linear: { r25: 1000 } },
+  rtd: { pt1000: { r0: 1000 }, ni1000: { r0: 1000 } },
+  diac: { sidac: { vbo: 120 }, tss: { vbo: 58 } },
+  buzzer: { piezo: { f0: 4000 }, active_piezo: { f0: 4000 } },
+  jumper: { closed: { state: 1 }, link0: { state: 1 } },
+  ldo: { adj3: { vdo: 1.2 }, neg3: { vset: 5 }, ams1117: { vdo: 1.2, ilim: 1 } },
+  charger: { mcp73831: { k_prog: 1000 } },
+  display: { oled_i2c: { idd: 0.4e-3 }, oled_spi: { idd: 0.4e-3 }, tft_spi: { idd: 6e-3 }, epaper: { idd: 0.1e-3 } },
+  hall: { latch: { brp: -10 } },
+  digipot: { spi: { steps: 129 }, i2c: { steps: 128 } },
+  // typical parts: MPX5100-class pressure (kPa), HIH-4030 humidity (%RH), TEMT6000 + 10 kΩ light (lx), ADXL335 axis (g) at 3.3 V
+  asensor: {
+    pressure: { x: 50, sens: 0.045, offset: 0.2, ratiometric: 1 }, humidity: { x: 50, sens: 0.031, offset: 0.958, ratiometric: 1 },
+    light: { x: 100, sens: 0.005, offset: 0 }, accel: { x: 0, sens: 0.33, offset: 1.65, ratiometric: 1, vcc_ref: 3.3 }, generic: { x: 0.5, sens: 1, offset: 0 },
+  },
+};
+for (const [t, vp] of Object.entries(VARIANT_PARAMS)) if (EXT_BASE[t]) EXT_BASE[t].variantParams = vp;
