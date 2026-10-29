@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { closeDialog, openDialog, showToast, logActivity, activeTool } from '@/state/ui';
 import { doc, applyOps, setParam, editor, type Part } from '@/shell/adapters';
 import { assignModel } from '@/state/circuit';
-import { eng, parseEng } from '@/shell/format';
+import { eng, engNum, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { PwlEditor } from '@/panels/inspector/PwlEditor';
 import { Icon } from '@/shell/icons';
@@ -367,8 +367,8 @@ function AdvancedTab({ part }: { part: Part }) {
             const isNum = !d.options && !((d.text && ut === undefined) || typeof raw === 'string' && raw !== '' && !isFinite(parseEng(raw)));
             const v = isNum && raw !== '' ? (typeof raw === 'number' ? raw : parseEng(String(raw))) : NaN;
             const unit = d.unit ?? '';
-            const range = d.min !== undefined && d.max !== undefined ? `${eng(d.min, unit)} … ${eng(d.max, unit)}` : '';
-            const dtext = ut !== undefined && documented.has(d.key) ? ut : d.options && yesNo(d.options) ? (String(df) === '1' ? 'Yes' : 'No') : typeof df === 'number' ? (isFinite(df) ? eng(df, unit, 4) : '∞') : String(df || '–');
+            const range = d.min !== undefined && d.max !== undefined ? `${engNum(d.min, unit)} … ${engNum(d.max, unit)}` : '';
+            const dtext = ut !== undefined && documented.has(d.key) ? ut : d.options && yesNo(d.options) ? (String(df) === '1' ? 'Yes' : 'No') : typeof df === 'number' ? (isFinite(df) ? engNum(df, unit, 4) : '∞') : String(df || '–');
             return (
               <div key={d.key} class={'arow' + (changed(d) ? ' changed' : '')}>
                 {isNum ? <span class="nm"><ScrubLabel htmlFor={id} text={d.label} def={d} v={v} onStart={() => liveStart(`${part.id}.${d.key}`)} onLive={x => livePush(part.id, d.key, x)} onEnd={liveEnd} /><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span> : nm}

@@ -1,6 +1,6 @@
 // Presentation hints for parameter fields: standard values (E-series, supply voltages), linear steps and refused values
 // for the common part types. A ParamDef's own group / step / presets / limit win over these (params.ts may set them).
-import { eng } from '@/shell/format';
+import { engNum as eng } from '@/shell/format';
 import type { ParamDef, ParamLimit } from './params';
 
 const E6 = [1.0, 1.5, 2.2, 3.3, 4.7, 6.8];

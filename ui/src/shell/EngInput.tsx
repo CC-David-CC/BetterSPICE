@@ -4,7 +4,7 @@
 // one in the second significant digit of the decade the value moves into (4.7k -> 4.8k, 1.0 -> 0.99; Shift: the
 // third), or the field's own linear `step`.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { eng, parseEng, TS } from './format';
+import { eng, engNum, parseEng, TS } from './format';
 import { parseValue } from '@/editor/inline';
 import { showToast } from '@/state/ui';
 
@@ -41,7 +41,8 @@ const tidy = (x: number) => Number(x.toPrecision(10));
 export function editText(value: string, unit = ''): string {
   const n = parseEng(value);
   if (!isFinite(n)) return value;
-  if (PLAIN_UNITS.has(unit)) return String(tidy(n));
+  // (a fraction without a unit is typed 0.75, not 750m)
+  if (PLAIN_UNITS.has(unit) || (!unit && Math.abs(n) >= 1e-3 && Math.abs(n) < 1e3)) return String(tidy(n));
   for (const d of [4, 6, 9]) {
     const t = eng(n, '', d).replace(TSRE, '').replace(/\s+/g, '');
     if (parseEng(t) === n || Math.abs(parseEng(t) - n) <= Math.abs(n) * 1e-12) return t;
@@ -101,7 +102,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
   const props = useRef({ value, unit, onChange, label, validate, onInvalid, onEditing, unset, onUnset });
   props.current = { value, unit, onChange, label, validate, onInvalid, onEditing, unset, onUnset };
   const n = parseEng(value);
-  const shown = edit ?? (isFinite(n) ? eng(n, unit, 4) : value);
+  const shown = edit ?? (isFinite(n) ? engNum(n, unit, 4) : value);
   const reason = edit !== null ? invalidReason(edit, unit, validate, onUnset ? unset ?? '' : undefined) : null;
   const lastReason = useRef<string | null>(null);
   useEffect(() => { if (reason !== lastReason.current) { lastReason.current = reason; onInvalid?.(reason); } });
@@ -113,7 +114,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
     if (onUnset && isUnsetText(text, unset)) { if (value.trim() !== '') onUnset(); return; }
     // text that is not a usable value is not applied: say why instead of silently putting the old value back
     const why = invalidReason(text, unit, validate);
-    if (why) { showToast(`${label}: ${why}; kept ${isFinite(n) ? eng(n, unit, 4) : value}.`, 5000); return; }
+    if (why) { showToast(`${label}: ${why}; kept ${isFinite(n) ? engNum(n, unit, 4) : value}.`, 5000); return; }
     // commit only a real change: focusing a field and leaving it must not add an undo step
     if (text.trim() !== '' && parseEng(text) !== parseEng(value)) onChange(text.replace(/\s+/g, '').replace(new RegExp(escapeRe(unit) + '$'), ''));
   };

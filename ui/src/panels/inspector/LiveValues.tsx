@@ -4,7 +4,7 @@
 // takes, and the engine's extra readouts for it.
 import { signal } from '@preact/signals';
 import { readoutFrame, partReading, floored } from '@/state/sim';
-import { eng } from '@/shell/format';
+import { eng, engNum } from '@/shell/format';
 import { CATALOG } from '@/editor';
 import type { BscPart } from '@/engine/types';
 import { rememberPref } from '@/state/ui';
@@ -78,7 +78,7 @@ export function LiveValues({ part }: { part: BscPart }) {
   const ex = f.extra?.[part.id];
   // the model's own readouts, named (ext-readouts.ts); an unnamed key shows as the engine gives it
   if (ex) for (const [k, v] of Object.entries(ex)) if (typeof v === 'number') { const d = readoutLabel(part.type, k); rows.push({ label: d?.label ?? k, value: v, unit: d?.unit, title: `Engine readout ${k}` }); }
-  const show = (x: Row) => typeof x.value === 'string' ? x.value : !isFinite(x.value) ? '–' : x.unit ? eng(floored(x.value, x.unit), x.unit) : eng(x.value, '');
+  const show = (x: Row) => typeof x.value === 'string' ? x.value : !isFinite(x.value) ? '–' : x.unit ? eng(floored(x.value, x.unit), x.unit) : engNum(x.value, '');
   return (
     <div class={'insp-live insp-sec' + (open ? ' open' : '')}>
       <button type="button" class="insp-sec-h insp-live-h" aria-expanded={open} onClick={() => setOpen(!open)}><svg class="insp-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 6.5 5 3.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>Live values<span class="insp-live-t">{eng(f.t, 's')}</span></button>

@@ -28,4 +28,11 @@ export function eng(v: number, unit = '', digits = 3): string {
 // one parser for the whole app (the editor, dialogs and panels must accept the same text)
 export { parseEng } from '../engine/format';
 
+/** eng() for parameter fields and readouts: a value with no unit between 0.001 and 1000 is written plainly ("0.75",
+ *  "12.5"), not with a prefix ("750 m"); larger and smaller ones, and every value with a unit, as eng() writes them. */
+export function engNum(v: number, unit = '', digits = 3): string {
+  if (!unit && typeof v === 'number' && (v === 0 || (Math.abs(v) >= 1e-3 && Math.abs(v) < 1e3))) return String(Number(v.toPrecision(digits)));
+  return eng(v, unit, digits);
+}
+
 export function fmtTime(t: number): string { return eng(t, 's', 4); }

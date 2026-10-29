@@ -6,7 +6,7 @@ import { signal } from '@preact/signals';
 import { rememberPref } from '@/state/ui';
 import type { Part } from '@/shell/adapters';
 import { EngInput, stepValue } from '@/shell/EngInput';
-import { eng, parseEng } from '@/shell/format';
+import { engNum, parseEng } from '@/shell/format';
 import type { ParamDef } from './params';
 import { limitReason, presetValues, unsetText } from './paramHints';
 
@@ -87,7 +87,7 @@ function PresetMenu({ label, unit, v, values, onPick }: { label: string; unit: s
         <div ref={menu} class="pi-menu" role="listbox" aria-label={`${label} standard values`} style={{ left: `${at.x}px`, top: `${at.y}px`, minWidth: `${Math.min(at.w, 220)}px` }} onKeyDown={key}>
           {values.map(x => (
             <button key={x} type="button" role="option" aria-selected={x === near} class={(x === near ? 'on' : '') + (isFinite(v) && Math.abs(x - v) <= Math.abs(v) * 1e-6 ? ' cur' : '')}
-              onClick={() => { onPick(x); close(true); }}>{eng(x, unit, 4)}</button>
+              onClick={() => { onPick(x); close(true); }}>{engNum(x, unit, 4)}</button>
           ))}
         </div>
       )}
