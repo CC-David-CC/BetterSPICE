@@ -1,0 +1,165 @@
+# BetterSPICE on NixOS
+
+BetterSPICE 0.1.0 (beta) for Nix and NixOS. The Nix package builds BetterSPICE from source with nixpkgs, so it runs
+on the system's own WebKitGTK 4.1, GTK 3, Mesa and GPU drivers (native hardware rendering), with ngspice from
+nixpkgs (`libngspice`) and the `bspice` command line next to the app.
+
+| Package | What it is |
+|---|---|
+| `betterspice-full` (default) | the app + `bspice` + the vendor model library (about 3 GB, 207,000 files) |
+| `betterspice` | the app + `bspice`, ngspice, examples, parts, manual; no model library |
+| `betterspice-models` | the vendor model library alone (`share/betterspice/models`) |
+
+All of them: the desktop entry with the BetterSPICE icon, the file types `.bsc` (circuit), `.bspart` (part) and
+`.bssym` (symbol) with their icons, Help > User manual (F1).
+
+## What is in this folder
+
+| File | Use |
+|---|---|
+| `betterspice-flake-0.1.0.tar.gz` | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
+| `betterspice-full-closure-x86_64-linux.nar.zst` | the built `betterspice-full` and everything it needs, made with `nix-store --export` (compressed with zstd): import it and nothing is built |
+| `STORE-PATHS.txt` | the store paths in that closure |
+| `run-betterspice-nixos.sh` | fallback: runs the Full AppImage through `appimage-run` |
+| `README.md` | this file |
+
+The model library zip the flake needs is in the installer folder: `../../Model-Library/BetterSPICE-0.1.0-beta-Model-Library.zip`.
+
+## 1. Install from the flake (builds on your machine)
+
+Needs flakes (`nix.settings.experimental-features = [ "nix-command" "flakes" ];`). The build takes about 15 to 30
+minutes and 6 GB of free space in `/nix` while it runs.
+
+```sh
+tar -xzf betterspice-flake-0.1.0.tar.gz        # -> betterspice-flake-0.1.0/
+cd betterspice-flake-0.1.0
+
+# once: the vendor model library is not downloadable, add its zip to the Nix store (only betterspice-full needs it)
+nix-store --add-fixed sha256 /path/to/BetterSPICE-0.1.0-beta-Model-Library.zip
+
+nix run .#betterspice-full                     # try it without installing
+nix profile install .#betterspice-full         # or install it for your user (nix profile add on newer Nix)
+```
+
+`nix build .#betterspice-full` leaves the result in `./result` (`./result/bin/betterspice`, `./result/bin/bspice`).
+Without flakes: `nix-build -A betterspice-full` and `nix-env -f . -iA betterspice-full`.
+
+## 2. Or import the prebuilt closure (nothing to build)
+
+The closure was built from this flake with its own nixpkgs pin (`flake.lock`). Importing it needs root (the paths are
+not signed):
+
+```sh
+zstd -dc betterspice-full-closure-x86_64-linux.nar.zst | sudo nix-store --import
+# (no zstd: nix-shell -p zstd --run 'zstd -dc betterspice-full-closure-x86_64-linux.nar.zst' | sudo nix-store --import)
+
+nix profile install "$(grep betterspice-full STORE-PATHS.txt)"
+```
+
+With the closure imported, `nix run .#betterspice-full` / `nix profile install .#betterspice-full` from the unchanged
+flake finds everything already built (same `flake.lock`, same paths). If your configuration makes the flake follow
+your own nixpkgs (`inputs.betterspice.inputs.nixpkgs.follows`), the paths change and Nix builds from source instead.
+
+## 3. NixOS configuration (system-wide)
+
+Unpack the flake somewhere (for example `/etc/nixos/betterspice`) and add it as an input of the system flake:
+
+```nix
+# /etc/nixos/flake.nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    betterspice.url = "path:/etc/nixos/betterspice";   # or "git+file:///home/you/BetterSPICE"
+    # betterspice.inputs.nixpkgs.follows = "nixpkgs";  # optional: build against your nixpkgs (no prebuilt closure then)
+  };
+
+  outputs = { nixpkgs, betterspice, ... }: {
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./configuration.nix
+        ({ pkgs, ... }: {
+          environment.systemPackages = [ betterspice.packages.${pkgs.system}.betterspice-full ];
+          hardware.graphics.enable = true;   # GPU drivers in /run/opengl-driver (hardware.opengl.enable before 24.11)
+        })
+      ];
+    };
+  };
+}
+```
+
+Then `sudo nixos-rebuild switch`. With the overlay instead: `nixpkgs.overlays = [ betterspice.overlays.default ];` and
+`environment.systemPackages = [ pkgs.betterspice-full ];`.
+
+Without flakes (channels), in `configuration.nix`:
+
+```nix
+{ pkgs, ... }:
+let
+  betterspice = import /etc/nixos/betterspice { inherit pkgs; };   # builds with your system's nixpkgs
+in {
+  environment.systemPackages = [ betterspice.betterspice-full ];
+  hardware.graphics.enable = true;
+}
+```
+
+## 4. home-manager
+
+```nix
+# flake-based home-manager: add the input as above, then
+{ pkgs, inputs, ... }: {
+  home.packages = [ inputs.betterspice.packages.${pkgs.system}.betterspice-full ];
+}
+
+# or without flakes
+{ pkgs, ... }: {
+  home.packages = [ (import /home/you/betterspice-flake-0.1.0 { inherit pkgs; }).betterspice-full ];
+}
+```
+
+The desktop entry and the file types appear after the next login (home-manager links `share/applications` and
+`share/mime` into `~/.nix-profile`; `xdg.mime.enable` is on by default).
+
+## 5. Fallback: the AppImage
+
+If you would rather not build: put `BetterSPICE-0.1.0-beta-Linux-Full-x86_64.AppImage` (from `..`) next to
+`run-betterspice-nixos.sh`, or leave both where they are, and run
+
+```sh
+./run-betterspice-nixos.sh                     # appimage-run with WEBKIT_DISABLE_DMABUF_RENDERER=1
+```
+
+It needs `appimage-run` (`environment.systemPackages = [ pkgs.appimage-run ];`, or `programs.appimage.enable = true;`
+on NixOS 24.05+); without it the script uses `nix run nixpkgs#appimage-run`. The AppImage uses its own bundled
+libraries, so the native package above is the better choice for the GPU.
+
+## What to expect
+
+- The window opens dark with a running example circuit; the status bar says **Engine Live MNA · WASM** and
+  **Accurate ngspice (/nix/store/...-libngspice-45/lib/libngspice.so) ready**. That is ngspice 45 from nixpkgs (the
+  .deb/AppImage ship ngspice 47); on the TI TLV9062 test circuit the two gave the same waveform (101 samples, largest
+  difference 1e-17 V).
+- Vendor parts (op-amps, regulators, ...) simulate in ngspice with the model library (`betterspice-full`). With
+  `betterspice` alone, a vendor part says the model library is not installed: use `betterspice-full`, or set
+  `BSPICE_MODELS` to a folder holding `catalog/` and `library/`.
+- Help > User manual (F1) opens the PDF with `xdg-open`.
+- Cadence-encrypted TI models need PSpice for TI under Wine (see the main guide); without it they use their fitted
+  models and BetterSPICE says so.
+- `bspice --help` lists the command line; `bspice tran circuit.bsc` runs a transient without a window.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| `Could not create GBM EGL display: EGL_NOT_INITIALIZED. Aborting...` | BetterSPICE sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` by itself unless the variable is set. Check it is not set to 0 in your environment; check `hardware.graphics.enable = true;`. |
+| The window is blank, white or black | Try both: `WEBKIT_DISABLE_DMABUF_RENDERER=1 betterspice` and `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice`. If only software rendering helps: `LIBGL_ALWAYS_SOFTWARE=1 betterspice` (slow; please report the GPU and driver). |
+| Native DMA-BUF rendering | The default keeps DMA-BUF off (WebKitGTK still composites and runs WebGL on the GPU). With the native package it may work: `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice`. |
+| NVIDIA (proprietary driver) | Set `hardware.nvidia.modesetting.enable = true;` and `hardware.graphics.enable = true;`. The wrapper sets `__NV_DISABLE_EXPLICIT_SYNC=1` (Tauri's NVIDIA fix); if the window flickers or stays blank, also try `WEBKIT_DISABLE_COMPOSITING_MODE=1 betterspice`. On Wayland with an old driver, `GDK_BACKEND=x11 betterspice` helps. |
+| `Gtk-Message: Failed to load module "colorreload-gtk-module"` | Harmless (a GTK module from the desktop theme that the app does not have). |
+| `error: ... BetterSPICE-0.1.0-beta-Model-Library.zip ... not in the Nix store` | Run the `nix-store --add-fixed sha256 ...zip` line from step 1, or install `betterspice` (no models). |
+| Status bar: **ngspice not found** | The wrapper sets `BSPICE_NGSPICE` to nixpkgs' `libngspice.so`; something in your environment overrides it. `unset BSPICE_NGSPICE`. |
+| A vendor part says the model library is not installed | Use `betterspice-full`, or `BSPICE_MODELS=/path/to/models betterspice`. |
+| Files do not open with BetterSPICE on double-click | Log out and in once (the MIME database is rebuilt on activation), or run `update-mime-database ~/.nix-profile/share/mime`. |
+
+The app's log is `~/.config/BetterSPICE/betterspice.log` (startup times, errors); starting `betterspice` from a
+terminal also shows WebKitGTK's own messages.
