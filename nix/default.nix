@@ -16,7 +16,7 @@ let
 
   betterspice-wasm = callPackage ./wasm.nix {
     inherit version wasm-bindgen-cli;
-    src = sources.rust;
+    src = sources.wasm;
   };
   betterspice-ui = callPackage ./ui.nix {
     inherit version betterspice-wasm;
