@@ -14,6 +14,16 @@ ${steps([
 <p>Double-click any <code>.bsc</code> file in Explorer to open it. If BetterSPICE is already open, the file opens in a new tab of the same window. Double-click a <code>.bspart</code> or <code>.bssym</code> file to add that part or symbol to <b>My parts</b>.</p>
 <h3>Optional: PSpice for TI</h3>
 <p>You need this only for Texas Instruments models that Cadence has encrypted. Install the free PSpice for TI from ti.com into its default folder (<code>C:\\Cadence\\PSpiceTI</code>). BetterSPICE finds it and runs those models in it, hidden. ${ref('accurate#PSpice for encrypted models')} explains the limits.</p>
+<h3>NixOS</h3>
+<p>On NixOS, use the Nix package rather than the AppImage. It builds BetterSPICE from source on the system's own WebKitGTK, Mesa and graphics drivers, with ngspice from nixpkgs and the <code>bspice</code> command line. The installer's <code>Linux/NixOS</code> folder has the flake (the source), a prebuilt copy you can import without building, and a README with the NixOS and home-manager lines.</p>
+${steps([
+  'Copy the flake folder to the NixOS computer and add the model library zip to the Nix store once:' + code(`
+nix-store --add-fixed sha256 BetterSPICE-0.1.0-beta-Model-Library.zip`),
+  'Run it, or install it into your profile:' + code(`
+nix run .#betterspice-full
+nix profile install .#betterspice-full`) + see('The BetterSPICE window. The status bar says that ngspice (nixpkgs\' <code>libngspice</code>) is ready. <code>betterspice</code> without <code>-full</code> leaves out the model library (about 3 GB).'),
+])}
+<p>The AppImage also runs on NixOS through <code>run-betterspice-nixos.sh</code> in the same folder (it uses <code>appimage-run</code>). If the window stays blank or the start stops with an <b>EGL_NOT_INITIALIZED</b> error, check that <code>hardware.graphics.enable = true</code> is set, then try <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code> (BetterSPICE's default on Linux) or <code>=0</code> in front of the command.</p>
 <h3>The browser version</h3>
 <p>The same app runs in a current Chrome or Edge, without ngspice and PSpice. ${ref('install-details#Desktop or browser')} lists every difference.</p>
 ${tip('Next.', `Run the ${ref('quick', 'Quick start')}, or build your first circuit in ${ref('t1')}.`)}

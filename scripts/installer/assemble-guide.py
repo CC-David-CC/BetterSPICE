@@ -60,6 +60,8 @@ NOTES = {
     'BetterSPICE-User-Manual.pdf': 'user manual, reading copy (also inside the app: F1)', 'BetterSPICE-Install-Guide.html': 'this guide',
     'MicrosoftEdgeWebView2RuntimeInstallerX64.exe': 'WebView2 offline installer (only if missing)', 'vc_redist.x64.exe': 'VC++ runtime (not required)',
     'PSpice-For-TI_setup.exe': "TI's installer (Cadence-encrypted models only)",
+    'betterspice-flake-0.1.0.tar.gz': 'NixOS: the flake (source + nix/), build with nix', 'closure-x86_64-linux.nar.zst': 'NixOS: prebuilt betterspice-full (nix-store --import)',
+    'STORE-PATHS.txt': 'NixOS: the store paths in the closure', 'run-betterspice-nixos.sh': 'NixOS: run the Full AppImage with appimage-run',
 }
 
 

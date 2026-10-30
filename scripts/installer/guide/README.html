@@ -92,7 +92,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
   </div>
 </header>
 <nav class="toc"><div class="wrap">
-  <a href="#start">Start here</a><a href="#folder">This folder</a><a href="#windows">Windows</a><a href="#linux">Linux</a><a href="#macos">macOS</a><a href="#optional">Optional parts</a><a href="#check">Check it works</a><a href="#uninstall">Uninstall</a><a href="#trouble">Troubleshooting</a><a href="#tests">How it was tested</a>
+  <a href="#start">Start here</a><a href="#folder">This folder</a><a href="#windows">Windows</a><a href="#linux">Linux</a><a href="#nixos">NixOS</a><a href="#macos">macOS</a><a href="#optional">Optional parts</a><a href="#check">Check it works</a><a href="#uninstall">Uninstall</a><a href="#trouble">Troubleshooting</a><a href="#tests">How it was tested</a>
 </div></nav>
 
 <main class="wrap">
@@ -102,7 +102,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 40px; padding: 22px 0 40
   <p class="lead">Most people: take the <b>Full</b> installer for your system. It holds everything: the app, ngspice, the bspice CLI, examples, parts library, user manual and the vendor model library. The App-only installers are smaller; add the Model library package to them later if you need vendor models.</p>
   <div class="grid3">
     <div class="card"><span class="tag">Windows 10 / 11</span><h3>Full setup (recommended)</h3><p><code>Windows\BetterSPICE-0.1.0-beta-Windows-Full-Setup.exe</code>. One file, works offline, no administrator rights. <a href="#windows">Steps</a></p></div>
-    <div class="card"><span class="tag">Linux</span><h3>Full .deb or AppImage</h3><p><code>sudo apt install ./BetterSPICE-0.1.0-beta-Linux-Full-amd64.deb</code>, or run the Full AppImage. Native app and ngspice. <a href="#linux">Steps</a></p></div>
+    <div class="card"><span class="tag">Linux</span><h3>Full .deb or AppImage</h3><p><code>sudo apt install ./BetterSPICE-0.1.0-beta-Linux-Full-amd64.deb</code>, or run the Full AppImage. Native app and ngspice. <a href="#linux">Steps</a>. NixOS: the Nix package in <code>Linux\NixOS</code> (<a href="#nixos">steps</a>).</p></div>
     <div class="card"><span class="tag">macOS</span><h3>Not built here</h3><p>A macOS build needs a Mac. The build command is in <code>macOS\README.txt</code>. <a href="#macos">Details</a></p></div>
   </div>
   <h3>Which file?</h3>
@@ -184,6 +184,37 @@ export BSPICE_WINE=/usr/bin/wine BSPICE_PSPICE="$HOME/.wine/drive_c/Cadence/PSpi
   </ol>
 </section>
 
+<section id="nixos">
+  <h2>NixOS</h2>
+  <p class="lead">On NixOS, use the <b>Nix package</b> in <code>Linux\NixOS</code>. It builds BetterSPICE from source with nixpkgs, so the app runs on the system's own WebKitGTK, Mesa and GPU drivers (native hardware rendering), with ngspice from nixpkgs and the <code>bspice</code> CLI. The folder also has a prebuilt copy (a Nix closure) that imports without building, and a fallback script for the AppImage. <code>Linux\NixOS\README.md</code> has every step, the NixOS and home-manager configuration and the troubleshooting table.</p>
+  <ol class="steps">
+    <li><b>Flake (builds on the machine, about 15 to 30 minutes)</b>
+<pre><code>tar -xzf betterspice-flake-0.1.0.tar.gz &amp;&amp; cd betterspice-flake-0.1.0
+nix-store --add-fixed sha256 /path/to/Model-Library/BetterSPICE-0.1.0-beta-Model-Library.zip   # once, for -full
+nix run .#betterspice-full                 # try it
+nix profile install .#betterspice-full     # install for your user</code></pre>
+      <code>betterspice-full</code> = app + <code>bspice</code> + model library; <code>betterspice</code> = without the model library; <code>betterspice-models</code> = the library alone. Without flakes: <code>nix-build -A betterspice-full</code>.
+    </li>
+    <li><b>Or import the prebuilt closure (nothing to build)</b>
+<pre><code>zstd -dc betterspice-full-closure-x86_64-linux.nar.zst | sudo nix-store --import
+nix profile install "$(grep betterspice-full STORE-PATHS.txt)"</code></pre>
+      After the import, the unchanged flake (<code>nix run .#betterspice-full</code>) finds everything already built.
+    </li>
+    <li><b>NixOS configuration</b> (system flake input):
+<pre><code>inputs.betterspice.url = "path:/etc/nixos/betterspice";   # the unpacked flake
+# in a module:
+environment.systemPackages = [ inputs.betterspice.packages.${pkgs.system}.betterspice-full ];
+hardware.graphics.enable = true;</code></pre>
+      home-manager: <code>home.packages = [ inputs.betterspice.packages.${pkgs.system}.betterspice-full ];</code>
+    </li>
+    <li><b>Fallback: the Full AppImage</b>
+<pre><code>./run-betterspice-nixos.sh     # appimage-run with WEBKIT_DISABLE_DMABUF_RENDERER=1</code></pre>
+      Needs <code>appimage-run</code> (<code>programs.appimage.enable = true;</code> or <code>environment.systemPackages = [ pkgs.appimage-run ];</code>); otherwise the script uses <code>nix run nixpkgs#appimage-run</code>.
+    </li>
+  </ol>
+  <p>If the window stays blank or an <b>EGL_NOT_INITIALIZED</b> error appears: BetterSPICE starts with <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code> unless the variable is set; try <code>=1</code> and <code>=0</code> in front of the command, and check <code>hardware.graphics.enable = true;</code> (NVIDIA: also <code>hardware.nvidia.modesetting.enable = true;</code>).</p>
+</section>
+
 <section id="macos">
   <h2>macOS</h2>
   <p>No macOS package is included: Apple's toolchain only runs on a Mac, and an unsigned build from elsewhere would be blocked by Gatekeeper. On a Mac with Xcode command-line tools, Rust and Node 22:</p>
@@ -233,7 +264,7 @@ npx --prefix ../ui tauri build --bundles app,dmg</code></pre>
     <tr><td>"comes from the BetterSPICE Model library, which is not installed"</td><td>A vendor part, and no Model library.</td><td>Run the Model library setup (Windows) or <code>install-model-library.sh</code> (Linux), restart BetterSPICE.</td></tr>
     <tr><td><b>Needs PSpice · not found</b> badge, or a note that fitted models were used</td><td>The model is encrypted by Cadence and PSpice isn't on this computer.</td><td>Windows: PSpice for TI. Linux: Wine + PSpice for TI. macOS: not available. The fitted model is approximate.</td></tr>
     <tr><td>Status bar: <b>no PSpice</b></td><td>PSpice (Linux: Wine or PSpice in its prefix) not found.</td><td>Hover it for the steps; restart after installing.</td></tr>
-    <tr><td>Linux: the window stays blank</td><td>Some GPU drivers and WebKitGTK.</td><td>Start it with <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 betterspice</code>.</td></tr>
+    <tr><td>Linux: the window stays blank, or "Could not create GBM EGL display: EGL_NOT_INITIALIZED"</td><td>WebKitGTK's DMA-BUF renderer and some GPU drivers (NixOS with the AppImage, NVIDIA, VMs).</td><td>BetterSPICE starts with <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code> unless the variable is set; try <code>WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice</code> too. NixOS: use the Nix package (<a href="#nixos">NixOS</a>), or <code>run-betterspice-nixos.sh</code> for the AppImage.</td></tr>
     <tr><td>Linux AppImage: "dlopen(): error loading libfuse.so.2"</td><td>FUSE 2 missing.</td><td><code>sudo apt install libfuse2t64</code>, or <code>--appimage-extract-and-run</code>.</td></tr>
     <tr><td>Windows 10 offline: setup stops at WebView2</td><td>No WebView2 and no internet.</td><td>Run <code>Prerequisites\MicrosoftEdgeWebView2RuntimeInstallerX64.exe</code>, then the setup again.</td></tr>
   </table>
