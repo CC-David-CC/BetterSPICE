@@ -77,7 +77,21 @@ fn create_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Linux only, before any WebView exists: WebKitGTK's DMA-BUF renderer aborts with "Could not create GBM EGL display:
+/// EGL_NOT_INITIALIZED" when it cannot open the GPU through the libraries it was given (NixOS running the AppImage,
+/// some NVIDIA and VM setups). With it off WebKitGTK still composites and runs WebGL on the GPU; only the zero-copy
+/// DMA-BUF path is skipped. A value the user set (e.g. `WEBKIT_DISABLE_DMABUF_RENDERER=0`) is left alone.
+#[cfg(target_os = "linux")]
+fn linux_webkit_env() {
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // called first thing in run(), before Tauri, GTK or any other thread is started (set_var is not thread-safe)
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
+}
+
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    linux_webkit_env();
     tauri::Builder::default()
         // first: a second launch (double-clicked .bsc while the app runs) hands its files to this window and exits
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| desktop::on_second_instance(app, argv, cwd)))
