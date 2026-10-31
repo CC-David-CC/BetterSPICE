@@ -1,0 +1,1110 @@
+{
+ "jfet": {
+  "_doc": "JFET datasheet limits: idss [min,max] A at VGS=0, vgsoff [min,max] |V|. fetched=true: the PDF was fetched and the values read on 2026-10-31.",
+  "J111": {
+   "ch": "n",
+   "idss": [
+    0.02,
+    null
+   ],
+   "vgsoff": [
+    3,
+    10
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "fetched": true,
+   "mpn": "J111"
+  },
+  "J112": {
+   "ch": "n",
+   "idss": [
+    0.005,
+    null
+   ],
+   "vgsoff": [
+    1,
+    5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "fetched": true,
+   "mpn": "J112"
+  },
+  "J113": {
+   "ch": "n",
+   "idss": [
+    0.002,
+    null
+   ],
+   "vgsoff": [
+    0.5,
+    3
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "fetched": false,
+   "mpn": "J113"
+  },
+  "J201": {
+   "ch": "n",
+   "idss": [
+    0.0002,
+    0.001
+   ],
+   "vgsoff": [
+    0.3,
+    1.5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j201-d.pdf",
+   "fetched": false,
+   "mpn": "J201"
+  },
+  "J202": {
+   "ch": "n",
+   "idss": [
+    0.0009,
+    0.0045
+   ],
+   "vgsoff": [
+    0.8,
+    4
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j201-d.pdf",
+   "fetched": false,
+   "mpn": "J202"
+  },
+  "J210": {
+   "ch": "n",
+   "idss": [
+    0.002,
+    0.015
+   ],
+   "vgsoff": [
+    1,
+    3
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
+   "fetched": false,
+   "mpn": "J210"
+  },
+  "J211": {
+   "ch": "n",
+   "idss": [
+    0.007,
+    0.02
+   ],
+   "vgsoff": [
+    2.5,
+    4.5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
+   "fetched": false,
+   "mpn": "J211"
+  },
+  "J212": {
+   "ch": "n",
+   "idss": [
+    0.015,
+    0.04
+   ],
+   "vgsoff": [
+    4,
+    6
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
+   "fetched": false,
+   "mpn": "J212"
+  },
+  "J308": {
+   "ch": "n",
+   "idss": [
+    0.012,
+    0.06
+   ],
+   "vgsoff": [
+    1,
+    6.5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j308-d.pdf",
+   "fetched": false,
+   "mpn": "J308"
+  },
+  "J309": {
+   "ch": "n",
+   "idss": [
+    0.012,
+    0.03
+   ],
+   "vgsoff": [
+    1,
+    4
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j309-d.pdf",
+   "fetched": true,
+   "mpn": "J309"
+  },
+  "J310": {
+   "ch": "n",
+   "idss": [
+    0.024,
+    0.06
+   ],
+   "vgsoff": [
+    2,
+    6.5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j309-d.pdf",
+   "fetched": true,
+   "mpn": "J310"
+  },
+  "MMBFJ310": {
+   "ch": "n",
+   "idss": [
+    0.024,
+    0.06
+   ],
+   "vgsoff": [
+    2,
+    6.5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbfj309lt1-d.pdf",
+   "fetched": false,
+   "mpn": "MMBFJ310",
+   "same_as": "J310",
+   "mfg": "ON Semiconductor"
+  },
+  "MMBFJ309": {
+   "ch": "n",
+   "idss": [
+    0.012,
+    0.03
+   ],
+   "vgsoff": [
+    1,
+    4
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbfj309lt1-d.pdf",
+   "fetched": false,
+   "mpn": "MMBFJ309",
+   "same_as": "J309",
+   "mfg": "ON Semiconductor"
+  },
+  "2N5457": {
+   "ch": "n",
+   "idss": [
+    0.001,
+    0.005
+   ],
+   "vgsoff": [
+    0.5,
+    6
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "fetched": true,
+   "mpn": "2N5457"
+  },
+  "2N5458": {
+   "ch": "n",
+   "idss": [
+    0.002,
+    0.009
+   ],
+   "vgsoff": [
+    1,
+    7
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "fetched": true,
+   "mpn": "2N5458"
+  },
+  "2N5459": {
+   "ch": "n",
+   "idss": [
+    0.004,
+    0.016
+   ],
+   "vgsoff": [
+    2,
+    8
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "fetched": false,
+   "mpn": "2N5459"
+  },
+  "MMBF5457": {
+   "ch": "n",
+   "idss": [
+    0.001,
+    0.005
+   ],
+   "vgsoff": [
+    0.5,
+    6
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbf5457-d.pdf",
+   "fetched": false,
+   "mpn": "MMBF5457",
+   "mfg": "ON Semiconductor"
+  },
+  "2N5484": {
+   "ch": "n",
+   "idss": [
+    0.001,
+    0.005
+   ],
+   "vgsoff": [
+    0.3,
+    3
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
+   "fetched": false,
+   "mpn": "2N5484"
+  },
+  "2N5485": {
+   "ch": "n",
+   "idss": [
+    0.004,
+    0.01
+   ],
+   "vgsoff": [
+    0.5,
+    4
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
+   "fetched": false,
+   "mpn": "2N5485"
+  },
+  "2N5486": {
+   "ch": "n",
+   "idss": [
+    0.008,
+    0.02
+   ],
+   "vgsoff": [
+    2,
+    6
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
+   "fetched": false,
+   "mpn": "2N5486"
+  },
+  "MPF102": {
+   "ch": "n",
+   "idss": [
+    0.002,
+    0.02
+   ],
+   "vgsoff": [
+    null,
+    8
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/mpf102-d.pdf",
+   "fetched": true,
+   "mpn": "MPF102"
+  },
+  "2N3819": {
+   "ch": "n",
+   "idss": [
+    0.002,
+    0.02
+   ],
+   "vgsoff": [
+    null,
+    8
+   ],
+   "url": "https://www.vishay.com/docs/70238/2n3819.pdf",
+   "fetched": false,
+   "mpn": "2N3819"
+  },
+  "2N4416": {
+   "ch": "n",
+   "idss": [
+    0.005,
+    0.015
+   ],
+   "vgsoff": [
+    null,
+    6
+   ],
+   "url": "https://www.vishay.com/docs/70242/2n4416.pdf",
+   "fetched": false,
+   "mpn": "2N4416"
+  },
+  "2N4416A": {
+   "ch": "n",
+   "idss": [
+    0.005,
+    0.015
+   ],
+   "vgsoff": [
+    2.5,
+    6
+   ],
+   "url": "https://www.vishay.com/docs/70242/2n4416.pdf",
+   "fetched": false,
+   "mpn": "2N4416A"
+  },
+  "2N4391": {
+   "ch": "n",
+   "idss": [
+    0.05,
+    0.15
+   ],
+   "vgsoff": [
+    4,
+    10
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
+   "fetched": false,
+   "mpn": "2N4391"
+  },
+  "2N4392": {
+   "ch": "n",
+   "idss": [
+    0.025,
+    0.075
+   ],
+   "vgsoff": [
+    2,
+    5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
+   "fetched": false,
+   "mpn": "2N4392"
+  },
+  "2N4393": {
+   "ch": "n",
+   "idss": [
+    0.005,
+    0.03
+   ],
+   "vgsoff": [
+    0.5,
+    3
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
+   "fetched": false,
+   "mpn": "2N4393"
+  },
+  "MMBF4391": {
+   "ch": "n",
+   "idss": [
+    0.05,
+    0.15
+   ],
+   "vgsoff": [
+    4,
+    10
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "fetched": true,
+   "mpn": "MMBF4391",
+   "same_as": "2N4391",
+   "mfg": "ON Semiconductor"
+  },
+  "MMBF4392": {
+   "ch": "n",
+   "idss": [
+    0.025,
+    0.075
+   ],
+   "vgsoff": [
+    2,
+    5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "fetched": true,
+   "mpn": "MMBF4392",
+   "mfg": "ON Semiconductor"
+  },
+  "MMBF4393": {
+   "ch": "n",
+   "idss": [
+    0.005,
+    0.03
+   ],
+   "vgsoff": [
+    0.5,
+    3
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "fetched": true,
+   "mpn": "MMBF4393",
+   "mfg": "ON Semiconductor"
+  },
+  "PMBF4393": {
+   "ch": "n",
+   "idss": [
+    0.005,
+    0.03
+   ],
+   "vgsoff": [
+    0.5,
+    3
+   ],
+   "url": "https://assets.nexperia.com/documents/data-sheet/PMBF4391_4392_4393.pdf",
+   "fetched": false,
+   "mpn": "PMBF4393"
+  },
+  "2N4117": {
+   "ch": "n",
+   "idss": [
+    3e-05,
+    9e-05
+   ],
+   "vgsoff": [
+    0.6,
+    1.8
+   ],
+   "url": "https://www.vishay.com/docs/70252/2n4117.pdf",
+   "fetched": false,
+   "mpn": "2N4117"
+  },
+  "2N4118": {
+   "ch": "n",
+   "idss": [
+    8e-05,
+    0.00024
+   ],
+   "vgsoff": [
+    1,
+    3
+   ],
+   "url": "https://www.vishay.com/docs/70252/2n4117.pdf",
+   "fetched": false,
+   "mpn": "2N4118"
+  },
+  "2N4119": {
+   "ch": "n",
+   "idss": [
+    0.0002,
+    0.0006
+   ],
+   "vgsoff": [
+    2,
+    6
+   ],
+   "url": "https://www.vishay.com/docs/70252/2n4117.pdf",
+   "fetched": false,
+   "mpn": "2N4119"
+  },
+  "PN4117": {
+   "ch": "n",
+   "idss": [
+    3e-05,
+    9e-05
+   ],
+   "vgsoff": [
+    0.6,
+    1.8
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/pn4117-d.pdf",
+   "fetched": false,
+   "mpn": "PN4117"
+  },
+  "2N4338": {
+   "ch": "n",
+   "idss": [
+    0.0002,
+    0.0006
+   ],
+   "vgsoff": [
+    0.3,
+    1
+   ],
+   "url": "https://www.vishay.com/docs/70245/2n4338.pdf",
+   "fetched": false,
+   "mpn": "2N4338"
+  },
+  "2N4339": {
+   "ch": "n",
+   "idss": [
+    0.0005,
+    0.0015
+   ],
+   "vgsoff": [
+    0.6,
+    1.8
+   ],
+   "url": "https://www.vishay.com/docs/70245/2n4338.pdf",
+   "fetched": false,
+   "mpn": "2N4339"
+  },
+  "2N4856": {
+   "ch": "n",
+   "idss": [
+    0.05,
+    null
+   ],
+   "vgsoff": [
+    4,
+    10
+   ],
+   "url": "https://www.vishay.com/docs/70246/2n4856.pdf",
+   "fetched": false,
+   "mpn": "2N4856"
+  },
+  "2N4857": {
+   "ch": "n",
+   "idss": [
+    0.02,
+    0.1
+   ],
+   "vgsoff": [
+    2,
+    6
+   ],
+   "url": "https://www.vishay.com/docs/70246/2n4856.pdf",
+   "fetched": false,
+   "mpn": "2N4857"
+  },
+  "2N4858": {
+   "ch": "n",
+   "idss": [
+    0.008,
+    0.08
+   ],
+   "vgsoff": [
+    0.8,
+    4
+   ],
+   "url": "https://www.vishay.com/docs/70246/2n4856.pdf",
+   "fetched": false,
+   "mpn": "2N4858"
+  },
+  "2N5911": {
+   "ch": "n",
+   "idss": [
+    0.007,
+    0.04
+   ],
+   "vgsoff": [
+    1,
+    5
+   ],
+   "url": "https://www.vishay.com/docs/70255/2n5911.pdf",
+   "fetched": false,
+   "mpn": "2N5911"
+  },
+  "2N5912": {
+   "ch": "n",
+   "idss": [
+    0.007,
+    0.04
+   ],
+   "vgsoff": [
+    1,
+    5
+   ],
+   "url": "https://www.vishay.com/docs/70255/2n5911.pdf",
+   "fetched": false,
+   "mpn": "2N5912"
+  },
+  "BF245A": {
+   "ch": "n",
+   "idss": [
+    0.002,
+    0.0065
+   ],
+   "vgsoff": [
+    0.25,
+    8
+   ],
+   "url": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
+   "fetched": false,
+   "mpn": "BF245A"
+  },
+  "BF245B": {
+   "ch": "n",
+   "idss": [
+    0.006,
+    0.015
+   ],
+   "vgsoff": [
+    0.25,
+    8
+   ],
+   "url": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
+   "fetched": false,
+   "mpn": "BF245B"
+  },
+  "BF245C": {
+   "ch": "n",
+   "idss": [
+    0.012,
+    0.025
+   ],
+   "vgsoff": [
+    0.25,
+    8
+   ],
+   "url": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
+   "fetched": false,
+   "mpn": "BF245C"
+  },
+  "BF245": {
+   "ch": "n",
+   "idss": [
+    0.002,
+    0.025
+   ],
+   "vgsoff": [
+    0.25,
+    8
+   ],
+   "url": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
+   "fetched": false,
+   "mpn": "BF245"
+  },
+  "BF256A": {
+   "ch": "n",
+   "idss": [
+    0.003,
+    0.007
+   ],
+   "vgsoff": [
+    0.5,
+    7.5
+   ],
+   "url": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
+   "fetched": false,
+   "mpn": "BF256A"
+  },
+  "BF256B": {
+   "ch": "n",
+   "idss": [
+    0.006,
+    0.013
+   ],
+   "vgsoff": [
+    0.5,
+    7.5
+   ],
+   "url": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
+   "fetched": false,
+   "mpn": "BF256B"
+  },
+  "BF256C": {
+   "ch": "n",
+   "idss": [
+    0.011,
+    0.018
+   ],
+   "vgsoff": [
+    0.5,
+    7.5
+   ],
+   "url": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
+   "fetched": false,
+   "mpn": "BF256C"
+  },
+  "BF256": {
+   "ch": "n",
+   "idss": [
+    0.003,
+    0.018
+   ],
+   "vgsoff": [
+    0.5,
+    7.5
+   ],
+   "url": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
+   "fetched": false,
+   "mpn": "BF256"
+  },
+  "2SK170": {
+   "ch": "n",
+   "idss": [
+    0.0026,
+    0.02
+   ],
+   "vgsoff": [
+    0.2,
+    1.5
+   ],
+   "url": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SK170"
+  },
+  "2SK170BL": {
+   "ch": "n",
+   "idss": [
+    0.006,
+    0.012
+   ],
+   "vgsoff": [
+    0.2,
+    1.5
+   ],
+   "url": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SK170BL"
+  },
+  "2SK170GR": {
+   "ch": "n",
+   "idss": [
+    0.0026,
+    0.0065
+   ],
+   "vgsoff": [
+    0.2,
+    1.5
+   ],
+   "url": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SK170GR"
+  },
+  "LSK170A": {
+   "ch": "n",
+   "idss": [
+    0.0026,
+    0.0065
+   ],
+   "vgsoff": [
+    0.2,
+    2
+   ],
+   "url": "https://www.linearsystems.com/lsdata/LSK170.pdf",
+   "fetched": false,
+   "mpn": "LSK170A"
+  },
+  "LSK170B": {
+   "ch": "n",
+   "idss": [
+    0.006,
+    0.012
+   ],
+   "vgsoff": [
+    0.2,
+    2
+   ],
+   "url": "https://www.linearsystems.com/lsdata/LSK170.pdf",
+   "fetched": false,
+   "mpn": "LSK170B"
+  },
+  "LSK170C": {
+   "ch": "n",
+   "idss": [
+    0.01,
+    0.02
+   ],
+   "vgsoff": [
+    0.2,
+    2
+   ],
+   "url": "https://www.linearsystems.com/lsdata/LSK170.pdf",
+   "fetched": false,
+   "mpn": "LSK170C"
+  },
+  "2SK30A": {
+   "ch": "n",
+   "idss": [
+    0.0003,
+    0.0065
+   ],
+   "vgsoff": [
+    0.4,
+    5
+   ],
+   "url": "https://toshiba.semicon-storage.com/info/2SK30A_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SK30A"
+  },
+  "2SK117": {
+   "ch": "n",
+   "idss": [
+    0.0012,
+    0.014
+   ],
+   "vgsoff": [
+    0.2,
+    1.5
+   ],
+   "url": "https://toshiba.semicon-storage.com/info/2SK117_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SK117"
+  },
+  "U309": {
+   "ch": "n",
+   "idss": [
+    0.012,
+    0.03
+   ],
+   "vgsoff": [
+    1,
+    4
+   ],
+   "url": "https://www.vishay.com/docs/70236/u309.pdf",
+   "fetched": false,
+   "mpn": "U309"
+  },
+  "U310": {
+   "ch": "n",
+   "idss": [
+    0.024,
+    0.06
+   ],
+   "vgsoff": [
+    2.5,
+    6
+   ],
+   "url": "https://www.vishay.com/docs/70236/u309.pdf",
+   "fetched": false,
+   "mpn": "U310"
+  },
+  "BF862": {
+   "ch": "n",
+   "idss": [
+    0.01,
+    0.025
+   ],
+   "vgsoff": [
+    0.3,
+    1.2
+   ],
+   "url": "https://assets.nexperia.com/documents/data-sheet/BF862.pdf",
+   "fetched": false,
+   "mpn": "BF862"
+  },
+  "J107": {
+   "ch": "n",
+   "idss": [
+    0.1,
+    null
+   ],
+   "vgsoff": [
+    0.5,
+    4.5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j105-d.pdf",
+   "fetched": false,
+   "mpn": "J107"
+  },
+  "J108": {
+   "ch": "n",
+   "idss": [
+    0.08,
+    null
+   ],
+   "vgsoff": [
+    3,
+    10
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
+   "fetched": false,
+   "mpn": "J108"
+  },
+  "J109": {
+   "ch": "n",
+   "idss": [
+    0.04,
+    null
+   ],
+   "vgsoff": [
+    2,
+    6
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
+   "fetched": false,
+   "mpn": "J109"
+  },
+  "J110": {
+   "ch": "n",
+   "idss": [
+    0.01,
+    null
+   ],
+   "vgsoff": [
+    0.5,
+    4
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
+   "fetched": false,
+   "mpn": "J110"
+  },
+  "2N3820": {
+   "ch": "p",
+   "idss": [
+    0.0003,
+    0.015
+   ],
+   "vgsoff": [
+    null,
+    8
+   ],
+   "url": "https://www.vishay.com/docs/70240/2n3820.pdf",
+   "fetched": false,
+   "mpn": "2N3820"
+  },
+  "J174": {
+   "ch": "p",
+   "idss": [
+    0.02,
+    0.135
+   ],
+   "vgsoff": [
+    5,
+    10
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j174-d.pdf",
+   "fetched": false,
+   "mpn": "J174"
+  },
+  "J175": {
+   "ch": "p",
+   "idss": [
+    0.007,
+    0.07
+   ],
+   "vgsoff": [
+    3,
+    6
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "fetched": true,
+   "mpn": "J175"
+  },
+  "J176": {
+   "ch": "p",
+   "idss": [
+    0.002,
+    0.025
+   ],
+   "vgsoff": [
+    1,
+    4
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "fetched": true,
+   "mpn": "J176"
+  },
+  "J177": {
+   "ch": "p",
+   "idss": [
+    0.0015,
+    0.02
+   ],
+   "vgsoff": [
+    0.8,
+    2.25
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "fetched": false,
+   "mpn": "J177"
+  },
+  "MMBFJ175": {
+   "ch": "p",
+   "idss": [
+    0.007,
+    0.07
+   ],
+   "vgsoff": [
+    3,
+    6
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "fetched": false,
+   "mpn": "MMBFJ175",
+   "same_as": "J175",
+   "mfg": "ON Semiconductor"
+  },
+  "MMBFJ177": {
+   "ch": "p",
+   "idss": [
+    0.0015,
+    0.02
+   ],
+   "vgsoff": [
+    0.8,
+    2.25
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "fetched": false,
+   "mpn": "MMBFJ177",
+   "same_as": "J177",
+   "mfg": "ON Semiconductor"
+  },
+  "J270": {
+   "ch": "p",
+   "idss": [
+    0.002,
+    0.015
+   ],
+   "vgsoff": [
+    0.5,
+    2
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j270-d.pdf",
+   "fetched": false,
+   "mpn": "J270"
+  },
+  "J271": {
+   "ch": "p",
+   "idss": [
+    0.006,
+    0.05
+   ],
+   "vgsoff": [
+    1.5,
+    4.5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/j270-d.pdf",
+   "fetched": false,
+   "mpn": "J271"
+  },
+  "2N5460": {
+   "ch": "p",
+   "idss": [
+    0.001,
+    0.005
+   ],
+   "vgsoff": [
+    0.75,
+    6
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
+   "fetched": false,
+   "mpn": "2N5460"
+  },
+  "2N5461": {
+   "ch": "p",
+   "idss": [
+    0.002,
+    0.009
+   ],
+   "vgsoff": [
+    1,
+    7.5
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
+   "fetched": false,
+   "mpn": "2N5461"
+  },
+  "2N5462": {
+   "ch": "p",
+   "idss": [
+    0.004,
+    0.016
+   ],
+   "vgsoff": [
+    1.8,
+    9
+   ],
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
+   "fetched": false,
+   "mpn": "2N5462"
+  },
+  "2SJ74": {
+   "ch": "p",
+   "idss": [
+    0.0026,
+    0.02
+   ],
+   "vgsoff": [
+    0.15,
+    2
+   ],
+   "url": "https://toshiba.semicon-storage.com/info/2SJ74_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SJ74"
+  }
+ }
+}
