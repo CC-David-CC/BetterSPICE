@@ -23691,6 +23691,126 @@
    "mpn": "STP10P6F6",
    "datasheet": "https://www.st.com/resource/en/datasheet/stp10p6f6.pdf",
    "changed": "Rd 1m -> 111m: Rds(on) 0.020 -> 0.130 ohm at -10 V (datasheet typ 0.13 / max 0.16)"
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DI_DMS2120LFWB.lib",
+   "mpn": "DI_DMS2120LFWB",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 1.25 V, RDS(on) 50.9 mOhm at 10 V",
+   "id": "759fa1547e241c45",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMG3415U.lib",
+   "mpn": "DMG3415U",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 0.95 V, RDS(on) 68.3 mOhm at 10 V",
+   "id": "265eb96412c1d61c",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMG4413LSS.lib",
+   "mpn": "DMG4413LSS",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 2.05 V, RDS(on) 42.0 mOhm at 10 V",
+   "id": "1b2c658e0b54979d",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP2066LSN.lib",
+   "mpn": "DMP2066LSN",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 1.15 V, RDS(on) 24.4 mOhm at 10 V",
+   "id": "8c45404a01f73822",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP2123L.lib",
+   "mpn": "DMP2123L",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 1.20 V, RDS(on) 65.9 mOhm at 10 V",
+   "id": "d3a0b182886888bf",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP2130LDM.lib",
+   "mpn": "DMP2130LDM",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 1.20 V, RDS(on) 49.0 mOhm at 10 V",
+   "id": "40665724ac8fad31",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP2225L.lib",
+   "mpn": "DMP2225L",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 1.20 V, RDS(on) 67.9 mOhm at 10 V",
+   "id": "68f3af898a62aac1",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP3020LSS.lib",
+   "mpn": "DMP3020LSS",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 1.96 V, RDS(on) 21.6 mOhm at 10 V",
+   "id": "3dab2ff36b45bda4",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP3035LSS.lib",
+   "mpn": "DMP3035LSS",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 1.96 V, RDS(on) 26.5 mOhm at 10 V",
+   "id": "a49cf2416d5413c0",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP3098L.lib",
+   "mpn": "DMP3098L",
+   "datasheet": "https://diodes.com/part/view/DMP3098L (DS31447: -30 V, 70 mOhm at -10 V, 120 mOhm at -4.5 V)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 2.05 V, RDS(on) 71.9 mOhm at 10 V",
+   "id": "ffe1df11b797d819",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP3098LSD.lib",
+   "mpn": "DMP3098LSD",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 2.05 V, RDS(on) 77.5 mOhm at 10 V",
+   "id": "740c60427bb98c81",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP3098LSS.lib",
+   "mpn": "DMP3098LSS",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 2.05 V, RDS(on) 78.7 mOhm at 10 V",
+   "id": "72b1df5a0b7a0a86",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/DMP3120L.lib",
+   "mpn": "DMP3120L",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "DSD 3 10 -> DSD 10 3 (P-channel body diode oriented source-to-drain, conducted at Vgs = 0); bench after the fix: Vth 1.32 V, RDS(on) 71.5 mOhm at 10 V",
+   "id": "436df3e734cd3179",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/ZXMP3A16G.lib",
+   "mpn": "ZXMP3A16G",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "LD1 1 25 -> LD1 1 24 (drain lead inductor ran to a dangling node); bench after the fix: Vth 1.46 V, RDS(on) 40.1 mOhm at 10 V",
+   "id": "685012b145961539",
+   "followup2": true
+  },
+  {
+   "file": "library/raw-fix/audit/pmos/ZXMP3A16N8.lib",
+   "mpn": "ZXMP3A16N8",
+   "datasheet": "unverified (datasheet not fetched; structural fix)",
+   "changed": "LD1 1 25 -> LD1 1 24 (drain lead inductor ran to a dangling node); bench after the fix: Vth 1.46 V, RDS(on) 40.1 mOhm at 10 V",
+   "id": "01b6c45369f8b43c",
+   "followup2": true
   }
  ],
  "retire": [
@@ -24091,6 +24211,181 @@
    "mpn": "xpch",
    "to": "pmos",
    "why": "filed under nmos, but its bench fit / card is PMOS and the part is PMOS"
+  },
+  {
+   "id": "424be08ecab9a541",
+   "mpn": "FDIV",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "ec89adf3451824b6",
+   "mpn": "FDIV_AM",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "e39eaba41463c541",
+   "mpn": "ISL28133",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "f92c9f52f5eb0394",
+   "mpn": "LPC660_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "d4543c078f53c54b",
+   "mpn": "LPC660A_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "2c4a7540915a7777",
+   "mpn": "LPC660AN",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "30bbe58b657b070f",
+   "mpn": "LPC660B_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "36795f021f8721e6",
+   "mpn": "LPC660N",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "4808717ee714014a",
+   "mpn": "LPC661_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "8c4d991c4210e049",
+   "mpn": "LPC661A_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "75c446d364fddf9f",
+   "mpn": "LPC661AN",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "7d0d589a84035bb7",
+   "mpn": "LPC661B_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b59d666f84705850",
+   "mpn": "LPC661N",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "031105e67b3c6045",
+   "mpn": "LPC662_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "3f5e9a20e49d655a",
+   "mpn": "LPC662A_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "9fa9fc2a032d11c3",
+   "mpn": "LPC662AN",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "467891fbaadae184",
+   "mpn": "LPC662B_NS",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "ca34f1d537d79b17",
+   "mpn": "LPC662N",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "9fa8d11fe7109324",
+   "mpn": "MAX5054AD",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "49cd3a1fda2e0e92",
+   "mpn": "MAX5078D",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "43be322f230c69c4",
+   "mpn": "MAX6816",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "8bb4815b55826176",
+   "mpn": "NAND14C88",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "80faad7780152ca0",
+   "mpn": "XHCU04",
+   "to": "other",
+   "why": "not a MOSFET (op-amp, gate driver, logic, supervisor, divider or LDO under pmos); runs as other; the pmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "e781cb73acee1547",
+   "mpn": "ZXCL280",
+   "to": "other",
+   "why": "Zetex ZXCL: a fixed LDO regulator (2.8 / 3.0 V) filed under pmos; it does not regulate in the DC regulator bench either (Vout 0.06 V in every pin order), so it is filed other (operating point) and flagged",
+   "followup2": true
+  },
+  {
+   "id": "ffc9dc273dd8782e",
+   "mpn": "ZXCL300",
+   "to": "other",
+   "why": "Zetex ZXCL: a fixed LDO regulator (2.8 / 3.0 V) filed under pmos; it does not regulate in the DC regulator bench either (Vout 0.06 V in every pin order), so it is filed other (operating point) and flagged",
+   "followup2": true
   }
  ],
  "maker": [
@@ -27687,6 +27982,22 @@
     "rds_typ": null
    },
    "read": "re-read"
+  },
+  {
+   "mpn": "Si1405BDH",
+   "datasheet": "https://www.vishay.com/en/product/67491 family; search excerpt: VDS -8 V, RDS(on) 0.112 / 0.160 / 0.210 ohm max at -4.5 / -2.5 / -1.8 V",
+   "result": "ok (bench fault fixed)",
+   "note": "body diode BV 8.2 V matches the 8 V rating; the 10 V bench drain broke it down at Vgs = 0. Low-voltage drive (4.5 V / 4.5 V): Vth 0.81 V, RDS(on) 77 mOhm at -4.5 V (max 112)",
+   "keep": "6278cf95735f4015",
+   "followup2": true
+  },
+  {
+   "mpn": "RZF030P01",
+   "datasheet": "https://www.rohm.com/products/mosfets/small-signal/single-pch/rzf030p01-product (distributor excerpt: -12 V, -3 A, 0.028 ohm at -4.5 V)",
+   "result": "ok (bench fault fixed)",
+   "note": "same body-diode-breakdown cause (BV 10 V); low-voltage drive: Vth 0.62 V, RDS(on) 28.3 mOhm at -4.5 V",
+   "keep": "4b902d2f5b7c77ed",
+   "followup2": true
   }
  ],
  "flags": [
@@ -27708,5 +28019,78 @@
   "entries_after": 4392,
   "mpns_after": 4392,
   "dup_mpns_after": 0
+ },
+ "unresolved": [
+  {
+   "id": "69172fd1fb1b8cf2",
+   "mpn": "FDC602P",
+   "why": "Runs (works), but does not behave like a pmos with pins 20 10 30 50: as P-channel: drain current 9.078e-1 A at Vgs = 0 is not off (max 9.983e-1 A); as N-channel: drain current 9.320e-1 A at Vgs = 0 is not off (max 9.320e",
+   "followup2": true
+  },
+  {
+   "id": "b26b05e5b896c880",
+   "mpn": "FDC606P",
+   "why": "Runs (works), but does not behave like a pmos with pins 20 10 30 50: as P-channel: drain current 1.079e0 A at Vgs = 0 is not off (max 1.079e0 A); as N-channel: drain current 9.203e-1 A at Vgs = 0 is not off (max 9.203e-1",
+   "followup2": true
+  },
+  {
+   "id": "3724f5152b0a58cd",
+   "mpn": "FDN302p",
+   "why": "Runs (works), but does not behave like a pmos with pins 20 10 30 50: as P-channel: drain current 9.078e-1 A at Vgs = 0 is not off (max 9.975e-1 A); as N-channel: drain current 9.290e-1 A at Vgs = 0 is not off (max 9.290e",
+   "followup2": true
+  },
+  {
+   "id": "6203fb35438af8f5",
+   "mpn": "FDS4501HP",
+   "why": "Runs (works), but does not behave like a pmos with pins 20 10 30 50: as P-channel: drain current 9.078e-1 A at Vgs = 0 is not off (max 9.974e-1 A); as N-channel: drain current 9.358e-1 A at Vgs = 0 is not off (max 9.358e",
+   "followup2": true
+  },
+  {
+   "id": "8de6232ce06d787f",
+   "mpn": "pch",
+   "why": "Runs (works), but does not behave like a pmos with pins D G S B: as P-channel: drain current only 3.878e-4 A at |Vgs| = 10 V; as N-channel: drain current only 4.293e-4 A at |Vgs| = 10 V (30 bench variants: 5 gate drives ",
+   "followup2": true
+  },
+  {
+   "id": "9b481a673d6a9151",
+   "mpn": "pfet",
+   "why": "transfer bench: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench pfet transfer | Warning: Model issue on line 2 : | .model pfet pmos le",
+   "followup2": true
+  },
+  {
+   "id": "00aee189d3ca13f6",
+   "mpn": "pfet",
+   "why": "transfer bench: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench pfet transfer | Warning: Model issue on line 2 : | .model pfet pmos le",
+   "followup2": true
+  },
+  {
+   "id": "178c848177dda727",
+   "mpn": "PMOS",
+   "why": "transfer bench: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench pmos transfer | Warning: Model issue on line 2 : | .model pmos pmos le",
+   "followup2": true
+  },
+  {
+   "id": "8a6bc8aeec705a8b",
+   "mpn": "pmos",
+   "why": "transfer bench: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | warning, can't find model 'pmos' from line | m d g s sub pmos l={ l } w={ w } m={ m } ad={ ad } as={",
+   "followup2": true
+  },
+  {
+   "id": "c4a8e7d5a7018d49",
+   "mpn": "pmos1",
+   "why": "transfer bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Checking parameters for BSIM 3.2 model xdut:pmos1mod | Warning: Pd = 0 is less than W. | Warning: Ps = ",
+   "followup2": true
+  },
+  {
+   "id": "bd72ea811436f61a",
+   "mpn": "pmos1",
+   "why": "Runs (works), but does not behave like a pmos with pins d g s b: as P-channel: drain current only 8.487e-5 A at |Vgs| = 10 V; as N-channel: drain current only 9.162e-5 A at |Vgs| = 10 V (30 bench variants: 5 gate drives ",
+   "followup2": true
+  }
+ ],
+ "followup2": {
+  "agent": "K",
+  "generated": "2026-10-31T19:33:46+02:00",
+  "about": "follow-up round 2 (31 Oct): entries marked followup2:true; rekind targets were benched in their new kind; bench / unresolved lists are information for the orchestrator"
  }
 }

@@ -26099,6 +26099,2785 @@
    "to": "other",
    "why": "transformer building block (pin1..pin4), not a regulator; validated as other (works)",
    "followup": true
+  },
+  {
+   "id": "a7eca9f3e0f3ec16",
+   "mpn": "7847110020_2u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "059f66c049281128",
+   "mpn": "7847111020_2u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "bcee05a2c70bbbb1",
+   "mpn": "7847111100_10u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "1d3fc17526d7f735",
+   "mpn": "7847120060_6u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9d9375bae14fcaea",
+   "mpn": "7847121020_2u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b5d60ca6cf92e37d",
+   "mpn": "7847121060_6u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "616df310b31f7da4",
+   "mpn": "7847121100_10u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "43e2366340d32d06",
+   "mpn": "7847131020_2u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9cca202d9e6f73d2",
+   "mpn": "7847131060_6u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5d05d24e254a20a2",
+   "mpn": "7847131100_10u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7c014ff50c2fa4a4",
+   "mpn": "7847132060_6u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9fb4e6dec5739d85",
+   "mpn": "7847132100_10u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8b0a4de9fe39e6fc",
+   "mpn": "7847227010_1u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "069155ee174e31f2",
+   "mpn": "7847227027_2.72u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "fe3446c3d276f3da",
+   "mpn": "7847229020_1.96u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "98832a181b434ee2",
+   "mpn": "7847232045_4.45u",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "bb8668b57fc2f008",
+   "mpn": "AND2B0",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "0218f68945ca03a1",
+   "mpn": "AND2I",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "339f48f11468d12a",
+   "mpn": "bc846bpdw1t1g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "04762bc660f6932a",
+   "mpn": "CLOCK1216",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "7d9f47f3e2e6ebb4",
+   "mpn": "CLOCK1230",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "df1c1cd980ef2c44",
+   "mpn": "cm1213a_02sr",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "eafaa75b80f09f6f",
+   "mpn": "cm1231_02so",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b0eed2b34a9ec666",
+   "mpn": "CM2030",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "33113815edb866e6",
+   "mpn": "CMLSCCM",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8ec888c586828a36",
+   "mpn": "CoilCraftB0226Erev1",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7ea695fdf654e6fb",
+   "mpn": "COMP2",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "764e9e73405c26d0",
+   "mpn": "CS51411",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b77d0ef62740bc42",
+   "mpn": "CS5155",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9c13a8a368bef792",
+   "mpn": "CS5307",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5ce211f1ed870102",
+   "mpn": "CS5308",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c6d18249b8f5ecbd",
+   "mpn": "CS5322",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ae55588b84926e44",
+   "mpn": "CS5323",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "113a3373a4874efc",
+   "mpn": "ea1846",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4efc2adea00d2bb9",
+   "mpn": "ea184s4",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "86c3ac9ed5c8941a",
+   "mpn": "ech8659",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ef2998a0400a96f9",
+   "mpn": "efc2j022n",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9f5d40f177742556",
+   "mpn": "esd1l001w1t2g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ddabbe6351e0d5e5",
+   "mpn": "esd5004mxtbg",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "a16a13a8a68c3c9d",
+   "mpn": "esd7016mutag",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b31b24949635ebb0",
+   "mpn": "esd7205d",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ec70016506b57187",
+   "mpn": "ESD8004",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "a6d5a1eb5611f711",
+   "mpn": "esd8006mutag",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "cce55fd35f0496c3",
+   "mpn": "esd8008mutag",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "3bb71856d56e2bd4",
+   "mpn": "ESD8040",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9f0ad93f732aa5f6",
+   "mpn": "ESD8104",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4fb2efcc8b50e043",
+   "mpn": "esdr0502b",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "6d40ee20e9e49104",
+   "mpn": "esdr0502n",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9cd3281b4b2f3c33",
+   "mpn": "esdr0544mdmr4g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b4a94faaa157ac55",
+   "mpn": "FDG6342L",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c6025ed24fe7c96b",
+   "mpn": "FDMB2308PZ",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "06b9b4236b2d670e",
+   "mpn": "FDY6342L",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7d82b4a47f6e270b",
+   "mpn": "FDZ1323NZ",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "a2b4353c7aeeda05",
+   "mpn": "FDZ1905PZ",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "21262aee25df8948",
+   "mpn": "FGA20N120FTD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "23613888eb2f1568",
+   "mpn": "FGA20S120M",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c3175319b2c50f60",
+   "mpn": "FGA40N65SMD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d919f81c2c70ec5d",
+   "mpn": "FGA6540WDF",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "bef27696ec74a06a",
+   "mpn": "FGB20N60SFD_F085",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7cef92fb63770367",
+   "mpn": "FGB40N60SM",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "14426976e45477fc",
+   "mpn": "FGB5N60UNDF",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8c2f3c81450a62b9",
+   "mpn": "FGH20N60SFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "570d0b46e880e7ff",
+   "mpn": "FGH20N60UFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "f20e8aade84a0fff",
+   "mpn": "FGH25N120FTDS",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "bbf6cade4856229b",
+   "mpn": "FGH30S150P",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b7be862c584dc162",
+   "mpn": "FGH40N60SFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d476740026be4b19",
+   "mpn": "FGH40N60SMDF",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "236d3f6af320b0dc",
+   "mpn": "FGH40N60UFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4cef4b63296b7a19",
+   "mpn": "FGH40N65UFD_F085",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "60c388fa6f6b2040",
+   "mpn": "FGH40T100SMD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5adc8ef8e9e8a415",
+   "mpn": "FGH40T120SMD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7215cf40be846185",
+   "mpn": "FGH60N60SFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "fec14717efb26ece",
+   "mpn": "FGH60N60SMD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "6c159871fe05d67b",
+   "mpn": "FGH60N60UFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "f1954117912d6e76",
+   "mpn": "FGH75N60SF",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "f8bb408d9524601c",
+   "mpn": "FGH75N60UF",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "e8cf9f6b19981f31",
+   "mpn": "FGH80N60FD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2e96a097ad1580da",
+   "mpn": "FGL40N120AND",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "e7b7861bf4fe1201",
+   "mpn": "FGY75N60SMD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "0c3b709ee8bcf0f1",
+   "mpn": "HGTG20N60A4D",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "194b9c625a8ae9ef",
+   "mpn": "HGTG40N60A4",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "221d1798e8c8e39c",
+   "mpn": "HGTP3N60A4",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "60c78b0b1fc76dcd",
+   "mpn": "HGTP7N60B3D",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b9ed89ca937bc5d4",
+   "mpn": "hn1b01fdw1t1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "dfb68eaca674eb7e",
+   "mpn": "imd10amt1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "26b0170978706037",
+   "mpn": "ISINK2",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "fc6d74acbde530dd",
+   "mpn": "ISINK3",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ffdc0e4a5d069b27",
+   "mpn": "LATCH1027",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "d0143f6d0f1ad00d",
+   "mpn": "lc03-6r2g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "be98f90a0bcde5c8",
+   "mpn": "LLC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "843e5849f9f3a7b6",
+   "mpn": "LM2678_IND",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "785a9fe1a57d0109",
+   "mpn": "LM2735X_AVG",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "c108ae345c593d9c",
+   "mpn": "LM2735Y_AVG",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "0020812833f9c93a",
+   "mpn": "LP2901",
+   "to": "comparator",
+   "why": "LP2901 is a quad micropower comparator; runs as comparator (works)",
+   "followup2": true
+  },
+  {
+   "id": "febb877952746c8e",
+   "mpn": "LP2901/5_1/TI",
+   "to": "comparator",
+   "why": "LP2901 is a quad micropower comparator; runs as comparator (works)",
+   "followup2": true
+  },
+  {
+   "id": "ab816fbedf2cc4d5",
+   "mpn": "LP2901_TI",
+   "to": "comparator",
+   "why": "LP2901 is a quad micropower comparator; runs as comparator (works)",
+   "followup2": true
+  },
+  {
+   "id": "7c33ba97f29e324f",
+   "mpn": "LP2901T",
+   "to": "comparator",
+   "why": "LP2901 is a quad micropower comparator; runs as comparator (works)",
+   "followup2": true
+  },
+  {
+   "id": "18976987cf6a9785",
+   "mpn": "LT1002",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "3a356c9fbad3d7e1",
+   "mpn": "LT1006",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (converted)",
+   "followup2": true
+  },
+  {
+   "id": "7163d027bf5ba6cc",
+   "mpn": "LT1018",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "b5cb9e9a12686274",
+   "mpn": "LT1022",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "99cd31017f78c754",
+   "mpn": "LT1024",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "64a0a27cbd514c80",
+   "mpn": "LT1058",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "f8ab6796ee7d4650",
+   "mpn": "LT1059",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "daf23e236430638c",
+   "mpn": "LT1097",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "58dca1f8424c184b",
+   "mpn": "LT1101",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (converted)",
+   "followup2": true
+  },
+  {
+   "id": "387d8d401c365655",
+   "mpn": "LT1102",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "9dd6d71a83473de2",
+   "mpn": "LT1114",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "b583d791d0fc3ea9",
+   "mpn": "LT1115",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "76c30f1eb9f730b2",
+   "mpn": "LT1122",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "e7df9a19fc807c6d",
+   "mpn": "LT1125",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "4241a8b0e5eca480",
+   "mpn": "LT1126",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "f1fbc75182466912",
+   "mpn": "LT1127",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "9c9c7f3f48356e38",
+   "mpn": "LT1166",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "1f34deb05bd29c72",
+   "mpn": "LT1179",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "27128a5e329cac49",
+   "mpn": "LT1187",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "008ce2141f3aeac2",
+   "mpn": "LT1189",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "8354ed8fd9da5033",
+   "mpn": "LT1190",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "6f755a35d2ff939a",
+   "mpn": "LT1191",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "1c047571b9be4a39",
+   "mpn": "LT1192",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "9fed3bc92ab64c24",
+   "mpn": "LT1193",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "fd20ef2efd175aca",
+   "mpn": "LT1194",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "17dda76c7046e156",
+   "mpn": "LT1195",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "97b73d9aa9ad4dbc",
+   "mpn": "LT1200",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "621926359a5c2ba1",
+   "mpn": "LT1201",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "34f84e840bea97af",
+   "mpn": "LT1202",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "455ba0bad9809116",
+   "mpn": "LT1208",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "519ae2f8d3c27b3f",
+   "mpn": "LT1209",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "06664051acfe89d7",
+   "mpn": "LT1211",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "61f4cd7c45d187ce",
+   "mpn": "LT1212",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "40ebccd34dd137fa",
+   "mpn": "LT1213",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "66d263c69715007b",
+   "mpn": "LT1214",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "f3cba76698fbc9da",
+   "mpn": "LT1216",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "1883beb7f31df90e",
+   "mpn": "LT1217",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "1446807da2a95267",
+   "mpn": "LT1218",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "11049131a3d846d4",
+   "mpn": "LT1219",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "09c0f1ecea2b9917",
+   "mpn": "LT1221",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "dec9755c3568adc8",
+   "mpn": "LT1223",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "878a506d3986b9b4",
+   "mpn": "LT1224",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "6cd2a2fbe222a5ba",
+   "mpn": "LT1225",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "c848b47c39e8705f",
+   "mpn": "LT1226",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "871ce1f79de80fc5",
+   "mpn": "LT1228",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "7d7e81f4758662ff",
+   "mpn": "LT1230",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "13ac080cbf986bc6",
+   "mpn": "LT1252",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "980170d974fd1515",
+   "mpn": "LT1253",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "3f272fea52e7c1a5",
+   "mpn": "LT1254",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "fd2445f58633265a",
+   "mpn": "LT1259",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "44c6b49148babd31",
+   "mpn": "LT1260",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "e4d0eaf48db8695e",
+   "mpn": "LT1351",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "20142ca523bd6eeb",
+   "mpn": "LT1353",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "042739501c6faa7e",
+   "mpn": "LT1354",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "466ccceceefed06e",
+   "mpn": "LT1356",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "80fdf0d7301fb8a4",
+   "mpn": "LT1358",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "8a910f9205c865e2",
+   "mpn": "LT1359",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "8f6492753fc2a024",
+   "mpn": "LT1361",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "0341ff55ed6a409b",
+   "mpn": "LT1362",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "c5089cbf77a2c88b",
+   "mpn": "LT1367",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "393e0e3916a3c56c",
+   "mpn": "LT1369",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "389d079272f079ee",
+   "mpn": "LT1395",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (converted)",
+   "followup2": true
+  },
+  {
+   "id": "e3b41cc8ddc88be2",
+   "mpn": "LT1396",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "d7008557fcd32e7b",
+   "mpn": "LT1397",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "228c122b6566c04c",
+   "mpn": "LT1398",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "c0b0cf8c01b7b2be",
+   "mpn": "LT1399",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "94c330a6db80a658",
+   "mpn": "LT1413",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (converted)",
+   "followup2": true
+  },
+  {
+   "id": "2977b205e7e3073e",
+   "mpn": "LT1461-25",
+   "to": "reference",
+   "why": "voltage reference / shunt reference; runs as reference (works)",
+   "followup2": true
+  },
+  {
+   "id": "f479257eea611136",
+   "mpn": "LT1461-3",
+   "to": "reference",
+   "why": "voltage reference / shunt reference; runs as reference (works)",
+   "followup2": true
+  },
+  {
+   "id": "065d353eed636913",
+   "mpn": "LT1461-33",
+   "to": "reference",
+   "why": "voltage reference / shunt reference; runs as reference (works)",
+   "followup2": true
+  },
+  {
+   "id": "57d974caa9b0479f",
+   "mpn": "LT1461-4",
+   "to": "reference",
+   "why": "voltage reference / shunt reference; runs as reference (works)",
+   "followup2": true
+  },
+  {
+   "id": "aadcde4b55bdef21",
+   "mpn": "LT1461-5",
+   "to": "reference",
+   "why": "voltage reference / shunt reference; runs as reference (works)",
+   "followup2": true
+  },
+  {
+   "id": "ce745713e5e41276",
+   "mpn": "LT1462",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "7c4a928f34449d0e",
+   "mpn": "LT1463",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "c224d5dd340f74f4",
+   "mpn": "LT1464",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "ccbfd1bef34b0a10",
+   "mpn": "LT1465",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "dfd5769fc00f65c2",
+   "mpn": "LT1466",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "5be1e651ca89157a",
+   "mpn": "LT1467",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "746cceb4cc54d571",
+   "mpn": "LT1468",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (converted)",
+   "followup2": true
+  },
+  {
+   "id": "3567f3f13449f2d1",
+   "mpn": "LT1468-2",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (converted)",
+   "followup2": true
+  },
+  {
+   "id": "b1c0c28487701a59",
+   "mpn": "LT1469",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "0a799703027b4c36",
+   "mpn": "LT1492",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (converted)",
+   "followup2": true
+  },
+  {
+   "id": "7f095c98fb1d528e",
+   "mpn": "LT1493",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "26f332ade5b22957",
+   "mpn": "LT1494",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "b9fcaa14673c7238",
+   "mpn": "LT1496",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "9848014f8b552f29",
+   "mpn": "LT1499",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "9792d1fa7e0f6708",
+   "mpn": "lt1513",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4c711c8af7336dd6",
+   "mpn": "LT1567",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "f5e50380a2cc4130",
+   "mpn": "LT1568",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d7b2c5edc57d0315",
+   "mpn": "LT1631",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "8a4a44b9d4d3345f",
+   "mpn": "LT1632",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "9a678b0aa05f41c6",
+   "mpn": "LT1633",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "8ec6e88022af10cc",
+   "mpn": "LT1635",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (converted)",
+   "followup2": true
+  },
+  {
+   "id": "60899c3b61b097d3",
+   "mpn": "LT1636",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "e3edd1360faa2a5e",
+   "mpn": "LT1638",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "0600b5bf05669811",
+   "mpn": "LT1639",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "bc42125d8923cb5f",
+   "mpn": "LT1673",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "d37babaf6d52e7d1",
+   "mpn": "LT1674",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "68e68a5d0e382b98",
+   "mpn": "LT1678",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "96eaa2589c8dd18d",
+   "mpn": "LT1679",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "0380e44fda1eb87d",
+   "mpn": "LT1722",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "776fe5745eac7752",
+   "mpn": "LT1723",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "4e4a4b37f98a2e2c",
+   "mpn": "LT1724",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "f157da874d9a4ab3",
+   "mpn": "LT1739",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "16c4adb1c2c13cbb",
+   "mpn": "LT1782",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "972eb493cb4a9d14",
+   "mpn": "LT1783",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "9d13457951fb4004",
+   "mpn": "LT1784",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "e43afa5d0b3f77b3",
+   "mpn": "LT1794",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c015c4b6ddd0f21e",
+   "mpn": "LT1800",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "2e3b85b5543e7b07",
+   "mpn": "LT1802",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "def110d422bf5b46",
+   "mpn": "LT1803",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "9ac4f2464e8ce097",
+   "mpn": "LT1804",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "d9e71878ba316eb0",
+   "mpn": "LT1805",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "adf8f97620b766c2",
+   "mpn": "LT1810",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "3e3ceba5f7bafba6",
+   "mpn": "LT1814",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "395c73380b5fea49",
+   "mpn": "LT1815",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "666dff1451611960",
+   "mpn": "LT1816",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "db759c7771bf0069",
+   "mpn": "LT1817",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "c566e0224cab3f3e",
+   "mpn": "LT1818",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "8052385040425170",
+   "mpn": "LT1819",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "c807121bb34270e4",
+   "mpn": "LT1880",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "65c4f96b85c9d0b0",
+   "mpn": "LT1881",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "4ef59dab54207a77",
+   "mpn": "LT1882",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "72fac78079e539b7",
+   "mpn": "LT1885",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "92d76dbbc0805c1c",
+   "mpn": "LT1886",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "16da555b8cd9c6c9",
+   "mpn": "LT1970",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "069672dc78c86b7b",
+   "mpn": "LT1990",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "50913ec87e71adaa",
+   "mpn": "LT1991",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ad4c9438861e247d",
+   "mpn": "LT1993-10",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "a316fe868c1b609f",
+   "mpn": "LT1993-2",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "e57be095083b32b5",
+   "mpn": "LT1993-4",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "4f02983734bf2416",
+   "mpn": "LT1994",
+   "to": "opamp",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as opamp (works)",
+   "followup2": true
+  },
+  {
+   "id": "e33c3a4903c57f65",
+   "mpn": "LT1995",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5492da83c8d969de",
+   "mpn": "LT1996",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "20918f20f1717ef0",
+   "mpn": "LT1997-1",
+   "to": "other",
+   "why": "Linear Technology amplifier / comparator (not a regulator); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "ca0976f89ccb0c57",
+   "mpn": "MAX15006A",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "a1c45f1fcdc68bc8",
+   "mpn": "max1683",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "f25265dc822619ca",
+   "mpn": "mbr4045pt",
+   "to": "other",
+   "why": "manual: dual FET + Schottky / diode array; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "09fd9b7a5910ddaa",
+   "mpn": "MCH6541",
+   "to": "other",
+   "why": "manual: dual FET + Schottky / diode array; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d357a9f575749c7e",
+   "mpn": "mch6663",
+   "to": "other",
+   "why": "manual: dual FET + Schottky / diode array; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "688a11b36fc01f01",
+   "mpn": "mg2040mutag",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "3df8911d8f9bb59f",
+   "mpn": "mmbz27valt1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "09be140f0f459023",
+   "mpn": "mmbz27vclt1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "eb4df2e20ba70aa9",
+   "mpn": "mmbz33valt1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5243452efc5ff149",
+   "mpn": "mmbz47valt1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2cc2b3266424a89b",
+   "mpn": "mmbz47vtalt1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ddc9f96a956787c8",
+   "mpn": "MP2010MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "a84d21a8e0ffdd18",
+   "mpn": "MP2012MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "85df8a2717a0bc5f",
+   "mpn": "MP2050MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "ff672e20cc4e94cb",
+   "mpn": "MP2051MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "4006baef12f87707",
+   "mpn": "MP2052MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "e3a797539847e5b8",
+   "mpn": "MP2100MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "a800d294e22d9df0",
+   "mpn": "MP2101MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "01eea684f26269b0",
+   "mpn": "MP2200MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "bc765d3267876be3",
+   "mpn": "MP2201MC",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "5d96a992fc2a4350",
+   "mpn": "mun5311dw1t1g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c1f53dfc042f9e01",
+   "mpn": "mun5312dw1t1g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2cfb193364b3bc80",
+   "mpn": "mun5314dw1t1g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "bd154efba19f9f71",
+   "mpn": "mun5335dw1t1g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "81aa4874b04b0beb",
+   "mpn": "mun5336dw1t1g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ae10b69084e0d251",
+   "mpn": "NCP1000",
+   "to": "other",
+   "why": "switching controller; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c18070995f913c87",
+   "mpn": "NCP1050A",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b47c073db415be70",
+   "mpn": "NCP1050B",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "58c209439613ea8f",
+   "mpn": "NCP1050C",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4244672f50212238",
+   "mpn": "NCP1051A",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "e10f5702aeaa66f1",
+   "mpn": "NCP1051B",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "97cfa9016e5b5bd8",
+   "mpn": "NCP1051C",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ecaedf604f01fb16",
+   "mpn": "NCP1052A",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "3f07a50cd0d2b506",
+   "mpn": "NCP1052B",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "90e42f6666918b61",
+   "mpn": "NCP1052C",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "79a0c0d2f0d2ffba",
+   "mpn": "NCP1053A",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9fe48918b570bc70",
+   "mpn": "NCP1053B",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "42aeef3d3bfdb7ac",
+   "mpn": "NCP1053C",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "dfb29a24414118bb",
+   "mpn": "NCP1054A",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "935086536a8d92c3",
+   "mpn": "NCP1054B",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "1498c87276978778",
+   "mpn": "NCP1054C",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d27ce4eb98bc3ce7",
+   "mpn": "NCP1055A",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "3223755c416d4d35",
+   "mpn": "NCP1055B",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "fdb54f03c633cc65",
+   "mpn": "NCP1055C",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2051e1357b030260",
+   "mpn": "NCP105X",
+   "to": "other",
+   "why": "switching controller; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "06f13200546821ff",
+   "mpn": "NCP1200",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "8b8c44ffbf402644",
+   "mpn": "NCS210R",
+   "to": "other",
+   "why": "manual: ON current-sense amplifier / comparator; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b65ce7daf8bd57d9",
+   "mpn": "NCS211R",
+   "to": "other",
+   "why": "manual: ON current-sense amplifier / comparator; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9d5e56da962c15fa",
+   "mpn": "NCS213R",
+   "to": "other",
+   "why": "manual: ON current-sense amplifier / comparator; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5dfcb7bcdb0d4eef",
+   "mpn": "NCS214R",
+   "to": "other",
+   "why": "manual: ON current-sense amplifier / comparator; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "933e6477e159ebb2",
+   "mpn": "NCS2201",
+   "to": "other",
+   "why": "manual: ON current-sense amplifier / comparator; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "bb351e2890606f44",
+   "mpn": "NCS2203",
+   "to": "other",
+   "why": "manual: ON current-sense amplifier / comparator; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2055e3c231751038",
+   "mpn": "NCV887600-sms",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "263071e95813d72b",
+   "mpn": "NCV887601-sms",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "f89d33539a3f8a3e",
+   "mpn": "NCV896530_AVERAGE",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (converted)",
+   "followup2": true
+  },
+  {
+   "id": "5fb88fba8bb97440",
+   "mpn": "NOR2_A",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "dc89eb9b8dcc3a12",
+   "mpn": "nsm80100mt1g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4a57c6ba09e00ac8",
+   "mpn": "nsm80101mt1g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "191887ba2d32a6e3",
+   "mpn": "nsr0115cqp6t5g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "37118d7773ae6389",
+   "mpn": "nsvemc2dxv5t1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "71450ac3188f9847",
+   "mpn": "ntgd3147f",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7e93399be7c5d78b",
+   "mpn": "nthd3101f",
+   "to": "other",
+   "why": "manual: dual FET + Schottky / diode array; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "fc6cee3902a1f643",
+   "mpn": "nthd3133pf",
+   "to": "other",
+   "why": "manual: dual FET + Schottky / diode array; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "1ed1c8febb43a551",
+   "mpn": "ntjd4105ct1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c00733008dfc574e",
+   "mpn": "nTL431",
+   "to": "reference",
+   "why": "voltage reference / shunt reference; runs as reference (works)",
+   "followup2": true
+  },
+  {
+   "id": "a1aaec726f92f3b2",
+   "mpn": "ntljd3182fz",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8ce0980d2f6a0cfc",
+   "mpn": "ntljf3117p",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8899c2bbb5c61e68",
+   "mpn": "ntljf3118n",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "39ae4ce003a5b79f",
+   "mpn": "ntljf4156n",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "a2532e99e1ecc061",
+   "mpn": "ntlld4901nf",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ebc07cc588287bd2",
+   "mpn": "ntmd4884nf",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b5676c3ce0cc7554",
+   "mpn": "ntmds5836nlr2g",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "623b6891d0d8b229",
+   "mpn": "ntmfd4901nf",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "023c9ee07b07f8e4",
+   "mpn": "ntmfd4902nf",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d0682dbc70946cda",
+   "mpn": "ntmfd4c20",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "da675e76b0ffdc03",
+   "mpn": "ntmsd2p102lr2",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7594ff8a23851d68",
+   "mpn": "ntmsd3p102r2",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b4faa9c8046bdef5",
+   "mpn": "ntmsd3p303r2",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ab73f5fb07cdf9dc",
+   "mpn": "ntmsd6n303r2",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "3149e3f7b705b7ed",
+   "mpn": "ntnd31200pz",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b7ae1a0588a48122",
+   "mpn": "ntnd31215nz",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "3ea7e3b63877ae1e",
+   "mpn": "nttd4401f",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "dc60ce9c1738c998",
+   "mpn": "ntud3169cz",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2c8e140867cca322",
+   "mpn": "nud3105dmt1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "6f7ccd8e22efdd56",
+   "mpn": "nud3112dmt1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "db9d8e99535c7cf0",
+   "mpn": "nud3124dmt1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "aa6f1bf80847ca0d",
+   "mpn": "nud3124lt1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2c1a009e5b8e7fbb",
+   "mpn": "nud3160dmt1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9be81cdaf18fede7",
+   "mpn": "nuf2015w1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5ef2f0b34750cdac",
+   "mpn": "nuf2030xv6",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5f764ac7e959c29e",
+   "mpn": "nuf2042xv6",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "bcd24a1bdf297462",
+   "mpn": "nuf2114mn",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5e634dc4d670ac30",
+   "mpn": "nuf2116mn",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "38ec63793e54431f",
+   "mpn": "nuf2220xv6",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8549f70dc25dd9f1",
+   "mpn": "NUF2221W1T1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "e2fd24740ddce5d6",
+   "mpn": "nuf2230xv6",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7c478371bd26f6d9",
+   "mpn": "nuf2240w1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4f665804cc76c6bb",
+   "mpn": "nuf2450mu",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "864d7d26a2ab722f",
+   "mpn": "nuf3102mutag",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "922673cd18c7cb44",
+   "mpn": "nuf4001mut2g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "942b14f8cffab2b1",
+   "mpn": "nuf4210mnt1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "f1e4d886f7d82850",
+   "mpn": "nuf4220mn",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "a36140f9401d6869",
+   "mpn": "nuf4401mnt1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5034384fa8dedc7f",
+   "mpn": "nuf4403mnt1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "e19e9b274900ca01",
+   "mpn": "nuf6401mn",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "3b9eeb862d65e2fe",
+   "mpn": "nuf6402mn",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "23a89fc60f1432c3",
+   "mpn": "nuf8001mut2g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2a2b142ffb2b8108",
+   "mpn": "nuf8401mnt4g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7799303b1e062f56",
+   "mpn": "nuf8402mnt4g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7ae5cf7a6f81fdea",
+   "mpn": "nuf8410mnt4g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "a6ba2493925654b3",
+   "mpn": "nup1105lt1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "93e7d15685c9a22b",
+   "mpn": "nup2105lt1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b1e142dd6540c513",
+   "mpn": "nup2114ucmr6t1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d83245695ac9a66b",
+   "mpn": "nup2114upxv5t1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "00b231d2a7ef8428",
+   "mpn": "nup2125wtt1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b4d8163c6a508ef8",
+   "mpn": "nup2202w1t1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9972ff48ddee81d8",
+   "mpn": "nup2301mw6t1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "21c726d2eba14bed",
+   "mpn": "nup3105lt1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "a0db9ccaa65fb3ff",
+   "mpn": "nup4114hmr6",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d56523c5d45921fe",
+   "mpn": "nup4114hmr6t1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c2c871395c2a11b8",
+   "mpn": "nup4114uclw1t2g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9dbd5ad18b15d9d7",
+   "mpn": "nup4114ucw1t2g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "f91d905ae75d508e",
+   "mpn": "nup4114upxv6t1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ac0cf74933fe8a27",
+   "mpn": "NUP4201DT1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "56168c333e2fbae7",
+   "mpn": "NUP4201MR6",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8850271688d66c13",
+   "mpn": "nup4202w1t1g",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8ff73d3891a3cb85",
+   "mpn": "nus3116mt",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "63016f2b7a3bb7b3",
+   "mpn": "NZQA5V6XV5T1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "11a158edc7e9f051",
+   "mpn": "OR2X4",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "49c4157c67ad3f16",
+   "mpn": "OR3B",
+   "to": "logic",
+   "why": "logic gate / latch / clock macro; runs as logic (works)",
+   "followup2": true
+  },
+  {
+   "id": "f8a3b47fd14bd71a",
+   "mpn": "PCFG40T120SMW",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4d97a4150ed0016a",
+   "mpn": "POWER_OUTPUT_PWR1_S1-1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8b9a028f4b0b25f5",
+   "mpn": "POWER_OUTPUT_PWR1_S1-1-1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "8fd3c729a8275619",
+   "mpn": "ppou1825",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "3006aeacc7cfd487",
+   "mpn": "ppou1846",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "4971504e9f326d8e",
+   "mpn": "ppout1",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7315a29979c4fd26",
+   "mpn": "ppout2",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "69c7857ab2f9239d",
+   "mpn": "ppout4s",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d07ffbb19f4a6113",
+   "mpn": "PVR100AD_B2V5",
+   "to": "other",
+   "why": "voltage reference / shunt reference; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "d861b4548e8c8c52",
+   "mpn": "PVR100AD_B3V0",
+   "to": "other",
+   "why": "voltage reference / shunt reference; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b301f9c96cdd3e59",
+   "mpn": "PVR100AD_B3V3",
+   "to": "other",
+   "why": "voltage reference / shunt reference; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "1f7fccc03579033c",
+   "mpn": "PVR100AD_B5V0",
+   "to": "other",
+   "why": "voltage reference / shunt reference; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "37cfdc6b3168c2ae",
+   "mpn": "PWMCM",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "83b6d9b2de2f23ba",
+   "mpn": "PWMCMX",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "dd4b212cf5e8847c",
+   "mpn": "PWMDCMVM",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5449dc7e86d6c74f",
+   "mpn": "PWMVM",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9fb2a841cf642194",
+   "mpn": "Regulators_TL431",
+   "to": "other",
+   "why": "voltage reference / shunt reference; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "6ffc9b087f97a748",
+   "mpn": "Rseries",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9c416ec1b544d621",
+   "mpn": "S1",
+   "to": "other",
+   "why": "dual / composite transistor or output stage; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "c282e5d5fa462cd7",
+   "mpn": "sesdoncan1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "71dbd6d3156635fe",
+   "mpn": "SG3525",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "53d09702f44ffbce",
+   "mpn": "SGH15N60RUFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "ebd1398ac062f42b",
+   "mpn": "SGL160N60UFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "40800d819b6f6a7a",
+   "mpn": "SGP10N60RUFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "e86adb03fec04a1a",
+   "mpn": "SGS10N60RUFD",
+   "to": "other",
+   "why": "IGBT; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "52c8e951a15ca43b",
+   "mpn": "sm05t1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "5409a3487ef5448e",
+   "mpn": "sm12t1",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "7ded777cb27191e4",
+   "mpn": "SRDA05-4",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "2196c6af95916c9d",
+   "mpn": "szc497t27ccwp",
+   "to": "other",
+   "why": "ESD/TVS/EMI protection array or composite device; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "729b5253ed81c670",
+   "mpn": "TL494",
+   "to": "other",
+   "why": "switching regulator / controller / charge pump (needs external parts; DC regulator bench cannot judge); runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "0cd87ed044511fac",
+   "mpn": "VMSSCCM",
+   "to": "other",
+   "why": "manual: dual FET + Schottky / diode array; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "55182185dfbdc2b6",
+   "mpn": "VoltageReferences_LM334",
+   "to": "other",
+   "why": "voltage reference / shunt reference; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "b9161f898ea281bb",
+   "mpn": "VoltageReferences_TL431",
+   "to": "other",
+   "why": "voltage reference / shunt reference; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "9331614446c8c592",
+   "mpn": "XFMR1",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
+  },
+  {
+   "id": "89dd7afc7ed9d8a9",
+   "mpn": "XFMR2",
+   "to": "other",
+   "why": "inductor / transformer / passive; runs as other (works)",
+   "followup2": true
   }
  ],
  "maker": [
@@ -27652,5 +30431,728 @@
   "agent": "F",
   "generated": "2026-10-31T13:50:31+02:00",
   "about": "follow-up F (31 Oct): entries marked followup:true; restore = retired ids that pass with the follow-up build"
+ },
+ "bench": [
+  {
+   "id": "7ed19494687b2568",
+   "mpn": "7812",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "7bc0b155ddf48633",
+   "mpn": "78L12",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "8e8e9d4718dabf75",
+   "mpn": "LM7812",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "21a0a84dc35a21f2",
+   "mpn": "LM78L12",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "c3c5bc7da889dca4",
+   "mpn": "LM7912",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "f5ee67a2a3b3fe7c",
+   "mpn": "LM79xx",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "387e365309d6eb58",
+   "mpn": "LT1121",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "54e14c667bdf0cdd",
+   "mpn": "LT1521",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "f0792b3767e4bcc0",
+   "mpn": "LT176120",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "697e295de7beda55",
+   "mpn": "LT176130",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "a1b4abea4f982001",
+   "mpn": "LT176150",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "97e2fe3e55aa3198",
+   "mpn": "LT1761_18",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "65d9139db0baaca2",
+   "mpn": "LT1761_2",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "eb12efd0c8913e64",
+   "mpn": "LT1761_25",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "b33dcd842667d1bb",
+   "mpn": "LT1761_3",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "11acea6cf098210f",
+   "mpn": "LT1761_33",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "5e41a6d8dba3549d",
+   "mpn": "LT1761_5",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "9826542d8542dfe7",
+   "mpn": "LT1761BYP",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "408d04358c0bd09d",
+   "mpn": "LT1762_15",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "807efb5cef5a0267",
+   "mpn": "LT1762_18",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "e59e9ba626e3f54a",
+   "mpn": "LT1762_25",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "981dadf865eef8ab",
+   "mpn": "LT1762_3",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "a3c8d6b720c65a32",
+   "mpn": "LT1762_33",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "8782bc182d6cb987",
+   "mpn": "LT1763",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "06a31ba546c6fd7a",
+   "mpn": "LT1763_15",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "f3caae2517c05ecc",
+   "mpn": "LT1763_25",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "566f985e4158b0f3",
+   "mpn": "LT1763_33",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "e609112a9580f5e8",
+   "mpn": "LT1764_15",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "aaa4fb6c714b94c0",
+   "mpn": "LT1764_18",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "e16360ed9556c6e4",
+   "mpn": "LT1764_25",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "2433ab08cda1b7e2",
+   "mpn": "LT1764_33",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "039cff7487756eb4",
+   "mpn": "LT1764MD",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "b69a64bd91f4257e",
+   "mpn": "LT1962",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "d82b0899962e7c70",
+   "mpn": "LT1963_15",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "e0f2f730869dd3e5",
+   "mpn": "LT1963_25",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  },
+  {
+   "id": "b658cdc536a6ac6b",
+   "mpn": "LT1963_33",
+   "why": "regulates with the corrected bench (K-ic-regulator-bench.patch: output read at the top of the sweep, 40 V retry when the output exceeds 60 % of the sweep, enable/sense pins for numbered 4-6 pin parts); not a model fault",
+   "followup2": true
+  }
+ ],
+ "unresolved": [
+  {
+   "id": "0e798bfa0a8b5370",
+   "mpn": "7815",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins In Aj Out; measured Vout 10.313 V).",
+   "followup2": true
+  },
+  {
+   "id": "16b9c3244f276d87",
+   "mpn": "7895_AF",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins P G K; measured Vout 0.368 V).",
+   "followup2": true
+  },
+  {
+   "id": "f5c446586222e9ae",
+   "mpn": "7895_AN",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins A G K; measured Vout 0.318 V).",
+   "followup2": true
+  },
+  {
+   "id": "0556e09bfce848b7",
+   "mpn": "AP2127_ADJ",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "e864d152295a9ada",
+   "mpn": "LM7805-1",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 1 V from the part name; pins 1 2 3; measured Vout 5.0",
+   "followup2": true
+  },
+  {
+   "id": "2062b273bb91ed6e",
+   "mpn": "LM7812-1",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 1 V from the part name; pins 1 2 3; measured Vout 10.",
+   "followup2": true
+  },
+  {
+   "id": "7d8ba0db1bb9d91a",
+   "mpn": "LM7812C",
+   "why": "ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: No compatibility mode selected! | Circuit: * bspice",
+   "followup2": true
+  },
+  {
+   "id": "5cbbabd7d120be2b",
+   "mpn": "LM7815-1",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 1 V from the part name; pins 1 2 3; measured Vout 10.",
+   "followup2": true
+  },
+  {
+   "id": "1211cf7f0ae6b6d1",
+   "mpn": "LM7815C",
+   "why": "ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: No compatibility mode selected! | Circuit: * bspice",
+   "followup2": true
+  },
+  {
+   "id": "a7381a0fded7580c",
+   "mpn": "LM78L_sub",
+   "why": "ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: No compatibility mode selected! | Circuit: * bspice",
+   "followup2": true
+  },
+  {
+   "id": "9a38ea1301cf644c",
+   "mpn": "LM7905-08",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins IN VGND OUT; measured Vout 3.632 V).",
+   "followup2": true
+  },
+  {
+   "id": "5dcdca3dbeccafb3",
+   "mpn": "LM7905-2",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 2 V from the part name; pins 1 2 3; measured Vout 4.1",
+   "followup2": true
+  },
+  {
+   "id": "fb72054671d6bf34",
+   "mpn": "LM7905C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 4.725 V).",
+   "followup2": true
+  },
+  {
+   "id": "f8a8c61ec1453175",
+   "mpn": "LM7909-24",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins IN VGND OUT; measured Vout 3.305 V).",
+   "followup2": true
+  },
+  {
+   "id": "c2cc41dba1002a99",
+   "mpn": "LM7912C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 4.852 V).",
+   "followup2": true
+  },
+  {
+   "id": "dd9deee8cc71c517",
+   "mpn": "LM7915C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 4.870 V).",
+   "followup2": true
+  },
+  {
+   "id": "ec99824229f5ac1e",
+   "mpn": "LP2985_N_2P5_TRANS",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 2.5 V from the part name; pins ON_OFF VIN VOUT BYPASS",
+   "followup2": true
+  },
+  {
+   "id": "141ef6f0eb926fb3",
+   "mpn": "LP2985_N_3P3_TRANS",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.3 V from the part name; pins ON_OFF VIN VOUT BYPASS",
+   "followup2": true
+  },
+  {
+   "id": "e192466598d29233",
+   "mpn": "LP2985_N_5P0_TRANS",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 5 V from the part name; pins ON_OFF VIN VOUT BYPASS G",
+   "followup2": true
+  },
+  {
+   "id": "3a3e4a2bd7c5c72e",
+   "mpn": "LP5907_1P8",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 1.8 V from the part name; pins VIN VOUT VEN GND; meas",
+   "followup2": true
+  },
+  {
+   "id": "e9c8111d25613627",
+   "mpn": "lt1185",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins GND+ FB VIN- VOUT- REF; measured Vout 1.044 V).",
+   "followup2": true
+  },
+  {
+   "id": "831eec4e77dab95d",
+   "mpn": "LT1580",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5 6; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "915bc9c1b9767776",
+   "mpn": "LT1580-2.5",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, expected about 2.5 V from the part name; pins 1 2 3 4 5 6 (LTspice symbol pins adj gnd sense out POWER CONTROL); mea",
+   "followup2": true
+  },
+  {
+   "id": "9af09946024e953f",
+   "mpn": "LT1581",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5 6; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "278716b365301044",
+   "mpn": "LT1581-2.5",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, expected about 2.5 V from the part name; pins 1 2 3 4 5 6 (LTspice symbol pins adj gnd sense out POWER CONTROL); mea",
+   "followup2": true
+  },
+  {
+   "id": "a90d7882c9f326b3",
+   "mpn": "LT1584",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 (LTspice symbol pins adj out in); measured Vout 11.22",
+   "followup2": true
+  },
+  {
+   "id": "944e590c2f58b5b3",
+   "mpn": "LT1584-3.3",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.3 V from the part name; pins 1 2 3 (LTspice sym",
+   "followup2": true
+  },
+  {
+   "id": "786520154012fc93",
+   "mpn": "LT1584-3.6",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.6 V from the part name; pins 1 2 3 (LTspice sym",
+   "followup2": true
+  },
+  {
+   "id": "e72a8abf3db228c5",
+   "mpn": "LT1585-3.3",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.3 V from the part name; pins 1 2 3 (LTspice sym",
+   "followup2": true
+  },
+  {
+   "id": "ef27ba9dfb6b6e7d",
+   "mpn": "LT1585-3.6",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.6 V from the part name; pins 1 2 3 (LTspice sym",
+   "followup2": true
+  },
+  {
+   "id": "e1798e7fb1c781c6",
+   "mpn": "LT1587-3.3",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.3 V from the part name; pins 1 2 3 (LTspice sym",
+   "followup2": true
+  },
+  {
+   "id": "a317e9e929fbe975",
+   "mpn": "LT1587-3.6",
+   "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.6 V from the part name; pins 1 2 3 (LTspice sym",
+   "followup2": true
+  },
+  {
+   "id": "bf1ac9992a142223",
+   "mpn": "LT1762",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5 8; measured Vout 0.350 V).",
+   "followup2": true
+  },
+  {
+   "id": "fd7572f5af22d9cb",
+   "mpn": "LT1762_5",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5 8; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "60a5fd94b727625e",
+   "mpn": "LT1763_18",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5 8; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "45c57124c3a5c8b3",
+   "mpn": "LT1763_3",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5 8; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "1d10c5b498185d1f",
+   "mpn": "LT1763_5",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5 8; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "a1c8487c6d555141",
+   "mpn": "LT1764",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 4 5 3 1 2 (LTspice symbol pins en in gnd out adj); measured Vout -1.019 V).",
+   "followup2": true
+  },
+  {
+   "id": "afdf1283c73d51a2",
+   "mpn": "LT1963",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 5 8 (LTspice symbol pins en in gnd out adj); measured Vout -1.019 V).",
+   "followup2": true
+  },
+  {
+   "id": "3ad7ae1b594813b1",
+   "mpn": "LT1963_18",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 5 8; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "384c30d4fa9a3f45",
+   "mpn": "MC7805C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 4.997 V).",
+   "followup2": true
+  },
+  {
+   "id": "92546b58d6d765de",
+   "mpn": "MC7812C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 10.484 V).",
+   "followup2": true
+  },
+  {
+   "id": "cf49a3028c5f23e0",
+   "mpn": "MC7815C",
+   "why": "ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: No compatibility mode selected! | Circuit: * bspice",
+   "followup2": true
+  },
+  {
+   "id": "3bf15b91e94b3278",
+   "mpn": "MC78L05_IC",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins net-_q10-pad3_ net-_d1-pad2_ net-_q1-pad1_; measured Vout 5.593 V).",
+   "followup2": true
+  },
+  {
+   "id": "b0c3282d30f799e2",
+   "mpn": "MC7900_Sub",
+   "why": "ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: No compatibility mode selected! | Circuit: * bspice",
+   "followup2": true
+  },
+  {
+   "id": "1ea2dee46b52803d",
+   "mpn": "MC7905_Sub",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins net-_j1-pad2_ net-_q27-pad1_ net-_d1-pad1_; measured Vout 1.555 V).",
+   "followup2": true
+  },
+  {
+   "id": "337e7069e32bd77b",
+   "mpn": "MC7905C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 4.725 V).",
+   "followup2": true
+  },
+  {
+   "id": "7ffa9893df5b25f1",
+   "mpn": "MC7912C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 4.852 V).",
+   "followup2": true
+  },
+  {
+   "id": "142ad8e33e463897",
+   "mpn": "MC7915C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 4.870 V).",
+   "followup2": true
+  },
+  {
+   "id": "860320c11dee8bb8",
+   "mpn": "NCP100",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 6 3 4; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "1f7b4634e0828c16",
+   "mpn": "NCP1400ASN19T1",
+   "why": "line bench: oops Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench ncp1400asn19t1 line | Error: unknown subckt: xdut",
+   "followup2": true
+  },
+  {
+   "id": "a9e50f49ec267191",
+   "mpn": "NCP1400ASN30T1",
+   "why": "line bench: oops Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench ncp1400asn30t1 line | Error: unknown subckt: xdut",
+   "followup2": true
+  },
+  {
+   "id": "0f96f47d41cb3d0e",
+   "mpn": "NCP1400ASN50T1",
+   "why": "line bench: oops Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench ncp1400asn50t1 line | Error: unknown subckt: xdut",
+   "followup2": true
+  },
+  {
+   "id": "09996410b8ac33bc",
+   "mpn": "NCP511SN15",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "c1b1f210d90dd2c7",
+   "mpn": "NCP511SN18",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "293930aa6b33ad69",
+   "mpn": "NCP511SN25",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "d04e894024337f0a",
+   "mpn": "NCP511SN27",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "47d48c96aa252019",
+   "mpn": "NCP511SN28",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "548bc8b8ce6c6d2d",
+   "mpn": "NCP511SN30",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "be7770dbfcb12374",
+   "mpn": "NCP511SN33",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "ea579dde9140e608",
+   "mpn": "NCP511SN50",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "12ef8e4d7489b7a5",
+   "mpn": "NCP551SN15",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "93fe1911b0215cf0",
+   "mpn": "NCP551SN18",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "ba2c7381d2ca3fde",
+   "mpn": "NCP551SN25",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "29313d3d8b54f416",
+   "mpn": "NCP551SN27",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "91556e1bf774eeda",
+   "mpn": "NCP551SN28",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "76a1e584859fa72e",
+   "mpn": "NCP551SN30",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "853d68e197a42731",
+   "mpn": "NCP551SN33",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "c2c43533ec1b7593",
+   "mpn": "NCP551SN50",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
+   "followup2": true
+  },
+  {
+   "id": "f9c8c5343ca97422",
+   "mpn": "NCV4269",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins VIN SI D GND SO VOUT A R RADJ ROUT; measured Vout 11.910 V).",
+   "followup2": true
+  },
+  {
+   "id": "62794cf4526a39d3",
+   "mpn": "TL783C",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins IN ADJ OUT; measured Vout 1.980 V).",
+   "followup2": true
+  },
+  {
+   "id": "1c3c38d90e98124b",
+   "mpn": "TPS7133Q",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 EN 21 OUT PG SENSE; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "3be7d24ccb6718a9",
+   "mpn": "TPS73101",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins IN GND EN NR_FB OUT; measured Vout 11.970 V).",
+   "followup2": true
+  },
+  {
+   "id": "7802b58f1052bcf2",
+   "mpn": "TPS73201",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins OUT GND IN EN NR_FB; measured Vout 11.960 V).",
+   "followup2": true
+  },
+  {
+   "id": "6aa787e48fcc207a",
+   "mpn": "TPS7333Q",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 EN 21 OUT RESET SENSE; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "94ce0278a5df9b29",
+   "mpn": "UA7812C",
+   "why": "ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: No compatibility mode selected! | Circuit: * bspice",
+   "followup2": true
+  },
+  {
+   "id": "5dd9bab32f3b1b5b",
+   "mpn": "VoltageRegulators_LM320_05",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins gnd _net0 _net2 _net1; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "5ca7b0adabe06698",
+   "mpn": "VoltageRegulators_LM337",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins gnd _net0 _net1 _net2; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "492890d4708def2f",
+   "mpn": "VoltageRegulators_LM340_05",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins gnd _net0 _net2 _net1; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "58ef42335324b4e0",
+   "mpn": "VoltageRegulators_LM7805",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins gnd _net0 _net2 _net1; measured Vout -0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "7e4844868470bc55",
+   "mpn": "VoltageRegulators_LM7809",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins gnd _net0 _net2 _net1; measured Vout -0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "b6818258d0f2657d",
+   "mpn": "VoltageRegulators_LM7909",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins gnd _net1 _net0 _net2; measured Vout 0.000 V).",
+   "followup2": true
+  },
+  {
+   "id": "1b31ec7dc084a2a5",
+   "mpn": "Vreg",
+   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3; measured Vout 0.000 V).",
+   "followup2": true
+  }
+ ],
+ "followup2": {
+  "agent": "K",
+  "generated": "2026-10-31T19:33:46+02:00",
+  "about": "follow-up round 2 (31 Oct): entries marked followup2:true; rekind targets were benched in their new kind; bench / unresolved lists are information for the orchestrator"
  }
 }

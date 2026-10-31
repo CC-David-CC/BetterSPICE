@@ -114014,6 +114014,832 @@
    "mpn": "TPH1R306P1",
    "to": "nmos",
    "why": "filed under pmos, but its bench fit / card is NMOS and the part is NMOS"
+  },
+  {
+   "id": "1326c6d3c67c11dc",
+   "mpn": "3N201",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "99e41e4752b705fb",
+   "mpn": "3N203",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "6fecf4a5b202f8ad",
+   "mpn": "3SK291",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "f5b7dde66e648756",
+   "mpn": "3SK292",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "9fd8b874b31060d2",
+   "mpn": "3SK293",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "6ae83ac6adda60b3",
+   "mpn": "and2",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "2524a335806b782f",
+   "mpn": "BF904/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "e5dce378f18f9240",
+   "mpn": "BF904_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "51d930c4d69ce17d",
+   "mpn": "BF904R/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "32a08b8677094357",
+   "mpn": "BF904R_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "06d35db3b31ca91e",
+   "mpn": "BF904WR/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "931702e535063d1e",
+   "mpn": "BF904WR_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "2273326814754855",
+   "mpn": "BF908/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "0789ef195bf53ac9",
+   "mpn": "BF908_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "1ffa326e438e6c91",
+   "mpn": "BF908R/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "c384b4a878406292",
+   "mpn": "BF908WR/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "f52fb8ba284fc451",
+   "mpn": "BF908WR_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "ca2e5735261bd969",
+   "mpn": "BF909/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "192a7a7f91aca138",
+   "mpn": "BF909_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "aba0805532e0433c",
+   "mpn": "BF909R/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b625b62f9ee294fe",
+   "mpn": "BF909R_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "7045506777bfb802",
+   "mpn": "BF909WR/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "3e5977d86b033211",
+   "mpn": "BF909WR_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "04800f14df407582",
+   "mpn": "BF980A",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "5920f989b0247476",
+   "mpn": "BF981",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "207df8068f10784d",
+   "mpn": "BF990A",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "fe7de7c71c58da42",
+   "mpn": "BF992",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "2b18a1d432203506",
+   "mpn": "BF992_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "2a2dc9fa12116f13",
+   "mpn": "BF993",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "7efbe9d8addf4d97",
+   "mpn": "BF994S",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "55bd46bbb6dcca5c",
+   "mpn": "BF994S_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "045d1a90de3fb4f1",
+   "mpn": "BF996S",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "7697ce73ad11b122",
+   "mpn": "BF998",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "4853c5983ad1dd5e",
+   "mpn": "BF998_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "7558ba1971382b33",
+   "mpn": "BF998R/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "76de36fc2d1b555e",
+   "mpn": "BF998R_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "f1a92041c04f3ff4",
+   "mpn": "BF998WR/PLP",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "16fb197462f19826",
+   "mpn": "BF998WR_PH",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b4e01f05a9c2268e",
+   "mpn": "BFR84",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "98d802d473b08c7b",
+   "mpn": "BUF634",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "4eee4a3fffc6908a",
+   "mpn": "BUF634X",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "c4e5df4033b01c1c",
+   "mpn": "CPC1018N",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "e73958caa8e126cf",
+   "mpn": "cpv364m4k_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "9a78a7556b3c91c9",
+   "mpn": "DS14C89A",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b367998c262ceaad",
+   "mpn": "ga100ts60u_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "d1a517a9cdd6ba88",
+   "mpn": "ga200sa60s",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "18b140a87f6faa39",
+   "mpn": "ga200td120u",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "bb7f190c71d14617",
+   "mpn": "INV4093",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "89c273458762025f",
+   "mpn": "irg4bc10kd",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "f2fc64452b903664",
+   "mpn": "irg4bc15ud",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "ba709eb1912da650",
+   "mpn": "irg4bc20f",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "1dadc262a2a6bc02",
+   "mpn": "irg4bc20fd",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "22b57c2a68a38c61",
+   "mpn": "irg4bc20fd-s",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "faa47e9246ebf737",
+   "mpn": "irg4bc20u_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "740f44e4ea17a8ee",
+   "mpn": "irg4bc30u_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b96835974539ecc5",
+   "mpn": "irg4bc40u_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "f11fef277529b7ac",
+   "mpn": "irg4mc30f",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b134c13113bfd246",
+   "mpn": "irg4pc40u_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "36d9688071c3e67b",
+   "mpn": "irg4ph20k",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "c1d97c3379d03ccf",
+   "mpn": "irgbc20u",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "fbfb859be54f04ae",
+   "mpn": "irgbc20u_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "07b35908fda3b52d",
+   "mpn": "irgbc30f",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b552aa5e8f9f257d",
+   "mpn": "irgbc30f_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "da2fce3e5f358f7f",
+   "mpn": "irgbc30k_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "062b23a51d2ca5ae",
+   "mpn": "irgbc40s",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "7d9971a15ed4e510",
+   "mpn": "irgbc40s_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "ff6d3dbfddeb7e5b",
+   "mpn": "irglc60kd1_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "8fcb5463252714ca",
+   "mpn": "irgp20b120ud-e",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "94dcfcbb562317f4",
+   "mpn": "irgp30b120k",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "8895a322d92d3bc2",
+   "mpn": "irgpc20u-150_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "0407adfac8209aea",
+   "mpn": "irgpc20u_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "2905439c2250d1a7",
+   "mpn": "irgpc40k_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "fbd666ee3753e048",
+   "mpn": "irgpc50k_IR",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "4f80859e84ba43b4",
+   "mpn": "irgps40b120ud",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "7041ba94fae2e9bb",
+   "mpn": "LPV511",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "573c21bc9d4ac0e7",
+   "mpn": "LT118A",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (converted); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "78e2af46f9fb4d72",
+   "mpn": "MFE130",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "76cda9e3d4bea6bb",
+   "mpn": "mgp11n60ed",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "7c767a775f010dcb",
+   "mpn": "MIC4416",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "245d2eec8fea9904",
+   "mpn": "MIC4417",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "945b51e64f9f4520",
+   "mpn": "MIC4420",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "360305a7b32858ac",
+   "mpn": "MIC4421",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "a830ed6a91ca556c",
+   "mpn": "MIC4421A",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "ab82a82fed0e0142",
+   "mpn": "MIC4422",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "406acce7eb24b885",
+   "mpn": "MIC4422A",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "5b3041849828bbd0",
+   "mpn": "MIC4423",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "cf983ed064e0a970",
+   "mpn": "MIC4424",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "65bf16fd0e81c812",
+   "mpn": "MIC4429",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "1768190d7f49939a",
+   "mpn": "MIC4451",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (converted); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "62369c8b36accd51",
+   "mpn": "MIC4452",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "03e3c30421ccea96",
+   "mpn": "MN201",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "52fcc6d4b343d235",
+   "mpn": "MN203",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "89136c8c063453b9",
+   "mpn": "MPF201",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b2badcdea0a633bf",
+   "mpn": "MPF203",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "abacb95a177ed516",
+   "mpn": "MPF521",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "6a490b9f9e1d1eb3",
+   "mpn": "nBF998",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "3560879fcc46c00e",
+   "mpn": "optomos",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "a27a11ae485fd2b5",
+   "mpn": "or2",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "fbf9334f66cae959",
+   "mpn": "PB06122O",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "9f725239d659a8d4",
+   "mpn": "PCEBB2O",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "e048d69fc9c8a215",
+   "mpn": "PCIOB",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "183fd63d86b5f907",
+   "mpn": "PCIOB",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "d0c84f2942e391fd",
+   "mpn": "PCIOW",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "5fcd6c8a6fa1c4e5",
+   "mpn": "PCIOW",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "f31399e5187e5770",
+   "mpn": "PCMC1OB",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "3131f48198e4db51",
+   "mpn": "PCMC1OW",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "9abb9868066c3d11",
+   "mpn": "Q1",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "0cec533771778f2d",
+   "mpn": "spdtg",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (converted); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "66ca6a52130a5b50",
+   "mpn": "SSM2135",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "a0bb05ca630264a7",
+   "mpn": "SSM2135_AD",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "622340d41c16d0d4",
+   "mpn": "SSM2135P",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "694610d1bfb77283",
+   "mpn": "SSM2135P_AD",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "19727887a7a8737a",
+   "mpn": "TL783",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b2d5a188ae9a0717",
+   "mpn": "TLP172A",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "b248dc491082cde9",
+   "mpn": "TLVx369",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "66ad44431b9d94e2",
+   "mpn": "XIN1",
+   "to": "other",
+   "why": "not a MOSFET (IGBT, dual-gate FET, driver, buffer, photo-relay or op-amp under nmos); runs as other (works); the nmos bench found no transistor behaviour in any pin order, polarity or gate drive",
+   "followup2": true
+  },
+  {
+   "id": "44b91c4ed20cfcd7",
+   "mpn": "Si1489EDH",
+   "to": "pmos",
+   "why": "P-channel part filed under nmos (the card is PMOS; the bench passes it as P-channel with the low-voltage drive / the converted deck)",
+   "followup2": true
+  },
+  {
+   "id": "27a40ff862e6a1e7",
+   "mpn": "BSS308PE_L1",
+   "to": "pmos",
+   "why": "P-channel part filed under nmos (the card is PMOS; the bench passes it as P-channel with the low-voltage drive / the converted deck)",
+   "followup2": true
   }
  ],
  "maker": [
@@ -124729,6 +125555,30 @@
    "result": "ok",
    "followup": true,
    "agent_h": true
+  },
+  {
+   "mpn": "Si1489EDH",
+   "datasheet": "search excerpt of the Vishay datasheet: P-channel 8 V, RDS(on) 0.048 ohm at -4.5 V (-2 A)",
+   "result": "ok, rekind pmos",
+   "note": "P-channel card (M1 is PMOS); low-voltage drive: Vth 0.52 V, RDS(on) 39.5 mOhm at -4.5 V (< 48 max)",
+   "keep": "44b91c4ed20cfcd7",
+   "followup2": true
+  },
+  {
+   "mpn": "BSS308PE_L1",
+   "datasheet": "OptiMOS-P3 30 V P-channel model (BSS308PE: Rmax 80 mOhm at -10 V in the card)",
+   "result": "ok, rekind pmos",
+   "note": "converter fix (0**(1-nd) and .func power guards); Vth 1.86 V, RDS(on) 62 mOhm at 10 V",
+   "keep": "27a40ff862e6a1e7",
+   "followup2": true
+  },
+  {
+   "mpn": "BSS129_IN",
+   "datasheet": "BSS129 depletion MOSFET (card VTO -1.3 V)",
+   "result": "ok (bench fault fixed)",
+   "note": "pin order 1 = gate, 2 = source, 3 = drain needs the depletion drive together with the re-ordered pins; Vth -1.25 V, RDS(on) 3.1 ohm",
+   "keep": "5b6ff0bf8bc21d29",
+   "followup2": true
   }
  ],
  "flags": [
@@ -124850,5 +125700,642 @@
   "entries_after": 18424,
   "mpns_after": 18424,
   "dup_mpns_after": 0
+ },
+ "unresolved": [
+  {
+   "id": "045f212fe905b47f",
+   "mpn": "BSO301SN",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.107e8 A is not physical; as P-channel: drain current -1.107e8 A at Vgs = 0 is not off (max 9.333e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "38ea80a29bc43da5",
+   "mpn": "BSO4420",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.107e8 A is not physical; as P-channel: drain current -1.107e8 A at Vgs = 0 is not off (max 9.333e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "c480bdb839422124",
+   "mpn": "BUZ11AL_2/SIE",
+   "why": "Runs (works), but does not behave like a nmos with pins 1 2 3: as N-channel: drain current 9.947e-1 A at Vgs = 0 is not off (max 9.947e-1 A); as P-channel: drain current 9.947e-1 A at Vgs = 0 is not off (max 9.947e-1 A) ",
+   "followup2": true
+  },
+  {
+   "id": "f9c87945a611a836",
+   "mpn": "CPM2-1200-0025B",
+   "why": "Runs (works), but does not behave like a nmos with pins d g s Tj: as N-channel: drain current only 1.006e-4 A at |Vgs| = 10 V; as P-channel: drain current 7.392e-1 A at Vgs = 0 is not off (max 7.392e-1 A) (4 bench varian",
+   "followup2": true
+  },
+  {
+   "id": "3d0eff70cdbca6ca",
+   "mpn": "CPM2-1200-0040B",
+   "why": "Runs (works), but does not behave like a nmos with pins d g s Tj: as N-channel: drain current only 3.264e-4 A at |Vgs| = 10 V; as P-channel: drain current 7.353e-1 A at Vgs = 0 is not off (max 7.353e-1 A) (30 bench varia",
+   "followup2": true
+  },
+  {
+   "id": "b91d75c8791bd28d",
+   "mpn": "CPM2-1200-0080B",
+   "why": "Runs (works), but does not behave like a nmos with pins d g s Tj: as N-channel: drain current only 9.887e-5 A at |Vgs| = 10 V; as P-channel: drain current 7.307e-1 A at Vgs = 0 is not off (max 7.307e-1 A) (18 bench varia",
+   "followup2": true
+  },
+  {
+   "id": "b6291e2ac31b52cb",
+   "mpn": "CPM2-1200-0160B",
+   "why": "Runs (works), but does not behave like a nmos with pins d g s Tj: as N-channel: drain current only 8.017e-5 A at |Vgs| = 10 V; as P-channel: drain current 7.205e-1 A at Vgs = 0 is not off (max 7.205e-1 A) (30 bench varia",
+   "followup2": true
+  },
+  {
+   "id": "8b7d3158f4feb96c",
+   "mpn": "CPM2-1700-0045B",
+   "why": "Runs (works), but does not behave like a nmos with pins d g s Tj: as N-channel: drain current only 3.258e-5 A at |Vgs| = 10 V; as P-channel: drain current 7.289e-1 A at Vgs = 0 is not off (max 7.289e-1 A) (30 bench varia",
+   "followup2": true
+  },
+  {
+   "id": "ef444535ef8b44de",
+   "mpn": "CPM3-0900-0065B",
+   "why": "Runs (works), but does not behave like a nmos with pins d g s Tj: as N-channel: drain current only 1.131e-4 A at |Vgs| = 10 V; as P-channel: drain current 5.926e-1 A at Vgs = 0 is not off (max 5.926e-1 A) (30 bench varia",
+   "followup2": true
+  },
+  {
+   "id": "a1dae51899de6fec",
+   "mpn": "CPM3-1000-0065B",
+   "why": "Runs (works), but does not behave like a nmos with pins d g s Tj: as N-channel: drain current only 1.131e-4 A at |Vgs| = 10 V; as P-channel: drain current 5.926e-1 A at Vgs = 0 is not off (max 5.926e-1 A) (30 bench varia",
+   "followup2": true
+  },
+  {
+   "id": "4cee12a17cc85223",
+   "mpn": "DE150-501N04A",
+   "why": "Runs (works), but does not behave like a nmos with pins 10 20 30: as N-channel: drain current falls while |Vgs| rises; as P-channel: drain current 7.977e-1 A at Vgs = 0 is not off (max 7.977e-1 A) (30 bench variants: 5 g",
+   "followup2": true
+  },
+  {
+   "id": "e34b353ef20ee778",
+   "mpn": "DE275-501N16A",
+   "why": "Runs (works), but does not behave like a nmos with pins 10 20 30: as N-channel: drain current falls while |Vgs| rises; as P-channel: drain current 8.734e-1 A at Vgs = 0 is not off (max 8.734e-1 A) (30 bench variants: 5 g",
+   "followup2": true
+  },
+  {
+   "id": "6fa0742cecd21478",
+   "mpn": "DE375-102N10A",
+   "why": "Runs (works), but does not behave like a nmos with pins 10 20 30: as N-channel: drain current falls while |Vgs| rises; as P-channel: drain current 7.977e-1 A at Vgs = 0 is not off (max 7.977e-1 A) (30 bench variants: 5 g",
+   "followup2": true
+  },
+  {
+   "id": "5c888174fc69db84",
+   "mpn": "DE375-501N21A",
+   "why": "Runs (works), but does not behave like a nmos with pins 10 20 30: as N-channel: drain current falls while |Vgs| rises; as P-channel: drain current 8.903e-1 A at Vgs = 0 is not off (max 8.903e-1 A) (30 bench variants: 5 g",
+   "followup2": true
+  },
+  {
+   "id": "387e52e17d69767a",
+   "mpn": "DE475-102N20A",
+   "why": "Runs (works), but does not behave like a nmos with pins 10 20 30: as N-channel: drain current falls while |Vgs| rises; as P-channel: drain current 8.734e-1 A at Vgs = 0 is not off (max 8.734e-1 A) (30 bench variants: 5 g",
+   "followup2": true
+  },
+  {
+   "id": "e67f7c062c0b3e56",
+   "mpn": "DE475-102N21A",
+   "why": "Runs (works), but does not behave like a nmos with pins 10 20 30: as N-channel: drain current falls while |Vgs| rises; as P-channel: drain current 8.734e-1 A at Vgs = 0 is not off (max 8.734e-1 A) (30 bench variants: 5 g",
+   "followup2": true
+  },
+  {
+   "id": "c62259248f0eb38c",
+   "mpn": "DMN2023UCB4",
+   "why": "Runs (works), but does not behave like a nmos with pins 20 30 40 50: as N-channel: drain current only 9.706e-10 A at |Vgs| = 10 V; as P-channel: drain current only 1.001e-11 A at |Vgs| = 10 V (30 bench variants: 5 gate d",
+   "followup2": true
+  },
+  {
+   "id": "6adc01ca60e666f3",
+   "mpn": "IPB100N06S3-03_L1",
+   "why": "transfer bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Warning: Dynamic gmin stepping failed | Note: Starting true gmin",
+   "followup2": true
+  },
+  {
+   "id": "258ce4d09acb17e2",
+   "mpn": "IPB100N06S3L-03_L1",
+   "why": "transfer bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Note: Dynamic gmin stepping completed | Reference value :  1.500",
+   "followup2": true
+  },
+  {
+   "id": "6ed352422da642f1",
+   "mpn": "IPI100N06S3-03_L1",
+   "why": "transfer bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Warning: Dynamic gmin stepping failed | Note: Starting true gmin",
+   "followup2": true
+  },
+  {
+   "id": "804d60a082b6f836",
+   "mpn": "IPI100N06S3L-03_L1",
+   "why": "transfer bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Note: Dynamic gmin stepping completed | Reference value :  0.000",
+   "followup2": true
+  },
+  {
+   "id": "b67ab19dae21ce22",
+   "mpn": "IPP100N06S3-03_L1",
+   "why": "transfer bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Warning: Dynamic gmin stepping failed | Note: Starting true gmin",
+   "followup2": true
+  },
+  {
+   "id": "c2a89204783c92c2",
+   "mpn": "IPP100N06S3L-03_L1",
+   "why": "transfer bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Note: Dynamic gmin stepping completed | Warning: Dynamic gmin st",
+   "followup2": true
+  },
+  {
+   "id": "548a0871fd8ccd1c",
+   "mpn": "irfs52n15d",
+   "why": "Runs (works), but does not behave like a nmos with pins 1 2 3: as N-channel: drain current 9.079e-2 A at Vgs = 0 is not off (max 9.969e-1 A); as P-channel: drain current 9.378e-1 A at Vgs = 0 is not off (max 9.378e-1 A) ",
+   "followup2": true
+  },
+  {
+   "id": "28a07d76d56c9dd8",
+   "mpn": "nch",
+   "why": "Runs (works), but does not behave like a nmos with pins D G S B: as N-channel: drain current falls while |Vgs| rises; as P-channel: drain current 1.034e-3 A at Vgs = 0 is not off (max 1.559e-2 A) (30 bench variants: 5 ga",
+   "followup2": true
+  },
+  {
+   "id": "f7c6816ad974cc87",
+   "mpn": "nmos4",
+   "why": "Runs (works), but does not behave like a nmos with pins d g s b: as N-channel: drain current only 2.584e-6 A at |Vgs| = 10 V; as P-channel: drain current 6.919e-3 A at Vgs = 0 is not off (max 1.999e-2 A) (30 bench varian",
+   "followup2": true
+  },
+  {
+   "id": "dffc0496b0c9c65a",
+   "mpn": "RF1K49092N_HA",
+   "why": "Runs (works), but does not behave like a nmos with pins 2 1 3: as N-channel: drain current 7.263e-1 A at Vgs = 0 is not off (max 8.546e-1 A); as P-channel: drain current 1.270e0 A at Vgs = 0 is not off (max 1.270e0 A) (3",
+   "followup2": true
+  },
+  {
+   "id": "3bb2b349df0122e4",
+   "mpn": "SPB100N03S2-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 5.383e8 A is not physical; as P-channel: drain current -5.383e8 A is not physical (2 bench variants: 5 gate ",
+   "followup2": true
+  },
+  {
+   "id": "0117efc79f4b3c2b",
+   "mpn": "SPB100N03S2-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current 9.352e-1 A at Vgs = 0 is not off (max 9.352e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "92f6b8f85252c7a5",
+   "mpn": "SPB100N04S2L-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current 9.354e-1 A at Vgs = 0 is not off (max 9.354e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "3fdfc986e2dd6f94",
+   "mpn": "SPB100N04S2L-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current -3.911e8 A at Vgs = 0 is not off (max 9.357e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "92f73a8da78636c3",
+   "mpn": "SPB100N06S2L-05_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.853e8 A is not physical; as P-channel: drain current -3.853e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "2d404442d2dc3aae",
+   "mpn": "SPB100N08S2-07",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A at Vgs = 0 is not off (max 9.348e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "8d873604c5538695",
+   "mpn": "SPB100N08S2L-07",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A at Vgs = 0 is not off (max 9.348e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "316cd3cdf3a8c9f3",
+   "mpn": "SPB100N08S2L-07_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A at Vgs = 0 is not off (max 9.351e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "80c680055aee7f58",
+   "mpn": "SPB160N04S2L-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current -3.911e8 A at Vgs = 0 is not off (max 9.354e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "7e72661bbb5b4272",
+   "mpn": "SPB160N04S2L-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current -3.911e8 A at Vgs = 0 is not off (max 9.357e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "5e8c40999cd29999",
+   "mpn": "SPB77N06S2-12_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.355e8 A is not physical; as P-channel: drain current -1.355e8 A at Vgs = 0 is not off (max 9.329e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "5b1283eaa29796dd",
+   "mpn": "SPB80N03S2-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 5.508e8 A is not physical; as P-channel: drain current -5.508e8 A is not physical (2 bench variants: 5 gate ",
+   "followup2": true
+  },
+  {
+   "id": "938df6875912eced",
+   "mpn": "SPB80N03S2-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "d0aacb867487d80b",
+   "mpn": "SPB80N03S2L-04",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.840e8 A is not physical; as P-channel: drain current -1.840e8 A at Vgs = 0 is not off (max 9.329e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "8693b86a23b4c6e1",
+   "mpn": "SPB80N03S2L-04_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.840e8 A is not physical; as P-channel: drain current -1.840e8 A at Vgs = 0 is not off (max 9.332e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "ff9c73ae31b5fbe4",
+   "mpn": "SPB80N03S2L-05",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.570e8 A is not physical; as P-channel: drain current -1.570e8 A is not physical (2 bench variants: 5 gate ",
+   "followup2": true
+  },
+  {
+   "id": "6c3ac75f3e1c3e55",
+   "mpn": "SPB80N04S2L-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current -3.911e8 A is not physical (2 bench variants: 5 gate ",
+   "followup2": true
+  },
+  {
+   "id": "04a06671e87789d2",
+   "mpn": "SPB80N04S2L-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current -3.911e8 A at Vgs = 0 is not off (max 9.357e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "7dc014bef4225221",
+   "mpn": "SPB80N06S2-05_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.853e8 A is not physical; as P-channel: drain current -3.853e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "488f31e26d32195a",
+   "mpn": "SPB80N06S2-07",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spb80n06s2-07 transfer | Error",
+   "followup2": true
+  },
+  {
+   "id": "ce1e247b7355d928",
+   "mpn": "SPB80N06S2-09_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.781e8 A is not physical; as P-channel: drain current -1.781e8 A at Vgs = 0 is not off (max 9.336e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "5489c3f8cc1255c6",
+   "mpn": "SPB80N06S2-H5_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.315e8 A is not physical; as P-channel: drain current -3.315e8 A at Vgs = 0 is not off (max 9.352e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "851bc3f4a8a3487a",
+   "mpn": "SPB80N06S2L-05",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spb80n06s2l-05 transfer | Erro",
+   "followup2": true
+  },
+  {
+   "id": "3553e39a6a4e81e8",
+   "mpn": "SPB80N06S2L-05_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.853e8 A is not physical; as P-channel: drain current -3.853e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "4889e0fc4857a619",
+   "mpn": "SPB80N06S2L-06",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spb80n06s2l-06 transfer | Erro",
+   "followup2": true
+  },
+  {
+   "id": "78590f6b8b472776",
+   "mpn": "SPB80N06S2L-06_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 2.567e8 A is not physical; as P-channel: drain current -2.567e8 A at Vgs = 0 is not off (max 9.346e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "124258b423150d59",
+   "mpn": "SPB80N06S2L-07_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 2.154e8 A is not physical; as P-channel: drain current -2.154e8 A at Vgs = 0 is not off (max 9.341e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "5cd35f1552af6d02",
+   "mpn": "SPB80N06S2L-09",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.794e8 A is not physical; as P-channel: drain current -1.794e8 A is not physical (2 bench variants: 5 gate ",
+   "followup2": true
+  },
+  {
+   "id": "624f0f138e95e43d",
+   "mpn": "SPB80N06S2L-09_L1",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spb80n06s2l-09_l1 transfer | E",
+   "followup2": true
+  },
+  {
+   "id": "a2bb97b9924fdfa2",
+   "mpn": "SPB80N06S2L-H5_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.315e8 A is not physical; as P-channel: drain current -3.315e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "fa934f2119beab24",
+   "mpn": "SPB80N08S2-07",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current 9.348e-1 A at Vgs = 0 is not off (max 9.348e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "16dd4a4230612039",
+   "mpn": "SPB80N08S2L-07",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current 9.348e-1 A at Vgs = 0 is not off (max 9.348e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "3290062214f07406",
+   "mpn": "SPB80N08S2L-07_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A at Vgs = 0 is not off (max 9.351e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "a5f0355fcd2c7633",
+   "mpn": "SPD100N03S2L-04",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.570e8 A is not physical; as P-channel: drain current -1.570e8 A at Vgs = 0 is not off (max 9.326e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "108025aa346cbe4a",
+   "mpn": "SPD100N03S2L-04_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.570e8 A is not physical; as P-channel: drain current -1.570e8 A at Vgs = 0 is not off (max 9.328e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "58869fc5b2b7925b",
+   "mpn": "SPD30N06S2L-13",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.175e8 A is not physical; as P-channel: drain current -1.175e8 A at Vgs = 0 is not off (max 9.321e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "8055986c4b0755d1",
+   "mpn": "SPD30N06S2L-13_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.175e8 A is not physical; as P-channel: drain current 9.324e-1 A at Vgs = 0 is not off (max 9.324e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "7769a675e63934bd",
+   "mpn": "SPD50N06S2L-13",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.175e8 A is not physical; as P-channel: drain current -1.175e8 A at Vgs = 0 is not off (max 9.322e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "646d4465366786fa",
+   "mpn": "SPD50N06S2L-13_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.175e8 A is not physical; as P-channel: drain current -1.175e8 A at Vgs = 0 is not off (max 9.324e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "e7419fa4cda48c37",
+   "mpn": "SPDT",
+   "why": "transfer bench: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench spdt transfer | Error on line 5 or its substitute: | a.xdut.a1 xdut.1 ",
+   "followup2": true
+  },
+  {
+   "id": "cfca53f8625f8c72",
+   "mpn": "SPI100N03S2-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 5.383e8 A is not physical; as P-channel: ngspice (output bench, raw text) failed fatally: ngspice did not fi",
+   "followup2": true
+  },
+  {
+   "id": "e651f786d377c68d",
+   "mpn": "SPI100N03S2-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "52d352e803f4b10f",
+   "mpn": "SPI80N03S2-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 5.508e8 A is not physical; as P-channel: ngspice (output bench, raw text) failed fatally: ngspice did not fi",
+   "followup2": true
+  },
+  {
+   "id": "d1ea7db8198a3492",
+   "mpn": "SPI80N03S2-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "a4db10d58050da19",
+   "mpn": "SPI80N03S2L-04",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spi80n03s2l-04 transfer | Erro",
+   "followup2": true
+  },
+  {
+   "id": "8ba5e9e2c082e2bf",
+   "mpn": "SPI80N03S2L-05_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.570e8 A is not physical; as P-channel: drain current 9.328e-1 A at Vgs = 0 is not off (max 9.328e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "1cf9e9311c3d75fa",
+   "mpn": "SPI80N08S2-07R_L1",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spi80n08s2-07r_l1 transfer | E",
+   "followup2": true
+  },
+  {
+   "id": "b6198d7410a8e1d2",
+   "mpn": "SPP100N03S2-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 5.383e8 A is not physical; as P-channel: ngspice (output bench, raw text) failed fatally: ngspice did not fi",
+   "followup2": true
+  },
+  {
+   "id": "6c991657271e94a1",
+   "mpn": "SPP100N03S2-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "f69840bcec7218b6",
+   "mpn": "SPP100N04S2L-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current -3.911e8 A is not physical (2 bench variants: 5 gate ",
+   "followup2": true
+  },
+  {
+   "id": "538980eba35e2f59",
+   "mpn": "SPP100N04S2L-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current -3.911e8 A at Vgs = 0 is not off (max 9.357e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "3d011bcd0e48e995",
+   "mpn": "SPP100N06S2L-05",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spp100n06s2l-05 transfer | Err",
+   "followup2": true
+  },
+  {
+   "id": "52fd9e9c2977a135",
+   "mpn": "SPP100N06S2L-05_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.853e8 A is not physical; as P-channel: drain current -3.853e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "ed66ef9d254d4921",
+   "mpn": "SPP100N08S2L-07",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current 9.348e-1 A at Vgs = 0 is not off (max 9.348e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "a0d9350421883ded",
+   "mpn": "SPP100N08S2L-07_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A at Vgs = 0 is not off (max 9.351e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "6f0e03badbdbf057",
+   "mpn": "SPP77N06S2-12_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.355e8 A is not physical; as P-channel: drain current 9.329e-1 A at Vgs = 0 is not off (max 9.329e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "f7a5caa5f0cc793a",
+   "mpn": "SPP80N03S2-03",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 5.508e8 A is not physical; as P-channel: ngspice (output bench, raw text) failed fatally: ngspice did not fi",
+   "followup2": true
+  },
+  {
+   "id": "aefdd52b0222053e",
+   "mpn": "SPP80N03S2-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "28d259c3ef0427e1",
+   "mpn": "SPP80N03S2L-04",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spp80n03s2l-04 transfer | Erro",
+   "followup2": true
+  },
+  {
+   "id": "d86fc54a12cc68c5",
+   "mpn": "SPP80N03S2L-05_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.570e8 A is not physical; as P-channel: drain current 9.328e-1 A at Vgs = 0 is not off (max 9.328e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "a81a2300d28473e8",
+   "mpn": "SPP80N04S2L-03",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spp80n04s2l-03 transfer | Erro",
+   "followup2": true
+  },
+  {
+   "id": "c9f1e45ce997d9fd",
+   "mpn": "SPP80N04S2L-03_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.911e8 A is not physical; as P-channel: drain current -3.911e8 A at Vgs = 0 is not off (max 9.357e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "bd8960468de9f2a5",
+   "mpn": "SPP80N06S2-07",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 2.587e8 A is not physical; as P-channel: drain current -2.587e8 A at Vgs = 0 is not off (max 9.343e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "8f0effbe6827f31c",
+   "mpn": "SPP80N06S2-09_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.781e8 A is not physical; as P-channel: drain current -1.781e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "99d6fdcc46e0376a",
+   "mpn": "SPP80N06S2-H5",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.315e8 A is not physical; as P-channel: drain current -3.315e8 A at Vgs = 0 is not off (max 9.349e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "2e32f356b0c3f6bf",
+   "mpn": "SPP80N06S2-H5_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.315e8 A is not physical; as P-channel: drain current -3.315e8 A at Vgs = 0 is not off (max 9.352e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "6d829f80acac869a",
+   "mpn": "SPP80N06S2L-05",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spp80n06s2l-05 transfer | Erro",
+   "followup2": true
+  },
+  {
+   "id": "13c9fce53a1c4fca",
+   "mpn": "SPP80N06S2L-05_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.853e8 A is not physical; as P-channel: drain current -3.853e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "11fb25ba34c2f9e4",
+   "mpn": "SPP80N06S2L-06",
+   "why": "ngspice (transfer bench, raw text) failed fatally: ngspice did not finish within 30 s.; converted deck, transfer bench: Note: No compatibility mode selected! | Circuit: * bspice model bench spp80n06s2l-06 transfer | Erro",
+   "followup2": true
+  },
+  {
+   "id": "03e6e7a458ace6e2",
+   "mpn": "SPP80N06S2L-07_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 2.154e8 A is not physical; as P-channel: drain current -2.154e8 A is not physical (2 bench variants: 5 gate drives x ",
+   "followup2": true
+  },
+  {
+   "id": "4b3acac4e4cc9873",
+   "mpn": "SPP80N06S2L-09",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 1.794e8 A is not physical; as P-channel: drain current -1.794e8 A at Vgs = 0 is not off (max 9.333e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "52e9a36d0f0408ff",
+   "mpn": "SPP80N06S2L-09_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 1.794e8 A is not physical; as P-channel: drain current -1.794e8 A at Vgs = 0 is not off (max 9.336e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "28db3b864cd02cac",
+   "mpn": "SPP80N06S2L-H5",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.315e8 A is not physical; as P-channel: drain current -3.315e8 A at Vgs = 0 is not off (max 9.349e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "b3caa0c0f921514f",
+   "mpn": "SPP80N06S2L-H5_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.315e8 A is not physical; as P-channel: drain current -3.315e8 A at Vgs = 0 is not off (max 9.352e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "beb934b8ac19b0a3",
+   "mpn": "SPP80N08S2-07",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A at Vgs = 0 is not off (max 9.348e-1 A) (2 ",
+   "followup2": true
+  },
+  {
+   "id": "b3c1529545f059aa",
+   "mpn": "SPP80N08S2L-07",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source Tj Tcase: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A is not physical (2 bench variants: 5 gate ",
+   "followup2": true
+  },
+  {
+   "id": "8d46f03c6642a758",
+   "mpn": "SPP80N08S2L-07_L1",
+   "why": "Runs (works), but does not behave like a nmos with pins drain gate source: as N-channel: drain current 3.866e8 A is not physical; as P-channel: drain current -3.866e8 A at Vgs = 0 is not off (max 9.351e-1 A) (2 bench var",
+   "followup2": true
+  },
+  {
+   "id": "e64d1a19d4de3cbf",
+   "mpn": "UJ3N065080K3S",
+   "why": "Runs (works), but does not behave like a nmos with pins nd ng ns: as N-channel: drain current 9.909e-1 A at Vgs = 0 is not off (max 9.916e-1 A); as P-channel: drain current 9.909e-1 A at Vgs = 0 is not off (max 9.909e-1 ",
+   "followup2": true
+  }
+ ],
+ "followup2": {
+  "agent": "K",
+  "generated": "2026-10-31T19:33:46+02:00",
+  "about": "follow-up round 2 (31 Oct): entries marked followup2:true; rekind targets were benched in their new kind; bench / unresolved lists are information for the orchestrator"
  }
 }
