@@ -658,6 +658,52 @@ pub fn x_at(x: &[f64], y: &[f64], yq: f64) -> Option<f64> {
     None
 }
 
+/// Saturation bench of a BJT (agent H, model follow-up): 10 V through 10 Ohm into the collector, the base current swept
+/// 0..100 mA. Ic is then about 1 A in saturation, so the collector voltage at Ib = 100 mA is VCE(sat) at Ic ~ 1 A, Ib = Ic / 10,
+/// and Ic at Ib = 10 mA shows whether the part has gain behind a built-in base-emitter network (Darlington macro models,
+/// bias-resistor transistors: the 100 uA of the `out` bench is shunted away by their 10-100 Ohm resistors). It is not part of
+/// `discrete()`: the validators run it on the side and ignore a failed run, so a good model never turns broken because of it.
+pub fn bjt_sat(pnp: bool) -> Bench {
+    let s = if pnp { -1.0 } else { 1.0 };
+    Bench {
+        name: "sat".into(),
+        els: vec![
+            v("VCS", "bsv", "0", Src::Dc(10.0 * s)),
+            r("RCS", "bsv", "bsc", 10.0),
+            El::I { name: "IBS".into(), p: if pnp { "bsb".into() } else { "0".into() }, n: if pnp { "0".into() } else { "bsb".into() }, dc: 0.0, ac: false },
+            dut(&["bsc", "bsb", "0"]),
+        ],
+        ana: Ana::Dc { src: "IBS".into(), start: 0.0, stop: 0.1, step: 0.002 },
+        reltol: RELTOL,
+    }
+}
+
+/// Measurements of the `bjt_sat` plot: `vce_sat_1a` (|VCE| at Ib = 100 mA, Ic ~ 1 A) and `ic_ib10m` (Ic at Ib = 10 mA).
+pub fn bjt_sat_measures(p: &crate::ng::Plot) -> BTreeMap<String, f64> {
+    let mut m = BTreeMap::new();
+    if let Some(vc) = p.get("v(bsc)") {
+        let vce: Vec<f64> = vc.iter().map(|x| x.abs()).collect();
+        let ic: Vec<f64> = vce.iter().map(|x| (10.0 - x) / 10.0).collect();
+        put(&mut m, "vce_sat_1a", y_at(&p.x, &vce, 0.1));
+        put(&mut m, "ic_ib10m", y_at(&p.x, &ic, 0.01));
+    }
+    m
+}
+
+/// A BJT whose own Gummel bench shows hFE >= 20 at 1 A but which cannot saturate at 1 A / 100 mA (VCE(sat) above 5 V) is broken
+/// grossly (series resistance of ohms, a collector that cannot conduct); anything milder is left to the datasheet audit.
+pub fn bjt_sat_sane(m: &BTreeMap<String, f64>) -> Result<(), String> {
+    match (m.get("vce_sat_1a"), m.get("hfe_1")) {
+        (Some(v), Some(h)) if *h >= 20.0 && *v > 5.0 => Err(format!("VCE(sat) {v:.1} V at Ic ~ 1 A, Ib = 100 mA although hFE is {h:.0} at 1 A")),
+        _ => Ok(()),
+    }
+}
+
+/// Gain behind a built-in base-emitter network: Ic at least 30 mA at Ib = 10 mA (hFE >= 3) while the 100 uA bench showed none.
+pub fn bjt_conducts_behind_network(m: &BTreeMap<String, f64>) -> bool {
+    m.get("ic_ib10m").map(|i| *i >= 0.03).unwrap_or(false)
+}
+
 /// Insert a measurement only when it is finite.
 pub fn put(m: &mut BTreeMap<String, f64>, k: &str, v: Option<f64>) {
     if let Some(x) = v {
@@ -685,5 +731,31 @@ mod tests {
         assert_eq!(compared(b).len(), 3);
         assert_eq!(x_at(&[0.0, 1.0, 2.0], &[0.0, 10.0, 20.0], 15.0), Some(1.5));
         assert_eq!(y_at(&[0.0, -1.0, -2.0], &[0.0, 10.0, 20.0], -1.5), Some(15.0));
+    }
+
+    #[test]
+    fn bjt_sat_bench_and_verdicts() {
+        let b = bjt_sat(false);
+        let l = b.spice_lines('Q', "QX");
+        assert!(l.iter().any(|x| x.starts_with("RCS bsv bsc")), "{l:?}");
+        assert!(l.last().unwrap().starts_with(".dc IBS 0 0.1 2e-3"), "{l:?}");
+        // a plot of a good power transistor: VCE 0.4 V at Ib = 100 mA, Ic = 0.96 A; gain 20 at 10 mA
+        let mut p = crate::ng::Plot::default();
+        p.x = vec![0.0, 0.01, 0.1];
+        p.v.insert("v(bsc)".into(), vec![10.0, 9.0, 0.4]);
+        let m = bjt_sat_measures(&p);
+        assert!((m["vce_sat_1a"] - 0.4).abs() < 1e-9 && (m["ic_ib10m"] - 0.1).abs() < 1e-9, "{m:?}");
+        let mut m2 = m.clone();
+        m2.insert("hfe_1".into(), 40.0);
+        assert!(bjt_sat_sane(&m2).is_ok());
+        // gross: 12 V at 1 A although the Gummel bench claims hFE 40 there
+        m2.insert("vce_sat_1a".into(), 12.0);
+        assert!(bjt_sat_sane(&m2).is_err());
+        // no hFE at 1 A: no verdict
+        m2.remove("hfe_1");
+        assert!(bjt_sat_sane(&m2).is_ok());
+        // a Darlington macro with a 100 Ohm base-emitter resistor: gain shows at 10 mA only
+        assert!(bjt_conducts_behind_network(&m));
+        assert!(!bjt_conducts_behind_network(&BTreeMap::new()));
     }
 }

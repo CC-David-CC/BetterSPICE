@@ -125403,6 +125403,70 @@
    "why": "input / output / return protection block (two diodes, an NPN and a PNP latched across a 5k / 15k divider), not a transistor",
    "followup": true,
    "agent_h": true
+  },
+  {
+   "id": "484d528d758fc463",
+   "to": "other",
+   "mpn": "S023RH15",
+   "why": "S023RH15: Westcode SCR subcircuit (terminals A G K, PNP + NPN latch with a gate resistor in SCR.LIB), not a transistor; the VCE(sat) sweep reads hundreds of volts",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "2807f8361378497d",
+   "to": "other",
+   "mpn": "S023RH12",
+   "why": "S023RH12: Westcode SCR subcircuit (terminals A G K, PNP + NPN latch with a gate resistor in SCR.LIB), not a transistor; the VCE(sat) sweep reads hundreds of volts",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "f9fdd5e2fdb585f7",
+   "to": "other",
+   "mpn": "S023RH10",
+   "why": "S023RH10: Westcode SCR subcircuit (terminals A G K, PNP + NPN latch with a gate resistor in SCR.LIB), not a transistor; the VCE(sat) sweep reads hundreds of volts",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "9b65d9076e9de71b",
+   "to": "other",
+   "mpn": "S023RH08",
+   "why": "S023RH08: Westcode SCR subcircuit (terminals A G K, PNP + NPN latch with a gate resistor in SCR.LIB), not a transistor; the VCE(sat) sweep reads hundreds of volts",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "daf1eda094e13337",
+   "to": "other",
+   "mpn": "S023RH06",
+   "why": "S023RH06: Westcode SCR subcircuit (terminals A G K, PNP + NPN latch with a gate resistor in SCR.LIB), not a transistor; the VCE(sat) sweep reads hundreds of volts",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "bda00d4d891e18bd",
+   "to": "other",
+   "mpn": "S023RH04",
+   "why": "S023RH04: Westcode SCR subcircuit (terminals A G K, PNP + NPN latch with a gate resistor in SCR.LIB), not a transistor; the VCE(sat) sweep reads hundreds of volts",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "8db2b9a3f614b70e",
+   "to": "other",
+   "mpn": "S023RH02",
+   "why": "S023RH02: Westcode SCR subcircuit (terminals A G K, PNP + NPN latch with a gate resistor in SCR.LIB), not a transistor; the VCE(sat) sweep reads hundreds of volts",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "c03530a655364eb8",
+   "to": "other",
+   "mpn": "C180",
+   "why": "C180: Westcode SCR subcircuit (terminals A G K, PNP + NPN latch with a gate resistor in SCR.LIB), not a transistor; the VCE(sat) sweep reads hundreds of volts",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "maker": [

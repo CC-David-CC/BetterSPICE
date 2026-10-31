@@ -160,6 +160,17 @@ fn locate(lib: &Library, a: &Assembled, f: &NgFail) -> (String, String) {
     (String::new(), String::new())
 }
 
+/// `BSPICE_MODELS_TIMING=<file>`: append `<model>	<stage>	<ms>` for the slow stages of a validation (where a model's
+/// seconds go, besides the ngspice runs the decks of `BSPICE_MODELS_DUMP` time).
+fn timing(model: &str, stage: &str, since: Instant) {
+    if let Some(f) = std::env::var_os("BSPICE_MODELS_TIMING") {
+        use std::io::Write;
+        if let Ok(mut h) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+            let _ = writeln!(h, "{model}	{stage}	{}", since.elapsed().as_millis());
+        }
+    }
+}
+
 pub struct Worker {
     lib: Option<(PathBuf, Library)>,
     last_plots: Option<Vec<Plot>>,
@@ -184,11 +195,17 @@ pub struct Worker {
     pub fast_opts: bool,
     /// Kind of the last bench failure (`run` = convergence / analysis, `load` = netlist, `timeout`, ...).
     pub last_fail_kind: &'static str,
+    /// The raw vendor text ran into the time limit in this job and the converted deck then ran: later benches of the job go to
+    /// the converted deck at once instead of waiting out the limit again (TLV9042: 2 x 20 s of a hopeless raw sweep, 1.4 s
+    /// converted).
+    raw_timed_out: bool,
+    /// Start of the job in hand (for `BSPICE_MODELS_TIMING`).
+    job_start: Instant,
 }
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "" }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, job_start: Instant::now() }
     }
 
     /// Announce the run about to start (see `crumbs`).
@@ -316,6 +333,7 @@ impl Worker {
 
     pub fn validate(&mut self, job: &Job) -> Outcome {
         let t0 = Instant::now();
+        self.job_start = t0;
         self.start_level = job.relax;
         self.used_level = 0;
         self.used_note.clear();
@@ -339,6 +357,7 @@ impl Worker {
             return Outcome::broken(job, format!("Model file {} does not exist (catalog out of date).", path.display()), String::new());
         }
         let (p, mut lib) = self.take_library(&path);
+        timing(&job.mpn, "library loaded", self.job_start);
         let o = self.validate_lib(job, &mut lib, &path);
         self.lib = Some((p, lib));
         o
@@ -362,7 +381,9 @@ impl Worker {
         let Some(def) = def else {
             return Outcome::broken(job, format!("No .model / .subckt `{}` at {}:{}.", job.mpn, lib.display(fid), job.line), format!("{}:{}", lib.display(fid), job.line));
         };
+        let t_closure = Instant::now();
         let deck = crate::deck::closure_full(lib, def);
+        timing(&job.mpn, "closure", t_closure);
         let lib: &Library = lib;
         if let Some((f, l, m)) = &deck.encrypted {
             return Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "encrypted".into(), reason: format!("{m}: the model body is encrypted."), at: format!("{}:{}", lib.display(*f), l), ..Default::default() };
@@ -390,8 +411,11 @@ impl Worker {
         }
         let class = Class::of(&job.kind, &mtype, pchan);
         let dialect = lib.files[fid].features.dialect().to_string();
+        let t_convert = Instant::now();
         let conv = convert(lib, &deck, &dialect);
+        timing(&job.mpn, "convert", t_convert);
         self.native_name = Some(conv.native_name(&name).to_string()).filter(|n| *n != name);
+        self.raw_timed_out = false;
         let missing = deck.missing.first().cloned();
         if let Some((mname, mf, ml)) = &missing {
             let card = deck.origin.iter().position(|o| *o == Some((*mf, *ml))).map(|i| deck.lines[i].clone()).unwrap_or_default();
@@ -401,11 +425,7 @@ impl Worker {
         }
         // the catalog entry's pins as role letters (`B E C`: the model audit settled the node order from a header pin
         // list or a bench, agent B) name the subcircuit nodes the header calls `1 2 3`; the library places it that way
-        let role_pins = !job.pins.is_empty()
-            && job.pins.len() == pins.len()
-            && job.pins != pins
-            && job.pins.iter().all(|p| matches!(p.to_ascii_uppercase().as_str(), "C" | "B" | "E" | "D" | "G" | "S" | "A" | "K"));
-        let pins = if role_pins { job.pins.clone() } else { pins };
+        let pins = settled_pins(&job.pins, &pins).unwrap_or(pins);
         if let (DefRef::Subckt(_), Some(xc)) = (def, discrete_subckt_class(&job.kind, &pins)) {
             return self.validate_discrete_subckt(job, lib, &deck, &conv, xc, &name, &pins);
         }
@@ -441,6 +461,16 @@ impl Worker {
             if !o.status.starts_with("broken") && o.status != "encrypted" {
                 if let Some(plots) = self.last_plots.take() {
                     o.m = discrete_measures(class, &plots);
+                    if let Class::Bjt { pnp } = class {
+                        let x = self.bjt_sat_extras(&deck, &conv, &o.status, None, class.prefix(), &name, pnp);
+                        o.m.extend(x);
+                        if let Err(why) = crate::bench::bjt_sat_sane(&o.m) {
+                            o.status = "broken".into();
+                            o.reason = format!("Runs, but is not a plausible transistor: {why}.");
+                            o.mapped = Some(mapped);
+                            return o;
+                        }
+                    }
                     if mapped.class != "accurate-only" {
                         let mut e = engine_compare(class, &benches, &plots, &mapped);
                         if !e.pass && e.worst.is_finite() && e.worst < 1e4 && !self.dead {
@@ -492,7 +522,9 @@ impl Worker {
         // subcircuits (macromodels with many behavioural sources need more time per sweep)
         let saved = self.timeout;
         self.timeout = self.timeout.max(Duration::from_secs(20));
+        timing(&job.mpn, "before benches", self.job_start);
         let o = crate::ic::validate_ic(self, job, lib, &deck, &conv, class, &name, &pins, missing);
+        timing(&job.mpn, "benches done", self.job_start);
         self.timeout = saved;
         o
     }
@@ -523,6 +555,15 @@ impl Worker {
             o.at = at.clone();
             o.construct = construct.clone();
             return o;
+        }
+        if self.raw_timed_out && conv.unsupported().is_none() && !self.dead {
+            // the raw text already used up the time limit on this model: go straight to the converted deck
+            if let Ok(plots) = self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
+                o.status = "converted".into();
+                o.rules = conv.rules.keys().cloned().collect();
+                self.last_plots = Some(plots);
+                return o;
+            }
         }
         let raw = self.run_benches(deck, benches, prefix, name, Mode::Ltpsa);
         if self.dead {
@@ -573,6 +614,9 @@ impl Worker {
                         o.status = "converted".into();
                         o.rules = rules;
                         self.last_plots = Some(plots);
+                        if f.kind == "timeout" {
+                            self.raw_timed_out = true;
+                        }
                     }
                     Err((b2, f2, a2)) => {
                         let (at2, text2) = locate(lib, &a2, &f2);
@@ -654,6 +698,7 @@ pub fn discrete_measures(class: Class, plots: &[Plot]) -> BTreeMap<String, f64> 
                     let hfe: Vec<f64> = icv.iter().zip(ibv.iter()).map(|(c, b)| if b.abs() > 1e-15 { c / b } else { 0.0 }).collect();
                     put(&mut m, "hfe_1m", y_at(&icv, &hfe, 1e-3));
                     put(&mut m, "hfe_10m", y_at(&icv, &hfe, 1e-2));
+                    put(&mut m, "hfe_1", y_at(&icv, &hfe, 1.0));
                 }
             }
             if let Some(p) = plots.get(1) {
@@ -769,6 +814,24 @@ impl Worker {
     }
 }
 
+/// The catalog entry's pins as role letters (`B E C`: the model audit settled the node order from a header pin list, the
+/// subcircuit body or a bench) name the subcircuit nodes that the header calls `1 2 3`. Returns them when they are a
+/// complete role set: every pin a role letter, or one each of C B E / D G S among other pin names (`E C B 12`, a MOSFET with
+/// thermal pins `D G S Tj Tcase`) and the same count as the subcircuit header.
+pub fn settled_pins(entry_pins: &[String], header_pins: &[String]) -> Option<Vec<String>> {
+    if entry_pins.is_empty() || entry_pins.len() != header_pins.len() || entry_pins == header_pins {
+        return None;
+    }
+    let up: Vec<String> = entry_pins.iter().map(|p| p.to_ascii_uppercase()).collect();
+    let all_roles = up.iter().all(|p| matches!(p.as_str(), "C" | "B" | "E" | "D" | "G" | "S" | "A" | "K"));
+    let once = |r: &str| up.iter().filter(|p| p.as_str() == r).count() == 1;
+    if all_roles || (once("C") && once("B") && once("E")) || (once("D") && once("G") && once("S")) {
+        Some(entry_pins.to_vec())
+    } else {
+        None
+    }
+}
+
 /// Discrete parts modelled as subcircuits (Diodes Inc zeners, vendor power MOSFETs, ...):
 /// (class, role of each subckt pin as an index into the class bench node order).
 pub fn discrete_subckt_class(kind: &str, pins: &[String]) -> Option<(Class, Vec<Option<usize>>)> {
@@ -861,9 +924,22 @@ pub fn is_thermal_boundary_pin(p: &str) -> bool {
         || ["tcase", "tamb", "tsolder", "tboard", "tpcb", "theat", "tsink", "tambient", "tlead", "tmb"].iter().any(|k| p.starts_with(k))
 }
 
+/// Junction-temperature output pins of electro-thermal models (`Tj`, `Tjunction`, `TJ_node`): volts = °C.
+pub fn is_thermal_junction_pin(p: &str) -> bool {
+    let p = p.to_ascii_lowercase().replace(['_', '-'], "");
+    p == "tj" || p == "tjunction" || p == "tjct" || p == "tjn"
+}
+
 /// Re-target a discrete bench at a subcircuit: the DUT node list follows the subckt pin order,
 /// unused pins get 1 MΩ to ground.
 pub fn remap_bench(b: &Bench, perm: &[Option<usize>], pins: &[String]) -> Bench {
+    remap_bench_held(b, perm, pins, false)
+}
+
+/// `remap_bench`; with `hold_junction` the junction pin (`Tj`) is also held at the 25 °C of the case. The first try leaves it to
+/// the model (1 MΩ to ground, self-heating through the model's own thermal network); models whose thermal feedback runs away
+/// from the zero start (ST rev 3 power MOSFETs: `out of range for *` in the power sources) are rerun with the junction held.
+pub fn remap_bench_held(b: &Bench, perm: &[Option<usize>], pins: &[String], hold_junction: bool) -> Bench {
     let mut out = b.clone();
     let mut extra = vec![];
     let mut tcase = false;
@@ -876,7 +952,7 @@ pub fn remap_bench(b: &Bench, perm: &[Option<usize>], pins: &[String]) -> Bench 
                     Some(n) => n2.push(n),
                     None => {
                         let pn = pins.get(i).map(|s| s.to_ascii_lowercase()).unwrap_or_default();
-                        if is_thermal_boundary_pin(&pn) {
+                        if is_thermal_boundary_pin(&pn) || (hold_junction && is_thermal_junction_pin(&pn)) {
                             // thermal pins of vendor power models (Infineon Tj/Tcase): case at 25 °C
                             if !tcase {
                                 extra.push(crate::bench::El::V { name: "VTCASE".into(), p: "bstc".into(), n: "0".into(), src: crate::bench::Src::Dc(25.0) });
@@ -899,6 +975,25 @@ pub fn remap_bench(b: &Bench, perm: &[Option<usize>], pins: &[String]) -> Bench 
 }
 
 impl Worker {
+    /// The saturation bench of a BJT (`bench::bjt_sat`) on the side: VCE(sat) at Ic ~ 1 A / Ib = 100 mA and the gain at
+    /// Ib = 10 mA. A failed run gives no measurements and never fails the part.
+    #[allow(clippy::too_many_arguments)]
+    fn bjt_sat_extras(&mut self, deck: &Deck, conv: &crate::convert::Converted, status: &str, remap: Option<(&[Option<usize>], &[String])>, prefix: char, name: &str, pnp: bool) -> BTreeMap<String, f64> {
+        if self.dead {
+            return BTreeMap::new();
+        }
+        let mut b = crate::bench::bjt_sat(pnp);
+        if let Some((perm, pins)) = remap {
+            b = remap_bench(&b, perm, pins);
+        }
+        b.reltol = 1e-4;
+        let (d, mode) = if status == "converted" { (&conv.deck, Mode::Native) } else { (deck, Mode::Ltpsa) };
+        match self.run_benches(d, &[b], prefix, name, mode) {
+            Ok(plots) => plots.first().map(crate::bench::bjt_sat_measures).unwrap_or_default(),
+            Err(_) => BTreeMap::new(),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn validate_discrete_subckt(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, xc: (Class, Vec<Option<usize>>), name: &str, pins: &[String]) -> Outcome {
         let (class, perm) = xc;
@@ -975,20 +1070,32 @@ impl Worker {
             }
             let (dlabel, drive) = drives[di];
             for (cl, perm) in polarities(&perms[pi]) {
-                let benches: Vec<Bench> = crate::bench::discrete_subckt_drive(cl, drive)
-                    .iter()
-                    .map(|b| {
-                        let mut b = remap_bench(b, &perm, pins);
-                        b.reltol = 1e-4;
-                        // vendor subcircuits (thermal networks, ABM) are slow per point: coarser sweeps
-                        if let crate::bench::Ana::Dc { step, .. } = &mut b.ana {
-                            *step *= 2.5;
-                        }
-                        b
-                    })
-                    .collect();
-                let mut o = self.run_status(job, lib, deck, conv, &benches, 'X', name, None);
-                n_run += 1;
+                let has_tj = pins.iter().any(|p| is_thermal_junction_pin(p));
+                let mut hold = false;
+                let (benches, mut o) = loop {
+                    let benches: Vec<Bench> = crate::bench::discrete_subckt_drive(cl, drive)
+                        .iter()
+                        .map(|b| {
+                            let mut b = remap_bench_held(b, &perm, pins, hold);
+                            b.reltol = 1e-4;
+                            // vendor subcircuits (thermal networks, ABM) are slow per point: coarser sweeps
+                            if let crate::bench::Ana::Dc { step, .. } = &mut b.ana {
+                                *step *= 2.5;
+                            }
+                            b
+                        })
+                        .collect();
+                    let o = self.run_status(job, lib, deck, conv, &benches, 'X', name, None);
+                    n_run += 1;
+                    if o.status == "broken" && has_tj && !hold && !self.dead {
+                        hold = true;
+                        continue;
+                    }
+                    break (benches, o);
+                };
+                if hold && o.status != "broken" && o.status != "encrypted" {
+                    o.reason = if o.reason.is_empty() { "Passes with the junction-temperature pin held at 25 °C.".to_string() } else { format!("{} Passes with the junction-temperature pin held at 25 °C.", o.reason) };
+                }
                 let label = |why: &str| -> String {
                     let mut l = class_word(cl).to_string();
                     if !dlabel.is_empty() {
@@ -1013,7 +1120,20 @@ impl Worker {
                 }
                 let Some(plots) = self.last_plots.take() else { return o };
                 o.m = discrete_measures(cl, &plots);
-                if let Err(why) = crate::bench::discrete_sane_drive(cl, &o.m, &plots, drive) {
+                let mut sane = crate::bench::discrete_sane_drive(cl, &o.m, &plots, drive);
+                if let Class::Bjt { pnp } = cl {
+                    let x = self.bjt_sat_extras(deck, conv, &o.status, Some((&perm, pins)), 'X', name, pnp);
+                    o.m.extend(x);
+                    // Darlington macro models and bias-resistor transistors shunt the 100 uA of the gain bench through their
+                    // base-emitter resistors: gain at 10 mA behind that network is a working transistor
+                    if sane.is_err() && crate::bench::bjt_conducts_behind_network(&o.m) {
+                        sane = Ok(());
+                    }
+                    if sane.is_ok() {
+                        sane = crate::bench::bjt_sat_sane(&o.m);
+                    }
+                }
+                if let Err(why) = sane {
                     // the first drive and pin order give the reason; the others only need to say they were tried
                     if di == 0 && pi == 0 {
                         tried.push(label(&why));
@@ -1075,5 +1195,55 @@ mod tests {
         let e = o.engine.unwrap();
         assert!(e.pass, "{e:?}");
         assert!((o.m["vf_10m"] - 0.7).abs() < 0.1, "{:?}", o.m);
+    }
+
+    #[test]
+    fn settled_pins_from_the_catalog_entry() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // role letters replace the numbered header pins
+        assert_eq!(settled_pins(&v(&["B", "C", "E"]), &v(&["7", "8", "9"])), Some(v(&["B", "C", "E"])));
+        // a four-pin subcircuit: roles among other names
+        assert_eq!(settled_pins(&v(&["E", "C", "B", "12"]), &v(&["1", "2", "3", "4"])), Some(v(&["E", "C", "B", "12"])));
+        // a MOSFET with thermal pins
+        assert_eq!(settled_pins(&v(&["D", "G", "S", "Tj", "Tcase"]), &v(&["1", "2", "3", "4", "5"])), Some(v(&["D", "G", "S", "Tj", "Tcase"])));
+        // the header's own pins, other counts, or no roles: nothing to settle
+        assert_eq!(settled_pins(&v(&["C", "B", "E"]), &v(&["C", "B", "E"])), None);
+        assert_eq!(settled_pins(&v(&["B", "C"]), &v(&["1", "2", "3"])), None);
+        assert_eq!(settled_pins(&v(&["IN", "OUT", "GND"]), &v(&["1", "2", "3"])), None);
+        // the order reaches the bench: B C E means the first header pin is the base
+        let (cl, perm) = discrete_subckt_class("npn", &v(&["B", "C", "E"])).unwrap();
+        assert!(matches!(cl, Class::Bjt { pnp: false }));
+        assert_eq!(perm, vec![Some(1), Some(0), Some(2)]);
+    }
+
+    #[test]
+    fn thermal_pins_are_held_at_25_degrees_and_tj_is_left_to_the_model() {
+        for p in ["Tcase", "Tc", "Ta", "T_case", "Tamb"] {
+            assert!(is_thermal_boundary_pin(p), "{p}");
+        }
+        assert!(!is_thermal_boundary_pin("Tj"));
+        let pins: Vec<String> = ["1", "2", "3", "Tj", "Tcase"].iter().map(|s| s.to_string()).collect();
+        let (cl, perm) = discrete_subckt_class("nmos", &pins).unwrap();
+        let benches = crate::bench::discrete_subckt(cl);
+        let b = remap_bench(&benches[0], &perm, &pins);
+        let lines = b.spice_lines('X', "STF");
+        assert!(lines.iter().any(|l| l.starts_with("VTCASE bstc 0") && l.contains("25")), "{lines:?}");
+        assert!(lines.iter().any(|l| l.starts_with("RX3 bsx3 0")), "{lines:?}");
+        let x = lines.iter().find(|l| l.starts_with('X')).unwrap();
+        assert!(x.contains("bstc") && x.contains("bsx3"), "{x}");
+    }
+
+    #[test]
+    fn junction_pin_can_be_held_at_the_case_temperature() {
+        assert!(is_thermal_junction_pin("Tj") && is_thermal_junction_pin("T_j") && !is_thermal_junction_pin("Tcase"));
+        let pins: Vec<String> = ["1", "2", "3", "Tj", "Tcase"].iter().map(|s| s.to_string()).collect();
+        let (cl, perm) = discrete_subckt_class("nmos", &pins).unwrap();
+        let benches = crate::bench::discrete_subckt(cl);
+        let free = remap_bench(&benches[0], &perm, &pins).spice_lines('X', "STF");
+        let held = remap_bench_held(&benches[0], &perm, &pins, true).spice_lines('X', "STF");
+        assert!(free.iter().any(|l| l.starts_with("RX3 bsx3 0")), "{free:?}");
+        assert!(!held.iter().any(|l| l.starts_with("RX3")), "{held:?}");
+        let x = held.iter().find(|l| l.starts_with('X')).unwrap();
+        assert!(x.ends_with("bstc bstc STF") || x.contains("bstc bstc"), "{x}");
     }
 }

@@ -113872,16 +113872,6 @@
    "changed": "leakage resistor RDS 1000 times too small (375 uA at Vgs = 0, Vds = 10 V), the bench found no threshold",
    "followup": true,
    "agent_h": true
-  },
-  {
-   "id": "c12e0a3eed8c7e88",
-   "new_id": "3f24510fdd5e2d6b",
-   "file": "library/raw-fix/audit/nmos/STF38N65M5_V3.lib",
-   "mpn": "STF38N65M5_V3",
-   "datasheet": "https://www.st.com/resource/en/datasheet/stf38n65m5.pdf (DS10297 rev 3; read through a search excerpt, the PDF itself timed out: VDS 650 V, RDS(on) 73 mOhm typ / 95 mOhm max at VGS 10 V and ID 15 A, VGS(th) 3 / 4 / 5 V at 250 uA, ID 30 A)",
-   "changed": "the 5-pin thermal-port model (Tj, Tcase) did not solve with open ports; 3-pin copy with Tj = TEMP like the vendor's V2",
-   "followup": true,
-   "agent_h": true
   }
  ],
  "retire": [
@@ -124731,12 +124721,12 @@
   },
   {
    "mpn": "STF38N65M5",
-   "keep": null,
+   "keep": "c12e0a3eed8c7e88",
    "datasheet": "https://www.st.com/resource/en/datasheet/stf38n65m5.pdf",
    "read": "re-read (followup H, 2026-10-31)",
    "values_read": "ST DS10297 rev 3 through a search excerpt, the PDF timed out: 650 V, RDS(on) 73 typ / 95 max mOhm at 10 V / 15 A, VGS(th) 3 / 4 / 5 V at 250 uA, ID 30 A",
-   "bench": "keeper retired; the 5-pin thermal model did not solve. Fix (3 pins, Tj = TEMP): RDS(on) 73-76 mOhm, Vth 4.95 V diode-connected at 250 uA",
-   "result": "fixed",
+   "bench": "the retired vendor model STF38N65M5_V3 (5 pins with Tj / Tcase) validates with the new bench (junction held at 25 C): Vth 4.95 V at 250 uA, RDS(on) 72 mOhm; no fix needed, restore the original",
+   "result": "ok",
    "followup": true,
    "agent_h": true
   }
