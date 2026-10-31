@@ -78,6 +78,23 @@ export function interpAt(x: Arr, v: Arr, xv: number): number {
   return v[i - 1] + (v[i] - v[i - 1]) * f;
 }
 
+/** The vertical extent the line through (x, v) covers over the pixel column [xa, xb): its value at both column edges
+ *  and every sample inside. That is exactly what the full-resolution line paints in the column, so a zoomed-out view
+ *  never shows a spike the data does not have. Borrowing the samples just outside the column (as this used to) pulled
+ *  in values from far away where columns are sparser than samples (the low end of a log axis: the DC bin of a spectrum
+ *  drew a bar to +8 dBV). Non-finite samples are skipped; [NaN, NaN] where the line does not reach the column. */
+export function columnRange(x: Arr, v: Arr, xa: number, xb: number): [number, number] {
+  const n = x.length;
+  if (n === 0 || !(xb > xa) || xb < Number(x[0]) || xa > Number(x[n - 1])) return [NaN, NaN];
+  let lo = Infinity, hi = -Infinity;
+  const take = (y: number) => { if (isFinite(y)) { if (y < lo) lo = y; if (y > hi) hi = y; } };
+  if (xa >= Number(x[0])) take(interpAt(x, v, xa));
+  if (xb <= Number(x[n - 1])) take(interpAt(x, v, xb));
+  const a = lowerBound(x, xa), b = lowerBound(x, xb);
+  if (b > a) { const [l, h] = rangeMinMax(v, a, b); take(l); take(h); }
+  return lo <= hi ? [lo, hi] : [NaN, NaN];
+}
+
 export function niceTicks(lo: number, hi: number, maxTicks: number): number[] {
   if (!(hi > lo)) return [lo];
   const span = hi - lo, raw = span / Math.max(1, maxTicks);

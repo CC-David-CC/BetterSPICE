@@ -15,7 +15,7 @@ function digitsFor(lo: number, hi: number, step: number): number {
 const tickDigits = (t: number[]) => (t.length > 1 ? digitsFor(t[0], t[t.length - 1], Math.abs(t[1] - t[0])) : 3);
 import { theme, voltageColours } from '@/state/ui';
 import { effect } from '@preact/signals';
-import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks } from './decimate';
+import { rangeMinMax, lowerBound, interpAt, niceTicks, logTicks, columnRange } from './decimate';
 import type { Series } from './types';
 import { ScrubTrack } from './ScrubTrack';
 
@@ -214,28 +214,25 @@ export function WaveView(props: WaveViewProps) {
       const onAxis: [Series, number, (v: number) => number][] = [...p.series.map((s, si) => [s, si + pi * 3, toPy] as [Series, number, (v: number) => number]), ...s2.map((s, si) => [s, p.series.length + si + pi * 3, toPy2] as [Series, number, (v: number) => number])];
       onAxis.forEach(([s, ci, toPy]) => {
         g.strokeStyle = seriesColor(el, s, ci); g.lineWidth = 1.5; g.beginPath();
-        const count = i1 - i0;
+        // a log axis has no place for x <= 0 (a spectrum's DC bin): the line starts at the first positive x, else it
+        // was drawn in from minus infinity as a curve down the left edge
+        const k0 = props.xLog ? Math.max(i0, lowerBound(x, Number.MIN_VALUE)) : i0;
+        const xFloor = props.xLog && k0 < n ? Number(x[k0]) : -Infinity;
+        const count = i1 - k0;
         if (count <= plotW * 2) {
-          for (let k = i0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === i0 ? g.moveTo(px, py) : g.lineTo(px, py); }
+          for (let k = k0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === k0 ? g.moveTo(px, py) : g.lineTo(px, py); }
           g.stroke();
         } else {
-          // one filled bar per pixel column, from its min to its max, stretched to touch the previous column's bar so
-          // the trace stays connected. A single stroke zig-zagging over thousands of columns (a fast signal zoomed
-          // out) took the GPU tens of ms per frame; bars cost about as much as a plain line.
+          // one filled bar per pixel column, covering exactly what the line through the samples covers in that column
+          // (its value at both edges and every sample inside, columnRange), so neighbouring bars meet and no column
+          // shows a value the line never reaches. A single stroke zig-zagging over thousands of columns (a fast signal
+          // zoomed out) took the GPU tens of ms per frame; bars cost about as much as a plain line.
           g.fillStyle = g.strokeStyle;
-          let pLo = NaN, pHi = NaN;
           for (let col = 0; col < plotW; col++) {
-            const a = lowerBound(x, toX(PAD_L + col)), b = Math.min(n, lowerBound(x, toX(PAD_L + col + 1)));
-            let lo: number, hi: number;
-            // a column with no sample of its own (sparser data in part of the window) takes the line between its
-            // neighbours: skipping it left dark slits in the band
-            if (b <= a) { if (a <= 0 || a >= n) continue; lo = hi = interpAt(x, s.values, toX(PAD_L + col + 0.5)); }
-            // ...and a column with samples also takes the one just before and after it: the live scope's min / max pairs sit at
-            // their bin's ends, so a peak can be timed in the neighbouring column and this one showed only the lows
-            else [lo, hi] = rangeMinMax(s.values, Math.max(0, a - 1), Math.min(n, b + 1));
-            if (!(lo <= hi)) { pLo = pHi = NaN; continue; }
-            if (hi < pLo) hi = pLo; else if (lo > pHi) lo = pHi;
-            pLo = lo; pHi = hi;
+            const xb = toX(PAD_L + col + 1);
+            if (xb <= xFloor) continue;
+            const [lo, hi] = columnRange(x, s.values, Math.max(xFloor, toX(PAD_L + col)), xb);
+            if (!(lo <= hi)) continue;
             const y0 = toPy(hi), y1 = toPy(lo), h = Math.max(1.5, y1 - y0);
             g.fillRect(PAD_L + col, (y0 + y1) / 2 - h / 2, 1, h);
           }
