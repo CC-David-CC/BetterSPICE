@@ -558,6 +558,41 @@ fn options_line(reltol: f64) -> String {
     l
 }
 
+/// Our run (`ours`, on this thread) and the ngspice reference of `deck` side by side: they are independent, so a
+/// circuit costs the longer of the two instead of their sum. One after the other when the Threads setting is 1, or
+/// without a deck (ngspice is then not run). Returns (ours, its ms, ngspice's result, its ms).
+type NgRun = Result<bs_ngspice::NgWaves, bs_ngspice::NgError>;
+fn side_by_side<T>(ours: impl FnOnce() -> T, deck: Option<&str>) -> (T, f64, Option<NgRun>, f64) {
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    let ng = |d: &str| {
+        let t1 = Instant::now();
+        let r = bs_ngspice::run_ngspice(d, None);
+        (r, ms(t1))
+    };
+    let Some(d) = deck else {
+        let t0 = Instant::now();
+        let r = ours();
+        return (r, ms(t0), None, 0.0);
+    };
+    if bs_engine::threads::get() <= 1 || cfg!(target_arch = "wasm32") {
+        let t0 = Instant::now();
+        let r = ours();
+        let ours_ms = ms(t0);
+        let (n, ng_ms) = ng(d);
+        return (r, ours_ms, Some(n), ng_ms);
+    }
+    std::thread::scope(|s| {
+        let h = s.spawn(|| ng(d));
+        let t0 = Instant::now();
+        let r = ours();
+        let ours_ms = ms(t0);
+        let (n, ng_ms) = h.join().unwrap_or_else(|_| {
+            (Err(bs_ngspice::NgError { code: "NG_RUN", message: "The ngspice thread panicked.".into(), fix: "Run with --threads 1 and report the circuit.".into(), log: vec![] }), 0.0)
+        });
+        (r, ours_ms, Some(n), ng_ms)
+    })
+}
+
 fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, default_sig: &[String]) -> AnalysisResult {
     let mut ar = AnalysisResult { kind: a.kind().into(), label: a.label(), ..Default::default() };
     let o = opts(reltol);
@@ -565,9 +600,9 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
     let wanted: Vec<String> = if !a.signals().is_empty() { a.signals().to_vec() } else { default_sig.to_vec() };
     match a {
         AnalysisSpec::Op { .. } => {
-            let t0 = Instant::now();
-            let ours = analysis::op_with(c, &o);
-            ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+            let deck = deck(c, None, &[&opt_line, ".op"]);
+            let (ours, ours_ms, ng, ng_ms) = side_by_side(|| analysis::op_with(c, &o), deck.as_deref().ok());
+            ar.ours_ms = ours_ms;
             let ours = match ours {
                 Ok(v) => v,
                 Err(d) => {
@@ -575,17 +610,12 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     return ar;
                 }
             };
-            let deck = match deck(c, None, &[&opt_line, ".op"]) {
-                Ok(d) => d,
-                Err(e) => {
-                    ar.error = Some(format!("vendor export failed: {e}"));
-                    return ar;
-                }
-            };
-            let t1 = Instant::now();
-            let ng = bs_ngspice::run_ngspice(&deck, None);
-            ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
-            let ng = match ng {
+            if let Err(e) = deck {
+                ar.error = Some(format!("vendor export failed: {e}"));
+                return ar;
+            }
+            ar.ng_ms = ng_ms;
+            let ng = match ng.expect("ngspice ran") {
                 Ok(v) => v,
                 Err(e) => {
                     ar.error = Some(format!("ngspice op failed: {}", ng_text(&e)));
@@ -647,12 +677,27 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
         }
         AnalysisSpec::Tran { stop, max_step, .. } | AnalysisSpec::Dc { stop, step: max_step, .. } => {
             let is_tran = matches!(a, AnalysisSpec::Tran { .. });
-            let t0 = Instant::now();
-            let ours = match a {
-                AnalysisSpec::Dc { source, start, stop, step, .. } => analysis::dc_sweep_with(c, source, *start, *stop, *step, &o),
-                _ => analysis::tran_with(c, *stop, *max_step, &o),
+            // the ngspice deck first, so ngspice runs beside our run (same errors, in the same order, as one after
+            // the other)
+            let card = match a {
+                AnalysisSpec::Dc { source, start, stop, step, .. } => match c.part(source) {
+                    None => Err(format!("dc sweep source {source} is not in the circuit")),
+                    Some(p) => {
+                        let letter = if p.kind.starts_with('i') { 'I' } else { 'V' };
+                        Ok(format!(".dc {} {:e} {:e} {:e}", spice_elem(source, letter), start, stop, step))
+                    }
+                },
+                _ => Ok(format!(".tran {:e} {:e} 0 {:e}{}", max_step, stop, max_step, uic(c))),
             };
-            ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+            let deck = card.and_then(|card| deck(c, None, &[&opt_line, &card]).map_err(|e| format!("vendor export failed: {e}")));
+            let (ours, ours_ms, ng, ng_ms) = side_by_side(
+                || match a {
+                    AnalysisSpec::Dc { source, start, stop, step, .. } => analysis::dc_sweep_with(c, source, *start, *stop, *step, &o),
+                    _ => analysis::tran_with(c, *stop, *max_step, &o),
+                },
+                deck.as_deref().ok(),
+            );
+            ar.ours_ms = ours_ms;
             let ours = match ours {
                 Ok(v) => v,
                 Err(d) => {
@@ -660,28 +705,12 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     return ar;
                 }
             };
-            let card = match a {
-                AnalysisSpec::Dc { source, start, stop, step, .. } => {
-                    let Some(p) = c.part(source) else {
-                        ar.error = Some(format!("dc sweep source {source} is not in the circuit"));
-                        return ar;
-                    };
-                    let letter = if p.kind.starts_with('i') { 'I' } else { 'V' };
-                    format!(".dc {} {:e} {:e} {:e}", spice_elem(source, letter), start, stop, step)
-                }
-                _ => format!(".tran {:e} {:e} 0 {:e}{}", max_step, stop, max_step, uic(c)),
-            };
-            let deck = match deck(c, None, &[&opt_line, &card]) {
-                Ok(d) => d,
-                Err(e) => {
-                    ar.error = Some(format!("vendor export failed: {e}"));
-                    return ar;
-                }
-            };
-            let t1 = Instant::now();
-            let ng = bs_ngspice::run_ngspice(&deck, None);
-            ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
-            let ng = match ng {
+            if let Err(e) = deck {
+                ar.error = Some(e);
+                return ar;
+            }
+            ar.ng_ms = ng_ms;
+            let ng = match ng.expect("ngspice ran") {
                 Ok(v) => v,
                 Err(e) => {
                     ar.error = Some(format!("ngspice {} failed: {}", a.kind(), ng_text(&e)));
@@ -796,9 +825,10 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
             }
         }
         AnalysisSpec::Ac { source, fstart, fstop, ppd, .. } => {
-            let t0 = Instant::now();
-            let ours = analysis::ac_with(c, source, *fstart, *fstop, *ppd, &o);
-            ar.ours_ms = t0.elapsed().as_secs_f64() * 1e3;
+            let card = format!(".ac dec {ppd} {fstart:e} {fstop:e}");
+            let deck = deck(c, Some(source), &[&opt_line, &card]);
+            let (ours, ours_ms, ng, ng_ms) = side_by_side(|| analysis::ac_with(c, source, *fstart, *fstop, *ppd, &o), deck.as_deref().ok());
+            ar.ours_ms = ours_ms;
             let ours = match ours {
                 Ok(v) => v,
                 Err(d) => {
@@ -806,18 +836,12 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     return ar;
                 }
             };
-            let card = format!(".ac dec {ppd} {fstart:e} {fstop:e}");
-            let deck = match deck(c, Some(source), &[&opt_line, &card]) {
-                Ok(d) => d,
-                Err(e) => {
-                    ar.error = Some(format!("vendor export failed: {e}"));
-                    return ar;
-                }
-            };
-            let t1 = Instant::now();
-            let ng = bs_ngspice::run_ngspice(&deck, None);
-            ar.ng_ms = t1.elapsed().as_secs_f64() * 1e3;
-            let ng = match ng {
+            if let Err(e) = deck {
+                ar.error = Some(format!("vendor export failed: {e}"));
+                return ar;
+            }
+            ar.ng_ms = ng_ms;
+            let ng = match ng.expect("ngspice ran") {
                 Ok(v) => v,
                 Err(e) => {
                     ar.error = Some(format!("ngspice ac failed: {}", ng_text(&e)));
