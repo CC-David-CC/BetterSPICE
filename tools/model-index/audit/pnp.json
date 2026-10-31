@@ -1,6 +1,6 @@
 {
  "kind": "pnp",
- "generated": "2026-10-31T04:44:34Z",
+ "generated": "2026-10-31T04:48:03Z",
  "agent": "B",
  "drop": [
   {
@@ -78203,15 +78203,15 @@
   {
    "mpn": "2N3702",
    "keep": "19fc7986b0ebcb15",
-   "datasheet": "https://www.centralsemi.com/PDFS/products/2N3702.PDF",
-   "read": "remembered",
+   "datasheet": "https://static.rapidonline.com/pdf/81-0270.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N3703",
    "keep": "fd78da10a7a7754c",
-   "datasheet": "https://www.centralsemi.com/PDFS/products/2N3702.PDF",
-   "read": "remembered",
+   "datasheet": "https://static.rapidonline.com/pdf/81-0270.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78280,8 +78280,8 @@
   {
    "mpn": "2SA1302",
    "keep": "34047ce931186764",
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SA1302_datasheet_en.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.audiolabga.com/pdf/2SA1302.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78294,169 +78294,169 @@
   {
    "mpn": "BC327",
    "keep": "1444ee5a9d633b05",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC327-16",
    "keep": "ff10d07633e8ebc2",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC327-25",
    "keep": "d43f833694a53592",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC327-40",
    "keep": "415ad1dc0a637445",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC328",
    "keep": "35a435dc09430e33",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC328-16",
    "keep": "31f76bc7097b016a",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC328-25",
    "keep": "7486b6e710c04af0",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC556",
    "keep": "e670ae7de9fe5aea",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC556A",
    "keep": "6a877e503c5c3473",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC556B",
    "keep": "191fc2629f1b20e9",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC557",
    "keep": "9c65fb1c690de4d1",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC557A",
    "keep": "c631a8203d43b01e",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC557B",
    "keep": "6e3d5f0fb0c1ffaf",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC557C",
    "keep": "4d133200b20f3d95",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC558A",
    "keep": "beef19118d91ce71",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC558B",
    "keep": "677fe061edabe468",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
    "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC558C",
    "keep": "64830bfcd53e6c45",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC559A",
    "keep": "b73d14bd326e3740",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC559B",
    "keep": "150c1c999165ef67",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC559C",
    "keep": "604ff70395e0e2e8",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC560",
    "keep": "8be070aebe10fc2c",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC560A",
    "keep": "d639160040bbbb23",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC560B",
    "keep": "277b298336cb64c0",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC560C",
    "keep": "ca01608aac41cc8f",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78490,134 +78490,134 @@
   {
    "mpn": "BC856",
    "keep": "9e4a4f7ce67b99ab",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC856A",
    "keep": "ff143acae521540c",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC856B",
    "keep": "ad030f90a81897d5",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC857",
    "keep": "ceaf3854e0fbc87c",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC857A",
    "keep": "592c4578c53285b3",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC857B",
    "keep": "a5c65eec441f5028",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC857C",
    "keep": "9ead97cc934b6f1b",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC858",
    "keep": "d4ed00b78974ecfc",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC858A",
    "keep": "b4b21df78d422f41",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC858B",
    "keep": "00d7be835112a967",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC858C",
    "keep": "55bfe548ca29ccd1",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC859",
    "keep": "0a2ef4e1b7595281",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC859A",
    "keep": "9863e322979db5a3",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC859B",
    "keep": "6c198fde1a95ea32",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC859C",
    "keep": "681f0468124048ab",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC860",
    "keep": "249259fc1e96c218",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC860A",
    "keep": "4711dc3b32d1eb53",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC860B",
    "keep": "67287950131c4966",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC860C",
    "keep": "cf89a396b00fac77",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
-   "read": "remembered",
+   "datasheet": "https://docs.rs-online.com/3392/0900766b812cf61b.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78644,14 +78644,14 @@
   {
    "mpn": "BD140-10",
    "keep": "5f130638ea9495c2",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://pdf.direnc.net/upload/bd140-transistor-bjt-pnp-to-126-datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD140-16",
    "keep": "8f0cf7b85686b839",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "datasheet": "https://pdf.direnc.net/upload/bd140-transistor-bjt-pnp-to-126-datasheet.pdf",
    "read": "re-read",
    "result": "ok"
   },
@@ -78714,15 +78714,15 @@
   {
    "mpn": "KSA1015",
    "keep": "438feca9bc09a700",
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SA1015_datasheet_en.pdf",
-   "read": "remembered",
+   "datasheet": "https://datasheetspdf.com/pdf/157042/FairchildSemiconductor/A1015/1",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MJ11015",
    "keep": "f0cd405fabc1f281",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/mj11015-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Transistor/MJ11016.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78735,8 +78735,8 @@
   {
    "mpn": "MJ15025",
    "keep": "407c0d7b1dc67785",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/mj15024-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.farnell.com/datasheets/1912245.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78763,15 +78763,15 @@
   {
    "mpn": "MMBT2907A",
    "keep": "07f092ed5934022d",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/826/MMBT2907A.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MMBT3906",
    "keep": "e10a3d800a53a4c3",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/1122/MMBT3906.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78798,15 +78798,15 @@
   {
    "mpn": "MPSA55",
    "keep": "fd34e1f76980e818",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/mpsa56-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://mouser.com/datasheet/2/68/MPSA05-220721.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MPSA56",
    "keep": "9b488c7a4e8c3d4e",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/mpsa56-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://mouser.com/datasheet/2/68/MPSA05-220721.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78854,22 +78854,22 @@
   {
    "mpn": "TIP145",
    "keep": "25544128d64dce1e",
-   "datasheet": "https://www.st.com/resource/en/datasheet/tip142.pdf",
-   "read": "remembered",
+   "datasheet": "https://onlinecomponents.com/productfiles/mf-on/tip140-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP146",
    "keep": "bba6689a12ceb4cf",
-   "datasheet": "https://www.st.com/resource/en/datasheet/tip142.pdf",
-   "read": "remembered",
+   "datasheet": "https://onlinecomponents.com/productfiles/mf-on/tip140-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP147",
    "keep": "6a3fad965798eeca",
-   "datasheet": "https://www.st.com/resource/en/datasheet/tip142.pdf",
-   "read": "remembered",
+   "datasheet": "https://onlinecomponents.com/productfiles/mf-on/tip140-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -78945,22 +78945,22 @@
   {
    "mpn": "BC558",
    "keep": null,
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "no model in the catalog"
   },
   {
    "mpn": "BC559",
    "keep": null,
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://components101.com/sites/default/files/component_datasheet/BC557 Datasheet.pdf",
+   "read": "re-read",
    "result": "no model in the catalog"
   },
   {
    "mpn": "BC328-40",
    "keep": null,
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
+   "read": "re-read",
    "result": "no model in the catalog"
   }
  ],

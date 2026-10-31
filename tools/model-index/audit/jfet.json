@@ -1,6 +1,6 @@
 {
  "kind": "jfet",
- "generated": "2026-10-31T04:41:40Z",
+ "generated": "2026-10-31T04:48:01Z",
  "agent": "B",
  "drop": [
   {
@@ -40472,43 +40472,43 @@
   {
    "mpn": "2N3820",
    "keep": "22bfc238f19444a1",
-   "datasheet": "https://www.vishay.com/docs/70240/2n3820.pdf",
-   "read": "remembered",
+   "datasheet": "https://datasheets.globalspec.com/ds/central-semiconductor/2n3820/6cbc2faf-3547-450f-add4-ab0c957ed475",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4117",
    "keep": "8b0d983b5ba65b77",
-   "datasheet": "https://www.vishay.com/docs/70252/2n4117.pdf",
-   "read": "remembered",
+   "datasheet": "https://mouser.com/datasheet/2/676/InterFET_2N4117_19A r01 (2)-1217134.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4118",
    "keep": "943f27eb419502e4",
-   "datasheet": "https://www.vishay.com/docs/70252/2n4117.pdf",
-   "read": "remembered",
+   "datasheet": "https://mouser.com/datasheet/2/676/InterFET_2N4117_19A r01 (2)-1217134.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4119",
    "keep": "2503f2296a3a78fb",
-   "datasheet": "https://www.vishay.com/docs/70252/2n4117.pdf",
-   "read": "remembered",
+   "datasheet": "https://mouser.com/datasheet/2/676/InterFET_2N4117_19A r01 (2)-1217134.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4338",
    "keep": "eb18e2d87e7f74e0",
-   "datasheet": "https://www.vishay.com/docs/70245/2n4338.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mouser.com/datasheet/2/676/jfet_2n4338_2n4339_interfet-2888176.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4339",
    "keep": "5bb8d3e10122369b",
-   "datasheet": "https://www.vishay.com/docs/70245/2n4338.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mouser.com/datasheet/2/676/jfet_2n4338_2n4339_interfet-2888176.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -40535,36 +40535,36 @@
   {
    "mpn": "2N4416",
    "keep": "ad420e4de02f32bf",
-   "datasheet": "https://www.vishay.com/docs/70242/2n4416.pdf",
-   "read": "remembered",
+   "datasheet": "https://physicscourses.colorado.edu/phys3330/phys3330_fa09/pdfdocs/2N4416a.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4416A",
    "keep": "cb30d8ff108d20a2",
-   "datasheet": "https://www.vishay.com/docs/70242/2n4416.pdf",
-   "read": "remembered",
+   "datasheet": "https://physicscourses.colorado.edu/phys3330/phys3330_fa09/pdfdocs/2N4416a.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4856",
    "keep": "632255f60bd2b739",
-   "datasheet": "https://www.vishay.com/docs/70246/2n4856.pdf",
-   "read": "remembered",
+   "datasheet": "https://pccomponents.com/datasheets/SILIC-2N4856A.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4857",
    "keep": "8a52322e8da22e9d",
-   "datasheet": "https://www.vishay.com/docs/70246/2n4856.pdf",
-   "read": "remembered",
+   "datasheet": "https://pccomponents.com/datasheets/SILIC-2N4856A.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4858",
    "keep": "e46c2420c439f0b8",
-   "datasheet": "https://www.vishay.com/docs/70246/2n4856.pdf",
-   "read": "remembered",
+   "datasheet": "https://pccomponents.com/datasheets/SILIC-2N4856A.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -40633,29 +40633,29 @@
   {
    "mpn": "2N5911",
    "keep": "0bcfa2bd2a76cf92",
-   "datasheet": "https://www.vishay.com/docs/70255/2n5911.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mouser.com/datasheet/2/1442/LS5911SeriesDSRevA9-3180093.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5912",
    "keep": "0d8a4e932b76edb1",
-   "datasheet": "https://www.vishay.com/docs/70255/2n5911.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mouser.com/datasheet/2/1442/LS5911SeriesDSRevA9-3180093.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2SJ74",
    "keep": "4cd2a1607d762b5d",
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SJ74_datasheet_en.pdf",
-   "read": "remembered",
+   "datasheet": "https://html.alldatasheet.vn/html-pdf/212909/TOSHIBA/2SJ74_07/295/1/2SJ74_07.html",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2SK117",
    "keep": "fe455ae1b3fbb40d",
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SK117_datasheet_en.pdf",
-   "read": "remembered",
+   "datasheet": "https://datasheetspdf.com/pdf/202192/ToshibaSemiconductor/2SK117/1",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -40696,29 +40696,29 @@
   {
    "mpn": "BF256A",
    "keep": "f352fb561b025b70",
-   "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
-   "read": "remembered",
+   "datasheet": "https://datasheetspdf.com/pdf/126093/FairchildSemiconductor/BF256A/1",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BF256B",
    "keep": "3f05cb9367bf5951",
-   "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
-   "read": "remembered",
+   "datasheet": "https://datasheetspdf.com/pdf/126093/FairchildSemiconductor/BF256A/1",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BF256C",
    "keep": "58b1ab1749f1d146",
-   "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
-   "read": "remembered",
+   "datasheet": "https://datasheetspdf.com/pdf/126093/FairchildSemiconductor/BF256A/1",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BF862",
    "keep": "ac17c117e7205451",
-   "datasheet": "https://assets.nexperia.com/documents/data-sheet/BF862.pdf",
-   "read": "remembered",
+   "datasheet": "https://datasheet.chipsmall.com/BF862-215/167519.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -40836,22 +40836,22 @@
   {
    "mpn": "J270",
    "keep": "f30392500e692bfd",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j270-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.ioa.s.u-tokyo.ac.jp/kibans/anir/detector/vishay_J270_70258.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J271",
    "keep": "9aa5d295e452d3ba",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j270-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.ioa.s.u-tokyo.ac.jp/kibans/anir/detector/vishay_J270_70258.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J308",
    "keep": "cdfc6891e3bdfdb6",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j308-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.qsl.net/o/on7pc/datasheet/transistors/J308-D.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -40871,22 +40871,22 @@
   {
    "mpn": "LSK170A",
    "keep": "8950b959abf05fe8",
-   "datasheet": "https://www.linearsystems.com/lsdata/LSK170.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mouser.com/pdfDocs/LSK170SeriesDSRevA22.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "LSK170B",
    "keep": "a4792164bd5a567e",
-   "datasheet": "https://www.linearsystems.com/lsdata/LSK170.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mouser.com/pdfDocs/LSK170SeriesDSRevA22.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "LSK170C",
    "keep": "4c90429745d50c80",
-   "datasheet": "https://www.linearsystems.com/lsdata/LSK170.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.mouser.com/pdfDocs/LSK170SeriesDSRevA22.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -40941,22 +40941,22 @@
   {
    "mpn": "PN4117",
    "keep": "b26cbbcb1c04cc62",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/pn4117-d.pdf",
-   "read": "remembered",
+   "datasheet": "https://mouser.com/datasheet/2/676/InterFET_2N4117_19A r01 (2)-1217134.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "U309",
    "keep": "4bfb5e2556459739",
-   "datasheet": "https://www.vishay.com/docs/70236/u309.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.farnell.com/datasheets/19056.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "U310",
    "keep": "471bc716b9d78d2b",
-   "datasheet": "https://www.vishay.com/docs/70236/u309.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.farnell.com/datasheets/19056.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
@@ -40983,8 +40983,8 @@
   {
    "mpn": "BF256",
    "keep": null,
-   "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
-   "read": "remembered",
+   "datasheet": "https://datasheetspdf.com/pdf/126093/FairchildSemiconductor/BF256A/1",
+   "read": "re-read",
    "result": "no model in the catalog"
   },
   {
@@ -41004,8 +41004,8 @@
   {
    "mpn": "2SK30A",
    "keep": null,
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SK30A_datasheet_en.pdf",
-   "read": "remembered",
+   "datasheet": "https://www.retroamplis.com/WebRoot/StoreES2/Shops/62070367/MediaGallery/Datasheets/2SK30A_-_TGS.pdf",
+   "read": "re-read",
    "result": "no model in the catalog"
   }
  ],
