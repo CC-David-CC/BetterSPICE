@@ -1,0 +1,2169 @@
+{
+ "comparator": {
+  "0327b842d7425861": {
+   "mpn": "LM339",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "0507a68124c80358": {
+   "mpn": "ADCMP601",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "07730fd088d1d189": {
+   "mpn": "TLV7011",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.997,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "08773bc10093b441": {
+   "mpn": "TL331",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.985,
+    "high_pu": 5.0,
+    "low_nopu": 0.158,
+    "low_pu": 0.164
+   }
+  },
+  "0cacf5d3d8ef9804": {
+   "mpn": "LT1671",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "0d932825e45f57d9": {
+   "mpn": "LM393",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "0ebc8c2845e825d9": {
+   "mpn": "LT1671",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "11514a54b350f39c": {
+   "mpn": "LM393",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "15bc1dd4d78a5b37": {
+   "mpn": "LM2903",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "15d1727490c4a498": {
+   "mpn": "LM2901",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "168744fbaf2b32f3": {
+   "mpn": "LTC1440",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "1a604b099e1acc51": {
+   "mpn": "MCP6541",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "1bc38ef8b5cdb103": {
+   "mpn": "ADCMP601",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "1c8a60e406ecdc97": {
+   "mpn": "MAX909",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "1cf1e762d81e9fd4": {
+   "mpn": "LM311",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "2367376c401d8c17": {
+   "mpn": "MAX907",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.921,
+    "high_pu": 4.93,
+    "low_nopu": 0.018,
+    "low_pu": 0.057
+   }
+  },
+  "2397083949f13695": {
+   "mpn": "TLV9022",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "261ca9a770797032": {
+   "mpn": "LT1715",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "266675cb16213d1d": {
+   "mpn": "lmv339",
+   "result": "oc",
+   "v": {
+    "high_nopu": -0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.153,
+    "low_pu": 0.16
+   }
+  },
+  "298a362603c174af": {
+   "mpn": "TLV1701",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.075
+   }
+  },
+  "2ca8a1a1da7db4ec": {
+   "mpn": "LM319",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "32de9aafdb5e7e56": {
+   "mpn": "LM311",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "3448595c7e3c017f": {
+   "mpn": "MCP6561",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "3476937288a8b0a9": {
+   "mpn": "LT1719",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "36f3ac8a0cc19e5b": {
+   "mpn": "TLV7021",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "395fd0265b5cd060": {
+   "mpn": "LTC1440",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "3c10d7f1bd048505": {
+   "mpn": "MCP6561",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.999,
+    "high_pu": 5.001,
+    "low_nopu": 0.0,
+    "low_pu": 0.01
+   }
+  },
+  "3de63e33aa37417b": {
+   "mpn": "LMV331",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "41b608660fd94d63": {
+   "mpn": "TLV3201",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.997,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "4a069fca9e2943df": {
+   "mpn": "LM393",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "4a5872267cf805cc": {
+   "mpn": "LM311",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "4b8a347ccd624003": {
+   "mpn": "LM311",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "4c2b096417ff7a34": {
+   "mpn": "NCS2200",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "4c5cce3c2232d3ef": {
+   "mpn": "NCS2200",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "5b00609c28eaa313": {
+   "mpn": "TLV3501",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5cf48a4a7020216c": {
+   "mpn": "LM339",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "5f75d522e233fec7": {
+   "mpn": "ADCMP601",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "601368bebff20b7d": {
+   "mpn": "LM311",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "6a260d8c78ccabfd": {
+   "mpn": "LT1016",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "6a4862803e94a5dd": {
+   "mpn": "lmv331",
+   "result": "oc",
+   "v": {
+    "high_nopu": -0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.153,
+    "low_pu": 0.16
+   }
+  },
+  "6c0ec8b729777e01": {
+   "mpn": "ADCMP601",
+   "result": "oc",
+   "v": {
+    "high_nopu": -252.242,
+    "high_pu": 5.533,
+    "low_nopu": -1099.702,
+    "low_pu": -351.979
+   }
+  },
+  "6c2cca83a8bfac19": {
+   "mpn": "LM339",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "6c5f3069a68be9aa": {
+   "mpn": "AD8561",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "6ff5c3fd285a53f8": {
+   "mpn": "tlv9022",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "7526ebbbbc811fa1": {
+   "mpn": "LT1394",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "7585fedf0760d92b": {
+   "mpn": "LT1715",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "76c816b00be2dffa": {
+   "mpn": "LM2901",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "7d68c62adde284bb": {
+   "mpn": "TLV3012",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.997,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "7fdeaa879b2643e8": {
+   "mpn": "LM339",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "822f02af21dd3b6d": {
+   "mpn": "LT1715",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "830cca78a01be843": {
+   "mpn": "TLV3201",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.999,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.01
+   }
+  },
+  "8342420b563eac22": {
+   "mpn": "LM339",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.02,
+    "low_pu": 0.062
+   }
+  },
+  "84a9270f42111ef0": {
+   "mpn": "LT1720",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "88d45435ad2b10f1": {
+   "mpn": "TLV3501",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "8f6fb1b27c87104f": {
+   "mpn": "max961",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "91d77d3570b61a18": {
+   "mpn": "LT1720",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.793,
+    "high_pu": 4.796,
+    "low_nopu": 0.21,
+    "low_pu": 0.224
+   }
+  },
+  "9233ea400b6d4989": {
+   "mpn": "LM393",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "92ed1f8f77f08f45": {
+   "mpn": "LT1394",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "961154718e93d897": {
+   "mpn": "TLV3011",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "967c964de001cc08": {
+   "mpn": "LT1719",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "972e941cc6b319ac": {
+   "mpn": "LM311",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "98027c29a4c71de5": {
+   "mpn": "TLV1805",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "9a5f1199eb58c916": {
+   "mpn": "tlv9032",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "9dac258248b1b28d": {
+   "mpn": "AD8561",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "a4c4dcbb3103cc4b": {
+   "mpn": "LMV331",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "a6ba403248731ec4": {
+   "mpn": "LT1016",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "ab0f7187f3249902": {
+   "mpn": "lmv331",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "ab523a5ce14356bf": {
+   "mpn": "LT1671",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "ade75bb7388473e3": {
+   "mpn": "TLC3702",
+   "result": "pp",
+   "v": {
+    "high_nopu": 5.006,
+    "high_pu": 5.006,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "b1d966db40564b5e": {
+   "mpn": "LM339",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "b2c5e692a421d7f5": {
+   "mpn": "LT1394",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "b61b8ab4a2c128e0": {
+   "mpn": "LT1011",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "b74f0b19e184580f": {
+   "mpn": "TLC372",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "ba96e6c03c787781": {
+   "mpn": "TLC339",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.051
+   }
+  },
+  "bf7bc93bf551701b": {
+   "mpn": "LM393",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "c28f0272bf584fc5": {
+   "mpn": "LT1671",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "c4ae547a21f19f7e": {
+   "mpn": "MCP6541",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "c5c3c48adedd1100": {
+   "mpn": "ADCMP601",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "c77c1c8d54f8341b": {
+   "mpn": "LTC6752",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "c7f835646096f75e": {
+   "mpn": "LM311",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "cce71ca112425dca": {
+   "mpn": "LT1720",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "cd68abab1d4dc5d9": {
+   "mpn": "MCP6541",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "d47814d0ba308f11": {
+   "mpn": "LM2903",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "d706fe3b7d832749": {
+   "mpn": "LM311",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "dbf9f07056f5ce41": {
+   "mpn": "MCP6541",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "dc1125fbad21fffe": {
+   "mpn": "LM339",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "dd587aa2aaf6e591": {
+   "mpn": "LM2901",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "dded3c69dc39272c": {
+   "mpn": "LM2901",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "e0f37dbffe03437b": {
+   "mpn": "TLC393",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "e1082d6e7117f120": {
+   "mpn": "max961",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "e349253f2b637195": {
+   "mpn": "LM393",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "e3bb4656c1698634": {
+   "mpn": "LTC1440",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "e5c2b9e4011a0c37": {
+   "mpn": "LT1719",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.798,
+    "high_pu": 4.801,
+    "low_nopu": 0.2,
+    "low_pu": 0.217
+   }
+  },
+  "e738e57234f785b0": {
+   "mpn": "TL331",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.019
+   }
+  },
+  "e979cb98d0a2d412": {
+   "mpn": "TLV3012",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "e9d625e11f8aee84": {
+   "mpn": "lmv393",
+   "result": "oc",
+   "v": {
+    "high_nopu": -0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.153,
+    "low_pu": 0.16
+   }
+  },
+  "ebbc81d158522fec": {
+   "mpn": "LT1720",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.793,
+    "high_pu": 4.796,
+    "low_nopu": 0.21,
+    "low_pu": 0.224
+   }
+  },
+  "f0602a59b3dff4e5": {
+   "mpn": "LM393",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  },
+  "f217b00c4a1d79bd": {
+   "mpn": "TLV9032",
+   "result": "pp",
+   "v": {
+    "high_nopu": 4.997,
+    "high_pu": 5.0,
+    "low_nopu": 0.0,
+    "low_pu": 0.031
+   }
+  },
+  "f4b33fc5e20f5975": {
+   "mpn": "LM393",
+   "result": "oc",
+   "v": {
+    "high_nopu": 0.0,
+    "high_pu": 5.0,
+    "low_nopu": 0.018,
+    "low_pu": 0.05
+   }
+  }
+ },
+ "reference": {
+  "01683538fe9e0b1e": {
+   "mpn": "AD587U/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "016fc4ee747f5312": {
+   "mpn": "REF01H/AD",
+   "result": "v",
+   "vref": 9.9488
+  },
+  "01d5b8344a947749": {
+   "mpn": "AD581K",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "034118cdece123c1": {
+   "mpn": "ATL431B_TRANS",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "036d6adebbd6978d": {
+   "mpn": "REF01C_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "03e2f6e60645ab27": {
+   "mpn": "TL431A",
+   "result": "v",
+   "vref": 2.4953
+  },
+  "04a804befe54272b": {
+   "mpn": "REF02",
+   "result": "v",
+   "vref": 4.9998
+  },
+  "065a366b61551e12": {
+   "mpn": "REF05B",
+   "result": "v",
+   "vref": 4.9747
+  },
+  "066131f1c59be23f": {
+   "mpn": "REF05",
+   "result": "v",
+   "vref": 4.9998
+  },
+  "069b835d32921691": {
+   "mpn": "REF02",
+   "result": "v",
+   "vref": 5.006
+  },
+  "081ecfbd85f95046": {
+   "mpn": "REF02E/AD",
+   "result": "v",
+   "vref": 4.9847
+  },
+  "08351190819cbbba": {
+   "mpn": "REF05A/AD",
+   "result": "v",
+   "vref": 4.9847
+  },
+  "099e3640d35d73ad": {
+   "mpn": "TLV431",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "09c2b26428ad924c": {
+   "mpn": "TL431_TI",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "09fb1043fb9070bf": {
+   "mpn": "AD584/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "0b4a9ec0c13b51e6": {
+   "mpn": "AD584L_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "0dee43b703d5be26": {
+   "mpn": "REF01A_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "1098ac19be0c689b": {
+   "mpn": "AD587J",
+   "result": "v",
+   "vref": 9.9903
+  },
+  "10ebba099e7fc532": {
+   "mpn": "AD584S",
+   "result": "v",
+   "vref": 2.7898
+  },
+  "110fb1155acfb637": {
+   "mpn": "AD584/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "149331f9ce4999b8": {
+   "mpn": "REF01E/AD",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "1665e92077265df7": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "1813849fcec36e2b": {
+   "mpn": "AD581J_AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "1a9ffc6e5a56b42f": {
+   "mpn": "AD587",
+   "result": "v",
+   "vref": 10.0006
+  },
+  "1cc050a17e6d9ccd": {
+   "mpn": "AD584",
+   "result": "v",
+   "vref": 2.7898
+  },
+  "1fb49cd003c41483": {
+   "mpn": "REF02D_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "215dc72667c38b3a": {
+   "mpn": "REF02A",
+   "result": "v",
+   "vref": 4.9847
+  },
+  "22a2c87c5bbb7be0": {
+   "mpn": "AD587T",
+   "result": "v",
+   "vref": 9.9951
+  },
+  "23ad611ce0e811d5": {
+   "mpn": "REF02C",
+   "result": "v",
+   "vref": 4.9496
+  },
+  "23efa164eca0162f": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "263f7f77dec48861": {
+   "mpn": "AD587J/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "29cd1318934350bf": {
+   "mpn": "TL431_A",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "35e4349a2a1bd30a": {
+   "mpn": "REF05A",
+   "result": "v",
+   "vref": 4.9847
+  },
+  "362261f538046aff": {
+   "mpn": "TL431ED",
+   "result": "v",
+   "vref": 2.506
+  },
+  "3655b580bba74e12": {
+   "mpn": "TL431AH",
+   "result": "v",
+   "vref": 2.4993
+  },
+  "36813ad220373ac6": {
+   "mpn": "REF05A",
+   "result": "v",
+   "vref": 4.9847
+  },
+  "36b8000880a31e22": {
+   "mpn": "AD584K",
+   "result": "v",
+   "vref": 2.7898
+  },
+  "379630878d16544d": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "386b34b41599e6c7": {
+   "mpn": "REF01E",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "3c917c54bdc96d83": {
+   "mpn": "AD587U",
+   "result": "v",
+   "vref": 9.9951
+  },
+  "3cdc6baab5fba7ef": {
+   "mpn": "REF01C",
+   "result": "v",
+   "vref": 9.8983
+  },
+  "3cfd170183fe454e": {
+   "mpn": "REF01C/AD",
+   "result": "v",
+   "vref": 9.8983
+  },
+  "3fa12dff8b2b1c40": {
+   "mpn": "AD587S/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "3fc615bfb7479e76": {
+   "mpn": "REF10/AD",
+   "result": "v",
+   "vref": 9.9992
+  },
+  "400c1d83123dcb8d": {
+   "mpn": "REF02H/AD",
+   "result": "v",
+   "vref": 4.9747
+  },
+  "40545f3666817458": {
+   "mpn": "AD584L/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "4244f7db72ae5ea5": {
+   "mpn": "REF01_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "42a06b990e78a87d": {
+   "mpn": "AD587L_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "43ca4a3056be3c85": {
+   "mpn": "AD581K_AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "44c7d4db40859a56": {
+   "mpn": "REF01H_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "4a1d6eab283c858a": {
+   "mpn": "REF10",
+   "result": "v",
+   "vref": 9.9992
+  },
+  "4ac8add7d0991b8e": {
+   "mpn": "REF02/AD",
+   "result": "v",
+   "vref": 4.9998
+  },
+  "4aef71d4730970e0": {
+   "mpn": "ATL431A_TRANS",
+   "result": "v",
+   "vref": 2.5003
+  },
+  "4b03c451606998f0": {
+   "mpn": "REF10B",
+   "result": "v",
+   "vref": 9.9488
+  },
+  "4b96d5da61c76ba3": {
+   "mpn": "AD581K/AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "4d8e3cfc3dece4ab": {
+   "mpn": "AD587U_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "4e7580443093acde": {
+   "mpn": "ATL431B",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "4e8a69ff069797c8": {
+   "mpn": "AD581T_AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "505c487450b5957f": {
+   "mpn": "TLV431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "51935eb1fb7da743": {
+   "mpn": "REF02E",
+   "result": "v",
+   "vref": 4.9847
+  },
+  "53c6b77d6da6001c": {
+   "mpn": "REF01A",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "55718a7dab44eadb": {
+   "mpn": "REF05_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "56194795b5aab0c7": {
+   "mpn": "TLV431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5724925a8efc4cd1": {
+   "mpn": "REF10B",
+   "result": "v",
+   "vref": 9.9488
+  },
+  "594b1b64f205eef3": {
+   "mpn": "tl431_sub",
+   "result": "v",
+   "vref": 1.9192
+  },
+  "5a23e4cbebaeb861": {
+   "mpn": "REF02H",
+   "result": "v",
+   "vref": 4.9747
+  },
+  "5a7f54a73d498d4e": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5bc80622431923c5": {
+   "mpn": "REF05B/AD",
+   "result": "v",
+   "vref": 4.9747
+  },
+  "5c024e018e7ee8d9": {
+   "mpn": "tlv431_my",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5d3bce556c76ebdf": {
+   "mpn": "AD581S_AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5e75dfd5a11a2bdd": {
+   "mpn": "ATL431B_TRANS",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5fbfea9905b0513d": {
+   "mpn": "REF05A_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "60bc58e792d7eadf": {
+   "mpn": "TL431A",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "6129f8ab61e8ece9": {
+   "mpn": "AD581J/AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "6208abb1bfe4c655": {
+   "mpn": "TL431ED",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "6459376798d8c736": {
+   "mpn": "AD587K/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "65c91eb1a6358a1b": {
+   "mpn": "REF01A",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "66449817d1cbb35a": {
+   "mpn": "REF10B/AD",
+   "result": "v",
+   "vref": 9.9488
+  },
+  "68c83b88fca22003": {
+   "mpn": "TL431-R",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "692ec5c722d87941": {
+   "mpn": "AD581T",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "6ef9905232c9cf12": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "717f2cd9eff5a996": {
+   "mpn": "REF01C",
+   "result": "v",
+   "vref": 9.8983
+  },
+  "77afc1ab1622df00": {
+   "mpn": "AD584L",
+   "result": "v",
+   "vref": 2.7898
+  },
+  "79bcd734f888ace0": {
+   "mpn": "AD581T/AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "7a68483af30c66c5": {
+   "mpn": "AD584T/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "7a6f8f65d0081dfe": {
+   "mpn": "REF02E",
+   "result": "v",
+   "vref": 4.9847
+  },
+  "7cb49e0927d76e07": {
+   "mpn": "REF01",
+   "result": "v",
+   "vref": 9.9992
+  },
+  "7de07c3920bfb0da": {
+   "mpn": "AD581L_AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "8048f4b959059455": {
+   "mpn": "AD587L/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "81827fa2489accc7": {
+   "mpn": "AD584K_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "818b81ca320268cd": {
+   "mpn": "AD584_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "81adf00548d88bfe": {
+   "mpn": "TL431",
+   "result": "v",
+   "vref": 1.7233
+  },
+  "82000fd79291349b": {
+   "mpn": "AD584J_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "84a721eee6cc667e": {
+   "mpn": "REF02H_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "881e714f1ae5d4db": {
+   "mpn": "AD587S_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "88f93e48af0f6247": {
+   "mpn": "AD584S/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "89ad1bfb1c93af85": {
+   "mpn": "REF02A",
+   "result": "v",
+   "vref": 13.3226
+  },
+  "89da9e2460c50430": {
+   "mpn": "REF02C",
+   "result": "v",
+   "vref": 4.9496
+  },
+  "8bf0dcd98c7d4cbc": {
+   "mpn": "AD587J_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "8c1fe49a3c4be264": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "8cabe290c28b9a85": {
+   "mpn": "TLV431_TI",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "8dce6406e5560d6e": {
+   "mpn": "REF05B_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "8e073bc7e56d4976": {
+   "mpn": "AD581U_AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "8edccdc575749e5e": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "8f5ef41e96d090e8": {
+   "mpn": "TL431/TI",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "903c77d99b23ae04": {
+   "mpn": "REF02C_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "90f22336812b17bf": {
+   "mpn": "TL431A",
+   "result": "v",
+   "vref": 2.4993
+  },
+  "9297eef843c8d051": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "93c95ac66ae515b3": {
+   "mpn": "AD584L/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "9572b69bed510bd8": {
+   "mpn": "REF05",
+   "result": "v",
+   "vref": 4.9998
+  },
+  "96f51dc27f0d8241": {
+   "mpn": "REF02A_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "96f89c900f4f3bb8": {
+   "mpn": "AD581U/AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "975ef448c7222adc": {
+   "mpn": "REF01H",
+   "result": "v",
+   "vref": 9.9488
+  },
+  "97c3edd6e4c1615c": {
+   "mpn": "AD581",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "98954f106df6b138": {
+   "mpn": "AD587J",
+   "result": "v",
+   "vref": 9.9903
+  },
+  "9a97b855016adef7": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "9a9ce4b5dceb4f20": {
+   "mpn": "TL431_G",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "9aac9a4c2e80aa40": {
+   "mpn": "TL431",
+   "result": "v",
+   "vref": 2.4697
+  },
+  "9ae2321c73f355c1": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "9b367c11c7519fb6": {
+   "mpn": "AD581U",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "9c4fd7f3a2dde24f": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "9fd223117f149794": {
+   "mpn": "TL431-PORT",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "a0a8f8ef8e049922": {
+   "mpn": "TL431_ON",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "a169a6a50ca5d461": {
+   "mpn": "AD584K/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "a2cc85e08814f5d6": {
+   "mpn": "TL431_MC",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "a2f9e93eade40712": {
+   "mpn": "AD587K_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "a36efeaa1301f08d": {
+   "mpn": "AD587/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "a453a9a232a36fad": {
+   "mpn": "REF01E",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "a8955bafeb45c9e4": {
+   "mpn": "AD584J/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "aa00c4e84b1cab50": {
+   "mpn": "AD587",
+   "result": "v",
+   "vref": 10.0006
+  },
+  "acd1bd1dcc985890": {
+   "mpn": "REF10",
+   "result": "v",
+   "vref": 9.9992
+  },
+  "adba1073dc407c7c": {
+   "mpn": "REF10A",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "ae0d0a0156c46c86": {
+   "mpn": "REF05/AD",
+   "result": "v",
+   "vref": 4.9998
+  },
+  "af9bbf789f542ba2": {
+   "mpn": "REF02C/AD",
+   "result": "v",
+   "vref": 4.9496
+  },
+  "b111b4b740592528": {
+   "mpn": "REF02H",
+   "result": "v",
+   "vref": 4.9747
+  },
+  "b118fe33096f7f51": {
+   "mpn": "REF02",
+   "result": "v",
+   "vref": 4.9998
+  },
+  "b2f3f5f75a78fc8b": {
+   "mpn": "REF10_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "b3221ab87c8ece5b": {
+   "mpn": "AD581L/AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "b4e6eb4fada64759": {
+   "mpn": "REF02A/AD",
+   "result": "v",
+   "vref": 4.9847
+  },
+  "b5245e3db535a474": {
+   "mpn": "TL431ED",
+   "result": "v",
+   "vref": 2.506
+  },
+  "b7d9a0b35ece1d76": {
+   "mpn": "AD581S",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "b88534941d82de96": {
+   "mpn": "REF02D",
+   "result": "v",
+   "vref": 4.8989
+  },
+  "b8e2f215e1cbc7fd": {
+   "mpn": "TL431LI_AVG",
+   "result": "v",
+   "vref": 2.4957
+  },
+  "bbd55121f54e68d5": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "bc650c399278895b": {
+   "mpn": "AD581J",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "bebb9b4b776bd5a7": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "bee6616850cbeb50": {
+   "mpn": "REF10A_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "beffb7cf22d1b4be": {
+   "mpn": "REF01H",
+   "result": "v",
+   "vref": 9.9488
+  },
+  "c318f479168ba77b": {
+   "mpn": "TLV431_ON",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "c3be6262d0fe3e9e": {
+   "mpn": "AD584T",
+   "result": "v",
+   "vref": 2.7898
+  },
+  "c3cb53fb91859f23": {
+   "mpn": "AD584T_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "c5319cf15db69a2e": {
+   "mpn": "REF01A/AD",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "c766f7395d0e25bb": {
+   "mpn": "TL431",
+   "result": "v",
+   "vref": 2.4697
+  },
+  "ccdcbac71928d682": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "cd1fe9ba03880338": {
+   "mpn": "AD587_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "ce4b283bc7a07da1": {
+   "mpn": "AD581/AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "cefc681ac67f1536": {
+   "mpn": "REF02D",
+   "result": "v",
+   "vref": 4.8989
+  },
+  "cfdcb98e9a326fd7": {
+   "mpn": "AD584S_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "d040958d17addf1c": {
+   "mpn": "AD587K",
+   "result": "v",
+   "vref": 9.9951
+  },
+  "d0d2b45e46915b84": {
+   "mpn": "ATL431LI_TRANS",
+   "result": "v",
+   "vref": 2.5003
+  },
+  "d217c25b5e59a6a4": {
+   "mpn": "TL431_A",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "d3c00152b235a021": {
+   "mpn": "TL431AB",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "d619d1f3ac887e26": {
+   "mpn": "TL431X",
+   "result": "v",
+   "vref": 2.4944
+  },
+  "d6ee9c3a9419f054": {
+   "mpn": "TLV431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "d7c28f0537cb1c8d": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "da21f7022ecc2a46": {
+   "mpn": "TL431A-Transient",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "daf4a0464ab50d56": {
+   "mpn": "AD581L",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "dbde2a5c7056a75b": {
+   "mpn": "TL431LI_TRANS",
+   "result": "v",
+   "vref": 2.4953
+  },
+  "ddb695705d8aa994": {
+   "mpn": "TLV431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "dddf210d8e3af573": {
+   "mpn": "REF02E_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "ddf37c6a5dc4ca4c": {
+   "mpn": "REF10A/AD",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "e2f5dab4a38dd064": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "e38d9cf889ed0ea6": {
+   "mpn": "AD587T/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "e600efba7c9cdf35": {
+   "mpn": "TLV431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "e68156e0a06e9236": {
+   "mpn": "TLV431_ON",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "e7dfd690d41bdd7c": {
+   "mpn": "TL431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "e8336eaa41642da3": {
+   "mpn": "REF01E_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "ea50fa612dc05f1a": {
+   "mpn": "TL431A",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "eb1fc66638bf34da": {
+   "mpn": "REF02_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "eb607ee8029d9225": {
+   "mpn": "AD584T/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "eb843c906dfdde32": {
+   "mpn": "REF05B",
+   "result": "v",
+   "vref": 4.9747
+  },
+  "ec1d0f2f219ad459": {
+   "mpn": "REF01",
+   "result": "v",
+   "vref": 9.9992
+  },
+  "ec5db0143280a432": {
+   "mpn": "AD587K",
+   "result": "v",
+   "vref": 9.9951
+  },
+  "ed5a5d1ebbe3f3b0": {
+   "mpn": "AD587S",
+   "result": "v",
+   "vref": 9.9903
+  },
+  "ef6ca5a9976a0e35": {
+   "mpn": "TLV431AS",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "ef8d4239f9f2eb45": {
+   "mpn": "AD584S/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "f102fc45b42b9171": {
+   "mpn": "AD584J",
+   "result": "v",
+   "vref": 2.7898
+  },
+  "f1b7195911804700": {
+   "mpn": "TL431-R",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "f31a9b51f9c0a5ca": {
+   "mpn": "TLV431",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "f40634849a740e91": {
+   "mpn": "TL431ED",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "f4ebdbaafb7ae72e": {
+   "mpn": "REF10A",
+   "result": "v",
+   "vref": 9.9689
+  },
+  "f5348bb79287132b": {
+   "mpn": "AD581S/AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "f542db57c6a8abcf": {
+   "mpn": "TLV431_TI",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "f558c717aab0b271": {
+   "mpn": "AD587T_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "f59a3b7fe174f13f": {
+   "mpn": "TL431",
+   "result": "v",
+   "vref": 2.4958
+  },
+  "f612c986de56f065": {
+   "mpn": "REF01/AD",
+   "result": "v",
+   "vref": 9.9992
+  },
+  "f66731bb0bf3a677": {
+   "mpn": "AD587L",
+   "result": "v",
+   "vref": 9.9951
+  },
+  "f6dbdb142745a3a5": {
+   "mpn": "REF10B_AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "f71097b8ef97c65b": {
+   "mpn": "TL431v",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "fa45dcd988ad99a7": {
+   "mpn": "TL431ED",
+   "result": "v",
+   "vref": 2.506
+  },
+  "fb72308e25addb34": {
+   "mpn": "AD584K/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "fc8e170fd547a693": {
+   "mpn": "AD581_AD",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "fce7a033546a5b2a": {
+   "mpn": "TL431ED",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "fdb7cdbd9c0929a0": {
+   "mpn": "AD584J/AD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "fe6d46c61cbbc35d": {
+   "mpn": "REF02D/AD",
+   "result": "v",
+   "vref": 4.8989
+  }
+ },
+ "timer": {
+  "0064f29b2d33a106": {
+   "mpn": "TS555M_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "01c8376031b63be9": {
+   "mpn": "555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "01d8306c600ad3b3": {
+   "mpn": "555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "02a3adb096450f07": {
+   "mpn": "555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "09e433294d449fcb": {
+   "mpn": "n555_timer_TLC555ng",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "0d3eb8878944ab14": {
+   "mpn": "NE555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "0df5e676d105775c": {
+   "mpn": "NE555N",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "0efac20cef0fb456": {
+   "mpn": "TLC555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "1055d3d738bd78f1": {
+   "mpn": "7555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "138add715e787a48": {
+   "f": 7769.6,
+   "f_expected": 6857.1,
+   "mpn": "LM555",
+   "result": "ok"
+  },
+  "15db130c7143f422": {
+   "f": 21427.6,
+   "f_expected": 6857.1,
+   "mpn": "MyLMC555",
+   "result": "off"
+  },
+  "191afe9006c5d6cb": {
+   "mpn": "UA555",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "1ac9d6704ac8d957": {
+   "mpn": "TS555H_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "20dce320489a4b08": {
+   "mpn": "TS555H",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "247d61cac3f6f180": {
+   "mpn": "TS555L_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "2a86df40ce17d000": {
+   "mpn": "5B1Sw556",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "2b6c401b5235e9ae": {
+   "mpn": "TS555M_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "301a9e8f0eb5ac1b": {
+   "mpn": "NE555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "3396f6549230ef5c": {
+   "mpn": "ne555_ab",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "36f8525e3eb358db": {
+   "mpn": "555C",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "377b538a4a9e900e": {
+   "f": 21427.6,
+   "f_expected": 6857.1,
+   "mpn": "MyLMC555",
+   "result": "off"
+  },
+  "39ab50a082f82d51": {
+   "mpn": "TS556L_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "3af920b15197766e": {
+   "mpn": "5b1sw555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "3be777d3bdf01503": {
+   "mpn": "555d",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "3d24dab4cf93c097": {
+   "mpn": "NE555S",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "3e08f081673ed091": {
+   "mpn": "TS556M_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "49aef0b09a352b88": {
+   "mpn": "NE555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "4eabe315dbf7eb7c": {
+   "mpn": "TS555L_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5a9b844e5c877f76": {
+   "mpn": "TS556H_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5cc805d22cc69610": {
+   "mpn": "TS556H_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "5d83d51f58ee9298": {
+   "f": 6745.6,
+   "f_expected": 6857.1,
+   "mpn": "555sw",
+   "result": "ok"
+  },
+  "5f3254d8bfe373f6": {
+   "mpn": "ne555h3",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "5f72bb826d1d4967": {
+   "mpn": "556Bcf",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "6086c286088d500a": {
+   "mpn": "TLC555X",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "688bff68af99fadd": {
+   "mpn": "LM555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "6c3c99ed3991f023": {
+   "f": 7475.8,
+   "f_expected": 6857.1,
+   "mpn": "LM555",
+   "result": "ok"
+  },
+  "6e1e7dbf1e7b0283": {
+   "mpn": "TLC551X",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "6e6a6932c5fe1fdb": {
+   "mpn": "ICM7555",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "7043fed7ae94b13d": {
+   "mpn": "5b1sw555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "747ed6d2090f5cc7": {
+   "mpn": "7555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "7581d6f4767b6408": {
+   "mpn": "556Swf",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "75a502002c3882dc": {
+   "mpn": "TS555L",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "7bca407b0772f0e8": {
+   "mpn": "n555_timer_NE555_bipolar",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "7decd2ac61ed21d1": {
+   "f": 8388.3,
+   "f_expected": 6857.1,
+   "mpn": "NE555_R",
+   "result": "ok"
+  },
+  "7e5a212fe465b850": {
+   "f": 16718.0,
+   "f_expected": 6857.1,
+   "mpn": "LMC555",
+   "result": "off"
+  },
+  "803471ab009c95c9": {
+   "f": 6953.6,
+   "f_expected": 6857.1,
+   "mpn": "TLC556",
+   "result": "ok"
+  },
+  "80ea976acf886254": {
+   "mpn": "TLC551",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "810683c398271794": {
+   "mpn": "4b3sw555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "880c9eb4ed868ea5": {
+   "f": 6743.4,
+   "f_expected": 6857.1,
+   "mpn": "555sw",
+   "result": "ok"
+  },
+  "92437c789cf07b5f": {
+   "mpn": "BTS555",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "984e0a0ce4be7441": {
+   "mpn": "555/ALD",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "9caac9a93aaac11e": {
+   "f": 7403.3,
+   "f_expected": 6857.1,
+   "mpn": "555",
+   "result": "ok"
+  },
+  "a6d4a7c950762d3c": {
+   "mpn": "555bc",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "b2a7a57645ba38e8": {
+   "f": 6723.5,
+   "f_expected": 6857.1,
+   "mpn": "lm555n",
+   "result": "ok"
+  },
+  "b3f1577585f9d0ae": {
+   "mpn": "NE555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "b59006e5255448b6": {
+   "mpn": "NE556",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "b672e868fddef8e7": {
+   "mpn": "TLC556",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "ba81c3e5527d02d9": {
+   "mpn": "556",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "bb69166e7b0c1f2e": {
+   "mpn": "BTS555/INF",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "be7382f45252738b": {
+   "f": 7766.2,
+   "f_expected": 6857.1,
+   "mpn": "LM556",
+   "result": "ok"
+  },
+  "c111ba7f4f1e1145": {
+   "mpn": "TS555H_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "c11d08ebd12b44e1": {
+   "f": 6961.5,
+   "f_expected": 6857.1,
+   "mpn": "TLC555_6",
+   "result": "ok"
+  },
+  "c91a3238fbcd2827": {
+   "mpn": "4B3Sw556",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "cd7790ec7651033e": {
+   "mpn": "ICM7555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "ce0281d9c5af8707": {
+   "mpn": "TS556M_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "cf32d4e41816295c": {
+   "mpn": "4b3sw555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "d07421c847349815": {
+   "mpn": "TLC555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "d111cf4d4f3b567b": {
+   "mpn": "NE555_R",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "d27b5accd4492d9f": {
+   "mpn": "555xspice",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "d38e9be7427cb4e5": {
+   "mpn": "TS555M",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "d6fc7b98a4495163": {
+   "mpn": "TLC555_TI",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "d7891f57f7a9a2e3": {
+   "f": 7280.2,
+   "f_expected": 6857.1,
+   "mpn": "LM555_",
+   "result": "ok"
+  },
+  "d96d9bd9ebd1b11e": {
+   "mpn": "BTS555/INF",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "e03d02491de6d6cc": {
+   "mpn": "555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "e314c530b0a8493b": {
+   "mpn": "TLC555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "e78d7b9f47456249": {
+   "mpn": "555d",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "eb810d2bcd663b36": {
+   "mpn": "555bc",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "eb8cad940b955818": {
+   "mpn": "555b",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "f101f726b1794f8a": {
+   "mpn": "LM555",
+   "result": null,
+   "why": "pin roles unknown"
+  },
+  "f1078e08b97fccbb": {
+   "f": 12823.9,
+   "f_expected": 6857.1,
+   "mpn": "TLC555",
+   "result": "ok"
+  },
+  "f119f037fc4d828b": {
+   "f": 6953.6,
+   "f_expected": 6857.1,
+   "mpn": "TLC555",
+   "result": "ok"
+  },
+  "f4ace65b87717faa": {
+   "mpn": "LMC555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "f7f34aa9bb3f0a80": {
+   "mpn": "TLC556",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "f83c582d430b1ed6": {
+   "mpn": "NE555",
+   "result": null,
+   "why": "ngspice: no output"
+  },
+  "fbf997dd725c3826": {
+   "mpn": "TS556L_ST",
+   "result": null,
+   "why": "pin roles unknown"
+  }
+ }
+}

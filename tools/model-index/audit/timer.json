@@ -1,0 +1,586 @@
+{
+ "kind": "timer",
+ "generated": "2026-10-31T03:57:27+00:00",
+ "agent": "D",
+ "drop": [
+  {
+   "id": "810683c398271794",
+   "keep": "cf32d4e41816295c",
+   "mpn": "4b3sw555",
+   "why": "duplicate of 4b3sw555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:96); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.262,
+    "this": 0.262
+   }
+  },
+  {
+   "id": "01c8376031b63be9",
+   "keep": "9caac9a93aaac11e",
+   "mpn": "555",
+   "why": "duplicate of 555 (raw:community-reg/zerberros-ngspice_models_n_examples/lib/555_model.sub:5); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.258,
+    "this": 0.387
+   }
+  },
+  {
+   "id": "01d8306c600ad3b3",
+   "keep": "9caac9a93aaac11e",
+   "mpn": "555",
+   "why": "duplicate of 555 (raw:community-reg/zerberros-ngspice_models_n_examples/lib/555_model.sub:5); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.258,
+    "this": 0.387
+   }
+  },
+  {
+   "id": "02a3adb096450f07",
+   "keep": "9caac9a93aaac11e",
+   "mpn": "555",
+   "why": "duplicate of 555 (raw:community-reg/zerberros-ngspice_models_n_examples/lib/555_model.sub:5); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.258,
+    "this": 0.387
+   }
+  },
+  {
+   "id": "e03d02491de6d6cc",
+   "keep": "9caac9a93aaac11e",
+   "mpn": "555",
+   "why": "duplicate of 555 (raw:community-reg/zerberros-ngspice_models_n_examples/lib/555_model.sub:5); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.258,
+    "this": 0.387
+   }
+  },
+  {
+   "id": "eb810d2bcd663b36",
+   "keep": "a6d4a7c950762d3c",
+   "mpn": "555bc",
+   "why": "duplicate of 555bc (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:42); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.411,
+    "this": 0.411
+   }
+  },
+  {
+   "id": "3be777d3bdf01503",
+   "keep": "e78d7b9f47456249",
+   "mpn": "555d",
+   "why": "duplicate of 555d (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/mix_misc.lib:24); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.249,
+    "this": 0.249
+   }
+  },
+  {
+   "id": "880c9eb4ed868ea5",
+   "keep": "5d83d51f58ee9298",
+   "mpn": "555sw",
+   "why": "duplicate of 555sw (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:2); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.414,
+    "this": 0.414
+   }
+  },
+  {
+   "id": "7043fed7ae94b13d",
+   "keep": "3af920b15197766e",
+   "mpn": "5b1sw555",
+   "why": "duplicate of 5b1sw555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:79); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.262,
+    "this": 0.262
+   }
+  },
+  {
+   "id": "1055d3d738bd78f1",
+   "keep": "747ed6d2090f5cc7",
+   "mpn": "7555",
+   "why": "duplicate of 7555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib:3079); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.382,
+    "this": 0.382
+   }
+  },
+  {
+   "id": "6e6a6932c5fe1fdb",
+   "keep": "cd7790ec7651033e",
+   "mpn": "ICM7555",
+   "why": "duplicate of ICM7555 (raw:microcap-12/maxim.lib:42879); both runs and its bench found the behaviour; keeper more complete (score 0.455 vs 0.305)",
+   "score": {
+    "keep": 0.455,
+    "this": 0.305
+   }
+  },
+  {
+   "id": "688bff68af99fadd",
+   "keep": "138add715e787a48",
+   "mpn": "LM555",
+   "why": "duplicate of LM555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:330); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.426,
+    "this": 0.426
+   }
+  },
+  {
+   "id": "6c3c99ed3991f023",
+   "keep": "138add715e787a48",
+   "mpn": "LM555",
+   "why": "duplicate of LM555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:330); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.426,
+    "this": 0.426
+   }
+  },
+  {
+   "id": "f101f726b1794f8a",
+   "keep": "138add715e787a48",
+   "mpn": "LM555",
+   "why": "duplicate of LM555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:330); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.426,
+    "this": 0.292
+   }
+  },
+  {
+   "id": "d7891f57f7a9a2e3",
+   "keep": "138add715e787a48",
+   "mpn": "LM555_",
+   "why": "duplicate of LM555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:330); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.426,
+    "this": 0.426
+   }
+  },
+  {
+   "id": "f4ace65b87717faa",
+   "keep": "7e5a212fe465b850",
+   "mpn": "LMC555",
+   "why": "duplicate of LMC555 (raw:ltspice-yahoo-group/lib/LMC555Test/LMC555.txt:13); keeper runs but fails a scripted check; this copy broken or encrypted",
+   "score": {
+    "keep": 0.323,
+    "this": 0.505
+   }
+  },
+  {
+   "id": "15db130c7143f422",
+   "keep": "377b538a4a9e900e",
+   "mpn": "MyLMC555",
+   "why": "duplicate of MyLMC555 (raw:bordodynov/lib/lib/sub/MyLMC555.lib:5); both runs but fails a scripted check; keeper more complete (score 0.505 vs 0.297)",
+   "score": {
+    "keep": 0.505,
+    "this": 0.297
+   }
+  },
+  {
+   "id": "0d3eb8878944ab14",
+   "keep": "b3f1577585f9d0ae",
+   "mpn": "NE555",
+   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); keeper runs and its bench found the behaviour; this copy broken or encrypted",
+   "score": {
+    "keep": 0.428,
+    "this": 0.273
+   }
+  },
+  {
+   "id": "301a9e8f0eb5ac1b",
+   "keep": "b3f1577585f9d0ae",
+   "mpn": "NE555",
+   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and its bench found the behaviour; keeper more complete (score 0.428 vs 0.273)",
+   "score": {
+    "keep": 0.428,
+    "this": 0.273
+   }
+  },
+  {
+   "id": "49aef0b09a352b88",
+   "keep": "b3f1577585f9d0ae",
+   "mpn": "NE555",
+   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and its bench found the behaviour; keeper more complete (score 0.428 vs 0.379)",
+   "score": {
+    "keep": 0.428,
+    "this": 0.379
+   }
+  },
+  {
+   "id": "f83c582d430b1ed6",
+   "keep": "b3f1577585f9d0ae",
+   "mpn": "NE555",
+   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and its bench found the behaviour; keeper more complete (score 0.428 vs 0.276)",
+   "score": {
+    "keep": 0.428,
+    "this": 0.276
+   }
+  },
+  {
+   "id": "d111cf4d4f3b567b",
+   "keep": "7decd2ac61ed21d1",
+   "mpn": "NE555_R",
+   "why": "duplicate of NE555_R (raw:ltspice-yahoo-group/messages/Timer/Timer/Sborka.lib:1); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.425,
+    "this": 0.425
+   }
+  },
+  {
+   "id": "0efac20cef0fb456",
+   "keep": "f119f037fc4d828b",
+   "mpn": "TLC555",
+   "why": "duplicate of TLC555 (raw:community-reg/BisMishra-SpiceModels/TLC555.LIB:42); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.463,
+    "this": 0.594
+   }
+  },
+  {
+   "id": "d07421c847349815",
+   "keep": "f119f037fc4d828b",
+   "mpn": "TLC555",
+   "why": "duplicate of TLC555 (raw:community-reg/BisMishra-SpiceModels/TLC555.LIB:42); keeper runs and matches its datasheet / name; this copy broken or encrypted",
+   "score": {
+    "keep": 0.463,
+    "this": 0.269
+   }
+  },
+  {
+   "id": "e314c530b0a8493b",
+   "keep": "f119f037fc4d828b",
+   "mpn": "TLC555",
+   "why": "duplicate of TLC555 (raw:community-reg/BisMishra-SpiceModels/TLC555.LIB:42); keeper runs and matches its datasheet / name; this copy broken or encrypted",
+   "score": {
+    "keep": 0.463,
+    "this": 0.463
+   }
+  },
+  {
+   "id": "f1078e08b97fccbb",
+   "keep": "f119f037fc4d828b",
+   "mpn": "TLC555",
+   "why": "duplicate of TLC555 (raw:community-reg/BisMishra-SpiceModels/TLC555.LIB:42); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
+   "score": {
+    "keep": 0.463,
+    "this": 0.436
+   }
+  },
+  {
+   "id": "b672e868fddef8e7",
+   "keep": "803471ab009c95c9",
+   "mpn": "TLC556",
+   "why": "duplicate of TLC556 (raw:ti-pspice/SLFM001/TLC556_TINA_AIO/TLC556.LIB:43); keeper runs and matches its datasheet / name; this copy broken or encrypted",
+   "score": {
+    "keep": 0.463,
+    "this": 0.276
+   }
+  },
+  {
+   "id": "f7f34aa9bb3f0a80",
+   "keep": "803471ab009c95c9",
+   "mpn": "TLC556",
+   "why": "duplicate of TLC556 (raw:ti-pspice/SLFM001/TLC556_TINA_AIO/TLC556.LIB:43); keeper runs and matches its datasheet / name; this copy broken or encrypted",
+   "score": {
+    "keep": 0.463,
+    "this": 0.276
+   }
+  },
+  {
+   "id": "c111ba7f4f1e1145",
+   "keep": "1ac9d6704ac8d957",
+   "mpn": "TS555H_ST",
+   "why": "duplicate of TS555H_ST (raw:microcap-12/stmicro.lib:1737); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.305,
+    "this": 0.305
+   }
+  },
+  {
+   "id": "4eabe315dbf7eb7c",
+   "keep": "247d61cac3f6f180",
+   "mpn": "TS555L_ST",
+   "why": "duplicate of TS555L_ST (raw:microcap-12/stmicro.lib:1796); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.305,
+    "this": 0.305
+   }
+  },
+  {
+   "id": "2b6c401b5235e9ae",
+   "keep": "0064f29b2d33a106",
+   "mpn": "TS555M_ST",
+   "why": "duplicate of TS555M_ST (raw:microcap-12/stmicro.lib:1853); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.305,
+    "this": 0.305
+   }
+  },
+  {
+   "id": "5cc805d22cc69610",
+   "keep": "5a9b844e5c877f76",
+   "mpn": "TS556H_ST",
+   "why": "duplicate of TS556H_ST (raw:microcap-12/stmicro.lib:1910); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.305,
+    "this": 0.305
+   }
+  },
+  {
+   "id": "39ab50a082f82d51",
+   "keep": "fbf997dd725c3826",
+   "mpn": "TS556L_ST",
+   "why": "duplicate of TS556L_ST (raw:microcap-12/stmicro.lib:1969); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.305,
+    "this": 0.305
+   }
+  },
+  {
+   "id": "ce0281d9c5af8707",
+   "keep": "3e08f081673ed091",
+   "mpn": "TS556M_ST",
+   "why": "duplicate of TS556M_ST (raw:microcap-12/stmicro.lib:2026); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.305,
+    "this": 0.305
+   }
+  }
+ ],
+ "meta": [],
+ "rename": [
+  {
+   "id": "b0b88b0b28166a98",
+   "mpn": "SLUM573_tps92518_DFFSR_RHPBASIC_GEN",
+   "why": "generic block name `DFFSR_RHPBASIC_GEN` is defined by 2 unrelated vendor models; this one is the block inside SLUM573_tps92518 (ti-regulators/TPS92518/SLUM573_tps92518.lib)"
+  }
+ ],
+ "fix": [],
+ "retire": [],
+ "rekind": [
+  {
+   "id": "0ea06c7f5c93aa52",
+   "to": "logic",
+   "why": "DECOD is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
+  },
+  {
+   "id": "12791199da086819",
+   "to": "other",
+   "why": "RELAY_DPDT_BHV is no timer (kraus-spice-model-cd/Vendor List/Spice-Models-collection/mix_misc.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "176eeae328d64d60",
+   "to": "other",
+   "why": "DAC_8b is no timer (ti-regulators/TPS92518/SLUM573_tps92518.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "17cb9b67f522567c",
+   "to": "logic",
+   "why": "DFFSBRB_SHPBASIC_GEN is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
+  },
+  {
+   "id": "201aacfbff27084e",
+   "to": "other",
+   "why": "OFF_TIMER is no timer (ti-pspice/SLVMDH8/TPS61288/TPS61288_Encrypted.LIB): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "4e99af90dc6d6598",
+   "to": "logic",
+   "why": "DFFSBRB_RHPBASIC_GEN is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
+  },
+  {
+   "id": "5526afde518c9480",
+   "to": "other",
+   "why": "BC555 is no timer (ltspice-yahoo-group/messages/profet_subckt_prob/Profet.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "71fd548f534b581b",
+   "to": "other",
+   "why": "RELAY_DPDT_BHV_BOUNCE is no timer (kraus-spice-model-cd/Vendor List/Spice-Models-collection/mix_misc.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "92437c789cf07b5f",
+   "to": "other",
+   "why": "BTS555 is no timer (ltspice-yahoo-group/messages/profet_subckt_prob/Profet.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "9f2669af9794e449",
+   "to": "other",
+   "why": "TPS7H2201-SP_TrANS is no timer (cat/ti/SLVMCY8/TPS7H2201-SP_TRANS.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "b0b88b0b28166a98",
+   "to": "logic",
+   "why": "DFFSR_RHPBASIC_GEN is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
+  },
+  {
+   "id": "b1711602878414de",
+   "to": "logic",
+   "why": "NOR5_BASIC_GEN is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
+  },
+  {
+   "id": "bb69166e7b0c1f2e",
+   "to": "other",
+   "why": "BTS555/INF is no timer (ltspice-yahoo-group/lib/Lib/BTS550P/profet_7.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "d23c74fbb363f8ce",
+   "to": "logic",
+   "why": "PL4046B is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
+  },
+  {
+   "id": "d556abf8b56eda59",
+   "to": "logic",
+   "why": "NOR6_BASIC_GEN is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
+  },
+  {
+   "id": "d96d9bd9ebd1b11e",
+   "to": "other",
+   "why": "BTS555/INF is no timer (uncategorized/Bordodynovs Electronics Lib/sub/profet_7.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "dccafab918253414",
+   "to": "other",
+   "why": "ON_TIMER is no timer (ti-pspice/SLVME35/TPS61289_release/TPS61289_Symbol_Encrypt.LIB): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "e77afb97b4106cb9",
+   "to": "other",
+   "why": "TPS7H2201-SP_TrANS is no timer (ti-pspice/SLVMCY9/TPS7H2201-SP_TRANS.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  },
+  {
+   "id": "ee33bad9a1a1d79f",
+   "to": "logic",
+   "why": "DFFSR_SHPBASIC_GEN is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
+  },
+  {
+   "id": "f6403fa6e84d3417",
+   "to": "other",
+   "why": "BC555 is no timer (ltspice-yahoo-group/lib/Lib/BTS550P/profet_7.lib): a high-side switch / load switch / relay / DAC or a converter's internal block, filed as timer"
+  }
+ ],
+ "maker": [
+  {
+   "id": "0064f29b2d33a106",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "138add715e787a48",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "1ac9d6704ac8d957",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "20dce320489a4b08",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "247d61cac3f6f180",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "3e08f081673ed091",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "5a9b844e5c877f76",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "6e1e7dbf1e7b0283",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "75a502002c3882dc",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "80ea976acf886254",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "b2a7a57645ba38e8",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "be7382f45252738b",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "d38e9be7427cb4e5",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "d6fc7b98a4495163",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "fbf997dd725c3826",
+   "manufacturer": "STMicroelectronics",
+   "why": "the part family's maker (no copy names one)"
+  }
+ ],
+ "checked": [],
+ "flags": [
+  {
+   "id": "7e5a212fe465b850",
+   "mpn": "LMC555",
+   "check": {
+    "ok": false,
+    "what": "astable",
+    "expected": 6857.1,
+    "measured": 16718.0,
+    "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
+   },
+   "copies": 2,
+   "s": "works"
+  },
+  {
+   "id": "377b538a4a9e900e",
+   "mpn": "MyLMC555",
+   "check": {
+    "ok": false,
+    "what": "astable",
+    "expected": 6857.1,
+    "measured": 21427.6,
+    "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
+   },
+   "copies": 2,
+   "s": "works"
+  }
+ ],
+ "counts": {
+  "before": {
+   "entries": 107,
+   "mpns": 70
+  },
+  "after": {
+   "entries": 53,
+   "mpns": 53
+  },
+  "dropped": 34,
+  "renamed": 1,
+  "fixed": 0,
+  "retired": 0,
+  "rekinded_out": 20,
+  "dropped_into_other_kind": 0,
+  "rekinded_in": 0,
+  "maker": 15,
+  "meta": 0,
+  "checked": 0,
+  "flags": 2
+ }
+}
