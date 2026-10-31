@@ -61,8 +61,8 @@ pub fn name_role(name: &str, class: Class) -> Option<&'static str> {
             "a" | "anode" | "an" => "a",
             "ref" | "r" | "fb" | "fdbk" | "refin" | "adj" => "ref",
             "in" | "vin" | "input" | "vi" | "vcc" | "en" | "enable" | "shdn" | "sleep" => "in",
-            "out" | "vout" | "output" | "vo" | "vref" | "vrefout" | "refout" => "out",
-            "gnd" | "com" | "ground" | "vss" => "gnd",
+            "out" | "vout" | "output" | "vo" | "vref" | "vrefout" | "refout" | "outs" | "outf" | "outsense" | "outforce" | "voutf" | "vouts" | "vsense" | "vforce" => "out",
+            "gnd" | "com" | "ground" | "vss" | "gndf" | "gnds" | "gndsense" | "gndforce" | "agnd" | "pgnd" => "gnd",
             _ => return None,
         },
         _ => return None,
@@ -213,30 +213,58 @@ pub fn effective_pin_names(model: &str, pins: &[String], class: Class) -> Option
     if pins.is_empty() || !pins.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())) {
         return None;
     }
-    if !matches!(class, Class::Opamp | Class::Comparator | Class::Regulator) {
+    if !matches!(class, Class::Opamp | Class::Comparator | Class::Regulator | Class::Reference) {
         return None;
     }
     let names = symbol_pin_names(model)?;
     if names.len() != pins.len() {
         return None;
     }
-    Some(names.into_iter().map(|n| match (symbol_role(&n, class), class) {
-        (Some("inp"), _) => "in+".to_string(),
-        (Some("inn"), _) => "in-".to_string(),
-        (Some("vp"), _) => "v+".to_string(),
-        (Some("vn"), _) => "v-".to_string(),
-        (Some("out"), _) => "out".to_string(),
-        (Some("en"), _) => "en".to_string(),
-        (Some("gnd"), Class::Regulator) => "gnd".to_string(),
-        (Some("gnd"), _) => "gndpin".to_string(),
-        (Some("in"), _) => "in".to_string(),
-        (Some("adj"), _) => "adj".to_string(),
-        (Some("sense"), _) => "sense".to_string(),
-        (Some("enl"), _) => "enn".to_string(),
-        (Some("pg"), _) => "pg".to_string(),
-        (Some("float"), _) => "nc".to_string(),
-        _ => n,
-    }).collect())
+    Some(canonical_pin_names(names, class))
+}
+
+/// Pin names as the class's own role table spells them (see `effective_pin_names`).
+pub fn canonical_pin_names(names: Vec<String>, class: Class) -> Vec<String> {
+    names
+        .into_iter()
+        .map(|n| match (symbol_role(&n, class), class) {
+            (Some("inp"), _) => "in+".to_string(),
+            (Some("inn"), _) => "in-".to_string(),
+            (Some("vp"), _) => "v+".to_string(),
+            (Some("vn"), _) => "v-".to_string(),
+            (Some("out"), _) => "out".to_string(),
+            (Some("en"), _) => "en".to_string(),
+            (Some("gnd"), Class::Regulator | Class::Reference) => "gnd".to_string(),
+            (Some("gnd"), _) => "gndpin".to_string(),
+            (Some("in"), _) => "in".to_string(),
+            (Some("adj"), _) => "adj".to_string(),
+            (Some("sense"), _) => "sense".to_string(),
+            (Some("enl"), _) => "enn".to_string(),
+            (Some("pg"), _) => "pg".to_string(),
+            (Some("float"), _) => "nc".to_string(),
+            (Some("k"), _) => "k".to_string(),
+            (Some("a"), _) => "a".to_string(),
+            (Some("ref"), _) => "ref".to_string(),
+            _ => n,
+        })
+        .collect()
+}
+
+/// Pin names a numbered-pin subcircuit lists in its header (`* PINOUT ORDER GNDF GNDS EN IN OUTS OUTF`, the TI PSpice
+/// style; a second `PINOUT ORDER 1 2 3 4 5 6` line carries the numbers). The line with as many names as pins, not all
+/// numbers.
+pub fn pinout_order_names(comments: &[String], npins: usize) -> Option<Vec<String>> {
+    for c in comments {
+        let t = c.trim_start_matches('*').trim();
+        let l = t.to_ascii_lowercase();
+        let Some(rest) = l.strip_prefix("pinout order").or_else(|| l.strip_prefix("pin order")).or_else(|| l.strip_prefix("pinout is")).or_else(|| l.strip_prefix("pinout:")) else { continue };
+        let skip = t.len() - rest.len();
+        let toks: Vec<String> = t[skip..].split_whitespace().map(|x| x.trim_matches(|ch| matches!(ch, ',' | ';' | '|')).to_string()).filter(|x| !x.is_empty()).collect();
+        if toks.len() == npins && !toks.iter().all(|x| x.chars().all(|ch| ch.is_ascii_digit())) {
+            return Some(toks);
+        }
+    }
+    None
 }
 
 /// Roles from the classic vendor comment "ladder" above a `.subckt` (TI / National / ADI):
@@ -253,9 +281,12 @@ pub fn ladder_roles(comments: &[String], npins: usize) -> Option<Vec<&'static st
             "vp"
         } else if (l.contains("negative") && (l.contains("supply") || l.contains("power") || l.contains("rail"))) || l.contains("vee") && l.contains("supply") {
             "vn"
+        } else if l.contains("output ground") || l.contains("emitter") || (l.contains("ground") && !l.contains("supply") && !l.contains("input")) {
+            // TI comparators (LM311 / LP111 / LT1011): `OUTPUT GROUND` is the emitter of the open-collector output stage
+            "gnd"
         } else if l.contains("output") && !l.contains("output stage") {
             "out"
-        } else if l.contains("shutdown") || l.contains("enable") {
+        } else if l.contains("shutdown") || l.contains("enable") || l.contains("power down") || l.contains("power-down") || l.contains("powerdown") {
             "en"
         } else {
             continue;
@@ -269,6 +300,113 @@ pub fn ladder_roles(comments: &[String], npins: usize) -> Option<Vec<&'static st
     } else {
         None
     }
+}
+
+/// Labels of a pin ladder in a header: `* +IN` / `* | -IN` / `* | | V+` / ... / `* | | | | | GND QOUT QOUTCOMP` (Maxim, ADI): the first
+/// label has no bar, every later line carries bars before its label(s), a line may name several pins. Lower case; a number and its
+/// `V` are one label (`10.0 V`).
+pub fn ladder_labels(comments: &[String]) -> Vec<String> {
+    let lines: Vec<(bool, Vec<String>)> = comments
+        .iter()
+        .map(|c| {
+            let body = c.trim_start_matches('*');
+            let toks: Vec<String> = body.split(|ch: char| ch == '|' || ch.is_whitespace()).filter(|t| !t.is_empty() && !t.ends_with(':')).map(|t| t.to_ascii_lowercase()).collect();
+            let mut merged: Vec<String> = vec![];
+            for t in toks {
+                if t == "v" && merged.last().map(|p| p.parse::<f64>().is_ok()).unwrap_or(false) {
+                    let p = merged.pop().unwrap();
+                    merged.push(format!("{p} v"));
+                } else {
+                    merged.push(t);
+                }
+            }
+            (body.contains('|'), merged)
+        })
+        .collect();
+    let Some(first) = lines.iter().position(|(bar, l)| *bar && !l.is_empty()) else { return vec![] };
+    let mut labels: Vec<String> = vec![];
+    if first > 0 && !lines[first - 1].0 && lines[first - 1].1.len() == 1 && lines[first - 1].1[0].len() <= 16 {
+        labels.push(lines[first - 1].1[0].clone());
+    } else if first > 0 && !lines[first - 1].0 && lines[first - 1].1.len() == 2 && lines[first - 1].1[1] == "v" {
+        labels.push(lines[first - 1].1.join(" "));
+    }
+    for (bar, l) in &lines[first..] {
+        if *bar {
+            labels.extend(l.iter().cloned());
+        }
+    }
+    labels
+}
+
+/// Roles of an op-amp / comparator from a short-label pin ladder (`+IN`, `-IN`, `V+`, `V-`, `LE`, `GND`, `QOUT`, ...; Maxim MAX9xx).
+/// A ground label next to a negative supply is the logic ground; the latch enable and other unknown pins stay `x`.
+pub fn short_ladder_roles(comments: &[String], npins: usize, class: Class) -> Option<Vec<&'static str>> {
+    if !matches!(class, Class::Opamp | Class::Comparator) {
+        return None;
+    }
+    let labels = ladder_labels(comments);
+    if labels.len() != npins {
+        return None;
+    }
+    let has_vneg = labels.iter().any(|l| matches!(norm(l).as_str(), "v-" | "vee" | "vss" | "-v" | "vs-" | "vee-"));
+    let roles: Vec<&'static str> = labels
+        .iter()
+        .map(|l| match norm(l).as_str() {
+            "gnd" | "ground" | "agnd" if has_vneg => "gnd",
+            "qout" | "outq" | "qoutput" => "out",
+            _ => name_role(l, class).filter(|r| *r != "en").unwrap_or("x"),
+        })
+        .collect();
+    let core = ["inp", "inn", "vp", "vn", "out"];
+    if core.iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1) {
+        Some(roles)
+    } else {
+        None
+    }
+}
+
+/// Role lists of a reference whose header lists its pins as a ladder (`* | 5.0 V` / `* | | 2.5 V` / `* | | | GND` / ... `VIN`, the
+/// ADI AD584 style): one list per fixed-voltage output pin (several outputs tied together would short each other), ground,
+/// supply and enable / strobe pins taken from their labels, the rest floating.
+pub fn reference_ladders(comments: &[String], npins: usize) -> Vec<Vec<&'static str>> {
+    let labels = ladder_labels(comments);
+    if labels.len() != npins || npins < 4 {
+        return vec![];
+    }
+    let is_volts = |l: &str| l.strip_suffix('v').map(|x| x.trim().parse::<f64>().is_ok()).unwrap_or(false);
+    let mut base: Vec<&'static str> = vec![];
+    let mut outs: Vec<usize> = vec![];
+    for (i, l) in labels.iter().enumerate() {
+        base.push(if l == "gnd" || l == "ground" || l == "com" {
+            "gnd"
+        } else if l == "vin" || l == "vcc" || l == "v+" || l == "in" || l == "enable" || l == "en" || l == "shdn" {
+            "in"
+        } else {
+            if is_volts(l) || l == "out" || l == "vout" {
+                outs.push(i);
+            }
+            "x"
+        });
+    }
+    if !base.contains(&"gnd") || !base.iter().any(|r| *r == "in") || outs.is_empty() {
+        return vec![];
+    }
+    // lowest output voltage first would be a guess; keep the ladder order but try the middle outputs before the extremes (the 10 V
+    // output of a 15 V sweep is in drop-out)
+    let mut order = outs.clone();
+    // the highest voltage first: on a multi-output reference it is the output pin, the lower ones are divider taps
+    order.sort_by_key(|&i| {
+        let v = labels[i].trim_end_matches('v').trim().parse::<f64>().unwrap_or(0.0);
+        -((v * 100.0) as i64)
+    });
+    order
+        .into_iter()
+        .map(|o| {
+            let mut r = base.clone();
+            r[o] = "out";
+            r
+        })
+        .collect()
 }
 
 /// Comment lines just above a subcircuit header (up to 25, nearest last).
@@ -371,13 +509,46 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
 }
 
 /// Candidate role assignments (role per subckt pin) to try, best first.
+/// Variants of a role list whose unknown pins (a latch enable, a strobe, a complementary output) are tied: each one on its own to ground
+/// and to the supply, then all together (MAX912: LE low is transparent and the pin floats high; MAX9011: LE high).
+fn tie_variants(r: &[&'static str]) -> Vec<Vec<&'static str>> {
+    let mut v: Vec<Vec<&'static str>> = vec![];
+    let xs: Vec<usize> = (0..r.len()).filter(|&i| r[i] == "x").collect();
+    if xs.is_empty() {
+        return v;
+    }
+    if xs.len() <= 3 {
+        for &i in &xs {
+            for tie in ["gnd", "en"] {
+                let mut t = r.to_vec();
+                t[i] = tie;
+                v.push(t);
+            }
+        }
+    }
+    for tie in ["gnd", "en"] {
+        v.push(r.iter().map(|x| if *x == "x" { tie } else { *x }).collect());
+    }
+    v
+}
+
 pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str>>) -> Vec<Vec<&'static str>> {
     let n = pins.len();
     let mut v: Vec<Vec<&'static str>> = vec![];
     if let Some(l) = ladder {
         let mut r = l.clone();
         r.resize(n, "x");
-        v.push(r);
+        // a pin the header leaves out but whose name says shutdown / enable is tied high
+        for i in 0..n {
+            if r[i] == "x" && name_role(&pins[i], class) == Some("en") {
+                r[i] = "en";
+            }
+        }
+        v.push(r.clone());
+        // a named comparator with a latch pin (LT1016 LATCH, LT1394 LE) or a hysteresis / reference pin
+        if class == Class::Comparator {
+            v.extend(tie_variants(&r));
+        }
     }
     let named: Vec<Option<&'static str>> = pins.iter().map(|p| name_role(p, class)).collect();
     let core: &[&str] = match class {
@@ -386,24 +557,88 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
         _ => &[],
     };
     if !core.is_empty() && core.iter().all(|r| named.contains(&Some(*r))) {
-        v.push(named.iter().map(|r| r.unwrap_or("x")).collect());
+        let r: Vec<&'static str> = named.iter().map(|r| r.unwrap_or("x")).collect();
+        v.push(r.clone());
+        if matches!(class, Class::Opamp | Class::Comparator) {
+            v.extend(tie_variants(&r));
+        }
     }
     match class {
         Class::Opamp | Class::Comparator if n >= 5 => {
             let boyle = ["inp", "inn", "vp", "vn", "out"];
-            let mut r: Vec<&'static str> = boyle.to_vec();
-            r.resize(n, "x");
+            // the pins after the first five: a named enable / shutdown pin is tied high, the rest float
+            let rest = |mut r: Vec<&'static str>| -> Vec<&'static str> {
+                r.resize(n, "x");
+                for i in 5..n {
+                    if named[i] == Some("en") {
+                        r[i] = "en";
+                    }
+                }
+                r
+            };
+            // Maxim MAX9xx comparator blocks without a pin ladder: +IN -IN V+ V- [LE] GND Q [Q-bar]
+            if class == Class::Comparator && (n == 7 || n == 8) {
+                let mut m: Vec<&'static str> = vec!["inp", "inn", "vp", "vn"];
+                if n == 8 {
+                    m.push("gnd");
+                }
+                m.extend(["gnd", "out"]);
+                m.resize(n, "x");
+                v.push(m);
+            }
+            let r = rest(boyle.to_vec());
             v.push(r.clone());
             let mut s = r.clone();
             s.swap(0, 1);
             v.push(s);
             // LT / ADI 6-8 pin variants keep the first five in Boyle order; some TI put out third
-            let mut t = vec!["inp", "inn", "out", "vp", "vn"];
-            t.resize(n, "x");
-            v.push(t);
+            v.push(rest(vec!["inp", "inn", "out", "vp", "vn"]));
         }
         Class::Opamp if n == 3 => v.push(vec!["inp", "inn", "out"]),
         Class::Regulator if n >= 3 => {
+            // 4-6 numbered pins (LT176x / LT196x `1 OUT 2 SENSE 3 GND 4 BYP 5 SHDN 8 IN`, NCP551 ...): every (in, out, ground) triple, most
+            // plausible first (output on the first pin, input on the last); the other pins tied to the input (shut-down / enable
+            // high, sense to out on the pin after the output) or open. A shut-down pin left open keeps the part off.
+            if (4..=6).contains(&n) && !named.iter().any(|r| r.is_some()) {
+                let mut tri: Vec<(usize, usize, usize)> = vec![];
+                for o in 0..n {
+                    for i in 0..n {
+                        for g in 0..n {
+                            if o != i && i != g && o != g {
+                                tri.push((i, o, g));
+                            }
+                        }
+                    }
+                }
+                tri.sort_by_key(|&(i, o, g)| (usize::from(o != 0) + usize::from(i != n - 1), g));
+                for (i, o, g) in tri.into_iter().take(3) {
+                    let rest: Vec<usize> = (0..n).filter(|k| ![i, o, g].contains(k)).collect();
+                    // each remaining pin open, tied to the input (shut-down / enable) or to the output (sense); at most two tied
+                    let mut combos: Vec<Vec<u8>> = vec![];
+                    let total = 3usize.pow(rest.len() as u32);
+                    for c in 0..total {
+                        let digits: Vec<u8> = (0..rest.len()).map(|d| ((c / 3usize.pow(d as u32)) % 3) as u8).collect();
+                        if digits.iter().filter(|x| **x != 0).count() <= 2 {
+                            combos.push(digits);
+                        }
+                    }
+                    combos.sort_by_key(|d| d.iter().filter(|x| **x != 0).count());
+                    for d in combos {
+                        let mut r: Vec<&'static str> = vec!["x"; n];
+                        for (k, pin) in rest.iter().enumerate() {
+                            r[*pin] = match d[k] {
+                                1 => "en",
+                                2 => "out",
+                                _ => "x",
+                            };
+                        }
+                        r[i] = "in";
+                        r[o] = "out";
+                        r[g] = "gnd";
+                        v.push(r);
+                    }
+                }
+            }
             // pins named in / out / adj without a ground (AMS1117-ADJ: `ADJ OUT IN`, LM317: the adjust pin is the reference)
             if named.contains(&Some("in")) && named.contains(&Some("out")) && named.contains(&Some("adj")) && !named.contains(&Some("gnd")) {
                 v.push(named.iter().map(|r| r.unwrap_or("x")).collect());
@@ -455,6 +690,10 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
             }
             if named.contains(&Some("in")) && named.contains(&Some("out")) && named.contains(&Some("gnd")) {
                 v.push(named.iter().map(|r| r.unwrap_or("x")).collect());
+            }
+            if n == 3 && ["1", "4", "8"].iter().all(|q| pins.iter().any(|p| p == q)) {
+                // TO-99 series references (AD581: 1 = VOUT, 4 = GND, 8 = VIN)
+                v.push(pins.iter().map(|p| match p.as_str() { "1" => "out", "4" => "gnd", _ => "in" }).collect());
             }
             if n == 3 {
                 // three terminals in any order: adjustable shunt (ref, anode, cathode) or series (in, out, gnd)
@@ -542,11 +781,18 @@ pub fn opamp_benches_at(roles: &[&str], vp: f64, vn: f64, t_step: f64) -> Vec<Be
 /// As `opamp_benches_at`, the swing sweep running from `vn - over` to `vp + over` (0.5 V past the rails by
 /// default; negative: stays inside them, for models whose input structure does not converge past a rail).
 pub fn opamp_benches_ext(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64) -> Vec<Bench> {
+    opamp_benches_rf(roles, vp, vn, t_step, over, 0.0)
+}
+
+/// As `opamp_benches_ext` with `rf` Ω between the output and the inverting input in the follower benches (a current-feedback amplifier
+/// needs its feedback resistor: AD844, CLC5xx, EL2xxx, MAX400x); 0: the inverting input is the output node.
+pub fn opamp_benches_rf(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64, rf: f64) -> Vec<Bench> {
     let mid = (vp + vn) / 2.0;
     let vs = (vp - vn) / 2.0;
     let buf = |r: &str| -> Option<String> {
         Some(match r {
             "inp" => "bsinp".into(),
+            "inn" if rf > 0.0 => "bsfb".into(),
             "inn" | "out" => "bsout".into(),
             "vp" | "en" => "bsvp".into(),
             "vn" => "bsvn".into(),
@@ -571,6 +817,9 @@ pub fn opamp_benches_ext(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f6
     let mut swing = sup();
     swing.push(vsrc("VIN", "bsinp", "0", Src::Dc(mid)));
     swing.push(res("RL", "bsout", "0", 10e3));
+    if rf > 0.0 {
+        swing.push(res("RFB", "bsout", "bsfb", rf));
+    }
     swing.push(El::Dut { nodes: bn.clone() });
     swing.extend(bx.clone());
     let mut olb = sup();
@@ -591,6 +840,9 @@ pub fn opamp_benches_ext(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f6
     let amp = vs.min(2.0) / 2.0;
     st.push(vsrc("VIN", "bsinp", "0", Src::Pulse { v1: mid - amp, v2: mid + amp, td: t_step * 0.1, tr: 1e-9, pw: 3.0 * t_step, per: 6.0 * t_step }));
     st.push(res("RL", "bsout", "0", 10e3));
+    if rf > 0.0 {
+        st.push(res("RFB", "bsout", "bsfb", rf));
+    }
     st.push(El::Dut { nodes: bn });
     st.extend(bx);
     vec![
@@ -795,7 +1047,11 @@ pub fn comparator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
 /// 20 % of `vp`, threshold within 100 mV of the reference.
 fn comparator_ok_at(m: &BTreeMap<String, f64>, vp: f64, vref: f64) -> bool {
     match (m.get("vol"), m.get("voh"), m.get("vth")) {
-        (Some(l), Some(h), Some(t)) => *h > 0.8 * vp && *h - *l > 0.6 * vp && (*t - vref).abs() < 0.1,
+        (Some(l), Some(h), Some(t)) => {
+            // rail-to-rail output, or a TTL-level one (MAX9010-9014: VOH 2.7 V typ, VOL 0.3 V typ, 4.5-5.5 V supply)
+            let swings = (*h > 0.8 * vp && *h - *l > 0.6 * vp) || (*h >= 2.4 && *l <= 0.8 && *h - *l > 0.4 * vp);
+            swings && (*t - vref).abs() < 0.1
+        }
         _ => false,
     }
 }
@@ -936,7 +1192,7 @@ pub fn regulator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
         if let Some(vo) = p.get("v(bsout)") {
             let n = p.x.len();
             if n > 10 {
-                let mut top: Vec<f64> = vo[(n * 6 / 10)..].to_vec();
+                let mut top: Vec<f64> = vo[(n * 9 / 10)..].to_vec();
                 top.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
                 let vnom = top[top.len() / 2];
                 put(&mut m, "vout", Some(vnom));
@@ -977,10 +1233,17 @@ pub fn regulator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
 /// Shunt reference (cathode via 2.2 kΩ from a swept supply, ref tied to cathode) or series
 /// reference (input swept, 10 kΩ load).
 pub fn reference_benches(roles: &[&str]) -> Vec<Bench> {
+    reference_benches_to(roles, 15.0)
+}
+
+/// The line sweep of a reference from 0 to `vmax` (15 V; 30 V for references that need 12.5 V or more to regulate: AD584, REF102).
+pub fn reference_benches_to(roles: &[&str], vmax: f64) -> Vec<Bench> {
     let shunt = roles.contains(&"k");
     let map = |r: &str| -> Option<String> {
         Some(match r {
-            "k" | "ref" => "bsk".into(),
+            "k" => "bsk".into(),
+            // a feedback pin of a series reference (LT6650: FB tied to OUT gives the 0.4 V reference) goes to the output
+            "ref" => if roles.contains(&"k") { "bsk".into() } else { "bsout".into() },
             "a" | "gnd" => "0".into(),
             "in" => "bsin".into(),
             "out" => "bsout".into(),
@@ -994,29 +1257,40 @@ pub fn reference_benches(roles: &[&str]) -> Vec<Bench> {
         vec![vsrc("VIN", "bsin", "0", Src::Dc(0.0)), res("RL", "bsout", "0", 10e3), El::Dut { nodes }]
     };
     e.extend(extra);
-    vec![Bench { name: "line".into(), els: e, ana: Ana::Dc { src: "VIN".into(), start: 0.0, stop: 15.0, step: 0.05 }, reltol: 1e-4 }]
+    vec![Bench { name: "line".into(), els: e, ana: Ana::Dc { src: "VIN".into(), start: 0.0, stop: vmax, step: vmax / 300.0 }, reltol: 1e-4 }]
 }
 
 pub fn reference_measures(plots: &[Plot], shunt: bool) -> BTreeMap<String, f64> {
+    reference_measures_to(plots, shunt, 15.0)
+}
+
+pub fn reference_measures_to(plots: &[Plot], shunt: bool, vmax: f64) -> BTreeMap<String, f64> {
     let mut m = BTreeMap::new();
     if let Some(p) = plots.first() {
         let node = if shunt { "v(bsk)" } else { "v(bsout)" };
         if let Some(vo) = p.get(node) {
             let n = p.x.len();
-            let mut top: Vec<f64> = vo[(n * 6 / 10)..].to_vec();
+            let mut top: Vec<f64> = vo[(n * 9 / 10)..].to_vec();
             top.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
             let v = top[top.len() / 2];
             put(&mut m, "vref", Some(v));
-            // dynamic resistance from 10 V -> 15 V
-            if let (Some(a), Some(b)) = (y_at(&p.x, vo, 10.0), y_at(&p.x, vo, 15.0)) {
+            // input voltage from which the output is within 1 % of it (drop-out of a series reference)
+            if !shunt {
+                if let Some(k) = vo.iter().position(|y| (y - v).abs() <= 0.01 * v.abs()) {
+                    put(&mut m, "vin_min", Some(p.x[k]));
+                }
+            }
+            // dynamic resistance / line regulation over the top third of the sweep (10 V -> 15 V)
+            let v0 = vmax * 2.0 / 3.0;
+            if let (Some(a), Some(b)) = (y_at(&p.x, vo, v0), y_at(&p.x, vo, vmax)) {
                 if shunt {
-                    let ia = (10.0 - a) / 2.2e3;
-                    let ib = (15.0 - b) / 2.2e3;
+                    let ia = (v0 - a) / 2.2e3;
+                    let ib = (vmax - b) / 2.2e3;
                     if ib > ia {
                         put(&mut m, "rout", Some(((b - a) / (ib - ia)).max(0.0)));
                     }
                 } else {
-                    put(&mut m, "line_reg", Some(((b - a) / 5.0).abs()));
+                    put(&mut m, "line_reg", Some(((b - a) / (vmax - v0)).abs()));
                 }
             }
         }
@@ -1136,12 +1410,27 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     let ladder = def_line.and_then(|(f, l)| {
         let mut c = header_comments(lib, f, l);
         c.extend(body_comments(lib, f, l));
-        explicit_roles(&c, pins, class).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len()))
+        explicit_roles(&c, pins, class).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class))
     });
     // numbered pins of an LTspice model: the symbol says which is which
-    let sym_pins = effective_pin_names(name, pins, class);
+    let sym_pins = effective_pin_names(name, pins, class).or_else(|| {
+        // numbered pins whose header lists the names (`* PINOUT ORDER GNDF GNDS EN IN OUTS OUTF`)
+        if !matches!(class, Class::Opamp | Class::Comparator | Class::Regulator | Class::Reference) || !pins.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())) {
+            return None;
+        }
+        let (f, l) = def_line?;
+        let mut c = header_comments(lib, f, l);
+        c.extend(body_comments(lib, f, l));
+        pinout_order_names(&c, pins.len()).map(|n| canonical_pin_names(n, class))
+    });
     let eff_pins: &[String] = sym_pins.as_deref().unwrap_or(pins);
     let mut cands = candidates(class, eff_pins, ladder);
+    if class == Class::Reference {
+        let ladders = def_line.map(|(f, l)| reference_ladders(&header_comments(lib, f, l), pins.len())).unwrap_or_default();
+        for (k, r) in ladders.into_iter().enumerate() {
+            cands.insert(k, r);
+        }
+    }
     if cands.is_empty() {
         let b = generic_bench(pins.len());
         let mut o = w.run_status(job, lib, deck, conv, &b, 'X', name, missing);
@@ -1175,6 +1464,12 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     // supplies retries once (L1)
                     let first_guess = tries == 0;
                     tries += 1;
+                    // relax level the follower needed to settle in its working operating point (0: the bench as written)
+                    let mut lvl: u8 = 0;
+                    // feedback resistor of a current-feedback follower (0: voltage feedback)
+                    let mut rf: f64 = 0.0;
+                    #[allow(unused_assignments)]
+                    let cheap_out: Option<Outcome>;
                     // a wrong pin order can make the 100-point sweep take minutes (or hang ngspice): the three
                     // points the follower is judged on come first
                     {
@@ -1201,16 +1496,62 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         if first_ran.is_none() {
                             first_ran = Some(oc.clone());
                         }
-                        if !pc.as_ref().map(|p| buffer_ok_at(&p[0], mid, vs)).unwrap_or(false) {
+                        let mut good = pc.as_ref().map(|p| buffer_ok_at(&p[0], mid, vs)).unwrap_or(false);
+                        if !good && !w.dead {
+                            // it runs but does not follow: some models settle in a wrong operating point (the first sweep point lands on
+                            // a clamp's other branch, OPAx241; a self-biased CMOS stage stays in its zero-current state, NJU7098)
+                            let conv_mode = oc.status == "converted";
+                            let (dk, mode) = if conv_mode { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                            let d = if vs < 1.5 { 0.25 } else { 0.5 };
+                            let mut lead = benches[..1].to_vec();
+                            lead[0].ana = Ana::Dc { src: "VIN".into(), start: mid - 2.0 * d, stop: mid + d, step: d };
+                            if let Some(p) = run_one(w, dk, &lead[0], name, mode) {
+                                good = buffer_ok_at(&p, mid, vs);
+                            }
+                            if !good && !w.dead {
+                                if let Some(p) = run_at_level(w, dk, conv, &cheap[0], name, mode, 2) {
+                                    if buffer_ok_at(&p, mid, vs) {
+                                        good = true;
+                                        lvl = 2;
+                                    }
+                                }
+                            }
+                        }
+                        if !good && !w.dead {
+                            // a current-feedback amplifier follows only with a resistor in the feedback path
+                            let conv_mode = oc.status == "converted";
+                            let (dk, mode) = if conv_mode { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                            let mut cf = opamp_benches_rf(roles, vp, vn, 1e-3, 0.5, 1e3).remove(0);
+                            cf.ana = cheap[0].ana.clone();
+                            if let Some(p) = run_one(w, dk, &cf, name, mode) {
+                                if buffer_ok_at(&p, mid, vs) {
+                                    good = true;
+                                    rf = 1e3;
+                                }
+                            }
+                        }
+                        if !good {
                             continue;
                         }
+                        cheap_out = Some(oc);
                     }
-                    w.max_level = if first_guess { u8::MAX } else { 1 };
-                    let mut o = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
-                    w.max_level = u8::MAX;
-                    let mut plots = w.take_plots();
+                    let benches = if rf > 0.0 { opamp_benches_rf(roles, vp, vn, 1e-3, 0.5, rf) } else { benches };
+                    let (mut o, mut plots) = if lvl > 0 {
+                        // the whole swing sweep at the relax level the follower needed
+                        let o = cheap_out.clone().unwrap();
+                        let (dk, mode) = if o.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                        match run_at_level(w, dk, conv, &benches[0], name, mode, lvl) {
+                            Some(p) => (o, Some(vec![p])),
+                            None => continue,
+                        }
+                    } else {
+                        w.max_level = if first_guess { u8::MAX } else { 1 };
+                        let o = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
+                        w.max_level = u8::MAX;
+                        (o, w.take_plots())
+                    };
                     let mut narrow = false;
-                    if o.status == "broken" && w.last_fail_kind == "run" && !w.dead && (first_guess || searched) {
+                    if o.status == "broken" && w.last_fail_kind == "run" && !w.dead && (first_guess || searched) && lvl == 0 {
                         // driving the input 0.5 V past a rail does not converge for some models (input protection
                         // structures): judge the follower on a sweep that stays inside the rails
                         let half = (vp - vn) / 2.0;
@@ -1250,6 +1591,17 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     if !ok {
                         continue;
                     }
+                    if rf > 0.0 {
+                        // current-feedback follower: the swing sweep gives offset, output swing and supply current; the voltage-feedback
+                        // open-loop benches and live-view fit do not apply
+                        let mut o = o;
+                        o.m = opamp_measures_at(&plots.unwrap(), vp, vn);
+                        o.m.insert("vs".into(), vs);
+                        o.m.insert("cfa_rf".into(), rf);
+                        o.fit = None;
+                        o.reason = format!("Current-feedback amplifier: follows with {rf:.0} Ω in the feedback path; no voltage-feedback fit.");
+                        return o;
+                    }
                     // full benches: open loop first for GBW, then the step sized from it
                     let mode_conv = o.status == "converted";
                     let use_deck = if mode_conv { &conv.deck } else { deck };
@@ -1258,7 +1610,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let mut plots_all = plots.unwrap();
                     let mut ok_all = true;
                     for b in &pre[1..3] {
-                        match run_one(w, use_deck, b, name, mode) {
+                        match run_graded(w, use_deck, conv, b, name, mode, lvl) {
                             Some(p) => plots_all.push(p),
                             None => {
                                 ok_all = false;
@@ -1277,7 +1629,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let t_step = (20.0 / gbw).clamp(2e-6, 20e-3).max(4.0 / m.get("slew").copied().unwrap_or(1e9));
                     let st = opamp_benches_at(roles, vp, vn, t_step);
                     if ok_all {
-                        if let Some(p) = run_one(w, use_deck, &st[3], name, mode) {
+                        if let Some(p) = run_graded(w, use_deck, conv, &st[3], name, mode, lvl) {
                             plots_all.push(p);
                             m = opamp_measures_at(&plots_all, vp, vn);
                             if narrow {
@@ -1340,6 +1692,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let benches = comparator_benches_at(roles, vp, vn);
                     let first_guess = tries == 0;
                     tries += 1;
+                    // the coarse sweep's result when it switches cleanly
+                    #[allow(unused_assignments)]
+                    let mut cheap_pass: Option<(Outcome, BTreeMap<String, f64>)> = None;
                     // coarse threshold sweep first (26 points instead of 500): wrong pin orders cost little
                     {
                         let mut cheap = benches[..1].to_vec();
@@ -1374,6 +1729,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         if !comparator_ok_at(&mc, vp, comparator_vref(vp, vn)) {
                             continue;
                         }
+                        cheap_pass = Some((oc, mc));
                     }
                     w.max_level = if first_guess { u8::MAX } else { 1 };
                     let o = w.run_status(job, lib, deck, conv, &benches, 'X', name, missing.clone());
@@ -1381,6 +1737,19 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let plots = w.take_plots();
                     if o.status == "broken" || o.status == "encrypted" {
                         let load_error = w.last_fail_kind != "run";
+                        // the fine sweep or the step bench does not converge although the coarse sweep switches cleanly (MAX903: the
+                        // latch's feedback): the threshold, levels and supply current are known, the timing is not
+                        if let (Some((co, cm)), true) = (cheap_pass.take(), o.status == "broken" && w.last_fail_kind == "run" && !w.dead) {
+                            let mut r = co;
+                            r.m = cm;
+                            r.m.insert("vp".into(), vp);
+                            if vn != 0.0 {
+                                r.m.insert("vn".into(), vn);
+                            }
+                            r.reason = format!("Switches cleanly on a coarse threshold sweep at {vp}/{vn} V; the fine sweep or step bench did not converge, so no propagation delay and no live-view fit.");
+                            r.fit = None;
+                            return r;
+                        }
                         if first_broken.is_none() {
                             first_broken = Some(o);
                         }
@@ -1428,12 +1797,15 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 Some(mut o) => {
                     let searched = if probes > 0 { format!(", plus {probes} electrical probes of supply and signal pins{}", if search_complete { "" } else { " (stopped at the time limit)" }) } else { String::new() };
                     o.reason = format!(
-                        "Runs ({}), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies{searched}; pins {}).",
+                        "Runs ({}), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies{searched}; pins {}).{}",
                         o.status,
-                        pins.join(" ")
+                        pins.join(" "),
+                        first_broken.as_ref().map(|b| format!(" Other benches failed: {}", crate::parse::shorten(&b.reason, 200))).unwrap_or_default()
                     );
                     o.status = "broken".into();
                     o.fit = None;
+                    // a bench that crashed ngspice on the raw text: the pool reruns the job on the converted deck alone
+                    o.retry = first_broken.as_ref().map(|b| b.retry).unwrap_or(false);
                     o
                 }
                 None => first_broken.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", "")),
@@ -1540,7 +1912,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 let low_ldo = !roles.contains(&"adj") && vout > 0.45 && vout <= 0.9 && m.get("vdo").map(|d| (0.25..=2.0).contains(d)).unwrap_or(false);
                 let reg_ok = (vout > 0.9 || low_ldo) && vout < vmax.abs() - 1.0 && flat && near_nom;
                 if !reg_ok {
-                    if vmax.abs() < 30.0 && hv_retries < 4 && regulator_tracks_input(&plots) {
+                    if vmax.abs() < 30.0 && hv_retries < 4 && (regulator_tracks_input(&plots) || vout > 0.6 * vmax.abs()) {
                         hv_retries += 1;
                         retried_hv = true;
                         queue.insert(qi, (vmax.signum() * 40.0, ci, div));
@@ -1641,34 +2013,68 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             let mut first: Option<Outcome> = None;
             for roles in &cands {
                 let shunt = roles.contains(&"k");
-                let benches = reference_benches(roles);
-                let o = w.run_status(job, lib, deck, conv, &benches, 'X', name, missing.clone());
-                let plots = w.take_plots();
-                if o.status == "broken" || o.status == "encrypted" {
+                // 15 V sweep; a series reference that needs 12.5 V or more to regulate (AD584, AD587, REF102) is read again on a 30 V sweep
+                // before the next pin order is tried (a wrong order can look flat at a fraction of a volt)
+                let mut marginal: Option<Outcome> = None;
+                for vmax in [15.0, 30.0] {
+                    if vmax > 15.0 && shunt {
+                        break;
+                    }
+                    let benches = reference_benches_to(roles, vmax);
+                    let o = w.run_status(job, lib, deck, conv, &benches, 'X', name, missing.clone());
+                    let plots = w.take_plots();
+                    if o.status == "broken" || o.status == "encrypted" {
+                        if first.is_none() {
+                            return o;
+                        }
+                        break;
+                    }
+                    let m = plots.as_ref().map(|p| reference_measures_to(p, shunt, vmax)).unwrap_or_default();
                     if first.is_none() {
+                        let mut f = o.clone();
+                        f.m = m.clone();
+                        first = Some(f);
+                    }
+                    let v = m.get("vref").copied().unwrap_or(0.0);
+                    // a reference holds its voltage: shunt dynamic resistance below 100 Ω, series line
+                    // regulation below 5 % per volt (a resistor or a pass-through is no reference)
+                    let flat = if shunt { m.get("rout").map(|r| *r < 100.0).unwrap_or(false) } else { m.get("line_reg").map(|l| *l < 0.05).unwrap_or(false) };
+                    // 0.3-0.5 V only for a part with a feedback pin (LT6650: 0.4 V)
+                    let in_range = (v > 0.5 || (v > 0.3 && roles.contains(&"ref") && !shunt)) && v < 12.0;
+                    if in_range && flat {
+                        // an output still rising 2 % per volt over the top third of the 15 V sweep is in drop-out (AD587: 6.5 V of 10 V):
+                        // the 30 V sweep decides, and this reading stands only when that finds nothing better
+                        if vmax <= 15.0 && !shunt && m.get("line_reg").map(|l| *l >= 0.02).unwrap_or(false) {
+                            let mut mo = o.clone();
+                            mo.m = m.clone();
+                            mo.fit = fit_reference(&m, roles);
+                            marginal = Some(mo);
+                            continue;
+                        }
+                        let mut o = o;
+                        o.m = m.clone();
+                        if vmax > 15.0 {
+                            // the live part is benched on the 15 V sweep: its numbers are the 30 V ones
+                            o.reason = format!("Regulates from about {:.1} V up (benched on a 30 V sweep); no live-view fit.", m.get("vin_min").copied().unwrap_or(vmax * 2.0 / 3.0));
+                        } else {
+                            o.fit = fit_reference(&m, roles);
+                        }
                         return o;
                     }
-                    break;
+                    // not flat but a plausible voltage still rising at the end of the sweep: drop-out, try the longer sweep
+                    if !(vmax <= 15.0 && !shunt && v > 0.5 && v < 12.0) {
+                        break;
+                    }
                 }
-                let m = plots.as_ref().map(|p| reference_measures(p, shunt)).unwrap_or_default();
-                if first.is_none() {
-                    let mut f = o.clone();
-                    f.m = m.clone();
-                    first = Some(f);
-                }
-                let v = m.get("vref").copied().unwrap_or(0.0);
-                // a reference holds its voltage: shunt dynamic resistance below 100 Ω, series line
-                // regulation below 5 % per volt (a resistor or a pass-through is no reference)
-                let flat = if shunt { m.get("rout").map(|r| *r < 100.0).unwrap_or(false) } else { m.get("line_reg").map(|l| *l < 0.05).unwrap_or(false) };
-                if v > 0.5 && v < 12.0 && flat {
-                    let mut o = o;
-                    o.m = m.clone();
-                    o.fit = fit_reference(&m, roles);
+                if let Some(o) = marginal {
                     return o;
+                }
+                if w.dead {
+                    break;
                 }
             }
             let mut o = first.unwrap();
-            o.reason = format!("Runs ({}), but no pin order tried gives a reference voltage of 0.5-12 V (shunt from 2.2 kΩ, series into 10 kΩ; pins {}).", o.status, pins.join(" "));
+            o.reason = format!("Runs ({}), but no pin order tried gives a reference voltage of 0.3-12 V (shunt from 2.2 kΩ, series into 10 kΩ; pins {}).", o.status, pins.join(" "));
             o.status = "broken".into();
             o.fit = None;
             o
@@ -1690,7 +2096,44 @@ fn not_a_buffer(mut o: Outcome, cands: &[Vec<&'static str>], probes: usize, comp
     o.status = "broken".into();
     o.fit = None;
     o.m.clear();
+    // a bench that crashed ngspice on the raw text: the pool reruns the job on the converted deck alone
+    o.retry = other.map(|b| b.retry).unwrap_or(false);
     o
+}
+
+/// One bench at relax level `level` of `bench::relaxed` (gmin / rshunt / gear, a reversed sweep) outside the worker's own retry
+/// ladder, which only steps up when a run fails: for a model that runs but settles in a wrong operating point.
+fn run_at_level(w: &mut Worker, deck: &Deck, conv: &Converted, b: &Bench, name: &str, mode: crate::ng::Mode, level: u8) -> Option<Plot> {
+    if w.dead {
+        return None;
+    }
+    let model = if mode == crate::ng::Mode::Native { conv.native_name(name).to_string() } else { name.to_string() };
+    let (nb, opts, rev, _) = crate::bench::relaxed(b, level)?;
+    let lines = nb.spice_lines_opts('X', &model, &opts);
+    let a = crate::validate::assemble(deck, &format!("bspice model bench {model} {}", b.name), &lines);
+    match crate::ng::run(&a.lines, mode, w.timeout) {
+        Ok(mut p) => {
+            if rev {
+                p.reverse();
+            }
+            Some(p)
+        }
+        Err(f) => {
+            if f.fatal {
+                w.dead = true;
+            }
+            None
+        }
+    }
+}
+
+/// `run_one` at the relax level the follower needed (0: the bench as written, with the worker's own retries).
+fn run_graded(w: &mut Worker, deck: &Deck, conv: &Converted, b: &Bench, name: &str, mode: crate::ng::Mode, level: u8) -> Option<Plot> {
+    if level == 0 {
+        run_one(w, deck, b, name, mode)
+    } else {
+        run_at_level(w, deck, conv, b, name, mode, level)
+    }
 }
 
 fn run_one(w: &mut Worker, deck: &Deck, b: &Bench, name: &str, mode: crate::ng::Mode) -> Option<Plot> {
@@ -1771,7 +2214,9 @@ fn pin_allow(name: &str, class: Class) -> Allow {
 }
 
 /// Supply current (A) when pin `a` is at `v1`, pin `b` at `v2` and every other pin on 1 MΩ to ground.
-fn supply_current(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, n: usize, a: usize, b: usize, v1: f64, v2: f64) -> Option<f64> {
+/// Also the current the other pins leak to ground through their 1 MΩ (a wrong pair leaves the real supply pin floating, and the current
+/// finds its way out through it).
+fn supply_current(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, n: usize, a: usize, b: usize, v1: f64, v2: f64) -> Option<(f64, f64)> {
     let mut els = vec![vsrc("VA", "bsa", "0", Src::Dc(v1)), vsrc("VB", "bsb", "0", Src::Dc(v2))];
     let mut nodes = vec![];
     for i in 0..n {
@@ -1788,7 +2233,9 @@ fn supply_current(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str
     els.push(El::Dut { nodes });
     let bench = Bench { name: "iq".into(), els, ana: Ana::Op, reltol: 1e-4 };
     let p = w.run_bench_named(deck, &bench, 'X', name, mode).ok()?;
-    p.get("i(va)").and_then(|v| v.first()).map(|i| i.abs()).filter(|i| i.is_finite())
+    let i = p.get("i(va)").and_then(|v| v.first()).map(|i| i.abs()).filter(|i| i.is_finite())?;
+    let leak: f64 = (0..n).filter(|&k| k != a && k != b).filter_map(|k| p.get(&format!("v(bsx{k})")).and_then(|v| v.first()).map(|v| v.abs() / 1e6)).sum();
+    Some((i, leak))
 }
 
 /// Outcome of a pin-role search.
@@ -1923,9 +2370,10 @@ fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, p
                 break 'pairs;
             }
             probes += 1;
-            if let Some(i) = supply_current(w, deck, mode, name, n, a, b, v1, v2) {
+            if let Some((i, leak)) = supply_current(w, deck, mode, name, n, a, b, v1, v2) {
                 if (1e-7..0.5).contains(&i) {
-                    pairs.push((a, b, i));
+                    // a pair that leaks more than 20 % of its current out of the other pins is not the whole supply path: last
+                    pairs.push((a, b, if leak > 0.2 * i { i * 1e3 } else { i }));
                 }
             }
         }
@@ -1982,6 +2430,7 @@ fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, p
                         bn.ana = Ana::Dc { src: "VIN".into(), start: 2.0, stop: 3.0, step: 0.04 };
                         w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| comparator_ok_at(&comparator_measures(&[p]), 5.0, comparator_vref(5.0, 0.0))).unwrap_or(false)
                     };
+                    log(format!("probe {roles:?} fast={fast} ok={ok} dead={} fail={}", w.dead, w.last_fail_kind));
                     if ok {
                         found.push(roles);
                         if found.len() >= 3 {
@@ -2367,6 +2816,70 @@ PINATTR SpiceOrder 2
         } else {
             panic!("dc sweep");
         }
+    }
+
+    #[test]
+    fn reference_ladder_picks_one_output_pin_at_a_time() {
+        let c: Vec<String> = ["* Refer to \"README.DOC\" file for License Statement.  Use of this model", "*  NODE NUMBERS", "*              10.0 V", "*              |  5.0 V", "*              |  |  2.5 V", "*              |  |  |  GND", "*              |  |  |  |  STROBE", "*              |  |  |  |  |  VBG", "*              |  |  |  |  |  |  CAP", "*              |  |  |  |  |  |  |  VIN", "*              |  |  |  |  |  |  |  |"].iter().map(|x| x.to_string()).collect();
+        let l = reference_ladders(&c, 8);
+        // the 10 V output first (the others are divider taps), then 5 V and 2.5 V
+        assert_eq!(l.len(), 3, "{l:?}");
+        assert_eq!(l[0], vec!["out", "x", "x", "gnd", "x", "x", "x", "in"]);
+        assert_eq!(l[1], vec!["x", "out", "x", "gnd", "x", "x", "x", "in"]);
+        assert_eq!(l[2], vec!["x", "x", "out", "gnd", "x", "x", "x", "in"]);
+        assert!(reference_ladders(&c, 7).is_empty());
+    }
+
+    #[test]
+    fn pinout_order_line_names_numbered_pins() {
+        let c: Vec<String> = ["* PINOUT ORDER GNDF GNDS EN IN OUTS OUTF", "* PINOUT ORDER   1    2   3  4   5    6"].iter().map(|x| x.to_string()).collect();
+        let n = pinout_order_names(&c, 6).unwrap();
+        assert_eq!(n, vec!["GNDF", "GNDS", "EN", "IN", "OUTS", "OUTF"]);
+        assert_eq!(canonical_pin_names(n, Class::Reference), vec!["gnd", "gnd", "in", "in", "out", "out"]);
+        assert!(pinout_order_names(&c, 5).is_none());
+    }
+
+    #[test]
+    fn output_ground_of_an_open_collector_comparator_is_a_ground_pin() {
+        let c: Vec<String> = ["* CONNECTIONS:   NON-INVERTING INPUT", "*                | INVERTING INPUT", "*                | | POSITIVE POWER SUPPLY", "*                | | | NEGATIVE POWER SUPPLY", "*                | | | | OPEN COLLECTOR OUTPUT", "*                | | | | | OUTPUT GROUND", "*                | | | | | |"].iter().map(|x| x.to_string()).collect();
+        assert_eq!(ladder_roles(&c, 6), Some(vec!["inp", "inn", "vp", "vn", "out", "gnd"]));
+    }
+
+    #[test]
+    fn short_ladder_gives_the_maxim_comparator_pins() {
+        let c: Vec<String> = ["*   ====>      REFER TO MAX962 DATA SHEET       <==== ", "*", "* connections:   +IN", "*                | -IN", "*                | | V+ ", "*                | | | V-", "*                | | | |       ", "*                | | | |  ", "*                | | | |    GND  QOUT QOUTCOMP ", "*                | | | |    |    |    | "].iter().map(|x| x.to_string()).collect();
+        // "connections:   +IN": the first label follows a heading
+        assert_eq!(ladder_labels(&c), vec!["+in", "-in", "v+", "v-", "gnd", "qout", "qoutcomp"]);
+        let c2: Vec<String> = ["* connections:", "*   +IN", "*                | -IN", "*                | | V+ ", "*                | | | V-", "*                | | | | LE", "*                | | | | | GND QOUT QOUTCOMP"].iter().map(|x| x.to_string()).collect();
+        assert_eq!(short_ladder_roles(&c2, 8, Class::Comparator), Some(vec!["inp", "inn", "vp", "vn", "x", "gnd", "out", "x"]));
+        let cands = candidates(Class::Comparator, &(1..=8).map(|i| i.to_string()).collect::<Vec<_>>(), short_ladder_roles(&c2, 8, Class::Comparator));
+        assert_eq!(cands[0], vec!["inp", "inn", "vp", "vn", "x", "gnd", "out", "x"]);
+        // the first latch-enable guess: pin 5 to ground
+        assert_eq!(cands[1], vec!["inp", "inn", "vp", "vn", "gnd", "gnd", "out", "x"]);
+        assert!(cands.contains(&vec!["inp", "inn", "vp", "vn", "en", "gnd", "out", "en"]));
+    }
+
+    #[test]
+    fn ttl_level_comparator_output_passes() {
+        let m = |l: f64, h: f64| -> BTreeMap<String, f64> { [("vol".to_string(), l), ("voh".to_string(), h), ("vth".to_string(), 2.5)].into_iter().collect() };
+        // MAX9011: VOH 2.9 V, VOL 0.5 V at 5 V
+        assert!(comparator_ok_at(&m(0.5, 2.9), 5.0, 2.5));
+        assert!(comparator_ok_at(&m(0.05, 5.0), 5.0, 2.5));
+        // an output stuck half way, or one that does not swing, is no comparator
+        assert!(!comparator_ok_at(&m(2.0, 3.0), 5.0, 2.5));
+        assert!(!comparator_ok_at(&m(2.9, 2.9), 5.0, 2.5));
+    }
+
+    #[test]
+    fn numbered_regulator_pins_get_enable_and_sense_connected() {
+        // LT176x: 1 OUT, 2 SENSE, 3 GND, 4 BYP, 5 SHDN, 8 IN (numbers in a different order of six): the first guess has the output on pin 1,
+        // the input on the last, and a shut-down pin tied high is among the early orders
+        let pins: Vec<String> = ["1", "2", "3", "4", "5", "6"].iter().map(|x| x.to_string()).collect();
+        let c = candidates(Class::Regulator, &pins, None);
+        assert!(c[0].contains(&"in") && c[0].contains(&"out") && c[0].contains(&"gnd"), "{:?}", c[0]);
+        assert_eq!(c[0][0], "out");
+        assert_eq!(c[0][5], "in");
+        assert!(c.iter().take(60).any(|r| r.contains(&"en")), "no order ties a pin to the input");
     }
 
     #[test]
