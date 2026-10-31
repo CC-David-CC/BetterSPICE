@@ -26,6 +26,11 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
   bspice models reshard                   file model-status / model-params records under the catalog's
                                           current kinds, drop records of ids no longer in the catalog
   bspice models stats [--kind K]          counts per kind and status from the shards
+  bspice models equiv [--kind K|all] [--ids FILE] [--mpn NAME] [--limit N] [--jobs 8] [--force] [--timeout 120]
+                      [--catalog DIR] [--out DIR]
+        live-view equivalents of the two-terminal vendor subcircuits: measure each in ngspice (AC impedance sweep,
+        DC I-V sweep) and fit one engine part (cap with ESR / ESL, ind with DCR / Cp / Rp, res, diode); writes
+        <out>/<kind>[-n].json (default <catalog>/model-equiv), _rejected.json and _stats.json; resumable
   bspice models parse <file>              models, subcircuits and diags of a library file (JSON)
   bspice models convert <file> <name>     ngspice-native deck of one model + rules + diags
   bspice models ngrun <deck.cir> [ltpsa]  run a deck (title line first) in ngspice, native mode unless
@@ -52,6 +57,8 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
         "validate" => validate(opts, flags),
         "stats" => stats(opts),
         "check" => check_cmd(opts),
+        "equiv" => crate::equiv::cmd(opts, flags),
+        "equiv-worker" => crate::equiv::worker_cmd(),
         "reshard" => reshard(opts),
         "smoke" => smoke_cmd(opts),
         "smoke-one" => match pos.get(1) {

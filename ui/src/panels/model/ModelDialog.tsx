@@ -14,6 +14,7 @@ import { CATALOG } from '@/editor';
 import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, pspiceBadge, type Model } from '@/panels/library/catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
 import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
+import { ensureEquivs, equivOf, equivPlacement, equivsReady, loadEquiv, onEquivsLoaded } from '@/panels/library/equivs';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
 import { paramDefs, typeKeys, basicDefs, TYPE_NAME, type ParamDef } from '@/panels/inspector/params';
@@ -56,7 +57,12 @@ function specRows(m: Model): [string, string][] {
   const fit = fitOf(m);
   if (fit) rows.push(['Live view', fit.class === 'exact' ? 'Vendor model card, exact' : (fit as { sim?: string }).sim === 'pspice' || m.pspice ? 'Live view: fitted from PSpice (approximate); Simulate runs the vendor model in PSpice' : 'Fitted from the vendor model']);
   else if (m.pspice) rows.push(['Live view', 'No live-view fit; Simulate runs the vendor model in PSpice']);
-  else if (m.dialect !== 'BSPART' && fitsReady(m.kind)) rows.push(['Live view', m.card === 'subckt' ? 'No fit: left out of the live view, Simulate (ngspice) only' : 'No mapping: generic values in the live view, vendor card in Simulate']);
+  else if (m.dialect !== 'BSPART' && m.card === 'subckt' && m.id && equivOf(m)) rows.push(['Live view', `Approximation: ${equivOf(m)!.how ?? 'a fitted equivalent'}. Simulate runs the vendor model`]);
+  else if (m.dialect !== 'BSPART' && fitsReady(m.kind)) {
+    // the equivalents of a two-terminal subcircuit (bspice models equiv) load on demand: ask, and the dialog redraws when they are in
+    if (m.card === 'subckt' && m.id && !equivsReady(m.kind)) void ensureEquivs(m.kind);
+    else rows.push(['Live view', m.card === 'subckt' ? 'No fit: left out of the live view, Simulate (ngspice) only' : 'No mapping: generic values in the live view, vendor card in Simulate']);
+  }
   return rows;
 }
 
@@ -112,6 +118,7 @@ export async function placementOf(m: Model): Promise<{ type: string; variant?: s
   const pins = m.pins ?? [];
   const isSub = m.card === 'subckt' && m.dialect !== 'BSPART';
   const fitted = !!fit && fit.type === type;
+  const eq = isSub && !fitted ? await loadEquiv(m) : undefined;
   // a reference or regulator symbol has nothing but its supply / input to drop, whatever the vendor calls the pin ("104")
   const dropped = fitted && Array.isArray(fit.pinmap) ? pins.filter((p, i) => !fit.pinmap!.includes(i) && (DRIVE_PIN.test(p.trim()) || fit.type === "vref" || fit.type === "reg")) : [];
   if (isSub && dropped.length) {
@@ -121,6 +128,13 @@ export async function placementOf(m: Model): Promise<{ type: string; variant?: s
     params = { ...modelParams({ type, p: {} }, m), pinout: icPinout(pins), title: m.mpn };
     delete params.pinmap;
     notes.push(`The live-view ${fit!.type} has no pin for ${dropped.join(', ')}, so ${m.mpn} is placed with its own ${pins.length} pins; the live view leaves it out and Simulate runs the vendor model in ngspice`);
+  } else if (isSub && !fitted && eq) {
+    // a stored equivalent (capacitor / inductor / resistor / diode fitted to the vendor model, bspice models equiv): the
+    // box keeps the subcircuit's own pins and runs as that engine part in the live view; Simulate runs the vendor model
+    type = 'subckt'; variant = undefined;
+    params = { ...modelParams({ type, p: {} }, m), ...equivPlacement(m, icPinout(pins), eq) };
+    delete params.pinmap;
+    notes.push(`${m.mpn} runs in the live view as an approximation (${eq.how ?? 'a fitted equivalent'}); Simulate runs the vendor model in ngspice`);
   } else if (isSub && !fitted) {
     // no fitted record: the device's pin order is unknown, so map pins by name or draw the subcircuit's own pins
     const map = CATALOG[type] && type !== 'subckt' ? rolePinmap(type, variant, pins) : null;
@@ -174,7 +188,12 @@ async function assign(part: Part, picked: Model) {
     if (map) params.pinmap = map;
     else warn = ` · its ${m.pins?.length ?? '?'} pins (${(m.pins ?? []).join(' ')}) do not match this ${CATALOG[part.type]?.name ?? part.type}: Simulate may wire it wrongly. Place ${m.mpn} from the library to get its own pins`;
   }
-  if (part.type === 'subckt' && m.pins?.length && m.card === 'subckt') { params.pinout = icPinout(m.pins); params.title = m.mpn; }
+  if (part.type === 'subckt' && m.pins?.length && m.card === 'subckt') {
+    params.pinout = icPinout(m.pins); params.title = m.mpn;
+    // the new model's live-view equivalent replaces the old one's (null clears it)
+    const eq = await loadEquiv(m);
+    params.equiv = eq ? equivPlacement(m, icPinout(m.pins), eq).equiv : null;
+  }
   assignModel(part.id, m.mpn, { variant, params });
   showToast(`${rep ? rep + '. ' : ''}${m.mpn} assigned to ${part.id}${warn}${m.status === 'enc' ? ' · encrypted: Simulate cannot run it' : m.issue ? ` · ${m.issue}` : ''}`, rep || warn || m.issue || m.status === 'enc' ? 8000 : 2400);
 }
@@ -206,6 +225,9 @@ function LibraryTab({ part }: { part: Part }) {
   const cur = typeof part.p?.model === 'string' ? part.p.model : '';
   const [sel, setSel] = useState<Model | null>(null);
   const pick = sel ?? list.find(m => m.mpn === cur) ?? list[0] ?? null;
+  // the live-view equivalents of a kind arrive on demand (specRows asks): redraw the "Live view" row when they are in
+  const [, setEquivTick] = useState(0);
+  useEffect(() => onEquivsLoaded(() => setEquivTick(n => n + 1)), []);
   return (
     <div class="md-lib">
       <div class="md-list">

@@ -113,16 +113,24 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             out.push_str(&format!("{}B {} {} {}\n", elem(id, 'R'), n(2), n(1), num(rb)));
         }
         "cap" => {
-            let esr = p.num("esr", 0.0);
-            let top = if esr > 0.0 {
+            // pin a - ESL - ESR - C - pin b
+            let (esr, esl) = (p.num("esr", 0.0), p.num("esl", 0.0));
+            let mut top = n(0);
+            if esl > 0.0 {
+                let mid = format!("{}_esl", elem(id, 'C'));
+                out.push_str(&format!("{}_ESL {} {} {}
+", elem(id, 'L'), top, mid, num(esl)));
+                top = mid;
+            }
+            if esr > 0.0 {
                 let mid = format!("{}_esr", elem(id, 'C'));
-                out.push_str(&format!("{}_ESR {} {} {}\n", elem(id, 'R'), n(0), mid, num(esr)));
-                mid
-            } else {
-                n(0)
-            };
+                out.push_str(&format!("{}_ESR {} {} {}
+", elem(id, 'R'), top, mid, num(esr)));
+                top = mid;
+            }
             let ic = if p.has("ic") { format!(" IC={}", num(p.num("ic", 0.0))) } else { String::new() };
-            out.push_str(&format!("{} {} {} {}{}\n", elem(id, 'C'), top, n(1), num(p.num("c", 1e-6)), ic));
+            out.push_str(&format!("{} {} {} {}{}
+", elem(id, 'C'), top, n(1), num(p.num("c", 1e-6)), ic));
         }
         "wireseg" => match crate::devices::wireseg::as_ind(p) {
             // a plain wire is its series resistance and self-inductance (devices/wireseg.rs)

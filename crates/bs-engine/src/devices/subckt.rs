@@ -100,9 +100,30 @@ pub fn equiv_part(p: &Part) -> Option<Result<(Part, Vec<usize>), Diag>> {
     Some(Ok((inner, map)))
 }
 
-/// Load-time warnings for a subckt (no model / accurate-only).
+/// The `equiv` object of a subckt (stored as an object, or as its JSON text).
+fn equiv_value(p: &Part) -> Option<Value> {
+    match p.p.get("equiv") {
+        Some(Value::String(s)) => serde_json::from_str::<Value>(s).ok(),
+        Some(v) => Some(v.clone()),
+        None => None,
+    }
+}
+
+/// Load-time warnings for a subckt (no model / accurate-only / approximate equivalent).
 pub fn diags(p: &Part, out: &mut Vec<Diag>) {
     if p.has("equiv") {
+        // an equivalent fitted from the vendor model (`approx`, bspice models equiv: a capacitor, inductor, resistor or diode
+        // that matches its impedance or I-V curve) says so; one a person or the library wrote needs no notice
+        if let Some(e) = equiv_value(p).filter(|e| e.get("approx").and_then(|v| v.as_bool()) == Some(true)) {
+            let m = p.str("model").or(p.str("modelId")).unwrap_or_default();
+            let how = e.get("how").and_then(|v| v.as_str()).unwrap_or("a fitted equivalent");
+            let d = Diag::warning(
+                "W_LIVE_GENERIC",
+                format!("{} (vendor model {m}) runs in the live view as an approximation: {how}. Simulate runs the vendor model.", p.id),
+                format!("Press Simulate for the vendor model itself; the live view's {} is a fit to it, not the model.", e.get("type").and_then(|v| v.as_str()).unwrap_or("equivalent")),
+            );
+            out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
+        }
         return;
     }
     if let Some(e) = auto_equiv(p) {
@@ -305,5 +326,27 @@ mod tests {
         let mut d = vec![];
         diags(&ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211"), &mut d);
         assert_eq!(d[0].code, "W_LIVE_GENERIC");
+    }
+
+    #[test]
+    fn a_fitted_equivalent_says_it_is_an_approximation() {
+        let mut x = ic("PORT1:l PORT2:r", "GRM188R71C104KA01");
+        x.p.insert("equiv".into(), serde_json::json!({"type": "cap", "p": {"c": 1e-7, "esr": 0.03}, "approx": true, "how": "capacitor 100 nF, ESR 30 mOhm, impedance fit within 3 % (100 Hz to 5 MHz)"}));
+        let mut d = vec![];
+        diags(&x, &mut d);
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].code, "W_LIVE_GENERIC");
+        assert!(d[0].message.contains("approximation: capacitor 100 nF") && d[0].message.contains("Simulate runs the vendor model"), "{}", d[0].message);
+        // it runs as that capacitor
+        let (inner, map) = equiv_part(&x).unwrap().unwrap();
+        assert_eq!((inner.kind.as_str(), map), ("cap", vec![0, 1]));
+        // an equivalent without `approx` stays silent, and so does the same one stored as JSON text
+        x.p.insert("equiv".into(), serde_json::json!({"type": "cap", "p": {"c": 1e-7}}));
+        let mut d = vec![];
+        diags(&x, &mut d);
+        assert!(d.is_empty());
+        x.p.insert("equiv".into(), Value::from(r#"{"type":"cap","p":{"c":1e-7},"approx":true,"how":"x"}"#));
+        diags(&x, &mut d);
+        assert_eq!(d.len(), 1);
     }
 }

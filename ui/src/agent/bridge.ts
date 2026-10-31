@@ -284,6 +284,14 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       const { fitById, modelById } = await import('../panels/library/catalog');
       const f = await fitById(part.type, part.p.modelId);
       if (f) part.p = { ...f.params, ...(Array.isArray(f.pinmap) ? { pinmap: f.pinmap } : {}), ...part.p };
+      // a vendor subcircuit with no fit runs in the live view as its stored equivalent (bspice models equiv), as placing it
+      // from the library does; Simulate still runs the vendor model
+      if (part.type === 'subckt' && part.p.equiv === undefined) {
+        const [{ ensureAllEquivs, lookupIn, partEquiv }, { loadAliases, resolveAlias }] = await Promise.all([import('../panels/library/equivs'), import('../panels/library/aliases')]);
+        const aliases = await loadAliases();
+        const rec = lookupIn(await ensureAllEquivs(), part.p.modelId, k => resolveAlias(k, aliases));
+        if (rec) part.p = { ...part.p, equiv: partEquiv(rec) };
+      }
       // no fitted pin map: map the subcircuit's pins by their names (role letters from the model audit, `c b e`,
       // `col base emtr`), as placing it from the library does (ModelDialog), instead of wiring it in node order
       if (part.p.pinmap === undefined && part.type !== 'subckt') {

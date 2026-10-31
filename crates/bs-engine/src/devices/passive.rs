@@ -2,6 +2,7 @@
 
 use crate::circuit::Part;
 use crate::device::{Cap2, Device, G2, Vccs};
+use crate::devices::ext::common::Coil;
 use crate::diag::{codes, Diag};
 use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 use crate::num::smoothstep;
@@ -167,14 +168,18 @@ impl Device for Pot {
     }
 }
 
-/// Capacitor with optional ESR (internal node) and initial condition.
+/// Capacitor with optional ESR and ESL (internal nodes: pin a - ESL - ESR - C - pin b) and initial condition.
 pub struct Cap {
     a: usize,
     b: usize,
     c: f64,
     esr: f64,
+    esl: f64,
     ic: Option<f64>,
     mid: usize,
+    /// node the capacitor's upper plate sits on (after ESL and ESR)
+    top: usize,
+    coil: Coil,
     cap: Cap2,
     resr: G2,
     // ic: branch forcing the voltage in DC
@@ -195,8 +200,11 @@ impl Cap {
             b: p.nets[1],
             c: p.num("c", 1e-6),
             esr: p.num("esr", 0.0),
+            esl: p.num("esl", 0.0),
             ic,
             mid: 0,
+            top: 0,
+            coil: Coil::default(),
             cap: Cap2::default(),
             resr: G2::default(),
             br: 0,
@@ -212,13 +220,23 @@ impl Cap {
 }
 impl Device for Cap {
     fn setup(&mut self, s: &mut Setup) {
-        let top = if self.esr > 0.0 {
-            self.mid = s.internal("esr");
-            self.resr = G2::new(s, self.a, self.mid);
-            self.mid
+        // pin a - ESL - ESR - capacitor - pin b
+        let after_l = if self.esl > 0.0 {
+            let n = s.internal("esl");
+            self.coil = Coil::new(self.a, n, 0.0, self.esl);
+            self.coil.setup(s, "esl");
+            n
         } else {
             self.a
         };
+        let top = if self.esr > 0.0 {
+            self.mid = s.internal("esr");
+            self.resr = G2::new(s, after_l, self.mid);
+            self.mid
+        } else {
+            after_l
+        };
+        self.top = top;
         if self.ic.is_some() {
             // branch formulation: KCL gets +i at top, -i at b
             self.br = s.branch("");
@@ -229,19 +247,21 @@ impl Device for Cap {
             self.h_brbr = s.entry(self.br, self.br);
             self.h_ba = 0;
             self.st = s.state_charge();
-            self.mid = top;
         } else {
             self.cap = Cap2::new(s, top, self.b);
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
+        if self.esl > 0.0 {
+            self.coil.load_l(cx, self.esl);
+        }
         if self.esr > 0.0 {
             self.resr.conductance(cx, 1.0 / self.esr);
         }
         match self.ic {
             None => self.cap.load(cx, self.c),
             Some(ic) => {
-                let top = if self.esr > 0.0 { self.mid } else { self.a };
+                let top = self.top;
                 cx.m[self.h_ab] += 1.0;
                 cx.m[self.h_bb] -= 1.0;
                 let v = cx.x[top] - cx.x[self.b];
@@ -266,19 +286,25 @@ impl Device for Cap {
         }
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
-        let i = match self.ic {
-            None => self.cap.current(st),
-            Some(_) => x[self.br],
+        let i = if self.esl > 0.0 {
+            self.coil.i(x)
+        } else {
+            match self.ic {
+                None => self.cap.current(st),
+                Some(_) => x[self.br],
+            }
         };
         out[0] = i;
         out[1] = -i;
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
         let esr = p.num("esr", 0.0);
-        if (esr > 0.0) != (self.esr > 0.0) || p.has("ic") != self.ic.is_some() {
+        let esl = p.num("esl", 0.0);
+        if (esr > 0.0) != (self.esr > 0.0) || (esl > 0.0) != (self.esl > 0.0) || p.has("ic") != self.ic.is_some() {
             return Ok(false);
         }
         self.esr = esr;
+        self.esl = esl;
         self.c = p.num("c", 1e-6);
         if self.ic.is_some() {
             self.ic = Some(p.num("ic", 0.0));
@@ -287,12 +313,18 @@ impl Device for Cap {
     }
 }
 
-/// Inductor: branch current unknown, flux state, series dcr, optional ic.
+/// Inductor: branch current unknown, flux state, series dcr, optional ic. `cp` (parallel capacitance, which sets the
+/// self-resonance) and `rp` (parallel resistance: core and winding loss at the self-resonance) sit across the whole
+/// branch (dcr + L), the usual real-inductor / ferrite-bead model: Z = (dcr + sL) || 1/(s cp) || rp.
 pub struct Ind {
     a: usize,
     b: usize,
     l: f64,
     dcr: f64,
+    cp: f64,
+    rp: f64,
+    cpar: Cap2,
+    gpar: G2,
     ic: Option<f64>,
     br: usize,
     h: [usize; 5],
@@ -305,6 +337,10 @@ impl Ind {
             b: p.nets[1],
             l: p.num("l", 1e-3),
             dcr: p.num("dcr", 0.0),
+            cp: p.num("cp", 0.0),
+            rp: p.num("rp", f64::INFINITY),
+            cpar: Cap2::default(),
+            gpar: G2::default(),
             ic: if p.has("ic") { Some(p.num("ic", 0.0)) } else { None },
             br: 0,
             h: [0; 5],
@@ -323,8 +359,20 @@ impl Device for Ind {
             s.entry(self.br, self.br),
         ];
         self.st = s.state_flux();
+        if self.cp > 0.0 {
+            self.cpar = Cap2::new(s, self.a, self.b);
+        }
+        if self.rp.is_finite() {
+            self.gpar = G2::new(s, self.a, self.b);
+        }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
+        if self.cp > 0.0 {
+            self.cpar.load(cx, self.cp);
+        }
+        if self.rp.is_finite() {
+            self.gpar.conductance(cx, 1.0 / self.rp);
+        }
         let m = &mut *cx.m;
         m[self.h[0]] += 1.0;
         m[self.h[1]] -= 1.0;
@@ -347,11 +395,25 @@ impl Device for Ind {
         cx.m[self.h[4]] -= self.dcr + ag0 * self.l;
         cx.rhs[self.br] += cq - ag0 * self.l * i;
     }
-    fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
-        out[0] = x[self.br];
-        out[1] = -x[self.br];
+    fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
+        let mut i = x[self.br];
+        if self.cp > 0.0 {
+            i += self.cpar.current(st);
+        }
+        if self.rp.is_finite() {
+            i += self.gpar.v(x) / self.rp;
+        }
+        out[0] = i;
+        out[1] = -i;
     }
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {
+        let (cp, rp) = (p.num("cp", 0.0), p.num("rp", f64::INFINITY));
+        // a parallel branch appearing or disappearing needs new matrix entries
+        if (cp > 0.0) != (self.cp > 0.0) || rp.is_finite() != self.rp.is_finite() {
+            return Ok(false);
+        }
+        self.cp = cp;
+        self.rp = rp;
         self.l = p.num("l", 1e-3);
         self.dcr = p.num("dcr", 0.0);
         if self.ic.is_some() {
