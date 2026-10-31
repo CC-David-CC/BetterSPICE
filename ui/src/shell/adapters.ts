@@ -12,6 +12,7 @@ import { plotted, probeSeries, ALL_BUDGET, type NetMap } from '@/panels/analysis
 import { runCall } from '@/panels/analysis/pool';
 import { pickProbes, pickBodeProbes, seriesFinder, internalVector, acLive, probeVectors, unwrapDeg } from '@/panels/analysis/probed';
 import { parseEng } from './format';
+import { nativeThreads, poolThreads, lastRunThreads } from '@/state/threads';
 import * as D from '@/agent/desktop';
 import { wasmAvailable, loadWasmModule, toDiags } from '@/engine/wasm';
 import { flatten, hasSheets, pathPrefix, withAuxLabels } from '@/editor/flatten';
@@ -244,6 +245,16 @@ export interface RunOpts { all?: boolean; sweep?: Params }
  *  cross-probed from the Analysis view), never every net at once; `waves.all` / `bode.all` keep the full set when
  *  the engine returned it, `missing` names probes the result has no signal for. */
 export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params, extra: BscProbe[] = [], opts: RunOpts = {}): Promise<AnalysisResult> {
+  runThreads = 1;
+  const r = await runAnalysisOn(kind, params, tran, extra, opts);
+  lastRunThreads.value = runThreads;
+  return r;
+}
+
+/** Threads the run in progress uses (a parameter step's values side by side; one transient is one thread). */
+let runThreads = 1;
+
+async function runAnalysisOn(kind: AnalysisKind, params: Params, tran: Params, extra: BscProbe[], opts: RunOpts): Promise<AnalysisResult> {
   await new Promise(r => setTimeout(r, 0));
   const d = analysisDoc().doc;
   const n = (s: string | undefined, def: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : def; };
@@ -298,7 +309,7 @@ async function builtInAnalysis(kind: AnalysisKind, params: Params, tran: Params,
     }
     case 'step':
       if (params.base === 'ac' || params.base === 'dc') return stepSweep(params.base, d, params, probes, opts.sweep ?? {});
-      return accurateDesktop(d) ? orFitted(() => stepNative(d, params, tran, probes), () => engineStep(d, params, tran, extra)) : engineStep(d, params, tran, extra);
+      return accurateDesktop(d) ? orFitted(() => stepNative(d, params, tran, probes), () => poolStep(d, params, tran, extra)) : poolStep(d, params, tran, extra);
     case 'fft': return accurateDesktop(d) ? orFitted(() => fftNative(d, params, tran, probes), () => engineFft(d, params, tran, extra)) : engineFft(d, params, tran, extra);
     case 'ac': case 'dc': {
       const r = await wasmSweep(kind, params, d, probes);
@@ -306,6 +317,12 @@ async function builtInAnalysis(kind: AnalysisKind, params: Params, tran: Params,
     }
     default: return { ...synthesize(kind, params), synthetic: true } as AnalysisResult;
   }
+}
+
+/** Parameter step of a transient in the analysis worker pool (WASM, one worker per value up to the Threads setting). */
+function poolStep(d: Doc, params: Params, tran: Params, extra: BscProbe[]): Promise<AnalysisResult> {
+  try { runThreads = Math.max(1, Math.min(stepPlan(d, params).values.length, poolThreads())); } catch { /* engineStep reports the setup error */ }
+  return engineStep(d, params, tran, extra);
 }
 
 /** Simulate needed PSpice (Cadence-encrypted vendor models) and it is not installed: the message says which parts, why,
@@ -335,23 +352,43 @@ export function needsAccurate(d: Doc): boolean {
  *  (the WASM pool would silently use the built-in approximations of those parts). */
 const accurateDesktop = (d: Doc) => D.isDesktop() && needsAccurate(d);
 
-/** Parameter step of a transient in the desktop app's native engine (ngspice for vendor models), one value after the
- *  other: every probe (or the chosen one) once per value. */
+/** `jobs.map(run)` with at most `limit` running at once; results in job order, the first error rejects. */
+async function inParallel<T, R>(jobs: T[], limit: number, run: (j: T, k: number) => Promise<R>, done: (n: number) => void = () => {}): Promise<R[]> {
+  const out: R[] = new Array(jobs.length);
+  let next = 0, finished = 0, failed = false;
+  const lane = async () => {
+    while (next < jobs.length && !failed) {
+      const k = next++;
+      try { out[k] = await run(jobs[k], k); } catch (e) { failed = true; throw e; }
+      done(++finished);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, jobs.length)) }, lane));
+  return out;
+}
+
+/** Parameter step of a transient in the desktop app's native engine (ngspice for vendor models): the values run side
+ *  by side, up to the Threads setting at once (each extra ngspice run goes to a worker process, bs_ngspice pool;
+ *  PSpice runs take turns); every probe (or the chosen one) once per value, in value order. */
 async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): Promise<AnalysisResult> {
   const t0 = performance.now();
   const { id, key, values } = stepPlan(d, p);
   let tRef: Waves['t'] | null = null;
   const series: Series[] = [];
+  const lanes = Math.min(values.length, nativeThreads());
   try {
-    for (let k = 0; k < values.length; k++) {
-      analysisProgress.value = k / values.length;
-      const dv = withParam(d, id, key, values[k]);
-      const r = await withProbes(await nativeAnalysis('tran', tran, dv, probes), dv, probes, {});
-      if (r.kind !== 'tran') continue;
+    analysisProgress.value = 0;
+    const runs = await inParallel(values, lanes, async v => {
+      const dv = withParam(d, id, key, v);
+      return withProbes(await nativeAnalysis('tran', tran, dv, probes), dv, probes, {});
+    }, n => { analysisProgress.value = n / values.length; });
+    runThreads = lanes;
+    runs.forEach((r, k) => {
+      if (r.kind !== 'tran') return;
       const w = r.waves;
       if (!tRef) tRef = w.t;
       for (const s of chosen(w.series, p.signal)) series.push({ ...s, name: `${s.name} · ${id}.${key} = ${values[k]}`, values: w.t.length === tRef.length ? s.values : resampleTo(w.t, s.values, tRef) });
-    }
+    });
   } finally { analysisProgress.value = null; }
   return { kind: 'step', ngspice: true, waves: { t: tRef ?? new Float64Array(0), xUnit: 's', series }, elapsedMs: performance.now() - t0 };
 }

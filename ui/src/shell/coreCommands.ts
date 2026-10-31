@@ -29,6 +29,7 @@ import { addToScope, scopeCursors, scopeLink, scopeReset } from '@/panels/scope/
 import { addScope } from '@/panels/scope/scopes';
 import { placeOrTurn } from '@/panels/library/place';
 import { revealResults } from './reveal';
+import { threadSetting, threadChoices, cores, autoThreads } from '@/state/threads';
 
 /** File → Export SPICE netlist: the WASM engine's exportSpice on the flattened circuit; saves <name>.cir. */
 async function exportNetlist() {
@@ -242,6 +243,13 @@ export function registerCoreCommands() {
     { id: 'sim.speed1', label: 'Timebase 1 s/s (real time)', hotkey: '4', menuPath: 'Simulate/Speed', group: 1, run: timebase(1, '1 s/s (real time)'), checked: () => speed.value === 1 },
     { id: 'sim.simulate', label: 'Simulate (transient, accurate)', hotkey: 'F5', menuPath: 'Simulate/Simulate', group: 2, run: () => { analysisKind.value = 'tran'; runCurrentAnalysis(); revealResults(); } },
     { id: 'sim.setup', label: 'Simulation setup…', hotkey: 'F6', menuPath: 'Simulate/Setup', group: 2, run: () => openDialog('simsetup') },
+    // Threads: cores a parameter step / the desktop app's native engines may use (state/threads.ts); Auto leaves one for the UI
+    { id: 'sim.threads.auto', label: `Threads: Auto (${autoThreads()})`, menuPath: `Simulate/Threads/Auto (${autoThreads()})`, group: 3, checked: () => threadSetting.value === 'auto',
+      run: () => { threadSetting.value = 'auto'; showToast(`Threads: Auto, ${autoThreads()} of ${cores()} cores (one is left for the UI).`); } },
+    ...threadChoices().map((n): Command => ({
+      id: `sim.threads.${n}`, label: `Threads: ${n}`, menuPath: `Simulate/Threads/${n}${n === cores() ? ' (every core)' : ''}`, group: 3, checked: () => threadSetting.value === n,
+      run: () => { threadSetting.value = n; showToast(`Threads: ${n} of ${cores()} cores.`); },
+    })),
     // Analysis
     ...(['tran', 'ac', 'dc', 'op', 'step', 'fft'] as const).map((k, i): Command => ({
       id: `analysis.${k}`, label: ({ tran: 'Transient (.tran)', ac: 'AC sweep (.ac)', dc: 'DC sweep (.dc)', op: 'Operating point (.op)', step: 'Parameter step (.step)', fft: 'FFT' })[k],
