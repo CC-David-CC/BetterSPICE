@@ -5,6 +5,7 @@
 import { runTran, TranError, type TranJob, type TranOut } from './tranCore';
 import { loadWasmModule } from '@/engine/wasm';
 import type { CallJob } from './analysis.worker';
+import { poolThreads } from '@/state/threads';
 
 const IDLE_MS = 30_000;
 let workers: Worker[] = [];
@@ -12,10 +13,10 @@ let idleTimer: ReturnType<typeof setTimeout> | null = null;
 let broken = typeof Worker === 'undefined';
 let seq = 0;
 
-/** Cores the pool may use: all but two (UI thread + live engine), at least one. */
+/** Workers the pool may use: the Threads setting (Simulate > Threads); Auto = all cores but two (UI thread + live
+ *  engine), at least one, at most 16. */
 export function poolSize(): number {
-  const hc = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4;
-  return Math.max(1, Math.min(16, hc - 2));
+  return poolThreads();
 }
 
 function spawn(): Worker | null {
