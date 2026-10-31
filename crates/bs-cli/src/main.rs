@@ -379,62 +379,10 @@ fn cmd_sim(cmd: &str, args: &Args) -> ExitCode {
     }
 }
 
-/// One CSV field (RFC 4180): quoted when it holds a comma, quote or line break (net names like
-/// `V(N@13,36)` do), with inner quotes doubled.
-fn csv_field(s: &str) -> std::borrow::Cow<'_, str> {
-    if s.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", s.replace('"', "\"\"")).into()
-    } else {
-        s.into()
-    }
-}
-
-/// Waves (`t` + `series`) or AcResult (`f` + `series` mag/phase) -> CSV.
+/// Waves (`t` + `series`) or AcResult (`f` + `series` mag/phase) -> CSV (bs_cli::textout, rows formatted side by side).
+#[cfg(test)]
 fn to_csv(v: &Value) -> Option<String> {
-    let series = v.get("series")?.as_array()?;
-    let mut out = String::new();
-    if let Some(f) = v.get("f").and_then(|x| x.as_array()) {
-        out.push_str("frequency");
-        for s in series {
-            let n = s["name"].as_str().unwrap_or("?");
-            out.push_str(&format!(",{},{}", csv_field(&format!("{n} dB")), csv_field(&format!("{n} deg"))));
-        }
-        out.push('\n');
-        for (i, fi) in f.iter().enumerate() {
-            out.push_str(&fi.to_string());
-            for s in series {
-                out.push_str(&format!(",{},{}", s["mag_db"][i], s["phase_deg"][i]));
-            }
-            out.push('\n');
-        }
-        return Some(out);
-    }
-    let t = v.get("t")?.as_array()?;
-    let xname = v.get("x_name").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).unwrap_or("time");
-    out.push_str(&csv_field(xname));
-    for s in series {
-        out.push(',');
-        out.push_str(&csv_field(s["name"].as_str().unwrap_or("?")));
-    }
-    out.push('\n');
-    // columns looked up once and numbers written in place (a lookup and a String per cell made a 1.7 M-cell
-    // transient take 0.45 s longer than its JSON)
-    use std::fmt::Write as _;
-    let cols: Vec<&[Value]> = series.iter().map(|s| s["values"].as_array().map(|a| a.as_slice()).unwrap_or(&[])).collect();
-    out.reserve(t.len() * (cols.len() + 1) * 12);
-    for (i, ti) in t.iter().enumerate() {
-        let _ = write!(out, "{ti}");
-        for c in &cols {
-            match c.get(i) {
-                Some(x) => {
-                    let _ = write!(out, ",{x}");
-                }
-                None => out.push_str(",null"),
-            }
-        }
-        out.push('\n');
-    }
-    Some(out)
+    bs_cli::textout::csv_parts(v).map(|p| p.concat())
 }
 
 fn write_result(v: &Value, out: Option<&str>, src: &str) -> ExitCode {
@@ -443,8 +391,9 @@ fn write_result(v: &Value, out: Option<&str>, src: &str) -> ExitCode {
         Some("csv") => ("csv", None),
         Some(p) => (if p.to_ascii_lowercase().ends_with(".csv") { "csv" } else { "json" }, Some(p)),
     };
-    let text = if fmt == "csv" {
-        match to_csv(v) {
+    // the text is formatted in pieces on the Threads setting's cores (bs_cli::textout), then written in order
+    let parts = if fmt == "csv" {
+        match bs_cli::textout::csv_parts(v) {
             Some(t) => t,
             None => {
                 print_diags(Some(src), &[DiagJson::error("E_FORMAT", "This result has no waveform table, so it cannot be written as CSV.", "Use --out json for operating points.")]);
@@ -452,14 +401,22 @@ fn write_result(v: &Value, out: Option<&str>, src: &str) -> ExitCode {
             }
         }
     } else {
-        serde_json::to_string_pretty(v).unwrap_or_default()
+        bs_cli::textout::pretty_json_parts(v)
+    };
+    let write_all = |w: &mut dyn std::io::Write| -> std::io::Result<()> {
+        for p in &parts {
+            w.write_all(p.as_bytes())?;
+        }
+        w.flush()
     };
     match path {
         None => {
-            println!("{text}");
+            let mut o = std::io::BufWriter::new(std::io::stdout().lock());
+            let _ = write_all(&mut o).and_then(|_| std::io::Write::write_all(&mut o, b"
+")).and_then(|_| std::io::Write::flush(&mut o));
             ExitCode::SUCCESS
         }
-        Some(p) => match std::fs::write(p, text) {
+        Some(p) => match std::fs::File::create(p).and_then(|f| write_all(&mut std::io::BufWriter::new(f))) {
             Ok(()) => {
                 eprintln!("wrote {p}");
                 ExitCode::SUCCESS

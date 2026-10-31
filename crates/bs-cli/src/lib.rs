@@ -15,4 +15,5 @@ pub mod relay;
 pub mod render;
 pub mod report;
 pub mod sim;
+pub mod textout;
 pub mod threads;
