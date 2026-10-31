@@ -17,9 +17,9 @@ All of them: the desktop entry with the BetterSPICE icon, the file types `.bsc` 
 
 | File | Use |
 |---|---|
-| `betterspice-flake-0.1.0.tar.gz` | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
-| `betterspice-full-closure-x86_64-linux.nar.zst` | the built `betterspice-full` and everything it needs, made with `nix-store --export` (compressed with zstd): import it and nothing is built |
-| `STORE-PATHS.txt` | the store paths in that closure |
+| `betterspice-flake-0.1.0.tar.gz` (30 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
+| `betterspice-full-closure-x86_64-linux.nar.zst` (844 MB; 192 store paths, 3.9 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
+| `STORE-PATHS.txt` | the three package paths in that closure (full, app, models) |
 | `run-betterspice-nixos.sh` | fallback: runs the Full AppImage through `appimage-run` |
 | `README.md` | this file |
 
@@ -152,6 +152,7 @@ libraries, so the native package above is the better choice for the GPU.
 | What you see | What to do |
 |---|---|
 | `Could not create GBM EGL display: EGL_NOT_INITIALIZED. Aborting...` | BetterSPICE sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` by itself unless the variable is set. Check it is not set to 0 in your environment; check `hardware.graphics.enable = true;`. |
+| `Could not create default EGL display: EGL_BAD_PARAMETER. Aborting...` and an empty window | WebKitGTK found no graphics driver: `/run/opengl-driver` is missing. Set `hardware.graphics.enable = true;` and rebuild (on Nix outside NixOS this needs nixGL). Seen in testing: without `/run/opengl-driver` exactly this happens; with it the window works. |
 | The window is blank, white or black | Try both: `WEBKIT_DISABLE_DMABUF_RENDERER=1 betterspice` and `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice`. If only software rendering helps: `LIBGL_ALWAYS_SOFTWARE=1 betterspice` (slow; please report the GPU and driver). |
 | Native DMA-BUF rendering | The default keeps DMA-BUF off (WebKitGTK still composites and runs WebGL on the GPU). With the native package it may work: `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice`. |
 | NVIDIA (proprietary driver) | Set `hardware.nvidia.modesetting.enable = true;` and `hardware.graphics.enable = true;`. The wrapper sets `__NV_DISABLE_EXPLICIT_SYNC=1` (Tauri's NVIDIA fix); if the window flickers or stays blank, also try `WEBKIT_DISABLE_COMPOSITING_MODE=1 betterspice`. On Wayland with an old driver, `GDK_BACKEND=x11 betterspice` helps. |
@@ -163,3 +164,18 @@ libraries, so the native package above is the better choice for the GPU.
 
 The app's log is `~/.config/BetterSPICE/betterspice.log` (startup times, errors); starting `betterspice` from a
 terminal also shows WebKitGTK's own messages.
+
+## How it was tested (31 October 2026, WSL Ubuntu 24.04, Nix 2.35.4 single-user, nixpkgs nixos-unstable 1c89083e)
+
+- `nix build .#betterspice-full` from this tarball in an empty folder: built wasm, UI, app (about 16 minutes with
+  2 cores); the same store paths come out of `nix-build -A betterspice-full` (default.nix).
+- `bspice`: 531 examples listed; an example simulated (`bspice tran`); XSPICE code model (`gain`) loads in nixpkgs'
+  ngspice 45; the TI TLV9062 vendor circuit simulated through `bspice mcp` with the model library: same waveform as the
+  Ubuntu .deb (ngspice 47). `betterspice` without the library reports the missing library, as it should.
+- The app on a virtual display (Xvfb, software Mesa from nixpkgs linked as `/run/opengl-driver`, as NixOS does): the
+  window loads, WebKitGTK's web process runs with `WEBKIT_DISABLE_DMABUF_RENDERER=1` (or `=0` when set), the control
+  API lists the examples and simulates the vendor circuit in the app. Without `/run/opengl-driver` the web process
+  stops with `EGL_BAD_PARAMETER`.
+- Not tested here: a real GPU, Wayland, NVIDIA, and NixOS itself. Check on the NixOS machine: the window opens, the
+  scope animates smoothly, `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice` (does native DMA-BUF work?), double-click a
+  `.bsc` file, F1 opens the manual.
