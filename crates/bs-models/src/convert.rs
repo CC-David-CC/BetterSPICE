@@ -2875,54 +2875,26 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
             return;
         }
     }
-    if let Some((ti, rest)) = after_keyword(line, "table") {
-        // LTspice / PSpice 4-node form `G1 0 N2 4 N2 table(0 0 10 {2*slew*Cout})`, `TABLE=(...)`, `TABLE={...}`:
-        // the input is V(nc+, nc-) and everything after the keyword is the point list
-        let head = split_tokens(&line[..ti]);
-        let (e, list) = if head.len() >= 5 {
-            (format!("V({},{})", head[3], head[4]), rest.to_string())
-        } else {
-            let Some((e, rest)) = brace_group(rest) else {
+    if after_keyword(line, "table").is_some() {
+        let (e, pts) = match table_parts(line) {
+            Ok(t) => {
+                if t.dropped_word {
+                    cx.rule("TABLE trailing word dropped");
+                    cx.note(k, format!("{name}: a word after the last TABLE pair was ignored."), line);
+                }
+                (t.expr, t.pts)
+            }
+            Err(TableErr::NoInput) => {
                 cx.err(k, format!("{name}: TABLE without an input expression."), line);
                 cx.emit(k, format!("* unsupported: {line}"));
                 return;
-            };
-            (e, rest.to_string())
-        };
-        // a stray closing parenthesis after the last pair (`((-1,-1n)(0,0)(2.00,1n))(2.2,1))`, Bordodynov MCP65xx_my)
-        let list = {
-            let (mut d, mut out) = (0i32, String::with_capacity(list.len()));
-            for ch in list.chars() {
-                match ch {
-                    '(' | '{' => d += 1,
-                    ')' | '}' => {
-                        if d == 0 {
-                            continue;
-                        }
-                        d -= 1;
-                    }
-                    _ => {}
-                }
-                out.push(ch);
             }
-            // (and an unclosed one, `((-2.2,-1)((-2.00,-1n)(0,0)(1,1n))`)
-            for _ in 0..d.max(0) {
-                out.push(')');
+            Err(TableErr::Odd(n)) => {
+                cx.err(k, format!("{name}: TABLE has {n} values; it needs (x, y) pairs."), line);
+                cx.emit(k, format!("* unsupported: {line}"));
+                return;
             }
-            out
         };
-        let mut pts = table_points(list.trim().trim_start_matches('=').trim());
-        // a bare word after the last pair (`+ VT` closing the IBIS-generated tables of the NVT4858HK models)
-        if pts.len() % 2 == 1 && pts.last().map(|w| w.chars().all(|c| c.is_ascii_alphabetic())).unwrap_or(false) {
-            pts.pop();
-            cx.rule("TABLE trailing word dropped");
-            cx.note(k, format!("{name}: a word after the last TABLE pair was ignored."), line);
-        }
-        if pts.len() < 2 || pts.len() % 2 != 0 {
-            cx.err(k, format!("{name}: TABLE has {} values; it needs (x, y) pairs.", pts.len()), line);
-            cx.emit(k, format!("* unsupported: {line}"));
-            return;
-        }
         let ex = bexpr(cx, k, &e);
         let pts: Vec<String> = pts.iter().map(|p| if spice_num(p).is_some() { p.clone() } else { bexpr(cx, k, p) }).collect();
         cx.rule("TABLE->pwl");
@@ -3033,6 +3005,73 @@ fn lt_controlled_source(cx: &mut Ctx, k: usize, toks: &[String], is_g: bool) -> 
     cx.renames.push((name.clone(), format!("B{name}")));
     cx.emit(k, format!("B{name} {np} {nm} {}={y}", if is_g { "I" } else { "V" }));
     true
+}
+
+/// An E / G `TABLE` card split into its input expression and point list ([`table_parts`]).
+pub(crate) struct TableCard {
+    /// tokens before the keyword (`E1 out 0` or the 4-node `G1 0 N2 4 N2`)
+    pub head: Vec<String>,
+    /// input expression (`V(nc+,nc-)` for the 4-node form), without its braces
+    pub expr: String,
+    pub pts: Vec<String>,
+    /// the 4-node LTspice form `E1 out 0 in 0 table(x1 y1 ...)`
+    pub four_node: bool,
+    /// a bare word after the last pair was dropped
+    pub dropped_word: bool,
+}
+
+pub(crate) enum TableErr {
+    NoInput,
+    Odd(usize),
+}
+
+/// Parse the `TABLE` of an E / G card: PSpice `TABLE {expr} [=] (x1,y1) (x2,y2) ...` (also `((x,y)...)`, stray or
+/// missing closing parentheses) and the LTspice / PSpice 4-node form `G1 0 N2 4 N2 table(0 0 10 {2*slew*Cout})`.
+pub(crate) fn table_parts(line: &str) -> Result<TableCard, TableErr> {
+    let Some((ti, rest)) = after_keyword(line, "table") else { return Err(TableErr::NoInput) };
+    // LTspice / PSpice 4-node form `G1 0 N2 4 N2 table(0 0 10 {2*slew*Cout})`, `TABLE=(...)`, `TABLE={...}`:
+    // the input is V(nc+, nc-) and everything after the keyword is the point list
+    let head = split_tokens(&line[..ti]);
+    let four_node = head.len() >= 5;
+    let (e, list) = if four_node {
+        (format!("V({},{})", head[3], head[4]), rest.to_string())
+    } else {
+        let Some((e, rest)) = brace_group(rest) else { return Err(TableErr::NoInput) };
+        (e, rest.to_string())
+    };
+    // a stray closing parenthesis after the last pair (`((-1,-1n)(0,0)(2.00,1n))(2.2,1))`, Bordodynov MCP65xx_my)
+    let list = {
+        let (mut d, mut out) = (0i32, String::with_capacity(list.len()));
+        for ch in list.chars() {
+            match ch {
+                '(' | '{' => d += 1,
+                ')' | '}' => {
+                    if d == 0 {
+                        continue;
+                    }
+                    d -= 1;
+                }
+                _ => {}
+            }
+            out.push(ch);
+        }
+        // (and an unclosed one, `((-2.2,-1)((-2.00,-1n)(0,0)(1,1n))`)
+        for _ in 0..d.max(0) {
+            out.push(')');
+        }
+        out
+    };
+    let mut pts = table_points(list.trim().trim_start_matches('=').trim());
+    // a bare word after the last pair (`+ VT` closing the IBIS-generated tables of the NVT4858HK models)
+    let mut dropped_word = false;
+    if pts.len() % 2 == 1 && pts.last().map(|w| w.chars().all(|c| c.is_ascii_alphabetic())).unwrap_or(false) {
+        pts.pop();
+        dropped_word = true;
+    }
+    if pts.len() < 2 || pts.len() % 2 != 0 {
+        return Err(TableErr::Odd(pts.len()));
+    }
+    Ok(TableCard { head, expr: e, pts, four_node, dropped_word })
 }
 
 /// The values of a TABLE point list: `(0,0) (1,1m)`, `0.0, 0.0 1e-10, 2.6e-10`, `(5 0,7 96.2m)`,
@@ -3907,7 +3946,8 @@ mod tests {
         );
         let t = c.deck.text();
         assert!(t.contains("BE1 3 0 V=((V(1,2)>0) ? (G*V(1,2)) : (0))"), "{t}");
-        assert!(t.contains("BG2 3 0 I=pwl(min(max(V(1), 0), 1), 0, 0, 1, 1m)"), "{t}");
+        // (ngcompat writes the PSpice TABLE as a clamped pwl() VALUE first, so the converter sees VALUE= here)
+        assert!(t.contains("BG2 3 0 I=pwl(min(max(V(1),0),1),0,0,1,1m)"), "{t}");
         assert!(t.contains("CE3_lx1 E3_lx1 0"), "{t}");
         assert!(c.rules.contains_key("LAPLACE->state-space"));
         assert!(c.unsupported().is_none(), "{:?}", c.diags);

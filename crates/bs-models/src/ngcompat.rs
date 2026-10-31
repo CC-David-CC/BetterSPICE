@@ -51,6 +51,9 @@ pub fn apply(deck: &mut Deck, dialect: &str) {
                     hit.push("Diotec Vz offset");
                 }
             }
+        } else if let Some(l) = table_value(&line) {
+            line = l;
+            hit.push("TABLE smoothing");
         } else if let Some(l) = paren_area(&line) {
             line = l;
             hit.push("D (area)");
@@ -87,6 +90,47 @@ fn key_pos(low: &str, key: &str) -> Option<usize> {
         from = e;
     }
     None
+}
+
+/// PSpice `E/G name n+ n- TABLE {expr} [=] (x1,y1) (x2,y2) ...` -> `E/G name n+ n- VALUE={pwl(min(max(expr, x1), xn),
+/// x1,y1, ...)}`. ngspice turns a native TABLE into a B source whose `pwl()` corners are rounded over about 10 % of the
+/// adjacent segment, ends included, so an input near a breakpoint reads wrong: `{V(a)*2}` over (0,0) (10,10) at
+/// V(a) = 10 mV gives 0.26 instead of 0.02 (CNY17 CTR 33,900 % instead of 59 %), and three points (0,0) (5,5) (10,10)
+/// give 0.135. A clamped `pwl()` in a VALUE expression is exact in ngspice (and the converter keeps it). The LTspice
+/// 4-node form (`E1 out 0 in 0 table(0 0 10 10)`) is read exactly and is left alone; tables with expression points
+/// become a chain of ternaries ([`crate::expr::table_expr`]).
+fn table_value(line: &str) -> Option<String> {
+    let t = line.trim_start();
+    let c0 = t.chars().next()?.to_ascii_lowercase();
+    if c0 != 'e' && c0 != 'g' {
+        return None;
+    }
+    let low = t.to_ascii_lowercase();
+    if ["value", "laplace", "poly", "freq", "chebyshev"].iter().any(|k| has_word(&low, k)) || !has_word(&low, "table") {
+        return None;
+    }
+    let tc = crate::convert::table_parts(t).ok()?;
+    if tc.four_node || tc.head.len() != 3 || tc.pts.len() < 4 {
+        return None;
+    }
+    Some(format!("{} {} {} VALUE={{{}}}", tc.head[0], tc.head[1], tc.head[2], crate::expr::table_expr(tc.expr.trim(), &tc.pts)))
+}
+
+/// `word` appears as a whole word in a lower-case card.
+fn has_word(low: &str, word: &str) -> bool {
+    let b = low.as_bytes();
+    let mut from = 0;
+    while let Some(off) = low[from..].find(word) {
+        let s = from + off;
+        let e = s + word.len();
+        let before = s == 0 || !(b[s - 1].is_ascii_alphanumeric() || b[s - 1] == b'_');
+        let after = e >= b.len() || !(b[e].is_ascii_alphanumeric() || b[e] == b'_');
+        if before && after {
+            return true;
+        }
+        from = e;
+    }
+    false
 }
 
 /// `.model X D(... Ron=.. ...)` without `Roff`: add `Roff=1e12`.
@@ -196,6 +240,24 @@ mod tests {
             d.push(l, None);
         }
         d
+    }
+
+    #[test]
+    fn pspice_table_becomes_clamped_pwl() {
+        let mut d = deck(concat!(
+            "Gpcg C B TABLE {6m*V(T)*REL_CTR/400} (0,0) (10,10)\n",
+            "E2 o 0 TABLE {V(a)} = ((0,0) (5,5) (10,10))\n",
+            "E3 o 0 a 0 table(0 0 10 10)\n",
+            "E4 o 0 VALUE={V(a)}\n",
+            "G5 0 o TABLE {V(x)} (0,0) ({vmax},1)"
+        ));
+        apply(&mut d, "pspice");
+        assert_eq!(d.lines[0], "Gpcg C B VALUE={pwl(min(max(6m*V(T)*REL_CTR/400, 0), 10), 0, 0, 10, 10)}");
+        assert_eq!(d.lines[1], "E2 o 0 VALUE={pwl(min(max(V(a), 0), 10), 0, 0, 5, 5, 10, 10)}");
+        assert_eq!(d.lines[2], "E3 o 0 a 0 table(0 0 10 10)", "the 4-node LTspice form is read exactly: unchanged");
+        assert_eq!(d.lines[3], "E4 o 0 VALUE={V(a)}");
+        assert!(d.lines[4].starts_with("G5 0 o VALUE={") && d.lines[4].contains("?"), "expression points: ternary chain: {}", d.lines[4]);
+        assert_eq!(d.compat.get("TABLE smoothing"), Some(&3));
     }
 
     #[test]
