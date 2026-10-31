@@ -1,0 +1,2274 @@
+{
+ "kind": "comparator",
+ "generated": "2026-10-31T03:57:27+00:00",
+ "agent": "D",
+ "drop": [
+  {
+   "id": "6c5f3069a68be9aa",
+   "keep": "9dac258248b1b28d",
+   "mpn": "AD8561",
+   "why": "duplicate of AD8561 (raw:ltspice-yahoo-group/lib/AD8561_test/ad8561.cir:15); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "score": {
+    "keep": 0.683,
+    "this": 0.445
+   }
+  },
+  {
+   "id": "aeae0ce1f779ab89",
+   "keep": "3076ab2e6aa4e2ae",
+   "mpn": "AD8561/AD",
+   "why": "duplicate of AD8561_AD (raw:microcap-12/analog.lib:1670); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.683 vs 0.599)",
+   "score": {
+    "keep": 0.683,
+    "this": 0.599
+   }
+  },
+  {
+   "id": "5078b7b2288209db",
+   "keep": "28b6642898c4e28a",
+   "mpn": "AD8611",
+   "why": "duplicate of ad8611 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib:10759); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "score": {
+    "keep": 0.683,
+    "this": 0.443
+   }
+  },
+  {
+   "id": "e159e658e4ab614d",
+   "keep": "9bbbfb512b5338a0",
+   "mpn": "AD8611/AD",
+   "why": "duplicate of AD8611_AD (raw:microcap-12/analog.lib:72218); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "score": {
+    "keep": 0.683,
+    "this": 0.443
+   }
+  },
+  {
+   "id": "0507a68124c80358",
+   "keep": "6c0ec8b729777e01",
+   "mpn": "ADCMP601",
+   "why": "duplicate of ADCMP601 (raw:gh-VicKoz-LTspice_Library/LTspice_Components/ADCMP601.cir:80); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.913,
+    "this": 0.833
+   }
+  },
+  {
+   "id": "1bc38ef8b5cdb103",
+   "keep": "6c0ec8b729777e01",
+   "mpn": "ADCMP601",
+   "why": "duplicate of ADCMP601 (raw:gh-VicKoz-LTspice_Library/LTspice_Components/ADCMP601.cir:80); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.913,
+    "this": 0.834
+   }
+  },
+  {
+   "id": "5f75d522e233fec7",
+   "keep": "6c0ec8b729777e01",
+   "mpn": "ADCMP601",
+   "why": "duplicate of ADCMP601 (raw:gh-VicKoz-LTspice_Library/LTspice_Components/ADCMP601.cir:80); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.913,
+    "this": 0.833
+   }
+  },
+  {
+   "id": "c5c3c48adedd1100",
+   "keep": "6c0ec8b729777e01",
+   "mpn": "ADCMP601",
+   "why": "duplicate of ADCMP601 (raw:gh-VicKoz-LTspice_Library/LTspice_Components/ADCMP601.cir:80); keeper runs and its bench found the behaviour; this copy broken or encrypted",
+   "score": {
+    "keep": 0.913,
+    "this": 0.593
+   }
+  },
+  {
+   "id": "10b87f14bd71ac3a",
+   "keep": "d2b74a1dfc3f6938",
+   "mpn": "COMP1443",
+   "why": "duplicate of COMP1443 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:9980); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.937,
+    "this": 0.937
+   }
+  },
+  {
+   "id": "9bdd5b5ddd2ca0f9",
+   "keep": "8e6bc55e5a3f640c",
+   "mpn": "COMP1444",
+   "why": "duplicate of COMP1444 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:10115); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.529,
+    "this": 0.529
+   }
+  },
+  {
+   "id": "337c6d101a87e9be",
+   "keep": "531d72bd96c69ddf",
+   "mpn": "COMP1445",
+   "why": "duplicate of COMP1445 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:10279); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.935,
+    "this": 0.935
+   }
+  },
+  {
+   "id": "9fe1fcc72638c89c",
+   "keep": "da9862fa406e265d",
+   "mpn": "FreerunDT",
+   "why": "duplicate of FreerunDT (raw:microcap-12/On_Semi.lib:126592); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.534 vs 0.454)",
+   "score": {
+    "keep": 0.534,
+    "this": 0.454
+   },
+   "kind_to": "regulator"
+  },
+  {
+   "id": "ce3084fe71e56c80",
+   "keep": "3ca65a0d68ea29e6",
+   "mpn": "FreerunNDT",
+   "why": "duplicate of FreerunNDT (raw:microcap-12/On_Semi.lib:219684); both broken or encrypted; keeper more complete (score 0.431 vs 0.423)",
+   "score": {
+    "keep": 0.431,
+    "this": 0.423
+   }
+  },
+  {
+   "id": "76c816b00be2dffa",
+   "keep": "15d1727490c4a498",
+   "mpn": "LM2901",
+   "why": "duplicate of LM2901 (raw:ti-pspice/SLCJ010/lm2901.lib:54); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.969,
+    "this": 0.661
+   }
+  },
+  {
+   "id": "dd587aa2aaf6e591",
+   "keep": "15d1727490c4a498",
+   "mpn": "LM2901",
+   "why": "duplicate of LM2901 (raw:ti-pspice/SLCJ010/lm2901.lib:54); both runs and matches its datasheet / name; keeper more complete (score 0.969 vs 0.758)",
+   "score": {
+    "keep": 0.969,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "dded3c69dc39272c",
+   "keep": "15d1727490c4a498",
+   "mpn": "LM2901",
+   "why": "duplicate of LM2901 (raw:ti-pspice/SLCJ010/lm2901.lib:54); both runs and matches its datasheet / name; keeper more complete (score 0.969 vs 0.762)",
+   "score": {
+    "keep": 0.969,
+    "this": 0.762
+   }
+  },
+  {
+   "id": "d47814d0ba308f11",
+   "keep": "15bc1dd4d78a5b37",
+   "mpn": "LM2903",
+   "why": "duplicate of LM2903 (raw:ltspice-yahoo-group/messages/opamp_tst1/simlib1.txt:776); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.758,
+    "this": 0.661
+   }
+  },
+  {
+   "id": "0333adfc293ddae8",
+   "keep": "bfdea10b29c8153c",
+   "mpn": "LM2903B",
+   "why": "duplicate of LM2903B (raw:ti-pspice/SLCJ011/lm2903b.lib:54); both runs and its bench found the behaviour; keeper more complete (score 0.969 vs 0.967)",
+   "score": {
+    "keep": 0.969,
+    "this": 0.967
+   }
+  },
+  {
+   "id": "1cf1e762d81e9fd4",
+   "keep": "601368bebff20b7d",
+   "mpn": "LM311",
+   "why": "duplicate of LM311 (raw:ti-pspice/SLCM011/lm311.lib:44); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "score": {
+    "keep": 0.822,
+    "this": 0.329
+   }
+  },
+  {
+   "id": "32de9aafdb5e7e56",
+   "keep": "601368bebff20b7d",
+   "mpn": "LM311",
+   "why": "duplicate of LM311 (raw:ti-pspice/SLCM011/lm311.lib:44); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.822 vs 0.598)",
+   "score": {
+    "keep": 0.822,
+    "this": 0.598
+   }
+  },
+  {
+   "id": "4a5872267cf805cc",
+   "keep": "601368bebff20b7d",
+   "mpn": "LM311",
+   "why": "duplicate of LM311 (raw:ti-pspice/SLCM011/lm311.lib:44); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.822 vs 0.598)",
+   "score": {
+    "keep": 0.822,
+    "this": 0.598
+   }
+  },
+  {
+   "id": "4b8a347ccd624003",
+   "keep": "601368bebff20b7d",
+   "mpn": "LM311",
+   "why": "duplicate of LM311 (raw:ti-pspice/SLCM011/lm311.lib:44); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.822 vs 0.63)",
+   "score": {
+    "keep": 0.822,
+    "this": 0.63
+   }
+  },
+  {
+   "id": "972e941cc6b319ac",
+   "keep": "601368bebff20b7d",
+   "mpn": "LM311",
+   "why": "duplicate of LM311 (raw:ti-pspice/SLCM011/lm311.lib:44); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.822 vs 0.598)",
+   "score": {
+    "keep": 0.822,
+    "this": 0.598
+   }
+  },
+  {
+   "id": "c7f835646096f75e",
+   "keep": "601368bebff20b7d",
+   "mpn": "LM311",
+   "why": "duplicate of LM311 (raw:ti-pspice/SLCM011/lm311.lib:44); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.822 vs 0.598)",
+   "score": {
+    "keep": 0.822,
+    "this": 0.598
+   }
+  },
+  {
+   "id": "d706fe3b7d832749",
+   "keep": "601368bebff20b7d",
+   "mpn": "LM311",
+   "why": "duplicate of LM311 (raw:ti-pspice/SLCM011/lm311.lib:44); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.822 vs 0.602)",
+   "score": {
+    "keep": 0.822,
+    "this": 0.602
+   }
+  },
+  {
+   "id": "b37eaa63bf5fcb1a",
+   "keep": "b3459057011c2e92",
+   "mpn": "LM311/TI",
+   "why": "duplicate of LM311/TI (raw:bordodynov/lib/lib/sub/ti_models.lib:11); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.602 vs 0.598)",
+   "score": {
+    "keep": 0.602,
+    "this": 0.598
+   }
+  },
+  {
+   "id": "7a14200d35b271ab",
+   "keep": "9e2bdcce46a65376",
+   "mpn": "LM311/UK",
+   "why": "duplicate of LM311/UK (raw:bordodynov/lib/lib/sub/unknown.lib:43); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.602 vs 0.598)",
+   "score": {
+    "keep": 0.602,
+    "this": 0.598
+   }
+  },
+  {
+   "id": "2be449676cf2eb39",
+   "keep": "b3459057011c2e92",
+   "mpn": "LM311_TI",
+   "why": "duplicate of LM311/TI (raw:bordodynov/lib/lib/sub/ti_models.lib:11); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.602 vs 0.598)",
+   "score": {
+    "keep": 0.602,
+    "this": 0.598
+   }
+  },
+  {
+   "id": "0327b842d7425861",
+   "keep": "dc1125fbad21fffe",
+   "mpn": "LM339",
+   "why": "duplicate of LM339 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:195); both runs and matches its datasheet / name; keeper more complete (score 0.862 vs 0.758)",
+   "score": {
+    "keep": 0.862,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "5cf48a4a7020216c",
+   "keep": "dc1125fbad21fffe",
+   "mpn": "LM339",
+   "why": "duplicate of LM339 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:195); both runs and matches its datasheet / name; keeper more complete (score 0.862 vs 0.758)",
+   "score": {
+    "keep": 0.862,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "6c2cca83a8bfac19",
+   "keep": "dc1125fbad21fffe",
+   "mpn": "LM339",
+   "why": "duplicate of LM339 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:195); both runs and matches its datasheet / name; keeper more complete (score 0.862 vs 0.758)",
+   "score": {
+    "keep": 0.862,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "7fdeaa879b2643e8",
+   "keep": "dc1125fbad21fffe",
+   "mpn": "LM339",
+   "why": "duplicate of LM339 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:195); both runs and matches its datasheet / name; keeper more complete (score 0.862 vs 0.758)",
+   "score": {
+    "keep": 0.862,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "8342420b563eac22",
+   "keep": "dc1125fbad21fffe",
+   "mpn": "LM339",
+   "why": "duplicate of LM339 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:195); both runs and matches its datasheet / name; keeper more complete (score 0.862 vs 0.758)",
+   "score": {
+    "keep": 0.862,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "b1d966db40564b5e",
+   "keep": "dc1125fbad21fffe",
+   "mpn": "LM339",
+   "why": "duplicate of LM339 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:195); both runs and matches its datasheet / name; keeper more complete (score 0.862 vs 0.758)",
+   "score": {
+    "keep": 0.862,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "86e2bffa13e668f8",
+   "keep": "bbf53dd9b1c2645a",
+   "mpn": "LM339A/TI",
+   "why": "duplicate of LM339A/TI (raw:bordodynov/lib/lib/sub/ti_models.lib:46); both runs and its bench found the behaviour; keeper more complete (score 0.762 vs 0.758)",
+   "score": {
+    "keep": 0.762,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "a0e7684a239445c3",
+   "keep": "bbf53dd9b1c2645a",
+   "mpn": "LM339A_TI",
+   "why": "duplicate of LM339A/TI (raw:bordodynov/lib/lib/sub/ti_models.lib:46); both runs and its bench found the behaviour; keeper more complete (score 0.762 vs 0.758)",
+   "score": {
+    "keep": 0.762,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "0d932825e45f57d9",
+   "keep": "f4b33fc5e20f5975",
+   "mpn": "LM393",
+   "why": "duplicate of LM393 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:259); both runs and matches its datasheet / name; keeper more complete (score 0.762 vs 0.758)",
+   "score": {
+    "keep": 0.762,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "11514a54b350f39c",
+   "keep": "f4b33fc5e20f5975",
+   "mpn": "LM393",
+   "why": "duplicate of LM393 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:259); both runs and matches its datasheet / name; keeper more complete (score 0.762 vs 0.758)",
+   "score": {
+    "keep": 0.762,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "4a069fca9e2943df",
+   "keep": "f4b33fc5e20f5975",
+   "mpn": "LM393",
+   "why": "duplicate of LM393 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:259); both runs and matches its datasheet / name; keeper more complete (score 0.762 vs 0.758)",
+   "score": {
+    "keep": 0.762,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "9233ea400b6d4989",
+   "keep": "f4b33fc5e20f5975",
+   "mpn": "LM393",
+   "why": "duplicate of LM393 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:259); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.762,
+    "this": 0.661
+   }
+  },
+  {
+   "id": "bf7bc93bf551701b",
+   "keep": "f4b33fc5e20f5975",
+   "mpn": "LM393",
+   "why": "duplicate of LM393 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:259); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.762,
+    "this": 0.762
+   }
+  },
+  {
+   "id": "e349253f2b637195",
+   "keep": "f4b33fc5e20f5975",
+   "mpn": "LM393",
+   "why": "duplicate of LM393 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:259); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.762,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "f0602a59b3dff4e5",
+   "keep": "f4b33fc5e20f5975",
+   "mpn": "LM393",
+   "why": "duplicate of LM393 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Occomp.lib:259); both runs and matches its datasheet / name; keeper more complete (score 0.762 vs 0.758)",
+   "score": {
+    "keep": 0.762,
+    "this": 0.758
+   }
+  },
+  {
+   "id": "b00c37f9c48ddee2",
+   "keep": "dc386cb556df1e62",
+   "mpn": "LM393A",
+   "why": "duplicate of LM393A (raw:ltspice-yahoo-group/messages/CLSWITCH/LM393A.sub:10); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.758,
+    "this": 0.593
+   }
+  },
+  {
+   "id": "fdc736c1e7d50a9f",
+   "keep": "72476b5bd67e5eb1",
+   "mpn": "LMC7211A/NS",
+   "why": "duplicate of LMC7211A_NS (raw:microcap-12/nation.lib:21899); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.992,
+    "this": 0.992
+   }
+  },
+  {
+   "id": "663d327c9f88443f",
+   "keep": "a81b1b7261c20503",
+   "mpn": "LMC7211B/NS",
+   "why": "duplicate of LMC7211B_NS (raw:microcap-12/nation.lib:22097); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.992,
+    "this": 0.992
+   }
+  },
+  {
+   "id": "44bf8bb6543c9c72",
+   "keep": "2a6472f7a4e15df3",
+   "mpn": "LMC7221A/NS",
+   "why": "duplicate of LMC7221A_NS (raw:microcap-12/nation.lib:22525); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.99,
+    "this": 0.99
+   }
+  },
+  {
+   "id": "6831384f3f5faa9c",
+   "keep": "d56ca9408a3ad48e",
+   "mpn": "LMC7221B/NS",
+   "why": "duplicate of LMC7221B_NS (raw:microcap-12/nation.lib:22730); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.99,
+    "this": 0.99
+   }
+  },
+  {
+   "id": "3de63e33aa37417b",
+   "keep": "a4c4dcbb3103cc4b",
+   "mpn": "LMV331",
+   "why": "duplicate of LMV331 (raw:ti-pspice/SLCM016/LMV331/LMV331.LIB:47); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.972,
+    "this": 0.968
+   }
+  },
+  {
+   "id": "a609330cb5efef47",
+   "keep": "0a3afe0a43a7fc13",
+   "mpn": "LMV7219/NS",
+   "why": "duplicate of LMV7219_NS (raw:microcap-12/nation.lib:30907); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "0e41b5b3bb9a6d62",
+   "keep": "8d053041e3f675f9",
+   "mpn": "LMV761",
+   "why": "duplicate of LMV761 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib:19855); both runs and its bench found the behaviour; keeper more complete (score 0.96 vs 0.944)",
+   "score": {
+    "keep": 0.96,
+    "this": 0.944
+   }
+  },
+  {
+   "id": "a6ba403248731ec4",
+   "keep": "6a260d8c78ccabfd",
+   "mpn": "LT1016",
+   "why": "duplicate of LT1016 (ltspice:sub/LTC.lib:213); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "score": {
+    "keep": 0.77,
+    "this": 0.57
+   }
+  },
+  {
+   "id": "8096c716d908ff93",
+   "keep": "f64354b8cbb44fc9",
+   "mpn": "LT1016/LT",
+   "why": "duplicate of LT1016_LT (raw:microcap-12/linear.lib:1247); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.57,
+    "this": 0.57
+   }
+  },
+  {
+   "id": "7526ebbbbc811fa1",
+   "keep": "92ed1f8f77f08f45",
+   "mpn": "LT1394",
+   "why": "duplicate of LT1394 (ltspice:sub/LTC.lib:3171); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.782,
+    "this": 0.782
+   }
+  },
+  {
+   "id": "b2c5e692a421d7f5",
+   "keep": "92ed1f8f77f08f45",
+   "mpn": "LT1394",
+   "why": "duplicate of LT1394 (ltspice:sub/LTC.lib:3171); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "score": {
+    "keep": 0.782,
+    "this": 0.57
+   }
+  },
+  {
+   "id": "9d974e0e7d9d5636",
+   "keep": "1178b9f0a7d90a1d",
+   "mpn": "LT1394/LT",
+   "why": "duplicate of LT1394_LT (raw:microcap-12/linear.lib:8944); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.57,
+    "this": 0.57
+   }
+  },
+  {
+   "id": "0cacf5d3d8ef9804",
+   "keep": "ab523a5ce14356bf",
+   "mpn": "LT1671",
+   "why": "duplicate of LT1671 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:13395); both broken or encrypted; keeper more complete (score 0.566 vs 0.541)",
+   "score": {
+    "keep": 0.566,
+    "this": 0.541
+   }
+  },
+  {
+   "id": "0ebc8c2845e825d9",
+   "keep": "ab523a5ce14356bf",
+   "mpn": "LT1671",
+   "why": "duplicate of LT1671 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:13395); both broken or encrypted; keeper more complete (score 0.566 vs 0.541)",
+   "score": {
+    "keep": 0.566,
+    "this": 0.541
+   }
+  },
+  {
+   "id": "c28f0272bf584fc5",
+   "keep": "ab523a5ce14356bf",
+   "mpn": "LT1671",
+   "why": "duplicate of LT1671 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:13395); both broken or encrypted; keeper more complete (score 0.566 vs 0.565)",
+   "score": {
+    "keep": 0.566,
+    "this": 0.565
+   }
+  },
+  {
+   "id": "9aa1ea70849d6be3",
+   "keep": "f923b69eca607af2",
+   "mpn": "LT1671/LT",
+   "why": "duplicate of LT1671_LT (raw:microcap-12/linear.lib:13147); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.566,
+    "this": 0.566
+   }
+  },
+  {
+   "id": "3476937288a8b0a9",
+   "keep": "e5c2b9e4011a0c37",
+   "mpn": "LT1719",
+   "why": "duplicate of LT1719 (raw:microcap-12/linear.lib:36376); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.907,
+    "this": 0.763
+   }
+  },
+  {
+   "id": "967c964de001cc08",
+   "keep": "e5c2b9e4011a0c37",
+   "mpn": "LT1719",
+   "why": "duplicate of LT1719 (raw:microcap-12/linear.lib:36376); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.907,
+    "this": 0.763
+   }
+  },
+  {
+   "id": "84a9270f42111ef0",
+   "keep": "91d77d3570b61a18",
+   "mpn": "LT1720",
+   "why": "duplicate of LT1720 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:13626); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.962,
+    "this": 0.834
+   }
+  },
+  {
+   "id": "cce71ca112425dca",
+   "keep": "91d77d3570b61a18",
+   "mpn": "LT1720",
+   "why": "duplicate of LT1720 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:13626); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.962,
+    "this": 0.834
+   }
+  },
+  {
+   "id": "ebbc81d158522fec",
+   "keep": "91d77d3570b61a18",
+   "mpn": "LT1720",
+   "why": "duplicate of LT1720 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:13626); both runs and matches its datasheet / name; keeper more complete (score 0.962 vs 0.961)",
+   "score": {
+    "keep": 0.962,
+    "this": 0.961
+   }
+  },
+  {
+   "id": "6a86f356628f0725",
+   "keep": "5e83f7c0ae07917d",
+   "mpn": "LT1720/LT",
+   "why": "duplicate of LT1720_LT (raw:microcap-12/linear.lib:13267); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.962,
+    "this": 0.962
+   }
+  },
+  {
+   "id": "74b25fa0bf7da1ac",
+   "keep": "5e83f7c0ae07917d",
+   "mpn": "LT1720_LT",
+   "why": "duplicate of LT1720_LT (raw:microcap-12/linear.lib:13267); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.962,
+    "this": 0.962
+   }
+  },
+  {
+   "id": "395fd0265b5cd060",
+   "keep": "168744fbaf2b32f3",
+   "mpn": "LTC1440",
+   "why": "duplicate of LTC1440 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:9612); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "score": {
+    "keep": 0.81,
+    "this": 0.528
+   }
+  },
+  {
+   "id": "e3bb4656c1698634",
+   "keep": "168744fbaf2b32f3",
+   "mpn": "LTC1440",
+   "why": "duplicate of LTC1440 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:9612); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.81,
+    "this": 0.81
+   }
+  },
+  {
+   "id": "dce7a8eb85acda6f",
+   "keep": "d0f4f85566dbed77",
+   "mpn": "LTC1440/LT",
+   "why": "duplicate of LTC1440_LT (raw:microcap-12/linear.lib:9521); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.81,
+    "this": 0.81
+   }
+  },
+  {
+   "id": "ecd0266d87de8131",
+   "keep": "87766af2fdbbbb31",
+   "mpn": "MAX9119",
+   "why": "duplicate of MAX9119 (raw:microcap-12/maxim.lib:32034); same model quality; keeper has more metadata",
+   "score": {
+    "keep": 0.9,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "ff180a05475baa25",
+   "keep": "87766af2fdbbbb31",
+   "mpn": "MAX9119",
+   "why": "duplicate of MAX9119 (raw:microcap-12/maxim.lib:32034); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.9,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "5dbff0f3768ec172",
+   "keep": "6ee5895153120793",
+   "mpn": "MAX921",
+   "why": "duplicate of max921 (raw:gh-GLuisF-LTspice/lib/sym/LtSpicePlus/Miscel/Maxim/max921/max921.fam:28); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.707 vs 0.706)",
+   "score": {
+    "keep": 0.707,
+    "this": 0.706
+   }
+  },
+  {
+   "id": "69953c72859e63cd",
+   "keep": "4eec7c8ac53c6943",
+   "mpn": "MAX9632",
+   "why": "duplicate of MAX9632 (raw:microcap-12/maxim.lib:51798); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.783,
+    "this": 0.66
+   }
+  },
+  {
+   "id": "5b4e80f7fae86145",
+   "keep": "6b5c34365cc1737b",
+   "mpn": "MAX9914",
+   "why": "duplicate of MAX9914 (raw:microcap-12/maxim.lib:37408); keeper runs and its bench found the behaviour; this copy broken or encrypted",
+   "score": {
+    "keep": 0.848,
+    "this": 0.6
+   }
+  },
+  {
+   "id": "6ad32e1247e4cc64",
+   "keep": "6b5c34365cc1737b",
+   "mpn": "MAX9914",
+   "why": "duplicate of MAX9914 (raw:microcap-12/maxim.lib:37408); both runs and its bench found the behaviour; keeper more complete (score 0.848 vs 0.847)",
+   "score": {
+    "keep": 0.848,
+    "this": 0.847
+   }
+  },
+  {
+   "id": "153b04477b73704a",
+   "keep": "9d379cbacc3a8f4c",
+   "mpn": "MAX9916",
+   "why": "duplicate of MAX9916 (ltspice:sub/MAX9916.lib:3); both broken or encrypted; keeper more complete (score 0.6 vs 0.449)",
+   "score": {
+    "keep": 0.6,
+    "this": 0.449
+   }
+  },
+  {
+   "id": "39b49d3020f37def",
+   "keep": "824bf9a4feca5405",
+   "mpn": "MAX9922",
+   "why": "duplicate of MAX9922 (raw:ltspice-yahoo-group/lib/MAX9922_test/MAX9922_test/MAX9922.LIB:8); keeper runs and its bench found the behaviour; this copy broken or encrypted",
+   "score": {
+    "keep": 0.92,
+    "this": 0.141
+   }
+  },
+  {
+   "id": "351db11f276c4539",
+   "keep": "6412bc80b835cb55",
+   "mpn": "MAX9924",
+   "why": "duplicate of MAX9924 (raw:microcap-12/maxim.lib:58954); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.5,
+    "this": 0.5
+   }
+  },
+  {
+   "id": "c4ae547a21f19f7e",
+   "keep": "1a604b099e1acc51",
+   "mpn": "MCP6541",
+   "why": "duplicate of MCP6541 (raw:microcap-12/mc.lib:5426); both runs and its bench found the behaviour; keeper more complete (score 0.979 vs 0.895)",
+   "score": {
+    "keep": 0.979,
+    "this": 0.895
+   }
+  },
+  {
+   "id": "cd68abab1d4dc5d9",
+   "keep": "1a604b099e1acc51",
+   "mpn": "MCP6541",
+   "why": "duplicate of MCP6541 (raw:microcap-12/mc.lib:5426); both runs and its bench found the behaviour; keeper more complete (score 0.979 vs 0.895)",
+   "score": {
+    "keep": 0.979,
+    "this": 0.895
+   }
+  },
+  {
+   "id": "dbf9f07056f5ce41",
+   "keep": "1a604b099e1acc51",
+   "mpn": "MCP6541",
+   "why": "duplicate of MCP6541 (raw:microcap-12/mc.lib:5426); both runs and its bench found the behaviour; keeper more complete (score 0.979 vs 0.895)",
+   "score": {
+    "keep": 0.979,
+    "this": 0.895
+   }
+  },
+  {
+   "id": "04962ede026b72f9",
+   "keep": "69a9850f67afe343",
+   "mpn": "MCP6541_my",
+   "why": "duplicate of MCP6541_my (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib:5746); both runs and its bench found the behaviour; keeper more complete (score 0.901 vs 0.899)",
+   "score": {
+    "keep": 0.901,
+    "this": 0.899
+   }
+  },
+  {
+   "id": "91705d4da4da2a03",
+   "keep": "69a9850f67afe343",
+   "mpn": "MCP6541_my",
+   "why": "duplicate of MCP6541_my (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib:5746); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.901,
+    "this": 0.901
+   }
+  },
+  {
+   "id": "1fb464c267b93280",
+   "keep": "6702491aaadb7ba5",
+   "mpn": "MCP6547",
+   "why": "duplicate of MCP6547 (raw:microcap-12/mc.lib:5636); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.968,
+    "this": 0.968
+   }
+  },
+  {
+   "id": "3448595c7e3c017f",
+   "keep": "3c10d7f1bd048505",
+   "mpn": "MCP6561",
+   "why": "duplicate of MCP6561 (raw:ltspice-yahoo-group/lib/MCP6561_test1/MCP6561.txt:1); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.975,
+    "this": 0.975
+   }
+  },
+  {
+   "id": "7407f28d1f8d0ac9",
+   "keep": "d5755d1730b079d1",
+   "mpn": "MCP6566",
+   "why": "duplicate of MCP6566 (raw:microcap-12/mc.lib:6020); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.975,
+    "this": 0.975
+   }
+  },
+  {
+   "id": "811b60aedf71f5a9",
+   "keep": "d5755d1730b079d1",
+   "mpn": "MCP6566",
+   "why": "duplicate of MCP6566 (raw:microcap-12/mc.lib:6020); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.975,
+    "this": 0.975
+   }
+  },
+  {
+   "id": "5b7008f4f98b7de8",
+   "keep": "3d5e79c138f521d9",
+   "mpn": "NCP1200_OR3",
+   "why": "duplicate of NCP1200_OR3 (raw:microcap-12/On_Semi.lib:157510); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.283,
+    "this": 0.283
+   },
+   "kind_to": "logic"
+  },
+  {
+   "id": "4c5cce3c2232d3ef",
+   "keep": "4c2b096417ff7a34",
+   "mpn": "NCS2200",
+   "why": "duplicate of NCS2200 (raw:microcap-12/On_Semi.lib:172845); same model quality; keeper has more metadata",
+   "score": {
+    "keep": 0.622,
+    "this": 0.622
+   }
+  },
+  {
+   "id": "08ea8ef0d63a3963",
+   "keep": "79d84ef4d265761b",
+   "mpn": "OP-07",
+   "why": "duplicate of OP07 (ltspice:sub/LTC.lib:8211); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.811,
+    "this": 0.455
+   },
+   "kind_to": "opamp"
+  },
+  {
+   "id": "b31287118d08cdc6",
+   "keep": "79d84ef4d265761b",
+   "mpn": "OP-07",
+   "why": "duplicate of OP07 (ltspice:sub/LTC.lib:8211); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.811,
+    "this": 0.455
+   },
+   "kind_to": "opamp"
+  },
+  {
+   "id": "5c59434166089410",
+   "keep": "3d53168edd24a530",
+   "mpn": "OP-27",
+   "why": "duplicate of OP27 (raw:ltspice-yahoo-group/lib/OP27_test/op27.cir:30); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.965,
+    "this": 0.455
+   },
+   "kind_to": "opamp"
+  },
+  {
+   "id": "5d38074b943f6c34",
+   "keep": "3d53168edd24a530",
+   "mpn": "OP-27",
+   "why": "duplicate of OP27 (raw:ltspice-yahoo-group/lib/OP27_test/op27.cir:30); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.965,
+    "this": 0.455
+   },
+   "kind_to": "opamp"
+  },
+  {
+   "id": "6d6a8bc236853e7e",
+   "keep": "90e39ddc74241fed",
+   "mpn": "OP-471F",
+   "why": "duplicate of OP-471F (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:3101); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.805,
+    "this": 0.805
+   }
+  },
+  {
+   "id": "3814acccc3377c24",
+   "keep": "2e04f9f0ed0c6664",
+   "mpn": "OP-471G",
+   "why": "duplicate of OP-471G (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:3144); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.805,
+    "this": 0.805
+   }
+  },
+  {
+   "id": "e4c9d474da34016a",
+   "keep": "04a804befe54272b",
+   "mpn": "REF-02",
+   "why": "duplicate of REF02 (kicad:uncategorized/spice_complete/AD3A.LIB:1438); keeper runs and matches its datasheet / name; this copy broken or encrypted",
+   "score": {
+    "keep": 0.776,
+    "this": 0.505
+   },
+   "kind_to": "reference"
+  },
+  {
+   "id": "9736c29110f64eec",
+   "keep": "6cd755633b4c39ee",
+   "mpn": "RSFFLOP_0",
+   "why": "duplicate of RSFFLOP_0 (raw:ti-pspice/SNVM517/LM20143_TRANS.lib:137); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.096,
+    "this": 0.096
+   }
+  },
+  {
+   "id": "08773bc10093b441",
+   "keep": "e738e57234f785b0",
+   "mpn": "TL331",
+   "why": "duplicate of TL331 (raw:ltspice-yahoo-group/messages/Files sorted by message number/msg_95028/TL331.txt:43); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
+   "score": {
+    "keep": 0.907,
+    "this": 0.673
+   }
+  },
+  {
+   "id": "0c0a8d0401fb4c93",
+   "keep": "c252b40b36ca1961",
+   "mpn": "TLC3702/5_1/TI",
+   "why": "duplicate of TLC3702/5_1/TI (kicad:uncategorized/spice_complete/tex_inst.lib:13732); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.769,
+    "this": 0.769
+   }
+  },
+  {
+   "id": "e979cb98d0a2d412",
+   "keep": "7d68c62adde284bb",
+   "mpn": "TLV3012",
+   "why": "duplicate of TLV3012 (raw:gh-Assamber-LTSpiceLib/sub/User/TI/tlv3012.lib:46); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.972,
+    "this": 0.988
+   }
+  },
+  {
+   "id": "41b608660fd94d63",
+   "keep": "830cca78a01be843",
+   "mpn": "TLV3201",
+   "why": "duplicate of TLV3201 (raw:ltspice-yahoo-group/messages/SiC_Boost2_Complete/library.txt:257); both runs and matches its datasheet / name; keeper more complete (score 1.0 vs 0.97)",
+   "score": {
+    "keep": 1.0,
+    "this": 0.97
+   }
+  },
+  {
+   "id": "5b00609c28eaa313",
+   "keep": "88d45435ad2b10f1",
+   "mpn": "TLV3501",
+   "why": "duplicate of TLV3501 (raw:microcap-12/ti.lib:65248); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.883,
+    "this": 0.828
+   }
+  },
+  {
+   "id": "e902bf75a845b282",
+   "keep": "563607d94d7dd0e7",
+   "mpn": "TLV3603",
+   "why": "duplicate of TLV3603 (raw:ti-pspice/SNOM765/tlv3603.lib:70); both runs and its bench found the behaviour; keeper more complete (score 0.992 vs 0.987)",
+   "score": {
+    "keep": 0.992,
+    "this": 0.987
+   }
+  },
+  {
+   "id": "8f85e9461a010c61",
+   "keep": "287102284e3d7974",
+   "mpn": "TLV3691",
+   "why": "duplicate of TLV3691 (raw:ti-pspice/SBOM853/TLV3691_TINA_AIO/tlv3691.lib:55); both runs and its bench found the behaviour; keeper more complete (score 0.907 vs 0.903)",
+   "score": {
+    "keep": 0.907,
+    "this": 0.903
+   }
+  },
+  {
+   "id": "392de678861c7546",
+   "keep": "5a46d5c5dd49f21c",
+   "mpn": "TLV7031",
+   "why": "duplicate of TLV7031 (rawfix:cat/ti/SLVMDG0/tlv7031.lib:45); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.971,
+    "this": 0.971
+   }
+  },
+  {
+   "id": "a5a6644c3b625c6c",
+   "keep": "4536a9883bdc3586",
+   "mpn": "VCCS_0",
+   "why": "duplicate of VCCS_0 (raw:ti-pspice/SNVM517/LM20143_TRANS.lib:107); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.041,
+    "this": 0.041
+   }
+  },
+  {
+   "id": "84c1261c14f5f1a9",
+   "keep": "5c4d341f3467e24a",
+   "mpn": "VCVS_0",
+   "why": "duplicate of VCVS_0 (raw:ti-pspice/SNVM517/LM20143_TRANS.lib:117); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.041,
+    "this": 0.041
+   }
+  },
+  {
+   "id": "738e1574f02b19af",
+   "keep": "baa00b81e86d2107",
+   "mpn": "delay_comp10",
+   "why": "duplicate of delay_comp10 (kicad:uncategorized/spice_complete/EL3.LIB:900); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.096,
+    "this": 0.096
+   }
+  },
+  {
+   "id": "6a4862803e94a5dd",
+   "keep": "a4c4dcbb3103cc4b",
+   "mpn": "lmv331",
+   "why": "duplicate of LMV331 (raw:ti-pspice/SLCM016/LMV331/LMV331.LIB:47); both runs and matches its datasheet / name; keeper more complete (score 0.972 vs 0.925)",
+   "score": {
+    "keep": 0.972,
+    "this": 0.925
+   }
+  },
+  {
+   "id": "ab0f7187f3249902",
+   "keep": "a4c4dcbb3103cc4b",
+   "mpn": "lmv331",
+   "why": "duplicate of LMV331 (raw:ti-pspice/SLCM016/LMV331/LMV331.LIB:47); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "score": {
+    "keep": 0.972,
+    "this": 0.925
+   }
+  },
+  {
+   "id": "223e3cbe9facc09c",
+   "keep": "9f7246d20680cdb9",
+   "mpn": "lmv331/NS",
+   "why": "duplicate of lmv331_NS (raw:microcap-12/nation.lib:29688); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.925,
+    "this": 0.925
+   }
+  },
+  {
+   "id": "5224484a4e189731",
+   "keep": "6f6edeae62142568",
+   "mpn": "lmv339/NS",
+   "why": "duplicate of lmv339_NS (raw:microcap-12/nation.lib:29780); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.928,
+    "this": 0.928
+   }
+  },
+  {
+   "id": "0a378e9fdcf69042",
+   "keep": "1b05192d99cc6c93",
+   "mpn": "max913",
+   "why": "duplicate of MAX913 (kicad:uncategorized/spice_complete/MAXIM4.LIB:4573); same correctness and completeness; keeper from a better source",
+   "score": {
+    "keep": 0.734,
+    "this": 0.734
+   }
+  },
+  {
+   "id": "59f83dd5b2d1109b",
+   "keep": "ba2153b2b567ec73",
+   "mpn": "max923",
+   "why": "duplicate of MAX923 (kicad:uncategorized/spice_complete/MAXIM2.LIB:1662); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.9,
+    "this": 0.74
+   }
+  },
+  {
+   "id": "8f6fb1b27c87104f",
+   "keep": "e1082d6e7117f120",
+   "mpn": "max961",
+   "why": "duplicate of max961 (kicad:uncategorized/spice_complete/MAXIM3.LIB:2536); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.734,
+    "this": 0.734
+   }
+  },
+  {
+   "id": "28d11fb477e240a2",
+   "keep": "b277ccb9448b3242",
+   "mpn": "max965",
+   "why": "duplicate of max965 (kicad:Manufacturer/Maxim Integrated/MAX965.FAM:33); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.625,
+    "this": 0.625
+   }
+  },
+  {
+   "id": "c121ed487f20a68f",
+   "keep": "61dba8e9264432f0",
+   "mpn": "mc1558",
+   "why": "duplicate of mc1558 (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:2531); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.455,
+    "this": 0.455
+   },
+   "kind_to": "opamp"
+  },
+  {
+   "id": "fb1853211a8f76eb",
+   "keep": "58c53c7e5b4675fc",
+   "mpn": "mc1558s",
+   "why": "duplicate of mc1558s (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:2574); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.805,
+    "this": 0.805
+   }
+  },
+  {
+   "id": "48af950aed4ef9a9",
+   "keep": "7cd2140b8ae0760b",
+   "mpn": "mc1709",
+   "why": "duplicate of mc1709 (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:2618); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.803,
+    "this": 0.803
+   }
+  },
+  {
+   "id": "3712710ad6eed738",
+   "keep": "9eb07c1fdbcc8bd8",
+   "mpn": "mc1709a",
+   "why": "duplicate of mc1709a (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:2661); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.803,
+    "this": 0.803
+   }
+  },
+  {
+   "id": "29ced76ed95daaa4",
+   "keep": "d8ab12c769118d3f",
+   "mpn": "mc1709c",
+   "why": "duplicate of mc1709c (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:2704); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.803,
+    "this": 0.803
+   }
+  },
+  {
+   "id": "38369350b2415f97",
+   "keep": "6f6cefcec5d69017",
+   "mpn": "mc1741",
+   "why": "duplicate of mc1741 (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:2746); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.455,
+    "this": 0.455
+   },
+   "kind_to": "opamp"
+  },
+  {
+   "id": "1eecfafb6847f4f0",
+   "keep": "cae8586564ab4782",
+   "mpn": "op-471a",
+   "why": "duplicate of op-471a (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:3015); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.805,
+    "this": 0.805
+   }
+  },
+  {
+   "id": "1214aca2990b7cee",
+   "keep": "2fccc6f286b99c7a",
+   "mpn": "op-471e",
+   "why": "duplicate of op-471e (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:3058); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "score": {
+    "keep": 0.805,
+    "this": 0.805
+   }
+  },
+  {
+   "id": "6266542ee6ef2d82",
+   "keep": "5222dbefdd1a51ae",
+   "mpn": "pm-741",
+   "why": "duplicate of pm-741 (raw:community-reg/HenniePeters-LTSpice/_PERSONAL/opamps/opamps.lib:3351); equivalent copy; tie broken by path",
+   "score": {
+    "keep": 0.805,
+    "this": 0.805
+   }
+  }
+ ],
+ "meta": [
+  {
+   "id": "15bc1dd4d78a5b37",
+   "description": "5 NEGATIVE POWER SUPPLY",
+   "why": "description taken from dropped copy d47814d0ba308f11 (raw:kraus-spice-model-cd/Vendor List/STMicroelectronics/Standard Linear ICs/Spice/lm2903.txt)"
+  },
+  {
+   "id": "3c10d7f1bd048505",
+   "description": "Models",
+   "why": "description taken from dropped copy 3448595c7e3c017f (raw:microcap-12/mc.lib)"
+  },
+  {
+   "id": "6a260d8c78ccabfd",
+   "description": "V+ IN+ IN- V- LE GND Q+ Q-",
+   "why": "description taken from dropped copy a6ba403248731ec4 (kicad:uncategorized/spice_complete/LTC_ampliop.lib)"
+  },
+  {
+   "id": "6b5c34365cc1737b",
+   "description": "and is unity gain stable.",
+   "why": "description taken from dropped copy 6ad32e1247e4cc64 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib)"
+  },
+  {
+   "id": "824bf9a4feca5405",
+   "description": "version 1: 10/2016",
+   "why": "description taken from dropped copy 39b49d3020f37def (raw:ltspice-yahoo-group/lib/MAX9922_test/MAX9922_test/MAX9922.LIB)"
+  },
+  {
+   "id": "830cca78a01be843",
+   "pins": [
+    "IN+",
+    "IN-",
+    "Vcc",
+    "GND",
+    "OUT"
+   ],
+   "why": "pin names from dropped copy 41b608660fd94d63 (same bench pin roles [0, 1, 4, 2, 3])"
+  },
+  {
+   "id": "92ed1f8f77f08f45",
+   "description": "V+ IN+ IN- V- LATCH GND OUT+ OUT-",
+   "why": "description taken from dropped copy b2c5e692a421d7f5 (kicad:uncategorized/spice_complete/LTC_ampliop.lib)"
+  },
+  {
+   "id": "eb7eb4bd29bb61f9",
+   "description": "HAR Sngl WideB HiZ OpAmp pkg:DIP8 3,2,7,4,6",
+   "why": "description taken from dropped copy 187d9992d04337b1 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/OPAMPS.LIB)"
+  },
+  {
+   "id": "f4b33fc5e20f5975",
+   "description": ".SUBCKT LM193 1 3 2 4 5 (analog)",
+   "why": "description taken from dropped copy 9233ea400b6d4989 (raw:ltspice-yahoo-group/messages/Files sorted by message number/msg_19821/Dan's schematic/LM393.mod)"
+  }
+ ],
+ "rename": [
+  {
+   "id": "c4dacb3da52596cc",
+   "mpn": "TOGGLE_NAND3_0",
+   "why": "generic block name `NAND3_0` is defined by 2 unrelated vendor models; this one is the block inside TOGGLE (microcap-12/power456.lib)"
+  },
+  {
+   "id": "0637e11e8c33b9f4",
+   "mpn": "TOGGLE_NAND3_1",
+   "why": "generic block name `NAND3_1` is defined by 2 unrelated vendor models; this one is the block inside TOGGLE (microcap-12/power456.lib)"
+  },
+  {
+   "id": "f8910f443717f803",
+   "mpn": "delay1_comp10",
+   "why": "generic block name `comp10` is defined by 2 unrelated vendor models; this one is the block inside delay1 (kraus-spice-model-cd/Vendor List/Spice-Models-collection/elantec.lib)"
+  },
+  {
+   "id": "baa00b81e86d2107",
+   "mpn": "delay_comp10",
+   "why": "generic block name `comp10` is defined by 2 unrelated vendor models; this one is the block inside delay (uncategorized/spice_complete/EL3.LIB)"
+  }
+ ],
+ "fix": [],
+ "retire": [],
+ "rekind": [
+  {
+   "id": "0637e11e8c33b9f4",
+   "to": "logic",
+   "why": "`NAND3_1` is a logic gate block; filed as comparator only because its file header mentions it"
+  },
+  {
+   "id": "548b25f8c5354346",
+   "to": "logic",
+   "why": "`NAND` is a logic gate block; filed as comparator only because its file header mentions it"
+  },
+  {
+   "id": "61dba8e9264432f0",
+   "to": "opamp",
+   "why": "mc1558 is an op-amp (datasheet family), filed as comparator"
+  },
+  {
+   "id": "6f6cefcec5d69017",
+   "to": "opamp",
+   "why": "mc1741 is an op-amp (datasheet family), filed as comparator"
+  },
+  {
+   "id": "b620bd1f4fda07bf",
+   "to": "npn",
+   "why": "a single npn subcircuit (4 pins, 1 transistor(s), 8 elements) filed as comparator only because its file header mentions it"
+  },
+  {
+   "id": "c4dacb3da52596cc",
+   "to": "logic",
+   "why": "`NAND3_0` is a logic gate block; filed as comparator only because its file header mentions it"
+  },
+  {
+   "id": "ddb3ff9857e4063a",
+   "to": "opamp",
+   "why": "MAX9920 is an op-amp (datasheet family), filed as comparator"
+  },
+  {
+   "id": "fbcc3d2843899339",
+   "to": "opamp",
+   "why": "MAX9918 is an op-amp (datasheet family), filed as comparator"
+  }
+ ],
+ "maker": [
+  {
+   "id": "04894f54687aba42",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "198ce223cf37e118",
+   "manufacturer": "Microchip",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "1ae75f2ed71d8312",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "1e9c2d7bd1905d8f",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "20aafe5e1a703d75",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "2421409c1deb78cd",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "28b6642898c4e28a",
+   "manufacturer": "Analog Devices",
+   "why": "`NEC` comes from a community library's header, not from the part's maker; the name family says Analog Devices"
+  },
+  {
+   "id": "2ca8a1a1da7db4ec",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "2e04f9f0ed0c6664",
+   "manufacturer": "Analog Devices",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "2fccc6f286b99c7a",
+   "manufacturer": "Analog Devices",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "3a4cfe31fde06f94",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "3a58a2511710cf7c",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "3d08bc22a9056111",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "3ec58f7cffbd96bc",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "3edba227140d885a",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "42dd0e30c3124273",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "45145283d308a43f",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "`Texas Instruments` (from a community library header) contradicts the part family's maker Analog Devices (Linear Technology)"
+  },
+  {
+   "id": "52e595a299cc0ed0",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "5890531551a6b420",
+   "manufacturer": "Microchip",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "590ecd398684fe6b",
+   "manufacturer": "Renesas (Intersil)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "5af3dd9ad6fe05b4",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "5b2c6e6c193192f4",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "5e47a700aa8ae4e2",
+   "manufacturer": "Microchip",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "67556611ebfea62b",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "69a9850f67afe343",
+   "manufacturer": "Microchip",
+   "why": "`NEC` comes from a community library's header, not from the part's maker; the name family says Microchip"
+  },
+  {
+   "id": "787da15e502d5e55",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "8234eab1bbbe1ec3",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "824bf9a4feca5405",
+   "manufacturer": "Maxim (Analog Devices)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "830cca78a01be843",
+   "manufacturer": "Texas Instruments",
+   "why": "`Cree` (from a community library header) contradicts the part family's maker Texas Instruments"
+  },
+  {
+   "id": "88d45435ad2b10f1",
+   "manufacturer": "Texas Instruments",
+   "why": "taken from the vendor copy ti-pspice/SBOMBU5/tlv3501.lib"
+  },
+  {
+   "id": "8d053041e3f675f9",
+   "manufacturer": "Texas Instruments",
+   "why": "`NEC` comes from a community library's header, not from the part's maker; the name family says Texas Instruments"
+  },
+  {
+   "id": "90e39ddc74241fed",
+   "manufacturer": "Analog Devices",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "9dac258248b1b28d",
+   "manufacturer": "Analog Devices",
+   "why": "taken from the dropped copies (they agree)"
+  },
+  {
+   "id": "9e2bdcce46a65376",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "a20d695a4e439d60",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "ade75bb7388473e3",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "b3459057011c2e92",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "b37c9ad2c4099796",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "`Texas Instruments` (from a community library header) contradicts the part family's maker Analog Devices (Linear Technology)"
+  },
+  {
+   "id": "ba96e6c03c787781",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "bbf53dd9b1c2645a",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "bcbcd62682061063",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "c1f57652bb221c85",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "`Texas Instruments` (from a community library header) contradicts the part family's maker Analog Devices (Linear Technology)"
+  },
+  {
+   "id": "cab2c081a3cdc25e",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "cab534a4e2a54cef",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "cae8586564ab4782",
+   "manufacturer": "Analog Devices",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "cbcbe4303e06133e",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "cd616fe8af077eee",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "d0d821a40dd7b3f7",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "d22d533e6c7d003e",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "d57eafc959ce879e",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "d5a0dc383631955c",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "d726b80fdd5b11de",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "da0d5aaa3cf92133",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "dab44e28ee7d0823",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "dbf39342c1c7fc63",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "dc1125fbad21fffe",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "dc386cb556df1e62",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "e1d4f2f9484e5d88",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "e6451e66dafbdbb1",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "e8c91b34089e608a",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "eae4159c97b4f2b4",
+   "manufacturer": "Analog Devices (Linear Technology)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "eb7eb4bd29bb61f9",
+   "manufacturer": "Renesas (Intersil)",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "f4b33fc5e20f5975",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "f882031f234c562f",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "fb6b4dd5b225cad0",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "fb9f02bc98a22ff6",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "fcd52d1949e38264",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "fe3b1b0d900217d3",
+   "manufacturer": "Renesas (Intersil)",
+   "why": "the part family's maker (no copy names one)"
+  }
+ ],
+ "checked": [
+  {
+   "mpn": "AD8561",
+   "keep": "9dac258248b1b28d",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD8561.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "ADCMP601",
+   "keep": "6c0ec8b729777e01",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/ADCMP600_601_602.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LM2901",
+   "keep": "15d1727490c4a498",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm2901.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "LM2903",
+   "keep": "15bc1dd4d78a5b37",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm2903.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LM311",
+   "keep": "601368bebff20b7d",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm311.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LM319",
+   "keep": "2ca8a1a1da7db4ec",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm319-n.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LM339",
+   "keep": "dc1125fbad21fffe",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm339.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "LM393",
+   "keep": "f4b33fc5e20f5975",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "LMV331",
+   "keep": "a4c4dcbb3103cc4b",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lmv331.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "LT1011",
+   "keep": "b61b8ab4a2c128e0",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/lt1011.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LT1016",
+   "keep": "6a260d8c78ccabfd",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/lt1016.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LT1394",
+   "keep": "92ed1f8f77f08f45",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1394fc.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LT1671",
+   "keep": "ab523a5ce14356bf",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1671fa.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LT1715",
+   "keep": "822f02af21dd3b6d",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1715fa.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LT1719",
+   "keep": "e5c2b9e4011a0c37",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1719fa.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "LT1720",
+   "keep": "91d77d3570b61a18",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/17201fb.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "LTC1440",
+   "keep": "168744fbaf2b32f3",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/144012fa.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "LTC6752",
+   "keep": "c77c1c8d54f8341b",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/LTC6752.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "MAX907",
+   "keep": "2367376c401d8c17",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX907-MAX909.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "MAX909",
+   "keep": "1c8a60e406ecdc97",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX907-MAX909.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "MCP6541",
+   "keep": "1a604b099e1acc51",
+   "datasheet": "https://ww1.microchip.com/downloads/en/DeviceDoc/21696H.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "MCP6561",
+   "keep": "3c10d7f1bd048505",
+   "datasheet": "https://ww1.microchip.com/downloads/en/DeviceDoc/22139C.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "NCS2200",
+   "keep": "4c2b096417ff7a34",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/ncs2200-d.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "TL331",
+   "keep": "e738e57234f785b0",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tl331.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLC339",
+   "keep": "ba96e6c03c787781",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlc339.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLC3702",
+   "keep": "ade75bb7388473e3",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlc3702.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLC372",
+   "keep": "b74f0b19e184580f",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlc372.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLC393",
+   "keep": "e0f37dbffe03437b",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlc393.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "TLV1701",
+   "keep": "298a362603c174af",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv1701.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLV1805",
+   "keep": "98027c29a4c71de5",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv1805.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "TLV3011",
+   "keep": "961154718e93d897",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv3011.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLV3012",
+   "keep": "7d68c62adde284bb",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv3012.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLV3201",
+   "keep": "830cca78a01be843",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv3201.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLV3501",
+   "keep": "88d45435ad2b10f1",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv3501.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "TLV7011",
+   "keep": "07730fd088d1d189",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv7011.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLV7021",
+   "keep": "36f3ac8a0cc19e5b",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv7021.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "TLV9032",
+   "keep": "f217b00c4a1d79bd",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv9032.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "measured": "pp",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "lmv339",
+   "keep": "266675cb16213d1d",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lmv339.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "lmv393",
+   "keep": "e9d625e11f8aee84",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lmv393.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "measured": "oc",
+    "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
+   }
+  },
+  {
+   "mpn": "max961",
+   "keep": "e1082d6e7117f120",
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX961-MAX999.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "pp",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  },
+  {
+   "mpn": "tlv9022",
+   "keep": "6ff5c3fd285a53f8",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlv9022.pdf",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "output",
+    "expected": "oc",
+    "why": "output stage not measured (pin roles unknown or the raw model does not run in plain ngspice)"
+   }
+  }
+ ],
+ "flags": [],
+ "counts": {
+  "before": {
+   "entries": 544,
+   "mpns": 423
+  },
+  "after": {
+   "entries": 566,
+   "mpns": 566
+  },
+  "dropped": 126,
+  "renamed": 4,
+  "fixed": 0,
+  "retired": 0,
+  "rekinded_out": 8,
+  "dropped_into_other_kind": 9,
+  "rekinded_in": 156,
+  "maker": 68,
+  "meta": 9,
+  "checked": 41,
+  "flags": 0
+ }
+}
