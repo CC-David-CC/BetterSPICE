@@ -2307,6 +2307,54 @@
    "id": "bef9751ea44668fe",
    "to": "diode",
    "why": "a diode subcircuit (2 pins, 1 diode(s), 13 elements) filed as reference only because its file header mentions it"
+  },
+  {
+   "id": "1a0982fb5d1dafd6",
+   "mpn": "BUF04",
+   "to": "other",
+   "held": true,
+   "why": "BUF04 is a buffer amplifier",
+   "followup2": true
+  },
+  {
+   "id": "f22ffd3198ad1eb4",
+   "mpn": "REF1442",
+   "to": "other",
+   "held": false,
+   "why": "2-pin internal reference block of an LTC comparator (rout 3 kohm, 4 V), not a stand-alone reference",
+   "followup2": true
+  },
+  {
+   "id": "fbf3e00b4a304ee4",
+   "mpn": "REF1443",
+   "to": "other",
+   "held": true,
+   "why": "2-pin internal reference block of an LTC comparator (rout 3 kohm, 4 V), not a stand-alone reference",
+   "followup2": true
+  },
+  {
+   "id": "0d5d4803fb874d42",
+   "mpn": "REF1444",
+   "to": "other",
+   "held": false,
+   "why": "2-pin internal reference block of an LTC comparator (rout 3 kohm, 4 V), not a stand-alone reference",
+   "followup2": true
+  },
+  {
+   "id": "fd6ed7d89dc50c47",
+   "mpn": "REF1445",
+   "to": "other",
+   "held": false,
+   "why": "2-pin internal reference block of an LTC comparator (rout 3 kohm, 4 V), not a stand-alone reference",
+   "followup2": true
+  },
+  {
+   "id": "f0644fb7ab8552a1",
+   "mpn": "REF1540",
+   "to": "other",
+   "held": false,
+   "why": "2-pin internal reference block of an LTC comparator (rout 3 kohm, 4 V), not a stand-alone reference",
+   "followup2": true
   }
  ],
  "maker": [
@@ -2629,6 +2677,41 @@
     "expected": 1.24,
     "measured": 1.2444
    }
+  },
+  {
+   "mpn": "REF3220",
+   "datasheet": "https://www.ti.com/document-viewer/REF3225/datasheet/GUID-5F1577AF-D1DB-4EAE-9DAF-8A3E1C4CE1F3 (SBVS058D)",
+   "result": "ok",
+   "detail": "2.048 V +-0.2 %; model 2.0491 V (bench fault: EN pin of the numbered pin list left open)",
+   "followup2": true
+  },
+  {
+   "mpn": "REF3225",
+   "datasheet": "same",
+   "result": "ok",
+   "detail": "2.500 V +-0.2 %; model 2.5004 V",
+   "followup2": true
+  },
+  {
+   "mpn": "REF3230",
+   "datasheet": "same",
+   "result": "ok",
+   "detail": "3.000 V +-0.2 %; model 3.0005 V",
+   "followup2": true
+  },
+  {
+   "mpn": "AD584",
+   "datasheet": "https://datasheetspdf.com/pdf/790218/AnalogDevices/AD584/1",
+   "result": "flagged",
+   "detail": "10.000 V +-30/10/5 mV (J/K/L) at 25 C; vendor models read 10.069 / 10.090 / 10.095 V with 10 kohm on the 10 V pin: they run and regulate from 11 V but read 70-95 mV high; not changed",
+   "followup2": true
+  },
+  {
+   "mpn": "AD587",
+   "datasheet": "https://manualmachine.com/analogdevices/ad587/4001847-datasheet",
+   "result": "flagged",
+   "detail": "10.000 V +-10 mV (J) / +-5 mV (K, L); vendor models read 9.979 / 9.983 V: 12-21 mV low; not changed",
+   "followup2": true
   }
  ],
  "flags": [],
@@ -2653,5 +2736,69 @@
   "meta": 2,
   "checked": 16,
   "flags": 0
+ },
+ "restore": [
+  {
+   "id": "1cc050a17e6d9ccd",
+   "mpn": "AD584",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "81827fa2489accc7",
+   "mpn": "AD584K_AD",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "0b4a9ec0c13b51e6",
+   "mpn": "AD584L_AD",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "393df99948a8f3e2",
+   "mpn": "REF3230",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "f62debfbf07933eb",
+   "mpn": "REF3233",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "5a4dc5f42f28cfc4",
+   "mpn": "REF3240",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  }
+ ],
+ "unresolved": [
+  {
+   "id": "4e5827e8e1f5f813",
+   "mpn": "LTC6655-1.25",
+   "held": false,
+   "why": "Runs (converted), but no pin order tried gives a reference voltage of 0.3-12 V (shunt from 2.2 kΩ, series into 10 kΩ; pins 1 2 3 4 5).",
+   "followup2": true
+  }
+ ],
+ "followup2_j": {
+  "agent": "J",
+  "generated": "2026-11-01T00:41:46+02:00",
+  "about": "follow-up round 2 (31 Oct): entries marked followup2:true; restore = broken or held ids that pass with the follow-up-2 bench, rekind = misfiled, unresolved = real part the bench cannot judge"
  }
 }

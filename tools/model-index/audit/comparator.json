@@ -1402,6 +1402,110 @@
    "id": "fbcc3d2843899339",
    "to": "opamp",
    "why": "MAX9918 is an op-amp (datasheet family), filed as comparator"
+  },
+  {
+   "id": "13f71a6f381bdc79",
+   "mpn": "RSFLOP",
+   "to": "other",
+   "held": true,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "0325c28cd6ca4ed9",
+   "mpn": "SG137",
+   "to": "regulator",
+   "held": true,
+   "why": "SG137 is a negative adjustable regulator (LM137 family)",
+   "followup2": true
+  },
+  {
+   "id": "39eb5ccf6462a6c7",
+   "mpn": "BUCKAVG",
+   "to": "other",
+   "held": false,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "769961430c6825a1",
+   "mpn": "TLV7081",
+   "to": "other",
+   "held": false,
+   "why": "TLV7081: 4-pin (VEE VCC IN OUT) single-input part, not a two-input comparator",
+   "followup2": true
+  },
+  {
+   "id": "b316ef37394d432e",
+   "mpn": "TFFLOP101X",
+   "to": "other",
+   "held": true,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "481cb7d159bc6ad3",
+   "mpn": "XFMR_MC",
+   "to": "other",
+   "held": true,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "baa00b81e86d2107",
+   "mpn": "comp10",
+   "to": "other",
+   "held": true,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "faeb74568ae642ac",
+   "mpn": "OR3101X",
+   "to": "other",
+   "held": true,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "7bde34dee7864d25",
+   "mpn": "XFMR2_MC",
+   "to": "other",
+   "held": true,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "ac3e8584b529c133",
+   "mpn": "MAX9618",
+   "to": "opamp",
+   "held": true,
+   "why": "MAX9618 is a nanopower op amp (Maxim)",
+   "followup2": true
+  },
+  {
+   "id": "799cf075fce74496",
+   "mpn": "LATCHCMP",
+   "to": "other",
+   "held": false,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "6286f8043d57f8c8",
+   "mpn": "XFMR1_MC",
+   "to": "other",
+   "held": true,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
+  },
+  {
+   "id": "c0ec541f0b503848",
+   "mpn": "COMPHYST_BHAVE_NCP1607r1",
+   "to": "other",
+   "held": true,
+   "why": "building block (transformer / averaged converter / flip-flop / latch / behavioural comparator without supply pins), not a comparator part",
+   "followup2": true
   }
  ],
  "maker": [
@@ -2274,6 +2378,27 @@
     "measured": "oc",
     "bench": "audit_ics_bench.py comparator (100 kOhm to ground vs 10 kOhm pull-up)"
    }
+  },
+  {
+   "mpn": "MAX9011",
+   "datasheet": "https://es.datasheetq.com/pdf-html/161044/MaximIC/5page/MAX9011.html",
+   "result": "ok",
+   "detail": "TTL outputs: VOH 2.7 V typ (2.4 V at 4 mA), VOL 0.3-0.5 V; LE low transparent; model VOH 2.9 V, VOL 0.5 V (bench required a rail-to-rail output)",
+   "followup2": true
+  },
+  {
+   "mpn": "LM311",
+   "datasheet": "https://www.ti.com/document-viewer/LM311/datasheet/specifications",
+   "result": "ok",
+   "detail": "pin 1 (GND) is the emitter of the open-collector output; response time 165 ns (model 33 ns, 5 V, 10 kohm, large overdrive); bench fault: the OUTPUT GROUND header pin was left open",
+   "followup2": true
+  },
+  {
+   "mpn": "MAX912",
+   "datasheet": "model header (LE low is transparent; the LE pin has a 20 uA pull-up)",
+   "result": "ok",
+   "detail": "bench fault: latch pin left open (floats high = latched)",
+   "followup2": true
   }
  ],
  "flags": [
@@ -2308,5 +2433,476 @@
   "agent": "F",
   "generated": "2026-10-31T13:50:31+02:00",
   "about": "follow-up F (31 Oct): entries marked followup:true; restore = retired ids that pass with the follow-up build"
+ },
+ "restore": [
+  {
+   "id": "8234eab1bbbe1ec3",
+   "mpn": "LT1011A",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "a60b95c4ada5fc03",
+   "mpn": "LP311T",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "106a7853ed135dc7",
+   "mpn": "MAX9910",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "1b05192d99cc6c93",
+   "mpn": "MAX913",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "642a4e8012d2a026",
+   "mpn": "LP211/301/TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "b37c9ad2c4099796",
+   "mpn": "LT1016/101/TI",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "cbcbe4303e06133e",
+   "mpn": "LM311T",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "36262490312379b3",
+   "mpn": "NE527",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "9bbbfb512b5338a0",
+   "mpn": "AD8611_AD",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "eae4159c97b4f2b4",
+   "mpn": "LT1016T",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "a20d695a4e439d60",
+   "mpn": "LT1011T",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "7656dc2f6e1a7958",
+   "mpn": "max913/MXM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "4b2ef1b378bec558",
+   "mpn": "LP311/301/TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "5dc538a359483a71",
+   "mpn": "max962",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "1c8a60e406ecdc97",
+   "mpn": "MAX909",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "955fc1cc0a8f5b1c",
+   "mpn": "MAX9011CMP",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "fe3b1b0d900217d3",
+   "mpn": "HA-5154",
+   "status": "converted",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "168744fbaf2b32f3",
+   "mpn": "LTC1440",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "4063f1f745ceba25",
+   "mpn": "max909/MXM",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "a4b9b2058578a7ab",
+   "mpn": "LP111P",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "731dd95cb442fa19",
+   "mpn": "MAX999CMP",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "75ec51ad39d90b73",
+   "mpn": "max961_MX",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "9dc5abfd051fdca5",
+   "mpn": "VoltageComparators_AD8611",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "3dc06c22c29d9f15",
+   "mpn": "MAX903",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "5d594956461ea4fa",
+   "mpn": "MAX9141",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "2b577457b5854ed7",
+   "mpn": "LP211",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "9672f2aa79611103",
+   "mpn": "max913_MX",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "b9bb5ad8802fbdde",
+   "mpn": "max909_MX",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "c1f57652bb221c85",
+   "mpn": "LT1011A/301/TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "e8b93c55bc2a87d4",
+   "mpn": "LP111T",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "36f3ac8a0cc19e5b",
+   "mpn": "TLV7021",
+   "status": "converted",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "650b82e1d1dcebdd",
+   "mpn": "LP311",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "4d2d4674e253bb48",
+   "mpn": "LM311/301/TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "2e9eb6b4b9e4b05c",
+   "mpn": "max912_MX",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "2b4541046eecfb9b",
+   "mpn": "MCP6031COMP",
+   "status": "converted",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "4d1a956c42165c48",
+   "mpn": "MAX912",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "17668f7a12b5e3ec",
+   "mpn": "max912/MXM",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "2decd479a98b8467",
+   "mpn": "MAX9011",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "e1082d6e7117f120",
+   "mpn": "max961",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "4ac4cedeac431fe0",
+   "mpn": "MAX9013",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "24f2eb977a32d2b0",
+   "mpn": "max962_MX",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "b965305f4701b8ab",
+   "mpn": "LP211T",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "04894f54687aba42",
+   "mpn": "LT1016_TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "249d91596ba0e9cc",
+   "mpn": "LP111",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "cab534a4e2a54cef",
+   "mpn": "LT1011_TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "f4bebf9032ba4c71",
+   "mpn": "MAX9012CMP",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "45145283d308a43f",
+   "mpn": "LT1011/301/TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "1e9c2d7bd1905d8f",
+   "mpn": "LT1011A_TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "c32cf4e5f385dbbc",
+   "mpn": "LP111/301/TI",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  }
+ ],
+ "unresolved": [
+  {
+   "id": "d0f4f85566dbed77",
+   "mpn": "LTC1440_LT",
+   "held": true,
+   "why": "Runs (converted), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 11 electrical probes of supply and signal pins (stopped at",
+   "followup2": true
+  },
+  {
+   "id": "cdfe6f13fc1f0978",
+   "mpn": "VoltageComparators_AD8561",
+   "held": false,
+   "why": "Runs (works), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 1388 electrical probes of supply and signal pins (stopped at t",
+   "followup2": true
+  },
+  {
+   "id": "92ed1f8f77f08f45",
+   "mpn": "LT1394",
+   "held": true,
+   "why": "Runs (converted), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 682 electrical probes of supply and signal pins (stopped a",
+   "followup2": true
+  },
+  {
+   "id": "a9723b0acca9a9f3",
+   "mpn": "MAX9645",
+   "held": true,
+   "why": "Runs (converted), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies; pins VCC GND GND IN OUT). Other benches failed: Runs (converted",
+   "followup2": true
+  },
+  {
+   "id": "6e4fb1461f78d9fe",
+   "mpn": "TLV3604",
+   "held": true,
+   "why": "Runs (works), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 2 electrical probes of supply and signal pins; pins IN+ IN- VC",
+   "followup2": true
+  },
+  {
+   "id": "6a260d8c78ccabfd",
+   "mpn": "LT1016",
+   "held": true,
+   "why": "Runs (converted), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 1032 electrical probes of supply and signal pins (stopped ",
+   "followup2": true
+  },
+  {
+   "id": "00c6b85f12c5977d",
+   "mpn": "VoltageComparators_LM311",
+   "held": false,
+   "why": "Runs (works), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 816 electrical probes of supply and signal pins; pins gnd _net",
+   "followup2": true
+  },
+  {
+   "id": "f80d2729cd5ef15f",
+   "mpn": "TLV3811",
+   "held": false,
+   "why": "Runs (works), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 2 electrical probes of supply and signal pins; pins IN+ IN- VC",
+   "followup2": true
+  },
+  {
+   "id": "caac3ebcc06d16a5",
+   "mpn": "MAX9060",
+   "held": true,
+   "why": "Runs (converted), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 12 electrical probes of supply and signal pins; pins REF G",
+   "followup2": true
+  },
+  {
+   "id": "4c2b096417ff7a34",
+   "mpn": "NCS2200",
+   "held": true,
+   "why": "Runs (works), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 112 electrical probes of supply and signal pins; pins 4 3 11 2",
+   "followup2": true
+  }
+ ],
+ "followup2_j": {
+  "agent": "J",
+  "generated": "2026-11-01T00:41:46+02:00",
+  "about": "follow-up round 2 (31 Oct): entries marked followup2:true; restore = broken or held ids that pass with the follow-up-2 bench, rekind = misfiled, unresolved = real part the bench cannot judge"
  }
 }

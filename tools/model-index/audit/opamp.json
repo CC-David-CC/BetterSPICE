@@ -37693,6 +37693,13 @@
    "why": "Maxim/ADI model with a SHDN pin: the shut-down logic is a latch built on a capacitor with IC=0 and a transconductor (C1000 / G1000 in MAX4233); a DC operating point lands in the shut-down state for every SHDN level, so the output sticks at the negative rail (checked with SHDN at V+, V- and 0). It needs a transient start-up that the DC follower bench does not have",
    "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
    "followup": true
+  },
+  {
+   "id": "0865f773ef88b130",
+   "mpn": "lm324_pspice",
+   "why": "dummy 5-pin placeholder subcircuit (\"DUMMY LM324\"), not a model of the part",
+   "tried": "role search over all pin orders; the subcircuit is a 5-pin placeholder",
+   "followup2": true
   }
  ],
  "rekind": [
@@ -38500,6 +38507,2574 @@
    "to": "other",
    "why": "fixed-gain amplifier (pins IN VDD GND OUT), no inverting input; cannot be wired as a unity-gain follower; runs as other (works)",
    "followup": true
+  },
+  {
+   "id": "2706d5542cd5d6ee",
+   "mpn": "AD22050N/AD",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "2cf43442031d4ecf",
+   "mpn": "AD22050T/AD",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "6f68152c6ea91b5c",
+   "mpn": "AD22057N/AD",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "b04fd332d74ee8c2",
+   "mpn": "AD22057T/AD",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "df31a18185cc95cf",
+   "mpn": "ad605an_AD",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "55995a79a86664e5",
+   "mpn": "AD620",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "90316f1f5ed59c9d",
+   "mpn": "AD620/AD",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "6cf24c4d3632ecc3",
+   "mpn": "AD620A",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "c8260ac0ee03f6f2",
+   "mpn": "AD620A/AD",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "f659f8228e0cc90d",
+   "mpn": "AD620B",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "6069c7ca4deca923",
+   "mpn": "AD620B/AD",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "0c256902ff20925d",
+   "mpn": "AD620S",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "178bf9485d1cbde9",
+   "mpn": "AD620S_AD",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "0091aaf6bb2126bb",
+   "mpn": "AD623",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "c24d9f4343ba5c17",
+   "mpn": "AD623_AD",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "64164de3d8a8c8e6",
+   "mpn": "AD626A",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "2eeef8316ec6fc99",
+   "mpn": "AD626A_AD",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "934d1def7226eb90",
+   "mpn": "ad629",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "87b8259d66b4e494",
+   "mpn": "AD629A_AD",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "794efd7da7c71942",
+   "mpn": "AD629B_AD",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "bbc3d7259a42aeee",
+   "mpn": "AD633",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "d75a95bec0b049ec",
+   "mpn": "AD633_AD",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "7dea3af3a65d97fa",
+   "mpn": "AD633J",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "ab429a2e1becd4fc",
+   "mpn": "AD633J_AD",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "52ca21221215cef7",
+   "mpn": "AD633S",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "146a171eb7511be8",
+   "mpn": "AD8131",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "45519868f46c8e97",
+   "mpn": "AD8131_AD",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "8f376bc9921ae8ad",
+   "mpn": "AD8133",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "e299ef7293de36ed",
+   "mpn": "AD8139",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "9c64b0d0c707dbb0",
+   "mpn": "AD8145",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "40389edda721bf23",
+   "mpn": "AD8145a",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "ecfed9d5b2da8d03",
+   "mpn": "AD8147",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "58fef462760589c8",
+   "mpn": "AD8148",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "4852763633bc48fe",
+   "mpn": "AD8220",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "bb16dcfc848c89fa",
+   "mpn": "AD8221",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "3a4ea52b67399a32",
+   "mpn": "AD8222",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "7416ea824c849d5e",
+   "mpn": "AD8224",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "51a8c14165c9edcb",
+   "mpn": "AD8225",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "476601adf7a2001b",
+   "mpn": "AD8226",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "d1d40ceedf361c18",
+   "mpn": "AD830",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "f90b7124760be4cf",
+   "mpn": "ad8307",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "53b00b21bd135925",
+   "mpn": "AD830_AD",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "27997895a964f1fe",
+   "mpn": "AD8421",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "64d7f3bbed71e875",
+   "mpn": "AD8422",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "81873dadf3536593",
+   "mpn": "AD8429",
+   "to": "other",
+   "held": true,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "ea106d009ed291d7",
+   "mpn": "AD8475",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "99d9104fa641896f",
+   "mpn": "ADA4830",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "26817c29b32f0fb7",
+   "mpn": "ADA4927",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "537e4187e75b468f",
+   "mpn": "ADA4932-Amp",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "e92cde0be4ec866c",
+   "mpn": "ADA4937",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "df244fec5e8eb5ac",
+   "mpn": "ADA4950",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "b785656cb40e87dd",
+   "mpn": "AMP3802",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "89604d47d94d8699",
+   "mpn": "AMP3845",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "59a570bbf5ad41dd",
+   "mpn": "ANDS2",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "904acb5535a1faae",
+   "mpn": "CA3080",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "b0a53cccb3f07f6f",
+   "mpn": "CA3085",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "8e69242bcbff9631",
+   "mpn": "Dyn_SR",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "4729db975ce510c1",
+   "mpn": "EL7144_EL",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "e5875d9010b5a4fc",
+   "mpn": "EL7144E",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "a3ef43bda76261e4",
+   "mpn": "EL7155C",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "b63746cfb45cb929",
+   "mpn": "EL7156C",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "1ebe2d6ac21bf8e1",
+   "mpn": "EL7158I",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "f2439eace2491e1f",
+   "mpn": "EL7182_EL",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "7f0052bb7ed5f08d",
+   "mpn": "EL7242_EL",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "89eebc16d7e73066",
+   "mpn": "EL7243_EL",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "f3f9c4abc754d513",
+   "mpn": "EL7457C",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "4039957f1bffb0be",
+   "mpn": "EL7661_EL",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "404918f46008a067",
+   "mpn": "ELH0033",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "93fa8bf779d13ae0",
+   "mpn": "EN2016",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "97bf5fade927efb2",
+   "mpn": "EP2015",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "eb18a2e999f3d47c",
+   "mpn": "Ideal_Sample_Hold",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "faa2b87394efbeff",
+   "mpn": "INA103",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "715725e8bbc9237d",
+   "mpn": "INA103_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "fa5e2ecba1dda7ef",
+   "mpn": "INA103E",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "f35e45d2439859bb",
+   "mpn": "INA103E_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "0bbb87765766cd5e",
+   "mpn": "INA110",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "19486d780015111b",
+   "mpn": "INA110_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "b03b695930f21f18",
+   "mpn": "INA110E",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "ffdc56c8bb811735",
+   "mpn": "INA110E_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "138f2240fb5bdd5b",
+   "mpn": "INA111",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "d9cee5292e971393",
+   "mpn": "INA111_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "3a632b509337bc81",
+   "mpn": "INA111E_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "84b40d418bc0008e",
+   "mpn": "INA111Z/BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "f2533c91f059534f",
+   "mpn": "INA115",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "381227e66ee5cc03",
+   "mpn": "INA115_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "9d60c1dc6e4b29e7",
+   "mpn": "INA115E",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "18c32803ede4bcd5",
+   "mpn": "INA117",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "b8a127ad9521ddb9",
+   "mpn": "INA117_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "e56a2ce3a0d61509",
+   "mpn": "INA117E",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "be9401d6676e5486",
+   "mpn": "INA117E_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "de08096b9792e523",
+   "mpn": "INA118",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "01ea7901e8baebdc",
+   "mpn": "INA118_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "18780c26ef3dff21",
+   "mpn": "INA118E_BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "6ebe8a172ae9c467",
+   "mpn": "INA12",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "f81b06b657f14987",
+   "mpn": "INA121",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "246f6d8d644bb558",
+   "mpn": "INA121E",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "1234199cf98231ac",
+   "mpn": "INA126",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "cd4daaa793d3847f",
+   "mpn": "INA126P",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "f9112deb1e904038",
+   "mpn": "INA126P/BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "cc6a8ba7dd8656bf",
+   "mpn": "INA128",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "c5408d07da4d6e36",
+   "mpn": "INA128/BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "7f64fc06a8de651f",
+   "mpn": "INA128E",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "218ae6b9df600c00",
+   "mpn": "INA128E/BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "c0b5b112b4a61dce",
+   "mpn": "INA129",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "58105ad3d4bb0704",
+   "mpn": "INA129/BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "e91714527ae701ad",
+   "mpn": "INA129E",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "7fa7af24c15a3a0c",
+   "mpn": "INA129E/BB",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "1c18ab499f377767",
+   "mpn": "INA12x",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "3079095831de232d",
+   "mpn": "INA138",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "b8ca2659a16ab2af",
+   "mpn": "INA149",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "674b817dbe3a5a25",
+   "mpn": "INA168",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "22c71016ca285807",
+   "mpn": "INA169",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "1e898a04452533ab",
+   "mpn": "INA170",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "8c352f00e1f78129",
+   "mpn": "INA180A1",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "126b6dbf3939a881",
+   "mpn": "INA180A2",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "88945ecfc921a707",
+   "mpn": "INA180A3",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "ac21ecc4cb74851e",
+   "mpn": "INA180A4",
+   "to": "other",
+   "held": true,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "a202c7f227c555ae",
+   "mpn": "INA181A1",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "64b40313cbd5541c",
+   "mpn": "INA181A2",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "4a31c850fc48ab9d",
+   "mpn": "INA181A3",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "8ac412bd90e4f99e",
+   "mpn": "INA181A4",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "9600ae5496f570ea",
+   "mpn": "INA185A1",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "94c9c59618b748d1",
+   "mpn": "INA185A2",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "5fabada6f6b63d30",
+   "mpn": "INA185A3",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "612b1161a89b8c0a",
+   "mpn": "INA185A4",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "ab461b023a4756c3",
+   "mpn": "INA186A2",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "4532d5c764f020f1",
+   "mpn": "INA186A4",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "c3ed81004a204f65",
+   "mpn": "INA186A5",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "1d70278266de9a8b",
+   "mpn": "INA190A4",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "b271eae8fd459708",
+   "mpn": "INA190A5",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "5f4ea320c51d73f0",
+   "mpn": "INA191A1",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "77325347953cdaa9",
+   "mpn": "INA191A2",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "ee35f842da3874b9",
+   "mpn": "INA191A3",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "d104133ceb8b083d",
+   "mpn": "INA191A4",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "400d2a8c801418d6",
+   "mpn": "INA191A5",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "ec78a87cbf81229f",
+   "mpn": "INA2126",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "383156544d63c9c1",
+   "mpn": "INA2128",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "5e78724f6cd5eb4a",
+   "mpn": "INA2191A5",
+   "to": "other",
+   "held": true,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "4bda2d685bf1b976",
+   "mpn": "INA240A1",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "ea03ffa561d1969b",
+   "mpn": "INA240A2",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "626ef10b90736016",
+   "mpn": "INA240A3",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "05663a668ff63f6f",
+   "mpn": "INA240A4",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "fa4e1c8d94b51767",
+   "mpn": "INA270",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "eba5900c3545c283",
+   "mpn": "INA271",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "5b01372ad43e4ad3",
+   "mpn": "INA280A1",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "8cb27ca1916ba747",
+   "mpn": "INA280A3",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "5d1703c8266a65a6",
+   "mpn": "INA280A5",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "d2fb8f9e6cf83b87",
+   "mpn": "INA290A1",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "4b28a162f66f383b",
+   "mpn": "INA290A2",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "31fb248ce7edd9b8",
+   "mpn": "INA290A3",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "ec7dbafa7adbb6f7",
+   "mpn": "INA326",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "5644b08d22b707da",
+   "mpn": "INA333",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "9f9e52c83322c662",
+   "mpn": "INA500A",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "5da8833fbd420b86",
+   "mpn": "INA500B",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "b13ca974be9f25c4",
+   "mpn": "INA500C",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "f4f103724f83d268",
+   "mpn": "INA826",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "e96cb9a5b21d97c2",
+   "mpn": "ISO130X",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "2dda34a1affb8879",
+   "mpn": "ISO130X/BB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "812693e888ba36f6",
+   "mpn": "IVC102M/BB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "98d55252392f1b14",
+   "mpn": "LF398H",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "cdbc176a0ba7b1fa",
+   "mpn": "LF398J",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "7085424b1bdd9201",
+   "mpn": "LM13600_NS",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "8b5289fa9632ffa5",
+   "mpn": "LM13600N",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "292663bdbe402870",
+   "mpn": "LM13700_NS",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "e22a2d07fa889f93",
+   "mpn": "LM13700N",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "fb27694f1e272707",
+   "mpn": "LM1815",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "d5a3de6cb891cfb3",
+   "mpn": "LM290x",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "30ca220f41eb7bc3",
+   "mpn": "lm3080",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "a89ba10fe44b2cec",
+   "mpn": "LM3080/NS",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "2bc3141b5a0c76b5",
+   "mpn": "LM3302/5_1/TI",
+   "to": "comparator",
+   "held": false,
+   "why": "comparator (name family)",
+   "followup2": true
+  },
+  {
+   "id": "7841658fc9ffcf2c",
+   "mpn": "LM3302_TI",
+   "to": "comparator",
+   "held": false,
+   "why": "comparator (name family)",
+   "followup2": true
+  },
+  {
+   "id": "fbb4aa3775924532",
+   "mpn": "LM3302T",
+   "to": "comparator",
+   "held": false,
+   "why": "comparator (name family)",
+   "followup2": true
+  },
+  {
+   "id": "c688c4297ed79c53",
+   "mpn": "LM386EE",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "8054a7206ea8e3e7",
+   "mpn": "LM3900",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "fd622b6e1435697e",
+   "mpn": "LM3909",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "b142ab8a8c5887e3",
+   "mpn": "LM4755",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "17c572a48a475d9a",
+   "mpn": "LM4871",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "4c02096e861dbf18",
+   "mpn": "LM74610-Q1_TRANS",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "4c81854c5e202b87",
+   "mpn": "LMH5485_SEP",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "4e43a198a46368f8",
+   "mpn": "LMH6502",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "b68ab6d7b911765a",
+   "mpn": "LMH6503",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "86f9876ac75a139b",
+   "mpn": "LMH6523",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "0f924208d338e1ad",
+   "mpn": "LMH6550",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "073bddb3079dd10b",
+   "mpn": "LMH6551",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "3b4e9d377409f89a",
+   "mpn": "LMH6553",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "ccde8ee3bdb60156",
+   "mpn": "LMP7300",
+   "to": "comparator",
+   "held": false,
+   "why": "comparator (name family)",
+   "followup2": true
+  },
+  {
+   "id": "6243098996d874ae",
+   "mpn": "LMP8270",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "091dd34d6bc6d6b2",
+   "mpn": "LMP8601",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "ef70c912ea240608",
+   "mpn": "LMP8602",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "8ae6ce10a19d8cad",
+   "mpn": "LMP8603",
+   "to": "other",
+   "held": true,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "9d969c89d15952ab",
+   "mpn": "LOG100M",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "f65018c8b47f8cfa",
+   "mpn": "LPV7215",
+   "to": "comparator",
+   "held": true,
+   "why": "comparator (name family / pin list IN+ IN- VCC VEE OUT)",
+   "followup2": true
+  },
+  {
+   "id": "ac0f05165a8e58e0",
+   "mpn": "LT1168",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "4ce558421d6093a0",
+   "mpn": "LT1431_LT",
+   "to": "reference",
+   "held": false,
+   "why": "programmable shunt reference",
+   "followup2": true
+  },
+  {
+   "id": "03705a8e5b4c1dfa",
+   "mpn": "LT6411",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "2111df963043653a",
+   "mpn": "LT6552",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "8a4869e6f45d6a17",
+   "mpn": "LT6553",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "8806d2e08ef958ce",
+   "mpn": "LT6554",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "7265ea7e52da75fa",
+   "mpn": "LT6559",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "1602daa17a00ec5a",
+   "mpn": "LT6600-10",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "9f4ee086afcd2307",
+   "mpn": "LT6600-20",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "f5a3ce12f4e29afd",
+   "mpn": "LT6600-25",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "95dd66cdd6740f4e",
+   "mpn": "LTC1043",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "ae98c615cac5cf84",
+   "mpn": "LTC1043_LT",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "19722e76ab7456c8",
+   "mpn": "LTC1563-2",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "36fadd1af89ff937",
+   "mpn": "LTC1563-3",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "b53bd0c54f999648",
+   "mpn": "LTC1841",
+   "to": "comparator",
+   "held": false,
+   "why": "comparator (name family / pin list IN+ IN- VCC VEE OUT)",
+   "followup2": true
+  },
+  {
+   "id": "79a9eba2b1b780ec",
+   "mpn": "LTC1966",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "98b2435732b713a0",
+   "mpn": "LTC1967",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "ca7eb4474c55855b",
+   "mpn": "LTC1968",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "4e5d4e87fe23d361",
+   "mpn": "LTC6101",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "a7c00a6361f12671",
+   "mpn": "LTC6102",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "bb764af34a119e30",
+   "mpn": "LTC6106",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "44bd1c28a7548960",
+   "mpn": "LTC6362",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "98d13032cf30e5f6",
+   "mpn": "LTC6363",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "4aa35bb463003062",
+   "mpn": "LTC6400-14",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "0368c1d35e5105f0",
+   "mpn": "LTC6400-20",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "11b00d3d62c7b9bc",
+   "mpn": "LTC6400-26",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "88fc20855509003c",
+   "mpn": "LTC6400-8",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "4bd6211ebd5f407c",
+   "mpn": "LTC6401-14",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "33cadb87f9dbdb46",
+   "mpn": "LTC6401-20",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "20d5ffb6ad6c3c36",
+   "mpn": "LTC6401-26",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "16ac53cab2a5393d",
+   "mpn": "LTC6401-8",
+   "to": "other",
+   "held": true,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "4c616ba242982cdd",
+   "mpn": "LTC6910-1",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "9f83469809987fe7",
+   "mpn": "LTC6910-2",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "2bc41890464d262a",
+   "mpn": "LTC6910-3",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "2a202f094f74e153",
+   "mpn": "LTC6911-1",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "810dc5e37d19f5f0",
+   "mpn": "LTC6911-2",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "1f7c2deea1be9580",
+   "mpn": "MA01",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "5504c073caacd2e7",
+   "mpn": "MA01_AM",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "fc0b5d46231e5a27",
+   "mpn": "MAT-02/AD",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "df62da4e97172202",
+   "mpn": "MAT-03/AD",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "04f20c1aaa2f5015",
+   "mpn": "MAX4195",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "a5d4db20b5dff9cf",
+   "mpn": "MAX4196",
+   "to": "other",
+   "held": false,
+   "why": "instrumentation / difference amplifier: no unity-gain follower exists, the inverting input is a gain-setting or reference pin",
+   "followup2": true
+  },
+  {
+   "id": "19c7d222f1e1ba17",
+   "mpn": "MAX4363REC1",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "b54c36c5bc9c380a",
+   "mpn": "MAX4363REC2",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "d095dccd5da23de1",
+   "mpn": "MAX4374H",
+   "to": "other",
+   "held": true,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "fe6f6ec086577d0f",
+   "mpn": "MAX4374T",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "6b814e1041c52786",
+   "mpn": "MAX4375T",
+   "to": "other",
+   "held": false,
+   "why": "current-sense / shunt-monitor amplifier (fixed gain, no free inverting input)",
+   "followup2": true
+  },
+  {
+   "id": "1f18b1d2d5b4b86b",
+   "mpn": "MAX4541",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "4dd82a4fa32e7250",
+   "mpn": "MAX4541SPSTNO",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "55d772b28760006d",
+   "mpn": "MAX4542",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "a066afeae1597d98",
+   "mpn": "MAX4542SPSTNC",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "878291f4be3f69f2",
+   "mpn": "MAX4543",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "236c31c6ea51ad06",
+   "mpn": "MAX4543SPSTNC",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "e7a15cc2359bdcdb",
+   "mpn": "MAX4543SPSTNO",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "5b577d4f27b23e7c",
+   "mpn": "MAX4603DUAL",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "30da185c49e2ae6e",
+   "mpn": "MAX4659",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "ccec02415fe1bb44",
+   "mpn": "MAX4667",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "3a1a1983b5507b1a",
+   "mpn": "MAX4669",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "4787d238527cbd18",
+   "mpn": "MAX4684SPDT",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "b40ae7d0863b4114",
+   "mpn": "MAX4685SPDT",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "f1b7cc22740b00a2",
+   "mpn": "MAX4714SPDT",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "ec1e21ea6b90d567",
+   "mpn": "MAX4717SPDT",
+   "to": "other",
+   "held": true,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "4cb29042ca5deb9e",
+   "mpn": "MAX4718SPDT1",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "1a237d23b0b3f838",
+   "mpn": "MAX4718SPDT2",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "fac1d74c1d6dd922",
+   "mpn": "MAX4719SPDT",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "775142dcac8f8b5e",
+   "mpn": "MAX4754SPDT",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "217497b7c2abe9e0",
+   "mpn": "MAX4891ETH",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "d2e874df10f700c0",
+   "mpn": "MAX4891LED",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "9bb4416e3f43c1a7",
+   "mpn": "MAX4892ETH",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "52d80ec31d610f5e",
+   "mpn": "MAX4892LED",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "a6e2bbcea25d8b9c",
+   "mpn": "MAX4906F",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "1aeeca142d6435f2",
+   "mpn": "MC1468",
+   "to": "regulator",
+   "held": true,
+   "why": "voltage regulator",
+   "followup2": true
+  },
+  {
+   "id": "763224bfecfb164e",
+   "mpn": "MC1489",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "d41c3ea7d8dc5f56",
+   "mpn": "MC1489A",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "b2c9048952727f74",
+   "mpn": "MC1496",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "f08a2d5839842a2b",
+   "mpn": "MC1496M",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "cac55492d8032f76",
+   "mpn": "MC1496P",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "d55cc048b76abe5d",
+   "mpn": "MC33161",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "5362bf5e00fe99a9",
+   "mpn": "MC33262",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "7a1ee2e4d6cc5aaa",
+   "mpn": "MC33341",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "0f19ac9f6b732898",
+   "mpn": "MC33364D1",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "b9301e3120255c1a",
+   "mpn": "MC33364D2",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "ba59b759ab593364",
+   "mpn": "MC33370_MC",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "ee76fef3530f092c",
+   "mpn": "MC33370AC_MC",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "5fd74fed1dc64c3d",
+   "mpn": "MC33371_MC",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "cce1a9ba54123694",
+   "mpn": "MC33373_MC",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "154c4165bb91bec2",
+   "mpn": "MLT04/AD",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "e7318728bc708dee",
+   "mpn": "MLT04G/AD",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "ad8b04ac18a76b36",
+   "mpn": "MOTOR",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "e13317abe29cdeb3",
+   "mpn": "MPC100X1/BB",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "46da86b348a60169",
+   "mpn": "MPC100X2/BB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "3dbcc1838068304b",
+   "mpn": "MPC102X1",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "34652105b81797c4",
+   "mpn": "MPC102X1/BB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "0a34e3be4675277e",
+   "mpn": "MPC104X1",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "a0e587112cfb4ce7",
+   "mpn": "MPC104X1/BB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "c25b5358edcc3fed",
+   "mpn": "OPA1632",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "e6f6af6a6151e596",
+   "mpn": "OPA615",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "103cf7b0861de095",
+   "mpn": "OPA675M",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "34bca7d2c6dbdf77",
+   "mpn": "OPA675M_BB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "a2e327ffb1ee78c4",
+   "mpn": "OPA675MB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "57a37fc02b6847a8",
+   "mpn": "OPA676M",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "46f7d7fe4ab94b96",
+   "mpn": "OPA676M_BB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "6d855c93eccef29f",
+   "mpn": "OPA676MB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "670a801228bcba50",
+   "mpn": "OPA860_OTA",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "9aba3e3f8c4aa25f",
+   "mpn": "OPA861",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "5c8a0a9c2f6cc4d7",
+   "mpn": "OPA861_Model",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "65c38b069d77ba73",
+   "mpn": "OPA875",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "51e03d5eff51db2a",
+   "mpn": "OPAx875",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "c613f2db82d71d97",
+   "mpn": "OPT101",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "8cf7c47a3cdb1266",
+   "mpn": "OPT101/BB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "caccd729158f3e4e",
+   "mpn": "PFC.SUB",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "86d95310def42af6",
+   "mpn": "PFC.SUB_XOPAMP",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "1c11658ec6a5c255",
+   "mpn": "PGA206",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "1c1c74c0557b6ed7",
+   "mpn": "PGA207",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "407d373d29ab7189",
+   "mpn": "PSRC1",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "4c2cabca9f22bee3",
+   "mpn": "R_S_FF",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
+  },
+  {
+   "id": "c679de291e75c627",
+   "mpn": "SSM-2210/AD",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "41fe94dde21f5bc0",
+   "mpn": "SSM-2220/AD",
+   "to": "other",
+   "held": true,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "c72f3ef8e10b4755",
+   "mpn": "THS4130",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "18faf1f1cac74f9c",
+   "mpn": "THS4281",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "c558bbf776dc48c1",
+   "mpn": "THS4521",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "000b5ee32d53cc13",
+   "mpn": "THS4522",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "c18401905d679dc4",
+   "mpn": "THS4524",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "47e7e18cb1b3e665",
+   "mpn": "THS4541",
+   "to": "other",
+   "held": false,
+   "why": "fully differential / fixed-gain / variable-gain amplifier: no unity-gain single-ended follower exists",
+   "followup2": true
+  },
+  {
+   "id": "638ffd9119d7e4fb",
+   "mpn": "TLC4066",
+   "to": "other",
+   "held": false,
+   "why": "analog switch / multiplexer",
+   "followup2": true
+  },
+  {
+   "id": "a7d87ee7f60f5d87",
+   "mpn": "TLV6722",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (controller / FET driver / pin driver / switch / matched transistor pair / sample-hold / gated or multiplexed amplifier)",
+   "followup2": true
+  },
+  {
+   "id": "3b2e05b6ea80d139",
+   "mpn": "UA723/27C",
+   "to": "regulator",
+   "held": false,
+   "why": "voltage regulator",
+   "followup2": true
+  },
+  {
+   "id": "c9c2a4e6b035c4ba",
+   "mpn": "UA723/TEMP",
+   "to": "regulator",
+   "held": false,
+   "why": "voltage regulator",
+   "followup2": true
+  },
+  {
+   "id": "a72667687001a3a9",
+   "mpn": "WB05_AM",
+   "to": "other",
+   "held": false,
+   "why": "not an operational amplifier (multiplier / log / RMS / PGA / filter / switched-capacitor / audio power / building block)",
+   "followup2": true
   }
  ],
  "maker": [
@@ -48279,6 +50854,34 @@
     },
     "why": ""
    }
+  },
+  {
+   "mpn": "OPAx241",
+   "datasheet": "https://ti.com/document-viewer/OPA241/datasheet (SBOS075A)",
+   "result": "ok",
+   "detail": "GBW 35 kHz, IQ 25 uA, slew 0.01 V/us; model 35.1 kHz, 27 uA, 0.0075 V/us (bench fault: wrong first sweep point)",
+   "followup2": true
+  },
+  {
+   "mpn": "LMV711",
+   "datasheet": "https://www.ti.com/document-viewer/LMV710-N/datasheet (SNOS519K)",
+   "result": "ok",
+   "detail": "GBW 5 MHz, slew 5 V/us, IQ 1.2 mA; model 5.3 MHz, 4.2 V/us, 1.47 mA (bench fault: SD pin not tied high)",
+   "followup2": true
+  },
+  {
+   "mpn": "NJU7098",
+   "datasheet": "https://datasheetspdf.com/amp-datasheet/1100502/NJU7098.html",
+   "result": "unverified",
+   "detail": "IQ 0.6 mA matches (model 0.62 mA); GBW / slew differ between sources (5 MHz / 14 V/us on a distributor page, model 0.79 MHz / 0.08 V/us); the NJR PDF text could not be extracted",
+   "followup2": true
+  },
+  {
+   "mpn": "LTC2066",
+   "datasheet": "https://www.mouser.com/datasheet/2/609/LTC2066-2067-1388704.pdf",
+   "result": "unresolved",
+   "detail": "SHDN high (>= 1.0 V above V-) is normal operation; the converted model does not drive its output stage (PG/NG stay off) even then",
+   "followup2": true
   }
  ],
  "flags": [],
@@ -48392,11 +50995,1778 @@
    "gbw": 112053000.0,
    "vos": 3.62986e-05,
    "followup": true
+  },
+  {
+   "id": "010accf8e5910746",
+   "mpn": "EL4430_EL",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "eeb11e698907643e",
+   "mpn": "EL4430C",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "ea1f0b88b2d3905b",
+   "mpn": "EL4430E",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "292d24341e988805",
+   "mpn": "EL5177",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "6f9823becd1e739b",
+   "mpn": "LM741C",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "6593026f6d1cfafc",
+   "mpn": "LMV711",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "e9cdf60e0ab16430",
+   "mpn": "LMV711_NS",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "c533b6e63e0d192b",
+   "mpn": "MAX4267",
+   "status": "converted",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "90c7b75f7970fac7",
+   "mpn": "MAX4289",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "8235f3d64a115d97",
+   "mpn": "MAX4490",
+   "status": "converted",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "1f1eaf63b8e2f813",
+   "mpn": "NJU7098",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "766a7502be855057",
+   "mpn": "OPA2334",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "f9acad43c98eb1e0",
+   "mpn": "OPA334",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "4d94d54585d40f20",
+   "mpn": "OPA549",
+   "status": "converted",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "5ccf7b6734178777",
+   "mpn": "OPA567",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "6b23fc0dd4360674",
+   "mpn": "OPA698",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "0516e326dada7438",
+   "mpn": "OPA699",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "4bcc48657173c538",
+   "mpn": "OPA891",
+   "status": "converted",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "48cd790abfcba5a6",
+   "mpn": "OPAx241",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "72b969b1840667cf",
+   "mpn": "PA141",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "1cb93a72674dbe57",
+   "mpn": "PA141_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "9de73658b6685e61",
+   "mpn": "PA142",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "fc6c87360601a2ab",
+   "mpn": "PA142_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "c61ac6ca91f3d6b8",
+   "mpn": "PA144",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "32d69856418c14dd",
+   "mpn": "PA144_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "e2a9eb1aa4bb64cc",
+   "mpn": "PA41",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "96966f9af2942d42",
+   "mpn": "PA41_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "2f17633896d61c92",
+   "mpn": "PA42",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "b3386b51f38f13ff",
+   "mpn": "PA42_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "9bd146eba3acdf41",
+   "mpn": "PA44",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "84201f2d6bc62f12",
+   "mpn": "PA44_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "55ae37cf60983d09",
+   "mpn": "PA69",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "0ecad4e93340c8dc",
+   "mpn": "PA78",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "c9995cd422519253",
+   "mpn": "PA79",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "a5d6435e34f34991",
+   "mpn": "PA86",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "028602b48abdaad4",
+   "mpn": "PA87",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "98d7ed76b77ac9c8",
+   "mpn": "PA87_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "af3fdf6dfcd23d6d",
+   "mpn": "PA89",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "d899eaeba2fd06f4",
+   "mpn": "PA89_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "cc6387607d0f4305",
+   "mpn": "PA90",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "3619a6e5dbeed59a",
+   "mpn": "PA90_AM",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "5814376b7de0f093",
+   "mpn": "PA91",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "d05adb187e4c7dec",
+   "mpn": "PA91_AM",
+   "status": "works",
+   "held": true,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "495b3a8bbfaac93a",
+   "mpn": "TS271LS",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
+  },
+  {
+   "id": "4141c356b24377d2",
+   "mpn": "TS902_ST",
+   "status": "works",
+   "held": false,
+   "why": "passes with the follow-up-2 bench (bench / pin-role fault, not a model fault)",
+   "followup2": true
   }
  ],
  "followup": {
   "agent": "F",
   "generated": "2026-10-31T13:50:31+02:00",
   "about": "follow-up F (31 Oct): entries marked followup:true; restore = retired ids that pass with the follow-up build"
+ },
+ "unresolved": [
+  {
+   "id": "a046842d320a9043",
+   "mpn": "13600",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 6 orders and 1033 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins Amp Di +IN -IN OUT VSS BUF",
+   "followup2": true
+  },
+  {
+   "id": "12e5e5293918575c",
+   "mpn": "AD8010/AD",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; ngspice (swing bench, raw text) failed fatally: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: ",
+   "followup2": true
+  },
+  {
+   "id": "42774a57cb4cac44",
+   "mpn": "AD816an",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 61 101 102 124 99 50). Other orders failed: ngspice (swing bench, raw text)",
+   "followup2": true
+  },
+  {
+   "id": "05d86fd103ff4de3",
+   "mpn": "AD816an_AD",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 61 101 102 124 99 50). Other orders failed: ngspice (swing bench, raw text)",
+   "followup2": true
+  },
+  {
+   "id": "419163842434fa9f",
+   "mpn": "AD844A",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 141 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "b70240bfcbbfe089",
+   "mpn": "AD844A_AD",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 141 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "1a264aa9f3d1bfd4",
+   "mpn": "AD844B",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 141 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "a1ff30369ff8dea6",
+   "mpn": "AD844B_AD",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 141 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "529156c1e5b89d0f",
+   "mpn": "AD844S",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 141 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "7c10386ad8563725",
+   "mpn": "AD844S_AD",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 141 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "e7ce57b8500a0f6f",
+   "mpn": "AD8602/AD",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 99 50 45). Other orders failed: ngspice (swing bench, raw text) failed fata",
+   "followup2": true
+  },
+  {
+   "id": "9d1d3cf4ef3f00a8",
+   "mpn": "ADA4860",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 24 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 Vcc Vee Vout PD). Ot",
+   "followup2": true
+  },
+  {
+   "id": "088c6f9b8b083201",
+   "mpn": "AL2706DA",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 475 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "3d326ad56f4c447a",
+   "mpn": "AL2706DA_AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 733 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "aa8af347d1a78f69",
+   "mpn": "AL2706PA",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 607 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "bca1e30ae5e5d9ad",
+   "mpn": "AL2706PA_AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 706 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "d2d90c75830199b3",
+   "mpn": "AL2706SA",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 643 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "52d294cd2e251f0c",
+   "mpn": "AL2706SA_AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 655 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "8820045c7e3188f3",
+   "mpn": "AL2706SB",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 421 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "e272c1f95096a15b",
+   "mpn": "AL2706SB_AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 832 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "3b8d79bc8957f972",
+   "mpn": "ald1701/da/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "8f9c445e7dbb233b",
+   "mpn": "ald1701/pa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "c8735a718b7d40a1",
+   "mpn": "ald1701/sa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "b4f3b216954d3cdc",
+   "mpn": "ald1702/da/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "a8be60aa61bba7ef",
+   "mpn": "ald1702/pa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "625a1c9de819d72f",
+   "mpn": "ald1702/sa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "e1824cb2b6887b9c",
+   "mpn": "ald1703/da/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "1b0ce1ee2794ffc8",
+   "mpn": "ald1703/pa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "114b8de830ceb57d",
+   "mpn": "ald1703/sa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "a9f66959e4be5178",
+   "mpn": "ald1704/da/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "42b9eab1ca0b28d0",
+   "mpn": "ald1704/pa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "b9e38aef1962c032",
+   "mpn": "ald1704/sa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; swing bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Wa",
+   "followup2": true
+  },
+  {
+   "id": "53a9995ae04116d1",
+   "mpn": "ald2706/da/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 694 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "5b8cc5df8488d757",
+   "mpn": "ald2706/pa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 715 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "6f993b9083c38c52",
+   "mpn": "ald2706/sa/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 733 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "927ab7e884964985",
+   "mpn": "ald2706/sb/AL",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 727 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "ccd1c1fb5389ec27",
+   "mpn": "CL206",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 38 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "08ad8c9efb5a3de9",
+   "mpn": "CLC501",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 318 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "d9a47d669400bbcd",
+   "mpn": "CLC501_CL",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 318 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "430ecc2bc2e671f3",
+   "mpn": "CLC520",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7 9 10 12). Other orders failed: Runs (works), but no pin order",
+   "followup2": true
+  },
+  {
+   "id": "ce5149ba6945d15d",
+   "mpn": "CLC520_CL",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7 9 10 12). Other orders failed: Runs (works), but no pin order",
+   "followup2": true
+  },
+  {
+   "id": "4bbdf998b01c7d4b",
+   "mpn": "CLC522",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7 9 10 12). Other orders failed: Runs (works), but no pin order",
+   "followup2": true
+  },
+  {
+   "id": "492ae9f140bb95f9",
+   "mpn": "CLC522_CL",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7 9 10 12). Other orders failed: Runs (works), but no pin order",
+   "followup2": true
+  },
+  {
+   "id": "a5ab8e39a623c2e0",
+   "mpn": "EL2004",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1812 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 5 12 1 10 9 11).",
+   "followup2": true
+  },
+  {
+   "id": "d29833c6617ed294",
+   "mpn": "EL2004_EL",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1812 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 5 12 1 10 9 11).",
+   "followup2": true
+  },
+  {
+   "id": "e841281ab6a3837b",
+   "mpn": "EL2005",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1814 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 5 12 1 10 9 11).",
+   "followup2": true
+  },
+  {
+   "id": "994737d64780ee20",
+   "mpn": "EL2005_EL",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1814 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 5 12 1 10 9 11).",
+   "followup2": true
+  },
+  {
+   "id": "017ef452c789a8c6",
+   "mpn": "EL2018_EL",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 3364 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 2 3 8 4 6 5 7). Other orde",
+   "followup2": true
+  },
+  {
+   "id": "d7b2d2f4c40e2712",
+   "mpn": "EL2018E",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 875 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "61302eaec1434a07",
+   "mpn": "EL2019_EL",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 3362 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 2 3 8 4 6 5 7). Other orde",
+   "followup2": true
+  },
+  {
+   "id": "08e8ae546ec800d6",
+   "mpn": "EL2019E",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1362 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V;",
+   "followup2": true
+  },
+  {
+   "id": "f653534aa5f6f16e",
+   "mpn": "EL2252E",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 2 3 14 7 4 5 13). Other orders failed: swing bench: Note: gnd in a subcircu",
+   "followup2": true
+  },
+  {
+   "id": "421c9a49aa39c072",
+   "mpn": "LF351S",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 274 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 3 2 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "4ef448a0148d0689",
+   "mpn": "lm102_sub",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins net-_r3-pad1_ net-_r8-pad1_ net-_d1-pad1_ net-_q1-pad3_ net-_q15-pad3_ net-_q12",
+   "followup2": true
+  },
+  {
+   "id": "67bd2bf7f5a51218",
+   "mpn": "lm205",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; ngspice crashed the worker process on this model during the swing bench (raw vendor text) (exit code -1073740940).; converted deck, swing bench: Note: No compatibility mode selected! | Circuit: * bspi",
+   "followup2": true
+  },
+  {
+   "id": "d64388f9a0f642bd",
+   "mpn": "LM359",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 15745 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7 8).",
+   "followup2": true
+  },
+  {
+   "id": "939a4ca65745f440",
+   "mpn": "LM359_NS",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 15745 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7 8).",
+   "followup2": true
+  },
+  {
+   "id": "522f622065777df9",
+   "mpn": "LM359_NSC",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 15745 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7 8).",
+   "followup2": true
+  },
+  {
+   "id": "1f2830389f8bec30",
+   "mpn": "LM6172",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 444 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 3 2 4 5 6).",
+   "followup2": true
+  },
+  {
+   "id": "d39c8662619bb341",
+   "mpn": "LM6685",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 5827 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "d4298674fbabf231",
+   "mpn": "LM6685_NS",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 5791 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "5f52fd8d1a01fd40",
+   "mpn": "LMC6772A",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 442 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 3 2 6 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "12ef1c7bd2d7696b",
+   "mpn": "LMC6772A_NS",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 442 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 3 2 6 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "28039ce9929e77e6",
+   "mpn": "lmc6772b",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 448 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 3 2 6 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "7fafe8615d267628",
+   "mpn": "LMC6772B_NS",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 448 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 3 2 6 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "4e93acc5f0d1e749",
+   "mpn": "LMC6953",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 8 5 3 7 1 2 4 6). Other orders failed: ngspice (swing bench, raw text) failed f",
+   "followup2": true
+  },
+  {
+   "id": "6016bdffd5ffd607",
+   "mpn": "LT1001",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5). Other orders failed: swing bench: Note: gnd in a subcircuit is ",
+   "followup2": true
+  },
+  {
+   "id": "c4e2df1aa68d3334",
+   "mpn": "LT1037",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 1 orders and 83 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; p",
+   "followup2": true
+  },
+  {
+   "id": "60ae177e115c7e3d",
+   "mpn": "LT1398_LT",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 710 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "4c04ca52dfe79095",
+   "mpn": "LT1399_LT",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 710 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "7e16b0a646114bb8",
+   "mpn": "LTC2050HV_MDB",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 498 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "56f5174e7d28dc0a",
+   "mpn": "LTC2066",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 483 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "0a9428b505bdbc9d",
+   "mpn": "LTC6082",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 4 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pi",
+   "followup2": true
+  },
+  {
+   "id": "58319fc76da49a40",
+   "mpn": "LTC6246",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 616 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "4fd34103feca4929",
+   "mpn": "LTC6252",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1431 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V;",
+   "followup2": true
+  },
+  {
+   "id": "73af66fd245c5ea7",
+   "mpn": "MAX4004",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 274 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 6). Other orders fa",
+   "followup2": true
+  },
+  {
+   "id": "289284b805ee2287",
+   "mpn": "MAX4006",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 274 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 6). Other orders fa",
+   "followup2": true
+  },
+  {
+   "id": "b5c535d499bc1a2c",
+   "mpn": "MAX4007",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 274 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 6). Other orders fa",
+   "followup2": true
+  },
+  {
+   "id": "9ae93b5f7d5979f3",
+   "mpn": "MAX4008",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 274 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 6). Other orders fa",
+   "followup2": true
+  },
+  {
+   "id": "c5b6d73529e83387",
+   "mpn": "MAX4028AMP",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 315 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "d326eaf430eec1f3",
+   "mpn": "MAX4029AMP",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 315 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "7f8b2edd6ead2d0b",
+   "mpn": "MAX4073T",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 436 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 3 4 5 6).",
+   "followup2": true
+  },
+  {
+   "id": "75c7e47ceee88f3e",
+   "mpn": "MAX4131",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 7 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 2",
+   "followup2": true
+  },
+  {
+   "id": "68c4b755045d3f96",
+   "mpn": "MAX4147",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 635 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "d7632ab6392c472f",
+   "mpn": "MAX4147/MXM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 635 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "48a216d481555007",
+   "mpn": "MAX4147_MX",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 635 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "c7430f3f006fcf7a",
+   "mpn": "MAX4178",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 194 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "e60dd6cfe5435c19",
+   "mpn": "MAX4178/MXM",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 194 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "e45512017842c9fa",
+   "mpn": "MAX4178_MX",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 194 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "c4d44cd427cbb933",
+   "mpn": "MAX4278",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 158 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "fbbf54d13f5dc843",
+   "mpn": "MAX4278/MXM",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 194 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "84cfad31d261d9d3",
+   "mpn": "MAX4278_MX",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 194 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "be65d77c5185cdb7",
+   "mpn": "MAX4336",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 564 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6). Other orders ",
+   "followup2": true
+  },
+  {
+   "id": "72469570bf233026",
+   "mpn": "MAX4338AMP",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 564 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6). Other orders ",
+   "followup2": true
+  },
+  {
+   "id": "78831c50112ac49f",
+   "mpn": "MAX435",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 300 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "bb1babeeaefed1c1",
+   "mpn": "MAX435/MXM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 300 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "95b07523a711ab18",
+   "mpn": "MAX435_MX",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 300 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "6e25f39ab5a220df",
+   "mpn": "MAX436",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 206 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "0f30c9de4ecc7f72",
+   "mpn": "MAX436/MXM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 206 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "397a62b8718e0ee2",
+   "mpn": "MAX4361",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 89 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "f879cbe67c46288a",
+   "mpn": "MAX4361AMP1",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7). Other orders failed: Runs (works), but no pin order tried m",
+   "followup2": true
+  },
+  {
+   "id": "a499c603fa302de2",
+   "mpn": "MAX4361AMP2",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6 7). Other orders failed: Runs (works), but no pin order tried m",
+   "followup2": true
+  },
+  {
+   "id": "b803e42d241eea37",
+   "mpn": "MAX4362",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1267 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "28be760b524d00c8",
+   "mpn": "MAX436_MX",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 206 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "997ce6c512ed42fa",
+   "mpn": "MAX4380",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 4 orders and 19 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; p",
+   "followup2": true
+  },
+  {
+   "id": "4aee62f312bdaff6",
+   "mpn": "MAX4400AMP",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 32 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; p",
+   "followup2": true
+  },
+  {
+   "id": "759dd40df6a71a03",
+   "mpn": "MAX4402",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 32 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; p",
+   "followup2": true
+  },
+  {
+   "id": "9b1f2d958c61e63f",
+   "mpn": "MAX4403",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 32 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; p",
+   "followup2": true
+  },
+  {
+   "id": "427357e53eec1b63",
+   "mpn": "MAX4453",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 47 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "bff91feb4080f2ca",
+   "mpn": "MAX4473",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 242 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "e6c075c50c30129e",
+   "mpn": "MAX496",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "9b6d38ab7b8606a2",
+   "mpn": "MAX496/MXM",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "abe1f907369db9c2",
+   "mpn": "MAX496_MX",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "cfa7a391ee0b4f73",
+   "mpn": "MAX497",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "03a8ead882a4b130",
+   "mpn": "MAX497/MXM",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "e116adf2d243b9c9",
+   "mpn": "MAX497_MX",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "e99264592dfb2c0b",
+   "mpn": "MAX498",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "1f86dca2ecbbc6dc",
+   "mpn": "MAX498_MX",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "7cbc0967af393cfc",
+   "mpn": "MAX499",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "fadaff13dee35294",
+   "mpn": "MAX499_MX",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). Other o",
+   "followup2": true
+  },
+  {
+   "id": "ee984346caab59d0",
+   "mpn": "MP108",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 10104 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pi",
+   "followup2": true
+  },
+  {
+   "id": "8fe8d747f0a8d5ee",
+   "mpn": "nju7006",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 6 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN+ VSS IN- OUT VDD).",
+   "followup2": true
+  },
+  {
+   "id": "88ebc6c44c8e286b",
+   "mpn": "nju7007",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 6 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN+ VSS IN- OUT VDD).",
+   "followup2": true
+  },
+  {
+   "id": "15ab270f66272dd9",
+   "mpn": "NJU7009",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 24 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins INPUT+ VSS INPUT- OUTPUT VDD",
+   "followup2": true
+  },
+  {
+   "id": "75fbba41aa406173",
+   "mpn": "nju7011",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 6 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN+ VSS IN- OUT VDD).",
+   "followup2": true
+  },
+  {
+   "id": "b9a8e0773a19edb9",
+   "mpn": "nju7014",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 48 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins OUT1 IN-1 IN+1 VSS IN+2 IN-2",
+   "followup2": true
+  },
+  {
+   "id": "cf9ba846f625990c",
+   "mpn": "nju7019",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 48 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins OUT1 IN-1 IN+1 VSS IN+2 IN-2",
+   "followup2": true
+  },
+  {
+   "id": "d9295e8fa017264d",
+   "mpn": "nju7021",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 10 orders and 42 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN- IN+ IN1 IN2 VDD VSS OUT",
+   "followup2": true
+  },
+  {
+   "id": "6e3029a60747d6bc",
+   "mpn": "NJU7031",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 10 orders and 42 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN- IN+ IN1 IN2 VDD VSS OUT",
+   "followup2": true
+  },
+  {
+   "id": "f04c18eba46795ae",
+   "mpn": "nju7032",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 48 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN-1 IN+1 IN-2 IN+2 VDD VSS ",
+   "followup2": true
+  },
+  {
+   "id": "7757887d78b9a6ac",
+   "mpn": "nju7051",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 10 orders and 42 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN- IN+ IN1 IN2 VDD VSS OUT",
+   "followup2": true
+  },
+  {
+   "id": "f31d0ab702b23628",
+   "mpn": "nju7071",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 10 orders and 42 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN- IN+ IN1 IN2 VDD VSS OUT",
+   "followup2": true
+  },
+  {
+   "id": "c89c1fbf528eb74a",
+   "mpn": "nju7091a",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 6 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN+ VSS IN- OUT VDD).",
+   "followup2": true
+  },
+  {
+   "id": "992d46e7c980810c",
+   "mpn": "nju7092a",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 6 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN+ VSS IN- OUT VDD).",
+   "followup2": true
+  },
+  {
+   "id": "e935bf3eb8d70cf8",
+   "mpn": "nju7094",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 48 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins OUT1 IN-1 IN+1 VSS IN+2 IN-2",
+   "followup2": true
+  },
+  {
+   "id": "772caf8635c77885",
+   "mpn": "nju7095",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 48 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins OUT1 IN-1 IN+1 VSS IN+2 IN-2",
+   "followup2": true
+  },
+  {
+   "id": "35acf66ca5cbfce8",
+   "mpn": "OPA2355",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 860 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "88ffa909b051f5de",
+   "mpn": "OPA3355",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 860 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "0b3980205f8a0dc5",
+   "mpn": "OPA355",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 860 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "followup2": true
+  },
+  {
+   "id": "0f37e7d582531bae",
+   "mpn": "opa3583",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 113 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "15939790bde5dbeb",
+   "mpn": "OPA547",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 4 orders and 9 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pi",
+   "followup2": true
+  },
+  {
+   "id": "ab9a49aaf94f7418",
+   "mpn": "OPA547/BB",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 4 orders and 9 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pi",
+   "followup2": true
+  },
+  {
+   "id": "25e94582dd245784",
+   "mpn": "OPA561",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 86 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; p",
+   "followup2": true
+  },
+  {
+   "id": "0f7e7d023aac8f60",
+   "mpn": "OPA644X",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 257 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "5e48d66aa798126c",
+   "mpn": "OPA644X_BB",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 257 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "00d288aebfbcb353",
+   "mpn": "OPA858",
+   "held": false,
+   "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); ngspice crashed the worker process on this model during the swing bench (raw vendor text) (exit code -1073740940).; converted deck, swing bench: Note: No compatibility mode selected! | Circuit: * bspi",
+   "followup2": true
+  },
+  {
+   "id": "06f95bbfa8ecfbf5",
+   "mpn": "OpAmp_140_K140ud11",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 64 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "9ddcf9fefb0972dd",
+   "mpn": "OpAmp_140_K140UD12",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 24 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "35f3c386b36bb917",
+   "mpn": "OpAmp_140_K140ud17",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 210 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "ff11544ac6e5bded",
+   "mpn": "OpAmp_140_K140UD17B",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 94 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "5a614739f0e96e4a",
+   "mpn": "OpAmp_140_K140UD20",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 77 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "3fdf8eacb41ee262",
+   "mpn": "OpAmp_140_K140UD20A",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 560 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "61120718e6008046",
+   "mpn": "OpAmp_140_K140ud22",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1375 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "840643bc603a5723",
+   "mpn": "OpAmp_140_K140UD23",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 82 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "27dc568ae5492e46",
+   "mpn": "OpAmp_140_K140UD5",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 55 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "4bd6491ed02b0404",
+   "mpn": "OpAmp_140_K140UD6A",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 336 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "b6b8b0a03dc710e0",
+   "mpn": "OpAmp_140_K140UD6B",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 219 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "d7c9a02dc2e9141d",
+   "mpn": "OpAmp_140_K140ud7b",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 141 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "a837259e118fe8c8",
+   "mpn": "OpAmp_140_K140ud8",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 392 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "5a33f7583932169a",
+   "mpn": "OpAmp_140_K140UD8A",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 363 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "3174071d53b86206",
+   "mpn": "OpAmp_140_K140UD8B",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 363 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "404a6ced541d0a50",
+   "mpn": "OpAmp_544_544UD1",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 285 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "4a89088b53f1728c",
+   "mpn": "OpAmp_544_544ud2a",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 20 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
+   "followup2": true
+  },
+  {
+   "id": "4a8a663c946ac541",
+   "mpn": "PA140",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 9 orders and 2164 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "f32ed2c1da40262e",
+   "mpn": "PA140_AM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 9 orders and 2164 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "5b14db70c8539ddf",
+   "mpn": "PA40",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 9 orders and 2164 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "383d52d467f2f7d1",
+   "mpn": "PA40_AM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 9 orders and 1225 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "0199602ef183d247",
+   "mpn": "PA85",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 12 orders and 521 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "7f628d9a56c983b5",
+   "mpn": "PA99",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 5772 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "00a0685ccd50c4a4",
+   "mpn": "PB50",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 2381 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "d31f416cc4f702ae",
+   "mpn": "PB50_AM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 2381 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "e825f39fc62f81de",
+   "mpn": "PB51",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 656 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "a513bd9edc53543d",
+   "mpn": "PB51_AM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 656 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "f35ce07fbad2de00",
+   "mpn": "PB51A",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 425 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "008832c82a398bcd",
+   "mpn": "PB51A_AM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 425 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "4d40e044b8d60d94",
+   "mpn": "PB58",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 656 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "cd7e9b750a1024bd",
+   "mpn": "PB58_AM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 656 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "abc03a62b392ae05",
+   "mpn": "PB58A",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 425 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "d3a0698675bd670f",
+   "mpn": "PB58A_AM",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 425 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "e6bca81d554fdaa8",
+   "mpn": "TLV1H103-SEP",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 5 orders and 1 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pi",
+   "followup2": true
+  },
+  {
+   "id": "83b83ab4cf2cf2ff",
+   "mpn": "TLV2352I/3_1/TI",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 256 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "1d71a153ebe37eea",
+   "mpn": "TLV2352I/5_1/TI",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 1 orders and 165 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "581d650ac196cf36",
+   "mpn": "TLV2352I_TI_3",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 256 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "a4c3d13dd3100fe3",
+   "mpn": "TLV2352I_TI_5",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 1 orders and 165 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "b23ec2aa0c5ed1c5",
+   "mpn": "TLV2352IA",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 256 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "71ecff51d1c0abcd",
+   "mpn": "TLV2354I/3_1/TI",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 256 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "20136e782a6f8c7c",
+   "mpn": "TLV2354I/5_1/TI",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 1 orders and 165 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "8932c6328b1b29b2",
+   "mpn": "TLV2354I_TI_3",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 256 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "9dfa2a767bbd911b",
+   "mpn": "TLV2354I_TI_5",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 1 orders and 165 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "c77cbdd66cbcc68a",
+   "mpn": "TLV2354IA",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 256 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "ad1ad50fda9f5e6f",
+   "mpn": "TLV2460",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1724 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 3 4 6 2 1 5). Other orders",
+   "followup2": true
+  },
+  {
+   "id": "9d885cc09a81059e",
+   "mpn": "TLV4H290",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 6 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN+ IN- V+ V- OUT).",
+   "followup2": true
+  },
+  {
+   "id": "8ffb85db87253860",
+   "mpn": "TLV4H390",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 6 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN+ IN- V+ V- OUT).",
+   "followup2": true
+  },
+  {
+   "id": "bc163210bc0c778b",
+   "mpn": "TS3V902",
+   "held": true,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1212 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6). Other orders",
+   "followup2": true
+  },
+  {
+   "id": "7e71dca8800f504e",
+   "mpn": "TS3V904",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 477 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
+   "followup2": true
+  },
+  {
+   "id": "c1ea41a9398952d3",
+   "mpn": "TS902",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1119 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
+   "followup2": true
+  },
+  {
+   "id": "d32f358e4f670e97",
+   "mpn": "TS904",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1212 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5 6). Other orders",
+   "followup2": true
+  },
+  {
+   "id": "2daf042dc108c5c1",
+   "mpn": "UA776H_ST",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 292 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 3 2 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "15dd4fff85dddbb9",
+   "mpn": "UA776L_ST",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 274 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 3 2 4 5).",
+   "followup2": true
+  },
+  {
+   "id": "03746ce817b6c96c",
+   "mpn": "UA776S",
+   "held": false,
+   "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 292 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 3 2 4 5).",
+   "followup2": true
+  }
+ ],
+ "followup2_j": {
+  "agent": "J",
+  "generated": "2026-11-01T00:41:46+02:00",
+  "about": "follow-up round 2 (31 Oct): entries marked followup2:true; restore = broken or held ids that pass with the follow-up-2 bench, rekind = misfiled, unresolved = real part the bench cannot judge"
  }
 }
