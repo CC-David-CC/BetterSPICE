@@ -1,18 +1,8 @@
 {
  "kind": "pnp",
- "generated": "2026-10-31T04:20:52Z",
+ "generated": "2026-10-31T04:44:34Z",
  "agent": "B",
  "drop": [
-  {
-   "id": "7c9145da419b3084",
-   "keep": "2532fad5c786b4b4",
-   "mpn": "28C4xAMP",
-   "why": "duplicate of 28C4xAMP (raw/ti-pspice/SLUM830/UCC28C59.lib:81)",
-   "score": {
-    "keep": 0.15,
-    "this": 0.15
-   }
-  },
   {
    "id": "267e71f84756b85d",
    "keep": "a2bea85e2e344a47",
@@ -68411,16 +68401,6 @@
    "why": "taken from dropped copies of 2N6213"
   },
   {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "b8883dca86d08c94",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 4357; next best order 14); the catalog bench drove them as C B E"
-  },
-  {
    "description": "PNP 50A 120V",
    "id": "fb979672ae49dfd3",
    "why": "taken from dropped copies of 2N6379"
@@ -68468,7 +68448,7 @@
    ],
    "pin_order": "BEC",
    "id": "73476a8690242cfd",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 215; next best order 8); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 257, VBE 0.67 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 215, VBE 0.75 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 117, VBE 0.90 V, Ic(10 V)/Ic(2 V) 1.22"
   },
   {
    "description": "Simulator: Spice 3",
@@ -68488,7 +68468,7 @@
    ],
    "pin_order": "BEC",
    "id": "9a540a46de37a02c",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 235; next best order 13); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 292, VBE 0.67 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 235, VBE 0.75 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 121, VBE 0.90 V, Ic(10 V)/Ic(2 V) 1.22"
   },
   {
    "description": "Simulator: Spice 3",
@@ -68508,7 +68488,7 @@
    ],
    "pin_order": "BEC",
    "id": "19600d12d9913cbb",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 235; next best order 11); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 292, VBE 0.67 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 235, VBE 0.75 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 121, VBE 0.90 V, Ic(10 V)/Ic(2 V) 1.22"
   },
   {
    "description": "Simulator: Spice 3",
@@ -68599,16 +68579,6 @@
    "description": "missing storage time & output admittance",
    "id": "d0b332f99d5c14b8",
    "why": "taken from dropped copies of 2SA940"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "0549d1d84441a4c6",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 13; next best order 0); the catalog bench drove them as C B E"
   },
   {
    "description": "--------------------------------- 2\u0422326\u0411 ----------------------",
@@ -68859,7 +68829,7 @@
    ],
    "pin_order": "BCE",
    "id": "a4ae30c38d21dcf4",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 246; next best order 10); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 306, VBE 0.67 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 246, VBE 0.74 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 125, VBE 0.87 V, Ic(10 V)/Ic(2 V) 1.22"
   },
   {
    "description": "Simulator: Spice 2",
@@ -68873,63 +68843,203 @@
   },
   {
    "pins": [
-    "E",
+    "C",
     "B",
-    "C"
+    "E"
    ],
-   "pin_order": "EBC",
+   "pin_order": "CBE",
    "id": "ad2f990ac6439b50",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 174; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 1000 uA: gain 131, VBE 3.00 V, Ic(10 V)/Ic(2 V) 1.20"
   },
   {
    "pins": [
-    "E",
+    "C",
     "B",
-    "C"
+    "E"
    ],
-   "pin_order": "EBC",
+   "pin_order": "CBE",
    "id": "629678cb8f957649",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 87; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 1000 uA: gain 160, VBE 5.52 V, Ic(10 V)/Ic(2 V) 1.20"
   },
   {
    "pins": [
-    "E",
+    "C",
     "B",
-    "C"
+    "E"
    ],
-   "pin_order": "EBC",
+   "pin_order": "CBE",
    "id": "fb4c66d24976b07b",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 87; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 1000 uA: gain 160, VBE 5.52 V, Ic(10 V)/Ic(2 V) 1.20"
   },
   {
    "pins": [
-    "E",
+    "C",
     "B",
-    "C"
+    "E"
    ],
-   "pin_order": "EBC",
+   "pin_order": "CBE",
    "id": "d4e7a50cc09bc0bd",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 87; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 1000 uA: gain 160, VBE 5.52 V, Ic(10 V)/Ic(2 V) 1.20"
   },
   {
    "pins": [
-    "E",
+    "C",
     "B",
-    "C"
+    "E"
    ],
-   "pin_order": "EBC",
+   "pin_order": "CBE",
+   "id": "74140cfc2c885052",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 87, VBE 1.69 V, Ic(10 V)/Ic(2 V) 1.20; IB 1000 uA: gain 174, VBE 10.83 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "219c9569c1a5e4a2",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 87, VBE 1.69 V, Ic(10 V)/Ic(2 V) 1.20; IB 1000 uA: gain 174, VBE 10.83 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "43f64746bc414ae7",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 87, VBE 1.69 V, Ic(10 V)/Ic(2 V) 1.20; IB 1000 uA: gain 174, VBE 10.83 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "dcc0a1781ba7f455",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 183, VBE 2.91 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "5c500680de4adb4d",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 183, VBE 2.91 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "28d6e57e6e92ba51",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 227, VBE 2.92 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "d30e8ec1c7214731",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 227, VBE 2.92 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "1c29a562ffa4b327",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 227, VBE 2.92 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "7d0c551d7471907a",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 183, VBE 5.41 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "e4030f982324aa03",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 183, VBE 5.41 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "cfc9defbad0d384a",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 227, VBE 5.42 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "601000b715a766af",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 227, VBE 5.42 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "632930370a68f46c",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 227, VBE 5.42 V, Ic(10 V)/Ic(2 V) 1.20"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
    "id": "fa9793aa7a497e7b",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 419; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 1000 uA: gain 301, VBE 5.49 V, Ic(10 V)/Ic(2 V) 1.34"
   },
   {
    "pins": [
-    "E",
+    "C",
     "B",
-    "C"
+    "E"
    ],
-   "pin_order": "EBC",
+   "pin_order": "CBE",
    "id": "319f3267b897c981",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 1442; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 1000 uA: gain 121, VBE 1.73 V, Ic(10 V)/Ic(2 V) 1.32"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "id": "40a13b6d5d78cdaa",
+   "why": "pin order C B E from bench (audit_bjt_settle.py): IB 100 uA: gain 176, VBE 1.65 V, Ic(10 V)/Ic(2 V) 1.33; IB 1000 uA: gain 325, VBE 10.80 V, Ic(10 V)/Ic(2 V) 1.34"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69060,226 +69170,6 @@
    "description": "From file D45H11.LIB",
    "id": "e96172804d0679f3",
    "why": "taken from dropped copies of D45H11"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "68e91b755773a2ac",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 40; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "7b8f1e4947ecedca",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 40; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "0b479e3f8639687c",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "afa69c62da6ea7a2",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "398ae1ad7bb68015",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "f2e9538f6e27abbb",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 125; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "ffb0ca3c754b80a6",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 125; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "50b487394afbc9a2",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 125; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "b578bf431608441f",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 125; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "f96fbacb2e0d68d0",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "6edae2b43d33f156",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "0a257f595e83f0dc",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "2bbb8ff42de185d2",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "c0be1c1afe1645a3",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "31c27006d3c620ab",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "1a277dc3293b0363",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 612; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "7efec4884c99171a",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 254; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "1bb88c3d0eed61f8",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 109; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "ed7907f784ee13d5",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 289; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "26ad4406bceafce9",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 289; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "07eaa9d7742bbddf",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 142; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "E",
-    "B",
-    "C"
-   ],
-   "pin_order": "EBC",
-   "id": "fed223510d103e1a",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 142; next best order 0); the catalog bench drove them as C B E"
   },
   {
    "description": "ZETEX FCX596 Spice model Last Revision 28/6/00",
@@ -69437,16 +69327,6 @@
    "why": "taken from dropped copies of MPSA55"
   },
   {
-   "pins": [
-    "B",
-    "C",
-    "E"
-   ],
-   "pin_order": "BCE",
-   "id": "074bc1c524f7e7c2",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 1081; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
    "description": "BJTs PNP, Si, 300V 0.500A 50.0MHz CS",
    "id": "b33b1137e103ca25",
    "why": "taken from dropped copies of MPSA92"
@@ -69589,7 +69469,7 @@
    ],
    "pin_order": "BCE",
    "id": "d8bff03a41e0abfd",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 508; next best order 68); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 512, VBE 0.60 V, Ic(10 V)/Ic(2 V) 1.29; IB 100 uA: gain 508, VBE 0.67 V, Ic(10 V)/Ic(2 V) 1.29; IB 1000 uA: gain 358, VBE 0.77 V, Ic(10 V)/Ic(2 V) 1.29"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69609,7 +69489,7 @@
    ],
    "pin_order": "BEC",
    "id": "2cf30db2357884bd",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 354; next best order 30); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 372, VBE 0.61 V, Ic(10 V)/Ic(2 V) 1.20; IB 100 uA: gain 354, VBE 0.67 V, Ic(10 V)/Ic(2 V) 1.20; IB 1000 uA: gain 246, VBE 0.76 V, Ic(10 V)/Ic(2 V) 1.20"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69654,7 +69534,7 @@
    ],
    "pin_order": "BCE",
    "id": "92e2bb5bd4e67786",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 368; next best order 76); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 371, VBE 0.58 V, Ic(10 V)/Ic(2 V) 1.20; IB 100 uA: gain 368, VBE 0.64 V, Ic(10 V)/Ic(2 V) 1.20; IB 1000 uA: gain 330, VBE 0.72 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69674,17 +69554,7 @@
    ],
    "pin_order": "BCE",
    "id": "624db5b0cfce8206",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 308; next best order 16); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "B",
-    "C",
-    "E"
-   ],
-   "pin_order": "BCE",
-   "id": "b710f04edc3ef207",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 364; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 320, VBE 0.59 V, Ic(10 V)/Ic(2 V) 1.31; IB 100 uA: gain 308, VBE 0.65 V, Ic(10 V)/Ic(2 V) 1.32; IB 1000 uA: gain 222, VBE 0.72 V, Ic(10 V)/Ic(2 V) 1.32"
   },
   {
    "pins": [
@@ -69693,8 +69563,28 @@
     "C"
    ],
    "pin_order": "BEC",
+   "id": "b710f04edc3ef207",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 1000 uA: gain 40, VBE 1.77 V, Ic(10 V)/Ic(2 V) 1.13"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
    "id": "fe023567ef272401",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 364; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 1000 uA: gain 40, VBE 1.77 V, Ic(10 V)/Ic(2 V) 1.13"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "05ffe2c611850d5b",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 67, VBE 0.80 V, Ic(10 V)/Ic(2 V) 1.13; IB 1000 uA: gain 109, VBE 1.85 V, Ic(10 V)/Ic(2 V) 1.13"
   },
   {
    "description": "mode of operation.",
@@ -69739,7 +69629,7 @@
    ],
    "pin_order": "BEC",
    "id": "a48d02c9eec48e7e",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 0.77 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 1.74 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 135, VBE 10.88 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69769,7 +69659,7 @@
    ],
    "pin_order": "BEC",
    "id": "f36b4988d9cb77a4",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 234; next best order 24); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 234, VBE 1.74 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 134, VBE 10.88 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69789,7 +69679,7 @@
    ],
    "pin_order": "BCE",
    "id": "10739fd3dadd1106",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 234; next best order 24); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 234, VBE 1.74 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 134, VBE 10.88 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69807,9 +69697,39 @@
    "why": "taken from dropped copies of PDTA115EE"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "6507ddc1e43fb80f",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 123, VBE 1.64 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 253, VBE 10.74 V, Ic(10 V)/Ic(2 V) 1.21"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "c37f6da379061c52",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 123, VBE 1.64 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 253, VBE 10.74 V, Ic(10 V)/Ic(2 V) 1.21"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "d6c0fb23cbbaa3c5",
    "why": "taken from dropped copies of PDTA115EM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "605341c13973d1f2",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 123, VBE 1.64 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 253, VBE 10.74 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69827,9 +69747,29 @@
    "why": "taken from dropped copies of PDTA115TE"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "9b2f3ff244332c1f",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 1.67 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 10.74 V, Ic(10 V)/Ic(2 V) 1.21"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "7a9801e6359a11a9",
    "why": "taken from dropped copies of PDTA115TM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "34508e614b0ba1b0",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 1.67 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 10.74 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69849,12 +69789,12 @@
   {
    "pins": [
     "B",
-    "C",
-    "E"
+    "E",
+    "C"
    ],
-   "pin_order": "BCE",
+   "pin_order": "BEC",
    "id": "38c72119b0125bfb",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 176; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 1000 uA: gain 100, VBE 3.04 V, Ic(10 V)/Ic(2 V) 1.20"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69869,12 +69809,12 @@
   {
    "pins": [
     "B",
-    "E",
-    "C"
+    "C",
+    "E"
    ],
-   "pin_order": "BEC",
+   "pin_order": "BCE",
    "id": "be29d5a848bb161e",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 176; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 1000 uA: gain 100, VBE 3.04 V, Ic(10 V)/Ic(2 V) 1.20"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69909,7 +69849,7 @@
    ],
    "pin_order": "BCE",
    "id": "1cf81dfea5258ee9",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 234; next best order 26); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 234, VBE 0.96 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 134, VBE 3.08 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69929,7 +69869,7 @@
    ],
    "pin_order": "BEC",
    "id": "c70e87a86fa6796f",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 0.69 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 0.96 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 135, VBE 3.08 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69944,7 +69884,7 @@
    ],
    "pin_order": "BCE",
    "id": "8480a35ed592662f",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 0.69 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 0.96 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 135, VBE 3.08 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69955,6 +69895,16 @@
    "description": "Simulator: Spice 3",
    "id": "2d78d676d82a170e",
    "why": "taken from dropped copies of PDTA123TU"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "a854e3251daaa7fe",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 67, VBE 0.92 V, Ic(10 V)/Ic(2 V) 1.13; IB 1000 uA: gain 109, VBE 3.05 V, Ic(10 V)/Ic(2 V) 1.13"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69969,7 +69919,7 @@
    ],
    "pin_order": "BEC",
    "id": "d2da36e5e114d674",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 193; next best order 41); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 193, VBE 2.93 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 2",
@@ -70004,7 +69954,7 @@
    ],
    "pin_order": "BEC",
    "id": "4dc2e35b5e9cc64c",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 0.89 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 268, VBE 2.94 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "pins": [
@@ -70014,7 +69964,7 @@
    ],
    "pin_order": "BEC",
    "id": "14a78d3a666df9de",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 0.89 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 268, VBE 2.94 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70029,7 +69979,7 @@
    ],
    "pin_order": "BCE",
    "id": "6fb669dde6be5a66",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 0.89 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 268, VBE 2.94 V, Ic(10 V)/Ic(2 V) 1.20"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70054,7 +70004,7 @@
    ],
    "pin_order": "BEC",
    "id": "3e75032d8ed8e92d",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 234; next best order 26); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 234, VBE 2.94 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70069,7 +70019,7 @@
    ],
    "pin_order": "BCE",
    "id": "19f908719a1a1157",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 234; next best order 26); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 234, VBE 2.94 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70089,12 +70039,12 @@
   {
    "pins": [
     "B",
-    "C",
-    "E"
+    "E",
+    "C"
    ],
-   "pin_order": "BCE",
+   "pin_order": "BEC",
    "id": "d6a29f301ce02e5a",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 103; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 1000 uA: gain 119, VBE 5.56 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 2",
@@ -70134,7 +70084,7 @@
    ],
    "pin_order": "BEC",
    "id": "286d96aef6e35e95",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 0.71 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 1.21 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 135, VBE 5.58 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70154,7 +70104,7 @@
    ],
    "pin_order": "BCE",
    "id": "dc9e1f1380082666",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 0.71 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 1.21 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 135, VBE 5.58 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70172,9 +70122,39 @@
    "why": "taken from dropped copies of PDTA143XE_PH"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "f4499f7dacd94593",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 95, VBE 1.17 V, Ic(10 V)/Ic(2 V) 1.20; IB 1000 uA: gain 128, VBE 5.57 V, Ic(10 V)/Ic(2 V) 1.21"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "b91136c65f0761f4",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 95, VBE 1.17 V, Ic(10 V)/Ic(2 V) 1.20; IB 1000 uA: gain 128, VBE 5.57 V, Ic(10 V)/Ic(2 V) 1.21"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "b63c5a8a47d1ae3c",
    "why": "taken from dropped copies of PDTA143XM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "f1a62268ec1c8dbe",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 95, VBE 1.17 V, Ic(10 V)/Ic(2 V) 1.20; IB 1000 uA: gain 128, VBE 5.57 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 2",
@@ -70199,7 +70179,7 @@
    ],
    "pin_order": "BEC",
    "id": "036067c27363cb79",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 234; next best order 24); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 234, VBE 1.21 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 134, VBE 5.58 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 2",
@@ -70219,7 +70199,7 @@
    ],
    "pin_order": "BCE",
    "id": "4e1c4697fd2b26ff",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 234; next best order 24); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 234, VBE 1.21 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 134, VBE 5.58 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 2",
@@ -70262,9 +70242,39 @@
    "why": "taken from dropped copies of PDTA144TE"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "f64c3314c2b6e3bb",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 1.14 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 5.44 V, Ic(10 V)/Ic(2 V) 1.21"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "c34f6f4b23e4269e",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 1.14 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 5.44 V, Ic(10 V)/Ic(2 V) 1.21"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "6b1a5b1663905199",
    "why": "taken from dropped copies of PDTA144TM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "bd870cd892229f88",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 337, VBE 1.14 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 269, VBE 5.44 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70277,9 +70287,39 @@
    "why": "taken from dropped copies of PDTA144TU"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "7e163f232315e974",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 67, VBE 5.40 V, Ic(10 V)/Ic(2 V) 1.13"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "24f400d02e05cc11",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 67, VBE 5.40 V, Ic(10 V)/Ic(2 V) 1.13"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "0f1ad053dcc72e10",
    "why": "taken from dropped copies of PDTA144WE"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "81ce9697b41a8271",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 193, VBE 5.43 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70290,6 +70330,16 @@
    "description": "Simulator: Spice 3",
    "id": "5a7928953be2d6f7",
    "why": "taken from dropped copies of PDTA144WM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "711d2e69c3c6daa3",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 193, VBE 5.43 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70304,22 +70354,22 @@
   {
    "pins": [
     "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "043cb7a8d66c7efd",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 1000 uA: gain 114, VBE 1.70 V, Ic(10 V)/Ic(2 V) 1.09"
+  },
+  {
+   "pins": [
+    "B",
     "C",
     "E"
    ],
    "pin_order": "BCE",
-   "id": "043cb7a8d66c7efd",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 2954; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "B",
-    "E",
-    "C"
-   ],
-   "pin_order": "BEC",
    "id": "6142ac8927df1a69",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 2954; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 1000 uA: gain 114, VBE 1.70 V, Ic(10 V)/Ic(2 V) 1.09"
   },
   {
    "pins": [
@@ -70328,8 +70378,28 @@
     "C"
    ],
    "pin_order": "BEC",
+   "id": "35f9e2041c1f1dbf",
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 100 uA: gain 143, VBE 0.74 V, Ic(10 V)/Ic(2 V) 1.09; IB 1000 uA: gain 329, VBE 1.75 V, Ic(10 V)/Ic(2 V) 1.09"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "ebc1c3e4171750a5",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 143, VBE 0.74 V, Ic(10 V)/Ic(2 V) 1.09; IB 1000 uA: gain 329, VBE 1.75 V, Ic(10 V)/Ic(2 V) 1.09"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
    "id": "2d5c0d4fe0b99e3d",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 1361; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 1000 uA: gain 244, VBE 2.94 V, Ic(10 V)/Ic(2 V) 1.09"
   },
   {
    "pins": [
@@ -70339,7 +70409,17 @@
    ],
    "pin_order": "BCE",
    "id": "c0474a3b30dfa0fa",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 393; next best order 48); the catalog bench drove them as C B E"
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 10 uA: gain 398, VBE 0.63 V, Ic(10 V)/Ic(2 V) 1.09; IB 100 uA: gain 393, VBE 0.89 V, Ic(10 V)/Ic(2 V) 1.09; IB 1000 uA: gain 353, VBE 2.96 V, Ic(10 V)/Ic(2 V) 1.09"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "b78e54c20c2408e9",
+   "why": "pin order B C E from bench (audit_bjt_settle.py): IB 100 uA: gain 143, VBE 0.86 V, Ic(10 V)/Ic(2 V) 1.09; IB 1000 uA: gain 329, VBE 2.95 V, Ic(10 V)/Ic(2 V) 1.09"
   },
   {
    "description": "Simulator: Spice 3",
@@ -70449,32 +70529,12 @@
   {
    "pins": [
     "B",
-    "C",
-    "E"
-   ],
-   "pin_order": "BCE",
-   "id": "3fa8e5c27dbdea4d",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 3135; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "B",
-    "C",
-    "E"
-   ],
-   "pin_order": "BCE",
-   "id": "684ad9fac5c862ba",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 3135; next best order 0); the catalog bench drove them as C B E"
-  },
-  {
-   "pins": [
-    "B",
     "E",
     "C"
    ],
    "pin_order": "BEC",
    "id": "09a340c83034f27b",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 246; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 306, VBE 0.67 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 246, VBE 0.74 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 125, VBE 0.87 V, Ic(10 V)/Ic(2 V) 1.22"
   },
   {
    "pins": [
@@ -70484,7 +70544,7 @@
    ],
    "pin_order": "BEC",
    "id": "8a808076b0b3f7e4",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 246; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 257, VBE 0.64 V, Ic(10 V)/Ic(2 V) 1.18; IB 100 uA: gain 246, VBE 0.70 V, Ic(10 V)/Ic(2 V) 1.18; IB 1000 uA: gain 188, VBE 0.78 V, Ic(10 V)/Ic(2 V) 1.18"
   },
   {
    "pins": [
@@ -70494,7 +70554,7 @@
    ],
    "pin_order": "BEC",
    "id": "a3430fc2f7c77053",
-   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 457; next best order 0); the catalog bench drove them as C B E"
+   "why": "pin order B E C from bench (audit_bjt_settle.py): IB 10 uA: gain 495, VBE 0.61 V, Ic(10 V)/Ic(2 V) 1.21; IB 100 uA: gain 457, VBE 0.67 V, Ic(10 V)/Ic(2 V) 1.21; IB 1000 uA: gain 308, VBE 0.76 V, Ic(10 V)/Ic(2 V) 1.21"
   },
   {
    "description": "Simulator: Spice 2",
@@ -70585,6 +70645,17 @@
    "description": "BJTs PNP, Gen. Purpose, 60V 600mA",
    "id": "78f2f43c8ae7c931",
    "why": "taken from dropped copies of QN2907A"
+  },
+  {
+   "pins": [
+    "C",
+    "B",
+    "E",
+    "s"
+   ],
+   "pin_order": "CBE",
+   "id": "b09912dc933c5fdf",
+   "why": "pin order C B E from names (audit_bjt_settle.py): names: c b e; bench: IB 10 uA: ngspice: {\"at\":[],\"code\":\"E_NGSPICE\",\"file\":\"D:/BetterSPICE-temp/agents/B/pins/t; IB 100 uA: ngspice: {\"at\":[],\"code\":\"E_NGSPICE\",\"file\":\"D:/BetterSPICE-temp/agents/B/pins/t; IB 1000 uA: ng"
   },
   {
    "description": "THAT 300-Series Transistor Array - High Frequency Performance Optimized",
@@ -72940,6 +73011,36 @@
   }
  ],
  "rekind": [
+  {
+   "id": "95a0d233d5db4f6a",
+   "to": "other",
+   "mpn": "1845AMP",
+   "why": "not a transistor (thyristor / triac / sidactor / tube / opto / reference / IC block / test bench: uc384x.lib); pin-order bench: header describes an IC block (*                VREF  INV  OUT V-)"
+  },
+  {
+   "id": "2532fad5c786b4b4",
+   "to": "other",
+   "mpn": "28C4xAMP",
+   "why": "not a transistor (thyristor / triac / sidactor / tube / opto / reference / IC block / test bench: UCC28C59.lib); pin-order bench: header describes an IC block (*                VREF  INV  OUT V-)"
+  },
+  {
+   "id": "1eb2e9951c80a480",
+   "to": "other",
+   "mpn": "CMP1",
+   "why": "not a transistor (thyristor / triac / sidactor / tube / opto / reference / IC block / test bench: LT.lib); pin-order bench: IB 10 uA: no forward-active order; IB 100 uA: no forward-active order; IB 1000 uA: no forward-active order"
+  },
+  {
+   "id": "1f5ec51d81abaa94",
+   "to": "other",
+   "mpn": "CMP11568",
+   "why": "not a transistor (thyristor / triac / sidactor / tube / opto / reference / IC block / test bench: linear.lib); pin-order bench: IB 10 uA: no forward-active order; IB 100 uA: no forward-active order; IB 1000 uA: no forward-active order"
+  },
+  {
+   "id": "1af25d6c2b0df304",
+   "to": "other",
+   "mpn": "ERRAMP",
+   "why": "not a transistor (thyristor / triac / sidactor / tube / opto / reference / IC block / test bench: ERRAMP.SUB); pin-order bench: IB 10 uA: no forward-active order; IB 100 uA: timeout; IB 1000 uA: timeout"
+  },
   {
    "id": "bfa8c222ac03750c",
    "to": "other",
@@ -75898,16 +75999,6 @@
    "id": "a41fe7fa3d5db29f",
    "manufacturer": "RCA",
    "why": "keeper maker 'Intersil' is weaker evidence; 4 copies name RCA (MFG= in the model card)"
-  },
-  {
-   "id": "1eb2e9951c80a480",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
-  },
-  {
-   "id": "1f5ec51d81abaa94",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "07bfec6c8c55248a",
@@ -78876,16 +78967,16 @@
  "counts": {
   "entries_before": 11625,
   "mpns_before": 4808,
-  "entries_after": 4755,
-  "mpns_after": 4755,
-  "dropped": 6826,
+  "entries_after": 4751,
+  "mpns_after": 4751,
+  "dropped": 6825,
   "variants_merged": 1452,
   "renamed": 311,
   "fixed": 24,
   "retired": 42,
-  "rekinded": 2,
-  "maker": 1026,
-  "meta": 401,
+  "rekinded": 7,
+  "maker": 1024,
+  "meta": 409,
   "checked": 113,
   "cross_kind_dropped": 6
  },

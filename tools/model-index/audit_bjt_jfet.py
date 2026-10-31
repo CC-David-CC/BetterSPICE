@@ -744,18 +744,45 @@ def merge_variants(groups):
 
 
 def load_pin_orders(kind):
-    """<scratch>/<kind>-pins.json from audit_bjt_pins.py -> {id: (order, gain, next gain)} for unambiguous results only:
-    base 0.3-3 V above the emitter, collector current below 0.5 A, gain >= 5 and 3x the next valid order."""
-    p = os.path.join(SCRATCH, f"{kind}-pins.json")
-    if not os.path.isfile(p):
-        return {}
+    """<scratch>/<kind>-pinorder.json from audit_bjt_settle.py -> {id: record} (status names / header / bench /
+    not-a-transistor / unsettled, order, why)."""
     out = {}
-    for i, v in load_json(p).items():
-        g, vb = v.get("gain") or {}, v.get("vb") or {}
-        ok = sorted(((x, o) for o, x in g.items() if 0.3 <= vb.get(o, 99) <= 3 and 0 < x * 1e-4 < 0.5 and x >= 5), reverse=True)
-        if ok and ok[0][0] >= 3 * (ok[1][0] if len(ok) > 1 else 0):
-            out[i] = (ok[0][1], ok[0][0], ok[1][0] if len(ok) > 1 else 0)
+    for tag in ("_copies", ""):  # the keepers' own bench wins over the all-copies re-bench of unsettled parts
+        p = os.path.join(SCRATCH, f"{kind}-pinorder{tag}.json")
+        if os.path.isfile(p):
+            out.update(load_json(p))
     return out
+
+
+# what the app does with a 3-pin BJT subcircuit that has no fitted record (ui/src/panels/library/pinroles.ts ROLES.npn):
+# pin names c|col|collector|1, b|base|2, e|emit|emitter|3 give the C B E map; anything else is placed as an IC box
+APP_ROLE = [("C", re.compile(r"^(c|col|collector|1)$", re.I)), ("B", re.compile(r"^(b|base|2)$", re.I)),
+            ("E", re.compile(r"^(e|emit|emitter|3)$", re.I))]
+
+
+def app_order(pins):
+    """The node order the app would wire for these pin names (e.g. 'CBE'), or None (IC box)."""
+    if len(pins) != 3:
+        return None
+    roles = []
+    for p in pins:
+        hit = [r for r, rx in APP_ROLE if rx.match(p.strip())]
+        if len(hit) != 1:
+            return None
+        roles.append(hit[0])
+    return "".join(roles) if sorted(roles) == ["B", "C", "E"] else None
+
+
+# non-transistor subcircuits found by the pin-order work in npn / pnp (file or name): thyristors, triacs, sidactors,
+# vacuum tubes, opto parts, references, IC blocks and test benches
+NOT_BJT_FILE = re.compile(r"(scr|thyr|triac|sidactor|vacuum|opto|ujt|put|phtrans|digital|cadlab|teccscr|vre2|ts431|"
+                          r"uc384|ucc28|bb\.lib|bb3\.lib|burrbn|buf634|err?amp|bjt_\d+ma|darlington_\d+ma|tclt|vola|voma|"
+                          r"vowa|not\.lib|ku202|t253_|c602lm|c701pb|s2n6|wt5605|pc357)", re.I)
+NOT_BJT_NAME = re.compile(r"(\d{4}(OUT|AMP)$|^CMP\d|^ERRAMP|^BUF6|^AD9630|^ZXCT|^ZMR|^ZHT431|^ZR431|^VRE\d|^TS431|^NAND|"
+                          r"^ECLGATE|^GL-\d|^T\d+A[TUVXQ]\d|^OLD12|^T6[A-Z]|^XPUT|^MBS49|^GA201|^CS20-|^W1890|^X2N4171|"
+                          r"^XL60|^XQ50|^XS80|^TCET|^TCLT|^VO[LMW]A6|^BP103|^BPY62|^P\d{4}A[AB]$|^Q[2-6]01E|^S\d01E|^T10[67]|"
+                          r"^T08-|^T110-|^T435-|^TCR22|^SN\d{3,4}$|^T76004|^LX80|^L[46]N[35]$|^Q[46]N[34]$|^S[468][SX]|"
+                          r"^PC357|^ZHT\d*431|^BGA\d|^OUT\d+$|^VO\d{4}|^NOT$|BJT_\d+MA|DARLINGTON_\d+MA)", re.I)
 
 
 def cmd_decide(a):
@@ -788,6 +815,9 @@ def cmd_decide(a):
         i = info[e["id"]]
         meta = (1 if e.get("pins") else 0) + (1 if maker_ok(e) else 0) + (1 if e.get("description") else 0)
         noconduct = any(n.startswith(("bench:", "suspect:")) for n in i["notes"])
+        pst = pin_orders.get(e["id"], {}).get("status")
+        if pst in ("names", "header", "bench"):
+            noconduct = False  # the catalog bench missed it, but the node order is settled (audit_bjt_settle.py)
         return (not i["runs"], bool(i["wrong"]), noconduct, int(i["dist"] / 0.3), -int(i["score"] / 0.05 + 1e-9), IX.priority(e),
                 i["cls"], -i["score"], -meta, len(e["file"]), e["file"], e["line"])
 
@@ -804,6 +834,14 @@ def cmd_decide(a):
         elif kind in ("npn", "pnp") and (norm_mpn(e["mpn"]) in PARASITIC or "PARASIT" in norm_mpn(e["mpn"])):
             dec["rekind"].append({"id": e["id"], "to": "other", "mpn": e["mpn"],
                                   "why": "parasitic substrate transistor of an IC / diode model (gain below 1 by design), not a part"})
+            rekinded.add(e["id"])
+        elif kind in ("npn", "pnp") and e["type"] == "subckt" and (
+                NOT_BJT_NAME.search(e["mpn"]) or (pin_orders.get(e["id"], {}).get("status") in ("unsettled", "not-a-transistor")
+                                                  and NOT_BJT_FILE.search(e["file"].split("/")[-1]))):
+            po = pin_orders.get(e["id"], {})
+            dec["rekind"].append({"id": e["id"], "to": "other", "mpn": e["mpn"],
+                                  "why": "not a transistor (thyristor / triac / sidactor / tube / opto / reference / IC block / "
+                                         f"test bench: {e['file'].split('/')[-1]}); pin-order bench: {po.get('why', 'not run')[:120]}"})
             rekinded.add(e["id"])
         elif kind in ("npn", "pnp") and NON_DEVICE.search(e["mpn"]) and e["type"] == "subckt":
             dec["rekind"].append({"id": e["id"], "to": "other", "mpn": e["mpn"],
@@ -874,13 +912,13 @@ def cmd_decide(a):
                     meta["pins"] = list(next(iter(ps)))
             why = f"taken from dropped copies of {keep['mpn']}" if meta else ""
             po = pin_orders.get(keep["id"])
-            if po and po[0] != "CBE" and keep["type"] == "subckt":
-                roles = list(po[0]) + list(keep["pins"][3:])
+            if po and po.get("order") and keep["type"] == "subckt" and app_order(keep["pins"]) != po["order"]:
+                # the app would wire the names some other way (or as an IC box): give it role letters in node order
+                roles = list(po["order"]) + list(keep["pins"][3:])
                 meta["pins"] = roles
-                meta["pin_order"] = po[0]
-                why = (why + "; " if why else "") + (f"own ngspice bench (audit_bjt_pins.py): the nodes are {' '.join(po[0])} "
-                                                     f"in declared order (gain {po[1]:.0f}; next best order {po[2]:.0f}); "
-                                                     f"the catalog bench drove them as C B E")
+                meta["pin_order"] = po["order"]
+                why = (why + "; " if why else "") + (f"pin order {' '.join(po['order'])} from {po['status']} "
+                                                     f"(audit_bjt_settle.py): {po['why'][:220]}")
             if meta:
                 meta["id"] = keep["id"]
                 meta["why"] = why
