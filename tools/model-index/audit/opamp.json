@@ -1,6 +1,6 @@
 {
  "kind": "opamp",
- "generated": "2026-10-31T03:57:27+00:00",
+ "generated": "2026-10-31T04:34:18+00:00",
  "agent": "D",
  "drop": [
   {
@@ -35016,7 +35016,7 @@
    "id": "2397083949f13695",
    "keep": "6ff5c3fd285a53f8",
    "mpn": "TLV9022",
-   "why": "duplicate of tlv9022 (raw:ti-pspice/SNOM700/tlv9022.lib:51); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.569 vs 0.568)",
+   "why": "duplicate of tlv9022 (raw:ti-pspice/SNOM700/tlv9022.lib:51); both runs and matches its datasheet / name; keeper more complete (score 0.569 vs 0.568)",
    "score": {
     "keep": 0.569,
     "this": 0.568
@@ -36500,7 +36500,7 @@
    "id": "9a5f1199eb58c916",
    "keep": "f217b00c4a1d79bd",
    "mpn": "tlv9032",
-   "why": "duplicate of TLV9032 (raw:ti-pspice/SNOM719/tlv9032.lib:47); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of TLV9032 (raw:ti-pspice/SNOM719/tlv9032.lib:47); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.571,
     "this": 0.557
@@ -37443,7 +37443,144 @@
    "why": "generic block name `OPAMP` is defined by 2 unrelated vendor models; this one is the block inside ideal_opamp (gh-eduardobehr-ngspice-lib/opamp/ideal/ideal_opamp.lib)"
   }
  ],
- "fix": [],
+ "fix": [
+  {
+   "id": "30af0e21aadfd5a3",
+   "file": "library/raw-fix/audit/opamp/OPA350.lib",
+   "mpn": "OPA2350",
+   "subckt": "OPA2350",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa350.pdf",
+   "changed": "replaced by TI's current OPAx350 PSpice model (SBOM071 rev. E, Final 1.5): GBW 38.8 MHz, slew 23.4 V/us, Aol 126 dB, PM 67 deg (datasheet 38 MHz, 22 V/us); every catalog copy benched at slew 213 V/us"
+  },
+  {
+   "id": "3ad601afbe981145",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA2604",
+   "subckt": "OPA2604",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "c3d9eeefd13e3ef8",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA2604B",
+   "subckt": "OPA2604B",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "0692a32501fa34b0",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA2604E",
+   "subckt": "OPA2604E",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "fea68f685945a154",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA2604E_BB",
+   "subckt": "OPA2604E_BB",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "61459d686960d17d",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA2604M",
+   "subckt": "OPA2604M",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "31e0cd513850efff",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA2604M_BB",
+   "subckt": "OPA2604M_BB",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "7abe1439c996ee7e",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA2604_BB",
+   "subckt": "OPA2604_BB",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "85c3fc498160947a",
+   "file": "library/raw-fix/audit/opamp/OPA350.lib",
+   "mpn": "OPA350",
+   "subckt": "OPA350",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa350.pdf",
+   "changed": "replaced by TI's current OPAx350 PSpice model (SBOM071 rev. E, Final 1.5): GBW 38.8 MHz, slew 23.4 V/us, Aol 126 dB, PM 67 deg (datasheet 38 MHz, 22 V/us); every catalog copy benched at slew 213 V/us"
+  },
+  {
+   "id": "c664fa1dc67d1756",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA604",
+   "subckt": "OPA604",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "90a20352d4c4091e",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA604B",
+   "subckt": "OPA604B",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "fde84988891ee80a",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA604E",
+   "subckt": "OPA604E",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "4fd5489a4ce9966d",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA604EB",
+   "subckt": "OPA604EB",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "3c033d87284aed67",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA604E_BB",
+   "subckt": "OPA604E_BB",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "6f63217a4e2bac8a",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA604MB",
+   "subckt": "OPA604MB",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "c87c73e0310480cc",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA604M_BB",
+   "subckt": "OPA604M_BB",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "ad3f51ef51d73460",
+   "file": "library/raw-fix/audit/opamp/OPA604.lib",
+   "mpn": "OPA604_BB",
+   "subckt": "OPA604_BB",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+   "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  }
+ ],
  "retire": [],
  "rekind": [
   {
@@ -46278,11 +46415,11 @@
    "keep": "812436db18eb0318",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lf353.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 4000000.0,
+     "gbw": 3000000.0,
      "slew": 13000000.0
     },
     "measured": {
@@ -46297,7 +46434,7 @@
    "keep": "1148374a869124a8",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lf356.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46373,7 +46510,7 @@
    "keep": "3a2cee62280151ae",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm2902.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46392,7 +46529,7 @@
    "keep": "894e6a213658cc42",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm2904.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46411,7 +46548,7 @@
    "keep": "442e8b7695053ead",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm318-n.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46487,11 +46624,11 @@
    "keep": "f79c58aaf69fdf9c",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm741.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 1000000.0,
+     "gbw": 1500000.0,
      "slew": 500000.0
     },
     "measured": {
@@ -46506,7 +46643,7 @@
    "keep": "5eb859385b3aa1e5",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm833-n.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46525,7 +46662,7 @@
    "keep": "52889dd3a0fa5e52",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lmv321.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46574,7 +46711,7 @@
    "keep": "5b1e2334c20d00e3",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1013fd.pdf",
    "result": "unverified",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46589,7 +46726,7 @@
    "keep": "64a5642f6920039a",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1013fd.pdf",
    "result": "unverified",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46781,7 +46918,7 @@
    "keep": "bbcd468f93fdb4b1",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mc33078-d.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46800,7 +46937,7 @@
    "keep": "e942edb524703a04",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mc33078-d.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46857,7 +46994,7 @@
    "keep": "ba74388322e27455",
    "datasheet": "https://ww1.microchip.com/downloads/en/DeviceDoc/MCP6001-1R-1U-2-4-1-MHz-Low-Power-Op-Amp-DS20001733L.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -46986,7 +47123,7 @@
    "keep": "7008867a0e9a1aef",
    "datasheet": "https://www.ti.com/lit/ds/symlink/ne5534.pdf",
    "result": "unverified",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47050,7 +47187,7 @@
    "keep": "79d84ef4d265761b",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP07.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47107,7 +47244,7 @@
    "keep": "3d53168edd24a530",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/OP27.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47316,7 +47453,7 @@
    "keep": "c4c32f5d190887a0",
    "datasheet": "https://www.ti.com/lit/ds/symlink/opa2134.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47354,7 +47491,7 @@
    "keep": "b4a78d17126f9157",
    "datasheet": "https://www.ti.com/lit/ds/symlink/opa2277.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47372,7 +47509,7 @@
    "mpn": "OPA2604",
    "keep": "3ad601afbe981145",
    "datasheet": "https://www.ti.com/lit/ds/symlink/opa2604.pdf",
-   "result": "wrong",
+   "result": "fixed",
    "source": "datasheet typical (not re-fetched)",
    "detail": {
     "what": "gbw/slew",
@@ -47385,14 +47522,15 @@
      "slew": 22730700
     },
     "why": "GBW 7.03 MHz vs datasheet 20 MHz"
-   }
+   },
+   "fix": "library/raw-fix/audit/opamp/OPA604.lib"
   },
   {
    "mpn": "OPA277",
    "keep": "db3b30215552a6ba",
    "datasheet": "https://www.ti.com/lit/ds/symlink/opa277.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47430,7 +47568,7 @@
    "keep": "becf989d8bc7c433",
    "datasheet": "https://www.ti.com/lit/ds/symlink/opa340.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47448,7 +47586,7 @@
    "mpn": "OPA350",
    "keep": "85c3fc498160947a",
    "datasheet": "https://www.ti.com/lit/ds/symlink/opa350.pdf",
-   "result": "wrong",
+   "result": "fixed",
    "source": "fetched",
    "detail": {
     "what": "gbw/slew",
@@ -47461,7 +47599,8 @@
      "slew": 212564000
     },
     "why": "slew 213 V/us vs datasheet 22 V/us"
-   }
+   },
+   "fix": "library/raw-fix/audit/opamp/OPA350.lib"
   },
   {
    "mpn": "OPA365",
@@ -47505,7 +47644,7 @@
    "mpn": "OPA604",
    "keep": "c664fa1dc67d1756",
    "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
-   "result": "wrong",
+   "result": "fixed",
    "source": "fetched",
    "detail": {
     "what": "gbw/slew",
@@ -47518,7 +47657,8 @@
      "slew": 22730700
     },
     "why": "GBW 7.03 MHz vs datasheet 20 MHz"
-   }
+   },
+   "fix": "library/raw-fix/audit/opamp/OPA604.lib"
   },
   {
    "mpn": "OPA627",
@@ -47544,12 +47684,12 @@
    "keep": "94d21f36430ac26f",
    "datasheet": "https://www.ti.com/lit/ds/symlink/rc4558.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 3000000.0,
-     "slew": 1700000.0
+     "gbw": 4000000.0,
+     "slew": 2200000.0
     },
     "measured": {
      "gbw": 3156340,
@@ -47620,12 +47760,12 @@
    "keep": "86b3fef7fcb08ce8",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tl071.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 3000000.0,
-     "slew": 13000000.0
+     "gbw": 5250000.0,
+     "slew": 20000000.0
     },
     "measured": {
      "gbw": 4479940,
@@ -47643,8 +47783,8 @@
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 3000000.0,
-     "slew": 13000000.0
+     "gbw": 5250000.0,
+     "slew": 20000000.0
     },
     "measured": {
      "gbw": 4479940,
@@ -47658,12 +47798,12 @@
    "keep": "f2b9d2465576c5ed",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tl074.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 3000000.0,
-     "slew": 13000000.0
+     "gbw": 5250000.0,
+     "slew": 20000000.0
     },
     "measured": {
      "gbw": 4479940,
@@ -47677,12 +47817,12 @@
    "keep": "fe46654b100c49bb",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tl081.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 3000000.0,
-     "slew": 13000000.0
+     "gbw": 5250000.0,
+     "slew": 20000000.0
     },
     "measured": {
      "gbw": 4479940,
@@ -47696,12 +47836,12 @@
    "keep": "edfb88e6a853572c",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tl082.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 3000000.0,
-     "slew": 13000000.0
+     "gbw": 5250000.0,
+     "slew": 20000000.0
     },
     "measured": {
      "gbw": 4479940,
@@ -47715,12 +47855,12 @@
    "keep": "f2b3c6c9bdb32c03",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tl084.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 3000000.0,
-     "slew": 13000000.0
+     "gbw": 5250000.0,
+     "slew": 20000000.0
     },
     "measured": {
      "gbw": 4479940,
@@ -47734,7 +47874,7 @@
    "keep": "9a444cfb2c08b8a8",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tlc2272.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47753,7 +47893,7 @@
    "keep": "9785dff665dc382e",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tlc2274.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47772,11 +47912,11 @@
    "keep": "a2152cb291875f22",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tlv2372.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
-     "gbw": 3000000.0,
+     "gbw": 2400000.0,
      "slew": 2400000.0
     },
     "measured": {
@@ -47829,7 +47969,7 @@
    "keep": "09f6c76cd208f7b3",
    "datasheet": "https://www.ti.com/lit/ds/symlink/ua741.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47867,7 +48007,7 @@
    "keep": "5f3d4ef2957cefbb",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lmv324.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47886,7 +48026,7 @@
    "keep": "8e3ec675bf0a3427",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lmv358.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "gbw/slew",
     "expected": {
@@ -47958,65 +48098,7 @@
    }
   }
  ],
- "flags": [
-  {
-   "id": "3ad601afbe981145",
-   "mpn": "OPA2604",
-   "check": {
-    "ok": false,
-    "what": "gbw/slew",
-    "expected": {
-     "gbw": 20000000.0,
-     "slew": 25000000.0
-    },
-    "measured": {
-     "gbw": 7029740,
-     "slew": 22730700
-    },
-    "why": "GBW 7.03 MHz vs datasheet 20 MHz"
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "85c3fc498160947a",
-   "mpn": "OPA350",
-   "check": {
-    "ok": false,
-    "what": "gbw/slew",
-    "expected": {
-     "gbw": 38000000.0,
-     "slew": 22000000.0
-    },
-    "measured": {
-     "gbw": 39400200,
-     "slew": 212564000
-    },
-    "why": "slew 213 V/us vs datasheet 22 V/us"
-   },
-   "copies": 3,
-   "s": "works"
-  },
-  {
-   "id": "c664fa1dc67d1756",
-   "mpn": "OPA604",
-   "check": {
-    "ok": false,
-    "what": "gbw/slew",
-    "expected": {
-     "gbw": 20000000.0,
-     "slew": 25000000.0
-    },
-    "measured": {
-     "gbw": 7029740,
-     "slew": 22730700
-    },
-    "why": "GBW 7.03 MHz vs datasheet 20 MHz"
-   },
-   "copies": 2,
-   "s": "works"
-  }
- ],
+ "flags": [],
  "counts": {
   "before": {
    "entries": 10719,
@@ -48028,7 +48110,7 @@
   },
   "dropped": 3656,
   "renamed": 18,
-  "fixed": 0,
+  "fixed": 17,
   "retired": 0,
   "rekinded_out": 147,
   "dropped_into_other_kind": 84,
@@ -48036,6 +48118,6 @@
   "maker": 1572,
   "meta": 139,
   "checked": 104,
-  "flags": 3
+  "flags": 0
  }
 }
