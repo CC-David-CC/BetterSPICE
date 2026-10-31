@@ -433,7 +433,7 @@ def ds_verdict(ds, vth, rds, key):
         # bench: 10 V gate on VDMOS cards and subcircuits, 5 V on MOS level 1-3 cards
         bench_vgs = 5.0 if key == "10u" else 10.0
         lim_hi = r * (2.2 if bench_vgs >= vgs else 6.0)
-        lim_lo = r * (0.25 if bench_vgs <= vgs else 0.1)
+        lim_lo = r * (0.35 if bench_vgs <= vgs else 0.2)  # a model well below the datasheet maximum is no typical part
         if not (lim_lo <= rds <= lim_hi):
             ok = False
             why.append(f"Rds(on) {rds:.4g} ohm vs datasheet max {r} ohm at {vgs} V (bench Vgs {bench_vgs:g} V)")
@@ -477,6 +477,10 @@ def audit(kind, cat, out_dir, ds_path):
         # a running copy whose bench never turns on below 8 V is a card the simulator does not understand
         # (SiMetrix MOSFET.LB LEVEL=7 cards all measure Vth 8.52 V / 6.7 kohm, whatever the part)
         sane = not (runs and vth is not None and vth > 8.0)
+        # SiMetrix's own LEVEL=7 power-MOS card (MOSFET.LB): ngspice has no such level and benches it as a default
+        # device (every one measures Vth 5.06 V / 2.5 kohm (N) or 8.52 V / 6.7 kohm (P), whatever the part)
+        if a and a["main"] and num(a["main"][2].get("LEVEL", "")) == 7 and "CGDMAX" in a["main"][2]:
+            sane = False
         info[e["id"]] = r = {"a": a, "f": f, "score": score(f), "vth": vth, "rds": rds, "key": key, "class": cls,
                              "runs": runs, "sane": sane, "chan": chan, "fp": fingerprint(a)}
         return r
@@ -505,9 +509,6 @@ def audit(kind, cat, out_dir, ds_path):
     # cards; a tie leaves each copy with its own channel). A copy whose channel is not the part's is a wrong model.
     home, wrong_all, cross = {}, set(), []
     for key_, G in allg.items():
-        if all(own[e["id"]] == other for e in G) and not any((pr.get(e["id"]) or {}).get("type") == kind for e in G) \
-                and not any(e["type"].lower().endswith(kind) for e in G):
-            continue  # cheap path: a part only under the other kind with no sign of this channel
         for e in G:
             info_of(e)
         if generic(G[0]["mpn"]):
@@ -528,7 +529,17 @@ def audit(kind, cat, out_dir, ds_path):
             home[e["id"]] = T or (r["chan"] if r["chan"] and r["runs"] else own[e["id"]])
             if T and r["chan"] and r["chan"] != T and r["runs"]:
                 wrong_all.add(e["id"])
-    members = [e for e in every if home.get(e["id"]) == kind]
+    # manual decisions (audit_mos_datasheets.json "manual"): retire entries whose name misleads and whose part has
+    # correct models elsewhere
+    manual = {}
+    if os.path.exists(ds_path):
+        with open(ds_path, encoding="utf-8") as fh:
+            manual = {m["id"]: m for m in json.load(fh).get("manual", [])}
+    for e in every:
+        m = manual.get(e["id"])
+        if m and m["action"] == "retire" and home.get(e["id"]) == kind:
+            dec["retire"].append({"id": e["id"], "mpn": e["mpn"], "why": m["why"], "tried": m["tried"]})
+    members = [e for e in every if home.get(e["id"]) == kind and e["id"] not in manual]
     groups = defaultdict(list)
     for e in members:
         groups[find("n:" + part_key(e["mpn"]))[2:]].append(e)
@@ -573,8 +584,18 @@ def audit(kind, cat, out_dir, ds_path):
 
     used_names = {part_key(e["mpn"]) for e in every} | {norm_mpn(e["mpn"]) for e in every}
     stats = Counter()
+    # generic names that are also used by the other channel: the P-channel copies take a `_P` suffix (no MPN in both)
+    other_keys = {find("n:" + part_key(e["mpn"]))[2:] for e in every if home.get(e["id"]) == other}
     for nm, grp in sorted(groups.items()):
         wrong = {e["id"] for e in grp if e["id"] in wrong_all}
+        if not nm:
+            # no letter or digit in the name (`???`): no part behind it
+            for e in grp:
+                dec["retire"].append({"id": e["id"], "mpn": e["mpn"], "why": "junk name with no part number (no letter or digit)",
+                                      "tried": "looked for a part name in the file and its comment: none (anonymous card in a collection file)"})
+                if own[e["id"]] != kind:
+                    keeper_rekind(e)
+            continue
         ds = dsheets.get(nm) or next((dsheets[part_key(e['mpn'])] for e in grp if part_key(e['mpn']) in dsheets), None)
         correct = {}
         for e in grp:
@@ -631,17 +652,32 @@ def audit(kind, cat, out_dir, ds_path):
                                         "why": f"generic name, same card numbers as {k['file']}:{k['line']}",
                                         "score": {"keep": info[k['id']]["score"], "this": info[e["id"]]["score"]}})
                     stats["dropped"] += 1
-            if len(keepers) > 1:
+            both = kind == "pmos" and nm in other_keys
+            if len(keepers) > 1 or both:
                 keepers.sort(key=lambda e: rank(e, correct))
-                for k in keepers[1:]:
-                    stem = re.sub(r"[^A-Za-z0-9]+", "_", os.path.splitext(os.path.basename(k["file"]))[0]).strip("_")[:24]
-                    new = f"{k['mpn']}_{stem}"
+                for j, k in enumerate(keepers):
+                    base = f"{k['mpn']}_P" if both else k["mpn"]
+                    if j == 0:
+                        if not both:
+                            continue
+                        new = base
+                    else:
+                        stem = re.sub(r"[^A-Za-z0-9]+", "_", os.path.splitext(os.path.basename(k["file"]))[0]).strip("_")[:24]
+                        new = f"{base}_{stem}"
                     i = 2
+                    root = new
                     while part_key(new) in used_names:
-                        new = f"{k['mpn']}_{stem}_{i}"
+                        new = f"{root}_{i}"
                         i += 1
                     used_names.add(part_key(new))
-                    dec["rename"].append({"id": k["id"], "mpn": new, "why": f"generic name '{k['mpn']}' shared by {len(keepers)} different devices (distinct card numbers); named after its file {k['file']}"})
+                    why = f"generic name '{k['mpn']}'"
+                    if len(keepers) > 1:
+                        why += f" shared by {len(keepers)} different devices (distinct card numbers)"
+                    if both:
+                        why += "; an N-channel model of the same name exists, the P-channel one takes _P"
+                    if j:
+                        why += f"; named after its file {k['file']}"
+                    dec["rename"].append({"id": k["id"], "mpn": new, "why": why})
                     stats["renamed"] += 1
             continue
         if len(grp) == 1 and not ds:
@@ -666,12 +702,12 @@ def audit(kind, cat, out_dir, ds_path):
         r = info[k["id"]]
         if k["id"] in wrong:
             dec["flags"].append({"id": k["id"], "mpn": k["mpn"], "why": f"only model of this {kind.upper()} part is {(r['chan'] or '?').upper()}"})
-        elif r["runs"] and not r["sane"]:
+        elif r["runs"] and not r["sane"] and info[k["id"]]["a"] and info[k["id"]]["a"]["npins"] <= 3:
             dec["flags"].append({"id": k["id"], "mpn": k["mpn"], "why": f"only model runs but its card is not understood (bench Vth {r['vth']:.3g} V, Rds(on) {r['rds']})", "simetrix": "SiMetrix" in k["file"]})
         # metadata into the keeper
         if len(grp) > 1:
             mk_dropped = [e.get("manufacturer") for e in grp[1:] if e.get("manufacturer") and not bad_label(e) and not lt_label(e["manufacturer"])
-                          and not re.search(r"IH\d{4}", e["manufacturer"])]
+                          and not re.search(r"IH\d{4}", e["manufacturer"], re.I)]
             pm = prefix_maker(k["mpn"])
             cur = k.get("manufacturer")
             if mk_dropped and (not cur or (bad_label(k) and not (pm and same_maker(cur, pm)))):
@@ -698,7 +734,7 @@ def audit(kind, cat, out_dir, ds_path):
                 dec["maker"].append({"id": k["id"], "manufacturer": pm, "why": f"part-number prefix says {pm}; keeper said {cur!r}, a label its file puts on parts of several makers"})
             elif not cur:
                 dec["maker"].append({"id": k["id"], "manufacturer": pm, "why": "part-number prefix (unambiguous maker)"})
-        if ds:
+        if ds and (ds.get("vth") or ds.get("rds")):
             r = info[k["id"]]
             ok, why = ds_verdict(ds, r["vth"], r["rds"], r["key"]) if r["runs"] else (False, "does not run")
             res = ds.get("result")
@@ -714,18 +750,25 @@ def audit(kind, cat, out_dir, ds_path):
             dec["checked"].append(rec)
         # scripted checks on every keeper
         r = info[k["id"]]
-        if r["runs"] and r["vth"] is not None and r["key"] and not generic(k["mpn"]):
+        if r["runs"] and r["vth"] is not None and r["key"] and not generic(k["mpn"]) and (not r["a"] or r["a"]["npins"] <= 3):
             v = r["vth"]
             if v <= 0.05 or v > 8:
                 dec["flags"].append({"id": k["id"], "mpn": k["mpn"], "why": f"bench threshold {v:.3g} V implausible for an enhancement MOSFET"})
     # fixes: corrected models replace every copy of the part
     for nmn, ds in dsheets.items():
         fx = ds.get("fix")
-        if not fx:
+        if not fx or ds["kind"] != kind:
             continue
         rel = fx["file"].replace("\\", "/")
         name = fx["name"]
-        line = fx.get("line", 1)
+        line = None
+        with open(os.path.join(MAIN, rel.replace("/", os.sep)), encoding="utf-8") as fh:
+            for i, t in enumerate(fh, 1):
+                tt = t.split()
+                if len(tt) > 1 and tt[0].lower() in (".model", ".subckt") and tt[1].split("(")[0] == name:
+                    line = i
+                    break
+        assert line, f"{name} not defined in {rel}"
         sub = rel.split("library/raw-fix/", 1)[1]
         new_id = hashlib.sha1(f"rawfix/{sub}#{name}@{line}".encode("utf-8", "replace")).hexdigest()[:16]
         oldk = next((c["keep"] for c in dec["checked"] if part_key(c["mpn"]) == nmn), None)
@@ -733,6 +776,7 @@ def audit(kind, cat, out_dir, ds_path):
         for c in dec["checked"]:
             if part_key(c["mpn"]) == nmn:
                 c["result"] = "fixed"
+                c["bench_fixed"] = fx.get("measured")
                 c["keep"] = new_id
         # every existing copy now maps to the corrected model
         for d in dec["drop"]:
@@ -747,11 +791,13 @@ def audit(kind, cat, out_dir, ds_path):
     stats["members_from_" + other] = sum(1 for e in members if own[e["id"]] == other)
     stats["members_to_" + other] = sum(1 for e in ents if home.get(e["id"]) == other)
     stats["rekind_in"] = len(dec["rekind"])
-    gone = {d["id"] for d in dec["drop"]}
+    gone = {d["id"] for d in dec["drop"]} | {r["id"] for r in dec["retire"]}
     names = {r["id"]: r["mpn"] for r in dec["rename"]}
     after = [e for e in members if e["id"] not in gone]
     stats["entries_after"] = len(after) + sum(1 for f in dec["fix"] if not f["id"] or f["id"] in gone)
     keys = Counter(norm_mpn(names.get(e["id"], e["mpn"])) for e in after)
+    for f in dec["fix"]:
+        keys[norm_mpn(f["mpn"])] += 1
     stats["mpns_after"] = len(keys)
     stats["dup_mpns_after"] = sum(1 for v in keys.values() if v > 1)
     dec["summary"] = dict(stats)

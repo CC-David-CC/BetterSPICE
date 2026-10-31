@@ -1,6 +1,6 @@
 {
  "kind": "pmos",
- "generated": "2026-10-31T03:46:11Z",
+ "generated": "2026-10-31T03:57:32Z",
  "agent": "C",
  "drop": [
   {
@@ -1277,7 +1277,7 @@
    "id": "641d3878c9169b90",
    "keep": "07cdbc27edb2f9c3",
    "mpn": "BS250",
-   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib:1",
+   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib:1 (this copy fails the datasheet / copy check)",
    "score": {
     "keep": 0.667,
     "this": 0.5
@@ -1287,7 +1287,7 @@
    "id": "74e30d377eaab403",
    "keep": "07cdbc27edb2f9c3",
    "mpn": "BS250",
-   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib:1",
+   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib:1 (this copy fails the datasheet / copy check)",
    "score": {
     "keep": 0.667,
     "this": 0.5
@@ -5678,6 +5678,16 @@
    "keep": "c64ff39a3e46377c",
    "mpn": "irf7314",
    "why": "duplicate of kicad:uncategorized/spice_complete/IR.LIB:3417",
+   "score": {
+    "keep": 0.944,
+    "this": 0.944
+   }
+  },
+  {
+   "id": "62129bdaa75764c4",
+   "keep": "5479b2525ef7c359",
+   "mpn": "irf7316",
+   "why": "duplicate of kicad:uncategorized/spice_complete/IR.LIB:3467 (this copy is a NMOS model of a PMOS part)",
    "score": {
     "keep": 0.944,
     "this": 0.944
@@ -19468,11 +19478,6 @@
  ],
  "rename": [
   {
-   "id": "61181f3aec75b711",
-   "mpn": "???_mosfets_complementary_pa",
-   "why": "generic name '???' shared by 2 different devices (distinct card numbers); named after its file gh-peteut-spice-models/diodes/mosfet/mosfets_complementary-pair-n-p_20v-complementary.txt"
-  },
-  {
    "id": "884b4c6762feb5c2",
    "mpn": "1_PMOS_ucc27200",
    "why": "generic name '1_PMOS' shared by 2 different devices (distinct card numbers); named after its file ti-pspice/SLUM095/UCC27200_PSPICE_TRANS/ucc27200.lib"
@@ -20693,6 +20698,11 @@
    "why": "generic name 'CMOSP' shared by 244 different devices (distinct card numbers); named after its file ltspice-yahoo-group/messages/hiAv_opamp_convergence_032809/elec_6780_hw7.lib"
   },
   {
+   "id": "2f4c1931d87c7e9c",
+   "mpn": "DMOS_P",
+   "why": "generic name 'DMOS'; an N-channel model of the same name exists, the P-channel one takes _P"
+  },
+  {
    "id": "0f1cf985d707a846",
    "mpn": "Mbreakp_TPS61253A_TRANS",
    "why": "generic name 'Mbreakp' shared by 8 different devices (distinct card numbers); named after its file ti-pspice/SLVMC11/SLVMC11/TPS61253A_PSPICE_TRANS/TPS61253A_TRANS.LIB"
@@ -20733,14 +20743,19 @@
    "why": "generic name 'MbreakpD' shared by 2 different devices (distinct card numbers); named after its file ti-pspice/SLVMDZ3/TPS25985X_TRANS/tps25985x_trans.lib"
   },
   {
+   "id": "5f2b79c819cfbcc5",
+   "mpn": "MOS_P_2",
+   "why": "generic name 'MOS' shared by 3 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P"
+  },
+  {
    "id": "c08aa9ca7dfe8bba",
-   "mpn": "MOS_Pmos_ST",
-   "why": "generic name 'MOS' shared by 3 different devices (distinct card numbers); named after its file uncategorized/Bordodynovs Electronics Lib/sub/Pmos_ST.lib"
+   "mpn": "MOS_P_Pmos_ST",
+   "why": "generic name 'MOS' shared by 3 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file uncategorized/Bordodynovs Electronics Lib/sub/Pmos_ST.lib"
   },
   {
    "id": "d4ed3c3eab823839",
-   "mpn": "MOS_Pmos_ST_2",
-   "why": "generic name 'MOS' shared by 3 different devices (distinct card numbers); named after its file uncategorized/Bordodynovs Electronics Lib/sub/Pmos_ST.lib"
+   "mpn": "MOS_P_Pmos_ST_2",
+   "why": "generic name 'MOS' shared by 3 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file uncategorized/Bordodynovs Electronics Lib/sub/Pmos_ST.lib"
   },
   {
    "id": "5e1e1eedace7bff7",
@@ -20753,134 +20768,144 @@
    "why": "generic name 'MOSP' shared by 3 different devices (distinct card numbers); named after its file gh-GLuisF-LTspice/lib/sym/EXTRA/ST/NPMOSFET/sts8c5h30l.lib"
   },
   {
+   "id": "12334eb7748ab0ed",
+   "mpn": "MOST1_P",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P"
+  },
+  {
    "id": "80183b14b328d477",
-   "mpn": "MOST1_power",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "d1432d592ed49dca",
-   "mpn": "MOST1_power_2",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_2",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "40519d092462d237",
-   "mpn": "MOST1_power_3",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_3",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "36e7c10c9ed65248",
-   "mpn": "MOST1_power_4",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_4",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "8e4d3f86659e3085",
-   "mpn": "MOST1_power_5",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_5",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "e0cb83bbd98ebe8d",
-   "mpn": "MOST1_power_6",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_6",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "a5d8a033cfd963a6",
-   "mpn": "MOST1_power_7",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_7",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "c3db19ef1c1ef9a9",
-   "mpn": "MOST1_power_8",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_8",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "2a1d90d179cc62ae",
-   "mpn": "MOST1_power_9",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_9",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "385eb1f594a9a15e",
-   "mpn": "MOST1_power_10",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_10",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "58a14b0528edc39f",
-   "mpn": "MOST1_power_11",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_11",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "802506c650fbf67a",
-   "mpn": "MOST1_power_12",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_12",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "fbda17fe714af80b",
-   "mpn": "MOST1_power_13",
-   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST1_P_power_13",
+   "why": "generic name 'MOST1' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
+  },
+  {
+   "id": "8acf8a097b0cd8d6",
+   "mpn": "MOST2_P",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P"
   },
   {
    "id": "bb4ba07d48f72e06",
-   "mpn": "MOST2_power",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "2579acf095a3fd87",
-   "mpn": "MOST2_power_2",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_2",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "af2f4369480f3c25",
-   "mpn": "MOST2_power_3",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_3",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "825dc99794aa1317",
-   "mpn": "MOST2_power_4",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_4",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "6f46b137ac605834",
-   "mpn": "MOST2_power_5",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_5",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "e9dfec6fa49b82f5",
-   "mpn": "MOST2_power_6",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_6",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "97c3ebf14873d5ee",
-   "mpn": "MOST2_power_7",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_7",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "c7bd26b80a1ce737",
-   "mpn": "MOST2_power_8",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_8",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "21bb7f11d5bacd12",
-   "mpn": "MOST2_power_9",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_9",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "1bef9c77c60e0470",
-   "mpn": "MOST2_power_10",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_10",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "0769dc7e33f917f0",
-   "mpn": "MOST2_power_11",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_11",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "7d934f91b229c903",
-   "mpn": "MOST2_power_12",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_12",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "4f170c3e2b9f8ec3",
-   "mpn": "MOST2_power_13",
-   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); named after its file gh-peteut-spice-models/nxp/power/power.txt"
+   "mpn": "MOST2_P_power_13",
+   "why": "generic name 'MOST2' shared by 14 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-peteut-spice-models/nxp/power/power.txt"
   },
   {
    "id": "380ab6c13149046c",
@@ -21468,104 +21493,109 @@
    "why": "generic name 'pm' shared by 5 different devices (distinct card numbers); named after its file gh-gnucap-gnucap-models/jspice3-2.5/mos/cryo_model.lib"
   },
   {
+   "id": "de44fae8b0df1e3f",
+   "mpn": "PMOS_P",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P"
+  },
+  {
    "id": "0105700c7266c26d",
-   "mpn": "PMOS_amp3_instance_edits",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file gh-nunobrum-spicelib/unittests/golden/amp3_instance_edits.net"
+   "mpn": "PMOS_P_amp3_instance_edits",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-nunobrum-spicelib/unittests/golden/amp3_instance_edits.net"
   },
   {
    "id": "e6d3228fb562a279",
-   "mpn": "PMOS_BSIM3_model",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file ltspice-yahoo-group/messages/CirPlot1/BSIM3_model.txt"
+   "mpn": "PMOS_P_BSIM3_model",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ltspice-yahoo-group/messages/CirPlot1/BSIM3_model.txt"
   },
   {
    "id": "f3826786253ae33f",
-   "mpn": "PMOS_TSMC018_teaching_SPICE",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file ltspice-yahoo-group/messages/mosfet_018/mosfet_018/TSMC018_teaching_SPICE.lib"
+   "mpn": "PMOS_P_TSMC018_teaching_SPICE",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ltspice-yahoo-group/messages/mosfet_018/mosfet_018/TSMC018_teaching_SPICE.lib"
   },
   {
    "id": "1601ad0e6ae27939",
-   "mpn": "pmos_TS",
-   "why": "generic name 'pmos' shared by 21 different devices (distinct card numbers); named after its file gh-mainster-LTspiceWorkspace/LTspice_projects/Tietze-Schenk/BinDL/TS.lib"
+   "mpn": "pmos_P_TS",
+   "why": "generic name 'pmos' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-mainster-LTspiceWorkspace/LTspice_projects/Tietze-Schenk/BinDL/TS.lib"
   },
   {
    "id": "7dc33e0d6745e5e6",
-   "mpn": "PMOS_C5_models",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file gh-GLuisF-LTspice/lib/sym/LTspice_cmosedu/Ch9_MSD_LTspice/C5_models.txt"
+   "mpn": "PMOS_P_C5_models",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-GLuisF-LTspice/lib/sym/LTspice_cmosedu/Ch9_MSD_LTspice/C5_models.txt"
   },
   {
    "id": "17e63557ad156fd3",
-   "mpn": "PMOS_TORONTO",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file uncategorized/TORONTO.CIR"
+   "mpn": "PMOS_P_TORONTO",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file uncategorized/TORONTO.CIR"
   },
   {
    "id": "567d49f70e935f8d",
-   "mpn": "PMOS_model",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file ltspice-yahoo-group/messages/Differentialamplifer/Differentialamplifer/model.txt"
+   "mpn": "PMOS_P_model",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ltspice-yahoo-group/messages/Differentialamplifer/Differentialamplifer/model.txt"
   },
   {
    "id": "fe2ae755034c7121",
-   "mpn": "PMOS_4007spdt",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file ltspice-yahoo-group/lib/CD4007_spdt/cd4007_spdt/4007spdt.sub"
+   "mpn": "PMOS_P_4007spdt",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ltspice-yahoo-group/lib/CD4007_spdt/cd4007_spdt/4007spdt.sub"
   },
   {
    "id": "c755f842e50a4944",
-   "mpn": "PMOS_HC",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file uncategorized/spice_complete/HC.LIB"
+   "mpn": "PMOS_P_HC",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file uncategorized/spice_complete/HC.LIB"
   },
   {
    "id": "96bf5cfb4a3effd5",
-   "mpn": "_PMOS_UCC27200",
-   "why": "generic name '_PMOS' shared by 21 different devices (distinct card numbers); named after its file cat/ti/SLUM523/UCC27200_PSPICE_TRANS/UCC27200.lib"
+   "mpn": "_PMOS_P_UCC27200",
+   "why": "generic name '_PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file cat/ti/SLUM523/UCC27200_PSPICE_TRANS/UCC27200.lib"
   },
   {
    "id": "ac443e0f9bd3b9b6",
-   "mpn": "PMOS_LP2998",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file cat/ti/SNVMAF5/LP2998.lib"
+   "mpn": "PMOS_P_LP2998",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file cat/ti/SNVMAF5/LP2998.lib"
   },
   {
    "id": "b894881c3ed6aaaa",
-   "mpn": "PMOS_TPS62A01_TRANS",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file ti-pspice/SLUM824/TPS62A01_PSPICE_TRANS/TPS62A01_TRANS.LIB"
+   "mpn": "PMOS_P_TPS62A01_TRANS",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ti-pspice/SLUM824/TPS62A01_PSPICE_TRANS/TPS62A01_TRANS.LIB"
   },
   {
    "id": "dc3fabda2a70a0c5",
-   "mpn": "PMOS_models",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file gh-GLuisF-LTspice/lib/sym/LtSpicePlus/Discretos/Mos&Fet/models.txt"
+   "mpn": "PMOS_P_models",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-GLuisF-LTspice/lib/sym/LtSpicePlus/Discretos/Mos&Fet/models.txt"
   },
   {
    "id": "6929b55db31e175f",
-   "mpn": "PMOS_cmosInverter",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file gh-FOSSEE-eSim/library/ihp integration/cmosInverter/cmosInverter.cir"
+   "mpn": "PMOS_P_cmosInverter",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-FOSSEE-eSim/library/ihp integration/cmosInverter/cmosInverter.cir"
   },
   {
    "id": "9f88e92d25c05d0d",
-   "mpn": "_PMOS_ucc27200_2",
-   "why": "generic name '_PMOS' shared by 21 different devices (distinct card numbers); named after its file ti-pspice/SLUM095/UCC27200_PSPICE_TRANS/ucc27200.lib"
+   "mpn": "_PMOS_P_ucc27200_2",
+   "why": "generic name '_PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ti-pspice/SLUM095/UCC27200_PSPICE_TRANS/ucc27200.lib"
   },
   {
    "id": "c7e8530a7be3f49b",
-   "mpn": "pmos_mosmodel",
-   "why": "generic name 'pmos' shared by 21 different devices (distinct card numbers); named after its file ltspice-yahoo-group/messages/LTC/LTC/mosmodel.txt"
+   "mpn": "pmos_P_mosmodel",
+   "why": "generic name 'pmos' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ltspice-yahoo-group/messages/LTC/LTC/mosmodel.txt"
   },
   {
    "id": "16d9a196fbd50cb5",
-   "mpn": "PMOS__180nm",
-   "why": "generic name 'PMOS_' shared by 21 different devices (distinct card numbers); named after its file ltspice-yahoo-group/messages/mosfet_018/mosfet_018/180nm.sp"
+   "mpn": "PMOS__P_180nm",
+   "why": "generic name 'PMOS_' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ltspice-yahoo-group/messages/mosfet_018/mosfet_018/180nm.sp"
   },
   {
    "id": "178c848177dda727",
-   "mpn": "PMOS_test1",
-   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); named after its file gh-gnucap-gnucap-models/ngspice17/hisim/test1.cir"
+   "mpn": "PMOS_P_test1",
+   "why": "generic name 'PMOS' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-gnucap-gnucap-models/ngspice17/hisim/test1.cir"
   },
   {
    "id": "8a6bc8aeec705a8b",
-   "mpn": "pmos_90nmL7",
-   "why": "generic name 'pmos' shared by 21 different devices (distinct card numbers); named after its file ltspice-yahoo-group/messages/Reconf_OTAC_filter/90nmL7.lib"
+   "mpn": "pmos_P_90nmL7",
+   "why": "generic name 'pmos' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file ltspice-yahoo-group/messages/Reconf_OTAC_filter/90nmL7.lib"
   },
   {
    "id": "7bafd0e1d5b41137",
-   "mpn": "pmos_pmos",
-   "why": "generic name 'pmos' shared by 21 different devices (distinct card numbers); named after its file gh-PavlosTzitzos-ltspice-circuits/CMOS/PMOS/pmos.lib"
+   "mpn": "pmos_P_pmos",
+   "why": "generic name 'pmos' shared by 21 different devices (distinct card numbers); an N-channel model of the same name exists, the P-channel one takes _P; named after its file gh-PavlosTzitzos-ltspice-circuits/CMOS/PMOS/pmos.lib"
   },
   {
    "id": "def36e7b49764423",
@@ -22546,10 +22576,28 @@
    "id": "8c1e38f0a6cc5624",
    "mpn": "tsmc18P_model",
    "why": "generic name 'tsmc18P' shared by 2 different devices (distinct card numbers); named after its file ltspice-yahoo-group/messages/tandor_/model.txt"
+  },
+  {
+   "id": "2764b48b91961690",
+   "mpn": "VMOSMODEL_P",
+   "why": "generic name 'VMOSMODEL'; an N-channel model of the same name exists, the P-channel one takes _P"
   }
  ],
  "fix": [],
- "retire": [],
+ "retire": [
+  {
+   "id": "61181f3aec75b711",
+   "mpn": "???",
+   "why": "junk name with no part number (no letter or digit)",
+   "tried": "looked for a part name in the file and its comment: none (anonymous card in a collection file)"
+  },
+  {
+   "id": "d9eb4390091a40eb",
+   "mpn": "???",
+   "why": "junk name with no part number (no letter or digit)",
+   "tried": "looked for a part name in the file and its comment: none (anonymous card in a collection file)"
+  }
+ ],
  "rekind": [
   {
    "id": "7cf0b734a84f0153",
@@ -25847,6 +25895,27 @@
    }
   },
   {
+   "mpn": "IRF7316",
+   "keep": "5479b2525ef7c359",
+   "datasheet": "https://www.infineon.com/part/IRF7316",
+   "result": "ok",
+   "bench": {
+    "vth": 2.18018,
+    "rds_on": 0.0408591,
+    "at": "250u"
+   },
+   "spec": {
+    "vth": [
+     1.0,
+     3.0
+    ],
+    "rds": [
+     0.058,
+     10
+    ]
+   }
+  },
+  {
    "mpn": "IRF7404",
    "keep": "93057be8429dda00",
    "datasheet": "https://www.infineon.com/dgdl/irf7404pbf-1.pdf?fileId=5546d462533600a4015355fa3a091ba2",
@@ -26374,48 +26443,21 @@
  ],
  "flags": [
   {
-   "id": "5479b2525ef7c359",
-   "mpn": "IRF7316",
-   "why": "part number filed under both nmos and pmos with one fitted copy each (no majority, no datasheet record): left in both"
-  },
-  {
    "id": "aa94fc750b898e64",
    "mpn": "Si7148DP_2",
    "why": "part number filed under both nmos and pmos with one fitted copy each (no majority, no datasheet record): left in both"
-  },
-  {
-   "id": "a8b88006d72360cb",
-   "mpn": "HCF4016B",
-   "why": "only model runs but its card is not understood (bench Vth 9.93 V, Rds(on) None)",
-   "simetrix": false
-  },
-  {
-   "id": "a8b88006d72360cb",
-   "mpn": "HCF4016B",
-   "why": "bench threshold 9.93 V implausible for an enhancement MOSFET"
-  },
-  {
-   "id": "43be322f230c69c4",
-   "mpn": "MAX6816",
-   "why": "only model runs but its card is not understood (bench Vth 8.7 V, Rds(on) None)",
-   "simetrix": false
-  },
-  {
-   "id": "43be322f230c69c4",
-   "mpn": "MAX6816",
-   "why": "bench threshold 8.7 V implausible for an enhancement MOSFET"
   }
  ],
  "summary": {
-  "renamed": 616,
-  "dropped": 1922,
+  "dropped": 1923,
+  "renamed": 621,
   "entries": 6382,
   "mpns": 3975,
-  "members_from_nmos": 80,
+  "members_from_nmos": 81,
   "members_to_nmos": 37,
   "rekind_in": 64,
-  "entries_after": 4503,
-  "mpns_after": 4503,
+  "entries_after": 4501,
+  "mpns_after": 4501,
   "dup_mpns_after": 0
  }
 }
