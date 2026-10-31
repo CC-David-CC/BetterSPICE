@@ -30,6 +30,7 @@ from collections import Counter, defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 MAIN = r"."
+HOLD = os.path.join(HERE, "retire-hold.json")
 
 
 def norm(m):
@@ -212,6 +213,9 @@ def retire(cat, manifest=os.path.join(HERE, "vendor-fetch.json"), fetched=(os.pa
     cats, files = shard_files(cat)
     status = load_status(cat)
     roots = source_roots(cat)
+    # retire-hold.json: entries whose new broken verdict waits for a bench review (a forced re-run turned working parts
+    # broken that may be bench faults: OPAx241, LMV711 "no pin order makes a unity-gain buffer"); they stay listed
+    held = set(load_json(HOLD, {}).get("hold", {}))
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = defaultdict(list)
     for kind, fs in files.items():
@@ -221,7 +225,7 @@ def retire(cat, manifest=os.path.join(HERE, "vendor-fetch.json"), fetched=(os.pa
             for e in arr:
                 s = status.get(e["id"], {})
                 rb = e.get("replacedBy") or {}
-                if runs(s) or (rb.get("id") and runs(status.get(rb["id"], {}))):
+                if runs(s) or (rb.get("id") and runs(status.get(rb["id"], {}))) or e["id"] in held:
                     keep.append(e)
                     continue
                 st = s.get("s") or ("encrypted" if e.get("encrypted") else "not validated")

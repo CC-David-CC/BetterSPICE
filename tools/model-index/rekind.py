@@ -29,6 +29,7 @@ from collections import Counter, defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 OVERRIDES = os.path.join(HERE, "kind-overrides.json")
 MOVED = os.path.join(HERE, "rekind-moved.ids")
+HOLD = os.path.join(HERE, "retire-hold.json")
 MAX_FILE_JSON = 7_500_000
 
 RUNS_BUT = re.compile(r"^(broken: )?Runs \((works|converted)\), but ")
@@ -125,9 +126,11 @@ def run(cat, kinds, dry=False, overrides_path=OVERRIDES, moved_path=MOVED):
     status = load_status(cat)
     ov = load_json(overrides_path, {"overrides": {}})
     ov.setdefault("overrides", {})
+    # entries held for a bench review (retire-hold.json) stay in their kind until the review settles them
+    held = set(load_json(HOLD, {}).get("hold", {}))
     moved = []
     for e in entries:
-        if e["kind"] not in kinds or e.get("encrypted") or e["type"] != "subckt":
+        if e["kind"] not in kinds or e.get("encrypted") or e["type"] != "subckt" or e["id"] in held:
             continue
         s = status.get(e["id"]) or {}
         if s.get("s") != "broken" or not verdict(e["kind"], s.get("reason", "")):
