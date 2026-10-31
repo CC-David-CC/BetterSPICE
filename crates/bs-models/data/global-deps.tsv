@@ -25,3 +25,6 @@ BFS17	m	kicad	Transistor/BJT/BJT.lib	1	51aeda7f85abf019
 sky130_fd_pr__diode_pw2nd_05v5__extended_drain	m	raw	gh-chrisklaus83188-sky130-ngspice-models/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pw2nd_05v5__extended_drain.model.spice	1	b222f8b16574ee51
 Q2N2219	m	kicad	uncategorized/spice_complete/cadlab.lib	1	1eafbbaefff37247
 Q2N2905	m	kicad	uncategorized/spice_complete/cadlab.lib	1	6e37d2170e4cd5be
+sky130_fd_pr__pfet_g5v0d10v5	s	raw	gh-mkghub-skywater130_fd_pr_models/cells/sky130_fd_pr__pfet_g5v0d10v5__ff.pm3.spice	7	028160389c15f7e6
+sky130_fd_pr__nfet_g5v0d10v5	s	raw	gh-mkghub-skywater130_fd_pr_models/cells/sky130_fd_pr__nfet_g5v0d10v5__ff.pm3.spice	1	140cff667d5c9f83
+sky130_fd_pr__pnp_05v5_W3p40L3p40	s	raw	gh-mkghub-skywater130_fd_pr_models/cells/sky130_fd_pr__pnp_05v5_W3p40L3p40.model.spice	3	e9caa64023bbedf5

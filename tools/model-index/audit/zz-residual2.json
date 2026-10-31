@@ -1,0 +1,11 @@
+{
+ "kind": "residual",
+ "generated": "2026-10-31T15:00:45Z",
+ "agent": "E",
+ "about": "tools/model-index/audit_residual.py: duplicates left after all decision files were applied",
+ "drop": [
+  {"id": "87b68e56d70236a9", "keep": "731e9671734e579b", "mpn": "LT1761-SD", "kind": "regulator", "why": "duplicate left after the agents' decisions: LT1761-SD (regulator, ltspice/sub/LT1761.lib:398, st b) keeps the part"},
+  {"id": "3457dd5a9a2fa091", "keep": "3ebaa17f304f8565", "mpn": "LTC1992-2", "kind": "opamp", "why": "duplicate left after the agents' decisions: LTC1992-2 (opamp, ltspice/sub/LTC4.lib:715, st b) keeps the part"},
+  {"id": "34fe5426c2bc0165", "keep": "617612500725133a", "mpn": "MC44608", "kind": "regulator", "why": "duplicate left after the agents' decisions: MC44608 (regulator, raw/microcap-12/On_Semi.lib:135341, st b) keeps the part"}
+ ]
+}
