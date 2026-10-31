@@ -1,0 +1,1354 @@
+{
+ "doc": "Datasheets read during the agent-A audit (2026-10-31). read = re-read (fetched or searched tonight) | remembered (series table from memory, not re-read).",
+ "fix": [
+  {
+   "rx": "^(P4SMAJ|P4SMA|SMF|15KE|15SMC350|P6SMB600|BZW04)",
+   "datasheet": "https://www.digikey.it/en/products/detail/diotec-semiconductor/P4SMAJ10CA/22600010",
+   "spec": "Diotec TVS: VBR min / VC / IPP are the params in the Diotec model header (P4SMAJ10CA: Vbrmin 11.1 V at 1 mA, VC 17 V at 23.5 A; Digi-Key: 17 V clamp, 23.5 A Ipp)",
+   "read": "re-read"
+  },
+  {
+   "rx": "^15SMC",
+   "datasheet": "https://www.digikey.com.mx/en/products/detail/littelfuse-inc/1-5SMC130CA/715075",
+   "spec": "1.5SMCxxxCA: VBR nominal = the number (1.5SMC130CA: 124-137 V, nom 130.5 V at 1 mA, VRWM 111 V, VC 179 V at 8.5 A)",
+   "read": "re-read"
+  },
+  {
+   "rx": "^P6SMB1",
+   "datasheet": "https://www.datasheets.com/panjit/p6smb160a-r2-10001",
+   "spec": "P6SMB160A: VBR min 152 V (nom 160 V), VRWM 136 V",
+   "read": "re-read"
+  },
+  {
+   "rx": "^P4KE30",
+   "datasheet": "https://www.datasheets360.com/part/detail/p4ke30ca/6071241601428142435/",
+   "spec": "P4KE30CA: VBR 28.5-31.5 V (nom 30 V), VRWM 25.6 V, VC 41.4 V",
+   "read": "re-read"
+  },
+  {
+   "rx": "^SMBJ16",
+   "datasheet": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/7135/GH462.pdf",
+   "spec": "SMBJ16A: VBR 17.8-19.7 V at IT 1 mA, VRWM 16 V, VC 26 V",
+   "read": "re-read"
+  },
+  {
+   "rx": "^BZT03",
+   "datasheet": "https://octopart.com/part/vishay/BZT03C160-TR",
+   "spec": "BZT03C160: 160 V, 1.3 W; family VF 1.2 V at 0.5 A (BZT03C180 listing)",
+   "read": "re-read"
+  },
+  {
+   "rx": "^BZX55|^BZX\\dV",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "BZX55C2V7 2.5-2.9 V, C3V6 3.4-3.8 V at IZT 5 mA",
+   "read": "re-read"
+  },
+  {
+   "rx": "^NZH",
+   "datasheet": "https://datasheet.chipsmall.com/NZH9V1B-115/607924.pdf",
+   "spec": "NZH3V6B 3.42-3.78 V, NZH4V7B 4.55-4.80 V at IZ 20 mA",
+   "read": "re-read"
+  },
+  {
+   "rx": "^MM3Z",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mm3z2v4t1-d.pdf",
+   "spec": "MM3Z2V7 2.5-2.9, MM3Z3V3 3.1-3.5, MM3Z3V9 3.7-4.1 V at 5 mA",
+   "read": "re-read"
+  },
+  {
+   "rx": "^1N47",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part, VF <= 1.2 V at 200 mA",
+   "read": "re-read"
+  },
+  {
+   "rx": "^1N53",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5333b-d.pdf",
+   "spec": "VZ at IZT per part (1N5379B 110 V, 1N5388B 200 V at 5 mA)",
+   "read": "re-read"
+  },
+  {
+   "rx": "^1N52",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT, VF <= 1.2 V at 200 mA",
+   "read": "re-read"
+  },
+  {
+   "rx": "^BAT46",
+   "datasheet": "https://datasheetspdf.com/pdf/1393060/nexperia/BAT46WH/1",
+   "spec": "BAT46WH: VR 100 V",
+   "read": "re-read"
+  },
+  {
+   "rx": "^BAT64",
+   "datasheet": "https://manualmachine.com/datasheet/bat6404t/8487866-datasheet-infineon",
+   "spec": "BAT64: VR 40 V, V(BR) >= 40 V at 10 uA",
+   "read": "re-read"
+  },
+  {
+   "rx": "^MBR(F|B)?(16|20)60",
+   "datasheet": "https://manualmachine.com/onsemiconductor/mbr2060ct/8420221-technical-data",
+   "spec": "MBR2060CT family: VRRM 60 V",
+   "read": "re-read"
+  },
+  {
+   "rx": "^SF[1-5]\\d",
+   "datasheet": "https://services.taiwansemi.com/storage/resources/datasheet/SF11G SERIES_H2104.pdf",
+   "spec": "SF11G..SF18G: VRRM 50..600 V (SF11G 50 V)",
+   "read": "re-read"
+  },
+  {
+   "rx": "^RS1",
+   "datasheet": "https://services.taiwansemi.com/storage/resources/datasheet/RS1AL SERIES_N2103.pdf",
+   "spec": "RS1AL..RS1ML: VRRM 50..1000 V",
+   "read": "re-read"
+  },
+  {
+   "rx": "^S3A",
+   "datasheet": "https://www.mouser.com/datasheet/2/395/S3AB SERIES_L1705-1113162.pdf",
+   "spec": "S3AB..S3MB: VRRM 50..1000 V",
+   "read": "re-read"
+  },
+  {
+   "rx": "^FR[23]0",
+   "datasheet": "https://static.chipdip.ru/lib/828/DOC011828151.pdf",
+   "spec": "FR201G (50 V) .. FR207G (1000 V)",
+   "read": "re-read"
+  },
+  {
+   "rx": "^MURA220",
+   "datasheet": "https://kr.element14.com/on-semiconductor/mura220t3g/diode-power-rectifier-uf/dp/1651057",
+   "spec": "MURA220T3G: VRRM 200 V",
+   "read": "re-read"
+  }
+ ],
+ "parts": {
+  "TLHR5400": {
+   "kind": "led",
+   "datasheet": "https://datasheet.chipsmall.com/TLHR5400/608191.pdf",
+   "spec": "VF 2.0 typ / 3.0 max at 20 mA",
+   "metric": "vf20",
+   "lo": 1.7,
+   "hi": 3.0,
+   "read": "re-read"
+  },
+  "TSAL6200": {
+   "kind": "led",
+   "datasheet": "https://electro-tech-online.com/custompdfs/2010/12/tsal6200.pdf",
+   "spec": "VF 1.35 typ / 1.6 max at 100 mA",
+   "metric": "vf_100m",
+   "lo": 1.15,
+   "hi": 1.6,
+   "read": "re-read"
+  },
+  "SFH4258S": {
+   "kind": "led",
+   "datasheet": "https://ee.farnell.com/ams-osram-group/sfh4258s/infrared-emitter-850-nm-smd/dp/2768883RL",
+   "spec": "VF 3.1 typ / 3.6 max at 100 mA (stacked emitter)",
+   "metric": "vf_100m",
+   "lo": 2.7,
+   "hi": 3.6,
+   "read": "re-read"
+  },
+  "1N4148": {
+   "kind": "diode",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n914-d.pdf",
+   "spec": "VRRM 100 V, V(BR) 75 V at 5 uA, VF <= 1.0 V at 10 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4448": {
+   "kind": "diode",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n914-d.pdf",
+   "spec": "VRRM 100 V, V(BR) 75 V at 5 uA, VF <= 1.0 V at 10 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "1N914": {
+   "kind": "diode",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n914-d.pdf",
+   "spec": "VRRM 100 V, V(BR) 75 V at 5 uA, VF <= 1.0 V at 10 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4150": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 50 V (VR 50 V) from the signal series",
+   "read": "remembered"
+  },
+  "1N4001": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88503/1n4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.1 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4002": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88503/1n4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.1 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4003": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88503/1n4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.1 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4004": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88503/1n4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.1 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4005": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88503/1n4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.1 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4006": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88503/1n4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.1 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4007": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88503/1n4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.1 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5400": {
+   "kind": "diode",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/1n5400.pdf",
+   "spec": "1N5400..1N5408: VRRM 50..1000 V, VF 1.2 V at 3 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5401": {
+   "kind": "diode",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/1n5400.pdf",
+   "spec": "1N5400..1N5408: VRRM 50..1000 V, VF 1.2 V at 3 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5402": {
+   "kind": "diode",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/1n5400.pdf",
+   "spec": "1N5400..1N5408: VRRM 50..1000 V, VF 1.2 V at 3 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5404": {
+   "kind": "diode",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/1n5400.pdf",
+   "spec": "1N5400..1N5408: VRRM 50..1000 V, VF 1.2 V at 3 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5406": {
+   "kind": "diode",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/1n5400.pdf",
+   "spec": "1N5400..1N5408: VRRM 50..1000 V, VF 1.2 V at 3 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5407": {
+   "kind": "diode",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/1n5400.pdf",
+   "spec": "1N5400..1N5408: VRRM 50..1000 V, VF 1.2 V at 3 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5408": {
+   "kind": "diode",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/1n5400.pdf",
+   "spec": "1N5400..1N5408: VRRM 50..1000 V, VF 1.2 V at 3 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4933": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 50 V (VR 50 V) from the signal series",
+   "read": "remembered"
+  },
+  "1N4937": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 600 V (VR 600 V) from the signal series",
+   "read": "remembered"
+  },
+  "FR107": {
+   "kind": "diode",
+   "datasheet": "https://ro.maritex.com.pl/product/attachment/68851/FR107.pdf",
+   "spec": "FR101..FR107: VRRM 50..1000 V",
+   "read": "re-read (family datasheet)"
+  },
+  "FR207": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 1000 V (VR 1000 V) from the FRxx series",
+   "read": "remembered"
+  },
+  "FR307": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 1000 V (VR 1000 V) from the FRxx series",
+   "read": "remembered"
+  },
+  "UF4001": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88755/uf4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.0 / 1.7 V at 1 A, trr 50 / 75 ns",
+   "read": "re-read (family datasheet)"
+  },
+  "UF4007": {
+   "kind": "diode",
+   "datasheet": "https://www.vishay.com/docs/88755/uf4001.pdf",
+   "spec": "VRRM 50..1000 V, VF 1.0 / 1.7 V at 1 A, trr 50 / 75 ns",
+   "read": "re-read (family datasheet)"
+  },
+  "HER107": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 800 V (VR 800 V) from the HER series",
+   "read": "remembered"
+  },
+  "HER207": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 800 V (VR 800 V) from the HER series",
+   "read": "remembered"
+  },
+  "HER307": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 800 V (VR 800 V) from the HER series",
+   "read": "remembered"
+  },
+  "MUR120": {
+   "kind": "diode",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mur120-d.pdf",
+   "spec": "MUR105..MUR160 series, VRRM from the number",
+   "read": "re-read (family datasheet)"
+  },
+  "MUR160": {
+   "kind": "diode",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mur120-d.pdf",
+   "spec": "MUR105..MUR160 series, VRRM from the number",
+   "read": "re-read (family datasheet)"
+  },
+  "MUR460": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 600 V (VR 600 V) from the MUR series",
+   "read": "remembered"
+  },
+  "MUR860": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 600 V (VR 600 V) from the MUR series",
+   "read": "remembered"
+  },
+  "MUR1560": {
+   "kind": "diode",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mur120-d.pdf",
+   "spec": "MUR105..MUR160 series, VRRM from the number",
+   "read": "re-read (family datasheet)"
+  },
+  "BYV26C": {
+   "kind": "diode",
+   "datasheet": "https://pdf.jiepei.com/byv26c-22351306.html",
+   "spec": "BYV26A..E: 200..1000 V (BYV26C 600 V)",
+   "read": "re-read (family datasheet)"
+  },
+  "BYW29-200": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 200 V (VR 200 V) from the BYW29 series",
+   "read": "remembered"
+  },
+  "RS1M": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 1000 V (VR 1000 V) from the RSx series",
+   "read": "remembered"
+  },
+  "S1M": {
+   "kind": "diode",
+   "datasheet": "https://storage.sea.com.ua/tech_info/vishay/s1.pdf",
+   "spec": "S1A..S1M: VRRM 50..1000 V (Vishay 88711)",
+   "read": "re-read (family datasheet)"
+  },
+  "ES1D": {
+   "kind": "diode",
+   "datasheet": "https://storage.sea.com.ua/tech_info/vishay/ES1AthruES1D.pdf",
+   "spec": "ES1A..ES1D: VRRM 50..200 V, trr 15 ns",
+   "read": "re-read (family datasheet)"
+  },
+  "BAV99": {
+   "kind": "diode",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bav99lt1-d.pdf",
+   "spec": "VR 100 V, VRRM 100 V",
+   "read": "re-read (family datasheet)"
+  },
+  "BAV70": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 100 V (VR 70 V) from the signal series",
+   "read": "remembered"
+  },
+  "BAV199": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 85 V (VR 75 V) from the signal series",
+   "read": "remembered"
+  },
+  "BAW56": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 100 V (VR 70 V) from the signal series",
+   "read": "remembered"
+  },
+  "BAS16": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 100 V (VR 75 V) from the signal series",
+   "read": "remembered"
+  },
+  "BAS21": {
+   "kind": "diode",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 250 V (VR 200 V) from the signal series",
+   "read": "remembered"
+  },
+  "BAS70": {
+   "kind": "schottky",
+   "datasheet": "https://www.diodes.com/assets/Datasheets/ds11007.pdf",
+   "spec": "V(BR) >= 70 V; VF <= 0.41 V at 1 mA, <= 1.0 V at 15 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BAT54": {
+   "kind": "schottky",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bat54t1-d.pdf",
+   "spec": "V(BR) >= 30 V; VF 0.29 typ / 0.32 max at 1 mA, 0.41 / 0.50 at 30 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BAT54S": {
+   "kind": "schottky",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bat54t1-d.pdf",
+   "spec": "V(BR) >= 30 V; VF 0.29 typ / 0.32 max at 1 mA, 0.41 / 0.50 at 30 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BAT54C": {
+   "kind": "schottky",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bat54t1-d.pdf",
+   "spec": "V(BR) >= 30 V; VF 0.29 typ / 0.32 max at 1 mA, 0.41 / 0.50 at 30 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BAT43": {
+   "kind": "schottky",
+   "datasheet": "https://www.alldatasheetit.com/html-pdf/58905/DIODES/BAT43/179/1/BAT43.html",
+   "spec": "BAT42 / BAT43 / BAT85: VRRM 30 V",
+   "read": "re-read (family datasheet)"
+  },
+  "BAT46": {
+   "kind": "schottky",
+   "datasheet": "https://datasheetspdf.com/pdf/1393060/nexperia/BAT46WH/1",
+   "spec": "BAT46: VR 100 V",
+   "read": "re-read (family datasheet)"
+  },
+  "BAT85": {
+   "kind": "schottky",
+   "datasheet": "https://www.alldatasheetit.com/html-pdf/58905/DIODES/BAT43/179/1/BAT43.html",
+   "spec": "BAT42 / BAT43 / BAT85: VRRM 30 V",
+   "read": "re-read (family datasheet)"
+  },
+  "BAS40": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the schottky series",
+   "read": "remembered"
+  },
+  "1N5817": {
+   "kind": "schottky",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5817-d.pdf",
+   "spec": "VRRM 20/30/40 V; VF <= 0.32-0.34 V at 0.1 A, 0.45-0.60 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5818": {
+   "kind": "schottky",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5817-d.pdf",
+   "spec": "VRRM 20/30/40 V; VF <= 0.32-0.34 V at 0.1 A, 0.45-0.60 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5819": {
+   "kind": "schottky",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5817-d.pdf",
+   "spec": "VRRM 20/30/40 V; VF <= 0.32-0.34 V at 0.1 A, 0.45-0.60 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5820": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 20 V (VR 20 V) from the schottky series",
+   "read": "remembered"
+  },
+  "1N5821": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 30 V (VR 30 V) from the schottky series",
+   "read": "remembered"
+  },
+  "1N5822": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the schottky series",
+   "read": "remembered"
+  },
+  "SS14": {
+   "kind": "schottky",
+   "datasheet": "https://www.vishay.com/docs/88746/ss12.pdf",
+   "spec": "VRRM 20..60 V, VF 0.50 / 0.75 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "SS34": {
+   "kind": "schottky",
+   "datasheet": "https://datasheetspdf.com/pdf/1229556/Vishay/SS32/1",
+   "spec": "SS32..SS36: VRRM 20..60 V, 3 A",
+   "read": "re-read (family datasheet)"
+  },
+  "SS54": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the SSxy series",
+   "read": "remembered"
+  },
+  "SS16": {
+   "kind": "schottky",
+   "datasheet": "https://www.vishay.com/docs/88746/ss12.pdf",
+   "spec": "VRRM 20..60 V, VF 0.50 / 0.75 V at 1 A",
+   "read": "re-read (family datasheet)"
+  },
+  "MBR0520": {
+   "kind": "schottky",
+   "datasheet": "https://www.onsemi.com/download/data-sheet/pdf/mbr0530t1-d.pdf",
+   "spec": "MBR0520/0530/0540: VRRM 20/30/40 V",
+   "read": "re-read (family datasheet)"
+  },
+  "MBR0540": {
+   "kind": "schottky",
+   "datasheet": "https://www.onsemi.com/download/data-sheet/pdf/mbr0530t1-d.pdf",
+   "spec": "MBR0520/0530/0540: VRRM 20/30/40 V",
+   "read": "re-read (family datasheet)"
+  },
+  "MBR140": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the MBR series",
+   "read": "remembered"
+  },
+  "MBR160": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 60 V (VR 60 V) from the MBR series",
+   "read": "remembered"
+  },
+  "MBRS140": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the MBRS series",
+   "read": "remembered"
+  },
+  "MBRS340": {
+   "kind": "schottky",
+   "datasheet": "https://www.vishay.com/en/product/94398/",
+   "spec": "VS-MBRS340: VR 40 V",
+   "read": "re-read (family datasheet)"
+  },
+  "MBR745": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 45 V (VR 45 V) from the MBR series",
+   "read": "remembered"
+  },
+  "MBR1045": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 45 V (VR 45 V) from the MBR series",
+   "read": "remembered"
+  },
+  "MBR1060": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 60 V (VR 60 V) from the MBR series",
+   "read": "remembered"
+  },
+  "MBR2045": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 45 V (VR 45 V) from the MBR series",
+   "read": "remembered"
+  },
+  "MBR3045": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 45 V (VR 45 V) from the MBR series",
+   "read": "remembered"
+  },
+  "B340A": {
+   "kind": "schottky",
+   "datasheet": "https://dtsheet.com/doc/41414/vishay-b340a",
+   "spec": "B330LA / B340A: VR 30 / 40 V",
+   "read": "re-read (family datasheet)"
+  },
+  "SB140": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the SB series",
+   "read": "remembered"
+  },
+  "SB560": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 60 V (VR 60 V) from the SB series",
+   "read": "remembered"
+  },
+  "SK34": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the SKxy series",
+   "read": "remembered"
+  },
+  "1N5711": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 70 V (VR 70 V) from the schottky series",
+   "read": "remembered"
+  },
+  "HSMS-2800": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 70 V (VR 70 V) from the schottky series",
+   "read": "remembered"
+  },
+  "HSMS-2820": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 15 V (VR 15 V) from the schottky series",
+   "read": "remembered"
+  },
+  "SMS7630": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 2 V (VR 2 V) from the schottky series",
+   "read": "remembered"
+  },
+  "1N6263": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 60 V (VR 60 V) from the schottky series",
+   "read": "remembered"
+  },
+  "STPS1L40": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the STPS series",
+   "read": "remembered"
+  },
+  "STPS3L60": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 60 V (VR 60 V) from the STPS series",
+   "read": "remembered"
+  },
+  "SBR1U150": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 150 V (VR 150 V) from the SBR series",
+   "read": "remembered"
+  },
+  "PMEG4010": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 40 V (VR 40 V) from the PMEG series",
+   "read": "remembered"
+  },
+  "DFLS160": {
+   "kind": "schottky",
+   "datasheet": "series table (not re-read)",
+   "spec": "VRRM 60 V (VR 60 V) from the DFLS series",
+   "read": "remembered"
+  },
+  "1N4728A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4729A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4730A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4731A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4732A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4733A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4734A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4735A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4736A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4737A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4738A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4739A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4740A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4741A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4742A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4743A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4744A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4745A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4746A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4747A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4748A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4749A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4750A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4751A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4752A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4753A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4754A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4755A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4756A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4757A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4758A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N4759A": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85816/1n4728a.pdf",
+   "spec": "VZ at IZT per part (1N4733A 5.1 V at 49 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5226B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5227B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5228B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5229B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5230B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5231B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5232B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5233B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5234B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5235B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5236B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5237B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5238B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5239B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5240B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5241B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5242B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5243B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5244B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5245B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5246B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5248B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5250B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5251B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5252B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5254B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5256B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5259B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N750A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 4.7 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N751A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 5.1 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N752A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 5.6 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N753A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 6.2 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N754A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 6.8 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N755A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 7.5 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N756A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 8.2 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N757A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 9.1 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N758A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 10 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N759A": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 12 V at IZT 20 mA (1N7 series)",
+   "read": "remembered"
+  },
+  "1N5333B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5333b-d.pdf",
+   "spec": "VZ at IZT (1N5338B 5.1 V at 240 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5338B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5333b-d.pdf",
+   "spec": "VZ at IZT (1N5338B 5.1 V at 240 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5342B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5333b-d.pdf",
+   "spec": "VZ at IZT (1N5338B 5.1 V at 240 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5347B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5333b-d.pdf",
+   "spec": "VZ at IZT (1N5338B 5.1 V at 240 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5349B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5333b-d.pdf",
+   "spec": "VZ at IZT (1N5338B 5.1 V at 240 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "1N5352B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5333b-d.pdf",
+   "spec": "VZ at IZT (1N5338B 5.1 V at 240 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX55C5V1": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "VZ min/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX55C12": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "VZ min/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX55C3V3": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "VZ min/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX55C4V7": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "VZ min/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX55C6V2": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "VZ min/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX55C9V1": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "VZ min/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX55C15": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "VZ min/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX55C24": {
+   "kind": "zener",
+   "datasheet": "https://www.vishay.com/docs/85604/bzx55.pdf",
+   "spec": "VZ min/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C3V3": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C4V7": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C5V1": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C6V8": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C9V1": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C12": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C15": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C18": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C24": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX84C33": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bzx84c2v4lt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "BZX79C5V1": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 5.1 V at IZT 5 mA (BZX79 series)",
+   "read": "remembered"
+  },
+  "BZX79C12": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 12 V at IZT 5 mA (BZX79 series)",
+   "read": "remembered"
+  },
+  "BZV55C5V1": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 5.1 V at IZT 5 mA (BZV55 series)",
+   "read": "remembered"
+  },
+  "BZT52C5V1": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 5.1 V at IZT 5 mA (BZT52 series)",
+   "read": "remembered"
+  },
+  "MMSZ5231B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mmsz5221bt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 20 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "MMSZ5245B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mmsz5221bt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 20 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "MMSZ5226B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mmsz5221bt1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 20 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "MMBZ5231B": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "spec": "VZ at IZT (20 mA to 12 V, 1N5245B 8.5 mA)",
+   "read": "re-read (family datasheet)"
+  },
+  "ZMM5V1": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 5.1 V at IZT 5 mA (ZMM series)",
+   "read": "remembered"
+  },
+  "ZPD5V1": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 5.1 V at IZT 5 mA (ZPD series)",
+   "read": "remembered"
+  },
+  "ZPD12": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 12 V at IZT 5 mA (ZPD series)",
+   "read": "remembered"
+  },
+  "MM3Z5V1": {
+   "kind": "zener",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mm3z2v4t1-d.pdf",
+   "spec": "VZ min/nom/max at IZT 5 mA",
+   "read": "re-read (family datasheet)"
+  },
+  "UDZV5.1B": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 5.1 V at IZT 5 mA (UDZV series)",
+   "read": "remembered"
+  },
+  "1N821": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 6.2 V at IZT 7.5 mA (1N82x series)",
+   "read": "remembered"
+  },
+  "1N823": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 6.2 V at IZT 7.5 mA (1N82x series)",
+   "read": "remembered"
+  },
+  "1N829": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 6.2 V at IZT 7.5 mA (1N82x series)",
+   "read": "remembered"
+  },
+  "1N4099": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 6.8 V at IZT 0.25 mA (1N41 series)",
+   "read": "remembered"
+  },
+  "1N4104": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 10 V at IZT 0.25 mA (1N41 series)",
+   "read": "remembered"
+  },
+  "1N4110": {
+   "kind": "zener",
+   "datasheet": "series table (not re-read)",
+   "spec": "Vz 16 V at IZT 0.25 mA (1N41 series)",
+   "read": "remembered"
+  }
+ }
+}
