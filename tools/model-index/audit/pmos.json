@@ -1,6 +1,6 @@
 {
  "kind": "pmos",
- "generated": "2026-10-31T03:57:32Z",
+ "generated": "2026-10-31T04:07:24Z",
  "agent": "C",
  "drop": [
   {
@@ -854,6 +854,16 @@
    }
   },
   {
+   "id": "6e0eb1b422f378ae",
+   "keep": "95957d0834cd5aa4",
+   "mpn": "ao6407-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:5",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "7585992063beafd8",
    "keep": "cacce8f78e20f9fc",
    "mpn": "AO6608_P",
@@ -1277,7 +1287,7 @@
    "id": "641d3878c9169b90",
    "keep": "07cdbc27edb2f9c3",
    "mpn": "BS250",
-   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib:1 (this copy fails the datasheet / copy check)",
+   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib:1",
    "score": {
     "keep": 0.667,
     "this": 0.5
@@ -1287,7 +1297,7 @@
    "id": "74e30d377eaab403",
    "keep": "07cdbc27edb2f9c3",
    "mpn": "BS250",
-   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib:1 (this copy fails the datasheet / copy check)",
+   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/sub/PMOS_Philips.lib:1",
    "score": {
     "keep": 0.667,
     "this": 0.5
@@ -1667,6 +1677,16 @@
    "id": "3a7265461b63420e",
    "keep": "c2e656860bd6de9a",
    "mpn": "bss84",
+   "why": "duplicate of raw:bordodynov/lib/lib/sym/ValVol/Fairchild/MOSFET/BSS84.mod:3",
+   "score": {
+    "keep": 0.833,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "9c239f1981a5249a",
+   "keep": "c2e656860bd6de9a",
+   "mpn": "bss84-ltspice",
    "why": "duplicate of raw:bordodynov/lib/lib/sym/ValVol/Fairchild/MOSFET/BSS84.mod:3",
    "score": {
     "keep": 0.833,
@@ -3044,6 +3064,16 @@
    }
   },
   {
+   "id": "91abc4c8a9baa8e9",
+   "keep": "144544676ef784ae",
+   "mpn": "fdc5614p-ltspice",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:68137",
+   "score": {
+    "keep": 0.833,
+    "this": 0.722
+   }
+  },
+  {
    "id": "e7b48f7d9484ac5c",
    "keep": "6adef64b2813f2d8",
    "mpn": "FDC604P",
@@ -3167,6 +3197,16 @@
    "id": "21b0a39153ff1a2a",
    "keep": "e8a79123f10ac752",
    "mpn": "fdc638p",
+   "why": "duplicate of raw:kraus-spice-model-cd/Vendor List/Fairchild/FD/FDC638P.lib:3",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "f889c0d3746a9b4b",
+   "keep": "e8a79123f10ac752",
+   "mpn": "fdc638p-ltspice",
    "why": "duplicate of raw:kraus-spice-model-cd/Vendor List/Fairchild/FD/FDC638P.lib:3",
    "score": {
     "keep": 0.944,
@@ -3404,6 +3444,16 @@
    }
   },
   {
+   "id": "3008d88372a2c925",
+   "keep": "a7d073942c3d9a4c",
+   "mpn": "fdr840p-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:189",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
    "id": "8e0d8c67c4b128e5",
    "keep": "9ff3b0d12594f4f6",
    "mpn": "FDS4435",
@@ -3454,6 +3504,16 @@
    }
   },
   {
+   "id": "3e26b5f7bb5280b2",
+   "keep": "186b02495a9da2cf",
+   "mpn": "fds4435a-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:196",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "7e3a7ad965eed105",
    "keep": "4980b1a7c3a73e9a",
    "mpn": "FDS4465",
@@ -3467,6 +3527,16 @@
    "id": "78999b8f68804043",
    "keep": "4980b1a7c3a73e9a",
    "mpn": "FDS4465",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:107303",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "30aff782cc28e0c1",
+   "keep": "4980b1a7c3a73e9a",
+   "mpn": "fds4465-ltspice",
    "why": "duplicate of raw:microcap-12/On_Semi.lib:107303",
    "score": {
     "keep": 0.833,
@@ -3564,6 +3634,16 @@
    }
   },
   {
+   "id": "af7fe3e4b3961640",
+   "keep": "b667d15bcaee5f21",
+   "mpn": "fds4559_p-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:198",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
    "id": "360f87b102f32a98",
    "keep": "977d9d87aa054854",
    "mpn": "FDS4685",
@@ -3614,6 +3694,16 @@
    }
   },
   {
+   "id": "e7ce30d5a513834b",
+   "keep": "977d9d87aa054854",
+   "mpn": "fds4685-ltspice",
+   "why": "duplicate of raw:ti-pspice/SLVM070/TPS40200_PSPICE_TRANS_11_NOV_2008_BUCK/tps40200app.lib:51",
+   "score": {
+    "keep": 0.833,
+    "this": 0.722
+   }
+  },
+  {
    "id": "18919aa732f3b54a",
    "keep": "f2bc4b21d492d934",
    "mpn": "FDS4885C_P",
@@ -3647,6 +3737,16 @@
    "id": "0fef741d2e187ddf",
    "keep": "f2bc4b21d492d934",
    "mpn": "fds4885c_p",
+   "why": "duplicate of ltspice:cmp/standard.mos:201",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
+   "id": "31e0d073efe25b6f",
+   "keep": "f2bc4b21d492d934",
+   "mpn": "fds4885c_p-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:201",
    "score": {
     "keep": 0.722,
@@ -3697,6 +3797,16 @@
    "id": "8cd618d402e49730",
    "keep": "c531338c9b42b9bc",
    "mpn": "fds4953",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:108081",
+   "score": {
+    "keep": 0.833,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "5e64444c6edb0c7d",
+   "keep": "c531338c9b42b9bc",
+   "mpn": "fds4953-ltspice",
    "why": "duplicate of raw:microcap-12/On_Semi.lib:108081",
    "score": {
     "keep": 0.833,
@@ -3764,6 +3874,16 @@
    }
   },
   {
+   "id": "f8d57d7fd4df9c91",
+   "keep": "b51ccd56def211d7",
+   "mpn": "fds6375-ltspice",
+   "why": "duplicate of raw:kraus-spice-model-cd/Vendor List/Fairchild/FD/FDS6375.lib:3",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
    "id": "691162f492eb6817",
    "keep": "50a34afe44cf33c3",
    "mpn": "FDS6575",
@@ -3807,6 +3927,16 @@
    "id": "286a8889ae03576d",
    "keep": "50a34afe44cf33c3",
    "mpn": "fds6575",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:108614",
+   "score": {
+    "keep": 0.833,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "864f1a75383c2eda",
+   "keep": "50a34afe44cf33c3",
+   "mpn": "fds6575-ltspice",
    "why": "duplicate of raw:microcap-12/On_Semi.lib:108614",
    "score": {
     "keep": 0.833,
@@ -3864,6 +3994,16 @@
    }
   },
   {
+   "id": "1caddcd943b0f5e9",
+   "keep": "9cbcfdab78666193",
+   "mpn": "fds6576-ltspice",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:108669",
+   "score": {
+    "keep": 0.833,
+    "this": 0.667
+   }
+  },
+  {
    "id": "118a5cc81c2a4b8d",
    "keep": "d92234ed229c220b",
    "mpn": "FDS6675",
@@ -3914,6 +4054,16 @@
    }
   },
   {
+   "id": "80344607684a8f74",
+   "keep": "d92234ed229c220b",
+   "mpn": "fds6675-ltspice",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:109040 (this copy fails the datasheet / copy check)",
+   "score": {
+    "keep": 0.889,
+    "this": 0.667
+   }
+  },
+  {
    "id": "0022a78161b17ddb",
    "keep": "b73dc63815f7f7f6",
    "mpn": "FDS6685",
@@ -3947,6 +4097,16 @@
    "id": "b5eaa629aa7868c8",
    "keep": "b73dc63815f7f7f6",
    "mpn": "fds6685",
+   "why": "duplicate of ltspice:cmp/standard.mos:217",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "549a93a4699563e7",
+   "keep": "b73dc63815f7f7f6",
+   "mpn": "fds6685-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:217",
    "score": {
     "keep": 0.667,
@@ -4004,6 +4164,16 @@
    }
   },
   {
+   "id": "7d489e5b2004fe6c",
+   "keep": "e3b695353a8e6449",
+   "mpn": "fds6875-ltspice",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:109924",
+   "score": {
+    "keep": 0.833,
+    "this": 0.667
+   }
+  },
+  {
    "id": "b19b4c8ea44e7107",
    "keep": "679e41d3280bf4d2",
    "mpn": "FDS6975",
@@ -4047,6 +4217,16 @@
    "id": "5b5f9d8f1cf72386",
    "keep": "679e41d3280bf4d2",
    "mpn": "fds6975",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:110784",
+   "score": {
+    "keep": 0.833,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "8a1daa5cb2bbfff8",
+   "keep": "679e41d3280bf4d2",
+   "mpn": "fds6975-ltspice",
    "why": "duplicate of raw:microcap-12/On_Semi.lib:110784",
    "score": {
     "keep": 0.833,
@@ -4114,6 +4294,16 @@
    }
   },
   {
+   "id": "782a860912c73a9e",
+   "keep": "60d099f09988d151",
+   "mpn": "fds8962c_p-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:228",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
    "id": "161f209bc06fa1b5",
    "keep": "a05577227c3a8e1b",
    "mpn": "FDS9933A",
@@ -4164,6 +4354,16 @@
    }
   },
   {
+   "id": "33284bb94ee36267",
+   "keep": "a05577227c3a8e1b",
+   "mpn": "fds9933a-ltspice",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:113993",
+   "score": {
+    "keep": 0.833,
+    "this": 0.667
+   }
+  },
+  {
    "id": "6cee3e05e0976cf7",
    "keep": "fb4a8a81cc63934f",
    "mpn": "FDS9934_P",
@@ -4197,6 +4397,16 @@
    "id": "c8e79e54ee651022",
    "keep": "fb4a8a81cc63934f",
    "mpn": "fds9934_p",
+   "why": "duplicate of ltspice:cmp/standard.mos:231",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "28ff94cf1e5cf94e",
+   "keep": "fb4a8a81cc63934f",
+   "mpn": "fds9934_p-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:231",
    "score": {
     "keep": 0.667,
@@ -4294,6 +4504,16 @@
    }
   },
   {
+   "id": "1fa3bdd199db7df2",
+   "keep": "4bedfcdfb8bb57ad",
+   "mpn": "fqb11p06-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:235",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
    "id": "822fb1a578db88a9",
    "keep": "5d1e8caf04e783b5",
    "mpn": "FQD7P20",
@@ -4374,6 +4594,16 @@
    }
   },
   {
+   "id": "03164d00ea8031d4",
+   "keep": "cb60a94763b880d3",
+   "mpn": "hat1023r-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:236",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "f5aced445e7be05b",
    "keep": "f3082a9f5e067d1e",
    "mpn": "HAT1072H",
@@ -4407,6 +4637,16 @@
    "id": "5d60cc81b116b3f8",
    "keep": "f3082a9f5e067d1e",
    "mpn": "hat1072h",
+   "why": "duplicate of ltspice:cmp/standard.mos:237",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
+   "id": "226966e558c5dde0",
+   "keep": "f3082a9f5e067d1e",
+   "mpn": "hat1072h-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:237",
    "score": {
     "keep": 0.722,
@@ -5214,6 +5454,16 @@
    }
   },
   {
+   "id": "559b29adae2e70e1",
+   "keep": "077039eb9ebc6e51",
+   "mpn": "irf7204-ltspice",
+   "why": "duplicate of kicad:uncategorized/spice_complete/IR.LIB:3118",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
    "id": "aa3e32d275fdeea7",
    "keep": "9d38a8e5304c578c",
    "mpn": "IRF7205",
@@ -5247,6 +5497,16 @@
    "id": "2198331a98493861",
    "keep": "9d38a8e5304c578c",
    "mpn": "irf7205",
+   "why": "duplicate of ltspice:cmp/standard.mos:668",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "9991c71db15b0e2e",
+   "keep": "9d38a8e5304c578c",
+   "mpn": "irf7205-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:668",
    "score": {
     "keep": 0.667,
@@ -5294,6 +5554,16 @@
    }
   },
   {
+   "id": "15111487ca9671a3",
+   "keep": "08057dcbe0f035f4",
+   "mpn": "irf7207-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:669",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "93dc7ab946ecb01f",
    "keep": "b9543bb554a0c95f",
    "mpn": "IRF7210",
@@ -5327,6 +5597,16 @@
    "id": "8dfc1f84fbff3850",
    "keep": "b9543bb554a0c95f",
    "mpn": "irf7210",
+   "why": "duplicate of ltspice:cmp/standard.mos:670",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "dfef6a8eba9e955c",
+   "keep": "b9543bb554a0c95f",
+   "mpn": "irf7210-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:670",
    "score": {
     "keep": 0.667,
@@ -5394,6 +5674,16 @@
    }
   },
   {
+   "id": "79b0ec8da775e8f0",
+   "keep": "d1a252a378dfae9c",
+   "mpn": "irf7220-ltspice",
+   "why": "duplicate of raw:microcap-12/irf.lib:30239",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
    "id": "cea5c1d971fc67c6",
    "keep": "1af5058d334d77e1",
    "mpn": "IRF7233",
@@ -5437,6 +5727,16 @@
    "id": "18517c6a8f356ad3",
    "keep": "1af5058d334d77e1",
    "mpn": "irf7233",
+   "why": "duplicate of kicad:uncategorized/spice_complete/other_models/ir_lib/irf7233.spi:1",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "0324e7a9ce48f449",
+   "keep": "1af5058d334d77e1",
+   "mpn": "irf7233-ltspice",
    "why": "duplicate of kicad:uncategorized/spice_complete/other_models/ir_lib/irf7233.spi:1",
    "score": {
     "keep": 0.944,
@@ -5664,6 +5964,16 @@
    }
   },
   {
+   "id": "278d7e21ddb61378",
+   "keep": "c63463ac8a0bd239",
+   "mpn": "irf7309p-ltspice",
+   "why": "duplicate of kicad:uncategorized/spice_complete/other_models/ir_lib/irf7309p.spi:1",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
    "id": "72569f9c1997fdb6",
    "keep": "c63463ac8a0bd239",
    "mpn": "IRF7309-P",
@@ -5747,6 +6057,16 @@
    "id": "93c60c4b9c1611e4",
    "keep": "93266abb1de9bdcd",
    "mpn": "irf7343p",
+   "why": "duplicate of kicad:uncategorized/spice_complete/other_models/ir_lib/irf7343p.spi:1",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "f0f1435445ea88bb",
+   "keep": "93266abb1de9bdcd",
+   "mpn": "irf7343p-ltspice",
    "why": "duplicate of kicad:uncategorized/spice_complete/other_models/ir_lib/irf7343p.spi:1",
    "score": {
     "keep": 0.944,
@@ -5847,6 +6167,16 @@
    "id": "33e72b4f0a5ff530",
    "keep": "93057be8429dda00",
    "mpn": "irf7404",
+   "why": "duplicate of kicad:uncategorized/spice_complete/IR.LIB:3615",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "3b6c48277abacd21",
+   "keep": "93057be8429dda00",
+   "mpn": "irf7404-ltspice",
    "why": "duplicate of kicad:uncategorized/spice_complete/IR.LIB:3615",
    "score": {
     "keep": 0.944,
@@ -5977,6 +6307,16 @@
    "id": "f777cecf41f22b4d",
    "keep": "6b7e8e20d52c0569",
    "mpn": "irf7406",
+   "why": "duplicate of kicad:uncategorized/spice_complete/IR.LIB:3664 (this copy fails the datasheet / copy check)",
+   "score": {
+    "keep": 0.944,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "ef67e60f69e6ae7c",
+   "keep": "6b7e8e20d52c0569",
+   "mpn": "irf7406-ltspice",
    "why": "duplicate of kicad:uncategorized/spice_complete/IR.LIB:3664 (this copy fails the datasheet / copy check)",
    "score": {
     "keep": 0.944,
@@ -7524,6 +7864,16 @@
    }
   },
   {
+   "id": "58304111056d8c5f",
+   "keep": "41cd5fd129e2af04",
+   "mpn": "irf9640-ltspice",
+   "why": "duplicate of raw:apex-analog/apexanalog.com_resources_spicemodels_poa_apexpoweropamps.zip/apexpoweropamps/apexpoweropamps/apexpoweropamps/apexpoweropamps/MP38.LIB:182",
+   "score": {
+    "keep": 0.944,
+    "this": 0.778
+   }
+  },
+  {
    "id": "09fe1ff82d43c803",
    "keep": "41cd5fd129e2af04",
    "mpn": "IRF9640",
@@ -7897,6 +8247,16 @@
    "id": "b327d5e14a56352c",
    "keep": "38fd8b94e23bc955",
    "mpn": "irf9z24s_l",
+   "why": "duplicate of ltspice:cmp/standard.mos:702",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "265bd174a559119c",
+   "keep": "38fd8b94e23bc955",
+   "mpn": "irf9z24s_l-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:702",
    "score": {
     "keep": 0.667,
@@ -9097,7 +9457,7 @@
    "id": "040c2b5620bbb1b1",
    "keep": "ef881d4288048995",
    "mpn": "IRFP9140_",
-   "why": "duplicate of kicad:uncategorized/spice_complete/POWMOS3.LIB:3682 (this copy fails the datasheet / copy check)",
+   "why": "duplicate of kicad:uncategorized/spice_complete/POWMOS3.LIB:3682 (this copy has no bench measurements to check against the datasheet)",
    "score": {
     "keep": 0.889,
     "this": 0.778
@@ -9254,6 +9614,16 @@
    }
   },
   {
+   "id": "055f67e58f1985d8",
+   "keep": "f0cf5b6c13a4f628",
+   "mpn": "irfp9240-ltspice",
+   "why": "duplicate of raw:ltspice-yahoo-group/messages/AmpegAmp/irfp9240.mod:1",
+   "score": {
+    "keep": 0.944,
+    "this": 0.722
+   }
+  },
+  {
    "id": "e8155f18758eec46",
    "keep": "f0cf5b6c13a4f628",
    "mpn": "IRFP9240",
@@ -9307,7 +9677,7 @@
    "id": "66f2eb602e45a04f",
    "keep": "f0cf5b6c13a4f628",
    "mpn": "IRFP9240_",
-   "why": "duplicate of raw:ltspice-yahoo-group/messages/AmpegAmp/irfp9240.mod:1 (this copy fails the datasheet / copy check)",
+   "why": "duplicate of raw:ltspice-yahoo-group/messages/AmpegAmp/irfp9240.mod:1 (this copy has no bench measurements to check against the datasheet)",
    "score": {
     "keep": 0.944,
     "this": 0.778
@@ -10337,6 +10707,26 @@
    "id": "960adafd42f29fff",
    "keep": "ac1ed4f7fcec1492",
    "mpn": "KP301B",
+   "why": "duplicate of kicad:Transistor/FET/MOS.lib:5",
+   "score": {
+    "keep": 0.833,
+    "this": 0.833
+   }
+  },
+  {
+   "id": "a2cf6c9427dde1b9",
+   "keep": "ac1ed4f7fcec1492",
+   "mpn": "kp301b-ltwiki",
+   "why": "duplicate of kicad:Transistor/FET/MOS.lib:5",
+   "score": {
+    "keep": 0.833,
+    "this": 0.833
+   }
+  },
+  {
+   "id": "1d342f3f675426e4",
+   "keep": "ac1ed4f7fcec1492",
+   "mpn": "kp301b-volval",
    "why": "duplicate of kicad:Transistor/FET/MOS.lib:5",
    "score": {
     "keep": 0.833,
@@ -11784,6 +12174,16 @@
    }
   },
   {
+   "id": "8d591ac6846ecf1c",
+   "keep": "1d9f5a9d6e37e4b4",
+   "mpn": "qs8j4-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:41104",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "5f0a7638a6cf7008",
    "keep": "ba2bdb7eb332495b",
    "mpn": "QS8M51_P",
@@ -12174,6 +12574,16 @@
    }
   },
   {
+   "id": "c3ce2159437adfb7",
+   "keep": "4f6b2f911b5921a9",
+   "mpn": "rq1a070zp-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:12543",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "a9f031974a6fd491",
    "keep": "396a35bae6b80a2c",
    "mpn": "RQ1E050RP",
@@ -12197,6 +12607,16 @@
    "id": "6bd4079c045875e1",
    "keep": "396a35bae6b80a2c",
    "mpn": "RQ1E050RP",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:12706",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "4b61f84d7c319303",
+   "keep": "396a35bae6b80a2c",
+   "mpn": "rq1e050rp-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:12706",
    "score": {
     "keep": 0.833,
@@ -12234,6 +12654,16 @@
    }
   },
   {
+   "id": "3d3482e8efa6f802",
+   "keep": "8bd01be2c6ff216e",
+   "mpn": "rq1e070rp-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:12761",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "998d87b1f4beed9a",
    "keep": "05fcfc4115894bd5",
    "mpn": "RRL035P03",
@@ -12257,6 +12687,16 @@
    "id": "8347f6a4bb1ce9f4",
    "keep": "05fcfc4115894bd5",
    "mpn": "RRL035P03",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:13364",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "4e16303eecbed491",
+   "keep": "05fcfc4115894bd5",
+   "mpn": "rrl035p03-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:13364",
    "score": {
     "keep": 0.833,
@@ -12294,6 +12734,16 @@
    }
   },
   {
+   "id": "d2890189f9bfdf3e",
+   "keep": "0c929232130d4ed0",
+   "mpn": "rrq030p03-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:13419",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "a97b6fc0e62230c4",
    "keep": "cda6e6048daec2e2",
    "mpn": "RRQ045P03",
@@ -12317,6 +12767,16 @@
    "id": "62a169c6eb25f87c",
    "keep": "cda6e6048daec2e2",
    "mpn": "RRQ045P03",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:13474",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "88c27cc549a37915",
+   "keep": "cda6e6048daec2e2",
+   "mpn": "rrq045p03-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:13474",
    "score": {
     "keep": 0.833,
@@ -12354,6 +12814,16 @@
    }
   },
   {
+   "id": "10073da2ba8ec1bf",
+   "keep": "1eb659f467ba46be",
+   "mpn": "rrr030p03-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:13584",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "7a4a92d350db6cb3",
    "keep": "a8b146c6f0dedb23",
    "mpn": "RRR040P03",
@@ -12377,6 +12847,16 @@
    "id": "ab0a87d9526665ac",
    "keep": "a8b146c6f0dedb23",
    "mpn": "RRR040P03",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:13639",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "5ace66259e33779c",
+   "keep": "a8b146c6f0dedb23",
+   "mpn": "rrr040p03-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:13639",
    "score": {
     "keep": 0.833,
@@ -12414,6 +12894,16 @@
    }
   },
   {
+   "id": "23088f4dcdc0804b",
+   "keep": "687a6425b64f8f14",
+   "mpn": "rrs040p03-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17208",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "1e0240159a7d0aae",
    "keep": "18fd96c2a320ab9d",
    "mpn": "RRS050P03",
@@ -12437,6 +12927,16 @@
    "id": "d90d7a789e4f7566",
    "keep": "18fd96c2a320ab9d",
    "mpn": "RRS050P03",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17257",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "780910666ec3d577",
+   "keep": "18fd96c2a320ab9d",
+   "mpn": "rrs050p03-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17257",
    "score": {
     "keep": 0.833,
@@ -12474,6 +12974,16 @@
    }
   },
   {
+   "id": "72f25b9fbd34631a",
+   "keep": "ea7970e5ee69e172",
+   "mpn": "rrs075p03-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17306",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "c0ec8b8f3c9bab2b",
    "keep": "5aff5f2b44c59f8f",
    "mpn": "RRS090P03",
@@ -12497,6 +13007,16 @@
    "id": "bc743964993359de",
    "keep": "5aff5f2b44c59f8f",
    "mpn": "RRS090P03",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17355",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "f85f024bcf42dfc0",
+   "keep": "5aff5f2b44c59f8f",
+   "mpn": "rrs090p03-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17355",
    "score": {
     "keep": 0.833,
@@ -12534,6 +13054,16 @@
    }
   },
   {
+   "id": "caf10d7188bceb1c",
+   "keep": "877b66ee6264aed9",
+   "mpn": "rrs100p03-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17404",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "0346f2ddfb3c3c81",
    "keep": "f4b3115651467021",
    "mpn": "RRS140P03",
@@ -12557,6 +13087,16 @@
    "id": "a133991eb353cfa2",
    "keep": "f4b3115651467021",
    "mpn": "RRS140P03",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17452",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "f364ded2ea6d7b7c",
+   "keep": "f4b3115651467021",
+   "mpn": "rrs140p03-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17452",
    "score": {
     "keep": 0.833,
@@ -12594,6 +13134,16 @@
    }
   },
   {
+   "id": "db0d42d23727925e",
+   "keep": "3ec72cf0389faba4",
+   "mpn": "rsj250p10-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:881",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
    "id": "81fb22e0ae57a8fa",
    "keep": "44b92e43e7e081bb",
    "mpn": "RSL020P03",
@@ -12624,6 +13174,16 @@
    }
   },
   {
+   "id": "724e6b64c9b5c7bb",
+   "keep": "44b92e43e7e081bb",
+   "mpn": "rsl020p03-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17877",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "2f18e88d33f30c16",
    "keep": "d4483f2a164d19c5",
    "mpn": "RSQ015P10",
@@ -12637,6 +13197,16 @@
    "id": "f7d15866ff2d2d1a",
    "keep": "d4483f2a164d19c5",
    "mpn": "RSQ015P10",
+   "why": "duplicate of ltspice:cmp/standard.mos:864",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "beb4dd3626d9a706",
+   "keep": "d4483f2a164d19c5",
+   "mpn": "rsq015p10-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:864",
    "score": {
     "keep": 0.778,
@@ -12674,6 +13244,16 @@
    }
   },
   {
+   "id": "26c952bbaabb316b",
+   "keep": "0b6bfd62ec383224",
+   "mpn": "rsq025p03-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:17930",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "2c55ff0beda0592b",
    "keep": "e42bae255668d333",
    "mpn": "RSQ035P03",
@@ -12697,6 +13277,16 @@
    "id": "1327dbc1e5498b32",
    "keep": "e42bae255668d333",
    "mpn": "RSQ035P03",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:18088",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "ae935a787871e8f1",
+   "keep": "e42bae255668d333",
+   "mpn": "rsq035p03-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:18088",
    "score": {
     "keep": 0.833,
@@ -12764,6 +13354,16 @@
    }
   },
   {
+   "id": "aab7248c9b3eaf0b",
+   "keep": "c62de67b510273b8",
+   "mpn": "rsr020p05-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:865",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
    "id": "02b50676f14005d6",
    "keep": "cf4a5348e7761601",
    "mpn": "RSR025P03",
@@ -12787,6 +13387,16 @@
    "id": "570c8b3c1bee5c4b",
    "keep": "cf4a5348e7761601",
    "mpn": "RSR025P03",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:18249",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "08d0c29b4646c04f",
+   "keep": "cf4a5348e7761601",
+   "mpn": "rsr025p03-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:18249",
    "score": {
     "keep": 0.833,
@@ -12824,6 +13434,16 @@
    }
   },
   {
+   "id": "19f185f27963d760",
+   "keep": "8e1d1844e4309ba4",
+   "mpn": "rss060p05-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:18356",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "b88807d17b890a28",
    "keep": "31691cdeb2d1c6c5",
    "mpn": "RSS070P05",
@@ -12847,6 +13467,16 @@
    "id": "b67f23861444c423",
    "keep": "31691cdeb2d1c6c5",
    "mpn": "RSS070P05",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:18571",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "cd06ff4623a13fb5",
+   "keep": "31691cdeb2d1c6c5",
+   "mpn": "rss070p05-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:18571",
    "score": {
     "keep": 0.833,
@@ -12894,6 +13524,16 @@
    }
   },
   {
+   "id": "b3f68d636fb5079c",
+   "keep": "63ca61da9b92fe3e",
+   "mpn": "rtl020p02-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19255",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "f5325e58827c21ef",
    "keep": "27293aa0196fedc1",
    "mpn": "RTQ025P02",
@@ -12917,6 +13557,16 @@
    "id": "67bbfef6d37ff991",
    "keep": "27293aa0196fedc1",
    "mpn": "RTQ025P02",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19361",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "f5262da9be0efd3c",
+   "keep": "27293aa0196fedc1",
+   "mpn": "rtq025p02-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19361",
    "score": {
     "keep": 0.833,
@@ -12954,6 +13604,16 @@
    }
   },
   {
+   "id": "e56e29c0cba1c3e1",
+   "keep": "0605f5d0ce278f48",
+   "mpn": "rtq035p02-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19469",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "1230aef3f7bd0fa1",
    "keep": "f9c1250c8dcbe5af",
    "mpn": "RTR020P02",
@@ -12977,6 +13637,16 @@
    "id": "34f4b7a0cfb7bd92",
    "keep": "f9c1250c8dcbe5af",
    "mpn": "RTR020P02",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19579",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "2f7b8a14d6d78bb9",
+   "keep": "f9c1250c8dcbe5af",
+   "mpn": "rtr020p02-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19579",
    "score": {
     "keep": 0.833,
@@ -13014,6 +13684,16 @@
    }
   },
   {
+   "id": "2946bfc40f2e3037",
+   "keep": "35184a9b1b654458",
+   "mpn": "rtr025p02-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19632",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "a8eeaabed9558966",
    "keep": "1d0db2e62458daa0",
    "mpn": "RTR030P02",
@@ -13037,6 +13717,16 @@
    "id": "c42c74c2fa6e7b8c",
    "keep": "1d0db2e62458daa0",
    "mpn": "RTR030P02",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19687",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "dafde79ee30516b4",
+   "keep": "1d0db2e62458daa0",
+   "mpn": "rtr030p02-ltspice",
    "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:19687",
    "score": {
     "keep": 0.833,
@@ -13097,6 +13787,16 @@
    "id": "9d141a1142ccb553",
    "keep": "78701831c111a575",
    "mpn": "si1013",
+   "why": "duplicate of ltspice:cmp/standard.mos:530",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "ccd79a488575d9d6",
+   "keep": "78701831c111a575",
+   "mpn": "si1013-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:530",
    "score": {
     "keep": 0.667,
@@ -13167,6 +13867,16 @@
    "id": "db84c2c42b095ec4",
    "keep": "538a617d8c733725",
    "mpn": "si1555dl_p",
+   "why": "duplicate of ltspice:cmp/standard.mos:532",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "e3081e57442396d9",
+   "keep": "538a617d8c733725",
+   "mpn": "si1555dl_p-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:532",
    "score": {
     "keep": 0.667,
@@ -13354,6 +14064,16 @@
    }
   },
   {
+   "id": "e3ca8054b254a4fb",
+   "keep": "c6a9244edda8f97c",
+   "mpn": "si3443dv-ltspice",
+   "why": "duplicate of raw:microcap-12/On_Semi.lib:221255",
+   "score": {
+    "keep": 0.833,
+    "this": 0.667
+   }
+  },
+  {
    "id": "46fef73fdc59b2c7",
    "keep": "1b08a96bde92a8fe",
    "mpn": "SI3445DV",
@@ -13397,6 +14117,16 @@
    "id": "9ad0cdb66e35dddf",
    "keep": "1b08a96bde92a8fe",
    "mpn": "si3445dv",
+   "why": "duplicate of ltspice:cmp/standard.mos:518",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "e83e6153ef8a576e",
+   "keep": "1b08a96bde92a8fe",
+   "mpn": "si3445dv-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:518",
    "score": {
     "keep": 0.667,
@@ -13494,6 +14224,16 @@
    }
   },
   {
+   "id": "7cfe9f219124aba1",
+   "keep": "3af0af209d2ed891",
+   "mpn": "si4401dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:538",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "f7e07ad77da69221",
    "keep": "f448d964ea36f252",
    "mpn": "Si4403DY",
@@ -13534,6 +14274,16 @@
    }
   },
   {
+   "id": "58df677608b0aa59",
+   "keep": "f448d964ea36f252",
+   "mpn": "si4403dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:539",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "395b215f048a6357",
    "keep": "8c7722f7fe530ea2",
    "mpn": "Si4425BDY",
@@ -13557,6 +14307,16 @@
    "id": "1e6150d6cd7b64b5",
    "keep": "8c7722f7fe530ea2",
    "mpn": "si4425bdy",
+   "why": "duplicate of ltspice:cmp/standard.mos:546",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
+   "id": "2344cfb60f37f8f4",
+   "keep": "8c7722f7fe530ea2",
+   "mpn": "si4425bdy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:546",
    "score": {
     "keep": 0.722,
@@ -13634,6 +14394,16 @@
    }
   },
   {
+   "id": "08b91b6e19a9f3c8",
+   "keep": "e18a73733d39bb6c",
+   "mpn": "si4425dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:547",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "e848cacebb5341f2",
    "keep": "7ca3ecff80949b1a",
    "mpn": "Si4427BDY",
@@ -13684,6 +14454,16 @@
    }
   },
   {
+   "id": "db4d797027366614",
+   "keep": "936a6021125dad07",
+   "mpn": "si4427dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:549",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "4479bf010b432f99",
    "keep": "eef9ef4810b55a32",
    "mpn": "Si4431DY",
@@ -13717,6 +14497,16 @@
    "id": "05f9e5902e739c23",
    "keep": "eef9ef4810b55a32",
    "mpn": "si4431dy",
+   "why": "duplicate of ltspice:cmp/standard.mos:551",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "e6b6e20cb9285aa7",
+   "keep": "eef9ef4810b55a32",
+   "mpn": "si4431dy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:551",
    "score": {
     "keep": 0.667,
@@ -13767,6 +14557,16 @@
    "id": "335dc836eaf2d8e6",
    "keep": "2182e8fb086e1b5f",
    "mpn": "si4433dy",
+   "why": "duplicate of ltspice:cmp/standard.mos:552",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "c86e900d6914fbee",
+   "keep": "2182e8fb086e1b5f",
+   "mpn": "si4433dy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:552",
    "score": {
     "keep": 0.667,
@@ -13854,6 +14654,16 @@
    }
   },
   {
+   "id": "6504d83c55d6e3e3",
+   "keep": "c5b420e3ab2b23bf",
+   "mpn": "si4451dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:555",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "7aed45d6545bdb35",
    "keep": "7f08473cfff1f5ee",
    "mpn": "Si4463BDY",
@@ -13914,6 +14724,16 @@
    }
   },
   {
+   "id": "dc3515df21395324",
+   "keep": "e407a981cf7b98b4",
+   "mpn": "si4463dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:556",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "4b7cdf48e71cf08e",
    "keep": "886b83346dbf505d",
    "mpn": "Si4465ADY",
@@ -13964,6 +14784,16 @@
    }
   },
   {
+   "id": "92557a542d6944a4",
+   "keep": "36e2d4afd14d6e15",
+   "mpn": "si4465dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:557",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "cd945f77e82d4c91",
    "keep": "0df0f1e418eb4deb",
    "mpn": "SI4467DY",
@@ -13997,6 +14827,16 @@
    "id": "2e58c3f2b86a291d",
    "keep": "0df0f1e418eb4deb",
    "mpn": "si4467dy",
+   "why": "duplicate of ltspice:cmp/standard.mos:519",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "fe3bdaae9891ef5a",
+   "keep": "0df0f1e418eb4deb",
+   "mpn": "si4467dy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:519",
    "score": {
     "keep": 0.667,
@@ -14047,6 +14887,16 @@
    "id": "0bc60f9274169601",
    "keep": "9e8dc5d336c82f98",
    "mpn": "si4542dy_p",
+   "why": "duplicate of ltspice:cmp/standard.mos:567",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
+   "id": "1c7ea4c03ed9736a",
+   "keep": "9e8dc5d336c82f98",
+   "mpn": "si4542dy_p-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:567",
    "score": {
     "keep": 0.722,
@@ -14124,6 +14974,16 @@
    }
   },
   {
+   "id": "a775dce505bec912",
+   "keep": "0d83dc8daeb3b347",
+   "mpn": "si4825dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:575",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "7f7480ff586b2637",
    "keep": "ba6a10bab6b4176f",
    "mpn": "Si4835DDY",
@@ -14184,6 +15044,16 @@
    }
   },
   {
+   "id": "2b18fab66f56ec2a",
+   "keep": "e926c18cffabb5b7",
+   "mpn": "si4835dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:576",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "8b632fa3bbdf04b4",
    "keep": "981580b23fa9a432",
    "mpn": "Si4913DY",
@@ -14207,6 +15077,16 @@
    "id": "a086fa78678f7ac7",
    "keep": "981580b23fa9a432",
    "mpn": "si4913dy",
+   "why": "duplicate of ltspice:cmp/standard.mos:598",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
+   "id": "d69d40d6da079a5e",
+   "keep": "981580b23fa9a432",
+   "mpn": "si4913dy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:598",
    "score": {
     "keep": 0.722,
@@ -14324,6 +15204,16 @@
    }
   },
   {
+   "id": "35f9806dbed50259",
+   "keep": "70b175d22f550ce6",
+   "mpn": "si5515_p-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:604",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
    "id": "fc17085bc3aff0d1",
    "keep": "70b175d22f550ce6",
    "mpn": "Si5515P",
@@ -14404,6 +15294,16 @@
    }
   },
   {
+   "id": "6290b32befd4362d",
+   "keep": "29ed40e6b33d31ba",
+   "mpn": "si7113dn-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:771",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
    "id": "0260723e0b4362c8",
    "keep": "29ed40e6b33d31ba",
    "mpn": "Si7113DN",
@@ -14457,6 +15357,16 @@
    "id": "3ed5988bfe604d5b",
    "keep": "473c1b13bca9bb7a",
    "mpn": "si7137dp",
+   "why": "duplicate of raw:microcap-12/vishaymosfet.lib:35144",
+   "score": {
+    "keep": 0.889,
+    "this": 0.722
+   }
+  },
+  {
+   "id": "eeeefa13c405887c",
+   "keep": "473c1b13bca9bb7a",
+   "mpn": "si7137dp-ltspice",
    "why": "duplicate of raw:microcap-12/vishaymosfet.lib:35144",
    "score": {
     "keep": 0.889,
@@ -14527,6 +15437,16 @@
    "id": "b18c53ce72d52672",
    "keep": "378c0827f038d441",
    "mpn": "si7409dn",
+   "why": "duplicate of ltspice:cmp/standard.mos:613",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "a91d34df4de4a605",
+   "keep": "378c0827f038d441",
+   "mpn": "si7409dn-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:613",
    "score": {
     "keep": 0.667,
@@ -14664,6 +15584,16 @@
    }
   },
   {
+   "id": "47dbbb08777135ad",
+   "keep": "19d6ddac22eeee48",
+   "mpn": "si7465dp-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:614",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
    "id": "092740e7af5eb7a1",
    "keep": "19d6ddac22eeee48",
    "mpn": "Si7465DP",
@@ -14697,6 +15627,16 @@
    "id": "2e6127623618a16e",
    "keep": "e0d31dbd82637e88",
    "mpn": "si7469dp",
+   "why": "duplicate of ltspice:cmp/standard.mos:615",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
+   "id": "64350bd5cc1de462",
+   "keep": "e0d31dbd82637e88",
+   "mpn": "si7469dp-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:615",
    "score": {
     "keep": 0.722,
@@ -14754,6 +15694,36 @@
    }
   },
   {
+   "id": "a7831679efedd607",
+   "keep": "dadade6c47a4abef",
+   "mpn": "si7489dp-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:779",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "f896002409ffd301",
+   "keep": "dadade6c47a4abef",
+   "mpn": "si7489dp-ltwiki",
+   "why": "duplicate of ltspice:cmp/standard.mos:779",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
+   "id": "9b1d1d7e16563949",
+   "keep": "dadade6c47a4abef",
+   "mpn": "si7489dp-volval",
+   "why": "duplicate of ltspice:cmp/standard.mos:779",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
    "id": "b6710031451e5221",
    "keep": "dadade6c47a4abef",
    "mpn": "Si7489DP",
@@ -14797,6 +15767,16 @@
    "id": "3373a52445c84241",
    "keep": "97147ade455d92b4",
    "mpn": "si7540dp_p",
+   "why": "duplicate of ltspice:cmp/standard.mos:617",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "451bdfc86fefb149",
+   "keep": "97147ade455d92b4",
+   "mpn": "si7540dp_p-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:617",
    "score": {
     "keep": 0.667,
@@ -14944,6 +15924,16 @@
    }
   },
   {
+   "id": "0b54abc68930b362",
+   "keep": "ef936ea3b1e4a2e0",
+   "mpn": "si9400dy-ltspice",
+   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/cmp/standard.mos:1233",
+   "score": {
+    "keep": 0.722,
+    "this": 0.667
+   }
+  },
+  {
    "id": "94018c69ba60ad63",
    "keep": "ef936ea3b1e4a2e0",
    "mpn": "sI9400dy",
@@ -15004,6 +15994,16 @@
    }
   },
   {
+   "id": "187f24b41dce65bc",
+   "keep": "6027baa0aaac1446",
+   "mpn": "si9407aey-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:630",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "feeeb4001ddedb79",
    "keep": "6348a7fe647a33d8",
    "mpn": "Si9407BDY",
@@ -15047,6 +16047,16 @@
    "id": "8d31697e8cbe4372",
    "keep": "90f218fd7f5ba748",
    "mpn": "si9424dy",
+   "why": "duplicate of ltspice:cmp/standard.mos:633",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "9da184c3e2b2872b",
+   "keep": "90f218fd7f5ba748",
+   "mpn": "si9424dy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:633",
    "score": {
     "keep": 0.667,
@@ -15134,6 +16144,16 @@
    }
   },
   {
+   "id": "a0bbb49eb6e27ba0",
+   "keep": "f53a2d3bb250eab4",
+   "mpn": "si9433dy-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:636",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
    "id": "e11cf7f6db1ca14e",
    "keep": "4039111bc1c4b2ec",
    "mpn": "Si9434BDY",
@@ -15157,6 +16177,16 @@
    "id": "3c5376a4730229b3",
    "keep": "4039111bc1c4b2ec",
    "mpn": "si9434bdy",
+   "why": "duplicate of ltspice:cmp/standard.mos:637",
+   "score": {
+    "keep": 0.722,
+    "this": 0.722
+   }
+  },
+  {
+   "id": "a2175ae8dd516532",
+   "keep": "4039111bc1c4b2ec",
+   "mpn": "si9434bdy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:637",
    "score": {
     "keep": 0.722,
@@ -15217,6 +16247,16 @@
    "id": "97ed772946f8b627",
    "keep": "5bf5c249e988ec3e",
    "mpn": "si9434dy",
+   "why": "duplicate of ltspice:cmp/standard.mos:638",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "cb41133b1c640e1d",
+   "keep": "5bf5c249e988ec3e",
+   "mpn": "si9434dy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:638",
    "score": {
     "keep": 0.667,
@@ -15314,6 +16354,16 @@
    }
   },
   {
+   "id": "a1015ca049e57639",
+   "keep": "e7cad75271b35563",
+   "mpn": "si9435dy-ltspice",
+   "why": "duplicate of kicad:uncategorized/Bordodynovs Electronics Lib/cmp/standard.mos:1237",
+   "score": {
+    "keep": 0.722,
+    "this": 0.667
+   }
+  },
+  {
    "id": "16f3c1599643ad02",
    "keep": "e7cad75271b35563",
    "mpn": "sI9435dy",
@@ -15357,6 +16407,16 @@
    "id": "4400464155cfc877",
    "keep": "a3ee44fcc8525f9c",
    "mpn": "si9803dy",
+   "why": "duplicate of ltspice:cmp/standard.mos:641",
+   "score": {
+    "keep": 0.667,
+    "this": 0.667
+   }
+  },
+  {
+   "id": "534be275eddb5488",
+   "keep": "a3ee44fcc8525f9c",
+   "mpn": "si9803dy-ltspice",
    "why": "duplicate of ltspice:cmp/standard.mos:641",
    "score": {
     "keep": 0.667,
@@ -16024,6 +17084,16 @@
    }
   },
   {
+   "id": "d41d5cc5e1761169",
+   "keep": "038f022bb6267572",
+   "mpn": "sp8j66-ltspice",
+   "why": "duplicate of raw:microcap-12/Rohm_Transistor.lib:46900",
+   "score": {
+    "keep": 0.833,
+    "this": 0.778
+   }
+  },
+  {
    "id": "0488c92011efe471",
    "keep": "5fdd282eba3bdc98",
    "mpn": "SP8M10_P",
@@ -16644,6 +17714,16 @@
    }
   },
   {
+   "id": "ccebe4748f332c67",
+   "keep": "6b2e5d5d87731535",
+   "mpn": "sqj469ep-ltspice",
+   "why": "duplicate of ltspice:cmp/standard.mos:794",
+   "score": {
+    "keep": 0.778,
+    "this": 0.778
+   }
+  },
+  {
    "id": "07881a045a8309ad",
    "keep": "6f73037fd518cd9a",
    "mpn": "sqj951ep_q1",
@@ -16735,9 +17815,9 @@
   },
   {
    "id": "7c3ff8d13c6bd0e0",
-   "keep": "4a394b98371cde28",
+   "keep": "a8d4d103847f8770",
    "mpn": "STP10P6F6",
-   "why": "duplicate of raw:ltspice-yahoo-group/messages/simple_class-d-amp/STP10P6F6.txt:1",
+   "why": "duplicate of raw:ltspice-yahoo-group/messages/simple_class-d-amp/STP10P6F6.txt:1 (this copy fails the datasheet / copy check)",
    "score": {
     "keep": 0.556,
     "this": 0.556
@@ -19024,6 +20104,16 @@
    }
   },
   {
+   "id": "5581c68d2772a570",
+   "keep": "4bd2323f6a488a4c",
+   "mpn": "zxm62p02e6-ltspice",
+   "why": "duplicate of raw:microcap-12/zetex.lib:10672",
+   "score": {
+    "keep": 0.944,
+    "this": 0.611
+   }
+  },
+  {
    "id": "1bfad93f8061be42",
    "keep": "1de28ddc56f50a3d",
    "mpn": "ZXM66P02N8",
@@ -19231,6 +20321,16 @@
    "score": {
     "keep": 0.778,
     "this": 0.778
+   }
+  },
+  {
+   "id": "4a394b98371cde28",
+   "keep": "a8d4d103847f8770",
+   "mpn": "STP10P6F6",
+   "why": "replaced by the corrected model library/raw-fix/audit/pmos/STP10P6F6.lib (Rd 1m -> 111m: Rds(on) 0.020 -> 0.130 ohm at -10 V (datasheet typ 0.13 / max 0.16))",
+   "score": {
+    "keep": null,
+    "this": 0.556
    }
   }
  ],
@@ -22583,7 +23683,16 @@
    "why": "generic name 'VMOSMODEL'; an N-channel model of the same name exists, the P-channel one takes _P"
   }
  ],
- "fix": [],
+ "fix": [
+  {
+   "id": "4a394b98371cde28",
+   "new_id": "a8d4d103847f8770",
+   "file": "library/raw-fix/audit/pmos/STP10P6F6.lib",
+   "mpn": "STP10P6F6",
+   "datasheet": "https://www.st.com/resource/en/datasheet/stp10p6f6.pdf",
+   "changed": "Rd 1m -> 111m: Rds(on) 0.020 -> 0.130 ohm at -10 V (datasheet typ 0.13 / max 0.16)"
+  }
+ ],
  "retire": [
   {
    "id": "61181f3aec75b711",
@@ -23953,7 +25062,7 @@
   {
    "id": "077039eb9ebc6e51",
    "manufacturer": "International Rectifier",
-   "why": "from the dropped copies (5 of 6); keeper had None"
+   "why": "from the dropped copies (6 of 7); keeper had None"
   },
   {
    "id": "c19299af6d22af8e",
@@ -23963,12 +25072,12 @@
   {
    "id": "d1a252a378dfae9c",
    "manufacturer": "International Rectifier",
-   "why": "from the dropped copies (6 of 6); keeper had None"
+   "why": "from the dropped copies (7 of 7); keeper had None"
   },
   {
    "id": "1af5058d334d77e1",
    "manufacturer": "International Rectifier",
-   "why": "from the dropped copies (5 of 5); keeper had None"
+   "why": "from the dropped copies (6 of 6); keeper had None"
   },
   {
    "id": "088e4dafcbcffcba",
@@ -24008,7 +25117,7 @@
   {
    "id": "c63463ac8a0bd239",
    "manufacturer": "International Rectifier",
-   "why": "from the dropped copies (7 of 9); keeper had None"
+   "why": "from the dropped copies (8 of 10); keeper had None"
   },
   {
    "id": "02bfc62cce0b5558",
@@ -24078,7 +25187,7 @@
   {
    "id": "93266abb1de9bdcd",
    "manufacturer": "International Rectifier",
-   "why": "from the dropped copies (5 of 5); keeper had None"
+   "why": "from the dropped copies (6 of 6); keeper had None"
   },
   {
    "id": "b151e3f26d75627e",
@@ -24093,7 +25202,7 @@
   {
    "id": "93057be8429dda00",
    "manufacturer": "International Rectifier",
-   "why": "from the dropped copies (10 of 13); keeper had None"
+   "why": "from the dropped copies (11 of 14); keeper had None"
   },
   {
    "id": "4d233f86a6bfa583",
@@ -24103,7 +25212,7 @@
   {
    "id": "6b7e8e20d52c0569",
    "manufacturer": "International Rectifier",
-   "why": "from the dropped copies (8 of 10); keeper had None"
+   "why": "from the dropped copies (9 of 11); keeper had None"
   },
   {
    "id": "6c42819fe6474045",
@@ -24553,7 +25662,7 @@
   {
    "id": "f0cf5b6c13a4f628",
    "manufacturer": "International Rectifier",
-   "why": "from the dropped copies (6 of 15); keeper had None"
+   "why": "from the dropped copies (7 of 16); keeper had None"
   },
   {
    "id": "98a0e7d5fd24b149",
@@ -25403,7 +26512,7 @@
   {
    "id": "c6a9244edda8f97c",
    "manufacturer": "Siliconix",
-   "why": "from the dropped copies (5 of 5); keeper had 'ON Semiconductor'"
+   "why": "from the dropped copies (6 of 6); keeper had 'ON Semiconductor'"
   },
   {
    "id": "710bfb56b260b224",
@@ -25428,7 +26537,7 @@
   {
    "id": "ef936ea3b1e4a2e0",
    "manufacturer": "Siliconix",
-   "why": "from the dropped copies (5 of 7); keeper had 'Analog Devices'"
+   "why": "from the dropped copies (6 of 8); keeper had 'Analog Devices'"
   },
   {
    "id": "02618ff97a769df8",
@@ -25438,7 +26547,7 @@
   {
    "id": "e7cad75271b35563",
    "manufacturer": "Siliconix",
-   "why": "from the dropped copies (5 of 7); keeper had 'Analog Devices'"
+   "why": "from the dropped copies (6 of 8); keeper had 'Analog Devices'"
   },
   {
    "id": "b7eb2157019d8d57",
@@ -25555,8 +26664,10 @@
     "rds": [
      0.05,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "AO3401A",
@@ -25576,8 +26687,10 @@
     "rds": [
      0.05,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "AO3407",
@@ -25597,8 +26710,10 @@
     "rds": [
      0.048,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read (AO3407A sheet); Vth remembered"
   },
   {
    "mpn": "AO3415A",
@@ -25613,13 +26728,15 @@
    "spec": {
     "vth": [
      0.3,
-     1.0
+     0.9
     ],
     "rds": [
      0.041,
      4.5
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "BS250",
@@ -25639,8 +26756,10 @@
     "rds": [
      14.0,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "BSS84",
@@ -25660,8 +26779,10 @@
     "rds": [
      10.0,
      5
-    ]
-   }
+    ],
+    "rds_typ": 1.2
+   },
+   "read": "re-read"
   },
   {
    "mpn": "DMG2305UX",
@@ -25675,14 +26796,16 @@
    },
    "spec": {
     "vth": [
-     0.4,
+     0.5,
      0.9
     ],
     "rds": [
      0.052,
      4.5
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "DMP2305U",
@@ -25696,14 +26819,16 @@
    },
    "spec": {
     "vth": [
-     0.4,
-     1.0
+     0.5,
+     0.9
     ],
     "rds": [
      0.06,
      4.5
-    ]
-   }
+    ],
+    "rds_typ": 0.045
+   },
+   "read": "re-read"
   },
   {
    "mpn": "FDC634P",
@@ -25723,13 +26848,15 @@
     "rds": [
      0.08,
      4.5
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "FDN340P",
    "keep": "dcd9f2fedae1e9df",
-   "datasheet": "https://www.onsemi.com/products/discrete-power-modules/mosfets/small-signal-mosfets/fdn340p",
+   "datasheet": "https://www.onsemi.com/download/data-sheet/pdf/fdn340p-d.pdf",
    "result": "ok",
    "bench": {
     "vth": 0.900277,
@@ -25744,8 +26871,10 @@
     "rds": [
      0.07,
      4.5
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "FDN358P",
@@ -25765,13 +26894,15 @@
     "rds": [
      0.125,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "FDN360P",
    "keep": "ef94efbeca9243e1",
-   "datasheet": "https://www.onsemi.com/products/discrete-power-modules/mosfets/small-signal-mosfets/fdn360p",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/fdn360p-d.pdf",
    "result": "ok",
    "bench": {
     "vth": 1.7001,
@@ -25786,8 +26917,10 @@
     "rds": [
      0.08,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "FDS6675",
@@ -25807,8 +26940,10 @@
     "rds": [
      0.014,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "FQP27P06",
@@ -25828,8 +26963,10 @@
     "rds": [
      0.07,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF4905",
@@ -25849,8 +26986,10 @@
     "rds": [
      0.02,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF5210",
@@ -25870,8 +27009,10 @@
     "rds": [
      0.06,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF5305",
@@ -25891,8 +27032,10 @@
     "rds": [
      0.06,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF7316",
@@ -25912,8 +27055,10 @@
     "rds": [
      0.058,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF7404",
@@ -25933,8 +27078,10 @@
     "rds": [
      0.04,
      4.5
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Vth min and Rds(on) re-read; Vth max remembered"
   },
   {
    "mpn": "IRF7406",
@@ -25954,8 +27101,10 @@
     "rds": [
      0.045,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Vth min and Rds(on) re-read; Vth max remembered"
   },
   {
    "mpn": "IRF7416",
@@ -25975,8 +27124,10 @@
     "rds": [
      0.02,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF9520",
@@ -25996,8 +27147,10 @@
     "rds": [
      0.6,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRF9530",
@@ -26017,8 +27170,10 @@
     "rds": [
      0.3,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRF9540",
@@ -26038,8 +27193,10 @@
     "rds": [
      0.2,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF9540N",
@@ -26059,8 +27216,10 @@
     "rds": [
      0.117,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF9610",
@@ -26080,13 +27239,15 @@
     "rds": [
      3.0,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRF9630",
    "keep": "92b76870d669207e",
-   "datasheet": "https://www.vishay.com/en/product/91084/",
+   "datasheet": "https://www.vishay.com/docs/91084/irf9630.pdf",
    "result": "ok",
    "bench": {
     "vth": 3.05588,
@@ -26101,13 +27262,15 @@
     "rds": [
      0.8,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRF9640",
    "keep": "41cd5fd129e2af04",
-   "datasheet": "https://www.vishay.com/en/product/91086/",
+   "datasheet": "https://www.vishay.com/docs/91086/irf9640.pdf",
    "result": "ok",
    "bench": {
     "vth": 3.80103,
@@ -26122,8 +27285,10 @@
     "rds": [
      0.5,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRF9Z24",
@@ -26143,8 +27308,10 @@
     "rds": [
      0.28,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRF9Z34",
@@ -26164,8 +27331,10 @@
     "rds": [
      0.14,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRF9Z34N",
@@ -26185,8 +27354,10 @@
     "rds": [
      0.1,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRFP9140",
@@ -26206,8 +27377,10 @@
     "rds": [
      0.2,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRFP9240",
@@ -26227,8 +27400,10 @@
     "rds": [
      0.5,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRFR9024",
@@ -26248,13 +27423,15 @@
     "rds": [
      0.28,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth 2-4 V from the family datasheets re-read (IRF510/540/630/740/9540/9630, IRFR9120)"
   },
   {
    "mpn": "IRFR9120",
    "keep": "4653f6a5e2236a00",
-   "datasheet": "https://www.vishay.com/en/product/91280/",
+   "datasheet": "https://www.vishay.com/docs/91280/sihfr912.pdf",
    "result": "ok",
    "bench": {
     "vth": 3.1156,
@@ -26269,8 +27446,10 @@
     "rds": [
      0.6,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRLML5203",
@@ -26290,8 +27469,10 @@
     "rds": [
      0.098,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRLML6401",
@@ -26311,8 +27492,10 @@
     "rds": [
      0.05,
      4.5
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "IRLML6402",
@@ -26332,13 +27515,15 @@
     "rds": [
      0.065,
      4.5
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "NDS0605",
    "keep": "f97ac5cc632825b0",
-   "datasheet": "https://www.onsemi.com/products/discrete-power-modules/mosfets/small-signal-mosfets/nds0605",
+   "datasheet": "https://www.onsemi.com/download/data-sheet/pdf/NDS0605-D.PDF",
    "result": "ok",
    "bench": {
     "vth": 1.93566,
@@ -26348,12 +27533,67 @@
    "spec": {
     "vth": [
      1.0,
-     3.5
+     3.0
     ],
     "rds": [
      5.0,
      10
-    ]
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
+  },
+  {
+   "mpn": "Si7489DP",
+   "keep": "dadade6c47a4abef",
+   "datasheet": "https://www.vishay.com/docs/73436/si7489dp.pdf",
+   "result": "ok",
+   "bench": {
+    "vth": 2.03895,
+    "rds_on": 0.0339099,
+    "at": "250u"
+   },
+   "spec": {
+    "vth": [
+     1.0,
+     3.0
+    ],
+    "rds": [
+     0.041,
+     10
+    ],
+    "rds_typ": 0.033
+   },
+   "read": "re-read"
+  },
+  {
+   "mpn": "STP10P6F6",
+   "keep": "a8d4d103847f8770",
+   "datasheet": "https://www.st.com/resource/en/datasheet/stp10p6f6.pdf",
+   "result": "fixed",
+   "bench": {
+    "vth": 2.74928,
+    "rds_on": 0.0199856,
+    "at": "250u"
+   },
+   "spec": {
+    "vth": [
+     2.0,
+     4.0
+    ],
+    "rds": [
+     0.16,
+     10
+    ],
+    "rds_typ": 0.13
+   },
+   "read": "re-read",
+   "note": "Rds(on) 0.01999 ohm vs datasheet max 0.16 ohm at 10 V (bench Vgs 10 V)",
+   "bench_fixed": {
+    "vth_250u": 2.75,
+    "rds_4v5": 0.197,
+    "rds_10v": 0.13,
+    "how": "ngspice (bspice models ngrun): Vds = 0.1 V; threshold with 250 uA into the diode-connected device"
    }
   },
   {
@@ -26369,13 +27609,15 @@
    "spec": {
     "vth": [
      1.0,
-     3.0
+     2.4
     ],
     "rds": [
      10.0,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "VP0106",
@@ -26395,8 +27637,10 @@
     "rds": [
      8.0,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "Rds(on) re-read; Vth remembered"
   },
   {
    "mpn": "ZVP2106A",
@@ -26416,8 +27660,10 @@
     "rds": [
      5.0,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   },
   {
    "mpn": "ZVP3306A",
@@ -26437,8 +27683,10 @@
     "rds": [
      14.0,
      10
-    ]
-   }
+    ],
+    "rds_typ": null
+   },
+   "read": "re-read"
   }
  ],
  "flags": [
@@ -26449,15 +27697,16 @@
   }
  ],
  "summary": {
-  "dropped": 1923,
+  "dropped": 2032,
   "renamed": 621,
+  "fixed": 1,
   "entries": 6382,
   "mpns": 3975,
   "members_from_nmos": 81,
   "members_to_nmos": 37,
   "rekind_in": 64,
-  "entries_after": 4501,
-  "mpns_after": 4501,
+  "entries_after": 4392,
+  "mpns_after": 4392,
   "dup_mpns_after": 0
  }
 }

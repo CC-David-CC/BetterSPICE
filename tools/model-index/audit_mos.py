@@ -54,13 +54,15 @@ def norm_mpn(m):
 
 def part_key(m):
     """The contract's normalised MPN, after dropping what replace.py also ignores: a vendor tag after `/`
-    (`BSS84/ZTX`), the Diodes Inc `DI_` prefix and TI's `_TRANS` suffix. Groups on this key are unions of
+    (`BSS84/ZTX`), the Diodes Inc `DI_` prefix, TI's `_TRANS` suffix and KSKelvin's `-ltspice` / `-ltwiki` / `-volval`. Groups on this key are unions of
     contract-normalised groups, so the result also has one entry per contract-normalised MPN."""
     s = (m or "").strip()
     if "/" in s and s.split("/", 1)[0]:
         s = s.split("/", 1)[0]
     s = re.sub(r"^DII?_", "", s, flags=re.I)
     s = re.sub(r"_TRANS$", "", s, flags=re.I)
+    # KSKelvin's Qspice library re-publishes LTspice / LTwiki / ValVol cards as `<part>-ltspice` (901 MOSFETs)
+    s = re.sub(r"[-_](ltspice|ltwiki|volval)$", "", s, flags=re.I)
     return norm_mpn(s)
 
 
@@ -432,8 +434,12 @@ def ds_verdict(ds, vth, rds, key):
         r, vgs = ds["rds"]
         # bench: 10 V gate on VDMOS cards and subcircuits, 5 V on MOS level 1-3 cards
         bench_vgs = 5.0 if key == "10u" else 10.0
-        lim_hi = r * (2.2 if bench_vgs >= vgs else 6.0)
-        lim_lo = r * (0.35 if bench_vgs <= vgs else 0.2)  # a model well below the datasheet maximum is no typical part
+        # above: a 25 C model sits at or below the maximum (some slack for the bench's 10 ohm / Vds = 0.1 V point);
+        # below: half the typical when the record gives one, else 0.35x the maximum (0.2x for small-signal parts, whose
+        # typical / maximum ratio goes down to 0.25: 2N7000 1.2 / 5 ohm); 0.6x that when the bench drives the gate harder
+        lim_hi = r * (1.5 if bench_vgs >= vgs else 6.0)
+        typ = ds.get("rds_typ")
+        lim_lo = (0.5 * typ if typ else (0.2 if ds.get("small") else 0.35) * r) * (0.6 if bench_vgs > vgs else 1.0)
         if not (lim_lo <= rds <= lim_hi):
             ok = False
             why.append(f"Rds(on) {rds:.4g} ohm vs datasheet max {r} ohm at {vgs} V (bench Vgs {bench_vgs:g} V)")
@@ -693,6 +699,8 @@ def audit(kind, cat, out_dir, ds_path):
                     why += f" (this copy is a {info[e['id']]['chan'].upper()} model of a {kind.upper()} part)"
                 elif not info[e["id"]]["sane"]:
                     why += f" (this copy's card is not understood by the simulator: bench Vth {info[e['id']]['vth']:.3g} V)"
+                elif not correct[e["id"]] and ds and info[e["id"]]["vth"] is None and info[e["id"]]["rds"] is None:
+                    why += " (this copy has no bench measurements to check against the datasheet)"
                 elif not correct[e["id"]]:
                     why += " (this copy fails the datasheet / copy check)"
                 dec["drop"].append({"id": e["id"], "keep": k["id"], "mpn": e["mpn"], "why": why,
@@ -744,7 +752,7 @@ def audit(kind, cat, out_dir, ds_path):
                 res = "ok" if ok else "wrong"
             rec = {"mpn": ds["mpn"], "keep": k["id"], "datasheet": ds["url"], "result": res,
                    "bench": {"vth": r["vth"], "rds_on": r["rds"], "at": r["key"]},
-                   "spec": {"vth": ds.get("vth"), "rds": ds.get("rds")}}
+                   "spec": {"vth": ds.get("vth"), "rds": ds.get("rds"), "rds_typ": ds.get("rds_typ")}, "read": ds.get("read")}
             if why:
                 rec["note"] = why
             dec["checked"].append(rec)
