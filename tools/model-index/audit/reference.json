@@ -1,6 +1,6 @@
 {
  "kind": "reference",
- "generated": "2026-10-31T03:57:27+00:00",
+ "generated": "2026-10-31T04:34:18+00:00",
  "agent": "D",
  "drop": [
   {
@@ -1244,22 +1244,22 @@
    }
   },
   {
-   "id": "069b835d32921691",
-   "keep": "04a804befe54272b",
+   "id": "04a804befe54272b",
+   "keep": "069b835d32921691",
    "mpn": "REF02",
-   "why": "duplicate of REF02 (kicad:uncategorized/spice_complete/AD3A.LIB:1438); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of REF02 (raw:ltspice-yahoo-group/messages/ref02_test/sub/ref02.txt:2); both runs and matches its datasheet / name; keeper more complete (score 0.787 vs 0.776)",
    "score": {
-    "keep": 0.776,
-    "this": 0.787
+    "keep": 0.787,
+    "this": 0.776
    }
   },
   {
    "id": "b118fe33096f7f51",
-   "keep": "04a804befe54272b",
+   "keep": "069b835d32921691",
    "mpn": "REF02",
-   "why": "duplicate of REF02 (kicad:uncategorized/spice_complete/AD3A.LIB:1438); same correctness and completeness; keeper from a better source",
+   "why": "duplicate of REF02 (raw:ltspice-yahoo-group/messages/ref02_test/sub/ref02.txt:2); both runs and matches its datasheet / name; keeper more complete (score 0.787 vs 0.776)",
    "score": {
-    "keep": 0.776,
+    "keep": 0.787,
     "this": 0.776
    }
   },
@@ -2305,6 +2305,11 @@
  ],
  "maker": [
   {
+   "id": "069b835d32921691",
+   "manufacturer": "Analog Devices",
+   "why": "taken from the dropped copies (they agree)"
+  },
+  {
    "id": "083cfbfe0a519767",
    "manufacturer": "Texas Instruments",
    "why": "the part family's maker (no copy names one)"
@@ -2501,14 +2506,14 @@
   },
   {
    "mpn": "REF02",
-   "keep": "04a804befe54272b",
+   "keep": "069b835d32921691",
    "datasheet": "https://www.ti.com/lit/ds/symlink/ref02.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "vref",
     "expected": 5.0,
-    "measured": 4.9998,
+    "measured": 5.006,
     "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)"
    }
   },
@@ -2569,7 +2574,7 @@
    "keep": "ccdcbac71928d682",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tl431.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "vref",
     "expected": 2.495,
@@ -2581,7 +2586,7 @@
    "keep": "60bc58e792d7eadf",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tl431.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "vref",
     "expected": 2.495,
@@ -2593,7 +2598,7 @@
    "keep": "505c487450b5957f",
    "datasheet": "https://www.ti.com/lit/ds/symlink/tlv431.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "vref",
     "expected": 1.24,
@@ -2601,22 +2606,7 @@
    }
   }
  ],
- "flags": [
-  {
-   "id": "594b1b64f205eef3",
-   "mpn": "tl431_sub",
-   "check": {
-    "ok": false,
-    "what": "vref",
-    "expected": 2.495,
-    "measured": 1.9192,
-    "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)",
-    "why": "off by -23.1 %"
-   },
-   "copies": 1,
-   "s": "works"
-  }
- ],
+ "flags": [],
  "counts": {
   "before": {
    "entries": 580,
@@ -2633,9 +2623,9 @@
   "rekinded_out": 1,
   "dropped_into_other_kind": 0,
   "rekinded_in": 1,
-  "maker": 23,
+  "maker": 24,
   "meta": 2,
   "checked": 16,
-  "flags": 1
+  "flags": 0
  }
 }
