@@ -209,6 +209,10 @@ def build_plan(idx, docs):
                 P.w("conflict", f"{fn}: {i} dropped for {k}, already dropped for {drops[i][0]} ({drops[i][3]}); first kept")
                 continue
             drops.setdefault(i, (k, x.get("why", ""), ag, fn, dk))
+        # `rekind {id, to, keep}`: the target kind already has the part, so the entry is a duplicate of `keep` there
+        for x in d.get("rekind") or []:
+            if x.get("id") and x.get("keep") and x["keep"] != x["id"]:
+                drops.setdefault(x["id"], (x["keep"], x.get("why", "") + f" (rekind to {x.get('to')}; that kind keeps {x['keep']})", ag, fn, dk))
         for x in d.get("retire") or []:
             i = x.get("id")
             if not i:
@@ -233,7 +237,10 @@ def build_plan(idx, docs):
             rel = f.split("library/raw-fix/", 1)[1] if "library/raw-fix/" in f else f
             cands = idx.by_file.get(("rawfix", rel), [])
             want = norm_mpn(x.get("mpn"))
-            hit = [c for c in cands if norm_mpn(rec[c]["mpn"]) == want] or cands[:1]
+            names = {want, norm_mpn(x.get("subckt"))} - {""}
+            hit = [c for c in cands if norm_mpn(rec[c]["mpn"]) in names] or cands[:1]
+            if not hit and x.get("new_id") in rec:
+                hit = [x["new_id"]]
             if not hit:
                 P.w("fix-not-indexed", f"{fn}: {f} ({x.get('mpn')}) is not in the catalog yet (index.py indexes library/raw-fix)")
                 continue
@@ -338,7 +345,12 @@ def build_plan(idx, docs):
                 P.agent.setdefault(i, ag)
         for x in d.get("maker") or []:
             i = target(x.get("id"), "maker")
-            if i and x.get("manufacturer"):
+            if i and x.get("manufacturer") == "" and i == x.get("id"):
+                # `manufacturer: ""`: the maker was wrong and nothing better is known (agent B): clear it
+                P.mods[i]["manufacturer"] = None
+                P.why[i].append(x.get("why", "maker cleared"))
+                P.agent.setdefault(i, ag)
+            elif i and x.get("manufacturer"):
                 if i != x.get("id") and rec[i]["manufacturer"]:
                     continue
                 P.mods[i]["manufacturer"] = x["manufacturer"]
