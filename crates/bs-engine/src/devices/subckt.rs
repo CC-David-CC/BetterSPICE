@@ -30,12 +30,113 @@ const GD_ALIASES: &[(&str, &[&str])] = &[
     ("LO", &["LO", "LG", "LDRV", "DL", "GL", "BG"]),
     ("VB", &["VB", "HB", "BST", "BOOT", "BOOST", "CB"]),
     ("OUT", &["OUT", "OUTA", "OUTPUT", "DRV", "GATE"]),
+    // thyristors, triacs, phototransistor optocouplers
+    ("ANODE", &["A", "ANODE", "AN", "LED+", "LEDA"]),
+    ("CATHODE", &["K", "CATHODE", "KATHODE", "LED-", "LEDK"]),
+    ("TGATE", &["G", "GATE", "GT"]),
+    ("MT1", &["MT1", "A1", "T1", "MT_1"]),
+    ("MT2", &["MT2", "A2", "T2", "MT_2"]),
+    ("COLL", &["C", "COL", "COLL", "COLLECTOR"]),
+    ("EMIT", &["E", "EMIT", "EMTR", "EMITTER"]),
+    ("BASE", &["B", "BASE"]),
+    // three-terminal fixed regulators
+    ("RIN", &["IN", "VIN", "VI", "INPUT", "VDD"]),
+    ("ROUT", &["OUT", "VOUT", "VO", "OUTPUT"]),
+    ("RGND", &["GND", "COM", "VSS", "0"]),
 ];
 
-/// A live-view equivalent for a vendor gate-driver subcircuit that has none, from its pin names: a half-bridge driver
-/// (HIN LIN VDD GND HO HS LO VB, the UCC27211 / IR2110 / LM5101 pin set) becomes `gatedrv` `half_bridge`, a
-/// bootstrapped high-side one `high_boot`, a single low-side one (IN VDD GND OUT) `low`. Generic timing and UVLO
-/// (gatedrv defaults); Simulate still runs the vendor model. None for anything else, or when a name is ambiguous.
+/// The families [`auto_equiv`] knows, tried in order: engine type, variant, the roles in the equivalent part's pin
+/// order, and what it says in the live-view note.
+const FAMILIES: &[(&str, &str, &[&str], &str)] = &[
+    ("gatedrv", "half_bridge", &["HIN", "LIN", "VDD", "GND", "HO", "HS", "LO", "VB"], "half-bridge gate driver"),
+    ("gatedrv", "high_boot", &["IN", "VDD", "GND", "HO", "HS", "VB"], "high-side gate driver"),
+    ("gatedrv", "low", &["IN", "VDD", "GND", "OUT"], "low-side gate driver"),
+    ("opto", "transistor_b", &["ANODE", "CATHODE", "COLL", "EMIT", "BASE"], "phototransistor optocoupler"),
+    ("opto", "transistor", &["ANODE", "CATHODE", "COLL", "EMIT"], "phototransistor optocoupler"),
+    ("triac", "", &["MT1", "MT2", "TGATE"], "triac"),
+    ("scr", "", &["ANODE", "CATHODE", "TGATE"], "thyristor (SCR)"),
+    ("reg", "", &["RIN", "ROUT", "RGND"], "fixed linear regulator"),
+];
+
+/// A vacuum-tube part name (`12AX7`, `6L6GC`, `ECC83`, `EL34`, `KT88`, `300B`): triodes share the SCR's pin names
+/// (A G K: anode, grid, cathode) and must not become thyristors.
+fn tube_like(mpn: &str) -> bool {
+    let u: String = mpn.trim().to_ascii_uppercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let b = u.as_bytes();
+    let run = |i: usize, digit: bool| b[i..].iter().take_while(|c| c.is_ascii_digit() == digit).count();
+    // 12AX7 / 6L6GC / 6SN7: 1-2 digits, 1-3 letters, 1-3 digits, up to 2 letters
+    let (d1, l1) = (run(0, true), if b.is_empty() { 0 } else { run(run(0, true), false) });
+    if (1..=2).contains(&d1) && (1..=3).contains(&l1) {
+        let d2 = run(d1 + l1, true);
+        let tail = b.len() - (d1 + l1 + d2);
+        if (1..=3).contains(&d2) && tail <= 2 && b[d1 + l1 + d2..].iter().all(|c| c.is_ascii_alphabetic()) {
+            return true;
+        }
+    }
+    // 300B / 2A3 style, European ECC83 / EL34 / PCL86, KT88
+    ["ECC", "ECL", "ECF", "EL", "EF", "EC", "EZ", "GZ", "PCL", "PCC", "PL", "KT"].iter().any(|p| u.strip_prefix(p).is_some_and(|r| !r.is_empty() && r.bytes().all(|c| c.is_ascii_digit())))
+        || (u.len() == 4 && b[..3].iter().all(|c| c.is_ascii_digit()) && b[3].is_ascii_alphabetic())
+}
+
+/// Pins a vendor part may have beside the ones a family maps (not connected inside).
+fn is_nc(n: &str) -> bool {
+    n == "NC" || n == "N.C." || n == "N/C" || n.starts_with("NC") && n[2..].chars().all(|c| c.is_ascii_digit() || c == '_')
+}
+
+/// Nominal output voltage from a fixed regulator's part name: `78L05` / `LM7812` (78xx), `LM1117-3.3`, `LP5907_3P8`,
+/// `xxx3V3`, `LT1963-1.5`, `LP2985-33` (3.3 V). None for an adjustable or unparsed name, so no output voltage is made up.
+pub fn nominal_vout(mpn: &str) -> Option<f64> {
+    let u = mpn.to_ascii_uppercase();
+    if u.contains("ADJ") {
+        return None;
+    }
+    let b = u.as_bytes();
+    // 78xx / 78Lxx / 78Mxx (positive; 79xx is negative and has no live-view equivalent here)
+    if let Some(i) = u.find("78") {
+        let rest = &u[i + 2..];
+        let rest = rest.strip_prefix('L').or_else(|| rest.strip_prefix('M')).unwrap_or(rest);
+        let d: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if d.len() == 2 && (i == 0 || !b[i - 1].is_ascii_digit()) {
+            let v: f64 = d.parse().ok()?;
+            if (2.0..=40.0).contains(&v) {
+                return Some(v);
+            }
+        }
+    }
+    for i in 1..b.len() {
+        if !b[i].is_ascii_digit() || !matches!(b[i - 1], b'_' | b'-') {
+            continue;
+        }
+        let mut j = i;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j + 1 < b.len() && matches!(b[j], b'P' | b'.' | b'V') && b[j + 1].is_ascii_digit() {
+            let mut k = j + 1;
+            while k < b.len() && b[k].is_ascii_digit() {
+                k += 1;
+            }
+            let v: f64 = format!("{}.{}", &u[i..j], &u[j + 1..k]).parse().ok()?;
+            if (0.5..=60.0).contains(&v) {
+                return Some(v);
+            }
+        } else if b[i - 1] == b'-' && (j == b.len() || !b[j].is_ascii_alphanumeric()) && j - i <= 2 {
+            let x: f64 = u[i..j].parse().ok()?;
+            // two digits: -33 / -50 are 3.3 / 5.0 V; -12 / -15 / -18 are ambiguous (12 V or 1.2 V)
+            let v = if j - i == 2 { if x >= 25.0 { x / 10.0 } else { continue } } else { x };
+            if (0.5..=60.0).contains(&v) {
+                return Some(v);
+            }
+        }
+    }
+    None
+}
+
+/// A live-view equivalent for a vendor subcircuit that has none, from its pin names (and, for a regulator, the output
+/// voltage in its part name): gate drivers (half-bridge, high-side, low-side: UCC27211, IR2110, LM5101 ...),
+/// phototransistor optocouplers, triacs, SCRs and fixed three-terminal regulators map onto the live engine's `gatedrv`,
+/// `opto`, `triac`, `scr` and `reg` with their default parameters. Every pin must be a mapped role or NC, each role on
+/// one pin. Simulate still runs the vendor model. None for anything else, or when a name is ambiguous.
 pub fn auto_equiv(p: &Part) -> Option<Value> {
     if p.has("equiv") || !(p.str("model").is_some_and(|s| !s.trim().is_empty()) || p.str("modelId").is_some_and(|s| !s.trim().is_empty())) {
         return None;
@@ -48,22 +149,31 @@ pub fn auto_equiv(p: &Part) -> Option<Value> {
     };
     let pick = |roles: &[&str]| -> Option<Vec<usize>> {
         let m: Vec<usize> = roles.iter().map(|r| find(r)).collect::<Option<_>>()?;
-        // every gatedrv pin on a distinct subckt pin
+        // each role on its own subckt pin, and no subckt pin left over except NC
         let mut s = m.clone();
         s.sort_unstable();
         s.dedup();
-        (s.len() == m.len()).then_some(m)
+        let rest_nc = names.iter().enumerate().all(|(i, n)| m.contains(&i) || is_nc(n));
+        (s.len() == m.len() && rest_nc).then_some(m)
     };
-    let (variant, pins) = if let Some(m) = pick(&["HIN", "LIN", "VDD", "GND", "HO", "HS", "LO", "VB"]) {
-        ("half_bridge", m)
-    } else if let Some(m) = pick(&["IN", "VDD", "GND", "HO", "HS", "VB"]) {
-        ("high_boot", m)
-    } else if let Some(m) = pick(&["IN", "VDD", "GND", "OUT"]).filter(|_| find("HO").is_none() && find("LO").is_none()) {
-        ("low", m)
-    } else {
-        return None;
-    };
-    Some(serde_json::json!({ "type": "gatedrv", "variant": variant, "p": {}, "pins": pins, "auto": true }))
+    for &(kind, variant, roles, desc) in FAMILIES {
+        let Some(pins) = pick(roles) else { continue };
+        let mut prm = serde_json::Map::new();
+        if kind == "scr" && p.str("model").or(p.str("value")).is_some_and(tube_like) {
+            continue;
+        }
+        if kind == "reg" {
+            let mpn = p.str("model").filter(|s| !s.trim().is_empty()).or(p.str("value"))?;
+            let Some(v) = nominal_vout(mpn) else { continue };
+            prm.insert("vset".into(), Value::from(v));
+        }
+        let mut e = serde_json::json!({ "type": kind, "p": prm, "pins": pins, "auto": true, "desc": desc });
+        if !variant.is_empty() {
+            e["variant"] = Value::from(variant);
+        }
+        return Some(e);
+    }
+    None
 }
 
 /// The behavioural equivalent part of a subckt: the one it declares, else one built from its pin names
@@ -128,10 +238,10 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
     }
     if let Some(e) = auto_equiv(p) {
         let m = p.str("model").or(p.str("modelId")).unwrap_or_default();
-        let v = e["variant"].as_str().unwrap_or("");
+        let desc = e["desc"].as_str().unwrap_or("equivalent");
         let d = Diag::warning(
             "W_LIVE_GENERIC",
-            format!("{} (vendor model {m}) runs in the live view as a generic {} gate driver (default thresholds, UVLO and delays); Simulate runs the vendor model.", p.id, v.replace('_', "-")),
+            format!("{} (vendor model {m}) runs in the live view as a generic {desc} (default thresholds and timing); Simulate runs the vendor model.", p.id),
             format!("Press Simulate for the vendor model's own timing, or set {}'s equiv parameters to match its datasheet.", p.id),
         );
         out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
@@ -322,6 +432,22 @@ mod tests {
         let mut x = ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211");
         x.p.insert("equiv".into(), serde_json::json!({"type": "gatedrv", "variant": "low", "pins": [1, 6, 7, 2]}));
         assert!(auto_equiv(&x).is_none());
+        // thyristors, triacs, optocouplers, fixed regulators; a triode with the same pin names is not a thyristor
+        assert_eq!(auto_equiv(&ic("A:t K:b G:l", "2N5060")).unwrap()["type"], "scr");
+        assert!(auto_equiv(&ic("A:t G:l K:b", "12AX7")).is_none());
+        assert!(auto_equiv(&ic("A:t G:l K:b", "ECC83")).is_none());
+        assert_eq!(auto_equiv(&ic("MT1:b MT2:t G:l", "BT136")).unwrap()["type"], "triac");
+        let o = auto_equiv(&ic("A:l K:l C:r E:r", "PC817")).unwrap();
+        assert_eq!((o["type"].as_str(), o["variant"].as_str()), (Some("opto"), Some("transistor")));
+        assert_eq!(auto_equiv(&ic("A:l K:l NC:l C:r E:r B:r", "4N25")).unwrap()["variant"], "transistor_b");
+        let r = auto_equiv(&ic("IN:l OUT:r GND:b", "LM7805")).unwrap();
+        assert_eq!((r["type"].as_str(), r["p"]["vset"].as_f64()), (Some("reg"), Some(5.0)));
+        assert_eq!(auto_equiv(&ic("VIN:l VOUT:r GND:b", "LM1117-3.3")).unwrap()["p"]["vset"], 3.3);
+        assert!(auto_equiv(&ic("IN:l OUT:r ADJ:b", "LM317")).is_none(), "adjustable: no output voltage to assume");
+        assert!(auto_equiv(&ic("IN:l OUT:r GND:b", "LM1117ADJ")).is_none());
+        // a pin the family does not know (EN) keeps the part out
+        assert!(auto_equiv(&ic("IN:l OUT:r GND:b EN:l", "TLV70033-3.3")).is_none());
+        assert_eq!((nominal_vout("UA78M12"), nominal_vout("LP5907_3P8"), nominal_vout("LP2985-33")), (Some(12.0), Some(3.8), Some(3.3)));
         // the live view reports the generic stand-in instead of "accurate-only"
         let mut d = vec![];
         diags(&ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211"), &mut d);
