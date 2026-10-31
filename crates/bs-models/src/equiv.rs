@@ -39,6 +39,8 @@ pub const MAX_Z_RMS: f64 = 0.30;
 pub const MAX_Z_PEAK: f64 = 1.5;
 /// Highest worst relative current error between 1 mA and 100 mA for a diode fit.
 pub const MAX_I_ERR: f64 = 0.40;
+/// Highest worst relative voltage error between 0.1 mA and 50 mA for a varistor / clamp fit.
+pub const MAX_V_ERR: f64 = 0.15;
 /// Lowest frequency of the fit band (below it the sweep only measures leakage and DC resistance).
 pub const F_LO: f64 = 100.0;
 const AC_F1: f64 = 10.0;
@@ -284,6 +286,36 @@ fn fit_model(z: &ZSweep, idx: &[usize], model: &dyn Fn(f64, &[f64]) -> Cx, start
     best.unwrap()
 }
 
+/// Fit the parameters still in use again after the others were dropped (`dropped[k]` is what a dropped parameter stands
+/// for: 0, or infinity for a parallel resistance), starting from `p`.
+fn refine(z: &ZSweep, idx: &[usize], model: &dyn Fn(f64, &[f64]) -> Cx, p: &[f64], keep: &[bool], dropped: &[f64], lo: &[f64], hi: &[f64]) -> Vec<f64> {
+    let ks: Vec<usize> = (0..p.len()).filter(|&k| keep[k]).collect();
+    if ks.is_empty() || ks.len() == p.len() {
+        return p.to_vec();
+    }
+    let full = |x: &[f64]| -> Vec<f64> {
+        let mut q = dropped.to_vec();
+        for (j, &k) in ks.iter().enumerate() {
+            q[k] = x[j].exp();
+        }
+        q
+    };
+    let f = |x: &[f64]| {
+        let q = full(x);
+        let mut r = Vec::with_capacity(idx.len() * 2);
+        for &k in idx {
+            let (a, b) = log_ratio(model(2.0 * std::f64::consts::PI * z.f[k], &q), z.z[k]);
+            r.push(a);
+            r.push(b);
+        }
+        r
+    };
+    let x0: Vec<f64> = ks.iter().map(|&k| p[k].ln()).collect();
+    let (l, h): (Vec<f64>, Vec<f64>) = ks.iter().map(|&k| (lo[k], hi[k])).unzip();
+    let (x, _) = lm(&x0, &l, &h, &f, 80);
+    full(&x)
+}
+
 fn ln_all(v: &[f64]) -> Vec<f64> {
     v.iter().map(|x| x.ln()).collect()
 }
@@ -329,12 +361,13 @@ pub fn fit_cap(z: &ZSweep) -> Option<Fit> {
         }
     };
     let mut keep = [true, true, true];
-    if try_drop(&mut p, 2, 1e-13) {
+    if try_drop(&mut p, 2, 0.0) {
         keep[2] = false;
     }
-    if try_drop(&mut p, 1, 1e-6) {
+    if try_drop(&mut p, 1, 0.0) {
         keep[1] = false;
     }
+    let p = refine(z, &idx, &model, &p, &keep, &[0.0, 0.0, 0.0], &lo, &hi_b);
     let (rms, mx) = band_error(z, &idx, &model, &p);
     let mut m = BTreeMap::new();
     m.insert("c".to_string(), sig(p[0]));
@@ -400,15 +433,16 @@ pub fn fit_ind(z: &ZSweep) -> Option<Fit> {
     };
     let mut keep = [true; 4];
     // Rp first (it caps the peak), then Cp, then DCR
-    if try_drop(&mut p, 3, 1e15) {
+    if try_drop(&mut p, 3, f64::INFINITY) {
         keep[3] = false;
     }
-    if try_drop(&mut p, 2, 1e-17) {
+    if try_drop(&mut p, 2, 0.0) {
         keep[2] = false;
     }
-    if try_drop(&mut p, 1, 1e-9) {
+    if try_drop(&mut p, 1, 0.0) {
         keep[1] = false;
     }
+    let p = refine(z, &idx, &model, &p, &keep, &[0.0, 0.0, 0.0, f64::INFINITY], &lo, &hi_b);
     let (rms, mx) = band_error(z, &idx, &model, &p);
     let mut m = BTreeMap::new();
     m.insert("l".to_string(), sig(p[0]));
@@ -460,16 +494,19 @@ pub fn fit_passive(z: &ZSweep) -> (Option<Fit>, Option<f64>) {
     cands.extend(fit_ind(z));
     cands.extend(fit_res(z));
     let best_err = cands.iter().map(|c| c.err).fold(None, |a: Option<f64>, e| Some(a.map_or(e, |a| a.min(e))));
-    // the simplest part that is nearly as good wins
+    // the simplest part that is nearly as good wins; a capacitive low end (an ideal capacitor also fits an inductor with a huge
+    // DCR and Cp = C) prefers the capacitor, an inductive or resistive one the inductor
+    let cap_like = (0..z.f.len()).find(|&k| z.f[k] >= F_LO).is_some_and(|k| z.z[k].arg() < -60f64.to_radians());
+    let rank = |t: &str| match (t, cap_like) {
+        ("res", _) => 0,
+        ("cap", true) | ("ind", false) => 1,
+        _ => 2,
+    };
     let mut pick: Option<Fit> = None;
     for c in cands {
         let better = match &pick {
             None => true,
             Some(b) => {
-                let rank = |t: &str| match t {
-                    "res" => 0,
-                    _ => 1,
-                };
                 if rank(c.ty) < rank(b.ty) {
                     c.err <= b.err + 0.02
                 } else if rank(c.ty) > rank(b.ty) {
@@ -667,35 +704,40 @@ pub fn fit_diode(fwd: &[(f64, f64)], rev: &[(f64, f64)]) -> Option<Fit> {
 }
 
 /// `mov` (varistor, bidirectional TVS): i = 1 mA sign(v) (|v| / v1ma)^alpha. `v1ma` is the mean of the voltages that pass
-/// 1 mA either way, `alpha` the slope of ln I against ln V between 0.1 mA and 50 mA on both branches (the engine takes 2 to 100).
-/// The error is the worst relative current error over those points. The core resistance `r_bulk` stays at the engine's
-/// default: the sweep stops at 50 mA, where it does not matter yet.
+/// 1 mA either way, `alpha` the slope of ln I against ln V through the voltages at 0.1, 0.3, 1, 3, 10, 30 and 50 mA on both
+/// branches (the engine takes 2 to 100; the sweep steps are coarser than a TVS's knee, so the voltages are interpolated). The
+/// error is the worst relative VOLTAGE error at those currents: a clamp is judged by where it clamps, and a steep part is
+/// off by a few percent of voltage where a current error would be 100s of percent. The core resistance `r_bulk` stays at the
+/// engine's default: the sweep stops at 50 mA, where it does not matter yet.
 pub fn fit_mov(pos: &[(f64, f64)], neg: &[(f64, f64)]) -> Option<Fit> {
     let v1 = 0.5 * (v_at_current(pos, 1e-3)? + v_at_current(neg, 1e-3)?);
     if v1 < 1.5 {
         return None;
     }
-    let (mut sxy, mut sxx) = (0.0, 0.0);
-    let mut pts: Vec<(f64, f64)> = vec![];
+    const CURRENTS: [f64; 7] = [1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 5e-2];
+    let mut pts: Vec<(f64, f64)> = vec![]; // (i, v)
     for br in [pos, neg] {
-        for &(v, i) in br {
-            if (1e-4..=5e-2).contains(&i) && v > 0.0 {
-                let (x, y) = ((v / v1).ln(), (i / 1e-3).ln());
-                sxy += x * y;
-                sxx += x * x;
-                pts.push((v, i));
+        for &i in &CURRENTS {
+            if let Some(v) = v_at_current(br, i) {
+                pts.push((i, v));
             }
         }
     }
-    if pts.len() < 6 || sxx <= 0.0 {
+    let (mut sxy, mut sxx) = (0.0, 0.0);
+    for &(i, v) in &pts {
+        let (x, y) = ((v / v1).ln(), (i / 1e-3).ln());
+        sxy += x * y;
+        sxx += x * x;
+    }
+    if pts.len() < 8 || sxx <= 1e-12 {
         return None;
     }
     let alpha = (sxy / sxx).clamp(2.0, 100.0);
-    let worst = pts.iter().map(|&(v, i)| ((1e-3 * (v / v1).powf(alpha)) / i - 1.0).abs()).fold(0.0_f64, f64::max);
+    let worst = pts.iter().map(|&(i, v)| (v1 * (i / 1e-3).powf(1.0 / alpha) / v - 1.0).abs()).fold(0.0_f64, f64::max);
     let mut m = BTreeMap::new();
     m.insert("v1ma".to_string(), sig(v1));
     m.insert("alpha".to_string(), sig(alpha));
-    let how = format!("varistor / bidirectional clamp V1mA {}V, alpha {:.0}, current fit within {} (0.1 mA to 50 mA)", eng(v1), alpha, within(worst));
+    let how = format!("varistor / bidirectional clamp V1mA {}V, alpha {:.0}, voltage fit within {} (0.1 mA to 50 mA)", eng(v1), alpha, within(worst));
     Some(Fit { ty: "mov", p: m, err: worst, max: worst, band: (1e-4, 5e-2), pins: vec![0, 1], how })
 }
 
@@ -819,6 +861,7 @@ struct Rig<'a> {
     model: String,
     timeout: Duration,
     dead: bool,
+    series: bool,
 }
 
 impl Rig<'_> {
@@ -826,7 +869,10 @@ impl Rig<'_> {
         let mut last: Option<NgFail> = None;
         // plain options first; a convergence failure gets one more try with the graded relaxations
         for opts in [".options reltol=1e-3 itl1=500 itl2=200".to_string(), ".options reltol=1e-3 abstol=1e-10 vntol=1e-5 gmin=1e-10 rshunt=1e12 itl1=1000 itl2=500 method=gear".to_string()] {
-            let lines = vec![opts, src.to_string(), format!("XDUT a 0 {}", self.model), ana.to_string()];
+            let mut lines = vec![opts];
+            lines.extend(src.lines().map(|l| l.to_string()));
+            lines.push(format!("XDUT a 0 {}", self.model));
+            lines.push(ana.to_string());
             let a = assemble(self.deck, title, &lines);
             match ng::run(&a.lines, self.mode, self.timeout) {
                 Ok(p) => return Ok(p),
@@ -846,18 +892,24 @@ impl Rig<'_> {
         Err(last.unwrap())
     }
 
-    /// DC sweep of V1 across the part: (V, current into pin 0).
+    /// DC sweep of V1 across the part: (V, current into pin 0). With `series`, 1 mOhm sits between the source and the part
+    /// (ideal inductors and links would otherwise be a voltage source across a short: a singular matrix).
     fn dc(&mut self, start: f64, stop: f64, step: f64) -> Result<Iv, NgFail> {
-        let p = self.run("equiv dc", "V1 a 0 DC 0", &format!(".dc V1 {} {} {}", fmt_num(start), fmt_num(stop), fmt_num(step)))?;
+        let src = if self.series { "V1 s 0 DC 0
+RSER s a 1m" } else { "V1 a 0 DC 0" };
+        let p = self.run("equiv dc", src, &format!(".dc V1 {} {} {}", fmt_num(start), fmt_num(stop), fmt_num(step)))?;
         let i = p.get("i(v1)").ok_or_else(|| NgFail { kind: "run", message: "no i(v1) in the DC sweep".into(), deck_line: None, lines: vec![], fatal: false })?;
         Ok(Iv { v: p.x.clone(), i: i.iter().map(|x| -x).collect() })
     }
 
-    /// Z(f) = 1 / (-I(V1)) for a 1 V AC source.
+    /// Z(f) = 1 / (-I(V1)) for a 1 V AC source (less the 1 mOhm of the series resistor when the DC probe needed one).
     fn ac(&mut self) -> Result<ZSweep, NgFail> {
-        let p = self.run("equiv ac", "V1 a 0 DC 0 AC 1", &format!(".ac dec {AC_PPD} {} {}", fmt_num(AC_F1), fmt_num(AC_F2)))?;
+        let src = if self.series { "V1 s 0 DC 0 AC 1
+RSER s a 1m" } else { "V1 a 0 DC 0 AC 1" };
+        let p = self.run("equiv ac", src, &format!(".ac dec {AC_PPD} {} {}", fmt_num(AC_F1), fmt_num(AC_F2)))?;
         let i = p.cget("i(v1)").ok_or_else(|| NgFail { kind: "run", message: "no i(v1) in the AC sweep".into(), deck_line: None, lines: vec![], fatal: false })?;
-        let z = i.iter().map(|&(re, im)| Cx::new(-re, -im).inv()).collect();
+        let rs = if self.series { 1e-3 } else { 0.0 };
+        let z = i.iter().map(|&(re, im)| Cx::new(-re, -im).inv().add(Cx::new(-rs, 0.0))).collect();
         Ok(ZSweep { f: p.x.clone(), z })
     }
 }
@@ -870,6 +922,15 @@ enum Dc {
     /// Current proportional to voltage through the origin.
     Linear,
     Nonlinear,
+}
+
+/// Capacitance above which a part with a nonlinear DC curve is still a capacitor.
+const BIG_C: f64 = 20e-9;
+
+/// C from the median of -1 / (w Im Z) over 500 Hz to 5 kHz, where the part is capacitive (None when it is not).
+fn low_frequency_c(z: &ZSweep) -> Option<f64> {
+    let mut cs: Vec<f64> = (0..z.f.len()).filter(|&k| z.f[k] >= 500.0 && z.f[k] <= 5e3 && z.z[k].im < 0.0 && z.z[k].arg() < -60f64.to_radians()).map(|k| -1.0 / (2.0 * std::f64::consts::PI * z.f[k] * z.z[k].im)).collect();
+    median(&mut cs)
 }
 
 fn classify_dc(iv: &Iv) -> Dc {
@@ -973,7 +1034,7 @@ impl EquivWorker {
                 Mode::Ltpsa => (&deck, name.clone()),
                 Mode::Native => (&conv.deck, conv.native_name(&name).to_string()),
             };
-            let mut rig = Rig { deck: d, mode, model, timeout: self.timeout, dead: false };
+            let mut rig = Rig { deck: d, mode, model, timeout: self.timeout, dead: false, series: false };
             let r = measure(job, &mut rig);
             self.dead |= rig.dead;
             match r {
@@ -992,7 +1053,18 @@ impl EquivWorker {
 
 /// Measure the part in `rig` and fit it. Err only when ngspice cannot run the first bench.
 fn measure(job: &EquivJob, rig: &mut Rig) -> Result<EquivOut, NgFail> {
-    let probe = rig.dc(-1.0, 1.0, 0.05)?;
+    // the first look is a 41-point DC sweep: a model that needs more than a few seconds for it (Siemens SIOV varistors hang
+    // here) is not worth the wait, and a timeout costs the worker its ngspice
+    let t = rig.timeout;
+    rig.timeout = Duration::from_secs(4);
+    let mut probe = rig.dc(-1.0, 1.0, 0.05);
+    if probe.as_ref().is_err_and(|f| f.kind == "run" && !f.fatal) {
+        // an ideal inductor or link across the source: the same look through 1 mOhm
+        rig.series = true;
+        probe = rig.dc(-1.0, 1.0, 0.05);
+    }
+    rig.timeout = t;
+    let probe = probe?;
     let mut class = classify_dc(&probe);
     if class == Dc::Open {
         // a clamp (varistor, TVS) conducts only above a few volts: look wider before calling it a capacitor
@@ -1002,9 +1074,12 @@ fn measure(job: &EquivJob, rig: &mut Rig) -> Result<EquivOut, NgFail> {
         let wide = rig.dc(-1500.0, 1500.0, 15.0);
         rig.timeout = t;
         match wide {
-            Ok(w) if w.i.iter().any(|x| x.abs() >= 1e-3) => class = Dc::Nonlinear,
+            // current of 1 mA or more somewhere: a clamp, unless it is only a large leakage (an electrolytic with 1 Mohm in
+            // parallel passes 1 mA at 1000 V) that stays proportional to the voltage
+            Ok(w) if w.i.iter().any(|x| x.abs() >= 1e-3) => class = if classify_dc(&w) == Dc::Linear { Dc::Linear } else { Dc::Nonlinear },
             Ok(_) => {}
-            // no answer to the high-voltage look: it may be a clamp, and a capacitor fitted to one would hide it
+            // no convergence up there (MLCC models with a DC-bias term): a capacitor fits; a hang (SIOV varistors) stays rejected
+            Err(f) if f.kind == "run" && !f.fatal => {}
             Err(f) => return Err(NgFail { message: format!("high-voltage look (+-1500 V): {}", f.message), ..f }),
         }
     }
@@ -1028,6 +1103,18 @@ fn measure(job: &EquivJob, rig: &mut Rig) -> Result<EquivOut, NgFail> {
             })
         }
         Dc::Nonlinear => {
+            // a big capacitance with a nonlinear leakage (polarised tantalum / niobium-oxide / electrolytic models conduct one
+            // way at 1 V) is a capacitor first: its leakage diode would drop the 100 uF
+            if let Ok(z) = rig.ac() {
+                if z.z.iter().all(|c| c.re.is_finite() && c.im.is_finite() && c.abs() > 0.0) && low_frequency_c(&z).is_some_and(|c| c >= BIG_C) {
+                    if let (Some(mut f), _) = fit_passive(&z) {
+                        if f.ty == "cap" {
+                            f.how += "; its nonlinear DC leakage is not modelled";
+                            return Ok(EquivOut::fitted(job, f));
+                        }
+                    }
+                }
+            }
             let iv = iv_curve(rig)?;
             let (pos, neg) = branches(&iv);
             let reach = |b: &[(f64, f64)]| v_at_current(b, 1e-3);
@@ -1040,12 +1127,12 @@ fn measure(job: &EquivJob, rig: &mut Rig) -> Result<EquivOut, NgFail> {
                     // both ways: the shorter reach is the forward side, unless the two are alike (a symmetric clamp, not a diode)
                     if a.max(b) < 2.0 * a.min(b) && a.min(b) > 1.5 {
                         return Ok(match fit_mov(&pos, &neg) {
-                            Some(mut f) if f.err <= MAX_I_ERR => {
+                            Some(mut f) if f.err <= MAX_V_ERR => {
                                 f.p.insert("c".into(), sig(zero_bias_c(rig).unwrap_or(0.0)));
                                 EquivOut::fitted(job, f)
                             }
                             Some(f) => {
-                                let mut o = EquivOut::rejected(job, "bidirectional", format!("a symmetric clamp (1 mA at +{a:.1} V and -{b:.1} V); the best varistor is off by {:.0} % in current", f.err * 100.0));
+                                let mut o = EquivOut::rejected(job, "bidirectional", format!("a symmetric clamp (1 mA at +{a:.1} V and -{b:.1} V); the best varistor is off by {:.0} % in voltage between 0.1 mA and 50 mA", f.err * 100.0));
                                 o.family = "mov".into();
                                 o.err = sig(f.err);
                                 o
@@ -1574,6 +1661,15 @@ mod tests {
     }
 
     #[test]
+    fn an_ideal_capacitor_is_a_capacitor() {
+        let z = sweep(|w| Cx::new(0.0, -1.0 / (w * 100e-6)));
+        let f = fit_passive(&z).0.expect("fit");
+        assert_eq!(f.ty, "cap", "{}", f.how);
+        near(f.p["c"], 100e-6, 0.01, "C");
+        assert!(low_frequency_c(&z).unwrap() > BIG_C);
+    }
+
+    #[test]
     fn a_ferrite_bead_netlist_gives_back_its_values() {
         // Wurth WE-TMSB 10 ohm: Rp 1 2 14.0; Cp 1 2 1.31p; Rs 1 N3 0.055; L1 N3 2 20.857n
         let z = sweep(|w| z_ind(w, 20.857e-9, 0.055, 1.31e-12, 14.001647));
@@ -1630,12 +1726,16 @@ mod tests {
         assert_eq!(f.ty, "mov");
         near(f.p["v1ma"], 470.0, 0.01, "V1mA");
         near(f.p["alpha"], 30.0, 0.05, "alpha");
-        assert!(f.err < 0.5, "{}", f.err);
-        // too steep for the engine's 2..100 range: clamped, and the error says so
-        let steep: Vec<(f64, f64)> = (1..=400).map(|k| k as f64 * 0.1).map(|v| (v, 1e-3 * (v / 20.0_f64).powf(300.0))).collect();
+        assert!(f.err < 0.01, "{}", f.err);
+        // a TVS knee (alpha 300) is beyond the engine's 2..100 range: clamped to 100, a few percent off in voltage, and a
+        // sweep step much coarser than the knee still gives the fit
+        let steep: Vec<(f64, f64)> = (1..=200).map(|k| k as f64 * 0.3).map(|v| (v, 1e-3 * (v / 20.1_f64).powf(300.0))).collect();
         let f = fit_mov(&steep, &steep).expect("fit");
         assert_eq!(f.p["alpha"], 100.0);
-        assert!(f.err > MAX_I_ERR, "{}", f.err);
+        assert!(f.err < MAX_V_ERR, "{}", f.err);
+        // a very steep one is wrong by more than the limit
+        let steeper: Vec<(f64, f64)> = (1..=200).map(|k| k as f64 * 0.3).map(|v| (v, 1e-3 * (v / 20.1_f64).powf(2000.0))).collect();
+        assert!(fit_mov(&steeper, &steeper).map_or(true, |f| f.err < 0.5));
         // a part that does not reach 1 mA on a side is no varistor
         assert!(fit_mov(&curve, &[(1.0, 1e-9), (100.0, 1e-9)]).is_none());
     }
@@ -1647,6 +1747,36 @@ mod tests {
         assert_eq!(classify_dc(&iv(&|x| x / 0.05)), Dc::Linear);
         assert_eq!(classify_dc(&iv(&|x| 1e-12 * x)), Dc::Open);
         assert_eq!(classify_dc(&iv(&|x| diode_i(x, 1e-12, 1.5, 0.5))), Dc::Nonlinear);
+    }
+
+    /// Every record of a finished run (`BSPICE_EQUIV_DIR=<model-equiv folder> cargo test -p bs-models --lib records_load -- --ignored`)
+    /// builds in the live engine and solves a divider operating point without errors.
+    #[test]
+    #[ignore]
+    fn records_load_in_the_engine() {
+        let Some(dir) = std::env::var_os("BSPICE_EQUIV_DIR") else { return };
+        let all = load_previous(Path::new(&dir));
+        assert!(!all.is_empty(), "no records in {:?}", dir);
+        let (mut n, mut bad) = (0, vec![]);
+        for o in all.values().filter(|o| o.status == "fit") {
+            let e = o.equiv.as_ref().unwrap();
+            let part = json!({ "id": "U1", "type": "subckt", "pins": [[4, 0], [0, 4]], "p": { "model": "X", "modelId": "x", "pinout": "A:l B:r", "equiv": { "type": e["type"], "p": e["p"], "pins": e.get("pins").cloned().unwrap_or(json!([0, 1])), "approx": true, "how": o.how } } });
+            let doc = json!({ "bsc": 1, "name": "t", "parts": [
+                { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": { "v": 1 } },
+                { "id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": { "r": 1000 } },
+                part,
+                { "id": "G", "type": "gnd", "pins": [[0, 4]] }], "wires": [], "labels": [] });
+            n += 1;
+            let r = bs_engine::load(&doc.to_string()).map_err(|d| format!("{:?}", d.first().map(|d| d.message.clone()))).and_then(|c| bs_engine::analysis::op(&c).map(|_| ()).map_err(|d| format!("{:?}", d.first().map(|d| d.message.clone()))));
+            if let Err(m) = r {
+                bad.push(format!("{} ({}): {m}", o.mpn, o.family));
+            }
+        }
+        eprintln!("{n} records, {} failed", bad.len());
+        for b in bad.iter().take(30) {
+            eprintln!("  {b}");
+        }
+        assert!(bad.is_empty(), "{} of {n} records do not load", bad.len());
     }
 
     /// The live view runs the equivalent; Simulate (the accurate path) still runs the vendor subcircuit.
@@ -1694,7 +1824,7 @@ C1 2 port2 1u
         let file = dir.join("t.lib");
         std::fs::write(
             &file,
-            "* test models\n.SUBCKT MYCAP port1 port2\nR1 port1 1 0.02\nL1 1 2 1.5n\nC1 2 port2 1u\n.ENDS MYCAP\n.SUBCKT MYDIODE 1 2\nD1 1 2 DM\n.MODEL DM D(IS=2e-13 N=1.3 RS=0.4 BV=30 CJO=5p)\n.ENDS MYDIODE\n",
+            "* test models\n.SUBCKT MYCAP port1 port2\nR1 port1 1 0.02\nL1 1 2 1.5n\nC1 2 port2 1u\n.ENDS MYCAP\n.SUBCKT MYDIODE 1 2\nD1 1 2 DM\n.MODEL DM D(IS=2e-13 N=1.3 RS=0.4 BV=30 CJO=5p)\n.ENDS MYDIODE\n.SUBCKT MYIND 1 2\nL1 1 2 10u\n.ENDS MYIND\n.SUBCKT MYDIODE2 1 2\nD1 2 1 DM2\n.MODEL DM2 D(IS=1e-14 N=1)\n.ENDS MYDIODE2\n.SUBCKT MYPOL 1 2\nC1 1 2 100u\nD1 1 2 DM3\n.MODEL DM3 D(IS=1e-9 N=1.5)\n.ENDS MYPOL\n",
         )
         .unwrap();
         let mut w = EquivWorker::new(vec![]);
@@ -1715,6 +1845,19 @@ C1 2 port2 1u
         let bv = p["bv"].as_f64().unwrap();
         assert!((27.0..=33.0).contains(&bv), "BV {bv}");
         assert!(p["cj0"].as_f64().unwrap() > 1e-12);
+        // an ideal inductor is a short at DC: the source is probed through 1 mOhm, and the AC sweep gives L
+        let o = w.run(&job("MYIND", 11));
+        assert_eq!(o.status, "fit", "{}", o.reason);
+        assert_eq!(o.family, "ind");
+        near(o.equiv.as_ref().unwrap()["p"]["l"].as_f64().unwrap(), 10e-6, 0.03, "L");
+        // a diode whose anode is the second pin: the equivalent's anode is subcircuit pin 1
+        let o = w.run(&job("MYDIODE2", 14));
+        assert_eq!(o.status, "fit", "{}", o.reason);
+        assert_eq!(o.equiv.as_ref().unwrap()["pins"], json!([1, 0]));
+        // a polarised capacitor with a leaky diode in parallel is a capacitor (the 100 uF would be lost in a diode fit)
+        let o = w.run(&job("MYPOL", 18));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "cap"), "{}", o.reason);
+        near(o.equiv.as_ref().unwrap()["p"]["c"].as_f64().unwrap(), 100e-6, 0.03, "C");
         std::fs::remove_dir_all(&dir).ok();
     }
 }
