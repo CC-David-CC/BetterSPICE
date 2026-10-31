@@ -399,6 +399,13 @@ impl Worker {
             o.construct = crate::parse::shorten(&card, 160);
             return o;
         }
+        // the catalog entry's pins as role letters (`B E C`: the model audit settled the node order from a header pin
+        // list or a bench, agent B) name the subcircuit nodes the header calls `1 2 3`; the library places it that way
+        let role_pins = !job.pins.is_empty()
+            && job.pins.len() == pins.len()
+            && job.pins != pins
+            && job.pins.iter().all(|p| matches!(p.to_ascii_uppercase().as_str(), "C" | "B" | "E" | "D" | "G" | "S" | "A" | "K"));
+        let pins = if role_pins { job.pins.clone() } else { pins };
         if let (DefRef::Subckt(_), Some(xc)) = (def, discrete_subckt_class(&job.kind, &pins)) {
             return self.validate_discrete_subckt(job, lib, &deck, &conv, xc, &name, &pins);
         }
@@ -807,7 +814,7 @@ pub fn discrete_subckt_class(kind: &str, pins: &[String]) -> Option<(Class, Vec<
         "npn" | "pnp" if pins.len() >= 3 => {
             let mut c = find(&["c", "collector", "col"]);
             let mut b = find(&["b", "base"]);
-            let mut e = find(&["e", "emitter", "emi"]);
+            let mut e = find(&["e", "emitter", "emi", "emtr"]);
             // digital (bias-resistor) transistors: In = base, Out = collector, Gnd = emitter
             if (c, b, e) == (None, None, None) {
                 c = find(&["out", "output"]);
