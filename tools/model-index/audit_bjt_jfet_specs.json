@@ -1106,5 +1106,3771 @@
    "fetched": false,
    "mpn": "2SJ74"
   }
+ },
+ "pnp": {
+  "_doc": "BJT datasheet limits: hfe = [[Ic A, |Vce| V, min, max], ...] (min/max null = not specified), vceo V. fetched=true: the PDF was fetched and the table read on 2026-10-31; otherwise the maker's limits as known, URL given.",
+  "2N3906": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
+   "fetched": true,
+   "mpn": "2N3906"
+  },
+  "MMBT3906": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
+   "fetched": true,
+   "mpn": "MMBT3906"
+  },
+  "PN3906": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
+   "fetched": true,
+   "mpn": "PN3906"
+  },
+  "2N2907A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "fetched": false,
+   "mpn": "2N2907A"
+  },
+  "2N2907": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "fetched": false,
+   "mpn": "2N2907"
+  },
+  "PN2907A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "fetched": false,
+   "mpn": "PN2907A"
+  },
+  "MMBT2907A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "fetched": false,
+   "mpn": "MMBT2907A"
+  },
+  "2N2905A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "fetched": false,
+   "mpn": "2N2905A"
+  },
+  "2N2905": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "fetched": false,
+   "mpn": "2N2905"
+  },
+  "2N4403": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4403-d.pdf",
+   "fetched": false,
+   "mpn": "2N4403"
+  },
+  "MMBT4403": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4403-d.pdf",
+   "fetched": false,
+   "mpn": "MMBT4403"
+  },
+  "2N4125": {
+   "hfe": [
+    [
+     0.002,
+     1,
+     50,
+     150
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4125-d.pdf",
+   "fetched": false,
+   "mpn": "2N4125"
+  },
+  "2N5086": {
+   "hfe": [
+    [
+     0.0001,
+     5,
+     150,
+     500
+    ]
+   ],
+   "vceo": 50,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5087-d.pdf",
+   "fetched": false,
+   "mpn": "2N5086"
+  },
+  "2N5087": {
+   "hfe": [
+    [
+     0.0001,
+     5,
+     250,
+     800
+    ]
+   ],
+   "vceo": 50,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5087-d.pdf",
+   "fetched": false,
+   "mpn": "2N5087"
+  },
+  "2N5400": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     40,
+     180
+    ]
+   ],
+   "vceo": 120,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5400-d.pdf",
+   "fetched": false,
+   "mpn": "2N5400"
+  },
+  "2N5401": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     60,
+     240
+    ]
+   ],
+   "vceo": 150,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5401-d.pdf",
+   "fetched": false,
+   "mpn": "2N5401"
+  },
+  "MMBT5401": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     60,
+     240
+    ]
+   ],
+   "vceo": 150,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5401-d.pdf",
+   "fetched": false,
+   "mpn": "MMBT5401"
+  },
+  "2N3702": {
+   "hfe": [
+    [
+     0.05,
+     5,
+     60,
+     300
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.centralsemi.com/PDFS/products/2N3702.PDF",
+   "fetched": false,
+   "mpn": "2N3702"
+  },
+  "2N3703": {
+   "hfe": [
+    [
+     0.05,
+     5,
+     30,
+     150
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.centralsemi.com/PDFS/products/2N3702.PDF",
+   "fetched": false,
+   "mpn": "2N3703"
+  },
+  "BC556": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     475
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC556"
+  },
+  "BC556A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     250
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC556A"
+  },
+  "BC556B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     180,
+     475
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC556B"
+  },
+  "BC557": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC557"
+  },
+  "BC557A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC557A"
+  },
+  "BC557B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     180,
+     475
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC557B"
+  },
+  "BC557C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     380,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC557C"
+  },
+  "BC558": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC558"
+  },
+  "BC558A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     250
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC558A"
+  },
+  "BC558B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     180,
+     475
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC558B"
+  },
+  "BC558C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     380,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC558C"
+  },
+  "BC559": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC559"
+  },
+  "BC559A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     250
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC559A"
+  },
+  "BC559B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     180,
+     475
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC559B"
+  },
+  "BC559C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     380,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC559C"
+  },
+  "BC560": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC560"
+  },
+  "BC560A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     120,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC560A"
+  },
+  "BC560B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     180,
+     475
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC560B"
+  },
+  "BC560C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     380,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "fetched": true,
+   "mpn": "BC560C"
+  },
+  "BC327": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     630
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "fetched": false,
+   "mpn": "BC327"
+  },
+  "BC327-16": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "fetched": false,
+   "mpn": "BC327-16"
+  },
+  "BC327-25": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     160,
+     400
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "fetched": false,
+   "mpn": "BC327-25"
+  },
+  "BC327-40": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     250,
+     630
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "fetched": false,
+   "mpn": "BC327-40"
+  },
+  "BC328": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     630
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "fetched": false,
+   "mpn": "BC328"
+  },
+  "BC328-16": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     250
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "fetched": false,
+   "mpn": "BC328-16"
+  },
+  "BC328-25": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     160,
+     400
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "fetched": false,
+   "mpn": "BC328-25"
+  },
+  "BC328-40": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     250,
+     630
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "fetched": false,
+   "mpn": "BC328-40"
+  },
+  "BC807": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     600
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
+   "fetched": false,
+   "mpn": "BC807"
+  },
+  "BC807-16": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
+   "fetched": false,
+   "mpn": "BC807-16"
+  },
+  "BC807-25": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     160,
+     400
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
+   "fetched": false,
+   "mpn": "BC807-25"
+  },
+  "BC807-40": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     250,
+     600
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
+   "fetched": false,
+   "mpn": "BC807-40"
+  },
+  "BC856": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     475
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC856"
+  },
+  "BC856A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     250
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC856A"
+  },
+  "BC856B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     220,
+     475
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC856B"
+  },
+  "BC857": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC857"
+  },
+  "BC857A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC857A"
+  },
+  "BC857B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     220,
+     475
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC857B"
+  },
+  "BC857C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC857C"
+  },
+  "BC858": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC858"
+  },
+  "BC858A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     250
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC858A"
+  },
+  "BC858B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     220,
+     475
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC858B"
+  },
+  "BC858C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC858C"
+  },
+  "BC859": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC859"
+  },
+  "BC859A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     250
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC859A"
+  },
+  "BC859B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     220,
+     475
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC859B"
+  },
+  "BC859C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC859C"
+  },
+  "BC860": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC860"
+  },
+  "BC860A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     125,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC860A"
+  },
+  "BC860B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     220,
+     475
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC860B"
+  },
+  "BC860C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "fetched": false,
+   "mpn": "BC860C"
+  },
+  "BD136": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     40,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "fetched": false,
+   "mpn": "BD136"
+  },
+  "BD138": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     40,
+     250
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "fetched": false,
+   "mpn": "BD138"
+  },
+  "BD140": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     40,
+     250
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "fetched": false,
+   "mpn": "BD140"
+  },
+  "BD140-16": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     100,
+     250
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "fetched": false,
+   "mpn": "BD140-16"
+  },
+  "BD140-10": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     63,
+     160
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "fetched": false,
+   "mpn": "BD140-10"
+  },
+  "TIP32": {
+   "hfe": [
+    [
+     1,
+     4,
+     25,
+     null
+    ],
+    [
+     3,
+     4,
+     10,
+     50
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "fetched": true,
+   "mpn": "TIP32"
+  },
+  "TIP32A": {
+   "hfe": [
+    [
+     1,
+     4,
+     25,
+     null
+    ],
+    [
+     3,
+     4,
+     10,
+     50
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "fetched": true,
+   "mpn": "TIP32A"
+  },
+  "TIP32B": {
+   "hfe": [
+    [
+     1,
+     4,
+     25,
+     null
+    ],
+    [
+     3,
+     4,
+     10,
+     50
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "fetched": true,
+   "mpn": "TIP32B"
+  },
+  "TIP32C": {
+   "hfe": [
+    [
+     1,
+     4,
+     25,
+     null
+    ],
+    [
+     3,
+     4,
+     10,
+     50
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "fetched": true,
+   "mpn": "TIP32C"
+  },
+  "TIP42": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     75
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "fetched": false,
+   "mpn": "TIP42"
+  },
+  "TIP42A": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     75
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "fetched": false,
+   "mpn": "TIP42A"
+  },
+  "TIP42B": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     75
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "fetched": false,
+   "mpn": "TIP42B"
+  },
+  "TIP42C": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     75
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "fetched": false,
+   "mpn": "TIP42C"
+  },
+  "TIP125": {
+   "hfe": [
+    [
+     0.5,
+     3,
+     1000,
+     null
+    ],
+    [
+     3,
+     3,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "fetched": false,
+   "mpn": "TIP125"
+  },
+  "TIP126": {
+   "hfe": [
+    [
+     0.5,
+     3,
+     1000,
+     null
+    ],
+    [
+     3,
+     3,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "fetched": false,
+   "mpn": "TIP126"
+  },
+  "TIP127": {
+   "hfe": [
+    [
+     0.5,
+     3,
+     1000,
+     null
+    ],
+    [
+     3,
+     3,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "fetched": false,
+   "mpn": "TIP127"
+  },
+  "TIP145": {
+   "hfe": [
+    [
+     5,
+     4,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "fetched": false,
+   "mpn": "TIP145"
+  },
+  "TIP146": {
+   "hfe": [
+    [
+     5,
+     4,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "fetched": false,
+   "mpn": "TIP146"
+  },
+  "TIP147": {
+   "hfe": [
+    [
+     5,
+     4,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "fetched": false,
+   "mpn": "TIP147"
+  },
+  "MJE2955T": {
+   "hfe": [
+    [
+     4,
+     4,
+     20,
+     70
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje2955t-d.pdf",
+   "fetched": false,
+   "mpn": "MJE2955T"
+  },
+  "MJ2955": {
+   "hfe": [
+    [
+     4,
+     4,
+     20,
+     70
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3055-d.pdf",
+   "fetched": false,
+   "mpn": "MJ2955"
+  },
+  "TIP2955": {
+   "hfe": [
+    [
+     4,
+     4,
+     20,
+     70
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip3055-d.pdf",
+   "fetched": false,
+   "mpn": "TIP2955"
+  },
+  "MJE350": {
+   "hfe": [
+    [
+     0.05,
+     10,
+     30,
+     240
+    ]
+   ],
+   "vceo": 300,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje350-d.pdf",
+   "fetched": false,
+   "mpn": "MJE350"
+  },
+  "2SA1015": {
+   "hfe": [
+    [
+     0.002,
+     6,
+     70,
+     400
+    ]
+   ],
+   "vceo": 50,
+   "url": "https://toshiba.semicon-storage.com/info/2SA1015_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SA1015"
+  },
+  "KSA1015": {
+   "hfe": [
+    [
+     0.002,
+     6,
+     70,
+     400
+    ]
+   ],
+   "vceo": 50,
+   "url": "https://toshiba.semicon-storage.com/info/2SA1015_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "KSA1015"
+  },
+  "2SA1943": {
+   "hfe": [
+    [
+     1,
+     5,
+     55,
+     160
+    ]
+   ],
+   "vceo": 230,
+   "url": "https://toshiba.semicon-storage.com/info/2SA1943_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SA1943"
+  },
+  "2SA1302": {
+   "hfe": [
+    [
+     1,
+     5,
+     55,
+     160
+    ]
+   ],
+   "vceo": 200,
+   "url": "https://toshiba.semicon-storage.com/info/2SA1302_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SA1302"
+  },
+  "MPSA92": {
+   "hfe": [
+    [
+     0.01,
+     10,
+     40,
+     null
+    ]
+   ],
+   "vceo": 300,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
+   "fetched": false,
+   "mpn": "MPSA92"
+  },
+  "MMBTA92": {
+   "hfe": [
+    [
+     0.01,
+     10,
+     40,
+     null
+    ]
+   ],
+   "vceo": 300,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
+   "fetched": false,
+   "mpn": "MMBTA92"
+  },
+  "PZTA92": {
+   "hfe": [
+    [
+     0.01,
+     10,
+     40,
+     null
+    ]
+   ],
+   "vceo": 300,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
+   "fetched": false,
+   "mpn": "PZTA92"
+  },
+  "MPSA56": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     null
+    ],
+    [
+     0.1,
+     1,
+     100,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa56-d.pdf",
+   "fetched": false,
+   "mpn": "MPSA56"
+  },
+  "MPSA55": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     null
+    ],
+    [
+     0.1,
+     1,
+     100,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa56-d.pdf",
+   "fetched": false,
+   "mpn": "MPSA55"
+  },
+  "MJ15004": {
+   "hfe": [
+    [
+     5,
+     2,
+     25,
+     150
+    ]
+   ],
+   "vceo": 140,
+   "url": "https://www.onsemi.com/pdf/datasheet/mj15003-d.pdf",
+   "fetched": false,
+   "mpn": "MJ15004"
+  },
+  "MJ15025": {
+   "hfe": [
+    [
+     8,
+     4,
+     15,
+     60
+    ]
+   ],
+   "vceo": 250,
+   "url": "https://www.onsemi.com/pdf/datasheet/mj15024-d.pdf",
+   "fetched": false,
+   "mpn": "MJ15025"
+  },
+  "MJ11015": {
+   "hfe": [
+    [
+     20,
+     5,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 120,
+   "url": "https://www.onsemi.com/pdf/datasheet/mj11015-d.pdf",
+   "fetched": false,
+   "mpn": "MJ11015"
+  },
+  "2N6107": {
+   "hfe": [
+    [
+     2,
+     4,
+     30,
+     150
+    ]
+   ],
+   "vceo": 70,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n6107-d.pdf",
+   "fetched": false,
+   "mpn": "2N6107"
+  },
+  "BD244": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     null
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "fetched": false,
+   "mpn": "BD244"
+  },
+  "BD244A": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "fetched": false,
+   "mpn": "BD244A"
+  },
+  "BD244B": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "fetched": false,
+   "mpn": "BD244B"
+  },
+  "BD244C": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     null
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "fetched": false,
+   "mpn": "BD244C"
+  },
+  "BD676": {
+   "hfe": [
+    [
+     1.5,
+     3,
+     750,
+     null
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "fetched": false,
+   "mpn": "BD676"
+  },
+  "BD678": {
+   "hfe": [
+    [
+     1.5,
+     3,
+     750,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "fetched": false,
+   "mpn": "BD678"
+  },
+  "BD680": {
+   "hfe": [
+    [
+     1.5,
+     3,
+     750,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "fetched": false,
+   "mpn": "BD680"
+  },
+  "BD682": {
+   "hfe": [
+    [
+     1.5,
+     3,
+     750,
+     null
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "fetched": false,
+   "mpn": "BD682"
+  }
+ },
+ "npn": {
+  "_doc": "BJT datasheet limits: hfe = [[Ic A, |Vce| V, min, max], ...] (min/max null = not specified), vceo V. fetched=true: the PDF was fetched and the table read on 2026-10-31; otherwise the maker's limits as known, URL given.",
+  "2N3904": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+   "fetched": true,
+   "mpn": "2N3904"
+  },
+  "MMBT3904": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+   "fetched": true,
+   "mpn": "MMBT3904"
+  },
+  "PN3904": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+   "fetched": true,
+   "mpn": "PN3904"
+  },
+  "PMBT3904": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+   "fetched": true,
+   "mpn": "PMBT3904"
+  },
+  "SMBT3904": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+   "fetched": true,
+   "mpn": "SMBT3904"
+  },
+  "2N3903": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     50,
+     150
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+   "fetched": true,
+   "mpn": "2N3903"
+  },
+  "2N2222A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "2N2222A"
+  },
+  "2N2222": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "2N2222"
+  },
+  "PN2222A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "PN2222A"
+  },
+  "PN2222": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "PN2222"
+  },
+  "MMBT2222A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "MMBT2222A"
+  },
+  "PZT2222A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "PZT2222A"
+  },
+  "PMBT2222A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "PMBT2222A"
+  },
+  "2N3019": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "2N3019"
+  },
+  "2N1711": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 50,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "2N1711"
+  },
+  "2N2219A": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "2N2219A"
+  },
+  "2N2219": {
+   "hfe": [
+    [
+     0.15,
+     10,
+     100,
+     300
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
+   "fetched": false,
+   "mpn": "2N2219"
+  },
+  "2N4401": {
+   "hfe": [
+    [
+     0.15,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4401-d.pdf",
+   "fetched": false,
+   "mpn": "2N4401"
+  },
+  "MMBT4401": {
+   "hfe": [
+    [
+     0.15,
+     1,
+     100,
+     300
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4401-d.pdf",
+   "fetched": false,
+   "mpn": "MMBT4401"
+  },
+  "2N4124": {
+   "hfe": [
+    [
+     0.002,
+     1,
+     120,
+     360
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n4123-d.pdf",
+   "fetched": false,
+   "mpn": "2N4124"
+  },
+  "2N5088": {
+   "hfe": [
+    [
+     0.0001,
+     5,
+     300,
+     900
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5088-d.pdf",
+   "fetched": false,
+   "mpn": "2N5088"
+  },
+  "2N5089": {
+   "hfe": [
+    [
+     0.0001,
+     5,
+     400,
+     1200
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5088-d.pdf",
+   "fetched": false,
+   "mpn": "2N5089"
+  },
+  "2N5551": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     80,
+     250
+    ]
+   ],
+   "vceo": 160,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5550-d.pdf",
+   "fetched": false,
+   "mpn": "2N5551"
+  },
+  "MMBT5551": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     80,
+     250
+    ]
+   ],
+   "vceo": 160,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5550-d.pdf",
+   "fetched": false,
+   "mpn": "MMBT5551"
+  },
+  "2N5550": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     60,
+     250
+    ]
+   ],
+   "vceo": 140,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n5550-d.pdf",
+   "fetched": false,
+   "mpn": "2N5550"
+  },
+  "2N2369": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     40,
+     120
+    ]
+   ],
+   "vceo": 15,
+   "url": "https://www.centralsemi.com/PDFS/products/2N2369.PDF",
+   "fetched": false,
+   "mpn": "2N2369"
+  },
+  "2N2369A": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     40,
+     120
+    ]
+   ],
+   "vceo": 15,
+   "url": "https://www.centralsemi.com/PDFS/products/2N2369.PDF",
+   "fetched": false,
+   "mpn": "2N2369A"
+  },
+  "2N3440": {
+   "hfe": [
+    [
+     0.02,
+     10,
+     40,
+     160
+    ]
+   ],
+   "vceo": 250,
+   "url": "https://www.st.com/resource/en/datasheet/2n3440.pdf",
+   "fetched": false,
+   "mpn": "2N3440"
+  },
+  "2N3055": {
+   "hfe": [
+    [
+     4,
+     4,
+     20,
+     70
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3055-d.pdf",
+   "fetched": false,
+   "mpn": "2N3055"
+  },
+  "2N3773": {
+   "hfe": [
+    [
+     8,
+     4,
+     15,
+     60
+    ]
+   ],
+   "vceo": 140,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3771-d.pdf",
+   "fetched": false,
+   "mpn": "2N3773"
+  },
+  "2N3771": {
+   "hfe": [
+    [
+     15,
+     4,
+     15,
+     60
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/2n3771-d.pdf",
+   "fetched": false,
+   "mpn": "2N3771"
+  },
+  "BC546": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     450
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC546"
+  },
+  "BC546A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     220
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC546A"
+  },
+  "BC546B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC546B"
+  },
+  "BC547": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC547"
+  },
+  "BC547A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     220
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC547A"
+  },
+  "BC547B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC547B"
+  },
+  "BC547C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC547C"
+  },
+  "BC548": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC548"
+  },
+  "BC548A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     220
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC548A"
+  },
+  "BC548B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC548B"
+  },
+  "BC548C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC548C"
+  },
+  "BC549": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC549"
+  },
+  "BC549B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC549B"
+  },
+  "BC549C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC549C"
+  },
+  "BC550": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC550"
+  },
+  "BC550B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC550B"
+  },
+  "BC550C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
+   "fetched": true,
+   "mpn": "BC550C"
+  },
+  "BC337": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     630
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc337-d.pdf",
+   "fetched": false,
+   "mpn": "BC337"
+  },
+  "BC337-16": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc337-d.pdf",
+   "fetched": false,
+   "mpn": "BC337-16"
+  },
+  "BC337-25": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     160,
+     400
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc337-d.pdf",
+   "fetched": false,
+   "mpn": "BC337-25"
+  },
+  "BC337-40": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     250,
+     630
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc337-d.pdf",
+   "fetched": false,
+   "mpn": "BC337-40"
+  },
+  "BC338": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     630
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc337-d.pdf",
+   "fetched": false,
+   "mpn": "BC338"
+  },
+  "BC338-16": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     250
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc337-d.pdf",
+   "fetched": false,
+   "mpn": "BC338-16"
+  },
+  "BC338-25": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     160,
+     400
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc337-d.pdf",
+   "fetched": false,
+   "mpn": "BC338-25"
+  },
+  "BC338-40": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     250,
+     630
+    ]
+   ],
+   "vceo": 25,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc337-d.pdf",
+   "fetched": false,
+   "mpn": "BC338-40"
+  },
+  "BC817": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     600
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc817-16lt1-d.pdf",
+   "fetched": false,
+   "mpn": "BC817"
+  },
+  "BC817-16": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     100,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc817-16lt1-d.pdf",
+   "fetched": false,
+   "mpn": "BC817-16"
+  },
+  "BC817-25": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     160,
+     400
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc817-16lt1-d.pdf",
+   "fetched": false,
+   "mpn": "BC817-25"
+  },
+  "BC817-40": {
+   "hfe": [
+    [
+     0.1,
+     1,
+     250,
+     600
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bc817-16lt1-d.pdf",
+   "fetched": false,
+   "mpn": "BC817-40"
+  },
+  "BC846": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     450
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC846"
+  },
+  "BC846A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     220
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC846A"
+  },
+  "BC846B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 65,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC846B"
+  },
+  "BC847": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC847"
+  },
+  "BC847A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     220
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC847A"
+  },
+  "BC847B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC847B"
+  },
+  "BC847C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC847C"
+  },
+  "BC848": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC848"
+  },
+  "BC848A": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     220
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC848A"
+  },
+  "BC848B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC848B"
+  },
+  "BC848C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC848C"
+  },
+  "BC849": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC849"
+  },
+  "BC849B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC849B"
+  },
+  "BC849C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC849C"
+  },
+  "BC850": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC850"
+  },
+  "BC850B": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     450
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC850B"
+  },
+  "BC850C": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     420,
+     800
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
+   "fetched": false,
+   "mpn": "BC850C"
+  },
+  "BC107": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     450
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.farnell.com/datasheets/296634.pdf",
+   "fetched": false,
+   "mpn": "BC107"
+  },
+  "BC108": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     110,
+     800
+    ]
+   ],
+   "vceo": 20,
+   "url": "https://www.farnell.com/datasheets/296634.pdf",
+   "fetched": false,
+   "mpn": "BC108"
+  },
+  "BC109": {
+   "hfe": [
+    [
+     0.002,
+     5,
+     200,
+     800
+    ]
+   ],
+   "vceo": 20,
+   "url": "https://www.farnell.com/datasheets/296634.pdf",
+   "fetched": false,
+   "mpn": "BC109"
+  },
+  "BD135": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     40,
+     250
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
+   "fetched": false,
+   "mpn": "BD135"
+  },
+  "BD137": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     40,
+     250
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
+   "fetched": false,
+   "mpn": "BD137"
+  },
+  "BD139": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     40,
+     250
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
+   "fetched": false,
+   "mpn": "BD139"
+  },
+  "BD139-16": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     100,
+     250
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
+   "fetched": false,
+   "mpn": "BD139-16"
+  },
+  "BD139-10": {
+   "hfe": [
+    [
+     0.15,
+     2,
+     63,
+     160
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
+   "fetched": false,
+   "mpn": "BD139-10"
+  },
+  "TIP31": {
+   "hfe": [
+    [
+     1,
+     4,
+     25,
+     null
+    ],
+    [
+     3,
+     4,
+     10,
+     50
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "fetched": true,
+   "mpn": "TIP31"
+  },
+  "TIP31A": {
+   "hfe": [
+    [
+     1,
+     4,
+     25,
+     null
+    ],
+    [
+     3,
+     4,
+     10,
+     50
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "fetched": true,
+   "mpn": "TIP31A"
+  },
+  "TIP31B": {
+   "hfe": [
+    [
+     1,
+     4,
+     25,
+     null
+    ],
+    [
+     3,
+     4,
+     10,
+     50
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "fetched": true,
+   "mpn": "TIP31B"
+  },
+  "TIP31C": {
+   "hfe": [
+    [
+     1,
+     4,
+     25,
+     null
+    ],
+    [
+     3,
+     4,
+     10,
+     50
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "fetched": true,
+   "mpn": "TIP31C"
+  },
+  "TIP41": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     75
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "fetched": false,
+   "mpn": "TIP41"
+  },
+  "TIP41A": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     75
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "fetched": false,
+   "mpn": "TIP41A"
+  },
+  "TIP41B": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     75
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "fetched": false,
+   "mpn": "TIP41B"
+  },
+  "TIP41C": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     75
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "fetched": false,
+   "mpn": "TIP41C"
+  },
+  "TIP120": {
+   "hfe": [
+    [
+     0.5,
+     3,
+     1000,
+     null
+    ],
+    [
+     3,
+     3,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "fetched": false,
+   "mpn": "TIP120"
+  },
+  "TIP121": {
+   "hfe": [
+    [
+     0.5,
+     3,
+     1000,
+     null
+    ],
+    [
+     3,
+     3,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "fetched": false,
+   "mpn": "TIP121"
+  },
+  "TIP122": {
+   "hfe": [
+    [
+     0.5,
+     3,
+     1000,
+     null
+    ],
+    [
+     3,
+     3,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "fetched": false,
+   "mpn": "TIP122"
+  },
+  "TIP140": {
+   "hfe": [
+    [
+     5,
+     4,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "fetched": false,
+   "mpn": "TIP140"
+  },
+  "TIP141": {
+   "hfe": [
+    [
+     5,
+     4,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "fetched": false,
+   "mpn": "TIP141"
+  },
+  "TIP142": {
+   "hfe": [
+    [
+     5,
+     4,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "fetched": false,
+   "mpn": "TIP142"
+  },
+  "TIP100": {
+   "hfe": [
+    [
+     3,
+     4,
+     1000,
+     20000
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip100-d.pdf",
+   "fetched": false,
+   "mpn": "TIP100"
+  },
+  "TIP101": {
+   "hfe": [
+    [
+     3,
+     4,
+     1000,
+     20000
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip100-d.pdf",
+   "fetched": false,
+   "mpn": "TIP101"
+  },
+  "TIP102": {
+   "hfe": [
+    [
+     3,
+     4,
+     1000,
+     20000
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip100-d.pdf",
+   "fetched": false,
+   "mpn": "TIP102"
+  },
+  "TIP3055": {
+   "hfe": [
+    [
+     4,
+     4,
+     20,
+     70
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/tip3055-d.pdf",
+   "fetched": false,
+   "mpn": "TIP3055"
+  },
+  "MJE3055T": {
+   "hfe": [
+    [
+     4,
+     4,
+     20,
+     70
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje3055t-d.pdf",
+   "fetched": false,
+   "mpn": "MJE3055T"
+  },
+  "MJE3055": {
+   "hfe": [
+    [
+     4,
+     4,
+     20,
+     70
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje3055t-d.pdf",
+   "fetched": false,
+   "mpn": "MJE3055"
+  },
+  "MJE340": {
+   "hfe": [
+    [
+     0.05,
+     10,
+     30,
+     240
+    ]
+   ],
+   "vceo": 300,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje340-d.pdf",
+   "fetched": false,
+   "mpn": "MJE340"
+  },
+  "MJE13003": {
+   "hfe": [
+    [
+     0.5,
+     2,
+     8,
+     40
+    ],
+    [
+     1,
+     2,
+     5,
+     25
+    ]
+   ],
+   "vceo": 400,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje13003-d.pdf",
+   "fetched": true,
+   "mpn": "MJE13003"
+  },
+  "13003": {
+   "hfe": [
+    [
+     0.5,
+     2,
+     8,
+     40
+    ],
+    [
+     1,
+     2,
+     5,
+     25
+    ]
+   ],
+   "vceo": 400,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje13003-d.pdf",
+   "fetched": true,
+   "mpn": "13003"
+  },
+  "MJE13005": {
+   "hfe": [
+    [
+     1,
+     5,
+     10,
+     60
+    ],
+    [
+     2,
+     5,
+     8,
+     40
+    ]
+   ],
+   "vceo": 400,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje13005-d.pdf",
+   "fetched": true,
+   "mpn": "MJE13005"
+  },
+  "MJE13007": {
+   "hfe": [
+    [
+     2,
+     5,
+     8,
+     40
+    ],
+    [
+     5,
+     5,
+     5,
+     30
+    ]
+   ],
+   "vceo": 400,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje13007-d.pdf",
+   "fetched": false,
+   "mpn": "MJE13007"
+  },
+  "MJE13009": {
+   "hfe": [
+    [
+     5,
+     5,
+     8,
+     40
+    ],
+    [
+     8,
+     5,
+     6,
+     30
+    ]
+   ],
+   "vceo": 400,
+   "url": "https://www.onsemi.com/pdf/datasheet/mje13009-d.pdf",
+   "fetched": false,
+   "mpn": "MJE13009"
+  },
+  "MJ15003": {
+   "hfe": [
+    [
+     5,
+     2,
+     25,
+     150
+    ]
+   ],
+   "vceo": 140,
+   "url": "https://www.onsemi.com/pdf/datasheet/mj15003-d.pdf",
+   "fetched": false,
+   "mpn": "MJ15003"
+  },
+  "MJ15024": {
+   "hfe": [
+    [
+     8,
+     4,
+     15,
+     60
+    ]
+   ],
+   "vceo": 250,
+   "url": "https://www.onsemi.com/pdf/datasheet/mj15024-d.pdf",
+   "fetched": false,
+   "mpn": "MJ15024"
+  },
+  "MJ11016": {
+   "hfe": [
+    [
+     20,
+     5,
+     1000,
+     null
+    ]
+   ],
+   "vceo": 120,
+   "url": "https://www.onsemi.com/pdf/datasheet/mj11015-d.pdf",
+   "fetched": false,
+   "mpn": "MJ11016"
+  },
+  "2SC1815": {
+   "hfe": [
+    [
+     0.002,
+     6,
+     70,
+     700
+    ]
+   ],
+   "vceo": 50,
+   "url": "https://toshiba.semicon-storage.com/info/2SC1815_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SC1815"
+  },
+  "KSC1815": {
+   "hfe": [
+    [
+     0.002,
+     6,
+     70,
+     700
+    ]
+   ],
+   "vceo": 50,
+   "url": "https://toshiba.semicon-storage.com/info/2SC1815_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "KSC1815"
+  },
+  "2SC945": {
+   "hfe": [
+    [
+     0.001,
+     6,
+     90,
+     600
+    ]
+   ],
+   "vceo": 50,
+   "url": "https://www.alldatasheet.com/datasheet-pdf/pdf/6342/NEC/C945.html",
+   "fetched": false,
+   "mpn": "2SC945"
+  },
+  "2SC5200": {
+   "hfe": [
+    [
+     1,
+     5,
+     55,
+     160
+    ]
+   ],
+   "vceo": 230,
+   "url": "https://toshiba.semicon-storage.com/info/2SC5200_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SC5200"
+  },
+  "2SC3281": {
+   "hfe": [
+    [
+     1,
+     5,
+     55,
+     160
+    ]
+   ],
+   "vceo": 200,
+   "url": "https://toshiba.semicon-storage.com/info/2SC3281_datasheet_en.pdf",
+   "fetched": false,
+   "mpn": "2SC3281"
+  },
+  "MPSA06": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     null
+    ],
+    [
+     0.1,
+     1,
+     100,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa06-d.pdf",
+   "fetched": false,
+   "mpn": "MPSA06"
+  },
+  "MPSA05": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     null
+    ],
+    [
+     0.1,
+     1,
+     100,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa06-d.pdf",
+   "fetched": false,
+   "mpn": "MPSA05"
+  },
+  "MMBTA06": {
+   "hfe": [
+    [
+     0.01,
+     1,
+     100,
+     null
+    ],
+    [
+     0.1,
+     1,
+     100,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa06-d.pdf",
+   "fetched": false,
+   "mpn": "MMBTA06"
+  },
+  "MPSA42": {
+   "hfe": [
+    [
+     0.001,
+     10,
+     25,
+     null
+    ],
+    [
+     0.01,
+     10,
+     40,
+     null
+    ],
+    [
+     0.03,
+     10,
+     40,
+     null
+    ]
+   ],
+   "vceo": 300,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa42-d.pdf",
+   "fetched": false,
+   "mpn": "MPSA42"
+  },
+  "MMBTA42": {
+   "hfe": [
+    [
+     0.001,
+     10,
+     25,
+     null
+    ],
+    [
+     0.01,
+     10,
+     40,
+     null
+    ],
+    [
+     0.03,
+     10,
+     40,
+     null
+    ]
+   ],
+   "vceo": 300,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa42-d.pdf",
+   "fetched": false,
+   "mpn": "MMBTA42"
+  },
+  "PZTA42": {
+   "hfe": [
+    [
+     0.001,
+     10,
+     25,
+     null
+    ],
+    [
+     0.01,
+     10,
+     40,
+     null
+    ],
+    [
+     0.03,
+     10,
+     40,
+     null
+    ]
+   ],
+   "vceo": 300,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa42-d.pdf",
+   "fetched": false,
+   "mpn": "PZTA42"
+  },
+  "MPSA13": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     5000,
+     null
+    ],
+    [
+     0.1,
+     5,
+     10000,
+     null
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa13-d.pdf",
+   "fetched": false,
+   "mpn": "MPSA13"
+  },
+  "MPSA14": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     10000,
+     null
+    ],
+    [
+     0.1,
+     5,
+     20000,
+     null
+    ]
+   ],
+   "vceo": 30,
+   "url": "https://www.onsemi.com/pdf/datasheet/mpsa13-d.pdf",
+   "fetched": false,
+   "mpn": "MPSA14"
+  },
+  "BD675": {
+   "hfe": [
+    [
+     1.5,
+     3,
+     750,
+     null
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "fetched": false,
+   "mpn": "BD675"
+  },
+  "BD677": {
+   "hfe": [
+    [
+     1.5,
+     3,
+     750,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "fetched": false,
+   "mpn": "BD677"
+  },
+  "BD679": {
+   "hfe": [
+    [
+     1.5,
+     3,
+     750,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "fetched": false,
+   "mpn": "BD679"
+  },
+  "BD681": {
+   "hfe": [
+    [
+     1.5,
+     3,
+     750,
+     null
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "fetched": false,
+   "mpn": "BD681"
+  },
+  "BD243": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     null
+    ]
+   ],
+   "vceo": 45,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "fetched": false,
+   "mpn": "BD243"
+  },
+  "BD243A": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     null
+    ]
+   ],
+   "vceo": 60,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "fetched": false,
+   "mpn": "BD243A"
+  },
+  "BD243B": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     null
+    ]
+   ],
+   "vceo": 80,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "fetched": false,
+   "mpn": "BD243B"
+  },
+  "BD243C": {
+   "hfe": [
+    [
+     0.3,
+     4,
+     30,
+     null
+    ],
+    [
+     3,
+     4,
+     15,
+     null
+    ]
+   ],
+   "vceo": 100,
+   "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "fetched": false,
+   "mpn": "BD243C"
+  }
  }
 }

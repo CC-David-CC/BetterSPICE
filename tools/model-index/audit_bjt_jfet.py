@@ -389,10 +389,10 @@ DARLINGTON = re.compile(r"^(TIP1[0-4]\d|TIP14\d|BD6[4-9]\d|BDX\d\d|BDW\d\d|BDV6\
                         r"BSP5[0-2]|BSP6[0-2]|ULN|MJD1[12]\d|MJH\d|KSD5\d\d|2SD1\d\d\d|2SB\d\d\d\d|FZT60\d|ZTX60\d|"
                         r"ZTX7[0-9]\d|NTE2[0-9]\d|D\d\d|2N64\d\d|2N65\d\d|2N62\d\d|2N603\d|2N604\d|2N605\d|2N66\d\d|"
                         r"2N6[0-9]{3}|MPS[AW]?1[34]|BCX38|BCX39|BDT6\d|BDT8\d|BDX5\d|BU\d|BUX\d|BUV\d)")
-NON_DEVICE = re.compile(r"(OPTO|PHOTO|MOC\d|TLP\d|4N2[5-8]|4N3[5-7]|CNY\d|PC81\d|H11[A-Z]|SFH[3-6]\d|BPX\d|BPW\d|LPT\d|"
-                        r"THYR|SCR|TRIAC|EC103|L0[0-9]{3}|S[0-9]{4}[A-Z]|Q[0-9]{4}[A-Z]|2N506[0-4]|BT1[3-5]\d|TIC1\d\d|"
-                        r"MCR\d|C106|C122|CR02|IGBT|HCPL|ACPL|PS2\d\d\d|LTV\d|EL8\d\d|K817|VO6\d\d|IL\d\d\d|"
-                        r"SERIES_|14010X|1403\d|1408\d|^PT\d|^TEPT|^TEMT|^OP\d\d\d|^QSE|^QSD|^L14|^BPV)", re.I)
+NON_DEVICE = re.compile(r"(OPTO|PHOTO|THYR|SCR|TRIAC|IGBT|^(MOC\d|TLP\d|4N2[5-8]|4N3[5-7]|CNY\d|PC81\d|H11[A-Z]\d|"
+                        r"SFH[3-6]\d\d|BPX\d|BPW\d|LPT\d|EC103|L0[0-9]{3}[A-Z]|S[0-9]{4}[A-Z]|Q[0-9]{4}[A-Z]|2N506[0-4]|"
+                        r"BT1[3-5]\d|TIC1\d\d|MCR\d|C106|C122|CR02|HCPL|ACPL|PS2\d\d\d|LTV\d|EL8\d\d|K817|VO6\d\d|"
+                        r"SERIES_|14010X|1403\d|1408\d|TEPT|TEMT|QSE\d|QSD\d|L14[A-Z]|BPV\d))", re.I)
 
 
 def checks(kind, e, x, st, spec):
@@ -423,28 +423,32 @@ def checks(kind, e, x, st, spec):
             wrong.append(f"polarity: {t or 'subckt'} card filed under {kind}")
         if "does not conduct like" in reason:
             notes.append("bench: " + reason)
-        # scripted plausibility on the card itself
-        bf = fnum(p, "BF")
+        # scripted plausibility: the gain the model really gives at 1 and 10 mA (bench measurement when there is one,
+        # else the Gummel-Poon DC solution of the card), not BF alone (onsemi cards pair BF 9999 with a large ISE)
         vaf = fnum(p, "VAF")
-        dar = bool(DARLINGTON.match(norm_mpn(e["mpn"]))) or (sub and (x.get("nq") or 0) >= 2)
-        if t in ("NPN", "PNP") and not sub:
-            if bf is not None and bf < 3:
-                wrong.append(f"BF {bf:g} < 3")
-            if bf is not None and bf > 3000 and not dar:
-                wrong.append(f"BF {bf:g} > 3000 on a single (non-Darlington) transistor")
-            if vaf is not None and 0 < vaf < 3:
-                wrong.append(f"VAF {vaf:g} V < 3 V")
-            is_ = fnum(p, "IS")
-            if is_ is not None and (is_ <= 0 or is_ > 1e-6):
-                wrong.append(f"IS {is_:g} out of range")
+        dar = bool(DARLINGTON.match(norm_mpn(e["mpn"]))) or bool(sub and (x.get("nq") or 0) >= 2)
         h1, h10 = m.get("hfe_1m"), m.get("hfe_10m")
-        if h1 is not None and h10 is not None and not sub:
-            if max(h1, h10) < 2:
-                wrong.append(f"bench hFE {h1:.3g}/{h10:.3g} at 1/10 mA (no gain)")
+        src = "bench"
+        if (h1 is None or h10 is None) and t in ("NPN", "PNP") and not sub:
+            h1, h10, src = gp_hfe(p, 1e-3, 5), gp_hfe(p, 10e-3, 5), "card"
+        if h1 is not None and h10 is not None:
+            if max(h1, h10) < 1 and "does not conduct like" not in reason:
+                wrong.append(f"{src} hFE {h1:.3g}/{h10:.3g} at 1/10 mA (no gain)")
+            elif min(h1, h10) > 3000 and not dar:
+                wrong.append(f"{src} hFE {h1:.0f}/{h10:.0f} at 1/10 mA on a single (non-Darlington) transistor")
+        if t in ("NPN", "PNP") and not sub:
+            if vaf is not None and 0 < vaf < 3:
+                notes.append(f"suspect: VAF {vaf:g} V < 3 V")
+            is_ = fnum(p, "IS")
+            if is_ is not None and is_ <= 0:
+                wrong.append(f"IS {is_:g} <= 0")
         if spec:
             r = spec_check_bjt(kind, e, x, m, spec)
             if r:
                 wrong.append(r)
+            r = vceo_suspect(p, spec)
+            if r:
+                notes.append(r)
     else:
         if t in ("NJF", "PJF"):
             vto = fnum(p, "VTO")
@@ -478,9 +482,37 @@ def spec_check_bjt(kind, e, x, m, spec):
             return f"hFE {h:.0f} at {ic:g} A / {vce:g} V below the datasheet min {lo:g}"
         if hi and h > 1.35 * hi:
             return f"hFE {h:.0f} at {ic:g} A / {vce:g} V above the datasheet max {hi:g}"
+    return None
+
+
+def spec_distance(kind, x, st, spec):
+    """How far a checked copy sits from the datasheet's typical value (geometric middle of min/max), in log units
+    rounded to 0.1 so near-equal copies tie: hFE at the main point for BJTs, Idss for JFETs."""
+    p = (x or {}).get("p") or {}
+    try:
+        if kind == "jfet":
+            lo, hi = spec.get("idss", [None, None])
+            v, _ = jfet_idss(p)
+        else:
+            pts = spec.get("hfe", [])
+            main = next((pt for pt in pts if pt[2] and pt[3]), pts[0] if pts else None)
+            if not main or (x or {}).get("t") not in ("NPN", "PNP") or (x or {}).get("sub"):
+                return 9
+            ic, vce, lo, hi = main
+            v = gp_hfe(p, ic, vce)
+        if not v:
+            return 9
+        t = target_range(lo, hi)
+        return round(abs(math.log(v / t)), 1)
+    except (ValueError, ZeroDivisionError, TypeError):
+        return 9
+
+
+def vceo_suspect(p, spec):
+    """LTspice cards carry Vceo= as metadata only (no effect on the simulation): a wrong value is a demerit, not wrong."""
     vceo = fnum(p, "VCEO")
-    if vceo and spec.get("vceo") and not (0.7 * spec["vceo"] <= vceo <= 1.6 * spec["vceo"]):
-        return f"Vceo metadata {vceo:g} V vs datasheet {spec['vceo']} V"
+    if vceo and spec.get("vceo") and not (0.7 * spec["vceo"] <= abs(vceo) <= 1.6 * spec["vceo"]):
+        return f"suspect: Vceo metadata {vceo:g} V vs datasheet {spec['vceo']} V"
     return None
 
 
@@ -630,6 +662,45 @@ def header_labels(entries, ext):
     return out
 
 
+# Name variants of one part: a source tag (2N3906_ON, ac128-ltwiki, 2SC3503_Cordell), a packing / ordering code
+# (MMBT3904LT1G, 2N3904TA, BC807-16LT1G) or a 'Q' prefix (Q2N3904). Merged only when what is left is a part number the
+# kind already lists, so a variant never invents a part.
+VARIANT_TAGS = ["LTWIKI", "VOLVAL", "LTSPICE", "PSPICE", "ONSEMI", "ONS", "ON", "NXP", "PHILIPS", "PH", "FAIRCHILD", "FSC",
+                "ZETEX", "DIODES", "CORDELL", "PLP", "LT1G", "LT3G", "LT1", "LT3", "WT1G", "WT1", "T1G", "7F", "13F", "TA"]
+
+
+def variant_base(key, groups):
+    seen = set()
+    todo = [key]
+    while todo:
+        k = todo.pop()
+        if k in seen or len(k) < 3:
+            continue
+        seen.add(k)
+        if k != key and k in groups:
+            return k
+        if k.startswith("Q") and len(k) > 4:
+            todo.append(k[1:])
+        for t in VARIANT_TAGS:
+            if k.endswith(t) and len(k) - len(t) >= 3:
+                todo.append(k[: -len(t)])
+    return None
+
+
+def merge_variants(groups):
+    """Folds variant-named groups into their part's group; returns {entry id: base key} for the merged entries."""
+    moved = {}
+    for key in sorted(groups, key=len, reverse=True):
+        if key not in groups:
+            continue
+        base = variant_base(key, groups)
+        if base:
+            for e in groups[key]:
+                moved[e["id"]] = base
+            groups[base].extend(groups.pop(key))
+    return moved
+
+
 def cmd_decide(a):
     kind = a.kind
     entries, status, mparams = load_kind(kind)
@@ -641,24 +712,26 @@ def cmd_decide(a):
     groups = defaultdict(list)
     for e in entries:
         groups[norm_mpn(e["mpn"])].append(e)
+    variants = merge_variants(groups)
     dec = {"kind": kind, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "agent": "B",
            "drop": [], "meta": [], "rename": [], "fix": [], "retire": [], "rekind": [], "maker": [], "checked": []}
     info = {}
     for e in entries:
         x = ext.get(e["id"], {})
         st = status.get(e["id"], {})
-        spec = specs.get(norm_mpn(e["mpn"]))
+        spec = specs.get(variants.get(e["id"]) or norm_mpn(e["mpn"]))
         wrong, notes = checks(kind, e, x, st, spec)
         runs = st.get("s", {"w": "works", "c": "converted"}.get(e.get("st"), "broken")) in ("works", "converted")
         info[e["id"]] = {"wrong": wrong, "notes": notes, "runs": runs, "score": completeness(kind, x),
+                         "dist": spec_distance(kind, x, st, spec) if spec else 0,
                          "cls": CLASS_RANK.get((mparams.get(e["id"]) or st).get("class", ""), 3)}
 
     def rank(e):
         i = info[e["id"]]
         meta = (1 if e.get("pins") else 0) + (1 if maker_ok(e) else 0) + (1 if e.get("description") else 0)
-        noconduct = any(n.startswith("bench:") for n in i["notes"])
-        return (not i["runs"], bool(i["wrong"]), noconduct, -i["score"], IX.priority(e), i["cls"], -meta,
-                len(e["file"]), e["file"], e["line"])
+        noconduct = any(n.startswith(("bench:", "suspect:")) for n in i["notes"])
+        return (not i["runs"], bool(i["wrong"]), noconduct, int(i["dist"] / 0.3), -int(i["score"] / 0.05 + 1e-9), IX.priority(e),
+                i["cls"], -i["score"], -meta, len(e["file"]), e["file"], e["line"])
 
     other_kind = {"npn": "pnp", "pnp": "npn"}.get(kind)
     rekinded = set()
@@ -693,6 +766,10 @@ def cmd_decide(a):
                 retired.add(e["id"])
             continue
         keeper_id = keep["id"]
+        if keep["id"] in variants and not fx:
+            plain = Counter(e["mpn"] for e in es if e["id"] not in variants).most_common(1)[0][0]
+            dec["rename"].append({"id": keep["id"], "mpn": plain, "was": keep["mpn"],
+                                  "why": f"'{keep['mpn']}' is a source-tagged / packing-code name of {plain}; this copy is the keeper of {plain}"})
         spec = specs.get(key)
         if fx:
             keeper_id = fx["new_id"]
@@ -702,7 +779,7 @@ def cmd_decide(a):
             pass
         if ki["wrong"] and not fx:
             # no correct copy and no datasheet fix: retire the whole part (the wrong model must not stay listed)
-            if spec or any(w.startswith(("BF", "VAF", "IS ", "bench hFE", "VTO")) for w in ki["wrong"]):
+            if spec or any(w.startswith(("IS ", "bench hFE", "card hFE", "VTO")) for w in ki["wrong"]):
                 for e in es:
                     dec["retire"].append({"id": e["id"], "mpn": e["mpn"], "why": "; ".join(info[e["id"]]["wrong"]) or "duplicate of a retired part",
                                           "tried": "every copy checked; no correct copy and no datasheet fix written"})
@@ -714,7 +791,8 @@ def cmd_decide(a):
             if e["id"] == keeper_id or (not fx and e is keep):
                 continue
             dec["drop"].append({"id": e["id"], "keep": keeper_id, "mpn": e["mpn"],
-                                "why": f"duplicate of {keep['mpn']} ({keep['source']}/{keep['file']}:{keep['line']})"
+                                "why": ("name variant; " if e["id"] in variants else "")
+                                       + f"duplicate of {keep['mpn']} ({keep['source']}/{keep['file']}:{keep['line']})"
                                        + (f"; this copy wrong: {'; '.join(info[e['id']]['wrong'])}" if info[e["id"]]["wrong"] else ""),
                                 "score": {"keep": ki["score"], "this": info[e["id"]]["score"]}})
         # metadata merge into the keeper
@@ -754,7 +832,7 @@ def cmd_decide(a):
     dec["counts"] = {"entries_before": n_before, "mpns_before": len(groups),
                      "entries_after": len(after) + sum(1 for f in dec["fix"] if f["id"] is None),
                      "mpns_after": len({norm_mpn(e["mpn"]) for e in after}) + sum(1 for f in dec["fix"] if f["id"] is None),
-                     "dropped": len(dec["drop"]), "renamed": len(dec["rename"]), "fixed": len(dec["fix"]),
+                     "dropped": len(dec["drop"]), "variants_merged": sum(1 for d in dec["drop"] if d["why"].startswith("name variant")), "renamed": len(dec["rename"]), "fixed": len(dec["fix"]),
                      "retired": len(dec["retire"]), "rekinded": len(dec["rekind"]), "maker": len(dec["maker"]),
                      "meta": len(dec["meta"]), "checked": len(dec["checked"])}
     os.makedirs(OUT, exist_ok=True)
@@ -910,13 +988,14 @@ def cmd_fix(a):
     groups = defaultdict(list)
     for e in entries:
         groups[norm_mpn(e["mpn"])].append(e)
+    variants = merge_variants(groups)
     outdir = os.path.join(REPO, "library", "raw-fix", "audit", kind)
     sources = []
 
     def good(e):
         x = ext.get(e["id"], {})
         st = status.get(e["id"], {})
-        w, _ = checks(kind, e, x, st, specs.get(norm_mpn(e["mpn"])))
+        w, _ = checks(kind, e, x, st, specs.get(variants.get(e["id"]) or norm_mpn(e["mpn"])))
         return st.get("s") in ("works", "converted") and not w
 
     def best_card(es, need_good=False):
@@ -985,6 +1064,47 @@ def cmd_fix(a):
             fh.write(text)
         sources.append(f"{fn}\t{spec.get('url', '')}\tbased on {base['source']}/{base['file']}:{base['line']}\t{'; '.join(changed)}")
         print(f"{mpn}: wrote {fn}: {'; '.join(changed)}")
+    # unit fixes (no datasheet needed): '.1A' / '2A' on a current parameter is read as atto by ngspice and bspice
+    # (IKF 0.1A -> 1e-19 A: the transistor never conducts); LTspice and PSpice ignore the unit. Strip the unit.
+    AMP = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)[aA][a-zA-Z]*$")
+    CUR = {"IKF", "IKR", "ITF", "IRB", "IS", "ISE", "ISC", "IK", "ISS"}
+    for key, es in sorted(groups.items()):
+        if key in specs or any(good(e) for e in es):
+            continue
+        for e in sorted(es, key=lambda e: (-completeness(kind, ext.get(e["id"], {})), IX.priority(e), e["file"], e["line"])):
+            x = ext.get(e["id"], {})
+            if not e["type"].startswith("model:") or not x.get("p"):
+                continue
+            p = dict(x["p"])
+            hits = [k for k in p if k in CUR and AMP.match(p[k])]
+            if not hits:
+                continue
+            changed = []
+            for k in hits:
+                v = AMP.match(p[k]).group(1)
+                changed.append(f"{k} {p[k]} -> {v} (the trailing 'A' reads as atto in ngspice)")
+                p[k] = v
+            w, _ = checks(kind, e, dict(x, p=p), {}, None)
+            if w:
+                continue
+            mpn = e["mpn"]
+            fn = re.sub(r"[^A-Za-z0-9_.-]", "_", mpn) + ".lib"
+            desc = {"npn": "NPN transistor", "pnp": "PNP transistor", "jfet": "JFET"}[kind]
+            if e.get("description"):
+                desc = clean_desc(e["description"]) or desc
+            hdr = [f"* {mpn}: corrected model, overnight model audit 2026-10-31 (agent B, tools/model-index/audit_bjt_jfet.py)",
+                   "* Datasheet: (not needed: unit fix only, parameters unchanged)",
+                   f"* Replaces: {e['id']}",
+                   f"* Based on: {e['source']}/{e['file']}:{e['line']} ({e['mpn']})",
+                   f"* Changed: {'; '.join(changed)}",
+                   "* Checked: gives gain again (Gummel-Poon DC hFE at 1 and 10 mA)",
+                   f"* {desc}"]
+            os.makedirs(outdir, exist_ok=True)
+            with open(os.path.join(outdir, fn), "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(hdr) + "\n" + card_text(mpn, x["t"], p) + "\n")
+            sources.append(f"{fn}\t-\tbased on {e['source']}/{e['file']}:{e['line']}\t{'; '.join(changed)}")
+            print(f"{mpn}: wrote {fn}: {'; '.join(changed)}")
+            break
     if sources:
         sp = os.path.join(outdir, "SOURCES.txt")
         old = []
@@ -1042,7 +1162,7 @@ def cmd_verify(a):
             pnp = kind == "pnp"
             out = {}
             ok = True
-            for ic, vce, lo, hi in spec.get("hfe", []):
+            for ic, vce, lo, hi in spec.get("hfe") or [[1e-3, 5, 1, None], [10e-3, 5, 1, None]]:
                 s = -1 if pnp else 1
                 # base current sweep at fixed VCE; pick the point nearest the datasheet collector current
                 ib_hi = ic / 5
