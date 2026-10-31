@@ -422,7 +422,9 @@ impl Worker {
             let mut benches = discrete(class, bv);
             if let Class::Mos { vdmos: true, .. } = class {
                 if let (Some(k), Some(vto)) = (nums.get("ksubthres"), nums.get("vto").or(nums.get("vth0"))) {
-                    if let Some(vg) = bench::vdmos_vg_limit(*vto, *k) {
+                    // the converted deck carries the raised ksubthres (convert::vdmos_ksubthres); a card the
+                    // converter makes safe needs no gate limit (the raw text fails, the converted one runs)
+                    if let Some(vg) = bench::vdmos_vg_limit(*vto, crate::convert::vdmos_ksubthres(*k)) {
                         bench::limit_gate(&mut benches, vg);
                     }
                 }

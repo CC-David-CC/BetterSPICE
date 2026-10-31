@@ -412,7 +412,11 @@ const VDMOS_LIVE: &[&str] = &[
 fn map_vdmos(list: &[(String, f64)], m: &BTreeMap<String, f64>, params: &[Param]) -> Mapped {
     let pch = params.iter().any(|p| p.key == "pchan");
     let ty = if pch { "pmos" } else { "nmos" };
-    let pass = pass_through(list, "VDMOS", canon_vdmos, VDMOS_LIVE);
+    let mut pass = pass_through(list, "VDMOS", canon_vdmos, VDMOS_LIVE);
+    // the live engine uses ngspice's weak-inversion equation and overflows the same way: same value as the converter
+    if let Some(k) = pass.p.get_mut("ksubthres") {
+        *k = crate::convert::vdmos_ksubthres(*k);
+    }
     let mut unsupported = vec![];
     let nz = |k: &str| m.get(k).map(|v| *v != 0.0 && v.is_finite()).unwrap_or(false);
     if nz("rthjc") || nz("cthj") {

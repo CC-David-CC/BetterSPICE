@@ -97,6 +97,24 @@ pub(crate) fn known_params(mtype: &str, level: Option<f64>) -> Option<&'static [
 }
 
 /// LTspice / PSpice metadata keys that are never device parameters.
+/// Smallest VDMOS `ksubthres` ngspice can evaluate over a realistic gate drive. Its weak-inversion term is
+/// `ksubthres * ln(1 + exp((Vgs - Vto) / ksubthres))` (vdmosload.c), and exp() overflows once the argument passes
+/// ~709: the device current becomes inf / NaN and the operating point never converges ("timestep too small").
+/// LTspice evaluates the same cards without trouble, so AOS cards in its standard.mos use ksubthres = 0.01, 0.001,
+/// 0.0001 or 0 (27 of AOS's 79 VDMOS cards there; AO4614B_N, AOD4185 fail at any Vgs above Vto + 0.07 V).
+/// 0.04 keeps the argument below 709 up to Vgs - Vto = 28 V; above threshold the current is unchanged (the term is
+/// Vgs - Vto there), only the knee at threshold is rounded over ~0.1 V instead of ~1 mV.
+pub const VDMOS_KSUBTHRES_MIN: f64 = 0.04;
+
+/// The `ksubthres` the converter writes for a card that gives `k` (see [`VDMOS_KSUBTHRES_MIN`]).
+pub fn vdmos_ksubthres(k: f64) -> f64 {
+    if k.is_finite() && k >= VDMOS_KSUBTHRES_MIN {
+        k
+    } else {
+        VDMOS_KSUBTHRES_MIN
+    }
+}
+
 const META: &[&str] = &["mfg", "vpk", "iave", "vceo", "icrating", "qg", "vds", "type", "dev", "lot", "manufacturer", "iave", "vrrm", "ifsm"];
 const IDEAL_DIODE: &[&str] = &["ron", "roff", "vfwd", "vrev", "rrev", "ilimit", "revilimit", "epsilon", "revepsilon"];
 
@@ -2371,6 +2389,20 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
             cx.note(k, format!(".model {name} {mtype}: parameters ngspice does not have were removed: {}.", dropped.join(", ")), line);
         }
     }
+    // VDMOS ksubthres below what ngspice's exp() survives (LTspice-only AOS cards): raised, see VDMOS_KSUBTHRES_MIN
+    if mtype == "VDMOS" {
+        for p in params.iter_mut() {
+            if p.key != "ksubthres" {
+                continue;
+            }
+            let Some(v) = p.value.as_deref().and_then(spice_num) else { continue };
+            if v < VDMOS_KSUBTHRES_MIN {
+                p.value = Some(fmt_num(VDMOS_KSUBTHRES_MIN));
+                cx.rule("VDMOS ksubthres raised (ngspice exp() overflow)");
+                cx.note(k, format!(".model {name} VDMOS: ksubthres={} overflows ngspice's subthreshold exp() above Vgs = Vto + {:.2} V; raised to {}.", fmt_num(v), 690.0 * v.max(0.0), fmt_num(VDMOS_KSUBTHRES_MIN)), line);
+            }
+        }
+    }
     // ngspice reads a model card in order: `level` (and `version`) must come before the parameters of that level, or
     // the card is a level-1 MOSFET and its bin limits (`lmin lmax wmin wmax level=54`, the SkyWater RF cells) are
     // unknown ("could not find a valid modelname")
@@ -3879,6 +3911,29 @@ mod tests {
         assert!(t.contains("CE3_lx1 E3_lx1 0"), "{t}");
         assert!(c.rules.contains_key("LAPLACE->state-space"));
         assert!(c.unsupported().is_none(), "{:?}", c.diags);
+    }
+
+    #[test]
+    fn vdmos_tiny_ksubthres_is_raised() {
+        // AO4614B_N from LTspice's standard.mos: ksubthres=.0001 overflows ngspice's exp() at Vgs > 2.75 V
+        let card = ".model AO4614B_N VDMOS(Kp=19.4363 Rs=0.006 Rd=0.0105 Rg=4.6 Vto=2.68 mtriode=1.2 Ksubthres=.0001 Lambda=0.14 Cgdmax=349p Cgdmin=17p Cgs=473p tt=26n A=0.24 Is=7.78E-15 N=0.896 Rb=0.007406 m=0.963 Vj=4.79 Cjo=190.0pF mfg=AOS Vds=40 Ron=24m Qg=4.3n)
+";
+        let c = conv(card, "AO4614B_N");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("ksubthres=0.04"), "{t}");
+        assert!(!t.contains("ksubthres=0.0001") && !t.contains("ksubthres=.0001"), "{t}");
+        assert!(t.contains("vto=2.68") && t.contains("kp=19.4363"), "{t}");
+        assert!(c.rules.contains_key("VDMOS ksubthres raised (ngspice exp() overflow)"));
+        // zero (AOS AON6407-style) is raised too; a usable value is left alone
+        let t = conv(".model Z VDMOS(Vto=2 Kp=10 Ksubthres=0)
+", "Z").deck.text().to_ascii_lowercase();
+        assert!(t.contains("ksubthres=0.04"), "{t}");
+        let c = conv(".model K VDMOS(pchan Vto=-2 Kp=10 ksubthres=0.1)
+", "K");
+        assert!(c.deck.text().to_ascii_lowercase().contains("ksubthres=0.1"), "{}", c.deck.text());
+        assert!(!c.rules.contains_key("VDMOS ksubthres raised (ngspice exp() overflow)"));
+        assert_eq!(vdmos_ksubthres(0.0001), VDMOS_KSUBTHRES_MIN);
+        assert_eq!(vdmos_ksubthres(0.2), 0.2);
     }
 
     #[test]
