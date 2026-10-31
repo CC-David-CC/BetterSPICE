@@ -41007,6 +41007,50 @@
    "datasheet": "https://www.retroamplis.com/WebRoot/StoreES2/Shops/62070367/MediaGallery/Datasheets/2SK30A_-_TGS.pdf",
    "read": "re-read",
    "result": "no model in the catalog"
+  },
+  {
+   "mpn": "2N5459",
+   "keep": "f1d31bc9d36398db",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbf5459-d.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild 2N5457-5459 / MMBF5457-5459: 2N5459 IDSS 4-16 mA at VDS 15 V, VGS(off) -2 to -8 V at 10 nA",
+   "bench": "IDSS 8.0 mA, VGS(off) 4.5 V",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "J107",
+   "keep": "caeb1e0bb0c54c90",
+   "datasheet": "https://www.farnell.com/datasheets/12110.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild J105/J106/J107: J107 IDSS 100 mA min at VDS 15 V, VGS(off) -0.5 to -4.5 V at VDS 5 V / 1 uA, rDS(on) 8 ohm max",
+   "bench": "IDSS 162 mA, VGS(off) 2.9 V",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "PMBF4393",
+   "keep": "ab6a91824e51585a",
+   "datasheet": "https://www.farnell.com/datasheets/79996.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild PN4391-93 / MMBF4391-93 (the Nexperia PMBF4393 sheet is not reachable): 4393 IDSS 5-30 mA at VDS 20 V, VGS(off) -0.5 to -3 V at 1 nA",
+   "bench": "IDSS 20.5 mA, VGS(off) 1.35 V",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "MMBF5457",
+   "keep": null,
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbf5457-d.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild MMBF5457: IDSS 1-5 mA at VDS 15 V, VGS(off) -0.5 to -6 V at 10 nA (read; no MMBF5457 entry in the catalog)",
+   "bench": "-",
+   "result": "no model in the catalog",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "counts": {

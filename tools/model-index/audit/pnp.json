@@ -70686,6 +70686,42 @@
    "description": "BJTs PNP, Zetex",
    "id": "638c4d6272e65509",
    "why": "taken from dropped copies of ZTX953"
+  },
+  {
+   "id": "4514dd8d25509bb3",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "mun5112t1: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "a03cbed0bd38a088",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "mun5113t1: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "4b364bc0504eb1ae",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "nstb1005dxv5t1_pnp: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "rename": [
@@ -72754,6 +72790,16 @@
    "mpn": "q2t639b",
    "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
    "changed": "ISE 1n -> 1.205e-12 (hFE at 10 mA 0.435 -> 84; card BF 105); ISC 1n -> 1.205e-12 (same factor as ISE)"
+  },
+  {
+   "id": "d081fcaaca9a8717",
+   "new_id": "21e08c71733286ee",
+   "file": "library/raw-fix/audit/pnp/MJE2955.lib",
+   "mpn": "MJE2955",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mje2955t-d.pdf (MJE2955T, same die, read 2026-10-31: hFE 20-100 at 4 A / 4 V and 5 min at 10 A, VCE(sat) 1.1 V max at 4 A / 400 mA and 8 V at 10 A / 3.3 A, VCEO(sus) 60 V, fT 2 MHz min)",
+   "changed": "the kept STMicro card (IKF given twice, 0.8 then 0.4) gives hFE 6.6 at 4 A and 26.6 V at 4 A / 0.4 A; replaced by ON Semiconductor's mje2955t Micro-Cap card",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "retire": [
@@ -78962,6 +79008,160 @@
    "datasheet": "https://www.mikrocontroller.net/attachment/18117/BC327.PDF",
    "read": "re-read",
    "result": "no model in the catalog"
+  },
+  {
+   "mpn": "2N2905",
+   "keep": "16e228292408eae1",
+   "datasheet": "https://pdf.direnc.net/upload/2n2905-transistor-bjt-pnp-to-205-datasheet.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Philips 2N2905/2N2905A: 2N2905 hFE 35 / 50 / 75 at 0.1 / 1 / 10 mA, 100-300 at 150 mA, 30 at 500 mA (10 V); VCE(sat) 0.4 V at 150 mA / 15 mA and 1.6 V at 500 mA / 50 mA; Cc 8 pF; fT 200 MHz",
+   "bench": "hFE 210 / 231 / 238 / 214 / 168, VCE(sat) 0.17 V and 0.49 V, Cob 3.3 pF, fT 254 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "2N2905A",
+   "keep": "7a9112fa73102792",
+   "datasheet": "https://pdf.direnc.net/upload/2n2905-transistor-bjt-pnp-to-205-datasheet.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "same Philips sheet, 2N2905A: hFE 75 / 100 / 100 at 0.1 / 1 / 10 mA, 100-300 at 150 mA, 50 at 500 mA; VCE(sat) 0.4 V and 1.6 V; fT 200 MHz",
+   "bench": "hFE 214 / 236 / 243 / 220 / 173, VCE(sat) 0.15 V and 0.41 V, Cob 3.5 pF, fT 254 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "2N4125",
+   "keep": "f134d40fe9640cde",
+   "datasheet": "https://www.farnell.com/datasheets/1765356.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "2N4125/2N4126 sheet: hFE 50-150 at 2 mA / 1 V and 25 min at 50 mA, VCE(sat) 0.4 V max at 50 mA / 5 mA, fT 200 MHz min, Ccb 4.5 pF max",
+   "bench": "hFE 75 and 44, VCE(sat) 0.19 V, Cob 2.8 pF, fT 693 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "2N5086",
+   "keep": "06e911dce0ee83ef",
+   "datasheet": "https://farnell.com/datasheets/59723.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild 2N5086/2N5087: 2N5086 hFE 150-500 at 100 uA / 5 V, 150 min at 1 and 10 mA, VCE(sat) 0.3 V max at 10 mA / 1 mA, fT 40 MHz min at 0.5 mA, Ccb 4 pF max",
+   "bench": "hFE 290 / 287 / 277, VCE(sat) 0.06 V, Cob 2.8 pF, fT 95 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "BD244A",
+   "keep": "e6b5c542622b4987",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "onsemi BD243B/C and BD244B/C: hFE 30 min at 0.3 A / 4 V and 15 min at 3 A, VCE(sat) 1.5 V max at 6 A / 1 A, fT 3 MHz min (BD244A is not in this sheet; limits of the series)",
+   "bench": "hFE 104 and 35, VCE(sat) 0.56 V at 6 A / 1 A, fT 6.8 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "BD678",
+   "keep": "478da5a6b01e04c0",
+   "datasheet": "https://www.electrokit.com/upload/product/40320/40320678/40320678.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "onsemi BD676/BD678/BD680/BD682 PNP Darlington sheet (the earlier check had cited the NPN BD675 sheet): hFE 750 min at 1.5 A / 3 V, VCE(sat) 2.5 V max at 1.5 A / 30 mA, VCEO 45 / 60 / 80 / 100 V, hfe 1 min at 1 MHz",
+   "bench": "hFE 1541, VCE(sat) 2.11 V at 1.5 A / 30 mA",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "BD680",
+   "keep": "b8ba8e90e309d767",
+   "datasheet": "https://www.electrokit.com/upload/product/40320/40320678/40320678.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "same PNP sheet (80 V rating; hFE 750 min, VCE(sat) 2.5 V)",
+   "bench": "same card as BD678: hFE 1541, VCE(sat) 2.11 V",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "BD682",
+   "keep": "8125fc39de3d301a",
+   "datasheet": "https://www.electrokit.com/upload/product/40320/40320678/40320678.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "same PNP sheet (100 V; hFE 750 min, VCE(sat) 2.5 V)",
+   "bench": "same card as BD678: hFE 1541, VCE(sat) 2.11 V",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "MMBT4403",
+   "keep": "ad547655bd5575dd",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbt4403-d.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild MMBT4403: hFE 30 / 60 / 100 at 0.1 / 1 / 10 mA (1 V), 100-300 at 150 mA / 2 V, 20 at 500 mA; VCE(sat) 0.4 V at 150 mA / 15 mA and 0.75 V at 500 mA / 50 mA; fT 200 MHz min; Ccb 8.5 pF max",
+   "bench": "hFE 115 / 160 / 192 / 162 / 90, VCE(sat) 0.15 V and 0.36 V, Cob 4.9 pF, fT 493 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "MMBT5401",
+   "keep": "1f9de3c5148707c1",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbt5401-d.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild MMBT5401: hFE 50 min at 0.1 mA / 5 V, 60-240 at 10 mA, 50 min at 50 mA; VCE(sat) 0.2 V at 10 mA / 1 mA and 0.5 V at 50 mA / 5 mA; fT 100-300 MHz; Cob 6 pF max",
+   "bench": "hFE 54 / 128 / 97, VCE(sat) 0.10 V and 0.21 V, Cob 6.1 pF (2 % over the maximum, measured at 1 MHz), fT 195 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "MMBTA92",
+   "keep": "4e230cd5084399a4",
+   "datasheet": "https://pdf.direnc.net/upload/mmbta92-datasheet.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild MMBTA92 / PZTA92 rev 1.1.0 (March 2014): hFE 25 / 40-250 / 25 at 1 / 10 / 30 mA (10 V), VCE(sat) 0.5 V max at 20 mA / 2 mA, fT 50 MHz min, Ccb 6 pF max",
+   "bench": "hFE 82 / 82 / 78, VCE(sat) 0.26 V, Cob 1.6 pF, fT 95 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "PZTA92",
+   "keep": "674ce5888ec1f045",
+   "datasheet": "https://pdf.direnc.net/upload/mmbta92-datasheet.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "same Fairchild MMBTA92 / PZTA92 sheet",
+   "bench": "hFE 69 / 66 / 49, VCE(sat) 0.05 V, Cob 2.4 pF, fT 82 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "PN2907A",
+   "keep": "2ce6c444dba46c62",
+   "datasheet": "https://www.farnell.com/datasheets/1718089.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild PN2907A / MMBT2907A / PZT2907A: hFE 100-300, VCE(sat) 0.4 V max at 150 mA / 15 mA and 1.6 V at 500 mA / 50 mA, fT 200 MHz min, Cobo 8 pF max",
+   "bench": "hFE 214 / 236 / 243 / 220 / 173, VCE(sat) 0.15 V and 0.41 V, Cob 3.5 pF, fT 254 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "PN3906",
+   "keep": null,
+   "datasheet": "https://web.ece.ucsb.edu/~ilan/Classes/ECE2A_F2010/labs/Datasheets/2n3906.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild 2N3906 / MMBT3906 / PZT3906 family: hFE 60 / 80 / 100-300 / 60 / 30 at 0.1 / 1 / 10 / 50 / 100 mA (1 V), VCE(sat) 0.25 V and 0.4 V, fT 250 MHz min, Cobo 4.5 pF max (read; no PN3906 entry in the catalog)",
+   "bench": "-",
+   "result": "no model in the catalog",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "counts": {

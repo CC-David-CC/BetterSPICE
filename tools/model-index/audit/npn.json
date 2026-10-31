@@ -108622,6 +108622,14 @@
     "keep": null,
     "this": null
    }
+  },
+  {
+   "id": "2c56e91ec59a41ab",
+   "keep": "301a39ed44350b58",
+   "mpn": "TIP142-B2SPICE",
+   "why": "B2 Spice version of the same die as TIP142 (nodes 1 = collect, 2 = base, 3 = emitter); its models carry T_ABS={temp_abs}, which ngspice does not know, so it cannot be fixed without becoming a copy of TIP142; the TIP142 keeper (hFE >= 1000 at 5 A) stands",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "meta": [
@@ -111495,6 +111503,198 @@
    "description": "ZETEX ZTX327 Spice model Last revision 24/2/94",
    "id": "36fb41d134b32eca",
    "why": "taken from dropped copies of ZTX327"
+  },
+  {
+   "id": "3daa515350484cb8",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "MJ10000: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "af8341b02a5fd88e",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "MJ10007: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "d93ec823038b5259",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "MJ10009: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "34066b4a2db5966b",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "MJ10015: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "aded0913dbf2bddd",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "MJ10020: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "925587e369d87c2b",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "MJ10022: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "443a82145ba9bc6e",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "BUT33: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "e1d7cac39dfd9d86",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "BUT34: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "aa48b9735b236076",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "mje5740: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "558956616467d3ab",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "mje5742: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "c57daebb1a20409a",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "emc5dxv5t1-npn: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "774b79ff870faf40",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "mun2237t1g: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "71079aa17223c430",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "mun2211t1: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "13cf4406805821c7",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "PXTA14_PH: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "4eb6268d1f3a01ed",
+   "pins": [
+    "C",
+    "B",
+    "E"
+   ],
+   "pin_order": "CBE",
+   "why": "PMD16K: node order settled from the subcircuit body (collector of the output device on node 1, base on node 2, emitter on node 3) and its header comment where it has one (Node 1 -> collect, 2 -> base, 3 -> emitter); the declared order 1 2 3 is C B E",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "9e60cda524c0acad",
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "why": "NESG2021M05: Qnpn 2 1 3 with Lb 5 7, Lc 2 8, Le 6 9: node 7 is the base lead, node 8 the collector lead, node 9 the emitter lead (B C E); in that order the bench gives hFE 231 at 1 mA and 180 at 10 mA, in C B E only an inverted leak",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "rename": [
@@ -114287,6 +114487,76 @@
    "mpn": "Q2T630G",
    "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
    "changed": "ISE 1e-7 -> 4.322e-14 (hFE at 10 mA 0.000127 -> 64; card BF 80); ISC 1E-6 -> 4.322e-13 (same factor as ISE)"
+  },
+  {
+   "id": "021a9e95371ee00d",
+   "new_id": "c54cfe866efd5ea4",
+   "file": "library/raw-fix/audit/npn/BD243A.lib",
+   "mpn": "BD243A",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf (onsemi BD243B/C and BD244B/C series; BD243A uses the same limits: hFE 30 min at 0.3 A / 4 V, 15 min at 3 A / 4 V, VCE(sat) 1.5 V max at 6 A / 1 A, fT 3 MHz min)",
+   "changed": "the kept Philips card (RE = RC = 0.70 ohm) saturates at 9.2 V at 6 A / 1 A, datasheet 1.5 V max; replaced by the Bordodynov BD243A card (same collection as the BD244A keeper)",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "2890e5e3e48c9851",
+   "new_id": "d05b87f1b6a37c0e",
+   "file": "library/raw-fix/audit/npn/TIP31.lib",
+   "mpn": "TIP31",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf (onsemi TIP31/32 series: hFE 25 min at 1 A / 4 V, 10-50 at 3 A / 4 V, VCE(sat) 1.2 V max at 3 A / 375 mA, fT 3 MHz min)",
+   "changed": "the kept card saturates at 1.49 V at 3 A / 375 mA, datasheet 1.2 V max; replaced by ON Semiconductor's own Micro-Cap card",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "46d1bacd5e3194aa",
+   "new_id": "9a1113bf95a878ef",
+   "file": "library/raw-fix/audit/npn/TIP31A.lib",
+   "mpn": "TIP31A",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf (onsemi TIP31/32 series: hFE 25 min at 1 A / 4 V, 10-50 at 3 A / 4 V, VCE(sat) 1.2 V max at 3 A / 375 mA, fT 3 MHz min)",
+   "changed": "the kept card (RC 1 ohm, RB 10 ohm) saturates at 4.4 V at 3 A / 375 mA, datasheet 1.2 V max; replaced by ON Semiconductor's Micro-Cap card",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "e6021d2911283d58",
+   "new_id": "5687d7b9bfe32a23",
+   "file": "library/raw-fix/audit/npn/TIP31B.lib",
+   "mpn": "TIP31B",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf (onsemi TIP31/32 series: hFE 25 min at 1 A / 4 V, 10-50 at 3 A / 4 V, VCE(sat) 1.2 V max at 3 A / 375 mA, fT 3 MHz min)",
+   "changed": "the kept card (RC 1 ohm, RB 10 ohm) saturates at 4.4 V at 3 A / 375 mA, datasheet 1.2 V max; replaced by ON Semiconductor's Micro-Cap card",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "78ed5601829aa879",
+   "new_id": "9da97d339195f2d4",
+   "file": "library/raw-fix/audit/npn/TIP31C.lib",
+   "mpn": "TIP31C",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf (hFE 25 min at 1 A / 4 V, 10-50 at 3 A / 4 V, VCE(sat) 1.2 V max at 3 A / 375 mA, fT 3 MHz min)",
+   "changed": "the kept card (RC 1 ohm, RB 10 ohm) saturates at 4.4 V at 3 A / 375 mA, datasheet 1.2 V max; replaced by Central Semiconductor's own model (unchanged)",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "80f04565452f5a38",
+   "new_id": "13cf4406805821c7",
+   "file": "library/raw-fix/audit/npn/PXTA14_PH.lib",
+   "mpn": "PXTA14_PH",
+   "datasheet": "not read (Nexperia / NXP PXTA14 sheets return HTTP 403; search excerpts disagree on hFE min, 10000 against 20000), wiring fix only",
+   "changed": "the vendor subcircuit has the emitter inductor on node 333 while both emitters sit on node 33 (floating): hFE 0 in every pin order; LE 3 333 -> LE 3 33",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "e815c5b270648c56",
+   "new_id": "4eb6268d1f3a01ed",
+   "file": "library/raw-fix/audit/npn/PMD16K.lib",
+   "mpn": "PMD16K",
+   "datasheet": "https://www.mouser.com/datasheet/2/68/pmd16k-17k-1368123.pdf (Central Semiconductor PMD16K60/80/100; the PDF could not be fetched, the limits come from a search excerpt of it: hFE 1k-20k at 10 A / 3 V, VCE(sat) 2.0 V max at 10 A / 40 mA) - not read in full",
+   "changed": "IK=.8A and IK=7.5A read the A as atto, both transistors had no gain (hFE 0); IKF written as numbers, SPICE2 names written out",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "retire": [
@@ -125117,6 +125387,22 @@
    "to": "other",
    "mpn": "ZXCT1009F",
    "why": "not a transistor (thyristor / triac / sidactor / tube / opto / reference / IC block / test bench: zetex.lib); pin-order bench: IB 10 uA: ngspice: {\"at\":[],\"code\":\"E_NGSPICE\",\"file\":\"D:/BetterSPICE-temp/agents/B/pins/t; IB 100 uA: ngspice: Warning:"
+  },
+  {
+   "id": "5b3064c6565382a4",
+   "to": "other",
+   "mpn": "BCV65_PH",
+   "why": "4-pin NPN / PNP matched pair (BC847B + BC857B sharing base 2 and emitter 4; collectors on pins 1 and 3, the SOT143B pinning), not a single transistor",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "id": "fdb1472609e274a1",
+   "to": "other",
+   "mpn": "mdc1000",
+   "why": "input / output / return protection block (two diodes, an NPN and a PNP latched across a 5k / 15k divider), not a transistor",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "maker": [
@@ -135773,6 +136059,116 @@
    "datasheet": "https://web.iitd.ac.in/~shouri/ell304/labs/datasheets/bc107.pdf",
    "read": "re-read",
    "result": "no model in the catalog"
+  },
+  {
+   "mpn": "2N3440",
+   "keep": "5cc327a5e756f1df",
+   "datasheet": "https://www.farnell.com/datasheets/1697390.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Multicomp 2N3440 sheet: VCEO(sus) 250 V, hFE 40-160 at 20 mA / 10 V, VCE(sat) < 0.5 V at 50 mA / 4 mA, Cob < 10 pF, fT > 15 MHz",
+   "bench": "hFE 75.5, VCE(sat) 0.35 V, Cob 8.0 pF, fT 60 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "2N3773",
+   "keep": "f6013bb4d0409404",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n3773-d.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "onsemi 2N3773: VCEO(sus) 140 V, hFE 15-60 at 8 A / 4 V and 5 min at 16 A, VCE(sat) 1.4 V max at 8 A / 0.8 A and 4 V at 16 A / 3.2 A",
+   "bench": "hFE 46 and 25, VCE(sat) 0.52 V and 0.95 V",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "2SC945",
+   "keep": "544026f941ac479a",
+   "datasheet": "https://chipster.ru/upload/files/datasheet/1/8/5/185.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "NEC 2SC945: VCEO 50 V, hFE 50 min at 0.1 mA, 90-600 (R/Q/P/K groups) at 1 mA / 6 V, Cob 0.55-3 pF, fT 250 MHz typ, VCE(sat) 0.15-0.3 V at 100 mA / 10 mA",
+   "bench": "hFE 226 and 229, VCE(sat) 0.28 V, Cob 2.9 pF, fT 290 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "BD243A",
+   "keep": "021a9e95371ee00d",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "onsemi BD243B/C series: hFE 30 min at 0.3 A / 4 V, 15 min at 3 A, VCE(sat) 1.5 V max at 6 A / 1 A, fT 3 MHz min",
+   "bench": "keeper: hFE 88 and 35 but VCE(sat) 9.2 V at 6 A / 1 A and RC+RE 1.4 ohm (could not carry 3 A from 4 V); fix: hFE 104 / 58, VCE(sat) 0.68 V, fT 4.2 MHz",
+   "result": "fixed",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "MMBTA06",
+   "keep": "15d28f3b0a8e0e2d",
+   "datasheet": "https://www.diodes.com/assets/Datasheets/MMBTA05_MMBTA06.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Diodes DS30037 rev 18: hFE 100 min at 10 mA and at 100 mA / 1 V, VCE(sat) 0.25 V max at 100 mA / 10 mA, fT 100 MHz min at 10 mA / 2 V",
+   "bench": "hFE 196 and 171, VCE(sat) 0.17 V, fT 141 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "PMBT2222A",
+   "keep": "a0c1c48421391824",
+   "datasheet": "https://static.chipdip.ru/lib/429/DOC012429960.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Nexperia PMBT2222/PMBT2222A rev 6: hFE 35 / 50 / 75 at 0.1 / 1 / 10 mA (10 V), 100-300 at 150 mA / 10 V, 50 at 150 mA / 1 V, 40 at 500 mA; VCE(sat) 0.3 V max at 150 mA / 15 mA and 1 V at 500 mA / 50 mA; Cc 8 pF max",
+   "bench": "hFE 273-279 (0.1-10 mA), 222 at 150 mA, 195 at 1 V, 147 at 500 mA; VCE(sat) 0.12 V and 0.28 V; Cc 3.2 pF; fT 368 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "PMBT3904",
+   "keep": "196a6fc8366958ed",
+   "datasheet": "https://static.chipdip.ru/lib/956/DOC011956973.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Nexperia PMBT3904QA (same die as PMBT3904; the PMBT3904 sheet itself returns 403): hFE 100 / 180 / 300 at 10 mA / 1 V, 60 min at 0.1 mA, Cc 4 pF max",
+   "bench": "hFE 140 at 10 mA, 142 at 0.1 mA, 81 at 100 mA; VCE(sat) 0.08 V; Cc 3.2 pF; fT 467 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "PZTA42",
+   "keep": "2aaa9ce4bfa8145c",
+   "datasheet": "https://pdf.direnc.net/upload/mpsa42-datasheet.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Fairchild MPSA42 / MMBTA42 / PZTA42 rev 1.1.0: BVCEO 300 V, hFE 25 / 40 / 40 min at 1 / 10 / 30 mA (10 V), VCE(sat) 0.5 V max at 20 mA / 2 mA, fT 50 MHz min, Ccb 3 pF max",
+   "bench": "hFE 84 at all three points, VCE(sat) 0.07 V, Cob 1.7 pF, fT 56 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "SMBT3904",
+   "keep": "384d3fb17035b2d9",
+   "datasheet": "https://storage.sea.com.ua/tech_info/infineon/smbt3904_mmbt3904.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "Infineon SMBT3904 / MMBT3904: hFE 40 / 70 / 100-300 / 60 / 30 at 0.1 / 1 / 10 / 50 / 100 mA (1 V), VCE(sat) 0.2 V at 10 mA / 1 mA and 0.3 V at 50 mA / 5 mA, fT 300 MHz min, Ccb 4 pF max, pins 1 = B, 2 = E, 3 = C",
+   "bench": "hFE 206 / 220 / 202 / 131 / 90, VCE(sat) 0.09 V and 0.17 V, Cob 1.6 pF, fT 657 MHz",
+   "result": "ok",
+   "followup": true,
+   "agent_h": true
+  },
+  {
+   "mpn": "PN3904",
+   "keep": null,
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
+   "read": "re-read (followup H, 2026-10-31)",
+   "values_read": "onsemi 2N3903/2N3904: hFE 40 / 70 / 100-300 / 60 / 30 at 0.1 / 1 / 10 / 50 / 100 mA (1 V), VCE(sat) 0.2 / 0.3 V, fT 300 MHz min, Cobo 4 pF max (read; no PN3904 entry in the catalog)",
+   "bench": "-",
+   "result": "no model in the catalog",
+   "followup": true,
+   "agent_h": true
   }
  ],
  "counts": {
