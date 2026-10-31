@@ -35,6 +35,9 @@ USAGE
                                              Zdiff / Zodd / Zeven (e.g. tline-calc microstrip w=3m h=1.6m er=4.5)
   bspice help
 
+Every command takes --threads auto|N: threads for independent runs (verify circuits, folders) and ngspice's
+OpenMP device evaluation; auto (default, also BSPICE_THREADS=auto|N) = logical cores - 1.
+
 Numbers accept SI suffixes: 10m, 1u, 4.7k, 1meg. Exit codes: 0 ok, 1 diagnostics with errors, 2 usage error.";
 
 struct Args {
@@ -135,8 +138,39 @@ fn print_diags(file: Option<&str>, d: &[DiagJson]) {
     }
 }
 
+/// Take the global `--threads auto|N` (also `--threads=N`) out of the arguments and apply it (bs_cli::threads).
+/// Ok(false) when it was not given.
+fn take_threads(argv: &mut Vec<String>) -> Result<bool, String> {
+    let Some(i) = argv.iter().position(|a| a == "--threads" || a.starts_with("--threads=")) else { return Ok(false) };
+    let val = match argv[i].split_once('=') {
+        Some((_, v)) => {
+            let v = v.to_string();
+            argv.remove(i);
+            v
+        }
+        None if i + 1 < argv.len() && !argv[i + 1].starts_with("--") => {
+            let v = argv.remove(i + 1);
+            argv.remove(i);
+            v
+        }
+        None => return Err("--threads needs a value: auto or a whole number (for example --threads 4)".into()),
+    };
+    bs_cli::threads::apply(bs_engine::threads::parse(&val)?);
+    Ok(true)
+}
+
 fn main() -> ExitCode {
-    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let mut argv: Vec<String> = std::env::args().skip(1).collect();
+    match take_threads(&mut argv) {
+        Ok(true) => {}
+        Ok(false) => bs_cli::threads::apply(bs_engine::threads::setting()),
+        Err(m) => return usage_err(&m),
+    }
+    // hidden: a worker process for parallel ngspice runs (bs_ngspice pool), started by this program itself
+    if argv.first().map(String::as_str) == Some("ngspice-worker") {
+        return ExitCode::from(bs_ngspice::worker_main().clamp(0, 255) as u8);
+    }
+    bs_cli::threads::enable_ngspice_workers(&["ngspice-worker"]);
     let Some(cmd) = argv.first().cloned() else {
         println!("{USAGE}");
         return ExitCode::from(2);
@@ -575,13 +609,17 @@ fn cmd_verify(args: &Args) -> ExitCode {
         print_diags(Some(target), &[DiagJson::error("E_FILE", format!("No .bsc file with a .verify.json sidecar found in {target}."), "Add <name>.verify.json next to each circuit (see docs/VERIFICATION.md).")]);
         return ExitCode::from(1);
     }
-    // circuits verify side by side on every core (ngspice runs stay serialized); results keep the file order
+    // circuits verify side by side on the Threads setting's cores (overlapping ngspice runs go to worker processes,
+    // bs_ngspice pool); results keep the file order
     let grid = bs_verify::grid_ngspice();
+    let threads = bs_engine::threads::for_jobs(files.len());
+    let t_run = std::time::Instant::now();
     let results = bs_verify::par::map(&files, |f| {
         bs_verify::set_grid_ngspice(grid);
         eprintln!("verify {}", f.display());
         bs_verify::verify_file(f)
     });
+    eprintln!("{} ({} circuits in {:.1} s)", bs_engine::threads::label(threads), files.len(), t_run.elapsed().as_secs_f64());
     print!("{}", bs_verify::text_table(&results, args.flags.iter().any(|f| f == "failures")));
     let sm = bs_verify::summarize(&results);
     println!(
@@ -620,7 +658,7 @@ fn cmd_verify(args: &Args) -> ExitCode {
         }
     }
     if let Some(j) = args.opt(&["json"]) {
-        let v = json!({ "summary": sm, "results": results });
+        let v = json!({ "summary": sm, "threads": threads, "results": results });
         if let Err(e) = std::fs::write(j, serde_json::to_string_pretty(&v).unwrap_or_default()) {
             print_diags(Some(j), &[DiagJson::error("E_FILE", format!("Cannot write {j}: {e}."), "Check the folder exists and is writable.")]);
             return ExitCode::from(1);
