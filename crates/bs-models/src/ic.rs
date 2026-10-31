@@ -1281,16 +1281,18 @@ pub fn reference_measures_to(plots: &[Plot], shunt: bool, vmax: f64) -> BTreeMap
                 }
             }
             // dynamic resistance / line regulation over the top third of the sweep (10 V -> 15 V)
-            let v0 = vmax * 2.0 / 3.0;
-            if let (Some(a), Some(b)) = (y_at(&p.x, vo, v0), y_at(&p.x, vo, vmax)) {
+            // (a sweep that ended early, LT6654: the last point it reached)
+            let vend = p.x.last().copied().unwrap_or(vmax).min(vmax);
+            let v0 = vend * 2.0 / 3.0;
+            if let (Some(a), Some(b), true) = (y_at(&p.x, vo, v0), y_at(&p.x, vo, vend), vend > 3.0) {
                 if shunt {
                     let ia = (v0 - a) / 2.2e3;
-                    let ib = (vmax - b) / 2.2e3;
+                    let ib = (vend - b) / 2.2e3;
                     if ib > ia {
                         put(&mut m, "rout", Some(((b - a) / (ib - ia)).max(0.0)));
                     }
                 } else {
-                    put(&mut m, "line_reg", Some(((b - a) / (vmax - v0)).abs()));
+                    put(&mut m, "line_reg", Some(((b - a) / (vend - v0)).abs()));
                 }
             }
         }
@@ -2409,9 +2411,10 @@ fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, p
                     probes += 1;
                     let ok = if opamp {
                         // split ±5 V, then single 0-5 V (parts that tie their reference to the lower rail)
-                        [(5.0, -5.0), (5.0, 0.0)].iter().any(|&(vp, vn)| {
+                        // direct feedback, then 1 kΩ in the feedback path (current-feedback amplifiers)
+                        [(5.0, -5.0, 0.0), (5.0, 0.0, 0.0), (5.0, -5.0, 1e3), (5.0, 0.0, 1e3)].iter().any(|&(vp, vn, rf)| {
                             let mid = (vp + vn) / 2.0;
-                            let mut bn = opamp_benches_at(&roles, vp, vn, 1e-3).remove(0);
+                            let mut bn = opamp_benches_rf(&roles, vp, vn, 1e-3, 0.5, rf).remove(0);
                             // exactly the three points `buffer_ok_at` judges (±0.5 V around mid-supply)
                             bn.ana = Ana::Dc { src: "VIN".into(), start: mid - 0.5, stop: mid + 0.5, step: 0.5 };
                             probes += 1;
