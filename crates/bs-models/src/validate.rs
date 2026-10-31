@@ -199,13 +199,17 @@ pub struct Worker {
     /// the converted deck at once instead of waiting out the limit again (TLV9042: 2 x 20 s of a hopeless raw sweep, 1.4 s
     /// converted).
     raw_timed_out: bool,
+    /// A convergence failure of the raw text (not only a timeout) also sends the rest of the job to the converted deck once that
+    /// ran: set for comparators, whose threshold sweep fails in the raw text through three relax levels for every bench (TLV9042:
+    /// 8 s of failed raw runs, 1.4 s of converted ones).
+    pub skip_failed_raw: bool,
     /// Start of the job in hand (for `BSPICE_MODELS_TIMING`).
     job_start: Instant,
 }
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, job_start: Instant::now() }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, skip_failed_raw: false, job_start: Instant::now() }
     }
 
     /// Announce the run about to start (see `crumbs`).
@@ -271,7 +275,10 @@ impl Worker {
             }
             let timeout = if level >= 3 { self.timeout.mul_f64(1.5) } else { self.timeout };
             self.crumb(b, mode);
-            match ng::run(&a.lines, mode, timeout) {
+            let t_ng = Instant::now();
+            let ng_result = ng::run(&a.lines, mode, timeout);
+            timing(model, &format!("ngspice {} {:?} L{level} {}", b.name, mode, if ng_result.is_ok() { "ok" } else { "failed" }), t_ng);
+            match ng_result {
                 Ok(mut p) => {
                     if rev {
                         p.reverse();
@@ -416,6 +423,7 @@ impl Worker {
         timing(&job.mpn, "convert", t_convert);
         self.native_name = Some(conv.native_name(&name).to_string()).filter(|n| *n != name);
         self.raw_timed_out = false;
+        self.skip_failed_raw = false;
         let missing = deck.missing.first().cloned();
         if let Some((mname, mf, ml)) = &missing {
             let card = deck.origin.iter().position(|o| *o == Some((*mf, *ml))).map(|i| deck.lines[i].clone()).unwrap_or_default();
@@ -614,7 +622,7 @@ impl Worker {
                         o.status = "converted".into();
                         o.rules = rules;
                         self.last_plots = Some(plots);
-                        if f.kind == "timeout" {
+                        if f.kind == "timeout" || (self.skip_failed_raw && f.kind == "run") {
                             self.raw_timed_out = true;
                         }
                     }

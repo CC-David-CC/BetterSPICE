@@ -45,11 +45,14 @@ pub fn name_role(name: &str, class: Class) -> Option<&'static str> {
             "in+" | "+in" | "inp" | "inplus" | "vin+" | "vinp" | "vip" | "ip" | "noninv" | "noninverting" | "ni" | "+" | "pos" | "in1+" | "inpos" | "v+in" | "nin" | "plus" | "ninv" | "posin" | "inputp" | "+input" | "noninvinput" | "plusin" => "inp",
             "in-" | "-in" | "inn" | "inm" | "inminus" | "vin-" | "vinn" | "vinm" | "vim" | "im" | "inv" | "inverting" | "-" | "neg" | "in1-" | "inneg" | "v-in" | "minus" | "iin" | "negin" | "inputn" | "-input" | "invinput" | "minusin" => "inn",
             "v+" | "vcc" | "vdd" | "vs+" | "vpos" | "vp" | "+v" | "+vs" | "vsp" | "avdd" | "vcc+" | "vplus" | "+vcc" | "vc+" | "v++" | "vsupply" | "vs" | "posrail" => "vp",
-            "v-" | "vee" | "vss" | "vs-" | "vneg" | "vn" | "-v" | "-vs" | "vsn" | "gnd" | "agnd" | "vminus" | "vee-" | "vc-" | "-vee" | "com" | "0" | "negrail" => "vn",
+            "v-" | "vee" | "vss" | "vs-" | "vneg" | "vn" | "-v" | "-vs" | "vsn" | "gnd" | "agnd" | "vminus" | "vee-" | "vc-" | "-vee" | "com" | "0" | "negrail" | "vcc-" => "vn",
             // a ground reference next to separate supplies (audio power amplifiers: `Vpos Vneg GndPin`)
             "gndpin" | "ground" => "gnd",
-            "out" | "vout" | "vo" | "output" | "o" | "op" | "out+" | "q" => "out",
-            "en" | "enable" | "shdn" | "sd" | "shutdown" | "pd" | "ena" | "on" | "onoff" | "ce" | "shdnb" | "enb" => "en",
+            // LM311 / LM111 `COL_OUT` (open collector, pulled up by the bench) and `EMIT_OUT` (emitter, to ground)
+            "out" | "vout" | "vo" | "output" | "o" | "op" | "out+" | "q" | "colout" | "collector" | "coll" | "outcol" => "out",
+            "emitout" | "emitter" | "emit" | "outemit" => "gnd",
+            // strobe: normal operation with the pin open or high
+            "en" | "enable" | "shdn" | "sd" | "shutdown" | "pd" | "ena" | "on" | "onoff" | "ce" | "shdnb" | "enb" | "strobe" | "strob" | "stb" => "en",
             _ => return None,
         },
         Class::Regulator => return regulator_role(&n),
@@ -124,6 +127,116 @@ pub fn nominal_vout(mpn: &str) -> Option<f64> {
         }
     }
     None
+}
+
+/// Pin names of the LTspice symbol (`.asy`) of a model, in SPICE order: the LTspice library's models take numbered pins
+/// (`.subckt LT3008 1 2 3 4 5`) and the symbol is the only place that says which is which (`IN OUT ADJ GND _SHDN`).
+/// None when the machine has no LTspice install or no symbol of that name.
+pub fn symbol_pin_names(model: &str) -> Option<Vec<String>> {
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+    static INDEX: OnceLock<HashMap<String, PathBuf>> = OnceLock::new();
+    let idx = INDEX.get_or_init(|| {
+        let mut m = HashMap::new();
+        if let Some(la) = std::env::var_os("LOCALAPPDATA") {
+            let mut stack = vec![PathBuf::from(la).join("LTspice").join("lib").join("sym")];
+            while let Some(d) = stack.pop() {
+                let Ok(rd) = std::fs::read_dir(&d) else { continue };
+                for e in rd.flatten() {
+                    let p = e.path();
+                    if p.is_dir() {
+                        stack.push(p);
+                    } else if p.extension().map(|x| x.eq_ignore_ascii_case("asy")).unwrap_or(false) {
+                        if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
+                            m.entry(stem.to_ascii_lowercase()).or_insert(p.clone());
+                        }
+                    }
+                }
+            }
+        }
+        m
+    });
+    let p = idx.get(&model.to_ascii_lowercase())?;
+    parse_asy_pins(&std::fs::read(p).ok().map(|b| String::from_utf8_lossy(&b).into_owned())?)
+}
+
+/// `PINATTR PinName` / `PINATTR SpiceOrder` pairs of an LTspice symbol, ordered by SpiceOrder.
+pub fn parse_asy_pins(text: &str) -> Option<Vec<String>> {
+    let mut pins: Vec<(usize, String)> = vec![];
+    let mut name: Option<String> = None;
+    let mut order: Option<usize> = None;
+    let mut open = false;
+    let flush = |name: &mut Option<String>, order: &mut Option<usize>, pins: &mut Vec<(usize, String)>| {
+        if let (Some(n), Some(o)) = (name.take(), order.take()) {
+            pins.push((o, n));
+        }
+    };
+    for l in text.lines() {
+        let l = l.trim();
+        if l.starts_with("PIN ") {
+            if open {
+                flush(&mut name, &mut order, &mut pins);
+            }
+            open = true;
+            name = None;
+            order = None;
+        } else if let Some(r) = l.strip_prefix("PINATTR PinName ") {
+            name = Some(r.trim().to_string());
+        } else if let Some(r) = l.strip_prefix("PINATTR SpiceOrder ") {
+            order = r.trim().parse().ok();
+        }
+    }
+    if open {
+        flush(&mut name, &mut order, &mut pins);
+    }
+    if pins.is_empty() {
+        return None;
+    }
+    pins.sort_by_key(|p| p.0);
+    // SpiceOrder runs 1..n without gaps
+    if pins.iter().enumerate().any(|(i, p)| p.0 != i + 1) {
+        return None;
+    }
+    Some(pins.into_iter().map(|p| p.1).collect())
+}
+
+/// Role of a pin from a symbol's pin name: `ADJ/SENSE`, `SHDN/UVLO`, `_SHDN` take the first part that has a role.
+pub fn symbol_role(name: &str, class: Class) -> Option<&'static str> {
+    name.split(|c: char| matches!(c, '/' | ',' | ' ')).filter(|t| !t.is_empty()).find_map(|t| name_role(t, class))
+}
+
+/// Pin names a numbered-pin subcircuit has in its LTspice symbol, as names `name_role` reads for this class (the role the
+/// symbol name has, spelled the way the class's own tables spell it; a name without a role stays as it is). None when
+/// the pins are not all numbers, or there is no symbol with as many pins.
+pub fn effective_pin_names(model: &str, pins: &[String], class: Class) -> Option<Vec<String>> {
+    if pins.is_empty() || !pins.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())) {
+        return None;
+    }
+    if !matches!(class, Class::Opamp | Class::Comparator | Class::Regulator) {
+        return None;
+    }
+    let names = symbol_pin_names(model)?;
+    if names.len() != pins.len() {
+        return None;
+    }
+    Some(names.into_iter().map(|n| match (symbol_role(&n, class), class) {
+        (Some("inp"), _) => "in+".to_string(),
+        (Some("inn"), _) => "in-".to_string(),
+        (Some("vp"), _) => "v+".to_string(),
+        (Some("vn"), _) => "v-".to_string(),
+        (Some("out"), _) => "out".to_string(),
+        (Some("en"), _) => "en".to_string(),
+        (Some("gnd"), Class::Regulator) => "gnd".to_string(),
+        (Some("gnd"), _) => "gndpin".to_string(),
+        (Some("in"), _) => "in".to_string(),
+        (Some("adj"), _) => "adj".to_string(),
+        (Some("sense"), _) => "sense".to_string(),
+        (Some("enl"), _) => "enn".to_string(),
+        (Some("pg"), _) => "pg".to_string(),
+        (Some("float"), _) => "nc".to_string(),
+        _ => n,
+    }).collect())
 }
 
 /// Roles from the classic vendor comment "ladder" above a `.subckt` (TI / National / ADI):
@@ -291,7 +404,26 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
         }
         Class::Opamp if n == 3 => v.push(vec!["inp", "inn", "out"]),
         Class::Regulator if n >= 3 => {
-            for base in [["in", "gnd", "out"], ["in", "out", "gnd"], ["in", "adj", "out"], ["gnd", "in", "out"], ["out", "gnd", "in"], ["in", "out", "adj"]] {
+            // pins named in / out / adj without a ground (AMS1117-ADJ: `ADJ OUT IN`, LM317: the adjust pin is the reference)
+            if named.contains(&Some("in")) && named.contains(&Some("out")) && named.contains(&Some("adj")) && !named.contains(&Some("gnd")) {
+                v.push(named.iter().map(|r| r.unwrap_or("x")).collect());
+            }
+            // three-terminal regulators in every order of (in, out, ground) and (in, out, adjust): 78xx `IN GND OUT`,
+            // LM317 / LT1083 / LT1117 / AMS1117 `ADJ OUT IN`, LM340 `IN OUT GND`, ...
+            for base in [
+                ["in", "gnd", "out"],
+                ["in", "out", "gnd"],
+                ["in", "adj", "out"],
+                ["gnd", "in", "out"],
+                ["out", "gnd", "in"],
+                ["in", "out", "adj"],
+                ["gnd", "out", "in"],
+                ["adj", "out", "in"],
+                ["out", "in", "gnd"],
+                ["adj", "in", "out"],
+                ["out", "in", "adj"],
+                ["out", "adj", "in"],
+            ] {
                 let mut r: Vec<&'static str> = base.to_vec();
                 r.resize(n, "x");
                 v.push(r);
@@ -357,7 +489,16 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
         }
         _ => {}
     }
-    v.dedup();
+    // each order once (the first occurrence keeps its rank)
+    let mut seen: Vec<Vec<&'static str>> = vec![];
+    v.retain(|r| {
+        if seen.contains(r) {
+            false
+        } else {
+            seen.push(r.clone());
+            true
+        }
+    });
     v
 }
 
@@ -659,8 +800,20 @@ fn comparator_ok_at(m: &BTreeMap<String, f64>, vp: f64, vref: f64) -> bool {
     }
 }
 
+/// Adjust-pin divider (top from the output to the pin, bottom from the pin to ground) of the LM317 style bench: 240 Ω /
+/// 720 Ω gives 5 V from a 1.25 V reference that sits between the output and the adjust pin.
+pub const REG_DIV_LM317: (f64, f64) = (240.0, 720.0);
+/// Divider for feedback-type regulators (the pin is compared with a 0.5-1.25 V reference to ground): four times the
+/// reference, 2-5 V.
+pub const REG_DIV_FB: (f64, f64) = (3000.0, 1000.0);
+
 /// Linear regulator benches: line sweep with a 500 Ω load, load sweep at `vin_load`.
 pub fn regulator_benches(roles: &[&str], vmax: f64, vin_load: f64) -> Vec<Bench> {
+    regulator_benches_div(roles, vmax, vin_load, REG_DIV_LM317)
+}
+
+/// `regulator_benches` with the adjust-pin divider `div` (top, bottom) in ohms.
+pub fn regulator_benches_div(roles: &[&str], vmax: f64, vin_load: f64, div: (f64, f64)) -> Vec<Bench> {
     let map = |r: &str| -> Option<String> {
         Some(match r {
             "in" | "en" => "bsin".into(),
@@ -690,20 +843,21 @@ pub fn regulator_benches(roles: &[&str], vmax: f64, vin_load: f64) -> Vec<Bench>
     let has_adj = roles.contains(&"adj");
     let mut els = vec![vsrc("VIN", "bsin", "0", Src::Dc(0.0)), res("RL", "bsout", "0", 500.0), El::Dut { nodes: nodes.clone() }];
     if has_adj {
-        // LM317-style divider: 240 Ω / 720 Ω (5 V for a 1.25 V reference)
-        els.push(res("RA1", "bsout", "bsadj", 240.0));
-        els.push(res("RA2", "bsadj", "0", 720.0));
+        els.push(res("RA1", "bsout", "bsadj", div.0));
+        els.push(res("RA2", "bsadj", "0", div.1));
     }
     els.extend(extra.clone());
     let mut load = vec![vsrc("VIN", "bsin", "0", Src::Dc(vin_load)), res("RL", "bsout", "0", 10e3), El::I { name: "ILOAD".into(), p: "bsout".into(), n: "0".into(), dc: 0.0, ac: false }, El::Dut { nodes }];
     if has_adj {
-        load.push(res("RA1", "bsout", "bsadj", 240.0));
-        load.push(res("RA2", "bsadj", "0", 720.0));
+        load.push(res("RA1", "bsout", "bsadj", div.0));
+        load.push(res("RA2", "bsadj", "0", div.1));
     }
     load.extend(extra);
     let s = vmax.signum();
+    // 0.05 V steps up to 15 V, proportionally coarser for the 40 V sweeps
+    let step = 0.05 * (vmax.abs() / 15.0).max(1.0) * s;
     vec![
-        Bench { name: "line".into(), els, ana: Ana::Dc { src: "VIN".into(), start: 0.0, stop: vmax, step: 0.05 * s }, reltol: 1e-4 },
+        Bench { name: "line".into(), els, ana: Ana::Dc { src: "VIN".into(), start: 0.0, stop: vmax, step }, reltol: 1e-4 },
         Bench { name: "load".into(), els: load, ana: Ana::Dc { src: "ILOAD".into(), start: 0.0, stop: 0.1 * s, step: 0.002 * s }, reltol: 1e-4 },
     ]
 }
@@ -721,12 +875,58 @@ pub fn negate_plot(p: &mut Plot) {
     }
 }
 
+/// The output of the line sweep follows the input at the top of it, a drop below (a regulator whose output is higher than
+/// the sweep can reach, or a pass-through): the sweep is worth repeating with a higher end.
+pub fn regulator_tracks_input(plots: &[Plot]) -> bool {
+    let Some(p) = plots.first() else { return false };
+    let Some(vo) = p.get("v(bsout)") else { return false };
+    let n = p.x.len();
+    if n < 10 || vo.len() != n {
+        return false;
+    }
+    let (xe, ye) = (p.x[n - 1], vo[n - 1]);
+    if xe <= 0.0 || ye < 3.0 {
+        return false;
+    }
+    // within 4 V of the input, rising with it over the top fifth
+    let x0 = 0.8 * xe;
+    match y_at(&p.x, vo, x0) {
+        Some(y0) => xe - ye < 4.0 && (ye - y0) / (xe - x0) > 0.6,
+        None => false,
+    }
+}
+
+/// Adjustable regulator families whose names carry a revision, not a voltage (`LM337-2`).
+pub fn adjustable_family(name: &str) -> bool {
+    let u = name.to_ascii_uppercase();
+    ["LM117", "LM217", "LM317", "LM137", "LM237", "LM337", "LM138", "LM238", "LM338", "LM150", "LM250", "LM350"].iter().any(|p| u.starts_with(p))
+}
+
 /// Pins that only switching regulators / controllers have.
-fn switching_pins(pins: &[String]) -> bool {
+pub fn switching_pins(pins: &[String]) -> bool {
     pins.iter().any(|p| {
         let n = norm(p);
         let b = n.trim_end_matches(|c: char| c.is_ascii_digit());
-        matches!(b, "sw" | "lx" | "ph" | "vsw" | "boot" | "bst" | "cb" | "hg" | "lg" | "ho" | "lo" | "gate" | "drv" | "dr" | "comp" | "rt" | "rtclk" | "sync" | "ilim" | "cs" | "isen" | "hs" | "hb" | "l1" | "l2")
+        matches!(
+            b,
+            "sw" | "lx" | "ph" | "vsw" | "boot" | "bst" | "cb" | "hg" | "lg" | "ho" | "lo" | "gate" | "drv" | "dr" | "comp" | "rt" | "rtclk" | "sync" | "ilim" | "cs" | "isen" | "hs" | "hb" | "l1" | "l2"
+            // inductor / switch-node and bootstrap pins (TPS6122x `L`, TPS533xx `LL` + `VBST`, TPS65218 `L1` ... `L4A`), the
+            // MC33063 `SwC SwE DrC Ipk` / `SC SE TC` set, PWM controllers' `Ifb Osc Isense`
+            | "l" | "ll" | "vbst" | "swc" | "swe" | "drc" | "ipk" | "sc" | "se" | "tc" | "cii" | "isense" | "ifb" | "osc" | "ton" | "fsw" | "dem" | "l4a" | "l4b"
+        )
+    })
+}
+
+/// A switching regulator or controller by its part number or its pins: TI SIMPLE SWITCHER and other LM25xx / LM26xx
+/// converters, TPS5x / TPS6x, MC33063 / MC34063, UC384x / UC284x / UC384x PWM controllers, LT1073 ...
+pub fn switching_part(mpn: &str, name: &str, pins: &[String]) -> bool {
+    if switching_pins(pins) {
+        return true;
+    }
+    [mpn, name].iter().any(|n| {
+        let u = n.to_ascii_uppercase();
+        let digits_after = |p: &str, k: usize| u.strip_prefix(p).map(|r| r.len() >= k && r.chars().take(k).all(|c| c.is_ascii_digit())).unwrap_or(false);
+        digits_after("LM25", 2) || digits_after("LM26", 2) || digits_after("TPS5", 1) || digits_after("TPS6", 1) || digits_after("MC3406", 1) || digits_after("MC3306", 1) || digits_after("UC38", 2) || digits_after("UC28", 2) || digits_after("UC18", 2) || digits_after("UCC38", 2)
     })
 }
 
@@ -938,7 +1138,10 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         c.extend(body_comments(lib, f, l));
         explicit_roles(&c, pins, class).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len()))
     });
-    let mut cands = candidates(class, pins, ladder);
+    // numbered pins of an LTspice model: the symbol says which is which
+    let sym_pins = effective_pin_names(name, pins, class);
+    let eff_pins: &[String] = sym_pins.as_deref().unwrap_or(pins);
+    let mut cands = candidates(class, eff_pins, ladder);
     if cands.is_empty() {
         let b = generic_bench(pins.len());
         let mut o = w.run_status(job, lib, deck, conv, &b, 'X', name, missing);
@@ -1120,6 +1323,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             }
         }
         Class::Comparator => {
+            // the raw text of many TI comparators never converges in the threshold sweep: once the converted deck has run, the
+            // job's later benches go to it directly
+            w.skip_failed_raw = true;
             // single 5 V, split ±5 V, single 12 V, single 3.3 V and 1.8 V
             const SUPPLIES: [(f64, f64); 5] = [(5.0, 0.0), (5.0, -5.0), (12.0, 0.0), (3.3, 0.0), (1.8, 0.0)];
             let mut first_ran: Option<Outcome> = None;
@@ -1141,7 +1347,12 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             *step = 0.04;
                         }
                         w.max_level = if first_guess { u8::MAX } else { 1 };
+                        // the 26-point sweep of a model that works takes milliseconds (LM311 9 ms): a raw text that has not finished
+                        // in 8 s is one ngspice never converges on (TLV9042 held the worker 35 s before the converted deck ran in 1.4 s)
+                        let saved_timeout = w.timeout;
+                        w.timeout = saved_timeout.min(std::time::Duration::from_secs(8));
                         let oc = w.run_status(job, lib, deck, conv, &cheap, 'X', name, missing.clone());
+                        w.timeout = saved_timeout;
                         w.max_level = u8::MAX;
                         let pc = w.take_plots();
                         if oc.status == "broken" || oc.status == "encrypted" {
@@ -1231,89 +1442,185 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         Class::Regulator => {
             let mut first_ran: Option<Outcome> = None;
             let mut first_broken: Option<Outcome> = None;
-            let vnom = if pins.iter().any(|p| name_role(p, class) == Some("adj")) { None } else { nominal_vout(name).or(nominal_vout(&job.mpn)) };
+            // the voltage in the name (LT1086-5, LM2596-3.3) holds for fixed parts even when a pin is called ADJ (the ground reference of
+            // the 3-terminal LT108x / LT1117 parts); an adjustable part has no voltage in its name
+            // (not for the adjustable families: LM337-2 is a model revision, not 2 V)
+            let vnom = if adjustable_family(name) || adjustable_family(&job.mpn) { None } else { nominal_vout(name).or(nominal_vout(&job.mpn)) };
             let mut tries = 0usize;
-            // positive regulators first; then the same orders with a negative input (LM337, 79xx)
+            // a switching regulator or controller (SIMPLE SWITCHER, TPS5x / TPS6x, MC3406x, UC384x, ...) needs an inductor, a
+            // diode and a feedback network that the DC bench does not have, and its transient models take minutes over a
+            // 300-point sweep: its verdict is whether it runs, from one operating point
+            if switching_part(&job.mpn, name, eff_pins) {
+                let mut b = regulator_benches_div(&cands[0], 12.0, 8.0, REG_DIV_LM317).remove(0);
+                b.name = "op".into();
+                b.ana = Ana::Op;
+                let o = w.run_status(job, lib, deck, conv, std::slice::from_ref(&b), 'X', name, missing.clone());
+                let _ = w.take_plots();
+                if o.status == "works" || o.status == "converted" {
+                    let mut o = o;
+                    o.reason = "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so the DC bench cannot show it regulating; no live-view fit.".into();
+                    o.fit = None;
+                    return o;
+                }
+            }
+            // attempts (sweep end, pin order, adjust divider): positive regulators first, then the same orders with a
+            // negative input (LM337, 79xx). A pass that finds the output following the input queues a 40 V sweep for that
+            // order (15, 18, 24 V parts cannot regulate under a 15 V input), and an adjustable order that holds a flat output
+            // below 0.9 V with the LM317 divider (a 0.5-1.25 V feedback reference, TLV759 / LP5912 style) queues the 4x divider.
+            let mut retried_hv = false;
+            // the pool kills a job after 150 s: the extra passes only start while there is time for them
+            let t_start = std::time::Instant::now();
+            // pass 0 runs the vendor text; pass 1, only when pass 0 ran it ("works") without finding a regulating order, runs
+            // the converted ngspice-native deck: ngspice's PSpice IF() smoothing and denormal noise at `V(x) > 0` break
+            // some TI transient models that the converted (crisp ternary) deck runs correctly
+            'passes: for pass in 0..2 {
+            if pass == 1 && !(first_ran.as_ref().map(|f| f.status == "works").unwrap_or(false) && !w.dead && conv.unsupported().is_none() && !conv.rules.is_empty() && t_start.elapsed() < std::time::Duration::from_secs(70)) {
+                break;
+            }
+            let mut queue: Vec<(f64, usize, (f64, f64))> = vec![];
             for vmax in [15.0, -15.0] {
-                for roles in &cands {
-                    let benches = regulator_benches(roles, vmax, 8.0 * vmax.signum());
+                for ci in 0..cands.len() {
+                    queue.push((vmax, ci, REG_DIV_LM317));
+                }
+            }
+            let (mut qi, mut hv_retries, mut fb_retries) = (0usize, 0usize, 0usize);
+            let mut skip_sign: Option<f64> = None;
+            while qi < queue.len() {
+                let (vmax, ci, div) = queue[qi];
+                qi += 1;
+                if skip_sign == Some(vmax.signum()) {
+                    continue;
+                }
+                let roles = &cands[ci];
+                let benches = regulator_benches_div(roles, vmax, 8.0 * vmax.signum(), div);
+                let (o, plots) = if pass == 0 {
                     w.max_level = if tries == 0 { u8::MAX } else { 1 };
                     tries += 1;
                     let o = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
                     w.max_level = u8::MAX;
                     let plots = w.take_plots();
-                    if o.status == "broken" || o.status == "encrypted" {
-                        let load_error = w.last_fail_kind != "run";
-                        if first_broken.is_none() {
-                            first_broken = Some(o);
-                        }
-                        if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
+                    (o, plots)
+                } else {
+                    match run_one(w, &conv.deck, &benches[0], name, crate::ng::Mode::Native) {
+                        Some(p) => (Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "converted".into(), rules: conv.rules.keys().cloned().collect(), ..Default::default() }, Some(vec![p])),
+                        None => continue,
+                    }
+                };
+                if o.status == "broken" || o.status == "encrypted" {
+                    let load_error = w.last_fail_kind != "run";
+                    if first_broken.is_none() {
+                        first_broken = Some(o);
+                    }
+                    if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
+                        skip_sign = Some(vmax.signum());
+                        if w.dead || first_ran.is_none() {
                             break;
                         }
-                        continue;
                     }
-                    let mut plots = plots.unwrap_or_default();
-                    if vmax < 0.0 {
-                        plots.iter_mut().for_each(negate_plot);
+                    continue;
+                }
+                let mut plots = plots.unwrap_or_default();
+                if vmax < 0.0 {
+                    plots.iter_mut().for_each(negate_plot);
+                }
+                let mut m = regulator_measures(&plots);
+                if first_ran.is_none() {
+                    let mut f = o.clone();
+                    f.m = m.clone();
+                    first_ran = Some(f);
+                }
+                let vout = m.get("vout").copied().unwrap_or(0.0);
+                let near_nom = vnom.map(|v| (vout - v).abs() <= 0.1 * v).unwrap_or(true);
+                let flat = m.get("line_reg").map(|l| *l < 0.05).unwrap_or(false);
+                // 0.9 V minimum: a diode / transistor clamp through the 500 Ω load also gives a flat 0.5-0.7 V; the top
+                // limit is the sweep end less a volt (a pass-through reads the input less a drop)
+                // A flat 0.45-0.9 V output also passes when it reaches 98 % of its value with 0.25-2 V of headroom: an
+                // ultra-low-voltage LDO (TLV705075 0.75 V, TLV755 0.7 V). A diode clamp reaches its voltage with no
+                // headroom, or (behind a series resistor) only at several volts of input.
+                let low_ldo = !roles.contains(&"adj") && vout > 0.45 && vout <= 0.9 && m.get("vdo").map(|d| (0.25..=2.0).contains(d)).unwrap_or(false);
+                let reg_ok = (vout > 0.9 || low_ldo) && vout < vmax.abs() - 1.0 && flat && near_nom;
+                if !reg_ok {
+                    if vmax.abs() < 30.0 && hv_retries < 4 && regulator_tracks_input(&plots) {
+                        hv_retries += 1;
+                        retried_hv = true;
+                        queue.insert(qi, (vmax.signum() * 40.0, ci, div));
+                    } else if div == REG_DIV_LM317 && fb_retries < 4 && roles.contains(&"adj") && flat && vout > 0.15 && vout <= 0.9 {
+                        fb_retries += 1;
+                        queue.insert(qi, (vmax, ci, REG_DIV_FB));
                     }
-                    let mut m = regulator_measures(&plots);
-                    if first_ran.is_none() {
-                        let mut f = o.clone();
-                        f.m = m.clone();
-                        first_ran = Some(f);
-                    }
-                    let vout = m.get("vout").copied().unwrap_or(0.0);
-                    let near_nom = vnom.map(|v| (vout - v).abs() <= 0.1 * v).unwrap_or(true);
-                    // 0.9 V minimum: a diode / transistor clamp through the 500 Ω load also gives a flat 0.5-0.7 V
-                    let reg_ok = vout > 0.9 && vout < 14.0 && m.get("line_reg").map(|l| *l < 0.05).unwrap_or(false) && near_nom;
-                    if !reg_ok {
-                        continue;
-                    }
-                    let mode_conv = o.status == "converted";
-                    let use_deck = if mode_conv { &conv.deck } else { deck };
-                    let mode = if mode_conv { crate::ng::Mode::Native } else { crate::ng::Mode::Ltpsa };
-                    let lb = regulator_benches(roles, vmax, (vout + 3.0).min(15.0) * vmax.signum());
-                    if let Some(mut p) = run_one(w, use_deck, &lb[1], name, mode) {
+                    continue;
+                }
+                let mode_conv = o.status == "converted";
+                let use_deck = if mode_conv { &conv.deck } else { deck };
+                let mode = if mode_conv { crate::ng::Mode::Native } else { crate::ng::Mode::Ltpsa };
+                // an output above 60 % of the sweep end is mostly measured in its own drop-out ramp (LT1084-12 read 11.05 V under
+                // a 15 V sweep): measure it again under 40 V
+                let (mut vmax, mut vout) = (vmax, vout);
+                if vmax.abs() < 30.0 && vout > 0.6 * vmax.abs() {
+                    let hb = regulator_benches_div(roles, 40.0 * vmax.signum(), 8.0 * vmax.signum(), div);
+                    if let Some(mut p) = run_one(w, use_deck, &hb[0], name, mode) {
                         if vmax < 0.0 {
                             negate_plot(&mut p);
                         }
-                        plots.push(p);
-                        m = regulator_measures(&plots);
+                        let mut pl = vec![p];
+                        let m2 = regulator_measures(&pl);
+                        if let (Some(v2), true) = (m2.get("vout").copied(), m2.get("line_reg").map(|l| *l < 0.05).unwrap_or(false)) {
+                            if v2 >= vout && vnom.map(|v| (v2 - v).abs() <= 0.1 * v).unwrap_or(true) {
+                                plots = std::mem::take(&mut pl);
+                                m = m2;
+                                vmax = 40.0 * vmax.signum();
+                                vout = v2;
+                            }
+                        }
                     }
-                    // and it holds the output under load: below 10 Ω from 0 to 100 mA (a clamp or a resistive
-                    // path measures kΩ)
-                    if !m.get("rout").map(|r| *r < 10.0).unwrap_or(false) {
-                        continue;
-                    }
-                    let mut o = o;
-                    o.m = m.clone();
-                    if let Some(v) = vnom {
-                        o.m.insert("vnom".into(), v);
-                    }
+                }
+                let lb = regulator_benches_div(roles, vmax, (vout + 3.0).min(vmax.abs()) * vmax.signum(), div);
+                if let Some(mut p) = run_one(w, use_deck, &lb[1], name, mode) {
                     if vmax < 0.0 {
-                        o.m.insert("negative".into(), 1.0);
-                        // the live regulator is positive-only
-                        o.reason = "Negative regulator: regulates in the bench (values as magnitudes); no live-view fit.".into();
-                    } else {
-                        o.fit = fit_regulator(&m, roles);
+                        negate_plot(&mut p);
                     }
-                    return o;
+                    plots.push(p);
+                    m = regulator_measures(&plots);
                 }
-                if w.dead || first_broken.as_ref().map(|f| w.last_fail_kind != "run" || f.status == "encrypted").unwrap_or(false) && first_ran.is_none() {
-                    break;
+                // and it holds the output under load: below 10 Ω from 0 to 100 mA (a clamp or a resistive
+                // path measures kΩ)
+                if !m.get("rout").map(|r| *r < 10.0).unwrap_or(false) {
+                    continue;
                 }
+                let mut o = o;
+                o.m = m.clone();
+                if let Some(v) = vnom {
+                    o.m.insert("vnom".into(), v);
+                }
+                if vmax < 0.0 {
+                    o.m.insert("negative".into(), 1.0);
+                    // the live regulator is positive-only
+                    o.reason = "Negative regulator: regulates in the bench (values as magnitudes); no live-view fit.".into();
+                } else {
+                    o.fit = fit_regulator_at(&m, roles, vmax);
+                }
+                if pass == 1 {
+                    o.reason = format!("{} Regulates in the converted ngspice-native deck only: ngspice's PSpice IF() smoothing keeps the raw vendor text from regulating.", o.reason).trim().to_string();
+                }
+                return o;
+            }
+            if w.dead || first_ran.is_none() {
+                break 'passes;
+            }
             }
             match first_ran {
                 Some(mut o) => {
                     // it runs, but does not regulate in any pin order: not a pass
-                    let what = if switching_pins(pins) {
+                    let what = if switching_part(&job.mpn, name, eff_pins) {
                         "a switching regulator or controller needs its inductor, diode and feedback parts; the DC bench cannot show it regulating"
                     } else {
                         "no pin order tried regulates"
                     };
                     let nom = vnom.map(|v| format!(", expected about {v} V from the part name")).unwrap_or_default();
+                    let sweep = if retried_hv { "0 to ±15 V input, then to ±40 V where the output followed the input" } else { "0 to ±15 V input" };
+                    let sym = if sym_pins.is_some() { format!(" (LTspice symbol pins {})", eff_pins.join(" ")) } else { String::new() };
                     o.reason = format!(
-                        "Runs ({}), but {what} (500 Ω load, 0 to ±15 V input{nom}; pins {}; measured {}).",
+                        "Runs ({}), but {what} (500 Ω load, {sweep}{nom}; pins {}{sym}; measured {}).",
                         o.status,
                         pins.join(" "),
                         o.m.get("vout").map(|v| format!("Vout {v:.3} V")).unwrap_or_else(|| "no output".into())
@@ -1321,7 +1628,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     // a switching regulator / controller runs but cannot regulate without its inductor, diode and
                     // feedback network: that is the DC bench's limit, not a broken model (owner: nothing that works is
                     // retired). It keeps its run status, without a live-view fit.
-                    if !switching_pins(pins) {
+                    if !switching_part(&job.mpn, name, eff_pins) {
                         o.status = "broken".into();
                     }
                     o.fit = None;
@@ -1777,6 +2084,11 @@ pub fn fit_comparator(m: &BTreeMap<String, f64>, roles: &[&str]) -> Option<Fit> 
 }
 
 pub fn fit_regulator(m: &BTreeMap<String, f64>, roles: &[&str]) -> Option<Fit> {
+    fit_regulator_at(m, roles, 15.0)
+}
+
+/// `fit_regulator` for a part benched with the input swept to `vmax` (a 40 V sweep for a 24 V regulator).
+pub fn fit_regulator_at(m: &BTreeMap<String, f64>, roles: &[&str], vmax: f64) -> Option<Fit> {
     let vout = *m.get("vout")?;
     let mut params = BTreeMap::new();
     params.insert("vset".to_string(), vout);
@@ -1788,7 +2100,7 @@ pub fn fit_regulator(m: &BTreeMap<String, f64>, roles: &[&str]) -> Option<Fit> {
     }
     // reg pins: in, out, gnd
     let pinmap = pinmap_for(roles, &["in", "out", "gnd"])?;
-    let benches = regulator_benches(&["in", "out", "gnd"], 15.0, (vout + 3.0).min(15.0));
+    let benches = regulator_benches(&["in", "out", "gnd"], vmax, (vout + 3.0).min(vmax));
     let p2: BTreeMap<String, f64> = params.clone();
     let mut ours = engine_measures(&benches, "reg", Some("ldo"), &p2, &[0, 1, 2], &|p| regulator_measures(p)).unwrap_or_default();
     // correction pass on the output voltage (our soft min() between vset and vin - vdo)
@@ -1874,6 +2186,188 @@ IQ 3 4 1m
         assert!(fit.err["gbw"] < 0.05, "{:?}", fit.err);
     }
 
+
+    /// A one-subcircuit library in a temp folder, validated as a regulator.
+    fn regulator_outcome(tag: &str, lib: &str, name: &str) -> Option<Outcome> {
+        if bs_ngspice::find_library().is_none() {
+            return None;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-models-reg-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("reg.lib");
+        std::fs::write(&f, lib).unwrap();
+        let line = lib.lines().position(|l| l.to_ascii_lowercase().starts_with(".subckt")).unwrap() + 1;
+        let job = Job { id: "t".into(), mpn: name.into(), kind: "regulator".into(), ty: "subckt".into(), path: f, line, pins: vec![], raw_failed: None, relax: 0 };
+        let mut w = Worker::new(vec![]);
+        Some(w.validate(&job))
+    }
+
+    #[test]
+    fn regulator_above_the_15_v_sweep_is_benched_to_40_v() {
+        // a 24 V regulator with a 1 V drop-out: under a 15 V sweep the output only follows the input (pass-through)
+        let lib = ".subckt REG24 IN GND OUT
+BO int GND V=min(24, max(V(IN,GND)-1, 0))
+RO int OUT 0.1
+IQ IN GND 1m
+.ends
+";
+        let Some(o) = regulator_outcome("hv", lib, "REG24") else { return };
+        assert_eq!(o.status, "works", "{o:?}");
+        assert!((o.m["vout"] - 24.0).abs() < 0.5, "{:?}", o.m);
+    }
+
+    #[test]
+    fn twelve_volt_regulator_is_not_read_in_its_dropout_ramp() {
+        // 12 V, 0.7 V drop-out: under the 15 V sweep the median of the top 40 % reads 11 V
+        let lib = ".subckt R12 IN GND OUT
+BO int GND V=min(12, max(V(IN,GND)-0.7, 0))
+RO int OUT 0.1
+IQ IN GND 1m
+.ends
+";
+        let Some(o) = regulator_outcome("r12", lib, "R12") else { return };
+        assert_eq!(o.status, "works", "{o:?}");
+        assert!((o.m["vout"] - 12.0).abs() < 0.1, "{:?}", o.m);
+    }
+
+    #[test]
+    fn feedback_type_regulator_gets_the_four_times_divider() {
+        // 0.6 V feedback reference: the LM317 divider (240 / 720) would read 0.8 V, below the 0.9 V clamp limit; 3k / 1k gives 2.4 V
+        let lib = ".subckt FBREG IN FB OUT GND
+BO int GND V=min(max(1e4*(0.6-V(FB,GND)), 0), max(V(IN,GND)-0.3, 0))
+RO int OUT 0.1
+RFB FB GND 1G
+IQ IN GND 1m
+.ends
+";
+        let Some(o) = regulator_outcome("fb", lib, "FBREG") else { return };
+        assert_eq!(o.status, "works", "{o:?}");
+        assert!((o.m["vout"] - 2.4).abs() < 0.1, "{:?}", o.m);
+    }
+
+    #[test]
+    fn low_voltage_ldo_passes_and_a_diode_clamp_does_not() {
+        // 0.75 V output, 0.9 V drop-out: reaches 98 % of it at 1.65 V input
+        let lv = ".subckt LV IN OUT GND
+BO int GND V=min(0.75, max(V(IN,GND)-0.9, 0))
+RO int OUT 0.1
+IQ IN GND 5u
+.ends
+";
+        if let Some(o) = regulator_outcome("lv", lv, "LV") {
+            assert_eq!(o.status, "works", "{o:?}");
+            assert!((o.m["vout"] - 0.75).abs() < 0.03, "{:?}", o.m);
+        }
+        // a series resistor into a diode to ground: a flat 0.6-0.7 V with no headroom
+        let clamp = ".subckt CL IN OUT GND
+R1 IN OUT 10
+D1 OUT GND DX
+.model DX D(IS=1e-14)
+.ends
+";
+        if let Some(o) = regulator_outcome("clamp", clamp, "CL") {
+            assert_eq!(o.status, "broken", "{o:?}");
+        }
+        assert!(adjustable_family("LM337-2") && adjustable_family("lm317") && !adjustable_family("LM3940"));
+    }
+
+    #[test]
+    fn adjust_pin_first_and_ground_pin_second_orders_are_tried() {
+        let pins: Vec<String> = ["1", "2", "3"].iter().map(|s| s.to_string()).collect();
+        let c = candidates(Class::Regulator, &pins, None);
+        // LT1083 / LT1117: pin 1 ADJ or GND, 2 OUT, 3 IN
+        assert!(c.contains(&vec!["gnd", "out", "in"]) && c.contains(&vec!["adj", "out", "in"]), "{c:?}");
+        assert_eq!(c.len(), 12, "every order once");
+        // AMS1117-ADJ: pins named ADJ OUT IN, no ground pin: the named order comes first
+        let n: Vec<String> = ["ADJ", "OUT", "IN"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(candidates(Class::Regulator, &n, None)[0], vec!["adj", "out", "in"]);
+    }
+
+    #[test]
+    fn ltspice_symbol_pins_name_numbered_pins() {
+        let asy = "Version 4
+SymbolType CELL
+PIN -144 -48 LEFT 8
+PINATTR PinName IN
+PINATTR SpiceOrder 1
+PIN 144 -48 RIGHT 8
+PINATTR PinName OUT
+PINATTR SpiceOrder 2
+PIN 144 48 RIGHT 8
+PINATTR PinName ADJ/SENSE
+PINATTR SpiceOrder 3
+PIN 0 112 BOTTOM 8
+PINATTR PinName GND
+PINATTR SpiceOrder 4
+PIN -144 48 LEFT 8
+PINATTR PinName _SHDN
+PINATTR SpiceOrder 5
+";
+        let names = parse_asy_pins(asy).expect("pins");
+        assert_eq!(names, vec!["IN", "OUT", "ADJ/SENSE", "GND", "_SHDN"]);
+        let roles: Vec<Option<&str>> = names.iter().map(|n| symbol_role(n, Class::Regulator)).collect();
+        assert_eq!(roles, vec![Some("in"), Some("out"), Some("adj"), Some("gnd"), Some("en")]);
+        // a gap in SpiceOrder is no symbol of this model
+        assert_eq!(parse_asy_pins("PIN 0 0 LEFT 8
+PINATTR PinName A
+PINATTR SpiceOrder 2
+"), None);
+        // op-amp symbol
+        assert_eq!(symbol_role("In+", Class::Opamp), Some("inp"));
+        assert_eq!(symbol_role("V-", Class::Opamp), Some("vn"));
+    }
+
+    #[test]
+    fn output_following_the_input_asks_for_a_longer_sweep() {
+        let mk = |f: &dyn Fn(f64) -> f64| {
+            let x: Vec<f64> = (0..=300).map(|i| i as f64 * 0.05).collect();
+            let y: Vec<f64> = x.iter().map(|v| f(*v)).collect();
+            let mut p = Plot::default();
+            p.x = x;
+            p.v.insert("v(bsout)".into(), y);
+            p
+        };
+        // 24 V regulator under a 15 V sweep: output = input - 2 V
+        assert!(regulator_tracks_input(&[mk(&|v| (v - 2.0).max(0.0))]));
+        // a 5 V regulator: flat at the top
+        assert!(!regulator_tracks_input(&[mk(&|v| (v - 0.5).clamp(0.0, 5.0))]));
+        // a dead one
+        assert!(!regulator_tracks_input(&[mk(&|_| 0.0)]));
+    }
+
+    #[test]
+    fn switching_parts_are_recognised_by_pins_and_by_part_number() {
+        let p = |v: &[&str]| -> Vec<String> { v.iter().map(|s| s.to_string()).collect() };
+        assert!(switching_pins(&p(&["L", "VIN", "EN", "GND", "VOUT", "FB"])), "TPS6122x");
+        assert!(switching_pins(&p(&["VREG", "EN", "RF", "VBST", "MODE", "LL_0", "LL_1", "VIN_0", "GND_0"])), "TPS53355");
+        assert!(switching_pins(&p(&["SwC", "SwE", "Osc", "Com", "Inv", "Vcc", "Ipk", "DrC"])), "MC33063");
+        assert!(!switching_pins(&p(&["IN", "EN", "OUT", "GND"])));
+        let simple = p(&["VIN", "OUT", "GND", "FB", "ON_OFF_N"]);
+        assert!(!switching_pins(&simple), "a SIMPLE SWITCHER has no switch-node pin name");
+        for n in ["LM2576_TRANS", "LM2596_3P3_TRANS", "LM2574HV_TRANS", "LM2678_AVG", "TPS63031_TRANS", "TPS61220_TRANS", "MC33063A", "uc3843", "UC3845A1"] {
+            assert!(switching_part(n, n, &simple), "{n}");
+        }
+        for n in ["LP5907_3P3_TRANS", "LM317", "LM1117-3.3", "LT3008", "TLV75901P_TRANS", "LP2951_N_3P0_TRANS", "LM78L15", "LM2931"] {
+            assert!(!switching_part(n, n, &p(&["IN", "EN", "OUT", "GND"])), "{n}");
+        }
+    }
+
+    #[test]
+    fn feedback_divider_is_a_parameter_of_the_regulator_bench() {
+        let roles = ["in", "adj", "out"];
+        let find = |b: &Bench, n: &str| b.els.iter().find_map(|e| if let El::R { name, r, .. } = e { if name == n { Some(*r) } else { None } } else { None });
+        let a = regulator_benches(&roles, 15.0, 8.0);
+        assert_eq!((find(&a[0], "RA1"), find(&a[0], "RA2")), (Some(240.0), Some(720.0)));
+        let b = regulator_benches_div(&roles, 40.0, 8.0, REG_DIV_FB);
+        assert_eq!((find(&b[0], "RA1"), find(&b[1], "RA2")), (Some(3000.0), Some(1000.0)));
+        // the 40 V sweep is coarser, same 300 points
+        if let Ana::Dc { stop, step, .. } = &b[0].ana {
+            assert_eq!(*stop, 40.0);
+            assert!((*step - 0.05 * 40.0 / 15.0).abs() < 1e-9);
+        } else {
+            panic!("dc sweep");
+        }
+    }
 
     #[test]
     fn roles() {

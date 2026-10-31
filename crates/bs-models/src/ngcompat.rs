@@ -3,7 +3,7 @@
 //! deck ([`crate::deck::closure`]), so the raw path, the converter and validation all see the same text. Rule ids
 //! are recorded in [`crate::deck::Deck::compat`].
 //!
-//! - `ideal D Roff`: an LTspice ideal-diode card that sets `Ron` but not `Roff` (Diotec TVS / zener macros:
+//! - `ideal D Roff`: an LTspice ideal-diode card that sets `Ron` (or `Vfwd` / `Vrev` / `Epsilon`) but not `Roff` (Diotec TVS / zener macros:
 //!   `.model DIObl D(Ron=.1m)`). LTspice's off resistance defaults to 1/Gmin; ngspice takes it as Ron, so the
 //!   "blocking" diode conducts both ways (P4SMAJ10CA broke down at 0.48 V instead of 11.1 V). `Roff=1e12` is added.
 //! - `D (area)`: PSpice area factor in parentheses on a D / Q / J instance (`D1 ANO 1 DMOD (0.24404)`, Vishay / IR
@@ -154,11 +154,14 @@ fn has_word(low: &str, word: &str) -> bool {
     false
 }
 
-/// `.model X D(... Ron=.. ...)` without `Roff`: add `Roff=1e12`.
+/// `.model X D(... Ron=.. ...)` (or any other ideal-diode key: `Vfwd`, `Vrev`, `Epsilon`, `Revepsilon`) without `Roff`:
+/// add `Roff=1e12`. ADI / Maxim op-amp models clamp their input stage with `D(Vfwd=1k Vrev=0 Revepsilon=0.1)` (no `Ron`);
+/// ngspice takes the missing off resistance as Ron, the clamp conducts both ways and the follower sits at mid-supply.
 fn ideal_roff(line: &str) -> Option<String> {
     let low = line.to_ascii_lowercase();
     let toks: Vec<&str> = low.split(|c: char| c.is_whitespace() || c == '(').filter(|t| !t.is_empty()).collect();
-    if toks.get(2).copied() != Some("d") || !has_key(&low, "ron") || has_key(&low, "roff") {
+    let ideal = ["ron", "vfwd", "vrev", "epsilon", "revepsilon"].iter().any(|k| has_key(&low, k));
+    if toks.get(2).copied() != Some("d") || !ideal || has_key(&low, "roff") {
         return None;
     }
     Some(match line.rfind(')') {
@@ -305,6 +308,12 @@ mod tests {
         assert_eq!(d.lines[1], ".model DI2 D(Ron=1 Roff=1meg Vfwd=0.6)");
         assert_eq!(d.lines[2], ".model DN D(IS=1n)");
         assert_eq!(d.compat.get("ideal D Roff"), Some(&1));
+        // ADI / Maxim input-stage clamp: no Ron, forward threshold 1 kV, conducts when reverse biased
+        let mut d = deck(".MODEL DI D(Vfwd=1k Vrev=0 Revepsilon=0.1 Noiseless)
+.model DOK D(IS=1n BV=5)");
+        apply(&mut d, "ltspice");
+        assert_eq!(d.lines[0], ".MODEL DI D(Vfwd=1k Vrev=0 Revepsilon=0.1 Noiseless Roff=1e12)");
+        assert_eq!(d.lines[1], ".model DOK D(IS=1n BV=5)");
         let mut d = deck(".model SPM d Vfwd=4.9 Ron=5.5 Epsilon=1.05");
         apply(&mut d, "ltspice");
         assert_eq!(d.lines[0], ".model SPM d Vfwd=4.9 Ron=5.5 Epsilon=1.05 Roff=1e12");

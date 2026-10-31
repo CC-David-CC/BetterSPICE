@@ -3722,7 +3722,7 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
 /// LTspice OTA A-device (`A in1p in1n in2p in2n nc rail iout gnd OTA G= Iout= Vhigh= Vlow= Rout= Cout=
 /// linear ...`, pin order from the SIMetrix LTspice-device reference). LTspice does not document the
 /// equations; this is a best-effort transconductor: I(iout) = Iout·tanh(G·vd/Iout) (G·vd when
-/// `linear` or no Iout), vd = V(in1p,in1n) + V(in2p,in2n), output clamped to Vlow..Vhigh (vs gnd)
+/// `linear` or no Iout), vd = V(in1p,in1n) + V(in2p,in2n) - Ref, output clamped to Vlow..Vhigh (vs gnd)
 /// by a 1 kS soft clamp, Rout / Cout to gnd. Noise parameters (en, enk, in, ink) are dropped.
 fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     let t = tokens(line);
@@ -3735,6 +3735,7 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     let mut rout: Option<String> = None;
     let mut cout: Option<String> = None;
     let mut linear = false;
+    let mut reftxt: Option<String> = None;
     let mut gtxt = "0".to_string();
     for tok in &t[10..] {
         let low = tok.to_ascii_lowercase();
@@ -3750,6 +3751,9 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
                 g = spice_num(&v).or_else(|| eval_const(&v, &cx.env).ok()).unwrap_or(1.0);
             }
             "iout" => iout = Some(v),
+            // the differential input at which the output current is zero (LT1117 `Ref=1.259`: the 1.25 V reference of the
+            // regulator; LT1490 `ref=-30m`: an input offset)
+            "ref" => reftxt = Some(v),
             "vhigh" => vh = Some(v),
             "vlow" => vl = Some(v),
             "rout" => rout = Some(v),
@@ -3767,7 +3771,10 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, format!("* noise-only OTA dropped: {}", super::parse::shorten(line, 100)));
         return;
     }
-    let vd = format!("(V({p1},{n1})+V({p2},{n2}))");
+    let vd = match &reftxt {
+        Some(r) => format!("(V({p1},{n1})+V({p2},{n2})-({r}))"),
+        None => format!("(V({p1},{n1})+V({p2},{n2}))"),
+    };
     let core = match (&iout, linear) {
         (Some(i), false) => format!("({i})*tanh(({gtxt})*{vd}/({i}))"),
         _ => format!("({gtxt})*{vd}"),
@@ -4083,9 +4090,10 @@ mod tests {
             return;
         }
         let c = conv(
-            ".subckt T in out o2 o3
+            ".subckt T in out o2 o3 o4
 A1 in 0 0 0 0 0 o2 0 SCHMITT Vt=0.5 Vh=0.1 Vhigh=5 Vlow=0
 A2 in 0 0 0 0 0 o3 0 OTA G=1m Iout=1m Rout=1k Vhigh=10 Vlow=-10
+A4 in 0 0 0 0 0 o4 0 OTA G=1m Iout=1m Rout=1k Ref=0.5 Vhigh=10 Vlow=-10
 E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
 .ends
 ",
@@ -4094,7 +4102,7 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         assert!(c.unsupported().is_none(), "{:?}", c.diags);
         let mut lines = vec!["* t".to_string()];
         lines.extend(c.deck.lines.iter().cloned());
-        lines.extend(["VIN in 0 DC 1 AC 1", "XT in out o2 o3 T", "RL out 0 1meg", ".op", ".end"].iter().map(|s| s.to_string()));
+        lines.extend(["VIN in 0 DC 1 AC 1", "XT in out o2 o3 o4 T", "RL out 0 1meg", ".op", ".end"].iter().map(|s| s.to_string()));
         let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}
 {}", lines.join("
 ")));
@@ -4103,6 +4111,8 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         assert!((v("v(o2)") - 5.0).abs() < 0.05, "SCHMITT high {}", v("v(o2)"));
         // OTA: Iout*tanh(G*1/Iout) into 1k = tanh(1) V
         assert!((v("v(o3)") - (1.0f64).tanh()).abs() < 1e-3, "OTA {}", v("v(o3)"));
+        // Ref=0.5: the output current is zero at a differential input of 0.5 V, so 1 V in reads tanh(0.5)
+        assert!((v("v(o4)") - (0.5f64).tanh()).abs() < 1e-3, "OTA Ref {}", v("v(o4)"));
         // LAPLACE in AC: |H(j 2π·1k/2π)| at the pole (w = 1k rad/s, f = 159.15 Hz) is 2/sqrt(2)
         let n = lines.len();
         lines[n - 2] = ".ac lin 1 159.1549 159.1549".into();

@@ -2276,7 +2276,12 @@
    }
   }
  ],
- "flags": [],
+ "flags": [
+  {
+   "note": "slow TI comparators: LM311 now named-pin benched (COL_OUT / EMIT_OUT / STROB), 1.3 s; TLV9042 / TLV9041D / TLV9042D / LMV331 take 5-10 s because the raw text does not converge in the threshold sweep (raw hangs 23-35 s on TLV9042) and the converted macromodels need 1.4-5 s per sweep; not the role search (0 probes), not PSpice, not the step size",
+   "followup": true
+  }
+ ],
  "counts": {
   "before": {
    "entries": 544,
@@ -2298,5 +2303,10 @@
   "meta": 10,
   "checked": 41,
   "flags": 0
+ },
+ "followup": {
+  "agent": "F",
+  "generated": "2026-10-31T13:50:31+02:00",
+  "about": "follow-up F (31 Oct): entries marked followup:true; restore = retired ids that pass with the follow-up build"
  }
 }

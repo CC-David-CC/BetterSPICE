@@ -15209,6 +15209,482 @@
    "mpn": "LM7905-PORT",
    "why": "LM7905-PORT (gh-FOSSEE-eSim student netlist) gives -0.18 V in every pin order; the LM7905 keeper benches at -4.996 V",
    "tried": "audit_ics_bench.py regulator with all six pin orders"
+  },
+  {
+   "id": "9f14a04e0f12eba4",
+   "mpn": "7868",
+   "why": "extracted or incomplete netlist with generic pins (Runs (converted), but no pin order tried regulates (500 Ω load, 0 to ±15 V input; pins 1 2 3 4; measured Vout 0.000 V).)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "fce0af026267e511",
+   "mpn": "LM27762_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (converted), but no pin order tried regulates (500 Ω load, 0 to ±15 V input; pins Cn Cp CPOUT PGOOD EN_N EN_P VIN FB_N FB_P PAD OUT_N O)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "51728a63cbefb0b0",
+   "mpn": "LM337-2",
+   "why": "extracted or incomplete netlist with generic pins (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input; pins 3 1 2; measured )",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "e014274746bce5d9",
+   "mpn": "LM7912-PORT",
+   "why": "extracted or incomplete netlist with generic pins (ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: N)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "765ed5e380227138",
+   "mpn": "LP2951_N_3P0_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, expected about 3 V from the part name; pins VTAP FB IN SHUTDOW)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "0feaa906cc0874e2",
+   "mpn": "LP2951_N_3P3_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, expected about 3.3 V from the part name; pins VTAP FB IN SHUTD)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "1201b1bc2f6cfd2b",
+   "mpn": "LP2951_N_5P0_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, expected about 5 V from the part name; pins VTAP FB IN SHUTDOW)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "4d4dda80833cd4b3",
+   "mpn": "LP2954",
+   "why": "extracted or incomplete netlist with generic pins (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input; pins net-_j1-pad1_ ne)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "1fc7ba4bc328f8ea",
+   "mpn": "LP2992_1P5_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input, expected ab)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "547b86e699759154",
+   "mpn": "LP2992_2P5_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input, expected ab)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "6ac05d8717d54cb7",
+   "mpn": "LP2992_5P0_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input, expected ab)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "1db7fde9ef99e7ef",
+   "mpn": "LP38692_ADJ_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input; pins IN ADJ VEN OUT GND; measured Vout 0.021 V).)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "9c0b1321fa1a71d2",
+   "mpn": "LP38693_ADJ_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input; pins IN ADJ VEN OUT GND; measured Vout 0.021 V).)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "09e48ca4fd60184a",
+   "mpn": "LP5907",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input; pins EN VIN)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "33d24ffdfb34989a",
+   "mpn": "LP5907_2P5",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input, expected ab)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "cf18c8ae57e4d1fc",
+   "mpn": "LP5907_2P5_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input, expected ab)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "f75777138ebc646c",
+   "mpn": "LP5907_3P0",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input, expected ab)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "b62f955d17a474c9",
+   "mpn": "LP5907_3P0_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input, expected ab)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "709ae7552f713f64",
+   "mpn": "LP5907_3P3_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input, expected ab)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "40127cc7e2652120",
+   "mpn": "LP5912_1P0",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, expected about 1 V from the part name; pins EN GND IN NC OUT P)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "5b64adc9727ac7d4",
+   "mpn": "LP5912_2P5",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, expected about 2.5 V from the part name; pins EN GND IN NC OUT)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "b6043f05c560adc4",
+   "mpn": "LP5912_3P3_TRANS",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, expected about 3.3 V from the part name; pins IN EN NC OUT PG )",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "d72c0ce8e64c2a85",
+   "mpn": "LP5912_5P0",
+   "why": "TI transient (_TRANS) model: neither the raw text nor the converted deck regulates in a DC sweep (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, expected about 5 V from the part name; pins EN GND IN NC OUT P)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "f535d1acd2e69617",
+   "mpn": "LT1003",
+   "why": "extracted or incomplete netlist with generic pins (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input; pins in out gnd; measured Vout 0.300 V).)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "9369e830cafbfa67",
+   "mpn": "LT1117",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "d995b80a38f9f26c",
+   "mpn": "LT1117-3.3",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "fa8bb224c6ca734e",
+   "mpn": "LT1117-5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "ce331f2fd52909c7",
+   "mpn": "LT1761SD",
+   "why": "extracted or incomplete netlist with generic pins (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input; pins 5 4 3 2 1; measured Vout 0.000 V).)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "c0faae3e48daae1c",
+   "mpn": "LT1964-5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "b2f8626f7b8e28fa",
+   "mpn": "LT1997-2",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "1dc3230cfcb579cc",
+   "mpn": "LT1997-3",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "4a7942a9298dfc67",
+   "mpn": "LT3008",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "0bb219bd8206fefd",
+   "mpn": "LT3008-1.2",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "8946dd841987014e",
+   "mpn": "LT3008-1.5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "0745fe95ccfa60b2",
+   "mpn": "LT3008-1.8",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "8c1925ad83677d57",
+   "mpn": "LT3008-2.5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "0306f420e8180788",
+   "mpn": "LT3008-3.3",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "dc10e0b7ea7cf714",
+   "mpn": "LT3008-5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "0232e17f503431d7",
+   "mpn": "LT3009",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "6501d05764b88353",
+   "mpn": "LT3009-1.2",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "9b4d45256b989f88",
+   "mpn": "LT3009-1.5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "c076c1e971544fdd",
+   "mpn": "LT3009-1.8",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "46f96219980dd975",
+   "mpn": "LT3009-2.5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "7a9c632774811f70",
+   "mpn": "LT3009-3.3",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "5bf217b2a00761bb",
+   "mpn": "LT3009-5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "57abf2f1f758a21f",
+   "mpn": "LT3020",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "ea2c29800c8c895d",
+   "mpn": "LT3020-1.5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "d88f84945ce6d103",
+   "mpn": "LT3020-1.8",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "497ade4ae2030cc0",
+   "mpn": "LT3021",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "b557ed8313a77d47",
+   "mpn": "LT3021-1.2",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "b1e682f31746c27f",
+   "mpn": "LT3021-1.5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "5e2c8eed0364b977",
+   "mpn": "LT3021-1.8",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "c55e41ee3092680a",
+   "mpn": "LT3022",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "dfebb4634f5b1ceb",
+   "mpn": "LT3022-1.2",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "f3d208e37b9825a6",
+   "mpn": "LT3022-1.5",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "8264dd3af347c3ba",
+   "mpn": "LT3022-1.8",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "d0eb519d1cd865b1",
+   "mpn": "LT3063",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "85a5f413203fd6bd",
+   "mpn": "LTC3025-2",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "71155786bae301aa",
+   "mpn": "LTC3025-3",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "e6a2934e8d73a7ef",
+   "mpn": "LTC3025-4",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "8eb8c194f5f5b931",
+   "mpn": "LTC3026-1",
+   "why": "LTspice A-device (OTA) error amplifier: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "1355d9a47916b7f0",
+   "mpn": "MAX15024",
+   "why": "dual gate driver with internal regulator pin (10 pins), not a regulator; does not run in the generic bench either: op bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note: Starting dynamic gmin stepping | Warning: s",
+   "tried": "re-filed to other and benched there (operating point)",
+   "followup": true
+  },
+  {
+   "id": "1eeda85196e3742d",
+   "mpn": "MC44608",
+   "why": "extracted or incomplete netlist with generic pins (Runs (converted), but no pin order tried regulates (500 Ω load, 0 to ±15 V input; pins 77 81 11 31 51 61; measured Vout 0.000 V).)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "efa4884c143c2ee1",
+   "mpn": "MC7800",
+   "why": "extracted or incomplete netlist with generic pins (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input; pins vin vout net-_d1)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "a33aaf1fbfd7555b",
+   "mpn": "ncp2809A",
+   "why": "audio power amplifier, not a regulator; does not run in the generic bench either: op bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Note",
+   "tried": "re-filed to other and benched there (operating point)",
+   "followup": true
+  },
+  {
+   "id": "8eef4b791102fd31",
+   "mpn": "TLV707135P_TRANS",
+   "why": "reads 0.78 V in the bench while the part number says 1.35 V; the low-voltage rule would accept it, the value does not match the part, so it is not restored",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "c96e95e73df7eb59",
+   "mpn": "UA7805/TEMP",
+   "why": "extracted or incomplete netlist with generic pins (Runs (converted), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input; pins 1 2 3; measu)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
+  },
+  {
+   "id": "410602fc7f5aea45",
+   "mpn": "UA7815C",
+   "why": "extracted or incomplete netlist with generic pins (Runs (works), but no pin order tried regulates (500 Ω load, 0 to ±15 V input, then to ±40 V where the output followed the input; pins Input Output Gro)",
+   "tried": "pin orders (12 three-terminal orders, the LTspice symbol's pin names for numbered pins), LM317 (240/720) and feedback (3k/1k) dividers, 15 V then 40 V sweeps, positive and negative input, the converted ngspice-native deck, the low-voltage LDO and switching-part rules (follow-up F, 31 Oct)",
+   "followup": true
   }
  ],
  "rekind": [
@@ -25266,6 +25742,363 @@
    "id": "ffec4b06e872f479",
    "to": "pnp",
    "why": "a single pnp subcircuit (3 pins, 1 transistor(s), 3 elements) filed as regulator only because its file header mentions it"
+  },
+  {
+   "id": "2627a66acfd422b8",
+   "mpn": "014LTHM",
+   "to": "other",
+   "why": "MicroCap thermal-network model of a power MOSFET (pins 50 40 100), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "6041690e98c0ef56",
+   "mpn": "014THM",
+   "to": "other",
+   "why": "MicroCap thermal-network model of a power MOSFET (pins 50 40 100), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "21d610472bc64294",
+   "mpn": "332PTHM",
+   "to": "other",
+   "why": "MicroCap thermal-network model of a power MOSFET (pins 50 40 100), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "41f6ce8ef795d2fe",
+   "mpn": "7002NTHM",
+   "to": "other",
+   "why": "MicroCap thermal-network model of a power MOSFET (pins 50 40 100), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "c69c95657c53fd49",
+   "mpn": "9948THM",
+   "to": "other",
+   "why": "MicroCap thermal-network model of a power MOSFET (pins 50 40 100), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "6676d2d7dfafc8b2",
+   "mpn": "9952ATHM",
+   "to": "other",
+   "why": "MicroCap thermal-network model of a power MOSFET (pins 50 40 100), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "6d51190c89f49a12",
+   "mpn": "a",
+   "to": "other",
+   "why": "averaged PWM-switch / quasi-resonant converter building block, not a regulator part; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "95f326412924481c",
+   "mpn": "bl11825",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "156d4e982d16f7ef",
+   "mpn": "comp1825",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "374c8f1f9fc591f7",
+   "mpn": "DtoA_ABC",
+   "to": "other",
+   "why": "D-to-A converter building block (pins D A DPWR DGND), not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "22f5e668a3741f92",
+   "mpn": "DtoA_CS80",
+   "to": "other",
+   "why": "D-to-A converter building block (pins D A DPWR DGND), not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "9ce8a376b84bc1f2",
+   "mpn": "FGD3040G2",
+   "to": "other",
+   "why": "EcoSPARK ignition IGBT (pins c g e), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "2599559d028d8210",
+   "mpn": "LM5111_1M",
+   "to": "other",
+   "why": "MOSFET gate driver (pins IN VCC OUT ...), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "dde34578126429ea",
+   "mpn": "LM5111_2M",
+   "to": "other",
+   "why": "MOSFET gate driver (pins IN VCC OUT ...), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "6311fe548f1cb612",
+   "mpn": "LM5111_3M",
+   "to": "other",
+   "why": "MOSFET gate driver (pins IN VCC OUT ...), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "1b5decc1aeea62ad",
+   "mpn": "LM5111_4M",
+   "to": "other",
+   "why": "MOSFET gate driver (pins IN VCC OUT ...), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "e2149b8ea78f7bf4",
+   "mpn": "LM5114A",
+   "to": "other",
+   "why": "MOSFET gate driver (pins IN VCC OUT ...), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "8f01eb800fe4e3b8",
+   "mpn": "LM5134A",
+   "to": "other",
+   "why": "MOSFET gate driver (pins IN VCC OUT ...), not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "8df47e6b0613c0fe",
+   "mpn": "log1524b",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "9fa4040a008f0998",
+   "mpn": "log1526b",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "ced9d26405389a9f",
+   "mpn": "log1825",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "b2467be3b8a55b38",
+   "mpn": "log1846",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "f6d9ee709cff7e07",
+   "mpn": "LT1251",
+   "to": "other",
+   "why": "video fader / multiplier (14 pins), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "186b9e2a76342ede",
+   "mpn": "LT1256",
+   "to": "other",
+   "why": "video fader / multiplier (14 pins), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "4aa694739b28e038",
+   "mpn": "LT1789-1",
+   "to": "other",
+   "why": "instrumentation amplifier (RG IN- IN+ -VS REF OUT +VS), not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "66f1f96ad18bbf4d",
+   "mpn": "LT1789-10",
+   "to": "other",
+   "why": "instrumentation amplifier (RG IN- IN+ -VS REF OUT +VS), not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "7fb4a4d5536d2428",
+   "mpn": "MAX16010",
+   "to": "other",
+   "why": "voltage monitor / supervisor (8 pins), not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "efb84562bc5945ba",
+   "mpn": "NAN2",
+   "to": "other",
+   "why": "two-input NAND gate block (pins I0 I1 O), not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "d17fdcab55cc69ae",
+   "mpn": "NCP1000_AC",
+   "to": "other",
+   "why": "averaged-model SMPS controller block (AC/average model of the converter loop), not a regulator part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "47c9d4780266c104",
+   "mpn": "NCP1200_Av",
+   "to": "other",
+   "why": "averaged-model SMPS controller block (AC/average model of the converter loop), not a regulator part; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "1de0cf0222419975",
+   "mpn": "NCP1200A_Av",
+   "to": "other",
+   "why": "averaged-model SMPS controller block (AC/average model of the converter loop), not a regulator part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "b0173970b2ec71d4",
+   "mpn": "NCP1207_Avg",
+   "to": "other",
+   "why": "averaged-model SMPS controller block (AC/average model of the converter loop), not a regulator part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "483ee097216ae1f3",
+   "mpn": "NCP2890",
+   "to": "other",
+   "why": "audio power amplifier, not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "71ec7eadb9de7da2",
+   "mpn": "ncp4894",
+   "to": "other",
+   "why": "audio power amplifier, not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "bad26177b754f2cf",
+   "mpn": "NCS5652",
+   "to": "other",
+   "why": "audio power amplifier, not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "6457b2dbe12f21a4",
+   "mpn": "nuf3101fct1g",
+   "to": "other",
+   "why": "EMI filter / ESD array element, not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "96f2a9ff52c2b60c",
+   "mpn": "nuf6105fct1-element",
+   "to": "other",
+   "why": "EMI filter / ESD array element, not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "9653ee41b6338683",
+   "mpn": "OSC1050",
+   "to": "other",
+   "why": "oscillator block (pins UVLO Vcc Clock), not a regulator; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "f737d70f7227d26b",
+   "mpn": "outs1825",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "3e8d8a97c5874567",
+   "mpn": "outst1846",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "6fa397743131d0a1",
+   "mpn": "outst423",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "7a18772c405c9475",
+   "mpn": "outst445",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "33a07c0640461543",
+   "mpn": "POWER_OUTPUT_PWR1_H1-1",
+   "to": "other",
+   "why": "power-output stage building block (pins 1..4), not a regulator; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "82b50c0a6c08d206",
+   "mpn": "QRLSZCS",
+   "to": "other",
+   "why": "averaged PWM-switch / quasi-resonant converter building block, not a regulator part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "c9c7d5052aef76f6",
+   "mpn": "QuasiFly",
+   "to": "other",
+   "why": "averaged PWM-switch / quasi-resonant converter building block, not a regulator part; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "e15c4c2609f9cdc6",
+   "mpn": "QuasiFlyDel",
+   "to": "other",
+   "why": "averaged PWM-switch / quasi-resonant converter building block, not a regulator part; validated as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "ff97ecd64d0caf27",
+   "mpn": "uvsch1",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "5e2206db8d8d0b00",
+   "mpn": "uvsch2",
+   "to": "other",
+   "why": "sub-block of a UC1825 / UC1524 PWM controller macromodel (internal node pins), not a part; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "5e06ead9bb8b54e0",
+   "mpn": "VMLSCCM",
+   "to": "other",
+   "why": "averaged PWM-switch / quasi-resonant converter building block, not a regulator part; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "570014cb715374c8",
+   "mpn": "VMLSDCM",
+   "to": "other",
+   "why": "averaged PWM-switch / quasi-resonant converter building block, not a regulator part; validated as other (works)",
+   "followup": true
+  },
+  {
+   "id": "c85c34af2b15a9ce",
+   "mpn": "XFMRLp",
+   "to": "other",
+   "why": "transformer building block (pin1..pin4), not a regulator; validated as other (works)",
+   "followup": true
   }
  ],
  "maker": [
@@ -26055,9 +26888,30 @@
     "note": "pin order found by trying every order",
     "bench": "audit_ics_bench.py regulator (VIN 5.0 V and 2 V more, 62.5 ohm)"
    }
+  },
+  {
+   "mpn": "LT1083 / LT1084 / LT1085 / LT1086 fixed and 12 V versions",
+   "keep": null,
+   "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/108345fh.pdf (fetch timed out)",
+   "result": "unverified",
+   "note": "bench Vout 11.99-12.00 V (12 V), 5.00 (5 V), 3.30 (3.3 V); nominal taken from the part name, datasheet not read",
+   "followup": true
+  },
+  {
+   "mpn": "LP5912 family",
+   "keep": null,
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lp5912.pdf (PDF returned as binary, not readable)",
+   "result": "unverified",
+   "note": "bench Vout within 0.1 % of the voltage in the part name",
+   "followup": true
   }
  ],
- "flags": [],
+ "flags": [
+  {
+   "note": "ETech 78xx.sub (7806 ... 7852): bench Vout 5.99 / 8.99 / 9.99 / 17.95 / 19.97 / 23.93 / 3.298 / 4.695 / 5.197 V; the .INC of the 78xx body was dropped by the closure before follow-up F (deck.rs fix)",
+   "followup": true
+  }
+ ],
  "counts": {
   "before": {
    "entries": 6708,
@@ -26079,5 +26933,724 @@
   "meta": 43,
   "checked": 12,
   "flags": 0
+ },
+ "restore": [
+  {
+   "id": "c886f4f2fadefb0c",
+   "mpn": "7806",
+   "status": "works",
+   "vout": 5.99343,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "ff8b41749c77010e",
+   "mpn": "7809",
+   "status": "works",
+   "vout": 8.99012,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "4ad7e4ddd8bbc16c",
+   "mpn": "7810",
+   "status": "works",
+   "vout": 9.98569,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "c44e7629d5ddf50c",
+   "mpn": "7818",
+   "status": "works",
+   "vout": 17.9483,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "bbee5ef3587041dd",
+   "mpn": "7820",
+   "status": "works",
+   "vout": 19.9713,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "4d263ab4e7208fcc",
+   "mpn": "7824",
+   "status": "works",
+   "vout": 23.9311,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "2b567fb3230ba500",
+   "mpn": "7833",
+   "status": "works",
+   "vout": 3.29829,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "394b80e3c256693b",
+   "mpn": "7847",
+   "status": "works",
+   "vout": 4.69536,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "b161bfc38c6a9ee1",
+   "mpn": "7852",
+   "status": "works",
+   "vout": 5.19655,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "0d745f9514b116ca",
+   "mpn": "AMS1117-ADJ",
+   "status": "works",
+   "vout": 5.04079,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "07283d848e2d3115",
+   "mpn": "LM2574_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "5712549054921e1c",
+   "mpn": "LM2574HV_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "d8e4932cee67e07f",
+   "mpn": "LM2575HV_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "9abec0f8031d6c11",
+   "mpn": "LM2576_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "62fe7bb30492693e",
+   "mpn": "LM2590HV_ADJ_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "989964d1fe3268fd",
+   "mpn": "LM2591HV-ADJ_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "00067e5f39ce1dba",
+   "mpn": "LM2592HV-ADJ_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "b2d23741ae657bbf",
+   "mpn": "LM2594_ADJ_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "9e14eb9aa1fd1f16",
+   "mpn": "LM2595_ADJ_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "a5d46f416e13c4aa",
+   "mpn": "LM2596_03",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "c074b5b73349804c",
+   "mpn": "LM2596_05",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "8969bf63c1625397",
+   "mpn": "LM2596_12",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "75c3be5b310dcc00",
+   "mpn": "LM2596_3P3_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "b75f86a1f61d7d12",
+   "mpn": "LM2596_ADJ",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "d787878f6a4e5dae",
+   "mpn": "LM2598_ADJ_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "9f4932d57c7911e9",
+   "mpn": "LM2678_AVG",
+   "status": "works",
+   "vout": 0.0,
+   "note": "Runs (works), but a switching regulator or controller needs its inductor, diode and feedback parts; the DC bench cannot ",
+   "followup": true
+  },
+  {
+   "id": "0e12cab53b7a2f09",
+   "mpn": "LM78L15",
+   "status": "works",
+   "vout": 15.1432,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "adf8d6ecbef313e0",
+   "mpn": "LM78L18",
+   "status": "works",
+   "vout": 18.1704,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "29da29edffca8769",
+   "mpn": "LM78L24",
+   "status": "works",
+   "vout": 24.1949,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "56bc4af27f0103ff",
+   "mpn": "LP38502_ADJ_TRANS",
+   "status": "works",
+   "vout": 2.43068,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "8fa081a5da8eff43",
+   "mpn": "LP5910_1P0_TRANS",
+   "status": "converted",
+   "vout": 1.00119,
+   "note": "Regulates in the converted ngspice-native deck only: ngspice's PSpice IF() smoothing keeps the raw vendor text from regu",
+   "followup": true
+  },
+  {
+   "id": "2441d002cf8b82c0",
+   "mpn": "LP5912-1P1_TRANS",
+   "status": "converted",
+   "vout": 1.10084,
+   "note": "Regulates in the converted ngspice-native deck only: ngspice's PSpice IF() smoothing keeps the raw vendor text from regu",
+   "followup": true
+  },
+  {
+   "id": "58cf76ab1bedbf86",
+   "mpn": "LP5912-1P2_TRANS",
+   "status": "converted",
+   "vout": 1.20083,
+   "note": "Regulates in the converted ngspice-native deck only: ngspice's PSpice IF() smoothing keeps the raw vendor text from regu",
+   "followup": true
+  },
+  {
+   "id": "2a8694a9a39db3db",
+   "mpn": "LP5912-3P0_TRANS",
+   "status": "converted",
+   "vout": 3.0005,
+   "note": "Regulates in the converted ngspice-native deck only: ngspice's PSpice IF() smoothing keeps the raw vendor text from regu",
+   "followup": true
+  },
+  {
+   "id": "8f9428b6f1994569",
+   "mpn": "LP5912_0P9_TRANS",
+   "status": "converted",
+   "vout": 0.900679,
+   "note": "Regulates in the converted ngspice-native deck only: ngspice's PSpice IF() smoothing keeps the raw vendor text from regu",
+   "followup": true
+  },
+  {
+   "id": "dd00fa63d89eaa2f",
+   "mpn": "LP5912_1P5_TRANS",
+   "status": "converted",
+   "vout": 1.50079,
+   "note": "Regulates in the converted ngspice-native deck only: ngspice's PSpice IF() smoothing keeps the raw vendor text from regu",
+   "followup": true
+  },
+  {
+   "id": "2f73dfe4fc23a7bb",
+   "mpn": "LP5912_1P8_TRANS",
+   "status": "converted",
+   "vout": 1.80073,
+   "note": "Regulates in the converted ngspice-native deck only: ngspice's PSpice IF() smoothing keeps the raw vendor text from regu",
+   "followup": true
+  },
+  {
+   "id": "ffd7800cd10a7cbb",
+   "mpn": "LT1083-12",
+   "status": "converted",
+   "vout": 11.9877,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "b0bdbfd0b343b9f0",
+   "mpn": "LT1083-5",
+   "status": "converted",
+   "vout": 5.02892,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "d981f2be29865631",
+   "mpn": "LT1084-12",
+   "status": "converted",
+   "vout": 11.998,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "c32a250d7ba593ee",
+   "mpn": "LT1084-3.3",
+   "status": "converted",
+   "vout": 3.3015,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "0e252afea92bbb10",
+   "mpn": "LT1084-5",
+   "status": "converted",
+   "vout": 5.00299,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "a63f9c26a96016f0",
+   "mpn": "LT1085-12",
+   "status": "converted",
+   "vout": 11.9979,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "58e07eeb848676a9",
+   "mpn": "LT1085-3.3",
+   "status": "converted",
+   "vout": 3.30149,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "c5820694c3ab7bbb",
+   "mpn": "LT1085-3.6",
+   "status": "converted",
+   "vout": 3.60241,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "27683a27c4be466e",
+   "mpn": "LT1085-5",
+   "status": "converted",
+   "vout": 5.00297,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "151442add68ad9c1",
+   "mpn": "LT1086",
+   "status": "converted",
+   "vout": 5.00778,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "c84a3dea766b9768",
+   "mpn": "LT1086-12",
+   "status": "converted",
+   "vout": 11.9925,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "a74f0634e891d588",
+   "mpn": "LT1086-2.85",
+   "status": "converted",
+   "vout": 2.85062,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "747e63b3b0a3d496",
+   "mpn": "LT1086-3.3",
+   "status": "converted",
+   "vout": 3.30147,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "e3b8174644598706",
+   "mpn": "LT1086-3.6",
+   "status": "converted",
+   "vout": 3.60239,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "15884352cc239c91",
+   "mpn": "LT1086-5",
+   "status": "converted",
+   "vout": 5.00293,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "1d1c19de9d8a1904",
+   "mpn": "LT1573",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "ccb004ae7897723b",
+   "mpn": "LT1575",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "940dd737637d3e1b",
+   "mpn": "LT1575-1.5",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "15342b71b78b3e37",
+   "mpn": "LT1575-2.8",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "a630908737ff2ffb",
+   "mpn": "LT1575-5",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "6d4fb94541a8497c",
+   "mpn": "MC33063A",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "4d968592a3a5290e",
+   "mpn": "MC33063A-Q1_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "9b038cf58238513b",
+   "mpn": "NCP1205P1",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "6ca14892fa53c22a",
+   "mpn": "NCP1205P2",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "b38dcb66880d42bf",
+   "mpn": "TLV705075_TRANS",
+   "status": "works",
+   "vout": 0.75763,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "d3004d4979415798",
+   "mpn": "TLV75507P_TRANS",
+   "status": "works",
+   "vout": 0.708594,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "8b90481a01992f61",
+   "mpn": "TLV75801P_TRANS",
+   "status": "works",
+   "vout": 2.20198,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "19db57a72904e3a9",
+   "mpn": "TLV75901P_TRANS",
+   "status": "works",
+   "vout": 2.20198,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "1586c9cc8370cde3",
+   "mpn": "TPS53318",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "a51cb090bb519cae",
+   "mpn": "TPS53319",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "70082a85f655961c",
+   "mpn": "TPS53353",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "f6f43ee348a78007",
+   "mpn": "TPS53355",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "3c3d9a16c9a3ec55",
+   "mpn": "TPS61220_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "a40a2c337d703272",
+   "mpn": "TPS61221_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "1e357ddbe6616fd0",
+   "mpn": "TPS61222_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "3ff399d314cf4fd5",
+   "mpn": "TPS63031_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "873ebce67ae1ce32",
+   "mpn": "TPS65218xx_DCDC1_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "2ce13db969790378",
+   "mpn": "TPS65218xx_DCDC2_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "b810d90c4cf92b7e",
+   "mpn": "TPS65218xx_DCDC3_TRANS",
+   "status": "works",
+   "vout": 0.0,
+   "note": "Runs (works), but a switching regulator or controller needs its inductor, diode and feedback parts; the DC bench cannot ",
+   "followup": true
+  },
+  {
+   "id": "8ac8fa4771826188",
+   "mpn": "TPS65218xx_DCDC4_TRANS",
+   "status": "works",
+   "vout": 0.0,
+   "note": "Runs (works), but a switching regulator or controller needs its inductor, diode and feedback parts; the DC bench cannot ",
+   "followup": true
+  },
+  {
+   "id": "c2b58a81312736ec",
+   "mpn": "TPS65218xx_LDO1_TRANS",
+   "status": "works",
+   "vout": 0.0,
+   "note": "Runs (works), but a switching regulator or controller needs its inductor, diode and feedback parts; the DC bench cannot ",
+   "followup": true
+  },
+  {
+   "id": "e949d10817cc9421",
+   "mpn": "TPS659037_LDO12_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "f285dcdb1611237a",
+   "mpn": "TPS659037_LDO34_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "a0f59d5bfaba3ea3",
+   "mpn": "TPS659037_LDOLN_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "7cf24690a58c0738",
+   "mpn": "TPS659037_LDOUSB_TRANS",
+   "status": "works",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "a02cab2594ad838b",
+   "mpn": "TPS659037_SMPS123_TRANS",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "7d5064affeadb492",
+   "mpn": "TPS659037_SMPS45_TRANS",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "c21542e691084e51",
+   "mpn": "UA78M18",
+   "status": "works",
+   "vout": 17.976,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "c1cfb66f359cdc32",
+   "mpn": "UA78M24",
+   "status": "works",
+   "vout": 23.961,
+   "note": "",
+   "followup": true
+  },
+  {
+   "id": "bc1e037781d538d5",
+   "mpn": "uc3843",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "ed8150cde8f817a5",
+   "mpn": "uc3845a",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  },
+  {
+   "id": "65cad1c634478198",
+   "mpn": "UC3845A1",
+   "status": "converted",
+   "vout": null,
+   "note": "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so th",
+   "followup": true
+  }
+ ],
+ "followup": {
+  "agent": "F",
+  "generated": "2026-10-31T13:50:31+02:00",
+  "about": "follow-up F (31 Oct): entries marked followup:true; restore = retired ids that pass with the follow-up build"
  }
 }

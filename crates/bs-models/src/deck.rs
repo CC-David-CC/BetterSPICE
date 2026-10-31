@@ -475,6 +475,17 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
             // resolve from the bench deck's folder anyway
             let w = c.text.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
             if matches!(w.as_str(), ".include" | ".inc") || (w == ".lib" && c.text.split_whitespace().count() >= 2) {
+                // an include of plain element lines (ETech 78xx.sub: `.INC 78XX.INC` holds the regulator's body, with the
+                // parameters set above it): the lines are the model, copy them in
+                if matches!(w.as_str(), ".include" | ".inc") {
+                    if let Some(lines) = body_include_lines(lib, c.file, &c.text) {
+                        deck.push(format!("* {} (copied in by bspice)", c.text), Some((c.file, c.line)));
+                        for l in lines {
+                            deck.push(l, Some((c.file, c.line)));
+                        }
+                        continue;
+                    }
+                }
                 deck.push(format!("* {} (inlined by bspice)", c.text), Some((c.file, c.line)));
                 continue;
             }
@@ -493,6 +504,48 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
     // vendor text ngspice runs but reads differently (ideal-diode Roff, `(area)`, `IS=..A`, Diotec Vz offset)
     crate::ngcompat::apply(&mut deck, lib.files[root_file].features.dialect());
     deck
+}
+
+/// The element lines of the file a `.include` card inside a subcircuit body names, when that file defines no subcircuit (the
+/// closure inlines definitions; a file of plain element and `.model` lines has to be copied in). The path is read relative to
+/// the card's own file. Comments, `.end` and blank lines are dropped; continuation lines are joined.
+pub fn body_include_lines(lib: &Library, file: usize, card: &str) -> Option<Vec<String>> {
+    let arg = card.split_whitespace().nth(1)?.trim_matches('"').trim_matches('\'');
+    let base = lib.files.get(file)?.path.parent()?.to_path_buf();
+    let path = if std::path::Path::new(arg).is_absolute() { std::path::PathBuf::from(arg) } else { base.join(arg.replace('\\', "/")) };
+    let meta = std::fs::metadata(&path).ok()?;
+    if !meta.is_file() || meta.len() > 200_000 {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&std::fs::read(&path).ok()?).into_owned();
+    let mut out: Vec<String> = vec![];
+    for raw in text.lines() {
+        let l = raw.trim();
+        let low = l.to_ascii_lowercase();
+        if l.is_empty() || l.starts_with('*') || low.split_whitespace().next() == Some(".end") {
+            continue;
+        }
+        if low.starts_with(".subckt") || low.starts_with(".ends") || low.starts_with(".include") || low.starts_with(".inc ") || low.starts_with(".lib") {
+            return None;
+        }
+        if let Some(rest) = l.strip_prefix('+') {
+            match out.last_mut() {
+                Some(prev) => {
+                    prev.push(' ');
+                    prev.push_str(rest.trim());
+                }
+                None => return None,
+            }
+        } else {
+            out.push(l.to_string());
+        }
+    }
+    // a file of definitions only (`.model` / `.param`) is the closure's business: copying it would define everything twice
+    if !out.iter().any(|l| !l.starts_with('.')) {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 /// Binned model cards of `name` (`name.0`, `name.1`, ...; sky130, BSIM libraries): top-level definitions in `file`, else
@@ -655,5 +708,41 @@ mod tests {
         assert_eq!(d.missing[0].0, "NOWHERE");
         assert_eq!(d.missing[0].2, 12);
         assert_eq!(d.locate("NOWHERE").map(|x| x.1), Some(12));
+    }
+
+    #[test]
+    fn include_of_element_lines_inside_a_body_is_copied_in() {
+        // ETech 78xx.sub: the subcircuit sets parameters and `.INC`s the regulator's body (plain element and .model lines)
+        let dir = std::env::temp_dir().join(format!("bs-deck-inc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("body.inc"), "* body
+R1 a b {Rv}
+.MODEL DX D(IS=1n)
+E1 b 0 a 0
++ 2
+
+.END
+").unwrap();
+        std::fs::write(dir.join("m.lib"), ".subckt T a b
+.PARAM Rv=1k
+.INC BODY.INC
+.ends
+").unwrap();
+        let mut lib = Library::new();
+        lib.load_file(&dir.join("m.lib"));
+        let t = lib.find_subckt("T", None).unwrap();
+        let d = closure(&lib, DefRef::Subckt(t));
+        let text = d.text();
+        assert!(text.contains("R1 a b {Rv}") && text.contains(".MODEL DX D(IS=1n)") && text.contains("E1 b 0 a 0 2"), "{text}");
+        assert!(!text.contains(".END"), "{text}");
+        // a file of definitions is left to the closure
+        std::fs::write(dir.join("defs.inc"), ".subckt Z 1 2
+R1 1 2 1
+.ends
+").unwrap();
+        assert_eq!(body_include_lines(&lib, 0, ".inc defs.inc"), None);
+        std::fs::write(dir.join("models.inc"), ".model Q1 PNP(Is=1e-16)
+").unwrap();
+        assert_eq!(body_include_lines(&lib, 0, ".inc models.inc"), None);
     }
 }

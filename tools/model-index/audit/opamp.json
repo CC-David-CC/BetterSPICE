@@ -37581,7 +37581,120 @@
    "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
   }
  ],
- "retire": [],
+ "retire": [
+  {
+   "id": "acb2b9c3300aa05a",
+   "mpn": "ADA4177-1",
+   "why": "Runs (converted), but no pin order tried makes a unity-gain buffer (tried 3 orders and 378 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "92f7cb6890196e4e",
+   "mpn": "LMP8646",
+   "why": "ngspice crashed the worker process on this model during the swing bench (raw vendor text) (exit code -1073741819).",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "39ca187e7813e22e",
+   "mpn": "LT1118-2.85",
+   "why": "swing bench: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench lt1118-2.85 swing | Error on line 9 or its substitute",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "a58e774780d11f10",
+   "mpn": "LT1490A",
+   "why": "LTspice A-device (OTA) input / output stage: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet (the LT op-amp macromodels use the same A-device OTAs and ideal diodes)",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "658a8f1b40914970",
+   "mpn": "LT6013",
+   "why": "LTspice A-device (OTA) input / output stage: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet (the LT op-amp macromodels use the same A-device OTAs and ideal diodes)",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "a5f04b1104c4463c",
+   "mpn": "LT6236",
+   "why": "LTspice A-device (OTA) input / output stage: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet (the LT op-amp macromodels use the same A-device OTAs and ideal diodes)",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "4ec1d98ff3f745b2",
+   "mpn": "LT6237",
+   "why": "LTspice A-device (OTA) input / output stage: the converter now honours Ref (LT1117 Ref=1.259), but ngspice's sidiode clamp (D(Vfwd=3m ... epsilon=100m)) is narrower than LTspice's, so the pass device cannot be turned off and the output follows the input; not fixable without a model rewrite from the datasheet (the LT op-amp macromodels use the same A-device OTAs and ideal diodes)",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "f29edee3f034b4b6",
+   "mpn": "LTC1992-2",
+   "why": "Runs (converted), but no pin order tried makes a unity-gain buffer (tried 4 orders and 113 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; ",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "3bb2eb49244b05d7",
+   "mpn": "MAX40023",
+   "why": "Maxim/ADI model with a SHDN pin: the shut-down logic is a latch built on a capacitor with IC=0 and a transconductor (C1000 / G1000 in MAX4233); a DC operating point lands in the shut-down state for every SHDN level, so the output sticks at the negative rail (checked with SHDN at V+, V- and 0). It needs a transient start-up that the DC follower bench does not have",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "bb1f567e49dcc796",
+   "mpn": "MAX40024",
+   "why": "Maxim/ADI model with a SHDN pin: the shut-down logic is a latch built on a capacitor with IC=0 and a transconductor (C1000 / G1000 in MAX4233); a DC operating point lands in the shut-down state for every SHDN level, so the output sticks at the negative rail (checked with SHDN at V+, V- and 0). It needs a transient start-up that the DC follower bench does not have",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "c0e44ab999fa6b18",
+   "mpn": "MAX40100",
+   "why": "Maxim/ADI model with a SHDN pin: the shut-down logic is a latch built on a capacitor with IC=0 and a transconductor (C1000 / G1000 in MAX4233); a DC operating point lands in the shut-down state for every SHDN level, so the output sticks at the negative rail (checked with SHDN at V+, V- and 0). It needs a transient start-up that the DC follower bench does not have",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "4bbe9ffd2523a2ce",
+   "mpn": "MAX40108",
+   "why": "No answer within 150 s (ngspice hung on this model during the swing bench (raw vendor text)); the worker was killed.; converted deck, swing bench: ngspice did not finish within 30 s.",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "3434e82f8f5ac155",
+   "mpn": "MAX4166",
+   "why": "Maxim/ADI model with a SHDN pin: the shut-down logic is a latch built on a capacitor with IC=0 and a transconductor (C1000 / G1000 in MAX4233); a DC operating point lands in the shut-down state for every SHDN level, so the output sticks at the negative rail (checked with SHDN at V+, V- and 0). It needs a transient start-up that the DC follower bench does not have",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "56b8b24dab0f056e",
+   "mpn": "MAX4168",
+   "why": "Maxim/ADI model with a SHDN pin: the shut-down logic is a latch built on a capacitor with IC=0 and a transconductor (C1000 / G1000 in MAX4233); a DC operating point lands in the shut-down state for every SHDN level, so the output sticks at the negative rail (checked with SHDN at V+, V- and 0). It needs a transient start-up that the DC follower bench does not have",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "3b6beab541e28404",
+   "mpn": "MAX4233",
+   "why": "Maxim/ADI model with a SHDN pin: the shut-down logic is a latch built on a capacitor with IC=0 and a transconductor (C1000 / G1000 in MAX4233); a DC operating point lands in the shut-down state for every SHDN level, so the output sticks at the negative rail (checked with SHDN at V+, V- and 0). It needs a transient start-up that the DC follower bench does not have",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  },
+  {
+   "id": "113fd0029c47482d",
+   "mpn": "MAX4488",
+   "why": "Maxim/ADI model with a SHDN pin: the shut-down logic is a latch built on a capacitor with IC=0 and a transconductor (C1000 / G1000 in MAX4233); a DC operating point lands in the shut-down state for every SHDN level, so the output sticks at the negative rail (checked with SHDN at V+, V- and 0). It needs a transient start-up that the DC follower bench does not have",
+   "tried": "LTspice symbol pin names, 6 supplies, role search, the ideal-diode Roff fix (ngcompat), the OTA Ref fix (convert), converted deck, 8 s / 60 s limits (follow-up F)",
+   "followup": true
+  }
+ ],
  "rekind": [
   {
    "id": "00fb08172d1f8943",
@@ -38317,6 +38430,76 @@
    "id": "fd8a6d91ad78274a",
    "to": "comparator",
    "why": "lmv393_NS is a comparator (name family), filed as opamp"
+  },
+  {
+   "id": "866d056fd3a77263",
+   "mpn": "AD8205",
+   "to": "other",
+   "why": "current-sense difference amplifier (fixed gain); cannot be wired as a unity-gain follower; runs as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "4cb0469f658e120b",
+   "mpn": "AD8479",
+   "to": "other",
+   "why": "difference amplifier (fixed gain); cannot be wired as a unity-gain follower; runs as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "ac9b3d39f7e06fb3",
+   "mpn": "ca3080a",
+   "to": "other",
+   "why": "operational transconductance amplifier (OTA); cannot be wired as a unity-gain follower; runs as other (works)",
+   "followup": true
+  },
+  {
+   "id": "124ee0f32474167b",
+   "mpn": "EL7182C",
+   "to": "other",
+   "why": "MOSFET driver; cannot be wired as a unity-gain follower; runs as other (works)",
+   "followup": true
+  },
+  {
+   "id": "d7a1d51fa9af06ae",
+   "mpn": "EL7242C",
+   "to": "other",
+   "why": "MOSFET driver; cannot be wired as a unity-gain follower; runs as other (works)",
+   "followup": true
+  },
+  {
+   "id": "33ed10ee6361f945",
+   "mpn": "EL7243C",
+   "to": "other",
+   "why": "MOSFET driver; cannot be wired as a unity-gain follower; runs as other (works)",
+   "followup": true
+  },
+  {
+   "id": "72e421ac8573c72c",
+   "mpn": "LMP8645",
+   "to": "other",
+   "why": "current-sense amplifier (RG gain pin); cannot be wired as a unity-gain follower; runs as other (works)",
+   "followup": true
+  },
+  {
+   "id": "14ca14bd67ad2485",
+   "mpn": "LTC1992-10",
+   "to": "other",
+   "why": "fully differential amplifier; cannot be wired as a unity-gain follower; runs as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "31b996b06800e181",
+   "mpn": "LTC1992-5",
+   "to": "other",
+   "why": "fully differential amplifier; cannot be wired as a unity-gain follower; runs as other (converted)",
+   "followup": true
+  },
+  {
+   "id": "2467ea174689ca36",
+   "mpn": "MAX44281",
+   "to": "other",
+   "why": "fixed-gain amplifier (pins IN VDD GND OUT), no inverting input; cannot be wired as a unity-gain follower; runs as other (works)",
+   "followup": true
   }
  ],
  "maker": [
@@ -48120,5 +48303,100 @@
   "meta": 139,
   "checked": 104,
   "flags": 0
+ },
+ "restore": [
+  {
+   "id": "5cff78ce86524dd1",
+   "mpn": "MAX40077",
+   "status": "works",
+   "gbw": 10738700.0,
+   "vos": 1.13983e-05,
+   "followup": true
+  },
+  {
+   "id": "d14bac6b2cad9f7d",
+   "mpn": "MAX40078",
+   "status": "works",
+   "gbw": 10738700.0,
+   "vos": 1.13983e-05,
+   "followup": true
+  },
+  {
+   "id": "29251972e3517569",
+   "mpn": "MAX40079",
+   "status": "works",
+   "gbw": 10738700.0,
+   "vos": 1.13983e-05,
+   "followup": true
+  },
+  {
+   "id": "a3d739b3e114608f",
+   "mpn": "MAX4232",
+   "status": "works",
+   "gbw": 9865230.0,
+   "vos": 0.00104013,
+   "followup": true
+  },
+  {
+   "id": "810f43f08437fc12",
+   "mpn": "MAX4352",
+   "status": "works",
+   "gbw": 323317000.0,
+   "vos": 9.50998e-05,
+   "followup": true
+  },
+  {
+   "id": "fdf6f553c021ae3e",
+   "mpn": "MAX4353",
+   "status": "works",
+   "gbw": 323317000.0,
+   "vos": 9.50998e-05,
+   "followup": true
+  },
+  {
+   "id": "00459291fd54ac34",
+   "mpn": "MAX4354",
+   "status": "works",
+   "gbw": 323317000.0,
+   "vos": 9.50998e-05,
+   "followup": true
+  },
+  {
+   "id": "c536dd6c80c78ffa",
+   "mpn": "MAX44244",
+   "status": "works",
+   "gbw": 1102120.0,
+   "vos": 8.45e-09,
+   "followup": true
+  },
+  {
+   "id": "5d9f4702b505e9fc",
+   "mpn": "MAX44245",
+   "status": "works",
+   "gbw": 1102120.0,
+   "vos": 8.45e-09,
+   "followup": true
+  },
+  {
+   "id": "c90d073fc4bb820e",
+   "mpn": "MAX44248",
+   "status": "works",
+   "gbw": 1102120.0,
+   "vos": 8.45e-09,
+   "followup": true
+  },
+  {
+   "id": "4cf3d148367c04cf",
+   "mpn": "MAX4436",
+   "status": "works",
+   "gbw": 112053000.0,
+   "vos": 3.62986e-05,
+   "followup": true
+  }
+ ],
+ "followup": {
+  "agent": "F",
+  "generated": "2026-10-31T13:50:31+02:00",
+  "about": "follow-up F (31 Oct): entries marked followup:true; restore = retired ids that pass with the follow-up build"
  }
 }
