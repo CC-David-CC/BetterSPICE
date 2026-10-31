@@ -76,17 +76,17 @@ export default function (def) {
   });
 
   def({ slug: 'discrete-pnp-ldo', category: cat, name: 'Discrete low-dropout regulator (PNP pass transistor)',
-    description: 'An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor, giving a 3.3 V output with dropout of only a few hundred millivolts (collector in the output, not an emitter follower). The input ramps down from 6 V to 3 V: the output follows 3.3 V until about 3.5 V in, then tracks the input.',
+    description: 'An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor (collector to the output, not an emitter follower), giving 3.3 V with a dropout of about 50 mV at 100 mA. The input ramps between 3 V and 5.5 V: the op-amp runs from the input, so it must be rated for it (5 V CMOS op-amps stop at 5.5 V); below about 3.35 V in, the output tracks the input. The 1 Ω ESR of C1 adds the zero that keeps the loop stable (about 65° phase margin); with an ideal 0 Ω ceramic the margin is 1 to 2° and the output rings. Give U1 an op-amp model, not a comparator.',
     sim: SIM(1e-4, 0.04, 8, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
-    S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 25, vpp: 3, levels: 'custom', offset: 4.5 }, 0, 0.5);
+    S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 25, vpp: 2.5, levels: 'custom', offset: 4.25 }, 0, 0.5);
     S.DC('VR', 'REF', 1.65, 0.9, 2.4);
     S.p('U1', 'opamp', 2.4, 0.5, 'r', ['FB', 'REF', 'DRV', 'VIN', 0], { gain: 1e5, gbw: 1e6, slew: 5e5, rail: 0.05 }, '5pin');
     S.R('RD', 'DRV', 'BP', 470, 3.3, -1.0);
     P(S, 'Q1', 4.5, 0.4, 'OUT', 'BP', 'VIN', { ...Q3906, bf: 100 });
     S.R('RF1', 'OUT', 'FB', 10000, 5.4, -1.0);
     S.R('RF2', 'FB', 0, 10000, 5.4, 1.5, 'v');
-    S.C('C1', 'OUT', 0, 10e-6, 6.2, 1.5, 'v'); S.R('RL', 'OUT', 0, 33, 6.9, 1.5, 'v');
+    S.C('C1', 'OUT', 0, 10e-6, 6.2, 1.5, 'v', { esr: 1 }); S.R('RL', 'OUT', 0, 33, 6.9, 1.5, 'v');
     S.v('V in', 'VIN').v('V out', 'OUT').v('V drive', 'DRV');
   });
 

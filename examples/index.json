@@ -908,7 +908,7 @@
     "family": "power",
     "slug": "discrete-pnp-ldo",
     "name": "Discrete low-dropout regulator (PNP pass transistor)",
-    "description": "An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor, giving a 3.3 V output with dropout of only a few hundred millivolts (collector in the output, not an emitter follower). The input ramps down from 6 V to 3 V: the output follows 3.3 V until about 3.5 V in, then tracks the input.",
+    "description": "An op-amp compares half the output with a 1.65 V reference and drives a PNP pass transistor (collector to the output, not an emitter follower), giving 3.3 V with a dropout of about 50 mV at 100 mA. The input ramps between 3 V and 5.5 V: the op-amp runs from the input, so it must be rated for it (5 V CMOS op-amps stop at 5.5 V); below about 3.35 V in, the output tracks the input. The 1 Ω ESR of C1 adds the zero that keeps the loop stable (about 65° phase margin); with an ideal 0 Ω ceramic the margin is 1 to 2° and the output rings. Give U1 an op-amp model, not a comparator.",
     "file": "linear-regulators/discrete-pnp-ldo.bsc"
   },
   {
