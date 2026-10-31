@@ -23,6 +23,8 @@ pub struct Deck {
     pub resolved: Vec<crate::resolve::Resolved>,
     /// Subcircuits of the closure (library indices).
     pub subckt_defs: Vec<usize>,
+    /// ngspice-compatibility fixes applied to the vendor text ([`crate::ngcompat`]): rule id -> count.
+    pub compat: std::collections::BTreeMap<String, usize>,
 }
 
 impl Deck {
@@ -488,6 +490,8 @@ pub fn closure(lib: &Library, root: DefRef) -> Deck {
         deck.push(".ends", Some((s.file, if s.end_line == usize::MAX { s.line } else { s.end_line })));
     }
     deck.subckt_defs = subckts;
+    // vendor text ngspice runs but reads differently (ideal-diode Roff, `(area)`, `IS=..A`, Diotec Vz offset)
+    crate::ngcompat::apply(&mut deck, lib.files[root_file].features.dialect());
     deck
 }
 

@@ -1,0 +1,250 @@
+//! ngspice-compatibility fixes of vendor text that ngspice *runs* but reads differently from LTspice / PSpice, so the
+//! raw deck simulates the wrong device without any error (model audit 2026-10-31, agent A). Applied to every extracted
+//! deck ([`crate::deck::closure`]), so the raw path, the converter and validation all see the same text. Rule ids
+//! are recorded in [`crate::deck::Deck::compat`].
+//!
+//! - `ideal D Roff`: an LTspice ideal-diode card that sets `Ron` but not `Roff` (Diotec TVS / zener macros:
+//!   `.model DIObl D(Ron=.1m)`). LTspice's off resistance defaults to 1/Gmin; ngspice takes it as Ron, so the
+//!   "blocking" diode conducts both ways (P4SMAJ10CA broke down at 0.48 V instead of 11.1 V). `Roff=1e12` is added.
+//! - `D (area)`: PSpice area factor in parentheses on a D / Q / J instance (`D1 ANO 1 DMOD (0.24404)`, Vishay / IR
+//!   microcap macros); ngspice misreads it (80CPQ020: 1.25 V at 1 mA). Written plainly.
+//! - `A unit letter`: a current parameter with the unit letter `A` (`IS=1.94E-04A`). PSpice and LTspice ignore
+//!   unit letters; ngspice reads `a` as atto (1e-18). Dropped on current parameters of `.model` cards, except in
+//!   HSPICE files (where `a` is atto too).
+//! - `Diotec Vz offset`: Diotec zener macros (`params: Vznom=.. Iztest=.. Rzj=..`) set `Bv={Vznom*..}` with
+//!   `Rs={Rzj}`, so V(Iztest) = Vznom + Iztest*Rzj in every simulator (MM3Z3V3: 3.73 V instead of 3.3 V at 5 mA,
+//!   datasheet 3.1-3.5 V). The breakdown becomes `Bv={(Vznom-Iztest*Rzj)*..}`.
+
+use crate::deck::Deck;
+
+const CURRENT_KEYS: &[&str] = &["is", "isr", "ibv", "ibvl", "ikf", "ikr", "ise", "isc", "iss", "js", "jsw", "itf", "irb"];
+
+/// Apply every rule to `deck` (dialect of the root file: "pspice", "ltspice", "hspice" or "generic").
+pub fn apply(deck: &mut Deck, dialect: &str) {
+    let mut in_diotec = false;
+    for i in 0..deck.lines.len() {
+        let low = deck.lines[i].trim_start().to_ascii_lowercase();
+        if low.starts_with(".subckt") {
+            in_diotec = has_key(&low, "vznom") && has_key(&low, "iztest") && has_key(&low, "rzj");
+            continue;
+        }
+        if low.starts_with(".ends") {
+            in_diotec = false;
+            continue;
+        }
+        let mut line = deck.lines[i].clone();
+        let mut hit: Vec<&'static str> = vec![];
+        if low.starts_with(".model") {
+            if let Some(l) = ideal_roff(&line) {
+                line = l;
+                hit.push("ideal D Roff");
+            }
+            if dialect != "hspice" {
+                if let Some(l) = amp_unit(&line) {
+                    line = l;
+                    hit.push("A unit letter");
+                }
+            }
+            if in_diotec {
+                if let Some(l) = diotec_vz(&line) {
+                    line = l;
+                    hit.push("Diotec Vz offset");
+                }
+            }
+        } else if let Some(l) = paren_area(&line) {
+            line = l;
+            hit.push("D (area)");
+        }
+        if !hit.is_empty() {
+            deck.lines[i] = line;
+            for h in hit {
+                *deck.compat.entry(h.to_string()).or_insert(0) += 1;
+            }
+        }
+    }
+}
+
+/// `key` appears as a parameter name (`key=` / `key =`) in a lower-case card.
+fn has_key(low: &str, key: &str) -> bool {
+    key_pos(low, key).is_some()
+}
+
+/// Byte offset of `key` used as `key=` (preceded by a non-identifier character).
+fn key_pos(low: &str, key: &str) -> Option<usize> {
+    let b = low.as_bytes();
+    let mut from = 0;
+    while let Some(off) = low[from..].find(key) {
+        let s = from + off;
+        let e = s + key.len();
+        let before_ok = s == 0 || !(b[s - 1].is_ascii_alphanumeric() || b[s - 1] == b'_');
+        let mut j = e;
+        while j < b.len() && b[j] == b' ' {
+            j += 1;
+        }
+        if before_ok && j < b.len() && b[j] == b'=' {
+            return Some(s);
+        }
+        from = e;
+    }
+    None
+}
+
+/// `.model X D(... Ron=.. ...)` without `Roff`: add `Roff=1e12`.
+fn ideal_roff(line: &str) -> Option<String> {
+    let low = line.to_ascii_lowercase();
+    let toks: Vec<&str> = low.split(|c: char| c.is_whitespace() || c == '(').filter(|t| !t.is_empty()).collect();
+    if toks.get(2).copied() != Some("d") || !has_key(&low, "ron") || has_key(&low, "roff") {
+        return None;
+    }
+    Some(match line.rfind(')') {
+        Some(p) => format!("{} Roff=1e12{}", line[..p].trim_end(), &line[p..]),
+        None => format!("{} Roff=1e12", line.trim_end()),
+    })
+}
+
+/// `KEY=<number>A` on a current parameter (no scale letter before the A): drop the A.
+fn amp_unit(line: &str) -> Option<String> {
+    let low = line.to_ascii_lowercase();
+    let b = low.as_bytes();
+    let mut cut: Vec<usize> = vec![];
+    for key in CURRENT_KEYS {
+        let mut from = 0;
+        while let Some(off) = low[from..].find(key) {
+            let s = from + off;
+            from = s + key.len();
+            if s > 0 && (b[s - 1].is_ascii_alphanumeric() || b[s - 1] == b'_') {
+                continue;
+            }
+            let mut j = s + key.len();
+            while j < b.len() && b[j] == b' ' {
+                j += 1;
+            }
+            if j >= b.len() || b[j] != b'=' {
+                continue;
+            }
+            j += 1;
+            while j < b.len() && b[j] == b' ' {
+                j += 1;
+            }
+            let start = j;
+            if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
+                j += 1;
+            }
+            while j < b.len() && (b[j].is_ascii_digit() || b[j] == b'.') {
+                j += 1;
+            }
+            if j < b.len() && b[j] == b'e' && j + 1 < b.len() && (b[j + 1].is_ascii_digit() || b[j + 1] == b'-' || b[j + 1] == b'+') {
+                j += 2;
+                while j < b.len() && b[j].is_ascii_digit() {
+                    j += 1;
+                }
+            }
+            let digits = j > start && b[start..j].iter().any(|c| c.is_ascii_digit());
+            let ends = j + 1 >= b.len() || !(b[j + 1].is_ascii_alphanumeric() || b[j + 1] == b'_');
+            if digits && j < b.len() && b[j] == b'a' && ends {
+                cut.push(j);
+            }
+        }
+    }
+    if cut.is_empty() {
+        return None;
+    }
+    cut.sort_unstable();
+    let mut out = line.to_string();
+    for &p in cut.iter().rev() {
+        out.remove(p);
+    }
+    Some(out)
+}
+
+/// `D1 A K MODEL (0.24404)` -> `D1 A K MODEL 0.24404` (D, Q, J instances).
+fn paren_area(line: &str) -> Option<String> {
+    let t = line.trim_end();
+    let first = t.trim_start().chars().next()?.to_ascii_lowercase();
+    // name, nodes (D/J: 2-3, Q: 3-4) and the model come first: the area is the last token, at index 4 or later
+    if !matches!(first, 'd' | 'q' | 'j') || t.split_whitespace().count() < 5 {
+        return None;
+    }
+    let last = t.split_whitespace().last()?;
+    let inner = last.strip_prefix('(')?.strip_suffix(')')?.trim();
+    if inner.is_empty() || crate::text::spice_num(inner).is_none() {
+        return None;
+    }
+    Some(format!("{}{}", &t[..t.len() - last.len()], inner))
+}
+
+/// Diotec `Bv={Vznom*...}` (with `Rs={Rzj}` on the same card) -> `Bv={(Vznom-Iztest*Rzj)*...}`.
+fn diotec_vz(line: &str) -> Option<String> {
+    let low = line.to_ascii_lowercase().replace(' ', "");
+    if !low.contains("rs={rzj}") {
+        return None;
+    }
+    let l2 = line.to_ascii_lowercase();
+    let p = l2.find("bv={vznom*").or_else(|| l2.find("bv = {vznom*"))?;
+    let brace = p + l2[p..].find('{')?;
+    let star = brace + l2[brace..].find('*')?;
+    Some(format!("{}{{(Vznom-Iztest*Rzj){}", &line[..brace], &line[star..]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn deck(text: &str) -> Deck {
+        let mut d = Deck::default();
+        for l in text.lines() {
+            d.push(l, None);
+        }
+        d
+    }
+
+    #[test]
+    fn ideal_diode_gets_roff() {
+        let mut d = deck(".model DIObl D(Ron=.1m)\n.model DI2 D(Ron=1 Roff=1meg Vfwd=0.6)\n.model DN D(IS=1n)");
+        apply(&mut d, "ltspice");
+        assert_eq!(d.lines[0], ".model DIObl D(Ron=.1m Roff=1e12)");
+        assert_eq!(d.lines[1], ".model DI2 D(Ron=1 Roff=1meg Vfwd=0.6)");
+        assert_eq!(d.lines[2], ".model DN D(IS=1n)");
+        assert_eq!(d.compat.get("ideal D Roff"), Some(&1));
+        let mut d = deck(".model SPM d Vfwd=4.9 Ron=5.5 Epsilon=1.05");
+        apply(&mut d, "ltspice");
+        assert_eq!(d.lines[0], ".model SPM d Vfwd=4.9 Ron=5.5 Epsilon=1.05 Roff=1e12");
+    }
+
+    #[test]
+    fn area_in_parentheses_is_written_plainly() {
+        let mut d = deck("D1 ANO 1 DMOD (0.24404)\nQ1 c b e s QM (2)\nD2 a k DM 0.5\nR1 a b (1k)");
+        apply(&mut d, "pspice");
+        assert_eq!(d.lines[0], "D1 ANO 1 DMOD 0.24404");
+        assert_eq!(d.lines[1], "Q1 c b e s QM 2");
+        assert_eq!(d.lines[2], "D2 a k DM 0.5");
+        assert_eq!(d.lines[3], "R1 a b (1k)");
+    }
+
+    #[test]
+    fn amp_unit_letter_is_not_atto() {
+        let mut d = deck(".MODEL DMOD D(IS=1.94526715293228E-04A,N=1.08,BV=24V, IBV=0.1805A,RS=0.0003 ISR=10fA)");
+        apply(&mut d, "pspice");
+        assert_eq!(d.lines[0], ".MODEL DMOD D(IS=1.94526715293228E-04,N=1.08,BV=24V, IBV=0.1805,RS=0.0003 ISR=10fA)");
+        let mut h = deck(".model DH D(IS=5a)");
+        apply(&mut h, "hspice");
+        assert_eq!(h.lines[0], ".model DH D(IS=5a)");
+        let mut d = deck(".model DX D(IS=1e-14 AREA=2)");
+        apply(&mut d, "pspice");
+        assert_eq!(d.lines[0], ".model DX D(IS=1e-14 AREA=2)");
+    }
+
+    #[test]
+    fn diotec_zener_breakdown_lands_on_vznom() {
+        let text = ".subckt MM3Z3V3  A  K  params: Vznom=3.3 Iztest=5m Vr=1 Ir=20u Rzj=85 Izmax=86m Cjo=270p\n\
+                    Dbr  INT  K  Zbr\n\
+                    .model  Zbr  D(Is={Ir/10} N=2.0 Rs={Rzj} Bv={Vznom*(1+(temp-25)*0.001)} Ibv={Iztest})\n\
+                    .ends\n\
+                    .model Other D(Rs={Rzj} Bv={Vznom*2})";
+        let mut d = deck(text);
+        apply(&mut d, "ltspice");
+        assert_eq!(d.lines[2], ".model  Zbr  D(Is={Ir/10} N=2.0 Rs={Rzj} Bv={(Vznom-Iztest*Rzj)*(1+(temp-25)*0.001)} Ibv={Iztest})");
+        assert_eq!(d.lines[4], ".model Other D(Rs={Rzj} Bv={Vznom*2})", "outside a Diotec subcircuit: unchanged");
+        assert_eq!(d.compat.get("Diotec Vz offset"), Some(&1));
+    }
+}

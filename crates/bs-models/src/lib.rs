@@ -16,6 +16,7 @@ pub mod expr;
 pub mod ic;
 pub mod map;
 pub mod ng;
+pub mod ngcompat;
 pub mod parse;
 pub mod repair;
 pub mod text;
