@@ -1,6 +1,6 @@
 {
  "kind": "diode",
- "generated": "2026-10-31T04:18:09Z",
+ "generated": "2026-10-31T04:23:23Z",
  "agent": "A",
  "drop": [
   {
@@ -197,10 +197,10 @@
    "id": "74b6c7a89f80f657",
    "keep": "99f1fc6b45b72c2c",
    "mpn": "0805_150080SG54050",
-   "why": "duplicate of 0805_150080SG54050 (ltspice:sub/Contrib/Wurth/WL-SBCD.lib:129); less complete (0.757 < 0.848); filed under diode, the part is a led",
+   "why": "duplicate of 0805_150080SG54050 (ltspice:sub/Contrib/Wurth/WL-SBCD.lib:129); less complete (0.727 < 0.848); filed under diode, the part is a led",
    "score": {
     "keep": 0.848,
-    "this": 0.757
+    "this": 0.727
    }
   },
   {
@@ -3177,16 +3177,6 @@
    "id": "f9432c71cbe2ca34",
    "keep": "be0f9d456004e6d3",
    "mpn": "DI_1N4148",
-   "why": "duplicate of 1N4148 (raw:ltspice-yahoo-group/lib/TUBE/TUBE/HIFI_LIB.LIB:1346); this copy: runs; no spec from the name to check; less complete (0.727 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "ca740c6ee521016c",
-   "keep": "be0f9d456004e6d3",
-   "mpn": "1N4148",
    "why": "duplicate of 1N4148 (raw:ltspice-yahoo-group/lib/TUBE/TUBE/HIFI_LIB.LIB:1346); this copy: runs; no spec from the name to check; less complete (0.727 < 1.0)",
    "score": {
     "keep": 1.0,
@@ -12054,16 +12044,6 @@
    }
   },
   {
-   "id": "f2660e32722ac658",
-   "keep": "c2a89ffd74f08911",
-   "mpn": "B6S",
-   "why": "duplicate of b6s (raw:vishay/89814/b6s.txt:7); less complete (0.999 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.999
-   }
-  },
-  {
    "id": "f7aa6661c7451062",
    "keep": "fed2b6afb53bd2d3",
    "mpn": "BA157",
@@ -12984,22 +12964,12 @@
    }
   },
   {
-   "id": "575745066a7ea026",
-   "keep": "28b45710c578bc45",
-   "mpn": "BAS16",
-   "why": "duplicate of BAS16 (raw:smc-diodes/BAS16.txt:1); this copy: runs; no spec from the name to check; less complete (0.999 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.999
-   }
-  },
-  {
    "id": "b0cc85f557ff3a36",
-   "keep": "28b45710c578bc45",
+   "keep": "575745066a7ea026",
    "mpn": "bas16",
-   "why": "duplicate of BAS16 (raw:smc-diodes/BAS16.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0)",
+   "why": "duplicate of BAS16 with the same pin layout (3 pins); the part's main keeper 28b45710c578bc45 has 2 pins",
    "score": {
-    "keep": 1.0,
+    "keep": 0.999,
     "this": 0.909
    }
   },
@@ -13191,16 +13161,6 @@
    "score": {
     "keep": 0.727,
     "this": 0.727
-   }
-  },
-  {
-   "id": "2a698af7da156614",
-   "keep": "da383bb0dad78eec",
-   "mpn": "BAS16W",
-   "why": "duplicate of BAS16W (raw:microcap-12/DiodesInc.lib:9281); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 0.727,
-    "this": 0.999
    }
   },
   {
@@ -13634,16 +13594,6 @@
    }
   },
   {
-   "id": "5bd1fe1eaf19a13a",
-   "keep": "05906240fb64cb21",
-   "mpn": "bas21",
-   "why": "duplicate of BAS21 (raw:smc-diodes/BAS21.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.909
-   }
-  },
-  {
    "id": "459b79e332324729",
    "keep": "05906240fb64cb21",
    "mpn": "BAS21",
@@ -13655,11 +13605,11 @@
   },
   {
    "id": "70f2ad789c32d271",
-   "keep": "05906240fb64cb21",
+   "keep": "5bd1fe1eaf19a13a",
    "mpn": "BAS21",
-   "why": "duplicate of BAS21 (raw:smc-diodes/BAS21.txt:1); this copy: runs; no spec from the name to check; less complete (0.898 < 1.0)",
+   "why": "duplicate of bas21 with the same pin layout (3 pins); the part's main keeper 05906240fb64cb21 has 2 pins",
    "score": {
-    "keep": 1.0,
+    "keep": 0.909,
     "this": 0.898
    }
   },
@@ -13905,16 +13855,6 @@
   },
   {
    "id": "54a35239622a4603",
-   "keep": "349930e540500b17",
-   "mpn": "bas21lt1",
-   "why": "duplicate of Dbas21lt1 (raw:microcap-12/On_Semi.lib:10881); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
-   "id": "f1b50ad3c5b242f2",
    "keep": "349930e540500b17",
    "mpn": "bas21lt1",
    "why": "duplicate of Dbas21lt1 (raw:microcap-12/On_Semi.lib:10881); same correctness and completeness; source / class / metadata / path decide",
@@ -14324,46 +14264,32 @@
    }
   },
   {
-   "id": "5aa665a9db9eaf13",
-   "keep": "f646d739f185d03e",
-   "mpn": "BAS40",
-   "why": "duplicate of BAS40 (kicad:uncategorized/spice_complete/DIODE.LIB:1757); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0); filed under diode, the part is a schottky",
+   "id": "812d5893d5797a1b",
+   "keep": "714da61dd809bd05",
+   "mpn": "BAS40-04",
+   "why": "duplicate of BAS40-04_PH with the same pin layout (3 pins); the part's main keeper 7077d40091950e33 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 0.909
    }
   },
   {
-   "id": "812d5893d5797a1b",
-   "keep": "7077d40091950e33",
-   "mpn": "BAS40-04",
-   "why": "duplicate of BAS40_04 (raw:ltspice-yahoo-group/lib/spicemodels_all_2B/spicemodels_all_2.txt:74); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0); filed under diode, the part is a schottky",
+   "id": "ffa0378789ac8530",
+   "keep": "8f1b1528deb8a4b3",
+   "mpn": "BAS40-05",
+   "why": "duplicate of BAS40-05_PH with the same pin layout (3 pins); the part's main keeper a7db177cbd0bef79 has 2 pins",
    "score": {
     "keep": 1.0,
-    "this": 0.909
-   },
-   "pins_differ": [
-    3,
-    2
-   ]
-  },
-  {
-   "id": "ffa0378789ac8530",
-   "keep": "a7db177cbd0bef79",
-   "mpn": "BAS40-05",
-   "why": "duplicate of BAS40-05 (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/ediode.lib:166); this copy: runs; no spec from the name to check; less complete (0.909 < 0.999); filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.999,
     "this": 0.909
    }
   },
   {
    "id": "2c00de700be1f297",
-   "keep": "5ace6b4f0255df4a",
+   "keep": "fbd3c9d35541fc66",
    "mpn": "BAS40-06",
-   "why": "duplicate of BAS40-06 (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/ediode.lib:171); this copy: runs; no spec from the name to check; less complete (0.909 < 0.999); filed under diode, the part is a schottky",
+   "why": "duplicate of BAS40-06_PH with the same pin layout (3 pins); the part's main keeper 5ace6b4f0255df4a has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 0.909
    }
   },
@@ -14376,30 +14302,6 @@
     "keep": 1.0,
     "this": 0.999
    }
-  },
-  {
-   "id": "bffa708c2983dd1b",
-   "keep": "10fa44179daadd21",
-   "mpn": "BAS40TW",
-   "why": "duplicate of BAS40TW (raw:microcap-12/DiodesInc.lib:50); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.727,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "a02403371ce086f4",
-   "keep": "2d1340466d18491f",
-   "mpn": "BAS40W",
-   "why": "duplicate of BAS40W_PH (raw:microcap-12/ph_shot.lib:666); this copy: runs; no spec from the name to check; less complete (0.999 < 1.0); filed under diode, the part is a schottky",
-   "score": {
-    "keep": 1.0,
-    "this": 0.999
-   },
-   "pins_differ": [
-    3,
-    2
-   ]
   },
   {
    "id": "01d25b198feee4b5",
@@ -14642,16 +14544,6 @@
    }
   },
   {
-   "id": "d907f507ced27955",
-   "keep": "ef89d1a3edf055c5",
-   "mpn": "BAS70",
-   "why": "duplicate of BAS70 (kicad:uncategorized/spice_complete/DIODE.LIB:1762); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0); filed under diode, the part is a schottky",
-   "score": {
-    "keep": 1.0,
-    "this": 0.909
-   }
-  },
-  {
    "id": "f67227b356ff9733",
    "keep": "ef89d1a3edf055c5",
    "mpn": "BAS70",
@@ -14672,42 +14564,32 @@
    }
   },
   {
-   "id": "5a2fdc640ed9e7fc",
-   "keep": "304b5b4f4914c28c",
-   "mpn": "BAS70-04_PH",
-   "why": "duplicate of BAS70-04 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:223); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.999,
-    "this": 1.0
-   }
-  },
-  {
    "id": "fc6b9f19dd6123c4",
-   "keep": "304b5b4f4914c28c",
+   "keep": "5a2fdc640ed9e7fc",
    "mpn": "BAS70_04",
-   "why": "duplicate of BAS70-04 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:223); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
+   "why": "duplicate of BAS70-04_PH with the same pin layout (3 pins); the part's main keeper 304b5b4f4914c28c has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 1.0
    }
   },
   {
    "id": "71d79dcffecbe586",
-   "keep": "304b5b4f4914c28c",
+   "keep": "5a2fdc640ed9e7fc",
    "mpn": "BAS70-04",
-   "why": "duplicate of BAS70-04 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:223); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
+   "why": "duplicate of BAS70-04_PH with the same pin layout (3 pins); the part's main keeper 304b5b4f4914c28c has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 1.0
    }
   },
   {
    "id": "b10699a5f35f4f4d",
-   "keep": "304b5b4f4914c28c",
+   "keep": "5a2fdc640ed9e7fc",
    "mpn": "BAS70-04",
-   "why": "duplicate of BAS70-04 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:223); this copy: runs; no spec from the name to check; less complete (0.909 < 0.999); filed under diode, the part is a schottky",
+   "why": "duplicate of BAS70-04_PH with the same pin layout (3 pins); the part's main keeper 304b5b4f4914c28c has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 0.909
    }
   },
@@ -14812,42 +14694,32 @@
    }
   },
   {
-   "id": "301285fc33072a2f",
-   "keep": "c540ec49087f2f08",
-   "mpn": "BAS70-05_PH",
-   "why": "duplicate of BAS70-05 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:228); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.999,
-    "this": 1.0
-   }
-  },
-  {
    "id": "23508ff499a3b74f",
-   "keep": "c540ec49087f2f08",
+   "keep": "301285fc33072a2f",
    "mpn": "BAS70_05",
-   "why": "duplicate of BAS70-05 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:228); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
+   "why": "duplicate of BAS70-05_PH with the same pin layout (3 pins); the part's main keeper c540ec49087f2f08 has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 1.0
    }
   },
   {
    "id": "5014571ec2ea0d35",
-   "keep": "c540ec49087f2f08",
+   "keep": "301285fc33072a2f",
    "mpn": "BAS70-05",
-   "why": "duplicate of BAS70-05 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:228); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
+   "why": "duplicate of BAS70-05_PH with the same pin layout (3 pins); the part's main keeper c540ec49087f2f08 has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 1.0
    }
   },
   {
    "id": "9629b4a8598c33d6",
-   "keep": "c540ec49087f2f08",
+   "keep": "301285fc33072a2f",
    "mpn": "BAS70-05",
-   "why": "duplicate of BAS70-05 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:228); this copy: runs; no spec from the name to check; less complete (0.909 < 0.999); filed under diode, the part is a schottky",
+   "why": "duplicate of BAS70-05_PH with the same pin layout (3 pins); the part's main keeper c540ec49087f2f08 has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 0.909
    }
   },
@@ -14922,32 +14794,22 @@
    }
   },
   {
-   "id": "a8a84790e46cfbfd",
-   "keep": "32edcbbeeb7db451",
-   "mpn": "BAS70-06_PH",
-   "why": "duplicate of BAS70-06 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:233); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.999,
-    "this": 1.0
-   }
-  },
-  {
    "id": "7ead80e74e9b61ab",
-   "keep": "32edcbbeeb7db451",
+   "keep": "a8a84790e46cfbfd",
    "mpn": "BAS70_06",
-   "why": "duplicate of BAS70-06 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:233); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
+   "why": "duplicate of BAS70-06_PH with the same pin layout (3 pins); the part's main keeper 32edcbbeeb7db451 has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 1.0
    }
   },
   {
    "id": "503e20dfacbff01c",
-   "keep": "32edcbbeeb7db451",
+   "keep": "a8a84790e46cfbfd",
    "mpn": "BAS70-06",
-   "why": "duplicate of BAS70-06 (raw:community-reg/electricant-electronics-libraries/spice-models/europe.lib:233); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
+   "why": "duplicate of BAS70-06_PH with the same pin layout (3 pins); the part's main keeper 32edcbbeeb7db451 has 2 pins",
    "score": {
-    "keep": 0.999,
+    "keep": 1.0,
     "this": 1.0
    }
   },
@@ -15522,16 +15384,6 @@
    }
   },
   {
-   "id": "a3a28a0011afbf65",
-   "keep": "2ed50b56dd5324e4",
-   "mpn": "BAT54",
-   "why": "duplicate of BAT54 (raw:smc-diodes/BAT54.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0); filed under diode, the part is a schottky",
-   "score": {
-    "keep": 1.0,
-    "this": 0.909
-   }
-  },
-  {
    "id": "25a656e4b3fb4044",
    "keep": "886cc062ddfcef94",
    "mpn": "BAT54-07P6FILM",
@@ -15563,9 +15415,9 @@
   },
   {
    "id": "6f3b4141930806db",
-   "keep": "7fb2bdee953669cb",
+   "keep": "5af4918b179e04d9",
    "mpn": "BAT54A",
-   "why": "duplicate of BAT54A (raw:smc-diodes/BAT54A.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0); filed under diode, the part is a schottky",
+   "why": "duplicate of bat54a with the same pin layout (3 pins); the part's main keeper 7fb2bdee953669cb has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 0.909
@@ -15613,9 +15465,9 @@
   },
   {
    "id": "bd1a481b2fbb29b0",
-   "keep": "d1d8f394245778c3",
+   "keep": "aa199a991124e0fa",
    "mpn": "BAT54C",
-   "why": "duplicate of BAT54C (raw:smc-diodes/BAT54C.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0); filed under diode, the part is a schottky",
+   "why": "duplicate of BAT54C_PH with the same pin layout (3 pins); the part's main keeper d1d8f394245778c3 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 0.909
@@ -15673,9 +15525,9 @@
   },
   {
    "id": "bbf6016bd321f789",
-   "keep": "7dce13db5a8a38c3",
+   "keep": "20c0e076714a0ef4",
    "mpn": "BAT54S",
-   "why": "duplicate of BAT54S (raw:smc-diodes/BAT54S.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0); filed under diode, the part is a schottky",
+   "why": "duplicate of BAT54S_PH with the same pin layout (3 pins); the part's main keeper 7dce13db5a8a38c3 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 0.909
@@ -15703,9 +15555,9 @@
   },
   {
    "id": "46a0634fe0e5a6f4",
-   "keep": "adb60cf08d4d5175",
+   "keep": "f3bde5cbbee7bbdb",
    "mpn": "BAT54SW",
-   "why": "duplicate of BAT54SW (raw:smc-diodes/BAT54SW.txt:1); this copy: broken in ngspice: ngspice (op bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * ; less complete (0.909 < 1.0); filed under diode, the part is a schottky",
+   "why": "duplicate of BAT54SW with the same pin layout (3 pins); the part's main keeper adb60cf08d4d5175 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 0.909
@@ -16013,11 +15865,11 @@
   },
   {
    "id": "40ba5478526bf116",
-   "keep": "8f9a238aae831980",
+   "keep": "846f1f009396269e",
    "mpn": "bav199",
-   "why": "duplicate of BAV199 (raw:microcap-12/nxp.lib:45375); this copy: runs; no spec from the name to check",
+   "why": "duplicate of bav199 with the same pin layout (3 pins); the part's main keeper 8f9a238aae831980 has 2 pins",
    "score": {
-    "keep": 0.878,
+    "keep": 0.908,
     "this": 0.878
    }
   },
@@ -16442,22 +16294,12 @@
    }
   },
   {
-   "id": "b177f2d208843bb9",
-   "keep": "0c3c7db4a1873721",
-   "mpn": "BAV23",
-   "why": "duplicate of BAV23 (raw:gh-GLuisF-LTspice/lib/sym/EXTRA/Philips/DIODES/BAV23.lib:2); less complete (0.878 < 0.898)",
-   "score": {
-    "keep": 0.898,
-    "this": 0.878
-   }
-  },
-  {
    "id": "dcdd7f807ce31454",
-   "keep": "0c3c7db4a1873721",
+   "keep": "b177f2d208843bb9",
    "mpn": "BAV23",
-   "why": "duplicate of BAV23 (raw:gh-GLuisF-LTspice/lib/sym/EXTRA/Philips/DIODES/BAV23.lib:2); less complete (0.878 < 0.898)",
+   "why": "duplicate of BAV23 with the same pin layout (2 pins); the part's main keeper 0c3c7db4a1873721 has 4 pins",
    "score": {
-    "keep": 0.898,
+    "keep": 0.878,
     "this": 0.878
    }
   },
@@ -16495,16 +16337,6 @@
    "id": "eb8be35540453c74",
    "keep": "483d7ef77b363249",
    "mpn": "bav23s",
-   "why": "duplicate of BAV23S (raw:microcap-12/ph_diode.lib:652); less complete (0.727 < 0.898)",
-   "score": {
-    "keep": 0.898,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "99a9bd2116de3aca",
-   "keep": "483d7ef77b363249",
-   "mpn": "BAV23S",
    "why": "duplicate of BAV23S (raw:microcap-12/ph_diode.lib:652); less complete (0.727 < 0.898)",
    "score": {
     "keep": 0.898,
@@ -16592,16 +16424,6 @@
    }
   },
   {
-   "id": "97d002b26ad6839b",
-   "keep": "63f6d79b96692ca9",
-   "mpn": "BAV70",
-   "why": "duplicate of BAV70 (raw:smc-diodes/BAV70.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.909
-   }
-  },
-  {
    "id": "a58ce3ad494034c1",
    "keep": "63f6d79b96692ca9",
    "mpn": "BAV70",
@@ -16613,11 +16435,11 @@
   },
   {
    "id": "d08cdf388be1a418",
-   "keep": "63f6d79b96692ca9",
+   "keep": "97d002b26ad6839b",
    "mpn": "BAV70",
-   "why": "duplicate of BAV70 (raw:smc-diodes/BAV70.txt:1); this copy: runs; no spec from the name to check; less complete (0.908 < 1.0)",
+   "why": "duplicate of BAV70 with the same pin layout (3 pins); the part's main keeper 63f6d79b96692ca9 has 2 pins",
    "score": {
-    "keep": 1.0,
+    "keep": 0.909,
     "this": 0.908
    }
   },
@@ -16653,11 +16475,11 @@
   },
   {
    "id": "8de8ecdd82f9ce70",
-   "keep": "63f6d79b96692ca9",
+   "keep": "97d002b26ad6839b",
    "mpn": "BAV70",
-   "why": "duplicate of BAV70 (raw:smc-diodes/BAV70.txt:1); this copy: runs; no spec from the name to check; less complete (0.727 < 1.0)",
+   "why": "duplicate of BAV70 with the same pin layout (3 pins); the part's main keeper 63f6d79b96692ca9 has 2 pins",
    "score": {
-    "keep": 1.0,
+    "keep": 0.909,
     "this": 0.727
    }
   },
@@ -16812,16 +16634,6 @@
    }
   },
   {
-   "id": "e8c1bc1300b68a71",
-   "keep": "cc4e0d3aac7ffa49",
-   "mpn": "BAV74",
-   "why": "duplicate of BAV74 (kicad:uncategorized/spice_complete/DIODE3.LIB:1710); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 0.818,
-    "this": 0.908
-   }
-  },
-  {
    "id": "2ef01c0c562e3409",
    "keep": "cc4e0d3aac7ffa49",
    "mpn": "BAV74",
@@ -16932,16 +16744,6 @@
    }
   },
   {
-   "id": "c24a30d35389da84",
-   "keep": "9b3cae8772fedb2c",
-   "mpn": "bav99",
-   "why": "duplicate of BAV99 (raw:smc-diodes/BAV99.txt:1); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "b251381bbda3123e",
    "keep": "9b3cae8772fedb2c",
    "mpn": "BAV99",
@@ -16953,9 +16755,9 @@
   },
   {
    "id": "e95b022dd5264972",
-   "keep": "9b3cae8772fedb2c",
+   "keep": "c24a30d35389da84",
    "mpn": "BAV99",
-   "why": "duplicate of BAV99 (raw:smc-diodes/BAV99.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of bav99 with the same pin layout (3 pins); the part's main keeper 9b3cae8772fedb2c has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -16973,9 +16775,9 @@
   },
   {
    "id": "1ab45da94c572215",
-   "keep": "9b3cae8772fedb2c",
+   "keep": "c24a30d35389da84",
    "mpn": "BAV99",
-   "why": "duplicate of BAV99 (raw:smc-diodes/BAV99.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0)",
+   "why": "duplicate of bav99 with the same pin layout (3 pins); the part's main keeper 9b3cae8772fedb2c has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 0.909
@@ -16993,9 +16795,9 @@
   },
   {
    "id": "d71f6f3b3c50894c",
-   "keep": "9b3cae8772fedb2c",
+   "keep": "c24a30d35389da84",
    "mpn": "BAV99",
-   "why": "duplicate of BAV99 (raw:smc-diodes/BAV99.txt:1); this copy: runs; no spec from the name to check; less complete (0.908 < 1.0)",
+   "why": "duplicate of bav99 with the same pin layout (3 pins); the part's main keeper 9b3cae8772fedb2c has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 0.908
@@ -17182,16 +16984,6 @@
    }
   },
   {
-   "id": "15a94dad27ce1975",
-   "keep": "c6fe9cf335af57a0",
-   "mpn": "BAV99W",
-   "why": "duplicate of BAV99W (raw:smc-diodes/BAV99W.txt:1); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.909
-   }
-  },
-  {
    "id": "a5c1eb9d79448454",
    "keep": "c6fe9cf335af57a0",
    "mpn": "DI_BAV99W",
@@ -17209,16 +17001,6 @@
    "score": {
     "keep": 0.727,
     "this": 0.727
-   }
-  },
-  {
-   "id": "724dc9d9a7c23442",
-   "keep": "fa90f0f755a6155a",
-   "mpn": "BAW101",
-   "why": "duplicate of BAW101 (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/ediode.lib:301); less complete (0.898 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.898
    }
   },
   {
@@ -17252,22 +17034,12 @@
    }
   },
   {
-   "id": "41a9aee2da13d365",
-   "keep": "fa490144167ceed2",
-   "mpn": "BAW101S",
-   "why": "duplicate of BAW101S (raw:microcap-12/ph_diode.lib:693); less complete (0.727 < 0.898)",
-   "score": {
-    "keep": 0.898,
-    "this": 0.727
-   }
-  },
-  {
    "id": "81a26d9aec1ddfac",
-   "keep": "fa490144167ceed2",
+   "keep": "41a9aee2da13d365",
    "mpn": "BAW101S",
-   "why": "duplicate of BAW101S (raw:microcap-12/ph_diode.lib:693); less complete (0.727 < 0.898)",
+   "why": "duplicate of BAW101S with the same pin layout (2 pins); the part's main keeper fa490144167ceed2 has 4 pins",
    "score": {
-    "keep": 0.898,
+    "keep": 0.727,
     "this": 0.727
    }
   },
@@ -17412,16 +17184,6 @@
    }
   },
   {
-   "id": "67f002410246fa34",
-   "keep": "b816ac141c1bea1a",
-   "mpn": "BAW56",
-   "why": "duplicate of BAW56/SIE (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/siemens.lib:218); this copy: runs; no spec from the name to check; less complete (0.909 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.909
-   }
-  },
-  {
    "id": "8040a16e5104aaea",
    "keep": "b816ac141c1bea1a",
    "mpn": "BAW56",
@@ -17433,21 +17195,21 @@
   },
   {
    "id": "0149ecbc94e13ebc",
-   "keep": "b816ac141c1bea1a",
+   "keep": "67f002410246fa34",
    "mpn": "BAW56",
-   "why": "duplicate of BAW56/SIE (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/siemens.lib:218); this copy: runs; no spec from the name to check; less complete (0.908 < 1.0)",
+   "why": "duplicate of BAW56 with the same pin layout (3 pins); the part's main keeper b816ac141c1bea1a has 2 pins",
    "score": {
-    "keep": 1.0,
+    "keep": 0.909,
     "this": 0.908
    }
   },
   {
    "id": "1730f802ac82521c",
-   "keep": "b816ac141c1bea1a",
+   "keep": "67f002410246fa34",
    "mpn": "BAW56",
-   "why": "duplicate of BAW56/SIE (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/siemens.lib:218); this copy: runs; no spec from the name to check; less complete (0.898 < 1.0)",
+   "why": "duplicate of BAW56 with the same pin layout (3 pins); the part's main keeper b816ac141c1bea1a has 2 pins",
    "score": {
-    "keep": 1.0,
+    "keep": 0.909,
     "this": 0.898
    }
   },
@@ -17592,16 +17354,6 @@
    }
   },
   {
-   "id": "25db8e73cc59bb04",
-   "keep": "c8a79e56b0f6cf88",
-   "mpn": "BAW56T",
-   "why": "duplicate of BAW56T (raw:smc-diodes/BAW56T.txt:1); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "6d6c5bdfef8b4ca5",
    "keep": "c8a79e56b0f6cf88",
    "mpn": "DI_BAW56T",
@@ -17609,16 +17361,6 @@
    "score": {
     "keep": 1.0,
     "this": 0.727
-   }
-  },
-  {
-   "id": "507bc9dc7e7aa92d",
-   "keep": "0669ed9ce539d670",
-   "mpn": "BAW56W",
-   "why": "duplicate of BAW56W (raw:ltspice-yahoo-group/lib/standard.dio/standard.dio:806); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 0.727,
-    "this": 1.0
    }
   },
   {
@@ -18302,16 +18044,6 @@
    }
   },
   {
-   "id": "b69bd9dbd5bdee87",
-   "keep": "28994d06a58679a3",
-   "mpn": "BBY65-02V",
-   "why": "duplicate of BBY65_02V/IFX (raw:bordodynov/cmp/cmp/standard.dio:1889); less complete (0.08 < 0.848); filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.848,
-    "this": 0.08
-   }
-  },
-  {
    "id": "1a8e2749a4561b81",
    "keep": "e484f0f2a72c78b7",
    "mpn": "BLUE",
@@ -18442,34 +18174,6 @@
    }
   },
   {
-   "id": "898a174e4f8de9d4",
-   "keep": "62c750858e60981b",
-   "mpn": "BP104",
-   "why": "duplicate of BP104 (kicad:uncategorized/spice_complete/DIODE5.LIB:81); less complete (0.625 < 0.818); filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.818,
-    "this": 0.625
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
-  },
-  {
-   "id": "fbd22d4bbd3cad6c",
-   "keep": "473b8704e72a5d5a",
-   "mpn": "BPW34",
-   "why": "duplicate of BPW34 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/D-photo-ADI.lib:296); less complete (0.625 < 0.928)",
-   "score": {
-    "keep": 0.928,
-    "this": 0.625
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
-  },
-  {
    "id": "f1045a25fc5a7724",
    "keep": "28a5e816fec9cb5a",
    "mpn": "BPW41/ZTX",
@@ -18478,20 +18182,6 @@
     "keep": 0.908,
     "this": 0.908
    }
-  },
-  {
-   "id": "42f9a29722459407",
-   "keep": "da6266a73ccfc572",
-   "mpn": "BPX61",
-   "why": "duplicate of BPX61 (kicad:uncategorized/spice_complete/DIODE5.LIB:246); less complete (0.625 < 0.818); filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.818,
-    "this": 0.625
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
   },
   {
    "id": "b9d24bef3b3a6f5f",
@@ -19034,20 +18724,10 @@
    }
   },
   {
-   "id": "1c413cceed047f2f",
-   "keep": "26ac2d84f1086c4d",
-   "mpn": "BYT16P-400",
-   "why": "duplicate of BYT16P-400 (kicad:uncategorized/spice_complete/diode_ST.lib:344); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "5603483145aa129c",
-   "keep": "26ac2d84f1086c4d",
+   "keep": "1c413cceed047f2f",
    "mpn": "BYT16P-400",
-   "why": "duplicate of BYT16P-400 (kicad:uncategorized/spice_complete/diode_ST.lib:344); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of BYT16P-400 with the same pin layout (3 pins); the part's main keeper 26ac2d84f1086c4d has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -19064,30 +18744,10 @@
    }
   },
   {
-   "id": "826c0b8da758c92b",
-   "keep": "e527243a042968aa",
-   "mpn": "BYT230PIV-400",
-   "why": "duplicate of BYT230PIV-400 (kicad:uncategorized/spice_complete/diode_ST.lib:414); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "b971b2ad26e6cddd",
-   "keep": "e527243a042968aa",
+   "keep": "826c0b8da758c92b",
    "mpn": "BYT230PIV-400",
-   "why": "duplicate of BYT230PIV-400 (kicad:uncategorized/spice_complete/diode_ST.lib:414); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
-   "id": "e5479895ba7d51cc",
-   "keep": "8c97f84919ff1c80",
-   "mpn": "BYT260PIV-400",
-   "why": "duplicate of BYT260PIV-400 (kicad:uncategorized/spice_complete/diode_ST.lib:434); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of BYT230PIV-400 with the same pin layout (4 pins); the part's main keeper e527243a042968aa has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -19095,9 +18755,9 @@
   },
   {
    "id": "458e14a927ab2dc8",
-   "keep": "8c97f84919ff1c80",
+   "keep": "e5479895ba7d51cc",
    "mpn": "BYT260PIV-400",
-   "why": "duplicate of BYT260PIV-400 (kicad:uncategorized/spice_complete/diode_ST.lib:434); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of BYT260PIV-400 with the same pin layout (4 pins); the part's main keeper 8c97f84919ff1c80 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -19144,20 +18804,10 @@
    }
   },
   {
-   "id": "63cfa9aa9ced160a",
-   "keep": "b7893580dce70d2b",
-   "mpn": "BYT261PIV-400",
-   "why": "duplicate of BYT261PIV-400 (kicad:uncategorized/spice_complete/diode_ST.lib:444); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "208a79034dbda149",
-   "keep": "b7893580dce70d2b",
+   "keep": "63cfa9aa9ced160a",
    "mpn": "BYT261PIV-400",
-   "why": "duplicate of BYT261PIV-400 (kicad:uncategorized/spice_complete/diode_ST.lib:444); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of BYT261PIV-400 with the same pin layout (4 pins); the part's main keeper b7893580dce70d2b has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -25054,56 +24704,6 @@
    }
   },
   {
-   "id": "d29ad42781b5a8ff",
-   "keep": "ad271fa80bdedca3",
-   "mpn": "BZX84B10",
-   "why": "duplicate of BZX84-B10 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:36); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "df3ef234c96358f7",
-   "keep": "acaf2181862eddd1",
-   "mpn": "BZX84B11",
-   "why": "duplicate of BZX84-B11 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:37); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "875601660d2641bd",
-   "keep": "0d0a596f2bbd81c9",
-   "mpn": "BZX84B12",
-   "why": "duplicate of BZX84-B12 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:38); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "a917baa4df5a967f",
-   "keep": "0a72ac1cad7a78ca",
-   "mpn": "BZX84B13",
-   "why": "duplicate of BZX84-B13 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:39); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "75e1cb0b22b9dfa3",
-   "keep": "bed40b37abd03528",
-   "mpn": "BZX84B18",
-   "why": "duplicate of BZX84-B18 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:42); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
    "id": "244bcd7849c88d00",
    "keep": "67ec590dcdd92378",
    "mpn": "BZX84B22",
@@ -25111,56 +24711,6 @@
    "score": {
     "keep": 0.999,
     "this": 0.909
-   }
-  },
-  {
-   "id": "f8da0ada61962287",
-   "keep": "289432636bfa69c7",
-   "mpn": "BZX84B24",
-   "why": "duplicate of BZX84-B24 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:45); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "9c861b92c6f4e3e2",
-   "keep": "be940fd20e6068c2",
-   "mpn": "BZX84B36",
-   "why": "duplicate of BZX84-B36 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:51); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "cc1ebc3f79607b84",
-   "keep": "4c0128f3c7801622",
-   "mpn": "BZX84B43",
-   "why": "duplicate of BZX84-B43 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:56); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "ebbdd56611f30d49",
-   "keep": "7333787ba664c346",
-   "mpn": "BZX84B47",
-   "why": "duplicate of BZX84-B47 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:57); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
-   }
-  },
-  {
-   "id": "5077b91bde36d332",
-   "keep": "e996953989282bbb",
-   "mpn": "BZX84B62",
-   "why": "duplicate of BZX84-B62 (raw:gh-VicKoz-LTspice_Library/LTspice_Models/Diodes.lib:61); this copy: runs; no spec from the name to check; filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.878,
-    "this": 0.999
    }
   },
   {
@@ -34934,16 +34484,6 @@
    }
   },
   {
-   "id": "cb40f0da487cf5dd",
-   "keep": "633709420c5273ac",
-   "mpn": "CBR2-060",
-   "why": "duplicate of CBR2-060 (raw:central-semi/CBR2-060.LIB:29); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "a6b0634849db35f9",
    "keep": "1b7b2242e70d8ac3",
    "mpn": "CBRDFSH2-100",
@@ -34951,66 +34491,6 @@
    "score": {
     "keep": 0.727,
     "this": 0.727
-   }
-  },
-  {
-   "id": "6d506fb5daa15215",
-   "keep": "f0780bd31363258a",
-   "mpn": "CBRHD-06",
-   "why": "duplicate of CBRHD-06 (raw:central-semi/CBRHD-06.LIB:28); less complete (0.0 < 0.666)",
-   "score": {
-    "keep": 0.666,
-    "this": 0.0
-   }
-  },
-  {
-   "id": "2d9583e6a55a6b39",
-   "keep": "ddf9cc642d8a38e8",
-   "mpn": "CBRHDSH1-200",
-   "why": "duplicate of CBRHDSH1-200 (raw:central-semi/CBRHDSH1-200.LIB:29); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
-   "id": "32a46744def4cecf",
-   "keep": "5e7efb43939876e9",
-   "mpn": "CBRHDSH2-100",
-   "why": "duplicate of CBRHDSH2_100 (raw:central-semi/CBRHDSH2-100.LIB:24); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "ce7161d9952b11f9",
-   "keep": "2a2ce374e68bbc10",
-   "mpn": "CBRLDSH2-100",
-   "why": "duplicate of CBRLDSH2-100 (raw:central-semi/CBRLDSH2-100.LIB:29); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
-   "id": "7e5d52f3e02e4178",
-   "keep": "0e4a047f68ad968f",
-   "mpn": "CBRLDSH2-60",
-   "why": "duplicate of CBRLDSH2-60 (raw:central-semi/CBRLDSH2-60.LIB:29); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
-   "id": "8ced573dda03f816",
-   "keep": "ace0440f32474514",
-   "mpn": "CBRSDSH2-100",
-   "why": "duplicate of CBRSDSH2-100 (raw:central-semi/CBRSDSH2-100.LIB:29); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
    }
   },
   {
@@ -35294,32 +34774,14 @@
    }
   },
   {
-   "id": "e61955da338cf827",
-   "keep": "4d5936d4cfc81cd7",
-   "mpn": "coresat",
-   "why": "duplicate of coresat (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib:17308); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.414,
-    "this": 0.414
-   },
-   "pins_differ": [
-    4,
-    2
-   ]
-  },
-  {
    "id": "ad4786a5e3c4ee8a",
-   "keep": "4d5936d4cfc81cd7",
+   "keep": "e61955da338cf827",
    "mpn": "coresat",
-   "why": "duplicate of coresat (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib:17308); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of coresat with the same pin layout (4 pins); the part's main keeper 4d5936d4cfc81cd7 has 2 pins",
    "score": {
     "keep": 0.414,
     "this": 0.414
-   },
-   "pins_differ": [
-    4,
-    2
-   ]
+   }
   },
   {
    "id": "89e51954415d83c5",
@@ -35352,22 +34814,12 @@
    }
   },
   {
-   "id": "87a7f6b02fa191d9",
-   "keep": "d002d5c43b1706e0",
-   "mpn": "CUD602C",
-   "why": "duplicate of CUD6-02C (raw:central-semi/CUD6-02C.LIB:21); less complete (0.818 < 0.908)",
-   "score": {
-    "keep": 0.908,
-    "this": 0.818
-   }
-  },
-  {
    "id": "46deddfe957e1b70",
-   "keep": "d002d5c43b1706e0",
+   "keep": "87a7f6b02fa191d9",
    "mpn": "CUD602C",
-   "why": "duplicate of CUD6-02C (raw:central-semi/CUD6-02C.LIB:21); less complete (0.0 < 0.908)",
+   "why": "duplicate of CUD602C with the same pin layout (2 pins); the part's main keeper d002d5c43b1706e0 has 3 pins",
    "score": {
-    "keep": 0.908,
+    "keep": 0.818,
     "this": 0.0
    }
   },
@@ -41042,30 +40494,10 @@
    }
   },
   {
-   "id": "3f2c51d33a0a67ad",
-   "keep": "72041ad2a41913b0",
-   "mpn": "DF01M",
-   "why": "duplicate of DF01M (raw:microcap-12/DiodesInc.lib:11111); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "ccc2ded9675761bb",
    "keep": "72041ad2a41913b0",
    "mpn": "DF01M",
    "why": "duplicate of DF01M (raw:microcap-12/DiodesInc.lib:11111); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "f3a1e37c8e5b6dff",
-   "keep": "0598767dfe0a7c6e",
-   "mpn": "DF01S",
-   "why": "duplicate of DF01S (raw:microcap-12/DiodesInc.lib:11115); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -41082,30 +40514,10 @@
    }
   },
   {
-   "id": "a231f71d664b170a",
-   "keep": "3837196c6c1dd3fc",
-   "mpn": "DF02M",
-   "why": "duplicate of DF02M (raw:microcap-12/DiodesInc.lib:11119); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "718cb551dbd256ad",
    "keep": "3837196c6c1dd3fc",
    "mpn": "DF02M",
    "why": "duplicate of DF02M (raw:microcap-12/DiodesInc.lib:11119); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "3de2ceac3cbde4ba",
-   "keep": "270b7e046e09ddef",
-   "mpn": "DF02S",
-   "why": "duplicate of DF02S (raw:microcap-12/DiodesInc.lib:11123); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -41122,30 +40534,10 @@
    }
   },
   {
-   "id": "7b5d7a2154855987",
-   "keep": "2ce63e31732b566c",
-   "mpn": "DF04M",
-   "why": "duplicate of DF04M (raw:microcap-12/DiodesInc.lib:11127); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "37c731ff6cf75f23",
    "keep": "2ce63e31732b566c",
    "mpn": "DF04M",
    "why": "duplicate of DF04M (raw:microcap-12/DiodesInc.lib:11127); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "683db1191adf248d",
-   "keep": "312fe9d9ec36cfed",
-   "mpn": "DF04S",
-   "why": "duplicate of DF04S (raw:microcap-12/DiodesInc.lib:11131); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -41192,26 +40584,6 @@
    }
   },
   {
-   "id": "dff643f124775fc6",
-   "keep": "819cbc8acf4ac327",
-   "mpn": "DF06M",
-   "why": "duplicate of df06m (raw:vishay/88031/df06m.txt:13); less complete (0.727 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "657ce13ce3d34e85",
-   "keep": "88ef72537d86063a",
-   "mpn": "DF06S",
-   "why": "duplicate of DF06S (raw:microcap-12/DiodesInc.lib:11135); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "5571c85d8bca07d9",
    "keep": "88ef72537d86063a",
    "mpn": "DF06S",
@@ -41222,30 +40594,10 @@
    }
   },
   {
-   "id": "d7262fbfd89335d2",
-   "keep": "2ed38beeedaf8e95",
-   "mpn": "DF08M",
-   "why": "duplicate of DF08M (raw:microcap-12/DiodesInc.lib:11099); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "6bbb187c5bb3c2c8",
    "keep": "2ed38beeedaf8e95",
    "mpn": "DF08M",
    "why": "duplicate of DF08M (raw:microcap-12/DiodesInc.lib:11099); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "3dcd813d118766bf",
-   "keep": "edad235ce7cdfda3",
-   "mpn": "DF08S",
-   "why": "duplicate of DF08S (raw:microcap-12/DiodesInc.lib:11139); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -41302,30 +40654,10 @@
    }
   },
   {
-   "id": "a25b2409f448a9f4",
-   "keep": "c6421284c03811d6",
-   "mpn": "DF1501S",
-   "why": "duplicate of DF1501S (raw:microcap-12/DiodesInc.lib:11155); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "436c2170f0f784ba",
    "keep": "c6421284c03811d6",
    "mpn": "DF1501S",
    "why": "duplicate of DF1501S (raw:microcap-12/DiodesInc.lib:11155); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "b86b61ae44d041a1",
-   "keep": "ada02fa89cae6975",
-   "mpn": "DF1502S",
-   "why": "duplicate of DF1502S (raw:microcap-12/DiodesInc.lib:11159); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -41342,16 +40674,6 @@
    }
   },
   {
-   "id": "68ce834c7726802b",
-   "keep": "ad859e3907710ffd",
-   "mpn": "DF1504S",
-   "why": "duplicate of DF1504S (raw:microcap-12/DiodesInc.lib:11163); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "f6c1575fb4a76319",
    "keep": "ad859e3907710ffd",
    "mpn": "DF1504S",
@@ -41362,30 +40684,10 @@
    }
   },
   {
-   "id": "aba770db0c245083",
-   "keep": "cd5a63344b1ee387",
-   "mpn": "DF1506S",
-   "why": "duplicate of DF1506S (raw:microcap-12/DiodesInc.lib:11167); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "afd5e77d09cda24e",
    "keep": "cd5a63344b1ee387",
    "mpn": "DF1506S",
    "why": "duplicate of DF1506S (raw:microcap-12/DiodesInc.lib:11167); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "912d80c8977bc180",
-   "keep": "4fd65ed65cc42ffe",
-   "mpn": "DF1508S",
-   "why": "duplicate of DF1508S (raw:microcap-12/DiodesInc.lib:11171); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -49952,20 +49254,10 @@
    }
   },
   {
-   "id": "2239fc67db9e9746",
-   "keep": "0669f556eb2e1614",
-   "mpn": "FEP16DT_GN",
-   "why": "duplicate of FEP16DT (raw:microcap-12/On_Semi.lib:116514); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "29ff49053c173202",
-   "keep": "0669f556eb2e1614",
+   "keep": "2239fc67db9e9746",
    "mpn": "FEP16DT",
-   "why": "duplicate of FEP16DT (raw:microcap-12/On_Semi.lib:116514); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of FEP16DT_GN with the same pin layout (3 pins); the part's main keeper 0669f556eb2e1614 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -50762,16 +50054,6 @@
    }
   },
   {
-   "id": "76ebc78c4ed732e1",
-   "keep": "ef5b17a7b927888d",
-   "mpn": "GBJ1501",
-   "why": "duplicate of GBJ1501 (raw:microcap-12/DiodesInc.lib:11179); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "daa8e0788d9d2925",
    "keep": "ef5b17a7b927888d",
    "mpn": "GBJ1501",
@@ -50782,30 +50064,10 @@
    }
   },
   {
-   "id": "44b853fcc42ea8be",
-   "keep": "8a9553e392cba456",
-   "mpn": "GBJ1502",
-   "why": "duplicate of GBJ1502 (raw:microcap-12/DiodesInc.lib:11183); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "eb8e1fb491444037",
    "keep": "8a9553e392cba456",
    "mpn": "GBJ1502",
    "why": "duplicate of GBJ1502 (raw:microcap-12/DiodesInc.lib:11183); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "61cda8a1c2aee108",
-   "keep": "023d0d98be34246e",
-   "mpn": "GBJ1504",
-   "why": "duplicate of GBJ1504 (raw:microcap-12/DiodesInc.lib:11187); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -50832,16 +50094,6 @@
    }
   },
   {
-   "id": "e8e1e18056e97969",
-   "keep": "a9b6cccc07150ee4",
-   "mpn": "GBJ1506",
-   "why": "duplicate of GBJ1506 (raw:smc-diodes/GBJ1506.txt:3); less complete (0.727 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.727
-   }
-  },
-  {
    "id": "9ce7420c1e99e9f8",
    "keep": "a9b6cccc07150ee4",
    "mpn": "GBJ1506",
@@ -50852,30 +50104,10 @@
    }
   },
   {
-   "id": "6236588be26b9496",
-   "keep": "70029b5805b0e72d",
-   "mpn": "GBJ1508",
-   "why": "duplicate of GBJ1508 (raw:microcap-12/DiodesInc.lib:11195); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "d6024b1676b6eb77",
    "keep": "70029b5805b0e72d",
    "mpn": "GBJ1508",
    "why": "duplicate of GBJ1508 (raw:microcap-12/DiodesInc.lib:11195); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "82b4b748805eb615",
-   "keep": "2ac95a198468a696",
-   "mpn": "GBJ2001",
-   "why": "duplicate of GBJ2001 (raw:microcap-12/DiodesInc.lib:11203); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -50892,30 +50124,10 @@
    }
   },
   {
-   "id": "02cb93ceea450914",
-   "keep": "604151838953bb00",
-   "mpn": "GBJ2002",
-   "why": "duplicate of GBJ2002 (raw:microcap-12/DiodesInc.lib:11207); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "8453d6ce093b0a7c",
    "keep": "604151838953bb00",
    "mpn": "GBJ2002",
    "why": "duplicate of GBJ2002 (raw:microcap-12/DiodesInc.lib:11207); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "dc59597a75933a13",
-   "keep": "328e2a91d3f662a4",
-   "mpn": "GBJ2004",
-   "why": "duplicate of GBJ2004 (raw:microcap-12/DiodesInc.lib:11211); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -50932,30 +50144,10 @@
    }
   },
   {
-   "id": "dbc291efa7f987e1",
-   "keep": "8968d1048c9e8825",
-   "mpn": "GBJ2006",
-   "why": "duplicate of GBJ2006 (raw:microcap-12/DiodesInc.lib:11215); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "14137c20aa19a0eb",
    "keep": "8968d1048c9e8825",
    "mpn": "GBJ2006",
    "why": "duplicate of GBJ2006 (raw:microcap-12/DiodesInc.lib:11215); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "5bcfb7b026f2a7f4",
-   "keep": "1068fb7b3e5a4ff5",
-   "mpn": "GBJ2008",
-   "why": "duplicate of GBJ2008 (raw:microcap-12/DiodesInc.lib:11219); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -51002,16 +50194,6 @@
    }
   },
   {
-   "id": "40bfaff762699d22",
-   "keep": "9226021302a150c6",
-   "mpn": "GBPC3506",
-   "why": "duplicate of gbpc3506_GN (raw:microcap-12/gensemi.lib:156); less complete (0.727 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.727
-   }
-  },
-  {
    "id": "580b7151df1408e1",
    "keep": "c5e9a4a4d3cf0eb8",
    "mpn": "GBPC3508",
@@ -51022,30 +50204,10 @@
    }
   },
   {
-   "id": "43fb468b6f5d9d58",
-   "keep": "432632995f50bc38",
-   "mpn": "GBU1002",
-   "why": "duplicate of GBU1002 (raw:microcap-12/DiodesInc.lib:11235); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "3b019ded6fa728c4",
    "keep": "432632995f50bc38",
    "mpn": "GBU1002",
    "why": "duplicate of GBU1002 (raw:microcap-12/DiodesInc.lib:11235); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "e5266e524937e672",
-   "keep": "8404dc0a3f086d05",
-   "mpn": "GBU401",
-   "why": "duplicate of GBU401 (raw:microcap-12/DiodesInc.lib:11243); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -51062,30 +50224,10 @@
    }
   },
   {
-   "id": "4c636ea8a770a436",
-   "keep": "b26e1f5f6ea31ffa",
-   "mpn": "GBU402",
-   "why": "duplicate of GBU402 (raw:microcap-12/DiodesInc.lib:11247); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "35ef724ff084879a",
    "keep": "b26e1f5f6ea31ffa",
    "mpn": "GBU402",
    "why": "duplicate of GBU402 (raw:microcap-12/DiodesInc.lib:11247); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "ba43f2ce6824df5c",
-   "keep": "9e14ce435b51885f",
-   "mpn": "GBU404",
-   "why": "duplicate of GBU404 (raw:microcap-12/DiodesInc.lib:11251); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -51102,30 +50244,10 @@
    }
   },
   {
-   "id": "06cb25e6ac2976b8",
-   "keep": "7bd5438ef42e7173",
-   "mpn": "GBU406",
-   "why": "duplicate of GBU406 (raw:microcap-12/DiodesInc.lib:11255); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "2d1f820f9d839610",
    "keep": "7bd5438ef42e7173",
    "mpn": "GBU406",
    "why": "duplicate of GBU406 (raw:microcap-12/DiodesInc.lib:11255); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "40e29a3b10b2ce51",
-   "keep": "6c91627789dfbac2",
-   "mpn": "GBU408",
-   "why": "duplicate of GBU408 (raw:microcap-12/DiodesInc.lib:11259); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -51252,22 +50374,12 @@
    }
   },
   {
-   "id": "385eaf6c9e91543c",
-   "keep": "2c3d136d818e4ba3",
-   "mpn": "GBU6J",
-   "why": "duplicate of GBU6J (raw:diotec/gbu6j/gbu6j_spice.lib:14); less complete (0.817 < 0.909)",
-   "score": {
-    "keep": 0.909,
-    "this": 0.817
-   }
-  },
-  {
    "id": "d7fb52c2e6c449ad",
-   "keep": "2c3d136d818e4ba3",
+   "keep": "385eaf6c9e91543c",
    "mpn": "GBU6J",
-   "why": "duplicate of GBU6J (raw:diotec/gbu6j/gbu6j_spice.lib:14); less complete (0.0 < 0.909)",
+   "why": "duplicate of GBU6J with the same pin layout (2 pins); the part's main keeper 2c3d136d818e4ba3 has 4 pins",
    "score": {
-    "keep": 0.909,
+    "keep": 0.817,
     "this": 0.0
    }
   },
@@ -51312,30 +50424,10 @@
    }
   },
   {
-   "id": "63a2fd7dbe9334d2",
-   "keep": "45bc0e644c8f1989",
-   "mpn": "GBU801",
-   "why": "duplicate of GBU801 (raw:microcap-12/DiodesInc.lib:11291); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "d79586b3345ad3bf",
    "keep": "45bc0e644c8f1989",
    "mpn": "GBU801",
    "why": "duplicate of GBU801 (raw:microcap-12/DiodesInc.lib:11291); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "9c548e84c42ff52e",
-   "keep": "25dea0d4844825fb",
-   "mpn": "GBU802",
-   "why": "duplicate of GBU802 (raw:microcap-12/DiodesInc.lib:11271); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -51352,30 +50444,10 @@
    }
   },
   {
-   "id": "eafce4036fbe2b6f",
-   "keep": "3a54da411afcdf90",
-   "mpn": "GBU804",
-   "why": "duplicate of GBU804 (raw:microcap-12/DiodesInc.lib:11275); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "76b5d9b548db68f6",
    "keep": "3a54da411afcdf90",
    "mpn": "GBU804",
    "why": "duplicate of GBU804 (raw:microcap-12/DiodesInc.lib:11275); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "6e16dc97a256155e",
-   "keep": "e04bc029f1bbe084",
-   "mpn": "GBU806",
-   "why": "duplicate of GBU806 (raw:microcap-12/DiodesInc.lib:11279); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -51392,16 +50464,6 @@
    }
   },
   {
-   "id": "9fe3296f01fe2adb",
-   "keep": "78eb02f9e816b3c0",
-   "mpn": "GBU808",
-   "why": "duplicate of GBU808 (raw:microcap-12/DiodesInc.lib:11283); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "aa6c0e56258c0365",
    "keep": "78eb02f9e816b3c0",
    "mpn": "GBU808",
@@ -51409,16 +50471,6 @@
    "score": {
     "keep": 0.727,
     "this": 0.727
-   }
-  },
-  {
-   "id": "4a685de444458435",
-   "keep": "caf5ce09a4f46ccc",
-   "mpn": "GBU8K",
-   "why": "duplicate of gbu8k (raw:vishay/87941/gbu8k.txt:7); less complete (0.909 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.909
    }
   },
   {
@@ -51742,30 +50794,10 @@
    }
   },
   {
-   "id": "b201789510766615",
-   "keep": "bd63f4a6e931059d",
-   "mpn": "HD01",
-   "why": "duplicate of HD01 (raw:microcap-12/DiodesInc.lib:11299); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "8aca3fd0165cb3ec",
    "keep": "bd63f4a6e931059d",
    "mpn": "HD01",
    "why": "duplicate of HD01 (raw:microcap-12/DiodesInc.lib:11299); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "31c64b2eab5f685c",
-   "keep": "4919946bb2583208",
-   "mpn": "HD02",
-   "why": "duplicate of HD02 (raw:microcap-12/DiodesInc.lib:11303); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -51782,30 +50814,10 @@
    }
   },
   {
-   "id": "c348de3b9884adc8",
-   "keep": "1e0fe39f2d2f53b3",
-   "mpn": "HD04",
-   "why": "duplicate of HD04 (raw:microcap-12/DiodesInc.lib:11295); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "8a9f107d51f87b42",
    "keep": "1e0fe39f2d2f53b3",
    "mpn": "HD04",
    "why": "duplicate of HD04 (raw:microcap-12/DiodesInc.lib:11295); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "fb38f1d7a7fdf6c8",
-   "keep": "3ece6b0e41f577ae",
-   "mpn": "HD06",
-   "why": "duplicate of HD06 (raw:microcap-12/DiodesInc.lib:11307); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -52892,30 +51904,10 @@
    }
   },
   {
-   "id": "78af89cb562cdf5c",
-   "keep": "7b312194cc8e9f43",
-   "mpn": "KBJ401G",
-   "why": "duplicate of KBJ401G (raw:microcap-12/DiodesInc.lib:11315); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "9b27079b2e71cf99",
    "keep": "7b312194cc8e9f43",
    "mpn": "KBJ401G",
    "why": "duplicate of KBJ401G (raw:microcap-12/DiodesInc.lib:11315); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "4d6157d685c24400",
-   "keep": "5838ea3cca104b64",
-   "mpn": "KBJ402G",
-   "why": "duplicate of KBJ402G (raw:microcap-12/DiodesInc.lib:11319); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -52932,30 +51924,10 @@
    }
   },
   {
-   "id": "752740c8769b31c1",
-   "keep": "cfffc4175baafae5",
-   "mpn": "KBJ404G",
-   "why": "duplicate of KBJ404G (raw:microcap-12/DiodesInc.lib:11323); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "5eb7fc90a7fe6b2d",
    "keep": "cfffc4175baafae5",
    "mpn": "KBJ404G",
    "why": "duplicate of KBJ404G (raw:microcap-12/DiodesInc.lib:11323); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "70ed7a78a065f4d6",
-   "keep": "7cacae61550c2323",
-   "mpn": "KBJ406G",
-   "why": "duplicate of KBJ406G (raw:microcap-12/DiodesInc.lib:11327); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -52972,30 +51944,10 @@
    }
   },
   {
-   "id": "d17af7e097360dd1",
-   "keep": "d78c6f6f7af6ef4b",
-   "mpn": "KBJ408G",
-   "why": "duplicate of KBJ408G (raw:microcap-12/DiodesInc.lib:11331); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "51b7f57db2ee8f6b",
    "keep": "d78c6f6f7af6ef4b",
    "mpn": "KBJ408G",
    "why": "duplicate of KBJ408G (raw:microcap-12/DiodesInc.lib:11331); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "a7060abac688318d",
-   "keep": "744bbaa930805e35",
-   "mpn": "KBP01G",
-   "why": "duplicate of KBP01G (raw:microcap-12/DiodesInc.lib:11339); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -53012,30 +51964,10 @@
    }
   },
   {
-   "id": "ce14b3fb0cb23a5b",
-   "keep": "75cc22e3ec693494",
-   "mpn": "KBP02G",
-   "why": "duplicate of KBP02G (raw:microcap-12/DiodesInc.lib:11343); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "d3a90cab3a27a4a7",
    "keep": "75cc22e3ec693494",
    "mpn": "KBP02G",
    "why": "duplicate of KBP02G (raw:microcap-12/DiodesInc.lib:11343); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "ca69dd554e6f104c",
-   "keep": "480130ac000bfdb6",
-   "mpn": "KBP04G",
-   "why": "duplicate of KBP04G (raw:microcap-12/DiodesInc.lib:11347); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -53052,30 +51984,10 @@
    }
   },
   {
-   "id": "f7d3b8fcf174e658",
-   "keep": "fe68243bc1caa167",
-   "mpn": "KBP06G",
-   "why": "duplicate of KBP06G (raw:microcap-12/DiodesInc.lib:11351); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "7e5b454995424623",
    "keep": "fe68243bc1caa167",
    "mpn": "KBP06G",
    "why": "duplicate of KBP06G (raw:microcap-12/DiodesInc.lib:11351); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "479b6373ae1c5ea9",
-   "keep": "81c67eca0562e03b",
-   "mpn": "KBP08G",
-   "why": "duplicate of KBP08G (raw:microcap-12/DiodesInc.lib:11363); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -53092,30 +52004,10 @@
    }
   },
   {
-   "id": "004716b4dcbf0aef",
-   "keep": "485712cebcdf4247",
-   "mpn": "KBP201G",
-   "why": "duplicate of KBP201G (raw:microcap-12/DiodesInc.lib:11371); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "959a6913871054cc",
    "keep": "485712cebcdf4247",
    "mpn": "KBP201G",
    "why": "duplicate of KBP201G (raw:microcap-12/DiodesInc.lib:11371); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "8b7796ca9496b015",
-   "keep": "19b91dc4c9f4f481",
-   "mpn": "KBP202G",
-   "why": "duplicate of KBP202G (raw:microcap-12/DiodesInc.lib:11375); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -53132,16 +52024,6 @@
    }
   },
   {
-   "id": "c8edcef191c1827c",
-   "keep": "704d93a219cdd51d",
-   "mpn": "KBP204G",
-   "why": "duplicate of KBP204G (raw:microcap-12/DiodesInc.lib:11379); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "c8502d9d04641234",
    "keep": "704d93a219cdd51d",
    "mpn": "KBP204G",
@@ -53152,30 +52034,10 @@
    }
   },
   {
-   "id": "0efa44950d806690",
-   "keep": "97c3961dd54a707f",
-   "mpn": "KBP206G",
-   "why": "duplicate of KBP206G (raw:microcap-12/DiodesInc.lib:11383); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "8ccf5054be410ed2",
    "keep": "97c3961dd54a707f",
    "mpn": "KBP206G",
    "why": "duplicate of KBP206G (raw:microcap-12/DiodesInc.lib:11383); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "d48d41de937289e0",
-   "keep": "0fe6f070155ff009",
-   "mpn": "KBP208G",
-   "why": "duplicate of KBP208G (raw:microcap-12/DiodesInc.lib:11387); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -55182,48 +54044,6 @@
    }
   },
   {
-   "id": "960c72562e00fc24",
-   "keep": "eef799d8002b0b1a",
-   "mpn": "l1",
-   "why": "duplicate of L1 (raw:ti-regulators/TPS54160/SLVMD08_TPS54160_AVG.LIB:76); this copy: broken in ngspice: fwd bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Fatal error: instance e.xdut.edc is a shorted VCVS | doAnalyses: operation not supported | ",
-   "score": {
-    "keep": 0.232,
-    "this": 0.232
-   },
-   "pins_differ": [
-    2,
-    3
-   ]
-  },
-  {
-   "id": "dcd8a97eeb668c91",
-   "keep": "eef799d8002b0b1a",
-   "mpn": "l1",
-   "why": "duplicate of L1 (raw:ti-regulators/TPS54160/SLVMD08_TPS54160_AVG.LIB:76); this copy: broken in ngspice: fwd bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Fatal error: instance e.xdut.edc is a shorted VCVS | doAnalyses: operation not supported | ",
-   "score": {
-    "keep": 0.232,
-    "this": 0.232
-   },
-   "pins_differ": [
-    2,
-    3
-   ]
-  },
-  {
-   "id": "3749129672ccbef4",
-   "keep": "eef799d8002b0b1a",
-   "mpn": "L1",
-   "why": "duplicate of L1 (raw:ti-regulators/TPS54160/SLVMD08_TPS54160_AVG.LIB:76); this copy: broken in ngspice: fwd bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Fatal error: instance e.xdut.edc is a shorted ; less complete (0.141 < 0.232)",
-   "score": {
-    "keep": 0.232,
-    "this": 0.141
-   },
-   "pins_differ": [
-    2,
-    3
-   ]
-  },
-  {
    "id": "6452f3708ad682b1",
    "keep": "32a1699264c0c3f6",
    "mpn": "l2",
@@ -55422,20 +54242,6 @@
     "keep": 0.232,
     "this": 0.232
    }
-  },
-  {
-   "id": "89b4c84c333c32b9",
-   "keep": "52e16d10a27d021e",
-   "mpn": "limit2",
-   "why": "duplicate of limit2 (raw:ti-pspice/SNVMC40/tps7h4010-sep_avg.lib:111); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.232,
-    "this": 0.232
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
   },
   {
    "id": "056a5550d0549db9",
@@ -56398,26 +55204,6 @@
    }
   },
   {
-   "id": "e5234f52b98aec99",
-   "keep": "8e1aaa6f6649c3c7",
-   "mpn": "MB1S",
-   "why": "duplicate of MB1S (raw:bordodynov/lib/lib/sub/diode_fullbridge.lib:1507); less complete (0.969 < 0.999)",
-   "score": {
-    "keep": 0.999,
-    "this": 0.969
-   }
-  },
-  {
-   "id": "4b12eeaf1596af38",
-   "keep": "626542d38af928d1",
-   "mpn": "MB2S",
-   "why": "duplicate of MB2S (raw:vishay/98590/p_mb2s.txt:9); less complete (0.999 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.999
-   }
-  },
-  {
    "id": "cb4c90cb3efb406d",
    "keep": "626542d38af928d1",
    "mpn": "MB2S",
@@ -56429,22 +55215,12 @@
   },
   {
    "id": "a4dafd2a9e01b9a6",
-   "keep": "626542d38af928d1",
+   "keep": "4b12eeaf1596af38",
    "mpn": "MB2S",
-   "why": "duplicate of MB2S (raw:vishay/98590/p_mb2s.txt:9); less complete (0.909 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.909
-   }
-  },
-  {
-   "id": "5bcd1087048148bb",
-   "keep": "ddbc6f750759dae6",
-   "mpn": "MB4S",
-   "why": "duplicate of MB4S (raw:bordodynov/lib/lib/sub/diode_fullbridge.lib:1465); less complete (0.969 < 0.999)",
+   "why": "duplicate of MB2S with the same pin layout (4 pins); the part's main keeper 626542d38af928d1 has 2 pins",
    "score": {
     "keep": 0.999,
-    "this": 0.969
+    "this": 0.909
    }
   },
   {
@@ -56498,16 +55274,6 @@
    }
   },
   {
-   "id": "46459746635a2f78",
-   "keep": "e9623f19542e4ad8",
-   "mpn": "MB6S",
-   "why": "duplicate of mb6s (raw:vishay/88269/p_mb6s.txt:11); less complete (0.969 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.969
-   }
-  },
-  {
    "id": "013b174ecf14d7d3",
    "keep": "e9623f19542e4ad8",
    "mpn": "MB6S",
@@ -56515,16 +55281,6 @@
    "score": {
     "keep": 1.0,
     "this": 0.909
-   }
-  },
-  {
-   "id": "ad29d2466eb31ee3",
-   "keep": "0f8c43a1baac9ea0",
-   "mpn": "MB8S",
-   "why": "duplicate of MB8S (raw:bordodynov/lib/lib/sub/diode_fullbridge.lib:1423); less complete (0.969 < 0.999)",
-   "score": {
-    "keep": 0.999,
-    "this": 0.969
    }
   },
   {
@@ -56625,16 +55381,6 @@
    "score": {
     "keep": 1.0,
     "this": 0.727
-   }
-  },
-  {
-   "id": "1027c1d8dc76d3a5",
-   "keep": "9a0ec499006dc230",
-   "mpn": "mbr10h100ct",
-   "why": "duplicate of Dmbr10h100ct (raw:microcap-12/On_Semi.lib:132500); this copy: runs; no spec from the name to check; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
    }
   },
   {
@@ -57665,16 +56411,6 @@
    "score": {
     "keep": 1.0,
     "this": 0.545
-   }
-  },
-  {
-   "id": "13c140b425279586",
-   "keep": "575101b5a16d14ef",
-   "mpn": "MMBD4148",
-   "why": "duplicate of MMBD4148 (raw:smc-diodes/MMBD4148.txt:1); this copy: runs; no spec from the name to check; less complete (0.999 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.999
    }
   },
   {
@@ -69698,16 +68434,6 @@
    }
   },
   {
-   "id": "3446324e5d1d65d3",
-   "keep": "971eb0d3f8203928",
-   "mpn": "DI_MUR1540",
-   "why": "duplicate of mur1540 (raw:gh-GLuisF-LTspice/lib/sym/Basso/BassoBook20100103/New2/application.lib:1764); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "3099965508eeed02",
    "keep": "971eb0d3f8203928",
    "mpn": "MUR1540",
@@ -72648,16 +71374,6 @@
    }
   },
   {
-   "id": "fb9d24beeb451a0d",
-   "keep": "b7eba12505fd381b",
-   "mpn": "opto",
-   "why": "duplicate of OPTO (rawfix:cat/ti/SLVM050/UCC2891_PSPICE_TRANS/ucc2891.lib:386); less complete (0.182 < 0.414)",
-   "score": {
-    "keep": 0.414,
-    "this": 0.182
-   }
-  },
-  {
    "id": "c04a33da38479e91",
    "keep": "a7aeb459ca072b0a",
    "mpn": "p4ke10ca",
@@ -73158,30 +71874,10 @@
    }
   },
   {
-   "id": "efffbbc9b93a2d45",
-   "keep": "60d77521ab681bdc",
-   "mpn": "PBPC302",
-   "why": "duplicate of PBPC302 (raw:microcap-12/DiodesInc.lib:11399); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "cefd47a84358a83f",
    "keep": "60d77521ab681bdc",
    "mpn": "PBPC302",
    "why": "duplicate of PBPC302 (raw:microcap-12/DiodesInc.lib:11399); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "04ccfe34e3a3a755",
-   "keep": "0efe1bec7b4d983d",
-   "mpn": "PBPC303",
-   "why": "duplicate of PBPC303 (raw:microcap-12/DiodesInc.lib:11403); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -73198,30 +71894,10 @@
    }
   },
   {
-   "id": "9e6f99a5bff41dd6",
-   "keep": "aff4c8a3a9bd6d69",
-   "mpn": "PBPC304",
-   "why": "duplicate of PBPC304 (raw:microcap-12/DiodesInc.lib:11407); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "ce0922ddb9ad0e29",
    "keep": "aff4c8a3a9bd6d69",
    "mpn": "PBPC304",
    "why": "duplicate of PBPC304 (raw:microcap-12/DiodesInc.lib:11407); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "6060b627dd47ac95",
-   "keep": "b20d98937ee9d511",
-   "mpn": "PBPC305",
-   "why": "duplicate of PBPC305 (raw:microcap-12/DiodesInc.lib:11411); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -73238,30 +71914,10 @@
    }
   },
   {
-   "id": "0d9c94b68b1087d7",
-   "keep": "911a918c045e39eb",
-   "mpn": "PBPC306",
-   "why": "duplicate of PBPC306 (raw:microcap-12/DiodesInc.lib:11415); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "e01fa53e0d174e34",
    "keep": "911a918c045e39eb",
    "mpn": "PBPC306",
    "why": "duplicate of PBPC306 (raw:microcap-12/DiodesInc.lib:11415); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "ad2bb5a6b14d2e9d",
-   "keep": "1f3dab5843e29d70",
-   "mpn": "PBPC602",
-   "why": "duplicate of PBPC602 (raw:microcap-12/DiodesInc.lib:11427); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -73278,30 +71934,10 @@
    }
   },
   {
-   "id": "202fe462ca83ee0d",
-   "keep": "a44b7386dac97256",
-   "mpn": "PBPC603",
-   "why": "duplicate of PBPC603 (raw:microcap-12/DiodesInc.lib:11431); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "6d056003a55b104b",
    "keep": "a44b7386dac97256",
    "mpn": "PBPC603",
    "why": "duplicate of PBPC603 (raw:microcap-12/DiodesInc.lib:11431); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "2e6ac8952f98094c",
-   "keep": "c8a7e975248d0a30",
-   "mpn": "PBPC604",
-   "why": "duplicate of PBPC604 (raw:microcap-12/DiodesInc.lib:11435); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -73318,30 +71954,10 @@
    }
   },
   {
-   "id": "19855a69d7f6bd21",
-   "keep": "3a913d0d62b263dc",
-   "mpn": "PBPC605",
-   "why": "duplicate of PBPC605 (raw:microcap-12/DiodesInc.lib:11439); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "c7965df89a56736e",
    "keep": "3a913d0d62b263dc",
    "mpn": "PBPC605",
    "why": "duplicate of PBPC605 (raw:microcap-12/DiodesInc.lib:11439); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "3b1e67053171421e",
-   "keep": "2aefa0f44320ce65",
-   "mpn": "PBPC606",
-   "why": "duplicate of PBPC606 (raw:microcap-12/DiodesInc.lib:11443); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -77338,16 +75954,6 @@
    }
   },
   {
-   "id": "87a19ea6cd5bf178",
-   "keep": "bac6b87752134e4c",
-   "mpn": "RH02",
-   "why": "duplicate of RH02 (raw:microcap-12/DiodesInc.lib:11451); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "471fa62eddfdc171",
    "keep": "bac6b87752134e4c",
    "mpn": "RH02",
@@ -77358,30 +75964,10 @@
    }
   },
   {
-   "id": "4c387ee59ba74537",
-   "keep": "fd60f3e04e86d079",
-   "mpn": "RH04",
-   "why": "duplicate of RH04 (raw:microcap-12/DiodesInc.lib:11455); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "767b5c7b75c284cd",
    "keep": "fd60f3e04e86d079",
    "mpn": "RH04",
    "why": "duplicate of RH04 (raw:microcap-12/DiodesInc.lib:11455); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "e5c071fde14e0aaf",
-   "keep": "83a8461719a556be",
-   "mpn": "RH06",
-   "why": "duplicate of RH06 (raw:microcap-12/DiodesInc.lib:11459); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -80258,34 +78844,6 @@
    }
   },
   {
-   "id": "1a90be410ddaf31d",
-   "keep": "b1523042d903486d",
-   "mpn": "SBA0540CA",
-   "why": "duplicate of SBA0540CA (raw:panjit/pj/02. Schottky/2-1. Small Signal Schottky/SBA0540Q.txt:11); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.999,
-    "this": 0.999
-   },
-   "pins_differ": [
-    3,
-    2
-   ]
-  },
-  {
-   "id": "c553b9610712b987",
-   "keep": "d5a816754b5d2e40",
-   "mpn": "SBA0540CA-AU",
-   "why": "duplicate of SBA0540CA-AU (raw:panjit/pj/02. Schottky/2-1. Small Signal Schottky/SBA0540Q-AU.txt:11); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.999,
-    "this": 0.999
-   },
-   "pins_differ": [
-    3,
-    2
-   ]
-  },
-  {
    "id": "474136ea807bd75c",
    "keep": "65de7915ed220a1e",
    "mpn": "DI_SBG3060CT",
@@ -80954,48 +79512,6 @@
     "keep": 0.878,
     "this": 0.878
    }
-  },
-  {
-   "id": "ffd4b8b5af605f2a",
-   "keep": "36c1b6e9908ab63d",
-   "mpn": "SFH205",
-   "why": "duplicate of SFH205 (raw:ltspice-yahoo-group/lib/IECsymbols/LTspiceIV/D-photo-LTC.lib:62); less complete (0.625 < 1.0); filed under diode, the part is a zener",
-   "score": {
-    "keep": 1.0,
-    "this": 0.625
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
-  },
-  {
-   "id": "93b7e5c94c9dc53d",
-   "keep": "44a9001393f0a6ab",
-   "mpn": "SFH213",
-   "why": "duplicate of SFH_213 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/D-photo-ADI.lib:2028); less complete (0.625 < 0.928); filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.928,
-    "this": 0.625
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
-  },
-  {
-   "id": "065cc27b3e22d0e7",
-   "keep": "4c15f661a43c24b8",
-   "mpn": "SFH2500",
-   "why": "duplicate of SFH_2500 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/D-photo-ADI.lib:2194); less complete (0.625 < 0.928); filed under diode, the part is a zener",
-   "score": {
-    "keep": 0.928,
-    "this": 0.625
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
   },
   {
    "id": "892957f7e234dfdd",
@@ -83588,20 +82104,10 @@
    }
   },
   {
-   "id": "75ba5d6d94daa5c4",
-   "keep": "1488ca447878c68c",
-   "mpn": "STPS12045TV",
-   "why": "duplicate of STPS12045TV (kicad:uncategorized/spice_complete/diode_ST.lib:1364); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "cfaf69055f49689e",
-   "keep": "1488ca447878c68c",
+   "keep": "75ba5d6d94daa5c4",
    "mpn": "STPS12045TV",
-   "why": "duplicate of STPS12045TV (kicad:uncategorized/spice_complete/diode_ST.lib:1364); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS12045TV with the same pin layout (4 pins); the part's main keeper 1488ca447878c68c has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -83658,20 +82164,10 @@
    }
   },
   {
-   "id": "24ddb946315a55da",
-   "keep": "b481a310d1b6e829",
-   "mpn": "STPS1545CT",
-   "why": "duplicate of STPS1545CT (kicad:uncategorized/spice_complete/diode_ST.lib:1314); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "ad747ccdca25df5f",
-   "keep": "b481a310d1b6e829",
+   "keep": "24ddb946315a55da",
    "mpn": "STPS1545CT",
-   "why": "duplicate of STPS1545CT (kicad:uncategorized/spice_complete/diode_ST.lib:1314); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS1545CT with the same pin layout (3 pins); the part's main keeper b481a310d1b6e829 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -83808,42 +82304,22 @@
    }
   },
   {
-   "id": "401eabe12021f819",
-   "keep": "9c9c23e4bf3e507b",
-   "mpn": "STPS16045TV",
-   "why": "duplicate of STPS16045TV (kicad:uncategorized/spice_complete/diode_ST.lib:1374); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "3ffeaff1c4e35345",
-   "keep": "9c9c23e4bf3e507b",
+   "keep": "401eabe12021f819",
    "mpn": "STPS16045TV",
-   "why": "duplicate of STPS16045TV (kicad:uncategorized/spice_complete/diode_ST.lib:1374); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS16045TV with the same pin layout (4 pins); the part's main keeper 9c9c23e4bf3e507b has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
-   }
-  },
-  {
-   "id": "16007ab4f3d2075e",
-   "keep": "bfe6a12c9e0dc57b",
-   "mpn": "STPS160H100TV",
-   "why": "duplicate of STPS160H100TV (kicad:uncategorized/spice_complete/diode_ST.lib:1674); this copy: runs; no spec from the name to check; less complete (0.726 < 0.908); filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.726
    }
   },
   {
    "id": "bc9f65c77026094d",
-   "keep": "bfe6a12c9e0dc57b",
+   "keep": "16007ab4f3d2075e",
    "mpn": "STPS160H100TV",
-   "why": "duplicate of STPS160H100TV (kicad:uncategorized/spice_complete/diode_ST.lib:1674); this copy: runs; no spec from the name to check; less complete (0.726 < 0.908); filed under diode, the part is a schottky",
+   "why": "duplicate of STPS160H100TV with the same pin layout (4 pins); the part's main keeper bfe6a12c9e0dc57b has 2 pins",
    "score": {
-    "keep": 0.908,
+    "keep": 0.726,
     "this": 0.726
    }
   },
@@ -84208,30 +82684,10 @@
    }
   },
   {
-   "id": "be141dba8f90abf3",
-   "keep": "cbc5ca6ef5728eb9",
-   "mpn": "STPS2045CT",
-   "why": "duplicate of STPS2045CT (kicad:uncategorized/spice_complete/diode_ST.lib:1334); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "cdb114f6af192561",
-   "keep": "cbc5ca6ef5728eb9",
+   "keep": "be141dba8f90abf3",
    "mpn": "STPS2045CT",
-   "why": "duplicate of STPS2045CT (kicad:uncategorized/spice_complete/diode_ST.lib:1334); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
-   "id": "427193494bbe305b",
-   "keep": "cb62b1d080853025",
-   "mpn": "STPS2060CT",
-   "why": "duplicate of STPS2060CT (kicad:uncategorized/spice_complete/diode_ST.lib:1394); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS2045CT with the same pin layout (3 pins); the part's main keeper cbc5ca6ef5728eb9 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -84239,19 +82695,9 @@
   },
   {
    "id": "ff78d79130a64c8b",
-   "keep": "cb62b1d080853025",
+   "keep": "427193494bbe305b",
    "mpn": "STPS2060CT",
-   "why": "duplicate of STPS2060CT (kicad:uncategorized/spice_complete/diode_ST.lib:1394); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
-   "id": "c870bfed0e4f44e0",
-   "keep": "f2e651bc792fc765",
-   "mpn": "STPS20H100CF",
-   "why": "duplicate of STPS20H100CF (kicad:uncategorized/spice_complete/diode_ST.lib:1664); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS2060CT with the same pin layout (3 pins); the part's main keeper cb62b1d080853025 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -84259,9 +82705,9 @@
   },
   {
    "id": "7e215146a3f40f74",
-   "keep": "f2e651bc792fc765",
+   "keep": "c870bfed0e4f44e0",
    "mpn": "STPS20H100CF",
-   "why": "duplicate of STPS20H100CF (kicad:uncategorized/spice_complete/diode_ST.lib:1664); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS20H100CF with the same pin layout (3 pins); the part's main keeper f2e651bc792fc765 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -84278,20 +82724,10 @@
    }
   },
   {
-   "id": "4a94e2e6670beabf",
-   "keep": "414ab7bedac7e90f",
-   "mpn": "STPS20H100CG",
-   "why": "duplicate of STPS20H100CG (kicad:uncategorized/spice_complete/diode_ST.lib:1644); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "82fa86a84d8530a0",
-   "keep": "414ab7bedac7e90f",
+   "keep": "4a94e2e6670beabf",
    "mpn": "STPS20H100CG",
-   "why": "duplicate of STPS20H100CG (kicad:uncategorized/spice_complete/diode_ST.lib:1644); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS20H100CG with the same pin layout (3 pins); the part's main keeper 414ab7bedac7e90f has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -84318,20 +82754,10 @@
    }
   },
   {
-   "id": "b48534518a6fc6f5",
-   "keep": "33ea6df98bee2d76",
-   "mpn": "STPS20H100CT",
-   "why": "duplicate of STPS20H100CT (kicad:uncategorized/spice_complete/diode_ST.lib:1634); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "4e04902a419aac9f",
-   "keep": "33ea6df98bee2d76",
+   "keep": "b48534518a6fc6f5",
    "mpn": "STPS20H100CT",
-   "why": "duplicate of STPS20H100CT (kicad:uncategorized/spice_complete/diode_ST.lib:1634); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS20H100CT with the same pin layout (3 pins); the part's main keeper 33ea6df98bee2d76 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -84418,20 +82844,10 @@
    }
   },
   {
-   "id": "b6936dfba0f5f83e",
-   "keep": "810c78352629a190",
-   "mpn": "STPS24045TV",
-   "why": "duplicate of STPS24045TV (kicad:uncategorized/spice_complete/diode_ST.lib:1384); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "cb8075e7771e0d19",
-   "keep": "810c78352629a190",
+   "keep": "b6936dfba0f5f83e",
    "mpn": "STPS24045TV",
-   "why": "duplicate of STPS24045TV (kicad:uncategorized/spice_complete/diode_ST.lib:1384); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS24045TV with the same pin layout (4 pins); the part's main keeper 810c78352629a190 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -84708,20 +83124,10 @@
    }
   },
   {
-   "id": "0cebc33f219cfa82",
-   "keep": "7851eee1d69a3f54",
-   "mpn": "STPS3060CW",
-   "why": "duplicate of STPS3060CW (kicad:uncategorized/spice_complete/diode_ST.lib:1684); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "a36a659899d13a93",
-   "keep": "7851eee1d69a3f54",
+   "keep": "0cebc33f219cfa82",
    "mpn": "STPS3060CW",
-   "why": "duplicate of STPS3060CW (kicad:uncategorized/spice_complete/diode_ST.lib:1684); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS3060CW with the same pin layout (3 pins); the part's main keeper 7851eee1d69a3f54 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -85218,20 +83624,10 @@
    }
   },
   {
-   "id": "aa9552942adc210a",
-   "keep": "763e6ebc259f827c",
-   "mpn": "STPS40L15CW",
-   "why": "duplicate of STPS40L15CW (kicad:uncategorized/spice_complete/diode_ST.lib:1424); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "0ad4792973aed971",
-   "keep": "763e6ebc259f827c",
+   "keep": "aa9552942adc210a",
    "mpn": "STPS40L15CW",
-   "why": "duplicate of STPS40L15CW (kicad:uncategorized/spice_complete/diode_ST.lib:1424); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS40L15CW with the same pin layout (3 pins); the part's main keeper 763e6ebc259f827c has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -85458,30 +83854,10 @@
    }
   },
   {
-   "id": "91237340d139f00a",
-   "keep": "87905d687691c453",
-   "mpn": "STPS6045CP",
-   "why": "duplicate of STPS6045CP (kicad:uncategorized/spice_complete/diode_ST.lib:1344); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "5243a4914b71214e",
-   "keep": "87905d687691c453",
+   "keep": "91237340d139f00a",
    "mpn": "STPS6045CP",
-   "why": "duplicate of STPS6045CP (kicad:uncategorized/spice_complete/diode_ST.lib:1344); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
-   "id": "1c373986be7fe5e0",
-   "keep": "7e2dc16c8e03ccfc",
-   "mpn": "STPS6045CPI",
-   "why": "duplicate of STPS6045CPI (kicad:uncategorized/spice_complete/diode_ST.lib:1354); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS6045CP with the same pin layout (3 pins); the part's main keeper 87905d687691c453 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -85489,9 +83865,9 @@
   },
   {
    "id": "57eadcc8fcb5ad06",
-   "keep": "7e2dc16c8e03ccfc",
+   "keep": "1c373986be7fe5e0",
    "mpn": "STPS6045CPI",
-   "why": "duplicate of STPS6045CPI (kicad:uncategorized/spice_complete/diode_ST.lib:1354); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS6045CPI with the same pin layout (3 pins); the part's main keeper 7e2dc16c8e03ccfc has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -85608,20 +83984,10 @@
    }
   },
   {
-   "id": "b8082717d91c6679",
-   "keep": "4ec1dbdf7366fb51",
-   "mpn": "STPS640CT",
-   "why": "duplicate of STPS640CT (kicad:uncategorized/spice_complete/diode_ST.lib:1154); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "817217c28d37d967",
-   "keep": "4ec1dbdf7366fb51",
+   "keep": "b8082717d91c6679",
    "mpn": "STPS640CT",
-   "why": "duplicate of STPS640CT (kicad:uncategorized/spice_complete/diode_ST.lib:1154); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS640CT with the same pin layout (3 pins); the part's main keeper 4ec1dbdf7366fb51 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -85698,20 +84064,10 @@
    }
   },
   {
-   "id": "5e6991bb7eb995ba",
-   "keep": "1df4068ffd59d819",
-   "mpn": "STPS80L15TV",
-   "why": "duplicate of STPS80L15TV (kicad:uncategorized/spice_complete/diode_ST.lib:1434); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "157f8a5bd56f2b32",
-   "keep": "1df4068ffd59d819",
+   "keep": "5e6991bb7eb995ba",
    "mpn": "STPS80L15TV",
-   "why": "duplicate of STPS80L15TV (kicad:uncategorized/spice_complete/diode_ST.lib:1434); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
+   "why": "duplicate of STPS80L15TV with the same pin layout (4 pins); the part's main keeper 1df4068ffd59d819 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -87048,22 +85404,12 @@
    }
   },
   {
-   "id": "5026656caaf17ac6",
-   "keep": "dcd3fa3165de58f6",
-   "mpn": "STTH2003CG",
-   "why": "duplicate of STTH2003CG (kicad:uncategorized/spice_complete/diode_ST.lib:2074); less complete (0.726 < 0.908)",
-   "score": {
-    "keep": 0.908,
-    "this": 0.726
-   }
-  },
-  {
    "id": "fdd042c85b35dc63",
-   "keep": "dcd3fa3165de58f6",
+   "keep": "5026656caaf17ac6",
    "mpn": "STTH2003CG",
-   "why": "duplicate of STTH2003CG (kicad:uncategorized/spice_complete/diode_ST.lib:2074); less complete (0.726 < 0.908)",
+   "why": "duplicate of STTH2003CG with the same pin layout (3 pins); the part's main keeper dcd3fa3165de58f6 has 2 pins",
    "score": {
-    "keep": 0.908,
+    "keep": 0.726,
     "this": 0.726
    }
   },
@@ -87088,22 +85434,12 @@
    }
   },
   {
-   "id": "c1f2785af9fd3a66",
-   "keep": "58d1d595d769f092",
-   "mpn": "STTH2003CT",
-   "why": "duplicate of STTH2003CT (kicad:uncategorized/spice_complete/diode_ST.lib:2084); less complete (0.726 < 0.908)",
-   "score": {
-    "keep": 0.908,
-    "this": 0.726
-   }
-  },
-  {
    "id": "98f5f8bf0df16194",
-   "keep": "58d1d595d769f092",
+   "keep": "c1f2785af9fd3a66",
    "mpn": "STTH2003CT",
-   "why": "duplicate of STTH2003CT (kicad:uncategorized/spice_complete/diode_ST.lib:2084); less complete (0.726 < 0.908)",
+   "why": "duplicate of STTH2003CT with the same pin layout (3 pins); the part's main keeper 58d1d595d769f092 has 2 pins",
    "score": {
-    "keep": 0.908,
+    "keep": 0.726,
     "this": 0.726
    }
   },
@@ -87488,20 +85824,10 @@
    }
   },
   {
-   "id": "408286b34bdf5262",
-   "keep": "d1f02e0ebcc990a7",
-   "mpn": "STTH3003CW",
-   "why": "duplicate of STTH3003CW (kicad:uncategorized/spice_complete/diode_ST.lib:2094); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "daaf9229049f752f",
-   "keep": "d1f02e0ebcc990a7",
+   "keep": "408286b34bdf5262",
    "mpn": "STTH3003CW",
-   "why": "duplicate of STTH3003CW (kicad:uncategorized/spice_complete/diode_ST.lib:2094); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of STTH3003CW with the same pin layout (3 pins); the part's main keeper d1f02e0ebcc990a7 has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -88398,22 +86724,12 @@
    }
   },
   {
-   "id": "02e957183d95a629",
-   "keep": "5eb0c189300bcba6",
-   "mpn": "STTH6003CW",
-   "why": "duplicate of STTH6003CW (kicad:uncategorized/spice_complete/diode_ST.lib:2104); less complete (0.726 < 0.908)",
-   "score": {
-    "keep": 0.908,
-    "this": 0.726
-   }
-  },
-  {
    "id": "34a256383022f893",
-   "keep": "5eb0c189300bcba6",
+   "keep": "02e957183d95a629",
    "mpn": "STTH6003CW",
-   "why": "duplicate of STTH6003CW (kicad:uncategorized/spice_complete/diode_ST.lib:2104); less complete (0.726 < 0.908)",
+   "why": "duplicate of STTH6003CW with the same pin layout (3 pins); the part's main keeper 5eb0c189300bcba6 has 2 pins",
    "score": {
-    "keep": 0.908,
+    "keep": 0.726,
     "this": 0.726
    }
   },
@@ -88798,20 +87114,10 @@
    }
   },
   {
-   "id": "9a667aa6440f195b",
-   "keep": "5173e4ab8de2ae7a",
-   "mpn": "STTH806TTI",
-   "why": "duplicate of STTH806TTI (kicad:uncategorized/spice_complete/diode_ST.lib:2064); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.908,
-    "this": 0.908
-   }
-  },
-  {
    "id": "4abb0755f61771c7",
-   "keep": "5173e4ab8de2ae7a",
+   "keep": "9a667aa6440f195b",
    "mpn": "STTH806TTI",
-   "why": "duplicate of STTH806TTI (kicad:uncategorized/spice_complete/diode_ST.lib:2064); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of STTH806TTI with the same pin layout (3 pins); the part's main keeper 5173e4ab8de2ae7a has 2 pins",
    "score": {
     "keep": 0.908,
     "this": 0.908
@@ -91178,16 +89484,6 @@
    }
   },
   {
-   "id": "059e6d6badfbd4bc",
-   "keep": "d966e19cdceb700d",
-   "mpn": "W01G",
-   "why": "duplicate of W01G (raw:microcap-12/DiodesInc.lib:11467); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "8ac2e619b11f9dc6",
    "keep": "d966e19cdceb700d",
    "mpn": "W01G",
@@ -91198,30 +89494,10 @@
    }
   },
   {
-   "id": "2757a734e14bfe3b",
-   "keep": "1a55a6e26cf5f055",
-   "mpn": "W02G",
-   "why": "duplicate of W02G (raw:microcap-12/DiodesInc.lib:11471); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
    "id": "154cd1e830c5981a",
    "keep": "1a55a6e26cf5f055",
    "mpn": "W02G",
    "why": "duplicate of W02G (raw:microcap-12/DiodesInc.lib:11471); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "748d636126d89d18",
-   "keep": "47e5d25ea47b50a1",
-   "mpn": "W04G",
-   "why": "duplicate of W04G (raw:microcap-12/DiodesInc.lib:11475); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -91248,32 +89524,12 @@
    }
   },
   {
-   "id": "c3994db341599736",
-   "keep": "5691fc0e84fcc5dc",
-   "mpn": "W06G",
-   "why": "duplicate of w06g (raw:vishay/89683/w06g.txt:7); less complete (0.727 < 1.0)",
-   "score": {
-    "keep": 1.0,
-    "this": 0.727
-   }
-  },
-  {
    "id": "fe6fc06ca301f380",
    "keep": "5691fc0e84fcc5dc",
    "mpn": "W06G",
    "why": "duplicate of w06g (raw:vishay/89683/w06g.txt:7); less complete (0.727 < 1.0)",
    "score": {
     "keep": 1.0,
-    "this": 0.727
-   }
-  },
-  {
-   "id": "2acafefc71c2b958",
-   "keep": "d7c0504dae22a92d",
-   "mpn": "W08G",
-   "why": "duplicate of W08G (raw:microcap-12/DiodesInc.lib:11479); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.727,
     "this": 0.727
    }
   },
@@ -94837,6 +93093,11 @@
  ],
  "rename": [
   {
+   "id": "ca740c6ee521016c",
+   "mpn": "1N4148-4PIN",
+   "why": "same part number as 1N4148 (be0f9d456004e6d3, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
    "id": "5362b866f01738f1",
    "mpn": "679_1_diode_fullbridge",
    "why": "generic name '679_1' shared by 6 different models; named after its file"
@@ -94965,6 +93226,261 @@
    "id": "856abf79d97d93f6",
    "mpn": "813_tetrode",
    "why": "generic name '813' shared by 2 different models; named after its file"
+  },
+  {
+   "id": "f2660e32722ac658",
+   "mpn": "b6s-4PIN",
+   "why": "same part number as b6s (c2a89ffd74f08911, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "575745066a7ea026",
+   "mpn": "BAS16-3PIN",
+   "why": "same part number as BAS16 (28b45710c578bc45, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "2a698af7da156614",
+   "mpn": "BAS16W-3PIN",
+   "why": "same part number as BAS16W (da383bb0dad78eec, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "5bd1fe1eaf19a13a",
+   "mpn": "BAS21-3PIN",
+   "why": "same part number as BAS21 (05906240fb64cb21, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "f1b50ad3c5b242f2",
+   "mpn": "Dbas21lt1-3PIN",
+   "why": "same part number as Dbas21lt1 (349930e540500b17, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "5aa665a9db9eaf13",
+   "mpn": "BAS40-3PIN",
+   "why": "same part number as BAS40 (f646d739f185d03e, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "bffa708c2983dd1b",
+   "mpn": "BAS40TW-3PIN",
+   "why": "same part number as BAS40TW (10fa44179daadd21, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a02403371ce086f4",
+   "mpn": "BAS40W_PH-3PIN",
+   "why": "same part number as BAS40W_PH (2d1340466d18491f, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "d907f507ced27955",
+   "mpn": "BAS70-3PIN",
+   "why": "same part number as BAS70 (ef89d1a3edf055c5, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "5a2fdc640ed9e7fc",
+   "mpn": "BAS70-04-3PIN",
+   "why": "same part number as BAS70-04 (304b5b4f4914c28c, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "301285fc33072a2f",
+   "mpn": "BAS70-05-3PIN",
+   "why": "same part number as BAS70-05 (c540ec49087f2f08, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a8a84790e46cfbfd",
+   "mpn": "BAS70-06-3PIN",
+   "why": "same part number as BAS70-06 (32edcbbeeb7db451, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a3a28a0011afbf65",
+   "mpn": "BAT54-3PIN",
+   "why": "same part number as BAT54 (2ed50b56dd5324e4, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "b177f2d208843bb9",
+   "mpn": "BAV23-2PIN",
+   "why": "same part number as BAV23 (0c3c7db4a1873721, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "99a9bd2116de3aca",
+   "mpn": "BAV23S-2PIN",
+   "why": "same part number as BAV23S (483d7ef77b363249, 3 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "97d002b26ad6839b",
+   "mpn": "BAV70-3PIN",
+   "why": "same part number as BAV70 (63f6d79b96692ca9, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "e8c1bc1300b68a71",
+   "mpn": "BAV74-3PIN",
+   "why": "same part number as BAV74 (cc4e0d3aac7ffa49, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "c24a30d35389da84",
+   "mpn": "BAV99-3PIN",
+   "why": "same part number as BAV99 (9b3cae8772fedb2c, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "15a94dad27ce1975",
+   "mpn": "BAV99W-3PIN",
+   "why": "same part number as BAV99W (c6fe9cf335af57a0, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "724dc9d9a7c23442",
+   "mpn": "BAW101-4PIN",
+   "why": "same part number as BAW101 (fa90f0f755a6155a, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "41a9aee2da13d365",
+   "mpn": "BAW101S-2PIN",
+   "why": "same part number as BAW101S (fa490144167ceed2, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "67f002410246fa34",
+   "mpn": "BAW56/SIE-3PIN",
+   "why": "same part number as BAW56/SIE (b816ac141c1bea1a, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "25db8e73cc59bb04",
+   "mpn": "BAW56T-3PIN",
+   "why": "same part number as BAW56T (c8a79e56b0f6cf88, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "507bc9dc7e7aa92d",
+   "mpn": "BAW56W-3PIN",
+   "why": "same part number as BAW56W (0669ed9ce539d670, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "b69bd9dbd5bdee87",
+   "mpn": "BBY65_02V/IFX-KA",
+   "why": "same part number as BBY65_02V/IFX (28994d06a58679a3, 2 pins) but 2 pins (cathode first): kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "898a174e4f8de9d4",
+   "mpn": "BP104-4PIN",
+   "why": "same part number as BP104 (62c750858e60981b, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "fbd22d4bbd3cad6c",
+   "mpn": "BPW34-4PIN",
+   "why": "same part number as BPW34 (473b8704e72a5d5a, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "42f9a29722459407",
+   "mpn": "BPX61-4PIN",
+   "why": "same part number as BPX61 (da6266a73ccfc572, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "1c413cceed047f2f",
+   "mpn": "BYT16P-400-3PIN",
+   "why": "same part number as BYT16P-400 (26ac2d84f1086c4d, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "826c0b8da758c92b",
+   "mpn": "BYT230PIV-400-4PIN",
+   "why": "same part number as BYT230PIV-400 (e527243a042968aa, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "e5479895ba7d51cc",
+   "mpn": "BYT260PIV-400-4PIN",
+   "why": "same part number as BYT260PIV-400 (8c97f84919ff1c80, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "63cfa9aa9ced160a",
+   "mpn": "BYT261PIV-400-4PIN",
+   "why": "same part number as BYT261PIV-400 (b7893580dce70d2b, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "d29ad42781b5a8ff",
+   "mpn": "BZX84-B10-3PIN",
+   "why": "same part number as BZX84-B10 (ad271fa80bdedca3, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "df3ef234c96358f7",
+   "mpn": "BZX84-B11-3PIN",
+   "why": "same part number as BZX84-B11 (acaf2181862eddd1, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "875601660d2641bd",
+   "mpn": "BZX84-B12-3PIN",
+   "why": "same part number as BZX84-B12 (0d0a596f2bbd81c9, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a917baa4df5a967f",
+   "mpn": "BZX84-B13-3PIN",
+   "why": "same part number as BZX84-B13 (0a72ac1cad7a78ca, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "75e1cb0b22b9dfa3",
+   "mpn": "BZX84-B18-3PIN",
+   "why": "same part number as BZX84-B18 (bed40b37abd03528, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "f8da0ada61962287",
+   "mpn": "BZX84-B24-3PIN",
+   "why": "same part number as BZX84-B24 (289432636bfa69c7, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "9c861b92c6f4e3e2",
+   "mpn": "BZX84-B36-3PIN",
+   "why": "same part number as BZX84-B36 (be940fd20e6068c2, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "cc1ebc3f79607b84",
+   "mpn": "BZX84-B43-3PIN",
+   "why": "same part number as BZX84-B43 (4c0128f3c7801622, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "ebbdd56611f30d49",
+   "mpn": "BZX84-B47-3PIN",
+   "why": "same part number as BZX84-B47 (7333787ba664c346, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "5077b91bde36d332",
+   "mpn": "BZX84-B62-3PIN",
+   "why": "same part number as BZX84-B62 (e996953989282bbb, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "cb40f0da487cf5dd",
+   "mpn": "CBR2-060-4PIN",
+   "why": "same part number as CBR2-060 (633709420c5273ac, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "6d506fb5daa15215",
+   "mpn": "CBRHD-06-4PIN",
+   "why": "same part number as CBRHD-06 (f0780bd31363258a, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "2d9583e6a55a6b39",
+   "mpn": "CBRHDSH1-200-4PIN",
+   "why": "same part number as CBRHDSH1-200 (ddf9cc642d8a38e8, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "32a46744def4cecf",
+   "mpn": "CBRHDSH2_100-4PIN",
+   "why": "same part number as CBRHDSH2_100 (5e7efb43939876e9, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "ce7161d9952b11f9",
+   "mpn": "CBRLDSH2-100-4PIN",
+   "why": "same part number as CBRLDSH2-100 (2a2ce374e68bbc10, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "7e5d52f3e02e4178",
+   "mpn": "CBRLDSH2-60-4PIN",
+   "why": "same part number as CBRLDSH2-60 (0e4a047f68ad968f, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "8ced573dda03f816",
+   "mpn": "CBRSDSH2-100-4PIN",
+   "why": "same part number as CBRSDSH2-100 (ace0440f32474514, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "e61955da338cf827",
+   "mpn": "coresat-4PIN",
+   "why": "same part number as coresat (4d5936d4cfc81cd7, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "87a7f6b02fa191d9",
+   "mpn": "CUD6-02C-2PIN",
+   "why": "same part number as CUD6-02C (d002d5c43b1706e0, 3 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
   },
   {
    "id": "a538c8b5c47ba174",
@@ -95592,6 +94108,81 @@
    "why": "generic name 'DESD' shared by 2 different models; named after its file"
   },
   {
+   "id": "3f2c51d33a0a67ad",
+   "mpn": "DF01M-4PIN",
+   "why": "same part number as DF01M (72041ad2a41913b0, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "f3a1e37c8e5b6dff",
+   "mpn": "DF01S-4PIN",
+   "why": "same part number as DF01S (0598767dfe0a7c6e, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a231f71d664b170a",
+   "mpn": "DF02M-4PIN",
+   "why": "same part number as DF02M (3837196c6c1dd3fc, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "3de2ceac3cbde4ba",
+   "mpn": "DF02S-4PIN",
+   "why": "same part number as DF02S (270b7e046e09ddef, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "7b5d7a2154855987",
+   "mpn": "DF04M-4PIN",
+   "why": "same part number as DF04M (2ce63e31732b566c, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "683db1191adf248d",
+   "mpn": "DF04S-4PIN",
+   "why": "same part number as DF04S (312fe9d9ec36cfed, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "dff643f124775fc6",
+   "mpn": "df06m-2PIN",
+   "why": "same part number as df06m (819cbc8acf4ac327, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "657ce13ce3d34e85",
+   "mpn": "DF06S-4PIN",
+   "why": "same part number as DF06S (88ef72537d86063a, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "d7262fbfd89335d2",
+   "mpn": "DF08M-4PIN",
+   "why": "same part number as DF08M (2ed38beeedaf8e95, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "3dcd813d118766bf",
+   "mpn": "DF08S-4PIN",
+   "why": "same part number as DF08S (edad235ce7cdfda3, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a25b2409f448a9f4",
+   "mpn": "DF1501S-4PIN",
+   "why": "same part number as DF1501S (c6421284c03811d6, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "b86b61ae44d041a1",
+   "mpn": "DF1502S-4PIN",
+   "why": "same part number as DF1502S (ada02fa89cae6975, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "68ce834c7726802b",
+   "mpn": "DF1504S-4PIN",
+   "why": "same part number as DF1504S (ad859e3907710ffd, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "aba770db0c245083",
+   "mpn": "DF1506S-4PIN",
+   "why": "same part number as DF1506S (cd5a63344b1ee387, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "912d80c8977bc180",
+   "mpn": "DF1508S-4PIN",
+   "why": "same part number as DF1508S (4fd65ed65cc42ffe, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
    "id": "5b99ca220fe00c6e",
    "mpn": "DG_IGBT_ST",
    "why": "generic name 'DG' shared by 6 different models; named after its file"
@@ -96167,6 +94758,151 @@
    "why": "generic name 'D_ZENER' shared by 3 different models; named after its file"
   },
   {
+   "id": "2239fc67db9e9746",
+   "mpn": "FEP16DT-3PIN",
+   "why": "same part number as FEP16DT (0669f556eb2e1614, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "76ebc78c4ed732e1",
+   "mpn": "GBJ1501-4PIN",
+   "why": "same part number as GBJ1501 (ef5b17a7b927888d, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "44b853fcc42ea8be",
+   "mpn": "GBJ1502-4PIN",
+   "why": "same part number as GBJ1502 (8a9553e392cba456, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "61cda8a1c2aee108",
+   "mpn": "GBJ1504-4PIN",
+   "why": "same part number as GBJ1504 (023d0d98be34246e, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "e8e1e18056e97969",
+   "mpn": "GBJ1506-4PIN",
+   "why": "same part number as GBJ1506 (a9b6cccc07150ee4, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "6236588be26b9496",
+   "mpn": "GBJ1508-4PIN",
+   "why": "same part number as GBJ1508 (70029b5805b0e72d, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "82b4b748805eb615",
+   "mpn": "GBJ2001-4PIN",
+   "why": "same part number as GBJ2001 (2ac95a198468a696, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "02cb93ceea450914",
+   "mpn": "GBJ2002-4PIN",
+   "why": "same part number as GBJ2002 (604151838953bb00, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "dc59597a75933a13",
+   "mpn": "GBJ2004-4PIN",
+   "why": "same part number as GBJ2004 (328e2a91d3f662a4, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "dbc291efa7f987e1",
+   "mpn": "GBJ2006-4PIN",
+   "why": "same part number as GBJ2006 (8968d1048c9e8825, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "5bcfb7b026f2a7f4",
+   "mpn": "GBJ2008-4PIN",
+   "why": "same part number as GBJ2008 (1068fb7b3e5a4ff5, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "40bfaff762699d22",
+   "mpn": "gbpc3506_GN-2PIN",
+   "why": "same part number as gbpc3506_GN (9226021302a150c6, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "43fb468b6f5d9d58",
+   "mpn": "GBU1002-4PIN",
+   "why": "same part number as GBU1002 (432632995f50bc38, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "e5266e524937e672",
+   "mpn": "GBU401-4PIN",
+   "why": "same part number as GBU401 (8404dc0a3f086d05, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "4c636ea8a770a436",
+   "mpn": "GBU402-4PIN",
+   "why": "same part number as GBU402 (b26e1f5f6ea31ffa, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "ba43f2ce6824df5c",
+   "mpn": "GBU404-4PIN",
+   "why": "same part number as GBU404 (9e14ce435b51885f, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "06cb25e6ac2976b8",
+   "mpn": "GBU406-4PIN",
+   "why": "same part number as GBU406 (7bd5438ef42e7173, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "40e29a3b10b2ce51",
+   "mpn": "GBU408-4PIN",
+   "why": "same part number as GBU408 (6c91627789dfbac2, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "385eaf6c9e91543c",
+   "mpn": "GBU6J-2PIN",
+   "why": "same part number as GBU6J (2c3d136d818e4ba3, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "63a2fd7dbe9334d2",
+   "mpn": "GBU801-4PIN",
+   "why": "same part number as GBU801 (45bc0e644c8f1989, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "9c548e84c42ff52e",
+   "mpn": "GBU802-4PIN",
+   "why": "same part number as GBU802 (25dea0d4844825fb, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "eafce4036fbe2b6f",
+   "mpn": "GBU804-4PIN",
+   "why": "same part number as GBU804 (3a54da411afcdf90, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "6e16dc97a256155e",
+   "mpn": "GBU806-4PIN",
+   "why": "same part number as GBU806 (e04bc029f1bbe084, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "9fe3296f01fe2adb",
+   "mpn": "GBU808-4PIN",
+   "why": "same part number as GBU808 (78eb02f9e816b3c0, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "4a685de444458435",
+   "mpn": "gbu8k-4PIN",
+   "why": "same part number as gbu8k (caf5ce09a4f46ccc, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "b201789510766615",
+   "mpn": "HD01-4PIN",
+   "why": "same part number as HD01 (bd63f4a6e931059d, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "31c64b2eab5f685c",
+   "mpn": "HD02-4PIN",
+   "why": "same part number as HD02 (4919946bb2583208, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "c348de3b9884adc8",
+   "mpn": "HD04-4PIN",
+   "why": "same part number as HD04 (1e0fe39f2d2f53b3, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "fb38f1d7a7fdf6c8",
+   "mpn": "HD06-4PIN",
+   "why": "same part number as HD06 (3ece6b0e41f577ae, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
    "id": "f933ac75eeebdc72",
    "mpn": "ideal_standard",
    "why": "generic name 'ideal' shared by 3 different models; named after its file"
@@ -96192,6 +94928,206 @@
    "why": "generic name 'IDEAL_D_1' shared by 2 different models; named after its file"
   },
   {
+   "id": "78af89cb562cdf5c",
+   "mpn": "KBJ401G-4PIN",
+   "why": "same part number as KBJ401G (7b312194cc8e9f43, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "4d6157d685c24400",
+   "mpn": "KBJ402G-4PIN",
+   "why": "same part number as KBJ402G (5838ea3cca104b64, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "752740c8769b31c1",
+   "mpn": "KBJ404G-4PIN",
+   "why": "same part number as KBJ404G (cfffc4175baafae5, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "70ed7a78a065f4d6",
+   "mpn": "KBJ406G-4PIN",
+   "why": "same part number as KBJ406G (7cacae61550c2323, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "d17af7e097360dd1",
+   "mpn": "KBJ408G-4PIN",
+   "why": "same part number as KBJ408G (d78c6f6f7af6ef4b, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a7060abac688318d",
+   "mpn": "KBP01G-4PIN",
+   "why": "same part number as KBP01G (744bbaa930805e35, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "ce14b3fb0cb23a5b",
+   "mpn": "KBP02G-4PIN",
+   "why": "same part number as KBP02G (75cc22e3ec693494, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "ca69dd554e6f104c",
+   "mpn": "KBP04G-4PIN",
+   "why": "same part number as KBP04G (480130ac000bfdb6, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "f7d3b8fcf174e658",
+   "mpn": "KBP06G-4PIN",
+   "why": "same part number as KBP06G (fe68243bc1caa167, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "479b6373ae1c5ea9",
+   "mpn": "KBP08G-4PIN",
+   "why": "same part number as KBP08G (81c67eca0562e03b, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "004716b4dcbf0aef",
+   "mpn": "KBP201G-4PIN",
+   "why": "same part number as KBP201G (485712cebcdf4247, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "8b7796ca9496b015",
+   "mpn": "KBP202G-4PIN",
+   "why": "same part number as KBP202G (19b91dc4c9f4f481, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "c8edcef191c1827c",
+   "mpn": "KBP204G-4PIN",
+   "why": "same part number as KBP204G (704d93a219cdd51d, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "0efa44950d806690",
+   "mpn": "KBP206G-4PIN",
+   "why": "same part number as KBP206G (97c3961dd54a707f, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "d48d41de937289e0",
+   "mpn": "KBP208G-4PIN",
+   "why": "same part number as KBP208G (0fe6f070155ff009, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "89b4c84c333c32b9",
+   "mpn": "limit2-4PIN",
+   "why": "same part number as limit2 (52e16d10a27d021e, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "e5234f52b98aec99",
+   "mpn": "MB1S-2PIN",
+   "why": "same part number as MB1S (8e1aaa6f6649c3c7, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "4b12eeaf1596af38",
+   "mpn": "MB2S-4PIN",
+   "why": "same part number as MB2S (626542d38af928d1, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "5bcd1087048148bb",
+   "mpn": "MB4S-2PIN",
+   "why": "same part number as MB4S (ddbc6f750759dae6, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "46459746635a2f78",
+   "mpn": "mb6s-2PIN",
+   "why": "same part number as mb6s (e9623f19542e4ad8, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "ad29d2466eb31ee3",
+   "mpn": "MB8S-2PIN",
+   "why": "same part number as MB8S (0f8c43a1baac9ea0, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "1027c1d8dc76d3a5",
+   "mpn": "Dmbr10h100ct-3PIN",
+   "why": "same part number as Dmbr10h100ct (9a0ec499006dc230, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "13c140b425279586",
+   "mpn": "MMBD4148-3PIN",
+   "why": "same part number as MMBD4148 (575101b5a16d14ef, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "3446324e5d1d65d3",
+   "mpn": "mur1540-4PIN",
+   "why": "same part number as mur1540 (971eb0d3f8203928, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "fb9d24beeb451a0d",
+   "mpn": "OPTO-2PIN",
+   "why": "same part number as OPTO (b7eba12505fd381b, 4 pins) but 2 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "efffbbc9b93a2d45",
+   "mpn": "PBPC302-4PIN",
+   "why": "same part number as PBPC302 (60d77521ab681bdc, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "04ccfe34e3a3a755",
+   "mpn": "PBPC303-4PIN",
+   "why": "same part number as PBPC303 (0efe1bec7b4d983d, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "9e6f99a5bff41dd6",
+   "mpn": "PBPC304-4PIN",
+   "why": "same part number as PBPC304 (aff4c8a3a9bd6d69, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "6060b627dd47ac95",
+   "mpn": "PBPC305-4PIN",
+   "why": "same part number as PBPC305 (b20d98937ee9d511, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "0d9c94b68b1087d7",
+   "mpn": "PBPC306-4PIN",
+   "why": "same part number as PBPC306 (911a918c045e39eb, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "ad2bb5a6b14d2e9d",
+   "mpn": "PBPC602-4PIN",
+   "why": "same part number as PBPC602 (1f3dab5843e29d70, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "202fe462ca83ee0d",
+   "mpn": "PBPC603-4PIN",
+   "why": "same part number as PBPC603 (a44b7386dac97256, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "2e6ac8952f98094c",
+   "mpn": "PBPC604-4PIN",
+   "why": "same part number as PBPC604 (c8a7e975248d0a30, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "19855a69d7f6bd21",
+   "mpn": "PBPC605-4PIN",
+   "why": "same part number as PBPC605 (3a913d0d62b263dc, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "3b1e67053171421e",
+   "mpn": "PBPC606-4PIN",
+   "why": "same part number as PBPC606 (2aefa0f44320ce65, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "87a19ea6cd5bf178",
+   "mpn": "RH02-4PIN",
+   "why": "same part number as RH02 (bac6b87752134e4c, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "4c387ee59ba74537",
+   "mpn": "RH04-4PIN",
+   "why": "same part number as RH04 (fd60f3e04e86d079, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "e5c071fde14e0aaf",
+   "mpn": "RH06-4PIN",
+   "why": "same part number as RH06 (83a8461719a556be, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "1a90be410ddaf31d",
+   "mpn": "SBA0540CA-3PIN",
+   "why": "same part number as SBA0540CA (b1523042d903486d, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "c553b9610712b987",
+   "mpn": "SBA0540CA-AU-3PIN",
+   "why": "same part number as SBA0540CA-AU (d5a816754b5d2e40, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
    "id": "a8d5dd70c94768c3",
    "mpn": ".Schottky_IdealDiode",
    "why": "generic name '.Schottky' shared by 4 different models; named after its file"
@@ -96205,6 +95141,151 @@
    "id": "112f677da85e5b00",
    "mpn": "SCHOTTKY_DIODE",
    "why": "generic name 'SCHOTTKY' shared by 4 different models; named after its file"
+  },
+  {
+   "id": "ffd4b8b5af605f2a",
+   "mpn": "SFH205-4PIN",
+   "why": "same part number as SFH205 (36c1b6e9908ab63d, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "93b7e5c94c9dc53d",
+   "mpn": "SFH_213-4PIN",
+   "why": "same part number as SFH_213 (44a9001393f0a6ab, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "065cc27b3e22d0e7",
+   "mpn": "SFH_2500-4PIN",
+   "why": "same part number as SFH_2500 (4c15f661a43c24b8, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "75ba5d6d94daa5c4",
+   "mpn": "STPS12045TV-4PIN",
+   "why": "same part number as STPS12045TV (1488ca447878c68c, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "24ddb946315a55da",
+   "mpn": "STPS1545CT-3PIN",
+   "why": "same part number as STPS1545CT (b481a310d1b6e829, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "401eabe12021f819",
+   "mpn": "STPS16045TV-4PIN",
+   "why": "same part number as STPS16045TV (9c9c23e4bf3e507b, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "16007ab4f3d2075e",
+   "mpn": "STPS160H100TV-4PIN",
+   "why": "same part number as STPS160H100TV (bfe6a12c9e0dc57b, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "be141dba8f90abf3",
+   "mpn": "STPS2045CT-3PIN",
+   "why": "same part number as STPS2045CT (cbc5ca6ef5728eb9, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "427193494bbe305b",
+   "mpn": "STPS2060CT-3PIN",
+   "why": "same part number as STPS2060CT (cb62b1d080853025, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "c870bfed0e4f44e0",
+   "mpn": "STPS20H100CF-3PIN",
+   "why": "same part number as STPS20H100CF (f2e651bc792fc765, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "4a94e2e6670beabf",
+   "mpn": "STPS20H100CG-3PIN",
+   "why": "same part number as STPS20H100CG (414ab7bedac7e90f, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "b48534518a6fc6f5",
+   "mpn": "STPS20H100CT-3PIN",
+   "why": "same part number as STPS20H100CT (33ea6df98bee2d76, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "b6936dfba0f5f83e",
+   "mpn": "STPS24045TV-4PIN",
+   "why": "same part number as STPS24045TV (810c78352629a190, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "0cebc33f219cfa82",
+   "mpn": "STPS3060CW-3PIN",
+   "why": "same part number as STPS3060CW (7851eee1d69a3f54, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "aa9552942adc210a",
+   "mpn": "STPS40L15CW-3PIN",
+   "why": "same part number as STPS40L15CW (763e6ebc259f827c, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "91237340d139f00a",
+   "mpn": "STPS6045CP-3PIN",
+   "why": "same part number as STPS6045CP (87905d687691c453, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "1c373986be7fe5e0",
+   "mpn": "STPS6045CPI-3PIN",
+   "why": "same part number as STPS6045CPI (7e2dc16c8e03ccfc, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "b8082717d91c6679",
+   "mpn": "STPS640CT-3PIN",
+   "why": "same part number as STPS640CT (4ec1dbdf7366fb51, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "5e6991bb7eb995ba",
+   "mpn": "STPS80L15TV-4PIN",
+   "why": "same part number as STPS80L15TV (1df4068ffd59d819, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "5026656caaf17ac6",
+   "mpn": "STTH2003CG-3PIN",
+   "why": "same part number as STTH2003CG (dcd3fa3165de58f6, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "c1f2785af9fd3a66",
+   "mpn": "STTH2003CT-3PIN",
+   "why": "same part number as STTH2003CT (58d1d595d769f092, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "408286b34bdf5262",
+   "mpn": "STTH3003CW-3PIN",
+   "why": "same part number as STTH3003CW (d1f02e0ebcc990a7, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "02e957183d95a629",
+   "mpn": "STTH6003CW-3PIN",
+   "why": "same part number as STTH6003CW (5eb0c189300bcba6, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "9a667aa6440f195b",
+   "mpn": "STTH806TTI-3PIN",
+   "why": "same part number as STTH806TTI (5173e4ab8de2ae7a, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "059e6d6badfbd4bc",
+   "mpn": "W01G-4PIN",
+   "why": "same part number as W01G (d966e19cdceb700d, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "2757a734e14bfe3b",
+   "mpn": "W02G-4PIN",
+   "why": "same part number as W02G (1a55a6e26cf5f055, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "748d636126d89d18",
+   "mpn": "W04G-4PIN",
+   "why": "same part number as W04G (47e5d25ea47b50a1, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "c3994db341599736",
+   "mpn": "w06g-4PIN",
+   "why": "same part number as w06g (5691fc0e84fcc5dc, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "2acafefc71c2b958",
+   "mpn": "W08G-4PIN",
+   "why": "same part number as W08G (d7c0504dae22a92d, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
   },
   {
    "id": "136dc43232a643c6",
@@ -96613,6 +95694,24 @@
    "mpn": "H22OI",
    "why": "broken in ngspice: op bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Using SPARSE 1.3 as Direct Linear Solver | Error: -8.93518e-07 out of range for ln | in line",
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
+  },
+  {
+   "id": "960c72562e00fc24",
+   "mpn": "l1",
+   "why": "broken in ngspice: fwd bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Fatal error: instance e.xdut.edc is a shorted VCVS | doAnalyses: operation not supported | ",
+   "tried": "no running copy with this pin layout (2 pins); the part's keeper eef799d8002b0b1a has 3 pins"
+  },
+  {
+   "id": "dcd8a97eeb668c91",
+   "mpn": "l1",
+   "why": "broken in ngspice: fwd bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Fatal error: instance e.xdut.edc is a shorted VCVS | doAnalyses: operation not supported | ",
+   "tried": "no running copy with this pin layout (2 pins); the part's keeper eef799d8002b0b1a has 3 pins"
+  },
+  {
+   "id": "3749129672ccbef4",
+   "mpn": "L1",
+   "why": "broken in ngspice: fwd bench: Reducing trtol to 1 for xspice 'A' devices | Doing analysis at TEMP = 27.000000 and TNOM = 27.000000 | Fatal error: instance e.xdut.edc is a shorted ",
+   "tried": "no running copy with this pin layout (2 pins); the part's keeper eef799d8002b0b1a has 3 pins"
   },
   {
    "id": "d15b52440f4783aa",
@@ -102329,6 +101428,12 @@
    "why": "Motorola RF.LIB macro (controlled sources and a clamp, no junction) filed as a diode"
   },
   {
+   "id": "5aa665a9db9eaf13",
+   "mpn": "BAS40",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "3141edb7f295a430",
    "mpn": "BAS40A",
    "to": "schottky",
@@ -102437,10 +101542,22 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "bffa708c2983dd1b",
+   "mpn": "BAS40TW",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "3fd1d40520cdf3bb",
    "mpn": "BAS40TW-AU",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "a02403371ce086f4",
+   "mpn": "BAS40W",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "92a417988c0b1c68",
@@ -102467,10 +101584,22 @@
    "why": "the part number is a schottky (copies under diode, schottky); filed under diode"
   },
   {
+   "id": "d907f507ced27955",
+   "mpn": "BAS70",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "304b5b4f4914c28c",
    "mpn": "BAS70-04",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode, schottky); filed under diode"
+  },
+  {
+   "id": "5a2fdc640ed9e7fc",
+   "mpn": "BAS70-04_PH",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "eacce6624b4b32a5",
@@ -102509,6 +101638,12 @@
    "why": "the part number is a schottky (copies under diode, schottky); filed under diode"
   },
   {
+   "id": "301285fc33072a2f",
+   "mpn": "BAS70-05_PH",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "91d450243b2fc661",
    "mpn": "BAS70-05FILM",
    "to": "schottky",
@@ -102537,6 +101672,12 @@
    "mpn": "BAS70-06",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode, schottky); filed under diode"
+  },
+  {
+   "id": "a8a84790e46cfbfd",
+   "mpn": "BAS70-06_PH",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "5849db096232691f",
@@ -102941,6 +102082,12 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "a3a28a0011afbf65",
+   "mpn": "BAT54",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "886cc062ddfcef94",
    "mpn": "BAT54-07P6FILM",
    "to": "schottky",
@@ -103167,6 +102314,24 @@
    "mpn": "BB133_",
    "to": "zener",
    "why": "the part number is a zener (copies under diode, zener); filed under diode"
+  },
+  {
+   "id": "b69bd9dbd5bdee87",
+   "mpn": "BBY65-02V",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
+   "id": "898a174e4f8de9d4",
+   "mpn": "BP104",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
+   "id": "42f9a29722459407",
+   "mpn": "BPX61",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
   },
   {
    "id": "cfe57025c5613c1d",
@@ -105365,6 +104530,30 @@
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
   {
+   "id": "d29ad42781b5a8ff",
+   "mpn": "BZX84B10",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
+   "id": "df3ef234c96358f7",
+   "mpn": "BZX84B11",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
+   "id": "875601660d2641bd",
+   "mpn": "BZX84B12",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
+   "id": "a917baa4df5a967f",
+   "mpn": "BZX84B13",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
    "id": "91bda511b2dbdf7d",
    "mpn": "BZX84B14",
    "to": "zener",
@@ -105401,6 +104590,12 @@
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
   {
+   "id": "75e1cb0b22b9dfa3",
+   "mpn": "BZX84B18",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
    "id": "5f4157e220023df2",
    "mpn": "BZX84B20",
    "to": "zener",
@@ -105423,6 +104618,12 @@
    "mpn": "BZX84B22-AU",
    "to": "zener",
    "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
+   "id": "f8da0ada61962287",
+   "mpn": "BZX84B24",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
   },
   {
    "id": "12a16510b13dd6bc",
@@ -105491,6 +104692,12 @@
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
   {
+   "id": "9c861b92c6f4e3e2",
+   "mpn": "BZX84B36",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
    "id": "8006d5979ee42d10",
    "mpn": "BZX84B39",
    "to": "zener",
@@ -105525,6 +104732,18 @@
    "mpn": "BZX84B3V9",
    "to": "zener",
    "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
+   "id": "cc1ebc3f79607b84",
+   "mpn": "BZX84B43",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
+   "id": "ebbdd56611f30d49",
+   "mpn": "BZX84B47",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
   },
   {
    "id": "5f6d976bc00302dc",
@@ -105585,6 +104804,12 @@
    "mpn": "bzx84b5v6lt1",
    "to": "zener",
    "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
+   "id": "5077b91bde36d332",
+   "mpn": "BZX84B62",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
   },
   {
    "id": "d028bfb1942a6c17",
@@ -109059,6 +108284,12 @@
    "mpn": "Dmbr10h100ct",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode, schottky); filed under diode"
+  },
+  {
+   "id": "1027c1d8dc76d3a5",
+   "mpn": "mbr10h100ct",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "290ae76ffd993bc2",
@@ -114929,10 +114160,28 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "ffd4b8b5af605f2a",
+   "mpn": "SFH205",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
+   "id": "93b7e5c94c9dc53d",
+   "mpn": "SFH213",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
+  },
+  {
    "id": "eaf86b7b465f8a1b",
    "mpn": "SFH2400",
    "to": "zener",
    "why": "the part number is a zener (copies under diode, zener); filed under diode"
+  },
+  {
+   "id": "065cc27b3e22d0e7",
+   "mpn": "SFH2500",
+   "to": "zener",
+   "why": "the part number is a zener; filed under diode"
   },
   {
    "id": "42ac78116f6ff80b",
@@ -117293,6 +116542,12 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "75ba5d6d94daa5c4",
+   "mpn": "STPS12045TV",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "afdeb44d94bcecf6",
    "mpn": "STPS120L15TV",
    "to": "schottky",
@@ -117321,6 +116576,12 @@
    "mpn": "STPS1545CR",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "24ddb946315a55da",
+   "mpn": "STPS1545CT",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "7bb8073a1a723b92",
@@ -117399,6 +116660,18 @@
    "mpn": "STPS15L60CB-TR",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "401eabe12021f819",
+   "mpn": "STPS16045TV",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
+   "id": "16007ab4f3d2075e",
+   "mpn": "STPS160H100TV",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "8d7340772892058d",
@@ -117617,10 +116890,34 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "be141dba8f90abf3",
+   "mpn": "STPS2045CT",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
+   "id": "427193494bbe305b",
+   "mpn": "STPS2060CT",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
+   "id": "c870bfed0e4f44e0",
+   "mpn": "STPS20H100CF",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "0423a1d624541ae9",
    "mpn": "STPS20H100CFP",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "4a94e2e6670beabf",
+   "mpn": "STPS20H100CG",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "1e60795b7bf624d0",
@@ -117633,6 +116930,12 @@
    "mpn": "STPS20H100CR",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "b48534518a6fc6f5",
+   "mpn": "STPS20H100CT",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "bce5744335a7b5ca",
@@ -117681,6 +116984,12 @@
    "mpn": "STPS20L60CT",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "b6936dfba0f5f83e",
+   "mpn": "STPS24045TV",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "3af584dd476fc5c2",
@@ -117843,6 +117152,12 @@
    "mpn": "STPS3045CW",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "0cebc33f219cfa82",
+   "mpn": "STPS3060CW",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "7d76d3e7e78d3abf",
@@ -118127,6 +117442,12 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "aa9552942adc210a",
+   "mpn": "STPS40L15CW",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "66ef4019ea884484",
    "mpn": "STPS40L45CG",
    "to": "schottky",
@@ -118259,6 +117580,18 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "91237340d139f00a",
+   "mpn": "STPS6045CP",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
+   "id": "1c373986be7fe5e0",
+   "mpn": "STPS6045CPI",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "705549ff115cbd49",
    "mpn": "STPS6045CW",
    "to": "schottky",
@@ -118325,6 +117658,12 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "b8082717d91c6679",
+   "mpn": "STPS640CT",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
+  },
+  {
    "id": "e05df07289689110",
    "mpn": "STPS745G",
    "to": "schottky",
@@ -118365,6 +117704,12 @@
    "mpn": "STPS80L15CY",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "5e6991bb7eb995ba",
+   "mpn": "STPS80L15TV",
+   "to": "schottky",
+   "why": "the part number is a schottky; filed under diode"
   },
   {
    "id": "c21a0880c21010cc",
@@ -121221,17 +120566,18 @@
  ],
  "flagged": [],
  "stats": {
-  "rekind_out": 3695,
-  "drop": 9368,
+  "rekind_out": 3736,
+  "drop": 9200,
   "maker": 324,
   "meta": 217,
   "maker_unknown": 114,
-  "rekind_in": 70,
-  "retire": 115,
-  "rename": 276,
+  "rekind_in": 73,
+  "rename": 441,
+  "pin_classes": 165,
+  "retire": 118,
   "fix": 16,
   "entries": 23638,
   "mpns": 15450,
-  "after": 10530
+  "after": 10657
  }
 }

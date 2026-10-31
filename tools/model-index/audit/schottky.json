@@ -1,6 +1,6 @@
 {
  "kind": "schottky",
- "generated": "2026-10-31T04:18:09Z",
+ "generated": "2026-10-31T04:23:23Z",
  "agent": "A",
  "drop": [
   {
@@ -4584,58 +4584,6 @@
    }
   },
   {
-   "id": "be676bb6b0628d7b",
-   "keep": "25ef5ba8d0a9d27c",
-   "mpn": "BAT15_099R",
-   "why": "duplicate of BAT15-099R (raw:microcap-12/infineon.lib:4151); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
-   "id": "df8cd9ab5e5eab0c",
-   "keep": "a73f9df75e34e821",
-   "mpn": "BAT160A",
-   "why": "duplicate of BAT160A (raw:microcap-12/ph_shot.lib:2066); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.989,
-    "this": 0.989
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
-  },
-  {
-   "id": "a11b2f3d4ed0c077",
-   "keep": "1c78a41f4a572caa",
-   "mpn": "BAT160C",
-   "why": "duplicate of BAT160C (raw:microcap-12/ph_shot.lib:2093); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.989,
-    "this": 0.989
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
-  },
-  {
-   "id": "dc1b3d2baecbdb90",
-   "keep": "69c0e97780c69169",
-   "mpn": "BAT160S",
-   "why": "duplicate of BAT160S (raw:microcap-12/ph_shot.lib:2120); same correctness and completeness; source / class / metadata / path decide",
-   "score": {
-    "keep": 0.989,
-    "this": 0.989
-   },
-   "pins_differ": [
-    4,
-    3
-   ]
-  },
-  {
    "id": "01124a87b4ada93d",
    "keep": "1aedd212eb2a4394",
    "mpn": "BAT165/SIE",
@@ -4663,16 +4611,6 @@
    "score": {
     "keep": 1.0,
     "this": 0.999
-   }
-  },
-  {
-   "id": "785eb7b97ac127b3",
-   "keep": "37f409d06c2c56d5",
-   "mpn": "BAT17",
-   "why": "duplicate of BAT17 (kicad:uncategorized/spice_complete/DIODE.LIB:832); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
    }
   },
   {
@@ -5357,9 +5295,9 @@
   },
   {
    "id": "98ee7973d40a7972",
-   "keep": "7fb2bdee953669cb",
+   "keep": "5af4918b179e04d9",
    "mpn": "BAT54A_PH",
-   "why": "duplicate of BAT54A (raw:smc-diodes/BAT54A.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of bat54a with the same pin layout (3 pins); the part's main keeper 7fb2bdee953669cb has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5367,9 +5305,9 @@
   },
   {
    "id": "362ce27736575a1a",
-   "keep": "7fb2bdee953669cb",
+   "keep": "5af4918b179e04d9",
    "mpn": "BAT54A",
-   "why": "duplicate of BAT54A (raw:smc-diodes/BAT54A.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of bat54a with the same pin layout (3 pins); the part's main keeper 7fb2bdee953669cb has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5377,9 +5315,9 @@
   },
   {
    "id": "5d2c77319052e383",
-   "keep": "7fb2bdee953669cb",
+   "keep": "5af4918b179e04d9",
    "mpn": "BAT54A",
-   "why": "duplicate of BAT54A (raw:smc-diodes/BAT54A.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of bat54a with the same pin layout (3 pins); the part's main keeper 7fb2bdee953669cb has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5466,20 +5404,10 @@
    }
   },
   {
-   "id": "9715c341f79cb7b7",
-   "keep": "b2ee0ceac35da09d",
-   "mpn": "BAT54AW",
-   "why": "duplicate of BAT54AW (raw:smc-diodes/BAT54AW.txt:1); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "50ea73b616f1368e",
-   "keep": "b2ee0ceac35da09d",
+   "keep": "9715c341f79cb7b7",
    "mpn": "BAT54AW",
-   "why": "duplicate of BAT54AW (raw:smc-diodes/BAT54AW.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54AW with the same pin layout (3 pins); the part's main keeper b2ee0ceac35da09d has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5487,9 +5415,9 @@
   },
   {
    "id": "28d9c5939860b7fb",
-   "keep": "b2ee0ceac35da09d",
+   "keep": "9715c341f79cb7b7",
    "mpn": "BAT54AW",
-   "why": "duplicate of BAT54AW (raw:smc-diodes/BAT54AW.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54AW with the same pin layout (3 pins); the part's main keeper b2ee0ceac35da09d has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5516,20 +5444,10 @@
    }
   },
   {
-   "id": "aa199a991124e0fa",
-   "keep": "d1d8f394245778c3",
-   "mpn": "BAT54C_PH",
-   "why": "duplicate of BAT54C (raw:smc-diodes/BAT54C.txt:1); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "bb21dae3114c7e21",
-   "keep": "d1d8f394245778c3",
+   "keep": "aa199a991124e0fa",
    "mpn": "BAT54C",
-   "why": "duplicate of BAT54C (raw:smc-diodes/BAT54C.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54C_PH with the same pin layout (3 pins); the part's main keeper d1d8f394245778c3 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5537,9 +5455,9 @@
   },
   {
    "id": "c62500091b2b2bec",
-   "keep": "d1d8f394245778c3",
+   "keep": "aa199a991124e0fa",
    "mpn": "BAT54C",
-   "why": "duplicate of BAT54C (raw:smc-diodes/BAT54C.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54C_PH with the same pin layout (3 pins); the part's main keeper d1d8f394245778c3 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5547,9 +5465,9 @@
   },
   {
    "id": "769ef6ebc2c89167",
-   "keep": "d1d8f394245778c3",
+   "keep": "aa199a991124e0fa",
    "mpn": "BAT54C",
-   "why": "duplicate of BAT54C (raw:smc-diodes/BAT54C.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54C_PH with the same pin layout (3 pins); the part's main keeper d1d8f394245778c3 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5636,20 +5554,10 @@
    }
   },
   {
-   "id": "df92c4c25389bb1b",
-   "keep": "2eda31735776888b",
-   "mpn": "BAT54CW",
-   "why": "duplicate of BAT54CW (raw:smc-diodes/BAT54CW.txt:1); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "37c02445ff0dcce3",
-   "keep": "2eda31735776888b",
+   "keep": "df92c4c25389bb1b",
    "mpn": "BAT54CW",
-   "why": "duplicate of BAT54CW (raw:smc-diodes/BAT54CW.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54CW with the same pin layout (3 pins); the part's main keeper 2eda31735776888b has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5657,9 +5565,9 @@
   },
   {
    "id": "2e2a27840ced8d1c",
-   "keep": "2eda31735776888b",
+   "keep": "df92c4c25389bb1b",
    "mpn": "BAT54CW",
-   "why": "duplicate of BAT54CW (raw:smc-diodes/BAT54CW.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54CW with the same pin layout (3 pins); the part's main keeper 2eda31735776888b has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5796,20 +5704,10 @@
    }
   },
   {
-   "id": "20c0e076714a0ef4",
-   "keep": "7dce13db5a8a38c3",
-   "mpn": "BAT54S_PH",
-   "why": "duplicate of BAT54S (raw:smc-diodes/BAT54S.txt:1); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "5a9cf7f82966a628",
-   "keep": "7dce13db5a8a38c3",
+   "keep": "20c0e076714a0ef4",
    "mpn": "BAT54S",
-   "why": "duplicate of BAT54S (raw:smc-diodes/BAT54S.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54S_PH with the same pin layout (3 pins); the part's main keeper 7dce13db5a8a38c3 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5817,9 +5715,9 @@
   },
   {
    "id": "3317e6f7f009fa22",
-   "keep": "7dce13db5a8a38c3",
+   "keep": "20c0e076714a0ef4",
    "mpn": "BAT54S",
-   "why": "duplicate of BAT54S (raw:smc-diodes/BAT54S.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54S_PH with the same pin layout (3 pins); the part's main keeper 7dce13db5a8a38c3 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5906,20 +5804,10 @@
    }
   },
   {
-   "id": "f3bde5cbbee7bbdb",
-   "keep": "adb60cf08d4d5175",
-   "mpn": "BAT54SW",
-   "why": "duplicate of BAT54SW (raw:smc-diodes/BAT54SW.txt:1); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   }
-  },
-  {
    "id": "7ff91d7544965869",
-   "keep": "adb60cf08d4d5175",
+   "keep": "f3bde5cbbee7bbdb",
    "mpn": "BAT54SW",
-   "why": "duplicate of BAT54SW (raw:smc-diodes/BAT54SW.txt:1); this copy: runs; no spec from the name to check",
+   "why": "duplicate of BAT54SW with the same pin layout (3 pins); the part's main keeper adb60cf08d4d5175 has 2 pins",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -5993,16 +5881,6 @@
    "score": {
     "keep": 1.0,
     "this": 0.666
-   }
-  },
-  {
-   "id": "a68fa7caac093537",
-   "keep": "8195ecf0afb515c7",
-   "mpn": "BAT54W",
-   "why": "duplicate of BAT54W (raw:smc-diodes/BAT54W.txt:1); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
    }
   },
   {
@@ -6354,20 +6232,6 @@
     "keep": 1.0,
     "this": 0.666
    }
-  },
-  {
-   "id": "0a3cf674796ba564",
-   "keep": "320535f17112b0df",
-   "mpn": "BAT854CW",
-   "why": "duplicate of BAT854CW (raw:gh-sergioibarra98-LibSpice/Diodes/BAT854CW/BAT854CW.prm:38); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 1.0,
-    "this": 1.0
-   },
-   "pins_differ": [
-    3,
-    2
-   ]
   },
   {
    "id": "1460774f46f5331c",
@@ -12730,20 +12594,6 @@
    }
   },
   {
-   "id": "3ba098d272877e70",
-   "keep": "3780bffe5e1adc23",
-   "mpn": "PMEG2005ET",
-   "why": "duplicate of PMEG2005ET (raw:microcap-12/ph_shot.lib:3022); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 0.989,
-    "this": 0.989
-   },
-   "pins_differ": [
-    3,
-    2
-   ]
-  },
-  {
    "id": "06ceb75e7a123767",
    "keep": "b07a569ce6d4e5fc",
    "mpn": "PMEG2010AEB",
@@ -13024,20 +12874,6 @@
    }
   },
   {
-   "id": "ab63934c65ae33b2",
-   "keep": "c93bf9609df49047",
-   "mpn": "PMEG3005ET",
-   "why": "duplicate of PMEG3005ET (raw:microcap-12/ph_shot.lib:3569); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 0.989,
-    "this": 0.989
-   },
-   "pins_differ": [
-    3,
-    2
-   ]
-  },
-  {
    "id": "026de08b3d0f6a3c",
    "keep": "a3e9a8a25270485d",
    "mpn": "PMEG3010BEA",
@@ -13186,20 +13022,6 @@
     "keep": 0.989,
     "this": 0.909
    }
-  },
-  {
-   "id": "3f9a49797394230d",
-   "keep": "1d327e3d625d03a8",
-   "mpn": "PMEG4005ET",
-   "why": "duplicate of PMEG4005ET (raw:microcap-12/ph_shot.lib:3968); this copy: runs; no spec from the name to check",
-   "score": {
-    "keep": 0.989,
-    "this": 0.989
-   },
-   "pins_differ": [
-    3,
-    2
-   ]
   },
   {
    "id": "482e8daf16bb889c",
@@ -30506,6 +30328,81 @@
  ],
  "rename": [
   {
+   "id": "be676bb6b0628d7b",
+   "mpn": "BAT15-099R-4PIN",
+   "why": "same part number as BAT15-099R (25ef5ba8d0a9d27c, 2 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "df8cd9ab5e5eab0c",
+   "mpn": "BAT160A-4PIN",
+   "why": "same part number as BAT160A (a73f9df75e34e821, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a11b2f3d4ed0c077",
+   "mpn": "BAT160C-4PIN",
+   "why": "same part number as BAT160C (1c78a41f4a572caa, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "dc1b3d2baecbdb90",
+   "mpn": "BAT160S-4PIN",
+   "why": "same part number as BAT160S (69c0e97780c69169, 3 pins) but 4 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "785eb7b97ac127b3",
+   "mpn": "BAT17-3PIN",
+   "why": "same part number as BAT17 (37f409d06c2c56d5, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "9715c341f79cb7b7",
+   "mpn": "BAT54AW-3PIN",
+   "why": "same part number as BAT54AW (b2ee0ceac35da09d, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "aa199a991124e0fa",
+   "mpn": "BAT54C-3PIN",
+   "why": "same part number as BAT54C (d1d8f394245778c3, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "df92c4c25389bb1b",
+   "mpn": "BAT54CW-3PIN",
+   "why": "same part number as BAT54CW (2eda31735776888b, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "20c0e076714a0ef4",
+   "mpn": "BAT54S-3PIN",
+   "why": "same part number as BAT54S (7dce13db5a8a38c3, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "f3bde5cbbee7bbdb",
+   "mpn": "BAT54SW-3PIN",
+   "why": "same part number as BAT54SW (adb60cf08d4d5175, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "a68fa7caac093537",
+   "mpn": "BAT54W-3PIN",
+   "why": "same part number as BAT54W (8195ecf0afb515c7, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "0a3cf674796ba564",
+   "mpn": "BAT854CW-3PIN",
+   "why": "same part number as BAT854CW (320535f17112b0df, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "3ba098d272877e70",
+   "mpn": "PMEG2005ET-3PIN",
+   "why": "same part number as PMEG2005ET (3780bffe5e1adc23, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "ab63934c65ae33b2",
+   "mpn": "PMEG3005ET-3PIN",
+   "why": "same part number as PMEG3005ET (c93bf9609df49047, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
+   "id": "3f9a49797394230d",
+   "mpn": "PMEG4005ET-3PIN",
+   "why": "same part number as PMEG4005ET (1d327e3d625d03a8, 2 pins) but 3 pins: kept as its own part so circuits wired to this pin layout keep working"
+  },
+  {
    "id": "cfb291702a410851",
    "mpn": "SCHOTTKY_Cordell_Mods",
    "why": "generic name 'SCHOTTKY' shared by 4 different models; named after its file"
@@ -31904,17 +31801,18 @@
  ],
  "flagged": [],
  "stats": {
-  "rekind_in": 1300,
-  "drop": 2992,
+  "rekind_in": 1339,
+  "drop": 2977,
   "maker": 85,
   "fix": 36,
   "meta": 110,
   "rekind_out": 55,
+  "rename": 16,
+  "pin_classes": 15,
   "retire": 4,
   "maker_unknown": 2,
-  "rename": 1,
   "entries": 5127,
   "mpns": 2600,
-  "after": 3376
+  "after": 3430
  }
 }

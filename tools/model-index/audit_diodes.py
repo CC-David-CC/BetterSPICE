@@ -251,6 +251,28 @@ def meta_score(e):
 
 
 KINDS = ["led", "schottky", "zener", "diode"]
+USED_RENAMES = set()
+CATHODE = {"K", "C", "CA", "CAT", "CATH", "CATHODE", "KATHODE", "KAT", "CATODE", "NEG", "MINUS"}
+ANODE = {"A", "AN", "ANO", "ANODE", "POS", "PLUS"}
+
+
+def pin_sig(e):
+    """(pin count, order): a .model card is a 2-pin anode-cathode part; a 2-pin subcircuit whose pin names put the
+    cathode first is (2, 'KA')."""
+    pins = [p.upper() for p in (e.get("pins") or [])]
+    if not pins:
+        return (2, "AK")
+    if len(pins) == 2 and pins[0] in CATHODE and pins[1] in ANODE:
+        return (2, "KA")
+    return (len(pins), "AK" if len(pins) == 2 else "")
+
+
+def sig_text(sg):
+    return f"{sg[0]} pins" + (" (cathode first)" if sg[1] == "KA" else "")
+
+
+def sig_suffix(sg):
+    return "KA" if sg[1] == "KA" else f"{sg[0]}PIN"
 CACHE = os.environ.get("AUDIT_A_CACHE", "D:/BetterSPICE-temp/agents/A")
 
 
@@ -433,7 +455,58 @@ def main():
                                             "why": f"taken from dropped copy {md['from']}"})
             ST[ke["kind"]]["meta"] += 1
         ksc = completeness(ke, INFO[ke["id"]])
+        # pin layout: an old circuit is redirected from a dropped id to its keeper, so copies with another pin count
+        # or a cathode-first 2-pin order keep their own part (renamed with a suffix), with their own duplicates
+        ksig = pin_sig(ke)
+        classes = defaultdict(list)
         for e, v in R[1:]:
+            sg = pin_sig(e)
+            if sg != ksig:
+                classes[sg].append((e, v))
+        class_keep = {}
+        for sg, rows_ in classes.items():
+            ce, cv = rows_[0]
+            if cv["level"] < 0:
+                for e, v in rows_:
+                    OUT[e["kind"]]["retire"].append({"id": e["id"], "mpn": e["mpn"], "why": v["why"],
+                                                     "tried": f"no running copy with this pin layout ({sig_text(sg)}); "
+                                                              f"the part's keeper {ke['id']} has {sig_text(ksig)}"})
+                    ST[e["kind"]]["retire"] += 1
+                    class_keep[e["id"]] = None
+                continue
+            if cv["level"] == 0:
+                ST[target]["pin_class_wrong"] += 1
+                out["flagged"].append({"id": ce["id"], "mpn": ce["mpn"], "why": "pin-layout variant: " + cv["why"]})
+            new = f"{ke['mpn']}-{sig_suffix(sg)}"
+            if norm(new) in ALLN or norm(new) in USED_RENAMES:
+                new = f"{new}-L{ce['line']}"
+            USED_RENAMES.add(norm(new))
+            OUT[ce["kind"]]["rename"].append({"id": ce["id"], "mpn": new,
+                                              "why": f"same part number as {ke['mpn']} ({ke['id']}, {sig_text(ksig)}) but "
+                                                     f"{sig_text(sg)}: kept as its own part so circuits wired to this pin "
+                                                     f"layout keep working"})
+            ST[ce["kind"]]["rename"] += 1
+            ST[ce["kind"]]["pin_classes"] += 1
+            if ce["kind"] != target:
+                OUT[ce["kind"]]["rekind"].append({"id": ce["id"], "mpn": ce["mpn"], "to": target,
+                                                  "why": f"the part number is a {target}; filed under {ce['kind']}"})
+                ST[ce["kind"]]["rekind_out"] += 1
+                ST[target]["rekind_in"] += 1
+            for e, v in rows_:
+                class_keep[e["id"]] = ce
+        for e, v in R[1:]:
+            if e["id"] in class_keep:
+                ce = class_keep[e["id"]]
+                if ce is None or ce["id"] == e["id"]:
+                    continue
+                OUT[e["kind"]]["drop"].append({"id": e["id"], "keep": ce["id"], "mpn": e["mpn"],
+                                               "why": f"duplicate of {ce['mpn']} with the same pin layout "
+                                                      f"({sig_text(pin_sig(e))}); the part's main keeper {ke['id']} has "
+                                                      f"{sig_text(ksig)}",
+                                               "score": {"keep": completeness(ce, INFO[ce["id"]]),
+                                                         "this": completeness(e, INFO[e["id"]])}})
+                ST[e["kind"]]["drop"] += 1
+                continue
             why = f"duplicate of {ke['mpn']} ({ke['source']}:{ke['file']}:{ke['line']})"
             reason = []
             if v["level"] < kv["level"]:
@@ -447,8 +520,6 @@ def main():
                 reason.append(f"filed under {e['kind']}, the part is a {target}")
             why += "; " + "; ".join(reason)
             d = {"id": e["id"], "keep": ke["id"], "mpn": e["mpn"], "why": why, "score": {"keep": ksc, "this": sc}}
-            if e.get("pins") and ke.get("pins") and len(e["pins"]) != len(ke["pins"]):
-                d["pins_differ"] = [len(e["pins"]), len(ke["pins"])]
             OUT[e["kind"]]["drop"].append(d)
             ST[e["kind"]]["drop"] += 1
     os.makedirs(CACHE, exist_ok=True)
