@@ -388,6 +388,47 @@ fn option_word(w: &str) -> bool {
 /// Code of the warning that a run needed [`aided_card`]'s convergence aids (and of the note that they did not help).
 pub const W_CONVERGENCE_AIDS: &str = "W_CONVERGENCE_AIDS";
 
+/// Code of the note that a transient rang numerically and was run again with Gear integration ([`trap_ringing`]).
+pub const W_TRAP_RINGING: &str = "W_TRAP_RINGING";
+
+/// Trapezoidal ringing in a transient: a node voltage that reverses direction at every time point for a long stretch
+/// (30 points or more, each step above 0.1 % of the node's range and 1 mV). The trapezoidal rule leaves that
+/// point-to-point oscillation undamped at a stiff node (a hard-switched MOSFET's switch node), so it is a numerical
+/// artefact, not the circuit: its frequency follows the time step (UCC27211 + AON2392 half-bridge with 10 Ω gates:
+/// 64 reversals per 1.3 µs on-time at a 20 ns step, about 550 at 2 ns, flat under Gear). Oscillators and edges never
+/// reverse at consecutive points. Returns the worst node and its run length.
+pub fn trap_ringing(w: &bs_ngspice::NgWaves) -> Option<(String, usize)> {
+    if !w.analysis.eq_ignore_ascii_case("tran") {
+        return None;
+    }
+    let mut best: Option<(String, usize)> = None;
+    for s in w.series.iter().filter(|s| s.unit == "V" || s.name.starts_with("V(")) {
+        let v = &s.values;
+        if v.len() < 50 {
+            continue;
+        }
+        let (lo, hi) = v.iter().filter(|x| x.is_finite()).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &x| (a.min(x), b.max(x)));
+        if !(hi > lo) {
+            continue;
+        }
+        let floor = ((hi - lo) * 1e-3).max(1e-3);
+        let (mut run, mut longest) = (0usize, 0usize);
+        for k in 1..v.len() - 1 {
+            let (d1, d2) = (v[k] - v[k - 1], v[k + 1] - v[k]);
+            if d1 * d2 < 0.0 && d1.abs() > floor && d2.abs() > floor {
+                run += 1;
+                longest = longest.max(run);
+            } else {
+                run = 0;
+            }
+        }
+        if longest >= 30 && best.as_ref().map_or(true, |b| longest > b.1) {
+            best = Some((s.name.clone(), longest));
+        }
+    }
+    best
+}
+
 /// The kind of convergence failure an ngspice run ended with; None for anything else (a syntax error, a missing
 /// model, a cancel), which convergence aids cannot fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -878,6 +919,32 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             }
         }
     };
+    // trapezoidal ringing (trap_ringing): run it again with Gear, unless the setup chose the integration method
+    if card.lines().last().is_some_and(|l| l.starts_with(".tran")) && !card.contains("method=") {
+        if let Some((node, n)) = trap_ringing(&w) {
+            let tail = format!("{card}\n.end\n");
+            if let Some(head) = deck.strip_suffix(&tail) {
+                let retry = format!("{head}.options method=gear\n{tail}");
+                match bs_ngspice::run_ngspice(&retry, None) {
+                    Ok(w2) => {
+                        diags.push(Diag::warning(
+                            W_TRAP_RINGING,
+                            format!("ngspice's trapezoidal integration rang at {node} (it reversed at every time step, {n} steps in a row: a numerical artefact, not the circuit), so Simulate ran it again with Gear integration. The result shown is from that run."),
+                            "Nothing to do. To run this way from the start, set the integration method to Gear in Setup (F6).",
+                        ));
+                        return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w2, "diags": diags }));
+                    }
+                    Err(e) if e.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
+                    // Gear failed where trapezoidal ran: keep the trapezoidal result and say it rings
+                    Err(_) => diags.push(Diag::warning(
+                        W_TRAP_RINGING,
+                        format!("ngspice's trapezoidal integration rang at {node} (it reversed at every time step, {n} steps in a row): that oscillation is numerical, not the circuit. A Gear re-run failed, so the result shown still has it."),
+                        "Set the integration method to Gear and a smaller maximum step in Setup (F6).",
+                    )),
+                }
+            }
+        }
+    }
     Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": deck, "waves": w, "diags": diags }))
 }
 
@@ -891,6 +958,30 @@ mod tests {
         for w in ["rshunt", "=1", "a=", "a=1;shell", "a=$x", ".control=1", "a=1\n.control"] {
             assert!(!option_word(w), "{w}");
         }
+    }
+
+    #[test]
+    fn trapezoidal_ringing_is_told_from_real_signals() {
+        let waves = |vals: Vec<f64>| bs_ngspice::NgWaves {
+            analysis: "tran".into(),
+            plot: "tran1".into(),
+            x_name: "time".into(),
+            x: (0..vals.len()).map(|k| k as f64 * 1e-8).collect(),
+            series: vec![bs_ngspice::NgSeries { name: "V(SW)".into(), raw: "sw".into(), unit: "V".into(), values: vals, imag: None }],
+            warnings: vec![],
+        };
+        // a switch node at 23.6 V that flips +/-0.3 V at every step for 64 steps (trapezoidal ringing)
+        let mut ring: Vec<f64> = (0..200).map(|k| if k < 40 { 0.0 } else { 23.6 }).collect();
+        for k in 60..124 {
+            ring[k] += if k % 2 == 0 { 0.3 } else { -0.3 };
+        }
+        assert_eq!(trap_ringing(&waves(ring)).map(|(n, l)| (n, l >= 30)), Some(("V(SW)".into(), true)));
+        // a sine with 20 points per period, a square wave, an AC analysis: none of them rings
+        assert!(trap_ringing(&waves((0..400).map(|k| (k as f64 * 0.314).sin()).collect())).is_none());
+        assert!(trap_ringing(&waves((0..400).map(|k| if (k / 25) % 2 == 0 { 0.0 } else { 5.0 }).collect())).is_none());
+        let mut ac = waves((0..200).map(|k| if k % 2 == 0 { 1.0 } else { -1.0 }).collect());
+        ac.analysis = "ac".into();
+        assert!(trap_ringing(&ac).is_none());
     }
 
     #[test]
