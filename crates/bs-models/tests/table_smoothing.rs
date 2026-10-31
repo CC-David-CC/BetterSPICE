@@ -44,10 +44,11 @@ fn three_point_table_is_exact() {
     if bs_ngspice::find_library().is_none() {
         return;
     }
-    // three points are smoothed the same way (0.1352 instead of 0.02), and the kink at x = 0 (-1,0) (0,0) (10,10) too
+    // three collinear points are smoothed the same way (0.1352 instead of 0.02) and are rewritten; a curved table
+    // ((-1,0) (0,0) (10,10): 0.036 instead of 0.02) keeps ngspice's rounding, which curved vendor tables need to converge
     let lib = ".subckt TBL3 a o\nE1 o 0 TABLE {V(a)*2} = ((0,0) (5,5) (10,10))\n.ends\n.subckt TBLK a o\nE1 o 0 TABLE {V(a)*2} (-1,0) (0,0) (10,10)\n.ends\n";
     let (v, _) = v_out(lib, "TBL3", 0.01);
     assert!((v - 0.02).abs() < 1e-6, "three-point table: {v}");
     let (v, _) = v_out(lib, "TBLK", 0.01);
-    assert!((v - 0.02).abs() < 1e-6, "table with a kink: {v}");
+    assert!(v > 0.025 && v < 0.05, "a curved table is left to ngspice: {v}");
 }

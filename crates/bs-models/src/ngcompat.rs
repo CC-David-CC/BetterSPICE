@@ -25,7 +25,7 @@ pub fn apply(deck: &mut Deck, dialect: &str) {
     for i in 0..deck.lines.len() {
         let low = deck.lines[i].trim_start().to_ascii_lowercase();
         if low.starts_with(".subckt") {
-            in_diotec = has_key(&low, "vznom") && has_key(&low, "iztest") && has_key(&low, "rzj");
+            in_diotec = has_key(&low, "vznom") && has_key(&low, "iztest") && has_key(&low, "rzj") && diotec_offset_small(&low);
             continue;
         }
         if low.starts_with(".ends") {
@@ -113,7 +113,28 @@ fn table_value(line: &str) -> Option<String> {
     if tc.four_node || tc.head.len() != 3 || tc.pts.len() < 4 {
         return None;
     }
+    // more than two points: only a straight line (collinear points). A curved table (`(-100,-1f) (0,0) (1m,1u)
+    // (2m,1m)`, the diode-like tables of Microchip macros) approximates a smooth curve, and ngspice's rounding of its
+    // corners is what lets those macros converge; written exactly they fail their benches (MCP6471: swing bench)
+    if tc.pts.len() > 4 && !collinear(&tc.pts) {
+        return None;
+    }
     Some(format!("{} {} {} VALUE={{{}}}", tc.head[0], tc.head[1], tc.head[2], crate::expr::table_expr(tc.expr.trim(), &tc.pts)))
+}
+
+/// All points numeric and on one straight line.
+fn collinear(pts: &[String]) -> bool {
+    let v: Vec<f64> = pts.iter().filter_map(|p| crate::text::spice_num(p.trim_matches(|c| c == '(' || c == ')'))).collect();
+    if v.len() != pts.len() || v.len() < 6 {
+        return false;
+    }
+    let (x0, y0, x1, y1) = (v[0], v[1], v[v.len() - 2], v[v.len() - 1]);
+    if x1 == x0 {
+        return false;
+    }
+    let slope = (y1 - y0) / (x1 - x0);
+    let scale = y0.abs().max(y1.abs()).max(1e-30);
+    v.chunks(2).all(|p| (y0 + slope * (p[0] - x0) - p[1]).abs() <= 1e-6 * scale)
 }
 
 /// `word` appears as a whole word in a lower-case card.
@@ -218,6 +239,20 @@ fn paren_area(line: &str) -> Option<String> {
 }
 
 /// Diotec `Bv={Vznom*...}` (with `Rs={Rzj}` on the same card) -> `Bv={(Vznom-Iztest*Rzj)*...}`.
+/// The Diotec header's Iztest*Rzj is a small correction of Vznom. Some vendor files carry a unit slip (`ZMY200B`:
+/// `Iztest=2.5` amperes with `Rzj=150`, so Vznom - Iztest*Rzj = -175 V): those are left as written.
+fn diotec_offset_small(low: &str) -> bool {
+    let val = |k: &str| -> Option<f64> {
+        let p = key_pos(low, k)?;
+        let rest = low[p + k.len()..].trim_start().trim_start_matches('=').trim_start();
+        crate::text::spice_num(rest.split_whitespace().next()?)
+    };
+    match (val("vznom"), val("iztest"), val("rzj")) {
+        (Some(v), Some(i), Some(r)) => v > 0.0 && i * r < 0.25 * v,
+        _ => false,
+    }
+}
+
 fn diotec_vz(line: &str) -> Option<String> {
     let low = line.to_ascii_lowercase().replace(' ', "");
     if !low.contains("rs={rzj}") {
@@ -249,7 +284,8 @@ mod tests {
             "E2 o 0 TABLE {V(a)} = ((0,0) (5,5) (10,10))\n",
             "E3 o 0 a 0 table(0 0 10 10)\n",
             "E4 o 0 VALUE={V(a)}\n",
-            "G5 0 o TABLE {V(x)} (0,0) ({vmax},1)"
+            "G5 0 o TABLE {V(x)} (0,0) ({vmax},1)\n",
+            "GD16 16 1 TABLE { V(16,1) } ((-100,-100E-15)(0,0)(1m,1u)(2m,1m))"
         ));
         apply(&mut d, "pspice");
         assert_eq!(d.lines[0], "Gpcg C B VALUE={pwl(min(max(6m*V(T)*REL_CTR/400, 0), 10), 0, 0, 10, 10)}");
@@ -257,6 +293,7 @@ mod tests {
         assert_eq!(d.lines[2], "E3 o 0 a 0 table(0 0 10 10)", "the 4-node LTspice form is read exactly: unchanged");
         assert_eq!(d.lines[3], "E4 o 0 VALUE={V(a)}");
         assert!(d.lines[4].starts_with("G5 0 o VALUE={") && d.lines[4].contains("?"), "expression points: ternary chain: {}", d.lines[4]);
+        assert!(d.lines[5].contains("TABLE"), "a curved table keeps ngspice's rounding: {}", d.lines[5]);
         assert_eq!(d.compat.get("TABLE smoothing"), Some(&3));
     }
 
@@ -308,5 +345,12 @@ mod tests {
         assert_eq!(d.lines[2], ".model  Zbr  D(Is={Ir/10} N=2.0 Rs={Rzj} Bv={(Vznom-Iztest*Rzj)*(1+(temp-25)*0.001)} Ibv={Iztest})");
         assert_eq!(d.lines[4], ".model Other D(Rs={Rzj} Bv={Vznom*2})", "outside a Diotec subcircuit: unchanged");
         assert_eq!(d.compat.get("Diotec Vz offset"), Some(&1));
+        // a unit slip in the vendor header (ZMY200B: Iztest=2.5 A, Rzj=150): Vznom - Iztest*Rzj would be -175 V
+        let slip = ".subckt ZMY200B  A  K  params: Vznom=200 Iztest=2.5 Vr=160 Ir=1u Rzj=150 Izmax=6m Cjo=54p
+                    .model  Zbr  D(Is={Ir/10} N=2.0 Rs={Rzj} Bv={Vznom*(1+(temp-25)*0.001)} Ibv={Iztest})
+.ends";
+        let mut d = deck(slip);
+        apply(&mut d, "ltspice");
+        assert!(d.lines[1].contains("Bv={Vznom*"), "left as written: {}", d.lines[1]);
     }
 }
