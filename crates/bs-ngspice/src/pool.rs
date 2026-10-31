@@ -220,7 +220,7 @@ fn strs(v: &Value) -> Vec<String> {
 }
 
 fn code_of(s: &str) -> &'static str {
-    const CODES: [&str; 11] = ["NG_CANCELLED", "NG_COMMAND", "NG_DLL_LOAD", "NG_DLL_MISSING", "NG_INIT", "NG_NETLIST", "NG_NO_VECTOR", "NG_RUN", "NG_SYMBOL", "NG_TIMEOUT", "NG_WORKER"];
+    const CODES: [&str; 12] = ["NG_CANCELLED", "NG_COMMAND", "NG_DLL_LOAD", "NG_DLL_MISSING", "NG_INIT", "NG_NETLIST", "NG_NO_VECTOR", "NG_RUN", "NG_STALLED", "NG_SYMBOL", "NG_TIMEOUT", "NG_WORKER"];
     CODES.iter().find(|c| **c == s).copied().unwrap_or("NG_RUN")
 }
 

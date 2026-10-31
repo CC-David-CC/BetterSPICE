@@ -45,6 +45,24 @@ pub struct Progress {
 }
 
 /// Progress of the run in flight (cheap; safe to poll from any thread while another thread simulates).
+/// How long a transient may sit at the same percentage before [`run_local`] gives up on it (`NG_STALLED`). A hard
+/// switching edge can trap ngspice's timestep control: the TI UCC27211 model with HS held at 24 V stays at 79 % for
+/// good, while `abstol=1e-9 vntol=1e-5` runs it in 1 s (bs-models' retry). `BSPICE_NG_STALL_S` overrides it; 0
+/// turns the watchdog off.
+pub fn stall_limit() -> Option<Duration> {
+    let s = std::env::var("BSPICE_NG_STALL_S").ok().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(45.0);
+    (s > 0.0).then(|| Duration::from_secs_f64(s))
+}
+
+/// The transient percentage in an ngspice status line (`"tran: 37.2%"`); None for other analyses and the
+/// operating point.
+fn tran_percent(status: &str) -> Option<f64> {
+    if !status.trim_start().to_ascii_lowercase().starts_with("tran") {
+        return None;
+    }
+    status.rsplit(':').next().and_then(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok()).filter(|p| (0.0..=100.0).contains(p))
+}
+
 pub fn progress() -> Progress {
     let status = shared().status.lock().map(|s| s.clone()).unwrap_or_default();
     let percent = status.rsplit(':').next().and_then(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok()).filter(|p| (0.0..=100.0).contains(p));
@@ -945,21 +963,42 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     *shared().running.lock().unwrap() = true;
     s.ng.raw_command("bg_run")?;
     let sh = shared();
+    let stall = stall_limit();
+    // the transient's last percentage and when it last moved: a run stuck at one point is stopped (NG_STALLED)
+    let mut moved: (f64, Instant) = (-1.0, Instant::now());
     loop {
         let still = *sh.running.lock().unwrap() || unsafe { (s.ng.running)() };
         if !still {
             break;
         }
-        if CANCEL.load(Ordering::SeqCst) {
+        let pct = sh.status.lock().ok().and_then(|st| tran_percent(&st));
+        if let Some(p) = pct {
+            if p > moved.0 {
+                moved = (p, Instant::now());
+            }
+        }
+        let stalled = match (stall, pct) {
+            (Some(lim), Some(p)) if p < 99.95 && moved.1.elapsed() > lim => Some((p, lim)),
+            _ => None,
+        };
+        if CANCEL.load(Ordering::SeqCst) || stalled.is_some() {
             let _ = s.ng.raw_command("bg_halt");
             let t0 = Instant::now();
             while unsafe { (s.ng.running)() } && t0.elapsed() < Duration::from_secs(5) {
                 std::thread::sleep(Duration::from_millis(20));
             }
             *sh.running.lock().unwrap() = false;
-            s.take_output();
+            let out = s.take_output();
             let _ = s.ng.raw_command("destroy all");
             let _ = s.ng.raw_command("remcirc");
+            if let Some((p, lim)) = stalled {
+                return Err(NgError {
+                    code: "NG_STALLED",
+                    message: format!("ngspice stopped advancing: the transient stayed at {p:.1} % for {:.0} s (timestep too small to get past a switching edge)", lim.as_secs_f64()),
+                    fix: "Simulate retries with looser absolute tolerances; if it still stalls, smooth the edge (rise / fall time) or lower the maximum step.".into(),
+                    log: full_log(&out),
+                });
+            }
             return Err(err("NG_CANCELLED", "Simulation cancelled.", "Press Simulate to run it again."));
         }
         let r = sh.running.lock().unwrap();
@@ -1040,6 +1079,15 @@ pub fn run_netlist(netlist: &str, vectors: &[&str]) -> Result<Vec<(String, Vec<f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stall_watchdog_reads_only_transient_percentages() {
+        assert_eq!(tran_percent("tran: 79.2%"), Some(79.2));
+        assert_eq!(tran_percent("tran:  5%"), Some(5.0));
+        assert_eq!(tran_percent("op"), None);
+        assert_eq!(tran_percent("ac: 40%"), None);
+        assert_eq!(tran_percent(""), None);
+    }
 
     fn available() -> bool {
         if find_library().is_none() {

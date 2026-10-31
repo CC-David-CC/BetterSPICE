@@ -396,12 +396,17 @@ pub enum ConvFail {
     Timestep,
     /// No DC operating point: no convergence, iteration limit, singular matrix, gmin and source stepping failed.
     OpPoint,
+    /// The transient stopped advancing (bs_ngspice's watchdog, `NG_STALLED`): timestep control trapped at a hard edge.
+    Stalled,
 }
 
 /// Classify a failed ngspice run (only failed runs: a run that finishes logs "gmin stepping failed" too).
 pub fn convergence_failure(e: &bs_ngspice::NgError) -> Option<ConvFail> {
     if e.code == "NG_CANCELLED" {
         return None;
+    }
+    if e.code == "NG_STALLED" {
+        return Some(ConvFail::Stalled);
     }
     let t = format!("{} {}", e.message, e.log.join(" ")).to_ascii_lowercase();
     if t.contains("timestep too small") {
@@ -450,6 +455,13 @@ pub fn aided_card(card: &str, fails: &[ConvFail]) -> Option<(String, Vec<String>
         opts.push("itl4=100");
         words.push("100 iterations per time point (itl4=100)".into());
         words.push(format!("maximum step {} instead of {}", eng(tmax / 10.0, "s"), eng(tmax, "s")));
+    }
+    // a stall: the timestep control chases pA currents at a hard switching edge. Gear, itl4, trtol, a smaller step and
+    // reltol=1e-4 left the UCC27211 (HS at 24 V) stuck in its raw PSpice text or its conversion, or both; looser
+    // absolute tolerances (1 nA, 10 µV, as bs-verify uses for switching converters) ran both in 1 s
+    if tran && fails.contains(&ConvFail::Stalled) && !card.contains("abstol=") && !card.contains("vntol=") {
+        opts.extend(["abstol=1e-9", "vntol=1e-5"]);
+        words.push("looser absolute tolerances (abstol=1 nA, vntol=10 µV)".into());
     }
     if opts.is_empty() {
         return None;
@@ -765,7 +777,9 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             conv.push_str(&cards(&list));
             conv.push_str(&card);
             conv.push_str("\n.end\n");
-            match bs_ngspice::run_ngspice(&conv, None) {
+            // a run that stalled at a switching edge stalls the converted text the same way: straight to the aided retry
+            let second = if e.code == "NG_STALLED" { Err(e.clone()) } else { bs_ngspice::run_ngspice(&conv, None) };
+            match second {
                 Ok(w) => {
                     let kept: Vec<Diag> = diags.iter().filter(|d| d.code == "W_SAVE_PROBES").cloned().collect();
                     diags = d2;
@@ -829,6 +843,8 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                                     let step = card.lines().last().and_then(|l| l.split_whitespace().nth(4)).and_then(crate::text::spice_num).unwrap_or(0.0);
                                     let gear = if card.contains("method=gear") { "" } else { "Integration method to Gear and " };
                                     format!("To run this way from the start, set {gear}Maximum step to {} in Setup (F6).", eng(step / 10.0, "s"))
+                                } else if fails.contains(&ConvFail::Stalled) {
+                                    "To run this way from the start, add abstol=1e-9 vntol=1e-5 to the circuit's simulate options (sim.simulate.options).".to_string()
                                 } else {
                                     "Check for nodes without a DC path to ground and for supplies outside the parts' ranges; the 1 TΩ shunts hide floating nodes.".to_string()
                                 };
@@ -896,6 +912,12 @@ mod tests {
         let (card, _) = aided_card(".options gminsteps=0\n.op", &[ConvFail::OpPoint]).unwrap();
         assert_eq!(card, ".options gminsteps=0\n.options rshunt=1e12 itl1=500\n.op");
         assert!(aided_card(".tran 1e-6 1e-3 0 1e-6", &[]).is_none());
+        // a stalled transient (bs_ngspice watchdog): looser absolute tolerances, unless the setup sets its own
+        assert_eq!(convergence_failure(&bs_ngspice::NgError { code: "NG_STALLED", ..ts.clone() }), Some(ConvFail::Stalled));
+        let (card, words) = aided_card(".tran 1e-8 1.2e-5 0 1e-8", &[ConvFail::Stalled]).unwrap();
+        assert_eq!(card, ".options abstol=1e-9 vntol=1e-5\n.tran 1e-8 1.2e-5 0 1e-8");
+        assert!(words.iter().any(|w| w.contains("abstol=1 nA")), "{words:?}");
+        assert!(aided_card(".options abstol=1e-10\n.tran 1e-8 1.2e-5 0 1e-8", &[ConvFail::Stalled]).is_none());
         assert_eq!(eng(0.00215845, "s"), "2.158 ms");
         // names in ngspice's words map back to the part
         let c = bs_engine::parse(r#"{"bsc":1,"name":"x","parts":[
