@@ -235,6 +235,16 @@ ${bullets([
   'Results belong to the circuit they ran on. Opening another circuit clears them, and a run in flight on a changed circuit is discarded with a message.',
   'Some vendor op-amp and current-sense models have no DC operating point at 0 V. If ngspice finds none, BetterSPICE runs the transient again from 0 V with every capacitor discharged, as at power-up. A warning tells you it did this. The run doesn\'t fail.',
 ])}
+<h3>Threads</h3>
+<p>${m('Simulate', 'Threads')} sets how many processor cores simulations may use: <b>Auto</b> (the default) or a fixed number. Auto uses every core but one, so the window stays responsive while a run goes on. The choice is remembered on this computer. The status bar shows it, and after a run it says how many threads that run used, for example <b>Simulated on 7 threads</b>.</p>
+${tbl(['Run', 'Threads it uses'], [
+  ['Simulate, a transient, AC or DC sweep, an operating point', 'One. Each time step depends on the one before, and a step of a typical circuit takes a few microseconds, less than it costs to hand work to another thread.'],
+  ['Parameter step of a circuit without vendor models', 'One worker per value, up to the setting (Auto: all cores but two, because the live simulation keeps one).'],
+  ['Parameter step of a circuit with vendor models (desktop app)', 'Its ngspice runs go side by side, up to the setting. Each extra run goes to a hidden ngspice worker process. Circuits that need PSpice still take turns.'],
+  ['ngspice device models', 'BSIM3 and BSIM4 MOSFET models are evaluated on up to the setting’s threads inside ngspice. Other models run on one.'],
+])}
+<p>Results don't depend on the setting: a run on one thread and on many gives the same numbers, in the same order. Set Threads to <b>1</b> to keep the other cores free for something else, for example a long build.</p>
+${tip('Command line.', 'Every <code>bspice</code> command takes <code>--threads auto</code> or <code>--threads N</code>, and the variable <code>BSPICE_THREADS</code> sets the same thing. <code>bspice verify</code> runs its circuits side by side and prints, for example, <i>"Simulated on 23 threads (144 circuits in 0.9 s)"</i> (' + ref('cli#Conventions') + ').')}
 <h3>Settings saved in the circuit</h3>
 <p>A circuit file can carry the Simulate settings it needs in <code>sim.simulate</code>. The Transient tab opens with them, and Simulate applies them:</p>
 ${tbl(['Key', 'Example', 'What it does'], [

@@ -193,7 +193,7 @@ ${tbl(['Topic', 'Rule'], [
   ['Output', 'Results (JSON, CSV, netlists, tables) on standard output. Diagnostics as one JSON object per line. Progress and summaries on standard error.'],
   ['Options', '<code>--name value</code>, <code>--name=value</code> or <code>-o value</code>. Negative numbers work: <code>--start -5</code>. An option a command doesn’t know is an error that lists the ones it does know, never ignored.'],
   ['Numbers', 'SI suffixes f, p, n, u (or µ), m, k, meg, g, t and mil, case-insensitive (so <code>1M</code> is milli, <code>1meg</code> mega). Trailing units are ignored: <code>5ms</code>.'],
-  ['Parallel runs', 'validate and verify use every core. <code>BSPICE_THREADS=1</code> makes them sequential.'],
+  ['Threads', '<code>--threads auto</code> (the default) or <code>--threads N</code> on any command. validate and verify run their files side by side on that many threads, and ngspice runs that overlap go to hidden ngspice worker processes. Auto is every core but one. <code>BSPICE_THREADS=N</code> sets the same thing, and <code>--threads 1</code> makes runs sequential. Results are the same on any thread count (' + ref('accurate#Threads') + ').'],
   ['Engine', 'op, tran, ac and dc use the built-in engine. Vendor-model runs in ngspice need export-spice and ngspice, or the app.'],
 ])}
 <h3>Every command</h3>
@@ -265,7 +265,7 @@ ${tbl(['Variable', 'Meaning', 'Default'], [
   ['<code>BSPICE_PARTS</code>', 'The folder of part files for the command line.', 'parts, searched upward.'],
   ['<code>BSPICE_MODELS</code>', 'Folders, separated by semicolons, searched first for the vendor model library.', 'The repository, %APPDATA%\\BetterSPICE\\models, the working folder.'],
   ['<code>BETTERSPICE_CATALOG</code>', 'The model catalogue folder.', 'ui\\public\\catalog, searched upward.'],
-  ['<code>BSPICE_THREADS</code>', 'Threads for validate and verify. 1 is sequential.', 'All cores.'],
+  ['<code>BSPICE_THREADS</code>', 'Threads for bspice and the app’s native engines: <code>auto</code> or a number. 1 is sequential. <code>--threads</code> and the app’s Threads menu override it.', 'auto: every core but one.'],
   ['<code>SPICE_LIB_DIR</code>', 'Where ngspice finds its code models.', 'Set from the ngspice folder.'],
 ])}
 <h3>For debugging</h3>
