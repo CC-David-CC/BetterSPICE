@@ -18,6 +18,7 @@ pub mod hier;
 pub mod matrix;
 pub mod num;
 pub mod params;
+pub mod threads;
 pub mod types;
 
 mod live;
