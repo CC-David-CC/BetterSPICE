@@ -90,6 +90,10 @@ fn linux_webkit_env() {
 }
 
 pub fn run() {
+    // a worker process for parallel ngspice runs (a parameter step's values side by side): no window, no Tauri
+    if std::env::args().nth(1).as_deref() == Some("--ngspice-worker") {
+        std::process::exit(bs_ngspice::worker_main());
+    }
     #[cfg(target_os = "linux")]
     linux_webkit_env();
     tauri::Builder::default()
@@ -103,6 +107,9 @@ pub fn run() {
             // Timed into betterspice.log so a slow start can be told apart from a slow page.
             use tauri::Manager;
             let t0 = std::time::Instant::now();
+            // Threads: Auto (cores - 1, or BSPICE_THREADS) until the UI sends its saved setting (set_threads)
+            bs_cli::threads::apply(bs_engine::threads::setting());
+            bs_cli::threads::enable_ngspice_workers(&["--ngspice-worker"]);
             create_main_window(app.handle())?;
             let t_window = t0.elapsed();
             // the window is built hidden and shown once it has its saved size and place (it used to appear centred
@@ -134,6 +141,7 @@ pub fn run() {
             commands::simulate,
             commands::simulate_progress,
             commands::simulate_cancel,
+            commands::set_threads,
             packed::simulate_packed,
             models::simulate_accurate, models::needs_accurate,
             commands::validate,

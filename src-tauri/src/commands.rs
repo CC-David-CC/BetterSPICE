@@ -278,6 +278,15 @@ pub fn simulate_cancel() -> bool {
     ng || be || ps
 }
 
+/// The Threads setting (Simulate > Threads in the UI): `null` = Auto (logical cores - 1), `n` = n threads, for the
+/// native engines of this process (bs-engine parallel jobs, ngspice's OpenMP device evaluation). Returns
+/// `{setting, threads, cores, auto, label}` (bs_cli::threads::info).
+#[tauri::command]
+pub fn set_threads(threads: Option<usize>) -> Value {
+    bs_cli::threads::apply(threads.filter(|&n| n > 0));
+    bs_cli::threads::info()
+}
+
 /// Validate a circuit: every Diag (errors and warnings) as JSON.
 #[tauri::command]
 pub async fn validate(json: String) -> Result<Value, String> {
