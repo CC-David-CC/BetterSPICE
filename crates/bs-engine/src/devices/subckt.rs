@@ -18,11 +18,61 @@ use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
 pub const W_NO_MODEL: &str = "W_NO_MODEL";
 
-/// The behavioural equivalent part of a subckt, if it declares one.
+/// Pin-name aliases of a gate driver's pins (TI `HB / HS`, IR `VB / VS`, Microchip `BOOT / SW` ...), per `gatedrv` pin.
+const GD_ALIASES: &[(&str, &[&str])] = &[
+    ("HIN", &["HIN", "HI", "INH", "IN_H", "HIN+", "PWMH"]),
+    ("LIN", &["LIN", "LI", "INL", "IN_L", "LIN+", "PWML"]),
+    ("IN", &["IN", "IN+", "INA", "INPUT", "PWM"]),
+    ("VDD", &["VDD", "VCC", "VDDA"]),
+    ("GND", &["GND", "VSS", "COM", "PGND", "AGND", "0"]),
+    ("HO", &["HO", "HG", "HDRV", "DH", "GH", "UG", "TG"]),
+    ("HS", &["HS", "VS", "SW", "PH", "LX"]),
+    ("LO", &["LO", "LG", "LDRV", "DL", "GL", "BG"]),
+    ("VB", &["VB", "HB", "BST", "BOOT", "BOOST", "CB"]),
+    ("OUT", &["OUT", "OUTA", "OUTPUT", "DRV", "GATE"]),
+];
+
+/// A live-view equivalent for a vendor gate-driver subcircuit that has none, from its pin names: a half-bridge driver
+/// (HIN LIN VDD GND HO HS LO VB, the UCC27211 / IR2110 / LM5101 pin set) becomes `gatedrv` `half_bridge`, a
+/// bootstrapped high-side one `high_boot`, a single low-side one (IN VDD GND OUT) `low`. Generic timing and UVLO
+/// (gatedrv defaults); Simulate still runs the vendor model. None for anything else, or when a name is ambiguous.
+pub fn auto_equiv(p: &Part) -> Option<Value> {
+    if p.has("equiv") || !(p.str("model").is_some_and(|s| !s.trim().is_empty()) || p.str("modelId").is_some_and(|s| !s.trim().is_empty())) {
+        return None;
+    }
+    let names: Vec<String> = crate::params::pin_names_of(p)?.iter().map(|n| n.trim().to_ascii_uppercase()).collect();
+    let find = |role: &str| -> Option<usize> {
+        let alias = GD_ALIASES.iter().find(|(r, _)| *r == role)?.1;
+        let hits: Vec<usize> = names.iter().enumerate().filter(|(_, n)| alias.contains(&n.as_str())).map(|(i, _)| i).collect();
+        (hits.len() == 1).then(|| hits[0])
+    };
+    let pick = |roles: &[&str]| -> Option<Vec<usize>> {
+        let m: Vec<usize> = roles.iter().map(|r| find(r)).collect::<Option<_>>()?;
+        // every gatedrv pin on a distinct subckt pin
+        let mut s = m.clone();
+        s.sort_unstable();
+        s.dedup();
+        (s.len() == m.len()).then_some(m)
+    };
+    let (variant, pins) = if let Some(m) = pick(&["HIN", "LIN", "VDD", "GND", "HO", "HS", "LO", "VB"]) {
+        ("half_bridge", m)
+    } else if let Some(m) = pick(&["IN", "VDD", "GND", "HO", "HS", "VB"]) {
+        ("high_boot", m)
+    } else if let Some(m) = pick(&["IN", "VDD", "GND", "OUT"]).filter(|_| find("HO").is_none() && find("LO").is_none()) {
+        ("low", m)
+    } else {
+        return None;
+    };
+    Some(serde_json::json!({ "type": "gatedrv", "variant": variant, "p": {}, "pins": pins, "auto": true }))
+}
+
+/// The behavioural equivalent part of a subckt: the one it declares, else one built from its pin names
+/// ([`auto_equiv`], vendor gate drivers).
 pub fn equiv_part(p: &Part) -> Option<Result<(Part, Vec<usize>), Diag>> {
-    let e = match p.p.get("equiv")? {
-        Value::String(s) => serde_json::from_str::<Value>(s).ok()?,
-        v => v.clone(),
+    let e = match p.p.get("equiv") {
+        Some(Value::String(s)) => serde_json::from_str::<Value>(s).ok()?,
+        Some(v) => v.clone(),
+        None => auto_equiv(p)?,
     };
     let bad = |m: &str| {
         Diag::error(codes::E_PARAM, format!("{} (subckt) equiv {m}.", p.id), format!("Fix equiv of {}: {{\"type\": ..., \"p\": {{...}}, \"pins\": [subckt pin per equivalent pin]}}.", p.id))
@@ -53,6 +103,17 @@ pub fn equiv_part(p: &Part) -> Option<Result<(Part, Vec<usize>), Diag>> {
 /// Load-time warnings for a subckt (no model / accurate-only).
 pub fn diags(p: &Part, out: &mut Vec<Diag>) {
     if p.has("equiv") {
+        return;
+    }
+    if let Some(e) = auto_equiv(p) {
+        let m = p.str("model").or(p.str("modelId")).unwrap_or_default();
+        let v = e["variant"].as_str().unwrap_or("");
+        let d = Diag::warning(
+            "W_LIVE_GENERIC",
+            format!("{} (vendor model {m}) runs in the live view as a generic {} gate driver (default thresholds, UVLO and delays); Simulate runs the vendor model.", p.id, v.replace('_', "-")),
+            format!("Press Simulate for the vendor model's own timing, or set {}'s equiv parameters to match its datasheet.", p.id),
+        );
+        out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
         return;
     }
     let model = p.str("model").filter(|s| !s.trim().is_empty());
@@ -208,5 +269,41 @@ impl Device for Equiv {
     }
     fn give_state(&mut self, s: Box<dyn std::any::Any>) {
         self.inner.give_state(s)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ic(pinout: &str, model: &str) -> Part {
+        let n = pinout.split_whitespace().count();
+        let mut p = serde_json::Map::new();
+        p.insert("pinout".into(), Value::from(pinout));
+        p.insert("model".into(), Value::from(model));
+        Part { id: "U1".into(), kind: "subckt".into(), variant: None, pins: (0..n as i32).map(|i| [0, 2 * i]).collect(), nets: (1..=n).collect(), p }
+    }
+
+    #[test]
+    fn gate_drivers_get_a_live_equivalent_from_their_pin_names() {
+        // TI UCC27211, subckt order HB HI HO HS LI LO VDD VSS -> gatedrv half_bridge HIN LIN VDD GND HO HS LO VB
+        let e = auto_equiv(&ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211")).unwrap();
+        assert_eq!(e["variant"], "half_bridge");
+        assert_eq!(e["pins"], serde_json::json!([1, 4, 6, 7, 2, 3, 5, 0]));
+        let (inner, _) = equiv_part(&ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211")).unwrap().unwrap();
+        assert_eq!((inner.kind.as_str(), inner.variant.as_deref()), ("gatedrv", Some("half_bridge")));
+        // IR2117-style high side (VB VS), and a single low-side driver
+        assert_eq!(auto_equiv(&ic("VCC:l IN:l COM:b HO:r VS:r VB:t", "IR2117")).unwrap()["variant"], "high_boot");
+        assert_eq!(auto_equiv(&ic("IN:l VDD:t GND:b OUT:r", "UCC27517")).unwrap()["variant"], "low");
+        // not a gate driver, no model, or an explicit equiv: nothing is made up
+        assert!(auto_equiv(&ic("IN+:l IN-:l OUT:r V+:t V-:b", "LM358")).is_none());
+        assert!(auto_equiv(&ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "")).is_none());
+        let mut x = ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211");
+        x.p.insert("equiv".into(), serde_json::json!({"type": "gatedrv", "variant": "low", "pins": [1, 6, 7, 2]}));
+        assert!(auto_equiv(&x).is_none());
+        // the live view reports the generic stand-in instead of "accurate-only"
+        let mut d = vec![];
+        diags(&ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211"), &mut d);
+        assert_eq!(d[0].code, "W_LIVE_GENERIC");
     }
 }
