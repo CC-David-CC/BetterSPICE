@@ -1,6 +1,6 @@
 {
  "kind": "timer",
- "generated": "2026-10-31T04:34:18+00:00",
+ "generated": "2026-10-31T04:37:39+00:00",
  "agent": "D",
  "drop": [
   {
@@ -15,41 +15,41 @@
   },
   {
    "id": "01c8376031b63be9",
-   "keep": "9caac9a93aaac11e",
+   "keep": "02a3adb096450f07",
    "mpn": "555",
-   "why": "duplicate of 555 (raw:community-reg/zerberros-ngspice_models_n_examples/lib/555_model.sub:5); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "why": "duplicate of 555 (raw:ltspice-yahoo-group/messages/Timer555/Timer555/Sborka.lib:198); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
    "score": {
-    "keep": 0.258,
+    "keep": 0.387,
     "this": 0.387
    }
   },
   {
    "id": "01d8306c600ad3b3",
-   "keep": "9caac9a93aaac11e",
+   "keep": "02a3adb096450f07",
    "mpn": "555",
-   "why": "duplicate of 555 (raw:community-reg/zerberros-ngspice_models_n_examples/lib/555_model.sub:5); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "why": "duplicate of 555 (raw:ltspice-yahoo-group/messages/Timer555/Timer555/Sborka.lib:198); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
    "score": {
-    "keep": 0.258,
+    "keep": 0.387,
     "this": 0.387
    }
   },
   {
-   "id": "02a3adb096450f07",
-   "keep": "9caac9a93aaac11e",
+   "id": "9caac9a93aaac11e",
+   "keep": "02a3adb096450f07",
    "mpn": "555",
-   "why": "duplicate of 555 (raw:community-reg/zerberros-ngspice_models_n_examples/lib/555_model.sub:5); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "why": "duplicate of 555 (raw:ltspice-yahoo-group/messages/Timer555/Timer555/Sborka.lib:198); both runs and matches its datasheet / name; keeper more complete (score 0.387 vs 0.258)",
    "score": {
-    "keep": 0.258,
-    "this": 0.387
+    "keep": 0.387,
+    "this": 0.258
    }
   },
   {
    "id": "e03d02491de6d6cc",
-   "keep": "9caac9a93aaac11e",
+   "keep": "02a3adb096450f07",
    "mpn": "555",
-   "why": "duplicate of 555 (raw:community-reg/zerberros-ngspice_models_n_examples/lib/555_model.sub:5); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "why": "duplicate of 555 (raw:ltspice-yahoo-group/messages/Timer555/Timer555/Sborka.lib:198); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
    "score": {
-    "keep": 0.258,
+    "keep": 0.387,
     "this": 0.387
    }
   },
@@ -117,7 +117,7 @@
    "id": "688bff68af99fadd",
    "keep": "138add715e787a48",
    "mpn": "LM555",
-   "why": "duplicate of LM555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:330); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "why": "duplicate of LM555 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/timers.lib:330); same correctness and completeness; keeper from a better source",
    "score": {
     "keep": 0.426,
     "this": 0.426
@@ -177,7 +177,7 @@
    "id": "0d3eb8878944ab14",
    "keep": "b3f1577585f9d0ae",
    "mpn": "NE555",
-   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); keeper runs and its bench found the behaviour; this copy broken or encrypted",
+   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.428,
     "this": 0.273
@@ -187,7 +187,7 @@
    "id": "301a9e8f0eb5ac1b",
    "keep": "b3f1577585f9d0ae",
    "mpn": "NE555",
-   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and its bench found the behaviour; keeper more complete (score 0.428 vs 0.273)",
+   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and matches its datasheet / name; keeper more complete (score 0.428 vs 0.273)",
    "score": {
     "keep": 0.428,
     "this": 0.273
@@ -197,7 +197,7 @@
    "id": "49aef0b09a352b88",
    "keep": "b3f1577585f9d0ae",
    "mpn": "NE555",
-   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and its bench found the behaviour; keeper more complete (score 0.428 vs 0.379)",
+   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and matches its datasheet / name; keeper more complete (score 0.428 vs 0.379)",
    "score": {
     "keep": 0.428,
     "this": 0.379
@@ -207,17 +207,17 @@
    "id": "f83c582d430b1ed6",
    "keep": "b3f1577585f9d0ae",
    "mpn": "NE555",
-   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and its bench found the behaviour; keeper more complete (score 0.428 vs 0.276)",
+   "why": "duplicate of NE555 (raw:gh-ra3xdh-qucs_s/library/555_timer.lib:555); both runs and matches its datasheet / name; keeper more complete (score 0.428 vs 0.276)",
    "score": {
     "keep": 0.428,
     "this": 0.276
    }
   },
   {
-   "id": "d111cf4d4f3b567b",
-   "keep": "7decd2ac61ed21d1",
+   "id": "7decd2ac61ed21d1",
+   "keep": "d111cf4d4f3b567b",
    "mpn": "NE555_R",
-   "why": "duplicate of NE555_R (raw:ltspice-yahoo-group/messages/Timer/Timer/Sborka.lib:1); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
+   "why": "duplicate of NE555_R (kicad:uncategorized/Bordodynovs Electronics Lib/sub/Sborka.lib:2993); same correctness and completeness; keeper from a better source",
    "score": {
     "keep": 0.425,
     "this": 0.425
@@ -584,8 +584,14 @@
    "mpn": "NE555",
    "keep": "b3f1577585f9d0ae",
    "datasheet": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
-   "result": "unverified",
-   "source": "fetched"
+   "result": "ok",
+   "source": "fetched",
+   "detail": {
+    "what": "astable",
+    "expected": 6857.1,
+    "measured": 6569.6,
+    "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
+   }
   },
   {
    "mpn": "TLC555",

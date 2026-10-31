@@ -1,6 +1,6 @@
 {
  "kind": "reference",
- "generated": "2026-10-31T04:34:18+00:00",
+ "generated": "2026-10-31T04:37:39+00:00",
  "agent": "D",
  "drop": [
   {
@@ -364,23 +364,23 @@
    }
   },
   {
-   "id": "35874d0c016e48aa",
-   "keep": "083cfbfe0a519767",
+   "id": "083cfbfe0a519767",
+   "keep": "ff3f64bf3d6b27c5",
    "mpn": "LM385",
-   "why": "duplicate of LM385 (raw:ltspice-yahoo-group/lib/Lib/LM385/LM385z.sub:14); both runs and its bench found the behaviour; keeper more complete (score 0.766 vs 0.664)",
+   "why": "duplicate of LM385 (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/opamp.lib:2655); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.766,
-    "this": 0.664
+    "keep": 0.591,
+    "this": 0.766
    }
   },
   {
-   "id": "ff3f64bf3d6b27c5",
-   "keep": "083cfbfe0a519767",
+   "id": "35874d0c016e48aa",
+   "keep": "ff3f64bf3d6b27c5",
    "mpn": "LM385",
-   "why": "duplicate of LM385 (raw:ltspice-yahoo-group/lib/Lib/LM385/LM385z.sub:14); both runs and its bench found the behaviour; keeper more complete (score 0.766 vs 0.591)",
+   "why": "duplicate of LM385 (raw:kraus-spice-model-cd/Vendor List/Spice-Models-collection/opamp.lib:2655); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.766,
-    "this": 0.591
+    "keep": 0.591,
+    "this": 0.664
    }
   },
   {
@@ -2290,6 +2290,12 @@
  "fix": [],
  "retire": [
   {
+   "id": "11cbe2f75df01a34",
+   "mpn": "LT1004",
+   "why": "LT1004 (gh-FOSSEE-eSim student transistor-level netlist) regulates at 0.713 V at 1 mA; the part is LT1004-1.2 (1.235 V) or LT1004-2.5 (2.5 V), and LTspice's LT1004-1.2 / LT1004-2.5 models stay in the catalog",
+   "tried": "audit_ics_bench.py reference (shunt at 1 mA); a transistor-level netlist has no single parameter to correct"
+  },
+  {
    "id": "594b1b64f205eef3",
    "mpn": "tl431_sub",
    "why": "tl431_sub (eSim student transistor-level netlist, gh-FOSSEE-eSim) regulates at 1.919 V instead of the TL431's 2.495 V (cathode tied to ref, 1 mA); the catalog keeps correct TL431 models (TI TL431 2.496 V)",
@@ -2308,11 +2314,6 @@
    "id": "069b835d32921691",
    "manufacturer": "Analog Devices",
    "why": "taken from the dropped copies (they agree)"
-  },
-  {
-   "id": "083cfbfe0a519767",
-   "manufacturer": "Texas Instruments",
-   "why": "the part family's maker (no copy names one)"
   },
   {
    "id": "09c2b26428ad924c",
@@ -2423,6 +2424,11 @@
    "id": "fce7a033546a5b2a",
    "manufacturer": "Texas Instruments",
    "why": "`NEC` comes from a community library's header, not from the part's maker; the name family says Texas Instruments"
+  },
+  {
+   "id": "ff3f64bf3d6b27c5",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
   }
  ],
  "checked": [
@@ -2437,8 +2443,14 @@
    "mpn": "AD780",
    "keep": "d0df84793d0fa17c",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/AD780.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)"
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "vref",
+    "expected": 2.5,
+    "measured": 2.5001,
+    "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)"
+   }
   },
   {
    "mpn": "ADR4525",
@@ -2454,10 +2466,16 @@
   },
   {
    "mpn": "LM385",
-   "keep": "083cfbfe0a519767",
+   "keep": "ff3f64bf3d6b27c5",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm385.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)"
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "vref",
+    "expected": 1.24,
+    "measured": 1.2359,
+    "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)"
+   }
   },
   {
    "mpn": "LM4041",
@@ -2475,8 +2493,15 @@
    "mpn": "LT1004",
    "keep": "11cbe2f75df01a34",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1004fb.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)"
+   "result": "retired",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "vref",
+    "expected": 1.235,
+    "measured": 0.7133,
+    "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)",
+    "why": "off by -42.2 %"
+   }
   },
   {
    "mpn": "LT1009",
@@ -2521,52 +2546,52 @@
    "mpn": "REF192",
    "keep": "66e8e2edffd486dd",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/REF19x.pdf",
-   "result": "unverified",
+   "result": "ok",
    "source": "datasheet typical (not re-fetched)",
    "detail": {
     "what": "vref",
     "expected": 2.5,
-    "measured": 0.012,
-    "why": "bench found no reference pin order"
+    "measured": 2.5001,
+    "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)"
    }
   },
   {
    "mpn": "REF195",
    "keep": "1db8d878378efff3",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/REF19x.pdf",
-   "result": "unverified",
+   "result": "ok",
    "source": "datasheet typical (not re-fetched)",
    "detail": {
     "what": "vref",
     "expected": 5.0,
-    "measured": 0.012,
-    "why": "bench found no reference pin order"
+    "measured": 5.0004,
+    "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)"
    }
   },
   {
    "mpn": "REF5025",
    "keep": "ffe8052f86d59b54",
    "datasheet": "https://www.ti.com/lit/ds/symlink/ref5025.pdf",
-   "result": "unverified",
+   "result": "ok",
    "source": "datasheet typical (not re-fetched)",
    "detail": {
     "what": "vref",
     "expected": 2.5,
-    "measured": 0.0821,
-    "why": "bench found no reference pin order"
+    "measured": 2.5012,
+    "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)"
    }
   },
   {
    "mpn": "REF5050",
    "keep": "58a952703166e57e",
    "datasheet": "https://www.ti.com/lit/ds/symlink/ref5050.pdf",
-   "result": "unverified",
+   "result": "ok",
    "source": "datasheet typical (not re-fetched)",
    "detail": {
     "what": "vref",
     "expected": 5.0,
-    "measured": 0.0821,
-    "why": "bench found no reference pin order"
+    "measured": 5.0024,
+    "bench": "audit_ics_bench.py reference (VIN 15 V on pin 2, 10 kOhm on pin 6 / shunt at 1 mA)"
    }
   },
   {
@@ -2613,13 +2638,13 @@
    "mpns": 353
   },
   "after": {
-   "entries": 352,
-   "mpns": 352
+   "entries": 351,
+   "mpns": 351
   },
   "dropped": 227,
   "renamed": 0,
   "fixed": 0,
-  "retired": 1,
+  "retired": 2,
   "rekinded_out": 1,
   "dropped_into_other_kind": 0,
   "rekinded_in": 1,

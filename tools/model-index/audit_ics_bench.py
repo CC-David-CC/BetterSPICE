@@ -183,6 +183,11 @@ def bench_timer(e, prm):
     if not (res or {}).get("x"):  # no operating point: start from zero instead (UIC)
         lines = [ln.replace(".tran 0.2u 3m 0 0.2u", ".tran 0.2u 3m 0 0.2u uic") for ln in lines]
         res, err = run(chr(10).join(lines), f"tmr_{e['id']}_uic")
+    if not (res or {}).get("x"):  # LTspice / Micro-Cap syntax: the converted model
+        cp = converted_path(e)
+        if cp:
+            lines = [ln.replace(path_of(e), cp) for ln in lines]
+            res, err = run(chr(10).join(lines), f"tmr_{e['id']}_conv")
     v = val(res, n["out"])
     t = (res or {}).get("x")
     if v is None or t is None:
@@ -211,13 +216,14 @@ def bench_reference(e, prm):
     else:
         role = {}
         for i, p in enumerate(pins):
-            for r, names in (("a", ("a", "anode")), ("k", ("k", "cathode", "c")), ("r", ("r", "ref", "reference"))):
+            for r, names in (("a", ("a", "anode")), ("k", ("k", "cathode", "c")), ("r", ("r", "ref", "reference", "fb"))):
                 if p in names and r not in role:
                     role[r] = i
-        if len(role) != 3:
+        if not ({"a", "k"} <= set(role)) or len(role) != len(pins):
             return {"result": None, "why": "pin roles unknown"}
-        lines += [f"RA {nodes[role['a']]} 0 1m", f"RK {nodes[role['k']]} {nodes[role['r']]} 1m",
-                  f"VS vs 0 5", f"RS vs {nodes[role['k']]} 2.5k"]
+        lines += [f"RA {nodes[role['a']]} 0 1m", "VS vs 0 5", f"RS vs {nodes[role['k']]} 2.5k"]
+        if "r" in role:  # adjustable shunt: ref / FB tied to the cathode (TL431 2.495 V, LM385 1.24 V)
+            lines.append(f"RK {nodes[role['k']]} {nodes[role['r']]} 1m")
         outn = nodes[role["k"]]
     lines += [f"X1 {' '.join(nodes)} {e['mpn']}", ".op", ".end", ""]
     res, err = run(chr(10).join(lines), f"ref_{e['id']}")

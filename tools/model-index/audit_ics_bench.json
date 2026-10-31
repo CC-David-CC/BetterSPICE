@@ -1339,6 +1339,11 @@
    "result": "v",
    "vref": 4.9847
   },
+  "083cfbfe0a519767": {
+   "mpn": "LM385",
+   "result": "v",
+   "vref": 4.966
+  },
   "099e3640d35d73ad": {
    "mpn": "TLV431",
    "result": null,
@@ -1379,6 +1384,11 @@
    "result": null,
    "why": "ngspice: no output"
   },
+  "11cbe2f75df01a34": {
+   "mpn": "LT1004",
+   "result": "v",
+   "vref": 0.7133
+  },
   "149331f9ce4999b8": {
    "mpn": "REF01E/AD",
    "result": "v",
@@ -1403,6 +1413,11 @@
    "mpn": "AD584",
    "result": "v",
    "vref": 2.7898
+  },
+  "1db8d878378efff3": {
+   "mpn": "REF195",
+   "result": "v",
+   "vref": 5.0004
   },
   "1fb49cd003c41483": {
    "mpn": "REF02D_AD",
@@ -1438,6 +1453,11 @@
    "mpn": "TL431_A",
    "result": null,
    "why": "ngspice: no output"
+  },
+  "35874d0c016e48aa": {
+   "mpn": "LM385",
+   "result": "v",
+   "vref": 4.966
   },
   "35e4349a2a1bd30a": {
    "mpn": "REF05A",
@@ -1599,6 +1619,11 @@
    "result": "v",
    "vref": 9.9488
   },
+  "58a952703166e57e": {
+   "mpn": "REF5050",
+   "result": "v",
+   "vref": 5.0024
+  },
   "594b1b64f205eef3": {
    "mpn": "tl431_sub",
    "result": "v",
@@ -1668,6 +1693,11 @@
    "mpn": "REF10B/AD",
    "result": "v",
    "vref": 9.9488
+  },
+  "66e8e2edffd486dd": {
+   "mpn": "REF192",
+   "result": "v",
+   "vref": 2.5001
   },
   "68c83b88fca22003": {
    "mpn": "TL431-R",
@@ -1879,6 +1909,11 @@
    "result": null,
    "why": "pin roles unknown"
   },
+  "9bdcc610fb29b122": {
+   "mpn": "LT1009",
+   "result": null,
+   "why": "pin roles unknown"
+  },
   "9c4fd7f3a2dde24f": {
    "mpn": "TL431",
    "result": null,
@@ -2078,6 +2113,11 @@
    "mpn": "ATL431LI_TRANS",
    "result": "v",
    "vref": 2.5003
+  },
+  "d0df84793d0fa17c": {
+   "mpn": "AD780",
+   "result": "v",
+   "vref": 2.5001
   },
   "d217c25b5e59a6a4": {
    "mpn": "TL431_A",
@@ -2303,6 +2343,16 @@
    "mpn": "REF02D/AD",
    "result": "v",
    "vref": 4.8989
+  },
+  "ff3f64bf3d6b27c5": {
+   "mpn": "LM385",
+   "result": "v",
+   "vref": 1.2359
+  },
+  "ffe8052f86d59b54": {
+   "mpn": "REF5025",
+   "result": "v",
+   "vref": 2.5012
   }
  },
  "regulator": {
@@ -2425,6 +2475,26 @@
    "vin": -18.0,
    "vout": -15.0,
    "vout_hi_in": -15.0003
+  },
+  "151442add68ad9c1": {
+   "expected": 1.25,
+   "mpn": "LT1086",
+   "note": "pin order found by trying every order",
+   "result": "ok",
+   "rload": 62.5,
+   "roles": {
+    "1": "gnd",
+    "2": "out",
+    "3": "in"
+   },
+   "vin": 5.0,
+   "vout": 1.2414,
+   "vout_hi_in": 1.2416
+  },
+  "155a888ba85bfa33": {
+   "mpn": "LP2950",
+   "result": null,
+   "why": "no voltage in the name"
   },
   "1ea2dee46b52803d": {
    "expected": -5.0,
@@ -2965,6 +3035,20 @@
    "vout": 16.0758,
    "vout_hi_in": 16.1797
   },
+  "a48c0d2aa51fc7e3": {
+   "expected": -1.25,
+   "mpn": "LM337",
+   "result": "ok",
+   "rload": 62.5,
+   "roles": {
+    "ADJ": "gnd",
+    "IN": "in",
+    "OUT": "out"
+   },
+   "vin": -5.0,
+   "vout": -1.2639,
+   "vout_hi_in": -1.265
+  },
   "aa79a4823b124a2c": {
    "expected": 15.0,
    "mpn": "LM7815",
@@ -2993,6 +3077,21 @@
    "vout": -5.2929,
    "vout_hi_in": -5.3078
   },
+  "b92834578be07b0d": {
+   "expected": 1.25,
+   "mpn": "LT1084",
+   "note": "pin order found by trying every order",
+   "result": "ok",
+   "rload": 62.5,
+   "roles": {
+    "1": "gnd",
+    "2": "out",
+    "3": "in"
+   },
+   "vin": 5.0,
+   "vout": 1.2501,
+   "vout_hi_in": 1.2502
+  },
   "ba4485385061a5ac": {
    "expected": -12.0,
    "mpn": "LM7912",
@@ -3006,6 +3105,22 @@
    "vin": -15.0,
    "vout": -5.3436,
    "vout_hi_in": -5.3586
+  },
+  "baf3d1767bced4e5": {
+   "expected": 1.25,
+   "mpn": "LT1085",
+   "note": "pin order found by trying every order",
+   "result": "ok",
+   "rload": 62.5,
+   "roles": {
+    "1": "gnd",
+    "2": "out",
+    "3": "in"
+   },
+   "vin": 5.0,
+   "vout": 1.2501,
+   "vout_hi_in": 1.2501,
+   "why": "ngspice: None"
   },
   "bcebcfa60e9068ad": {
    "expected": -6.0,
@@ -3298,19 +3413,25 @@
    "why": "pin roles unknown"
   },
   "01c8376031b63be9": {
+   "deck": "converted",
    "mpn": "555",
    "result": null,
-   "why": "ngspice: no output"
+   "vmax": 0.0,
+   "why": "the converted deck does not oscillate (its digital primitives run only in the app engine, not in plain ngspice)"
   },
   "01d8306c600ad3b3": {
+   "deck": "converted",
    "mpn": "555",
    "result": null,
-   "why": "ngspice: no output"
+   "vmax": 0.0,
+   "why": "the converted deck does not oscillate (its digital primitives run only in the app engine, not in plain ngspice)"
   },
   "02a3adb096450f07": {
+   "deck": "converted",
+   "f": 6729.1,
+   "f_expected": 6857.1,
    "mpn": "555",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "09e433294d449fcb": {
    "mpn": "n555_timer_TLC555ng",
@@ -3318,21 +3439,26 @@
    "why": "pin roles unknown"
   },
   "0d3eb8878944ab14": {
+   "deck": "converted",
    "mpn": "NE555",
    "result": null,
    "why": "ngspice: no output"
   },
   "0df5e676d105775c": {
+   "deck": "converted",
+   "f": 6569.6,
+   "f_expected": 6857.1,
    "mpn": "NE555N",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "0efac20cef0fb456": {
+   "deck": "converted",
    "mpn": "TLC555",
    "result": null,
    "why": "ngspice: no output"
   },
   "1055d3d738bd78f1": {
+   "deck": "converted",
    "mpn": "7555",
    "result": null,
    "why": "ngspice: no output"
@@ -3370,9 +3496,11 @@
    "why": "pin roles unknown"
   },
   "2a86df40ce17d000": {
+   "deck": "converted",
+   "f": 6793.5,
+   "f_expected": 6857.1,
    "mpn": "5B1Sw556",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "2b6c401b5235e9ae": {
    "mpn": "TS555M_ST",
@@ -3380,19 +3508,25 @@
    "why": "pin roles unknown"
   },
   "301a9e8f0eb5ac1b": {
+   "deck": "converted",
+   "f": 6802.7,
+   "f_expected": 6857.1,
    "mpn": "NE555",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "3396f6549230ef5c": {
+   "deck": "converted",
+   "f": 6342.4,
+   "f_expected": 6857.1,
    "mpn": "ne555_ab",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "36f8525e3eb358db": {
+   "deck": "converted",
+   "f": 8381.8,
+   "f_expected": 6857.1,
    "mpn": "555C",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "377b538a4a9e900e": {
    "f": 6727.6,
@@ -3406,19 +3540,24 @@
    "why": "pin roles unknown"
   },
   "3af920b15197766e": {
+   "deck": "converted",
    "mpn": "5b1sw555",
    "result": null,
    "why": "ngspice: no output"
   },
   "3be777d3bdf01503": {
+   "deck": "converted",
+   "f": 6646.5,
+   "f_expected": 6857.1,
    "mpn": "555d",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "3d24dab4cf93c097": {
+   "deck": "converted",
+   "f": 7540.3,
+   "f_expected": 6857.1,
    "mpn": "NE555S",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "3e08f081673ed091": {
    "mpn": "TS556M_ST",
@@ -3426,9 +3565,11 @@
    "why": "pin roles unknown"
   },
   "49aef0b09a352b88": {
+   "deck": "converted",
+   "f": 6801.8,
+   "f_expected": 6857.1,
    "mpn": "NE555",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "4eabe315dbf7eb7c": {
    "mpn": "TS555L_ST",
@@ -3452,24 +3593,30 @@
    "result": "ok"
   },
   "5f3254d8bfe373f6": {
+   "deck": "converted",
    "mpn": "ne555h3",
    "result": null,
-   "why": "ngspice: no output"
+   "vmax": 4.997,
+   "why": "the converted deck does not oscillate (its digital primitives run only in the app engine, not in plain ngspice)"
   },
   "5f72bb826d1d4967": {
+   "deck": "converted",
    "mpn": "556Bcf",
    "result": null,
    "why": "ngspice: no output"
   },
   "6086c286088d500a": {
+   "deck": "converted",
    "mpn": "TLC555X",
    "result": null,
    "why": "ngspice: no output"
   },
   "688bff68af99fadd": {
+   "deck": "converted",
+   "f": 7334.1,
+   "f_expected": 6857.1,
    "mpn": "LM555",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "6c3c99ed3991f023": {
    "f": 7484.8,
@@ -3478,9 +3625,11 @@
    "result": "ok"
   },
   "6e1e7dbf1e7b0283": {
+   "deck": "converted",
    "mpn": "TLC551X",
    "result": null,
-   "why": "ngspice: no output"
+   "vmax": 4.774,
+   "why": "the converted deck does not oscillate (its digital primitives run only in the app engine, not in plain ngspice)"
   },
   "6e6a6932c5fe1fdb": {
    "mpn": "ICM7555",
@@ -3488,16 +3637,19 @@
    "why": "pin roles unknown"
   },
   "7043fed7ae94b13d": {
+   "deck": "converted",
    "mpn": "5b1sw555",
    "result": null,
    "why": "ngspice: no output"
   },
   "747ed6d2090f5cc7": {
+   "deck": "converted",
    "mpn": "7555",
    "result": null,
    "why": "ngspice: no output"
   },
   "7581d6f4767b6408": {
+   "deck": "converted",
    "mpn": "556Swf",
    "result": null,
    "why": "ngspice: no output"
@@ -3531,9 +3683,11 @@
    "result": "ok"
   },
   "80ea976acf886254": {
+   "deck": "converted",
    "mpn": "TLC551",
    "result": null,
-   "why": "ngspice: no output"
+   "vmax": 4.774,
+   "why": "the converted deck does not oscillate (its digital primitives run only in the app engine, not in plain ngspice)"
   },
   "810683c398271794": {
    "f": 6799.3,
@@ -3565,9 +3719,11 @@
    "result": "ok"
   },
   "a6d4a7c950762d3c": {
+   "deck": "converted",
+   "f": 6772.0,
+   "f_expected": 6857.1,
    "mpn": "555bc",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "b2a7a57645ba38e8": {
    "f": 6781.1,
@@ -3576,16 +3732,21 @@
    "result": "ok"
   },
   "b3f1577585f9d0ae": {
+   "deck": "converted",
+   "f": 6569.6,
+   "f_expected": 6857.1,
    "mpn": "NE555",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "b59006e5255448b6": {
+   "deck": "converted",
+   "f": 6802.7,
+   "f_expected": 6857.1,
    "mpn": "NE556",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "b672e868fddef8e7": {
+   "deck": "converted",
    "mpn": "TLC556",
    "result": null,
    "why": "ngspice: no output"
@@ -3624,6 +3785,7 @@
    "result": "ok"
   },
   "cd7790ec7651033e": {
+   "deck": "converted",
    "mpn": "ICM7555",
    "result": null,
    "why": "ngspice: no output"
@@ -3640,16 +3802,20 @@
    "result": "ok"
   },
   "d07421c847349815": {
+   "deck": "converted",
    "mpn": "TLC555",
    "result": null,
    "why": "ngspice: no output"
   },
   "d111cf4d4f3b567b": {
+   "deck": "converted",
+   "f": 7042.8,
+   "f_expected": 6857.1,
    "mpn": "NE555_R",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "d27b5accd4492d9f": {
+   "deck": "converted",
    "mpn": "555xspice",
    "result": null,
    "why": "ngspice: no output"
@@ -3660,9 +3826,11 @@
    "why": "pin roles unknown"
   },
   "d6fc7b98a4495163": {
+   "deck": "converted",
+   "f": 8535.7,
+   "f_expected": 6857.1,
    "mpn": "TLC555_TI",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "d7891f57f7a9a2e3": {
    "f": 6430.5,
@@ -3676,29 +3844,38 @@
    "why": "pin roles unknown"
   },
   "e03d02491de6d6cc": {
+   "deck": "converted",
    "mpn": "555",
    "result": null,
-   "why": "ngspice: no output"
+   "vmax": 0.0,
+   "why": "the converted deck does not oscillate (its digital primitives run only in the app engine, not in plain ngspice)"
   },
   "e314c530b0a8493b": {
+   "deck": "converted",
    "mpn": "TLC555",
    "result": null,
    "why": "ngspice: no output"
   },
   "e78d7b9f47456249": {
+   "deck": "converted",
+   "f": 8251.0,
+   "f_expected": 6857.1,
    "mpn": "555d",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "eb810d2bcd663b36": {
+   "deck": "converted",
+   "f": 6793.0,
+   "f_expected": 6857.1,
    "mpn": "555bc",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "eb8cad940b955818": {
+   "deck": "converted",
+   "f": 5986.2,
+   "f_expected": 6857.1,
    "mpn": "555b",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "f101f726b1794f8a": {
    "mpn": "LM555",
@@ -3718,19 +3895,23 @@
    "result": "ok"
   },
   "f4ace65b87717faa": {
+   "deck": "converted",
    "mpn": "LMC555",
    "result": null,
    "why": "ngspice: no output"
   },
   "f7f34aa9bb3f0a80": {
+   "deck": "converted",
    "mpn": "TLC556",
    "result": null,
    "why": "ngspice: no output"
   },
   "f83c582d430b1ed6": {
+   "deck": "converted",
+   "f": 6801.8,
+   "f_expected": 6857.1,
    "mpn": "NE555",
-   "result": null,
-   "why": "ngspice: no output"
+   "result": "ok"
   },
   "fbf997dd725c3826": {
    "mpn": "TS556L_ST",

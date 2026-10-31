@@ -1,6 +1,6 @@
 {
  "kind": "regulator",
- "generated": "2026-10-31T04:34:18+00:00",
+ "generated": "2026-10-31T04:37:39+00:00",
  "agent": "D",
  "drop": [
   {
@@ -2008,7 +2008,7 @@
    "id": "0ef911e4991e7257",
    "keep": "a48c0d2aa51fc7e3",
    "mpn": "LM337",
-   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.886,
     "this": 0.514
@@ -2018,7 +2018,7 @@
    "id": "33c7840b3b2d737b",
    "keep": "a48c0d2aa51fc7e3",
    "mpn": "LM337",
-   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.886 vs 0.18)",
+   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.886,
     "this": 0.18
@@ -2028,7 +2028,7 @@
    "id": "6f896b36de201564",
    "keep": "a48c0d2aa51fc7e3",
    "mpn": "LM337",
-   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.886 vs 0.559)",
+   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.886,
     "this": 0.559
@@ -2038,7 +2038,7 @@
    "id": "8bda15eca34fd556",
    "keep": "a48c0d2aa51fc7e3",
    "mpn": "LM337",
-   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.886,
     "this": 0.514
@@ -2048,7 +2048,7 @@
    "id": "ad82539078c2d66e",
    "keep": "a48c0d2aa51fc7e3",
    "mpn": "LM337",
-   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.886 vs 0.609)",
+   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.886,
     "this": 0.609
@@ -2058,7 +2058,7 @@
    "id": "f64ad875e2c13c6a",
    "keep": "a48c0d2aa51fc7e3",
    "mpn": "LM337",
-   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LM337 (raw:ltspice-yahoo-group/lib/LM337TestDC/LM337.txt:10); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.886,
     "this": 0.514
@@ -5085,7 +5085,7 @@
    "id": "56c1812760303b8b",
    "keep": "b92834578be07b0d",
    "mpn": "LT1084",
-   "why": "duplicate of LT1084 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:3147); same correctness and completeness; keeper from a better source",
+   "why": "duplicate of LT1084 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:3147); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.591,
     "this": 0.591
@@ -5095,7 +5095,7 @@
    "id": "78217bfa53324c3f",
    "keep": "b92834578be07b0d",
    "mpn": "LT1084",
-   "why": "duplicate of LT1084 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:3147); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1084 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:3147); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.591,
     "this": 0.466
@@ -5105,7 +5105,7 @@
    "id": "f0188aa050e9af33",
    "keep": "b92834578be07b0d",
    "mpn": "LT1084",
-   "why": "duplicate of LT1084 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:3147); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1084 (kicad:uncategorized/spice_complete/LTC_ampliop.lib:3147); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.591,
     "this": 0.469
@@ -25676,14 +25676,21 @@
    "mpn": "LM337",
    "keep": "a48c0d2aa51fc7e3",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm337-n.pdf",
-   "result": "unverified",
+   "result": "ok",
    "source": "fetched",
    "detail": {
     "what": "vout",
     "expected": -1.25,
     "how": "adjustable negative: -1.25 V reference",
-    "measured": 9.5482,
-    "why": "bench found no regulating pin order"
+    "measured": -1.2639,
+    "line": -1.265,
+    "pins": {
+     "ADJ": "gnd",
+     "IN": "in",
+     "OUT": "out"
+    },
+    "note": "",
+    "bench": "audit_ics_bench.py regulator (VIN -5.0 V and 2 V more, 62.5 ohm)"
    }
   },
   {
@@ -25808,22 +25815,64 @@
    "mpn": "LT1084",
    "keep": "b92834578be07b0d",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1083ffe.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)"
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "vout",
+    "expected": 1.25,
+    "how": "adjustable: 1.25 V reference with ADJ at ground",
+    "measured": 1.2501,
+    "line": 1.2502,
+    "pins": {
+     "1": "gnd",
+     "2": "out",
+     "3": "in"
+    },
+    "note": "pin order found by trying every order",
+    "bench": "audit_ics_bench.py regulator (VIN 5.0 V and 2 V more, 62.5 ohm)"
+   }
   },
   {
    "mpn": "LT1085",
    "keep": "baf3d1767bced4e5",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1083ffe.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)"
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "vout",
+    "expected": 1.25,
+    "how": "adjustable: 1.25 V reference with ADJ at ground",
+    "measured": 1.2501,
+    "line": 1.2501,
+    "pins": {
+     "1": "gnd",
+     "2": "out",
+     "3": "in"
+    },
+    "note": "pin order found by trying every order",
+    "bench": "audit_ics_bench.py regulator (VIN 5.0 V and 2 V more, 62.5 ohm)"
+   }
   },
   {
    "mpn": "LT1086",
    "keep": "151442add68ad9c1",
    "datasheet": "https://www.analog.com/media/en/technical-documentation/data-sheets/1086ffs.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)"
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "vout",
+    "expected": 1.25,
+    "how": "adjustable: 1.25 V reference with ADJ at ground",
+    "measured": 1.2414,
+    "line": 1.2416,
+    "pins": {
+     "1": "gnd",
+     "2": "out",
+     "3": "in"
+    },
+    "note": "pin order found by trying every order",
+    "bench": "audit_ics_bench.py regulator (VIN 5.0 V and 2 V more, 62.5 ohm)"
+   }
   }
  ],
  "flags": [],

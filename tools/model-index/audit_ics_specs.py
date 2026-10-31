@@ -344,7 +344,7 @@ REF_TABLE = {  # normalised MPN prefix -> volts (datasheet nominal)
     "ADR440": 2.048, "ADR441": 2.5, "ADR443": 3.0, "ADR444": 4.096, "ADR445": 5.0, "ADR3412": 1.2, "ADR3420": 2.048,
     "ADR3425": 2.5, "ADR3430": 3.0, "ADR3433": 3.3, "ADR3440": 4.096, "ADR3450": 5.0, "ADR4520": 2.048,
     "ADR4525": 2.5, "ADR4530": 3.0, "ADR4533": 3.3, "ADR4540": 4.096, "ADR4550": 5.0, "AD580": 2.5, "AD581": 10.0,
-    "AD586": 5.0, "AD587": 10.0, "AD589": 1.235, "AD1580": 1.225, "AD1582": 2.5, "AD1583": 3.0, "AD1584": 4.096,
+    "AD586": 5.0, "AD587": 10.0, "AD780": 2.5, "LT1004": 1.235, "LM385": 1.24, "AD589": 1.235, "AD1580": 1.225, "AD1582": 2.5, "AD1583": 3.0, "AD1584": 4.096,
     "AD1585": 5.0, "LT1009": 2.5, "LT1029": 5.0, "LM336": 2.49, "LM136": 2.49, "LM236": 2.49,
 }
 # REF30xx / REF31xx / REF32xx / REF33xx / REF50xx / REF60xx: the last two digits code the voltage
@@ -405,7 +405,8 @@ def expected_vout(mpn):
             return (-volts if m.group(2) == "79" else volts), "78xx / 79xx code"
     if re.match(r"^(LM)?337", n):
         return -1.25, "adjustable negative: -1.25 V reference"
-    if re.match(r"^(LM|LT|LD|NCP|LMS|AZ|SPX|UA|TL)?(317|350|338|783)(?!\d)", n) and not re.search(r"\d[.P]\d", raw):
+    if (re.match(r"^(LM|LT|LD|NCP|LMS|AZ|SPX|UA|TL)?(317|350|338|783)(?!\d)", n) and not re.search(r"\d[.P]\d", raw)) \
+            or re.fullmatch(r"LT108[3-6]", n):
         return 1.25, "adjustable: 1.25 V reference with ADJ at ground"
     m = re.search(r"[-_](\d{1,2})[.P_V](\d{1,2})V?(?!\d)", raw) or re.search(r"(?<!\d)(\d)V(\d{1,2})(?!\d)", raw)
     if m and not re.search(r"(744|78\d\d_7)", raw):
@@ -878,6 +879,8 @@ def apply_manual(out, keepers, byid, feats, status, params, texts, mpn_of, kind_
             if rec["keep"] in fixed:
                 rec["result"] = "fixed"
                 rec["fix"] = fixed[rec["keep"]]
+            elif rec["keep"] in gone:
+                rec["result"] = "retired" if rec["keep"] in {r for r, _, _ in RETIRE} else "dropped"
     return gone
 
 
@@ -935,6 +938,10 @@ EQUIV_DROPS = [
 ]
 
 RETIRE = [
+    ("11cbe2f75df01a34",
+     "LT1004 (gh-FOSSEE-eSim student transistor-level netlist) regulates at 0.713 V at 1 mA; the part is LT1004-1.2 "
+     "(1.235 V) or LT1004-2.5 (2.5 V), and LTspice's LT1004-1.2 / LT1004-2.5 models stay in the catalog",
+     "audit_ics_bench.py reference (shunt at 1 mA); a transistor-level netlist has no single parameter to correct"),
     ("10ec204a284bd1f6",
      "LM7810 (gh-FOSSEE-eSim student transistor-level netlist, LM7810_TEST) gives 0 V in every pin order "
      "(VIN 13 V, 500 ohm load); it is the catalog's only LM7810",
