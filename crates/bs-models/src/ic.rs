@@ -97,6 +97,11 @@ pub fn regulator_role(n: &str) -> Option<&'static str> {
 pub fn nominal_vout(mpn: &str) -> Option<f64> {
     let u = mpn.to_ascii_uppercase();
     let b = u.as_bytes();
+    // LT176120 / LT176130 / LT176150: tenths of a volt after the family number
+    if u.len() == 8 && u.starts_with("LT") && u[2..].bytes().all(|c| c.is_ascii_digit()) && ["1761", "1762", "1763", "1764"].contains(&&u[2..6]) {
+        let x: f64 = u[6..8].parse().ok()?;
+        return Some(x / 10.0);
+    }
     for i in 0..b.len() {
         // "_3P8", "-1.5", "3V3"
         let start_ok = i == 0 || matches!(b[i - 1], b'_' | b'-');
@@ -113,6 +118,19 @@ pub fn nominal_vout(mpn: &str) -> Option<f64> {
                 k += 1;
             }
             let v: f64 = format!("{}.{}", &u[i..j], &u[j + 1..k]).parse().ok()?;
+            if (0.5..=60.0).contains(&v) {
+                return Some(v);
+            }
+        } else if b[i - 1] == b'_' && j - i == 1 && (j == b.len() || !b[j].is_ascii_alphanumeric()) && i >= 5 && u.starts_with("LT") {
+            // LT176x `_2` `_3` `_5`: whole volts
+            let v: f64 = u[i..j].parse().ok()?;
+            if (1.0..=9.0).contains(&v) {
+                return Some(v);
+            }
+        } else if b[i - 1] == b'_' && j - i == 2 && (j == b.len() || !b[j].is_ascii_alphanumeric()) && i >= 5 && u.starts_with("LT") {
+            // LT176x / LT196x `_15` `_18` `_25` `_33` `_50`: tenths of a volt
+            let x: f64 = u[i..j].parse().ok()?;
+            let v = x / 10.0;
             if (0.5..=60.0).contains(&v) {
                 return Some(v);
             }
@@ -2883,6 +2901,17 @@ PINATTR SpiceOrder 2
         assert_eq!(c[0][0], "out");
         assert_eq!(c[0][5], "in");
         assert!(c.iter().take(60).any(|r| r.contains(&"en")), "no order ties a pin to the input");
+    }
+
+    #[test]
+    fn nominal_vout_of_lt_ldo_names_with_underscore() {
+        assert_eq!(nominal_vout("LT1761_33"), Some(3.3));
+        assert_eq!(nominal_vout("LT1763_15"), Some(1.5));
+        assert_eq!(nominal_vout("LT1962_25"), Some(2.5));
+        assert_eq!(nominal_vout("LT1761_5"), Some(5.0));
+        assert_eq!(nominal_vout("LT176150"), Some(5.0));
+        assert_eq!(nominal_vout("LT176120"), Some(2.0));
+        assert_eq!(nominal_vout("LP5907_3P8"), Some(3.8));
     }
 
     #[test]
