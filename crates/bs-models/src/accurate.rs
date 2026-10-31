@@ -174,8 +174,8 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
         let tag = format!("* {} ({}) on ", p.id, p.kind);
         if base.lines().any(|l| l.starts_with(&tag) && l.ends_with("not exported")) {
             diags.push(warn(
-                format!("{} ({}) has no vendor model; it is left out of the accurate (ngspice) run.", p.id, p.kind),
-                "Assign a vendor model to it, or use the live view for this circuit.",
+                format!("{} ({}) has no ngspice equivalent yet; it is left out of the accurate (ngspice) run, so the nets it drives float there.", p.id, p.kind),
+                "Drive those nets with ngspice-ready parts (sources, vendor models), or use the live view for this circuit.",
                 &p.id,
             ));
         }
@@ -240,7 +240,24 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
             errors.push(err(format!("{}: {} uses `{n}` ({}:{l}), defined nowhere in the file or its includes.", p.id, model, lib.display(*f)), "Add the missing library to the model folder.", &p.id));
             continue;
         }
-        let deck = if converted { crate::convert::convert(lib, &deck, lib.files[fid].features.dialect()).deck } else { deck };
+        // a card ngspice is known to fail on as written (crate::convert::NGSPICE_REQUIRED_RULES, AOS VDMOS ksubthres)
+        // runs converted from the start: the first run no longer fails with "timestep too small" before the fallback
+        let deck = if converted {
+            crate::convert::convert(lib, &deck, lib.files[fid].features.dialect()).deck
+        } else {
+            let conv = crate::convert::convert(lib, &deck, lib.files[fid].features.dialect());
+            match conv.required() {
+                Some(rule) if conv.unsupported().is_none() => {
+                    diags.push(Diag::warning(
+                        "W_CONVERT",
+                        format!("{}: {} ran with the BetterSPICE conversion ({rule}); ngspice cannot run the card as written.", p.id, model),
+                        "Nothing to do; docs/MODELS.md (converter rules) lists what is rewritten.",
+                    ).with_parts([p.id.clone()]));
+                    conv.deck
+                }
+                _ => deck,
+            }
+        };
         let key = format!("{}|{}", path.display(), model.to_ascii_lowercase());
         if emitted.insert(key) {
             defs.push_str(&format!("* vendor model {} from {}{}\n", model, path.display(), if converted { " (converted to ngspice syntax)" } else { "" }));
@@ -826,7 +843,10 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                             }
                         }
                     }
-                    let mut out = vec![fail(&e), Diag::error(bs_engine::codes::E_MODEL, format!("The converted model failed too: {}", fail(&e2).message), e2.fix.clone())];
+                    // parts left out of the deck (no ngspice export: a dead-time block, a PWM generator) are the likely
+                    // cause when the nets they drive float ("singular matrix: check node hin"): say so first
+                    let mut out: Vec<Diag> = diags.iter().filter(|d| d.message.contains("it is left out of the accurate (ngspice) run")).cloned().collect();
+                    out.extend([fail(&e), Diag::error(bs_engine::codes::E_MODEL, format!("The converted model failed too: {}", fail(&e2).message), e2.fix.clone())]);
                     out.extend(aid_note);
                     return Err(out);
                 }

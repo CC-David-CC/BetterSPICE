@@ -50,7 +50,17 @@ impl Converted {
     pub fn unsupported(&self) -> Option<&Diag> {
         self.diags.iter().find(|d| d.severity == Severity::Error)
     }
+
+    /// A rule applied that ngspice cannot do without: the text as written is known to fail there (see
+    /// [`NGSPICE_REQUIRED_RULES`]), so the accurate path uses the converted text from the start.
+    pub fn required(&self) -> Option<&'static str> {
+        NGSPICE_REQUIRED_RULES.iter().copied().find(|r| self.rules.contains_key(*r))
+    }
 }
+
+/// Rules without which ngspice fails on the vendor text as written (not just a syntax nicety): ksubthres below
+/// [`VDMOS_KSUBTHRES_MIN`] makes every operating point with the gate driven diverge ("timestep too small").
+pub const NGSPICE_REQUIRED_RULES: &[&str] = &["VDMOS ksubthres raised (ngspice exp() overflow)"];
 
 /// ngspice parameter names per model type (ngspice-47 `*.c` IFparm tables), used to drop vendor
 /// parameters ngspice would reject in native mode.
@@ -3964,6 +3974,8 @@ mod tests {
         assert!(!t.contains("ksubthres=0.0001") && !t.contains("ksubthres=.0001"), "{t}");
         assert!(t.contains("vto=2.68") && t.contains("kp=19.4363"), "{t}");
         assert!(c.rules.contains_key("VDMOS ksubthres raised (ngspice exp() overflow)"));
+        // ngspice cannot run the card as written: the accurate path takes the converted text from the start
+        assert_eq!(c.required(), Some("VDMOS ksubthres raised (ngspice exp() overflow)"));
         // zero (AOS AON6407-style) is raised too; a usable value is left alone
         let t = conv(".model Z VDMOS(Vto=2 Kp=10 Ksubthres=0)
 ", "Z").deck.text().to_ascii_lowercase();
@@ -3972,6 +3984,7 @@ mod tests {
 ", "K");
         assert!(c.deck.text().to_ascii_lowercase().contains("ksubthres=0.1"), "{}", c.deck.text());
         assert!(!c.rules.contains_key("VDMOS ksubthres raised (ngspice exp() overflow)"));
+        assert_eq!(c.required(), None);
         assert_eq!(vdmos_ksubthres(0.0001), VDMOS_KSUBTHRES_MIN);
         assert_eq!(vdmos_ksubthres(0.2), 0.2);
     }
