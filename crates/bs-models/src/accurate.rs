@@ -361,6 +361,142 @@ fn option_word(w: &str) -> bool {
         && v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'))
 }
 
+/// Code of the warning that a run needed [`aided_card`]'s convergence aids (and of the note that they did not help).
+pub const W_CONVERGENCE_AIDS: &str = "W_CONVERGENCE_AIDS";
+
+/// The kind of convergence failure an ngspice run ended with; None for anything else (a syntax error, a missing
+/// model, a cancel), which convergence aids cannot fix.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConvFail {
+    /// "Timestep too small" in a transient.
+    Timestep,
+    /// No DC operating point: no convergence, iteration limit, singular matrix, gmin and source stepping failed.
+    OpPoint,
+}
+
+/// Classify a failed ngspice run (only failed runs: a run that finishes logs "gmin stepping failed" too).
+pub fn convergence_failure(e: &bs_ngspice::NgError) -> Option<ConvFail> {
+    if e.code == "NG_CANCELLED" {
+        return None;
+    }
+    let t = format!("{} {}", e.message, e.log.join(" ")).to_ascii_lowercase();
+    if t.contains("timestep too small") {
+        Some(ConvFail::Timestep)
+    } else if t.contains("singular matrix")
+        || t.contains("no convergence")
+        || t.contains("iteration limit")
+        || t.contains("operating point")
+        || t.contains("op failed")
+        || (t.contains("gmin stepping failed") && t.contains("source stepping failed"))
+    {
+        Some(ConvFail::OpPoint)
+    } else {
+        None
+    }
+}
+
+/// The analysis card with ngspice's standard convergence aids for `fails`, and the aids in words. Timestep: Gear
+/// integration, 100 Newton iterations per time point (itl4, default 10) and a maximum step a tenth of the setup's.
+/// Operating point: 1 TΩ from every node to ground (rshunt: a pA per volt, it ends floating-node singular matrices)
+/// and 500 DC iterations (itl1, default 100). Not gminsteps / srcsteps: ngspice 47 switches from dynamic to the older
+/// spice3 gmin stepping when gminsteps is set, and 100 source steps lost operating points the defaults found (TLV9001
+/// LDO, 2026-10-31). None when no aid applies to this card.
+pub fn aided_card(card: &str, fails: &[ConvFail]) -> Option<(String, Vec<String>)> {
+    let mut lines: Vec<String> = card.lines().map(|l| l.to_string()).collect();
+    let last = lines.pop()?;
+    let mut opts: Vec<&str> = vec![];
+    let mut words: Vec<String> = vec![];
+    let mut last_new = last.clone();
+    let tran = last.starts_with(".tran");
+    if fails.contains(&ConvFail::OpPoint) || (!tran && !fails.is_empty()) {
+        opts.extend(["rshunt=1e12", "itl1=500"]);
+        words.push("1 TΩ from every node to ground (rshunt=1e12)".into());
+        words.push("500 DC iterations (itl1=500)".into());
+    }
+    if tran && fails.contains(&ConvFail::Timestep) {
+        let mut t: Vec<String> = last.split_whitespace().map(|s| s.to_string()).collect();
+        // `.tran step stop 0 tmax [uic]` as simulate_accurate writes it
+        let tmax = t.get(4).and_then(|s| crate::text::spice_num(s)).filter(|v| *v > 0.0)?;
+        t[4] = crate::text::fmt_num(tmax / 10.0);
+        last_new = t.join(" ");
+        if !card.contains("method=gear") {
+            opts.push("method=gear");
+            words.push("Gear integration (method=gear)".into());
+        }
+        opts.push("itl4=100");
+        words.push("100 iterations per time point (itl4=100)".into());
+        words.push(format!("maximum step {} instead of {}", eng(tmax / 10.0, "s"), eng(tmax, "s")));
+    }
+    if opts.is_empty() {
+        return None;
+    }
+    lines.push(format!(".options {}", opts.join(" ")));
+    lines.push(last_new);
+    Some((lines.join("\n"), words))
+}
+
+/// `x` with an SI prefix and `unit` (2.158 ms, 20 µs).
+fn eng(x: f64, unit: &str) -> String {
+    if x == 0.0 || !x.is_finite() {
+        return format!("{x} {unit}");
+    }
+    let pre = [(1e-15, "f"), (1e-12, "p"), (1e-9, "n"), (1e-6, "µ"), (1e-3, "m"), (1.0, ""), (1e3, "k"), (1e6, "M"), (1e9, "G")];
+    let (s, p) = pre.iter().rev().find(|(s, _)| x.abs() >= *s * 0.999_999).copied().unwrap_or((1e-15, "f"));
+    let v = x / s;
+    // four significant digits (2.158 ms, 20 µs)
+    let digits = (v.abs().log10().floor() as i32 + 1).clamp(1, 4);
+    let txt = format!("{:.*}", (4 - digits) as usize, v);
+    let txt = txt.trim_end_matches('0').trim_end_matches('.');
+    format!("{txt} {p}{unit}")
+}
+
+/// The part an ngspice name points at: an instance (`q1`, `qm_q1-instance q1`), a node or element inside a vendor
+/// subcircuit instance (`xu1.57`, `q.xu1.q3`). Matches the exporter's element names (the id, or a letter + the id).
+pub fn part_of_ngspice_name(c: &Circuit, name: &str) -> Option<String> {
+    let n = name.replace(['"', '\\'], "").trim().to_ascii_uppercase();
+    let n = n.strip_prefix("NODE ").unwrap_or(&n).to_string();
+    let n = n.rsplit("-INSTANCE ").next().unwrap_or(&n).trim().to_string();
+    let clean = |id: &str| -> String { id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect() };
+    let ids: Vec<(String, String)> = c.parts.iter().map(|p| (p.id.clone(), clean(&p.id))).collect();
+    for seg in n.split('.').filter(|s| s.len() > 1) {
+        if let Some((id, _)) = ids.iter().find(|(_, k)| k == seg) {
+            return Some(id.clone());
+        }
+        if let Some((id, _)) = ids.iter().find(|(_, k)| seg.len() == k.len() + 1 && seg.starts_with(|ch: char| ch.is_ascii_alphabetic()) && &seg[1..] == k) {
+            return Some(id.clone());
+        }
+    }
+    None
+}
+
+/// Short words for an ngspice failure ("timestep too small at 2.158 ms near Q1"), the parts it names and the time.
+pub fn failure_summary(c: &Circuit, e: &bs_ngspice::NgError) -> (String, Vec<String>, Option<f64>) {
+    let all: Vec<String> = std::iter::once(e.message.clone()).chain(e.log.iter().cloned()).flat_map(|l| l.split(" | ").map(|s| s.to_string()).collect::<Vec<_>>()).collect();
+    let low = |s: &str| s.to_ascii_lowercase();
+    if let Some(l) = all.iter().find(|l| low(l).contains("timestep too small")) {
+        let time = l.split("time = ").nth(1).and_then(|s| s.split(',').next()).and_then(|s| s.trim().parse::<f64>().ok());
+        let who = l.split("trouble with ").nth(1).map(|s| s.trim().to_string());
+        let part = who.as_deref().and_then(|w| part_of_ngspice_name(c, w));
+        let near = match (&part, &who) {
+            (Some(p), _) => format!(" near {p}"),
+            (None, Some(w)) => format!(" near {}", w.replace(['"', '\\'], "")),
+            _ => String::new(),
+        };
+        let at = time.map(|t| format!(" at {}", eng(t, "s"))).unwrap_or_default();
+        return (format!("timestep too small{at}{near}"), part.into_iter().collect(), time);
+    }
+    if let Some(l) = all.iter().find(|l| low(l).contains("singular matrix")) {
+        let node = l.split("check node ").nth(1).map(|s| s.split_whitespace().next().unwrap_or("").to_string()).filter(|s| !s.is_empty());
+        let part = node.as_deref().and_then(|w| part_of_ngspice_name(c, w));
+        return (format!("singular matrix{}", node.map(|n| format!(" at node {n}")).unwrap_or_default()), part.into_iter().collect(), None);
+    }
+    let t = low(&all.join(" "));
+    if t.contains("no convergence") || t.contains("iteration limit") || t.contains("operating point") || (t.contains("gmin stepping failed") && t.contains("source stepping failed")) {
+        return ("no DC operating point (gmin and source stepping failed)".into(), vec![], None);
+    }
+    (crate::parse::shorten(&e.message, 160), vec![], None)
+}
+
 fn spice_src(id: &str) -> String {
     let up: String = id.to_ascii_uppercase().chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
     if up.starts_with('V') || up.starts_with('I') {
@@ -568,7 +704,13 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
     deck.push_str("
 .end
 ");
-    let fail = |e: &bs_ngspice::NgError| Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone());
+    // the part ngspice names and the time it stopped go with the error (Diagnostics highlights the part)
+    let fail = |e: &bs_ngspice::NgError| {
+        let (_, parts, time) = failure_summary(&c, e);
+        let mut d = Diag::error(bs_engine::codes::E_MODEL, format!("ngspice (accurate mode) failed: {}", if e.log.is_empty() { e.message.clone() } else { e.log.join(" | ") }), e.fix.clone()).with_parts(parts);
+        d.time = time;
+        d
+    };
     // PSpice digital U-devices: ngspice's own ps-mode translation ignores the IO models and the digital
     // supply (0-3.3 V outputs); the conversion (crate::digital) honours them, so it runs first
     if deck.lines().any(crate::digital::is_udevice) {
@@ -641,7 +783,54 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                             }
                         }
                     }
-                    return Err(vec![fail(&e), Diag::error(bs_engine::codes::E_MODEL, format!("The converted model failed too: {}", fail(&e2).message), e2.fix.clone())]);
+                    // a convergence failure (timestep too small, no operating point): one more run with ngspice's
+                    // standard convergence aids (aided_card), on the deck that failed that way. Only runs that failed
+                    // every way above get here, so a circuit that already ran never changes
+                    let fails: Vec<ConvFail> = [&e, &e2].iter().filter_map(|x| convergence_failure(x)).collect();
+                    let mut aid_note: Option<Diag> = None;
+                    let (text, converted) = if convergence_failure(&e).is_some() { (&deck, false) } else { (&conv, true) };
+                    if let (Some(head), Some((aided, words))) = (text.strip_suffix(&tail), aided_card(&card, &fails)) {
+                        let retry = format!("{head}{aided}\n.end\n");
+                        let first = if converted { &e2 } else { &e };
+                        let (why, parts, time) = failure_summary(&c, first);
+                        match bs_ngspice::run_ngspice(&retry, None) {
+                            Ok(w) => {
+                                if converted {
+                                    let kept: Vec<Diag> = diags.iter().filter(|d| d.code == "W_SAVE_PROBES").cloned().collect();
+                                    diags = d2.clone();
+                                    diags.extend(kept);
+                                }
+                                let tran = card.lines().last().is_some_and(|l| l.starts_with(".tran"));
+                                let setup = if tran && fails.contains(&ConvFail::Timestep) {
+                                    let step = card.lines().last().and_then(|l| l.split_whitespace().nth(4)).and_then(crate::text::spice_num).unwrap_or(0.0);
+                                    let gear = if card.contains("method=gear") { "" } else { "Integration method to Gear and " };
+                                    format!("To run this way from the start, set {gear}Maximum step to {} in Setup (F6).", eng(step / 10.0, "s"))
+                                } else {
+                                    "Check for nodes without a DC path to ground and for supplies outside the parts' ranges; the 1 TΩ shunts hide floating nodes.".to_string()
+                                };
+                                let mut d = Diag::warning(
+                                    W_CONVERGENCE_AIDS,
+                                    format!("ngspice stopped on the first run ({why}), so Simulate ran it again with convergence aids: {}. The result shown is from that second run.", words.join(", ")),
+                                    format!("Nothing to do if the result looks right. {setup}"),
+                                )
+                                .with_parts(parts);
+                                d.time = time;
+                                diags.push(d);
+                                return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w, "diags": diags }));
+                            }
+                            Err(e3) if e3.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
+                            Err(e3) => {
+                                aid_note = Some(Diag::error(
+                                    W_CONVERGENCE_AIDS,
+                                    format!("Simulate also ran it again with convergence aids ({}); ngspice stopped again: {}.", words.join(", "), failure_summary(&c, &e3).0),
+                                    "See the likely cause in the Analysis view; the full ngspice log is in the first error.",
+                                ));
+                            }
+                        }
+                    }
+                    let mut out = vec![fail(&e), Diag::error(bs_engine::codes::E_MODEL, format!("The converted model failed too: {}", fail(&e2).message), e2.fix.clone())];
+                    out.extend(aid_note);
+                    return Err(out);
                 }
             }
         }
@@ -659,6 +848,39 @@ mod tests {
         for w in ["rshunt", "=1", "a=", "a=1;shell", "a=$x", ".control=1", "a=1\n.control"] {
             assert!(!option_word(w), "{w}");
         }
+    }
+
+    #[test]
+    fn convergence_aids_and_failure_words() {
+        let ng = |log: &[&str]| bs_ngspice::NgError { code: "NG_RUN", message: "ngspice simulation failed".into(), fix: String::new(), log: log.iter().map(|s| s.to_string()).collect() };
+        let ts = ng(&["Warning: Dynamic gmin stepping failed", "doAnalyses: TRAN:  Timestep too small; time = 0.00215845, timestep = 2.5e-16: trouble with qm_q1-instance q1", "run simulation(s) aborted"]);
+        assert_eq!(convergence_failure(&ts), Some(ConvFail::Timestep));
+        assert_eq!(convergence_failure(&ng(&["Warning: singular matrix:  check node mid"])), Some(ConvFail::OpPoint));
+        assert_eq!(convergence_failure(&ng(&["Error on line 3 :", "unknown subckt: x1 a b nosuch"])), None);
+        assert_eq!(convergence_failure(&bs_ngspice::NgError { code: "NG_CANCELLED", ..ts.clone() }), None);
+        // timestep: Gear, itl4 and a tenth of the maximum step; the setup's own options and uic stay
+        let (card, words) = aided_card(".options reltol=1e-4\n.tran 2e-4 4e-1 0 2e-4 uic", &[ConvFail::Timestep]).unwrap();
+        assert_eq!(card, ".options reltol=1e-4\n.options method=gear itl4=100\n.tran 2e-4 4e-1 0 2e-5 uic");
+        assert!(words.iter().any(|w| w.contains("20 µs instead of 200 µs")), "{words:?}");
+        // a setup that already asks for Gear is not told twice
+        let (card, _) = aided_card(".options method=gear\n.tran 1e-6 1e-3 0 1e-6", &[ConvFail::Timestep]).unwrap();
+        assert!(card.ends_with(".options itl4=100\n.tran 1e-6 1e-3 0 1e-7"), "{card}");
+        // operating point: shunts and iterations; the setup's own options stay
+        let (card, _) = aided_card(".options gminsteps=0\n.op", &[ConvFail::OpPoint]).unwrap();
+        assert_eq!(card, ".options gminsteps=0\n.options rshunt=1e12 itl1=500\n.op");
+        assert!(aided_card(".tran 1e-6 1e-3 0 1e-6", &[]).is_none());
+        assert_eq!(eng(0.00215845, "s"), "2.158 ms");
+        // names in ngspice's words map back to the part
+        let c = bs_engine::parse(r#"{"bsc":1,"name":"x","parts":[
+          {"id":"Q1","type":"pnp","pins":[[0,0],[2,0],[4,0]]},{"id":"U1","type":"subckt","pins":[[0,0]]},{"id":"RD","type":"res","pins":[[0,0],[4,0]],"p":{"r":1}}],"wires":[],"labels":[]}"#).unwrap();
+        assert_eq!(part_of_ngspice_name(&c, "qm_q1-instance q1").as_deref(), Some("Q1"));
+        assert_eq!(part_of_ngspice_name(&c, "node \\\"xu1.57\\\"").as_deref(), Some("U1"));
+        assert_eq!(part_of_ngspice_name(&c, "rrd").as_deref(), Some("RD"));
+        assert_eq!(part_of_ngspice_name(&c, "node \"drive\""), None);
+        let (s, parts, t) = failure_summary(&c, &ts);
+        assert_eq!((s.as_str(), parts, t), ("timestep too small at 2.158 ms near Q1", vec!["Q1".to_string()], Some(0.00215845)));
+        let (s, _, _) = failure_summary(&c, &ng(&["Timestep too small; time = 1e-3, timestep = 1e-16: trouble with node \"drive\""]));
+        assert_eq!(s, "timestep too small at 1 ms near node drive");
     }
 
     #[test]
