@@ -63792,6 +63792,54 @@
    "mpn": "SMF58CA",
    "datasheet": "https://www.digikey.it/en/products/detail/diotec-semiconductor/P4SMAJ10CA/22600010",
    "changed": "Roff=1e12 added to 1 ideal-diode card(s) that set only Ron (ngspice took the off state as Ron, so the junction conducted both ways) (checked: V(IT) at 1 mA = 64.9 V (target 67.9 V, 58-84.6); V(10 mA) other direction = 65.2 V (bidirectional))"
+  },
+  {
+   "id": "4069f7a05dd26f51",
+   "file": "library/raw-fix/audit/zener/D1N750A.lib",
+   "mpn": "D1N750A",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 4.7 V +-5% @20 mA",
+   "changed": "BV 4.7 -> 4.32 so that V(0.02 A) = 4.7 V",
+   "followup": true
+  },
+  {
+   "id": "c0837ce45689486d",
+   "file": "library/raw-fix/audit/zener/D1N752A.lib",
+   "mpn": "D1N752A",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 5.6 V +-5% @20 mA",
+   "changed": "typo in the vendor card: IS=1.25E=11 -> IS=1.25E-11 (the card did not conduct reverse at all: V(20 mA) = 0.22 V); BV 5.6 -> 5.384 so that V(20 mA) = 5.6 V",
+   "followup": true
+  },
+  {
+   "id": "8b4bec4251684fd5",
+   "file": "library/raw-fix/audit/zener/D1N757A.lib",
+   "mpn": "D1N757A",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 9.1 V +-5% @20 mA",
+   "changed": "typo in the vendor card: CJO=2.53-10 -> CJO=2.53E-10",
+   "followup": true
+  },
+  {
+   "id": "f2525f2a3912be6a",
+   "file": "library/raw-fix/audit/zener/D1N759A.lib",
+   "mpn": "D1N759A",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 12 V +-5% @20 mA",
+   "changed": "BV 12 -> 11.4 so that V(0.02 A) = 12 V",
+   "followup": true
+  },
+  {
+   "id": "a963299767a71dae",
+   "file": "library/raw-fix/audit/zener/D1N821.lib",
+   "mpn": "D1N821",
+   "datasheet": "https://static.chipdip.ru/lib/778/DOC031778916.pdf (Microsemi 1N821-1 thru 1N829A-1): Vz 5.89-6.51 V @7.5 mA, ZZT 15 ohm",
+   "changed": "forward junction DFOR: N 500 -> 1, RS 100 -> 0.5 (the card read Vf = 327 V at 1 mA; datasheet gives no VF, silicon junction assumed); reverse reference (Vz 6.48 V @7.5 mA, window 5.89-6.51 V) untouched",
+   "followup": true
+  },
+  {
+   "id": "1c2766166284d9ae",
+   "file": "library/raw-fix/audit/zener/BZV55-C5V1.lib",
+   "mpn": "BZV55-C5V1",
+   "datasheet": "https://static.chipdip.ru/lib/906/DOC027906447.pdf (Nexperia BZT52H series, same C band) and https://diotec.com/request/datasheet/zmm1.pdf (ZMM5.1 4.8-5.4 V); the Vishay BZV55 sheet was not reachable",
+   "changed": "BV 4.884 -> 5.272 so that V(0.005 A) = 5.1 V",
+   "followup": true
   }
  ],
  "retire": [
@@ -69094,6 +69142,41 @@
    "mpn": "ZLLS500",
    "to": "schottky",
    "why": "the part number is a schottky (copies under diode, zener); filed under zener"
+  },
+  {
+   "id": "baa93993e1902366",
+   "mpn": "MOC3063",
+   "to": "other",
+   "why": "optocoupler triac driver / triac (pins MT1 MT2) filed as a zener",
+   "followup": true
+  },
+  {
+   "id": "3c0410e19d84ca47",
+   "mpn": "TO132-40-12",
+   "to": "other",
+   "why": "optocoupler triac driver / triac (pins MT1 MT2) filed as a zener",
+   "followup": true
+  },
+  {
+   "id": "97c773e6bed85045",
+   "mpn": "VOT8024",
+   "to": "other",
+   "why": "optocoupler triac driver / triac (pins MT1 MT2) filed as a zener",
+   "followup": true
+  },
+  {
+   "id": "567dee2d2333b7f5",
+   "mpn": "VOT8025",
+   "to": "other",
+   "why": "optocoupler triac driver / triac (pins MT1 MT2) filed as a zener",
+   "followup": true
+  },
+  {
+   "id": "89931c563f73b045",
+   "mpn": "VOT8026",
+   "to": "other",
+   "why": "optocoupler triac driver / triac (pins MT1 MT2) filed as a zener",
+   "followup": true
   }
  ],
  "maker": [
@@ -71813,6 +71896,186 @@
    "read": "remembered",
    "bench": "V(IZT 5 mA) 12.06 V fits Vz 12 V",
    "result": "ok"
+  },
+  {
+   "mpn": "1N4099",
+   "part": "1N4099",
+   "keep": "df197e08d4f42f39",
+   "datasheet": "https://my.centralsemi.com/datasheets/1n4099-4135.PDF (Central 1N4099-1N4135): Vz 6.8 V (6.46-7.14) @250 uA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.00025 A)=6.800 V [6.46..7.14] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "1N4104",
+   "part": "1N4104",
+   "keep": "3bc549bcff8a03e5",
+   "datasheet": "https://my.centralsemi.com/datasheets/1n4099-4135.PDF (Central 1N4099-1N4135): Vz 10 V (9.5-10.5) @250 uA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.00025 A)=10.005 V [9.5..10.5] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "1N4110",
+   "part": "1N4110",
+   "keep": "f169e8d605442419",
+   "datasheet": "https://my.centralsemi.com/datasheets/1n4099-4135.PDF (Central 1N4099-1N4135): Vz 16 V (15.2-16.8) @250 uA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.00025 A)=16.005 V [15.2..16.8] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "D1N750A",
+   "part": "1N750A",
+   "keep": "4069f7a05dd26f51",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 4.7 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=4.700 V [4.465..4.935] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "1N751A",
+   "part": "1N751A",
+   "keep": "1f106410445bedba",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 5.1 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=5.187 V [4.845..5.355] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "D1N752A",
+   "part": "1N752A",
+   "keep": "c0837ce45689486d",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 5.6 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=5.600 V [5.32..5.88] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "D1N753A",
+   "part": "1N753A",
+   "keep": "ae2924c8cb99b57a",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 6.2 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=6.340 V [5.89..6.51] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "D1N754A",
+   "part": "1N754A",
+   "keep": "f92d879ce6814f0b",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 6.8 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=6.900 V [6.46..7.14] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "D1N755A",
+   "part": "1N755A",
+   "keep": "ac7451809f62c2bc",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 7.5 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=7.620 V [7.125..7.875] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "D1N756A",
+   "part": "1N756A",
+   "keep": "76348844aadb49d9",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 8.2 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=8.360 V [7.79..8.61] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "D1N757A",
+   "part": "1N757A",
+   "keep": "8b4bec4251684fd5",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 9.1 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=9.300 V [8.645..9.555] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "D1N758A",
+   "part": "1N758A",
+   "keep": "de66fd825da6505b",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 10 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=10.340 V [9.5..10.5] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "D1N759A",
+   "part": "1N759A",
+   "keep": "f2525f2a3912be6a",
+   "datasheet": "https://ee6131b.mit.edu/document/1n746a.pdf (Fairchild 1N746A-1N759A, 2001): Vz 12 V +-5% @20 mA",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.02 A)=12.000 V [11.4..12.6] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "D1N821",
+   "part": "1N821",
+   "keep": "a963299767a71dae",
+   "datasheet": "https://static.chipdip.ru/lib/778/DOC031778916.pdf (Microsemi 1N821-1 thru 1N829A-1): Vz 5.89-6.51 V @7.5 mA, ZZT 15 ohm",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.0075 A)=6.478 V [5.89..6.51] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "BZT52-C5V1",
+   "part": "BZT52C5V1",
+   "keep": "711e3bfc5a6e7ad3",
+   "datasheet": "https://static.chipdip.ru/lib/906/DOC027906447.pdf (Nexperia BZT52H series Rev 7, 1 Jan 2023; C band 4.8-5.4 V @5 mA)",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.005 A)=5.105 V [4.8..5.4] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "BZV55-C5V1",
+   "part": "BZV55C5V1",
+   "keep": "1c2766166284d9ae",
+   "datasheet": "https://static.chipdip.ru/lib/906/DOC027906447.pdf (Nexperia BZT52H series, same C band) and https://diotec.com/request/datasheet/zmm1.pdf (ZMM5.1 4.8-5.4 V); the Vishay BZV55 sheet was not reachable",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.005 A)=5.100 V [4.8..5.4] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "zmm5v1",
+   "part": "ZMM5V1",
+   "keep": "2f32a9794d6d46f4",
+   "datasheet": "https://diotec.com/request/datasheet/zmm1.pdf (Diotec ZMM1...ZMM75, 2026-04-07): ZMM5.1 Vz 4.8-5.4 V @5 mA, rzj <35 ohm",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.005 A)=5.101 V [4.8..5.4] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "ZPD12",
+   "part": "ZPD12",
+   "keep": "9066f4d49760a8d5",
+   "datasheet": "https://diotec.com/request/datasheet/zpd1.pdf (Diotec ZPD2.7...ZPD75, 2025-02-10): ZPD12 Vz 11.4-12.7 V @5 mA, rzj 7 (<20) ohm",
+   "read": "datasheet",
+   "spec": "OK | Vz(0.005 A)=12.059 V [11.4..12.7] ok",
+   "result": "ok",
+   "followup": true
   }
  ],
  "flagged": [],
@@ -71830,5 +72093,7 @@
   "entries": 13852,
   "mpns": 8830,
   "after": 9149
- }
+ },
+ "followup_generated": "2026-10-31T13:19:40Z",
+ "followup_agent": "G"
 }

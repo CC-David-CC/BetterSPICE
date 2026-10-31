@@ -30667,6 +30667,62 @@
    "mpn": "v40pw10c",
    "datasheet": "https://www.vishay.com/en/product/98426/",
    "changed": "2 wrapped .model line(s) joined (the vendor file breaks the card without '+') (checked: Vf(10 mA) = 0.235 V; Vf(1 mA) = 0.163 V)"
+  },
+  {
+   "id": "d6d80dbf53f7b0d3",
+   "file": "library/raw-fix/audit/schottky/D1N5711_125C.lib",
+   "mpn": "D1N5711/125C",
+   "datasheet": "https://static.chipdip.ru/lib/659/DOC011659243.pdf (ST 1N5711, Oct 2001 Ed 1B): VBR 70 V @10 uA, VF 0.41 V max @1 mA, 1 V @15 mA, IR 0.2 uA @50 V, C 2 pF @0 V",
+   "changed": "card replaced: the vendor card (IS 10.2u, N 4.0, BV 1e5, IBV 100p) read Vf(1 mA) 0.477 V (max 0.41 V), IR(50 V) 10 uA (max 0.2 uA) and never broke down. New: IS 4.029e-09 N 1.08 RS 13 BV 70 IBV 10u CJO 1.6p VJ 0.65 M 0.5 EG 0.69 XTI 2 TT 0.1n (Schottky; typical placed inside the ST limits: Vf 0.36 V @1 mA, 0.62 V @15 mA, C 1.6 pF, VBR 70 V @10 uA, lifetime 100 ps)",
+   "followup": true
+  },
+  {
+   "id": "07aa0855e6098faa",
+   "file": "library/raw-fix/audit/schottky/DFLS160.lib",
+   "mpn": "DFLS160",
+   "datasheet": "https://www.diodes.com/assets/Datasheets/DFLS160.pdf (Diodes DS30548)",
+   "changed": "IS 1.57e-05 -> 5.925e-05 so that Vf(1 A) = 0.47 V (datasheet VF 0.50 V max @1 A)",
+   "followup": true
+  },
+  {
+   "id": "284f77fd186f51e0",
+   "file": "library/raw-fix/audit/schottky/Dmbr1060.lib",
+   "mpn": "Dmbr1060",
+   "datasheet": "https://www.onsemi.com/pub/Collateral/MBR1060-D.PDF (onsemi MBR1060/D): VF 0.8 V @10 A, 0.95 V @20 A (25C), IR 0.10 mA @25C",
+   "changed": "IS 0.0001324 -> 8e-05 so that the reverse leakage is inside the datasheet limit (datasheet IR 0.10 mA max @25 C, VR 60 V)",
+   "followup": true
+  },
+  {
+   "id": "2007a0ace659675c",
+   "file": "library/raw-fix/audit/schottky/MBRS140.lib",
+   "mpn": "MBRS140",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/MBRS140-889579.pdf (Fairchild MBRS140 Rev 1.6): VF 0.6 V max @1 A",
+   "changed": "no reverse breakdown in the card (V(1 mA) > 1e8 V): added BV 43.74 IBV 1m so that V(1 mA) = 44 V (1.1 x VRRM 40 V; the datasheet gives no V(BR))",
+   "followup": true
+  },
+  {
+   "id": "768d9615d14ab667",
+   "file": "library/raw-fix/audit/schottky/SB140.lib",
+   "mpn": "SB140",
+   "datasheet": "https://www.diodes.com/datasheet/download/SB140.pdf (Diodes DS23022 Rev 6): VFM 0.50 V @1 A (SB120-SB140), IR 0.5 mA",
+   "changed": "IS 4.8e-09 -> 1.698e-07 so that Vf(1 A) = 0.45 V (datasheet VFM 0.50 V max @1 A)",
+   "followup": true
+  },
+  {
+   "id": "aa736bb6fd04cd39",
+   "file": "library/raw-fix/audit/schottky/SB560.lib",
+   "mpn": "SB560",
+   "datasheet": "https://storage.sea.com.ua/tech_info/diotec/sb520.pdf (Diotec SB520...SB5100, 2004-10): VF <0.67 V @5 A (SB550/560), IR <0.5 mA",
+   "changed": "IS 6.692e-10 -> 4.817e-08 so that Vf(5 A) = 0.6 V (datasheet VF < 0.67 V @5 A)",
+   "followup": true
+  },
+  {
+   "id": "87e6764d77bd1887",
+   "file": "library/raw-fix/audit/schottky/STPS3L60.lib",
+   "mpn": "STPS3L60",
+   "datasheet": "https://static.chipdip.ru/lib/864/DOC034864371.pdf (ST STPS3L60S DS1596 Rev 3): VF 0.7 V @3 A, 0.94 V @6 A (25C), IR 55 uA @VRRM",
+   "changed": "no reverse breakdown in the card (V(1 mA) > 1e8 V): added BV 65.54 IBV 1m so that V(1 mA) = 66 V (1.1 x VRRM 60 V; the datasheet gives no V(BR))",
+   "followup": true
   }
  ],
  "retire": [
@@ -31804,6 +31860,196 @@
    "read": "remembered",
    "bench": "no breakdown modelled (VRRM 60 V); Vf(1mA) 0.16 V",
    "result": "ok (unverified by bench)"
+  },
+  {
+   "mpn": "D1N5711/125C",
+   "part": "1N5711",
+   "keep": "d6d80dbf53f7b0d3",
+   "datasheet": "https://static.chipdip.ru/lib/659/DOC011659243.pdf (ST 1N5711, Oct 2001 Ed 1B): VBR 70 V @10 uA, VF 0.41 V max @1 mA, 1 V @15 mA, IR 0.2 uA @50 V, C 2 pF @0 V",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.001 A)=0.360 V [None..0.41] ok; Vf(0.015 A)=0.618 V [None..1.0] ok; V(1mA rev)=70.62 V vs VRRM 70 ok; IR(50 V)=4.08e-09 A [<=2e-07] ok; Cj(0V)=1.60 pF [<=2] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "1n5820",
+   "part": "1N5820",
+   "keep": "6a5c98e62dc306f3",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5820-d.pdf (onsemi 1N5820/D)",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=0.337 V [None..0.37] ok; Vf(3 A)=0.424 V [None..0.475] ok; Vf(9.4 A)=0.625 V [None..0.85] ok; V(1mA rev)=20.08 V vs VRRM 20 ok; IR(20 V)=8.8e-05 A [<=0.002] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "1N5821",
+   "part": "1N5821",
+   "keep": "9458073f3d48dec5",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5820-d.pdf (onsemi 1N5820/D)",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=0.340 V [None..0.38] ok; Vf(3 A)=0.466 V [None..0.5] ok; Vf(9.4 A)=0.817 V [None..0.9] ok; V(1mA rev)=30.4 V vs VRRM 30 ok; IR(30 V)=3.16e-06 A [<=0.002] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "1N5822",
+   "part": "1N5822",
+   "keep": "fec02ce06334238d",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5820-d.pdf (onsemi 1N5820/D)",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=0.355 V [None..0.39] ok; Vf(3 A)=0.408 V [None..0.525] ok; Vf(9.4 A)=0.511 V [None..0.95] ok; V(1mA rev)=40.46 V vs VRRM 40 ok; IR(40 V)=5.14e-06 A [<=0.002] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "D1N6263",
+   "part": "1N6263",
+   "keep": "a475229bd0332e12",
+   "datasheet": null,
+   "read": "not read",
+   "result": "unverified",
+   "note": "no datasheet could be fetched (search/mirrors timed out or blocked); bench only, no spec compared",
+   "followup": true
+  },
+  {
+   "mpn": "BAS40",
+   "part": "BAS40",
+   "keep": "f646d739f185d03e",
+   "datasheet": null,
+   "read": "not read",
+   "result": "unverified",
+   "note": "no datasheet could be fetched (search/mirrors timed out or blocked); bench only, no spec compared",
+   "followup": true
+  },
+  {
+   "mpn": "DFLS160",
+   "part": "DFLS160",
+   "keep": "07aa0855e6098faa",
+   "datasheet": "https://www.diodes.com/assets/Datasheets/DFLS160.pdf (Diodes DS30548)",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=0.470 V [None..0.5] ok; V(1mA rev)=60.26 V vs VRRM 60 ok; IR(60 V)=5.92e-05 A [<=0.0001] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "HSMS-2800",
+   "part": "HSMS-2800",
+   "keep": "7c2421fbc2be3e57",
+   "datasheet": null,
+   "read": "not read",
+   "result": "unverified",
+   "note": "no datasheet could be fetched (search/mirrors timed out or blocked); bench only, no spec compared",
+   "followup": true
+  },
+  {
+   "mpn": "HSMS-2820",
+   "part": "HSMS-2820",
+   "keep": "986ca141e003f957",
+   "datasheet": "https://datasheet.chipsmall.com/HMPS-2820-TR2/106354.pdf (Broadcom HMPS-282x, same chip as HSMS-282x): VBR 15 V @100 uA, VF 340 mV @1 mA, 0.5 V @10 mA, IR 100 nA @1 V, CT 1.0 pF",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.001 A)=0.306 V [None..0.34] ok; Vf(0.01 A)=0.424 V [None..0.5] ok; V(1mA rev)=15.08 V vs VRRM 15 ok; IR(1 V)=2.2e-08 A [<=1e-07] ok; Cj(0V)=0.70 pF [<=1] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "mbr1045",
+   "part": "MBR1045",
+   "keep": "57a8dc67316bf833",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mbr1035-d.pdf (onsemi MBR1035/D): VF 0.84 V max @20 A 25C, IR 0.1 mA max 25C, VRRM 45",
+   "read": "datasheet",
+   "spec": "OK | Vf(20 A)=0.680 V [None..0.84] ok; V(1mA rev)=49.43 V vs VRRM 45 ok; IR(45 V)=2.5e-05 A [<=0.0001] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "Dmbr1060",
+   "part": "MBR1060",
+   "keep": "284f77fd186f51e0",
+   "datasheet": "https://www.onsemi.com/pub/Collateral/MBR1060-D.PDF (onsemi MBR1060/D): VF 0.8 V @10 A, 0.95 V @20 A (25C), IR 0.10 mA @25C",
+   "read": "datasheet",
+   "spec": "OK | Vf(10 A)=0.729 V [None..0.8] ok; Vf(20 A)=0.887 V [None..0.95] ok; V(1mA rev)=60.63 V vs VRRM 60 ok; IR(60 V)=8e-05 A [<=0.0001] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "MBR160",
+   "part": "MBR160",
+   "keep": "33afd747d4b8f803",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mbr150-d.pdf (onsemi MBR150/D Rev 9)",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.1 A)=0.384 V [None..0.55] ok; Vf(1 A)=0.628 V [None..0.75] ok; Vf(3 A)=0.949 V [None..1.0] ok; V(1mA rev)=60.62 V vs VRRM 60 ok; IR(60 V)=0.000125 A [<=0.0005] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "Dmbr745",
+   "part": "MBR745",
+   "keep": "7e867027adc9328c",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/mbr735-d.pdf (onsemi MBR735/D): VF 0.84 V max @15 A 25C",
+   "read": "datasheet",
+   "spec": "OK | Vf(15 A)=0.787 V [None..0.84] ok; V(1mA rev)=45.41 V vs VRRM 45 ok; IR(45 V)=1.19e-05 A [<=0.0001] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "MBRS140",
+   "part": "MBRS140",
+   "keep": "2007a0ace659675c",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/MBRS140-889579.pdf (Fairchild MBRS140 Rev 1.6): VF 0.6 V max @1 A",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=0.415 V [None..0.6] ok; V(1mA rev)=44 V vs VRRM 40 ok; IR(40 V)=2.35e-07 A [<=0.001] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "SB140",
+   "part": "SB140",
+   "keep": "768d9615d14ab667",
+   "datasheet": "https://www.diodes.com/datasheet/download/SB140.pdf (Diodes DS23022 Rev 6): VFM 0.50 V @1 A (SB120-SB140), IR 0.5 mA",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=0.450 V [None..0.5] ok; V(1mA rev)=53.31 V vs VRRM 40 ok; IR(40 V)=2.55e-07 A [<=0.0005] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "SB560",
+   "part": "SB560",
+   "keep": "aa736bb6fd04cd39",
+   "datasheet": "https://storage.sea.com.ua/tech_info/diotec/sb520.pdf (Diotec SB520...SB5100, 2004-10): VF <0.67 V @5 A (SB550/560), IR <0.5 mA",
+   "read": "datasheet",
+   "spec": "OK | Vf(5 A)=0.600 V [None..0.67] ok; V(1mA rev)=64.17 V vs VRRM 60 ok; IR(60 V)=5.87e-07 A [<=0.0005] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "SK34",
+   "part": "SK34",
+   "keep": "a7205f145d2aad41",
+   "datasheet": null,
+   "read": "not read",
+   "result": "unverified",
+   "note": "no datasheet could be fetched (search/mirrors timed out or blocked); bench only, no spec compared",
+   "followup": true
+  },
+  {
+   "mpn": "SMS7630",
+   "part": "SMS7630",
+   "keep": "9eb60e90d1c27bc9",
+   "datasheet": "https://www.skyworksinc.com/-/media/a36775836a4e4ba8a92104088692424f.ashx (Skyworks 200041AH, 13 Jun 2024): VB min 1 V @100 uA, VF 60-120 mV @0.1 mA, 135-240 mV @1 mA, CT 0.3 pF @0.15 V; SPICE table IS 5E-6 RS 20 N 1.05 TT 1E-11 CJO 0.14 M 0.4 BV 2 IBV 1E-4 VJ 0.34",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.0001 A)=0.085 V [0.06..0.12] ok; Vf(0.001 A)=0.164 V [0.135..0.24] ok; V(1mA rev)=2.164 V vs VRRM 1 ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "STPS3L60",
+   "part": "STPS3L60",
+   "keep": "87e6764d77bd1887",
+   "datasheet": "https://static.chipdip.ru/lib/864/DOC034864371.pdf (ST STPS3L60S DS1596 Rev 3): VF 0.7 V @3 A, 0.94 V @6 A (25C), IR 55 uA @VRRM",
+   "read": "datasheet",
+   "spec": "OK | Vf(3 A)=0.555 V [None..0.7] ok; Vf(6 A)=0.737 V [None..0.94] ok; V(1mA rev)=66 V vs VRRM 60 ok; IR(60 V)=2.51e-06 A [<=5.5e-05] ok",
+   "result": "fixed",
+   "followup": true
   }
  ],
  "flagged": [],
@@ -31821,5 +32067,7 @@
   "entries": 5127,
   "mpns": 2600,
   "after": 3445
- }
+ },
+ "followup_generated": "2026-10-31T13:19:40Z",
+ "followup_agent": "G"
 }

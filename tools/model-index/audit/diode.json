@@ -95566,6 +95566,94 @@
    "mpn": "SF52G",
    "datasheet": "https://services.taiwansemi.com/storage/resources/datasheet/SF11G SERIES_H2104.pdf",
    "changed": "BV 316 -> 109.982 so that V(1mA) = 110 V (checked: V(1mA) at 1 mA = 110 V (target 110 V, 85-280); Vf(10 mA) = 0.531 V)"
+  },
+  {
+   "id": "5cc66a4066b48ca8",
+   "file": "library/raw-fix/audit/diode/1N4150.lib",
+   "mpn": "1N4150",
+   "datasheet": "https://www.vishay.com/docs/85522/1n4150.pdf (Vishay 1N4150 Rev 2.3, 07-Nov-2024)",
+   "changed": "IS 2.354n -> 2.464e-08, N 1.77 -> 2.105, RS 1.414 -> 0.3403: refitted to the middle of the datasheet VF windows (0.58 V @1 mA, 0.70 V @10 mA, 0.81 V @50 mA, 0.87 V @100 mA, 0.93 V @200 mA)",
+   "followup": true
+  },
+  {
+   "id": "28b45710c578bc45",
+   "file": "library/raw-fix/audit/diode/BAS16.lib",
+   "mpn": "BAS16",
+   "datasheet": "https://datasheet.chipsmall.com/BAS16-215/320017.pdf (NXP BAS16 series Rev 6, 24 Sep 2014)",
+   "changed": "CJO 3.33 p -> 1.3 p (datasheet Cd 1.5 pF max @0 V)",
+   "followup": true
+  },
+  {
+   "id": "63f6d79b96692ca9",
+   "file": "library/raw-fix/audit/diode/BAV70.lib",
+   "mpn": "BAV70",
+   "datasheet": "https://fscdn.rohm.com/en/products/databook/datasheet-nrnd/discrete/diode/switching/bav70.pdf (ROHM BAV70/BAW56/BAV99)",
+   "changed": "CJO 3.3 p -> 1.3 p (datasheet CT 1.5 pF max @0 V)",
+   "followup": true
+  },
+  {
+   "id": "b816ac141c1bea1a",
+   "file": "library/raw-fix/audit/diode/BAW56_SIE.lib",
+   "mpn": "BAW56/SIE",
+   "datasheet": "https://fscdn.rohm.com/en/products/databook/datasheet-nrnd/discrete/diode/switching/bav70.pdf (ROHM BAV70/BAW56/BAV99)",
+   "changed": "BV 70 -> 99.88 so that V(1mA) = 100 V (the card broke down at its own 70 V rating; ROHM lists VRM 85 V)",
+   "followup": true
+  },
+  {
+   "id": "5739e69bb95a19ae",
+   "file": "library/raw-fix/audit/diode/FR207.lib",
+   "mpn": "FR207",
+   "datasheet": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/2513/FR201 - FR207_Rev.03.pdf (EIC FR201-FR207 Rev 03, 28 Feb 2014)",
+   "changed": "CJO 101.6 p -> 38.71 p so that C(4 V) = 15 pF (datasheet CJ 15 pF typ @ 4 V, 1 MHz)",
+   "followup": true
+  },
+  {
+   "id": "0120620ee77e01f9",
+   "file": "library/raw-fix/audit/diode/FR307.lib",
+   "mpn": "FR307",
+   "datasheet": "https://www.diodes.com/assets/Datasheets/ds26003.pdf (Diodes DS26003 Rev 5)",
+   "changed": "CJO 185.4 p -> 119.5 p so that C(4 V) = 50 pF (datasheet CJ 50 pF typ @ 4 V, 1 MHz)",
+   "followup": true
+  },
+  {
+   "id": "dde6ab8546d048cb",
+   "file": "library/raw-fix/audit/diode/RS1M.lib",
+   "mpn": "RS1M",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/rs1m-d.pdf (onsemi RS1A-RS1M, RS1M/D Rev 4)",
+   "changed": "CJO 16.6 p -> 39.03 p so that C(4 V) = 10 pF (datasheet CT 10 pF @ VR 4 V); TT 3.201e-06 -> 1.12e-06 s so that trr (IF 0.5 A, IR 1 A, Irr 0.25 A) = 400 ns (datasheet 500 ns max)",
+   "followup": true
+  },
+  {
+   "id": "c2c6117eb71b4ca7",
+   "file": "library/raw-fix/audit/diode/BYP103.lib",
+   "mpn": "BYP103",
+   "datasheet": "not read (Siemens listing: 1000 V, 75 A IFRMS, trr 140 ns)",
+   "changed": "macro TABLE short replaced by a standard diode with the vendor parameters (IS 1e-5 N 2 TT 200n BV 1000); datasheet not read (unverified)",
+   "followup": true
+  },
+  {
+   "id": "8f59be2c41e80d36",
+   "file": "library/raw-fix/audit/diode/BYP303.lib",
+   "mpn": "BYP303",
+   "datasheet": "not read (Siemens listing: 1200 V, 65 A IFRMS, trr 140 ns)",
+   "changed": "macro TABLE short replaced by a standard diode with the vendor parameters (IS 1e-5 N 2 TT 200n BV 1200); datasheet not read (unverified)",
+   "followup": true
+  },
+  {
+   "id": "45da62f8b12b2d68",
+   "file": "library/raw-fix/audit/diode/BYP302.lib",
+   "mpn": "BYP302",
+   "datasheet": "not read (Siemens listing: (no figures found))",
+   "changed": "macro TABLE short replaced by a standard diode with the vendor parameters (IS .8e-5 N 2 TT 200n BV 1200); datasheet not read (unverified)",
+   "followup": true
+  },
+  {
+   "id": "db0ebbbc8d34eb2a",
+   "file": "library/raw-fix/audit/diode/BYP301.lib",
+   "mpn": "BYP301",
+   "datasheet": "not read (Siemens listing: 1200 V, 20 A IFRMS, trr 80 ns)",
+   "changed": "macro TABLE short replaced by a standard diode with the vendor parameters (IS .5e-5 N 2 TT 200n BV 1200); datasheet not read (unverified)",
+   "followup": true
   }
  ],
  "retire": [
@@ -118664,6 +118752,406 @@
    "mpn": "ZY47",
    "to": "zener",
    "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
+   "id": "5d30fbbe4cbd6ad9",
+   "mpn": "2A3",
+   "to": "other",
+   "why": "vacuum tube model (pins P G K) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "a8d86a494feeef4a",
+   "mpn": "2N6073B",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "9791ccf1ecf8a45d",
+   "mpn": "50RIA",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "fb7321f79b6cffd8",
+   "mpn": "6AC7",
+   "to": "other",
+   "why": "vacuum tube model (pins A S G K) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "19207c3140b2a90a",
+   "mpn": "6V6",
+   "to": "other",
+   "why": "vacuum tube model (pins A S G K) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "3c5fcae8b9515007",
+   "mpn": "BT134",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "6f22f8a22866576a",
+   "mpn": "BT134-E",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "d894919e89028926",
+   "mpn": "BT134-F",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "9ca0ab3b83796529",
+   "mpn": "BT134-G",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "cbc521a38b6e6c4b",
+   "mpn": "BT134W",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "d59934e4a2ddf283",
+   "mpn": "BT136",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "ba230ca090d8cec5",
+   "mpn": "BT136-E",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "96e6340a601179ec",
+   "mpn": "BT136-F",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "f3c246d6556492b2",
+   "mpn": "BT136-G",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "8134d7e1f8ed90af",
+   "mpn": "BT137",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "c325ab2bb01e063a",
+   "mpn": "BT137-E",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "c2f2bdd2bd95391d",
+   "mpn": "BT137-F",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "9951c34d09247e88",
+   "mpn": "BT137-G",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "1d03c2514997a2d9",
+   "mpn": "BT138-E",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "be89c94de8b7d749",
+   "mpn": "BT138-F",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "f8a41f4546f1c83e",
+   "mpn": "BT138-G",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "3179689fbdc13240",
+   "mpn": "BT139-F",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "f3a4fa1ef382cb99",
+   "mpn": "BT139-G",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "5a731469b4352d12",
+   "mpn": "BTA140",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "343eefd79cfc8454",
+   "mpn": "BTW43",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "093c9afae7f0d397",
+   "mpn": "C2M1",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "8762e7b54f52f644",
+   "mpn": "C2M2",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "68226fff1743573a",
+   "mpn": "CPM3-0900-0010A",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "33470ec7519df806",
+   "mpn": "CPM3-0900-0065A",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "79eaea18755588fb",
+   "mpn": "CPM3-1200-0016A",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "bada8d208c1f27a8",
+   "mpn": "EPM3-1200-0017C",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "846404dbcd5c4dbe",
+   "mpn": "EPM3-1200-0017D",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "6f175bc141a98443",
+   "mpn": "EPM3-1200-0017D1",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "338352d9ef4e6703",
+   "mpn": "EricSCR",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "1ec14deae41fda92",
+   "mpn": "gto",
+   "to": "other",
+   "why": "GTO thyristor (a k g) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "de65521addf7b081",
+   "mpn": "IKW25N120H3",
+   "to": "other",
+   "why": "IGBT (pins C G E) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "03ffa0f419c53a72",
+   "mpn": "M1_NMOS",
+   "to": "nmos",
+   "keep": "23a1032bef12f10f",
+   "why": "N-channel MOSFET block (pins D G S) filed as a diode; nmos already has an M1_NMOS (23a1032bef12f10f)",
+   "followup": true
+  },
+  {
+   "id": "a44206a335c5c1b6",
+   "mpn": "MAC08MT1",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "d67a2525b5640290",
+   "mpn": "MAC12HCD",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "6dda3da24340bab9",
+   "mpn": "MCR08MT1",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "29104b40092c9864",
+   "mpn": "MCR100-003",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "adf8daab6eea2bb8",
+   "mpn": "MCR703AT4",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "a1e6692b6e0ef154",
+   "mpn": "MCR706A",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "e80da08b1c2da16f",
+   "mpn": "MCR716",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "5e3f887edaf52d9d",
+   "mpn": "mcr8sn",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "caf971455ceb2626",
+   "mpn": "MMT05B064T3",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "7f80f67f02969404",
+   "mpn": "MOSFET_DRIVER",
+   "to": "other",
+   "why": "gate-driver block (GATE GND PWM VCC) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "c1b31f9d629cd79f",
+   "mpn": "N_POWERMOS",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "597e3a138a86fff5",
+   "mpn": "P_POWERMOS",
+   "to": "pmos",
+   "why": "P-channel power MOSFET block (pins G D S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "d7b0614afd194add",
+   "mpn": "POWERNMOS",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "3eab727ac91ad295",
+   "mpn": "PSMN5R5-60YS",
+   "to": "nmos",
+   "why": "N-channel MOSFET (pins D G S) filed as a diode",
+   "followup": true
+  },
+  {
+   "id": "746f144c786d2235",
+   "mpn": "S80",
+   "to": "other",
+   "why": "S80 is a single-phase bridge rectifier (pins ~1 ~2 + -), not a two-terminal diode",
+   "followup": true
+  },
+  {
+   "id": "3e404c45e34855b5",
+   "mpn": "Scr_params",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "bd12cdb3ba859100",
+   "mpn": "SCRB",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "952c909c4f5347c5",
+   "mpn": "TIC126N",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "7d63b9b2e8f5c9dd",
+   "mpn": "Triac_params",
+   "to": "other",
+   "why": "thyristor / triac / SCR model (gate pin) filed as a diode; the diode bench cannot judge it",
+   "followup": true
+  },
+  {
+   "id": "ce54acd8f3c4ba7c",
+   "mpn": "Switch1",
+   "to": "other",
+   "why": "switch block (G D gnd) filed as a diode",
+   "followup": true
   }
  ],
  "maker": [
@@ -120688,6 +121176,186 @@
    "read": "re-read (family datasheet)",
    "bench": "V(1mA) 998 V fits VRRM 1000 V; Vf(10mA) 0.83 V",
    "result": "ok"
+  },
+  {
+   "mpn": "1N4150",
+   "part": "1N4150",
+   "keep": "5cc66a4066b48ca8",
+   "datasheet": "https://www.vishay.com/docs/85522/1n4150.pdf (Vishay 1N4150 Rev 2.3, 07-Nov-2024)",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.001 A)=0.578 V [0.54..0.62] ok; Vf(0.01 A)=0.707 V [0.66..0.74] ok; Vf(0.05 A)=0.808 V [0.76..0.86] ok; Vf(0.1 A)=0.863 V [0.82..0.92] ok; Vf(0.2 A)=0.934 V [0.87..1.0] ok; V(1mA rev)=76.07 V vs VRRM 50 ok; IR(50 V)=2.47e-08 A [<=1e-07] ok; Cj(0V)=1.33 pF [<=2.5] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "1N4933",
+   "part": "1N4933",
+   "keep": "be55fe3b407a8783",
+   "datasheet": "https://www.vishay.com/docs/88508/1n4933.pdf (Vishay 88508, 01-Jul-2020): VRRM 50 V, VF 1.2 V max @1 A, IR 5 uA, trr 200 ns, CJ 12 pF @4V",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=1.003 V [None..1.2] ok; V(1mA rev)=50.52 V vs VRRM 50 ok; IR(50 V)=1e-06 A [<=5e-06] ok; Cj(4V)=12.38 pF [typ 12] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "1N4937",
+   "part": "1N4937",
+   "keep": "4ba80b7e10cf762f",
+   "datasheet": "https://www.vishay.com/docs/88508/1n4933.pdf (Vishay 88508): VRRM 600 V, VF 1.2 V max @1 A, IR 5 uA, trr 200 ns, CJ 12 pF @4 V",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=1.003 V [None..1.2] ok; V(1mA rev)=601.1 V vs VRRM 600 ok; IR(600 V)=1e-06 A [<=5e-06] ok; Cj(4V)=12.38 pF [typ 12] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "BAS16",
+   "part": "BAS16",
+   "keep": "28b45710c578bc45",
+   "datasheet": "https://datasheet.chipsmall.com/BAS16-215/320017.pdf (NXP BAS16 series Rev 6, 24 Sep 2014)",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.001 A)=0.619 V [None..0.715] ok; Vf(0.01 A)=0.802 V [None..0.855] ok; Vf(0.05 A)=0.948 V [None..1.0] ok; Vf(0.15 A)=1.073 V [None..1.25] ok; V(1mA rev)=120.5 V vs VRRM 100 ok; IR(80 V)=7.2e-09 A [<=5e-07] ok; Cj(0V)=1.30 pF [<=1.5] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "BAS21",
+   "part": "BAS21",
+   "keep": "05906240fb64cb21",
+   "datasheet": "https://cdn.components.ru/media/PDF/3918984.pdf (Nexperia BAS21, 22 Mar 2019)",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.1 A)=0.960 V [None..1.0] ok; Vf(0.2 A)=1.064 V [None..1.25] ok; V(1mA rev)=250.2 V vs VRRM 250 ok; IR(200 V)=8.91e-09 A [<=1e-07] ok; Cj(0V)=4.38 pF [<=5] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "BAV199",
+   "part": "BAV199",
+   "keep": "8f9a238aae831980",
+   "datasheet": "https://cdn.components.ru/media/PDF/1264335.pdf (Nexperia BAV199, 1 Sep 2020)",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.001 A)=0.778 V [None..0.9] ok; Vf(0.01 A)=0.889 V [None..1.0] ok; Vf(0.05 A)=0.975 V [None..1.1] ok; Vf(0.15 A)=1.038 V [None..1.25] ok; V(1mA rev)=113.1 V vs VRRM 85 ok; IR(75 V)=7.52e-11 A [<=5e-09] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "BAV70",
+   "part": "BAV70",
+   "keep": "63f6d79b96692ca9",
+   "datasheet": "https://fscdn.rohm.com/en/products/databook/datasheet-nrnd/discrete/diode/switching/bav70.pdf (ROHM BAV70/BAW56/BAV99)",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.15 A)=0.929 V [None..1.25] ok; V(1mA rev)=120.4 V vs VRRM 75 ok; IR(70 V)=8.1e-08 A [<=2.5e-06] ok; Cj(0V)=1.30 pF [<=1.5] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "BAW56/SIE",
+   "part": "BAW56",
+   "keep": "b816ac141c1bea1a",
+   "datasheet": "https://fscdn.rohm.com/en/products/databook/datasheet-nrnd/discrete/diode/switching/bav70.pdf (ROHM BAV70/BAW56/BAV99)",
+   "read": "datasheet",
+   "spec": "OK | Vf(0.15 A)=1.027 V [None..1.25] ok; V(1mA rev)=100 V vs VRRM 85 ok; IR(75 V)=5.65e-10 A [<=1e-06] ok; Cj(0V)=1.76 pF [<=2] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "byw29-200",
+   "part": "BYW29-200",
+   "keep": "b548c7896e77c347",
+   "datasheet": "https://www.mikroprinc.com/uploads/store/products/pdf/byw29-200_en_pdf5b57090e22a6a.pdf (onsemi BYW29-200): VF 0.85 V max @5 A 100C, 1.3 V max @20 A 25C, IR 5 uA @25C, trr 35 ns",
+   "read": "datasheet",
+   "spec": "OK | Vf(20 A)=1.044 V [None..1.3] ok; V(1mA rev)=228.1 V vs VRRM 200 ok; IR(200 V)=6.5e-07 A [<=5e-06] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "FR207",
+   "part": "FR207",
+   "keep": "5739e69bb95a19ae",
+   "datasheet": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/2513/FR201 - FR207_Rev.03.pdf (EIC FR201-FR207 Rev 03, 28 Feb 2014)",
+   "read": "datasheet",
+   "spec": "OK | Vf(2 A)=1.100 V [None..1.3] ok; V(1mA rev)=1000 V vs VRRM 1000 ok; IR(1000 V)=1e-09 A [<=1e-05] ok; Cj(4V)=15.00 pF [typ 15] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "FR307",
+   "part": "FR307",
+   "keep": "0120620ee77e01f9",
+   "datasheet": "https://www.diodes.com/assets/Datasheets/ds26003.pdf (Diodes DS26003 Rev 5)",
+   "read": "datasheet",
+   "spec": "OK | Vf(3 A)=0.852 V [None..1.3] ok; V(1mA rev)=1001 V vs VRRM 1000 ok; Cj(4V)=50.00 pF [typ 50] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "MUR460",
+   "part": "MUR460",
+   "keep": "97a06da201e7866a",
+   "datasheet": "https://www.rcscomponents.kiev.ua/datasheets/MUR420%2CMUR460.pdf (Motorola MUR420/D)",
+   "read": "datasheet",
+   "spec": "OK | Vf(3 A)=0.985 V [None..1.25] ok; Vf(4 A)=1.038 V [None..1.28] ok; V(1mA rev)=800.9 V vs VRRM 600 ok; IR(600 V)=1.5e-07 A [<=1e-05] ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "mur860",
+   "part": "MUR860",
+   "keep": "4209635e42c30ec6",
+   "datasheet": "https://rcscomponents.kiev.ua/datasheets/MUR805-860%20series.pdf (onsemi MUR820/D, Rev 7 2006)",
+   "read": "datasheet",
+   "spec": "OK | Vf(8 A)=1.307 V [None..1.5] ok; V(1mA rev)=600.1 V vs VRRM 600 ok",
+   "result": "ok",
+   "followup": true
+  },
+  {
+   "mpn": "RS1M",
+   "part": "RS1M",
+   "keep": "dde6ab8546d048cb",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/rs1m-d.pdf (onsemi RS1A-RS1M, RS1M/D Rev 4)",
+   "read": "datasheet",
+   "spec": "OK | Vf(1 A)=1.092 V [None..1.3] ok; V(1mA rev)=1400 V vs VRRM 1000 ok; IR(1000 V)=3.06e-09 A [<=5e-06] ok; Cj(4V)=10.00 pF [typ 10] ok",
+   "result": "fixed",
+   "followup": true
+  },
+  {
+   "mpn": "BYP103",
+   "part": "BYP103",
+   "keep": "c2c6117eb71b4ca7",
+   "datasheet": "not read (Siemens listing: 1000 V, 75 A IFRMS, trr 140 ns)",
+   "read": "not read",
+   "result": "unverified",
+   "spec": "macro short fixed (vendor TABLE source); VF/IR from the datasheet not read",
+   "followup": true
+  },
+  {
+   "mpn": "BYP303",
+   "part": "BYP303",
+   "keep": "8f59be2c41e80d36",
+   "datasheet": "not read (Siemens listing: 1200 V, 65 A IFRMS, trr 140 ns)",
+   "read": "not read",
+   "result": "unverified",
+   "spec": "macro short fixed (vendor TABLE source); VF/IR from the datasheet not read",
+   "followup": true
+  },
+  {
+   "mpn": "BYP302",
+   "part": "BYP302",
+   "keep": "45da62f8b12b2d68",
+   "datasheet": "not read (Siemens listing: (no figures found))",
+   "read": "not read",
+   "result": "unverified",
+   "spec": "macro short fixed (vendor TABLE source); VF/IR from the datasheet not read",
+   "followup": true
+  },
+  {
+   "mpn": "BYP301",
+   "part": "BYP301",
+   "keep": "db0ebbbc8d34eb2a",
+   "datasheet": "not read (Siemens listing: 1200 V, 20 A IFRMS, trr 80 ns)",
+   "read": "not read",
+   "result": "unverified",
+   "spec": "macro short fixed (vendor TABLE source); VF/IR from the datasheet not read",
+   "followup": true
   }
  ],
  "flagged": [],
@@ -120705,5 +121373,7 @@
   "entries": 23638,
   "mpns": 15450,
   "after": 10652
- }
+ },
+ "followup_generated": "2026-10-31T13:19:40Z",
+ "followup_agent": "G"
 }
