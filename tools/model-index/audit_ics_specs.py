@@ -67,6 +67,14 @@ TIMER_RE = re.compile(r"(NE|SE|SA|LM|MC1|ICM|TLC|LMC|TS|CA|XR|NJM|KA|UA|RC|^)(55
 NOT_TIMER = re.compile(r"^(BTS|BC555|TPS7H|RELAY|DAC|ADC|OFFTIMER|ONTIMER)", re.I)
 TIMER_TO_LOGIC = re.compile(r"^(DECOD|DFF|NOR\d|NAND\d|PL4046|CD4046)", re.I)
 LOGIC_GATE_BLOCK = re.compile(r"^(N?AND|N?OR|XN?OR|INV|BUF|NOT)\d{0,2}(_\d+)?$", re.I)
+MANUAL_REKIND = {
+    "3215ca14dc9af1ac": ("zener", "df3a6v8fut1 is onsemi's DF3A6.8FUT1 dual 6.8 V ESD / zener array (3 pins), not a "
+                                  "regulator"),
+    "aa748977980211d4": ("zener", "mmbz5v6alt1 is onsemi's MMBZ5V6ALT1 dual 5.6 V zener / TVS (3 pins), not a "
+                                  "regulator"),
+    "d0e11d6f165e8075": ("zener", "nzl5v6att1 is onsemi's NZL5V6AXV3T1 dual common-anode 5.6 V zener (3 pins), not a "
+                                  "regulator; the validation bench read 6.63 V across it"),
+}
 LOGIC_BLOCK = re.compile(r"^(DFF|JKFF|SRFF|RSFF|DLATCH|LATCH|N?AND\d|N?OR\d|XN?OR\d|INV\d?|BUF\d?)", re.I)
 WURTH_CODE = re.compile(r"^\d{4}_\d{5,}")
 
@@ -167,6 +175,8 @@ def right_kind(e, st, texts, rc, kind_mpns):
     pins = e.get("pins") or []
     kh, kw = rc.get("kh"), rc.get("kw")
     desc = (e.get("description") or "").lower()
+    if e["id"] in MANUAL_REKIND:
+        return MANUAL_REKIND[e["id"]]
     if WURTH_CODE.match(e["mpn"]):
         return "other", "Würth order code (inductor / ferrite model), not an IC"
     if k == "timer" and NOT_TIMER.match(n):
@@ -175,7 +185,8 @@ def right_kind(e, st, texts, rc, kind_mpns):
     if k == "timer" and TIMER_TO_LOGIC.match(n):
         return "logic", f"{e['mpn']} is a logic block (decoder / flip-flop / gate / PLL), filed as timer"
     # the file header made the kind (index.py header words); without it the name, pins and parts say otherwise
-    if kw == k and kh and kh != k:
+    # (index.py since 2c221180 drops the header word for small wrappers itself, so kw may already equal kh)
+    if kh and kh != k and kw in (k, kh):
         own, _ = texts.body(e, max_depth=0)
         q, d, big, nel = active_counts(own)
         if kh in ("diode", "zener", "schottky", "led") and q == 0 and 1 <= d <= 4 and nel <= 20 and len(pins) <= 3:
@@ -389,8 +400,8 @@ def expected_vout(mpn):
     m = re.match(r"^(LM|UA|MC|L|KA|NJM|AN|TA|UPC|X|BA)?(78|79)(L|M|S|T|DL|H|MO|LS|DM|CT|CV|AB|SR|R|C)?(\d\d)(?!\d)", n)
     if m:
         code = m.group(4)
-        volts = {"33": 3.3, "25": 2.5, "52": 5.2, "85": 8.5}.get(code, float(int(code)))
-        if code in ("02", "05", "06", "08", "09", "10", "12", "15", "18", "24", "33", "25", "52", "85"):
+        volts = {"33": 3.3, "25": 2.5, "52": 5.2, "85": 8.5, "62": 6.2, "82": 8.2}.get(code, float(int(code)))
+        if code in ("02", "05", "06", "08", "09", "10", "12", "15", "18", "24", "33", "25", "52", "85", "62", "82"):
             return (-volts if m.group(2) == "79" else volts), "78xx / 79xx code"
     if re.match(r"^(LM)?337", n):
         return -1.25, "adjustable negative: -1.25 V reference"
@@ -405,6 +416,12 @@ def expected_vout(mpn):
         except ValueError:
             pass
     m = re.search(r"[-_](\d\d)(?![\d.])", raw)
+    if m and re.match(r"^(LM2940|LM2937|LM2931|LM2936|LT1086|LT1085|LT1084|LT1083|LM1085|LM1086|LT1585|LT1584|LT1587)", n):
+        code = m.group(1)
+        if code in ("05", "08", "09", "10", "12", "15", "18", "24"):
+            return float(int(code)), "voltage code in the name (volts)"
+        if code in ("33", "25", "28", "18"):
+            return int(code) / 10, "voltage code in the name"
     if m and LDO_FAMILIES.match(n) and m.group(1) in V_CODE2:
         return V_CODE2[m.group(1)], "voltage code in the name"
     m = re.match(r"^(LD1117|LD1086|L4931|LD29150|LD39015|LD3985|LDL1117)[A-Z]{0,4}(12|15|18|25|28|30|33|50|80|90|120)$", n)
@@ -424,18 +441,18 @@ NJR = "https://www.nisshinbo-microdevices.co.jp/en/pdf/datasheet/{}_E.pdf"
 OPAMP_DS = {
     "LM358": (0.7e6, 0.3e6, TI.format("lm358")), "LM324": (1.2e6, 0.5e6, TI.format("lm324")),
     "LM2904": (0.7e6, 0.3e6, TI.format("lm2904")), "LM2902": (1.2e6, 0.5e6, TI.format("lm2902")),
-    "LM741": (1.0e6, 0.5e6, TI.format("lm741")), "UA741": (1.0e6, 0.5e6, TI.format("ua741")),
+    "LM741": (1.5e6, 0.5e6, TI.format("lm741")), "UA741": (1.0e6, 0.5e6, TI.format("ua741")),
     "LM1458": (1.0e6, 0.5e6, TI.format("mc1458")), "MC1458": (1.0e6, 0.5e6, TI.format("mc1458")),
     "LM318": (15e6, 70e6, TI.format("lm318-n")), "LM833": (15e6, 7e6, TI.format("lm833-n")),
-    "LM4562": (55e6, 20e6, TI.format("lm4562")), "RC4558": (3e6, 1.7e6, TI.format("rc4558")),
+    "LM4562": (55e6, 20e6, TI.format("lm4562")), "RC4558": (4e6, 2.2e6, TI.format("rc4558")),
     "NJM4558": (3e6, 1e6, NJR.format("NJM4558")), "NJM4580": (15e6, 5e6, NJR.format("NJM4580")),
     "NJM2068": (27e6, 6e6, NJR.format("NJM2068")),
     "TL061": (1e6, 3.5e6, TI.format("tl061")), "TL062": (1e6, 3.5e6, TI.format("tl062")),
     "TL064": (1e6, 3.5e6, TI.format("tl064")),
-    "TL071": (3e6, 13e6, TI.format("tl071")), "TL072": (3e6, 13e6, TI.format("tl072")),
-    "TL074": (3e6, 13e6, TI.format("tl074")), "TL081": (3e6, 13e6, TI.format("tl081")),
-    "TL082": (3e6, 13e6, TI.format("tl082")), "TL084": (3e6, 13e6, TI.format("tl084")),
-    "LF351": (4e6, 13e6, TI.format("lf351")), "LF353": (4e6, 13e6, TI.format("lf353")),
+    "TL071": (5.25e6, 20e6, TI.format("tl071")), "TL072": (5.25e6, 20e6, TI.format("tl072")),
+    "TL074": (5.25e6, 20e6, TI.format("tl074")), "TL081": (5.25e6, 20e6, TI.format("tl081")),
+    "TL082": (5.25e6, 20e6, TI.format("tl082")), "TL084": (5.25e6, 20e6, TI.format("tl084")),
+    "LF351": (4e6, 13e6, TI.format("lf351")), "LF353": (3e6, 13e6, TI.format("lf353")),
     "LF356": (5e6, 12e6, TI.format("lf356")), "LF357": (20e6, 50e6, TI.format("lf357")),
     "LF411": (4e6, 15e6, TI.format("lf411")), "LF412": (4e6, 15e6, TI.format("lf412")),
     "NE5532": (12e6, 5e6, TI.format("ne5532")), "NE5534": (10e6, 13e6, TI.format("ne5534")),
@@ -467,7 +484,7 @@ OPAMP_DS = {
     "LT1124": (12.5e6, 4.5e6, ADI.format("11245fb")), "LT1128": (20e6, 6e6, ADI.format("1028fd")),
     "LT1490": (0.2e6, 0.07e6, ADI.format("14901fb")), "LT1677": (7.2e6, 2.5e6, ADI.format("1677fa")),
     "LTC2050": (3e6, 2e6, ADI.format("2050fe")), "LTC1050": (2.5e6, 4e6, ADI.format("1050fb")),
-    "TLV2372": (3e6, 2.4e6, TI.format("tlv2372")), "TLV271": (3e6, 2.4e6, TI.format("tlv271")),
+    "TLV2372": (2.4e6, 2.4e6, TI.format("tlv2372")), "TLV271": (3e6, 2.4e6, TI.format("tlv271")),
     "TLV272": (3e6, 2.4e6, TI.format("tlv272")), "TLV9001": (1e6, 2.5e6, TI.format("tlv9001")),
     "TLV9002": (1e6, 2.5e6, TI.format("tlv9002")), "TLV9062": (10e6, 6.5e6, TI.format("tlv9062")),
     "TLC2272": (2.18e6, 3.6e6, TI.format("tlc2272")), "TLC2274": (2.18e6, 3.6e6, TI.format("tlc2274")),
@@ -487,7 +504,16 @@ OPAMP_DS = {
     "MC34071": (4.5e6, 13e6, ONS.format("mc34071")), "MC34072": (4.5e6, 13e6, ONS.format("mc34071")),
 }
 # rows re-read from the maker's PDF during the audit (pdftotext of the fetched datasheet)
-FETCHED = {"LM324", "LM358", "TL072", "NE5532", "OPA604", "OPA350", "TLV9002"}
+FETCHED = {  # first pass (7) and second pass (pdftotext of the maker's current PDF)
+    "LM324", "LM358", "TL072", "NE5532", "OPA604", "OPA350", "TLV9002",
+    "LM741", "UA741", "TL081", "TL082", "TL084", "TL071", "TL074", "MCP6001", "MCP6002", "MCP6004", "NE5534",
+    "LM2904", "LM2902", "LM833", "LF353", "RC4558", "OPA2134", "LMV358", "LMV321", "LMV324", "TLC2272", "TLC2274",
+    "LM318", "LF356", "OP07", "OP27", "MC33078", "MC33079", "LT1013", "LT1014", "OPA2277", "OPA277", "TLV2372",
+    "OPA340", "LM393", "LM339", "LM311", "LM2903", "LM2901", "TLV3501", "TLV3201", "TL431", "TL431A", "TL432",
+    "TLV431", "TLV431A", "LM4040", "REF02", "LM317", "LM337", "LM7805", "LM7812", "LM7815", "LM78L05", "LM7905",
+}
+# TI's current TL07x / TL08x datasheets list the new die (5.25 MHz, 20 V/us; 3 MHz on NS / PS packages and TL08xM),
+# LF353 3 MHz, RC4558 4 MHz / 2.2 V/us, LM741 1.5 MHz; NE5532 12 MHz / 5 V/us; TLV9002 2.5 V/us
 # comparators: normalised MPN -> (output "oc" = open collector / open drain, "pp" = push-pull, datasheet URL)
 CMP_DS = {
     "LM393": ("oc", TI.format("lm393")), "LM339": ("oc", TI.format("lm339")), "LM311": ("oc", TI.format("lm311")),
@@ -544,6 +570,19 @@ REG_DS = {  # regulators checked against their datasheets: normalised MPN -> URL
 }
 
 
+TIMER_DS = {  # 555-type timers: astable f = 1.44 / ((RA + 2 RB) C) in each datasheet
+    "NE555": TI.format("ne555"), "LM555": TI.format("lm555"), "TLC555": TI.format("tlc555"),
+    "TLC556": TI.format("tlc556"), "LMC555": TI.format("lmc555"), "LM556": TI.format("lm556"),
+    "ICM7555": "https://www.renesas.com/us/en/document/dst/icm7555-icm7556-datasheet", "TS555": "https://www.st.com/resource/en/datasheet/ts555.pdf",
+}
+FETCHED |= {"NE555", "TLC555", "LMC555"}
+LOGIC_DS = {  # the logic parts the second pass benched (truth table, every input combination)
+    "SN5410": TI.format("sn5410"), "SN7404SUBCIRCUIT": TI.format("sn7404"), "SN7420": TI.format("sn7420"),
+    "SN7432SUBCIRRCUIT": TI.format("sn7432"), "SN74LS38": TI.format("sn74ls38"), "74C04": "https://www.onsemi.com/pdf/datasheet/mm74c00-d.pdf",
+    "74LVC1G16": "https://www.nexperia.com/product/74LVC1G16GW",
+}
+
+
 def check(kind, mpn, e, st, prm):
     """Scripted check of a model against its name / datasheet. None when there is nothing to check."""
     m = st.get("m") or {}
@@ -551,6 +590,13 @@ def check(kind, mpn, e, st, prm):
     runs_ = st.get("s") in ("works", "converted")
     reason = st.get("reason") or ""
     if kind == "logic":
+        lb = bench_rec("logic", e["id"])
+        if lb and lb.get("result") in ("ok", "fail"):
+            return {"ok": lb["result"] == "ok", "what": "truth table", "expected": lb.get("function"),
+                    "measured": lb.get("gates") or lb.get("why"), "why": lb.get("why", ""),
+                    "bench": "audit_ics_bench.py logic (supply by name, inputs by their clamps, every input combination)"}
+        if e["id"] in LOGIC_NOTES:
+            return {"ok": True, "what": "function", "why": LOGIC_NOTES[e["id"]]}
         if "tt" not in m:
             return None
         return {"ok": m["tt"] >= 1, "what": "truth table", "measured": m["tt"],
@@ -598,6 +644,11 @@ def check(kind, mpn, e, st, prm):
         exp, how = expected_vout(mpn)
         if exp is None:
             return None
+        rb = bench_rec("regulator", e["id"])
+        if rb and rb.get("result") in ("ok", "fail"):
+            return {"ok": rb["result"] == "ok", "what": "vout", "expected": exp, "how": how, "measured": rb.get("vout"),
+                    "line": rb.get("vout_hi_in"), "pins": rb.get("roles"), "note": rb.get("note", ""),
+                    "bench": f"audit_ics_bench.py regulator (VIN {rb.get('vin')} V and 2 V more, {rb.get('rload')} ohm)"}
         v = m.get("vout")
         if not runs_ or v is None:
             return {"ok": None, "what": "vout", "expected": exp, "how": how, "why": "not measured"}
@@ -615,8 +666,10 @@ def check(kind, mpn, e, st, prm):
             why = "output off: an enable / shutdown pin is not driven by the bench"
         else:
             why = "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong"
+        if re.search(r"_AVG$", mpn, re.I):
+            why = "averaged switching-regulator model: needs its inductor, diode and output capacitor"
         return {"ok": None, "what": "vout", "expected": exp, "how": how, "measured": round(v, 4), "why": why,
-                "suspect": True}
+                "suspect": not re.search(r"_AVG$", mpn, re.I)}
     if kind == "opamp":
         ds = OPAMP_DS.get(n)
         if not ds:
@@ -661,12 +714,17 @@ def bench_rec(section, eid):
 def bench_output(eid):
     """'oc' / 'pp' from the comparator output-stage bench, None when not measured or the levels are not sane."""
     r = bench_rec("comparator", eid)
-    if not r or r.get("result") not in ("oc", "pp"):
+    v = (r or {}).get("v") or {}
+    if len(v) < 4 or any(not (-1.0 <= x <= 6.0) for x in v.values()):
         return None
-    v = r.get("v") or {}
-    if not v or any(not (-1.0 <= x <= 6.0) for x in v.values()):
+    # switches with the pull-up (low below 1 V, high above the 2.4 V TTL level), then the level without it decides
+    if v["low_pu"] > 1.0 or v["high_pu"] < 2.4:
         return None
-    return r["result"]
+    if v["high_nopu"] > 2.4:
+        return "pp"
+    if v["high_nopu"] < 1.0:
+        return "oc"
+    return None
 
 
 # ------------------------------------------------------------------------------------------------ reasons, makers
@@ -771,7 +829,8 @@ def pins_match_roles(pins, pinmap, kind):
 
 def apply_manual(out, keepers, byid, feats, status, params, texts, mpn_of, kind_of):
     """Datasheet `checked` records for the parts that matter."""
-    tables = {"opamp": OPAMP_DS, "comparator": CMP_DS, "reference": REF_DS, "regulator": REG_DS}
+    tables = {"opamp": OPAMP_DS, "comparator": CMP_DS, "reference": REF_DS, "regulator": REG_DS, "timer": TIMER_DS,
+              "logic": LOGIC_DS}
     for (k, nm), keep in keepers.items():
         tab = tables.get(k)
         if not tab or nm not in tab:
@@ -790,9 +849,109 @@ def apply_manual(out, keepers, byid, feats, status, params, texts, mpn_of, kind_
         e = byid.get(eid)
         if e:
             out[e["kind"]]["retire"].append({"id": eid, "mpn": e["mpn"], "why": why, "tried": tried})
+    gone = {eid for eid, _, _ in RETIRE}
+    to_keeper = {d["id"]: d["keep"] for k in out for d in out[k]["drop"]}
+    for eid, keep_id, why in EQUIV_DROPS:
+        e = byid.get(eid)
+        while keep_id in to_keeper:  # the named model may itself be a dropped copy: point at its keeper
+            why += f" (keeper of that part's copies: {to_keeper[keep_id]})"
+            keep_id = to_keeper[keep_id]
+        if e:
+            out[e["kind"]]["drop"].append({"id": eid, "keep": keep_id, "mpn": e["mpn"], "why": why,
+                                           "score": {"keep": feats.get(keep_id, {}).get("score"),
+                                                     "this": feats.get(eid, {}).get("score")}})
+            gone.add(eid)
+    fixed = {}
+    for fams, k, f, ds, changed in FIXES:
+        for (kk, nm), keep in keepers.items():
+            if kk != k:
+                continue
+            hit = nm.startswith(("OPA604", "OPA2604")) if fams == "OPA604*" else nm in fams
+            if not hit:
+                continue
+            out[k]["fix"].append({"id": keep["id"], "file": f, "mpn": mpn_of(keep), "subckt": mpn_of(keep),
+                                  "datasheet": ds, "changed": changed})
+            fixed[keep["id"]] = f
+    for k in out:
+        out[k]["flags"] = [x for x in out[k]["flags"] if x["id"] not in gone and x["id"] not in fixed]
+        for rec in out[k]["checked"]:
+            if rec["keep"] in fixed:
+                rec["result"] = "fixed"
+                rec["fix"] = fixed[rec["keep"]]
+    return gone
 
+
+
+LOGIC_NOTES = {
+    "ccc416810f65c682": "74LVC1G16 is Nexperia's single buffer (https://www.nexperia.com/product/74LVC1G16GW); the "
+                        "model is a BUF with Nexperia LVC delays. The validation bench expected the 7416 inverter "
+                        "from the number and ran it without the VCC / speed / tripdt parameters the model needs.",
+}
+
+# corrected or vendor models (library/raw-fix/audit/<kind>/), benched with audit_ics_bench.py
+FIXES = [
+    # (normalised MPNs, kind, file, datasheet, what changed)
+    (("OPA350", "OPA2350"), "opamp", "library/raw-fix/audit/opamp/OPA350.lib",
+     "https://www.ti.com/lit/ds/symlink/opa350.pdf",
+     "replaced by TI's current OPAx350 PSpice model (SBOM071 rev. E, Final 1.5): GBW 38.8 MHz, slew 23.4 V/us, Aol "
+     "126 dB, PM 67 deg (datasheet 38 MHz, 22 V/us); every catalog copy benched at slew 213 V/us"),
+    ("OPA604*", "opamp", "library/raw-fix/audit/opamp/OPA604.lib", "https://www.ti.com/lit/ds/symlink/opa604.pdf",
+     "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew "
+     "25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), "
+     "Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"),
+    (("74C04",), "logic", "library/raw-fix/audit/logic/74C04.lib",
+     "https://www.onsemi.com/pdf/datasheet/mm74c00-d.pdf",
+     "new model from the MM74C04 datasheet (no vendor SPICE model): six level-1 CMOS inverters, 1.9 mA drive at 5 V "
+     "(datasheet 1.75 mA), all six truth tables pass; the eSim netlist's outputs stayed at 4.95 V with inputs high"),
+    (("LM78L05",), "regulator", "library/raw-fix/audit/regulator/LM78L05.lib",
+     "https://www.ti.com/lit/ds/symlink/lm78l.pdf", "R12 7.6k -> 6.826k: Vout 5.425 -> 4.999 V (20 mA, 8 V in)"),
+    (("LM78L62",), "regulator", "library/raw-fix/audit/regulator/LM78L62.lib",
+     "https://www.ti.com/lit/ds/symlink/lm78l.pdf", "R12 9.88k -> 9.011k: Vout 6.68 (family fit) -> 6.207 V"),
+    (("LM78L82",), "regulator", "library/raw-fix/audit/regulator/LM78L82.lib",
+     "https://www.ti.com/lit/ds/symlink/lm78l.pdf", "R12 13.76k -> 12.65k: Vout 8.81 (family fit) -> 8.220 V"),
+    (("LM78L09",), "regulator", "library/raw-fix/audit/regulator/LM78L09.lib",
+     "https://www.ti.com/lit/ds/symlink/lm78l.pdf", "R12 15.5k -> 14.11k: Vout 9.794 -> 9.028 V"),
+    (("LM78L15",), "regulator", "library/raw-fix/audit/regulator/LM78L15.lib",
+     "https://www.ti.com/lit/ds/symlink/lm78l.pdf", "R12 27.0k -> 25.03k: Vout 16.08 -> 15.08 V"),
+    (("LM7910",), "regulator", "library/raw-fix/audit/regulator/LM7910.lib",
+     "https://www.ti.com/lit/ds/symlink/lm79.pdf",
+     "Bordodynov LM79xx model with R22 = 5.51k (family fit Vout = 4.64 V + 0.9715 V/kOhm x R22): -10.04 V at -13 V "
+     "in; the only catalog LM7910 (ETech LM79xx.txt) does not regulate"),
+]
+
+# broken copies whose part has a correct model under its vendor's full MPN: dropped onto that model
+EQUIV_DROPS = [
+    ("b68d6191697c2315", "0baa517f00347227",
+     "LM7905X is Bordodynov's kept copy of the original regulators.lib LM7905 (R10 = 1k, his header says so); it "
+     "regulates at -5.29 V (datasheet -5.0 V +-4 %). His corrected LM7905 in the same file (R10 = 10 ohm, benched "
+     "-4.996 V) is the keeper"),
+    ("94755657ec2c357a", "707435694058d8c1",
+     "CD4049 (gh-FOSSEE-eSim student netlist) does not switch: with every input high all outputs stay at 4.95 V. The "
+     "part is TI's CD4049UB; TI's model (ti-pspice/SCHM019/CD4049UB.cir) is the keeper"),
+    ("f22694348bf8e79e", "dbb8d8b3c9145a50",
+     "74LVC2G00 (gh-FOSSEE-eSim) has 6 of the part's 8 pins, no supply pins, and its CMOS_NAND cells take their 5 V "
+     "from a local gnd node that ngspice leaves floating, so no output responds. TI's SN74LVC2G00 model "
+     "(ti-pspice/SCEM625) is the keeper"),
+]
 
 RETIRE = [
+    ("10ec204a284bd1f6",
+     "LM7810 (gh-FOSSEE-eSim student transistor-level netlist, LM7810_TEST) gives 0 V in every pin order "
+     "(VIN 13 V, 500 ohm load); it is the catalog's only LM7810",
+     "audit_ics_bench.py regulator with all six pin orders; no single parameter to correct and no vendor model"),
+    ("3032084ffcb55937",
+     "LM78M05_IC (gh-FOSSEE-eSim student netlist) gives 0.06 V in every pin order; UA78M05 (benched 4.994 V) and "
+     "the LM7805 models stay",
+     "audit_ics_bench.py regulator with all six pin orders"),
+    ("e67215ab2f3f695e",
+     "LM7905-PORT (gh-FOSSEE-eSim student netlist) gives -0.18 V in every pin order; the LM7905 keeper benches at "
+     "-4.996 V",
+     "audit_ics_bench.py regulator with all six pin orders"),
+    ("54960d89f8ea269c",
+     "LM317_sub (gh-FOSSEE-eSim student transistor-level netlist) gives 0 V in every pin order (VIN 5 V, 62.5 ohm "
+     "load); correct LM317 models stay in the catalog",
+     "audit_ics_bench.py regulator with all six pin orders; the netlist has no single parameter to correct"),
+
     ("594b1b64f205eef3",
      "tl431_sub (eSim student transistor-level netlist, gh-FOSSEE-eSim) regulates at 1.919 V instead of the TL431's "
      "2.495 V (cathode tied to ref, 1 mA); the catalog keeps correct TL431 models (TI TL431 2.496 V)",

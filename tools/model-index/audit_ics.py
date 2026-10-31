@@ -347,6 +347,8 @@ def main():
             tier = 0
         elif chk and chk["ok"] is False:
             tier = 1
+        elif chk and chk["ok"] and chk.get("bench", "").startswith("audit_ics_bench"):
+            tier = 4  # measured right on the audit's own bench (the validation bench may have missed its pins)
         elif bench_ok(k, st):
             tier = 4 if (chk and chk["ok"]) else 3
         else:
@@ -441,8 +443,9 @@ def main():
         dropped = {d["id"] for d in o["drop"]}
         moved_out = {r["id"] for r in o["rekind"]} | {d["id"] for d in o["drop"] if d.get("kind_to")}
         retired = {r["id"] for r in o["retire"]}
-        after_entries = sum(1 for (kk, nm) in keepers if kk == k) - sum(
-            1 for r in o["retire"] if kind_of(byid[r["id"]]) == k and r["id"] not in dropped)
+        keep_ids = {e["id"] for (kk, nm), e in keepers.items() if kk == k}
+        gone_keepers = {r["id"] for kk in KINDS for r in out[kk]["retire"] + out[kk]["drop"]} & keep_ids
+        after_entries = len(keep_ids - gone_keepers)
         o["counts"] = {"before": before[k],
                        "after": {"entries": after_entries, "mpns": after_entries},
                        "dropped": len(dropped), "renamed": len(o["rename"]), "fixed": len(o["fix"]),

@@ -1,6 +1,6 @@
 {
  "kind": "timer",
- "generated": "2026-10-31T03:57:27+00:00",
+ "generated": "2026-10-31T04:34:18+00:00",
  "agent": "D",
  "drop": [
   {
@@ -157,7 +157,7 @@
    "id": "f4ace65b87717faa",
    "keep": "7e5a212fe465b850",
    "mpn": "LMC555",
-   "why": "duplicate of LMC555 (raw:ltspice-yahoo-group/lib/LMC555Test/LMC555.txt:13); keeper runs but fails a scripted check; this copy broken or encrypted",
+   "why": "duplicate of LMC555 (raw:ltspice-yahoo-group/lib/LMC555Test/LMC555.txt:13); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.323,
     "this": 0.505
@@ -167,7 +167,7 @@
    "id": "15db130c7143f422",
    "keep": "377b538a4a9e900e",
    "mpn": "MyLMC555",
-   "why": "duplicate of MyLMC555 (raw:bordodynov/lib/lib/sub/MyLMC555.lib:5); both runs but fails a scripted check; keeper more complete (score 0.505 vs 0.297)",
+   "why": "duplicate of MyLMC555 (raw:bordodynov/lib/lib/sub/MyLMC555.lib:5); both runs and matches its datasheet / name; keeper more complete (score 0.505 vs 0.297)",
    "score": {
     "keep": 0.505,
     "this": 0.297
@@ -257,7 +257,7 @@
    "id": "f1078e08b97fccbb",
    "keep": "f119f037fc4d828b",
    "mpn": "TLC555",
-   "why": "duplicate of TLC555 (raw:community-reg/BisMishra-SpiceModels/TLC555.LIB:42); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
+   "why": "duplicate of TLC555 (raw:community-reg/BisMishra-SpiceModels/TLC555.LIB:42); both runs and matches its datasheet / name; keeper more complete (score 0.463 vs 0.436)",
    "score": {
     "keep": 0.463,
     "this": 0.436
@@ -533,35 +533,88 @@
    "why": "the part family's maker (no copy names one)"
   }
  ],
- "checked": [],
- "flags": [
+ "checked": [
   {
-   "id": "7e5a212fe465b850",
-   "mpn": "LMC555",
-   "check": {
-    "ok": false,
-    "what": "astable",
-    "expected": 6857.1,
-    "measured": 16718.0,
-    "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
-   },
-   "copies": 2,
-   "s": "works"
+   "mpn": "ICM7555",
+   "keep": "cd7790ec7651033e",
+   "datasheet": "https://www.renesas.com/us/en/document/dst/icm7555-icm7556-datasheet",
+   "result": "unverified",
+   "source": "datasheet typical (not re-fetched)"
   },
   {
-   "id": "377b538a4a9e900e",
-   "mpn": "MyLMC555",
-   "check": {
-    "ok": false,
+   "mpn": "LM555",
+   "keep": "138add715e787a48",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm555.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
     "what": "astable",
     "expected": 6857.1,
-    "measured": 21427.6,
+    "measured": 7738.6,
     "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
-   },
-   "copies": 2,
-   "s": "works"
+   }
+  },
+  {
+   "mpn": "LM556",
+   "keep": "be7382f45252738b",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm556.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "astable",
+    "expected": 6857.1,
+    "measured": 7739.9,
+    "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
+   }
+  },
+  {
+   "mpn": "LMC555",
+   "keep": "7e5a212fe465b850",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lmc555.pdf",
+   "result": "ok",
+   "source": "fetched",
+   "detail": {
+    "what": "astable",
+    "expected": 6857.1,
+    "measured": 6783.2,
+    "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
+   }
+  },
+  {
+   "mpn": "NE555",
+   "keep": "b3f1577585f9d0ae",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/ne555.pdf",
+   "result": "unverified",
+   "source": "fetched"
+  },
+  {
+   "mpn": "TLC555",
+   "keep": "f119f037fc4d828b",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlc555.pdf",
+   "result": "ok",
+   "source": "fetched",
+   "detail": {
+    "what": "astable",
+    "expected": 6857.1,
+    "measured": 6844.9,
+    "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
+   }
+  },
+  {
+   "mpn": "TLC556",
+   "keep": "803471ab009c95c9",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/tlc556.pdf",
+   "result": "ok",
+   "source": "datasheet typical (not re-fetched)",
+   "detail": {
+    "what": "astable",
+    "expected": 6857.1,
+    "measured": 6844.9,
+    "bench": "audit_ics_bench.py timer (RA 1k, RB 10k, 10 nF, 5 V)"
+   }
   }
  ],
+ "flags": [],
  "counts": {
   "before": {
    "entries": 107,
@@ -580,7 +633,7 @@
   "rekinded_in": 0,
   "maker": 15,
   "meta": 0,
-  "checked": 0,
-  "flags": 2
+  "checked": 7,
+  "flags": 0
  }
 }
