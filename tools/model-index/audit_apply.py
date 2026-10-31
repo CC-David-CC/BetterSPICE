@@ -175,6 +175,7 @@ class Plan:
         self.warn = defaultdict(list)  # category -> messages
         self.counts = defaultdict(Counter)  # decision kind -> op -> n (as listed)
         self.checked = Counter()
+        self.cross = {}                # part number -> [(id, kind, mpn)] still under several kinds
 
     def w(self, cat, msg):
         self.warn[cat].append(msg)
@@ -390,8 +391,10 @@ def summarise(idx, P):
     for fid in P.fixinfo:
         per[final_kind.get(fid, rec[fid]["kind"])]["fix"] += 1
     groups = defaultdict(Counter)
+    members = defaultdict(list)
     for i, k in final_kind.items():
         groups[k][final_part[i]] += 1
+        members[final_part[i]].append(i)
     cross = defaultdict(set)
     for k, c in groups.items():
         for p in c:
@@ -403,6 +406,7 @@ def summarise(idx, P):
                   "rekind_in": per[k]["rekind in"], "rename": per[k]["rename"], "maker": per[k]["maker"], "meta": per[k]["meta"], "fix": per[k]["fix"],
                   "after": n_after, "mpns": len(c), "extra": n_after - len(c),
                   "cross": sum(1 for p in c if len(cross[p]) > 1)}
+    P.cross = {p: sorted((i, final_kind[i], rec[i]["mpn"]) for i in members[p]) for p, ks in cross.items() if len(ks) > 1}
     return out, sum(1 for p, ks in cross.items() if len(ks) > 1)
 
 
@@ -534,7 +538,7 @@ def restore(cat=CATALOG, broken_dir=BROKEN, quiet=False):
     return n
 
 
-def apply(cat=CATALOG, ddir=DECISIONS, broken_dir=BROKEN, dry_run=False, verbose=0, quiet=False):
+def apply(cat=CATALOG, ddir=DECISIONS, broken_dir=BROKEN, dry_run=False, verbose=0, quiet=False, cross_out=None):
     if not dry_run and is_applied(cat):
         restore(cat, broken_dir, quiet=quiet)
     elif not dry_run:
@@ -547,6 +551,11 @@ def apply(cat=CATALOG, ddir=DECISIONS, broken_dir=BROKEN, dry_run=False, verbose
               "(already-dropped ids count as missing)")
     P = build_plan(idx, docs)
     summary, cross = summarise(idx, P)
+    if cross_out:
+        # part numbers still listed under more than one kind after the decisions (the integration's cross-kind check)
+        save_json(cross_out, {"count": len(P.cross), "groups": {p: [{"id": i, "kind": k, "mpn": m} for i, k, m in v] for p, v in sorted(P.cross.items())}},
+                  compact=False)
+        print(f"cross-kind part numbers after the decisions: {len(P.cross)} -> {cross_out}")
     if not quiet or dry_run:
         print_summary(summary, cross, P, docs, verbose)
     if dry_run:
@@ -735,10 +744,11 @@ if __name__ == "__main__":
     ap.add_argument("--broken", default=BROKEN)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--verbose", "-v", action="count", default=0)
+    ap.add_argument("--cross-out", default=None, help="write the part numbers still listed under several kinds (JSON)")
     a = ap.parse_args()
     if a.cmd == "restore":
         restore(a.catalog, a.broken)
     elif a.cmd == "check-ids":
         sys.exit(1 if check_ids(a.catalog) else 0)
     else:
-        apply(a.catalog, a.decisions, a.broken, dry_run=a.dry_run, verbose=a.verbose)
+        apply(a.catalog, a.decisions, a.broken, dry_run=a.dry_run, verbose=a.verbose, cross_out=a.cross_out)
