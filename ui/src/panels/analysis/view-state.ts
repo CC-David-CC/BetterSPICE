@@ -1,0 +1,36 @@
+// State of the Analysis view's plot options. Module signals, not component state, so they survive switching the
+// analysis kind, the Split / Analysis mode and the pop-out window. Display choices apply to every kind; the trace
+// choices (hidden, renamed, coloured, removed) belong to one kind, since each kind names its traces its own way.
+import { signal } from '@preact/signals';
+import { onChange } from '@/state/circuit';
+import type { AnalysisKind } from './types';
+import { EMPTY_OV, type AnScale, type TraceOv } from './view-options';
+
+export const anCursors = signal(false);
+/** one pane per unit (the toolbar toggle) */
+export const anSplit = signal(true);
+/** one pane per trace */
+export const anStacked = signal(false);
+/** currents next to voltages: their own pane or over the voltages on a second axis at the right */
+export const anCurrents = signal<'own' | 'overlay'>('own');
+export const anStats = signal(false);
+export const anScale = signal<AnScale>('auto');
+/** ranges frozen by "Fix current scale" ("<kind>|<pane key>") */
+export const anHeld = new Map<string, [number, number]>();
+
+export const anTraces = signal<Partial<Record<AnalysisKind, TraceOv>>>({});
+export const ovOf = (k: AnalysisKind): TraceOv => anTraces.value[k] ?? EMPTY_OV;
+export function setOv(k: AnalysisKind, patch: Partial<TraceOv>) {
+  anTraces.value = { ...anTraces.peek(), [k]: { ...(anTraces.peek()[k] ?? EMPTY_OV), ...patch } };
+}
+export function setScaleMode(m: AnScale) { anHeld.clear(); anScale.value = m; }
+
+// another circuit: its trace names are different ones
+let lastRoot: unknown = null;
+onChange(e => {
+  if (e.kind !== 'load') return;
+  anHeld.clear();
+  if (e.root === lastRoot) return;
+  lastRoot = e.root;
+  anTraces.value = {};
+});

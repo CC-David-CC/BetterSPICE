@@ -578,6 +578,9 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .scope-stats td { padding: 3px 8px; text-align: right; white-space: nowrap; font-weight: 600; }
 .scope-stats td:first-child { text-align: left; font-weight: 500; color: var(--muted); }
 .scope-stats td i { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: middle; }
+/* the Analysis plot's statistics: below the legend strip, clear of the cursor readout when it is open */
+.scope-stats.an-stats { top: 34px; max-height: calc(100% - 70px); overflow: auto; }
+.scope-stats.an-stats.with-read { right: calc(var(--wave-read-w, 300px) + 18px); }
 
 /* multiple live scopes stacked in the dock (panels/scope/Dock.tsx ScopeStack) */
 .scope-stack { position: absolute; inset: 0; display: flex; flex-direction: column; }

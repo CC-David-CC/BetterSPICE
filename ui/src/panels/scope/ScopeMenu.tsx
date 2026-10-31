@@ -1,7 +1,7 @@
 // Right-click menu for one live scope pane (scope controls) plus scope management.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, type ScaleMode } from './scope-options';
+import { optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, SWATCHES, type ScaleMode } from './scope-options';
 import { scopeCursors, scopeReset } from './scope-state';
 import { addScope, removeScope, moveTrace, scopesShown } from './scopes';
 import { popouts, popOut, sendScope, homeOf } from './popout';
@@ -11,9 +11,6 @@ import { scopeTab } from '@/state/ui';
 import { csvField } from '@/shell/files';
 import { saveCsv } from '@/panels/analysis/AnalysisView';
 import { windowIdx } from './scope-options';
-
-/** Trace colours offered in the menu: the theme's six trace colours (light and dark), and the default ('' = by order). */
-const SWATCHES = ['', 'var(--tr1)', 'var(--tr2)', 'var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)'];
 
 export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
 

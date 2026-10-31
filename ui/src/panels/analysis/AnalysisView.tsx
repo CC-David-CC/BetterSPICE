@@ -1,20 +1,25 @@
 // Analysis view (mode switch): analysis kind bar, run / setup, waveform viewer with panes, cursors, Bode, FFT, OP table.
 import { analysisOut, popOut, dockBack } from '@/panels/scope/popout';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openDialog, viewMode, showToast } from '@/state/ui';
 import * as D from '@/agent/desktop';
 import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun } from './state';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun } from './state';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { ScrollTabs } from '@/shell/ScrollTabs';
 import { analysisProgress } from './engineRun';
-import type { AnalysisKind, BodeResult, Waves } from './types';
+import type { AnalysisKind, BodeResult, Series, Waves } from './types';
+import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
+import { applyTraceOv, planPanes, canOverlay, scaleRanges, statCols, statRows, type PanePlan, type StatCol } from './view-options';
+import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anHeld, ovOf, setOv, setScaleMode } from './view-state';
+import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
+import { rangeMinMax } from './decimate';
 import { prettyNetText } from '@/editor/netname';
-import { root } from '@/state/circuit';
+import { root, doc } from '@/state/circuit';
 import { summarizeEngineError } from './engineError';
 import { modelDiags } from '@/state/modelDiags';
 import { noticeSummary } from '@/panels/library/noticeText';
@@ -56,10 +61,11 @@ function EngineErrorBox({ message }: { message: string }) {
 /** User-facing name of a result name: engine names of unnamed nets ("V(N@4,2)") read as the net ("V(C1 pin 2)"). */
 export const prettyName = (name: string) => prettyNetText(name, root.peek());
 
-export function bodePanes(b: BodeResult): Pane[] {
+/** `colours`: chosen trace colours by series name (the Analysis plot menu); both panes of a series share it. */
+export function bodePanes(b: BodeResult, colours?: Record<string, string>): Pane[] {
   return [
-    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb })), yLabel: 'dB' },
-    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg })), yLabel: '°' },
+    { series: b.series.map(s => ({ name: `|${s.name}|`, unit: 'dB', values: s.magDb, color: colours?.[s.name] })), yLabel: 'dB' },
+    { series: b.series.map(s => ({ name: `∠${s.name}`, unit: '°', values: s.phaseDeg, color: colours?.[s.name] })), yLabel: '°' },
   ];
 }
 
@@ -89,12 +95,6 @@ export function bodeMargins(b: BodeResult): { fc?: number; pm?: number; f180?: n
     }
   }
   return out;
-}
-
-function panesByUnit(w: Waves): Pane[] {
-  const map = new Map<string, Pane>();
-  for (const s of w.series) { const p = map.get(s.unit) ?? { series: [] }; p.series.push(s); map.set(s.unit, p); }
-  return [...map.values()];
 }
 
 /** Save a CSV: the Save dialog in the desktop app, a download in the browser (analysis plots, OP table, live scopes). */
@@ -133,12 +133,24 @@ export function exportPlotPng(host: Element | null, kind: string) {
   }, 'image/png');
 }
 
-function toCsv(x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[]): string {
+/** CSV of the samples [i0, i1) (all by default), thinned to about 200,000 rows. */
+function toCsv(x: ArrayLike<number>, xName: string, cols: { name: string; values: ArrayLike<number> }[], i0 = 0, i1 = x.length): string {
   const lines = [[xName, ...cols.map(c => c.name)].map(csvField).join(',')];
-  const step = Math.max(1, Math.floor(x.length / 200000));
-  for (let i = 0; i < x.length; i += step) lines.push([x[i], ...cols.map(c => c.values[i])].join(','));
+  const step = Math.max(1, Math.floor((i1 - i0) / 200000));
+  for (let i = i0; i < i1; i += step) lines.push([x[i], ...cols.map(c => c.values[i])].join(','));
   return lines.join('\n');
 }
+
+/** One cell of the statistics table. */
+function statCell(c: StatCol, s: TraceStats, unit: string): string {
+  switch (c) {
+    case 'freq': return isFinite(s.freq) ? eng(s.freq, 'Hz') : '–';
+    case 'duty': return isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–';
+    default: return eng(s[c], unit);
+  }
+}
+
+const STAT_HEAD: Record<StatCol, string> = { max: 'Max', min: 'Min', avg: 'Avg', rms: 'RMS', pp: 'P-P', freq: 'Freq', duty: 'Duty' };
 
 const OP_PAGE = 300;
 /** Most traces "All signals" draws at once. */
@@ -194,10 +206,16 @@ export function AnalysisView({ popout }: { popout?: number } = {}) {
 
 function AnalysisBody({ popout }: { popout?: number }) {
   const r = analysisResult.value;
-  const [cursors, setCursors] = useState(false);
   const [reset, setReset] = useState(0);
-  const [split, setSplit] = useState(true);
+  const [zoom, setZoom] = useState<{ n: number; dir: 1 | -1 }>({ n: 0, dir: 1 });
+  /** the x window the plot shows (null = the whole run), reported by the plot; statistics, the fixed scale and the CSV follow it */
+  const [vis, setVis] = useState<[number, number] | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; doc: Document } | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const cursors = anCursors.value, split = anSplit.value, stacked = anStacked.value, overlay = anCurrents.value === 'overlay', stats = anStats.value, scaleMode = anScale.value;
   const all = showAllSignals.value;
+  const ok: AnalysisKind = r?.kind ?? analysisKind.value;
+  const ov = ovOf(ok);
   // the plot shows the probes (and cross-probed traces); "All signals" shows everything the run returned
   const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
@@ -206,27 +224,94 @@ function AnalysisBody({ popout }: { popout?: number }) {
     if (r.kind === 'ac') return { ...r.bode, series: all && r.bode.all ? r.bode.all.filter(acLive).slice(0, ALL_CAP) : r.bode.series };
     return { ...r.waves, series: all && r.waves.all ? r.waves.all.slice(0, ALL_CAP) : r.waves.series };
   }, [r, all]);
+  /** what a trace is called in the legend: its chosen name, else the pretty engine name. A Bode series keeps its |…| / ∠… wrapper. */
+  const labelOf = (name: string) => {
+    if (r?.kind === 'ac') {
+      const m = /^([|∠])(.*?)\|?$/.exec(name);
+      if (m) return ov.rename[m[2]] ? (m[1] === '|' ? `|${ov.rename[m[2]]}|` : `∠${ov.rename[m[2]]}`) : prettyName(name);
+    }
+    return ov.rename[name] ?? prettyName(name);
+  };
   const view = useMemo(() => {
     if (!r || !shown || !shown.series.length) return null;
-    if (r.kind === 'ac') return { x: r.bode.f, xUnit: 'Hz', xLog: true, panes: bodePanes(shown as BodeResult) };
-    const w = shown as Waves;
-    const panes = split ? panesByUnit(w) : [{ series: w.series }];
-    return { x: w.t, xUnit: w.xUnit ?? 's', xLog: !!w.xLog, panes };
-  }, [r, shown, split]);
+    let x: ArrayLike<number>, xUnit: string, xLog: boolean, plans: PanePlan[], panes: Pane[], cols: { name: string; values: ArrayLike<number> }[];
+    if (r.kind === 'ac') {
+      const b = shown as BodeResult, keep = b.series.filter(s => !ov.hidden.includes(s.name) && !ov.removed.includes(s.name));
+      panes = bodePanes({ ...b, series: keep }, ov.colour);
+      plans = panes.map((p, i) => ({ series: p.series, key: i ? 'phase' : 'mag' }));
+      x = b.f; xUnit = 'Hz'; xLog = true;
+      cols = keep.flatMap(s => [{ name: (ov.rename[s.name] ?? prettyName(s.name)) + ' dB', values: s.magDb }, { name: (ov.rename[s.name] ?? prettyName(s.name)) + ' deg', values: s.phaseDeg }]);
+    } else {
+      const w = shown as Waves, ser = applyTraceOv(w.series, ov);
+      plans = planPanes(ser, { split, stacked, overlay });
+      panes = plans.map(p => ({ series: p.series, ...(p.series2 ? { series2: p.series2 } : {}) }));
+      x = w.t; xUnit = w.xUnit ?? 's'; xLog = !!w.xLog;
+      cols = ser.map(s => ({ name: ov.rename[s.name] ?? prettyName(s.name), values: s.values }));
+    }
+    // all traces hidden: an empty plot stays, so the menu (right-click) can show them again
+    const empty = !plans.length || !plans[0].series.length && !plans[0].series2?.length;
+    if (!panes.length) panes = [{ series: [] }];
+    else {
+      const rg = scaleRanges(plans, x, scaleMode, vis, anHeld, r.kind + '|', rangeMinMax);
+      panes = panes.map((p, i) => ({ ...p, ...rg[i] }));
+    }
+    return { x, xUnit, xLog, panes, cols, empty };
+  }, [r, shown, ov, split, stacked, overlay, scaleMode, scaleMode === 'fixed' ? vis : null]);
   const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.filter(acLive).length : r.waves.all?.length) : undefined;
   const canAll = !!r && (r.kind === 'tran' || r.kind === 'dc' || (r.kind === 'ac' && !!r.bode.all));
 
-  // exports what the plot shows
+  // a new kind of result: the old zoom belongs to another axis
+  useEffect(() => { setVis(null); setReset(k => k + 1); }, [r?.kind]);
+
+  // exports what the plot shows: the plotted traces under their chosen names, the zoomed window
   const exportCsv = () => {
-    if (!r || !shown) return;
-    if (r.kind === 'ac') saveCsv('bode.csv', toCsv(r.bode.f, 'f', (shown as BodeResult).series.flatMap(s => [{ name: prettyName(s.name) + ' dB', values: s.magDb }, { name: prettyName(s.name) + ' deg', values: s.phaseDeg }])));
-    else if (r.kind !== 'op') saveCsv(`${r.kind}.csv`, toCsv(r.waves.t, r.waves.xUnit ?? 'x', (shown as Waves).series.map(s => ({ ...s, name: prettyName(s.name) }))));
+    if (!r || !view || r.kind === 'op') return;
+    const [i0, i1] = windowIdx(view.x, vis);
+    saveCsv(r.kind === 'ac' ? 'bode.csv' : `${r.kind}.csv`, toCsv(view.x, r.kind === 'ac' ? 'f' : r.waves.xUnit ?? 'x', view.cols, i0, i1));
   };
   const exportOpCsv = () => { if (r?.kind === 'op') saveCsv('operating-point.csv', ['Quantity,Value,Unit', ...r.op.rows.map(x => [csvField(x.name), x.value, x.unit].join(','))].join('\n')); };
+  const exportPng = () => exportPlotPng(mainRef.current, r?.kind ?? 'plot');
+  const resetZoom = () => { setReset(k => k + 1); setVis(null); anHeld.clear(); };
+  const zoomBy = (dir: 1 | -1) => setZoom(z => ({ n: z.n + 1, dir }));
+
+  // the plot menu: the traces of this kind, and what a click on each does
+  const probeNames = new Set([...doc.value.probes.map(p => p.label), ...extraProbes.value.map(p => p.label)]);
+  const fftBase = (name: string) => name.replace(/ · .*$/, '');
+  const canFft = (name: string) => !!r && ((r.kind === 'tran' && r.waves.series.some(s => s.name === name)) || (r.kind === 'step' && probeNames.has(fftBase(name))));
+  const menuTraces: MenuTrace[] = shown ? shown.series.filter(s => !ov.removed.includes(s.name)).map(s => ({
+    name: s.name, label: ov.rename[s.name] ?? prettyName(s.name), unit: 'unit' in s ? s.unit : 'dB', hidden: ov.hidden.includes(s.name), colour: ov.colour[s.name] ?? '', fft: canFft(s.name),
+  })) : [];
+  const withoutKey = (m: Record<string, string>, k: string) => { const o = { ...m }; delete o[k]; return o; };
+  const menuActions = {
+    toggleHidden: (n: string) => setOv(ok, { hidden: ov.hidden.includes(n) ? ov.hidden.filter(h => h !== n) : [...ov.hidden, n] }),
+    rename: (n: string, to: string) => { const nm = to.trim(); setOv(ok, { rename: !nm || nm === prettyName(n) ? withoutKey(ov.rename, n) : { ...ov.rename, [n]: nm } }); },
+    setColour: (n: string, c: string) => setOv(ok, { colour: c ? { ...ov.colour, [n]: c } : withoutKey(ov.colour, n) }),
+    remove: (n: string) => setOv(ok, { removed: [...ov.removed, n] }),
+    restore: () => setOv(ok, { removed: [] }),
+    // the spectrum of a probe: the FFT analysis with that signal, run at once
+    fft: (n: string) => { setParam('fft', 'signal', fftBase(n)); analysisKind.value = 'fft'; runCurrentAnalysis(); },
+    setScale: setScaleMode,
+    setStacked: (on: boolean) => { anStacked.value = on; },
+    setSplit: (on: boolean) => { anSplit.value = on; },
+    setOverlay: (on: boolean) => { anCurrents.value = on ? 'overlay' : 'own'; },
+    setStats: (on: boolean) => { anStats.value = on; },
+    setCursors: (on: boolean) => { anCursors.value = on; },
+    zoom: zoomBy, resetZoom, csv: exportCsv, png: exportPng,
+  };
+  const plotted = view ? view.panes.flatMap(p => [...p.series, ...(p.series2 ?? [])]) : [];
+  const overlayable = !!view && !view.xLog && canOverlay(plotted);
+  // statistics of the plotted traces over the window the plot shows
+  const statTable = useMemo(() => {
+    if (!stats || !view || view.empty) return null;
+    // the colours the plot gives its traces by order (WaveView: index within the pane + 3 per pane)
+    const list = view.panes.flatMap((p, pi) => [...p.series.map((s, si) => [s, si + pi * 3] as const), ...(p.series2 ?? []).map((s, si) => [s, p.series.length + si + pi * 3] as const)])
+      .map(([s, ci]) => (s.color ? s : { ...s, color: `var(--tr${(ci % 6) + 1})` }));
+    return { cols: statCols(view.xUnit, view.xLog), rows: statRows(view.x, list, vis) };
+  }, [stats, view, vis]);
 
   const points = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.f.length : r.waves.t.length) : 0;
   return (
-    <main class="analysis" aria-label="Analysis">
+    <main class="analysis" aria-label="Analysis" ref={mainRef}>
       <div class="an-bar">
         {/* scrolls with ‹ › arrows when the view is narrow (at 1280 px "Parameter step" was cut and FFT hidden, no sign of it) */}
         <ScrollTabs label="Analysis kind">
@@ -260,11 +345,13 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
-        <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => setCursors(!cursors)}><Icon name="cursor" /></button>
-        <button class={'tb' + (split ? ' on' : '')} title="One pane per unit" aria-label="One pane per unit" aria-pressed={split} onClick={() => setSplit(!split)}><Icon name="pane" /></button>
-        <button class="tb" title="Fit" aria-label="Fit" onClick={() => setReset(reset + 1)}><Icon name="fit" /></button>
+        <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
+        <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
+        <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
+        <button class={'tb' + (split ? ' on' : '')} title="One pane per unit" aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
+        <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
         <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={!view && r?.kind !== 'op'} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
-        <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view} onClick={e => exportPlotPng((e.currentTarget as HTMLElement).closest('main.analysis'), r?.kind ?? 'plot')}>PNG</button>
+        <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view} onClick={exportPng}>PNG</button>
         <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
         {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={removeExtraTraces}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
@@ -309,11 +396,22 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} legend nameOf={prettyName} onSeriesHover={hoverTrace} legendExtra={<>
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} legend nameOf={labelOf} onSeriesHover={hoverTrace} legendExtra={<>
           {(!all && r?.missing?.length) || r?.note ? <span class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.map(prettyName).join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
           {all && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
+        {view?.empty && <div class="wave-empty" style={{ pointerEvents: 'none' }} role="status">Every trace is hidden or removed: right-click the plot, Traces, to bring them back.</div>}
+        {statTable && statTable.rows.length > 0 && (
+          <table class={'scope-stats an-stats' + (cursors ? ' with-read' : '')} aria-label="Statistics of the visible window">
+            <thead><tr><th />{statTable.cols.map(c => <th key={c}>{STAT_HEAD[c]}</th>)}</tr></thead>
+            <tbody>{statTable.rows.map((row, i) => (
+              <tr key={row.name + i}><td><i style={{ background: row.color }} />{labelOf(row.name)}</td>{statTable.cols.map(c => <td key={c}>{statCell(c, row.stats, row.unit)}</td>)}</tr>
+            ))}</tbody>
+          </table>
+        )}
       </div>
+      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} removed={ov.removed.length} scale={scaleMode} stacked={stacked} split={split} overlay={overlay} canOverlay={overlayable}
+        stats={stats} cursors={cursors} zoomed={vis !== null} hasData={!view.empty} actions={menuActions} onClose={() => setMenu(null)} />}
     </main>
   );
 }
