@@ -916,6 +916,11 @@ FIXES = [
      "https://www.ti.com/lit/ds/symlink/lm78l.pdf", "R12 15.5k -> 14.11k: Vout 9.794 -> 9.028 V"),
     (("LM78L15",), "regulator", "library/raw-fix/audit/regulator/LM78L15.lib",
      "https://www.ti.com/lit/ds/symlink/lm78l.pdf", "R12 27.0k -> 25.03k: Vout 16.08 -> 15.08 V"),
+    (("LM7810",), "regulator", "library/raw-fix/audit/regulator/LM7810.lib",
+     "https://www.ti.com/lit/ds/symlink/lm7800.pdf",
+     "ETech LM78XX model (Bordodynov's LM78xx.txt) with R17 = 4.075k (family fit Vout = 3.918 V + 1.4925 V/kOhm x "
+     "R17): 9.996 V at 13 V in, line +3.2 mV for 13 -> 25 V, load -1.0 mV for 10 -> 500 mA (datasheet +-2 %, "
+     "9.8-10.2 V); the catalog's LM7810 (gh-FOSSEE-eSim LM7810_TEST) gives 0 V in every pin order"),
     (("LM7910",), "regulator", "library/raw-fix/audit/regulator/LM7910.lib",
      "https://www.ti.com/lit/ds/symlink/lm79.pdf",
      "Bordodynov LM79xx model with R22 = 5.51k (family fit Vout = 4.64 V + 0.9715 V/kOhm x R22): -10.04 V at -13 V "
@@ -942,10 +947,6 @@ RETIRE = [
      "LT1004 (gh-FOSSEE-eSim student transistor-level netlist) regulates at 0.713 V at 1 mA; the part is LT1004-1.2 "
      "(1.235 V) or LT1004-2.5 (2.5 V), and LTspice's LT1004-1.2 / LT1004-2.5 models stay in the catalog",
      "audit_ics_bench.py reference (shunt at 1 mA); a transistor-level netlist has no single parameter to correct"),
-    ("10ec204a284bd1f6",
-     "LM7810 (gh-FOSSEE-eSim student transistor-level netlist, LM7810_TEST) gives 0 V in every pin order "
-     "(VIN 13 V, 500 ohm load); it is the catalog's only LM7810",
-     "audit_ics_bench.py regulator with all six pin orders; no single parameter to correct and no vendor model"),
     ("3032084ffcb55937",
      "LM78M05_IC (gh-FOSSEE-eSim student netlist) gives 0.06 V in every pin order; UA78M05 (benched 4.994 V) and "
      "the LM7805 models stay",

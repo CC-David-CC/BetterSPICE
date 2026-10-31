@@ -2555,6 +2555,20 @@
    "vout": 3.3005,
    "vout_hi_in": 3.3011
   },
+  "2b567fb3230ba500": {
+   "expected": 3.3,
+   "mpn": "7833",
+   "result": "ok",
+   "rload": 165.0,
+   "roles": {
+    "Ground": "gnd",
+    "Input": "in",
+    "Output": "out"
+   },
+   "vin": 6.3,
+   "vout": 3.2978,
+   "vout_hi_in": 3.2979
+  },
   "3032084ffcb55937": {
    "expected": 5.0,
    "mpn": "LM78M05_IC",
@@ -2654,6 +2668,20 @@
    "vin": -18.0,
    "vout": -15.0088,
    "vout_hi_in": -15.0003
+  },
+  "4ad7e4ddd8bbc16c": {
+   "expected": 10.0,
+   "mpn": "7810",
+   "result": "ok",
+   "rload": 500,
+   "roles": {
+    "Ground": "gnd",
+    "Input": "in",
+    "Output": "out"
+   },
+   "vin": 13,
+   "vout": 9.982,
+   "vout_hi_in": 9.9824
   },
   "525e8b202822e6b7": {
    "expected": -8.0,
@@ -3063,6 +3091,20 @@
    "vout": 15.0072,
    "vout_hi_in": 15.0077
   },
+  "b161bfc38c6a9ee1": {
+   "expected": 5.2,
+   "mpn": "7852",
+   "result": "ok",
+   "rload": 260.0,
+   "roles": {
+    "Ground": "gnd",
+    "Input": "in",
+    "Output": "out"
+   },
+   "vin": 8.2,
+   "vout": 5.1961,
+   "vout_hi_in": 5.1963
+  },
   "b68d6191697c2315": {
    "expected": -5.0,
    "mpn": "LM7905X",
@@ -3206,6 +3248,21 @@
    "vin": -12.0,
    "vout": -8.8764,
    "vout_hi_in": -8.8783
+  },
+  "d8824883b28b6bed": {
+   "expected": 12.0,
+   "mpn": "UA78M12/27C",
+   "result": "ok",
+   "rload": 600,
+   "roles": {
+    "1": "in",
+    "2": "out",
+    "3": "gnd",
+    "99": "gnd"
+   },
+   "vin": 15,
+   "vout": 11.9706,
+   "vout_hi_in": 11.9726
   },
   "da2dbe891e9261e7": {
    "expected": -24.0,
@@ -3404,6 +3461,21 @@
    "vin": -8.0,
    "vout": -5.0165,
    "vout_hi_in": -5.0176
+  },
+  "fix:audit/regulator/LM7810.lib": {
+   "expected": 10.0,
+   "line": {
+    "13V": 9.9963,
+    "15V": 9.9967,
+    "25V": 9.9995
+   },
+   "load": {
+    "10mA": 9.9963,
+    "500mA": 9.9953
+   },
+   "mpn": "LM7810 (fix)",
+   "result": "ok",
+   "vout": 9.9963
   }
  },
  "timer": {

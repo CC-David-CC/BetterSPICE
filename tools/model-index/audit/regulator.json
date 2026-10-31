@@ -1,6 +1,6 @@
 {
  "kind": "regulator",
- "generated": "2026-10-31T04:37:39+00:00",
+ "generated": "2026-10-31T04:43:34+00:00",
  "agent": "D",
  "drop": [
   {
@@ -14955,6 +14955,14 @@
  ],
  "fix": [
   {
+   "id": "10ec204a284bd1f6",
+   "file": "library/raw-fix/audit/regulator/LM7810.lib",
+   "mpn": "LM7810",
+   "subckt": "LM7810",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm7800.pdf",
+   "changed": "ETech LM78XX model (Bordodynov's LM78xx.txt) with R17 = 4.075k (family fit Vout = 3.918 V + 1.4925 V/kOhm x R17): 9.996 V at 13 V in, line +3.2 mV for 13 -> 25 V, load -1.0 mV for 10 -> 500 mA (datasheet +-2 %, 9.8-10.2 V); the catalog's LM7810 (gh-FOSSEE-eSim LM7810_TEST) gives 0 V in every pin order"
+  },
+  {
    "id": "0318d112015605a9",
    "file": "library/raw-fix/audit/regulator/LM78L05.lib",
    "mpn": "LM78L05",
@@ -15009,12 +15017,6 @@
    "mpn": "LM317_sub",
    "why": "LM317_sub (gh-FOSSEE-eSim student transistor-level netlist) gives 0 V in every pin order (VIN 5 V, 62.5 ohm load); correct LM317 models stay in the catalog",
    "tried": "audit_ics_bench.py regulator with all six pin orders; the netlist has no single parameter to correct"
-  },
-  {
-   "id": "10ec204a284bd1f6",
-   "mpn": "LM7810",
-   "why": "LM7810 (gh-FOSSEE-eSim student transistor-level netlist, LM7810_TEST) gives 0 V in every pin order (VIN 13 V, 500 ohm load); it is the catalog's only LM7810",
-   "tried": "audit_ics_bench.py regulator with all six pin orders; no single parameter to correct and no vendor model"
   },
   {
    "id": "3032084ffcb55937",
@@ -25882,13 +25884,13 @@
    "mpns": 5139
   },
   "after": {
-   "entries": 3250,
-   "mpns": 3250
+   "entries": 3251,
+   "mpns": 3251
   },
   "dropped": 1443,
   "renamed": 23,
-  "fixed": 6,
-  "retired": 4,
+  "fixed": 7,
+  "retired": 3,
   "rekinded_out": 2011,
   "dropped_into_other_kind": 185,
   "rekinded_in": 0,
