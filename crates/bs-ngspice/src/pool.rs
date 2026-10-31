@@ -186,7 +186,10 @@ pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result
 
 /// One job on a worker: Ok(the run's result) or Err(why the worker failed).
 fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<Result<NgWaves, NgError>, String> {
-    let job = json!({ "netlist": netlist, "analysis": analysis, "omp": crate::omp_threads() });
+    // the cores are shared by the runs going at once: each worker's OpenMP threads get its share (oversubscribed
+    // OpenMP threads spin and slow every run down)
+    let share = (PARALLEL.load(Ordering::Relaxed) / (REMOTE.load(Ordering::SeqCst) + 1)).clamp(1, crate::omp_threads().max(1));
+    let job = json!({ "netlist": netlist, "analysis": analysis, "omp": share });
     writeln!(w.stdin, "{job}").and_then(|_| w.stdin.flush()).map_err(|e| format!("cannot send the job ({e})"))?;
     let mut line = String::new();
     loop {

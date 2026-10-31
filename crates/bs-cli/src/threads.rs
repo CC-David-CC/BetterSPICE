@@ -7,7 +7,9 @@ use serde_json::{json, Value};
 pub fn apply(n: Option<usize>) {
     bs_engine::threads::set(n);
     let t = bs_engine::threads::get();
-    bs_ngspice::set_omp_threads(t);
+    // ngspice's OpenMP BSIM evaluation: 1 -> 2 -> 4 threads cut a 1000-transistor BSIM4 run from 4.8 s to 2.9 s and
+    // 2.1 s; 8 and 16 gave nothing more and 23 was slower again (project notes)
+    bs_ngspice::set_omp_threads(t.min(4));
     // ngspice runs that overlap (verify circuits, a parameter step's values) go to worker processes
     bs_ngspice::set_parallel(t);
 }
