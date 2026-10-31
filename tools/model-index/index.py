@@ -528,7 +528,7 @@ def scan_file(src_name, root, path, out, stats):
                     out.append(e)
             else:
                 stack.append({"name": name, "pins": header_pins(rest), "line": ln, "inner": set(), "comment": last_comment,
-                              "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None})
+                              "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None, "ndev": 0, "nblk": 0})
             last_comment = ""
             continue
         if stack and PROTECT_RE.match(st):
@@ -537,7 +537,7 @@ def scan_file(src_name, root, path, out, stats):
             if stack:
                 sc = stack.pop()
                 if not stack:
-                    header = " ".join(header_lines) + " " + sc["comment"]
+                    header = file_header(header_lines, sc)
                     kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
                     e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect,
                               file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt")
@@ -557,6 +557,10 @@ def scan_file(src_name, root, path, out, stats):
                 stack[0]["template"] = "PLD template: needs the JEDEC fuse file of a programmed device"
             elif p in ("ram", "rom"):
                 stack[0]["template"] = f"{p.upper()} template: needs the memory contents of a programmed device"
+        if stack and st[:1] in "qQmMjJdD":
+            stack[-1]["ndev"] += 1
+        elif stack and st[:1] in "xXeEgGfFhHbBuUaA":
+            stack[-1]["nblk"] += 1
         if stack and st[:1] in "mM" and stack[-1]["first_m"] is None:
             stack[-1]["first_m"] = mos_model_token(st)
         if stack and st[:1] in "xX":
@@ -566,7 +570,7 @@ def scan_file(src_name, root, path, out, stats):
         if stack and not stack[-1]["encrypted"] and len(st) > 60 and re.fullmatch(r"[0-9A-Fa-f ]+", st):
             stack[-1]["encrypted"] = True  # hex payload = encrypted body
     for sc in stack:  # unterminated subckts (common in encrypted files)
-        header = " ".join(header_lines) + " " + sc["comment"]
+        header = file_header(header_lines, sc)
         kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
         e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect, file_encrypted or sc["encrypted"],
                   sc["pins"], sc["comment"], "subckt")
@@ -663,6 +667,21 @@ def main_polarity(sc, kind):
         if k in ("nmos", "pmos"):
             return k
     return kind
+
+
+def file_header(header_lines, sc):
+    """The words the kind may be taken from: the file header and the subcircuit's own comment. A small discrete wrapper
+    (at most 5 pins, only transistors / diodes inside, at most 8 of them, no IC pin names such as IN / OUT / ADJ / FB)
+    ignores the file header: Micro-Cap
+    `On_Semi.lib` and an NXP diode file say "regulator" at the top, and every transistor and diode in them was filed as
+    a regulator (audit 2026-10-31, agent D). Transistor-level regulators have more devices or blocks and keep it."""
+    toks = set(pin_tokens(sc["pins"]))
+    small = (len(sc["pins"]) <= 5 and sc["inner"] and sc["inner"] <= DISCRETE and sc.get("ndev", 0) <= 8
+             and not toks & (IC_PIN_NAMES | {"adj", "fb", "ref", "sense", "vref", "vfb"}))
+    if small:
+        # the first subcircuit's comment is often the file header itself
+        return "" if sc["comment"] and any(sc["comment"].strip() in h for h in header_lines) else sc["comment"]
+    return " ".join(header_lines) + " " + sc["comment"]
 
 
 def header_pins(rest):

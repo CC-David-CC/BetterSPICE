@@ -79,5 +79,28 @@ class RefineKind(unittest.TestCase):
         self.assertFalse(IX.fully_differential(["out", "in+", "in-"]))
 
 
+
+class FileHeaderWords(unittest.TestCase):
+    """A word in the file header ("regulator") must not file every small transistor / diode wrapper of the library."""
+
+    def scan(self, lines):
+        import tempfile
+        from collections import Counter
+        d = tempfile.mkdtemp(prefix="bs-kinds-")
+        p = os.path.join(d, "On_Semi.lib")
+        with open(p, "w") as fh:
+            fh.write(chr(10).join(["* ON Semiconductor voltage regulator and discrete library"] + lines + [""]))
+        out, st = [], Counter()
+        IX.scan_file("raw", d, p, out, st)
+        return {e["mpn"]: e["kind"] for e in out}
+
+    def test_small_discrete_wrapper_ignores_the_header(self):
+        k = self.scan([".subckt MJE3055 C B E", "Q1 C B E QM", "D1 E C DM", ".model QM NPN(BF=50)", ".model DM D", ".ends",
+                       ".subckt MC7805 IN GND OUT", "Q1 IN 1 OUT QN", "Q2 1 2 GND QN", "Q3 2 3 GND QN", "D1 3 GND DZ", "R1 IN 1 1k",
+                       "Q4 IN 2 OUT QN", ".model QN NPN", ".model DZ D(BV=5.6 IBV=1m)", ".ends"])
+        self.assertEqual(k["MJE3055"], "npn")
+        self.assertEqual(k["MC7805"], "regulator")  # transistor-level regulator keeps the header word
+
+
 if __name__ == "__main__":
     unittest.main()
