@@ -5,6 +5,7 @@ import { rememberPref } from '@/state/ui';
 import sample from '@/shell/samples/models.json';
 import { CATEGORIES } from './categories';
 import { ensureFits, fitOf, loadFit, type Fit } from './fits';
+import { resolveModelId } from './aliases';
 
 export interface Model {
   mpn: string; desc: string; mfr: string; dialect: string;
@@ -182,7 +183,9 @@ function fromCatalog(r: Raw, kind: string): Model {
   if (rb && typeof rb === 'object' && rb.id) m.replacedBy = { id: str(rb.id), mpn: str(rb.mpn), kind: str(rb.kind) || undefined, origin: str(rb.origin) || undefined, reason: str(rb.reason) || undefined };
   if (typeof r.line === 'number') m.line = r.line;
   const src = str(r.source);
-  m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'rawfix' ? `${str(r.file).split('/')[1] ?? ''} vendor download` : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
+  // a part number the model audit gave a renamed entry (its `mpn` stays the definition name Simulate looks up)
+  if (r.part) { m.hay = `${str(r.part).toLowerCase()} ${m.hay}`; m.desc = `${str(r.part)} · ${m.desc}`; }
+  m.origin = src === 'raw' ? str(r.file).split('/')[0] : src === 'rawfix' && str(r.file).startsWith('audit/') ? 'corrected from datasheet' : src === 'rawfix' ? `${str(r.file).split('/')[1] ?? ''} vendor download` : src === 'kicad' ? 'KiCad library' : src === 'ltspice' ? 'LTspice library' : src || undefined;
   return m;
 }
 
@@ -196,9 +199,12 @@ export function replacedText(m: Pick<Model, 'replacedBy'>): string | undefined {
 export async function replacementOf(m: Pick<Model, 'replacedBy'>): Promise<Model | undefined> {
   const r = m.replacedBy;
   if (!r) return undefined;
-  const find = () => models.peek().find(x => x.id === r.id);
+  // a stand-in that the model audit later dropped as a duplicate resolves to its keeper (aliases.json)
+  const id = await resolveModelId(r.id);
+  const find = () => models.peek().find(x => x.id === id);
   let hit = find();
   if (!hit && r.kind) { await ensureKinds([r.kind]); hit = find(); }
+  if (!hit && id !== r.id) { await ensureAll(); hit = find(); }
   return hit;
 }
 
@@ -475,6 +481,8 @@ export function filterModels(q: string, scope: number | string[] | null, active:
 // ---------- live-view fits for parts that name a catalog model without being placed from the library ----------
 /** The fit of catalog id `id` for a part of device type `type` (agent add_part with p.modelId). Loads only fit files. */
 export async function fitById(type: string, id: string): Promise<Fit | undefined> {
+  // an id the model audit dropped as a duplicate (a circuit saved before) finds its keeper's fit (aliases.json)
+  id = await resolveModelId(id);
   for (const k of kindsForType(type)) {
     await ensureFits(k);
     const f = fitOf({ kind: k, id });

@@ -1,7 +1,12 @@
 """Rebuild the model catalog end to end (run on main after merges):
 
     0. restore     retired entries go back into the shards (retire.py restore), so they are judged again
-    1. index       tools/model-index/index.py (catalog shards, fragments.json; bakes status + issues)
+    1. index       tools/model-index/index.py (catalog shards, fragments.json; bakes status + issues); corrected models in
+                   library/raw-fix/audit/<kind>/ are indexed with the rest of library/raw-fix (source `rawfix`)
+    1b. audit      tools/model-index/audit_apply.py apply: the model-audit decisions (tools/model-index/audit/*.json: one
+                   model per part, rekinds, renames, maker / metadata merges, corrected models, retired junk) go into the
+                   shards; aliases.json maps every dropped id to its keeper (saved circuits keep resolving); reversible
+                   with `audit_apply.py restore`
     2. reshard     bspice models reshard (status / params follow the catalog's ids and kinds)
     3. validate    bspice models validate --kind all: every id without a result (new or changed entries) plus,
                    with --retry-broken (default), every broken one, re-run with all current fixes
@@ -31,7 +36,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
-STEPS = ["restore", "index", "reshard", "validate", "rekind", "check", "global-deps", "replace", "bake", "coverage", "retire"]
+STEPS = ["restore", "index", "audit", "reshard", "validate", "rekind", "check", "global-deps", "replace", "bake", "coverage", "retire"]
 
 
 def run(cmd, ok=(0,), **kw):
@@ -73,6 +78,8 @@ def main():
             run(py + [tools("retire.py"), "restore"])
         elif step == "index":
             run(py + [tools("index.py"), "--jobs", str(a.jobs)])
+        elif step == "audit":
+            run(py + [tools("audit_apply.py"), "apply"])
         elif step == "reshard":
             run([a.bspice, "models", "reshard"])
         elif step == "validate":

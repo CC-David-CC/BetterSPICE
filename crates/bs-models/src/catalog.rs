@@ -72,6 +72,35 @@ pub struct Catalog {
     pub dir: PathBuf,
     pub roots: BTreeMap<String, PathBuf>,
     pub files: BTreeMap<String, Vec<String>>,
+    /// Old catalog id -> the id of the entry that now stands for the same part (`aliases.json`, written by
+    /// tools/model-index/audit_apply.py when the model audit drops a duplicate). Saved circuits keep their `modelId`.
+    pub aliases: BTreeMap<String, String>,
+}
+
+/// `aliases.json`: `{"aliases": {old: keeper}}` (or a flat map). Missing or unreadable: no aliases.
+fn load_aliases(dir: &Path) -> BTreeMap<String, String> {
+    let Ok(txt) = std::fs::read_to_string(dir.join("aliases.json")) else { return BTreeMap::new() };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else { return BTreeMap::new() };
+    let m = v.get("aliases").filter(|a| a.is_object()).unwrap_or(&v);
+    m.as_object().map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect()).unwrap_or_default()
+}
+
+/// Follow `id` through `aliases` to the final keeper (chains stop at 32 hops; a cycle returns `id`).
+pub fn resolve_alias(id: &str, aliases: &BTreeMap<String, String>) -> String {
+    let mut cur = id.to_string();
+    let mut seen = std::collections::BTreeSet::new();
+    seen.insert(cur.clone());
+    for _ in 0..32 {
+        match aliases.get(&cur) {
+            None => return cur,
+            Some(n) if seen.contains(n) => return id.to_string(),
+            Some(n) => {
+                cur = n.clone();
+                seen.insert(cur.clone());
+            }
+        }
+    }
+    id.to_string()
 }
 
 impl Catalog {
@@ -87,7 +116,27 @@ impl Catalog {
                 c.sources.into_iter().map(|(k, v)| (k, resolve_root(&v.root, &bases))).collect()
             },
             files: c.files,
+            aliases: load_aliases(dir),
         })
+    }
+
+    /// The id an old `modelId` stands for now: itself, or its keeper through `aliases.json`.
+    pub fn resolve_id(&self, id: &str) -> String {
+        resolve_alias(id, &self.aliases)
+    }
+
+    /// The entry with catalog id `id`, following `aliases.json` when the id was dropped as a duplicate. The bool is
+    /// true when the entry was found through an alias (its `mpn` is then the definition name to use, not the part's).
+    pub fn find_id(&self, id: &str) -> Option<(Entry, bool)> {
+        let find = |want: &str| self.kinds().into_iter().find_map(|k| self.entries(&k).ok().and_then(|es| es.into_iter().find(|e| e.id == want)));
+        if let Some(e) = find(id) {
+            return Some((e, false));
+        }
+        let to = self.resolve_id(id);
+        if to == id {
+            return None;
+        }
+        find(&to).map(|e| (e, true))
     }
 
     /// Default location: `$BETTERSPICE_CATALOG`, else `ui/public/catalog` under the working directory, the
@@ -274,6 +323,33 @@ mod tests {
         // ${VAR}: environment expansion
         std::env::set_var("BS_ROOT_TEST_VAR", &a);
         assert_eq!(resolve_root("${BS_ROOT_TEST_VAR}/sources/models/KiCad", &bases), a.join("sources/models/KiCad"));
+        let _ = std::fs::remove_dir_all(&t);
+    }
+
+    #[test]
+    fn old_ids_resolve_through_aliases() {
+        let t = std::env::temp_dir().join(format!("bs-aliases-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        let e = |id: &str, mpn: &str| format!(r#"{{"id":"{id}","mpn":"{mpn}","kind":"npn","file":"a/{mpn}.lib","line":1,"source":"raw","type":"model:NPN"}}"#);
+        std::fs::write(t.join("categories.json"), r#"{"sources":{"raw":{"root":"library/raw"}},"files":{"npn":["models-npn.json"]}}"#).unwrap();
+        std::fs::write(t.join("models-npn.json"), format!("[{},{}]", e("keep1", "13003"), e("keep2", "2N3904"))).unwrap();
+        // a dropped duplicate, a chain (old -> dropped -> keeper), a cycle and an alias to nowhere
+        std::fs::write(t.join("aliases.json"), r#"{"generated":"x","aliases":{"dup1":"keep1","old0":"dup2","dup2":"keep2","c1":"c2","c2":"c1","gone":"nowhere"}}"#).unwrap();
+        let c = Catalog::open(&t).unwrap();
+        assert_eq!(c.resolve_id("dup1"), "keep1");
+        assert_eq!(c.resolve_id("old0"), "keep2");
+        assert_eq!(c.resolve_id("keep1"), "keep1");
+        assert_eq!(c.resolve_id("c1"), "c1");
+        let (hit, via) = c.find_id("keep2").unwrap();
+        assert_eq!((hit.id.as_str(), via), ("keep2", false));
+        let (hit, via) = c.find_id("old0").unwrap();
+        assert_eq!((hit.id.as_str(), hit.mpn.as_str(), via), ("keep2", "2N3904", true));
+        assert!(c.find_id("gone").is_none());
+        assert!(c.find_id("c1").is_none());
+        // no aliases.json: plain lookups only
+        std::fs::remove_file(t.join("aliases.json")).unwrap();
+        let c = Catalog::open(&t).unwrap();
+        assert!(c.aliases.is_empty() && c.find_id("dup1").is_none() && c.find_id("keep1").is_some());
         let _ = std::fs::remove_dir_all(&t);
     }
 

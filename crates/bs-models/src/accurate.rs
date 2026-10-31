@@ -110,22 +110,20 @@ fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog
             &p.id,
         ));
     };
-    for k in c.kinds() {
-        if let Ok(es) = c.entries(&k) {
-            if let Some(e) = es.iter().find(|e| e.id == id) {
-                if let Some(path) = c.path_of(e) {
-                    // the catalog lists every model it indexed, but the files are not installed everywhere (the
-                    // installer ships no vendor libraries): say so instead of an ngspice "cannot open" later
-                    if !path.is_file() {
-                        return Err(err(
-                            format!("{}: the vendor model file for {} is not installed on this computer (expected at {}).", p.id, e.mpn, path.display()),
-                            "Vendor model files come with the separate BetterSPICE Model library package: install it (or reinstall it if this file is missing), or download the model from the maker and set p.lib to it (Assign model).",
-                            &p.id,
-                        ));
-                    }
-                    return Ok((path, if model.is_empty() { e.mpn.clone() } else { model }));
-                }
+    // an id the model audit dropped as a duplicate resolves to its keeper (aliases.json); the keeper's own definition
+    // name is used then, since the old p.model may be spelled differently in the keeper's file
+    if let Some((e, via_alias)) = c.find_id(id) {
+        if let Some(path) = c.path_of(&e) {
+            // the catalog lists every model it indexed, but the files are not installed everywhere (the
+            // installer ships no vendor libraries): say so instead of an ngspice "cannot open" later
+            if !path.is_file() {
+                return Err(err(
+                    format!("{}: the vendor model file for {} is not installed on this computer (expected at {}).", p.id, e.mpn, path.display()),
+                    "Vendor model files come with the separate BetterSPICE Model library package: install it (or reinstall it if this file is missing), or download the model from the maker and set p.lib to it (Assign model).",
+                    &p.id,
+                ));
             }
+            return Ok((path, if model.is_empty() || via_alias { e.mpn.clone() } else { model }));
         }
     }
     Err(err(format!("{}: modelId {id} is not in the model catalog.", p.id), "Pick the model again in Assign model.", &p.id))

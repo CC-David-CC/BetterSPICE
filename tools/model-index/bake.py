@@ -66,6 +66,12 @@ def bake(cat, check=None, quiet=False, replacements=os.path.join(HERE, "replacem
     status = load_status(cat)
     issues = load_issues(check)
     repl = load_replacements(replacements)
+    # a replacement that the model audit dropped as a duplicate points at its keeper (audit_apply.py, aliases.json)
+    ap = os.path.join(cat, "aliases.json")
+    if os.path.isfile(ap):
+        with open(ap, encoding="utf-8") as fh:
+            aliases = json.load(fh).get("aliases", {})
+        repl = {k: (dict(v, id=aliases[v["id"]]) if isinstance(v, dict) and v.get("id") in aliases else v) for k, v in repl.items()}
     counts = {"w": 0, "c": 0, "e": 0, "b": 0, "p": 0, "none": 0, "issue": 0, "replaced": 0}
     for kind, files in cats["files"].items():
         for fn in files:

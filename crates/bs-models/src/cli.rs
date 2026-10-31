@@ -784,11 +784,17 @@ fn show(pos: &[String], opts: &[(String, String)]) -> i32 {
         }
     };
     let mut found = vec![];
+    // an id the model audit dropped as a duplicate shows its keeper (aliases.json), with `aliasOf` naming the old id
+    let keeper = cat.resolve_id(&q);
     for k in kinds(&cat, opts) {
         let Ok(es) = cat.entries(&k) else { continue };
         let st = pool::load_status(&cat.dir.join("model-status"), &k);
         let pa = load_params(&cat.dir.join("model-params"), &k);
-        for e in es.iter().filter(|e| e.id == q || e.mpn.to_ascii_lowercase() == q) {
+        for e in es.iter().filter(|e| e.id == q || e.mpn.to_ascii_lowercase() == q || (keeper != q && e.id == keeper)) {
+            if keeper != q && e.id == keeper {
+                found.push(json!({ "entry": e, "status": st.get(&e.id), "params": pa.get(&e.id), "aliasOf": q }));
+                continue;
+            }
             found.push(json!({ "entry": e, "status": st.get(&e.id), "params": pa.get(&e.id) }));
         }
     }
