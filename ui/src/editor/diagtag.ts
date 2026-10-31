@@ -7,6 +7,7 @@ const TITLE: Record<string, string> = {
   E_VSRC_SHORT: 'Shorted source', E_ISRC_OPEN: 'Current source open', E_PARAM: 'Bad value', E_SINGULAR: 'No solution',
   E_NEWTON: 'Did not converge', E_TIMESTEP: 'Step too small', E_MODEL: 'Model problem', E_SCRIPT: 'Script error',
   E_PARSE: 'Unreadable', E_NUMERIC: 'Numeric error',
+  W_MODEL_RETIRED: 'Retired model', W_LIVE_GENERIC: 'Generic in live view',
 };
 
 export function diagTag(d: Pick<Diag, 'code' | 'message'>): string {

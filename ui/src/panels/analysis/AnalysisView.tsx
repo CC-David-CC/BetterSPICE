@@ -16,6 +16,8 @@ import type { AnalysisKind, BodeResult, Waves } from './types';
 import { prettyNetText } from '@/editor/netname';
 import { root } from '@/state/circuit';
 import { summarizeEngineError } from './engineError';
+import { modelDiags } from '@/state/modelDiags';
+import { noticeSummary } from '@/panels/library/noticeText';
 
 /** A failed run: a short plain summary first (what stopped, the likely cause, what to try, the Diagnostics entry's fix),
  *  the engine's full log behind "Show full log" (one line per log line, scrollable, with Copy). */
@@ -266,6 +268,16 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
         {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={removeExtraTraces}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
+        {(() => {
+          // the live view and Simulate can differ for these parts: say which one a plot comes from
+          const ns = noticeSummary(modelDiags.value);
+          if (!ns.generic.length && !ns.retired.length) return null;
+          return <span class="chip an-livenote" role="note" title={`${ns.generic.length ? `The live view has no fitted values for the vendor model of ${ns.generic.join(', ')}: it runs a generic device there, while Simulate runs the vendor model. ` : ''}${ns.retired.length ? `${ns.retired.join(', ')}: the catalog model was retired, see Diagnostics for the reason.` : ''}`}>
+            {ns.generic.length > 0 && <>Simulate uses the vendor model of {ns.generic.join(', ')}; the live view uses a generic one</>}
+            {ns.generic.length > 0 && ns.retired.length > 0 && ' · '}
+            {ns.retired.length > 0 && <>Retired model on {ns.retired.join(', ')}</>}
+          </span>;
+        })()}
         {r && (() => {
           // which run the plot shows (this tab's own), and whether the circuit changed since
           const lr = lastRun.value, rt = root.value, edited = !!lr && (rt.parts !== lr.parts || rt.wires !== lr.wires);

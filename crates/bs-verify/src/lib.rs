@@ -261,7 +261,24 @@ pub fn auto_spec(c: &Circuit) -> Result<Spec, String> {
         a.push(AnalysisSpec::Ac { source: src.id.clone(), fstart: f / 1000.0, fstop: f * 1000.0, ppd: 10, signals: vec![] });
     }
     let vendor = has_vendor(c);
+    // An inductive circuit that switches (a converter, a transformer rectifier) at the suite's reltol 1e-6: ngspice's
+    // default abstol of 1 pA makes its local-error control chase picoamps of the diode / MOSFET charge at every
+    // switching edge, so each edge costs thousands of tiny steps. cuk.bsc ran for more than 20 minutes (2.2 GB),
+    // sepic.bsc for 111 s, bridge-rectifier-transformer.bsc for more than 90 s; at abstol 1 nA (still 1e-9 of an
+    // ampere-level circuit) they take seconds and the same signals agree with the live engine. The engine runs with
+    // the same abstol, so both sides keep one tolerance.
+    let has = |kinds: &[&str]| c.parts.iter().any(|p| kinds.contains(&p.kind.as_str()));
+    // Only these two shapes: a pulse-driven inductor / transformer circuit with a switching device (every converter), and
+    // a transformer rectifier. Sine-driven LC circuits with a diode or a transistor (crystal radio, class-C amplifier,
+    // LC choke filter) pass at the default abstol and lost accuracy at 1 nA, so they keep it.
+    let switching = (has(&["ind", "xfmr"]) && has(&["diode", "led", "nmos", "pmos", "npn", "pnp", "switch"]) && has(&["vpulse", "vsquare"]))
+        || (has(&["xfmr"]) && has(&["diode"]) && has(&["vsin"]));
+    let mut options = std::collections::BTreeMap::new();
+    if switching {
+        options.insert("abstol".to_string(), 1e-9);
+    }
     Ok(Spec {
+        options,
         note: if vendor {
             "auto spec (no .verify.json), vendor subckt with behavioural equivalent: ngspice runs the vendor model at its default reltol 1e-3 (as Simulate does), bs-engine the equivalent".into()
         } else {

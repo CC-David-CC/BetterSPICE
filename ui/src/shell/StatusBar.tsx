@@ -8,6 +8,8 @@ import { CATALOG } from '@/editor/symbols/index';
 import { isDesktop } from '@/agent/desktop';
 import { appInfo, type PspiceInfo } from '@/agent/desktop-shell';
 import { threadSetting, lastRunThreads, threadsLabel, autoThreads, cores } from '@/state/threads';
+import { modelDiags } from '@/state/modelDiags';
+import { noticeSummary } from '@/panels/library/noticeText';
 
 /** The accurate engine as the backend reports it (desktop: ngspice found or not, from app_info). */
 const accurate = computed(() => {
@@ -45,6 +47,9 @@ const toolHint = computed<string | null>(() => {
   }
 });
 
+/** Parts of the open sheet whose model is retired, or has no live-view fit (so the live view runs a generic device). */
+const modelNote = computed(() => noticeSummary(modelDiags.value));
+
 const errs = computed(() => badgeDiags.value.filter(d => d.severity === 'error').length);
 const warns = computed(() => badgeDiags.value.filter(d => d.severity !== 'error').length);
 
@@ -53,6 +58,8 @@ export function StatusBar() {
     <footer class={'status' + (toolHint.value ? ' tooling' : '')}>
       <span title="Live engine: real MNA, Newton, companion models">Engine <b>Live MNA · {emptySheet.value ? 'idle' : engineName.value === 'wasm' ? 'WASM' : 'JS'}{emptySheet.value ? '' : halted.value ? ' · halted' : running.value ? ' · running' : ' · paused'}</b></span>
       <span title={accurate.value.tip} class={accurate.value.ok ? undefined : 'warn'}>Accurate <b>{accurate.value.text}</b></span>
+      {modelNote.value.generic.length > 0 && <span class="warn" title={`The live view has no fitted values for the vendor model of ${modelNote.value.generic.join(', ')}, so it runs a generic device there; Simulate (F5) runs the vendor model. Open Diagnostics for each part.`}>Live view <b>generic model: {modelNote.value.generic.join(', ')}</b></span>}
+      {modelNote.value.retired.length > 0 && <span class="warn" title={`The catalog model of ${modelNote.value.retired.join(', ')} was retired because it does not run, so Simulate cannot load it. Open Diagnostics for the reason.`}>Retired model <b>{modelNote.value.retired.join(', ')}</b></span>}
       <span class="opt">Step <b>{eng(dt.value, 's')}</b></span><span class="opt">Cost <b>{usPerStep.value && !emptySheet.value ? usPerStep.value.toFixed(1) + ' µs/step' : '–'}</b></span>
       <span class="opt">Nodes <b>{nodeCount.value}</b></span>
       <span class="opt" title={`Threads setting (Simulate > Threads): ${threadSetting.value === 'auto' ? `Auto, ${autoThreads()} of ${cores()} cores` : `${threadSetting.value} of ${cores()} cores`}. A parameter step runs its values side by side; one transient always runs on one thread.`}>

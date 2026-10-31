@@ -16,6 +16,7 @@ import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, type DigitalState } from '../logic/digital';
 import { pushConsole, showToast, viewMode } from './ui';
+import { modelDiags } from './modelDiags';
 
 export interface LiveFrame extends Frame {
   /** wire currents, index = doc.wires index, positive from end a to end b */
@@ -70,7 +71,7 @@ const loadDiags = signal<Diag[]>([]);
 const runDiags = signal<Diag[]>([]);
 const engineDiags = signal<Diag[]>([]);
 /** Every diagnostic: editor (file / op), engine load (pre-solve checks), runtime (E_NEWTON, ...). Exact engine messages. */
-export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value]);
+export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value]);
 
 /** Scope samples in the live ring: a few per pixel of a wide screen, so the whole window (zoomed out) costs little;
  *  detail comes from sampling faster when the scope is zoomed in (setZoomSpan), like a real scope's time/div. */

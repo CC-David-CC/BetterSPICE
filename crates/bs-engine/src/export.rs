@@ -262,10 +262,191 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             let nets: Vec<String> = (0..p.nets.len()).map(n).collect();
             crate::devices::ext::tline::spice(p, &elem(id, 'X'), &nets, out, models);
         }
+        "opamp" => export_opamp(p, &n, out),
+        "vref" => export_vref(p, &n, out),
+        "pwmgen" => export_pwmgen(p, &n, out),
+        "deadtime" => export_deadtime(p, &n, out, models),
         other => {
             let nets: Vec<String> = (0..p.nets.len()).map(n).collect();
             out.push_str(&format!("* {} ({}) on {}: approximate-class model, not exported\n", id, other, nets.join(" ")));
         }
+    }
+}
+
+/// ngspice text of the smooth helpers the behavioural exports below share (devices/num.rs).
+fn sp_pos(x: &str, w: f64) -> String {
+    // pos(x, w): 0 for x <= 0, x^2 / 2w up to w, then x - w/2
+    format!("(({x}) > 0 ? (({x}) < {w} ? ({x})*({x})/(2*{w}) : ({x}) - 0.5*{w}) : 0)", w = num(w))
+}
+
+/// `V(node)` of a net in a B-source expression; ngspice's ground is plain 0.
+fn sp_v(net: &str) -> String {
+    if net == "0" {
+        "0".to_string()
+    } else {
+        format!("V({net})")
+    }
+}
+
+/// ln(1 + e^x) without overflow (devices/num.rs softplus).
+fn sp_softplus(x: &str) -> String {
+    format!("(ln(1 + exp(min({x}, 30))) + max(({x}) - 30, 0))")
+}
+
+/// Behavioural op-amp (devices/ics.rs `Opamp`): a slew-limited transconductance (tanh) into a one-ohm pole node with
+/// the gain-bandwidth capacitor, an anti-windup clamp past the rails, and a soft-clamped output behind `rout`; the
+/// supply pins carry `iq` and the load current when the part has them. Written as B sources, so it is the same
+/// equations the live engine solves.
+fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
+    let id = &p.id;
+    let two_pi = 2.0 * std::f64::consts::PI;
+    let gain = p.num("gain", 1e5);
+    let gbw = p.num("gbw", 1e6);
+    let slew = p.num("slew", 1e6);
+    let cpole = gain / (two_pi * gbw);
+    let ilim = slew * cpole;
+    let (vos, rail, iq) = (p.num("vos", 0.0), p.num("rail", 0.0), p.num("iq", 1e-3));
+    let rout = p.num("rout", 50.0).max(1e-3);
+    let rails_internal = p.nets.len() < 5;
+    let sd = p.variant.as_deref() == Some("sd") && p.nets.len() >= 6;
+    let node = |s: &str| format!("{}_{}", elem(id, 'X').to_ascii_lowercase(), s);
+    let (pole, hi, lo, w, vt, io) = (node("pole"), node("hi"), node("lo"), node("w"), node("vt"), node("io"));
+    let (inp, inn, outp) = (n(0), n(1), n(2));
+    let (vpos, vneg) = if rails_internal { ("15".to_string(), "-15".to_string()) } else { (sp_v(&n(3)), sp_v(&n(4))) };
+    out.push_str(&format!("* {id} (opamp): behavioural op-amp, gain {} gbw {} slew {} rail {}\n", num(gain), num(gbw), num(slew), num(rail)));
+    // input stage into the pole node
+    out.push_str(&format!("{} 0 {pole} I = {il}*tanh({g}*({vp} - {vn} + {vos})/{il})\n", elem(&format!("{id}_drv"), 'B'), il = num(ilim), g = num(gain), vos = num(vos), vp = sp_v(&inp), vn = sp_v(&inn)));
+    out.push_str(&format!("{} {pole} 0 1\n", elem(&format!("{id}_pole"), 'R')));
+    out.push_str(&format!("{} {pole} 0 {}\n", elem(&format!("{id}_pole"), 'C'), num(cpole)));
+    // output range and its soft clamp
+    out.push_str(&format!("{} {hi} 0 V = {vpos} - {r}\n", elem(&format!("{id}_hi"), 'B'), r = num(rail)));
+    out.push_str(&format!("{} {lo} 0 V = {vneg} + {r}\n", elem(&format!("{id}_lo"), 'B'), r = num(rail)));
+    // anti-windup: strong soft clamp 0.2 V beyond the output range, 10 mV knee
+    let s = 0.01;
+    let over = format!(
+        "{s}*{a} - {s}*{b}",
+        s = num(s),
+        a = sp_softplus(&format!("(V({pole}) - (V({hi}) + 0.2))/{}", num(s))),
+        b = sp_softplus(&format!("((V({lo}) - 0.2) - V({pole}))/{}", num(s)))
+    );
+    out.push_str(&format!("{} {pole} 0 I = {}*({over})\n", elem(&format!("{id}_wnd"), 'B'), num(ilim / s)));
+    out.push_str(&format!("{} {w} 0 V = min(max(0.5*{r}, 1e-3), 0.02*max(abs(V({hi}) - V({lo})), 0.1))\n", elem(&format!("{id}_w"), 'B'), r = num(rail)));
+    // sclamp(pole, lo, hi, w): smooth max with lo, smooth min with hi, corner width w limited to a quarter of the span
+    let ww = format!("min(V({w}), 0.25*(V({hi}) - V({lo})))");
+    let smax = format!("0.5*(V({pole}) + V({lo}) + sqrt((V({pole}) - V({lo}))*(V({pole}) - V({lo})) + {ww}*{ww}))");
+    let smin = format!("0.5*(({smax}) + V({hi}) - sqrt((({smax}) - V({hi}))*(({smax}) - V({hi})) + {ww}*{ww}))");
+    out.push_str(&format!("{} {vt} 0 V = (V({hi}) - V({lo})) > 0 ? ({smin}) : 0.5*(V({lo}) + V({hi}))\n", elem(&format!("{id}_vt"), 'B')));
+    // output stage: current into the out pin
+    let g = if sd { format!("({}*(1/(1 + exp(-({} - ({vneg} + 0.8))/0.05))) + 1e-9)", num(1.0 / rout), sp_v(&n(5))) } else { num(1.0 / rout) };
+    out.push_str(&format!("{} {io} 0 V = {g}*({vo} - V({vt}))\n", elem(&format!("{id}_io"), 'B'), vo = sp_v(&outp)));
+    if outp != "0" {
+        out.push_str(&format!("{} {outp} 0 I = V({io})\n", elem(&format!("{id}_out"), 'B')));
+    }
+    if !rails_internal {
+        // quiescent current while the rails are up, plus the load current from the rail that sources it
+        let sp = format!("max(min({} - {} - 0.5, 1), 0)", sp_v(&n(3)), sp_v(&n(4)));
+        let pw = format!("(({sp})*({sp})*(3 - 2*({sp})))");
+        let up = sp_pos(&format!("-V({io})"), 1e-6);
+        // a rail that is the ground net needs no source: its current goes to ground anyway
+        if n(3) != "0" {
+            out.push_str(&format!("{} {} 0 I = {}*{pw} + {up}\n", elem(&format!("{id}_vp"), 'B'), n(3), num(iq)));
+        }
+        if n(4) != "0" {
+            out.push_str(&format!("{} {} 0 I = -({}*{pw} + {up} + V({io}))\n", elem(&format!("{id}_vn"), 'B'), n(4), num(iq)));
+        }
+    }
+}
+
+/// Voltage reference (devices/ics.rs `Vref`): a source `v` behind `rout` between out and gnd; the shunt variant
+/// (TL431 style: cathode, anode, ref) is the same transconductance curve the live engine uses.
+fn export_vref(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
+    let id = &p.id;
+    let v = p.num("v", 2.5);
+    if p.variant.as_deref() == Some("shunt") {
+        let (k, a, r) = (n(0), n(1), n(2));
+        let x = format!("50*(V({r}) - V({a}) - {})", num(v));
+        let head = format!("(1/(1 + exp(-(V({k}) - V({a}) - 1)/0.1)))");
+        let rev = format!("1e-12*(exp(min((V({a}) - V({k}))/0.0259, 80)) - 1)");
+        out.push_str(&format!("{} {k} {a} I = {}*{head} + 1e-9*(V({k}) - V({a})) - {rev}\n", elem(&format!("{id}_k"), 'B'), sp_pos(&x, 1e-5)));
+    } else {
+        let mid = format!("{}_int", elem(id, 'X').to_ascii_lowercase());
+        out.push_str(&format!("{} {mid} {} DC {}\n", elem(&format!("{id}_ref"), 'V'), n(1), num(v)));
+        out.push_str(&format!("{} {} {mid} {}\n", elem(&format!("{id}_out"), 'R'), n(0), num(p.num("rout", 0.1).max(1e-6))));
+    }
+}
+
+/// PWM generator (devices/mixed.rs `PwmGen`): a sawtooth from `vramp_lo` to `vramp_hi` at `freq` (a PULSE source,
+/// so ngspice lands a step on every period) compared with the control input; the output is `vhi` while the control is
+/// above the ramp (below it when the ramp runs downwards), with edges of `tr`, behind `rout`.
+fn export_pwmgen(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
+    let id = &p.id;
+    let freq = p.num("freq", 1e5).max(1e-3);
+    let (lo, hi) = (p.num("vramp_lo", 0.0), p.num("vramp_hi", 1.0));
+    let (vhi, rout) = (p.num("vhi", 5.0), p.num("rout", 10.0).max(1e-6));
+    let tr = p.num("tr", 1e-8).max(1e-12);
+    let per = 1.0 / freq;
+    let base = elem(id, 'X').to_ascii_lowercase();
+    let (saw, mid) = (format!("{base}_saw"), format!("{base}_int"));
+    let span = hi - lo;
+    let sign = if span < 0.0 { -1.0 } else { 1.0 };
+    let width = span.abs().max(1e-9) * freq * tr;
+    let tf = tr.min(0.5 * per);
+    let gnd = n(2);
+    let gnd_term = if gnd == "0" { String::new() } else { format!(" - V({gnd})") };
+    out.push_str(&format!("* {id} (pwmgen): sawtooth {} to {} at {} Hz against the control input\n", num(lo), num(hi), num(freq)));
+    out.push_str(&format!("{} {saw} 0 DC {} PULSE({} {} 0 {} {} 0 {})\n", elem(&format!("{id}_saw"), 'V'), num(lo), num(lo), num(hi), num(per - tf), num(tf), num(per)));
+    out.push_str(&format!(
+        "{} {mid} {gnd} V = {}*min(max({}*({}{gnd_term} - V({saw}))/{}, 0), 1)\n",
+        elem(&format!("{id}_pwm"), 'B'),
+        num(vhi),
+        num(sign),
+        sp_v(&n(0)),
+        num(width)
+    ));
+    out.push_str(&format!("{} {} {mid} {}\n", elem(&format!("{id}_out"), 'R'), n(1), num(rout)));
+}
+
+/// Dead-time generator (devices/blocks.rs `Deadtime`): a Schmitt input (voltage-controlled switch with the same
+/// thresholds) gives the state s; outA = vhi * min(s, s delayed by td) and outB = vhi * min(1 - s, 1 - s delayed), so
+/// every rising edge waits `td` and every falling edge is immediate, as in the live engine. The delay is an ideal
+/// matched transmission line, the edges are shaped by an RC of about the engine's `tr`, and each output sits behind
+/// `rout`.
+fn export_deadtime(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String, models: &mut String) {
+    let id = &p.id;
+    let vhi = p.num("vhi", 5.0);
+    let vth = p.num("vth", 0.5 * vhi);
+    let hyst = p.num("hyst", 0.02 * vhi.abs()).max(0.0);
+    let rout = p.num("rout", 50.0).max(1e-6);
+    let tr = p.num("tr", 1e-8).max(1e-12);
+    let td = p.num("td", 1e-7).max(0.0);
+    let base = elem(id, 'X').to_ascii_lowercase();
+    let node = |s: &str| format!("{base}_{s}");
+    let (vs, st, sd, gnd) = (node("vs"), node("s"), node("sd"), n(3));
+    let mname = format!("SW_{}", elem(id, 'S'));
+    out.push_str(&format!("* {id} (deadtime): Schmitt input, outA/outB complementary with {} dead time\n", num(td)));
+    out.push_str(&format!("{} {} {gnd} 1e9\n", elem(&format!("{id}_in"), 'R'), n(0)));
+    out.push_str(&format!("{} {vs} 0 DC 1\n", elem(&format!("{id}_vs"), 'V')));
+    out.push_str(&format!("{} {vs} {st} {} {gnd} {mname}\n", elem(&format!("{id}_sw"), 'S'), n(0)));
+    out.push_str(&format!("{} {st} 0 1e3\n", elem(&format!("{id}_pd"), 'R')));
+    models.push_str(&format!(".model {mname} SW(VT={} VH={} RON=1e-3 ROFF=1e12)\n", num(vth), num((0.5 * hyst).max(1e-9))));
+    let delayed = if td > 0.0 {
+        out.push_str(&format!("{} {st} 0 {sd} 0 Z0=1e3 TD={}\n", elem(&format!("{id}_dly"), 'T'), num(td)));
+        out.push_str(&format!("{} {sd} 0 1e3\n", elem(&format!("{id}_ld"), 'R')));
+        sd
+    } else {
+        st.clone()
+    };
+    let tau = 0.26 * tr;
+    for (tag, pin, expr) in [
+        ("a", 1, format!("{}*min(V({st}), V({delayed}))", num(vhi))),
+        ("b", 2, format!("{}*min(1 - V({st}), 1 - V({delayed}))", num(vhi))),
+    ] {
+        let (t, f, o) = (node(&format!("t{tag}")), node(&format!("f{tag}")), node(&format!("o{tag}")));
+        out.push_str(&format!("{} {t} 0 V = {expr}\n", elem(&format!("{id}_t{tag}"), 'B')));
+        out.push_str(&format!("{} {t} {f} 1e3\n", elem(&format!("{id}_f{tag}"), 'R')));
+        out.push_str(&format!("{} {f} 0 {}\n", elem(&format!("{id}_f{tag}"), 'C'), num(tau / 1e3)));
+        out.push_str(&format!("{} {o} {gnd} V = V({f})\n", elem(&format!("{id}_o{tag}"), 'B')));
+        out.push_str(&format!("{} {} {o} {}\n", elem(&format!("{id}_r{tag}"), 'R'), n(pin), num(rout)));
     }
 }
 
@@ -312,7 +493,34 @@ mod tests {
         assert!(s.contains("D1 OUT 0 DM_D1"), "{s}");
         assert!(s.contains("BV=5.1e0"), "{s}");
         assert!(s.contains("I1 0 OUT DC 1e-3"), "{s}");
-        assert!(s.contains("* U1 (opamp)"), "{s}");
+        assert!(s.contains("BU1_DRV"), "{s}");
         assert!(s.trim_end().ends_with(".end"));
+    }
+    /// The analog-pwm-loop parts (op-amp, voltage reference, PWM generator) and the dead-time block used to be
+    /// comments in the deck ("approximate-class model, not exported"), so a vendor model driven from them floated.
+    #[test]
+    fn exports_behavioural_blocks_for_ngspice() {
+        let json = r#"{"bsc":1,"name":"loop","parts":[
+          {"id":"V5","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":5}},
+          {"id":"U1","type":"opamp","variant":"5pin","pins":[[4,0],[4,4],[6,0],[8,0],[8,4]],"p":{"gain":1e5,"gbw":1e6,"slew":5e5,"rail":0.1}},
+          {"id":"VR","type":"vref","pins":[[10,0],[10,4]],"p":{"v":1.25,"rout":0.1}},
+          {"id":"U2","type":"pwmgen","pins":[[12,0],[14,0],[12,4]],"p":{"freq":1e5,"vramp_lo":0,"vramp_hi":3,"vhi":3.3,"rout":10}},
+          {"id":"U3","type":"deadtime","pins":[[16,0],[18,0],[18,4],[16,4]],"p":{"td":2e-7,"vhi":5}},
+          {"id":"G","type":"gnd","pins":[[0,4]]}],
+          "wires":[],"labels":[]}"#;
+        let c = crate::parse(json).unwrap();
+        let s = crate::export::to_spice_deck(&c, &[".op"]);
+        assert!(!s.contains("not exported"), "{s}");
+        // op-amp: slew-limited tanh drive into the pole node with the gain-bandwidth capacitor, rail-limited output
+        assert!(s.contains("BU1_DRV 0 xu1_pole I = ") && s.contains("tanh(") && s.contains("CU1_POLE xu1_pole 0 "), "{s}");
+        assert!(s.contains("BU1_VT ") && s.contains("BU1_OUT "), "{s}");
+        // reference: a source behind rout
+        assert!(s.contains("VR_REF xvr_int ") && s.contains("RVR_OUT "), "{s}");
+        // pwm generator: a sawtooth PULSE source at the frequency, a comparator B source, the output resistor
+        assert!(s.contains("VU2_SAW xu2_saw 0 DC 0 PULSE(0 3e0 0 ") && s.contains("1e-5)"), "{s}");
+        assert!(s.contains("BU2_PWM xu2_int ") && s.contains("RU2_OUT "), "{s}");
+        // dead time: Schmitt switch, delay line of td, complementary outputs
+        assert!(s.contains("SU3_SW ") && s.contains("TU3_DLY ") && s.contains("TD=2e-7"), "{s}");
+        assert!(s.contains("BU3_TA ") && s.contains("BU3_TB ") && s.contains(".model SW_SU3 SW("), "{s}");
     }
 }

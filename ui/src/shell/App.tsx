@@ -14,6 +14,7 @@ import { hotkeysEnabled, uiRequest } from '@/editor';
 import { openCats } from '@/panels/library/Library';
 import { registerCoreCommands } from './coreCommands';
 import { installAutosave } from '@/state/autosave';
+import { watchModelNotices } from '@/panels/library/modelNotices';
 import { docDiags } from '@/state/circuit';
 import { showToast } from '@/state/ui';
 import { isDesktop } from '@/agent/desktop';
@@ -82,7 +83,10 @@ export function App() {
     // dev server only: ?open=<url of a .bsc> opens that circuit (e.g. /@fs/C:/path/to/file.bsc)
     const op = q.get('open');
     if (op && import.meta.env.DEV) fetch(op).then(r => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`)))).then(d => openDoc(d, op.split('/').pop())).catch(e => console.error(`?open=${op}: ${e}`));
-    return installHotkeys(() => dialog.value !== null || openMenu.value !== null, () => !hotkeysEnabled.peek() && dialog.value === null && openMenu.value === null);
+    // retired catalog models and vendor models without a live-view fit are flagged on the part (panels/library/modelNotices)
+    const stopNotices = watchModelNotices();
+    const stopKeys = installHotkeys(() => dialog.value !== null || openMenu.value !== null, () => !hotkeysEnabled.peek() && dialog.value === null && openMenu.value === null);
+    return () => { stopNotices(); stopKeys?.(); };
   }, []);
   // requests from the editor: double-click a part -> inspector; place a power block -> library section
   // a file that cannot be opened / reloaded / saved: say so at once (the diagnostic alone was only a badge count)

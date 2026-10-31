@@ -75,6 +75,85 @@ pub struct Catalog {
     /// Old catalog id -> the id of the entry that now stands for the same part (`aliases.json`, written by
     /// tools/model-index/audit_apply.py when the model audit drops a duplicate). Saved circuits keep their `modelId`.
     pub aliases: BTreeMap<String, String>,
+    /// Entries the audit retired because they cannot be made to run (read on first use, see [`Catalog::retired_of`]).
+    retired: std::sync::OnceLock<BTreeMap<String, Retired>>,
+}
+
+/// A catalog entry that was retired (`library/broken/catalog/<kind>.json`, or `retired.json` next to the catalog): it
+/// no longer runs anywhere in BetterSPICE, and `reason` says why. Circuits that stored its id (or the id of a dropped
+/// duplicate whose keeper it was) report this instead of "not in the model catalog".
+#[derive(Clone, Debug, Deserialize, serde::Serialize)]
+pub struct Retired {
+    pub id: String,
+    pub mpn: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub kind: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub maker: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub reason: String,
+}
+
+/// A JSON null (the broken records have `"maker": null` when the catalog entry had no maker) reads as "".
+fn null_as_empty<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(d)?.unwrap_or_default())
+}
+
+impl Retired {
+    /// "OPA2189 (opamp, Texas Instruments) was retired from the model catalog: <reason>"
+    pub fn sentence(&self) -> String {
+        let who = [self.kind.as_str(), self.maker.as_str()].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(", ");
+        let who = if who.is_empty() { String::new() } else { format!(" ({who})") };
+        let reason = self.reason.trim().trim_end_matches('.');
+        format!("{}{who} was retired from the model catalog: {}.", self.mpn, if reason.is_empty() { "it does not run in BetterSPICE" } else { reason })
+    }
+}
+
+/// `retired.json` (`{"retired": {id: {mpn, kind, maker, reason}}}`, written by tools/model-index/retire.py) when the
+/// catalog folder has it, else the broken folder of a source checkout or install (`library/broken/catalog/*.json`).
+fn load_retired(dir: &Path) -> BTreeMap<String, Retired> {
+    let mut out = BTreeMap::new();
+    if let Ok(txt) = std::fs::read_to_string(dir.join("retired.json")) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) {
+            if let Some(m) = v.get("retired").and_then(|r| r.as_object()) {
+                for (id, e) in m {
+                    let g = |k: &str| e.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+                    out.insert(id.clone(), Retired { id: id.clone(), mpn: g("mpn"), kind: g("kind"), maker: g("maker"), reason: g("reason") });
+                }
+            }
+        }
+        if !out.is_empty() {
+            return out;
+        }
+    }
+    let mut roots: Vec<PathBuf> = std::env::var_os("BETTERSPICE_BROKEN").map(PathBuf::from).into_iter().collect();
+    for up in [dir.join("..").join("..").join(".."), dir.join(".."), dir.join("..").join("..")] {
+        roots.push(up.join("library").join("broken").join("catalog"));
+        roots.push(up.join("broken").join("catalog"));
+    }
+    for r in roots {
+        let Ok(rd) = std::fs::read_dir(&r) else { continue };
+        for f in rd.flatten().map(|e| e.path()).filter(|p| p.extension().map(|x| x == "json").unwrap_or(false)) {
+            if f.file_name().map(|n| n.to_string_lossy().starts_with('_')).unwrap_or(false) {
+                continue;
+            }
+            let Ok(txt) = std::fs::read_to_string(&f) else { continue };
+            #[derive(Deserialize)]
+            struct Shard {
+                #[serde(default)]
+                entries: Vec<Retired>,
+            }
+            if let Ok(sh) = serde_json::from_str::<Shard>(&txt) {
+                for e in sh.entries {
+                    out.insert(e.id.clone(), e);
+                }
+            }
+        }
+        if !out.is_empty() {
+            break;
+        }
+    }
+    out
 }
 
 /// `aliases.json`: `{"aliases": {old: keeper}}` (or a flat map). Missing or unreadable: no aliases.
@@ -117,6 +196,7 @@ impl Catalog {
             },
             files: c.files,
             aliases: load_aliases(dir),
+            retired: Default::default(),
         })
     }
 
@@ -137,6 +217,27 @@ impl Catalog {
             return None;
         }
         find(&to).map(|e| (e, true))
+    }
+
+    /// The retired entry `id` stands for: itself, or the keeper of the duplicate it was dropped for (`aliases.json`),
+    /// when that entry was retired. The bool is true when the match came through an alias. `None` for an id the
+    /// catalog still lists or has never heard of.
+    pub fn retired_of(&self, id: &str) -> Option<(&Retired, bool)> {
+        let all = self.retired.get_or_init(|| load_retired(&self.dir));
+        if let Some(r) = all.get(id) {
+            return Some((r, false));
+        }
+        let to = self.resolve_id(id);
+        if to == id {
+            return None;
+        }
+        all.get(&to).map(|r| (r, true))
+    }
+
+    /// Retired entries named `mpn` (any case): `bspice models show <mpn>` for a part that is no longer listed.
+    pub fn retired_by_mpn(&self, mpn: &str) -> Vec<&Retired> {
+        let all = self.retired.get_or_init(|| load_retired(&self.dir));
+        all.values().filter(|r| r.mpn.eq_ignore_ascii_case(mpn)).collect()
     }
 
     /// Default location: `$BETTERSPICE_CATALOG`, else `ui/public/catalog` under the working directory, the
@@ -350,6 +451,32 @@ mod tests {
         std::fs::remove_file(t.join("aliases.json")).unwrap();
         let c = Catalog::open(&t).unwrap();
         assert!(c.aliases.is_empty() && c.find_id("dup1").is_none() && c.find_id("keep1").is_some());
+        let _ = std::fs::remove_dir_all(&t);
+    }
+
+    #[test]
+    fn retired_ids_and_their_duplicates_report_the_reason() {
+        let t = std::env::temp_dir().join(format!("bs-retired-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        std::fs::write(t.join("categories.json"), r#"{"sources":{"raw":{"root":"library/raw"}},"files":{"opamp":["models-opamp.json"]}}"#).unwrap();
+        std::fs::write(t.join("models-opamp.json"), r#"[{"id":"ok1","mpn":"OPOK","kind":"opamp","file":"a.lib","line":1,"source":"raw","type":"subckt"}]"#).unwrap();
+        std::fs::write(t.join("aliases.json"), r#"{"aliases":{"dup":"gone","dup2":"dup","okdup":"ok1"}}"#).unwrap();
+        std::fs::write(t.join("retired.json"), r#"{"retired":{"gone":{"mpn":"OPGONE","kind":"opamp","maker":"Acme","reason":"Runs, but no pin order tried regulates."}}}"#).unwrap();
+        let c = Catalog::open(&t).unwrap();
+        // the keeper retired: the id itself, a dropped duplicate and a chain of duplicates all say why
+        let (r, via) = c.retired_of("gone").unwrap();
+        assert_eq!((r.mpn.as_str(), via), ("OPGONE", false));
+        assert!(r.sentence().contains("OPGONE (opamp, Acme) was retired from the model catalog: Runs, but no pin order tried regulates."), "{}", r.sentence());
+        assert_eq!(c.retired_of("dup").map(|(r, v)| (r.id.clone(), v)), Some(("gone".to_string(), true)));
+        assert_eq!(c.retired_of("dup2").map(|(r, v)| (r.id.clone(), v)), Some(("gone".to_string(), true)));
+        // still listed, or never known: not retired
+        assert!(c.retired_of("ok1").is_none() && c.retired_of("okdup").is_none() && c.retired_of("nowhere").is_none());
+        assert!(c.find_id("dup").is_none());
+        assert_eq!(c.retired_by_mpn("opgone").len(), 1);
+        // no retired.json and no broken folder: nothing is retired
+        std::fs::remove_file(t.join("retired.json")).unwrap();
+        let c = Catalog::open(&t).unwrap();
+        assert!(c.retired_of("gone").is_none());
         let _ = std::fs::remove_dir_all(&t);
     }
 

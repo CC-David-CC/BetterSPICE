@@ -798,6 +798,21 @@ fn show(pos: &[String], opts: &[(String, String)]) -> i32 {
             found.push(json!({ "entry": e, "status": st.get(&e.id), "params": pa.get(&e.id) }));
         }
     }
+    if found.is_empty() {
+        // retired entries are not in the shards any more: name the reason instead of printing nothing
+        if let Some((r, via_alias)) = cat.retired_of(&q) {
+            println!("{}", serde_json::to_string_pretty(&json!([{ "retired": r, "reason": r.reason, "message": format!("retired: {}", r.sentence()), "aliasOf": if via_alias { json!(q) } else { json!(null) } }])).unwrap_or_default());
+            eprintln!("bspice models show: retired: {}", r.sentence());
+            return 1;
+        }
+        let by_name = cat.retired_by_mpn(&q);
+        if !by_name.is_empty() {
+            let rows: Vec<_> = by_name.iter().map(|r| json!({ "retired": r, "reason": r.reason, "message": format!("retired: {}", r.sentence()) })).collect();
+            println!("{}", serde_json::to_string_pretty(&rows).unwrap_or_default());
+            eprintln!("bspice models show: retired: {}", by_name[0].sentence());
+            return 1;
+        }
+    }
     println!("{}", serde_json::to_string_pretty(&found).unwrap_or_default());
     if found.is_empty() {
         1

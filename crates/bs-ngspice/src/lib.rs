@@ -607,7 +607,8 @@ fn error_lines(lines: &[String]) -> Vec<String> {
                 || lower.contains("simulation(s) aborted")
                 || lower.contains("analysis failed")
                 || lower.contains("iteration limit reached");
-            hit && !lower.contains("no error") && !lower.contains("errors: 0")
+            // ngspice echoes the deck's title as "Circuit: <title>": a title like "op-amp error amp" is not an error
+            hit && !lower.starts_with("circuit:") && !lower.starts_with("title:") && !lower.contains("no error") && !lower.contains("errors: 0")
         })
         .collect()
 }
@@ -1177,5 +1178,20 @@ mod tests {
             let e = s.load_netlist(&["* bad", "R1 a 0", ".op", ".end"]);
             assert!(e.is_err(), "bad netlist should fail");
         }
+    }
+}
+
+#[cfg(test)]
+mod title_echo_tests {
+    use super::error_lines;
+
+    /// "Analog voltage-mode buck: op-amp error amp + PWM modulator" (examples/digital-control/analog-pwm-loop.bsc) was
+    /// rejected as "ngspice rejected the netlist" because ngspice echoes the title and it contains " error".
+    #[test]
+    fn a_title_that_says_error_is_not_an_error() {
+        let out = vec!["stdout Circuit: * analog voltage-mode buck: op-amp error amp + pwm modulator".to_string(), "stdout Note: gnd in a subcircuit is not set to 0 automatically".to_string()];
+        assert!(error_lines(&out).is_empty(), "{:?}", error_lines(&out));
+        let real = vec!["stderr Error: unknown subckt: x1".to_string(), "stdout Circuit: * error amp".to_string()];
+        assert_eq!(error_lines(&real), vec!["Error: unknown subckt: x1".to_string()]);
     }
 }

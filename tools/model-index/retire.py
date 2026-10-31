@@ -164,6 +164,8 @@ def restore(cat, broken_dir=os.path.join(REPO, "library", "broken"), quiet=False
                     n += 1
             save_json(target, arr)
         os.remove(p)
+    if os.path.isfile(os.path.join(cat, "retired.json")):
+        os.remove(os.path.join(cat, "retired.json"))
     # copies of retired model files are no longer needed once their entries are back
     shutil.rmtree(os.path.join(broken_dir, "files"), ignore_errors=True)
     for f in ("index.csv",):
@@ -239,11 +241,23 @@ def retire(cat, manifest=os.path.join(HERE, "vendor-fetch.json"), fetched=(os.pa
         recount(cat, cats, broken_dir)
         write_readme(os.path.join(broken_dir, "README.md"), out, now)
         write_index(os.path.join(broken_dir, "index.csv"), out)
+        write_retired_json(cat, out, now)
         if copy_files:
             copy_models(out, roots, os.path.join(broken_dir, "files"))
     if not quiet:
         print(f"retired {n} entries" + (" (dry run)" if dry_run else "") + ": " + ", ".join(f"{k} {len(v)}" for k, v in sorted(out.items())))
     return out
+
+
+def write_retired_json(cat, out, now):
+    """ui/public/catalog/retired.json: id -> {mpn, kind, maker, reason} of every retired entry, small enough for the app
+    to fetch on demand. A circuit that stored a retired id (or the id of a duplicate whose keeper was retired, see
+    aliases.json) is told "retired: <reason>" by the app and by bspice instead of "not found"."""
+    rows = {}
+    for kind, rs in out.items():
+        for r in rs:
+            rows[r["id"]] = {"mpn": r["mpn"], "kind": kind, "maker": r.get("maker") or "", "reason": (r.get("reason") or "")[:300]}
+    save_json(os.path.join(cat, "retired.json"), {"generated": now, "count": len(rows), "about": "retired catalog entries (library/broken/catalog has the full records)", "retired": rows})
 
 
 def write_index(path, out):

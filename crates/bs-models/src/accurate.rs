@@ -126,6 +126,15 @@ fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog
             return Ok((path, if model.is_empty() || via_alias { e.mpn.clone() } else { model }));
         }
     }
+    // an id the audit retired (or whose duplicate keeper it retired): say so, with the reason, instead of "not found"
+    if let Some((r, via_alias)) = c.retired_of(id) {
+        let alias = if via_alias { format!(" (modelId {id} is a duplicate of {}, which was retired)", r.id) } else { String::new() };
+        return Err(err(
+            format!("{}: retired: {}{alias}", p.id, r.sentence()),
+            "Pick another model in Assign model; the retired entries and what was tried for each are listed in library/broken/index.csv (bspice models show <id> names the reason).",
+            &p.id,
+        ));
+    }
     Err(err(format!("{}: modelId {id} is not in the model catalog.", p.id), "Pick the model again in Assign model.", &p.id))
 }
 

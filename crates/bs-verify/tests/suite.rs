@@ -70,3 +70,79 @@ fn approximate_closed_form_fixtures_run() {
         }
     }
 }
+
+fn example(rel: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples").join(rel)
+}
+
+/// First time the series crosses `thr` going `up` after `after`.
+fn crossing(x: &[f64], y: &[f64], thr: f64, up: bool, after: f64) -> Option<f64> {
+    (1..x.len()).find(|&i| x[i] > after && ((y[i - 1] < thr) != (y[i] < thr)) && ((y[i] >= thr) == up)).map(|i| x[i - 1] + (thr - y[i - 1]) * (x[i] - x[i - 1]) / (y[i] - y[i - 1]))
+}
+
+/// The auto spec of a switching converter relaxes ngspice's absolute current tolerance (abstol 1 pA made cuk.bsc run for
+/// more than 20 minutes and sepic.bsc for 111 s at the suite's reltol 1e-6); a plain RC keeps the defaults.
+#[test]
+fn auto_spec_relaxes_abstol_for_switching_inductive_circuits() {
+    for (f, want) in [("switching-converters/cuk.bsc", true), ("switching-converters/sepic.bsc", true), ("diode-circuits/bridge-rectifier-transformer.bsc", true)] {
+        let c = bs_engine::load_path(&example(f)).unwrap();
+        let spec = bs_verify::auto_spec(&c).unwrap();
+        assert_eq!(spec.options.get("abstol").is_some(), want, "{f}");
+    }
+    // sine-driven LC circuits passed at the default abstol and lost accuracy at 1 nA
+    for f in ["diode-circuits/bridge-lc-choke-input-filter.bsc", "rf/crystal-radio-am-receiver.bsc", "transistor-amplifiers/class-c-tuned-amplifier.bsc"] {
+        if let Ok(c) = bs_engine::load_path(&example(f)) {
+            assert!(bs_verify::auto_spec(&c).unwrap().options.is_empty(), "{f}");
+        }
+    }
+    let rc = bs_engine::load_path(&suite("rc_step.bsc")).unwrap();
+    assert!(bs_verify::auto_spec(&rc).unwrap().options.is_empty());
+}
+
+/// cuk.bsc through the whole auto-spec verification (op + 10 ms transient at reltol 1e-6) used to run for more than
+/// 20 minutes in ngspice; it now takes seconds and agrees with the live engine.
+#[test]
+fn cuk_verifies_against_ngspice_in_reasonable_time() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let t = std::time::Instant::now();
+    let c = bs_engine::load_path(&example("switching-converters/cuk.bsc")).unwrap();
+    let spec = bs_verify::auto_spec(&c).unwrap();
+    let r = bs_verify::verify_circuit(c, &spec, "cuk.bsc");
+    assert!(r.pass, "cuk fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
+    assert!(t.elapsed().as_secs() < 120, "cuk took {:?}", t.elapsed());
+}
+
+/// The op-amp, reference and PWM generator of analog-pwm-loop and the dead-time block of deadtime-half-bridge are
+/// exported to ngspice (they were comments: "approximate-class model, not exported"), and ngspice accepts the deck
+/// (its title "op-amp error amp" was once taken for an error message).
+#[test]
+fn behavioural_blocks_run_in_ngspice() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let series = |w: &bs_ngspice::NgWaves, n: &str| w.series.iter().find(|s| s.name.eq_ignore_ascii_case(n)).map(|s| s.values.clone()).unwrap_or_else(|| panic!("no {n} in {:?}", w.series.iter().map(|s| s.name.clone()).collect::<Vec<_>>()));
+    // pwm loop: the error amp integrates up from 0 V towards the 1.25 V reference, the PWM output switches at 100 kHz
+    // (100 periods in the 1 ms run, two edges each)
+    let c = bs_engine::load_path(&example("digital-control/analog-pwm-loop.bsc")).unwrap();
+    let deck = bs_engine::export::to_spice_deck(&c, &[".tran 5e-8 1m 0 5e-8"]);
+    assert!(!deck.contains("not exported"), "{deck}");
+    let w = bs_ngspice::run_ngspice(&deck, None).unwrap();
+    let (vctrl, pwm) = (series(&w, "v(vctrl)"), series(&w, "v(pwm)"));
+    assert!(vctrl.last().copied().unwrap() > 0.02 && vctrl.last().copied().unwrap() < 2.5, "vctrl {:?}", vctrl.last());
+    let edges = (1..pwm.len()).filter(|&i| (pwm[i - 1] < 1.65) != (pwm[i] < 1.65)).count();
+    assert!((196..=202).contains(&edges), "{edges} PWM edges in 1 ms at 100 kHz");
+    // dead time: HIN falls at 5 us, LIN rises 200 ns later; HIN rises 200 ns after LIN falls at 10 us
+    let c = bs_engine::load_path(&example("mixed-signal/deadtime-half-bridge.bsc")).unwrap();
+    let deck = bs_engine::export::to_spice_deck(&c, &[".tran 2e-8 12u 0 2e-8"]);
+    assert!(!deck.contains("not exported"), "{deck}");
+    let w = bs_ngspice::run_ngspice(&deck, None).unwrap();
+    let (hin, lin) = (series(&w, "v(hin)"), series(&w, "v(lin)"));
+    let hin_dn = crossing(&w.x, &hin, 2.5, false, 1e-6).unwrap();
+    let lin_up = crossing(&w.x, &lin, 2.5, true, 1e-6).unwrap();
+    assert!((lin_up - hin_dn - 200e-9).abs() < 30e-9, "HIN falls {hin_dn:e}, LIN rises {lin_up:e}");
+    let lin_dn = crossing(&w.x, &lin, 2.5, false, 6e-6).unwrap();
+    let hin_up = crossing(&w.x, &hin, 2.5, true, 6e-6).unwrap();
+    assert!((hin_up - lin_dn - 200e-9).abs() < 30e-9, "LIN falls {lin_dn:e}, HIN rises {hin_up:e}");
+}

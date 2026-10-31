@@ -667,3 +667,55 @@ fn a_catalog_model_whose_file_is_not_installed_says_so() {
     drop(m);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// An id whose keeper the audit retired (1,151 saved ids were in that state) used to end in "modelId is not in the
+/// model catalog". Simulate and `bspice models show` now say it is retired, and why.
+#[test]
+fn a_retired_catalog_model_says_retired_and_why() {
+    let d = scratch("retired");
+    let cat = d.join("catalog");
+    std::fs::create_dir_all(&cat).unwrap();
+    std::fs::write(cat.join("categories.json"), json!({"total": 1, "kinds": {"opamp": 1}, "files": {"opamp": ["models-opamp.json"]}, "sources": {"raw": {"count": 1, "root": d.join("raw")}}}).to_string()).unwrap();
+    std::fs::write(cat.join("models-opamp.json"), json!([{"id": "live01", "mpn": "OPLIVE", "kind": "opamp", "file": "x.lib", "line": 1, "source": "raw", "type": "subckt"}]).to_string()).unwrap();
+    // "olddup" was dropped as a duplicate of "gone01", which was retired afterwards; "gone01" itself may also be stored
+    std::fs::write(cat.join("aliases.json"), json!({"aliases": {"olddup": "gone01"}}).to_string()).unwrap();
+    let broken = d.join("library").join("broken").join("catalog");
+    std::fs::create_dir_all(&broken).unwrap();
+    std::fs::write(
+        broken.join("opamp.json"),
+        json!({"kind": "opamp", "count": 1, "entries": [{"id": "gone01", "mpn": "OPGONE", "kind": "opamp", "maker": null, "status": "broken", "reason": "Runs (works), but the output never leaves the rail (measured 14.9 V).", "tried": ["ngspice-native conversion"]}]}).to_string(),
+    )
+    .unwrap();
+    // the broken folder sits three levels above the catalog in a checkout: ui/public/catalog -> library/broken/catalog
+    let cat3 = d.join("ui").join("public").join("catalog");
+    std::fs::create_dir_all(&cat3).unwrap();
+    for f in ["categories.json", "models-opamp.json", "aliases.json"] {
+        std::fs::copy(cat.join(f), cat3.join(f)).unwrap();
+    }
+    let c = cat3.to_string_lossy().to_string();
+    for id in ["olddup", "gone01"] {
+        let (code, out, err) = run(&["models", "show", id, "--catalog", &c]);
+        assert_eq!(code, Some(1), "{out}{err}");
+        assert!(err.contains("retired:") && err.contains("OPGONE (opamp) was retired") && err.contains("never leaves the rail"), "{id}: {err}");
+        assert!(out.contains("never leaves the rail"), "{id}: {out}");
+    }
+    // by part number too
+    let (code, _out, err) = run(&["models", "show", "opgone", "--catalog", &c]);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("retired:"), "{err}");
+    // a listed model is unaffected
+    let (code, out, _) = run(&["models", "show", "live01", "--catalog", &c]);
+    assert_eq!(code, Some(0), "{out}");
+    // Simulate (headless MCP, accurate path) names the retirement instead of "not in the model catalog"
+    let bsc = d.join("c.bsc");
+    std::fs::write(&bsc, r#"{"bsc":1,"name":"m","parts":[
+      {"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},
+      {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4],[8,4]],"p":{"modelId":"olddup","model":"OPX1","pinmap":[0,1,2,3,4]}},
+      {"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#).unwrap();
+    let mut m = Mcp::start(&[("BSPICE_PORT", "1"), ("BETTERSPICE_CATALOG", &c)]);
+    m.tool_text("open_circuit", json!({"path": bsc.to_string_lossy()}));
+    let t = m.tool_text("simulate", json!({"analysis": "op"}));
+    assert!(t.contains("retired:") && t.contains("OPGONE") && t.contains("never leaves the rail") && !t.contains("is not in the model catalog"), "{t}");
+    drop(m);
+    let _ = std::fs::remove_dir_all(&d);
+}
