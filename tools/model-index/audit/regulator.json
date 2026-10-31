@@ -1,6 +1,6 @@
 {
  "kind": "regulator",
- "generated": "2026-10-31T03:57:27+00:00",
+ "generated": "2026-10-31T04:34:18+00:00",
  "agent": "D",
  "drop": [
   {
@@ -27,7 +27,7 @@
    "id": "ed7469d9856d63e5",
    "keep": "7ed19494687b2568",
    "mpn": "7812",
-   "why": "duplicate of 7812 (raw:community-reg/lucasmoraeseng-CanisTech_LTSpice/bkp_Ltspice_org/lib/sub/regulators.lib:261); keeper runs and its bench found the behaviour; this copy broken or encrypted",
+   "why": "duplicate of 7812 (raw:community-reg/lucasmoraeseng-CanisTech_LTSpice/bkp_Ltspice_org/lib/sub/regulators.lib:261); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.607,
     "this": 0.1
@@ -37,7 +37,7 @@
    "id": "b90b80f46a169e5b",
    "keep": "0e798bfa0a8b5370",
    "mpn": "7815",
-   "why": "duplicate of 7815 (raw:community-reg/lucasmoraeseng-CanisTech_LTSpice/bkp_Ltspice_org/lib/sub/regulators.lib:432); keeper runs and its bench found the behaviour; this copy broken or encrypted",
+   "why": "duplicate of 7815 (raw:community-reg/lucasmoraeseng-CanisTech_LTSpice/bkp_Ltspice_org/lib/sub/regulators.lib:432); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.607,
     "this": 0.1
@@ -57,7 +57,7 @@
    "id": "ad78f0709298656b",
    "keep": "7bc0b155ddf48633",
    "mpn": "78L12",
-   "why": "duplicate of 78L12 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/78L.txt:159); both runs and its bench found the behaviour; keeper more complete (score 0.813 vs 0.811)",
+   "why": "duplicate of 78L12 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/78L.txt:159); keeper runs and matches its datasheet / name; this copy runs and its bench found the behaviour",
    "score": {
     "keep": 0.813,
     "this": 0.811
@@ -1658,7 +1658,7 @@
    "id": "8fd0322d6aec82c5",
    "keep": "89d9914603858006",
    "mpn": "LM2940-N_12P0_TRANS",
-   "why": "duplicate of LM2940-N_12P0_TRANS (raw:ti-regulators/LM2940-N/SNVMA78_LM2940-N_12P0_TRANS.LIB:35); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM2940-N_12P0_TRANS (raw:ti-regulators/LM2940-N/SNVMA78_LM2940-N_12P0_TRANS.LIB:35); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.923,
     "this": 0.382
@@ -3299,7 +3299,7 @@
    "id": "6ef0c9be075cf56f",
    "keep": "8e8e9d4718dabf75",
    "mpn": "LM7812",
-   "why": "duplicate of LM7812 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt:15); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7812 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt:15); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.922,
     "this": 0.748
@@ -3309,7 +3309,7 @@
    "id": "7445a1713ae05e1c",
    "keep": "8e8e9d4718dabf75",
    "mpn": "LM7812",
-   "why": "duplicate of LM7812 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt:15); keeper runs and its bench found the behaviour; this copy broken or encrypted",
+   "why": "duplicate of LM7812 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt:15); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.922,
     "this": 0.422
@@ -3319,7 +3319,7 @@
    "id": "a3b481b851d41886",
    "keep": "aa79a4823b124a2c",
    "mpn": "LM7815",
-   "why": "duplicate of LM7815 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt:21); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7815 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/LM78xx.txt:21); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.922,
     "this": 0.748
@@ -3329,7 +3329,7 @@
    "id": "da252abc86679cfb",
    "keep": "1211cf7f0ae6b6d1",
    "mpn": "LM7815C",
-   "why": "duplicate of LM7815C (kicad:uncategorized/spice_complete/cadlab.lib:1838); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7815C (kicad:uncategorized/spice_complete/cadlab.lib:1838); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.823,
     "this": 0.748
@@ -3346,32 +3346,32 @@
    }
   },
   {
-   "id": "21a0a84dc35a21f2",
-   "keep": "600fa14ba3ccc8c3",
+   "id": "600fa14ba3ccc8c3",
+   "keep": "21a0a84dc35a21f2",
    "mpn": "LM78L12",
-   "why": "duplicate of LM78L12 (raw:ltspice-yahoo-group/lib/LM78LXXTest/LM78LXX.txt:202); both runs and its bench found the behaviour; keeper more complete (score 0.839 vs 0.813)",
+   "why": "duplicate of LM78L12 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/78L.txt:108); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.839,
-    "this": 0.813
+    "keep": 0.813,
+    "this": 0.839
    }
   },
   {
-   "id": "0baa517f00347227",
-   "keep": "393ed2d8d0745606",
+   "id": "393ed2d8d0745606",
+   "keep": "0baa517f00347227",
    "mpn": "LM7905",
-   "why": "duplicate of LM7905 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:9); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.853 vs 0.77)",
+   "why": "duplicate of LM7905 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/lm7905_7912_7915.lib:13); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.853,
-    "this": 0.77
+    "keep": 0.77,
+    "this": 0.853
    }
   },
   {
    "id": "e5f3b0486227e43b",
-   "keep": "393ed2d8d0745606",
+   "keep": "0baa517f00347227",
    "mpn": "LM7905",
-   "why": "duplicate of LM7905 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:9); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.853 vs 0.77)",
+   "why": "duplicate of LM7905 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/lm7905_7912_7915.lib:13); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.853,
+    "keep": 0.77,
     "this": 0.77
    }
   },
@@ -3386,123 +3386,133 @@
    }
   },
   {
-   "id": "f2ede66b74605b07",
-   "keep": "bcebcfa60e9068ad",
+   "id": "b68d6191697c2315",
+   "keep": "0baa517f00347227",
+   "mpn": "LM7905X",
+   "why": "LM7905X is Bordodynov's kept copy of the original regulators.lib LM7905 (R10 = 1k, his header says so); it regulates at -5.29 V (datasheet -5.0 V +-4 %). His corrected LM7905 in the same file (R10 = 10 ohm, benched -4.996 V) is the keeper",
+   "score": {
+    "keep": 0.77,
+    "this": 0.77
+   }
+  },
+  {
+   "id": "bcebcfa60e9068ad",
+   "keep": "f2ede66b74605b07",
    "mpn": "LM7906",
-   "why": "duplicate of LM7906 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:21); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7906 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib:583); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.933,
-    "this": 0.77
+    "keep": 0.77,
+    "this": 0.933
    }
   },
   {
-   "id": "525e8b202822e6b7",
-   "keep": "2254849327c29d17",
+   "id": "2254849327c29d17",
+   "keep": "525e8b202822e6b7",
    "mpn": "LM7908",
-   "why": "duplicate of LM7908 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:27); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7908 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib:668); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.933,
-    "this": 0.77
+    "keep": 0.77,
+    "this": 0.933
    }
   },
   {
-   "id": "d7d389f3ce1fac71",
-   "keep": "7e9a9fc5dbc93f67",
+   "id": "7e9a9fc5dbc93f67",
+   "keep": "d7d389f3ce1fac71",
    "mpn": "LM7909",
-   "why": "duplicate of LM7909 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:34); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.854 vs 0.77)",
+   "why": "duplicate of LM7909 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib:753); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.854,
-    "this": 0.77
+    "keep": 0.77,
+    "this": 0.854
+   }
+  },
+  {
+   "id": "3ef49dbc2fb6b022",
+   "keep": "c3c5bc7da889dca4",
+   "mpn": "LM7912",
+   "why": "duplicate of LM7912 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/lm7905_7912_7915.lib:99); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
+   "score": {
+    "keep": 0.85,
+    "this": 0.934
    }
   },
   {
    "id": "ba4485385061a5ac",
-   "keep": "3ef49dbc2fb6b022",
+   "keep": "c3c5bc7da889dca4",
    "mpn": "LM7912",
-   "why": "duplicate of LM7912 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:46); both runs and its bench found the behaviour; keeper more complete (score 0.934 vs 0.85)",
+   "why": "duplicate of LM7912 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/lm7905_7912_7915.lib:99); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.934,
-    "this": 0.85
-   }
-  },
-  {
-   "id": "c3c5bc7da889dca4",
-   "keep": "3ef49dbc2fb6b022",
-   "mpn": "LM7912",
-   "why": "duplicate of LM7912 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:46); both runs and its bench found the behaviour; keeper more complete (score 0.934 vs 0.85)",
-   "score": {
-    "keep": 0.934,
+    "keep": 0.85,
     "this": 0.85
    }
   },
   {
    "id": "e65d4c1d8c15e770",
-   "keep": "3ef49dbc2fb6b022",
+   "keep": "c3c5bc7da889dca4",
    "mpn": "LM7912",
-   "why": "duplicate of LM7912 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:46); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7912 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/lm7905_7912_7915.lib:99); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.934,
+    "keep": 0.85,
     "this": 0.77
    }
   },
   {
    "id": "e89fb67fe2c77dc6",
-   "keep": "3ef49dbc2fb6b022",
+   "keep": "c3c5bc7da889dca4",
    "mpn": "LM7912",
-   "why": "duplicate of LM7912 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:46); both runs and its bench found the behaviour; keeper more complete (score 0.934 vs 0.836)",
+   "why": "duplicate of LM7912 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/lm7905_7912_7915.lib:99); both runs and matches its datasheet / name; keeper more complete (score 0.85 vs 0.836)",
    "score": {
-    "keep": 0.934,
+    "keep": 0.85,
     "this": 0.836
    }
   },
   {
-   "id": "4775f1ed95e13f12",
-   "keep": "677f6f3d81e390cd",
+   "id": "677f6f3d81e390cd",
+   "keep": "4775f1ed95e13f12",
    "mpn": "LM7915",
-   "why": "duplicate of LM7915 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:52); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7915 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib:923); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.934,
-    "this": 0.77
+    "keep": 0.77,
+    "this": 0.934
    }
   },
   {
    "id": "735924eb6cd17ee5",
-   "keep": "677f6f3d81e390cd",
+   "keep": "4775f1ed95e13f12",
    "mpn": "LM7915",
-   "why": "duplicate of LM7915 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:52); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7915 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib:923); equivalent copy; tie broken by path",
    "score": {
-    "keep": 0.934,
+    "keep": 0.77,
     "this": 0.77
    }
   },
   {
    "id": "9d0b725c42c735af",
-   "keep": "677f6f3d81e390cd",
+   "keep": "4775f1ed95e13f12",
    "mpn": "LM7915",
-   "why": "duplicate of LM7915 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:52); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7915 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib:923); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.934,
+    "keep": 0.77,
     "this": 0.77
    }
   },
   {
-   "id": "56f5ac06f794fa62",
-   "keep": "62bd6b5b33b9ea49",
+   "id": "62bd6b5b33b9ea49",
+   "keep": "56f5ac06f794fa62",
    "mpn": "LM7918",
-   "why": "duplicate of LM7918 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:58); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7918 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib:1011); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.934,
-    "this": 0.77
+    "keep": 0.77,
+    "this": 0.934
    }
   },
   {
-   "id": "983b23b9ff8de933",
-   "keep": "da2dbe891e9261e7",
+   "id": "da2dbe891e9261e7",
+   "keep": "983b23b9ff8de933",
    "mpn": "LM7924",
-   "why": "duplicate of LM7924 (raw:ltspice-yahoo-group/lib/LM79xxTest/LM79xx.txt:64); keeper runs and its bench found the behaviour; this copy runs, but the bench found no behaviour of the kind",
+   "why": "duplicate of LM7924 (kicad:uncategorized/Bordodynovs Electronics Lib/sub/regulators.lib:1096); keeper runs and matches its datasheet / name; this copy runs but fails a scripted check",
    "score": {
-    "keep": 0.934,
-    "this": 0.77
+    "keep": 0.77,
+    "this": 0.934
    }
   },
   {
@@ -3569,7 +3579,7 @@
    "id": "0d31f437b1a2d638",
    "keep": "1201b1bc2f6cfd2b",
    "mpn": "LP2951_N_5P0_TRANS",
-   "why": "duplicate of LP2951_N_5P0_TRANS (raw:ti-pspice/SNVMAH9/LP2951_N_5P0_TRANS.LIB:47); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LP2951_N_5P0_TRANS (raw:ti-pspice/SNVMAH9/LP2951_N_5P0_TRANS.LIB:47); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.632,
     "this": 0.407
@@ -8248,7 +8258,7 @@
    "id": "506ec1287271f613",
    "keep": "eb12efd0c8913e64",
    "mpn": "LT1761-2.5",
-   "why": "duplicate of LT1761_25 (raw:microcap-12/linear.lib:17726); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1761_25 (raw:microcap-12/linear.lib:17726); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.633,
     "this": 0.505
@@ -8258,7 +8268,7 @@
    "id": "73334b13bb02fba2",
    "keep": "eb12efd0c8913e64",
    "mpn": "LT1761-2.5",
-   "why": "duplicate of LT1761_25 (raw:microcap-12/linear.lib:17726); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1761_25 (raw:microcap-12/linear.lib:17726); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.633,
     "this": 0.505
@@ -8388,7 +8398,7 @@
    "id": "100038923c21988d",
    "keep": "eb12efd0c8913e64",
    "mpn": "LT176125",
-   "why": "duplicate of LT1761_25 (raw:microcap-12/linear.lib:17726); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.633 vs 0.632)",
+   "why": "duplicate of LT1761_25 (raw:microcap-12/linear.lib:17726); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.633,
     "this": 0.632
@@ -8438,7 +8448,7 @@
    "id": "b2800d3f9d42cefb",
    "keep": "807efb5cef5a0267",
    "mpn": "LT1762-1.8",
-   "why": "duplicate of LT1762_18 (raw:microcap-12/linear.lib:18648); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1762_18 (raw:microcap-12/linear.lib:18648); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.632,
     "this": 0.509
@@ -8448,7 +8458,7 @@
    "id": "c093b69967295222",
    "keep": "e59e9ba626e3f54a",
    "mpn": "LT1762-2.5",
-   "why": "duplicate of LT1762_25 (raw:microcap-12/linear.lib:18798); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1762_25 (raw:microcap-12/linear.lib:18798); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.632,
     "this": 0.509
@@ -8498,7 +8508,7 @@
    "id": "d9c3724f470c8e3b",
    "keep": "807efb5cef5a0267",
    "mpn": "LT1762_18",
-   "why": "duplicate of LT1762_18 (raw:microcap-12/linear.lib:18648); same correctness and completeness; keeper from a better source",
+   "why": "duplicate of LT1762_18 (raw:microcap-12/linear.lib:18648); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.632,
     "this": 0.632
@@ -8508,7 +8518,7 @@
    "id": "68a37aaa4c716029",
    "keep": "e59e9ba626e3f54a",
    "mpn": "LT1762_25",
-   "why": "duplicate of LT1762_25 (raw:microcap-12/linear.lib:18798); same correctness and completeness; keeper from a better source",
+   "why": "duplicate of LT1762_25 (raw:microcap-12/linear.lib:18798); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.632,
     "this": 0.632
@@ -8558,7 +8568,7 @@
    "id": "f84f907057967a80",
    "keep": "06a31ba546c6fd7a",
    "mpn": "LT1763-1.5",
-   "why": "duplicate of LT1763_15 (raw:microcap-12/linear.lib:19550); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1763_15 (raw:microcap-12/linear.lib:19550); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.632,
     "this": 0.507
@@ -8578,7 +8588,7 @@
    "id": "887bd0ffa09ee7f5",
    "keep": "f3caae2517c05ecc",
    "mpn": "LT1763-2.5",
-   "why": "duplicate of LT1763_25 (raw:microcap-12/linear.lib:19850); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1763_25 (raw:microcap-12/linear.lib:19850); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.632,
     "this": 0.507
@@ -8598,7 +8608,7 @@
    "id": "b73ece1699e590f3",
    "keep": "566f985e4158b0f3",
    "mpn": "LT1763-3.3",
-   "why": "duplicate of LT1763_33 (raw:microcap-12/linear.lib:20150); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1763_33 (raw:microcap-12/linear.lib:20150); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.632,
     "this": 0.507
@@ -8618,7 +8628,7 @@
    "id": "5b5c3886661a61df",
    "keep": "06a31ba546c6fd7a",
    "mpn": "LT1763_15",
-   "why": "duplicate of LT1763_15 (raw:microcap-12/linear.lib:19550); same correctness and completeness; keeper from a better source",
+   "why": "duplicate of LT1763_15 (raw:microcap-12/linear.lib:19550); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.632,
     "this": 0.632
@@ -8718,7 +8728,7 @@
    "id": "5fb3a7eec1b0ab07",
    "keep": "2433ab08cda1b7e2",
    "mpn": "LT1764-3.3",
-   "why": "duplicate of LT1764_33 (raw:microcap-12/linear.lib:21080); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1764_33 (raw:microcap-12/linear.lib:21080); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.637,
     "this": 0.503
@@ -8728,7 +8738,7 @@
    "id": "9423ebe5814f501d",
    "keep": "2433ab08cda1b7e2",
    "mpn": "LT1764-3.3",
-   "why": "duplicate of LT1764_33 (raw:microcap-12/linear.lib:21080); keeper runs, but the bench found no behaviour of the kind; this copy broken or encrypted",
+   "why": "duplicate of LT1764_33 (raw:microcap-12/linear.lib:21080); keeper runs and matches its datasheet / name; this copy broken or encrypted",
    "score": {
     "keep": 0.637,
     "this": 0.503
@@ -8768,7 +8778,7 @@
    "id": "c7e7f36b8d58d29a",
    "keep": "2433ab08cda1b7e2",
    "mpn": "LT176433",
-   "why": "duplicate of LT1764_33 (raw:microcap-12/linear.lib:21080); both runs, but the bench found no behaviour of the kind; keeper more complete (score 0.637 vs 0.636)",
+   "why": "duplicate of LT1764_33 (raw:microcap-12/linear.lib:21080); keeper runs and matches its datasheet / name; this copy runs, but the bench found no behaviour of the kind",
    "score": {
     "keep": 0.637,
     "this": 0.636
@@ -14636,6 +14646,11 @@
    "why": "description taken from dropped copy 1bb955e696ee7ef4 (raw:microcap-12/On_Semi.lib)"
   },
   {
+   "id": "21a0a84dc35a21f2",
+   "description": "block symbol definitions",
+   "why": "description taken from dropped copy 600fa14ba3ccc8c3 (raw:ltspice-yahoo-group/lib/LM78LXXTest/LM78LXX.txt)"
+  },
+  {
    "id": "223693476a7d27a2",
    "description": "CDNENCFINISH",
    "why": "description taken from dropped copy 13e1fff84695bf22 (raw:ti-regulators/LM3478/SNVMBH8_LM3478_AVG.LIB)"
@@ -14938,8 +14953,82 @@
    "why": "generic block name `AND2` is defined by 7 unrelated vendor models; this one is the block inside VCO2 (microcap-12/On_Semi.lib)"
   }
  ],
- "fix": [],
- "retire": [],
+ "fix": [
+  {
+   "id": "0318d112015605a9",
+   "file": "library/raw-fix/audit/regulator/LM78L05.lib",
+   "mpn": "LM78L05",
+   "subckt": "LM78L05",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "R12 7.6k -> 6.826k: Vout 5.425 -> 4.999 V (20 mA, 8 V in)"
+  },
+  {
+   "id": "59d01a3a5a3056de",
+   "file": "library/raw-fix/audit/regulator/LM78L09.lib",
+   "mpn": "LM78L09",
+   "subckt": "LM78L09",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "R12 15.5k -> 14.11k: Vout 9.794 -> 9.028 V"
+  },
+  {
+   "id": "a31a889cc9dd6ac4",
+   "file": "library/raw-fix/audit/regulator/LM78L15.lib",
+   "mpn": "LM78L15",
+   "subckt": "LM78L15",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "R12 27.0k -> 25.03k: Vout 16.08 -> 15.08 V"
+  },
+  {
+   "id": "ef8271e11e843635",
+   "file": "library/raw-fix/audit/regulator/LM78L62.lib",
+   "mpn": "LM78L62",
+   "subckt": "LM78L62",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "R12 9.88k -> 9.011k: Vout 6.68 (family fit) -> 6.207 V"
+  },
+  {
+   "id": "62ace6d4b9e61908",
+   "file": "library/raw-fix/audit/regulator/LM78L82.lib",
+   "mpn": "LM78L82",
+   "subckt": "LM78L82",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "R12 13.76k -> 12.65k: Vout 8.81 (family fit) -> 8.220 V"
+  },
+  {
+   "id": "9a68a22239b09745",
+   "file": "library/raw-fix/audit/regulator/LM7910.lib",
+   "mpn": "LM7910",
+   "subckt": "LM7910",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm79.pdf",
+   "changed": "Bordodynov LM79xx model with R22 = 5.51k (family fit Vout = 4.64 V + 0.9715 V/kOhm x R22): -10.04 V at -13 V in; the only catalog LM7910 (ETech LM79xx.txt) does not regulate"
+  }
+ ],
+ "retire": [
+  {
+   "id": "54960d89f8ea269c",
+   "mpn": "LM317_sub",
+   "why": "LM317_sub (gh-FOSSEE-eSim student transistor-level netlist) gives 0 V in every pin order (VIN 5 V, 62.5 ohm load); correct LM317 models stay in the catalog",
+   "tried": "audit_ics_bench.py regulator with all six pin orders; the netlist has no single parameter to correct"
+  },
+  {
+   "id": "10ec204a284bd1f6",
+   "mpn": "LM7810",
+   "why": "LM7810 (gh-FOSSEE-eSim student transistor-level netlist, LM7810_TEST) gives 0 V in every pin order (VIN 13 V, 500 ohm load); it is the catalog's only LM7810",
+   "tried": "audit_ics_bench.py regulator with all six pin orders; no single parameter to correct and no vendor model"
+  },
+  {
+   "id": "3032084ffcb55937",
+   "mpn": "LM78M05_IC",
+   "why": "LM78M05_IC (gh-FOSSEE-eSim student netlist) gives 0.06 V in every pin order; UA78M05 (benched 4.994 V) and the LM7805 models stay",
+   "tried": "audit_ics_bench.py regulator with all six pin orders"
+  },
+  {
+   "id": "e67215ab2f3f695e",
+   "mpn": "LM7905-PORT",
+   "why": "LM7905-PORT (gh-FOSSEE-eSim student netlist) gives -0.18 V in every pin order; the LM7905 keeper benches at -4.996 V",
+   "tried": "audit_ics_bench.py regulator with all six pin orders"
+  }
+ ],
  "rekind": [
   {
    "id": "000836efa906ac65",
@@ -16935,6 +17024,11 @@
    "id": "320b35862fa91668",
    "to": "diode",
    "why": "a diode subcircuit (2 pins, 3 diode(s), 10 elements) filed as regulator only because its file header mentions it"
+  },
+  {
+   "id": "3215ca14dc9af1ac",
+   "to": "zener",
+   "why": "df3a6v8fut1 is onsemi's DF3A6.8FUT1 dual 6.8 V ESD / zener array (3 pins), not a regulator"
   },
   {
    "id": "324dac0d733b8c60",
@@ -21857,6 +21951,11 @@
    "why": "a single pnp subcircuit (3 pins, 1 transistor(s), 3 elements) filed as regulator only because its file header mentions it"
   },
   {
+   "id": "aa748977980211d4",
+   "to": "zener",
+   "why": "mmbz5v6alt1 is onsemi's MMBZ5V6ALT1 dual 5.6 V zener / TVS (3 pins), not a regulator"
+  },
+  {
    "id": "aa7d0036cd01d7cd",
    "to": "nmos",
    "why": "a single nmos subcircuit (3 pins, 1 transistor(s), 14 elements) filed as regulator only because its file header mentions it"
@@ -23255,6 +23354,11 @@
    "id": "d0d9a0bb416e02c8",
    "to": "other",
    "why": "a 2-pin subcircuit cannot be a regulator; filed as regulator only because its file header mentions it"
+  },
+  {
+   "id": "d0e11d6f165e8075",
+   "to": "zener",
+   "why": "nzl5v6att1 is onsemi's NZL5V6AXV3T1 dual common-anode 5.6 V zener (3 pins), not a regulator; the validation bench read 6.63 V across it"
   },
   {
    "id": "d0faa334dd9c685f",
@@ -24999,6 +25103,11 @@
    "why": "the part family's maker (no copy names one)"
   },
   {
+   "id": "0baa517f00347227",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
    "id": "10ec204a284bd1f6",
    "manufacturer": "Texas Instruments",
    "why": "the part family's maker (no copy names one)"
@@ -25027,6 +25136,11 @@
    "id": "2062b273bb91ed6e",
    "manufacturer": "Texas Instruments",
    "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "21a0a84dc35a21f2",
+   "manufacturer": "Texas Instruments",
+   "why": "`Signetics` comes from a community library's header, not from the part's maker; the name family says Texas Instruments"
   },
   {
    "id": "2599559d028d8210",
@@ -25069,6 +25183,11 @@
    "why": "the part family's maker (no copy names one)"
   },
   {
+   "id": "4775f1ed95e13f12",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
    "id": "47c9d4780266c104",
    "manufacturer": "ON Semiconductor",
    "why": "taken from the vendor copy onsemi-reg/mc33163_model__onic.lib"
@@ -25099,12 +25218,22 @@
    "why": "the part family's maker (no copy names one)"
   },
   {
+   "id": "525e8b202822e6b7",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
    "id": "539b95709c1f9b7c",
    "manufacturer": "Maxim",
    "why": "taken from the dropped copies (they agree)"
   },
   {
    "id": "54960d89f8ea269c",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
+   "id": "56f5ac06f794fa62",
    "manufacturer": "Texas Instruments",
    "why": "the part family's maker (no copy names one)"
   },
@@ -25135,11 +25264,6 @@
   },
   {
    "id": "5dcdca3dbeccafb3",
-   "manufacturer": "Texas Instruments",
-   "why": "the part family's maker (no copy names one)"
-  },
-  {
-   "id": "600fa14ba3ccc8c3",
    "manufacturer": "Texas Instruments",
    "why": "the part family's maker (no copy names one)"
   },
@@ -25289,6 +25413,11 @@
    "why": "the part family's maker (no copy names one)"
   },
   {
+   "id": "983b23b9ff8de933",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
    "id": "98638d0a58b2661d",
    "manufacturer": "Analog Devices (Linear Technology)",
    "why": "the part family's maker (no copy names one)"
@@ -25364,6 +25493,11 @@
    "why": "the part family's maker (no copy names one)"
   },
   {
+   "id": "c3c5bc7da889dca4",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
    "id": "c5ad04d8cd000acf",
    "manufacturer": "Texas Instruments",
    "why": "the part family's maker (no copy names one)"
@@ -25402,6 +25536,11 @@
    "id": "d7407344b13bcd89",
    "manufacturer": "Texas Instruments",
    "why": "taken from the dropped copies (they agree)"
+  },
+  {
+   "id": "d7d389f3ce1fac71",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
   },
   {
    "id": "da40934c4702770b",
@@ -25479,6 +25618,11 @@
    "why": "the part family's maker (no copy names one)"
   },
   {
+   "id": "f2ede66b74605b07",
+   "manufacturer": "Texas Instruments",
+   "why": "the part family's maker (no copy names one)"
+  },
+  {
    "id": "f46684ddb68a1a8b",
    "manufacturer": "Texas Instruments",
    "why": "the part family's maker (no copy names one)"
@@ -25520,7 +25664,7 @@
    "keep": "766b5bed9d0fe44f",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm317.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "vout",
     "expected": 1.25,
@@ -25533,7 +25677,7 @@
    "keep": "a48c0d2aa51fc7e3",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm337-n.pdf",
    "result": "unverified",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "vout",
     "expected": -1.25,
@@ -25560,7 +25704,7 @@
    "keep": "ccd3a3abf4865a26",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm7800.pdf",
    "result": "ok",
-   "source": "datasheet typical (not re-fetched)",
+   "source": "fetched",
    "detail": {
     "what": "vout",
     "expected": 5.0,
@@ -25572,59 +25716,85 @@
    "mpn": "LM7812",
    "keep": "8e8e9d4718dabf75",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm7800.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)",
+   "result": "ok",
+   "source": "fetched",
    "detail": {
     "what": "vout",
     "expected": 12.0,
     "how": "78xx / 79xx code",
-    "measured": 1.002,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
+    "measured": 12.0215,
+    "line": 12.0219,
+    "pins": {
+     "IN": "in",
+     "OUT": "out",
+     "VGND": "gnd"
+    },
+    "note": "",
+    "bench": "audit_ics_bench.py regulator (VIN 15.0 V and 2 V more, 600.0 ohm)"
    }
   },
   {
    "mpn": "LM7815",
    "keep": "aa79a4823b124a2c",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm7800.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)",
+   "result": "ok",
+   "source": "fetched",
    "detail": {
     "what": "vout",
     "expected": 15.0,
     "how": "78xx / 79xx code",
-    "measured": 1.0053,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
+    "measured": 15.0072,
+    "line": 15.0077,
+    "pins": {
+     "IN": "in",
+     "OUT": "out",
+     "VGND": "gnd"
+    },
+    "note": "",
+    "bench": "audit_ics_bench.py regulator (VIN 18.0 V and 2 V more, 750.0 ohm)"
    }
   },
   {
    "mpn": "LM78L05",
    "keep": "0318d112015605a9",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)",
+   "result": "fixed",
+   "source": "fetched",
    "detail": {
     "what": "vout",
     "expected": 5.0,
     "how": "78xx / 79xx code",
-    "measured": 5.436,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   }
+    "measured": 5.4249,
+    "line": 5.4288,
+    "pins": {
+     "IN": "in",
+     "OUT": "out",
+     "VGND": "gnd"
+    },
+    "note": "",
+    "bench": "audit_ics_bench.py regulator (VIN 8.0 V and 2 V more, 250.0 ohm)"
+   },
+   "fix": "library/raw-fix/audit/regulator/LM78L05.lib"
   },
   {
    "mpn": "LM7905",
-   "keep": "393ed2d8d0745606",
+   "keep": "0baa517f00347227",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm79.pdf",
-   "result": "unverified",
-   "source": "datasheet typical (not re-fetched)",
+   "result": "ok",
+   "source": "fetched",
    "detail": {
     "what": "vout",
     "expected": -5.0,
     "how": "78xx / 79xx code",
-    "measured": 3.6324,
-    "why": "bench found no regulating pin order"
+    "measured": -4.9956,
+    "line": -4.9967,
+    "pins": {
+     "1": "in",
+     "2": "gnd",
+     "3": "out"
+    },
+    "note": "",
+    "bench": "audit_ics_bench.py regulator (VIN -8.0 V and 2 V more, 250.0 ohm)"
    }
   },
   {
@@ -25656,747 +25826,26 @@
    "source": "datasheet typical (not re-fetched)"
   }
  ],
- "flags": [
-  {
-   "id": "7ed19494687b2568",
-   "mpn": "7812",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 12.0,
-    "how": "78xx / 79xx code",
-    "measured": 4.9888,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "converted"
-  },
-  {
-   "id": "0e798bfa0a8b5370",
-   "mpn": "7815",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 15.0,
-    "how": "78xx / 79xx code",
-    "measured": 6.236,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "converted"
-  },
-  {
-   "id": "7bc0b155ddf48633",
-   "mpn": "78L12",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 12.0,
-    "how": "78xx / 79xx code",
-    "measured": 1.0374,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "88dedd7fb71ec588",
-   "mpn": "78L15",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 15.0,
-    "how": "78xx / 79xx code",
-    "measured": 1.0425,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "9443bfc1e7eba7f3",
-   "mpn": "LM22677-5P0_AVG",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 5.0,
-    "how": "voltage in the name",
-    "measured": 1.1172,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "converted"
-  },
-  {
-   "id": "89d9914603858006",
-   "mpn": "LM2940-N_12P0_TRANS",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 12.0,
-    "how": "voltage in the name",
-    "measured": 1.2171,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "54960d89f8ea269c",
-   "mpn": "LM317_sub",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 1.25,
-    "how": "adjustable: 1.25 V reference with ADJ at ground",
-    "measured": 1.8847,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "8e8e9d4718dabf75",
-   "mpn": "LM7812",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 12.0,
-    "how": "78xx / 79xx code",
-    "measured": 1.002,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 3,
-   "s": "works"
-  },
-  {
-   "id": "7d8ba0db1bb9d91a",
-   "mpn": "LM7812C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 12.0,
-    "how": "78xx / 79xx code",
-    "measured": 10.4835,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "aa79a4823b124a2c",
-   "mpn": "LM7815",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 15.0,
-    "how": "78xx / 79xx code",
-    "measured": 1.0053,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "1211cf7f0ae6b6d1",
-   "mpn": "LM7815C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 15.0,
-    "how": "78xx / 79xx code",
-    "measured": 10.5085,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "0318d112015605a9",
-   "mpn": "LM78L05",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 5.0,
-    "how": "78xx / 79xx code",
-    "measured": 5.436,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "59d01a3a5a3056de",
-   "mpn": "LM78L09",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 9.0,
-    "how": "78xx / 79xx code",
-    "measured": 9.7958,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "600fa14ba3ccc8c3",
-   "mpn": "LM78L12",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 12.0,
-    "how": "78xx / 79xx code",
-    "measured": 10.1412,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "a31a889cc9dd6ac4",
-   "mpn": "LM78L15",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 15.0,
-    "how": "78xx / 79xx code",
-    "measured": 10.1426,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "fb72054671d6bf34",
-   "mpn": "LM7905C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -5.0,
-    "how": "78xx / 79xx code",
-    "measured": 4.7254,
-    "why": "the bench drove a negative regulator with a positive input",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "bcebcfa60e9068ad",
-   "mpn": "LM7906",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -6.0,
-    "how": "78xx / 79xx code",
-    "measured": 0.5859,
-    "why": "the bench drove a negative regulator with a positive input",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "2254849327c29d17",
-   "mpn": "LM7908",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -8.0,
-    "how": "78xx / 79xx code",
-    "measured": 0.5559,
-    "why": "the bench drove a negative regulator with a positive input",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "9a68a22239b09745",
-   "mpn": "LM7910",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -10.0,
-    "how": "78xx / 79xx code",
-    "measured": 0.6723,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "3ef49dbc2fb6b022",
-   "mpn": "LM7912",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -12.0,
-    "how": "78xx / 79xx code",
-    "measured": 0.6884,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 5,
-   "s": "works"
-  },
-  {
-   "id": "c2cc41dba1002a99",
-   "mpn": "LM7912C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -12.0,
-    "how": "78xx / 79xx code",
-    "measured": 4.8517,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "677f6f3d81e390cd",
-   "mpn": "LM7915",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -15.0,
-    "how": "78xx / 79xx code",
-    "measured": 0.702,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 4,
-   "s": "works"
-  },
-  {
-   "id": "dd9deee8cc71c517",
-   "mpn": "LM7915C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -15.0,
-    "how": "78xx / 79xx code",
-    "measured": 4.8703,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "62bd6b5b33b9ea49",
-   "mpn": "LM7918",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -18.0,
-    "how": "78xx / 79xx code",
-    "measured": 0.7093,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "da2dbe891e9261e7",
-   "mpn": "LM7924",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -24.0,
-    "how": "78xx / 79xx code",
-    "measured": 0.7111,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "1201b1bc2f6cfd2b",
-   "mpn": "LP2951_N_5P0_TRANS",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 5.0,
-    "how": "voltage in the name",
-    "measured": 0.0073,
-    "why": "output off: an enable / shutdown pin is not driven by the bench",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "eb12efd0c8913e64",
-   "mpn": "LT1761_25",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 2.5,
-    "how": "voltage code in the name",
-    "measured": 0.0278,
-    "why": "output off: an enable / shutdown pin is not driven by the bench",
-    "suspect": true
-   },
-   "copies": 4,
-   "s": "works"
-  },
-  {
-   "id": "807efb5cef5a0267",
-   "mpn": "LT1762_18",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 1.8,
-    "how": "voltage code in the name",
-    "measured": 0.0,
-    "why": "output off: an enable / shutdown pin is not driven by the bench",
-    "suspect": true
-   },
-   "copies": 3,
-   "s": "works"
-  },
-  {
-   "id": "e59e9ba626e3f54a",
-   "mpn": "LT1762_25",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 2.5,
-    "how": "voltage code in the name",
-    "measured": 0.0,
-    "why": "output off: an enable / shutdown pin is not driven by the bench",
-    "suspect": true
-   },
-   "copies": 3,
-   "s": "works"
-  },
-  {
-   "id": "06a31ba546c6fd7a",
-   "mpn": "LT1763_15",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 1.5,
-    "how": "voltage code in the name",
-    "measured": 0.0001,
-    "why": "output off: an enable / shutdown pin is not driven by the bench",
-    "suspect": true
-   },
-   "copies": 3,
-   "s": "works"
-  },
-  {
-   "id": "f3caae2517c05ecc",
-   "mpn": "LT1763_25",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 2.5,
-    "how": "voltage code in the name",
-    "measured": 0.0001,
-    "why": "output off: an enable / shutdown pin is not driven by the bench",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "566f985e4158b0f3",
-   "mpn": "LT1763_33",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 3.3,
-    "how": "voltage code in the name",
-    "measured": 0.0,
-    "why": "output off: an enable / shutdown pin is not driven by the bench",
-    "suspect": true
-   },
-   "copies": 2,
-   "s": "works"
-  },
-  {
-   "id": "2433ab08cda1b7e2",
-   "mpn": "LT1764_33",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 3.3,
-    "how": "voltage code in the name",
-    "measured": 0.0005,
-    "why": "output off: an enable / shutdown pin is not driven by the bench",
-    "suspect": true
-   },
-   "copies": 4,
-   "s": "works"
-  },
-  {
-   "id": "92546b58d6d765de",
-   "mpn": "MC7812C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 12.0,
-    "how": "78xx / 79xx code",
-    "measured": 10.4835,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "cf49a3028c5f23e0",
-   "mpn": "MC7815C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 15.0,
-    "how": "78xx / 79xx code",
-    "measured": 10.5085,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "337e7069e32bd77b",
-   "mpn": "MC7905C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -5.0,
-    "how": "78xx / 79xx code",
-    "measured": 4.7254,
-    "why": "the bench drove a negative regulator with a positive input",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "1ea2dee46b52803d",
-   "mpn": "MC7905_Sub",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -5.0,
-    "how": "78xx / 79xx code",
-    "measured": 5.0213,
-    "why": "the bench drove a negative regulator with a positive input",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "7ffa9893df5b25f1",
-   "mpn": "MC7912C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -12.0,
-    "how": "78xx / 79xx code",
-    "measured": 4.8517,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "142ad8e33e463897",
-   "mpn": "MC7915C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": -15.0,
-    "how": "78xx / 79xx code",
-    "measured": 4.8703,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "94ce0278a5df9b29",
-   "mpn": "UA7812C",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 12.0,
-    "how": "78xx / 79xx code",
-    "measured": 10.4835,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "45143d4f9d54255b",
-   "mpn": "UA78M05",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 5.0,
-    "how": "78xx / 79xx code",
-    "measured": 1.0146,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "e0ed66e6a332b6e0",
-   "mpn": "UA78M15",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 15.0,
-    "how": "78xx / 79xx code",
-    "measured": 0.0088,
-    "why": "the bench input (15 V max) is below this regulator's dropout point",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "converted"
-  },
-  {
-   "id": "e8abccd81a3258a4",
-   "mpn": "ncp1117_15-x",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 1.5,
-    "how": "voltage code in the name",
-    "measured": 1.8,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "30de6cf40974f6d3",
-   "mpn": "ncp1117_18-x",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 1.8,
-    "how": "voltage code in the name",
-    "measured": 2.1,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "9900e23318f29f95",
-   "mpn": "ncp1117_25-x",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 2.5,
-    "how": "voltage code in the name",
-    "measured": 2.75,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "c90d0e22c4e58987",
-   "mpn": "ncp1117_33-x",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 3.3,
-    "how": "voltage code in the name",
-    "measured": 3.0,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "9e153e871df9efd9",
-   "mpn": "ncp1117_50-x",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 5.0,
-    "how": "voltage code in the name",
-    "measured": 3.0,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  },
-  {
-   "id": "d0e11d6f165e8075",
-   "mpn": "nzl5v6att1",
-   "check": {
-    "ok": null,
-    "what": "vout",
-    "expected": 5.6,
-    "how": "voltage in the name",
-    "measured": 6.6294,
-    "why": "the validation bench reads a different output; its pin order and drive are not reliable enough to call the model wrong",
-    "suspect": true
-   },
-   "copies": 1,
-   "s": "works"
-  }
- ],
+ "flags": [],
  "counts": {
   "before": {
    "entries": 6708,
    "mpns": 5139
   },
   "after": {
-   "entries": 3258,
-   "mpns": 3258
+   "entries": 3250,
+   "mpns": 3250
   },
-  "dropped": 1442,
+  "dropped": 1443,
   "renamed": 23,
-  "fixed": 0,
-  "retired": 0,
-  "rekinded_out": 2008,
+  "fixed": 6,
+  "retired": 4,
+  "rekinded_out": 2011,
   "dropped_into_other_kind": 185,
   "rekinded_in": 0,
-  "maker": 106,
-  "meta": 42,
+  "maker": 114,
+  "meta": 43,
   "checked": 12,
-  "flags": 48
+  "flags": 0
  }
 }
