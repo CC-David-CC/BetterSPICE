@@ -14,6 +14,9 @@
 //! Vendor models are run with `ngbehavior=ltpsa` (LTspice + PSpice compatibility).
 #![allow(clippy::missing_safety_doc)]
 
+mod pool;
+pub use pool::{remote_runs, set_parallel, set_worker_command, worker_main};
+
 use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
@@ -47,16 +50,39 @@ pub fn progress() -> Progress {
     let percent = status.rsplit(':').next().and_then(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok()).filter(|p| (0.0..=100.0).contains(p));
     let elapsed_ms = STARTED.lock().ok().and_then(|s| *s).map(|t| t.elapsed().as_millis() as u64).unwrap_or(0);
     let busy = ACTIVE.load(Ordering::SeqCst);
+    if !busy && pool::remote_runs() > 0 {
+        // only worker processes are running (a parameter step's other values)
+        let status = pool::remote_status();
+        let percent = status.rsplit(':').next().and_then(|t| t.trim().trim_end_matches('%').trim().parse::<f64>().ok()).filter(|p| (0.0..=100.0).contains(p));
+        return Progress { busy: true, queued: QUEUED.load(Ordering::SeqCst), status, percent, elapsed_ms };
+    }
     Progress { busy, queued: QUEUED.load(Ordering::SeqCst), status: if busy { status } else { String::new() }, percent: if busy { percent } else { None }, elapsed_ms: if busy { elapsed_ms } else { 0 } }
+}
+
+/// OpenMP threads ngspice may use for its device evaluation (`set num_threads`; BSIM3 / BSIM4 / B4SOI / HiSIM
+/// devices only, the rest of ngspice is serial). 0 = never set: ngspice's own default of 2.
+static OMP_WANT: AtomicUsize = AtomicUsize::new(0);
+static OMP_SET: AtomicUsize = AtomicUsize::new(0);
+
+/// Set ngspice's OpenMP thread count (clamped to 1..=64) for the circuits loaded from now on. Applies to this
+/// process's ngspice; a build without OpenMP ignores the variable.
+pub fn set_omp_threads(n: usize) {
+    OMP_WANT.store(n.clamp(1, 64), Ordering::Relaxed);
+}
+
+/// The OpenMP thread count asked for (0 = ngspice's default, 2).
+pub fn omp_threads() -> usize {
+    OMP_WANT.load(Ordering::Relaxed)
 }
 
 /// Ask the run in flight to stop (it returns `NG_CANCELLED`). False when nothing is running.
 pub fn cancel() -> bool {
+    let remote = pool::cancel_remote();
     if ACTIVE.load(Ordering::SeqCst) {
         CANCEL.store(true, Ordering::SeqCst);
         true
     } else {
-        false
+        remote
     }
 }
 
@@ -500,9 +526,15 @@ impl NgSpice {
         &self.path
     }
 
-    /// Exclusive access to the simulator until the session is dropped.
+    /// Exclusive access to the simulator until the session is dropped. The OpenMP thread count asked for with
+    /// [`set_omp_threads`] is applied here (ngspice reads `num_threads` when the next circuit is set up).
     pub fn session(&'static self) -> Session {
         let guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        let want = OMP_WANT.load(Ordering::Relaxed);
+        if want != 0 && OMP_SET.load(Ordering::Relaxed) != want {
+            let _ = self.raw_command(&format!("set num_threads={want}"));
+            OMP_SET.store(want, Ordering::Relaxed);
+        }
         Session { ng: self, _guard: guard }
     }
 
@@ -848,6 +880,31 @@ fn normalise_vec_name(raw: &str) -> (String, String) {
 /// (any existing analysis cards are kept, ngspice then runs them all and the last plot is returned).
 /// Errors carry ngspice's error text verbatim (`NgError::log`, first line also in `message`).
 pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgError> {
+    // this process's ngspice is idle, or frees up before its run has gone on for the grace period: run here; a
+    // long run in it (another thread's): a worker process when the Threads setting allows one (pool.rs), else wait
+    if !pool::enabled() {
+        return run_local(netlist, analysis);
+    }
+    struct Release;
+    impl Drop for Release {
+        fn drop(&mut self) {
+            pool::release_local();
+        }
+    }
+    if pool::claim_local(false) {
+        let _r = Release;
+        return run_local(netlist, analysis);
+    }
+    if let Some(r) = pool::try_remote(netlist, analysis) {
+        return r;
+    }
+    pool::claim_local(true);
+    let _r = Release;
+    run_local(netlist, analysis)
+}
+
+/// `run_ngspice` in this process's ngspice (waits for the session).
+pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgError> {
     let ng = NgSpice::get(None)?;
     QUEUED.fetch_add(1, Ordering::SeqCst);
     let mut s = ng.session();

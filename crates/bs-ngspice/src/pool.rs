@@ -1,0 +1,344 @@
+//! Parallel ngspice runs in worker processes. ngspice is one global simulator per process (its session mutex
+//! serialises every caller), so when [`run_ngspice`](crate::run_ngspice) is called while this process's ngspice is
+//! busy with a run that has been going for 250 ms (short runs are cheaper in turn, in-process), the run goes to a worker process (`<program> <args>`, e.g. `bspice ngspice-worker`, or the desktop
+//! app's own exe with `--ngspice-worker`) that runs the same deck in its own copy of the same DLL and sends back the
+//! vectors bit for bit (raw little-endian f64). A caller that finds ngspice idle runs in-process as before, so a
+//! serial program (one Simulate) never starts a worker. At most [`set_parallel`] runs go at once (the Threads
+//! setting); idle workers stay for a minute and are then closed. A worker that dies (crash, cancel) is replaced.
+//!
+//! Protocol, one job per line on the worker's stdin: `{"netlist": "...", "analysis": null | ".tran ...", "omp": n}`.
+//! Worker stdout: `%%<status>` progress lines while it runs, then `@@<meta json>` and the raw vectors (x, then
+//! each series' values and imaginary parts, `len` f64 each, little-endian).
+
+use crate::{err, NgError, NgSeries, NgWaves};
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+static PROGRAM: Mutex<Option<(PathBuf, Vec<String>)>> = Mutex::new(None);
+/// ngspice runs this process may have going at once (in-process + workers); 1 = never use a worker.
+static PARALLEL: AtomicUsize = AtomicUsize::new(1);
+/// When the run in this process's ngspice started (None: idle). A caller that finds it busy waits; it goes to a
+/// worker only once that run has been going for [`GRACE`], so a queue of short runs stays in-process.
+static LOCAL: Mutex<Option<Instant>> = Mutex::new(None);
+static LOCAL_FREE: Condvar = Condvar::new();
+/// How long the run in this process's ngspice must have been going before a waiting caller starts a worker. A
+/// worker costs about 60 ms to start (process + DLL + code models) and the verify suite's runs take 2-3 ms on
+/// average, so short runs are cheaper in turn; a run still going after this is likely long (a vendor-model
+/// transient takes seconds).
+const GRACE: Duration = Duration::from_millis(250);
+/// Runs in flight in worker processes.
+static REMOTE: AtomicUsize = AtomicUsize::new(0);
+/// Bumped by cancel(): a run whose worker was killed after its start reports NG_CANCELLED.
+static CANCEL_EPOCH: AtomicU64 = AtomicU64::new(0);
+static STATUS: Mutex<String> = Mutex::new(String::new());
+static IDLE: Mutex<Vec<(Worker, Instant)>> = Mutex::new(Vec::new());
+/// Children of the runs in flight, for cancel().
+static BUSY: Mutex<Vec<Arc<Mutex<Child>>>> = Mutex::new(Vec::new());
+const IDLE_FOR: Duration = Duration::from_secs(60);
+
+/// The command that starts a worker process: `program args...` must call [`worker_main`]. Without it every run
+/// stays in-process (serialised).
+pub fn set_worker_command(program: PathBuf, args: Vec<String>) {
+    *PROGRAM.lock().unwrap_or_else(|e| e.into_inner()) = Some((program, args));
+}
+
+/// How many ngspice runs may go at once (the Threads setting; clamped to 1..=64). 1 = in-process only.
+pub fn set_parallel(n: usize) {
+    PARALLEL.store(n.clamp(1, 64), Ordering::Relaxed);
+}
+
+/// ngspice runs in flight in worker processes.
+pub fn remote_runs() -> usize {
+    REMOTE.load(Ordering::SeqCst)
+}
+
+pub(crate) fn remote_status() -> String {
+    STATUS.lock().map(|s| s.clone()).unwrap_or_default()
+}
+
+/// Kill the workers of the runs in flight (their runs return NG_CANCELLED). True when there was one.
+pub(crate) fn cancel_remote() -> bool {
+    let busy = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    if busy.is_empty() {
+        return false;
+    }
+    CANCEL_EPOCH.fetch_add(1, Ordering::SeqCst);
+    for c in busy.iter() {
+        let _ = c.lock().unwrap_or_else(|e| e.into_inner()).kill();
+    }
+    true
+}
+
+struct Worker {
+    child: Arc<Mutex<Child>>,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        // closing stdin ends the worker's loop; kill in case it is stuck
+        let mut c = self.child.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+}
+
+fn spawn() -> Option<Worker> {
+    let (program, args) = PROGRAM.lock().ok()?.clone()?;
+    let mut cmd = Command::new(program);
+    cmd.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = cmd.spawn().ok()?;
+    let stdin = child.stdin.take()?;
+    let stdout = BufReader::new(child.stdout.take()?);
+    Some(Worker { child: Arc::new(Mutex::new(child)), stdin, stdout })
+}
+
+/// Worker processes may be used (a worker command is set and the Threads setting is above 1).
+pub(crate) fn enabled() -> bool {
+    PARALLEL.load(Ordering::Relaxed) > 1 && PROGRAM.lock().map(|p| p.is_some()).unwrap_or(false)
+}
+
+/// Claim this process's ngspice for one run. `patient`: wait as long as it takes; otherwise give up (false) once
+/// the run in it has been going for [`GRACE`] (a worker is then worth starting). True = run in-process now
+/// (release with [`release_local`]).
+pub(crate) fn claim_local(patient: bool) -> bool {
+    let mut cur = LOCAL.lock().unwrap_or_else(|e| e.into_inner());
+    while let Some(since) = *cur {
+        let age = since.elapsed();
+        if !patient && age >= GRACE {
+            return false;
+        }
+        let slice = if patient { Duration::from_secs(1) } else { GRACE - age };
+        cur = LOCAL_FREE.wait_timeout(cur, slice).unwrap_or_else(|e| e.into_inner()).0;
+    }
+    *cur = Some(Instant::now());
+    true
+}
+
+pub(crate) fn release_local() {
+    *LOCAL.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    LOCAL_FREE.notify_one();
+}
+
+/// Run in a worker when this process's ngspice is busy and a slot is free; `None` = run in-process.
+pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result<NgWaves, NgError>> {
+    let par = PARALLEL.load(Ordering::Relaxed);
+    if !enabled() {
+        return None;
+    }
+    // one slot is the in-process ngspice
+    let mut cur = REMOTE.load(Ordering::SeqCst);
+    loop {
+        if cur + 1 >= par {
+            return None;
+        }
+        match REMOTE.compare_exchange(cur, cur + 1, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => break,
+            Err(now) => cur = now,
+        }
+    }
+    struct Slot;
+    impl Drop for Slot {
+        fn drop(&mut self) {
+            REMOTE.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+    let _slot = Slot;
+    let w = {
+        let mut idle = IDLE.lock().unwrap_or_else(|e| e.into_inner());
+        idle.retain(|(_, t)| t.elapsed() < IDLE_FOR);
+        idle.pop().map(|(w, _)| w)
+    };
+    let mut w = match w.or_else(spawn) {
+        Some(w) => w,
+        None => return None,
+    };
+    let epoch = CANCEL_EPOCH.load(Ordering::SeqCst);
+    BUSY.lock().unwrap_or_else(|e| e.into_inner()).push(w.child.clone());
+    let r = run_in(&mut w, netlist, analysis);
+    BUSY.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| !Arc::ptr_eq(c, &w.child));
+    match r {
+        Ok(res) => {
+            IDLE.lock().unwrap_or_else(|e| e.into_inner()).push((w, Instant::now()));
+            Some(res)
+        }
+        Err(why) => {
+            drop(w);
+            if CANCEL_EPOCH.load(Ordering::SeqCst) != epoch {
+                return Some(Err(err("NG_CANCELLED", "Simulation cancelled.", "Press Simulate to run it again.")));
+            }
+            Some(Err(err("NG_RUN", format!("The ngspice worker process stopped: {why}."), "Run it again; with Threads set to 1 it runs inside the app instead.")))
+        }
+    }
+}
+
+/// One job on a worker: Ok(the run's result) or Err(why the worker failed).
+fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<Result<NgWaves, NgError>, String> {
+    let job = json!({ "netlist": netlist, "analysis": analysis, "omp": crate::omp_threads() });
+    writeln!(w.stdin, "{job}").and_then(|_| w.stdin.flush()).map_err(|e| format!("cannot send the job ({e})"))?;
+    let mut line = String::new();
+    loop {
+        line.clear();
+        if w.stdout.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
+            return Err("it exited".into());
+        }
+        let l = line.trim_end_matches(['\r', '\n']);
+        if let Some(s) = l.strip_prefix("%%") {
+            if let Ok(mut st) = STATUS.lock() {
+                *st = s.to_string();
+            }
+        } else if let Some(m) = l.strip_prefix("@@") {
+            let meta: Value = serde_json::from_str(m).map_err(|e| format!("bad reply ({e})"))?;
+            return decode(&meta, &mut w.stdout);
+        }
+    }
+}
+
+fn read_f64s(r: &mut impl Read, n: usize) -> Result<Vec<f64>, String> {
+    let mut buf = vec![0u8; n * 8];
+    r.read_exact(&mut buf).map_err(|e| format!("short reply ({e})"))?;
+    Ok(buf.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect())
+}
+
+fn strs(v: &Value) -> Vec<String> {
+    v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
+}
+
+fn code_of(s: &str) -> &'static str {
+    const CODES: [&str; 11] = ["NG_CANCELLED", "NG_COMMAND", "NG_DLL_LOAD", "NG_DLL_MISSING", "NG_INIT", "NG_NETLIST", "NG_NO_VECTOR", "NG_RUN", "NG_SYMBOL", "NG_TIMEOUT", "NG_WORKER"];
+    CODES.iter().find(|c| **c == s).copied().unwrap_or("NG_RUN")
+}
+
+fn decode(meta: &Value, r: &mut impl Read) -> Result<Result<NgWaves, NgError>, String> {
+    let s = |k: &str| meta[k].as_str().unwrap_or("").to_string();
+    if meta["ok"] != json!(true) {
+        return Ok(Err(NgError { code: code_of(&s("code")), message: s("message"), fix: s("fix"), log: strs(&meta["log"]) }));
+    }
+    let mut w = NgWaves { analysis: s("analysis"), plot: s("plot"), x_name: s("x_name"), warnings: strs(&meta["warnings"]), ..Default::default() };
+    w.x = read_f64s(r, meta["x_len"].as_u64().unwrap_or(0) as usize)?;
+    for se in meta["series"].as_array().cloned().unwrap_or_default() {
+        let n = se["len"].as_u64().unwrap_or(0) as usize;
+        let values = read_f64s(r, n)?;
+        let imag = if se["imag"] == json!(true) { Some(read_f64s(r, n)?) } else { None };
+        let g = |k: &str| se[k].as_str().unwrap_or("").to_string();
+        w.series.push(NgSeries { name: g("name"), raw: g("raw"), unit: g("unit"), values, imag });
+    }
+    Ok(Ok(w))
+}
+
+fn put_f64s(out: &mut Vec<u8>, v: &[f64]) {
+    for x in v {
+        out.extend_from_slice(&x.to_le_bytes());
+    }
+}
+
+/// A run's result as the worker sends it: the meta line and the raw vectors.
+fn encode(r: &Result<NgWaves, NgError>) -> (Value, Vec<u8>) {
+    match r {
+        Err(e) => (json!({ "ok": false, "code": e.code, "message": e.message, "fix": e.fix, "log": e.log }), vec![]),
+        Ok(w) => {
+            let mut bin = Vec::with_capacity(8 * (w.x.len() + w.series.iter().map(|s| s.values.len() * if s.imag.is_some() { 2 } else { 1 }).sum::<usize>()));
+            put_f64s(&mut bin, &w.x);
+            let mut series = vec![];
+            for s in &w.series {
+                put_f64s(&mut bin, &s.values);
+                if let Some(im) = &s.imag {
+                    put_f64s(&mut bin, im);
+                }
+                series.push(json!({ "name": s.name, "raw": s.raw, "unit": s.unit, "len": s.values.len(), "imag": s.imag.is_some() }));
+            }
+            (json!({ "ok": true, "analysis": w.analysis, "plot": w.plot, "x_name": w.x_name, "warnings": w.warnings, "x_len": w.x.len(), "series": series }), bin)
+        }
+    }
+}
+
+/// Entry point of a worker process (`bspice ngspice-worker`, `betterspice --ngspice-worker`): jobs on stdin,
+/// results on stdout, until stdin closes. Returns the process exit code.
+pub fn worker_main() -> i32 {
+    let stdin = std::io::stdin();
+    let done = Arc::new(AtomicBool::new(false));
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let job: Value = match serde_json::from_str(&line) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        if let Some(n) = job["omp"].as_u64().filter(|&n| n > 0) {
+            crate::set_omp_threads(n as usize);
+        }
+        // progress lines while it runs
+        done.store(false, Ordering::SeqCst);
+        let d2 = done.clone();
+        let ticker = std::thread::spawn(move || {
+            let mut last = String::new();
+            while !d2.load(Ordering::SeqCst) {
+                let p = crate::progress();
+                if p.busy && p.status != last && !p.status.contains('\n') {
+                    last = p.status.clone();
+                    let mut o = std::io::stdout().lock();
+                    let _ = writeln!(o, "%%{last}");
+                    let _ = o.flush();
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        });
+        let r = crate::run_local(job["netlist"].as_str().unwrap_or(""), job["analysis"].as_str());
+        done.store(true, Ordering::SeqCst);
+        let _ = ticker.join();
+        let (meta, bin) = encode(&r);
+        let mut o = std::io::stdout().lock();
+        if writeln!(o, "@@{meta}").and_then(|_| o.write_all(&bin)).and_then(|_| o.flush()).is_err() {
+            return 1;
+        }
+    }
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn results_cross_the_pipe_bit_for_bit() {
+        let w = NgWaves {
+            analysis: "ac".into(),
+            plot: "ac1".into(),
+            x_name: "frequency".into(),
+            x: vec![1.0, 10.0, 1e300],
+            series: vec![
+                NgSeries { name: "V(OUT)".into(), raw: "out".into(), unit: "V".into(), values: vec![f64::NAN, f64::INFINITY, -0.0], imag: Some(vec![1e-320, f64::NEG_INFINITY, 0.1 + 0.2]) },
+                NgSeries { name: "I(V1)".into(), raw: "v1#branch".into(), unit: "A".into(), values: vec![1.0, 2.0, 3.0], imag: None },
+            ],
+            warnings: vec!["warning: x".into()],
+        };
+        let (meta, bin) = encode(&Ok(w.clone()));
+        let back = decode(&serde_json::from_str(&meta.to_string()).unwrap(), &mut bin.as_slice()).unwrap().unwrap();
+        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&back.x), bits(&w.x));
+        for (a, b) in back.series.iter().zip(&w.series) {
+            assert_eq!((&a.name, &a.raw, &a.unit), (&b.name, &b.raw, &b.unit));
+            assert_eq!(bits(&a.values), bits(&b.values));
+            assert_eq!(a.imag.as_deref().map(bits), b.imag.as_deref().map(bits));
+        }
+        assert_eq!((back.analysis, back.plot, back.x_name, back.warnings), (w.analysis, w.plot, w.x_name, w.warnings));
+        let e = NgError { code: "NG_NETLIST", message: "bad".into(), fix: "fix it".into(), log: vec!["l1".into()] };
+        let (meta, bin) = encode(&Err(e));
+        let back = decode(&meta, &mut bin.as_slice()).unwrap().unwrap_err();
+        assert_eq!((back.code, back.message.as_str(), back.fix.as_str(), back.log.len()), ("NG_NETLIST", "bad", "fix it", 1));
+    }
+}
