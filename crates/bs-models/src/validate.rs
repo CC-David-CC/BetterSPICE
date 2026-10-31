@@ -1068,13 +1068,7 @@ impl Worker {
         }
         let mut first: Option<Outcome> = None;
         let mut tried: Vec<String> = vec![];
-        let mut attempts: Vec<(usize, usize)> = vec![];
-        for di in 0..drives.len() {
-            attempts.push((di, 0));
-        }
-        for pi in 1..perms.len() {
-            attempts.push((0, pi));
-        }
+        let attempts = crate::bench::mos_attempts(drives.len(), perms.len(), matches!(class, Class::Mos { .. }));
         let mut n_run = 0usize;
         let mut cut_short = false;
         for (di, pi) in attempts {

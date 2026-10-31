@@ -444,6 +444,22 @@ pub fn discrete_subckt_drive(class: Class, d: MosDrive) -> Vec<Bench> {
     b
 }
 
+/// (drive, pin order) pairs a discrete subcircuit is benched with, in order: every gate drive with the first pin order, every
+/// other pin order with the standard drive, then (MOSFETs) every other pin order with the last drive (depletion mode: BSS129 /
+/// BSS135 / BSP149 list `1 = gate, 2 = source, 3 = drain` and are normally on).
+pub fn mos_attempts(n_drives: usize, n_perms: usize, mos: bool) -> Vec<(usize, usize)> {
+    let mut a: Vec<(usize, usize)> = (0..n_drives).map(|d| (d, 0)).collect();
+    for pi in 1..n_perms {
+        a.push((0, pi));
+    }
+    if mos && n_drives > 1 {
+        for pi in 1..n_perms {
+            a.push((n_drives - 1, pi));
+        }
+    }
+    a
+}
+
 /// Gate and drain voltage a PDK transistor cell is rated for, from its name: `sky130_fd_pr__nfet_01v8` 1.8 V,
 /// `..._03v3` 3.3 V, `..._g5v0d10v5` gate 5.0 V / drain 10.5 V, `..._20v0`. None for other names.
 pub fn rated_drive(name: &str) -> Option<MosDrive> {
@@ -760,6 +776,15 @@ mod tests {
         // a Darlington macro with a 100 Ohm base-emitter resistor: gain shows at 10 mA only
         assert!(bjt_conducts_behind_network(&m));
         assert!(!bjt_conducts_behind_network(&BTreeMap::new()));
+    }
+
+    #[test]
+    fn depletion_drive_is_tried_with_every_pin_order() {
+        let a = mos_attempts(5, 3, true);
+        assert_eq!(a.len(), 5 + 2 + 2);
+        assert!(a.contains(&(4, 2)) && a.contains(&(0, 1)) && a[0] == (0, 0));
+        // a BJT has one drive: no extra attempts
+        assert_eq!(mos_attempts(1, 6, false).len(), 6);
     }
 
     #[test]
