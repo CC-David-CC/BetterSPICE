@@ -1,6 +1,6 @@
 {
  "kind": "zener",
- "generated": "2026-10-31T04:23:23Z",
+ "generated": "2026-10-31T04:28:36Z",
  "agent": "A",
  "drop": [
   {
@@ -63325,6 +63325,13 @@
    "changed": "single card split into a forward junction (the card without breakdown, RS 0.0025765 -> 0.5) and a breakdown junction (BV, IBV, RS 0.0025765 kept, IS 1e-30): the series resistance set the zener impedance and also gave a forward drop far above the datasheet's (checked: V(IZT) at 64.1 mA = 4.09 V (target 3.9 V, 3.49-4.31); Vf(10 mA) = 0.720 V)"
   },
   {
+   "id": "ce0577902db77d24",
+   "file": "library/raw-fix/audit/zener/bzm55c10.lib",
+   "mpn": "bzm55c10",
+   "datasheet": "https://www.vishay.com/en/product/85213/",
+   "changed": "2 wrapped .model line(s) joined (the vendor file breaks the card without '+') (checked: V(IZT) at 5 mA = 10 V (target 10 V, 9.1-10.9); Vf(10 mA) = 0.796 V)"
+  },
+  {
    "id": "0aeec16065de25d4",
    "file": "library/raw-fix/audit/zener/BZT03160.lib",
    "mpn": "BZT03160",
@@ -63344,6 +63351,20 @@
    "mpn": "BZT03200",
    "datasheet": "https://octopart.com/part/vishay/BZT03C160-TR",
    "changed": "single card split into a forward junction (the card without breakdown, RS 194 -> 0.5) and a breakdown junction (BV, IBV, RS 194 kept, IS 1e-30): the series resistance set the zener impedance and also gave a forward drop far above the datasheet's (checked: V(IZT) at 1.25 mA = 199 V (target 200 V, 184-216); Vf(10 mA) = 0.360 V)"
+  },
+  {
+   "id": "f4715cc2a1591dc4",
+   "file": "library/raw-fix/audit/zener/BZT52-B2V4S-AU.lib",
+   "mpn": "BZT52-B2V4S-AU",
+   "datasheet": "https://www.panjit.com.tw/",
+   "changed": "vendor typo `v**c2` -> `v**vc2` (undefined parameter) (checked: V(IZT) at 5 mA = 2.4 V (target 2.4 V, 2.11-2.69); Vf(10 mA) = 0.793 V)"
+  },
+  {
+   "id": "ebb7ae94214d513a",
+   "file": "library/raw-fix/audit/zener/BZT52-C4V7S-AU.lib",
+   "mpn": "BZT52-C4V7S-AU",
+   "datasheet": "https://www.panjit.com.tw/",
+   "changed": "missing `.func irpwr` added (the family's leakage function, as in BZT52-B2V4S-AU) (checked: V(IZT) at 5 mA = 4.64 V (target 4.7 V, 4.22-5.18); Vf(10 mA) = 0.813 V)"
   },
   {
    "id": "0949696ae1e69068",
@@ -63442,6 +63463,20 @@
    "mpn": "MM3Z3V9",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mm3z2v4t1-d.pdf",
    "changed": "Roff=1e12 added to 1 ideal-diode card(s) that set only Ron (ngspice took the off state as Ron, so the junction conducted both ways); breakdown Bv={Vznom*..} -> Bv={(Vznom-Iztest*Rzj)*..}: the series Rzj was added on top of Vznom, so V(Iztest) came out Iztest*Rzj above the datasheet Vz (checked: V(IZT) at 5 mA = 3.91 V (target 3.9 V, 3.49-4.31); Vf(10 mA) = 0.596 V)"
+  },
+  {
+   "id": "2e8a7c41882a1ded",
+   "file": "library/raw-fix/audit/zener/MMBZ5236BT.lib",
+   "mpn": "MMBZ5236BT",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "changed": "missing `.MODEL DR` added (.MODEL DR D ( IS=2.20f RS=2.12 N=3.00 ), the next part's in the same vendor file); VZ (zener reference source): 5.12 -> 5.12 so that V(IZT) = 7.5 V at 20 mA (checked: V(IZT 20 mA) = 7.4777 V (target 7.5 V); V(IZT) at 20 mA = 7.48 V (target 7.5 V, 6.8-8.2); Vf(10 mA) = 0.899 V)"
+  },
+  {
+   "id": "0559c9b87be260ad",
+   "file": "library/raw-fix/audit/zener/MMBZ5242BT.lib",
+   "mpn": "MMBZ5242BT",
+   "datasheet": "https://www.onsemi.com/pdf/datasheet/1n5221b-d.pdf",
+   "changed": "missing `.MODEL DR` added (.MODEL DR D ( IS=1.37f RS=26.1 N=3.00 ), the next part's in the same vendor file); VZ (zener reference source): 9.1 -> 9.1 so that V(IZT) = 12 V at 20 mA (checked: V(IZT 20 mA) = 11.974 V (target 12.0 V); V(IZT) at 20 mA = 12 V (target 12 V, 10.9-13.1); Vf(10 mA) = 0.899 V)"
   },
   {
    "id": "bb425fba05fc1b60",
@@ -63687,6 +63722,20 @@
    "mpn": "P4SMAJ90CA",
    "datasheet": "https://www.digikey.it/en/products/detail/diotec-semiconductor/P4SMAJ10CA/22600010",
    "changed": "Roff=1e12 added to 1 ideal-diode card(s) that set only Ron (ngspice took the off state as Ron, so the junction conducted both ways) (checked: V(IT) at 1 mA = 100 V (target 105 V, 90-131); V(10 mA) other direction = 101 V (bidirectional))"
+  },
+  {
+   "id": "b755326791838297",
+   "file": "library/raw-fix/audit/zener/P6SMB120A.lib",
+   "mpn": "P6SMB120A",
+   "datasheet": "https://www.datasheets.com/panjit/p6smb160a-r2-10001",
+   "changed": "vendor typo in 1 .func line(s): opening brace typed as '(' (the netlist did not parse) (checked: V(IT) at 1 mA = 120 V (target 120 V, 102-138); Vf(10 mA) = 0.684 V)"
+  },
+  {
+   "id": "2674d61ecec0d310",
+   "file": "library/raw-fix/audit/zener/P6SMB150A.lib",
+   "mpn": "P6SMB150A",
+   "datasheet": "https://www.datasheets.com/panjit/p6smb160a-r2-10001",
+   "changed": "vendor typo in 1 .func line(s): opening brace typed as '(' (the netlist did not parse) (checked: V(IT) at 1 mA = 151 V (target 150 V, 127-173); Vf(10 mA) = 0.662 V)"
   },
   {
    "id": "0d7038f416841241",
@@ -69005,6 +69054,12 @@
    "why": "the part number is a diode (copies under zener); filed under zener"
   },
   {
+   "id": "fa987a60f9f34506",
+   "mpn": "v20pw45c",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under zener); filed under zener"
+  },
+  {
    "id": "e75435c068200b84",
    "mpn": "ZLLS1000",
    "to": "schottky",
@@ -71762,18 +71817,18 @@
  ],
  "flagged": [],
  "stats": {
-  "rekind_out": 865,
+  "rekind_out": 866,
   "drop": 6085,
   "maker": 343,
   "meta": 266,
-  "fix": 95,
-  "rekind_in": 2258,
+  "fix": 102,
+  "rekind_in": 2265,
   "maker_unknown": 163,
   "rename": 178,
   "pin_classes": 109,
   "retire": 17,
   "entries": 13852,
   "mpns": 8830,
-  "after": 9143
+  "after": 9149
  }
 }

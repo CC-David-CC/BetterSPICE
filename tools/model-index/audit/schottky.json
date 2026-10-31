@@ -1,6 +1,6 @@
 {
  "kind": "schottky",
- "generated": "2026-10-31T04:23:23Z",
+ "generated": "2026-10-31T04:28:36Z",
  "agent": "A",
  "drop": [
   {
@@ -29627,7 +29627,7 @@
    "id": "76cc20f44a4b202b",
    "keep": "e0313d43a289da5d",
    "mpn": "v8p10",
-   "why": "duplicate of v8p10 (raw:vishay/89673/v8p10.txt:7); same correctness and completeness; source / class / metadata / path decide; filed under schottky, the part is a diode",
+   "why": "duplicate of v8p10 (raw:vishay/89673/v8p10.txt:7); same correctness and completeness; source / class / metadata / path decide",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -30660,6 +30660,13 @@
    "mpn": "SDM20N40A",
    "datasheet": "https://www.diodes.com/part/view/SDM20N40A",
    "changed": "IS 3.4e-11 -> 1.50172e-09, N 1.73 -> 1.05, RS 0.211 -> 0.211: refitted to the datasheet points 0.55 V at 200 mA (checked: Vf(10 mA) = 0.429 V; Vf(1 mA) = 0.364 V)"
+  },
+  {
+   "id": "0dd444a8419658b7",
+   "file": "library/raw-fix/audit/schottky/v40pw10c.lib",
+   "mpn": "v40pw10c",
+   "datasheet": "https://www.vishay.com/en/product/98426/",
+   "changed": "2 wrapped .model line(s) joined (the vendor file breaks the card without '+') (checked: Vf(10 mA) = 0.235 V; Vf(1 mA) = 0.163 V)"
   }
  ],
  "retire": [
@@ -31801,10 +31808,10 @@
  ],
  "flagged": [],
  "stats": {
-  "rekind_in": 1339,
+  "rekind_in": 1354,
   "drop": 2977,
   "maker": 85,
-  "fix": 36,
+  "fix": 37,
   "meta": 110,
   "rekind_out": 55,
   "rename": 16,
@@ -31813,6 +31820,6 @@
   "maker_unknown": 2,
   "entries": 5127,
   "mpns": 2600,
-  "after": 3430
+  "after": 3445
  }
 }

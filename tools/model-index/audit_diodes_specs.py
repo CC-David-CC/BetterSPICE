@@ -299,7 +299,7 @@ SIC_RE = re.compile(r"^(C\dD\d{5}|ID[HWDKM]\d+[SG]\d|STPSC|SCS\d|GB\d+MPS|GC\d+M
                     r"UJ\d|UPSC\d|DSA\d+C|GAP\d|GB\d{2}SLT|GD\d+MPS|CSD\d+|CPW\d|E\dD\d|SDT\d+S|SCS2|LSIC|SIC)")
 
 # ---------------------------------------------------------------- kind from the name
-SCHOTTKY_NAME = re.compile(r"^(BAT(?!18)\d|BAS40|BAS70|BAS85|BAS125|1N58[12]\d|1N5711|1N5712|1N6263|SS\d|SK\d|SB\d{3}|"
+SCHOTTKY_NAME = re.compile(r"^(V\d{1,2}PW?\d{2,3}C?$|BAT(?!18)\d|BAS40|BAS70|BAS85|BAS125|1N58[12]\d|1N5711|1N5712|1N6263|SS\d|SK\d|SB\d{3}|"
                            r"SR\d{3}|MBR|STPS(?!C)|PMEG|SBR\d|DFLS|B[1-5](?:[2-9]0|45|100)[A-Z]{0,3}$|RB\d{3}|HSMS-?28|SMS76|SD10[13]|"
                            r"\d{1,3}(?:BQ|DQ|CQ|TQ|SQ|HQ|KQ|CTQ|CPQ|CGQ|MQ|YQ)\d|CUS\d|NSR\d|RSX\d|CDBA|SL\d{2}|PDS\d|CMSH|SBG\d|SBL\d|"
                            r"1PS7\dSB|B0[1-5][2-9]0|ZLLS|SBR\d|MBRA|NRVB|SS[1-9]P|SB\d{3,4}|RBQ|RBR|RB0\d|SCS\d|SMS\d{4}|"

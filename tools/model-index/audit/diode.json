@@ -1,6 +1,6 @@
 {
  "kind": "diode",
- "generated": "2026-10-31T04:23:23Z",
+ "generated": "2026-10-31T04:28:36Z",
  "agent": "A",
  "drop": [
   {
@@ -59404,6 +59404,56 @@
    }
   },
   {
+   "id": "6fc0b3ff95ed6dd6",
+   "keep": "2e8a7c41882a1ded",
+   "mpn": "MMBZ5236BT",
+   "why": "duplicate of DI_MMBZ5236BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6558); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "5f64eb9c160517b7",
+   "keep": "2e8a7c41882a1ded",
+   "mpn": "DI_MMBZ5236BT",
+   "why": "duplicate of DI_MMBZ5236BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6558); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "c74ce2b7737a37c6",
+   "keep": "2e8a7c41882a1ded",
+   "mpn": "DI_MMBZ5236BT",
+   "why": "duplicate of DI_MMBZ5236BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6558); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "3a95b94e4ac77fc2",
+   "keep": "2e8a7c41882a1ded",
+   "mpn": "DI_MMBZ5236BT",
+   "why": "duplicate of DI_MMBZ5236BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6558); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "6855823b33ca1e1a",
+   "keep": "2e8a7c41882a1ded",
+   "mpn": "DI_MMBZ5236BT",
+   "why": "duplicate of DI_MMBZ5236BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6558); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
    "id": "04ad57684ed63ff1",
    "keep": "1f05ba037098374c",
    "mpn": "DI_MMBZ5236BTS",
@@ -60308,6 +60358,56 @@
    "keep": "44109bfa4be78710",
    "mpn": "DI_MMBZ5242BS",
    "why": "duplicate of MMBZ5242BS (raw:microcap-12/DiodesInc.lib:7326); this copy: broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Error in l; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "ddd42bd65774e084",
+   "keep": "0559c9b87be260ad",
+   "mpn": "MMBZ5242BT",
+   "why": "duplicate of DI_MMBZ5242BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6865); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "f19bdd605859851e",
+   "keep": "0559c9b87be260ad",
+   "mpn": "DI_MMBZ5242BT",
+   "why": "duplicate of DI_MMBZ5242BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6865); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "aadbe542988b0b0e",
+   "keep": "0559c9b87be260ad",
+   "mpn": "DI_MMBZ5242BT",
+   "why": "duplicate of DI_MMBZ5242BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6865); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "1971f2185db0589f",
+   "keep": "0559c9b87be260ad",
+   "mpn": "DI_MMBZ5242BT",
+   "why": "duplicate of DI_MMBZ5242BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6865); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
+   "score": {
+    "keep": 0.727,
+    "this": 0.727
+   }
+  },
+  {
+   "id": "d6d383fda981d76e",
+   "keep": "0559c9b87be260ad",
+   "mpn": "DI_MMBZ5242BT",
+   "why": "duplicate of DI_MMBZ5242BT (kicad:uncategorized/Bordodynovs Electronics Lib/sub/zener.lib:6865); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a zener",
    "score": {
     "keep": 0.727,
     "this": 0.727
@@ -89147,7 +89247,7 @@
    "id": "d43d450e9cdc1a60",
    "keep": "72be9431a852683d",
    "mpn": "v10p10",
-   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -89157,7 +89257,7 @@
    "id": "29e18af6b79279f7",
    "keep": "72be9431a852683d",
    "mpn": "V10P10",
-   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); less complete (0.999 < 1.0)",
+   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); less complete (0.999 < 1.0); filed under diode, the part is a schottky",
    "score": {
     "keep": 1.0,
     "this": 0.999
@@ -89167,7 +89267,7 @@
    "id": "a72988a823367ac4",
    "keep": "72be9431a852683d",
    "mpn": "V10P10",
-   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); less complete (0.999 < 1.0)",
+   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); less complete (0.999 < 1.0); filed under diode, the part is a schottky",
    "score": {
     "keep": 1.0,
     "this": 0.999
@@ -89177,7 +89277,7 @@
    "id": "b31847e527d50398",
    "keep": "72be9431a852683d",
    "mpn": "V10P10",
-   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); less complete (0.999 < 1.0)",
+   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); less complete (0.999 < 1.0); filed under diode, the part is a schottky",
    "score": {
     "keep": 1.0,
     "this": 0.999
@@ -89187,7 +89287,7 @@
    "id": "3d25fc1ea1b1c4ef",
    "keep": "72be9431a852683d",
    "mpn": "V10P10",
-   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); less complete (0.999 < 1.0)",
+   "why": "duplicate of v10p10 (raw:vishay/89715/v10p10.txt:7); less complete (0.999 < 1.0); filed under diode, the part is a schottky",
    "score": {
     "keep": 1.0,
     "this": 0.999
@@ -89197,7 +89297,7 @@
    "id": "a0ec87501845f6f6",
    "keep": "e0313d43a289da5d",
    "mpn": "v8p10",
-   "why": "duplicate of v8p10 (raw:vishay/89673/v8p10.txt:7); same correctness and completeness; source / class / metadata / path decide",
+   "why": "duplicate of v8p10 (raw:vishay/89673/v8p10.txt:7); same correctness and completeness; source / class / metadata / path decide; filed under diode, the part is a schottky",
    "score": {
     "keep": 1.0,
     "this": 1.0
@@ -95300,11 +95400,67 @@
  ],
  "fix": [
   {
+   "id": "fd2d78d3ab32330b",
+   "file": "library/raw-fix/audit/diode/A08TB60.lib",
+   "mpn": "A08TB60",
+   "datasheet": "https://www.vishay.com/en/product/94040/",
+   "changed": "IsSpice EXPL(x, max) defined as exp(min(x, max)) inside the subcircuit (ngspice has no EXPL) (checked: Vf(10 mA) = 0.669 V)"
+  },
+  {
+   "id": "3771b89a61a40a58",
+   "file": "library/raw-fix/audit/diode/A15TB60.lib",
+   "mpn": "A15TB60",
+   "datasheet": "https://www.vishay.com/en/product/94040/",
+   "changed": "IsSpice EXPL(x, max) defined as exp(min(x, max)) inside the subcircuit (ngspice has no EXPL) (checked: Vf(10 mA) = 0.747 V)"
+  },
+  {
+   "id": "18c329a48892e3f8",
+   "file": "library/raw-fix/audit/diode/A25TA60.lib",
+   "mpn": "A25TA60",
+   "datasheet": "https://www.vishay.com/en/product/94040/",
+   "changed": "IsSpice EXPL(x, max) defined as exp(min(x, max)) inside the subcircuit (ngspice has no EXPL) (checked: Vf(10 mA) = 0.710 V)"
+  },
+  {
+   "id": "18aaaa0dbb496acd",
+   "file": "library/raw-fix/audit/diode/A30TA60C.lib",
+   "mpn": "A30TA60C",
+   "datasheet": "https://www.vishay.com/en/product/94040/",
+   "changed": "IsSpice EXPL(x, max) defined as exp(min(x, max)) inside the subcircuit (ngspice has no EXPL) (checked: Vf(10 mA) = 0.747 V)"
+  },
+  {
+   "id": "79ea62e382817c68",
+   "file": "library/raw-fix/audit/diode/A50PA60C.lib",
+   "mpn": "A50PA60C",
+   "datasheet": "https://www.vishay.com/en/product/94040/",
+   "changed": "IsSpice EXPL(x, max) defined as exp(min(x, max)) inside the subcircuit (ngspice has no EXPL) (checked: Vf(10 mA) = 0.565 V)"
+  },
+  {
+   "id": "31de989456ae430f",
+   "file": "library/raw-fix/audit/diode/AU2PJ.lib",
+   "mpn": "AU2PJ",
+   "datasheet": "https://www.vishay.com/en/product/98530/",
+   "changed": "negative ISR (-3.7e-8, fit artefact: reverse conduction at 0.8 V) removed (checked: Vf(10 mA) = 0.326 V)"
+  },
+  {
    "id": "87f0cd2f5866b573",
    "file": "library/raw-fix/audit/diode/BAS19-Z.lib",
    "mpn": "BAS19-Z",
    "datasheet": "no datasheet fetched; values from the part-number series table / the vendor model's own header",
    "changed": "BV 435 -> 131.881 so that V(1mA) = 132 V (checked: V(1mA) at 1 mA = 132 V (target 132 V, 102-330); Vf(10 mA) = 0.733 V)"
+  },
+  {
+   "id": "36d06ee86df50866",
+   "file": "library/raw-fix/audit/diode/CMLD6263A.lib",
+   "mpn": "CMLD6263A",
+   "datasheet": "https://www.centralsemi.com/product/cmld6263a",
+   "changed": "vendor typo: the junction model is defined as CMLD6263E but used as CMLD6263 (checked: pin 1 (anode) -> pin 5 (cathode 1): Vf(10 mA) = 0.687 V)"
+  },
+  {
+   "id": "56bcfeab4b19e252",
+   "file": "library/raw-fix/audit/diode/DI106.lib",
+   "mpn": "DI106",
+   "datasheet": "https://www.panjit.com.tw/",
+   "changed": "vendor typo: leakage source `d34 ... value=` written as g34 (checked: AC1 -> DC+: Vf(10 mA) = 0.689 V)"
   },
   {
    "id": "5c19d19b164ee5fb",
@@ -95420,36 +95576,6 @@
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
   },
   {
-   "id": "fd2d78d3ab32330b",
-   "mpn": "A08TB60",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "3771b89a61a40a58",
-   "mpn": "A15TB60",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "18c329a48892e3f8",
-   "mpn": "A25TA60",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "18aaaa0dbb496acd",
-   "mpn": "A30TA60C",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "79ea62e382817c68",
-   "mpn": "A50PA60C",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
    "id": "8e26a0e81a659439",
    "mpn": "A81-A230X",
    "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
@@ -95462,12 +95588,6 @@
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
   },
   {
-   "id": "31de989456ae430f",
-   "mpn": "AU2PJ",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: ngspice did not finish within 12 s.; converted deck, fwd bench: Doing analysis at TEMP = 27.000000 and TNOM = 27.0",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
    "id": "b3392d4b65c44f14",
    "mpn": "Bbreak_TOM3",
    "why": "broken in ngspice: ngspice (op bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | ERROR: mal ",
@@ -95477,24 +95597,6 @@
    "id": "dd4b6c2f1db75e69",
    "mpn": "BSS64",
    "why": "broken in ngspice: `MAIN` is used but defined nowhere in ./library/raw/gh-peteut-spice-models/nxp/sst/sst.txt or its includes.",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "ce0577902db77d24",
-   "mpn": "bzm55c10",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "f4715cc2a1591dc4",
-   "mpn": "BZT52-B2V4S-AU",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "ebb7ae94214d513a",
-   "mpn": "BZT52-C4V7S-AU",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
   },
   {
@@ -95513,12 +95615,6 @@
    "id": "8fbda13f565870d1",
    "mpn": "CAK3-380C",
    "why": "broken in ngspice: Runs (works), but does not behave like a diode with pins 1 2: as diode: no diode forward drop at 1-10 mA in 0-5 V and no reverse breakdown (vf None); as diode: ",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "36d06ee86df50866",
-   "mpn": "CMLD6263A",
-   "why": "broken in ngspice: `CMLD6263` is used but defined nowhere in ./library/raw/central-semi/CMLD6263A.LIB or its includes.",
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
   },
   {
@@ -95573,12 +95669,6 @@
    "id": "414ce40bb1b37520",
    "mpn": "DEV",
    "why": "broken in ngspice: `DUT` is used but defined nowhere in ./sources/models/KiCad-Spice-Library/Models/uncategorized/spice_complete/S_RFBJT.LIB or it",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "56bcfeab4b19e252",
-   "mpn": "DI106",
-   "why": "broken in ngspice: `DC-` is used but defined nowhere in ./library/raw/panjit/pj/05. Bridge/5-1. General Purpose Bipolar Bridge Rectifiers/DI106.tx",
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
   },
   {
@@ -95738,78 +95828,6 @@
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
   },
   {
-   "id": "2e8a7c41882a1ded",
-   "mpn": "DI_MMBZ5236BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./sources/models/KiCad-Spice-Library/Models/uncategorized/Bordodynovs Electronics Lib/sub/z",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "6fc0b3ff95ed6dd6",
-   "mpn": "MMBZ5236BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./sources/models/KiCad-Spice-Library/Models/uncategorized/Bordodynovs Electronics Lib/sub/Z",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "5f64eb9c160517b7",
-   "mpn": "DI_MMBZ5236BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./library/raw/ltspice-yahoo-group/lib/spicemodels_all_2B/spicemodels_all_2.txt or its inclu",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "c74ce2b7737a37c6",
-   "mpn": "DI_MMBZ5236BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./library/raw/gh-peteut-spice-models/diodes/diodes/diodes_zener-diodes.txt or its includes.",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "3a95b94e4ac77fc2",
-   "mpn": "DI_MMBZ5236BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./library/raw/gh-GLuisF-LTspice/lib/sym/EXTRA/DIODES.COM/ZENER/LIB/zener.lib or its include",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "6855823b33ca1e1a",
-   "mpn": "DI_MMBZ5236BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./library/raw/gh-GLuisF-LTspice/lib/sym/EXTRA/DIODES.COM/ZENER/LIB/spicemodels_zener_diodes",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "0559c9b87be260ad",
-   "mpn": "DI_MMBZ5242BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./sources/models/KiCad-Spice-Library/Models/uncategorized/Bordodynovs Electronics Lib/sub/z",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "ddd42bd65774e084",
-   "mpn": "MMBZ5242BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./sources/models/KiCad-Spice-Library/Models/uncategorized/Bordodynovs Electronics Lib/sub/Z",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "f19bdd605859851e",
-   "mpn": "DI_MMBZ5242BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./library/raw/ltspice-yahoo-group/lib/spicemodels_all_2B/spicemodels_all_2.txt or its inclu",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "aadbe542988b0b0e",
-   "mpn": "DI_MMBZ5242BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./library/raw/gh-peteut-spice-models/diodes/diodes/diodes_zener-diodes.txt or its includes.",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "1971f2185db0589f",
-   "mpn": "DI_MMBZ5242BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./library/raw/gh-GLuisF-LTspice/lib/sym/EXTRA/DIODES.COM/ZENER/LIB/zener.lib or its include",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "d6d383fda981d76e",
-   "mpn": "DI_MMBZ5242BT",
-   "why": "broken in ngspice: `DR` is used but defined nowhere in ./library/raw/gh-GLuisF-LTspice/lib/sym/EXTRA/DIODES.COM/ZENER/LIB/spicemodels_zener_diodes",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
    "id": "9ed9a9cd09589dbe",
    "mpn": "mosfet",
    "why": "broken in ngspice: ngspice (op bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * ",
@@ -95837,18 +95855,6 @@
    "id": "1bcc0c85aa0db72d",
    "mpn": "nwell",
    "why": "broken in ngspice: ngspice (op bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * ",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "b755326791838297",
-   "mpn": "P6SMB120A",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | ERROR: fai",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "2674d61ecec0d310",
-   "mpn": "P6SMB150A",
-   "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | ERROR: fai",
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
   },
   {
@@ -96083,12 +96089,6 @@
    "id": "5c6f1b84486b58b0",
    "mpn": "V1FNOISE",
    "why": "broken in ngspice: ngspice (fwd bench, raw text) failed fatally: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: *",
-   "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
-  },
-  {
-   "id": "0dd444a8419658b7",
-   "mpn": "v40pw10c",
-   "why": "broken in ngspice: fwd bench: Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench v40pw10c fwd | ",
    "tried": "no running copy among the duplicates; looked for a running copy that matches the datasheet among all copies of the part number"
   },
   {
@@ -102448,6 +102448,12 @@
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
   {
+   "id": "ce0577902db77d24",
+   "mpn": "bzm55c10",
+   "to": "zener",
+   "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
    "id": "00f76b7fbe22b9ab",
    "mpn": "BZM55C2V4",
    "to": "zener",
@@ -102648,6 +102654,12 @@
   {
    "id": "5689ba5cee968f65",
    "mpn": "BZT52-B2V4S",
+   "to": "zener",
+   "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
+   "id": "f4715cc2a1591dc4",
+   "mpn": "BZT52-B2V4S-AU",
    "to": "zener",
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
@@ -103602,6 +103614,12 @@
   {
    "id": "53d75de88002a4c0",
    "mpn": "BZT52C4V7S",
+   "to": "zener",
+   "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
+   "id": "ebb7ae94214d513a",
+   "mpn": "BZT52-C4V7S-AU",
    "to": "zener",
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
@@ -110020,6 +110038,12 @@
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
   {
+   "id": "2e8a7c41882a1ded",
+   "mpn": "DI_MMBZ5236BT",
+   "to": "zener",
+   "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
    "id": "1f05ba037098374c",
    "mpn": "MMBZ5236BTS",
    "to": "zener",
@@ -110202,6 +110226,12 @@
   {
    "id": "44109bfa4be78710",
    "mpn": "MMBZ5242BS",
+   "to": "zener",
+   "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
+   "id": "0559c9b87be260ad",
+   "mpn": "DI_MMBZ5242BT",
    "to": "zener",
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
@@ -112612,6 +112642,12 @@
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
   {
+   "id": "b755326791838297",
+   "mpn": "P6SMB120A",
+   "to": "zener",
+   "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
    "id": "3f5da27e820e548c",
    "mpn": "P6SMB12A",
    "to": "zener",
@@ -112638,6 +112674,12 @@
   {
    "id": "e4b5fe6e2aadc44d",
    "mpn": "p6smb13at3",
+   "to": "zener",
+   "why": "the part number is a zener (copies under diode); filed under diode"
+  },
+  {
+   "id": "2674d61ecec0d310",
+   "mpn": "P6SMB150A",
    "to": "zener",
    "why": "the part number is a zener (copies under diode); filed under diode"
   },
@@ -117820,6 +117862,90 @@
    "why": "the part number is a schottky (copies under diode); filed under diode"
   },
   {
+   "id": "72be9431a852683d",
+   "mpn": "v10p10",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "32262452bb9a983a",
+   "mpn": "v10p15",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "b4c4ab9e67c0d857",
+   "mpn": "v12p10",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "de6355e5c9cda606",
+   "mpn": "V12P12",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "08b8e771f0606bfc",
+   "mpn": "v20pw10",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "bb65d3e5f9f69fc9",
+   "mpn": "v20pw12",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "81153471d3b7971c",
+   "mpn": "V20PW15",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "b4df33a4d4a1c8d8",
+   "mpn": "v20pw22",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "5f9273f928ead841",
+   "mpn": "V20PW22C",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "ead5b9111bde7892",
+   "mpn": "V2P22",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "ace752d4b46092be",
+   "mpn": "V3P22",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "0dd444a8419658b7",
+   "mpn": "v40pw10c",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
+   "id": "e0313d43a289da5d",
+   "mpn": "v8p10",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode, schottky); filed under diode"
+  },
+  {
+   "id": "15a28c81e747f934",
+   "mpn": "V8P22",
+   "to": "schottky",
+   "why": "the part number is a schottky (copies under diode); filed under diode"
+  },
+  {
    "id": "964e3c4c71837fa5",
    "mpn": "VT4C",
    "to": "other",
@@ -120566,18 +120692,18 @@
  ],
  "flagged": [],
  "stats": {
-  "rekind_out": 3736,
-  "drop": 9200,
+  "rekind_out": 3757,
+  "drop": 9210,
   "maker": 324,
   "meta": 217,
   "maker_unknown": 114,
   "rekind_in": 73,
   "rename": 441,
   "pin_classes": 165,
-  "retire": 118,
-  "fix": 16,
+  "retire": 92,
+  "fix": 24,
   "entries": 23638,
   "mpns": 15450,
-  "after": 10657
+  "after": 10652
  }
 }
