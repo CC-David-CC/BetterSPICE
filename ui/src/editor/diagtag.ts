@@ -8,7 +8,13 @@ const TITLE: Record<string, string> = {
   E_NEWTON: 'Did not converge', E_TIMESTEP: 'Step too small', E_MODEL: 'Model problem', E_SCRIPT: 'Script error',
   E_PARSE: 'Unreadable', E_NUMERIC: 'Numeric error',
   W_MODEL_RETIRED: 'Retired model', W_LIVE_GENERIC: 'Generic in live view',
+  W_CONVERT: 'Converted model', W_TRAP_RINGING: 'Re-run with Gear', W_CONVERGENCE_AIDS: 'Convergence aids', W_SAVE_PROBES: 'Probes only',
 };
+
+/** Diagnostics that say how a part or run was handled, not that something is wrong: the canvas shows them as a small
+ *  muted tag instead of a warning box (the Diagnostics panel still lists them). */
+const NOTES = new Set(['W_CONVERT', 'W_LIVE_GENERIC', 'W_TRAP_RINGING', 'W_CONVERGENCE_AIDS', 'W_SAVE_PROBES']);
+export function isNoteCode(code: string): boolean { return NOTES.has(code); }
 
 export function diagTag(d: Pick<Diag, 'code' | 'message'>): string {
   if (d.code === 'W_ISO_TIED') {

@@ -15,7 +15,7 @@ import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type 
 import { pathPrefix } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
 import { defaultVariant } from './symbols/catalog';
-import { diagTag } from './diagtag';
+import { diagTag, isNoteCode } from './diagtag';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic } from './signals';
@@ -998,6 +998,14 @@ export class Editor {
     // a pin left open while drawing is normal: shown only once the edits pause, as a small open dot, not a red ring
     const settled = performance.now() - this.lastEdit > 1500;
     for (const dg of diags) {
+      // notes about how a part runs (converted vendor card, generic stand-in in the live view, a Gear re-run): a small
+      // muted tag, not the dashed warning box that says something is wrong
+      if (isNoteCode(dg.code)) {
+        let u: Rect | null = null;
+        for (const id of dg.parts) { const g = geo.byId.get(id); if (g) { const r = g.box; u = u ? [Math.min(u[0], r[0]), Math.min(u[1], r[1]), Math.max(u[2], r[2]), Math.max(u[3], r[3])] : [r[0], r[1], r[2], r[3]]; } }
+        if (u) tag(u, diagTag(dg), T.muted, dg);
+        continue;
+      }
       const col = dg.severity === 'error' ? T.danger : T.warn;
       const ringOnly = dg.code === 'E_UNCONNECTED_PIN';
       if (ringOnly) {
