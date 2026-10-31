@@ -281,9 +281,19 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     // a catalog model id brings the live-view values fitted from that vendor model, as placing it from the library does
     // (values given in p win)
     if (part.p && typeof part.p.modelId === 'string' && typeof part.type === 'string') {
-      const { fitById } = await import('../panels/library/catalog');
+      const { fitById, modelById } = await import('../panels/library/catalog');
       const f = await fitById(part.type, part.p.modelId);
       if (f) part.p = { ...f.params, ...(Array.isArray(f.pinmap) ? { pinmap: f.pinmap } : {}), ...part.p };
+      // no fitted pin map: map the subcircuit's pins by their names (role letters from the model audit, `c b e`,
+      // `col base emtr`), as placing it from the library does (ModelDialog), instead of wiring it in node order
+      if (part.p.pinmap === undefined && part.type !== 'subckt') {
+        const m = await modelById(part.type, part.p.modelId);
+        if (m?.card === 'subckt' && m.pins?.length) {
+          const { rolePinmap } = await import('../panels/library/pinroles');
+          const map = rolePinmap(part.type, typeof part.variant === 'string' ? part.variant : undefined, m.pins);
+          if (map) part.p = { ...part.p, pinmap: map };
+        }
+      }
     }
     return applyAs([{ op: 'add', part }], a);
   },

@@ -491,6 +491,16 @@ export async function fitById(type: string, id: string): Promise<Fit | undefined
   return undefined;
 }
 
+/** The catalog entry with id `id` (an old id resolves to its keeper) among the kinds a device type `type` can take;
+ *  loads those kinds' shards. */
+export async function modelById(type: string, id: string): Promise<Model | undefined> {
+  await loadCatalog();
+  const want = await resolveModelId(id);
+  const kinds = kindsForType(type);
+  if (kinds.length) await ensureKinds(kinds, false);
+  return models.peek().find(m => m.id === want);
+}
+
 /** The fit of the best-ranked catalog model named `mpn` for device type `type` (imported parts that carry a model
  *  name and the project's own model file). Loads the type's catalog shards. */
 export async function fitByMpn(type: string, mpn: string): Promise<{ model: Model; fit: Fit } | undefined> {

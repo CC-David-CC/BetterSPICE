@@ -6,7 +6,7 @@
 /** Our pin order per device type / variant (ui/src/editor/symbols/pins.ts) with the vendor names each pin goes by. */
 const ROLES: Record<string, [string, RegExp][]> = {
   diode: [['anode', /^(a|an|anode|1|p|\+)$/i], ['cathode', /^(k|c|ca|cathode|kathode|2|n|-)$/i]],
-  npn: [['c', /^(c|col|collector|1)$/i], ['b', /^(b|base|2)$/i], ['e', /^(e|emit|emitter|3)$/i]],
+  npn: [['c', /^(c|col|collector|1)$/i], ['b', /^(b|base|2)$/i], ['e', /^(e|emit|emtr|emitter|3)$/i]],
   nmos: [['d', /^(d|drain|1)$/i], ['g', /^(g|gate|2)$/i], ['s', /^(s|source|3)$/i]],
   'nmos|4pin': [['d', /^(d|drain)$/i], ['g', /^(g|gate)$/i], ['s', /^(s|source)$/i], ['b', /^(b|bulk|body|sub)$/i]],
   njf: [['d', /^(d|drain|1)$/i], ['g', /^(g|gate|2)$/i], ['s', /^(s|source|3)$/i]],
