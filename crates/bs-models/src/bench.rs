@@ -404,6 +404,9 @@ impl MosDrive {
     pub const MID: MosDrive = MosDrive { vg: 15.0, vd: 10.0, depletion: false };
     /// 20 V gate drive (SiC MOSFETs: Vgs(on) 15-20 V), drain still 10 V.
     pub const HIGH: MosDrive = MosDrive { vg: 20.0, vd: 10.0, depletion: false };
+    /// Low-voltage parts (8 V and 12 V P-channel load switches: body diode BV 8.2-10 V, Vgs(max) 8 V): the 10 V drain of the
+    /// standard bench breaks the body diode down at Vgs = 0, so the part never looks off. 4.5 V gate, 4.5 V drain.
+    pub const LOW: MosDrive = MosDrive { vg: 4.5, vd: 4.5, depletion: false };
     /// Depletion mode: Vgs from -6 V to +4 V.
     pub const DEPLETION: MosDrive = MosDrive { vg: 10.0, vd: 10.0, depletion: true };
 }
@@ -757,5 +760,18 @@ mod tests {
         // a Darlington macro with a 100 Ohm base-emitter resistor: gain shows at 10 mA only
         assert!(bjt_conducts_behind_network(&m));
         assert!(!bjt_conducts_behind_network(&BTreeMap::new()));
+    }
+
+    #[test]
+    fn low_voltage_drive_keeps_a_8v_part_below_its_body_diode_breakdown() {
+        // P-channel 8 V part: drain at -4.5 V (not -10 V, past the diode's BV of 8.2 V), gate swept to -4.5 V
+        let b = discrete_subckt_drive(Class::Mos { pch: true, vdmos: false }, MosDrive::LOW);
+        let t = b.iter().find(|x| x.name == "transfer").unwrap();
+        let l = t.spice_lines('X', "XSI");
+        assert!(l.iter().any(|s| s.starts_with("VDS bsdd 0") && s.contains("-4.5")), "{l:?}");
+        assert!(l.last().unwrap().starts_with(".dc VGS 0 -4.5"), "{l:?}");
+        // the drive passes the drain-current check with a few hundred mA into the 10 Ohm load
+        assert_eq!(MosDrive::LOW.vd, 4.5);
+        assert!(MosDrive::LOW.vg < 6.0);
     }
 }

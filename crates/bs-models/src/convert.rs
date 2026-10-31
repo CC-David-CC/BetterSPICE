@@ -1862,6 +1862,15 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
             cx.err(_k, format!("`{b}` in a parameter has no ngspice equivalent."), &s.clone());
         }
         s = r;
+        // a .func body is evaluated inside behavioural sources, where ngspice differentiates `x**0.5` / `x**Fn` at x = 0:
+        // "0, -0.5 out of range for pwr" (Infineon OptiMOS L1 `Fm*da**Fn`)
+        if w == ".func" {
+            let (g, changed) = guard_negative_powers(&s);
+            if changed {
+                s = g;
+                cx.rule("x^-c->pow(max(x,1e-30),-c)");
+            }
+        }
     }
     s
 }
@@ -2678,6 +2687,9 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
                 c.get(e) != Some(&'(') && !c[q..e].iter().all(|ch| ch.is_ascii_digit())
             }
         };
+        // a parenthesised exponent (`**(1-nd)`, Infineon OptiMOS L1 Cds: "0, -0.2 out of range for ^"): sign unknown too
+        let paren_exp = !neg && j < c.len() && c[j] == '(';
+        let ident_exp = ident_exp || paren_exp;
         if j >= c.len() || !(neg || c[j].is_ascii_digit() || c[j] == '.' || ident_exp) {
             i += oplen;
             continue;
@@ -2686,7 +2698,22 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
         if neg {
             j += 1;
         }
-        let (num, ident_num) = if ident_exp {
+        let (num, ident_num) = if paren_exp {
+            let mut depth = 0;
+            while j < c.len() {
+                if c[j] == '(' {
+                    depth += 1;
+                } else if c[j] == ')' {
+                    depth -= 1;
+                    if depth == 0 {
+                        j += 1;
+                        break;
+                    }
+                }
+                j += 1;
+            }
+            (c[ns..j].iter().collect::<String>(), true)
+        } else if ident_exp {
             while j < c.len() && (c[j].is_ascii_alphanumeric() || c[j] == '_') {
                 j += 1;
             }
@@ -4049,6 +4076,8 @@ mod tests {
         assert_eq!(guard_negative_powers("((0.01*max(V(a),0))^-0.322)*2").0, "(pow(max((0.01*max(V(a),0)), 1e-30), -0.322))*2");
         assert_eq!(guard_negative_powers("x^-2 + y^2").0, "x^-2 + y^2", "integer powers stay");
         assert_eq!(guard_negative_powers("ep^-1.5e-1").0, "pow(max(ep, 1e-30), -1.5e-1)");
+        // a parenthesised exponent of unknown sign
+        assert_eq!(guard_negative_powers("a*(U0+x)**(1-nd)").0, "a*pow(((abs((U0+x)) < 1e-30) ? 1e-30 : ((U0+x))), (1-nd))");
     }
 
     #[test]

@@ -730,7 +730,12 @@ pub fn discrete_measures(class: Class, plots: &[Plot]) -> BTreeMap<String, f64> 
                 if let Some(id) = p.get("i(vds)") {
                     let i: Vec<f64> = id.iter().map(|x| -x * s).collect();
                     let vg: Vec<f64> = p.x.iter().map(|x| x * s).collect();
-                    put(&mut m, if vdmos { "vth_250u" } else { "vth_10u" }, x_at(&vg, &i, if vdmos { 250e-6 } else { 10e-6 }));
+                    // a leakage that is small against the maximum (a fitted body diode with IS = 1 mA: Symmetry / MODPEX cards) is
+                    // not part of the channel current: the threshold is where the current rises 250 uA / 10 uA above it
+                    let imax = i.iter().cloned().fold(f64::MIN, f64::max);
+                    let base = i.first().copied().filter(|b| *b > 0.0 && *b < 0.01 * imax).unwrap_or(0.0);
+                    let ich: Vec<f64> = i.iter().map(|x| x - base).collect();
+                    put(&mut m, if vdmos { "vth_250u" } else { "vth_10u" }, x_at(&vg, &ich, if vdmos { 250e-6 } else { 10e-6 }));
                     put(&mut m, "id_max_vgs", i.last().copied());
                 }
             }
@@ -1032,6 +1037,7 @@ impl Worker {
         if let Class::Mos { .. } = class {
             drives.push(("15 V gate drive", MosDrive::MID));
             drives.push(("20 V gate drive", MosDrive::HIGH));
+            drives.push(("low-voltage drive (4.5 V gate, 4.5 V drain)", MosDrive::LOW));
             if let Some(d) = crate::bench::rated_drive(name) {
                 drives.push(("rated gate drive", d));
             }
@@ -1129,6 +1135,21 @@ impl Worker {
                 let Some(plots) = self.last_plots.take() else { return o };
                 o.m = discrete_measures(cl, &plots);
                 let mut sane = crate::bench::discrete_sane_drive(cl, &o.m, &plots, drive);
+                // the raw vendor text ran but gave a curve that is not physical (a point that did not converge: 1.6e8 A, Infineon
+                // OptiMOS L1 cards): the converted deck gets many of them right
+                if let Err(w) = &sane {
+                    if o.status == "works" && w.contains("not physical") && conv.unsupported().is_none() && !self.dead {
+                        if let Ok(p2) = self.run_benches(&conv.deck, &benches, 'X', name, Mode::Native) {
+                            let m2 = discrete_measures(cl, &p2);
+                            if crate::bench::discrete_sane_drive(cl, &m2, &p2, drive).is_ok() {
+                                o.m = m2;
+                                o.status = "converted".into();
+                                o.rules = conv.rules.keys().cloned().collect();
+                                sane = Ok(());
+                            }
+                        }
+                    }
+                }
                 if let Class::Bjt { pnp } = cl {
                     let x = self.bjt_sat_extras(deck, conv, &o.status, Some((&perm, pins)), 'X', name, pnp);
                     o.m.extend(x);
@@ -1185,6 +1206,23 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mos_threshold_is_read_above_a_small_leakage() {
+        // P-channel card with a 0.9 mA reverse leakage through its fitted body diode: the bare 10 uA crossing never happens
+        let mut p = Plot::default();
+        p.x = vec![0.0, -1.0, -2.0, -3.0, -4.0];
+        // i(vds) is the current out of the drain supply: negative of the drain current for a P-channel (drain below source)
+        p.v.insert("i(vds)".into(), vec![9e-4, 9.0e-4 + 1e-6, 9e-4 + 2e-3, 9e-4 + 0.05, 0.1]);
+        let m = discrete_measures(Class::Mos { pch: true, vdmos: false }, &[p.clone()]);
+        let v = m.get("vth_10u").copied().expect("threshold found above the leakage");
+        assert!(v > 1.0 && v < 2.0, "{m:?}");
+        // without a leakage nothing changes
+        p.v.insert("i(vds)".into(), vec![0.0, 1e-9, 2e-3, 0.05, 0.1]);
+        let m = discrete_measures(Class::Mos { pch: true, vdmos: false }, &[p]);
+        let v = m.get("vth_10u").copied().unwrap();
+        assert!(v > 1.0 && v < 2.0, "{m:?}");
+    }
 
     #[test]
     fn diode_card_is_exact_and_matches_ngspice() {
