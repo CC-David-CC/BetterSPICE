@@ -744,7 +744,11 @@ pub fn regulator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
                     if let Some(vin_reg) = x_at(&p.x, vo, 0.98 * vnom) {
                         put(&mut m, "vdo", Some(vin_reg - vnom));
                     }
-                    let (a, b) = (p.x[n * 7 / 10], p.x[n - 1]);
+                    // line regulation above the drop-out: from 2 V over the output (an LM7810 is still in drop-out at
+                    // 10.5 V, 70 % of the 15 V sweep, and read as "does not regulate"), at least the top 0.5 V
+                    let b = p.x[n - 1];
+                    let a0 = p.x[n * 7 / 10].min(b - 0.5);
+                    let a = (vnom + 2.0).clamp(a0, b - 0.5);
                     if let (Some(ya), Some(yb)) = (y_at(&p.x, vo, a), y_at(&p.x, vo, b)) {
                         put(&mut m, "line_reg", Some(((yb - ya) / (b - a)).abs()));
                     }
@@ -1314,7 +1318,12 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         pins.join(" "),
                         o.m.get("vout").map(|v| format!("Vout {v:.3} V")).unwrap_or_else(|| "no output".into())
                     );
-                    o.status = "broken".into();
+                    // a switching regulator / controller runs but cannot regulate without its inductor, diode and
+                    // feedback network: that is the DC bench's limit, not a broken model (owner: nothing that works is
+                    // retired). It keeps its run status, without a live-view fit.
+                    if !switching_pins(pins) {
+                        o.status = "broken".into();
+                    }
                     o.fit = None;
                     o
                 }
