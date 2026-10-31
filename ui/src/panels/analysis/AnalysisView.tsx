@@ -7,7 +7,7 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { analysisKind, analysisResult, analysisBusy, analysisError, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun } from './state';
+import { analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun } from './state';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { ScrollTabs } from '@/shell/ScrollTabs';
@@ -15,6 +15,41 @@ import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Waves } from './types';
 import { prettyNetText } from '@/editor/netname';
 import { root } from '@/state/circuit';
+import { summarizeEngineError } from './engineError';
+
+/** A failed run: a short plain summary first (what stopped, the likely cause, what to try, the Diagnostics entry's fix),
+ *  the engine's full log behind "Show full log" (one line per log line, scrollable, with Copy). */
+function EngineErrorBox({ message }: { message: string }) {
+  const [open, setOpen] = useState(false);
+  const rt = root.value;
+  const s = useMemo(() => summarizeEngineError(message, rt.parts.map(p => p.id), analysisErrorDiags.value), [message, rt, analysisErrorDiags.value]);
+  const dismiss = () => { analysisError.value = null; };
+  if (!s) return (
+    <div class="an-error" role="alert">
+      <b>Simulation failed:</b> <span>{message}</span>
+      <button class="btn2 sm" onClick={dismiss}>Dismiss</button>
+    </div>
+  );
+  const log = s.log ?? [message];
+  const copy = () => navigator.clipboard?.writeText(log.join('\n')).then(() => showToast('Copied the engine log'), () => showToast('Could not copy to the clipboard.'));
+  return (
+    <div class="an-error an-error-sum" role="alert">
+      <div class="an-err-main">
+        <b>Simulation failed:</b> <span class="an-err-title">{prettyNetText(s.summary, rt)}</span>
+        {s.cause && <p><i>Likely cause:</i> {s.cause}</p>}
+        {s.tryThis && <p><i>Try:</i> {s.tryThis}</p>}
+        {s.retried && <p><i>Already tried:</i> {s.retried}</p>}
+        {s.fix && <p class="an-err-fix"><i>Diagnostics:</i> {s.fix}</p>}
+        {open && <pre class="an-log" aria-label="Engine log">{log.join('\n')}</pre>}
+      </div>
+      <div class="an-err-btns">
+        <button class="btn2 sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide full log' : 'Show full log'}</button>
+        {open && <button class="btn2 sm" onClick={copy}>Copy log</button>}
+        <button class="btn2 sm" onClick={dismiss}>Dismiss</button>
+      </div>
+    </div>
+  );
+}
 
 /** User-facing name of a result name: engine names of unnamed nets ("V(N@4,2)") read as the net ("V(C1 pin 2)"). */
 export const prettyName = (name: string) => prettyNetText(name, root.peek());
@@ -218,12 +253,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           </div>
         );
       })()}
-      {!analysisBusy.value && analysisError.value && (
-        <div class="an-error" role="alert">
-          <b>Simulation failed:</b> <span>{analysisError.value}</span>
-          <button class="btn2 sm" onClick={() => { analysisError.value = null; }}>Dismiss</button>
-        </div>
-      )}
+      {!analysisBusy.value && analysisError.value && <EngineErrorBox message={analysisError.value} />}
       <div class="an-tools">
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>

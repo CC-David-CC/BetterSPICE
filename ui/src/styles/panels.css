@@ -279,6 +279,15 @@ div.diag-row { cursor: pointer; }
 .an-error { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--text, inherit); font-size: 12px; }
 .an-error b { color: var(--danger); white-space: nowrap; }
 .an-error span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* engine failure with a summary (panels/analysis/engineError.ts): words first, the log behind a toggle */
+.an-error-sum { max-height: 45vh; overflow: hidden; }
+.an-err-main { flex: 1; min-width: 0; max-height: calc(45vh - 16px); display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+.an-err-main p { margin: 0; line-height: 1.4; }
+.an-err-main i { font-style: normal; font-weight: 600; }
+.an-error .an-err-title { flex: none; font-weight: 600; }
+.an-err-fix { opacity: .85; }
+.an-err-btns { flex: none; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.an-log { margin: 4px 0 0; padding: 6px 8px; max-height: 26vh; overflow: auto; white-space: pre; font: 11px/1.45 var(--mono, ui-monospace, Consolas, monospace); background: var(--bg, rgba(0,0,0,.25)); border: 1px solid var(--border, rgba(127,127,127,.35)); border-radius: 4px; user-select: text; }
 .an-body { flex: 1; position: relative; min-height: 0; min-width: 0; }
 .an-empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--muted); padding: 16px; }
 .an-empty b { color: var(--text); font-size: 15px; }

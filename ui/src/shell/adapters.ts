@@ -585,7 +585,8 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
       throw new PspiceMissing(psp.message);
     }
     C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...ds.map(x => ({ ...x, source: 'native' as const }))];
-    throw new Error(ds[0]?.message ?? 'The native engine failed.');
+    // the Diags go with the error: the Analysis view words the failure from their part / time fields
+    throw Object.assign(new Error(ds[0]?.message ?? 'The native engine failed.'), { diags: ds });
   }
   // a successful run clears the previous run's errors and shows its warnings (ngspice's "timestep too small", a long
   // run that kept only the probed signals)
@@ -599,7 +600,8 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   const ngspice = accurate;
   const pspice = r.engine === 'pspice';
   // a bs-engine run's own warnings (W_DC_CYCLE, W_GMIN_SHUNT, a fuse that blew) go with its result
-  const note = accurate ? undefined : warningNote(r.diags);
+  // an ngspice run that needed the automatic convergence-aid re-run says so under the plot too (W_CONVERGENCE_AIDS)
+  const note = accurate ? warns.find(x => x.code === 'W_CONVERGENCE_AIDS')?.message : warningNote(r.diags);
   // accurate-mode (ngspice) runs can return every node and source inside the vendor subcircuits too
   // (V(XU9_A.21), V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0), I(B.XU9_A.XCL_AMP.BGVO+), hundreds per op-amp): never kept
   // (only ngspice names them so: bs-engine nets keep their label text, which may contain a dot)

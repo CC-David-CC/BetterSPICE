@@ -11,6 +11,7 @@ import { pickOnSchematic } from '@/editor/signals';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
 import { defaultStepParam } from './engineRun';
+import { summarizeEngineError, type ErrorDiag } from './engineError';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
 export const analysisKind = signal<AnalysisKind>('tran');
@@ -50,6 +51,8 @@ function setupWords(kind: AnalysisKind, p: Params): string {
 export const analysisBusy = signal(false);
 /** Message of the last failed run (null after a successful one). */
 export const analysisError = signal<string | null>(null);
+/** The Diags of the failed run behind analysisError (part, time, the convergence-aids note), when the engine gave them. */
+export const analysisErrorDiags = signal<ErrorDiag[]>([]);
 /** "All signals": plot every signal the run returned instead of only the probes (off by default: one trace per net
  *  and part current at once is unreadable). */
 export const showAllSignals = signal(false);
@@ -179,8 +182,11 @@ export async function runCurrentAnalysis() {
     } else {
       // engine messages name unnamed nets as N@x,y: say which net that is
       const said = prettyNetText(msg, root.peek());
-      analysisError.value = said;
-      showToast(`${KIND_LABEL[kind]} failed: ${said}`, 8000);
+      const ds: ErrorDiag[] = Array.isArray((e as { diags?: unknown })?.diags) ? (e as { diags: ErrorDiag[] }).diags : [];
+      batch(() => { analysisErrorDiags.value = ds; analysisError.value = said; });
+      // the toast says it in one line; the Analysis view has the cause, what to try and the full log
+      const sum = summarizeEngineError(said, root.peek().parts.map(p => p.id), ds);
+      showToast(`${KIND_LABEL[kind]} failed: ${sum ? prettyNetText(sum.summary, root.peek()) : said}`, 8000);
     }
   } finally {
     clearInterval(timer);
