@@ -40,7 +40,7 @@
     3
    ],
    "url": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "J113"
   },
   "J201": {
@@ -53,9 +53,10 @@
     0.3,
     1.5
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j201-d.pdf",
-   "fetched": false,
-   "mpn": "J201"
+   "url": "https://neurophysics.ucsd.edu/Manuals/Siliconix/J:SST 201 Series.pdf",
+   "fetched": true,
+   "mpn": "J201",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J202": {
    "ch": "n",
@@ -67,9 +68,10 @@
     0.8,
     4
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j201-d.pdf",
-   "fetched": false,
-   "mpn": "J202"
+   "url": "https://neurophysics.ucsd.edu/Manuals/Siliconix/J:SST 201 Series.pdf",
+   "fetched": true,
+   "mpn": "J202",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J210": {
    "ch": "n",
@@ -81,9 +83,10 @@
     1,
     3
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
-   "fetched": false,
-   "mpn": "J210"
+   "url": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "fetched": true,
+   "mpn": "J210",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J211": {
    "ch": "n",
@@ -95,9 +98,10 @@
     2.5,
     4.5
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
-   "fetched": false,
-   "mpn": "J211"
+   "url": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "fetched": true,
+   "mpn": "J211",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J212": {
    "ch": "n",
@@ -109,9 +113,10 @@
     4,
     6
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
-   "fetched": false,
-   "mpn": "J212"
+   "url": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "fetched": true,
+   "mpn": "J212",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J308": {
    "ch": "n",
@@ -166,7 +171,7 @@
     6.5
    ],
    "url": "https://www.onsemi.com/pdf/datasheet/mmbfj309lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MMBFJ310",
    "same_as": "J310",
    "mfg": "ON Semiconductor"
@@ -182,7 +187,7 @@
     4
    ],
    "url": "https://www.onsemi.com/pdf/datasheet/mmbfj309lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MMBFJ309",
    "same_as": "J309",
    "mfg": "ON Semiconductor"
@@ -227,7 +232,9 @@
    ],
    "url": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
    "fetched": false,
-   "mpn": "2N5459"
+   "mpn": "2N5459",
+   "fetch_note": "datasheet fetched; values [16.0] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "MMBF5457": {
    "ch": "n",
@@ -254,9 +261,10 @@
     0.3,
     3
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
-   "fetched": false,
-   "mpn": "2N5484"
+   "url": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "fetched": true,
+   "mpn": "2N5484",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2N5485": {
    "ch": "n",
@@ -268,9 +276,10 @@
     0.5,
     4
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
-   "fetched": false,
-   "mpn": "2N5485"
+   "url": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "fetched": true,
+   "mpn": "2N5485",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2N5486": {
    "ch": "n",
@@ -282,9 +291,10 @@
     2,
     6
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
-   "fetched": false,
-   "mpn": "2N5486"
+   "url": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "fetched": true,
+   "mpn": "2N5486",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "MPF102": {
    "ch": "n",
@@ -307,12 +317,13 @@
     0.02
    ],
    "vgsoff": [
-    null,
+    3,
     8
    ],
-   "url": "https://www.vishay.com/docs/70238/2n3819.pdf",
-   "fetched": false,
-   "mpn": "2N3819"
+   "url": "https://www.dmf.unisalento.it/~panareo/Data_Sheet/2N3819.pdf",
+   "fetched": true,
+   "mpn": "2N3819",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2N4416": {
    "ch": "n",
@@ -352,9 +363,10 @@
     4,
     10
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
-   "fetched": false,
-   "mpn": "2N4391"
+   "url": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "fetched": true,
+   "mpn": "2N4391",
+   "url_note": "Vishay Siliconix 2N/PN/SST4391 series datasheet (third-party copy; vishay.com no longer hosts it)"
   },
   "2N4392": {
    "ch": "n",
@@ -366,9 +378,10 @@
     2,
     5
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
-   "fetched": false,
-   "mpn": "2N4392"
+   "url": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "fetched": true,
+   "mpn": "2N4392",
+   "url_note": "Vishay Siliconix 2N/PN/SST4391 series datasheet (third-party copy; vishay.com no longer hosts it)"
   },
   "2N4393": {
    "ch": "n",
@@ -380,9 +393,10 @@
     0.5,
     3
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
-   "fetched": false,
-   "mpn": "2N4393"
+   "url": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "fetched": true,
+   "mpn": "2N4393",
+   "url_note": "Vishay Siliconix 2N/PN/SST4391 series datasheet (third-party copy; vishay.com no longer hosts it)"
   },
   "MMBF4391": {
    "ch": "n",
@@ -608,9 +622,10 @@
     0.25,
     8
    ],
-   "url": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
-   "fetched": false,
-   "mpn": "BF245A"
+   "url": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "fetched": true,
+   "mpn": "BF245A",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "BF245B": {
    "ch": "n",
@@ -622,9 +637,10 @@
     0.25,
     8
    ],
-   "url": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
-   "fetched": false,
-   "mpn": "BF245B"
+   "url": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "fetched": true,
+   "mpn": "BF245B",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "BF245C": {
    "ch": "n",
@@ -636,9 +652,10 @@
     0.25,
     8
    ],
-   "url": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
-   "fetched": false,
-   "mpn": "BF245C"
+   "url": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "fetched": true,
+   "mpn": "BF245C",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "BF245": {
    "ch": "n",
@@ -650,9 +667,10 @@
     0.25,
     8
    ],
-   "url": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
-   "fetched": false,
-   "mpn": "BF245"
+   "url": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "fetched": true,
+   "mpn": "BF245",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "BF256A": {
    "ch": "n",
@@ -720,9 +738,10 @@
     0.2,
     1.5
    ],
-   "url": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
-   "fetched": false,
-   "mpn": "2SK170"
+   "url": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "fetched": true,
+   "mpn": "2SK170",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2SK170BL": {
    "ch": "n",
@@ -734,9 +753,10 @@
     0.2,
     1.5
    ],
-   "url": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
-   "fetched": false,
-   "mpn": "2SK170BL"
+   "url": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "fetched": true,
+   "mpn": "2SK170BL",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2SK170GR": {
    "ch": "n",
@@ -748,9 +768,10 @@
     0.2,
     1.5
    ],
-   "url": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
-   "fetched": false,
-   "mpn": "2SK170GR"
+   "url": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "fetched": true,
+   "mpn": "2SK170GR",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "LSK170A": {
    "ch": "n",
@@ -888,9 +909,10 @@
     3,
     10
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
-   "fetched": false,
-   "mpn": "J108"
+   "url": "https://dtsheet.com/doc/203509/philips-j108",
+   "fetched": true,
+   "mpn": "J108",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J109": {
    "ch": "n",
@@ -902,9 +924,10 @@
     2,
     6
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
-   "fetched": false,
-   "mpn": "J109"
+   "url": "https://dtsheet.com/doc/203509/philips-j108",
+   "fetched": true,
+   "mpn": "J109",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J110": {
    "ch": "n",
@@ -916,9 +939,10 @@
     0.5,
     4
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
-   "fetched": false,
-   "mpn": "J110"
+   "url": "https://dtsheet.com/doc/203509/philips-j108",
+   "fetched": true,
+   "mpn": "J110",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2N3820": {
    "ch": "p",
@@ -938,15 +962,16 @@
    "ch": "p",
    "idss": [
     0.02,
-    0.135
+    0.1
    ],
    "vgsoff": [
     5,
     10
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j174-d.pdf",
-   "fetched": false,
-   "mpn": "J174"
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "fetched": true,
+   "mpn": "J174",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J175": {
    "ch": "p",
@@ -958,9 +983,10 @@
     3,
     6
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
    "fetched": true,
-   "mpn": "J175"
+   "mpn": "J175",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J176": {
    "ch": "p",
@@ -972,9 +998,10 @@
     1,
     4
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
    "fetched": true,
-   "mpn": "J176"
+   "mpn": "J176",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J177": {
    "ch": "p",
@@ -984,11 +1011,12 @@
    ],
    "vgsoff": [
     0.8,
-    2.25
+    2.5
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
-   "fetched": false,
-   "mpn": "J177"
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "fetched": true,
+   "mpn": "J177",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "MMBFJ175": {
    "ch": "p",
@@ -1000,11 +1028,12 @@
     3,
     6
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
-   "fetched": false,
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "fetched": true,
    "mpn": "MMBFJ175",
    "same_as": "J175",
-   "mfg": "ON Semiconductor"
+   "mfg": "ON Semiconductor",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "MMBFJ177": {
    "ch": "p",
@@ -1014,13 +1043,14 @@
    ],
    "vgsoff": [
     0.8,
-    2.25
+    2.5
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
-   "fetched": false,
+   "url": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "fetched": true,
    "mpn": "MMBFJ177",
    "same_as": "J177",
-   "mfg": "ON Semiconductor"
+   "mfg": "ON Semiconductor",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "J270": {
    "ch": "p",
@@ -1060,9 +1090,10 @@
     0.75,
     6
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
-   "fetched": false,
-   "mpn": "2N5460"
+   "url": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "fetched": true,
+   "mpn": "2N5460",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2N5461": {
    "ch": "p",
@@ -1074,9 +1105,10 @@
     1,
     7.5
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
-   "fetched": false,
-   "mpn": "2N5461"
+   "url": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "fetched": true,
+   "mpn": "2N5461",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2N5462": {
    "ch": "p",
@@ -1088,9 +1120,10 @@
     1.8,
     9
    ],
-   "url": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
-   "fetched": false,
-   "mpn": "2N5462"
+   "url": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "fetched": true,
+   "mpn": "2N5462",
+   "read_via": "web search 2026-10-31: the datasheet's IDSS / VGS(off) table rows quoted from this document"
   },
   "2SJ74": {
    "ch": "p",
@@ -1134,8 +1167,9 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
-   "fetched": true,
-   "mpn": "MMBT3906"
+   "fetched": false,
+   "mpn": "MMBT3906",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "PN3906": {
    "hfe": [
@@ -1148,8 +1182,9 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
-   "fetched": true,
-   "mpn": "PN3906"
+   "fetched": false,
+   "mpn": "PN3906",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N2907A": {
    "hfe": [
@@ -1162,7 +1197,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N2907A"
   },
   "2N2907": {
@@ -1176,7 +1211,7 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N2907"
   },
   "PN2907A": {
@@ -1191,7 +1226,8 @@
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
    "fetched": false,
-   "mpn": "PN2907A"
+   "mpn": "PN2907A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "MMBT2907A": {
    "hfe": [
@@ -1205,7 +1241,8 @@
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
    "fetched": false,
-   "mpn": "MMBT2907A"
+   "mpn": "MMBT2907A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N2905A": {
    "hfe": [
@@ -1219,7 +1256,8 @@
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
    "fetched": false,
-   "mpn": "2N2905A"
+   "mpn": "2N2905A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N2905": {
    "hfe": [
@@ -1233,7 +1271,8 @@
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
    "fetched": false,
-   "mpn": "2N2905"
+   "mpn": "2N2905",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N4403": {
    "hfe": [
@@ -1246,7 +1285,7 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n4403-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N4403"
   },
   "MMBT4403": {
@@ -1261,7 +1300,8 @@
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n4403-d.pdf",
    "fetched": false,
-   "mpn": "MMBT4403"
+   "mpn": "MMBT4403",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N4125": {
    "hfe": [
@@ -1289,7 +1329,8 @@
    "vceo": 50,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5087-d.pdf",
    "fetched": false,
-   "mpn": "2N5086"
+   "mpn": "2N5086",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N5087": {
    "hfe": [
@@ -1302,7 +1343,7 @@
    ],
    "vceo": 50,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5087-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N5087"
   },
   "2N5400": {
@@ -1316,7 +1357,7 @@
    ],
    "vceo": 120,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5400-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N5400"
   },
   "2N5401": {
@@ -1330,7 +1371,7 @@
    ],
    "vceo": 150,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5401-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N5401"
   },
   "MMBT5401": {
@@ -1345,7 +1386,8 @@
    "vceo": 150,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5401-d.pdf",
    "fetched": false,
-   "mpn": "MMBT5401"
+   "mpn": "MMBT5401",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N3702": {
    "hfe": [
@@ -1381,13 +1423,15 @@
      0.002,
      5,
      120,
-     475
+     460
     ]
    ],
    "vceo": 65,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC556"
+   "fetched": false,
+   "mpn": "BC556",
+   "fetch_note": "datasheet fetched; values [475] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC556A": {
    "hfe": [
@@ -1395,13 +1439,15 @@
      0.002,
      5,
      120,
-     250
+     220
     ]
    ],
    "vceo": 65,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC556A"
+   "fetched": false,
+   "mpn": "BC556A",
+   "fetch_note": "datasheet fetched; values [250] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC556B": {
    "hfe": [
@@ -1409,7 +1455,7 @@
      0.002,
      5,
      180,
-     475
+     460
     ]
    ],
    "vceo": 65,
@@ -1428,8 +1474,9 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC557"
+   "fetched": false,
+   "mpn": "BC557",
+   "not_in_doc": true
   },
   "BC557A": {
    "hfe": [
@@ -1437,7 +1484,7 @@
      0.002,
      5,
      120,
-     250
+     220
     ]
    ],
    "vceo": 45,
@@ -1451,7 +1498,7 @@
      0.002,
      5,
      180,
-     475
+     460
     ]
    ],
    "vceo": 45,
@@ -1464,7 +1511,7 @@
     [
      0.002,
      5,
-     380,
+     420,
      800
     ]
    ],
@@ -1484,8 +1531,9 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC558"
+   "fetched": false,
+   "mpn": "BC558",
+   "not_in_doc": true
   },
   "BC558A": {
    "hfe": [
@@ -1493,13 +1541,15 @@
      0.002,
      5,
      120,
-     250
+     220
     ]
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC558A"
+   "fetched": false,
+   "mpn": "BC558A",
+   "fetch_note": "datasheet fetched; values [250] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC558B": {
    "hfe": [
@@ -1507,7 +1557,7 @@
      0.002,
      5,
      180,
-     475
+     460
     ]
    ],
    "vceo": 30,
@@ -1520,14 +1570,16 @@
     [
      0.002,
      5,
-     380,
+     420,
      800
     ]
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC558C"
+   "fetched": false,
+   "mpn": "BC558C",
+   "fetch_note": "datasheet fetched; values [380] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC559": {
    "hfe": [
@@ -1540,8 +1592,9 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC559"
+   "fetched": false,
+   "mpn": "BC559",
+   "not_in_doc": true
   },
   "BC559A": {
    "hfe": [
@@ -1549,13 +1602,15 @@
      0.002,
      5,
      120,
-     250
+     220
     ]
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC559A"
+   "fetched": false,
+   "mpn": "BC559A",
+   "fetch_note": "datasheet fetched; values [250] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC559B": {
    "hfe": [
@@ -1563,27 +1618,31 @@
      0.002,
      5,
      180,
-     475
+     460
     ]
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC559B"
+   "fetched": false,
+   "mpn": "BC559B",
+   "fetch_note": "datasheet fetched; values [475] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC559C": {
    "hfe": [
     [
      0.002,
      5,
-     380,
+     420,
      800
     ]
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC559C"
+   "fetched": false,
+   "mpn": "BC559C",
+   "fetch_note": "datasheet fetched; values [380] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC560": {
    "hfe": [
@@ -1596,8 +1655,9 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC560"
+   "fetched": false,
+   "mpn": "BC560",
+   "not_in_doc": true
   },
   "BC560A": {
    "hfe": [
@@ -1605,13 +1665,15 @@
      0.002,
      5,
      120,
-     250
+     220
     ]
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC560A"
+   "fetched": false,
+   "mpn": "BC560A",
+   "fetch_note": "datasheet fetched; values [250] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC560B": {
    "hfe": [
@@ -1619,27 +1681,31 @@
      0.002,
      5,
      180,
-     475
+     460
     ]
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC560B"
+   "fetched": false,
+   "mpn": "BC560B",
+   "fetch_note": "datasheet fetched; values [475] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC560C": {
    "hfe": [
     [
      0.002,
      5,
-     380,
+     420,
      800
     ]
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
-   "fetched": true,
-   "mpn": "BC560C"
+   "fetched": false,
+   "mpn": "BC560C",
+   "fetch_note": "datasheet fetched; values [380] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "BC327": {
    "hfe": [
@@ -1652,7 +1718,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC327"
   },
   "BC327-16": {
@@ -1666,7 +1732,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC327-16"
   },
   "BC327-25": {
@@ -1680,7 +1746,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC327-25"
   },
   "BC327-40": {
@@ -1694,7 +1760,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC327-40"
   },
   "BC328": {
@@ -1709,7 +1775,8 @@
    "vceo": 25,
    "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
    "fetched": false,
-   "mpn": "BC328"
+   "mpn": "BC328",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC328-16": {
    "hfe": [
@@ -1723,7 +1790,8 @@
    "vceo": 25,
    "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
    "fetched": false,
-   "mpn": "BC328-16"
+   "mpn": "BC328-16",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC328-25": {
    "hfe": [
@@ -1737,7 +1805,8 @@
    "vceo": 25,
    "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
    "fetched": false,
-   "mpn": "BC328-25"
+   "mpn": "BC328-25",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC328-40": {
    "hfe": [
@@ -1751,7 +1820,8 @@
    "vceo": 25,
    "url": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
    "fetched": false,
-   "mpn": "BC328-40"
+   "mpn": "BC328-40",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC807": {
    "hfe": [
@@ -1764,7 +1834,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC807"
   },
   "BC807-16": {
@@ -1778,7 +1848,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC807-16"
   },
   "BC807-25": {
@@ -1792,7 +1862,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC807-25"
   },
   "BC807-40": {
@@ -1806,7 +1876,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC807-40"
   },
   "BC856": {
@@ -2086,7 +2156,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD136"
   },
   "BD138": {
@@ -2100,7 +2170,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD138"
   },
   "BD140": {
@@ -2114,7 +2184,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD140"
   },
   "BD140-16": {
@@ -2128,7 +2198,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD140-16"
   },
   "BD140-10": {
@@ -2143,7 +2213,8 @@
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
    "fetched": false,
-   "mpn": "BD140-10"
+   "mpn": "BD140-10",
+   "not_in_doc": true
   },
   "TIP32": {
    "hfe": [
@@ -2242,7 +2313,7 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP42"
   },
   "TIP42A": {
@@ -2262,7 +2333,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP42A"
   },
   "TIP42B": {
@@ -2282,7 +2353,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP42B"
   },
   "TIP42C": {
@@ -2302,7 +2373,7 @@
    ],
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP42C"
   },
   "TIP125": {
@@ -2322,7 +2393,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP125"
   },
   "TIP126": {
@@ -2342,7 +2413,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP126"
   },
   "TIP127": {
@@ -2362,7 +2433,7 @@
    ],
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP127"
   },
   "TIP145": {
@@ -2418,7 +2489,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/mje2955t-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJE2955T"
   },
   "MJ2955": {
@@ -2432,7 +2503,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3055-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJ2955"
   },
   "TIP2955": {
@@ -2446,7 +2517,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/tip3055-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP2955"
   },
   "MJE350": {
@@ -2460,7 +2531,7 @@
    ],
    "vceo": 300,
    "url": "https://www.onsemi.com/pdf/datasheet/mje350-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJE350"
   },
   "2SA1015": {
@@ -2473,9 +2544,10 @@
     ]
    ],
    "vceo": 50,
-   "url": "https://toshiba.semicon-storage.com/info/2SA1015_datasheet_en.pdf",
-   "fetched": false,
-   "mpn": "2SA1015"
+   "url": "https://datasheetspdf.com/pdf/73224/ToshibaSemiconductor/2SA1015/1",
+   "fetched": true,
+   "mpn": "2SA1015",
+   "read_via": "web search 2026-10-31: the datasheet's hFE table rows quoted from this document"
   },
   "KSA1015": {
    "hfe": [
@@ -2489,7 +2561,9 @@
    "vceo": 50,
    "url": "https://toshiba.semicon-storage.com/info/2SA1015_datasheet_en.pdf",
    "fetched": false,
-   "mpn": "KSA1015"
+   "mpn": "KSA1015",
+   "not_in_doc": true,
+   "fetch_note": "Fairchild/onsemi second source: limits carried over from the Toshiba original"
   },
   "2SA1943": {
    "hfe": [
@@ -2501,9 +2575,10 @@
     ]
    ],
    "vceo": 230,
-   "url": "https://toshiba.semicon-storage.com/info/2SA1943_datasheet_en.pdf",
-   "fetched": false,
-   "mpn": "2SA1943"
+   "url": "https://micros.com.pl/mediaserver/info-t2sa19432sc5200.pdf",
+   "fetched": true,
+   "mpn": "2SA1943",
+   "read_via": "web search 2026-10-31: the datasheet's hFE table rows quoted from this document"
   },
   "2SA1302": {
    "hfe": [
@@ -2530,7 +2605,7 @@
    ],
    "vceo": 300,
    "url": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MPSA92"
   },
   "MMBTA92": {
@@ -2545,7 +2620,8 @@
    "vceo": 300,
    "url": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
    "fetched": false,
-   "mpn": "MMBTA92"
+   "mpn": "MMBTA92",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "PZTA92": {
    "hfe": [
@@ -2559,7 +2635,8 @@
    "vceo": 300,
    "url": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
    "fetched": false,
-   "mpn": "PZTA92"
+   "mpn": "PZTA92",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "MPSA56": {
    "hfe": [
@@ -2612,7 +2689,7 @@
    ],
    "vceo": 140,
    "url": "https://www.onsemi.com/pdf/datasheet/mj15003-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJ15004"
   },
   "MJ15025": {
@@ -2654,7 +2731,7 @@
    ],
    "vceo": 70,
    "url": "https://www.onsemi.com/pdf/datasheet/2n6107-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N6107"
   },
   "BD244": {
@@ -2674,7 +2751,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD244"
   },
   "BD244A": {
@@ -2695,7 +2772,8 @@
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
    "fetched": false,
-   "mpn": "BD244A"
+   "mpn": "BD244A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BD244B": {
    "hfe": [
@@ -2714,7 +2792,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD244B"
   },
   "BD244C": {
@@ -2734,7 +2812,7 @@
    ],
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD244C"
   },
   "BD676": {
@@ -2748,7 +2826,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD676"
   },
   "BD678": {
@@ -2763,7 +2841,8 @@
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
    "fetched": false,
-   "mpn": "BD678"
+   "mpn": "BD678",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BD680": {
    "hfe": [
@@ -2777,7 +2856,8 @@
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
    "fetched": false,
-   "mpn": "BD680"
+   "mpn": "BD680",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BD682": {
    "hfe": [
@@ -2791,7 +2871,8 @@
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
    "fetched": false,
-   "mpn": "BD682"
+   "mpn": "BD682",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   }
  },
  "npn": {
@@ -2821,8 +2902,9 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
-   "fetched": true,
-   "mpn": "MMBT3904"
+   "fetched": false,
+   "mpn": "MMBT3904",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "PN3904": {
    "hfe": [
@@ -2835,8 +2917,9 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
-   "fetched": true,
-   "mpn": "PN3904"
+   "fetched": false,
+   "mpn": "PN3904",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "PMBT3904": {
    "hfe": [
@@ -2849,8 +2932,9 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
-   "fetched": true,
-   "mpn": "PMBT3904"
+   "fetched": false,
+   "mpn": "PMBT3904",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "SMBT3904": {
    "hfe": [
@@ -2863,8 +2947,9 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf",
-   "fetched": true,
-   "mpn": "SMBT3904"
+   "fetched": false,
+   "mpn": "SMBT3904",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N3903": {
    "hfe": [
@@ -2891,7 +2976,7 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N2222A"
   },
   "2N2222": {
@@ -2905,7 +2990,7 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N2222"
   },
   "PN2222A": {
@@ -2920,7 +3005,8 @@
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "PN2222A"
+   "mpn": "PN2222A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "PN2222": {
    "hfe": [
@@ -2934,7 +3020,8 @@
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "PN2222"
+   "mpn": "PN2222",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "MMBT2222A": {
    "hfe": [
@@ -2948,7 +3035,8 @@
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "MMBT2222A"
+   "mpn": "MMBT2222A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "PZT2222A": {
    "hfe": [
@@ -2962,7 +3050,8 @@
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "PZT2222A"
+   "mpn": "PZT2222A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "PMBT2222A": {
    "hfe": [
@@ -2976,7 +3065,8 @@
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "PMBT2222A"
+   "mpn": "PMBT2222A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N3019": {
    "hfe": [
@@ -2990,7 +3080,8 @@
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "2N3019"
+   "mpn": "2N3019",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N1711": {
    "hfe": [
@@ -3004,7 +3095,8 @@
    "vceo": 50,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "2N1711"
+   "mpn": "2N1711",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N2219A": {
    "hfe": [
@@ -3018,7 +3110,8 @@
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "2N2219A"
+   "mpn": "2N2219A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N2219": {
    "hfe": [
@@ -3032,7 +3125,8 @@
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/p2n2222a-d.pdf",
    "fetched": false,
-   "mpn": "2N2219"
+   "mpn": "2N2219",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N4401": {
    "hfe": [
@@ -3045,7 +3139,7 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n4401-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N4401"
   },
   "MMBT4401": {
@@ -3060,7 +3154,8 @@
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n4401-d.pdf",
    "fetched": false,
-   "mpn": "MMBT4401"
+   "mpn": "MMBT4401",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "2N4124": {
    "hfe": [
@@ -3073,7 +3168,7 @@
    ],
    "vceo": 25,
    "url": "https://www.onsemi.com/pdf/datasheet/2n4123-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N4124"
   },
   "2N5088": {
@@ -3087,7 +3182,7 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5088-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N5088"
   },
   "2N5089": {
@@ -3101,7 +3196,7 @@
    ],
    "vceo": 25,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5088-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N5089"
   },
   "2N5551": {
@@ -3116,7 +3211,9 @@
    "vceo": 160,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5550-d.pdf",
    "fetched": false,
-   "mpn": "2N5551"
+   "mpn": "2N5551",
+   "fetch_note": "datasheet fetched; values [80] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "MMBT5551": {
    "hfe": [
@@ -3130,7 +3227,9 @@
    "vceo": 160,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5550-d.pdf",
    "fetched": false,
-   "mpn": "MMBT5551"
+   "mpn": "MMBT5551",
+   "fetch_note": "datasheet fetched; values [80] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "2N5550": {
    "hfe": [
@@ -3143,7 +3242,7 @@
    ],
    "vceo": 140,
    "url": "https://www.onsemi.com/pdf/datasheet/2n5550-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N5550"
   },
   "2N2369": {
@@ -3199,7 +3298,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3055-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N3055"
   },
   "2N3773": {
@@ -3214,7 +3313,8 @@
    "vceo": 140,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3771-d.pdf",
    "fetched": false,
-   "mpn": "2N3773"
+   "mpn": "2N3773",
+   "not_in_doc": true
   },
   "2N3771": {
    "hfe": [
@@ -3227,7 +3327,7 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/2n3771-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "2N3771"
   },
   "BC546": {
@@ -3255,8 +3355,9 @@
    ],
    "vceo": 65,
    "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
-   "fetched": true,
-   "mpn": "BC546A"
+   "fetched": false,
+   "mpn": "BC546A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC546B": {
    "hfe": [
@@ -3353,8 +3454,9 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
-   "fetched": true,
-   "mpn": "BC548A"
+   "fetched": false,
+   "mpn": "BC548A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC548B": {
    "hfe": [
@@ -3395,8 +3497,9 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
-   "fetched": true,
-   "mpn": "BC549"
+   "fetched": false,
+   "mpn": "BC549",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC549B": {
    "hfe": [
@@ -3409,8 +3512,9 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
-   "fetched": true,
-   "mpn": "BC549B"
+   "fetched": false,
+   "mpn": "BC549B",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC549C": {
    "hfe": [
@@ -3423,8 +3527,9 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
-   "fetched": true,
-   "mpn": "BC549C"
+   "fetched": false,
+   "mpn": "BC549C",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC550": {
    "hfe": [
@@ -3437,8 +3542,9 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
-   "fetched": true,
-   "mpn": "BC550"
+   "fetched": false,
+   "mpn": "BC550",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC550B": {
    "hfe": [
@@ -3451,8 +3557,9 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
-   "fetched": true,
-   "mpn": "BC550B"
+   "fetched": false,
+   "mpn": "BC550B",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC550C": {
    "hfe": [
@@ -3465,8 +3572,9 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc546-d.pdf",
-   "fetched": true,
-   "mpn": "BC550C"
+   "fetched": false,
+   "mpn": "BC550C",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BC337": {
    "hfe": [
@@ -3591,7 +3699,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc817-16lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC817"
   },
   "BC817-16": {
@@ -3605,7 +3713,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc817-16lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC817-16"
   },
   "BC817-25": {
@@ -3619,7 +3727,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc817-16lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC817-25"
   },
   "BC817-40": {
@@ -3633,7 +3741,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bc817-16lt1-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BC817-40"
   },
   "BC846": {
@@ -3646,9 +3754,10 @@
     ]
    ],
    "vceo": 65,
-   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
-   "fetched": false,
-   "mpn": "BC846"
+   "url": "https://assets.nexperia.com/documents/data_sheet/BC846_SER.pdf",
+   "fetched": true,
+   "mpn": "BC846",
+   "read_via": "web search 2026-10-31: the datasheet's hFE table rows quoted from this document"
   },
   "BC846A": {
    "hfe": [
@@ -3660,9 +3769,10 @@
     ]
    ],
    "vceo": 65,
-   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
-   "fetched": false,
-   "mpn": "BC846A"
+   "url": "https://assets.nexperia.com/documents/data_sheet/BC846_SER.pdf",
+   "fetched": true,
+   "mpn": "BC846A",
+   "read_via": "web search 2026-10-31: the datasheet's hFE table rows quoted from this document"
   },
   "BC846B": {
    "hfe": [
@@ -3674,9 +3784,10 @@
     ]
    ],
    "vceo": 65,
-   "url": "https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf",
-   "fetched": false,
-   "mpn": "BC846B"
+   "url": "https://assets.nexperia.com/documents/data_sheet/BC846_SER.pdf",
+   "fetched": true,
+   "mpn": "BC846B",
+   "read_via": "web search 2026-10-31: the datasheet's hFE table rows quoted from this document"
   },
   "BC847": {
    "hfe": [
@@ -3927,7 +4038,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD135"
   },
   "BD137": {
@@ -3941,7 +4052,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD137"
   },
   "BD139": {
@@ -3955,7 +4066,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD139"
   },
   "BD139-16": {
@@ -3969,7 +4080,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD139-16"
   },
   "BD139-10": {
@@ -3984,7 +4095,9 @@
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd135-d.pdf",
    "fetched": false,
-   "mpn": "BD139-10"
+   "mpn": "BD139-10",
+   "fetch_note": "datasheet fetched; values [63] not found in its table text (check by eye)",
+   "not_in_doc": true
   },
   "TIP31": {
    "hfe": [
@@ -4083,7 +4196,7 @@
    ],
    "vceo": 40,
    "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP41"
   },
   "TIP41A": {
@@ -4103,7 +4216,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP41A"
   },
   "TIP41B": {
@@ -4123,7 +4236,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP41B"
   },
   "TIP41C": {
@@ -4143,7 +4256,7 @@
    ],
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP41C"
   },
   "TIP120": {
@@ -4163,7 +4276,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP120"
   },
   "TIP121": {
@@ -4183,7 +4296,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP121"
   },
   "TIP122": {
@@ -4203,7 +4316,7 @@
    ],
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP122"
   },
   "TIP140": {
@@ -4259,7 +4372,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/tip100-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP100"
   },
   "TIP101": {
@@ -4273,7 +4386,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/tip100-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP101"
   },
   "TIP102": {
@@ -4287,7 +4400,7 @@
    ],
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/tip100-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP102"
   },
   "TIP3055": {
@@ -4301,7 +4414,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/tip3055-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "TIP3055"
   },
   "MJE3055T": {
@@ -4315,7 +4428,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/mje3055t-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJE3055T"
   },
   "MJE3055": {
@@ -4329,7 +4442,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/mje3055t-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJE3055"
   },
   "MJE340": {
@@ -4343,7 +4456,7 @@
    ],
    "vceo": 300,
    "url": "https://www.onsemi.com/pdf/datasheet/mje340-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJE340"
   },
   "MJE13003": {
@@ -4423,7 +4536,7 @@
    ],
    "vceo": 400,
    "url": "https://www.onsemi.com/pdf/datasheet/mje13007-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJE13007"
   },
   "MJE13009": {
@@ -4443,7 +4556,7 @@
    ],
    "vceo": 400,
    "url": "https://www.onsemi.com/pdf/datasheet/mje13009-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJE13009"
   },
   "MJ15003": {
@@ -4457,7 +4570,7 @@
    ],
    "vceo": 140,
    "url": "https://www.onsemi.com/pdf/datasheet/mj15003-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MJ15003"
   },
   "MJ15024": {
@@ -4498,9 +4611,10 @@
     ]
    ],
    "vceo": 50,
-   "url": "https://toshiba.semicon-storage.com/info/2SC1815_datasheet_en.pdf",
-   "fetched": false,
-   "mpn": "2SC1815"
+   "url": "https://ftp.unpad.ac.id/orari/library/library-sw-hw/community-broadcasting/fm-transmitter-by-inkom-lipi/datasheet/2sc1815.pdf",
+   "fetched": true,
+   "mpn": "2SC1815",
+   "read_via": "web search 2026-10-31: the datasheet's hFE table rows quoted from this document"
   },
   "KSC1815": {
    "hfe": [
@@ -4514,7 +4628,9 @@
    "vceo": 50,
    "url": "https://toshiba.semicon-storage.com/info/2SC1815_datasheet_en.pdf",
    "fetched": false,
-   "mpn": "KSC1815"
+   "mpn": "KSC1815",
+   "not_in_doc": true,
+   "fetch_note": "Fairchild/onsemi second source: limits carried over from the Toshiba original"
   },
   "2SC945": {
    "hfe": [
@@ -4540,9 +4656,10 @@
     ]
    ],
    "vceo": 230,
-   "url": "https://toshiba.semicon-storage.com/info/2SC5200_datasheet_en.pdf",
-   "fetched": false,
-   "mpn": "2SC5200"
+   "url": "https://akizukidenshi.com/goodsaffix/2sc5200.pdf",
+   "fetched": true,
+   "mpn": "2SC5200",
+   "read_via": "web search 2026-10-31: the datasheet's hFE table rows quoted from this document"
   },
   "2SC3281": {
    "hfe": [
@@ -4641,7 +4758,7 @@
    ],
    "vceo": 300,
    "url": "https://www.onsemi.com/pdf/datasheet/mpsa42-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MPSA42"
   },
   "MMBTA42": {
@@ -4668,7 +4785,8 @@
    "vceo": 300,
    "url": "https://www.onsemi.com/pdf/datasheet/mpsa42-d.pdf",
    "fetched": false,
-   "mpn": "MMBTA42"
+   "mpn": "MMBTA42",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "PZTA42": {
    "hfe": [
@@ -4694,7 +4812,8 @@
    "vceo": 300,
    "url": "https://www.onsemi.com/pdf/datasheet/mpsa42-d.pdf",
    "fetched": false,
-   "mpn": "PZTA42"
+   "mpn": "PZTA42",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "MPSA13": {
    "hfe": [
@@ -4713,7 +4832,7 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/mpsa13-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MPSA13"
   },
   "MPSA14": {
@@ -4733,7 +4852,7 @@
    ],
    "vceo": 30,
    "url": "https://www.onsemi.com/pdf/datasheet/mpsa13-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "MPSA14"
   },
   "BD675": {
@@ -4747,7 +4866,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD675"
   },
   "BD677": {
@@ -4761,7 +4880,7 @@
    ],
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD677"
   },
   "BD679": {
@@ -4775,7 +4894,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD679"
   },
   "BD681": {
@@ -4789,7 +4908,7 @@
    ],
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD681"
   },
   "BD243": {
@@ -4809,7 +4928,7 @@
    ],
    "vceo": 45,
    "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD243"
   },
   "BD243A": {
@@ -4830,7 +4949,8 @@
    "vceo": 60,
    "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
    "fetched": false,
-   "mpn": "BD243A"
+   "mpn": "BD243A",
+   "fetch_note": "the fetched datasheet does not list this part number: limits carried over from the part it covers"
   },
   "BD243B": {
    "hfe": [
@@ -4849,7 +4969,7 @@
    ],
    "vceo": 80,
    "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD243B"
   },
   "BD243C": {
@@ -4869,8 +4989,29 @@
    ],
    "vceo": 100,
    "url": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
-   "fetched": false,
+   "fetched": true,
    "mpn": "BD243C"
+  },
+  "2SC2532": {
+   "hfe": [
+    [
+     0.01,
+     5,
+     5000,
+     null
+    ],
+    [
+     0.1,
+     2,
+     10000,
+     null
+    ]
+   ],
+   "vceo": 40,
+   "url": "https://datasheetspdf.com/pdf/71088/ToshibaSemiconductor/2SC2532/1",
+   "fetched": true,
+   "mpn": "2SC2532",
+   "read_via": "web search 2026-10-31: Toshiba and MCC datasheet hFE rows quoted (an NPN Darlington)"
   }
  }
 }

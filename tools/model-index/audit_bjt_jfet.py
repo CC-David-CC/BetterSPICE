@@ -50,8 +50,14 @@ SUFFIX = [("MEG", 1e6), ("MIL", 25.4e-6), ("T", 1e12), ("G", 1e9), ("K", 1e3), (
 NUM_RE = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)([A-Za-z]*)")
 
 
+RKM_RE = re.compile(r"^(\d+)(MEG|[TGKMUNPF])(\d+)$", re.I)
+
+
 def num(s):
     s = s.strip().strip("{}'\"")
+    r = RKM_RE.match(s)
+    if r:  # RKM-style value (Bordodynov): 5p6 = 5.6p, 0f3 = 0.3f, 0m192 = 0.192m
+        s = f"{r.group(1)}.{r.group(3)}{r.group(2)}"
     m = NUM_RE.match(s)
     if not m:
         return None
@@ -178,6 +184,7 @@ def extract_entry(e, lines, by_line, models):
     # subckt: header .. matching .ends
     depth = 0
     body = []
+    ended = False
     for j in range(i, len(lines)):
         st = lines[j][1].strip()
         low = st.lower()
@@ -186,6 +193,7 @@ def extract_entry(e, lines, by_line, models):
         elif low.startswith(".ends"):
             depth -= 1
             if depth <= 0:
+                ended = True
                 break
         body.append(st)
         if len(body) > 20000:
@@ -200,7 +208,7 @@ def extract_entry(e, lines, by_line, models):
         mm = MODEL_LINE.match(st)
         if mm:
             t, base, ptxt = model_card(mm.group(2))
-            inner[mm.group(1).lower()] = (t, base, ptxt)
+            inner.setdefault(mm.group(1).lower(), (t, base, ptxt))
             continue
         if st[0] == ".":
             continue
@@ -215,6 +223,7 @@ def extract_entry(e, lines, by_line, models):
             if c == "J" and len(toks) >= 5:
                 jmods.append(toks[4])
     out["sub"] = dict(cnt)
+    out["ended"] = ended
     allm = dict(models)
     allm.update(inner)
     main = None
@@ -389,10 +398,14 @@ DARLINGTON = re.compile(r"^(TIP1[0-4]\d|TIP14\d|BD6[4-9]\d|BDX\d\d|BDW\d\d|BDV6\
                         r"BSP5[0-2]|BSP6[0-2]|ULN|MJD1[12]\d|MJH\d|KSD5\d\d|2SD1\d\d\d|2SB\d\d\d\d|FZT60\d|ZTX60\d|"
                         r"ZTX7[0-9]\d|NTE2[0-9]\d|D\d\d|2N64\d\d|2N65\d\d|2N62\d\d|2N603\d|2N604\d|2N605\d|2N66\d\d|"
                         r"2N6[0-9]{3}|MPS[AW]?1[34]|BCX38|BCX39|BDT6\d|BDT8\d|BDX5\d|BU\d|BUX\d|BUV\d)")
-NON_DEVICE = re.compile(r"(OPTO|PHOTO|THYR|SCR|TRIAC|IGBT|^(MOC\d|TLP\d|4N2[5-8]|4N3[5-7]|CNY\d|PC81\d|H11[A-Z]\d|"
+NON_DEVICE = re.compile(r"(OPTO|PHOTO|THYR|SCR\b|TRIAC|IGBT|^(MOC\d|TLP\d|4N2[5-8]|4N3[5-7]|CNY\d|PC81\d|H11[A-Z]\d|"
                         r"SFH[3-6]\d\d|BPX\d|BPW\d|LPT\d|EC103|L0[0-9]{3}[A-Z]|S[0-9]{4}[A-Z]|Q[0-9]{4}[A-Z]|2N506[0-4]|"
                         r"BT1[3-5]\d|TIC1\d\d|MCR\d|C106|C122|CR02|HCPL|ACPL|PS2\d\d\d|LTV\d|EL8\d\d|K817|VO6\d\d|"
-                        r"SERIES_|14010X|1403\d|1408\d|TEPT|TEMT|QSE\d|QSD\d|L14[A-Z]|BPV\d))", re.I)
+                        r"SERIES_|14010X|1403\d|1408\d|TEPT|TEMT|QSE\d|QSD\d|L14[A-Z]|BPV\d|"
+                        # thyristors / triacs / PUTs found by the pin-order bench (they latch instead of amplifying)
+                        r"X?MAC\d|XMCR|MRC1\d\d|BTA\d|BTW\d|L\d{4}[A-Z]|QK\d|SK\d{3}|T\d{4}[A-Z]|EC1\d\d|"
+                        r"2N544[4-6]|2N634[2-6]|2N6147|2N615[7-9]|2N556[7-9]|2N557[0-2]|2N4171|2N6027|2N6028|6027$|"
+                        r"6028$|2N6071|2N1596|2N2326|2N656[45]))", re.I)
 
 
 def checks(kind, e, x, st, spec):
@@ -419,6 +432,12 @@ def checks(kind, e, x, st, spec):
                 pol = "pnp"
             else:
                 pol = None  # mixed (complementary pair, Sziklai) or no Q at all
+        if sub and x.get("ended") is False:
+            notes.append("suspect: subcircuit has no .ends (damaged file); polarity judged by the bench only")
+            pol = None
+            icb = m.get("ic_ib100u_5v")
+            if icb is not None and icb < -1e-5:  # the bench drove it as this kind and the current flowed backwards
+                pol = {"npn": "pnp", "pnp": "npn"}[kind]
         if pol and pol != kind:
             wrong.append(f"polarity: {t or 'subckt'} card filed under {kind}")
         if "does not conduct like" in reason:
@@ -431,11 +450,16 @@ def checks(kind, e, x, st, spec):
         src = "bench"
         if (h1 is None or h10 is None) and t in ("NPN", "PNP") and not sub:
             h1, h10, src = gp_hfe(p, 1e-3, 5), gp_hfe(p, 10e-3, 5), "card"
+        hmax = max(h1 or 0, h10 or 0)
+        if t in ("NPN", "PNP") and not sub:
+            # power and high-voltage parts have little gain at 1-10 mA: judge the card up to 1 A
+            hmax = max([hmax] + [h for h in (gp_hfe(p, i, 5) for i in (0.1, 1.0)) if h])
         if h1 is not None and h10 is not None:
-            if max(h1, h10) < 1 and "does not conduct like" not in reason:
-                wrong.append(f"{src} hFE {h1:.3g}/{h10:.3g} at 1/10 mA (no gain)")
+            if hmax < 1 and "does not conduct like" not in reason:
+                wrong.append(f"{src} hFE {h1:.3g}/{h10:.3g} at 1/10 mA, below 1 up to 1 A (no gain)")
             elif min(h1, h10) > 3000 and not dar:
-                wrong.append(f"{src} hFE {h1:.0f}/{h10:.0f} at 1/10 mA on a single (non-Darlington) transistor")
+                # a Darlington that the name list does not know (2SC2532, NZT7053) looks the same: a demerit only
+                notes.append(f"suspect: {src} hFE {h1:.0f}/{h10:.0f} at 1/10 mA, high for a single transistor")
         if t in ("NPN", "PNP") and not sub:
             if vaf is not None and 0 < vaf < 3:
                 notes.append(f"suspect: VAF {vaf:g} V < 3 V")
@@ -535,8 +559,11 @@ def spec_check_jfet(e, x, m, spec):
 # ---------------------------------------------------------------- makers
 IC_VENDORS = {"Analog Devices", "Analog Devices (Linear Technology)", "Maxim", "Texas Instruments (Burr-Brown)", "Cirrus",
               "Wurth Elektronik", "Littelfuse", "Osram", "Murata", "TDK", "Coilcraft", "Apex", "Sergio"}
-BAD_MAKER_RE = re.compile(r"^(Ca\d{6}|Japan|Germanium.*|Integral|Sergio|Generic|Unknown|None)$", re.I)
+BAD_MAKER_RE = re.compile(r"^(Ca\d{6}|Japan|Germanium.*|Integral|Sergio|Generic|Unknown|None|Various|Misc.*|Standard|Test)$", re.I)
 OWN_IC_PARTS = re.compile(r"^(MAT\d|SSM2\d|LM39[45]|THAT|CA30|LT\d|LTC\d|AD\d|OP\d|MAX\d|BUF6|INA|OPA|TL\d)", re.I)
+
+
+MAKER_SPELL = {"Phillips": "Philips", "Philips Semiconductors": "Philips", "Siemens AG": "Siemens", "Zetex Semiconductors": "Zetex"}
 
 
 def maker_ok(e):
@@ -606,16 +633,18 @@ def maker_evidence(e, x, header_label):
     mfg = ((x or {}).get("p") or {}).get("MFG")
     if mfg:
         v = IX.norm_vendor(mfg.strip('"'))
+        v = MAKER_SPELL.get(v, v)
         if v and maker_ok(dict(e, manufacturer=v)):
             return v, 3
     m = e.get("manufacturer") or ""
     if not m or not maker_ok(e):
         return m, 0
+    m = MAKER_SPELL.get(m, m)
     top = e["file"].split("/")[0].lower()
     vendor_file = (e["source"] == "raw" and IX.priority(e) == 0) or (top.startswith("microcap") and m.split(" ")[0].lower() in e["file"].lower().replace("_", " "))
     if vendor_file:
         return m, 2
-    if (e["source"], e["file"]) in header_label:
+    if e["id"] in header_label:
         return m, 0.5  # one header name stamped on a whole shared collection: kept unless better evidence exists
     return m, 1
 
@@ -631,12 +660,17 @@ def maker_decision(keep, es, ext, header_label):
     best = None
     for s in (3, 2, 1):
         cand = sorted(((n, len(f), m) for (ss, m), (n, f) in ev.items() if ss == s), reverse=True)
-        if cand and (s > 1 or cand[0][1] >= 2):  # a header guess needs two independent collections
+        if cand and (s > 1 or (s == 1 and cand[0][1] >= 2) or (ks == 0 and s == 1 and keep.get("manufacturer"))):
+            # a header guess needs two independent collections, unless the keeper's own maker is not believable at all
             best = (cand[0][2], s, cand[0][0])
             break
     cur = keep.get("manufacturer") or ""
+    if ks >= 2 and km != cur:
+        return {"id": keep["id"], "manufacturer": km,
+                "why": f"the keeper's own {'MFG= card parameter' if ks == 3 else 'vendor library'} names {km}, the catalog said '{cur}'"}
     if best and best[0] != cur and (ks < best[1] or (ks == best[1] and ks == 1)):
-        how = {3: "MFG= in the model card", 2: "a vendor's own library", 1: "headers of independent collections"}[best[1]]
+        how = {3: "MFG= in the model card", 2: "a vendor's own library", 1: "headers of independent collections",
+               0.5: "a shared library's header; better than a wrong name"}[best[1]]
         return {"id": keep["id"], "manufacturer": best[0],
                 "why": f"keeper maker '{cur}' {'is not believable' if ks == 0 else 'is weaker evidence'}; {best[2]} copies name {best[0]} ({how})"}
     if not best and cur and not maker_ok(keep):
@@ -646,8 +680,9 @@ def maker_decision(keep, es, ext, header_label):
 
 
 def header_labels(entries, ext):
-    """Shared files whose one manufacturer comes from header text, not from MFG= cards (HenniePeters standard.jft says
-    'Motorola' for 600 JFETs of every maker): (source, file) pairs with >= 15 entries, one maker, no MFG params."""
+    """Entries whose manufacturer is a file's header text, not an MFG= card parameter (HenniePeters standard.jft says
+    'Motorola' for 600 JFETs of every maker): in a shared file (not a vendor's own) with >= 15 entries, the entries
+    without MFG= that carry the file's most common such name. Returns their ids."""
     byf = defaultdict(list)
     for e in entries:
         byf[(e["source"], e["file"])].append(e)
@@ -655,11 +690,18 @@ def header_labels(entries, ext):
     for k, es in byf.items():
         if len(es) < 15:
             continue
-        ms = {e.get("manufacturer") for e in es}
-        if len(ms) == 1 and None not in ms and not any(((ext.get(e["id"]) or {}).get("p") or {}).get("MFG") for e in es):
-            if not (es[0]["source"] == "raw" and IX.priority(es[0]) == 0 and not es[0]["file"].lower().startswith("microcap")):
-                out.add(k)
+        if es[0]["source"] == "raw" and IX.priority(es[0]) == 0 and not es[0]["file"].lower().startswith("microcap"):
+            continue
+        nomfg = [e for e in es if not ((ext.get(e["id"]) or {}).get("p") or {}).get("MFG") and e.get("manufacturer")]
+        if len(nomfg) < 15:
+            continue
+        top, n = Counter(e["manufacturer"] for e in nomfg).most_common(1)[0]
+        if n >= 0.6 * len(nomfg):
+            out.update(e["id"] for e in nomfg if e["manufacturer"] == top)
     return out
+
+
+PARASITIC = {"QSUB", "MOD1PNP", "QPSUB", "QNSUB", "SUBPNP", "QPARA"}
 
 
 # Name variants of one part: a source tag (2N3906_ON, ac128-ltwiki, 2SC3503_Cordell), a packing / ordering code
@@ -701,6 +743,21 @@ def merge_variants(groups):
     return moved
 
 
+def load_pin_orders(kind):
+    """<scratch>/<kind>-pins.json from audit_bjt_pins.py -> {id: (order, gain, next gain)} for unambiguous results only:
+    base 0.3-3 V above the emitter, collector current below 0.5 A, gain >= 5 and 3x the next valid order."""
+    p = os.path.join(SCRATCH, f"{kind}-pins.json")
+    if not os.path.isfile(p):
+        return {}
+    out = {}
+    for i, v in load_json(p).items():
+        g, vb = v.get("gain") or {}, v.get("vb") or {}
+        ok = sorted(((x, o) for o, x in g.items() if 0.3 <= vb.get(o, 99) <= 3 and 0 < x * 1e-4 < 0.5 and x >= 5), reverse=True)
+        if ok and ok[0][0] >= 3 * (ok[1][0] if len(ok) > 1 else 0):
+            out[i] = (ok[0][1], ok[0][0], ok[1][0] if len(ok) > 1 else 0)
+    return out
+
+
 def cmd_decide(a):
     kind = a.kind
     entries, status, mparams = load_kind(kind)
@@ -709,6 +766,7 @@ def cmd_decide(a):
     specs = {norm_mpn(k): v for k, v in specs_all.get(kind, {}).items() if not k.startswith("_")}
     fixes = load_fixes(kind)
     header_label = header_labels(entries, ext)
+    pin_orders = load_pin_orders(kind)
     groups = defaultdict(list)
     for e in entries:
         groups[norm_mpn(e["mpn"])].append(e)
@@ -743,6 +801,10 @@ def cmd_decide(a):
         if pol and other_kind:
             dec["rekind"].append({"id": e["id"], "to": other_kind, "mpn": e["mpn"], "why": pol[0]})
             rekinded.add(e["id"])
+        elif kind in ("npn", "pnp") and (norm_mpn(e["mpn"]) in PARASITIC or "PARASIT" in norm_mpn(e["mpn"])):
+            dec["rekind"].append({"id": e["id"], "to": "other", "mpn": e["mpn"],
+                                  "why": "parasitic substrate transistor of an IC / diode model (gain below 1 by design), not a part"})
+            rekinded.add(e["id"])
         elif kind in ("npn", "pnp") and NON_DEVICE.search(e["mpn"]) and e["type"] == "subckt":
             dec["rekind"].append({"id": e["id"], "to": "other", "mpn": e["mpn"],
                                   "why": "not a discrete transistor (thyristor / opto / photo device / module)"})
@@ -756,7 +818,8 @@ def cmd_decide(a):
         es.sort(key=rank)
         keep = es[0]
         ki = info[keep["id"]]
-        junk = bool(JUNK_RE.match(keep["mpn"])) and key not in ("NPN", "PNP", "NJF", "PJF")
+        junk = (not key or bool(JUNK_RE.match(keep["mpn"])) or key in ("TRANSISTOR", "BJT", "JFET", "FET", "QBJT", "FOO", "BAR", "QIDEAL", "IDEAL")
+                or bool(re.match(r"^(ENDOF\w*|QTR\d*|QT\d|TR\d|T\d|QQ\d+|BJT\d*|NPNIN\d*|PNPIN\d*)$", key)))             and key not in ("NPN", "PNP", "NJF", "PJF")
         if junk:
             # placeholder names (Q1, X, 1, QN...): not a part a user can pick; nothing tells which device they are
             for e in es:
@@ -785,7 +848,7 @@ def cmd_decide(a):
                                           "tried": "every copy checked; no correct copy and no datasheet fix written"})
                     retired.add(e["id"])
                 if spec:
-                    dec["checked"].append({"mpn": keep["mpn"], "keep": None, "datasheet": spec.get("url", ""), "result": "retired"})
+                    dec["checked"].append({"mpn": keep["mpn"], "keep": None, "datasheet": spec.get("url", ""), "read": "re-read" if spec.get("fetched") else "remembered", "result": "retired"})
                 continue
         for e in es:
             if e["id"] == keeper_id or (not fx and e is keep):
@@ -809,12 +872,21 @@ def cmd_decide(a):
                 ps = Counter(tuple(e["pins"]) for e in es if e.get("pins") and e["type"] == "subckt")
                 if len(ps) == 1:
                     meta["pins"] = list(next(iter(ps)))
+            why = f"taken from dropped copies of {keep['mpn']}" if meta else ""
+            po = pin_orders.get(keep["id"])
+            if po and po[0] != "CBE" and keep["type"] == "subckt":
+                roles = list(po[0]) + list(keep["pins"][3:])
+                meta["pins"] = roles
+                meta["pin_order"] = po[0]
+                why = (why + "; " if why else "") + (f"own ngspice bench (audit_bjt_pins.py): the nodes are {' '.join(po[0])} "
+                                                     f"in declared order (gain {po[1]:.0f}; next best order {po[2]:.0f}); "
+                                                     f"the catalog bench drove them as C B E")
             if meta:
                 meta["id"] = keep["id"]
-                meta["why"] = f"taken from dropped copies of {keep['mpn']}"
+                meta["why"] = why
                 dec["meta"].append(meta)
         if spec:
-            dec["checked"].append({"mpn": spec.get("mpn", keep["mpn"]), "keep": keeper_id, "datasheet": spec.get("url", ""),
+            dec["checked"].append({"mpn": spec.get("mpn", keep["mpn"]), "keep": keeper_id, "datasheet": spec.get("url", ""), "read": "re-read" if spec.get("fetched") else "remembered",
                                    "result": "fixed" if fx else "ok"})
     # parts with a fix file but no catalog entry under this MPN (new keeper only)
     for key, fx in fixes.items():
@@ -824,7 +896,7 @@ def cmd_decide(a):
     # spec'd parts with no entry at all
     for key, spec in specs.items():
         if key not in groups and key not in fixes:
-            dec["checked"].append({"mpn": spec.get("mpn", key), "keep": None, "datasheet": spec.get("url", ""),
+            dec["checked"].append({"mpn": spec.get("mpn", key), "keep": None, "datasheet": spec.get("url", ""), "read": "re-read" if spec.get("fetched") else "remembered",
                                    "result": "no model in the catalog"})
     n_before = len(entries)
     gone = len(dec["drop"]) + len(retired) + len(rekinded)
@@ -1085,8 +1157,8 @@ def cmd_fix(a):
                 changed.append(f"{k} {p[k]} -> {v} (the trailing 'A' reads as atto in ngspice)")
                 p[k] = v
             w, _ = checks(kind, e, dict(x, p=p), {}, None)
-            if w:
-                continue
+            if w or (gp_hfe(p, 10e-3, 5) or 0) < max(1, 0.2 * (fnum(p, "BF") or 0)):
+                continue  # still no gain at 10 mA: the ISE pass below handles it (units stripped there too)
             mpn = e["mpn"]
             fn = re.sub(r"[^A-Za-z0-9_.-]", "_", mpn) + ".lib"
             desc = {"npn": "NPN transistor", "pnp": "PNP transistor", "jfet": "JFET"}[kind]
@@ -1102,6 +1174,68 @@ def cmd_fix(a):
             os.makedirs(outdir, exist_ok=True)
             with open(os.path.join(outdir, fn), "w", encoding="utf-8", newline="\n") as fh:
                 fh.write("\n".join(hdr) + "\n" + card_text(mpn, x["t"], p) + "\n")
+            sources.append(f"{fn}\t-\tbased on {e['source']}/{e['file']}:{e['line']}\t{'; '.join(changed)}")
+            print(f"{mpn}: wrote {fn}: {'; '.join(changed)}")
+            break
+    # ISE fixes (Soviet electricant / KiCad cards): ISE written 6-12 decades too large (ISE=1u with NE=1.5 sends
+    # amperes into the base at 0.6 V, so the transistor shows hFE 1e-4). The card's own BF is the group's h21E
+    # (BF steps with the letter: 2T324A 100, B 200, ...): ISE is lowered until hFE at the reference current is
+    # 0.8 BF; every other parameter is kept.
+    for key, es in sorted(groups.items()):
+        if key in specs or any(good(e) for e in es) or os.path.exists(os.path.join(outdir, re.sub(r"[^A-Za-z0-9_.-]", "_", es[0]["mpn"]) + ".lib")):
+            continue
+        for e in sorted(es, key=lambda e: (-completeness(kind, ext.get(e["id"], {})), IX.priority(e), e["file"], e["line"])):
+            x = ext.get(e["id"], {})
+            if not e["type"].startswith("model:") or not x.get("p") or kind == "jfet":
+                continue
+            p = dict(x["p"])
+            unit = []
+            for k in [k for k in p if k in CUR and AMP.match(p[k])]:
+                unit.append(f"{k} {p[k]} -> {AMP.match(p[k]).group(1)} (unit 'A' reads as atto)")
+                p[k] = AMP.match(p[k]).group(1)
+            ise, is_, bf = fnum(p, "ISE"), fnum(p, "IS"), fnum(p, "BF")
+            if not ise or not is_ or not bf or ise / is_ < 100 or norm_mpn(e["mpn"]) in PARASITIC:
+                continue
+            if (gp_hfe(p, 10e-3, 5) or 0) >= max(1, 0.2 * bf):
+                continue  # it has its gain: ISE is not what is wrong
+            ikf = fnum(p, "IKF") or 1.0
+            iref = min(10e-3, ikf / 5)
+            h_none = gp_hfe(dict(p, ISE="0"), iref, 5)
+            if not h_none:
+                continue
+            tgt = min(0.8 * bf, 0.9 * h_none)
+            lo_e, hi_e = -40.0, math.log10(ise)
+            for _ in range(80):
+                mid = (lo_e + hi_e) / 2
+                h = gp_hfe(dict(p, ISE=repr(10 ** mid)), iref, 5) or 0
+                if h > tgt:
+                    lo_e = mid
+                else:
+                    hi_e = mid
+            new = fmt(10 ** lo_e)
+            h_new = gp_hfe(dict(p, ISE=new), iref, 5)
+            p2 = dict(p, ISE=new)
+            isc = fnum(p, "ISC")
+            if isc and isc / is_ > 100:  # the same slip on the collector-side leakage (ISC = ISE in these cards)
+                p2["ISC"] = fmt(isc * 10 ** lo_e / ise)
+                unit.append(f"ISC {p['ISC']} -> {p2['ISC']} (same factor as ISE)")
+            w, _ = checks(kind, e, dict(x, p=p2), {}, None)
+            if w or not h_new:
+                continue
+            changed = [f"ISE {p['ISE']} -> {new} (hFE at {iref*1e3:g} mA {gp_hfe(p, iref, 5) or 0:.3g} -> {h_new:.0f}; card BF {bf:g})"] + unit
+            mpn = e["mpn"]
+            fn = re.sub(r"[^A-Za-z0-9_.-]", "_", mpn) + ".lib"
+            desc = clean_desc(e.get("description")) or {"npn": "NPN transistor", "pnp": "PNP transistor"}[kind]
+            hdr = [f"* {mpn}: corrected model, overnight model audit 2026-10-31 (agent B, tools/model-index/audit_bjt_jfet.py)",
+                   "* Datasheet: not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+                   f"* Replaces: {e['id']}",
+                   f"* Based on: {e['source']}/{e['file']}:{e['line']} ({e['mpn']})",
+                   f"* Changed: {'; '.join(changed)}",
+                   "* Checked: ngspice bench (audit_bjt_jfet.py verify): hFE at 1 and 10 mA",
+                   f"* {desc}"]
+            os.makedirs(outdir, exist_ok=True)
+            with open(os.path.join(outdir, fn), "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(hdr) + "\n" + card_text(mpn, x["t"], p2) + "\n")
             sources.append(f"{fn}\t-\tbased on {e['source']}/{e['file']}:{e['line']}\t{'; '.join(changed)}")
             print(f"{mpn}: wrote {fn}: {'; '.join(changed)}")
             break
@@ -1186,15 +1320,150 @@ def cmd_verify(a):
         json.dump(res, fh, indent=1)
 
 
+POLARITY_PREFIX = [(re.compile(r"^(DI)?(DDTA|PDTA|DTA|RN2|UNR[0-9]1|MUN21|DTB|PBSS5|PBSS3|BCV62|BCX5[1-3]|BCP5[1-3]|BC80[78]|"
+                               r"BC85[6-9]|BC86[01]|BC32[78]|BC55[6-9]|BC56[01]|BC17[789]|BC21[234]|BC30[789]|2SA|2SB|KSA|"
+                               r"MJE29|MJE35|TIP3[02468]|TIP4[246]|TIP12[5-7]|TIP14[5-7]|TIP29[0-9][0-9]|MPSA[59]|MMBTA[59]|"
+                               r"BD1[34][02468]$|ZTX[57]|FZT[57]|FMMT[57])"), "pnp"),
+                   (re.compile(r"^(DI)?(DDTC|PDTC|DTC|RN1|UNR[0-9]2|MUN22|DTD|PBSS4|PBSS2|BC81[78]|BC84[6-9]|BC850|"
+                               r"BC33[78]|BC54[6-9]|BC550|BC10[789]|BC18[234]|BC23[789]|2SC|2SD|KSC|KSD|MJE30|MJE34|"
+                               r"TIP3[13579]|TIP4[1357]|TIP4[89]|TIP50|TIP12[0-2]|TIP14[0-2]|TIP30[0-9][0-9]|MPSA[0-4]|"
+                               r"MMBTA[0-4]|BD1[34][13579]$|ZTX[0-46]|FZT[0-46]|FMMT[0-46])"), "npn")]
+
+
+CORE_PNP = re.compile(r"^(DI)?(MMBT|PMBT|SMBT|KST|PZT|DXT|DZT|CMPT|CXT|CZT|2N|PN|MPS|MMST|P2N)?(2907|2906|2905|2904|3906|3905|"
+                      r"4403|4402|4126|4125|5401|5400|5087|5086|3702|3703|A92|A93|A56|A55|A70|A64|A63)")
+CORE_NPN = re.compile(r"^(DI)?(MMBT|PMBT|SMBT|KST|PZT|DXT|DZT|CMPT|CXT|CZT|2N|PN|MPS|MMST|P2N)?(2222|2221|2219|2218|3904|3903|"
+                      r"4401|4400|4124|4123|5551|5550|5088|5089|3700|A42|A43|A06|A05|A13|A14|A28|6427|6428|6429)")
+
+
+KNOWN_POLARITY = {"2N1132": "pnp", "KT3157": "pnp", "KT3157A": "pnp", "BDP953": "npn", "BDP955": "npn"}  # maker datasheets
+
+
+def name_polarity(key):
+    if key in KNOWN_POLARITY:
+        return KNOWN_POLARITY[key]
+    for rx, pol in POLARITY_PREFIX:
+        if rx.match(key):
+            return pol
+    if CORE_PNP.match(key):
+        return "pnp"
+    if CORE_NPN.match(key):
+        return "npn"
+    return None
+
+
+def desc_polarity(es):
+    pols = set()
+    for e in es:
+        m = re.search(r"\b(NPN|PNP)\b", e.get("description") or "", re.I)
+        if m:
+            pols.add(m.group(1).lower())
+    return pols
+
+
+def cmd_cross(a):
+    """After decide has run for npn and pnp: one kind per part. A part kept under both kinds is judged by its datasheet
+    spec, then its name family (2SA/2SB/DDTA = PNP, 2SC/2SD/DDTC = NPN, ...), then the majority of its copies; the copies
+    under the wrong kind are dropped to the right kind's keeper. Re-kinded entries get the target kind's keeper."""
+    specs_all = load_json(SPECS)
+    dec, ents, keepers = {}, {}, {}
+    for k in ("npn", "pnp"):
+        dec[k] = load_json(os.path.join(OUT, f"{k}.json"))
+        entries, _, _ = load_kind(k)
+        ents[k] = {e["id"]: e for e in entries}
+        gone = {x["id"] for x in dec[k]["drop"]} | {x["id"] for x in dec[k]["retire"]} | {x["id"] for x in dec[k]["rekind"]}
+        ren = {x["id"]: x["mpn"] for x in dec[k]["rename"]}
+        fixmap = {norm_mpn(f["mpn"]): f["new_id"] for f in dec[k]["fix"]}
+        kk = {}
+        for e in entries:
+            if e["id"] not in gone:
+                kk[norm_mpn(ren.get(e["id"], e["mpn"]))] = e["id"]
+        for key, nid in fixmap.items():
+            kk[key] = nid
+        keepers[k] = kk
+    counts = {k: Counter(norm_mpn(e["mpn"]) for e in ents[k].values()) for k in ents}
+    log = []
+    for key in sorted(set(keepers["npn"]) & set(keepers["pnp"])):
+        if not key:
+            continue
+        pol, how = None, ""
+        for k in ("npn", "pnp"):
+            if key in {norm_mpn(s) for s in specs_all.get(k, {}) if not s.startswith("_")}:
+                pol, how = k, "datasheet"
+        dn = desc_polarity([e for e in ents["npn"].values() if norm_mpn(e["mpn"]) == key])
+        dp = desc_polarity([e for e in ents["pnp"].values() if norm_mpn(e["mpn"]) == key])
+        if not pol and dn == {"npn"} and dp == {"pnp"}:
+            # the two halves of a complementary pair (one NPN, one PNP die): both stay, each with its own name
+            for k, suf in (("npn", "_NPN"), ("pnp", "_PNP")):
+                kid = keepers[k][key]
+                if kid in ents[k]:
+                    dec[k]["rename"] = [x for x in dec[k]["rename"] if x["id"] != kid]
+                    dec[k]["rename"].append({"id": kid, "mpn": ents[k][kid]["mpn"] + suf, "was": ents[k][kid]["mpn"],
+                                             "why": "one half of a complementary NPN/PNP pair listed under both kinds; the comments say NPN here and PNP there"})
+            log.append({"mpn": key, "result": "complementary pair: renamed _NPN / _PNP"})
+            continue
+        if not pol and len(dn | dp) == 1:
+            pol, how = next(iter(dn | dp)), "the model comments"
+        if not pol:
+            pol = name_polarity(key)
+            how = "name family" if pol else ""
+        if not pol:
+            n, p = counts["npn"][key], counts["pnp"][key]
+            if n != p and max(n, p) >= 2 * min(n, p):
+                pol, how = ("npn" if n > p else "pnp"), f"majority of copies ({n} NPN / {p} PNP)"
+        if not pol:
+            log.append({"mpn": key, "result": "unresolved: both polarities, no datasheet / family / majority"})
+            continue
+        bad = "pnp" if pol == "npn" else "npn"
+        good_id, bad_id = keepers[pol][key], keepers[bad][key]
+        d = dec[bad]
+        for x in d["drop"]:
+            if x["keep"] == bad_id:
+                x["keep"] = good_id
+                x["why"] += f"; part is {pol.upper()} ({how}): kept under {pol}"
+        if bad_id in ents[bad]:
+            d["drop"].append({"id": bad_id, "keep": good_id, "mpn": ents[bad][bad_id]["mpn"],
+                              "why": f"{bad.upper()} card for a {pol.upper()} part ({how}); the {pol} keeper is kept",
+                              "score": {"keep": None, "this": None}})
+        for sec in ("meta", "maker", "rename"):
+            d[sec] = [x for x in d[sec] if x["id"] != bad_id]
+        d["fix"] = [x for x in d["fix"] if x.get("new_id") != bad_id]
+        d["checked"] = [x for x in d["checked"] if x.get("keep") != bad_id]
+        log.append({"mpn": key, "result": f"{pol} ({how})", "dropped_from": bad, "keep": good_id})
+    for k in ("npn", "pnp"):
+        other = "pnp" if k == "npn" else "npn"
+        for r in dec[k]["rekind"]:
+            if r["to"] == other:
+                kid = keepers[other].get(norm_mpn(r["mpn"]))
+                if kid:
+                    r["keep"] = kid
+                    r["why"] += f"; {other} already lists this part: drop to its keeper after the move"
+        d = dec[k]
+        d["cross"] = [x for x in log if x.get("dropped_from") == k or (k == "npn" and "dropped_from" not in x)]
+        gone = {x["id"] for x in d["drop"]} | {x["id"] for x in d["retire"]} | {x["id"] for x in d["rekind"]}
+        d["counts"]["dropped"] = len(d["drop"])
+        d["counts"]["cross_kind_dropped"] = sum(1 for x in d["drop"] if "part is" in x["why"] or "card for a" in x["why"])
+        d["counts"]["entries_after"] = len([i for i in ents[k] if i not in gone]) + sum(1 for f in d["fix"] if f["id"] is None)
+        d["counts"]["mpns_after"] = d["counts"]["entries_after"]
+        with open(os.path.join(OUT, f"{k}.json"), "w", encoding="utf-8") as fh:
+            json.dump(d, fh, indent=1)
+        print(k, json.dumps(d["counts"]))
+    res = Counter(x["result"].split(" (")[0] for x in log)
+    print(dict(res))
+    for x in log:
+        if x["result"].startswith("unresolved"):
+            print("  ", x["mpn"], x["result"])
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["extract", "decide", "show", "fix", "verify"])
-    ap.add_argument("--kind", required=True, choices=KINDS)
+    ap.add_argument("cmd", choices=["extract", "decide", "show", "fix", "verify", "cross"])
+    ap.add_argument("--kind", default="npn", choices=KINDS)
     ap.add_argument("--mpn")
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--new", action="store_true", help="fix: also write checked parts that have no catalog entry (needs same_as)")
     a = ap.parse_args()
-    {"extract": cmd_extract, "decide": cmd_decide, "show": cmd_show, "fix": cmd_fix, "verify": cmd_verify}[a.cmd](a)
+    {"extract": cmd_extract, "decide": cmd_decide, "show": cmd_show, "fix": cmd_fix, "verify": cmd_verify, "cross": cmd_cross}[a.cmd](a)
 
 
 if __name__ == "__main__":

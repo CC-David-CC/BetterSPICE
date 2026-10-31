@@ -1,6 +1,6 @@
 {
  "kind": "jfet",
- "generated": "2026-10-31T03:50:04Z",
+ "generated": "2026-10-31T04:20:51Z",
  "agent": "B",
  "drop": [
   {
@@ -14794,10 +14794,20 @@
    }
   },
   {
-   "id": "8d8a2729909d4efa",
+   "id": "2a42543334d0364a",
    "keep": "497574d16b8b3030",
    "mpn": "J174",
    "why": "duplicate of J174 (ltspice/cmp/standard.jft:34)",
+   "score": {
+    "keep": 0.888,
+    "this": 0.646
+   }
+  },
+  {
+   "id": "8d8a2729909d4efa",
+   "keep": "497574d16b8b3030",
+   "mpn": "J174",
+   "why": "duplicate of J174 (ltspice/cmp/standard.jft:34); this copy wrong: Idss 179 mA above the datasheet max 100 mA",
    "score": {
     "keep": 0.888,
     "this": 0.736
@@ -14807,20 +14817,10 @@
    "id": "ccf41e09237e31e6",
    "keep": "497574d16b8b3030",
    "mpn": "J174",
-   "why": "duplicate of J174 (ltspice/cmp/standard.jft:34)",
+   "why": "duplicate of J174 (ltspice/cmp/standard.jft:34); this copy wrong: Idss 179 mA above the datasheet max 100 mA",
    "score": {
     "keep": 0.888,
     "this": 0.736
-   }
-  },
-  {
-   "id": "2a42543334d0364a",
-   "keep": "497574d16b8b3030",
-   "mpn": "J174",
-   "why": "duplicate of J174 (ltspice/cmp/standard.jft:34)",
-   "score": {
-    "keep": 0.888,
-    "this": 0.646
    }
   },
   {
@@ -15237,7 +15237,7 @@
    "id": "8d674df18590e9ac",
    "keep": "f364e705ee328393",
    "mpn": "J177",
-   "why": "duplicate of J177 (ltspice/cmp/standard.jft:37); this copy wrong: |VTO| 5.04 V above the datasheet |Vgs(off)| max 2.25 V",
+   "why": "duplicate of J177 (ltspice/cmp/standard.jft:37); this copy wrong: |VTO| 5.04 V above the datasheet |Vgs(off)| max 2.5 V",
    "score": {
     "keep": 0.888,
     "this": 0.646
@@ -27687,7 +27687,7 @@
    "id": "ce2beb927f113168",
    "keep": "cf60184c4d952f97",
    "mpn": "MMBFJ177",
-   "why": "duplicate of mmbfj177lt1g (raw/microcap-12/on_fet.lib:17979); this copy wrong: |VTO| 5.04 V above the datasheet |Vgs(off)| max 2.25 V",
+   "why": "duplicate of mmbfj177lt1g (raw/microcap-12/on_fet.lib:17979); this copy wrong: |VTO| 5.04 V above the datasheet |Vgs(off)| max 2.5 V",
    "score": {
     "keep": 0.736,
     "this": 0.646
@@ -39437,8 +39437,8 @@
   },
   {
    "id": "4cd2a1607d762b5d",
-   "manufacturer": "Motorola",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name Motorola (headers of independent collections)"
+   "manufacturer": "Toshiba",
+   "why": "keeper maker 'Analog Devices' is not believable; 1 copies name Toshiba (headers of independent collections)"
   },
   {
    "id": "fe455ae1b3fbb40d",
@@ -39457,8 +39457,8 @@
   },
   {
    "id": "6c8896e14624905d",
-   "manufacturer": "Motorola",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name Motorola (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "e576b0565c88d4f8",
@@ -39482,8 +39482,8 @@
   },
   {
    "id": "875a16ad45ee9a84",
-   "manufacturer": "Motorola",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name Motorola (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "c3bd54a7c3fe5d3e",
@@ -39492,13 +39492,13 @@
   },
   {
    "id": "b0a4aa3d40e1440b",
-   "manufacturer": "Motorola",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name Motorola (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "a6b3a190df67f3c3",
-   "manufacturer": "Motorola",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name Motorola (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "9cabc20a0876a823",
@@ -39602,8 +39602,8 @@
   },
   {
    "id": "dc59b06fae0333d4",
-   "manufacturer": "Motorola",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name Motorola (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "5fd1d53e5277d9ef",
@@ -39679,56 +39679,6 @@
    "id": "beebd5bc887e5f52",
    "manufacturer": "Linear Systems",
    "why": "keeper maker '' is not believable; 2 copies name Linear Systems (MFG= in the model card)"
-  },
-  {
-   "id": "467b7e8a6d88fcdc",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "ca6c108e580bca72",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "04505f763570a958",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "f0a58467e5d24d64",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "55163319a0b7df66",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "20704ed72bc53788",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "8882c04b10003b0f",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "072fab9edae5201b",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "87aad24bae25348e",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
-  },
-  {
-   "id": "f0760fb7e4edcfa7",
-   "manufacturer": "Fairchild",
-   "why": "keeper maker '' is not believable; 2 copies name Fairchild (headers of independent collections)"
   },
   {
    "id": "e3a04bde6cc7efef",
@@ -40141,11 +40091,6 @@
    "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
-   "id": "cfee4cdd8e19c066",
-   "manufacturer": "Motorola",
-   "why": "keeper maker '' is not believable; 2 copies name Motorola (headers of independent collections)"
-  },
-  {
    "id": "a8ff5b21d9f17092",
    "manufacturer": "",
    "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
@@ -40381,11 +40326,6 @@
    "why": "keeper maker 'Philips' is weaker evidence; 2 copies name Motorola (MFG= in the model card)"
   },
   {
-   "id": "bbe909c532eb5fb2",
-   "manufacturer": "Motorola",
-   "why": "keeper maker '' is not believable; 3 copies name Motorola (headers of independent collections)"
-  },
-  {
    "id": "83b87465fab0fa0d",
    "manufacturer": "Texas Instruments (National)",
    "why": "keeper maker 'Fairchild' is weaker evidence; 5 copies name Texas Instruments (National) (MFG= in the model card)"
@@ -40525,469 +40465,547 @@
   {
    "mpn": "2N3819",
    "keep": "51c61804fe0becdc",
-   "datasheet": "https://www.vishay.com/docs/70238/2n3819.pdf",
+   "datasheet": "https://www.dmf.unisalento.it/~panareo/Data_Sheet/2N3819.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N3820",
    "keep": "22bfc238f19444a1",
    "datasheet": "https://www.vishay.com/docs/70240/2n3820.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4117",
    "keep": "8b0d983b5ba65b77",
    "datasheet": "https://www.vishay.com/docs/70252/2n4117.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4118",
    "keep": "943f27eb419502e4",
    "datasheet": "https://www.vishay.com/docs/70252/2n4117.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4119",
    "keep": "2503f2296a3a78fb",
    "datasheet": "https://www.vishay.com/docs/70252/2n4117.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4338",
    "keep": "eb18e2d87e7f74e0",
    "datasheet": "https://www.vishay.com/docs/70245/2n4338.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4339",
    "keep": "5bb8d3e10122369b",
    "datasheet": "https://www.vishay.com/docs/70245/2n4338.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4391",
    "keep": "8d5a2b40381cf0f7",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
+   "datasheet": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4392",
    "keep": "5e2cfc07882aaa79",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
+   "datasheet": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4393",
    "keep": "6ab8b8fb88a8c613",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n4391-d.pdf",
+   "datasheet": "https://pdf.direnc.net/upload/2n4393-datasheet.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4416",
    "keep": "ad420e4de02f32bf",
    "datasheet": "https://www.vishay.com/docs/70242/2n4416.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4416A",
    "keep": "cb30d8ff108d20a2",
    "datasheet": "https://www.vishay.com/docs/70242/2n4416.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4856",
    "keep": "632255f60bd2b739",
    "datasheet": "https://www.vishay.com/docs/70246/2n4856.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4857",
    "keep": "8a52322e8da22e9d",
    "datasheet": "https://www.vishay.com/docs/70246/2n4856.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4858",
    "keep": "e46c2420c439f0b8",
    "datasheet": "https://www.vishay.com/docs/70246/2n4856.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N5457",
    "keep": "41d474379d0c1d76",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5458",
    "keep": "0691975cfa90197f",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5459",
    "keep": "f1d31bc9d36398db",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5457-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N5460",
    "keep": "1c2079657a1199e5",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
+   "datasheet": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5461",
    "keep": "aef764629c519725",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
+   "datasheet": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5462",
    "keep": "520a17714eb7b3f1",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5460-d.pdf",
+   "datasheet": "https://my.centralsemi.com/datasheets/2N5460-5462.PDF",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5484",
    "keep": "0d31159fdaa2ad4f",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
+   "datasheet": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5485",
    "keep": "ecfc85aa4b298106",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
+   "datasheet": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5486",
    "keep": "f3174dd4c6640c73",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5484-d.pdf",
+   "datasheet": "https://www.next.gr/components-datasheets/2N5484.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5911",
    "keep": "0bcfa2bd2a76cf92",
    "datasheet": "https://www.vishay.com/docs/70255/2n5911.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N5912",
    "keep": "0d8a4e932b76edb1",
    "datasheet": "https://www.vishay.com/docs/70255/2n5911.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2SJ74",
    "keep": "4cd2a1607d762b5d",
    "datasheet": "https://toshiba.semicon-storage.com/info/2SJ74_datasheet_en.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2SK117",
    "keep": "fe455ae1b3fbb40d",
    "datasheet": "https://toshiba.semicon-storage.com/info/2SK117_datasheet_en.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2SK170",
    "keep": "8eabb57e3d0c14e1",
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
+   "datasheet": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BF245",
    "keep": "806aa224c85341e7",
-   "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
+   "datasheet": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BF245A",
    "keep": "0b247f3ffc270ce4",
-   "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
+   "datasheet": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BF245B",
    "keep": "e85bb83f92b49dac",
-   "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
+   "datasheet": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BF245C",
    "keep": "bc63cdda042e9369",
-   "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF245A_B_C.pdf",
+   "datasheet": "https://www.komponenten.es.aau.dk/fileadmin/komponenten/Data_Sheet/Fet/BF245A-B-C_2.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BF256A",
    "keep": "f352fb561b025b70",
    "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BF256B",
    "keep": "3f05cb9367bf5951",
    "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BF256C",
    "keep": "58b1ab1749f1d146",
    "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BF862",
    "keep": "ac17c117e7205451",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BF862.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "J107",
    "keep": "caeb1e0bb0c54c90",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j105-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "J108",
    "keep": "199dd00cb889709e",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
+   "datasheet": "https://dtsheet.com/doc/203509/philips-j108",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J109",
    "keep": "eba5d81342c8ebe1",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
+   "datasheet": "https://dtsheet.com/doc/203509/philips-j108",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J110",
    "keep": "35444d019c29242c",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j108-d.pdf",
+   "datasheet": "https://dtsheet.com/doc/203509/philips-j108",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J111",
    "keep": "8fcb8d2be9b299e5",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J112",
    "keep": "25d36d9444bb4947",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J113",
    "keep": "d5198f74ae7582db",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j111-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J174",
    "keep": "497574d16b8b3030",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j174-d.pdf",
+   "datasheet": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J175",
    "keep": "ec4e106e4a3d2214",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "datasheet": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J176",
    "keep": "00ee54c3420ba762",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "datasheet": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J177",
    "keep": "f364e705ee328393",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "datasheet": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J201",
    "keep": "331f4ac0fb87bfc3",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j201-d.pdf",
+   "datasheet": "https://neurophysics.ucsd.edu/Manuals/Siliconix/J:SST 201 Series.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J202",
    "keep": "5b7c08961e06a6e5",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j201-d.pdf",
+   "datasheet": "https://neurophysics.ucsd.edu/Manuals/Siliconix/J:SST 201 Series.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J210",
    "keep": "d2dfe98123be0c74",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
+   "datasheet": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J211",
    "keep": "6898c88dde58c92c",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
+   "datasheet": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J212",
    "keep": "beebd5bc887e5f52",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j210-d.pdf",
+   "datasheet": "https://www.mouser.com/datasheet/2/676/jfet_j210_j211_j212_interfet-2887995.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J270",
    "keep": "f30392500e692bfd",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j270-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "J271",
    "keep": "9aa5d295e452d3ba",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j270-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "J308",
    "keep": "cdfc6891e3bdfdb6",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j308-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "J309",
    "keep": "1689f6d4fde10d31",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j309-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "J310",
    "keep": "0e75f6cdc55eed91",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/j309-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "LSK170A",
    "keep": "8950b959abf05fe8",
    "datasheet": "https://www.linearsystems.com/lsdata/LSK170.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "LSK170B",
    "keep": "a4792164bd5a567e",
    "datasheet": "https://www.linearsystems.com/lsdata/LSK170.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "LSK170C",
    "keep": "4c90429745d50c80",
    "datasheet": "https://www.linearsystems.com/lsdata/LSK170.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MMBF4391",
    "keep": "4c1b6806ebb82eae",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "read": "re-read",
    "result": "fixed"
   },
   {
    "mpn": "MMBFJ175",
    "keep": "8f1c09bf19d41716",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "datasheet": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MMBFJ177",
    "keep": "cf60184c4d952f97",
-   "datasheet": "https://www.onsemi.com/pdf/datasheet/j175-d.pdf",
+   "datasheet": "https://static.chipdip.ru/lib/310/DOC000310097.pdf",
+   "read": "re-read",
    "result": "fixed"
   },
   {
    "mpn": "MMBFJ309",
    "keep": "69af1168f8abccef",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbfj309lt1-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MMBFJ310",
    "keep": "6453f651d040c89c",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbfj309lt1-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MPF102",
    "keep": "bbe909c532eb5fb2",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mpf102-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "PMBF4393",
    "keep": "ab6a91824e51585a",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/PMBF4391_4392_4393.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "PN4117",
    "keep": "b26cbbcb1c04cc62",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/pn4117-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "U309",
    "keep": "4bfb5e2556459739",
    "datasheet": "https://www.vishay.com/docs/70236/u309.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "U310",
    "keep": "471bc716b9d78d2b",
    "datasheet": "https://www.vishay.com/docs/70236/u309.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MMBF5457",
    "keep": null,
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbf5457-d.pdf",
+   "read": "remembered",
    "result": "no model in the catalog"
   },
   {
    "mpn": "MMBF4392",
    "keep": null,
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "read": "re-read",
    "result": "no model in the catalog"
   },
   {
    "mpn": "MMBF4393",
    "keep": null,
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mmbf4391lt1-d.pdf",
+   "read": "re-read",
    "result": "no model in the catalog"
   },
   {
    "mpn": "BF256",
    "keep": null,
    "datasheet": "https://www.nxp.com/docs/en/data-sheet/BF256A_B_C.pdf",
+   "read": "remembered",
    "result": "no model in the catalog"
   },
   {
    "mpn": "2SK170BL",
    "keep": null,
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
+   "datasheet": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "read": "re-read",
    "result": "no model in the catalog"
   },
   {
    "mpn": "2SK170GR",
    "keep": null,
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SK170_datasheet_en.pdf",
+   "datasheet": "https://xdevs.com/doc/Keithley/2182A/doc/2SK170.pdf",
+   "read": "re-read",
    "result": "no model in the catalog"
   },
   {
    "mpn": "2SK30A",
    "keep": null,
    "datasheet": "https://toshiba.semicon-storage.com/info/2SK30A_datasheet_en.pdf",
+   "read": "remembered",
    "result": "no model in the catalog"
   }
  ],
@@ -41002,7 +41020,7 @@
   "fixed": 2,
   "retired": 0,
   "rekinded": 0,
-  "maker": 382,
+  "maker": 370,
   "meta": 379,
   "checked": 78
  }

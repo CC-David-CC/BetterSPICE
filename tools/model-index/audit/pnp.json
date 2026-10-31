@@ -1,18 +1,8 @@
 {
  "kind": "pnp",
- "generated": "2026-10-31T03:50:06Z",
+ "generated": "2026-10-31T04:20:52Z",
  "agent": "B",
  "drop": [
-  {
-   "id": "f76bef5591f3715f",
-   "keep": "13913a6ed2d7579d",
-   "mpn": "???",
-   "why": "duplicate of ??? (raw/gh-peteut-spice-models/diodes/bjt/transistor-bjt-master-table_transistors-55v-to-100v.txt:563)",
-   "score": {
-    "keep": 0.904,
-    "this": 0.904
-   }
-  },
   {
    "id": "7c9145da419b3084",
    "keep": "2532fad5c786b4b4",
@@ -6347,7 +6337,7 @@
    "id": "56fc0005d24db0cb",
    "keep": "6ff7b72ca7853273",
    "mpn": "Q2n6107",
-   "why": "name variant; duplicate of Q2N6107 (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6907); this copy wrong: bench hFE 5064/3505 at 1/10 mA on a single (non-Darlington) transistor",
+   "why": "name variant; duplicate of Q2N6107 (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6907)",
    "score": {
     "keep": 0.799,
     "this": 0.9
@@ -6367,7 +6357,7 @@
    "id": "7d00667000b8e863",
    "keep": "c98d87f31052441f",
    "mpn": "Q2n6109",
-   "why": "name variant; duplicate of Q2N6109 (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6913); this copy wrong: bench hFE 4508/3776 at 1/10 mA on a single (non-Darlington) transistor",
+   "why": "name variant; duplicate of Q2N6109 (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6913)",
    "score": {
     "keep": 0.799,
     "this": 0.9
@@ -6387,7 +6377,7 @@
    "id": "9167164a9b0d4b43",
    "keep": "8f9512822eb53b77",
    "mpn": "Q2n6111",
-   "why": "name variant; duplicate of Q2N6111 (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6919); this copy wrong: bench hFE 4333/3663 at 1/10 mA on a single (non-Darlington) transistor",
+   "why": "name variant; duplicate of Q2N6111 (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6919)",
    "score": {
     "keep": 0.799,
     "this": 0.9
@@ -20307,7 +20297,7 @@
    "id": "b27184c6e3d9b5e5",
    "keep": "ddc7d4eb6a0054f4",
    "mpn": "Q2T3108B",
-   "why": "name variant; duplicate of 2T3108b (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6053); this copy wrong: bench hFE 0.000458/0.000949 at 1/10 mA (no gain)",
+   "why": "name variant; duplicate of 2T3108b (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6053); this copy wrong: bench hFE 0.000458/0.000949 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.806,
     "this": 0.699
@@ -20317,7 +20307,7 @@
    "id": "5cd415583f8e15e3",
    "keep": "fa49c4339075b25e",
    "mpn": "Q2T3108V",
-   "why": "name variant; duplicate of 2T3108v (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6054); this copy wrong: bench hFE 0.000459/0.00095 at 1/10 mA (no gain)",
+   "why": "name variant; duplicate of 2T3108v (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6054); this copy wrong: bench hFE 0.000459/0.00095 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.799,
     "this": 0.699
@@ -22114,103 +22104,103 @@
    }
   },
   {
-   "id": "ad3b5a5036f3a62e",
-   "keep": "411f1ba6e3aa6411",
-   "mpn": "QBC556A",
-   "why": "name variant; duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "f25f171cb1e085a2",
-   "keep": "411f1ba6e3aa6411",
-   "mpn": "QBC556A",
-   "why": "name variant; duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "a792fc2394a3d95e",
-   "keep": "411f1ba6e3aa6411",
-   "mpn": "BC556A",
-   "why": "duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.807
-   }
-  },
-  {
-   "id": "30a872b71596f1ae",
-   "keep": "411f1ba6e3aa6411",
-   "mpn": "BC556A",
-   "why": "duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.807
-   }
-  },
-  {
-   "id": "6a877e503c5c3473",
-   "keep": "411f1ba6e3aa6411",
-   "mpn": "BC556A",
-   "why": "duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.788
-   }
-  },
-  {
    "id": "dfea32e30977a966",
-   "keep": "411f1ba6e3aa6411",
+   "keep": "6a877e503c5c3473",
    "mpn": "BC556A",
-   "why": "duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
+   "why": "duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.788,
     "this": 0.749
    }
   },
   {
    "id": "3e7f1ba053b344ec",
-   "keep": "411f1ba6e3aa6411",
+   "keep": "6a877e503c5c3473",
    "mpn": "BC556A",
-   "why": "duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
+   "why": "duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.788,
     "this": 0.749
    }
   },
   {
    "id": "f935ba7830eccf9f",
-   "keep": "411f1ba6e3aa6411",
+   "keep": "6a877e503c5c3473",
    "mpn": "BC556A",
-   "why": "duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
+   "why": "duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.788,
     "this": 0.749
    }
   },
   {
    "id": "777bdf450937de06",
-   "keep": "411f1ba6e3aa6411",
+   "keep": "6a877e503c5c3473",
    "mpn": "bc556a",
-   "why": "duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
+   "why": "duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.788,
     "this": 0.749
    }
   },
   {
    "id": "b3a07db36ce944e4",
-   "keep": "411f1ba6e3aa6411",
+   "keep": "6a877e503c5c3473",
    "mpn": "BC556A",
-   "why": "duplicate of QBC556A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1070)",
+   "why": "duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.788,
     "this": 0.749
+   }
+  },
+  {
+   "id": "411f1ba6e3aa6411",
+   "keep": "6a877e503c5c3473",
+   "mpn": "QBC556A/PLP",
+   "why": "name variant; duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
+   "score": {
+    "keep": 0.788,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "ad3b5a5036f3a62e",
+   "keep": "6a877e503c5c3473",
+   "mpn": "QBC556A",
+   "why": "name variant; duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
+   "score": {
+    "keep": 0.788,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "f25f171cb1e085a2",
+   "keep": "6a877e503c5c3473",
+   "mpn": "QBC556A",
+   "why": "name variant; duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
+   "score": {
+    "keep": 0.788,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "a792fc2394a3d95e",
+   "keep": "6a877e503c5c3473",
+   "mpn": "BC556A",
+   "why": "duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
+   "score": {
+    "keep": 0.788,
+    "this": 0.807
+   }
+  },
+  {
+   "id": "30a872b71596f1ae",
+   "keep": "6a877e503c5c3473",
+   "mpn": "BC556A",
+   "why": "duplicate of BC556A (raw/kraus-spice-model-cd/Vendor List/SiMetrix/BIPOLAR.LB:38)",
+   "score": {
+    "keep": 0.788,
+    "this": 0.807
    }
   },
   {
@@ -22384,123 +22374,123 @@
    }
   },
   {
-   "id": "604bdad10980efb2",
-   "keep": "61ac910fe178b7f8",
-   "mpn": "QBC557A",
-   "why": "name variant; duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "id": "1f69e2e1b759a270",
+   "keep": "c631a8203d43b01e",
+   "mpn": "BC557a",
+   "why": "duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
+    "this": 0.744
+   }
+  },
+  {
+   "id": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
+   "mpn": "QBC557A/PLP",
+   "why": "name variant; duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "604bdad10980efb2",
+   "keep": "c631a8203d43b01e",
+   "mpn": "QBC557A",
+   "why": "name variant; duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
+   "score": {
+    "keep": 0.749,
     "this": 0.9
    }
   },
   {
    "id": "4ca65a8e52bd826e",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "BC557A",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.887
    }
   },
   {
    "id": "7e3e16e7300ab770",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "BC557A",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.894
    }
   },
   {
    "id": "79590e551ac0efd8",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "BC557A",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.894
    }
   },
   {
    "id": "7bdb8914d01496f1",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "BC557A",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.894
    }
   },
   {
    "id": "3df415955609bd0d",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "BC557A",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.894
    }
   },
   {
    "id": "ea15b8cfc3959c81",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "BC557A",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.887
    }
   },
   {
    "id": "0d58b1db1e84edb7",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "BC557A",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.894
    }
   },
   {
    "id": "6fb7533c8b95a699",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "bc557a-volval",
-   "why": "name variant; duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "name variant; duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.894
    }
   },
   {
    "id": "1d925cc570381ed5",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "mpn": "bc557a-ltwiki",
-   "why": "name variant; duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
+   "why": "name variant; duplicate of BC557A (raw/kraus-spice-model-cd/Vendor List/Spice-Models-collection/ebipolar.lib:232)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.887
-   }
-  },
-  {
-   "id": "c631a8203d43b01e",
-   "keep": "61ac910fe178b7f8",
-   "mpn": "BC557A",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.749
-   }
-  },
-  {
-   "id": "1f69e2e1b759a270",
-   "keep": "61ac910fe178b7f8",
-   "mpn": "BC557a",
-   "why": "duplicate of QBC557A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1152)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.744
    }
   },
   {
@@ -22874,82 +22864,82 @@
    }
   },
   {
-   "id": "5abeeeeafdc481f8",
-   "keep": "be700bede77b3e9c",
-   "mpn": "BC558A",
-   "why": "duplicate of QBC558A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1275)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "f20facb5f1f8d93f",
-   "keep": "be700bede77b3e9c",
-   "mpn": "BC558A",
-   "why": "duplicate of QBC558A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1275)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "767bc502040342bc",
-   "keep": "be700bede77b3e9c",
-   "mpn": "QBC558A",
-   "why": "name variant; duplicate of QBC558A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1275)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "beef19118d91ce71",
-   "keep": "be700bede77b3e9c",
-   "mpn": "BC558A",
-   "why": "duplicate of QBC558A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1275)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.749
-   }
-  },
-  {
    "id": "4ac56a3ff6494813",
-   "keep": "be700bede77b3e9c",
+   "keep": "beef19118d91ce71",
    "mpn": "BC558A",
-   "why": "duplicate of QBC558A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1275)",
+   "why": "duplicate of BC558A (kicad/Transistor/BJT/BJT.lib:543)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.749
    }
   },
   {
    "id": "2c359af92c7840cd",
-   "keep": "be700bede77b3e9c",
+   "keep": "beef19118d91ce71",
    "mpn": "BC558A",
-   "why": "duplicate of QBC558A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1275)",
+   "why": "duplicate of BC558A (kicad/Transistor/BJT/BJT.lib:543)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.749
    }
   },
   {
    "id": "3e66dae48cab04e2",
-   "keep": "be700bede77b3e9c",
+   "keep": "beef19118d91ce71",
    "mpn": "bc558a",
-   "why": "duplicate of QBC558A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1275)",
+   "why": "duplicate of BC558A (kicad/Transistor/BJT/BJT.lib:543)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
     "this": 0.749
    }
   },
   {
-   "id": "f092457975fe2350",
-   "keep": "be700bede77b3e9c",
+   "id": "be700bede77b3e9c",
+   "keep": "beef19118d91ce71",
    "mpn": "QBC558A/PLP",
-   "why": "name variant; duplicate of QBC558A/PLP (kicad/uncategorized/spice_complete/phil_bjt.lib:1275)",
+   "why": "name variant; duplicate of BC558A (kicad/Transistor/BJT/BJT.lib:543)",
    "score": {
-    "keep": 0.9,
+    "keep": 0.749,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "5abeeeeafdc481f8",
+   "keep": "beef19118d91ce71",
+   "mpn": "BC558A",
+   "why": "duplicate of BC558A (kicad/Transistor/BJT/BJT.lib:543)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "f20facb5f1f8d93f",
+   "keep": "beef19118d91ce71",
+   "mpn": "BC558A",
+   "why": "duplicate of BC558A (kicad/Transistor/BJT/BJT.lib:543)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "767bc502040342bc",
+   "keep": "beef19118d91ce71",
+   "mpn": "QBC558A",
+   "why": "name variant; duplicate of BC558A (kicad/Transistor/BJT/BJT.lib:543)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.9
+   }
+  },
+  {
+   "id": "f092457975fe2350",
+   "keep": "beef19118d91ce71",
+   "mpn": "QBC558A/PLP",
+   "why": "name variant; duplicate of BC558A (kicad/Transistor/BJT/BJT.lib:543)",
+   "score": {
+    "keep": 0.749,
     "this": 0.577
    }
   },
@@ -23474,6 +23464,16 @@
    }
   },
   {
+   "id": "7de8814291a99e91",
+   "keep": "ca01608aac41cc8f",
+   "mpn": "BC560C",
+   "why": "duplicate of BC560C (raw/cordell-audio/Cordell-Models.txt:214)",
+   "score": {
+    "keep": 0.856,
+    "this": 0.856
+   }
+  },
+  {
    "id": "1bd46f9f077abeb0",
    "keep": "ca01608aac41cc8f",
    "mpn": "BC560C",
@@ -23491,16 +23491,6 @@
    "score": {
     "keep": 0.856,
     "this": 0.749
-   }
-  },
-  {
-   "id": "7de8814291a99e91",
-   "keep": "ca01608aac41cc8f",
-   "mpn": "BC560C",
-   "why": "duplicate of BC560C (raw/cordell-audio/Cordell-Models.txt:214)",
-   "score": {
-    "keep": 0.856,
-    "this": 0.856
    }
   },
   {
@@ -36434,6 +36424,16 @@
    }
   },
   {
+   "id": "f565c9da9abeffca",
+   "keep": "6de9823ad413d1d8",
+   "mpn": "BFQ149",
+   "why": "duplicate of BFQ149 (raw/ltspice-yahoo-group/lib/standard.bjt/standard.bjt:2520)",
+   "score": {
+    "keep": 0.796,
+    "this": 0.796
+   }
+  },
+  {
    "id": "7e884a262710a294",
    "keep": "abaa21518c6a4445",
    "mpn": "BFQ23",
@@ -39814,56 +39814,6 @@
    }
   },
   {
-   "id": "84a5c3610c12aab1",
-   "keep": "1ee147d946b196e1",
-   "mpn": "ENDOF_COPIRATE",
-   "why": "duplicate of EndOf_Copirate (kicad/Transistor/BJT/BJT.lib:518)",
-   "score": {
-    "keep": 0.0,
-    "this": 0.0
-   }
-  },
-  {
-   "id": "d83036d814a86ac9",
-   "keep": "1ee147d946b196e1",
-   "mpn": "EndOf_Copirate",
-   "why": "duplicate of EndOf_Copirate (kicad/Transistor/BJT/BJT.lib:518)",
-   "score": {
-    "keep": 0.0,
-    "this": 0.0
-   }
-  },
-  {
-   "id": "cc75384730955cca",
-   "keep": "66fe73cc8217ebbf",
-   "mpn": "ENDOF_EBIPOLAR",
-   "why": "duplicate of EndOf_Ebipolar (kicad/Transistor/BJT/BJT.lib:668)",
-   "score": {
-    "keep": 0.0,
-    "this": 0.0
-   }
-  },
-  {
-   "id": "e03afa95b573806c",
-   "keep": "ebbd777e4e9bd54d",
-   "mpn": "ENDOFEPPWBJT",
-   "why": "duplicate of EndOfEPpwBjt (kicad/Transistor/BJT/BJT.lib:704)",
-   "score": {
-    "keep": 0.0,
-    "this": 0.0
-   }
-  },
-  {
-   "id": "d4cfffab9622e929",
-   "keep": "9e7ba37449eebd6e",
-   "mpn": "ENDOFSTD_LIB",
-   "why": "duplicate of EndOfStd_Lib (kicad/Transistor/BJT/BJT.lib:262)",
-   "score": {
-    "keep": 0.0,
-    "this": 0.0
-   }
-  },
-  {
    "id": "73b4095b892aebcb",
    "keep": "248066cbaa072050",
    "mpn": "EP2015",
@@ -40871,26 +40821,6 @@
    "score": {
     "keep": 0.79,
     "this": 0.763
-   }
-  },
-  {
-   "id": "6ce5d4f4880ade0b",
-   "keep": "00327e56bb0b9ec4",
-   "mpn": "foo",
-   "why": "duplicate of foo (raw/gh-gnucap-gnucap-models/jspice3-2.5/bjt/d_bjt-pnp.ckt:2)",
-   "score": {
-    "keep": 0.0,
-    "this": 0.0
-   }
-  },
-  {
-   "id": "6bc43aa2c8ef8af2",
-   "keep": "00327e56bb0b9ec4",
-   "mpn": "foo",
-   "why": "duplicate of foo (raw/gh-gnucap-gnucap-models/jspice3-2.5/bjt/d_bjt-pnp.ckt:2)",
-   "score": {
-    "keep": 0.0,
-    "this": 0.0
    }
   },
   {
@@ -43027,7 +42957,7 @@
    "id": "d9d2595a8fdb1aad",
    "keep": "eb620e6fb8a5a2c6",
    "mpn": "KT208K",
-   "why": "duplicate of KT208k (kicad/Transistor/BJT/BJT.lib:52); this copy wrong: bench hFE 8.54e-07/1.79e-06 at 1/10 mA (no gain)",
+   "why": "duplicate of KT208k (kicad/Transistor/BJT/BJT.lib:52); this copy wrong: bench hFE 8.54e-07/1.79e-06 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.799,
     "this": 0.749
@@ -43227,7 +43157,7 @@
    "id": "8b2accd914cbe8c0",
    "keep": "3a4d9ab83248565a",
    "mpn": "KT3107D",
-   "why": "duplicate of KT3107D (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:438); this copy wrong: card hFE 2.93e-14/2.76e-15 at 1/10 mA (no gain)",
+   "why": "duplicate of KT3107D (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:438); this copy wrong: card hFE 2.93e-14/2.76e-15 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.619,
     "this": 0.619
@@ -43237,7 +43167,7 @@
    "id": "e20788cf2ab7d685",
    "keep": "6ff9c4e3c2439ac7",
    "mpn": "KT3107E",
-   "why": "duplicate of KT3107E (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:441); this copy wrong: card hFE 8.14e-15/7.16e-16 at 1/10 mA (no gain)",
+   "why": "duplicate of KT3107E (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:441); this copy wrong: card hFE 8.14e-15/7.16e-16 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.619,
     "this": 0.619
@@ -43247,7 +43177,7 @@
    "id": "c5f8cfe48f409fa9",
    "keep": "820f878c3844b28f",
    "mpn": "KT3107G",
-   "why": "duplicate of KT3107g (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6048); this copy wrong: card hFE 1.4e-14/1.32e-15 at 1/10 mA (no gain)",
+   "why": "duplicate of KT3107g (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6048); this copy wrong: card hFE 1.4e-14/1.32e-15 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.806,
     "this": 0.569
@@ -43257,7 +43187,7 @@
    "id": "32c13cbdbe0a0339",
    "keep": "f7772feb2c5a181b",
    "mpn": "KT3107GE",
-   "why": "duplicate of KT3107GE (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:444); this copy wrong: card hFE 1.7e-14/1.5e-15 at 1/10 mA (no gain)",
+   "why": "duplicate of KT3107GE (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:444); this copy wrong: card hFE 1.7e-14/1.5e-15 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.619,
     "this": 0.619
@@ -43267,7 +43197,7 @@
    "id": "c36c166a983c6161",
    "keep": "9ff7dfec1564441e",
    "mpn": "KT3107I",
-   "why": "duplicate of KT3107I (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:447); this copy wrong: card hFE 3.3e-14/3.17e-15 at 1/10 mA (no gain)",
+   "why": "duplicate of KT3107I (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:447); this copy wrong: card hFE 3.3e-14/3.17e-15 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.619,
     "this": 0.619
@@ -43277,7 +43207,7 @@
    "id": "fe07a3b4080ea30a",
    "keep": "d9462d98a51359a0",
    "mpn": "KT3107K",
-   "why": "duplicate of KT3107K (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:450); this copy wrong: card hFE 5.09e-14/4.81e-15 at 1/10 mA (no gain)",
+   "why": "duplicate of KT3107K (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:450); this copy wrong: card hFE 5.09e-14/4.81e-15 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.619,
     "this": 0.619
@@ -43307,7 +43237,7 @@
    "id": "ecd118efe6c46c0b",
    "keep": "4d8f8fcc5ecab720",
    "mpn": "KT3107L",
-   "why": "duplicate of kt3107l (kicad/Transistor/BJT/BJT.lib:9); this copy wrong: card hFE 2.96e-14/2.6e-15 at 1/10 mA (no gain)",
+   "why": "duplicate of kt3107l (kicad/Transistor/BJT/BJT.lib:9); this copy wrong: card hFE 2.96e-14/2.6e-15 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.754,
     "this": 0.569
@@ -43317,7 +43247,7 @@
    "id": "042fee10a33b0248",
    "keep": "6181a47cd7140d73",
    "mpn": "KT3107V",
-   "why": "duplicate of KT3107v (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6047); this copy wrong: card hFE 8.91e-15/8.41e-16 at 1/10 mA (no gain)",
+   "why": "duplicate of KT3107v (raw/ltspice-yahoo-group/lib/standard.bjt 2/standard.bjt:6047); this copy wrong: card hFE 8.91e-15/8.41e-16 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.806,
     "this": 0.619
@@ -43874,10 +43804,40 @@
    }
   },
   {
+   "id": "9588f34f058eea10",
+   "keep": "81f9af01b30263a1",
+   "mpn": "KT364A",
+   "why": "duplicate of KT364A (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:284); this copy wrong: bench hFE 3.25e-05/6.8e-05 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.681,
+    "this": 0.681
+   }
+  },
+  {
+   "id": "7baa31f5a92af200",
+   "keep": "53e02381656c9a02",
+   "mpn": "KT364B",
+   "why": "duplicate of KT364B (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:287); this copy wrong: bench hFE 3.25e-05/6.8e-05 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.681,
+    "this": 0.681
+   }
+  },
+  {
+   "id": "339cf78413c110ef",
+   "keep": "7ac8c3b682ce39a4",
+   "mpn": "KT364V",
+   "why": "duplicate of KT364V (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:290); this copy wrong: bench hFE 3.25e-05/6.8e-05 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.681,
+    "this": 0.681
+   }
+  },
+  {
    "id": "25244dd57830eded",
    "keep": "c72a3ba48fe2c75a",
    "mpn": "KT375P",
-   "why": "duplicate of KT375P (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:318); this copy wrong: card hFE 3.04e-14/3.03e-15 at 1/10 mA (no gain)",
+   "why": "duplicate of KT375P (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:318); this copy wrong: card hFE 3.04e-14/3.03e-15 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.663,
     "this": 0.663
@@ -44707,7 +44667,7 @@
    "id": "e9cd8c81283c7421",
    "keep": "6653a7f1833531db",
    "mpn": "KT830A",
-   "why": "duplicate of KT830a (kicad/Transistor/BJT/BJT.lib:85); this copy wrong: bench hFE 2.93e-06/5.9e-06 at 1/10 mA (no gain)",
+   "why": "duplicate of KT830a (kicad/Transistor/BJT/BJT.lib:85); this copy wrong: bench hFE 2.93e-06/5.9e-06 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.806,
     "this": 0.699
@@ -44747,9 +44707,19 @@
    "id": "dfb7d16f5e6b5861",
    "keep": "d75410e6c197df16",
    "mpn": "KT830B",
-   "why": "duplicate of KT830b (kicad/Transistor/BJT/BJT.lib:86); this copy wrong: bench hFE 2.93e-06/5.9e-06 at 1/10 mA (no gain)",
+   "why": "duplicate of KT830b (kicad/Transistor/BJT/BJT.lib:86); this copy wrong: bench hFE 2.93e-06/5.9e-06 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.806,
+    "this": 0.699
+   }
+  },
+  {
+   "id": "0a2494165c7fc7b5",
+   "keep": "392834b8eceb6a39",
+   "mpn": "KT830G",
+   "why": "duplicate of KT830G (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:673); this copy wrong: bench hFE 2.93e-06/5.9e-06 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.699,
     "this": 0.699
    }
   },
@@ -44787,10 +44757,40 @@
    "id": "b1222b6820c7cbe3",
    "keep": "d355f2f68ece705f",
    "mpn": "KT830V",
-   "why": "duplicate of KT830v (kicad/Transistor/BJT/BJT.lib:87); this copy wrong: bench hFE 2.93e-06/5.9e-06 at 1/10 mA (no gain)",
+   "why": "duplicate of KT830v (kicad/Transistor/BJT/BJT.lib:87); this copy wrong: bench hFE 2.93e-06/5.9e-06 at 1/10 mA, below 1 up to 1 A (no gain)",
    "score": {
     "keep": 0.806,
     "this": 0.699
+   }
+  },
+  {
+   "id": "25acd1d016faf6fe",
+   "keep": "f8f9ca324484029b",
+   "mpn": "KT836A",
+   "why": "duplicate of KT836A (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:700); this copy wrong: bench hFE 0.00044/0.000937 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.749
+   }
+  },
+  {
+   "id": "a776c2f0a0d697a4",
+   "keep": "dbf12d683e2acd5f",
+   "mpn": "KT836B",
+   "why": "duplicate of KT836B (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:704); this copy wrong: bench hFE 0.00044/0.000937 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.749
+   }
+  },
+  {
+   "id": "e017ce5d88605b6b",
+   "keep": "5509a59039f6cf82",
+   "mpn": "KT836V",
+   "why": "duplicate of KT836V (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:708); this copy wrong: bench hFE 0.00044/0.000937 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.749
    }
   },
   {
@@ -63904,6 +63904,116 @@
    }
   },
   {
+   "id": "2f0a0035fe22ebdf",
+   "keep": "d4e89e28a7cbb2a5",
+   "mpn": "Q2T202A",
+   "why": "duplicate of Q2T202A (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:40); this copy wrong: bench hFE 0.0213/0.0364 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.699,
+    "this": 0.699
+   }
+  },
+  {
+   "id": "dd178cad8381ec02",
+   "keep": "85dcab26fbf987ea",
+   "mpn": "Q2T202B",
+   "why": "duplicate of Q2T202B (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:44); this copy wrong: bench hFE 0.0213/0.0362 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.699,
+    "this": 0.699
+   }
+  },
+  {
+   "id": "719622d252d0288e",
+   "keep": "be6615b4233c6cd1",
+   "mpn": "Q2T202V",
+   "why": "duplicate of Q2T202V (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:48); this copy wrong: bench hFE 0.0212/0.036 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.699,
+    "this": 0.699
+   }
+  },
+  {
+   "id": "634c72776f7e95a9",
+   "keep": "6a077016ed3cf802",
+   "mpn": "Q2T214A",
+   "why": "duplicate of Q2T214A (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:68); this copy wrong: bench hFE 0.000165/0.00032 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.699,
+    "this": 0.699
+   }
+  },
+  {
+   "id": "e4d16128ac23cc2e",
+   "keep": "4ffd52d75ba08e23",
+   "mpn": "Q2T214B",
+   "why": "duplicate of Q2T214B (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:72); this copy wrong: bench hFE 0.000165/0.00032 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.699,
+    "this": 0.699
+   }
+  },
+  {
+   "id": "b8150b6900a5976a",
+   "keep": "e2c0b1874b9f4ef3",
+   "mpn": "Q2T214G",
+   "why": "duplicate of Q2T214G (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:81); this copy wrong: bench hFE 0.000165/0.00032 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.699,
+    "this": 0.699
+   }
+  },
+  {
+   "id": "0096f7f9a7bca861",
+   "keep": "9564c3c6f8b4f8de",
+   "mpn": "Q2T214V",
+   "why": "duplicate of Q2T214V (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:77); this copy wrong: bench hFE 0.000165/0.00032 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.699,
+    "this": 0.699
+   }
+  },
+  {
+   "id": "12d8276fa2691a24",
+   "keep": "004cc7df68d8f975",
+   "mpn": "Q2T388A",
+   "why": "duplicate of Q2T388A (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:339); this copy wrong: bench hFE 7.77e-05/0.000162 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.674,
+    "this": 0.674
+   }
+  },
+  {
+   "id": "5072ad6140e03151",
+   "keep": "ce0c9a86ce926b10",
+   "mpn": "Q2T394A",
+   "why": "duplicate of Q2T394A (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:223); this copy wrong: bench hFE 3.69e-05/4.99e-05 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.749
+   }
+  },
+  {
+   "id": "a63678c3177febc4",
+   "keep": "66b558bc746e1059",
+   "mpn": "Q2T505",
+   "why": "duplicate of Q2T505 (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:485); this copy wrong: bench hFE 3.86e-05/7.75e-05 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.674,
+    "this": 0.674
+   }
+  },
+  {
+   "id": "b4b2b32d4460dee9",
+   "keep": "f34fa5636a69045d",
+   "mpn": "q2t639b",
+   "why": "duplicate of q2t639b (raw/community-reg/electricant-electronics-libraries/spice-models/transistors/bipolar.txt:578); this copy wrong: bench hFE 0.246/0.423 at 1/10 mA, below 1 up to 1 A (no gain)",
+   "score": {
+    "keep": 0.749,
+    "this": 0.749
+   }
+  },
+  {
    "id": "b90fbbab00f8ee90",
    "keep": "aba265716829dbfc",
    "mpn": "Q2t825a",
@@ -64094,16 +64204,6 @@
    }
   },
   {
-   "id": "ecb10f0c5cfc1cd5",
-   "keep": "66b1c077ed5c52df",
-   "mpn": "Q_Q1",
-   "why": "duplicate of Q_Q1 (rawfix/cat/ti/SLVM589/SLVM589A/TPS55340_TRANS.lib:256)",
-   "score": {
-    "keep": 0.106,
-    "this": 0.0
-   }
-  },
-  {
    "id": "9d207aa5639d2d5b",
    "keep": "d0c7b618632ae9d9",
    "mpn": "qst2",
@@ -64121,56 +64221,6 @@
    "score": {
     "keep": 0.784,
     "this": 0.784
-   }
-  },
-  {
-   "id": "3a91eed3cdb9c10a",
-   "keep": "71ee61c0f8970a00",
-   "mpn": "QTR1",
-   "why": "duplicate of QTR1 (raw/kraus-spice-model-cd/Vendor List/Philips/Philips_Spice/PUMT1.lib:6)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "b65894bde24d964f",
-   "keep": "71ee61c0f8970a00",
-   "mpn": "QTR1",
-   "why": "duplicate of QTR1 (raw/kraus-spice-model-cd/Vendor List/Philips/Philips_Spice/PUMT1.lib:6)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "4e2ba7586e914b14",
-   "keep": "6c17f3f14ca40344",
-   "mpn": "QTR2",
-   "why": "duplicate of QTR2 (raw/kraus-spice-model-cd/Vendor List/Philips/Philips_Spice/PUMZ1.lib:48)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "3d1d4b37b4fc96d1",
-   "keep": "6c17f3f14ca40344",
-   "mpn": "QTR2",
-   "why": "duplicate of QTR2 (raw/kraus-spice-model-cd/Vendor List/Philips/Philips_Spice/PUMZ1.lib:48)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
-   }
-  },
-  {
-   "id": "6287f3a0bd58901e",
-   "keep": "6c17f3f14ca40344",
-   "mpn": "QTR2",
-   "why": "duplicate of QTR2 (raw/kraus-spice-model-cd/Vendor List/Philips/Philips_Spice/PUMZ1.lib:48)",
-   "score": {
-    "keep": 0.9,
-    "this": 0.9
    }
   },
   {
@@ -66349,8 +66399,8 @@
    "mpn": "VOM1271",
    "why": "duplicate of VOM1271 (kicad/uncategorized/Bordodynovs Electronics Lib/sub/VOM1271.sub:1)",
    "score": {
-    "keep": 0.477,
-    "this": 0.477
+    "keep": 0.527,
+    "this": 0.527
    }
   },
   {
@@ -66359,8 +66409,8 @@
    "mpn": "VOM1271",
    "why": "duplicate of VOM1271 (kicad/uncategorized/Bordodynovs Electronics Lib/sub/VOM1271.sub:1)",
    "score": {
-    "keep": 0.477,
-    "this": 0.477
+    "keep": 0.527,
+    "this": 0.527
    }
   },
   {
@@ -68152,6 +68202,66 @@
     "keep": 0.757,
     "this": 0.757
    }
+  },
+  {
+   "id": "91d22841ec89ae58",
+   "keep": "c8fd638b49f02a4e",
+   "mpn": "BC846AS",
+   "why": "PNP card for a NPN part (the model comments); the npn keeper is kept",
+   "score": {
+    "keep": null,
+    "this": null
+   }
+  },
+  {
+   "id": "52f6fb0e5539f13d",
+   "keep": "2a7e0f3c333e7d63",
+   "mpn": "BDP953",
+   "why": "PNP card for a NPN part (name family); the npn keeper is kept",
+   "score": {
+    "keep": null,
+    "this": null
+   }
+  },
+  {
+   "id": "7b4ecef1ef1f71c5",
+   "keep": "6f8db26914ae95e9",
+   "mpn": "BDP955",
+   "why": "PNP card for a NPN part (name family); the npn keeper is kept",
+   "score": {
+    "keep": null,
+    "this": null
+   }
+  },
+  {
+   "id": "d5ddc50ccbc8e457",
+   "keep": "4ac3d2a653fc2e16",
+   "mpn": "BFQ268",
+   "why": "PNP card for a NPN part (majority of copies (2 NPN / 1 PNP)); the npn keeper is kept",
+   "score": {
+    "keep": null,
+    "this": null
+   }
+  },
+  {
+   "id": "14e41daba7ce41e6",
+   "keep": "19bbf799dc6b77e2",
+   "mpn": "TIP48",
+   "why": "PNP card for a NPN part (name family); the npn keeper is kept",
+   "score": {
+    "keep": null,
+    "this": null
+   }
+  },
+  {
+   "id": "8f4e110e02306860",
+   "keep": "041556f356208449",
+   "mpn": "TIP50",
+   "why": "PNP card for a NPN part (the model comments); the npn keeper is kept",
+   "score": {
+    "keep": null,
+    "this": null
+   }
   }
  ],
  "meta": [
@@ -68301,6 +68411,16 @@
    "why": "taken from dropped copies of 2N6213"
   },
   {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "b8883dca86d08c94",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 4357; next best order 14); the catalog bench drove them as C B E"
+  },
+  {
    "description": "PNP 50A 120V",
    "id": "fb979672ae49dfd3",
    "why": "taken from dropped copies of 2N6379"
@@ -68341,6 +68461,16 @@
    "why": "taken from dropped copies of 2PA1774Q"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "73476a8690242cfd",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 215; next best order 8); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "645264a5465f705f",
    "why": "taken from dropped copies of 2PA1774QM"
@@ -68351,6 +68481,16 @@
    "why": "taken from dropped copies of 2PA1774R"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "9a540a46de37a02c",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 235; next best order 13); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "05ff08317862aa92",
    "why": "taken from dropped copies of 2PA1774RM"
@@ -68359,6 +68499,16 @@
    "description": "Simulator: Spice 2",
    "id": "e87d8a8f1a9672bb",
    "why": "taken from dropped copies of 2PA1774S"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "19600d12d9913cbb",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 235; next best order 11); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 3",
@@ -68451,6 +68601,16 @@
    "why": "taken from dropped copies of 2SA940"
   },
   {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "0549d1d84441a4c6",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 13; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
    "description": "--------------------------------- 2\u0422326\u0411 ----------------------",
    "id": "ad2c588caacfab7e",
    "why": "taken from dropped copies of 2T326b"
@@ -68494,11 +68654,6 @@
    "description": "Simulator: Spice 2",
    "id": "d75e75e5d3a5f17d",
    "why": "taken from dropped copies of QBC369/PLP"
-  },
-  {
-   "description": "Simulator: Spice 2",
-   "id": "411f1ba6e3aa6411",
-   "why": "taken from dropped copies of QBC556A/PLP"
   },
   {
    "description": "BJTs PNP, Gen. Purpose, 45V 500mA",
@@ -68696,6 +68851,17 @@
    "why": "taken from dropped copies of QBC869/PLP"
   },
   {
+   "pins": [
+    "B",
+    "C",
+    "E",
+    "4"
+   ],
+   "pin_order": "BCE",
+   "id": "a4ae30c38d21dcf4",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 246; next best order 10); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 2",
    "id": "405126f69b5303cf",
    "why": "taken from dropped copies of QBCP51/PLP"
@@ -68704,6 +68870,66 @@
    "description": "Simulator: Spice 2",
    "id": "530bd02ef7d44f1c",
    "why": "taken from dropped copies of BCP53"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "ad2f990ac6439b50",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 174; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "629678cb8f957649",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 87; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "fb4c66d24976b07b",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 87; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "d4e7a50cc09bc0bd",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 87; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "fa9793aa7a497e7b",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 419; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "319f3267b897c981",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 1442; next best order 0); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 2",
@@ -68834,6 +69060,226 @@
    "description": "From file D45H11.LIB",
    "id": "e96172804d0679f3",
    "why": "taken from dropped copies of D45H11"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "68e91b755773a2ac",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 40; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "7b8f1e4947ecedca",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 40; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "0b479e3f8639687c",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "afa69c62da6ea7a2",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "398ae1ad7bb68015",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "f2e9538f6e27abbb",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 125; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "ffb0ca3c754b80a6",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 125; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "50b487394afbc9a2",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 125; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "b578bf431608441f",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 125; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "f96fbacb2e0d68d0",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "6edae2b43d33f156",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "0a257f595e83f0dc",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "2bbb8ff42de185d2",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "c0be1c1afe1645a3",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "31c27006d3c620ab",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 53; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "1a277dc3293b0363",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 612; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "7efec4884c99171a",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 254; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "1bb88c3d0eed61f8",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 109; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "ed7907f784ee13d5",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 289; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "26ad4406bceafce9",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 289; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "07eaa9d7742bbddf",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 142; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "E",
+    "B",
+    "C"
+   ],
+   "pin_order": "EBC",
+   "id": "fed223510d103e1a",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are E B C in declared order (gain 142; next best order 0); the catalog bench drove them as C B E"
   },
   {
    "description": "ZETEX FCX596 Spice model Last Revision 28/6/00",
@@ -68991,6 +69437,16 @@
    "why": "taken from dropped copies of MPSA55"
   },
   {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "074bc1c524f7e7c2",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 1081; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
    "description": "BJTs PNP, Si, 300V 0.500A 50.0MHz CS",
    "id": "b33b1137e103ca25",
    "why": "taken from dropped copies of MPSA92"
@@ -69126,6 +69582,16 @@
    "why": "taken from dropped copies of PBSS5130T"
   },
   {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "d8bff03a41e0abfd",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 508; next best order 68); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 2",
    "id": "00dd3a42ea50607d",
    "why": "taken from dropped copies of PBSS5140U"
@@ -69134,6 +69600,16 @@
    "description": "Simulator: Spice 3",
    "id": "9311104d3762508f",
    "why": "taken from dropped copies of PBSS5140V"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "2cf30db2357884bd",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 354; next best order 30); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69171,6 +69647,16 @@
    "why": "taken from dropped copies of PBSS5330X"
   },
   {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "92e2bb5bd4e67786",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 368; next best order 76); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "455c80bb36c7877c",
    "why": "taken from dropped copies of PBSS5350T"
@@ -69179,6 +69665,36 @@
    "description": "Simulator: Spice 3",
    "id": "bc628332adee537e",
    "why": "taken from dropped copies of PBSS5540X"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "624db5b0cfce8206",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 308; next best order 16); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "b710f04edc3ef207",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 364; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "fe023567ef272401",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 364; next best order 0); the catalog bench drove them as C B E"
   },
   {
    "description": "mode of operation.",
@@ -69216,6 +69732,16 @@
    "why": "taken from dropped copies of PDTA114TE_PH"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "a48d02c9eec48e7e",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "e339c2c752629e6c",
    "why": "taken from dropped copies of PDTA114TM"
@@ -69236,6 +69762,16 @@
    "why": "taken from dropped copies of PDTA114YE"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "f36b4988d9cb77a4",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 234; next best order 24); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "8b7b9e4b1ba912c1",
    "why": "taken from dropped copies of PDTA114YK"
@@ -69244,6 +69780,16 @@
    "description": "Simulator: Spice 3",
    "id": "206c14d4d3669b70",
    "why": "taken from dropped copies of PDTA114YM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "10739fd3dadd1106",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 234; next best order 24); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69301,6 +69847,16 @@
    "why": "taken from dropped copies of PDTA123EE"
   },
   {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "38c72119b0125bfb",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 176; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "c67195b1d5204dee",
    "why": "taken from dropped copies of PDTA123EK"
@@ -69309,6 +69865,16 @@
    "description": "Simulator: Spice 3",
    "id": "dc5f82289bd33d94",
    "why": "taken from dropped copies of PDTA123EM"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "be29d5a848bb161e",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 176; next best order 0); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69336,6 +69902,16 @@
    "why": "taken from dropped copies of PDTA123JM"
   },
   {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "1cf81dfea5258ee9",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 234; next best order 26); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "24d013defe935c36",
    "why": "taken from dropped copies of PDTA123JT"
@@ -69346,9 +69922,29 @@
    "why": "taken from dropped copies of PDTA123JU"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "c70e87a86fa6796f",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "f53b5ae284886265",
    "why": "taken from dropped copies of PDTA123TM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "8480a35ed592662f",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69364,6 +69960,16 @@
    "description": "Simulator: Spice 2",
    "id": "e01f4d178a7e56f7",
    "why": "taken from dropped copies of PDTA124EE"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "d2da36e5e114d674",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 193; next best order 41); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69391,9 +69997,39 @@
    "why": "taken from dropped copies of PDTA124TE"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "4dc2e35b5e9cc64c",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "14a78d3a666df9de",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "cbf2696bb0572de9",
    "why": "taken from dropped copies of PDTA124TM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "6fb669dde6be5a66",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69411,9 +70047,29 @@
    "why": "taken from dropped copies of PDTA124XE"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "3e75032d8ed8e92d",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 234; next best order 26); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "adaecd4cb021f26e",
    "why": "taken from dropped copies of PDTA124XM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "19f908719a1a1157",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 234; next best order 26); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69429,6 +70085,16 @@
    "description": "Simulator: Spice 2",
    "id": "b3e670470cffecf0",
    "why": "taken from dropped copies of PDTA143EE"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "d6a29f301ce02e5a",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 103; next best order 0); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69461,6 +70127,16 @@
    "why": "taken from dropped copies of PDTA143TE"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "286d96aef6e35e95",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 3",
    "id": "101a625d627a0960",
    "why": "taken from dropped copies of PDTA143TK"
@@ -69469,6 +70145,16 @@
    "description": "Simulator: Spice 3",
    "id": "762ea91cf3d2cbe9",
    "why": "taken from dropped copies of PDTA143TM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "dc9e1f1380082666",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 269; next best order 12); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69506,6 +70192,16 @@
    "why": "taken from dropped copies of PDTA143ZE"
   },
   {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "036067c27363cb79",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 234; next best order 24); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 2",
    "id": "0197409e05b35e0f",
    "why": "taken from dropped copies of PDTA143ZK_PH"
@@ -69514,6 +70210,16 @@
    "description": "Simulator: Spice 3",
    "id": "5facae656e3e945b",
    "why": "taken from dropped copies of PDTA143ZM"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "4e1c4697fd2b26ff",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 234; next best order 24); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 2",
@@ -69594,6 +70300,46 @@
    "description": "Simulator: Spice 2",
    "id": "1a997cd0eb22e8a9",
    "why": "taken from dropped copies of PDTA144WU"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "043cb7a8d66c7efd",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 2954; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "6142ac8927df1a69",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 2954; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "2d5c0d4fe0b99e3d",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 1361; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "c0474a3b30dfa0fa",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 393; next best order 48); the catalog bench drove them as C B E"
   },
   {
    "description": "Simulator: Spice 3",
@@ -69701,6 +70447,56 @@
    "why": "taken from dropped copies of PMBT4403"
   },
   {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "3fa8e5c27dbdea4d",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 3135; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pin_order": "BCE",
+   "id": "684ad9fac5c862ba",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B C E in declared order (gain 3135; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "09a340c83034f27b",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 246; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "8a808076b0b3f7e4",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 246; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
+   "pins": [
+    "B",
+    "E",
+    "C"
+   ],
+   "pin_order": "BEC",
+   "id": "a3430fc2f7c77053",
+   "why": "own ngspice bench (audit_bjt_pins.py): the nodes are B E C in declared order (gain 457; next best order 0); the catalog bench drove them as C B E"
+  },
+  {
    "description": "Simulator: Spice 2",
    "id": "78c15c630ccafc91",
    "why": "taken from dropped copies of PMST2907A"
@@ -69789,11 +70585,6 @@
    "description": "BJTs PNP, Gen. Purpose, 60V 600mA",
    "id": "78f2f43c8ae7c931",
    "why": "taken from dropped copies of QN2907A"
-  },
-  {
-   "description": "CDNENCFINISH_ADV2",
-   "id": "66b1c077ed5c52df",
-   "why": "taken from dropped copies of Q_Q1"
   },
   {
    "description": "THAT 300-Series Transistor Array - High Frequency Performance Optimized",
@@ -70674,28 +71465,10 @@
    "why": "'QBC369/PLP' is a source-tagged / packing-code name of BC369; this copy is the keeper of BC369"
   },
   {
-   "id": "411f1ba6e3aa6411",
-   "mpn": "BC556A",
-   "was": "QBC556A/PLP",
-   "why": "'QBC556A/PLP' is a source-tagged / packing-code name of BC556A; this copy is the keeper of BC556A"
-  },
-  {
-   "id": "61ac910fe178b7f8",
-   "mpn": "BC557A",
-   "was": "QBC557A/PLP",
-   "why": "'QBC557A/PLP' is a source-tagged / packing-code name of BC557A; this copy is the keeper of BC557A"
-  },
-  {
    "id": "6e3d5f0fb0c1ffaf",
    "mpn": "BC557B",
    "was": "Qbc557b",
    "why": "'Qbc557b' is a source-tagged / packing-code name of BC557B; this copy is the keeper of BC557B"
-  },
-  {
-   "id": "be700bede77b3e9c",
-   "mpn": "BC558A",
-   "was": "QBC558A/PLP",
-   "why": "'QBC558A/PLP' is a source-tagged / packing-code name of BC558A; this copy is the keeper of BC558A"
   },
   {
    "id": "64830bfcd53e6c45",
@@ -71710,6 +72483,12 @@
    "mpn": "TIP42C",
    "was": "Qtip42c",
    "why": "'Qtip42c' is a source-tagged / packing-code name of TIP42C; this copy is the keeper of TIP42C"
+  },
+  {
+   "id": "a0af83871b98814e",
+   "mpn": "DI_MIMD10A_PNP",
+   "was": "DI_MIMD10A",
+   "why": "one half of a complementary NPN/PNP pair listed under both kinds; the comments say NPN here and PNP there"
   }
  ],
  "fix": [
@@ -71750,8 +72529,32 @@
    "new_id": "d9462d98a51359a0",
    "file": "library/raw-fix/audit/pnp/KT3107K.lib",
    "mpn": "KT3107K",
-   "datasheet": "(not needed: unit fix only, parameters unchanged)",
-   "changed": "IKF .1A -> .1 (the trailing 'A' reads as atto in ngspice)"
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 50nA -> 1.536e-09 (hFE at 10 mA 152 -> 630; card BF 800); IKF .1A -> .1 (unit 'A' reads as atto); ISC 50nA -> 1.536e-09 (same factor as ISE)"
+  },
+  {
+   "id": "9588f34f058eea10",
+   "new_id": "81f9af01b30263a1",
+   "file": "library/raw-fix/audit/pnp/KT364A.lib",
+   "mpn": "KT364A",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 500n -> 2.13e-13 (hFE at 10 mA 7.04e-05 -> 36; card BF 45); ISC 1u -> 4.261e-13 (same factor as ISE)"
+  },
+  {
+   "id": "7baa31f5a92af200",
+   "new_id": "53e02381656c9a02",
+   "file": "library/raw-fix/audit/pnp/KT364B.lib",
+   "mpn": "KT364B",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 500n -> 1.198e-13 (hFE at 10 mA 7.04e-05 -> 64; card BF 80); ISC 1u -> 2.397e-13 (same factor as ISE)"
+  },
+  {
+   "id": "339cf78413c110ef",
+   "new_id": "7ac8c3b682ce39a4",
+   "file": "library/raw-fix/audit/pnp/KT364V.lib",
+   "mpn": "KT364V",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 500n -> 4.793e-14 (hFE at 10 mA 7.04e-05 -> 160; card BF 200); ISC 1u -> 9.586e-14 (same factor as ISE)"
   },
   {
    "id": "25244dd57830eded",
@@ -71760,9 +72563,141 @@
    "mpn": "KT375P",
    "datasheet": "(not needed: unit fix only, parameters unchanged)",
    "changed": "IKF .1A -> .1 (the trailing 'A' reads as atto in ngspice)"
+  },
+  {
+   "id": "0a2494165c7fc7b5",
+   "new_id": "392834b8eceb6a39",
+   "file": "library/raw-fix/audit/pnp/KT830G.lib",
+   "mpn": "KT830G",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 100u -> 8.539e-12 (hFE at 10 mA 5.98e-06 -> 16; card BF 20); ISC 100u -> 8.539e-12 (same factor as ISE)"
+  },
+  {
+   "id": "25acd1d016faf6fe",
+   "new_id": "f8f9ca324484029b",
+   "file": "library/raw-fix/audit/pnp/KT836A.lib",
+   "mpn": "KT836A",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1u -> 5.488e-12 (hFE at 10 mA 0.000983 -> 48; card BF 60); ISC 1u -> 5.488e-12 (same factor as ISE)"
+  },
+  {
+   "id": "a776c2f0a0d697a4",
+   "new_id": "dbf12d683e2acd5f",
+   "file": "library/raw-fix/audit/pnp/KT836B.lib",
+   "mpn": "KT836B",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1u -> 4.705e-12 (hFE at 10 mA 0.000983 -> 56; card BF 70); ISC 1u -> 4.705e-12 (same factor as ISE)"
+  },
+  {
+   "id": "e017ce5d88605b6b",
+   "new_id": "5509a59039f6cf82",
+   "file": "library/raw-fix/audit/pnp/KT836V.lib",
+   "mpn": "KT836V",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1u -> 4.705e-12 (hFE at 10 mA 0.000983 -> 56; card BF 70); ISC 1u -> 4.705e-12 (same factor as ISE)"
+  },
+  {
+   "id": "2f0a0035fe22ebdf",
+   "new_id": "d4e89e28a7cbb2a5",
+   "file": "library/raw-fix/audit/pnp/Q2T202A.lib",
+   "mpn": "Q2T202A",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 100n -> 7.999e-12 (hFE at 4 mA 0.0319 -> 40; card BF 50); ISC 100n -> 7.999e-12 (same factor as ISE)"
+  },
+  {
+   "id": "dd178cad8381ec02",
+   "new_id": "85dcab26fbf987ea",
+   "file": "library/raw-fix/audit/pnp/Q2T202B.lib",
+   "mpn": "Q2T202B",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 100n -> 8.032e-12 (hFE at 4 mA 0.0317 -> 39; card BF 50); ISC 100n -> 8.032e-12 (same factor as ISE)"
+  },
+  {
+   "id": "719622d252d0288e",
+   "new_id": "be6615b4233c6cd1",
+   "file": "library/raw-fix/audit/pnp/Q2T202V.lib",
+   "mpn": "Q2T202V",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 100n -> 8.113e-12 (hFE at 4 mA 0.031 -> 38; card BF 50); ISC 100n -> 8.113e-12 (same factor as ISE)"
+  },
+  {
+   "id": "634c72776f7e95a9",
+   "new_id": "6a077016ed3cf802",
+   "file": "library/raw-fix/audit/pnp/Q2T214A.lib",
+   "mpn": "Q2T214A",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1u -> 2.063e-12 (hFE at 10 mA 0.000329 -> 16; card BF 20); ISC 1u -> 2.063e-12 (same factor as ISE)"
+  },
+  {
+   "id": "e4d16128ac23cc2e",
+   "new_id": "4ffd52d75ba08e23",
+   "file": "library/raw-fix/audit/pnp/Q2T214B.lib",
+   "mpn": "Q2T214B",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1u -> 6.875e-13 (hFE at 10 mA 0.000329 -> 48; card BF 60); ISC 1u -> 6.875e-13 (same factor as ISE)"
+  },
+  {
+   "id": "b8150b6900a5976a",
+   "new_id": "e2c0b1874b9f4ef3",
+   "file": "library/raw-fix/audit/pnp/Q2T214G.lib",
+   "mpn": "Q2T214G",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1u -> 4.853e-13 (hFE at 10 mA 0.000329 -> 68; card BF 85); ISC 1u -> 4.853e-13 (same factor as ISE)"
+  },
+  {
+   "id": "0096f7f9a7bca861",
+   "new_id": "9564c3c6f8b4f8de",
+   "file": "library/raw-fix/audit/pnp/Q2T214V.lib",
+   "mpn": "Q2T214V",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1u -> 4.584e-13 (hFE at 10 mA 0.000329 -> 72; card BF 90); ISC 1u -> 4.584e-13 (same factor as ISE)"
+  },
+  {
+   "id": "12d8276fa2691a24",
+   "new_id": "004cc7df68d8f975",
+   "file": "library/raw-fix/audit/pnp/Q2T388A.lib",
+   "mpn": "Q2T388A",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1e-6 -> 4.847e-13 (hFE at 10 mA 0.000169 -> 80; card BF 100); ISC 1e-6 -> 4.847e-13 (same factor as ISE)"
+  },
+  {
+   "id": "5072ad6140e03151",
+   "new_id": "ce0c9a86ce926b10",
+   "file": "library/raw-fix/audit/pnp/Q2T394A.lib",
+   "mpn": "Q2T394A",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 5n -> 6.602e-16 (hFE at 10 mA 5.18e-05 -> 64; card BF 80); ISC 50n -> 6.602e-15 (same factor as ISE)"
+  },
+  {
+   "id": "a63678c3177febc4",
+   "new_id": "66b558bc746e1059",
+   "file": "library/raw-fix/audit/pnp/Q2T505.lib",
+   "mpn": "Q2T505",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 100u -> 4.447e-11 (hFE at 10 mA 7.86e-05 -> 40; card BF 50); ISC 100u -> 4.447e-11 (same factor as ISE)"
+  },
+  {
+   "id": "b4b2b32d4460dee9",
+   "new_id": "f34fa5636a69045d",
+   "file": "library/raw-fix/audit/pnp/q2t639b.lib",
+   "mpn": "q2t639b",
+   "datasheet": "not re-read (no maker datasheet found online); the card's own BF is taken as the h21E of the group",
+   "changed": "ISE 1n -> 1.205e-12 (hFE at 10 mA 0.435 -> 84; card BF 105); ISC 1n -> 1.205e-12 (same factor as ISE)"
   }
  ],
  "retire": [
+  {
+   "id": "13913a6ed2d7579d",
+   "mpn": "???",
+   "why": "placeholder name '???' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "f76bef5591f3715f",
+   "mpn": "???",
+   "why": "placeholder name '???' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
   {
    "id": "50cb422124a6e35f",
    "mpn": "2",
@@ -71788,70 +72723,88 @@
    "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "6de9823ad413d1d8",
-   "mpn": "BFQ149",
-   "why": "bench hFE 0.309/0.201 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "f565c9da9abeffca",
-   "mpn": "BFQ149",
-   "why": "bench hFE 0.309/0.201 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "cd8b1cbe89709b14",
+   "mpn": "bjt",
+   "why": "placeholder name 'bjt' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
    "id": "50d8ac31caf5a940",
    "mpn": "BJT1",
-   "why": "bench hFE 0/0 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "why": "placeholder name 'BJT1' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "9588f34f058eea10",
-   "mpn": "KT364A",
-   "why": "bench hFE 3.25e-05/6.8e-05 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "1ee147d946b196e1",
+   "mpn": "EndOf_Copirate",
+   "why": "placeholder name 'EndOf_Copirate' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "7baa31f5a92af200",
-   "mpn": "KT364B",
-   "why": "bench hFE 3.25e-05/6.8e-05 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "84a5c3610c12aab1",
+   "mpn": "ENDOF_COPIRATE",
+   "why": "placeholder name 'ENDOF_COPIRATE' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "339cf78413c110ef",
-   "mpn": "KT364V",
-   "why": "bench hFE 3.25e-05/6.8e-05 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "d83036d814a86ac9",
+   "mpn": "EndOf_Copirate",
+   "why": "placeholder name 'EndOf_Copirate' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "0a2494165c7fc7b5",
-   "mpn": "KT830G",
-   "why": "bench hFE 2.93e-06/5.9e-06 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "66fe73cc8217ebbf",
+   "mpn": "EndOf_Ebipolar",
+   "why": "placeholder name 'EndOf_Ebipolar' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "25acd1d016faf6fe",
-   "mpn": "KT836A",
-   "why": "bench hFE 0.00044/0.000937 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "cc75384730955cca",
+   "mpn": "ENDOF_EBIPOLAR",
+   "why": "placeholder name 'ENDOF_EBIPOLAR' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "a776c2f0a0d697a4",
-   "mpn": "KT836B",
-   "why": "bench hFE 0.00044/0.000937 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "ebbd777e4e9bd54d",
+   "mpn": "EndOfEPpwBjt",
+   "why": "placeholder name 'EndOfEPpwBjt' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "e017ce5d88605b6b",
-   "mpn": "KT836V",
-   "why": "bench hFE 0.00044/0.000937 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "e03afa95b573806c",
+   "mpn": "ENDOFEPPWBJT",
+   "why": "placeholder name 'ENDOFEPPWBJT' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "bfa8c222ac03750c",
-   "mpn": "mod1_pnp",
-   "why": "card hFE 0.267/0.162 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "9e7ba37449eebd6e",
+   "mpn": "EndOfStd_Lib",
+   "why": "placeholder name 'EndOfStd_Lib' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "d4cfffab9622e929",
+   "mpn": "ENDOFSTD_LIB",
+   "why": "placeholder name 'ENDOFSTD_LIB' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "00327e56bb0b9ec4",
+   "mpn": "foo",
+   "why": "placeholder name 'foo' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "6ce5d4f4880ade0b",
+   "mpn": "foo",
+   "why": "placeholder name 'foo' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "6bc43aa2c8ef8af2",
+   "mpn": "foo",
+   "why": "placeholder name 'foo' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
    "id": "d87f26e86752e060",
@@ -71860,10 +72813,10 @@
    "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "334db48b4348433a",
-   "mpn": "pnp4",
-   "why": "bench hFE 10001/10001 at 1/10 mA on a single (non-Darlington) transistor",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "1ac07bd1ec538c85",
+   "mpn": "PNP_IN1",
+   "why": "placeholder name 'PNP_IN1' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
    "id": "5ebfa3609d70686d",
@@ -71914,70 +72867,10 @@
    "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "2f0a0035fe22ebdf",
-   "mpn": "Q2T202A",
-   "why": "bench hFE 0.0213/0.0364 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "dd178cad8381ec02",
-   "mpn": "Q2T202B",
-   "why": "bench hFE 0.0213/0.0362 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "719622d252d0288e",
-   "mpn": "Q2T202V",
-   "why": "bench hFE 0.0212/0.036 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "634c72776f7e95a9",
-   "mpn": "Q2T214A",
-   "why": "bench hFE 0.000165/0.00032 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "e4d16128ac23cc2e",
-   "mpn": "Q2T214B",
-   "why": "bench hFE 0.000165/0.00032 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "b8150b6900a5976a",
-   "mpn": "Q2T214G",
-   "why": "bench hFE 0.000165/0.00032 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "0096f7f9a7bca861",
-   "mpn": "Q2T214V",
-   "why": "bench hFE 0.000165/0.00032 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "12d8276fa2691a24",
-   "mpn": "Q2T388A",
-   "why": "bench hFE 7.77e-05/0.000162 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "5072ad6140e03151",
-   "mpn": "Q2T394A",
-   "why": "bench hFE 3.69e-05/4.99e-05 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "a63678c3177febc4",
-   "mpn": "Q2T505",
-   "why": "bench hFE 3.86e-05/7.75e-05 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
-  },
-  {
-   "id": "b4b2b32d4460dee9",
-   "mpn": "q2t639b",
-   "why": "bench hFE 0.246/0.423 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "01cdd15d9c456282",
+   "mpn": "Q_ideal",
+   "why": "placeholder name 'Q_ideal' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
    "id": "89a15ae186f52adb",
@@ -71986,13 +72879,80 @@
    "tried": "looked for a part number in the file name / comment: none usable"
   },
   {
-   "id": "dacdf9a61fc7300c",
-   "mpn": "QSUB",
-   "why": "bench hFE 0.267/0.544 at 1/10 mA (no gain)",
-   "tried": "every copy checked; no correct copy and no datasheet fix written"
+   "id": "66b1c077ed5c52df",
+   "mpn": "Q_Q1",
+   "why": "placeholder name 'Q_Q1' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "ecb10f0c5cfc1cd5",
+   "mpn": "Q_Q1",
+   "why": "placeholder name 'Q_Q1' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "71ee61c0f8970a00",
+   "mpn": "QTR1",
+   "why": "placeholder name 'QTR1' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "3a91eed3cdb9c10a",
+   "mpn": "QTR1",
+   "why": "placeholder name 'QTR1' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "b65894bde24d964f",
+   "mpn": "QTR1",
+   "why": "placeholder name 'QTR1' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "6c17f3f14ca40344",
+   "mpn": "QTR2",
+   "why": "placeholder name 'QTR2' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "4e2ba7586e914b14",
+   "mpn": "QTR2",
+   "why": "placeholder name 'QTR2' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "3d1d4b37b4fc96d1",
+   "mpn": "QTR2",
+   "why": "placeholder name 'QTR2' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "6287f3a0bd58901e",
+   "mpn": "QTR2",
+   "why": "placeholder name 'QTR2' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
+  },
+  {
+   "id": "c7d02c0041ef0468",
+   "mpn": "Transistor",
+   "why": "placeholder name 'Transistor' (no part number; cannot be matched to a datasheet)",
+   "tried": "looked for a part number in the file name / comment: none usable"
   }
  ],
- "rekind": [],
+ "rekind": [
+  {
+   "id": "bfa8c222ac03750c",
+   "to": "other",
+   "mpn": "mod1_pnp",
+   "why": "parasitic substrate transistor of an IC / diode model (gain below 1 by design), not a part"
+  },
+  {
+   "id": "dacdf9a61fc7300c",
+   "to": "other",
+   "mpn": "QSUB",
+   "why": "parasitic substrate transistor of an IC / diode model (gain below 1 by design), not a part"
+  }
+ ],
  "maker": [
   {
    "id": "a114e61360aeb0c8",
@@ -72038,11 +72998,6 @@
    "id": "e2f29ef79872c4b5",
    "manufacturer": "",
    "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
-  },
-  {
-   "id": "2fd46d76303a8e3c",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Siemens' is weaker evidence; 3 copies name NXP (headers of independent collections)"
   },
   {
    "id": "dacd1782c652b10d",
@@ -72371,8 +73326,8 @@
   },
   {
    "id": "b3a58cf70ab95a0f",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "e484bae84478f521",
@@ -72675,11 +73630,6 @@
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
-   "id": "fa8e1991cd1e5d22",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 2 copies name NXP (headers of independent collections)"
-  },
-  {
    "id": "8d41e99bd5358ef9",
    "manufacturer": "",
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
@@ -72773,11 +73723,6 @@
    "id": "e8c6fdbecda276f3",
    "manufacturer": "",
    "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
-  },
-  {
-   "id": "4f6c4d93c37007e4",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 2 copies name NXP (headers of independent collections)"
   },
   {
    "id": "37a82d538b83e50c",
@@ -73205,19 +74150,14 @@
    "why": "keeper maker '' is not believable; 1 copies name Toshiba (MFG= in the model card)"
   },
   {
-   "id": "850fb35ca19a1da8",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 4 copies name NXP (headers of independent collections)"
-  },
-  {
    "id": "8cae8483c8a5ff43",
    "manufacturer": "",
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "dc22537c3f9c6f53",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "6efaaa33d2ec1ba2",
@@ -73348,11 +74288,6 @@
    "id": "339e20cc3494390c",
    "manufacturer": "",
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
-  },
-  {
-   "id": "8dffb2b82f78fec5",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 2 copies name NXP (headers of independent collections)"
   },
   {
    "id": "5eb4da4df52cd457",
@@ -73526,8 +74461,8 @@
   },
   {
    "id": "de794dee375441a9",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 3 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "3b13df65aed60316",
@@ -73536,8 +74471,8 @@
   },
   {
    "id": "a862d809b135dc2e",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 3 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "be2c8eca75b4403d",
@@ -73603,16 +74538,6 @@
    "id": "fc353c59b0b5183f",
    "manufacturer": "",
    "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
-  },
-  {
-   "id": "6c4c407ddd80a9eb",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 2 copies name NXP (headers of independent collections)"
-  },
-  {
-   "id": "ffa89d0e71851969",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 2 copies name NXP (headers of independent collections)"
   },
   {
    "id": "1979bab2afcaecda",
@@ -74116,8 +75041,8 @@
   },
   {
    "id": "5652c5f2fd2a4ac0",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "0a5b89f2efc5f663",
@@ -74131,8 +75056,8 @@
   },
   {
    "id": "b0884f30ffa4d6aa",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "42ed268d84325701",
@@ -74196,23 +75121,23 @@
   },
   {
    "id": "92c26268374d9e36",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
+   "manufacturer": "Philips",
+   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name Philips (headers of independent collections)"
   },
   {
    "id": "0d46df59423ddb0f",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
+   "manufacturer": "Philips",
+   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name Philips (headers of independent collections)"
   },
   {
    "id": "58c1dd7f112e23d7",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
+   "manufacturer": "Philips",
+   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name Philips (headers of independent collections)"
   },
   {
    "id": "9992d41ba9a10b99",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
+   "manufacturer": "Philips",
+   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name Philips (headers of independent collections)"
   },
   {
    "id": "fb12ff705e7e3918",
@@ -74356,8 +75281,8 @@
   },
   {
    "id": "90a92357c2f53317",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
+   "manufacturer": "Fairchild",
+   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name Fairchild (headers of independent collections)"
   },
   {
    "id": "cd7077f123d47466",
@@ -74373,11 +75298,6 @@
    "id": "870c22c9c5d4476b",
    "manufacturer": "",
    "why": "'Ca041311' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
-  },
-  {
-   "id": "946f0527ca6eca0b",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 2 copies name NXP (headers of independent collections)"
   },
   {
    "id": "0a8fa5b6e8507d2c",
@@ -74595,11 +75515,6 @@
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
-   "id": "45cfddfa102b483d",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Philips' is weaker evidence; 2 copies name NXP (headers of independent collections)"
-  },
-  {
    "id": "7432b31c812404d9",
    "manufacturer": "",
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
@@ -74805,11 +75720,6 @@
    "why": "keeper maker '' is not believable; 2 copies name Philips (MFG= in the model card)"
   },
   {
-   "id": "6ac34f369be633a3",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Philips' is weaker evidence; 2 copies name NXP (headers of independent collections)"
-  },
-  {
    "id": "373cc08211e3b081",
    "manufacturer": "",
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
@@ -74888,6 +75798,11 @@
    "id": "ef03a6967ffc8039",
    "manufacturer": "Siemens",
    "why": "keeper maker 'Infineon' is weaker evidence; 9 copies name Siemens (MFG= in the model card)"
+  },
+  {
+   "id": "6de9823ad413d1d8",
+   "manufacturer": "",
+   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "27e59d8c981bca1e",
@@ -75261,8 +76176,8 @@
   },
   {
    "id": "27d0d5d834b5cbfd",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "c3c200793e1e752f",
@@ -75320,11 +76235,6 @@
    "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name ON Semiconductor (a vendor's own library)"
   },
   {
-   "id": "40b5156c2f8b1ac6",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 3 copies name NXP (headers of independent collections)"
-  },
-  {
    "id": "851d0a1c8e3dc6c7",
    "manufacturer": "Fairchild",
    "why": "keeper maker 'ON Semiconductor' is weaker evidence; 1 copies name Fairchild (MFG= in the model card)"
@@ -75376,8 +76286,8 @@
   },
   {
    "id": "45b6cd253296d353",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "92f67429385907fc",
@@ -75401,8 +76311,8 @@
   },
   {
    "id": "3320daafad62d014",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "1959027ae69eff0f",
@@ -75456,8 +76366,8 @@
   },
   {
    "id": "cbf96edf27070595",
-   "manufacturer": "Various",
-   "why": "keeper maker 'ON Semiconductor' is weaker evidence; 1 copies name Various (MFG= in the model card)"
+   "manufacturer": "STMicroelectronics",
+   "why": "keeper maker 'ON Semiconductor' is weaker evidence; 1 copies name STMicroelectronics (MFG= in the model card)"
   },
   {
    "id": "6366915072f31074",
@@ -75826,8 +76736,8 @@
   },
   {
    "id": "cdd55eb5cd70d01e",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "ffbf26f40a942516",
@@ -75890,11 +76800,6 @@
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
-   "id": "2e47486f20478906",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 2 copies name NXP (headers of independent collections)"
-  },
-  {
    "id": "8eae17366596c18a",
    "manufacturer": "",
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
@@ -75936,13 +76841,13 @@
   },
   {
    "id": "6421caee87ef038d",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "6a7097732b063184",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
+   "manufacturer": "Fairchild",
+   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name Fairchild (headers of independent collections)"
   },
   {
    "id": "aba21629e17208b0",
@@ -75953,11 +76858,6 @@
    "id": "9b488c7a4e8c3d4e",
    "manufacturer": "Ecircuitcenter",
    "why": "keeper maker 'ON Semiconductor' is weaker evidence; 2 copies name Ecircuitcenter (MFG= in the model card)"
-  },
-  {
-   "id": "b26d00087705e72e",
-   "manufacturer": "NXP",
-   "why": "keeper maker '' is not believable; 2 copies name NXP (headers of independent collections)"
   },
   {
    "id": "69c56740e4bca22a",
@@ -76576,8 +77476,8 @@
   },
   {
    "id": "ff0b5bb53139b471",
-   "manufacturer": "",
-   "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
+   "manufacturer": "Fairchild",
+   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name Fairchild (headers of independent collections)"
   },
   {
    "id": "92b082cada4e310b",
@@ -76643,11 +77543,6 @@
    "id": "4bc916059bdc11e9",
    "manufacturer": "",
    "why": "'Apex' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
-  },
-  {
-   "id": "1ac07bd1ec538c85",
-   "manufacturer": "",
-   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "b5dacadb937657ef",
@@ -76950,16 +77845,6 @@
    "why": "'Analog Devices (Linear Technology)' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
-   "id": "31111b89f357cf9f",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is weaker evidence; 3 copies name NXP (headers of independent collections)"
-  },
-  {
-   "id": "714029943e14e411",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is weaker evidence; 3 copies name NXP (headers of independent collections)"
-  },
-  {
    "id": "5412c4b2d456017d",
    "manufacturer": "ON Semiconductor",
    "why": "keeper maker '' is not believable; 1 copies name ON Semiconductor (a vendor's own library)"
@@ -76986,8 +77871,8 @@
   },
   {
    "id": "f2e35565bebc662c",
-   "manufacturer": "Various",
-   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name Various (MFG= in the model card)"
+   "manufacturer": "ON Semiconductor",
+   "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 1 copies name ON Semiconductor (MFG= in the model card)"
   },
   {
    "id": "44899330eeb6ee69",
@@ -76998,11 +77883,6 @@
    "id": "7921709ce6e7831e",
    "manufacturer": "Texas Instruments",
    "why": "keeper maker 'Analog Devices (Linear Technology)' is not believable; 3 copies name Texas Instruments (MFG= in the model card)"
-  },
-  {
-   "id": "b8091933ab4a0085",
-   "manufacturer": "Various",
-   "why": "keeper maker 'ON Semiconductor' is weaker evidence; 1 copies name Various (MFG= in the model card)"
   },
   {
    "id": "2b5d4d72b8f3f546",
@@ -77121,8 +78001,8 @@
   },
   {
    "id": "e174cd536414a4e8",
-   "manufacturer": "NXP",
-   "why": "keeper maker 'Analog Devices' is not believable; 2 copies name NXP (headers of independent collections)"
+   "manufacturer": "",
+   "why": "'Analog Devices' is a library / header name, not the maker of this discrete part; no copy names a believable maker"
   },
   {
    "id": "ffc48e5dd91d9e86",
@@ -77205,694 +78085,846 @@
    "mpn": "2N2905",
    "keep": "16e228292408eae1",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N2905A",
    "keep": "7a9112fa73102792",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N2907",
    "keep": "c9f30daba7752d48",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N2907A",
    "keep": "cc71e820dc110c9f",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N3702",
    "keep": "19fc7986b0ebcb15",
    "datasheet": "https://www.centralsemi.com/PDFS/products/2N3702.PDF",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N3703",
    "keep": "fd78da10a7a7754c",
    "datasheet": "https://www.centralsemi.com/PDFS/products/2N3702.PDF",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N3906",
    "keep": "4bb14c78ce341d28",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N4125",
    "keep": "f134d40fe9640cde",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n4125-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N4403",
    "keep": "f92fd8e22267c9ae",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n4403-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5086",
    "keep": "06e911dce0ee83ef",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5087-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2N5087",
    "keep": "ef0fb67ea3195eb7",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5087-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5400",
    "keep": "4a566937b577f197",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5400-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N5401",
    "keep": "b5d5edb4e9fbd5e5",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5401-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2N6107",
    "keep": "6ff7b72ca7853273",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n6107-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2SA1015",
    "keep": "0b47e759f74741b9",
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SA1015_datasheet_en.pdf",
+   "datasheet": "https://datasheetspdf.com/pdf/73224/ToshibaSemiconductor/2SA1015/1",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "2SA1302",
    "keep": "34047ce931186764",
    "datasheet": "https://toshiba.semicon-storage.com/info/2SA1302_datasheet_en.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "2SA1943",
    "keep": "171f43c693148a3a",
-   "datasheet": "https://toshiba.semicon-storage.com/info/2SA1943_datasheet_en.pdf",
+   "datasheet": "https://micros.com.pl/mediaserver/info-t2sa19432sc5200.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC327",
    "keep": "1444ee5a9d633b05",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC327-16",
    "keep": "ff10d07633e8ebc2",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC327-25",
    "keep": "d43f833694a53592",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC327-40",
    "keep": "415ad1dc0a637445",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC328",
    "keep": "35a435dc09430e33",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC328-16",
    "keep": "31f76bc7097b016a",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC328-25",
    "keep": "7486b6e710c04af0",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC556",
    "keep": "e670ae7de9fe5aea",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC556A",
-   "keep": "411f1ba6e3aa6411",
+   "keep": "6a877e503c5c3473",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC556B",
    "keep": "191fc2629f1b20e9",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC557",
    "keep": "9c65fb1c690de4d1",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC557A",
-   "keep": "61ac910fe178b7f8",
+   "keep": "c631a8203d43b01e",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC557B",
    "keep": "6e3d5f0fb0c1ffaf",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC557C",
    "keep": "4d133200b20f3d95",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC558A",
-   "keep": "be700bede77b3e9c",
+   "keep": "beef19118d91ce71",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC558B",
    "keep": "677fe061edabe468",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC558C",
    "keep": "64830bfcd53e6c45",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC559A",
    "keep": "b73d14bd326e3740",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC559B",
    "keep": "150c1c999165ef67",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC559C",
    "keep": "604ff70395e0e2e8",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC560",
    "keep": "8be070aebe10fc2c",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC560A",
    "keep": "d639160040bbbb23",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC560B",
    "keep": "277b298336cb64c0",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC560C",
    "keep": "ca01608aac41cc8f",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC807",
    "keep": "4799e4ba159286be",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC807-16",
    "keep": "7ac36a2903997899",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC807-25",
    "keep": "d7e1dbdf46e1c82b",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC807-40",
    "keep": "fb96fc8c8d040adf",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc807-16lt1-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BC856",
    "keep": "9e4a4f7ce67b99ab",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC856A",
    "keep": "ff143acae521540c",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC856B",
    "keep": "ad030f90a81897d5",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC857",
    "keep": "ceaf3854e0fbc87c",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC857A",
    "keep": "592c4578c53285b3",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC857B",
    "keep": "a5c65eec441f5028",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC857C",
    "keep": "9ead97cc934b6f1b",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC858",
    "keep": "d4ed00b78974ecfc",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC858A",
    "keep": "b4b21df78d422f41",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC858B",
    "keep": "00d7be835112a967",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC858C",
    "keep": "55bfe548ca29ccd1",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC859",
    "keep": "0a2ef4e1b7595281",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC859A",
    "keep": "9863e322979db5a3",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC859B",
    "keep": "6c198fde1a95ea32",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC859C",
    "keep": "681f0468124048ab",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC860",
    "keep": "249259fc1e96c218",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC860A",
    "keep": "4711dc3b32d1eb53",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC860B",
    "keep": "67287950131c4966",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BC860C",
    "keep": "cf89a396b00fac77",
    "datasheet": "https://assets.nexperia.com/documents/data-sheet/BC856_BC857_BC858.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BD136",
    "keep": "c3222fa47c3f3d09",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD138",
    "keep": "cd7077f123d47466",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD140",
    "keep": "1d57a9158f076c10",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD140-10",
    "keep": "5f130638ea9495c2",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BD140-16",
    "keep": "8f0cf7b85686b839",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd136-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD244",
    "keep": "00e48481d4d11939",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD244A",
    "keep": "e6b5c542622b4987",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BD244B",
    "keep": "0e42b10bad739f11",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD244C",
    "keep": "1d67744741bc3afe",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd243b-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD676",
    "keep": "e32b656daca39659",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "BD678",
    "keep": "478da5a6b01e04c0",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BD680",
    "keep": "b8ba8e90e309d767",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "BD682",
    "keep": "8125fc39de3d301a",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bd675-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "KSA1015",
    "keep": "438feca9bc09a700",
    "datasheet": "https://toshiba.semicon-storage.com/info/2SA1015_datasheet_en.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MJ11015",
    "keep": "f0cd405fabc1f281",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mj11015-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MJ15004",
    "keep": "1959027ae69eff0f",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mj15003-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MJ15025",
    "keep": "407c0d7b1dc67785",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mj15024-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MJ2955",
    "keep": "5a2fd4cba0985919",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n3055-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MJE2955T",
    "keep": "cbf96edf27070595",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mje2955t-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MJE350",
    "keep": "a31966c03bf4280f",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mje350-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "MMBT2907A",
    "keep": "07f092ed5934022d",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MMBT3906",
    "keep": "e10a3d800a53a4c3",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MMBT4403",
    "keep": "ad547655bd5575dd",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n4403-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MMBT5401",
    "keep": "1f9de3c5148707c1",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n5401-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MMBTA92",
    "keep": "4e230cd5084399a4",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MPSA55",
    "keep": "fd34e1f76980e818",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mpsa56-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MPSA56",
    "keep": "9b488c7a4e8c3d4e",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mpsa56-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "MPSA92",
    "keep": "b33b1137e103ca25",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "PN2907A",
    "keep": "2ce6c444dba46c62",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/p2n2907a-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "PZTA92",
    "keep": "674ce5888ec1f045",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/mpsa92-d.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "TIP125",
    "keep": "5412c4b2d456017d",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP126",
    "keep": "3fbda67a192b292b",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP127",
    "keep": "fdf2fa25bf853d0b",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP145",
    "keep": "25544128d64dce1e",
    "datasheet": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "TIP146",
    "keep": "bba6689a12ceb4cf",
    "datasheet": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "TIP147",
    "keep": "6a3fad965798eeca",
    "datasheet": "https://www.st.com/resource/en/datasheet/tip142.pdf",
+   "read": "remembered",
    "result": "ok"
   },
   {
    "mpn": "TIP2955",
    "keep": "fe5a80d45477077f",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip3055-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP32",
    "keep": "f97165a033de92a9",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP32A",
    "keep": "f2e35565bebc662c",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP32B",
    "keep": "44899330eeb6ee69",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP32C",
    "keep": "7921709ce6e7831e",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip31a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP42",
    "keep": "2b5d4d72b8f3f546",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP42A",
    "keep": "00116743351bb500",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP42B",
    "keep": "d1d683082842a7b2",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "TIP42C",
    "keep": "1ef62c7e99df32c7",
    "datasheet": "https://www.onsemi.com/pdf/datasheet/tip41a-d.pdf",
+   "read": "re-read",
    "result": "ok"
   },
   {
    "mpn": "PN3906",
    "keep": null,
    "datasheet": "https://www.onsemi.com/pdf/datasheet/2n3906-d.pdf",
+   "read": "remembered",
    "result": "no model in the catalog"
   },
   {
    "mpn": "BC558",
    "keep": null,
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "no model in the catalog"
   },
   {
    "mpn": "BC559",
    "keep": null,
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf",
+   "read": "remembered",
    "result": "no model in the catalog"
   },
   {
    "mpn": "BC328-40",
    "keep": null,
    "datasheet": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
+   "read": "remembered",
    "result": "no model in the catalog"
   }
  ],
  "counts": {
   "entries_before": 11625,
   "mpns_before": 4808,
-  "entries_after": 4772,
-  "mpns_after": 4772,
-  "dropped": 6815,
-  "variants_merged": 1449,
-  "renamed": 314,
-  "fixed": 6,
-  "retired": 38,
-  "rekinded": 0,
-  "maker": 1041,
-  "meta": 334,
-  "checked": 113
- }
+  "entries_after": 4755,
+  "mpns_after": 4755,
+  "dropped": 6826,
+  "variants_merged": 1452,
+  "renamed": 311,
+  "fixed": 24,
+  "retired": 42,
+  "rekinded": 2,
+  "maker": 1026,
+  "meta": 401,
+  "checked": 113,
+  "cross_kind_dropped": 6
+ },
+ "cross": [
+  {
+   "mpn": "BC846AS",
+   "result": "npn (the model comments)",
+   "dropped_from": "pnp",
+   "keep": "c8fd638b49f02a4e"
+  },
+  {
+   "mpn": "BDP953",
+   "result": "npn (name family)",
+   "dropped_from": "pnp",
+   "keep": "2a7e0f3c333e7d63"
+  },
+  {
+   "mpn": "BDP955",
+   "result": "npn (name family)",
+   "dropped_from": "pnp",
+   "keep": "6f8db26914ae95e9"
+  },
+  {
+   "mpn": "BFQ268",
+   "result": "npn (majority of copies (2 NPN / 1 PNP))",
+   "dropped_from": "pnp",
+   "keep": "4ac3d2a653fc2e16"
+  },
+  {
+   "mpn": "TIP48",
+   "result": "npn (name family)",
+   "dropped_from": "pnp",
+   "keep": "19bbf799dc6b77e2"
+  },
+  {
+   "mpn": "TIP50",
+   "result": "npn (the model comments)",
+   "dropped_from": "pnp",
+   "keep": "041556f356208449"
+  }
+ ]
 }
