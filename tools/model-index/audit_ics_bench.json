@@ -3476,6 +3476,190 @@
    "mpn": "LM7810 (fix)",
    "result": "ok",
    "vout": 9.9963
+  },
+  "new:AMS1117-1.2": {
+   "12V_10mA": 1.2005,
+   "12V_800mA": 1.1966,
+   "drop1.1_800mA": 1.1673,
+   "drop1.3_800mA": 1.1961,
+   "expected": 1.2,
+   "ilim_A": 1.1,
+   "iq_mA": 5.0,
+   "min_in_10mA": 1.2,
+   "min_in_800mA": 1.1961,
+   "mpn": "AMS1117-1.2 (new)",
+   "result": "ok"
+  },
+  "new:AMS1117-1.5": {
+   "12V_10mA": 1.5005,
+   "12V_800mA": 1.4965,
+   "drop1.1_800mA": 1.4667,
+   "drop1.3_800mA": 1.4961,
+   "expected": 1.5,
+   "ilim_A": 1.1,
+   "iq_mA": 5.0,
+   "min_in_10mA": 1.5,
+   "min_in_800mA": 1.4961,
+   "mpn": "AMS1117-1.5 (new)",
+   "result": "ok"
+  },
+  "new:AMS1117-1.8": {
+   "12V_10mA": 1.8005,
+   "12V_800mA": 1.7965,
+   "drop1.1_800mA": 1.7662,
+   "drop1.3_800mA": 1.7961,
+   "expected": 1.8,
+   "ilim_A": 1.1,
+   "iq_mA": 5.0,
+   "min_in_10mA": 1.8,
+   "min_in_800mA": 1.7961,
+   "mpn": "AMS1117-1.8 (new)",
+   "result": "ok"
+  },
+  "new:AMS1117-2.5": {
+   "12V_10mA": 2.5004,
+   "12V_800mA": 2.4965,
+   "drop1.1_800mA": 2.4655,
+   "drop1.3_800mA": 2.4961,
+   "expected": 2.5,
+   "ilim_A": 1.1,
+   "iq_mA": 5.0,
+   "min_in_10mA": 2.5,
+   "min_in_800mA": 2.4961,
+   "mpn": "AMS1117-2.5 (new)",
+   "result": "ok"
+  },
+  "new:AMS1117-2.85": {
+   "12V_10mA": 2.8504,
+   "12V_800mA": 2.8465,
+   "drop1.1_800mA": 2.8153,
+   "drop1.3_800mA": 2.8461,
+   "expected": 2.85,
+   "ilim_A": 1.1,
+   "iq_mA": 5.0,
+   "min_in_10mA": 2.85,
+   "min_in_800mA": 2.8461,
+   "mpn": "AMS1117-2.85 (new)",
+   "result": "ok"
+  },
+  "new:AMS1117-3.3": {
+   "12V_10mA": 3.3004,
+   "12V_800mA": 3.2964,
+   "drop1.1_800mA": 3.2651,
+   "drop1.3_800mA": 3.2961,
+   "expected": 3.3,
+   "ilim_A": 1.1,
+   "iq_mA": 5.0,
+   "min_in_10mA": 3.3,
+   "min_in_800mA": 3.2961,
+   "mpn": "AMS1117-3.3 (new)",
+   "result": "ok"
+  },
+  "new:AMS1117-5.0": {
+   "12V_10mA": 5.0003,
+   "12V_800mA": 4.9964,
+   "drop1.1_800mA": 4.9646,
+   "drop1.3_800mA": 4.9961,
+   "expected": 5.0,
+   "ilim_A": 1.1,
+   "iq_mA": 5.001,
+   "min_in_10mA": 5.0,
+   "min_in_800mA": 4.9961,
+   "mpn": "AMS1117-5.0 (new)",
+   "result": "ok"
+  },
+  "new:AMS1117-ADJ": {
+   "10mA": 5.0207,
+   "10mA_vref": 1.25,
+   "12V_800mA": 5.0059,
+   "12V_800mA_vref": 1.2463,
+   "800mA": 5.0049,
+   "800mA_vref": 1.2461,
+   "drop1.3_800mA": 5.0048,
+   "drop1.3_800mA_vref": 1.246,
+   "expected": 5.0206,
+   "mpn": "AMS1117-ADJ (new)",
+   "result": "ok"
+  },
+  "new:LM78L06": {
+   "14V_10mA": 6.0189,
+   "9V_10mA": 6.009,
+   "9V_80mA": 5.9811,
+   "expected": 6.0,
+   "mpn": "LM78L06 (new)",
+   "result": "ok"
+  },
+  "new:LM78L10": {
+   "13V_10mA": 10.0427,
+   "13V_80mA": 9.9957,
+   "18V_10mA": 10.0589,
+   "expected": 10.0,
+   "mpn": "LM78L10 (new)",
+   "result": "ok"
+  },
+  "new:LM78L18": {
+   "21V_10mA": 18.1315,
+   "21V_80mA": 18.046,
+   "26V_10mA": 18.1608,
+   "expected": 18.0,
+   "mpn": "LM78L18 (new)",
+   "result": "ok"
+  },
+  "new:LM78L24": {
+   "27V_10mA": 24.2085,
+   "27V_80mA": 24.133,
+   "32V_10mA": 24.247,
+   "expected": 24.0,
+   "mpn": "LM78L24 (new)",
+   "result": "ok"
+  },
+  "new:UA78M06": {
+   "14V_20mA": 5.9924,
+   "9V_20mA": 5.9915,
+   "9V_300mA": 5.9914,
+   "expected": 6.0,
+   "mpn": "UA78M06 (new)",
+   "result": "ok"
+  },
+  "new:UA78M08": {
+   "11V_20mA": 7.9853,
+   "11V_300mA": 7.9851,
+   "16V_20mA": 7.9872,
+   "expected": 8.0,
+   "mpn": "UA78M08 (new)",
+   "result": "ok"
+  },
+  "new:UA78M09": {
+   "12V_20mA": 8.9819,
+   "12V_300mA": 8.9816,
+   "17V_20mA": 8.9844,
+   "expected": 9.0,
+   "mpn": "UA78M09 (new)",
+   "result": "ok"
+  },
+  "new:UA78M10": {
+   "13V_20mA": 9.9782,
+   "13V_300mA": 9.9779,
+   "18V_20mA": 9.9815,
+   "expected": 10.0,
+   "mpn": "UA78M10 (new)",
+   "result": "ok"
+  },
+  "new:UA78M18": {
+   "21V_20mA": 17.949,
+   "21V_300mA": 17.9484,
+   "26V_20mA": 17.9613,
+   "expected": 18.0,
+   "mpn": "UA78M18 (new)",
+   "result": "ok"
+  },
+  "new:UA78M24": {
+   "27V_20mA": 23.9383,
+   "27V_300mA": 23.9376,
+   "32V_20mA": 23.9612,
+   "expected": 24.0,
+   "mpn": "UA78M24 (new)",
+   "result": "ok"
   }
  },
  "timer": {

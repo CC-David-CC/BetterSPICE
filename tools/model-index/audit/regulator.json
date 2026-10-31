@@ -1,6 +1,6 @@
 {
  "kind": "regulator",
- "generated": "2026-10-31T04:43:34+00:00",
+ "generated": "2026-10-31T04:49:30+00:00",
  "agent": "D",
  "drop": [
   {
@@ -14955,6 +14955,86 @@
  ],
  "fix": [
   {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/AMS1117-1.2.lib",
+   "mpn": "AMS1117-1.2",
+   "subckt": "AMS1117-1.2",
+   "kind": "regulator",
+   "datasheet": "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)",
+   "changed": "new behavioural LDO model from the AMS1117 datasheet: 1.2 V +-1 %, dropout 1.1 V at 800 mA (regulates at VIN - VOUT = 1.3 V), current limit 1.1 A, Iq 5 mA, load regulation 4 mV (0.01-0.8 A); pins GND OUT IN",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/AMS1117-1.5.lib",
+   "mpn": "AMS1117-1.5",
+   "subckt": "AMS1117-1.5",
+   "kind": "regulator",
+   "datasheet": "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)",
+   "changed": "new behavioural LDO model from the AMS1117 datasheet: 1.5 V +-1 %, dropout 1.1 V at 800 mA (regulates at VIN - VOUT = 1.3 V), current limit 1.1 A, Iq 5 mA, load regulation 4 mV (0.01-0.8 A); pins GND OUT IN",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/AMS1117-1.8.lib",
+   "mpn": "AMS1117-1.8",
+   "subckt": "AMS1117-1.8",
+   "kind": "regulator",
+   "datasheet": "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)",
+   "changed": "new behavioural LDO model from the AMS1117 datasheet: 1.8 V +-1 %, dropout 1.1 V at 800 mA (regulates at VIN - VOUT = 1.3 V), current limit 1.1 A, Iq 5 mA, load regulation 4 mV (0.01-0.8 A); pins GND OUT IN",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/AMS1117-2.5.lib",
+   "mpn": "AMS1117-2.5",
+   "subckt": "AMS1117-2.5",
+   "kind": "regulator",
+   "datasheet": "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)",
+   "changed": "new behavioural LDO model from the AMS1117 datasheet: 2.5 V +-1 %, dropout 1.1 V at 800 mA (regulates at VIN - VOUT = 1.3 V), current limit 1.1 A, Iq 5 mA, load regulation 4 mV (0.01-0.8 A); pins GND OUT IN",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/AMS1117-2.85.lib",
+   "mpn": "AMS1117-2.85",
+   "subckt": "AMS1117-2.85",
+   "kind": "regulator",
+   "datasheet": "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)",
+   "changed": "new behavioural LDO model from the AMS1117 datasheet: 2.85 V +-1 %, dropout 1.1 V at 800 mA (regulates at VIN - VOUT = 1.3 V), current limit 1.1 A, Iq 5 mA, load regulation 4 mV (0.01-0.8 A); pins GND OUT IN",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/AMS1117-3.3.lib",
+   "mpn": "AMS1117-3.3",
+   "subckt": "AMS1117-3.3",
+   "kind": "regulator",
+   "datasheet": "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)",
+   "changed": "new behavioural LDO model from the AMS1117 datasheet: 3.3 V +-1 %, dropout 1.1 V at 800 mA (regulates at VIN - VOUT = 1.3 V), current limit 1.1 A, Iq 5 mA, load regulation 4 mV (0.01-0.8 A); pins GND OUT IN",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/AMS1117-5.0.lib",
+   "mpn": "AMS1117-5.0",
+   "subckt": "AMS1117-5.0",
+   "kind": "regulator",
+   "datasheet": "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)",
+   "changed": "new behavioural LDO model from the AMS1117 datasheet: 5.0 V +-1 %, dropout 1.1 V at 800 mA (regulates at VIN - VOUT = 1.3 V), current limit 1.1 A, Iq 5 mA, load regulation 4 mV (0.01-0.8 A); pins GND OUT IN",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/AMS1117-ADJ.lib",
+   "mpn": "AMS1117-ADJ",
+   "subckt": "AMS1117-ADJ",
+   "kind": "regulator",
+   "datasheet": "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)",
+   "changed": "new behavioural LDO model from the AMS1117 datasheet: 1.25 V between OUT and ADJ (1.246-1.250 V benched, datasheet 1.238-1.262), Iadj 55 uA, 5 mA minimum load through OUT, dropout 1.1 V at 800 mA, 1.1 A limit; pins ADJ OUT IN",
+   "new": true
+  },
+  {
    "id": "10ec204a284bd1f6",
    "file": "library/raw-fix/audit/regulator/LM7810.lib",
    "mpn": "LM7810",
@@ -14971,6 +15051,16 @@
    "changed": "R12 7.6k -> 6.826k: Vout 5.425 -> 4.999 V (20 mA, 8 V in)"
   },
   {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/LM78L06.lib",
+   "mpn": "LM78L06",
+   "subckt": "LM78L06",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "new: ETech LM78LXX core with R12 = 8.647k from the family fit (Vout = 1.251 V + 0.5492 V/kOhm x R12); benched 6.009 V at 9 V in / 10 mA, 5.981 V at 80 mA",
+   "new": true
+  },
+  {
    "id": "59d01a3a5a3056de",
    "file": "library/raw-fix/audit/regulator/LM78L09.lib",
    "mpn": "LM78L09",
@@ -14979,12 +15069,42 @@
    "changed": "R12 15.5k -> 14.11k: Vout 9.794 -> 9.028 V"
   },
   {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/LM78L10.lib",
+   "mpn": "LM78L10",
+   "subckt": "LM78L10",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "new: ETech LM78LXX core with R12 = 15.93k from the family fit (Vout = 1.251 V + 0.5492 V/kOhm x R12); benched 10.04 V / 10 mA, 9.996 V / 80 mA",
+   "new": true
+  },
+  {
    "id": "a31a889cc9dd6ac4",
    "file": "library/raw-fix/audit/regulator/LM78L15.lib",
    "mpn": "LM78L15",
    "subckt": "LM78L15",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
    "changed": "R12 27.0k -> 25.03k: Vout 16.08 -> 15.08 V"
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/LM78L18.lib",
+   "mpn": "LM78L18",
+   "subckt": "LM78L18",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "new: ETech LM78LXX core with R12 = 30.5k from the family fit (Vout = 1.251 V + 0.5492 V/kOhm x R12); benched 18.13 V / 10 mA, 18.05 V / 80 mA",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/LM78L24.lib",
+   "mpn": "LM78L24",
+   "subckt": "LM78L24",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+   "changed": "new: ETech LM78LXX core with R12 = 41.42k from the family fit (Vout = 1.251 V + 0.5492 V/kOhm x R12); benched 24.21 V / 10 mA, 24.13 V / 80 mA",
+   "new": true
   },
   {
    "id": "ef8271e11e843635",
@@ -15009,6 +15129,66 @@
    "subckt": "LM7910",
    "datasheet": "https://www.ti.com/lit/ds/symlink/lm79.pdf",
    "changed": "Bordodynov LM79xx model with R22 = 5.51k (family fit Vout = 4.64 V + 0.9715 V/kOhm x R22): -10.04 V at -13 V in; the only catalog LM7910 (ETech LM79xx.txt) does not regulate"
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/UA78M06.lib",
+   "mpn": "UA78M06",
+   "subckt": "UA78M06",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/ua78m.pdf",
+   "changed": "new: TI / Wierzba uA78M macro-model (UA78M12/27C) with RFB1 = 3108.11 ohm (Vout = 3.7 V x (1 + RFB1 / 5k)); benched 5.992 V at 9 V in / 20 mA, 5.991 V at 300 mA",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/UA78M08.lib",
+   "mpn": "UA78M08",
+   "subckt": "UA78M08",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/ua78m.pdf",
+   "changed": "new: TI / Wierzba uA78M macro-model (UA78M12/27C) with RFB1 = 5810.81 ohm (Vout = 3.7 V x (1 + RFB1 / 5k)); benched 7.985 / 7.985 V",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/UA78M09.lib",
+   "mpn": "UA78M09",
+   "subckt": "UA78M09",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/ua78m.pdf",
+   "changed": "new: TI / Wierzba uA78M macro-model (UA78M12/27C) with RFB1 = 7162.16 ohm (Vout = 3.7 V x (1 + RFB1 / 5k)); benched 8.982 / 8.982 V",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/UA78M10.lib",
+   "mpn": "UA78M10",
+   "subckt": "UA78M10",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/ua78m.pdf",
+   "changed": "new: TI / Wierzba uA78M macro-model (UA78M12/27C) with RFB1 = 8513.51 ohm (Vout = 3.7 V x (1 + RFB1 / 5k)); benched 9.978 / 9.978 V",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/UA78M18.lib",
+   "mpn": "UA78M18",
+   "subckt": "UA78M18",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/ua78m.pdf",
+   "changed": "new: TI / Wierzba uA78M macro-model (UA78M12/27C) with RFB1 = 19324.3 ohm (Vout = 3.7 V x (1 + RFB1 / 5k)); benched 17.95 / 17.95 V",
+   "new": true
+  },
+  {
+   "id": null,
+   "file": "library/raw-fix/audit/regulator/UA78M24.lib",
+   "mpn": "UA78M24",
+   "subckt": "UA78M24",
+   "kind": "regulator",
+   "datasheet": "https://www.ti.com/lit/ds/symlink/ua78m.pdf",
+   "changed": "new: TI / Wierzba uA78M macro-model (UA78M12/27C) with RFB1 = 27432.4 ohm (Vout = 3.7 V x (1 + RFB1 / 5k)); benched 23.94 / 23.94 V",
+   "new": true
   }
  ],
  "retire": [
@@ -25884,12 +26064,13 @@
    "mpns": 5139
   },
   "after": {
-   "entries": 3251,
-   "mpns": 3251
+   "entries": 3269,
+   "mpns": 3269
   },
   "dropped": 1443,
   "renamed": 23,
   "fixed": 7,
+  "added": 18,
   "retired": 3,
   "rekinded_out": 2011,
   "dropped_into_other_kind": 185,

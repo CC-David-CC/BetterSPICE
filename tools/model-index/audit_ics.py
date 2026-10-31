@@ -445,10 +445,11 @@ def main():
         retired = {r["id"] for r in o["retire"]}
         keep_ids = {e["id"] for (kk, nm), e in keepers.items() if kk == k}
         gone_keepers = {r["id"] for kk in KINDS for r in out[kk]["retire"] + out[kk]["drop"]} & keep_ids
-        after_entries = len(keep_ids - gone_keepers)
+        after_entries = len(keep_ids - gone_keepers) + sum(1 for f in o["fix"] if not f["id"])
         o["counts"] = {"before": before[k],
                        "after": {"entries": after_entries, "mpns": after_entries},
-                       "dropped": len(dropped), "renamed": len(o["rename"]), "fixed": len(o["fix"]),
+                       "dropped": len(dropped), "renamed": len(o["rename"]),
+                       "fixed": sum(1 for f in o["fix"] if f["id"]), "added": sum(1 for f in o["fix"] if not f["id"]),
                        "retired": len(retired), "rekinded_out": len(o["rekind"]),
                        "dropped_into_other_kind": sum(1 for d in o["drop"] if d.get("kind_to")),
                        "rekinded_in": sum(1 for kk in KINDS for r in out[kk]["rekind"] if r["to"] == k),
@@ -465,7 +466,7 @@ def main():
     for k in want:
         o = out[k]
         for key in ("drop", "meta", "rename", "fix", "retire", "rekind", "maker", "flags"):
-            o[key].sort(key=lambda r: (r.get("mpn") or "", r["id"]))
+            o[key].sort(key=lambda r: (r.get("mpn") or "", r["id"] or ""))
         o["checked"].sort(key=lambda r: r["mpn"])
         with open(os.path.join(a.out, f"{k}.json"), "w", encoding="utf-8") as fh:
             json.dump(o, fh, indent=1, ensure_ascii=False)

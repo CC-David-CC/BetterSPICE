@@ -873,6 +873,10 @@ def apply_manual(out, keepers, byid, feats, status, params, texts, mpn_of, kind_
             out[k]["fix"].append({"id": keep["id"], "file": f, "mpn": mpn_of(keep), "subckt": mpn_of(keep),
                                   "datasheet": ds, "changed": changed})
             fixed[keep["id"]] = f
+    for mpn, ds, changed in NEW_PARTS:
+        out["regulator"]["fix"].append({"id": None, "file": f"library/raw-fix/audit/regulator/{mpn}.lib", "mpn": mpn,
+                                        "subckt": mpn, "kind": "regulator", "datasheet": ds, "changed": changed,
+                                        "new": True})
     for k in out:
         out[k]["flags"] = [x for x in out[k]["flags"] if x["id"] not in gone and x["id"] not in fixed]
         for rec in out[k]["checked"]:
@@ -926,6 +930,31 @@ FIXES = [
      "Bordodynov LM79xx model with R22 = 5.51k (family fit Vout = 4.64 V + 0.9715 V/kOhm x R22): -10.04 V at -13 V "
      "in; the only catalog LM7910 (ETech LM79xx.txt) does not regulate"),
 ]
+
+# parts the catalog never had (new models in library/raw-fix/audit/regulator/, benched; fix records with id null)
+AMS_DS = "http://www.advanced-monolithic.com/pdf/ds1117.pdf (read from https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf)"
+NEW_PARTS = (
+    [(f"AMS1117-{v}", AMS_DS,
+      f"new behavioural LDO model from the AMS1117 datasheet: {v} V +-1 %, dropout 1.1 V at 800 mA (regulates at "
+      f"VIN - VOUT = 1.3 V), current limit 1.1 A, Iq 5 mA, load regulation 4 mV (0.01-0.8 A); pins GND OUT IN")
+     for v in ("1.2", "1.5", "1.8", "2.5", "2.85", "3.3", "5.0")]
+    + [("AMS1117-ADJ", AMS_DS,
+        "new behavioural LDO model from the AMS1117 datasheet: 1.25 V between OUT and ADJ (1.246-1.250 V benched, "
+        "datasheet 1.238-1.262), Iadj 55 uA, 5 mA minimum load through OUT, dropout 1.1 V at 800 mA, 1.1 A limit; "
+        "pins ADJ OUT IN")]
+    + [(f"LM78L{v:02d}", "https://www.ti.com/lit/ds/symlink/lm78l.pdf",
+        f"new: ETech LM78LXX core with R12 = {(v - 1.251) / 0.5492:.4g}k from the family fit (Vout = 1.251 V + "
+        f"0.5492 V/kOhm x R12); benched {b}") for v, b in ((6, "6.009 V at 9 V in / 10 mA, 5.981 V at 80 mA"),
+                                                           (10, "10.04 V / 10 mA, 9.996 V / 80 mA"),
+                                                           (18, "18.13 V / 10 mA, 18.05 V / 80 mA"),
+                                                           (24, "24.21 V / 10 mA, 24.13 V / 80 mA"))]
+    + [(f"UA78M{v:02d}", "https://www.ti.com/lit/ds/symlink/ua78m.pdf",
+        f"new: TI / Wierzba uA78M macro-model (UA78M12/27C) with RFB1 = {5000 * (v / 3.7 - 1):.6g} ohm (Vout = 3.7 V x "
+        f"(1 + RFB1 / 5k)); benched {b}") for v, b in ((6, "5.992 V at 9 V in / 20 mA, 5.991 V at 300 mA"),
+                                                       (8, "7.985 / 7.985 V"), (9, "8.982 / 8.982 V"),
+                                                       (10, "9.978 / 9.978 V"), (18, "17.95 / 17.95 V"),
+                                                       (24, "23.94 / 23.94 V"))]
+)
 
 # broken copies whose part has a correct model under its vendor's full MPN: dropped onto that model
 EQUIV_DROPS = [
