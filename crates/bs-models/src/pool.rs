@@ -55,6 +55,24 @@ struct Child2 {
     done: usize,
 }
 
+/// Wait for a worker to exit, at most `limit`; after that leave it. A worker killed while ngspice spins in a stuck
+/// thread can stay in the process list for hours with its CPU time still rising (Windows, 31 Oct: an op-amp model's
+/// worker at 64 min CPU), and an unbounded `wait()` on it blocked the whole validation run. It holds no lock and no
+/// file the run needs, so the run carries on without it.
+fn reap(child: &mut Child, limit: Duration) {
+    let t0 = Instant::now();
+    while t0.elapsed() < limit {
+        match child.try_wait() {
+            Ok(Some(_)) | Err(_) => return,
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+    eprintln!("models validate: worker {} did not exit after it was stopped; left behind", child.id());
+}
+
+/// [`reap`]'s limit after a kill or a closed stdin.
+const REAP_LIMIT: Duration = Duration::from_secs(10);
+
 fn spawn(o: &PoolOpts) -> std::io::Result<Child2> {
     let mut cmd = Command::new(&o.program);
     cmd.args(&o.args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
@@ -115,7 +133,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                     if cur.as_ref().map(|c| c.done >= o.recycle).unwrap_or(false) {
                         if let Some(mut c) = cur.take() {
                             drop(c.stdin);
-                            let _ = c.child.wait();
+                            reap(&mut c.child, REAP_LIMIT);
                         }
                     }
                     if cur.is_none() {
@@ -168,7 +186,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 let _ = tx.send(out);
                             }
                             if dead {
-                                let _ = c.child.wait();
+                                reap(&mut c.child, REAP_LIMIT);
                                 cur = None;
                                 continue;
                             }
@@ -179,7 +197,8 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             }
                         }
                         Ok(None) => {
-                            let code = c.child.wait().ok().and_then(|s| s.code());
+                            reap(&mut c.child, REAP_LIMIT);
+                            let code = c.child.try_wait().ok().flatten().and_then(|s| s.code());
                             cur = None;
                             let reason = format!("ngspice crashed the worker process on this model{during} (exit code {}).", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into()));
                             // a crash on the raw text: run the converted deck alone in a fresh worker (as after
@@ -201,7 +220,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                         }
                         Err(RecvTimeoutError::Timeout) | Err(RecvTimeoutError::Disconnected) => {
                             let _ = c.child.kill();
-                            let _ = c.child.wait();
+                            reap(&mut c.child, REAP_LIMIT);
                             cur = None;
                             let reason = format!("No answer within {:.0} s (ngspice hung on this model{during}); the worker was killed.", o.job_timeout.as_secs_f64());
                             // hung on the raw text: the converted deck alone gets its own try (as after a crash)
@@ -234,7 +253,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
             }
             if let Some(mut c) = cur.take() {
                 drop(c.stdin);
-                let _ = c.child.wait();
+                reap(&mut c.child, REAP_LIMIT);
             }
         }));
     }
@@ -500,6 +519,20 @@ fn sig(x: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reap_does_not_wait_forever_for_a_process_that_will_not_exit() {
+        // a process still running when reap's limit is up: reap returns after about the limit, not when it ends
+        let mut c = if cfg!(windows) { Command::new("ping").args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).spawn() } else { Command::new("sleep").arg("30").spawn() }.unwrap();
+        let t0 = Instant::now();
+        reap(&mut c, Duration::from_millis(300));
+        assert!(t0.elapsed() < Duration::from_secs(5), "reap waited {:?}", t0.elapsed());
+        let _ = c.kill();
+        // and one that has exited is reaped at once
+        let mut d = if cfg!(windows) { Command::new("cmd").args(["/C", "exit 0"]).spawn() } else { Command::new("true").spawn() }.unwrap();
+        reap(&mut d, Duration::from_secs(10));
+        assert!(matches!(d.try_wait(), Ok(Some(_))));
+    }
 
     fn tmp_dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("bs-models-{name}-{}", std::process::id()));
