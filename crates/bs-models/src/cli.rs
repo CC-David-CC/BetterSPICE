@@ -218,6 +218,10 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
                 if let Some(j) = by_id.get(&o.id) {
                     pool_enc.push(j.clone());
                 }
+                // the PSpice phase decides it; until then keep the verdict PSpice gave before
+                if status.get(&o.id).is_some_and(|v| v.get("sim").and_then(|x| x.as_str()) == Some("pspice")) {
+                    return;
+                }
             }
             match pool::params_record(&o) {
                 Some(p) => {
