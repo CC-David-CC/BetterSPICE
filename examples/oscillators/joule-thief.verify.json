@@ -1,0 +1,8 @@
+{
+ "note": "Free-running blocking oscillator. The first pulse comes from round-off at the unstable DC point: ngspice fires at 206 us and the engine at 345 us; both then pulse with the same 317 us period and 74 us width. Compared from 0.7 ms by period, mean, rms and the 2 % / 98 % levels over whole periods.",
+ "periodicFrom": 0.0007,
+ "analyses": [
+  {"type": "op"},
+  {"type": "tran", "stop": 0.002, "maxStep": 1e-06}
+ ]
+}

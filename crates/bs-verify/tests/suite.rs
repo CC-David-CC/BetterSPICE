@@ -146,3 +146,42 @@ fn behavioural_blocks_run_in_ngspice() {
     let hin_up = crossing(&w.x, &hin, 2.5, true, 6e-6).unwrap();
     assert!((hin_up - lin_dn - 200e-9).abs() < 30e-9, "LIN falls {lin_dn:e}, HIN rises {hin_up:e}");
 }
+
+/// The twelve examples that failed `verify --all` after the cuk fix, and why each passes now (project notes).
+#[test]
+fn free_running_oscillators_agree_in_steady_state() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    // the start-up is set by round-off: pointwise they differ by a whole swing, periodic steady state agrees
+    for rel in ["oscillators/bjt-astable-multivibrator.bsc", "oscillators/joule-thief.bsc"] {
+        let r = bs_verify::verify_file(&example(rel));
+        assert!(r.pass, "{rel}:\n{}", bs_verify::text_table(&[r.clone()], false));
+        let tran = r.analyses.iter().find(|a| a.kind == "tran").unwrap();
+        assert!(tran.signals.iter().any(|s| s.reference == "periodic"), "{rel} should pass through the periodic check");
+    }
+}
+
+#[test]
+fn sampling_error_of_a_coarse_max_step_passes_against_the_fine_reference() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    // bias-tee: 10 points per 10 MHz period; both simulators are 9.5 mV from the converged answer, ours is 14 fV off it at
+    // the fine settings
+    let r = bs_verify::verify_file(&example("rf/bias-tee.bsc"));
+    assert!(r.pass, "{}", bs_verify::text_table(&[r.clone()], false));
+    let tran = r.analyses.iter().find(|a| a.kind == "tran").unwrap();
+    assert!(tran.signals.iter().any(|s| s.reference == "fine"));
+}
+
+#[test]
+fn ngspice_that_stops_at_the_suite_reltol_is_compared_at_a_looser_one() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    let r = bs_verify::verify_file(&example("power-and-drives/h-bridge-motor.bsc"));
+    assert!(r.pass, "{}", bs_verify::text_table(&[r.clone()], false));
+    let tran = r.analyses.iter().find(|a| a.kind == "tran").unwrap();
+    assert!(tran.note.contains("Timestep too small") && tran.note.contains("reltol"), "{:?}", tran.note);
+}

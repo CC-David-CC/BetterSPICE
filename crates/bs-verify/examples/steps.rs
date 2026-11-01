@@ -21,6 +21,10 @@ fn main() {
         let r = e.step();
         let who = e.lte_dev.map(|i| e.parts[i].id.clone()).unwrap_or_default();
         if e.t >= t0 && e.t <= t1 || r.is_err() {
+            if std::env::var("STEPS_V").is_ok() {
+                let v: Vec<String> = e.net_names.iter().zip(e.x.iter()).map(|(n, x)| format!("{n}={x:.4e}")).collect();
+                println!("  x: {}", v.join(" "));
+            }
             println!("t={:.9e} h_last={:.3e} next h={:.3e} rejected+={} lte={who} iters={} fail_devs={:?} {}", e.t, e.h_last, e.h, e.rejected - rej, e.iters, e.last_fail_devs.iter().map(|&i| e.parts[i].id.clone()).collect::<Vec<_>>(), r.as_ref().err().map(|d| d.message.clone()).unwrap_or_default());
         }
         rej = e.rejected;

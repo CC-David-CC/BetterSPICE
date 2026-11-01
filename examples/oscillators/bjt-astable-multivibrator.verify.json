@@ -1,0 +1,8 @@
+{
+ "note": "Free-running astable multivibrator. It starts from the symmetric DC point (both transistors saturated) and the first flip is set by round-off, so ngspice and the engine begin the cycle 1-8 ms apart; after that both give the same square waves. Compared from 150 ms (the start-up is over) by period, mean, rms and the 2 % / 98 % levels over whole periods.",
+ "periodicFrom": 0.15,
+ "analyses": [
+  {"type": "op"},
+  {"type": "tran", "stop": 0.4, "maxStep": 0.0001}
+ ]
+}

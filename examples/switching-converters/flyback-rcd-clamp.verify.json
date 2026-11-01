@@ -1,0 +1,8 @@
+{
+ "note": "Flyback with an RCD clamp. ngspice cannot finish the transient at the suite reltol 1e-6 (Timestep too small at a gate edge), so it is run at the first looser reltol that completes. The coupled-inductor secondary and its diode chatter at a few MHz in both simulators (a trapezoidal-rule artifact of the leakage inductance and the junction capacitance), so the chatter's phase differs from one simulator to the other; from 400 us on the converter is compared by period, mean, rms and 2 % / 98 % levels over whole periods. I(V1) of the operating point is left out: ngspice reports 1.1 nA there although the current through T1 is 49 pA (it varies from 1.1 nA to -0.03 nA with the 1 uOhm winding resistance of the netlist, ngspice's matrix round-off).",
+ "periodicFrom": 0.0004,
+ "analyses": [
+  {"type": "op", "signals": ["V(N@8,17)", "V(N@8,27)", "V(DRAIN)", "V(CLAMP)", "V(N@16,21)", "V(OUT)", "I(T1.p1)", "I(T1.s1)", "I(VG)"]},
+  {"type": "tran", "stop": 0.0008, "maxStep": 1e-07}
+ ]
+}

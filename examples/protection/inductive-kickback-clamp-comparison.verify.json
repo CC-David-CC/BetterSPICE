@@ -1,0 +1,8 @@
+{
+ "note": "Three coils switched by one pulse. The bare coil rings to kilovolts and its drain-bulk diode and reverse channel clamp the swing; that circuit only converges for both simulators at the default abstol (1 pA), so the abstol relaxation of the auto spec is not applied.",
+ "options": {"abstol": 1e-12},
+ "analyses": [
+  {"type": "op"},
+  {"type": "tran", "stop": 0.004, "maxStep": 4e-06}
+ ]
+}

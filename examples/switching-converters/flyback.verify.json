@@ -1,0 +1,8 @@
+{
+ "note": "Flyback with an RCD clamp. ngspice cannot finish the transient at the suite reltol 1e-6 (Timestep too small after a gate edge, for every option tried), so it is run at the first looser reltol that completes (1e-4). The coupled-inductor secondary and its diode ring at a few MHz in both simulators, so the phase of that ringing does not reproduce; from 5 ms on the converter is compared by period, mean, rms and 2 % / 98 % levels over whole periods.",
+ "periodicFrom": 0.005,
+ "analyses": [
+  {"type": "op"},
+  {"type": "tran", "stop": 0.01, "maxStep": 5e-08}
+ ]
+}

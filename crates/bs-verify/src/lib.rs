@@ -10,6 +10,7 @@ pub mod compare;
 pub mod html;
 pub mod measure;
 pub mod par;
+pub mod periodic;
 pub mod plot;
 pub mod report;
 pub mod vendor;
@@ -79,6 +80,12 @@ pub struct Spec {
     /// that is an approximation of the ngspice one by design (lumped-loss line vs LTRA).
     #[serde(rename = "tranTol")]
     pub tran_tol: Option<f64>,
+    /// Free-running oscillator (multivibrator, blocking oscillator): its first transition is set by round-off, so two
+    /// correct simulators start the cycle at different times. A transient signal that fails the point-by-point test
+    /// is then compared from this time on by what does not depend on the phase (period, and over whole periods the
+    /// mean, rms and 2 % / 98 % levels; see `periodic.rs`).
+    #[serde(rename = "periodicFrom")]
+    pub periodic_from: Option<f64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -200,6 +207,9 @@ pub struct AnalysisResult {
     pub ours_ms: f64,
     pub ng_ms: f64,
     pub pass: bool,
+    /// How the analysis was run when it differs from the suite settings (ngspice stopped at the suite reltol).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -424,6 +434,11 @@ thread_local! {
     static TRAN_TOL: std::cell::Cell<f64> = const { std::cell::Cell::new(TRAN_FRAC) };
 }
 
+thread_local! {
+    /// `Spec::periodic_from` of the circuit being verified.
+    static PERIODIC_FROM: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+
 fn tran_frac() -> f64 {
     TRAN_TOL.with(|t| t.get())
 }
@@ -546,8 +561,28 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
     let reltol = spec.reltol.unwrap_or(SUITE_RELTOL);
     EXTRA.with(|e| *e.borrow_mut() = spec.options.iter().map(|(k, v)| (k.clone(), *v)).collect());
     TRAN_TOL.with(|t| t.set(spec.tran_tol.unwrap_or(TRAN_FRAC)));
+    PERIODIC_FROM.with(|p| p.set(spec.periodic_from));
     for a in &spec.analyses {
         let mut ar = run_analysis(&c, a, reltol, reltol, &spec.signals);
+        // ngspice gives up on some switching circuits at the suite's tight reltol ("Timestep too small" a few ns after a
+        // gate edge, whatever the options): the circuit is then compared at the next looser reltol it completes at,
+        // for both simulators, and the analysis says so
+        let mut reltol = reltol;
+        if matches!(a, AnalysisSpec::Tran { .. }) && spec.reltol.is_none() && ngspice_stalled(&ar) {
+            for rt in STALL_LADDER {
+                let r2 = run_analysis(&c, a, rt, rt, &spec.signals);
+                if r2.error.is_none() || !ngspice_stalled(&r2) {
+                    let first = ar.error.clone().unwrap_or_default();
+                    ar = r2;
+                    reltol = rt;
+                    ar.note = format!(
+                        "ngspice stops at the suite reltol {SUITE_RELTOL:e} ({}); both simulators were run at reltol {rt:e}",
+                        first.split(" | ").next().unwrap_or("").trim_start_matches("ngspice tran failed: ngspice simulation failed: ")
+                    );
+                    break;
+                }
+            }
+        }
         if ar.error.is_none() && ar.signals.iter().any(|s| !s.pass) {
             match a {
                 AnalysisSpec::Tran { stop, max_step, .. } => refine_tran(&c, *stop, *max_step, reltol, &mut ar),
@@ -563,6 +598,14 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
     }
     r.pass = r.error.is_none() && !r.analyses.is_empty() && r.analyses.iter().all(|a| a.pass);
     r
+}
+
+/// Looser reltols tried, in order, when ngspice cannot finish a transient at the suite reltol.
+const STALL_LADDER: [f64; 3] = [1e-5, 1e-4, 1e-3];
+
+/// ngspice's own "Timestep too small" failure of the transient (not ours, not a netlist error).
+fn ngspice_stalled(ar: &AnalysisResult) -> bool {
+    ar.error.as_deref().map(|e| e.starts_with("ngspice tran failed") && e.contains("Timestep too small")).unwrap_or(false)
 }
 
 fn options_line(reltol: f64) -> String {
@@ -760,6 +803,21 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
             let wanted = if wanted.is_empty() { default_signals(c, &names) } else { wanted };
             // ngspice dc sweeps can run downward; sort its scale
             let (ngx, ng_perm) = sorted_with_perm(&ng.x);
+            // a free-running oscillator: the phase reference is the first signal that is a clean periodic wave in both simulators
+            let phase = if is_tran {
+                PERIODIC_FROM.with(|p| p.get()).and_then(|from| {
+                    wanted.iter().find_map(|w| {
+                        let os = ours.get(w)?;
+                        let ns = ng.get(&ng_name(c, w)?)?;
+                        let ngy: Vec<f64> = ng_perm.iter().map(|&i| ns.values[i]).collect();
+                        let yo: Vec<f64> = grid.iter().map(|&x| interp(&ours.t, &os.values, x)).collect();
+                        let yr: Vec<f64> = grid.iter().map(|&x| interp(&ngx, &ngy, x)).collect();
+                        periodic::pilot(&grid, &yo, &yr, from)
+                    })
+                })
+            } else {
+                None
+            };
             for w in &wanted {
                 let Some(os) = ours.get(w) else {
                     ar.signals.push(missing(w, "bs-engine has no such signal"));
@@ -779,13 +837,21 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                 let st = stats(&grid, &yo, &yr);
                 let unit = if os.unit == "A" { "A" } else { "V" };
                 let abs_floor = if unit == "V" { OP_ABS_V } else { OP_ABS_I };
-                let (tol, detail, pass);
+                let tol;
+                let (detail, mut pass): (String, bool);
                 let mut edge: Option<EdgeCheck> = None;
+                let mut periodic: Option<periodic::Periodic> = None;
                 if is_tran {
                     tol = (tran_frac() * st.range).max(abs_floor.max(OP_REL * st.max_ref));
                     let pointwise = st.max_abs <= tol;
                     edge = if pointwise { None } else { edge_check(c, *stop, &ours.t, &os.values, &ngx, &ngy, tol) };
                     pass = pointwise || edge.as_ref().map(|e| e.pass).unwrap_or(false);
+                    if !pass {
+                        if let Some(from) = PERIODIC_FROM.with(|p| p.get()) {
+                            periodic = periodic::check(&grid, &yo, &yr, from, abs_floor.max(OP_REL * st.max_ref), phase.as_ref());
+                            pass = periodic.as_ref().map(|p| p.pass).unwrap_or(false);
+                        }
+                    }
                     detail = format!(
                         "max |err| {} at t = {} (ours {}, ngspice {}), {:.4} % of range {} (flat signals: of the op-tolerance floor / 0.1 %); tolerance {}",
                         fmt(st.max_abs, unit),
@@ -830,13 +896,25 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     ours_at: st.ours_at,
                     ref_at: st.ref_at,
                     tol,
-                    detail: match &edge {
-                        Some(e) => format!("{detail} | edge-aware: {}", e.detail),
-                        None => detail,
+                    detail: {
+                        let mut d = match &edge {
+                            Some(e) => format!("{detail} | edge-aware: {}", e.detail),
+                            None => detail,
+                        };
+                        if let Some(p) = &periodic {
+                            d = format!("{d} | {}", p.detail);
+                        }
+                        d
                     },
                     pass,
                     diagnosis: String::new(),
-                    reference: if edge.as_ref().map(|e| e.pass).unwrap_or(false) { "edge".into() } else { String::new() },
+                    reference: if periodic.as_ref().map(|p| p.pass).unwrap_or(false) {
+                        "periodic".into()
+                    } else if edge.as_ref().map(|e| e.pass).unwrap_or(false) {
+                        "edge".into()
+                    } else {
+                        String::new()
+                    },
                     plot: Some(PlotData { x: dx, ours: dy[0].clone(), ngspice: dy[1].clone(), ..Default::default() }),
                 });
             }
@@ -1185,7 +1263,9 @@ fn refine_static(c: &Circuit, a: &AnalysisSpec, reltol: f64, sig: &[String], ar:
 /// For failing transient signals: rerun ngspice with a 20x smaller max step (and reltol / 100) as a
 /// reference and say which simulator is closer to it, so a finding names the right side.
 fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut AnalysisResult) {
-    let fine_step = max_step / 20.0;
+    // 20x finer than the example's step; 10x or 5x when 20x would pass the limit of a million points (flyback: 10 ms at 50 ns)
+    let factor = [20.0, 10.0, 5.0].into_iter().find(|f| stop / (max_step / f) <= 1e6).unwrap_or(20.0);
+    let fine_step = max_step / factor;
     let fine_rel = (reltol / 100.0).max(1e-12);
     if stop / fine_step > 1e6 {
         for sg in ar.signals.iter_mut().filter(|s| !s.pass) {
@@ -1276,6 +1356,34 @@ fn refine_tran(c: &Circuit, stop: f64, max_step: f64, reltol: f64, ar: &mut Anal
         } else {
             " -> both are similarly far from the reference"
         });
+        // The point-by-point mismatch at the example's step is the step's own sampling error when
+        //  (a) ours is within the tolerance of the fine reference and ngspice is not (ngspice is the less accurate side), or
+        //  (b) ours at the fine settings is within the tolerance of ngspice at the fine settings and ours is not the less
+        //      accurate side at the example's step: both simulators agree once the step resolves the waveform.
+        // Never applied to a signal whose fine runs still differ by more than the tolerance (a model difference).
+        let ours_fine_err = ours_fine.as_ref().and_then(|of| {
+            let ofs = of.get(&sg.name)?;
+            let yof: Vec<f64> = g.iter().map(|&x| interp(&of.t, &ofs.values, x)).collect();
+            Some(stats(&g, &yof, &yf).max_abs)
+        });
+        let fine_ok = ours_fine_err.map(|e| e <= sg.tol).unwrap_or(false);
+        if so.max_abs <= sg.tol && sn.max_abs > sg.tol {
+            sg.pass = true;
+            sg.reference = "fine".into();
+            d.push_str(&format!(
+                " -> PASS against the fine reference: ours is within the tolerance {} of ngspice at max step {}; the mismatch at the example's step is ngspice's step error",
+                fmt(sg.tol, &sg.unit),
+                bs_engine::diag::eng(fine_step, "s")
+            ));
+        } else if fine_ok && so.max_abs <= 2.0 * sn.max_abs {
+            sg.pass = true;
+            sg.reference = "fine".into();
+            d.push_str(&format!(
+                " -> PASS against the fine reference: at max step {} ours agrees with ngspice within the tolerance {} (the mismatch at the example's step is sampling error shared by both)",
+                bs_engine::diag::eng(fine_step, "s"),
+                fmt(sg.tol, &sg.unit)
+            ));
+        }
         sg.diagnosis = d;
     }
 }
@@ -1496,6 +1604,8 @@ pub fn result_word(sg: &SignalResult) -> &'static str {
     match (sg.pass, sg.reference.as_str()) {
         (true, "converged") => "PASS*",
         (true, "edge") => "PASS~",
+        (true, "fine") => "PASS^",
+        (true, "periodic") => "PASS#",
         (true, _) => "PASS",
         _ => "FAIL",
     }

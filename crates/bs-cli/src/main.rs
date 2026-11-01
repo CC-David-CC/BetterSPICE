@@ -590,6 +590,19 @@ fn cmd_verify(args: &Args) -> ExitCode {
     if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "edge") {
         println!("PASS~ = pointwise error is interpolation at fast edges: window integrals between source corners and settled values agree (edge-aware check).");
     }
+    if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "fine") {
+        println!("PASS^ = pointwise error is the sampling error of the example's max step: against ngspice run at a 5-20x finer step, ours is within the tolerance (or both are).");
+    }
+    if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "periodic") {
+        println!("PASS# = periodic steady state (periodicFrom in the .verify.json): the phase of a start-up set by round-off, or of numerical chatter, does not reproduce between simulators; period, mean, rms and 2 % / 98 % levels over whole periods agree.");
+    }
+    for r in &results {
+        for a in &r.analyses {
+            if !a.note.is_empty() {
+                println!("note: {} {}: {}", Path::new(&r.file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), a.kind, a.note);
+            }
+        }
+    }
     if let Some(h) = args.opt(&["html"]) {
         // approximate-class measurements go with the curated suite report
         let approx = if all { vec![] } else { bs_verify::approx::run_all(bs_verify::vendor::default_library().as_deref()) };
