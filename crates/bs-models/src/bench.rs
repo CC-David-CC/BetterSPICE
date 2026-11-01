@@ -411,6 +411,51 @@ impl MosDrive {
     pub const DEPLETION: MosDrive = MosDrive { vg: 10.0, vd: 10.0, depletion: true };
 }
 
+/// A DC sweep of a grounded voltage source run as a slow transient ramp of that source (`ramp` seconds from `start` to `stop`) instead:
+/// the DC sweep starts every point from the previous solution and can jump to another operating point of the same equations (Infineon
+/// OptiMOS L1 cards: 3.9e8 A at a gate voltage just above the threshold), while the ramp carries the device's capacitances along and
+/// follows the trajectory physical circuits take. Returns the bench and the node the source drives (the sweep axis of `ramp_plot`);
+/// None when the bench is no DC sweep of such a source.
+pub fn ramp_bench(b: &Bench, ramp: f64) -> Option<(Bench, String)> {
+    let Ana::Dc { src, start, stop, .. } = &b.ana else { return None };
+    let (start, stop) = (*start, *stop);
+    let mut nb = b.clone();
+    let mut node = None;
+    for e in nb.els.iter_mut() {
+        if let El::V { name, p, n, src: s } = e {
+            if name.eq_ignore_ascii_case(src) && n == "0" && matches!(s, Src::Dc(_)) {
+                node = Some(p.clone());
+                *s = Src::Pulse { v1: start, v2: stop, td: 0.0, tr: ramp, pw: ramp * 10.0, per: ramp * 20.0 };
+            }
+        }
+    }
+    let node = node?;
+    nb.ana = Ana::Tran { step: ramp / 400.0, stop: ramp };
+    Some((nb, node))
+}
+
+/// The plot of a `ramp_bench` run as the plot of the DC sweep it replaces: the sweep axis is the ramped node's voltage, points where
+/// it has not moved on in the sweep direction are dropped.
+pub fn ramp_plot(p: &crate::ng::Plot, node: &str, dir: f64) -> Option<crate::ng::Plot> {
+    let x = p.get(&format!("v({node})"))?;
+    let mut keep = vec![];
+    let mut last = f64::NEG_INFINITY * dir.signum();
+    for (i, &xi) in x.iter().enumerate() {
+        if (xi - last) * dir.signum() > 1e-9 || keep.is_empty() {
+            keep.push(i);
+            last = xi;
+        }
+    }
+    let mut q = crate::ng::Plot::default();
+    q.x = keep.iter().map(|&i| x[i]).collect();
+    for (k, v) in &p.v {
+        if v.len() == x.len() {
+            q.v.insert(k.clone(), keep.iter().map(|&i| v[i]).collect());
+        }
+    }
+    Some(q)
+}
+
 pub fn discrete_subckt_drive(class: Class, d: MosDrive) -> Vec<Bench> {
     let mut b = discrete(class, None);
     if let Class::Mos { pch, .. } = class {
@@ -798,5 +843,31 @@ mod tests {
         // the drive passes the drain-current check with a few hundred mA into the 10 Ohm load
         assert_eq!(MosDrive::LOW.vd, 4.5);
         assert!(MosDrive::LOW.vg < 6.0);
+    }
+
+    #[test]
+    fn dc_sweep_becomes_a_ramp_of_the_swept_source() {
+        let b = &discrete_subckt(Class::Mos { pch: false, vdmos: true })[0];
+        let (r, node) = ramp_bench(b, 1e-4).expect("transfer is a sweep of VGS");
+        assert_eq!(node, "bsg");
+        let l = r.spice_lines('X', "M1");
+        assert!(l.iter().any(|s| s.starts_with("VGS bsg 0 DC 0 PULSE(0 10 0 1e-4 1e-4 1e-3 2e-3)")), "{l:?}");
+        assert!(l.last().unwrap().starts_with(".tran 2.5e-7 1e-4"), "{l:?}");
+        // an AC bench is no sweep
+        assert!(ramp_bench(&Bench { name: "ac".into(), els: vec![], ana: Ana::Ac { f1: 1.0, f2: 10.0, ppd: 1 }, reltol: 1e-4 }, 1e-4).is_none());
+    }
+
+    #[test]
+    fn ramp_plot_is_a_sweep_plot_in_the_sweep_direction() {
+        let mut p = crate::ng::Plot::default();
+        p.x = vec![0.0, 1.0, 2.0, 3.0, 4.0];
+        p.v.insert("v(bsg)".into(), vec![0.0, 0.0, 1.0, 2.0, 2.0]);
+        p.v.insert("i(vds)".into(), vec![-1.0, -1.1, -2.0, -3.0, -3.1]);
+        let q = ramp_plot(&p, "bsg", 1.0).unwrap();
+        assert_eq!(q.x, vec![0.0, 1.0, 2.0]);
+        assert_eq!(q.get("i(vds)").unwrap(), &vec![-1.0, -2.0, -3.0]);
+        // a negative sweep (P-channel)
+        p.v.insert("v(bsg)".into(), vec![0.0, 0.0, -1.0, -2.0, -2.0]);
+        assert_eq!(ramp_plot(&p, "bsg", -1.0).unwrap().x, vec![0.0, -1.0, -2.0]);
     }
 }

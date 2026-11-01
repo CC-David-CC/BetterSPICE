@@ -1,5 +1,5 @@
 {
- "about": "Entries whose broken verdict is a bench limit, not a settled model fault (agents J and K, follow-up round 2): current-feedback amps, power op-amps, parts the pin-role search cannot judge, regulators and MOSFETs not settled. They stay in their kind and in the catalog (rekind.py and retire.py skip them) until a bench or model fix settles each one; then remove it here. The 31 Oct list was settled by J and K (restore / rekind / retire decisions).",
+ "about": "Entries whose broken verdict is a bench limit, not a settled model fault (agents J and K, follow-up round 2): current-feedback amps, power op-amps, parts the pin-role search cannot judge, regulators and MOSFETs not settled. They stay in their kind and in the catalog (rekind.py and retire.py skip them) until a bench or model fix settles each one; then remove it here. The 31 Oct list was settled by J and K (restore / rekind / retire decisions). Round 3 (agent Q): 96 nmos and 5 regulators removed (pass with the new benches), 5 rekinds removed (see project notes).",
  "hold": {
   "008832c82a398bcd": {
    "mpn": "PB51A_AM",
@@ -36,13 +36,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "0117efc79f4b3c2b": {
-   "mpn": "SPB100N03S2-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "017ef452c789a8c6": {
    "mpn": "EL2018_EL",
    "kind": "opamp",
@@ -69,27 +62,6 @@
    "kind": "opamp",
    "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 328 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 201 1000 99 50 40). ",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "03e6e7a458ace6e2": {
-   "mpn": "SPP80N06S2L-07_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "045f212fe905b47f": {
-   "mpn": "BSO301SN",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "04a06671e87789d2": {
-   "mpn": "SPB80N04S2L-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "0556e09bfce848b7": {
@@ -183,20 +155,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "0f96f47d41cb3d0e": {
-   "mpn": "NCP1400ASN50T1",
-   "kind": "regulator",
-   "why": "line bench: oops Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench ncp1400asn50t1 line | Error: unknown subckt: xdut.x5.x4 xdut.x5.ramp xdut.x5.4 xdut.x5.cmp xdut.x5.compar xdut.x5.5} 100m} | in line no. 41 from file",
-   "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "108025aa346cbe4a": {
-   "mpn": "SPD100N03S2L-04_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "114b8de830ceb57d": {
    "mpn": "ald1703/sa/AL",
    "kind": "opamp",
@@ -204,25 +162,11 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "11fb25ba34c2f9e4": {
-   "mpn": "SPP80N06S2L-06",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "1211cf7f0ae6b6d1": {
    "mpn": "LM7815C",
    "kind": "regulator",
    "why": "ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: No compatibility mode selected! | Circuit: * bspice model bench lm7815c line | Error in netlist line no. 41, new internal line no. 37: | ; sign expecte",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "124258b423150d59": {
-   "mpn": "SPB80N06S2L-07_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "12e5e5293918575c": {
@@ -244,13 +188,6 @@
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "13c9fce53a1c4fca": {
-   "mpn": "SPP80N06S2L-05_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "141ef6f0eb926fb3": {
@@ -295,13 +232,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "16dd4a4230612039": {
-   "mpn": "SPB80N08S2L-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "178c848177dda727": {
    "mpn": "PMOS",
    "kind": "pmos",
@@ -337,13 +267,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "1cf9e9311c3d75fa": {
-   "mpn": "SPI80N08S2-07R_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "1d10c5b498185d1f": {
    "mpn": "LT1763_5",
    "kind": "regulator",
@@ -372,13 +295,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "1f7b4634e0828c16": {
-   "mpn": "NCP1400ASN19T1",
-   "kind": "regulator",
-   "why": "line bench: oops Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench ncp1400asn19t1 line | Error: unknown subckt: xdut.x5.x4 xdut.x5.ramp xdut.x5.4 xdut.x5.cmp xdut.x5.compar xdut.x5.5} 100m} | in line no. 41 from file",
-   "by": "K/J",
-   "since": "2026-11-01"
-  },
   "1f86dca2ecbbc6dc": {
    "mpn": "MAX498_MX",
    "kind": "opamp",
@@ -391,20 +307,6 @@
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 1 orders and 165 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 5).",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "2062b273bb91ed6e": {
-   "mpn": "LM7812-1",
-   "kind": "regulator",
-   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 1 V from the part name; pins 1 2 3; measured Vout 10.505 V).",
-   "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "258ce4d09acb17e2": {
-   "mpn": "IPB100N06S3L-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "25e94582dd245784": {
@@ -447,27 +349,14 @@
    "kind": "nmos",
    "why": "True",
    "by": "K",
-   "since": "2026-11-01"
+   "since": "2026-11-01",
+   "q": "generic 4-pin cell card (razavi/Ring_3), no real part: bench does not drive it; keep or retire as generic"
   },
   "28be760b524d00c8": {
    "mpn": "MAX436_MX",
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 206 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "28d259c3ef0427e1": {
-   "mpn": "SPP80N03S2L-04",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "28db3b864cd02cac": {
-   "mpn": "SPP80N06S2L-H5",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "29313d3d8b54f416": {
@@ -484,32 +373,11 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "2d404442d2dc3aae": {
-   "mpn": "SPB100N08S2-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "2daf042dc108c5c1": {
    "mpn": "UA776H_ST",
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 292 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 3 2 4 5).",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "2e32f356b0c3f6bf": {
-   "mpn": "SPP80N06S2-H5_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "316cd3cdf3a8c9f3": {
-   "mpn": "SPB100N08S2L-07_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "3174071d53b86206": {
@@ -519,25 +387,11 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "3290062214f07406": {
-   "mpn": "SPB80N08S2L-07_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "337e7069e32bd77b": {
    "mpn": "MC7905C",
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins Input Output Ground; measured Vout 4.725 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "3553e39a6a4e81e8": {
-   "mpn": "SPB80N06S2L-05_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "35acf66ca5cbfce8": {
@@ -575,20 +429,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "387e52e17d69767a": {
-   "mpn": "DE475-102N20A",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "38ea80a29bc43da5": {
-   "mpn": "BSO4420",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "397a62b8718e0ee2": {
    "mpn": "MAX4361",
    "kind": "opamp",
@@ -617,13 +457,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "3bb2b349df0122e4": {
-   "mpn": "SPB100N03S2-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "3be7d24ccb6718a9": {
    "mpn": "TPS73101",
    "kind": "regulator",
@@ -638,20 +471,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "3d011bcd0e48e995": {
-   "mpn": "SPP100N06S2L-05",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "3d0eff70cdbca6ca": {
-   "mpn": "CPM2-1200-0040B",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "3d326ad56f4c447a": {
    "mpn": "AL2706DA_AL",
    "kind": "opamp",
@@ -664,13 +483,6 @@
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 560 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "3fdfc986e2dd6f94": {
-   "mpn": "SPB100N04S2L-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "404a6ced541d0a50": {
@@ -736,20 +548,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "4889e0fc4857a619": {
-   "mpn": "SPB80N06S2L-06",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "488f31e26d32195a": {
-   "mpn": "SPB80N06S2-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "48a216d481555007": {
    "mpn": "MAX4147_MX",
    "kind": "opamp",
@@ -792,13 +590,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "4b3acac4e4cc9873": {
-   "mpn": "SPP80N06S2L-09",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "4bbdf998b01c7d4b": {
    "mpn": "CLC522",
    "kind": "opamp",
@@ -825,13 +616,6 @@
    "kind": "comparator",
    "why": "Runs (works), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 112 electrical probes of supply and signal pins; pins 4 3 11 2",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "4cee12a17cc85223": {
-   "mpn": "DE150-501N04A",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "4d40e044b8d60d94": {
@@ -890,34 +674,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "52d352e803f4b10f": {
-   "mpn": "SPI80N03S2-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "52e9a36d0f0408ff": {
-   "mpn": "SPP80N06S2L-09_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "52fd9e9c2977a135": {
-   "mpn": "SPP100N06S2L-05_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "538980eba35e2f59": {
-   "mpn": "SPP100N04S2L-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "53a9995ae04116d1": {
    "mpn": "ald2706/da/AL",
    "kind": "opamp",
@@ -925,19 +681,13 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "5489c3f8cc1255c6": {
-   "mpn": "SPB80N06S2-H5_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "548a0871fd8ccd1c": {
    "mpn": "irfs52n15d",
    "kind": "nmos",
    "why": "True",
    "by": "K",
-   "since": "2026-11-01"
+   "since": "2026-11-01",
+   "q": "model fault: RDS 3 1 100 (100 ohm drain-source shunt, 0.1 A at 10 V); IRFS52N15D IDSS 25 uA at 150 V says about 6 MEG. Needs a raw-fix line, then works."
   },
   "548bc8b8ce6c6d2d": {
    "mpn": "NCP511SN30",
@@ -967,13 +717,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "58869fc5b2b7925b": {
-   "mpn": "SPD30N06S2L-13",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "58ef42335324b4e0": {
    "mpn": "VoltageRegulators_LM7805",
    "kind": "regulator",
@@ -995,13 +738,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "5b1283eaa29796dd": {
-   "mpn": "SPB80N03S2-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "5b14db70c8539ddf": {
    "mpn": "PA40",
    "kind": "opamp",
@@ -1016,38 +752,10 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "5c888174fc69db84": {
-   "mpn": "DE375-501N21A",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "5ca7b0adabe06698": {
    "mpn": "VoltageRegulators_LM337",
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins gnd _net0 _net1 _net2; measured Vout 0.000 V).",
-   "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "5cbbabd7d120be2b": {
-   "mpn": "LM7815-1",
-   "kind": "regulator",
-   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 1 V from the part name; pins 1 2 3; measured Vout 10.506 V).",
-   "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "5cd35f1552af6d02": {
-   "mpn": "SPB80N06S2L-09",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "5dcdca3dbeccafb3": {
-   "mpn": "LM7905-2",
-   "kind": "regulator",
-   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 2 V from the part name; pins 1 2 3; measured Vout 4.145 V).",
    "by": "K/J",
    "since": "2026-11-01"
   },
@@ -1063,13 +771,6 @@
    "kind": "opamp",
    "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 257 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 ",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "5e8c40999cd29999": {
-   "mpn": "SPB77N06S2-12_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "5f52fd8d1a01fd40": {
@@ -1121,13 +822,6 @@
    "by": "K",
    "since": "2026-11-01"
   },
-  "624f0f138e95e43d": {
-   "mpn": "SPB80N06S2L-09_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "625a1c9de819d72f": {
    "mpn": "ald1702/sa/AL",
    "kind": "opamp",
@@ -1140,13 +834,6 @@
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins IN ADJ OUT; measured Vout 1.980 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "646d4465366786fa": {
-   "mpn": "SPD50N06S2L-13_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "67bd2bf7f5a51218": {
@@ -1184,34 +871,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "6adc01ca60e666f3": {
-   "mpn": "IPB100N06S3-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "6c3ac75f3e1c3e55": {
-   "mpn": "SPB80N04S2L-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "6c991657271e94a1": {
-   "mpn": "SPP100N03S2-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "6d829f80acac869a": {
-   "mpn": "SPP80N06S2L-05",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "6e25f39ab5a220df": {
    "mpn": "MAX436",
    "kind": "opamp",
@@ -1233,32 +892,11 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "6ed352422da642f1": {
-   "mpn": "IPI100N06S3-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "6f0e03badbdbf057": {
-   "mpn": "SPP77N06S2-12_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "6f993b9083c38c52": {
    "mpn": "ald2706/sa/AL",
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 733 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "6fa0742cecd21478": {
-   "mpn": "DE375-102N10A",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "71ecff51d1c0abcd": {
@@ -1324,25 +962,11 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "7769a675e63934bd": {
-   "mpn": "SPD50N06S2L-13",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "7802b58f1052bcf2": {
    "mpn": "TPS73201",
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins OUT GND IN EN NR_FB; measured Vout 11.960 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "78590f6b8b472776": {
-   "mpn": "SPB80N06S2L-06_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "786520154012fc93": {
@@ -1380,13 +1004,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "7dc014bef4225221": {
-   "mpn": "SPB80N06S2-05_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "7e16b0a646114bb8": {
    "mpn": "LTC2050HV_MDB",
    "kind": "opamp",
@@ -1406,13 +1023,6 @@
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 477 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "7e72661bbb5b4272": {
-   "mpn": "SPB160N04S2L-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "7f628d9a56c983b5": {
@@ -1443,26 +1053,13 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "804d60a082b6f836": {
-   "mpn": "IPI100N06S3L-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "8055986c4b0755d1": {
-   "mpn": "SPD30N06S2L-13_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "80c680055aee7f58": {
    "mpn": "SPB160N04S2L-03",
    "kind": "nmos",
    "why": "True",
    "by": "K",
-   "since": "2026-11-01"
+   "since": "2026-11-01",
+   "q": "OptiMOS card, ramp did not pass in the run; re-run with the final build (NORAMP rerun)"
   },
   "831eec4e77dab95d": {
    "mpn": "LT1580",
@@ -1492,13 +1089,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "851bc3f4a8a3487a": {
-   "mpn": "SPB80N06S2L-05",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "853d68e197a42731": {
    "mpn": "NCP551SN33",
    "kind": "regulator",
@@ -1511,13 +1101,6 @@
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 6 3 4; measured Vout 0.000 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "8693b86a23b4c6e1": {
-   "mpn": "SPB80N03S2L-04_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "8820045c7e3188f3": {
@@ -1555,44 +1138,9 @@
    "by": "K",
    "since": "2026-11-01"
   },
-  "8b7d3158f4feb96c": {
-   "mpn": "CPM2-1700-0045B",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "8ba5e9e2c082e2bf": {
-   "mpn": "SPI80N03S2L-05_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "8d46f03c6642a758": {
-   "mpn": "SPP80N08S2L-07_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "8d873604c5538695": {
-   "mpn": "SPB100N08S2L-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "8de6232ce06d787f": {
    "mpn": "pch",
    "kind": "pmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "8f0effbe6827f31c": {
-   "mpn": "SPP80N06S2-09_L1",
-   "kind": "nmos",
    "why": "True",
    "by": "K",
    "since": "2026-11-01"
@@ -1653,27 +1201,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "92f6b8f85252c7a5": {
-   "mpn": "SPB100N04S2L-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "92f73a8da78636c3": {
-   "mpn": "SPB100N06S2L-05_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "938df6875912eced": {
-   "mpn": "SPB80N03S2-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "939a4ca65745f440": {
    "mpn": "LM359_NS",
    "kind": "opamp",
@@ -1728,13 +1255,6 @@
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (converted), but no pin order tried makes a unity-gain buffer (tried 4 orders and 19 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; p",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "99d6fdcc46e0376a": {
-   "mpn": "SPP80N06S2-H5",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "9a38ea1301cf644c": {
@@ -1814,25 +1334,11 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "a0d9350421883ded": {
-   "mpn": "SPP100N08S2L-07_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "a1c8487c6d555141": {
    "mpn": "LT1764",
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 4 5 3 1 2 (LTspice symbol pins en in gnd out adj); measured Vout -1.019 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "a1dae51899de6fec": {
-   "mpn": "CPM3-1000-0065B",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "a1ff30369ff8dea6": {
@@ -1842,24 +1348,10 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "a2bb97b9924fdfa2": {
-   "mpn": "SPB80N06S2L-H5_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "a317e9e929fbe975": {
    "mpn": "LT1587-3.6",
    "kind": "regulator",
    "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.6 V from the part name; pins 1 2 3 (LTspice symbol pins gnd out in); measured Vout 11.191 V).",
-   "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "a3c8d6b720c65a32": {
-   "mpn": "LT1762_33",
-   "kind": "regulator",
-   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input; pins 1 2 3 4 5 8; measured Vout 0.000 V).",
    "by": "K/J",
    "since": "2026-11-01"
   },
@@ -1877,13 +1369,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "a4db10d58050da19": {
-   "mpn": "SPI80N03S2L-04",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "a513bd9edc53543d": {
    "mpn": "PB51_AM",
    "kind": "opamp",
@@ -1898,25 +1383,11 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "a5f0355fcd2c7633": {
-   "mpn": "SPD100N03S2L-04",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "a7381a0fded7580c": {
    "mpn": "LM78L_sub",
    "kind": "regulator",
    "why": "ngspice crashed the worker process on this model during the line bench (raw vendor text) (exit code -1073740940).; converted deck, line bench: Note: No compatibility mode selected! | Circuit: * bspice model bench lm78l_sub line | Error in netlist line no. 48, new internal line no. 47: | Undefined pa",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "a81a2300d28473e8": {
-   "mpn": "SPP80N04S2L-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "a837259e118fe8c8": {
@@ -1945,13 +1416,6 @@
    "kind": "comparator",
    "why": "Runs (converted), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies; pins VCC GND GND IN OUT). Other benches failed: Runs (converted",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "a9e50f49ec267191": {
-   "mpn": "NCP1400ASN30T1",
-   "kind": "regulator",
-   "why": "line bench: oops Note: gnd in a subcircuit is not set to 0 automatically | Note: Compatibility modes selected: ps lt a | Circuit: * bspice model bench ncp1400asn30t1 line | Error: unknown subckt: xdut.x5.x4 xdut.x5.ramp xdut.x5.4 xdut.x5.cmp xdut.x5.compar xdut.x5.5} 100m} | in line no. 41 from file",
-   "by": "K/J",
    "since": "2026-11-01"
   },
   "a9f66959e4be5178": {
@@ -1996,13 +1460,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "aefdd52b0222053e": {
-   "mpn": "SPP80N03S2-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "afdf1283c73d51a2": {
    "mpn": "LT1963",
    "kind": "regulator",
@@ -2031,20 +1488,6 @@
    "by": "K",
    "since": "2026-11-01"
   },
-  "b3c1529545f059aa": {
-   "mpn": "SPP80N08S2L-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "b3caa0c0f921514f": {
-   "mpn": "SPP80N06S2L-H5_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "b4f3b216954d3cdc": {
    "mpn": "ald1702/da/AL",
    "kind": "opamp",
@@ -2057,27 +1500,6 @@
    "kind": "opamp",
    "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 274 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 1 2 3 4 6). Other or",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "b6198d7410a8e1d2": {
-   "mpn": "SPP100N03S2-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "b6291e2ac31b52cb": {
-   "mpn": "CPM2-1200-0160B",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "b67ab19dae21ce22": {
-   "mpn": "IPP100N06S3-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "b6818258d0f2657d": {
@@ -2106,13 +1528,6 @@
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1267 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pin",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "b91d75c8791bd28d": {
-   "mpn": "CPM2-1200-0080B",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "b9a8e0773a19edb9": {
@@ -2164,13 +1579,6 @@
    "by": "K",
    "since": "2026-11-01"
   },
-  "bd8960468de9f2a5": {
-   "mpn": "SPP80N06S2-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "be65d77c5185cdb7": {
    "mpn": "MAX4336",
    "kind": "opamp",
@@ -2183,13 +1591,6 @@
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins 1 2 3 5; measured Vout 0.006 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "beb934b8ac19b0a3": {
-   "mpn": "SPP80N08S2-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "bf1ac9992a142223": {
@@ -2220,13 +1621,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "c2a89204783c92c2": {
-   "mpn": "IPP100N06S3L-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "c2c43533ec1b7593": {
    "mpn": "NCP551SN50",
    "kind": "regulator",
@@ -2246,7 +1640,8 @@
    "kind": "nmos",
    "why": "True",
    "by": "K",
-   "since": "2026-11-01"
+   "since": "2026-11-01",
+   "q": "Siemens card, gate=1 source=2 drain=3, conducts 0.99 A at Vgs=0 in every order tried; model fault unless re-benched with ramp (run before NORAMP fix stopped after 2 variants)"
   },
   "c4a8e7d5a7018d49": {
    "mpn": "pmos1",
@@ -2281,7 +1676,8 @@
    "kind": "nmos",
    "why": "True",
    "by": "K",
-   "since": "2026-11-01"
+   "since": "2026-11-01",
+   "q": "Diodes CSP part 20 30 40 50, 1e-9 A at 10 V gate (needs low-voltage drive?); open"
   },
   "c7430f3f006fcf7a": {
    "mpn": "MAX4178",
@@ -2309,13 +1705,6 @@
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 4 orders and 6 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins IN+ VSS IN- OUT VDD).",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "c9f1e45ce997d9fd": {
-   "mpn": "SPP80N04S2L-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "caac3ebcc06d16a5": {
@@ -2346,13 +1735,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "ce1e247b7355d928": {
-   "mpn": "SPB80N06S2-09_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "ce5149ba6945d15d": {
    "mpn": "CLC520_CL",
    "kind": "opamp",
@@ -2381,13 +1763,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "cfca53f8625f8c72": {
-   "mpn": "SPI100N03S2-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "d04e894024337f0a": {
    "mpn": "NCP511SN27",
    "kind": "regulator",
@@ -2395,25 +1770,11 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "d0aacb867487d80b": {
-   "mpn": "SPB80N03S2L-04",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "d0f4f85566dbed77": {
    "mpn": "LTC1440_LT",
    "kind": "comparator",
    "why": "Runs (converted), but no pin order tried switches cleanly at the reference with a 10 kΩ pull-up (5 V, ±5 V, 12 V, 3.3 V, 1.8 V supplies, plus 11 electrical probes of supply and signal pins (stopped at",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "d1ea7db8198a3492": {
-   "mpn": "SPI80N03S2-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "d29833c6617ed294": {
@@ -2500,13 +1861,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "d86fc54a12cc68c5": {
-   "mpn": "SPP80N03S2L-05_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "d9295e8fa017264d": {
    "mpn": "nju7021",
    "kind": "opamp",
@@ -2533,7 +1887,8 @@
    "kind": "nmos",
    "why": "True",
    "by": "K",
-   "since": "2026-11-01"
+   "since": "2026-11-01",
+   "q": "Harris PSpice macro, conducts at Vgs=0 in the DC bench; not re-benched with ramp-first completion"
   },
   "e116adf2d243b9c9": {
    "mpn": "MAX497_MX",
@@ -2570,13 +1925,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "e34b353ef20ee778": {
-   "mpn": "DE275-501N16A",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "e45512017842c9fa": {
    "mpn": "MAX4178_MX",
    "kind": "opamp",
@@ -2589,27 +1937,6 @@
    "kind": "opamp",
    "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 194 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 ",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "e64d1a19d4de3cbf": {
-   "mpn": "UJ3N065080K3S",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "e651f786d377c68d": {
-   "mpn": "SPI100N03S2-03_L1",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "e67f7c062c0b3e56": {
-   "mpn": "DE475-102N21A",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "e6bca81d554fdaa8": {
@@ -2633,13 +1960,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "e7419fa4cda48c37": {
-   "mpn": "SPDT",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "e7ce57b8500a0f6f": {
    "mpn": "AD8602/AD",
    "kind": "opamp",
@@ -2659,13 +1979,6 @@
    "kind": "opamp",
    "why": "current-feedback amplifier (needs a feedback resistor; the pin-role search with Rf did not find the pins); Runs (works), but no pin order tried makes a unity-gain buffer (tried 3 orders and 1814 electrical probes of supply and signal pins at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins 5 12 1 10 9 11).",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "e864d152295a9ada": {
-   "mpn": "LM7805-1",
-   "kind": "regulator",
-   "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 1 V from the part name; pins 1 2 3; measured Vout 5.003 V).",
-   "by": "K/J",
    "since": "2026-11-01"
   },
   "e935bf3eb8d70cf8": {
@@ -2703,13 +2016,6 @@
    "by": "K/J",
    "since": "2026-11-01"
   },
-  "ed66ef9d254d4921": {
-   "mpn": "SPP100N08S2L-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "ee984346caab59d0": {
    "mpn": "MP108",
    "kind": "opamp",
@@ -2722,13 +2028,6 @@
    "kind": "regulator",
    "why": "Runs (converted), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input, expected about 3.6 V from the part name; pins 1 2 3 (LTspice symbol pins gnd out in); measured Vout 11.191 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "ef444535ef8b44de": {
-   "mpn": "CPM3-0900-0065B",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "f04c18eba46795ae": {
@@ -2773,27 +2072,6 @@
    "by": "J",
    "since": "2026-11-01"
   },
-  "f69840bcec7218b6": {
-   "mpn": "SPP100N04S2L-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "f7a5caa5f0cc793a": {
-   "mpn": "SPP80N03S2-03",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
-  "f7c6816ad974cc87": {
-   "mpn": "nmos4",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
-   "since": "2026-11-01"
-  },
   "f80d2729cd5ef15f": {
    "mpn": "TLV3811",
    "kind": "comparator",
@@ -2820,20 +2098,14 @@
    "kind": "nmos",
    "why": "True",
    "by": "K",
-   "since": "2026-11-01"
+   "since": "2026-11-01",
+   "q": "Wolfspeed, timed out in the run; re-run with the final build (Tj hold passes its siblings)"
   },
   "f9c8c5343ca97422": {
    "mpn": "NCV4269",
    "kind": "regulator",
    "why": "Runs (works), but no pin order tried regulates (500 Î© load, 0 to Â±15 V input, then to Â±40 V where the output followed the input; pins VIN SI D GND SO VOUT A R RADJ ROUT; measured Vout 11.910 V).",
    "by": "K/J",
-   "since": "2026-11-01"
-  },
-  "fa934f2119beab24": {
-   "mpn": "SPB80N08S2-07",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   },
   "fadaff13dee35294": {
@@ -2869,13 +2141,6 @@
    "kind": "opamp",
    "why": "real amplifier model: no pin order makes a unity-gain follower on the bench; Runs (works), but no pin order tried makes a unity-gain buffer (tried 2 orders and 94 electrical probes of supply and signal pins (stopped at the time limit) at ±5/±15/±2.5/±0.9/±40 V and 0-5 V; pins ",
    "by": "J",
-   "since": "2026-11-01"
-  },
-  "ff9c73ae31b5fbe4": {
-   "mpn": "SPB80N03S2L-05",
-   "kind": "nmos",
-   "why": "True",
-   "by": "K",
    "since": "2026-11-01"
   }
  }

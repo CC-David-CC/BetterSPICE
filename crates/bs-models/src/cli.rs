@@ -110,7 +110,7 @@ fn kinds(cat: &Catalog, opts: &[(String, String)]) -> Vec<String> {
 }
 
 fn job_of(cat: &Catalog, e: &Entry) -> Option<Job> {
-    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone(), raw_failed: None, relax: 0 })
+    Some(Job { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), ty: e.ty.clone(), path: cat.path_of(e)?, line: e.line, pins: e.pins.clone(), raw_failed: None, relax: 0, skip: vec![] })
 }
 
 fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
@@ -782,7 +782,11 @@ fn ngrun_cmd(pos: &[String]) -> i32 {
     match crate::ng::run(&lines, mode, Duration::from_secs(60)) {
         Ok(p) => {
             for (k, v) in &p.v {
-                println!("{k} = {:?}", &v[..v.len().min(4)]);
+                if v.len() > 8 {
+                    println!("{k} = {:?} .. {:?} ({} points)", &v[..4], &v[v.len() - 3..], v.len());
+                } else {
+                    println!("{k} = {v:?}");
+                }
             }
             0
         }

@@ -102,6 +102,24 @@ pub fn nominal_vout(mpn: &str) -> Option<f64> {
         let x: f64 = u[6..8].parse().ok()?;
         return Some(x / 10.0);
     }
+    // 78xx / 79xx fixed regulators (`MC7805C`, `LM7912C`, `78L12`, `LM7905-08`, `UA7812C`): the two digits after 78 / 79 are the volts; a
+    // `-1` / `-24` after them is a model revision, not an output voltage
+    for i in 0..b.len().saturating_sub(3) {
+        if !(u[i..].starts_with("78") || u[i..].starts_with("79")) || (i > 0 && b[i - 1].is_ascii_digit()) {
+            continue;
+        }
+        let mut j = i + 2;
+        if j < b.len() && matches!(b[j], b'L' | b'M' | b'S') {
+            j += 1;
+        }
+        if j + 2 <= b.len() && b[j].is_ascii_digit() && b[j + 1].is_ascii_digit() && (j + 2 == b.len() || !b[j + 2].is_ascii_digit()) {
+            if let Ok(v) = u[j..j + 2].parse::<f64>() {
+                if [5.0, 6.0, 8.0, 9.0, 10.0, 12.0, 15.0, 18.0, 20.0, 24.0].contains(&v) {
+                    return Some(v);
+                }
+            }
+        }
+    }
     for i in 0..b.len() {
         // "_3P8", "-1.5", "3V3"
         let start_ok = i == 0 || matches!(b[i - 1], b'_' | b'-');
@@ -145,6 +163,127 @@ pub fn nominal_vout(mpn: &str) -> Option<f64> {
         }
     }
     None
+}
+
+/// Output voltage a voltage reference's part name gives: `LT1004-2.5`, `LM4040_NA2P048`, `LM4040D20` (2.048 V), `REF3225` (2.5 V), `REF5045`,
+/// `REF195` (5 V), `ADR3425`, `REF02` (5 V). None for adjustable and selectable parts and for names that say nothing.
+pub fn reference_nominal(mpn: &str) -> Option<f64> {
+    let u = mpn.to_ascii_uppercase();
+    if u.contains("ADJ") {
+        return None;
+    }
+    let code = |prefix: &str| -> Option<String> {
+        let r = u.strip_prefix(prefix)?;
+        Some(r.chars().take_while(|c| c.is_ascii_digit()).collect())
+    };
+    // `LM4040` / `LM4050`: grade letter, then 10 / 20 / 25 / 30 / 41 / 50 / 82 (volts: 10, 2.048, 2.5, 3.0, 4.096, 5.0, 8.192)
+    for fam in ["LM4040", "LM4050", "ATL4040"] {
+        if let Some(r) = u.strip_prefix(fam) {
+            let r = r.trim_start_matches('_');
+            let r = r.strip_prefix('N').unwrap_or(r);
+            let r = r.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+            // `NA2P048` (TI spelling): the voltage itself, P for the decimal point
+            let vp: String = r.chars().take_while(|c| c.is_ascii_digit() || *c == 'P').collect();
+            if vp.contains('P') {
+                return vp.replacen('P', ".", 1).parse().ok();
+            }
+            let d: String = r.chars().take_while(|c| c.is_ascii_digit()).collect();
+            return match d.as_str() {
+                "10" => Some(10.0),
+                "20" => Some(2.048),
+                "25" => Some(2.5),
+                "30" => Some(3.0),
+                "41" => Some(4.096),
+                "50" => Some(5.0),
+                "82" => Some(8.192),
+                _ => None,
+            };
+        }
+    }
+    // REF3x12 / 18 / 20 / 25 / 30 / 33 / 40 (TI series references), REF50xx
+    for fam in ["REF30", "REF31", "REF32", "REF33"] {
+        if u.starts_with(fam) {
+            let d = code("REF")?;
+            if d.len() == 4 {
+                return match &d[2..] {
+                    "12" => Some(1.25),
+                    "18" => Some(1.8),
+                    "20" => Some(2.048),
+                    "25" => Some(2.5),
+                    "30" => Some(3.0),
+                    "33" => Some(3.3),
+                    "40" => Some(4.096),
+                    _ => None,
+                };
+            }
+        }
+    }
+    if let Some(d) = code("REF50") {
+        if d.len() == 2 {
+            return match d.as_str() {
+                "10" => Some(10.0),
+                "20" => Some(2.048),
+                "25" => Some(2.5),
+                "30" => Some(3.0),
+                "40" => Some(4.096),
+                "45" => Some(4.5),
+                "50" => Some(5.0),
+                _ => None,
+            };
+        }
+    }
+    // ADR34xx (1.2 / 2.0 / 2.5 / 3.0 / 3.3 / 4.096 / 5.0 V) and ADR44xx / ADR45xx (2.048 for 20)
+    for (fam, v20) in [("ADR34", 2.0), ("ADR44", 2.048), ("ADR45", 2.048)] {
+        if let Some(d) = code(fam) {
+            if d.len() == 2 {
+                return match d.as_str() {
+                    "12" => Some(1.2),
+                    "20" => Some(v20),
+                    "25" => Some(2.5),
+                    "30" => Some(3.0),
+                    "33" => Some(3.3),
+                    "40" => Some(4.096),
+                    "50" => Some(5.0),
+                    _ => None,
+                };
+            }
+        }
+    }
+    // ADI REF19x: 191 2.048, 192 2.5, 193 3.0, 194 4.5, 195 5.0, 196 3.3, 198 4.096; REF01 / REF10 10 V, REF02 / REF05 5 V, REF03 / REF43 2.5 V
+    if let Some(d) = code("REF") {
+        return match d.as_str() {
+            "191" => Some(2.048),
+            "192" => Some(2.5),
+            "193" => Some(3.0),
+            "194" => Some(4.5),
+            "195" => Some(5.0),
+            "196" => Some(3.3),
+            "198" => Some(4.096),
+            "01" | "10" => Some(10.0),
+            "02" | "05" => Some(5.0),
+            "03" | "43" => Some(2.5),
+            _ => nominal_vout(mpn),
+        };
+    }
+    // `LT1790-4096` (millivolts), `LT1004-2.5`, `LT6654-3.3`: the voltage after a dash
+    if let Some(i) = u.rfind('-') {
+        let t = &u[i + 1..];
+        if t.len() == 4 && t.chars().all(|c| c.is_ascii_digit()) {
+            return t.parse::<f64>().ok().map(|x| x / 1000.0);
+        }
+        if t == "125" {
+            return Some(1.25);
+        }
+        // `LT1021-10`, `LT1021-5`, `LT1021-7`: whole volts up to 10 (a two-digit -12 / -15 could be 1.2 V)
+        if (1..=2).contains(&t.len()) && t.chars().all(|c| c.is_ascii_digit()) {
+            if let Ok(v) = t.parse::<f64>() {
+                if (1.0..=10.0).contains(&v) {
+                    return Some(v);
+                }
+            }
+        }
+    }
+    nominal_vout(mpn)
 }
 
 /// Pin names of the LTspice symbol (`.asy`) of a model, in SPICE order: the LTspice library's models take numbered pins
@@ -427,6 +566,27 @@ pub fn reference_ladders(comments: &[String], npins: usize) -> Vec<Vec<&'static 
         .collect()
 }
 
+/// Indexes of the pins a header names as the junction temperature (`*20=DRAIN 10=GATE 30=SOURCE 50=VTEMP`: pin 50). The node takes volts
+/// as °C and must be held at the ambient, not left open.
+pub fn vtemp_pin_indices(comments: &[String], pins: &[String]) -> Vec<usize> {
+    let mut out = vec![];
+    for c in comments {
+        // `50 = VTEMP` and `50=VTEMP` read the same
+        let t = c.replace(" = ", "=").replace("= ", "=").replace(" =", "=");
+        for tok in t.split_whitespace() {
+            let Some((pin, what)) = tok.split_once('=') else { continue };
+            if what.trim_matches(|ch: char| !ch.is_ascii_alphanumeric()).eq_ignore_ascii_case("vtemp") {
+                if let Some(i) = pins.iter().position(|p| p.eq_ignore_ascii_case(pin.trim_matches(|ch: char| !ch.is_ascii_alphanumeric()))) {
+                    if !out.contains(&i) {
+                        out.push(i);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Comment lines just above a subcircuit header (up to 25, nearest last).
 pub fn header_comments(lib: &Library, file: usize, line: usize) -> Vec<String> {
     let Ok(raw) = std::fs::read(&lib.files[file].path) else { return vec![] };
@@ -520,6 +680,28 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
     }
     let core = ["inp", "inn", "vp", "vn", "out"];
     if core.iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1) {
+        Some(roles)
+    } else {
+        None
+    }
+}
+
+/// Regulator pins from `NAME=pin` designations in the header or the first comment lines of the body (`*VIN=1 GND=2 ENABLE=3 VOUT=5`, the ON
+/// Semiconductor style): the role of each designated pin; Some when input, output and a ground (or adjust) pin are all found once.
+pub fn regulator_designations(comments: &[String], pins: &[String]) -> Option<Vec<&'static str>> {
+    let mut roles: Vec<&'static str> = vec!["x"; pins.len()];
+    for c in comments {
+        let t = c.trim_start_matches('*').replace(" = ", "=").replace("= ", "=").replace(" =", "=");
+        for tok in t.split(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';') {
+            let Some((name, pin)) = tok.split_once('=') else { continue };
+            let Some(k) = pins.iter().position(|p| p.eq_ignore_ascii_case(pin.trim_matches(|ch: char| !ch.is_ascii_alphanumeric()))) else { continue };
+            if let Some(r) = regulator_role(&norm(name.trim_matches(|ch: char| !ch.is_ascii_alphanumeric()))) {
+                roles[k] = r;
+            }
+        }
+    }
+    let once = |r: &str| roles.iter().filter(|x| **x == r).count() == 1;
+    if once("in") && once("out") && (once("gnd") || once("adj")) {
         Some(roles)
     } else {
         None
@@ -1240,8 +1422,13 @@ pub fn regulator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
     }
     if let Some(p) = plots.get(1) {
         if let Some(vo) = p.get("v(bsout)") {
-            if let (Some(a), Some(b)) = (y_at(&p.x, vo, 0.0), y_at(&p.x, vo, 0.1)) {
-                put(&mut m, "rout", Some(((a - b) / 0.1).max(0.0)));
+            // ends of the load sweep, not `y_at(0.0)` / `y_at(0.1)`: the last point of a 50-step sweep is 0.1 +- an ulp and the
+            // interpolation then found nothing (MC7812C: a regulator at 11.979 V "without" load regulation)
+            if let (Some(&x0), Some(&x1), Some(&a), Some(&b)) = (p.x.first(), p.x.last(), vo.first(), vo.last()) {
+                let di = (x1 - x0).abs();
+                if di > 0.05 {
+                    put(&mut m, "rout", Some(((a - b) / di).max(0.0)));
+                }
             }
         }
     }
@@ -1430,7 +1617,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     let ladder = def_line.and_then(|(f, l)| {
         let mut c = header_comments(lib, f, l);
         c.extend(body_comments(lib, f, l));
-        explicit_roles(&c, pins, class).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class))
+        explicit_roles(&c, pins, class).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
     });
     // numbered pins of an LTspice model: the symbol says which is which
     let sym_pins = effective_pin_names(name, pins, class).or_else(|| {
@@ -1502,6 +1689,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         let pc = w.take_plots();
                         if oc.status == "broken" || oc.status == "encrypted" {
                             let load_error = w.last_fail_kind != "run";
+                            debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: {} ({}) {}", oc.status, w.last_fail_kind, crate::parse::shorten(&oc.reason, 160)));
                             if first_broken.is_none() {
                                 first_broken = Some(oc);
                             }
@@ -1550,6 +1738,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                                 }
                             }
                         }
+                        debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: runs ({}) follower {good} (relax level {lvl}, rf {rf})", oc.status));
                         if !good {
                             continue;
                         }
@@ -1674,9 +1863,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     }
                     return o;
                 }
-            // none of the conventional or named pin orders buffers at ±5 V: find the pins electrically (one
-            // search), before the other supplies are tried with pin orders that do not fit
-            if si == 0 && !searched && !w.dead {
+            // none of the conventional or named pin orders buffers at any supply: find the pins electrically (one search; a power
+            // amplifier that needs ±15 V or more is not a part with unknown pins)
+            if si + 1 == SUPPLIES.len() && !searched && !w.dead {
                 searched = true;
                 let r = role_search_job(w, job, lib, deck, conv, name, pins, class, missing.clone());
                 probes = r.probes;
@@ -1800,7 +1989,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         return o;
                     }
                 }
-            if si == 0 && !searched && !w.dead {
+            if si + 1 == SUPPLIES.len() && !searched && !w.dead {
                 searched = true;
                 let r = role_search_job(w, job, lib, deck, conv, name, pins, class, missing.clone());
                 probes = r.probes;
@@ -1870,8 +2059,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 break;
             }
             let mut queue: Vec<(f64, usize, (f64, f64))> = vec![];
+            // the best pin order (the names, the header) with both signs of input first: a negative regulator (79xx) named
+            // `Input Output Ground` is no longer judged after every wrong order of the positive sweep (one of them ends the
+            // job when it crashes ngspice)
             for vmax in [15.0, -15.0] {
-                for ci in 0..cands.len() {
+                queue.push((vmax, 0, REG_DIV_LM317));
+            }
+            for vmax in [15.0, -15.0] {
+                for ci in 1..cands.len() {
                     queue.push((vmax, ci, REG_DIV_LM317));
                 }
             }
@@ -1931,6 +2126,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 // headroom, or (behind a series resistor) only at several volts of input.
                 let low_ldo = !roles.contains(&"adj") && vout > 0.45 && vout <= 0.9 && m.get("vdo").map(|d| (0.25..=2.0).contains(d)).unwrap_or(false);
                 let reg_ok = (vout > 0.9 || low_ldo) && vout < vmax.abs() - 1.0 && flat && near_nom;
+                debug_log(format!("regulator {name} pass {pass} roles {roles:?} vmax {vmax} div {div:?}: vout {vout:.3} line_reg {:?} vdo {:?} flat {flat} near_nom {near_nom} (nominal {vnom:?}) reg_ok {reg_ok}", m.get("line_reg"), m.get("vdo")));
                 if !reg_ok {
                     if vmax.abs() < 30.0 && hv_retries < 4 && (regulator_tracks_input(&plots) || vout > 0.6 * vmax.abs()) {
                         hv_retries += 1;
@@ -1976,6 +2172,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 }
                 // and it holds the output under load: below 10 Ω from 0 to 100 mA (a clamp or a resistive
                 // path measures kΩ)
+                debug_log(format!("regulator {name} roles {roles:?}: load bench rout {:?} vout {:?}", m.get("rout"), m.get("vout")));
                 if !m.get("rout").map(|r| *r < 10.0).unwrap_or(false) {
                     continue;
                 }
@@ -2031,6 +2228,8 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         }
         Class::Reference => {
             let mut first: Option<Outcome> = None;
+            // a pin order that gave a flat voltage in range, but not the one the part name says (voltage read, voltage named)
+            let mut name_mismatch: Option<(f64, f64)> = None;
             for roles in &cands {
                 let shunt = roles.contains(&"k");
                 // 15 V sweep; a series reference that needs 12.5 V or more to regulate (AD584, AD587, REF102) is read again on a 30 V sweep
@@ -2061,7 +2260,17 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let flat = if shunt { m.get("rout").map(|r| *r < 100.0).unwrap_or(false) } else { m.get("line_reg").map(|l| *l < 0.05).unwrap_or(false) };
                     // 0.3-0.5 V only for a part with a feedback pin (LT6650: 0.4 V)
                     let in_range = (v > 0.5 || (v > 0.3 && roles.contains(&"ref") && !shunt)) && v < 12.0;
-                    if in_range && flat {
+                    // the name says the voltage (LT1004-2.5, REF3225, LM4040D20): a flat 0.8 V from a model that should give 2.5 V is a
+                    // converted or fitted model that lost its reference, not a pass
+                    let nom = reference_nominal(name).or_else(|| reference_nominal(&job.mpn));
+                    let name_ok = nom.map(|n| (v - n).abs() <= (0.06 * n).max(0.05)).unwrap_or(true);
+                    if let Some(n) = nom {
+                        if !name_ok && in_range && flat {
+                            debug_log(format!("reference {name} roles {roles:?}: reads {v:.3} V, the name says {n} V"));
+                            name_mismatch = Some((v, n));
+                        }
+                    }
+                    if in_range && flat && name_ok {
                         // an output still rising 2 % per volt over the top third of the 15 V sweep is in drop-out (AD587: 6.5 V of 10 V):
                         // the 30 V sweep decides, and this reading stands only when that finds nothing better
                         if vmax <= 15.0 && !shunt && m.get("line_reg").map(|l| *l >= 0.02).unwrap_or(false) {
@@ -2094,7 +2303,10 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 }
             }
             let mut o = first.unwrap();
-            o.reason = format!("Runs ({}), but no pin order tried gives a reference voltage of 0.3-12 V (shunt from 2.2 kΩ, series into 10 kΩ; pins {}).", o.status, pins.join(" "));
+            o.reason = match name_mismatch {
+                Some((v, n)) => format!("Runs ({}), but regulates at {v:.3} V in every pin order while the part name says {n} V (shunt from 2.2 kΩ, series into 10 kΩ; pins {}).", o.status, pins.join(" ")),
+                None => format!("Runs ({}), but no pin order tried gives a reference voltage of 0.3-12 V (shunt from 2.2 kΩ, series into 10 kΩ; pins {}).", o.status, pins.join(" ")),
+            };
             o.status = "broken".into();
             o.fit = None;
             o
@@ -2165,6 +2377,16 @@ fn run_one(w: &mut Worker, deck: &Deck, b: &Bench, name: &str, mode: crate::ng::
 
 // ---------------------------------------------------------------- electrical pin-role search
 
+/// `BSPICE_SEARCH_DEBUG=<file>`: append one line per probe of the pin-role search and per attempt of the regulator bench.
+pub(crate) fn debug_log(msg: String) {
+    if let Some(f) = std::env::var_os("BSPICE_SEARCH_DEBUG") {
+        use std::io::Write;
+        if let Ok(mut fh) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+            let _ = writeln!(fh, "{msg}");
+        }
+    }
+}
+
 /// Time the pin-role search may take per model (the pool kills a job after 150 s).
 const SEARCH_BUDGET: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -2179,6 +2401,9 @@ enum Allow {
     Inputs,
     /// not one of the five core roles (`NC`, `NULL1`, `MUTE`, `COMP`): floats on 1 MΩ
     Never,
+    /// a pin named for ground (`GND`, `COM`): the negative supply of a single-supply part, but only a reference pin the model
+    /// may leave unused next to separate supplies (the Russian K140UD* `gnd 1 2 3 4 5`: the supplies are pins 3 and 4)
+    VnOrGnd,
 }
 
 /// Name with a channel marker removed: `outa` / `out1` -> `out`, `ina+` / `in+1` -> `in+`, `-ina` -> `-in`.
@@ -2210,6 +2435,9 @@ fn is_ground_name(name: &str) -> bool {
 
 fn pin_allow(name: &str, class: Class) -> Allow {
     let n = norm(name);
+    if matches!(class, Class::Opamp | Class::Comparator) && is_ground_name(name) && name_role(name, class) == Some("vn") {
+        return Allow::VnOrGnd;
+    }
     if let Some(r) = name_role(name, class) {
         return Allow::Fixed(r);
     }
@@ -2339,10 +2567,18 @@ pub(crate) fn role_search(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, na
     w.max_level = 0;
     // pass 1: fast, the whole space; pass 2: default options, three supply pairs, a few hundred probes
     w.timeout = saved_timeout.min(std::time::Duration::from_secs(4));
-    let mut r = search_pass(w, deck, mode, name, pins, class, &allow, true, usize::MAX, t0 + budget.mul_f64(0.6), 60_000, &log);
+    // pass 0: the gain scan finds the output and the two inputs from a handful of input sweeps per supply pair instead of one probe per
+    // assignment (n^3 of them: the hour-long searches of the 5-14 pin parts); the exhaustive passes follow only when it finds nothing
+    let mut r = search_pass(w, deck, mode, name, pins, class, &allow, true, true, 4, t0 + budget.mul_f64(0.4), usize::MAX, &log);
+    if r.found.is_empty() && !w.dead {
+        let r1 = search_pass(w, deck, mode, name, pins, class, &allow, true, false, usize::MAX, t0 + budget.mul_f64(0.7), 60_000, &log);
+        r.found = r1.found;
+        r.probes += r1.probes;
+        r.complete = r1.complete;
+    }
     if r.found.is_empty() && !w.dead {
         w.timeout = saved_timeout.min(std::time::Duration::from_secs(10));
-        let r2 = search_pass(w, deck, mode, name, pins, class, &allow, false, 3, t0 + budget, 400, &log);
+        let r2 = search_pass(w, deck, mode, name, pins, class, &allow, false, false, 3, t0 + budget, 400, &log);
         r.found = r2.found;
         r.probes += r2.probes;
     }
@@ -2353,15 +2589,211 @@ pub(crate) fn role_search(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, na
     r
 }
 
+/// Does this role assignment make a follower (op-amp) or a threshold switch (comparator) on one of the supplies `levels`? Op-amp: direct
+/// feedback, then 1 kΩ in the feedback path (current-feedback amplifiers); the open loop must show gain from the input to the output
+/// (the follower alone cannot tell the inverting input from the output).
+fn probe_roles_ok(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, class: Class, roles: &[&'static str], levels: &[(f64, f64)], probes: &mut usize) -> bool {
+    if class == Class::Opamp {
+        for &(vp, vn) in levels {
+            for rf in [0.0, 1e3] {
+                if w.dead {
+                    return false;
+                }
+                let mid = (vp + vn) / 2.0;
+                let mut bn = opamp_benches_rf(roles, vp, vn, 1e-3, 0.5, rf).remove(0);
+                // exactly the three points `buffer_ok_at` judges (±0.5 V around mid-supply)
+                bn.ana = Ana::Dc { src: "VIN".into(), start: mid - 0.5, stop: mid + 0.5, step: 0.5 };
+                *probes += 1;
+                let buffers = w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| buffer_ok_at(&p, mid, (vp - vn) / 2.0)).unwrap_or(false);
+                if !buffers {
+                    continue;
+                }
+                let mut ol = opamp_benches_at(roles, vp, vn, 1e-3).remove(1);
+                ol.ana = Ana::Ac { f1: 1.0, f2: 10.0, ppd: 1 };
+                *probes += 1;
+                if w.run_bench_named(deck, &ol, 'X', name, mode).ok().and_then(|p| p.cget("v(bsout)").and_then(|c| c.first().copied())).map(|c| c.0.hypot(c.1) > 10.0).unwrap_or(false) {
+                    return true;
+                }
+            }
+        }
+        false
+    } else {
+        for &(vp, vn) in levels {
+            if w.dead {
+                return false;
+            }
+            let vr = comparator_vref(vp, vn);
+            let mut bn = comparator_benches_at(roles, vp, vn).remove(0);
+            bn.ana = Ana::Dc { src: "VIN".into(), start: vr - 0.5, stop: vr + 0.5, step: 0.04 };
+            *probes += 1;
+            if w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| comparator_ok_at(&comparator_measures(&[p]), vp, vr)).unwrap_or(false) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// Bench of the gain scan: `a` / `b` on the supplies, every other pin on 100 kΩ to mid-supply except `x`, which a source sweeps through ±0.5 V
+/// around mid-supply. Nodes: `bsa`, `bsb`, `bsp<i>`.
+fn scan_bench(n: usize, a: usize, b: usize, x: usize, vp: f64, vn: f64) -> Bench {
+    let mid = (vp + vn) / 2.0;
+    let node = |i: usize| -> String {
+        if i == a {
+            "bsa".into()
+        } else if i == b {
+            "bsb".into()
+        } else {
+            format!("bsp{i}")
+        }
+    };
+    let mut els = vec![vsrc("VA", "bsa", "0", Src::Dc(vp)), vsrc("VB", "bsb", "0", Src::Dc(vn))];
+    let refnode = if mid != 0.0 {
+        els.push(vsrc("VM", "bsm", "0", Src::Dc(mid)));
+        "bsm"
+    } else {
+        "0"
+    };
+    for i in 0..n {
+        if i == a || i == b {
+            continue;
+        }
+        if i == x {
+            els.push(vsrc("VIN", &node(i), "0", Src::Dc(mid - 0.5)));
+        } else {
+            els.push(res(&format!("RX{i}"), &node(i), refnode, 1e5));
+        }
+    }
+    els.push(El::Dut { nodes: (0..n).map(node).collect() });
+    Bench { name: "scan".into(), els, ana: Ana::Dc { src: "VIN".into(), start: mid - 0.5, stop: mid + 0.5, step: 0.05 }, reltol: 1e-4 }
+}
+
+/// Pins that swing by at least `min_swing` V while pin `x` sweeps: (pin, +1 when it rises with the input, -1 when it falls).
+fn scan_responses(p: &Plot, n: usize, a: usize, b: usize, x: usize, min_swing: f64) -> Vec<(usize, i32)> {
+    let mut v = vec![];
+    for k in 0..n {
+        if k == a || k == b || k == x {
+            continue;
+        }
+        let Some(y) = p.get(&format!("v(bsp{k})")) else { continue };
+        if y.len() < 3 || y.iter().any(|t| !t.is_finite()) {
+            continue;
+        }
+        let (lo, hi) = y.iter().fold((f64::MAX, f64::MIN), |(l, h), &t| (l.min(t), h.max(t)));
+        if hi - lo >= min_swing {
+            v.push((k, if y[y.len() - 1] >= y[0] { 1 } else { -1 }));
+        }
+    }
+    v
+}
+
+/// Output and input pins from input sweeps. For each supply pair (most plausible first) every pin that may be an input is swept through
+/// ±0.5 V around mid-supply with the others on 100 kΩ to mid-supply; the pin that swings by 40 % of the supply span is an output, the
+/// swept pin is its non-inverting input when the output rises and its inverting input when it falls. The roles found go through the same
+/// check as the exhaustive search (`probe_roles_ok`). A dual package gives one role list per channel.
 #[allow(clippy::too_many_arguments)]
-fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pins: &[String], class: Class, allow: &[Allow], fast: bool, max_pairs: usize, deadline: std::time::Instant, cap: usize, log: &dyn Fn(String)) -> RoleSearch {
+fn scan_roles(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pins: &[String], class: Class, allow: &[Allow], pairs: &[(usize, usize, f64)], deadline: std::time::Instant, log: &dyn Fn(String)) -> RoleSearch {
     let n = pins.len();
-    let can = |i: usize, role: &str| match allow[i] {
+    // ±5 V (single 5 V), then ±15 V (12 V): power amplifiers do not run below ±10 V
+    let levels: [(f64, f64); 2] = if class == Class::Opamp { [(5.0, -5.0), (15.0, -15.0)] } else { [(5.0, 0.0), (12.0, 0.0)] };
+    let can = |i: usize, role: &str| can_role(allow[i], role);
+    let mut probes = 0usize;
+    let mut stopped = false;
+    let mut found: Vec<Vec<&'static str>> = vec![];
+    'pairs: for &(a, b, _) in pairs {
+        for &(vp, vn) in &levels {
+        // per output pin: the pins that raise it and the pins that lower it
+        let mut outs: std::collections::BTreeMap<usize, (Vec<usize>, Vec<usize>)> = Default::default();
+        for x in 0..n {
+            if x == a || x == b || !(can(x, "inp") || can(x, "inn")) {
+                continue;
+            }
+            if probes >= 200 || std::time::Instant::now() > deadline || w.dead {
+                stopped = true;
+                break 'pairs;
+            }
+            let key = format!("sc:{a},{b},{x},{vp}");
+            if w.skip.contains(&key) {
+                continue;
+            }
+            probes += 1;
+            let bn = scan_bench(n, a, b, x, vp, vn);
+            let r = w.run_bench_named(deck, &bn, 'X', name, mode);
+            if w.dead {
+                w.hang = Some(key);
+                stopped = true;
+                break 'pairs;
+            }
+            let Ok(p) = r else { continue };
+            for (k, sign) in scan_responses(&p, n, a, b, x, 0.4 * (vp - vn)) {
+                if !can(k, "out") {
+                    continue;
+                }
+                let e = outs.entry(k).or_default();
+                if sign > 0 && can(x, "inp") {
+                    e.0.push(x);
+                } else if sign < 0 && can(x, "inn") {
+                    e.1.push(x);
+                }
+            }
+        }
+        log(format!("role_search {name}: scan supplies {a}/{b}: outputs {outs:?}"));
+        let mut tried = 0usize;
+        for (out, (pos, neg)) in outs {
+            for &inp in &pos {
+                for &inn in &neg {
+                    if tried >= 6 || w.dead {
+                        break;
+                    }
+                    tried += 1;
+                    let mut roles: Vec<&'static str> = (0..n)
+                        .map(|i| if allow[i] == Allow::Fixed("en") { "en" } else if is_ground_name(&pins[i]) { "gnd" } else { "x" })
+                        .collect();
+                    roles[a] = "vp";
+                    roles[b] = "vn";
+                    roles[out] = "out";
+                    roles[inn] = "inn";
+                    roles[inp] = "inp";
+                    let key = format!("{roles:?}");
+                    if w.skip.contains(&key) {
+                        continue;
+                    }
+                    let ok = probe_roles_ok(w, deck, mode, name, class, &roles, &[(vp, vn)], &mut probes);
+                    if w.dead {
+                        w.hang = Some(key);
+                    }
+                    log(format!("scan candidate {roles:?} ok={ok}"));
+                    if ok {
+                        found.push(roles);
+                        if found.len() >= 3 {
+                            break 'pairs;
+                        }
+                    }
+                }
+            }
+        }
+        if !found.is_empty() {
+            break 'pairs;
+        }
+        }
+    }
+    RoleSearch { found, probes, complete: !stopped }
+}
+
+fn can_role(a: Allow, role: &str) -> bool {
+    match a {
         Allow::Any => true,
         Allow::Fixed(r) => r == role,
         Allow::Inputs => role == "inn" || role == "inp",
         Allow::Never => false,
-    };
+        Allow::VnOrGnd => role == "vn",
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pins: &[String], class: Class, allow: &[Allow], fast: bool, scan: bool, max_pairs: usize, deadline: std::time::Instant, cap: usize, log: &dyn Fn(String)) -> RoleSearch {
+    let n = pins.len();
+    let can = |i: usize, role: &str| can_role(allow[i], role);
     let opamp = class == Class::Opamp;
     let (v1, v2) = if opamp { (5.0, -5.0) } else { (5.0, 0.0) };
     w.fast_opts = fast;
@@ -2389,8 +2821,16 @@ fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, p
             if over!() {
                 break 'pairs;
             }
+            let key = format!("sp:{a},{b}");
+            if w.skip.contains(&key) {
+                continue;
+            }
             probes += 1;
-            if let Some((i, leak)) = supply_current(w, deck, mode, name, n, a, b, v1, v2) {
+            let sc = supply_current(w, deck, mode, name, n, a, b, v1, v2);
+            if w.dead {
+                w.hang = Some(key);
+            }
+            if let Some((i, leak)) = sc {
                 if (1e-7..0.5).contains(&i) {
                     // a pair that leaks more than 20 % of its current out of the other pins is not the whole supply path: last
                     pairs.push((a, b, if leak > 0.2 * i { i * 1e3 } else { i }));
@@ -2401,6 +2841,11 @@ fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, p
     log(format!("role_search {name}: {} supply pairs {:?} after {probes} probes", if fast { "fast" } else { "default-options" }, pairs));
     pairs.sort_by(|x, y| ((x.2 / 1e-3).ln().abs()).partial_cmp(&((y.2 / 1e-3).ln().abs())).unwrap_or(std::cmp::Ordering::Equal));
     pairs.truncate(max_pairs);
+    if scan {
+        let r = scan_roles(w, deck, mode, name, pins, class, allow, &pairs, deadline, log);
+        w.fast_opts = false;
+        return RoleSearch { found: r.found, probes: probes + r.probes, complete: !stopped && r.complete };
+    }
     let mut found: Vec<Vec<&'static str>> = vec![];
     'search: for (a, b, _) in pairs {
         for out in 0..n {
@@ -2426,31 +2871,15 @@ fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, p
                     roles[out] = "out";
                     roles[inn] = "inn";
                     roles[inp] = "inp";
+                    let key = format!("{roles:?}");
+                    if w.skip.contains(&key) {
+                        continue;
+                    }
                     probes += 1;
-                    let ok = if opamp {
-                        // split ±5 V, then single 0-5 V (parts that tie their reference to the lower rail)
-                        // direct feedback, then 1 kΩ in the feedback path (current-feedback amplifiers)
-                        [(5.0, -5.0, 0.0), (5.0, 0.0, 0.0), (5.0, -5.0, 1e3), (5.0, 0.0, 1e3)].iter().any(|&(vp, vn, rf)| {
-                            let mid = (vp + vn) / 2.0;
-                            let mut bn = opamp_benches_rf(&roles, vp, vn, 1e-3, 0.5, rf).remove(0);
-                            // exactly the three points `buffer_ok_at` judges (±0.5 V around mid-supply)
-                            bn.ana = Ana::Dc { src: "VIN".into(), start: mid - 0.5, stop: mid + 0.5, step: 0.5 };
-                            probes += 1;
-                            let buffers = w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| buffer_ok_at(&p, mid, (vp - vn) / 2.0)).unwrap_or(false);
-                            // the follower ties the inverting input and the output together, so it cannot tell them
-                            // apart: the open loop (DC closed, AC open) must show gain from the input to the output
-                            buffers && {
-                                let mut ol = opamp_benches_at(&roles, vp, vn, 1e-3).remove(1);
-                                ol.ana = Ana::Ac { f1: 1.0, f2: 10.0, ppd: 1 };
-                                probes += 1;
-                                w.run_bench_named(deck, &ol, 'X', name, mode).ok().and_then(|p| p.cget("v(bsout)").and_then(|c| c.first().copied())).map(|c| c.0.hypot(c.1) > 10.0).unwrap_or(false)
-                            }
-                        })
-                    } else {
-                        let mut bn = comparator_benches_at(&roles, 5.0, 0.0).remove(0);
-                        bn.ana = Ana::Dc { src: "VIN".into(), start: 2.0, stop: 3.0, step: 0.04 };
-                        w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| comparator_ok_at(&comparator_measures(&[p]), 5.0, comparator_vref(5.0, 0.0))).unwrap_or(false)
-                    };
+                    let ok = probe_roles_ok(w, deck, mode, name, class, &roles, if opamp { &[(5.0, -5.0), (5.0, 0.0)] } else { &[(5.0, 0.0)] }, &mut probes);
+                    if w.dead {
+                        w.hang = Some(key);
+                    }
                     log(format!("probe {roles:?} fast={fast} ok={ok} dead={} fail={}", w.dead, w.last_fail_kind));
                     if ok {
                         found.push(roles);
@@ -2643,7 +3072,7 @@ IQ 3 4 1m
 ",
         )
         .unwrap();
-        let job = Job { id: "t".into(), mpn: "OP1".into(), kind: "opamp".into(), ty: "subckt".into(), path: f, line: 6, pins: vec![], raw_failed: None, relax: 0 };
+        let job = Job { id: "t".into(), mpn: "OP1".into(), kind: "opamp".into(), ty: "subckt".into(), path: f, line: 6, pins: vec![], raw_failed: None, relax: 0, skip: vec![] };
         let mut w = Worker::new(vec![]);
         let o = w.validate(&job);
         assert_eq!(o.status, "works", "{o:?}");
@@ -2667,7 +3096,7 @@ IQ 3 4 1m
         let f = dir.join("reg.lib");
         std::fs::write(&f, lib).unwrap();
         let line = lib.lines().position(|l| l.to_ascii_lowercase().starts_with(".subckt")).unwrap() + 1;
-        let job = Job { id: "t".into(), mpn: name.into(), kind: "regulator".into(), ty: "subckt".into(), path: f, line, pins: vec![], raw_failed: None, relax: 0 };
+        let job = Job { id: "t".into(), mpn: name.into(), kind: "regulator".into(), ty: "subckt".into(), path: f, line, pins: vec![], raw_failed: None, relax: 0, skip: vec![] };
         let mut w = Worker::new(vec![]);
         Some(w.validate(&job))
     }
@@ -2912,6 +3341,114 @@ PINATTR SpiceOrder 2
         assert_eq!(nominal_vout("LT176150"), Some(5.0));
         assert_eq!(nominal_vout("LT176120"), Some(2.0));
         assert_eq!(nominal_vout("LP5907_3P8"), Some(3.8));
+    }
+
+    #[test]
+    fn nominal_vout_of_78xx_and_79xx_names() {
+        for (n, v) in [("MC7805C", 5.0), ("LM7812-1", 12.0), ("LM7815C", 15.0), ("LM7905-08", 5.0), ("LM7909-24", 9.0), ("UA7812C", 12.0), ("78L12", 12.0), ("MC78L05_IC", 5.0), ("7815", 15.0), ("LM7912C", 12.0)] {
+            assert_eq!(nominal_vout(n), Some(v), "{n}");
+        }
+        // other numbers are no output voltage
+        assert_eq!(nominal_vout("LT1784"), None);
+        assert_eq!(nominal_vout("TPS7133Q"), None);
+        assert_eq!(nominal_vout("LM317"), None);
+    }
+
+    #[test]
+    fn ground_named_pin_may_be_an_unused_reference() {
+        // `gnd` of the K140UD* models (`gnd 1 2 3 4 5`) sits next to separate supplies; the pin named GndPin stays a ground
+        assert_eq!(pin_allow("gnd", Class::Opamp), Allow::VnOrGnd);
+        assert!(can_role(Allow::VnOrGnd, "vn") && !can_role(Allow::VnOrGnd, "out"));
+        assert_eq!(pin_allow("GndPin", Class::Opamp), Allow::Fixed("gnd"));
+        assert_eq!(pin_allow("VCC", Class::Opamp), Allow::Fixed("vp"));
+        // regulators keep their ground
+        assert_eq!(pin_allow("gnd", Class::Regulator), Allow::Fixed("gnd"));
+    }
+
+    #[test]
+    fn scan_response_reads_polarity_and_swing() {
+        let mut p = Plot::default();
+        p.x = (0..5).map(|i| i as f64).collect();
+        p.v.insert("v(bsp3)".into(), vec![-4.9, -4.9, 0.0, 4.9, 4.9]);
+        p.v.insert("v(bsp4)".into(), vec![4.9, 4.9, 0.0, -4.9, -4.9]);
+        p.v.insert("v(bsp5)".into(), vec![0.0, 0.01, 0.02, 0.03, 0.04]);
+        let r = scan_responses(&p, 6, 0, 1, 2, 4.0);
+        assert_eq!(r, vec![(3, 1), (4, -1)]);
+    }
+
+    /// The gain scan finds the pins of a scrambled op-amp macromodel (`gnd` unused, supplies on 3 and 4, output on 5, inverting input on 1).
+    #[test]
+    fn gain_scan_finds_the_pins_of_a_numbered_model_with_a_ground_pin() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-models-scan-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("scan.lib");
+        std::fs::write(&f, ".subckt OPX gnd 1 2 3 4 5
+G1 0 10 2 1 1m
+R1 10 0 1e8
+C1 10 0 159.15p
+E1 11 0 10 0 1
+RO 11 5 50
+IQ 3 4 1m
+.ends
+").unwrap();
+        let job = Job { id: "t".into(), mpn: "OPX".into(), kind: "opamp".into(), ty: "subckt".into(), path: f, line: 1, pins: vec![], raw_failed: None, relax: 0, skip: vec![] };
+        let mut w = Worker::new(vec![]);
+        let o = w.validate(&job);
+        assert_eq!(o.status, "works", "{o:?}");
+        assert!(o.m["gbw"] > 5e5, "{:?}", o.m);
+        assert!(o.ms < 20_000, "{}", o.ms);
+    }
+
+    #[test]
+    fn vtemp_pin_is_read_from_the_header() {
+        let pins: Vec<String> = ["20", "10", "30", "50"].iter().map(|s| s.to_string()).collect();
+        let c = vec!["*20=DRAIN 10=GATE 30=SOURCE 50=VTEMP".to_string()];
+        assert_eq!(vtemp_pin_indices(&c, &pins), vec![3]);
+        let c2 = vec!["* 50 = VTEMP".to_string(), "* 99=VTEMP".to_string()];
+        assert_eq!(vtemp_pin_indices(&c2, &pins), vec![3]);
+        assert!(vtemp_pin_indices(&["* nothing here".to_string()], &pins).is_empty());
+    }
+
+    #[test]
+    fn reference_voltage_from_the_part_name() {
+        for (n, v) in [("LT1004-2.5", 2.5), ("LT1004-1.2", 1.2), ("LM4040D20", 2.048), ("LM4040C25_TRANS", 2.5), ("LM4040_NA2P048", 2.048), ("LM4050A25_TRANS", 2.5), ("REF3225", 2.5), ("REF3220", 2.048), ("REF3312", 1.25), ("REF5045", 4.5), ("REF5010", 10.0), ("ref5010_2", 10.0), ("REF195", 5.0), ("REF194G_AD", 4.5), ("REF02A", 5.0), ("REF01", 10.0), ("ADR3425", 2.5), ("ADR4525", 2.5), ("LT1790-4096", 4.096), ("LT6656-2.5", 2.5), ("LT6654-3.3", 3.3), ("LT1021-10", 10.0), ("REF4132_2V5", 2.5)] {
+            let got = reference_nominal(n).unwrap_or_else(|| panic!("{n}"));
+            assert!((got - v).abs() < 1e-9, "{n}: {got}");
+        }
+        // adjustable, selectable and unnumbered parts say nothing
+        for n in ["LM4041_N_ADJC1P233", "AD584", "TL431", "LT1009", "LP3470A263", "REF7025"] {
+            assert!(reference_nominal(n).is_none(), "{n}: {:?}", reference_nominal(n));
+        }
+    }
+
+    #[test]
+    fn regulator_pins_from_name_equals_pin_designations() {
+        let pins: Vec<String> = ["1", "2", "3", "5"].iter().map(|s| s.to_string()).collect();
+        let c = vec!["*3.3Volt 150mA CMOS Low IQ Low-Dropout Voltage Regulator".to_string(), "*Terminal identifications:".to_string(), "*VIN=1 GND=2 ENABLE=3 VOUT=5".to_string()];
+        assert_eq!(regulator_designations(&c, &pins), Some(vec!["in", "gnd", "en", "out"]));
+        // a missing output pin is no designation
+        assert_eq!(regulator_designations(&["*VIN=1 GND=2 ENABLE=3".to_string()], &pins), None);
+        // the candidate list starts with it
+        let cands = candidates(Class::Regulator, &pins, regulator_designations(&c, &pins));
+        assert_eq!(cands[0], vec!["in", "gnd", "en", "out"]);
+    }
+
+    #[test]
+    fn load_regulation_is_read_from_the_ends_of_the_load_sweep() {
+        let mut line = Plot::default();
+        line.x = (0..=300).map(|i| i as f64 * 0.05).collect();
+        line.v.insert("v(bsout)".into(), line.x.iter().map(|&x| (x - 1.3).clamp(0.0, 12.0)).collect());
+        // a 50-step load sweep whose last point misses 0.1 by an ulp (0.002 * 50 accumulated)
+        let mut load = Plot::default();
+        load.x = (0..=50).map(|i| i as f64 * 0.002).collect();
+        *load.x.last_mut().unwrap() = 0.1 - 1e-17 * 2.0 - 1.4e-17;
+        load.v.insert("v(bsout)".into(), load.x.iter().map(|&i| 12.0 - 0.01 * i).collect());
+        let m = regulator_measures(&[line, load]);
+        let r = m["rout"];
+        assert!((r - 0.01).abs() < 1e-6, "{m:?}");
     }
 
     #[test]

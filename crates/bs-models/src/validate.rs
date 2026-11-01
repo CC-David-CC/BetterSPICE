@@ -37,6 +37,10 @@ pub struct Job {
     /// level (`bench::RELAX_LADDER_TIMEOUT`) with longer timeouts.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub relax: u8,
+    /// Pin-role probes that hung ngspice in an earlier worker (`Outcome::hang`): the pin-role search skips them, so a hang costs one
+    /// worker restart and not the rest of the search.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skip: Vec<String>,
 }
 
 fn is_zero(x: &u8) -> bool {
@@ -96,6 +100,9 @@ pub struct Outcome {
     /// (`crate::pspice_validate`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub sim: String,
+    /// The pin-role probe that hung ngspice (the worker is dead): the pool reruns the job in a fresh worker with it in `Job::skip`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hang: String,
     /// The graded convergence retry that made the benches pass (`bench::relaxed`), e.g.
     /// "L1: gear, gmin 1e-10, rshunt 1e12, reltol 1e-3"; empty when the plain bench ran.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -203,13 +210,20 @@ pub struct Worker {
     /// ran: set for comparators, whose threshold sweep fails in the raw text through three relax levels for every bench (TLV9042:
     /// 8 s of failed raw runs, 1.4 s of converted ones).
     pub skip_failed_raw: bool,
+    /// Hold the junction-temperature pin at 25 °C from the first try (the second pass over a MOSFET subcircuit that runs but does not
+    /// behave like a MOSFET with the pin left to the model: Wolfspeed CPM2 / CPM3 take their junction temperature from it).
+    hold_tj: bool,
+    /// `Job::skip` of the job in hand.
+    pub skip: Vec<String>,
+    /// The pin-role probe that hung ngspice in this job.
+    pub hang: Option<String>,
     /// Start of the job in hand (for `BSPICE_MODELS_TIMING`).
     job_start: Instant,
 }
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, skip_failed_raw: false, job_start: Instant::now() }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, skip_failed_raw: false, hold_tj: false, skip: vec![], hang: None, job_start: Instant::now() }
     }
 
     /// Announce the run about to start (see `crumbs`).
@@ -341,6 +355,8 @@ impl Worker {
     pub fn validate(&mut self, job: &Job) -> Outcome {
         let t0 = Instant::now();
         self.job_start = t0;
+        self.skip = job.skip.clone();
+        self.hang = None;
         self.start_level = job.relax;
         self.used_level = 0;
         self.used_note.clear();
@@ -352,6 +368,9 @@ impl Worker {
         self.timeout = saved;
         o.ms = t0.elapsed().as_millis() as u64;
         o.dead = self.dead;
+        if self.dead {
+            o.hang = self.hang.take().unwrap_or_default();
+        }
         if self.used_level > 0 && (o.status == "works" || o.status == "converted") {
             o.relaxed = format!("L{}: {}", self.used_level, self.used_note);
         }
@@ -929,6 +948,15 @@ fn class_word(c: Class) -> &'static str {
     }
 }
 
+/// Why a MOSFET subcircuit passed: its DC sweeps were run as transient ramps.
+/// `Outcome::hang` / `Job::skip` marker: a MOSFET subcircuit's DC sweeps killed the worker (timeout) or ran away; the rerun starts with the
+/// transient ramp.
+pub const HANG_RAMP: &str = "ramp-first";
+/// The transient ramp itself hung the worker: the rerun goes on with the other drives and pin orders without it.
+pub const HANG_NORAMP: &str = "no-ramp";
+
+const RAMP_NOTE: &str = "Passes with the DC sweeps run as a slow transient ramp (the DC sweep jumped to a non-physical operating point or did not converge).";
+
 /// Thermal boundary pins of vendor electro-thermal models (volts = °C): Infineon `Tcase`,
 /// `Tsolder_joint`, `Tamb`, ... The junction node (`Tj`) is an output and stays on 1 MΩ.
 pub fn is_thermal_boundary_pin(p: &str) -> bool {
@@ -1007,6 +1035,59 @@ impl Worker {
         }
     }
 
+    /// A MOSFET subcircuit whose DC sweeps do not converge or give a curve that is not a MOSFET's: the benches again with every grounded
+    /// source sweep run as a slow transient ramp (`bench::ramp_bench`). Raw text first, then the converted deck. Measures and status
+    /// when the ramp curves pass the class check.
+    fn discrete_ramp(&mut self, deck: &Deck, conv: &crate::convert::Converted, benches: &[Bench], name: &str, cl: Class, drive: crate::bench::MosDrive) -> Option<(BTreeMap<String, f64>, &'static str)> {
+        let mut rb = vec![];
+        let mut axes: Vec<Option<(String, f64)>> = vec![];
+        for b in benches {
+            match crate::bench::ramp_bench(b, 100e-6) {
+                Some((nb, node)) => {
+                    let dir = match &b.ana {
+                        crate::bench::Ana::Dc { start, stop, .. } => stop - start,
+                        _ => 1.0,
+                    };
+                    rb.push(nb);
+                    axes.push(Some((node, dir)));
+                }
+                None => {
+                    rb.push(b.clone());
+                    axes.push(None);
+                }
+            }
+        }
+        if axes.iter().all(|a| a.is_none()) {
+            return None;
+        }
+        let mut modes: Vec<(&Deck, Mode, &'static str)> = vec![(deck, Mode::Ltpsa, "works")];
+        if conv.unsupported().is_none() {
+            modes.push((&conv.deck, Mode::Native, "converted"));
+        }
+        for (d, mode, status) in modes {
+            if self.dead {
+                return None;
+            }
+            let plots = match self.run_benches(d, &rb, 'X', name, mode) {
+                Ok(p) => p,
+                Err((b, f, _)) => {
+                    crate::ic::debug_log(format!("ramp {name} {mode:?}: {b} bench failed: {}", crate::parse::shorten(&f.message, 200)));
+                    continue;
+                }
+            };
+            let plots: Vec<Plot> = plots.into_iter().zip(axes.iter()).map(|(p, a)| match a {
+                Some((node, dir)) => crate::bench::ramp_plot(&p, node, *dir).unwrap_or(p),
+                None => p,
+            }).collect();
+            let m = discrete_measures(cl, &plots);
+            match crate::bench::discrete_sane_drive(cl, &m, &plots, drive) {
+                Ok(()) => return Some((m, status)),
+                Err(why) => crate::ic::debug_log(format!("ramp {name} {mode:?}: {why}")),
+            }
+        }
+        None
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn validate_discrete_subckt(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, xc: (Class, Vec<Option<usize>>), name: &str, pins: &[String]) -> Outcome {
         let (class, perm) = xc;
@@ -1071,6 +1152,20 @@ impl Worker {
         let attempts = crate::bench::mos_attempts(drives.len(), perms.len(), matches!(class, Class::Mos { .. }));
         let mut n_run = 0usize;
         let mut cut_short = false;
+        // a pin the header calls VTEMP (`*20=DRAIN 10=GATE 30=SOURCE 50=VTEMP`, Fairchild PSpice cards) is the junction temperature in °C
+        // as volts: held at 25 like the case pins, not left open (open reads as -25 °C and the card conducts at Vgs = 0)
+        let vtemp: Vec<usize> = match lib.subckts.iter().find(|s| s.name.eq_ignore_ascii_case(name) && s.parent.is_none()) {
+            Some(sc) if matches!(class, Class::Mos { .. }) => {
+                let mut c = crate::ic::header_comments(lib, sc.file, sc.line);
+                c.extend(crate::ic::body_comments(lib, sc.file, sc.line));
+                crate::ic::vtemp_pin_indices(&c, pins)
+            }
+            _ => vec![],
+        };
+        let pins_b: Vec<String> = pins.iter().enumerate().map(|(i, p)| if vtemp.contains(&i) { "Tcase".to_string() } else { p.clone() }).collect();
+        // a ramp that hung the worker in an earlier try is not repeated (`HANG_NORAMP`)
+        let mut ramp_tried = self.skip.iter().any(|k| k == HANG_NORAMP);
+        let ramp_first = self.skip.iter().any(|k| k == HANG_RAMP);
         for (di, pi) in attempts {
             if n_run > 0 && (t0.elapsed() > Duration::from_secs(60) || self.dead) {
                 cut_short = true;
@@ -1079,12 +1174,12 @@ impl Worker {
             let (dlabel, drive) = drives[di];
             for (cl, perm) in polarities(&perms[pi]) {
                 let has_tj = pins.iter().any(|p| is_thermal_junction_pin(p));
-                let mut hold = false;
+                let mut hold = self.hold_tj;
                 let (benches, mut o) = loop {
                     let benches: Vec<Bench> = crate::bench::discrete_subckt_drive(cl, drive)
                         .iter()
                         .map(|b| {
-                            let mut b = remap_bench_held(b, &perm, pins, hold);
+                            let mut b = remap_bench_held(b, &perm, &pins_b, hold);
                             b.reltol = 1e-4;
                             // vendor subcircuits (thermal networks, ABM) are slow per point: coarser sweeps
                             if let crate::bench::Ana::Dc { step, .. } = &mut b.ana {
@@ -1093,6 +1188,25 @@ impl Worker {
                             b
                         })
                         .collect();
+                    // second try of a part whose DC sweeps hung or ran away in a worker (see `HANG_RAMP`): the ramp first
+                    if ramp_first && !ramp_tried && matches!(cl, Class::Mos { .. }) && !self.dead {
+                        ramp_tried = true;
+                        let ramped = self.discrete_ramp(deck, conv, &benches, name, cl, drive);
+                        if self.dead && ramped.is_none() {
+                            // the ramp killed the worker: the pool starts over without it
+                            self.hang = Some(HANG_NORAMP.to_string());
+                            return Outcome::broken(job, "The transient ramp of the DC sweeps ran into the time limit.", "");
+                        }
+                        if let Some((m2, st)) = ramped {
+                            let mut o2 = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: st.into(), m: m2, ..Default::default() };
+                            if st == "converted" {
+                                o2.rules = conv.rules.keys().cloned().collect();
+                            }
+                            o2.reason = RAMP_NOTE.to_string();
+                            o2.fit = crate::ic::fit_discrete(cl, &job.kind, &o2.m, &benches, &perm);
+                            return o2;
+                        }
+                    }
                     let o = self.run_status(job, lib, deck, conv, &benches, 'X', name, None);
                     n_run += 1;
                     if o.status == "broken" && has_tj && !hold && !self.dead {
@@ -1115,6 +1229,26 @@ impl Worker {
                     format!("{l}: {why}")
                 };
                 if o.status == "broken" || o.status == "encrypted" {
+                    if o.status == "broken" && self.dead && matches!(cl, Class::Mos { .. }) && !ramp_first && self.hang.is_none() {
+                        self.hang = Some(HANG_RAMP.to_string());
+                    }
+                    // the DC sweep does not converge: the same benches as a transient ramp (see `discrete_ramp`)
+                    if o.status == "broken" && self.last_fail_kind == "run" && matches!(cl, Class::Mos { .. }) && !ramp_tried && !self.dead {
+                        ramp_tried = true;
+                        let ramped = self.discrete_ramp(deck, conv, &benches, name, cl, drive);
+                        if self.dead && ramped.is_none() && self.hang.is_none() {
+                            self.hang = Some(HANG_NORAMP.to_string());
+                        }
+                        if let Some((m2, st)) = ramped {
+                            let mut o2 = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: st.into(), m: m2, ..Default::default() };
+                            if st == "converted" {
+                                o2.rules = conv.rules.keys().cloned().collect();
+                            }
+                            o2.reason = RAMP_NOTE.to_string();
+                            o2.fit = crate::ic::fit_discrete(cl, &job.kind, &o2.m, &benches, &perm);
+                            return o2;
+                        }
+                    }
                     if first.is_none() {
                         return o;
                     }
@@ -1129,6 +1263,31 @@ impl Worker {
                 let Some(plots) = self.last_plots.take() else { return o };
                 o.m = discrete_measures(cl, &plots);
                 let mut sane = crate::bench::discrete_sane_drive(cl, &o.m, &plots, drive);
+                // the DC sweep gives a curve that is not a MOSFET's although the part may be one (a sweep that jumped to another operating
+                // point of the equations, a junction pin the sweep left at zero): the same benches as a transient ramp
+                if let Err(why) = &sane {
+                    crate::ic::debug_log(format!("discrete {name} drive {dlabel:?} pins {pi}: sane Err ({why}); ramp_tried {ramp_tried} dead {}", self.dead));
+                }
+                if sane.is_err() && matches!(cl, Class::Mos { .. }) && self.dead && !ramp_first {
+                    // the worker is gone (a DC sweep ran into the time limit): the pool reruns the part with the ramp first
+                    self.hang = Some(HANG_RAMP.to_string());
+                }
+                if sane.is_err() && matches!(cl, Class::Mos { .. }) && !ramp_tried && !self.dead {
+                    ramp_tried = true;
+                    let ramped = self.discrete_ramp(deck, conv, &benches, name, cl, drive);
+                    if self.dead && ramped.is_none() && self.hang.is_none() {
+                        self.hang = Some(HANG_NORAMP.to_string());
+                    }
+                    if let Some((m2, st)) = ramped {
+                        o.m = m2;
+                        o.status = st.into();
+                        if st == "converted" {
+                            o.rules = conv.rules.keys().cloned().collect();
+                        }
+                        o.reason = RAMP_NOTE.to_string();
+                        sane = Ok(());
+                    }
+                }
                 // the raw vendor text ran but gave a curve that is not physical (a point that did not converge: 1.6e8 A, Infineon
                 // OptiMOS L1 cards): the converted deck gets many of them right
                 if let Err(w) = &sane {
@@ -1184,6 +1343,15 @@ impl Worker {
             }
         }
         let mut o = first.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", ""));
+        // runs, but no MOSFET behaviour with the junction pin left to the model: once more with it held at 25 °C
+        if (o.status == "works" || o.status == "converted") && !self.hold_tj && !self.dead && matches!(class, Class::Mos { .. }) && pins.iter().any(|p| is_thermal_junction_pin(p)) {
+            self.hold_tj = true;
+            let o2 = self.validate_discrete_subckt_inner(job, lib, deck, conv, class, perm.clone(), name, pins);
+            self.hold_tj = false;
+            if o2.status == "works" || o2.status == "converted" {
+                return o2;
+            }
+        }
         if o.status == "works" || o.status == "converted" {
             // it runs, but the class bench does not show the device behaviour: not a pass
             let cut = if cut_short { ", stopped at the time limit" } else { "" };
@@ -1218,6 +1386,34 @@ mod tests {
         assert!(v > 1.0 && v < 2.0, "{m:?}");
     }
 
+    /// A MOSFET subcircuit rerun with the ramp first (`HANG_RAMP`) passes through the transient ramp of the DC sweeps; the junction-temperature
+    /// pin and a `VTEMP` pin of the header are held at 25 °C.
+    #[test]
+    fn mosfet_subcircuit_passes_as_a_transient_ramp() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-models-ramp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("m.lib");
+        std::fs::write(&f, ".subckt MX d g s
+M1 d g s s NM
+RDS d s 10Meg
+.model NM NMOS(LEVEL=1 VTO=2 KP=2)
+.ends
+").unwrap();
+        let mk = |skip: Vec<String>| Job { id: "m".into(), mpn: "MX".into(), kind: "nmos".into(), ty: "subckt".into(), path: f.clone(), line: 1, pins: vec![], raw_failed: None, relax: 0, skip };
+        let o = Worker::new(vec![]).validate(&mk(vec![HANG_RAMP.to_string()]));
+        assert_eq!(o.status, "works", "{o:?}");
+        assert!(o.reason.contains("transient ramp"), "{o:?}");
+        let vth = o.m["vth_250u"];
+        assert!(vth > 1.8 && vth < 2.6, "{:?}", o.m);
+        // without the marker the plain DC sweeps pass as before
+        let o = Worker::new(vec![]).validate(&mk(vec![]));
+        assert_eq!(o.status, "works", "{o:?}");
+        assert!(!o.reason.contains("transient ramp"), "{o:?}");
+    }
+
     #[test]
     fn diode_card_is_exact_and_matches_ngspice() {
         if bs_ngspice::find_library().is_none() {
@@ -1227,7 +1423,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("d.lib");
         std::fs::write(&f, "* d\n.MODEL  D1N4148  D (IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n mfg=OnSemi)\n").unwrap();
-        let job = Job { id: "d".into(), mpn: "D1N4148".into(), kind: "diode".into(), ty: "model:D".into(), path: f, line: 2, pins: vec![], raw_failed: None, relax: 0 };
+        let job = Job { id: "d".into(), mpn: "D1N4148".into(), kind: "diode".into(), ty: "model:D".into(), path: f, line: 2, pins: vec![], raw_failed: None, relax: 0, skip: vec![] };
         let mut w = Worker::new(vec![]);
         let o = w.validate(&job);
         assert_eq!(o.status, "works", "{o:?}");

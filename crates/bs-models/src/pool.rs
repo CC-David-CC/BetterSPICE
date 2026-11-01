@@ -179,6 +179,9 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 let mut j2 = job.clone();
                                 j2.raw_failed = Some((out.reason.clone(), out.at.clone(), out.construct.clone()));
                                 q.lock().unwrap().push_front(vec![j2]);
+                            } else if let Some(j2) = hang_rerun(&job, &out) {
+                                // a pin-role probe hung ngspice: the rest of the search in a fresh worker, without that probe
+                                q.lock().unwrap().push_front(vec![j2]);
                             } else if let Some(j2) = relax_rerun(&job, &out) {
                                 // ngspice hung: once more in a fresh worker with relaxed options and coarser sweeps
                                 q.lock().unwrap().push_front(vec![j2]);
@@ -270,6 +273,19 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
 
 /// A broken outcome caused by an ngspice timeout gets one more run in a fresh worker at the coarse relax
 /// level (`Job::relax`); the outcome of that run is final.
+/// Most pin-role probes a job may lose to a hang before it is judged on what it found.
+const MAX_HANG_RERUNS: usize = 12;
+
+/// A pin-role probe hung ngspice and the search had not found the pins: rerun in a fresh worker that skips that probe.
+pub fn hang_rerun(job: &Job, out: &Outcome) -> Option<Job> {
+    if out.hang.is_empty() || out.status != "broken" || job.skip.len() >= MAX_HANG_RERUNS || job.skip.contains(&out.hang) {
+        return None;
+    }
+    let mut j2 = job.clone();
+    j2.skip.push(out.hang.clone());
+    Some(j2)
+}
+
 pub fn relax_rerun(job: &Job, out: &Outcome) -> Option<Job> {
     if job.relax != 0 || out.status != "broken" || !out.reason.contains("did not finish within") {
         return None;
@@ -591,5 +607,18 @@ mod tests {
         assert!(d.join("npn.json").exists() && !d.join("npn-1.json").exists());
         assert_eq!(load_shards(&d, "npn").len(), 3);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_hung_probe_is_skipped_on_the_rerun_once() {
+        let job = Job { id: "a".into(), mpn: "A".into(), kind: "opamp".into(), ty: "subckt".into(), path: Default::default(), line: 1, pins: vec![], raw_failed: None, relax: 0, skip: vec![] };
+        let out = Outcome { status: "broken".into(), hang: "[\"vp\"]".into(), dead: true, ..Default::default() };
+        let j2 = hang_rerun(&job, &out).expect("rerun");
+        assert_eq!(j2.skip, vec!["[\"vp\"]".to_string()]);
+        // the same probe hanging again (or no probe named) ends the job
+        assert!(hang_rerun(&j2, &out).is_none());
+        assert!(hang_rerun(&job, &Outcome { status: "broken".into(), ..Default::default() }).is_none());
+        // a pass is never rerun
+        assert!(hang_rerun(&job, &Outcome { status: "works".into(), hang: "x".into(), ..Default::default() }).is_none());
     }
 }
