@@ -3747,10 +3747,16 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
 }
 
 /// LTspice OTA A-device (`A in1p in1n in2p in2n nc rail iout gnd OTA G= Iout= Vhigh= Vlow= Rout= Cout=
-/// linear ...`, pin order from the SIMetrix LTspice-device reference). LTspice does not document the
-/// equations; this is a best-effort transconductor: I(iout) = Iout·tanh(G·vd/Iout) (G·vd when
-/// `linear` or no Iout), vd = V(in1p,in1n) + V(in2p,in2n) - Ref, output clamped to Vlow..Vhigh (vs gnd)
-/// by a 1 kS soft clamp, Rout / Cout to gnd. Noise parameters (en, enk, in, ink) are dropped.
+/// Rclamp= linear Ref= ...`, pin order from the SIMetrix LTspice-device reference). Measured against LTspice 26 (batch
+/// `.op` of single devices, 1 November 2026), not documented:
+/// - the current INTO the output node is `-Iout*tanh(G*x/Iout)` (`-G*x` when `linear` or no Iout) with
+///   `x = (V(in1p,in1n) - Ref) * V(in2p,in2n)`; a positive differential input pulls the output DOWN (the converter had the
+///   opposite sign, so every converted OTA loop had positive feedback: LTC2066, the LT OTA LDOs);
+/// - the second pair is a multiplier on the gain, applied only when its two nodes differ (`A4 gnd N012 N013 gnd ...`
+///   of the LT3020 gates the amplifier with N013); when both are one node the factor is 1;
+/// - the output is clamped to `Vlow..Vhigh` (defaults 0 and 2 V, measured against the `gnd` pin) through `Rclamp` (default 1 Ohm),
+///   i.e. a conductance of `1/Rclamp` for the excess;
+/// - Rout / Cout go to the `gnd` pin. Noise parameters (en, enk, in, ink) are dropped.
 fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     let t = tokens(line);
     let name = &t[0];
@@ -3763,6 +3769,7 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     let mut cout: Option<String> = None;
     let mut linear = false;
     let mut reftxt: Option<String> = None;
+    let mut rclamp: Option<String> = None;
     let mut gtxt = "0".to_string();
     for tok in &t[10..] {
         let low = tok.to_ascii_lowercase();
@@ -3781,6 +3788,7 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
             // the differential input at which the output current is zero (LT1117 `Ref=1.259`: the 1.25 V reference of the
             // regulator; LT1490 `ref=-30m`: an input offset)
             "ref" => reftxt = Some(v),
+            "rclamp" => rclamp = Some(v),
             "vhigh" => vh = Some(v),
             "vlow" => vl = Some(v),
             "rout" => rout = Some(v),
@@ -3798,21 +3806,29 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
         cx.emit(k, format!("* noise-only OTA dropped: {}", super::parse::shorten(line, 100)));
         return;
     }
-    let vd = match &reftxt {
-        Some(r) => format!("(V({p1},{n1})+V({p2},{n2})-({r}))"),
-        None => format!("(V({p1},{n1})+V({p2},{n2}))"),
+    // x = (V(in1) - Ref) * V(in2)  (the second pair only when its nodes differ)
+    let mut vd = match &reftxt {
+        Some(r) => format!("(V({p1},{n1})-({r}))"),
+        None => format!("V({p1},{n1})"),
     };
+    if p2 != n2 {
+        vd = format!("({vd}*V({p2},{n2}))");
+    }
     let core = match (&iout, linear) {
         (Some(i), false) => format!("({i})*tanh(({gtxt})*{vd}/({i}))"),
         _ => format!("({gtxt})*{vd}"),
     };
-    let mut expr = core;
-    if let Some(h) = &vh {
-        expr = format!("{expr}-1e3*max(V({out},{gnd})-({h}),0)");
-    }
-    if let Some(l) = &vl {
-        expr = format!("{expr}+1e3*max(({l})-V({out},{gnd}),0)");
-    }
+    // the current into the output node is the negative of the transfer function
+    let mut expr = format!("-({core})");
+    // excess current leaves through Rclamp (1 Ohm by default); LTspice clamps to 0..2 V when Vlow / Vhigh are not given
+    let gcl = match &rclamp {
+        Some(r) => format!("(1/({r}))"),
+        None => "1".to_string(),
+    };
+    let h = vh.clone().unwrap_or_else(|| "2".to_string());
+    let l = vl.clone().unwrap_or_else(|| "0".to_string());
+    expr = format!("{expr}-{gcl}*max(V({out},{gnd})-({h}),0)");
+    expr = format!("{expr}+{gcl}*max(({l})-V({out},{gnd}),0)");
     cx.emit(k, format!("B{name} {gnd} {out} I={expr}"));
     if let Some(r) = &rout {
         cx.emit(k, format!("R{name}_out {out} {gnd} {r}"));
@@ -4119,10 +4135,12 @@ mod tests {
             return;
         }
         let c = conv(
-            ".subckt T in out o2 o3 o4
+            ".subckt T in out o2 o3 o4 o5 o6
 A1 in 0 0 0 0 0 o2 0 SCHMITT Vt=0.5 Vh=0.1 Vhigh=5 Vlow=0
 A2 in 0 0 0 0 0 o3 0 OTA G=1m Iout=1m Rout=1k Vhigh=10 Vlow=-10
 A4 in 0 0 0 0 0 o4 0 OTA G=1m Iout=1m Rout=1k Ref=0.5 Vhigh=10 Vlow=-10
+A5 in 0 out 0 0 0 o5 0 OTA G=1m linear Rout=1k Vhigh=10 Vlow=-10
+A6 in 0 0 0 0 0 o6 0 OTA G=1m linear Rout=1k
 E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
 .ends
 ",
@@ -4131,17 +4149,21 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         assert!(c.unsupported().is_none(), "{:?}", c.diags);
         let mut lines = vec!["* t".to_string()];
         lines.extend(c.deck.lines.iter().cloned());
-        lines.extend(["VIN in 0 DC 1 AC 1", "XT in out o2 o3 o4 T", "RL out 0 1meg", ".op", ".end"].iter().map(|s| s.to_string()));
+        lines.extend(["VIN in 0 DC 1 AC 1", "XT in out o2 o3 o4 o5 o6 T", "RL out 0 1meg", ".op", ".end"].iter().map(|s| s.to_string()));
         let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}
 {}", lines.join("
 ")));
         let v = |n: &str| p.get(n).unwrap_or_else(|| panic!("{n}: {:?}", p.v.keys()))[0];
         assert!((v("v(out)") - 2.0).abs() < 1e-6, "LAPLACE DC gain {}", v("v(out)"));
         assert!((v("v(o2)") - 5.0).abs() < 0.05, "SCHMITT high {}", v("v(o2)"));
-        // OTA: Iout*tanh(G*1/Iout) into 1k = tanh(1) V
-        assert!((v("v(o3)") - (1.0f64).tanh()).abs() < 1e-3, "OTA {}", v("v(o3)"));
-        // Ref=0.5: the output current is zero at a differential input of 0.5 V, so 1 V in reads tanh(0.5)
-        assert!((v("v(o4)") - (0.5f64).tanh()).abs() < 1e-3, "OTA Ref {}", v("v(o4)"));
+        // OTA (LTspice 26, measured): the current into the output is -Iout*tanh(G*x/Iout): -tanh(1) V into 1k
+        assert!((v("v(o3)") + (1.0f64).tanh()).abs() < 1e-3, "OTA {}", v("v(o3)"));
+        // Ref=0.5: the output current is zero at a differential input of 0.5 V, so 1 V in reads -tanh(0.5)
+        assert!((v("v(o4)") + (0.5f64).tanh()).abs() < 1e-3, "OTA Ref {}", v("v(o4)"));
+        // the second input pair is a gain multiplier when its nodes differ (here V(out) = 2): -(1m * 1 V * 2) into 1k
+        assert!((v("v(o5)") + 2.0).abs() < 1e-3, "OTA multiplier {}", v("v(o5)"));
+        // without Vlow / Vhigh LTspice clamps the output to 0..2 V: the -1 V is held at about 0 V
+        assert!(v("v(o6)").abs() < 0.01, "OTA default clamp {}", v("v(o6)"));
         // LAPLACE in AC: |H(j 2π·1k/2π)| at the pole (w = 1k rad/s, f = 159.15 Hz) is 2/sqrt(2)
         let n = lines.len();
         lines[n - 2] = ".ac lin 1 159.1549 159.1549".into();

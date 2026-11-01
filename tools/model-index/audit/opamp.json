@@ -37579,6 +37579,15 @@
    "subckt": "OPA604_BB",
    "datasheet": "https://www.ti.com/lit/ds/symlink/opa604.pdf",
    "changed": "new macro-model from the datasheet (no vendor SPICE model published): GBW 7.0 -> 19.9 MHz (datasheet 20), slew 25.6 V/us (25), Aol 100 dB (100), PM 68 deg, Vos 1 mV, swing +-12.0 V into 600 ohm (+-12), Iq 5.3 mA (5.3), Ro 25 ohm; grades B / E / M and the OPA2604 channel use the same model"
+  },
+  {
+   "id": "9b1f2d958c61e63f",
+   "file": "library/raw-fix/audit/opamp/MAX4403.lib",
+   "mpn": "MAX4403",
+   "subckt": "MAX4403",
+   "datasheet": "Maxim MAX4400-MAX4403 data sheet (GBW 800 kHz); no URL checked",
+   "changed": "pins named IN- VSS IN+ OUT VDD (the vendor macromodel numbers them 1 2 3 4 6 under the header of the previous part, so no pin-role search could settle it); vendor body unchanged as MAX4403_CORE; benches as an op-amp: GBW 0.80 MHz (datasheet 0.8), a0 115 dB",
+   "followup3_p": true
   }
  ],
  "retire": [
