@@ -67,3 +67,22 @@ test('lookups read own properties only', () => {
   assert.equal(lookupIn({}, '__proto__'), undefined);
   assert.equal(lookupIn({ a: cap }, 'a'), cap);
 });
+
+test('multi-pin records (power MOSFET, gate, generic N-port) keep their pin map and parameters', () => {
+  const mos = { equiv: { type: 'nmos', variant: 'power', p: { vto: 3, kp: 20, lambda: 0.02, rd: 0.005, cgs: 2e-9, bodyDiode: 0, is: 1e-12 }, pins: [0, 1, 2] }, err: 0.08, how: 'n-channel power MOSFET: VTO 3 V' };
+  const e = partEquiv(mos);
+  assert.equal(e.type, 'nmos');
+  assert.equal(e.variant, 'power');
+  assert.deepEqual(e.pins, [0, 1, 2]);
+  assert.equal(e.p.bodyDiode, 0);
+  // a buffer maps both engine inputs onto one vendor pin
+  assert.deepEqual(partEquiv({ equiv: { type: 'and', p: { vdd: 5 }, pins: [1, 1, 0] } }).pins, [1, 1, 0]);
+  // the generic N-port has no pin map: one conductance per pair of the box's own pins
+  const np = partEquiv({ equiv: { type: 'nport', p: { g3_4: 4e-4, g0_4: 1e-7 } }, how: 'generic loading model' });
+  assert.equal(np.pins, undefined);
+  assert.equal(np.p.g3_4, 4e-4);
+  assert.equal(np.approx, true);
+  const ops = equivOps([{ id: 'U1', type: 'subckt', p: { modelId: 'm1' } }], id => (id === 'm1' ? { equiv: { type: 'nport', p: { g1_n: 1e-9 } } } : undefined));
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].value.type, 'nport');
+});
