@@ -3506,6 +3506,21 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
         return convert_passive(cx, k, &t2.join(" "));
     }
     let (a, b) = (toks[1].clone(), toks[2].clone());
+    // a start-up step written as a bare two-level pulse (`V2 7 0 PULSE 0 2`, ON Semi NCP511 / NCP551: the enable logic waits
+    // for V(7) > 1): its DC value is the first level, so every operating point and DC sweep keeps the regulator off. The DC
+    // value becomes the second level (the settled state); a transient still starts from the pulse's first level.
+    if first == 'v' && toks.len() >= 4 && !toks[3..].iter().any(|t| t.eq_ignore_ascii_case("dc") || t.to_ascii_lowercase().starts_with("dc=")) {
+        let rest = toks[3..].join(" ");
+        let lr = rest.to_ascii_lowercase();
+        if let Some(args) = lr.strip_prefix("pulse") {
+            let vals: Vec<&str> = args.trim().trim_start_matches('(').trim_end_matches(')').split(|c: char| c.is_whitespace() || c == ',').filter(|s| !s.is_empty()).collect();
+            if vals.len() == 2 && vals.iter().all(|v| spice_num(v).is_some()) {
+                cx.rule("bare two-level PULSE start-up->DC at the second level");
+                cx.emit(k, format!("{name} {a} {b} DC {} PULSE({} {})", vals[1], vals[0], vals[1]));
+                return;
+            }
+        }
+    }
     // LTspice current source given as a table of the voltage across it (`ICC VP VN tbl(0 0 2 180u 100v 185u)`,
     // LTspice's LM324 / LM393 supply-current models: "unknown parameter (tbl)")
     if first == 'i' {
@@ -4211,6 +4226,16 @@ mod tests {
         // the control is clamped to the threshold range (ngspice's aswitch extrapolates beyond it)
         assert!(t.contains("BS1 a 0 I=V(a,0)/exp(") && t.contains("V(b,0)"), "{t}");
         assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
+    }
+
+    #[test]
+    fn bare_two_level_pulse_gets_its_settled_dc_value() {
+        // NCP511: `V2 7 0 PULSE 0 2` enables the regulator only in a transient
+        let c = conv(".subckt REG 1 2 3\nV2 7 0 PULSE 0 2\nV3 8 0 PULSE(0 5 1u 1n 1n 1u 2u)\nR1 7 8 1k\nR2 8 1 1k\n.ends\n", "REG");
+        let t = c.deck.text();
+        assert!(t.contains("V2 7 0 DC 2 PULSE(0 2)"), "{t}");
+        // a pulse with timing is a real waveform: unchanged
+        assert!(t.contains("V3 8 0 PULSE(0 5 1u 1n 1n 1u 2u)"), "{t}");
     }
 
     #[test]

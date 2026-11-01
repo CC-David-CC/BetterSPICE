@@ -2196,7 +2196,20 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 }
                 // the named pin order reads 0 V along the whole sweep: the same sweep as operating points (A-device LDO models
                 // latch off along `.dc`)
-                if !stepped && ci == 0 && !w.dead && plots.first().and_then(|p| p.get("v(bsout)")).is_some_and(|v| !v.is_empty() && v.iter().all(|y| y.abs() < 0.05)) {
+                let dead = |plots: &Vec<Plot>| plots.first().and_then(|p| p.get("v(bsout)")).is_some_and(|v| !v.is_empty() && v.iter().all(|y| y.abs() < 0.05));
+                // first the same sweep on the converted deck (one run): its rewrites can be what turns the part on (NCP511's
+                // bare start-up PULSE gets its settled DC value there), and stepped operating points on the raw text used up the
+                // time the converted pass needs
+                if !stepped && ci == 0 && !w.dead && o.status == "works" && conv.unsupported().is_none() && !conv.rules.is_empty() && dead(&plots) {
+                    if let Some(p) = run_one(w, &conv.deck, &benches[0], name, crate::ng::Mode::Native) {
+                        if p.get("v(bsout)").is_some_and(|v| v.iter().any(|y| y.abs() > 0.3)) {
+                            debug_log(format!("regulator {name} roles {roles:?} vmax {vmax}: dead raw sweep, the converted deck runs"));
+                            plots = vec![p];
+                            o = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "converted".into(), rules: conv.rules.keys().cloned().collect(), ..Default::default() };
+                        }
+                    }
+                }
+                if !stepped && ci == 0 && !w.dead && dead(&plots) {
                     let (d, md) = if o.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
                     if let Some(p) = stepped_op_plot(w, d, &benches[0], name, md, t_start + std::time::Duration::from_secs(100)) {
                         if p.get("v(bsout)").is_some_and(|v| v.iter().any(|y| y.abs() > 0.3)) {
