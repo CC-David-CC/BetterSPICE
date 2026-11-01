@@ -55,6 +55,9 @@ pub fn numeric_list(params: &[Param], env: &HashMap<String, f64>) -> Result<Vec<
         let Some(v) = &p.value else { continue };
         let x = match spice_num(v) {
             Some(x) => x,
+            // `VTO=-5.00-5` (a typo in 2N3993 / 2N3993A / JN3993): ngspice reads the number it finds first (-5.00) and ignores
+            // the rest, the expression evaluator below would make it -10
+            None if ngspice_number_prefix(v).is_some() => ngspice_number_prefix(v).unwrap_or(0.0),
             None => match eval_const(v, env) {
                 Ok(x) => x,
                 Err(_) => {
@@ -71,8 +74,20 @@ pub fn numeric_list(params: &[Param], env: &HashMap<String, f64>) -> Result<Vec<
     Ok(m)
 }
 
-fn g(m: &BTreeMap<String, f64>, keys: &[&str]) -> Option<f64> {
-    keys.iter().find_map(|k| m.get(*k).copied())
+/// A bare number followed by a stray `+n` / `-n` (`-5.00-5`): the leading number, as ngspice's INPevaluate reads it. None for
+/// anything with braces, parentheses, blanks or identifiers, which are real expressions.
+fn ngspice_number_prefix(v: &str) -> Option<f64> {
+    let t = v.trim();
+    if t.contains(['{', '(', ' ', '*', '/', '^']) {
+        return None;
+    }
+    let b = t.as_bytes();
+    let k = (1..b.len()).find(|&i| (b[i] == b'-' || b[i] == b'+') && !matches!(b[i - 1], b'e' | b'E' | b'+' | b'-'))?;
+    // only digits after the sign: `5.00-5`, not `a-b`
+    if !t[k + 1..].bytes().all(|c| c.is_ascii_digit() || c == b'.') || k + 1 >= t.len() {
+        return None;
+    }
+    spice_num(&t[..k])
 }
 
 /// Keys that never change a 27 °C DC / transient result (noise, metadata, temperature
@@ -519,6 +534,9 @@ mod tests {
         }
         assert!(!m.params.contains_key("alpha") && !m.params.contains_key("vk") && !m.params.contains_key("isr"), "{m:?}");
         assert!(m.note.contains("ALPHA") && m.note.contains("ISR"), "{m:?}");
+        // 2N3993 writes VTO=-5.00-5; ngspice reads -5.00
+        let m = mapc(".model J4 PJF(VTO=-5.00-5 BETA=7M)", "jfet");
+        assert_eq!(m.params["vto"], 5.0, "{m:?}");
         let m = mapc(".model J3 NJF(LEVEL=2 VTO=-2 BETA=1m)", "jfet");
         assert_eq!(m.class, "accurate-only");
         let m = mapc(".model V1 VDMOS(Vto=-3 Kp=10 Rd=10m Bex=-2 m=.4 pchan)", "pmos");

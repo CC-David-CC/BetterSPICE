@@ -1237,6 +1237,43 @@ mod tests {
         assert!((o.m["vf_10m"] - 0.7).abs() < 0.1, "{:?}", o.m);
     }
 
+    /// A vendor JFET card with series RD / RS, the Sydney B parameter, a gate diode with N, depletion capacitances and
+    /// the temperature terms: the live engine must reproduce ngspice's bench curves to the verification tolerance.
+    /// Before the mapper passed these on (only VTO, BETA, LAMBDA, IS went through), 1,207 of 1,331 catalog JFETs
+    /// missed the 1e-6 test by the dropped RD / RS alone.
+    #[test]
+    fn jfet_cards_with_full_parameters_match_ngspice() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-models-j-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("j.lib");
+        std::fs::write(
+            &f,
+            "* j
+.MODEL KP103E PJF VTO=-0.8 BETA=0.0008 LAMBDA=0.02 RD=40 RS=7 IS=1.2195e-11 CGD=26.5P CGS=12P PB=1 B=1 KF=1e-18 AF=0.7 FC=0.5 MFG=USSR
+             .MODEL J2N3821 NJF(Beta=1.517m Betatce=-500m Rd=1 Rs=1 Lambda=2.045m Vto=-846.7m Vtotc=-2.5m Is=181.3f Isr=1.747p N=1 Nr=2 Xti=3 Alpha=2.543u Vk=152.2 Cgd=4p M=311.4m Pb=500m Fc=500m Cgs=4.627p Kf=1.43e-002f Af=1)
+             .MODEL JB NJF(VTO=-3.1 BETA=2.2m LAMBDA=0.03 RD=12 RS=9 N=1.3 B=0.6 IS=2e-13 PB=0.7 FC=0.4 CGS=5p CGD=2p TCV=2m BEX=-1.2 XTI=2.5 EG=1.05 TNOM=30)
+",
+        )
+        .unwrap();
+        for (i, (mpn, ty)) in [("KP103E", "pjf"), ("J2N3821", "njf"), ("JB", "njf")].into_iter().enumerate() {
+            let job = Job { id: format!("j{i}"), mpn: mpn.into(), kind: "jfet".into(), ty: if ty == "pjf" { "model:PJF" } else { "model:NJF" }.into(), path: f.clone(), line: [2, 3, 4][i], pins: vec![], raw_failed: None, relax: 0, skip: vec![] };
+            let mut w = Worker::new(vec![]);
+            let o = w.validate(&job);
+            assert_eq!(o.status, "works", "{mpn}: {o:?}");
+            let mp = o.mapped.as_ref().unwrap();
+            assert_eq!((mp.ty.as_str(), mp.class.as_str()), (ty, "exact"), "{mpn}: {mp:?}");
+            for k in ["rd", "rs", "cgs", "cgd", "pb", "fc"] {
+                assert!(mp.params.contains_key(k), "{mpn}: {k} not mapped: {mp:?}");
+            }
+            let e = o.engine.unwrap();
+            eprintln!("{mpn}: engine vs ngspice worst {:.3e} of the tolerance, at {}", e.worst, e.at);
+            assert!(e.pass, "{mpn}: engine differs from ngspice: {e:?}");
+        }
+    }
+
     #[test]
     fn settled_pins_from_the_catalog_entry() {
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
