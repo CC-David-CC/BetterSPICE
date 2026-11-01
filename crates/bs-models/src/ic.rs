@@ -82,8 +82,9 @@ pub fn regulator_role(n: &str) -> Option<&'static str> {
         "out" | "vout" | "output" | "vo" | "op" | "outp" => "out",
         "sense" | "sns" | "vsense" | "outs" | "vouts" | "vos" | "senseout" | "outsense" | "vsns" => "sense",
         "gnd" | "com" | "common" | "ground" | "vgnd" | "agnd" | "pgnd" | "0" | "vss" | "ep" | "pad" | "gndpad" | "sgnd" | "dgnd" | "tab" => "gnd",
-        "adj" | "adjust" | "fb" | "vfb" | "feedback" | "iadj" | "vadj" | "set" | "fbk" => "adj",
-        "en" | "enable" | "shdn" | "shdnb" | "on" | "ce" | "sd" | "shutdown" | "ena" | "enin" | "ctrl" | "ctl" | "cont" | "stby" => "en",
+        // `NR/FB` (TPS731xx adjustable: the feedback pin, also the noise-reduction node)
+        "adj" | "adjust" | "fb" | "vfb" | "feedback" | "iadj" | "vadj" | "set" | "fbk" | "nrfb" | "fbnr" => "adj",
+        "en" | "enable" | "shdn" | "shdnb" | "on" | "ce" | "sd" | "shutdown" | "ena" | "enin" | "ctrl" | "ctl" | "cont" | "stby" | "ven" | "vena" => "en",
         "onoffn" | "onoffb" | "inh" | "inhibit" | "enn" | "enb" | "enbar" | "offn" | "sdn" | "onoffbar" => "enl",
         "onoff" => "enl",
         "pg" | "pgood" | "pwrgd" | "pgd" | "flag" | "err" | "error" | "fault" | "reset" | "rst" | "pok" | "resetn" | "rstn" => "pg",
@@ -1690,6 +1691,17 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     });
     let eff_pins: &[String] = sym_pins.as_deref().unwrap_or(pins);
     let mut cands = candidates(class, eff_pins, ladder);
+    // `ON/OFF` is active low on the LM2576 and active high on the LP2985 (`ON_OFF VIN VOUT BYPASS GND`: tied to ground it
+    // stayed off, 0.006 V): every order with an active-low enable is followed by the same order with it high
+    if class == Class::Regulator && cands.iter().any(|c| c.contains(&"enl")) {
+        let mut v = Vec::with_capacity(cands.len() * 2);
+        for c in cands {
+            let hi = c.contains(&"enl").then(|| c.iter().map(|r| if *r == "enl" { "en" } else { *r }).collect::<Vec<_>>());
+            v.push(c);
+            v.extend(hi);
+        }
+        cands = v;
+    }
     if class == Class::Reference {
         let ladders = def_line.map(|(f, l)| reference_ladders(&header_comments(lib, f, l), pins.len())).unwrap_or_default();
         for (k, r) in ladders.into_iter().enumerate() {
@@ -3404,6 +3416,14 @@ PINATTR SpiceOrder 2
         assert!((lvl - 1.2).abs() < 1e-6 && slope < 1e-3 && a < 2.0 && (b - 10.0).abs() < 0.5, "{lvl} {slope} {a} {b}");
         // a 24 V part under 15 V (input - 2 V) has none
         assert!(regulator_plateau(&mk(&|v| (v - 2.0).max(0.0))).is_none());
+    }
+
+    #[test]
+    fn regulator_enable_and_feedback_pin_names() {
+        // LP5907 `VEN`, TPS731xx `NR/FB`, LP2985 `ON_OFF` (read active low; the bench also tries it high)
+        assert_eq!(name_role("VEN", Class::Regulator), Some("en"));
+        assert_eq!(name_role("NR/FB", Class::Regulator), Some("adj"));
+        assert_eq!(name_role("ON_OFF", Class::Regulator), Some("enl"));
     }
 
     #[test]
