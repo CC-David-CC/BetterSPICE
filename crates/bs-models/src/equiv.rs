@@ -1637,10 +1637,12 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
             let _ = write_outputs(&out_dir, &done);
             last_write = Instant::now();
         }
+        // every job has its answer: do not wait for a worker that spins after its stdin closed (a hung ngspice)
+        if n == total {
+            break;
+        }
     }
-    for h in handles {
-        let _ = h.join();
-    }
+    drop(handles);
     if let Err(e) = write_outputs(&out_dir, &done) {
         eprintln!("bspice models equiv: cannot write {}: {e}", out_dir.display());
         return 1;
