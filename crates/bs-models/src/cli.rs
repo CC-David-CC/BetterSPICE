@@ -369,7 +369,8 @@ fn write_index(sd: &Path) -> std::io::Result<()> {
 }
 
 /// Every record of every shard in `dir` (model-status or model-params), whatever kind it was filed under.
-fn load_all_records(dir: &Path) -> (BTreeMap<String, (String, Value)>, u64) {
+/// Err names a shard that cannot be read: rewriting without it would drop that whole kind.
+fn load_all_records(dir: &Path) -> Result<(BTreeMap<String, (String, Value)>, u64), String> {
     let mut out = BTreeMap::new();
     let mut bytes = 0;
     if let Ok(rd) = std::fs::read_dir(dir) {
@@ -379,8 +380,8 @@ fn load_all_records(dir: &Path) -> (BTreeMap<String, (String, Value)>, u64) {
                 continue;
             }
             bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
-            let Ok(t) = std::fs::read_to_string(e.path()) else { continue };
-            let Ok(v) = serde_json::from_str::<Value>(&t) else { continue };
+            let v = std::fs::read_to_string(e.path()).map_err(|x| x.to_string()).and_then(|t| serde_json::from_str::<Value>(&t).map_err(|x| x.to_string()));
+            let v = v.map_err(|x| format!("{} is unreadable ({x}); restore it before resharding", e.path().display()))?;
             let kind = v.get("kind").and_then(|k| k.as_str()).unwrap_or("").to_string();
             if let Some(m) = v.get("models").and_then(|m| m.as_object()) {
                 for (k, x) in m {
@@ -389,7 +390,7 @@ fn load_all_records(dir: &Path) -> (BTreeMap<String, (String, Value)>, u64) {
             }
         }
     }
-    (out, bytes)
+    Ok((out, bytes))
 }
 
 fn dir_json_bytes(dir: &Path) -> u64 {
@@ -411,8 +412,13 @@ fn reshard(opts: &[(String, String)]) -> i32 {
     };
     let sd = cat.dir.join("model-status");
     let pd = cat.dir.join("model-params");
-    let (status, sb) = load_all_records(&sd);
-    let (params, pb) = load_all_records(&pd);
+    let ((status, sb), (params, pb)) = match load_all_records(&sd).and_then(|s| Ok((s, load_all_records(&pd)?))) {
+        Ok(x) => x,
+        Err(e) => {
+            eprintln!("bspice models reshard: {e}");
+            return 1;
+        }
+    };
     let mut kept = (0usize, 0usize);
     let mut rebench = 0usize;
     let mut sanitized = 0usize;

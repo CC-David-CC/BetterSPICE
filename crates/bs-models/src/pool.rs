@@ -334,9 +334,9 @@ pub fn write_shards(dir: &Path, kind: &str, models: &BTreeMap<String, Value>, he
 
 fn write_shards_max(dir: &Path, kind: &str, models: &BTreeMap<String, Value>, header: Map<String, Value>, max: usize) -> std::io::Result<Vec<String>> {
     std::fs::create_dir_all(dir)?;
-    for f in shard_files(dir, kind) {
-        let _ = std::fs::remove_file(f);
-    }
+    // the old shards go only after every new one is written: removing them first lost a whole kind when a run was
+    // killed in between (a timed-out forced validate left no regulator.json; the next reshard wrote it empty)
+    let old = shard_files(dir, kind);
     let mut parts: Vec<Vec<(&String, &Value)>> = vec![vec![]];
     let mut size = 0usize;
     for (k, v) in models {
@@ -357,10 +357,16 @@ fn write_shards_max(dir: &Path, kind: &str, models: &BTreeMap<String, Value>, he
         h.insert("part".into(), json!(i + 1));
         h.insert("parts".into(), json!(n));
         h.insert("models".into(), Value::Object(m));
-        let tmp = dir.join(format!("{name}.tmp"));
-        std::fs::write(&tmp, serde_json::to_string(&Value::Object(h)).unwrap_or_default())?;
-        std::fs::rename(&tmp, dir.join(&name))?;
+        std::fs::write(dir.join(format!("{name}.tmp")), serde_json::to_string(&Value::Object(h)).unwrap_or_default())?;
         names.push(name);
+    }
+    for name in &names {
+        std::fs::rename(dir.join(format!("{name}.tmp")), dir.join(name))?;
+    }
+    for f in old {
+        if !names.iter().any(|n| f.file_name().is_some_and(|x| x == n.as_str())) {
+            let _ = std::fs::remove_file(f);
+        }
     }
     Ok(names)
 }
