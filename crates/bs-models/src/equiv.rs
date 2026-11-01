@@ -1434,6 +1434,13 @@ pub fn load_previous(out: &Path) -> BTreeMap<String, EquivOut> {
     m
 }
 
+/// A multi-pin job whose worker died (ngspice crashed or hung on a specific bench) goes once more as the generic N-port, which
+/// is measured at an operating point and rarely brings ngspice down. None for any other result, or for a job that already is one.
+fn retry_as_nport(job: &EquivJob, o: &EquivOut) -> Option<EquivJob> {
+    let died = o.status != "fit" && (o.dead || o.reason.starts_with("crash") || o.reason.starts_with("hang"));
+    (died && job.mode == "multi").then(|| EquivJob { mode: "nport".into(), ..job.clone() })
+}
+
 /// `bspice models equiv`.
 pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
     use std::io::{BufRead, Write};
@@ -1596,7 +1603,12 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
                             }
                             c.done += 1;
                             let dead = o.dead;
-                            let _ = tx.send(o);
+                            // ngspice died on a specific bench (flip-flop, counter, wide gate ...): the generic N-port goes again on a fresh worker
+                            if let Some(j2) = retry_as_nport(&job, &o) {
+                                q.lock().unwrap().push_back(vec![j2]);
+                            } else {
+                                let _ = tx.send(o);
+                            }
                             if dead {
                                 let _ = c.child.wait();
                                 cur = None;
@@ -1605,13 +1617,23 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
                         Ok(None) | Err(RecvTimeoutError::Disconnected) => {
                             let code = c.child.wait().ok().and_then(|s| s.code());
                             cur = None;
-                            let _ = tx.send(EquivOut::rejected(&job, "crash", format!("ngspice crashed the worker (exit code {})", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into()))));
+                            let o = EquivOut::rejected(&job, "crash", format!("ngspice crashed the worker (exit code {})", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into())));
+                            if let Some(j2) = retry_as_nport(&job, &o) {
+                                q.lock().unwrap().push_back(vec![j2]);
+                            } else {
+                                let _ = tx.send(o);
+                            }
                         }
                         Err(RecvTimeoutError::Timeout) => {
                             let _ = c.child.kill();
                             let _ = c.child.wait();
                             cur = None;
-                            let _ = tx.send(EquivOut::rejected(&job, "hang", format!("no answer within {} s; the worker was killed", job_timeout.as_secs())));
+                            let o = EquivOut::rejected(&job, "hang", format!("no answer within {} s; the worker was killed", job_timeout.as_secs()));
+                            if let Some(j2) = retry_as_nport(&job, &o) {
+                                q.lock().unwrap().push_back(vec![j2]);
+                            } else {
+                                let _ = tx.send(o);
+                            }
                         }
                     }
                 }
@@ -1660,6 +1682,28 @@ pub fn worker_cmd() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_multi_pin_job_that_killed_ngspice_goes_again_as_the_nport() {
+        let job = EquivJob { id: "x".into(), mpn: "SN74HC74".into(), kind: "logic".into(), path: Default::default(), line: 1, native_only: false, mode: "multi".into() };
+        let crash = EquivOut::rejected(&job, "crash", "ngspice crashed the worker");
+        assert_eq!(retry_as_nport(&job, &crash).map(|j| j.mode), Some("nport".to_string()));
+        let hang = EquivOut::rejected(&job, "hang", "no answer");
+        assert!(retry_as_nport(&job, &hang).is_some());
+        // a worker that went dead during a bench and gave up
+        let mut dead = EquivOut::rejected(&job, "no-run", "fatal");
+        dead.dead = true;
+        assert!(retry_as_nport(&job, &dead).is_some());
+        // a plain rejection, a fit, the second try itself and a two-terminal job are final
+        assert!(retry_as_nport(&job, &EquivOut::rejected(&job, "no-run", "load error")).is_none());
+        let mut fit = EquivOut { status: "fit".into(), dead: true, ..Default::default() };
+        fit.id = "x".into();
+        assert!(retry_as_nport(&job, &fit).is_none());
+        let again = EquivJob { mode: "nport".into(), ..job.clone() };
+        assert!(retry_as_nport(&again, &crash).is_none());
+        let two = EquivJob { mode: String::new(), ..job };
+        assert!(retry_as_nport(&two, &crash).is_none());
+    }
 
     fn sweep(f: impl Fn(f64) -> Cx) -> ZSweep {
         let mut z = ZSweep::default();

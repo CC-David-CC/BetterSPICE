@@ -1018,15 +1018,13 @@ pub fn wide_size(n: usize) -> usize {
     }
 }
 
-/// Measure the gate's truth table at `vdd` and find which of AND, NAND, OR, NOR it is. Ok(Err(why)) when the table is none of them.
-pub fn measure_wide(rig: &mut PinRig, names: &[String], w: &WidePins, vdd: f64) -> Result<Result<&'static str, String>, NgFail> {
+/// Run the truth-table rows of a wide gate; `pull` puts a 1 kOhm pull-up to the supply on the output instead of the 1 Mohm load to
+/// ground (an open-collector gate). Ok(Err(why)) when an output is not a logic level.
+fn wide_table(rig: &mut PinRig, w: &WidePins, vdd: f64, pull: bool) -> Result<Result<Vec<(u32, bool)>, String>, NgFail> {
     let n = w.inputs.len();
-    let inputs = w.inputs.clone();
-    let out = w.out;
-    set_nodes(rig, names, &|k| if k == out { Some("y".to_string()) } else { inputs.iter().position(|&p| p == k).map(|i| format!("i{i}")) });
     let mut rows: Vec<(u32, bool)> = vec![];
     for bits in wide_rows(n) {
-        let mut src = vec![format!("VS vs 0 DC {vdd}"), "RL y 0 1Meg".to_string()];
+        let mut src = vec![format!("VS vs 0 DC {vdd}"), if pull { "RL y vs 1k".to_string() } else { "RL y 0 1Meg".to_string() }];
         for i in 0..n {
             src.push(format!("VI{i} i{i} 0 DC {}", if bits >> i & 1 == 1 { vdd } else { 0.0 }));
         }
@@ -1037,22 +1035,54 @@ pub fn measure_wide(rig: &mut PinRig, names: &[String], w: &WidePins, vdd: f64) 
             None => return Ok(Err(format!("the output is {y:.2} V (not a logic level) with the inputs at {bits:0w$b}", w = n))),
         }
     }
-    for kind in ["and", "nand", "or", "nor"] {
-        if rows.iter().all(|&(b, y)| wide_fn(kind, b, n) == y) {
-            return Ok(Ok(kind));
+    Ok(Ok(rows))
+}
+
+/// Which of AND, NAND, OR, NOR a measured table is.
+fn wide_kind(rows: &[(u32, bool)], n: usize) -> Option<&'static str> {
+    ["and", "nand", "or", "nor"].into_iter().find(|&kind| rows.iter().all(|&(b, y)| wide_fn(kind, b, n) == y))
+}
+
+/// Measure the gate's truth table at `vdd` and find which of AND, NAND, OR, NOR it is; the flag is true for an open-collector gate
+/// (the table only shows with a pull-up on the output). Ok(Err(why)) when the table is none of them.
+pub fn measure_wide(rig: &mut PinRig, names: &[String], w: &WidePins, vdd: f64) -> Result<Result<(&'static str, bool), String>, NgFail> {
+    let n = w.inputs.len();
+    let inputs = w.inputs.clone();
+    let out = w.out;
+    set_nodes(rig, names, &|k| if k == out { Some("y".to_string()) } else { inputs.iter().position(|&p| p == k).map(|i| format!("i{i}")) });
+    let mut why = String::new();
+    for pull in [false, true] {
+        match wide_table(rig, w, vdd, pull)? {
+            Ok(rows) => {
+                if let Some(kind) = wide_kind(&rows, n) {
+                    return Ok(Ok((kind, pull)));
+                }
+                if pull || rows.iter().any(|r| r.1) {
+                    let ones: Vec<String> = rows.iter().filter(|r| r.1).take(4).map(|r| format!("{:0w$b}", r.0, w = n)).collect();
+                    why = format!("the table is not AND, NAND, OR or NOR (output high at {}{})", ones.join(" "), if rows.iter().filter(|r| r.1).count() > 4 { " ..." } else { "" });
+                    break;
+                }
+                // never high with the 1 Mohm load: an open collector, try the pull-up
+                why = "the output never goes high".to_string();
+            }
+            Err(m) => {
+                why = m;
+                if pull {
+                    break;
+                }
+            }
         }
     }
-    let ones: Vec<String> = rows.iter().filter(|r| r.1).take(4).map(|r| format!("{:0w$b}", r.0, w = n)).collect();
-    Ok(Err(format!("the table is not AND, NAND, OR or NOR (output high at {}{})", ones.join(" "), if rows.iter().filter(|r| r.1).count() > 4 { " ..." } else { "" })))
+    Ok(Err(why))
 }
 
 /// Delay (s) from a rising edge on input 1 to the output's next 50 % crossing, the other inputs held non-controlling.
-pub fn measure_tpd_wide(rig: &mut PinRig, names: &[String], w: &WidePins, kind: &str, vdd: f64) -> Option<f64> {
+pub fn measure_tpd_wide(rig: &mut PinRig, names: &[String], w: &WidePins, kind: &str, vdd: f64, pull: bool) -> Option<f64> {
     let inputs = w.inputs.clone();
     let out = w.out;
     set_nodes(rig, names, &|k| if k == out { Some("y".to_string()) } else { inputs.iter().position(|&p| p == k).map(|i| format!("i{i}")) });
     let hold = if matches!(kind, "and" | "nand") { vdd } else { 0.0 };
-    let mut src = vec![format!("VS vs 0 DC {vdd}"), "RL y 0 1Meg".to_string(), "CL y 0 1p".to_string(), format!("VI0 i0 0 PULSE(0 {vdd} 10n 0.5n 0.5n 200n 400n)")];
+    let mut src = vec![format!("VS vs 0 DC {vdd}"), if pull { "RL y vs 1k".to_string() } else { "RL y 0 1Meg".to_string() }, "CL y 0 1p".to_string(), format!("VI0 i0 0 PULSE(0 {vdd} 10n 0.5n 0.5n 200n 400n)")];
     for i in 1..w.inputs.len() {
         src.push(format!("VI{i} i{i} 0 DC {hold}"));
     }
@@ -1065,7 +1095,7 @@ pub fn measure_tpd_wide(rig: &mut PinRig, names: &[String], w: &WidePins, kind: 
 }
 
 /// The record of a verified wide gate: engine `gate` (any input count, family thresholds and drive, optional supply pins).
-pub fn wide_record(job: &EquivJob, w: &WidePins, kind: &'static str, vdd: f64, family: &str, tpd: Option<f64>) -> EquivOut {
+pub fn wide_record(job: &EquivJob, w: &WidePins, kind: &'static str, vdd: f64, family: &str, tpd: Option<f64>, od: bool) -> EquivOut {
     let n = w.inputs.len();
     let m = wide_size(n);
     let powered = w.vcc.is_some() && w.gnd.is_some();
@@ -1081,13 +1111,17 @@ pub fn wide_record(job: &EquivJob, w: &WidePins, kind: &'static str, vdd: f64, f
     if !powered {
         p.insert("vcc".into(), json!(vdd));
     }
+    if od {
+        p.insert("od".into(), json!(1));
+    }
     if let Some(d) = tpd {
         p.insert("tpd".into(), json!(sig(d)));
     }
     let how = format!(
-        "{}-input {} gate: the vendor model's truth table ({} input combinations) was measured in ngspice at {} V and matches; live block `gate` {variant}, family {family}{}, delay {}",
+        "{}-input {} gate{}: the vendor model's truth table ({} input combinations) was measured in ngspice at {} V and matches; live block `gate` {variant}, family {family}{}, delay {}",
         n,
         kind.to_ascii_uppercase(),
+        if od { " with an open-collector output (the truth table shows with a pull-up)" } else { "" },
         wide_rows(n).len(),
         vdd,
         if m > n { format!(" ({} inputs of the {m}-input block repeat input 1)", m - n) } else { String::new() },
@@ -1225,9 +1259,9 @@ pub fn level_combos(guess: &[bool], limit: usize) -> Vec<Vec<bool>> {
     all.into_iter().take(limit).map(|a| a.1).collect()
 }
 
-/// Run the flip-flop bench with the controls at `held`: 8 rising clock edges at 200 ns spacing, data valid before each edge and
-/// inverted 30 ns after it. A rising-edge D flip-flop shows the captured bit in both half periods after the edge (a latch or a
-/// falling-edge part does not). Ok(None) when the behaviour does not match, Ok(Some) with the delay when it does.
+/// Run the flip-flop bench with the controls at `held`: 8 rising clock edges at 1 us spacing, data valid from 300 ns before each
+/// edge to 30 ns after it and inverted from then on. A rising-edge D flip-flop shows the captured bit in both half periods after
+/// the edge (a latch or a falling-edge part does not). Ok(None) when the behaviour does not match, Ok(Some) with the delay when it does.
 fn ff_try(rig: &mut PinRig, names: &[String], f: &FfPins, vdd: f64, held: &[(usize, bool)]) -> Result<Option<Option<f64>>, NgFail> {
     let (d, clk, q, qn) = (f.d, f.clk, f.q, f.qn);
     set_nodes(rig, names, &|k| {
@@ -1244,30 +1278,27 @@ fn ff_try(rig: &mut PinRig, names: &[String], f: &FfPins, vdd: f64, held: &[(usi
         }
     });
     const BITS: [bool; 8] = [true, false, false, true, true, false, true, false];
-    let edge = |k: usize| 100e-9 + 200e-9 * k as f64;
+    let (per, setup) = (1e-6, 300e-9);
+    let edge = |k: usize| setup + per * k as f64;
     let tr = 1e-9;
     let mut ck = vec![(0.0, 0.0)];
     let mut dv = vec![(0.0, if BITS[0] { vdd } else { 0.0 })];
     for k in 0..8 {
         let t = edge(k);
-        ck.extend([(t, 0.0), (t + tr, vdd), (t + 100e-9, vdd), (t + 100e-9 + tr, 0.0)]);
+        ck.extend([(t, 0.0), (t + tr, vdd), (t + 0.5 * per, vdd), (t + 0.5 * per + tr, 0.0)]);
         let (cur, inv) = (if BITS[k] { vdd } else { 0.0 }, if BITS[k] { 0.0 } else { vdd });
-        // valid from 80 ns before the edge to 30 ns after it, then inverted until 80 ns before the next edge
-        if k == 0 {
-            dv.push((t - 80e-9, cur));
-        }
         dv.extend([(t + 30e-9, cur), (t + 30e-9 + tr, inv)]);
         if k + 1 < 8 {
             let nx = if BITS[k + 1] { vdd } else { 0.0 };
-            dv.extend([(edge(k + 1) - 80e-9 - tr, inv), (edge(k + 1) - 80e-9, nx)]);
+            dv.extend([(edge(k + 1) - setup - tr, inv), (edge(k + 1) - setup, nx)]);
         }
     }
     let mut src = vec![format!("VS vs 0 DC {vdd}"), format!("VD d 0 {}", pwl(&dv)), format!("VK clk 0 {}", pwl(&ck)), "RQ q 0 1Meg".into(), "RQN qn 0 1Meg".into(), "CQ q 0 1p".into(), "CQN qn 0 1p".into()];
     for (i, &(_, lv)) in held.iter().enumerate() {
         src.push(format!("VC{i} c{i} 0 DC {}", if lv { vdd } else { 0.0 }));
     }
-    let stop = edge(7) + 200e-9;
-    let p = rig.run("d flip-flop", &src, &format!(".tran 0.5n {stop:e}"))?;
+    let stop = edge(7) + per;
+    let p = rig.run("d flip-flop", &src, &format!(".tran 1n {stop:e}"))?;
     let (vq, vqn) = match (p.get("v(q)"), p.get("v(qn)")) {
         (Some(a), Some(b)) => (a, b),
         _ => return Err(nofail("no v(q) / v(qn) in the transient")),
@@ -1275,7 +1306,7 @@ fn ff_try(rig: &mut PinRig, names: &[String], f: &FfPins, vdd: f64, held: &[(usi
     let mut delays = vec![];
     for k in 0..8 {
         let t = edge(k);
-        for dt in [90e-9, 190e-9] {
+        for dt in [0.45 * per, 0.95 * per] {
             let (Some(a), Some(b)) = (at(&p.x, vq, t + dt), at(&p.x, vqn, t + dt)) else { return Ok(None) };
             let (Some(a), Some(b)) = (level(a, vdd), level(b, vdd)) else { return Ok(None) };
             if a != BITS[k] || b == a {
@@ -1290,7 +1321,7 @@ fn ff_try(rig: &mut PinRig, names: &[String], f: &FfPins, vdd: f64, held: &[(usi
             }
         }
     }
-    let tpd = median(&mut delays).filter(|&d| d > 0.0 && d <= 200e-9);
+    let tpd = median(&mut delays).filter(|&d| d > 0.0 && d <= 400e-9);
     Ok(Some(tpd))
 }
 
@@ -1398,9 +1429,10 @@ pub fn cnt_pins(names: &[String]) -> Option<CntPins> {
     (ctl.len() <= 5 && carry.len() <= 2).then_some(CntPins { clk, q, ctl, data, carry })
 }
 
-/// Run the counter bench with the controls held at `held`: a clear pulse at the start (when there is a reset pin), then 20
-/// clock periods of 400 ns. After every rising edge the count must be one more than before (mod 16) while the clock is high and
-/// must not change at the falling edge. Ok(None) = behaviour does not match; Ok(Some(delay of Q0)).
+/// Run the counter bench with the controls held at `held`: 22 clock periods of 1 us. A clear / reset pin is active until after the
+/// second rising edge (a synchronous clear needs an edge), then released; the other controls stay idle. From the third edge on, after
+/// every rising edge the count must be one more than before (mod 16) while the clock is high and must not change at the falling
+/// edge. Ok(None) = behaviour does not match; Ok(Some(delay of Q0)).
 fn cnt_try(rig: &mut PinRig, names: &[String], c: &CntPins, vdd: f64, held: &[bool]) -> Result<Option<Option<f64>>, NgFail> {
     let clk = c.clk;
     set_nodes(rig, names, &|k| {
@@ -1418,7 +1450,7 @@ fn cnt_try(rig: &mut PinRig, names: &[String], c: &CntPins, vdd: f64, held: &[bo
         }
         c.ctl.iter().position(|x| x.0 == k).map(|i| format!("c{i}"))
     });
-    let (t0, per, n) = (150e-9, 400e-9, 20usize);
+    let (t0, per, n) = (300e-9, 1e-6, 22usize);
     let tr = 1e-9;
     let mut ck = vec![(0.0, 0.0)];
     for k in 0..n {
@@ -1436,17 +1468,19 @@ fn cnt_try(rig: &mut PinRig, names: &[String], c: &CntPins, vdd: f64, held: &[bo
     for &k in &c.carry {
         src.push(format!("RCO{k} co{k} 0 1Meg"));
     }
+    // the clear is released 100 ns after the second rising edge's falling edge, well before the third rising edge
+    let t_rel = t0 + per + 0.75 * per;
     for (i, x) in c.ctl.iter().enumerate() {
         let idle = held[i];
         if x.2 == Ctl::Reset {
-            // active for the first 100 ns
-            src.push(format!("VC{i} c{i} 0 {}", pwl(&[(0.0, if idle { 0.0 } else { vdd }), (100e-9, if idle { 0.0 } else { vdd }), (100e-9 + tr, if idle { vdd } else { 0.0 })])));
+            let (act, rest) = (if idle { 0.0 } else { vdd }, if idle { vdd } else { 0.0 });
+            src.push(format!("VC{i} c{i} 0 {}", pwl(&[(0.0, act), (t_rel, act), (t_rel + tr, rest)])));
         } else {
             src.push(format!("VC{i} c{i} 0 DC {}", if idle { vdd } else { 0.0 }));
         }
     }
     let stop = t0 + per * n as f64;
-    let p = rig.run("4-bit counter", &src, &format!(".tran 1n {stop:e}"))?;
+    let p = rig.run("4-bit counter", &src, &format!(".tran 2n {stop:e}"))?;
     let qs: Vec<&Vec<f64>> = (0..4).filter_map(|i| p.get(&format!("v(q{i})"))).collect();
     if qs.len() != 4 {
         return Err(nofail("no v(q0..q3) in the transient"));
@@ -1462,25 +1496,24 @@ fn cnt_try(rig: &mut PinRig, names: &[String], c: &CntPins, vdd: f64, held: &[bo
     };
     let has_reset = c.ctl.iter().any(|x| x.2 == Ctl::Reset);
     let mut delays = vec![];
-    let mut prev = read(t0 - 10e-9);
-    if prev.is_none() {
+    let first = 2;
+    let t_first = t0 + per * first as f64;
+    let Some(mut prev) = read(t_first - 10e-9) else { return Ok(None) };
+    if has_reset && prev != 0 {
         return Ok(None);
     }
-    if has_reset && prev != Some(0) {
-        return Ok(None);
-    }
-    for k in 0..n {
+    for k in first..n {
         let t = t0 + per * k as f64;
-        let (Some(a), Some(b)) = (read(t + 0.375 * per), read(t + per - 10e-9)) else { return Ok(None) };
-        if Some((prev.unwrap() + 1) & 15) != Some(a) || a != b {
+        let (Some(a), Some(b)) = (read(t + 0.45 * per), read(t + per - 10e-9)) else { return Ok(None) };
+        if (prev + 1) & 15 != a || a != b {
             return Ok(None);
         }
-        prev = Some(b);
+        prev = b;
         if let Some(tc) = cross_after(&p.x, qs[0], t, vdd) {
             delays.push(tc - (t + 0.5 * tr));
         }
     }
-    Ok(Some(median(&mut delays).filter(|&d| d > 0.0 && d <= 200e-9)))
+    Ok(Some(median(&mut delays).filter(|&d| d > 0.0 && d <= 400e-9)))
 }
 
 /// Result of the counter bench.
@@ -1739,9 +1772,9 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                 if let Some(w) = wide_pins(names) {
                     rig.nodes = vec!["0".into(); names.len()];
                     match measure_wide(rig, names, &w, vdd) {
-                        Ok(Ok(kind)) => {
-                            let tpd = measure_tpd_wide(rig, names, &w, kind, vdd);
-                            return Ok(wide_record(job, &w, kind, vdd, fam, tpd));
+                        Ok(Ok((kind, od))) => {
+                            let tpd = measure_tpd_wide(rig, names, &w, kind, vdd, od);
+                            return Ok(wide_record(job, &w, kind, vdd, fam, tpd, od));
                         }
                         Ok(Err(m)) => why = Some(format!("wide-mismatch: {m}")),
                         Err(f) => match fail(f.clone(), rig) {
@@ -2065,7 +2098,7 @@ E1 OUT GND VALUE = {1000*(V(INP,GND)-V(INN,GND))}
         let job = EquivJob { id: "x".into(), mpn: "SN74HC10".into(), kind: "logic".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
         // three inputs with supply pins: nand3_p, pins in1 in2 in3 out VCC GND
         let w = wide_pins(&names("Y A B C VCC AGND")).unwrap();
-        let o = wide_record(&job, &w, "nand", 5.0, "hc", Some(9e-9));
+        let o = wide_record(&job, &w, "nand", 5.0, "hc", Some(9e-9), false);
         let e = o.equiv.unwrap();
         assert_eq!((e["type"].as_str(), e["variant"].as_str()), (Some("gate"), Some("nand3_p")));
         assert_eq!(e["pins"], json!([1, 2, 3, 0, 4, 5]));
@@ -2073,7 +2106,7 @@ E1 OUT GND VALUE = {1000*(V(INP,GND)-V(INN,GND))}
         assert!(e["p"].get("vcc").is_none());
         // five inputs and no supply pins: and8 with copies of input 1, internal supply
         let w = wide_pins(&names("A B C D E Y")).unwrap();
-        let e = wide_record(&job, &w, "and", 3.3, "lvc", None).equiv.unwrap();
+        let e = wide_record(&job, &w, "and", 3.3, "lvc", None, false).equiv.unwrap();
         assert_eq!(e["variant"], "and8");
         assert_eq!(e["pins"], json!([0, 1, 2, 3, 4, 0, 0, 0, 5]));
         assert_eq!(e["p"]["vcc"], 3.3);
@@ -2147,7 +2180,7 @@ E1 OUT GND VALUE = {1000*(V(INP,GND)-V(INN,GND))}
         let job = EquivJob { id: "x".into(), mpn: "SN74HC10".into(), kind: "logic".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
         let pinout = "Y:r A:l B:l C:l VCC:t AGND:b";
         let w = wide_pins(&names("Y A B C VCC AGND")).unwrap();
-        let e = wide_record(&job, &w, "nand", 5.0, "hc", None).equiv.unwrap();
+        let e = wide_record(&job, &w, "nand", 5.0, "hc", None, false).equiv.unwrap();
         for (abc, high) in [([5.0, 5.0, 5.0], false), ([5.0, 5.0, 0.0], true), ([0.0, 5.0, 5.0], true), ([0.0, 0.0, 0.0], true)] {
             let dc = |v: f64| json!({ "v": v });
             let drive = [("load", json!({})), ("vdc", dc(abc[0])), ("vdc", dc(abc[1])), ("vdc", dc(abc[2])), ("vdc", dc(5.0)), ("", json!({}))];
@@ -2158,7 +2191,7 @@ E1 OUT GND VALUE = {1000*(V(INP,GND)-V(INN,GND))}
         }
         // five inputs: the three extra inputs of and8 repeat input 1
         let w5 = wide_pins(&names("A B C D E Y")).unwrap();
-        let e = wide_record(&job, &w5, "and", 5.0, "hc", None).equiv.unwrap();
+        let e = wide_record(&job, &w5, "and", 5.0, "hc", None, false).equiv.unwrap();
         for (bits, high) in [(0b11111u32, true), (0b11110, false), (0b01111, false)] {
             let drive: Vec<(&str, Value)> = (0..5).map(|i| ("vdc", json!({ "v": if bits >> i & 1 == 1 { 5.0 } else { 0.0 } }))).chain([("load", json!({}))]).collect();
             let c = engine_doc(&e, "A:l B:l C:l D:l E:l Y:r", &drive);
@@ -2210,7 +2243,7 @@ E1 OUT GND VALUE = {1000*(V(INP,GND)-V(INN,GND))}
     }
 
     // a vendor-style library for the bench: a 3-input NAND with supply pins, a 4-input AND with implicit supply, an AND-OR-INVERT
-    // that is not a plain gate, a master-slave D flip-flop (plain, and with a clear), an up counter of four of them, a down counter
+    // that is not a plain gate, a master-slave D flip-flop (plain, and with a clear), an up counter of four of them, a down counter, an open-collector NAND3
     const SEQ_LIB: &str = "* sequential and wide-gate test models
 .SUBCKT NAND3X Y A B C VCC GND
 BY Y GND V = {V(VCC,GND)} * (((V(A,GND) > V(VCC,GND)/2) && (V(B,GND) > V(VCC,GND)/2) && (V(C,GND) > V(VCC,GND)/2)) ? 0 : 1)
@@ -2222,11 +2255,12 @@ BO OUT 0 V = ((V(IN1) > 2.5) && (V(IN2) > 2.5) && (V(IN3) > 2.5) && (V(IN4) > 2.
 BO Y 0 V = (((V(A) > 2.5) && (V(B) > 2.5)) || ((V(C) > 2.5) && (V(D) > 2.5))) ? 0 : 5
 .ENDS AOI22X
 .MODEL SWM SW(VT=2.5 VH=0.1 RON=100 ROFF=1e12)
+.MODEL SWH SW(VT=3.0 VH=0.1 RON=100 ROFF=1e12)
 .SUBCKT MYDFF D CLK Q QN
-BCN CLKN 0 V = V(CLK) > 2.5 ? 0 : 5
+BCN CLKN 0 V = V(CLK) < 2.0 ? 5 : 0
 S1 D M CLKN 0 SWM
 CM M 0 1p
-S2 M S CLK 0 SWM
+S2 M S CLK 0 SWH
 CS S 0 1p
 BQ Q 0 V = V(S) > 2.5 ? 5 : 0
 BQN QN 0 V = V(S) > 2.5 ? 0 : 5
@@ -2241,6 +2275,9 @@ X1 QBN QAN QB QBN MYDFF
 X2 QCN QBN QC QCN MYDFF
 X3 QDN QCN QD QDN MYDFF
 .ENDS UPCNT
+.SUBCKT OCNAND3 A B C Y
+BY Y 0 I = ((V(A) > 2.5) && (V(B) > 2.5) && (V(C) > 2.5)) ? V(Y)/10 : 0
+.ENDS OCNAND3
 .SUBCKT DOWNCNT CLK QA QB QC QD
 X0 QAN CLK QA QAN MYDFF
 X1 QBN QA QB QBN MYDFF
@@ -2272,6 +2309,12 @@ X3 QDN QC QD QDN MYDFF
         assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "gate"), "{} {}", o.reason, o.how);
         let e = o.equiv.as_ref().unwrap();
         assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["vcc"].as_f64()), (Some("and4"), &json!([0, 1, 2, 3, 4]), Some(5.0)), "{e}");
+        // open-collector 3-input NAND (the table only shows with a pull-up): gate with od
+        let o = w.run(&job("OCNAND3"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "gate"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), e["p"]["od"].as_i64()), (Some("nand3"), Some(1)), "{e}");
+        assert!(o.how.contains("open-collector"), "{}", o.how);
         // AND-OR-INVERT: not a plain gate, so the N-port
         let o = w.run(&job("AOI22X"));
         assert_eq!(o.family, "nport", "{}", o.how);
