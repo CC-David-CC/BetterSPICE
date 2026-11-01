@@ -1,15 +1,15 @@
 {
 "about":"catalog id -> working replacement (tools/model-index/replace.py; baked as replacedBy by bake.py)",
 "counts":{
-"broken":4486,
+"broken":4667,
+"encrypted":691,
 "replaced_broken":415,
-"encrypted":703,
 "external bench.json: id not in catalog":435,
-"external bench.json: used (names not comparable)":3,
-"external bench.json: original works now":6,
+"external bench.json: used (names not comparable)":5,
+"external bench.json: original works now":4,
 "external conv.json: id not in catalog":1273,
 "external conv.json: used (names not comparable)":15,
-"external conv.json: replacement does not validate":1,
+"external conv.json: used (pins match by name)":1,
 "external conv.json: original works now":1,
 "external digital.json: id not in catalog":120,
 "external digital.json: original works now":9,
@@ -374,6 +374,13 @@
 "kind":"other",
 "origin":"KiCad library",
 "reason":"fails in ngspice; same part (CU3225K30AUTOG2 = CU3225K30AUTOG2/SIE), Siemens, runs after conversion"
+},
+"1d6ae42115769dcb":{
+"id":"694395c7b2841964",
+"mpn":"sky130_fd_pr__nfet_01v8",
+"kind":"nmos",
+"origin":"gh-mkghub-skywater130_fd_pr_models",
+"reason":"fails in ngspice; listed replacement (conv), pins match by name (4/4), runs unmodified"
 },
 "1d84f8735413320c":{
 "id":"f88ebeeb7a63a543",
@@ -816,13 +823,6 @@
 "origin":"KiCad library",
 "reason":"fails in ngspice; same part (B40K250 = B40K250/SIE), Siemens, runs after conversion"
 },
-"4d2d4674e253bb48":{
-"id":"9e2bdcce46a65376",
-"mpn":"LM311/UK",
-"kind":"comparator",
-"origin":"bordodynov",
-"reason":"fails in ngspice; same part (LM311/UK = LM311/301/TI), Texas Instruments, runs unmodified"
-},
 "4d4ac63dbcfb5fdb":{
 "id":"09a83e1672e9566a",
 "mpn":"CU3225K35G2",
@@ -1242,13 +1242,6 @@
 "kind":"nmos",
 "origin":"gh-GLuisF-LTspice",
 "reason":"fails in ngspice; listed replacement (conv), 0 pins, names not comparable, runs unmodified"
-},
-"68c4b755045d3f96":{
-"id":"d7632ab6392c472f",
-"mpn":"MAX4147/MXM",
-"kind":"opamp",
-"origin":"kraus-spice-model-cd",
-"reason":"fails in ngspice; same part (MAX4147/MXM = MAX4147), Maxim, runs unmodified"
 },
 "69a5e4cb69dc3974":{
 "id":"b4afea407bfc18e0",
@@ -1754,6 +1747,13 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (CU3225K150G2 = CU3225K150G2/SIE), Siemens, runs unmodified"
 },
+"8de6232ce06d787f":{
+"id":"f473a41e8c9ccbc3",
+"mpn":"pch",
+"kind":"pmos",
+"origin":"gh-Torr250-LTspice",
+"reason":"fails in ngspice; listed replacement (bench), 0 pins, names not comparable, runs unmodified"
+},
 "8de8465358339763":{
 "id":"def553b1bdd9412c",
 "mpn":"S20K130",
@@ -2104,13 +2104,6 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (LS40K420QP = LS40K420QP/SIE), Siemens, runs unmodified"
 },
-"b0a53cccb3f07f6f":{
-"id":"e490751ac08df8eb",
-"mpn":"CA3085/25C",
-"kind":"opamp",
-"origin":"kraus-spice-model-cd",
-"reason":"fails in ngspice; same part (CA3085/25C = CA3085), runs unmodified"
-},
 "b175736157ab52eb":{
 "id":"9b9462ce94c53ebe",
 "mpn":"S14K14",
@@ -2251,6 +2244,13 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (CN1812K60G = CN1812K60G/SIE), Siemens, runs unmodified"
 },
+"bd72ea811436f61a":{
+"id":"b3b0f8d0e90cfc09",
+"mpn":"pmos.1",
+"kind":"pmos",
+"origin":"gh-gnucap-gnucap-models",
+"reason":"fails in ngspice; listed replacement (bench), 0 pins, names not comparable, runs unmodified"
+},
 "bea9799ae9622fd9":{
 "id":"326e2139f5867014",
 "mpn":"B60K275",
@@ -2271,13 +2271,6 @@
 "kind":"nmos",
 "origin":"gh-FOSSEE-eSim",
 "reason":"fails in ngspice; listed replacement (conv), 0 pins, names not comparable, runs unmodified"
-},
-"c1f57652bb221c85":{
-"id":"8234eab1bbbe1ec3",
-"mpn":"LT1011A",
-"kind":"comparator",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (LT1011A = LT1011A/301/TI), Analog Devices (Linear Technology), runs unmodified"
 },
 "c21aaf6fa70cea95":{
 "id":"cd06a68e64536bf6",
@@ -2726,6 +2719,13 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (LS40K150QP = LS40K150QP/SIE), Siemens, runs unmodified"
+},
+"e7ce57b8500a0f6f":{
+"id":"10925698fcbfa255",
+"mpn":"AD8602",
+"kind":"opamp",
+"origin":"microcap-12",
+"reason":"fails in ngspice; same part (AD8602 = AD8602/AD), Analog Devices, runs unmodified"
 },
 "e995c7053dc96c6d":{
 "id":"fe0865ad7a33df11",
