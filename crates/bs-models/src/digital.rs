@@ -1461,6 +1461,13 @@ fn finish_scope(sc: Scope, analog: &BTreeSet<String>, first_u: Option<usize>, ou
                 }
                 lines.push((format!("bbso{stage} 0 {tn} I={en}(v({gn})+{}+v({n01})*({}-{})-v({tn}))/{}", lt.vl, lt.vh, lt.vl, lt.rout), d.k));
                 if let Some(c) = &lt.cout {
+                    // ngspice's .op of a circuit with XSPICE devices ends after a ~10 us settling step, in which a pole slower than that is
+                    // still charging (LTC2066 BUF Rout=10Meg Cout=20p: the output read 0.049 V instead of 1 V, the supply switch stayed
+                    // off). The output pole is kept to R*C <= 0.5 us; LTspice's .op is a true DC solution
+                    let c = match (spice_num(c), spice_num(&lt.rout)) {
+                        (Some(cv), Some(rv)) if rv > 0.0 && rv * cv > 5e-7 => fmt_num(5e-7 / rv),
+                        _ => c.clone(),
+                    };
                     lines.push((format!("cbso{stage} {tn} {gn} {c}"), d.k));
                 }
                 if d.enable.is_some() {
@@ -1603,15 +1610,22 @@ pub fn lt_adevice_type(line: &str) -> Option<&'static str> {
     }
     let toks = split_tokens(t);
     let ty = toks.get(9)?.to_ascii_lowercase();
+    // A combinational gate with no Td / Tau delay is converted as analog B-sources (convert_ltgate): ngspice's XSPICE bridges
+    // add a ~10 us settling step to the .op and chatter between the analog and the event solution when the gate sits in a regulator's
+    // enable / UVLO path (LTC3025: "Too many analog/event-driven solution alternations", no operating point)
+    let delayed = toks[10..].iter().any(|x| {
+        let k = x.split('=').next().unwrap_or("").to_ascii_lowercase();
+        k == "td" || k == "tau"
+    });
     Some(match ty.as_str() {
         "dflop" => "DFLOP",
         "srflop" => "SRFLOP",
         "counter" => "COUNTER",
-        "and" => "AND",
-        "or" => "OR",
-        "xor" => "XOR",
-        "buf" => "BUF",
-        "inv" => "INV",
+        "and" if delayed => "AND",
+        "or" if delayed => "OR",
+        "xor" if delayed => "XOR",
+        "buf" if delayed => "BUF",
+        "inv" if delayed => "INV",
         _ => return None,
     })
 }

@@ -2408,6 +2408,26 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
             cx.note(k, format!(".model {name} {mtype}: parameters ngspice does not have were removed: {}.", dropped.join(", ")), line);
         }
     }
+    // A VDMOS card with Vto = 0 and nothing but Kp / Lambda (the control FET of LTspice's own regulator macro-models: LT1117
+    // `Vto=0 Kp=800K`, LT3008 `Kp=10m Vto=0`) is a square-law device that LTspice cuts off hard at Vgs = 0. ngspice's VDMOS
+    // rounds the knee with `ksubthres * ln(1 + exp(Vgs/ksubthres))` (0.1 by default): 1900 A at Vgs = 0 for Kp = 800K, so the
+    // pass device could never be turned off and the loop sat at Vin - 1 V. A level-1 MOSFET has the same square law and the cut-off.
+    if mtype == "VDMOS" {
+        let simple = params.iter().all(|p| matches!(p.key.as_str(), "vto" | "kp" | "lambda" | "pchan" | "nchan"));
+        let vto0 = params.iter().find(|p| p.key == "vto").and_then(|p| p.value.as_deref()).and_then(spice_num).map(|v| v == 0.0).unwrap_or(false);
+        let kp = params.iter().find(|p| p.key == "kp").and_then(|p| p.value.clone());
+        if simple && vto0 && kp.as_deref().and_then(spice_num).is_some() {
+            let pch = params.iter().any(|p| p.key == "pchan");
+            let mut np = vec![Param { key: "level".into(), value: Some("1".into()) }, Param { key: "vto".into(), value: Some("0".into()) }, Param { key: "kp".into(), value: kp }];
+            if let Some(l) = params.iter().find(|p| p.key == "lambda") {
+                np.push(l.clone());
+            }
+            params = np;
+            mtype = if pch { "PMOS".into() } else { "NMOS".into() };
+            cx.rule("VDMOS Vto=0 control FET->level-1 MOSFET (hard cut-off)");
+            cx.note(k, format!(".model {name} VDMOS(Vto=0 Kp=..): ngspice's VDMOS conducts at Vgs = 0 (ksubthres); written as a level-1 {mtype}, which has LTspice's hard cut-off."), line);
+        }
+    }
     // VDMOS ksubthres below what ngspice's exp() survives (LTspice-only AOS cards): raised, see VDMOS_KSUBTHRES_MIN
     if mtype == "VDMOS" {
         for p in params.iter_mut() {
@@ -3951,7 +3971,24 @@ fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
             cx.emit(k, format!("B{name} {} {} I=V({},{})/exp(0.5*ln(({ron})*({roff})) + ln(({ron})/({roff}))*(1.5*{u} - 2*pow({u},3)))", toks[1], toks[2], toks[1], toks[2]));
             cx.rule(if is_w { "ISWITCH->B-source (PSpice switch law)" } else { "VSWITCH->B-source (PSpice switch law)" });
         }
-        None => cx.emit(k, line.to_string()),
+        None => {
+            // LTspice `SW(... ilimit=I)`: the switch current saturates at +-I (measured in LTspice 26: I*tanh(V/(R*I)); the LTC2066
+            // supply switch `ilimit=5.883u` is its 6 uA quiescent current, without the limit it drew 1.8 mA at 1.8 V). ngspice's SW has
+            // no ilimit: a 1 mOhm tanh limiter in series with the switch gives min(V/Ron, I)
+            let il = if mt == "SW" && !is_w { ps.iter().find(|p| p.key == "ilimit").and_then(|p| p.value.clone()) } else { None };
+            match il {
+                Some(il) if toks.len() >= 6 => {
+                    let il = if spice_num(&il).is_some() { il } else { format!("{{{}}}", strip_braces(&il)) };
+                    let mid = format!("{}_il", toks[0]);
+                    let mut t = toks.clone();
+                    t[2] = mid.clone();
+                    cx.emit(k, t.join(" "));
+                    cx.emit(k, format!("B{}_il {mid} {} I=({il})*tanh(V({mid},{})/(1m*({il})))", toks[0], toks[2], toks[2]));
+                    cx.rule("LTspice SW ilimit->series tanh limiter");
+                }
+                _ => cx.emit(k, line.to_string()),
+            }
+        }
     }
 }
 
@@ -4127,6 +4164,59 @@ mod tests {
         // the control is clamped to the threshold range (ngspice's aswitch extrapolates beyond it)
         assert!(t.contains("BS1 a 0 I=V(a,0)/exp(") && t.contains("V(b,0)"), "{t}");
         assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
+    }
+
+    #[test]
+    fn vdmos_zero_threshold_control_fet_cuts_off_like_ltspice() {
+        let c = conv(".model Q VDMOS(Vto=0 Kp=800K)
+", "Q");
+        let t = c.deck.text();
+        assert!(t.contains(".model Q NMOS(level=1 vto=0 kp=800K)"), "{t}");
+        let t = conv(".model QP VDMOS(pchan Vto=0 Kp=2m)
+", "QP").deck.text();
+        assert!(t.contains(".model QP PMOS(level=1 vto=0 kp=2m)"), "{t}");
+        let t = conv(".model KEEP VDMOS(Vto=0 Kp=800K Rd=1m)
+", "KEEP").deck.text();
+        assert!(t.contains("VDMOS("), "a card with other VDMOS parameters stays a VDMOS: {t}");
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        // LTspice 26, measured: 0 A at Vgs = 0 and Kp/2*Vgs^2 above it (1.6 A at 2 mV)
+        let mut lines = vec!["* t".to_string()];
+        lines.extend(c.deck.lines.iter().cloned());
+        lines.extend(["Vd d 0 DC 2", "Vg g 0 DC 0", "M1 d g 0 0 Q", ".op", ".end"].iter().map(|s| s.to_string()));
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(p.get("i(vd)").unwrap()[0].abs() < 1e-6, "cut-off {:?}", p.get("i(vd)"));
+        let n = lines.len();
+        lines[n - 4] = "Vg g 0 DC 0.002".into();
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap();
+        assert!((p.get("i(vd)").unwrap()[0] + 1.6).abs() < 0.02, "square law {:?}", p.get("i(vd)"));
+    }
+
+    #[test]
+    fn ltspice_switch_ilimit_saturates_the_current() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let c = conv(
+            ".subckt T a b c
+S1 a b c 0 M
+.model M SW(Ron=1k Roff=10G vt=.5 vh=-200m ilimit=5.883u)
+.ends
+",
+            "T",
+        );
+        assert!(c.unsupported().is_none(), "{:?}", c.diags);
+        assert!(c.rules.keys().any(|r| r.contains("ilimit")), "{:?}", c.rules);
+        let mut lines = vec!["* t".to_string()];
+        lines.extend(c.deck.lines.iter().cloned());
+        lines.extend(["V1 a 0 DC 1.8", "VC c 0 DC 1", "XT a 0 c T", ".op", ".end"].iter().map(|s| s.to_string()));
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}
+{}", lines.join("
+")));
+        let i = p.get("i(v1)").unwrap_or_else(|| panic!("{:?}", p.v.keys()))[0];
+        // LTspice 26 measured -5.883e-6 A at 1.8 V (the plain 1k switch would pass 1.8 mA)
+        assert!((i + 5.883e-6).abs() < 2e-7, "ilimit current {i}");
     }
 
     #[test]
