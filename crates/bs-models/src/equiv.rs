@@ -1046,7 +1046,7 @@ impl EquivWorker {
                 self.dead |= rig.dead;
                 r
             } else {
-                let mut rig = crate::equiv_multi::PinRig { deck: d, mode, model, nodes: vec!["0".into(); pins.len()], timeout: self.timeout, dead: false };
+                let mut rig = crate::equiv_multi::PinRig { deck: d, mode, model, nodes: vec!["0".into(); pins.len()], timeout: self.timeout, dead: false, params: vec![] };
                 let r = crate::equiv_multi::measure(job, &mut rig, &pins);
                 self.dead |= rig.dead;
                 r

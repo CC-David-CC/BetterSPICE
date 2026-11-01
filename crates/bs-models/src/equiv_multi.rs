@@ -86,32 +86,80 @@ pub struct PinRig<'a> {
     pub nodes: Vec<String>,
     pub timeout: Duration,
     pub dead: bool,
+    /// global `.param`s some libraries expect the test bench to define (`vcc`, `speed` ...), found from "Undefined parameter"
+    pub params: Vec<(String, f64)>,
+}
+
+/// A guess for a global parameter a vendor library leaves to the bench: supplies at 5 V, `speed` 1, `pi`.
+fn param_guess(name: &str) -> Option<f64> {
+    let n = name.to_ascii_lowercase();
+    if n == "pi" {
+        return Some(std::f64::consts::PI);
+    }
+    if n == "speed" {
+        return Some(1.0);
+    }
+    let supply = ["vcc", "vdd", "vsup", "supply", "vs", "vpwr"];
+    supply.iter().any(|s| n == *s || (n.starts_with(s) && n[s.len()..].chars().all(|c| c.is_ascii_digit() || c == '_'))).then_some(5.0)
+}
+
+/// Names in ngspice's "Undefined parameter [x]" lines.
+fn undefined_params(msg: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    let mut rest = msg;
+    while let Some(i) = rest.find("Undefined parameter [") {
+        rest = &rest[i + "Undefined parameter [".len()..];
+        if let Some(j) = rest.find(']') {
+            let n = rest[..j].trim().to_ascii_lowercase();
+            if !n.is_empty() && !out.contains(&n) {
+                out.push(n);
+            }
+        }
+    }
+    out
 }
 
 impl PinRig<'_> {
     /// Run `ana` with the bench lines `src` around `XDUT <nodes> <model>`.
     pub fn run(&mut self, title: &str, src: &[String], ana: &str) -> Result<Plot, NgFail> {
         let mut last: Option<NgFail> = None;
-        for opts in [".options reltol=1e-3 itl1=500 itl2=200".to_string(), ".options reltol=1e-3 abstol=1e-10 vntol=1e-5 gmin=1e-10 rshunt=1e12 itl1=1000 itl2=500 method=gear".to_string()] {
-            let mut lines = vec![opts];
-            lines.extend(src.iter().cloned());
-            lines.push(format!("XDUT {} {}", self.nodes.join(" "), self.model));
-            lines.push(ana.to_string());
-            let a = assemble(self.deck, title, &lines);
-            match ng::run(&a.lines, self.mode, self.timeout) {
-                Ok(p) => return Ok(p),
-                Err(mut f) => {
-                    if f.fatal {
-                        self.dead = true;
-                    }
-                    let retry = f.kind == "run" && !f.fatal;
-                    f.message = format!("{title}: {}", f.message);
-                    last = Some(f);
-                    if !retry {
-                        break;
+        for _round in 0..3 {
+            for opts in [".options reltol=1e-3 itl1=500 itl2=200".to_string(), ".options reltol=1e-3 abstol=1e-10 vntol=1e-5 gmin=1e-10 rshunt=1e12 itl1=1000 itl2=500 method=gear".to_string()] {
+                let mut lines = vec![opts];
+                lines.extend(self.params.iter().map(|(n, v)| format!(".param {n}={v}")));
+                lines.extend(src.iter().cloned());
+                lines.push(format!("XDUT {} {}", self.nodes.join(" "), self.model));
+                lines.push(ana.to_string());
+                let a = assemble(self.deck, title, &lines);
+                match ng::run(&a.lines, self.mode, self.timeout) {
+                    Ok(p) => return Ok(p),
+                    Err(mut f) => {
+                        if f.fatal {
+                            self.dead = true;
+                        }
+                        let retry = f.kind == "run" && !f.fatal;
+                        f.message = format!("{title}: {}", f.message);
+                        last = Some(f);
+                        if !retry {
+                            break;
+                        }
                     }
                 }
             }
+            // a library that expects the bench to define `vcc` and the like: define what can be guessed, and go again
+            let fresh: Vec<(String, f64)> = last
+                .as_ref()
+                .filter(|f| f.kind == "load")
+                .map(|f| undefined_params(&f.message))
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|n| !self.params.iter().any(|p| &p.0 == n))
+                .filter_map(|n| param_guess(&n).map(|v| (n, v)))
+                .collect();
+            if fresh.is_empty() {
+                break;
+            }
+            self.params.extend(fresh);
         }
         Err(last.unwrap())
     }
@@ -400,11 +448,9 @@ pub fn measure_mos(rig: &mut PinRig, thermal: bool) -> Result<MosData, NgFail> {
         let pts: Vec<(f64, f64)> = p.x.iter().zip(id).map(|(&x, &i)| (sgn * x, -sgn * i)).filter(|q| q.0 >= 0.0).collect();
         data.curves.push(Curve { fixed: vg, transfer: false, pts, weight: 0.7 });
     }
-    // breakdown: Vds at which the off device (Vgs = 0) passes 1 mA, up to 1500 V (a short look: a model that hangs up there is skipped)
-    let t0 = rig.timeout;
-    rig.timeout = Duration::from_secs(4);
-    let bvr = sweep(rig, "mos breakdown", &mos_src(0.0, 0.0, thermal, false, false), "VD", 0.0, sgn * 1500.0, sgn * 15.0);
-    rig.timeout = t0;
+    // breakdown below 60 V: Vds at which the off device (Vgs = 0) passes 1 mA (a model that hangs or fails higher up is not
+    // worth the wait, so the sweep stops at 60 V; a part with no breakdown there is a high-voltage part)
+    let bvr = sweep(rig, "mos breakdown", &mos_src(0.0, 0.0, thermal, false, false), "VD", 0.0, sgn * 60.0, sgn * 1.0);
     match bvr {
         Ok(p) => {
             if let Some(id) = p.get("i(vd)") {
@@ -415,7 +461,8 @@ pub fn measure_mos(rig: &mut PinRig, thermal: bool) -> Result<MosData, NgFail> {
         Err(f) if f.fatal => return Err(f),
         Err(_) => {}
     }
-    data.vds_cap = (0.4 * data.bv.unwrap_or(30.0)).clamp(5.0, 100.0);
+    // capacitances at 40 % of the breakdown voltage; 30 V for a part that does not break down below 60 V
+    data.vds_cap = data.bv.map_or(30.0, |b| (0.4 * b).clamp(4.0, 30.0));
     // capacitances at Vds = vds_cap, Vgs = 0, 1 MHz
     let w = 2.0 * std::f64::consts::PI * 1e6;
     let ac = format!(".ac lin 1 1e6 1e6");
@@ -489,7 +536,7 @@ pub fn mos_record(job: &EquivJob, d: &MosData, f: &MosFit, pins: [usize; 3]) -> 
     }
     let rds = f.rds_vendor;
     let how = format!(
-        "{}-channel power MOSFET: VTO {:.2} V, KP {} A/V², RD {}Ω, lambda {:.3}, Cgs {}F, Cgd {}F, Cds {}F at {:.0} V; {}; level-1 curves within {:.0} % of the vendor Id(Vgs) and Id(Vds) (RMS), Rds(on) {}Ω vs vendor {}Ω at Vgs {:.1} V",
+        "{}-channel power MOSFET: VTO {:.2} V, KP {} A/V², RD {}Ω, lambda {:.4}, Cgs {}F, Cgd {}F, Cds {}F at {:.0} V; {}; level-1 curves within {:.0} % of the vendor Id(Vgs) and Id(Vds) (RMS), Rds(on) {}Ω vs vendor {}Ω at Vgs {:.1} V",
         if d.pchannel { "p" } else { "n" },
         sign * f.vto,
         eng(f.kp).trim(),
@@ -913,13 +960,20 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
     if mode == "mos" {
         if let Some((nodes, d, g, s, thermal)) = mos_nodes(names) {
             rig.nodes = nodes;
-            let data = measure_mos(rig, thermal)?;
-            match fit_mos(&data.curves) {
-                Some(f) => match mos_record(job, &data, &f, [d, g, s]) {
-                    Ok(o) => return Ok(o),
-                    Err(m) => why = Some(m),
+            match measure_mos(rig, thermal) {
+                Ok(data) => match fit_mos(&data.curves) {
+                    Some(f) => match mos_record(job, &data, &f, [d, g, s]) {
+                        Ok(o) => return Ok(o),
+                        Err(m) => why = Some(m),
+                    },
+                    None => why = Some("mos-no-fit: no level-1 fit could be started from the measured curves".into()),
                 },
-                None => why = Some("mos-no-fit: no level-1 fit could be started from the measured curves".into()),
+                Err(f) => {
+                    if f.fatal || rig.dead {
+                        return Err(f);
+                    }
+                    why = Some(format!("mos-run: {}", f.message.chars().take(160).collect::<String>()));
+                }
             }
         } else {
             why = Some("mos-pins: the pins are not a drain, a gate and a source".into());
@@ -928,12 +982,19 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
         if let Some(g) = gate_of(&job.mpn, names) {
             let pins = gate_pins(names, g.inputs).unwrap();
             rig.nodes = vec!["0".into(); names.len()];
-            let (ok, rows) = measure_gate(rig, names, &g, &pins)?;
-            if ok == rows {
-                let tpd = measure_tpd(rig, names, &g, &pins);
-                return Ok(gate_record(job, &g, &pins, tpd));
+            match measure_gate(rig, names, &g, &pins) {
+                Ok((ok, rows)) if ok == rows => {
+                    let tpd = measure_tpd(rig, names, &g, &pins);
+                    return Ok(gate_record(job, &g, &pins, tpd));
+                }
+                Ok((ok, rows)) => why = Some(format!("logic-mismatch: the vendor model gives the {} truth table in {ok} of {rows} rows", g.kind)),
+                Err(f) => {
+                    if f.fatal || rig.dead {
+                        return Err(f);
+                    }
+                    why = Some(format!("logic-run: {}", f.message.chars().take(160).collect::<String>()));
+                }
             }
-            why = Some(format!("logic-mismatch: the vendor model gives the {} truth table in {ok} of {rows} rows", g.kind));
         }
     }
     // the generic N-port is the fallback of every family
