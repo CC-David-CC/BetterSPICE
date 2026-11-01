@@ -113872,6 +113872,15 @@
    "changed": "leakage resistor RDS 1000 times too small (375 uA at Vgs = 0, Vds = 10 V), the bench found no threshold",
    "followup": true,
    "agent_h": true
+  },
+  {
+   "id": "548a0871fd8ccd1c",
+   "file": "library/raw-fix/audit/nmos/irfs52n15d.lib",
+   "mpn": "irfs52n15d",
+   "subckt": "irfs52n15d",
+   "datasheet": "IRFS52N15D (International Rectifier) data sheet: IDSS 25 uA max at VDS = 150 V; no URL checked",
+   "changed": "RDS 3 1 100 -> 6MEG: the 100 ohm drain-source resistor drew 0.1 A at 10 V (agent Q's finding); the datasheet leakage gives at least 6 MOhm; rest of the vendor text unchanged",
+   "followup3": true
   }
  ],
  "retire": [
