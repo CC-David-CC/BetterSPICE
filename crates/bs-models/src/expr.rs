@@ -198,13 +198,15 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
         ("uplim", 3) => {
             // LTspice soft upper limit (formula of ngspice's ltspice_compat, BSD-3)
             rules.push("uplim->expression");
-            let (x, p, z) = (&a[0], &a[1], &a[2]);
+            // every argument in parentheses: `uplim(53m, 71.9m-6.4m*V(3,2), 1m)` (LT1584 / LT1585 / LT1587) read `x - p` as
+            // 53m - 71.9m - 6.4m*V(3,2), the sign of the limit's slope flipped and the regulator followed its input
+            let (x, p, z) = (format!("({})", a[0]), format!("({})", a[1]), format!("({})", a[2]));
             format!("(min({x}, {p} - {z}) + (1 - pow(min(max(0, {x} - {p} + {z}) / (2 * {z}), 1) - 1, 2)) * {z})")
         }
         ("dnlim", 3) => {
             rules.push("dnlim->expression");
-            let (x, n, z) = (&a[0], &a[1], &a[2]);
-            format!("(max({x}, {n} + {z}) - (1 - pow(min(max(0, -({x}) + {n} + {z}) / (2 * {z}), 1) - 1, 2)) * {z})")
+            let (x, n, z) = (format!("({})", a[0]), format!("({})", a[1]), format!("({})", a[2]));
+            format!("(max({x}, {n} + {z}) - (1 - pow(min(max(0, -{x} + {n} + {z}) / (2 * {z}), 1) - 1, 2)) * {z})")
         }
         ("uramp", 1) => {
             rules.push("uramp->max");
@@ -585,6 +587,13 @@ mod tests {
         rewrite_functions("delay(V(a), 1n)", &mut r, &mut bad);
         assert_eq!(bad, vec!["delay()"]);
         assert_eq!(fix_booleans("a & b | c && d", &mut r), "a && b || c && d");
+        // uplim / dnlim with an expression as the limit (LT1584: `uplim(53m, 71.9m-6.4m*V(3,2), 1m)`): x above the limit
+        // comes out at the limit, not at x - (a limit with its slope's sign flipped)
+        let env = HashMap::new();
+        let up = eval_const(&rewrite_functions("uplim(0.06, 0.08-0.01*3, 0.001)", &mut r, &mut bad), &env).unwrap();
+        assert!((up - 0.05).abs() < 2e-3, "{up}");
+        let dn = eval_const(&rewrite_functions("dnlim(0.01, 0.08-0.01*3, 0.001)", &mut r, &mut bad), &env).unwrap();
+        assert!((dn - 0.05).abs() < 2e-3, "{dn}");
     }
 
     #[test]
