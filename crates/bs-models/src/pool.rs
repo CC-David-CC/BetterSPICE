@@ -59,12 +59,31 @@ struct Child2 {
 /// thread can stay in the process list for hours with its CPU time still rising (Windows, 31 Oct: an op-amp model's
 /// worker at 64 min CPU), and an unbounded `wait()` on it blocked the whole validation run. It holds no lock and no
 /// file the run needs, so the run carries on without it.
+/// A worker that is still there after `limit` (its stdin closed at a recycle or at the end of the queue, ngspice still
+/// spinning) is terminated, on Windows also with `taskkill /F /T`: three left-behind "other" workers held 10 GB on 1 Nov
+/// and the next allocation of the run failed ("memory allocation of 67125248 bytes failed"); taskkill freed them.
 fn reap(child: &mut Child, limit: Duration) {
-    let t0 = Instant::now();
-    while t0.elapsed() < limit {
-        match child.try_wait() {
-            Ok(Some(_)) | Err(_) => return,
-            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+    let wait = |child: &mut Child, limit: Duration| -> bool {
+        let t0 = Instant::now();
+        while t0.elapsed() < limit {
+            match child.try_wait() {
+                Ok(Some(_)) | Err(_) => return true,
+                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            }
+        }
+        false
+    };
+    if wait(child, limit) {
+        return;
+    }
+    let _ = child.kill();
+    if wait(child, Duration::from_secs(2)) {
+        return;
+    }
+    if cfg!(windows) {
+        let _ = std::process::Command::new("taskkill").args(["/F", "/T", "/PID", &child.id().to_string()]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+        if wait(child, Duration::from_secs(2)) {
+            return;
         }
     }
     eprintln!("models validate: worker {} did not exit after it was stopped; left behind", child.id());
@@ -549,7 +568,8 @@ mod tests {
         let t0 = Instant::now();
         reap(&mut c, Duration::from_millis(300));
         assert!(t0.elapsed() < Duration::from_secs(5), "reap waited {:?}", t0.elapsed());
-        let _ = c.kill();
+        // and it is terminated, not left behind holding memory
+        assert!(matches!(c.try_wait(), Ok(Some(_))), "still running after reap");
         // and one that has exited is reaped at once
         let mut d = if cfg!(windows) { Command::new("cmd").args(["/C", "exit 0"]).spawn() } else { Command::new("true").spawn() }.unwrap();
         reap(&mut d, Duration::from_secs(10));
