@@ -3918,6 +3918,19 @@ fn convert_ltgate(cx: &mut Ctx, k: usize, line: &str) {
         if *o == gnd {
             continue;
         }
+        // Rhigh / Rlow (LT1964 SHDN window: two SCHMITTs on one node, Rhigh=1 Rlow=1K): the output resistance depends on the state, so a
+        // high output beats a low one on the same node (a single Rout made the node settle at 0.5)
+        if pv("rhigh").is_some() || pv("rlow").is_some() {
+            let rh = pv("rhigh").unwrap_or_else(|| rout.clone());
+            let rl = pv("rlow").unwrap_or_else(|| rout.clone());
+            let fh = format!("((V({x}h,{gnd})-({vlow}))/(({vhigh})-({vlow})))");
+            let fh = if inverted { format!("(1-{fh})") } else { fh };
+            cx.emit(k, format!("B{x}{} {gnd} {o} I={fh}*(({vhigh})-V({o},{gnd}))/({rh})+(1-{fh})*(({vlow})-V({o},{gnd}))/({rl})", if inverted { "on" } else { "op" }));
+            if let Some(c) = &cap {
+                cx.emit(k, format!("C{x}{} {o} {gnd} {c}", if inverted { "cn" } else { "cp" }));
+            }
+            continue;
+        }
         let src = if inverted { format!("B{x}n {x}o_n {gnd} V=({vhigh})+({vlow})-V({x}h,{gnd})") } else { format!("E{x}p {x}o_p {gnd} {x}h {gnd} 1") };
         let node = if inverted { format!("{x}o_n") } else { format!("{x}o_p") };
         cx.emit(k, src);
@@ -4191,6 +4204,31 @@ mod tests {
         lines[n - 4] = "Vg g 0 DC 0.002".into();
         let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap();
         assert!((p.get("i(vd)").unwrap()[0] + 1.6).abs() < 0.02, "square law {:?}", p.get("i(vd)"));
+    }
+
+    #[test]
+    fn ltspice_schmitt_rhigh_rlow_wired_or() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        // LT1964 SHDN window: two SCHMITT outputs on one node, Rhigh=1 Rlow=1K; LTspice 26 reads the node at 1 V when one is high
+        let c = conv(
+            ".subckt T a b o
+A1 a 0 0 0 0 0 o 0 SCHMITT Vt=0.5 Vh=10m Rhigh=1 Rlow=1K
+A2 b 0 0 0 0 0 o 0 SCHMITT Vt=0.5 Vh=10m Rhigh=1 Rlow=1K
+.ends
+",
+            "T",
+        );
+        assert!(c.unsupported().is_none(), "{:?}", c.diags);
+        let mut lines = vec!["* t".to_string()];
+        lines.extend(c.deck.lines.iter().cloned());
+        lines.extend(["VA a 0 DC 1", "VB b 0 DC 0", "XT a b o T", "RL o 0 1meg", ".op", ".end"].iter().map(|s| s.to_string()));
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}
+{}", lines.join("
+")));
+        let v = p.get("v(o)").unwrap()[0];
+        assert!(v > 0.99, "wired-OR of a high and a low output {v}");
     }
 
     #[test]
