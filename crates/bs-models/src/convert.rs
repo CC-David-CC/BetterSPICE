@@ -3418,6 +3418,16 @@ fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
 /// EPCOS SIOV varistors and Siemens inductors: about 650 catalog entries) -> ngspice `k=v` instance parameters,
 /// expressions in braces.
 fn convert_x(cx: &mut Ctx, k: usize, line: &str) {
+    // `PARAMS: Av_feedback=550, R1_Value=3060` (cadlab x_LM78XX instances): PSpice takes commas between the
+    // assignments, ngspice reads `550,` as an expression ("; sign expected")
+    if line.contains(',') {
+        // split_tokens separates at the commas outside braces / parens and keeps the ones inside
+        let fixed = split_tokens(line).join(" ");
+        if fixed.matches(',').count() < line.matches(',').count() {
+            cx.rule("commas between instance params removed");
+            return convert_x(cx, k, &fixed);
+        }
+    }
     // the group glued to the subcircuit name (`XS1a 24 12 13 8 PSW2{RON=1e-5 ROFF=0.1 VON=-2.48 VOFF=-0.48}`,
     // Harris / KiCad spice_complete power MOSFETs): split it off
     let toks: Vec<String> = split_tokens(line)
@@ -3944,6 +3954,15 @@ fn convert_ltgate(cx: &mut Ctx, k: usize, line: &str) {
 }
 
 fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
+    // PSpice node pairs `Sbg (100,101) (Input,Ground) Sbg1` (cadlab x_LM78XX): plain nodes, or the line was passed
+    // through with its VSWITCH model already rewritten ("Unable to find definition of model sbg1")
+    let plain;
+    let line = if line.contains('(') && !line.contains('{') {
+        plain = line.replace(['(', ')', ','], " ");
+        plain.as_str()
+    } else {
+        line
+    };
     let toks = tokens(line);
     let name = toks[0].clone();
     let is_w = name.to_ascii_lowercase().starts_with('w');
@@ -4177,6 +4196,19 @@ mod tests {
         // the control is clamped to the threshold range (ngspice's aswitch extrapolates beyond it)
         assert!(t.contains("BS1 a 0 I=V(a,0)/exp(") && t.contains("V(b,0)"), "{t}");
         assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
+    }
+
+    #[test]
+    fn pspice_node_pair_switch_and_comma_separated_instance_params() {
+        // cadlab x_LM78XX: `Sbg (100,101) (Input,Ground) Sbg1` and `PARAMS: Av_feedback=550, R1_Value=3060`
+        let c = conv(
+            ".subckt CORE in out gnd params: a=1 b=2\n.model Sbg1 VSWITCH(Ron=1 Roff=1MEG Von=3.7 Voff=3)\nSbg (100,101) (in,gnd) Sbg1\nR1 100 0 {a}\nR2 101 out {b}\n.ends\n\
+             .subckt REG in out gnd\nx1 in out gnd CORE PARAMS: a=550, b=3060\n.ends\n",
+            "REG",
+        );
+        let t = c.deck.text();
+        assert!(t.contains("BSbg 100 101 I=V(100,101)/exp(") && t.contains("V(in,gnd)"), "{t}");
+        assert!(t.contains("a=550 b=3060") && !t.contains("550,"), "{t}");
     }
 
     #[test]
