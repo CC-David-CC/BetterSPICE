@@ -834,7 +834,14 @@ fn family_letters(mpn: &str) -> Option<String> {
 pub fn logic_family(mpn: &str) -> (&'static str, f64) {
     let up = mpn.trim().to_ascii_uppercase();
     if let Some(f) = family_letters(mpn) {
-        let vdd = function_code(mpn).map_or(5.0, |c| c.1);
+        // 3.3 V families (LV, ALVC, LVC, LVT, LCX), 1.8 V AUC; the function code is not needed (SN74ALVCH162244 has a 6-digit one)
+        let vdd = if f.starts_with("AUC") {
+            1.8
+        } else if f.starts_with("LV") || f.starts_with("ALV") || f.starts_with("LCX") {
+            3.3
+        } else {
+            5.0
+        };
         let fam = match f.as_str() {
             "HCT" | "HCTS" | "ACT" | "AHCT" | "ACTS" => "hct",
             "AC" | "AHC" | "ACS" => "ahc",
@@ -1567,6 +1574,118 @@ pub fn counter_record(job: &EquivJob, c: &CntPins, ck: &CntCheck, names: &[Strin
     }
 }
 
+// ---------------------------------------------------------------------------------------------- tri-state buffers
+
+/// Pins of a one-channel tri-state buffer: input, active-low enable, output, optional supply / ground.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TriPins {
+    pub a: usize,
+    pub oe: usize,
+    pub out: usize,
+    pub vcc: Option<usize>,
+    pub gnd: Option<usize>,
+}
+
+/// The pins of a single tri-state buffer / inverter channel: A (IN), OE / OEZ / OEBAR / EN ..., Y (OUT) + supply and ground.
+pub fn tri_pins(names: &[String]) -> Option<TriPins> {
+    let u: Vec<String> = names.iter().map(|n| n.trim().to_ascii_uppercase()).collect();
+    let a = only_pin(&u, &["A", "IN", "I", "A1", "1A", "D", "INPUT"])?;
+    let out = only_pin(&u, &["Y", "OUT", "O", "Y1", "1Y", "Z", "OUTPUT", "B"])?;
+    let oe = only_pin(&u, &["OEZ", "OE", "OEBAR", "OEB", "NOE", "EN", "ENABLE", "OE_N", "OEN", "OE1", "1OE", "G", "GBAR", "ENBAR", "OEBAR1", "1OEBAR"])?;
+    if [a, out, oe].iter().collect::<std::collections::HashSet<_>>().len() != 3 {
+        return None;
+    }
+    let rest_ok = (0..u.len()).all(|k| k == a || k == out || k == oe || matches!(role(&u[k]), Role::Supply | Role::Ground) || is_nc_name(&u[k]));
+    let (vcc, gnd) = supply_pins(names);
+    rest_ok.then_some(TriPins { a, out, oe, vcc, gnd })
+}
+
+/// What an output does against a pull-down and a pull-up of 10 kOhm: it keeps its level against both (driven), or it follows the
+/// pull (high-impedance; a weak internal pull-down is tolerated as long as the pull-up wins).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Out3 {
+    High,
+    Low,
+    Hiz,
+    Other,
+}
+
+/// Classify an output from its voltage with a 10 kOhm pull-down and with a 10 kOhm pull-up.
+pub fn out3(v_dn: f64, v_up: f64, vdd: f64) -> Out3 {
+    if v_dn > 0.7 * vdd && v_up > 0.7 * vdd {
+        Out3::High
+    } else if v_dn < 0.3 * vdd && v_up < 0.3 * vdd {
+        Out3::Low
+    } else if v_dn < 0.3 * vdd && v_up > 0.7 * vdd {
+        Out3::Hiz
+    } else {
+        Out3::Other
+    }
+}
+
+/// Measure a tri-state channel at each enable level and each input level, with the output pulled down and up through 10 kOhm.
+/// Ok(Ok(inverting)) when one enable level drives the output as `A` or `not A` and the other releases it, and the driving level
+/// of the enable is low (the live block's enable is active low).
+pub fn measure_tri(rig: &mut PinRig, names: &[String], t: &TriPins, vdd: f64) -> Result<Result<bool, String>, NgFail> {
+    let (a, oe, out) = (t.a, t.oe, t.out);
+    set_nodes(rig, names, &|k| if k == a { Some("a".into()) } else if k == oe { Some("oe".into()) } else if k == out { Some("y".into()) } else { None });
+    let mut res = [[Out3::Other; 2]; 2];
+    for (e, row) in res.iter_mut().enumerate() {
+        for (i, cell) in row.iter_mut().enumerate() {
+            let mut v = [0.0f64; 2];
+            for (n, pull) in ["RM y 0 10k", "RM y vs 10k"].into_iter().enumerate() {
+                let src = vec![format!("VS vs 0 DC {vdd}"), format!("VA a 0 DC {}", if i == 1 { vdd } else { 0.0 }), format!("VE oe 0 DC {}", if e == 1 { vdd } else { 0.0 }), pull.to_string()];
+                let p = rig.run("tri-state", &src, ".op")?;
+                v[n] = p.get("v(y)").and_then(|x| x.first().copied()).ok_or_else(|| nofail("no v(y) in the operating point"))?;
+            }
+            *cell = out3(v[0], v[1], vdd);
+        }
+    }
+    let driven = |c: &[Out3; 2]| matches!((c[0], c[1]), (Out3::Low, Out3::High) | (Out3::High, Out3::Low));
+    let hiz = |c: &[Out3; 2]| c.iter().all(|&o| o == Out3::Hiz);
+    if driven(&res[0]) && hiz(&res[1]) {
+        Ok(Ok(res[0][0] == Out3::High))
+    } else if driven(&res[1]) && hiz(&res[0]) {
+        Ok(Err("the output is driven when the enable pin is high: the live block's enable is active low".into()))
+    } else {
+        Ok(Err(format!("no enable level drives the output as the input or its inverse with the other releasing it (enable low: {:?}, enable high: {:?}, each for the input low and high)", res[0], res[1])))
+    }
+}
+
+pub fn tri_record(job: &EquivJob, t: &TriPins, inverting: bool, vdd: f64, family: &str) -> EquivOut {
+    let powered = t.vcc.is_some() && t.gnd.is_some();
+    let variant = format!("{}{}", if inverting { "tri_inv" } else { "tri_buf" }, if powered { "_p" } else { "" });
+    let mut pins = vec![t.a, t.oe, t.out];
+    if powered {
+        pins.push(t.vcc.unwrap());
+        pins.push(t.gnd.unwrap());
+    }
+    let mut p = Map::new();
+    p.insert("family".into(), json!(family));
+    if !powered {
+        p.insert("vcc".into(), json!(vdd));
+    }
+    let how = format!(
+        "tri-state {}: the vendor model drives the output as {} when the enable pin is low and leaves it high-impedance when it is high (measured in ngspice at {} V with a 10 kOhm load to mid-supply); live block `gate` {variant}, family {family}, the family's default delay",
+        if inverting { "inverter" } else { "buffer" },
+        if inverting { "the inverse of the input" } else { "the input" },
+        vdd
+    );
+    EquivOut {
+        id: job.id.clone(),
+        mpn: job.mpn.clone(),
+        kind: job.kind.clone(),
+        status: "fit".into(),
+        family: "gate".into(),
+        equiv: Some(json!({ "type": "gate", "variant": variant, "p": p, "pins": pins })),
+        err: 0.0,
+        max: 0.0,
+        band: (0.0, 0.0),
+        how,
+        ..Default::default()
+    }
+}
+
 // ------------------------------------------------------------------------------------------------------ generic N-port
 
 /// Supply voltage to bias a part with, from its name or its pin names (5 V unless it says 3.3 / 12 ...).
@@ -1716,6 +1835,8 @@ pub fn classify(mpn: &str, pins: &[String]) -> &'static str {
         "dff"
     } else if cnt_pins(pins).is_some() {
         "counter"
+    } else if tri_pins(pins).is_some() {
+        "tri"
     } else {
         "nport"
     }
@@ -1764,7 +1885,7 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                 }
             }
         }
-    } else if mode == "wide" || mode == "dff" || mode == "counter" {
+    } else if mode == "wide" || mode == "dff" || mode == "counter" || mode == "tri" {
         let (fam, vdd) = logic_family(&job.mpn);
         let fail = |f: NgFail, rig: &PinRig| -> Option<NgFail> { (f.fatal || rig.dead).then_some(f) };
         match mode {
@@ -1793,6 +1914,19 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                         Err(e) => match fail(e.clone(), rig) {
                             Some(e) => return Err(e),
                             None => why = Some(format!("dff-run: {}", e.message.chars().take(160).collect::<String>())),
+                        },
+                    }
+                }
+            }
+            "tri" => {
+                if let Some(t) = tri_pins(names) {
+                    rig.nodes = vec!["0".into(); names.len()];
+                    match measure_tri(rig, names, &t, vdd) {
+                        Ok(Ok(inv)) => return Ok(tri_record(job, &t, inv, vdd, fam)),
+                        Ok(Err(m)) => why = Some(format!("tri-mismatch: {m}")),
+                        Err(e) => match fail(e.clone(), rig) {
+                            Some(e) => return Err(e),
+                            None => why = Some(format!("tri-run: {}", e.message.chars().take(160).collect::<String>())),
                         },
                     }
                 }
@@ -2242,6 +2376,50 @@ E1 OUT GND VALUE = {1000*(V(INP,GND)-V(INN,GND))}
         }
     }
 
+    #[test]
+    fn an_output_against_both_pulls_is_driven_or_released() {
+        assert_eq!(out3(4.9, 5.0, 5.0), Out3::High);
+        assert_eq!(out3(0.0, 0.1, 5.0), Out3::Low);
+        // follows the pull: released (also when a weak internal pull-down drags the pull-up a little)
+        assert_eq!(out3(0.0, 5.0, 5.0), Out3::Hiz);
+        assert_eq!(out3(0.05, 4.2, 5.0), Out3::Hiz);
+        // a weak keeper that holds the middle against both pulls is neither
+        assert_eq!(out3(2.5, 2.6, 5.0), Out3::Other);
+    }
+
+    #[test]
+    fn tri_state_pins_and_records() {
+        let t = tri_pins(&names("Y A OEZ VCC AGND")).unwrap();
+        assert_eq!((t.a, t.oe, t.out, t.vcc, t.gnd), (1, 2, 0, Some(3), Some(4)));
+        assert!(tri_pins(&names("Y A B OE")).is_none() && tri_pins(&names("Y A OEZ EXTRA")).is_none() && tri_pins(&names("Y OEZ")).is_none());
+        let job = EquivJob { id: "x".into(), mpn: "SN74ALVCH162244".into(), kind: "other".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
+        assert_eq!(logic_family("SN74ALVCH162244"), ("lvc", 3.3));
+        assert_eq!(logic_family("SN74AUC1G04"), ("lvc", 1.8));
+        assert_eq!(logic_family("SN74AHCT1624"), ("hct", 5.0));
+        let e = tri_record(&job, &t, false, 3.3, "lvc").equiv.unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"]), (Some("tri_buf_p"), &json!([1, 2, 0, 3, 4])));
+        let t2 = tri_pins(&names("A OE Y")).unwrap();
+        let e = tri_record(&job, &t2, true, 5.0, "hc").equiv.unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["vcc"].as_f64()), (Some("tri_inv"), &json!([0, 1, 2]), Some(5.0)));
+    }
+
+    #[test]
+    fn a_tri_state_record_drives_with_the_enable_low_and_releases_with_it_high() {
+        let job = EquivJob { id: "x".into(), mpn: "SN74HC125".into(), kind: "other".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
+        let nm = names("Y A OEZ VCC AGND");
+        let t = tri_pins(&nm).unwrap();
+        let e = tri_record(&job, &t, false, 5.0, "hc").equiv.unwrap();
+        for (a, oe, driven_high, released) in [(5.0, 0.0, true, false), (0.0, 0.0, false, false), (5.0, 5.0, false, true)] {
+            let dc = |v: f64| json!({ "v": v });
+            let drive = [("load", json!({})), ("vdc", dc(a)), ("vdc", dc(oe)), ("vdc", dc(5.0)), ("", json!({}))];
+            let c = engine_doc(&e, "Y:r A:l OEZ:l VCC:t AGND:b", &drive);
+            let w = bs_engine::analysis::tran(&c, 200e-9, 1e-9).unwrap();
+            let i = load_i(&w, 0, 190e-9);
+            assert_eq!(i > 2e-3, driven_high, "A {a} OE {oe}: {i}");
+            assert_eq!(i < 1e-5, released || !driven_high, "A {a} OE {oe}: {i}");
+        }
+    }
+
     // a vendor-style library for the bench: a 3-input NAND with supply pins, a 4-input AND with implicit supply, an AND-OR-INVERT
     // that is not a plain gate, a master-slave D flip-flop (plain, and with a clear), an up counter of four of them, a down counter, an open-collector NAND3
     const SEQ_LIB: &str = "* sequential and wide-gate test models
@@ -2278,6 +2456,21 @@ X3 QDN QCN QD QDN MYDFF
 .SUBCKT OCNAND3 A B C Y
 BY Y 0 I = ((V(A) > 2.5) && (V(B) > 2.5) && (V(C) > 2.5)) ? V(Y)/10 : 0
 .ENDS OCNAND3
+.SUBCKT TRIBUF Y A OEZ VCC AGND
+BN N1 0 V = V(A) > 2.5 ? 5 : 0
+BE EN 0 V = V(OEZ) < 2.5 ? 5 : 0
+S1 N1 Y EN 0 SWM
+.ENDS TRIBUF
+.SUBCKT TRIINV Y A OE
+BN N1 0 V = V(A) > 2.5 ? 0 : 5
+BE EN 0 V = V(OE) < 2.5 ? 5 : 0
+S1 N1 Y EN 0 SWM
+.ENDS TRIINV
+.SUBCKT TRIHIGH Y A OE
+BN N1 0 V = V(A) > 2.5 ? 5 : 0
+BE EN 0 V = V(OE) > 2.5 ? 5 : 0
+S1 N1 Y EN 0 SWM
+.ENDS TRIHIGH
 .SUBCKT DOWNCNT CLK QA QB QC QD
 X0 QAN CLK QA QAN MYDFF
 X1 QBN QA QB QBN MYDFF
@@ -2319,6 +2512,17 @@ X3 QDN QC QD QDN MYDFF
         let o = w.run(&job("AOI22X"));
         assert_eq!(o.family, "nport", "{}", o.how);
         assert!(o.how.contains("wide-mismatch"), "{}", o.how);
+        // tri-state buffers: active-low enable maps (with supply pins -> _p); an inverter; an active-high enable does not
+        let o = w.run(&job("TRIBUF"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "gate"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"]), (Some("tri_buf_p"), &json!([1, 2, 0, 3, 4])), "{e}");
+        let o = w.run(&job("TRIINV"));
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((o.family.as_str(), e["variant"].as_str(), &e["pins"], e["p"]["vcc"].as_f64()), ("gate", Some("tri_inv"), &json!([1, 2, 0]), Some(5.0)), "{} {}", o.reason, o.how);
+        let o = w.run(&job("TRIHIGH"));
+        assert_eq!(o.family, "nport", "{}", o.how);
+        assert!(o.how.contains("tri-mismatch") && o.how.contains("active low"), "{}", o.how);
         // D flip-flop, plain and with a clear (held inactive)
         let o = w.run(&job("MYDFF"));
         assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "dff"), "{} {}", o.reason, o.how);
