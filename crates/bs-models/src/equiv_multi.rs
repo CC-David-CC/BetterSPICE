@@ -1317,6 +1317,9 @@ fn ff_try(rig: &mut PinRig, names: &[String], f: &FfPins, vdd: f64, held: &[(usi
             let (Some(a), Some(b)) = (at(&p.x, vq, t + dt), at(&p.x, vqn, t + dt)) else { return Ok(None) };
             let (Some(a), Some(b)) = (level(a, vdd), level(b, vdd)) else { return Ok(None) };
             if a != BITS[k] || b == a {
+                if std::env::var_os("BSPICE_EQUIV_DEBUG").is_some() {
+                    eprintln!("flip-flop bench: edge {k}: Q {a} QN {b} at {dt:e} s after the edge, wanted Q {}, controls {held:?}", BITS[k]);
+                }
                 return Ok(None);
             }
         }
@@ -1507,12 +1510,18 @@ fn cnt_try(rig: &mut PinRig, names: &[String], c: &CntPins, vdd: f64, held: &[bo
     let t_first = t0 + per * first as f64;
     let Some(mut prev) = read(t_first - 10e-9) else { return Ok(None) };
     if has_reset && prev != 0 {
+        if std::env::var_os("BSPICE_EQUIV_DEBUG").is_some() {
+            eprintln!("counter bench: count {prev} after the clear, controls {held:?}");
+        }
         return Ok(None);
     }
     for k in first..n {
         let t = t0 + per * k as f64;
         let (Some(a), Some(b)) = (read(t + 0.45 * per), read(t + per - 10e-9)) else { return Ok(None) };
         if (prev + 1) & 15 != a || a != b {
+            if std::env::var_os("BSPICE_EQUIV_DEBUG").is_some() {
+                eprintln!("counter bench: clock {k}: count before {prev}, after the edge {a}, before the next edge {b}, controls {held:?}");
+            }
             return Ok(None);
         }
         prev = b;
@@ -2374,6 +2383,21 @@ E1 OUT GND VALUE = {1000*(V(INP,GND)-V(INN,GND))}
             let count: usize = (0..4).map(|b| ((load_i(&w, 2 + b, t) > 2e-3) as usize) << b).sum();
             assert_eq!(count, n % 16, "after {n} edges");
         }
+    }
+
+    /// By hand: `BSPICE_EQUIV_ONE=<library file>|<line of .SUBCKT>|<name>|<catalog kind> BSPICE_EQUIV_DEBUG=1 cargo test -p bs-models
+    /// --lib equiv_one -- --ignored --nocapture` runs one vendor subcircuit through the multi-pin benches and prints the answer.
+    #[test]
+    #[ignore]
+    fn equiv_one_subcircuit_by_hand() {
+        let Ok(spec) = std::env::var("BSPICE_EQUIV_ONE") else { return };
+        let f: Vec<&str> = spec.split('|').collect();
+        let mut w = crate::equiv::EquivWorker::new(vec![]);
+        let job = EquivJob { id: f[2].into(), mpn: f[2].into(), kind: f.get(3).unwrap_or(&"other").to_string(), path: f[0].into(), line: f[1].parse().unwrap(), native_only: false, mode: "multi".into() };
+        let o = w.run(&job);
+        eprintln!("{} {} {}
+{}
+{:?}", o.status, o.family, o.reason, o.how, o.equiv);
     }
 
     #[test]
