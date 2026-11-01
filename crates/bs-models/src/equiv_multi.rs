@@ -805,6 +805,735 @@ pub fn gate_record(job: &EquivJob, g: &Gate, pins: &[usize], tpd: Option<f64>) -
     }
 }
 
+// ------------------------------------------------------------------------------------------------------ wide gates, flip-flops, counters
+
+/// Letters after a 54/74 prefix when a function code follows (`SN74HCT20` -> "HCT", `74LS74` -> "LS", `SN74LVC1G11` -> "LVC",
+/// `5474` -> "").
+fn family_letters(mpn: &str) -> Option<String> {
+    let u: String = mpn.trim().to_ascii_uppercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let b = u.as_bytes();
+    let mut i = 0;
+    while i + 1 < b.len() {
+        if (&b[i..i + 2] == b"74" || &b[i..i + 2] == b"54") && (i == 0 || !b[i - 1].is_ascii_digit()) {
+            let mut j = i + 2;
+            while j < b.len() && b[j].is_ascii_alphabetic() {
+                j += 1;
+            }
+            if j < b.len() && b[j].is_ascii_digit() {
+                return Some(u[i + 2..j].to_string());
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+/// The engine's logic family (`hc`, `hct`, `ahc`, `lvc`, `cd4000`, `ls`) and the supply the part is checked at, from the
+/// part name: 74HC -> hc 5 V, 74HCT / 74ACT -> hct, 74AC / 74AHC -> ahc, 74LV* -> lvc 3.3 V, 74LS / ALS / S / F / plain TTL
+/// -> ls, CD4000 / HEF4000 / MC14000 -> cd4000. A name that says nothing gives `hc` at 5 V.
+pub fn logic_family(mpn: &str) -> (&'static str, f64) {
+    let up = mpn.trim().to_ascii_uppercase();
+    if let Some(f) = family_letters(mpn) {
+        let vdd = function_code(mpn).map_or(5.0, |c| c.1);
+        let fam = match f.as_str() {
+            "HCT" | "HCTS" | "ACT" | "AHCT" | "ACTS" => "hct",
+            "AC" | "AHC" | "ACS" => "ahc",
+            "HC" | "HCS" | "C" => "hc",
+            "" | "L" | "LS" | "ALS" | "AS" | "S" | "F" | "H" | "LSS" => "ls",
+            x if x.starts_with("LV") || x.starts_with("ALVC") || x.starts_with("AUC") || x.starts_with("LCX") => "lvc",
+            _ => "hc",
+        };
+        return (fam, vdd);
+    }
+    let cd = up.starts_with("CD4") || up.contains("HEF4") || up.starts_with("MC14") || up.starts_with("CD14") || {
+        let b = up.as_bytes();
+        b.len() >= 4 && b[..4].iter().all(|c| c.is_ascii_digit()) && b[0] == b'4'
+    };
+    if cd {
+        return ("cd4000", 5.0);
+    }
+    ("hc", 5.0)
+}
+
+fn is_nc_name(n: &str) -> bool {
+    let u = n.trim().to_ascii_uppercase();
+    u == "NC" || u == "N.C." || u == "N/C" || (u.starts_with("NC") && u[2..].chars().all(|c| c.is_ascii_digit() || c == '_'))
+}
+
+/// Set the rig nodes: ground and supply pins to `0` / `vs`, NC pins to `0`, every other pin to what `f` says.
+fn set_nodes(rig: &mut PinRig, names: &[String], f: &dyn Fn(usize) -> Option<String>) {
+    for (k, n) in names.iter().enumerate() {
+        rig.nodes[k] = match role(n) {
+            Role::Ground => "0".into(),
+            Role::Supply => "vs".into(),
+            _ if is_nc_name(n) => "0".into(),
+            _ => f(k).unwrap_or_else(|| "0".into()),
+        };
+    }
+}
+
+/// The only supply and the only ground pin of a part (None when there are none or several).
+fn supply_pins(names: &[String]) -> (Option<usize>, Option<usize>) {
+    let sup: Vec<usize> = (0..names.len()).filter(|&k| role(&names[k]) == Role::Supply).collect();
+    let gnd: Vec<usize> = (0..names.len()).filter(|&k| role(&names[k]) == Role::Ground).collect();
+    (if sup.len() == 1 { Some(sup[0]) } else { None }, if gnd.len() == 1 { Some(gnd[0]) } else { None })
+}
+
+/// Index of the one pin called any of `cands` (None when none or several do).
+fn only_pin(u: &[String], cands: &[&str]) -> Option<usize> {
+    let hits: Vec<usize> = u.iter().enumerate().filter(|(_, n)| cands.contains(&n.as_str())).map(|(i, _)| i).collect();
+    (hits.len() == 1).then(|| hits[0])
+}
+
+/// A piecewise-linear source value list `PWL(t v t v ...)`.
+fn pwl(points: &[(f64, f64)]) -> String {
+    format!("PWL({})", points.iter().map(|(t, v)| format!("{t:e} {v}")).collect::<Vec<_>>().join(" "))
+}
+
+/// Value of a transient vector at time `t` (linear interpolation).
+fn at(x: &[f64], v: &[f64], t: f64) -> Option<f64> {
+    let k = x.partition_point(|&xx| xx < t);
+    if k == 0 || k >= x.len() {
+        return if x.len() == v.len() && !x.is_empty() && (t - x[x.len() - 1]).abs() < 1e-15 { v.last().copied() } else { None };
+    }
+    let (x0, x1) = (x[k - 1], x[k]);
+    Some(if x1 > x0 { v[k - 1] + (v[k] - v[k - 1]) * (t - x0) / (x1 - x0) } else { v[k] })
+}
+
+/// A logic level from a voltage at supply `vdd`: Some(true) above 60 % (a TTL high is 3.4 V of 5), Some(false) below 40 %, None between.
+fn level(v: f64, vdd: f64) -> Option<bool> {
+    if v > 0.6 * vdd {
+        Some(true)
+    } else if v < 0.4 * vdd {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// First 50 % crossing of `y` after time `t0` (None when there is none).
+fn cross_after(x: &[f64], y: &[f64], t0: f64, vdd: f64) -> Option<f64> {
+    let h = 0.5 * vdd;
+    let from = x.partition_point(|&xx| xx < t0).max(1);
+    (from..y.len()).find(|&k| (y[k - 1] - h) * (y[k] - h) <= 0.0 && y[k] != y[k - 1]).map(|k| x[k - 1] + (x[k] - x[k - 1]) * (h - y[k - 1]) / (y[k] - y[k - 1]))
+}
+
+fn median(v: &mut Vec<f64>) -> Option<f64> {
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    Some(v[v.len() / 2])
+}
+
+// ---------------------------------------------------------------------------------------------- gates with 3 to 8 inputs
+
+/// Pins of a gate with 3 to 8 inputs: the input pins in order, the output, and the supply / ground pins if the part has them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WidePins {
+    pub inputs: Vec<usize>,
+    pub out: usize,
+    pub vcc: Option<usize>,
+    pub gnd: Option<usize>,
+}
+
+/// The input name sequences a wide gate may use, in the order they are tried.
+const WIDE_SETS: &[&[&str]] = &[
+    &["A", "B", "C", "D", "E", "F", "G", "H"],
+    &["IN1", "IN2", "IN3", "IN4", "IN5", "IN6", "IN7", "IN8"],
+    &["IN0", "IN1", "IN2", "IN3", "IN4", "IN5", "IN6", "IN7"],
+    &["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8"],
+    &["I0", "I1", "I2", "I3", "I4", "I5", "I6", "I7"],
+    &["1A", "1B", "1C", "1D", "1E", "1F", "1G", "1H"],
+    &["A1", "B1", "C1", "D1", "E1", "F1", "G1", "H1"],
+    &["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"],
+    &["INA", "INB", "INC", "IND"],
+];
+
+/// The pins of a plain gate with 3 to 8 inputs (A B C Y, IN1 IN2 IN3 OUT, 1A 1B 1C 1Y ...) plus supply / ground; None for
+/// anything else (a pin that is not an input, the output, a supply or a ground).
+pub fn wide_pins(names: &[String]) -> Option<WidePins> {
+    let u: Vec<String> = names.iter().map(|n| n.trim().to_ascii_uppercase()).collect();
+    // output candidates by name; F is also an input name of 6-input gates, so every candidate is tried
+    let outs: Vec<usize> = (0..u.len()).filter(|&k| ["Y", "OUT", "O", "Q", "F", "X", "Z", "1Y", "Y1", "OUTPUT"].contains(&u[k].as_str())).collect();
+    for out in outs {
+        for set in WIDE_SETS {
+            let mut inputs = vec![];
+            for nm in set.iter() {
+                match only_pin(&u, &[*nm]) {
+                    Some(k) if k != out => inputs.push(k),
+                    _ => break,
+                }
+            }
+            if inputs.len() < 3 {
+                continue;
+            }
+            let rest_ok = (0..u.len()).all(|k| k == out || inputs.contains(&k) || matches!(role(&u[k]), Role::Supply | Role::Ground) || is_nc_name(&u[k]));
+            if !rest_ok {
+                continue;
+            }
+            let (vcc, gnd) = supply_pins(names);
+            return Some(WidePins { inputs, out, vcc, gnd });
+        }
+    }
+    None
+}
+
+/// Function of a wide gate over the low `n` bits of `bits`.
+pub fn wide_fn(kind: &str, bits: u32, n: usize) -> bool {
+    let m = if n >= 32 { u32::MAX } else { (1u32 << n) - 1 };
+    match kind {
+        "and" => bits & m == m,
+        "nand" => bits & m != m,
+        "or" => bits & m != 0,
+        _ => bits & m == 0,
+    }
+}
+
+/// The input combinations a wide gate is measured at: all of them up to 5 inputs, else all-0, all-1, every single 1, every
+/// single 0 and the neighbouring pairs.
+pub fn wide_rows(n: usize) -> Vec<u32> {
+    let all = (1u32 << n) - 1;
+    if n <= 5 {
+        return (0..=all).collect();
+    }
+    let mut r = vec![0, all];
+    for i in 0..n {
+        r.push(1 << i);
+        r.push(all ^ (1 << i));
+        r.push((1 << i) | (1 << ((i + 1) % n)));
+    }
+    r.sort_unstable();
+    r.dedup();
+    r
+}
+
+/// Engine gate size that holds `n` inputs: and3 / and4 / and8 (5 to 8 inputs fill the 8 with copies of input 1, which an AND
+/// or OR does not notice).
+pub fn wide_size(n: usize) -> usize {
+    match n {
+        0..=3 => 3,
+        4 => 4,
+        _ => 8,
+    }
+}
+
+/// Measure the gate's truth table at `vdd` and find which of AND, NAND, OR, NOR it is. Ok(Err(why)) when the table is none of them.
+pub fn measure_wide(rig: &mut PinRig, names: &[String], w: &WidePins, vdd: f64) -> Result<Result<&'static str, String>, NgFail> {
+    let n = w.inputs.len();
+    let inputs = w.inputs.clone();
+    let out = w.out;
+    set_nodes(rig, names, &|k| if k == out { Some("y".to_string()) } else { inputs.iter().position(|&p| p == k).map(|i| format!("i{i}")) });
+    let mut rows: Vec<(u32, bool)> = vec![];
+    for bits in wide_rows(n) {
+        let mut src = vec![format!("VS vs 0 DC {vdd}"), "RL y 0 1Meg".to_string()];
+        for i in 0..n {
+            src.push(format!("VI{i} i{i} 0 DC {}", if bits >> i & 1 == 1 { vdd } else { 0.0 }));
+        }
+        let p = rig.run("wide gate truth table", &src, ".op")?;
+        let y = p.get("v(y)").and_then(|v| v.first().copied()).ok_or_else(|| nofail("no v(y) in the operating point"))?;
+        match level(y, vdd) {
+            Some(l) => rows.push((bits, l)),
+            None => return Ok(Err(format!("the output is {y:.2} V (not a logic level) with the inputs at {bits:0w$b}", w = n))),
+        }
+    }
+    for kind in ["and", "nand", "or", "nor"] {
+        if rows.iter().all(|&(b, y)| wide_fn(kind, b, n) == y) {
+            return Ok(Ok(kind));
+        }
+    }
+    let ones: Vec<String> = rows.iter().filter(|r| r.1).take(4).map(|r| format!("{:0w$b}", r.0, w = n)).collect();
+    Ok(Err(format!("the table is not AND, NAND, OR or NOR (output high at {}{})", ones.join(" "), if rows.iter().filter(|r| r.1).count() > 4 { " ..." } else { "" })))
+}
+
+/// Delay (s) from a rising edge on input 1 to the output's next 50 % crossing, the other inputs held non-controlling.
+pub fn measure_tpd_wide(rig: &mut PinRig, names: &[String], w: &WidePins, kind: &str, vdd: f64) -> Option<f64> {
+    let inputs = w.inputs.clone();
+    let out = w.out;
+    set_nodes(rig, names, &|k| if k == out { Some("y".to_string()) } else { inputs.iter().position(|&p| p == k).map(|i| format!("i{i}")) });
+    let hold = if matches!(kind, "and" | "nand") { vdd } else { 0.0 };
+    let mut src = vec![format!("VS vs 0 DC {vdd}"), "RL y 0 1Meg".to_string(), "CL y 0 1p".to_string(), format!("VI0 i0 0 PULSE(0 {vdd} 10n 0.5n 0.5n 200n 400n)")];
+    for i in 1..w.inputs.len() {
+        src.push(format!("VI{i} i{i} 0 DC {hold}"));
+    }
+    let p = rig.run("wide gate delay", &src, ".tran 0.2n 120n").ok()?;
+    let (a, y) = (p.get("v(i0)")?, p.get("v(y)")?);
+    let ta = cross_after(&p.x, a, 0.0, vdd)?;
+    let tb = cross_after(&p.x, y, ta - 0.3e-9, vdd)?;
+    let d = tb - ta;
+    (d > 0.0 && d <= 200e-9).then_some(d)
+}
+
+/// The record of a verified wide gate: engine `gate` (any input count, family thresholds and drive, optional supply pins).
+pub fn wide_record(job: &EquivJob, w: &WidePins, kind: &'static str, vdd: f64, family: &str, tpd: Option<f64>) -> EquivOut {
+    let n = w.inputs.len();
+    let m = wide_size(n);
+    let powered = w.vcc.is_some() && w.gnd.is_some();
+    let variant = format!("{kind}{m}{}", if powered { "_p" } else { "" });
+    let mut pins: Vec<usize> = (0..m).map(|i| w.inputs[if i < n { i } else { 0 }]).collect();
+    pins.push(w.out);
+    if powered {
+        pins.push(w.vcc.unwrap());
+        pins.push(w.gnd.unwrap());
+    }
+    let mut p = Map::new();
+    p.insert("family".into(), json!(family));
+    if !powered {
+        p.insert("vcc".into(), json!(vdd));
+    }
+    if let Some(d) = tpd {
+        p.insert("tpd".into(), json!(sig(d)));
+    }
+    let how = format!(
+        "{}-input {} gate: the vendor model's truth table ({} input combinations) was measured in ngspice at {} V and matches; live block `gate` {variant}, family {family}{}, delay {}",
+        n,
+        kind.to_ascii_uppercase(),
+        wide_rows(n).len(),
+        vdd,
+        if m > n { format!(" ({} inputs of the {m}-input block repeat input 1)", m - n) } else { String::new() },
+        match tpd {
+            Some(d) => format!("{}s measured at 1 pF", eng(d).trim()),
+            None => "the family's default".to_string(),
+        }
+    );
+    EquivOut {
+        id: job.id.clone(),
+        mpn: job.mpn.clone(),
+        kind: job.kind.clone(),
+        status: "fit".into(),
+        family: "gate".into(),
+        equiv: Some(json!({ "type": "gate", "variant": variant, "p": p, "pins": pins })),
+        err: 0.0,
+        max: 0.0,
+        band: (0.0, 0.0),
+        how,
+        ..Default::default()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- D flip-flops
+
+/// What an extra control pin of a flip-flop or counter is, from its name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ctl {
+    /// asynchronous set / reset / clear
+    Reset,
+    /// parallel load, preset enable
+    Load,
+    /// count / clock enable
+    Enable,
+    /// data input of a counter's parallel load
+    Data,
+}
+
+/// The base word of a control pin name and whether the name marks it active low (`CLRBAR`, `PRE_N`, `nCLR`, `~R`, `RN`).
+fn ctl_word(name: &str) -> (String, bool) {
+    let mut s = name.trim().to_ascii_uppercase().replace(['_', ' '], "");
+    let mut low = false;
+    if let Some(r) = s.strip_prefix('~') {
+        s = r.to_string();
+        low = true;
+    }
+    for suf in ["BAR"] {
+        if s.len() > suf.len() && s.ends_with(suf) {
+            s.truncate(s.len() - suf.len());
+            low = true;
+        }
+    }
+    // a trailing digit (unit number: 1CLR, CLR1, SD1) goes
+    let s = s.trim_start_matches(|c: char| c.is_ascii_digit()).trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
+    const WORDS: &[&str] = &["PRE", "CLR", "R", "S", "SET", "RESET", "SD", "RD", "CD", "MR", "PR", "PRESET", "CLEAR", "RST", "SR", "CL", "LOAD", "LD", "PE", "PL", "ENP", "ENT", "CEP", "CET", "EN", "CE", "CTEN", "CLKEN", "G", "ENABLE", "P"];
+    if !WORDS.contains(&s.as_str()) {
+        // a leading N / trailing N or B marks active low (NCLR, CLRN, SETB)
+        for pre in ["N"] {
+            if let Some(r) = s.strip_prefix(pre) {
+                if WORDS.contains(&r) {
+                    return (r.to_string(), true);
+                }
+            }
+        }
+        for suf in ["N", "B"] {
+            if let Some(r) = s.strip_suffix(suf) {
+                if WORDS.contains(&r) {
+                    return (r.to_string(), true);
+                }
+            }
+        }
+    }
+    (s, low)
+}
+
+/// Kind of a control pin and the level that leaves it out of the way (the guess from its name), None for a name that is not a
+/// control. An active-low reset / load idles high; an active-high one idles low; an enable idles at its enabling level.
+pub fn ctl_kind(name: &str) -> Option<(Ctl, bool)> {
+    let (w, low) = ctl_word(name);
+    let k = match w.as_str() {
+        "PRE" | "CLR" | "R" | "S" | "SET" | "RESET" | "SD" | "RD" | "CD" | "MR" | "PR" | "PRESET" | "CLEAR" | "RST" | "SR" | "CL" => Ctl::Reset,
+        "LOAD" | "LD" | "PE" | "PL" => Ctl::Load,
+        "ENP" | "ENT" | "CEP" | "CET" | "EN" | "CE" | "CTEN" | "CLKEN" | "ENABLE" | "G" => Ctl::Enable,
+        _ => return None,
+    };
+    // idle level: reset / load idle opposite to their active level; an enable idles at its active level
+    let idle = match k {
+        Ctl::Enable => !low,
+        _ => low,
+    };
+    Some((k, idle))
+}
+
+/// Pins of a D flip-flop unit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FfPins {
+    pub d: usize,
+    pub clk: usize,
+    pub q: usize,
+    pub qn: usize,
+    /// asynchronous set / reset / enable pins and the level each is held at in the bench (the guess from the name)
+    pub ctl: Vec<(usize, bool)>,
+}
+
+/// The pins of a single D flip-flop with both outputs: D, CLK, Q, QN (+ set / reset / enable controls, supply, ground).
+pub fn ff_pins(names: &[String]) -> Option<FfPins> {
+    let u: Vec<String> = names.iter().map(|n| n.trim().to_ascii_uppercase()).collect();
+    let d = only_pin(&u, &["D", "DATA", "D1", "1D", "DIN"])?;
+    let clk = only_pin(&u, &["CLK", "CP", "CK", "C", "CLOCK", "CLK1", "1CLK", "CP1", "1CP", "CKI", "CLKI"])?;
+    let q = only_pin(&u, &["Q", "Q1", "1Q", "QO", "Q_O"])?;
+    let qn = only_pin(&u, &["QN", "QBAR", "Q_N", "NQ", "Q1BAR", "1QBAR", "QB", "Q1N", "Q_BAR", "~Q", "QNOT", "Q1_N", "NQ1", "Q_B"])?;
+    let mut ctl = vec![];
+    for (k, n) in u.iter().enumerate() {
+        if [d, clk, q, qn].contains(&k) || matches!(role(n), Role::Supply | Role::Ground) || is_nc_name(n) {
+            continue;
+        }
+        let (_, idle) = ctl_kind(n)?;
+        ctl.push((k, idle));
+    }
+    (ctl.len() <= 4).then_some(FfPins { d, clk, q, qn, ctl })
+}
+
+/// Result of the flip-flop bench: the clock-to-output delay and the levels the controls were held at.
+#[derive(Clone, Debug)]
+pub struct FfCheck {
+    pub tpd: Option<f64>,
+    pub held: Vec<(usize, bool)>,
+}
+
+/// The idle-level combinations of `k` controls to try, the guess first, then the ones that differ from it in the fewest pins.
+pub fn level_combos(guess: &[bool], limit: usize) -> Vec<Vec<bool>> {
+    let k = guess.len();
+    let mut all: Vec<(u32, Vec<bool>)> = (0..1u32 << k).map(|m| (m.count_ones(), (0..k).map(|i| guess[i] != (m >> i & 1 == 1)).collect())).collect();
+    all.sort_by_key(|a| a.0);
+    all.into_iter().take(limit).map(|a| a.1).collect()
+}
+
+/// Run the flip-flop bench with the controls at `held`: 8 rising clock edges at 200 ns spacing, data valid before each edge and
+/// inverted 30 ns after it. A rising-edge D flip-flop shows the captured bit in both half periods after the edge (a latch or a
+/// falling-edge part does not). Ok(None) when the behaviour does not match, Ok(Some) with the delay when it does.
+fn ff_try(rig: &mut PinRig, names: &[String], f: &FfPins, vdd: f64, held: &[(usize, bool)]) -> Result<Option<Option<f64>>, NgFail> {
+    let (d, clk, q, qn) = (f.d, f.clk, f.q, f.qn);
+    set_nodes(rig, names, &|k| {
+        if k == d {
+            Some("d".into())
+        } else if k == clk {
+            Some("clk".into())
+        } else if k == q {
+            Some("q".into())
+        } else if k == qn {
+            Some("qn".into())
+        } else {
+            f.ctl.iter().position(|c| c.0 == k).map(|i| format!("c{i}"))
+        }
+    });
+    const BITS: [bool; 8] = [true, false, false, true, true, false, true, false];
+    let edge = |k: usize| 100e-9 + 200e-9 * k as f64;
+    let tr = 1e-9;
+    let mut ck = vec![(0.0, 0.0)];
+    let mut dv = vec![(0.0, if BITS[0] { vdd } else { 0.0 })];
+    for k in 0..8 {
+        let t = edge(k);
+        ck.extend([(t, 0.0), (t + tr, vdd), (t + 100e-9, vdd), (t + 100e-9 + tr, 0.0)]);
+        let (cur, inv) = (if BITS[k] { vdd } else { 0.0 }, if BITS[k] { 0.0 } else { vdd });
+        // valid from 80 ns before the edge to 30 ns after it, then inverted until 80 ns before the next edge
+        if k == 0 {
+            dv.push((t - 80e-9, cur));
+        }
+        dv.extend([(t + 30e-9, cur), (t + 30e-9 + tr, inv)]);
+        if k + 1 < 8 {
+            let nx = if BITS[k + 1] { vdd } else { 0.0 };
+            dv.extend([(edge(k + 1) - 80e-9 - tr, inv), (edge(k + 1) - 80e-9, nx)]);
+        }
+    }
+    let mut src = vec![format!("VS vs 0 DC {vdd}"), format!("VD d 0 {}", pwl(&dv)), format!("VK clk 0 {}", pwl(&ck)), "RQ q 0 1Meg".into(), "RQN qn 0 1Meg".into(), "CQ q 0 1p".into(), "CQN qn 0 1p".into()];
+    for (i, &(_, lv)) in held.iter().enumerate() {
+        src.push(format!("VC{i} c{i} 0 DC {}", if lv { vdd } else { 0.0 }));
+    }
+    let stop = edge(7) + 200e-9;
+    let p = rig.run("d flip-flop", &src, &format!(".tran 0.5n {stop:e}"))?;
+    let (vq, vqn) = match (p.get("v(q)"), p.get("v(qn)")) {
+        (Some(a), Some(b)) => (a, b),
+        _ => return Err(nofail("no v(q) / v(qn) in the transient")),
+    };
+    let mut delays = vec![];
+    for k in 0..8 {
+        let t = edge(k);
+        for dt in [90e-9, 190e-9] {
+            let (Some(a), Some(b)) = (at(&p.x, vq, t + dt), at(&p.x, vqn, t + dt)) else { return Ok(None) };
+            let (Some(a), Some(b)) = (level(a, vdd), level(b, vdd)) else { return Ok(None) };
+            if a != BITS[k] || b == a {
+                return Ok(None);
+            }
+        }
+        // a change of Q at this edge: the delay from the clock's 50 % point
+        let before = at(&p.x, vq, t - 10e-9).and_then(|v| level(v, vdd));
+        if k > 0 && before.is_some_and(|b| b != BITS[k]) {
+            if let Some(tc) = cross_after(&p.x, vq, t, vdd) {
+                delays.push(tc - (t + 0.5 * tr));
+            }
+        }
+    }
+    let tpd = median(&mut delays).filter(|&d| d > 0.0 && d <= 200e-9);
+    Ok(Some(tpd))
+}
+
+/// Measure a D flip-flop; the controls are tried at their guessed idle levels first, then at the other combinations.
+/// Ok(Err(why)) when no combination gives a rising-edge D flip-flop.
+pub fn measure_dff(rig: &mut PinRig, names: &[String], f: &FfPins, vdd: f64) -> Result<Result<FfCheck, String>, NgFail> {
+    let guess: Vec<bool> = f.ctl.iter().map(|c| c.1).collect();
+    for combo in level_combos(&guess, 10) {
+        let held: Vec<(usize, bool)> = f.ctl.iter().zip(&combo).map(|(c, &l)| (c.0, l)).collect();
+        if let Some(tpd) = ff_try(rig, names, f, vdd, &held)? {
+            return Ok(Ok(FfCheck { tpd, held }));
+        }
+    }
+    Ok(Err("no setting of its set / reset pins makes it a rising-edge D flip-flop that holds the captured bit (the model is a latch, a falling-edge or a JK part, or Q / QN are not complementary)".into()))
+}
+
+pub fn dff_record(job: &EquivJob, f: &FfPins, c: &FfCheck, names: &[String], vdd: f64) -> EquivOut {
+    let mut p = Map::new();
+    p.insert("vdd".into(), json!(vdd));
+    if let Some(d) = c.tpd {
+        p.insert("tpd".into(), json!(sig(d)));
+    }
+    let held: Vec<String> = c.held.iter().map(|&(k, l)| format!("{} {}", names[k], if l { "high" } else { "low" })).collect();
+    let how = format!(
+        "D flip-flop: the vendor model captures D on the rising clock edge and holds it (8 clock edges with the data inverted after each edge, Q and QN complementary) in ngspice at {} V{}; live block `dff`, clock-to-output delay {}. {}",
+        vdd,
+        if held.is_empty() { String::new() } else { format!(" with {} held", held.join(", ")) },
+        match c.tpd {
+            Some(d) => format!("{}s measured at 1 pF", eng(d).trim()),
+            None => "10 ns (default)".to_string(),
+        },
+        if f.ctl.is_empty() { "No asynchronous pins.".to_string() } else { format!("The live block has no {}: they do nothing there.", f.ctl.iter().map(|c| names[c.0].as_str()).collect::<Vec<_>>().join(" / ")) }
+    );
+    EquivOut {
+        id: job.id.clone(),
+        mpn: job.mpn.clone(),
+        kind: job.kind.clone(),
+        status: "fit".into(),
+        family: "dff".into(),
+        equiv: Some(json!({ "type": "dff", "p": p, "pins": [f.d, f.clk, f.q, f.qn] })),
+        err: 0.0,
+        max: 0.0,
+        band: (0.0, 0.0),
+        how,
+        ..Default::default()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------- 4-bit binary counters
+
+/// Pins of a 4-bit counter.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CntPins {
+    pub clk: usize,
+    /// outputs, least significant bit first
+    pub q: [usize; 4],
+    /// controls (clear, load, enables) with the guessed idle level and their kind
+    pub ctl: Vec<(usize, bool, Ctl)>,
+    /// parallel-load data inputs (held low)
+    pub data: Vec<usize>,
+    /// carry / terminal-count outputs (left open in the bench and in the live block)
+    pub carry: Vec<usize>,
+}
+
+const CNT_OUTS: &[[&str; 4]] = &[["QA", "QB", "QC", "QD"], ["Q0", "Q1", "Q2", "Q3"], ["Q1", "Q2", "Q3", "Q4"], ["QA_O", "QB_O", "QC_O", "QD_O"]];
+const CNT_DATA: &[[&str; 4]] = &[["A", "B", "C", "D"], ["P0", "P1", "P2", "P3"], ["D0", "D1", "D2", "D3"], ["A_I", "B_I", "C_I", "D_I"], ["P1", "P2", "P3", "P4"]];
+
+/// The pins of a 4-bit counter: CLK, four outputs QA..QD / Q0..Q3 (+ clear, load, enables, parallel data, carry out, supply).
+pub fn cnt_pins(names: &[String]) -> Option<CntPins> {
+    let u: Vec<String> = names.iter().map(|n| n.trim().to_ascii_uppercase()).collect();
+    let clk = only_pin(&u, &["CLK", "CP", "CK", "CLOCK", "CLK_I", "CLK1", "CPU"])?;
+    let mut q = None;
+    for set in CNT_OUTS {
+        let m: Option<Vec<usize>> = set.iter().map(|n| only_pin(&u, &[n])).collect();
+        if let Some(m) = m {
+            q = Some([m[0], m[1], m[2], m[3]]);
+            break;
+        }
+    }
+    let q = q?;
+    let qset: Vec<usize> = q.to_vec();
+    let mut data = vec![];
+    for set in CNT_DATA {
+        let m: Option<Vec<usize>> = set.iter().map(|n| only_pin(&u, &[n])).collect();
+        if let Some(m) = m {
+            if m.iter().all(|k| !qset.contains(k) && *k != clk) {
+                data = m;
+                break;
+            }
+        }
+    }
+    let (mut ctl, mut carry) = (vec![], vec![]);
+    for (k, n) in u.iter().enumerate() {
+        if k == clk || qset.contains(&k) || data.contains(&k) || matches!(role(n), Role::Supply | Role::Ground) || is_nc_name(n) {
+            continue;
+        }
+        let w = n.replace(['_', ' '], "");
+        if ["RCO", "TC", "CO", "BO", "CARRY", "COUT", "RCOBAR", "TCBAR", "COBAR", "MAXMIN", "MAX/MIN", "RC"].contains(&w.as_str()) || (w.starts_with("RCO") && w.len() <= 6) {
+            carry.push(k);
+            continue;
+        }
+        let (kind, idle) = ctl_kind(n)?;
+        ctl.push((k, idle, kind));
+    }
+    (ctl.len() <= 5 && carry.len() <= 2).then_some(CntPins { clk, q, ctl, data, carry })
+}
+
+/// Run the counter bench with the controls held at `held`: a clear pulse at the start (when there is a reset pin), then 20
+/// clock periods of 400 ns. After every rising edge the count must be one more than before (mod 16) while the clock is high and
+/// must not change at the falling edge. Ok(None) = behaviour does not match; Ok(Some(delay of Q0)).
+fn cnt_try(rig: &mut PinRig, names: &[String], c: &CntPins, vdd: f64, held: &[bool]) -> Result<Option<Option<f64>>, NgFail> {
+    let clk = c.clk;
+    set_nodes(rig, names, &|k| {
+        if k == clk {
+            return Some("clk".into());
+        }
+        if let Some(i) = c.q.iter().position(|&p| p == k) {
+            return Some(format!("q{i}"));
+        }
+        if c.data.contains(&k) {
+            return Some(format!("dat{k}"));
+        }
+        if c.carry.contains(&k) {
+            return Some(format!("co{k}"));
+        }
+        c.ctl.iter().position(|x| x.0 == k).map(|i| format!("c{i}"))
+    });
+    let (t0, per, n) = (150e-9, 400e-9, 20usize);
+    let tr = 1e-9;
+    let mut ck = vec![(0.0, 0.0)];
+    for k in 0..n {
+        let t = t0 + per * k as f64;
+        ck.extend([(t, 0.0), (t + tr, vdd), (t + 0.5 * per, vdd), (t + 0.5 * per + tr, 0.0)]);
+    }
+    let mut src = vec![format!("VS vs 0 DC {vdd}"), format!("VK clk 0 {}", pwl(&ck))];
+    for i in 0..4 {
+        src.push(format!("RQ{i} q{i} 0 1Meg"));
+        src.push(format!("CQ{i} q{i} 0 1p"));
+    }
+    for &k in &c.data {
+        src.push(format!("VDT{k} dat{k} 0 DC 0"));
+    }
+    for &k in &c.carry {
+        src.push(format!("RCO{k} co{k} 0 1Meg"));
+    }
+    for (i, x) in c.ctl.iter().enumerate() {
+        let idle = held[i];
+        if x.2 == Ctl::Reset {
+            // active for the first 100 ns
+            src.push(format!("VC{i} c{i} 0 {}", pwl(&[(0.0, if idle { 0.0 } else { vdd }), (100e-9, if idle { 0.0 } else { vdd }), (100e-9 + tr, if idle { vdd } else { 0.0 })])));
+        } else {
+            src.push(format!("VC{i} c{i} 0 DC {}", if idle { vdd } else { 0.0 }));
+        }
+    }
+    let stop = t0 + per * n as f64;
+    let p = rig.run("4-bit counter", &src, &format!(".tran 1n {stop:e}"))?;
+    let qs: Vec<&Vec<f64>> = (0..4).filter_map(|i| p.get(&format!("v(q{i})"))).collect();
+    if qs.len() != 4 {
+        return Err(nofail("no v(q0..q3) in the transient"));
+    }
+    let read = |t: f64| -> Option<u32> {
+        let mut v = 0;
+        for (i, w) in qs.iter().enumerate() {
+            if level(at(&p.x, w, t)?, vdd)? {
+                v |= 1 << i;
+            }
+        }
+        Some(v)
+    };
+    let has_reset = c.ctl.iter().any(|x| x.2 == Ctl::Reset);
+    let mut delays = vec![];
+    let mut prev = read(t0 - 10e-9);
+    if prev.is_none() {
+        return Ok(None);
+    }
+    if has_reset && prev != Some(0) {
+        return Ok(None);
+    }
+    for k in 0..n {
+        let t = t0 + per * k as f64;
+        let (Some(a), Some(b)) = (read(t + 0.375 * per), read(t + per - 10e-9)) else { return Ok(None) };
+        if Some((prev.unwrap() + 1) & 15) != Some(a) || a != b {
+            return Ok(None);
+        }
+        prev = Some(b);
+        if let Some(tc) = cross_after(&p.x, qs[0], t, vdd) {
+            delays.push(tc - (t + 0.5 * tr));
+        }
+    }
+    Ok(Some(median(&mut delays).filter(|&d| d > 0.0 && d <= 200e-9)))
+}
+
+/// Result of the counter bench.
+#[derive(Clone, Debug)]
+pub struct CntCheck {
+    pub tpd: Option<f64>,
+    pub held: Vec<bool>,
+}
+
+/// Measure a 4-bit binary up counter on the rising clock edge. Ok(Err(why)) when no control setting gives one.
+pub fn measure_counter(rig: &mut PinRig, names: &[String], c: &CntPins, vdd: f64) -> Result<Result<CntCheck, String>, NgFail> {
+    let guess: Vec<bool> = c.ctl.iter().map(|x| x.1).collect();
+    for held in level_combos(&guess, 10) {
+        if let Some(tpd) = cnt_try(rig, names, c, vdd, &held)? {
+            return Ok(Ok(CntCheck { tpd, held }));
+        }
+    }
+    Ok(Err("no setting of its clear / load / enable pins makes it count up in binary (0 to 15) on the rising clock edge, 20 clocks (a decade, down, falling-edge or synchronous-load counter does not)".into()))
+}
+
+pub fn counter_record(job: &EquivJob, c: &CntPins, ck: &CntCheck, names: &[String], vdd: f64) -> EquivOut {
+    let mut p = Map::new();
+    p.insert("vdd".into(), json!(vdd));
+    if let Some(d) = ck.tpd {
+        p.insert("tpd".into(), json!(sig(d)));
+    }
+    let held: Vec<String> = c.ctl.iter().zip(&ck.held).map(|(x, &l)| format!("{} {}", names[x.0], if l { "high" } else { "low" })).collect();
+    let skipped: Vec<&str> = c.ctl.iter().map(|x| names[x.0].as_str()).chain(c.carry.iter().map(|&k| names[k].as_str())).collect();
+    let how = format!(
+        "4-bit binary counter: the vendor model counts 0 to 15 on the rising clock edge (20 clocks, count unchanged at the falling edge) in ngspice at {} V{}; live block `counter4`, clock-to-Q0 delay {}. {}",
+        vdd,
+        if held.is_empty() { String::new() } else { format!(" with {} held", held.join(", ")) },
+        match ck.tpd {
+            Some(d) => format!("{}s measured at 1 pF", eng(d).trim()),
+            None => "10 ns (default)".to_string(),
+        },
+        if skipped.is_empty() { String::new() } else { format!("The live block has no {}: they do nothing there.", skipped.join(" / ")) }
+    );
+    EquivOut {
+        id: job.id.clone(),
+        mpn: job.mpn.clone(),
+        kind: job.kind.clone(),
+        status: "fit".into(),
+        family: "counter4".into(),
+        equiv: Some(json!({ "type": "counter4", "p": p, "pins": [c.clk, c.q[0], c.q[1], c.q[2], c.q[3]] })),
+        err: 0.0,
+        max: 0.0,
+        band: (0.0, 0.0),
+        how,
+        ..Default::default()
+    }
+}
+
 // ------------------------------------------------------------------------------------------------------ generic N-port
 
 /// Supply voltage to bias a part with, from its name or its pin names (5 V unless it says 3.3 / 12 ...).
@@ -948,6 +1677,12 @@ pub fn classify(mpn: &str, pins: &[String]) -> &'static str {
         "mos"
     } else if gate_of(mpn, pins).is_some() {
         "logic"
+    } else if wide_pins(pins).is_some() {
+        "wide"
+    } else if ff_pins(pins).is_some() {
+        "dff"
+    } else if cnt_pins(pins).is_some() {
+        "counter"
     } else {
         "nport"
     }
@@ -993,6 +1728,53 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                         return Err(f);
                     }
                     why = Some(format!("logic-run: {}", f.message.chars().take(160).collect::<String>()));
+                }
+            }
+        }
+    } else if mode == "wide" || mode == "dff" || mode == "counter" {
+        let (fam, vdd) = logic_family(&job.mpn);
+        let fail = |f: NgFail, rig: &PinRig| -> Option<NgFail> { (f.fatal || rig.dead).then_some(f) };
+        match mode {
+            "wide" => {
+                if let Some(w) = wide_pins(names) {
+                    rig.nodes = vec!["0".into(); names.len()];
+                    match measure_wide(rig, names, &w, vdd) {
+                        Ok(Ok(kind)) => {
+                            let tpd = measure_tpd_wide(rig, names, &w, kind, vdd);
+                            return Ok(wide_record(job, &w, kind, vdd, fam, tpd));
+                        }
+                        Ok(Err(m)) => why = Some(format!("wide-mismatch: {m}")),
+                        Err(f) => match fail(f.clone(), rig) {
+                            Some(f) => return Err(f),
+                            None => why = Some(format!("wide-run: {}", f.message.chars().take(160).collect::<String>())),
+                        },
+                    }
+                }
+            }
+            "dff" => {
+                if let Some(f) = ff_pins(names) {
+                    rig.nodes = vec!["0".into(); names.len()];
+                    match measure_dff(rig, names, &f, vdd) {
+                        Ok(Ok(c)) => return Ok(dff_record(job, &f, &c, names, vdd)),
+                        Ok(Err(m)) => why = Some(format!("dff-mismatch: {m}")),
+                        Err(e) => match fail(e.clone(), rig) {
+                            Some(e) => return Err(e),
+                            None => why = Some(format!("dff-run: {}", e.message.chars().take(160).collect::<String>())),
+                        },
+                    }
+                }
+            }
+            _ => {
+                if let Some(c) = cnt_pins(names) {
+                    rig.nodes = vec!["0".into(); names.len()];
+                    match measure_counter(rig, names, &c, vdd) {
+                        Ok(Ok(k)) => return Ok(counter_record(job, &c, &k, names, vdd)),
+                        Ok(Err(m)) => why = Some(format!("counter-mismatch: {m}")),
+                        Err(e) => match fail(e.clone(), rig) {
+                            Some(e) => return Err(e),
+                            None => why = Some(format!("counter-run: {}", e.message.chars().take(160).collect::<String>())),
+                        },
+                    }
                 }
             }
         }
@@ -1136,7 +1918,7 @@ mod tests {
         let Some(dir) = std::env::var_os("BSPICE_EQUIV_DIR") else { return };
         let all = crate::equiv::load_previous(std::path::Path::new(&dir));
         let (mut n, mut bad) = (0, vec![]);
-        for o in all.values().filter(|o| o.status == "fit" && matches!(o.family.as_str(), "nmos" | "pmos" | "not" | "and" | "or" | "nand" | "nor" | "xor" | "nport")) {
+        for o in all.values().filter(|o| o.status == "fit" && matches!(o.family.as_str(), "nmos" | "pmos" | "not" | "and" | "or" | "nand" | "nor" | "xor" | "nport" | "gate" | "dff" | "counter4")) {
             let e = o.equiv.as_ref().unwrap();
             let mut npins = e.get("pins").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_u64()).max().map_or(0, |m| m as usize + 1)).unwrap_or(0);
             if let Some(pm) = e["p"].as_object() {
@@ -1245,6 +2027,272 @@ E1 OUT GND VALUE = {1000*(V(INP,GND)-V(INN,GND))}
         assert!((p["g3_4"].as_f64().unwrap() / 4e-4 - 1.0).abs() < 0.05, "{p}");
         assert!((p["g0_4"].as_f64().unwrap() / 1e-7 - 1.0).abs() < 0.2, "{p}");
         assert!(p.get("g2_4").is_none(), "the output is left open: {p}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    // ------------------------------------------------------------------------------------ wide gates, flip-flops, counters
+
+    #[test]
+    fn wide_gate_pins_logic_families_and_sizes() {
+        let w = wide_pins(&names("Y A B C VCC AGND")).unwrap();
+        assert_eq!((w.inputs.clone(), w.out, w.vcc, w.gnd), (vec![1, 2, 3], 0, Some(4), Some(5)));
+        let w = wide_pins(&names("IN1 IN2 IN3 IN4 OUT")).unwrap();
+        assert_eq!((w.inputs.len(), w.out, w.vcc), (4, 4, None));
+        assert_eq!(wide_pins(&names("1A 1B 1C 1D 1Y")).unwrap().inputs, vec![0, 1, 2, 3]);
+        assert_eq!(wide_pins(&names("A B C D E F Y VDD VGND")).unwrap().inputs.len(), 6);
+        // pins that are not inputs, the output or a supply keep it out; so do two outputs and fewer than three inputs
+        assert!(wide_pins(&names("A B C Y EN VCC GND")).is_none());
+        assert!(wide_pins(&names("A B Y VCC GND")).is_none());
+        assert!(wide_pins(&names("A B C D Y Z")).is_none());
+        assert!(wide_pins(&names("A B C")).is_none());
+        // truth functions and the rows that are measured
+        assert!(wide_fn("nand", 0b011, 3) && !wide_fn("nand", 0b111, 3) && wide_fn("nor", 0, 4) && !wide_fn("or", 0, 4) && wide_fn("and", 0b1111, 4));
+        assert_eq!(wide_rows(4).len(), 16);
+        assert!(wide_rows(8).len() < 40 && wide_rows(8).contains(&0) && wide_rows(8).contains(&255) && wide_rows(8).contains(&(255 ^ 4)));
+        assert_eq!((wide_size(3), wide_size(4), wide_size(5), wide_size(8)), (3, 4, 8, 8));
+        // the family and the supply the part is checked at come from the part name
+        assert_eq!(logic_family("SN74HCT20"), ("hct", 5.0));
+        assert_eq!(logic_family("74LS10"), ("ls", 5.0));
+        assert_eq!(logic_family("54L20"), ("ls", 5.0));
+        assert_eq!(logic_family("SN74LV10A"), ("lvc", 3.3));
+        assert_eq!(logic_family("74AC11"), ("ahc", 5.0));
+        assert_eq!(logic_family("CD4023A"), ("cd4000", 5.0));
+        assert_eq!(logic_family("MYGATE"), ("hc", 5.0));
+    }
+
+    #[test]
+    fn wide_gate_records_name_the_engine_gate_and_its_pins() {
+        let job = EquivJob { id: "x".into(), mpn: "SN74HC10".into(), kind: "logic".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
+        // three inputs with supply pins: nand3_p, pins in1 in2 in3 out VCC GND
+        let w = wide_pins(&names("Y A B C VCC AGND")).unwrap();
+        let o = wide_record(&job, &w, "nand", 5.0, "hc", Some(9e-9));
+        let e = o.equiv.unwrap();
+        assert_eq!((e["type"].as_str(), e["variant"].as_str()), (Some("gate"), Some("nand3_p")));
+        assert_eq!(e["pins"], json!([1, 2, 3, 0, 4, 5]));
+        assert_eq!((e["p"]["family"].as_str(), e["p"]["tpd"].as_f64()), (Some("hc"), Some(9e-9)));
+        assert!(e["p"].get("vcc").is_none());
+        // five inputs and no supply pins: and8 with copies of input 1, internal supply
+        let w = wide_pins(&names("A B C D E Y")).unwrap();
+        let e = wide_record(&job, &w, "and", 3.3, "lvc", None).equiv.unwrap();
+        assert_eq!(e["variant"], "and8");
+        assert_eq!(e["pins"], json!([0, 1, 2, 3, 4, 0, 0, 0, 5]));
+        assert_eq!(e["p"]["vcc"], 3.3);
+        assert!(e["p"].get("tpd").is_none());
+    }
+
+    #[test]
+    fn flip_flop_and_counter_pins_and_controls() {
+        let f = ff_pins(&names("CLRBAR D CLK PREBAR Q QBAR")).unwrap();
+        assert_eq!((f.d, f.clk, f.q, f.qn), (1, 2, 4, 5));
+        // active-low controls idle high
+        assert_eq!(f.ctl, vec![(0, true), (3, true)]);
+        let f = ff_pins(&names("C D Q QN R S VCC GND")).unwrap();
+        assert_eq!(f.ctl, vec![(4, false), (5, false)], "a plain R / S is guessed active high");
+        assert!(ff_pins(&names("CLK D Q")).is_none(), "no Q-bar output: the live block needs both");
+        assert!(ff_pins(&names("CLK J K Q QBAR")).is_none(), "a JK flip-flop is not a D flip-flop");
+        assert!(ff_pins(&names("1CLK 1D 1Q 1QBAR 2CLK 2D 2Q 2QBAR")).is_none(), "two units in one subcircuit");
+        assert_eq!(ctl_kind("CLRBAR"), Some((Ctl::Reset, true)));
+        assert_eq!(ctl_kind("LOADBAR"), Some((Ctl::Load, true)));
+        assert_eq!(ctl_kind("ENP"), Some((Ctl::Enable, true)));
+        assert_eq!(ctl_kind("ENTBAR"), Some((Ctl::Enable, false)));
+        assert_eq!(ctl_kind("MR"), Some((Ctl::Reset, false)));
+        assert_eq!(ctl_kind("RN"), Some((Ctl::Reset, true)));
+        assert_eq!(ctl_kind("1PREBAR"), Some((Ctl::Reset, true)));
+        assert_eq!(ctl_kind("U/DBAR"), None);
+        let c = cnt_pins(&names("CLK ENP ENT CLRBAR LOADBAR A B C D QA QB QC QD RCO")).unwrap();
+        assert_eq!((c.clk, c.q), (0, [9, 10, 11, 12]));
+        assert_eq!((c.ctl.len(), c.data.len(), c.carry), (4, 4, vec![13]));
+        assert!(cnt_pins(&names("CPU CPD MR D0 D1 D2 D3 PLBAR Q0 Q1 Q2 Q3")).is_none(), "up/down counters are not mapped");
+        assert!(cnt_pins(&names("CLK Q0 Q1 Q2")).is_none());
+        let c = cnt_pins(&names("CLK Q0 Q1 Q2 Q3 VCC GND")).unwrap();
+        assert!(c.ctl.is_empty());
+        // the idle-level combinations: the guess first, then one change, then two ...
+        let cb = level_combos(&[true, false, true], 10);
+        assert_eq!(cb[0], vec![true, false, true]);
+        assert_eq!(cb.len(), 8);
+        assert!(cb[1..4].iter().all(|c| c.iter().zip([true, false, true]).filter(|(a, b)| *a != b).count() == 1));
+    }
+
+    /// Build a circuit with `equiv` (a record's equiv object) on a subcircuit box with the pins `pinout`; every pin k sits at
+    /// [8k, 0] and `drive[k]` is the part placed on it: a `vdc` / `vpulse` source, a 1 kOhm load to ground, or nothing.
+    fn engine_doc(e: &Value, pinout: &str, drive: &[(&str, Value)]) -> bs_engine::Circuit {
+        let n = pinout.split_whitespace().count();
+        let mut parts = vec![json!({ "id": "G", "type": "gnd", "pins": [[0, 4]] })];
+        for (k, (ty, p)) in drive.iter().enumerate() {
+            let x = 8 * k as i32;
+            match *ty {
+                "load" => parts.push(json!({ "id": format!("RL{k}"), "type": "res", "pins": [[x, 0], [0, 4]], "p": { "r": 1000 } })),
+                "" => {}
+                _ => parts.push(json!({ "id": format!("V{k}"), "type": ty, "pins": [[x, 0], [0, 4]], "p": p })),
+            }
+        }
+        let pins: Vec<Value> = (0..n).map(|k| json!([8 * k as i32, 0])).collect();
+        parts.push(json!({ "id": "U1", "type": "subckt", "pins": pins, "p": { "model": "X", "modelId": "x", "pinout": pinout,
+            "equiv": { "type": e["type"], "variant": e["variant"], "p": e["p"], "pins": e["pins"], "approx": true, "how": "test" } } }));
+        let doc = json!({ "bsc": 1, "name": "t", "parts": parts, "wires": [], "labels": [] });
+        let c = bs_engine::load(&doc.to_string()).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|d| d.message.clone()).collect::<Vec<_>>()));
+        assert!(!c.diags.iter().any(|d| d.severity == bs_engine::Severity::Error), "{:#?}", c.diags);
+        c
+    }
+
+    /// Current (A) into the load on pin k at time t of a transient.
+    fn load_i(w: &bs_engine::Waves, k: usize, t: f64) -> f64 {
+        let s = w.get(&format!("I(RL{k})")).unwrap_or_else(|| panic!("no I(RL{k}) in {:?}", w.series.iter().map(|s| s.name.clone()).collect::<Vec<_>>()));
+        let j = w.t.partition_point(|&x| x < t).min(w.t.len() - 1);
+        s.values[j].abs()
+    }
+
+    #[test]
+    fn a_wide_gate_record_computes_the_function_in_the_engine() {
+        let job = EquivJob { id: "x".into(), mpn: "SN74HC10".into(), kind: "logic".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
+        let pinout = "Y:r A:l B:l C:l VCC:t AGND:b";
+        let w = wide_pins(&names("Y A B C VCC AGND")).unwrap();
+        let e = wide_record(&job, &w, "nand", 5.0, "hc", None).equiv.unwrap();
+        for (abc, high) in [([5.0, 5.0, 5.0], false), ([5.0, 5.0, 0.0], true), ([0.0, 5.0, 5.0], true), ([0.0, 0.0, 0.0], true)] {
+            let dc = |v: f64| json!({ "v": v });
+            let drive = [("load", json!({})), ("vdc", dc(abc[0])), ("vdc", dc(abc[1])), ("vdc", dc(abc[2])), ("vdc", dc(5.0)), ("", json!({}))];
+            let c = engine_doc(&e, pinout, &drive);
+            let w = bs_engine::analysis::tran(&c, 200e-9, 1e-9).unwrap();
+            let i = load_i(&w, 0, 190e-9);
+            assert_eq!(i > 2e-3, high, "{abc:?}: output current {i} A");
+        }
+        // five inputs: the three extra inputs of and8 repeat input 1
+        let w5 = wide_pins(&names("A B C D E Y")).unwrap();
+        let e = wide_record(&job, &w5, "and", 5.0, "hc", None).equiv.unwrap();
+        for (bits, high) in [(0b11111u32, true), (0b11110, false), (0b01111, false)] {
+            let drive: Vec<(&str, Value)> = (0..5).map(|i| ("vdc", json!({ "v": if bits >> i & 1 == 1 { 5.0 } else { 0.0 } }))).chain([("load", json!({}))]).collect();
+            let c = engine_doc(&e, "A:l B:l C:l D:l E:l Y:r", &drive);
+            let w = bs_engine::analysis::tran(&c, 200e-9, 1e-9).unwrap();
+            assert_eq!(load_i(&w, 5, 190e-9) > 2e-3, high, "{bits:05b}");
+        }
+    }
+
+    #[test]
+    fn a_dff_record_captures_d_on_the_rising_edge_in_the_engine() {
+        let job = EquivJob { id: "x".into(), mpn: "SN74HC74".into(), kind: "logic".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
+        let f = ff_pins(&names("CLRBAR D CLK PREBAR Q QBAR")).unwrap();
+        let c = FfCheck { tpd: Some(12e-9), held: vec![(0, true), (3, true)] };
+        let o = dff_record(&job, &f, &c, &names("CLRBAR D CLK PREBAR Q QBAR"), 5.0);
+        assert!(o.how.contains("CLRBAR high") && o.how.contains("rising clock edge"), "{}", o.how);
+        let e = o.equiv.unwrap();
+        assert_eq!(e["pins"], json!([1, 2, 4, 5]));
+        let clk = json!({ "v1": 0, "v2": 5, "delay": 1e-7, "rise": 1e-8, "fall": 1e-8, "width": 5e-7, "period": 1e-6 });
+        // D high from 1.5 us to 3.5 us; the edges are at 0.1, 1.1, 2.1, 3.1, 4.1 us
+        let d = json!({ "v1": 0, "v2": 5, "delay": 1.5e-6, "rise": 1e-8, "fall": 1e-8, "width": 2e-6, "period": 1e-5 });
+        let drive = [("vdc", json!({ "v": 5 })), ("vpulse", d), ("vpulse", clk), ("vdc", json!({ "v": 5 })), ("load", json!({})), ("load", json!({}))];
+        let c = engine_doc(&e, "CLRBAR:l D:l CLK:l PREBAR:l Q:r QBAR:r", &drive);
+        let w = bs_engine::analysis::tran(&c, 5e-6, 2e-8).unwrap();
+        for (t, q) in [(0.9e-6, false), (1.9e-6, false), (2.4e-6, true), (3.4e-6, true), (4.0e-6, true), (4.6e-6, false)] {
+            assert_eq!(load_i(&w, 4, t) > 2e-3, q, "Q at {t}");
+            assert_eq!(load_i(&w, 5, t) > 2e-3, !q, "QN at {t}");
+        }
+    }
+
+    #[test]
+    fn a_counter_record_counts_in_binary_in_the_engine() {
+        let job = EquivJob { id: "x".into(), mpn: "SN74HC161".into(), kind: "logic".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
+        let nm = names("CLK CLRBAR QA QB QC QD RCO");
+        let c = cnt_pins(&nm).unwrap();
+        let o = counter_record(&job, &c, &CntCheck { tpd: Some(15e-9), held: vec![true] }, &nm, 5.0);
+        assert!(o.how.contains("CLRBAR high") && o.how.contains("RCO"), "{}", o.how);
+        let e = o.equiv.unwrap();
+        assert_eq!(e["pins"], json!([0, 2, 3, 4, 5]));
+        let clk = json!({ "v1": 0, "v2": 5, "delay": 1e-7, "rise": 1e-8, "fall": 1e-8, "width": 5e-7, "period": 1e-6 });
+        let drive = [("vpulse", clk), ("vdc", json!({ "v": 5 })), ("load", json!({})), ("load", json!({})), ("load", json!({})), ("load", json!({})), ("", json!({}))];
+        let cir = engine_doc(&e, "CLK:l CLRBAR:l QA:r QB:r QC:r QD:r RCO:r", &drive);
+        let w = bs_engine::analysis::tran(&cir, 20.5e-6, 2e-8).unwrap();
+        // after n rising edges (the n-th at 0.1 + (n - 1) us) the count is n mod 16
+        for n in [1usize, 5, 9, 16, 17] {
+            let t = 0.1e-6 + (n - 1) as f64 * 1e-6 + 0.4e-6;
+            let count: usize = (0..4).map(|b| ((load_i(&w, 2 + b, t) > 2e-3) as usize) << b).sum();
+            assert_eq!(count, n % 16, "after {n} edges");
+        }
+    }
+
+    // a vendor-style library for the bench: a 3-input NAND with supply pins, a 4-input AND with implicit supply, an AND-OR-INVERT
+    // that is not a plain gate, a master-slave D flip-flop (plain, and with a clear), an up counter of four of them, a down counter
+    const SEQ_LIB: &str = "* sequential and wide-gate test models
+.SUBCKT NAND3X Y A B C VCC GND
+BY Y GND V = {V(VCC,GND)} * (((V(A,GND) > V(VCC,GND)/2) && (V(B,GND) > V(VCC,GND)/2) && (V(C,GND) > V(VCC,GND)/2)) ? 0 : 1)
+.ENDS NAND3X
+.SUBCKT AND4X IN1 IN2 IN3 IN4 OUT
+BO OUT 0 V = ((V(IN1) > 2.5) && (V(IN2) > 2.5) && (V(IN3) > 2.5) && (V(IN4) > 2.5)) ? 5 : 0
+.ENDS AND4X
+.SUBCKT AOI22X A B C D Y
+BO Y 0 V = (((V(A) > 2.5) && (V(B) > 2.5)) || ((V(C) > 2.5) && (V(D) > 2.5))) ? 0 : 5
+.ENDS AOI22X
+.MODEL SWM SW(VT=2.5 VH=0.1 RON=100 ROFF=1e12)
+.SUBCKT MYDFF D CLK Q QN
+BCN CLKN 0 V = V(CLK) > 2.5 ? 0 : 5
+S1 D M CLKN 0 SWM
+CM M 0 1p
+S2 M S CLK 0 SWM
+CS S 0 1p
+BQ Q 0 V = V(S) > 2.5 ? 5 : 0
+BQN QN 0 V = V(S) > 2.5 ? 0 : 5
+.ENDS MYDFF
+.SUBCKT FFCLR CLRBAR D CLK Q QBAR
+X1 DD CLK Q QBAR MYDFF
+BD DD 0 V = V(CLRBAR) > 2.5 ? V(D) : 0
+.ENDS FFCLR
+.SUBCKT UPCNT CLK QA QB QC QD
+X0 QAN CLK QA QAN MYDFF
+X1 QBN QAN QB QBN MYDFF
+X2 QCN QBN QC QCN MYDFF
+X3 QDN QCN QD QDN MYDFF
+.ENDS UPCNT
+.SUBCKT DOWNCNT CLK QA QB QC QD
+X0 QAN CLK QA QAN MYDFF
+X1 QBN QA QB QBN MYDFF
+X2 QCN QB QC QCN MYDFF
+X3 QDN QC QD QDN MYDFF
+.ENDS DOWNCNT
+";
+
+    #[test]
+    fn worker_maps_wide_gates_flip_flops_and_counters_through_ngspice() {
+        if bs_ngspice::NgSpice::get(None).is_err() {
+            eprintln!("ngspice.dll not found: skipped");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-equiv-seq-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("s.lib");
+        std::fs::write(&file, SEQ_LIB).unwrap();
+        let line_of = |name: &str| SEQ_LIB.lines().position(|l| l.to_ascii_uppercase().starts_with(&format!(".SUBCKT {name} "))).unwrap() + 1;
+        let mut w = crate::equiv::EquivWorker::new(vec![]);
+        let job = |name: &str| EquivJob { id: name.into(), mpn: name.into(), kind: "other".into(), path: file.clone(), line: line_of(name), native_only: false, mode: "multi".into() };
+        // 3-input NAND with supply pins: gate nand3_p
+        let o = w.run(&job("NAND3X"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "gate"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"]), (Some("nand3_p"), &json!([1, 2, 3, 0, 4, 5])), "{e}");
+        // 4-input AND, implicit supply: and4 with the internal supply value
+        let o = w.run(&job("AND4X"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "gate"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["vcc"].as_f64()), (Some("and4"), &json!([0, 1, 2, 3, 4]), Some(5.0)), "{e}");
+        // AND-OR-INVERT: not a plain gate, so the N-port
+        let o = w.run(&job("AOI22X"));
+        assert_eq!(o.family, "nport", "{}", o.how);
+        assert!(o.how.contains("wide-mismatch"), "{}", o.how);
+        // D flip-flop, plain and with a clear (held inactive)
+        let o = w.run(&job("MYDFF"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "dff"), "{} {}", o.reason, o.how);
+        assert_eq!(o.equiv.as_ref().unwrap()["pins"], json!([0, 1, 2, 3]));
+        let o = w.run(&job("FFCLR"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "dff"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!(e["pins"], json!([1, 2, 3, 4]));
+        assert!(o.how.contains("CLRBAR high"), "{}", o.how);
+        assert!(e["p"]["tpd"].as_f64().is_some_and(|t| t > 0.0 && t < 50e-9), "{e}");
+        // binary up counter: counter4; a down counter is refused
+        let o = w.run(&job("UPCNT"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "counter4"), "{} {}", o.reason, o.how);
+        assert_eq!(o.equiv.as_ref().unwrap()["pins"], json!([0, 1, 2, 3, 4]));
+        let o = w.run(&job("DOWNCNT"));
+        assert_eq!(o.family, "nport", "{}", o.how);
+        assert!(o.how.contains("counter-mismatch"), "{}", o.how);
         std::fs::remove_dir_all(&dir).ok();
     }
 }
