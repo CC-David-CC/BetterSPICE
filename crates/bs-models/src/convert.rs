@@ -384,6 +384,21 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                 }
                 cx.emit(k, toks.join(" "));
             }
+            // a positional BJT area after the model (`Q7 N007 N008 N010 0 P 13m temp=27`, LTspice's own LDO macro-models
+            // LT1529 / LT3015 / LT1761 ..., 35 regulators): ngspice 47's BJT takes an optional thermal node, its subcircuit
+            // expansion then reads the model `P` as a node (`xdut.p`): "could not find a valid modelname". As for diodes: area=
+            'q' if {
+                let t: Vec<&str> = line.split_whitespace().collect();
+                (4..t.len().saturating_sub(1)).any(|i| cx.models.get(&t[i].to_ascii_lowercase()).is_some_and(|m| matches!(m.0.as_str(), "NPN" | "PNP" | "LPNP")) && !t[i + 1].contains('=') && spice_num(t[i + 1]).is_some())
+            } =>
+            {
+                let mut t: Vec<String> = line.split_whitespace().map(|s| s.to_string()).collect();
+                if let Some(i) = (4..t.len() - 1).find(|&i| cx.models.get(&t[i].to_ascii_lowercase()).is_some_and(|m| matches!(m.0.as_str(), "NPN" | "PNP" | "LPNP")) && !t[i + 1].contains('=') && spice_num(&t[i + 1]).is_some()) {
+                    t[i + 1] = format!("area={}", t[i + 1]);
+                }
+                cx.rule("positional BJT area->area=");
+                cx.emit(k, t.join(" "));
+            }
             'f' | 'h' => {
                 let l2 = poly_pad(&mut cx, &line, 1);
                 cx.emit(k, l2);
@@ -4196,6 +4211,16 @@ mod tests {
         // the control is clamped to the threshold range (ngspice's aswitch extrapolates beyond it)
         assert!(t.contains("BS1 a 0 I=V(a,0)/exp(") && t.contains("V(b,0)"), "{t}");
         assert!(t.contains("aswitch(cntl_off=1 cntl_on=2 r_off=1MEG r_on=1 log=TRUE)"), "{t}");
+    }
+
+    #[test]
+    fn positional_bjt_area_after_the_model() {
+        // LT3015: `Q7 N007 N008 N010 0 P 13m temp=27`
+        let c = conv(".subckt LDO 1 2 3\nQ7 1 2 3 0 P 13m temp=27\nQ4 1 1 2 0 NP 10\nQ5 1 2 3 P\n.model P NPN(BF=100)\n.model NP PNP(BF=150)\n.ends\n", "LDO");
+        let t = c.deck.text();
+        assert!(t.contains("Q7 1 2 3 0 P area=13m temp=27"), "{t}");
+        assert!(t.contains("Q4 1 1 2 0 NP area=10"), "{t}");
+        assert!(t.contains("Q5 1 2 3 P\n"), "{t}");
     }
 
     #[test]
