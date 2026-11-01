@@ -351,11 +351,19 @@ pub fn parse_asy_pins(text: &str) -> Option<Vec<String>> {
         return None;
     }
     pins.sort_by_key(|p| p.0);
-    // SpiceOrder runs 1..n without gaps
-    if pins.iter().enumerate().any(|(i, p)| p.0 != i + 1) {
+    // SpiceOrder runs 1..n; a symbol may leave out internal pins of the model (LT3009-3.3.asy names IN OUT GND _SHDN as 1 2 4 5
+    // of `.subckt LT3009-3.3 1 2 3 4 5`, LT3020-1.2.asy 1 4 5 7 of 7): the gaps are NC when at least three pins are named (the
+    // caller also wants the highest SpiceOrder to be the model's pin count)
+    let n = pins.last().map(|p| p.0).unwrap_or(0);
+    let gaps = n.saturating_sub(pins.len());
+    if pins.windows(2).any(|w| w[0].0 == w[1].0) || pins[0].0 == 0 || (gaps > 0 && pins.len() < 3) {
         return None;
     }
-    Some(pins.into_iter().map(|p| p.1).collect())
+    let mut out = vec!["NC".to_string(); n];
+    for (o, name) in pins {
+        out[o - 1] = name;
+    }
+    Some(out)
 }
 
 /// Role of a pin from a symbol's pin name: `ADJ/SENSE`, `SHDN/UVLO`, `_SHDN` take the first part that has a role.
@@ -1352,6 +1360,51 @@ pub fn regulator_tracks_input(plots: &[Plot]) -> bool {
     }
 }
 
+/// The longest stretch of the line sweep where the output holds flat (slope under 0.03 V/V over 0.5 V steps of input,
+/// above 0.45 V): (level, slope over the stretch, start, end of the stretch in input volts). A low-voltage LDO model
+/// (LT3020, rated 10 V) regulates up to its rating and then lets the output follow the input, in LTspice as in ngspice,
+/// so the top of a 15 V sweep says "not flat" although it regulates over most of it.
+pub fn regulator_plateau(p: &Plot) -> Option<(f64, f64, f64, f64)> {
+    let vo = p.get("v(bsout)")?;
+    let n = p.x.len();
+    if n < 10 || vo.len() != n {
+        return None;
+    }
+    let (x0, x1) = (p.x[0], p.x[n - 1]);
+    let flat_at = |x: f64| -> bool {
+        let (a, b) = ((x - 0.25).max(x0), (x + 0.25).min(x1));
+        match (y_at(&p.x, vo, a), y_at(&p.x, vo, b)) {
+            (Some(ya), Some(yb)) if b > a => ya > 0.45 && yb > 0.45 && ((yb - ya) / (b - a)).abs() < 0.03,
+            _ => false,
+        }
+    };
+    let step = 0.05;
+    let (mut best, mut start): (Option<(f64, f64)>, Option<f64>) = (None, None);
+    let mut x = x0;
+    while x <= x1 + 1e-9 {
+        match (flat_at(x), start) {
+            (true, None) => start = Some(x),
+            (false, Some(s)) => {
+                if best.map(|(a, b)| x - step - s > b - a).unwrap_or(true) {
+                    best = Some((s, x - step));
+                }
+                start = None;
+            }
+            _ => {}
+        }
+        x += step;
+    }
+    if let Some(s) = start {
+        if best.map(|(a, b)| x1 - s > b - a).unwrap_or(true) {
+            best = Some((s, x1));
+        }
+    }
+    let (a, b) = best?;
+    let (ya, yb) = (y_at(&p.x, vo, a)?, y_at(&p.x, vo, b)?);
+    let level = y_at(&p.x, vo, 0.5 * (a + b))?;
+    Some((level, ((yb - ya) / (b - a).max(1e-9)).abs(), a, b))
+}
+
 /// Adjustable regulator families whose names carry a revision, not a voltage (`LM337-2`).
 pub fn adjustable_family(name: &str) -> bool {
     let u = name.to_ascii_uppercase();
@@ -1428,6 +1481,11 @@ pub fn regulator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
                 let di = (x1 - x0).abs();
                 if di > 0.05 {
                     put(&mut m, "rout", Some(((a - b) / di).max(0.0)));
+                    // over the first 10 mA: a low-current LDO (LT3008, 20 mA) is in its current limit at 100 mA
+                    let x10 = x0 + 0.01 * (x1 - x0).signum();
+                    if let Some(y10) = y_at(&p.x, vo, x10) {
+                        put(&mut m, "rout10", Some(((a - y10) / 0.01).max(0.0)));
+                    }
                 }
             }
         }
@@ -2080,7 +2138,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 }
                 let roles = &cands[ci];
                 let benches = regulator_benches_div(roles, vmax, 8.0 * vmax.signum(), div);
-                let (o, plots) = if pass == 0 {
+                let (mut o, plots) = if pass == 0 {
                     w.max_level = if tries == 0 { u8::MAX } else { 1 };
                     tries += 1;
                     let o = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
@@ -2093,6 +2151,17 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         None => continue,
                     }
                 };
+                // the sweep itself fails on the named pin order (LT3020: a `.dc` from 0 V through its SCHMITT / AND A-devices): the
+                // converted deck as operating points (below) before the next order
+                let mut rescued: Option<Plot> = None;
+                if o.status == "broken" && ci == 0 && !w.dead && w.last_fail_kind == "run" && conv.unsupported().is_none() && !conv.rules.is_empty() {
+                    if let Some(p) = stepped_op_plot(w, &conv.deck, &benches[0], name, crate::ng::Mode::Native, t_start + std::time::Duration::from_secs(100)) {
+                        if p.get("v(bsout)").is_some_and(|v| v.iter().any(|y| y.abs() > 0.3)) {
+                            o = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "converted".into(), rules: conv.rules.keys().cloned().collect(), ..Default::default() };
+                            rescued = Some(p);
+                        }
+                    }
+                }
                 if o.status == "broken" || o.status == "encrypted" {
                     let load_error = w.last_fail_kind != "run";
                     if first_broken.is_none() {
@@ -2107,6 +2176,24 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     continue;
                 }
                 let mut plots = plots.unwrap_or_default();
+                let mut stepped = false;
+                if let Some(p) = rescued {
+                    debug_log(format!("regulator {name} roles {roles:?} vmax {vmax}: sweep failed, stepped operating points used"));
+                    plots = vec![p];
+                    stepped = true;
+                }
+                // the named pin order reads 0 V along the whole sweep: the same sweep as operating points (A-device LDO models
+                // latch off along `.dc`)
+                if !stepped && ci == 0 && !w.dead && plots.first().and_then(|p| p.get("v(bsout)")).is_some_and(|v| !v.is_empty() && v.iter().all(|y| y.abs() < 0.05)) {
+                    let (d, md) = if o.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                    if let Some(p) = stepped_op_plot(w, d, &benches[0], name, md, t_start + std::time::Duration::from_secs(100)) {
+                        if p.get("v(bsout)").is_some_and(|v| v.iter().any(|y| y.abs() > 0.3)) {
+                            debug_log(format!("regulator {name} roles {roles:?} vmax {vmax}: dead sweep, stepped operating points used"));
+                            plots = vec![p];
+                            stepped = true;
+                        }
+                    }
+                }
                 if vmax < 0.0 {
                     plots.iter_mut().for_each(negate_plot);
                 }
@@ -2127,7 +2214,30 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 let low_ldo = !roles.contains(&"adj") && vout > 0.45 && vout <= 0.9 && m.get("vdo").map(|d| (0.25..=2.0).contains(d)).unwrap_or(false);
                 let reg_ok = (vout > 0.9 || low_ldo) && vout < vmax.abs() - 1.0 && flat && near_nom;
                 debug_log(format!("regulator {name} pass {pass} roles {roles:?} vmax {vmax} div {div:?}: vout {vout:.3} line_reg {:?} vdo {:?} flat {flat} near_nom {near_nom} (nominal {vnom:?}) reg_ok {reg_ok}", m.get("line_reg"), m.get("vdo")));
-                if !reg_ok {
+                // the output follows the input above the part's rating (LT3020 / LT3008 LTspice models, as in LTspice): a flat
+                // stretch of 2 V at the nominal (3 V without one) starting within 3 V of the output regulates there
+                let plateau = if reg_ok || !regulator_tracks_input(&plots) {
+                    None
+                } else {
+                    plots.first().and_then(regulator_plateau).filter(|&(lvl, _, a, b)| {
+                        let need = if vnom.is_some() { 2.0 } else { 3.0 };
+                        b - a >= need && lvl > 0.9 && a < lvl + 3.0 && vnom.map(|v| (lvl - v).abs() <= 0.05 * v).unwrap_or(true)
+                    })
+                };
+                // the plateau's numbers replace the sweep-end ones (again after the load bench re-measures)
+                let mut plateau_m: Vec<(&str, f64)> = vec![];
+                if let Some((lvl, slope, _, b)) = plateau {
+                    debug_log(format!("regulator {name} roles {roles:?}: plateau {lvl:.3} V up to {b:.2} V input, slope {slope:.4}"));
+                    plateau_m = vec![("vout", lvl), ("line_reg", slope), ("vin_flat_max", b)];
+                    if let Some(vin_reg) = plots.first().and_then(|p| p.get("v(bsout)").and_then(|vo| x_at(&p.x, vo, 0.98 * lvl))) {
+                        plateau_m.push(("vdo", vin_reg - lvl));
+                    }
+                }
+                for (k, v) in &plateau_m {
+                    m.insert(k.to_string(), *v);
+                }
+                let vout = plateau.map(|p| p.0).unwrap_or(vout);
+                if !reg_ok && plateau.is_none() {
                     if vmax.abs() < 30.0 && hv_retries < 4 && (regulator_tracks_input(&plots) || vout > 0.6 * vmax.abs()) {
                         hv_retries += 1;
                         retried_hv = true;
@@ -2144,8 +2254,8 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 // an output above 60 % of the sweep end is mostly measured in its own drop-out ramp (LT1084-12 read 11.05 V under
                 // a 15 V sweep): measure it again under 40 V
                 let (mut vmax, mut vout) = (vmax, vout);
-                if vmax.abs() < 30.0 && vout > 0.6 * vmax.abs() {
-                    let hb = regulator_benches_div(roles, 40.0 * vmax.signum(), 8.0 * vmax.signum(), div);
+                if vmax.abs() < 30.0 && vout > 0.6 * vmax.abs() && plateau.is_none() && !stepped {
+                    let hb =regulator_benches_div(roles, 40.0 * vmax.signum(), 8.0 * vmax.signum(), div);
                     if let Some(mut p) = run_one(w, use_deck, &hb[0], name, mode) {
                         if vmax < 0.0 {
                             negate_plot(&mut p);
@@ -2162,19 +2272,31 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         }
                     }
                 }
-                let lb = regulator_benches_div(roles, vmax, (vout + 3.0).min(vmax.abs()) * vmax.signum(), div);
+                // the load bench input stays inside a plateau (above it the output follows the input)
+                let vin_load = plateau.map(|p| (vout + 3.0).min(p.3 - 0.3)).unwrap_or((vout + 3.0).min(vmax.abs()));
+                let lb = regulator_benches_div(roles, vmax, vin_load * vmax.signum(), div);
                 if let Some(mut p) = run_one(w, use_deck, &lb[1], name, mode) {
                     if vmax < 0.0 {
                         negate_plot(&mut p);
                     }
                     plots.push(p);
                     m = regulator_measures(&plots);
+                    for (k, v) in &plateau_m {
+                        m.insert(k.to_string(), *v);
+                    }
                 }
                 // and it holds the output under load: below 10 Ω from 0 to 100 mA (a clamp or a resistive
                 // path measures kΩ)
                 debug_log(format!("regulator {name} roles {roles:?}: load bench rout {:?} vout {:?}", m.get("rout"), m.get("vout")));
                 if !m.get("rout").map(|r| *r < 10.0).unwrap_or(false) {
-                    continue;
+                    // holds its output up to 10 mA and limits below 100 mA: a low-current LDO, its load regulation is the 10 mA one
+                    match m.get("rout10").copied() {
+                        Some(r10) if r10 < 10.0 => {
+                            m.insert("rout".into(), r10);
+                            m.insert("ilim_below_100m".into(), 1.0);
+                        }
+                        _ => continue,
+                    }
                 }
                 let mut o = o;
                 o.m = m.clone();
@@ -2373,6 +2495,44 @@ fn run_one(w: &mut Worker, deck: &Deck, b: &Bench, name: &str, mode: crate::ng::
         return None;
     }
     w.run_bench_named(deck, b, 'X', name, mode).ok()
+}
+
+/// A DC sweep run as one operating point per input value (0.25 V steps of a 15 V sweep), as the plot of the sweep. LT3008 /
+/// LT3009 LTspice models (SCHMITT and digital A-devices) stay off along a `.dc` sweep and a slow ramp from 0 V, while each
+/// operating point alone regulates (LT3008, 6 V in, 240 / 720 Ohm: 0.800 V, the 0.6 V reference).
+fn stepped_op_plot(w: &mut Worker, deck: &Deck, b: &Bench, name: &str, mode: crate::ng::Mode, t_end: std::time::Instant) -> Option<Plot> {
+    let Ana::Dc { src, start, stop, .. } = &b.ana else { return None };
+    let n = 60;
+    let (mut x, mut vo, mut ii) = (vec![], vec![], vec![]);
+    for k in 0..=n {
+        if std::time::Instant::now() > t_end {
+            return None;
+        }
+        let v = start + (stop - start) * k as f64 / n as f64;
+        let mut nb = b.clone();
+        for e in nb.els.iter_mut() {
+            if let El::V { name: vn, src: s, .. } = e {
+                if vn.eq_ignore_ascii_case(src) {
+                    *s = Src::Dc(v);
+                }
+            }
+        }
+        nb.ana = Ana::Op;
+        let Some(p) = run_one(w, deck, &nb, name, mode) else { continue };
+        if let Some(&y) = p.get("v(bsout)").and_then(|y| y.first()) {
+            x.push(v);
+            vo.push(y);
+            ii.push(p.get("i(vin)").and_then(|i| i.first().copied()).unwrap_or(0.0));
+        }
+    }
+    if x.len() < 20 {
+        return None;
+    }
+    let mut p = Plot::default();
+    p.x = x;
+    p.v.insert("v(bsout)".into(), vo);
+    p.v.insert("i(vin)".into(), ii);
+    Some(p)
 }
 
 // ---------------------------------------------------------------- electrical pin-role search
@@ -3211,6 +3371,11 @@ PINATTR SpiceOrder 5
 PINATTR PinName A
 PINATTR SpiceOrder 2
 "), None);
+        // LT3009-3.3.asy leaves out SpiceOrder 3 (an internal node of the model)
+        assert_eq!(
+            parse_asy_pins("PIN 0 0 LEFT 8\nPINATTR PinName IN\nPINATTR SpiceOrder 1\nPIN 1 0 LEFT 8\nPINATTR PinName OUT\nPINATTR SpiceOrder 2\nPIN 2 0 LEFT 8\nPINATTR PinName GND\nPINATTR SpiceOrder 4\nPIN 3 0 LEFT 8\nPINATTR PinName _SHDN\nPINATTR SpiceOrder 5\n"),
+            Some(vec!["IN".into(), "OUT".into(), "NC".into(), "GND".into(), "_SHDN".into()])
+        );
         // op-amp symbol
         assert_eq!(symbol_role("In+", Class::Opamp), Some("inp"));
         assert_eq!(symbol_role("V-", Class::Opamp), Some("vn"));
@@ -3232,6 +3397,13 @@ PINATTR SpiceOrder 2
         assert!(!regulator_tracks_input(&[mk(&|v| (v - 0.5).clamp(0.0, 5.0))]));
         // a dead one
         assert!(!regulator_tracks_input(&[mk(&|_| 0.0)]));
+        // LT3020-1.2 as in LTspice: 1.2 V from 1.5 V up to 10 V input, then the output follows the input
+        let lt = mk(&|v| if v < 1.5 { v * 0.8 } else if v <= 10.0 { 1.2 } else { 1.2 + (v - 10.0) * 2.75 });
+        assert!(regulator_tracks_input(&[lt.clone()]));
+        let (lvl, slope, a, b) = regulator_plateau(&lt).expect("plateau");
+        assert!((lvl - 1.2).abs() < 1e-6 && slope < 1e-3 && a < 2.0 && (b - 10.0).abs() < 0.5, "{lvl} {slope} {a} {b}");
+        // a 24 V part under 15 V (input - 2 V) has none
+        assert!(regulator_plateau(&mk(&|v| (v - 2.0).max(0.0))).is_none());
     }
 
     #[test]
