@@ -686,17 +686,62 @@ pub fn measure_gate(rig: &mut PinRig, names: &[String], g: &Gate, pins: &[usize]
     Ok((ok, rows))
 }
 
+/// Propagation delay (s) from a rising 50 % edge on input A to the next 50 % edge of the output, with the other input held
+/// so that the output follows A; None when it cannot be read or is not between 0 and 200 ns.
+pub fn measure_tpd(rig: &mut PinRig, names: &[String], g: &Gate, pins: &[usize]) -> Option<f64> {
+    let vdd = g.vdd;
+    for (k, n) in names.iter().enumerate() {
+        rig.nodes[k] = match role(n) {
+            Role::Ground => "0".into(),
+            Role::Supply => "vs".into(),
+            _ => {
+                if k == pins[pins.len() - 1] {
+                    "y".into()
+                } else if k == pins[0] {
+                    "a".into()
+                } else {
+                    "b".into()
+                }
+            }
+        };
+    }
+    let mut src = vec![format!("VS vs 0 DC {vdd}"), "RL y 0 1Meg".to_string(), "CL y 0 1p".to_string()];
+    src.push(format!("VA a 0 PULSE(0 {vdd} 10n 0.5n 0.5n 200n 400n)"));
+    if g.inputs == 2 {
+        // the level of B that lets the output follow A
+        src.push(format!("VB b 0 DC {}", if matches!(g.kind, "and" | "nand") { vdd } else { 0.0 }));
+    }
+    let p = rig.run("gate delay", &src, ".tran 0.2n 120n").ok()?;
+    let (a, y) = (p.get("v(a)")?, p.get("v(y)")?);
+    let cross = |v: &Vec<f64>, from: usize| -> Option<f64> {
+        let h = 0.5 * vdd;
+        (from.max(1)..v.len()).find(|&k| (v[k - 1] - h) * (v[k] - h) <= 0.0 && v[k] != v[k - 1]).map(|k| p.x[k - 1] + (p.x[k] - p.x[k - 1]) * (h - v[k - 1]) / (v[k] - v[k - 1]))
+    };
+    let ta = cross(a, 1)?;
+    let ia = p.x.iter().position(|&x| x >= ta)?;
+    let tb = cross(y, ia.saturating_sub(1))?;
+    let d = tb - ta;
+    (d > 0.0 && d <= 200e-9).then_some(d)
+}
+
 /// The record of a verified gate.
-pub fn gate_record(job: &EquivJob, g: &Gate, pins: &[usize]) -> EquivOut {
+pub fn gate_record(job: &EquivJob, g: &Gate, pins: &[usize], tpd: Option<f64>) -> EquivOut {
     // engine pin order: not: in, out; two-input: in1, in2, out. A buffer (and) takes its one input on both pins.
     let map: Vec<usize> = if g.buffer { vec![pins[0], pins[0], pins[1]] } else { pins.to_vec() };
     let mut p: BTreeMap<String, f64> = BTreeMap::new();
     p.insert("vdd".into(), g.vdd);
+    if let Some(d) = tpd {
+        p.insert("tpd".into(), sig(d));
+    }
     let how = format!(
-        "{}{} gate from the part name, truth table checked against the vendor model at {} V; the live block has its own supply value, threshold at half of it and default timing (10 ns, 50 Ω)",
+        "{}{} gate from the part name, truth table checked against the vendor model at {} V; the live block has its own supply value and a threshold at half of it, delay {}",
         if g.buffer { "buffer as " } else { "" },
         g.kind.to_ascii_uppercase(),
-        g.vdd
+        g.vdd,
+        match tpd {
+            Some(d) => format!("{}s measured at 1 pF", eng(d).trim()),
+            None => "10 ns (default)".to_string(),
+        }
     );
     EquivOut {
         id: job.id.clone(),
@@ -885,7 +930,8 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
             rig.nodes = vec!["0".into(); names.len()];
             let (ok, rows) = measure_gate(rig, names, &g, &pins)?;
             if ok == rows {
-                return Ok(gate_record(job, &g, &pins));
+                let tpd = measure_tpd(rig, names, &g, &pins);
+                return Ok(gate_record(job, &g, &pins, tpd));
             }
             why = Some(format!("logic-mismatch: the vendor model gives the {} truth table in {ok} of {rows} rows", g.kind));
         }
@@ -984,8 +1030,93 @@ mod tests {
         assert!(gate_out("xor", true, false) && !gate_out("nand", true, true) && gate_out("nor", false, false));
         // a buffer takes its one input on both engine pins
         let job = EquivJob { id: "x".into(), mpn: "SN74AC07".into(), kind: "logic".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
-        let o = gate_record(&job, &g("SN74AC07", "Y A VCC AGND").unwrap(), &[1, 0]);
+        let o = gate_record(&job, &g("SN74AC07", "Y A VCC AGND").unwrap(), &[1, 0], None);
         assert_eq!(o.equiv.unwrap()["pins"], json!([1, 1, 0]));
+    }
+
+    /// The record a MOSFET fit produces is accepted by the live engine, and the engine's drain current at Vgs = 10 V,
+    /// Vds = 0.1 V and at 5 V / 4 V (saturation) is the one of the level-1 equations the fit used.
+    #[test]
+    fn a_mosfet_record_runs_in_the_engine_with_the_fitted_currents() {
+        let (vto, kp, lam, rd) = (3.0, 20.0, 0.02, 0.005);
+        let tr: Vec<(f64, f64)> = (0..=120).map(|k| k as f64 * 0.1).map(|v| (v, mos1_id_rd(v, 0.1, vto, kp, lam, rd))).collect();
+        let mut curves = vec![Curve { fixed: 0.1, transfer: true, pts: tr, weight: 1.5 }];
+        for vg in [3.5, 4.5, 8.0] {
+            curves.push(Curve { fixed: vg, transfer: false, pts: (0..=100).map(|k| k as f64 * 0.1).map(|v| (v, mos1_id_rd(vg, v, vto, kp, lam, rd))).collect(), weight: 0.7 });
+        }
+        let f = fit_mos(&curves).unwrap();
+        let data = MosData { vds_cap: 24.0, ciss: 2.1e-9, crss: 1e-10, coss: 5e-10, vf: Some((0.72, 1.0)), vf10: Some(0.8), ..Default::default() };
+        let job = EquivJob { id: "x".into(), mpn: "MYFET".into(), kind: "other".into(), path: Default::default(), line: 0, native_only: false, mode: "multi".into() };
+        let o = mos_record(&job, &data, &f, [0, 1, 2]).unwrap();
+        let e = o.equiv.clone().unwrap();
+        for (vgs, vds) in [(10.0, 0.1), (5.0, 4.0)] {
+            let doc = json!({ "bsc": 1, "name": "t", "parts": [
+                { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": { "v": vgs } },
+                { "id": "V2", "type": "vdc", "pins": [[8, 0], [0, 4]], "p": { "v": vds } },
+                { "id": "U1", "type": "subckt", "pins": [[8, 0], [0, 0], [0, 4]], "p": { "model": "MYFET", "modelId": "x", "pinout": "drain:t gate:l source:b",
+                  "equiv": { "type": e["type"], "variant": e["variant"], "p": e["p"], "pins": e["pins"], "approx": true, "how": o.how } } },
+                { "id": "G", "type": "gnd", "pins": [[0, 4]] }], "wires": [], "labels": [] });
+            let c = bs_engine::load(&doc.to_string()).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|d| d.message.clone()).collect::<Vec<_>>()));
+            assert!(!c.diags.iter().any(|d| d.severity == bs_engine::Severity::Error), "{:#?}", c.diags);
+            let op = bs_engine::analysis::op(&c).unwrap();
+            let k = op.part_ids.iter().position(|i| i == "U1").unwrap();
+            let want = mos1_id_rd(vgs, vds, f.vto, f.kp, f.lambda, f.rd);
+            let got = op.pin_i[k][0];
+            assert!((got / want - 1.0).abs() < 0.03, "Vgs {vgs} Vds {vds}: engine {got} A, level-1 {want} A");
+        }
+    }
+
+    /// Every multi-pin record of a finished run (`BSPICE_EQUIV_DIR=<model-equiv folder> cargo test -p bs-models --lib
+    /// multi_records_load -- --ignored`) builds in the live engine with every pin on a 1 Mohm resistor to ground and the
+    /// first pin at 1 V, and solves an operating point without errors.
+    #[test]
+    #[ignore]
+    fn multi_records_load_in_the_engine() {
+        let Some(dir) = std::env::var_os("BSPICE_EQUIV_DIR") else { return };
+        let all = crate::equiv::load_previous(std::path::Path::new(&dir));
+        let (mut n, mut bad) = (0, vec![]);
+        for o in all.values().filter(|o| o.status == "fit" && matches!(o.family.as_str(), "nmos" | "pmos" | "not" | "and" | "or" | "nand" | "nor" | "xor" | "nport")) {
+            let e = o.equiv.as_ref().unwrap();
+            let mut npins = e.get("pins").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_u64()).max().map_or(0, |m| m as usize + 1)).unwrap_or(0);
+            if let Some(pm) = e["p"].as_object() {
+                for k in pm.keys() {
+                    if let Some(r) = k.strip_prefix('g') {
+                        for part in r.split('_') {
+                            if let Ok(i) = part.parse::<usize>() {
+                                npins = npins.max(i + 1);
+                            }
+                        }
+                    }
+                }
+            }
+            let npins = npins.max(3);
+            let mut parts = vec![json!({ "id": "G", "type": "gnd", "pins": [[0, 4]] }), json!({ "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": { "v": 1 } })];
+            let pinout: Vec<String> = (0..npins).map(|i| format!("P{i}:l")).collect();
+            let pins: Vec<Value> = (0..npins).map(|i| if i == 0 { json!([0, 0]) } else { json!([8 * i as i32, 0]) }).collect();
+            for i in 1..npins {
+                parts.push(json!({ "id": format!("R{i}"), "type": "res", "pins": [[8 * i as i32, 0], [0, 4]], "p": { "r": 1e6 } }));
+            }
+            parts.push(json!({ "id": "U1", "type": "subckt", "pins": pins, "p": { "model": "X", "modelId": "x", "pinout": pinout.join(" "), "equiv": { "type": e["type"], "variant": e.get("variant").cloned().unwrap_or(Value::Null), "p": e["p"], "pins": e.get("pins").cloned().unwrap_or(Value::Null), "approx": true, "how": o.how } } }));
+            let mut part_obj = parts.pop().unwrap();
+            if part_obj["p"]["equiv"]["variant"].is_null() {
+                part_obj["p"]["equiv"].as_object_mut().unwrap().remove("variant");
+            }
+            if part_obj["p"]["equiv"]["pins"].is_null() {
+                part_obj["p"]["equiv"].as_object_mut().unwrap().remove("pins");
+            }
+            parts.push(part_obj);
+            let doc = json!({ "bsc": 1, "name": "t", "parts": parts, "wires": [], "labels": [] });
+            n += 1;
+            let r = bs_engine::load(&doc.to_string()).map_err(|d| format!("{:?}", d.first().map(|d| d.message.clone()))).and_then(|c| bs_engine::analysis::op(&c).map(|_| ()).map_err(|d| format!("{:?}", d.first().map(|d| d.message.clone()))));
+            if let Err(m) = r {
+                bad.push(format!("{} ({}): {m}", o.mpn, o.family));
+            }
+        }
+        eprintln!("{n} multi-pin records, {} failed", bad.len());
+        for b in bad.iter().take(30) {
+            eprintln!("  {b}");
+        }
+        assert!(bad.is_empty(), "{} of {n} records do not load", bad.len());
     }
 
     /// End to end through ngspice: a power MOSFET subcircuit with Kelvin and thermal pins, a NAND gate and an amplifier.

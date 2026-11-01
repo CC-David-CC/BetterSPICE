@@ -239,6 +239,18 @@ Record: `{equiv: {type, p, pins?}, err, max, band, how}`; `how` is the sentence 
 
 `cap` gained `esl`, `ind` gained `cp` and `rp` for this (`devices/passive.rs`; the ngspice export writes the extra elements). The UI (`panels/library/equivs.ts`) attaches the record as `p.equiv` (`approx: true`, `err`, `how` added) when a model is placed or assigned (`ModelDialog.tsx` `placementOf`) and, for a circuit opened or a part an agent adds with a `modelId` and no `equiv`, in the background without an undo step (`watchEquivs.ts`). The engine reports it as `W_LIVE_GENERIC` ("... runs in the live view as an approximation: <how>. Simulate runs the vendor model."). **Simulate ignores `equiv`**: the accurate path keys on `p.model` / `p.lib` / `p.modelId` and instantiates the vendor subcircuit.
 
+### Multi-pin parts (`bspice models equiv --family multi`, `crates/bs-models/src/equiv_multi.rs`)
+
+The same record format covers subcircuits of three or more pins that the engine's pin-name families (`auto_equiv`: gate drivers, optocouplers, thyristors, fixed regulators) do not already map. Three families, tried in this order, each falling back to the next:
+
+| Family | Recognised by | Measurement | Engine part | Error |
+|---|---|---|---|---|
+| power MOSFET | pins drain / gate / source (+ Kelvin source, sense, bulk, thermal pins Tj / Tcase held at 25) | Id(Vgs) at Vds 0.1 V, Id(Vds) at three gate voltages, Ciss / Crss / Coss at 0.4 BV (5 to 100 V) at 1 MHz, the body diode from the reverse I-V, the breakdown | `nmos` / `pmos` variant `power`: `vto`, `kp`, `lambda`, `rd`, `cgs`, `cgd`, `cbd` and the bulk junction `is` as the body diode (`bodyDiode` 0) | RMS of (Imodel - Ivendor) / (Ivendor + 3 % of the curve maximum) over the three curves, kept at 35 % or less, and on-resistance within 35 % |
+| logic gate | a 54/74 function code in the part name (00 NAND, 02 NOR, 04 / 14 inverter, 07 buffer, 08 AND, 32 OR, 86 XOR) or a generic name (AND2 ...), and A / B / Y pins plus supply | the vendor truth table at the family's supply (5 V, 3.3 V for LV), the delay of the A edge at 1 pF | `not`, `and` (a buffer is an `and` with both inputs on one pin), `or`, `nand`, `nor`, `xor` with `vdd`, `tpd` | all rows of the truth table must agree, else the part falls to the N-port |
+| generic N-port | everything else | `.op` at 5 V (3.3 V) with inputs at half supply: supply current; a `.dc` of +-0.1 V on each signal pin: input conductance | `equiv.type` `nport`: conductances `g<a>_<b>` between pins (supply to ground, input to ground) on the box's own pins | none: it loads the pins and does not compute the part's function |
+
+The N-port keeps pins from being left open and the supply rail from being unloaded; an output pin (a source in the model, more than 100 uS) is left open on purpose, since a resistor on it would load the circuit. All three report `W_LIVE_GENERIC` ("runs in the live view as an approximation ... Simulate runs the vendor model"). The logic blocks have no supply pin: their output swings between 0 and the record's `vdd`.
+
 ## Accurate Simulate
 
 `bs_models::accurate::prepare_accurate(&Circuit, base_dir) -> (netlist, warnings)`. It exports the circuit with `bs_engine::export::to_spice`. Every part with `p.model` + `p.lib` (path, absolute or relative to `base_dir`), or with `p.modelId` (catalog id), is replaced:

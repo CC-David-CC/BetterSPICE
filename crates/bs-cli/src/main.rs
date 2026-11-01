@@ -97,7 +97,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "tline-calc" if a.pos.first().is_some_and(|f| f.ends_with(".bsc")) => &["part", "p"],
         "parts" => &["query", "q", "template", "t", "kind", "o", "out"],
         "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
-        "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "catalog", "timeout", "models-only", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade"],
+        "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "catalog", "timeout", "models-only", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade", "family"],
         "serve" => &["port", "p"],
         _ => return None,
     })
