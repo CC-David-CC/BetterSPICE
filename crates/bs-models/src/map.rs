@@ -100,7 +100,7 @@ pub fn map_model(mtype: &str, kind: &str, params: &[Param], env: &HashMap<String
         "D" => map_diode(&list, &m, kind),
         "NPN" | "PNP" | "LPNP" => map_bjt(&list, &m, mtype),
         "NMOS" | "PMOS" => map_mos(&list, &m, mtype),
-        "NJF" | "PJF" => map_jfet(&m, mtype),
+        "NJF" | "PJF" => map_jfet(&list, &m, mtype),
         "VDMOS" => map_vdmos(&list, &m, params),
         other => Mapped::accurate_only(format!("{other} models have no live-engine device.")),
     }
@@ -305,44 +305,53 @@ fn map_bjt(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> Ma
     finish(ty, None, pass.p, unsupported, &ignored_note(&pass.ignored, "BJT"))
 }
 
-fn map_jfet(m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
+fn canon_jfet(k: &str) -> &str {
+    match k {
+        "vt0" => "vto",
+        "tref" => "tnom",
+        o => o,
+    }
+}
+
+/// JFET level 1 parameters the live engine implements with ngspice's equations (jfet.rs: the Sydney University B
+/// parameter, series RD / RS, the gate diode with N, depletion capacitances with PB / FC, and the temperature
+/// terms TCV / VTOTC, BEX / BETATCE, XTI / EG, TNOM).
+const JFET_LIVE: &[&str] = &["vto", "beta", "lambda", "rd", "rs", "cgs", "cgd", "pb", "is", "n", "fc", "b", "tnom", "tcv", "vtotc", "bex", "betatce", "xti", "eg"];
+
+fn map_jfet(list: &[(String, f64)], m: &BTreeMap<String, f64>, mtype: &str) -> Mapped {
     let pj = mtype == "PJF";
-    let mut p = BTreeMap::new();
-    let vto = g(m, &["vto", "vt0"]).unwrap_or(-2.0);
+    // LEVEL 2 is the Parker-Skellern JFET (ngspice jfet2): not in the live engine
+    if let Some(l) = m.get("level") {
+        if *l == 2.0 {
+            return Mapped::accurate_only("JFET LEVEL=2 (Parker-Skellern) is not in the live engine; Simulate runs it in ngspice.");
+        }
+    }
+    let mut pass = pass_through(list, "NJF", canon_jfet, JFET_LIVE);
+    // ngspice defaults written out (the engine's BETA default is 1 mA/V^2, ngspice's is 0.1 mA/V^2)
+    for (k, d) in [("vto", -2.0), ("beta", 1e-4), ("lambda", 0.0), ("is", 1e-14)] {
+        pass.p.entry(k.into()).or_insert(d);
+    }
     // engine pjf vto is the p-channel value (export writes -vto)
-    p.insert("vto".into(), if pj { -vto } else { vto });
-    p.insert("beta".into(), g(m, &["beta"]).unwrap_or(1e-4));
-    p.insert("lambda".into(), g(m, &["lambda"]).unwrap_or(0.0));
-    p.insert("is".into(), g(m, &["is"]).unwrap_or(1e-14));
+    if pj {
+        if let Some(v) = pass.p.get_mut("vto") {
+            *v = -*v;
+        }
+    }
+    // a non-positive junction potential, grading or series term the engine rejects is judged by ngspice's own defaults
+    if pass.p.get("pb").map(|v| *v <= 0.0).unwrap_or(false) {
+        pass.p.remove("pb");
+    }
     let mut unsupported = vec![];
-    for (k, d) in [("rd", 0.0), ("rs", 0.0), ("b", 1.0), ("n", 1.0), ("isr", 0.0)] {
-        if let Some(v) = m.get(k) {
-            if (*v - d).abs() > 0.0 {
-                unsupported.push(k.to_ascii_uppercase());
-            }
-        }
-    }
-    let mut caps = vec![];
-    for k in ["cgs", "cgd"] {
-        if m.get(k).copied().unwrap_or(0.0) > 0.0 {
-            caps.push(k.to_ascii_uppercase());
-        }
-    }
-    if !caps.is_empty() {
-        unsupported.push(format!("gate capacitances {} (DC exact)", caps.join("/")));
-    }
-    let known = ["vto", "vt0", "beta", "lambda", "is", "rd", "rs", "cgs", "cgd", "pb", "fc", "b", "n", "isr", "nr", "alpha", "vk", "m", "xti", "vtotc", "betatce", "bex"];
-    let mut ignored = vec![];
+    // ngspice parameters the live model lacks (noise and metadata are harmless; PSpice ALPHA / VK / ISR / NR / M are not
+    // ngspice JFET parameters and ngspice ignores them too)
+    let ng = crate::convert::known_params("NJF", None).unwrap_or(&[]);
     for k in m.keys() {
-        if matches!(k.as_str(), "alpha" | "vk" | "nr" | "m") {
-            ignored.push(k.to_ascii_uppercase());
-        }
-        if !known.contains(&k.as_str()) && !harmless(k) {
+        let c = canon_jfet(k);
+        if ng.contains(&k.as_str()) && !JFET_LIVE.contains(&c) && !harmless(k) && !metadata(k) && !pass.ignored.iter().any(|x| x.eq_ignore_ascii_case(k)) {
             unsupported.push(k.to_ascii_uppercase());
         }
     }
-    let note = if ignored.is_empty() { String::new() } else { format!("PSpice-only {} ignored (ngspice ignores them too).", ignored.join("/")) };
-    finish(if pj { "pjf" } else { "njf" }, None, p, unsupported, &note)
+    finish(if pj { "pjf" } else { "njf" }, None, pass.p, unsupported, &ignored_note(&pass.ignored, "JFET"))
 }
 
 fn canon_mos(k: &str) -> &str {
@@ -502,6 +511,16 @@ mod tests {
         let m = mapc(".model J1 PJF(VTO=-2 BETA=1m)", "jfet");
         assert_eq!(m.ty, "pjf");
         assert_eq!(m.params["vto"], 2.0);
+        // a full vendor JFET card: every ngspice level-1 parameter the engine implements goes on, PSpice-only terms do not
+        let m = mapc(".model J2 NJF(Beta=1.517m Betatce=-500m Rd=1 Rs=2 Lambda=2.045m Vto=-846.7m Vtotc=-2.5m Is=181.3f Isr=1.747p N=1.2 Nr=2 Xti=3 Alpha=2.543u Vk=152.2 Cgd=4p M=311.4m Pb=500m Fc=500m Cgs=4.627p B=1.5 Kf=1.43e-2f Af=1)", "jfet");
+        assert_eq!((m.ty.as_str(), m.class.as_str()), ("njf", "exact"), "{m:?}");
+        for (k, v) in [("rd", 1.0), ("rs", 2.0), ("n", 1.2), ("b", 1.5), ("cgs", 4.627e-12), ("cgd", 4e-12), ("pb", 0.5), ("fc", 0.5), ("betatce", -0.5), ("vtotc", -2.5e-3), ("xti", 3.0), ("vto", -0.8467)] {
+            assert!((m.params[k] - v).abs() <= 1e-12 * v.abs().max(1.0), "{k}: {m:?}");
+        }
+        assert!(!m.params.contains_key("alpha") && !m.params.contains_key("vk") && !m.params.contains_key("isr"), "{m:?}");
+        assert!(m.note.contains("ALPHA") && m.note.contains("ISR"), "{m:?}");
+        let m = mapc(".model J3 NJF(LEVEL=2 VTO=-2 BETA=1m)", "jfet");
+        assert_eq!(m.class, "accurate-only");
         let m = mapc(".model V1 VDMOS(Vto=-3 Kp=10 Rd=10m Bex=-2 m=.4 pchan)", "pmos");
         assert_eq!((m.ty.as_str(), m.class.as_str(), m.variant.as_deref()), ("pmos", "exact", Some("vdmos")));
         assert_eq!((m.params["vto"], m.params["mu"], m.params["m"]), (-3.0, -2.0, 0.4));
