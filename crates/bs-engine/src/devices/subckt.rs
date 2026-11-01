@@ -18,6 +18,32 @@ use crate::engine::{AcceptCtx, LoadCtx, Setup, States};
 
 pub const W_NO_MODEL: &str = "W_NO_MODEL";
 
+/// `equiv.type` of the generic fallback: a passive loading model of a vendor IC (supply current, input conductances)
+/// measured at its operating point. `equiv.p` holds one key per branch, `g<a>_<b>` = conductance in siemens between subckt
+/// pins a and b (`g<a>_n`: pin a and circuit ground).
+pub const NPORT: &str = "nport";
+
+/// The branches of a generic N-port equivalent: (pin a, pin b or None for circuit ground, siemens).
+pub fn nport_branches(p: &Part) -> Vec<(usize, Option<usize>, f64)> {
+    let Some(e) = equiv_value(p) else { return vec![] };
+    if e.get("type").and_then(|v| v.as_str()) != Some(NPORT) {
+        return vec![];
+    }
+    let n = p.nets.len();
+    let mut out = vec![];
+    for (k, v) in e.get("p").and_then(|v| v.as_object()).into_iter().flatten() {
+        let Some(rest) = k.strip_prefix('g') else { continue };
+        let Some((a, b)) = rest.split_once('_') else { continue };
+        let (Ok(a), Some(g)) = (a.parse::<usize>(), v.as_f64()) else { continue };
+        let b = if b == "n" { None } else { b.parse::<usize>().ok() };
+        if a < n && b.is_none_or(|b| b < n && b != a) && g.is_finite() && g > 0.0 {
+            out.push((a, b, g));
+        }
+    }
+    out.sort_by(|x, y| (x.0, x.1).cmp(&(y.0, y.1)));
+    out
+}
+
 /// Pin-name aliases of a gate driver's pins (TI `HB / HS`, IR `VB / VS`, Microchip `BOOT / SW` ...), per `gatedrv` pin.
 const GD_ALIASES: &[(&str, &[&str])] = &[
     ("HIN", &["HIN", "HI", "INH", "IN_H", "HIN+", "PWMH"]),
@@ -189,6 +215,10 @@ pub fn equiv_part(p: &Part) -> Option<Result<(Part, Vec<usize>), Diag>> {
             .with_parts([p.id.clone()])
     };
     let Some(kind) = e.get("type").and_then(|v| v.as_str()) else { return Some(Err(bad("has no type"))) };
+    // a generic N-port (`bspice models equiv` family nport): the pins stay the box's own, loaded by OpenPins
+    if kind == NPORT {
+        return None;
+    }
     let map: Vec<usize> = match e.get("pins").and_then(|v| v.as_array()) {
         Some(a) => match a.iter().map(|v| v.as_u64().map(|x| x as usize)).collect::<Option<Vec<_>>>() {
             Some(m) => m,
@@ -230,7 +260,10 @@ pub fn diags(p: &Part, out: &mut Vec<Diag>) {
             let d = Diag::warning(
                 "W_LIVE_GENERIC",
                 format!("{} (vendor model {m}) runs in the live view as an approximation: {how}. Simulate runs the vendor model.", p.id),
-                format!("Press Simulate for the vendor model itself; the live view's {} is a fit to it, not the model.", e.get("type").and_then(|v| v.as_str()).unwrap_or("equivalent")),
+                match e.get("type").and_then(|v| v.as_str()) {
+                    Some(NPORT) => "Press Simulate for the vendor model itself; the live view only loads the pins (supply current, input conductance) and does not compute the part's function.".to_string(),
+                    t => format!("Press Simulate for the vendor model itself; the live view's {} is a fit to it, not the model.", t.unwrap_or("equivalent")),
+                },
             );
             out.push(d.with_parts([p.id.clone()]).with_at(p.pins.first().copied()));
         }
@@ -282,11 +315,14 @@ pub struct OpenPins {
     nets: Vec<usize>,
     gnd: Option<usize>,
     hg: usize,
+    /// generic N-port branches (pin a, pin b or circuit ground, siemens) and their stamps
+    extra: Vec<(usize, Option<usize>, f64)>,
+    xg: Vec<G2>,
 }
 
 impl OpenPins {
     pub fn new(p: &Part) -> OpenPins {
-        OpenPins { g: Vec::new(), nets: p.nets.clone(), gnd: ground_pin(p), hg: 0 }
+        OpenPins { g: Vec::new(), nets: p.nets.clone(), gnd: ground_pin(p), hg: 0, extra: nport_branches(p), xg: Vec::new() }
     }
     fn reference(&self) -> usize {
         self.gnd.map(|k| self.nets[k]).unwrap_or(0)
@@ -298,6 +334,8 @@ impl Device for OpenPins {
         let r = self.reference();
         self.g = self.nets.iter().map(|&n| G2::new(s, n, r)).collect();
         self.hg = s.entry(r, r);
+        let nets = self.nets.clone();
+        self.xg = self.extra.iter().map(|&(a, b, _)| G2::new(s, nets[a], b.map_or(0, |b| nets[b]))).collect();
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         let r = self.reference();
@@ -313,6 +351,9 @@ impl Device for OpenPins {
             }
             let _ = k;
         }
+        for (g, &(_, _, siemens)) in self.xg.iter().zip(&self.extra) {
+            g.conductance(cx, siemens);
+        }
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let mut ig = 0.0;
@@ -324,6 +365,13 @@ impl Device for OpenPins {
         if let Some(k) = self.gnd {
             let r = self.nets[k];
             out[k] = -ig + if r != 0 { OPEN_PIN_G * x[r] } else { 0.0 };
+        }
+        for (g, &(a, b, siemens)) in self.xg.iter().zip(&self.extra) {
+            let i = siemens * g.v(x);
+            out[a] += i;
+            if let Some(b) = b {
+                out[b] -= i;
+            }
         }
     }
 }
@@ -452,6 +500,32 @@ mod tests {
         let mut d = vec![];
         diags(&ic("HB:t HI:l HO:r HS:r LI:l LO:r VDD:t VSS:b", "UCC27211"), &mut d);
         assert_eq!(d[0].code, "W_LIVE_GENERIC");
+    }
+
+    #[test]
+    fn a_generic_nport_loads_the_pins_it_names_and_runs() {
+        let mut x = ic("VCC:t IN:l OUT:r GND:b", "SOMEIC");
+        x.p.insert("equiv".into(), serde_json::json!({"type": "nport", "p": {"g0_3": 0.001, "g1_n": 1e-9, "g9_0": 1.0, "g2_2": 1.0}, "approx": true, "how": "supply current 1 mA at 1 V"}));
+        // pins that do not exist and a branch from a pin to itself are dropped
+        assert_eq!(nport_branches(&x), vec![(0, Some(3), 0.001), (1, None, 1e-9)]);
+        // the pins stay the box's own (OpenPins loads them), the notice says it only loads
+        assert!(equiv_part(&x).is_none());
+        let mut d = vec![];
+        diags(&x, &mut d);
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].code, "W_LIVE_GENERIC");
+        assert!(d[0].fix.contains("does not compute"), "{}", d[0].fix);
+        // a 1 V supply on VCC with the GND pin at ground: the 1 mS branch draws 1 mA
+        let doc = serde_json::json!({ "bsc": 1, "name": "t", "parts": [
+            { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": { "v": 1 } },
+            { "id": "U1", "type": "subckt", "pins": [[0, 0], [8, 0], [12, 0], [0, 4]], "p": { "model": "X", "modelId": "x", "pinout": "VCC:t IN:l OUT:r GND:b",
+              "equiv": { "type": "nport", "p": { "g0_3": 0.001 }, "approx": true, "how": "x" } } },
+            { "id": "G", "type": "gnd", "pins": [[0, 4]] }], "wires": [], "labels": [] });
+        let c = crate::load(&doc.to_string()).unwrap();
+        let op = crate::analysis::op(&c).unwrap();
+        let k = op.part_ids.iter().position(|i| i == "U1").unwrap();
+        assert!((op.pin_i[k][0] - 1e-3).abs() < 1e-9, "{:?}", op.pin_i[k]);
+        assert!((op.pin_i[k][3] + 1e-3).abs() < 1e-9, "{:?}", op.pin_i[k]);
     }
 
     #[test]
