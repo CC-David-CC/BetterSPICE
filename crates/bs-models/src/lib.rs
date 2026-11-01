@@ -11,6 +11,7 @@ pub mod dbench;
 pub mod deck;
 pub mod digital;
 pub mod equiv;
+pub mod equiv_multi;
 pub mod resolve;
 pub mod bench;
 pub mod expr;

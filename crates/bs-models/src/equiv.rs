@@ -109,7 +109,7 @@ fn log_ratio(zm: Cx, zr: Cx) -> (f64, f64) {
 // ------------------------------------------------------------------------------------------------------ Levenberg-Marquardt
 
 /// Minimise sum r(x)^2 over x = ln(parameters), box-bounded. Returns (x, cost = sum r^2).
-fn lm(x0: &[f64], lo: &[f64], hi: &[f64], resid: &dyn Fn(&[f64]) -> Vec<f64>, iters: usize) -> (Vec<f64>, f64) {
+pub(crate) fn lm(x0: &[f64], lo: &[f64], hi: &[f64], resid: &dyn Fn(&[f64]) -> Vec<f64>, iters: usize) -> (Vec<f64>, f64) {
     let n = x0.len();
     let clamp = |x: &mut Vec<f64>| {
         for k in 0..n {
@@ -790,6 +790,9 @@ pub struct EquivJob {
     pub line: usize,
     #[serde(default)]
     pub native_only: bool,
+    /// "" = two-terminal part (this module); "multi" | "mos" | "logic" | "nport" = multi-pin part (equiv_multi.rs)
+    #[serde(default)]
+    pub mode: String,
 }
 
 /// Result for one entry: a fit (`status: "fit"`) or the reason there is none (`"rejected"`).
@@ -1005,8 +1008,11 @@ impl EquivWorker {
             return EquivOut::rejected(job, "no-def", format!("no .subckt {} at line {}", job.mpn, job.line));
         };
         let (name, pins) = (lib.subckts[si].name.clone(), lib.subckts[si].pins.clone());
-        if pins.len() != 2 {
+        if job.mode.is_empty() && pins.len() != 2 {
             return EquivOut::rejected(job, "not-2-pin", format!("{} has {} pins", name, pins.len()));
+        }
+        if !job.mode.is_empty() && !(3..=64).contains(&pins.len()) {
+            return EquivOut::rejected(job, "pin-count", format!("{} has {} pins (3 to 64 are handled)", name, pins.len()));
         }
         let deck = crate::deck::closure_full(lib, DefRef::Subckt(si));
         let lib: &Library = lib;
@@ -1034,9 +1040,17 @@ impl EquivWorker {
                 Mode::Ltpsa => (&deck, name.clone()),
                 Mode::Native => (&conv.deck, conv.native_name(&name).to_string()),
             };
-            let mut rig = Rig { deck: d, mode, model, timeout: self.timeout, dead: false, series: false };
-            let r = measure(job, &mut rig);
-            self.dead |= rig.dead;
+            let r = if job.mode.is_empty() {
+                let mut rig = Rig { deck: d, mode, model, timeout: self.timeout, dead: false, series: false };
+                let r = measure(job, &mut rig);
+                self.dead |= rig.dead;
+                r
+            } else {
+                let mut rig = crate::equiv_multi::PinRig { deck: d, mode, model, nodes: vec!["0".into(); pins.len()], timeout: self.timeout, dead: false };
+                let r = crate::equiv_multi::measure(job, &mut rig, &pins);
+                self.dead |= rig.dead;
+                r
+            };
             match r {
                 Ok(o) => return o,
                 Err(f) => {
@@ -1236,6 +1250,12 @@ pub fn worker_main(search: Vec<PathBuf>) -> i32 {
 
 /// Entries to fit: two-pin subcircuits that run (`st` w / c), are not encrypted and have no live-view fit in model-params.
 pub fn select(cat: &Catalog, kinds: &[String], only: Option<&std::collections::HashSet<String>>) -> Result<Vec<(Entry, PathBuf)>, String> {
+    select_pins(cat, kinds, only, false)
+}
+
+/// [`select`], or with `multi` the subcircuits of three or more pins that the live engine does not already cover by pin
+/// names (`auto_equiv`: gate drivers, optocouplers, thyristors, fixed regulators).
+pub fn select_pins(cat: &Catalog, kinds: &[String], only: Option<&std::collections::HashSet<String>>, multi: bool) -> Result<Vec<(Entry, PathBuf)>, String> {
     let mut have: std::collections::HashSet<String> = Default::default();
     for kind in cat.kinds() {
         for (id, v) in crate::pool::load_shards(&cat.dir.join("model-params"), &kind) {
@@ -1260,7 +1280,14 @@ pub fn select(cat: &Catalog, kinds: &[String], only: Option<&std::collections::H
             }
         }
         for e in cat.entries(kind)? {
-            if !e.is_subckt() || e.pins.len() != 2 || e.encrypted || have.contains(&e.id) {
+            if !e.is_subckt() || e.encrypted || have.contains(&e.id) {
+                continue;
+            }
+            if multi {
+                if !(3..=64).contains(&e.pins.len()) || crate::equiv_multi::engine_covers(&e.mpn, &e.pins) {
+                    continue;
+                }
+            } else if e.pins.len() != 2 {
                 continue;
             }
             if !matches!(st.get(&e.id).map(|s| s.as_str()), Some("w") | Some("c")) {
@@ -1442,8 +1469,10 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
     };
     let only: Option<std::collections::HashSet<String>> = opt(&["ids"]).map(|f| std::fs::read_to_string(f).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect());
     let mpn = opt(&["mpn"]).map(|s| s.to_ascii_lowercase());
+    // --family multi: the multi-pin parts (equiv_multi.rs); the default is the two-terminal parts
+    let multi = matches!(opt(&["family"]).as_deref(), Some("multi") | Some("mos") | Some("logic") | Some("nport"));
     let mut done = load_previous(&out_dir);
-    let mut entries = match select(&cat, &kinds, only.as_ref()) {
+    let mut entries = match select_pins(&cat, &kinds, only.as_ref(), multi) {
         Ok(e) => e,
         Err(e) => {
             eprintln!("bspice models equiv: {e}");
@@ -1467,7 +1496,7 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
         let step = entries.len() as f64 / limit as f64;
         entries = (0..limit).map(|i| entries[(i as f64 * step) as usize].clone()).collect();
     }
-    eprintln!("models equiv: {total_sel} two-terminal subcircuits selected, {} already done, {} to run with {workers} workers -> {}", total_sel - entries.len().min(total_sel), entries.len(), out_dir.display());
+    eprintln!("models equiv: {total_sel} {} subcircuits selected, {} already done, {} to run with {workers} workers -> {}", if multi { "multi-pin" } else { "two-terminal" }, total_sel - entries.len().min(total_sel), entries.len(), out_dir.display());
     if entries.is_empty() {
         let _ = write_outputs(&out_dir, &done);
         return 0;
@@ -1482,7 +1511,7 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
     // chunks of consecutive entries of one file (the worker keeps the parsed library)
     let mut chunks: std::collections::VecDeque<Vec<EquivJob>> = Default::default();
     for (e, p) in &entries {
-        let j = EquivJob { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), path: p.clone(), line: e.line, native_only: false };
+        let j = EquivJob { id: e.id.clone(), mpn: e.mpn.clone(), kind: e.kind.clone(), path: p.clone(), line: e.line, native_only: false, mode: if multi { "multi".into() } else { String::new() } };
         match chunks.back_mut() {
             Some(c) if c[0].path == j.path && c.len() < 64 => c.push(j),
             _ => chunks.push_back(vec![j]),
@@ -1828,7 +1857,7 @@ C1 2 port2 1u
         )
         .unwrap();
         let mut w = EquivWorker::new(vec![]);
-        let job = |name: &str, line: usize| EquivJob { id: name.into(), mpn: name.into(), kind: "other".into(), path: file.clone(), line, native_only: false };
+        let job = |name: &str, line: usize| EquivJob { id: name.into(), mpn: name.into(), kind: "other".into(), path: file.clone(), line, native_only: false, mode: String::new() };
         let o = w.run(&job("MYCAP", 2));
         assert_eq!(o.status, "fit", "{}", o.reason);
         assert_eq!(o.family, "cap");
