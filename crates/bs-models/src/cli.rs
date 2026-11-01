@@ -250,6 +250,12 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
             let mut last_write = Instant::now();
             crate::pspice_validate::validate_jobs(enc_jobs, pspice_jobs, pspice_chunk, pspice_quick, |o| {
                 i += 1;
+                // PSpice did not run (busy, missing, hung on a prompt): keep a verdict PSpice gave before instead of
+                // replacing it with "not run" (a hung PSpice turned 337 stored regulator verdicts into not-run)
+                let ran_before = status.get(&o.id).is_some_and(|v| v.get("sim").and_then(|x| x.as_str()) == Some("pspice"));
+                if o.status == "encrypted" && ran_before {
+                    return;
+                }
                 match pool::params_record(&o) {
                     Some(p) => {
                         params.insert(o.id.clone(), p);
