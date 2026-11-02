@@ -1,9 +1,9 @@
 {
 "about":"catalog id -> working replacement (tools/model-index/replace.py; baked as replacedBy by bake.py)",
 "counts":{
-"broken":4667,
+"broken":4295,
 "encrypted":691,
-"replaced_broken":415,
+"replaced_broken":405,
 "external bench.json: id not in catalog":435,
 "external bench.json: used (names not comparable)":5,
 "external bench.json: original works now":4,
@@ -249,13 +249,6 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S20K140 = S20K140/SIE), Siemens, runs unmodified"
 },
-"114b8de830ceb57d":{
-"id":"0415ec5ca31f8d2c",
-"mpn":"ALD1703",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1703 = ald1703/sa/AL), Advanced Linear Devices, runs unmodified"
-},
 "12e5e5293918575c":{
 "id":"dc6849cdbae97964",
 "mpn":"AD8010",
@@ -346,13 +339,6 @@
 "kind":"other",
 "origin":"KiCad library",
 "reason":"fails in ngspice; same part (S07K30 = S07K30/SIE), Siemens, runs after conversion"
-},
-"1b0ce1ee2794ffc8":{
-"id":"0415ec5ca31f8d2c",
-"mpn":"ALD1703",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1703 = ald1703/pa/AL), Advanced Linear Devices, runs unmodified"
 },
 "1b58df978dea0883":{
 "id":"c364c3396f4ef514",
@@ -718,13 +704,6 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (B80K750 = B80K750/SIE), Siemens, runs unmodified"
 },
-"3b8d79bc8957f972":{
-"id":"ffb62dad91e4c2a7",
-"mpn":"ALD1701",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1701 = ald1701/da/AL), Advanced Linear Devices, runs unmodified"
-},
 "3c8a40eeccbe65d6":{
 "id":"5840b3e5a22b7d1e",
 "mpn":"S10K11",
@@ -766,13 +745,6 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (CU4032K95G2 = CU4032K95G2/SIE), Siemens, runs unmodified"
-},
-"42b9eab1ca0b28d0":{
-"id":"2b143ba307fe9ac0",
-"mpn":"ALD1704",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1704 = ald1704/pa/AL), Advanced Linear Devices, runs unmodified"
 },
 "4337651c1dc3ba9b":{
 "id":"fd401335a146e5e1",
@@ -1173,13 +1145,6 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S07K440 = S07K440/SIE), Siemens, runs unmodified"
 },
-"625a1c9de819d72f":{
-"id":"b568d4593979bf97",
-"mpn":"ALD1702",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1702 = ald1702/sa/AL), Advanced Linear Devices, runs unmodified"
-},
 "62e7a679dbb67362":{
 "id":"92264199631699a5",
 "mpn":"S10K275",
@@ -1354,6 +1319,13 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (B60K680 = B60K680/SIE), Siemens, runs unmodified"
+},
+"71ecff51d1c0abcd":{
+"id":"20136e782a6f8c7c",
+"mpn":"TLV2354I/5_1/TI",
+"kind":"opamp",
+"origin":"KiCad library",
+"reason":"fails in ngspice; same part (TLV2354I/5_1/TI = TLV2354I/3_1/TI), Texas Instruments, runs unmodified"
 },
 "73ec704ec4bb2607":{
 "id":"9ef60fb4e680ab1e",
@@ -1635,6 +1607,13 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S18K385 = S18K385/SIE), Siemens, runs unmodified"
 },
+"83b83ab4cf2cf2ff":{
+"id":"1d71a153ebe37eea",
+"mpn":"TLV2352I/5_1/TI",
+"kind":"opamp",
+"origin":"KiCad library",
+"reason":"fails in ngspice; same part (TLV2352I/5_1/TI = TLV2352I/3_1/TI), Texas Instruments, runs unmodified"
+},
 "842cf7e77dae79e3":{
 "id":"6ea1a0d1551afd1c",
 "mpn":"CN1812K50G",
@@ -1781,13 +1760,6 @@
 "kind":"other",
 "origin":"KiCad library",
 "reason":"fails in ngspice; same part (CN1812K30G = CN1812K30G/SIE), Siemens, runs after conversion"
-},
-"8f9c445e7dbb233b":{
-"id":"ffb62dad91e4c2a7",
-"mpn":"ALD1701",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1701 = ald1701/pa/AL), Advanced Linear Devices, runs unmodified"
 },
 "904621596854703f":{
 "id":"7c995a959c9f5380",
@@ -2013,26 +1985,12 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S14K115 = S14K115/SIE), Siemens, runs unmodified"
 },
-"a8be60aa61bba7ef":{
-"id":"b568d4593979bf97",
-"mpn":"ALD1702",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1702 = ald1702/pa/AL), Advanced Linear Devices, runs unmodified"
-},
 "a8d644d46f7f68c9":{
 "id":"574d529e1c6a022c",
 "mpn":"S10K140",
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S10K140 = S10K140/SIE), Siemens, runs unmodified"
-},
-"a9f66959e4be5178":{
-"id":"2b143ba307fe9ac0",
-"mpn":"ALD1704",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1704 = ald1704/da/AL), Advanced Linear Devices, runs unmodified"
 },
 "aa5369deb0954b77":{
 "id":"f1ca35af1ede0b61",
@@ -2146,13 +2104,6 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S20K17 = S20K17/SIE), Siemens, runs unmodified"
 },
-"b4f3b216954d3cdc":{
-"id":"b568d4593979bf97",
-"mpn":"ALD1702",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1702 = ald1702/da/AL), Advanced Linear Devices, runs unmodified"
-},
 "b5f85c7ec7ac5092":{
 "id":"675eea62d5693408",
 "mpn":"S20K25",
@@ -2201,13 +2152,6 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (CU4032K175G2 = CU4032K175G2/SIE), Siemens, runs unmodified"
-},
-"b9e38aef1962c032":{
-"id":"2b143ba307fe9ac0",
-"mpn":"ALD1704",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1704 = ald1704/sa/AL), Advanced Linear Devices, runs unmodified"
 },
 "bb28d16a4d82a376":{
 "id":"984e0a0ce4be7441",
@@ -2328,13 +2272,6 @@
 "origin":"KiCad library",
 "reason":"fails in ngspice; same part (B32K420 = B32K420/SIE), Siemens, runs after conversion"
 },
-"c4e2df1aa68d3334":{
-"id":"5d79f808b19e066b",
-"mpn":"LT1037/301/TI",
-"kind":"opamp",
-"origin":"community-reg",
-"reason":"fails in ngspice; same part (LT1037/301/TI = LT1037), second source Analog Devices (Linear Technology), runs unmodified"
-},
 "c5b77acb912577e8":{
 "id":"f6b41da660aeee3a",
 "mpn":"SR2K20M105Z",
@@ -2369,13 +2306,6 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (CN1210S14BAUTOG = CN1210S14BAUTOG/SIE), Siemens, runs unmodified"
-},
-"c8735a718b7d40a1":{
-"id":"ffb62dad91e4c2a7",
-"mpn":"ALD1701",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1701 = ald1701/sa/AL), Advanced Linear Devices, runs unmodified"
 },
 "c9f2a5cc47106d8b":{
 "id":"9a21c4264ee9c534",
@@ -2607,13 +2537,6 @@
 "kind":"other",
 "origin":"KiCad library",
 "reason":"fails in ngspice; same part (S07K35 = S07K35/SIE), Siemens, runs after conversion"
-},
-"e1824cb2b6887b9c":{
-"id":"0415ec5ca31f8d2c",
-"mpn":"ALD1703",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (ALD1703 = ald1703/da/AL), Advanced Linear Devices, runs unmodified"
 },
 "e24c9791176760b7":{
 "id":"d487d4f34cab1628",
@@ -2894,6 +2817,13 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S20K300 = S20K300/SIE), Siemens, runs unmodified"
+},
+"ff2773284855e11b":{
+"id":"2f1eb39dd1bd99bd",
+"mpn":"TLE2021/301/TI",
+"kind":"opamp",
+"origin":"KiCad library",
+"reason":"fails in ngspice; same part (TLE2021/301/TI = TLE2021), Texas Instruments, runs unmodified"
 },
 "ff49d691e039c2a5":{
 "id":"22c9c2beb74c5e55",
