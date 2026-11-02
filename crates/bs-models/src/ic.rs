@@ -44,8 +44,8 @@ pub fn name_role(name: &str, class: Class) -> Option<&'static str> {
         Class::Opamp | Class::Comparator => match n.as_str() {
             "in+" | "+in" | "inp" | "inplus" | "vin+" | "vinp" | "vip" | "ip" | "noninv" | "noninverting" | "ni" | "+" | "pos" | "in1+" | "inpos" | "v+in" | "nin" | "plus" | "ninv" | "posin" | "inputp" | "+input" | "noninvinput" | "plusin" => "inp",
             "in-" | "-in" | "inn" | "inm" | "inminus" | "vin-" | "vinn" | "vinm" | "vim" | "im" | "inv" | "inverting" | "-" | "neg" | "in1-" | "inneg" | "v-in" | "minus" | "iin" | "negin" | "inputn" | "-input" | "invinput" | "minusin" => "inn",
-            "v+" | "vcc" | "vdd" | "vs+" | "vpos" | "vp" | "+v" | "+vs" | "vsp" | "avdd" | "vcc+" | "vplus" | "+vcc" | "vc+" | "v++" | "vsupply" | "vs" | "posrail" => "vp",
-            "v-" | "vee" | "vss" | "vs-" | "vneg" | "vn" | "-v" | "-vs" | "vsn" | "gnd" | "agnd" | "vminus" | "vee-" | "vc-" | "-vee" | "com" | "0" | "negrail" | "vcc-" => "vn",
+            "v+" | "vcc" | "vdd" | "vs+" | "vpos" | "vp" | "+v" | "+vs" | "vsp" | "avdd" | "vcc+" | "vplus" | "+vcc" | "vc+" | "v++" | "vsupply" | "vs" | "posrail" | "vcci" | "vcco" | "vccio" | "vddi" | "vddo" => "vp",
+            "v-" | "vee" | "vss" | "vs-" | "vneg" | "vn" | "-v" | "-vs" | "vsn" | "gnd" | "agnd" | "vminus" | "vee-" | "vc-" | "-vee" | "com" | "0" | "negrail" | "vcc-" | "veei" | "veeo" | "vssi" | "vsso" => "vn",
             // a ground reference next to separate supplies (audio power amplifiers: `Vpos Vneg GndPin`)
             "gndpin" | "ground" => "gnd",
             // LM311 / LM111 `COL_OUT` (open collector, pulled up by the bench) and `EMIT_OUT` (emitter, to ground)
@@ -741,6 +741,99 @@ fn tie_variants(r: &[&'static str]) -> Vec<Vec<&'static str>> {
     v
 }
 
+/// Pin name of a complementary comparator output (`OUT-`, `OUTN`, `QB`, `NQ`, ...).
+fn is_complementary_output(name: &str) -> bool {
+    matches!(norm(name).as_str(), "out-" | "outn" | "outb" | "outbar" | "outm" | "qb" | "qbar" | "qn" | "nq" | "q-" | "vout-" | "voutn" | "outnot" | "qnot")
+}
+
+/// Channel marker of a pin name (`INA+` -> 'a', `-IN2` -> '2', `OUTB` -> 'b') with the name before it.
+fn channel_marker(name: &str) -> Option<(char, String)> {
+    let n = norm(name);
+    let t = n.trim_matches(|c| c == '+' || c == '-');
+    let c: Vec<char> = t.chars().collect();
+    if c.len() < 3 {
+        return None;
+    }
+    let last = c[c.len() - 1];
+    if matches!(last, 'a' | 'b' | '1' | '2') {
+        Some((last, c[..c.len() - 1].iter().collect()))
+    } else {
+        None
+    }
+}
+
+/// Further comparator candidates, tried after the ones the names and the ladder give:
+/// - a complementary output pin (`OUT-`, `QB`) becomes role `outn`: the pair is judged on the difference (LVPECL / LVDS comparators);
+/// - a part whose two inputs belong to different channels (`INA+` / `INB-`: a supervisor with an internal reference) and a part with
+///   a single signal pin (`IN`) get role `sig` on one input: that pin sweeps the supply range, the reference is inside the part.
+fn comparator_extra_candidates(pins: &[String], base: &[Vec<&'static str>]) -> Vec<Vec<&'static str>> {
+    let mut out: Vec<Vec<&'static str>> = vec![];
+    let n = pins.len();
+    let compl: Vec<usize> = (0..n).filter(|&i| is_complementary_output(&pins[i])).collect();
+    if compl.len() == 1 {
+        let c = compl[0];
+        for r in base {
+            if r.len() == n && r[c] == "x" && r.contains(&"out") {
+                let mut d = r.clone();
+                d[c] = "outn";
+                out.push(d.clone());
+                out.extend(tie_variants(&d));
+            }
+        }
+    }
+    for r in base {
+        if r.len() != n || !r.contains(&"out") {
+            continue;
+        }
+        let (ip, inn) = (r.iter().position(|x| *x == "inp"), r.iter().position(|x| *x == "inn"));
+        if let (Some(ip), Some(inn)) = (ip, inn) {
+            let (mp, mn) = (channel_marker(&pins[ip]), channel_marker(&pins[inn]));
+            if let (Some(a), Some(b)) = (mp, mn) {
+                if a.0 != b.0 {
+                    for (sig, other) in [(ip, inn), (inn, ip)] {
+                        let mut d = r.clone();
+                        d[sig] = "sig";
+                        d[other] = "x";
+                        out.push(d.clone());
+                        out.extend(tie_variants(&d));
+                    }
+                }
+            }
+        }
+    }
+    let named: Vec<Option<&'static str>> = pins.iter().map(|p| name_role(p, Class::Comparator)).collect();
+    // a behavioural comparator with no supply pin (`out inp inm vss`): the output is referenced to the one rail pin
+    if n == 4 && ["inp", "inn", "out", "vn"].iter().all(|r| named.contains(&Some(*r))) {
+        out.push(named.iter().map(|r| r.unwrap_or("x")).collect());
+    }
+    // a shutdown pin (`SHDN`, `SD`) is active high on many comparators (TLV1805): the same orders with it tied low
+    for r in base {
+        if r.len() != n {
+            continue;
+        }
+        let mut d = r.clone();
+        let mut changed = false;
+        for i in 0..n {
+            if r[i] == "en" && matches!(norm(&pins[i]).as_str(), "shdn" | "sd" | "shutdown" | "pd" | "off") {
+                d[i] = "gnd";
+                changed = true;
+            }
+        }
+        if changed {
+            out.push(d);
+        }
+    }
+    // a single signal pin: no inverting / non-inverting input in the names, an output, a positive supply and a ground
+    let sig: Vec<usize> = (0..n).filter(|&i| matches!(norm(&pins[i]).as_str(), "in" | "vin" | "input" | "sig" | "signal" | "sense" | "vsense")).collect();
+    if sig.len() == 1 && !named.contains(&Some("inp")) && !named.contains(&Some("inn")) && named.contains(&Some("out")) && named.contains(&Some("vp")) {
+        let mut r: Vec<&'static str> = named.iter().map(|r| r.unwrap_or("x")).collect();
+        r[sig[0]] = "sig";
+        out.push(r.clone());
+        out.extend(tie_variants(&r));
+    }
+    out
+}
+
 pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str>>) -> Vec<Vec<&'static str>> {
     let n = pins.len();
     let mut v: Vec<Vec<&'static str>> = vec![];
@@ -936,6 +1029,10 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
             }
         }
         _ => {}
+    }
+    if class == Class::Comparator {
+        let extra = comparator_extra_candidates(pins, &v);
+        v.extend(extra);
     }
     // each order once (the first occurrence keeps its rank)
     let mut seen: Vec<Vec<&'static str>> = vec![];
@@ -1184,14 +1281,43 @@ pub fn comparator_vref(vp: f64, vn: f64) -> f64 {
     }
 }
 
+/// Kinds of comparator bench a role list asks for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CompKind {
+    /// two inputs, the inverting one at the reference, one output
+    Normal,
+    /// one signal input (`sig`) swept over the whole supply range: the reference is inside the part (MAX9060 1.236 V, MAX9645 0.2 V)
+    Single,
+    /// the output is the pair `out` / `outn` (LVPECL, LVDS): judged on the difference
+    Diff,
+}
+
+/// Bench kind of a role list: a `sig` role makes it a single-input part, an `outn` role a differential output.
+pub fn comparator_kind(roles: &[&str]) -> CompKind {
+    if roles.contains(&"sig") {
+        CompKind::Single
+    } else if roles.contains(&"outn") {
+        CompKind::Diff
+    } else {
+        CompKind::Normal
+    }
+}
+
+/// Sweep range of the signal input of a single-input comparator: the whole supply range (the internal reference can be anywhere in it).
+pub fn comparator_sweep_range(vp: f64, vn: f64) -> (f64, f64) {
+    (vn.min(0.0), vp)
+}
+
 /// Comparator benches between `vp` and `vn` (V- / GND pins on `vn`; a separate GND pin on 0 V),
 /// inverting input at `comparator_vref`, 10 kΩ pull-up to `vp` (open-drain / open-collector outputs).
+/// Role `sig` (no second input): the signal pin sweeps the whole supply range; role `outn`: the complementary output, on its own pull-up.
 pub fn comparator_benches_at(roles: &[&str], vp: f64, vn: f64) -> Vec<Bench> {
     let map = |r: &str| -> Option<String> {
         Some(match r {
-            "inp" => "bsinp".into(),
+            "inp" | "sig" => "bsinp".into(),
             "inn" => "bsinn".into(),
             "out" => "bsout".into(),
+            "outn" => "bsoutn".into(),
             "vp" | "en" => "bsvp".into(),
             "vn" => if vn < 0.0 { "bsvn".into() } else { "0".into() },
             "gnd" => "0".into(),
@@ -1199,47 +1325,73 @@ pub fn comparator_benches_at(roles: &[&str], vp: f64, vn: f64) -> Vec<Bench> {
         })
     };
     let (nodes, extra) = pin_nodes(roles, &map);
+    let kind = comparator_kind(roles);
     let vr = comparator_vref(vp, vn);
+    let (lo, hi) = if kind == CompKind::Single { comparator_sweep_range(vp, vn) } else { (vr - 0.5, vr + 0.5) };
     let base = |vin: Src| {
-        let mut e = vec![vsrc("VP", "bsvp", "0", Src::Dc(vp)), vsrc("VREF", "bsinn", "0", Src::Dc(vr)), vsrc("VIN", "bsinp", "0", vin), res("RPU", "bsvp", "bsout", 10e3), El::Dut { nodes: nodes.clone() }];
+        let mut e = vec![vsrc("VP", "bsvp", "0", Src::Dc(vp)), res("RPU", "bsvp", "bsout", 10e3), El::Dut { nodes: nodes.clone() }];
+        e.push(vsrc("VIN", "bsinp", "0", vin));
+        if kind != CompKind::Single {
+            e.push(vsrc("VREF", "bsinn", "0", Src::Dc(vr)));
+        }
+        if kind == CompKind::Diff {
+            e.push(res("RPU2", "bsvp", "bsoutn", 10e3));
+        }
         if vn < 0.0 {
             e.push(vsrc("VN", "bsvn", "0", Src::Dc(vn)));
         }
         e.extend(extra.clone());
         e
     };
+    let thr_step = if kind == CompKind::Single { (hi - lo) / 1000.0 } else { 0.002 };
+    let pulse = if kind == CompKind::Single { Src::Pulse { v1: lo, v2: hi, td: 1e-6, tr: 1e-9, pw: 20e-6, per: 40e-6 } } else { Src::Pulse { v1: vr - 0.1, v2: vr + 0.1, td: 1e-6, tr: 1e-9, pw: 20e-6, per: 40e-6 } };
     vec![
-        Bench { name: "threshold".into(), els: base(Src::Dc(vr - 0.5)), ana: Ana::Dc { src: "VIN".into(), start: vr - 0.5, stop: vr + 0.5, step: 0.002 }, reltol: 1e-4 },
-        Bench { name: "step".into(), els: base(Src::Pulse { v1: vr - 0.1, v2: vr + 0.1, td: 1e-6, tr: 1e-9, pw: 20e-6, per: 40e-6 }), ana: Ana::Tran { step: 2e-9, stop: 12e-6 }, reltol: 1e-4 },
+        Bench { name: "threshold".into(), els: base(Src::Dc(lo)), ana: Ana::Dc { src: "VIN".into(), start: lo, stop: hi, step: thr_step }, reltol: 1e-4 },
+        Bench { name: "step".into(), els: base(pulse), ana: Ana::Tran { step: 2e-9, stop: 12e-6 }, reltol: 1e-4 },
     ]
 }
 
+/// Output waveform the comparator measurements use: `v(bsout)`, or `v(bsout) - v(bsoutn)` for a differential output pair.
+fn comparator_wave(p: &Plot, diff: bool) -> Option<Vec<f64>> {
+    let vo = p.get("v(bsout)")?;
+    if !diff {
+        return Some(vo.to_vec());
+    }
+    let vn = p.get("v(bsoutn)")?;
+    if vn.len() != vo.len() {
+        return None;
+    }
+    Some(vo.iter().zip(vn.iter()).map(|(a, b)| a - b).collect())
+}
+
 /// Output level the comparator measurements use: halfway between the measured low and high
-/// output (2.5 V for a 0/5 V output).
-fn comparator_level(plots: &[Plot]) -> f64 {
-    plots
-        .first()
-        .and_then(|p| p.get("v(bsout)"))
-        .and_then(|vo| Some((vo.first()? + vo.last()?) / 2.0))
-        .filter(|l| l.is_finite())
-        .unwrap_or(2.5)
+/// output (2.5 V for a 0/5 V output; 0 V for a symmetric differential pair).
+fn comparator_level(wave: Option<&[f64]>) -> f64 {
+    wave.and_then(|vo| Some((vo.first()? + vo.last()?) / 2.0)).filter(|l| l.is_finite()).unwrap_or(2.5)
 }
 
 pub fn comparator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
+    comparator_measures_for(plots, &[])
+}
+
+/// As `comparator_measures`; with an `outn` role the levels and the threshold are those of the output difference.
+pub fn comparator_measures_for(plots: &[Plot], roles: &[&str]) -> BTreeMap<String, f64> {
+    let diff = comparator_kind(roles) == CompKind::Diff;
     let mut m = BTreeMap::new();
-    let lvl = comparator_level(plots);
+    let wave0 = plots.first().and_then(|p| comparator_wave(p, diff));
+    let lvl = comparator_level(wave0.as_deref());
+    if let (Some(p), Some(vo)) = (plots.first(), wave0.as_ref()) {
+        put(&mut m, "vth", x_at(&p.x, vo, lvl));
+        put(&mut m, "vol", vo.first().copied());
+        put(&mut m, "voh", vo.last().copied());
+    }
     if let Some(p) = plots.first() {
-        if let Some(vo) = p.get("v(bsout)") {
-            put(&mut m, "vth", x_at(&p.x, vo, lvl));
-            put(&mut m, "vol", vo.first().copied());
-            put(&mut m, "voh", vo.last().copied());
-        }
         if let Some(ip) = p.get("i(vp)") {
             put(&mut m, "iq", ip.first().map(|i| -i));
         }
     }
     if let Some(p) = plots.get(1) {
-        if let Some(vo) = p.get("v(bsout)") {
+        if let Some(vo) = comparator_wave(p, diff) {
             let tin = 1e-6 + 0.5e-9;
             let after: Vec<usize> = (0..p.x.len()).filter(|&k| p.x[k] >= tin).collect();
             if let Some(&k0) = after.first() {
@@ -1256,12 +1408,32 @@ pub fn comparator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
 /// 20 % of `vp`, threshold within 100 mV of the reference.
 fn comparator_ok_at(m: &BTreeMap<String, f64>, vp: f64, vref: f64) -> bool {
     match (m.get("vol"), m.get("voh"), m.get("vth")) {
-        (Some(l), Some(h), Some(t)) => {
-            // rail-to-rail output, or a TTL-level one (MAX9010-9014: VOH 2.7 V typ, VOL 0.3 V typ, 4.5-5.5 V supply)
-            let swings = (*h > 0.8 * vp && *h - *l > 0.6 * vp) || (*h >= 2.4 && *l <= 0.8 && *h - *l > 0.4 * vp);
-            swings && (*t - vref).abs() < 0.1
-        }
+        (Some(l), Some(h), Some(t)) => comparator_swings(*l, *h, vp) && (*t - vref).abs() < 0.1,
         _ => false,
+    }
+}
+
+/// Output swing of a comparator with the output levels `l` / `h`: rail to rail, or a TTL-level one (MAX9010-9014: VOH 2.7 V typ,
+/// VOL 0.3 V typ, 4.5-5.5 V supply).
+fn comparator_swings(l: f64, h: f64, vp: f64) -> bool {
+    (h > 0.8 * vp && h - l > 0.6 * vp) || (h >= 2.4 && l <= 0.8 && h - l > 0.4 * vp)
+}
+
+/// `comparator_ok_at` for the bench the role list asks for:
+/// - two inputs: threshold at the reference (`vref`), as `comparator_ok_at`;
+/// - one signal input with an internal reference: the output swings between its two levels (either polarity) and the crossing lies inside
+///   the sweep (50 mV from both ends), wherever the reference is;
+/// - differential output: the pair changes sign with a difference of at least 250 mV on each side (LVDS 350 mV, LVPECL 800 mV), the
+///   crossing at the reference.
+pub fn comparator_ok_roles(m: &BTreeMap<String, f64>, vp: f64, vn: f64, roles: &[&str]) -> bool {
+    let (Some(l), Some(h), Some(t)) = (m.get("vol").copied(), m.get("voh").copied(), m.get("vth").copied()) else { return false };
+    match comparator_kind(roles) {
+        CompKind::Normal => comparator_swings(l, h, vp) && (t - comparator_vref(vp, vn)).abs() < 0.1,
+        CompKind::Single => {
+            let (lo, hi) = comparator_sweep_range(vp, vn);
+            comparator_swings(l.min(h), l.max(h), vp) && t > lo + 0.05 && t < hi - 0.05
+        }
+        CompKind::Diff => l * h < 0.0 && l.abs() >= 0.25 && h.abs() >= 0.25 && (t - comparator_vref(vp, vn)).abs() < 0.1,
     }
 }
 
@@ -1977,8 +2149,8 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     // coarse threshold sweep first (26 points instead of 500): wrong pin orders cost little
                     {
                         let mut cheap = benches[..1].to_vec();
-                        if let Ana::Dc { step, .. } = &mut cheap[0].ana {
-                            *step = 0.04;
+                        if let Ana::Dc { start, stop, step, .. } = &mut cheap[0].ana {
+                            *step = if comparator_kind(roles) == CompKind::Single { (*stop - *start) / 125.0 } else { 0.04 };
                         }
                         w.max_level = if first_guess { u8::MAX } else { 1 };
                         // the 26-point sweep of a model that works takes milliseconds (LM311 9 ms): a raw text that has not finished
@@ -1999,13 +2171,13 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             }
                             continue;
                         }
-                        let mc = pc.as_ref().map(|p| comparator_measures(p)).unwrap_or_default();
+                        let mc = pc.as_ref().map(|p| comparator_measures_for(p, roles)).unwrap_or_default();
                         if first_ran.is_none() {
                             let mut f = oc.clone();
                             f.m = mc.clone();
                             first_ran = Some(f);
                         }
-                        if !comparator_ok_at(&mc, vp, comparator_vref(vp, vn)) {
+                        if !comparator_ok_roles(&mc, vp, vn, roles) {
                             continue;
                         }
                         cheap_pass = Some((oc, mc));
@@ -2037,21 +2209,26 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         }
                         continue;
                     }
-                    let m = plots.as_ref().map(|p| comparator_measures(p)).unwrap_or_default();
+                    let m = plots.as_ref().map(|p| comparator_measures_for(p, roles)).unwrap_or_default();
                     if first_ran.is_none() {
                         let mut f = o.clone();
                         f.m = m.clone();
                         first_ran = Some(f);
                     }
-                    if comparator_ok_at(&m, vp, comparator_vref(vp, vn)) {
+                    if comparator_ok_roles(&m, vp, vn, roles) {
                         let mut o = o;
                         o.m = m.clone();
                         o.m.insert("vp".into(), vp);
                         if vn != 0.0 {
                             o.m.insert("vn".into(), vn);
                         }
-                        // the live comparator is fitted on the 5 V bench only
-                        if (vp, vn) == (5.0, 0.0) {
+                        // the live comparator is fitted on the 5 V bench, on a two-input part with a single output only
+                        if comparator_kind(roles) != CompKind::Normal {
+                            o.reason = match comparator_kind(roles) {
+                                CompKind::Single => format!("Single-input comparator with an internal reference (switches at {:.3} V of a {}..{} V sweep at {vp}/{vn} V); no live-view fit.", m.get("vth").copied().unwrap_or(0.0), comparator_sweep_range(vp, vn).0, comparator_sweep_range(vp, vn).1),
+                                _ => format!("Differential output pair judged on the difference (levels {:.2} / {:.2} V at {vp}/{vn} V); no live-view fit.", m.get("vol").copied().unwrap_or(0.0), m.get("voh").copied().unwrap_or(0.0)),
+                            };
+                        } else if (vp, vn) == (5.0, 0.0) {
                             o.fit = fit_comparator(&m, roles);
                         } else {
                             o.reason = format!("Switches at {vp}/{vn} V (not on the 5 V bench); no live-view fit.");
@@ -2754,9 +2931,12 @@ pub(crate) fn role_search(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, na
     w.timeout = saved_timeout.min(std::time::Duration::from_secs(4));
     // pass 0: the gain scan finds the output and the two inputs from a handful of input sweeps per supply pair instead of one probe per
     // assignment (n^3 of them: the hour-long searches of the 5-14 pin parts); the exhaustive passes follow only when it finds nothing
-    let mut r = search_pass(w, deck, mode, name, pins, class, &allow, true, true, 4, t0 + budget.mul_f64(0.4), usize::MAX, &log);
+    // (a slow model, 0.3-1 s a probe like the Maxim MAX951 / MAX9000 amplifier + comparator + reference blocks, spent 40 % of the budget in
+    // the scan without finishing one supply pair and left the exhaustive search too little: 24 parts that passed on the exhaustive
+    // search alone went broken; the scan gets a fifth of the budget, the exhaustive search up to 85 %)
+    let mut r = search_pass(w, deck, mode, name, pins, class, &allow, true, true, 4, t0 + budget.mul_f64(0.2), usize::MAX, &log);
     if r.found.is_empty() && !w.dead {
-        let r1 = search_pass(w, deck, mode, name, pins, class, &allow, true, false, usize::MAX, t0 + budget.mul_f64(0.7), 60_000, &log);
+        let r1 = search_pass(w, deck, mode, name, pins, class, &allow, true, false, usize::MAX, t0 + budget.mul_f64(0.85), 60_000, &log);
         r.found = r1.found;
         r.probes += r1.probes;
         r.complete = r1.complete;
@@ -2809,9 +2989,14 @@ fn probe_roles_ok(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str
             }
             let vr = comparator_vref(vp, vn);
             let mut bn = comparator_benches_at(roles, vp, vn).remove(0);
-            bn.ana = Ana::Dc { src: "VIN".into(), start: vr - 0.5, stop: vr + 0.5, step: 0.04 };
+            bn.ana = if comparator_kind(roles) == CompKind::Single {
+                let (lo, hi) = comparator_sweep_range(vp, vn);
+                Ana::Dc { src: "VIN".into(), start: lo, stop: hi, step: (hi - lo) / 125.0 }
+            } else {
+                Ana::Dc { src: "VIN".into(), start: vr - 0.5, stop: vr + 0.5, step: 0.04 }
+            };
             *probes += 1;
-            if w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| comparator_ok_at(&comparator_measures(&[p]), vp, vr)).unwrap_or(false) {
+            if w.run_bench_named(deck, &bn, 'X', name, mode).ok().map(|p| comparator_ok_roles(&comparator_measures_for(&[p], roles), vp, vn, roles)).unwrap_or(false) {
                 return true;
             }
         }
@@ -2820,9 +3005,11 @@ fn probe_roles_ok(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str
 }
 
 /// Bench of the gain scan: `a` / `b` on the supplies, every other pin on 100 kΩ to mid-supply except `x`, which a source sweeps through ±0.5 V
-/// around mid-supply. Nodes: `bsa`, `bsb`, `bsp<i>`.
-fn scan_bench(n: usize, a: usize, b: usize, x: usize, vp: f64, vn: f64) -> Bench {
+/// around mid-supply. Nodes: `bsa`, `bsb`, `bsp<i>`. `wide`: the swept pin runs over the whole supply range (a comparator with an internal
+/// reference switches anywhere in it).
+fn scan_bench_range(n: usize, a: usize, b: usize, x: usize, vp: f64, vn: f64, wide: bool) -> Bench {
     let mid = (vp + vn) / 2.0;
+    let (lo, hi) = if wide { comparator_sweep_range(vp, vn) } else { (mid - 0.5, mid + 0.5) };
     let node = |i: usize| -> String {
         if i == a {
             "bsa".into()
@@ -2844,13 +3031,13 @@ fn scan_bench(n: usize, a: usize, b: usize, x: usize, vp: f64, vn: f64) -> Bench
             continue;
         }
         if i == x {
-            els.push(vsrc("VIN", &node(i), "0", Src::Dc(mid - 0.5)));
+            els.push(vsrc("VIN", &node(i), "0", Src::Dc(lo)));
         } else {
             els.push(res(&format!("RX{i}"), &node(i), refnode, 1e5));
         }
     }
     els.push(El::Dut { nodes: (0..n).map(node).collect() });
-    Bench { name: "scan".into(), els, ana: Ana::Dc { src: "VIN".into(), start: mid - 0.5, stop: mid + 0.5, step: 0.05 }, reltol: 1e-4 }
+    Bench { name: "scan".into(), els, ana: Ana::Dc { src: "VIN".into(), start: lo, stop: hi, step: if wide { (hi - lo) / 40.0 } else { 0.05 } }, reltol: 1e-4 }
 }
 
 /// Pins that swing by at least `min_swing` V while pin `x` sweeps: (pin, +1 when it rises with the input, -1 when it falls).
@@ -2877,7 +3064,7 @@ fn scan_responses(p: &Plot, n: usize, a: usize, b: usize, x: usize, min_swing: f
 /// swept pin is its non-inverting input when the output rises and its inverting input when it falls. The roles found go through the same
 /// check as the exhaustive search (`probe_roles_ok`). A dual package gives one role list per channel.
 #[allow(clippy::too_many_arguments)]
-fn scan_roles(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pins: &[String], class: Class, allow: &[Allow], pairs: &[(usize, usize, f64)], deadline: std::time::Instant, log: &dyn Fn(String)) -> RoleSearch {
+fn scan_roles(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pins: &[String], class: Class, allow: &[Allow], pairs: &[(usize, usize, f64)], deadline: std::time::Instant, wide: bool, log: &dyn Fn(String)) -> RoleSearch {
     let n = pins.len();
     // ±5 V (single 5 V), then ±15 V (12 V): power amplifiers do not run below ±10 V
     let levels: [(f64, f64); 2] = if class == Class::Opamp { [(5.0, -5.0), (15.0, -15.0)] } else { [(5.0, 0.0), (12.0, 0.0)] };
@@ -2897,12 +3084,12 @@ fn scan_roles(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pi
                 stopped = true;
                 break 'pairs;
             }
-            let key = format!("sc:{a},{b},{x},{vp}");
+            let key = format!("sc:{a},{b},{x},{vp}{}", if wide { "w" } else { "" });
             if w.skip.contains(&key) {
                 continue;
             }
             probes += 1;
-            let bn = scan_bench(n, a, b, x, vp, vn);
+            let bn = scan_bench_range(n, a, b, x, vp, vn, wide);
             let r = w.run_bench_named(deck, &bn, 'X', name, mode);
             if w.dead {
                 w.hang = Some(key);
@@ -2922,8 +3109,49 @@ fn scan_roles(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pi
                 }
             }
         }
-        log(format!("role_search {name}: scan supplies {a}/{b}: outputs {outs:?}"));
+        log(format!("role_search {name}: {}scan supplies {a}/{b}: outputs {outs:?}", if wide { "wide " } else { "" }));
         let mut tried = 0usize;
+        // wide sweep, comparator: an output driven by exactly one input pin is a single-input part with an internal reference
+        if wide && class == Class::Comparator {
+            for (out, (pos, neg)) in &outs {
+                let mut ins: Vec<usize> = pos.iter().chain(neg.iter()).copied().collect();
+                ins.sort_unstable();
+                ins.dedup();
+                if ins.len() != 1 || tried >= 6 || w.dead {
+                    continue;
+                }
+                // every other pin must be explained (supply, ground, output, a named strobe or NC): a pin that could be a second input
+                // and floats on 1 MOhm would let any two-input comparator pass with a threshold set by its bias current
+                let unexplained = unexplained_pins(allow, &[a, b, *out, ins[0]]);
+                if unexplained > 0 {
+                    log(format!("role_search {name}: wide scan output {out} driven by pin {} only, {unexplained} pins unexplained: no single-input part", ins[0]));
+                    continue;
+                }
+                tried += 1;
+                let mut roles: Vec<&'static str> = (0..n)
+                    .map(|i| if allow[i] == Allow::Fixed("en") { "en" } else if is_ground_name(&pins[i]) { "gnd" } else { "x" })
+                    .collect();
+                roles[a] = "vp";
+                roles[b] = "vn";
+                roles[*out] = "out";
+                roles[ins[0]] = "sig";
+                let key = format!("{roles:?}");
+                if w.skip.contains(&key) {
+                    continue;
+                }
+                let ok = probe_roles_ok(w, deck, mode, name, class, &roles, &[(vp, vn)], &mut probes);
+                if w.dead {
+                    w.hang = Some(key);
+                }
+                log(format!("scan candidate {roles:?} ok={ok}"));
+                if ok {
+                    found.push(roles);
+                    if found.len() >= 3 {
+                        break 'pairs;
+                    }
+                }
+            }
+        }
         for (out, (pos, neg)) in outs {
             for &inp in &pos {
                 for &inn in &neg {
@@ -2963,6 +3191,19 @@ fn scan_roles(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pi
         }
     }
     RoleSearch { found, probes, complete: !stopped }
+}
+
+/// Pins outside `used` that the wide scan cannot explain: one that could be a second input (a number, `IN2`) and one whose name says a
+/// core role (a named `OUT` left unused). Supplies, grounds, strobes and `NC` pins are explained.
+fn unexplained_pins(allow: &[Allow], used: &[usize]) -> usize {
+    (0..allow.len())
+        .filter(|i| !used.contains(i))
+        .filter(|&i| match allow[i] {
+            Allow::Any | Allow::Inputs => true,
+            Allow::Fixed(r) => matches!(r, "inp" | "inn" | "out" | "vp" | "vn"),
+            Allow::Never | Allow::VnOrGnd => false,
+        })
+        .count()
 }
 
 fn can_role(a: Allow, role: &str) -> bool {
@@ -3027,7 +3268,14 @@ fn search_pass(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, p
     pairs.sort_by(|x, y| ((x.2 / 1e-3).ln().abs()).partial_cmp(&((y.2 / 1e-3).ln().abs())).unwrap_or(std::cmp::Ordering::Equal));
     pairs.truncate(max_pairs);
     if scan {
-        let r = scan_roles(w, deck, mode, name, pins, class, allow, &pairs, deadline, log);
+        let mut r = scan_roles(w, deck, mode, name, pins, class, allow, &pairs, deadline, false, log);
+        // a comparator whose reference is inside the part (one signal pin) does not switch within ±0.5 V of mid-supply: sweep the supply range
+        if r.found.is_empty() && class == Class::Comparator && !w.dead {
+            let r2 = scan_roles(w, deck, mode, name, pins, class, allow, &pairs, deadline, true, log);
+            r.found = r2.found;
+            r.probes += r2.probes;
+            r.complete = r.complete && r2.complete;
+        }
         w.fast_opts = false;
         return RoleSearch { found: r.found, probes: probes + r.probes, complete: !stopped && r.complete };
     }
@@ -3523,6 +3771,121 @@ PINATTR SpiceOrder 2
         // an output stuck half way, or one that does not swing, is no comparator
         assert!(!comparator_ok_at(&m(2.0, 3.0), 5.0, 2.5));
         assert!(!comparator_ok_at(&m(2.9, 2.9), 5.0, 2.5));
+    }
+
+    fn pin_names(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn single_input_comparator_is_judged_on_the_swing_inside_the_sweep() {
+        let m = |l: f64, h: f64, t: f64| -> BTreeMap<String, f64> { [("vol".to_string(), l), ("voh".to_string(), h), ("vth".to_string(), t)].into_iter().collect() };
+        let roles = ["vp", "vn", "vn", "sig", "out"];
+        assert_eq!(comparator_kind(&roles), CompKind::Single);
+        // MAX9645: inverting, 0.2 V internal reference: high below it, low above it
+        assert!(comparator_ok_roles(&m(5.0, 0.0, 0.2), 5.0, 0.0, &roles));
+        // MAX9060: non-inverting, 1.236 V
+        assert!(comparator_ok_roles(&m(0.05, 5.0, 1.236), 5.0, 0.0, &roles));
+        // the same numbers on the two-input bench: the threshold is 2.5 V away from mid-supply
+        assert!(!comparator_ok_roles(&m(0.05, 5.0, 1.236), 5.0, 0.0, &["inp", "inn", "vp", "vn", "out"]));
+        // an output that never switches (both ends the same), or one that crosses at the end of the sweep, is no comparator
+        assert!(!comparator_ok_roles(&m(5.0, 5.0, 2.5), 5.0, 0.0, &roles));
+        assert!(!comparator_ok_roles(&m(0.05, 5.0, 0.0), 5.0, 0.0, &roles));
+        // a swing of 0.3 V is no logic output
+        assert!(!comparator_ok_roles(&m(2.4, 2.7, 1.0), 5.0, 0.0, &roles));
+    }
+
+    #[test]
+    fn single_input_bench_sweeps_the_supply_range_without_a_reference() {
+        let b = comparator_benches_at(&["vp", "vn", "vn", "sig", "out"], 5.0, 0.0);
+        let thr = b[0].spice_lines('X', "DUT");
+        assert!(thr.iter().any(|l| l.starts_with(".dc VIN 0 5 5e-3")), "{thr:?}");
+        assert!(!thr.iter().any(|l| l.contains("VREF")), "{thr:?}");
+        // the signal pin is the swept source, the other ground pin is the ground
+        assert!(thr.iter().any(|l| l.starts_with("XDUT bsvp 0 0 bsinp bsout")), "{thr:?}");
+        let step = b[1].spice_lines('X', "DUT");
+        assert!(step.iter().any(|l| l.starts_with("VIN") && l.contains("PULSE(0 5 ")), "{step:?}");
+        // split supplies sweep from the negative rail
+        let b2 = comparator_benches_at(&["vp", "vn", "sig", "out"], 5.0, -5.0);
+        assert!(b2[0].spice_lines('X', "DUT").iter().any(|l| l.starts_with(".dc VIN -5 5 ")));
+    }
+
+    fn wave(x: Vec<f64>, series: &[(&str, Vec<f64>)]) -> Plot {
+        Plot { x, v: series.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(), c: Default::default(), warnings: vec![] }
+    }
+
+    #[test]
+    fn differential_output_is_judged_on_the_difference() {
+        // TLV3604 shaped: OUT+ 1.07 -> 1.44 V, OUT- 1.44 -> 1.07 V while the input crosses 2.5 V
+        let x: Vec<f64> = (0..11).map(|i| 2.0 + 0.1 * i as f64).collect();
+        let op: Vec<f64> = x.iter().map(|v| if *v < 2.5 { 1.07 } else { 1.44 }).collect();
+        let on: Vec<f64> = x.iter().map(|v| if *v < 2.5 { 1.44 } else { 1.07 }).collect();
+        let p = wave(x, &[("v(bsout)", op), ("v(bsoutn)", on)]);
+        let roles = ["inp", "inn", "vp", "vn", "out", "outn"];
+        assert_eq!(comparator_kind(&roles), CompKind::Diff);
+        let m = comparator_measures_for(&[p.clone()], &roles);
+        assert!((m["vol"] + 0.37).abs() < 1e-9 && (m["voh"] - 0.37).abs() < 1e-9, "{m:?}");
+        assert!((m["vth"] - 2.5).abs() < 0.06, "{m:?}");
+        assert!(comparator_ok_roles(&m, 5.0, 0.0, &roles));
+        // the same plot judged on OUT+ alone is a 0.37 V swing: not a logic comparator
+        let single = comparator_measures_for(&[p], &["inp", "inn", "vp", "vn", "out", "x"]);
+        assert!(!comparator_ok_roles(&single, 5.0, 0.0, &["inp", "inn", "vp", "vn", "out", "x"]));
+        // a pair that stays on one side (output stuck) does not pass
+        let stuck: BTreeMap<String, f64> = [("vol".to_string(), 0.4), ("voh".to_string(), 0.8), ("vth".to_string(), 2.5)].into_iter().collect();
+        assert!(!comparator_ok_roles(&stuck, 5.0, 0.0, &roles));
+        // a difference of 50 mV is no LVDS / LVPECL swing
+        let small: BTreeMap<String, f64> = [("vol".to_string(), -0.05), ("voh".to_string(), 0.05), ("vth".to_string(), 2.5)].into_iter().collect();
+        assert!(!comparator_ok_roles(&small, 5.0, 0.0, &roles));
+    }
+
+    #[test]
+    fn wide_scan_accepts_a_single_input_part_only_when_every_pin_is_explained() {
+        // MAX9645: VCC GND GND IN OUT with IN the signal, OUT the output, VCC / GND on the supplies
+        let allow = [Allow::Fixed("vp"), Allow::VnOrGnd, Allow::VnOrGnd, Allow::Any, Allow::Fixed("out")];
+        assert_eq!(unexplained_pins(&allow, &[0, 1, 4, 3]), 0);
+        // the same with a numbered pin left over: it could be the second input
+        let allow = [Allow::Fixed("vp"), Allow::VnOrGnd, Allow::Any, Allow::Any, Allow::Fixed("out")];
+        assert_eq!(unexplained_pins(&allow, &[0, 1, 4, 3]), 1);
+        // TLV7041 sub-block `1 2 OUT VDD VSS`: pin 2 is a second input, and a named OUT left unused is no output
+        let allow = [Allow::Any, Allow::Any, Allow::Fixed("out"), Allow::Fixed("vp"), Allow::Fixed("vn")];
+        assert_eq!(unexplained_pins(&allow, &[3, 4, 1, 0]), 1);
+        assert_eq!(unexplained_pins(&allow, &[3, 4, 2, 0]), 1);
+    }
+
+    #[test]
+    fn lvpecl_and_single_input_pins_get_candidates() {
+        // TLV3604: OUT- is the complementary output
+        let pins = pin_names(&["IN+", "IN-", "VCC", "VEE", "OUT+", "OUT-"]);
+        let c = candidates(Class::Comparator, &pins, None);
+        assert_eq!(c[0], vec!["inp", "inn", "vp", "vn", "out", "x"]);
+        assert!(c.contains(&vec!["inp", "inn", "vp", "vn", "out", "outn"]), "{c:?}");
+        // TLV3605: separate input / output supplies, latch pin, shutdown
+        let pins = pin_names(&["IN+", "IN-", "LEHY", "SHDN", "VCCI", "VCCO", "VEE", "OUT+", "OUT-"]);
+        let c = candidates(Class::Comparator, &pins, None);
+        assert_eq!(c[0], vec!["inp", "inn", "x", "en", "vp", "vp", "vn", "out", "x"]);
+        assert!(c.iter().any(|r| r[8] == "outn" && r[2] == "gnd"), "{c:?}");
+        // MAX9645: one signal pin IN, internal reference
+        let pins = pin_names(&["VCC", "GND", "GND", "IN", "OUT"]);
+        let c = candidates(Class::Comparator, &pins, None);
+        assert!(c.contains(&vec!["vp", "vn", "vn", "sig", "out"]), "{c:?}");
+        // TLV6700: two channels (INA+ / INB-) with internal references: one of the inputs is the signal, the other floats or is tied
+        let pins = pin_names(&["INA+", "INB-", "VDD", "GND", "OUTA", "OUTB"]);
+        let c = candidates(Class::Comparator, &pins, None);
+        assert!(c.contains(&vec!["sig", "x", "vp", "vn", "out", "x"]), "{c:?}");
+        assert!(c.contains(&vec!["x", "sig", "vp", "vn", "out", "x"]), "{c:?}");
+        // TLV1805: SHDN is active high, so the tie-low order must be tried as well
+        let pins = pin_names(&["IN+", "IN-", "SHDN", "V+", "V-", "OUT"]);
+        let c = candidates(Class::Comparator, &pins, None);
+        assert_eq!(c[0], vec!["inp", "inn", "en", "vp", "vn", "out"]);
+        assert!(c.contains(&vec!["inp", "inn", "gnd", "vp", "vn", "out"]), "{c:?}");
+        // a behavioural comparator with one rail pin and no positive supply
+        let pins = pin_names(&["out", "inp", "inm", "vss"]);
+        let c = candidates(Class::Comparator, &pins, None);
+        assert!(c.contains(&vec!["out", "inp", "inn", "vn"]), "{c:?}");
+        // an ordinary IN+ / IN- comparator gets no such variants
+        let pins = pin_names(&["IN+", "IN-", "V+", "V-", "OUT"]);
+        let c = candidates(Class::Comparator, &pins, None);
+        assert!(c.iter().all(|r| !r.contains(&"sig") && !r.contains(&"outn")), "{c:?}");
     }
 
     #[test]
