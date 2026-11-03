@@ -8376,9 +8376,9 @@
   },
   {
    "id": "87b68e56d70236a9",
-   "keep": "ce331f2fd52909c7",
+   "keep": "731e9671734e579b",
    "mpn": "LT1761-SD",
-   "why": "duplicate of LT1761SD (raw:microcap-12/linear.lib:17258); both broken or encrypted; keeper more complete (score 0.555 vs 0.501)",
+   "why": "duplicate of LT1761-SD (ltspice:sub/LT1761.lib:398, a mirror copy of the same file); the microcap LT1761SD keeper (ce331f2fd52909c7) has left the catalog, so this one chains to 731e9671734e579b",
    "score": {
     "keep": 0.555,
     "this": 0.501
