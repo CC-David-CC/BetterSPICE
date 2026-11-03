@@ -364,7 +364,9 @@ export function needsAccurate(d: Doc): boolean {
  *  (the WASM pool would silently use the built-in approximations of those parts). */
 const accurateDesktop = (d: Doc) => D.isDesktop() && needsAccurate(d);
 
-/** `jobs.map(run)` with at most `limit` running at once; results in job order, the first error rejects. */
+/** `jobs.map(run)` with at most `limit` running at once; results in job order, the first error rejects. `done` is not
+ *  called once a job has failed: the runs still in flight when the error came finish later, and their progress would
+ *  put "Running · 67 %" back next to the error after the caller cleared it. */
 async function inParallel<T, R>(jobs: T[], limit: number, run: (j: T, k: number) => Promise<R>, done: (n: number) => void = () => {}): Promise<R[]> {
   const out: R[] = new Array(jobs.length);
   let next = 0, finished = 0, failed = false;
@@ -372,7 +374,7 @@ async function inParallel<T, R>(jobs: T[], limit: number, run: (j: T, k: number)
     while (next < jobs.length && !failed) {
       const k = next++;
       try { out[k] = await run(jobs[k], k); } catch (e) { failed = true; throw e; }
-      done(++finished);
+      if (!failed) done(++finished);
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, jobs.length)) }, lane));
