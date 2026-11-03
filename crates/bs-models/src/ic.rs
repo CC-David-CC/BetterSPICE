@@ -2,6 +2,8 @@
 //! the behavioural fit of our macromodels (bs-parts quick_model) with its measured error.
 
 use crate::bench::{put, x_at, y_at, Ana, Bench, Class, El, Src};
+
+mod gain;
 use crate::convert::Converted;
 use crate::deck::Deck;
 use crate::ng::Plot;
@@ -2079,6 +2081,23 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             // coarse input-range sweeps spent on this model
             const CM_SCANS: usize = 6;
             let mut cm_scans = 0usize;
+            // a follower was found, but the part is no differential pair (the reason to report if nothing better turns up)
+            let mut not_diff: Option<String> = None;
+            let mut gain_scanned = false;
+            // a gain stage on the part's pin orders (a netlist error or a hung ngspice ends the search for a follower, not the gain test;
+            // the raw-text rerun of the pool reports its failures as load errors)
+            macro_rules! gain_exit {
+                () => {
+                    if !w.dead && not_diff.is_none() {
+                        if let Some(r) = first_ran.as_ref() {
+                            let (dk, mode) = if r.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                            if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &gain::LEVELS[..2], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
+                                return gain::gain_outcome(r.clone(), &h, pins);
+                            }
+                        }
+                    }
+                };
+            }
             'rounds: loop {
             for (si, (vp, vn)) in SUPPLIES.into_iter().enumerate() {
                 for roles in &cands {
@@ -2117,6 +2136,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                                 first_broken = Some(oc);
                             }
                             if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
+                                gain_exit!();
                                 return match first_ran {
                                     Some(r) => not_a_buffer(r, &cands, probes, search_complete, pins, first_broken.as_ref()),
                                     None => first_broken.unwrap(),
@@ -2130,6 +2150,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         let mut good = pc.as_ref().map(|p| buffer_ok_at(&p[0], mid, vs)).unwrap_or(false);
                         if !good {
                             debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: follower output {}", pc.as_ref().map(|p| buffer_points(&p[0], mid, vs)).unwrap_or_default()));
+                            // the output is a straight, scaled copy of the input (a fixed-gain or instrumentation amplifier closed on itself settles at
+                            // G / (1 + G) of the input): a gain stage on this pin order, at once
+                            if !w.dead && not_diff.is_none() && pc.as_ref().is_some_and(|p| gain::scaled_copy(&p[0], mid, vs)) {
+                                let (dk, mode) = if oc.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                                if let Some(h) = gain::gain_try(w, dk, mode, name, std::slice::from_ref(roles), &[(vp, vn)], true, std::time::Instant::now() + std::time::Duration::from_secs(20)) {
+                                    return gain::gain_outcome(oc, &h, pins);
+                                }
+                            }
                         }
                         if !good && !w.dead {
                             // it runs but does not follow: some models settle in a wrong operating point (the first sweep point lands on
@@ -2252,6 +2280,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             first_broken = Some(o);
                         }
                         if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
+                            gain_exit!();
                             return match first_ran {
                                 Some(r) => not_a_buffer(r, &cands, probes, search_complete, pins, first_broken.as_ref()),
                                 None => first_broken.unwrap(),
@@ -2281,6 +2310,15 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let mode_conv = o.status == "converted";
                     let use_deck = if mode_conv { &conv.deck } else { deck };
                     let mode = if mode_conv { crate::ng::Mode::Native } else { crate::ng::Mode::Ltpsa };
+                    // class check: an op-amp's two inputs are a differential pair (open-loop gain from the inverting input equal and opposite
+                    // to the one from the non-inverting input); a regulator whose reference pin follows the output is not
+                    if lvl == 0 {
+                        if let Some((ap, an, false)) = gain::differential_pair(w, use_deck, mode, name, roles, vp, vn, cm) {
+                            debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: follows, but the inputs are no differential pair (open-loop gain {ap:.3} from +in, {an:.3} from -in)"));
+                            not_diff.get_or_insert_with(|| format!("Not an op-amp: a pin pair follows (supplies {vp}/{vn} V), but the two inputs are no differential pair (open-loop gain {ap:.3} V/V from the non-inverting input, {an:.3} V/V from the inverting one; pins {}).", pins.join(" ")));
+                            continue;
+                        }
+                    }
                     let pre = opamp_benches_cm(roles, vp, vn, 1e-3, 0.5, 0.0, cm, pts);
                     let mut plots_all = plots.unwrap();
                     let mut ok_all = true;
@@ -2333,10 +2371,36 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     }
                     return o;
                 }
+            // no follower on the first supply: an instrumentation, current-sense, fixed-gain or power amplifier has no feedback pin to close a
+            // unity-gain follower, so its pin orders are tried as a gain stage now (the other supplies of the follower search cost the
+            // job its time: INA823 ran into the 150 s limit before it got here)
+            if si == 0 && !w.dead && not_diff.is_none() {
+                if let Some(r) = first_ran.as_ref() {
+                    let (dk, mode) = if r.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                    if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &gain::LEVELS[..2], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
+                        return gain::gain_outcome(r.clone(), &h, pins);
+                    }
+                    // pins that say nothing: the supplies and inputs of a gain stage from the quiescent current and the input sweeps (cheaper
+                    // than the exhaustive follower search, which would use up the job's time)
+                    if !gain_scanned {
+                        gain_scanned = true;
+                        if let Some(h) = gain::gain_scan(w, dk, mode, name, pins, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
+                            return gain::gain_outcome(r.clone(), &h, pins);
+                        }
+                    }
+                }
+            }
             // none of the conventional or named pin orders buffers at any supply: find the pins electrically (one search; a power
             // amplifier that needs ±15 V or more is not a part with unknown pins)
             if si + 1 == SUPPLIES.len() && !searched && !w.dead {
                 searched = true;
+                // the single supply is the one level the gain stage has not been tried on yet
+                if let Some(r) = first_ran.as_ref().filter(|_| not_diff.is_none()) {
+                    let (dk, mode) = if r.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                    if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &gain::LEVELS[2..], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
+                        return gain::gain_outcome(r.clone(), &h, pins);
+                    }
+                }
                 let r = role_search_job(w, job, lib, deck, conv, name, pins, class, missing.clone());
                 probes = r.probes;
                 search_complete = r.complete;
@@ -2349,7 +2413,13 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             break 'rounds;
             }
             match first_ran {
-                Some(o) => not_a_buffer(o, &cands, probes, search_complete, pins, first_broken.as_ref()),
+                Some(o) => {
+                    let mut o = not_a_buffer(o, &cands, probes, search_complete, pins, first_broken.as_ref());
+                    if let Some(msg) = not_diff {
+                        o.reason = msg;
+                    }
+                    o
+                }
                 None => first_broken.unwrap_or_else(|| Outcome::broken(job, "No bench ran.", "")),
             }
         }

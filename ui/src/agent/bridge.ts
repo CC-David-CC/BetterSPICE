@@ -284,8 +284,13 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       const { fitById, modelById } = await import('../panels/library/catalog');
       const f = await fitById(part.type, part.p.modelId);
       if (f) part.p = { ...f.params, ...(Array.isArray(f.pinmap) ? { pinmap: f.pinmap } : {}), ...part.p };
-      // a vendor subcircuit with no fit runs in the live view as its stored equivalent (bspice models equiv), as placing it
-      // from the library does; Simulate still runs the vendor model
+      // no variant given: the one the library places the model as (an op-amp's 5-pin symbol with supplies; the 3-pin
+      // default left the vendor model's supply pins on 1 GΩ in Simulate)
+      if (part.variant === undefined && part.type !== 'subckt') {
+        const [m, { placeAs }] = await Promise.all([modelById(part.type, part.p.modelId), import('../panels/library/fits')]);
+        const at = m ? placeAs(m, f ?? undefined) : undefined;
+        if (at?.type === part.type && at.variant) part.variant = at.variant;
+      }
       // a vendor subcircuit gets its own pins and part number, as placing it from the library does: without them the box
       // was the default 4-pin "1 2 3 4" X, which Simulate wired to an 8-pin model and the equivalent's pins missed
       if (part.type === 'subckt' && part.p.pinout === undefined) {
@@ -295,6 +300,8 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
           part.p = { pinout: icPinout(m.pins), ...(part.p.title === undefined ? { title: m.mpn } : {}), ...part.p };
         }
       }
+      // a vendor subcircuit with no fit runs in the live view as its stored equivalent (bspice models equiv), as placing it
+      // from the library does; Simulate still runs the vendor model
       if (part.type === 'subckt' && part.p.equiv === undefined) {
         const [{ ensureAllEquivs, lookupIn, partEquiv }, { loadAliases, resolveAlias }] = await Promise.all([import('../panels/library/equivs'), import('../panels/library/aliases')]);
         const aliases = await loadAliases();
