@@ -1114,7 +1114,14 @@ pub fn opamp_benches_ext(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f6
 /// As `opamp_benches_ext` with `rf` Ω between the output and the inverting input in the follower benches (a current-feedback amplifier
 /// needs its feedback resistor: AD844, CLC5xx, EL2xxx, MAX400x); 0: the inverting input is the output node.
 pub fn opamp_benches_rf(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64, rf: f64) -> Vec<Bench> {
-    let mid = (vp + vn) / 2.0;
+    opamp_benches_cm(roles, vp, vn, t_step, over, rf, (vp + vn) / 2.0, 100)
+}
+
+/// As `opamp_benches_rf` with the input biased at `cm` instead of mid-supply (an amplifier whose input range does not reach mid-supply: a PMOS
+/// or NMOS input pair on a 5 V supply) and `pts` points in the swing sweep (a slow model gets a coarser sweep instead of a time-out).
+#[allow(clippy::too_many_arguments)]
+pub fn opamp_benches_cm(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64, rf: f64, cm: f64, pts: usize) -> Vec<Bench> {
+    let mid = cm;
     let vs = (vp - vn) / 2.0;
     let buf = |r: &str| -> Option<String> {
         Some(match r {
@@ -1173,7 +1180,7 @@ pub fn opamp_benches_rf(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64
     st.push(El::Dut { nodes: bn });
     st.extend(bx);
     vec![
-        Bench { name: "swing".into(), els: swing, ana: Ana::Dc { src: "VIN".into(), start: vn - over, stop: vp + over, step: (2.0 * vs + 2.0 * over) / 100.0 }, reltol: 1e-4 },
+        Bench { name: "swing".into(), els: swing, ana: Ana::Dc { src: "VIN".into(), start: vn - over, stop: vp + over, step: (2.0 * vs + 2.0 * over) / pts.max(4) as f64 }, reltol: 1e-4 },
         Bench { name: "openloop".into(), els: olb, ana: Ana::Ac { f1: 0.1, f2: 1e9, ppd: 20 }, reltol: 1e-4 },
         Bench { name: "zout".into(), els: zo, ana: Ana::Ac { f1: 10.0, f2: 1e3, ppd: 5 }, reltol: 1e-4 },
         Bench { name: "step".into(), els: st, ana: Ana::Tran { step: t_step / 1000.0, stop: t_step * 1.2 }, reltol: 1e-4 },
@@ -1193,6 +1200,49 @@ fn buffer_ok_at(p: &Plot, mid: f64, vs: f64) -> bool {
     (0.9..=1.1).contains(&g)
 }
 
+/// A failure reason without ngspice's harmless notes (`Note: gnd in a subcircuit ...`, `Doing analysis at TEMP`, `Reducing trtol`, ...), for the debug log.
+fn real_error(reason: &str) -> String {
+    reason
+        .split(" | ")
+        .filter(|s| {
+            let t = s.trim_start();
+            !(t.starts_with("Note: gnd in a subcircuit") || t.starts_with("Note: Compatibility") || t.starts_with("Doing analysis at TEMP") || t.starts_with("Using SPARSE") || t.contains("Reducing trtol") || t.starts_with("Circuit:") || t.starts_with("Warning: Dynamic gmin") || t.starts_with("Warning: True gmin"))
+        })
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// Where on a coarse swing sweep (`vin` against `v(bsout)`) does the follower follow? The middle of the widest stretch of at least `2 d`
+/// where |vout - vin| < 0.2 V, none when there is no such stretch.
+fn follower_window(p: &Plot, d: f64) -> Option<f64> {
+    let vo = p.get("v(bsout)")?;
+    let n = p.x.len().min(vo.len());
+    let mut best: Option<(f64, f64)> = None;
+    let mut start: Option<usize> = None;
+    for k in 0..=n {
+        let ok = k < n && (vo[k] - p.x[k]).abs() < 0.2;
+        match (ok, start) {
+            (true, None) => start = Some(k),
+            (false, Some(a)) => {
+                let (x0, x1) = (p.x[a], p.x[k - 1]);
+                if x1 - x0 >= 2.0 * d && best.map(|b| x1 - x0 > b.1 - b.0).unwrap_or(true) {
+                    best = Some((x0, x1));
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    best.map(|(a, b)| (a + b) / 2.0)
+}
+
+/// The three follower points `buffer_ok_at` judges, for the debug log (`vin -> vout`).
+fn buffer_points(p: &Plot, mid: f64, vs: f64) -> String {
+    let Some(vo) = p.get("v(bsout)") else { return "no v(bsout)".into() };
+    let d = if vs < 1.5 { 0.25 } else { 0.5 };
+    [-d, 0.0, d].iter().map(|&x| match y_at(&p.x, vo, mid + x) { Some(y) => format!("{:.3}->{:.3}", mid + x, y), None => "?".into() }).collect::<Vec<_>>().join(" ")
+}
+
 fn mag_db(c: (f64, f64)) -> f64 {
     20.0 * c.0.hypot(c.1).max(1e-300).log10()
 }
@@ -1204,12 +1254,17 @@ pub fn opamp_measures(plots: &[Plot], vs: f64) -> BTreeMap<String, f64> {
 
 /// Op-amp measurements between the rails `vp` / `vn` (vout_max/min relative to mid-supply).
 pub fn opamp_measures_at(plots: &[Plot], vp: f64, vn: f64) -> BTreeMap<String, f64> {
+    opamp_measures_cm(plots, vp, vn, (vp + vn) / 2.0)
+}
+
+/// As `opamp_measures_at` with the input biased at `cm` (offset and supply current are read there; the swing stays relative to mid-supply).
+pub fn opamp_measures_cm(plots: &[Plot], vp: f64, vn: f64, cm: f64) -> BTreeMap<String, f64> {
     let mid = (vp + vn) / 2.0;
     let vs = (vp - vn) / 2.0;
     let mut m = BTreeMap::new();
     if let Some(p) = plots.first() {
         if let Some(vo) = p.get("v(bsout)") {
-            put(&mut m, "vos", y_at(&p.x, vo, mid).map(|v| v - mid));
+            put(&mut m, "vos", y_at(&p.x, vo, cm).map(|v| v - cm));
             let mx = vo.iter().cloned().fold(f64::MIN, f64::max) - mid;
             let mn = vo.iter().cloned().fold(f64::MAX, f64::min) - mid;
             put(&mut m, "vout_max", Some(mx));
@@ -1217,8 +1272,8 @@ pub fn opamp_measures_at(plots: &[Plot], vp: f64, vn: f64) -> BTreeMap<String, f
             put(&mut m, "headroom", Some(((vs - mx) + (mn + vs)) / 2.0));
             if let Some(ip) = p.get("i(vp)") {
                 // supply current at mid-supply minus the load current (vout / 10k)
-                let i0 = y_at(&p.x, ip, mid).map(|i| -i);
-                let il = y_at(&p.x, vo, mid).map(|v| v / 10e3).unwrap_or(0.0);
+                let i0 = y_at(&p.x, ip, cm).map(|i| -i);
+                let il = y_at(&p.x, vo, cm).map(|v| v / 10e3).unwrap_or(0.0);
                 put(&mut m, "iq", i0.map(|i| (i - il.max(0.0)).abs()));
             }
         }
@@ -1948,6 +2003,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             let mut probes = 0usize;
             let mut search_complete = false;
             let mut searched = false;
+            // coarse input-range sweeps spent on this model
+            const CM_SCANS: usize = 6;
+            let mut cm_scans = 0usize;
             'rounds: loop {
             for (si, (vp, vn)) in SUPPLIES.into_iter().enumerate() {
                 for roles in &cands {
@@ -1962,6 +2020,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let mut lvl: u8 = 0;
                     // feedback resistor of a current-feedback follower (0: voltage feedback)
                     let mut rf: f64 = 0.0;
+                    // input bias of the follower (mid-supply unless the input pair cannot reach it) and the points of the swing sweep
+                    let mut cm: f64 = mid;
+                    let mut pts: usize = 100;
                     #[allow(unused_assignments)]
                     let cheap_out: Option<Outcome>;
                     // a wrong pin order can make the 100-point sweep take minutes (or hang ngspice): the three
@@ -1971,12 +2032,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         let mut cheap = benches[..1].to_vec();
                         cheap[0].ana = Ana::Dc { src: "VIN".into(), start: mid - d, stop: mid + d, step: d };
                         w.max_level = if first_guess { u8::MAX } else { 1 };
+                        let t_cheap = std::time::Instant::now();
                         let oc = w.run_status(job, lib, deck, conv, &cheap, 'X', name, missing.clone());
                         w.max_level = u8::MAX;
+                        let cheap_secs = t_cheap.elapsed().as_secs_f64();
                         let pc = w.take_plots();
                         if oc.status == "broken" || oc.status == "encrypted" {
                             let load_error = w.last_fail_kind != "run";
-                            debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: {} ({}) {}", oc.status, w.last_fail_kind, crate::parse::shorten(&oc.reason, 160)));
+                            debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: {} ({}) {}", oc.status, w.last_fail_kind, crate::parse::shorten(&real_error(&oc.reason), 400)));
                             if first_broken.is_none() {
                                 first_broken = Some(oc);
                             }
@@ -1992,6 +2055,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             first_ran = Some(oc.clone());
                         }
                         let mut good = pc.as_ref().map(|p| buffer_ok_at(&p[0], mid, vs)).unwrap_or(false);
+                        if !good {
+                            debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: follower output {}", pc.as_ref().map(|p| buffer_points(&p[0], mid, vs)).unwrap_or_default()));
+                        }
                         if !good && !w.dead {
                             // it runs but does not follow: some models settle in a wrong operating point (the first sweep point lands on
                             // a clamp's other branch, OPAx241; a self-biased CMOS stage stays in its zero-current state, NJU7098)
@@ -2025,13 +2091,52 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                                 }
                             }
                         }
-                        debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: runs ({}) follower {good} (relax level {lvl}, rf {rf})", oc.status));
+                        if !good && !w.dead && cm_scans < CM_SCANS && vs >= 1.5 && std::ptr::eq(roles, &cands[0]) {
+                            // the input pair may not reach mid-supply (PMOS or NMOS pair on a 5 V supply): one coarse sweep over the whole supply range,
+                            // then the follower is judged at the middle of the widest stretch where it follows
+                            cm_scans += 1;
+                            let conv_mode = oc.status == "converted";
+                            let (dk, mode) = if conv_mode { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                            let sweep = opamp_benches_cm(roles, vp, vn, 1e-3, -0.1, 0.0, mid, 30).remove(0);
+                            if let Some(p) = run_one(w, dk, &sweep, name, mode) {
+                                let d = if vs < 1.5 { 0.25 } else { 0.5 };
+                                let win = follower_window(&p, d);
+                                debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: input range of the follower {win:?}"));
+                                // a multiple of 0.25 V, so the three points of the check sit exactly on the sweep's grid
+                                if let Some(c) = win.map(|c| (c * 4.0).round() / 4.0).filter(|c| (c - mid).abs() > 0.05) {
+                                    let mut chk = opamp_benches_cm(roles, vp, vn, 1e-3, 0.5, 0.0, c, 100).remove(0);
+                                    chk.ana = Ana::Dc { src: "VIN".into(), start: c - d, stop: c + d, step: d };
+                                    if let Some(p) = run_one(w, dk, &chk, name, mode) {
+                                        debug_log(format!("opamp {name} supplies {vp}/{vn}: follower at input bias {c:.2} V: {}", buffer_points(&p, c, vs)));
+                                        if buffer_ok_at(&p, c, vs) {
+                                            good = true;
+                                            cm = c;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: runs ({}) follower {good} (relax level {lvl}, rf {rf}, input bias {cm:.2} V)", oc.status));
                         if !good {
                             continue;
                         }
+                        // a slow model: the 100-point sweep past the rails would run into the time limit, so it gets fewer points
+                        // (the three cheap points took `cheap_secs`, loading the model included)
+                        if cheap_secs > 0.24 {
+                            pts = ((8.0 / (cheap_secs / 3.0)) as usize).clamp(12, 100);
+                        }
                         cheap_out = Some(oc);
                     }
-                    let benches = if rf > 0.0 { opamp_benches_rf(roles, vp, vn, 1e-3, 0.5, rf) } else { benches };
+                    // the raw text of this model hung or crashed ngspice in the swing sweep (the pool reruns the job on the converted deck): the
+                    // sweep stays inside the rails and has fewer points, since the points past a rail are where the input structures stall
+                    let inside_first = lvl == 0 && job.raw_failed.as_ref().is_some_and(|(r, _, _)| r.contains("did not finish") || r.contains("No answer within") || r.contains("crashed the worker"));
+                    let benches = if inside_first {
+                        opamp_benches_cm(roles, vp, vn, 1e-3, -0.3, rf, cm, pts.min(40))
+                    } else if rf > 0.0 || cm != mid || pts != 100 {
+                        opamp_benches_cm(roles, vp, vn, 1e-3, 0.5, rf, cm, pts)
+                    } else {
+                        benches
+                    };
                     let (mut o, mut plots) = if lvl > 0 {
                         // the whole swing sweep at the relax level the follower needed
                         let o = cheap_out.clone().unwrap();
@@ -2046,14 +2151,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         w.max_level = u8::MAX;
                         (o, w.take_plots())
                     };
-                    let mut narrow = false;
+                    let mut narrow = inside_first;
                     if o.status == "broken" && w.last_fail_kind == "run" && !w.dead && (first_guess || searched) && lvl == 0 {
                         // driving the input 0.5 V past a rail does not converge for some models (input protection
                         // structures): judge the follower on a sweep that stays inside the rails
                         let half = (vp - vn) / 2.0;
                         let overs: Vec<f64> = if half >= 2.0 { vec![-0.3, -(half - 1.5)] } else { vec![-0.2] };
                         for over in overs {
-                            let nb = opamp_benches_ext(roles, vp, vn, 1e-3, over);
+                            let nb = opamp_benches_cm(roles, vp, vn, 1e-3, over, 0.0, cm, pts);
                             w.max_level = 1;
                             let o2 = w.run_status(job, lib, deck, conv, &nb[..1], 'X', name, missing.clone());
                             w.max_level = u8::MAX;
@@ -2069,6 +2174,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     if o.status == "broken" || o.status == "encrypted" {
                         // a netlist error does not depend on pins or supply; a dead ngspice cannot go on
                         let load_error = w.last_fail_kind != "run";
+                        debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: swing sweep after a follower: {} ({}) {}", o.status, w.last_fail_kind, crate::parse::shorten(&real_error(&o.reason), 400)));
                         if first_broken.is_none() {
                             first_broken = Some(o);
                         }
@@ -2080,7 +2186,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         }
                         continue;
                     }
-                    let ok = plots.as_ref().map(|p| buffer_ok_at(&p[0], mid, vs)).unwrap_or(false);
+                    let ok = plots.as_ref().map(|p| buffer_ok_at(&p[0], cm, vs)).unwrap_or(false);
                     if first_ran.is_none() {
                         first_ran = Some(o.clone());
                     }
@@ -2091,7 +2197,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         // current-feedback follower: the swing sweep gives offset, output swing and supply current; the voltage-feedback
                         // open-loop benches and live-view fit do not apply
                         let mut o = o;
-                        o.m = opamp_measures_at(&plots.unwrap(), vp, vn);
+                        o.m = opamp_measures_cm(&plots.unwrap(), vp, vn, cm);
                         o.m.insert("vs".into(), vs);
                         o.m.insert("cfa_rf".into(), rf);
                         o.fit = None;
@@ -2102,7 +2208,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let mode_conv = o.status == "converted";
                     let use_deck = if mode_conv { &conv.deck } else { deck };
                     let mode = if mode_conv { crate::ng::Mode::Native } else { crate::ng::Mode::Ltpsa };
-                    let pre = opamp_benches_at(roles, vp, vn, 1e-3);
+                    let pre = opamp_benches_cm(roles, vp, vn, 1e-3, 0.5, 0.0, cm, pts);
                     let mut plots_all = plots.unwrap();
                     let mut ok_all = true;
                     for b in &pre[1..3] {
@@ -2114,7 +2220,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             }
                         }
                     }
-                    let mut m = opamp_measures_at(&plots_all, vp, vn);
+                    let mut m = opamp_measures_cm(&plots_all, vp, vn, cm);
                     if narrow {
                         // the swing sweep stopped short of the rails: no output-swing numbers
                         for k in ["vout_max", "vout_min", "headroom"] {
@@ -2123,11 +2229,11 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     }
                     let gbw = m.get("gbw").copied().unwrap_or(1e6);
                     let t_step = (20.0 / gbw).clamp(2e-6, 20e-3).max(4.0 / m.get("slew").copied().unwrap_or(1e9));
-                    let st = opamp_benches_at(roles, vp, vn, t_step);
+                    let st = opamp_benches_cm(roles, vp, vn, t_step, 0.5, 0.0, cm, pts);
                     if ok_all {
                         if let Some(p) = run_graded(w, use_deck, conv, &st[3], name, mode, lvl) {
                             plots_all.push(p);
-                            m = opamp_measures_at(&plots_all, vp, vn);
+                            m = opamp_measures_cm(&plots_all, vp, vn, cm);
                             if narrow {
                                 for k in ["vout_max", "vout_min", "headroom"] {
                                     m.remove(k);
@@ -2141,6 +2247,10 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         o.m.insert("swing_narrow".into(), 1.0);
                     }
                     o.m.insert("vs".into(), vs);
+                    if cm != mid {
+                        // the follower works with the input biased here, not at mid-supply
+                        o.m.insert("input_bias".into(), cm);
+                    }
                     if vn == 0.0 {
                         o.m.insert("single_supply".into(), vp);
                     }
@@ -3960,6 +4070,32 @@ PINATTR SpiceOrder 2
         // split supplies sweep from the negative rail
         let b2 = comparator_benches_at(&["vp", "vn", "sig", "out"], 5.0, -5.0);
         assert!(b2[0].spice_lines('X', "DUT").iter().any(|l| l.starts_with(".dc VIN -5 5 ")));
+    }
+
+    #[test]
+    fn follower_window_finds_the_input_range_of_a_one_sided_input_pair() {
+        // PMOS-input shaped (NJU7019 on ±2.5 V): follows from the negative rail up to about 0 V, flat above
+        let x: Vec<f64> = (0..=20).map(|k| -2.4 + 0.2 * k as f64).collect();
+        let y: Vec<f64> = x.iter().map(|&v| if v <= 0.0 { v - 0.01 } else { 0.06 }).collect();
+        let p = wave(x, &[("v(bsout)", y)]);
+        let c = follower_window(&p, 0.5).expect("a stretch where it follows");
+        assert!((-2.4..=-0.5).contains(&c) && (c + 1.2).abs() < 0.3, "{c}");
+        // a part that never follows, and one that follows over less than 2 d
+        let x: Vec<f64> = (0..=20).map(|k| -2.0 + 0.2 * k as f64).collect();
+        assert!(follower_window(&wave(x.clone(), &[("v(bsout)", vec![0.0; 21])]), 0.5).is_none());
+        let y: Vec<f64> = x.iter().map(|&v| if (v + 1.0).abs() < 0.3 { v } else { 3.0 }).collect();
+        assert!(follower_window(&wave(x, &[("v(bsout)", y)]), 0.5).is_none());
+    }
+
+    #[test]
+    fn follower_benches_take_the_input_bias_and_the_sweep_points() {
+        let b = opamp_benches_cm(&["inp", "inn", "vp", "vn", "out"], 2.5, -2.5, 1e-3, 0.5, 0.0, -1.25, 20);
+        let l = b[0].spice_lines('X', "DUT");
+        assert!(l.iter().any(|s| s.starts_with("VIN") && s.contains("-1.25")), "{l:?}");
+        assert!(l.iter().any(|s| s.starts_with(".dc VIN -3 3 0.3")), "{l:?}");
+        // the default bench is the mid-supply one with 100 points
+        let d = opamp_benches_rf(&["inp", "inn", "vp", "vn", "out"], 2.5, -2.5, 1e-3, 0.5, 0.0);
+        assert!(d[0].spice_lines('X', "DUT").iter().any(|s| s.starts_with(".dc VIN -3 3 0.06")));
     }
 
     fn wave(x: Vec<f64>, series: &[(&str, Vec<f64>)]) -> Plot {
