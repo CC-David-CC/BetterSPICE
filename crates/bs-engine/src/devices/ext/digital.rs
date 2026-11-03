@@ -165,6 +165,8 @@ pub enum SeqKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SeqSpec {
     pub kind: SeqKind,
+    /// J (and K) inputs of a JK flip-flop: 1 to 3, ANDed
+    pub nj: u8,
     pub set: bool,
     pub rst: bool,
     pub oe: bool,
@@ -193,13 +195,15 @@ pub fn seq_parse(v: &str) -> Option<(SeqSpec, bool)> {
         Some(b) => (b, true),
         None => (v, false),
     };
-    let kind = match v {
-        "ff_d" => SeqKind::D,
-        "ff_jk" => SeqKind::Jk,
-        "latch_d" => SeqKind::Latch,
+    let (kind, nj) = match v {
+        "ff_d" => (SeqKind::D, 1),
+        "ff_jk" => (SeqKind::Jk, 1),
+        "ff_jk2" => (SeqKind::Jk, 2),
+        "ff_jk3" => (SeqKind::Jk, 3),
+        "latch_d" => (SeqKind::Latch, 1),
         _ => return None,
     };
-    Some((SeqSpec { kind, set, rst, oe, nq }, p))
+    Some((SeqSpec { kind, nj, set, rst, oe, nq }, p))
 }
 
 /// Pin names of a sequential variant (leaked once per variant string: there are few).
@@ -214,7 +218,11 @@ fn seq_pins(v: &str) -> Option<&'static [&'static str]> {
     }
     let mut names: Vec<&'static str> = match s.kind {
         SeqKind::D => vec!["d", "clk"],
-        SeqKind::Jk => vec!["j", "k", "clk"],
+        SeqKind::Jk => match s.nj {
+            1 => vec!["j", "k", "clk"],
+            2 => vec!["j", "j2", "k", "k2", "clk"],
+            _ => vec!["j", "j2", "j3", "k", "k2", "k3", "clk"],
+        },
         SeqKind::Latch => vec!["d", "en"],
     };
     if s.set {
@@ -642,7 +650,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 }
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    matches!(kind, "logic" | "gate").then(|| vec![ge0("tpd"), gt0("vcc"), range("od", 0.0, 1.0), range("schmitt", 0.0, 1.0), range("neg", 0.0, 1.0), range("slow", 0.0, 1.0), range("jinv", 0.0, 1.0), range("kinv", 0.0, 1.0), range("mod", 2.0, 65536.0), range("inv", 0.0, 255.0), range("sclr", 0.0, 1.0), range("sld", 0.0, 1.0)])
+    matches!(kind, "logic" | "gate").then(|| vec![ge0("tpd"), gt0("vcc"), range("od", 0.0, 1.0), range("schmitt", 0.0, 1.0), range("neg", 0.0, 1.0), range("slow", 0.0, 1.0), range("jinv", 0.0, 1.0), range("kinv", 0.0, 1.0), range("mod", 2.0, 65536.0), range("jmask", 0.0, 7.0), range("kmask", 0.0, 7.0), range("inv", 0.0, 255.0), range("sclr", 0.0, 1.0), range("sld", 0.0, 1.0)])
 }
 
 pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
@@ -739,7 +747,7 @@ enum Func {
     Buf { inv: bool },
     Tri { inv: bool },
     /// flip-flop or latch unit (`seq_parse`): spec, falling edge / active-low enable, active-low set / reset, J / K inverted
-    Seq { s: SeqSpec, neg: bool, slow: bool, jinv: bool, kinv: bool },
+    Seq { s: SeqSpec, neg: bool, slow: bool, jinv: bool, kinv: bool, jm: u32, km: u32 },
     /// counter unit (`cnt_parse`)
     Cnt { s: CntSpec, c: CntCfg },
     /// shift register unit (`sr_parse`)
@@ -826,7 +834,7 @@ impl Chip {
                 let pins = gate_pins(v).unwrap();
                 let nin = pins.iter().take_while(|n| !matches!(**n, "q")).count();
                 let nout = if s.nq { 1 } else { 2 };
-                let f = Func::Seq { s, neg: p.num("neg", 0.0) >= 0.5, slow: p.num("slow", 0.0) >= 0.5, jinv: p.num("jinv", 0.0) >= 0.5, kinv: p.num("kinv", 0.0) >= 0.5 };
+                let f = Func::Seq { s, neg: p.num("neg", 0.0) >= 0.5, slow: p.num("slow", 0.0) >= 0.5, jinv: p.num("jinv", 0.0) >= 0.5, kinv: p.num("kinv", 0.0) >= 0.5, jm: p.num("jmask", 0.0) as u32, km: p.num("kmask", 0.0) as u32 };
                 return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + nout], f, Family::Hc);
             }
             if let Some((s, _)) = cnt_parse(v) {
@@ -1199,8 +1207,9 @@ impl Chip {
             }
             Func::Xor { inv } => (((b(0) != b(1)) != inv) as u64, all),
             Func::Buf { inv } => ((b(0) != inv) as u64, all),
-            Func::Seq { s, neg, slow, jinv, kinv } => {
-                let nd = if s.kind == SeqKind::Jk { 2 } else { 1 };
+            Func::Seq { s, neg, slow, jinv, kinv, jm, km } => {
+                let nj = s.nj as usize;
+                let nd = if s.kind == SeqKind::Jk { 2 * nj } else { 1 };
                 let ck = nd as u32;
                 let mut nx = ck + 1;
                 let mut take = |on: bool| {
@@ -1220,7 +1229,10 @@ impl Chip {
                     }
                     SeqKind::Jk => {
                         if edge {
-                            q = match (b(0) != jinv, b(1) != kinv) {
+                            // J and K are the AND of their inputs; bit i of `jmask` / `kmask` inverts input i (`jinv` / `kinv` the first)
+                            let jv = (0..nj).all(|t| b(t as u32) != (jm >> t & 1 == 1 || (t == 0 && jinv)));
+                            let kv = (0..nj).all(|t| b((nj + t) as u32) != (km >> t & 1 == 1 || (t == 0 && kinv)));
+                            q = match (jv, kv) {
                                 (false, false) => q,
                                 (true, false) => true,
                                 (false, true) => false,
