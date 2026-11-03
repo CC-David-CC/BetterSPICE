@@ -3789,6 +3789,16 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
     }
     let name = toks[0].clone();
     let first = name.chars().next().unwrap().to_ascii_lowercase();
+    // another element reads the resistor's current (`B7 vcc com I=... i(r3) ...`, Micro-Cap CS517x): ngspice can probe the current of a
+    // voltage source only, so a zero-volt source in series carries it and the reads follow it
+    if first == 'r' && toks.len() > 3 && toks[1] != format!("{name}_m") && current_is_read(cx, &name) {
+        cx.emit(k, format!("V{name}_i {} {name}_m 0", toks[1]));
+        cx.renames.push((name.clone(), format!("V{name}_i")));
+        cx.rule("I(R) read->zero-volt source in series");
+        let mut t2 = toks.clone();
+        t2[1] = format!("{name}_m");
+        return convert_passive(cx, k, &t2.join(" "));
+    }
     // LTspice value written as a bare parenthesised expression (`rg gatein gate (.6*1077/aWg)`, EPC GaN FETs):
     // ngspice needs braces
     if matches!(first, 'r' | 'c' | 'l') && toks.len() > 3 && toks[3].starts_with('(') && toks[3].ends_with(')') && !toks[3].contains('{') && spice_num(&toks[3]).is_none() {
@@ -4706,6 +4716,14 @@ mod tests {
         let t = c.deck.text();
         let b = t.lines().find(|l| l.starts_with("BS1")).unwrap_or("");
         assert!(b.contains("((0.5)+(0.2))/2") && !b.contains("0.5.0"), "{t}");
+    }
+
+    #[test]
+    fn resistor_current_read_by_a_behavioural_source_gets_a_series_probe() {
+        // CS5171: `B7 vcc com I=v(enable) * (i(r3) * ...)`: ngspice probes voltage sources only
+        let c = conv(".subckt TOP a b\nR3 a b 10\nB7 a 0 I=i(r3)*2\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("VR3_i a R3_m 0") && t.contains("R3 R3_m b 10") && t.to_ascii_lowercase().contains("i(vr3_i)"), "{t}");
     }
 
     #[test]
