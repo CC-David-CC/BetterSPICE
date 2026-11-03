@@ -54,13 +54,15 @@ pub struct RegPins {
     pub outs: Vec<usize>,
     /// outputs the unit has no counterpart for (carry out, borrow, terminal count, the other outputs of a `last` register)
     pub open: Vec<usize>,
+    /// the bench's clock idle level when it is not the default (see `idle_high`)
+    pub hi: Option<bool>,
 }
 
 impl RegPins {
     /// Does the clock idle high (the pulse is a low pulse)? Two-clock counters (the other clock must be high) and registers with mode
     /// pins S0 / S1, which a datasheet lets change only while the clock is high.
     fn idle_high(&self) -> bool {
-        self.clock_count() == 2 || self.ins.iter().any(|x| x.role == RR::S0)
+        self.clock_count() == 2 || self.hi.unwrap_or_else(|| self.ins.iter().any(|x| x.role == RR::S0) || matches!(self.spec, RegSpec::Sr(r) if r.en))
     }
     fn clock_count(&self) -> usize {
         self.ins.iter().filter(|x| matches!(x.role, RR::Clk | RR::Dn)).count()
@@ -277,7 +279,7 @@ fn cnt_reading(names: &[String]) -> Option<RegPins> {
     for &p in &data {
         ins.push(RIn { role: RR::Data, pin: p, low: false });
     }
-    Some(RegPins { spec: RegSpec::Cnt(spec), ins, outs: qs, open })
+    Some(RegPins { spec: RegSpec::Cnt(spec), ins, outs: qs, open, hi: None })
 }
 
 fn sr_reading(names: &[String]) -> Option<RegPins> {
@@ -395,7 +397,7 @@ fn sr_reading(names: &[String]) -> Option<RegPins> {
             ins.push(RIn { role: RR::Data, pin: p, low: false });
         }
     }
-    Some(RegPins { spec: RegSpec::Sr(spec), ins, outs, open })
+    Some(RegPins { spec: RegSpec::Sr(spec), ins, outs, open, hi: None })
 }
 
 // ------------------------------------------------------------------------------------------------------ the bench
@@ -728,6 +730,21 @@ pub struct RegCheck {
 
 /// Measure a counter or shift register. Ok(Err(why)) when no reading of the pins reproduces the vendor model.
 pub fn measure_reg(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64) -> Result<Result<RegCheck, String>, NgFail> {
+    // the clock idles at the level its controls need (see `idle_high`); a part the bench cannot read that way is tried the other way
+    let first = rp.idle_high();
+    let mut last = Err(String::new());
+    for hi in if rp.clock_count() == 2 { vec![true] } else { vec![first, !first] } {
+        let mut r2 = rp.clone();
+        r2.hi = Some(hi);
+        last = measure_reg_at(rig, names, &r2, vdd)?;
+        if last.is_ok() {
+            break;
+        }
+    }
+    Ok(last)
+}
+
+fn measure_reg_at(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64) -> Result<Result<RegCheck, String>, NgFail> {
     let flip = flippable(rp);
     let guess: Vec<bool> = flip.iter().map(|&k| guess_idle(&rp.ins[k])).collect();
     let cands = candidates(rp);
