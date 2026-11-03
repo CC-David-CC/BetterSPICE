@@ -1,9 +1,9 @@
 {
 "about":"catalog id -> working replacement (tools/model-index/replace.py; baked as replacedBy by bake.py)",
 "counts":{
-"broken":4282,
+"broken":4161,
 "encrypted":691,
-"replaced_broken":405,
+"replaced_broken":404,
 "external bench.json: id not in catalog":435,
 "external bench.json: used (names not comparable)":5,
 "external bench.json: original works now":4,
@@ -619,13 +619,6 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S10K115 = S10K115/SIE), Siemens, runs unmodified"
-},
-"35513614bee00648":{
-"id":"58730b2a48811b10",
-"mpn":"LM73605",
-"kind":"regulator",
-"origin":"bordodynov",
-"reason":"fails in ngspice; same part (LM73605 = LM73605_TRANS), Texas Instruments, runs after conversion"
 },
 "371ad06976a011f8":{
 "id":"84d892ad7d3939e9",
