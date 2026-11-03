@@ -77,6 +77,12 @@ pub fn numeric_list(params: &[Param], env: &HashMap<String, f64>) -> Result<Vec<
 /// A bare number followed by a stray `+n` / `-n` (`-5.00-5`): the leading number, as ngspice's INPevaluate reads it. None for
 /// anything with braces, parentheses, blanks or identifiers, which are real expressions.
 fn ngspice_number_prefix(v: &str) -> Option<f64> {
+    ngspice_number_prefix_text(v).and_then(spice_num)
+}
+
+/// The text of the leading number in [`ngspice_number_prefix`] (`-5.00` of `-5.00-5`); the converter writes it back so the
+/// converted card reads as ngspice reads the vendor text, not as the expression -10.
+pub(crate) fn ngspice_number_prefix_text(v: &str) -> Option<&str> {
     let t = v.trim();
     if t.contains(['{', '(', ' ', '*', '/', '^']) {
         return None;
@@ -87,7 +93,7 @@ fn ngspice_number_prefix(v: &str) -> Option<f64> {
     if !t[k + 1..].bytes().all(|c| c.is_ascii_digit() || c == b'.') || k + 1 >= t.len() {
         return None;
     }
-    spice_num(&t[..k])
+    spice_num(&t[..k]).map(|_| &t[..k])
 }
 
 /// Keys that never change a 27 °C DC / transient result (noise, metadata, temperature

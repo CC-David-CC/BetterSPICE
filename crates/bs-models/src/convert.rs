@@ -60,7 +60,11 @@ impl Converted {
 
 /// Rules without which ngspice fails on the vendor text as written (not just a syntax nicety): ksubthres below
 /// [`VDMOS_KSUBTHRES_MIN`] makes every operating point with the gate driven diverge ("timestep too small").
-pub const NGSPICE_REQUIRED_RULES: &[&str] = &["VDMOS ksubthres raised (ngspice exp() overflow)"];
+pub const NGSPICE_REQUIRED_RULES: &[&str] = &["VDMOS ksubthres raised (ngspice exp() overflow)", RKM_MODEL_RULE];
+
+/// An RKM number in a `.model` card (`Lambda=1m2`) written out (1.2m). ngspice reads the card as written with 1m, so the
+/// converted text is the one that means what the LTspice author meant (required: the raw text runs, with another value).
+pub const RKM_MODEL_RULE: &str = "RKM number in a .model card (LTspice 1m2 = 1.2m)";
 
 /// ngspice parameter names per model type (ngspice-47 `*.c` IFparm tables), used to drop vendor
 /// parameters ngspice would reject in native mode.
@@ -2130,6 +2134,38 @@ fn map_braces(s: &str, f: impl Fn(&str) -> (String, Vec<&'static str>, Vec<Strin
         }
         out.push(chars[i]);
         i += 1;
+/// A whole `.model` parameter value in RKM notation: digits, one scale letter, digits (`1m2` = 1.2m, `6f32`, `71p2`).
+/// Returns (integer part, scale letter, fraction digits).
+fn rkm_token(v: &str) -> Option<(&str, char, &str)> {
+    let v = v.trim();
+    let neg = v.starts_with('-') as usize;
+    let b = v.as_bytes();
+    let mut j = neg;
+    while j < b.len() && b[j].is_ascii_digit() {
+        j += 1;
+    }
+    if j == neg || j + 1 >= b.len() || !"pnumkgtfPNUMKGTF".contains(b[j] as char) {
+        return None;
+    }
+    let tail = &v[j + 1..];
+    (!tail.is_empty() && tail.bytes().all(|c| c.is_ascii_digit())).then(|| (&v[..j], b[j] as char, tail))
+}
+
+/// What a `.model` card's number `1m2` means, by the dialect of the file it comes from.
+///
+/// RKM notation (the letter as the decimal point, `1m2` = 1.2m) is LTspice's (its help lists `4k7`); libraries the dialect
+/// vote cannot place ("generic": KiCad / community collections, most of them LTspice-made) use it too, since no other
+/// reading of `Lambda=1m2` exists. PSpice and HSPICE have no RKM: they read `1m` and ignore what follows the scale letter
+/// (as ngspice does), so the card stays as written and the live view takes the same value (see [`model_number_text`]).
+/// Returns the text to emit and whether it differs from the vendor's.
+pub fn model_number_text(dialect: &str, v: &str) -> Option<(String, bool)> {
+    let (int, scale, frac) = rkm_token(v)?;
+    match dialect {
+        "pspice" | "hspice" => Some((format!("{int}{scale}"), false)),
+        _ => Some((format!("{int}.{frac}{scale}"), true)),
+    }
+}
+
     }
     out
 }
@@ -2472,7 +2508,21 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
         cx.rule(".model level/version moved first");
     }
     let plist: Vec<String> = params.iter().map(|p| match &p.value {
-        Some(v) => format!("{}={}", p.key, model_value(cx, k, v)),
+        Some(v) => match model_number_text(cx.dialect, v) {
+            Some((t, true)) => {
+                cx.rule(RKM_MODEL_RULE);
+                format!("{}={}", p.key, t)
+            }
+            Some((_, false)) => format!("{}={}", p.key, v),
+            None => match crate::map::ngspice_number_prefix_text(v) {
+                // `VTO=-5.00-5` (2N3993 / 2N3994 / JN3993 cards): ngspice reads -5.00, numparam would make it the expression -10
+                Some(t) => {
+                    cx.rule("number with a stray +n / -n suffix->leading number");
+                    format!("{}={}", p.key, t)
+                }
+                None => format!("{}={}", p.key, model_value(cx, k, v)),
+            },
+        },
         None => p.key.clone(),
     }).collect();
     cx.emit(k, format!(".model {} {}({})", name, mtype, plist.join(" ")));
@@ -2597,6 +2647,7 @@ fn aux_calls(cx: &mut Ctx, k: usize, e: &str) -> String {
     let c: Vec<char> = e.chars().collect();
     let mut out = String::with_capacity(e.len());
     let mut i = 0;
+    // RKM numbers in the card (`Lambda=1m2`): LTspice reads 1.2m, ngspice and PSpice read 1m. See model_number_text.
     while i < c.len() {
         if c[i].is_ascii_alphabetic() || c[i] == '_' {
             let st = i;
@@ -4291,6 +4342,50 @@ mod tests {
     #[test]
     fn ltspice_schmitt_rhigh_rlow_wired_or() {
         if bs_ngspice::find_library().is_none() {
+    fn conv_as(text: &str, root: &str, dialect: &str) -> Converted {
+        let mut lib = Library::new();
+        lib.load_text(Path::new("mem/t.lib"), text);
+        let r = lib.find(root).unwrap();
+        let d = closure(&lib, r);
+        convert(&lib, &d, dialect)
+    }
+
+    #[test]
+    fn rkm_numbers_in_model_cards_follow_the_dialect() {
+        // J2SK389BL (JFET2.lib): LTspice reads Lambda=1m2 as 1.2m, Is=6f32 as 6.32f, Cgs=71p2 as 71.2p; ngspice and PSpice read 1m / 6f / 71p
+        let card = ".model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
+";
+        for d in ["ltspice", "generic"] {
+            let c = conv_as(card, "J2SK389BL", d);
+            let t = c.deck.text().to_ascii_lowercase();
+            assert!(t.contains("lambda=1.2m") && t.contains("is=6.32f") && t.contains("cgs=71.2p") && t.contains("cgd=18.9p"), "{d}: {t}");
+            assert!(t.contains("beta=6m") && t.contains("vto=-2.5"), "{d}: {t}");
+            assert!(c.rules.contains_key(RKM_MODEL_RULE), "{d}");
+            // the raw text runs in ngspice with other values: the accurate path takes the converted text
+            assert_eq!(c.required(), Some(RKM_MODEL_RULE), "{d}");
+        }
+        for d in ["pspice", "hspice"] {
+            let c = conv_as(card, "J2SK389BL", d);
+            let t = c.deck.text().to_ascii_lowercase();
+            assert!(t.contains("lambda=1m2") && t.contains("is=6f32"), "{d}: {t}");
+            assert!(!c.rules.contains_key(RKM_MODEL_RULE) && c.required().is_none(), "{d}");
+        }
+        // `VTO=-5.00-5` (2N3993 / JN3994, not RKM): the converted card reads -5.00, as ngspice reads the vendor text
+        let c = conv_as(".MODEL JN3993 PJF (VTO=-5.00-5 BETA=7M LAMBDA=12.4M RD=14)
+", "JN3993", "generic");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("vto=-5.00 ") && !t.contains("vto={"), "{t}");
+        // what the live view reads
+        assert_eq!(model_number_text("ltspice", "1m2"), Some(("1.2m".into(), true)));
+        assert_eq!(model_number_text("generic", "-5k5"), Some(("-5.5k".into(), true)));
+        assert_eq!(model_number_text("pspice", "1m2"), Some(("1m".into(), false)));
+        assert_eq!(model_number_text("hspice", "6f32"), Some(("6f".into(), false)));
+        // plain numbers, expressions and scale words are not RKM
+        for v in ["1m", "1.2m", "2e-3", "10meg", "5mil", "1e3", "{1m2}", "6.32f", "4k7x", "m2"] {
+            assert_eq!(model_number_text("ltspice", v), None, "{v}");
+        }
+    }
+
             return;
         }
         // LT1964 SHDN window: two SCHMITT outputs on one node, Rhigh=1 Rlow=1K; LTspice 26 reads the node at 1 V when one is high

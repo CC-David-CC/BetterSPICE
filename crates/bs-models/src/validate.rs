@@ -471,6 +471,16 @@ impl Worker {
                 }
                 _ => vec![],
             };
+            // PSpice / HSPICE cards: `Lambda=1m2` is 1m there (and in ngspice), not LTspice's RKM 1.2m (convert::model_number_text)
+            let params: Vec<crate::parse::Param> = params
+                .into_iter()
+                .map(|mut p| {
+                    if let Some((t, false)) = p.value.as_deref().and_then(|v| crate::convert::model_number_text(&dialect, v)) {
+                        p.value = Some(t);
+                    }
+                    p
+                })
+                .collect();
             let nums = numeric(&params, &env).unwrap_or_default();
             let bv = ["bv", "vb", "vrb", "var"].iter().find_map(|k| nums.get(*k).copied());
             let mut benches = discrete(class, bv);
@@ -585,6 +595,16 @@ impl Worker {
         }
         if self.raw_timed_out && conv.unsupported().is_none() && !self.dead {
             // the raw text already used up the time limit on this model: go straight to the converted deck
+            if let Ok(plots) = self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
+                o.status = "converted".into();
+                o.rules = conv.rules.keys().cloned().collect();
+                self.last_plots = Some(plots);
+                return o;
+            }
+        }
+        // a card ngspice runs as written but reads differently from the author (RKM `Lambda=1m2`,
+        // convert::NGSPICE_REQUIRED_RULES): the converted text is the model, as in the accurate path
+        if conv.required().is_some() && conv.unsupported().is_none() && !self.dead {
             if let Ok(plots) = self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
                 o.status = "converted".into();
                 o.rules = conv.rules.keys().cloned().collect();
@@ -1468,6 +1488,31 @@ RDS d s 10Meg
             eprintln!("{mpn}: engine vs ngspice worst {:.3e} of the tolerance, at {}", e.worst, e.at);
             assert!(e.pass, "{mpn}: engine differs from ngspice: {e:?}");
         }
+    }
+
+    /// RKM numbers in a JFET card (J2SK389BL: `Lambda=1m2 Is=6f32 Cgs=71p2`): ngspice reads the text as written with 1m / 6f /
+    /// 71p, the live view with LTspice's 1.2m / 6.32f / 71.2p. The converter now writes the numbers out (a required rule), and
+    /// validation takes the converted text as the model, so engine and ngspice agree.
+    #[test]
+    fn rkm_jfet_card_matches_ngspice() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-models-jrkm-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("j.lib");
+        std::fs::write(&f, "* j
+.model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
+").unwrap();
+        let job = Job { id: "jr".into(), mpn: "J2SK389BL".into(), kind: "jfet".into(), ty: "model:NJF".into(), path: f.clone(), line: 2, pins: vec![], raw_failed: None, relax: 0, skip: vec![] };
+        let mut w = Worker::new(vec![]);
+        let o = w.validate(&job);
+        assert_eq!(o.status, "converted", "{o:?}");
+        let mp = o.mapped.as_ref().unwrap();
+        assert!((mp.params["lambda"] - 1.2e-3).abs() < 1e-12 && (mp.params["cgs"] - 71.2e-12).abs() < 1e-18, "{mp:?}");
+        let e = o.engine.unwrap();
+        eprintln!("J2SK389BL: engine vs ngspice worst {:.3e} of the tolerance, at {}", e.worst, e.at);
+        assert!(e.pass, "engine differs from ngspice: {e:?}");
     }
 
     #[test]
