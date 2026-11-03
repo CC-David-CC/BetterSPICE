@@ -1817,6 +1817,7 @@ pub fn measure_nport(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Resu
     })
 }
 
+mod reg;
 mod seq;
 
 // ------------------------------------------------------------------------------------------------------ entry
@@ -1853,6 +1854,25 @@ fn try_seq(job: &EquivJob, rig: &mut PinRig, names: &[String], vdd: f64, fam: &s
     Ok(None)
 }
 
+/// The counter / shift-register bench (`reg.rs`) for every reading of the pin names. Ok(None) with `why` set when none fits.
+fn try_reg(job: &EquivJob, rig: &mut PinRig, names: &[String], vdd: f64, fam: &str, why: &mut Option<String>) -> Result<Option<EquivOut>, NgFail> {
+    let (vcc, gnd) = supply_pins(names);
+    for rp in reg::reg_pins(names) {
+        rig.nodes = vec!["0".into(); names.len()];
+        match reg::measure_reg(rig, names, &rp, vdd) {
+            Ok(Ok(c)) => return Ok(Some(reg::reg_record(job, &rp, &c, names, vdd, fam, vcc, gnd))),
+            Ok(Err(m)) => *why = Some(format!("counter-mismatch: {m}")),
+            Err(e) => {
+                if e.fatal || rig.dead {
+                    return Err(e);
+                }
+                *why = Some(format!("counter-run: {}", e.message.chars().take(160).collect::<String>()));
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// Which family a catalog entry goes to first, from its mpn and pin names.
 pub fn classify(mpn: &str, pins: &[String]) -> &'static str {
     if mos_nodes(pins).is_some() {
@@ -1867,6 +1887,8 @@ pub fn classify(mpn: &str, pins: &[String]) -> &'static str {
         "seq"
     } else if cnt_pins(pins).is_some() {
         "counter"
+    } else if !reg::reg_pins(pins).is_empty() {
+        "reg"
     } else if tri_pins(pins).is_some() {
         "tri"
     } else {
@@ -1917,7 +1939,7 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                 }
             }
         }
-    } else if mode == "wide" || mode == "dff" || mode == "seq" || mode == "counter" || mode == "tri" {
+    } else if mode == "wide" || mode == "dff" || mode == "seq" || mode == "counter" || mode == "reg" || mode == "tri" {
         let (fam, vdd) = logic_family(&job.mpn);
         let fail = |f: NgFail, rig: &PinRig| -> Option<NgFail> { (f.fatal || rig.dead).then_some(f) };
         match mode {
@@ -1983,6 +2005,10 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                             None => why = Some(format!("counter-run: {}", e.message.chars().take(160).collect::<String>())),
                         },
                     }
+                }
+                // decade, up / down, dual-clock, falling-edge counters and shift registers: the engine's `cnt<N>` / `sr<N>` units
+                if let Some(o) = try_reg(job, rig, names, vdd, fam, &mut why)? {
+                    return Ok(o);
                 }
             }
         }
@@ -2604,6 +2630,92 @@ X3 QDN QC QD QDN MYDFF
         let o = w.run(&job("DOWNCNT"));
         assert_eq!(o.family, "nport", "{}", o.how);
         assert!(o.how.contains("counter-mismatch"), "{}", o.how);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    const REG_LIB: &str = "
+.MODEL SWM SW(VT=2.5 VH=0.1 RON=100 ROFF=1e12)
+.MODEL SWH SW(VT=3.0 VH=0.1 RON=100 ROFF=1e12)
+.SUBCKT MYDFF D CLK Q QN
+BCN CLKN 0 V = V(CLK) < 2.0 ? 5 : 0
+S1 D M CLKN 0 SWM
+CM M 0 1p
+S2 M S CLK 0 SWH
+CS S 0 1p
+BQ Q 0 V = V(S) > 2.5 ? 5 : 0
+BQN QN 0 V = V(S) > 2.5 ? 0 : 5
+.ENDS MYDFF
+* decade counter with a synchronous clear (CLR high)
+.SUBCKT DECCNT CLR CLK QA QB QC QD RCO
+BD0 D0 0 V = V(CLR) > 2.5 ? 0 : (V(QA) > 2.5 ? 0 : 5)
+BD1 D1 0 V = V(CLR) > 2.5 ? 0 : (((V(QB) > 2.5) != ((V(QA) > 2.5) && !(V(QD) > 2.5))) ? 5 : 0)
+BD2 D2 0 V = V(CLR) > 2.5 ? 0 : (((V(QC) > 2.5) != ((V(QA) > 2.5) && (V(QB) > 2.5))) ? 5 : 0)
+BD3 D3 0 V = V(CLR) > 2.5 ? 0 : ((((V(QA) > 2.5) && (V(QB) > 2.5) && (V(QC) > 2.5)) || ((V(QD) > 2.5) && !(V(QA) > 2.5))) ? 5 : 0)
+X0 D0 CLK QA N0 MYDFF
+X1 D1 CLK QB N1 MYDFF
+X2 D2 CLK QC N2 MYDFF
+X3 D3 CLK QD N3 MYDFF
+BRCO RCO 0 V = ((V(QA) > 2.5) && (V(QD) > 2.5)) ? 5 : 0
+.ENDS DECCNT
+* 4-bit binary up / down counter, UD high = up, count enable ENBAR low
+.SUBCKT UDCNT UD ENBAR CLK QA QB QC QD
+BU U 0 V = V(UD) > 2.5 ? 1 : 0
+BE E 0 V = V(ENBAR) < 2.5 ? 1 : 0
+BT0 T0 0 V = V(E) > 0.5 ? 1 : 0
+BT1 T1 0 V = V(E) > 0.5 && (V(U) > 0.5 ? (V(QA) > 2.5) : !(V(QA) > 2.5)) ? 1 : 0
+BT2 T2 0 V = V(E) > 0.5 && (V(U) > 0.5 ? ((V(QA) > 2.5) && (V(QB) > 2.5)) : (!(V(QA) > 2.5) && !(V(QB) > 2.5))) ? 1 : 0
+BT3 T3 0 V = V(E) > 0.5 && (V(U) > 0.5 ? ((V(QA) > 2.5) && (V(QB) > 2.5) && (V(QC) > 2.5)) : (!(V(QA) > 2.5) && !(V(QB) > 2.5) && !(V(QC) > 2.5))) ? 1 : 0
+BD0 D0 0 V = ((V(QA) > 2.5) != (V(T0) > 0.5)) ? 5 : 0
+BD1 D1 0 V = ((V(QB) > 2.5) != (V(T1) > 0.5)) ? 5 : 0
+BD2 D2 0 V = ((V(QC) > 2.5) != (V(T2) > 0.5)) ? 5 : 0
+BD3 D3 0 V = ((V(QD) > 2.5) != (V(T3) > 0.5)) ? 5 : 0
+X0 D0 CLK QA N0 MYDFF
+X1 D1 CLK QB N1 MYDFF
+X2 D2 CLK QC N2 MYDFF
+X3 D3 CLK QD N3 MYDFF
+.ENDS UDCNT
+* 4-bit shift register, two serial inputs ANDed, synchronous clear (CLRBAR low)
+.SUBCKT SR4 A B CLRBAR CLK QA QB QC QD
+BD0 D0 0 V = (V(CLRBAR) > 2.5 && V(A) > 2.5 && V(B) > 2.5) ? 5 : 0
+BD1 D1 0 V = (V(CLRBAR) > 2.5 && V(QA) > 2.5) ? 5 : 0
+BD2 D2 0 V = (V(CLRBAR) > 2.5 && V(QB) > 2.5) ? 5 : 0
+BD3 D3 0 V = (V(CLRBAR) > 2.5 && V(QC) > 2.5) ? 5 : 0
+X0 D0 CLK QA N0 MYDFF
+X1 D1 CLK QB N1 MYDFF
+X2 D2 CLK QC N2 MYDFF
+X3 D3 CLK QD N3 MYDFF
+.ENDS SR4
+";
+
+    #[test]
+    fn worker_maps_decade_up_down_counters_and_shift_registers_through_ngspice() {
+        if bs_ngspice::NgSpice::get(None).is_err() {
+            eprintln!("ngspice.dll not found: skipped");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-equiv-reg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("r.lib");
+        std::fs::write(&file, REG_LIB).unwrap();
+        let line_of = |name: &str| REG_LIB.lines().position(|l| l.to_ascii_uppercase().starts_with(&format!(".SUBCKT {name} "))).unwrap() + 1;
+        let mut w = crate::equiv::EquivWorker::new(vec![]);
+        let job = |name: &str| EquivJob { id: name.into(), mpn: name.into(), kind: "other".into(), path: file.clone(), line: line_of(name), native_only: false, mode: "multi".into() };
+        // decade counter, synchronous clear, carry pin left open: cnt4_clr with mod 10
+        let o = w.run(&job("DECCNT"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "seq"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["mod"].as_u64(), e["p"]["sclr"].as_u64()), (Some("cnt4_clr"), &json!([1, 0, 2, 3, 4, 5]), Some(10), Some(1)), "{e} {}", o.how);
+        assert!(o.how.contains("decade") && o.how.contains("RCO"), "{}", o.how);
+        // up / down binary counter with an active-low enable
+        let o = w.run(&job("UDCNT"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "seq"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["inv"].as_u64()), (Some("cnt4_ud_en"), &json!([2, 0, 1, 3, 4, 5, 6]), Some(2)), "{e} {}", o.how);
+        // shift register with two serial inputs and a synchronous active-low clear
+        let o = w.run(&job("SR4"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "seq"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["inv"].as_u64(), e["p"]["sclr"].as_u64()), (Some("sr4_ser2_clr"), &json!([3, 0, 1, 2, 4, 5, 6, 7]), Some(2), Some(1)), "{e} {}", o.how);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

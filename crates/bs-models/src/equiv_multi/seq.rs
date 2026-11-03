@@ -56,6 +56,11 @@ pub struct SeqPins {
     pub ctl: Vec<SeqCtl>,
     pub jinv: bool,
     pub kinv: bool,
+    /// J (and K) inputs per unit, ANDed (a single unit with J1 J2 J3 / K1 K2 K3); the unit's `data` then lists the J pins, then the K pins
+    pub nj: usize,
+    /// bit i = input i of J / K is inverted (JBAR, KBAR) when `nj` > 1
+    pub jmask: u32,
+    pub kmask: u32,
 }
 
 /// A parsed pin name: unit number (prefix or suffix digits), base word, and whether the name marks it inverted / active low.
@@ -165,7 +170,22 @@ pub fn seq_pins(names: &[String]) -> Vec<SeqPins> {
             }
         }
     }
-    // "J1 J2 J3" (several J inputs per unit) are AND inputs the unit block does not have
+    // "J1 J2 J3 / K1 K2 K3" on a single unit (one Q) are AND inputs: the unit's first J and K stand for them in the loop below and
+    // the lists are put back in the unit afterwards
+    let mut jk_multi: Option<(Vec<usize>, Vec<usize>, u32, u32)> = None;
+    if qs.len() == 1 && qns.len() <= 1 && d.is_empty() && (j.len() >= 2 || kk.len() >= 2) && j.len() == kk.len() && j.len() <= 3 {
+        let order = |v: &Vec<(Option<usize>, usize)>| -> (Vec<usize>, u32) {
+            let mut o: Vec<(usize, usize, bool)> = v.iter().map(|&(i, p)| (i.unwrap_or(99), p, tok(&names[p]).low)).collect();
+            o.sort();
+            let mask = o.iter().enumerate().map(|(t, x)| (x.2 as u32) << t).sum();
+            (o.iter().map(|x| x.1).collect(), mask)
+        };
+        let ((jp, jm), (kp, km)) = (order(&j), order(&kk));
+        j = vec![(None, jp[0])];
+        kk = vec![(None, kp[0])];
+        jk_multi = Some((jp, kp, jm, km));
+    }
+    // "J1 J2 J3" (several J inputs per unit of a package) are not AND inputs and the unit block does not have them
     let multi_in = |v: &Vec<(Option<usize>, usize)>| {
         let mut u: Vec<Option<usize>> = v.iter().map(|x| x.0).collect();
         u.sort();
@@ -239,6 +259,10 @@ pub fn seq_pins(names: &[String]) -> Vec<SeqPins> {
                 ok = false;
                 break;
             };
+            let data = match (&jk_multi, kind) {
+                (Some((jp, kp, _, _)), SeqKind::Jk) => jp.iter().chain(kp.iter()).copied().collect(),
+                _ => data,
+            };
             units.push(SeqUnit { data, q, qn: if has_qn { find(&qns, i) } else { None }, set: None, rst: None });
         }
         if !ok || units.is_empty() || (!has_qn && !qns.is_empty()) || qs.len() != units.len() {
@@ -290,7 +314,11 @@ pub fn seq_pins(names: &[String]) -> Vec<SeqPins> {
         if (0..names.len()).any(|k| !skip(k) && !mapped(k)) {
             continue;
         }
-        out.push(SeqPins { kind, clk, units, ctl: pin_ctl, jinv, kinv });
+        let (nj, jmask, kmask) = match (&jk_multi, kind) {
+            (Some((jp, _, jm, km)), SeqKind::Jk) => (jp.len(), *jm, *km),
+            _ => (1, 0, 0),
+        };
+        out.push(SeqPins { kind, clk, units, ctl: pin_ctl, jinv: if nj > 1 { jmask & 1 == 1 } else { jinv }, kinv: if nj > 1 { kmask & 1 == 1 } else { kinv }, nj, jmask, kmask });
     }
     out
 }
@@ -422,7 +450,12 @@ fn run_once(rig: &mut PinRig, names: &[String], sp: &SeqPins, vdd: f64, held: &[
                 step(&mut wj, t_m + 1.9 * PER, v(sp.jinv));
                 step(&mut wk, t_m + 1.9 * PER, v(!sp.kinv));
                 src.push(format!("VJ{u} in{} 0 {}", un.data[0], pwl(&wj)));
-                src.push(format!("VKK{u} in{} 0 {}", un.data[1], pwl(&wk)));
+                src.push(format!("VKK{u} in{} 0 {}", un.data[sp.nj], pwl(&wk)));
+                // the other J / K inputs are held asserted (their AND is then the pattern on the first ones)
+                for t in 1..sp.nj {
+                    src.push(format!("VJX{u}_{t} in{} 0 DC {}", un.data[t], v(sp.jmask >> t & 1 == 0)));
+                    src.push(format!("VKX{u}_{t} in{} 0 DC {}", un.data[sp.nj + t], v(sp.kmask >> t & 1 == 0)));
+                }
             }
             SeqKind::Latch => {
                 // a_k at 0.1 PER into the high phase, c_k at 0.6 PER (the low phase)
@@ -633,7 +666,11 @@ pub fn measure_seq(rig: &mut PinRig, names: &[String], sp: &SeqPins, vdd: f64) -
 /// The engine variant name of a package's unit.
 fn variant_of(sp: &SeqPins, c: &SeqCheck, powered: bool, oe_pin: bool) -> String {
     let base = match sp.kind {
-        SeqKind::Jk => "ff_jk",
+        SeqKind::Jk => match sp.nj {
+            1 => "ff_jk",
+            2 => "ff_jk2",
+            _ => "ff_jk3",
+        },
         SeqKind::D => "ff_d",
         SeqKind::Latch => "latch_d",
     };
@@ -686,11 +723,20 @@ pub fn seq_record(job: &EquivJob, sp: &SeqPins, c: &SeqCheck, names: &[String], 
     if slow && (use_set || use_rst) {
         p.insert("slow".into(), json!(1));
     }
-    if sp.jinv {
-        p.insert("jinv".into(), json!(1));
-    }
-    if sp.kinv {
-        p.insert("kinv".into(), json!(1));
+    if sp.nj > 1 {
+        if sp.jmask != 0 {
+            p.insert("jmask".into(), json!(sp.jmask));
+        }
+        if sp.kmask != 0 {
+            p.insert("kmask".into(), json!(sp.kmask));
+        }
+    } else {
+        if sp.jinv {
+            p.insert("jinv".into(), json!(1));
+        }
+        if sp.kinv {
+            p.insert("kinv".into(), json!(1));
+        }
     }
     let mut units = vec![];
     for un in &sp.units {
@@ -722,6 +768,7 @@ pub fn seq_record(job: &EquivJob, sp: &SeqPins, c: &SeqCheck, names: &[String], 
         json!({ "type": "multi", "p": {}, "units": units })
     };
     let kind_txt = match sp.kind {
+        SeqKind::Jk if sp.nj > 1 => format!("JK flip-flop with {} ANDed J and K inputs{}", sp.nj, if sp.jmask != 0 || sp.kmask != 0 { " (some of them inverted)" } else { "" }),
         SeqKind::Jk => format!("JK flip-flop{}", if sp.jinv || sp.kinv { " (inverted J / K inputs)" } else { "" }),
         SeqKind::D => "D flip-flop".to_string(),
         SeqKind::Latch => "D latch".to_string(),
@@ -788,7 +835,15 @@ mod tests {
         // inverted K (74F195 style KBAR) and several J inputs
         let s = &seq_pins(&names("CP SDBAR J KBAR Q QBAR"))[0];
         assert!(s.kinv && !s.jinv);
-        assert!(seq_pins(&names("PREBAR CLRBAR CLK J1 J2 J3 K1 K2 K3 Q QBAR")).is_empty());
+        // several J / K inputs on one unit (7472): ANDed inputs of the one unit, in the order of their numbers
+        let s = &seq_pins(&names("PREBAR CLRBAR CLK J1 J2 J3 K1 K2 K3 Q QBAR"))[0];
+        assert_eq!((s.nj, s.jmask, s.kmask, s.units.len()), (3, 0, 0, 1));
+        assert_eq!(s.units[0].data, vec![3, 4, 5, 6, 7, 8]);
+        // 7470: J1 J2 JBAR, K1 K2 KBAR: the third input of each is inverted
+        let s = &seq_pins(&names("CLK PRE CLR J1 J2 JBAR K1 K2 KBAR Q QBAR"))[0];
+        assert_eq!((s.nj, s.jmask, s.kmask), (3, 0b100, 0b100));
+        // a dual package with numbered J / K is still two units
+        assert_eq!(seq_pins(&names("CLK 1J 1K 1Q 2J 2K 2Q"))[0].units.len(), 2);
     }
 
     #[test]
@@ -833,7 +888,7 @@ mod tests {
     #[test]
     fn the_judge_tells_edges_and_latches_apart() {
         // hand-made waveforms of an ideal falling-edge JK, checked against both edge hypotheses
-        let sp = SeqPins { kind: SeqKind::Jk, clk: 0, units: vec![SeqUnit { data: vec![1, 2], q: 3, qn: Some(4), set: None, rst: None }], ctl: vec![], jinv: false, kinv: false };
+        let sp = SeqPins { kind: SeqKind::Jk, clk: 0, units: vec![SeqUnit { data: vec![1, 2], q: 3, qn: Some(4), set: None, rst: None }], ctl: vec![], jinv: false, kinv: false, nj: 1, jmask: 0, kmask: 0 };
         let vdd = 5.0;
         let stop = T0 + PER * NPER as f64 + 2.5 * PER;
         let n = (stop / 1e-9) as usize;
@@ -956,6 +1011,12 @@ X2 DB CLK Q2 QX2 MYDFF
 BDA DA 0 V = V(CLRBAR) > 2.5 ? V(D1) : 0
 BDB DB 0 V = V(CLRBAR) > 2.5 ? V(D2) : 0
 .ENDS MYREG2
+.SUBCKT MYJK3 CLK J1 J2 JBAR K1 K2 KBAR Q QBAR
+BJ JJ 0 V = (V(J1) > 2.5 && V(J2) > 2.5 && V(JBAR) < 2.5) ? 5 : 0
+BK KK 0 V = (V(K1) > 2.5 && V(K2) > 2.5 && V(KBAR) < 2.5) ? 5 : 0
+BDD DD 0 V = ((V(JJ) > 2.5 && V(Q) < 2.5) || (V(KK) < 2.5 && V(Q) > 2.5)) ? 5 : 0
+X1 DD CLK Q QBAR MYDFF
+.ENDS MYJK3
 .SUBCKT MYMUX A B S Y
 BY Y 0 V = V(S) > 2.5 ? V(B) : V(A)
 .ENDS MYMUX
@@ -998,6 +1059,12 @@ BY Y 0 V = V(S) > 2.5 ? V(B) : V(A)
         assert_eq!(e["type"], "multi", "{e}");
         assert_eq!((e["units"][0]["variant"].as_str(), &e["units"][0]["pins"], &e["units"][1]["pins"]), (Some("ff_d_nq"), &json!([2, 1, 4]), &json!([3, 1, 5])), "{e}");
         assert!(o.how.contains("2-unit") && o.how.contains("CLRBAR"), "{}", o.how);
+        // JK with ANDed inputs, the third of J and K inverted (7470 style): ff_jk3 with masks
+        let o = w.run(&job("MYJK3"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "seq"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["jmask"].as_i64(), e["p"]["kmask"].as_i64()), (Some("ff_jk3"), &json!([1, 2, 3, 4, 5, 6, 0, 7, 8]), Some(4), Some(4)), "{e} {}", o.how);
+        assert!(o.how.contains("ANDed"), "{}", o.how);
         // the D flip-flop of the plain bench still goes to `dff`, and a multiplexer is not a register
         let o = w.run(&job("MYDFF"));
         assert_eq!(o.family, "dff", "{}", o.how);
