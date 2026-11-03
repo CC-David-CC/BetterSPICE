@@ -77,6 +77,19 @@ pub fn table_expr(x: &str, pts: &[String]) -> String {
     }
     let nums: Vec<Option<f64>> = pts.iter().map(|p| crate::text::spice_num(p.trim_matches(|c| c == '(' || c == ')'))).collect();
     let n = pts.len() / 2;
+    // points that are neither ascending nor descending (TI TMUX72xx `Delay_SW_S1D1`: x = 12, 44, 15, 20) are put in order:
+    // ngspice's pwl() stops with "the abscissa of points must be ascending"
+    if nums.iter().all(|v| v.is_some()) && n > 1 {
+        let xs: Vec<f64> = nums.iter().step_by(2).map(|v| v.unwrap()).collect();
+        let asc = xs.windows(2).all(|w| w[0] <= w[1]);
+        let desc = xs.windows(2).all(|w| w[0] >= w[1]);
+        if !asc && !desc {
+            let mut idx: Vec<usize> = (0..n).collect();
+            idx.sort_by(|a, b| xs[*a].partial_cmp(&xs[*b]).unwrap_or(std::cmp::Ordering::Equal));
+            let sorted: Vec<String> = idx.iter().flat_map(|i| [pts[2 * i].clone(), pts[2 * i + 1].clone()]).collect();
+            return table_expr(x, &sorted);
+        }
+    }
     if nums.iter().all(|v| v.is_some()) {
         let x0 = nums[0].unwrap();
         let xn = nums[2 * (n - 1)].unwrap();
@@ -633,6 +646,16 @@ impl Parser<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn table_points_out_of_order_are_sorted() {
+        let p = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // TI TMUX72xx Delay_SW_S1D1: (12,a) (44,a) (15,b) (20,c)
+        let e = table_expr("V(vdd)", &p(&["12", "0.01", "44", "0.02", "15", "0.03", "20", "0.04"]));
+        assert_eq!(e, "pwl(min(max(V(vdd), 12), 44), 12, 0.01, 15, 0.03, 20, 0.04, 44, 0.02)");
+        // already ascending: untouched
+        assert_eq!(table_expr("x", &p(&["0", "0", "1", "2"])), "pwl(min(max(x, 0), 1), 0, 0, 1, 2)");
+    }
 
     #[test]
     fn rewrites_dialect_functions() {

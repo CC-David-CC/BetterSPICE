@@ -80,6 +80,7 @@ MANUAL += [
     ("and3", "s", "raw", "ti-pspice/SLUM395/TPS51216.lib", "ti"),
     ("i_vss", "s", "raw", "ti-pspice/SCDM297/TMUX7308F.lib", "ti"),
     ("delay_sw_s1d1", "s", "raw", "ti-pspice/SCDM273/TMUX7211/TMUX7211.lib", "ti"),
+    ("i_vdd", "s", "raw", "ti-pspice/SCDM273/TMUX7211/TMUX7211.lib", "ti"),
 ]
 # a borrowed definition must be a catalogued device of one of these kinds (a discrete part or an IC macromodel)
 DEVICE_KINDS = {"diode", "zener", "schottky", "led", "npn", "pnp", "nmos", "pmos", "jfet", "opamp", "comparator", "regulator", "reference", "timer"}
