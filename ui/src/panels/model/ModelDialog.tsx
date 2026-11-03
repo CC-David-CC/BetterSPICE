@@ -174,6 +174,9 @@ export async function placeModel(m: Model) {
   if (msg) showToast(msg, 7000);
 }
 
+/** Keys that describe the assigned vendor model (cleared on Assign when the new model does not set them). */
+const STALE_KEYS = ['lib', 'libSource', 'modelId', 'modelLine', 'pinmap', 'equiv'];
+
 /** Assigns through circuit.assignModel (one undo step; wires follow pins when the variant changes). */
 async function assign(part: Part, picked: Model) {
   const { model: m, note: rep } = await placementTarget(picked);
@@ -194,6 +197,10 @@ async function assign(part: Part, picked: Model) {
     const eq = await loadEquiv(m);
     params.equiv = eq ? equivPlacement(m, icPinout(m.pins), eq).equiv : null;
   }
+  // the previous model's file references and pin map go with it: a .bspart or a model without a definition line kept
+  // the old `lib` / `modelId` / `modelLine` (Simulate then looked for the new name in the old file), and a .model card
+  // kept the old subcircuit's pin map
+  for (const k of STALE_KEYS) if (part.p?.[k] !== undefined && !(k in params)) params[k] = null;
   assignModel(part.id, m.mpn, { variant, params });
   showToast(`${rep ? rep + '. ' : ''}${m.mpn} assigned to ${part.id}${warn}${m.status === 'enc' ? ' · encrypted: Simulate cannot run it' : m.issue ? ` · ${m.issue}` : ''}`, rep || warn || m.issue || m.status === 'enc' ? 8000 : 2400);
 }
