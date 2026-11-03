@@ -12,7 +12,7 @@ import { readText } from '../agent/desktop';
 import { previewMove, wireId, labelId, isWireId, parseWireId, elementIds, groundDomains, freeDomain, isBlankSubckt } from './docops';
 import { showToast } from '../state/ui';
 import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type ExtraTheme } from './extras';
-import { pathPrefix } from './flatten';
+import { pathPrefix, viewDiags } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
 import { defaultVariant } from './symbols/catalog';
 import { diagTag, isNoteCode } from './diagtag';
@@ -873,7 +873,8 @@ export class Editor {
     this.drawProbes(doc, geo, mainGeo, sel);
 
     // diagnostics, highlights, flash
-    if (!ex || ex.diagnostics) this.drawDiags(S.diags.peek(), geo, now);
+    // the engines name the flattened hierarchy's parts ("S1/R1"): mapped onto the sheet being viewed
+    if (!ex || ex.diagnostics) this.drawDiags(viewDiags(S.diags.peek(), C.root.peek(), C.sheetPath.peek()), geo, now);
 
     // pinned notes
     this.drawNotes(mainGeo);

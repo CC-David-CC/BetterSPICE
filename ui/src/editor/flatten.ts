@@ -129,3 +129,43 @@ export function flatKey(offsets: Map<string, Pt>, prefix: string, x: number, y: 
 
 /** Prefix string of a sheet path ("" root, "S1/", "S1/S2/"). */
 export function pathPrefix(path: SheetRef[]): string { return path.map(p => p.id + '/').join(''); }
+
+/** Coordinate offset of every instance in flatten(root) (same walk, without building the flat document). */
+export function flatOffsets(root: BscDoc): Map<string, Pt> {
+  const offsets = new Map<string, Pt>();
+  let block = 0;
+  const walk = (d: BscDoc, prefix: string, off: Pt) => {
+    offsets.set(prefix, off);
+    for (const sh of d.sheets || []) {
+      const child = sheetDoc(sh);
+      if (!child) continue;
+      block++;
+      walk(child, prefix + sh.id + '/', [block * BLOCK, 0]);
+    }
+  };
+  walk(root, '', [0, 0]);
+  return offsets;
+}
+
+/** Diagnostics as the sheet at `path` shows them. The engines run the flattened hierarchy, so their diagnostics name
+ *  parts "S1/R1" and points in the instance's coordinate block (x + 4000 n): inside a sheet, a root diagnostic of R1
+ *  tagged the sheet's own R1, and the sheet's own problems were drawn in another block, off the canvas. Engine
+ *  diagnostics keep the parts of this sheet (prefix dropped) and its points (offset removed); one with parts or points
+ *  only elsewhere is left out. Editor-side diagnostics (source 'editor': file, ops, model notices) are the open
+ *  sheet's already. A circuit without sheets is returned as it is. */
+export function viewDiags<D extends { parts: string[]; at: Pt[]; source?: string }>(diags: D[], root: BscDoc, path: SheetRef[], offsets: Map<string, Pt> = flatOffsets(root)): D[] {
+  if (!hasSheets(root)) return diags;
+  const prefix = pathPrefix(path), off = offsets.get(prefix) ?? [0, 0];
+  const out: D[] = [];
+  for (const d of diags) {
+    if (d.source === 'editor') { out.push(d); continue; }
+    const parts = d.parts.filter(id => id.startsWith(prefix) && !id.slice(prefix.length).includes('/')).map(id => id.slice(prefix.length));
+    // the points of a diagnostic about parts lie in those parts' block; one about points only: the block they fall in
+    if (d.parts.length && !parts.length) continue;
+    const mine = (q: Pt) => (d.parts.length ? true : Math.abs(q[0] - off[0]) < BLOCK / 2);
+    const at = d.at.filter(mine).map(q => [q[0] - off[0], q[1] - off[1]] as Pt);
+    if (!d.parts.length && d.at.length && !at.length) continue;
+    out.push(parts.length === d.parts.length && at.length === d.at.length && !prefix ? d : { ...d, parts, at });
+  }
+  return out;
+}
