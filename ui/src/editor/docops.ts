@@ -88,8 +88,9 @@ export function normalizeDoc(raw: any, depth = 0): BscDoc {
   (d.graphics || []).forEach((g, i) => { if (!g || typeof g.kind !== 'string' || !isNumPt(g.at)) throw new Error(`graphics[${i}] needs "kind" and an [x, y] "at".`); });
   d.probes.forEach((p, i) => { if (!p || typeof p.label !== 'string' || (p.at !== undefined && !isGridPt(p.at)) || (p.ref !== undefined && !isGridPt(p.ref))) throw new Error(`probes[${i}] needs a "label" and integer [x, y] points.`); });
   // a probe written without "kind" (hand-written or older files) is a voltage probe at its point, or a current probe of
-  // its part: without it the scope listed the trace but never read a value ("SW -")
-  d.probes = d.probes.map(p => (p.kind === 'v' || p.kind === 'i' ? p : { ...p, kind: p.part && !p.at ? 'i' : 'v' }));
+  // its part (a differential one when it has a reference point): without it the scope listed the trace but never read
+  // a value ("SW -"). A differential probe ("vd") keeps its kind.
+  d.probes = d.probes.map(p => (p.kind === 'v' || p.kind === 'vd' || p.kind === 'i' ? p : { ...p, kind: p.part && !p.at ? 'i' : p.at && p.ref ? 'vd' : 'v' }));
   (d.buses || []).forEach((w, i) => { if (!Array.isArray(w) || w.length !== 4 || w.some(v => !Number.isInteger(v))) throw new Error(`buses[${i}] must be [x1, y1, x2, y2] integers.`); });
   (d.busEntries || []).forEach((e, i) => { if (!e || !isGridPt(e.at) || !isGridPt(e.to)) throw new Error(`busEntries[${i}] needs integer [x, y] "at" and "to".`); });
   if (d.sheets) d.sheets = d.sheets.map((sh, i) => {
