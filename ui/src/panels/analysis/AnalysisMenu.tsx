@@ -6,7 +6,7 @@ import { createPortal } from 'preact/compat';
 import { SWATCHES } from '@/panels/scope/scope-options';
 import type { AnScale } from './view-options';
 
-export interface MenuTrace { name: string; label: string; unit: string; hidden: boolean; colour: string; fft: boolean }
+export interface MenuTrace { name: string; label: string; unit: string; hidden: boolean; colour: string; fft: boolean; /** why FFT is off for this trace */ fftWhy?: string }
 
 export interface AnalysisMenuProps {
   at: { x: number; y: number }; doc: Document;
@@ -70,7 +70,7 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, 
             <span class="ctx-swatches" role="group" aria-label={`Colour of ${t.label}`}>
               {SWATCHES.map(c => <button key={c} class={'sw' + (t.colour === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => a.setColour(t.name, c)}>{c ? '' : '×'}</button>)}
             </span>
-            <button class="mini" disabled={!t.fft} title={t.fft ? `Spectrum of ${t.label}: opens the FFT analysis for it` : 'A spectrum needs a probe of a transient run'} onClick={act(() => a.fft(t.name))}>FFT</button>
+            <button class="mini" disabled={!t.fft} title={t.fft ? `Spectrum of ${t.label}: opens the FFT analysis for it` : t.fftWhy ?? 'A spectrum needs a probe of a transient run'} onClick={act(() => a.fft(t.name))}>FFT</button>
             <button class="mini" title={`Take ${t.label} off the plot (the circuit and its probe stay)`} onClick={() => a.remove(t.name)}>Remove</button>
           </div>
         ))}

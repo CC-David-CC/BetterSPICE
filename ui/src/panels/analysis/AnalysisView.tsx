@@ -277,9 +277,18 @@ function AnalysisBody({ popout }: { popout?: number }) {
   // the plot menu: the traces of this kind, and what a click on each does
   const probeNames = new Set([...doc.value.probes.map(p => p.label), ...extraProbes.value.map(p => p.label)]);
   const fftBase = (name: string) => name.replace(/ · .*$/, '');
-  const canFft = (name: string) => !!r && ((r.kind === 'tran' && r.waves.series.some(s => s.name === name)) || (r.kind === 'step' && probeNames.has(fftBase(name))));
+  // the FFT analysis runs the circuit as it is: a step trace whose value is not the part's present one ("V out · R1.r =
+  // 5000" while R1 is 50 k) would get the spectrum of another circuit, so it says how to get its own instead
+  const stepOff = (name: string): string | null => {
+    const m = / · ([^ .]+)\.(\S+) = (\S+)$/.exec(name);
+    if (!m) return null;
+    const part = root.value.parts.find(p => p.id === m[1]), now = Number(part?.p?.[m[2]]);
+    return now === Number(m[3]) ? null : `The FFT analysis runs the circuit as it is (${m[1]}.${m[2]} = ${part?.p?.[m[2]] ?? '?'}); set ${m[1]}.${m[2]} to ${m[3]} first for the spectrum of this trace`;
+  };
+  const canFft = (name: string) => !!r && ((r.kind === 'tran' && r.waves.series.some(s => s.name === name)) || (r.kind === 'step' && probeNames.has(fftBase(name)) && !stepOff(name)));
   const menuTraces: MenuTrace[] = shown ? shown.series.filter(s => !ov.removed.includes(s.name)).map(s => ({
     name: s.name, label: ov.rename[s.name] ?? prettyName(s.name), unit: 'unit' in s ? s.unit : 'dB', hidden: ov.hidden.includes(s.name), colour: ov.colour[s.name] ?? '', fft: canFft(s.name),
+    ...(r?.kind === 'step' && stepOff(s.name) ? { fftWhy: stepOff(s.name)! } : {}),
   })) : [];
   const withoutKey = (m: Record<string, string>, k: string) => { const o = { ...m }; delete o[k]; return o; };
   const menuActions = {
