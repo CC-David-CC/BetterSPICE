@@ -21,6 +21,7 @@ and3	s	raw	ti-pspice/SLUM395/TPS51216.lib	manual		ti
 i_vss	s	raw	ti-pspice/SCDM297/TMUX7308F.lib	manual		ti
 delay_sw_s1d1	s	raw	ti-pspice/SCDM273/TMUX7211/TMUX7211.lib	manual		ti
 i_vdd	s	raw	ti-pspice/SCDM273/TMUX7211/TMUX7211.lib	manual		ti
+comphys_basic_gen	s	raw	ti-pspice/SBVM270/SBVM919/SBVM919/TPS3703D4120-Q1_trans.lib	manual		ti
 BSS138/ZTX	s	raw	kraus-spice-model-cd/Vendor List/Spice-Models-collection/Zetex.lib	9	727b012bf042d748	
 BSS84/ZTX	s	raw	kraus-spice-model-cd/Vendor List/Spice-Models-collection/Zetex.lib	6	f484ea1237efec2e	
 MBR330	m	raw	ti-pspice/SLIM109/TPS54386_PSPICE_TRANS/tps54383_app.lib	4	9ab007ca3e8256f9	

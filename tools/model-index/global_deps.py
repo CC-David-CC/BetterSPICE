@@ -81,6 +81,9 @@ MANUAL += [
     ("i_vss", "s", "raw", "ti-pspice/SCDM297/TMUX7308F.lib", "ti"),
     ("delay_sw_s1d1", "s", "raw", "ti-pspice/SCDM273/TMUX7211/TMUX7211.lib", "ti"),
     ("i_vdd", "s", "raw", "ti-pspice/SCDM273/TMUX7211/TMUX7211.lib", "ti"),
+    # agent X: TPS748A calls `comphys_basic_gen inp inm hys out params: vdd= vss= vthresh=` (800+ clear-text copies share it);
+    # TPS51285A's `DFF` is the PSpice digital primitive (four signals + dpwr / dgnd), unlike the four-pin TI DFFs, so it gets no row
+    ("comphys_basic_gen", "s", "raw", "ti-pspice/SBVM270/SBVM919/SBVM919/TPS3703D4120-Q1_trans.lib", "ti"),
 ]
 # a borrowed definition must be a catalogued device of one of these kinds (a discrete part or an IC macromodel)
 DEVICE_KINDS = {"diode", "zener", "schottky", "led", "npn", "pnp", "nmos", "pmos", "jfet", "opamp", "comparator", "regulator", "reference", "timer"}
