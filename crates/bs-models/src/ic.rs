@@ -2348,6 +2348,8 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let mut bp = b.clone();
                     if uic {
                         bp.ana = Ana::TranUic { step: 20e-9, stop: 20e-6 };
+                        // the default tolerance: at 1e-4 the first steps of a TI start-up stall ("timestep too small" at 1e-19 s)
+                        bp.reltol = 1e-3;
                     }
                     for e in bp.els.iter_mut() {
                         if let El::V { name: n, src, .. } = e {
@@ -2361,6 +2363,8 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     if o2.status == "works" || o2.status == "converted" {
                         debug_log(format!("regulator {name}: switching part, the operating point at 0 V failed, it runs with the input at {vin} V{}", if uic { " (start-up transient)" } else { "" }));
                         o = o2;
+                    } else {
+                        debug_log(format!("regulator {name}: switching part, no start at {vin} V{} either: {}", if uic { " (start-up transient)" } else { "" }, o2.reason.chars().take(1200).collect::<String>()));
                     }
                 }
                 if o.status == "works" || o.status == "converted" {

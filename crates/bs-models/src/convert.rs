@@ -4382,7 +4382,12 @@ fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
     // threshold), where PSpice's VSWITCH / ISWITCH hold RON / ROFF. The switch is a B-source with PSpice's law.
     let pv = |key: &str, d: f64| {
         let v = ps.iter().find(|p| p.key == key).and_then(|p| p.value.clone()).unwrap_or_else(|| fmt_num(d));
-        // a number with a unit (`VON=0.5V`) is written plainly: a B-source expression reads "0.5V" as a number and a node
+        // a number with a unit (`VON=0.5V`) is written plainly: a B-source expression reads "0.5V" as a number and a node.
+        // `Von=0.5.0V` (a typo in the TI TPS5410 export): the number up to the second point, as PSpice reads it
+        let v = match v.match_indices('.').nth(1) {
+            Some((i, _)) if v[..i].bytes().all(|c| c.is_ascii_digit() || c == b'.') && v[i + 1..].bytes().next().is_some_and(|c| c.is_ascii_digit()) => v[..i].to_string(),
+            _ => v,
+        };
         match spice_num(&v) {
             Some(x) => fmt_num(x),
             None => format!("{{{}}}", strip_braces(&v)),
@@ -4696,6 +4701,10 @@ mod tests {
         let t = c.deck.text();
         let b = t.lines().find(|l| l.starts_with("BS1")).unwrap_or("");
         assert!(b.contains("((0.5)+(0.4))/2") && !b.contains("0.5V") && !b.contains("0.4V"), "{t}");
+        let c = conv(".model SW2 VSWITCH(RON=1 ROFF=1MEG VOFF=0.2V VON=0.5.0V)\n.subckt TOP a b c d\nS1 a b c d SW2\n.ends\n", "TOP");
+        let t = c.deck.text();
+        let b = t.lines().find(|l| l.starts_with("BS1")).unwrap_or("");
+        assert!(b.contains("((0.5)+(0.2))/2") && !b.contains("0.5.0"), "{t}");
     }
 
     #[test]
