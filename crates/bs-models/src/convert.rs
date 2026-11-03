@@ -227,6 +227,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = micro.as_ref().map(|m| &m.0).unwrap_or(src);
     let inlined = inline_node_params(src);
     let src = inlined.as_ref().unwrap_or(src);
+    let params_kw = collapse_params_keyword(src);
+    let src = params_kw.as_ref().map(|p| &p.0).unwrap_or(src);
     let unclashed = rename_clashing_models(src);
     let src = unclashed.as_ref().unwrap_or(src);
     let dups = rename_duplicate_elements(src);
@@ -269,6 +271,9 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     }
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
+    }
+    if let Some((_, n)) = &params_kw {
+        *cx.out.rules.entry("repeated PARAMS: keyword on an instance->one".to_string()).or_insert(0) += n;
     }
     if dups.is_some() {
         cx.rule("duplicate element names->_dupN");
@@ -387,6 +392,12 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                 }
                 ".lib" | ".include" | ".inc" => {
                     cx.rule("unresolved .lib/.include removed");
+                    cx.emit(k, format!("* {line}"));
+                }
+                // `.IC V(SS )={{SS}*1.2}` (TI TPS5632xx / TPS6132x exports): SS is a parameter of the vendor's test bench,
+                // nothing in the file defines it; PSpice leaves the node at its solved value, so does ngspice without the card
+                ".ic" | ".nodeset" if braces_use_undefined(&line, &cx.scope) => {
+                    cx.rule(".ic naming an undefined parameter dropped");
                     cx.emit(k, format!("* {line}"));
                 }
                 // `.IC V(COMP )=0` (TI): ngspice wants V(COMP)
@@ -733,6 +744,75 @@ fn is_xspice_a(cx: &Ctx, line: &str) -> bool {
 /// A deck with `src`'s metadata (missing names, encryption, resolver notes) and no lines.
 fn empty_like(src: &Deck) -> Deck {
     Deck { lines: vec![], origin: vec![], ..src.clone() }
+}
+
+/// A `{...}` expression of this card uses a plain name that no `.param`, subcircuit parameter or global defines (functions
+/// followed by `(`, numbers with suffixes and the usual constants are not names).
+fn braces_use_undefined(line: &str, scope: &std::collections::HashSet<String>) -> bool {
+    let known = ["pi", "temp", "temper", "time", "true", "false", "vt", "e", "tnom"];
+    let b: Vec<char> = line.chars().collect();
+    let mut depth = 0usize;
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c == '{' {
+            depth += 1;
+        } else if c == '}' {
+            depth = depth.saturating_sub(1);
+        } else if depth > 0 && (c.is_ascii_digit() || c == '.') {
+            // a number with its suffix / exponent
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == '.' || ((b[i] == '+' || b[i] == '-') && i > 0 && matches!(b[i - 1], 'e' | 'E'))) {
+                i += 1;
+            }
+            continue;
+        } else if depth > 0 && (c.is_ascii_alphabetic() || c == '_') {
+            let st = i;
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == '_') {
+                i += 1;
+            }
+            let id: String = b[st..i].iter().collect::<String>().to_ascii_lowercase();
+            let mut j = i;
+            while j < b.len() && b[j] == ' ' {
+                j += 1;
+            }
+            if b.get(j) != Some(&'(') && !known.contains(&id.as_str()) && !scope.contains(&id) {
+                return true;
+            }
+            continue;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// TI PSpice exports write `X_U1 a b c name PARAMS: PARAMS: VDD=1 VSS=0` (the generator repeats the keyword); PSpice
+/// ignores the second one, ngspice then reads the subcircuit name as the token before the second `params:` and stops
+/// with "unknown subckt" (TI switchers: srlatchrhp_basic_gen, delay, forward_tps54x8xavg, ... ~70 regulators).
+fn collapse_params_keyword(src: &Deck) -> Option<(Deck, usize)> {
+    let mut lines = src.lines.clone();
+    let mut n = 0;
+    for l in lines.iter_mut() {
+        if !first_lower(l).starts_with('x') {
+            continue;
+        }
+        let toks = split_tokens(l);
+        if toks.iter().filter(|t| t.eq_ignore_ascii_case("params:")).count() < 2 {
+            continue;
+        }
+        let mut seen = false;
+        let kept: Vec<String> = toks
+            .into_iter()
+            .filter(|t| {
+                if t.eq_ignore_ascii_case("params:") {
+                    return !std::mem::replace(&mut seen, true);
+                }
+                true
+            })
+            .collect();
+        *l = kept.join(" ");
+        n += 1;
+    }
+    (n > 0).then(|| (Deck { lines, origin: src.origin.clone(), ..empty_like(src) }, n))
 }
 
 fn rename_param_subckts(src: &Deck) -> Option<Deck> {
@@ -3118,6 +3198,13 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
     if after_keyword(line, "freq").is_some() {
         cx.rule("FREQ kept (ngspice xfer)");
     }
+    // `E_U5_E1 out 0 in 0 1/32` (TI LM26480 exports): PSpice takes an arithmetic gain without braces, ngspice reads
+    // "unknown parameter (/)"
+    if toks.len() == 6 && spice_num(&toks[5]).is_none() && !toks[5].contains(['{', '=', '(']) && toks[5].starts_with(|c: char| c.is_ascii_digit() || c == '.') && toks[5].contains(['/', '*']) {
+        cx.rule("E/G gain expression->{expr}");
+        cx.emit(k, format!("{} {} {} {} {} {{{}}}", toks[0], toks[1], toks[2], toks[3], toks[4], toks[5]));
+        return;
+    }
     cx.emit(k, line.to_string());
 }
 
@@ -3600,6 +3687,20 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
         let mut t2 = toks.clone();
         t2[3] = format!("{{{}}}", &toks[3]);
         cx.rule("(expr) value->{(expr)}");
+        return convert_passive(cx, k, &t2.join(" "));
+    }
+    // arithmetic without braces as the value (`V_U7_V3 n 0 1.2*1.006`, `R_REN2GND in 0 1/gmin`, TI LM2648x / TPS6124x / LM2511x
+    // exports): PSpice evaluates it, ngspice stops with "unknown parameter (*)"
+    if matches!(first, 'r' | 'c' | 'l' | 'v' | 'i')
+        && toks.len() > 3
+        && toks[3].starts_with(|c: char| c.is_ascii_digit() || c == '.')
+        && toks[3].contains(['*', '/'])
+        && toks[3].chars().all(|c| c.is_ascii_alphanumeric() || "._*/+-()".contains(c))
+        && spice_num(&toks[3]).is_none()
+    {
+        let mut t2 = toks.clone();
+        t2[3] = format!("{{{}}}", &toks[3]);
+        cx.rule("bare arithmetic value->{expr}");
         return convert_passive(cx, k, &t2.join(" "));
     }
     let (a, b) = (toks[1].clone(), toks[2].clone());
@@ -4439,6 +4540,30 @@ mod tests {
         assert!(t.contains(".model QP PMOS(level=1 vto=0 kp=2m)"), "{t}");
         let t = conv(".model KEEP VDMOS(Vto=0 Kp=800K Rd=1m)
 ", "KEEP").deck.text();
+    #[test]
+    fn ti_ic_with_undefined_parameter_and_arithmetic_gain() {
+        // TPS5632xx: `.IC V(SS )={{SS}*1.2}` with SS defined nowhere; LM26480: `E1 o 0 i 0 1/32`
+        let c = conv(".subckt TOP a b ss\n.param k=2\n.IC V(SS )={{SS}*1.2}\n.IC V(a)={k*0.5}\nE_U5_E1 b 0 a 0 1/32\nV_U7_V3 b 0 1.2*1.006\nR1 a 0 1k\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("* .IC V(SS)") || t.contains("* .IC V(SS )"), "{t}");
+        assert!(t.to_ascii_lowercase().contains(".ic v(a)={k*0.5}"), "{t}");
+        assert!(t.contains("E_U5_E1 b 0 a 0 {1/32}"), "{t}");
+        assert!(t.contains("V_U7_V3 b 0 {1.2*1.006}"), "{t}");
+    }
+
+    #[test]
+    fn repeated_params_keyword_and_tilde_not() {
+        // TI exports: `X_U1 a b c name PARAMS: PARAMS: T=20` (ngspice: "unknown subckt"), `IF(~(V(1)>1.5),3.5,0.3)`
+        let c = conv(
+            ".subckt LAT s r q params: vdd=1\nR1 s q 1k\n.ends\n.subckt TOP a b c\nX1 a b c LAT PARAMS: PARAMS: VDD=2\nE_B1 b 0 value = {IF(~(V(a)>1.5),3.5,0.3)}\n.ends\n",
+            "TOP",
+        );
+        let t = c.deck.text();
+        assert!(t.contains("X1 a b c LAT PARAMS: VDD=2"), "{t}");
+        assert!(!t.to_ascii_lowercase().contains("params: params:"), "{t}");
+        assert!(t.contains("!(V(a)>1.5)") && !t.contains('~'), "{t}");
+    }
+
         assert!(t.contains("VDMOS("), "a card with other VDMOS parameters stays a VDMOS: {t}");
         if bs_ngspice::find_library().is_none() {
             return;

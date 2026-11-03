@@ -234,23 +234,77 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
     Some(r)
 }
 
-/// PSpice boolean `&` / `|` (single) -> `&&` / `||`.
+/// TI exports contain `IF(V(SDWN)< 0 .5, ...)`: the number `0.5` with a blank after its integer part (PSpice reads it
+/// as 0.5, ngspice stops with a syntax error: LM604xx / LM736xx / LM760xx, ~7 regulators). Two numbers never follow
+/// each other in an expression, so a pure integer, blanks and `.digit` is one number.
+pub fn join_split_numbers(s: &str) -> String {
+    let b: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < b.len() {
+        if (b[i] == ' ' || b[i] == '\t') && !out.is_empty() {
+            let mut j = i;
+            while j < b.len() && (b[j] == ' ' || b[j] == '\t') {
+                j += 1;
+            }
+            let digits_before = {
+                let tail: Vec<char> = out.chars().rev().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.').collect();
+                !tail.is_empty() && tail.iter().all(|c| c.is_ascii_digit())
+            };
+            if digits_before && j + 1 < b.len() && b[j] == '.' && b[j + 1].is_ascii_digit() {
+                i = j;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    out
+}
+
+/// PSpice boolean `&` / `|` (single) -> `&&` / `||`, and PSpice's logical NOT `~x` / `~(x)` / `~=` -> ngspice's `!x` /
+/// `!=` (TI switcher models: `IF(~((V(1)>1.5)&(V(2)>1.5)),3.5,0.3)` in every gate block, "no such function '~'").
+/// A `~` inside a signal reference (`V(~RESET)`, a node of that name) or glued to a name (`a~b`) is left alone.
 pub fn fix_booleans(s: &str, rules: &mut Vec<&'static str>) -> String {
+    let joined = join_split_numbers(s);
+    if joined != s {
+        rules.push("split number joined (0 .5->0.5)");
+    }
+    let s = joined.as_str();
     let b: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
     let mut changed = false;
+    let mut tilde = false;
+    // open parentheses: true = argument list of a signal reference (V(..), I(..), VDB(..) ...)
+    let mut stack: Vec<bool> = vec![];
     for i in 0..b.len() {
         let c = b[i];
+        if c == '(' {
+            let mut j = i;
+            while j > 0 && b[j - 1].is_ascii_alphanumeric() {
+                j -= 1;
+            }
+            let id: String = b[j..i].iter().collect::<String>().to_ascii_lowercase();
+            stack.push(matches!(id.as_str(), "v" | "i" | "vm" | "vp" | "vr" | "vi" | "vdb" | "im" | "ip" | "ir" | "ii" | "idb" | "ph" | "ib" | "ic" | "ie" | "id" | "ig" | "is"));
+        } else if c == ')' {
+            stack.pop();
+        }
         if (c == '&' || c == '|') && (i == 0 || b[i - 1] != c) && (i + 1 >= b.len() || b[i + 1] != c) {
             out.push(c);
             out.push(c);
             changed = true;
+        } else if c == '~' && !stack.last().copied().unwrap_or(false) && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == '_') || b.get(i + 1) == Some(&'=')) {
+            out.push('!');
+            tilde = true;
         } else {
             out.push(c);
         }
     }
     if changed {
         rules.push("&/|->&&/||");
+    }
+    if tilde {
+        rules.push("~->!");
     }
     out
 }
@@ -587,6 +641,9 @@ mod tests {
         rewrite_functions("delay(V(a), 1n)", &mut r, &mut bad);
         assert_eq!(bad, vec!["delay()"]);
         assert_eq!(fix_booleans("a & b | c && d", &mut r), "a && b || c && d");
+        assert_eq!(fix_booleans("IF(~((V(1)>1.5)&(V(~EN)>1.5)),3.5,0.3)", &mut r), "IF(!((V(1)>1.5)&&(V(~EN)>1.5)),3.5,0.3)");
+        assert_eq!(fix_booleans("a ~= b", &mut r), "a != b");
+        assert_eq!(fix_booleans("IF(V(SDWN)< 0 .5, 1, 0) + 10 .25*x2 .5", &mut r), "IF(V(SDWN)< 0.5, 1, 0) + 10.25*x2 .5");
         // uplim / dnlim with an expression as the limit (LT1584: `uplim(53m, 71.9m-6.4m*V(3,2), 1m)`): x above the limit
         // comes out at the limit, not at x - (a limit with its slope's sign flipped)
         let env = HashMap::new();
