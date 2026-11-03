@@ -1765,7 +1765,8 @@ fn merge_ako(lib: &Library, src: &Deck, name: &str, mtype: &str, ako: Option<&st
 }
 
 /// LTspice / HSPICE named physical constants (CODATA 2018 exact values), as LTspice defines them.
-const PHYS_CONSTS: &[(&str, &str)] = &[("boltz", "1.380649e-23"), ("echarge", "1.602176634e-19"), ("planck", "6.62607015e-34"), ("kelvin", "-273.15")];
+// `gmin`: the PSpice option read as a parameter (`R_REN2GND in 0 1/gmin`, TI LM5118 / LM5017 exports); its default, 1e-12
+const PHYS_CONSTS: &[(&str, &str)] = &[("boltz", "1.380649e-23"), ("echarge", "1.602176634e-19"), ("planck", "6.62607015e-34"), ("kelvin", "-273.15"), ("gmin", "1e-12")];
 
 /// Lexical normalisation of a non-model card.
 fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
@@ -2349,7 +2350,89 @@ fn convert_subckt_header(cx: &mut Ctx, k: usize, line: &str) -> String {
             }
         }
     }
+    // TI schematic parameters the export leaves undefined (`C_C7 VIN_INT 0 1n IC={SS*1.5}`, `R .. {0.7*60K/(VOUT-0.7)}`): PSpice
+    // takes them from the schematic's parameter table; ngspice stops with "Undefined parameter [ss]". SS = 0 is the TI note's
+    // "observe the start-up"; VOUT, the output a feedback divider is built for, is a 3.3 V part.
+    let mut defaults = vec![];
+    for (n, d) in TI_SCHEMATIC_PARAMS {
+        if !cx.scope.contains(*n) && !cx.env.contains_key(*n) && subckt_body_uses_name(cx.src, k, n) {
+            defaults.push(format!("{n}={d}"));
+        }
+    }
+    if !defaults.is_empty() {
+        cx.rule("TI schematic parameter without a value->default");
+        if params.is_empty() {
+            s.push_str(" params:");
+        }
+        s.push(' ');
+        s.push_str(&defaults.join(" "));
+    }
     s
+}
+
+/// Parameters the TI PSpice exports use in `{...}` without defining them (the schematic's parameter table does), with the value
+/// they are given in the converted deck.
+const TI_SCHEMATIC_PARAMS: &[(&str, &str)] = &[("ss", "0"), ("vout", "3.3")];
+
+/// A `{...}` expression in the body of the subcircuit that starts at line `k` (nested definitions included) uses `name` as a
+/// parameter: not as a function and not as a node inside `V(..)` / `I(..)`.
+fn subckt_body_uses_name(src: &Deck, k: usize, name: &str) -> bool {
+    let mut depth = 0;
+    for l in &src.lines[k + 1..] {
+        match first_lower(l).as_str() {
+            ".subckt" => depth += 1,
+            ".ends" => {
+                if depth == 0 {
+                    break;
+                }
+                depth -= 1;
+            }
+            _ => {}
+        }
+        if l.trim_start().starts_with('*') || !l.contains('{') {
+            continue;
+        }
+        let c: Vec<char> = l.chars().collect();
+        let (mut braces, mut i) = (0usize, 0usize);
+        // for every open parenthesis: is it the argument list of V(..) / I(..)?
+        let mut nodes: Vec<bool> = vec![];
+        while i < c.len() {
+            match c[i] {
+                '{' => braces += 1,
+                '}' => braces = braces.saturating_sub(1),
+                '(' => nodes.push(false),
+                ')' => {
+                    nodes.pop();
+                }
+                ch if braces > 0 && (ch.is_ascii_alphabetic() || ch == '_') => {
+                    let st = i;
+                    while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '_') {
+                        i += 1;
+                    }
+                    let w: String = c[st..i].iter().collect::<String>().to_ascii_lowercase();
+                    let mut j = i;
+                    while j < c.len() && c[j] == ' ' {
+                        j += 1;
+                    }
+                    let glued = st > 0 && (c[st - 1] == '.' || c[st - 1].is_ascii_alphanumeric());
+                    if c.get(j) == Some(&'(') {
+                        // a call: its parenthesis holds nodes when it is V(..) / I(..)
+                        let node_fn = matches!(w.as_str(), "v" | "i" | "vdb" | "vm" | "vp" | "vr" | "vi" | "ix" | "iv");
+                        i = j + 1;
+                        nodes.push(node_fn);
+                        continue;
+                    }
+                    if w == name && !glued && !nodes.iter().any(|n| *n) {
+                        return true;
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+    }
+    false
 }
 
 fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
@@ -2422,6 +2505,11 @@ fn fix_param_value(cx: &mut Ctx, k: usize, v: &str) -> String {
 /// / Vishay MOSFET cards, about 220 catalog entries failed with "Undefined parameter [temp]") and `pi` -> its value
 /// (numparam has no `pi`).
 fn model_value(cx: &mut Ctx, k: usize, v: &str) -> String {
+    // an XSPICE boolean (`limit_switch=FALSE`, the eSim `zener` code model): ngspice reads the word itself, and a brace group makes
+    // it a parameter ("Undefined parameter [false]")
+    if v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("false") {
+        return v.to_string();
+    }
     let r = fix_param_value(cx, k, v);
     if !r.contains('{') {
         return r;
@@ -3621,7 +3709,11 @@ fn convert_x(cx: &mut Ctx, k: usize, line: &str) {
     // `X_U2_U19 a b D_D1` where D_D1 is a diode `.model` and no subcircuit (TI TPS6217x / LM4360x exports: PSpice takes the
     // X card for the diode of that model, ngspice stops with "unknown subckt"): a diode element
     {
-        let t = split_tokens(line);
+        let mut t = split_tokens(line);
+        // a bare trailing `PARAMS:` (the TI generator writes it after every instance) carries nothing
+        if t.len() == 5 && t[4].eq_ignore_ascii_case("params:") {
+            t.pop();
+        }
         if t.len() == 4 && !t.iter().any(|x| x.contains('=')) {
             let m = t[3].to_ascii_lowercase();
             let is_sub = cx.src.lines.iter().any(|l| first_lower(l) == ".subckt" && l.split_whitespace().nth(1).is_some_and(|n| n.eq_ignore_ascii_case(&m)));
@@ -3714,7 +3806,9 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
         && spice_num(&toks[3]).is_none()
     {
         let mut t2 = toks.clone();
-        t2[3] = format!("{{{}}}", &toks[3]);
+        // the option / constant names (`1/gmin`) are values here, as in a braced value
+        let consts: Vec<(&str, &str)> = PHYS_CONSTS.iter().copied().filter(|(n, _)| !cx.env.contains_key(*n)).collect();
+        t2[3] = format!("{{{}}}", replace_ident(&toks[3], &consts));
         cx.rule("bare arithmetic value->{expr}");
         return convert_passive(cx, k, &t2.join(" "));
     }
@@ -4288,7 +4382,11 @@ fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
     // threshold), where PSpice's VSWITCH / ISWITCH hold RON / ROFF. The switch is a B-source with PSpice's law.
     let pv = |key: &str, d: f64| {
         let v = ps.iter().find(|p| p.key == key).and_then(|p| p.value.clone()).unwrap_or_else(|| fmt_num(d));
-        if spice_num(&v).is_some() { v } else { format!("{{{}}}", strip_braces(&v)) }
+        // a number with a unit (`VON=0.5V`) is written plainly: a B-source expression reads "0.5V" as a number and a node
+        match spice_num(&v) {
+            Some(x) => fmt_num(x),
+            None => format!("{{{}}}", strip_braces(&v)),
+        }
     };
     let ctl = if mt == "VSWITCH" && !is_w {
         Some((format!("V({},{})", toks[3], toks[4]), pv("von", 1.0), pv("voff", 0.0)))
@@ -4571,6 +4669,40 @@ mod tests {
         let c = conv(".model D_D1 D(is=1e-15 rs=0.05)\n.subckt TOP a b\nX_U2_U19 a b D_D1\nR1 a b 1k\n.ends\n", "TOP");
         let t = c.deck.text();
         assert!(t.contains("D_U2_U19 a b D_D1") && !t.contains("X_U2_U19"), "{t}");
+        // LM43600: the TI generator writes an empty `PARAMS:` after the model name
+        let c = conv(".model D_D1 D(is=1e-15 rs=0.05)\n.subckt TOP a b\nX_U2_D63 a b d_d1 PARAMS: \nR1 a b 1k\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("D_U2_D63 a b d_d1") && !t.contains("X_U2_D63"), "{t}");
+    }
+
+    #[test]
+    fn ti_schematic_parameters_get_defaults_and_gmin_is_a_constant() {
+        // TPS61322 / TPS563211 / LM5118: `IC={SS*1.5}`, `{0.7*60K/(VOUT-0.7)}`, `R .. 1/gmin` ("Undefined parameter [ss]" / "[vout]" / "[gmin]")
+        let c = conv(".subckt TOP a b\nC1 a 0 1n IC={SS*1.5}\nR2 a b {0.7*60K/(VOUT-0.7)}\nR3 b 0 1/gmin\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains(".subckt TOP a b params: ss=0 vout=3.3"), "{t}");
+        assert!(!t.to_ascii_lowercase().contains("gmin"), "{t}");
+        // a node of that name inside V(..) is not a parameter; a header default is kept
+        let c = conv(".subckt T2 a ss\nR2 a ss {V(ss)*2}\n.ends\n.subckt T3 a b params: SS=1\nC1 a b 1n IC={SS}\n.ends\n", "T2");
+        assert!(!c.deck.text().to_ascii_lowercase().contains("params:"), "{}", c.deck.text());
+        let c = conv(".subckt T3 a b params: SS=1\nC1 a b 1n IC={SS}\n.ends\n", "T3");
+        assert!(c.deck.text().to_ascii_lowercase().contains("params: ss=1") && !c.deck.text().contains("ss=0"), "{}", c.deck.text());
+    }
+
+    #[test]
+    fn vswitch_thresholds_with_a_unit_are_plain_numbers() {
+        // TPS5410: `VON=0.5V VOFF=0V` ended in the B-source as "(0.5V)+(0V)" ("YYparse error")
+        let c = conv(".model SW1 VSWITCH(RON=1 ROFF=1MEG VON=0.5V VOFF=0.4V)\n.subckt TOP a b c d\nS1 a b c d SW1\n.ends\n", "TOP");
+        let t = c.deck.text();
+        let b = t.lines().find(|l| l.starts_with("BS1")).unwrap_or("");
+        assert!(b.contains("((0.5)+(0.4))/2") && !b.contains("0.5V") && !b.contains("0.4V"), "{t}");
+    }
+
+    #[test]
+    fn xspice_boolean_model_parameter_is_not_a_parameter() {
+        let c = conv(".subckt TOP a b\nA1 a b u2\n.model u2 zener(v_breakdown=7.0 limit_switch=FALSE )\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("limit_switch=FALSE") && !t.contains("{FALSE}"), "{t}");
     }
 
     #[test]
@@ -4871,4 +5003,3 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         assert_eq!(e[1].model, "U");
     }
 }
-

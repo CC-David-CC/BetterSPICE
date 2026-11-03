@@ -711,6 +711,16 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
 pub fn regulator_designations(comments: &[String], pins: &[String]) -> Option<Vec<&'static str>> {
     let mut roles: Vec<&'static str> = vec!["x"; pins.len()];
     for c in comments {
+        // Linear Technology MicroCap style `*& VOUT<tab>1` (name, then pin: the part's "terminal definitions")
+        if let Some(rest) = c.trim_start().strip_prefix("*&") {
+            let toks: Vec<&str> = rest.split_whitespace().collect();
+            if let [name, pin] = toks[..] {
+                if let (Some(k), Some(r)) = (pins.iter().position(|p| p.eq_ignore_ascii_case(pin)), regulator_role(&norm(name))) {
+                    roles[k] = r;
+                }
+            }
+            continue;
+        }
         let t = c.trim_start_matches('*').replace(" = ", "=").replace("= ", "=").replace(" =", "=");
         for tok in t.split(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';') {
             let Some((name, pin)) = tok.split_once('=') else { continue };
@@ -2325,8 +2335,34 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 let mut b = regulator_benches_div(&cands[0], 12.0, 8.0, REG_DIV_LM317).remove(0);
                 b.name = "op".into();
                 b.ana = Ana::Op;
-                let o = w.run_status(job, lib, deck, conv, std::slice::from_ref(&b), 'X', name, missing.clone());
+                let mut o = w.run_status(job, lib, deck, conv, std::slice::from_ref(&b), 'X', name, missing.clone());
                 let _ = w.take_plots();
+                // a controller whose internal sources have no loop-free state with the input at 0 V (TI TPS54313 / LM2734: "singular
+                // matrix, check node ...#branch", then "timestep too small"): the same operating point with the input powered
+                // (and, when no operating point exists at all, a short start-up from zero initial conditions: the TI `_TRANS` models are built
+                // for transients, and `.op` stops on their ideal-source loops where `.tran .. uic` runs)
+                for (vin, uic) in [(5.0, false), (12.0, false), (5.0, true)] {
+                    if o.status != "broken" || w.dead || w.last_fail_kind != "run" {
+                        break;
+                    }
+                    let mut bp = b.clone();
+                    if uic {
+                        bp.ana = Ana::TranUic { step: 20e-9, stop: 20e-6 };
+                    }
+                    for e in bp.els.iter_mut() {
+                        if let El::V { name: n, src, .. } = e {
+                            if n == "VIN" {
+                                *src = Src::Dc(vin);
+                            }
+                        }
+                    }
+                    let o2 = w.run_status(job, lib, deck, conv, std::slice::from_ref(&bp), 'X', name, missing.clone());
+                    let _ = w.take_plots();
+                    if o2.status == "works" || o2.status == "converted" {
+                        debug_log(format!("regulator {name}: switching part, the operating point at 0 V failed, it runs with the input at {vin} V{}", if uic { " (start-up transient)" } else { "" }));
+                        o = o2;
+                    }
+                }
                 if o.status == "works" || o.status == "converted" {
                     let mut o = o;
                     o.reason = "Switching regulator or controller: it runs (operating point). The inductor, diode and feedback parts are external, so the DC bench cannot show it regulating; no live-view fit.".into();
@@ -4114,6 +4150,14 @@ IQ 3 4 1m
         // the candidate list starts with it
         let cands = candidates(Class::Regulator, &pins, regulator_designations(&c, &pins));
         assert_eq!(cands[0], vec!["in", "gnd", "en", "out"]);
+    }
+
+    #[test]
+    fn terminal_definitions_of_the_linear_microcap_style_give_the_regulator_roles() {
+        // LT1762: `*& NAME<tab>pin` lines above the subcircuit; the same numbers mean other things in LT1763
+        let pins: Vec<String> = ["1", "2", "3", "4", "5", "8"].iter().map(|s| s.to_string()).collect();
+        let c: Vec<String> = ["*& VIN \t\t8", "*& VOUT\t1", "*& SENSE \t2", "*& BYPASS\t3", "*& VGND\t4", "*& SHDN   \t5"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(regulator_designations(&c, &pins), Some(vec!["out", "sense", "float", "gnd", "en", "in"]));
     }
 
     #[test]

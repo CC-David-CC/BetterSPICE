@@ -146,6 +146,12 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
             rules.push("limit->min/max");
             format!("min(max({}, min({}, {})), max({}, {}))", a[0], a[1], a[2], a[1], a[2])
         }
+        // Micro-Cap `expl(x, y)` (ON Semiconductor CS517x): the exponential whose exponent is limited to y, continued by its
+        // tangent beyond (value and slope continuous; the exact Micro-Cap definition is taken from its name, not from a manual)
+        ("expl", 2) => {
+            rules.push("expl->limited exp");
+            format!("(exp(min({0}, {1})) * (1 + max(({0}) - ({1}), 0)))", a[0], a[1])
+        }
         ("pwr", 2) => {
             rules.push("pwr->pow(abs)");
             // the base never reaches 0: PWR(x, -0.25) at x = 0 stops ngspice ("0, -0.25 out of range for ^", Infineon
@@ -638,6 +644,8 @@ mod tests {
         let s = rewrite_functions("table(V(in), 0, 0, 1, 2)", &mut r, &mut bad);
         // LTspice holds the end values; ngspice's pwl() would extrapolate
         assert_eq!(s, "pwl(min(max(V(in), 0), 1), 0, 0, 1, 2)");
+        let s = rewrite_functions("expl(2*x, 1)", &mut r, &mut bad);
+        assert_eq!(s, "(exp(min(2*x, 1)) * (1 + max((2*x) - (1), 0)))");
         rewrite_functions("delay(V(a), 1n)", &mut r, &mut bad);
         assert_eq!(bad, vec!["delay()"]);
         assert_eq!(fix_booleans("a & b | c && d", &mut r), "a && b || c && d");
