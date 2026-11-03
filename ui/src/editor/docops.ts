@@ -934,7 +934,9 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const scope = op.probe.scope ?? (probeScopeDefault ? probeScopeDefault : undefined);
       const used = new Set(doc.probes.map(p => p.label));
       if (used.has(label)) { let k = 2; while (used.has(label + ' ' + k)) k++; label = label + ' ' + k; }
-      return { doc: { ...doc, probes: [...doc.probes, { ...op.probe, label, ...(scope !== undefined ? { scope } : {}) }] }, summary: `Probe ${label}`, partIds: op.probe.part ? [op.probe.part] : [], kind: 'meta' };
+      // an agent's probe without "kind" gets one as a file's does (normalizeDoc): without it the probe read null forever
+      const pk = op.probe.kind === 'v' || op.probe.kind === 'vd' || op.probe.kind === 'i' ? op.probe.kind : op.probe.part && !op.probe.at ? 'i' : op.probe.at && op.probe.ref ? 'vd' : 'v';
+      return { doc: { ...doc, probes: [...doc.probes, { ...op.probe, kind: pk, label, ...(scope !== undefined ? { scope } : {}) }] }, summary: `Probe ${label}`, partIds: op.probe.part ? [op.probe.part] : [], kind: 'meta' };
     }
     case 'doc': {
       const nd: BscDoc = { ...doc };
