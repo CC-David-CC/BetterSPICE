@@ -289,7 +289,7 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       if (part.variant === undefined && part.type !== 'subckt') {
         const [m, { placeAs }] = await Promise.all([modelById(part.type, part.p.modelId), import('../panels/library/fits')]);
         const at = m ? placeAs(m, f ?? undefined) : undefined;
-        if (at?.type === part.type && at.variant) part.variant = at.variant;
+        if (at && at.type === part.type && at.variant) part.variant = at.variant;
       }
       // a vendor subcircuit gets its own pins and part number, as placing it from the library does: without them the box
       // was the default 4-pin "1 2 3 4" X, which Simulate wired to an 8-pin model and the equivalent's pins missed
