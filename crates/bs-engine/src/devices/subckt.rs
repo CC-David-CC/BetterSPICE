@@ -249,6 +249,30 @@ fn unit_part(p: &Part, e: &Value) -> Result<(Part, Vec<usize>), Diag> {
         nets: map.iter().map(|&k| p.nets[k]).collect(),
         p: e.get("p").and_then(|v| v.as_object()).cloned().unwrap_or_default(),
     };
+    // the inner part never goes through the circuit's structure check: a type the engine lacks, or a pin map of the
+    // wrong length (hand-edited or stale record), must be refused here, or building it indexes past its pins (a panic,
+    // which in the WASM build stops the live view)
+    let v = inner.variant.as_deref();
+    let want: Vec<usize> = if kind == "subckt" {
+        return Err(bad("cannot be another subckt"));
+    } else if crate::params::dynamic_pins(kind) {
+        vec![crate::params::pin_names_of(&inner).map_or(0, |n| n.len())]
+    } else {
+        // the full pin list, or a shorter form the type allows (a 3-pin MOSFET, a 5-pin op-amp)
+        let Some(names) = crate::params::pin_names(kind, v) else { return Err(bad(&format!("has type {kind}, which the engine does not support"))) };
+        let mut w = crate::params::pin_counts(kind, v).to_vec();
+        w.push(names.len());
+        w
+    };
+    // without `pins` every subckt pin is passed on in order: extra pins past what the part uses stay unused, as before
+    let implicit = e.get("pins").is_none() && want.iter().all(|&w| map.len() > w);
+    if !want.contains(&map.len()) && !implicit {
+        let mut need = want;
+        need.sort_unstable();
+        need.dedup();
+        let need: Vec<String> = need.iter().map(|n| n.to_string()).collect();
+        return Err(bad(&format!("maps {} pins, but {kind}{} needs {}", map.len(), v.map(|v| format!(" {v}")).unwrap_or_default(), need.join(" or "))));
+    }
     Ok((inner, map))
 }
 

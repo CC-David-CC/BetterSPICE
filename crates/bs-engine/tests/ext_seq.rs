@@ -145,3 +145,22 @@ fn a_multi_without_units_leaves_the_box_open() {
     let c = pkg(&["D", "CLK", "Q"], r#"{"type":"multi","p":{}}"#, &[], &["D", "CLK", "Q"]);
     assert!(!c.diags.iter().any(|d| d.severity == bs_engine::diag::Severity::Error), "{:#?}", c.diags);
 }
+
+#[test]
+fn an_equivalent_with_too_few_pins_is_refused_not_a_crash() {
+    // a hand-edited (or stale) equiv whose pin map is shorter than its unit needs: an error naming the part, no panic
+    // (a panic in the WASM build stops the live view)
+    for equiv in [
+        r#"{"type":"gate","variant":"cnt4","pins":[0,1]}"#,
+        r#"{"type":"multi","units":[{"type":"gate","variant":"ff_d_nq","p":{},"pins":[0,1,2]},{"type":"gate","variant":"ff_d_nq","p":{},"pins":[0,1]}]}"#,
+        r#"{"type":"res","p":{"r":100},"pins":[0]}"#,
+        r#"{"type":"nosuchpart","p":{},"pins":[0,1]}"#,
+    ] {
+        let c = pkg(&["D", "CLK", "Q"], equiv, &[("CLK", "vpulse", CK)], &["Q"]);
+        let errs = analysis::tran(&c, 2e-6, 1e-8).err().unwrap_or_else(|| panic!("{equiv} ran"));
+        assert!(errs.iter().any(|d| d.message.starts_with("X1 (subckt) equiv")), "{equiv}: {errs:#?}");
+    }
+    // without a pin map every subckt pin is passed on: a two-terminal fit on a box with a spare pin still runs
+    let c = pkg(&["D", "CLK", "Q"], r#"{"type":"cap","p":{"c":1e-9}}"#, &[("CLK", "vpulse", CK)], &["Q"]);
+    assert!(analysis::tran(&c, 2e-6, 1e-8).is_ok());
+}
