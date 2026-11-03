@@ -2657,6 +2657,16 @@ X2 D2 CLK QC N2 MYDFF
 X3 D3 CLK QD N3 MYDFF
 BRCO RCO 0 V = ((V(QA) > 2.5) && (V(QD) > 2.5)) ? 5 : 0
 .ENDS DECCNT
+* 3-bit binary counter on the falling edge of CPBAR, synchronous clear (MR high)
+.SUBCKT FALLCNT CPBAR MR QA QB QC
+BCI CI 0 V = V(CPBAR) > 2.5 ? 0 : 5
+BD0 D0 0 V = V(MR) > 2.5 ? 0 : (V(QA) > 2.5 ? 0 : 5)
+BD1 D1 0 V = V(MR) > 2.5 ? 0 : (((V(QB) > 2.5) != (V(QA) > 2.5)) ? 5 : 0)
+BD2 D2 0 V = V(MR) > 2.5 ? 0 : (((V(QC) > 2.5) != ((V(QA) > 2.5) && (V(QB) > 2.5))) ? 5 : 0)
+X0 D0 CI QA N0 MYDFF
+X1 D1 CI QB N1 MYDFF
+X2 D2 CI QC N2 MYDFF
+.ENDS FALLCNT
 * 4-bit binary up / down counter, UD high = up, count enable ENBAR low
 .SUBCKT UDCNT UD ENBAR CLK QA QB QC QD
 BU U 0 V = V(UD) > 2.5 ? 1 : 0
@@ -2706,6 +2716,11 @@ X3 D3 CLK QD N3 MYDFF
         let e = o.equiv.as_ref().unwrap();
         assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["mod"].as_u64(), e["p"]["sclr"].as_u64()), (Some("cnt4_clr"), &json!([1, 0, 2, 3, 4, 5]), Some(10), Some(1)), "{e} {}", o.how);
         assert!(o.how.contains("decade") && o.how.contains("RCO"), "{}", o.how);
+        // counts on the falling edge of its clock: the sample between the two edges of the clock pulse tells it from a rising-edge counter
+        let o = w.run(&job("FALLCNT"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "seq"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), e["p"]["neg"].as_u64(), e["p"]["sclr"].as_u64()), (Some("cnt3_clr"), Some(1), Some(1)), "{e} {}", o.how);
         // up / down binary counter with an active-low enable
         let o = w.run(&job("UDCNT"));
         assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "seq"), "{} {}", o.reason, o.how);

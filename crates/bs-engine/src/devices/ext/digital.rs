@@ -259,10 +259,10 @@ fn seq_pins(v: &str) -> Option<&'static [&'static str]> {
 // = 1 the clear acts on the clock edge (else asynchronous), `sld` = 1 the load acts on the clock edge (else it holds
 // the counter at the data while active).
 //
-// Shift register `sr<N>[_ser2][_sl][_m2][_en][_clr][_ld][_last][_p]`, pins: `clk`, `en` (clock inhibit), `ser` (serial
+// Shift register `sr<N>[_ser2][_sl][_m2][_en][_clr][_ld][_last][_nq][_p]`, pins: `clk`, `en` (clock inhibit), `ser` (serial
 // input, enters stage 0 = q0), `ser2` (ANDed with `ser`), `sl` (serial input of a left shift), `s0` `s1` (mode: 00 hold,
 // 01 shift right, 10 shift left, 11 load), `clr`, `ld`, `d0 ..` (parallel data, with `ld` or `m2`), then `q0 .. q<N-1>`
-// or, with `last`, only `q` and `qn` of the last stage. Parameters: `neg`, `inv` (bit 0 `en`, 1 `clr`, 2 `ld`), `sclr`, `sld`.
+// or, with `last`, only `q` and `qn` of the last stage (`nq`: only `q`). Parameters: `neg`, `inv` (bit 0 `en`, 1 `clr`, 2 `ld`), `sclr`, `sld`.
 // Stage k+1 takes stage k on a right shift.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -435,6 +435,8 @@ pub struct SrSpec {
     pub clr: bool,
     pub ld: bool,
     pub last: bool,
+    /// with `last`: no complementary output
+    pub nq: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -457,7 +459,7 @@ pub fn sr_parse(v: &str) -> Option<(SrSpec, bool)> {
     if !(2..=32).contains(&n) {
         return None;
     }
-    let mut s = SrSpec { n, ser2: false, sl: false, m2: false, en: false, clr: false, ld: false, last: false };
+    let mut s = SrSpec { n, ser2: false, sl: false, m2: false, en: false, clr: false, ld: false, last: false, nq: false };
     let mut p = false;
     for t in it {
         match t {
@@ -468,6 +470,7 @@ pub fn sr_parse(v: &str) -> Option<(SrSpec, bool)> {
             "clr" => s.clr = true,
             "ld" => s.ld = true,
             "last" => s.last = true,
+            "nq" => s.nq = true,
             "p" => p = true,
             _ => return None,
         }
@@ -535,7 +538,10 @@ impl SrSpec {
             v.extend((0..self.n).map(|k| format!("d{k}")));
         }
         if self.last {
-            v.extend(["q".to_string(), "qn".to_string()]);
+            v.push("q".to_string());
+            if !self.nq {
+                v.push("qn".to_string());
+            }
         } else {
             v.extend((0..self.n).map(|k| format!("q{k}")));
         }
@@ -846,7 +852,7 @@ impl Chip {
             if let Some((s, _)) = sr_parse(v) {
                 let pins = gate_pins(v).unwrap();
                 let nin = s.nin();
-                let nout = if s.last { 2 } else { s.n as usize };
+                let nout = if s.last && !s.nq { 2 } else if s.last { 1 } else { s.n as usize };
                 return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + nout], Func::Shift { s, c: SrCfg::of(p) }, Family::Hc);
             }
             let Some((b, _)) = gate_split(v) else { return Err(variant_err(p, GATE_BASE)) };
@@ -1665,6 +1671,9 @@ mod reg_tests {
         assert!(cnt_parse("cnt17").is_none() && cnt_parse("cnt4_xx").is_none() && cnt_parse("sr8").is_none());
         let (r, _) = sr_parse("sr8_ser2_clr_last").unwrap();
         assert_eq!(r.pin_list(false).join(" "), "clk ser ser2 clr q qn");
+        let (r, _) = sr_parse("sr8_ld_last_nq").unwrap();
+        assert_eq!(r.pin_list(false).join(" "), "clk ser ld d0 d1 d2 d3 d4 d5 d6 d7 q");
+        assert_eq!(gate_pins("sr8_ld_last_nq").unwrap().len(), 12);
         let (r, _) = sr_parse("sr4_sl_m2_clr").unwrap();
         assert_eq!(r.pin_list(false).join(" "), "clk ser sl s0 s1 clr d0 d1 d2 d3 q0 q1 q2 q3");
         assert_eq!(gate_pins("sr4_sl_m2_clr").unwrap().len(), 14);

@@ -309,6 +309,11 @@ fn sr_reading(names: &[String]) -> Option<RegPins> {
                     found = Some(vec![q, qn]);
                     break;
                 }
+                // 166: the last stage only
+                if hits.len() == 1 && !hits[0].1 {
+                    found = Some(vec![hits[0].0]);
+                    break;
+                }
             }
             (found?, true)
         }
@@ -364,7 +369,7 @@ fn sr_reading(names: &[String]) -> Option<RegPins> {
     if (s0.len() == 1) && (sl.len() == 0 && ld.len() == 0 && data.is_empty()) {
         return None;
     }
-    let spec = SrSpec { n: n_stage as u32, ser2: ser2.len() == 1, sl: sl.len() == 1, m2: s0.len() == 1, en: en.len() == 1, clr: clr.len() == 1, ld: ld.len() == 1, last };
+    let spec = SrSpec { n: n_stage as u32, ser2: ser2.len() == 1, sl: sl.len() == 1, m2: s0.len() == 1, en: en.len() == 1, clr: clr.len() == 1, ld: ld.len() == 1, last, nq: last && outs.len() == 1 };
     if spec.m2 && !spec.sl {
         // a mode register without a left input: the left shift would take zeros; still a valid reading
     }
@@ -553,8 +558,9 @@ fn run_bench(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64, st: &St
     rig.run("counter / shift-register bench", &src, &format!(".tran 4n {stop:e}"))
 }
 
-/// The outputs sampled before (S1) and after (S2) the clock pulse of every slot: bit k = output k. None when a level is undefined.
-fn samples(p: &Plot, n_out: usize, vdd: f64) -> Option<Vec<(u64, u64)>> {
+/// The outputs sampled before the clock pulse of every slot (S1), between its two edges (mid) and after it (S2): bit k = output k.
+/// None when a level is undefined.
+fn samples(p: &Plot, n_out: usize, vdd: f64) -> Option<Vec<(u64, u64, u64)>> {
     let qs: Vec<&Vec<f64>> = (0..n_out).filter_map(|i| p.get(&format!("v(q{i})"))).collect();
     if qs.len() != n_out {
         return None;
@@ -571,7 +577,7 @@ fn samples(p: &Plot, n_out: usize, vdd: f64) -> Option<Vec<(u64, u64)>> {
     let mut out = vec![];
     for s in 0..NSLOT {
         let t0 = s as f64 * SLOT;
-        out.push((read(t0 + 0.95e-6)?, read(t0 + 1.95e-6)?));
+        out.push((read(t0 + 0.95e-6)?, read(t0 + 1.25e-6)?, read(t0 + 1.95e-6)?));
     }
     Some(out)
 }
@@ -587,7 +593,7 @@ pub struct Cfg {
 }
 
 /// Replay the stimulus on the engine's step function with `cfg`; Some(activity) when every sample matches.
-fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64)]) -> Result<u32, (usize, u64, u64, u64, u64)> {
+fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64, u64)]) -> Result<u32, (usize, u64, u64, u64, u64)> {
     let nin = rp.ins.len();
     let dual = rp.clock_count() == 2;
     let idle_hi = rp.idle_high();
@@ -618,7 +624,7 @@ fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64)]) -> Result<u32,
         }
         x
     };
-    let mut state: u64 = smp[0].1;
+    let mut state: u64 = smp[0].2;
     // the warm-up slot: the state is the observed one; the previous inputs are the end of slot 0
     let mut prev = bits(&st.levels[0], None);
     let mut act = 0u32;
@@ -640,10 +646,14 @@ fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64)]) -> Result<u32,
         }
         let before = state;
         let i2 = bits(&st.levels[s], Some(st.pulse[s]));
-        step(&mut state, i2, i1);
+        // between the two edges of the pulse: tells a rising-edge part from a falling-edge one
+        let om = step(&mut state, i2, i1);
+        if om != smp[s].1 {
+            return Err((s, i1, om, smp[s].1, 3));
+        }
         let o3 = step(&mut state, i1, i2);
-        if o3 != smp[s].1 {
-            return Err((s, i1, o3, smp[s].1, 2));
+        if o3 != smp[s].2 {
+            return Err((s, i1, o3, smp[s].2, 2));
         }
         if state != before {
             act += 1;
@@ -754,14 +764,14 @@ pub fn measure_reg(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64) -
             }
         }
         if dbg {
-            let o: Vec<String> = smp.iter().take(12).map(|s| format!("{:x}/{:x}", s.0, s.1)).collect();
+            let o: Vec<String> = smp.iter().take(12).map(|s| format!("{:x}/{:x}/{:x}", s.0, s.1, s.2)).collect();
             eprintln!("reg bench: no reading matches, idle {idle:?}, first samples {}", o.join(" "));
             if let Some((slot, cfg, i1, want, got, ph)) = far {
                 eprintln!("reg bench: the best reading {cfg:?} holds to slot {slot} of {NSLOT}: inputs {i1:#b}, sample {ph} engine {want:#x} vendor {got:#x}");
                 if std::env::var_os("BSPICE_EQUIV_DEBUG_SLOTS").is_some() {
                     for k in 0..=slot.min(NSLOT - 1) {
                         let row: Vec<u8> = st.levels[k].iter().map(|&b| b as u8).collect();
-                        eprintln!("  slot {k}: inputs {row:?} vendor S1 {:#x} S2 {:#x}", smp[k].0, smp[k].1);
+                        eprintln!("  slot {k}: inputs {row:?} vendor S1 {:#x} mid {:#x} S2 {:#x}", smp[k].0, smp[k].1, smp[k].2);
                     }
                 }
             }
@@ -780,10 +790,10 @@ fn delay(p: &Plot, rp: &RegPins, cfg: &Cfg, st: &Stim, vdd: f64) -> Option<f64> 
     let qs: Vec<&Vec<f64>> = (0..rp.outs.len()).filter_map(|i| p.get(&format!("v(q{i})"))).collect();
     let smp = samples(p, rp.outs.len(), vdd)?;
     for s in 1..NSLOT {
-        if smp[s].0 == smp[s].1 {
+        if smp[s].0 == smp[s].2 {
             continue;
         }
-        let ch = smp[s].0 ^ smp[s].1;
+        let ch = smp[s].0 ^ smp[s].2;
         // the edge that counts: rising edge of the pulse (1.0 us single clock, 1.5 us for a falling-edge or dual-clock part)
         let t_edge = s as f64 * SLOT + if cfg.neg != rp.idle_high() { 1.5e-6 } else { 1.0e-6 };
         let _ = st;
@@ -829,7 +839,7 @@ pub fn variant_of(rp: &RegPins, powered: bool) -> String {
         }
         RegSpec::Sr(r) => {
             let mut s = format!("sr{}", r.n);
-            for (on, t) in [(r.ser2, "_ser2"), (r.sl, "_sl"), (r.m2, "_m2"), (r.en, "_en"), (r.clr, "_clr"), (r.ld, "_ld"), (r.last, "_last")] {
+            for (on, t) in [(r.ser2, "_ser2"), (r.sl, "_sl"), (r.m2, "_m2"), (r.en, "_en"), (r.clr, "_clr"), (r.ld, "_ld"), (r.last, "_last"), (r.nq, "_nq")] {
                 if on {
                     s.push_str(t);
                 }
@@ -881,7 +891,7 @@ pub fn reg_record(job: &EquivJob, rp: &RegPins, c: &RegCheck, names: &[String], 
     let what = match rp.spec {
         RegSpec::Cnt(s) => {
             let dir = if s.dn { "up / down on two clocks" } else if s.ud { "up / down" } else { "up" };
-            let m = if s.n == 4 && c.cfg.modulus == 10 { "decade (0 to 9)".to_string() } else if c.cfg.modulus == 1 << s.n { format!("binary, {} bits", s.n) } else { format!("modulo {}", c.cfg.modulus) };
+            let m = if s.n == 4 && c.cfg.modulus == 10 { "decade (0 to 9)".to_string() } else if c.cfg.modulus == 1 << s.n { "binary".to_string() } else { format!("modulo {}", c.cfg.modulus) };
             format!("{n}-bit {m} counter counting {dir}", n = s.n)
         }
         RegSpec::Sr(r) => {
