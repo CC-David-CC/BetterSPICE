@@ -10,7 +10,7 @@
 //! open in the bench and in the live block, and the record says so.
 
 use super::*;
-use bs_engine::devices::ext::digital::{cnt_step, sr_step, CntCfg, CntSpec, SrCfg, SrSpec};
+use bs_engine::devices::ext::digital::{cnt_step, sr_oe, sr_step, CntCfg, CntSpec, SrCfg, SrSpec};
 
 /// What a pin does in a counter or shift register.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +28,14 @@ pub enum RR {
     Sl,
     S0,
     S1,
+    /// storage clock (595 RCLK, 4094 STROBE, 597 input-register clock)
+    Lclk,
+    /// clear of the storage register alone (594 RCLR)
+    Lclr,
+    /// output enable of the storage register
+    Oe,
+    /// K-bar of a JK first stage (195)
+    Kb,
 }
 
 /// One input of the engine unit: its role, the subcircuit pin, and whether the pin name says active low (enable: enabled when low).
@@ -73,7 +81,7 @@ impl RegPins {
 
 /// Uppercase name without a `_I` / `_O` suffix and without underscores.
 fn norm(n: &str) -> String {
-    let mut s = n.trim().to_ascii_uppercase();
+    let mut s = n.trim().to_ascii_uppercase().replace('\'', "S");
     for suf in ["_I", "_O"] {
         if s.len() > 3 && s.ends_with(suf) {
             s.truncate(s.len() - 2);
@@ -84,7 +92,7 @@ fn norm(n: &str) -> String {
 
 /// The base word of a control pin and whether the name marks it active low (`CLRBAR`, `_CTEN`, `/clr_bar`, `LOADBAR`, `CLRB`).
 fn word(n: &str) -> (String, bool) {
-    let mut s = n.trim().to_ascii_uppercase();
+    let mut s = n.trim().to_ascii_uppercase().replace('\'', "S");
     for suf in ["_I", "_O"] {
         if s.len() > 3 && s.ends_with(suf) {
             s.truncate(s.len() - 2);
@@ -107,14 +115,19 @@ fn word(n: &str) -> (String, bool) {
 fn control(w: &str, shift: bool) -> Option<(RR, bool, bool)> {
     let known = |w: &str| -> Option<(RR, bool)> {
         Some(match w {
-            "CLK" | "CP" | "CLOCK" | "CK" | "CLKI" | "CPU" | "UP" | "CLK1" | "CP0" | "CPUP" | "CLKA" | "CKA" | "CLKUP" | "CPA" | "CKI" | "CPI" | "CLOCKUP" | "CPUPCLK" | "CPN" => (RR::Clk, false),
+            "CLK" | "CP" | "CLOCK" | "CK" | "CLKI" | "CPU" | "UP" | "CLK1" | "CP0" | "CPUP" | "CLKA" | "CKA" | "CLKUP" | "CPA" | "CKI" | "CPI" | "CLOCKUP" | "CPUPCLK" | "CPN" | "SHCP" | "SRCK" | "SRCLK" | "SHCLK" | "SCK" | "SRCP" | "SCLK" => (RR::Clk, false),
+            "STCP" | "RCK" | "RCLK" | "LTCLK" | "STR" | "STROBE" | "STCLK" | "LCLK" | "RCP" | "LATCHCLK" | "LE" => (RR::Lclk, false),
+            "RCLR" | "RCLEAR" | "RRST" | "RMR" => (RR::Lclr, false),
+            "OE" | "OUTENAB" | "OUTEN" | "OEN" | "OUTPUTENABLE" | "G" => (RR::Oe, false),
+            "K" => (RR::Kb, false),
+            "CP1" => (RR::En, true),
             "CPD" | "DOWN" | "DN" | "CLKDN" | "CPDN" | "CPDOWN" | "DOWNCLK" | "CLKDOWN" | "CLOCKDOWN" => (RR::Dn, false),
             "UD" | "DU" | "UPDN" | "DNUP" | "UPDOWN" | "DOWNUP" | "UPDWN" | "UPDOWNSEL" | "BINARYDECADE" => (RR::Ud, false),
-            "CLR" | "CLEAR" | "MR" | "RESET" | "RST" | "R" | "CD" | "RD" | "CL" | "MCLR" | "CLRN" | "RS" => (RR::Clr, false),
-            "LOAD" | "LD" | "SHLD" | "PE" | "PL" | "PLOAD" | "PRESETENABLE" | "PSENABLE" | "PREENAB" | "LDN" | "PRESETEN" => (RR::Ld, false),
+            "CLR" | "CLEAR" | "MR" | "RESET" | "RST" | "R" | "CD" | "RD" | "CL" | "MCLR" | "CLRN" | "RS" | "SRCLR" | "SHR" | "SHRST" | "SRRST" | "SRCLEAR" => (RR::Clr, false),
+            "LOAD" | "LD" | "SHLD" | "PE" | "PL" | "PLOAD" | "PRESETENABLE" | "PSENABLE" | "PREENAB" | "LDN" | "PRESETEN" | "SSPL" | "SRLOAD" => (RR::Ld, false),
             "ENP" | "ENT" | "CEP" | "CET" | "CE" | "CTEN" | "EN" | "ENABLE" | "ENABP" | "ENABT" | "CIN" | "CLKEN" | "CARRYIN" | "CI" | "ENA" | "CEN" => (RR::En, false),
             "CLKINH" | "INH" | "CLKINHIBIT" | "INHIBIT" | "CLKINH1" => (RR::En, true),
-            "SER" | "SERIN" | "SI" | "DS" | "DSR" | "DSA" | "DS1" | "SERA" | "DIN" | "SERIAL" | "SERIALIN" => (RR::Ser, false),
+            "SER" | "SERIN" | "SI" | "DS" | "DSR" | "DSA" | "DS1" | "SERA" | "DIN" | "SERIAL" | "SERIALIN" | "J" | "SA" | "DATA" => (RR::Ser, false),
             "DSB" | "DS2" | "SERB" => (RR::Ser2, false),
             "SL" | "DSL" | "SLSER" | "SERL" => (RR::Sl, false),
             "S0" => (RR::S0, false),
@@ -151,7 +164,7 @@ fn control(w: &str, shift: bool) -> Option<(RR, bool, bool)> {
 fn is_carry(w: &str) -> bool {
     matches!(
         w,
-        "RCO" | "TC" | "CO" | "BO" | "MAXMIN" | "TCU" | "TCD" | "CARRY" | "BORROW" | "COUT" | "RC" | "MAX" | "MIN" | "TCUP" | "TCDN" | "CARRYOUT" | "CARRYOUTBAR" | "RIPPLECARRY" | "COBAR" | "BOBAR" | "CARRYOUTN" | "ZERO" | "CF" | "QS" | "QSPRIME" | "SQH"
+        "O59" | "Q59" | "O47" | "Q47" | "RCO" | "TC" | "CO" | "BO" | "MAXMIN" | "TCU" | "TCD" | "CARRY" | "BORROW" | "COUT" | "RC" | "MAX" | "MIN" | "TCUP" | "TCDN" | "CARRYOUT" | "CARRYOUTBAR" | "RIPPLECARRY" | "COBAR" | "BOBAR" | "CARRYOUTN" | "ZERO" | "CF" | "QS" | "QSPRIME" | "SQH"
     )
 }
 
@@ -184,7 +197,9 @@ fn series(u: &[String], pre: &str, max: usize) -> Vec<Vec<usize>> {
 
 /// The longest output series Q.. (>= 2 stages): letters first on a tie.
 fn out_series(u: &[String]) -> Option<Vec<usize>> {
-    let s = series(u, "Q", 20);
+    let mut s = series(u, "Q", 20);
+    s.extend(series(u, "QP", 20));
+    s.extend(series(u, "O", 20));
     let best = s.iter().map(|r| r.len()).max()?;
     if best < 2 {
         return None;
@@ -212,29 +227,45 @@ fn skip_pin(n: &str) -> bool {
 
 /// Every reading of the pin names as a counter or a shift register (empty when neither).
 pub fn reg_pins(names: &[String]) -> Vec<RegPins> {
+    // a package listed as one unit with the unit number in every name (`1CLK 1CLR 1QA ..`): the names without it
+    let signals: Vec<usize> = (0..names.len()).filter(|&k| !skip_pin(&names[k])).collect();
+    if signals.len() >= 3 && signals.iter().all(|&k| names[k].starts_with('1') && names[k].len() > 1) {
+        let stripped: Vec<String> = names.iter().enumerate().map(|(k, n)| if signals.contains(&k) { n[1..].to_string() } else { n.clone() }).collect();
+        return reg_pins(&stripped);
+    }
     let mut v = vec![];
-    if let Some(c) = cnt_reading(names) {
+    if let Some(c) = cnt_reading(names, false) {
         v.push(c);
     }
-    if let Some(s) = sr_reading(names) {
-        v.push(s);
+    if let Some(c) = cnt_reading(names, true) {
+        v.push(c);
+    }
+    // a latched register has one or two serial outputs (QS / QS', QS1 / QS2): the first one the pins name is tried first
+    for pick in 0..serial_outs(names).len().max(1) {
+        if let Some(s) = sr_reading(names, pick) {
+            v.push(s);
+        }
     }
     v
 }
 
-fn cnt_reading(names: &[String]) -> Option<RegPins> {
+fn cnt_reading(names: &[String], dec: bool) -> Option<RegPins> {
     let u: Vec<String> = names.iter().map(|n| norm(n)).collect();
     let qs = out_series(&u)?;
-    if qs.len() > 16 {
+    if qs.len() > 16 || (dec && !(5..=10).contains(&qs.len())) {
         return None;
     }
-    let n = qs.len();
+    // decoded outputs (4017 / 4022): n counter bits behind len() one-hot outputs
+    let n = if dec { (usize::BITS - (qs.len() - 1).leading_zeros()) as usize } else { qs.len() };
     let mut roles: Vec<(RR, usize, bool)> = vec![];
     let mut open = vec![];
     let mut data: Vec<usize> = vec![];
     // the data pins first: a series of n names that are not used otherwise
     let has_ld = names.iter().enumerate().any(|(k, nm)| !qs.contains(&k) && !skip_pin(nm) && control(&word(nm).0, false).is_some_and(|c| c.0 == RR::Ld));
     if has_ld {
+        if dec {
+            return None;
+        }
         data = data_series(&u, n, &qs)?;
     }
     for (k, nm) in names.iter().enumerate() {
@@ -250,7 +281,7 @@ fn cnt_reading(names: &[String]) -> Option<RegPins> {
         roles.push((r, k, low || l));
     }
     // a counter has no serial input and no mode pins
-    if roles.iter().any(|x| matches!(x.0, RR::Ser | RR::Ser2 | RR::Sl | RR::S0 | RR::S1)) {
+    if roles.iter().any(|x| matches!(x.0, RR::Ser | RR::Ser2 | RR::Sl | RR::S0 | RR::S1 | RR::Lclk | RR::Lclr | RR::Oe | RR::Kb)) {
         return None;
     }
     let find = |r: RR| -> Vec<(usize, bool)> { roles.iter().filter(|x| x.0 == r).map(|x| (x.1, x.2)).collect() };
@@ -261,7 +292,10 @@ fn cnt_reading(names: &[String]) -> Option<RegPins> {
     if (ld.len() == 1) != has_ld {
         return None;
     }
-    let spec = CntSpec { n: n as u32, dn: dn.len() == 1, ud: ud.len() == 1, en: en.len() as u32, clr: clr.len() == 1, ld: ld.len() == 1 };
+    let spec = CntSpec { n: n as u32, dn: dn.len() == 1, ud: ud.len() == 1, en: en.len() as u32, clr: clr.len() == 1, ld: ld.len() == 1, dec: if dec { qs.len() as u32 } else { 0 } };
+    if dec && (spec.dn || spec.ud) {
+        return None;
+    }
     let mut ins = vec![RIn { role: RR::Clk, pin: clk[0].0, low: clk[0].1 }];
     for (r, v) in [(RR::Dn, &dn), (RR::Ud, &ud)] {
         if let Some(&(p, l)) = v.first() {
@@ -282,16 +316,23 @@ fn cnt_reading(names: &[String]) -> Option<RegPins> {
     Some(RegPins { spec: RegSpec::Cnt(spec), ins, outs: qs, open, hi: None })
 }
 
-fn sr_reading(names: &[String]) -> Option<RegPins> {
+/// The serial-output pins of a latched register (QS, QHS, SQH, Q7S, QS1 / QS2, QS-prime).
+fn serial_outs(names: &[String]) -> Vec<usize> {
+    names.iter().enumerate().filter(|(_, n)| !skip_pin(n) && matches!(word(n).0.as_str(), "QS" | "QHS" | "SQH" | "Q7S" | "QS1" | "QSPRIME" | "QS2" | "QSS")).map(|(k, _)| k).collect()
+}
+
+/// `pick`: which of the serial outputs is the unit's `qs` (the others stay open).
+fn sr_reading(names: &[String], pick: usize) -> Option<RegPins> {
     let u: Vec<String> = names.iter().map(|n| norm(n)).collect();
     let words: Vec<(String, bool)> = names.iter().map(|n| word(n)).collect();
+    let serial = serial_outs(names);
     // outputs: a series Q.. (>= 2 stages), or the last stage alone (QH / Q7 with a complement)
     let mut open = vec![];
-    let (outs, last) = match out_series(&u) {
+    let (mut outs, last) = match out_series(&u) {
         Some(q) => (q, false),
         None => {
             let mut found = None;
-            for a in ["QH", "Q7", "Q8"] {
+            for a in ["QH", "Q7", "Q8", "Q", "QS"] {
                 let cmp_b = format!("{a}B");
                 let hits: Vec<(usize, bool)> = (0..names.len())
                     .filter(|&k| !skip_pin(&names[k]))
@@ -326,8 +367,11 @@ fn sr_reading(names: &[String]) -> Option<RegPins> {
     let mut data_n = if last { None } else { Some(outs.len()) };
     // data pins: n of them (last-stage registers: 8 by the size of the series A..H)
     let mut data: Vec<usize> = vec![];
-    let has_ld = names.iter().enumerate().any(|(k, nm)| !stage_pins.contains(&k) && !skip_pin(nm) && control(&word(nm).0, true).is_some_and(|c| c.0 == RR::Ld));
-    if has_ld || has_mode {
+    let has_role = |r: RR| names.iter().enumerate().any(|(k, nm)| !stage_pins.contains(&k) && !skip_pin(nm) && control(&word(nm).0, true).is_some_and(|c| c.0 == r));
+    let has_ld = has_role(RR::Ld);
+    let has_lclk = has_role(RR::Lclk);
+    // a last-stage register with a storage clock and no load pin: the parallel data go into the input register (597)
+    if has_ld || has_mode || (last && has_lclk) {
         if last {
             data_n = [8usize, 4, 16].into_iter().find(|&n| data_series(&u, n, &stage_pins).is_some());
         }
@@ -342,18 +386,23 @@ fn sr_reading(names: &[String]) -> Option<RegPins> {
     if n_stage < 2 {
         return None;
     }
+    // the serial output of a latched register (the register's last stage, ahead of the storage register)
+    let mut qs_pin = None;
+    if !last && has_lclk && !serial.is_empty() {
+        qs_pin = Some(serial[pick.min(serial.len() - 1)]);
+    }
     for (k, nm) in names.iter().enumerate() {
-        if stage_pins.contains(&k) || data.contains(&k) || skip_pin(nm) {
+        if stage_pins.contains(&k) || data.contains(&k) || skip_pin(nm) || qs_pin == Some(k) {
             continue;
         }
         let (w, low) = &words[k];
-        if is_carry(w) {
+        if is_carry(w) || serial.contains(&k) || (!last && stage_pins.last().is_some_and(|&q| (*low && words[q].0 == *w) || *w == format!("{}B", words[q].0) || *w == format!("{}N", words[q].0))) {
             open.push(k);
             continue;
         }
-        // 164: A and B are the serial inputs (no parallel data); DSA / DSB likewise
-        if data.is_empty() && (w == "A" || w == "B") {
-            roles.push((if w == "A" { RR::Ser } else { RR::Ser2 }, k, false));
+        // 164: A and B are the serial inputs (no parallel data); DSA / DSB likewise; 4094: D is the serial input
+        if data.is_empty() && (w == "A" || w == "B" || w == "D") {
+            roles.push((if w == "B" { RR::Ser2 } else { RR::Ser }, k, false));
             continue;
         }
         let (r, l, _) = control(w, has_mode)?;
@@ -364,18 +413,46 @@ fn sr_reading(names: &[String]) -> Option<RegPins> {
     }
     let find = |r: RR| -> Vec<(usize, bool)> { roles.iter().filter(|x| x.0 == r).map(|x| (x.1, x.2)).collect() };
     let (clk, en, ser, ser2, sl, s0, s1, clr, ld) = (find(RR::Clk), find(RR::En), find(RR::Ser), find(RR::Ser2), find(RR::Sl), find(RR::S0), find(RR::S1), find(RR::Clr), find(RR::Ld));
+    let (lclk, lclr, oe, kb) = (find(RR::Lclk), find(RR::Lclr), find(RR::Oe), find(RR::Kb));
     // a counter-like part (no serial input) is not a shift register
     if ser.len() != 1 || clk.len() != 1 || en.len() > 1 || ser2.len() > 1 || sl.len() > 1 || s0.len() != s1.len() || s0.len() > 1 || clr.len() > 1 || ld.len() > 1 {
         return None;
     }
-    if (s0.len() == 1) && (sl.len() == 0 && ld.len() == 0 && data.is_empty()) {
+    if lclk.len() > 1 || lclr.len() > 1 || oe.len() > 1 || kb.len() > 1 || (kb.len() == 1 && (ser2.len() == 1 || sl.len() == 1 || s0.len() == 1)) {
         return None;
     }
-    let spec = SrSpec { n: n_stage as u32, ser2: ser2.len() == 1, sl: sl.len() == 1, m2: s0.len() == 1, en: en.len() == 1, clr: clr.len() == 1, ld: ld.len() == 1, last, nq: last && outs.len() == 1 };
-    if spec.m2 && !spec.sl {
-        // a mode register without a left input: the left shift would take zeros; still a valid reading
+    // storage register: output side (series outputs) or input side (last stage only, with data pins)
+    let (lat, il) = (lclk.len() == 1 && !last, lclk.len() == 1 && last);
+    if (lclr.len() == 1 || oe.len() == 1) && !lat {
+        return None;
     }
-    if (spec.ld || spec.m2) && data.len() != n_stage {
+    if il && data.is_empty() {
+        return None;
+    }
+    if s0.len() == 1 && sl.is_empty() && ld.is_empty() && data.is_empty() {
+        return None;
+    }
+    if lat && (ld.len() == 1 || s0.len() == 1) {
+        return None;
+    }
+    let spec = SrSpec {
+        n: n_stage as u32,
+        ser2: ser2.len() == 1,
+        sl: sl.len() == 1,
+        m2: s0.len() == 1,
+        en: en.len() == 1,
+        clr: clr.len() == 1,
+        ld: ld.len() == 1,
+        last,
+        nq: last && outs.len() == 1,
+        kb: kb.len() == 1,
+        lat,
+        il,
+        lclr: lclr.len() == 1,
+        oe: oe.len() == 1,
+        qs: lat && qs_pin.is_some(),
+    };
+    if ((spec.ld || spec.m2 || spec.il) && data.len() != n_stage) || (spec.n < 2) {
         return None;
     }
     let mut ins = vec![RIn { role: RR::Clk, pin: clk[0].0, low: clk[0].1 }];
@@ -388,13 +465,25 @@ fn sr_reading(names: &[String]) -> Option<RegPins> {
     push(RR::Ser, &ser);
     push(RR::Ser2, &ser2);
     push(RR::Sl, &sl);
+    push(RR::Kb, &kb);
     push(RR::S0, &s0);
     push(RR::S1, &s1);
     push(RR::Clr, &clr);
     push(RR::Ld, &ld);
-    if spec.ld || spec.m2 {
+    push(RR::Lclk, &lclk);
+    push(RR::Lclr, &lclr);
+    push(RR::Oe, &oe);
+    if spec.ld || spec.m2 || spec.il {
         for &p in &data {
             ins.push(RIn { role: RR::Data, pin: p, low: false });
+        }
+    }
+    if spec.qs {
+        outs.push(qs_pin.unwrap());
+    }
+    for &k in &serial {
+        if Some(k) != qs_pin && !open.contains(&k) && !stage_pins.contains(&k) {
+            open.push(k);
         }
     }
     Some(RegPins { spec: RegSpec::Sr(spec), ins, outs, open, hi: None })
@@ -428,19 +517,21 @@ struct Stim {
     levels: Vec<Vec<bool>>,
     /// 0 = the first clock, 1 = the second clock (dual-clock counters)
     pulse: Vec<usize>,
+    /// storage clock of a latched register: 0 = none, 1 = a pulse before the shift clock, 2 = after it, 3 = together with it
+    lmode: Vec<u8>,
 }
 
 /// Is a control's guessed idle level high? Reset / load: the opposite of the active level; enable: the enabling level.
 fn guess_idle(x: &RIn) -> bool {
     match x.role {
-        RR::En | RR::En2 => !x.low,
+        RR::En | RR::En2 | RR::Oe => !x.low,
         _ => x.low,
     }
 }
 
 /// The controls whose idle level the bench may have to flip (reset, load, enables).
 fn flippable(rp: &RegPins) -> Vec<usize> {
-    rp.ins.iter().enumerate().filter(|(_, x)| matches!(x.role, RR::Clr | RR::Ld | RR::En | RR::En2)).map(|(k, _)| k).collect()
+    rp.ins.iter().enumerate().filter(|(_, x)| matches!(x.role, RR::Clr | RR::Ld | RR::En | RR::En2 | RR::Oe | RR::Lclr)).map(|(k, _)| k).collect()
 }
 
 fn make_stim(rp: &RegPins, idle: &[bool], seed: u64) -> Stim {
@@ -449,12 +540,14 @@ fn make_stim(rp: &RegPins, idle: &[bool], seed: u64) -> Stim {
     let n_out = rp.outs.len();
     let dual = rp.clock_count() == 2;
     let idle_hi = rp.idle_high();
+    let has_l = rp.ins.iter().any(|x| x.role == RR::Lclk);
     let lim: u64 = match rp.spec {
         RegSpec::Cnt(_) if n_out == 4 => 10,
         _ => 1u64 << nd.min(16),
     };
     let mut levels = vec![];
     let mut pulse = vec![];
+    let mut lmode = vec![];
     for s in 0..NSLOT {
         let mut row = vec![false; rp.ins.len()];
         let dv = rng.below(lim.max(2));
@@ -463,7 +556,9 @@ fn make_stim(rp: &RegPins, idle: &[bool], seed: u64) -> Stim {
         for (k, x) in rp.ins.iter().enumerate() {
             row[k] = match x.role {
                 RR::Clk | RR::Dn => idle_hi,
-                RR::Clr => {
+                RR::Lclk => false,
+                RR::Kb => rng.below(2) == 1,
+                RR::Clr | RR::Lclr => {
                     // not in the first slots (the warm-up), rarely afterwards
                     let act = s >= 2 && rng.below(10) == 0;
                     if act { !idle[k] } else { idle[k] }
@@ -472,7 +567,7 @@ fn make_stim(rp: &RegPins, idle: &[bool], seed: u64) -> Stim {
                     let act = s >= 2 && rng.below(4) == 0;
                     if act { !idle[k] } else { idle[k] }
                 }
-                RR::En | RR::En2 => {
+                RR::En | RR::En2 | RR::Oe => {
                     let off = s >= 2 && rng.below(8) == 0;
                     if off { !idle[k] } else { idle[k] }
                 }
@@ -490,13 +585,14 @@ fn make_stim(rp: &RegPins, idle: &[bool], seed: u64) -> Stim {
         // a shift register whose controls are idle most of the time still gets clocked
         levels.push(row);
         pulse.push(if dual { rng.below(2) as usize } else { 0 });
+        lmode.push(if has_l { [0u8, 1, 1, 2, 2, 3, 3, 3][rng.below(8) as usize] } else { 0 });
     }
-    Stim { levels, pulse }
+    Stim { levels, pulse, lmode }
 }
 
 /// Inputs that change before the controls of a slot.
 fn is_data(r: RR) -> bool {
-    matches!(r, RR::Data | RR::Ser | RR::Ser2 | RR::Sl)
+    matches!(r, RR::Data | RR::Ser | RR::Ser2 | RR::Sl | RR::Kb)
 }
 
 fn run_bench(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64, st: &Stim) -> Result<Plot, NgFail> {
@@ -530,6 +626,18 @@ fn run_bench(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64, st: &St
         };
         for s in 0..NSLOT {
             let t0 = s as f64 * SLOT;
+            if rp.ins[k].role == RR::Lclk {
+                // a high pulse of the storage clock: before the shift clock (0.6 - 0.8 us), after it (1.6 - 1.8 us) or with it
+                let (t_up, t_dn) = match st.lmode[s] {
+                    1 => (0.6e-6, 0.8e-6),
+                    2 => (1.6e-6, 1.8e-6),
+                    3 => (1.0e-6, 1.5e-6),
+                    _ => continue,
+                };
+                push(&mut w, t0 + t_up, vdd);
+                push(&mut w, t0 + t_dn, 0.0);
+                continue;
+            }
             if is_clk {
                 let me = if rp.ins[k].role == RR::Clk { 0 } else { 1 };
                 if st.pulse[s] == me || !dual {
@@ -592,13 +700,57 @@ pub struct Cfg {
     pub inv: u32,
     pub sclr: bool,
     pub sld: bool,
+    /// shift registers: a simultaneous shift and storage clock stores the shifted value
+    pub lpost: bool,
+    /// the storage register follows while its clock is active
+    pub ltrans: bool,
+    /// the clock inhibit does not stop a parallel load
+    pub inhl: bool,
 }
 
-/// Replay the stimulus on the engine's step function with `cfg`; Some(activity) when every sample matches.
-fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64, u64)]) -> Result<u32, (usize, u64, u64, u64, u64)> {
+/// A register with state the outputs do not show (the stages of a last-stage-only register, the shift register behind a storage
+/// register, the storage register of an input-latched one): the replay runs from two initial states and compares the samples both agree on.
+fn hidden_state(rp: &RegPins) -> bool {
+    matches!(rp.spec, RegSpec::Sr(r) if r.last || r.lat || r.il)
+}
+
+/// The two initial states of a replay (equal when the outputs show the whole state): the visible bits as observed, the hidden ones all 0 / all 1.
+fn init_states(rp: &RegPins, obs: u64) -> (u64, u64) {
+    if let RegSpec::Cnt(c) = rp.spec {
+        if c.dec > 0 {
+            let k = if obs == 0 { 0 } else { obs.trailing_zeros() as u64 };
+            return (k, k);
+        }
+    }
+    let RegSpec::Sr(r) = rp.spec else { return (obs, obs) };
+    if !hidden_state(rp) {
+        return (obs, obs);
+    }
+    let n = r.n;
+    let m = (1u64 << n) - 1;
+    let (total, vis_mask, vis_val) = if r.lat {
+        // the storage register shows (bits n ..), the serial output the last stage
+        let mut vm = m << n;
+        let mut vv = (obs & m) << n;
+        if r.qs {
+            vm |= 1 << (n - 1);
+            vv |= (obs >> n & 1) << (n - 1);
+        }
+        (m | m << n, vm, vv)
+    } else {
+        // last-stage register: q shows the last stage; an input register (597) stays hidden
+        (if r.il { m | m << n } else { m }, 1u64 << (n - 1), (obs & 1) << (n - 1))
+    };
+    (vis_val, vis_val | (total & !vis_mask))
+}
+
+/// What the engine unit gives for every slot of the stimulus, from the initial state `init`: (before the shift clock, between its
+/// edges, after it), and how often the state changed.
+fn engine_run(rp: &RegPins, cfg: &Cfg, st: &Stim, init: u64) -> (Vec<(u64, u64, u64)>, u32, Vec<u64>) {
     let nin = rp.ins.len();
     let dual = rp.clock_count() == 2;
     let idle_hi = rp.idle_high();
+    let lbit: u64 = rp.ins.iter().position(|x| x.role == RR::Lclk).map_or(0, |k| 1 << k);
     let bits = |row: &Vec<bool>, clk_active: Option<usize>| -> u64 {
         let mut x = 0u64;
         for k in 0..nin {
@@ -626,14 +778,17 @@ fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64, u64)]) -> Result
         }
         x
     };
-    let mut state: u64 = smp[0].2;
-    // the warm-up slot: the state is the observed one; the previous inputs are the end of slot 0
+    let mut state: u64 = init;
     let mut prev = bits(&st.levels[0], None);
     let mut act = 0u32;
+    let mut res = vec![(0u64, 0u64, 0u64); NSLOT];
+    // the output bits that count in a slot: a disabled storage register is high-impedance, and a vendor model does not show that
+    // as a level the bench can read (the bridge keeps the last one), so those bits are not compared
+    let mut care = vec![u64::MAX; NSLOT];
     let step = |state: &mut u64, i: u64, p: u64| -> u64 {
         match rp.spec {
             RegSpec::Cnt(s) => cnt_step(&s, &CntCfg { neg: cfg.neg, modulus: cfg.modulus, inv: cfg.inv, sclr: cfg.sclr, sld: cfg.sld }, state, i, p),
-            RegSpec::Sr(s) => sr_step(&s, &SrCfg { neg: cfg.neg, inv: cfg.inv, sclr: cfg.sclr, sld: cfg.sld }, state, i, p),
+            RegSpec::Sr(s) => sr_step(&s, &SrCfg { neg: cfg.neg, inv: cfg.inv, sclr: cfg.sclr, sld: cfg.sld, lpost: cfg.lpost, ltrans: cfg.ltrans, inhl: cfg.inhl }, state, i, p),
         }
     };
     for s in 1..NSLOT {
@@ -642,25 +797,63 @@ fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64, u64)]) -> Result
         let mixed: Vec<bool> = (0..nin).map(|k| if is_data(rp.ins[k].role) { st.levels[s][k] } else { st.levels[s - 1][k] }).collect();
         let ia = bits(&mixed, None);
         step(&mut state, ia, prev);
-        let o1 = step(&mut state, i1, ia);
-        if o1 != smp[s].0 {
-            return Err((s, i1, o1, smp[s].0, 1));
+        let mut o1 = step(&mut state, i1, ia);
+        let lm = st.lmode[s];
+        if lm == 1 {
+            // the storage clock pulses before the shift clock
+            step(&mut state, i1 | lbit, i1);
+            o1 = step(&mut state, i1, i1 | lbit);
         }
         let before = state;
-        let i2 = bits(&st.levels[s], Some(st.pulse[s]));
+        let i2 = bits(&st.levels[s], Some(st.pulse[s])) | if lm == 3 { lbit } else { 0 };
         // between the two edges of the pulse: tells a rising-edge part from a falling-edge one
         let om = step(&mut state, i2, i1);
-        if om != smp[s].1 {
-            return Err((s, i1, om, smp[s].1, 3));
-        }
-        let o3 = step(&mut state, i1, i2);
-        if o3 != smp[s].2 {
-            return Err((s, i1, o3, smp[s].2, 2));
+        let mut o3 = step(&mut state, i1, i2);
+        if lm == 2 {
+            step(&mut state, i1 | lbit, i1);
+            o3 = step(&mut state, i1, i1 | lbit);
         }
         if state != before {
             act += 1;
         }
+        res[s] = (o1, om, o3);
+        if let RegSpec::Sr(r) = rp.spec {
+            let c = SrCfg { neg: cfg.neg, inv: cfg.inv, sclr: cfg.sclr, sld: cfg.sld, lpost: cfg.lpost, ltrans: cfg.ltrans, inhl: cfg.inhl };
+            if r.lat && !sr_oe(&r, &c, i1) {
+                care[s] = !((1u64 << r.n) - 1);
+            }
+        }
         prev = i1;
+    }
+    (res, act, care)
+}
+
+/// Replay the stimulus on the engine's step function with `cfg`; Ok(activity) when every sample matches (those the two initial
+/// states of a hidden-state part agree on), otherwise where it failed: (slot, inputs, engine, vendor, phase).
+fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64, u64)]) -> Result<u32, (usize, u64, u64, u64, u64)> {
+    let (ia, ib) = init_states(rp, smp[0].2);
+    let (ea, act, care) = engine_run(rp, cfg, st, ia);
+    let eb = (ia != ib).then(|| engine_run(rp, cfg, st, ib).0);
+    let mut compared = 0usize;
+    for s in 1..NSLOT {
+        let want = [ea[s].0, ea[s].1, ea[s].2];
+        let got = [smp[s].0, smp[s].1, smp[s].2];
+        let other = eb.as_ref().map(|e| [e[s].0, e[s].1, e[s].2]);
+        // the phase codes of the report: 1 = before the shift clock, 3 = between its edges, 2 = after it
+        for (ph, code) in [(0usize, 1u64), (1, 3), (2, 2)] {
+            if other.is_some_and(|o| o[ph] != want[ph]) {
+                continue;
+            }
+            compared += 1;
+            if (want[ph] ^ got[ph]) & care[s] != 0 {
+                let i1 = (0..rp.ins.len()).fold(0u64, |x, k| x | (st.levels[s][k] as u64) << k);
+                return Err((s, i1, want[ph], got[ph], code));
+            }
+        }
+    }
+    // a hidden-state part must have been compared on most samples
+    if compared * 2 < (NSLOT - 1) * 3 {
+        return Err((NSLOT, 0, 0, 0, 4));
     }
     Ok(act)
 }
@@ -668,19 +861,16 @@ fn replay(rp: &RegPins, cfg: &Cfg, st: &Stim, smp: &[(u64, u64, u64)]) -> Result
 /// Candidate readings, cheapest first: the cost counts how far a reading is from what the names suggest.
 fn candidates(rp: &RegPins) -> Vec<(u32, Cfg)> {
     let mut out = vec![];
-    let nbits = match rp.spec {
-        RegSpec::Cnt(s) => 5.min(1 + s.en as usize + s.clr as usize + s.ld as usize + s.ud as usize),
-        RegSpec::Sr(_) => 3,
-    };
-    // control order of the inv mask
+    // control order of the inv mask (counters: ud en en2 clr ld; registers: en clr ld lclr oe kb lclk)
     let ctl_roles: Vec<RR> = match rp.spec {
         RegSpec::Cnt(_) => vec![RR::Ud, RR::En, RR::En2, RR::Clr, RR::Ld],
-        RegSpec::Sr(_) => vec![RR::En, RR::Clr, RR::Ld],
+        RegSpec::Sr(_) => vec![RR::En, RR::Clr, RR::Ld, RR::Lclr, RR::Oe, RR::Kb, RR::Lclk],
     };
-    let guess: u32 = ctl_roles.iter().enumerate().map(|(b, r)| rp.ins.iter().find(|x| x.role == *r && *r != RR::Ud).map_or(0, |x| (x.low as u32) << b)).sum();
+    // a pin named K-bar is read as K-bar (bit clear), a plain K sets the bit (the pin is K, not K-bar)
+    let guess: u32 = ctl_roles.iter().enumerate().map(|(b, r)| rp.ins.iter().find(|x| x.role == *r && *r != RR::Ud).map_or(0, |x| ((if *r == RR::Kb { !x.low } else { x.low }) as u32) << b)).sum();
     let present: u32 = ctl_roles.iter().enumerate().map(|(b, r)| if rp.ins.iter().any(|x| x.role == *r) { 1 << b } else { 0 }).sum();
-    let _ = nbits;
     let mods: Vec<u32> = match rp.spec {
+        RegSpec::Cnt(s) if s.dec > 0 => vec![s.dec],
         RegSpec::Cnt(s) => {
             let full = 1u32 << s.n;
             let mut m = vec![full];
@@ -696,7 +886,10 @@ fn candidates(rp: &RegPins) -> Vec<(u32, Cfg)> {
     };
     let has_clr = rp.ins.iter().any(|x| x.role == RR::Clr);
     let has_ld = rp.ins.iter().any(|x| x.role == RR::Ld);
-    for inv in 0..32u32 {
+    let has_l = rp.ins.iter().any(|x| x.role == RR::Lclk);
+    let lat = matches!(rp.spec, RegSpec::Sr(r) if r.lat);
+    let inh_ld = matches!(rp.spec, RegSpec::Sr(r) if r.en && r.ld);
+    for inv in 0..128u32 {
         if inv & !present != 0 {
             continue;
         }
@@ -710,8 +903,23 @@ fn candidates(rp: &RegPins) -> Vec<(u32, Cfg)> {
                         if sld && !has_ld {
                             continue;
                         }
-                        let cost = (inv ^ guess).count_ones() * 4 + neg as u32 * 2 + sclr as u32 + sld as u32 + (modulus != mods[0]) as u32;
-                        out.push((cost, Cfg { neg, modulus, inv, sclr, sld }));
+                        for lpost in [false, true] {
+                            if lpost && !lat {
+                                continue;
+                            }
+                            for ltrans in [false, true] {
+                                if ltrans && !has_l {
+                                    continue;
+                                }
+                                for inhl in [false, true] {
+                                    if inhl && !inh_ld {
+                                        continue;
+                                    }
+                                    let cost = (inv ^ guess).count_ones() * 4 + neg as u32 * 2 + sclr as u32 + sld as u32 + (modulus != mods[0]) as u32 + lpost as u32 + ltrans as u32 * 3 + inhl as u32;
+                                    out.push((cost, Cfg { neg, modulus, inv, sclr, sld, lpost, ltrans, inhl }));
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -786,9 +994,11 @@ fn measure_reg_at(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64) ->
             if let Some((slot, cfg, i1, want, got, ph)) = far {
                 eprintln!("reg bench: the best reading {cfg:?} holds to slot {slot} of {NSLOT}: inputs {i1:#b}, sample {ph} engine {want:#x} vendor {got:#x}");
                 if std::env::var_os("BSPICE_EQUIV_DEBUG_SLOTS").is_some() {
+                    let (ia, _) = init_states(rp, smp[0].2);
+                    let (eng, _, _) = engine_run(rp, &cfg, &st, ia);
                     for k in 0..=slot.min(NSLOT - 1) {
                         let row: Vec<u8> = st.levels[k].iter().map(|&b| b as u8).collect();
-                        eprintln!("  slot {k}: inputs {row:?} vendor S1 {:#x} mid {:#x} S2 {:#x}", smp[k].0, smp[k].1, smp[k].2);
+                        eprintln!("  slot {k}: inputs {row:?} storage clock mode {} vendor S1 {:#x} mid {:#x} S2 {:#x} engine {:#x} {:#x} {:#x}", st.lmode[k], smp[k].0, smp[k].1, smp[k].2, eng[k].0, eng[k].1, eng[k].2);
                     }
                 }
             }
@@ -806,14 +1016,23 @@ fn delay(p: &Plot, rp: &RegPins, cfg: &Cfg, st: &Stim, vdd: f64) -> Option<f64> 
     let mut ds = vec![];
     let qs: Vec<&Vec<f64>> = (0..rp.outs.len()).filter_map(|i| p.get(&format!("v(q{i})"))).collect();
     let smp = samples(p, rp.outs.len(), vdd)?;
+    let lat = matches!(rp.spec, RegSpec::Sr(r) if r.lat);
+    let nstage = match rp.spec {
+        RegSpec::Sr(r) => r.n,
+        RegSpec::Cnt(_) => 0,
+    };
     for s in 1..NSLOT {
-        if smp[s].0 == smp[s].2 {
+        if smp[s].0 == smp[s].2 || (lat && st.lmode[s] != 2) {
             continue;
         }
-        let ch = smp[s].0 ^ smp[s].2;
+        let mut ch = smp[s].0 ^ smp[s].2;
         // the edge that counts: rising edge of the pulse (1.0 us single clock, 1.5 us for a falling-edge or dual-clock part)
-        let t_edge = s as f64 * SLOT + if cfg.neg != rp.idle_high() { 1.5e-6 } else { 1.0e-6 };
-        let _ = st;
+        let mut t_edge = s as f64 * SLOT + if cfg.neg != rp.idle_high() { 1.5e-6 } else { 1.0e-6 };
+        if lat {
+            // the storage register changes at its own clock (a pulse at 1.6 us, 1.8 us): the stage outputs only
+            ch &= (1u64 << nstage) - 1;
+            t_edge = s as f64 * SLOT + if cfg.inv >> 6 & 1 == 1 { 1.8e-6 } else { 1.6e-6 };
+        }
         for (k, w) in qs.iter().enumerate() {
             if ch >> k & 1 == 1 {
                 if let Some(tc) = cross_after(&p.x, w, t_edge - 5e-9, vdd) {
@@ -834,6 +1053,9 @@ pub fn variant_of(rp: &RegPins, powered: bool) -> String {
     let mut s = match rp.spec {
         RegSpec::Cnt(c) => {
             let mut s = format!("cnt{}", c.n);
+            if c.dec > 0 {
+                s.push_str(&format!("_dec{}", c.dec));
+            }
             if c.dn {
                 s.push_str("_dn");
             }
@@ -856,7 +1078,7 @@ pub fn variant_of(rp: &RegPins, powered: bool) -> String {
         }
         RegSpec::Sr(r) => {
             let mut s = format!("sr{}", r.n);
-            for (on, t) in [(r.ser2, "_ser2"), (r.sl, "_sl"), (r.m2, "_m2"), (r.en, "_en"), (r.clr, "_clr"), (r.ld, "_ld"), (r.last, "_last"), (r.nq, "_nq")] {
+            for (on, t) in [(r.ser2, "_ser2"), (r.sl, "_sl"), (r.kb, "_jk"), (r.m2, "_m2"), (r.en, "_en"), (r.clr, "_clr"), (r.ld, "_ld"), (r.lat, "_lat"), (r.il, "_il"), (r.lclr, "_lclr"), (r.oe, "_oe"), (r.last, "_last"), (r.nq, "_nq"), (r.qs, "_qs")] {
                 if on {
                     s.push_str(t);
                 }
@@ -898,6 +1120,11 @@ pub fn reg_record(job: &EquivJob, rp: &RegPins, c: &RegCheck, names: &[String], 
     if c.cfg.sld {
         p.insert("sld".into(), json!(1));
     }
+    for (on, key) in [(c.cfg.lpost, "lpost"), (c.cfg.ltrans, "ltrans"), (c.cfg.inhl, "inhl")] {
+        if on {
+            p.insert(key.into(), json!(1));
+        }
+    }
     let mut pins: Vec<usize> = rp.ins.iter().map(|x| x.pin).collect();
     pins.extend(rp.outs.iter().copied());
     if powered {
@@ -907,13 +1134,15 @@ pub fn reg_record(job: &EquivJob, rp: &RegPins, c: &RegCheck, names: &[String], 
     let equiv = json!({ "type": "gate", "variant": variant, "p": p, "pins": pins });
     let what = match rp.spec {
         RegSpec::Cnt(s) => {
-            let dir = if s.dn { "up / down on two clocks" } else if s.ud { "up / down" } else { "up" };
+            let dir = if s.dn { "up / down on two clocks" } else if s.ud { "up / down" } else if s.dec > 0 { "up with one of its decoded outputs high" } else { "up" };
             let m = if s.n == 4 && c.cfg.modulus == 10 { "decade (0 to 9)".to_string() } else if c.cfg.modulus == 1 << s.n { "binary".to_string() } else { format!("modulo {}", c.cfg.modulus) };
             format!("{n}-bit {m} counter counting {dir}", n = s.n)
         }
         RegSpec::Sr(r) => {
-            let kind = if r.m2 { "universal (hold / right / left / load)" } else if r.ld { "parallel-load" } else { "serial-in" };
-            format!("{n}-bit {kind} shift register{last}", n = r.n, last = if r.last { " with the last stage as output" } else { "" })
+            let kind = if r.m2 { "universal (hold / right / left / load)" } else if r.ld { "parallel-load" } else if r.il { "parallel-in (input register)" } else { "serial-in" };
+            let extra = [(r.kb, "JK first stage"), (r.lat, "storage register on the outputs"), (r.il, "input storage register"), (r.oe, "output enable"), (r.lclr, "separate storage clear"), (r.qs, "serial output")];
+            let extra: Vec<&str> = extra.iter().filter(|e| e.0).map(|e| e.1).collect();
+            format!("{n}-bit {kind} shift register{last}{ex}", n = r.n, last = if r.last { " with the last stage as output" } else { "" }, ex = if extra.is_empty() { String::new() } else { format!(" ({})", extra.join(", ")) })
         }
     };
     let edge = if c.cfg.neg { "falling" } else { "rising" };
@@ -922,6 +1151,17 @@ pub fn reg_record(job: &EquivJob, rp: &RegPins, c: &RegCheck, names: &[String], 
         notes.push("clear on the clock edge".to_string());
     } else if rp.ins.iter().any(|x| x.role == RR::Clr) {
         notes.push("asynchronous clear".to_string());
+    }
+    if let RegSpec::Sr(r) = rp.spec {
+        if r.lat || r.il {
+            notes.push(if c.cfg.ltrans { "storage register follows while its clock is active".to_string() } else { "storage register on the clock edge".to_string() });
+            if r.lat && !c.cfg.ltrans {
+                notes.push(if c.cfg.lpost { "a simultaneous shift is stored".to_string() } else { "a simultaneous shift is not yet stored".to_string() });
+            }
+        }
+        if c.cfg.inhl {
+            notes.push("the clock inhibit does not stop a load".to_string());
+        }
     }
     if rp.ins.iter().any(|x| x.role == RR::Ld) {
         notes.push(if c.cfg.sld { "load on the clock edge".to_string() } else { "asynchronous load".to_string() });

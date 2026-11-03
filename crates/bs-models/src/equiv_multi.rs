@@ -1980,6 +1980,12 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                 if let Some(o) = try_seq(job, rig, names, vdd, fam, &mut why)? {
                     return Ok(o);
                 }
+                // a shift register with a JK first stage (195 / 199) reads as a JK flip-flop first: the register bench has the last word
+                if !reg::reg_pins(names).is_empty() {
+                    if let Some(o) = try_reg(job, rig, names, vdd, fam, &mut why)? {
+                        return Ok(o);
+                    }
+                }
             }
             "tri" => {
                 if let Some(t) = tri_pins(names) {
@@ -2695,6 +2701,32 @@ X1 D1 CLK QB N1 MYDFF
 X2 D2 CLK QC N2 MYDFF
 X3 D3 CLK QD N3 MYDFF
 .ENDS SR4
+* the same flip-flop with a buffered master: the slave charges to a full level instead of sharing charge with the master (stored bits stay away from the threshold)
+.SUBCKT MYDFF2 D CLK Q QN
+BCN CLKN 0 V = V(CLK) < 2.0 ? 5 : 0
+S1 D M CLKN 0 SWM
+CM M 0 1p
+BMB MB 0 V = V(M) > 2.5 ? 5 : 0
+S2 MB S CLK 0 SWH
+CS S 0 1p
+BQ Q 0 V = V(S) > 2.5 ? 5 : 0
+BQN QN 0 V = V(S) > 2.5 ? 0 : 5
+.ENDS MYDFF2
+* 4-bit shift register (synchronous clear SRCLRBAR) with an output storage register on RCLK and the last stage as QS (595-like)
+.SUBCKT SRL4 SER SRCLRBAR SRCLK RCLK QA QB QC QD QS
+BD0 D0 0 V = (V(SRCLRBAR) > 2.5 && V(SER) > 2.5) ? 5 : 0
+BD1 D1 0 V = (V(SRCLRBAR) > 2.5 && V(S0) > 2.5) ? 5 : 0
+BD2 D2 0 V = (V(SRCLRBAR) > 2.5 && V(S1) > 2.5) ? 5 : 0
+BD3 D3 0 V = (V(SRCLRBAR) > 2.5 && V(S2) > 2.5) ? 5 : 0
+X0 D0 SRCLK S0 N0 MYDFF2
+X1 D1 SRCLK S1 N1 MYDFF2
+X2 D2 SRCLK S2 N2 MYDFF2
+X3 D3 SRCLK QS N3 MYDFF2
+X4 S0 RCLK QA M0 MYDFF2
+X5 S1 RCLK QB M1 MYDFF2
+X6 S2 RCLK QC M2 MYDFF2
+X7 QS RCLK QD M3 MYDFF2
+.ENDS SRL4
 ";
 
     #[test]
@@ -2731,6 +2763,12 @@ X3 D3 CLK QD N3 MYDFF
         assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "seq"), "{} {}", o.reason, o.how);
         let e = o.equiv.as_ref().unwrap();
         assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["inv"].as_u64(), e["p"]["sclr"].as_u64()), (Some("sr4_ser2_clr"), &json!([3, 0, 1, 2, 4, 5, 6, 7]), Some(2), Some(1)), "{e} {}", o.how);
+        // shift register with a storage register on its outputs (595-like): the outputs wait for RCLK, QS is the last stage
+        let o = w.run(&job("SRL4"));
+        assert_eq!((o.status.as_str(), o.family.as_str()), ("fit", "seq"), "{} {}", o.reason, o.how);
+        let e = o.equiv.as_ref().unwrap();
+        assert_eq!((e["variant"].as_str(), &e["pins"], e["p"]["inv"].as_u64()), (Some("sr4_clr_lat_qs"), &json!([2, 0, 1, 3, 4, 5, 6, 7, 8]), Some(2)), "{e} {}", o.how);
+        assert!(o.how.contains("storage register"), "{}", o.how);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

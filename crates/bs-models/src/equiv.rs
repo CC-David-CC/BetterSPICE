@@ -1541,7 +1541,12 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
             }
             let spawn = |exe: &Path| -> Option<W> {
                 let mut cmd = Command::new(exe);
-                cmd.args(["models", "equiv-worker"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+                cmd.args(["models", "equiv-worker"]).stdin(Stdio::piped()).stdout(Stdio::piped());
+                // BSPICE_EQUIV_STDERR=<file>: the workers' debug output (BSPICE_EQUIV_DEBUG) goes there instead of nowhere
+                match std::env::var_os("BSPICE_EQUIV_STDERR").and_then(|f| std::fs::OpenOptions::new().create(true).append(true).open(f).ok()) {
+                    Some(f) => cmd.stderr(Stdio::from(f)),
+                    None => cmd.stderr(Stdio::null()),
+                };
                 #[cfg(windows)]
                 {
                     use std::os::windows::process::CommandExt;
