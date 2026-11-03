@@ -10,7 +10,7 @@ const two = (a: string, b: string, vertical = false): PinDef => ({ kind: 'two', 
 const fixed = (variants: Record<string, P3[]>): PinDef => ({ kind: 'fixed', variants });
 const ic = (spec: (variant?: string, params?: Record<string, any>) => IcSpec, note?: string): PinDef => ({ kind: 'ic', spec, note });
 /** "VIN:l GND:b FB:l" -> pin table (local copy: pins.ts imports this module, so no runtime import back) */
-export function pt(s: string): IcPin[] { return s.trim().split(/\s+/).filter(Boolean).map(t => { const i = t.lastIndexOf(':'); return { name: t.slice(0, i), side: t.slice(i + 1) as Side }; }); }
+export function pt(s: string): IcPin[] { return s.trim().split(/\s+/).filter(Boolean).map(t => { const i = t.lastIndexOf(':'); const side = i >= 0 ? t.slice(i + 1).toLowerCase() : ''; return /^[lrtb]$/.test(side) ? { name: t.slice(0, i), side: side as Side } : { name: t, side: 'l' as Side }; }); }
 const seq = (n: number, f: (k: number) => string) => Array.from({ length: n }, (_, k) => f(k)).join(' ');
 const clampInt = (v: any, lo: number, hi: number, d: number) => { const n = Math.round(Number(v ?? d)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 

@@ -15,7 +15,9 @@ const two = (a: string, b: string, vertical = false): PinDef => ({ kind: 'two', 
 const fixed = (variants: Record<string, [string, number, number][]>): PinDef => ({ kind: 'fixed', variants });
 const ic = (spec: (variant?: string, params?: Record<string, any>) => IcSpec, note?: string): PinDef => ({ kind: 'ic', spec, note });
 /** "VIN:l GND:b FB:l" -> pin table */
-export function pt(s: string): IcPin[] { return s.trim().split(/\s+/).map(t => { const [name, side] = t.split(':'); return { name, side: side as Side }; }); }
+// a token without a known side ("IN OUT GND", "a:x") goes on the left: it threw "Cannot read properties of undefined
+// (reading 'push')" in the layout, so an agent's or a hand-written pinout was refused with that message
+export function pt(s: string): IcPin[] { return s.trim().split(/\s+/).filter(Boolean).map(t => { const i = t.lastIndexOf(':'); const side = i >= 0 ? t.slice(i + 1).toLowerCase() : ''; return /^[lrtb]$/.test(side) ? { name: t.slice(0, i), side: side as Side } : { name: t, side: 'l' as Side }; }); }
 export const intP = (p: Record<string, any> | undefined, k: string, d: number) => Math.max(0, Math.min(16, Math.round(Number(p?.[k] ?? d)) || 0));
 const nPins = (n: number, name: string, side: Side): IcPin[] => Array.from({ length: n }, (_, k) => ({ name: name + k, side }));
 
