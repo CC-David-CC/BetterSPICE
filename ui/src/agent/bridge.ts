@@ -286,6 +286,15 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
       if (f) part.p = { ...f.params, ...(Array.isArray(f.pinmap) ? { pinmap: f.pinmap } : {}), ...part.p };
       // a vendor subcircuit with no fit runs in the live view as its stored equivalent (bspice models equiv), as placing it
       // from the library does; Simulate still runs the vendor model
+      // a vendor subcircuit gets its own pins and part number, as placing it from the library does: without them the box
+      // was the default 4-pin "1 2 3 4" X, which Simulate wired to an 8-pin model and the equivalent's pins missed
+      if (part.type === 'subckt' && part.p.pinout === undefined) {
+        const m = await modelById('subckt', part.p.modelId);
+        if (m?.card === 'subckt' && m.pins?.length) {
+          const { icPinout } = await import('../panels/library/pinroles');
+          part.p = { pinout: icPinout(m.pins), ...(part.p.title === undefined ? { title: m.mpn } : {}), ...part.p };
+        }
+      }
       if (part.type === 'subckt' && part.p.equiv === undefined) {
         const [{ ensureAllEquivs, lookupIn, partEquiv }, { loadAliases, resolveAlias }] = await Promise.all([import('../panels/library/equivs'), import('../panels/library/aliases')]);
         const aliases = await loadAliases();

@@ -503,6 +503,10 @@ export async function modelById(type: string, id: string): Promise<Model | undef
   const want = await resolveModelId(id);
   const kinds = kindsForType(type);
   if (kinds.length) await ensureKinds(kinds, false);
+  const hit = models.peek().find(m => m.id === want);
+  if (hit || type !== 'subckt') return hit;
+  // a generic IC box takes a vendor subcircuit of any kind (an op-amp, a regulator): look through every shard
+  await ensureAll();
   return models.peek().find(m => m.id === want);
 }
 
