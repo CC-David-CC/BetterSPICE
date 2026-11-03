@@ -4055,6 +4055,18 @@ fn fix_value(v: &str) -> String {
     }
 }
 
+/// LTspice reads `tc=a b c d` as the polynomial 1 + a*dT + b*dT^2 + c*dT^3 + d*dT^4 of the temperature offset (measured with
+/// LTspice 26: 1k with `tc=0 1m 1u 1p` at 127 C gives 12.01 times the resistance; Linear Technology's LT1389 / LT1634 references carry
+/// `tc = 0 -.60u -2n 40p`). ngspice takes tc1 and tc2 only, so the later terms are dropped: they do not change the 27 C nominal
+/// point (and are 2 to 4 mOhm per ohm at +-100 K in those models). Returns how many tokens the extra terms took.
+fn skip_tc_terms(rest: &[String], cx: &mut Ctx) -> usize {
+    let n = rest.iter().take_while(|t| !t.contains('=') && spice_num(t).is_some()).count();
+    if n > 0 {
+        cx.rule("TC terms after the second dropped (ngspice has tc1, tc2 only)");
+    }
+    n
+}
+
 fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
     let toks = tokens(line);
     if toks.len() < 3 {
@@ -4211,6 +4223,7 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
                     if idx < toks.len() && !toks[idx].contains('=') && spice_num(&toks[idx]).is_some() {
                         rest.push(format!("tc2={}", toks[idx]));
                         idx += 1;
+                        idx += skip_tc_terms(&toks[idx..], cx);
                     }
                     cx.rule("TC=a,b->TC1/TC2");
                     changed = true;
@@ -4245,6 +4258,7 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
             if let Some(n) = toks.get(idx).filter(|n| !n.contains('=') && spice_num(n).is_some()) {
                 rest.push(format!("tc2={n}"));
                 idx += 1;
+                idx += skip_tc_terms(&toks[idx..], cx);
             }
             cx.rule("TC=a,b->TC1/TC2");
             changed = true;
@@ -5051,6 +5065,16 @@ R1 1 2 {r_length/r_width*100}
         let c = conv(".model 600uA SW(Ron=50 Roff=1G Vt=.5 Vh=-.4)\n.subckt TOP a b c d\nS4 a b c d 600uA\n.ends\n", "TOP");
         let t = c.deck.text();
         assert!(t.contains("m_600uA") && !t.lines().any(|l| l.trim_end().ends_with(" 600uA")), "{t}");
+    }
+
+    #[test]
+    fn tc_list_longer_than_two_terms_keeps_tc1_and_tc2() {
+        // Linear Technology LT1389 / LT1634: `R1 N002 6Meg tc = 0 -.60u -2n 40p noiseless` (LTspice: polynomial in the temperature offset)
+        let c = conv(".subckt TOP a b\nR1 a b 6Meg tc = 0 -.60u -2n 40p noiseless\nR2 a b 1k tc=1m,1u,1n\nR3 a b 1k TC 504u 2.33u 1n\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("R1 a b 6Meg tc1=0 tc2=-.60u") && !t.contains("-2n") && !t.contains("40p"), "{t}");
+        assert!(t.contains("R2 a b 1k tc1=1m tc2=1u") && !t.contains("1n"), "{t}");
+        assert!(t.contains("R3 a b 1k tc1=504u tc2=2.33u"), "{t}");
     }
 
     #[test]

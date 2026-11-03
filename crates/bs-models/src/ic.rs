@@ -1695,6 +1695,8 @@ pub fn switching_pins(pins: &[String]) -> bool {
             // inductor / switch-node and bootstrap pins (TPS6122x `L`, TPS533xx `LL` + `VBST`, TPS65218 `L1` ... `L4A`), the
             // MC33063 `SwC SwE DrC Ipk` / `SC SE TC` set, PWM controllers' `Ifb Osc Isense`
             | "l" | "ll" | "vbst" | "swc" | "swe" | "drc" | "ipk" | "sc" | "se" | "tc" | "cii" | "isense" | "ifb" | "osc" | "ton" | "fsw" | "dem" | "l4a" | "l4b"
+            // off-line controllers with the power switch inside (NCP101x / NCP1200 `VCC FB DRAIN GND`, VIPer)
+            | "drain"
         )
     })
 }
@@ -1708,8 +1710,79 @@ pub fn switching_part(mpn: &str, name: &str, pins: &[String]) -> bool {
     [mpn, name].iter().any(|n| {
         let u = n.to_ascii_uppercase();
         let digits_after = |p: &str, k: usize| u.strip_prefix(p).map(|r| r.len() >= k && r.chars().take(k).all(|c| c.is_ascii_digit())).unwrap_or(false);
-        digits_after("LM25", 2) || digits_after("LM26", 2) || digits_after("TPS5", 1) || digits_after("TPS6", 1) || digits_after("MC3406", 1) || digits_after("MC3306", 1) || digits_after("UC38", 2) || digits_after("UC28", 2) || digits_after("UC18", 2) || digits_after("UCC38", 2)
+        digits_after("LM25", 2) || digits_after("LM26", 2) || digits_after("TPS5", 1) || digits_after("TPS6", 1) || digits_after("MC3406", 1) || digits_after("MC3306", 1) || digits_after("NCP12", 2) || digits_after("UC38", 2) || digits_after("UC28", 2) || digits_after("UC18", 2) || digits_after("UCC38", 2)
     })
+}
+
+/// Roles of the pins of a switching regulator from their names: input, ground, enable and so on as for a linear one, and the
+/// switch node (PH, SW, LX, L ...) as the output when the part has no output pin. None without an input and a ground pin.
+pub fn switching_roles(pins: &[String]) -> Option<Vec<&'static str>> {
+    let named: Vec<Option<&'static str>> = pins.iter().map(|p| regulator_role(&norm(p))).collect();
+    if !named.contains(&Some("in")) || !named.contains(&Some("gnd")) {
+        return None;
+    }
+    let sw_node = |p: &str| {
+        let n = norm(p);
+        matches!(n.trim_end_matches(|c: char| c.is_ascii_digit()), "sw" | "lx" | "ph" | "vsw" | "swout" | "l" | "ll" | "swc" | "drain")
+    };
+    let out_pin = if named.contains(&Some("out")) { None } else { pins.iter().position(|p| sw_node(p)) };
+    let mut roles: Vec<&'static str> = vec![];
+    for (i, r) in named.iter().enumerate() {
+        roles.push(match r {
+            Some("out") | Some("in") | Some("gnd") | Some("en") | Some("enl") | Some("pg") | Some("float") => r.unwrap(),
+            // feedback and sense pins hang on a divider from the output: with the switch node as the output they float
+            Some("adj") | Some("sense") if out_pin.is_none() => r.unwrap(),
+            _ if Some(i) == out_pin => "out",
+            _ => "x",
+        });
+    }
+    if out_pin.is_none() && !roles.contains(&"out") {
+        return None;
+    }
+    Some(roles)
+}
+
+/// One operating point of a switching regulator or controller, retried when it fails on a missing solution: a controller whose
+/// internal sources have no loop-free state with the input at 0 V (TI TPS54313 / LM2734: "singular matrix, check node ...#branch",
+/// then "timestep too small") runs the same operating point with the input powered, and when no operating point exists at all as a
+/// short start-up from zero initial conditions (the TI `_TRANS` models are built for transients, and `.op` stops on their ideal-source
+/// loops where `.tran .. uic` runs). `t0` bounds the retries by the time the pool allows a job.
+#[allow(clippy::too_many_arguments)]
+fn switching_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, name: &str, missing: &Option<(String, usize, usize)>, b: &Bench, tag: &str, t0: std::time::Instant, powered: bool) -> Outcome {
+    // `powered`: the rerun after a hang. ngspice's operating point of LM21212 / LM2854 / LM5118 runs into gmin stepping for minutes
+    // (a hang kills the worker, so there is no second try in it), while the start-up transient from zero initial conditions with the
+    // input at 5 V takes 0.3 s: that goes first, the operating points after it.
+    let seq: &[(f64, bool)] = if powered { &[(5.0, true), (5.0, false), (12.0, false)] } else { &[(0.0, false), (5.0, false), (12.0, false), (5.0, true)] };
+    let mut o = Outcome::broken(job, "No bench ran.", "");
+    for (k, &(vin, uic)) in seq.iter().enumerate() {
+        if k > 0 && (o.status != "broken" || w.dead || w.last_fail_kind != "run" || t0.elapsed() > std::time::Duration::from_secs(90)) {
+            break;
+        }
+        let mut bp = b.clone();
+        if uic {
+            bp.ana = Ana::TranUic { step: 20e-9, stop: 20e-6 };
+            // the default tolerance: at 1e-4 the first steps of a TI start-up stall ("timestep too small" at 1e-19 s)
+            bp.reltol = 1e-3;
+        }
+        for e in bp.els.iter_mut() {
+            if let El::V { name: n, src, .. } = e {
+                if n == "VIN" {
+                    *src = Src::Dc(vin);
+                }
+            }
+        }
+        let o2 = w.run_status(job, lib, deck, conv, std::slice::from_ref(&bp), 'X', name, missing.clone());
+        let _ = w.take_plots();
+        if k == 0 {
+            o = o2;
+        } else if o2.status == "works" || o2.status == "converted" {
+            debug_log(format!("regulator {name}: switching part{tag}, the first start failed, it runs with the input at {vin} V{}", if uic { " (start-up transient)" } else { "" }));
+            o = o2;
+        } else {
+            debug_log(format!("regulator {name}: switching part{tag}, no start at {vin} V{} either: {}", if uic { " (start-up transient)" } else { "" }, o2.reason.chars().take(1200).collect::<String>()));
+        }
+    }
+    o
 }
 
 pub fn regulator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
@@ -2445,37 +2518,39 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 let mut b = regulator_benches_div(&cands[0], 12.0, 8.0, REG_DIV_LM317).remove(0);
                 b.name = "op".into();
                 b.ana = Ana::Op;
-                let mut o = w.run_status(job, lib, deck, conv, std::slice::from_ref(&b), 'X', name, missing.clone());
-                let _ = w.take_plots();
-                // a controller whose internal sources have no loop-free state with the input at 0 V (TI TPS54313 / LM2734: "singular
-                // matrix, check node ...#branch", then "timestep too small"): the same operating point with the input powered
-                // (and, when no operating point exists at all, a short start-up from zero initial conditions: the TI `_TRANS` models are built
-                // for transients, and `.op` stops on their ideal-source loops where `.tran .. uic` runs)
-                for (vin, uic) in [(5.0, false), (12.0, false), (5.0, true)] {
-                    if o.status != "broken" || w.dead || w.last_fail_kind != "run" {
-                        break;
-                    }
-                    let mut bp = b.clone();
-                    if uic {
-                        bp.ana = Ana::TranUic { step: 20e-9, stop: 20e-6 };
-                        // the default tolerance: at 1e-4 the first steps of a TI start-up stall ("timestep too small" at 1e-19 s)
-                        bp.reltol = 1e-3;
-                    }
-                    for e in bp.els.iter_mut() {
-                        if let El::V { name: n, src, .. } = e {
-                            if n == "VIN" {
-                                *src = Src::Dc(vin);
-                            }
+                let t_sw = std::time::Instant::now();
+                // the pin order above is a guess when the part has no output pin (TPS54313: PH, RT, PGND were taken for in, gnd, out and
+                // the real VIN pin hung on 1 MΩ): the pins wired by their names, the switch node as the output. A first run keeps the
+                // guess first (the 600 parts that pass with it are not touched) and wires by name when that fails; the rerun after a
+                // hang (the guess held ngspice for the whole time limit: LM21212, LM2854, LM5118, NCP101x) starts with the names.
+                let mut b2 = None;
+                if let Some(sr) = switching_roles(eff_pins).filter(|sr| *sr != cands[0]) {
+                    let mut bb = regulator_benches_div(&sr, 12.0, 8.0, REG_DIV_LM317).remove(0);
+                    bb.name = "op".into();
+                    bb.ana = Ana::Op;
+                    b2 = Some(bb);
+                }
+                let by_name_first = b2.is_some() && (job.raw_failed.is_some() || job.relax > 0);
+                let powered = job.raw_failed.is_some() || job.relax > 0;
+                let mut o = if by_name_first {
+                    switching_try(w, job, lib, deck, conv, name, &missing, b2.as_ref().unwrap(), " (pins wired by name)", t_sw, powered)
+                } else {
+                    switching_try(w, job, lib, deck, conv, name, &missing, &b, "", t_sw, powered)
+                };
+                if o.status == "broken" && !w.dead && w.last_fail_kind == "run" {
+                    let (other, tag) = if by_name_first { (Some(&b), "") } else { (b2.as_ref(), " (pins wired by name)") };
+                    if let Some(other) = other {
+                        let o2 = switching_try(w, job, lib, deck, conv, name, &missing, other, tag, t_sw, powered);
+                        if o2.status == "works" || o2.status == "converted" {
+                            o = o2;
                         }
                     }
-                    let o2 = w.run_status(job, lib, deck, conv, std::slice::from_ref(&bp), 'X', name, missing.clone());
-                    let _ = w.take_plots();
-                    if o2.status == "works" || o2.status == "converted" {
-                        debug_log(format!("regulator {name}: switching part, the operating point at 0 V failed, it runs with the input at {vin} V{}", if uic { " (start-up transient)" } else { "" }));
-                        o = o2;
-                    } else {
-                        debug_log(format!("regulator {name}: switching part, no start at {vin} V{} either: {}", if uic { " (start-up transient)" } else { "" }, o2.reason.chars().take(1200).collect::<String>()));
-                    }
+                }
+                // the rerun after a hang that finds no start either (LM5118: "singular matrix" in the operating point and in the
+                // start-up transient): the line sweep after it only hangs or crashes ngspice once more (LM5118 -1073741819) and ends
+                // with the same verdict
+                if powered && o.status == "broken" {
+                    return o;
                 }
                 if o.status == "works" || o.status == "converted" {
                     let mut o = o;
@@ -3958,12 +4033,31 @@ PINATTR SpiceOrder 2
         assert!(!switching_pins(&p(&["IN", "EN", "OUT", "GND"])));
         let simple = p(&["VIN", "OUT", "GND", "FB", "ON_OFF_N"]);
         assert!(!switching_pins(&simple), "a SIMPLE SWITCHER has no switch-node pin name");
-        for n in ["LM2576_TRANS", "LM2596_3P3_TRANS", "LM2574HV_TRANS", "LM2678_AVG", "TPS63031_TRANS", "TPS61220_TRANS", "MC33063A", "uc3843", "UC3845A1"] {
+        for n in ["LM2576_TRANS", "LM2596_3P3_TRANS", "LM2574HV_TRANS", "LM2678_AVG", "TPS63031_TRANS", "TPS61220_TRANS", "MC33063A", "uc3843", "UC3845A1", "NCP1200A", "NCP1203D60"] {
             assert!(switching_part(n, n, &simple), "{n}");
         }
         for n in ["LP5907_3P3_TRANS", "LM317", "LM1117-3.3", "LT3008", "TLV75901P_TRANS", "LP2951_N_3P0_TRANS", "LM78L15", "LM2931"] {
             assert!(!switching_part(n, n, &p(&["IN", "EN", "OUT", "GND"])), "{n}");
         }
+    }
+
+    #[test]
+    fn switching_parts_are_wired_by_their_pin_names() {
+        let p = |v: &[&str]| -> Vec<String> { v.iter().map(|s| s.to_string()).collect() };
+        // TPS54313: no output pin, the switch node is the output; VIN and VBIAS are inputs, both grounds ground
+        let r = switching_roles(&p(&["PH", "RT", "PGND", "PWRGD", "AGND", "VIN", "FSEL", "SS_ENA", "VSENSE", "BOOT", "VBIAS"])).unwrap();
+        assert_eq!(r, vec!["out", "x", "gnd", "pg", "gnd", "in", "x", "x", "x", "x", "in"]);
+        let r = switching_roles(&p(&["SGND", "PGND", "SS", "FB", "COMP", "SYNC", "AVIN", "EN", "SW", "PVIN", "PGOOD"])).unwrap();
+        assert_eq!(r, vec!["gnd", "gnd", "float", "x", "x", "x", "in", "en", "out", "in", "pg"]);
+        // an off-line controller with the switch inside: DRAIN is the switch node (and makes it a switching part)
+        let ncp = p(&["VCC", "FB", "DRAIN", "GND"]);
+        assert!(switching_pins(&ncp));
+        assert_eq!(switching_roles(&ncp).unwrap(), vec!["in", "x", "out", "gnd"]);
+        // a part with an output pin keeps it and its feedback divider
+        assert_eq!(switching_roles(&p(&["VIN", "SW", "VOUT", "FB", "GND"])).unwrap(), vec!["in", "x", "out", "adj", "gnd"]);
+        // no ground pin or no switch node and output: no wiring to offer
+        assert!(switching_roles(&p(&["VIN", "SW", "FB"])).is_none());
+        assert!(switching_roles(&p(&["VIN", "COMP", "FB", "GND"])).is_none());
     }
 
     #[test]
