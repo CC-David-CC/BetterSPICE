@@ -5,6 +5,7 @@ import { editor } from '@/shell/adapters';
 import { activeTool } from '@/state/ui';
 import { eng, parseEng } from '@/shell/format';
 import { models, ensureKinds } from './catalog';
+import { resolveModelId } from './aliases';
 import { placeModel } from '@/panels/model/ModelDialog';
 import { tool } from '@/state/circuit';
 import { defaultVariant } from '@/editor/symbols/catalog';
@@ -45,12 +46,15 @@ export async function placeItem(it: PlaceItem): Promise<boolean> {
     remember(it);
     return true;
   }
-  const find = () => models.peek().find(m => m.id === it.id);
+  // a Recent entry saved before the model audit dropped its id as a duplicate finds the keeper (aliases.json)
+  const id = await resolveModelId(it.id);
+  const find = () => models.peek().find(m => m.id === id);
   let m = find();
   if (!m) { await ensureKinds([it.kind]); m = find(); }
   if (!m) return false;
   await placeModel(m);
-  remember(it);
+  if (id !== it.id) recentItems.value = recentItems.peek().filter(x => !same(x, it));
+  remember(id === it.id ? it : { ...it, id, mpn: m.mpn, kind: m.kind });
   return true;
 }
 
