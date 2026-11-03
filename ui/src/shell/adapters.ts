@@ -246,9 +246,21 @@ export interface RunOpts { all?: boolean; sweep?: Params }
  *  the engine returned it, `missing` names probes the result has no signal for. */
 export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params, extra: BscProbe[] = [], opts: RunOpts = {}): Promise<AnalysisResult> {
   runThreads = 1;
-  const r = await runAnalysisOn(kind, params, tran, extra, opts);
+  const r = ascendingX(await runAnalysisOn(kind, params, tran, extra, opts));
   lastRunThreads.value = runThreads;
   return r;
+}
+
+/** A DC sweep with a negative step (5 V down to 0 V) comes back with x descending; the plot, its zoom, cursors and
+ *  statistics search x as an ascending axis (binary search), so they drew nothing. The samples are put in ascending x
+ *  order (each value stays with its x). */
+export function ascendingX(r: AnalysisResult): AnalysisResult {
+  if (r.kind !== 'dc' && r.kind !== 'step') return r;
+  const t = r.waves.t, n = t.length;
+  if (n < 2 || !(Number(t[0]) > Number(t[n - 1]))) return r;
+  const rev = <T extends ArrayLike<number>>(v: T): T => (Array.isArray(v) ? [...v].reverse() : (v as unknown as Float64Array).slice().reverse()) as unknown as T;
+  const flip = (list: Series[] | undefined) => list?.map(s => (s.values.length === n ? { ...s, values: rev(s.values) } : s));
+  return { ...r, waves: { ...r.waves, t: rev(t), series: flip(r.waves.series)!, ...(r.waves.all ? { all: flip(r.waves.all) } : {}) } };
 }
 
 /** Threads the run in progress uses (a parameter step's values side by side; one transient is one thread). */
