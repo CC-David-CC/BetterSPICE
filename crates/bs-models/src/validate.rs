@@ -572,7 +572,8 @@ impl Worker {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn run_status(&mut self, job: &Job, lib: &Library, deck: &Deck, conv: &crate::convert::Converted, benches: &[Bench], prefix: char, name: &str, missing: Option<(String, usize, usize)>) -> Outcome {
         let mut o = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), ..Default::default() };
-        if let Some((reason, at, construct)) = &job.raw_failed {
+        // (a job marked [`crate::pool::RAW_AGAIN`] runs the raw text once more with the reduced bench)
+        if let Some((reason, at, construct)) = job.raw_failed.as_ref().filter(|_| !job.skip.iter().any(|s| s == crate::pool::RAW_AGAIN)) {
             // second attempt: the raw text already killed ngspice, run only the converted deck
             let mut conv_fail = String::new();
             if conv.unsupported().is_none() {

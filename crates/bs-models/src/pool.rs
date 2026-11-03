@@ -137,11 +137,14 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
         }
     }
     let queue = Arc::new(Mutex::new(chunks));
+    // the converted-deck outcome of a job whose raw text gets one more run ([`raw_again_rerun`])
+    let fallback: Arc<Mutex<std::collections::HashMap<String, Outcome>>> = Arc::new(Mutex::new(std::collections::HashMap::new()));
     let (tx, rx): (Sender<Outcome>, Receiver<Outcome>) = channel();
     let o = Arc::new(o);
     let mut handles = vec![];
     for _ in 0..o.workers.max(1) {
         let q = queue.clone();
+        let fb = fallback.clone();
         let tx = tx.clone();
         let o = o.clone();
         handles.push(std::thread::spawn(move || {
@@ -204,8 +207,13 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             } else if let Some(j2) = relax_rerun(&job, &out) {
                                 // ngspice hung: once more in a fresh worker with relaxed options and coarser sweeps
                                 q.lock().unwrap().push_front(vec![j2]);
+                            } else if let Some(j2) = raw_again_rerun(&job, &out) {
+                                // the raw text hung in the swing sweep and the converted deck gave no verdict: the raw text with a sweep
+                                // inside the rails, in a fresh worker
+                                fb.lock().unwrap().insert(job.id.clone(), out);
+                                q.lock().unwrap().push_front(vec![j2]);
                             } else {
-                                let _ = tx.send(out);
+                                let _ = tx.send(settle(&fb, &job, out));
                             }
                             if dead {
                                 reap(&mut c.child, REAP_LIMIT);
@@ -231,14 +239,18 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 q.lock().unwrap().push_front(vec![j2]);
                                 continue;
                             }
-                            let _ = tx.send(Outcome {
-                                id: job.id.clone(),
-                                mpn: job.mpn.clone(),
-                                status: "broken".into(),
-                                reason,
-                                ms: t0.elapsed().as_millis() as u64,
-                                ..Default::default()
-                            });
+                            let _ = tx.send(settle(
+                                &fb,
+                                &job,
+                                Outcome {
+                                    id: job.id.clone(),
+                                    mpn: job.mpn.clone(),
+                                    status: "broken".into(),
+                                    reason,
+                                    ms: t0.elapsed().as_millis() as u64,
+                                    ..Default::default()
+                                },
+                            ));
                         }
                         Err(RecvTimeoutError::Timeout) | Err(RecvTimeoutError::Disconnected) => {
                             let _ = c.child.kill();
@@ -261,14 +273,18 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                                 q.lock().unwrap().push_front(vec![j2]);
                                 continue;
                             }
-                            let _ = tx.send(Outcome {
-                                id: job.id.clone(),
-                                mpn: job.mpn.clone(),
-                                status: "broken".into(),
-                                reason,
-                                ms: t0.elapsed().as_millis() as u64,
-                                ..Default::default()
-                            });
+                            let _ = tx.send(settle(
+                                &fb,
+                                &job,
+                                Outcome {
+                                    id: job.id.clone(),
+                                    mpn: job.mpn.clone(),
+                                    status: "broken".into(),
+                                    reason,
+                                    ms: t0.elapsed().as_millis() as u64,
+                                    ..Default::default()
+                                },
+                            ));
                         }
                     }
                 }
@@ -292,6 +308,42 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
 
 /// A broken outcome caused by an ngspice timeout gets one more run in a fresh worker at the coarse relax
 /// level (`Job::relax`); the outcome of that run is final.
+/// Marker in `Job::skip` (no probe is called so): the job runs the raw vendor text again although `raw_failed` is set, with the
+/// reduced bench the op-amp code picks from `raw_failed` (a swing sweep inside the rails, fewer points).
+pub const RAW_AGAIN: &str = "~raw-again";
+
+/// The converted deck alone did not give an op-amp that hung ngspice in the swing sweep on the raw text a verdict (NCS2008, MCP6471,
+/// MCP6H01: the raw text follows at mid-supply and only the sweep past the rails stalls, the converted deck does not converge at all):
+/// one more run of the raw text, whose swing sweep stays inside the rails. Its outcome is final.
+pub fn raw_again_rerun(job: &Job, out: &Outcome) -> Option<Job> {
+    if job.kind != "opamp" || out.status != "broken" || job.skip.iter().any(|s| s == RAW_AGAIN) {
+        return None;
+    }
+    let (reason, _, _) = job.raw_failed.as_ref()?;
+    if !reason.contains("swing bench") || !(reason.contains("did not finish") || reason.contains("No answer within") || reason.contains("crashed the worker")) {
+        return None;
+    }
+    let mut j2 = job.clone();
+    j2.skip.push(RAW_AGAIN.into());
+    Some(j2)
+}
+
+/// The outcome to report for a job: after a [`raw_again_rerun`] that did not succeed, the earlier converted-deck outcome with the
+/// failure of the raw text added; a success of the raw run replaces it.
+fn settle(fallback: &Mutex<std::collections::HashMap<String, Outcome>>, job: &Job, out: Outcome) -> Outcome {
+    if !job.skip.iter().any(|s| s == RAW_AGAIN) {
+        return out;
+    }
+    let earlier = fallback.lock().unwrap().remove(&job.id);
+    match earlier {
+        Some(mut e) if out.status == "broken" => {
+            e.reason = format!("{} Raw text again with the swing sweep inside the rails: {}", e.reason, crate::parse::shorten(&out.reason, 300));
+            e
+        }
+        _ => out,
+    }
+}
+
 /// Most pin-role probes a job may lose to a hang before it is judged on what it found.
 const MAX_HANG_RERUNS: usize = 12;
 
@@ -640,5 +692,36 @@ mod tests {
         assert!(hang_rerun(&job, &Outcome { status: "broken".into(), ..Default::default() }).is_none());
         // a pass is never rerun
         assert!(hang_rerun(&job, &Outcome { status: "works".into(), hang: "x".into(), ..Default::default() }).is_none());
+    }
+
+    #[test]
+    fn a_swing_sweep_hang_on_the_raw_text_gets_one_more_raw_run_after_the_converted_deck() {
+        let mut job = Job { id: "a".into(), mpn: "NCS2008".into(), kind: "opamp".into(), ty: "subckt".into(), path: Default::default(), line: 1, pins: vec![], raw_failed: None, relax: 0, skip: vec![] };
+        let broken = Outcome { id: "a".into(), status: "broken".into(), reason: "No pin order makes a buffer.".into(), ..Default::default() };
+        // no raw failure recorded: nothing to rerun
+        assert!(raw_again_rerun(&job, &broken).is_none());
+        job.raw_failed = Some(("ngspice (swing bench, raw text) failed fatally: ngspice did not finish within 20 s.".into(), String::new(), String::new()));
+        let j2 = raw_again_rerun(&job, &broken).expect("rerun");
+        assert!(j2.skip.iter().any(|s| s == RAW_AGAIN));
+        assert!(j2.raw_failed.is_some(), "the reason stays: the op-amp code reads the narrow sweep from it");
+        // once only, and not for a pass or another kind
+        assert!(raw_again_rerun(&j2, &broken).is_none());
+        assert!(raw_again_rerun(&job, &Outcome { status: "converted".into(), ..Default::default() }).is_none());
+        let mut reg = job.clone();
+        reg.kind = "regulator".into();
+        assert!(raw_again_rerun(&reg, &broken).is_none());
+        // a crash in another bench is not a swing-sweep hang
+        let mut other = job.clone();
+        other.raw_failed = Some(("ngspice (openloop bench, raw text) failed fatally: ngspice did not finish within 20 s.".into(), String::new(), String::new()));
+        assert!(raw_again_rerun(&other, &broken).is_none());
+        // the raw run failing too keeps the converted-deck outcome and adds why
+        let fb = Mutex::new(std::collections::HashMap::new());
+        fb.lock().unwrap().insert("a".to_string(), broken.clone());
+        let again = Outcome { id: "a".into(), status: "broken".into(), reason: "hung again".into(), ..Default::default() };
+        let s = settle(&fb, &j2, again.clone());
+        assert!(s.reason.starts_with("No pin order makes a buffer.") && s.reason.contains("hung again"), "{}", s.reason);
+        // a pass of the raw run replaces it
+        fb.lock().unwrap().insert("a".to_string(), broken);
+        assert_eq!(settle(&fb, &j2, Outcome { id: "a".into(), status: "works".into(), ..Default::default() }).status, "works");
     }
 }
