@@ -238,9 +238,376 @@ fn seq_pins(v: &str) -> Option<&'static [&'static str]> {
     Some(leaked)
 }
 
+// ------------------------------------------------------- counters and shift registers
+//
+// Counter and shift-register units for the live view of vendor subcircuits (`bspice models equiv`): `gate` variants
+// without a library symbol, like the sequential units above.
+//
+// Counter `cnt<N>[_dn][_ud][_en][_en2][_clr][_ld][_p]`, pins in this order: `clk`, `dn` (second clock: `clk` counts up,
+// `dn` counts down, the other clock must be high), `ud` (direction, 1 = up), `en` / `en2` (count enables, both must
+// enable), `clr`, `ld` (load), `d0 ..` (load data, with `ld`), `q0 .. q<N-1>`, `VCC`, `GND` (with `_p`).
+// Parameters: `neg` = 1 counts on the falling edge, `mod` modulus (default 2^N: 10 = decade), `inv` mask over the control
+// pins (bit 0 `ud`, 1 `en`, 2 `en2`, 3 `clr`, 4 `ld`: 1 = the pin is inverted: up when low, enabled when low, ...), `sclr`
+// = 1 the clear acts on the clock edge (else asynchronous), `sld` = 1 the load acts on the clock edge (else it holds
+// the counter at the data while active).
+//
+// Shift register `sr<N>[_ser2][_sl][_m2][_en][_clr][_ld][_last][_p]`, pins: `clk`, `en` (clock inhibit), `ser` (serial
+// input, enters stage 0 = q0), `ser2` (ANDed with `ser`), `sl` (serial input of a left shift), `s0` `s1` (mode: 00 hold,
+// 01 shift right, 10 shift left, 11 load), `clr`, `ld`, `d0 ..` (parallel data, with `ld` or `m2`), then `q0 .. q<N-1>`
+// or, with `last`, only `q` and `qn` of the last stage. Parameters: `neg`, `inv` (bit 0 `en`, 1 `clr`, 2 `ld`), `sclr`, `sld`.
+// Stage k+1 takes stage k on a right shift.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CntSpec {
+    pub n: u32,
+    pub dn: bool,
+    pub ud: bool,
+    pub en: u32,
+    pub clr: bool,
+    pub ld: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CntCfg {
+    pub neg: bool,
+    pub modulus: u32,
+    pub inv: u32,
+    pub sclr: bool,
+    pub sld: bool,
+}
+
+impl CntCfg {
+    pub fn of(p: &Part, s: &CntSpec) -> CntCfg {
+        let full = 1u32 << s.n;
+        let m = p.num("mod", full as f64) as u32;
+        CntCfg { neg: p.num("neg", 0.0) >= 0.5, modulus: if (2..=full).contains(&m) { m } else { full }, inv: p.num("inv", 0.0) as u32, sclr: p.num("sclr", 0.0) >= 0.5, sld: p.num("sld", 0.0) >= 0.5 }
+    }
+}
+
+/// Parse a counter variant: (spec, has supply pins).
+pub fn cnt_parse(v: &str) -> Option<(CntSpec, bool)> {
+    let mut it = v.split('_');
+    let n: u32 = it.next()?.strip_prefix("cnt")?.parse().ok()?;
+    if !(1..=16).contains(&n) {
+        return None;
+    }
+    let mut s = CntSpec { n, dn: false, ud: false, en: 0, clr: false, ld: false };
+    let mut p = false;
+    for t in it {
+        match t {
+            "dn" => s.dn = true,
+            "ud" => s.ud = true,
+            "en" => s.en = s.en.max(1),
+            "en2" => s.en = 2,
+            "clr" => s.clr = true,
+            "ld" => s.ld = true,
+            "p" => p = true,
+            _ => return None,
+        }
+    }
+    Some((s, p))
+}
+
+/// Input index of each pin of a counter (clk is 0) and the number of inputs.
+struct CntIx {
+    dn: Option<usize>,
+    ud: Option<usize>,
+    en: [Option<usize>; 2],
+    clr: Option<usize>,
+    ld: Option<usize>,
+    d0: usize,
+    nin: usize,
+}
+
+impl CntSpec {
+    fn ix(&self) -> CntIx {
+        let mut k = 1;
+        let mut take = |on: bool| {
+            on.then(|| {
+                k += 1;
+                k - 1
+            })
+        };
+        let dn = take(self.dn);
+        let ud = take(self.ud);
+        let en = [take(self.en >= 1), take(self.en >= 2)];
+        let clr = take(self.clr);
+        let ld = take(self.ld);
+        let d0 = k;
+        let nin = k + if self.ld { self.n as usize } else { 0 };
+        CntIx { dn, ud, en, clr, ld, d0, nin }
+    }
+    pub fn pin_list(&self, powered: bool) -> Vec<String> {
+        let mut v = vec!["clk".to_string()];
+        if self.dn {
+            v.push("dn".into());
+        }
+        if self.ud {
+            v.push("ud".into());
+        }
+        if self.en >= 1 {
+            v.push("en".into());
+        }
+        if self.en >= 2 {
+            v.push("en2".into());
+        }
+        if self.clr {
+            v.push("clr".into());
+        }
+        if self.ld {
+            v.push("ld".into());
+            v.extend((0..self.n).map(|k| format!("d{k}")));
+        }
+        v.extend((0..self.n).map(|k| format!("q{k}")));
+        if powered {
+            v.extend(["VCC".to_string(), "GND".to_string()]);
+        }
+        v
+    }
+}
+
+/// One evaluation of a counter: `st` is the count, `i` the input levels (bit k = input k) and `p` the previous ones.
+/// Returns the output bits (q0 = bit 0).
+pub fn cnt_step(s: &CntSpec, c: &CntCfg, st: &mut u64, i: u64, p: u64) -> u64 {
+    let ix = s.ix();
+    let b = |k: usize| i >> k & 1 == 1;
+    let rise = |k: usize| b(k) && p >> k & 1 == 0;
+    let fall = |k: usize| !b(k) && p >> k & 1 == 1;
+    let edge = |k: usize| if c.neg { fall(k) } else { rise(k) };
+    let ctl = |k: Option<usize>, bit: u32| k.is_some_and(|k| b(k) != (c.inv >> bit & 1 == 1));
+    let mask = (1u64 << s.n) - 1;
+    let mut v = *st & mask;
+    let clr = ctl(ix.clr, 3);
+    let ld = ctl(ix.ld, 4);
+    let data = if s.ld { (i >> ix.d0) & mask } else { 0 };
+    let m = c.modulus as u64;
+    if clr && !c.sclr {
+        v = 0;
+    } else if ld && !c.sld {
+        v = data;
+    } else {
+        // the clock that counts and its direction; with two clocks the other one must be high
+        let up_clk = edge(0) && ix.dn.is_none_or(b);
+        let dn_clk = ix.dn.is_some_and(|k| edge(k) && b(0));
+        if up_clk || dn_clk {
+            if clr {
+                v = 0;
+            } else if ld {
+                v = data;
+            } else {
+                let en = (ix.en[0].is_none() || ctl(ix.en[0], 1)) && (ix.en[1].is_none() || ctl(ix.en[1], 2));
+                if en {
+                    let up = if s.dn { up_clk } else { ix.ud.is_none() || ctl(ix.ud, 0) };
+                    v = if up {
+                        if v + 1 >= m {
+                            0
+                        } else {
+                            v + 1
+                        }
+                    } else if v == 0 || v > m {
+                        m - 1
+                    } else {
+                        v - 1
+                    };
+                }
+            }
+        }
+    }
+    *st = v;
+    v
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SrSpec {
+    pub n: u32,
+    pub ser2: bool,
+    pub sl: bool,
+    pub m2: bool,
+    pub en: bool,
+    pub clr: bool,
+    pub ld: bool,
+    pub last: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SrCfg {
+    pub neg: bool,
+    pub inv: u32,
+    pub sclr: bool,
+    pub sld: bool,
+}
+
+impl SrCfg {
+    pub fn of(p: &Part) -> SrCfg {
+        SrCfg { neg: p.num("neg", 0.0) >= 0.5, inv: p.num("inv", 0.0) as u32, sclr: p.num("sclr", 0.0) >= 0.5, sld: p.num("sld", 0.0) >= 0.5 }
+    }
+}
+
+pub fn sr_parse(v: &str) -> Option<(SrSpec, bool)> {
+    let mut it = v.split('_');
+    let n: u32 = it.next()?.strip_prefix("sr")?.parse().ok()?;
+    if !(2..=32).contains(&n) {
+        return None;
+    }
+    let mut s = SrSpec { n, ser2: false, sl: false, m2: false, en: false, clr: false, ld: false, last: false };
+    let mut p = false;
+    for t in it {
+        match t {
+            "ser2" => s.ser2 = true,
+            "sl" => s.sl = true,
+            "m2" => s.m2 = true,
+            "en" => s.en = true,
+            "clr" => s.clr = true,
+            "ld" => s.ld = true,
+            "last" => s.last = true,
+            "p" => p = true,
+            _ => return None,
+        }
+    }
+    Some((s, p))
+}
+
+struct SrIx {
+    en: Option<usize>,
+    ser: usize,
+    ser2: Option<usize>,
+    sl: Option<usize>,
+    s0: Option<usize>,
+    clr: Option<usize>,
+    ld: Option<usize>,
+    d0: usize,
+}
+
+impl SrSpec {
+    fn has_data(&self) -> bool {
+        self.ld || self.m2
+    }
+    fn ix(&self) -> SrIx {
+        let mut k = 1;
+        let mut take = |on: bool| {
+            on.then(|| {
+                k += 1;
+                k - 1
+            })
+        };
+        let en = take(self.en);
+        let ser = take(true).unwrap();
+        let ser2 = take(self.ser2);
+        let sl = take(self.sl);
+        let s0 = take(self.m2);
+        if self.m2 {
+            let _s1 = take(true);
+        }
+        let clr = take(self.clr);
+        let ld = take(self.ld);
+        SrIx { en, ser, ser2, sl, s0, clr, ld, d0: k }
+    }
+    pub fn pin_list(&self, powered: bool) -> Vec<String> {
+        let mut v = vec!["clk".to_string()];
+        if self.en {
+            v.push("en".into());
+        }
+        v.push("ser".into());
+        if self.ser2 {
+            v.push("ser2".into());
+        }
+        if self.sl {
+            v.push("sl".into());
+        }
+        if self.m2 {
+            v.extend(["s0".to_string(), "s1".to_string()]);
+        }
+        if self.clr {
+            v.push("clr".into());
+        }
+        if self.ld {
+            v.push("ld".into());
+        }
+        if self.has_data() {
+            v.extend((0..self.n).map(|k| format!("d{k}")));
+        }
+        if self.last {
+            v.extend(["q".to_string(), "qn".to_string()]);
+        } else {
+            v.extend((0..self.n).map(|k| format!("q{k}")));
+        }
+        if powered {
+            v.extend(["VCC".to_string(), "GND".to_string()]);
+        }
+        v
+    }
+    fn nin(&self) -> usize {
+        self.ix().d0 + if self.has_data() { self.n as usize } else { 0 }
+    }
+}
+
+/// One evaluation of a shift register (see `cnt_step`). Returns the output bits (the stages, or q and qn with `last`).
+pub fn sr_step(s: &SrSpec, c: &SrCfg, st: &mut u64, i: u64, p: u64) -> u64 {
+    let ix = s.ix();
+    let b = |k: usize| i >> k & 1 == 1;
+    let edge = if c.neg { !b(0) && p & 1 == 1 } else { b(0) && p & 1 == 0 };
+    let ctl = |k: Option<usize>, bit: u32| k.is_some_and(|k| b(k) != (c.inv >> bit & 1 == 1));
+    let mask = (1u64 << s.n) - 1;
+    let mut v = *st & mask;
+    let clr = ctl(ix.clr, 1);
+    let ld = ctl(ix.ld, 2);
+    let data = if s.has_data() { (i >> ix.d0) & mask } else { 0 };
+    if clr && !c.sclr {
+        v = 0;
+    } else if ld && !c.sld {
+        v = data;
+    } else if edge && (ix.en.is_none() || ctl(ix.en, 0)) {
+        let ser = b(ix.ser) && ix.ser2.is_none_or(b);
+        let right = |v: u64| ((v << 1) | ser as u64) & mask;
+        if clr {
+            v = 0;
+        } else if ld {
+            v = data;
+        } else if let Some(m) = ix.s0 {
+            v = match (b(m + 1), b(m)) {
+                (false, false) => v,
+                (false, true) => right(v),
+                (true, false) => (v >> 1) | ((ix.sl.is_some_and(b) as u64) << (s.n - 1)),
+                (true, true) => data,
+            };
+        } else {
+            v = right(v);
+        }
+    }
+    *st = v;
+    if s.last {
+        let q = v >> (s.n - 1) & 1;
+        q | (q ^ 1) << 1
+    } else {
+        v
+    }
+}
+
+/// Pin names of a counter or shift-register variant (leaked once per variant string).
+fn reg_pins(v: &str) -> Option<&'static [&'static str]> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<String, &'static [&'static str]>>> = OnceLock::new();
+    let names: Vec<String> = if let Some((s, p)) = cnt_parse(v) {
+        s.pin_list(p)
+    } else if let Some((s, p)) = sr_parse(v) {
+        s.pin_list(p)
+    } else {
+        return None;
+    };
+    let mut c = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap();
+    if let Some(p) = c.get(v) {
+        return Some(p);
+    }
+    let leaked: Vec<&'static str> = names.into_iter().map(|n| &*Box::leak(n.into_boxed_str())).collect();
+    let leaked: &'static [&'static str] = Box::leak(leaked.into_boxed_slice());
+    c.insert(v.to_string(), leaked);
+    Some(leaked)
+}
+
 /// Gate pin names (static tables for every variant).
 fn gate_pins(v: &str) -> Option<&'static [&'static str]> {
-    if let Some(p) = seq_pins(v) {
+    if let Some(p) = seq_pins(v).or_else(|| reg_pins(v)) {
         return Some(p);
     }
     let (b, p) = gate_split(v)?;
@@ -275,7 +642,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 }
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    matches!(kind, "logic" | "gate").then(|| vec![ge0("tpd"), gt0("vcc"), range("od", 0.0, 1.0), range("schmitt", 0.0, 1.0), range("neg", 0.0, 1.0), range("slow", 0.0, 1.0), range("jinv", 0.0, 1.0), range("kinv", 0.0, 1.0)])
+    matches!(kind, "logic" | "gate").then(|| vec![ge0("tpd"), gt0("vcc"), range("od", 0.0, 1.0), range("schmitt", 0.0, 1.0), range("neg", 0.0, 1.0), range("slow", 0.0, 1.0), range("jinv", 0.0, 1.0), range("kinv", 0.0, 1.0), range("mod", 2.0, 65536.0), range("inv", 0.0, 255.0), range("sclr", 0.0, 1.0), range("sld", 0.0, 1.0)])
 }
 
 pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
@@ -288,7 +655,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         }
         _ => {
             let v = p.variant.as_deref().unwrap_or("nand2");
-            if gate_split(v).is_none() && seq_parse(v).is_none() {
+            if gate_split(v).is_none() && seq_parse(v).is_none() && cnt_parse(v).is_none() && sr_parse(v).is_none() {
                 let mut all: Vec<&str> = GATE_BASE.to_vec();
                 all.push("…_p");
                 out.push(variant_err(p, &all));
@@ -373,6 +740,10 @@ enum Func {
     Tri { inv: bool },
     /// flip-flop or latch unit (`seq_parse`): spec, falling edge / active-low enable, active-low set / reset, J / K inverted
     Seq { s: SeqSpec, neg: bool, slow: bool, jinv: bool, kinv: bool },
+    /// counter unit (`cnt_parse`)
+    Cnt { s: CntSpec, c: CntCfg },
+    /// shift register unit (`sr_parse`)
+    Shift { s: SrSpec, c: SrCfg },
 }
 
 const QN: usize = 8;
@@ -457,6 +828,18 @@ impl Chip {
                 let nout = if s.nq { 1 } else { 2 };
                 let f = Func::Seq { s, neg: p.num("neg", 0.0) >= 0.5, slow: p.num("slow", 0.0) >= 0.5, jinv: p.num("jinv", 0.0) >= 0.5, kinv: p.num("kinv", 0.0) >= 0.5 };
                 return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + nout], f, Family::Hc);
+            }
+            if let Some((s, _)) = cnt_parse(v) {
+                let pins = gate_pins(v).unwrap();
+                let nin = s.ix().nin;
+                let c = CntCfg::of(p, &s);
+                return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + s.n as usize], Func::Cnt { s, c }, Family::Hc);
+            }
+            if let Some((s, _)) = sr_parse(v) {
+                let pins = gate_pins(v).unwrap();
+                let nin = s.nin();
+                let nout = if s.last { 2 } else { s.n as usize };
+                return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + nout], Func::Shift { s, c: SrCfg::of(p) }, Family::Hc);
             }
             let Some((b, _)) = gate_split(v) else { return Err(variant_err(p, GATE_BASE)) };
             let n: u8 = b.trim_start_matches(|c: char| c.is_alphabetic() || c == '_').parse().unwrap_or(1);
@@ -870,6 +1253,18 @@ impl Chip {
                 let en = if po.is_some_and(|k| b(k)) { 0 } else { all };
                 (if s.nq { o & 1 } else { o }, en)
             }
+            Func::Cnt { s, c } => {
+                let mut v = self.st[0];
+                let o = cnt_step(&s, &c, &mut v, i, p);
+                self.st[0] = v;
+                (o, all)
+            }
+            Func::Shift { s, c } => {
+                let mut v = self.st[0];
+                let o = sr_step(&s, &c, &mut v, i, p);
+                self.st[0] = v;
+                (o, all)
+            }
             Func::Tri { inv } => {
                 // ins: oe (or nOE for 1g125), in
                 // oe / nOE is active low (DEVICES_EXT B8)
@@ -1227,5 +1622,180 @@ impl Device for Unbuf {
         let iq = self.icc * (self.sup.v(x) / 0.3).tanh() + 1e-9 * self.sup.v(x);
         out[self.vcc] += iq;
         out[self.gnd] -= iq;
+    }
+}
+
+#[cfg(test)]
+mod reg_tests {
+    use super::*;
+
+    /// Drive a counter through (inputs, previous inputs) steps; returns the outputs after each.
+    fn run(s: &CntSpec, c: &CntCfg, steps: &[u64]) -> Vec<u64> {
+        let mut st = 0;
+        let mut p = 0;
+        steps
+            .iter()
+            .map(|&i| {
+                let o = cnt_step(s, c, &mut st, i, p);
+                p = i;
+                o
+            })
+            .collect()
+    }
+
+    #[test]
+    fn variants_and_pins() {
+        let (s, p) = cnt_parse("cnt4_dn_en2_clr_ld_p").unwrap();
+        assert!(p && s.dn && s.en == 2 && s.clr && s.ld && s.n == 4);
+        let pins = s.pin_list(true);
+        assert_eq!(pins.join(" "), "clk dn en en2 clr ld d0 d1 d2 d3 q0 q1 q2 q3 VCC GND");
+        assert_eq!(gate_pins("cnt4_dn_en2_clr_ld_p").unwrap().len(), 16);
+        assert!(cnt_parse("cnt17").is_none() && cnt_parse("cnt4_xx").is_none() && cnt_parse("sr8").is_none());
+        let (r, _) = sr_parse("sr8_ser2_clr_last").unwrap();
+        assert_eq!(r.pin_list(false).join(" "), "clk ser ser2 clr q qn");
+        let (r, _) = sr_parse("sr4_sl_m2_clr").unwrap();
+        assert_eq!(r.pin_list(false).join(" "), "clk ser sl s0 s1 clr d0 d1 d2 d3 q0 q1 q2 q3");
+        assert_eq!(gate_pins("sr4_sl_m2_clr").unwrap().len(), 14);
+    }
+
+    #[test]
+    fn decade_up_counter_wraps_at_ten() {
+        let (s, _) = cnt_parse("cnt4").unwrap();
+        let c = CntCfg { neg: false, modulus: 10, inv: 0, sclr: false, sld: false };
+        let mut steps = vec![];
+        for _ in 0..12 {
+            steps.extend([1, 0]);
+        }
+        let o = run(&s, &c, &steps);
+        let counts: Vec<u64> = o.iter().step_by(2).copied().collect();
+        assert_eq!(counts, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2]);
+        // unchanged at the falling edge
+        assert!(o.chunks(2).all(|w| w[0] == w[1]));
+    }
+
+    #[test]
+    fn falling_edge_binary_ripple_counter_with_async_clear() {
+        let (s, _) = cnt_parse("cnt3_clr").unwrap();
+        let c = CntCfg { neg: true, modulus: 8, inv: 0, sclr: false, sld: false };
+        // inputs: bit 0 clk, bit 1 clr
+        let o = run(&s, &c, &[1, 0, 1, 0, 1, 0, 0b11, 0b10, 0b00, 1, 0]);
+        assert_eq!(o, vec![0, 1, 1, 2, 2, 3, 0, 0, 0, 0, 1]);
+    }
+
+    #[test]
+    fn up_down_counter_with_direction_pin_inverted_enable_and_sync_load() {
+        // pins: clk ud en ld d0..d3; en and ld active low (inv bits 1 and 4), ud: 1 = up; synchronous load
+        let (s, _) = cnt_parse("cnt4_ud_en_ld").unwrap();
+        let c = CntCfg { neg: false, modulus: 16, inv: 0b10010, sclr: false, sld: true };
+        let (clk, ud, en_off, ld_off) = (1u64, 2u64, 4u64, 8u64);
+        let d = |x: u64| x << 4;
+        // a sequence of (levels without the clock, whether to clock): outputs after each clock high
+        let steps: &[(u64, bool)] = &[
+            (en_off | d(5), true),          // load 5 (ld low)
+            (en_off | d(9), false),         // data changes, no clock: sync load does nothing
+            (ud | ld_off, true),            // up: 6
+            (ld_off, true),                 // down: 5
+            (ld_off, true),                 // down: 4
+            (ud | en_off | ld_off, true),   // disabled: stays 4
+            (ud | ld_off, true),            // up: 5
+        ];
+        let mut st = 0;
+        let mut p = 0;
+        let mut got = vec![];
+        for &(lv, ck) in steps {
+            cnt_step(&s, &c, &mut st, lv, p);
+            p = lv;
+            if ck {
+                got.push(cnt_step(&s, &c, &mut st, lv | clk, p));
+                p = lv | clk;
+                cnt_step(&s, &c, &mut st, lv, p);
+                p = lv;
+            } else {
+                got.push(st);
+            }
+        }
+        assert_eq!(got, vec![5, 5, 6, 5, 4, 4, 5]);
+    }
+
+    #[test]
+    fn dual_clock_counter_counts_on_the_clock_with_the_other_one_high() {
+        // pins: clk(up) dn clr (async, active high); both clocks idle high
+        let (s, _) = cnt_parse("cnt4_dn_clr").unwrap();
+        let c = CntCfg { neg: false, modulus: 16, inv: 0, sclr: false, sld: false };
+        let (up, dn, clr) = (1u64, 2u64, 4u64);
+        let o = run(&s, &c, &[up | dn, dn, up | dn, dn, up | dn, up, up | dn, 0, up, up | clr, up | dn]);
+        // the first step rises from 0 (counts 1); up pulse: 2; up pulse: 3; dn pulse (dn low, then rising with up high): 2
+        assert_eq!((o[0], o[2], o[4], o[6]), (1, 2, 3, 2));
+        // the clock rises while dn is low: ignored
+        assert_eq!(o[8], 2);
+        // clear (active high) is asynchronous
+        assert_eq!(o[9], 0);
+    }
+
+    #[test]
+    fn two_enables_and_a_sync_clear_with_priority_over_the_enable() {
+        // clk en en2 clr: sync clear (active high)
+        let (s, _) = cnt_parse("cnt4_en2_clr").unwrap();
+        let c = CntCfg { neg: false, modulus: 16, inv: 0, sclr: true, sld: false };
+        let (clk, en, en2, clr) = (1u64, 2u64, 4u64, 8u64);
+        let o = run(&s, &c, &[en | en2, en | en2 | clk, en | en2, en | clk, en | en2, en | en2 | clk, en | en2 | clr, en | en2 | clr | clk]);
+        assert_eq!((o[1], o[3], o[5], o[6], o[7]), (1, 1, 2, 2, 0));
+    }
+
+    #[test]
+    fn shift_register_164_with_two_serial_inputs_and_async_clear() {
+        // clk ser ser2 clr(active low via inv bit 1)
+        let (s, _) = sr_parse("sr4_ser2_clr").unwrap();
+        let c = SrCfg { neg: false, inv: 0b10, sclr: false, sld: false };
+        let mut st = 0;
+        let mut p = 0;
+        let mut go = |i: u64| {
+            let o = sr_step(&s, &c, &mut st, i, p);
+            p = i;
+            o
+        };
+        let (clk, ser, ser2, clr_n) = (1, 2, 4, 8);
+        go(clr_n);
+        assert_eq!(go(clr_n | ser | ser2 | clk), 0b0001);
+        go(clr_n | ser | ser2);
+        assert_eq!(go(clr_n | ser | clk), 0b0010, "ser2 low: a zero enters");
+        go(clr_n | ser);
+        assert_eq!(go(clr_n | ser | ser2 | clk), 0b0101);
+        assert_eq!(go(0), 0, "clear active (low)");
+    }
+
+    #[test]
+    fn universal_shift_register_modes_and_last_stage_outputs() {
+        // 194-like: clk ser sl s0 s1 clr d0..d3
+        let (s, _) = sr_parse("sr4_sl_m2_clr").unwrap();
+        let c = SrCfg { neg: false, inv: 0b10, sclr: false, sld: false };
+        let mut st = 0;
+        let mut p = 0;
+        let mut go = |i: u64| {
+            let o = sr_step(&s, &c, &mut st, i, p);
+            p = i;
+            o
+        };
+        let (clk, ser, sl, s0, s1, clr_n) = (1, 2, 4, 8, 16, 32);
+        let d = |x: u64| x << 6;
+        go(clr_n);
+        // load 0b1001 (s1 s0 = 11)
+        go(clr_n | s0 | s1 | d(0b1001));
+        assert_eq!(go(clr_n | s0 | s1 | d(0b1001) | clk), 0b1001);
+        // hold (00)
+        go(clr_n);
+        assert_eq!(go(clr_n | clk), 0b1001);
+        // shift right with ser = 0: stage k+1 <- stage k
+        go(clr_n | s0);
+        assert_eq!(go(clr_n | s0 | clk), 0b0010);
+        // shift left (s1 = 1) with sl = 1
+        go(clr_n | s1 | sl);
+        assert_eq!(go(clr_n | s1 | sl | clk), 0b1001);
+        let _ = ser;
+        // last-stage outputs
+        let (l, _) = sr_parse("sr4_last").unwrap();
+        let mut st2 = 0b1000;
+        let o = sr_step(&l, &SrCfg { neg: false, inv: 0, sclr: false, sld: false }, &mut st2, 0, 0);
+        assert_eq!(o, 0b01);
     }
 }
