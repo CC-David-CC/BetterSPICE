@@ -2450,6 +2450,15 @@ fn convert_subckt_header(cx: &mut Ctx, k: usize, line: &str) -> String {
                         s.push_str(&format!(" {}=1", p.key));
                     }
                 }
+                Some(v) if matches!(v.trim_matches(['{', '}', ' ']).to_ascii_lowercase().as_str(), "l" | "w") && !cx.globals.contains(&v.trim_matches(['{', '}', ' ']).to_ascii_lowercase()) && !params.iter().any(|q| q.key.eq_ignore_ascii_case(v.trim_matches(['{', '}', ' ']))) => {
+                    // `.subckt npolyf_u 1 2 3 r_length=l r_width=w` (GlobalFoundries gf180mcu `sm141064.ngspice`, 28 resistors and
+                    // capacitors): the default names the circuit's geometry globals `l` / `w`, which the design file defines
+                    // (`.param l=0.28u w=2u`, as in the same PDK's LTspice wrapper); without them ngspice stops with "Undefined
+                    // parameter [l]". The wrapper's own geometry is the default.
+                    let g = if v.trim_matches(['{', '}', ' ']).eq_ignore_ascii_case("l") { "0.28u" } else { "2u" };
+                    cx.rule("header default naming an undefined global l / w->PDK geometry (0.28u / 2u)");
+                    s.push_str(&format!(" {}={}", p.key, g));
+                }
                 Some(v) => {
                     let mut f = fix_param_value(cx, k, v);
                     // numparam knows neither `pi` nor `temper`: a header default is evaluated once (`wo=2*pi*fo`)
@@ -3302,6 +3311,152 @@ fn brace_group(s: &str) -> Option<(String, &str)> {
     None
 }
 
+/// Strip parentheses that enclose the whole text.
+fn strip_outer_parens(s: &str) -> &str {
+    let mut t = s.trim();
+    while t.starts_with('(') && t.ends_with(')') {
+        let mut depth = 0i32;
+        let mut whole = true;
+        for (i, ch) in t.char_indices() {
+            match ch {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 && i + 1 < t.len() {
+                        whole = false;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !whole {
+            break;
+        }
+        t = t[1..t.len() - 1].trim();
+    }
+    t
+}
+
+/// `if(c, t, f)` or `(c) ? (t) : (f)` as (c, t, f).
+fn if_then_else(s: &str) -> Option<(String, String, String)> {
+    let t = strip_outer_parens(s);
+    let args_of = |body: &str| -> Option<Vec<String>> {
+        let (mut depth, mut cur, mut args) = (0i32, String::new(), vec![]);
+        for ch in body.chars() {
+            match ch {
+                '(' | '{' => depth += 1,
+                ')' | '}' => depth -= 1,
+                ',' if depth == 0 => {
+                    args.push(std::mem::take(&mut cur));
+                    continue;
+                }
+                _ => {}
+            }
+            cur.push(ch);
+        }
+        args.push(cur);
+        (depth == 0).then_some(args)
+    };
+    let low = t.to_ascii_lowercase();
+    if let Some(rest) = low.strip_prefix("if") {
+        let rest_t = rest.trim_start();
+        if rest_t.starts_with('(') && rest_t.ends_with(')') {
+            let off = t.len() - rest_t.len();
+            let inner = strip_outer_parens(&t[off..]);
+            if t[off..].trim_start().starts_with('(') && inner.len() + 2 == t[off..].trim().len() {
+                let a = args_of(inner)?;
+                if a.len() == 3 {
+                    return Some((a[0].trim().into(), a[1].trim().into(), a[2].trim().into()));
+                }
+            }
+        }
+    }
+    let (mut depth, mut q, mut colon, mut nest) = (0i32, None, None, 0i32);
+    for (i, ch) in t.char_indices() {
+        match ch {
+            '(' | '{' => depth += 1,
+            ')' | '}' => depth -= 1,
+            '?' if depth == 0 => {
+                if q.is_none() {
+                    q = Some(i);
+                } else {
+                    nest += 1;
+                }
+            }
+            ':' if depth == 0 && q.is_some() => {
+                if nest == 0 {
+                    colon = Some(i);
+                    break;
+                }
+                nest -= 1;
+            }
+            _ => {}
+        }
+    }
+    let (q, c) = (q?, colon?);
+    Some((t[..q].trim().into(), t[q + 1..c].trim().into(), t[c + 1..].trim().into()))
+}
+
+/// `x > a` / `x <= a` as (x, is_greater, a), whitespace removed and lower-cased. One top-level comparison only.
+fn comparison(s: &str) -> Option<(String, bool, String)> {
+    let t: String = strip_outer_parens(s).chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase();
+    let (mut depth, mut at) = (0i32, vec![]);
+    for (i, ch) in t.char_indices() {
+        match ch {
+            '(' | '{' => depth += 1,
+            ')' | '}' => depth -= 1,
+            '<' | '>' if depth == 0 => at.push(i),
+            _ => {}
+        }
+    }
+    if at.len() != 1 {
+        return None;
+    }
+    let i = at[0];
+    let gt = t.as_bytes()[i] == b'>';
+    let rhs = t[i + 1..].trim_start_matches('=');
+    Some((t[..i].to_string(), gt, rhs.to_string()))
+}
+
+/// PSpice `STATE(n, x)` is the value of `x` at the previous time step. The one use in the wild (`nvt4858hk.lib`,
+/// 27 power-clamp / IO models) is the edge-time latch
+///   `E<S> S ref VALUE={IF(V(X) > a, IF(STATE(1, V(X)) < a, TIME, STATE(1, V(S))), STATE(1, V(S)))}`
+/// (the latch holds its own previous value, takes `val` when `X` has just risen through `a`; the falling form has
+/// the two comparisons reversed). ngspice B-sources cannot read a previous step, and an edge test through a
+/// delayed copy would miss any edge shorter than a step, so the latch becomes a track-and-hold: a capacitor on S
+/// charged to `val` whenever `X` is not past the threshold and left alone otherwise. At the last step before the
+/// edge S therefore equals `val` at that step, as with STATE. (Before the first edge S follows TIME instead of
+/// staying 0; the models only use S together with `X` past the threshold, where both agree.)
+fn state_latch(cx: &mut Ctx, k: usize, name: &str, np: &str, nm: &str, e: &str, line: &str) -> bool {
+    let norm = |s: &str| -> String { s.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase() };
+    let Some((c1, t1, f1)) = if_then_else(e) else { return false };
+    let Some((c2, val, h1)) = if_then_else(&t1) else { return false };
+    let hold = |h: &str| -> bool {
+        let h = norm(strip_outer_parens(h));
+        let own = [format!("v({})", np.to_ascii_lowercase()), format!("v({},0)", np.to_ascii_lowercase())];
+        h.strip_prefix("state(").and_then(|r| r.strip_suffix(')')).and_then(|r| r.split_once(',')).is_some_and(|(n, x)| n.parse::<u32>().is_ok() && own.iter().any(|o| o == x))
+    };
+    if !hold(&h1) || !hold(&f1) {
+        return false;
+    }
+    let (Some((x1, gt1, a1)), Some((x2, gt2, a2))) = (comparison(&c1), comparison(&c2)) else { return false };
+    let Some(prev) = x2.strip_prefix("state(").and_then(|r| r.strip_suffix(')')).and_then(|r| r.split_once(',')) else { return false };
+    if prev.1 != x1 || a1 != a2 || gt1 == gt2 || prev.0.parse::<u32>().is_err() {
+        return false;
+    }
+    if val.to_ascii_lowercase().contains("state") || val.contains(&format!("({np})")) {
+        return false;
+    }
+    let ex = bexpr(cx, k, &format!("IF({}, 0, ({}) - V({}))", c1, val, np));
+    cx.rule("PSpice STATE() edge latch->track-and-hold capacitor");
+    cx.note(k, format!("{name}: STATE() edge latch replaced by a capacitor that follows {val} while the input is not past the threshold and holds it after the edge."), line);
+    cx.renames.push((name.to_string(), format!("B{name}")));
+    cx.emit(k, format!("B{name} {nm} {np} I={ex}"));
+    cx.emit(k, format!("C{name}_hold {np} {nm} 1p"));
+    true
+}
+
 fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
     let toks = tokens(line);
     if toks.len() < 3 {
@@ -3322,6 +3477,9 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
                 break;
             }
             let Some((e, _)) = brace_group(rest) else { break };
+            if !is_g && e.to_ascii_lowercase().contains("state") && state_latch(cx, k, &name, &np, &nm, &e, line) {
+                return;
+            }
             let ex = bexpr(cx, k, &e);
             cx.rule("E/G VALUE->B");
             cx.renames.push((name.clone(), format!("B{name}")));
@@ -4639,6 +4797,51 @@ mod tests {
         let card = ".model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
 ";
         for d in ["ltspice", "generic"] {
+    #[test]
+    fn pspice_state_edge_latch_becomes_track_and_hold() {
+        // nvt4858hk.lib: the rise / fall start latches read their own previous value through STATE(1, ...)
+        let c = conv(
+            ".subckt CLAMP INPUT REF
+RI INPUT TRANSITION 1
+EENABLERISE RISESTART REF VALUE={IF(V(TRANSITION) > 0.3, IF(STATE(1, V(TRANSITION)) < 0.3,
++ TIME, STATE(1, V(RISESTART))), STATE(1,V(RISESTART)))}
+EENABLEFALL FALLSTART REF VALUE={IF(V(TRANSITION) < 0.93, IF(STATE(1, V(TRANSITION)) > 0.93,
++ TIME, STATE(1, V(FALLSTART))), STATE(1,V(FALLSTART)))}
+EDELTARISING DELTARISING REF VALUE={TIME - V(RISESTART)}
+.ends
+",
+            "CLAMP",
+        );
+        let t = c.deck.text();
+        assert!(!t.to_ascii_lowercase().contains("state("), "{t}");
+        assert!(t.contains("BEENABLERISE REF RISESTART I="), "{t}");
+        assert!(t.contains("CEENABLERISE_hold RISESTART REF 1p"), "{t}");
+        assert!(t.contains("BEENABLEFALL REF FALLSTART I="), "{t}");
+        // charges towards TIME while the input is not past the threshold, nothing otherwise
+        assert!(t.contains("I=(((V(TRANSITION) > 0.3)) ? (0) : (((time)) - V(RISESTART)))"), "{t}");
+        assert!(t.contains("I=(((V(TRANSITION) < 0.93)) ? (0) : (((time)) - V(FALLSTART)))"), "{t}");
+        assert!(c.rules.contains_key("PSpice STATE() edge latch->track-and-hold capacitor"));
+        assert!(c.unsupported().is_none(), "{:?}", c.diags);
+    }
+
+    #[test]
+    fn header_default_naming_undefined_geometry_globals_gets_the_pdk_geometry() {
+        // gf180mcu sm141064.ngspice: `.subckt npolyf_u 1 2 3 r_length=l r_width=w` with `l` / `w` defined by no file of the closure
+        let c = conv(".subckt NPOLYF 1 2 3 r_length=l r_width=w s=1
+R1 1 2 {r_length/r_width*100}
+.ends
+", "NPOLYF");
+        let t = c.deck.text();
+        assert!(t.contains("r_length=0.28u") && t.contains("r_width=2u") && t.contains("s=1"), "{t}");
+        // a global that exists is left alone
+        let c = conv(".param l=5u w=7u
+.subckt NPOLYF 1 2 3 r_length=l r_width=w
+R1 1 2 {r_length/r_width*100}
+.ends
+", "NPOLYF");
+        assert!(!c.deck.text().contains("0.28u"), "{}", c.deck.text());
+    }
+
             let c = conv_as(card, "J2SK389BL", d);
             let t = c.deck.text().to_ascii_lowercase();
             assert!(t.contains("lambda=1.2m") && t.contains("is=6.32f") && t.contains("cgs=71.2p") && t.contains("cgd=18.9p"), "{d}: {t}");

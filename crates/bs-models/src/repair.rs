@@ -11,6 +11,11 @@
 //!   `cdsC3_0={1/2*cdsa3*...}`, then `V = ... - cdsQges3(U)/cdsC3_0` = 0/0): PSpice's ABM division
 //!   returns a finite value, ngspice's NaN made every operating point fail ("timestep too small").
 //!   The divisor becomes `(P+1e-30)`, so 0/0 is 0 and a non-zero numerator stays finite.
+//! - Binned MOS models (`.model NAME.0`, `NAME.1` ... with `lmin lmax wmin wmax`: SkyWater sky130, GlobalFoundries
+//!   gf180, IHP): every bin is a few-percent window around one drawn size, so a size between two bins ("could not
+//!   find a valid modelname") has no model. The RF cells of the sky130 PDK use 1.65 / 3.01 / 5.05 um widths while the
+//!   standard device has bins at 1.68 / 3.0 / 5.0 um (~65 entries). The windows grow to the midpoint between
+//!   neighbouring bin sizes, so a size picks the nearest bin; a size inside a bin keeps its bin.
 
 use crate::convert::{param_assignments, Converted};
 use std::collections::{HashMap, HashSet};
@@ -18,6 +23,7 @@ use std::collections::{HashMap, HashSet};
 pub fn repair(c: &mut Converted) {
     drop_zero_bv(c);
     guard_zero_divisors(c);
+    close_bin_gaps(c);
 }
 
 fn rule(c: &mut Converted, r: &str) {
@@ -69,6 +75,77 @@ fn drop_zero_bv(c: &mut Converted) {
     }
     for _ in small_n {
         rule(c, "diode N < 0.05 (ideal clamp) raised to 0.05");
+    }
+}
+
+/// `.model NAME.N type lmin= lmax= wmin= wmax=` bins of one family: (line index, family, centres of l and w).
+fn bin_cards(c: &Converted) -> HashMap<String, Vec<(usize, f64, f64)>> {
+    let mut fam: HashMap<String, Vec<(usize, f64, f64)>> = HashMap::new();
+    for (i, l) in c.deck.lines.iter().enumerate() {
+        let t = l.trim_start();
+        if t.len() < 8 || !t[..6].eq_ignore_ascii_case(".model") {
+            continue;
+        }
+        let Some(name) = t.split_whitespace().nth(1) else { continue };
+        let Some((base, idx)) = name.rsplit_once('.') else { continue };
+        if idx.is_empty() || !idx.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let v = |k: &str| param_value(l, k);
+        let (Some(l0), Some(l1), Some(w0), Some(w1)) = (v("lmin"), v("lmax"), v("wmin"), v("wmax")) else { continue };
+        if l1 > l0 && w1 > w0 {
+            fam.entry(base.to_ascii_lowercase()).or_default().push((i, (l0 + l1) / 2.0, (w0 + w1) / 2.0));
+        }
+    }
+    fam
+}
+
+/// Sorted distinct centres (relative tolerance 1e-6).
+fn distinct(v: impl Iterator<Item = f64>) -> Vec<f64> {
+    let mut x: Vec<f64> = v.collect();
+    x.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    x.dedup_by(|a, b| (*a - *b).abs() <= 1e-6 * b.abs());
+    x
+}
+
+/// Window of the centre `c` among the sorted `cs`: up to the midpoints to its neighbours (0 / 1e3 beyond the ends).
+fn window(cs: &[f64], c: f64) -> (f64, f64) {
+    let i = cs.iter().position(|x| (*x - c).abs() <= 1e-6 * c.abs()).unwrap_or(0);
+    let lo = if i == 0 { 0.0 } else { (cs[i - 1] + cs[i]) / 2.0 };
+    let hi = if i + 1 >= cs.len() { 1e3 } else { (cs[i] + cs[i + 1]) / 2.0 };
+    (lo, hi)
+}
+
+fn close_bin_gaps(c: &mut Converted) {
+    let fam = bin_cards(c);
+    let mut fams: Vec<_> = fam.into_iter().filter(|(_, v)| v.len() >= 2).collect();
+    fams.sort_by_key(|(_, v)| v[0].0);
+    for (_, bins) in fams {
+        let (lc, wc) = (distinct(bins.iter().map(|b| b.1)), distinct(bins.iter().map(|b| b.2)));
+        // two bins with the same centres (a duplicate) would overlap: leave the family alone
+        let mut seen: Vec<(f64, f64)> = vec![];
+        if bins.iter().any(|b| {
+            let dup = seen.iter().any(|s| (s.0 - b.1).abs() <= 1e-6 * b.1.abs() && (s.1 - b.2).abs() <= 1e-6 * b.2.abs());
+            seen.push((b.1, b.2));
+            dup
+        }) {
+            continue;
+        }
+        let mut changed = false;
+        for (i, l, w) in &bins {
+            let ((l0, l1), (w0, w1)) = (window(&lc, *l), window(&wc, *w));
+            let mut line = c.deck.lines[*i].clone();
+            for (k, v) in [("lmin", l0), ("lmax", l1), ("wmin", w0), ("wmax", w1)] {
+                line = set_param(&line, k, &format!("{v:e}"));
+            }
+            if line != c.deck.lines[*i] {
+                c.deck.lines[*i] = line;
+                changed = true;
+            }
+        }
+        if changed {
+            rule(c, "binned model: gaps between bins closed (nearest bin)");
+        }
     }
 }
 
@@ -302,6 +379,31 @@ fn guard_line(l: &str, zero: &HashSet<String>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bin_gaps_are_closed_to_the_nearest_bin() {
+        use crate::convert::Converted;
+        let mut c = Converted::default();
+        for (i, (l0, l1, w0, w1)) in [(1.45e-7, 1.55e-7, 1.255e-6, 1.265e-6), (1.45e-7, 1.55e-7, 1.675e-6, 1.685e-6), (1.45e-7, 1.55e-7, 2.995e-6, 3.005e-6), (4.95e-7, 5.05e-7, 1.255e-6, 1.265e-6)].into_iter().enumerate() {
+            c.deck.lines.push(format!(".model nf__model.{i} nmos lmin = {l0:e} lmax = {l1:e} wmin = {w0:e} wmax = {w1:e} level = 54"));
+            c.deck.origin.push(None);
+        }
+        close_bin_gaps(&mut c);
+        // W = 1.65 u (between the 1.26 and 1.68 bins) and 3.01 u now sit inside the 1.68 and 3.0 bins of L = 0.15 u
+        let inside = |l: f64, w: f64| -> Vec<usize> {
+            (0..4).filter(|i| {
+                let t = &c.deck.lines[*i];
+                let g = |k: &str| param_value(t, k).unwrap();
+                l >= g("lmin") && l < g("lmax") && w >= g("wmin") && w < g("wmax")
+            }).collect()
+        };
+        assert_eq!(inside(1.5e-7, 1.65e-6), vec![1]);
+        assert_eq!(inside(1.5e-7, 3.01e-6), vec![2]);
+        assert_eq!(inside(1.5e-7, 1.26e-6), vec![0]);
+        assert_eq!(inside(5.0e-7, 1.26e-6), vec![3]);
+        assert_eq!(inside(2.0e-7, 1.26e-6), vec![0]);
+        assert_eq!(c.rules.get("binned model: gaps between bins closed (nearest bin)"), Some(&1));
+    }
 
     #[test]
     fn zero_bv_and_zero_divisors() {
