@@ -94,3 +94,21 @@ fn jk_with_three_j_and_three_k_inputs_anded_one_of_them_inverted() {
     // J = J1 & J2 & !JBAR, K = K1 & K2 & K3; edges at 1 .. 5 us
     assert_eq!((q(1), q(2), q(3), q(4), q(5)), (true, true, true, false, true));
 }
+
+#[test]
+fn shift_register_with_storage_register_and_output_enable_595() {
+    // pins SER SRCLK RCLK OEBAR QA QB QC QD QS; engine clk ser lclk oe q0..q3 qs, OEBAR active low (inv bit 4)
+    let equiv = r#"{"type":"gate","variant":"sr4_lat_oe_qs","p":{"inv":16},"pins":[1,0,2,3,4,5,6,7,8]}"#;
+    // ones shifted in at every edge; the storage clock pulses once at 5.2 us; the outputs are released at 7 us
+    let rclk = r#"{"points":[[0,0],[5.2e-6,0],[5.21e-6,5],[5.4e-6,5],[5.41e-6,0]]}"#;
+    let oe = r#"{"points":[[0,5],[7e-6,5],[7.01e-6,0]]}"#;
+    let c = pkg(&["SER", "SRCLK", "RCLK", "OEBAR", "QA", "QB", "QC", "QD", "QS"], equiv, &[("SER", "vdc", r#"{"v":5}"#), ("SRCLK", "vpulse", CK), ("RCLK", "vpwl", rclk), ("OEBAR", "vpwl", oe)], &["QA", "QB", "QC", "QD", "QS"]);
+    let w = analysis::tran(&c, 9.9e-6, 1e-8).unwrap();
+    let q = ["qa", "qb", "qc", "qd"];
+    // stages full after the fourth edge: QS (the last stage) is high, the storage register still empty
+    assert!(wave_at(&w, "V(qs)", 4.3e-6) > 2.5);
+    assert_eq!(count(&w, &q, 4.3e-6), 0);
+    // stored at 5.2 us, but the outputs stay open (low through the load) while OEBAR is high
+    assert_eq!(count(&w, &q, 6.5e-6), 0);
+    assert_eq!(count(&w, &q, 8.5e-6), 15);
+}
