@@ -121,7 +121,7 @@ fn close_bin_gaps(c: &mut Converted) {
     let mut fams: Vec<_> = fam.into_iter().filter(|(_, v)| v.len() >= 2).collect();
     fams.sort_by_key(|(_, v)| v[0].0);
     for (_, bins) in fams {
-        let (lc, wc) = (distinct(bins.iter().map(|b| b.1)), distinct(bins.iter().map(|b| b.2)));
+        let wc = distinct(bins.iter().map(|b| b.2));
         // two bins with the same centres (a duplicate) would overlap: leave the family alone
         let mut seen: Vec<(f64, f64)> = vec![];
         if bins.iter().any(|b| {
@@ -133,6 +133,9 @@ fn close_bin_gaps(c: &mut Converted) {
         }
         let mut changed = false;
         for (i, l, w) in &bins {
+            // rows by width: the length windows come from the bins of the same row only, so a row that lacks a length
+            // (the lvt RF cells need 0.18 um at 1.65 um, where only 0.15 um exists) lets its neighbour cover it
+            let lc = distinct(bins.iter().filter(|b| (b.2 - *w).abs() <= 1e-6 * w.abs()).map(|b| b.1));
             let ((l0, l1), (w0, w1)) = (window(&lc, *l), window(&wc, *w));
             let mut line = c.deck.lines[*i].clone();
             for (k, v) in [("lmin", l0), ("lmax", l1), ("wmin", w0), ("wmax", w1)] {
@@ -402,6 +405,8 @@ mod tests {
         assert_eq!(inside(1.5e-7, 1.26e-6), vec![0]);
         assert_eq!(inside(5.0e-7, 1.26e-6), vec![3]);
         assert_eq!(inside(2.0e-7, 1.26e-6), vec![0]);
+        // a width row with a single length covers the lengths its neighbours lack
+        assert_eq!(inside(1.8e-7, 1.65e-6), vec![1]);
         assert_eq!(c.rules.get("binned model: gaps between bins closed (nearest bin)"), Some(&1));
     }
 

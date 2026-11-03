@@ -77,7 +77,7 @@ pub fn dut_line(prefix: char, nodes: &[String], model: &str) -> String {
 /// options and, where it helps, changes the sweep without changing what is measured:
 /// 1. Gear integration, gmin 1e-10, rshunt 1e12 (every node gets 1 TΩ to ground), reltol 1e-3, higher
 ///    iteration limits;
-/// 2. as 1 with gmin 1e-9 / rshunt 1e9, DC sweeps run from the other end (the plot is turned back
+/// 2. as 1 with gmin 1e-9 / rshunt 1e9 / cshunt 1e-15, DC sweeps run from the other end (the plot is turned back
 ///    afterwards), transients with a 10x smaller maximum step;
 /// 3. (after a timeout) as 1 with reltol 3e-3 and a 4x coarser sweep / 5x coarser time step.
 pub const RELAX_LADDER: [u8; 3] = [0, 1, 2];
@@ -102,7 +102,10 @@ pub fn relaxed(b: &Bench, level: u8) -> Option<(Bench, String, bool, &'static st
                 Ana::Tran { step, .. } => *step /= 10.0,
                 _ => {}
             }
-            Some((nb, base(rt(1e-3), "1e-9", "1e9"), rev, "gear, gmin 1e-9, rshunt 1e9, reversed sweep / 10x finer step"))
+            // (cshunt 1 fF: a macro with several DC solutions and a stiff characteristic -- Vishay VDR / Siemens SIOV
+            // varistors behind 1 Mohm shunts -- failed "singular matrix" in the transient fallback of the operating
+            // point; with a capacitance on every node it settles)
+            Some((nb, format!("{} cshunt=1e-15", base(rt(1e-3), "1e-9", "1e9")), rev, "gear, gmin 1e-9, rshunt 1e9, cshunt 1f, reversed sweep / 10x finer step"))
         }
         3 => {
             match &mut nb.ana {

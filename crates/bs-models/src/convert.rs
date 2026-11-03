@@ -426,6 +426,7 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         match w.chars().next().unwrap_or(' ') {
             'e' | 'g' => convert_eg(&mut cx, k, &line),
             'b' => convert_b(&mut cx, k, &line),
+            'l' if chan_core(&mut cx, k, &line) => {}
             'c' | 'l' | 'r' | 'v' | 'i' => convert_passive(&mut cx, k, &line),
             's' | 'w' => convert_switch(&mut cx, k, &line),
             'x' => convert_x(&mut cx, k, &line),
@@ -568,7 +569,11 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
         first_lower(l) == ".subckt"
             && l.to_ascii_lowercase().contains("sky130_fd_pr__")
             && parse_subckt_header(l).map(|h| h.3.iter().any(|p| p.key == "l" && p.value.as_deref().and_then(spice_num).map(|v| v > 1e-3).unwrap_or(false))).unwrap_or(false)
-    });
+    }) &&
+        // (the PDK's leaf devices are pre-scaled by `deck::pdk_scaled` (`l={((l)>1e-3)?((l)*1e-6):(l)}`): a global scale on top
+        // would shrink them a second time. The RF cells (`sky130_fd_pr__rf_nfet_01v8_aM02W1p65L0p15`, ~70) give the nfet
+        // subcircuit a header `l` / `w` through the converter's undeclared-instance-parameter rule and used to land here)
+        !cx.out.deck.lines.iter().any(|l| l.contains("*1e-6):(l)"));
     apply_renames(&mut cx);
     order_params(&mut cx.out);
     if sky {
@@ -3311,6 +3316,28 @@ fn brace_group(s: &str) -> Option<(String, &str)> {
     None
 }
 
+/// LTspice's Chan core inductor `Lp n1 n2 Hc=14 Bs=0.51 Br=0.1 A=71u Lm=70.4m Lg=40u N=11` (Würth WE-FLEX+ / WE-SLM
+/// transformers, 64 catalog entries): ngspice has no such inductor (its J-A `CORE` model takes other parameters). Chan's
+/// B(H) = Bs (H + Hc) / (|H + Hc| + Hc (Bs/Br - 1)) has the initial slope dB/dH = Br (Bs - Br) / (Hc Bs) at H = 0, so
+/// mu_r = Br (Bs - Br) / (Hc Bs mu0) and the winding is L = N^2 mu0 A / (Lg + Lm / mu_r). The model keeps that
+/// small-signal inductance; saturation and hysteresis are dropped (approximate, noted).
+fn chan_core(cx: &mut Ctx, k: usize, line: &str) -> bool {
+    let toks = tokens(line);
+    if toks.len() < 4 || !toks[0].to_ascii_lowercase().starts_with('l') {
+        return false;
+    }
+    let kv: HashMap<String, String> = toks[3..].iter().filter_map(|t| t.split_once('=')).map(|(a, b)| (a.to_ascii_lowercase(), strip_braces(b.trim()))).collect();
+    let get = |key: &str| kv.get(key).filter(|v| !v.is_empty()).map(|v| format!("({v})"));
+    let (Some(hc), Some(bs), Some(br), Some(a), Some(lm), Some(n)) = (get("hc"), get("bs"), get("br"), get("a"), get("lm"), get("n")) else { return false };
+    let lg = get("lg").unwrap_or_else(|| "(0)".into());
+    let mu0 = "1.25663706212e-6";
+    let l = format!("{{{n}**2*{mu0}*{a}/({lg}+{lm}*{hc}*{bs}*{mu0}/({br}*({bs}-{br})))}}");
+    cx.rule("LTspice Chan core inductor->linear inductor (initial permeability)");
+    cx.note(k, format!("{}: LTspice's Chan core (Hc / Bs / Br / A / Lm / Lg / N) has no ngspice equivalent; the winding is the small-signal inductance N^2 mu0 A / (Lg + Lm / mu_r) with mu_r from the Chan curve at H = 0, saturation and hysteresis are not modelled.", toks[0]), line);
+    cx.emit(k, format!("{} {} {} {}", toks[0], toks[1], toks[2], l));
+    true
+}
+
 /// Strip parentheses that enclose the whole text.
 fn strip_outer_parens(s: &str) -> &str {
     let mut t = s.trim();
@@ -4797,20 +4824,6 @@ mod tests {
         assert!(c.unsupported().is_none(), "{:?}", c.diags);
     }
 
-    fn conv_as(text: &str, root: &str, dialect: &str) -> Converted {
-        let mut lib = Library::new();
-        lib.load_text(Path::new("mem/t.lib"), text);
-        let r = lib.find(root).unwrap();
-        let d = closure(&lib, r);
-        convert(&lib, &d, dialect)
-    }
-
-    #[test]
-    fn rkm_numbers_in_model_cards_follow_the_dialect() {
-        // J2SK389BL (JFET2.lib): LTspice reads Lambda=1m2 as 1.2m, Is=6f32 as 6.32f, Cgs=71p2 as 71.2p; ngspice and PSpice read 1m / 6f / 71p
-        let card = ".model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
-";
-        for d in ["ltspice", "generic"] {
     #[test]
     fn pspice_state_edge_latch_becomes_track_and_hold() {
         // nvt4858hk.lib: the rise / fall start latches read their own previous value through STATE(1, ...)
@@ -4856,6 +4869,70 @@ R1 1 2 {r_length/r_width*100}
         assert!(!c.deck.text().contains("0.28u"), "{}", c.deck.text());
     }
 
+    #[test]
+    fn chan_core_inductor_becomes_its_small_signal_inductance() {
+        // Wurth WE-FLEX+: `Lp N001 N004 Hc={Hc} Bs={Bs} Br={Br} A={A} Lm={Lm} Lg={Lg} N={Trn*PL}`
+        let c = conv(".subckt TR 1 2
+.param A=71u Lm=70.4m Hc=14 Bs=0.51 Br=0.1 Lg=40u Trn=11
+Lp 1 2 Hc={Hc} Bs={Bs} Br={Br} A={A} Lm={Lm} Lg={Lg} N={Trn*1}
+R1 2 0 1k
+.ends
+", "TR");
+        let t = c.deck.text();
+        assert!(t.contains("Lp 1 2 {(Trn*1)**2*1.25663706212e-6*(A)/((Lg)+(Lm)*(Hc)*(Bs)*1.25663706212e-6/((Br)*((Bs)-(Br))))}"), "{t}");
+        assert!(c.rules.contains_key("LTspice Chan core inductor->linear inductor (initial permeability)"));
+        // N^2 mu0 A / (Lg + Lm / mu_r) with mu_r = Br (Bs - Br) / (Hc Bs mu0): about 195 uH
+        let mu0 = 1.25663706212e-6_f64;
+        let mur = 0.1 * (0.51 - 0.1) / (14.0 * 0.51 * mu0);
+        let l = 121.0 * mu0 * 71e-6 / (40e-6 + 70.4e-3 / mur);
+        assert!((l - 195e-6).abs() < 5e-6, "{l}");
+    }
+
+    #[test]
+    fn sky130_rf_cell_is_scaled_once_and_between_bins_uses_the_nearest_bin() {
+        // sky130_fd_pr__rf_nfet_01v8_aM02W1p65L0p15: an extracted cell calling the standard nfet with 1.65 / 0.15 um in the
+        // PDK's micron convention; the standard device has bins at 1.26 and 1.68 um (nothing at 1.65)
+        let text = ".subckt sky130_fd_pr__nfet_01v8 d g s b
+.param l = 1 w = 1 nf = 1.0
+msky130_fd_pr__nfet_01v8 d g s b sky130_fd_pr__nfet_01v8__model l = {l} w = {w} nf = {nf}
+.model sky130_fd_pr__nfet_01v8__model.0 nmos
++ lmin = 1.45e-07 lmax = 1.55e-07 wmin = 1.255e-06 wmax = 1.265e-6
++ level = 54 version = 4.5
+.model sky130_fd_pr__nfet_01v8__model.1 nmos
++ lmin = 1.45e-07 lmax = 1.55e-07 wmin = 1.675e-06 wmax = 1.685e-6
++ level = 54 version = 4.5
+.ends
+.subckt sky130_fd_pr__rf_nfet_01v8_aM02W1p65L0p15 DRAIN GATE SOURCE SUBSTRATE
+X0 SOURCE GATE DRAIN SUBSTRATE sky130_fd_pr__nfet_01v8 w=1.65e+06u l=150000u
+.ends
+";
+        let mut lib = Library::new();
+        lib.load_text(Path::new("mem/sky130_fd_pr/t.spice"), text);
+        let r = lib.find("sky130_fd_pr__rf_nfet_01v8_aM02W1p65L0p15").unwrap();
+        let d = closure(&lib, r);
+        let c = convert(&lib, &d, "generic");
+        let t = c.deck.text();
+        assert!(!t.contains(".option scale"), "{t}");
+        assert!(t.contains("l={((l)>1e-3)?((l)*1e-6):(l)}"), "{t}");
+        let bin1 = t.lines().find(|l| l.contains("model.1")).unwrap();
+        assert!(bin1.contains("wmin=1.47e-6") || bin1.contains("wmin = 1.47e-6"), "{bin1}");
+        assert!(c.rules.contains_key("binned model: gaps between bins closed (nearest bin)"));
+    }
+
+    fn conv_as(text: &str, root: &str, dialect: &str) -> Converted {
+        let mut lib = Library::new();
+        lib.load_text(Path::new("mem/t.lib"), text);
+        let r = lib.find(root).unwrap();
+        let d = closure(&lib, r);
+        convert(&lib, &d, dialect)
+    }
+
+    #[test]
+    fn rkm_numbers_in_model_cards_follow_the_dialect() {
+        // J2SK389BL (JFET2.lib): LTspice reads Lambda=1m2 as 1.2m, Is=6f32 as 6.32f, Cgs=71p2 as 71.2p; ngspice and PSpice read 1m / 6f / 71p
+        let card = ".model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
+";
+        for d in ["ltspice", "generic"] {
             let c = conv_as(card, "J2SK389BL", d);
             let t = c.deck.text().to_ascii_lowercase();
             assert!(t.contains("lambda=1.2m") && t.contains("is=6.32f") && t.contains("cgs=71.2p") && t.contains("cgd=18.9p"), "{d}: {t}");
