@@ -2134,6 +2134,38 @@ fn fix_rkm_in_expr(s: &str) -> Option<String> {
     any.then_some(out)
 }
 
+/// A whole `.model` parameter value in RKM notation: digits, one scale letter, digits (`1m2` = 1.2m, `6f32`, `71p2`).
+/// Returns (integer part, scale letter, fraction digits).
+fn rkm_token(v: &str) -> Option<(&str, char, &str)> {
+    let v = v.trim();
+    let neg = v.starts_with('-') as usize;
+    let b = v.as_bytes();
+    let mut j = neg;
+    while j < b.len() && b[j].is_ascii_digit() {
+        j += 1;
+    }
+    if j == neg || j + 1 >= b.len() || !"pnumkgtfPNUMKGTF".contains(b[j] as char) {
+        return None;
+    }
+    let tail = &v[j + 1..];
+    (!tail.is_empty() && tail.bytes().all(|c| c.is_ascii_digit())).then(|| (&v[..j], b[j] as char, tail))
+}
+
+/// What a `.model` card's number `1m2` means, by the dialect of the file it comes from.
+///
+/// RKM notation (the letter as the decimal point, `1m2` = 1.2m) is LTspice's (its help lists `4k7`); libraries the dialect
+/// vote cannot place ("generic": KiCad / community collections, most of them LTspice-made) use it too, since no other
+/// reading of `Lambda=1m2` exists. PSpice and HSPICE have no RKM: they read `1m` and ignore what follows the scale letter
+/// (as ngspice does), so the card stays as written and the live view takes the same value (see [`model_number_text`]).
+/// Returns the text to emit and whether it differs from the vendor's.
+pub fn model_number_text(dialect: &str, v: &str) -> Option<(String, bool)> {
+    let (int, scale, frac) = rkm_token(v)?;
+    match dialect {
+        "pspice" | "hspice" => Some((format!("{int}{scale}"), false)),
+        _ => Some((format!("{int}.{frac}{scale}"), true)),
+    }
+}
+
 /// `table[pts](arg)` -> `table(arg, pts)`; None when the line has no such call.
 fn square_tables(s: &str) -> Option<String> {
     let low = s.to_ascii_lowercase();
@@ -2257,38 +2289,6 @@ fn map_braces(s: &str, f: impl Fn(&str) -> (String, Vec<&'static str>, Vec<Strin
         }
         out.push(chars[i]);
         i += 1;
-/// A whole `.model` parameter value in RKM notation: digits, one scale letter, digits (`1m2` = 1.2m, `6f32`, `71p2`).
-/// Returns (integer part, scale letter, fraction digits).
-fn rkm_token(v: &str) -> Option<(&str, char, &str)> {
-    let v = v.trim();
-    let neg = v.starts_with('-') as usize;
-    let b = v.as_bytes();
-    let mut j = neg;
-    while j < b.len() && b[j].is_ascii_digit() {
-        j += 1;
-    }
-    if j == neg || j + 1 >= b.len() || !"pnumkgtfPNUMKGTF".contains(b[j] as char) {
-        return None;
-    }
-    let tail = &v[j + 1..];
-    (!tail.is_empty() && tail.bytes().all(|c| c.is_ascii_digit())).then(|| (&v[..j], b[j] as char, tail))
-}
-
-/// What a `.model` card's number `1m2` means, by the dialect of the file it comes from.
-///
-/// RKM notation (the letter as the decimal point, `1m2` = 1.2m) is LTspice's (its help lists `4k7`); libraries the dialect
-/// vote cannot place ("generic": KiCad / community collections, most of them LTspice-made) use it too, since no other
-/// reading of `Lambda=1m2` exists. PSpice and HSPICE have no RKM: they read `1m` and ignore what follows the scale letter
-/// (as ngspice does), so the card stays as written and the live view takes the same value (see [`model_number_text`]).
-/// Returns the text to emit and whether it differs from the vendor's.
-pub fn model_number_text(dialect: &str, v: &str) -> Option<(String, bool)> {
-    let (int, scale, frac) = rkm_token(v)?;
-    match dialect {
-        "pspice" | "hspice" => Some((format!("{int}{scale}"), false)),
-        _ => Some((format!("{int}.{frac}{scale}"), true)),
-    }
-}
-
     }
     out
 }
@@ -2633,6 +2633,7 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
         params = first;
         cx.rule(".model level/version moved first");
     }
+    // RKM numbers in the card (`Lambda=1m2`): LTspice reads 1.2m, ngspice and PSpice read 1m. See model_number_text.
     let plist: Vec<String> = params.iter().map(|p| match &p.value {
         Some(v) => match model_number_text(cx.dialect, v) {
             Some((t, true)) => {
@@ -2773,7 +2774,6 @@ fn aux_calls(cx: &mut Ctx, k: usize, e: &str) -> String {
     let c: Vec<char> = e.chars().collect();
     let mut out = String::with_capacity(e.len());
     let mut i = 0;
-    // RKM numbers in the card (`Lambda=1m2`): LTspice reads 1.2m, ngspice and PSpice read 1m. See model_number_text.
     while i < c.len() {
         if c[i].is_ascii_alphabetic() || c[i] == '_' {
             let st = i;
@@ -4395,6 +4395,50 @@ mod tests {
         assert!(c.unsupported().is_none(), "{:?}", c.diags);
     }
 
+    fn conv_as(text: &str, root: &str, dialect: &str) -> Converted {
+        let mut lib = Library::new();
+        lib.load_text(Path::new("mem/t.lib"), text);
+        let r = lib.find(root).unwrap();
+        let d = closure(&lib, r);
+        convert(&lib, &d, dialect)
+    }
+
+    #[test]
+    fn rkm_numbers_in_model_cards_follow_the_dialect() {
+        // J2SK389BL (JFET2.lib): LTspice reads Lambda=1m2 as 1.2m, Is=6f32 as 6.32f, Cgs=71p2 as 71.2p; ngspice and PSpice read 1m / 6f / 71p
+        let card = ".model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
+";
+        for d in ["ltspice", "generic"] {
+            let c = conv_as(card, "J2SK389BL", d);
+            let t = c.deck.text().to_ascii_lowercase();
+            assert!(t.contains("lambda=1.2m") && t.contains("is=6.32f") && t.contains("cgs=71.2p") && t.contains("cgd=18.9p"), "{d}: {t}");
+            assert!(t.contains("beta=6m") && t.contains("vto=-2.5"), "{d}: {t}");
+            assert!(c.rules.contains_key(RKM_MODEL_RULE), "{d}");
+            // the raw text runs in ngspice with other values: the accurate path takes the converted text
+            assert_eq!(c.required(), Some(RKM_MODEL_RULE), "{d}");
+        }
+        for d in ["pspice", "hspice"] {
+            let c = conv_as(card, "J2SK389BL", d);
+            let t = c.deck.text().to_ascii_lowercase();
+            assert!(t.contains("lambda=1m2") && t.contains("is=6f32"), "{d}: {t}");
+            assert!(!c.rules.contains_key(RKM_MODEL_RULE) && c.required().is_none(), "{d}");
+        }
+        // `VTO=-5.00-5` (2N3993 / JN3994, not RKM): the converted card reads -5.00, as ngspice reads the vendor text
+        let c = conv_as(".MODEL JN3993 PJF (VTO=-5.00-5 BETA=7M LAMBDA=12.4M RD=14)
+", "JN3993", "generic");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("vto=-5.00 ") && !t.contains("vto={"), "{t}");
+        // what the live view reads
+        assert_eq!(model_number_text("ltspice", "1m2"), Some(("1.2m".into(), true)));
+        assert_eq!(model_number_text("generic", "-5k5"), Some(("-5.5k".into(), true)));
+        assert_eq!(model_number_text("pspice", "1m2"), Some(("1m".into(), false)));
+        assert_eq!(model_number_text("hspice", "6f32"), Some(("6f".into(), false)));
+        // plain numbers, expressions and scale words are not RKM
+        for v in ["1m", "1.2m", "2e-3", "10meg", "5mil", "1e3", "{1m2}", "6.32f", "4k7x", "m2"] {
+            assert_eq!(model_number_text("ltspice", v), None, "{v}");
+        }
+    }
+
     #[test]
     fn vdmos_tiny_ksubthres_is_raised() {
         // AO4614B_N from LTspice's standard.mos: ksubthres=.0001 overflows ngspice's exp() at Vgs > 2.75 V
@@ -4512,6 +4556,37 @@ mod tests {
     }
 
     #[test]
+    fn ti_ic_with_undefined_parameter_and_arithmetic_gain() {
+        // TPS5632xx: `.IC V(SS )={{SS}*1.2}` with SS defined nowhere; LM26480: `E1 o 0 i 0 1/32`
+        let c = conv(".subckt TOP a b ss\n.param k=2\n.IC V(SS )={{SS}*1.2}\n.IC V(a)={k*0.5}\nE_U5_E1 b 0 a 0 1/32\nV_U7_V3 b 0 1.2*1.006\nR1 a 0 1k\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("* .IC V(SS)") || t.contains("* .IC V(SS )"), "{t}");
+        assert!(t.to_ascii_lowercase().contains(".ic v(a)={k*0.5}"), "{t}");
+        assert!(t.contains("E_U5_E1 b 0 a 0 {1/32}"), "{t}");
+        assert!(t.contains("V_U7_V3 b 0 {1.2*1.006}"), "{t}");
+    }
+
+    #[test]
+    fn x_card_naming_a_diode_model_is_a_diode() {
+        let c = conv(".model D_D1 D(is=1e-15 rs=0.05)\n.subckt TOP a b\nX_U2_U19 a b D_D1\nR1 a b 1k\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("D_U2_U19 a b D_D1") && !t.contains("X_U2_U19"), "{t}");
+    }
+
+    #[test]
+    fn repeated_params_keyword_and_tilde_not() {
+        // TI exports: `X_U1 a b c name PARAMS: PARAMS: T=20` (ngspice: "unknown subckt"), `IF(~(V(1)>1.5),3.5,0.3)`
+        let c = conv(
+            ".subckt LAT s r q params: vdd=1\nR1 s q 1k\n.ends\n.subckt TOP a b c\nX1 a b c LAT PARAMS: PARAMS: VDD=2\nE_B1 b 0 value = {IF(~(V(a)>1.5),3.5,0.3)}\n.ends\n",
+            "TOP",
+        );
+        let t = c.deck.text();
+        assert!(t.contains("X1 a b c LAT PARAMS: VDD=2"), "{t}");
+        assert!(!t.to_ascii_lowercase().contains("params: params:"), "{t}");
+        assert!(t.contains("!(V(a)>1.5)") && !t.contains('~'), "{t}");
+    }
+
+    #[test]
     fn bare_two_level_pulse_gets_its_settled_dc_value() {
         // NCP511: `V2 7 0 PULSE 0 2` enables the regulator only in a transient
         let c = conv(".subckt REG 1 2 3\nV2 7 0 PULSE 0 2\nV3 8 0 PULSE(0 5 1u 1n 1n 1u 2u)\nR1 7 8 1k\nR2 8 1 1k\n.ends\n", "REG");
@@ -4555,37 +4630,6 @@ mod tests {
         assert!(t.contains(".model QP PMOS(level=1 vto=0 kp=2m)"), "{t}");
         let t = conv(".model KEEP VDMOS(Vto=0 Kp=800K Rd=1m)
 ", "KEEP").deck.text();
-    #[test]
-    fn ti_ic_with_undefined_parameter_and_arithmetic_gain() {
-        // TPS5632xx: `.IC V(SS )={{SS}*1.2}` with SS defined nowhere; LM26480: `E1 o 0 i 0 1/32`
-        let c = conv(".subckt TOP a b ss\n.param k=2\n.IC V(SS )={{SS}*1.2}\n.IC V(a)={k*0.5}\nE_U5_E1 b 0 a 0 1/32\nV_U7_V3 b 0 1.2*1.006\nR1 a 0 1k\n.ends\n", "TOP");
-        let t = c.deck.text();
-        assert!(t.contains("* .IC V(SS)") || t.contains("* .IC V(SS )"), "{t}");
-        assert!(t.to_ascii_lowercase().contains(".ic v(a)={k*0.5}"), "{t}");
-        assert!(t.contains("E_U5_E1 b 0 a 0 {1/32}"), "{t}");
-        assert!(t.contains("V_U7_V3 b 0 {1.2*1.006}"), "{t}");
-    }
-
-    #[test]
-    fn x_card_naming_a_diode_model_is_a_diode() {
-        let c = conv(".model D_D1 D(is=1e-15 rs=0.05)\n.subckt TOP a b\nX_U2_U19 a b D_D1\nR1 a b 1k\n.ends\n", "TOP");
-        let t = c.deck.text();
-        assert!(t.contains("D_U2_U19 a b D_D1") && !t.contains("X_U2_U19"), "{t}");
-    }
-
-    #[test]
-    fn repeated_params_keyword_and_tilde_not() {
-        // TI exports: `X_U1 a b c name PARAMS: PARAMS: T=20` (ngspice: "unknown subckt"), `IF(~(V(1)>1.5),3.5,0.3)`
-        let c = conv(
-            ".subckt LAT s r q params: vdd=1\nR1 s q 1k\n.ends\n.subckt TOP a b c\nX1 a b c LAT PARAMS: PARAMS: VDD=2\nE_B1 b 0 value = {IF(~(V(a)>1.5),3.5,0.3)}\n.ends\n",
-            "TOP",
-        );
-        let t = c.deck.text();
-        assert!(t.contains("X1 a b c LAT PARAMS: VDD=2"), "{t}");
-        assert!(!t.to_ascii_lowercase().contains("params: params:"), "{t}");
-        assert!(t.contains("!(V(a)>1.5)") && !t.contains('~'), "{t}");
-    }
-
         assert!(t.contains("VDMOS("), "a card with other VDMOS parameters stays a VDMOS: {t}");
         if bs_ngspice::find_library().is_none() {
             return;
@@ -4723,50 +4767,6 @@ R1 a b 1k
     #[test]
     fn ltspice_schmitt_rhigh_rlow_wired_or() {
         if bs_ngspice::find_library().is_none() {
-    fn conv_as(text: &str, root: &str, dialect: &str) -> Converted {
-        let mut lib = Library::new();
-        lib.load_text(Path::new("mem/t.lib"), text);
-        let r = lib.find(root).unwrap();
-        let d = closure(&lib, r);
-        convert(&lib, &d, dialect)
-    }
-
-    #[test]
-    fn rkm_numbers_in_model_cards_follow_the_dialect() {
-        // J2SK389BL (JFET2.lib): LTspice reads Lambda=1m2 as 1.2m, Is=6f32 as 6.32f, Cgs=71p2 as 71.2p; ngspice and PSpice read 1m / 6f / 71p
-        let card = ".model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
-";
-        for d in ["ltspice", "generic"] {
-            let c = conv_as(card, "J2SK389BL", d);
-            let t = c.deck.text().to_ascii_lowercase();
-            assert!(t.contains("lambda=1.2m") && t.contains("is=6.32f") && t.contains("cgs=71.2p") && t.contains("cgd=18.9p"), "{d}: {t}");
-            assert!(t.contains("beta=6m") && t.contains("vto=-2.5"), "{d}: {t}");
-            assert!(c.rules.contains_key(RKM_MODEL_RULE), "{d}");
-            // the raw text runs in ngspice with other values: the accurate path takes the converted text
-            assert_eq!(c.required(), Some(RKM_MODEL_RULE), "{d}");
-        }
-        for d in ["pspice", "hspice"] {
-            let c = conv_as(card, "J2SK389BL", d);
-            let t = c.deck.text().to_ascii_lowercase();
-            assert!(t.contains("lambda=1m2") && t.contains("is=6f32"), "{d}: {t}");
-            assert!(!c.rules.contains_key(RKM_MODEL_RULE) && c.required().is_none(), "{d}");
-        }
-        // `VTO=-5.00-5` (2N3993 / JN3994, not RKM): the converted card reads -5.00, as ngspice reads the vendor text
-        let c = conv_as(".MODEL JN3993 PJF (VTO=-5.00-5 BETA=7M LAMBDA=12.4M RD=14)
-", "JN3993", "generic");
-        let t = c.deck.text().to_ascii_lowercase();
-        assert!(t.contains("vto=-5.00 ") && !t.contains("vto={"), "{t}");
-        // what the live view reads
-        assert_eq!(model_number_text("ltspice", "1m2"), Some(("1.2m".into(), true)));
-        assert_eq!(model_number_text("generic", "-5k5"), Some(("-5.5k".into(), true)));
-        assert_eq!(model_number_text("pspice", "1m2"), Some(("1m".into(), false)));
-        assert_eq!(model_number_text("hspice", "6f32"), Some(("6f".into(), false)));
-        // plain numbers, expressions and scale words are not RKM
-        for v in ["1m", "1.2m", "2e-3", "10meg", "5mil", "1e3", "{1m2}", "6.32f", "4k7x", "m2"] {
-            assert_eq!(model_number_text("ltspice", v), None, "{v}");
-        }
-    }
-
             return;
         }
         // LT1964 SHDN window: two SCHMITT outputs on one node, Rhigh=1 Rlow=1K; LTspice 26 reads the node at 1 V when one is high
