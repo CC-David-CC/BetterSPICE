@@ -1473,6 +1473,7 @@ fn rename_embedded_dollars(src: &Deck) -> Option<Deck> {
 /// `.model` names that read as numbers (`.model 40236 NPN(...)`, `.model 4148 D(...)`, `1616n`): an instance
 /// `Q1 c b e 40236` takes the number for a node or an area ("could not find a valid modelname"). They become
 /// `m_<name>` in the card and in every device line; the renames are returned so a bench can use the new name.
+// (switches included: LT1118 `S4 5 1 N003 1 600uA` with `.model 600uA SW(...)`, "Unable to find definition of model 600ua")
 fn rename_numeric_models(src: &Deck) -> Option<(Deck, Vec<(String, String)>)> {
     let mut map: Vec<(String, String)> = vec![];
     for l in &src.lines {
@@ -1507,7 +1508,7 @@ fn rename_numeric_models(src: &Deck) -> Option<(Deck, Vec<(String, String)>)> {
                 }
                 return l.clone();
             }
-            if !matches!(w.chars().next(), Some('d' | 'q' | 'j' | 'm' | 'z')) || toks.len() < 4 {
+            if !matches!(w.chars().next(), Some('d' | 'q' | 'j' | 'm' | 'z' | 's' | 'w')) || toks.len() < 4 {
                 return l.clone();
             }
             let head = toks.iter().take_while(|t| !t.contains('=')).count();
@@ -4705,6 +4706,14 @@ mod tests {
         let t = c.deck.text();
         let b = t.lines().find(|l| l.starts_with("BS1")).unwrap_or("");
         assert!(b.contains("((0.5)+(0.2))/2") && !b.contains("0.5.0"), "{t}");
+    }
+
+    #[test]
+    fn switch_model_named_like_a_number_is_renamed() {
+        // LT1118: `S4 5 1 N003 1 600uA` and `.model 600uA SW(...)` ("Unable to find definition of model 600ua")
+        let c = conv(".model 600uA SW(Ron=50 Roff=1G Vt=.5 Vh=-.4)\n.subckt TOP a b c d\nS4 a b c d 600uA\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("m_600uA") && !t.lines().any(|l| l.trim_end().ends_with(" 600uA")), "{t}");
     }
 
     #[test]
