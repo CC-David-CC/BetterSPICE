@@ -3400,7 +3400,8 @@ fn table_points(s: &str) -> Vec<String> {
                     res.extend(table_points(inner));
                     continue;
                 }
-                if brace && sub.len() == 1 && sub[0].trim().starts_with('(') {
+                // `TABLE {V(x)} ( (-10,0.74, 0,0.74, 10,1.82) )` (TI TPS6301x): a group wrapping the one group of values
+                if sub.len() == 1 && sub[0].trim().starts_with('(') {
                     let r = table_points(inner);
                     if r.len() > 1 {
                         res.extend(r);
@@ -3617,6 +3618,20 @@ fn convert_b(cx: &mut Ctx, k: usize, line: &str) {
 /// EPCOS SIOV varistors and Siemens inductors: about 650 catalog entries) -> ngspice `k=v` instance parameters,
 /// expressions in braces.
 fn convert_x(cx: &mut Ctx, k: usize, line: &str) {
+    // `X_U2_U19 a b D_D1` where D_D1 is a diode `.model` and no subcircuit (TI TPS6217x / LM4360x exports: PSpice takes the
+    // X card for the diode of that model, ngspice stops with "unknown subckt"): a diode element
+    {
+        let t = split_tokens(line);
+        if t.len() == 4 && !t.iter().any(|x| x.contains('=')) {
+            let m = t[3].to_ascii_lowercase();
+            let is_sub = cx.src.lines.iter().any(|l| first_lower(l) == ".subckt" && l.split_whitespace().nth(1).is_some_and(|n| n.eq_ignore_ascii_case(&m)));
+            if !is_sub && cx.models.get(&m).is_some_and(|x| x.0.eq_ignore_ascii_case("d")) {
+                cx.rule("X card naming a diode model->D element");
+                cx.emit(k, format!("D{} {} {} {}", &t[0][1..], t[1], t[2], t[3]));
+                return;
+            }
+        }
+    }
     // `PARAMS: Av_feedback=550, R1_Value=3060` (cadlab x_LM78XX instances): PSpice takes commas between the
     // assignments, ngspice reads `550,` as an expression ("; sign expected")
     if line.contains(',') {
@@ -4549,6 +4564,13 @@ mod tests {
         assert!(t.to_ascii_lowercase().contains(".ic v(a)={k*0.5}"), "{t}");
         assert!(t.contains("E_U5_E1 b 0 a 0 {1/32}"), "{t}");
         assert!(t.contains("V_U7_V3 b 0 {1.2*1.006}"), "{t}");
+    }
+
+    #[test]
+    fn x_card_naming_a_diode_model_is_a_diode() {
+        let c = conv(".model D_D1 D(is=1e-15 rs=0.05)\n.subckt TOP a b\nX_U2_U19 a b D_D1\nR1 a b 1k\n.ends\n", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("D_U2_U19 a b D_D1") && !t.contains("X_U2_U19"), "{t}");
     }
 
     #[test]
