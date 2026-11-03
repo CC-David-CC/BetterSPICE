@@ -410,6 +410,20 @@ export function markSaved(path?: string, r: BscDoc = root.peek(), tab: number = 
   setExample(tab, false); // a saved copy is the user's circuit
 }
 
+/** Replace the whole hierarchy with `r` as bookkeeping the user did not edit (like ApplyOptions.history false, but for
+ *  changes inside sheets that are not open, which applyOps cannot reach): no undo step, no activity line, not marked
+ *  edited. The open sheet stays open; the live engine rebuilds from the new root. */
+export function updateRootQuietly(r: BscDoc, author: Author = 'user'): void {
+  const prevRoot = root.peek();
+  if (r === prevRoot) return;
+  const path = sheetPath.peek(), view = resolvePath(r, path);
+  if (!view) return;
+  const prev = doc.peek();
+  if (prevRoot === savedRoot || prevRoot === cleanRoot) cleanRoot = r;
+  batch(() => { root.value = r; doc.value = view; pruneSelection(view, prev); });
+  emit({ ops: [], author, kind: 'params', doc: view, prev, root: r, path });
+}
+
 /* ------------------------------------------------------------ selection, tools, view */
 export function select(ids: string[], author: Author = 'user') {
   selection.value = [...new Set(ids)];
