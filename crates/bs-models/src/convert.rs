@@ -60,11 +60,15 @@ impl Converted {
 
 /// Rules without which ngspice fails on the vendor text as written (not just a syntax nicety): ksubthres below
 /// [`VDMOS_KSUBTHRES_MIN`] makes every operating point with the gate driven diverge ("timestep too small").
-pub const NGSPICE_REQUIRED_RULES: &[&str] = &["VDMOS ksubthres raised (ngspice exp() overflow)", RKM_MODEL_RULE];
+pub const NGSPICE_REQUIRED_RULES: &[&str] = &["VDMOS ksubthres raised (ngspice exp() overflow)", RKM_MODEL_RULE, FLOP_PRESET_RULE];
 
 /// An RKM number in a `.model` card (`Lambda=1m2`) written out (1.2m). ngspice reads the card as written with 1m, so the
 /// converted text is the one that means what the LTspice author meant (required: the raw text runs, with another value).
 pub const RKM_MODEL_RULE: &str = "RKM number in a .model card (LTspice 1m2 = 1.2m)";
+
+/// An XSPICE flip-flop whose set and reset are tied to a `d_pullup` (the KiCad 163-family counters): the raw text holds it set and reset for ever
+/// (required: the raw text runs, with an unknown output), so the converted text, with the pull-up made a pull-down, is the one to run.
+pub const FLOP_PRESET_RULE: &str = "XSPICE flip-flop set/reset tied to a pull-up->pull-down (inactive)";
 
 /// ngspice parameter names per model type (ngspice-47 `*.c` IFparm tables), used to drop vendor
 /// parameters ngspice would reject in native mode.
@@ -249,6 +253,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = renamed.as_ref().unwrap_or(src);
     let numeric = rename_numeric_models(src);
     let src = numeric.as_ref().map(|(d, _)| d).unwrap_or(src);
+    let flop_pu = tie_flop_presets_low(src);
+    let src = flop_pu.as_ref().map(|p| &p.0).unwrap_or(src);
     // after the dialect renames: LTspice digital-library parameters, then PSpice U-devices / LTspice digital A-devices ->
     // XSPICE digital primitives + IO-model bridges (crate::digital)
     let dparams = crate::digital::fix_digital_params(src);
@@ -268,6 +274,9 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     }
     if let Some((_, n)) = &micro {
         *cx.out.rules.entry("Micro-Cap ATOD/DTOA interface->XSPICE bridges".to_string()).or_insert(0) += n;
+    }
+    if let Some((_, n)) = &flop_pu {
+        *cx.out.rules.entry(FLOP_PRESET_RULE.to_string()).or_insert(0) += n;
     }
     if inlined.is_some() {
         cx.rule("node-voltage .param->inlined");
@@ -714,6 +723,113 @@ fn apply_renames(cx: &mut Ctx) {
     }
     cx.rule("I(E..)->I(BE..) references");
     cx.sub_start = cx.out.deck.lines.len();
+}
+
+/// XSPICE flip-flops (`d_dff`, `d_jkff`, `d_srff`, `d_tff`, `d_dlatch`, `d_srlatch`) have active-high set and reset. Some libraries
+/// (the KiCad `Digital Logic/*.LIB` 163-family counters: `ad d clk h h q qb ls_dff` + `al h high`, `.model high d_pullup`) tie both
+/// to a `d_pullup` node, which holds the flip-flop set and reset for ever: the output is unknown and the counter never counts. A
+/// node that a `d_pullup` drives and that goes nowhere else but into set / reset inputs of such flip-flops is meant to be inactive:
+/// the pull-up becomes a `d_pulldown` (own model `<name>_pd` in the same subcircuit). Returns the deck and the number of pull-ups changed.
+fn tie_flop_presets_low(src: &Deck) -> Option<(Deck, usize)> {
+    if !src.lines.iter().any(|l| l.to_ascii_lowercase().contains("d_pullup")) {
+        return None;
+    }
+    // model name -> type (the first .model of that name)
+    let mut mtype: HashMap<String, String> = HashMap::new();
+    for l in &src.lines {
+        if first_lower(l) == ".model" {
+            let t: Vec<&str> = l.split_whitespace().collect();
+            if t.len() >= 3 {
+                let ty = t[2].split('(').next().unwrap_or("").to_ascii_lowercase();
+                mtype.entry(t[1].split('(').next().unwrap_or("").to_ascii_lowercase()).or_insert(ty);
+            }
+        }
+    }
+    // (token index of set, of reset) after the element name at index 0
+    let preset_pins = |ty: &str| -> Option<(usize, usize)> {
+        Some(match ty {
+            "d_dff" => (3, 4),
+            "d_jkff" | "d_srff" => (4, 5),
+            "d_tff" | "d_dlatch" => (3, 4),
+            "d_srlatch" => (4, 5),
+            _ => return None,
+        })
+    };
+    // scope of every line: 0 = top level, then one id per .subckt
+    let mut scope_of = vec![0usize; src.lines.len()];
+    let mut stack = vec![0usize];
+    let mut next = 1usize;
+    for (k, l) in src.lines.iter().enumerate() {
+        let w = first_lower(l);
+        if w == ".subckt" {
+            stack.push(next);
+            next += 1;
+            scope_of[k] = *stack.last().unwrap();
+        } else if w == ".ends" {
+            scope_of[k] = *stack.last().unwrap();
+            if stack.len() > 1 {
+                stack.pop();
+            }
+        } else {
+            scope_of[k] = *stack.last().unwrap();
+        }
+    }
+    // pull-up cards: (line, scope, node, model)
+    let mut pullups: Vec<(usize, usize, String, String)> = vec![];
+    for (k, l) in src.lines.iter().enumerate() {
+        let t: Vec<&str> = l.split_whitespace().collect();
+        if t.len() == 3 && t[0].starts_with(['a', 'A']) && mtype.get(&t[2].to_ascii_lowercase()).is_some_and(|m| m == "d_pullup") {
+            pullups.push((k, scope_of[k], t[1].to_ascii_lowercase(), t[2].to_string()));
+        }
+    }
+    let mut fix: Vec<(usize, String)> = vec![];
+    for (pk, sc, node, model) in &pullups {
+        let mut flop_uses = 0;
+        let mut other = false;
+        for (k, l) in src.lines.iter().enumerate() {
+            if scope_of[k] != *sc || k == *pk || l.trim_start().starts_with(['*', '.']) {
+                continue;
+            }
+            let t: Vec<&str> = l.split_whitespace().collect();
+            let hits: Vec<usize> = (1..t.len()).filter(|&i| t[i].to_ascii_lowercase() == *node).collect();
+            if hits.is_empty() {
+                continue;
+            }
+            let pins = if t[0].starts_with(['a', 'A']) { t.last().and_then(|m| mtype.get(&m.to_ascii_lowercase())).and_then(|ty| preset_pins(ty)) } else { None };
+            match pins {
+                Some((s, r)) if hits.iter().all(|&i| i == s || i == r) => flop_uses += hits.len(),
+                _ => other = true,
+            }
+        }
+        if flop_uses > 0 && !other {
+            fix.push((*pk, model.clone()));
+        }
+    }
+    if fix.is_empty() {
+        return None;
+    }
+    let mut lines = vec![];
+    let mut origin = vec![];
+    let mut defined: std::collections::HashSet<(usize, String)> = Default::default();
+    for (k, l) in src.lines.iter().enumerate() {
+        let o = src.origin.get(k).cloned().unwrap_or(None);
+        match fix.iter().find(|(f, _)| *f == k) {
+            Some((_, model)) => {
+                let t: Vec<&str> = l.split_whitespace().collect();
+                lines.push(format!("{} {} {}_pd", t[0], t[1], model));
+                origin.push(o);
+                if defined.insert((scope_of[k], model.to_ascii_lowercase())) {
+                    lines.push(format!(".model {model}_pd d_pulldown"));
+                    origin.push(o);
+                }
+            }
+            None => {
+                lines.push(l.clone());
+                origin.push(o);
+            }
+        }
+    }
+    Some((Deck { lines, origin, ..empty_like(src) }, fix.len()))
 }
 
 fn first_lower(s: &str) -> String {
@@ -5039,3 +5155,21 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         assert_eq!(e[1].model, "U");
     }
 }
+
+    #[test]
+    fn flip_flop_set_and_reset_tied_to_a_pullup_become_inactive() {
+        // KiCad Digital Logic 163-family: `ad d clk h h q qb ls_dff` with `al h high`, `.model high d_pullup`
+        let c = conv(
+            ".subckt CNT clk d q qb\n.subckt blk clk a q qb\nad a clk h h q qb ls_dff\nal h high\n.model high d_pullup\n.model ls_dff d_dff(rise_delay=6n)\n.ends blk\nxa clk d q qb blk\n.ends\n",
+            "CNT",
+        );
+        let t = c.deck.text();
+        assert!(t.contains("al h high_pd") && t.contains(".model high_pd d_pulldown"), "{t}");
+        assert!(t.contains("ad a clk h h q qb ls_dff"), "{t}");
+        // a pull-up that also feeds something else is left alone
+        let c = conv(".subckt CNT clk d q qb\nad d clk h h q qb ls_dff\nal h high\nr1 h q 1k\n.model high d_pullup\n.model ls_dff d_dff\n.ends\n", "CNT");
+        assert!(!c.deck.text().contains("d_pulldown"), "{}", c.deck.text());
+        // a pull-up on a data input is a real logic 1
+        let c = conv(".subckt CNT clk q qb\nad h clk 0 0 q qb ls_dff\nal h high\n.model high d_pullup\n.model ls_dff d_dff\n.ends\n", "CNT");
+        assert!(!c.deck.text().contains("d_pulldown"), "{}", c.deck.text());
+    }
