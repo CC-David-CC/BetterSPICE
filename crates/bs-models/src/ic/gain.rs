@@ -1,0 +1,520 @@
+//! Gain amplifiers filed as op-amps: instrumentation, difference, current-sense, fixed-gain and power amplifiers. The follower test
+//! cannot accept them (no feedback pin, or stable only above a gain of 3-10); they get a pass test of their own: a differential gain
+//! that is finite, linear and the same from both inputs. Also the class check that tells a differential pair from a part whose
+//! output merely follows one of its pins (a regulator's reference input).
+
+use super::*;
+use std::time::Instant;
+
+/// Half-ranges (V) of the input sweeps, widest first: a gain of 1 shows over 0.2 V, a gain of 1000 only over 2 mV.
+pub(super) const VDS: [f64; 3] = [0.2, 0.02, 0.002];
+
+/// What one input sweep of a gain bench shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Reading {
+    /// The output does not move (under 2 mV over the sweep): no sensitivity at this bias.
+    Flat,
+    /// It moves, but not in a straight line or into a rail: the sweep is too wide for the gain (or the part is no gain stage).
+    Nonlinear,
+    /// A straight line of slope `g` (V/V); the fit at the centre of the sweep is `out0`.
+    Linear { g: f64, out0: f64 },
+}
+
+/// A gain stage found: pins, supplies, bias and the gain read.
+#[derive(Clone, Debug)]
+pub(super) struct GainHit {
+    pub roles: Vec<&'static str>,
+    pub vp: f64,
+    pub vn: f64,
+    pub cm: f64,
+    pub vd: f64,
+    /// Gain from the non-inverting input and from the inverting one (V/V; about equal and opposite).
+    pub gp: f64,
+    pub gn: f64,
+    pub out0: f64,
+    pub iq: Option<f64>,
+}
+
+/// One input of a gain stage swept through `cm ± vd` while the other sits at `cm`; the output on 10 kΩ to ground. Pins without a role
+/// float on 1 MΩ to ground; `ref` pins sit on a source at mid-supply (a reference pin), `fb` pins on the output (a feedback or
+/// sense pin).
+pub(super) fn gain_bench(roles: &[&str], vp: f64, vn: f64, cm: f64, vd: f64, drive_inn: bool) -> Bench {
+    let mid = (vp + vn) / 2.0;
+    let mut els = vec![vsrc("VP", "bsvp", "0", Src::Dc(vp)), vsrc("VN", "bsvn", "0", Src::Dc(vn))];
+    els.push(vsrc("VIN", if drive_inn { "bsinn" } else { "bsinp" }, "0", Src::Dc(cm)));
+    els.push(vsrc("VCM", if drive_inn { "bsinp" } else { "bsinn" }, "0", Src::Dc(cm)));
+    els.push(res("RL", "bsout", "0", 10e3));
+    let mut nodes = vec![];
+    let mut tied = false;
+    for (i, r) in roles.iter().enumerate() {
+        nodes.push(match *r {
+            "inp" => "bsinp".to_string(),
+            "inn" => "bsinn".to_string(),
+            "out" | "fb" => "bsout".to_string(),
+            "vp" | "en" => "bsvp".to_string(),
+            "vn" => "bsvn".to_string(),
+            "gnd" => "0".to_string(),
+            "ref" => {
+                tied = true;
+                "bsref".to_string()
+            }
+            _ => {
+                let n = format!("bsx{i}");
+                els.push(res(&format!("RX{i}"), &n, "0", 1e6));
+                n
+            }
+        });
+    }
+    if tied {
+        els.push(vsrc("VREF", "bsref", "0", Src::Dc(mid)));
+    }
+    els.push(El::Dut { nodes });
+    Bench { name: "gain".into(), els, ana: Ana::Dc { src: "VIN".into(), start: cm - vd, stop: cm + vd, step: vd / 4.0 }, reltol: 1e-4 }
+}
+
+/// Reads one sweep of `gain_bench`.
+pub(super) fn gain_reading(p: &Plot, vp: f64, vn: f64) -> Option<Reading> {
+    let vo = p.get("v(bsout)")?;
+    let n = p.x.len().min(vo.len());
+    if n < 7 || vo[..n].iter().chain(p.x[..n].iter()).any(|t| !t.is_finite()) {
+        return None;
+    }
+    let (lo, hi) = vo[..n].iter().fold((f64::MAX, f64::MIN), |(l, h), &t| (l.min(t), h.max(t)));
+    let range = hi - lo;
+    // a rail: the sweep ran into the output limit (a high gain drives the output to a rail and holds it there: not insensitive)
+    if hi > vp - 0.05 || lo < vn + 0.05 {
+        return Some(Reading::Nonlinear);
+    }
+    if range < 2e-3 {
+        return Some(Reading::Flat);
+    }
+    let nf = n as f64;
+    let mx = p.x[..n].iter().sum::<f64>() / nf;
+    let my = vo[..n].iter().sum::<f64>() / nf;
+    let sxx: f64 = p.x[..n].iter().map(|x| (x - mx) * (x - mx)).sum();
+    if sxx <= 0.0 {
+        return None;
+    }
+    let g = p.x[..n].iter().zip(&vo[..n]).map(|(x, y)| (x - mx) * (y - my)).sum::<f64>() / sxx;
+    let resid = p.x[..n].iter().zip(&vo[..n]).map(|(x, y)| (y - (my + g * (x - mx))).abs()).fold(0.0, f64::max);
+    if resid > 0.03 * range + 5e-4 {
+        return Some(Reading::Nonlinear);
+    }
+    Some(Reading::Linear { g, out0: my })
+}
+
+/// Differential gain of a role assignment on one supply: both inputs swept at the widest `vd` that keeps the output inside the rails;
+/// the gains must be about equal and opposite (a differential pair, not one pin of a regulator that happens to move the output).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn gain_check(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, roles: &[&'static str], vp: f64, vn: f64, cm: f64, deadline: Instant) -> Result<GainHit, bool> {
+    for vd in VDS {
+        if w.dead || Instant::now() > deadline {
+            return Err(true);
+        }
+        let bp = gain_bench(roles, vp, vn, cm, vd, false);
+        let p = match w.run_bench_named(deck, &bp, 'X', name, mode) {
+            Ok(p) => p,
+            Err((f, _)) => {
+                debug_log(format!("gain {name}: {roles:?} on {vp}/{vn}: sweep failed ({}) {}", f.kind, crate::parse::shorten(&real_error(&f.message), 160)));
+                return Err(true);
+            }
+        };
+        let rd = gain_reading(&p, vp, vn);
+        debug_log(format!("gain {name}: {roles:?} on {vp}/{vn} ±{vd}: {rd:?}"));
+        match rd.ok_or(false)? {
+            Reading::Flat => return Err(false),
+            Reading::Nonlinear => continue,
+            Reading::Linear { g: gp, out0 } => {
+                if gp.abs() * 2.0 * vd < 2e-3 {
+                    return Err(false);
+                }
+                let bn = gain_bench(roles, vp, vn, cm, vd, true);
+                let q = w.run_bench_named(deck, &bn, 'X', name, mode).map_err(|_| true)?;
+                let rn = gain_reading(&q, vp, vn);
+                debug_log(format!("gain {name}: inverting input ±{vd}: {rn:?} (non-inverting {gp:.4})"));
+                let Some(Reading::Linear { g: gn, .. }) = rn else { return Err(false) };
+                // equal and opposite within 30 %
+                if gp * gn >= 0.0 || (gp + gn).abs() > 0.3 * gp.abs().max(gn.abs()) {
+                    return Err(false);
+                }
+                let iq = p.get("i(vp)").and_then(|i| y_at(&p.x, i, cm)).map(|i| (-i - (out0 / 10e3).max(0.0)).abs());
+                return Ok(GainHit { roles: roles.to_vec(), vp, vn, cm, vd, gp, gn, out0, iq });
+            }
+        }
+    }
+    Err(false)
+}
+
+/// The role lists made from `roles` by giving the free pins (`x`) every combination of open, reference (mid-supply) and feedback
+/// (the output), fewest changes first. Pins beyond the first three stay open.
+pub(super) fn tie_variants(roles: &[&'static str], free: &[usize]) -> Vec<Vec<&'static str>> {
+    let free: Vec<usize> = free.iter().copied().filter(|&i| roles[i] == "x").take(3).collect();
+    let mut v: Vec<Vec<&'static str>> = vec![];
+    for c in 0..3usize.pow(free.len() as u32) {
+        let mut r = roles.to_vec();
+        for (k, &i) in free.iter().enumerate() {
+            r[i] = match (c / 3usize.pow(k as u32)) % 3 {
+                1 => "ref",
+                2 => "fb",
+                _ => "x",
+            };
+        }
+        v.push(r);
+    }
+    v.sort_by_key(|r| free.iter().filter(|&&i| r[i] != "x").count());
+    v
+}
+
+/// Does the follower bench show a straight, scaled copy of the input (slope 0.05 to 0.95 through the middle point)? A fixed-gain stage with
+/// its output tied to the inverting pin settles at G / (1 + G) of the input.
+pub(super) fn scaled_copy(p: &Plot, mid: f64, vs: f64) -> bool {
+    let Some(vo) = p.get("v(bsout)") else { return false };
+    let d = if vs < 1.5 { 0.25 } else { 0.5 };
+    let y: Vec<Option<f64>> = [-d, 0.0, d].iter().map(|&x| y_at(&p.x, vo, mid + x)).collect();
+    let (Some(a), Some(b), Some(c)) = (y[0], y[1], y[2]) else { return false };
+    let slope = (c - a) / (2.0 * d);
+    (0.05..=0.95).contains(&slope) && ((a + c) / 2.0 - b).abs() < 0.05 * (c - a).abs() + 0.01
+}
+
+/// The supplies the gain stage is tried on, in order.
+pub(super) const LEVELS: [(f64, f64); 3] = [(5.0, -5.0), (15.0, -15.0), (5.0, 0.0)];
+
+/// The role lists of the part (conventional pin orders, or the ones the pin-role search found) on every supply: first hit.
+pub(super) fn gain_try(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, cands: &[Vec<&'static str>], levels: &[(f64, f64)], full: bool, deadline: Instant) -> Option<GainHit> {
+    let saved = (w.max_level, w.timeout, w.fast_opts);
+    // the whole convergence ladder for one pin order that already follows (INA823 needs source stepping), one retry for the search
+    w.max_level = if full { u8::MAX } else { 1 };
+    w.timeout = w.timeout.min(std::time::Duration::from_secs(if full { 15 } else { 8 }));
+    let mut seen: Vec<&Vec<&'static str>> = vec![];
+    let mut hit = None;
+    'all: for &(vp, vn) in levels {
+        seen.clear();
+        for roles in cands.iter().take(16) {
+            if seen.contains(&roles) {
+                continue;
+            }
+            seen.push(roles);
+            // an input or the output missing: no gain stage
+            if !["inp", "inn", "out", "vp", "vn"].iter().all(|r| roles.contains(r)) {
+                continue;
+            }
+            let free: Vec<usize> = (0..roles.len()).filter(|&i| roles[i] == "x").collect();
+            let mut failed = 0;
+            for r in tie_variants(roles, &free) {
+                match gain_check(w, deck, mode, name, &r, vp, vn, (vp + vn) / 2.0, deadline) {
+                    Ok(h) => {
+                        debug_log(format!("gain {name}: {r:?} on {vp}/{vn}: gain {:.4} / {:.4} (±{} V)", h.gp, h.gn, h.vd));
+                        hit = Some(h);
+                        break 'all;
+                    }
+                    // the operating point does not converge whatever hangs on the free pins: the next order
+                    Err(true) => failed += 1,
+                    Err(false) => failed = 0,
+                }
+                if failed >= 3 {
+                    break;
+                }
+                if w.dead || Instant::now() > deadline {
+                    break 'all;
+                }
+            }
+        }
+    }
+    (w.max_level, w.timeout, w.fast_opts) = saved;
+    hit
+}
+
+/// The gain stage of a part whose pins say nothing: supply pins from the quiescent current of each pair, then every input pin swept
+/// through ±0.5 V while the others hang on 100 kΩ from mid-supply. A pin whose output moves is an output candidate; the sweeping pin is
+/// its non-inverting input when the output rises, the inverting one when it falls. Each (output, +input, -input) goes through `gain_check`.
+pub(super) fn gain_scan(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, pins: &[String], deadline: Instant) -> Option<GainHit> {
+    let n = pins.len();
+    if !(5..=14).contains(&n) || w.dead {
+        return None;
+    }
+    let allow: Vec<Allow> = pins.iter().map(|p| pin_allow(p, Class::Opamp)).collect();
+    let can = |i: usize, role: &str| can_role(allow[i], role);
+    let saved = (w.max_level, w.timeout, w.fast_opts);
+    w.max_level = 0;
+    w.fast_opts = true;
+    w.timeout = w.timeout.min(std::time::Duration::from_secs(4));
+    let mut found = None;
+    let mut pairs: Vec<(usize, usize, f64)> = vec![];
+    'pairs: for a in 0..n {
+        for b in 0..n {
+            if a == b || !can(a, "vp") || !can(b, "vn") {
+                continue;
+            }
+            if allow[a] == Allow::Fixed("vp") && allow[b] == Allow::Fixed("vn") {
+                pairs.push((a, b, 1e-3));
+                continue;
+            }
+            if w.dead || Instant::now() > deadline {
+                break 'pairs;
+            }
+            if let Some((i, leak)) = supply_current(w, deck, mode, name, n, a, b, 5.0, -5.0) {
+                if (1e-7..0.5).contains(&i) {
+                    pairs.push((a, b, if leak > 0.2 * i { i * 1e3 } else { i }));
+                }
+            }
+        }
+    }
+    pairs.sort_by(|x, y| ((x.2 / 1e-3).ln().abs()).partial_cmp(&((y.2 / 1e-3).ln().abs())).unwrap_or(std::cmp::Ordering::Equal));
+    pairs.truncate(5);
+    // the Analog Devices / Maxim macromodels number the supplies 99 (+) and 50 (-)
+    if let (Some(a), Some(b)) = (pins.iter().position(|p| p == "99"), pins.iter().position(|p| p == "50")) {
+        pairs.retain(|&(x, y, _)| (x, y) != (a, b));
+        pairs.insert(0, (a, b, 1e-3));
+    }
+    debug_log(format!("gain scan {name}: supply pairs {pairs:?}"));
+    let mut checked = 0usize;
+    'scan: for &(a, b, _) in &pairs {
+        for &(vp, vn) in &[(5.0, -5.0), (15.0, -15.0)] {
+            let mut outs: std::collections::BTreeMap<usize, (Vec<usize>, Vec<usize>)> = Default::default();
+            for x in 0..n {
+                if x == a || x == b || !(can(x, "inp") || can(x, "inn")) {
+                    continue;
+                }
+                if w.dead || Instant::now() > deadline {
+                    break 'scan;
+                }
+                let bn = scan_bench_range(n, a, b, x, vp, vn, false);
+                let Ok(p) = w.run_bench_named(deck, &bn, 'X', name, mode) else { continue };
+                for (k, sign) in scan_responses(&p, n, a, b, x, 0.05) {
+                    if !can(k, "out") {
+                        continue;
+                    }
+                    let e = outs.entry(k).or_default();
+                    if sign > 0 && can(x, "inp") {
+                        e.0.push(x);
+                    } else if sign < 0 && can(x, "inn") {
+                        e.1.push(x);
+                    }
+                }
+            }
+            debug_log(format!("gain scan {name}: supplies {a}/{b} at {vp}/{vn}: outputs {outs:?}"));
+            for (out, (pos, neg)) in outs {
+                let touch: Vec<usize> = pos.iter().chain(neg.iter()).copied().collect();
+                for &inp in &pos {
+                    for &inn in &neg {
+                        if checked >= 16 || w.dead || Instant::now() > deadline {
+                            break 'scan;
+                        }
+                        checked += 1;
+                        let mut roles: Vec<&'static str> = (0..n).map(|i| if allow[i] == Allow::Fixed("en") { "en" } else if is_ground_name(&pins[i]) { "gnd" } else { "x" }).collect();
+                        roles[a] = "vp";
+                        roles[b] = "vn";
+                        roles[out] = "out";
+                        roles[inn] = "inn";
+                        roles[inp] = "inp";
+                        w.fast_opts = false;
+                        w.max_level = 1;
+                        // the pins that moved the output are the ones that may need a tie (reference, feedback)
+                        let free: Vec<usize> = touch.iter().copied().filter(|&i| i != inp && i != inn).collect();
+                        let mut failed = 0;
+                        for r in tie_variants(&roles, &free) {
+                            match gain_check(w, deck, mode, name, &r, vp, vn, (vp + vn) / 2.0, deadline) {
+                                Ok(h) => {
+                                    debug_log(format!("gain scan {name}: {r:?} on {vp}/{vn}: gain {:.4} / {:.4} (±{} V)", h.gp, h.gn, h.vd));
+                                    found = Some(h);
+                                    break 'scan;
+                                }
+                                Err(true) => failed += 1,
+                                Err(false) => failed = 0,
+                            }
+                            if failed >= 3 {
+                                break;
+                            }
+                            if w.dead || Instant::now() > deadline {
+                                break 'scan;
+                            }
+                        }
+                        w.fast_opts = true;
+                        w.max_level = 0;
+                    }
+                }
+            }
+        }
+    }
+    (w.max_level, w.timeout, w.fast_opts) = saved;
+    found
+}
+
+/// The outcome of a part that passed as a gain stage: the follower run's status, the measurements of the gain bench.
+pub(super) fn gain_outcome(mut o: Outcome, h: &GainHit, pins: &[String]) -> Outcome {
+    let g = (h.gp.abs() * h.gn.abs()).sqrt();
+    o.m.clear();
+    o.m.insert("gain".into(), g);
+    o.m.insert("gain_db".into(), 20.0 * g.max(1e-12).log10());
+    o.m.insert("gain_range".into(), h.vd);
+    o.m.insert("vs".into(), (h.vp - h.vn) / 2.0);
+    o.m.insert("vos".into(), h.out0 - h.cm);
+    if let Some(i) = h.iq {
+        o.m.insert("iq".into(), i);
+    }
+    if h.vn == 0.0 {
+        o.m.insert("single_supply".into(), h.vp);
+    }
+    o.m.insert("gain_amp".into(), 1.0);
+    let role_of = |r: &str| h.roles.iter().position(|x| *x == r).map(|i| pins[i].clone()).unwrap_or_default();
+    o.reason = format!(
+        "Gain amplifier, not a unity-gain follower: differential gain {g:.3} V/V ({:.1} dB) on {}/{} V (+in {}, -in {}, out {}, +V {}, -V {}); no voltage-feedback fit.",
+        20.0 * g.max(1e-12).log10(),
+        h.vp,
+        h.vn,
+        role_of("inp"),
+        role_of("inn"),
+        role_of("out"),
+        role_of("vp"),
+        role_of("vn")
+    );
+    o.fit = None;
+    o
+}
+
+/// Open-loop bench with the signal on the inverting input: the non-inverting input sits at `cm`, the output feeds back to the inverting
+/// input through a huge inductor (DC only), and a 1 V AC source sits in series with the inverting pin on an AC ground.
+pub(super) fn openloop_inn_bench(roles: &[&str], vp: f64, vn: f64, cm: f64) -> Bench {
+    let ol = |r: &str| -> Option<String> {
+        Some(match r {
+            "inp" => "bsinp".into(),
+            "inn" => "bsinn".into(),
+            "out" => "bsout".into(),
+            "vp" | "en" => "bsvp".into(),
+            "vn" => "bsvn".into(),
+            "gnd" => "0".into(),
+            _ => return None,
+        })
+    };
+    let (nodes, extra) = pin_nodes(roles, &ol);
+    let mut els = vec![vsrc("VP", "bsvp", "0", Src::Dc(vp)), vsrc("VN", "bsvn", "0", Src::Dc(vn))];
+    els.push(vsrc("VIN", "bsinp", "0", Src::Dc(cm)));
+    els.push(El::L { name: "LFB".into(), a: "bsout".into(), b: "bsq".into(), l: 1e9 });
+    els.push(El::C { name: "CFB".into(), a: "bsq".into(), b: "0".into(), c: 1e3 });
+    els.push(vsrc("VAC", "bsinn", "bsq", Src::Ac(0.0)));
+    els.push(res("RL", "bsout", "0", 10e3));
+    els.push(El::Dut { nodes });
+    els.extend(extra);
+    Bench { name: "openloop_inn".into(), els, ana: Ana::Ac { f1: 1.0, f2: 10.0, ppd: 1 }, reltol: 1e-4 }
+}
+
+/// Class check of a follower that passed: the gain from the inverting input must be about equal and opposite to the gain from the
+/// non-inverting one (open loop, 1 Hz). `None`: the bench did not run (no verdict). `Some((ap, an))`: magnitudes in V/V and whether
+/// the pair is differential.
+pub(super) fn differential_pair(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, roles: &[&'static str], vp: f64, vn: f64, cm: f64) -> Option<(f64, f64, bool)> {
+    let mut bp = opamp_benches_cm(roles, vp, vn, 1e-3, 0.5, 0.0, cm, 20).remove(1);
+    bp.ana = Ana::Ac { f1: 1.0, f2: 10.0, ppd: 1 };
+    let bn = openloop_inn_bench(roles, vp, vn, cm);
+    let p = w.run_bench_named(deck, &bp, 'X', name, mode).ok()?;
+    let q = w.run_bench_named(deck, &bn, 'X', name, mode).ok()?;
+    let a = *p.cget("v(bsout)")?.first()?;
+    let b = *q.cget("v(bsout)")?.first()?;
+    let (ma, mb) = (a.0.hypot(a.1), b.0.hypot(b.1));
+    if !(ma.is_finite() && mb.is_finite()) || ma <= 0.0 || mb <= 0.0 {
+        return Some((ma, mb, false));
+    }
+    // ratio b / a: magnitude within a factor 3, angle within 60 degrees of 180
+    let (re, im) = ((a.0 * b.0 + a.1 * b.1) / (ma * ma), (a.0 * b.1 - a.1 * b.0) / (ma * ma));
+    let ratio = mb / ma;
+    let ang = im.atan2(re).to_degrees().abs();
+    Some((ma, mb, (0.33..=3.0).contains(&ratio) && (120.0..=180.0).contains(&ang)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plot(x: Vec<f64>, vo: Vec<f64>) -> Plot {
+        let mut p = Plot::default();
+        p.x = x;
+        p.v.insert("v(bsout)".into(), vo);
+        p
+    }
+
+    fn sweep(cm: f64, vd: f64) -> Vec<f64> {
+        (0..9).map(|k| cm - vd + vd * k as f64 / 4.0).collect()
+    }
+
+    #[test]
+    fn reads_a_straight_line_as_gain() {
+        let x = sweep(0.0, 0.02);
+        let vo = x.iter().map(|v| 0.01 + 10.0 * v).collect();
+        match gain_reading(&plot(x, vo), 5.0, -5.0) {
+            Some(Reading::Linear { g, out0 }) => {
+                assert!((g - 10.0).abs() < 1e-6, "{g}");
+                assert!((out0 - 0.01).abs() < 1e-6);
+            }
+            r => panic!("{r:?}"),
+        }
+    }
+
+    #[test]
+    fn a_flat_output_is_no_gain_and_a_clipped_one_is_nonlinear() {
+        let x = sweep(0.0, 0.2);
+        assert_eq!(gain_reading(&plot(x.clone(), vec![0.1; 9]), 5.0, -5.0), Some(Reading::Flat));
+        // gain 100 over ±0.2 V: the output sits on the rails
+        let vo = x.iter().map(|v| (100.0 * v).clamp(-4.99, 4.99)).collect();
+        assert_eq!(gain_reading(&plot(x.clone(), vo), 5.0, -5.0), Some(Reading::Nonlinear));
+        // gain 1000 at a rail-to-rail output: the output holds the rail over the whole sweep, which is no insensitivity
+        assert_eq!(gain_reading(&plot(x.clone(), vec![4.99; 9]), 5.0, -5.0), Some(Reading::Nonlinear));
+        // a bend inside the rails
+        let vo = x.iter().map(|v| 3.0 * v * v.abs() / 0.2).collect();
+        assert_eq!(gain_reading(&plot(x, vo), 5.0, -5.0), Some(Reading::Nonlinear));
+    }
+
+    #[test]
+    fn an_inverting_gain_has_a_negative_slope() {
+        let x = sweep(0.0, 0.2);
+        let vo = x.iter().map(|v| 1.0 - 0.5 * v).collect();
+        assert!(matches!(gain_reading(&plot(x, vo), 5.0, -5.0), Some(Reading::Linear { g, .. }) if (g + 0.5).abs() < 1e-9));
+    }
+
+    #[test]
+    fn the_gain_bench_ties_reference_pins_and_drives_one_input() {
+        let roles = ["inp", "inn", "vp", "vn", "out", "x"];
+        let b = gain_bench(&roles, 5.0, -5.0, 0.0, 0.02, false);
+        let text = b.spice_lines('X', "dut").join("\n");
+        assert!(text.contains("RX5 bsx5 0"), "{text}");
+        assert!(!text.contains("bsref"));
+        assert!(text.contains(".dc VIN"), "{text}");
+        let roles = ["inp", "inn", "vp", "vn", "out", "ref", "fb"];
+        let t = gain_bench(&roles, 5.0, -5.0, 0.0, 0.02, true).spice_lines('X', "dut").join("\n");
+        assert!(t.contains("VREF bsref 0"), "{t}");
+        // the swept source is on the inverting input
+        assert!(t.contains("VIN bsinn 0") && t.contains("VCM bsinp 0"), "{t}");
+    }
+
+    #[test]
+    fn a_half_scale_copy_is_a_gain_of_one_closed_on_itself() {
+        let x: Vec<f64> = vec![-0.5, 0.0, 0.5];
+        let half = plot(x.clone(), x.iter().map(|v| 0.5 * v).collect());
+        assert!(scaled_copy(&half, 0.0, 5.0));
+        // a unity follower, a flat output and a bent one are not
+        assert!(!scaled_copy(&plot(x.clone(), x.clone()), 0.0, 5.0));
+        assert!(!scaled_copy(&plot(x.clone(), vec![2.0; 3]), 0.0, 5.0));
+        assert!(!scaled_copy(&plot(x, vec![0.0, 0.0, 0.5]), 0.0, 5.0));
+    }
+
+    #[test]
+    fn tie_variants_try_open_first_and_cap_at_three_pins() {
+        let roles = ["inp", "inn", "vp", "vn", "out", "x", "x", "x", "x"];
+        let v = tie_variants(&roles, &[5, 6, 7, 8]);
+        assert_eq!(v.len(), 27);
+        assert_eq!(v[0], roles.to_vec());
+        // fewest changes first; the fourth pin never changes
+        assert_eq!(v[1].iter().filter(|r| matches!(**r, "ref" | "fb")).count(), 1);
+        assert!(v.iter().all(|r| r[8] == "x"));
+        assert!(v.iter().any(|r| r[5] == "fb" && r[6] == "ref"));
+    }
+
+    #[test]
+    fn outcome_names_the_gain_and_the_pins() {
+        let h = GainHit { roles: vec!["inp", "inn", "vp", "vn", "out"], vp: 5.0, vn: -5.0, cm: 0.0, vd: 0.02, gp: 10.0, gn: -10.0, out0: 0.01, iq: Some(1e-3) };
+        let pins: Vec<String> = ["IN+", "IN-", "VCC", "VEE", "OUT"].iter().map(|s| s.to_string()).collect();
+        let o = gain_outcome(Outcome { status: "works".into(), ..Default::default() }, &h, &pins);
+        assert_eq!(o.status, "works");
+        assert!(o.reason.contains("gain 10.000 V/V (20.0 dB)") && o.reason.contains("+in IN+"), "{}", o.reason);
+        assert_eq!(o.m.get("gain_amp"), Some(&1.0));
+        assert!(o.fit.is_none());
+    }
+}
