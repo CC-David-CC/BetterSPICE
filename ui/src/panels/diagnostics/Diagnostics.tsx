@@ -3,7 +3,8 @@ import { useState } from 'preact/hooks';
 import { doc, editor, selection, type Diag } from '@/shell/adapters';
 import { shownDiags as diags } from '@/shell/CanvasSlot';
 import { eng } from '@/shell/format';
-import { applyOps, root, topology } from '@/state/circuit';
+import { applyOps, root, sheetPath, topology } from '@/state/circuit';
+import { viewDiags } from '@/editor/flatten';
 import { pkey, gndDomain, isGroundPower } from '@/engine/types';
 import { prettyNetText } from '@/editor/netname';
 import { activeTool, showToast } from '@/state/ui';
@@ -110,13 +111,23 @@ export function Diagnostics() {
   const [sel, setSel] = useState<string | null>(null);
   const list = diags.value;
   if (!list.length) return <div class="empty pad">No problems. The circuit passed every pre-solve check.</div>;
-  const pick = (d: Diag) => { setSel(dkey(d)); editor.highlight(d.parts, d.at); // ids of another sheet or an older document may not exist here: select only what does
+  // engine diagnostics name the flattened circuit (`S1/R9`, points offset by the sheet's block): inside a sheet, the
+  // highlight, the selection and the quick fixes use that sheet's own ids and points (flatten.viewDiags)
+  const path = sheetPath.value, rt = root.value;
+  const inView = (d: Diag): Diag | undefined => viewDiags([d], rt, path)[0];
+  const pick = (d0: Diag) => {
+    setSel(dkey(d0));
+    const d = inView(d0);
+    if (!d) { editor.highlight([], []); showToast(`${d0.code} is about ${d0.parts.join(', ') || 'a place'} in another sheet: open that sheet to see it.`); return; }
+    editor.highlight(d.parts, d.at);
+    // ids of an older document may not exist here: select only what does
     const here = d.parts.filter(id => doc.value.parts.some(p => p.id === id));
-    if (here.length) { selection.value = [here[0]]; editor.focus(here); } };
+    if (here.length) { selection.value = [here[0]]; editor.focus(here); }
+  };
   return (
     <div class="diag-list" role="list">
       {list.map((d, i) => {
-        const fixes = quickFixes(d);
+        const v = inView(d), fixes = v ? quickFixes(v) : [];
         return (
           // a row holds buttons now (quick fixes), so it is no button itself; Tab and Enter still reach it
           <div key={dkey(d) + '#' + i} role="listitem" tabIndex={0} class={'diag-row' + (dkey(d) === sel ? ' on' : '') + (d.severity === 'error' ? ' err' : ' warn')} onClick={() => pick(d)}
