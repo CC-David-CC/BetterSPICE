@@ -92,7 +92,10 @@ export async function runCall<T = any>(call: CallJob['call'], args: unknown[]): 
 export async function runTrans(jobs: TranJob[], progress: (p: number) => void = () => {}): Promise<TranOut[]> {
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   const prog = jobs.map(() => 0);
-  const report = () => progress(prog.reduce((a, b) => a + b, 0) / Math.max(1, jobs.length));
+  // once a job failed the batch has rejected and the caller cleared its progress: the jobs still running in other
+  // workers must not report again ("Running · 67 %" beside the error until the next run)
+  let failed = false;
+  const report = () => { if (!failed) progress(prog.reduce((a, b) => a + b, 0) / Math.max(1, jobs.length)); };
   const inline = async (k: number) => {
     const yieldUi = () => new Promise(r => setTimeout(r, 0));
     inlineRuns++;
@@ -111,7 +114,7 @@ export async function runTrans(jobs: TranJob[], progress: (p: number) => void = 
       try { out[k] = await runOn(w, jobs[k], p => { prog[k] = p; report(); }); }
       catch (e) {
         if ((e as any)?.workerFailed) { broken = true; out[k] = await inline(k); }
-        else { stopped = true; throw e; }
+        else { stopped = true; failed = true; throw e; }
       }
       prog[k] = 1; report();
     }
