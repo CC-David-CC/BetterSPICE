@@ -23,6 +23,9 @@ pub const W_NO_MODEL: &str = "W_NO_MODEL";
 /// pins a and b (`g<a>_n`: pin a and circuit ground).
 pub const NPORT: &str = "nport";
 
+/// `equiv.type` of a package of several engine parts: `units` lists them, each `{type, variant?, p, pins}` with its own pin map.
+pub const MULTI: &str = "multi";
+
 /// The branches of a generic N-port equivalent: (pin a, pin b or None for circuit ground, siemens).
 pub fn nport_branches(p: &Part) -> Vec<(usize, Option<usize>, f64)> {
     let Some(e) = equiv_value(p) else { return vec![] };
@@ -205,29 +208,38 @@ pub fn auto_equiv(p: &Part) -> Option<Value> {
 /// The behavioural equivalent part of a subckt: the one it declares, else one built from its pin names
 /// ([`auto_equiv`], vendor gate drivers).
 pub fn equiv_part(p: &Part) -> Option<Result<(Part, Vec<usize>), Diag>> {
-    let e = match p.p.get("equiv") {
-        Some(Value::String(s)) => serde_json::from_str::<Value>(s).ok()?,
-        Some(v) => v.clone(),
-        None => auto_equiv(p)?,
-    };
+    let e = equiv_json(p)?;
+    if e.get("type").and_then(|v| v.as_str()) == Some(NPORT) {
+        return None;
+    }
+    Some(unit_part(p, &e))
+}
+
+/// The `equiv` of a subckt as JSON: the one it declares (an object or its JSON text), else one built from its pin names.
+fn equiv_json(p: &Part) -> Option<Value> {
+    match p.p.get("equiv") {
+        Some(Value::String(s)) => serde_json::from_str::<Value>(s).ok(),
+        Some(v) => Some(v.clone()),
+        None => auto_equiv(p),
+    }
+}
+
+/// One engine part and its pin map from an equivalent object `{type, variant?, p, pins?}`.
+fn unit_part(p: &Part, e: &Value) -> Result<(Part, Vec<usize>), Diag> {
     let bad = |m: &str| {
         Diag::error(codes::E_PARAM, format!("{} (subckt) equiv {m}.", p.id), format!("Fix equiv of {}: {{\"type\": ..., \"p\": {{...}}, \"pins\": [subckt pin per equivalent pin]}}.", p.id))
             .with_parts([p.id.clone()])
     };
-    let Some(kind) = e.get("type").and_then(|v| v.as_str()) else { return Some(Err(bad("has no type"))) };
-    // a generic N-port (`bspice models equiv` family nport): the pins stay the box's own, loaded by OpenPins
-    if kind == NPORT {
-        return None;
-    }
+    let Some(kind) = e.get("type").and_then(|v| v.as_str()) else { return Err(bad("has no type")) };
     let map: Vec<usize> = match e.get("pins").and_then(|v| v.as_array()) {
         Some(a) => match a.iter().map(|v| v.as_u64().map(|x| x as usize)).collect::<Option<Vec<_>>>() {
             Some(m) => m,
-            None => return Some(Err(bad("pins must be a list of pin indices"))),
+            None => return Err(bad("pins must be a list of pin indices")),
         },
         None => (0..p.nets.len()).collect(),
     };
     if let Some(&k) = map.iter().find(|&&k| k >= p.nets.len()) {
-        return Some(Err(bad(&format!("pins refers to pin {k}, but the subckt has {} pins", p.nets.len()))));
+        return Err(bad(&format!("pins refers to pin {k}, but the subckt has {} pins", p.nets.len())));
     }
     let inner = Part {
         id: p.id.clone(),
@@ -237,7 +249,30 @@ pub fn equiv_part(p: &Part) -> Option<Result<(Part, Vec<usize>), Diag>> {
         nets: map.iter().map(|&k| p.nets[k]).collect(),
         p: e.get("p").and_then(|v| v.as_object()).cloned().unwrap_or_default(),
     };
-    Some(Ok((inner, map)))
+    Ok((inner, map))
+}
+
+/// The engine parts of a subckt's equivalent with their pin maps: one for `{type, ...}`, several for
+/// `{"type": "multi", "units": [{type, variant?, p, pins}, ...]}` (a package of several flip-flops or latches; the units
+/// share subckt pins such as the clock). None for no equivalent, a generic N-port, or a `multi` without units (a record
+/// whose units were lost: the box then stays open instead of failing).
+pub fn equiv_units(p: &Part) -> Option<Result<Vec<(Part, Vec<usize>)>, Diag>> {
+    let e = equiv_json(p)?;
+    match e.get("type").and_then(|v| v.as_str()) {
+        Some(NPORT) => None,
+        Some(MULTI) => {
+            let us = e.get("units").and_then(|v| v.as_array()).filter(|a| !a.is_empty())?;
+            let mut out = Vec::with_capacity(us.len());
+            for u in us {
+                match unit_part(p, u) {
+                    Ok(x) => out.push(x),
+                    Err(d) => return Some(Err(d)),
+                }
+            }
+            Some(Ok(out))
+        }
+        _ => Some(unit_part(p, &e).map(|x| vec![x])),
+    }
 }
 
 /// The `equiv` object of a subckt (stored as an object, or as its JSON text).
@@ -376,78 +411,130 @@ impl Device for OpenPins {
     }
 }
 
-/// Behavioural equivalent behind a pin map.
+/// Behavioural equivalent behind pin maps: one engine part, or the units of a `multi` equivalent.
 pub struct Equiv {
-    inner: Box<dyn Device>,
-    map: Vec<usize>,
+    units: Vec<(Box<dyn Device>, Vec<usize>)>,
 }
 
 impl Equiv {
     pub fn new(inner: Box<dyn Device>, map: Vec<usize>) -> Equiv {
-        Equiv { inner, map }
+        Equiv { units: vec![(inner, map)] }
+    }
+    pub fn multi(units: Vec<(Box<dyn Device>, Vec<usize>)>) -> Equiv {
+        Equiv { units }
+    }
+    fn single(&self) -> bool {
+        self.units.len() == 1
     }
 }
 
 impl Device for Equiv {
     fn setup(&mut self, s: &mut Setup) {
-        self.inner.setup(s)
+        self.units.iter_mut().for_each(|u| u.0.setup(s))
     }
     fn load(&mut self, cx: &mut LoadCtx) {
-        self.inner.load(cx)
+        self.units.iter_mut().for_each(|u| u.0.load(cx))
     }
     fn converged(&self, x: &[f64]) -> bool {
-        self.inner.converged(x)
+        self.units.iter().all(|u| u.0.converged(x))
     }
     fn event(&self, a: &AcceptCtx) -> bool {
-        self.inner.event(a)
+        self.units.iter().any(|u| u.0.event(a))
     }
     fn accept(&mut self, a: &AcceptCtx) -> bool {
-        self.inner.accept(a)
+        // every unit sees the step (no short circuit)
+        self.units.iter_mut().fold(false, |ch, u| u.0.accept(a) | ch)
     }
     fn has_breakpoints(&self) -> bool {
-        self.inner.has_breakpoints()
+        self.units.iter().any(|u| u.0.has_breakpoints())
     }
     fn next_breakpoint(&self, t: f64) -> f64 {
-        self.inner.next_breakpoint(t)
+        self.units.iter().map(|u| u.0.next_breakpoint(t)).fold(f64::INFINITY, f64::min)
     }
     fn max_step(&self) -> f64 {
-        self.inner.max_step()
+        self.units.iter().map(|u| u.0.max_step()).fold(f64::INFINITY, f64::min)
     }
     fn pin_currents(&self, x: &[f64], st: &States, out: &mut [f64]) {
         // inner currents are summed onto the subckt pins they map to
-        let mut buf = vec![0.0; self.map.len()];
-        self.inner.pin_currents(x, st, &mut buf);
         out.iter_mut().for_each(|o| *o = 0.0);
-        for (k, &pk) in self.map.iter().enumerate() {
-            out[pk] += buf[k];
+        for (inner, map) in &self.units {
+            let mut buf = vec![0.0; map.len()];
+            inner.pin_currents(x, st, &mut buf);
+            for (k, &pk) in map.iter().enumerate() {
+                out[pk] += buf[k];
+            }
         }
     }
     fn ui_state(&self, x: &[f64]) -> f64 {
-        self.inner.ui_state(x)
+        self.units[0].0.ui_state(x)
     }
     fn digital(&self, out: &mut Vec<DigitalValue>) {
-        self.inner.digital(out)
+        if self.single() {
+            return self.units[0].0.digital(out);
+        }
+        // several units: names carry the unit number
+        for (k, u) in self.units.iter().enumerate() {
+            let mut v = Vec::new();
+            u.0.digital(&mut v);
+            out.extend(v.into_iter().map(|mut d| {
+                d.name = format!("{}{}", d.name, k + 1);
+                d
+            }));
+        }
     }
     fn readouts(&self, x: &[f64], out: &mut Vec<(&'static str, f64)>) {
-        self.inner.readouts(x, out)
+        if self.single() {
+            return self.units[0].0.readouts(x, out);
+        }
+        // one unit's numbers stand for the package (the readout names are static)
+        self.units[0].0.readouts(x, out)
     }
     fn take_diags(&mut self) -> Vec<Diag> {
-        self.inner.take_diags()
+        self.units.iter_mut().flat_map(|u| u.0.take_diags()).collect()
     }
     fn take_log(&mut self) -> Vec<String> {
-        self.inner.take_log()
+        self.units.iter_mut().flat_map(|u| u.0.take_log()).collect()
     }
     fn save(&self) -> Vec<f64> {
-        self.inner.save()
+        if self.single() {
+            return self.units[0].0.save();
+        }
+        // unit count, each unit's length, then the data
+        let parts: Vec<Vec<f64>> = self.units.iter().map(|u| u.0.save()).collect();
+        let mut v = vec![parts.len() as f64];
+        v.extend(parts.iter().map(|p| p.len() as f64));
+        parts.into_iter().for_each(|p| v.extend(p));
+        v
     }
     fn restore(&mut self, s: &[f64]) {
-        self.inner.restore(s)
+        if self.single() {
+            return self.units[0].0.restore(s);
+        }
+        let n = self.units.len();
+        if s.len() <= n || s[0] as usize != n {
+            return;
+        }
+        let lens: Vec<usize> = s[1..=n].iter().map(|&l| l as usize).collect();
+        if lens.iter().sum::<usize>() != s.len() - n - 1 {
+            return;
+        }
+        let mut at = n + 1;
+        for (u, l) in self.units.iter_mut().zip(lens) {
+            u.0.restore(&s[at..at + l]);
+            at += l;
+        }
     }
     fn take_state(&mut self) -> Option<Box<dyn std::any::Any>> {
-        self.inner.take_state()
+        if self.single() {
+            self.units[0].0.take_state()
+        } else {
+            None
+        }
     }
     fn give_state(&mut self, s: Box<dyn std::any::Any>) {
-        self.inner.give_state(s)
+        if self.single() {
+            self.units[0].0.give_state(s)
+        }
     }
 }
 

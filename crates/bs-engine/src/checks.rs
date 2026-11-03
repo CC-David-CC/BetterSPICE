@@ -119,14 +119,16 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
         "pwmgen" => d.groups = g(&[&[1, 2]]),
         "ctrl" => d.groups = vec![(0..n).collect()],
         "probe" | "label" => d.optional = (0..n).collect(),
-        "subckt" => match crate::devices::subckt::equiv_part(part) {
-            Some(Ok((inner, map))) => {
-                let di = dc_info(&inner);
-                let m = |k: usize| if k == GND { GND } else { map.get(k).copied().unwrap_or(GND) };
-                d.groups = di.groups.iter().map(|g| g.iter().map(|&k| m(k)).collect()).collect();
-                d.vbranches = di.vbranches.iter().map(|&(a, b)| (m(a), m(b))).collect();
-                d.ibranches = di.ibranches.iter().map(|&(a, b)| (m(a), m(b))).collect();
-                d.optional = (0..n).filter(|k| !map.contains(k)).collect();
+        "subckt" => match crate::devices::subckt::equiv_units(part) {
+            Some(Ok(units)) => {
+                for (inner, map) in &units {
+                    let di = dc_info(inner);
+                    let m = |k: usize| if k == GND { GND } else { map.get(k).copied().unwrap_or(GND) };
+                    d.groups.extend(di.groups.iter().map(|g| g.iter().map(|&k| m(k)).collect::<Vec<_>>()));
+                    d.vbranches.extend(di.vbranches.iter().map(|&(a, b)| (m(a), m(b))));
+                    d.ibranches.extend(di.ibranches.iter().map(|&(a, b)| (m(a), m(b))));
+                }
+                d.optional = (0..n).filter(|k| !units.iter().any(|u| u.1.contains(k))).collect();
             }
             // open pins: 1 GΩ to the box's GND pin (else to ground) in the model; unconnected pins are normal
             _ => {

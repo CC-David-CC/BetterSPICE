@@ -140,8 +140,109 @@ fn gate_split(v: &str) -> Option<(&str, bool)> {
     GATE_BASE.contains(&b).then_some((b, p))
 }
 
+// ------------------------------------------------------- sequential units
+//
+// Single flip-flops and latches for the live view of vendor subcircuits (`bspice models equiv`); they are `gate`
+// variants but not in `GATE_BASE` (no library symbol): the equivalent record names them.
+//
+// Variant grammar: `<base>[_s][_r][_oe][_nq][_p]`.
+//   base: `ff_d` (pins d clk), `ff_jk` (j k clk), `latch_d` (d en)
+//   `_s` / `_r`: asynchronous set / reset pin (`set`, `rst`, active high unless `slow` = 1)
+//   `_oe`: active-low output enable pin `oe` (outputs released while it is high)
+//   `_nq`: no complementary output (pins q only, else q qn)
+//   `_p`: VCC / GND pins last (the outputs are powered from them)
+// Parameters: `neg` = 1 clocks on the falling edge (latch: transparent while en is low), `slow` = 1 set / reset are
+// active low, `jinv` / `kinv` = 1 invert J / K (JBAR / KBAR pins), plus the usual `vcc`, `tpd`, `family`.
+// When set and reset are both active both outputs are high (7474, 7476, CD4027) and the stored bit is kept.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeqKind {
+    D,
+    Jk,
+    Latch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeqSpec {
+    pub kind: SeqKind,
+    pub set: bool,
+    pub rst: bool,
+    pub oe: bool,
+    pub nq: bool,
+}
+
+/// Parse a sequential variant: (spec, has supply pins).
+pub fn seq_parse(v: &str) -> Option<(SeqSpec, bool)> {
+    let (v, p) = match v.strip_suffix("_p") {
+        Some(b) => (b, true),
+        None => (v, false),
+    };
+    let (v, nq) = match v.strip_suffix("_nq") {
+        Some(b) => (b, true),
+        None => (v, false),
+    };
+    let (v, oe) = match v.strip_suffix("_oe") {
+        Some(b) => (b, true),
+        None => (v, false),
+    };
+    let (v, rst) = match v.strip_suffix("_r") {
+        Some(b) => (b, true),
+        None => (v, false),
+    };
+    let (v, set) = match v.strip_suffix("_s") {
+        Some(b) => (b, true),
+        None => (v, false),
+    };
+    let kind = match v {
+        "ff_d" => SeqKind::D,
+        "ff_jk" => SeqKind::Jk,
+        "latch_d" => SeqKind::Latch,
+        _ => return None,
+    };
+    Some((SeqSpec { kind, set, rst, oe, nq }, p))
+}
+
+/// Pin names of a sequential variant (leaked once per variant string: there are few).
+fn seq_pins(v: &str) -> Option<&'static [&'static str]> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<String, &'static [&'static str]>>> = OnceLock::new();
+    let (s, sup) = seq_parse(v)?;
+    let mut c = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap();
+    if let Some(p) = c.get(v) {
+        return Some(p);
+    }
+    let mut names: Vec<&'static str> = match s.kind {
+        SeqKind::D => vec!["d", "clk"],
+        SeqKind::Jk => vec!["j", "k", "clk"],
+        SeqKind::Latch => vec!["d", "en"],
+    };
+    if s.set {
+        names.push("set");
+    }
+    if s.rst {
+        names.push("rst");
+    }
+    if s.oe {
+        names.push("oe");
+    }
+    names.push("q");
+    if !s.nq {
+        names.push("qn");
+    }
+    if sup {
+        names.extend(["VCC", "GND"]);
+    }
+    let leaked: &'static [&'static str] = Box::leak(names.into_boxed_slice());
+    c.insert(v.to_string(), leaked);
+    Some(leaked)
+}
+
 /// Gate pin names (static tables for every variant).
 fn gate_pins(v: &str) -> Option<&'static [&'static str]> {
+    if let Some(p) = seq_pins(v) {
+        return Some(p);
+    }
     let (b, p) = gate_split(v)?;
     macro_rules! t {
         ($($s:expr),*) => {
@@ -174,7 +275,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]>
 }
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
-    matches!(kind, "logic" | "gate").then(|| vec![ge0("tpd"), gt0("vcc"), range("od", 0.0, 1.0), range("schmitt", 0.0, 1.0)])
+    matches!(kind, "logic" | "gate").then(|| vec![ge0("tpd"), gt0("vcc"), range("od", 0.0, 1.0), range("schmitt", 0.0, 1.0), range("neg", 0.0, 1.0), range("slow", 0.0, 1.0), range("jinv", 0.0, 1.0), range("kinv", 0.0, 1.0)])
 }
 
 pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
@@ -187,7 +288,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         }
         _ => {
             let v = p.variant.as_deref().unwrap_or("nand2");
-            if gate_split(v).is_none() {
+            if gate_split(v).is_none() && seq_parse(v).is_none() {
                 let mut all: Vec<&str> = GATE_BASE.to_vec();
                 all.push("…_p");
                 out.push(variant_err(p, &all));
@@ -270,6 +371,8 @@ enum Func {
     Xor { inv: bool },
     Buf { inv: bool },
     Tri { inv: bool },
+    /// flip-flop or latch unit (`seq_parse`): spec, falling edge / active-low enable, active-low set / reset, J / K inverted
+    Seq { s: SeqSpec, neg: bool, slow: bool, jinv: bool, kinv: bool },
 }
 
 const QN: usize = 8;
@@ -348,6 +451,13 @@ impl Chip {
             (k.pins, k.ins, k.outs, f, fd)
         } else {
             let v = p.variant.as_deref().unwrap_or("nand2");
+            if let Some((s, _)) = seq_parse(v) {
+                let pins = gate_pins(v).unwrap();
+                let nin = pins.iter().take_while(|n| !matches!(**n, "q")).count();
+                let nout = if s.nq { 1 } else { 2 };
+                let f = Func::Seq { s, neg: p.num("neg", 0.0) >= 0.5, slow: p.num("slow", 0.0) >= 0.5, jinv: p.num("jinv", 0.0) >= 0.5, kinv: p.num("kinv", 0.0) >= 0.5 };
+                return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + nout], f, Family::Hc);
+            }
             let Some((b, _)) = gate_split(v) else { return Err(variant_err(p, GATE_BASE)) };
             let n: u8 = b.trim_start_matches(|c: char| c.is_alphabetic() || c == '_').parse().unwrap_or(1);
             let f = match b.trim_end_matches(char::is_numeric) {
@@ -370,6 +480,11 @@ impl Chip {
             };
             (pins, ins, &["out"], f, Family::Hc)
         };
+        Chip::finish(p, pins, ins, outs, func, fam_def)
+    }
+
+    /// The chip for pin names, input / output names, function and default family.
+    fn finish(p: &Part, pins: &[&str], ins: &[&str], outs: &[&str], func: Func, fam_def: Family) -> Result<Box<dyn Device>, Diag> {
         let fam = Family::of(p, fam_def);
         let idx = |name: &str| pins.iter().position(|x| *x == name);
         let vcc = idx("VCC").or_else(|| idx("VDD"));
@@ -701,6 +816,60 @@ impl Chip {
             }
             Func::Xor { inv } => (((b(0) != b(1)) != inv) as u64, all),
             Func::Buf { inv } => ((b(0) != inv) as u64, all),
+            Func::Seq { s, neg, slow, jinv, kinv } => {
+                let nd = if s.kind == SeqKind::Jk { 2 } else { 1 };
+                let ck = nd as u32;
+                let mut nx = ck + 1;
+                let mut take = |on: bool| {
+                    on.then(|| {
+                        nx += 1;
+                        nx - 1
+                    })
+                };
+                let (ps, pr, po) = (take(s.set), take(s.rst), take(s.oe));
+                let mut q = self.st[0] & 1 == 1;
+                let edge = if neg { fall(ck) } else { rise(ck) };
+                match s.kind {
+                    SeqKind::D => {
+                        if edge {
+                            q = b(0);
+                        }
+                    }
+                    SeqKind::Jk => {
+                        if edge {
+                            q = match (b(0) != jinv, b(1) != kinv) {
+                                (false, false) => q,
+                                (true, false) => true,
+                                (false, true) => false,
+                                (true, true) => !q,
+                            };
+                        }
+                    }
+                    SeqKind::Latch => {
+                        if b(ck) != neg {
+                            q = b(0);
+                        }
+                    }
+                }
+                let sa = ps.is_some_and(|k| b(k) != slow);
+                let ra = pr.is_some_and(|k| b(k) != slow);
+                let (qo, qno) = match (sa, ra) {
+                    (true, true) => (true, true),
+                    (true, false) => {
+                        q = true;
+                        (true, false)
+                    }
+                    (false, true) => {
+                        q = false;
+                        (false, true)
+                    }
+                    _ => (q, !q),
+                };
+                self.st[0] = q as u64;
+                let o = qo as u64 | (qno as u64) << 1;
+                let en = if po.is_some_and(|k| b(k)) { 0 } else { all };
+                (if s.nq { o & 1 } else { o }, en)
+            }
             Func::Tri { inv } => {
                 // ins: oe (or nOE for 1g125), in
                 // oe / nOE is active low (DEVICES_EXT B8)

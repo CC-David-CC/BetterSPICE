@@ -179,8 +179,18 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "fsm" => Box::new(fsm::Fsm::new(p)?),
         // probes / labels placed as parts are measurement markers: no physics
         "probe" | "label" => Box::new(passive::Gnd),
-        "subckt" => match subckt::equiv_part(p) {
-            Some(Ok((inner, map))) => Box::new(subckt::Equiv::new(build(&inner)?, map)),
+        "subckt" => match subckt::equiv_units(p) {
+            Some(Ok(mut us)) if us.len() == 1 => {
+                let (inner, map) = us.remove(0);
+                Box::new(subckt::Equiv::new(build(&inner)?, map))
+            }
+            Some(Ok(us)) => {
+                let mut units = Vec::with_capacity(us.len());
+                for (inner, map) in us {
+                    units.push((build(&inner)?, map));
+                }
+                Box::new(subckt::Equiv::multi(units))
+            }
             Some(Err(d)) => return Err(d),
             None => Box::new(subckt::OpenPins::new(p)),
         },
