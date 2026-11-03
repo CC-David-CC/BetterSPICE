@@ -4576,6 +4576,50 @@ R1 a b 1k
     #[test]
     fn ltspice_schmitt_rhigh_rlow_wired_or() {
         if bs_ngspice::find_library().is_none() {
+    fn conv_as(text: &str, root: &str, dialect: &str) -> Converted {
+        let mut lib = Library::new();
+        lib.load_text(Path::new("mem/t.lib"), text);
+        let r = lib.find(root).unwrap();
+        let d = closure(&lib, r);
+        convert(&lib, &d, dialect)
+    }
+
+    #[test]
+    fn rkm_numbers_in_model_cards_follow_the_dialect() {
+        // J2SK389BL (JFET2.lib): LTspice reads Lambda=1m2 as 1.2m, Is=6f32 as 6.32f, Cgs=71p2 as 71.2p; ngspice and PSpice read 1m / 6f / 71p
+        let card = ".model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
+";
+        for d in ["ltspice", "generic"] {
+            let c = conv_as(card, "J2SK389BL", d);
+            let t = c.deck.text().to_ascii_lowercase();
+            assert!(t.contains("lambda=1.2m") && t.contains("is=6.32f") && t.contains("cgs=71.2p") && t.contains("cgd=18.9p"), "{d}: {t}");
+            assert!(t.contains("beta=6m") && t.contains("vto=-2.5"), "{d}: {t}");
+            assert!(c.rules.contains_key(RKM_MODEL_RULE), "{d}");
+            // the raw text runs in ngspice with other values: the accurate path takes the converted text
+            assert_eq!(c.required(), Some(RKM_MODEL_RULE), "{d}");
+        }
+        for d in ["pspice", "hspice"] {
+            let c = conv_as(card, "J2SK389BL", d);
+            let t = c.deck.text().to_ascii_lowercase();
+            assert!(t.contains("lambda=1m2") && t.contains("is=6f32"), "{d}: {t}");
+            assert!(!c.rules.contains_key(RKM_MODEL_RULE) && c.required().is_none(), "{d}");
+        }
+        // `VTO=-5.00-5` (2N3993 / JN3994, not RKM): the converted card reads -5.00, as ngspice reads the vendor text
+        let c = conv_as(".MODEL JN3993 PJF (VTO=-5.00-5 BETA=7M LAMBDA=12.4M RD=14)
+", "JN3993", "generic");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("vto=-5.00 ") && !t.contains("vto={"), "{t}");
+        // what the live view reads
+        assert_eq!(model_number_text("ltspice", "1m2"), Some(("1.2m".into(), true)));
+        assert_eq!(model_number_text("generic", "-5k5"), Some(("-5.5k".into(), true)));
+        assert_eq!(model_number_text("pspice", "1m2"), Some(("1m".into(), false)));
+        assert_eq!(model_number_text("hspice", "6f32"), Some(("6f".into(), false)));
+        // plain numbers, expressions and scale words are not RKM
+        for v in ["1m", "1.2m", "2e-3", "10meg", "5mil", "1e3", "{1m2}", "6.32f", "4k7x", "m2"] {
+            assert_eq!(model_number_text("ltspice", v), None, "{v}");
+        }
+    }
+
             return;
         }
         // LT1964 SHDN window: two SCHMITT outputs on one node, Rhigh=1 Rlow=1K; LTspice 26 reads the node at 1 V when one is high
