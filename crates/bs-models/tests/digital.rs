@@ -289,7 +289,7 @@ S1 DISCH GND qn GND SDIS
 ";
     std::fs::write(dir.join("t555.lib"), t555).unwrap();
     let mut w = bs_models::validate::Worker::new(vec![]);
-    let job = |kind: &str, file: &str, mpn: &str, line: usize, pins: &[&str]| bs_models::validate::Job { id: mpn.into(), mpn: mpn.into(), kind: kind.into(), ty: "subckt".into(), path: dir.join(file), line, pins: pins.iter().map(|s| s.to_string()).collect(), raw_failed: None, relax: 0 };
+    let job = |kind: &str, file: &str, mpn: &str, line: usize, pins: &[&str]| bs_models::validate::Job { id: mpn.into(), mpn: mpn.into(), kind: kind.into(), ty: "subckt".into(), path: dir.join(file), line, pins: pins.iter().map(|s| s.to_string()).collect(), raw_failed: None, relax: 0, skip: Vec::new() };
     let o = w.validate(&job("logic", "x00.lib", "74X00", 2, &["A", "B", "Y"]));
     assert!(o.status == "converted" || o.status == "works", "{o:?}");
     assert_eq!(o.m.get("tt"), Some(&1.0), "{o:?}");
