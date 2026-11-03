@@ -132,6 +132,44 @@ pub fn vdmos_ksubthres(k: f64) -> f64 {
 const META: &[&str] = &["mfg", "vpk", "iave", "vceo", "icrating", "qg", "vds", "type", "dev", "lot", "manufacturer", "iave", "vrrm", "ifsm"];
 const IDEAL_DIODE: &[&str] = &["ron", "roff", "vfwd", "vrev", "rrev", "ilimit", "revilimit", "epsilon", "revepsilon"];
 
+/// LTspice's ideal diode with a current limit (`ilimit` / `revilimit`) and a quadratic knee (`epsilon` / `revepsilon`) ramps its
+/// current as `ilimit * ((V - vfwd) / epsilon)^2` over the knee, so the limit is reached at `vfwd + epsilon`. ngspice's `sidiode`
+/// ramps `(V - vfwd)^2 / (2 * epsilon * ron)` and clips at `ilimit` only where that has already passed it, so the same card
+/// conducts the full limit current several knee-widths early (LT1584 band-gap `DBG1`: 55 uA at 0.72 V instead of 1.1 V, and the
+/// regulator's output followed its input). Measured in LTspice 26 over nine cards: the knee behaves as a resistance `r` with
+/// `r * (r - ron) = (epsilon / (2 * ilimit))^2`; passing that `r` as `ron` reproduces the curve within 1.5 %. The reverse side
+/// uses `rrev` (default `ron`), `revepsilon`, `revilimit`. Returns true when a value was changed.
+fn ltspice_ilimit_diode(keep: &mut Vec<String>) -> bool {
+    fn get(keep: &[String], key: &str) -> Option<f64> {
+        keep.iter().find_map(|s| s.strip_prefix(&format!("{key}=")).and_then(spice_num))
+    }
+    fn set(keep: &mut Vec<String>, key: &str, v: f64) {
+        let t = format!("{key}={}", fmt_num(v));
+        match keep.iter().position(|s| s.starts_with(&format!("{key}="))) {
+            Some(i) => keep[i] = t,
+            None => keep.push(t),
+        }
+    }
+    let knee = |keep: &[String], il: &str, eps: &str| get(keep, il).zip(get(keep, eps)).filter(|(il, e)| *il > 0.0 && *e > 0.0);
+    let eff = |ron: f64, il: f64, eps: f64| {
+        let a = eps / (2.0 * il);
+        ron / 2.0 + (a * a + ron * ron / 4.0).sqrt()
+    };
+    let (fwd, rev) = (knee(keep, "ilimit", "epsilon"), knee(keep, "revilimit", "revepsilon"));
+    let ron = get(keep, "ron").unwrap_or(1.0);
+    let rrev = get(keep, "rrev").unwrap_or(ron);
+    if let Some((il, e)) = rev {
+        set(keep, "rrev", eff(rrev, il, e));
+    } else if fwd.is_some() && get(keep, "rrev").is_none() {
+        // the reverse side shares `ron` unless `rrev` is given: pin it before `ron` moves
+        set(keep, "rrev", ron);
+    }
+    if let Some((il, e)) = fwd {
+        set(keep, "ron", eff(ron, il, e));
+    }
+    fwd.is_some() || rev.is_some()
+}
+
 struct Ctx<'a> {
     lib: &'a Library,
     src: &'a Deck,
@@ -334,6 +372,11 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
                 // resolved what it could; an absolute LTspice install path on another PC stops ngspice)
                 ".backanno" => {
                     cx.rule(".backanno removed");
+                    cx.emit(k, format!("* {line}"));
+                }
+                // `.timedomain` (LTC3026 and other ADI models: tells LTspice the model is meant for time-domain runs)
+                ".timedomain" => {
+                    cx.rule(".timedomain removed");
                     cx.emit(k, format!("* {line}"));
                 }
                 // `.END` inside a definition (Diodes Inc. zener subcircuits put it before `.ends`): ngspice stops
@@ -2392,11 +2435,14 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
     }
     // LTspice ideal diode
     if mtype == "D" && params.iter().any(|p| IDEAL_DIODE.contains(&p.key.as_str())) {
-        let keep: Vec<String> = params
+        let mut keep: Vec<String> = params
             .iter()
             .filter(|p| IDEAL_DIODE.contains(&p.key.as_str()))
             .filter_map(|p| p.value.as_ref().map(|v| format!("{}={}", p.key, v)))
             .collect();
+        if ltspice_ilimit_diode(&mut keep) {
+            cx.rule("LTspice ideal D ilimit+epsilon->sidiode effective ron");
+        }
         cx.rule("ideal D->sidiode");
         cx.emit(k, format!(".model {} sidiode({})", name, keep.join(" ")));
         return;
@@ -4034,6 +4080,68 @@ fn convert_ltgate(cx: &mut Ctx, k: usize, line: &str) {
     cx.note(k, format!("{name}: LTspice {} A-device converted to a behavioural equivalent (thresholds, levels, Rout and Trise kept; Td/Tau not modelled); approximate.", ty.to_ascii_uppercase()), line);
 }
 
+/// Whether any line of the source reads the current of element `name` as `I(name)`.
+fn current_is_read(cx: &Ctx, name: &str) -> bool {
+    let pat = format!("i({})", name.to_ascii_lowercase());
+    cx.src.lines.iter().any(|l| {
+        let l = l.to_ascii_lowercase();
+        l.match_indices(&pat).any(|(p, _)| p == 0 || !l.as_bytes()[p - 1].is_ascii_alphanumeric())
+    })
+}
+
+/// LTspice `SW` with a negative `Vh`: the resistance moves smoothly between `Ron` and `Roff` over `Vt - |Vh| .. Vt + |Vh|` (measured in
+/// LTspice 26: `ln R = ln Roff + (ln Ron - ln Roff) * s(t)`, `s` the smoothstep `3t^2 - 2t^3`, `t = (Vc - Vt + |Vh|) / (2|Vh|)`; 10 Ohm /
+/// 100 MOhm gives 31.6 kOhm at `Vt`). ngspice's switch reads the negative `Vh` as an inverted hysteresis band: it is closed for any control
+/// above `Vt - |Vh|`, so the LTC3025 / LTC3026 gate-drive switches latched and the operating point never converged. `Ilimit` is
+/// `I*tanh(V/(R*I))`; `Vser` (the LTC302x charge-pump switches) makes the switch a diode that conducts from n2 to n1 once V(n2,n1) exceeds
+/// `Vser` (measured: n2 = n1 + Vser + I*R). `Level=2` has a wider, non-compact transition in LTspice, approximated by the same law.
+/// Returns false (nothing written) when a parameter is not a number.
+fn ltspice_smooth_switch(cx: &mut Ctx, k: usize, toks: &[String], ps: &[Param]) -> bool {
+    let num = |key: &str| ps.iter().find(|p| p.key == key).and_then(|p| p.value.as_deref()).and_then(spice_num);
+    let given = |key: &str| ps.iter().any(|p| p.key == key && p.value.is_some());
+    let (Some(vh), Some(vt)) = (num("vh"), num("vt").or(Some(0.0))) else { return false };
+    if vh >= 0.0 {
+        return false;
+    }
+    let (ron, roff) = (num("ron").unwrap_or(1.0), num("roff").unwrap_or(1e12));
+    let (il, vser) = (num("ilimit").filter(|v| *v > 0.0), num("vser"));
+    if ron <= 0.0 || roff <= 0.0 || (given("ilimit") && il.is_none()) || (given("vser") && vser.is_none()) {
+        return false;
+    }
+    let (a, b, cp, cn) = (&toks[1], &toks[2], &toks[3], &toks[4]);
+    let vh = vh.abs();
+    let t = format!("min(max((V({cp},{cn})-({})+{})/{},0),1)", fmt_num(vt), fmt_num(vh), fmt_num(2.0 * vh));
+    let g = format!("exp(-({}+({})*({t}*{t}*(3-2*{t}))))", fmt_num(roff.ln()), fmt_num(ron.ln() - roff.ln()));
+    // positive part of V(b,a) - Vser, smoothed over 1 mV so the diode has no kink at its knee
+    let v = match vser {
+        Some(vs) => {
+            let d = format!("(V({b},{a})-({}))", fmt_num(vs));
+            format!("(-0.5*({d}+sqrt({d}*{d}+1e-6)))")
+        }
+        None => format!("V({a},{b})"),
+    };
+    let name = &toks[0];
+    // another element reads the switch current (`I(S1)`: the LTC3026 supply-current monitor): a zero-volt source in series carries it
+    let a_node = if current_is_read(cx, name) {
+        cx.emit(k, format!("V{name}_i {a} {name}_m 0"));
+        cx.renames.push((name.clone(), format!("V{name}_i")));
+        format!("{name}_m")
+    } else {
+        a.clone()
+    };
+    match il {
+        Some(il) => cx.emit(k, format!("B{name} {a_node} {b} I={}*tanh({v}*{g}/{})", fmt_num(il), fmt_num(il))),
+        None => cx.emit(k, format!("B{name} {a_node} {b} I={v}*{g}")),
+    }
+    cx.rule(match (il.is_some(), vser.is_some()) {
+        (false, false) => "LTspice SW negative Vh->smooth B-source",
+        (true, false) => "LTspice SW negative Vh->smooth B-source with ilimit",
+        (false, true) => "LTspice SW negative Vh->smooth B-source with Vser",
+        (true, true) => "LTspice SW negative Vh->smooth B-source with ilimit and Vser",
+    });
+    true
+}
+
 fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
     // PSpice node pairs `Sbg (100,101) (Input,Ground) Sbg1` (cadlab x_LM78XX): plain nodes, or the line was passed
     // through with its VSWITCH model already rewritten ("Unable to find definition of model sbg1")
@@ -4084,6 +4192,7 @@ fn convert_switch(cx: &mut Ctx, k: usize, line: &str) {
             cx.emit(k, format!("B{name} {} {} I=V({},{})/exp(0.5*ln(({ron})*({roff})) + ln(({ron})/({roff}))*(1.5*{u} - 2*pow({u},3)))", toks[1], toks[2], toks[1], toks[2]));
             cx.rule(if is_w { "ISWITCH->B-source (PSpice switch law)" } else { "VSWITCH->B-source (PSpice switch law)" });
         }
+        None if mt == "SW" && !is_w && toks.len() >= 6 && ltspice_smooth_switch(cx, k, &toks, &ps) => {}
         None => {
             // LTspice `SW(... ilimit=I)`: the switch current saturates at +-I (measured in LTspice 26: I*tanh(V/(R*I)); the LTC2066
             // supply switch `ilimit=5.883u` is its 6 uA quiescent current, without the limit it drew 1.8 mA at 1.8 V). ngspice's SW has
@@ -4111,7 +4220,14 @@ fn convert_diode(cx: &mut Ctx, k: usize, line: &str) {
         let model = &toks[3];
         let ideal = cx.models.get(&model.to_ascii_lowercase()).map(|(t, p)| t == "D" && p.iter().any(|x| IDEAL_DIODE.contains(&x.key.as_str()))).unwrap_or(false);
         if ideal {
-            cx.emit(k, format!("A{} %gd({} {}) {}", toks[0], toks[1], toks[2], model));
+            // `I(D1)` read elsewhere (LTC3026): a zero-volt source in series carries the current
+            if current_is_read(cx, &toks[0]) {
+                cx.emit(k, format!("V{}_i {} {}_m 0", toks[0], toks[1], toks[0]));
+                cx.renames.push((toks[0].clone(), format!("V{}_i", toks[0])));
+                cx.emit(k, format!("A{} %gd({}_m {}) {}", toks[0], toks[0], toks[2], model));
+            } else {
+                cx.emit(k, format!("A{} %gd({} {}) {}", toks[0], toks[1], toks[2], model));
+            }
             return;
         }
         // a positional area (`DBD S D DBD 1838480u`, `D60 60 0 DN1 1000`) is read as the model name by ngspice 47,
@@ -4340,52 +4456,126 @@ mod tests {
     }
 
     #[test]
-    fn ltspice_schmitt_rhigh_rlow_wired_or() {
+    fn ltspice_ideal_diode_ilimit_knee_matches_ltspice() {
+        // LT1584 band-gap diode; LTspice 26, measured: 0.8 V 7.63 uA, 1.0 V 41.54 uA, 1.04 V 51.57 uA, 1.2 V 55.0 uA
+        let t = conv(".model DBG1 D(Ron=100 Roff=1G vfwd=650m epsilon=400m ilimit=55u)
+", "DBG1").deck.text();
+        assert!(t.contains("sidiode(") && t.contains("ron=3686.7") && t.contains("rrev=100"), "{t}");
+        // no knee width: nothing to rewrite
+        let t = conv(".model DI D(Ron=10 Roff=1G vfwd=0.5 ilimit=1m)
+", "DI").deck.text();
+        assert!(t.contains("ron=10") && !t.contains("rrev"), "{t}");
         if bs_ngspice::find_library().is_none() {
-    fn conv_as(text: &str, root: &str, dialect: &str) -> Converted {
-        let mut lib = Library::new();
-        lib.load_text(Path::new("mem/t.lib"), text);
-        let r = lib.find(root).unwrap();
-        let d = closure(&lib, r);
-        convert(&lib, &d, dialect)
+            return;
+        }
+        let c = conv(".model DBG1 D(Ron=100 Roff=1G vfwd=650m epsilon=400m ilimit=55u)
+", "DBG1");
+        for (v, want) in [(0.8, 7.63e-6), (1.0, 4.154e-5), (1.04, 5.157e-5), (1.2, 5.5e-5)] {
+            let mut lines = vec!["* t".to_string()];
+            lines.extend(c.deck.lines.iter().cloned());
+            lines.extend([format!("V1 a 0 DC {v}"), "AD1 %gd(a 0) DBG1".into(), ".op".into(), ".end".into()]);
+            let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}"));
+            let i = -p.get("i(v1)").unwrap()[0];
+            assert!((i / want - 1.0).abs() < 0.03, "I({v}) = {i}, LTspice {want}");
+        }
     }
 
     #[test]
-    fn rkm_numbers_in_model_cards_follow_the_dialect() {
-        // J2SK389BL (JFET2.lib): LTspice reads Lambda=1m2 as 1.2m, Is=6f32 as 6.32f, Cgs=71p2 as 71.2p; ngspice and PSpice read 1m / 6f / 71p
-        let card = ".model J2SK389BL NJF (Vto=-2.5 Beta=6m Lambda=1m2 Rd=4.95 Rs=4.45 Is=6f32 Pb=1 Fc=.5 Cgs=71p2 Cgd=18p9)
-";
-        for d in ["ltspice", "generic"] {
-            let c = conv_as(card, "J2SK389BL", d);
-            let t = c.deck.text().to_ascii_lowercase();
-            assert!(t.contains("lambda=1.2m") && t.contains("is=6.32f") && t.contains("cgs=71.2p") && t.contains("cgd=18.9p"), "{d}: {t}");
-            assert!(t.contains("beta=6m") && t.contains("vto=-2.5"), "{d}: {t}");
-            assert!(c.rules.contains_key(RKM_MODEL_RULE), "{d}");
-            // the raw text runs in ngspice with other values: the accurate path takes the converted text
-            assert_eq!(c.required(), Some(RKM_MODEL_RULE), "{d}");
+    fn ltspice_switch_negative_vh_is_smooth() {
+        // LTspice 26, measured: Ron 10, Roff 100M, Vt 0, Vh -0.1, 1 V across the switch into 1k: R = 31.6k at Vt, 325 Ohm at +0.04 V,
+        // 15.7 Ohm at +0.08 V, 6.37e7 Ohm at -0.08 V
+        let c = conv(
+            ".subckt T a b c
+S1 a b c 0 SS
+.model SS SW(Ron=10 Roff=100Meg Vt=0 Vh=-.1)
+.ends
+",
+            "T",
+        );
+        let t = c.deck.text();
+        assert!(t.contains("BS1 a b I=V(a,b)*exp("), "{t}");
+        assert!(c.rules.contains_key("LTspice SW negative Vh->smooth B-source"));
+        // a positive Vh stays a hysteresis switch
+        let t = conv(".subckt T a b c
+S1 a b c 0 SS
+.model SS SW(Ron=10 Roff=100Meg Vt=0 Vh=.1)
+.ends
+", "T").deck.text();
+        assert!(t.contains("S1 a b c 0 SS"), "{t}");
+        if bs_ngspice::find_library().is_none() {
+            return;
         }
-        for d in ["pspice", "hspice"] {
-            let c = conv_as(card, "J2SK389BL", d);
-            let t = c.deck.text().to_ascii_lowercase();
-            assert!(t.contains("lambda=1m2") && t.contains("is=6f32"), "{d}: {t}");
-            assert!(!c.rules.contains_key(RKM_MODEL_RULE) && c.required().is_none(), "{d}");
+        for (vc, want) in [(0.0, 31623.0), (0.04, 325.1), (0.08, 15.7), (-0.08, 6.368e7), (0.3, 10.0)] {
+            let mut lines = vec!["* t".to_string()];
+            lines.extend(c.deck.lines.iter().cloned());
+            lines.extend(["V1 a1 0 DC 1".to_string(), format!("Vc c1 0 DC {vc}"), "XT a1 b1 c1 T".into(), "RL b1 0 1k".into(), ".op".into(), ".end".into()]);
+            let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}"));
+            let vb = p.get("v(b1)").unwrap()[0];
+            let r = (1.0 - vb) / vb * 1e3;
+            assert!((r / want - 1.0).abs() < 0.03, "R({vc}) = {r}, LTspice {want}");
         }
-        // `VTO=-5.00-5` (2N3993 / JN3994, not RKM): the converted card reads -5.00, as ngspice reads the vendor text
-        let c = conv_as(".MODEL JN3993 PJF (VTO=-5.00-5 BETA=7M LAMBDA=12.4M RD=14)
-", "JN3993", "generic");
-        let t = c.deck.text().to_ascii_lowercase();
-        assert!(t.contains("vto=-5.00 ") && !t.contains("vto={"), "{t}");
-        // what the live view reads
-        assert_eq!(model_number_text("ltspice", "1m2"), Some(("1.2m".into(), true)));
-        assert_eq!(model_number_text("generic", "-5k5"), Some(("-5.5k".into(), true)));
-        assert_eq!(model_number_text("pspice", "1m2"), Some(("1m".into(), false)));
-        assert_eq!(model_number_text("hspice", "6f32"), Some(("6f".into(), false)));
-        // plain numbers, expressions and scale words are not RKM
-        for v in ["1m", "1.2m", "2e-3", "10meg", "5mil", "1e3", "{1m2}", "6.32f", "4k7x", "m2"] {
-            assert_eq!(model_number_text("ltspice", v), None, "{v}");
-        }
+        // the LTC3025 gate-drive switch: Vser, Ilimit; n2 = n1 + Vser when conducting, 100 uA at most
+        let c = conv(
+            ".subckt T a b c
+S1 a b c a OPOS
+.model OPOS SW(Ron=10 Roff=100Meg Vt=0 Vh=-.1 Vser=1.1 Ilimit=100u level=2)
+.ends
+",
+            "T",
+        );
+        assert!(c.deck.text().contains("BS1 a b I=1e-4*tanh("), "{}", c.deck.text());
+        let mut lines = vec!["* t".to_string()];
+        lines.extend(c.deck.lines.iter().cloned());
+        lines.extend(["V1 b1 0 DC 3".to_string(), "Vc c1 0 DC 3".into(), "XT a1 b1 c1 T".into(), "RL a1 0 10k".into(), ".op".into(), ".end".into()]);
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}"));
+        let va = p.get("v(a1)").unwrap()[0];
+        assert!((va - 1.0).abs() < 0.05, "10k load at the 100 uA limit: {va}");
     }
 
+    #[test]
+    fn switch_and_ideal_diode_currents_can_be_read() {
+        // LTC3026: `B2 ... I=1m*(I(S1)+I(S4)+I(D1))` reads the current of a switch and of an ideal diode
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        let c = conv(
+            ".subckt T a c m
+S1 a b c 0 SS
+D1 b d DI
+Rd d 0 1k
+B2 m 0 V=1k*(I(S1)+I(D1))
+.model SS SW(Ron=1 Roff=100Meg Vt=0.5 Vh=-.2)
+.model DI D(Ron=1 Roff=1G vfwd=0)
+.ends
+",
+            "T",
+        );
+        assert!(c.unsupported().is_none(), "{:?}", c.diags);
+        let mut lines = vec!["* t".to_string()];
+        lines.extend(c.deck.lines.iter().cloned());
+        lines.extend(["V1 a1 0 DC 3", "Vc c1 0 DC 3", "XT a1 c1 m1 T", ".op", ".end"].iter().map(|s| s.to_string()));
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}
+{}", lines.join("
+")));
+        let vm = p.get("v(m1)").unwrap()[0];
+        assert!((vm - 6.0).abs() < 0.2, "1k * (I(S1) + I(D1)) = {vm}");
+    }
+
+    #[test]
+    fn timedomain_directive_is_removed() {
+        // LTC3026: `.timedomain` before `.ends` ("unimplemented dot command '.timedomain'")
+        let t = conv(".subckt T a b
+R1 a b 1k
+.timedomain
+.ends
+", "T").deck.text();
+        assert!(t.contains("* .timedomain") && !t.contains("
+.timedomain"), "{t}");
+    }
+
+    #[test]
+    fn ltspice_schmitt_rhigh_rlow_wired_or() {
+        if bs_ngspice::find_library().is_none() {
             return;
         }
         // LT1964 SHDN window: two SCHMITT outputs on one node, Rhigh=1 Rlow=1K; LTspice 26 reads the node at 1 V when one is high

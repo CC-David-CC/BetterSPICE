@@ -2287,7 +2287,17 @@
   }
  ],
  "rename": [],
- "fix": [],
+ "fix": [
+  {
+   "id": "8b4bcd87f7d9dee6",
+   "file": "library/raw-fix/audit/reference/ADR3425.lib",
+   "mpn": "ADR3425",
+   "subckt": "ADR3425",
+   "datasheet": "Analog Devices ADR3425 data sheet (2.5 V output, 0.1 %); no URL checked",
+   "changed": "the yahoo-group copy numbers its pins 6 100 101 2 5 4 (VF VS EN VIN GS GF in the vendor NODE NUMBERS diagram) while the LTspice symbol ADR3425 numbers GNDF GNDS EN IN OUTS OUTF 1..6, so the bench applied the symbol's names to the wrong pins and left the sense pin open (reads 1.26 V, half of 2.5 V: the model's sense divider sits on VS). Wrapped in the symbol order, vendor body unchanged as ADR3425_CORE: bench vref 2.4993 V, line regulation 4.5e-5",
+   "followup6_t": true
+  }
+ ],
  "retire": [
   {
    "id": "11cbe2f75df01a34",

@@ -79,12 +79,14 @@ pub fn regulator_role(n: &str) -> Option<&'static str> {
     let base = if base.is_empty() { n } else { base };
     Some(match base {
         "in" | "vin" | "input" | "vi" | "ip" | "vcc" | "vdd" | "pvin" | "avin" | "vbat" | "vinp" | "vbias" | "bias" | "vs" | "vsupply" | "vbb" => "in",
+        // LT1580 / LT1581 `POWER` (the pass transistor's supply) and `CONTROL` (the driver's supply: tied to the input like an enable)
+        "power" | "pwr" | "vpower" | "vpwr" => "in",
         "out" | "vout" | "output" | "vo" | "op" | "outp" => "out",
         "sense" | "sns" | "vsense" | "outs" | "vouts" | "vos" | "senseout" | "outsense" | "vsns" => "sense",
         "gnd" | "com" | "common" | "ground" | "vgnd" | "agnd" | "pgnd" | "0" | "vss" | "ep" | "pad" | "gndpad" | "sgnd" | "dgnd" | "tab" => "gnd",
         // `NR/FB` (TPS731xx adjustable: the feedback pin, also the noise-reduction node)
         "adj" | "adjust" | "fb" | "vfb" | "feedback" | "iadj" | "vadj" | "set" | "fbk" | "nrfb" | "fbnr" => "adj",
-        "en" | "enable" | "shdn" | "shdnb" | "on" | "ce" | "sd" | "shutdown" | "ena" | "enin" | "ctrl" | "ctl" | "cont" | "stby" | "ven" | "vena" => "en",
+        "en" | "enable" | "shdn" | "shdnb" | "on" | "ce" | "sd" | "shutdown" | "ena" | "enin" | "ctrl" | "ctl" | "cont" | "control" | "stby" | "ven" | "vena" => "en",
         "onoffn" | "onoffb" | "inh" | "inhibit" | "enn" | "enb" | "enbar" | "offn" | "sdn" | "onoffbar" => "enl",
         "onoff" => "enl",
         "pg" | "pgood" | "pwrgd" | "pgd" | "flag" | "err" | "error" | "fault" | "reset" | "rst" | "pok" | "resetn" | "rstn" => "pg",
@@ -102,6 +104,15 @@ pub fn nominal_vout(mpn: &str) -> Option<f64> {
     if u.len() == 8 && u.starts_with("LT") && u[2..].bytes().all(|c| c.is_ascii_digit()) && ["1761", "1762", "1763", "1764"].contains(&&u[2..6]) {
         let x: f64 = u[6..8].parse().ok()?;
         return Some(x / 10.0);
+    }
+    // LTC3025-1 (adjustable, 0.4 V reference) / -2 / -3 / -4 (1.2 / 1.5 / 1.8 V): the number is the version
+    if u.starts_with("LTC3025-") {
+        return match &u[8..] {
+            "2" => Some(1.2),
+            "3" => Some(1.5),
+            "4" => Some(1.8),
+            _ => None,
+        };
     }
     // 78xx / 79xx fixed regulators (`MC7805C`, `LM7912C`, `78L12`, `LM7905-08`, `UA7812C`): the two digits after 78 / 79 are the volts; a
     // `-1` / `-24` after them is a model revision, not an output voltage
@@ -1533,11 +1544,35 @@ pub fn regulator_tracks_input(plots: &[Plot]) -> bool {
     }
 }
 
+/// The sweep ends with the output following the input but holds no flat stretch anywhere (above 0.15 V): a rated-10-V model whose `.dc`
+/// from 0 V sits at 0 V and then latches into its pass-through state (LT3020 ADJ), where single operating points hold the regulated level.
+pub fn regulator_sweep_has_no_plateau(plots: &[Plot]) -> bool {
+    regulator_tracks_input(plots) && plots.first().is_some_and(|p| regulator_plateau_above(p, 0.15).is_none())
+}
+
+/// The output collapses at the top of the sweep: under half of its highest value (a foldback or over-voltage shutdown above the part's
+/// input rating; LT1584: the base-drive limit `71.9m - 6.4m * V(in,out)` reaches zero at 11.2 V across the pass element).
+pub fn regulator_collapses_at_top(plots: &[Plot]) -> bool {
+    let Some(p) = plots.first() else { return false };
+    let Some(vo) = p.get("v(bsout)") else { return false };
+    let n = p.x.len();
+    if n < 10 || vo.len() != n {
+        return false;
+    }
+    let ymax = vo.iter().cloned().fold(f64::MIN, f64::max);
+    ymax > 0.9 && vo[n - 1] < 0.5 * ymax
+}
+
 /// The longest stretch of the line sweep where the output holds flat (slope under 0.03 V/V over 0.5 V steps of input,
 /// above 0.45 V): (level, slope over the stretch, start, end of the stretch in input volts). A low-voltage LDO model
 /// (LT3020, rated 10 V) regulates up to its rating and then lets the output follow the input, in LTspice as in ngspice,
 /// so the top of a 15 V sweep says "not flat" although it regulates over most of it.
 pub fn regulator_plateau(p: &Plot) -> Option<(f64, f64, f64, f64)> {
+    regulator_plateau_above(p, 0.45)
+}
+
+/// `regulator_plateau` for outputs above `floor` volts (0.15 V reads a 0.2 V feedback reference behind a divider).
+pub fn regulator_plateau_above(p: &Plot, floor: f64) -> Option<(f64, f64, f64, f64)> {
     let vo = p.get("v(bsout)")?;
     let n = p.x.len();
     if n < 10 || vo.len() != n {
@@ -1547,7 +1582,7 @@ pub fn regulator_plateau(p: &Plot) -> Option<(f64, f64, f64, f64)> {
     let flat_at = |x: f64| -> bool {
         let (a, b) = ((x - 0.25).max(x0), (x + 0.25).min(x1));
         match (y_at(&p.x, vo, a), y_at(&p.x, vo, b)) {
-            (Some(ya), Some(yb)) if b > a => ya > 0.45 && yb > 0.45 && ((yb - ya) / (b - a)).abs() < 0.03,
+            (Some(ya), Some(yb)) if b > a => ya > floor && yb > floor && ((yb - ya) / (b - a)).abs() < 0.03,
             _ => false,
         }
     };
@@ -2274,6 +2309,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             // the 3-terminal LT108x / LT1117 parts); an adjustable part has no voltage in its name
             // (not for the adjustable families: LM337-2 is a model revision, not 2 V)
             let vnom = if adjustable_family(name) || adjustable_family(&job.mpn) { None } else { nominal_vout(name).or(nominal_vout(&job.mpn)) };
+            // a fixed-voltage part that shares its symbol with the adjustable one (LT1580-2.5: `adj gnd sense out POWER CONTROL`, the adjust pin
+            // is the tap of an internal divider): the same order with the adjust pin left open follows the named one
+            if vnom.is_some() {
+                if let Some(c0) = cands.first().filter(|c| c.contains(&"adj") && c.contains(&"gnd")) {
+                    let twin: Vec<&'static str> = c0.iter().map(|r| if *r == "adj" { "float" } else { *r }).collect();
+                    cands.insert(1, twin);
+                }
+            }
             let mut tries = 0usize;
             // a switching regulator or controller (SIMPLE SWITCHER, TPS5x / TPS6x, MC3406x, UC384x, ...) needs an inductor, a
             // diode and a feedback network that the DC bench does not have, and its transient models take minutes over a
@@ -2396,6 +2439,18 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         }
                     }
                 }
+                // the sweep ends following the input with no flat stretch (a rated-10-V LDO model latched by the `.dc` from 0 V, LT3020 ADJ): the
+                // converted deck as single operating points, kept when they hold a flat stretch
+                if !stepped && ci == 0 && vmax > 0.0 && !w.dead && regulator_sweep_has_no_plateau(&plots) && conv.unsupported().is_none() && !conv.rules.is_empty() && t_start.elapsed() < std::time::Duration::from_secs(60) {
+                    if let Some(p) = stepped_op_plot(w, &conv.deck, &benches[0], name, crate::ng::Mode::Native, t_start + std::time::Duration::from_secs(100)) {
+                        if regulator_plateau_above(&p, 0.15).is_some_and(|(_, _, a, b)| b - a >= 3.0) {
+                            debug_log(format!("regulator {name} roles {roles:?} vmax {vmax}: the sweep follows the input, stepped operating points of the converted deck used"));
+                            plots = vec![p];
+                            stepped = true;
+                            o = Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "converted".into(), rules: conv.rules.keys().cloned().collect(), ..Default::default() };
+                        }
+                    }
+                }
                 if vmax < 0.0 {
                     plots.iter_mut().for_each(negate_plot);
                 }
@@ -2418,7 +2473,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 debug_log(format!("regulator {name} pass {pass} roles {roles:?} vmax {vmax} div {div:?}: vout {vout:.3} line_reg {:?} vdo {:?} flat {flat} near_nom {near_nom} (nominal {vnom:?}) reg_ok {reg_ok}", m.get("line_reg"), m.get("vdo")));
                 // the output follows the input above the part's rating (LT3020 / LT3008 LTspice models, as in LTspice): a flat
                 // stretch of 2 V at the nominal (3 V without one) starting within 3 V of the output regulates there
-                let plateau = if reg_ok || !regulator_tracks_input(&plots) {
+                let plateau = if reg_ok || !(regulator_tracks_input(&plots) || regulator_collapses_at_top(&plots)) {
                     None
                 } else {
                     plots.first().and_then(regulator_plateau).filter(|&(lvl, _, a, b)| {
@@ -2440,6 +2495,22 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 }
                 let vout = plateau.map(|p| p.0).unwrap_or(vout);
                 if !reg_ok && plateau.is_none() {
+                    // an adjustable order that holds a flat 0.15-0.9 V stretch of 3 V or more (LT3020 ADJ: a 0.2 V reference behind
+                    // the 4x divider, 0.8 V, and the model rated 10 V lets the output follow the input above it) is read again with a
+                    // divider that puts the stretch near 2 V, above the 0.9 V clamp limit
+                    let low = if roles.contains(&"adj") && !flat && div.1 > 0.0 && fb_retries < 4 {
+                        plots.first().and_then(|p| regulator_plateau_above(p, 0.15)).filter(|&(lvl, _, a, b)| lvl > 0.15 && lvl <= 0.9 && b - a >= 3.0 && a < lvl + 3.0)
+                    } else {
+                        None
+                    };
+                    if let Some((lvl, _, _, _)) = low {
+                        let reff = lvl / (1.0 + div.0 / div.1);
+                        let top = ((2.0 / reff - 1.0) * 1000.0).round().max(1000.0);
+                        debug_log(format!("regulator {name} roles {roles:?}: flat {lvl:.3} V stretch below the 0.9 V limit, divider {top} / 1000 queued"));
+                        fb_retries += 1;
+                        queue.insert(qi, (vmax, ci, (top, 1000.0)));
+                        continue;
+                    }
                     if vmax.abs() < 30.0 && hv_retries < 4 && (regulator_tracks_input(&plots) || vout > 0.6 * vmax.abs()) {
                         hv_retries += 1;
                         retried_hv = true;
@@ -3578,6 +3649,44 @@ IQ IN GND 1m
     }
 
     #[test]
+    fn point_two_volt_reference_behind_the_divider_is_read_with_a_larger_one() {
+        // LT3020 ADJ: 0.2 V reference, rated 10 V, follows the input above it. The 4x divider reads 0.8 V (below the 0.9 V limit)
+        let lib = ".subckt LREG IN FB OUT GND
+BO int GND V=V(IN,GND)>10 ? V(IN,GND)-0.3 : min(max(1e4*(0.2-V(FB,GND)), 0), max(V(IN,GND)-0.3, 0))
+RO int OUT 0.1
+RFB FB GND 1G
+IQ IN GND 1m
+.ends
+";
+        let Some(o) = regulator_outcome("lowref", lib, "LREG") else { return };
+        assert!(o.status == "works" || o.status == "converted", "{o:?}");
+        assert!((o.m["vout"] - 2.0).abs() < 0.15, "{:?}", o.m);
+    }
+
+    #[test]
+    fn regulator_that_shuts_down_above_its_input_rating_is_read_on_its_plateau() {
+        // LT1584: the base-drive limit (71.9m - 6.4m * V(in,out)) reaches zero at 11.2 V across the pass element, so the output
+        // regulates from 4.5 V to 14.5 V of input and then collapses; the top of a 15 V sweep reads a collapsed output
+        let lib = ".subckt FOLD IN GND OUT
+BO int GND V=V(IN,GND)>13 ? 0 : min(3.3, max(V(IN,GND)-1, 0))
+RO int OUT 0.1
+IQ IN GND 1m
+.ends
+";
+        let Some(o) = regulator_outcome("fold", lib, "FOLD") else { return };
+        assert_eq!(o.status, "works", "{o:?}");
+        assert!((o.m["vout"] - 3.3).abs() < 0.05, "{:?}", o.m);
+    }
+
+    #[test]
+    fn ltc3025_version_digit_is_not_a_voltage() {
+        assert_eq!(nominal_vout("LTC3025-1"), None);
+        assert_eq!(nominal_vout("LTC3025-2"), Some(1.2));
+        assert_eq!(nominal_vout("LTC3025-4"), Some(1.8));
+        assert_eq!(nominal_vout("LT1584-3.3"), Some(3.3));
+    }
+
+    #[test]
     fn low_voltage_ldo_passes_and_a_diode_clamp_does_not() {
         // 0.75 V output, 0.9 V drop-out: reaches 98 % of it at 1.65 V input
         let lv = ".subckt LV IN OUT GND
@@ -3685,6 +3794,9 @@ PINATTR SpiceOrder 2
         assert_eq!(name_role("VEN", Class::Regulator), Some("en"));
         assert_eq!(name_role("NR/FB", Class::Regulator), Some("adj"));
         assert_eq!(name_role("ON_OFF", Class::Regulator), Some("enl"));
+        // LT1580 `POWER` / `CONTROL`
+        assert_eq!(name_role("POWER", Class::Regulator), Some("in"));
+        assert_eq!(name_role("CONTROL", Class::Regulator), Some("en"));
     }
 
     #[test]
