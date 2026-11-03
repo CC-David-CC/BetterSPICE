@@ -49,7 +49,44 @@ pub fn set_worker_command(program: PathBuf, args: Vec<String>) {
 
 /// How many ngspice runs may go at once (the Threads setting; clamped to 1..=64). 1 = in-process only.
 pub fn set_parallel(n: usize) {
-    PARALLEL.store(n.clamp(1, 64), Ordering::Relaxed);
+    let n = n.clamp(1, 64);
+    PARALLEL.store(n, Ordering::Relaxed);
+    // a lower setting closes the idle workers it no longer allows (Threads 1: all of them)
+    let extra: Vec<(Worker, Instant)> = {
+        let mut idle = IDLE.lock().unwrap_or_else(|e| e.into_inner());
+        let keep = n - 1;
+        if idle.len() > keep {
+            let k = idle.len() - keep;
+            idle.drain(..k).collect()
+        } else {
+            vec![]
+        }
+    };
+    drop(extra);
+}
+
+/// Close the workers idle for [`IDLE_FOR`] (killed and waited for outside the lock). Returns how many.
+fn reap_idle() -> usize {
+    let old: Vec<(Worker, Instant)> = {
+        let mut idle = IDLE.lock().unwrap_or_else(|e| e.into_inner());
+        let (old, keep): (Vec<_>, Vec<_>) = idle.drain(..).partition(|(_, t)| t.elapsed() >= IDLE_FOR);
+        *idle = keep;
+        old
+    };
+    old.len()
+}
+
+/// Park a worker for the next run; a background thread closes it once it has been idle for [`IDLE_FOR`] (workers
+/// used to stay until the next run, so one parameter step on Auto left a worker process per core for the session).
+fn park(w: Worker) {
+    IDLE.lock().unwrap_or_else(|e| e.into_inner()).push((w, Instant::now()));
+    static REAPER: std::sync::Once = std::sync::Once::new();
+    REAPER.call_once(|| {
+        let _ = std::thread::Builder::new().name("ngspice-worker-reaper".into()).spawn(|| loop {
+            std::thread::sleep(Duration::from_secs(10));
+            reap_idle();
+        });
+    });
 }
 
 /// ngspice runs in flight in worker processes.
@@ -156,11 +193,8 @@ pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result
         }
     }
     let _slot = Slot;
-    let w = {
-        let mut idle = IDLE.lock().unwrap_or_else(|e| e.into_inner());
-        idle.retain(|(_, t)| t.elapsed() < IDLE_FOR);
-        idle.pop().map(|(w, _)| w)
-    };
+    reap_idle();
+    let w = IDLE.lock().unwrap_or_else(|e| e.into_inner()).pop().map(|(w, _)| w);
     let mut w = match w.or_else(spawn) {
         Some(w) => w,
         None => return None,
@@ -171,7 +205,7 @@ pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result
     BUSY.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| !Arc::ptr_eq(c, &w.child));
     match r {
         Ok(res) => {
-            IDLE.lock().unwrap_or_else(|e| e.into_inner()).push((w, Instant::now()));
+            park(w);
             Some(res)
         }
         Err(why) => {
@@ -315,6 +349,38 @@ pub fn worker_main() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stand-in worker process (reads stdin until it closes).
+    fn dummy() -> Worker {
+        #[cfg(windows)]
+        let mut cmd = Command::new("cmd");
+        #[cfg(windows)]
+        cmd.args(["/c", "more"]);
+        #[cfg(not(windows))]
+        let mut cmd = Command::new("cat");
+        let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().expect("dummy worker");
+        let stdin = child.stdin.take().unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        Worker { child: Arc::new(Mutex::new(child)), stdin, stdout }
+    }
+
+    #[test]
+    fn idle_workers_are_closed() {
+        // expired ones go on the next reap; a lower Threads setting closes the extra ones (1: all)
+        let old = Instant::now().checked_sub(IDLE_FOR + Duration::from_secs(1)).unwrap_or_else(Instant::now);
+        IDLE.lock().unwrap().push((dummy(), old));
+        IDLE.lock().unwrap().push((dummy(), Instant::now()));
+        IDLE.lock().unwrap().push((dummy(), Instant::now()));
+        if old.elapsed() >= IDLE_FOR {
+            assert_eq!(reap_idle(), 1);
+        }
+        let par = PARALLEL.load(Ordering::Relaxed);
+        set_parallel(2);
+        assert!(IDLE.lock().unwrap().len() <= 1);
+        set_parallel(1);
+        assert!(IDLE.lock().unwrap().is_empty());
+        PARALLEL.store(par, Ordering::Relaxed);
+    }
 
     #[test]
     fn results_cross_the_pipe_bit_for_bit() {
