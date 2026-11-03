@@ -1817,6 +1817,8 @@ pub fn measure_nport(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Resu
     })
 }
 
+mod seq;
+
 // ------------------------------------------------------------------------------------------------------ entry
 
 /// True when the live engine already gives the part an equivalent from its pin names (`auto_equiv`: gate drivers,
@@ -1832,6 +1834,25 @@ pub fn engine_covers(mpn: &str, pins: &[String]) -> bool {
     bs_engine::devices::subckt::auto_equiv(&part).is_some()
 }
 
+/// The sequential bench (`seq.rs`) for every reading of the pin names (JK, D flip-flop, latch). Ok(None) with `why` set when none fits.
+fn try_seq(job: &EquivJob, rig: &mut PinRig, names: &[String], vdd: f64, fam: &str, why: &mut Option<String>) -> Result<Option<EquivOut>, NgFail> {
+    let (vcc, gnd) = supply_pins(names);
+    for sp in seq::seq_pins(names) {
+        rig.nodes = vec!["0".into(); names.len()];
+        match seq::measure_seq(rig, names, &sp, vdd) {
+            Ok(Ok(c)) => return Ok(Some(seq::seq_record(job, &sp, &c, names, vdd, fam, vcc, gnd))),
+            Ok(Err(m)) => *why = Some(format!("seq-mismatch: {m}")),
+            Err(e) => {
+                if e.fatal || rig.dead {
+                    return Err(e);
+                }
+                *why = Some(format!("seq-run: {}", e.message.chars().take(160).collect::<String>()));
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// Which family a catalog entry goes to first, from its mpn and pin names.
 pub fn classify(mpn: &str, pins: &[String]) -> &'static str {
     if mos_nodes(pins).is_some() {
@@ -1842,6 +1863,8 @@ pub fn classify(mpn: &str, pins: &[String]) -> &'static str {
         "wide"
     } else if ff_pins(pins).is_some() {
         "dff"
+    } else if !seq::seq_pins(pins).is_empty() {
+        "seq"
     } else if cnt_pins(pins).is_some() {
         "counter"
     } else if tri_pins(pins).is_some() {
@@ -1894,7 +1917,7 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                 }
             }
         }
-    } else if mode == "wide" || mode == "dff" || mode == "counter" || mode == "tri" {
+    } else if mode == "wide" || mode == "dff" || mode == "seq" || mode == "counter" || mode == "tri" {
         let (fam, vdd) = logic_family(&job.mpn);
         let fail = |f: NgFail, rig: &PinRig| -> Option<NgFail> { (f.fatal || rig.dead).then_some(f) };
         match mode {
@@ -1925,6 +1948,15 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                             None => why = Some(format!("dff-run: {}", e.message.chars().take(160).collect::<String>())),
                         },
                     }
+                }
+                // a flip-flop the plain bench refuses (set / reset pins of the other polarity, enables): the sequential bench
+                if let Some(o) = try_seq(job, rig, names, vdd, fam, &mut why)? {
+                    return Ok(o);
+                }
+            }
+            "seq" => {
+                if let Some(o) = try_seq(job, rig, names, vdd, fam, &mut why)? {
+                    return Ok(o);
                 }
             }
             "tri" => {
@@ -2094,9 +2126,14 @@ mod tests {
         let Some(dir) = std::env::var_os("BSPICE_EQUIV_DIR") else { return };
         let all = crate::equiv::load_previous(std::path::Path::new(&dir));
         let (mut n, mut bad) = (0, vec![]);
-        for o in all.values().filter(|o| o.status == "fit" && matches!(o.family.as_str(), "nmos" | "pmos" | "not" | "and" | "or" | "nand" | "nor" | "xor" | "nport" | "gate" | "dff" | "counter4")) {
+        for o in all.values().filter(|o| o.status == "fit" && matches!(o.family.as_str(), "nmos" | "pmos" | "not" | "and" | "or" | "nand" | "nor" | "xor" | "nport" | "gate" | "dff" | "counter4" | "seq")) {
             let e = o.equiv.as_ref().unwrap();
             let mut npins = e.get("pins").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_u64()).max().map_or(0, |m| m as usize + 1)).unwrap_or(0);
+            if let Some(us) = e.get("units").and_then(|v| v.as_array()) {
+                for u in us {
+                    npins = npins.max(u.get("pins").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_u64()).max().map_or(0, |m| m as usize + 1)).unwrap_or(0));
+                }
+            }
             if let Some(pm) = e["p"].as_object() {
                 for k in pm.keys() {
                     if let Some(r) = k.strip_prefix('g') {
@@ -2115,13 +2152,16 @@ mod tests {
             for i in 1..npins {
                 parts.push(json!({ "id": format!("R{i}"), "type": "res", "pins": [[8 * i as i32, 0], [0, 4]], "p": { "r": 1e6 } }));
             }
-            parts.push(json!({ "id": "U1", "type": "subckt", "pins": pins, "p": { "model": "X", "modelId": "x", "pinout": pinout.join(" "), "equiv": { "type": e["type"], "variant": e.get("variant").cloned().unwrap_or(Value::Null), "p": e["p"], "pins": e.get("pins").cloned().unwrap_or(Value::Null), "approx": true, "how": o.how } } }));
+            parts.push(json!({ "id": "U1", "type": "subckt", "pins": pins, "p": { "model": "X", "modelId": "x", "pinout": pinout.join(" "), "equiv": { "type": e["type"], "variant": e.get("variant").cloned().unwrap_or(Value::Null), "p": e["p"], "pins": e.get("pins").cloned().unwrap_or(Value::Null), "units": e.get("units").cloned().unwrap_or(Value::Null), "approx": true, "how": o.how } } }));
             let mut part_obj = parts.pop().unwrap();
             if part_obj["p"]["equiv"]["variant"].is_null() {
                 part_obj["p"]["equiv"].as_object_mut().unwrap().remove("variant");
             }
             if part_obj["p"]["equiv"]["pins"].is_null() {
                 part_obj["p"]["equiv"].as_object_mut().unwrap().remove("pins");
+            }
+            if part_obj["p"]["equiv"]["units"].is_null() {
+                part_obj["p"]["equiv"].as_object_mut().unwrap().remove("units");
             }
             parts.push(part_obj);
             let doc = json!({ "bsc": 1, "name": "t", "parts": parts, "wires": [], "labels": [] });

@@ -8,9 +8,12 @@
 //
 // The loaders touch fetch / import.meta only when called, and the file imports nothing, so
 // `node --test ui/tests/equiv.test.mjs` runs the helpers.
+/** One engine part of a `multi` equivalent (a package of several flip-flops or latches): its own pin map into the subcircuit's pins. */
+export interface EquivUnit { type: string; variant?: string; p: Record<string, number | string>; pins: number[] }
+
 /** One record of model-equiv/<kind>.json. `equiv.pins[k]` = the subcircuit pin that feeds pin k of the engine part. */
 export interface EquivRec {
-  equiv: { type: string; variant?: string; p: Record<string, number>; pins?: number[] };
+  equiv: { type: string; variant?: string; p: Record<string, number>; pins?: number[]; units?: EquivUnit[] };
   /** fit error: RMS of |ln(Zmodel / Zvendor)| over `band` for passives, worst relative current error for diodes */
   err?: number; max?: number; band?: [number, number];
   /** the sentence the live view shows ("capacitor 100 nF, ESR 30 mΩ, ..., impedance fit within 3 % (100 Hz to 5 MHz)") */
@@ -19,7 +22,7 @@ export interface EquivRec {
 
 /** What is stored on the part as `p.equiv`: the engine's equivalent plus the marks the live view reports it by. */
 export interface PartEquiv {
-  type: string; variant?: string; p: Record<string, number>; pins?: number[];
+  type: string; variant?: string; p: Record<string, number>; pins?: number[]; units?: EquivUnit[];
   approx: true; err?: number; how?: string;
 }
 
@@ -28,6 +31,7 @@ export function partEquiv(rec: EquivRec): PartEquiv {
   const out: PartEquiv = { type: e.type, p: { ...e.p }, approx: true };
   if (e.variant) out.variant = e.variant;
   if (e.pins) out.pins = [...e.pins];
+  if (e.units) out.units = e.units.map((u) => ({ ...u, p: { ...u.p }, pins: [...u.pins] }));
   if (typeof rec.err === 'number') out.err = rec.err;
   if (rec.how) out.how = rec.how;
   return out;

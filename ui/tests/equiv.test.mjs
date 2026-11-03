@@ -86,3 +86,16 @@ test('multi-pin records (power MOSFET, gate, generic N-port) keep their pin map 
   assert.equal(ops.length, 1);
   assert.equal(ops[0].value.type, 'nport');
 });
+
+test('a multi-unit package keeps its units (a register of several flip-flops)', () => {
+  const reg = { equiv: { type: 'multi', p: {}, units: [{ type: 'gate', variant: 'ff_d_r_nq', p: { slow: 1, family: 'ls' }, pins: [2, 1, 0, 4] }, { type: 'gate', variant: 'ff_d_r_nq', p: { slow: 1, family: 'ls' }, pins: [3, 1, 0, 5] }] }, how: '2-unit package' };
+  const e = partEquiv(reg);
+  assert.equal(e.type, 'multi');
+  assert.equal(e.units.length, 2);
+  assert.deepEqual(e.units[1].pins, [3, 1, 0, 5]);
+  assert.equal(e.units[0].p.family, 'ls');
+  // a copy: editing the placed part's units does not change the catalog record
+  e.units[0].pins[0] = 9;
+  assert.equal(reg.equiv.units[0].pins[0], 2);
+});
+
