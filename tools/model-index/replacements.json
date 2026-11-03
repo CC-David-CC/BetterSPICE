@@ -1,7 +1,7 @@
 {
 "about":"catalog id -> working replacement (tools/model-index/replace.py; baked as replacedBy by bake.py)",
 "counts":{
-"broken":4295,
+"broken":4282,
 "encrypted":691,
 "replaced_broken":405,
 "external bench.json: id not in catalog":435,
