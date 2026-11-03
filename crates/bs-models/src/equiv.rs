@@ -1434,11 +1434,16 @@ pub fn load_previous(out: &Path) -> BTreeMap<String, EquivOut> {
     m
 }
 
-/// A multi-pin job whose worker died (ngspice crashed or hung on a specific bench) goes once more as the generic N-port, which
-/// is measured at an operating point and rarely brings ngspice down. None for any other result, or for a job that already is one.
+/// A multi-pin job whose worker died (ngspice crashed or hung on a specific bench) goes once more with the converted text only
+/// (many KiCad / Bordodynov digital libraries bring ngspice down as written and run as converted), and when that dies too as the
+/// generic N-port, which is measured at an operating point and rarely brings ngspice down. None for any other result, or for a job
+/// that already is the N-port.
 fn retry_as_nport(job: &EquivJob, o: &EquivOut) -> Option<EquivJob> {
     let died = o.status != "fit" && (o.dead || o.reason.starts_with("crash") || o.reason.starts_with("hang"));
-    (died && job.mode == "multi").then(|| EquivJob { mode: "nport".into(), ..job.clone() })
+    if !died || job.mode != "multi" {
+        return None;
+    }
+    Some(if job.native_only { EquivJob { mode: "nport".into(), ..job.clone() } } else { EquivJob { native_only: true, ..job.clone() } })
 }
 
 /// `bspice models equiv`.
@@ -1692,7 +1697,10 @@ mod tests {
     fn a_multi_pin_job_that_killed_ngspice_goes_again_as_the_nport() {
         let job = EquivJob { id: "x".into(), mpn: "SN74HC74".into(), kind: "logic".into(), path: Default::default(), line: 1, native_only: false, mode: "multi".into() };
         let crash = EquivOut::rejected(&job, "crash", "ngspice crashed the worker");
-        assert_eq!(retry_as_nport(&job, &crash).map(|j| j.mode), Some("nport".to_string()));
+        // first with the converted text only, then as the N-port
+        let first = retry_as_nport(&job, &crash).unwrap();
+        assert_eq!((first.mode.as_str(), first.native_only), ("multi", true));
+        assert_eq!(retry_as_nport(&first, &crash).map(|j| j.mode), Some("nport".to_string()));
         let hang = EquivOut::rejected(&job, "hang", "no answer");
         assert!(retry_as_nport(&job, &hang).is_some());
         // a worker that went dead during a bench and gave up

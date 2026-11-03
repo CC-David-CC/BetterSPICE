@@ -233,6 +233,11 @@ pub fn reg_pins(names: &[String]) -> Vec<RegPins> {
         let stripped: Vec<String> = names.iter().enumerate().map(|(k, n)| if signals.contains(&k) { n[1..].to_string() } else { n.clone() }).collect();
         return reg_pins(&stripped);
     }
+    // the same with a unit letter at the end (`CPA MRA Q0A ..`, `CLKA ENAA RSTA Q1A ..`)
+    if signals.len() >= 3 && signals.iter().all(|&k| names[k].len() > 2 && names[k].to_ascii_uppercase().ends_with('A') && names[k][..names[k].len() - 1].chars().all(|c| c.is_ascii_alphanumeric())) && !signals.iter().any(|&k| names[k].eq_ignore_ascii_case("QA")) {
+        let stripped: Vec<String> = names.iter().enumerate().map(|(k, n)| if signals.contains(&k) { n[..n.len() - 1].to_string() } else { n.clone() }).collect();
+        return reg_pins(&stripped);
+    }
     let mut v = vec![];
     if let Some(c) = cnt_reading(names, false) {
         v.push(c);
@@ -277,7 +282,13 @@ fn cnt_reading(names: &[String], dec: bool) -> Option<RegPins> {
             open.push(k);
             continue;
         }
-        let (r, l, _) = control(&w, false)?;
+        // 74393 / 7493: the clock input is called A when no pin is named like a clock
+        let has_clk = names.iter().any(|n| control(&word(n).0, false).is_some_and(|c| c.0 == RR::Clk));
+        let (r, l, _) = match control(&w, false) {
+            Some(c) => c,
+            None if w == "A" && !has_clk => (RR::Clk, false, true),
+            None => return None,
+        };
         roles.push((r, k, low || l));
     }
     // a counter has no serial input and no mode pins
@@ -957,6 +968,7 @@ fn measure_reg_at(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64) ->
     let guess: Vec<bool> = flip.iter().map(|&k| guess_idle(&rp.ins[k])).collect();
     let cands = candidates(rp);
     let mut best_activity = 0;
+    let mut late = false;
     let dbg = std::env::var_os("BSPICE_EQUIV_DEBUG").is_some();
     for (round, combo) in level_combos(&guess, 6).into_iter().enumerate() {
         let mut idle: Vec<bool> = rp.ins.iter().map(guess_idle).collect();
@@ -984,6 +996,16 @@ fn measure_reg_at(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64) ->
                 // the run must have exercised the unit
                 if act >= 12 {
                     let tpd = delay(&p, rp, cfg, &st, vdd);
+                    // storage registers and decoded counters are read from samples 0.3 us after the edges: a model whose delay is not
+                    // measurable there (slower than 400 ns, or not found) is not trusted to have matched for the right reason
+                    let needs_tpd = match rp.spec {
+                        RegSpec::Sr(r) => r.lat || r.il || r.kb,
+                        RegSpec::Cnt(c) => c.dec > 0,
+                    };
+                    if needs_tpd && tpd.is_none() {
+                        late = true;
+                        continue;
+                    }
                     return Ok(Ok(RegCheck { cfg: *cfg, tpd }));
                 }
             }
@@ -1004,7 +1026,9 @@ fn measure_reg_at(rig: &mut PinRig, names: &[String], rp: &RegPins, vdd: f64) ->
             }
         }
     }
-    Ok(Err(if best_activity > 0 {
+    Ok(Err(if late {
+        "a reading matches but the model's clock-to-output delay is not measurable within 400 ns, too slow for the 0.3 us sampling of the bench".into()
+    } else if best_activity > 0 {
         format!("a reading matches but the pseudo-random run changed the state only {best_activity} times, too few to decide")
     } else {
         "no reading (clock edge, modulus, synchronous or asynchronous clear / load, polarity of the controls) reproduces the outputs of the vendor model over 70 pseudo-random clock slots".into()
