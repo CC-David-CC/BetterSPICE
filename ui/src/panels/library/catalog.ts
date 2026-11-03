@@ -173,8 +173,11 @@ function fromCatalog(r: Raw, kind: string): Model {
   const st = str(r.st);
   // `p`: Cadence-encrypted, runs in PSpice (bspice models validate through PSpice for TI): usable, not "encrypted"
   const status = st === 'p' ? 'ok' : r.encrypted || st === 'e' ? 'enc' : st === 'b' ? 'bad' : st === 'c' ? 'cv' : st === 'w' ? 'ok' : 'cv';
+  // the jfet kind holds both channels: a `.model … PJF` card is a P-channel JFET (Assign model on a pjf part listed none,
+  // and an njf part listed the P-channel cards)
+  const type = kind === 'jfet' && str(r.type).toUpperCase() === 'MODEL:PJF' ? 'pjf' : k[1];
   const m = normalise({ kind, mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
-    dialect: DIALECT[d] ?? (d || 'SPICE'), status, cat: k[0], type: k[1], variant: k[2], file: r.file, id: r.id, source: r.source });
+    dialect: DIALECT[d] ?? (d || 'SPICE'), status, cat: k[0], type, variant: k[2], file: r.file, id: r.id, source: r.source });
   if (Array.isArray(r.pins)) m.pins = (r.pins as unknown[]).map(str);
   if (st === 'p') m.pspice = true;
   m.card = str(r.type);
@@ -304,6 +307,8 @@ export const CATEGORY_KINDS: Record<string, string[]> = {
 };
 /** Catalog kinds compatible with a device type (model dialog). */
 export function kindsForType(type: string): string[] {
+  // P-channel JFETs are listed under jfet with the N-channel ones (their fits say `pjf`)
+  if (type === 'pjf') return ['jfet'];
   return Object.entries(KIND_TO).filter(([, v]) => v[1] === type).map(([k]) => k);
 }
 
