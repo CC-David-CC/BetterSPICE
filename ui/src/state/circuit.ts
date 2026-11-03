@@ -54,6 +54,9 @@ export const filePath = signal<string | null>(null);
 export const dirty = signal(false);
 /** The root as last opened or saved: undo / redo back to it clears `dirty` (steps restore the same objects). */
 let savedRoot: BscDoc | null = null;
+/** `savedRoot` plus bookkeeping the user did not edit (ApplyOptions.history false): undo / redo back to it is unedited too.
+ *  Kept apart from savedRoot, which must stay what is on disk (fileChangedOnDisk). */
+let cleanRoot: BscDoc | null = null;
 export const canUndo = signal(false);
 export const canRedo = signal(false);
 /** Last N activity entries (newest last). AG3's activity panel can read this or subscribe with onActivity. */
@@ -180,6 +183,9 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   else { undoStack.push({ before: prevRoot, after: newRoot, path, summary, merge: opts.merge, time: now }); if (undoStack.length > 300) undoStack.shift(); }
   if (opts.history !== false) redoStack.length = 0;
   batch(() => {
+    // bookkeeping on an unedited document (an equivalent attached on open, the analysis last run) keeps it unedited:
+    // undo back to this state cleared `dirty` only for the root as opened, so an edit and its undo left it "unsaved"
+    if (opts.history === false && (prevRoot === savedRoot || prevRoot === cleanRoot)) cleanRoot = newRoot;
     root.value = newRoot;
     doc.value = shown;
     if (opts.history !== false) dirty.value = true;
@@ -261,7 +267,7 @@ function restore(r: BscDoc, path: SheetRef[], author: Author, summary: string) {
   if (!d) { p = []; d = r; }
   const view = d;
   const moved = JSON.stringify(p) !== JSON.stringify(sheetPath.peek());
-  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = r !== savedRoot; pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
+  batch(() => { root.value = r; sheetPath.value = p; doc.value = view; dirty.value = r !== savedRoot && r !== cleanRoot; pruneSelection(view, prev); syncHist(); if (moved) fitRequest.value++; });
   record(author, summary, [], []);
   emit({ ops: [], author, kind: 'topology', doc: view, prev, history: true, root: r, path: p });
 }
@@ -311,7 +317,7 @@ export function openDoc(json: string | object, path: string | null = null, autho
     { const st = sheetTabs.peek(), id = activeDoc.peek(); if (st[id]) { const rest = { ...st }; delete rest[id]; sheetTabs.value = rest; } }
     filePath.value = path;
     dirty.value = false;
-    savedRoot = d;
+    savedRoot = d; cleanRoot = null;
     syncHist();
     fitRequest.value++;
     setExample(activeDoc.peek(), false); // markExample() after this when it is one
@@ -360,7 +366,7 @@ export function reloadDoc(json: string | object, author: Author = 'file'): strin
     pruneSelection(v, prevView);
     flash.value = { ids: changed, until: performance.now() + 1600 };
     // the document now is the file on disk: saved (undo back to the edits before the reload marks it edited again)
-    savedRoot = d;
+    savedRoot = d; cleanRoot = null;
     dirty.value = false;
     syncHist();
   });
@@ -387,7 +393,7 @@ export function fileChangedOnDisk(text: string): boolean {
   const s = serialize(d);
   return s !== serialize() && (!savedRoot || s !== serialize(savedRoot));
 }
-export function markUnsaved() { savedRoot = null; dirty.value = true; }
+export function markUnsaved() { savedRoot = null; cleanRoot = null; dirty.value = true; }
 /** The document now on disk is `r` (default: the current root) of tab `tab` (default: the active one). A save that
  *  finished after more edits, or after the user switched tabs, marks only what it wrote. */
 export function markSaved(path?: string, r: BscDoc = root.peek(), tab: number = activeDoc.peek()) {
@@ -395,12 +401,12 @@ export function markSaved(path?: string, r: BscDoc = root.peek(), tab: number = 
     const st = tabStates.get(tab);
     if (!st) return;
     if (path) st.file = path;
-    st.saved = r; st.dirty = st.root !== r;
+    st.saved = r; st.clean = null; st.dirty = st.root !== r;
     docs.value = docs.peek().map(t => (t.id === tab ? { ...t, path: st.file, title: titleOf(st.file, st.root), dirty: st.dirty, example: false } : t));
     return;
   }
   if (path) filePath.value = path;
-  savedRoot = r; dirty.value = root.peek() !== r;
+  savedRoot = r; cleanRoot = null; dirty.value = root.peek() !== r;
   setExample(tab, false); // a saved copy is the user's circuit
 }
 
@@ -659,6 +665,7 @@ export async function openSheet(sheetId: string, loader?: (file: string) => Prom
     r = replaceAtPath(r, sheetPath.peek(), withChild);
     // loading a file is not an edit: undoing every edit made after it leaves the circuit saved again
     if (savedRoot === was) savedRoot = r;
+    if (cleanRoot === was) cleanRoot = r;
   }
   goTo(path, child!, r);
   return true;
@@ -751,7 +758,7 @@ export function liveSheetTabs(tab: number): { ids: string[]; name: string }[] {
 /* ------------------------------------------------------------ document tabs */
 /** `name` is the circuit's own name (doc.name); `example`: an opened example, not the user's file until saved. */
 export interface DocTab { id: number; title: string; name: string; path: string | null; dirty: boolean; example?: boolean }
-interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[]; diags: Diag[]; notes: Annotation[]; authors: Record<string, Author>; sheetFiles: Map<string, BscDoc> }
+interface TabState { root: BscDoc; path: SheetRef[]; file: string | null; dirty: boolean; saved: BscDoc | null; clean: BscDoc | null; undo: Step[]; redo: Step[]; view: { zoom: number; cx: number; cy: number }; selection: string[]; diags: Diag[]; notes: Annotation[]; authors: Record<string, Author>; sheetFiles: Map<string, BscDoc> }
 const tabStates = new Map<number, TabState>();
 let tabSeq = 1;
 const titleOf = (path: string | null, d: BscDoc) => (path ? path.split(/[\\/]/).pop()! : (d.name || 'untitled').replace(/[^\w.-]+/g, '_').toLowerCase() + '.bsc');
@@ -776,7 +783,7 @@ effect(() => { filePath.value; dirty.value; refreshTabInfo(); });
 
 function stashActive() {
   tabStates.set(activeDoc.peek(), {
-    root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(), saved: savedRoot,
+    root: root.peek(), path: sheetPath.peek(), file: filePath.peek(), dirty: dirty.peek(), saved: savedRoot, clean: cleanRoot,
     undo: undoStack.splice(0), redo: redoStack.splice(0), view: { ...view.peek() }, selection: selection.peek(), diags: docDiags.peek(), notes: annotations.peek(), authors: lastAuthor.peek(), sheetFiles: new Map(loadedSheetFiles),
   });
   refreshTabInfo();
@@ -792,7 +799,7 @@ function restoreTab(id: number) {
   undoStack.push(...st.undo); redoStack.push(...st.redo);
   batch(() => {
     root.value = st.root; sheetPath.value = resolvePath(st.root, st.path) ? st.path : []; doc.value = v;
-    filePath.value = st.file; dirty.value = st.dirty; savedRoot = st.saved; selection.value = st.selection; highlights.value = null;
+    filePath.value = st.file; dirty.value = st.dirty; savedRoot = st.saved; cleanRoot = st.clean; selection.value = st.selection; highlights.value = null;
     // pinned notes and AI badges belong to the tab (switching away and back dropped them)
     lastAuthor.value = st.authors; annotations.value = st.notes; docDiags.value = st.diags;
     loadedSheetFiles.clear(); for (const [k, v] of st.sheetFiles) loadedSheetFiles.set(k, v);
