@@ -265,7 +265,7 @@ fn seq_pins(v: &str) -> Option<&'static [&'static str]> {
 // or, with `last`, only `q` and `qn` of the last stage (`nq`: only `q`). Parameters: `neg`, `inv` (bit 0 `en`, 1 `clr`, 2 `ld`), `sclr`, `sld`.
 // Stage k+1 takes stage k on a right shift.
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CntSpec {
     pub n: u32,
     pub dn: bool,
@@ -273,6 +273,8 @@ pub struct CntSpec {
     pub en: u32,
     pub clr: bool,
     pub ld: bool,
+    /// decoded outputs (4017 / 4022): this many outputs `q0 ..`, one of them high (the count), instead of the binary count
+    pub dec: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -287,7 +289,7 @@ pub struct CntCfg {
 impl CntCfg {
     pub fn of(p: &Part, s: &CntSpec) -> CntCfg {
         let full = 1u32 << s.n;
-        let m = p.num("mod", full as f64) as u32;
+        let m = p.num("mod", if s.dec > 0 { s.dec as f64 } else { full as f64 }) as u32;
         CntCfg { neg: p.num("neg", 0.0) >= 0.5, modulus: if (2..=full).contains(&m) { m } else { full }, inv: p.num("inv", 0.0) as u32, sclr: p.num("sclr", 0.0) >= 0.5, sld: p.num("sld", 0.0) >= 0.5 }
     }
 }
@@ -299,9 +301,16 @@ pub fn cnt_parse(v: &str) -> Option<(CntSpec, bool)> {
     if !(1..=16).contains(&n) {
         return None;
     }
-    let mut s = CntSpec { n, dn: false, ud: false, en: 0, clr: false, ld: false };
+    let mut s = CntSpec { n, ..Default::default() };
     let mut p = false;
     for t in it {
+        if let Some(d) = t.strip_prefix("dec").and_then(|d| d.parse::<u32>().ok()) {
+            if !(2..=(1 << n)).contains(&d) {
+                return None;
+            }
+            s.dec = d;
+            continue;
+        }
         match t {
             "dn" => s.dn = true,
             "ud" => s.ud = true,
@@ -366,11 +375,19 @@ impl CntSpec {
             v.push("ld".into());
             v.extend((0..self.n).map(|k| format!("d{k}")));
         }
-        v.extend((0..self.n).map(|k| format!("q{k}")));
+        v.extend((0..self.nout() as u32).map(|k| format!("q{k}")));
         if powered {
             v.extend(["VCC".to_string(), "GND".to_string()]);
         }
         v
+    }
+    /// Number of output pins.
+    pub fn nout(&self) -> usize {
+        if self.dec > 0 {
+            self.dec as usize
+        } else {
+            self.n as usize
+        }
     }
 }
 
@@ -422,10 +439,14 @@ pub fn cnt_step(s: &CntSpec, c: &CntCfg, st: &mut u64, i: u64, p: u64) -> u64 {
         }
     }
     *st = v;
-    v
+    if s.dec > 0 {
+        1u64 << v.min(63)
+    } else {
+        v
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SrSpec {
     pub n: u32,
     pub ser2: bool,
@@ -437,19 +458,45 @@ pub struct SrSpec {
     pub last: bool,
     /// with `last`: no complementary output
     pub nq: bool,
+    /// the first stage is a JK flip-flop (`ser` = J, `kb` = K-bar): 74195 / 74199
+    pub kb: bool,
+    /// output storage register (595 / 594 / 4094): the outputs `q0 ..` are the register, clocked by `lclk`
+    pub lat: bool,
+    /// input storage register (597): the parallel data enter a register clocked by `lclk`; the shift register loads from it
+    pub il: bool,
+    /// the storage register has its own clear `lclr` (594)
+    pub lclr: bool,
+    /// output enable `oe` for the storage register outputs (595 / 594 / 4094)
+    pub oe: bool,
+    /// serial output `qs` after the stage outputs: the last stage of the shift register, ahead of the storage register
+    pub qs: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SrCfg {
     pub neg: bool,
     pub inv: u32,
     pub sclr: bool,
     pub sld: bool,
+    /// a simultaneous shift and storage clock: the register takes the shifted value (default: the value before the shift)
+    pub lpost: bool,
+    /// the storage register is transparent while its clock is active (4094 strobe), not edge-triggered
+    pub ltrans: bool,
+    /// the clock inhibit `en` does not stop a parallel load (74166)
+    pub inhl: bool,
 }
 
 impl SrCfg {
     pub fn of(p: &Part) -> SrCfg {
-        SrCfg { neg: p.num("neg", 0.0) >= 0.5, inv: p.num("inv", 0.0) as u32, sclr: p.num("sclr", 0.0) >= 0.5, sld: p.num("sld", 0.0) >= 0.5 }
+        SrCfg {
+            neg: p.num("neg", 0.0) >= 0.5,
+            inv: p.num("inv", 0.0) as u32,
+            sclr: p.num("sclr", 0.0) >= 0.5,
+            sld: p.num("sld", 0.0) >= 0.5,
+            lpost: p.num("lpost", 0.0) >= 0.5,
+            ltrans: p.num("ltrans", 0.0) >= 0.5,
+            inhl: p.num("inhl", 0.0) >= 0.5,
+        }
     }
 }
 
@@ -459,10 +506,16 @@ pub fn sr_parse(v: &str) -> Option<(SrSpec, bool)> {
     if !(2..=32).contains(&n) {
         return None;
     }
-    let mut s = SrSpec { n, ser2: false, sl: false, m2: false, en: false, clr: false, ld: false, last: false, nq: false };
+    let mut s = SrSpec { n, ..Default::default() };
     let mut p = false;
     for t in it {
         match t {
+            "jk" => s.kb = true,
+            "lat" => s.lat = true,
+            "il" => s.il = true,
+            "lclr" => s.lclr = true,
+            "oe" => s.oe = true,
+            "qs" => s.qs = true,
             "ser2" => s.ser2 = true,
             "sl" => s.sl = true,
             "m2" => s.m2 = true,
@@ -475,6 +528,9 @@ pub fn sr_parse(v: &str) -> Option<(SrSpec, bool)> {
             _ => return None,
         }
     }
+    if (s.lat && s.il) || (s.lclr && !s.lat) || (s.oe && !s.lat) || (s.lat && s.last) {
+        return None;
+    }
     Some((s, p))
 }
 
@@ -483,15 +539,23 @@ struct SrIx {
     ser: usize,
     ser2: Option<usize>,
     sl: Option<usize>,
+    kb: Option<usize>,
     s0: Option<usize>,
     clr: Option<usize>,
     ld: Option<usize>,
+    lclk: Option<usize>,
+    lclr: Option<usize>,
+    oe: Option<usize>,
     d0: usize,
 }
 
 impl SrSpec {
     fn has_data(&self) -> bool {
-        self.ld || self.m2
+        self.ld || self.m2 || self.il
+    }
+    /// Number of output pins (stages or the last stage, plus the serial output).
+    pub fn nout(&self) -> usize {
+        (if self.last { if self.nq { 1 } else { 2 } } else { self.n as usize }) + self.qs as usize
     }
     fn ix(&self) -> SrIx {
         let mut k = 1;
@@ -505,13 +569,17 @@ impl SrSpec {
         let ser = take(true).unwrap();
         let ser2 = take(self.ser2);
         let sl = take(self.sl);
+        let kb = take(self.kb);
         let s0 = take(self.m2);
         if self.m2 {
             let _s1 = take(true);
         }
         let clr = take(self.clr);
         let ld = take(self.ld);
-        SrIx { en, ser, ser2, sl, s0, clr, ld, d0: k }
+        let lclk = take(self.lat || self.il);
+        let lclr = take(self.lclr);
+        let oe = take(self.oe);
+        SrIx { en, ser, ser2, sl, kb, s0, clr, ld, lclk, lclr, oe, d0: k }
     }
     pub fn pin_list(&self, powered: bool) -> Vec<String> {
         let mut v = vec!["clk".to_string()];
@@ -525,6 +593,9 @@ impl SrSpec {
         if self.sl {
             v.push("sl".into());
         }
+        if self.kb {
+            v.push("kb".into());
+        }
         if self.m2 {
             v.extend(["s0".to_string(), "s1".to_string()]);
         }
@@ -533,6 +604,15 @@ impl SrSpec {
         }
         if self.ld {
             v.push("ld".into());
+        }
+        if self.lat || self.il {
+            v.push("lclk".into());
+        }
+        if self.lclr {
+            v.push("lclr".into());
+        }
+        if self.oe {
+            v.push("oe".into());
         }
         if self.has_data() {
             v.extend((0..self.n).map(|k| format!("d{k}")));
@@ -545,6 +625,9 @@ impl SrSpec {
         } else {
             v.extend((0..self.n).map(|k| format!("q{k}")));
         }
+        if self.qs {
+            v.push("qs".into());
+        }
         if powered {
             v.extend(["VCC".to_string(), "GND".to_string()]);
         }
@@ -555,23 +638,49 @@ impl SrSpec {
     }
 }
 
-/// One evaluation of a shift register (see `cnt_step`). Returns the output bits (the stages, or q and qn with `last`).
+/// Is the output enable of the storage register asserted for inputs `i` (`oe` pin, high unless `inv` bit 4)? True without the pin.
+pub fn sr_oe(s: &SrSpec, c: &SrCfg, i: u64) -> bool {
+    match s.ix().oe {
+        Some(k) => (i >> k & 1 == 1) != (c.inv >> 4 & 1 == 1),
+        None => true,
+    }
+}
+
+/// One evaluation of a shift register (see `cnt_step`). Returns the output bits (the stages or the storage register, or q and qn
+/// with `last`; the serial output `qs` after them). The state holds the stages in bits 0 .. n and the storage register above.
+/// `inv` bits: 0 `en`, 1 `clr`, 2 `ld`, 3 `lclr`, 4 `oe`, 5 `kb` (the pin is K, not K-bar), 6 `lclk` (active low / falling edge).
 pub fn sr_step(s: &SrSpec, c: &SrCfg, st: &mut u64, i: u64, p: u64) -> u64 {
     let ix = s.ix();
     let b = |k: usize| i >> k & 1 == 1;
     let edge = if c.neg { !b(0) && p & 1 == 1 } else { b(0) && p & 1 == 0 };
     let ctl = |k: Option<usize>, bit: u32| k.is_some_and(|k| b(k) != (c.inv >> bit & 1 == 1));
     let mask = (1u64 << s.n) - 1;
+    let has_l = s.lat || s.il;
     let mut v = *st & mask;
+    let mut lv = if has_l { (*st >> s.n) & mask } else { 0 };
+    let v_old = v;
     let clr = ctl(ix.clr, 1);
     let ld = ctl(ix.ld, 2);
-    let data = if s.has_data() { (i >> ix.d0) & mask } else { 0 };
+    // the storage clock: level and edge (a transparent register follows while it is active)
+    let lk = |q: u64| ix.lclk.is_some_and(|k| (q >> k & 1 == 1) != (c.inv >> 6 & 1 == 1));
+    let (l_now, l_edge) = (lk(i), lk(i) && !lk(p));
+    let l_take = l_edge || (c.ltrans && l_now);
+    if s.il && l_take {
+        lv = (i >> ix.d0) & mask;
+    }
+    let data = if s.il { lv } else if s.has_data() { (i >> ix.d0) & mask } else { 0 };
+    let en_ok = ix.en.is_none() || ctl(ix.en, 0);
     if clr && !c.sclr {
         v = 0;
     } else if ld && !c.sld {
         v = data;
-    } else if edge && (ix.en.is_none() || ctl(ix.en, 0)) {
-        let ser = b(ix.ser) && ix.ser2.is_none_or(b);
+    } else if edge && (en_ok || (c.inhl && ld)) {
+        let mut ser = b(ix.ser) && ix.ser2.is_none_or(b);
+        if let Some(k) = ix.kb {
+            // JK first stage: J = ser, K-bar = kb (74195)
+            let (j, kbar, q0) = (b(ix.ser), b(k) != (c.inv >> 5 & 1 == 1), v & 1 == 1);
+            ser = (j && !q0) || (kbar && q0);
+        }
         let right = |v: u64| ((v << 1) | ser as u64) & mask;
         if clr {
             v = 0;
@@ -588,13 +697,34 @@ pub fn sr_step(s: &SrSpec, c: &SrCfg, st: &mut u64, i: u64, p: u64) -> u64 {
             v = right(v);
         }
     }
-    *st = v;
-    if s.last {
+    if s.lat {
+        if ctl(ix.lclr, 3) {
+            lv = 0;
+        } else if l_take {
+            lv = if c.ltrans || c.lpost { v } else { v_old };
+        }
+    }
+    *st = v | if has_l { lv << s.n } else { 0 };
+    let mut o = if s.last {
         let q = v >> (s.n - 1) & 1;
-        q | (q ^ 1) << 1
+        if s.nq {
+            q
+        } else {
+            q | (q ^ 1) << 1
+        }
+    } else if s.lat {
+        if sr_oe(s, c, i) {
+            lv
+        } else {
+            0
+        }
     } else {
         v
+    };
+    if s.qs {
+        o |= (v >> (s.n - 1) & 1) << s.n;
     }
+    o
 }
 
 /// Pin names of a counter or shift-register variant (leaked once per variant string).
@@ -847,12 +977,12 @@ impl Chip {
                 let pins = gate_pins(v).unwrap();
                 let nin = s.ix().nin;
                 let c = CntCfg::of(p, &s);
-                return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + s.n as usize], Func::Cnt { s, c }, Family::Hc);
+                return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + s.nout()], Func::Cnt { s, c }, Family::Hc);
             }
             if let Some((s, _)) = sr_parse(v) {
                 let pins = gate_pins(v).unwrap();
                 let nin = s.nin();
-                let nout = if s.last && !s.nq { 2 } else if s.last { 1 } else { s.n as usize };
+                let nout = s.nout();
                 return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + nout], Func::Shift { s, c: SrCfg::of(p) }, Family::Hc);
             }
             let Some((b, _)) = gate_split(v) else { return Err(variant_err(p, GATE_BASE)) };
@@ -1281,7 +1411,8 @@ impl Chip {
                 let mut v = self.st[0];
                 let o = sr_step(&s, &c, &mut v, i, p);
                 self.st[0] = v;
-                (o, all)
+                // a disabled storage register leaves its outputs open (the serial output stays driven)
+                (o, if sr_oe(&s, &c, i) { all } else { all & !((1u64 << s.n) - 1) })
             }
             Func::Tri { inv } => {
                 // ins: oe (or nOE for 1g125), in
@@ -1662,6 +1793,25 @@ mod reg_tests {
     }
 
     #[test]
+    fn decoded_counter_4017() {
+        // clk en(low) clr, ten decoded outputs
+        let (s, _) = cnt_parse("cnt4_dec10_en_clr").unwrap();
+        assert_eq!(s.pin_list(false).len(), 3 + 10);
+        let c = CntCfg::of(&Part { id: "U1".into(), kind: "gate".into(), variant: Some("cnt4_dec10_en_clr".into()), pins: vec![], nets: vec![], p: Default::default() }, &s);
+        assert_eq!(c.modulus, 10);
+        let c = CntCfg { inv: 0b10, ..c };
+        let (clk, en, clr) = (1u64, 2u64, 4u64);
+        let o = run(&s, &c, &[0, clk, 0, clk, 0, clk | en, 0, clr, 0]);
+        assert_eq!((o[0], o[1], o[3], o[5], o[7]), (1, 2, 4, 4, 1), "one-hot outputs; held while the enable pin is high; clear");
+        // wraps after the tenth count
+        let mut v = vec![0];
+        for _ in 0..10 {
+            v.extend([clk, 0]);
+        }
+        assert_eq!(run(&s, &c, &v).last().copied(), Some(1));
+    }
+
+    #[test]
     fn variants_and_pins() {
         let (s, p) = cnt_parse("cnt4_dn_en2_clr_ld_p").unwrap();
         assert!(p && s.dn && s.en == 2 && s.clr && s.ld && s.n == 4);
@@ -1767,7 +1917,7 @@ mod reg_tests {
     fn shift_register_164_with_two_serial_inputs_and_async_clear() {
         // clk ser ser2 clr(active low via inv bit 1)
         let (s, _) = sr_parse("sr4_ser2_clr").unwrap();
-        let c = SrCfg { neg: false, inv: 0b10, sclr: false, sld: false };
+        let c = SrCfg { inv: 0b10, ..Default::default() };
         let mut st = 0;
         let mut p = 0;
         let mut go = |i: u64| {
@@ -1789,7 +1939,7 @@ mod reg_tests {
     fn universal_shift_register_modes_and_last_stage_outputs() {
         // 194-like: clk ser sl s0 s1 clr d0..d3
         let (s, _) = sr_parse("sr4_sl_m2_clr").unwrap();
-        let c = SrCfg { neg: false, inv: 0b10, sclr: false, sld: false };
+        let c = SrCfg { inv: 0b10, ..Default::default() };
         let mut st = 0;
         let mut p = 0;
         let mut go = |i: u64| {
@@ -1816,7 +1966,114 @@ mod reg_tests {
         // last-stage outputs
         let (l, _) = sr_parse("sr4_last").unwrap();
         let mut st2 = 0b1000;
-        let o = sr_step(&l, &SrCfg { neg: false, inv: 0, sclr: false, sld: false }, &mut st2, 0, 0);
+        let o = sr_step(&l, &SrCfg::default(), &mut st2, 0, 0);
         assert_eq!(o, 0b01);
+    }
+    /// Drives `sr_step` with a sequence of input words and returns the outputs.
+    fn drive(s: &SrSpec, c: &SrCfg, steps: &[u64]) -> Vec<u64> {
+        let (mut st, mut p) = (0u64, 0u64);
+        steps
+            .iter()
+            .map(|&i| {
+                let o = sr_step(s, c, &mut st, i, p);
+                p = i;
+                o
+            })
+            .collect()
+    }
+
+    #[test]
+    fn output_latch_register_595() {
+        // pins: clk ser clr(low) lclk oe(low) q0..q7 qs
+        let (s, _) = sr_parse("sr8_clr_lat_oe_qs").unwrap();
+        assert_eq!(s.pin_list(false), vec!["clk", "ser", "clr", "lclk", "oe", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "qs"]);
+        let c = SrCfg { inv: 0b10010, ..Default::default() };
+        let (clk, ser, clr_n, lclk, oe_n) = (1u64, 2u64, 4u64, 8u64, 16u64);
+        let (idle, _) = (clr_n, 0);
+        // clear, then shift three ones: the outputs (the storage register) stay 0 until the storage clock
+        let mut v = vec![idle];
+        for _ in 0..3 {
+            v.extend([idle | ser, idle | ser | clk]);
+        }
+        v.extend([idle | ser, idle | ser | lclk, idle | ser]);
+        let o = drive(&s, &c, &v);
+        assert_eq!(o[6], 0, "outputs wait for the storage clock");
+        assert_eq!(o[8] & 0xff, 0b111, "storage clock copies the shift register");
+        // the serial output is the last stage: eight ones in and it goes high
+        let mut v = vec![idle];
+        for _ in 0..8 {
+            v.extend([idle | ser, idle | ser | clk]);
+        }
+        let o = drive(&s, &c, &v);
+        assert_eq!(o.last().unwrap() >> 8, 1, "qs follows stage 7");
+        assert_eq!(o.last().unwrap() & 0xff, 0);
+        // output enable high (disabled): the outputs read 0 and the enable function says so
+        let mut st = 0;
+        let o = sr_step(&s, &c, &mut st, idle | ser | oe_n, 0);
+        assert_eq!(o & 0xff, 0);
+        assert!(!sr_oe(&s, &c, idle | oe_n) && sr_oe(&s, &c, idle));
+        // simultaneous shift and storage clock: the register stores the value before the shift unless `lpost`
+        let two = |c: &SrCfg| drive(&s, c, &[idle, idle | ser, idle | ser | clk, idle | ser, idle | ser | clk | lclk]);
+        assert_eq!(two(&c)[4] & 0xff, 0b01, "pre-shift value: the first shifted one");
+        let post = SrCfg { lpost: true, ..c };
+        assert_eq!(two(&post)[4] & 0xff, 0b11);
+    }
+
+    #[test]
+    fn strobe_register_4094_follows_while_the_strobe_is_high() {
+        let (s, _) = sr_parse("sr4_lat_qs").unwrap();
+        let c = SrCfg { ltrans: true, ..Default::default() };
+        let (clk, ser, lclk) = (1u64, 2u64, 4u64);
+        let o = drive(&s, &c, &[0, ser, ser | clk, ser | clk | lclk, ser | lclk, 0, ser, ser | clk, ser | clk | lclk]);
+        assert_eq!(o[3] & 0xf, 0b0001, "strobe high: the register follows");
+        assert_eq!(o[5] & 0xf, 0b0001, "strobe low: it holds");
+        assert_eq!(o[7] & 0xf, 0b0001, "a shift while the strobe is low does not show");
+        assert_eq!(o[8] & 0xf, 0b0011);
+    }
+
+    #[test]
+    fn jk_first_stage_with_parallel_load_195() {
+        // pins: clk ser(J) kb(K-bar) clr(low) ld(low) d0..d3
+        let (s, _) = sr_parse("sr4_jk_clr_ld").unwrap();
+        let c = SrCfg { inv: 0b110, sld: true, ..Default::default() };
+        let (clk, j, kb, clr_n, ld_n) = (1u64, 2u64, 4u64, 8u64, 16u64);
+        let h = clr_n | ld_n;
+        // J = 1, K-bar = 1: set; J = 1, K-bar = 0: toggle; J = 0, K-bar = 0: reset; J = 0, K-bar = 1: hold
+        let o = drive(&s, &c, &[h, h | j | kb, h | j | kb | clk, h | j, h | j | clk, h | clk, h | kb, h | kb | clk, h | j | kb, h | j | kb | clk]);
+        let q0 = |k: usize| o[k] & 1;
+        assert_eq!((q0(2), q0(4), q0(5), q0(7), q0(9)), (1, 0, 0, 0, 1));
+        // load is synchronous with the clock when `sld`
+        let d = |x: u64| x << 5;
+        let o = drive(&s, &c, &[clr_n | d(0b1010), clr_n | d(0b1010) | clk]);
+        assert_eq!(o[1], 0b1010);
+    }
+
+    #[test]
+    fn input_register_597_loads_the_shift_register_from_the_storage_register() {
+        // pins: clk ser ld(low) lclk d0..d3 q
+        let (s, _) = sr_parse("sr4_il_ld_last_nq").unwrap();
+        assert_eq!(s.pin_list(false), vec!["clk", "ser", "ld", "lclk", "d0", "d1", "d2", "d3", "q"]);
+        let c = SrCfg { inv: 0b100, ..Default::default() };
+        let (_clk, _ser, ld_n, lclk) = (1u64, 2u64, 4u64, 8u64);
+        let d = |x: u64| x << 4;
+        // the data go into the storage register on its clock; a load (ld low) then takes them from there, not from the pins
+        let o = drive(&s, &c, &[ld_n | d(0b1000), ld_n | d(0b1000) | lclk, ld_n | d(0b1000), d(0b0000), ld_n | d(0b0000)]);
+        assert_eq!((o[2], o[3]), (0, 1), "asynchronous load from the storage register: q is stage 3");
+    }
+
+    #[test]
+    fn clock_inhibit_can_leave_the_load_alone() {
+        // 166-like: clk en ser ld(low) d0..d3, last stage out
+        let (s, _) = sr_parse("sr4_en_ld_last_nq").unwrap();
+        let (clk, en, ld_n) = (1u64, 2u64, 8u64);
+        let d = |x: u64| x << 4;
+        let inh = SrCfg { inv: 0b101, sld: true, ..Default::default() };
+        // inhibit active (en high, inverted), load asserted: the standard gate holds
+        let o = drive(&s, &inh, &[en | d(0b1000), en | d(0b1000) | clk]);
+        assert_eq!(o[1], 0);
+        let free = SrCfg { inhl: true, ..inh };
+        let o = drive(&s, &free, &[en | d(0b1000), en | d(0b1000) | clk]);
+        assert_eq!(o[1], 1);
+        let _ = ld_n;
     }
 }
