@@ -302,6 +302,10 @@ fn node_name(n: &str) -> String {
     if l.starts_with('$') {
         return format!("bs_{}", sanitize(&l[1..]));
     }
+    // the generic `$` node-name rule of convert.rs has already renamed the constants (`$D_HI` -> `dlr_d_hi`) in some decks
+    if matches!(l.as_str(), "dlr_d_hi" | "dlr_d_lo" | "dlr_d_nc") {
+        return format!("bs_{}", &l[4..]);
+    }
     n.to_string()
 }
 
@@ -2192,5 +2196,21 @@ pub fn lt_special_adevice(line: &str) -> Option<(Vec<String>, String)> {
             out.push(format!("B{x} {} {com} I=(V({o},{com})>{vb})?(V({o},{com})-{vb})/({rc}):((V({o},{com})<-{vb})?(V({o},{com})+{vb})/({rc}):0)", p[6], o = p[6]));
             Some((out, "LTspice VARISTOR->B-source clamp (approximate)".into()))
         }
+    }
+}
+
+#[cfg(test)]
+mod v_tests {
+    use super::*;
+
+    #[test]
+    fn digital_constants_keep_their_meaning_after_the_generic_dollar_rename() {
+        // `$D_HI` / `$D_LO` / `$D_NC` arrive as `dlr_d_hi` ... in decks where convert.rs renamed `$` nodes first: still constants
+        assert_eq!(node_name("$D_HI"), "bs_d_hi");
+        assert_eq!(node_name("dlr_d_hi"), "bs_d_hi");
+        assert_eq!(node_name("dlr_d_nc"), "bs_d_nc");
+        assert_eq!(node_name("DLR_D_LO"), "bs_d_lo");
+        assert_eq!(node_name("dlr_d_other"), "dlr_d_other");
+        assert_eq!(supply_default(&node_name("dlr_d_hi")), Some(5.0));
     }
 }
