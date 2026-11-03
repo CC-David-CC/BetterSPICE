@@ -13,7 +13,7 @@ import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
 import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, pspiceBadge, type Model } from '@/panels/library/catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
-import { fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
+import { ensureFits, fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { ensureEquivs, equivOf, equivPlacement, equivsReady, loadEquiv, onEquivsLoaded } from '@/panels/library/equivs';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
 import { VirtualList } from '@/panels/library/VirtualList';
@@ -235,6 +235,14 @@ function LibraryTab({ part }: { part: Part }) {
   // the live-view equivalents of a kind arrive on demand (specRows asks): redraw the "Live view" row when they are in
   const [, setEquivTick] = useState(0);
   useEffect(() => onEquivsLoaded(() => setEquivTick(n => n + 1)), []);
+  // the picked model's fits (and a subcircuit's equivalents) load on demand, then the "Live view" row is drawn: a generic
+  // IC box's list loads its shards without fits, so that row never appeared there, and elsewhere only after another click
+  useEffect(() => {
+    if (!pick?.id || pick.dialect === 'BSPART') return;
+    let live = true;
+    void Promise.all([ensureFits(pick.kind), pick.card === 'subckt' ? ensureEquivs(pick.kind) : null]).then(() => { if (live) setEquivTick(n => n + 1); });
+    return () => { live = false; };
+  }, [pick]);
   return (
     <div class="md-lib">
       <div class="md-list">
