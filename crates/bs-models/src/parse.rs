@@ -248,6 +248,9 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
         }
         if trimmed.starts_with('*') {
             meta_comment = upper.starts_with("*FAMILY");
+            if let Some(card) = star_define(trimmed) {
+                out.push((ln, card));
+            }
             continue;
         }
         if meta_comment && trimmed.starts_with('+') {
@@ -292,6 +295,21 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
         out.push((ln, body.trim_end().to_string()));
     }
     out
+}
+
+/// `*DEFINE {RTF}=33.89473684K` -> `.param RTF=33.89473684K`. The IBIS-to-SPICE translator of the Micro-Cap / Kraus IBIS1
+/// libraries (ESC2OW ..., 29 catalog entries) writes a parameter the body uses (`{RTF}`) only in such a comment line;
+/// Micro-Cap reads it as a definition. Only the exact form `{name}=value` (one token) is taken.
+fn star_define(card: &str) -> Option<String> {
+    let rest = card.trim_start_matches('*').trim_start();
+    if rest.len() < 7 || !rest.is_char_boundary(6) || !rest[..6].eq_ignore_ascii_case("define") || !rest[6..].starts_with(char::is_whitespace) {
+        return None;
+    }
+    let inner = rest[6..].trim().strip_prefix('{')?;
+    let (name, val) = inner.split_once('}')?;
+    let val = val.trim_start().strip_prefix('=')?.trim();
+    let ok_name = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    (ok_name && !val.is_empty() && !val.contains(char::is_whitespace)).then(|| format!(".param {name}={val}"))
 }
 
 /// Remove `;` comments, ` $ ` HSPICE comments and `//` comments outside quotes and braces.
@@ -1064,6 +1082,19 @@ R1 1 2 1k
         lib.load_text(Path::new("mem/5400.lib"), src);
         assert_eq!(lib.subckts[0].pins, vec!["c", "d1", "q1"]);
         assert_eq!(lib.models[0].get("bf"), Some("200"));
+    }
+
+    #[test]
+    fn star_define_comment_is_a_param() {
+        assert_eq!(star_define("*DEFINE {RTF}=33.89473684K").as_deref(), Some(".param RTF=33.89473684K"));
+        assert_eq!(star_define("* define {rtr}=30.5K").as_deref(), Some(".param rtr=30.5K"));
+        assert_eq!(star_define("*DEFINE {BAD}=1 2"), None);
+        assert_eq!(star_define("*DEFINE nothing"), None);
+        assert_eq!(star_define("* a comment"), None);
+        let mut lib = Library::new();
+        lib.load_text(Path::new("mem/e.lib"), ".subckt ESC2OW 100 4\n*DEFINE {RTF}=33.89K\nR1 100 4 {RTF}\n.ends\n\n");
+        let s = &lib.subckts[0];
+        assert!(s.body.iter().any(|c| c.text.to_ascii_lowercase().starts_with(".param rtf=33.89k")), "{:?}", s.body);
     }
 
     #[test]

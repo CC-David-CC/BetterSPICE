@@ -622,7 +622,9 @@ impl Worker {
                 o.reason = format!("ngspice ({b} bench, raw text) failed fatally: {}", f.message);
                 o.at = at;
                 o.construct = crate::parse::shorten(&text, 160);
-                o.retry = conv.unsupported().is_none() && !conv.rules.is_empty();
+                // the converted deck is worth a run when it differs from the raw text, also when no rule is recorded for the
+                // difference (`pi` -> its value in a `.param`: ngspice's numparam does not know it)
+                o.retry = conv.unsupported().is_none() && (!conv.rules.is_empty() || conv.deck.lines != deck.lines);
                 return o;
             }
         }

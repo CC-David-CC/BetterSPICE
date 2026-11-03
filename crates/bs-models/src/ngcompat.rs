@@ -11,6 +11,9 @@
 //! - `A unit letter`: a current parameter with the unit letter `A` (`IS=1.94E-04A`). PSpice and LTspice ignore
 //!   unit letters; ngspice reads `a` as atto (1e-18). Dropped on current parameters of `.model` cards, except in
 //!   HSPICE files (where `a` is atto too).
+//! - `source A unit`: a number with the unit letter `A` in a V / I source value (`I1 0 AOUT DC 1Adc`, Vishay NTC
+//!   macros). LTspice and PSpice ignore the letter, ngspice reads `1A` as 1e-18 and the macro's 1 A drive vanishes.
+//!   The letter is dropped (`DC 1`), except in HSPICE files.
 //! - `Diotec Vz offset`: Diotec zener macros (`params: Vznom=.. Iztest=.. Rzj=..`) set `Bv={Vznom*..}` with
 //!   `Rs={Rzj}`, so V(Iztest) = Vznom + Iztest*Rzj in every simulator (MM3Z3V3: 3.73 V instead of 3.3 V at 5 mA,
 //!   datasheet 3.1-3.5 V). The breakdown becomes `Bv={(Vznom-Iztest*Rzj)*..}`.
@@ -51,6 +54,9 @@ pub fn apply(deck: &mut Deck, dialect: &str) {
                     hit.push("Diotec Vz offset");
                 }
             }
+        } else if dialect != "hspice" && matches!(low.as_bytes().first(), Some(b'v' | b'i')) && source_amp_unit(&line).is_some() {
+            line = source_amp_unit(&line).unwrap();
+            hit.push("source A unit");
         } else if let Some(l) = table_value(&line) {
             line = l;
             hit.push("TABLE smoothing");
@@ -171,6 +177,61 @@ fn ideal_roff(line: &str) -> Option<String> {
 }
 
 /// `KEY=<number>A` on a current parameter (no scale letter before the A): drop the A.
+/// `I1 0 n DC 1Adc` -> `I1 0 n DC 1`: the unit letter `A` right after the digits of a source value token (alone, or
+/// followed by `dc` / `mp` / `mps`) is dropped. Only tokens that are a plain number plus that suffix are touched.
+fn source_amp_unit(line: &str) -> Option<String> {
+    let mut changed = false;
+    let mut out = String::with_capacity(line.len());
+    let mut idx = 0;
+    for tok in line.split_inclusive(char::is_whitespace) {
+        let word = tok.trim_end();
+        let tail = &tok[word.len()..];
+        idx += 1;
+        let (key, val) = match word.find('=') {
+            Some(p) => (&word[..=p], &word[p + 1..]),
+            None => ("", word),
+        };
+        let fixed = if idx > 3 { amp_suffix(val) } else { None };
+        match fixed {
+            Some(n) => {
+                changed = true;
+                out.push_str(key);
+                out.push_str(&n);
+            }
+            None => out.push_str(word),
+        }
+        out.push_str(tail);
+    }
+    changed.then_some(out)
+}
+
+/// `1A`, `0.5Adc`, `-2.5e-3Amp`: the number without the suffix; None for anything else (`1mA`, `1Ameg`, `a1`).
+fn amp_suffix(v: &str) -> Option<String> {
+    let b = v.as_bytes();
+    let mut j = 0;
+    if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
+        j += 1;
+    }
+    let ds = j;
+    while j < b.len() && (b[j].is_ascii_digit() || b[j] == b'.') {
+        j += 1;
+    }
+    if !b[ds..j].iter().any(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    if j < b.len() && (b[j] == b'e' || b[j] == b'E') && j + 1 < b.len() && (b[j + 1].is_ascii_digit() || ((b[j + 1] == b'-' || b[j + 1] == b'+') && j + 2 < b.len() && b[j + 2].is_ascii_digit())) {
+        j += 2;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+    }
+    if j >= b.len() || !(b[j] == b'a' || b[j] == b'A') {
+        return None;
+    }
+    let rest = v[j + 1..].to_ascii_lowercase();
+    matches!(rest.as_str(), "" | "dc" | "mp" | "mps").then(|| v[..j].to_string())
+}
+
 fn amp_unit(line: &str) -> Option<String> {
     let low = line.to_ascii_lowercase();
     let b = low.as_bytes();
@@ -340,6 +401,22 @@ mod tests {
         let mut d = deck(".model DX D(IS=1e-14 AREA=2)");
         apply(&mut d, "pspice");
         assert_eq!(d.lines[0], ".model DX D(IS=1e-14 AREA=2)");
+    }
+
+    #[test]
+    fn amp_unit_letter_in_a_source_value() {
+        let mut d = deck("I_I1         0 AOUT DC 1Adc\nI2 0 n 2.5A\nI3 0 n 1mA\nV1 a 0 DC=3Adc AC 1\nR_R1 0 AOUT 1A\nIbias a b PULSE(0 1A 0 1n)");
+        apply(&mut d, "ltspice");
+        assert_eq!(d.lines[0], "I_I1         0 AOUT DC 1");
+        assert_eq!(d.lines[1], "I2 0 n 2.5");
+        assert_eq!(d.lines[2], "I3 0 n 1mA");
+        assert_eq!(d.lines[3], "V1 a 0 DC=3 AC 1");
+        assert_eq!(d.lines[4], "R_R1 0 AOUT 1A", "only V / I cards");
+        assert_eq!(d.lines[5], "Ibias a b PULSE(0 1 0 1n)");
+        assert_eq!(d.compat.get("source A unit"), Some(&4));
+        let mut h = deck("I1 0 n DC 1A");
+        apply(&mut h, "hspice");
+        assert_eq!(h.lines[0], "I1 0 n DC 1A");
     }
 
     #[test]

@@ -71,6 +71,26 @@ fn parse_line_no(s: &str) -> Option<usize> {
     None
 }
 
+/// ngspice output lines that only report what it is doing; they say nothing about why a run failed.
+pub(crate) fn harmless_note(line: &str) -> bool {
+    let l = line.trim().to_ascii_lowercase();
+    const PREFIXES: &[&str] = &[
+        "note: gnd in a subcircuit",
+        "note: compatibility modes selected",
+        "note: no compatibility mode selected",
+        "note: starting dynamic gmin stepping",
+        "note: starting true gmin stepping",
+        "note: starting source stepping",
+        "note: transient op started",
+        "doing analysis at temp",
+        "reducing trtol",
+        "using sparse",
+        "circuit:",
+        "title:",
+    ];
+    PREFIXES.iter().any(|p| l.starts_with(p))
+}
+
 fn fail_from(kind: &'static str, e: &bs_ngspice::NgError) -> NgFail {
     let fatal = e.log.iter().chain(std::iter::once(&e.message)).any(|l| l.contains("cannot recover"));
     let lines: Vec<usize> = e.log.iter().chain(std::iter::once(&e.message)).filter_map(|l| parse_line_no(l)).collect();
@@ -87,6 +107,10 @@ fn fail_from(kind: &'static str, e: &bs_ngspice::NgError) -> NgFail {
             dedup.push(m);
         }
     }
+    // ngspice's informational notes ("gnd in a subcircuit ...", "Doing analysis at TEMP ...") come first in every
+    // log; kept in the stored reason they hid the real error further down. They stay in `NgError::log`.
+    let real: Vec<String> = dedup.iter().filter(|l| !harmless_note(l)).cloned().collect();
+    let dedup = if real.is_empty() { dedup } else { real };
     let message = if dedup.is_empty() { e.message.clone() } else { dedup.join(" | ") };
     NgFail { kind: if fatal && kind == "run" { "fatal" } else { kind }, message, deck_line, lines, fatal }
 }
@@ -153,6 +177,26 @@ pub fn run(lines: &[String], mode: Mode, timeout: Duration) -> Result<Plot, NgFa
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn harmless_notes_do_not_hide_the_error() {
+        let mk = |lines: &[&str]| bs_ngspice::NgError { code: "NG_RUN", message: "x".into(), fix: String::new(), log: lines.iter().map(|s| s.to_string()).collect() };
+        let f = fail_from(
+            "run",
+            &mk(&[
+                "Note: gnd in a subcircuit is not set to 0 automatically",
+                "Note: Compatibility modes selected: ps lt a",
+                "Doing analysis at TEMP = 27.000000 and TNOM = 27.000000",
+                "Reducing trtol to 1 for xspice 'A' devices",
+                "Warning: singular matrix:  check node bsp0",
+                "Error: Transient op failed, timestep too small",
+            ]),
+        );
+        assert_eq!(f.message, "Warning: singular matrix:  check node bsp0 | Error: Transient op failed, timestep too small");
+        // only notes: keep them rather than an empty reason
+        let f = fail_from("run", &mk(&["Note: gnd in a subcircuit is not set to 0 automatically"]));
+        assert!(f.message.starts_with("Note: gnd"));
+    }
 
     #[test]
     fn line_numbers_are_parsed() {

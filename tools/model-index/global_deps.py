@@ -72,6 +72,14 @@ MANUAL += [
     ("swhyste", "s", "raw", "ti-pspice/SLIM132/TPS62410_PSPICE_TRANS/tps62410_trans.lib", "ti"),
     ("and2", "s", "raw", _TI3050, "ti"),
     ("xor", "s", "raw", _TI3050, "ti"),
+    # round 6 (agent AA): the helpers the remaining TI downloads leave out; the pin order is the one of the 1,400+ clear-text
+    # copies (`comp_basic_gen inp inm y params: vdd= vss= vthresh=`, `and2_basic_gen a b y params: ...`, `and3 a b c out`,
+    # `i_vss vss gnd`, `delay_sw_s1d1 in vdd gnd out`)
+    ("comp_basic_gen", "s", "raw", "ti-pspice/SNOM459/LM3017.lib", "ti"),
+    ("and2_basic_gen", "s", "raw", "ti-pspice/SNOM459/LM3017.lib", "ti"),
+    ("and3", "s", "raw", "ti-pspice/SLUM395/TPS51216.lib", "ti"),
+    ("i_vss", "s", "raw", "ti-pspice/SCDM297/TMUX7308F.lib", "ti"),
+    ("delay_sw_s1d1", "s", "raw", "ti-pspice/SCDM273/TMUX7211/TMUX7211.lib", "ti"),
 ]
 # a borrowed definition must be a catalogued device of one of these kinds (a discrete part or an IC macromodel)
 DEVICE_KINDS = {"diode", "zener", "schottky", "led", "npn", "pnp", "nmos", "pmos", "jfet", "opamp", "comparator", "regulator", "reference", "timer"}
