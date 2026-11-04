@@ -151,21 +151,21 @@ export default function (def) {
   def({ slug: 'full-bridge-voltage-mode-regulator', category: cat, name: 'Discrete full-bridge regulator, diagonal switching, 48 V to 5 V',
     description: 'Four N-channel switches drive the primary in both directions: M1 and M4 conduct on one phase, M2 and M3 on the other, so the 1 µF blocking capacitor and the transformer see ±48 V pulses. The PWM, toggle flip-flop and AND steering make the diagonals alternate with dead time between, floating 10 V sources stand for the gate-drive transformers, and the loop regulates 5.0 V into 10 Ω.',
     sim: conv(0.0035, 60, 4e-7, 1.5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'VCC', 'PWM', 'XA', 'XB'] });
-    S.DC('V1', 'VIN', 48, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    NMOSX(S, 'M1', 1.6, -0.6, 'VIN', 'G1', 'LA'); NMOSX(S, 'M3', 1.6, 2.6, 'LA', 'G3', 0);
-    NMOSX(S, 'M2', 3.2, -0.6, 'VIN', 'G2', 'RA'); NMOSX(S, 'M4', 3.2, 2.6, 'RA', 'G4', 0);
-    drv(S, 'E1', 'G1', 'LA', 'XA', 0.4, -1.8); drv(S, 'E3', 'G3', 0, 'XB', 0.4, 4.2);
-    drv(S, 'E2', 'G2', 'RA', 'XB', 3.2, -1.8); drv(S, 'E4', 'G4', 0, 'XA', 3.2, 4.2);
-    S.C('C3', 'LA', 'PA', 1e-6, 4.6, -0.7, 'h');
-    S.p('T1', 'xfmr', 5.6, 0.5, 'r', ['PA', 'RA', 'SA', 'SB'], { lp: 1e-3, ratio: 0.25, k: 0.999 });
-    S.D('D1', 'SA', 'P', SK, 6.6, -0.9, 'h'); S.D('D2', 'SB', 'P', SK, 6.6, 1.9, 'h');
-    S.D('D3', 0, 'SA', SK, 7.3, 0.2, 'V'); S.D('D4', 0, 'SB', SK, 7.9, 0.2, 'V');
-    S.R('RN1', 'SA', 'NA', 33, 6.4, -2.2); S.C('CN1', 'NA', 0, 1e-9, 5.8, -2.2, 'v');
-    S.L('L1', 'P', 'OUT', 47e-6, 8.1, -0.9, 'h', { dcr: 0.02 });
-    S.C('C1', 'OUT', 0, 100e-6, 8.8, 1.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 9.5, 1.0, 'v');
-    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 10.0, row: -0.9, cc: 150e-9, soft: 0.8e-3, fsw: 2e5 });
-    steerBlock(S, 10.0, -3.4);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC', 'PWM', 'XA', 'XB'] });
+    S.DC('V1', 'VIN', 48, 6, 14); S.DC('V5', 'VCC', 5, 6, 40);
+    NMOSX(S, 'M1', 20, 10, 'VIN', 'G1', 'LA'); NMOSX(S, 'M3', 20, 18, 'LA', 'G3', 0);
+    S.p('M2', 'nmos', 34, 10, 'ml', ['VIN', 'G2', 'RA'], NM, 'power'); S.p('M4', 'nmos', 34, 18, 'ml', ['RA', 'G4', 0], NM, 'power');
+    drv(S, 'E1', 'G1', 'LA', 'XA', 12, 12); drv(S, 'E3', 'G3', 0, 'XB', 12, 20);
+    drv(S, 'E2', 'G2', 'RA', 'XB', 42, 12); drv(S, 'E4', 'G4', 0, 'XA', 42, 20);
+    S.C('C3', 'LA', 'PA', 1e-6, 25, 14, 'h');
+    S.p('T1', 'xfmr', 50, 17, 'r', ['PA', 'RA', 'SA', 'SB'], { lp: 1e-3, ratio: 0.25, k: 0.999 });
+    S.D('D1', 'SA', 'P', SK, 58, 16, 'h'); S.D('D2', 'SB', 'P', SK, 58, 20, 'h');
+    S.D('D3', 0, 'SA', SK, 54, 12, 'V'); S.D('D4', 0, 'SB', SK, 54, 24, 'V');
+    S.R('RN1', 'SA', 'NA', 33, 58, 11); S.C('CN1', 'NA', 0, 1e-9, 64, 11, 'h');
+    S.L('L1', 'P', 'OUT', 47e-6, 70, 18, 'h', { dcr: 0.02 });
+    S.C('C1', 'OUT', 0, 100e-6, 76, 22, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 80, 22, 'v');
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 60, row: 32, cc: 150e-9, soft: 0.8e-3, fsw: 2e5 });
+    steerBlock(S, 30, 32);
     S.v('V out', 'OUT').v('V left leg', 'LA').v('V right leg', 'RA').v('V pwm', 'PWM').i('I L1', 'L1');
     S.note('V left leg and V right leg are in antiphase; the primary (PA to RA) sees +48 V, 0, -48 V, 0.');
   });
