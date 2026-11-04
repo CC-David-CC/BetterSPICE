@@ -73,6 +73,118 @@ export default function (def) {
   const cellZ = (l, f, r, w) => { const c = 1 / ((2 * Math.PI * f) ** 2 * l); const g = 1 / r, b = w * c - 1 / (w * l); const d = g * g + b * b; return [g / d, -b / d]; };
   const zcmAt = (f) => { const w = 2 * Math.PI * f; let re = 0.05, im = 0; for (const [l, fr, r, k] of [[1.5e-6, 200e6, 250, 1], [0.4e-3, 5e6, 1200, 2], [1.5e-6, 70e6, 80, 2]]) { const [a, b] = cellZ(l, fr, r, w); re += k * a; im += k * b; } return Math.hypot(re, im); };
   const CURVE = Array.from({ length: 27 }, (_, k) => { const f = 1e4 * 10 ** (k / 6); return [Number(f.toPrecision(4)), Number(zcmAt(f).toPrecision(4))]; });
+  // Push-pull with two outputs from the taps of one secondary. 24 V in, 100 kHz, each MOSFET on 4 us of 10 us, primary 10 + 10 turns. The
+  // secondary is four sections of 5 turns (pins SA, TA, SC, TB, SB): the centre tap SC is ground, SA / SB (10 turns from the centre) feed
+  // the high output, the taps TA / TB (5 turns from the centre) the low one. Volts per turn while a MOSFET is on: 24 V / 10 = 2.4 V, so
+  // 24 V on 10 turns and 12 V on 5 turns; the filters average over 0.8 of the half period: 19.2 V and 9.6 V before the drops.
+  def({ slug: 'push-pull-tapped-secondary-two-outputs', category: cat, name: 'Push-pull converter with a tapped secondary: 18 V and 9 V from one winding',
+    description: 'The secondary is four sections of 5 turns with the centre on ground: its ends (10 turns from the centre) give ±24 V and its taps (5 turns) ±12 V while a MOSFET conducts. D1 / D2 rectify the ends into a 100 µH / 22 µF filter, D3 / D4 the taps into 47 µH / 47 µF. The filters average over 0.8 of the half period: 24 × 0.8 = 19.2 V and 12 × 0.8 = 9.6 V before the diode and winding drops, about 18.8 V into 15 Ω and 9.2 V into 9 Ω. Core swing ±0.16 T from 24 V × 4 µs on 10 turns and 60 mm².',
+    sim: CONV(100, 2e-3, 2e-4) }, c => {
+    const S = sch(c, { W: 14, H: 14 });
+    const T = 1e-5;
+    S.DC('V1', 'VCT', 24, 0, 0.5);
+    S.p('T1', 'xfmr_wdg', 2.4, 0.5, 'r', ['DA', 'VCT', 'DB', 'SA', 'TA', 0, 'TB', 'SB'], {
+      windings: [wd('Pri', ['PA', 'PC', 'PB'], [10, 10], { side: 'l', r: 0.02, llk: 0.4e-6 }), wd('Sec', ['SA', 'TA', 'SC', 'TB', 'SB'], [5, 5, 5, 5], { side: 'r', r: 0.02, llk: 0.4e-6 })],
+      lp: 600e-6, k: 0.995, ae: 60e-6, bsat: 0.3, lsat: 0.03, rc: 20e3,
+      calc_mode: 'bipolar', calc_v: 24, calc_f: 1e5, calc_d: 0.8, calc_i: 2.2,
+    });
+    M(S, 'M1', 1.0, 2.4, 'DA', 'GA', 0); M(S, 'M2', 2.4, 2.4, 'DB', 'GB', 0);
+    G(S, 'VGA', 'GA', 0, 0.2, 2.4, 0.4, 0, T, 12); G(S, 'VGB', 'GB', 0, 3.2, 2.4, 0.4, T / 2, T, 12);
+    S.R('R1', 'DA', 'NA1', 33, 1.0, -1.2, 'h'); S.C('C2', 'NA1', 0, 2.2e-9, 0.3, -1.2, 'v');
+    S.R('R2', 'DB', 'NB1', 33, 2.4, -1.2, 'h'); S.C('C5', 'NB1', 0, 2.2e-9, 3.0, -1.2, 'v');
+    S.D('D1', 'SA', 'P', SK60, 3.6, -0.9, 'h'); S.D('D2', 'SB', 'P', SK60, 3.6, 4.7, 'h');
+    S.D('D3', 'TA', 'Q', SK60, 3.6, 0.5, 'h'); S.D('D4', 'TB', 'Q', SK60, 3.6, 3.3, 'h');
+    S.L('L1', 'P', 'OUT', 100e-6, 4.8, -0.9, 'h', { dcr: 0.03 });
+    S.C('C1', 'OUT', 0, 22e-6, 5.7, -0.2, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 15, 6.4, -0.2, 'v');
+    S.L('L2', 'Q', 'OUT2', 47e-6, 4.8, 1.9, 'h', { dcr: 0.03 });
+    S.C('C4', 'OUT2', 0, 47e-6, 5.7, 2.6, 'v', { esr: 0.03 }); S.R('RL2', 'OUT2', 0, 9, 6.4, 2.6, 'v');
+    S.v('V drain A', 'DA').v('V drain B', 'DB').v('V out 18 V', 'OUT').v('V out 9 V', 'OUT2').i('I L1', 'L1').i('I L2', 'L2');
+    note(c, [2, -4], 'One secondary, four 5-turn sections, centre tap on ground: the ends (10 turns) feed the high output through D1 / D2,', 'the taps (5 turns) feed the low output through D3 / D4. Both outputs are open loop: they share the same volts per turn.');
+  });
+
+  // Forward converter whose output is chosen by the tap the rectifier is wired to. 48 V in, 100 kHz, D = 0.4, N = 20 : 20 : 13 (primary : reset :
+  // secondary, secondary tapped at 6 and 10 turns from the ground end). Volts per turn while M1 is on: 48 / 20 = 2.4 V, the filter averages
+  // over D = 0.4: 0.96 V per turn of the selected section, less about 0.6 V of diode and winding drop: 6 turns 5.4 V, 10 turns 9.2 V,
+  // 13 turns 12.0 V (measured). In a forward converter the output does not depend on the load (continuous current in L1), so each tap is a real
+  // fixed output; the sections above the chosen tap carry no current (they only float with the induced voltage).
+  def({ slug: 'forward-tapped-secondary-output-select', category: cat, name: 'Forward converter with a tapped secondary: jumpers pick 5 V, 9 V or 12 V',
+    description: 'Primary and reset winding of 20 turns, secondary of 3 + 4 + 6 turns with taps at 13, 10 and 6 turns from the ground end. Three jumpers (J12, J9, J5: 1 mΩ closed, 1 GΩ open) connect one tap to the rectifier D1; the file has J12 closed. While M1 is on a turn carries 48 V / 20 = 2.4 V and the filter averages that over D = 0.4, so each turn of the chosen section gives 0.96 V: 13 turns 12.5 V, 10 turns 9.6 V, 6 turns 5.8 V before the drops; the simulation gives 12.0 V, 9.2 V and 5.4 V. Edit the jumper values to move to another tap; the output follows within the diode drop (the report lists the three results, live and Simulate).',
+    sim: CONV(110, 1.2e-3, 1.2e-4) }, c => {
+    const S = sch(c, { W: 14, H: 14 });
+    S.DC('V1', 'VIN', 48, 0, 0.5);
+    S.p('T1', 'xfmr_wdg', 2.4, 0.5, 'r', ['VIN', 'DR', 0, 'RS', 'TOP', 'T10', 'T6', 0], {
+      windings: [wd('Pri', ['P1', 'P2'], [20], { side: 'l', r: 0.04, llk: 0.4e-6 }), wd('Reset', ['R1', 'R2'], [20], { side: 'l', r: 0.04, llk: 0.4e-6 }), wd('Sec', ['S1', 'S2', 'S3', 'S4'], [3, 4, 6], { side: 'r', r: 0.02, llk: 0.15e-6 })],
+      lp: 2e-3, k: 0.995, ae: 40e-6, bsat: 0.3, lsat: 0.03, rc: 30e3,
+      calc_mode: 'unipolar', calc_v: 48, calc_f: 1e5, calc_d: 0.4, calc_i: 0.1,
+    });
+    S.D('D3', 'RS', 'VIN', FST, 2.2, -1.8, 'h');
+    M(S, 'M1', 1.0, 2.4, 'DR', 'G', 0);
+    G(S, 'VG', 'G', 0, 0.2, 2.4, 0.4, 0, 1e-5);
+    S.D('D4', 'DR', 'CL', FST, 1.5, -2.6, 'h');
+    S.R('R2', 'CL', 'VIN', 47e3, 2.3, -2.6, 'h'); S.C('C2', 'CL', 'VIN', 4.7e-9, 2.9, -2.6, 'h');
+    S.R('J12', 'TOP', 'SA', 1e-3, 3.2, -0.9, 'h'); S.R('J9', 'T10', 'SA', 1e9, 3.2, 0.5, 'h'); S.R('J5', 'T6', 'SA', 1e9, 3.2, 1.9, 'h');
+    S.D('D1', 'SA', 'X', SK, 4.2, -0.4, 'h');
+    S.D('D2', 0, 'X', SK, 4.6, 1.5, 'v');
+    S.R('R3', 'SA', 'SN', 22, 3.8, 0.9, 'h'); S.C('C3', 'SN', 'X', 1e-9, 4.3, 0.9, 'h');
+    S.L('L1', 'X', 'OUT', 47e-6, 5.2, -0.4, 'h', { dcr: 0.02 });
+    S.C('C1', 'OUT', 0, 47e-6, 6.0, 1.5, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 5.5, 6.7, 1.5, 'v');
+    S.v('V drain', 'DR').v('V x', 'X').v('V out', 'OUT').i('I L1', 'L1').i('I primary', 'T1', 'p1');
+    note(c, [2, -4], 'The secondary is one winding with taps (3 + 4 + 6 turns, ground at the bottom). J12 / J9 / J5 choose the tap that feeds D1:', 'each turn above ground gives about 0.96 V at the output, so the jumper sets 12 V, 9 V or 5 V. Close one jumper (1 mΩ), open the others (1 GΩ).');
+  });
+
+  // Full bridge. 48 V in, 100 kHz, M1 + M4 on 4 us, then M2 + M3 4 us (dead time 1 us), primary 24 turns (+-48 V), secondary 10 + 10 turns with the
+  // centre on ground: 20 V per half, the filter averages over 0.8: 16 V before the drops. B = 48 V * 4 us / (24 * 50 mm2) = 0.16 T.
+  def({ slug: 'full-bridge-center-tapped-secondary', category: cat, name: 'Full-bridge converter with a centre-tapped secondary (48 V to 16 V)',
+    description: 'Four MOSFETs drive the 24-turn primary with +48 V (M1 and M4 on) and -48 V (M2 and M3 on), 4 µs each of every 5 µs half period, so the core swings ±0.16 T (48 V × 4 µs on 24 turns and 50 mm²). The 10 + 10 turn secondary has its centre tap on ground: 20 V per half, rectified by D1 / D2 and averaged by the 47 µH / 100 µF filter to 20 × 0.8 = 16 V before the drops (15.6 V in the simulation), 2 A into 8 Ω. A 2.2 µF capacitor in series with the primary blocks any DC. Each switch sees only the 48 V input (a push-pull switch sees 2 ×).',
+    sim: CONV(70, 1.5e-3, 1.5e-4) }, c => {
+    const S = sch(c, { W: 14, H: 14 });
+    const T = 1e-5;
+    S.DC('V1', 'VIN', 48, 0, 0.5);
+    M(S, 'M1', 1.6, -0.5, 'VIN', 'GA', 'SWA'); G(S, 'VG1', 'GA', 'SWA', 1.6, 1.0, 0.4, 0, T, 12);
+    M(S, 'M2', 1.6, 2.7, 'SWA', 'GB', 0); G(S, 'VG2', 'GB', 0, 0.8, 3.8, 0.4, T / 2, T, 12);
+    M(S, 'M3', 3.4, -0.5, 'VIN', 'GC', 'SWB'); G(S, 'VG3', 'GC', 'SWB', 3.4, 1.0, 0.4, T / 2, T, 12);
+    M(S, 'M4', 3.4, 2.7, 'SWB', 'GD', 0); G(S, 'VG4', 'GD', 0, 4.2, 3.8, 0.4, 0, T, 12);
+    S.p('T1', 'xfmr_wdg', 5.2, 0.5, 'r', ['PA', 'SWB', 'XA', 0, 'XB'], {
+      windings: [wd('Pri', ['P1', 'P2'], [24], { side: 'l', r: 0.05, llk: 0.8e-6 }), wd('Sec', ['SA', 'SC', 'SB'], [10, 10], { side: 'r', r: 0.02, llk: 0.3e-6 })],
+      lp: 1e-3, k: 0.995, ae: 50e-6, bsat: 0.3, lsat: 0.03, rc: 20e3,
+      calc_mode: 'bipolar', calc_v: 48, calc_f: 1e5, calc_d: 0.8, calc_i: 0.1,
+    });
+    S.C('C2', 'SWA', 'PA', 2.2e-6, 4.4, -0.2, 'h');
+    S.D('D1', 'XA', 'P', SK60, 6.3, -0.9, 'h'); S.D('D2', 'XB', 'P', SK60, 6.3, 1.9, 'h');
+    S.R('R3', 'XA', 'NA', 22, 5.7, -0.2, 'h'); S.C('C5', 'NA', 'P', 1e-9, 6.7, -0.2, 'h');
+    S.R('R4', 'XB', 'NB', 22, 5.7, 2.6, 'h'); S.C('C6', 'NB', 'P', 1e-9, 6.7, 2.6, 'h');
+    S.L('L1', 'P', 'OUT', 47e-6, 7.0, -0.9, 'h', { dcr: 0.02 });
+    S.C('C1', 'OUT', 0, 100e-6, 7.6, 1.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 8, 8.3, 1.0, 'v');
+    S.v('V bridge A', 'SWA').v('V bridge B', 'SWB').v('V out', 'OUT').i('I L1', 'L1').i('I primary', 'T1', 'p1');
+    note(c, [2, -4], 'The primary is one winding (24 turns) between the two bridge legs, in series with a 2.2 µF blocking capacitor; the centre tap of the 10 + 10 turn secondary is on ground.', 'M1 + M4 give +48 V, M2 + M3 give -48 V across it; the dot is at the SWA end of the primary and at XA on the secondary.');
+  });
+
+  // Tapped-inductor boost. 12 V in, 100 kHz, D = 0.4. One winding of 10 + 10 turns: Vin on the bottom end, the MOSFET on the tap, the diode on the
+  // top end. M1 on: the lower 10 turns carry Vin (1.2 V per turn), the top end is at -12 V and the diode blocks (12 + 28 V). M1 off: the whole 20 turns
+  // carry Vout - Vin, 0.8 V per turn: volt-seconds Vin D T / 10 = (Vout - Vin)(1 - D) T / 20 -> Vout = Vin (1 + D n / (1 - D)) with n = 20 / 10 = 2:
+  // 12 * (1 + 0.8 / 0.6) = 28 V; a plain boost would need D = 0.57 for 28 V, and its switch would see 28 V where this one sees
+  // Vin + (Vout - Vin) / n = 20 V.
+  def({ slug: 'tapped-inductor-boost', category: cat, name: 'Tapped-inductor boost converter (12 V to 28 V at D = 0.4)',
+    description: 'One 20-turn winding with a tap at 10 turns: the 12 V input is on the bottom end, M1 pulls the tap to ground and D1 takes the top end to the output. While M1 is on, the lower half carries the 12 V; when it opens, all 20 turns carry Vout − Vin, so the volt-seconds balance gives Vout = Vin (1 + D n / (1 − D)) with n = 20/10 = 2: 12 × (1 + 0.8 / 0.6) = 28 V at D = 0.4 (27.6 V in the simulation), where a plain boost makes 20 V and would need D = 0.57 for 28 V. The tap sees Vin + (Vout − Vin) / n = 20 V instead of 28 V (22.7 V with the leakage spike). 1 A into 28 Ω.',
+    sim: CONV(35, 3e-3, 3e-4) }, c => {
+    const S = sch(c, { W: 14, H: 14 });
+    S.DC('V1', 'VIN', 12, 0, 0.5);
+    S.C('CI', 'VIN', 0, 100e-6, 0.9, 0.5, 'v', { esr: 0.02 });
+    S.p('T1', 'xfmr_wdg', 2.4, 0.5, 'r', ['AN', 'DR', 'VIN'], {
+      windings: [wd('L', ['A', 'T', 'B'], [10, 10], { side: 'r', r: 0.02, llk: 0.05e-6 })],
+      lp: 100e-6, k: 0.995, ae: 60e-6, bsat: 0.3, lsat: 0.03, rc: 20e3,
+      calc_mode: 'unipolar', calc_v: 12, calc_f: 1e5, calc_d: 0.4, calc_i: 3,
+    });
+    M(S, 'M1', 1.4, 2.4, 'DR', 'G', 0);
+    G(S, 'VG', 'G', 0, 0.5, 2.4, 0.4, 0, 1e-5, 12);
+    S.R('R1', 'DR', 'NS', 10, 2.2, 2.4, 'h'); S.C('C2', 'NS', 0, 2.2e-9, 2.9, 2.4, 'v');
+    S.D('D1', 'AN', 'OUT', SK60, 3.6, -0.9, 'h');
+    S.R('R3', 'AN', 'NB', 22, 3.0, -0.1, 'h'); S.C('C3', 'NB', 'OUT', 1e-9, 3.9, -0.1, 'h');
+    S.C('C1', 'OUT', 0, 47e-6, 4.6, 0.5, 'v', { esr: 0.15 }); S.R('RL', 'OUT', 0, 28, 5.3, 0.5, 'v');
+    S.v('V tap', 'DR').v('V anode', 'AN').v('V out', 'OUT').i('I input', 'V1').i('I winding bottom', 'T1', 'b').i('I diode', 'D1');
+    note(c, [2, -4], 'One winding, two sections (10 + 10 turns): input on the bottom end, switch on the tap, diode on the top end.', 'On: only the lower half is driven. Off: the whole winding discharges into the output, so the gain is 1 + D n / (1 - D) with n = 2.');
+  });
+
   def({ slug: 'emi-common-mode-choke-curve', category: 'Filters', name: 'Common-mode noise through a choke characterised from its impedance curve',
     description: 'A 1 V common-mode noise source with 50 Ω source impedance drives two branches that share a 4.7 nF common-mode capacitor and a 25 Ω load (the two 50 Ω LISN inputs in parallel): one through L1, a common-mode choke whose impedance curve (27 points, 10 kHz to 300 MHz) is entered in its inspector, one without it. L1 runs as a passive RLC network fitted to the curve, so the attenuation against frequency (AC analysis: V out filtered over V out unfiltered) follows the real curve, with its 5 MHz resonance and its roll-off, not an ideal inductor. The table is a synthetic stand-in of the shape of a 1 mH-class ferrite choke; paste the points of your part to characterise it.',
     ac: ['V1', 1e4, 3e8],

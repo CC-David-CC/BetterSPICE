@@ -1,0 +1,15 @@
+{
+ "note": "Hard-switched converter with a multi-winding transformer, compared at the default reltol 1e-3 (tight tolerances fail in bs-engine with switching leakage) on the output voltages; the ripple phase depends on each simulator's step control, so the signals are compared point by point to 1 % of the range. The bridge-leg nodes float at DC (all four switches off), so their operating-point voltages are set by each simulator's off-state leakage and are not compared; only the transient is.",
+ "reltol": 0.001,
+ "tranTol": 0.01,
+ "analyses": [
+  {
+   "type": "tran",
+   "stop": 0.0015,
+   "maxStep": 1e-07,
+   "signals": [
+    "V(OUT)"
+   ]
+  }
+ ]
+}

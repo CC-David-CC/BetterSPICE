@@ -1,0 +1,70 @@
+{
+  "bsc": 1,
+  "name": "Push-pull converter with a tapped secondary: 18 V and 9 V from one winding",
+  "category": "Transformers",
+  "description": "The secondary is four sections of 5 turns with the centre on ground: its ends (10 turns from the centre) give ±24 V and its taps (5 turns) ±12 V while a MOSFET conducts. D1 / D2 rectify the ends into a 100 µH / 22 µF filter, D3 / D4 the taps into 47 µH / 47 µF. The filters average over 0.8 of the half period: 24 × 0.8 = 19.2 V and 12 × 0.8 = 9.6 V before the diode and winding drops, about 18.8 V into 15 Ω and 9.2 V into 9 Ω. Core swing ±0.16 T from 24 V × 4 µs on 10 turns and 60 mm².",
+  "sim": {"dt":5e-8,"speed":0.0002,"vRange":100,"simulate":{"stop":0.002,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":24}},
+    {"id":"T1","type":"xfmr_wdg","pins":[[20,21],[20,23],[20,25],[26,21],[26,23],[26,25],[26,27],[26,29]],"p":{"windings":[{"name":"Pri","pins":["PA","PC","PB"],"turns":[10,10],"side":"l","r":0.02,"llk":4e-7},{"name":"Sec","pins":["SA","TA","SC","TB","SB"],"turns":[5,5,5,5],"side":"r","r":0.02,"llk":4e-7}],"lp":0.0006,"k":0.995,"ae":0.00006,"bsat":0.3,"lsat":0.03,"rc":20000,"calc_mode":"bipolar","calc_v":24,"calc_f":100000,"calc_d":0.8,"calc_i":2.2}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[15,36],[12,38],[15,40]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[24,36],[21,38],[24,40]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VGA","type":"vpulse","pins":[[8,36],[8,40]],"p":{"v1":0,"v2":12,"delay":0,"width":0.000004000000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"VGB","type":"vpulse","pins":[[30,36],[30,40]],"p":{"v1":0,"v2":12,"delay":0.000005,"width":0.000004000000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"R1","type":"res","pins":[[12,11],[16,11]],"p":{"r":33}},
+    {"id":"C2","type":"cap","pins":[[8,9],[8,13]],"p":{"c":2.2e-9}},
+    {"id":"R2","type":"res","pins":[[21,11],[25,11]],"p":{"r":33}},
+    {"id":"C5","type":"cap","pins":[[30,9],[30,13]],"p":{"c":2.2e-9}},
+    {"id":"D1","type":"diode","pins":[[34,11],[38,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":150,"cj0":1e-10}},
+    {"id":"D2","type":"diode","pins":[[34,44],[38,44]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":150,"cj0":1e-10}},
+    {"id":"D3","type":"diode","pins":[[34,21],[38,21]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":150,"cj0":1e-10}},
+    {"id":"D4","type":"diode","pins":[[34,38],[38,38]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":150,"cj0":1e-10}},
+    {"id":"L1","type":"ind","pins":[[42,11],[46,11]],"p":{"l":0.0001,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[44,17],[44,21]],"p":{"c":0.000022,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[48,17],[48,21]],"p":{"r":15}},
+    {"id":"L2","type":"ind","pins":[[42,27],[46,27]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"C4","type":"cap","pins":[[44,36],[44,40]],"p":{"c":0.000047,"esr":0.03}},
+    {"id":"RL2","type":"res","pins":[[48,36],[48,40]],"p":{"r":9}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[26,25]]},
+    {"id":"GND3","type":"gnd","pins":[[15,40]]},
+    {"id":"GND4","type":"gnd","pins":[[24,40]]},
+    {"id":"GND5","type":"gnd","pins":[[8,40]]},
+    {"id":"GND6","type":"gnd","pins":[[30,40]]},
+    {"id":"GND7","type":"gnd","pins":[[8,13]]},
+    {"id":"GND8","type":"gnd","pins":[[30,13]]},
+    {"id":"GND9","type":"gnd","pins":[[44,21]]},
+    {"id":"GND10","type":"gnd","pins":[[48,21]]},
+    {"id":"GND11","type":"gnd","pins":[[44,40]]},
+    {"id":"GND12","type":"gnd","pins":[[48,40]]}
+  ],
+  "wires": [
+    [11,38,12,38], [11,36,11,38], [8,36,11,36], [25,9,25,11], [25,9,30,9], [26,23,34,23],
+    [34,21,34,23], [16,9,16,11], [8,9,16,9], [46,11,46,17], [44,17,46,17], [46,17,48,17],
+    [20,38,21,38], [20,34,20,38], [20,34,30,34], [30,34,30,36], [46,27,46,36], [44,36,46,36],
+    [46,36,48,36], [8,19,10,19], [10,19,10,23], [10,23,20,23], [26,21,32,21], [32,11,32,21],
+    [32,11,34,11], [26,27,34,27], [34,27,34,38], [38,21,38,27], [38,27,42,27], [38,27,38,38],
+    [26,29,32,29], [32,29,32,44], [32,44,34,44], [19,25,20,25], [19,25,19,26], [19,26,19,43],
+    [19,43,26,43], [26,35,26,43], [24,35,26,35], [24,35,24,36], [6,26,19,26], [6,17,6,26],
+    [6,17,21,17], [21,11,21,17], [12,21,20,21], [12,11,12,16], [12,16,12,21], [5,16,12,16],
+    [5,16,5,27], [5,27,15,27], [15,27,15,36], [38,11,42,11], [42,11,42,24], [42,24,50,24],
+    [50,24,50,44], [38,44,50,44]
+  ],
+  "labels": [
+    {"name":"DRAIN_A","at":[20,21]},
+    {"name":"DRAIN_B","at":[20,25]},
+    {"name":"OUT_18_V","at":[46,11]},
+    {"name":"OUT_9_V","at":[46,27]}
+  ],
+  "probes": [
+    {"label":"V drain A","kind":"v","at":[20,21]},
+    {"label":"V drain B","kind":"v","at":[20,25]},
+    {"label":"V out 18 V","kind":"v","at":[46,11]},
+    {"label":"V out 9 V","kind":"v","at":[46,27]},
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"I L2","kind":"i","part":"L2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-4],"text":"One secondary, four 5-turn sections, centre tap on ground: the ends (10 turns) feed the high output through D1 / D2,\nthe taps (5 turns) feed the low output through D3 / D4. Both outputs are open loop: they share the same volts per turn.","size":12}
+  ]
+}

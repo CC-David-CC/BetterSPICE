@@ -204,4 +204,6 @@ function extParams() {
 {
   const more = { pwmctl: 'vref fsw ton ss_time uvlo_on uvlo_off sync slope fmin fmax dmax deadtime blanking', xfmr_multi: 'ratio2', loadsw: 't_flt', ledctl: 'vcs fsw', gatedrv: 'vdd_uvlo deadtime', buckic: 'ripple' };
   for (const [t, ks] of Object.entries(more)) if (DEVICES[t]) for (const k of ks.split(' ')) DEVICES[t].p[k] ??= [N, null];
+  // curve tables of the common-mode choke (docs/COMMON_MODE_CHOKE.md)
+  if (DEVICES.cmc) for (const k of ['zcm', 'zdm', 'lidc']) DEVICES.cmc.p[k] ??= [A, null];
 }

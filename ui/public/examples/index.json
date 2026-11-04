@@ -5090,6 +5090,38 @@
   {
     "category": "Transformers",
     "family": "power",
+    "slug": "push-pull-tapped-secondary-two-outputs",
+    "name": "Push-pull converter with a tapped secondary: 18 V and 9 V from one winding",
+    "description": "The secondary is four sections of 5 turns with the centre on ground: its ends (10 turns from the centre) give ±24 V and its taps (5 turns) ±12 V while a MOSFET conducts. D1 / D2 rectify the ends into a 100 µH / 22 µF filter, D3 / D4 the taps into 47 µH / 47 µF. The filters average over 0.8 of the half period: 24 × 0.8 = 19.2 V and 12 × 0.8 = 9.6 V before the diode and winding drops, about 18.8 V into 15 Ω and 9.2 V into 9 Ω. Core swing ±0.16 T from 24 V × 4 µs on 10 turns and 60 mm².",
+    "file": "transformers/push-pull-tapped-secondary-two-outputs.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "forward-tapped-secondary-output-select",
+    "name": "Forward converter with a tapped secondary: jumpers pick 5 V, 9 V or 12 V",
+    "description": "Primary and reset winding of 20 turns, secondary of 3 + 4 + 6 turns with taps at 13, 10 and 6 turns from the ground end. Three jumpers (J12, J9, J5: 1 mΩ closed, 1 GΩ open) connect one tap to the rectifier D1; the file has J12 closed. While M1 is on a turn carries 48 V / 20 = 2.4 V and the filter averages that over D = 0.4, so each turn of the chosen section gives 0.96 V: 13 turns 12.5 V, 10 turns 9.6 V, 6 turns 5.8 V before the drops; the simulation gives 12.0 V, 9.2 V and 5.4 V. Edit the jumper values to move to another tap; the output follows within the diode drop (the report lists the three results, live and Simulate).",
+    "file": "transformers/forward-tapped-secondary-output-select.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "full-bridge-center-tapped-secondary",
+    "name": "Full-bridge converter with a centre-tapped secondary (48 V to 16 V)",
+    "description": "Four MOSFETs drive the 24-turn primary with +48 V (M1 and M4 on) and -48 V (M2 and M3 on), 4 µs each of every 5 µs half period, so the core swings ±0.16 T (48 V × 4 µs on 24 turns and 50 mm²). The 10 + 10 turn secondary has its centre tap on ground: 20 V per half, rectified by D1 / D2 and averaged by the 47 µH / 100 µF filter to 20 × 0.8 = 16 V before the drops (15.6 V in the simulation), 2 A into 8 Ω. A 2.2 µF capacitor in series with the primary blocks any DC. Each switch sees only the 48 V input (a push-pull switch sees 2 ×).",
+    "file": "transformers/full-bridge-center-tapped-secondary.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "tapped-inductor-boost",
+    "name": "Tapped-inductor boost converter (12 V to 28 V at D = 0.4)",
+    "description": "One 20-turn winding with a tap at 10 turns: the 12 V input is on the bottom end, M1 pulls the tap to ground and D1 takes the top end to the output. While M1 is on, the lower half carries the 12 V; when it opens, all 20 turns carry Vout − Vin, so the volt-seconds balance gives Vout = Vin (1 + D n / (1 − D)) with n = 20/10 = 2: 12 × (1 + 0.8 / 0.6) = 28 V at D = 0.4 (27.6 V in the simulation), where a plain boost makes 20 V and would need D = 0.57 for 28 V. The tap sees Vin + (Vout − Vin) / n = 20 V instead of 28 V (22.7 V with the leakage spike). 1 A into 28 Ω.",
+    "file": "transformers/tapped-inductor-boost.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
     "slug": "flyback-custom-transformer",
     "name": "Flyback supply with a customised transformer (24 V to 12 V)",
     "description": "A 20-turn primary (35 µH, 0.5 µH leakage) and a 10-turn secondary on a 35 mm² core with Bsat 0.32 T: the inspector shows the flux swing, peak B and the margin to saturation for the design drive. M1 stores 96 µVs in the core for 4 µs of every 10 µs (peak primary current about 2.7 A), the secondary dumps it into 22 µF and 12 Ω through D1 once M1 opens, and D2 / R2 / C2 clamp the leakage spike. Design: DCM, reflected voltage 25 V, 13 W in for 12 W out, so Vout is about 12 V (a little below with the drops).",
