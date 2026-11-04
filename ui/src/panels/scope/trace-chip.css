@@ -1,0 +1,14 @@
+/* Trace chips in the Analysis plot's legend (the live scope's chips are styled by .sp-legend in panels.css). */
+.wave-legend .lg.tr-chip { cursor: pointer; user-select: none; }
+.wave-legend .lg.tr-chip.off { opacity: .45; }
+.wave-legend .lg.tr-chip.off b { text-decoration: line-through; }
+.wave-legend .lg.tr-chip b { min-width: 0; }
+.wave-legend .lg-x { width: 16px; height: 16px; margin-left: -2px; display: grid; place-items: center; border: 0; border-radius: var(--radius-surface); background: none; color: var(--muted); padding: 0; visibility: hidden; cursor: pointer; }
+.wave-legend .lg:hover .lg-x, .wave-legend .lg-x:focus-visible { visibility: visible; }
+.wave-legend .lg-x:hover { color: var(--text); background: var(--raised); }
+/* a note in the legend strip that offers an action ("Not saved in this run ... Run again") */
+.wave-legend .an-missing .linkbtn { margin-left: 6px; }
+.trace-picker .ctx-note.tp-note { text-transform: none; letter-spacing: 0; font-size: 11px; padding: 0 12px 6px; white-space: normal; max-width: 320px; }
+/* the Analysis plot's Current: Own chart / On V chart choice (radios, like the scope header's buttons) */
+.sp-seg button[aria-checked="true"] { color: var(--text); background: var(--raised); border-color: var(--accent); }
+.sp-seg button[aria-checked="true"] + button, .sp-seg button + button[aria-checked="true"] { border-left: 1px solid var(--accent); }

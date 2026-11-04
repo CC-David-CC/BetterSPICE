@@ -2,7 +2,7 @@
 import { Resizer } from '@/shell/Resizer';
 import { ScrollTabs } from '@/shell/ScrollTabs';
 import { computed } from '@preact/signals';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { scopeTab, consoleLog, activity } from '@/state/ui';
 import { scope, frameSlow } from '@/shell/adapters';
@@ -24,82 +24,31 @@ import { scopeCursors, scopeZoom, scopeReset, scopeLink, scopeLinkedRange, scope
 import { parseEng } from '@/engine/format';
 import { bodePanes, AnalysisView, prettyName } from '@/panels/analysis/AnalysisView';
 import { ScopeMenu, removeTrace } from './ScopeMenu';
-import { netProbe, probeOnce, existingProbe } from '@/editor/menu';
-import { netShortName } from '@/editor/netname';
-import type { BscProbe } from '@/engine/types';
+import { probeOnce, existingProbe } from '@/editor/menu';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
 import { clearTraces, running, traces, floored } from '@/state/sim';
 import { lowerBound } from '@/panels/analysis/decimate';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
 import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout';
+import { TracePicker, type PickItem, type PickRow } from './TracePicker';
+import { TraceChip } from './TraceChip';
 
 /** The scope header's "+" list: every net (voltage) and every two-pin part (current) of the circuit, searchable. A
  *  click adds it to this scope; an entry the scope already shows (✓) is removed by a click. */
-function TracePicker({ scope, at, doc, onClose }: { scope: number; at: { x: number; y: number }; doc: Document; onClose: () => void }) {
-  const [q, setQ] = useState('');
-  const ref = useRef<HTMLDivElement>(null);
-  const view = doc.defaultView ?? window;
-  useEffect(() => {
-    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    view.addEventListener('mousedown', down, true); view.addEventListener('keydown', key, true);
-    return () => { view.removeEventListener('mousedown', down, true); view.removeEventListener('keydown', key, true); };
-  }, []);
-  useEffect(() => {
-    const el = ref.current; if (!el) return;
-    const r = el.getBoundingClientRect();
-    if (r.right > view.innerWidth - 8) el.style.left = Math.max(8, view.innerWidth - 8 - r.width) + 'px';
-    if (r.bottom > view.innerHeight - 8) el.style.top = Math.max(8, view.innerHeight - 8 - r.height) + 'px';
-  });
-  const d = C.doc.value, t = C.topology.value;
-  const items = useMemo(() => {
-    const out: { key: string; kind: 'V' | 'A'; probe: BscProbe; name: string }[] = [];
-    const seen = new Set<number>();
-    d.parts.forEach((part, i) => part.pins.forEach((pt, j) => {
-      const n = t.pinNets[i]?.[j];
-      if (n === undefined || seen.has(n) || (t.hasGround && n === 0)) return;
-      seen.add(n);
-      out.push({ key: 'n' + n, kind: 'V', probe: netProbe(pt), name: netShortName(t, n) });
-    }));
-    for (const part of d.parts) if (part.pins.length === 2 && part.type !== 'gnd') out.push({ key: 'p' + part.id, kind: 'A', probe: { label: `I ${part.id}`, kind: 'i', part: part.id }, name: part.id });
-    // named nets first (OUT, VCC ...), then the "R1 pin 2" kind, each in natural order
-    const auto = (s: string) => (/ pin \d+$/.test(s) ? 1 : 0);
-    return out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'V' ? -1 : 1) || auto(a.name) - auto(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }));
-  }, [d, t]);
-  const ql = q.trim().toLowerCase();
-  const shown = items.filter(it => !ql || it.name.toLowerCase().includes(ql) || it.probe.label.toLowerCase().includes(ql));
-  const toggle = (it: typeof items[number]) => {
+function ScopePicker({ scope, at, doc, onClose }: { scope: number; at: { x: number; y: number }; doc: Document; onClose: () => void }) {
+  const toggle = (it: PickItem) => {
     const have = existingProbe(it.probe);
     if (have) { removeTrace(have.label); return; }
     activeScope.value = scope;
     probeOnce(it.probe);
   };
-  const row = (it: typeof items[number]) => {
+  const row = (it: PickItem): PickRow => {
     const have = existingProbe(it.probe);
     const where = have ? Math.floor(Number(have.scope) || 0) : -1;
-    return (
-      <button key={it.key} role="menuitemcheckbox" aria-checked={!!have} title={have ? `Remove ${have.label} from the scope` : `Add ${it.probe.label} to scope ${scope + 1}`} onClick={() => toggle(it)}>
-        <span class="ck">{have ? '✓' : ''}</span><span>{have?.label ?? it.probe.label}</span><span class="ctx-hint">{have && where !== scope ? `scope ${where + 1}` : ''}</span>
-      </button>
-    );
+    return { on: !!have, label: have?.label ?? it.probe.label, hint: have && where !== scope ? `scope ${where + 1}` : '', title: have ? `Remove ${have.label} from the scope` : `Add ${it.probe.label} to scope ${scope + 1}` };
   };
-  const volts = shown.filter(it => it.kind === 'V'), amps = shown.filter(it => it.kind === 'A');
-  return createPortal(
-    <div ref={ref} class="drop ctx-menu trace-picker" role="menu" aria-label={`Add traces to scope ${scope + 1}`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
-      <div class="ctx-h">Scope {scope + 1}: click to add, ✓ to remove</div>
-      <input class="input" placeholder="Search nets and parts" aria-label="Search nets and parts" value={q} ref={el => el?.focus()} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)}
-        onKeyDown={e => { if (e.key === 'Enter' && shown.length) toggle(shown[0]); }} />
-      <div class="tp-list">
-        {volts.length > 0 && <div class="ctx-note">Voltage of a net</div>}
-        {volts.map(row)}
-        {amps.length > 0 && <div class="ctx-note">Current through a part</div>}
-        {amps.map(row)}
-        {!shown.length && <div class="ctx-note">Nothing matches "{q}".</div>}
-      </div>
-    </div>,
-    doc.body,
-  );
+  return <TracePicker heading={`Scope ${scope + 1}: click to add, ✓ to remove`} label={`Add traces to scope ${scope + 1}`} at={at} doc={doc} row={row} onToggle={toggle} onClose={onClose} />;
 }
 
 function lastFinite(v: ArrayLike<number>) { for (let i = v.length - 1; i >= 0; i--) if (isFinite(v[i])) return v[i]; return NaN; }
@@ -283,12 +232,12 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         <span class="sp-name" title={active ? 'New probes go to this scope' : 'Click to send new probes to this scope'}>Scope {i + 1}</span>
         <div class="sp-legend">
           {data.series.map(t => (
-            <span key={t.name} class={'lg' + (o.hidden.includes(t.name) ? ' off' : '')} draggable title={`${t.name}: click to hide or show, right-click for options (remove, move, colour), drag onto another scope to move it`}
-              onDragStart={e => { e.dataTransfer!.setData('application/x-bs-trace', t.name); e.dataTransfer!.effectAllowed = 'move'; }}
-              onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: t.name }); }}
-              onClick={() => setOpts(i, { hidden: o.hidden.includes(t.name) ? o.hidden.filter(h => h !== t.name) : [...o.hidden, t.name] })}>
-              <i style={{ background: t.color }} />{t.name}<b>{eng(floored(lastFinite(t.values), t.unit), t.unit)}</b>
-              <button class="lg-x" title={`Remove ${t.name} from the scope`} aria-label={`Remove ${t.name} from the scope`} onClick={e => { e.stopPropagation(); removeTrace(t.name); }}><Icon name="close" size={10} /></button></span>
+            <TraceChip key={t.name} label={t.name} color={t.color} off={o.hidden.includes(t.name)} value={eng(floored(lastFinite(t.values), t.unit), t.unit)}
+              title={`${t.name}: click to hide or show, right-click for options (remove, move, colour), drag onto another scope to move it`} removeTitle={`Remove ${t.name} from the scope`}
+              drag={{ type: 'application/x-bs-trace', data: t.name }}
+              onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: t.name })}
+              onToggle={() => setOpts(i, { hidden: o.hidden.includes(t.name) ? o.hidden.filter(h => h !== t.name) : [...o.hidden, t.name] })}
+              onRemove={() => removeTrace(t.name)} />
           ))}
         </div>
         {units.includes('V') && units.includes('A') && !o.stacked && (
@@ -324,7 +273,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         )}
       </div>
       {menu && <ScopeMenu at={menu} doc={menu.doc} home={home} scope={i} count={n} traces={data.series} x={data.x} tEnd={data.tEnd} range={vis} only={menu.only} onClose={() => setMenu(null)} />}
-      {picker && <TracePicker scope={i} at={picker} doc={picker.doc} onClose={() => setPicker(null)} />}
+      {picker && <ScopePicker scope={i} at={picker} doc={picker.doc} onClose={() => setPicker(null)} />}
     </div>
   );
 }
