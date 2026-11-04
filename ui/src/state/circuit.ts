@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, cloneOps, freeOffset, sheetFromSubcktOps, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
@@ -173,7 +173,8 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   const summary = opts.summary || (summaries.length > 3 ? summaries.slice(0, 3).join('; ') + ` (+${summaries.length - 3})` : summaries.join('; '));
   const now = Date.now();
   const prevRoot = root.peek();
-  const newRoot = onRoot ? d : replaceAtPath(prevRoot, path, d);
+  // inside a sheet, a new, renamed or deleted port also changes the pins of the sheet's box in its parent
+  const newRoot = onRoot ? d : syncSheetPins(replaceAtPath(prevRoot, path, d), path, prev, d);
   // the view stays on the open sheet (unchanged by a document-level op)
   const shown = onRoot ? doc.peek() : d, shownPrev = onRoot ? shown : prev;
   const top = undoStack[undoStack.length - 1];

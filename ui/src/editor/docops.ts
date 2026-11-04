@@ -9,7 +9,7 @@ import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbol
 import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
 import { retypePart } from './retype';
-import { flatten } from './flatten';
+import { flatten, replaceAtPath, resolvePath } from './flatten';
 
 export type Op =
   | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean }; /** false: never put in series with a wire it lands on (paste, duplicate) */ splice?: boolean }
@@ -675,6 +675,52 @@ export function mapIds(ids: string[], f: (p: Pt) => Pt): string[] {
     if (e) { const a = f([+e[1], +e[2]]); return `be:${a[0]},${a[1]}`; }
     return id;
   });
+}
+
+/** A port placed, renamed or deleted inside the sheet at `path` shows on the sheet's box in the parent: a port without a
+ *  pin there joins nothing, and nothing said so. A renamed port's pin keeps its place (and the wires on it). */
+export function syncSheetPins(root: BscDoc, path: { id: string; name: string }[], before: BscDoc, after: BscDoc): BscDoc {
+  if (!path.length || before.ports === after.ports) return root;
+  const names = (d: BscDoc) => new Set((d.ports || []).map(p => p.name));
+  const was = names(before), now = names(after);
+  const added = [...now].filter(n => !was.has(n)), gone = [...was].filter(n => !now.has(n));
+  if (!added.length && !gone.length) return root;
+  const up = path.slice(0, -1), parent = resolvePath(root, up), sid = path[path.length - 1].id;
+  const sh0 = parent?.sheets?.find(s => s.id === sid);
+  if (!parent || !sh0) return root;
+  let sh: BscSheet = { ...sh0, pins: [...(sh0.pins || [])] };
+  const left = added.slice();
+  for (const g of gone) {
+    const i = sh.pins.findIndex(p => p.name === g);
+    if (i < 0) continue;
+    const rn = left.findIndex(n => !sh.pins.some(p => p.name === n));
+    if (rn >= 0) sh.pins[i] = { ...sh.pins[i], name: left.splice(rn, 1)[0] }; else sh.pins.splice(i, 1);
+  }
+  const xs = (after.ports || []).map(p => p.at[0]), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+  for (const name of left) {
+    if (sh.pins.some(p => p.name === name)) continue;
+    const at = after.ports!.find(p => p.name === name)!.at;
+    sh = addSheetPin(parent, sh, name, at[0] > mid ? 'r' : 'l');
+  }
+  const nd: BscDoc = { ...parent, sheets: parent.sheets!.map(s => (s.id === sid ? sh : s)) };
+  nd.wires = normalizeWires(nd);
+  return replaceAtPath(root, up, nd);
+}
+
+/** The sheet with a new pin at a free place on its edge (nothing of the parent sits there), the box grown when it is full. */
+function addSheetPin(parent: BscDoc, sh: BscSheet, name: string, prefer: 'l' | 'r'): BscSheet {
+  const topo = topologyOf(parent);
+  const taken = (q: Pt) => topo.netOf.has(pkey(q[0], q[1])) || parent.wires.some(w => onSegInside(q, w));
+  const free = (s: BscSheet, side: 'l' | 'r' | 't' | 'b', offset: number) => !s.pins.some(p => p.side === side && p.offset === offset) && !taken(sheetPinAt(s, { name, side, offset }));
+  for (const side of [prefer, prefer === 'l' ? 'r' : 'l', 't', 'b'] as const) {
+    const len = side === 'l' || side === 'r' ? sh.size[1] : sh.size[0];
+    for (let offset = 2; offset < len; offset += 2) if (free(sh, side, offset)) return { ...sh, pins: [...sh.pins, { name, side, offset }] };
+  }
+  // full: grow the side that no pin hangs on (a pin on it would move off its wires)
+  if (!sh.pins.some(p => p.side === 'b')) { const size: [number, number] = [sh.size[0], sh.size[1] + 2]; return { ...sh, size, pins: [...sh.pins, { name, side: prefer, offset: sh.size[1] }] }; }
+  const size: [number, number] = [sh.size[0] + 2, sh.size[1]];
+  if (!sh.pins.some(p => p.side === 'r')) return { ...sh, size, pins: [...sh.pins, { name, side: 't', offset: sh.size[0] }] };
+  return sh;
 }
 
 /** The ids of `want` that exist in d. A wire that was split, merged or reversed by the edit is found again: it stands for
