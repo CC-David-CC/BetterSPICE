@@ -192,13 +192,34 @@ pub fn write_text_file(path: &std::path::Path, text: &str) -> Result<(), String>
     bs_cli::fsx::write_text(path, text)
 }
 
+/// Files the window may read: circuits, parts and symbols (a circuit may be saved as .json; the Open dialog lists both).
+const READABLE: [&str; 4] = ["bsc", "json", "bspart", "bssym"];
+/// Files the window may write: circuit sheet files next to a circuit (always .bsc) and the user parts library.
+const WRITABLE: [&str; 3] = ["bsc", "bspart", "bssym"];
+
+/// The window's file commands take a path from script, so they only touch the app's own kinds of file: a script that
+/// got into the window could otherwise read or replace any document the user may. (Folders pass: the reader names
+/// them in its own error.)
+fn own_file(path: &str, allowed: &[&str], what: &str) -> Result<(), String> {
+    let p = std::path::Path::new(path);
+    if p.is_dir() || p.extension().and_then(|e| e.to_str()).is_some_and(|e| allowed.iter().any(|a| e.eq_ignore_ascii_case(a))) {
+        return Ok(());
+    }
+    Err(format!(
+        "BetterSPICE only {what} its own files (.{}); {path} is not one.",
+        allowed.join(", .")
+    ))
+}
+
 #[tauri::command]
 pub async fn read_text(path: String) -> Result<String, String> {
+    own_file(&path, &READABLE, "reads")?;
     read_text_file(std::path::Path::new(&path))
 }
 
 #[tauri::command]
 pub async fn write_text<R: tauri::Runtime>(app: tauri::AppHandle<R>, path: String, text: String) -> Result<(), String> {
+    own_file(&path, &WRITABLE, "writes")?;
     let p = std::path::PathBuf::from(&path);
     crate::watcher::note_own_write(&app, &p, &text);
     write_text_file(&p, &text)
@@ -368,15 +389,28 @@ pub async fn user_parts_dir() -> Result<String, String> {
     Ok(norm(&d))
 }
 
-/// File names (not paths) of the regular files in `path`, sorted. Folders are skipped.
+/// File names (not paths) of the parts and symbols (.bspart / .bssym) in the user parts folder, sorted: the folder
+/// `user_parts_dir` returns is the only one the window may list (the parts library is this command's only caller).
 #[tauri::command]
 pub async fn list_dir(path: String) -> Result<Vec<String>, String> {
+    let parts = config_dir().join("parts");
+    let same = match (std::fs::canonicalize(&path), std::fs::canonicalize(&parts)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    if !same {
+        return Err(format!("{path} is not the parts folder; list_dir only lists the user parts library ({}).", norm(&parts)));
+    }
     let rd = std::fs::read_dir(&path)
         .map_err(|e| format!("Cannot list {path}: {e}. Check the folder exists and you may read it."))?;
     let mut out: Vec<String> = rd
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
         .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| {
+            let l = n.to_ascii_lowercase();
+            l.ends_with(".bspart") || l.ends_with(".bssym")
+        })
         .collect();
     out.sort_by_key(|s| s.to_lowercase());
     Ok(out)

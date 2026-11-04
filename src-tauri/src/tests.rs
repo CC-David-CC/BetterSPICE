@@ -94,9 +94,36 @@ fn read_text_normal_bom_and_errors() {
 }
 
 #[test]
+fn read_and_write_text_touch_only_the_apps_own_kinds_of_file() {
+    let a = app();
+    let h = a.handle().clone();
+    let d = tmp("kinds");
+    for name in ["notes.txt", "secret", "id_rsa", "x.exe", "x.bsc.txt", "x.bat"] {
+        let f = d.join(name);
+        std::fs::write(&f, "text").unwrap();
+        let e = block(commands::read_text(s(&f))).unwrap_err();
+        assert!(e.contains("only reads its own files"), "{name}: {e}");
+        let e = block(commands::write_text(h.clone(), s(&f), "x".into())).unwrap_err();
+        assert!(e.contains("only writes its own files"), "{name}: {e}");
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "text", "{name} was written");
+    }
+    // a circuit may be a .json (the Open dialog offers both) and is read, not written, as one; case does not matter
+    let j = d.join("c.JSON");
+    std::fs::write(&j, RC).unwrap();
+    assert_eq!(block(commands::read_text(s(&j))).unwrap(), RC);
+    assert!(block(commands::write_text(h.clone(), s(&j), "{}".into())).is_err());
+    for ext in ["bsc", "BSC", "bspart", "bssym"] {
+        let f = d.join(format!("p.{ext}"));
+        block(commands::write_text(h.clone(), s(&f), RC.into())).unwrap();
+        assert_eq!(block(commands::read_text(s(&f))).unwrap(), RC);
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
 fn read_text_refuses_huge_files_quickly() {
     let d = tmp("huge");
-    let f = d.join("disk.img");
+    let f = d.join("disk.bsc");
     // sparse: set_len does not write the bytes
     std::fs::File::create(&f).unwrap().set_len(bs_cli::fsx::MAX_TEXT_BYTES + 1).unwrap();
     let t0 = Instant::now();
@@ -182,12 +209,21 @@ fn save_file_with_a_path_writes_and_goes_on_the_recent_list() {
 
 #[test]
 fn list_dir_and_remove_file_edges() {
-    let d = tmp("dir");
+    // list_dir lists only the user parts folder (the test's APPDATA is a scratch folder), and only parts and symbols
+    let d = PathBuf::from(block(commands::user_parts_dir()).unwrap());
+    let _ = std::fs::remove_dir_all(&d);
+    let d = PathBuf::from(block(commands::user_parts_dir()).unwrap());
     std::fs::write(d.join("b.bspart"), "{}").unwrap();
     std::fs::write(d.join("A.bssym"), "{}").unwrap();
+    std::fs::write(d.join("notes.txt"), "x").unwrap();
     std::fs::create_dir(d.join("sub")).unwrap();
     assert_eq!(block(commands::list_dir(s(&d))).unwrap(), vec!["A.bssym", "b.bspart"]);
-    assert!(block(commands::list_dir(s(&d.join("missing")))).unwrap_err().contains("Cannot list"));
+    // the same folder spelled another way still passes; any other folder, existing or not, does not
+    assert_eq!(block(commands::list_dir(s(&d.join("sub").join("..")))).unwrap(), vec!["A.bssym", "b.bspart"]);
+    for other in [d.join("sub"), d.parent().unwrap().to_path_buf(), std::env::temp_dir(), d.join("missing")] {
+        let e = block(commands::list_dir(s(&other))).unwrap_err();
+        assert!(e.contains("not the parts folder"), "{other:?}: {e}");
+    }
     assert!(block(commands::list_dir(s(&d.join("b.bspart")))).is_err(), "a file is not a folder");
 
     block(commands::remove_file(s(&d.join("b.bspart")))).unwrap();
