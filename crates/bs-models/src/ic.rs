@@ -2295,6 +2295,10 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             const CM_SCANS: usize = 6;
             let mut cm_scans = 0usize;
             // a follower was found, but the part is no differential pair (the reason to report if nothing better turns up)
+            // the pins are a fully differential amplifier's: no single output to close a follower on, and the follower on a wrong pair can hang
+            if let Some(o) = gain::fda_roles(eff_pins).and_then(|r| gain::fda_try(w, job, lib, deck, conv, name, &r, missing.clone())) {
+                return o;
+            }
             let mut not_diff: Option<String> = None;
             let mut gain_scanned = false;
             // a gain stage on the part's pin orders (a netlist error or a hung ngspice ends the search for a follower, not the gain test;

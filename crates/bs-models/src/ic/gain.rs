@@ -532,6 +532,135 @@ pub(super) fn buffer_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, 
     None
 }
 
+/// The pin roles of a fully differential amplifier: both outputs and an output common-mode pin, by name (`VOUTM VOUTP VOCM VINM VINP VEE VCC PD`,
+/// THS4531A; the names of an LTspice symbol), or the node names of Analog Devices' macro-models, whose header gives them as `FD output negative`,
+/// `FD output positive`, `non-inverting input`, `inverting input`, supplies, `output positive`, `output negative`, `vocm input` (ADA4930, ADA4932, ADA4938,
+/// ADA4939). None unless every one of these is found once: a follower cannot be closed on such a part, there is no single output.
+pub(super) fn fda_roles(names: &[String]) -> Option<Vec<&'static str>> {
+    let adi: Vec<String> = ["9b", "3b", "3a", "9", "99", "50", "71b", "71", "110"].iter().map(|s| s.to_string()).collect();
+    if names == adi.as_slice() {
+        // (the two `FD output` pins are the outputs behind a 0 V source inside the model: left open)
+        return Some(vec!["x", "x", "inp", "inn", "vp", "vn", "out", "outn", "vocm"]);
+    }
+    let roles: Vec<&'static str> = names
+        .iter()
+        .map(|n| match norm(n).as_str() {
+            "voutp" | "outp" | "out+" | "+out" | "vout+" | "vop" | "vo+" | "+vout" => "out",
+            "voutm" | "voutn" | "outm" | "outn" | "out-" | "-out" | "vout-" | "von" | "vo-" | "-vout" => "outn",
+            "vocm" | "vcm" | "ocm" | "vo,cm" => "vocm",
+            "pd" | "pdn" | "shdn" | "en" | "enable" | "shdnb" | "pdb" => "en",
+            _ => name_role(n, Class::Opamp).filter(|r| matches!(*r, "inp" | "inn" | "vp" | "vn" | "gnd")).unwrap_or("x"),
+        })
+        .collect();
+    ["inp", "inn", "out", "outn", "vocm", "vp", "vn"].iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1).then_some(roles)
+}
+
+/// A fully differential amplifier in its usual circuit: 1 kΩ in, 1 kΩ of feedback from each output to the opposite input, the input swept around the
+/// common-mode voltage on one side and held on it on the other, 10 kΩ from each output to the common-mode voltage. The difference of the outputs is
+/// the input, by the resistors.
+fn fda_bench(roles: &[&str], vp: f64, vn: f64, ana: Ana, ac: bool) -> Bench {
+    let cm = (vp + vn) / 2.0;
+    let mut els = vec![vsrc("VP", "bsvp", "0", Src::Dc(vp)), vsrc("VN", "bsvn", "0", Src::Dc(vn)), vsrc("VCM", "bscm", "0", Src::Dc(cm))];
+    els.push(vsrc("VIN", "bsin", "0", if ac { Src::Ac(cm) } else { Src::Dc(cm) }));
+    els.push(res("RG1", "bsin", "bsinp", 1e3));
+    els.push(res("RG2", "bscm", "bsinn", 1e3));
+    els.push(res("RF1", "bsout", "bsinn", 1e3));
+    els.push(res("RF2", "bsoutn", "bsinp", 1e3));
+    els.push(res("RL1", "bsout", "bscm", 10e3));
+    els.push(res("RL2", "bsoutn", "bscm", 10e3));
+    let mut nodes = vec![];
+    for (i, r) in roles.iter().enumerate() {
+        nodes.push(match *r {
+            "inp" => "bsinp".to_string(),
+            "inn" => "bsinn".to_string(),
+            "out" => "bsout".to_string(),
+            "outn" => "bsoutn".to_string(),
+            "vocm" => "bscm".to_string(),
+            "vp" | "en" => "bsvp".to_string(),
+            "vn" => "bsvn".to_string(),
+            "gnd" => "0".to_string(),
+            _ => {
+                let n = format!("bsx{i}");
+                els.push(res(&format!("RX{i}"), &n, "0", 1e6));
+                n
+            }
+        });
+    }
+    els.push(El::Dut { nodes });
+    Bench { name: "fda".into(), els, ana, reltol: 1e-4 }
+}
+
+/// What the sweep of [`fda_bench`] shows: (difference gain, offset of the difference, output common mode against `cm`), when the two outputs move
+/// in a straight line, opposite and about equal, inside the rails.
+pub(super) fn fda_reading(p: &Plot, vp: f64, vn: f64) -> Option<(f64, f64, f64)> {
+    let (a, b) = (p.get("v(bsout)")?, p.get("v(bsoutn)")?);
+    let n = p.x.len().min(a.len()).min(b.len());
+    if n < 5 {
+        return None;
+    }
+    let cm = (vp + vn) / 2.0;
+    let slope = |y: &[f64]| (y[n - 1] - y[0]) / (p.x[n - 1] - p.x[0]);
+    let (sa, sb) = (slope(a), slope(b));
+    let d: Vec<f64> = (0..n).map(|i| a[i] - b[i]).collect();
+    let g = slope(&d);
+    let mid = n / 2;
+    // each output carries half of it, in opposite senses; the difference is straight; nothing on a rail
+    let line = |i: usize| d[0] + g * (p.x[i] - p.x[0]);
+    let straight = (0..n).all(|i| (d[i] - line(i)).abs() <= 0.03 * (g * (p.x[n - 1] - p.x[0])).abs() + 1e-3);
+    let inside = a.iter().chain(b.iter()).all(|v| v.is_finite() && *v < vp - 0.05 && *v > vn + 0.05);
+    let ocm = (a[mid] + b[mid]) / 2.0 - cm;
+    ((0.8..=1.2).contains(&g) && sa * sb < 0.0 && (sa.abs() - sb.abs()).abs() < 0.3 * g && straight && inside && ocm.abs() < 0.3).then_some((g, d[mid], ocm))
+}
+
+/// A fully differential amplifier on its own bench: it must keep the difference of its outputs at the input, with the two outputs moving in opposite
+/// senses around the common-mode pin's voltage. No follower numbers, no voltage-feedback fit.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn fda_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, name: &str, roles: &[&'static str], missing: Option<(String, usize, usize)>) -> Option<Outcome> {
+    for (vp, vn) in [(5.0, -5.0), (2.5, -2.5), (5.0, 0.0)] {
+        let cm = (vp + vn) / 2.0;
+        let sweep = Ana::Dc { src: "VIN".into(), start: cm - 0.5, stop: cm + 0.5, step: 0.125 };
+        let mut o = w.run_status(job, lib, deck, conv, &[fda_bench(roles, vp, vn, sweep, false)], 'X', name, missing.clone());
+        let plots = w.take_plots();
+        if w.dead {
+            return None;
+        }
+        if o.status != "works" && o.status != "converted" {
+            debug_log(format!("fda {name} on {vp}/{vn}: {} {}", o.status, crate::parse::shorten(&real_error(&o.reason), 200)));
+            continue;
+        }
+        let p = plots.as_ref().and_then(|p| p.first())?;
+        let Some((g, vod, ocm)) = fda_reading(p, vp, vn) else {
+            debug_log(format!("fda {name} on {vp}/{vn}: no differential gain of 1 (out+ {:?}, out- {:?})", p.get("v(bsout)").map(|v| [v[0], v[v.len() - 1]]), p.get("v(bsoutn)").map(|v| [v[0], v[v.len() - 1]])));
+            continue;
+        };
+        let iq = p.get("i(vp)").and_then(|i| y_at(&p.x, i, cm)).map(f64::abs);
+        let (dk, mode) = if o.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+        let f3 = w.run_bench_named(dk, &fda_bench(roles, vp, vn, Ana::Ac { f1: 1e3, f2: 1e10, ppd: 10 }, true), 'X', name, mode).ok().and_then(|q| {
+            let (a, b) = (q.cget("v(bsout)")?, q.cget("v(bsoutn)")?);
+            let m: Vec<f64> = a.iter().zip(b).map(|(x, y)| (x.0 - y.0).hypot(x.1 - y.1)).collect();
+            let i = m.iter().position(|v| *v < m[0] * std::f64::consts::FRAC_1_SQRT_2)?;
+            q.x.get(i).copied()
+        });
+        o.m.clear();
+        o.m.insert("gain".into(), g);
+        o.m.insert("vs".into(), (vp - vn) / 2.0);
+        o.m.insert("vos".into(), vod);
+        o.m.insert("vocm_err".into(), ocm);
+        o.m.insert("gain_amp".into(), 1.0);
+        o.m.insert("fda".into(), 1.0);
+        if let Some(i) = iq {
+            o.m.insert("iq".into(), i);
+        }
+        if let Some(f) = f3 {
+            o.m.insert("f3db".into(), f);
+        }
+        o.fit = None;
+        o.reason = format!("Fully differential amplifier: output difference {g:.3} x input with 1 k input and feedback resistors on {vp}/{vn} V; no voltage-feedback fit.");
+        return Some(o);
+    }
+    None
+}
+
 /// Class check of a follower that passed: the gain from the inverting input must be about equal and opposite to the gain from the
 /// non-inverting one (open loop, 1 Hz). `None`: the bench did not run (no verdict). `Some((ap, an))`: magnitudes in V/V and whether
 /// the pair is differential.
@@ -567,6 +696,30 @@ mod tests {
 
     fn sweep(cm: f64, vd: f64) -> Vec<f64> {
         (0..9).map(|k| cm - vd + vd * k as f64 / 4.0).collect()
+    }
+
+    #[test]
+    fn a_fully_differential_amplifier_needs_both_outputs_and_a_common_mode_pin() {
+        let c = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(fda_roles(&c(&["VOUTM", "VOUTP", "VOCM", "VINM", "VINP", "VEE", "VCC", "PD"])), Some(vec!["outn", "out", "vocm", "inn", "inp", "vn", "vp", "en"]));
+        assert_eq!(fda_roles(&c(&["9b", "3b", "3a", "9", "99", "50", "71b", "71", "110"])).unwrap()[8], "vocm");
+        assert_eq!(fda_roles(&c(&["IN+", "IN-", "V+", "V-", "OUT"])), None);
+        assert_eq!(fda_roles(&c(&["IN+", "IN-", "V+", "V-", "OUT+", "OUT-"])), None);
+    }
+
+    #[test]
+    fn the_reading_of_a_fully_differential_amplifier_wants_opposite_outputs() {
+        let x: Vec<f64> = (0..9).map(|k| -0.5 + k as f64 * 0.125).collect();
+        let mut p = Plot::default();
+        p.x = x.clone();
+        p.v.insert("v(bsout)".into(), x.iter().map(|v| 0.5 * v).collect());
+        p.v.insert("v(bsoutn)".into(), x.iter().map(|v| -0.5 * v).collect());
+        let (g, _, ocm) = fda_reading(&p, 5.0, -5.0).unwrap();
+        assert!((g - 1.0).abs() < 1e-9 && ocm.abs() < 1e-9);
+        // one output moving, the other stuck: a single-ended stage, not this
+        p.v.insert("v(bsoutn)".into(), vec![0.0; 9]);
+        p.v.insert("v(bsout)".into(), x.clone());
+        assert!(fda_reading(&p, 5.0, -5.0).is_none());
     }
 
     #[test]
