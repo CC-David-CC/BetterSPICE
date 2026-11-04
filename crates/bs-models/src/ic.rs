@@ -1306,22 +1306,49 @@ pub fn opamp_measures_cm(plots: &[Plot], vp: f64, vn: f64, cm: f64) -> BTreeMap<
             let tend = p.x.last().copied().unwrap_or(0.0);
             let td = tend / 12.0; // pulse delay = 0.1 t_step, stop = 1.2 t_step
             let k0 = p.x.iter().position(|t| *t >= td * 0.999).unwrap_or(0);
-            let v0 = vo[k0.saturating_sub(1).min(vo.len() - 1)];
-            let v1 = *vo.last().unwrap();
+            let kb = k0.saturating_sub(1).min(vo.len() - 1);
+            let (v0, v1) = (vo[kb], *vo.last().unwrap());
             if (v1 - v0).abs() > 0.5 && k0 < vo.len() {
-                let xs = &p.x[k0..];
-                let ys = &vo[k0..];
-                let t20 = x_at(xs, ys, v0 + 0.2 * (v1 - v0));
-                let t80 = x_at(xs, ys, v0 + 0.8 * (v1 - v0));
-                if let (Some(a), Some(b)) = (t20, t80) {
-                    if b > a {
-                        put(&mut m, "slew", Some(0.6 * (v1 - v0).abs() / (b - a)));
-                    }
-                }
+                put(&mut m, "slew", step_slew(&p.x[kb..], &vo[kb..], td, v0, v1));
             }
         }
     }
     m
+}
+
+/// Time after the slew bench's input edge (1 ns rise) by which what the edge itself does to the output has happened.
+const SLEW_EDGE_WINDOW: f64 = 5e-9;
+
+/// Slew rate of a follower's step response `xs`, `ys` from `v0` to `v1`; the input edge is at `td`.
+///
+/// Two things a macromodel does at the 1 ns input edge are not slewing, and read about 2e9 V/s whatever the part when
+/// taken as the 20 % -> 80 % edge (663 op-amps did, and their live-view fits then had no slew limit):
+/// - a spike through the input capacitance (AD743: the output touches +0.9 V within the edge, is back at -0.9 V 50 ns
+///   later and then slews to +1 V), so the ramp starts at the last time the output is below 20 %, not the first time above;
+/// - a jump through conducting input clamps (OP77: D1 / D2 across the inputs and no series resistors): the output stays
+///   at the step minus a diode drop, so the slew is the ramp left after the jump.
+fn step_slew(xs: &[f64], ys: &[f64], td: f64, v0: f64, v1: f64) -> Option<f64> {
+    // (rate, time of the 20 % level) of the ramp from `from` to `to`
+    let ramp = |xs: &[f64], ys: &[f64], from: f64, to: f64| -> Option<(f64, f64)> {
+        let dir = (to - from).signum();
+        let level = from + 0.2 * (to - from);
+        let i = (0..ys.len()).rev().find(|&i| (ys[i] - level) * dir <= 0.0)?;
+        let (a, b) = (x_at(&xs[i..], &ys[i..], level)?, x_at(&xs[i..], &ys[i..], from + 0.8 * (to - from))?);
+        (b > a).then(|| (0.6 * (to - from).abs() / (b - a), a))
+    };
+    let (rate, t20) = ramp(xs, ys, v0, v1)?;
+    let t_end = td + SLEW_EDGE_WINDOW;
+    if t20 < t_end {
+        if let (Some(vj), Some(k)) = (y_at(xs, ys, t_end), xs.iter().position(|t| *t >= t_end)) {
+            let jump = (vj - v0) / (v1 - v0);
+            if jump < 0.9 && (v1 - vj).abs() > 0.1 {
+                if let Some((rest, _)) = ramp(&xs[k..], &ys[k..], vj, v1) {
+                    return Some(rest);
+                }
+            }
+        }
+    }
+    Some(rate)
 }
 
 fn unwrap_phase(c: &[(f64, f64)]) -> Vec<f64> {
@@ -3843,6 +3870,25 @@ pub fn fit_reference(m: &BTreeMap<String, f64>, roles: &[&str]) -> Option<Fit> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn step_slew_ignores_what_the_input_edge_does() {
+        let td = 1e-6;
+        // 1 V/us ramp from -1 V to +1 V
+        let t: Vec<f64> = (0..=4000).map(|k| td - 1e-9 + k as f64 * 1e-9).collect();
+        let ramp = |x: f64| (-1.0 + (x - td).max(0.0) * 1e6).min(1.0);
+        let plain: Vec<f64> = t.iter().map(|x| ramp(*x)).collect();
+        assert!((step_slew(&t, &plain, td, -1.0, 1.0).unwrap() - 1e6).abs() < 1e4);
+        // spike within the edge (AD743): the same ramp
+        let spike: Vec<f64> = t.iter().map(|x| if *x > td && *x < td + 2e-9 { 0.9 } else { ramp(*x) }).collect();
+        assert!((step_slew(&t, &spike, td, -1.0, 1.0).unwrap() - 1e6).abs() < 1e4);
+        // jump to 65 % through input clamps (OP77), then the 1 V/us ramp
+        let jump: Vec<f64> = t.iter().map(|x| if *x <= td { -1.0 } else { (0.3 + (*x - td) * 1e6).min(1.0) }).collect();
+        assert!((step_slew(&t, &jump, td, -1.0, 1.0).unwrap() - 1e6).abs() < 1e4, "{:?}", step_slew(&t, &jump, td, -1.0, 1.0));
+        // really edge-limited: nothing left after the edge, the edge is the figure
+        let fast: Vec<f64> = t.iter().map(|x| if *x <= td { -1.0 } else { 1.0 }).collect();
+        assert!(step_slew(&t, &fast, td, -1.0, 1.0).unwrap() > 1e9);
+    }
 
     #[test]
     fn opamp_bench_and_fit_on_a_one_pole_macromodel() {
