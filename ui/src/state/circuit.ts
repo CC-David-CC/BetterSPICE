@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
@@ -144,6 +144,10 @@ export interface ApplyOptions {
  * Apply a batch of ops as ONE undo step. Throws nothing: an invalid op produces an E_OP Diag in docDiags
  * and the whole batch is rejected. Returns the summary, or null when rejected.
  */
+/** The flag side of each net label as drawn now (from the open editor's geometry), for pinLabelDirs. */
+let labelDirs: (() => Map<string, NonNullable<BscLabel['dir']>>) | null = null;
+export function setLabelDirs(f: NonNullable<typeof labelDirs>) { labelDirs = f; return () => { if (labelDirs === f) labelDirs = null; }; }
+
 export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: ApplyOptions = {}): string | null {
   const list = (Array.isArray(ops) ? ops : [ops]).map(normalizeOp);
   if (!list.length) return null;
@@ -170,6 +174,7 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     return null;
   }
   if (d === prev) return null;
+  if (!onRoot && opts.history !== false && labelDirs) d = pinLabelDirs(prev, d, d.labels.some(l => !l.dir) ? labelDirs() : new Map());
   const summary = opts.summary || (summaries.length > 3 ? summaries.slice(0, 3).join('; ') + ` (+${summaries.length - 3})` : summaries.join('; '));
   const now = Date.now();
   const prevRoot = root.peek();

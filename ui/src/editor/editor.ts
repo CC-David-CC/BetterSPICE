@@ -215,6 +215,7 @@ export class Editor {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground', 'data-vcolor', 'style', 'class'] });
     this.disposers.push(() => mo.disconnect());
     this.bind();
+    if (!offscreen) this.disposers.push(C.setLabelDirs(() => new Map(this.ensureGeo().netLabels.map(n => [n.id, n.dir]))));
     // react to state
     this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; reducedMotion.value; this.markDirty(); }));
     // the values on the probe tags (4 Hz live, or the scope's playhead while paused)

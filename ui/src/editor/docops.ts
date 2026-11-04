@@ -43,6 +43,29 @@ export interface OpResult { doc: BscDoc; summary: string; partIds: string[]; kin
 /* ------------------------------------------------------------ element ids */
 export const wireId = (w: BscWire) => `w:${w[0]},${w[1]},${w[2]},${w[3]}`;
 export const labelId = (l: BscLabel) => `l:${l.name}@${l.at[0]},${l.at[1]}`;
+/**
+ * After an edit from prev to d: net labels it did not touch are fixed on the side they show now (dirs, by label id, from
+ * the geometry of prev), and a moved or renamed one is freed to choose again. Without this every edit re-chose the
+ * sides of all labels in turn, and moving one label flipped others.
+ */
+export function pinLabelDirs(prev: BscDoc, d: BscDoc, dirs: Map<string, NonNullable<BscLabel['dir']>>): BscDoc {
+  const before = new Set(prev.labels.map(labelId));
+  let changed = false;
+  const labels = d.labels.map(l => {
+    const id = labelId(l);
+    if (!before.has(id)) {
+      if (!l.dir) return l;
+      changed = true;
+      const { dir: _, ...rest } = l;
+      return rest as BscLabel;
+    }
+    const dir = l.dir ? undefined : dirs.get(id);
+    if (!dir) return l;
+    changed = true;
+    return { ...l, dir };
+  });
+  return changed ? { ...d, labels } : d;
+}
 export const probeId = (p: BscProbe) => `p:${p.label}`;
 /** Scope pane new probes go to when the op does not say (the scope the user last clicked); set by the scope dock. */
 let probeScopeDefault = 0;

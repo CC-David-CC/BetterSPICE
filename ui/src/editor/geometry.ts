@@ -1,6 +1,6 @@
 // Document geometry for rendering and hit testing: per-part transforms, body boxes, current-dot paths,
 // collision-free label placement (id + value never overlap symbols or each other).
-import type { BscDoc, BscPart, Pt } from '../engine/types';
+import type { BscDoc, BscLabel, BscPart, Pt } from '../engine/types';
 import { pkey } from '../engine/types';
 import { engv } from '../engine/format';
 import { potText } from '../engine/pot';
@@ -330,14 +330,22 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
   // flags and earlier net labels; part labels are placed after them and avoid them
   const away = labelSides(doc);
   const placed = new Hash();
-  const netLabels: NetLabelBox[] = doc.labels.map(l => {
+  const netLabels = new Array<NetLabelBox>(doc.labels.length);
+  const placeLabel = (l: BscLabel, i: number, keepOnly: boolean) => {
     // a label showing its voltage is longer by a fixed-width box, so it keeps its place while the number changes
     const valueW = l.value ? measure('-000.0 mV', 600, 11) + 10 : 0;
     const len = measure(l.name, 600, 11) + 22 + valueW;
     const ax = l.at[0] * G, ay = l.at[1] * G;
     const pen = away.get(pkey(l.at[0], l.at[1])) || { r: 0, l: 0, u: 0, d: 0 };
     let best: { dir: NetLabelBox['dir']; r: Rect; cost: number } | null = null;
-    for (const [dir, base] of [['r', 0], ['l', 2], ['u', 6], ['d', 7]] as [NetLabelBox['dir'], number][]) {
+    // a label whose side is fixed stays on it unless its own wire now lies there, or a part body does and another side is clear
+    if (keepOnly) {
+      const dir = l.dir;
+      if (!dir || !(dir in pen) || pen[dir]) return;
+      const r = netLabelRect(ax, ay, dir, len);
+      if (bodies.count(r) && (['r', 'l', 'u', 'd'] as const).some(o => !bodies.count(netLabelRect(ax, ay, o, len)))) return;
+      best = { dir, r, cost: 0 };
+    } else for (const [dir, base] of [['r', 0], ['l', 2], ['u', 6], ['d', 7]] as [NetLabelBox['dir'], number][]) {
       const r = netLabelRect(ax, ay, dir, len);
       const cost = (bodies.count(r) ? 1000 + bodies.area(r) * 4 : 0) + placed.area(r) * 8 + pen[dir] * 60 + soft.count(r) * 25 + (hard.count(r) ? 20 : 0) + base;
       if (!best || cost < best.cost) best = { dir, r, cost };
@@ -345,8 +353,11 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
     const b = best!;
     placed.add(b.r);
     hard.add(b.r);
-    return { id: labelId(l), name: l.name, at: l.at, x: b.r[0], y: b.r[1], w: b.r[2] - b.r[0], h: b.r[3] - b.r[1], dir: b.dir, len, valueW };
-  });
+    netLabels[i] = { id: labelId(l), name: l.name, at: l.at, x: b.r[0], y: b.r[1], w: b.r[2] - b.r[0], h: b.r[3] - b.r[1], dir: b.dir, len, valueW };
+  };
+  // fixed labels first, so a label choosing its side avoids them and never pushes them around
+  doc.labels.forEach((l, i) => placeLabel(l, i, true));
+  doc.labels.forEach((l, i) => { if (!netLabels[i]) placeLabel(l, i, false); });
   const labels = new Map<string, LabelBox>();
   // big parts first: they have fewer good spots
   const order = parts.filter(g => g.part.type !== 'gnd').sort((a, b) => (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) - (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]));

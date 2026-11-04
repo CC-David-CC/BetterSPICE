@@ -20,6 +20,8 @@ export interface BscLabel {
   at: Pt;
   /** show the net's voltage on the label (like a probe's value on the schematic) */
   value?: boolean;
+  /** the side the flag points to, fixed by the first edit after opening: moving another label leaves it where it is */
+  dir?: 'r' | 'l' | 'u' | 'd';
   [k: string]: unknown;
 }
 
