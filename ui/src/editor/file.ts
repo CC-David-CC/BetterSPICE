@@ -38,7 +38,8 @@ function fileError(action: string, e: unknown) {
 /** Load a circuit: into the empty start document, otherwise into a new tab (never over unsaved work); a file that is
  *  already open is just shown. Same rule as opening a recent file. */
 function load(text: string, path: string): boolean {
-  const already = C.docs.peek().find(t => t.path && t.path.toLowerCase() === path.toLowerCase());
+  // (a browser only knows the file's name: another file of that name, or the file as edited since, is not "already open")
+  const already = /^([a-zA-Z]:|[\\/])/.test(path) ? C.docs.peek().find(t => t.path && t.path.toLowerCase() === path.toLowerCase()) : undefined;
   if (already) { C.switchTab(already.id); return true; }
   const fresh = C.docs.peek().length === 1 && !C.dirty.peek() && !C.filePath.peek() && C.activity.peek().length === 0;
   return fresh ? C.openDoc(text, path) : C.openTab(text, path) !== null;
