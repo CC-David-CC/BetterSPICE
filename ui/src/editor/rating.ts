@@ -101,10 +101,27 @@ const capKind = (id: string, variants: string[] | null, groups: string[], pkgs: 
   ({ id, has: (t, v) => t === 'cap' && (variants ? variants.includes(v ?? '') : true), limits: [VOLT], pkgKey: 'vwork', groups, pkgs, reverse, note });
 const groupsOf = (pkgs: Pkg[]) => [...new Set(pkgs.map(p => p.group))];
 
+// ---------- inductors ----------
+/** Rated (heating) or saturation current: the part's |I| above it warns. Which of the two the figure is depends on the maker; for a
+ *  power inductor the saturation current is the one to stay under. */
+const AMPS: Limit = {
+  key: 'iwork', label: 'Rated current', unit: 'A', presets: [0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1, 1.5, 2, 2.5, 3, 3.5, 5, 7, 10, 15, 20, 30],
+  of: f => f.i, sense: 'abs', said: (v, r) => `${v}: over the ${r} current rating`,
+};
+const amps = (id: string, group: string, name: string, val: number, label = `${name} · ${fmtRating(val, 'A')}`) => mk(id, group, name, val, label);
+/** Typical rated / saturation currents at about 10 µH; they fall as the inductance goes up and rise as it goes down. */
+const IND_PKGS = [
+  ...[['0402', 0.2], ['0603', 0.3], ['0805', 0.5], ['1206', 0.8]].map(([n, a]) => amps(`Chip ${n}`, 'Chip', String(n), +a)),
+  ...[['3x3', 1], ['4x4', 1.5], ['5x5', 2.5], ['6x6', 3.5], ['8x8', 5], ['10x10', 7], ['12x12', 10]].map(([n, a]) => amps(`SMD ${n} mm`, 'Shielded power SMD', `${n} mm`, +a, `${n} mm · ${fmtRating(+a, 'A')}`)),
+  amps('Axial lead', 'Through-hole', 'Axial', 0.3, 'Axial lead · 300 mA'), amps('Drum 6 mm', 'Through-hole', 'Drum 6 mm', 1), amps('Drum 10 mm', 'Through-hole', 'Drum 10 mm', 3), amps('Toroid', 'Through-hole', 'Toroid', 10, 'Toroid · 10 A'),
+];
+
 // ---------- the table ----------
 export const KINDS: Kind[] = [
   { id: 'res', has: t => t === 'res', limits: [POWER], pkgKey: 'prated', groups: ['Surface mount', 'Through-hole axial', 'Power'], pkgs: RES_PACKAGES,
     note: 'Typical values, not any maker’s datasheet.' },
+  { id: 'ind', has: t => t === 'ind', limits: [AMPS], pkgKey: 'iwork', groups: groupsOf(IND_PKGS), pkgs: IND_PKGS,
+    note: 'Typical rated or saturation currents at about 10 µH (they fall as L rises); a toroid depends entirely on its core.' },
   // capacitors by variant; the last one also takes a capacitor with no variant or one the table does not know
   capKind('cap-al', ['polarized'], groupsOf(ELEC_PKGS), ELEC_PKGS, 'Typical working voltages of aluminium electrolytics. Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
   capKind('cap-ta', ['tantalum'], groupsOf(TANT_PKGS), TANT_PKGS, 'Typical working voltages of tantalum capacitors (derate by half in a power rail). Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),

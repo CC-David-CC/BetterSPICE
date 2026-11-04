@@ -96,3 +96,18 @@ test('capacitors: a voltage rating by variant, polarised ones warn on reverse bi
   assert.ok(RATING_KEYS.includes('vwork'));
   for (const k of KINDS.filter(k => k.id.startsWith('cap'))) { assert.ok(k.pkgs.length > 0 && k.pkgs.every(p => p.val > 0 && k.groups.includes(p.group)), k.id); assert.ok(new Set(k.pkgs.map(p => p.id)).size === k.pkgs.length, k.id); }
 });
+
+test('inductors: a rated or saturation current, the absolute current above it warns, in mA under 1 A', () => {
+  assert.equal(kindOf({ type: 'ind' }).id, 'ind');
+  assert.equal(kindOf({ type: 'ind', variant: 'power' }).id, 'ind');
+  const l = { type: 'ind', iwork: 2.5 };
+  assert.equal(overOf(l, { v: 0, i: 2.4, p: 0 }), null);
+  assert.equal(overOf(l, { v: 0, i: 2.5, p: 0 }), null);          // at the rating is not over it
+  assert.equal(overOf(l, { v: 0, i: 2.6, p: 0 }).text((x, u) => `${x} ${u}`), '2.6 A: over the 2.5 A current rating');
+  assert.equal(overOf(l, { v: 0, i: -2.6, p: 0 }).value, 2.6);    // either direction
+  assert.equal(overOf({ type: 'ind' }, { v: 0, i: 99, p: 0 }), null);
+  assert.equal(fmtRating(0.3, 'A'), '300 mA'); assert.equal(fmtRating(1.5, 'A'), '1.5 A');
+  const ind = kindOf({ type: 'ind' });
+  assert.ok(ind.pkgs.every(p => p.val > 0 && ind.groups.includes(p.group)) && new Set(ind.pkgs.map(p => p.id)).size === ind.pkgs.length);
+  assert.ok(RATING_KEYS.includes('iwork'));
+});
