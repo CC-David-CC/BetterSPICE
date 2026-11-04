@@ -137,7 +137,7 @@ function SubBody({ sub }: { sub: Subcategory }) {
       <VariantGrid sub={sub} />
       {list.length > 0 && <>
         {list.slice(0, 3).map((m, i) => <ModelRow key={m.mpn + '|' + m.dialect + '|' + i} m={m} />)}
-        <button class="more" onClick={() => { showAll.value = { label: sub.label, kinds }; }}>Show all {fmtCount(Math.max(all.length, countForKinds(kinds)))} →</button>
+        <button class="more" onClick={() => { showAll.value = { label: sub.label, kinds }; }}>Show all {fmtCount(chips.value.includes('All') ? Math.max(all.length, countForKinds(kinds)) : all.length)} →</button>
       </>}
     </div>
   );
