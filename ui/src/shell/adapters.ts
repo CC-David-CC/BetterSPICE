@@ -246,9 +246,24 @@ export interface RunOpts { all?: boolean; sweep?: Params }
  *  the engine returned it, `missing` names probes the result has no signal for. */
 export async function runAnalysis(kind: AnalysisKind, params: Params, tran: Params = params, extra: BscProbe[] = [], opts: RunOpts = {}): Promise<AnalysisResult> {
   runThreads = 1;
-  const r = ascendingX(await runAnalysisOn(kind, params, tran, extra, opts));
+  const r = withProbeColours(ascendingX(await runAnalysisOn(kind, params, tran, extra, opts)));
   lastRunThreads.value = runThreads;
   return r;
+}
+
+/** A probed trace takes its probe's colour, the one on the schematic's tag and in the scope (the probe's own, else its
+ *  place in the engine's probe list). The Analysis view otherwise colours by the order of the traces in each pane, so in
+ *  split panes `I R1` could be blue there and green on its tag. A colour the user set in the view still wins (the view
+ *  applies it on top); signals that are no probe (`all`) keep the view's order colours. */
+export function withProbeColours(r: AnalysisResult): AnalysisResult {
+  if (r.kind === 'ac' || r.kind === 'op') return r;
+  const probes = S.traces.peek().probes;
+  if (!probes.length) return r;
+  const by = new Map<string, string>();
+  probes.forEach((p, j) => { if (!by.has(p.label)) by.set(p.label, probeColour(p, j)); });
+  let changed = false;
+  const series = r.waves.series.map(s => { const c = s.color ? undefined : by.get(s.name); if (!c) return s; changed = true; return { ...s, color: c }; });
+  return changed ? { ...r, waves: { ...r.waves, series } } : r;
 }
 
 /** A DC sweep with a negative step (5 V down to 0 V) comes back with x descending; the plot, its zoom, cursors and
@@ -635,10 +650,13 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
  *  vendor models). Every signal of the run except ngspice's subcircuit internals; withProbes picks the probes. */
 async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], run?: NativeRun): Promise<AnalysisResult> {
   const t0 = performance.now();
+  // as the fields read them: "1M" is mega here and in the built-in sweeps, but milli to the desktop engines, which read SPICE
+  // text ("1M" as a stop frequency was refused there as 1 mHz). Text that is no number goes on, for their message.
+  const n = (s: string | undefined) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : s; };
   const args: Record<string, unknown> =
-    kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep, method: p.method, uic: p.uic } :
-    kind === 'ac' ? { source: p.source, fStart: p.fStart, fStop: p.fStop, ptsPerDec: Math.max(1, Math.round(parseEng(p.ppd ?? '') || 20)) } :
-    kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : { gmin: p.gmin, srcStep: p.srcStep };
+    kind === 'tran' ? { stop: n(p.stop), maxStep: n(p.maxStep), method: p.method, uic: p.uic } :
+    kind === 'ac' ? { source: p.source, fStart: n(p.fStart), fStop: n(p.fStop), ptsPerDec: Math.max(1, Math.round(parseEng(p.ppd ?? '') || 20)) } :
+    kind === 'dc' ? { source: p.source, start: n(p.start), stop: n(p.stop), step: n(p.step) } : { gmin: p.gmin, srcStep: p.srcStep };
   // ngspice keeps only these when a long run would return too much (bs_models::accurate::save_for_run)
   if (kind !== 'op' && probes.length && needsAccurate(d)) args.probes = probeVectors(probes, d, await netMapOf(d));
   if (run) args.runGroup = run.group;
