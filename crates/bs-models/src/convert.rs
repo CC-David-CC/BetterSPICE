@@ -60,7 +60,12 @@ impl Converted {
 
 /// Rules without which ngspice fails on the vendor text as written (not just a syntax nicety): ksubthres below
 /// [`VDMOS_KSUBTHRES_MIN`] makes every operating point with the gate driven diverge ("timestep too small").
-pub const NGSPICE_REQUIRED_RULES: &[&str] = &["VDMOS ksubthres raised (ngspice exp() overflow)", RKM_MODEL_RULE, FLOP_PRESET_RULE];
+pub const NGSPICE_REQUIRED_RULES: &[&str] = &["VDMOS ksubthres raised (ngspice exp() overflow)", RKM_MODEL_RULE, FLOP_PRESET_RULE, LEAK_OVERFLOW_RULE];
+
+/// A leakage source in parallel with a diode (Panjit zeners, TVS diodes and rectifiers: `d1 A K zener` and `g1 K A value = {...exp(vc3*v(K,A))...}`)
+/// whose expression has an `exp()` or a power, made safe against overflow (required: the raw text runs, but a current source into the part
+/// sends Newton's first step to megavolts and ngspice stops on the false solution, BZT52-C5V1 5.7 MV with no warning).
+pub const LEAK_OVERFLOW_RULE: &str = "diode leakage source made overflow-safe (exp clamp / base floor)";
 
 /// An RKM number in a `.model` card (`Lambda=1m2`) written out (1.2m). ngspice reads the card as written with 1m, so the
 /// converted text is the one that means what the LTspice author meant (required: the raw text runs, with another value).
@@ -2135,6 +2140,12 @@ fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
                 s = g;
                 cx.rule("x^-c->pow(max(x,1e-30),-c)");
             }
+            // the same overflow in a .func body (Panjit `irexp(v) {... vc3*exp(vc4*v)}`): the argument that reads a parameter of the function
+            let (g, changed) = clamp_exp_args(&s, &func_params(&s));
+            if changed {
+                s = g;
+                cx.rule("exp() of a node voltage clamped (overflow)");
+            }
         }
     }
     s
@@ -3495,6 +3506,136 @@ fn state_latch(cx: &mut Ctx, k: usize, name: &str, np: &str, nm: &str, e: &str, 
     true
 }
 
+/// The largest argument `exp()` of a node voltage may take in a converted B source (e^300 = 2e130). Far above anything a
+/// leakage fit means (the same card's `exp(vc3*v)` is e^20 at its breakdown voltage), and 50 was too tight: it sent a
+/// bidirectional TVS (P4SMAJ6P5CA) to a false solution of -1e10 V that the unclamped card did not have.
+pub const EXP_CLAMP: f64 = 300.0;
+
+/// `exp(x)` in a B-source expression where `x` reads a node voltage (`v(` ...) or one of `vars` (the parameters of a `.func`),
+/// written `exp(min(x, 300))`: a vendor leakage term `vc2*exp(vc3*v(K,A))` (Panjit zeners, TVS diodes and rectifiers, 1,292 files)
+/// overflows once Newton steps the node far past the knee (a current source into a node with nothing but a leakage conductance:
+/// the first step is I/G, megavolts), and ngspice stops on the false solution (BZT52-C5V1 driven by 5 mA read 5.7 MV with no
+/// warning). Returns the new text and whether anything was wrapped; an argument with neither (a temperature term) or one that is
+/// already clamped is left alone.
+fn clamp_exp_args(ex: &str, vars: &[String]) -> (String, bool) {
+    let lower = ex.to_ascii_lowercase();
+    let lb = lower.as_bytes();
+    let mut out = String::with_capacity(ex.len() + 16);
+    let (mut i, mut done, mut last) = (0usize, false, 0usize);
+    while i + 4 <= lb.len() {
+        if &lb[i..i + 4] == b"exp(" && (i == 0 || !(lb[i - 1].is_ascii_alphanumeric() || lb[i - 1] == b'_' || lb[i - 1] == b'.')) {
+            // matching close parenthesis
+            let (mut depth, mut j) = (0i32, i + 3);
+            let mut close = None;
+            while j < lb.len() {
+                match lb[j] {
+                    b'(' => depth += 1,
+                    b')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            close = Some(j);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+            let Some(c) = close else { break };
+            let arg = &lower[i + 4..c];
+            let already = arg.trim_start().starts_with("min(");
+            let reads_var = arg.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_')).any(|t| vars.iter().any(|v| v.eq_ignore_ascii_case(t)));
+            if !already && (arg.contains("v(") || reads_var) {
+                out.push_str(&ex[last..i + 4]);
+                out.push_str(&format!("min({}, {})", &ex[i + 4..c], EXP_CLAMP));
+                last = c;
+                done = true;
+            }
+            i = c + 1;
+            continue;
+        }
+        i += 1;
+    }
+    out.push_str(&ex[last..]);
+    (out, done)
+}
+
+/// The parameter names of a `.func name(a, b) {body}` line.
+fn func_params(line: &str) -> Vec<String> {
+    let Some(o) = line.find('(') else { return vec![] };
+    let Some(c) = line[o..].find(')') else { return vec![] };
+    line[o + 1..o + c].split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()
+}
+
+/// `Bg1 K A I=irpwr(v(K,A))` where `.func irpwr(v) {... v**vc2 ...}` (Panjit zeners, 108 files): a leakage conductance across its own
+/// terminals, defined for the reverse voltage only. `v**1.2` of a negative base is NaN in ngspice, and a current source into the node
+/// sends the first Newton step to a negative megavolt (BZT52-C4V7 read -17 MV). The control is floored at 0, which is the only side
+/// the vendor's fit means. Applies to a call of a `.func` whose body has a power, with the source's own voltage as the argument.
+fn floor_self_control(cx: &Ctx, np: &str, nm: &str, ex: &str) -> Option<String> {
+    let norm = |s: &str| -> String { s.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase() };
+    let e = norm(ex);
+    let arg = format!("(v({},{}))", norm(np), norm(nm));
+    let f = e.strip_suffix(&arg)?;
+    if f.is_empty() || !f.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return None;
+    }
+    let def = format!(".func{f}(");
+    let powered = cx.src.lines.iter().any(|l| {
+        let t = norm(l);
+        t.starts_with(&def) && (t.contains("**") || t.contains('^') || t.contains("pow("))
+    });
+    powered.then(|| format!("{}(max(v({},{}), 0))", &ex.trim()[..f.len()], np, nm))
+}
+
+/// A `.func` of the deck whose body has an `exp()` or a power is called in `ex`.
+fn calls_overflowing_func(cx: &Ctx, ex: &str) -> bool {
+    let e = ex.to_ascii_lowercase();
+    cx.src.lines.iter().any(|l| {
+        let t = l.to_ascii_lowercase();
+        let t = t.trim_start();
+        let Some(rest) = t.strip_prefix(".func") else { return false };
+        let name: String = rest.trim_start().chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        !name.is_empty() && e.contains(&format!("{name}(")) && (rest.contains("exp(") || rest.contains("**") || rest.contains('^') || rest.contains("pow("))
+    })
+}
+
+/// Every `v(a,b)` in `ex` is the source's own terminal voltage (`v(np,nm)` or `v(nm,np)`), and there is at least one: a conductance
+/// across its own terminals, with no other node or temperature pin in it (Infineon's `Gs s1 s VALUE={V(s1,s)/(Rs*(1+...V(Tj)...))}` has one).
+fn reads_only_own_voltage(ex: &str, np: &str, nm: &str) -> bool {
+    let lower = ex.to_ascii_lowercase();
+    let lb = lower.as_bytes();
+    let (np, nm) = (np.to_ascii_lowercase(), nm.to_ascii_lowercase());
+    let mut n = 0;
+    let mut i = 0;
+    while i + 2 <= lb.len() {
+        if &lb[i..i + 2] == b"v(" && (i == 0 || !(lb[i - 1].is_ascii_alphanumeric() || lb[i - 1] == b'_')) {
+            let Some(c) = lower[i..].find(')') else { return false };
+            let args: Vec<&str> = lower[i + 2..i + c].split(',').map(|a| a.trim()).collect();
+            if args.len() != 2 || !((args[0] == np && args[1] == nm) || (args[0] == nm && args[1] == np)) {
+                return false;
+            }
+            n += 1;
+            i += c;
+        }
+        i += 1;
+    }
+    n > 0
+}
+
+/// A diode element of the subcircuit that holds line `k` sits across the same two nodes as the source `np nm`.
+fn parallel_to_diode(cx: &Ctx, k: usize, np: &str, nm: &str) -> bool {
+    let lines = &cx.src.lines;
+    let start = (0..=k.min(lines.len().saturating_sub(1))).rev().find(|&i| first_lower(&lines[i]) == ".subckt").unwrap_or(0);
+    let end = (k..lines.len()).find(|&i| first_lower(&lines[i]) == ".ends").unwrap_or(lines.len());
+    lines[start..end].iter().any(|l| {
+        if !first_lower(l).starts_with('d') {
+            return false;
+        }
+        let t = tokens(l);
+        t.len() > 3 && ((t[1].eq_ignore_ascii_case(np) && t[2].eq_ignore_ascii_case(nm)) || (t[1].eq_ignore_ascii_case(nm) && t[2].eq_ignore_ascii_case(np)))
+    })
+}
+
 fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
     let toks = tokens(line);
     if toks.len() < 3 {
@@ -3519,6 +3660,15 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
                 return;
             }
             let ex = bexpr(cx, k, &e);
+            let (ex, clamped) = clamp_exp_args(&ex, &[]);
+            if clamped {
+                cx.rule("exp() of a node voltage clamped (overflow)");
+            }
+            let mut floored = false;
+            let ex = if is_g { floor_self_control(cx, &np, &nm, &ex).map(|x| { cx.rule("leakage conductance control floored at 0 (power of a negative base)"); floored = true; x }).unwrap_or(ex) } else { ex };
+            if is_g && (clamped || floored || calls_overflowing_func(cx, &ex)) && reads_only_own_voltage(&ex, &np, &nm) && parallel_to_diode(cx, k, &np, &nm) {
+                cx.rule(LEAK_OVERFLOW_RULE);
+            }
             cx.rule("E/G VALUE->B");
             cx.renames.push((name.clone(), format!("B{name}")));
             cx.emit(k, format!("B{} {} {} {}={}", name, np, nm, if is_g { "I" } else { "V" }, ex));
@@ -5015,6 +5165,107 @@ X0 SOURCE GATE DRAIN SUBSTRATE sky130_fd_pr__nfet_01v8 w=1.65e+06u l=150000u
         // other dialects keep ngspice's own defaults
         let t = conv_as(card, "N", "pspice").deck.text().to_ascii_lowercase();
         assert!(!t.contains("cgs=0"), "{t}");
+    }
+
+    #[test]
+    fn exp_of_a_node_voltage_in_a_value_source_is_clamped() {
+        // Panjit zener leakage term: exp(vc3*v(K,A)) overflowed and ngspice stopped on a false solution (5.7 MV from a current source)
+        let c = conv_as(".subckt Z A K
+.param vc2 = 6.9e-11 vc3 = 3.4
+d1 A K zen
+g1 K A value = {vc2*exp(vc3*v(K,A))*(1.0+4e-3*(temp-25)*exp(7e-3*(temp-25)))}
+.model zen d
+.ends
+", "Z", "pspice");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("exp(min(vc3*v(k,a), 300))"), "{t}");
+        // the temperature term has no node voltage: untouched
+        assert!(t.contains("exp(7e-3*(temper-25))"), "{t}");
+        assert!(c.rules.contains_key("exp() of a node voltage clamped (overflow)"));
+        // the same term behind a .func (Panjit TVS `irexp(v)`): the argument that reads the function's parameter
+        let c = conv_as(".subckt T A K
+.param vc3 = 1e-14 vc4 = 0.35 tc2 = 0.03
+d1 A A1 zen
+g1 A1 A value = {irexp(v(A1,A))}
+.func irexp(v) {vc3*exp(vc4*v)*exp(tc2*(temp-25))}
+.model zen d
+.ends
+", "T", "pspice");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("exp(min(vc4*v, 300))") && !t.contains("min(tc2"), "{t}");
+        // helper: nested parentheses, two terms, an argument already clamped, a name that only ends in exp
+        assert_eq!(clamp_exp_args("exp((v(a)-v(b))/0.026)+exp(v(c))", &[]).0, "exp(min((v(a)-v(b))/0.026, 300))+exp(min(v(c), 300))");
+        assert!(!clamp_exp_args("exp(min(v(a),20))", &[]).1);
+        assert!(!clamp_exp_args("dexp(v(a))+exp(2*temper)", &[]).1);
+        assert_eq!(func_params(".func irexp(v, w) {v*w}"), vec!["v", "w"]);
+    }
+
+    #[test]
+    fn a_diode_leakage_source_with_exp_makes_the_converted_text_required() {
+        let card = ".subckt Z A K
+.param vc2 = 6.9e-11 vc3 = 3.4
+d1 A K zen
+g1 K A value = {vc2*exp(vc3*v(K,A))}
+.model zen d
+.ends
+";
+        assert_eq!(conv_as(card, "Z", "pspice").required(), Some(LEAK_OVERFLOW_RULE));
+        // the .func form and the power-law form
+        let f = ".subckt Z A K
+.param vc3 = 1e-14 vc4 = 0.35
+d1 A A1 zen
+g1 A1 A value = {irexp(v(A1,A))}
+.func irexp(v) {vc3*exp(vc4*v)}
+.model zen d
+.ends
+";
+        assert_eq!(conv_as(f, "Z", "pspice").required(), Some(LEAK_OVERFLOW_RULE));
+        let p = ".subckt Z A K
+.param vc2 = 1.2
+d1 A K zen
+g1 K A value = {irpwr(v(K,A))}
+.func irpwr(v) {v**vc2}
+.model zen d
+.ends
+";
+        assert_eq!(conv_as(p, "Z", "pspice").required(), Some(LEAK_OVERFLOW_RULE));
+        // an exp() of a node voltage in a source that is no diode's leakage (MOSFET and behavioural models): clamped, not required
+        let b = ".subckt M A K
+R1 A K 1k
+g1 K A value = {1e-3*exp(v(K,A))}
+.ends
+";
+        let c = conv_as(b, "M", "pspice");
+        assert!(c.rules.contains_key("exp() of a node voltage clamped (overflow)") && c.required().is_none(), "{:?}", c.rules);
+    }
+
+    #[test]
+    fn a_leakage_conductance_with_a_power_law_is_floored_at_zero() {
+        // Panjit BZT52-C4V7 style: irpwr(v) holds v**vc2, NaN for a negative base; the source is across its own terminals
+        let c = conv_as(".subckt Z A K
+.param vc0 = 1e-12 vc1 = 3.7e-10 vc2 = 1.2
+d1 A K zen
+g1 K A value = {irpwr(v(K,A))}
+.func irpwr(v) {(vc0+vc1*v**vc2)}
+.model zen d
+.ends
+", "Z", "pspice");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("i=irpwr(max(v(k,a), 0))"), "{t}");
+        assert!(c.rules.contains_key("leakage conductance control floored at 0 (power of a negative base)"));
+        // a function without a power, a control that is not the source's own terminals: untouched
+        let c = conv_as(".subckt Z A K
+.param vc0 = 1e-12
+d1 A K zen
+g1 K A value = {lin(v(K,A))}
+g2 K A value = {irpwr(v(A,K))}
+.func lin(v) {vc0*v}
+.func irpwr(v) {v**1.2}
+.model zen d
+.ends
+", "Z", "pspice");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(!t.contains("max(v("), "{t}");
     }
 
     #[test]
