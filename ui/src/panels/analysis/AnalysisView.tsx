@@ -11,7 +11,8 @@ import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, an
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
-import { tranReadoutInfo } from './tranReadout';
+import { tranReadoutInfo, sameCircuit } from './tranReadout';
+import { placeTraces, planCustom, seedFromPlans, moveToPane, removePaneAt, type Placement, type PaneChoice } from './panes';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { ScrollTabs } from '@/shell/ScrollTabs';
@@ -195,6 +196,8 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
 }
 
 const KINDS: AnalysisKind[] = ['tran', 'ac', 'dc', 'op', 'step', 'fft'];
+/** the data type of a trace name dragged between the panes of the transient plot (not the live scope's, whose drop would move a probe) */
+const AN_DRAG = 'application/x-bs-an-trace';
 
 export function AnalysisView({ popout }: { popout?: number } = {}) {
   if (!popout && analysisOut.value) {
@@ -216,11 +219,16 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const [vis, setVis] = useState<[number, number] | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; doc: Document; only?: string } | null>(null);
   const [picker, setPicker] = useState<{ x: number; y: number; doc: Document } | null>(null);
+  /** the pane group in the legend a trace name is dragged over */
+  const [dropGroup, setDropGroup] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const cursors = anCursors.value, split = anSplit.value, stacked = anStacked.value, overlay = anCurrents.value === 'overlay', stats = anStats.value, scaleMode = anScale.value;
   const all = showAllSignals.value;
   const ok: AnalysisKind = r?.kind ?? analysisKind.value;
   const ov = ovOf(ok);
+  // the transient plot's panes, arranged by the user (panes.ts); the other kinds keep their automatic layouts
+  const custom = r?.kind === 'tran' && ov.panes > 0;
+  const stackedEff = stacked && !custom;
   // the plot shows the probes (and cross-probed traces); "All signals" shows everything the run returned
   const shown = useMemo(() => {
     if (!r || r.kind === 'op') return null;
@@ -240,6 +248,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const view = useMemo(() => {
     if (!r || !shown || !shown.series.length) return null;
     let x: ArrayLike<number>, xUnit: string, xLog: boolean, plans: PanePlan[], panes: Pane[], cols: { name: string; values: ArrayLike<number> }[];
+    let place: Placement | null = null, paneOf: number[] | null = null;
     if (r.kind === 'ac') {
       const b = shown as BodeResult, keep = b.series.filter(s => !ov.hidden.includes(s.name) && !ov.removed.includes(s.name));
       panes = bodePanes({ ...b, series: keep }, ov.colour);
@@ -248,22 +257,34 @@ function AnalysisBody({ popout }: { popout?: number }) {
       cols = keep.flatMap(s => [{ name: (ov.rename[s.name] ?? prettyName(s.name)) + ' dB', values: s.magDb }, { name: (ov.rename[s.name] ?? prettyName(s.name)) + ' deg', values: s.phaseDeg }]);
     } else {
       const w = shown as Waves, ser = applyTraceOv(w.series, ov);
-      plans = planPanes(ser, { split, stacked, overlay });
-      panes = plans.map(p => ({ series: p.series, ...(p.series2 ? { series2: p.series2 } : {}) }));
+      if (r.kind === 'tran' && ov.panes > 0) {
+        place = placeTraces(w.series.filter(s => !ov.removed.includes(s.name)), ov);
+        const c = planCustom(ser, place, { split, overlay });
+        plans = c.plans; paneOf = c.paneOf;
+      } else plans = planPanes(ser, { split, stacked, overlay });
+      panes = plans.map(p => ({ series: p.series, ...(p.series2 ? { series2: p.series2 } : {}), ...(p.empty ? { hint: 'Drag a trace name here' } : {}) }));
       x = w.t; xUnit = w.xUnit ?? 's'; xLog = !!w.xLog;
       cols = ser.map(s => ({ name: ov.rename[s.name] ?? prettyName(s.name), values: s.values }));
     }
     // all traces hidden: an empty plot stays, so the menu (right-click) can show them again
-    const empty = !plans.length || !plans[0].series.length && !plans[0].series2?.length;
+    const empty = !plans.some(p => p.series.length || p.series2?.length);
     if (!panes.length) panes = [{ series: [] }];
     else {
       const rg = scaleRanges(plans, x, scaleMode, vis, anHeld, r.kind + '|', rangeMinMax);
       panes = panes.map((p, i) => ({ ...p, ...rg[i] }));
     }
-    return { x, xUnit, xLog, panes, cols, empty };
+    return { x, xUnit, xLog, panes, cols, empty, place, paneOf };
   }, [r, shown, ov, split, stacked, overlay, scaleMode, scaleMode === 'fixed' ? vis : null]);
   const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.filter(acLive).length : r.waves.all?.length) : undefined;
   const canAll = !!r && (r.kind === 'tran' || r.kind === 'dc' || (r.kind === 'ac' && !!r.bode.all));
+
+  // traces the arrangement placed by its rule (new in a run, the "+" list or a probe) keep that pane: a later move of others cannot shift them
+  const fresh = view?.place?.fresh, nPanes = view?.place?.n ?? 0;
+  useEffect(() => {
+    if (!fresh || !Object.keys(fresh).length) return;
+    const o = ovOf('tran');
+    if (o.panes > 0) setOv('tran', { pane: { ...o.pane, ...fresh }, panes: Math.max(o.panes, nPanes) });
+  }, [fresh]);
 
   // a new kind of result: the old zoom belongs to another axis
   useEffect(() => { setVis(null); setReset(k => k + 1); }, [r?.kind]);
@@ -291,8 +312,28 @@ function AnalysisBody({ popout }: { popout?: number }) {
     return now === Number(m[3]) ? null : `The FFT analysis runs the circuit as it is (${m[1]}.${m[2]} = ${part?.p?.[m[2]] ?? '?'}); set ${m[1]}.${m[2]} to ${m[3]} first for the spectrum of this trace`;
   };
   const canFft = (name: string) => !!r && ((r.kind === 'tran' && r.waves.series.some(s => s.name === name)) || (r.kind === 'step' && probeNames.has(fftBase(name)) && !stepOff(name)));
+  // the panes of the transient plot: which pane each trace is in, and the arrangement as it is now (the automatic layout's
+  // panes are numbered by their order on the plot, so the first move out of it keeps what the plot showed)
+  const isTran = r?.kind === 'tran';
+  const paneIdxOf = (name: string): number | undefined => {
+    if (!view) return undefined;
+    if (view.place) return view.place.of[name];
+    const k = view.panes.findIndex(p => [...p.series, ...(p.series2 ?? [])].some(s => s.name === name));
+    return k >= 0 ? k : undefined;
+  };
+  const paneCount = view ? (view.place ? view.place.n : Math.max(1, view.panes.length)) : 1;
+  const autoPlans = () => planPanes(applyTraceOv((shown as Waves).series, ov), { split, stacked, overlay });
+  const choiceNow = (): PaneChoice => (view?.place ? { panes: view.place.n, pane: { ...ov.pane, ...view.place.of } } : seedFromPlans(autoPlans()));
+  const setChoice = (c: PaneChoice) => setOv(ok, { panes: c.panes, pane: c.pane });
+  const paneActions = isTran && shown ? {
+    addPane: () => { const c = choiceNow(); setChoice({ ...c, panes: c.panes + 1 }); },
+    autoPanes: () => setOv(ok, { panes: 0 }),
+    removePane: (k: number) => setChoice(removePaneAt(choiceNow(), k)),
+    moveToPane: (n: string, k: number) => setChoice(moveToPane(choiceNow(), n, k)),
+  } : {};
   const menuTraces: MenuTrace[] = shown ? shown.series.filter(s => !ov.removed.includes(s.name)).map(s => ({
     name: s.name, label: ov.rename[s.name] ?? prettyName(s.name), unit: 'unit' in s ? s.unit : 'dB', hidden: ov.hidden.includes(s.name), colour: ov.colour[s.name] ?? '', fft: canFft(s.name),
+    ...(isTran ? { pane: paneIdxOf(s.name) } : {}),
     ...(r?.kind === 'step' && stepOff(s.name) ? { fftWhy: stepOff(s.name)! } : {}),
     ...((() => { const pr = r?.kind === 'ac' ? undefined : doc.value.probes.find(p => p.label === s.name); return pr ? { onSchematic: pr.value === true } : {}; })()),
   })) : [];
@@ -311,17 +352,19 @@ function AnalysisBody({ popout }: { popout?: number }) {
     // the spectrum of a probe: the FFT analysis with that signal, run at once
     fft: (n: string) => { setParam('fft', 'signal', fftBase(n)); analysisKind.value = 'fft'; runCurrentAnalysis(); },
     setScale: setScaleMode,
-    setStacked: (on: boolean) => { anStacked.value = on; },
+    // (stacking is the automatic layout: it ends the user's arrangement of panes)
+    setStacked: (on: boolean) => { anStacked.value = on; if (on && custom) setOv(ok, { panes: 0 }); },
     setSplit: (on: boolean) => { anSplit.value = on; },
     setOverlay: (on: boolean) => { anCurrents.value = on ? 'overlay' : 'own'; },
     setStats: (on: boolean) => { anStats.value = on; },
     setCursors: (on: boolean) => { anCursors.value = on; },
+    ...paneActions,
     zoom: zoomBy, resetZoom, csv: exportCsv, png: exportPng,
   };
   const plotted = view ? view.panes.flatMap(p => [...p.series, ...(p.series2 ?? [])]) : [];
-  const overlayable = !!view && !view.xLog && canOverlay(plotted);
+  // (with arranged panes: some pane holds exactly voltages and currents, else the right axis has nothing to do)
+  const overlayable = !!view && !view.xLog && (view.place ? Array.from({ length: view.place.n }, (_, k) => canOverlay(plotted.filter(s => view.place!.of[s.name] === k))).some(Boolean) : canOverlay(plotted));
   // the transient's playhead is shared with the readouts on the schematic (tranReadout.ts); a new run starts without one
-  const isTran = r?.kind === 'tran';
   const runT = r && r.kind !== 'ac' && r.kind !== 'op' ? r.waves.t : null;
   const lastT = useRef<unknown>(null);
   useEffect(() => { if (lastT.current && lastT.current !== runT) anPlayhead.value = null; lastT.current = runT; }, [runT]);
@@ -335,15 +378,29 @@ function AnalysisBody({ popout }: { popout?: number }) {
     (p.series2 ?? []).forEach((x, si) => colourOf.set(x.name, x.color ?? `var(--tr${((p.series.length + si + pi * 3) % 6) + 1})`));
   });
   const chipSeries: Series[] = chipKind && shown ? (shown as Waves).series.filter(x => !ov.removed.includes(x.name)) : [];
-  const legendItems = chipKind ? chipSeries.map((x, k) => {
+  const chips = chipKind ? chipSeries.map((x, k) => {
     const name = labelOf(x.name), v = ph !== null && view ? interpAt(view.x, x.values, ph) : NaN;
-    return <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
+    return [x, <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
       value={isFinite(v) ? eng(v, x.unit, 4) : undefined}
-      title={`${name}: click to hide or show, right-click for options (remove, colour, rename)`} removeTitle={`Take ${name} off the plot`}
+      title={`${name}: click to hide or show, right-click for options (remove, colour, rename${isTran ? ', move to a pane' : ''})${isTran ? '; drag onto a pane to move it' : ''}`} removeTitle={`Take ${name} off the plot`}
+      drag={isTran ? { type: AN_DRAG, data: x.name } : undefined}
       onToggle={() => menuActions.toggleHidden(x.name)} onRemove={() => menuActions.remove(x.name)}
       onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: x.name })}
-      onEnter={() => hoverTrace(x.name)} onLeave={() => hoverTrace(null)} />;
+      onEnter={() => hoverTrace(x.name)} onLeave={() => hoverTrace(null)} />] as const;
   }) : undefined;
+  // with arranged panes the chips sit in their pane's group (a drop target, with the pane's remove button)
+  const place = view?.place;
+  const legendItems = !chips ? undefined : custom && place
+    ? Array.from({ length: place.n }, (_, p) => (
+      <span key={'pane' + p} class={'an-pg' + (dropGroup === p ? ' over' : '')} data-pane={p} aria-label={`Pane ${p + 1}`}
+        onDragOver={e => { if (e.dataTransfer?.types.includes(AN_DRAG)) { e.preventDefault(); setDropGroup(p); } }}
+        onDragLeave={e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropGroup(null); }}
+        onDrop={e => { const d = e.dataTransfer?.getData(AN_DRAG); setDropGroup(null); if (d) { e.preventDefault(); paneActions.moveToPane?.(d, p); } }}>
+        <span class="an-pg-n">Pane {p + 1}</span>
+        {chips.filter(([x]) => place.of[x.name] === p).map(([, el]) => el)}
+        {place.n > 1 && <button class="an-pg-x" title={`Remove pane ${p + 1} (its traces join the pane ${p === 0 ? 'below' : 'above'})`} aria-label={`Remove pane ${p + 1}`} onClick={() => paneActions.removePane?.(p)}><Icon name="close" size={10} /></button>}
+      </span>))
+    : chips.map(([, el]) => el);
   // the "+" list: what each net / part is on this plot (shown, hidden, taken off, waiting for a run)
   const canPick = r?.kind === 'tran' && !all;
   const rowOf = (it: PickItem): PickRow => {
@@ -413,13 +470,14 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
         <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
-        <button class={'tb' + (split ? ' on' : '')} title="One pane per unit" aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
+        {isTran && <button class="tb wide-tb" title="Add a pane below; drag a trace name onto a pane to move it (or right-click it, Move to)" aria-label="Add a pane" disabled={!shown} onClick={() => paneActions.addPane?.()}><Icon name="plus" size={14} />Pane</button>}
+        <button class={'tb' + (split ? ' on' : '')} title={custom ? 'A pane that holds volts and amps: one chart per unit' : 'One pane per unit'} aria-label="One pane per unit" aria-pressed={split} onClick={() => { anSplit.value = !split; }}><Icon name="pane" /></button>
         <button class="tb" title="Fit" aria-label="Fit" onClick={resetZoom}><Icon name="fit" /></button>
         <button class="tb" title="Export CSV" aria-label="Export CSV" disabled={!view && r?.kind !== 'op'} onClick={r?.kind === 'op' ? exportOpCsv : exportCsv}><Icon name="download" /></button>
         <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view} onClick={exportPng}>PNG</button>
         <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
-        {overlayable && !stacked && (
+        {overlayable && !stackedEff && (
           <span class="sp-seg" role="radiogroup" aria-label="Currents">
             <span class="sp-seg-l">Current:</span>
             <button role="radio" aria-checked={!overlay && split} title="Currents in their own chart below the voltages" onClick={() => { anCurrents.value = 'own'; anSplit.value = true; }}>Own chart</button>
@@ -441,7 +499,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
         })()}
         {r && (() => {
           // which run the plot shows (this tab's own), and whether the circuit changed since
-          const lr = lastRun.value, rt = root.value, edited = !!lr && (rt.parts !== lr.parts || rt.wires !== lr.wires);
+          const lr = lastRun.value, rt = root.value, edited = !!lr && !sameCircuit(lr, rt);
           const when = lr ? new Date(lr.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
           const took = r.elapsedMs < 1000 ? `${r.elapsedMs.toFixed(0)} ms` : `${(r.elapsedMs / 1000).toFixed(1)} s`;
           return <>
@@ -475,7 +533,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} legend legendItems={legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} legendExtra={<>
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} legend legendItems={legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} dropType={isTran ? AN_DRAG : undefined} onDrop={isTran ? ((k, name) => paneActions.moveToPane?.(name, view.paneOf ? view.paneOf[k] ?? k : k)) : undefined} legendExtra={<>
           {(!all && miss.length) || r?.note ? <span class="an-missing" role="note">{!all && miss.length ? `Not in this run: ${miss.map(prettyName).join(', ')}` : ''}{!all && miss.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
           {!all && later.length > 0 && <span class="an-missing" role="note">{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</span>}
           {all && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}
@@ -492,7 +550,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
       </div>
       {picker && canPick && <TracePicker heading="Plot: click to add, ✓ to take off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
-      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} stacked={stacked} split={split} overlay={overlay} canOverlay={overlayable}
+      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}
         stats={stats} cursors={cursors} zoomed={vis !== null} hasData={!view.empty} actions={menuActions} onClose={() => setMenu(null)} />}
     </main>
   );

@@ -86,7 +86,7 @@ async function apply(r: Tran, t: number) {
 /** The parts and wires are what the run used. An edit makes new arrays (deleting a probe too), so equal arrays are not
  *  assumed: a changed pair is compared by content once. */
 let sameMemo: { lp: unknown; lw: unknown; rp: unknown; rw: unknown; same: boolean } | null = null;
-function sameCircuit(lr: { parts?: unknown; wires?: unknown }, rt: { parts: unknown; wires: unknown }): boolean {
+export function sameCircuit(lr: { parts?: unknown; wires?: unknown }, rt: { parts: unknown; wires: unknown }): boolean {
   if (lr.parts === rt.parts && lr.wires === rt.wires) return true;
   const m = sameMemo;
   if (m && m.lp === lr.parts && m.lw === lr.wires && m.rp === rt.parts && m.rw === rt.wires) return m.same;

@@ -8,12 +8,14 @@ export type AnScale = 'auto' | 'max' | 'fixed';
 type Range = [number, number];
 
 /** Per-trace choices of one analysis kind, keyed by the series' own name (the legend shows the renamed one). */
-export interface TraceOv { hidden: string[]; removed: string[]; rename: Record<string, string>; colour: Record<string, string> }
-export const EMPTY_OV: TraceOv = { hidden: [], removed: [], rename: {}, colour: {} };
+export interface TraceOv { hidden: string[]; removed: string[]; rename: Record<string, string>; colour: Record<string, string>;
+  /** the transient plot's own arrangement of panes (panes.ts): how many, 0 = the automatic layout, and each trace's pane */
+  panes: number; pane: Record<string, number> }
+export const EMPTY_OV: TraceOv = { hidden: [], removed: [], rename: {}, colour: {}, panes: 0, pane: {} };
 
 export interface LayoutOpts { split: boolean; stacked: boolean; overlay: boolean }
 /** A pane before it is drawn: `key` / `key2` name its y ranges for the scale modes ("u:V", "s:<trace>", "*"). */
-export interface PanePlan { series: Series[]; key: string; series2?: Series[]; key2?: string }
+export interface PanePlan { series: Series[]; key: string; series2?: Series[]; key2?: string; /** a pane the user made that holds nothing yet (it says how to fill it) */ empty?: boolean }
 
 /** The series that are plotted: hidden and removed ones dropped, chosen colours applied. */
 export function applyTraceOv(series: Series[], ov: TraceOv): Series[] {

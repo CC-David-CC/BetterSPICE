@@ -20,7 +20,9 @@ import type { Series } from './types';
 import { ScrubTrack } from './ScrubTrack';
 
 /** `series2`: traces on a second axis at the right (the live scope's currents over its voltages), own range `y2Range`. */
-export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number]; series2?: Series[]; y2Range?: [number, number] }
+export interface Pane { series: Series[]; yLabel?: string; yRange?: [number, number]; series2?: Series[]; y2Range?: [number, number];
+  /** an empty pane that says what to do with it (drawn instead of its axis labels) */
+  hint?: string }
 export interface WaveViewProps {
   x: ArrayLike<number>; xUnit: string; xLog?: boolean; panes: Pane[];
   /** live scope: x axis labels are the time since the run started, and the right end shows the latest sample's time */
@@ -54,6 +56,10 @@ export interface WaveViewProps {
   legendExtra?: preact.ComponentChildren;
   /** the legend's entries instead of the plain ones (trace chips: hide, menu, remove); the strip then shows also when every trace is hidden */
   legendItems?: preact.ComponentChildren;
+  /** something dragged over the plot (a data type `dropType`) lands in a pane: the pane is outlined while it is over it, and
+   *  dropping calls `onDrop` with the pane's index and the dragged data (the Analysis plot's chips, moved between panes) */
+  dropType?: string;
+  onDrop?: (pane: number, data: string) => void;
 }
 
 /** Most rows the hover readout lists (the cursor table lists every trace). */
@@ -92,6 +98,8 @@ export function WaveView(props: WaveViewProps) {
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number; pane: number } | null>(null);
   /** pointer position over the plot (px) for the hover readout; null when outside or dragging */
   const [hov, setHov] = useState<[number, number] | null>(null);
+  /** the pane a dragged trace name is over */
+  const [dropPane, setDropPane] = useState<number | null>(null);
   /** scrub playhead (x) and the time box text while it is being typed */
   const [phOwn, setPhOwn] = useState<number | null>(null);
   const ph = props.playhead !== undefined ? props.playhead : phOwn;
@@ -204,7 +212,10 @@ export function WaveView(props: WaveViewProps) {
       const unit = p.yLabel ?? (p.series.every(s => s.unit === p.series[0].unit) ? p.series[0]?.unit : '') ?? '';
       const yd = tickDigits(yt);
       const shownT = yt.filter(inPane);
-      if (shownT.length >= 3 || paneH < 30) for (const t of shownT) g.fillText(eng(t, unit, yd), PAD_L - 6, toPy(t));
+      const blank = !!p.hint && !p.series.length && !p.series2?.length;
+      if (blank) {
+        g.fillStyle = cMuted; g.textAlign = 'center'; g.fillText(p.hint!, PAD_L + plotW / 2, top + paneH / 2); g.textAlign = 'right';
+      } else if (shownT.length >= 3 || paneH < 30) for (const t of shownT) g.fillText(eng(t, unit, yd), PAD_L - 6, toPy(t));
       else {
         // too short for 3 round ticks: label the top, middle and bottom of the range
         const ed = digitsFor(y0, y1, (y1 - y0) / 2);
@@ -398,7 +409,10 @@ export function WaveView(props: WaveViewProps) {
         onWheel={e => { e.preventDefault(); const [mx] = local(e); zoomBy(e.deltaY > 0 ? 1.25 : 0.8, mx); }}
         onDblClick={() => { setXr(null); setYr([]); setYr2([]); }}
         onMouseMove={e => { if (drag.current) return; const [mx, my] = local(e); setHov(n && mx >= PAD_L && mx <= PAD_L + plotW && my >= PAD_T && my <= size.h - PAD_B ? [mx, my] : null); }}
-        onMouseLeave={() => setHov(null)}>
+        onMouseLeave={() => setHov(null)}
+        onDragOver={props.dropType ? (e => { if (!e.dataTransfer?.types.includes(props.dropType!)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropPane(paneAt(local(e as unknown as MouseEvent)[1])); }) : undefined}
+        onDragLeave={props.dropType ? (e => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) setDropPane(null); }) : undefined}
+        onDrop={props.dropType ? (e => { const d = e.dataTransfer?.getData(props.dropType!); if (!d) return; e.preventDefault(); const k = paneAt(local(e as unknown as MouseEvent)[1]); setDropPane(null); props.onDrop?.(k, d); }) : undefined}>
         <canvas ref={cv} style={{ width: `${size.w}px`, height: `${size.h}px` }} aria-label="Waveform plot" role="img" />
         {hov && n > 0 && allSeries.length > 0 && (() => {
           const tx = toX(hov[0]);
@@ -428,6 +442,7 @@ export function WaveView(props: WaveViewProps) {
             </div>
           );
         })()}
+        {dropPane !== null && <div class="wave-drop" aria-hidden="true" style={{ left: `${PAD_L}px`, top: `${paneTop(dropPane)}px`, width: `${plotW}px`, height: `${paneH}px` }} />}
         {n === 0 && <div class="wave-empty">No data yet. Run an analysis to see waveforms.</div>}
       </div>
       {props.scrub && !xLog && n > 1 && (

@@ -7,7 +7,8 @@ import { SWATCHES } from '@/panels/scope/scope-options';
 import type { AnScale } from './view-options';
 
 export interface MenuTrace { name: string; label: string; unit: string; hidden: boolean; colour: string; fft: boolean; /** why FFT is off for this trace */ fftWhy?: string;
-  /** a probe of the circuit: whether its value shows on the schematic (undefined: a trace added to the plot only) */ onSchematic?: boolean }
+  /** a probe of the circuit: whether its value shows on the schematic (undefined: a trace added to the plot only) */ onSchematic?: boolean;
+  /** the pane (0-based) it is in, when the plot has panes to move traces between */ pane?: number }
 
 export interface AnalysisMenuProps {
   at: { x: number; y: number }; doc: Document;
@@ -19,17 +20,21 @@ export interface AnalysisMenuProps {
   hasData: boolean;
   /** the menu of one trace (right-click on its name in the legend) instead of the plot's */
   only?: string;
+  /** the transient plot's panes (n of them; `custom`: arranged by the user, else the automatic layout): adds the pane entries */
+  panes?: { n: number; custom: boolean };
   actions: {
     toggleHidden(name: string): void; rename(name: string, to: string): void; setColour(name: string, c: string): void;
     remove(name: string): void; restore(): void; fft(name: string): void;
     setScale(m: AnScale): void; setStacked(on: boolean): void; setSplit(on: boolean): void; setOverlay(on: boolean): void; setStats(on: boolean): void; setCursors(on: boolean): void;
     zoom(dir: 1 | -1): void; resetZoom(): void; csv(): void; png(): void;
     toggleOnSchematic(name: string): void;
+    /** with `panes` */
+    addPane?(): void; autoPanes?(): void; removePane?(k: number): void; moveToPane?(name: string, k: number): void;
   };
   onClose: () => void;
 }
 
-export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, overlay, canOverlay, stats, cursors, zoomed, hasData, only, actions: a, onClose }: AnalysisMenuProps) {
+export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, overlay, canOverlay, stats, cursors, zoomed, hasData, only, panes, actions: a, onClose }: AnalysisMenuProps) {
   const view = doc.defaultView ?? window;
   const ref = useRef<HTMLDivElement>(null);
   // groups open one at a time, as in the scope's menu; Traces is open at first
@@ -81,6 +86,10 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, 
         </span></div>
         {canOverlay && !stacked && <button onClick={act(() => a.setOverlay(!overlay))}>{ck(overlay)}Currents on the voltage chart (right axis)<span /></button>}
         <hr />
+        {panes && a.moveToPane && <>
+          {Array.from({ length: panes.n }, (_, k) => k).filter(k => k !== t.pane).map(k => <button key={k} onClick={act(() => a.moveToPane!(t.name, k))}><span />Move to pane {k + 1}<span /></button>)}
+          <button onClick={act(() => a.moveToPane!(t.name, panes.n))}><span />Move to a new pane<span /></button>
+        </>}
         <button disabled={!t.fft} title={t.fft ? `Spectrum of ${t.label}: opens the FFT analysis for it` : t.fftWhy ?? 'A spectrum needs a probe of a transient run'} onClick={act(() => a.fft(t.name))}><span />Spectrum (FFT)<span /></button>
       </div>,
       doc.body,
@@ -119,6 +128,12 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, 
         <button onClick={act(() => a.setOverlay(!overlay))} disabled={!canOverlay || stacked} title={canOverlay ? '' : 'Needs voltage and current traces'}>{ck(overlay && canOverlay)}Currents on the voltage chart (right axis)<span /></button>
         <button onClick={act(() => a.setStats(!stats))}>{ck(stats)}Show stats (max, min, RMS, freq, duty)<span /></button>
         <button onClick={act(() => a.setCursors(!cursors))}>{ck(cursors)}Cursors<span /></button>
+      </>)}
+      {panes && a.addPane && group('panes', `Panes${panes.custom ? ` (${panes.n})` : ''}`, () => <>
+        <button onClick={act(a.addPane!)}><span />Add a pane<span /></button>
+        <button onClick={act(a.autoPanes!)} disabled={!panes.custom}>{ck(!panes.custom)}Automatic panes (by unit)<span /></button>
+        {panes.custom && panes.n > 1 && Array.from({ length: panes.n }, (_, k) => <button key={k} onClick={act(() => a.removePane!(k))}><span />Remove pane {k + 1}<span /></button>)}
+        <div class="ctx-note">Drag a trace name onto a pane to move it</div>
       </>)}
       {group('zoom', 'Zoom', () => <>
         <button onClick={act(() => a.zoom(1))} disabled={!hasData}><span />Zoom in<span /></button>
