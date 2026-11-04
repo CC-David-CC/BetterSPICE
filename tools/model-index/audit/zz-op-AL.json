@@ -1,0 +1,39 @@
+{
+ "kind": "opamp",
+ "agent": "AL",
+ "about": "Op-amp entries with a damaged vendor text (corrected copies), 4 Nov 2026",
+ "fix": [
+  {
+   "id": "c4dc929ab3a231d8",
+   "file": "library/raw-fix/audit/opamp/LM146S.lib",
+   "mpn": "LM146S",
+   "subckt": "LM146S",
+   "datasheet": "none used: the fix is the only reading of the line; see AL.md for the figures",
+   "changed": "exponent letter lost: FIBN gain 6.000000-03 -> 6.000000E-03 (the sibling line FIBP has the E)"
+  },
+  {
+   "id": "a38f5e143a3d1d2f",
+   "file": "library/raw-fix/audit/opamp/LM833S.lib",
+   "mpn": "LM833S",
+   "subckt": "LM833S",
+   "datasheet": "none used: the fix is the only reading of the line; see AL.md for the figures",
+   "changed": "transcription errors: CIN nodes 1.5 -> 1 5 (as CIP 2 5), 1.500000+02 -> 1.500000E+02, letter O in O.6072E+05, HOPM nodes 28 28 -> 22 28 as in every other SGS macro-model of the file"
+  },
+  {
+   "id": "502f4d799cacb72a",
+   "file": "library/raw-fix/audit/opamp/LMC6681A.lib",
+   "mpn": "LMC6681A",
+   "subckt": "LMC6681A",
+   "datasheet": "none used: no value changed",
+   "changed": "the switch subcircuit PSW1 sits inside the part with the rest of the part after its .ENDS; moved out behind the part, no line changed"
+  },
+  {
+   "id": "faaf9b2910af6df6",
+   "file": "library/raw-fix/audit/opamp/LMC6681B.lib",
+   "mpn": "LMC6681B",
+   "subckt": "LMC6681B",
+   "datasheet": "none used: no value changed",
+   "changed": "the switch subcircuit PSW1 sits inside the part; moved out behind it. The line break after its .ENDS was lost in the source (.ENDSVA1 36 19 0V): restored"
+  }
+ ]
+}
