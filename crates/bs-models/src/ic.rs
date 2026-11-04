@@ -544,6 +544,24 @@ pub fn short_ladder_roles(comments: &[String], npins: usize, class: Class) -> Op
     }
 }
 
+/// Pin orders of the shunt references whose third pin is not a TL431 reference input: tied to the cathode like a TL431 they
+/// read a wrong voltage that still looks flat. The LT1009's ADJ is a trim pin that stays open (2.50 V, tied 2.64 V); the
+/// LM4041 adjustable's reference is between V+ and FB, so FB on V- is the 1.233 V minimum setting (FB on V+ read 0.71 V).
+fn reference_adjust_orders(mpn: &str, pins: &[String]) -> Vec<Vec<&'static str>> {
+    let u = mpn.to_ascii_uppercase();
+    if pins.len() != 3 {
+        return vec![];
+    }
+    let named = |p: &String| p.to_ascii_uppercase();
+    if u.starts_with("LT1009") {
+        return vec![if named(&pins[0]) == "MINUS" { vec!["a", "k", "x"] } else { vec!["k", "a", "x"] }];
+    }
+    if u.starts_with("LM4041") && u.contains("ADJ") {
+        return vec![pins.iter().map(|p| if named(p) == "V+" { "k" } else { "a" }).collect()];
+    }
+    vec![]
+}
+
 /// Role lists of a reference whose header lists its pins as a ladder (`* | 5.0 V` / `* | | 2.5 V` / `* | | | GND` / ... `VIN`, the
 /// ADI AD584 style): one list per fixed-voltage output pin (several outputs tied together would short each other), ground,
 /// supply and enable / strobe pins taken from their labels, the rest floating.
@@ -2079,6 +2097,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     if class == Class::Reference {
         let ladders = def_line.map(|(f, l)| reference_ladders(&header_comments(lib, f, l), pins.len())).unwrap_or_default();
         for (k, r) in ladders.into_iter().enumerate() {
+            cands.insert(k, r);
+        }
+        for (k, r) in reference_adjust_orders(name, pins).into_iter().enumerate() {
             cands.insert(k, r);
         }
     }
@@ -4543,6 +4564,11 @@ IQ 3 4 1m
         let mx: Vec<String> = ["*      1  = IN+", "*      2  = VSS", "*      3  = IN-", "*      4  = OUT ", "*      5  = VDD"].iter().map(|s| s.to_string()).collect();
         let p5: Vec<String> = (1..=5).map(|i| i.to_string()).collect();
         assert_eq!(explicit_roles(&mx, &p5, Class::Opamp), Some(vec!["inp", "vn", "inn", "out", "vp"]));
+        let p3 = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(reference_adjust_orders("LT1009", &p3(&["1", "2", "3"])), vec![vec!["k", "a", "x"]]);
+        assert_eq!(reference_adjust_orders("LT1009XY", &p3(&["MINUS", "REF", "ADJ"])), vec![vec!["a", "k", "x"]]);
+        assert_eq!(reference_adjust_orders("LM4041_N_ADJC1P233", &p3(&["FB", "V+", "V-"])), vec![vec!["a", "k", "a"]]);
+        assert!(reference_adjust_orders("TL431", &p3(&["R", "A", "K"])).is_empty());
         // ADI series references named by package pins
         let r: Vec<String> = ["2", "3", "4", "6"].iter().map(|s| s.to_string()).collect();
         let c = candidates(Class::Reference, &r, None);
