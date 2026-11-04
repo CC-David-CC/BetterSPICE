@@ -34,6 +34,22 @@
    "subckt": "LMC6681B",
    "datasheet": "none used: no value changed",
    "changed": "the switch subcircuit PSW1 sits inside the part; moved out behind it. The line break after its .ENDS was lost in the source (.ENDSVA1 36 19 0V): restored"
+  },
+  {
+   "id": "1f2830389f8bec30",
+   "file": "library/raw-fix/audit/opamp/LM6172.lib",
+   "mpn": "LM6172",
+   "subckt": "LM6172",
+   "datasheet": "the model header: offset 3 mV max, 100 MHz",
+   "changed": "RAX 122 1 1.005990E+030 -> 122 10 1.005990E+03: a character out of place put 1E30 ohm on the wrong node and 1 V of offset on the output; LM6171 beside it reads RAX 122 10 1.012000E+03, and the header says 3 mV"
+  },
+  {
+   "id": "a10fc2c2eede8e79",
+   "file": "library/raw-fix/audit/opamp/HFA1149.lib",
+   "mpn": "HFA1149",
+   "subckt": "HFA1149",
+   "datasheet": "compared with HFA1149_HA in Micro-Cap harris.lib",
+   "changed": "BE_SUM5 V = V(30) NINV V(33) -> V(30)+V(33): a replace over the library took the plus sign for the input pin; Micro-Cap harris.lib has E_SUM5 12 0 VALUE {V(30)+V(33)}. Whole file copied, it calls HFA1109AMP from it"
   }
  ]
 }

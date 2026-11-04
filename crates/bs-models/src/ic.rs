@@ -872,6 +872,37 @@ pub fn node_row_roles(comments: &[String], pins: &[String], class: Class) -> Opt
     ["inp", "inn", "vp", "vn", "out"].iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1).then_some(roles)
 }
 
+/// Op-amp pins from `PINOUT ORDER` names with the pin numbers on the row under them, over two rows (`* PINOUT ORDER +IN -IN +ILIM -ILIM OUT +VB -VB` /
+/// `* 1 2 5 4 3 6 7` / `* COMP COMP +VS -VS` / `* 8 9 10 11`, Apex MP108, MP111). The current-limit pins carry the output and the boost supplies
+/// sit on the main ones; the output stage is not connected otherwise.
+pub fn two_row_roles(comments: &[String], pins: &[String], class: Class) -> Option<Vec<&'static str>> {
+    if class != Class::Opamp {
+        return None;
+    }
+    let k = comments.iter().position(|c| c.trim_start_matches('*').trim_start().to_ascii_uppercase().starts_with("PINOUT ORDER"))?;
+    let row = |i: usize| -> Vec<&str> { comments.get(i).map(|c| c.trim_start_matches('*').split_whitespace().collect()).unwrap_or_default() };
+    let (mut names, mut nums) = (row(k)[2..].to_vec(), row(k + 1));
+    let (n2, d2) = (row(k + 2), row(k + 3));
+    if names.len() != nums.len() || n2.len() != d2.len() || names.len() + n2.len() != pins.len() {
+        return None;
+    }
+    names.extend(n2);
+    nums.extend(d2);
+    let mut roles = vec!["x"; pins.len()];
+    for (name, num) in names.iter().zip(&nums) {
+        let i = pins.iter().position(|p| p == num)?;
+        roles[i] = match name.to_ascii_uppercase().as_str() {
+            "+IN" => "inp",
+            "-IN" => "inn",
+            "OUT" | "+ILIM" | "-ILIM" => "out",
+            "+VB" | "+VS" => "vp",
+            "-VB" | "-VS" => "vn",
+            _ => "x",
+        };
+    }
+    ["inp", "inn", "out", "vp", "vn"].iter().all(|r| roles.contains(r)).then_some(roles)
+}
+
 /// The role of a pin named for the first channel of a dual or quad part (`INA+`, `OUTA`, `IN1-`, `OUT1`; Maxim's `1 = OUTA` headers: MAX4292): the
 /// bench runs that channel, the pins of the others stay open.
 fn first_channel_role(word: &str, class: Class) -> Option<&'static str> {
@@ -2267,7 +2298,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     let ladder = def_line.and_then(|(f, l)| {
         let mut c = header_comments(lib, f, l);
         c.extend(body_comments(lib, f, l));
-        explicit_roles(&c, pins, class).or_else(|| node_row_roles(&c, pins, class)).or_else(|| bar_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
+        explicit_roles(&c, pins, class).or_else(|| node_row_roles(&c, pins, class)).or_else(|| two_row_roles(&c, pins, class)).or_else(|| bar_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
     });
     // numbered pins of an LTspice model: the symbol says which is which
     let sym_pins = effective_pin_names(name, pins, class).or_else(|| {
@@ -4883,6 +4914,10 @@ IQ 3 4 1m
         let n: Vec<String> = ["*START OF DECK", "*     +IN -IN OUT +VSS CMP1 CMP2 -VSS", "*NODE: 1   36  15  20   11   6    12"].iter().map(|s| s.to_string()).collect();
         let pn: Vec<String> = ["1", "36", "15", "20", "12", "11", "6"].iter().map(|s| s.to_string()).collect();
         assert_eq!(node_row_roles(&n, &pn, Class::Opamp), Some(vec!["inp", "inn", "out", "vp", "vn", "x", "x"]));
+        // names and pin numbers over two rows (MP108)
+        let mp: Vec<String> = ["* PINOUT ORDER +IN -IN +ILIM -ILIM OUT +VB -VB", "*               1   2    5     4    3   6   7", "*              COMP COMP +VS -VS", "*                8    9   10  11"].iter().map(|s| s.to_string()).collect();
+        let pm: Vec<String> = ["1", "2", "5", "4", "3", "6", "7", "8", "9", "10", "11"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(two_row_roles(&mp, &pm, Class::Opamp), Some(vec!["inp", "inn", "out", "out", "out", "vp", "vn", "x", "x", "vp", "vn"]));
         // a ground beside the negative supply (MAX4444)
         let g: Vec<String> = ["2 = VCC", "3 = IN-", "6 = IN+", "10 = REF", "12 = VEE", "15 = OUT", "16 = GND"].iter().map(|s| s.to_string()).collect();
         let pg: Vec<String> = [2, 3, 6, 10, 12, 15, 16].iter().map(|i: &i32| i.to_string()).collect();
