@@ -820,7 +820,9 @@ function checkOp(op: Op) {
       break;
     case 'wire': case 'bus': needPt(o.a, `${op.op}.a`); needPt(o.b, `${op.op}.b`); break;
     case 'move': need(Number.isInteger(o.dx ?? 0) && Number.isInteger(o.dy ?? 0), 'move dx and dy must be whole grid units', [o.dx, o.dy]); break;
-    case 'set': if (o.key === 'pins') need(Array.isArray(o.value) && o.value.every(isGridPt), 'pins must be [x, y] integer grid points', o.value); break;
+    case 'set': if (o.key === 'pins') need(Array.isArray(o.value) && o.value.every(isGridPt), 'pins must be [x, y] integer grid points', o.value);
+      else if (o.key === 'prated') need(o.value === undefined || o.value === null || (typeof o.value === 'number' && o.value > 0 && isFinite(o.value)), 'prated is the power rating in W: a number above 0', o.value);
+      break;
     case 'label': need(isName(o.name), 'label needs a name', o.name); needPt(o.at, 'label.at'); break;
     case 'power': if (o.net !== undefined) need(isName(o.net), 'power.net must be a net name', o.net); needPt(o.at, 'power.at'); break;
     case 'global': case 'port': need(isName(o.name), `${op.op} needs a name`, o.name); needPt(o.at, `${op.op}.at`); break;
@@ -969,6 +971,12 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       } else if (op.key === 'pins') {
         np = { ...part, pins: (op.value as Pt[]).map(q => [q[0], q[1]] as Pt) };
         kind = 'topology';
+      } else if (op.key === 'pkg' || op.key === 'prated') {
+        // a resistor's package and power rating (editor/rating.ts): notes for the over-power warning, kept on the part
+        // outside p so the engines and the SPICE export never see them
+        np = { ...part };
+        if (op.value === undefined || op.value === null || op.value === '') delete np[op.key]; else np[op.key] = op.value;
+        kind = 'meta';
       } else if (op.key === 'sliders') {
         // inspector slider ranges per parameter ({ v: { min, max, log } }): part-level, the engines ignore it
         np = { ...part };
