@@ -2824,6 +2824,17 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
             cx.note(k, format!(".model {name} VDMOS(Vto=0 Kp=..): ngspice's VDMOS conducts at Vgs = 0 (ksubthres); written as a level-1 {mtype}, which has LTspice's hard cut-off."), line);
         }
     }
+    // LTspice's VDMOS capacitances default to 0, ngspice's do not (Cgs and Cgd of hundreds of pF on a bare card): the LT op-amp
+    // macros drive their output VDMOS followers from a 1 Meg node, so a card like `VDMOS(vto=-100m kp=70m)` got a pole near 400 Hz
+    // (LT1013 follower GBW 21 kHz instead of 0.7 MHz, phase margin about 0, slew 14 kV/s whatever the part).
+    if mtype == "VDMOS" && cx.dialect == "ltspice" {
+        for key in ["cgs", "cgdmax", "cgdmin"] {
+            if !params.iter().any(|p| p.key == key) {
+                params.push(Param { key: key.into(), value: Some("0".into()) });
+                cx.rule("VDMOS capacitances default to 0 as in LTspice");
+            }
+        }
+    }
     // VDMOS ksubthres below what ngspice's exp() survives (LTspice-only AOS cards): raised, see VDMOS_KSUBTHRES_MIN
     if mtype == "VDMOS" {
         for p in params.iter_mut() {
@@ -4987,6 +4998,23 @@ X0 SOURCE GATE DRAIN SUBSTRATE sky130_fd_pr__nfet_01v8 w=1.65e+06u l=150000u
         assert_eq!(c.required(), None);
         assert_eq!(vdmos_ksubthres(0.0001), VDMOS_KSUBTHRES_MIN);
         assert_eq!(vdmos_ksubthres(0.2), 0.2);
+    }
+
+    #[test]
+    fn ltspice_vdmos_capacitances_default_to_zero() {
+        // the LT op-amp macros: `.model N VDMOS(vto=-100m kp=70m)` has no capacitance in LTspice, ngspice's default is hundreds of pF
+        let card = ".model N VDMOS(vto=-100m kp=70m)
+";
+        let t = conv_as(card, "N", "ltspice").deck.text().to_ascii_lowercase();
+        assert!(t.contains("cgs=0") && t.contains("cgdmax=0") && t.contains("cgdmin=0"), "{t}");
+        // a card that gives them keeps its own, and only the missing one is written
+        let c = conv_as(".model N2 VDMOS(vto=2 kp=10 cgs=473p cgdmax=349p)
+", "N2", "ltspice");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("cgs=473p") && t.contains("cgdmax=349p") && t.contains("cgdmin=0") && !t.contains("cgs=0"), "{t}");
+        // other dialects keep ngspice's own defaults
+        let t = conv_as(card, "N", "pspice").deck.text().to_ascii_lowercase();
+        assert!(!t.contains("cgs=0"), "{t}");
     }
 
     #[test]
