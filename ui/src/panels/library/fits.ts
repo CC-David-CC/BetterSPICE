@@ -19,32 +19,49 @@ const fits = new Map<string, Record<string, Fit>>();
 const loading = new Map<string, Promise<Record<string, Fit>>>();
 const base = () => (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 
-async function fetchJson(name: string): Promise<any | null> {
+/** The file as JSON; `json` is null when it does not exist (404, or the dev server's HTML page for it), and `failed` is
+ *  set when it could not be read (no network, a 5xx, a cut-off body): a failed read is retried, a missing file is not. */
+async function fetchJson(name: string): Promise<{ json: any | null; failed: boolean }> {
   try {
     const r = await fetch(base() + 'catalog/model-params/' + name);
-    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return null;
-    return await r.json();
-  } catch { return null; }
+    if (r.status >= 500) return { json: null, failed: true };
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return { json: null, failed: false };
+    return { json: await r.json(), failed: false };
+  } catch { return { json: null, failed: true }; }
 }
 
-/** Load the fits of a catalog kind (one file, or shards <kind>-1..n.json). Resolves to {} when there are none. */
+/** A kind whose files failed to read is asked for again after this long (not on every call), and is not cached as
+ *  "no fits": it used to stay empty, with `fitsReady` true, until the page was reloaded. */
+const RETRY_AFTER_MS = 10_000;
+const failedAt = new Map<string, number>();
+const partial = new Map<string, Record<string, Fit>>();
+
+/** Load the fits of a catalog kind (one file, or shards <kind>-1..n.json). Resolves to {} when there are none. A read
+ *  that failed is not remembered (the result is partial, `fitsReady` stays false): a later call tries again. */
 export function ensureFits(kind: string): Promise<Record<string, Fit>> {
   const have = fits.get(kind);
   if (have) return Promise.resolve(have);
   let p = loading.get(kind);
   if (!p) {
+    const t = failedAt.get(kind);
+    if (t !== undefined && Date.now() - t < RETRY_AFTER_MS) return Promise.resolve(partial.get(kind) ?? {});
     p = (async () => {
       const out: Record<string, Fit> = {};
-      const first = (await fetchJson(`${kind}.json`)) ?? (await fetchJson(`${kind}-1.json`));
+      let failed = false;
+      const get = async (name: string) => { const r = await fetchJson(name); failed ||= r.failed; return r.json; };
+      let first = await get(`${kind}.json`);
+      if (!first) first = await get(`${kind}-1.json`);
       if (first?.models) Object.assign(out, first.models);
       const parts = typeof first?.parts === 'number' ? first.parts : 1;
-      for (let i = 2; i <= parts; i++) { const j = await fetchJson(`${kind}-${i}.json`); if (j?.models) Object.assign(out, j.models); }
+      for (let i = 2; i <= parts; i++) { const j = await get(`${kind}-${i}.json`); if (j?.models) Object.assign(out, j.models); }
       for (const f of Object.values(out)) {
         // a 2-pin shunt reference (LM4040: cathode, anode) fitted as the 3-pin TL431 symbol would leave our ref pin
         // floating; the 2-pin series symbol (out, gnd) on the same pins clamps the same way in the live view
         if (f.type === 'vref' && f.variant === 'shunt' && f.pinmap?.length === 2) f.variant = 'default';
       }
-      fits.set(kind, out);
+      loading.delete(kind);
+      if (failed) { failedAt.set(kind, Date.now()); partial.set(kind, out); }
+      else { failedAt.delete(kind); partial.delete(kind); fits.set(kind, out); }
       return out;
     })();
     loading.set(kind, p);

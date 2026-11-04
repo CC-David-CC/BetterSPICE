@@ -78,27 +78,44 @@ let listeners: (() => void)[] = [];
 /** Called when another kind's equivalents have arrived (the model dialog redraws its "Live view" row). */
 export function onEquivsLoaded(f: () => void): () => void { listeners.push(f); return () => { listeners = listeners.filter(x => x !== f); }; }
 
-async function fetchJson(name: string): Promise<any | null> {
+/** The file as JSON; `json` is null when it does not exist (404, or the dev server's HTML page for it), and `failed` is
+ *  set when it could not be read (no network, a 5xx, a cut-off body): a failed read is retried, a missing file is not. */
+async function fetchJson(name: string): Promise<{ json: any | null; failed: boolean }> {
   try {
     const r = await fetch(base() + 'catalog/model-equiv/' + name);
-    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return null;
-    return await r.json();
-  } catch { return null; }
+    if (r.status >= 500) return { json: null, failed: true };
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return { json: null, failed: false };
+    return { json: await r.json(), failed: false };
+  } catch { return { json: null, failed: true }; }
 }
 
-/** Load the equivalents of a catalog kind (one file, or shards <kind>-1..n.json). {} when there are none. */
+/** A kind whose files failed to read is asked for again after this long (every keystroke of a search would otherwise
+ *  fetch it again), and not cached as "none": it used to stay empty until the page was reloaded. */
+const RETRY_AFTER_MS = 10_000;
+const failedAt = new Map<string, number>();
+const partial = new Map<string, Record<string, EquivRec>>();
+
+/** Load the equivalents of a catalog kind (one file, or shards <kind>-1..n.json). {} when there are none. A read that
+ *  failed is not remembered: the next call after a few seconds tries again. */
 export function ensureEquivs(kind: string): Promise<Record<string, EquivRec>> {
   const have = byKind.get(kind);
   if (have) return Promise.resolve(have);
   let p = loading.get(kind);
   if (!p) {
+    const t = failedAt.get(kind);
+    if (t !== undefined && Date.now() - t < RETRY_AFTER_MS) return Promise.resolve(partial.get(kind) ?? {});
     p = (async () => {
       const out: Record<string, EquivRec> = {};
-      const first = (await fetchJson(`${kind}.json`)) ?? (await fetchJson(`${kind}-1.json`));
+      let failed = false;
+      const get = async (name: string) => { const r = await fetchJson(name); failed ||= r.failed; return r.json; };
+      let first = await get(`${kind}.json`);
+      if (!first) first = await get(`${kind}-1.json`);
       if (first?.models) Object.assign(out, first.models);
       const parts = typeof first?.parts === 'number' ? first.parts : 1;
-      for (let i = 2; i <= parts; i++) { const j = await fetchJson(`${kind}-${i}.json`); if (j?.models) Object.assign(out, j.models); }
-      byKind.set(kind, out);
+      for (let i = 2; i <= parts; i++) { const j = await get(`${kind}-${i}.json`); if (j?.models) Object.assign(out, j.models); }
+      loading.delete(kind);
+      if (failed) { failedAt.set(kind, Date.now()); partial.set(kind, out); }
+      else { failedAt.delete(kind); partial.delete(kind); byKind.set(kind, out); }
       listeners.forEach(f => f());
       return out;
     })();
@@ -129,7 +146,10 @@ export function ensureAllEquivs(): Promise<Record<string, EquivRec>> {
   return (everything ??= (async () => {
     const idx = await fetchJson('index.json');
     const out: Record<string, EquivRec> = {};
-    for (const k of Object.keys(idx?.kinds ?? {})) Object.assign(out, await ensureEquivs(k));
+    const kinds = Object.keys(idx.json?.kinds ?? {});
+    for (const k of kinds) Object.assign(out, await ensureEquivs(k));
+    // an index or a kind that could not be read: ask again on the next call instead of keeping this answer
+    if (idx.failed || kinds.some(k => !byKind.has(k))) everything = null;
     return out;
   })());
 }

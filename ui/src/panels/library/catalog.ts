@@ -110,6 +110,10 @@ export const catalogIndex = signal<CatalogIndex | null>(null);
 /** Kinds whose shard files are loaded, and a progress counter for "loading all" (search). */
 const loadedKinds = new Set<string>();
 const loadingKinds = new Map<string, Promise<void>>();
+/** Shard files already loaded per kind, and when a kind last had a shard fail to load. */
+const shardsDone = new Map<string, Set<string>>();
+const failedShard = new Map<string, number>();
+const RETRY_SHARDS_MS = 10_000;
 export const catalogLoading = signal<{ done: number; total: number } | null>(null);
 /** Catalog shard files that could not be loaded (file: reason); the library shows them above the results. */
 export const catalogErrors = signal<string[]>([]);
@@ -253,22 +257,35 @@ export function ensureKinds(kinds: string[], prefetchFits = true): Promise<void>
   return Promise.all(kinds.filter(k => idx.files[k] && !loadedKinds.has(k)).map(k => {
     let p = loadingKinds.get(k);
     if (!p) {
+      // a shard that failed earlier is asked for again after a few seconds (not on every keystroke of a search)
+      const t = failedShard.get(k);
+      if (t !== undefined && Date.now() - t < RETRY_SHARDS_MS) return Promise.resolve();
       p = (async () => {
         const out: Model[] = [];
-        // shards of a kind load in parallel; a shard that fails is reported (catalogErrors), never skipped silently
-        const arrs = await Promise.all(idx.files[k].map(async f => {
+        const have = shardsDone.get(k) ?? new Set<string>();
+        shardsDone.set(k, have);
+        // shards of a kind load in parallel; a shard that fails is reported (catalogErrors), never skipped silently,
+        // and only the shards that are still missing are fetched when the kind is asked for again (a failed load used
+        // to stay failed until the page was reloaded)
+        const todo = idx.files[k].filter(f => !have.has(f));
+        const arrs = await Promise.all(todo.map(async f => {
+          const tag = `${f}: `;
           try {
             const r = await fetch(base() + 'catalog/' + f);
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            return (await r.json()) as Raw[];
+            const arr = (await r.json()) as Raw[];
+            have.add(f);
+            if (catalogErrors.peek().some(x => x.startsWith(tag))) catalogErrors.value = catalogErrors.peek().filter(x => !x.startsWith(tag));
+            return arr;
           } catch (e) {
-            catalogErrors.value = [...catalogErrors.peek(), `${f}: ${e instanceof Error ? e.message : String(e)}`];
+            catalogErrors.value = [...catalogErrors.peek().filter(x => !x.startsWith(tag)), `${tag}${e instanceof Error ? e.message : String(e)}`];
             return [] as Raw[];
           }
         }));
         for (const arr of arrs) for (const x of arr) out.push(fromCatalog(x, k));
-        loadedKinds.add(k);
-        models.value = [...models.value, ...out];
+        loadingKinds.delete(k);
+        if (idx.files[k].every(f => have.has(f))) { loadedKinds.add(k); failedShard.delete(k); } else failedShard.set(k, Date.now());
+        if (out.length) models.value = [...models.value, ...out];
       })();
       loadingKinds.set(k, p);
     }
