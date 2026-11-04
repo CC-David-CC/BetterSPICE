@@ -729,6 +729,25 @@ pub fn allow_deck_scripts(on: bool) {
     DECK_SCRIPTS.store(on, Ordering::SeqCst);
 }
 
+/// Does the deck, after its title line, have an element card at the top level? An operating point of a deck without one
+/// is an access violation inside ngspice ("There are no vectors currently active"), which ends the whole program: Verify
+/// on an empty circuit closed the app.
+fn has_element(lines: &[String]) -> bool {
+    let mut depth = 0usize;
+    for l in lines.iter().skip(1) {
+        let t = l.trim_start();
+        let low = t.get(..7).map(str::to_ascii_lowercase).unwrap_or_default();
+        if low == ".subckt" {
+            depth += 1;
+        } else if t.get(..5).is_some_and(|h| h.eq_ignore_ascii_case(".ends")) {
+            depth = depth.saturating_sub(1);
+        } else if depth == 0 && !t.is_empty() && !t.starts_with(['*', '.', '+', ';']) {
+            return true;
+        }
+    }
+    false
+}
+
 /// The deck with every line that makes ngspice do anything but simulate turned into a comment, and how many there
 /// were. A deck is built from a circuit file and vendor model files, which come from other people, and ngspice runs
 /// whatever a `.control` block says: `shell`, `source`, `write`, a DLL through `d_cosim`. Left out: `.control` ...
@@ -812,6 +831,13 @@ impl Session {
             LEFT_OUT.store(n, Ordering::SeqCst);
             kept
         };
+        if !has_element(&lines) {
+            return Err(err(
+                "NG_NETLIST",
+                "The deck has no circuit element outside a subcircuit, so there is nothing to simulate.",
+                "Add parts to the circuit, or check that its parts have an ngspice export (the others are left out of the deck).",
+            ));
+        }
         let mut owned: Vec<CString> = Vec::with_capacity(lines.len() + 1);
         for (i, l) in lines.iter().enumerate() {
             owned.push(CString::new(l.as_str()).map_err(|_| {
@@ -1355,6 +1381,23 @@ mod tests {
         assert!(!e.log.is_empty(), "{e}");
         assert!(e.message.to_ascii_lowercase().contains("nosuchsub"), "{e}");
         eprintln!("verbatim: {e}");
+    }
+
+    /// These ended the program with an access violation inside ngspice.
+    #[test]
+    fn a_deck_without_elements_is_refused() {
+        if !available() {
+            return;
+        }
+        for deck in ["* t\n.op\n.end\n", "* t\n.model DX D\n.op\n.end\n", "* R1 a 0 1k\n* comment\n\n.op\n.end\n", "* t\n.subckt S a\nR1 a 0 1k\n.ends\n.op\n.end\n", "* t\n.control\nR1 a 0 1k\n.endc\n.op\n.end\n"] {
+            let e = run_ngspice(deck, None).expect_err(deck);
+            assert!(e.code == "NG_NETLIST" && e.message.contains("no circuit element"), "{deck}: {e}");
+        }
+        let lines = |s: &str| s.lines().map(String::from).collect::<Vec<_>>();
+        assert!(has_element(&lines("* t\n.subckt S a\nR1 a 0 1\n.ends\nX1 b S\n.op")));
+        assert!(has_element(&lines("* t\n  R1 a 0 1\n.op")));
+        assert!(has_element(&lines("* \u{e9}\n\u{e9}1 a 0 1\n.op")), "a multi-byte first letter is a card to ngspice, and no panic here");
+        assert!(run_ngspice("* t\nR1 a 0 1k\n.op\n.end\n", None).is_ok());
     }
 
     #[test]
