@@ -734,7 +734,7 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
         let Some(k) = pins.iter().position(|p| p.eq_ignore_ascii_case(tok)) else { continue };
         // "1 = IN+" (Maxim): the description is a pin name
         let first_word = rest.split_whitespace().next().unwrap_or("");
-        if let Some(r) = name_role(first_word, class).filter(|r| *r != "en" && first_word.len() >= 2).or_else(|| describe_role(rest, class)) {
+        if let Some(r) = name_role(first_word, class).filter(|r| *r != "en" && first_word.len() >= 2).or_else(|| describe_role(rest, class)).or_else(|| first_channel_role(first_word, class)) {
             roles[k] = r;
         }
     }
@@ -744,6 +744,16 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
     } else {
         None
     }
+}
+
+/// The role of a pin named for the first channel of a dual or quad part (`INA+`, `OUTA`, `IN1-`, `OUT1`; Maxim's `1 = OUTA` headers: MAX4292): the
+/// bench runs that channel, the pins of the others stay open.
+fn first_channel_role(word: &str, class: Class) -> Option<&'static str> {
+    let (ch, _) = channel_marker(word)?;
+    if !matches!(ch, 'a' | '1') {
+        return None;
+    }
+    strip_channel(&norm(word)).iter().find_map(|n| name_role(n, class)).filter(|r| *r != "en")
 }
 
 /// Regulator pins from `NAME=pin` designations in the header or the first comment lines of the body (`*VIN=1 GND=2 ENABLE=3 VOUT=5`, the ON
@@ -2471,6 +2481,13 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     }
                     return o;
                 }
+            // no follower on the first supply, and the ladder above the subcircuit names one input only (EL2005, MAX497): a closed-loop buffer
+            if si == 0 && !w.dead {
+                let roles = def_line.and_then(|(f, l)| gain::buffer_roles(&header_comments(lib, f, l), pins.len()));
+                if let Some(o) = roles.and_then(|r| gain::buffer_try(w, job, lib, deck, conv, name, &r, pins, missing.clone())) {
+                    return o;
+                }
+            }
             // no follower on the first supply: an instrumentation, current-sense, fixed-gain or power amplifier has no feedback pin to close a
             // unity-gain follower, so its pin orders are tried as a gain stage now (the other supplies of the follower search cost the
             // job its time: INA823 ran into the 150 s limit before it got here)
@@ -4662,6 +4679,10 @@ IQ 3 4 1m
         let mx: Vec<String> = ["*      1  = IN+", "*      2  = VSS", "*      3  = IN-", "*      4  = OUT ", "*      5  = VDD"].iter().map(|s| s.to_string()).collect();
         let p5: Vec<String> = (1..=5).map(|i| i.to_string()).collect();
         assert_eq!(explicit_roles(&mx, &p5, Class::Opamp), Some(vec!["inp", "vn", "inn", "out", "vp"]));
+        // a dual: the first channel, the other one's pins open (MAX4292)
+        let dual: Vec<String> = ["1 = OUTA", "2 = INA-", "3 = INA+", "4 = VEE", "5 = INB+", "6 = INB-", "7 = OUTB", "8 = VCC"].iter().map(|s| s.to_string()).collect();
+        let p8: Vec<String> = (1..=8).map(|i| i.to_string()).collect();
+        assert_eq!(explicit_roles(&dual, &p8, Class::Opamp), Some(vec!["out", "inn", "inp", "vn", "x", "x", "x", "vp"]));
         let p3 = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(reference_adjust_orders("LT1009", &p3(&["1", "2", "3"])), vec![vec!["k", "a", "x"]]);
         assert_eq!(reference_adjust_orders("LT1009XY", &p3(&["MINUS", "REF", "ADJ"])), vec![vec!["a", "k", "x"]]);

@@ -398,6 +398,101 @@ pub(super) fn openloop_inn_bench(roles: &[&str], vp: f64, vn: f64, cm: f64) -> B
     Bench { name: "openloop_inn".into(), els, ana: Ana::Ac { f1: 1.0, f2: 10.0, ppd: 1 }, reltol: 1e-4 }
 }
 
+/// The pin roles of a closed-loop buffer, from the rows of the pin ladder above its subcircuit: `CONNECTIONS INPUT` / `| V+` / `| | VC+` / ...
+/// (EL2005) or `connections: input` / `| ground` / `| | positive power supply` / ... (MAX497, MAX498, MAX499). One input and no inverting one, as
+/// many rows as pins, both supplies and an output: the vendor's own word that there is no differential pair to look for.
+pub(super) fn buffer_roles(comments: &[String], npins: usize) -> Option<Vec<&'static str>> {
+    let rows: Vec<String> = comments
+        .iter()
+        .filter_map(|c| {
+            let body = c.trim_start_matches('*');
+            let t = body.rsplit('|').next().unwrap_or("").trim().to_ascii_lowercase();
+            let t = t.strip_prefix("connections:").or_else(|| t.strip_prefix("connections")).unwrap_or(&t).trim().to_string();
+            (body.contains('|') || c.to_ascii_lowercase().contains("connections")).then_some(t).filter(|t| !t.is_empty())
+        })
+        .collect();
+    if rows.len() != npins {
+        return None;
+    }
+    let mut roles = vec![];
+    for r in &rows {
+        roles.push(match r.as_str() {
+            "input" | "in" | "vin" => "inp",
+            "output" | "out" | "vout" => "out",
+            "ground" | "gnd" => "gnd",
+            "v+" | "vc+" | "vcc" | "positive power supply" | "positive supply" => "vp",
+            "v-" | "vc-" | "vee" | "negative power supply" | "negative supply" => "vn",
+            _ => return None,
+        });
+    }
+    (["inp", "out"].iter().all(|x| roles.iter().filter(|r| *r == x).count() == 1) && roles.contains(&"vp") && roles.contains(&"vn")).then_some(roles)
+}
+
+/// A closed-loop buffer on its own bench (the follower test needs an inverting pin to close the loop): the output must be a straight, finite
+/// multiple of the input around the bias, over the narrow sweep and over a five times wider one (which may only clip into a rail, not change the
+/// slope where it is linear); gain, offset, supply current and the -3 dB frequency are what it measures. No voltage-feedback fit.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn buffer_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, name: &str, roles: &[&'static str], pins: &[String], missing: Option<(String, usize, usize)>) -> Option<Outcome> {
+    for (vp, vn) in [(5.0, -5.0), (15.0, -15.0)] {
+        let mut o = w.run_status(job, lib, deck, conv, &[gain_bench(roles, vp, vn, 0.0, 0.2, false)], 'X', name, missing.clone());
+        let plots = w.take_plots();
+        if w.dead {
+            return None;
+        }
+        if o.status != "works" && o.status != "converted" {
+            debug_log(format!("buffer {name} on {vp}/{vn}: {} {}", o.status, crate::parse::shorten(&real_error(&o.reason), 200)));
+            continue;
+        }
+        let p = plots.as_ref().and_then(|p| p.first())?;
+        let reading = gain_reading(p, vp, vn);
+        debug_log(format!("buffer {name} on {vp}/{vn}: {reading:?}"));
+        let Some(Reading::Linear { g, out0 }) = reading else { continue };
+        if !(0.1..=100.0).contains(&g.abs()) {
+            continue;
+        }
+        let (dk, mode) = if o.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+        // the wider sweep: where the output stays inside the rails, the same gain
+        let wide = w.run_bench_named(dk, &gain_bench(roles, vp, vn, 0.0, 1.0, false), 'X', name, mode).ok()?;
+        let (x, vo) = (&wide.x, wide.get("v(bsout)")?);
+        let (a, b) = (y_at(x, vo, -0.1)?, y_at(x, vo, 0.1)?);
+        if ((b - a) / 0.2 - g).abs() > 0.1 * g.abs() {
+            debug_log(format!("buffer {name}: slope {:.3} on the wide sweep, {g:.3} on the narrow one", (b - a) / 0.2));
+            continue;
+        }
+        let iq = p.get("i(vp)").and_then(|i| y_at(&p.x, i, 0.0)).map(|i| (-i - (out0 / 10e3).max(0.0)).abs());
+        let mut ac = gain_bench(roles, vp, vn, 0.0, 0.2, false);
+        ac.els = ac.els.into_iter().map(|e| match e {
+            El::V { name, p, n, src: Src::Dc(v) } if name == "VIN" => El::V { name, p, n, src: Src::Ac(v) },
+            e => e,
+        }).collect();
+        ac.ana = Ana::Ac { f1: 1e3, f2: 1e10, ppd: 10 };
+        let f3 = w.run_bench_named(dk, &ac, 'X', name, mode).ok().and_then(|q| {
+            let c = q.cget("v(bsout)")?;
+            let m0 = c.first()?.0.hypot(c.first()?.1);
+            let i = c.iter().position(|z| z.0.hypot(z.1) < m0 * std::f64::consts::FRAC_1_SQRT_2)?;
+            q.x.get(i).copied().or_else(|| q.c.get("frequency").and_then(|f| f.get(i)).map(|z| z.0))
+        });
+        o.m.clear();
+        o.m.insert("gain".into(), g);
+        o.m.insert("gain_db".into(), 20.0 * g.abs().log10());
+        o.m.insert("vs".into(), (vp - vn) / 2.0);
+        o.m.insert("vos".into(), out0);
+        o.m.insert("gain_amp".into(), 1.0);
+        o.m.insert("buffer".into(), 1.0);
+        if let Some(i) = iq {
+            o.m.insert("iq".into(), i);
+        }
+        if let Some(f) = f3 {
+            o.m.insert("f3db".into(), f);
+        }
+        let role_of = |r: &str| roles.iter().position(|x| *x == r).map(|i| pins[i].clone()).unwrap_or_default();
+        o.fit = None;
+        o.reason = format!("Closed-loop buffer, no inverting input: gain {g:.3} V/V on {vp}/{vn} V (in {}, out {}); no voltage-feedback fit.", role_of("inp"), role_of("out"));
+        return Some(o);
+    }
+    None
+}
+
 /// Class check of a follower that passed: the gain from the inverting input must be about equal and opposite to the gain from the
 /// non-inverting one (open loop, 1 Hz). `None`: the bench did not run (no verdict). `Some((ap, an))`: magnitudes in V/V and whether
 /// the pair is differential.
@@ -433,6 +528,20 @@ mod tests {
 
     fn sweep(cm: f64, vd: f64) -> Vec<f64> {
         (0..9).map(|k| cm - vd + vd * k as f64 / 4.0).collect()
+    }
+
+    #[test]
+    fn a_buffer_is_known_by_its_ladder() {
+        let c = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let el = c(&["* CONNECTIONS INPUT", "*              |  V+", "*              |  |  VC+ ", "*              |  |  |  V-", "*              |  |  |  |  VC-", "*              |  |  |  |  |  OUTPUT", "*              |  |  |  |  |    |"]);
+        assert_eq!(buffer_roles(&el, 6), Some(vec!["inp", "vp", "vp", "vn", "vn", "out"]));
+        let mx = c(&["* connections:      input", "*                   |   ground", "*                   |   |     positive power supply", "*                   |   |     |   negative power supply", "*                   |   |     |   |   output", "*                   |   |     |   |   |"]);
+        assert_eq!(buffer_roles(&mx, 5), Some(vec!["inp", "gnd", "vp", "vn", "out"]));
+        // an amplifier with both inputs is no buffer
+        let oa = c(&["* CONNECTIONS:   NON-INVERTING INPUT", "*                | INVERTING INPUT", "*                | | POSITIVE POWER SUPPLY", "*                | | | NEGATIVE POWER SUPPLY", "*                | | | | OUTPUT"]);
+        assert_eq!(buffer_roles(&oa, 5), None);
+        // nor is a row count that does not match the pins
+        assert_eq!(buffer_roles(&mx, 6), None);
     }
 
     #[test]
