@@ -44,7 +44,7 @@ export interface PartGeom {
 
 export interface LabelBox { owner: string; x: number; y: number; w: number; h: number; id: string; value: string; align: 'left' | 'center' | 'right' }
 /** Net label flag: box (world px, for hit tests and collisions), the direction the flag points from its anchor and its length. */
-export interface NetLabelBox { id: string; name: string; at: Pt; x: number; y: number; w: number; h: number; dir: 'r' | 'l' | 'u' | 'd'; len: number }
+export interface NetLabelBox { id: string; name: string; at: Pt; x: number; y: number; w: number; h: number; dir: 'r' | 'l' | 'u' | 'd'; len: number; valueW: number }
 
 /** Box of a net label flag of length len pointing dir from the anchor (ax, ay), world px. */
 export function netLabelRect(ax: number, ay: number, dir: NetLabelBox['dir'], len: number): Rect {
@@ -331,7 +331,9 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
   const away = labelSides(doc);
   const placed = new Hash();
   const netLabels: NetLabelBox[] = doc.labels.map(l => {
-    const len = measure(l.name, 600, 11) + 22;
+    // a label showing its voltage is longer by a fixed-width box, so it keeps its place while the number changes
+    const valueW = l.value ? measure('-000.0 mV', 600, 11) + 10 : 0;
+    const len = measure(l.name, 600, 11) + 22 + valueW;
     const ax = l.at[0] * G, ay = l.at[1] * G;
     const pen = away.get(pkey(l.at[0], l.at[1])) || { r: 0, l: 0, u: 0, d: 0 };
     let best: { dir: NetLabelBox['dir']; r: Rect; cost: number } | null = null;
@@ -343,7 +345,7 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
     const b = best!;
     placed.add(b.r);
     hard.add(b.r);
-    return { id: labelId(l), name: l.name, at: l.at, x: b.r[0], y: b.r[1], w: b.r[2] - b.r[0], h: b.r[3] - b.r[1], dir: b.dir, len };
+    return { id: labelId(l), name: l.name, at: l.at, x: b.r[0], y: b.r[1], w: b.r[2] - b.r[0], h: b.r[3] - b.r[1], dir: b.dir, len, valueW };
   });
   const labels = new Map<string, LabelBox>();
   // big parts first: they have fewer good spots

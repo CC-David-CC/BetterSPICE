@@ -278,6 +278,7 @@ function OtherSelection({ ids }: { ids: string[] }) {
   else if (first.startsWith('l:')) { const m = /@(-?\d+),(-?\d+)$/.exec(first); if (m) pt = [+m[1], +m[2]]; kind = 'Net label'; }
   const probe = first.startsWith('p:') ? doc.value.probes.find(p => 'p:' + p.label === first) : undefined;
   if (probe) { pt = probe.at; kind = 'Probe'; }
+  const netLabel = first.startsWith('l:') ? doc.value.labels.find(l => `l:${l.name}@${l.at[0]},${l.at[1]}` === first) : undefined;
   // a probe reads what its tag and the scope show: V(at), V(at) − V(ref) or the current into its part
   const f = readoutFrame.value;
   const v = probe ? (f ? probeValue(probe, f, doc.value) : NaN) : pt ? pointV(pt, f) : NaN;
@@ -295,6 +296,13 @@ function OtherSelection({ ids }: { ids: string[] }) {
           <input type="checkbox" checked={probe.value === true}
             onChange={e => applyOps({ op: 'set', id: first, key: 'value', value: (e.currentTarget as HTMLInputElement).checked || undefined } as any, 'user', { summary: `${probe.label}: value ${(e.currentTarget as HTMLInputElement).checked ? 'shown' : 'hidden'} on the schematic` })} />
           Show value on the schematic
+        </label>
+      )}
+      {netLabel && (
+        <label class="insp-check">
+          <input type="checkbox" checked={netLabel.value === true}
+            onChange={e => applyOps({ op: 'set', id: first, key: 'value', value: (e.currentTarget as HTMLInputElement).checked || undefined } as any, 'user', { summary: `${netLabel.name}: voltage ${(e.currentTarget as HTMLInputElement).checked ? 'shown' : 'hidden'}` })} />
+          Show voltage on the schematic
         </label>
       )}
       <div class="insp-actions"><button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button></div>

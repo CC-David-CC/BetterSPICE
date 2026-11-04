@@ -864,6 +864,13 @@ export class Editor {
       if (px >= LOD_TEXT_PX || ex) {
         ctx.font = `600 11px ${T.font}`; ctx.fillStyle = T.value; ctx.textAlign = sx < 0 ? 'right' : 'left'; ctx.textBaseline = 'middle';
         ctx.fillText(nl.name, 10 * sx, 0.5);
+        if (nl.valueW) {
+          // the net's voltage, read like a probe's value (an isolated side against its own ground)
+          const rf = S.readoutFrame.peek(), v = rf ? S.probeValue(netProbe(nl.at), rf, doc) : NaN;
+          ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo((L - nl.valueW) * sx, -9); ctx.lineTo((L - nl.valueW) * sx, 9); ctx.stroke();
+          ctx.fillStyle = T.text; ctx.textAlign = sx < 0 ? 'left' : 'right';
+          ctx.fillText(isFinite(v) ? eng(S.floored(v, 'V'), 'V') : '–', (L - 5) * sx, 0.5);
+        }
       }
       ctx.restore();
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.2832); ctx.fill();
@@ -1683,7 +1690,7 @@ export class Editor {
       const at: Pt = [+m[2], +m[3]];
       inlineEdit(this.host, at[0] * G * this.scale + this.ox, at[1] * G * this.scale + this.oy, {
         label: `Rename net ${m[1]}`, value: m[1], validate: validName,
-        onCommit: name => { if (name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at }], 'user', { summary: `Renamed net ${m[1]} to ${name}` }); },
+        onCommit: name => { if (name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at, value: C.doc.peek().labels.find(l => labelId(l) === hit)?.value }], 'user', { summary: `Renamed net ${m[1]} to ${name}` }); },
       });
       return;
     }
@@ -1910,7 +1917,7 @@ function isTyping(e: Event): boolean {
 function buildGeometryLite(doc: BscDoc): Geometry {
   useDocSymbols(doc);
   const parts = doc.parts.map((p, i) => partGeomCached(p, i));
-  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 2, y: l.at[1] * G - 9, w: l.name.length * 7 + 20, h: 18, dir: 'r' as const, len: l.name.length * 7 + 22 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
+  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 2, y: l.at[1] * G - 9, w: l.name.length * 7 + 20, h: 18, dir: 'r' as const, len: l.name.length * 7 + 22 , valueW: 0 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
 }
 
 export type { PartGeom };

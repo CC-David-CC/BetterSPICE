@@ -279,9 +279,14 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
     // a labelled net renames every label of it in this sheet (one undo step); an unnamed one gets its first label
     labels.length
       ? ['Rename net…', '', () => inlineAsk({ label: `Rename net ${labels[0].name}`, value: labels[0].name, validate: validName, onCommit: name => {
-        if (name !== labels[0].name) C.applyOps([{ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name, at: l.at }))], 'user', { summary: `Renamed net ${labels[0].name} to ${name}` });
+        if (name !== labels[0].name) C.applyOps([{ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name, at: l.at, value: l.value }))], 'user', { summary: `Renamed net ${labels[0].name} to ${name}` });
       } }, [x, y])]
       : ['Add net label…', 'N', () => inlineAsk({ label: 'Net label name', value: 'NET1', validate: validName, onCommit: name => C.applyOps({ op: 'label', name, at }) }, [x, y])],
+    ...(labels.length ? [(() => {
+      // every label of the net together, as Rename does
+      const show = !labels.every(l => l.value === true);
+      return [show ? 'Show voltage on label' : 'Hide voltage on label', '', () => C.applyOps(labels.map(l => ({ op: 'set' as const, id: labelId(l), key: 'value', value: show || undefined })), 'user', { summary: `${labels[0].name}: voltage ${show ? 'shown' : 'hidden'}` })] as Item;
+    })()] : []),
     ['Highlight net', '', () => { const h = { at }; C.netHighlight.value = h; setTimeout(() => { if (C.netHighlight.peek() === h) C.netHighlight.value = null; }, 3000); }],
     ['Select connected', '', () => C.select([...d.wires.filter((_, i) => n !== undefined && t.wireNet[i] === n).map(wireId), ...labels.map(labelId)])],
   ];

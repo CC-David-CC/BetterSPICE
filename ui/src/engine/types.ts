@@ -15,7 +15,13 @@ export interface BscPart {
 
 export type BscWire = [number, number, number, number];
 
-export interface BscLabel { name: string; at: Pt; [k: string]: unknown }
+export interface BscLabel {
+  name: string;
+  at: Pt;
+  /** show the net's voltage on the label (like a probe's value on the schematic) */
+  value?: boolean;
+  [k: string]: unknown;
+}
 
 export interface BscProbe {
   label: string;
