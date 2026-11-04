@@ -1,0 +1,203 @@
+{
+ "bsc": 1,
+ "name": "Transformer core saturation (xfmr_wdg)",
+ "category": "Verification",
+ "description": "20 V, 10 kHz sine across a 20-turn winding with Bsat 0.3 T, Ae 40 mm2: the magnetising current spikes when the volt-seconds pass N Bsat Ae.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "amp": 20,
+    "freq": 10000
+   }
+  },
+  {
+   "id": "RP",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 0.2
+   }
+  },
+  {
+   "id": "T1",
+   "type": "xfmr_wdg",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ]
+   ],
+   "p": {
+    "windings": [
+     {
+      "name": "Pri",
+      "pins": [
+       "P1",
+       "P2"
+      ],
+      "turns": [
+       20.0
+      ],
+      "r": 0.05
+     },
+     {
+      "name": "Sec",
+      "pins": [
+       "S1",
+       "S2"
+      ],
+      "turns": [
+       20.0
+      ],
+      "r": 0.05
+     }
+    ],
+    "lp": 0.001,
+    "k": 0.999,
+    "ae": 4e-05,
+    "bsat": 0.3,
+    "lsat": 0.05
+   }
+  },
+  {
+   "id": "RL",
+   "type": "res",
+   "pins": [
+    [
+     18,
+     0
+    ],
+    [
+     20,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "in",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "in",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "p",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "p",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "s",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "s",
+   "at": [
+    18,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    20,
+    0
+   ]
+  }
+ ],
+ "probes": [],
+ "sim": {
+  "simulate": {
+   "stop": 0.0003,
+   "maxStep": 1e-07
+  }
+ }
+}

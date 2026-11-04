@@ -47,6 +47,8 @@ pub fn dc_info(part: &crate::circuit::Part) -> DcInfo {
             // windings carry a 1 µΩ resistance in the model
             d.groups = g(&[&[0, 1], &[2, 3]]);
         }
+        // every winding is a DC path of its own (each carries at least 1 uOhm); the core joins none of them
+        "xfmr_wdg" => d.groups = crate::devices::xfmr_wdg::dc_groups(part),
         "vswitch" => d.groups = g(&[&[0, 1], &[2, 3]]),
         "vdc" | "vsin" | "vpulse" | "vpwl" | "vfunc" | "vsquare" => {
             d.groups = g(&[&[0, 1]]);
@@ -220,11 +222,13 @@ fn check_structure(c: &Circuit, out: &mut Vec<Diag>) {
                         want
                     ),
                     "adc" | "dac" => format!("with bits = {} it needs {}", p.num("bits", 8.0).round(), want),
+                    "xfmr_wdg" => format!("its windings define {}", want),
                     _ => format!("its pinout lists {}", want),
                 };
                 let fix = match p.kind.as_str() {
                     "ctrl" | "fsm" => format!("Set inputs/outputs of {} to match its pins.", p.id),
                     "adc" | "dac" => format!("Set bits of {} to match its pins.", p.id),
+                    "xfmr_wdg" => format!("Change the windings of {} back, or re-place it from the library.", p.id),
                     _ => format!("Make the pinout of {} list one name per pin.", p.id),
                 };
                 out.push(

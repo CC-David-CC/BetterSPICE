@@ -1,0 +1,278 @@
+{
+ "bsc": 1,
+ "name": "Transformer with taps (xfmr_wdg)",
+ "category": "Verification",
+ "description": "100 turns driven by a 10 V, 10 kHz sine; secondary of 20 + 40 turns with a centre tap and loads on both halves: ratios at every tap, leakage k = 0.99, winding resistance and core loss.",
+ "parts": [
+  {
+   "id": "GND1",
+   "type": "gnd",
+   "pins": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "vsin",
+   "pins": [
+    [
+     2,
+     0
+    ],
+    [
+     4,
+     0
+    ]
+   ],
+   "p": {
+    "amp": 10,
+    "freq": 10000
+   }
+  },
+  {
+   "id": "RS",
+   "type": "res",
+   "pins": [
+    [
+     6,
+     0
+    ],
+    [
+     8,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1
+   }
+  },
+  {
+   "id": "T1",
+   "type": "xfmr_wdg",
+   "pins": [
+    [
+     10,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     14,
+     0
+    ],
+    [
+     16,
+     0
+    ],
+    [
+     18,
+     0
+    ]
+   ],
+   "p": {
+    "windings": [
+     {
+      "name": "Pri",
+      "pins": [
+       "P1",
+       "P2"
+      ],
+      "turns": [
+       100.0
+      ],
+      "r": 0.5
+     },
+     {
+      "name": "Sec",
+      "pins": [
+       "SA",
+       "SC",
+       "SB"
+      ],
+      "turns": [
+       20.0,
+       40.0
+      ],
+      "r": 0.2
+     }
+    ],
+    "lp": 0.02,
+    "k": 0.99,
+    "rc": 20000,
+    "cw": 2e-11,
+    "sat": 0
+   }
+  },
+  {
+   "id": "RA",
+   "type": "res",
+   "pins": [
+    [
+     20,
+     0
+    ],
+    [
+     22,
+     0
+    ]
+   ],
+   "p": {
+    "r": 20
+   }
+  },
+  {
+   "id": "RB",
+   "type": "res",
+   "pins": [
+    [
+     24,
+     0
+    ],
+    [
+     26,
+     0
+    ]
+   ],
+   "p": {
+    "r": 50
+   }
+  },
+  {
+   "id": "RG",
+   "type": "res",
+   "pins": [
+    [
+     28,
+     0
+    ],
+    [
+     30,
+     0
+    ]
+   ],
+   "p": {
+    "r": 1000000.0
+   }
+  }
+ ],
+ "wires": [],
+ "labels": [
+  {
+   "name": "in",
+   "at": [
+    2,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    4,
+    0
+   ]
+  },
+  {
+   "name": "in",
+   "at": [
+    6,
+    0
+   ]
+  },
+  {
+   "name": "p",
+   "at": [
+    8,
+    0
+   ]
+  },
+  {
+   "name": "p",
+   "at": [
+    10,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    12,
+    0
+   ]
+  },
+  {
+   "name": "sa",
+   "at": [
+    14,
+    0
+   ]
+  },
+  {
+   "name": "sc",
+   "at": [
+    16,
+    0
+   ]
+  },
+  {
+   "name": "sb",
+   "at": [
+    18,
+    0
+   ]
+  },
+  {
+   "name": "sa",
+   "at": [
+    20,
+    0
+   ]
+  },
+  {
+   "name": "sc",
+   "at": [
+    22,
+    0
+   ]
+  },
+  {
+   "name": "sc",
+   "at": [
+    24,
+    0
+   ]
+  },
+  {
+   "name": "sb",
+   "at": [
+    26,
+    0
+   ]
+  },
+  {
+   "name": "sc",
+   "at": [
+    28,
+    0
+   ]
+  },
+  {
+   "name": "0",
+   "at": [
+    30,
+    0
+   ]
+  }
+ ],
+ "probes": [],
+ "sim": {
+  "simulate": {
+   "stop": 0.0004,
+   "maxStep": 2e-07
+  }
+ }
+}

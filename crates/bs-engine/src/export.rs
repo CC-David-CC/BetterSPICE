@@ -240,6 +240,10 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             out.push_str(&format!("{} {} {} {}\n", l2, m2, n(3), num(lp * ratio * ratio)));
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'K'), l1, l2, num(k)));
         }
+        "xfmr_wdg" => {
+            let base: String = elem(id, 'T');
+            crate::devices::xfmr_wdg::spice_lines(p, &base, &|k| n(k), out);
+        }
         "switch" => {
             let r = if p.num("closed", 1.0) != 0.0 { p.num("ron", 0.01) } else { p.num("roff", 1e9) };
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'R'), n(0), n(1), num(r)));

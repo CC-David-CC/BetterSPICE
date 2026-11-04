@@ -42,7 +42,7 @@ pub const AC_FLOOR_REL: f64 = 1e-8;
 
 /// Device types of the "exact" class (ARCHITECTURE.md).
 pub const EXACT_TYPES: &[&str] = &[
-    "res", "cap", "ind", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "switch", "diode", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "vcvs", "vccs", "ccvs", "cccs", "xfmr",
+    "res", "cap", "ind", "vdc", "vsin", "vpulse", "vpwl", "idc", "isin", "switch", "diode", "npn", "pnp", "nmos", "pmos", "njf", "pjf", "vcvs", "vccs", "ccvs", "cccs", "xfmr", "xfmr_wdg",
     // exported with exact device equations too: led = diode with LED defaults, pot = two resistors
     "led", "pot",
     // transmission lines: lossless = ngspice T, constant R/G = LTRA (our lumped-loss sections
@@ -281,8 +281,8 @@ pub fn auto_spec(c: &Circuit) -> Result<Spec, String> {
     // Only these two shapes: a pulse-driven inductor / transformer circuit with a switching device (every converter), and
     // a transformer rectifier. Sine-driven LC circuits with a diode or a transistor (crystal radio, class-C amplifier,
     // LC choke filter) pass at the default abstol and lost accuracy at 1 nA, so they keep it.
-    let switching = (has(&["ind", "xfmr"]) && has(&["diode", "led", "nmos", "pmos", "npn", "pnp", "switch"]) && has(&["vpulse", "vsquare"]))
-        || (has(&["xfmr"]) && has(&["diode"]) && has(&["vsin"]));
+    let switching = (has(&["ind", "xfmr", "xfmr_wdg"]) && has(&["diode", "led", "nmos", "pmos", "npn", "pnp", "switch"]) && has(&["vpulse", "vsquare"]))
+        || (has(&["xfmr", "xfmr_wdg"]) && has(&["diode"]) && has(&["vsin"]));
     let mut options = std::collections::BTreeMap::new();
     if switching {
         options.insert("abstol".to_string(), 1e-9);
@@ -384,8 +384,11 @@ pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
     match (p.kind.as_str(), pin) {
         ("vdc" | "vsin" | "vpulse" | "vpwl", None) => Some(format!("I({})", deck_elem(c, id, 'V'))),
         ("ind", None) => Some(format!("I({})", deck_elem(c, id, 'L'))),
+        ("xfmr_wdg", None) => Some(format!("I(V{}_S0)", deck_elem(c, id, 'T'))),
         ("xfmr", Some("p1")) => Some(format!("I({}_P)", deck_elem(c, id, 'L'))),
         ("xfmr", Some("s1")) => Some(format!("I({}_S)", deck_elem(c, id, 'L'))),
+        // the first pin of a winding: the current of its first section's sense source
+        ("xfmr_wdg", Some(pin)) => bs_engine::devices::xfmr_wdg::winding_start_sections(p).iter().find(|(n, _, _)| n == pin).map(|(_, _, k)| format!("I(V{}_S{k})", deck_elem(c, id, 'T'))),
         _ => None,
     }
 }
@@ -705,6 +708,10 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                 } else if p.kind == "xfmr" {
                     vals.push((format!("I({}.p1)", p.id), ours.pin_i[pi][0], "A"));
                     vals.push((format!("I({}.s1)", p.id), ours.pin_i[pi][2], "A"));
+                } else if p.kind == "xfmr_wdg" {
+                    for (name, k, _) in bs_engine::devices::xfmr_wdg::winding_start_sections(p) {
+                        vals.push((format!("I({}.{name})", p.id), ours.pin_i[pi][k], "A"));
+                    }
                 }
             }
             let names: Vec<String> = vals.iter().map(|v| v.0.clone()).collect();

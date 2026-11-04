@@ -19,6 +19,7 @@ pub mod semi;
 pub mod sources;
 pub mod subckt;
 pub mod wireseg;
+pub mod xfmr_wdg;
 
 /// True for parts whose stamps never depend on the solution.
 pub fn is_linear(kind: &str) -> bool {
@@ -40,6 +41,7 @@ pub fn capabilities() -> Vec<(&'static str, Vec<&'static str>)> {
         ("wireseg", none()),
         ("pot", none()),
         ("xfmr", none()),
+        ("xfmr_wdg", none()),
         ("switch", none()),
         ("vswitch", none()),
         ("vdc", none()),
@@ -140,6 +142,7 @@ pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
         "ind" => Box::new(passive::Ind::new(p)),
         "wireseg" => Box::new(wireseg::WireSeg::new(p)?),
         "xfmr" => Box::new(passive::Xfmr::new(p)),
+        "xfmr_wdg" => Box::new(xfmr_wdg::XfmrWdg::new(p)?),
         "switch" => Box::new(passive::Switch::new(p)),
         "vswitch" => Box::new(passive::VSwitch::new(p)),
         "fuse" => Box::new(passive::Fuse::new(p)),

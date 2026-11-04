@@ -49,7 +49,7 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
         "dff" => &["d", "clk", "q", "qn"],
         "counter4" => &["clk", "q0", "q1", "q2", "q3"],
         "pwmgen" => &["ctrl", "out", "gnd"],
-        "ctrl" | "fsm" | "adc" | "dac" | "subckt" | "probe" | "label" => &[],
+        "ctrl" | "fsm" | "adc" | "dac" | "subckt" | "probe" | "label" | "xfmr_wdg" => &[],
         "sh" => &["in", "ctrl", "out", "gnd"],
         "vco" => &["ctrl", "out", "gnd"],
         "pfd" => &["ref", "fb", "up", "dn", "gnd"],
@@ -106,7 +106,7 @@ pub fn pin_counts(kind: &str, variant: Option<&str>) -> &'static [usize] {
 
 /// Types whose pin list depends on parameters (inputs/outputs, bits, pinout).
 pub fn dynamic_pins(kind: &str) -> bool {
-    matches!(kind, "ctrl" | "fsm" | "adc" | "dac" | "subckt" | "probe" | "label")
+    matches!(kind, "ctrl" | "fsm" | "adc" | "dac" | "subckt" | "probe" | "label" | "xfmr_wdg")
 }
 
 fn int_p(p: &Part, key: &str, d: f64) -> usize {
@@ -146,6 +146,8 @@ pub fn pin_names_of(p: &Part) -> Option<Vec<String>> {
             // importers' fallback: any number of pins, named by number
             _ => (1..=p.pins.len()).map(|i| i.to_string()).collect(),
         },
+        // windings and taps define the pins (devices/xfmr_wdg.rs)
+        "xfmr_wdg" => crate::devices::xfmr_wdg::pin_names(p),
         // measurement markers placed as parts: no physics, any pin count
         "probe" | "label" => (1..=p.pins.len()).map(|i| i.to_string()).collect(),
         _ => pin_names(&p.kind, p.variant.as_deref())?.iter().take(p.pins.len().max(1)).map(|s| s.to_string()).collect(),
@@ -261,6 +263,7 @@ fn specs_raw(kind: &str) -> Vec<Spec> {
         "wireseg" => vec![gt0("len"), gt0("mm2"), any("awg"), gt0("d"), any("temp")],
         "pot" => vec![gt0("r"), range("pos", 0.0, 1.0)],
         "xfmr" => vec![gt0("lp"), gt0("ratio"), range("k", 0.0, 1.0)],
+        "xfmr_wdg" => crate::devices::xfmr_wdg::specs(),
         "switch" => vec![gt0("ron"), gt0("roff")],
         "vswitch" => vec![gt0("ron"), gt0("roff"), any("von"), any("voff")],
         "fuse" => vec![gt0("r"), gt0("itrip")],
@@ -437,6 +440,9 @@ pub fn specs_of(part: &Part) -> Vec<Spec> {
 /// Check every parameter of a part against its range.
 pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
     crate::devices::ext::check_part(part, out);
+    if part.kind == crate::devices::xfmr_wdg::KIND {
+        crate::devices::xfmr_wdg::check_part(part, out);
+    }
     for s in specs_of(part) {
         let Some(v) = part.p.get(s.key) else { continue };
         let x = match v {
