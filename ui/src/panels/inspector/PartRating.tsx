@@ -58,7 +58,7 @@ function LimitField({ parts, kind, l, set, pkg, last }: { parts: Part[]; kind: K
     <div class="insp-field">
       <div class="insp-lc"><label class="insp-lab" for={'f-' + l.key}>{l.label}</label></div>
       <ParamInput id={'f-' + l.key} label={l.label} def={defOf(l)} value={mixed ? 'mixed' : w === undefined ? '' : String(w)}
-        onChange={x => set(sets ? [['pkg', pkgAfterRating(pkg, x)], [l.key, x]] : [[l.key, x]], l.label)}
+        onChange={x => set(sets ? [['pkg', pkgAfterRating(pkg, x, kind)], [l.key, x]] : [[l.key, x]], l.label)}
         onUnset={() => set(sets ? [['pkg', undefined], [l.key, undefined]] : [[l.key, undefined]], l.label)} />
       {last && <OverLimit part={part} />}
     </div>

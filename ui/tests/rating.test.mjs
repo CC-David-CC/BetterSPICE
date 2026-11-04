@@ -111,3 +111,34 @@ test('inductors: a rated or saturation current, the absolute current above it wa
   assert.ok(ind.pkgs.every(p => p.val > 0 && ind.groups.includes(p.group)) && new Set(ind.pkgs.map(p => p.id)).size === ind.pkgs.length);
   assert.ok(RATING_KEYS.includes('iwork'));
 });
+
+test('diodes and LEDs: forward current only in the forward direction, reverse voltage only in reverse, a zener by its power', () => {
+  const id = (t, v) => kindOf({ type: t, variant: v })?.id;
+  assert.equal(id('diode'), 'diode-rect'); assert.equal(id('diode', 'rectifier'), 'diode-rect'); assert.equal(id('diode', 'fast'), 'diode-rect');
+  assert.equal(id('diode', 'signal'), 'diode-signal'); assert.equal(id('diode', 'switching'), 'diode-signal');
+  assert.equal(id('diode', 'schottky'), 'diode-schottky'); assert.equal(id('diode', 'zener'), 'diode-zener');
+  assert.equal(id('diode', 'tvs'), undefined); assert.equal(id('diode', 'varactor'), undefined);
+  assert.equal(id('led'), 'led'); assert.equal(id('led', 'laser'), 'led');
+  const d = { type: 'diode', ifmax: 1, vrmax: 100 };
+  const t = o => o && o.text((x, u) => `${x} ${u}`);
+  assert.equal(overOf(d, { v: 0.7, i: 0.9, p: 0.63 }), null);
+  assert.equal(t(overOf(d, { v: 0.9, i: 1.2, p: 1 })), '1.2 A forward: over the 1 A maximum');
+  assert.equal(overOf(d, { v: -50, i: -5, p: 250 }), null);          // reverse current is not a forward current
+  assert.equal(overOf(d, { v: 5, i: -1, p: 0 }), null);              // forward voltage is not a reverse one
+  assert.equal(t(overOf(d, { v: -120, i: 0, p: 0 })), '120 V reverse: over the 100 V maximum');
+  assert.equal(overOf({ type: 'diode', ifmax: 1 }, { v: -500, i: 0, p: 0 }), null);   // only the limits it has
+  const z = { type: 'diode', variant: 'zener', prated: 0.5, ifmax: 0.2 };
+  assert.equal(overOf(z, { v: -5.1, i: -0.08, p: 0.408 }), null);    // regulating inside its power
+  assert.equal(t(overOf(z, { v: -5.1, i: -0.12, p: 0.612 })), '0.612 W: over the 1/2 W rating');
+  assert.equal(t(overOf(z, { v: 0.8, i: 0.3, p: 0.24 })), '0.3 A forward: over the 200 mA maximum');
+  const led = { type: 'led', ifmax: 0.02 };
+  assert.equal(t(overOf(led, { v: 1.9, i: 0.0988, p: 0.19 })), '0.0988 A forward: over the 20 mA maximum');
+  assert.equal(overOf(led, { v: -5, i: -0.1, p: 0 }), null);
+  for (const k of KINDS.filter(k => k.id.startsWith('diode') || k.id === 'led')) {
+    assert.ok(k.pkgs.every(p => p.val > 0 && k.groups.includes(p.group)) && new Set(k.pkgs.map(p => p.id)).size === k.pkgs.length, k.id);
+    assert.ok(k.limits.some(l => l.key === k.pkgKey), k.id);
+  }
+  assert.equal(pkgAfterRating('SMA', 1, kindOf({ type: 'diode', variant: 'schottky' })), 'SMA');
+  assert.equal(pkgAfterRating('SMA', 2, kindOf({ type: 'diode', variant: 'schottky' })), CUSTOM_PKG);
+  for (const k of ['ifmax', 'vrmax']) assert.ok(RATING_KEYS.includes(k));
+});

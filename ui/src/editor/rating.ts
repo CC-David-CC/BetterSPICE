@@ -116,12 +116,47 @@ const IND_PKGS = [
   amps('Axial lead', 'Through-hole', 'Axial', 0.3, 'Axial lead · 300 mA'), amps('Drum 6 mm', 'Through-hole', 'Drum 6 mm', 1), amps('Drum 10 mm', 'Through-hole', 'Drum 10 mm', 3), amps('Toroid', 'Through-hole', 'Toroid', 10, 'Toroid · 10 A'),
 ];
 
+// ---------- diodes and LEDs ----------
+/** Maximum forward current (the part's current into the anode, forward only: a diode carries its reverse leakage freely). */
+const IFMAX: Limit = {
+  key: 'ifmax', label: 'Max forward current', unit: 'A', presets: [0.01, 0.02, 0.03, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 6, 10, 15, 20, 30],
+  of: f => f.i, sense: 'pos', said: (v, r) => `${v} forward: over the ${r} maximum`,
+};
+/** Maximum reverse voltage (the voltage across it with the cathode positive). */
+const VRMAX: Limit = {
+  key: 'vrmax', label: 'Max reverse voltage', unit: 'V', presets: [5, 20, 30, 40, 50, 60, 75, 100, 150, 200, 400, 600, 800, 1000],
+  of: f => f.v, sense: 'neg', said: (v, r) => `${v} reverse: over the ${r} maximum`,
+};
+/** A zener works in reverse: its limit is the power (V x I, either way), the forward current stays a typed limit. */
+const ZPOWER: Limit = { ...POWER, presets: [0.15, 0.2, 0.3, 0.35, 0.5, 1, 1.3, 2, 3, 5, 10] };
+const dpk = (group: string, name: string, val: number, unit: Unit = 'A') => mk(name, group, name, val, `${name} · ${fmtRating(val, unit)}`);
+/** Typical average forward currents of the usual packages (families like 1N4148, 1N400x, SS1x-SS3x, BAT54): a 1 A rectifier is
+ *  1 A in DO-41 and SMA, 2 A in SMB, 3 A in SMC. Real parts vary a lot. */
+const D_SIG = [dpk('Surface mount', 'SOD-523', 0.15), dpk('Surface mount', 'SOD-323', 0.2), dpk('Surface mount', 'SOT-23', 0.2), dpk('Surface mount', 'SOD-123', 0.3), dpk('Through-hole', 'DO-35', 0.2)];
+const D_POWER_SMD = [dpk('Surface mount', 'SOD-123', 1), dpk('Surface mount', 'SMA', 1), dpk('Surface mount', 'SMB', 2), dpk('Surface mount', 'SMC', 3)];
+const D_POWER_TH = [dpk('Through-hole', 'DO-41', 1), dpk('Through-hole', 'DO-201AD', 3), dpk('Through-hole', 'R-6', 6), dpk('Through-hole', 'TO-220', 10)];
+const D_RECT = [...D_POWER_SMD, ...D_POWER_TH];
+const D_SCHOTTKY = [dpk('Surface mount', 'SOD-323', 0.2), ...D_POWER_SMD, ...D_POWER_TH.filter(p => p.id !== 'R-6')];
+/** Zener packages by power: the figure on the datasheet (BZX55 0.5 W, 1N47xx 1 W, 1N53xx 5 W). */
+const D_ZENER = [dpk('Surface mount', 'SOD-523', 0.15, 'W'), dpk('Surface mount', 'SOD-323', 0.2, 'W'), dpk('Surface mount', 'SOT-23', 0.3, 'W'), dpk('Surface mount', 'SOD-123', 0.5, 'W'), dpk('Surface mount', 'SMA', 1, 'W'),
+  dpk('Through-hole', 'DO-35', 0.5, 'W'), dpk('Through-hole', 'DO-41', 1, 'W'), dpk('Through-hole', 'DO-201AD', 5, 'W')];
+/** Indicator LEDs run on 20 mA (10 mA for some 0402s, 30 mA for some larger ones); power LEDs by their watts. */
+const D_LED = [dpk('Surface mount', '0402', 0.02), dpk('Surface mount', '0603', 0.02), dpk('Surface mount', '0805', 0.02), dpk('Surface mount', '1206', 0.03), dpk('Surface mount', 'PLCC-2 3528', 0.03),
+  dpk('Through-hole', '3 mm', 0.02), dpk('Through-hole', '5 mm', 0.03), dpk('Power', '1 W', 0.35), dpk('Power', '3 W', 0.7)];
+const diodeKind = (id: string, has: Kind['has'], limits: Limit[], pkgs: Pkg[], note: string): Kind => ({ id, has, limits, pkgKey: limits[0].key, groups: groupsOf(pkgs), pkgs, note });
+
 // ---------- the table ----------
 export const KINDS: Kind[] = [
   { id: 'res', has: t => t === 'res', limits: [POWER], pkgKey: 'prated', groups: ['Surface mount', 'Through-hole axial', 'Power'], pkgs: RES_PACKAGES,
     note: 'Typical values, not any maker’s datasheet.' },
   { id: 'ind', has: t => t === 'ind', limits: [AMPS], pkgKey: 'iwork', groups: groupsOf(IND_PKGS), pkgs: IND_PKGS,
     note: 'Typical rated or saturation currents at about 10 µH (they fall as L rises); a toroid depends entirely on its core.' },
+  // diodes by variant; a TVS and a varactor carry none (a TVS is meant to conduct in reverse, its limit is a pulse power)
+  diodeKind('diode-zener', (t, v) => t === 'diode' && v === 'zener', [ZPOWER, IFMAX], D_ZENER, 'Typical powers of the usual zener packages. The package sets the power; the forward current is typed.'),
+  diodeKind('diode-schottky', (t, v) => t === 'diode' && v === 'schottky', [IFMAX, VRMAX], D_SCHOTTKY, 'Typical average forward currents of the usual packages (SS1x/SS2x/SS3x style).'),
+  diodeKind('diode-signal', (t, v) => t === 'diode' && (v === 'signal' || v === 'switching'), [IFMAX, VRMAX], D_SIG, 'Typical forward currents of small-signal packages (1N4148, BAS16 style).'),
+  diodeKind('diode-rect', (t, v) => t === 'diode' && v !== 'tvs' && v !== 'varactor', [IFMAX, VRMAX], D_RECT, 'Typical average forward currents of rectifier packages (1N400x, M1-M7, S2, S3 style).'),
+  diodeKind('led', t => t === 'led', [IFMAX], D_LED, 'Indicator LEDs run on about 20 mA; power LEDs by their watts.'),
   // capacitors by variant; the last one also takes a capacitor with no variant or one the table does not know
   capKind('cap-al', ['polarized'], groupsOf(ELEC_PKGS), ELEC_PKGS, 'Typical working voltages of aluminium electrolytics. Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
   capKind('cap-ta', ['tantalum'], groupsOf(TANT_PKGS), TANT_PKGS, 'Typical working voltages of tantalum capacitors (derate by half in a power rail). Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
@@ -209,7 +244,7 @@ export function fmtRating(w: number, unit: Unit = 'W'): string {
 }
 
 /** The package a typed rating leaves the part with: the same package while its rating still matches, else Custom. */
-export function pkgAfterRating(pkg: unknown, w: number): string {
-  const p = pkgById(pkg);
+export function pkgAfterRating(pkg: unknown, w: number, kind?: Kind): string {
+  const p = kind ? kind.pkgs.find(q => q.id === pkg) : pkgById(pkg);
   return p && Math.abs(p.val - w) <= p.val * 1e-9 ? p.id : CUSTOM_PKG;
 }
