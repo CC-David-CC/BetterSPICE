@@ -91,7 +91,7 @@ export function Measurements() {
     const order = key === 'id' ? all.map(p => p.id).sort(natural.compare) : all.map(p => [p.id, val(p.id)] as const).sort((a, b) => a[1] - b[1]).map(x => x[0]);
     setSort({ key, desc, order: desc ? order.reverse() : order });
   };
-  const head = (key: SortKey, label: string) => <span role="button" tabIndex={0} class="m-sort" title={`Sort by ${key === 'id' ? 'part' : label} (click again to reverse)`} onClick={() => sortBy(key)}>{label}{sort?.key === key ? (sort.desc ? ' ↓' : ' ↑') : ''}</span>;
+  const head = (key: SortKey, label: string) => <span role="button" tabIndex={0} class="m-sort" title={`Sort by ${key === 'id' ? 'part' : label} (click again to reverse)`} onClick={() => sortBy(key)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); sortBy(key); } }}>{label}{sort?.key === key ? (sort.desc ? ' ↓' : ' ↑') : ''}</span>;
   const sel = new Set(selection.value);
   return (
     <section class="panel meas-panel">
