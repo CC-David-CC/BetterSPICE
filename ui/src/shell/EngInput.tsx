@@ -115,8 +115,13 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
     // text that is not a usable value is not applied: say why instead of silently putting the old value back
     const why = invalidReason(text, unit, validate);
     if (why) { showToast(`${label}: ${why}; kept ${isFinite(n) ? engNum(n, unit, 4) : value}.`, 5000); return; }
+    if (text.trim() === '') return;
+    // a field in metres: "200m" is the prefix the field itself shows while editing (200 mm), not 200 metres; only a
+    // spaced "5 m" is the unit
+    const compact = text.replace(/\s+/g, '');
+    const out = unit === 'm' && !/\s+m$/.test(text.trim()) ? compact : compact.replace(new RegExp(escapeRe(unit) + '$'), '');
     // commit only a real change: focusing a field and leaving it must not add an undo step
-    if (text.trim() !== '' && parseEng(text) !== parseEng(value)) onChange(text.replace(/\s+/g, '').replace(new RegExp(escapeRe(unit) + '$'), ''));
+    if (parseEng(out) !== parseEng(value)) onChange(out);
   };
   /** Up / Down / PageUp / PageDown / Alt+wheel: the new value is applied at once and stays selected for the next step */
   const stepBy = (dir: 1 | -1, mods: { fine?: boolean; decade?: boolean; preset?: boolean }) => {
