@@ -20,8 +20,9 @@ fn a_spiceinit_in_the_working_folder_is_not_run() {
     }
     let before = std::env::current_dir().unwrap();
     std::env::set_current_dir(&dir).unwrap();
+    let here = std::env::current_dir().unwrap();
     let ng = bs_ngspice::NgSpice::get(Some(&dll)).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(std::env::current_dir().unwrap(), std::fs::canonicalize(&dir).unwrap_or(dir.clone()), "the working folder is put back");
+    assert_eq!(std::env::current_dir().unwrap(), here, "the working folder is put back");
     let _ = ng;
     let w = bs_ngspice::run_ngspice("* t\nV1 a 0 1\nR1 a 0 1k\n.end\n", Some(".op")).unwrap_or_else(|e| panic!("{e}"));
     assert!(w.get("V(A)").is_some());
