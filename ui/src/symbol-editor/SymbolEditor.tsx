@@ -351,7 +351,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
         return;
       }
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName || '');
-      if (e.key === 'Escape') { if (draft) { setDraft(null); return; } if (tool !== 'select') { setTool('select'); return; } e.stopPropagation(); requestClose(); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); if (draft) { setDraft(null); return; } if (tool !== 'select') { setTool('select'); return; } requestClose(); return; } // (stopped: it also cleared the selection on the schematic behind)
       if (typing) return;
       const lk = latinKey(e).toLowerCase();
       if ((e.ctrlKey || e.metaKey) && lk === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
