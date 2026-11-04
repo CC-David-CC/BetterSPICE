@@ -222,7 +222,7 @@ const T: Record<string, Row[]> = {
   lvlshift: [['tpd', 'Propagation delay', 's', 5e-9, 'M'], ['r_pu', 'Internal pull-ups (auto-direction)', 'Ω', 10e3]],
   rs485: [['vod', 'Differential output (54 Ω)', 'V', 2, 'M'], ['vth', 'Receiver threshold', 'V', 0.2], ['tpd', 'Propagation delay', 's', 50e-9], ['rout', 'Driver output resistance', 'Ω', 25], ['rin', 'Receiver input resistance', 'Ω', 12e3], ['failsafe', 'Fail-safe receiver', '', 0, 'b']],
   can: [['v_dom', 'Dominant differential voltage', 'V', 2, 'M'], ['vth', 'Receiver threshold', 'V', 0.7], ['tpd', 'Propagation delay', 's', 100e-9], ['rin', 'Bus input resistance', 'Ω', 25e3]],
-  rs232: [['vth', 'Receiver threshold', 'V', 1.3, 'M'], ['v_pump', 'Charge-pump voltage', 'V', 0, '', { note: '0 = 2 × VCC − 1.' }], ['rout_pump', 'Charge-pump output resistance', 'Ω', 200], ['rin', 'Receiver input resistance', 'Ω', 5e3]],
+  rs232: [['vth', 'Receiver threshold', 'V', 1.3, 'M'], ['v_pump', 'Charge-pump voltage', 'V', 'auto', '', auto('Default 2 × VCC − 1.')], ['rout_pump', 'Charge-pump output resistance', 'Ω', 200], ['rin', 'Receiver input resistance', 'Ω', 5e3]],
   isolator: [['tpd', 'Propagation delay', 's', 10e-9, 'M'], ['icc', 'Supply current (per side)', 'A', 1.5e-3]],
   chip: [
     ['idd', 'Supply current', 'A', 1e-3, 'M'],
