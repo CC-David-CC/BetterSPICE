@@ -49,7 +49,7 @@
    "mpn": "HFA1149",
    "subckt": "HFA1149",
    "datasheet": "compared with HFA1149_HA in Micro-Cap harris.lib",
-   "changed": "BE_SUM5 V = V(30) NINV V(33) -> V(30)+V(33): a replace over the library took the plus sign for the input pin; Micro-Cap harris.lib has E_SUM5 12 0 VALUE {V(30)+V(33)}. Whole file copied, it calls HFA1109AMP from it"
+   "changed": "V(30) NINV V(33) -> V(30)+V(33): a replace over the library took the plus sign for the input pin; Micro-Cap harris.lib has E_SUM5 12 0 VALUE {V(30)+V(33)}. The part and the subcircuits it calls"
   }
  ]
 }
