@@ -562,6 +562,52 @@ function center(pts: Pt[]): Pt {
  *  there is nothing to transform. Shared by applyOp and by the UI, which re-selects the moved elements under their new ids. */
 export function selectionMap(doc: BscDoc, op: { op: 'move'; ids: string[]; dx: number; dy: number } | { op: 'rotate'; ids: string[]; dir?: 1 | -1 } | { op: 'mirror'; ids: string[] }): PtMap | null {
   if (op.op === 'move') return q => [q[0] + op.dx, q[1] + op.dy];
+  const f = turnMap(doc, op);
+  if (!f || !landsOnOtherNet(doc, op.ids, f)) return f;
+  // A turn or flip is not a drop: it must not join nets by where a pin happens to land (mirroring a diode whose pin abuts
+  // the next part put its other pin on that part and shorted the diode). The selection steps aside until nothing joins.
+  for (let d = 2; d <= 60; d += 2) for (const [sx, sy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) {
+    const g: PtMap = q => { const r = f(q); return [r[0] + sx, r[1] + sy]; };
+    if (!landsOnOtherNet(doc, op.ids, g)) return g;
+  }
+  return f;
+}
+
+/** True when the map puts a selected connection point on something of another net that stays where it is, or a selected
+ *  wire across such a point. Wires with an end on a moved point do not count: they are routed afterwards (routeWire). */
+export function landsOnOtherNet(doc: BscDoc, ids: string[], f: PtMap): boolean {
+  const sel = new Set(ids), topo = topologyOf(doc);
+  const net = (q: Pt) => topo.netOf.get(pkey(q[0], q[1])) ?? -1;
+  const stay = new Map<string, number>(), from: Pt[] = [];
+  const add = (selected: boolean, q: Pt) => { if (selected) from.push(q); else stay.set(pkey(q[0], q[1]), net(q)); };
+  for (const p of doc.parts) for (const q of p.pins) add(sel.has(p.id), q);
+  for (const l of doc.labels) add(sel.has(labelId(l)), l.at);
+  for (const p of doc.power || []) add(sel.has(powerId(p)), p.at);
+  for (const g of doc.globals || []) add(sel.has(globalId(g)), g.at);
+  for (const p of doc.ports || []) add(sel.has(portId(p)), p.at);
+  for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); if (!sel.has(sheetId(sh))) stay.set(pkey(q[0], q[1]), net(q)); }
+  const movedKeys = new Set(from.map(q => pkey(q[0], q[1])));
+  const selWires: { a: Pt; b: Pt; n: number }[] = [], fixed: { w: BscWire; n: number }[] = [];
+  doc.wires.forEach((w, i) => {
+    if (sel.has(wireId(w))) { selWires.push({ a: f([w[0], w[1]]), b: f([w[2], w[3]]), n: topo.wireNet[i] }); movedKeys.add(pkey(w[0], w[1])); movedKeys.add(pkey(w[2], w[3])); }
+  });
+  doc.wires.forEach((w, i) => { if (!sel.has(wireId(w)) && !movedKeys.has(pkey(w[0], w[1])) && !movedKeys.has(pkey(w[2], w[3]))) fixed.push({ w, n: topo.wireNet[i] }); });
+  const onWire = (q: Pt, w: BscWire) => (w[0] === w[2] ? q[0] === w[0] && q[1] >= Math.min(w[1], w[3]) && q[1] <= Math.max(w[1], w[3])
+    : w[1] === w[3] && q[1] === w[1] && q[0] >= Math.min(w[0], w[2]) && q[0] <= Math.max(w[0], w[2]));
+  const clash = (q: Pt, n: number) => {
+    const s = stay.get(pkey(q[0], q[1]));
+    return (s !== undefined && s !== n) || fixed.some(x => x.n !== n && onWire(q, x.w));
+  };
+  for (const q of from) if (clash(f(q), net(q))) return true;
+  for (const w of selWires) {
+    if (clash(w.a, w.n) || clash(w.b, w.n)) return true;
+    if (selWires.length <= 64) for (const [k, n] of stay) if (n !== w.n) { const [x, y] = k.split(',').map(Number); if (onWire([x, y], [w.a[0], w.a[1], w.b[0], w.b[1]])) return true; }
+  }
+  return false;
+}
+
+/** The rotation or mirror of the selection in place (see selectionMap). */
+function turnMap(doc: BscDoc, op: { op: 'rotate'; ids: string[]; dir?: 1 | -1 } | { op: 'mirror'; ids: string[] }): PtMap | null {
   const pts = selectionPoints(doc, op.ids);
   if (!pts.length) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
