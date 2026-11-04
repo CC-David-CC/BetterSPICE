@@ -778,6 +778,7 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
         return None;
     }
     let mut roles: Vec<&'static str> = vec!["x"; pins.len()];
+    let mut grounds: Vec<usize> = vec![];
     for c in comments {
         let t = c.trim_start_matches('*').trim();
         let t = t.strip_prefix("pin").map(|x| x.trim()).unwrap_or(t);
@@ -799,11 +800,20 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
         let Some(k) = pins.iter().position(|p| p.eq_ignore_ascii_case(tok)) else { continue };
         // "1 = IN+" (Maxim): the description is a pin name
         let first_word = rest.split_whitespace().next().unwrap_or("");
+        if matches!(norm(first_word).as_str(), "gnd" | "ground" | "agnd") {
+            grounds.push(k);
+        }
         if let Some(r) = name_role(first_word, class).filter(|r| *r != "en" && first_word.len() >= 2).or_else(|| shutdown_name(first_word)).or_else(|| describe_role(rest, class)).or_else(|| first_channel_role(first_word, class)) {
             roles[k] = r;
         }
     }
     let core = ["inp", "inn", "vp", "vn", "out"];
+    // `12 = VEE` and `16 = GND` (MAX4444): the ground is no second negative supply
+    if roles.iter().filter(|x| **x == "vn").count() > grounds.len() {
+        for k in grounds {
+            roles[k] = "gnd";
+        }
+    }
     // two supply pins of one polarity (`7 = VCC`, `8 = VCC`) are one supply
     if core.iter().all(|r| {
         let c = roles.iter().filter(|x| *x == r).count();
@@ -820,6 +830,31 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
 fn shutdown_name(word: &str) -> Option<&'static str> {
     let n = norm(word);
     ["shdn", "shutdown", "disable", "enable"].iter().any(|k| n.starts_with(k)).then_some("en")
+}
+
+/// Op-amp pins from a row of names over a row of node numbers in the first comments of a subcircuit, which need not follow the order of its
+/// pins (`*     +IN -IN OUT +VSS CMP1 CMP2 -VSS` / `*NODE: 1   36  15  20   11   6    12`, the transistor-level decks of Bordodynov's library: CA3130A).
+pub fn node_row_roles(comments: &[String], pins: &[String], class: Class) -> Option<Vec<&'static str>> {
+    if class != Class::Opamp {
+        return None;
+    }
+    let k = comments.iter().position(|c| c.trim_start_matches('*').trim_start().to_ascii_uppercase().starts_with("NODE:"))?;
+    let nodes: Vec<&str> = comments[k].split_once(':')?.1.split_whitespace().collect();
+    let names: Vec<&str> = comments.get(k.checked_sub(1)?)?.trim_start_matches('*').split_whitespace().collect();
+    if nodes.len() != names.len() || nodes.len() != pins.len() {
+        return None;
+    }
+    let mut roles = vec!["x"; pins.len()];
+    for (node, name) in nodes.iter().zip(&names) {
+        let i = pins.iter().position(|p| p == node)?;
+        // the supplies of a CMOS part, signed
+        roles[i] = match name.to_ascii_lowercase().as_str() {
+            "+vss" | "+vdd" => "vp",
+            "-vss" | "-vdd" => "vn",
+            n => name_role(n, class).filter(|r| *r != "en").unwrap_or("x"),
+        };
+    }
+    ["inp", "inn", "vp", "vn", "out"].iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1).then_some(roles)
 }
 
 /// The role of a pin named for the first channel of a dual or quad part (`INA+`, `OUTA`, `IN1-`, `OUT1`; Maxim's `1 = OUTA` headers: MAX4292): the
@@ -2198,7 +2233,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     let ladder = def_line.and_then(|(f, l)| {
         let mut c = header_comments(lib, f, l);
         c.extend(body_comments(lib, f, l));
-        explicit_roles(&c, pins, class).or_else(|| bar_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
+        explicit_roles(&c, pins, class).or_else(|| node_row_roles(&c, pins, class)).or_else(|| bar_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
     });
     // numbered pins of an LTspice model: the symbol says which is which
     let sym_pins = effective_pin_names(name, pins, class).or_else(|| {
@@ -4789,6 +4824,14 @@ IQ 3 4 1m
         let mx: Vec<String> = ["*      1  = IN+", "*      2  = VSS", "*      3  = IN-", "*      4  = OUT ", "*      5  = VDD"].iter().map(|s| s.to_string()).collect();
         let p5: Vec<String> = (1..=5).map(|i| i.to_string()).collect();
         assert_eq!(explicit_roles(&mx, &p5, Class::Opamp), Some(vec!["inp", "vn", "inn", "out", "vp"]));
+        // names over node numbers, not in pin order (CA3130A)
+        let n: Vec<String> = ["*START OF DECK", "*     +IN -IN OUT +VSS CMP1 CMP2 -VSS", "*NODE: 1   36  15  20   11   6    12"].iter().map(|s| s.to_string()).collect();
+        let pn: Vec<String> = ["1", "36", "15", "20", "12", "11", "6"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(node_row_roles(&n, &pn, Class::Opamp), Some(vec!["inp", "inn", "out", "vp", "vn", "x", "x"]));
+        // a ground beside the negative supply (MAX4444)
+        let g: Vec<String> = ["2 = VCC", "3 = IN-", "6 = IN+", "10 = REF", "12 = VEE", "15 = OUT", "16 = GND"].iter().map(|s| s.to_string()).collect();
+        let pg: Vec<String> = [2, 3, 6, 10, 12, 15, 16].iter().map(|i: &i32| i.to_string()).collect();
+        assert_eq!(explicit_roles(&g, &pg, Class::Opamp), Some(vec!["vp", "inn", "inp", "x", "vn", "out", "gnd"]));
         // a dual: the first channel, the other one's pins open (MAX4292)
         let dual: Vec<String> = ["1 = OUTA", "2 = INA-", "3 = INA+", "4 = VEE", "5 = INB+", "6 = INB-", "7 = OUTB", "8 = VCC"].iter().map(|s| s.to_string()).collect();
         let p8: Vec<String> = (1..=8).map(|i| i.to_string()).collect();
