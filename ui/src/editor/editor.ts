@@ -15,7 +15,7 @@ import { layoutExtras, drawGraphics, drawConnectors, drawBuses, hitExtras, type 
 import { pathPrefix, viewDiags } from './flatten';
 import { CanvasPen, CATALOG, drawSymbol, ledRgb, placePartPins, useDocSymbols, type CanvasTheme } from './symbols/index';
 import { defaultVariant } from './symbols/catalog';
-import { diagTag, isNoteCode } from './diagtag';
+import { diagTag, isNoteCode, noteTagFill } from './diagtag';
 import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, distSeg, partsInView, wiresNear, G, LABEL_LINE, type Geometry, type PartGeom, type Rect } from './geometry';
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic } from './signals';
@@ -1022,7 +1022,7 @@ export class Editor {
       if (isNoteCode(dg.code)) {
         let u: Rect | null = null;
         for (const id of dg.parts) { const g = geo.byId.get(id); if (g) { const r = g.box; u = u ? [Math.min(u[0], r[0]), Math.min(u[1], r[1]), Math.max(u[2], r[2]), Math.max(u[3], r[3])] : [r[0], r[1], r[2], r[3]]; } }
-        if (u) tag(u, diagTag(dg), T.muted, dg);
+        if (u) tag(u, diagTag(dg), noteTagFill(T.muted), dg);
         continue;
       }
       const col = dg.severity === 'error' ? T.danger : T.warn;
