@@ -115,6 +115,21 @@ pub fn tools() -> Vec<Value> {
     ]
 }
 
+/// What `run_analysis` takes. Anything else is an error: the analysis is named by `analysis`, and a call that said
+/// `kind: "ac"` used to run the default analysis without a word.
+const RUN_ANALYSIS_ARGS: &[&str] = &["analysis", "all", "stop", "maxStep", "start", "step", "source", "fStart", "fStop", "ptsPerDec", "out", "author"];
+
+fn check_run_analysis_args(a: &Value) -> Result<(), hub::RpcError> {
+    let Some(o) = a.as_object() else { return Ok(()) };
+    for k in o.keys() {
+        if !RUN_ANALYSIS_ARGS.contains(&k.as_str()) {
+            let hint = if matches!(k.as_str(), "kind" | "type" | "mode" | "analysisType" | "sim") { " The analysis is named by `analysis` (op, tran, ac or dc)." } else { "" };
+            return Err(tool_err(format!("run_analysis has no parameter `{k}`.{hint} It takes: {}.", RUN_ANALYSIS_ARGS.iter().filter(|x| **x != "author").cloned().collect::<Vec<_>>().join(", "))));
+        }
+    }
+    Ok(())
+}
+
 const APP_ONLY: &[&str] = &["select", "view_focus", "view_set", "open_panel", "set_mode", "show_trace", "annotate", "run_live", "pause", "place_part"];
 
 /// Tools the MCP server always computes itself (bs-verify, ngspice), on the app's engine-input document when the
@@ -1117,6 +1132,9 @@ impl Server {
     }
 
     fn call_tool(&mut self, name: &str, args: &Value) -> Result<(Value, &'static str), hub::RpcError> {
+        if name == "run_analysis" {
+            check_run_analysis_args(args)?;
+        }
         if name == "get_events" {
             if let Some(app) = self.app() {
                 app.poll_events();
@@ -1379,6 +1397,16 @@ mod platform_tests {
         assert!(m.contains("`apply`") && m.contains("boom 1"), "{m}");
         assert_eq!(guarded(&json!({"method": "x"}), || panic!("notification")), None, "no id, no reply");
         assert_eq!(guarded(&msg, || Some(json!(1))), Some(json!(1)));
+    }
+
+    #[test]
+    fn run_analysis_refuses_a_misnamed_argument() {
+        assert!(check_run_analysis_args(&json!({"analysis": "ac", "fStart": "10", "fStop": "1meg", "ptsPerDec": 20})).is_ok());
+        assert!(check_run_analysis_args(&json!({})).is_ok());
+        let e = check_run_analysis_args(&json!({"kind": "ac"})).unwrap_err();
+        assert!(e.message.contains("no parameter `kind`") && e.message.contains("named by `analysis`"), "{}", e.message);
+        let e = check_run_analysis_args(&json!({"analysis": "tran", "stopp": "1m"})).unwrap_err();
+        assert!(e.message.contains("`stopp`") && e.message.contains("It takes: analysis, all, stop"), "{}", e.message);
     }
 
     #[test]

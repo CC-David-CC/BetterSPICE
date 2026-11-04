@@ -525,6 +525,11 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
     const kind = analysis as 'op' | 'tran' | 'ac' | 'dc';
     for (const k of ['stop', 'maxStep', 'fStart', 'fStop', 'ptsPerDec', 'start', 'step']) numP(p, k); // a typo is an error, not a default
     const cur = { ...A.analysisParams.peek()[kind] };
+    // a misnamed parameter is an error (a call that said `kind: "ac"` ran the default analysis without a word)
+    const known = new Set(['analysis', 'all', 'stop', 'maxStep', 'start', 'step', 'source', 'fStart', 'fStop', 'ptsPerDec', 'out', ...Object.keys(cur)]);
+    for (const k of Object.keys(withoutAuthor(p))) {
+      if (!known.has(k)) throw new RpcError(E_PARAMS, `run_analysis has no parameter "${k}".${['kind', 'type', 'mode', 'analysisType', 'sim'].includes(k) ? ' The analysis is named by "analysis" (op, tran, ac or dc).' : ''} It takes: analysis, all, ${[...known].filter(x => x !== 'analysis' && x !== 'all').join(', ')}.`);
+    }
     // all: every signal of the run instead of the probed ones (the plot the user sees keeps showing the probes)
     const all = p.all === true || p.all === 'true';
     for (const [k, v] of Object.entries(withoutAuthor(p))) if (k !== 'analysis' && k !== 'all' && v !== undefined && v !== null) cur[k === 'ptsPerDec' ? 'ppd' : k] = String(v);
