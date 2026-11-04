@@ -138,6 +138,12 @@ pub(super) fn gain_check(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, nam
                     return Err(false);
                 }
                 let iq = p.get("i(vp)").and_then(|i| y_at(&p.x, i, cm)).map(|i| (-i - (out0 / 10e3).max(0.0)).abs());
+                // an offset of a volt at the input, or amperes of supply current, is a wrong pin order and no gain stage: LM146 read 0.005 V/V with 2.5 V at
+                // the output, TS902 0.41 V/V on its standby pin, MAX4147 3.7e21 A, LM318N 8 A. The search goes on.
+                if (out0 - cm).abs() > gp.abs().max(gn.abs()) || iq.is_some_and(|i| i > 1.0) {
+                    debug_log(format!("gain {name}: {roles:?} on {vp}/{vn}: refused, gain {gp:.4}, output {out0:.3} V at the bias, supply current {iq:?}"));
+                    return Err(false);
+                }
                 return Ok(GainHit { roles: roles.to_vec(), vp, vn, cm, vd, gp, gn, out0, iq });
             }
         }
