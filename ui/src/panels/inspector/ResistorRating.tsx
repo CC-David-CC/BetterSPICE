@@ -1,9 +1,12 @@
 // A resistor's package and power rating in the inspector: choosing a package sets the rating, a rating typed or picked
-// from the list (the same drop-down as Resistance) that no package has reads Custom. The values are notes on the part
-// (editor/rating.ts); the simulation never reads them.
-import type { Part } from '@/shell/adapters';
+// from the list (the same drop-down as Resistance) that no package has reads Custom, and while the part runs over its
+// rating the line under the fields says so. The values are notes on the part (editor/rating.ts); the simulation never
+// reads them.
+import { readingOf, type Part } from '@/shell/adapters';
 import { applyOps } from '@/state/circuit';
-import { RATING_PRESETS, RES_PACKAGES, CUSTOM_PKG, ratingOf, fmtRating, pkgAfterRating, pkgById } from '@/editor/rating';
+import { eng } from '@/shell/format';
+import { floored } from '@/state/sim';
+import { RATING_PRESETS, RES_PACKAGES, CUSTOM_PKG, ratingOf, overPower, fmtRating, pkgAfterRating, pkgById } from '@/editor/rating';
 import { ParamInput } from './ParamInput';
 import type { ParamDef } from './params';
 
@@ -47,7 +50,16 @@ export function ResistorRating({ parts }: { parts: Part[] }) {
         <div class="insp-lc"><label class="insp-lab" for="f-prated">Power rating</label></div>
         <ParamInput id="f-prated" label="Power rating" def={RATING_DEF} value={mixedW ? 'mixed' : w === undefined ? '' : String(w)} onChange={rate}
           onUnset={() => set([['pkg', undefined], ['prated', undefined]], 'Power rating')} />
+        <OverPower part={part} />
       </div>
     </>
   );
+}
+
+/** "1.2 W: over the 1/4 W rating", live (its own component, so only it re-renders with the readings). */
+function OverPower({ part }: { part: Part }) {
+  const rating = ratingOf(part);
+  const r = rating !== undefined ? readingOf(part.id) : null;
+  if (rating === undefined || !r || !overPower(r.p, rating)) return null;
+  return <div class="insp-over" role="alert" title={`${eng(Math.abs(r.p), 'W', 6)} against a rating of ${eng(rating, 'W', 6)}`}>{eng(Math.abs(floored(r.p, 'W')), 'W')}: over the {fmtRating(rating)} rating</div>;
 }

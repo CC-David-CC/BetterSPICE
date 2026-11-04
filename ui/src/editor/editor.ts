@@ -20,6 +20,7 @@ import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, dist
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic } from './signals';
 import { latinKey, fieldOwnsKey } from './keymap';
+import { ratingOf, overPower } from './rating';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
 import { showPartMenu, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
@@ -162,6 +163,13 @@ export class Editor {
   baseCtx: CanvasRenderingContext2D = this.base.getContext('2d')!;
   baseDirty = true;
   baseAt = 0;
+  /** resistors with a power rating in the document last looked at (indices into doc.parts), and those of them over it at
+   *  the readout frame last looked at: drawn pulsing red in the dynamic layer (overPower) */
+  ratedDoc: BscDoc | null = null;
+  rated: number[] = [];
+  overRf: unknown = null;
+  over: number[] = [];
+  pulseAt = 0;
   /** view the cached static layer was rendered for */
   baseView = { ox: NaN, oy: NaN, scale: NaN };
   /** time of the last pan / zoom input (idle detection for the crisp re-render) */
@@ -369,6 +377,8 @@ export class Editor {
     const running = S.running.peek();
     if (f && f.seq !== this.lastSeq) { this.lastSeq = f.seq; this.needDraw = true; if (!running) this.baseDirty = true; }
     if (running && f && !S.halted.peek() && !reducedMotion.peek()) { this.advanceDots(dtw); this.needDraw = true; }
+    // a part over its power rating pulses, at 30 fps at most (the dynamic layer only: the cached static layer is not redrawn for it)
+    if (this.over.length && !reducedMotion.peek() && now - this.pulseAt >= 30) { this.pulseAt = now; this.needDraw = true; }
     if (this.anim) {
       const k = Math.min(1, (now - this.anim.t0) / this.anim.dur), e = 1 - Math.pow(1 - k, 3);
       const a = this.anim.from, b = this.anim.to;
@@ -533,6 +543,7 @@ export class Editor {
       ctx.fill();
     }
 
+    if (!pv) this.drawOverPower(ctx, doc, geo, now, visible);
     // overlays
     this.drawOverlays(doc, geo);
 
@@ -1115,6 +1126,44 @@ export class Editor {
     const [wx, wy] = this.toWorld(sx, sy);
     for (const n of this.notes) if (wx >= n.x && wx <= n.x + n.w && wy >= n.y && wy <= n.y + n.h) return n.id;
     return null;
+  }
+
+  /** Parts whose power (the absolute instantaneous reading of the readout frame: live, or the scope's playhead while
+   *  paused) is over their rating pulse red: a halo on the body in the dynamic layer. Only rated resistors are looked at,
+   *  once per new document and readout frame, so a circuit with none costs a comparison per frame. */
+  drawOverPower(ctx: CanvasRenderingContext2D, doc: BscDoc, geo: Geometry, now: number, visible: (r: Rect) => boolean) {
+    if (this.ratedDoc !== doc) {
+      this.ratedDoc = doc; this.overRf = null;
+      this.rated = [];
+      doc.parts.forEach((p, i) => { if (p.type === 'res' && ratingOf(p) !== undefined) this.rated.push(i); });
+    }
+    if (!this.rated.length) { if (this.over.length) this.over = []; return; }
+    const rf = S.readoutFrame.peek();
+    if (this.overRf !== rf) {
+      this.overRf = rf;
+      this.over = [];
+      if (rf) for (const i of this.rated) {
+        const p = doc.parts[i], pi = rf.pinI[i];
+        if (!pi || p.pins.length < 2) continue;
+        if (overPower((S.pointV(p.pins[0], rf) - S.pointV(p.pins[1], rf)) * pi[0], ratingOf(p))) this.over.push(i);
+      }
+    }
+    if (!this.over.length) return;
+    // 1.4 Hz between a faint and a strong red; reduced motion: steady
+    const a = reducedMotion.peek() ? 0.7 : 0.55 + 0.3 * Math.sin(now / 1000 * 2 * Math.PI * 1.4);
+    const T = this.theme;
+    ctx.save();
+    ctx.lineWidth = 2;
+    for (const i of this.over) {
+      const g = geo.parts[i]?.idx === i ? geo.parts[i] : geo.parts.find(q => q.idx === i);
+      if (!g || !visible(g.hit)) continue;
+      const [x0, y0, x1, y1] = g.box, m = 5;
+      ctx.beginPath();
+      (ctx as any).roundRect ? (ctx as any).roundRect(x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m, 4) : ctx.rect(x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m);
+      ctx.globalAlpha = a * 0.3; ctx.fillStyle = T.danger; ctx.fill();
+      ctx.globalAlpha = a; ctx.strokeStyle = T.danger; ctx.stroke();
+    }
+    ctx.restore();
   }
 
   drawOverlays(doc: BscDoc, _geo: Geometry) {
