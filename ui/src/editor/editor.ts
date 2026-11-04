@@ -1627,7 +1627,7 @@ export class Editor {
     try {
       const r = { doc: previewMove(C.doc.peek(), ids, dx, dy) };
       this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const geo = buildGeometryLite(r.doc);
+      const geo = buildGeometryLite(r.doc, this.ensureGeo());
       this.ctx.restore();
       this.preview = { doc: r.doc, geo, topo: buildTopology(r.doc), dx, dy, ids: new Set(ids) };
     } catch { this.preview = null; }
@@ -1740,7 +1740,7 @@ export class Editor {
       const at: Pt = [+m[2], +m[3]];
       inlineEdit(this.host, at[0] * G * this.scale + this.ox, at[1] * G * this.scale + this.oy, {
         label: `Rename net ${m[1]}`, value: m[1], validate: validName,
-        onCommit: name => { if (name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, { op: 'label', name, at, value: C.doc.peek().labels.find(l => labelId(l) === hit)?.value }], 'user', { summary: `Renamed net ${m[1]} to ${name}` }); },
+        onCommit: name => { if (name !== m[1]) C.applyOps([{ op: 'del', ids: [hit] }, (() => { const o = C.doc.peek().labels.find(l => labelId(l) === hit); return { op: 'label' as const, name, at, value: o?.value, dir: o?.dir, dirHand: o?.dirHand }; })()], 'user', { summary: `Renamed net ${m[1]} to ${name}` }); },
       });
       return;
     }
@@ -1928,6 +1928,8 @@ export class Editor {
     if (e.shiftKey && k === 'f') { if (t.kind === 'place' && t.type === 'fuse' && (t.label || t.variant === defaultVariant('fuse'))) C.tool.value = { ...t, rot: (t.rot + 1) & 3 }; else C.startPlacing('fuse'); return handled(); }
     if (e.shiftKey && k === 'w') { C.startBus(); return handled(); }
     if (e.shiftKey && k === 'e') { C.startBusEntry('ne'); return handled(); }
+    // net labels alone selected: R turns them (with nothing selected it starts a resistor)
+    if (k === 'r' && t.kind === 'select') { const s = C.selection.peek(); if (s.length && s.every(id => id.startsWith('l:'))) { C.rotateLabels(s, 'user', e.shiftKey ? -1 : 1); return handled(); } }
     if (t.kind === 'busEntry' && k === 'r') { const order = ['ne', 'se', 'sw', 'nw'] as const; C.tool.value = { kind: 'busEntry', dir: order[(order.indexOf(t.dir) + 1) % 4] }; return handled(); }
     if (e.shiftKey && k === 'g') { C.startPower('VCC', 'bar'); return handled(); }
     if (e.shiftKey && k === 'n') { C.startGlobal(''); return handled(); }
@@ -1964,10 +1966,15 @@ function isTyping(e: Event): boolean {
 }
 
 /** Geometry without label placement (fast, for drag previews). */
-function buildGeometryLite(doc: BscDoc): Geometry {
+function buildGeometryLite(doc: BscDoc, base: Geometry): Geometry {
   useDocSymbols(doc);
   const parts = doc.parts.map((p, i) => partGeomCached(p, i));
-  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map(l => ({ id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 2, y: l.at[1] * G - 9, w: l.name.length * 7 + 20, h: 18, dir: 'r' as const, len: l.name.length * 7 + 22 , valueW: 0 })), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
+  return { parts, byId: new Map(parts.map(g => [g.part.id, g])), labels: new Map(), netLabels: doc.labels.map((l, i) => {
+    // each flag as the sheet shows it, the dragged one carried along (they all pointed right during a drag)
+    const b = base.netLabels[i];
+    if (b && b.name === l.name) return { ...b, id: labelId(l), at: l.at, x: b.x + (l.at[0] - b.at[0]) * G, y: b.y + (l.at[1] - b.at[1]) * G };
+    return { id: labelId(l), name: l.name, at: l.at, x: l.at[0] * G + 2, y: l.at[1] * G - 9, w: l.name.length * 7 + 20, h: 18, dir: 'r' as const, len: l.name.length * 7 + 22, valueW: 0 };
+  }), extras: layoutExtras(doc, (t, _w, sz) => t.length * sz * 0.6), bounds: null };
 }
 
 export type { PartGeom };

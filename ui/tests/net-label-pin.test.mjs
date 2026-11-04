@@ -17,7 +17,6 @@ const { applyOp, labelId, normalizeDoc, pinLabelDirs } = await vite.ssrLoadModul
 const measure = (t, _w, size) => t.length * size * 0.55;
 const dirsOf = doc => new Map(buildGeometry(doc, measure).netLabels.map(n => [n.id, n.dir]));
 const G = (x, y) => [x, y];
-
 /** One move through the path the editor takes, with or without fixing the sides. */
 function moved(doc, id, pin) {
   const d = applyOp(doc, { op: 'move', ids: [id], dx: 4, dy: 2 }).doc;
@@ -57,10 +56,24 @@ test('the moved label chooses its side again, and carries no stale one', () => {
   assert.ok(two.labels[1].dir);
 });
 
-test('a fixed label leaves a side its own wire now runs into', () => {
+test('a fixed label stays on its side whatever else changes, also with a wire along its flag', () => {
   const doc = normalizeDoc({ bsc: 1, name: 'w', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, probes: [], parts: [], wires: [], labels: [{ name: 'N', at: G(0, 0), dir: 'r' }] });
   assert.equal(dirsOf(doc).get('l:N@0,0'), 'r');
-  assert.notEqual(dirsOf({ ...doc, wires: [[0, 0, 8, 0]] }).get('l:N@0,0'), 'r');
+  assert.equal(dirsOf({ ...doc, wires: [[0, 0, 8, 0]] }).get('l:N@0,0'), 'r');
+});
+
+test('rotating by hand: the side is stored, kept through a move, and touches no other label', () => {
+  const doc = crowded(), id = labelId(doc.labels[2]);
+  const before = dirsOf(doc);
+  const pin = pinLabelDirs(doc, doc, before);
+  const r = applyOp(pin, { op: 'set', id, key: 'dir', value: 'u' }).doc;
+  assert.equal(dirsOf(r).get(id), 'u');
+  for (const o of doc.labels) if (labelId(o) !== id) assert.equal(dirsOf(r).get(labelId(o)), before.get(labelId(o)));
+  const m = moved(r, id, true);
+  assert.equal(m.labels[2].dir, 'u');
+  assert.equal(dirsOf(m).get(labelId(m.labels[2])), 'u');
+  assert.deepEqual([...dirsOf(normalizeDoc(JSON.parse(JSON.stringify(m))))], [...dirsOf(m)]);
+  assert.throws(() => { const x = applyOp(pin, { op: 'set', id, key: 'dir', value: 'x' }); if (x.doc.labels[2].dir === 'x') return; throw new Error('refused'); });
 });
 
 test('every example: moving a label leaves the others put', () => {
@@ -73,9 +86,7 @@ test('every example: moving a label leaves the others put', () => {
     const before = dirsOf(doc);
     for (const l of doc.labels.slice(0, 3)) {
       const id = labelId(l);
-      // the one allowed change: the move stretched a wire out of that label's anchor along its flag, which must not lie on the wire
-      const wireAlong = (next, o, d) => next.wires.some(w => [[w[0], w[1], w[2], w[3]], [w[2], w[3], w[0], w[1]]].some(([x, y, u, v]) => x === o.at[0] && y === o.at[1] && (d === 'r' ? u > x : d === 'l' ? u < x : d === 'u' ? v < y : v > y)));
-      const count = next => { const a = dirsOf(next); return doc.labels.filter(o => labelId(o) !== id && a.get(labelId(o)) !== before.get(labelId(o)) && !(next.labels.some(x => x.dir) && wireAlong(next, o, before.get(labelId(o))))).length; };
+      const count = next => { const a = dirsOf(next); return doc.labels.filter(o => labelId(o) !== id && a.get(labelId(o)) !== before.get(labelId(o))).length; };
       moves++;
       oldFlips += count(moved(doc, id, false));
       flips += count(moved(doc, id, true));

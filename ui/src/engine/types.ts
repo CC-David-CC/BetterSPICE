@@ -22,6 +22,8 @@ export interface BscLabel {
   value?: boolean;
   /** the side the flag points to, fixed by the first edit after opening: moving another label leaves it where it is */
   dir?: 'r' | 'l' | 'u' | 'd';
+  /** the side was chosen by hand (Rotate): it stays when the label moves too */
+  dirHand?: boolean;
   [k: string]: unknown;
 }
 

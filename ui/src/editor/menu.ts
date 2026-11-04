@@ -267,6 +267,7 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
   const d = C.doc.peek(), t = C.topology.peek(), n = t.netOf.get(pkey(at[0], at[1]));
   const onNet = (q: [number, number]) => n !== undefined && t.netOf.get(pkey(q[0], q[1])) === n;
   const labels = d.labels.filter(l => onNet(l.at));
+  const here = d.labels.filter(l => l.at[0] === at[0] && l.at[1] === at[1]);
   const items: Item[] = [
     ['Add probe (scope)', '', () => probeOnce(netProbe(at))],
     ['Add to logic analyzer…', '', () => {
@@ -279,7 +280,7 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
     // a labelled net renames every label of it in this sheet (one undo step); an unnamed one gets its first label
     labels.length
       ? ['Rename net…', '', () => inlineAsk({ label: `Rename net ${labels[0].name}`, value: labels[0].name, validate: validName, onCommit: name => {
-        if (name !== labels[0].name) C.applyOps([{ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name, at: l.at, value: l.value }))], 'user', { summary: `Renamed net ${labels[0].name} to ${name}` });
+        if (name !== labels[0].name) C.applyOps([{ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name, at: l.at, value: l.value, dir: l.dir, dirHand: l.dirHand }))], 'user', { summary: `Renamed net ${labels[0].name} to ${name}` });
       } }, [x, y])]
       : ['Add net label…', 'N', () => inlineAsk({ label: 'Net label name', value: 'NET1', validate: validName, onCommit: name => C.applyOps({ op: 'label', name, at }) }, [x, y])],
     ...(labels.length ? [(() => {
@@ -287,6 +288,7 @@ export function showNetMenu(host: HTMLElement, x: number, y: number, at: [number
       const show = !labels.every(l => l.value === true);
       return [show ? 'Show voltage on label' : 'Hide voltage on label', '', () => C.applyOps(labels.map(l => ({ op: 'set' as const, id: labelId(l), key: 'value', value: show || undefined })), 'user', { summary: `${labels[0].name}: voltage ${show ? 'shown' : 'hidden'}` })] as Item;
     })()] : []),
+    ...(here.length ? [['Rotate label', 'R', () => C.rotateLabels(here.map(labelId))] as Item] : []),
     ['Highlight net', '', () => { const h = { at }; C.netHighlight.value = h; setTimeout(() => { if (C.netHighlight.peek() === h) C.netHighlight.value = null; }, 3000); }],
     ['Select connected', '', () => C.select([...d.wires.filter((_, i) => n !== undefined && t.wireNet[i] === n).map(wireId), ...labels.map(labelId)])],
   ];

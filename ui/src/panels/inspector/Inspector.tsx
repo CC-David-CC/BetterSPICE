@@ -21,7 +21,7 @@ import { uiRequest } from '@/editor/signals';
 
 import { CodeTab } from './CodeTab';
 import { basicDefaultsFor } from './basicDefaults';
-import { applyOps, describeIds, parseWireId } from '@/state/circuit';
+import { applyOps, describeIds, labelSide, parseWireId } from '@/state/circuit';
 import { readoutFrame, pointV, probeValue } from '@/state/sim';
 import { CATALOG } from '@/editor';
 import { SOURCE_TYPES, isSourceType } from '@/editor/retype';
@@ -310,6 +310,16 @@ function OtherSelection({ ids }: { ids: string[] }) {
             onChange={e => applyOps({ op: 'set', id: first, key: 'value', value: (e.currentTarget as HTMLInputElement).checked || undefined } as any, 'user', { summary: `${netLabel.name}: voltage ${(e.currentTarget as HTMLInputElement).checked ? 'shown' : 'hidden'}` })} />
           Show voltage on the schematic
         </label>
+      )}
+      {netLabel && (
+        <div class="insp-check insp-side">
+          <span class="sp-seg" role="group" aria-label="Side the label points to">
+            <span class="sp-seg-l">Points</span>
+            {([['l', '←', 'left'], ['u', '↑', 'up'], ['d', '↓', 'down'], ['r', '→', 'right']] as const).map(([d, a, w]) => (
+              <button key={d} aria-pressed={labelSide(first) === d} aria-label={w} title={`Flag points ${w} (R turns it)`} onClick={() => applyOps({ op: 'set', id: first, key: 'dir', value: d } as any, 'user', { summary: `${netLabel.name}: points ${w}` })}>{a}</button>
+            ))}
+          </span>
+        </div>
       )}
       <div class="insp-actions"><button class="insp-btn ghost" onClick={() => editor.deleteSelection()}>Delete <kbd>Del</kbd></button></div>
     </div>

@@ -21,7 +21,7 @@ export type Op =
   | { op: 'mirror'; ids: string[] }
   | { op: 'set'; id: string; key: string; value: unknown }
   | { op: 'del'; ids: string[] }
-  | { op: 'label'; name: string; at: Pt; value?: boolean }
+  | { op: 'label'; name: string; at: Pt; value?: boolean; dir?: BscLabel['dir']; dirHand?: boolean }
   | { op: 'probe'; probe: BscProbe }
   | { op: 'doc'; key: string; value: unknown }
   | { op: 'power'; net: string; at: Pt; style?: string }
@@ -46,8 +46,8 @@ export const wireId = (w: BscWire) => `w:${w[0]},${w[1]},${w[2]},${w[3]}`;
 export const labelId = (l: BscLabel) => `l:${l.name}@${l.at[0]},${l.at[1]}`;
 /**
  * After an edit from prev to d: net labels it did not touch are fixed on the side they show now (dirs, by label id, from
- * the geometry of prev), and a moved or renamed one is freed to choose again. Without this every edit re-chose the
- * sides of all labels in turn, and moving one label flipped others.
+ * the geometry of prev), and a moved or renamed one is freed to choose again, unless its side was set by hand. Without
+ * this every edit re-chose the sides of all labels in turn, and moving one label flipped others.
  */
 export function pinLabelDirs(prev: BscDoc, d: BscDoc, dirs: Map<string, NonNullable<BscLabel['dir']>>): BscDoc {
   const before = new Set(prev.labels.map(labelId));
@@ -55,7 +55,7 @@ export function pinLabelDirs(prev: BscDoc, d: BscDoc, dirs: Map<string, NonNulla
   const labels = d.labels.map(l => {
     const id = labelId(l);
     if (!before.has(id)) {
-      if (!l.dir) return l;
+      if (!l.dir || l.dirHand) return l;
       changed = true;
       const { dir: _, ...rest } = l;
       return rest as BscLabel;
@@ -170,7 +170,7 @@ export function renameDomainOps(doc: BscDoc, from: string, to: string): Op[] {
   for (const p of doc.power || []) if (p.net === from) ops.push({ op: 'set', id: powerId(p), key: 'net', value: to });
   for (const g of doc.globals || []) if (g.name === from) ops.push({ op: 'set', id: globalId(g), key: 'name', value: to });
   const labels = doc.labels.filter(l => l.name === from);
-  if (labels.length) ops.push({ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name: to, at: l.at, value: l.value })));
+  if (labels.length) ops.push({ op: 'del', ids: labels.map(labelId) }, ...labels.map(l => ({ op: 'label' as const, name: to, at: l.at, value: l.value, dir: l.dir, dirHand: l.dirHand })));
   return ops;
 }
 
@@ -1140,7 +1140,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       return { doc: nd, summary: `Deleted ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind };
     }
     case 'label': {
-      const nd = { ...doc, labels: [...doc.labels, { name: op.name, at: [op.at[0], op.at[1]] as Pt, ...(op.value ? { value: true } : {}) }] };
+      const nd = { ...doc, labels: [...doc.labels, { name: op.name, at: [op.at[0], op.at[1]] as Pt, ...(op.value ? { value: true } : {}), ...(op.dirHand && op.dir ? { dir: op.dir, dirHand: true } : {}) }] };
       nd.wires = normalizeWires(nd);
       return { doc: nd, summary: `Label ${op.name} at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'topology' };
     }
@@ -1229,6 +1229,9 @@ function setExtra(doc: BscDoc, id: string, key: string, value: unknown): OpResul
   if (id.startsWith('p:') && key !== 'label') { const l = upd(doc.probes, p => probeId(p)); if (l) return done({ ...doc, probes: l }, 'meta'); }
   // a net label's voltage readout; its name and place are its id, and change through del + label
   if (id.startsWith('l:') && key === 'value') { const l = upd(doc.labels, n => labelId(n)); if (l) return done({ ...doc, labels: l }, 'meta'); }
+  // the side its flag points to, by hand (Rotate)
+  if (id.startsWith('l:') && key === 'dir' && ['r', 'l', 'u', 'd'].includes(String(value)) && doc.labels.some(n => labelId(n) === id))
+    return done({ ...doc, labels: doc.labels.map(n => (labelId(n) === id ? { ...n, dir: value as BscLabel['dir'], dirHand: true } : n)) }, 'meta');
   if (id.startsWith('pw:')) { const l = upd(doc.power, p => powerId(p)); if (l) return done({ ...doc, power: l }, 'topology'); }
   if (id.startsWith('g:')) { const l = upd(doc.globals, g => globalId(g)); if (l) return done({ ...doc, globals: l }, 'topology'); }
   if (id.startsWith('po:')) { const l = upd(doc.ports, p => portId(p)); if (l) return done({ ...doc, ports: l }, 'topology'); }
@@ -1301,7 +1304,7 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
     ops.push({ op: 'add', splice: false, part: { ...JSON.parse(JSON.stringify(p)), id, pins: p.pins.map(q => [q[0] + dx, q[1] + dy] as Pt) } });
   }
   for (const w of src.wires) { ops.push({ op: 'wire', a: [w[0] + dx, w[1] + dy], b: [w[2] + dx, w[3] + dy] }); ids.push(wireId([w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy])); }
-  for (const l of src.labels) { ops.push({ op: 'label', name: l.name, at: [l.at[0] + dx, l.at[1] + dy], value: l.value }); ids.push(`l:${l.name}@${l.at[0] + dx},${l.at[1] + dy}`); }
+  for (const l of src.labels) { ops.push({ op: 'label', name: l.name, at: [l.at[0] + dx, l.at[1] + dy], value: l.value, dir: l.dir, dirHand: l.dirHand }); ids.push(`l:${l.name}@${l.at[0] + dx},${l.at[1] + dy}`); }
   for (const p of src.power || []) { const at: Pt = [p.at[0] + dx, p.at[1] + dy]; ops.push({ op: 'power', net: p.net, at, style: p.style }); ids.push(powerId({ ...p, at })); }
   for (const g of src.globals || []) { const at: Pt = [g.at[0] + dx, g.at[1] + dy]; ops.push({ op: 'global', name: g.name, at }); ids.push(globalId({ ...g, at })); }
   for (const p of src.ports || []) { const at: Pt = [p.at[0] + dx, p.at[1] + dy]; ops.push({ op: 'port', name: p.name, at }); ids.push(portId({ ...p, at })); }

@@ -340,13 +340,11 @@ export function buildGeometry(doc: BscDoc, measure: Measure, prev?: Geometry | n
     const ax = l.at[0] * G, ay = l.at[1] * G;
     const pen = away.get(pkey(l.at[0], l.at[1])) || { r: 0, l: 0, u: 0, d: 0 };
     let best: { dir: NetLabelBox['dir']; r: Rect; cost: number } | null = null;
-    // a label whose side is fixed stays on it unless its own wire now lies there, or a part body does and another side is clear
+    // a label whose side is fixed stays on it, whatever else moves
     if (keepOnly) {
       const dir = l.dir;
-      if (!dir || !(dir in pen) || pen[dir]) return;
-      const r = netLabelRect(ax, ay, dir, len);
-      if (bodies.count(r) && (['r', 'l', 'u', 'd'] as const).some(o => !bodies.count(netLabelRect(ax, ay, o, len)))) return;
-      best = { dir, r, cost: 0 };
+      if (!dir || !(dir in pen)) return;
+      best = { dir, r: netLabelRect(ax, ay, dir, len), cost: 0 };
     } else for (const [dir, base] of [['r', 0], ['l', 2], ['u', 6], ['d', 7]] as [NetLabelBox['dir'], number][]) {
       const r = netLabelRect(ax, ay, dir, len);
       const cost = (bodies.count(r) ? 1000 + bodies.area(r) * 4 : 0) + placed.area(r) * 8 + pen[dir] * 60 + soft.count(r) * 25 + (hard.count(r) ? 20 : 0) + base;

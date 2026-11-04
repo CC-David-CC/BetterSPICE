@@ -509,8 +509,17 @@ function transformSelected(op: { op: 'move'; ids: string[]; dx: number; dy: numb
   selection.value = liveIds(doc.peek(), mapIds(ids, f));
   return true;
 }
+const SIDES = ['r', 'd', 'l', 'u'] as const;
+/** The side a net label's flag points to now. */
+export function labelSide(id: string): NonNullable<BscLabel['dir']> | undefined { return doc.peek().labels.find(l => labelId(l) === id)?.dir ?? labelDirs?.().get(id); }
+/** Turn net labels a quarter, each about its own point: nothing else changes. */
+export function rotateLabels(ids: string[], author: Author = 'user', dir: 1 | -1 = 1) {
+  const ops = ids.map(id => ({ op: 'set' as const, id, key: 'dir', value: SIDES[(SIDES.indexOf(labelSide(id) ?? 'r') + dir + 4) % 4] }));
+  if (ops.length) applyOps(ops as any, author, { summary: ids.length > 1 ? `Rotated ${ids.length} net labels` : 'Rotated a net label' });
+}
 export function rotateSelection(author: Author = 'user', dir: 1 | -1 = 1) {
   const s = selection.peek();
+  if (s.length && s.every(id => id.startsWith('l:'))) { rotateLabels(s, author, dir); return; }
   if (s.length) transformSelected({ op: 'rotate', ids: s, dir }, author);
 }
 export function mirrorSelection(author: Author = 'user') {
