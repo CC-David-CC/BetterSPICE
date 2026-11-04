@@ -159,7 +159,21 @@ fn take_threads(argv: &mut Vec<String>) -> Result<bool, String> {
     Ok(true)
 }
 
+/// `bspice ... | head`: stdout closes early and `println!` panics ("failed printing to stdout"), which printed a Rust
+/// panic and exit code 101 for a command that did nothing wrong. It ends the program quietly instead.
+fn quiet_on_closed_stdout() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let msg = info.payload().downcast_ref::<String>().map(|s| s.as_str()).or_else(|| info.payload().downcast_ref::<&str>().copied()).unwrap_or("");
+        if msg.starts_with("failed printing to stdout") {
+            std::process::exit(0);
+        }
+        default(info);
+    }));
+}
+
 fn main() -> ExitCode {
+    quiet_on_closed_stdout();
     let mut argv: Vec<String> = std::env::args().skip(1).collect();
     match take_threads(&mut argv) {
         Ok(true) => {}
@@ -412,9 +426,17 @@ fn write_result(v: &Value, out: Option<&str>, src: &str) -> ExitCode {
     match path {
         None => {
             let mut o = std::io::BufWriter::new(std::io::stdout().lock());
-            let _ = write_all(&mut o).and_then(|_| std::io::Write::write_all(&mut o, b"
-")).and_then(|_| std::io::Write::flush(&mut o));
-            ExitCode::SUCCESS
+            match write_all(&mut o).and_then(|_| std::io::Write::write_all(&mut o, b"
+")).and_then(|_| std::io::Write::flush(&mut o)) {
+                Ok(()) => ExitCode::SUCCESS,
+                // `bspice tran x | head`: the reader has what it wanted
+                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+                // a full disk behind `> out.json` used to exit 0 with half a file
+                Err(e) => {
+                    eprintln!("bspice: cannot write the result to stdout: {e}.");
+                    ExitCode::from(1)
+                }
+            }
         }
         Some(p) => match std::fs::File::create(p).and_then(|f| write_all(&mut std::io::BufWriter::new(f))) {
             Ok(()) => {

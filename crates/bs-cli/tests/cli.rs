@@ -17,6 +17,24 @@ fn not_implemented(stdout: &str) -> bool {
     stdout.contains("not implemented yet")
 }
 
+/// The reader of a pipe goes away (`bspice ... | head -1`): no Rust panic, no exit code 101.
+#[test]
+fn a_closed_stdout_is_not_a_panic() {
+    let dir = std::env::temp_dir().join(format!("bs-cli-pipe-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // many diagnostic lines, more than a pipe buffer holds
+    for i in 0..400 {
+        std::fs::copy(fixture("noground.bsc"), dir.join(format!("n{i}.bsc"))).unwrap();
+    }
+    let mut c = Command::new(bin()).args(["validate", &dir.to_string_lossy()]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    drop(c.stdout.take());
+    let out = c.wait_with_output().unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!err.contains("panicked"), "{err}");
+    assert_ne!(out.status.code(), Some(101), "{err}");
+}
+
 #[test]
 fn validate_ok_and_errors() {
     let ok = Command::new(bin()).args(["validate", &fixture("rc.bsc")]).output().unwrap();
