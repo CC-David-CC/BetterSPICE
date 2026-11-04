@@ -10,6 +10,7 @@ import { semis } from './semis';
 import { analog } from './analog';
 import { digital } from './digital';
 import { icSymbol } from './ic';
+import { xfmrWdg } from './xfmr-draw';
 
 export * from './catalog';
 export type { SymDef, SymState, Lead } from './types';
@@ -21,7 +22,7 @@ export { DUTY_TYPES } from './ic';
 /** Optional drawings for extension types (AG7: ui/src/editor/symbols/ext-draw.ts exporting EXT_DRAW). Missing file = empty. */
 const EXT_DRAW_MOD = import.meta.glob('./ext-draw.ts', { eager: true }) as Record<string, any>;
 const EXT_DRAW: Record<string, SymDef> = (Object.values(EXT_DRAW_MOD)[0] as any)?.EXT_DRAW || {};
-const DEFS: Record<string, SymDef> = { ...passive, ...sources, ...semis, ...analog, ...digital, ...EXT_DRAW };
+const DEFS: Record<string, SymDef> = { ...passive, xfmr_wdg: xfmrWdg, ...sources, ...semis, ...analog, ...digital, ...EXT_DRAW };
 
 /** Fallback for unknown types: a box spanning the pins with the type name. */
 export const fallbackSymbol: SymDef = {
@@ -124,7 +125,7 @@ export function drawSymbol(pen: Pen, def: SymDef, s: SymState) {
 /** Canonical symbol state for a type (library tiles, placement ghost). */
 export function canonicalState(type: string, variant?: string, params?: Record<string, any>): SymState {
   const info = CATALOG[type];
-  const p = { ...(info?.params || {}), ...(params || {}) };
+  const p = { ...(info?.params || {}), ...(variant && info?.variantParams?.[variant] || {}), ...(params || {}) };
   if (info?.twoPin) {
     const def = symbolDef(type);
     const len = (def.body || 20) + 16;

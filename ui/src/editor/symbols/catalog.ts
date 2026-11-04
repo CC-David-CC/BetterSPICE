@@ -3,6 +3,7 @@
 import type { Pt } from '../../engine/types';
 import type { IcSpec } from './iclayout';
 import { PINS, EXT_BASE, pinOffsets, pinNames as pinNamesOf } from './pins';
+import { TEMPLATES, templateParams } from '../xfmr';
 
 export interface VariantInfo { id: string; name: string }
 export interface TypeInfo {
@@ -70,6 +71,11 @@ const BASE: Record<string, Base> = {
   ind: { name: 'Inductor', prefix: 'L', family: 'passive', params: { l: 10e-3 }, key: 'L', variants: [{ id: 'ideal', name: 'Ideal' }, ...vn('power rf adjustable', { power: 'Power (DCR, saturation)', rf: 'RF', adjustable: 'Adjustable' })] },
   pot: { name: 'Potentiometer', prefix: 'RV', family: 'passive', params: { r: 10000, pos: 0.5 }, variants: vn('lin log rlog trimmer slide rheostat', { lin: 'Linear', log: 'Log (audio, A)', rlog: 'Reverse log (C)', trimmer: 'Trimmer', slide: 'Slide', rheostat: 'Rheostat' }) },
   xfmr: { name: 'Transformer', prefix: 'T', family: 'passive', params: { lp: 1e-3, ratio: 1, k: 0.999 } },
+  // windings, taps, core, saturation: the definition in p.windings makes the pins and the symbol (editor/xfmr.ts)
+  // the variants are starting templates: a part placed as one gets its windings and core values (variantParams), and any of them can
+  // be edited afterwards; the variant only records where it started
+  xfmr_wdg: { name: 'Transformer (windings & taps)', prefix: 'T', family: 'passive', params: templateParams(TEMPLATES[0]),
+    variants: TEMPLATES.map(t => ({ id: t.id, name: t.name })), variantParams: Object.fromEntries(TEMPLATES.map(t => [t.id, templateParams(t)])) },
   switch: { name: 'Switch', prefix: 'SW', family: 'passive', params: { closed: 1 }, key: 'S' },
   vswitch: { name: 'Voltage-controlled switch', prefix: 'SW', family: 'passive', params: { von: 1, voff: 0 } },
   // the rating sets the cold resistance (0.1 Ω / irated^1.3), the trip current (1.5 × irated) and I²t (ext/thermal.rs)

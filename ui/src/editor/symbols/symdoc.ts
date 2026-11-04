@@ -59,7 +59,7 @@ export function symbolsMarkdown(): string {
   L.push('|---|---|---|---|');
   for (const type of Object.keys(CATALOG)) {
     const d = PINS[type];
-    if (!d || d.kind === 'ic') continue;
+    if (!d || d.kind === 'ic' || d.kind === 'gen') continue;
     const info = CATALOG[type];
     // one row per distinct (pins, body); variants that share it are listed together
     const rows = new Map<string, { vs: string[]; pins: string; body: string }>();

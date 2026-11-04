@@ -88,7 +88,7 @@ fam("passives", "Passives", "resistors, capacitors, inductors, transformers, fer
     S("ferrite", "Ferrite beads", "ferrite"),
     S("cmc", "Common-mode chokes", "cmc"),
     S("wire", "Wires and cables", "wireseg", note="a plain length of wire: resistance and self-inductance from length, size (mm², AWG or diameter), material and temperature"),
-    S("transformer", "Transformers", "xfmr xfmr_multi:ct xfmr_multi:ct_pri xfmr_multi:dual xfmr_multi:flyback xfmr_multi:current", "~Alt+T", ["transformer"], ["transformer"]),
+    S("transformer", "Transformers", "xfmr xfmr_multi:ct xfmr_multi:ct_pri xfmr_multi:dual xfmr_multi:flyback xfmr_multi:current xfmr_wdg:two xfmr_wdg:flyback xfmr_wdg:forward xfmr_wdg:pushpull xfmr_wdg:halfbridge xfmr_wdg:fullbridge xfmr_wdg:ctout xfmr_wdg:multi xfmr_wdg:tapped", "~Alt+T", ["transformer"], ["transformer"]),
 ])
 fam("sources", "Sources", "voltage and current sources, batteries, solar cells, ground", [
     S("vsrc", "Voltage sources", "vdc vsin vpulse vpwl", "V", ["source"], note="pulse source: Alt+A"),

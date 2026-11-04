@@ -1,6 +1,7 @@
 // Inspector parameter definitions per part type (keys, defaults and units from docs/DEVICES.md).
 import { DEV_PARAMS, engineDefault } from './devparams';
 import { EXT_PARAMS } from './ext-params';
+import { XFMR_PARAMS } from './xfmr-params';
 export interface ParamDef {
   key: string; label: string; unit?: string; def: number | string; main?: boolean; min?: number; max?: number; options?: string[]; note?: string; text?: boolean;
   /** optional presentation hints (inspector/paramHints.ts fills them for the common types when absent): the heading in
@@ -20,7 +21,7 @@ const P = (key: string, label: string, unit: string, def: number, extra: Partial
 
 export const TYPE_NAME: Record<string, string> = {
   res: 'Resistor', cap: 'Capacitor', ind: 'Inductor', pot: 'Potentiometer', xfmr: 'Transformer', switch: 'Switch', vswitch: 'Voltage-controlled switch',
-  fuse: 'Fuse', vdc: 'DC voltage source', vsin: 'Sine source', vpulse: 'Pulse source', vpwl: 'PWL source', idc: 'DC current source', isin: 'Sine current source',
+  xfmr_wdg: 'Transformer (windings & taps)', fuse: 'Fuse', vdc: 'DC voltage source', vsin: 'Sine source', vpulse: 'Pulse source', vpwl: 'PWL source', idc: 'DC current source', isin: 'Sine current source',
   vcvs: 'VCVS (E)', vccs: 'VCCS (G)', ccvs: 'CCVS (H)', cccs: 'CCCS (F)', gnd: 'Ground', battery: 'Battery', diode: 'Diode', led: 'LED', npn: 'NPN transistor', pnp: 'PNP transistor',
   nmos: 'N-channel MOSFET', pmos: 'P-channel MOSFET', njf: 'N-channel JFET', pjf: 'P-channel JFET', igbt: 'IGBT', opamp: 'Op-amp', comparator: 'Comparator',
   vref: 'Voltage reference', timer555: '555 timer', reg: 'Power block', not: 'Inverter', and: 'AND gate', or: 'OR gate', nand: 'NAND gate', nor: 'NOR gate',
@@ -28,7 +29,7 @@ export const TYPE_NAME: Record<string, string> = {
 };
 
 export const TYPE_SYM: Record<string, string> = {
-  res: 'res', cap: 'cap', ind: 'ind', pot: 'pot', xfmr: 'xfmr', switch: 'sw', vswitch: 'vsw', fuse: 'fuse', vdc: 'vdc', vsin: 'vac', vpulse: 'vpulse', vpwl: 'vpwl',
+  res: 'res', cap: 'cap', ind: 'ind', pot: 'pot', xfmr: 'xfmr', xfmr_wdg: 'xfmr', switch: 'sw', vswitch: 'vsw', fuse: 'fuse', vdc: 'vdc', vsin: 'vac', vpulse: 'vpulse', vpwl: 'vpwl',
   idc: 'idc', isin: 'idc', vfunc: 'vac', wireseg: 'fuse', vsquare: 'vsq', ifunc: 'ifn', vcvs: 'vcvs', vccs: 'vccs', ccvs: 'ccvs', cccs: 'cccs', gnd: 'gnd', battery: 'battery', diode: 'diode', led: 'led', npn: 'npn', pnp: 'pnp', nmos: 'nmos', pmos: 'pmos',
   njf: 'njf', pjf: 'pjf', igbt: 'igbt', opamp: 'op5', comparator: 'comp', vref: 'vref', timer555: 'timer', reg: 'blk_ldo', not: 'not', and: 'and', or: 'or', nand: 'nand',
   nor: 'nor', xor: 'xor', dff: 'dff', counter4: 'counter', ctrl: 'ctrl', pwmgen: 'pwmgen', probe: 'probeV', label: 'label',
@@ -64,6 +65,7 @@ export const PARAMS: Record<string, ParamDef[]> = {
   ctrl: [P('fs', 'Update rate', 'Hz', 1e5, { main: true, min: 10, max: 1e7 }), P('bits', 'ADC bits', '', 12, { min: 1, max: 24 }), P('vref', 'ADC reference', 'V', 3.3),
     P('inputs', 'Analog inputs', '', 2, { min: 0, max: 16 }), P('outputs', 'Outputs', '', 2, { min: 0, max: 16 }), P('vhi', 'Output high', 'V', 3.3), P('rout', 'Output resistance', 'Ω', 50), P('tr', 'Edge time', 's', 1e-8)],
 };
+PARAMS.xfmr_wdg = XFMR_PARAMS;
 // a ground's name makes it the main ground (empty, GND, 0) or an isolated ground domain (rule 3a of SYMBOLS.md)
 PARAMS.gnd = [
   { key: 'net', label: 'Ground name', def: '', text: true, note: 'Empty = main ground (0 V). Any other name (ISO1, PGND2) is an isolated ground: symbols with the same name are one net, tied to the main ground only through the domain’s isolation resistance and capacitance (one setting for every symbol of the domain).' },
@@ -98,7 +100,7 @@ export function typeKeys(type: string): Set<string> {
 
 /** Basic tier: the 2-4 most important fields per type (and variant), shown in the inspector. */
 const BASIC: Record<string, string[]> = {
-  res: ['r'], cap: ['c', 'esr'], ind: ['l', 'dcr'], pot: ['r', 'pos'], xfmr: ['ratio', 'lp'], switch: ['closed', 'ron'], vswitch: ['von', 'voff', 'ron'],
+  res: ['r'], cap: ['c', 'esr'], ind: ['l', 'dcr'], pot: ['r', 'pos'], xfmr: ['ratio', 'lp'], xfmr_wdg: XFMR_PARAMS.map(d => d.key), switch: ['closed', 'ron'], vswitch: ['von', 'voff', 'ron'],
   fuse: ['irated', 'itrip', 'r'], 'fuse:thermal': ['t_open', 't_amb', 'r'], 'fuse:thermostat': ['t_open', 't_close', 't_amb', 'rth'], vdc: ['v'], vsin: ['amp', 'freq', 'offset'], vpulse: ['v1', 'v2', 'period', 'width'], idc: ['i'], battery: ['v', 'r', 'capacity_ah'],
   diode: ['n', 'bv', 'rs', 'cj0'], 'diode:zener': ['bv', 'rs', 'ibv'], 'diode:schottky': ['is', 'n', 'bv'], led: ['color', 'rs'],
   npn: ['bf', 'vaf'], pnp: ['bf', 'vaf'], nmos: ['vto', 'kp', 'lambda'], pmos: ['vto', 'kp', 'lambda'], njf: ['vto', 'beta'], pjf: ['vto', 'beta'],

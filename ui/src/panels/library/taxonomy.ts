@@ -38,9 +38,21 @@ export function loadTaxonomy(): Promise<void> {
       const r = await fetch(base + 'catalog/taxonomy.json');
       if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return;
       const j = await r.json();
-      if (Array.isArray(j.families) && j.families.length) { families.value = j.families; taxonomySource.value = 'taxonomy'; }
+      if (Array.isArray(j.families) && j.families.length) { families.value = withBuiltinParts(j.families); taxonomySource.value = 'taxonomy'; }
     } catch { /* keep built-in */ }
   })());
+}
+
+/** Parts the built-in categories list that a taxonomy file made before them does not (the transformer with windings and taps and its
+ *  templates): added to the subcategory that holds the plain transformer. A regenerated taxonomy has them and nothing is added. */
+function withBuiltinParts(fs: Family[]): Family[] {
+  const mine = CATEGORIES.flatMap(c => c.variants).filter(v => v.type === 'xfmr_wdg');
+  const has = (s: Subcategory, v: { type: string; variant?: string }) => s.parts.some(p => p.type === v.type && p.variant === v.variant);
+  for (const f of fs) for (const s of f.subcategories) {
+    if (s.id !== 'transformer' || !s.parts.some(p => p.type === 'xfmr')) continue;
+    for (const v of mine) if (!has(s, v)) s.parts.push({ type: v.type, variant: v.variant });
+  }
+  return fs;
 }
 
 /** Label and design symbol of a taxonomy part: the built-in drawing when one exists, else the editor's symbol. */

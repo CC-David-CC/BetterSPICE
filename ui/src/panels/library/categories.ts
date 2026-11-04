@@ -98,6 +98,16 @@ export const CATEGORIES: Category[] = [
     variants: [
       { label: 'Transformer', sym: 'xfmr', type: 'xfmr' }, { label: 'Centre tap', sym: 'xfmrCt', type: 'xfmr', variant: 'ct' },
       { label: 'Coupled L', sym: 'ind', type: 'xfmr', variant: 'coupled' },
+      // windings and taps of your own; the variants are starting templates (editor/xfmr.ts)
+      { label: 'Transformer, windings & taps', sym: 'xfmr', type: 'xfmr_wdg', variant: 'two' },
+      { label: 'Flyback transformer', sym: 'xfmr', type: 'xfmr_wdg', variant: 'flyback' },
+      { label: 'Forward, with reset winding', sym: 'xfmr', type: 'xfmr_wdg', variant: 'forward' },
+      { label: 'Push-pull, centre-tapped', sym: 'xfmrCt', type: 'xfmr_wdg', variant: 'pushpull' },
+      { label: 'Half-bridge transformer', sym: 'xfmrCt', type: 'xfmr_wdg', variant: 'halfbridge' },
+      { label: 'Full-bridge transformer', sym: 'xfmrCt', type: 'xfmr_wdg', variant: 'fullbridge' },
+      { label: 'Centre-tapped output', sym: 'xfmrCt', type: 'xfmr_wdg', variant: 'ctout' },
+      { label: 'Multi-output transformer', sym: 'xfmr', type: 'xfmr_wdg', variant: 'multi' },
+      { label: 'Tapped inductor', sym: 'ind', type: 'xfmr_wdg', variant: 'tapped' },
     ] },
   { id: 'other', label: 'Other subcircuits', sym: 'ic', summary: 'vendor .subckt', modelCats: ['other'],
     note: 'Vendor subcircuits the indexer could not classify (sensors, drivers, modules). Place a generic IC and assign one of these models.',

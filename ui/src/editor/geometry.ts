@@ -8,6 +8,7 @@ import { batteryVoc } from '../engine/sourcewave';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
 import { partOrient, labelId } from './docops';
 import { layoutExtras, type ExtraItem } from './extras';
+import { xfmrValueText } from './xfmr';
 
 export const G = 20;
 export type Rect = [number, number, number, number];
@@ -106,6 +107,7 @@ export function valueText(part: BscPart): string {
     case 'wireseg': return engv(p.len ?? 1, 'm') + ' · ' + (p.mm2 !== undefined ? Number(p.mm2) + ' mm²' : p.awg !== undefined ? 'AWG ' + p.awg : engv(p.d ?? 8e-4, 'm'));
     case 'pot': return potText(part);
     case 'xfmr': return '1:' + (p.ratio ?? 1);
+    case 'xfmr_wdg': return xfmrValueText(p, engv);
     case 'vdc': return engv(p.v ?? 5, 'V');
     case 'battery': return engv(batteryVoc(part.variant, p).v, 'V');
     case 'vsin': return engv(p.amp ?? 5, 'V') + ' · ' + engv(p.freq ?? 50, 'Hz');

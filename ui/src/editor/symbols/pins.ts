@@ -9,7 +9,9 @@ export type PinDef =
   /** fixed layout per variant ('*' = any variant without its own entry) */
   | { kind: 'fixed'; variants: Record<string, [string, number, number][]> }
   /** generic IC box built from a pin table (see iclayout.ts) */
-  | { kind: 'ic'; spec: (variant?: string, params?: Record<string, any>) => IcSpec; note?: string };
+  | { kind: 'ic'; spec: (variant?: string, params?: Record<string, any>) => IcSpec; note?: string }
+  /** pins generated from the part's parameters: [name, x, y] per pin (xfmr_wdg: windings and taps) */
+  | { kind: 'gen'; table: (params?: Record<string, any>) => [string, number, number][]; note?: string };
 
 const two = (a: string, b: string, vertical = false): PinDef => ({ kind: 'two', names: [a, b], vertical });
 const fixed = (variants: Record<string, [string, number, number][]>): PinDef => ({ kind: 'fixed', variants });
@@ -26,6 +28,32 @@ const OP5: [string, number, number][] = [...OP3, ['v+', 0, -2], ['v−', 0, 2]];
 const CBE = (c: string, b: string, e: string): [string, number, number][] => [[c, 1, -2], [b, -2, 0], [e, 1, 2]];
 const GATE2 = fixed({ '*': [['in1', -3, -1], ['in2', -3, 1], ['out', 3, 0]] });
 
+/** xfmr_wdg pins (editor/xfmr.ts has the definition): one pin per terminal of every winding, in winding order. The left
+ *  windings are stacked down the left edge (x = -3), the others down the right (x = 3), terminals two grid units apart,
+ *  both sides hanging from the same top row (so a tap added lower down moves nothing above it). Kept here, import-free, so the example tools load this file on its own. */
+export interface XfmrTerm { name: string; w: number; k: number; side: 'l' | 'r'; x: number; y: number }
+export function xfmrLayout(ws: { pins: string[]; side?: string }[]): XfmrTerm[] {
+  const sideOf = (w: { side?: string }, j: number): 'l' | 'r' => (w.side === 'l' || w.side === 'r' ? w.side : j === 0 ? 'l' : 'r');
+  const slots: Record<'l' | 'r', XfmrTerm[]> = { l: [], r: [] };
+  const all: XfmrTerm[] = [];
+  ws.forEach((w, j) => w.pins.forEach((name, k) => { const side = sideOf(w, j); const t: XfmrTerm = { name, w: j, k, side, x: side === 'l' ? -3 : 3, y: 0 }; slots[side].push(t); all.push(t); }));
+  for (const s of ['l', 'r'] as const) slots[s].forEach((t, i) => { t.y = 2 * i; });
+  return all;
+}
+function xfmrTable(p?: Record<string, any>): [string, number, number][] {
+  const raw = Array.isArray(p?.windings) && p.windings.length ? p.windings : [{ pins: ['P1', 'P2'], turns: [20], side: 'l' }, { pins: ['S1', 'S2'], turns: [20], side: 'r' }];
+  const ws: { pins: string[]; side?: string }[] = [];
+  raw.forEach((w: any, j: number) => {
+    if (!w || typeof w !== 'object') return;
+    const n = Array.isArray(w.turns) ? w.turns.length : 1;
+    const pins: string[] = Array.isArray(w.pins) ? w.pins.map((x: unknown) => String(x)) : [];
+    while (pins.length < n + 1) pins.push(`W${j + 1}_${pins.length + 1}`);
+    pins.length = n + 1;
+    ws.push({ pins, side: w.side });
+  });
+  return xfmrLayout(ws).map(t => [t.name, t.x, t.y]);
+}
+
 export const REG_TITLE: Record<string, string> = { ldo: 'LDO', buck: 'BUCK', boost: 'BOOST', buckboost: 'BUCK-BOOST', chargepump: 'Q-PUMP', iso: 'ISO', ref: 'REF' };
 
 /** Optional extension table written by AG7 (ui/src/editor/symbols/ext-pins.ts, same format). Missing file = empty. */
@@ -38,6 +66,7 @@ export const PINS: Record<string, PinDef> = {
   res: two('a', 'b'), cap: two('a', 'b'), ind: two('a', 'b'), wireseg: two('a', 'b'), switch: two('a', 'b'), fuse: two('a', 'b'),
   pot: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['wiper', 0, -2]] }),
   xfmr: fixed({ '*': [['p1', -2, -2], ['p2', -2, 2], ['s1', 2, -2], ['s2', 2, 2]] }),
+  xfmr_wdg: { kind: 'gen', table: xfmrTable, note: 'one pin per terminal of every winding (p.windings), the left windings down the left edge, the others down the right' },
   vswitch: fixed({ '*': [['a', -2, 0], ['b', 2, 0], ['c+', -1, 2], ['c−', 1, 2]] }),
   vdc: two('+', '−', true), vsin: two('+', '−', true), vpulse: two('+', '−', true), vpwl: two('+', '−', true),
   idc: two('+', '−', true), isin: two('+', '−', true), battery: two('+', '−', true),
@@ -98,6 +127,7 @@ export function pinOffsets(type: string, variant?: string, params?: Record<strin
   if (!d) return H2;
   if (d.kind === 'two') return d.vertical ? V2 : H2;
   if (d.kind === 'fixed') return (d.variants[variant || '*'] || d.variants['*']).map(([, x, y]) => [x, y] as Pt);
+  if (d.kind === 'gen') return d.table(params).map(([, x, y]) => [x, y] as Pt);
   return icLayout(d.spec(variant, params)).pins;
 }
 export function pinNames(type: string, variant?: string, params?: Record<string, any>): string[] {
@@ -105,5 +135,6 @@ export function pinNames(type: string, variant?: string, params?: Record<string,
   if (!d) return ['a', 'b'];
   if (d.kind === 'two') return d.names.slice();
   if (d.kind === 'fixed') return (d.variants[variant || '*'] || d.variants['*']).map(([n]) => n);
+  if (d.kind === 'gen') return d.table(params).map(([n]) => n);
   return d.spec(variant, params).pins.map(p => p.name);
 }

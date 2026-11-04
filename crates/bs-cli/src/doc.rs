@@ -113,7 +113,7 @@ fn set_wires(doc: &mut Value, w: Vec<[i64; 4]>) {
 
 fn prefix_for(kind: &str) -> String {
     let m: &[(&str, &str)] = &[
-        ("res", "R"), ("cap", "C"), ("ind", "L"), ("pot", "RV"), ("xfmr", "T"), ("switch", "S"), ("vswitch", "S"), ("fuse", "F"),
+        ("res", "R"), ("cap", "C"), ("ind", "L"), ("pot", "RV"), ("xfmr", "T"), ("xfmr_wdg", "T"), ("switch", "S"), ("vswitch", "S"), ("fuse", "F"),
         ("vdc", "V"), ("vsin", "V"), ("vpulse", "V"), ("vpwl", "V"), ("idc", "I"), ("isin", "I"), ("vcvs", "E"), ("vccs", "G"), ("ccvs", "H"), ("cccs", "F"),
         ("gnd", "GND"), ("battery", "BT"), ("diode", "D"), ("led", "LED"), ("npn", "Q"), ("pnp", "Q"), ("nmos", "M"), ("pmos", "M"),
         ("njf", "J"), ("pjf", "J"), ("igbt", "Q"), ("opamp", "U"), ("comparator", "U"), ("vref", "U"), ("timer555", "U"), ("reg", "U"),

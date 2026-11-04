@@ -769,3 +769,33 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .agrp-h span { color: var(--faint); letter-spacing: 0; font-weight: 500; }
 .arow.pwl-row .pwl { grid-column: 2 / -1; }
 @media (max-width: 900px) { .arow { grid-template-columns: minmax(0, 1fr) minmax(130px, 45%); } .arow .rng { grid-column: 1; } .arow .ares { grid-column: 2; } .arow.hd span:nth-child(n+3) { display: none; } }
+
+/* xfmr_wdg: winding editor and calculated tables in the inspector */
+.xf { display: grid; gap: 10px; }
+.xf-ws { display: grid; gap: 8px; }
+.xf-w { border: 1px solid var(--rule); border-radius: var(--radius-surface); padding: 6px 8px 8px; display: grid; gap: 6px; background: var(--raised); }
+.xf-wh { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.xf-name { width: 96px; font-weight: 600; }
+.xf-pin { width: 76px; }
+.xf-in { width: 84px; }
+.xf-b { border: 1px solid var(--rule); background: var(--surface); color: var(--text); border-radius: var(--radius-surface); padding: 2px 7px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.xf-b:hover { border-color: var(--accent); color: var(--accent-text); }
+.xf-b.on { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.xf-chk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.xf-sec { display: grid; gap: 2px; }
+.xf-t { display: grid; gap: 2px; }
+.xf-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.xf-sect { padding-left: 18px; }
+.xf-dot { color: var(--accent-text); font-size: 8px; width: 12px; text-align: center; }
+.xf-lab { color: var(--muted); font-size: 11px; }
+.xf-seg { display: flex; gap: 4px; }
+.xf-more summary { cursor: pointer; font-size: 11px; color: var(--accent-text); font-weight: 600; }
+.xf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; padding: 6px 0; }
+.xf-ex { display: grid; gap: 2px; }
+.xf-err { color: var(--bad, #d9534f); }
+.xf-calc { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.xf-tab { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+.xf-tab th { text-align: left; color: var(--muted); font-weight: 600; padding: 2px 4px 2px 0; }
+.xf-tab td { padding: 2px 4px 2px 0; border-top: 1px solid var(--rule); }
+.xf-tab td:nth-child(n+2) { text-align: right; }
+.xf-warn td { color: var(--bad, #d9534f); font-weight: 600; }

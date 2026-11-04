@@ -11,6 +11,7 @@ import { engv } from '../engine/format';
 import { retypePart } from './retype';
 import { RATING_KEYS } from './rating';
 import { flatten, replaceAtPath, resolvePath } from './flatten';
+import { pinContinuity, windingsOf } from './xfmr';
 
 export type Op =
   | { op: 'add'; part: Partial<BscPart> & { type: string; at?: Pt; rot?: number; mirror?: boolean }; /** false: never put in series with a wire it lands on (paste, duplicate) */ splice?: boolean }
@@ -307,6 +308,7 @@ export function partOrient(p: BscPart): { o: Orient; off: Pt } | null {
 }
 
 function fmtParam(type: string, key: string, v: unknown): string {
+  if (key === 'windings' && Array.isArray(v)) return v.map((w: any) => `${w?.name}: ${(w?.turns || []).join('+')} T`).join(', ');
   if (typeof v !== 'number') return JSON.stringify(v);
   const unit: Record<string, string> = { r: 'Ω', c: 'F', l: 'H', v: 'V', amp: type.startsWith('i') ? 'A' : 'V', freq: 'Hz', i: 'A', vset: 'V', rout: 'Ω', ron: 'Ω', roff: 'Ω', fsw: 'Hz', fs: 'Hz' };
   return engv(v, unit[key] || '');
@@ -817,6 +819,67 @@ function relayout(p: BscPart, variant: string | undefined, params: Record<string
   return placePins(p.type, variant, off, o, { ...info.params, ...params });
 }
 
+/** What every pin of a part is connected to besides the part itself: the other parts' pins, and the net's names. Two documents
+ *  in which a pin has the same signature connect it to the same things. */
+function pinSignatures(d: BscDoc, id: string): string[] {
+  const t = buildTopology(d);
+  const pi = d.parts.findIndex(p => p.id === id);
+  if (pi < 0) return [];
+  return d.parts[pi].pins.map((_, j) => {
+    const n = t.pinNets[pi]?.[j];
+    if (n === undefined || n < 0) return '';
+    const own = `${id} pin `;
+    const mem = (t.netMembers[n] || []).filter(m => !m.startsWith(own));
+    return [...mem, ...(t.netNames.get(n) !== undefined ? [`name ${t.netNames.get(n)}`] : [])].sort().join('|');
+  });
+}
+
+/** For every pin of a part: the other pins of the same part on its net (indices). */
+function ownGroups(d: BscDoc, id: string): number[][] {
+  const t = buildTopology(d);
+  const pi = d.parts.findIndex(p => p.id === id);
+  if (pi < 0) return [];
+  const nets = t.pinNets[pi] || [];
+  return nets.map((n, j) => (n === undefined || n < 0 ? [] : nets.map((m, k) => (k !== j && m === n ? k : -1)).filter(k => k >= 0)));
+}
+
+/** A transformer's windings changed: the part with its new pins and the document around it. A pin that continues an old one (same
+ *  name, or renamed in place) keeps its wires, routed to its new place; a new pin starts unconnected. The new layout can put a
+ *  pin on another net's wire or on a corner a rubber band leaves, which would join the nets, so the part slides (its wires
+ *  follow) to the nearest place where every pin is connected to exactly what it was connected to before. */
+function placeWindings(doc: BscDoc, part: BscPart, np0: BscPart, cont: (number | null)[]): { np: BscPart; nd: BscDoc; off: Pt } {
+  const before = pinSignatures(doc, part.id), beforeOwn = ownGroups(doc, part.id);
+  const build = (off: Pt) => {
+    const pins = np0.pins.map(q => [q[0] + off[0], q[1] + off[1]] as Pt);
+    const np: BscPart = { ...np0, pins };
+    const map = new Map<string, Pt>();
+    cont.forEach((o, j) => { if (o !== null && part.pins[o] && pins[j]) map.set(pkey(part.pins[o][0], part.pins[o][1]), pins[j]); });
+    const moved = transformSelection(doc, [part.id], q => map.get(pkey(q[0], q[1])) || q);
+    const nd: BscDoc = { ...moved, parts: moved.parts.map(p => (p.id === part.id ? np : p)) };
+    nd.wires = normalizeWires(nd);
+    return { np, nd, off };
+  };
+  const wk = (w: BscWire) => (w[0] < w[2] || (w[0] === w[2] && w[1] <= w[3]) ? w.join() : [w[2], w[3], w[0], w[1]].join());
+  const oldPts = new Set(part.pins.map(q => pkey(q[0], q[1])));
+  // wires that do not touch the part stay exactly as they are (one split by a pin that landed on it is a joined net)
+  const foreign = doc.wires.filter(w => !oldPts.has(pkey(w[0], w[1])) && !oldPts.has(pkey(w[2], w[3]))).map(wk);
+  const ok = (b: { nd: BscDoc; np: BscPart }) => {
+    const have = new Set(b.nd.wires.map(wk));
+    if (!foreign.every(k => have.has(k))) return false;
+    // a new pin touches nothing at all (no wire end, label or pin of anything else on its point)
+    const deg = buildTopology(b.nd).degree;
+    if (!cont.every((o, j) => o !== null || (deg.get(pkey(b.np.pins[j][0], b.np.pins[j][1])) ?? 0) <= 1)) return false;
+    const after = pinSignatures(b.nd, part.id), own = ownGroups(b.nd, part.id);
+    // the pins this pin shares a net with, as old pin indices (-1: a new pin)
+    const asOld = (g: number[]) => g.map(k => cont[k] ?? -1).sort((x, y) => x - y).join();
+    return cont.every((o, j) => (o === null ? after[j] === '' && own[j].length === 0 : after[j] === before[o] && asOld(own[j]) === beforeOwn[o].slice().sort((x, y) => x - y).join()));
+  };
+  const first = build([0, 0]);
+  if (ok(first)) return first;
+  for (let d = 1; d <= 24; d++) for (const [sx, sy] of [[0, d], [0, -d], [d, 0], [-d, 0]] as Pt[]) { const b = build([sx, sy]); if (ok(b)) return b; }
+  return first;
+}
+
 /* ------------------------------------------------------------ apply */
 /** `rot` of add / place_part as quarter turns 0-3: quarter turns or degrees (90, 180, 270) are both accepted (a 90
  *  read as quarter turns used to give 180°). */
@@ -954,6 +1017,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const part = doc.parts[idx];
       let np: BscPart;
       let kind: ChangeKind = 'params';
+      let pinNote = '';
+      let placedWindings = false;
       if (op.key === 'id') {
         const nid = String(op.value);
         if (!nid || doc.parts.some(p => p.id === nid)) throw new Error(`Cannot rename ${part.id} to "${nid}": the id is empty or already used.`);
@@ -1033,14 +1098,25 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
         const was = byName ? pinNames(part.type, part.variant, { ...info.params, ...(part.p || {}) }) : [];
         const now = byName ? pinNames(np.type, np.variant, { ...info.params, ...(np.p || {}) }) : [];
         const unique = (v: string[]) => new Set(v).size === v.length;
-        if (byName && unique(was) && unique(now) && was.length === part.pins.length && now.length === np.pins.length) {
+        if (op.key === 'windings' && info && !(part as any).symbol) {
+          // a transformer's windings and taps changed: a pin keeps its wires when it keeps its name (or is renamed in place in a
+          // winding with the same number of terminals); wires on a pin that is gone stay where they were, unconnected
+          const c = pinContinuity(windingsOf(part.p), windingsOf(np.p));
+          const placed = placeWindings(doc, part, np, c.map);
+          np = placed.np; nd = placed.nd; placedWindings = true; const off = placed.off;
+          const bits = [c.removed.length ? `removed ${c.removed.join(', ')} (wires left unconnected where they were)` : '', c.added.length ? `new ${c.added.join(', ')} (unconnected)` : ''].filter(Boolean);
+          if (off[0] || off[1]) bits.push(`moved by (${off[0]}, ${off[1]}) to keep clear of other wires`);
+          if (bits.length) pinNote = ' · pins ' + bits.join('; ');
+        } else if (byName && unique(was) && unique(now) && was.length === part.pins.length && now.length === np.pins.length) {
           part.pins.forEach((q, k) => { const j = now.indexOf(was[k]); if (j >= 0) map.set(pkey(q[0], q[1]), np.pins[j]); });
         } else part.pins.forEach((q, k) => { if (np.pins[k]) map.set(pkey(q[0], q[1]), np.pins[k]); });
-        const moved = transformSelection(doc, [part.id], q => map.get(pkey(q[0], q[1])) || q);
-        nd = { ...moved, parts: moved.parts.map(p => (p.id === part.id ? np : p)) };
+        if (!placedWindings) {
+          const moved = transformSelection(doc, [part.id], q => map.get(pkey(q[0], q[1])) || q);
+          nd = { ...moved, parts: moved.parts.map(p => (p.id === part.id ? np : p)) };
+        }
       }
       if (kind === 'topology') nd.wires = normalizeWires(nd);
-      return { doc: nd, summary: `Set ${part.id}.${op.key} = ${fmtParam(part.type, op.key, op.value)}`, partIds: [part.id], kind };
+      return { doc: nd, summary: `Set ${part.id}.${op.key} = ${fmtParam(part.type, op.key, op.value)}${pinNote}`, partIds: [part.id], kind };
     }
     case 'del': {
       const sel = new Set(op.ids);

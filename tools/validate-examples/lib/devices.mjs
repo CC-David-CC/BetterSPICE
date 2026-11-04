@@ -18,6 +18,8 @@ export const DEVICES = {
   ind: { pins: ['a', 'b'], two: true, p: { l: [N, 1e-3], ic: [N, null], dcr: [N, 0] } },
   pot: { pins: ['a', 'b', 'wiper'], p: { r: [N, 10000], pos: [N, 0.5] } },
   xfmr: { pins: ['p1', 'p2', 's1', 's2'], p: { lp: [N, 1e-3], ratio: [N, 1], k: [N, 0.999] } },
+  // windings and taps make the pins (ui/src/editor/xfmr.ts, docs/TRANSFORMER.md)
+  xfmr_wdg: { pins: null, p: { windings: [A, null], core: [S, null], lp: [N, null], k: [N, null], al: [N, null], ae: [N, null], le: [N, null], mur: [N, null], lg: [N, null], fringe: [N, null], sat: [N, null], bsat: [N, null], lsat: [N, null], knee: [N, null], rc: [N, null], pv: [N, null], pv_f: [N, null], pv_b: [N, null], temp: [N, null], calc_mode: [S, null], calc_v: [N, null], calc_f: [N, null], calc_d: [N, null], calc_i: [N, null] } },
   switch: { pins: ['a', 'b'], two: true, p: { closed: [B, 1], ron: [N, 0.01], roff: [N, 1e9] } },
   vswitch: { pins: ['a', 'b', 'c+', 'c-'], p: { von: [N, 1], voff: [N, 0], ron: [N, 0.01], roff: [N, 1e9] } },
   fuse: { pins: ['a', 'b'], two: true, p: { r: [N, 0.01], itrip: [N, 1] } },
@@ -97,7 +99,9 @@ export function geometry(part) {
   if (!d || !DEVICES[part.type]) return null;
   if (d.kind === 'two') return { two: true };
   const pins = pinOffsets(part.type, part.variant, part.p || {});
-  const body = d.kind === 'ic' ? icBox(part.type, part.variant, part.p || {})
+  const ys = d.kind === 'gen' ? pins.map(q => q[1]) : [];
+  const body = d.kind === 'gen' ? [-2, Math.min(...ys) - 0.6, 2, Math.max(...ys) + 0.6]
+    : d.kind === 'ic' ? icBox(part.type, part.variant, part.p || {})
     : (BODIES[part.type + ':' + part.variant] || BODIES[part.type] || [-1, -1, 1, 1]);
   return { pins, body };
 }

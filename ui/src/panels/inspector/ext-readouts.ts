@@ -40,6 +40,7 @@ const BY_TYPE: Record<string, Record<string, R>> = {
   scr: { state: { label: 'Conducting' } }, triac: { state: { label: 'Conducting' } }, diac: { state: { label: 'Conducting' } }, gdt: { state: { label: 'State (0 off, 1 glow, 2 arc)' } },
   solenoid: { state: { label: 'Pulled in' } }, sw: { state: { label: 'Position' } }, jumper: { state: { label: 'Closed' } },
   chip: { ptr: { label: 'Register pointer' } },
+  xfmr_wdg: { Im: { label: 'Magnetising current (winding 1)', unit: 'A' }, Vm: { label: 'Volts across winding 1 (ideal part)', unit: 'V' }, Flux: { label: 'Core flux', unit: 'Wb' }, B: { label: 'Core flux density', unit: 'T' }, Lm: { label: 'Incremental magnetising inductance', unit: 'H' }, Satur: { label: 'Saturation (0 none, 1 fully)' }, Pcore: { label: 'Core loss', unit: 'W' } },
 };
 
 export function readoutLabel(type: string, key: string): R | undefined {

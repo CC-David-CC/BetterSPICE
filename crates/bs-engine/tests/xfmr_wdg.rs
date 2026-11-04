@@ -49,6 +49,7 @@ fn voltage_ratio_at_every_tap() {
     ]);
     let w = analysis::tran(&c, 5e-4, 1e-6).unwrap();
     let (va, vb) = (peak(&w, "V(a)", 3e-4, 5e-4), peak(&w, "V(b)", 3e-4, 5e-4));
+    eprintln!("NUM taps: V(20 turns) {va:.4} V (hand 2.0), V(60 turns) {vb:.4} V (hand 6.0)");
     // V(S2) - V(S1) = 10 * 20/100, V(S3) - V(S1) = 10 * 60/100
     assert!((va - 2.0).abs() < 0.01, "tap at 20 turns: {va}");
     assert!((vb - 6.0).abs() < 0.03, "tap at 60 turns: {vb}");
@@ -69,6 +70,7 @@ fn current_ratio_and_polarity() {
     let w = analysis::tran(&c, 5e-4, 1e-6).unwrap();
     let vs = peak(&w, "V(s)", 3e-4, 5e-4);
     assert!((vs - 2.0).abs() < 0.01, "{vs}");
+    eprintln!("NUM current ratio: Is {:.5} A (hand 0.4), Ip {:.5} A (hand 0.08)", peak(&w, "I(T1.S1)", 3e-4, 5e-4), peak(&w, "I(T1.P1)", 3e-4, 5e-4));
     // secondary current 2 V / 5 ohm = 0.4 A peak, primary current 0.4 * 20/100 = 0.08 A
     let ip = peak(&w, "I(T1.P1)", 3e-4, 5e-4);
     let is = peak(&w, "I(T1.S1)", 3e-4, 5e-4);
@@ -139,6 +141,7 @@ fn inductance_from_al_times_n_squared() {
     // AL = 2000 nH, 50 turns -> 2000e-9 * 2500 = 5 mH
     let c = single("", r#""core":"al","al":2e-6,"k":1"#, 50.0);
     let l = ac_inductance(&c, 3183.1, 100.0);
+    eprintln!("NUM AL: L = {l:.6e} H (hand 5e-3)");
     assert!((l - 5e-3).abs() / 5e-3 < 1e-3, "{l}");
 }
 
@@ -151,6 +154,7 @@ fn inductance_of_a_gapped_core_is_n_squared_over_reluctance_sum() {
     assert!((want - 110.3e-6).abs() < 0.2e-6, "hand value {want}");
     let c = single("", &format!("\"core\":\"geom\",\"ae\":{ae},\"le\":{le},\"mur\":{mur},\"lg\":{lg},\"k\":1"), n);
     let l = ac_inductance(&c, 145000.0, 100.0);
+    eprintln!("NUM gap: L = {l:.6e} H (hand {want:.6e})");
     assert!((l - want).abs() / want < 2e-3, "{l} vs {want}");
     // the gap dominates: 97.5 % of the reluctance
     assert!(lg / (MU0 * ae) / rel > 0.97);
@@ -210,6 +214,7 @@ fn saturation_current_and_flux_against_bsat_ae_n_over_l() {
     // the knee current: where the core flux reaches 2^-1/4 of Bsat Ae N, i.e. at t = lambda(I0) / V
     let t_knee = 1e-6 + lam(i0, lm, lsat, lamc) / 5.0;
     let ik = wave_at(&w, "I(T1.P1)", t_knee);
+    eprintln!("NUM saturation: current at the knee {ik:.5} A, Bsat Ae N / L = {i0:.5} A; slope after {:.3e} A/s (V/Lsat = {:.3e})", (wave_at(&w, "I(T1.P1)", 110e-6) - wave_at(&w, "I(T1.P1)", 100e-6)) / 10e-6, 5.0 / lsat);
     assert!((ik - i0).abs() / i0 < 0.03, "knee current {ik} vs Bsat Ae N / L = {i0}");
     // past the flux limit (lam_c / V = 48 us) the current runs away at V / Lsat: the spike
     let (a, b) = (wave_at(&w, "I(T1.P1)", 100e-6), wave_at(&w, "I(T1.P1)", 110e-6));
@@ -231,6 +236,7 @@ fn flux_density_readout_equals_volt_seconds_over_n_ae() {
     let b = l.frame().extra[pi][kb];
     let t = l.frame().t;
     let want = 5.0 * (t - 1e-6) / (20.0 * 4e-5);
+    eprintln!("NUM flux density: B = {b:.5} T at t = {t:.3e} s (V t / N Ae = {want:.5} T)");
     assert!((b - want).abs() / want < 0.02, "B {b} vs {want} at t={t}");
 }
 
@@ -248,6 +254,7 @@ fn leakage_energy_rings_into_a_capacitor() {
     let w = analysis::tran(&c, 6e-6, 1e-9).unwrap();
     let vmax = peak(&w, "V(a)", 2e-6, 6e-6);
     let hand = 2.0 * (2e-6f64 / 1e-9).sqrt();
+    eprintln!("NUM leakage: ring peak {vmax:.3} V, hand I sqrt(L/C) = {hand:.3} V");
     assert!((vmax - hand).abs() / hand < 0.03, "{vmax} vs {hand}");
     // energy: 1/2 C V^2 against 1/2 L I^2
     let e_c = 0.5 * 1e-9 * vmax * vmax;
@@ -269,6 +276,7 @@ fn lossless_transformer_conserves_energy_over_a_cycle() {
     let vs = s(&w, "V(s)");
     let pin = mean_of(&w, t0, t1, |k| v[k] * i[k]);
     let pout = mean_of(&w, t0, t1, |k| vs[k] * vs[k] / 2.0);
+    eprintln!("NUM energy: Pin {pin:.5} W, Pout {pout:.5} W");
     assert!(pin > 1.0, "{pin}");
     assert!((pin - pout).abs() / pin < 0.004, "in {pin} W, out {pout} W");
 }
@@ -290,6 +298,7 @@ fn saturating_core_stores_and_returns_energy_with_no_net_loss() {
     let i = s(&w, "I(T1.P1)");
     let e_net = mean_of(&w, 4e-4, 6e-4, |k| v[k] * i[k]);
     let e_abs = mean_of(&w, 4e-4, 6e-4, |k| (v[k] * i[k]).abs());
+    eprintln!("NUM saturated core: peak primary current {ip:.3} A, net power {e_net:.3e} W of {e_abs:.3} W reactive");
     assert!(e_net.abs() < 0.02 * e_abs, "net power {e_net} W against {e_abs} W of reactive power");
 }
 
@@ -305,6 +314,7 @@ fn winding_resistance_from_wire_and_direct() {
     let op = analysis::op(&c).unwrap();
     let pi = op.part_ids.iter().position(|p| p == "T1").unwrap();
     let i = op.pin_i[pi][0];
+    eprintln!("NUM DCR from wire: {:.6} ohm (hand {hand:.6})", 1.0 / i);
     assert!((1.0 / i - hand).abs() / hand < 1e-5, "{} vs {hand}", 1.0 / i);
     // direct entry 2 ohm: 10 V -> 5 A, 50 W dissipated
     let c = net(&[
@@ -328,6 +338,7 @@ fn core_loss_resistor_burns_v_squared_over_rc() {
     let v = s(&w, "V(p)");
     let i = s(&w, "I(T1)");
     let p = mean_of(&w, 5e-4, 1e-3, |k| v[k] * i[k]);
+    eprintln!("NUM core loss: {p:.5} W (hand 0.05)");
     assert!((p - 0.05).abs() / 0.05 < 0.01, "{p}");
     // Rc from a datasheet figure: 100 kW/m3 at 100 kHz and 0.1 T in a core of Ae 40 mm2, le 30 mm, N = 20
     let rc = bs_engine::devices::xfmr_wdg::core_loss_resistance(20.0, 40e-6, 0.03, 100e3, 100e3, 0.1);
@@ -358,6 +369,7 @@ fn matches_the_old_xfmr_at_its_values() {
         let t = 1e-4 + k as f64 * 1e-6;
         worst = worst.max((wave_at(&wa, "V(s)", t) - wave_at(&wb, "V(s)", t)).abs());
     }
+    eprintln!("NUM vs xfmr: worst difference {worst:.4e} V of {amp:.3} V ({:.4} %)", 100.0 * worst / amp);
     assert!(amp > 10.0, "{amp}");
     assert!(worst / amp < 0.003, "worst difference {worst} V of {amp} V");
     let ia = peak(&wa, "I(T1.p1)", 2e-4, 3e-4);
