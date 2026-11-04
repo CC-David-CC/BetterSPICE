@@ -1,0 +1,20 @@
+{
+ "note": "Hard-switched converter with a multi-winding transformer, compared at the default reltol 1e-3 (tight tolerances fail in bs-engine with switching leakage) on the output voltages; the 100 kHz ripple phase depends on each simulator's step control, so the signals are compared point by point to 1 % of the range.",
+ "reltol": 0.001,
+ "tranTol": 0.01,
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.002,
+   "maxStep": 1e-07,
+   "signals": [
+    "V(N12)",
+    "V(N12_2)",
+    "V(N5)"
+   ]
+  }
+ ]
+}

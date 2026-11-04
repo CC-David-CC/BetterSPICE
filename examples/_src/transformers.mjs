@@ -16,6 +16,78 @@ export default function (def) {
   const note = (c, at, ...lines) => { (c.graphics ||= []).push({ kind: 'text', at, text: lines.join('\n'), size: 12 }); };
   const wd = (name, pins, turns, o = {}) => ({ name, pins, turns, ...o });
 
+  // ------------------------------------------------------------------------------------------------ multi-tap and multi-winding converters
+  // Three-output flyback, 24 V in, 100 kHz, D = 0.4, DCM, open loop. Turns 24 : 12 : 12 : 5 (primary : +12 V : -12 V : +5 V). Every
+  // winding sees the same volts per turn, so after the diode drop each output is 0.5 V * its turns: 12.5 V, 12.5 V, 5.2 V before the
+  // drops and the winding resistance. Loads: +12 V 0.5 A (24 ohm), -12 V 0.3 A (40 ohm), +5 V 1 A (5 ohm): 6 + 3.6 + 5 = 14.6 W, 16.2 W in at
+  // 90 %; Ipk = 2 * 16.2 W / (Lp * 100 kHz) with Lp 28 uH -> 3.4 A. Core: 24 turns, 40 mm2, Bsat 0.32 T: lam_c = 307 uVs against
+  // Vin D T = 96 uVs.
+  def({ slug: 'flyback-three-outputs-multi-winding', category: cat, name: 'Flyback with three secondaries: +12 V, -12 V and +5 V from one core',
+    description: 'One 24-turn primary and three secondary windings of 12, 12 and 5 turns on one gapped core. Every winding sees the same volts per turn, so each output follows its own turns: 12.5 V and 5.2 V before the diode and winding drops (the -12 V winding has its dot on the diode and its other end on ground, giving a negative rail). Open loop, so the outputs move together with the load and against each other with the unequal loads (cross-regulation): the report lists the figures. Design: DCM, 100 kHz, D = 0.4, 14.6 W out, Ipk about 3.4 A.',
+    sim: CONV(30, 2e-3, 2e-4) }, c => {
+    const S = sch(c, { W: 14, H: 14 });
+    S.DC('V1', 'VIN', 24, 0, 0.5);
+    S.p('T1', 'xfmr_wdg', 2.4, 0.5, 'r', ['VIN', 'DR', 0, 'P12', 'M12', 0, 0, 'P5'], {
+      windings: [wd('Pri', ['P1', 'P2'], [24], { side: 'l', r: 0.04, llk: 0.5e-6 }), wd('S+12', ['A1', 'A2'], [12], { side: 'r', r: 0.03, llk: 0.12e-6 }), wd('S-12', ['B1', 'B2'], [12], { side: 'r', r: 0.03, llk: 0.12e-6 }), wd('S+5', ['C1', 'C2'], [5], { side: 'r', r: 0.01, llk: 0.03e-6 })],
+      lp: 28e-6, ae: 40e-6, bsat: 0.32, lsat: 0.03, rc: 20e3, calc_mode: 'unipolar', calc_v: 24, calc_f: 1e5, calc_d: 0.4, calc_i: 3.4,
+    });
+    M(S, 'M1', 1.0, 2.4, 'DR', 'G', 0);
+    G(S, 'VG', 'G', 0, 0.2, 2.4, 0.4, 0, 1e-5);
+    S.D('D4', 'DR', 'CL', FST, 1.5, -2.6, 'h');
+    S.R('R9', 'CL', 'VIN', 3.3e3, 2.3, -2.6, 'h'); S.C('C9', 'CL', 'VIN', 10e-9, 2.9, -2.6, 'h');
+    S.D('D1', 'P12', 'O12', SK, 3.7, -1.5, 'h'); S.C('C1', 'O12', 0, 47e-6, 4.6, -0.5, 'v', { esr: 0.03 }); S.R('R1', 'O12', 0, 24, 5.3, -0.5, 'v');
+    S.D('D2', 'OM', 'M12', SK, 3.7, 0.9, 'h'); S.C('C2', 'OM', 0, 47e-6, 4.6, 1.9, 'v', { esr: 0.03 }); S.R('R2', 'OM', 0, 40, 5.3, 1.9, 'v');
+    S.D('D3', 'P5', 'O5', SK, 3.7, 3.3, 'h'); S.C('C3', 'O5', 0, 100e-6, 4.6, 4.3, 'v', { esr: 0.03 }); S.R('R3', 'O5', 0, 5, 5.3, 4.3, 'v');
+    S.v('V drain', 'DR').v('V +12', 'O12').v('V -12', 'OM').v('V +5', 'O5').i('I primary', 'T1', 'p1');
+    note(c, [2, -4.5], 'Four windings on one core: 24 turns primary, 12 + 12 + 5 turns secondaries. The dots of the two positive outputs are on ground,', 'the dot of the -12 V winding is on its diode (cathode on the dot): the winding gives a negative rail.');
+  });
+
+  // Flyback with a bias winding. 24 V in, 12 V / 0.5 A out, 100 kHz, DCM: primary 24 turns, secondary 12, bias 20 turns. The bias winding
+  // is rectified to the controller rail: the output of 12 V on 12 turns plus drops is about 1.02 V per turn, so 20 turns give about 20 V; the leakage
+  // spike charges the peak-detecting bias capacitor a little higher (measured 22 V).
+  def({ slug: 'flyback-bias-winding-controller-supply', category: cat, name: 'Flyback with a bias winding that powers the controller (start-up resistor, 24 V to 12 V)',
+    description: 'A 24-turn primary, a 12-turn secondary for the 12 V output and a 20-turn bias winding: one turn carries about 1 V (12 V out on 12 turns), so the bias winding gives about 20 V, and the peak charging of the leakage spike lifts the rail to about 22 V once the converter runs. Until then a 22 kΩ start-up resistor from the 24 V input charges the 10 µF bias capacitor; the controller is a 1 kΩ load (about 9 mA). Probes show the bias rail climbing from the start-up resistor level to about 22 V over the first 2 ms. Design: DCM, 100 kHz, D = 0.4, 6 W out.',
+    sim: CONV(30, 2e-3, 2e-4) }, c => {
+    const S = sch(c, { W: 14, H: 14 });
+    S.DC('V1', 'VIN', 24, 0, 0.5);
+    S.p('T1', 'xfmr_wdg', 2.4, 0.5, 'r', ['VIN', 'DR', 0, 'SA', 0, 'BA'], {
+      windings: [wd('Pri', ['P1', 'P2'], [24], { side: 'l', r: 0.05, llk: 0.6e-6 }), wd('Sec', ['S1', 'S2'], [12], { side: 'r', r: 0.02, llk: 0.15e-6 }), wd('Bias', ['B1', 'B2'], [20], { side: 'r', r: 0.15, llk: 0.4e-6 })],
+      lp: 60e-6, ae: 40e-6, bsat: 0.32, lsat: 0.03, rc: 20e3, calc_mode: 'unipolar', calc_v: 24, calc_f: 1e5, calc_d: 0.4, calc_i: 1.6,
+    });
+    M(S, 'M1', 1.0, 2.4, 'DR', 'G', 0);
+    G(S, 'VG', 'G', 0, 0.2, 2.4, 0.4, 0, 1e-5);
+    S.D('D4', 'DR', 'CL', FST, 1.5, -2.6, 'h');
+    S.R('R9', 'CL', 'VIN', 4.7e3, 2.3, -2.6, 'h'); S.C('C9', 'CL', 'VIN', 10e-9, 2.9, -2.6, 'h');
+    S.D('D1', 'SA', 'OUT', SK, 3.7, -1.0, 'h'); S.C('C1', 'OUT', 0, 47e-6, 4.6, 0.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 24, 5.3, 0.0, 'v');
+    S.D('D2', 'BA', 'VB', SK, 3.7, 2.4, 'h'); S.C('C2', 'VB', 0, 10e-6, 4.6, 3.4, 'v', { esr: 0.1 });
+    S.R('R5', 'VIN', 'VB', 22e3, 3.0, 2.4, 'h');
+    S.R('RC', 'VB', 0, 1e3, 5.2, 3.4, 'v');
+    S.v('V drain', 'DR').v('V out', 'OUT').v('V bias', 'VB').i('I primary', 'T1', 'p1').i('I bias', 'D2');
+    note(c, [2, -4.5], 'The bias winding (20 turns, dot on ground) is rectified by D2 to the controller rail VB. R5 starts the rail from the input;', 'once the converter runs the winding takes over, and VB follows the output: 20 turns x about 1 V, plus the leakage-spike charge.');
+  });
+
+  // ------------------------------------------------------------------------------------------------ common-mode choke from its curve
+  // SYNTHETIC curve (generated from a network: broad resonance near 5 MHz at about 2.4 kohm, a second near 70 MHz), of the shape of a
+  // 1 mH-class ferrite choke: replace it with the points of your part's datasheet. The branch with the choke and the branch without it
+  // share the noise source, a 4.7 nF common-mode capacitor and the two 50 ohm LISN inputs in parallel (25 ohm).
+  const cellZ = (l, f, r, w) => { const c = 1 / ((2 * Math.PI * f) ** 2 * l); const g = 1 / r, b = w * c - 1 / (w * l); const d = g * g + b * b; return [g / d, -b / d]; };
+  const zcmAt = (f) => { const w = 2 * Math.PI * f; let re = 0.05, im = 0; for (const [l, fr, r, k] of [[1.5e-6, 200e6, 250, 1], [0.4e-3, 5e6, 1200, 2], [1.5e-6, 70e6, 80, 2]]) { const [a, b] = cellZ(l, fr, r, w); re += k * a; im += k * b; } return Math.hypot(re, im); };
+  const CURVE = Array.from({ length: 27 }, (_, k) => { const f = 1e4 * 10 ** (k / 6); return [Number(f.toPrecision(4)), Number(zcmAt(f).toPrecision(4))]; });
+  def({ slug: 'emi-common-mode-choke-curve', category: 'Filters', name: 'Common-mode noise through a choke characterised from its impedance curve',
+    description: 'A 1 V common-mode noise source with 50 Ω source impedance drives two branches that share a 4.7 nF common-mode capacitor and a 25 Ω load (the two 50 Ω LISN inputs in parallel): one through L1, a common-mode choke whose impedance curve (27 points, 10 kHz to 300 MHz) is entered in its inspector, one without it. L1 runs as a passive RLC network fitted to the curve, so the attenuation against frequency (AC analysis: V out filtered over V out unfiltered) follows the real curve, with its 5 MHz resonance and its roll-off, not an ideal inductor. The table is a synthetic stand-in of the shape of a 1 mH-class ferrite choke; paste the points of your part to characterise it.',
+    ac: ['V1', 1e4, 3e8],
+    sim: { dt: 2e-9, speed: 2e-7, vRange: 2, simulate: { stop: 2e-6, maxStep: 2e-9 } } }, c => {
+    const S = sch(c, { W: 14, H: 14 });
+    S.V('V1', 'vsin', 'N1', 0, { amp: 1, freq: 5e6 }, 0, 0.5);
+    S.R('RN', 'N1', 'IN', 50, 1.2, -0.8);
+    S.p('L1', 'cmc', 2.4, -0.3, 'r', ['IN', 'OUTA', 'IN', 'OUTA'], { dcr: 0.05, zcm: CURVE });
+    S.C('CA', 'OUTA', 0, 4.7e-9, 3.6, 0.6, 'v'); S.R('RA', 'OUTA', 0, 25, 4.2, 0.6, 'v');
+    S.R('RW', 'IN', 'OUTB', 0.001, 2.4, 2.1);
+    S.C('CB', 'OUTB', 0, 4.7e-9, 3.6, 3.0, 'v'); S.R('RB', 'OUTB', 0, 25, 4.2, 3.0, 'v');
+    S.v('V in', 'IN').v('V out (choke)', 'OUTA').v('V out (no choke)', 'OUTB');
+    note(c, [2, -3.4], 'Both windings of L1 carry the noise in the same direction (common mode): the impedance curve of the choke sets the attenuation.', 'Analysis, AC: V(OUTA) against V(OUTB). Live: a 5 MHz sine, where the choke is near its resonance peak.');
+  });
+
   // ------------------------------------------------------------------------------------------------ flyback
   // 24 V in, 12 V / 1 A out, 100 kHz, D = 0.4: Ipk = Vin D T / Lp = 24 * 4 us / 35 uH = 2.74 A; Pout / eta = 12 / 0.9 = 13.3 W
   // = 1/2 Lp Ipk^2 f = 13.2 W. Reflected voltage 12.5 V * 20/10 = 25 V: demagnetising 96 uVs / 25 V = 3.8 us, so DCM (4 + 3.8 us < 10 us).

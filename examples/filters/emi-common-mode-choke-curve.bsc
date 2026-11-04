@@ -1,0 +1,40 @@
+{
+  "bsc": 1,
+  "name": "Common-mode noise through a choke characterised from its impedance curve",
+  "category": "Filters",
+  "description": "A 1 V common-mode noise source with 50 Ω source impedance drives two branches that share a 4.7 nF common-mode capacitor and a 25 Ω load (the two 50 Ω LISN inputs in parallel): one through L1, a common-mode choke whose impedance curve (27 points, 10 kHz to 300 MHz) is entered in its inspector, one without it. L1 runs as a passive RLC network fitted to the curve, so the attenuation against frequency (AC analysis: V out filtered over V out unfiltered) follows the real curve, with its 5 MHz resonance and its roll-off, not an ideal inductor. The table is a synthetic stand-in of the shape of a 1 mH-class ferrite choke; paste the points of your part to characterise it.",
+  "sim": {"dt":2e-9,"speed":2e-7,"vRange":2,"simulate":{"stop":0.000002,"maxStep":2e-9},"ac":{"source":"V1","fStart":10000,"fStop":300000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[10,21],[10,25]],"p":{"amp":1,"freq":5000000}},
+    {"id":"RN","type":"res","pins":[[8,12],[12,12]],"p":{"r":50}},
+    {"id":"L1","type":"cmc","pins":[[16,10],[20,10],[16,14],[20,14]],"p":{"dcr":0.05,"zcm":[[10000,50.54],[14680,74.16],[21540,108.8],[31620,159.5],[46420,233.5],[68130,341],[100000,495],[146800,709.8],[215400,994.2],[316200,1337],[464200,1690],[681300,1989],[1000000,2196],[1468000,2318],[2154000,2384],[3162000,2422],[4642000,2448],[6813000,2470],[10000000,2484],[14680000,2473],[21540000,2413],[31620000,2269],[46420000,2016],[68130000,1677],[100000000,1324],[146800000,1023],[215400000,802.2]]}},
+    {"id":"CA","type":"cap","pins":[[18,21],[18,25]],"p":{"c":4.7e-9}},
+    {"id":"RA","type":"res","pins":[[22,21],[22,25]],"p":{"r":25}},
+    {"id":"RW","type":"res","pins":[[16,31],[20,31]],"p":{"r":0.001}},
+    {"id":"CB","type":"cap","pins":[[18,37],[18,41]],"p":{"c":4.7e-9}},
+    {"id":"RB","type":"res","pins":[[22,37],[22,41]],"p":{"r":25}},
+    {"id":"GND1","type":"gnd","pins":[[10,25]]},
+    {"id":"GND2","type":"gnd","pins":[[18,25]]},
+    {"id":"GND3","type":"gnd","pins":[[22,25]]},
+    {"id":"GND4","type":"gnd","pins":[[18,41]]},
+    {"id":"GND5","type":"gnd","pins":[[22,41]]}
+  ],
+  "wires": [
+    [20,31,20,37], [18,37,20,37], [20,37,22,37], [8,21,10,21], [8,12,8,21], [20,10,21,10],
+    [21,10,21,14], [20,14,21,14], [21,14,22,14], [22,14,22,21], [18,21,22,21], [12,10,12,12],
+    [12,10,15,10], [15,10,16,10], [15,10,15,14], [15,14,16,14], [16,14,16,31]
+  ],
+  "labels": [
+    {"name":"IN","at":[12,12]},
+    {"name":"OUT_CHOKE","at":[20,10]},
+    {"name":"OUT_NO_CHOKE","at":[20,31]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[12,12]},
+    {"label":"V out (choke)","kind":"v","at":[20,10]},
+    {"label":"V out (no choke)","kind":"v","at":[20,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-3.4],"text":"Both windings of L1 carry the noise in the same direction (common mode): the impedance curve of the choke sets the attenuation.\nAnalysis, AC: V(OUTA) against V(OUTB). Live: a 5 MHz sine, where the choke is near its resonance peak.","size":12}
+  ]
+}

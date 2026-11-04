@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "Flyback with a bias winding that powers the controller (start-up resistor, 24 V to 12 V)",
+  "category": "Transformers",
+  "description": "A 24-turn primary, a 12-turn secondary for the 12 V output and a 20-turn bias winding: one turn carries about 1 V (12 V out on 12 turns), so the bias winding gives about 20 V, and the peak charging of the leakage spike lifts the rail to about 22 V once the converter runs. Until then a 22 kΩ start-up resistor from the 24 V input charges the 10 µF bias capacitor; the controller is a 1 kΩ load (about 9 mA). Probes show the bias rail climbing from the start-up resistor level to about 22 V over the first 2 ms. Design: DCM, 100 kHz, D = 0.4, 6 W out.",
+  "sim": {"dt":5e-8,"speed":0.0002,"vRange":30,"simulate":{"stop":0.002,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,15],[8,19]],"p":{"v":24}},
+    {"id":"T1","type":"xfmr_wdg","pins":[[19,17],[19,19],[25,17],[25,19],[25,21],[25,23]],"p":{"windings":[{"name":"Pri","pins":["P1","P2"],"turns":[24],"side":"l","r":0.05,"llk":6e-7},{"name":"Sec","pins":["S1","S2"],"turns":[12],"side":"r","r":0.02,"llk":1.5e-7},{"name":"Bias","pins":["B1","B2"],"turns":[20],"side":"r","r":0.15,"llk":4e-7}],"lp":0.00006,"ae":0.00004,"bsat":0.32,"lsat":0.03,"rc":20000,"calc_mode":"unipolar","calc_v":24,"calc_f":100000,"calc_d":0.4,"calc_i":1.6}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[15,30],[12,32],[15,34]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[8,30],[8,34]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000004000000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D4","type":"diode","pins":[[12,9],[16,9]],"p":{"is":1e-9,"n":1.1,"rs":0.1,"bv":200,"cj0":2e-11,"tt":5e-9}},
+    {"id":"R9","type":"res","pins":[[20,9],[24,9]],"p":{"r":4700}},
+    {"id":"C9","type":"cap","pins":[[28,9],[32,9]],"p":{"c":1e-8}},
+    {"id":"D1","type":"diode","pins":[[36,9],[40,9]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C1","type":"cap","pins":[[38,15],[38,19]],"p":{"c":0.000047,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[42,15],[42,19]],"p":{"r":24}},
+    {"id":"D2","type":"diode","pins":[[36,32],[40,32]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C2","type":"cap","pins":[[38,38],[38,42]],"p":{"c":0.00001,"esr":0.1}},
+    {"id":"R5","type":"res","pins":[[28,32],[32,32]],"p":{"r":22000}},
+    {"id":"RC","type":"res","pins":[[42,38],[42,42]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,19]]},
+    {"id":"GND2","type":"gnd","pins":[[25,17]]},
+    {"id":"GND3","type":"gnd","pins":[[25,21]]},
+    {"id":"GND4","type":"gnd","pins":[[15,34]]},
+    {"id":"GND5","type":"gnd","pins":[[8,34]]},
+    {"id":"GND6","type":"gnd","pins":[[38,19]]},
+    {"id":"GND7","type":"gnd","pins":[[42,19]]},
+    {"id":"GND8","type":"gnd","pins":[[38,42]]},
+    {"id":"GND9","type":"gnd","pins":[[42,42]]}
+  ],
+  "wires": [
+    [11,32,12,32], [11,30,11,32], [8,30,11,30], [40,9,40,15], [38,15,40,15], [40,15,42,15],
+    [16,9,20,9], [20,7,20,9], [20,7,28,7], [28,7,28,9], [40,32,40,34], [40,34,40,38],
+    [38,38,40,38], [40,38,42,38], [32,34,40,34], [32,32,32,34], [25,23,36,23], [36,23,36,32],
+    [25,19,36,19], [36,9,36,19], [15,19,19,19], [15,19,15,30], [12,19,15,19], [12,9,12,19],
+    [8,15,19,15], [19,15,19,17], [19,15,24,15], [24,9,24,11], [24,11,24,15], [24,11,32,11],
+    [32,9,32,11], [6,15,8,15], [6,15,6,37], [6,37,28,37], [28,32,28,37]
+  ],
+  "labels": [
+    {"name":"DRAIN","at":[19,19]},
+    {"name":"OUT","at":[40,9]},
+    {"name":"BIAS","at":[40,32]}
+  ],
+  "probes": [
+    {"label":"V drain","kind":"v","at":[19,19]},
+    {"label":"V out","kind":"v","at":[40,9]},
+    {"label":"V bias","kind":"v","at":[40,32]},
+    {"label":"I primary","kind":"i","part":"T1","pin":0},
+    {"label":"I bias","kind":"i","part":"D2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-4.5],"text":"The bias winding (20 turns, dot on ground) is rectified by D2 to the controller rail VB. R5 starts the rail from the input;\nonce the converter runs the winding takes over, and VB follows the output: 20 turns x about 1 V, plus the leakage-spike charge.","size":12}
+  ]
+}

@@ -376,6 +376,14 @@
     "file": "filters/fm-de-emphasis-network.bsc"
   },
   {
+    "category": "Filters",
+    "family": "analog",
+    "slug": "emi-common-mode-choke-curve",
+    "name": "Common-mode noise through a choke characterised from its impedance curve",
+    "description": "A 1 V common-mode noise source with 50 Ω source impedance drives two branches that share a 4.7 nF common-mode capacitor and a 25 Ω load (the two 50 Ω LISN inputs in parallel): one through L1, a common-mode choke whose impedance curve (27 points, 10 kHz to 300 MHz) is entered in its inspector, one without it. L1 runs as a passive RLC network fitted to the curve, so the attenuation against frequency (AC analysis: V out filtered over V out unfiltered) follows the real curve, with its 5 MHz resonance and its roll-off, not an ideal inductor. The table is a synthetic stand-in of the shape of a 1 mH-class ferrite choke; paste the points of your part to characterise it.",
+    "file": "filters/emi-common-mode-choke-curve.bsc"
+  },
+  {
     "category": "Diode circuits",
     "family": "diodes",
     "slug": "half-wave-rectifier",
@@ -5062,6 +5070,22 @@
     "name": "Sample-and-hold: error against acquisition time (1 µs time constant)",
     "description": "A 1 kΩ switch and a 1 nF hold capacitor have a time constant of 1 µs. After the input jumps by 2 V the sample window stays open for 1, 2 or 5 µs and then the switch opens: the held value is short of the input by 2 V × e^(-t/τ): 0.736 V, 0.271 V and 0.013 V. This is why an ADC's sample-and-hold needs several time constants (about 8 for 12 bits) before it may hold.",
     "file": "discrete-data-converters/sample-and-hold-acquisition-time-error.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "flyback-three-outputs-multi-winding",
+    "name": "Flyback with three secondaries: +12 V, -12 V and +5 V from one core",
+    "description": "One 24-turn primary and three secondary windings of 12, 12 and 5 turns on one gapped core. Every winding sees the same volts per turn, so each output follows its own turns: 12.5 V and 5.2 V before the diode and winding drops (the -12 V winding has its dot on the diode and its other end on ground, giving a negative rail). Open loop, so the outputs move together with the load and against each other with the unequal loads (cross-regulation): the report lists the figures. Design: DCM, 100 kHz, D = 0.4, 14.6 W out, Ipk about 3.4 A.",
+    "file": "transformers/flyback-three-outputs-multi-winding.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "flyback-bias-winding-controller-supply",
+    "name": "Flyback with a bias winding that powers the controller (start-up resistor, 24 V to 12 V)",
+    "description": "A 24-turn primary, a 12-turn secondary for the 12 V output and a 20-turn bias winding: one turn carries about 1 V (12 V out on 12 turns), so the bias winding gives about 20 V, and the peak charging of the leakage spike lifts the rail to about 22 V once the converter runs. Until then a 22 kΩ start-up resistor from the 24 V input charges the 10 µF bias capacitor; the controller is a 1 kΩ load (about 9 mA). Probes show the bias rail climbing from the start-up resistor level to about 22 V over the first 2 ms. Design: DCM, 100 kHz, D = 0.4, 6 W out.",
+    "file": "transformers/flyback-bias-winding-controller-supply.bsc"
   },
   {
     "category": "Transformers",
