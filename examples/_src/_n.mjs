@@ -288,6 +288,9 @@ export function sch(c, o = {}) {
       if (process.env.WIRE_LOG) console.log(`${c.meta.slug}: net ${net} labelled (routing failed) pins ${list.map(m => m.part.id + "@" + m.pt).join(" ")}`);
     }
 
+    // nets that must keep their name (a check reads the trace by name): one name flag on the first pin
+    for (const nm of o.names || []) { const l = netOf.get(String(nm)); if (l && !stub(l[0], String(nm))) console.log(`${c.meta.slug}: no room for the name flag of ${nm}`); }
+
     // ---- probes
     for (const pr of probes) {
       if (pr.kind === 'v') { const pt = pinPt.get(isGnd(pr.net) ? '0' : String(pr.net)); if (!pt) throw new Error(`${c.meta.slug}: probe ${pr.label}: no net ${pr.net}`); c.v(pr.label, pt); }

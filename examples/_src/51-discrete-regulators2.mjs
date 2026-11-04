@@ -75,7 +75,7 @@ export default function (def) {
   def({ slug: 'buck-led-hysteretic-current-regulator', category: cat, name: 'Hysteretic buck constant-current driver for 3 white LEDs',
     description: 'A comparator measures the voltage across a 0.5 Ω sense resistor in series with the LED string and chops the P-channel switch so that the current stays between 0.36 A and 0.44 A (0.2 V ± 20 mV): a 400 mA driver with no oscillator, regulating from a 24 V supply through a 100 µH inductor.',
     sim: conv(0.003, 28, 1e-7, 2e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE'] });
+    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE'], names: ['CS'] });
     S.DC('V1', 'VIN', 24, 0, 0);
     PMOSH(S, 'M1', 1.6, -0.8, 'SW', 'GATE', 'VIN');
     S.D('D1', 0, 'SW', SK, 2.4, 0.6, 'v');
