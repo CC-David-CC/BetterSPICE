@@ -1,9 +1,9 @@
 // Symbol editor model: pure helpers (pin lists -> pins, IC-box generator, body fit, hit testing) so the UI and
 // tests (and AI agents through the same functions) build symbols the same way.
 import { icLayout, type IcPin } from '../editor/symbols/iclayout';
-import { graphicBox, symLayout, type PinRole, type PinSide, type SymGraphic, type SymPin, type SymbolDoc } from '../editor/symbols/usersym';
+import { graphicBox, symLayout, type PinRole, type PinShape, type PinSide, type SymGraphic, type SymPin, type SymbolDoc } from '../editor/symbols/usersym';
 
-export interface PinSpec { number: string; name: string; function?: string; role?: PinRole; side?: PinSide }
+export interface PinSpec { number: string; name: string; function?: string; role?: PinRole; side?: PinSide; shape?: PinShape }
 
 const TOP = /^(vcc|vdd|vin|vbat|vs|vm|vb|v\+|avdd|dvdd|vddio|vref\+?|boot|vcc\d*|vdd\d*)$/i;
 const BOTTOM = /^(gnd|vss|agnd|dgnd|pgnd|sgnd|v-|v−|vee|ep|pad|tab|exp|thermal)$/i;
@@ -32,6 +32,8 @@ export function parsePinList(text: string): PinSpec[] {
     else { number = t[0]; name = t[1]; fn = t[2]; }
     const m = /^(.*):([lrtb])$/.exec(name);
     if (m) { name = m[1]; side = m[2] as PinSide; }
+    // "-" is how the list writes a pin without a name (it came back named "-")
+    if (name === '-') name = '';
     out.push({ number, name, function: fn, side });
   });
   return out;
@@ -48,7 +50,7 @@ export function icBox(specs: PinSpec[], title: string, keepSides = false): Pick<
   const used = pins0.filter(p => p.role !== 'nc'), ncs = pins0.filter(p => p.role === 'nc');
   const ordered = [...used, ...ncs];
   const L = icLayout({ title: title || ' ', pins: ordered.map(p => ({ name: p.spec.name || p.spec.number, side: p.side } as IcPin)) });
-  const pins: SymPin[] = ordered.map((p, i) => ({ name: p.spec.name, number: p.spec.number, at: [L.pins[i][0], L.pins[i][1]], side: p.side, role: p.role }));
+  const pins: SymPin[] = ordered.map((p, i) => ({ name: p.spec.name, number: p.spec.number, at: [L.pins[i][0], L.pins[i][1]], side: p.side, role: p.role, ...(p.spec.shape && p.spec.shape !== 'line' ? { shape: p.spec.shape } : {}) }));
   const [x0, y0, x1, y1] = L.box.map(v => Math.round((v / 20) * 100) / 100);
   const out: Pick<SymbolDoc, 'body' | 'pins' | 'title' | 'titleAt'> = { body: [x0, y0, x1, y1], pins, title: title || null };
   // the layout moves the title off a centre row that pin names already use

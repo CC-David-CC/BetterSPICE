@@ -30,6 +30,8 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
 ];
 const SIDES: { id: PinSide; name: string }[] = [{ id: 'l', name: 'Left' }, { id: 'r', name: 'Right' }, { id: 't', name: 'Top' }, { id: 'b', name: 'Bottom' }];
 const G = 20;
+/** The pin list of a symbol's pins, sides included so that placing it again keeps them. */
+const pinListText = (pins: SymPin[]) => pins.map(p => `${p.number} ${p.name.trim().replace(/\s+/g, '_') || '-'}:${p.side}`).join('\n');
 const slugId = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'new-symbol';
 
 function initialSymbol(t: SymbolEditorTarget): { sym: SymbolDoc; pkg?: string[] } {
@@ -116,6 +118,9 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [draft, setDraft] = useState<{ a: [number, number]; b: [number, number]; pts?: [number, number][] } | null>(null);
   const [listText, setListText] = useState(() => (target.kind === 'pins' ? target.pins : init.sym.pins).map((p: any) => `${p.number} ${p.name || '-'}${p.function ? ' ' + p.function : ''}`).join('\n'));
+  /** the list as last written from the pins: while the text is still that, it follows the pins (one added with the pin
+   *  tool was missing from it, so "Auto-place pins" removed it again); text the user typed stays until it is placed */
+  const listFromPins = useRef(listText);
   const [status, setStatus] = useState('');
   /** symbols read from a .kicad_sym this session (offered under "Start from" with the library's) */
   const [kicad, setKicad] = useState<{ name: string; sym: SymbolDoc }[]>([]);
@@ -133,6 +138,12 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   const undo = () => { const h = hist.current; const p = h.undo.pop(); if (p) { h.redo.push(sym); setSymRaw(p); setSel(null); } };
   const redo = () => { const h = hist.current; const n = h.redo.pop(); if (n) { h.undo.push(sym); setSymRaw(n); setSel(null); } };
 
+  useEffect(() => {
+    if (sym.pins === init.sym.pins || listText !== listFromPins.current) return;
+    const t = pinListText(sym.pins);
+    listFromPins.current = t;
+    setListText(t);
+  }, [sym.pins]);
   const audit = useMemo(() => auditSymbol(sym, init.pkg), [sym]);
   const probs = useMemo(() => problemIndex([...audit.errors, ...audit.warnings]), [audit]);
   const errPins = useMemo(() => problemIndex(audit.errors).pins, [audit]);
@@ -185,7 +196,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   };
   const addGraphic = (g: SymGraphic) => { const gs = ensureGraphics(sym); gs.push(g); setSym({ ...sym, graphics: gs }); setSel({ kind: 'g', i: gs.length - 1 }); };
   const genIcBox = () => {
-    const specs: PinSpec[] = sym.pins.length ? sym.pins.map(p => ({ number: p.number, name: p.name, role: p.role })) : target.kind === 'pins' ? target.pins : [];
+    const specs: PinSpec[] = sym.pins.length ? sym.pins.map(p => ({ number: p.number, name: p.name, role: p.role, shape: p.shape })) : target.kind === 'pins' ? target.pins : [];
     if (!specs.length) { setStatus('Add pins first (pin tool or the pin list), then generate the IC box.'); return; }
     let g: ReturnType<typeof icBox>;
     try { g = icBox(specs, sym.title || sym.name || ''); } catch (e) { setStatus(`Cannot lay out the IC box: ${e instanceof Error ? e.message : e}`); return; }
@@ -229,9 +240,12 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     if (!specs.length) { setStatus('The pin list is empty: one pin per line, "number name function" (e.g. "1 VIN in").'); return; }
     // keep functions from the wizard's package table when the numbers match
     const fn = new Map((target.kind === 'pins' ? target.pins : []).map(p => [p.number, p.function]));
+    // a pin that stays keeps the role and shape set for it (a no-connect pin came back as an input, a bubble was lost)
+    const old = new Map(sym.pins.map(p => [p.number, p]));
     let g: ReturnType<typeof icBox>;
-    try { g = icBox(specs.map(s => ({ ...s, function: s.function || fn.get(s.number) })), sym.title || sym.name || '', true); } catch (e) { setStatus(`Cannot place the pins: ${e instanceof Error ? e.message : e}`); return; }
+    try { g = icBox(specs.map(s => ({ ...s, function: s.function || fn.get(s.number), role: s.function ? undefined : old.get(s.number)?.role, shape: old.get(s.number)?.shape })), sym.title || sym.name || '', true); } catch (e) { setStatus(`Cannot place the pins: ${e instanceof Error ? e.message : e}`); return; }
     const next: SymbolDoc = { ...sym, ...g, graphics: undefined, titleAt: g.titleAt };
+    listFromPins.current = listText; // what was typed is placed now: the list follows the pins again
     setSym(next);
     setSel(null); setStatus(`Placed ${g.pins.length} pins from the list`);
     requestAnimationFrame(() => fitView(next));
