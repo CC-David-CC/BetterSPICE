@@ -142,3 +142,18 @@ test('diodes and LEDs: forward current only in the forward direction, reverse vo
   assert.equal(pkgAfterRating('SMA', 2, kindOf({ type: 'diode', variant: 'schottky' })), CUSTOM_PKG);
   for (const k of ['ifmax', 'vrmax']) assert.ok(RATING_KEYS.includes(k));
 });
+
+test('potentiometers and trimmers: a power rating on the power in the whole part; shunts are resistors with sense packages', () => {
+  for (const v of [undefined, 'lin', 'log', 'rlog', 'trimmer', 'slide', 'rheostat']) assert.equal(kindOf({ type: 'pot', variant: v }).id, 'pot', String(v));
+  const pot = { type: 'pot', prated: 0.5 };
+  assert.equal(overOf(pot, { v: 12, i: 0.1, p: 0.4 }), null);
+  assert.equal(overOf(pot, { v: 12, i: 0.12, p: 1.44 }).value, 1.44);
+  assert.equal(overOf({ type: 'pot' }, { v: 12, i: 1, p: 12 }), null);
+  const k = kindOf(pot);
+  assert.ok(k.pkgs.every(p => p.val > 0 && k.groups.includes(p.group)) && new Set(k.pkgs.map(p => p.id)).size === k.pkgs.length);
+  const res = kindOf({ type: 'res' });
+  const sense = res.pkgs.filter(p => p.group === 'Current sense (shunt)');
+  assert.deepEqual(sense.map(p => p.id), ['Sense 1206', 'Sense 2010', 'Sense 2512']);
+  assert.ok(res.groups.includes('Current sense (shunt)') && res.pkgs.every(p => res.groups.includes(p.group)));
+  assert.equal(pkgAfterRating('Sense 2512', 2, res), 'Sense 2512');
+});

@@ -58,6 +58,8 @@ const axial = (n: string, w: number) => mk('Axial ' + n, 'Through-hole axial', n
 export const RES_PACKAGES: Pkg[] = [
   smd('0201', 0.05), smd('0402', 0.0625), smd('0603', 0.1), smd('0805', 0.125), smd('1206', 0.25), smd('1210', 0.5), smd('2010', 0.75), smd('2512', 1),
   axial('1/8 W', 0.125), axial('1/4 W', 0.25), axial('1/2 W', 0.5), axial('1 W', 1), axial('2 W', 2), axial('3 W', 3), axial('5 W', 5),
+  mk('Sense 1206', 'Current sense (shunt)', 'Sense 1206', 0.5, `Sense 1206 · ${fmtRating(0.5, 'W')}`), mk('Sense 2010', 'Current sense (shunt)', 'Sense 2010', 1, `Sense 2010 · ${fmtRating(1, 'W')}`),
+  mk('Sense 2512', 'Current sense (shunt)', 'Sense 2512', 2, `Sense 2512 · ${fmtRating(2, 'W')}`),
   mk('TO-220', 'Power', 'TO-220', 20, `TO-220 · ${fmtRating(20, 'W')} (heatsunk)`),
 ];
 
@@ -145,10 +147,23 @@ const D_LED = [dpk('Surface mount', '0402', 0.02), dpk('Surface mount', '0603', 
   dpk('Through-hole', '3 mm', 0.02), dpk('Through-hole', '5 mm', 0.03), dpk('Power', '1 W', 0.35), dpk('Power', '3 W', 0.7)];
 const diodeKind = (id: string, has: Kind['has'], limits: Limit[], pkgs: Pkg[], note: string): Kind => ({ id, has, limits, pkgKey: limits[0].key, groups: groupsOf(pkgs), pkgs, note });
 
+// ---------- potentiometers and trimmers ----------
+const ppk = (group: string, id: string, name: string, w: number) => mk(id, group, name, w, `${name} · ${fmtRating(w, 'W')}`);
+/** Typical power ratings at 70 °C of the usual families (Alpha / Bourns style): carbon rotary and slide pots are 0.05 to 0.5 W,
+ *  cermet trimmers 0.1 to 0.5 W, wirewound rheostats from a few watts. The rating is for the whole track. */
+const POT_PKGS = [
+  ppk('Rotary', 'Rotary 9 mm', '9 mm', 0.05), ppk('Rotary', 'Rotary 16 mm', '16 mm', 0.2), ppk('Rotary', 'Rotary 24 mm', '24 mm', 0.25),
+  ppk('Trimmer', 'Trimmer SMD 3 mm', 'SMD 3 mm', 0.1), ppk('Trimmer', 'Trimmer 3362', 'Cermet 3362', 0.5), ppk('Trimmer', 'Trimmer 3296', 'Multi-turn 3296', 0.5),
+  ppk('Slide', 'Slide 45 mm', '45 mm', 0.1),
+  ppk('Wirewound', 'Wirewound 3 W', 'Wirewound pot', 3), ppk('Wirewound', 'Rheostat 25 W', 'Rheostat', 25), ppk('Wirewound', 'Rheostat 50 W', 'Rheostat, large', 50),
+];
+
 // ---------- the table ----------
 export const KINDS: Kind[] = [
-  { id: 'res', has: t => t === 'res', limits: [POWER], pkgKey: 'prated', groups: ['Surface mount', 'Through-hole axial', 'Power'], pkgs: RES_PACKAGES,
-    note: 'Typical values, not any maker’s datasheet.' },
+  { id: 'res', has: t => t === 'res', limits: [POWER], pkgKey: 'prated', groups: ['Surface mount', 'Through-hole axial', 'Current sense (shunt)', 'Power'], pkgs: RES_PACKAGES,
+    note: 'Typical values, not any maker’s datasheet. A current-sense shunt is a resistor: pick a sense package.' },
+  { id: 'pot', has: t => t === 'pot', limits: [POWER], pkgKey: 'prated', groups: groupsOf(POT_PKGS), pkgs: POT_PKGS,
+    note: 'Typical power ratings for the whole track; the warning uses the power in the whole part.' },
   { id: 'ind', has: t => t === 'ind', limits: [AMPS], pkgKey: 'iwork', groups: groupsOf(IND_PKGS), pkgs: IND_PKGS,
     note: 'Typical rated or saturation currents at about 10 µH (they fall as L rises); a toroid depends entirely on its core.' },
   // diodes by variant; a TVS and a varactor carry none (a TVS is meant to conduct in reverse, its limit is a pulse power)
