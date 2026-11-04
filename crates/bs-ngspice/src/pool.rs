@@ -180,6 +180,37 @@ pub(crate) fn release_local() {
     LOCAL_FREE.notify_one();
 }
 
+/// A parked worker that is still alive (one killed from outside, or crashed while idle, is dropped here: its next job
+/// failed with "cannot send the job", although a new worker would have run it).
+fn take_idle() -> Option<Worker> {
+    loop {
+        let (w, _) = IDLE.lock().unwrap_or_else(|e| e.into_inner()).pop()?;
+        let alive = matches!(w.child.lock().unwrap_or_else(|e| e.into_inner()).try_wait(), Ok(None));
+        if alive {
+            return Some(w);
+        }
+    }
+}
+
+/// How a worker that stopped ended, for the message: a crash inside a model or code model has an exit code that says so.
+fn exit_note(w: &Worker) -> String {
+    let t0 = Instant::now();
+    while t0.elapsed() < Duration::from_millis(500) {
+        match w.child.lock().unwrap_or_else(|e| e.into_inner()).try_wait() {
+            Ok(Some(st)) => {
+                return match st.code() {
+                    Some(c) if (c as u32) >= 0xC000_0000 => format!(", exit code {:#X}: it crashed inside ngspice or a model", c as u32),
+                    Some(c) => format!(", exit code {c}"),
+                    None => format!(", {st}"),
+                };
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+            Err(_) => break,
+        }
+    }
+    String::new()
+}
+
 /// Run in a worker when this process's ngspice is busy and a slot is free; `None` = run in-process.
 pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result<NgWaves, NgError>> {
     let par = PARALLEL.load(Ordering::Relaxed);
@@ -205,7 +236,7 @@ pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result
     }
     let _slot = Slot;
     reap_idle();
-    let w = IDLE.lock().unwrap_or_else(|e| e.into_inner()).pop().map(|(w, _)| w);
+    let w = take_idle();
     let mut w = match w.or_else(spawn) {
         Some(w) => w,
         None => return None,
@@ -221,11 +252,12 @@ pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result
             Some(res)
         }
         Err(why) => {
+            let note = exit_note(&w);
             drop(w);
             if CANCEL_EPOCH.load(Ordering::SeqCst) != epoch || crate::job_cancelled() {
                 return Some(Err(crate::cancelled_err()));
             }
-            Some(Err(err("NG_RUN", format!("The ngspice worker process stopped: {why}."), "Run it again; with Threads set to 1 it runs inside the app instead.")))
+            Some(Err(err("NG_RUN", format!("The ngspice worker process stopped: {why}{note}."), "Run it again; with Threads set to 1 it runs inside the app instead (a crash in a model would then close the app: save first).")))
         }
     }
 }
@@ -373,6 +405,28 @@ pub fn worker_main() -> i32 {
 mod tests {
     use super::*;
 
+    /// The tests below share the idle list.
+    static IDLE_TESTS: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn dead_idle_workers_are_skipped_and_exit_codes_are_named() {
+        let _one = IDLE_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let dead = dummy();
+        dead.child.lock().unwrap().kill().unwrap();
+        let note = exit_note(&dead);
+        assert!(note.contains("exit code") || note.contains("signal"), "{note:?}");
+        let alive = dummy();
+        let pid = alive.child.lock().unwrap().id();
+        IDLE.lock().unwrap().clear();
+        IDLE.lock().unwrap().push((alive, Instant::now()));
+        IDLE.lock().unwrap().push((dead, Instant::now()));
+        let got = take_idle().expect("the live one");
+        assert_eq!(got.child.lock().unwrap().id(), pid);
+        assert!(take_idle().is_none());
+        // a running worker: no note after the short wait
+        assert_eq!(exit_note(&got), "");
+    }
+
     /// A stand-in worker process (reads stdin until it closes).
     fn dummy() -> Worker {
         #[cfg(windows)]
@@ -389,6 +443,7 @@ mod tests {
 
     #[test]
     fn idle_workers_are_closed() {
+        let _one = IDLE_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         // expired ones go on the next reap; a lower Threads setting closes the extra ones (1: all)
         let old = Instant::now().checked_sub(IDLE_FOR + Duration::from_secs(1)).unwrap_or_else(Instant::now);
         IDLE.lock().unwrap().push((dummy(), old));
