@@ -85,7 +85,7 @@ pub fn regulator_role(n: &str) -> Option<&'static str> {
         "power" | "pwr" | "vpower" | "vpwr" => "in",
         "out" | "vout" | "output" | "vo" | "op" | "outp" => "out",
         "sense" | "sns" | "vsense" | "outs" | "vouts" | "vos" | "senseout" | "outsense" | "vsns" => "sense",
-        "gnd" | "com" | "common" | "ground" | "vgnd" | "agnd" | "pgnd" | "0" | "vss" | "ep" | "pad" | "gndpad" | "sgnd" | "dgnd" | "tab" => "gnd",
+        "gnd" | "com" | "common" | "ground" | "vgnd" | "agnd" | "pgnd" | "0" | "vss" | "ep" | "pad" | "gndpad" | "sgnd" | "dgnd" | "tab" | "dap" | "epad" | "thermalpad" | "exposedpad" | "exppad" => "gnd",
         // `NR/FB` (TPS731xx adjustable: the feedback pin, also the noise-reduction node)
         "adj" | "adjust" | "fb" | "vfb" | "feedback" | "iadj" | "vadj" | "set" | "fbk" | "nrfb" | "fbnr" => "adj",
         "en" | "enable" | "shdn" | "shdnb" | "on" | "ce" | "sd" | "shutdown" | "ena" | "enin" | "ctrl" | "ctl" | "cont" | "control" | "stby" | "ven" | "vena" => "en",
@@ -444,6 +444,26 @@ pub fn pinout_order_names(comments: &[String], npins: usize) -> Option<Vec<Strin
         }
     }
     None
+}
+
+/// The pin names of a regulator written as one row of comment text right above the `.subckt` line, in pin order (the Linear
+/// Technology `*CCM` macro-models: `*   OUT ADJ GND SDN IN` for LT1521, with no keyword before it). All names must be regulator pin
+/// names and their number the number of pins. LT1121's row reads `IN ADJ GND SDN IN` (a typo: it is the LT1521's pinout, pin 1 is OUT):
+/// a second input with no output makes the first one the output.
+pub fn regulator_name_row(comments: &[String], npins: usize) -> Option<Vec<String>> {
+    let row = comments.iter().rev().find(|c| c.trim_start_matches('*').trim().len() > 0)?;
+    let mut toks: Vec<String> = row.trim_start_matches('*').split_whitespace().map(|t| t.to_string()).collect();
+    if toks.len() != npins || toks.iter().any(|t| regulator_role(&norm(t)).is_none() || t.chars().all(|c| c.is_ascii_digit())) {
+        return None;
+    }
+    let roles: Vec<_> = toks.iter().map(|t| regulator_role(&norm(t))).collect();
+    let n = |r: &str| roles.iter().filter(|x| **x == Some(r)).count();
+    if n("in") == 2 && n("out") == 0 {
+        let k = roles.iter().position(|r| *r == Some("in"))?;
+        toks[k] = "OUT".to_string();
+    }
+    let n = |r: &str| toks.iter().filter(|t| regulator_role(&norm(t)) == Some(r)).count();
+    (n("in") == 1 && n("out") == 1 && n("gnd") == 1).then_some(toks)
 }
 
 /// Roles from the classic vendor comment "ladder" above a `.subckt` (TI / National / ADI):
@@ -1859,7 +1879,12 @@ pub fn regulator_measures(plots: &[Plot]) -> BTreeMap<String, f64> {
                         let iin = y_at(&p.x, ii, vin_q).map(|i| -i);
                         let iout = y_at(&p.x, vo, vin_q).map(|v| v / 500.0);
                         if let (Some(a), Some(b)) = (iin, iout) {
-                            put(&mut m, "iq", Some((a - b).max(0.0)));
+                            // a linear regulator's ground current is not an amp or more: LT1121 / LT1521 / LT1529 draw 1e15 A from the
+                            // input through their shutdown clamp (a source loop in the macro). That is no quiescent current, and it made
+                            // their live-view fits miss by 100 %
+                            if (a - b).abs() < 1.0 {
+                                put(&mut m, "iq", Some((a - b).max(0.0)));
+                            }
                         }
                     }
                 }
@@ -2082,7 +2107,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         let (f, l) = def_line?;
         let mut c = header_comments(lib, f, l);
         c.extend(body_comments(lib, f, l));
-        pinout_order_names(&c, pins.len()).map(|n| canonical_pin_names(n, class))
+        pinout_order_names(&c, pins.len()).or_else(|| if class == Class::Regulator { regulator_name_row(&header_comments(lib, f, l), pins.len()) } else { None }).map(|n| canonical_pin_names(n, class))
     });
     let eff_pins: &[String] = sym_pins.as_deref().unwrap_or(pins);
     let mut cands = candidates(class, eff_pins, ladder);
@@ -2949,12 +2974,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     let nom = vnom.map(|v| format!(", expected about {v} V from the part name")).unwrap_or_default();
                     let sweep = if retried_hv { "0 to ±15 V input, then to ±40 V where the output followed the input" } else { "0 to ±15 V input" };
                     let sym = if sym_pins.is_some() { format!(" (LTspice symbol pins {})", eff_pins.join(" ")) } else { String::new() };
-                    o.reason = format!(
-                        "Runs ({}), but {what} (500 Ω load, {sweep}{nom}; pins {}{sym}; measured {}).",
-                        o.status,
-                        pins.join(" "),
-                        o.m.get("vout").map(|v| format!("Vout {v:.3} V")).unwrap_or_else(|| "no output".into())
-                    );
+                    // a switcher's DC output is whatever the unloaded switch node settles to (TPS54010_AVG 4.8 MV, TPS54336_AVG -2e10 V):
+                    // no meaningful Vout, so none is stored (it showed in the library as the part's output voltage)
+                    let switching = switching_part(&job.mpn, name, eff_pins);
+                    let measured = if switching { "no meaningful Vout: the output of a switcher is its switch node".to_string() } else { o.m.get("vout").map(|v| format!("measured Vout {v:.3} V")).unwrap_or_else(|| "measured no output".into()) };
+                    o.reason = format!("Runs ({}), but {what} (500 Ω load, {sweep}{nom}; pins {}{sym}; {measured}).", o.status, pins.join(" "));
+                    if switching {
+                        o.m.clear();
+                    }
                     // a switching regulator / controller runs but cannot regulate without its inductor, diode and
                     // feedback network: that is the DC bench's limit, not a broken model (owner: nothing that works is
                     // retired). It keeps its run status, without a live-view fit.
@@ -4527,11 +4554,41 @@ IQ 3 4 1m
     }
 
     #[test]
+    fn a_row_of_pin_names_above_the_subcircuit_gives_the_regulator_pins() {
+        // LT1521 / LT1121 (LTC_ampliop.lib): the numbers 1 2 3 5 8 are OUT ADJ GND SDN IN; the LT1121 row has IN twice (a typo for OUT)
+        let c: Vec<String> = ["*CCM    Thu May 20 16:37:25 1998", "*", "*                  OUT ADJ GND SDN IN"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(regulator_name_row(&c, 5), Some(["OUT", "ADJ", "GND", "SDN", "IN"].iter().map(|s| s.to_string()).collect()));
+        let c: Vec<String> = ["*CCM 		Thu May 20 14:24:25 1998", "*", "*                  IN  ADJ GND SDN IN"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(regulator_name_row(&c, 5).unwrap()[0], "OUT");
+        // not a row: the wrong count, a comment of prose, numbers
+        assert_eq!(regulator_name_row(&c, 6), None);
+        assert_eq!(regulator_name_row(&["* 3.3 V low dropout regulator".to_string()], 5), None);
+        assert_eq!(regulator_name_row(&["* 1 2 3 4 5".to_string()], 5), None);
+        // DAP (the die-attach pad) is ground
+        assert_eq!(regulator_role("dap"), Some("gnd"));
+    }
+
+    #[test]
     fn terminal_definitions_of_the_linear_microcap_style_give_the_regulator_roles() {
         // LT1762: `*& NAME<tab>pin` lines above the subcircuit; the same numbers mean other things in LT1763
         let pins: Vec<String> = ["1", "2", "3", "4", "5", "8"].iter().map(|s| s.to_string()).collect();
         let c: Vec<String> = ["*& VIN \t\t8", "*& VOUT\t1", "*& SENSE \t2", "*& BYPASS\t3", "*& VGND\t4", "*& SHDN   \t5"].iter().map(|s| s.to_string()).collect();
         assert_eq!(regulator_designations(&c, &pins), Some(vec!["out", "sense", "float", "gnd", "en", "in"]));
+    }
+
+    #[test]
+    fn a_ground_current_over_an_amp_is_no_quiescent_current() {
+        let mut line = Plot::default();
+        line.x = (0..=300).map(|i| i as f64 * 0.05).collect();
+        let vo: Vec<f64> = line.x.iter().map(|&x| (x - 1.3).clamp(0.0, 5.0)).collect();
+        line.v.insert("v(bsout)".into(), vo.clone());
+        // LT1121-style macro: 1e15 A through the shutdown clamp
+        line.v.insert("i(vin)".into(), vec![-1.3e15; line.x.len()]);
+        assert!(!regulator_measures(&[line.clone()]).contains_key("iq"));
+        // an ordinary regulator: the load current (5 V over 500 ohm) and 2 mA of ground current
+        line.v.insert("i(vin)".into(), vo.iter().map(|v| -(v / 500.0 + 0.002)).collect());
+        let iq = regulator_measures(&[line])["iq"];
+        assert!((iq - 0.002).abs() < 1e-4, "{iq}");
     }
 
     #[test]
