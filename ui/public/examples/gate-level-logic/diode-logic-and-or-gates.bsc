@@ -5,41 +5,41 @@
   "description": "The oldest logic: for AND the output is pulled to 5 V through a resistor and a diode to each input drags it down when that input is low; for OR a diode from each input pushes the output up and a resistor pulls it down. A and B step through all four combinations. The low level of the AND gate is a diode drop above 0 V and the high level of the OR gate a diode drop below 5 V, so a chain of such gates would lose its levels.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
   "parts": [
-    {"id":"VA","type":"vsquare","pins":[[8,9],[8,13]],"p":{"vlo":0,"vhi":5,"freq":1000}},
-    {"id":"VB","type":"vsquare","pins":[[8,18],[8,22]],"p":{"vlo":0,"vhi":5,"freq":500}},
-    {"id":"VDD5","type":"vdc","pins":[[8,28],[8,32]],"p":{"v":5}},
-    {"id":"R1","type":"res","pins":[[12,9],[12,13]],"p":{"r":4700}},
-    {"id":"D1","type":"diode","pins":[[16,11],[20,11]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"D2","type":"diode","pins":[[16,20],[20,20]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"D3","type":"diode","pins":[[16,25],[20,25]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"D4","type":"diode","pins":[[16,30],[20,30]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
-    {"id":"R2","type":"res","pins":[[24,28],[24,32]],"p":{"r":4700}},
-    {"id":"GND1","type":"gnd","pins":[[8,13]]},
-    {"id":"GND2","type":"gnd","pins":[[8,22]]},
-    {"id":"GND3","type":"gnd","pins":[[8,32]]},
-    {"id":"GND4","type":"gnd","pins":[[24,32]]}
+    {"id":"VA","type":"vsquare","pins":[[8,24],[8,28]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[12,24],[12,28]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VDD5","type":"vdc","pins":[[16,24],[16,28]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[16,9],[16,13]],"p":{"r":4700}},
+    {"id":"D1","type":"diode","pins":[[20,11],[24,11]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[20,16],[24,16]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D3","type":"diode","pins":[[20,21],[24,21]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D4","type":"diode","pins":[[20,26],[24,26]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"R2","type":"res","pins":[[28,19],[28,23]],"p":{"r":4700}},
+    {"id":"GND1","type":"gnd","pins":[[8,28]]},
+    {"id":"GND2","type":"gnd","pins":[[12,28]]},
+    {"id":"GND3","type":"gnd","pins":[[16,28]]},
+    {"id":"GND4","type":"gnd","pins":[[28,23]]}
   ],
   "wires": [
-    [8,27,8,28], [12,8,12,9], [20,25,20,28], [20,28,20,30], [20,28,24,28], [12,13,16,13],
-    [16,11,16,13], [16,13,16,20], [8,18,10,18], [10,18,10,22], [10,22,14,22], [14,22,20,22],
-    [20,20,20,22], [14,22,14,30], [14,30,16,30], [8,7,8,9], [8,7,20,7], [20,7,20,11],
-    [20,11,22,11], [22,11,22,23], [16,23,22,23], [16,23,16,25]
+    [16,23,16,24], [16,8,16,9], [16,13,20,13], [20,11,20,13], [20,13,20,16], [24,21,24,26],
+    [24,19,24,21], [24,19,28,19], [12,24,14,24], [14,24,14,31], [14,31,20,31], [20,26,20,31],
+    [14,18,14,24], [14,18,24,18], [24,16,24,18], [8,21,8,24], [8,21,13,21], [13,21,20,21],
+    [13,7,13,21], [13,7,24,7], [24,7,24,11]
   ],
   "labels": [
-    {"name":"VCC","at":[8,27]},
-    {"name":"VCC","at":[12,8]},
-    {"name":"A","at":[8,9]},
-    {"name":"B","at":[8,18]},
-    {"name":"AND","at":[12,13]},
-    {"name":"OR","at":[20,25]}
+    {"name":"VCC","at":[16,23]},
+    {"name":"VCC","at":[16,8]},
+    {"name":"A","at":[8,24]},
+    {"name":"B","at":[12,24]},
+    {"name":"AND","at":[16,13]},
+    {"name":"OR","at":[24,21]}
   ],
   "probes": [
-    {"label":"A","kind":"v","at":[8,9]},
-    {"label":"B","kind":"v","at":[8,18]},
-    {"label":"AND","kind":"v","at":[12,13]},
-    {"label":"OR","kind":"v","at":[20,25]}
+    {"label":"A","kind":"v","at":[8,24]},
+    {"label":"B","kind":"v","at":[12,24]},
+    {"label":"AND","kind":"v","at":[16,13]},
+    {"label":"OR","kind":"v","at":[24,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,39],"text":"AND: output high only if both diodes are off (both inputs high). OR: output high if either\ndiode conducts.\nLook at the levels: the AND output is low at about 0.6 V, the OR output high at about 4.3 V\n(one diode drop lost).","size":0.5}
+    {"kind":"text","at":[6,35],"text":"AND: output high only if both diodes are off (both inputs high). OR: output high if either diode conducts.\nLook at the levels: the AND output is low at about 0.6 V, the OR output high at about 4.3 V (one diode drop lost).","size":0.5}
   ]
 }

@@ -76,6 +76,13 @@ export function sch(c, o = {}) {
   // ------------------------------------------------------------------------------------------------------------
   function compact() {
     const ext = (p) => ({ x0: Math.floor(p.body[0]), x1: Math.ceil(p.body[2]), y0: Math.floor(p.body[1]) - 1, y1: Math.ceil(p.body[3]) + 1 }); // +-1 for ids / values drawn above and below
+    // srcRow: voltage / current sources that sit in the first column go to one row below the circuit (a tall column of sources made portrait sheets)
+    if (o.srcRow) {
+      const SRCT = new Set(['vdc', 'vsquare', 'vsin', 'vpwl', 'vpulse', 'vfunc', 'idc', 'ifunc', 'isin']);
+      const srcs = parts.filter(p => p.two && SRCT.has(p.type) && !p.unit && p.cx === Math.min(...parts.filter(q => !q.unit).map(q => q.cx)));
+      const rest = parts.filter(p => !srcs.includes(p));
+      if (srcs.length > 2 && rest.length) { const my = Math.max(...rest.map(p => p.cy)); srcs.forEach((p, k) => { p.cy = my + 16; p.cx = Math.round(X0 + 3 + k * 9); }); }
+    }
     for (const u of units) {
       const bs = u.members.map(p => [p.off[0] + p.body[0], p.off[1] + p.body[1], p.off[0] + p.body[2], p.off[1] + p.body[3]]);
       u.body = [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))];

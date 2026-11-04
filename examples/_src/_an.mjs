@@ -2,6 +2,9 @@
 import { sch as sch0 } from './_n.mjs';
 export * from './_k.mjs';
 
+// sheets whose sources read better as one row below the circuit than as a column on the left (checked by screenshot, agent AP)
+const SRCROW = new Set(['sigma-delta-adc-counter-decimator', 'single-slope-adc-integrator-ramp-counter', 'full-adder-nine-nand-gates', 'charge-balance-voltage-to-frequency-converter', 'barrel-shifter-4bit-multiplexers', 'cmos-mux-2to1-transmission-gates', 'pseudo-nmos-nor3-gate', 'diode-logic-and-or-gates', 'pipeline-adc-three-1p5bit-stages']);
+
 /** sch(c, opts) plus S.note(line, ...): lines of text placed under the finished schematic ("what to look at"). */
 export function sch(c, o = {}) {
   // Every net with `autoLabel` or more pins is drawn as net labels instead of long wires (cleaner sheets); build-subset.mjs retries a circuit
@@ -10,7 +13,7 @@ export function sch(c, o = {}) {
   const counts = {};
   const labels = auto ? { includes: (n) => (o.labels || []).includes(n) || (counts[String(n)] || 0) >= auto } : o.labels;
   const gap = globalThis.__AP_GAP ?? (process.env.AP_GAP ? Number(process.env.AP_GAP) : 4);
-  const S = sch0(c, { ...o, labels, gap, gapY: o.gapY ?? (globalThis.__AP_GAPY ?? (process.env.AP_GAPY ? Number(process.env.AP_GAPY) : gap - 1)) });
+  const S = sch0(c, { srcRow: SRCROW.has(c.meta.slug), ...o, labels, gap, gapY: o.gapY ?? (globalThis.__AP_GAPY ?? (process.env.AP_GAPY ? Number(process.env.AP_GAPY) : gap - 1)) });
   const p0 = S.p;
   S.p = (id, type, col, row, ori, nets, ...rest) => { for (const n of nets) if (n !== undefined && n !== null && n !== '~') counts[String(n)] = (counts[String(n)] || 0) + 1; return p0(id, type, col, row, ori, nets, ...rest); };
   const notes = [];

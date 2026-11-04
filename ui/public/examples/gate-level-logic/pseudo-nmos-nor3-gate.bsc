@@ -5,44 +5,44 @@
   "description": "Pseudo-NMOS logic keeps the compact pull-down network of NMOS logic but replaces the load by a PMOS whose gate is simply tied to ground, so it is always on. Three parallel N-channel transistors make a NOR3 with only four transistors instead of six, at the price of static current while the output is low and a low level above 0 V. A, B and C step through all eight combinations.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
   "parts": [
-    {"id":"VA","type":"vsquare","pins":[[8,9],[8,13]],"p":{"vlo":0,"vhi":5,"freq":1000}},
-    {"id":"VB","type":"vsquare","pins":[[8,18],[8,22]],"p":{"vlo":0,"vhi":5,"freq":500}},
-    {"id":"VC","type":"vsquare","pins":[[8,27],[8,31]],"p":{"vlo":0,"vhi":5,"freq":250}},
-    {"id":"VDD5","type":"vdc","pins":[[8,36],[8,40]],"p":{"v":5}},
-    {"id":"MP","type":"pmos","pins":[[15,13],[12,11],[15,9]],"p":{"vto":-1,"kp":0.006,"lambda":0.01}},
-    {"id":"MA","type":"nmos","pins":[[15,18],[12,20],[15,22]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
-    {"id":"MB","type":"nmos","pins":[[22,18],[19,20],[22,22]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
-    {"id":"MC","type":"nmos","pins":[[29,18],[26,20],[29,22]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
-    {"id":"GND1","type":"gnd","pins":[[8,13]]},
-    {"id":"GND2","type":"gnd","pins":[[8,22]]},
-    {"id":"GND3","type":"gnd","pins":[[8,31]]},
-    {"id":"GND4","type":"gnd","pins":[[8,40]]},
-    {"id":"GND5","type":"gnd","pins":[[12,11]]},
-    {"id":"GND6","type":"gnd","pins":[[15,22]]},
-    {"id":"GND7","type":"gnd","pins":[[22,22]]},
-    {"id":"GND8","type":"gnd","pins":[[29,22]]}
+    {"id":"VA","type":"vsquare","pins":[[8,27],[8,31]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[12,27],[12,31]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VC","type":"vsquare","pins":[[16,27],[16,31]],"p":{"vlo":0,"vhi":5,"freq":250}},
+    {"id":"VDD5","type":"vdc","pins":[[20,27],[20,31]],"p":{"v":5}},
+    {"id":"MP","type":"pmos","pins":[[17,13],[14,11],[17,9]],"p":{"vto":-1,"kp":0.006,"lambda":0.01}},
+    {"id":"MA","type":"nmos","pins":[[17,18],[14,20],[17,22]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
+    {"id":"MB","type":"nmos","pins":[[24,18],[21,20],[24,22]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
+    {"id":"MC","type":"nmos","pins":[[31,18],[28,20],[31,22]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
+    {"id":"GND1","type":"gnd","pins":[[8,31]]},
+    {"id":"GND2","type":"gnd","pins":[[12,31]]},
+    {"id":"GND3","type":"gnd","pins":[[16,31]]},
+    {"id":"GND4","type":"gnd","pins":[[20,31]]},
+    {"id":"GND5","type":"gnd","pins":[[14,11]]},
+    {"id":"GND6","type":"gnd","pins":[[17,22]]},
+    {"id":"GND7","type":"gnd","pins":[[24,22]]},
+    {"id":"GND8","type":"gnd","pins":[[31,22]]}
   ],
   "wires": [
-    [8,35,8,36], [15,8,15,9], [8,16,8,18], [8,16,16,16], [16,16,16,20], [16,20,19,20],
-    [6,9,8,9], [6,9,6,25], [6,25,10,25], [10,20,10,25], [10,20,12,20], [15,13,15,15],
-    [15,15,15,18], [15,15,22,15], [22,15,22,17], [22,17,22,18], [22,17,29,17], [29,17,29,18],
-    [8,27,23,27], [23,20,23,27], [23,20,26,20]
+    [20,26,20,27], [17,8,17,9], [8,20,8,27], [8,20,14,20], [12,25,12,27], [12,25,18,25],
+    [18,20,18,25], [18,20,21,20], [16,27,19,27], [19,25,19,27], [19,25,25,25], [25,20,25,25],
+    [25,20,28,20], [17,13,17,17], [17,17,17,18], [17,17,24,17], [24,17,24,18], [24,17,31,17],
+    [31,17,31,18]
   ],
   "labels": [
-    {"name":"VCC","at":[8,35]},
-    {"name":"VCC","at":[15,8]},
-    {"name":"A","at":[8,9]},
-    {"name":"B","at":[8,18]},
-    {"name":"C","at":[8,27]},
-    {"name":"NOR3","at":[15,13]}
+    {"name":"VCC","at":[20,26]},
+    {"name":"VCC","at":[17,8]},
+    {"name":"A","at":[8,27]},
+    {"name":"B","at":[12,27]},
+    {"name":"C","at":[16,27]},
+    {"name":"NOR3","at":[17,13]}
   ],
   "probes": [
-    {"label":"A","kind":"v","at":[8,9]},
-    {"label":"B","kind":"v","at":[8,18]},
-    {"label":"C","kind":"v","at":[8,27]},
-    {"label":"NOR3","kind":"v","at":[15,13]}
+    {"label":"A","kind":"v","at":[8,27]},
+    {"label":"B","kind":"v","at":[12,27]},
+    {"label":"C","kind":"v","at":[16,27]},
+    {"label":"NOR3","kind":"v","at":[17,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"MP is always on (gate at ground) and is weak (kp 6 times smaller than each pull-down). The output is high only when A =\nB = C = 0.","size":0.5}
+    {"kind":"text","at":[6,38],"text":"MP is always on (gate at ground) and is weak (kp 6 times smaller than each pull-down). The output is high only when A = B = C =\n0.","size":0.5}
   ]
 }
