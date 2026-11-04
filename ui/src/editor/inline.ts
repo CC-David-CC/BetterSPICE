@@ -138,7 +138,9 @@ const VALUE_UNIT = /^(Ω|ohms?|Hz|F|H|V|A|W|s|S|%|°C?|dB)?$/i;
 /** A value the user typed (parseEng), refusing text after the number that is not a unit: "4k7x" or "1meter" used to be
  *  taken as 4.7 k and 1 m without a word. NaN when refused, so the field's own "not a number" message shows. */
 export function parseValue(text: string, unit = ''): number {
-  const t = String(text ?? '').trim().replace(/\s+/g, '');
+  // the field's own unit first ("200m" in a field in metres is 200 metres, "200mm" is 200 m + m; "5N" is not 5 nano)
+  let t = String(text ?? '').trim().replace(/\s+/g, '');
+  if (unit && t.endsWith(unit)) t = t.slice(0, -unit.length);
   const m = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(?:[mM][eE][gG]|[TGMkKmuUnNpPfµμRr])?\d*(.*)$/.exec(t);
   if (!m) return NaN;
   const tail = m[1];

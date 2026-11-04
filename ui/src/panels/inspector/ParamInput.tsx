@@ -31,11 +31,12 @@ export function ParamInput({ id, label, def, value, onChange, class: cls = 'inpu
   const presets = presetValues(def.presets, v);
   return (
     <>
-      <div class={'pi' + (presets.length ? ' has-pre' : '') + (editing && unit ? ' has-unit' : '')}>
+      {/* (a field in metres writes the unit itself while editing: "100mm", "5") */}
+      <div class={'pi' + (presets.length ? ' has-pre' : '') + (editing && unit && unit !== 'm' ? ' has-unit' : '')}>
         <EngInput id={id} class={cls} label={label} unit={unit} value={value} step={def.step} presets={presets.length ? presets : undefined}
           validate={x => limitReason(def.limit, x, unit) ?? check?.(x) ?? null} onInvalid={setWhy} onEditing={setEditing} unset={onUnset ? unsetText(def) : undefined} onUnset={onUnset}
           onChange={s => onChange(parseEng(s))} />
-        {editing && unit && <span class="pi-unit" aria-hidden="true">{unit}</span>}
+        {editing && unit && unit !== 'm' && <span class="pi-unit" aria-hidden="true">{unit}</span>}
         {presets.length > 0 && <PresetMenu label={label} unit={unit} v={v} values={presets} onPick={onChange} />}
       </div>
       {why && <div class="pi-err" role="alert">{why}</div>}

@@ -45,7 +45,8 @@ export function editText(value: string, unit = ''): string {
   if (PLAIN_UNITS.has(unit) || (!unit && Math.abs(n) >= 1e-3 && Math.abs(n) < 1e3)) return String(tidy(n));
   for (const d of [4, 6, 9]) {
     const t = eng(n, '', d).replace(TSRE, '').replace(/\s+/g, '');
-    if (parseEng(t) === n || Math.abs(parseEng(t) - n) <= Math.abs(n) * 1e-12) return t;
+    // a field in metres keeps the whole unit after a prefix: "100mm", since "100m" typed there means 100 metres
+    if (parseEng(t) === n || Math.abs(parseEng(t) - n) <= Math.abs(n) * 1e-12) return unit === 'm' && /\D$/.test(t) ? t + 'm' : t;
   }
   return value;
 }
@@ -116,10 +117,7 @@ export function EngInput({ value, unit = '', onChange, class: cls = 'input', lab
     const why = invalidReason(text, unit, validate);
     if (why) { showToast(`${label}: ${why}; kept ${isFinite(n) ? engNum(n, unit, 4) : value}.`, 5000); return; }
     if (text.trim() === '') return;
-    // a field in metres: "200m" is the prefix the field itself shows while editing (200 mm), not 200 metres; only a
-    // spaced "5 m" is the unit
-    const compact = text.replace(/\s+/g, '');
-    const out = unit === 'm' && !/\s+m$/.test(text.trim()) ? compact : compact.replace(new RegExp(escapeRe(unit) + '$'), '');
+    const out = text.replace(/\s+/g, '').replace(new RegExp(escapeRe(unit) + '$'), '');
     // commit only a real change: focusing a field and leaving it must not add an undo step
     if (parseEng(out) !== parseEng(value)) onChange(out);
   };
