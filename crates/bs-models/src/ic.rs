@@ -2690,6 +2690,11 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         o.m.insert("single_supply".into(), vp);
                     }
                     o.fit = fit_opamp(&m, roles, vs, t_step);
+                    // the light load is for a real amplifier that cannot drive 10 kΩ, so it has to measure like one (LT6700-3, a comparator with a reference: a0 34 dB, Iq 12 pA)
+                    if o.fit.is_none() && BENCH_RL.get() != 10e3 {
+                        debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: follows on 1 MΩ, but no fit: no pass"));
+                        continue;
+                    }
                     if o.fit.is_none() {
                         o.reason = "Runs and buffers, but the open-loop measurements were incomplete; no behavioural fit.".into();
                     }
