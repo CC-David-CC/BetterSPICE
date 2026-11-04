@@ -17,6 +17,24 @@ fn not_implemented(stdout: &str) -> bool {
     stdout.contains("not implemented yet")
 }
 
+/// A client that connects to the control API and never finishes the handshake is dropped, not kept for good.
+#[test]
+fn a_silent_connection_is_closed() {
+    use std::io::Read;
+    let hub = bs_cli::hub::Hub::new("t".repeat(16), None, false, "test");
+    let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = l.local_addr().unwrap().port();
+    drop(l);
+    hub.listen(port).unwrap();
+    let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    let t0 = std::time::Instant::now();
+    let mut b = [0u8; 16];
+    let n = s.read(&mut b).unwrap_or(0);
+    assert_eq!(n, 0, "the server closes the socket");
+    assert!(t0.elapsed() < Duration::from_secs(15), "took {:?}", t0.elapsed());
+}
+
 /// The reader of a pipe goes away (`bspice ... | head -1`): no Rust panic, no exit code 101.
 #[test]
 fn a_closed_stdout_is_not_a_panic() {

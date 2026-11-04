@@ -34,6 +34,9 @@ pub fn ui_timeout(method: &str) -> Duration {
     }
 }
 
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+
 pub const EVENTS: &[&str] = &["circuit.changed", "selection.changed", "view.changed", "sim.state", "sim.diags", "sim.frame", "file.changed", "activity"];
 
 /// Methods forwarded to the UI (and mirrored as MCP tools).
@@ -425,6 +428,10 @@ impl Hub {
     }
 
     fn connection(self: Arc<Self>, stream: TcpStream) {
+        // a client that connects and says nothing held a thread for good, and one that stops reading blocked its thread
+        // in `send` while its events piled up in memory: the handshake has a deadline, and a stuck write ends the connection
+        let _ = stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT));
+        let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
         let mut path = String::from("/");
         let mut query = HashMap::new();
         let mut origin: Option<String> = None;
