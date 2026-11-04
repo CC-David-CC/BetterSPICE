@@ -8,6 +8,8 @@ import { EngInput } from '@/shell/EngInput';
 import { isRhai } from '@/editor/symbols/ext-pins';
 import { tokenize, DEFAULT_CODE, parseScriptPos } from './rhai';
 import { tokenizeMcu, SYNTAX, TEMPLATES, DEFAULT_MCU_CODE } from './mculang';
+import { hinted, limitReason } from './paramHints';
+import { paramRefusal } from '@/engine/wasm';
 
 const QUICK: [string, string, string][] = [['fs', 'Update rate', 'Hz'], ['bits', 'ADC bits', ''], ['vref', 'ADC ref', 'V'], ['inputs', 'Inputs', ''], ['outputs', 'Outputs', '']];
 const QDEF: Record<string, number> = { fs: 1e5, bits: 12, vref: 3.3, inputs: 2, outputs: 2 };
@@ -58,7 +60,7 @@ export function CodeTab({ part }: { part: Part }) {
         <div class="code-quick">
           {quick.map(([k, l, u]) => (
             <label key={k} class="cq"><span>{l}</span>
-              <EngInput class="input" label={l} unit={u} value={String(pp[k] ?? qdef[k])} onChange={s => setParam(part.id, k, parseEng(s))} />
+              <EngInput class="input" label={l} unit={u} value={String(pp[k] ?? qdef[k])} validate={x => limitReason(hinted(part.type, { key: k, label: l, def: qdef[k] }).limit, x, u) ?? paramRefusal(part, k, x)} onChange={s => setParam(part.id, k, parseEng(s))} />
             </label>
           ))}
         </div>
