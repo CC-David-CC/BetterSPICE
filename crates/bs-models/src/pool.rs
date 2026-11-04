@@ -125,6 +125,29 @@ fn spawn(o: &PoolOpts) -> std::io::Result<Child2> {
     Ok(Child2 { child, stdin, rx, done: 0 })
 }
 
+/// Windows status of a process that died while it was being set up, before its first instruction of ours: STATUS_DLL_INIT_FAILED
+/// (0xC0000142), STATUS_NO_MEMORY (0xC0000017), STATUS_COMMITMENT_LIMIT (0xC000012D). On a loaded machine a worker dies this way some
+/// 50 ms after the spawn, and each such worker used to take one job along as "ngspice crashed on this model": on 4 Nov a moment of
+/// about 1.5 s marked 29 op-amps broken, whichever came next in the queue. Only with no breadcrumb from the worker, see the caller.
+fn start_failure(code: Option<i32>) -> bool {
+    matches!(code.map(|c| c as u32), Some(0xC000_0142 | 0xC000_0017 | 0xC000_012D))
+}
+
+/// Workers in a row that may fail to start before a job gets "no verdict"; with [`start_retry`]'s waits that is about a minute.
+const START_RETRIES: u32 = 12;
+
+/// After a worker that could not start: true (having waited a little, the machine needs the time) when the job should go back in the queue.
+fn start_retry(fails: &mut u32) -> bool {
+    if *fails >= START_RETRIES {
+        *fails = 0;
+        return false;
+    }
+    *fails += 1;
+    let step = if cfg!(test) { Duration::from_millis(5) } else { Duration::from_secs(1) };
+    std::thread::sleep(step * (*fails).min(10));
+    true
+}
+
 /// Run all jobs; `on_result` is called on the calling thread for every outcome.
 pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize, usize)) {
     let total = jobs.len();
@@ -149,6 +172,8 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
         let o = o.clone();
         handles.push(std::thread::spawn(move || {
             let mut cur: Option<Child2> = None;
+            // workers in a row that died before they could take a job (see `start_failure`)
+            let mut start_fails = 0u32;
             loop {
                 let Some(chunk) = q.lock().unwrap().pop_front() else { break };
                 for job in chunk {
@@ -162,6 +187,10 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                         match spawn(&o) {
                             Ok(c) => cur = Some(c),
                             Err(e) => {
+                                if start_retry(&mut start_fails) {
+                                    q.lock().unwrap().push_front(vec![job]);
+                                    continue;
+                                }
                                 let _ = tx.send(Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason: format!("Cannot start worker {}: {e}.", o.program.display()), ..Default::default() });
                                 continue;
                             }
@@ -172,6 +201,10 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                     if writeln!(c.stdin, "{line}").and_then(|_| c.stdin.flush()).is_err() {
                         let _ = c.child.kill();
                         cur = None;
+                        if start_retry(&mut start_fails) {
+                            q.lock().unwrap().push_front(vec![job]);
+                            continue;
+                        }
                         let _ = tx.send(Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason: "The worker process exited before taking the job (ngspice crash on the previous model).".into(), ..Default::default() });
                         continue;
                     }
@@ -189,6 +222,7 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                     let during = if cb.is_empty() { String::new() } else { format!(" during the {cb} bench ({})", if cm == "Native" { "converted deck" } else { "raw vendor text" }) };
                     match answer {
                         Ok(Some(j)) => {
+                            start_fails = 0;
                             let mut out: Outcome = serde_json::from_str(&j).unwrap_or_else(|e| Outcome { status: "broken".into(), reason: format!("Unreadable worker answer: {e}."), ..Default::default() });
                             if out.id.is_empty() {
                                 out.id = job.id.clone();
@@ -230,6 +264,16 @@ pub fn run(jobs: Vec<Job>, o: PoolOpts, mut on_result: impl FnMut(Outcome, usize
                             reap(&mut c.child, REAP_LIMIT);
                             let code = c.child.try_wait().ok().flatten().and_then(|s| s.code());
                             cur = None;
+                            // the process never got as far as this model: the job goes back, nothing is said about the model
+                            if cb.is_empty() && start_failure(code) {
+                                if start_retry(&mut start_fails) {
+                                    q.lock().unwrap().push_front(vec![job]);
+                                    continue;
+                                }
+                                let reason = format!("No verdict: the worker process could not start ({:#010X}), {START_RETRIES} times in a row; the machine was out of a resource, this says nothing about the model.", code.unwrap_or(0) as u32);
+                                let _ = tx.send(Outcome { id: job.id.clone(), mpn: job.mpn.clone(), status: "broken".into(), reason, ms: t0.elapsed().as_millis() as u64, ..Default::default() });
+                                continue;
+                            }
                             let reason = format!("ngspice crashed the worker process on this model{during} (exit code {}).", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into()));
                             // a crash on the raw text: run the converted deck alone in a fresh worker (as after
                             // ngspice's "cannot recover"); the conversion often avoids the crashing construct
@@ -612,6 +656,41 @@ fn sig(x: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn start_failure_is_only_the_process_setup_statuses() {
+        assert!(start_failure(Some(-1073741502)));
+        // a real crash (access violation, heap corruption), a panic, a clean exit: the model's business
+        for c in [Some(-1073741819), Some(-1073740940), Some(101), Some(0), None] {
+            assert!(!start_failure(c), "{c:?}");
+        }
+    }
+
+    /// A worker that dies with STATUS_DLL_INIT_FAILED is retried, and the job's reason does not blame the model.
+    #[cfg(windows)]
+    #[test]
+    fn a_worker_that_cannot_start_is_retried_and_does_not_mark_the_model() {
+        let dir = std::env::temp_dir().join(format!("bs-pool-start-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("spawns.txt");
+        let _ = std::fs::remove_file(&log);
+        let o = PoolOpts {
+            workers: 1,
+            job_timeout: Duration::from_secs(20),
+            program: "cmd".into(),
+            args: vec!["/c".into(), "echo".into(), format!("x>>{}&", log.display()), "exit".into(), "-1073741502".into()],
+            recycle: 10,
+        };
+        let job = Job { id: "a".into(), mpn: "A".into(), kind: "opamp".into(), ty: "subckt".into(), path: "a.lib".into(), line: 1, pins: vec![], raw_failed: None, relax: 0, skip: Vec::new() };
+        let mut got = vec![];
+        run(vec![job], o, |out, _, _| got.push(out));
+        let spawns = std::fs::read_to_string(&log).unwrap().lines().count() as u32;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(got.len(), 1);
+        assert!(got[0].reason.starts_with("No verdict"), "{}", got[0].reason);
+        assert!(!got[0].reason.contains("crashed"), "{}", got[0].reason);
+        assert_eq!(spawns, START_RETRIES + 1);
+    }
 
     #[test]
     fn reap_does_not_wait_forever_for_a_process_that_will_not_exit() {
