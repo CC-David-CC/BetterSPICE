@@ -292,6 +292,7 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   const apply = async () => {
     if (!fit) return;
     const now = await fitNow();
+    if (now.error) return;
     // the fitted parameters replace a vendor model: say so in the name and drop the vendor file reference, so the
     // inspector, measurements, report and Simulate (ngspice) never claim or load the vendor model
     const cur = typeof part.p?.model === 'string' ? (part.p.model as string).replace(/ \(fitted\)$/, '') : '';
@@ -303,6 +304,7 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   };
   const saveBspart = async () => {
     const fit = await fitNow();
+    if (fit.error) return;
     const mpn = ((typeof part.p?.model === 'string' && part.p.model.replace(/ \(fitted\)$/, '')) || part.id) + '-quick';
     const j = { bspart: '1.0', kind: bspartKind(kind, part), identity: { mpn, description: `Quick model from datasheet basics (${kind})` }, electrical: bspartElectrical(kind, nums),
       model: { live: { device: part.type, ...(part.variant ? { variant: part.variant } : {}), p: fit?.params ?? {} } },
@@ -328,13 +330,14 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
       </div>
       <div class="md-prev">
         <h3>Fitted parameters</h3>
-        <p class="muted">{fit?.source === 'wasm' ? 'Fitted by bs-parts quick_model (same as the CLI and the AI tools).' : 'Local fit with the bs-parts rules (the engine package is not loaded).'}</p>
+        {!fit?.error && <p class="muted">{fit?.source === 'wasm' ? 'Fitted by bs-parts quick_model (same as the CLI and the AI tools).' : part.type === 'relay' ? 'Fitted with the bs-parts rules for a relay\'s coil and contacts.' : 'Local fit with the bs-parts rules (the engine package is not loaded).'}</p>}
         {fit?.error && <p class="badtxt">{fit.error}</p>}
         {fit?.notes?.map((n, i) => <p key={i} class="muted">{n}</p>)}
-        <table class="meas spec"><tbody>{fit && Object.entries(fit.params).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{typeof v !== 'number' ? String(v) : Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : eng(v, '', 4)}</td></tr>)}</tbody></table>
+        <table class="meas spec"><tbody>{fit && !fit.error && Object.entries(fit.params).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{typeof v !== 'number' ? String(v) : Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : eng(v, '', 4)}</td></tr>)}</tbody></table>
         <div class="save-row">
-          <button class="btn2 pri" disabled={!fit} onClick={apply}>Apply to {part.id}</button>
-          <button class="btn2" disabled={!fit} onClick={saveBspart}>Save as .bspart</button>
+          {/* a refused fit has no values of these fields: Apply wrote the fallback's instead, next to the error */}
+          <button class="btn2 pri" disabled={!fit || !!fit.error} onClick={apply}>Apply to {part.id}</button>
+          <button class="btn2" disabled={!fit || !!fit.error} onClick={saveBspart}>Save as .bspart</button>
         </div>
       </div>
     </div>

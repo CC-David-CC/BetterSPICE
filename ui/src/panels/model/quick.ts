@@ -153,7 +153,7 @@ export function wasmKind(kind: QuickKind, p?: Pick<BscPart, 'type' | 'variant'>)
 }
 
 /** WASM bs-parts quickModel when the package exports it (same fit as the CLI and the AI tools), else the local fit. */
-export async function quickModel(kind: QuickKind, f: Record<string, number>, part?: Pick<BscPart, 'type' | 'variant'>):
+export async function quickModel(kind: QuickKind, f: Record<string, number>, part?: Pick<BscPart, 'type' | 'variant'> & Partial<Pick<BscPart, 'p'>>):
   Promise<{ params: Record<string, number>; source: 'wasm' | 'local'; notes?: string[]; error?: string }> {
   // bs-parts fits a relay as a voltage-controlled switch (von / voff): a relay part needs its own keys
   if (kind === 'relay' && part?.type === 'relay') return { params: fitLocal(kind, f, part.type), source: 'local' };
@@ -168,6 +168,9 @@ export async function quickModel(kind: QuickKind, f: Record<string, number>, par
         const q = typeof r === 'string' ? JSON.parse(r) : r;
         const params = (q?.p ?? q?.params ?? q) as Record<string, number>;
         if (params && typeof params === 'object') {
+          // the fitter fills in an LED's colour and a switch's state: those belong to the part, not to the datasheet
+          // (Apply turned a green LED red and closed an open switch)
+          for (const k of ['color', 'closed']) if (k in params && part?.p?.[k] !== undefined) params[k] = part.p[k] as number;
           let notes: string[] | undefined = Array.isArray(q?.notes) ? q.notes.map(String) : undefined;
           // an engine package built before bs-parts set TF from fT: the BJT does have a transit time
           if (kind === 'bjt' && params.tf === undefined && f.ft > 0) { params.tf = 1 / (2 * Math.PI * f.ft); notes = notes?.filter(n => !/^fT recorded/.test(n)); }
