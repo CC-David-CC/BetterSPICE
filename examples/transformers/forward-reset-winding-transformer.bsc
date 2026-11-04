@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "Forward converter with a reset winding on a customised transformer (48 V to 11.5 V)",
+  "category": "Transformers",
+  "description": "Primary, reset winding and secondary of 20 : 20 : 12 turns, magnetising inductance 2 mH. While M1 is on, D1 passes the secondary (0.6 × 48 V = 28.8 V) to the LC filter; when M1 opens, the reset winding and D3 return the 96 mA of magnetising current to the 48 V input and the drain goes to 2 × Vin. Design: Vout = D · Vin · Ns/Np = 0.4 × 48 × 0.6 = 11.5 V before diode and winding drops, 2 A into 5.5 Ω.",
+  "sim": {"dt":5e-8,"speed":0.00012,"vRange":110,"simulate":{"stop":0.0012,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":48}},
+    {"id":"T1","type":"xfmr_wdg","pins":[[19,22],[19,24],[19,26],[19,28],[25,22],[25,24]],"p":{"windings":[{"name":"Pri","pins":["P1","P2"],"turns":[20],"side":"l","r":0.04,"llk":4e-7},{"name":"Reset","pins":["R1","R2"],"turns":[20],"side":"l","r":0.04,"llk":4e-7},{"name":"Sec","pins":["S1","S2"],"turns":[12],"side":"r","r":0.02,"llk":1.5e-7}],"lp":0.002,"k":0.995,"ae":0.00004,"bsat":0.3,"lsat":0.03,"rc":30000,"calc_mode":"unipolar","calc_v":48,"calc_f":100000,"calc_d":0.4,"calc_i":0.1}},
+    {"id":"D3","type":"diode","pins":[[20,15],[24,15]],"p":{"is":1e-9,"n":1.1,"rs":0.1,"bv":200,"cj0":2e-11,"tt":5e-9}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[15,35],[12,37],[15,39]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[8,35],[8,39]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000004000000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D4","type":"diode","pins":[[12,9],[16,9]],"p":{"is":1e-9,"n":1.1,"rs":0.1,"bv":200,"cj0":2e-11,"tt":5e-9}},
+    {"id":"R2","type":"res","pins":[[20,9],[24,9]],"p":{"r":47000}},
+    {"id":"C2","type":"cap","pins":[[29,9],[33,9]],"p":{"c":4.7e-9}},
+    {"id":"D1","type":"diode","pins":[[37,15],[41,15]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"D2","type":"diode","pins":[[39,28],[39,32]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"R3","type":"res","pins":[[29,22],[33,22]],"p":{"r":22}},
+    {"id":"C3","type":"cap","pins":[[37,22],[41,22]],"p":{"c":1e-9}},
+    {"id":"L1","type":"ind","pins":[[45,15],[49,15]],"p":{"l":0.000047,"dcr":0.02}},
+    {"id":"C1","type":"cap","pins":[[47,28],[47,32]],"p":{"c":0.000047,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[51,28],[51,32]],"p":{"r":5.5}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"GND2","type":"gnd","pins":[[19,26]]},
+    {"id":"GND3","type":"gnd","pins":[[25,24]]},
+    {"id":"GND4","type":"gnd","pins":[[15,39]]},
+    {"id":"GND5","type":"gnd","pins":[[8,39]]},
+    {"id":"GND6","type":"gnd","pins":[[39,28]]},
+    {"id":"GND7","type":"gnd","pins":[[47,32]]},
+    {"id":"GND8","type":"gnd","pins":[[51,32]]}
+  ],
+  "wires": [
+    [33,22,37,22], [11,37,12,37], [11,35,11,37], [8,35,11,35], [16,9,20,9], [20,7,20,9],
+    [20,7,29,7], [29,7,29,9], [17,28,19,28], [17,15,17,28], [17,15,20,15], [49,15,49,28],
+    [47,28,49,28], [49,28,51,28], [25,22,29,22], [29,15,29,22], [29,15,37,15], [41,15,45,15],
+    [41,15,41,22], [41,22,41,32], [39,32,41,32], [15,24,19,24], [15,24,15,35], [12,24,15,24],
+    [12,9,12,24], [8,20,19,20], [19,20,19,22], [19,20,24,20], [24,15,24,20], [24,9,24,11],
+    [24,11,24,15], [24,11,33,11], [33,9,33,11]
+  ],
+  "labels": [
+    {"name":"DRAIN","at":[19,24]},
+    {"name":"X","at":[41,15]},
+    {"name":"OUT","at":[49,15]}
+  ],
+  "probes": [
+    {"label":"V drain","kind":"v","at":[19,24]},
+    {"label":"V x","kind":"v","at":[41,15]},
+    {"label":"V out","kind":"v","at":[49,15]},
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"I primary","kind":"i","part":"T1","pin":0},
+    {"label":"I reset","kind":"i","part":"T1","pin":2}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-4],"text":"The reset winding (dot on ground, other end through D3 to the supply) conducts while M1 is off,\nand takes as many volt-seconds back as the on-time put in: duty must stay below 0.5.","size":12}
+  ]
+}

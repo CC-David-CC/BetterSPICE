@@ -570,9 +570,12 @@ impl Device for XfmrWdg {
         if self.last_ag0 == 0.0 || self.m.lam_c == 0.0 {
             return true;
         }
-        // the voltage the flux error amounts to over this step must stay below a tenth of the engine's tolerance
-        let dv = (self.m.lambda(x[self.im]).0 - self.last_lam).abs() * self.last_ag0;
-        dv <= 1e-7 + 1e-4 * x[self.vm].abs()
+        // the voltage the flux error amounts to over this step must stay below a tenth of the engine's tolerance, or the round-off
+        // of the flux itself (at a step of 1e-15 s the integration coefficient is 2e15 and the last digit of lambda is volts)
+        let lam = self.m.lambda(x[self.im]).0;
+        let dv = (lam - self.last_lam).abs() * self.last_ag0;
+        let floor = 64.0 * f64::EPSILON * lam.abs().max(self.last_lam.abs()) * self.last_ag0;
+        dv <= 1e-7 + 1e-4 * x[self.vm].abs() + floor
     }
 
     fn update(&mut self, p: &Part) -> Result<bool, Diag> {

@@ -1,0 +1,47 @@
+{
+  "bsc": 1,
+  "name": "Flyback supply with a customised transformer (24 V to 12 V)",
+  "category": "Transformers",
+  "description": "A 20-turn primary (35 µH, 0.5 µH leakage) and a 10-turn secondary on a 35 mm² core with Bsat 0.32 T: the inspector shows the flux swing, peak B and the margin to saturation for the design drive. M1 stores 96 µVs in the core for 4 µs of every 10 µs (peak primary current about 2.7 A), the secondary dumps it into 22 µF and 12 Ω through D1 once M1 opens, and D2 / R2 / C2 clamp the leakage spike. Design: DCM, reflected voltage 25 V, 13 W in for 12 W out, so Vout is about 12 V (a little below with the drops).",
+  "sim": {"dt":5e-8,"speed":0.00015,"vRange":80,"simulate":{"stop":0.0015,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,14],[8,18]],"p":{"v":24}},
+    {"id":"T1","type":"xfmr_wdg","pins":[[19,16],[19,18],[25,16],[25,18]],"p":{"windings":[{"name":"Pri","pins":["P1","P2"],"turns":[20],"side":"l","r":0.04,"llk":5e-7},{"name":"Sec","pins":["S1","S2"],"turns":[10],"side":"r","r":0.02,"llk":1.25e-7}],"lp":0.000035,"ae":0.000035,"bsat":0.32,"lsat":0.03,"rc":20000,"calc_mode":"unipolar","calc_v":24,"calc_f":100000,"calc_d":0.4,"calc_i":2.74}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[15,25],[12,27],[15,29]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"VG","type":"vpulse","pins":[[8,25],[8,29]],"p":{"v1":0,"v2":10,"delay":0,"width":0.000004000000000000001,"period":0.00001,"rise":2e-8,"fall":2e-8}},
+    {"id":"D2","type":"diode","pins":[[12,9],[16,9]],"p":{"is":1e-9,"n":1.1,"rs":0.1,"bv":200,"cj0":2e-11,"tt":5e-9}},
+    {"id":"R2","type":"res","pins":[[20,9],[24,9]],"p":{"r":2200}},
+    {"id":"C2","type":"cap","pins":[[29,9],[33,9]],"p":{"c":1e-8}},
+    {"id":"D1","type":"diode","pins":[[29,16],[33,16]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"R3","type":"res","pins":[[29,22],[33,22]],"p":{"r":22}},
+    {"id":"C3","type":"cap","pins":[[37,22],[41,22]],"p":{"c":1e-9}},
+    {"id":"C1","type":"cap","pins":[[45,20],[45,24]],"p":{"c":0.000022,"esr":0.02}},
+    {"id":"RL","type":"res","pins":[[49,20],[49,24]],"p":{"r":12}},
+    {"id":"GND1","type":"gnd","pins":[[8,18]]},
+    {"id":"GND2","type":"gnd","pins":[[25,16]]},
+    {"id":"GND3","type":"gnd","pins":[[15,29]]},
+    {"id":"GND4","type":"gnd","pins":[[8,29]]},
+    {"id":"GND5","type":"gnd","pins":[[45,24]]},
+    {"id":"GND6","type":"gnd","pins":[[49,24]]}
+  ],
+  "wires": [
+    [33,22,37,22], [11,27,12,27], [11,25,11,27], [8,25,11,25], [25,18,29,18], [29,16,29,18],
+    [29,18,29,22], [16,9,20,9], [20,7,20,9], [20,7,29,7], [29,7,29,9], [33,16,41,16],
+    [41,16,41,20], [41,20,41,22], [41,20,45,20], [45,20,49,20], [15,18,19,18], [15,18,15,25],
+    [12,18,15,18], [12,9,12,18], [8,14,19,14], [19,14,19,16], [19,14,24,14], [24,9,24,11],
+    [24,11,24,14], [24,11,33,11], [33,9,33,11]
+  ],
+  "labels": [
+    {"name":"DRAIN","at":[19,18]},
+    {"name":"OUT","at":[33,16]}
+  ],
+  "probes": [
+    {"label":"V drain","kind":"v","at":[19,18]},
+    {"label":"V out","kind":"v","at":[33,16]},
+    {"label":"I primary","kind":"i","part":"T1","pin":0},
+    {"label":"I secondary","kind":"i","part":"T1","pin":3}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-4],"text":"Dots: the primary dot (P1) is on the supply, the secondary dot (S1) on ground and the diode on S2,\nso D1 blocks while M1 is on and conducts after it opens (flyback).","size":12}
+  ]
+}

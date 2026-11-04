@@ -138,7 +138,7 @@ Every circuit in the verification suite runs through **our engine** and through 
 
 | Class | Devices | Required agreement with ngspice |
 |---|---|---|
-| Exact | res, cap, ind, sources, switch, diode (level 1 + bv/rs), npn/pnp (Gummel-Poon subset), nmos/pmos (level 1), jfet, vcvs, vccs, ccvs, cccs, xfmr (coupled L) | op point: every node within 1e-6 V or 1e-6 relative; transient: max error ≤ 0.1 % of signal range after interpolation to common time points; AC: magnitude ≤ 0.01 dB, phase ≤ 0.1° |
+| Exact | res, cap, ind, sources, switch, diode (level 1 + bv/rs), npn/pnp (Gummel-Poon subset), nmos/pmos (level 1), jfet, vcvs, vccs, ccvs, cccs, xfmr (coupled L), xfmr_wdg (windings and taps, saturating core: docs/TRANSFORMER.md) | op point: every node within 1e-6 V or 1e-6 relative; transient: max error ≤ 0.1 % of signal range after interpolation to common time points; AC: magnitude ≤ 0.01 dB, phase ≤ 0.1° |
 | Vendor model | any `.lib` / `.sub` model | runs **in ngspice** (our accurate path), so it matches by construction; our side checks that the model was converted and pin-mapped correctly by comparing against a direct ngspice run of the vendor file |
 | Approximate | power blocks (`reg`), controller ICs, mixed-signal blocks, opamp macromodel | compared against a reference transistor-level or vendor SPICE circuit; the measured error (ripple, Vout, loop response) is shown in the inspector and the report as "approximate ±x %" |
 

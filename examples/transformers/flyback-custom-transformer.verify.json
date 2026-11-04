@@ -1,0 +1,17 @@
+{
+ "note": "Hard-switched converter with a transformer that has leakage: compared at ngspice's and Simulate's default reltol 1e-3 (at 1e-6 the 20 ns edges through the leakage inductances make both simulators take 1e5 to 1e6 steps, and the push-pull and half bridge fail in bs-engine), on the output voltage (the supply current has 20 ns spikes whose shape depends on the step control of each simulator; the cycle averages of both agree, see the report).",
+ "reltol": 0.001,
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0015,
+   "maxStep": 1e-07,
+   "signals": [
+    "V(OUT)"
+   ]
+  }
+ ]
+}

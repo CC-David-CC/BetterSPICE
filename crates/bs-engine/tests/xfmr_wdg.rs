@@ -430,4 +430,3 @@ fn bad_definitions_are_refused_with_a_message() {
     let msg = bad(&[wdg("A", &["P1", "P2"], &[5.0], r#""llk":2e-3"#), wdg("B", &["S1", "S2"], &[5.0], "")], r#""lp":1e-3"#);
     assert!(msg.contains("leakage"), "{msg}");
 }
-
