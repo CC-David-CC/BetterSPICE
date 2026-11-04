@@ -6,6 +6,8 @@ import type { ComponentChildren } from 'preact';
 import { activeTool, openMenu } from '@/state/ui';
 import { getCommand, runCommand, commandsVersion, type Command } from './commands';
 import { stepValues } from '@/panels/analysis/engineRun';
+import { showToast } from '@/state/ui';
+import { parseValue } from '@/editor/inline';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
 import { currentSpeed, setCurrentSpeed } from '@/editor/signals';
@@ -66,8 +68,10 @@ function setTimebase(v: number, unit?: number) {
 function commitTimebase(text: string) {
   const t = text.replace(/\s+/g, '').replace(/\/s$/, '');
   if (/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(t)) { setTimebase(Number(t) * tbUnit.peek()); return; }
-  const x = parseEng(t);
+  // (a typo or a value of 0 or less is said; 5x was read as 5 s/s)
+  const x = parseValue(t, 's');
   if (x > 0) setTimebase(x, tbUnitFor(Math.max(TB_MIN, Math.min(TB_MAX, x))));
+  else showToast(`Timebase: "${text.trim()}" is not a time above zero; try 20, 500 ps, 2 µ or 10m.`, 5000);
 }
 
 function TimebaseInput() {
