@@ -708,6 +708,17 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
     let text = |keys: &[&str]| keys.iter().find_map(|k| params.get(*k)).and_then(|v| v.as_str()).map(|s| s.to_string());
     let first_src = || c.parts.iter().find(|p| matches!(p.kind.as_str(), "vsin" | "vdc" | "vpulse" | "isin" | "idc")).map(|p| p.id.clone());
     let bad = |m: &str| vec![Diag::error(bs_engine::codes::E_PARAM, m.to_string(), "Pass the missing analysis parameter.")];
+    // a value that is given and is not a number is an error, as in the built-in engine's path (bs_cli::sim::num_strict):
+    // `stop: "abc"` silently ran to the file's stop time, and `stop: -1` reached ngspice as a card it cannot explain
+    let strict = |keys: &[&str]| -> Result<Option<f64>, Vec<Diag>> {
+        let Some((k, v)) = keys.iter().find_map(|k| params.get(*k).map(|v| (*k, v))) else { return Ok(None) };
+        match v {
+            serde_json::Value::Null => Ok(None),
+            serde_json::Value::String(s) if s.trim().is_empty() => Ok(None),
+            _ => num(&[k]).filter(|x| x.is_finite()).map(Some).ok_or_else(|| vec![Diag::error(bs_engine::codes::E_PARAM, format!("The {analysis} parameter `{k}` is {v}, which is not a finite number."), "Use a number, optionally with an SI suffix: 10m, 1u, 4.7k, 1meg.")]),
+        }
+    };
+    let param_err = |m: String, fix: &str| vec![Diag::error(bs_engine::codes::E_PARAM, m, fix)];
     let (card, ac) = match analysis.to_ascii_lowercase().as_str() {
         "op" | "dc_op" => {
             // the setup's convergence aids: gmin stepping / source stepping off
@@ -723,8 +734,11 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         }
         "tran" | "transient" => {
             let sim = c.file.sim.simulate.clone().unwrap_or_default();
-            let stop = num(&["stop", "tstop"]).or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
-            let step = num(&["maxStep", "max_step", "tstep"]).or(sim.max_step).unwrap_or(stop / 1000.0);
+            let stop = strict(&["stop", "tstop"])?.or(sim.stop).ok_or_else(|| bad("Transient needs a stop time."))?;
+            let step = strict(&["maxStep", "max_step", "tstep"])?.or(sim.max_step).unwrap_or(stop / 1000.0);
+            if !(stop > 0.0 && stop.is_finite()) || !(step > 0.0 && step.is_finite()) {
+                return Err(param_err(format!("Transient stop ({stop} s) and max step ({step} s) must both be positive and finite."), "Use a positive stop time and max step, for example stop 10m, max step 1u."));
+            }
             // the setup's integration method (trap | gear | be = first-order gear) and "start from initial conditions";
             // without them in the call, the circuit file's sim.simulate.method / .uic
             let file_text = |k: &str| sim.extra.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
@@ -748,16 +762,25 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
         }
         "ac" => {
             let src = text(&["source", "src"]).or_else(first_src).ok_or_else(|| bad("AC needs a source part."))?;
-            let f1 = num(&["fStart", "fstart", "f_start"]).unwrap_or(1.0);
-            let f2 = num(&["fStop", "fstop", "f_stop"]).unwrap_or(1e6);
-            let ppd = num(&["ptsPerDec", "ppd", "pts_per_dec"]).unwrap_or(20.0);
+            let f1 = strict(&["fStart", "fstart", "f_start"])?.unwrap_or(1.0);
+            let f2 = strict(&["fStop", "fstop", "f_stop"])?.unwrap_or(1e6);
+            let ppd = strict(&["ptsPerDec", "ppd", "pts_per_dec"])?.unwrap_or(20.0);
+            if !(f1 > 0.0 && f2 > f1) {
+                return Err(param_err(format!("AC sweep needs 0 < fStart < fStop, got fStart {f1} Hz, fStop {f2} Hz."), "Use for example fStart 1, fStop 1meg."));
+            }
+            if ppd < 1.0 {
+                return Err(param_err(format!("AC points per decade must be at least 1, got {ppd}."), "Use for example 20."));
+            }
             (format!(".ac dec {} {} {}", ppd as u32, crate::text::fmt_num(f1), crate::text::fmt_num(f2)), Some(src))
         }
         "dc" => {
             let src = text(&["source", "src"]).ok_or_else(|| bad("DC sweep needs a source part."))?;
-            let a = num(&["start"]).ok_or_else(|| bad("DC sweep needs start."))?;
-            let b = num(&["stop"]).ok_or_else(|| bad("DC sweep needs stop."))?;
-            let st = num(&["step"]).unwrap_or((b - a) / 100.0);
+            let a = strict(&["start"])?.ok_or_else(|| bad("DC sweep needs start."))?;
+            let b = strict(&["stop"])?.ok_or_else(|| bad("DC sweep needs stop."))?;
+            let st = strict(&["step"])?.unwrap_or((b - a) / 100.0);
+            if st == 0.0 || (b - a) / st < 0.0 {
+                return Err(param_err(format!("DC sweep step {st} does not move from {a} to {b}."), "Use a non-zero step with the same sign as stop - start."));
+            }
             (format!(".dc {} {} {} {}", spice_src(&src), crate::text::fmt_num(a), crate::text::fmt_num(b), crate::text::fmt_num(st)), None)
         }
         other => return Err(bad(&format!("Unknown analysis `{other}` (op, tran, ac, dc)."))),
@@ -958,6 +981,30 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Bad numbers are refused before a deck exists, as in the built-in engine's path.
+    #[test]
+    fn analysis_parameters_are_checked() {
+        let doc = r#"{"bsc":1,"name":"t","sim":{"simulate":{"stop":1e-3}},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[]}"#;
+        use serde_json::json;
+        for (an, p, want) in [
+            ("tran", json!({"stop": "abc"}), "`stop`"),
+            ("tran", json!({"stop": "inf"}), "`stop`"),
+            ("tran", json!({"stop": -1}), "positive"),
+            ("tran", json!({"maxStep": 0}), "positive"),
+            ("tran", json!({"maxStep": "x"}), "`maxStep`"),
+            ("ac", json!({"source": "V1", "fStop": "x"}), "`fStop`"),
+            ("ac", json!({"source": "V1", "fStart": 10, "fStop": 1}), "0 < fStart"),
+            ("ac", json!({"source": "V1", "fStart": 0}), "0 < fStart"),
+            ("ac", json!({"source": "V1", "ptsPerDec": 0}), "at least 1"),
+            ("dc", json!({"source": "V1", "start": "a", "stop": 1}), "`start`"),
+            ("dc", json!({"source": "V1", "start": 0, "stop": 1, "step": 0}), "does not move"),
+            ("dc", json!({"source": "V1", "start": 0, "stop": 1, "step": -1}), "does not move"),
+        ] {
+            let e = simulate_accurate(doc, an, &p, Path::new(".")).expect_err(&format!("{an} {p}"));
+            assert!(e[0].code == "E_PARAM" && e[0].message.contains(want), "{an} {p}: {:?}", e[0]);
+        }
+    }
 
     #[test]
     fn file_options_pass_only_assignments() {
