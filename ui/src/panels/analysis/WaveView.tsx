@@ -127,6 +127,19 @@ export function WaveView(props: WaveViewProps) {
   useEffect(() => { setXrState(null); setYr([]); setYr2([]); setPhOwn(null); }, [props.resetKey]);
   useEffect(() => { if (!props.scrub) setPhOwn(null); }, [props.scrub]);
   useEffect(() => { if (cursors && !cur) { const a = fx(vx[0]), b = fx(vx[1]); setCur([ifx(a + (b - a) * 0.3), ifx(a + (b - a) * 0.7)]); } if (!cursors) setCur(null); }, [cursors]);
+  // a new run over another range: a zoom window past its end would show an empty plot, and cursors or a playhead there
+  // could not be reached (the live scope's x moves all the time and has its own window)
+  useEffect(() => {
+    if (live || !n) return;
+    const [a, b] = fullX;
+    if (xr) {
+      const lo = Math.max(a, xr[0]), hi = Math.min(b, xr[1]);
+      if (!(hi > lo)) { setXr(null); setYr([]); setYr2([]); }
+      else if (lo !== xr[0] || hi !== xr[1]) setXr([lo, hi]);
+    }
+    if (cur && (cur[0] < a || cur[0] > b || cur[1] < a || cur[1] > b)) { const fa = fx(a), fb = fx(b); setCur([ifx(fa + (fb - fa) * 0.3), ifx(fa + (fb - fa) * 0.7)]); }
+    if (phOwn !== null && (phOwn < a || phOwn > b)) setPhOwn(null);
+  }, [fullX[0], fullX[1]]);
   const lastZoom = useRef(props.zoomCmd?.n ?? 0);
   useEffect(() => {
     const z = props.zoomCmd;
