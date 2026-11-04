@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { activeTool, openMenu } from '@/state/ui';
 import { getCommand, runCommand, commandsVersion, type Command } from './commands';
+import { stepValues } from '@/panels/analysis/engineRun';
 import { Icon } from './icons';
 import { running, speed, simTime, dt, sim } from './adapters';
 import { currentSpeed, setCurrentSpeed } from '@/editor/signals';
@@ -130,7 +131,7 @@ function CompactTimebase() {
 
 function stepLabel(): string {
   const p = analysisParams.value.step;
-  const n = (p.values || '').split(',').filter(s => s.trim()).length;
+  const n = stepValues(p.values || '').values.length;
   return `${(p.param || '').split('.')[0]} ×${n}`;
 }
 function acLabel(): string {
@@ -181,14 +182,15 @@ const GROUPS: Group[] = [
   { id: 'step', prio: 0, cls: 'last', cmds: ['analysis.step'], render: () => <button class="anbtn" title="Parameter step setup (Shift+F7 runs it)" onClick={() => openSetup('step')}><code>.step</code>{stepLabel()}</button> },
 ];
 
+const abovePos = (x: number) => (x > 0 ? null : 'must be above zero');
 /** "Simulate for [200 ms] max step [1 µs] [Simulate F5]"; compact: the fields without their labels (named in the tooltip). */
 function SimulateGroup({ compact = false }: { compact?: boolean }) {
     const p = analysisParams.value.tran;
     return <div class="simgrp" title={compact ? 'Simulate for (stop time) · maximum step' : undefined}>
       {!compact && <span class="simlab">Simulate for</span>}
-      <EngInput class="simfield" label="Simulate for" unit="s" value={p.stop} onChange={v => setParam('tran', 'stop', v)} />
+      <EngInput class="simfield" label="Simulate for" unit="s" value={p.stop} validate={abovePos} onChange={v => setParam('tran', 'stop', v)} />
       {!compact && <span class="simlab">max step</span>}
-      <EngInput class="simfield" label="Maximum step" unit="s" value={p.maxStep} onChange={v => setParam('tran', 'maxStep', v)} />
+      <EngInput class="simfield" label="Maximum step" unit="s" value={p.maxStep} validate={abovePos} onChange={v => setParam('tran', 'maxStep', v)} />
       {analysisBusy.value
         // one width running or idle (QL-26): the toolbar does not shift when a run starts
         ? <button class="simbtn busy" style={SIMBTN_W} title={`A simulation is running (${((runStatus.value?.elapsedMs ?? 0) / 1000).toFixed(0)} s): click to cancel it`} onClick={cancelAnalysis}>
