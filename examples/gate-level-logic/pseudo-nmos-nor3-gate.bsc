@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Pseudo-NMOS 3-input NOR: a grounded-gate PMOS load",
+  "category": "Gate-level logic",
+  "description": "Pseudo-NMOS logic keeps the compact pull-down network of NMOS logic but replaces the load by a PMOS whose gate is simply tied to ground, so it is always on. Three parallel N-channel transistors make a NOR3 with only four transistors instead of six, at the price of static current while the output is low and a low level above 0 V. A, B and C step through all eight combinations.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VA","type":"vsquare","pins":[[8,9],[8,13]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VB","type":"vsquare","pins":[[8,21],[8,25]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VC","type":"vsquare","pins":[[8,33],[8,37]],"p":{"vlo":0,"vhi":5,"freq":250}},
+    {"id":"VDD5","type":"vdc","pins":[[8,45],[8,49]],"p":{"v":5}},
+    {"id":"MP","type":"pmos","pins":[[17,13],[14,11],[17,9]],"p":{"vto":-1,"kp":0.006,"lambda":0.01}},
+    {"id":"MA","type":"nmos","pins":[[17,21],[14,23],[17,25]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
+    {"id":"MB","type":"nmos","pins":[[26,21],[23,23],[26,25]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
+    {"id":"MC","type":"nmos","pins":[[35,21],[32,23],[35,25]],"p":{"vto":1,"kp":0.04,"lambda":0.01}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,25]]},
+    {"id":"GND3","type":"gnd","pins":[[8,37]]},
+    {"id":"GND4","type":"gnd","pins":[[8,49]]},
+    {"id":"GND5","type":"gnd","pins":[[14,11]]},
+    {"id":"GND6","type":"gnd","pins":[[17,25]]},
+    {"id":"GND7","type":"gnd","pins":[[26,25]]},
+    {"id":"GND8","type":"gnd","pins":[[35,25]]}
+  ],
+  "wires": [
+    [8,44,8,45], [17,8,17,9], [8,19,8,21], [8,19,18,19], [18,19,18,23], [18,23,23,23],
+    [6,9,8,9], [6,9,6,28], [6,28,10,28], [10,23,10,28], [10,23,14,23], [17,13,17,18],
+    [17,18,17,21], [17,18,26,18], [26,18,26,20], [26,20,26,21], [26,20,35,20], [35,20,35,21],
+    [8,33,27,33], [27,23,27,33], [27,23,32,23]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,44]},
+    {"name":"VCC","at":[17,8]},
+    {"name":"A","at":[8,9]},
+    {"name":"B","at":[8,21]},
+    {"name":"C","at":[8,33]},
+    {"name":"NOR3","at":[17,13]}
+  ],
+  "probes": [
+    {"label":"A","kind":"v","at":[8,9]},
+    {"label":"B","kind":"v","at":[8,21]},
+    {"label":"C","kind":"v","at":[8,33]},
+    {"label":"NOR3","kind":"v","at":[17,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,56],"text":"MP is always on (gate at ground) and is weak (kp 6 times smaller than each pull-down). The output is high only when A = B = C = 0.","size":0.5}
+  ]
+}

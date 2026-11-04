@@ -100,6 +100,7 @@ class Run {
   each(period, n, fn, { phase = 0.9, t0 = 0 } = {}) {
     const bad = [];
     for (let k = 0; k < n; k++) { const t = t0 + (k + phase) * period, m = fn(t, k); if (m) bad.push(`k=${k} t=${(t * 1e3).toFixed(3)} ms: ${m}`); }
+    this.logs.push(`${n} states sampled, ${bad.length} mismatches`);
     return bad.slice(0, 6);
   }
   /** Truth table check on free-running inputs: reads the input bits at each sample, fn(bits) -> {net: bit}; all input combinations must occur. */
@@ -111,6 +112,7 @@ class Run {
       for (const [net, want] of Object.entries(fn(bits, k))) { if (want === undefined || want === null) continue; const got = this.b(net, t, thr); if (got !== want) bad.push(`inputs ${bits.join('')} (t=${(t * 1e3).toFixed(3)} ms): ${net} = ${got}, expected ${want}`); }
     }
     if (n >= 2 ** ins.length && seen.size < 2 ** ins.length) bad.push(`only ${seen.size} of ${2 ** ins.length} input combinations occurred`);
+    this.logs.push(`truth table: ${n} samples, ${seen.size} input combinations, ${bad.length} mismatches`);
     return bad.slice(0, 6);
   }
   /** time-weighted fraction of [t0, t1] in which `net` is above thr (PWM duty) */
@@ -143,6 +145,7 @@ class Run {
       for (const [net, w] of Object.entries(want)) { if (w === undefined || w === null) continue; const g = this.b(net, t + settle, thr); if (g !== w) bad.push(`edge ${k} (t=${(t * 1e3).toFixed(4)} ms) before ${JSON.stringify(before)}: ${net} = ${g}, expected ${w}`); }
     }
     if (!n) bad.push('no clock edges were checked');
+    this.logs.push(`${n} clock edges checked, ${bad.length} mismatches`);
     return bad.slice(0, 6);
   }
   /** Level-sensitive latch: while `en` is active q follows d (sampled at 80 % of each active interval); while inactive q must stay constant. */

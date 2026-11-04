@@ -1,0 +1,55 @@
+{
+  "bsc": 1,
+  "name": "CMOS SR latch built from two transistor-level NOR gates",
+  "category": "Gate-level logic",
+  "description": "Each NOR gate is four transistors (two PMOS in series, two NMOS in parallel); cross-coupling the outputs into the other gate's input stores one bit. A pulse on S sets Q, a pulse on R resets it, and between pulses both inputs are low and the latch simply remembers.",
+  "sim": {"dt":0.000005,"speed":0.0004,"vRange":5,"simulate":{"stop":0.006,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VS","type":"vpwl","pins":[[8,21],[8,25]],"p":{"points":[[0,0],[0.0005,0],[0.000501,5],[0.0015,5],[0.001501,0],[0.004,0],[0.004001,5],[0.0044,5],[0.004401,0],[1,0]]}},
+    {"id":"VR","type":"vpwl","pins":[[8,33],[8,37]],"p":{"points":[[0,0],[0.0025,0],[0.002501,5],[0.0035,5],[0.003501,0],[0.0046,0],[0.004601,5],[0.005,5],[0.005001,0],[1,0]]}},
+    {"id":"VDD5","type":"vdc","pins":[[8,45],[8,49]],"p":{"v":5}},
+    {"id":"P1A","type":"pmos","pins":[[17,13],[14,11],[17,9]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"P1B","type":"pmos","pins":[[17,25],[14,23],[17,21]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"N1A","type":"nmos","pins":[[17,33],[14,35],[17,37]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"N1B","type":"nmos","pins":[[26,33],[23,35],[26,37]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"P2A","type":"pmos","pins":[[35,13],[32,11],[35,9]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"P2B","type":"pmos","pins":[[35,25],[32,23],[35,21]],"p":{"vto":-1,"kp":0.02,"lambda":0.01}},
+    {"id":"N2A","type":"nmos","pins":[[35,33],[32,35],[35,37]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"N2B","type":"nmos","pins":[[44,33],[41,35],[44,37]],"p":{"vto":1,"kp":0.02,"lambda":0.01}},
+    {"id":"GND1","type":"gnd","pins":[[8,25]]},
+    {"id":"GND2","type":"gnd","pins":[[8,37]]},
+    {"id":"GND3","type":"gnd","pins":[[8,49]]},
+    {"id":"GND4","type":"gnd","pins":[[17,37]]},
+    {"id":"GND5","type":"gnd","pins":[[26,37]]},
+    {"id":"GND6","type":"gnd","pins":[[35,37]]},
+    {"id":"GND7","type":"gnd","pins":[[44,37]]}
+  ],
+  "wires": [
+    [8,44,8,45], [17,8,17,9], [35,8,35,9], [17,13,17,21], [35,13,35,21], [8,33,10,33],
+    [10,33,10,35], [10,35,12,35], [12,35,14,35], [12,11,12,35], [12,11,14,11], [17,25,17,32],
+    [17,32,17,33], [17,32,26,32], [26,32,26,33], [26,23,26,31], [26,31,26,32], [26,23,32,23],
+    [26,31,36,31], [36,31,36,35], [36,35,41,35], [13,23,14,23], [13,23,13,27], [13,27,18,27],
+    [18,27,18,35], [18,35,22,35], [22,35,23,35], [22,35,22,40], [22,40,27,40], [27,32,27,40],
+    [27,32,35,32], [35,32,35,33], [35,25,35,30], [35,30,35,32], [35,30,44,30], [44,30,44,33],
+    [8,7,8,21], [8,7,22,7], [22,7,22,11], [22,11,32,11], [6,21,8,21], [6,21,6,41],
+    [6,41,28,41], [28,35,28,41], [28,35,32,35]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,44]},
+    {"name":"VCC","at":[17,8]},
+    {"name":"VCC","at":[35,8]},
+    {"name":"S","at":[8,21]},
+    {"name":"R","at":[8,33]},
+    {"name":"Q","at":[17,25]},
+    {"name":"QB","at":[14,23]}
+  ],
+  "probes": [
+    {"label":"S","kind":"v","at":[8,21]},
+    {"label":"R","kind":"v","at":[8,33]},
+    {"label":"Q","kind":"v","at":[17,25]},
+    {"label":"QB","kind":"v","at":[14,23]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,56],"text":"S pulses at 0.5 ms and 4.0 ms (set), R at 2.5 ms and 4.6 ms (reset). Q holds its value between pulses; QB is always the opposite.","size":0.5}
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "bsc": 1,
+  "name": "BCD to excess-3 code converter from gates",
+  "category": "Gate-level logic",
+  "description": "Excess-3 is BCD plus three, a self-complementing code used in early decimal machines: the nines' complement is a plain bit inversion. Four small expressions do the conversion: Y0 = NOT x0, Y1 = x1 xnor x0, Y2 = x2 xor (x1 + x0), Y3 = x3 + x2 (x1 + x0). A counter feeds the digits 0 to 9; each result is the input plus 3.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VCLK","type":"vsquare","pins":[[8,21],[8,25]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VDD5","type":"vdc","pins":[[8,33],[8,37]],"p":{"v":5}},
+    {"id":"CNT","type":"counter4","pins":[[14,23],[20,20],[20,22],[20,24],[20,26]]},
+    {"id":"N0","type":"gate","variant":"inv","pins":[[26,11],[32,11]]},
+    {"id":"XN","type":"gate","variant":"xnor2","pins":[[26,22],[26,24],[32,23]]},
+    {"id":"O1","type":"gate","variant":"or2","pins":[[26,34],[26,36],[32,35]]},
+    {"id":"XO","type":"gate","variant":"xor2","pins":[[38,34],[38,36],[44,35]]},
+    {"id":"A1","type":"gate","variant":"and2","pins":[[38,46],[38,48],[44,47]]},
+    {"id":"O2","type":"gate","variant":"or2","pins":[[50,46],[50,48],[56,47]]},
+    {"id":"GND1","type":"gnd","pins":[[8,25]]},
+    {"id":"GND2","type":"gnd","pins":[[8,37]]}
+  ],
+  "wires": [
+    [8,32,8,33], [32,11,33,11], [32,23,33,23], [44,35,45,35], [56,47,57,47], [44,47,45,47],
+    [45,47,45,48], [45,48,50,48], [8,21,10,21], [10,21,10,23], [10,23,14,23], [20,22,24,22],
+    [24,22,26,22], [24,22,24,34], [24,34,26,34], [32,35,33,35], [33,35,33,36], [33,36,36,36],
+    [36,36,38,36], [36,36,36,48], [36,48,38,48], [20,20,23,20], [23,20,25,20], [25,20,38,20],
+    [38,20,38,25], [26,25,38,25], [26,24,26,25], [25,11,25,20], [25,11,26,11], [23,20,23,36],
+    [23,36,26,36], [20,24,22,24], [22,24,22,37], [22,37,34,37], [34,34,34,37], [34,34,38,34],
+    [34,37,38,37], [38,37,38,46], [20,26,21,26], [21,26,21,49], [21,49,62,49], [62,45,62,49],
+    [50,45,62,45], [50,45,50,46]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,32]},
+    {"name":"Y0","at":[33,11]},
+    {"name":"Y1","at":[33,23]},
+    {"name":"Y2","at":[45,35]},
+    {"name":"Y3","at":[57,47]},
+    {"name":"X0","at":[20,20]},
+    {"name":"X1","at":[20,22]},
+    {"name":"X2","at":[20,24]},
+    {"name":"X3","at":[20,26]}
+  ],
+  "probes": [
+    {"label":"X0","kind":"v","at":[20,20]},
+    {"label":"X1","kind":"v","at":[20,22]},
+    {"label":"X2","kind":"v","at":[20,24]},
+    {"label":"X3","kind":"v","at":[20,26]},
+    {"label":"Y0","kind":"v","at":[32,11]},
+    {"label":"Y1","kind":"v","at":[32,23]},
+    {"label":"Y2","kind":"v","at":[44,35]},
+    {"label":"Y3","kind":"v","at":[56,47]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,52],"text":"Y = X + 3 for X = 0..9 (the counter runs on to 15, where the code is not defined).","size":0.5}
+  ]
+}

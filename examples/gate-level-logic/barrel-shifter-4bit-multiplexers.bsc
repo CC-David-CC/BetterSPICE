@@ -1,0 +1,70 @@
+{
+  "bsc": 1,
+  "name": "4-bit barrel shifter from two stages of 2-to-1 multiplexers",
+  "category": "Gate-level logic",
+  "description": "A barrel shifter moves a word by any amount in one step: the first stage of four 2-to-1 multiplexers (one 74157) shifts left by 0 or 1 (control S0), the second by 0 or 2 (control S1), so shifts of 0 to 3 positions need only eight multiplexer cells and no clock. The data word is 1011; the shift amount counts 0, 1, 2, 3 and zeros fill in from the right.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VS0","type":"vsquare","pins":[[8,20],[8,24]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VS1","type":"vsquare","pins":[[8,32],[8,36]],"p":{"vlo":0,"vhi":5,"freq":500}},
+    {"id":"VDD5","type":"vdc","pins":[[8,44],[8,48]],"p":{"v":5}},
+    {"id":"U1","type":"logic","variant":"157","pins":[[14,13],[14,15],[14,17],[20,19],[14,19],[14,21],[20,21],[17,35],[20,23],[14,23],[14,25],[20,25],[14,27],[14,29],[14,31],[17,9]]},
+    {"id":"U2","type":"logic","variant":"157","pins":[[26,13],[26,15],[26,17],[32,19],[26,19],[26,21],[32,21],[29,35],[32,23],[26,23],[26,25],[32,25],[26,27],[26,29],[26,31],[29,9]]},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"GND2","type":"gnd","pins":[[8,36]]},
+    {"id":"GND3","type":"gnd","pins":[[8,48]]},
+    {"id":"GND4","type":"gnd","pins":[[14,17]]},
+    {"id":"GND5","type":"gnd","pins":[[17,35]]},
+    {"id":"GND6","type":"gnd","pins":[[14,25]]},
+    {"id":"GND7","type":"gnd","pins":[[14,27]]},
+    {"id":"GND8","type":"gnd","pins":[[14,31]]},
+    {"id":"GND9","type":"gnd","pins":[[26,17]]},
+    {"id":"GND10","type":"gnd","pins":[[26,21]]},
+    {"id":"GND11","type":"gnd","pins":[[29,35]]},
+    {"id":"GND12","type":"gnd","pins":[[26,31]]}
+  ],
+  "wires": [
+    [8,43,8,44], [13,15,14,15], [13,19,14,19], [13,21,14,21], [13,23,14,23], [13,29,14,29],
+    [17,8,17,9], [29,8,29,9], [32,19,33,19], [32,21,33,21], [32,23,33,23], [32,25,33,25],
+    [20,23,22,23], [22,23,22,25], [22,25,26,25], [20,25,21,25], [21,25,21,29], [21,29,26,29],
+    [8,13,8,20], [8,13,14,13], [20,19,21,19], [21,15,21,19], [21,15,24,15], [24,15,26,15],
+    [24,15,24,23], [24,23,26,23], [20,21,22,21], [22,19,22,21], [22,19,23,19], [23,19,26,19],
+    [23,19,23,27], [23,27,26,27], [6,32,8,32], [6,7,6,32], [6,7,22,7], [22,7,22,13],
+    [22,13,26,13]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,43]},
+    {"name":"VCC","at":[13,15]},
+    {"name":"VCC","at":[13,19]},
+    {"name":"VCC","at":[13,21]},
+    {"name":"VCC","at":[13,23]},
+    {"name":"VCC","at":[13,29]},
+    {"name":"VCC","at":[17,8]},
+    {"name":"VCC","at":[29,8]},
+    {"name":"Y0","at":[33,19]},
+    {"name":"Y1","at":[33,21]},
+    {"name":"Y2","at":[33,23]},
+    {"name":"Y3","at":[33,25]},
+    {"name":"S0","at":[8,20]},
+    {"name":"S1","at":[8,32]},
+    {"name":"M0","at":[20,19]},
+    {"name":"M1","at":[20,21]},
+    {"name":"M2","at":[20,23]},
+    {"name":"M3","at":[20,25]}
+  ],
+  "probes": [
+    {"label":"S0","kind":"v","at":[8,20]},
+    {"label":"S1","kind":"v","at":[8,32]},
+    {"label":"M0","kind":"v","at":[20,19]},
+    {"label":"M1","kind":"v","at":[20,21]},
+    {"label":"M2","kind":"v","at":[20,23]},
+    {"label":"M3","kind":"v","at":[20,25]},
+    {"label":"Y0","kind":"v","at":[32,19]},
+    {"label":"Y1","kind":"v","at":[32,21]},
+    {"label":"Y2","kind":"v","at":[32,23]},
+    {"label":"Y3","kind":"v","at":[32,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,55],"text":"Stage 1 shifts left by S0 (M = D << S0), stage 2 by 2 x S1: Y = (1011b << (S0 + 2 S1)) and 1111b, zeros in from the right.","size":0.5}
+  ]
+}

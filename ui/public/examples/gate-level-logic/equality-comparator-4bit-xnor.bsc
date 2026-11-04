@@ -1,0 +1,49 @@
+{
+  "bsc": 1,
+  "name": "4-bit equality comparator: four XNOR gates and an AND",
+  "category": "Gate-level logic",
+  "description": "Each XNOR gate says whether one pair of bits matches; the AND of the four results is 1 only when the two words are identical. The word A is fixed at 1010 (10) and B counts from 0 to 15: EQ pulses high for exactly one count, when B = 10.",
+  "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.008,"maxStep":0.00001}},
+  "parts": [
+    {"id":"VCLK","type":"vsquare","pins":[[8,21],[8,25]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"VDD5","type":"vdc","pins":[[8,33],[8,37]],"p":{"v":5}},
+    {"id":"CNT","type":"counter4","pins":[[14,23],[20,20],[20,22],[20,24],[20,26]]},
+    {"id":"XN0","type":"gate","variant":"xnor2","pins":[[26,10],[26,12],[32,11]]},
+    {"id":"XN1","type":"gate","variant":"xnor2","pins":[[26,22],[26,24],[32,23]]},
+    {"id":"XN2","type":"gate","variant":"xnor2","pins":[[26,34],[26,36],[32,35]]},
+    {"id":"XN3","type":"gate","variant":"xnor2","pins":[[26,46],[26,48],[32,47]]},
+    {"id":"AND","type":"gate","variant":"and4","pins":[[38,20],[38,22],[38,24],[38,26],[44,23]]},
+    {"id":"GND1","type":"gnd","pins":[[8,25]]},
+    {"id":"GND2","type":"gnd","pins":[[8,37]]},
+    {"id":"GND3","type":"gnd","pins":[[26,10]]},
+    {"id":"GND4","type":"gnd","pins":[[26,34]]}
+  ],
+  "wires": [
+    [8,32,8,33], [25,22,26,22], [25,46,26,46], [44,23,45,23], [32,23,33,23], [33,22,33,23],
+    [33,22,38,22], [8,21,10,21], [10,21,10,23], [10,23,14,23], [20,22,21,22], [21,22,21,23],
+    [21,23,22,23], [22,23,22,24], [22,24,26,24], [20,20,26,20], [26,12,26,20], [32,11,38,11],
+    [38,11,38,20], [32,35,33,35], [33,24,33,35], [33,24,38,24], [20,24,21,24], [21,24,21,25],
+    [21,25,22,25], [22,25,22,36], [22,36,26,36], [32,47,38,47], [38,26,38,47], [20,26,21,26],
+    [21,26,21,28], [20,28,21,28], [20,28,20,48], [20,48,26,48]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,32]},
+    {"name":"VCC","at":[25,22]},
+    {"name":"VCC","at":[25,46]},
+    {"name":"EQ","at":[45,23]},
+    {"name":"B0","at":[20,20]},
+    {"name":"B1","at":[20,22]},
+    {"name":"B2","at":[20,24]},
+    {"name":"B3","at":[20,26]}
+  ],
+  "probes": [
+    {"label":"B0","kind":"v","at":[20,20]},
+    {"label":"B1","kind":"v","at":[20,22]},
+    {"label":"B2","kind":"v","at":[20,24]},
+    {"label":"B3","kind":"v","at":[20,26]},
+    {"label":"EQ","kind":"v","at":[44,23]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,52],"text":"A = 1010 is wired to the XNOR inputs (VCC / ground). EQ is high only in the 11th count (B = 10).","size":0.5}
+  ]
+}
