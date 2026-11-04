@@ -1128,6 +1128,39 @@ fn normalise_vec_name(raw: &str) -> (String, String) {
     (format!("V({})", raw.to_ascii_uppercase()), "V".into())
 }
 
+/// Log files ngspice's BSIM3 / BSIM4 model checks write into the working folder, which is the circuit's folder when the
+/// app was started by a double click on it (`b3v32check.log`, `b3v3_1check.log`, `b4v6check.log`, `bsim4.out`).
+fn is_model_log(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    ((n.starts_with("b3v") || n.starts_with("b4v")) && n.ends_with("check.log")) || (n.starts_with("bsim4") && n.ends_with(".out"))
+}
+
+/// Move the model-check logs a run left in the working folder (written since `since`) to `<temp>/bspice-ngspice-logs`.
+/// The working folder itself is not changed (other threads read relative paths, and a run can take seconds). Errors are
+/// ignored: a log left behind is only clutter.
+pub fn tidy_model_logs(since: std::time::SystemTime) {
+    let Ok(cwd) = std::env::current_dir() else { return };
+    let Ok(rd) = std::fs::read_dir(&cwd) else { return };
+    let to = std::env::temp_dir().join("bspice-ngspice-logs");
+    // file times can be coarse (FAT: 2 s)
+    let since = since.checked_sub(Duration::from_secs(2)).unwrap_or(since);
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if !is_model_log(&name) || !e.file_type().map(|t| t.is_file()).unwrap_or(false) {
+            continue;
+        }
+        if e.metadata().and_then(|m| m.modified()).map(|t| t < since).unwrap_or(true) {
+            continue;
+        }
+        let _ = std::fs::create_dir_all(&to);
+        let dest = to.join(&name);
+        let _ = std::fs::remove_file(&dest);
+        if std::fs::rename(e.path(), &dest).is_err() && std::fs::copy(e.path(), &dest).is_ok() {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// Run a netlist given as one string and return **all** vectors of the resulting plot.
 ///
 /// `analysis`: `None` when the netlist already holds its analysis card; otherwise a card such as
@@ -1177,9 +1210,13 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
         return Err(cancelled_err());
     }
     // progress() reports this run until the guard drops (also on every early return)
-    struct Active;
+    let began = std::time::SystemTime::now();
+    struct Active(std::time::SystemTime);
     impl Drop for Active {
         fn drop(&mut self) {
+            // BSIM3 / BSIM4 model checks write their log into the working folder (the circuit's folder, after a double
+            // click): the ones this run wrote go to the temp folder
+            tidy_model_logs(self.0);
             ACTIVE.store(false, Ordering::SeqCst);
             CANCEL.store(false, Ordering::SeqCst);
             *ACTIVE_GROUP.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -1197,7 +1234,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     }
     *ACTIVE_GROUP.lock().unwrap_or_else(|e| e.into_inner()) = job_group();
     ACTIVE.store(true, Ordering::SeqCst);
-    let _active = Active;
+    let _active = Active(began);
     let mut lines: Vec<String> = netlist.lines().map(|l| l.to_string()).collect();
     if let Some(card) = analysis {
         let card = card.trim();
