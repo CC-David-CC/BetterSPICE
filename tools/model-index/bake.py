@@ -11,6 +11,7 @@ Usage (after index.py, `bspice models reshard`, `bspice models validate` and `bs
     python -I tools/model-index/bake.py [--catalog ui/public/catalog] [--check tools/model-index/check-report.json]
 index.py calls bake() itself, so a rebuilt catalog keeps the fields.
 """
+import time
 import argparse
 import glob
 import json
@@ -60,6 +61,18 @@ def load_replacements(path):
         return json.load(fh).get("replacements", {})
 
 
+def open_retry(p, tries=20):
+    """Open for writing. On Windows a file written a moment ago can refuse a new open for a few seconds (Errno 22, a
+    scanner still holds it): index.py writes a shard and bakes it straight after, and that killed a rebuild."""
+    for k in range(tries):
+        try:
+            return open(p, "w", encoding="utf-8", newline="\n")
+        except OSError:
+            if k == tries - 1:
+                raise
+            time.sleep(0.5)
+
+
 def bake(cat, check=None, quiet=False, replacements=os.path.join(HERE, "replacements.json")):
     with open(os.path.join(cat, "categories.json"), encoding="utf-8") as fh:
         cats = json.load(fh)
@@ -98,7 +111,7 @@ def bake(cat, check=None, quiet=False, replacements=os.path.join(HERE, "replacem
                     counts["replaced"] += 1
                 else:
                     e.pop("replacedBy", None)
-            with open(p, "w", encoding="utf-8", newline="\n") as fh:
+            with open_retry(p) as fh:
                 json.dump(arr, fh, ensure_ascii=False, separators=(",", ":"))
     cats.setdefault("optional_fields", {})["st"] = "validation status: w works, c converted, e encrypted, b broken, p Cadence-encrypted and runs in PSpice (bake.py)"
     cats["optional_fields"]["issue"] = "why the entry cannot be used as listed (bspice models check, bake.py)"
