@@ -324,8 +324,9 @@ export function removeExtraTraces() {
 
 /** Per-circuit defaults: the setups saved in doc.sim (simulate, ac, dc, op, step, fft; the last analysis kind in
  *  doc.sim.analysis) fill the setup when a circuit opens; what the file does not set comes from its parts. */
-function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; method?: string; uic?: boolean | string }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }, kindToo = true) {
-  const p = { ...analysisParams.peek() };
+function docDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: number; method?: string; uic?: boolean | string }; ac?: { source?: string; fStart?: number; fStop?: number; ppd?: number; out?: string } } }): Record<AnalysisKind, Params> {
+  // (the convergence aids of the operating point too: "off" in one circuit must not carry over to the next one opened)
+  const p = { ...analysisParams.peek(), op: defaults('op') };
   const s = d.sim?.simulate, a = d.sim?.ac;
   const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? engText(v) : typeof v === 'string' && v ? v : undefined);
   // method (trap | gear | be) and uic (start from initial conditions: a power-up from 0 V, no operating point) too
@@ -355,9 +356,18 @@ function applyDocDefaults(d: { sim?: { simulate?: { stop?: number; maxStep?: num
   // "Use data from" inside the run: half the transient when the default is past it
   const stop = parseEng(p.tran.stop);
   if (isFinite(stop) && parseEng(p.fft.from) >= stop * 0.5) p.fft.from = engText(+(stop / 2).toPrecision(3));
-  analysisParams.value = readSetups(d.sim as Record<string, any> | undefined, p);
+  return p;
+}
+function applyDocDefaults(d: Parameters<typeof docDefaults>[0], kindToo = true) {
+  analysisParams.value = readSetups(d.sim as Record<string, any> | undefined, docDefaults(d));
   const k = (d.sim as any)?.analysis;
   if (kindToo && typeof k === 'string' && k in SIM_KEY) analysisKind.value = k as AnalysisKind;
+}
+/** "Reset tab": what a new circuit with these parts starts from, naming its own source and probes (a fixed V1 was an
+ *  error in a circuit without one). */
+export function resetSetup(kind: AnalysisKind) {
+  const p = docDefaults({ ...root.peek(), sim: undefined })[kind];
+  for (const f of FIELDS[kind]) setParam(kind, f.key, p[f.key] ?? f.def);
 }
 // undo / redo (or an agent) changed the saved setups: the dialog follows the circuit
 let simSeen = root.peek().sim as Record<string, any> | undefined;
