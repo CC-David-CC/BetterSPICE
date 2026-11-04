@@ -1183,8 +1183,12 @@ export function freeOffset(doc: BscDoc, src: ClipSrc, tries: Pt[]): Pt {
     return false;
   };
   for (const t of tries) if (!clash(t[0], t[1])) return t;
+  // none of the tries is free: further along the row of the last one, a copy's width plus 4 at a time, to the first
+  // free spot (the same spot every time stacked the 11th and later pastes on one another)
   const xs = pts.map(q => q[0]), last = tries[tries.length - 1] || [0, 0];
-  return [last[0] + Math.max(...xs, 0) - Math.min(...xs, 0) + 4, last[1]];
+  const stride = Math.max(...xs, 0) - Math.min(...xs, 0) + 4;
+  for (let k = 1; k < 1000; k++) if (!clash(last[0] + k * stride, last[1])) return [last[0] + k * stride, last[1]];
+  return [last[0] + stride, last[1]];
 }
 
 export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { ops: Op[]; ids: string[] } {
