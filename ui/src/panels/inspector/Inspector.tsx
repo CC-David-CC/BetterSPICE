@@ -83,6 +83,8 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
         <label class="insp-lab" for={`f-${d.key}`}>{d.label}</label>
         <select id={`f-${d.key}`} class="input" value={mixed ? '' : String(raw)} onChange={e => { const v = (e.currentTarget as HTMLSelectElement).value; if (v !== '') set(isFinite(Number(v)) ? Number(v) : v); }}>
           {mixed && <option value="">mixed</option>}
+          {/* a value the list does not name (an LED's amber, a doubler) is shown as it is: the select fell back to the first entry */}
+          {!mixed && !d.options.includes(String(raw)) && <option value={String(raw)}>{String(raw)}</option>}
           {d.options.map(o => <option key={o} value={o}>{yesNo(d.options!) ? (o === '0' ? 'No' : 'Yes') : o}</option>)}
         </select>
         {d.note && <span class="insp-note">{d.note}</span>}

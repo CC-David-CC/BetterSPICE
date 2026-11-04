@@ -425,6 +425,7 @@ function AdvancedTab({ part }: { part: Part }) {
                 <div class="aval">
                   {d.options ? (
                     <select id={id} class="input" value={String(raw)} onChange={e => { const x = (e.currentTarget as HTMLSelectElement).value; setParam(part.id, d.key, isFinite(Number(x)) ? Number(x) : x); }}>
+                      {!d.options.includes(String(raw)) && <option value={String(raw)}>{String(raw)}</option>}
                       {d.options.map(o => <option key={o} value={o}>{yesNo(d.options!) ? (o === '0' ? 'No' : 'Yes') : o}</option>)}
                     </select>
                   ) : !isNum ? (
