@@ -732,6 +732,10 @@ pub struct Cmc {
 
 impl Cmc {
     pub fn build(p: &Part) -> Result<Box<dyn Device>, Diag> {
+        // a curve entered from the datasheet runs as the fitted network (cmc_curve.rs)
+        if super::cmc_curve::has_curve(p) {
+            return super::cmc_curve::CmcCurve::build(p);
+        }
         let l = p.num("l", 1e-3);
         let dcr = p.num("dcr", 0.05);
         let n = [p.nets[0], p.nets[1], p.nets[2], p.nets[3]];

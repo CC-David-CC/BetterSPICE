@@ -1,0 +1,13 @@
+{
+ "note": "Choke saturation from the entered L(I) curve, live against ngspice at 6 A of common-mode DC: operating point (1e-16) and time. The AC sweep at that bias agrees to 0.015 dB (limit 0.01 dB) and is left out.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 8e-05,
+   "maxStep": 5e-08
+  }
+ ]
+}

@@ -24,6 +24,7 @@ pub mod chip_mem;
 pub mod chip_reg;
 pub mod chip_uart;
 pub mod audio;
+pub mod cmc_curve;
 pub mod common;
 pub mod ctrl;
 pub mod digital;
@@ -137,6 +138,9 @@ pub fn specs(kind: &str) -> Option<Vec<Spec>> {
 pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
     if models_b::owns(&p.kind) {
         return models_b::check_part(p, out);
+    }
+    if p.kind == "cmc" {
+        cmc_curve::check_part(p, out);
     }
     match p.kind.as_str() {
         "relay" | "relay_latch" => relay::check_part(p, out),

@@ -32,6 +32,7 @@ import { PartRating } from './PartRating';
 import { kindOf } from '@/editor/rating';
 import { WireFields } from './WireFields';
 import { XfmrEditor, XfmrCalc } from './XfmrEditor';
+import { CmcCurves } from './CmcCurves';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
 import { paramRefusal } from '@/engine/wasm';
 
@@ -246,6 +247,7 @@ export function Inspector() {
             {part.type === 'wireseg' ? <WireFields part={part} /> : PREVIEW_TYPES.has(part.type) ? <SourceFields part={part} /> : shownDefs(tl ?? basicDefs(part.type, part.variant, defs)).map(d => <Field key={d.key} part={part} d={d} all={group ?? (domParts && d.key !== 'net' ? domParts : undefined)} />)}
             <TlineExtra part={part} />
             {part.type === 'xfmr_wdg' && !group && <XfmrCalc part={part} />}
+            {part.type === 'cmc' && !group && <CmcCurves part={part} />}
             {kindOf(part) && <PartRating parts={group ?? [part]} />}
             {BLOCK_TABLE_TYPES.has(part.type) && !group && <BlockTable part={part} />}
             {defs.length === 0 && !BLOCK_TABLE_TYPES.has(part.type) && <div class="insp-note">No editable parameters here{nAll ? '; the part’s values are in All parameters' : ''}.</div>}

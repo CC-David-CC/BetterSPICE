@@ -724,6 +724,15 @@ pub fn tline_calc(kind: &str, variant: Option<String>, params_json: &str) -> JsV
     to_js(&bs_engine::devices::ext::tline_geom::calc(kind, variant.as_deref(), &m))
 }
 
+/// Common-mode choke curves (`cmcFit('{"dcr":0.05,"zcm":[[1e4,50],...],"zdm":[...],"lidc":[[0,1e-3],...]}')`): the fitted network, the
+/// fitted curves on a log grid and the errors, `{ ok, error?, freq, cm, cmPhaseDeg, dm, cmFit, dmFit, zm, zo, rdc, llk, li, elements }`.
+#[wasm_bindgen(js_name = cmcFit)]
+pub fn cmc_fit(params_json: &str) -> JsValue {
+    let m: serde_json::Map<String, serde_json::Value> = serde_json::from_str(params_json).unwrap_or_default();
+    let part = bs_engine::circuit::Part { id: "L".into(), kind: "cmc".into(), variant: None, pins: vec![], nets: vec![], p: m };
+    to_js(&bs_engine::devices::ext::cmc_curve::fit_report(&part))
+}
+
 /// Default parameters of a transmission-line geometry (what the engine assumes for missing keys).
 #[wasm_bindgen(js_name = tlineDefaults)]
 pub fn tline_defaults(kind: &str, variant: Option<String>) -> JsValue {

@@ -1,0 +1,20 @@
+{
+ "note": "Impedance curves entered on the choke, fitted to a passive network; AC and a 1mHz sine in time against ngspice.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 8e-06,
+   "maxStep": 5e-09
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10000.0,
+   "fstop": 300000000.0,
+   "ppd": 10
+  }
+ ]
+}

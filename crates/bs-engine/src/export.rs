@@ -240,6 +240,10 @@ fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String,
             out.push_str(&format!("{} {} {} {}\n", l2, m2, n(3), num(lp * ratio * ratio)));
             out.push_str(&format!("{} {} {} {}\n", elem(id, 'K'), l1, l2, num(k)));
         }
+        "cmc" => {
+            let base: String = elem(id, 'X');
+            crate::devices::ext::cmc_curve::spice_lines(p, &base, &|k| n(k), out);
+        }
         "xfmr_wdg" => {
             let base: String = elem(id, 'T');
             crate::devices::xfmr_wdg::spice_lines(p, &base, &|k| n(k), out);
