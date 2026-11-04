@@ -2,6 +2,7 @@
 // 1meg) with the unit shown while typing, a standard-values menu (E-series, supply voltages), the reason a value is
 // refused right under it, and a label that scrubs the value when dragged sideways (Shift: finer).
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { signal } from '@preact/signals';
 import { rememberPref } from '@/state/ui';
 import type { Part } from '@/shell/adapters';
@@ -44,22 +45,36 @@ export function ParamInput({ id, label, def, value, onChange, class: cls = 'inpu
   );
 }
 
-/** Standard values: a small menu under the field, the nearest one marked and scrolled to. */
+/** Standard values: a small menu under the field, the nearest one marked and scrolled to. It sits on the page body, not
+ *  in the inspector, and is placed from its measured size: right edge on the field's (so it opens leftward), shifted to
+ *  stay inside the window, above the field when there is no room below, and scrolling when there is little room. */
 function PresetMenu({ label, unit, v, values, onPick }: { label: string; unit: string; v: number; values: number[]; onPick: (v: number) => void }) {
-  const [at, setAt] = useState<{ x: number; y: number; w: number } | null>(null);
+  // the field's box when opened (left, top, right, bottom)
+  const [at, setAt] = useState<[number, number, number, number] | null>(null);
   const btn = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null);
   const near = isFinite(v) && values.length ? values.reduce((b, x) => (Math.abs(Math.log(Math.abs(x) || 1e-300) - Math.log(Math.abs(v) || 1e-300)) < Math.abs(Math.log(Math.abs(b) || 1e-300) - Math.log(Math.abs(v) || 1e-300)) ? x : b), values[0]) : NaN;
   const close = (refocus = false) => { setAt(null); if (refocus) btn.current?.focus(); };
   const open = () => {
     const r = btn.current!.closest('.pi')!.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom;
-    setAt({ x: Math.max(4, Math.min(r.right - 150, window.innerWidth - 154)), y: below > 230 ? r.bottom + 2 : Math.max(4, r.top - 232), w: Math.max(150, r.width) });
+    setAt([r.left, r.top, r.right, r.bottom]);
   };
   useLayoutEffect(() => {
-    if (!at || !menu.current) return;
-    const on = menu.current.querySelector<HTMLElement>('.on') ?? menu.current.querySelector<HTMLElement>('button');
+    const m = menu.current;
+    if (!at || !m) return;
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, gap = 4;
+    const [fl, ft, fr, fb] = at;
+    m.style.left = '0'; m.style.top = '0'; // (measured from the corner: the room to the right must not shrink it)
+    m.style.minWidth = `${Math.min(Math.max(150, fr - fl), 220)}px`;
+    m.style.maxHeight = `${Math.max(72, Math.min(228, vh - 2 * gap))}px`;
+    const w = m.offsetWidth, h = m.offsetHeight;
+    // below the field when it fits, else above, else wherever there is more room; always inside the window
+    const below = vh - fb - gap - 2, above = ft - gap - 2;
+    const top = h <= below || below >= above ? fb + 2 : ft - 2 - h;
+    m.style.top = `${Math.max(gap, Math.min(top, vh - h - gap))}px`;
+    m.style.left = `${Math.max(gap, Math.min(fr - w, vw - w - gap))}px`;
+    const on = m.querySelector<HTMLElement>('.on') ?? m.querySelector<HTMLElement>('button');
     // scroll the menu only (scrollIntoView also scrolled the inspector, and a scroll outside closes the menu)
-    if (on) { menu.current.scrollTop = on.offsetTop - menu.current.clientHeight / 2 + on.offsetHeight / 2; on.focus({ preventScroll: true }); }
+    if (on) { m.scrollTop = on.offsetTop - m.clientHeight / 2 + on.offsetHeight / 2; on.focus({ preventScroll: true }); }
   }, [at]);
   useEffect(() => {
     if (!at) return;
@@ -87,12 +102,13 @@ function PresetMenu({ label, unit, v, values, onPick }: { label: string; unit: s
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>
       </button>
       {at && (
-        <div ref={menu} class="pi-menu" role="listbox" aria-label={`${label} standard values`} style={{ left: `${at.x}px`, top: `${at.y}px`, minWidth: `${Math.min(at.w, 220)}px` }} onKeyDown={key}>
-          {values.map(x => (
-            <button key={x} type="button" role="option" aria-selected={x === near} class={(x === near ? 'on' : '') + (isFinite(v) && Math.abs(x - v) <= Math.abs(v) * 1e-6 ? ' cur' : '')}
-              onClick={() => { onPick(x); close(true); }}>{engNum(x, unit, 4)}</button>
-          ))}
-        </div>
+        createPortal(
+          <div ref={menu} class="pi-menu" role="listbox" aria-label={`${label} standard values`} onKeyDown={key}>
+            {values.map(x => (
+              <button key={x} type="button" role="option" aria-selected={x === near} class={(x === near ? 'on' : '') + (isFinite(v) && Math.abs(x - v) <= Math.abs(v) * 1e-6 ? ' cur' : '')}
+                onClick={() => { onPick(x); close(true); }}>{engNum(x, unit, 4)}</button>
+            ))}
+          </div>, document.body)
       )}
     </>
   );
