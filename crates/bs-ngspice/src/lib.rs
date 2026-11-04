@@ -789,7 +789,9 @@ pub fn allow_deck_scripts(on: bool) {
 
 /// Does the deck, after its title line, have an element card at the top level? An operating point of a deck without one
 /// is an access violation inside ngspice ("There are no vectors currently active"), which ends the whole program: Verify
-/// on an empty circuit closed the app.
+/// on an empty circuit closed the app. A card that reads a file counts: its elements are not in this text, and only a deck
+/// allowed to read files still has one ([`without_scripts`] leaves it out of the others; `bspice ngspice` on a deck that
+/// `.include`s its whole circuit was refused).
 fn has_element(lines: &[String]) -> bool {
     let mut depth = 0usize;
     for l in lines.iter().skip(1) {
@@ -799,11 +801,18 @@ fn has_element(lines: &[String]) -> bool {
             depth += 1;
         } else if t.get(..5).is_some_and(|h| h.eq_ignore_ascii_case(".ends")) {
             depth = depth.saturating_sub(1);
-        } else if depth == 0 && !t.is_empty() && !t.starts_with(['*', '.', '+', ';']) {
+        } else if depth == 0 && !t.is_empty() && (!t.starts_with(['*', '.', '+', ';']) || reads_file(t)) {
             return true;
         }
     }
     false
+}
+
+/// `.include` / `.inc` / `.lib <file>`: ngspice matches these as prefixes of the first word, in any case.
+fn reads_file(line: &str) -> bool {
+    let low = line.trim_start().to_ascii_lowercase();
+    let first = low.split_whitespace().next().unwrap_or("");
+    first.starts_with(".inc") || (first.starts_with(".lib") && low.split_whitespace().count() >= 2)
 }
 
 /// The deck with every line that makes ngspice do anything but simulate turned into a comment, and how many there
@@ -828,7 +837,7 @@ fn without_scripts<S: AsRef<str>>(lines: &[S]) -> (Vec<String>, usize) {
             block = true;
             true
         } else {
-            l.starts_with("*#") || first.starts_with(".inc") || (first.starts_with(".lib") && low.split_whitespace().count() >= 2) || low.contains("d_cosim")
+            l.starts_with("*#") || reads_file(l) || low.contains("d_cosim")
         };
         if script {
             n += 1;
@@ -1499,6 +1508,11 @@ mod tests {
         let lines = |s: &str| s.lines().map(String::from).collect::<Vec<_>>();
         assert!(has_element(&lines("* t\n.subckt S a\nR1 a 0 1\n.ends\nX1 b S\n.op")));
         assert!(has_element(&lines("* t\n  R1 a 0 1\n.op")));
+        // a deck allowed to read files may hold its whole circuit in one; the others have these lines left out first
+        assert!(has_element(&lines("* t\n.include c.inc\n.op")));
+        assert!(has_element(&lines("* t\n.LIB c.lib tt\n.op")));
+        assert!(!has_element(&without_scripts(&lines("* t\n.include c.inc\n.op")).0));
+        assert!(!has_element(&lines("* t\n.lib\n.op")), "a section line names no file");
         assert!(has_element(&lines("* \u{e9}\n\u{e9}1 a 0 1\n.op")), "a multi-byte first letter is a card to ngspice, and no panic here");
         assert!(run_ngspice("* t\nR1 a 0 1k\n.op\n.end\n", None).is_ok());
     }
