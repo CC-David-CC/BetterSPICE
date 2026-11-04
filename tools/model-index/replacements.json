@@ -1,9 +1,10 @@
 {
 "about":"catalog id -> working replacement (tools/model-index/replace.py; baked as replacedBy by bake.py)",
 "counts":{
-"broken":4161,
-"encrypted":691,
-"replaced_broken":404,
+"broken":3800,
+"encrypted":700,
+"replaced_broken":405,
+"replaced_encrypted":1,
 "external bench.json: id not in catalog":435,
 "external bench.json: used (names not comparable)":5,
 "external bench.json: original works now":4,
@@ -52,6 +53,13 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S07K420 = S07K420/SIE), Siemens, runs unmodified"
+},
+"022a48a7980a06a3":{
+"id":"51a3c5aebaf050d7",
+"mpn":"LM5155-Q1_TRANS",
+"kind":"regulator",
+"origin":"ti-pspice",
+"reason":"fails in ngspice; same part (LM5155-Q1_TRANS = LM5155-Q1), Texas Instruments, runs after conversion"
 },
 "027e6d21c58cde9e":{
 "id":"e7407a1f731d316c",
@@ -1200,6 +1208,13 @@
 "kind":"nmos",
 "origin":"gh-GLuisF-LTspice",
 "reason":"fails in ngspice; listed replacement (conv), 0 pins, names not comparable, runs unmodified"
+},
+"68c4b755045d3f96":{
+"id":"d7632ab6392c472f",
+"mpn":"MAX4147/MXM",
+"kind":"opamp",
+"origin":"kraus-spice-model-cd",
+"reason":"fails in ngspice; same part (MAX4147/MXM = MAX4147), Maxim, runs unmodified"
 },
 "69a5e4cb69dc3974":{
 "id":"b4afea407bfc18e0",
@@ -2613,7 +2628,7 @@
 "mpn":"UCC27518",
 "kind":"other",
 "origin":"ti-pspice",
-"reason":"fails in ngspice; same part (UCC27518 = UCC27518_TRANS), Texas Instruments, runs after conversion"
+"reason":"encrypted; same part (UCC27518 = UCC27518_TRANS), Texas Instruments, runs after conversion"
 },
 "e620abddfa1f407b":{
 "id":"099e1d64bfca97c9",
@@ -2713,6 +2728,13 @@
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S20K320 = S20K320/SIE), Siemens, runs unmodified"
 },
+"f46684ddb68a1a8b":{
+"id":"426582bb2927ab8e",
+"mpn":"TPS63000_TRANS",
+"kind":"regulator",
+"origin":"ti-regulators",
+"reason":"fails in ngspice; same part (TPS63000_TRANS = TPS63000), Texas Instruments, runs after conversion"
+},
 "f52a8a0f5bdfc2e9":{
 "id":"d2bbb4349e76c4b3",
 "mpn":"S20K50",
@@ -2810,13 +2832,6 @@
 "kind":"other",
 "origin":"microcap-12",
 "reason":"fails in ngspice; same part (S20K300 = S20K300/SIE), Siemens, runs unmodified"
-},
-"ff2773284855e11b":{
-"id":"2f1eb39dd1bd99bd",
-"mpn":"TLE2021/301/TI",
-"kind":"opamp",
-"origin":"KiCad library",
-"reason":"fails in ngspice; same part (TLE2021/301/TI = TLE2021), Texas Instruments, runs unmodified"
 },
 "ff49d691e039c2a5":{
 "id":"22c9c2beb74c5e55",
