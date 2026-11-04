@@ -13,7 +13,7 @@ fn job(file: &str, mpn: &str, kind: &str) -> Job {
     let path = fixture(file);
     let text = std::fs::read_to_string(&path).unwrap();
     let line = text.lines().position(|l| l.to_ascii_lowercase().starts_with(&format!(".subckt {}", mpn.to_ascii_lowercase()))).expect("subckt in fixture") + 1;
-    Job { id: mpn.to_ascii_lowercase(), mpn: mpn.into(), kind: kind.into(), ty: "subckt".into(), path, line, pins: vec![], raw_failed: None, relax: 0 }
+    Job { id: mpn.to_ascii_lowercase(), mpn: mpn.into(), kind: kind.into(), ty: "subckt".into(), path, line, pins: vec![], raw_failed: None, relax: 0, skip: Vec::new() }
 }
 
 #[test]
