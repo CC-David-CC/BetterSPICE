@@ -67,6 +67,33 @@ pub fn log_line(msg: &str) {
     }
 }
 
+/// The last panic's text, for the error the window shows: a crashed worker's own error says only "task 12 panicked".
+static LAST_PANIC: Mutex<Option<String>> = Mutex::new(None);
+
+fn panic_text(info: &std::panic::PanicHookInfo<'_>) -> String {
+    let msg = info.payload().downcast_ref::<String>().map(|s| s.as_str()).or_else(|| info.payload().downcast_ref::<&str>().copied()).unwrap_or("no message");
+    match info.location() {
+        Some(l) => format!("{msg} ({}:{})", l.file(), l.line()),
+        None => msg.to_string(),
+    }
+}
+
+/// Panics go to the log as well as to stderr (the release app has none: a panic in any thread left no trace).
+pub fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let text = panic_text(info);
+        log_line(&format!("BetterSPICE panic on thread {}: {text}", std::thread::current().name().unwrap_or("?")));
+        *lock(&LAST_PANIC) = Some(text);
+        default(info);
+    }));
+}
+
+/// `: <text>` of the panic behind a crashed worker, empty when none is known. Taken once.
+pub fn last_panic_note() -> String {
+    lock(&LAST_PANIC).take().map(|t| format!(": {t}")).unwrap_or_default()
+}
+
 fn recent_path() -> PathBuf {
     config_dir().join("recent.json")
 }
@@ -433,6 +460,20 @@ pub async fn app_info<R: Runtime>(app: tauri::AppHandle<R>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The window's error says what panicked and where; "task 12 panicked" alone hid the cause.
+    #[test]
+    fn a_crashed_worker_names_its_panic() {
+        let default = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|info| {
+            *lock(&LAST_PANIC) = Some(panic_text(info));
+        }));
+        let _ = std::thread::spawn(|| panic!("index {} out of range", 7)).join();
+        std::panic::set_hook(default);
+        let n = last_panic_note();
+        assert!(n.starts_with(": index 7 out of range") && n.contains("desktop.rs:"), "{n}");
+        assert_eq!(last_panic_note(), "", "taken once");
+    }
 
     #[test]
     fn dont_save_marker_is_taken_once() {

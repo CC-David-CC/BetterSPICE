@@ -78,7 +78,7 @@ pub async fn simulate_packed(
     let v = crate::commands::simulate(json, doc, analysis, params, path).await?;
     let bytes = tauri::async_runtime::spawn_blocking(move || pack(&v))
         .await
-        .map_err(|e| json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("Packing the result failed: {e}."), "fix": "Report it with the circuit attached.", "parts": [], "at": [], "time": null }]))?;
+        .map_err(|e| json!([{ "severity": "Error", "code": "E_INTERNAL", "message": format!("Packing the result failed ({e}){}.", crate::desktop::last_panic_note()), "fix": "Report it with the circuit attached.", "parts": [], "at": [], "time": null }]))?;
     Ok(tauri::ipc::Response::new(bytes))
 }
 

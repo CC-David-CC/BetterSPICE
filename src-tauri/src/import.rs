@@ -25,7 +25,7 @@ pub async fn pick_import_file<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Re
 
 #[tauri::command]
 pub async fn import_file(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, options: Option<Value>) -> Result<Value, Value> {
-    tauri::async_runtime::spawn_blocking(move || run(path, name, bytes, options)).await.map_err(|e| json!([{ "severity": "Error", "code": "E_IMPORT_FORMAT", "message": format!("The import worker stopped unexpectedly: {e}."), "fix": "Try again; if it repeats, import from the command line with bspice import.", "parts": [], "at": [], "time": null }]))?
+    tauri::async_runtime::spawn_blocking(move || run(path, name, bytes, options)).await.map_err(|e| json!([{ "severity": "Error", "code": "E_IMPORT_FORMAT", "message": format!("The import worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()), "fix": "Try again; if it repeats, import from the command line with bspice import.", "parts": [], "at": [], "time": null }]))?
 }
 
 fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, options: Option<Value>) -> Result<Value, Value> {

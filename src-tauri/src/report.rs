@@ -21,7 +21,7 @@ pub async fn report(json: String, path: Option<String>, out: Option<String>, fft
         Ok(html)
     })
     .await
-    .map_err(|e| format!("The report worker stopped unexpectedly: {e}."))?
+    .map_err(|e| format!("The report worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()))?
 }
 
 /// `verification_status() -> DeviceStatus[]`: per device type, the class ("exact" / "approximate"), the

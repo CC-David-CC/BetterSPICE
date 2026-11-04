@@ -97,6 +97,7 @@ pub fn run() {
     }
     #[cfg(target_os = "linux")]
     linux_webkit_env();
+    desktop::log_panics();
     tauri::Builder::default()
         // first: a second launch (double-clicked .bsc while the app runs) hands its files to this window and exits
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| desktop::on_second_instance(app, argv, cwd)))

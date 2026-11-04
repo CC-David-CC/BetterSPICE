@@ -240,7 +240,7 @@ pub async fn simulate(json: Option<String>, doc: Option<Value>, analysis: String
         Ok(r) => r,
         Err(e) => Err(serde_json::to_value(vec![bs_cli::diag::DiagJson::error(
             "E_INTERNAL",
-            format!("The simulation worker thread crashed: {e}."),
+            format!("The simulation worker thread crashed ({e}){}.", crate::desktop::last_panic_note()),
             "Save the circuit and report it with the file attached; try a smaller stop time meanwhile.",
         )])
         .unwrap_or(Value::Null)),
@@ -301,7 +301,7 @@ pub fn set_threads(threads: Option<usize>) -> Value {
 pub async fn validate(json: String) -> Result<Value, String> {
     let d = tauri::async_runtime::spawn_blocking(move || bs_cli::sim::validate(&json))
         .await
-        .map_err(|e| format!("The validation worker thread crashed: {e}."))?;
+        .map_err(|e| format!("The validation worker thread crashed ({e}){}.", crate::desktop::last_panic_note()))?;
     Ok(serde_json::to_value(d).unwrap_or(Value::Null))
 }
 
@@ -407,7 +407,7 @@ pub async fn remove_file(path: String) -> Result<(), String> {
 pub async fn verify_circuit(json: String, path: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || bs_cli::mcp::verify_doc(&json, path.as_deref().map(std::path::Path::new)))
         .await
-        .map_err(|e| format!("The verification worker stopped unexpectedly: {e}."))
+        .map_err(|e| format!("The verification worker stopped unexpectedly ({e}){}.", crate::desktop::last_panic_note()))
 }
 
 /// Tests that run simulations take turns: ngspice and bs-engine progress are process-global and simulate_cancel stops
