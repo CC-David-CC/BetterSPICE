@@ -210,13 +210,24 @@ export function itemDraft(it: UserPart): PartDraft {
   };
 }
 
+/** The library symbol under an id the open circuit can use. A circuit keeps its own copy of each symbol it uses: after the
+ *  symbol was edited in the library, placing it there got the old drawing, or was refused when the pins had changed
+ *  ("symbol has no pin number 3"). The new version goes in beside the old one ("my-sym-2"), so parts already placed stay. */
+function docVersion(sym: SymbolDoc): SymbolDoc {
+  const same = (a: SymbolDoc, b: SymbolDoc) => { const { bssym: _a, id: _i, ...x } = a, { bssym: _b, id: _j, ...y } = b; return JSON.stringify(x) === JSON.stringify(y); };
+  const have = (C.doc.peek().symbols || {}) as Record<string, SymbolDoc>;
+  let id = sym.id;
+  for (let k = 2; have[id] && !same(have[id], sym); k++) id = `${sym.id}-${k}`;
+  return id === sym.id ? sym : { ...sym, id };
+}
+
 /** Start placing a user / library part (click on the canvas drops it; Ctrl+R rotates, Ctrl+E mirrors). Returns false with a Diag when it cannot be placed. */
 export function placeUserPart(id: string): boolean {
   const it = userParts.peek().find(p => p.id === id) || findUserPart(id);
   if (!it) { reject(`No part "${id}" in the parts library.`, 'Refresh the library or check the id.'); return false; }
   let d: PartDraft;
   try { d = itemDraft(it); } catch (e) { reject(`${it.name} cannot be placed: ${e instanceof Error ? e.message : e}`, 'Fix the file (Part Wizard or Symbol editor) and save it again.'); return false; }
-  if (d.symbol) registerSymbol(d.symbol);
+  if (d.symbol) { d = { ...d, symbol: docVersion(d.symbol) }; registerSymbol(d.symbol!); }
   const part = draftPart(d);
   const { type, variant, p, ...extra } = part;
   C.startPlacing(type, variant, p, Object.keys(extra).length ? extra : undefined, d.name);
