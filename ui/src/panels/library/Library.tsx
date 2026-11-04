@@ -17,6 +17,8 @@ import { placeModel, placementOf, placementTarget } from '@/panels/model/ModelDi
 import { placeItem, recentItems, valueItem, itemLabel, DRAG_MIME, type PlaceItem } from './place';
 import { onEngineCaps, probeSimulates } from '@/engine/wasm';
 import { placePartPins, CATALOG } from '@/editor/symbols/index';
+import { defaultVariant } from '@/editor/symbols/catalog';
+import { tool } from '@/state/circuit';
 import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 
 const query = signal('');
@@ -38,7 +40,12 @@ function savedCats(): string[] { try { const v = JSON.parse(localStorage.getItem
 export const openCats = signal<Set<string>>(new Set(savedCats()));
 effect(() => { const v = JSON.stringify([...openCats.value]); try { localStorage.setItem(CATS_KEY, v); } catch { /* session only */ } });
 export function openAllCategories() { openCats.value = new Set(families.value.map(f => f.id)); }
-const chosen = signal<Record<string, number>>({});
+/** What the editor is placing right now, as a tile's key: a tile is highlighted only while its part is being placed. */
+const placingKey = computed(() => {
+  const t = tool.value;
+  return t.kind === 'place' ? (t.label ? '' : `${t.type}|${t.variant ?? ''}`) : t.kind === 'probe' || t.kind === 'label' ? `${t.kind}|` : '';
+});
+const tileKey = (p: TaxPart) => `${p.type}|${p.variant ?? defaultVariant(p.type) ?? ''}`;
 const showAll = signal<{ label: string; kinds: string[] } | null>(null);
 rememberPref('libShowAll', showAll, v => v === null || (typeof v === 'object' && Array.isArray((v as { kinds?: unknown }).kinds)));
 /** scroll position of the tree, restored when it is shown again (search, Show all, a restart) */
@@ -71,16 +78,16 @@ function activeKey(type: string): string | undefined {
 }
 
 function VariantGrid({ sub }: { sub: Subcategory }) {
-  const sel = chosen.value[sub.id] ?? -1;
+  const placing = placingKey.value;
   return (
     <div class="variants">
       {sub.parts.map((p, i) => {
         const info = partInfo(p);
         const so = info.known && symbolOnly(p);
         return (
-          <button key={p.type + (p.variant ?? '') + i} class={'var' + (i === sel ? ' on' : '') + (info.known || TOOL_ITEMS[p.type] ? '' : ' planned') + (so ? ' symonly' : '')}
+          <button key={p.type + (p.variant ?? '') + i} class={'var' + (tileKey(p) === placing ? ' on' : '') + (info.known || TOOL_ITEMS[p.type] ? '' : ' planned') + (so ? ' symonly' : '')}
             title={so ? `${info.label}: symbol only. The engine has no simulation model for ${p.type}${p.variant ? ' ' + p.variant : ''} yet; it is drawn and exported but left out of the live simulation.` : TOOL_ITEMS[p.type] ? (p.type === 'probe' ? `${info.label}: starts the probe tool (P). Click a net for its voltage or a two-pin part for its current.` : 'Starts the net label tool (N)') : info.known ? `Place ${info.label} (${p.type}${p.variant ? ', ' + p.variant : ''})` : `${info.label}: planned, not in the editor yet`}
-            onClick={() => { chosen.value = { ...chosen.value, [sub.id]: i }; placePart(p); }} {...(TOOL_ITEMS[p.type] ? {} : dragFrom(partItem(p)))}>
+            onClick={() => placePart(p)} {...(TOOL_ITEMS[p.type] ? {} : dragFrom(partItem(p)))}>
             <PartSym type={p.type} variant={p.variant} fallback={info.sym} /><span>{info.label}</span>{so && <em class="so">symbol only</em>}
           </button>
         );
@@ -125,8 +132,8 @@ const LEVEL_TIP = 'How closely the live view models this group. Unmarked: exact 
 
 function SubBody({ sub }: { sub: Subcategory }) {
   const kinds = shardKinds(sub.models);
-  const sel = chosen.value[sub.id];
-  const v = sel !== undefined ? sub.parts[sel] : undefined;
+  const placing = placingKey.value;
+  const v = sub.parts.find(p => tileKey(p) === placing);
   const all = kinds.length ? filterModels('', kinds, chips.value) : [];
   const byType = v ? all.filter(m => m.type === v.type && (!v.variant || !m.variant || m.variant === v.variant)) : all;
   const list = byType.length ? byType : all;
