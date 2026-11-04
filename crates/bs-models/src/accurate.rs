@@ -180,7 +180,7 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
     for p in &rest.parts {
         // the exporter writes a part it cannot express as a "* <id> (<kind>) on ...: not exported" comment; only those
         // are left out (wireseg, vfunc, vsquare, ifunc, tline and the rest are exported)
-        let tag = format!("* {} ({}) on ", p.id, p.kind);
+        let tag = format!("* {} ({}) on ", bs_engine::export::comment_text(&p.id), p.kind);
         if base.lines().any(|l| l.starts_with(&tag) && l.ends_with("not exported")) {
             diags.push(warn(
                 format!("{} ({}) has no ngspice equivalent yet; it is left out of the accurate (ngspice) run, so the nets it drives float there.", p.id, p.kind),

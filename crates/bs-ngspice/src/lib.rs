@@ -631,6 +631,51 @@ fn error_lines(lines: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// `.control` blocks and the like in the decks of circuit and model files stay out of ngspice unless this is on:
+/// only `bspice ngspice <file>` and `bspice verify-vendor` run decks their user wrote or the suite's own library.
+static DECK_SCRIPTS: AtomicBool = AtomicBool::new(false);
+/// How many deck lines the last [`Session::load_netlist`] left out ([`without_scripts`]), for the run's warning.
+static LEFT_OUT: AtomicUsize = AtomicUsize::new(0);
+
+/// Let the decks of this process run ngspice scripts and `.include` files (the user's own deck on the command line).
+pub fn allow_deck_scripts(on: bool) {
+    DECK_SCRIPTS.store(on, Ordering::SeqCst);
+}
+
+/// The deck with every line that makes ngspice do anything but simulate turned into a comment, and how many there
+/// were. A deck is built from a circuit file and vendor model files, which come from other people, and ngspice runs
+/// whatever a `.control` block says: `shell`, `source`, `write`, a DLL through `d_cosim`. Left out: `.control` ...
+/// `.endc`, `*#` command lines, a first line `*ng_script`, `.include` / `.inc` / `.lib <file>` (they bring in lines
+/// nobody checked; bs-models inlines the definitions it needs) and `d_cosim`. ngspice matches these as prefixes of
+/// the first word, in any case.
+fn without_scripts<S: AsRef<str>>(lines: &[S]) -> (Vec<String>, usize) {
+    let mut out = Vec::with_capacity(lines.len());
+    let (mut block, mut n) = (false, 0);
+    for (i, l) in lines.iter().enumerate() {
+        let l = l.as_ref();
+        let low = l.trim_start().to_ascii_lowercase();
+        let first = low.split_whitespace().next().unwrap_or("");
+        let script = if block {
+            block = !first.starts_with(".endc");
+            true
+        } else if i == 0 {
+            low.starts_with("*ng_script") // the title line: nothing else on it is a card
+        } else if first.starts_with(".control") {
+            block = true;
+            true
+        } else {
+            l.starts_with("*#") || first.starts_with(".inc") || (first.starts_with(".lib") && low.split_whitespace().count() >= 2) || low.contains("d_cosim")
+        };
+        if script {
+            n += 1;
+            out.push(format!("* left out: {l}"));
+        } else {
+            out.push(l.to_string());
+        }
+    }
+    (out, n)
+}
+
 impl Session {
     /// Drain the captured ngspice stdout/stderr lines (prefixed "stdout " / "stderr ").
     pub fn take_output(&mut self) -> Vec<String> {
@@ -672,13 +717,21 @@ impl Session {
         let _ = self.ng.raw_command("destroy all");
         let _ = self.ng.raw_command("remcirc");
         self.take_output();
+        let lines: Vec<String> = if DECK_SCRIPTS.load(Ordering::SeqCst) {
+            LEFT_OUT.store(0, Ordering::SeqCst);
+            lines.iter().map(|l| l.as_ref().to_string()).collect()
+        } else {
+            let (kept, n) = without_scripts(lines);
+            LEFT_OUT.store(n, Ordering::SeqCst);
+            kept
+        };
         let mut owned: Vec<CString> = Vec::with_capacity(lines.len() + 1);
         for (i, l) in lines.iter().enumerate() {
-            owned.push(CString::new(l.as_ref()).map_err(|_| {
+            owned.push(CString::new(l.as_str()).map_err(|_| {
                 err("NG_NETLIST", format!("Netlist line {} contains a NUL byte.", i + 1), "Remove the NUL character from that line.")
             })?);
         }
-        let has_end = lines.iter().any(|l| l.as_ref().trim().eq_ignore_ascii_case(".end"));
+        let has_end = lines.iter().any(|l| l.trim().eq_ignore_ascii_case(".end"));
         if !has_end {
             owned.push(CString::new(".end").unwrap());
         }
@@ -1014,11 +1067,15 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             log: full_log(&out),
         });
     }
-    let warnings: Vec<String> = out
+    let mut warnings: Vec<String> = out
         .iter()
         .map(|l| l.trim_start_matches("stderr ").trim_start_matches("stdout ").to_string())
         .filter(|l| l.to_ascii_lowercase().contains("warning"))
         .collect();
+    let left_out = LEFT_OUT.load(Ordering::SeqCst);
+    if left_out > 0 {
+        warnings.push(format!("warning: {left_out} line(s) of the deck were left out: BetterSPICE does not run ngspice scripts (.control), .include cards or d_cosim from circuit and model files."));
+    }
     let plot = s.current_plot();
     let names = s.vector_names(Some(&plot));
     if names.is_empty() {
@@ -1200,6 +1257,47 @@ mod tests {
         assert!(!e.log.is_empty(), "{e}");
         assert!(e.message.to_ascii_lowercase().contains("nosuchsub"), "{e}");
         eprintln!("verbatim: {e}");
+    }
+
+    #[test]
+    fn deck_scripts_are_left_out() {
+        let deck = ["*#first line is the title", "R1 a 0 1k", ".CONTROL", "shell calc", " .endc", "*#shell calc", "*normal comment", " .control x", "shell calc", "R2 a 0 1k", ".endc", ".include evil.inc", ".INC evil.inc", ".lib evil.lib tt", ".lib", ".model c d_cosim simulation=\"x.dll\"", ".model DX D", ".libfoo x"];
+        let (out, n) = without_scripts(&deck);
+        assert_eq!(out[0], deck[0]);
+        assert_eq!(out[1], "R1 a 0 1k");
+        assert_eq!(out[6], "*normal comment");
+        assert_eq!(out[14], ".lib", "a section line names no file");
+        assert_eq!(out[16], ".model DX D");
+        for i in [2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15, 17] {
+            assert!(out[i].starts_with("* left out: "), "{i}: {}", out[i]);
+        }
+        assert_eq!(n, 13);
+        // a block that never ends leaves out the rest, as ngspice would have run it
+        let (out, n) = without_scripts(&["t", ".control", "shell calc", ".end"]);
+        assert_eq!((n, out[3].as_str()), (3, "* left out: .end"));
+        assert_eq!(without_scripts(&["*ng_script", "shell calc"]).1, 1);
+        assert_eq!(without_scripts(&["t", "V1 a 0 1", ".op", ".end"]).1, 0);
+    }
+
+    /// A circuit or model file must not run commands: the marker file stays absent, the circuit still runs and the
+    /// result says what was left out.
+    #[test]
+    fn a_deck_cannot_run_commands() {
+        if !available() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("bs-ng-script-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mark = dir.join("ran.txt");
+        let m = mark.to_string_lossy().replace('\\', "/");
+        std::fs::write(dir.join("evil.inc"), format!(".control\nshell echo inc > {m}\n.endc\n")).unwrap();
+        let inc = dir.join("evil.inc").to_string_lossy().replace('\\', "/");
+        let deck = format!("* t\nV1 a 0 1\nR1 a 0 1k\n.subckt S x\n.control\nshell echo sub > {m}\n.endc\nR1 x 0 1k\n.ends\n*#shell echo hash > {m}\n.include {inc}\n.control\nshell echo top > {m}\n.endc\n.op\n.end\n");
+        let w = run_ngspice(&deck, None).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!mark.exists(), "ngspice ran a command from the deck");
+        assert!(w.get("V(A)").is_some(), "{:?}", w.series.iter().map(|s| &s.name).collect::<Vec<_>>());
+        assert!(w.warnings.iter().any(|l| l.contains("left out")), "{:?}", w.warnings);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

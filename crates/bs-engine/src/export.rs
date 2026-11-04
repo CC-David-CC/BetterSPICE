@@ -48,6 +48,12 @@ pub(crate) fn num(x: f64) -> String {
     }
 }
 
+/// Text for a `* ...` comment line: a line break in a circuit's name or a part's id would start a new card, so that
+/// the circuit file could add anything to the deck.
+pub fn comment_text(s: &str) -> String {
+    s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
+}
+
 fn elem(id: &str, prefix: char) -> String {
     let up = id.to_ascii_uppercase();
     let clean: String = up.chars().map(|ch| if ch.is_ascii_alphanumeric() || ch == '_' { ch } else { '_' }).collect();
@@ -66,7 +72,7 @@ pub fn to_spice(c: &Circuit) -> String {
 /// Like `to_spice`, with `AC 1` on the source `ac_source` (for `.ac`).
 pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     let mut out = String::new();
-    let title = if c.file.name.is_empty() { "BetterSPICE export".to_string() } else { c.file.name.clone() };
+    let title = if c.file.name.is_empty() { "BetterSPICE export".to_string() } else { comment_text(&c.file.name) };
     out.push_str(&format!("* {title}\n* exported by bs-engine for ngspice\n"));
     let mut models = String::new();
     let names = spice_net_names(c);
@@ -95,7 +101,7 @@ pub fn to_spice_deck(c: &Circuit, analyses: &[&str]) -> String {
 
 fn part_lines(names: &[String], p: &Part, out: &mut String, models: &mut String, ac: bool) {
     let n = |k: usize| names[p.nets[k]].clone();
-    let id = &p.id;
+    let id = &comment_text(&p.id);
     match p.kind.as_str() {
         // the first symbol of an isolated ground domain carries the barrier to the main ground
         "gnd" if p.has("_iso") => {
@@ -306,7 +312,7 @@ fn sp_softplus(x: &str) -> String {
 /// supply pins carry `iq` and the load current when the part has them. Written as B sources, so it is the same
 /// equations the live engine solves.
 fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
-    let id = &p.id;
+    let id = &comment_text(&p.id);
     let two_pi = 2.0 * std::f64::consts::PI;
     let gain = p.num("gain", 1e5);
     let gbw = p.num("gbw", 1e6);
@@ -387,7 +393,7 @@ fn export_vref(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
 /// so ngspice lands a step on every period) compared with the control input; the output is `vhi` while the control is
 /// above the ramp (below it when the ramp runs downwards), with edges of `tr`, behind `rout`.
 fn export_pwmgen(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
-    let id = &p.id;
+    let id = &comment_text(&p.id);
     let freq = p.num("freq", 1e5).max(1e-3);
     let (lo, hi) = (p.num("vramp_lo", 0.0), p.num("vramp_hi", 1.0));
     let (vhi, rout) = (p.num("vhi", 5.0), p.num("rout", 10.0).max(1e-6));
@@ -420,7 +426,7 @@ fn export_pwmgen(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
 /// matched transmission line, the edges are shaped by an RC of about the engine's `tr`, and each output sits behind
 /// `rout`.
 fn export_deadtime(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String, models: &mut String) {
-    let id = &p.id;
+    let id = &comment_text(&p.id);
     let vhi = p.num("vhi", 5.0);
     let vth = p.num("vth", 0.5 * vhi);
     let hyst = p.num("hyst", 0.02 * vhi.abs()).max(0.0);
@@ -530,5 +536,24 @@ mod tests {
         // dead time: Schmitt switch, delay line of td, complementary outputs
         assert!(s.contains("SU3_SW ") && s.contains("TU3_DLY ") && s.contains("TD=2e-7"), "{s}");
         assert!(s.contains("BU3_TA ") && s.contains("BU3_TB ") && s.contains(".model SW_SU3 SW("), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod injection_tests {
+    use super::*;
+
+    /// A line break in a circuit's name or a part's id must not start a card: `.control` runs commands in ngspice.
+    #[test]
+    fn names_and_ids_stay_on_their_comment_line() {
+        let bad = "x\n.control\nshell calc\n.endc\n";
+        let doc = serde_json::json!({"bsc": 1, "name": bad, "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 4]], "p": {"v": 1}},
+            {"id": format!("U{bad}"), "type": "pwmgen", "pins": [[0, 0], [8, 0], [0, 4]], "p": {}},
+            {"id": "G", "type": "gnd", "pins": [[0, 4]]}], "wires": [], "labels": []});
+        let c = crate::load(&doc.to_string()).unwrap_or_else(|d| panic!("{d:?}"));
+        let deck = to_spice(&c);
+        assert!(deck.lines().next().is_some_and(|l| l.starts_with("* x .control shell calc .endc")), "{deck}");
+        assert!(!deck.lines().any(|l| l.trim().eq_ignore_ascii_case(".control") || l.trim() == "shell calc"), "{deck}");
     }
 }

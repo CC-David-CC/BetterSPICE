@@ -507,6 +507,8 @@ fn cmd_ngspice(args: &Args) -> ExitCode {
             eprintln!("bspice ngspice: the netlist already has `{own}`; --analysis `{c}` runs as well and the result shows the plot ngspice made last.");
         }
     }
+    // the deck the user named on the command line: its .control blocks and .include cards are what they asked for
+    bs_ngspice::allow_deck_scripts(true);
     match bs_cli::ngspice::run_ngspice(&text, card) {
         Ok(w) => {
             for l in &w.warnings {
@@ -664,6 +666,8 @@ fn cmd_verify_vendor(args: &Args) -> ExitCode {
         print_diags(None, &[DiagJson::error("E_FILE", "KiCad-Spice-Library not found (looked for sources/models/KiCad-Spice-Library here and in the parent repositories).", "Pass --models <path to KiCad-Spice-Library>.")]);
         return ExitCode::from(1);
     };
+    // its direct reference decks `.include` the untouched vendor files of the suite's library
+    bs_ngspice::allow_deck_scripts(true);
     let results = bs_verify::vendor::run_all(&dir);
     print!("{}", bs_verify::vendor::text_table(&results));
     let pass = results.iter().filter(|r| r.pass).count();

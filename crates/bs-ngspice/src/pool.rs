@@ -6,7 +6,7 @@
 //! serial program (one Simulate) never starts a worker. At most [`set_parallel`] runs go at once (the Threads
 //! setting); idle workers stay for a minute and are then closed. A worker that dies (crash, cancel) is replaced.
 //!
-//! Protocol, one job per line on the worker's stdin: `{"netlist": "...", "analysis": null | ".tran ...", "omp": n}`.
+//! Protocol, one job per line on the worker's stdin: `{"netlist": "...", "analysis": null | ".tran ...", "omp": n, "scripts": bool}`.
 //! Worker stdout: `%%<status>` progress lines while it runs, then `@@<meta json>` and the raw vectors (x, then
 //! each series' values and imaginary parts, `len` f64 each, little-endian).
 
@@ -223,7 +223,7 @@ fn run_in(w: &mut Worker, netlist: &str, analysis: Option<&str>) -> Result<Resul
     // the cores are shared by the runs going at once: each worker's OpenMP threads get its share (oversubscribed
     // OpenMP threads spin and slow every run down)
     let share = (PARALLEL.load(Ordering::Relaxed) / (REMOTE.load(Ordering::SeqCst) + 1)).clamp(1, crate::omp_threads().max(1));
-    let job = json!({ "netlist": netlist, "analysis": analysis, "omp": share });
+    let job = json!({ "netlist": netlist, "analysis": analysis, "omp": share, "scripts": crate::DECK_SCRIPTS.load(Ordering::SeqCst) });
     writeln!(w.stdin, "{job}").and_then(|_| w.stdin.flush()).map_err(|e| format!("cannot send the job ({e})"))?;
     let mut line = String::new();
     loop {
@@ -318,6 +318,7 @@ pub fn worker_main() -> i32 {
         if let Some(n) = job["omp"].as_u64().filter(|&n| n > 0) {
             crate::set_omp_threads(n as usize);
         }
+        crate::allow_deck_scripts(job["scripts"] == json!(true));
         // progress lines while it runs
         done.store(false, Ordering::SeqCst);
         let d2 = done.clone();
