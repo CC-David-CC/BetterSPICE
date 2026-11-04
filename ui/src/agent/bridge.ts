@@ -61,6 +61,12 @@ function presence(author: string, action: string, at?: Pt | null) {
     fn(C, 'hideAiCursor')?.();
   }, 4000);
 }
+/** `ids` of a request: a list, or one id ("ids.map is not a function" came back for a plain string). */
+function idList(v: unknown): string[] {
+  if (typeof v === 'string' && v) return [v];
+  if (Array.isArray(v) && v.length && v.every(x => typeof x === 'string')) return v as string[];
+  throw new RpcError(E_PARAMS, 'Parameter ids must be a list of element ids, for example ["R1"].');
+}
 const following = () => { try { return U.followAI.peek() !== false; } catch { return true; } };
 
 function pointsOf(ids: string[]): Pt[] {
@@ -278,6 +284,9 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   apply: (p, a) => applyAs(p.ops, a),
   async add_part(p, a) {
     const part = withoutAuthor(p);
+    // an unknown type would be added as a box the engine refuses later, far from the typo
+    const { CATALOG } = await import('../editor/symbols/index');
+    if (typeof part.type === 'string' && !CATALOG[part.type]) throw new RpcError(E_PARAMS, `Unknown part type "${part.type}". Call list_parts for the types.`);
     // a catalog model id brings the live-view values fitted from that vendor model, as placing it from the library does
     // (values given in p win)
     if (part.p && typeof part.p.modelId === 'string' && typeof part.type === 'string') {
@@ -323,10 +332,10 @@ const methods: Record<string, (p: Json, author: string) => Json | Promise<Json>>
   },
   add_wire: (p, a) => applyAs([{ op: 'wire', a: needPt(p.a, 'a'), b: needPt(p.b, 'b'), via: p.via }], a),
   set_param: (p, a) => applyAs([{ op: 'set', id: need(p.id, 'id'), key: need(p.key, 'key'), value: p.value }], a),
-  delete: (p, a) => applyAs([{ op: 'del', ids: need(p.ids, 'ids') }], a),
-  move: (p, a) => applyAs([{ op: 'move', ids: need(p.ids, 'ids'), dx: p.dx || 0, dy: p.dy || 0 }], a),
+  delete: (p, a) => applyAs([{ op: 'del', ids: idList(p.ids) }], a),
+  move: (p, a) => applyAs([{ op: 'move', ids: idList(p.ids), dx: p.dx || 0, dy: p.dy || 0 }], a),
   select(p, author) {
-    const ids: string[] = need(p.ids, 'ids');
+    const ids = idList(p.ids);
     C.select(ids, author);
     presence(author, `Selected ${ids.join(', ')}`, pointsOf(ids)[0]);
     return { selection: C.selection.peek() };
