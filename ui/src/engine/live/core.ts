@@ -8,9 +8,12 @@ import { pkey } from '../types';
 import { JsEngine } from '../js/JsEngine';
 import { WasmEngine, wasmAvailable, loadWasmModule } from '../wasm';
 import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type ToCore } from './protocol';
+import { SnapRing } from './snaps';
 
 /** Longest uninterrupted advance (ms); commands wait at most this long. */
 const SLICE_MS = 8;
+/** ms of each second the whole-frame copies for the paused playhead may take: a big circuit gets fewer, never a slower run */
+const SNAP_BUDGET_MS = 80;
 /** Rows kept between two frames before they are thinned (the UI is not drawing, e.g. hidden). */
 const MAX_ROWS = 1 << 15;
 /** No ack for this long: the UI is not drawing (hidden window); stop advancing like the old rAF loop did. */
@@ -44,6 +47,13 @@ export class LiveCore {
   private dtSet = NaN;
   private capped = false;
   private sampleDt = 1e-5;
+  // whole frames for the paused playhead (see snaps.ts); at most SNAP_BUDGET_MS of each second goes to copying them
+  private snaps = new SnapRing();
+  private snapSim = 0;
+  private snapMs = 0;
+  private snapWin = 0;
+  private snapNode = new Float64Array(0);
+  private snapPins = new Float64Array(0);
   private acc = 0;
   private lastLoop = 0;
   private halted = true;
@@ -77,7 +87,7 @@ export class LiveCore {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private chan: MessageChannel | null = null;
   /** Engines of the documents in other tabs, kept where they stopped (at most PARK_MAX, the oldest go first). */
-  private parked = new Map<number, { engine: LiveEngine; at: number }>();
+  private parked = new Map<number, { engine: LiveEngine; at: number; snaps: SnapRing }>();
 
   constructor(private post: Post) {
     this.lastAck = performance.now();
@@ -131,6 +141,7 @@ export class LiveCore {
       case 'load': {
         const t0 = performance.now();
         this.v = m.v;
+        this.snaps.reset();
         const { diags, engineDiags } = this.load(m.doc, m.sampler);
         this.post({ t: 'loaded', id: m.id, info: this.info(), diags, engineDiags, ms: performance.now() - t0 }, []);
         this.record();
@@ -141,6 +152,7 @@ export class LiveCore {
       case 'edit': {
         const t0 = performance.now();
         this.v = m.v;
+        this.snaps.reset();
         const r = this.edit(m.doc, m.sampler);
         if (r.reloaded) this.post({ t: 'loaded', id: m.id, info: this.info(), diags: r.diags, engineDiags: r.engineDiags, ms: performance.now() - t0 }, []);
         else this.post({ t: 'edited', id: m.id, info: this.info(), diags: r.diags, stepDiags: r.stepDiags, ms: performance.now() - t0 }, []);
@@ -179,6 +191,7 @@ export class LiveCore {
           if (rep.halted) this.halted = true;
           this.drain();
           this.record();
+          this.snapStore(rep.simTime, true);
         }
         this.postFrame(true, m.id);
         return;
@@ -190,13 +203,19 @@ export class LiveCore {
         return;
       case 'speed': this.speed = m.speed; this.acc = 0; this.applyDt(false); return;
       case 'sampleDt': this.sampleDt = m.dt > 0 ? m.dt : 1e-5; return;
+      case 'snapAt': {
+        const s = this.snaps.at(m.time);
+        this.post({ t: 'snap', v: this.v, req: m.req, time: s ? s.time : m.time, nodeV: s ? s.nodeV : null, pinI: s ? s.pinI : null }, s ? [s.nodeV.buffer, s.pinI.buffer] : []);
+        return;
+      }
       case 'sampler': this.setSampler(m.sampler); return;
       case 'park': {
         if (!this.doc) return;
         const old = this.parked.get(m.key);
         if (old && old.engine !== this.engine) old.engine.dispose?.();
         this.parked.delete(m.key);
-        this.parked.set(m.key, { engine: this.engine, at: performance.now() });
+        this.parked.set(m.key, { engine: this.engine, at: performance.now(), snaps: this.snaps });
+        this.snaps = new SnapRing();
         for (const [k, p] of this.parked) { if (this.parked.size <= PARK_MAX) break; p.engine.dispose?.(); this.parked.delete(k); }
         this.engine = this.preferred === 'wasm' && this.wasmMod ? this.newWasm() : new JsEngine();
         this.doc = null;
@@ -209,6 +228,7 @@ export class LiveCore {
         const p = this.parked.get(m.key);
         this.parked.delete(m.key);
         let diags: Diag[] = [], engineDiags: Diag[] = [];
+        this.snaps = p?.snaps ?? new SnapRing();
         if (p) {
           this.engine.dispose?.();
           this.engine = p.engine;
@@ -452,6 +472,35 @@ export class LiveCore {
     return new Float64Array(n);
   }
 
+  /** Store the whole frame for the paused playhead: at the scope's sample spacing, within the time budget. */
+  private snapStore(advanced: number, force = false) {
+    this.snapSim += advanced;
+    if (!this.doc || (!force && this.snapSim < this.sampleDt / 2)) return;
+    const now = performance.now();
+    if (now - this.snapWin > 1000) { this.snapWin = now; this.snapMs = 0; }
+    if (!force && this.snapMs > SNAP_BUDGET_MS) return;
+    this.snapSim = 0;
+    const e = this.engine, nPins = this.pinOff[this.pinOff.length - 1];
+    if (this.snapPins.length !== nPins) this.snapPins = new Float64Array(nPins);
+    let time: number;
+    if (e instanceof WasmEngine) {
+      const r = e.fillFrame(n => { if (this.snapNode.length !== n) this.snapNode = new Float64Array(n); return this.snapNode; }, this.snapPins, this.pinOff);
+      time = r.t;
+    } else {
+      const f = e.frame();
+      time = f.t;
+      if (this.snapNode.length !== f.nodeV.length) this.snapNode = new Float64Array(f.nodeV.length);
+      this.snapNode.set(f.nodeV);
+      const parts = this.doc.parts;
+      for (let i = 0; i < parts.length; i++) {
+        const pi = f.pinI[i], a = this.pinOff[i], b = this.pinOff[i + 1];
+        for (let j = 0; j < b - a; j++) this.snapPins[a + j] = pi ? pi[j] ?? 0 : 0;
+      }
+    }
+    this.snaps.push(time, this.snapNode, this.snapPins);
+    this.snapMs += performance.now() - now;
+  }
+
   private postFrame(force: boolean, reply?: number) {
     const e = this.engine;
     const nPins = this.pinOff[this.pinOff.length - 1];
@@ -534,7 +583,7 @@ export class LiveCore {
         this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
         this.acc -= rep.simTime;
         if (rep.diags.length) this.diags.push(...rep.diags);
-        if (rep.steps || rep.simTime > 0) { if (fine) this.accumulate(); else this.record(); }
+        if (rep.steps || rep.simTime > 0) { if (fine) this.accumulate(); else this.record(); this.snapStore(rep.simTime); }
         if (rep.halted) { this.halted = true; break; }
         if (rep.simTime <= 0) break;
       }

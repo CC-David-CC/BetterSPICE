@@ -4,14 +4,14 @@
 // cannot start): it advances as fast as the requested speed needs (up to a whole core), samples the scope and logic
 // analyzer after every chunk and posts one frame per animation frame. This thread only renders: it copies each frame
 // into persistent arrays (no per-frame allocation), derives wire currents and publishes the signals below.
-import { signal, computed, batch } from '@preact/signals';
+import { signal, computed, batch, effect, untracked } from '@preact/signals';
 import type { BscDoc, BscProbe, Diag, Frame, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
 import { wireCurrents, buildTopology } from '../engine/topology';
 import { probeValue as probeValueOf } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
-import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type ToCore } from '../engine/live/protocol';
+import { PARK_MAX, type CoreInfo, type FrameMsg, type FromCore, type SamplerSpec, type SnapMsg, type ToCore } from '../engine/live/protocol';
 import { doc, root, sheetPath, docDiags, topology, onChange, applyOps, activeDoc, docs, tool, setTool, type Author } from './circuit';
 import { flatten, hasSheets, pathPrefix, withAuxLabels, type FlatResult } from '../editor/flatten';
 import { digitalReset, digitalRow, digitalEdges, digitalPoints, digitalTick, digital, type DigitalState } from '../logic/digital';
@@ -48,9 +48,10 @@ export const frame = signal<LiveFrame | null>(null);
 /** same frame, updated at most 30 times per second (for panels and tables) */
 export const frameSlow = signal<LiveFrame | null>(null);
 /** The frame the readouts show (Measurements, the inspector, the values on the canvas's probe tags): a copy of the
- *  live frame `readoutHz` times a second (Measurements header: 4, 10 or 30; 30 flickered, 4 felt slow). */
+ *  live frame `readoutHz` times a second (Measurements header; READOUT_EVERY_FRAME: every frame the UI gets). */
 export const frameRead = signal<LiveFrame | null>(null);
 export const readoutHz = signal(10);
+export const READOUT_EVERY_FRAME = 1000;
 /** Run time the scope's playhead points at while paused (set by the scope dock), else null. */
 export const scrubTime = signal<number | null>(null);
 /** engine steps since the previous published frame */
@@ -231,10 +232,10 @@ function copyRaw(): Frame {
  *  again at every halving, a 30-minute run kept 1 copy in its first 15); the newest one is always kept as the tail. */
 let snapStride = 1, snapSkip = 0;
 let snapTail: Frame | null = null;
-function snapReset() { snaps = []; snapStride = 1; snapSkip = 0; snapTail = null; }
+function snapReset() { snaps = []; snapStride = 1; snapSkip = 0; snapTail = null; fineDrop(); }
 interface SnapState { snaps: Frame[]; stride: number; skip: number; tail: Frame | null }
 function snapSave(): SnapState { return { snaps, stride: snapStride, skip: snapSkip, tail: snapTail }; }
-function snapRestore(s: SnapState) { snaps = s.snaps; snapStride = s.stride; snapSkip = s.skip; snapTail = s.tail; }
+function snapRestore(s: SnapState) { snaps = s.snaps; snapStride = s.stride; snapSkip = s.skip; snapTail = s.tail; fineDrop(); }
 function snapPush(f: Frame) {
   const last = snapTail ?? snaps[snaps.length - 1];
   if (last && f.t < last.t) snapReset();
@@ -246,6 +247,27 @@ function snapPush(f: Frame) {
   for (const a of f.pinI) size += a ? a.length : 0;
   const max = Math.max(64, Math.min(20000, Math.floor(SNAP_FLOATS / Math.max(1, size))));
   if (snaps.length > max) { snaps = snaps.filter((_, k) => k % 2 === 0); snapStride *= 2; snapSkip = snapStride - 1; }
+}
+/** The engine keeps whole frames far closer together than these copies (engine/live/snaps.ts): the paused playhead asks it
+ *  for the moment under it, one request at a time (the newest position wins), and reads the nearer of its answer and the
+ *  copy. `extra` (a block's own readouts) comes from the copy: the engine's frames hold voltages and currents. */
+const fineFrame = signal<Frame | null>(null);
+let fineBusy = false, fineWant: number | null = null, fineAsked: number | null = null, fineEpoch = 0;
+function fineDrop() { fineEpoch++; fineBusy = false; fineAsked = null; if (fineFrame.peek()) fineFrame.value = null; }
+function fineAsk() {
+  if (fineBusy || fineWant === null || fineWant === fineAsked) return;
+  fineBusy = true; fineAsked = fineWant;
+  send({ t: 'snapAt', req: fineEpoch, time: fineWant });
+}
+function onSnap(m: SnapMsg) {
+  if (m.req !== fineEpoch) return; // from before an edit or a restart
+  fineBusy = false;
+  if (m.nodeV && m.pinI && info && m.nodeV.length === raw.nodeV.length && m.pinI.length === raw.pinFlat.length) {
+    const flat = m.pinI, off = info.pinOff, pinI: Float64Array[] = [];
+    for (let k = 0; k + 1 < off.length; k++) pinI.push(flat.subarray(off[k], off[k + 1]));
+    fineFrame.value = { t: m.time, nodeV: m.nodeV, pinI, netOfPoint: raw.netOfPoint, extra: snapAt(m.time)?.extra };
+  }
+  fineAsk();
 }
 /** The copy nearest to run time t. */
 function snapAt(t: number): Frame | null {
@@ -275,10 +297,18 @@ export const readoutFrame = computed<LiveFrame | null>(() => {
   if (t !== null && !running.value) {
     // mapped onto the doc and sheet on screen: follow them
     sheetPath.value; doc.value;
-    const s = snapAt(t);
+    const s = snapAt(t), fine = fineFrame.value;
+    if (fine && (!s || Math.abs(fine.t - t) <= Math.abs(s.t - t))) return snapView(fine);
     if (s) return snapView(s);
   }
   return f;
+});
+// a playhead put down (or moved) while paused asks the engine for that moment; running, there is nothing to ask for
+effect(() => {
+  const t = scrubTime.value;
+  if (t === null || running.value) { fineWant = null; fineAsked = null; if (fineFrame.peek()) fineFrame.value = null; return; }
+  fineWant = t;
+  untracked(fineAsk);
 });
 let lastRead = 0;
 /** seq of the frame last given to frameSlow / the snapshots, and to frameRead */
@@ -398,6 +428,7 @@ function ack() { const b = recycle; recycle = []; send({ t: 'ack', bufs: b }, b)
 function onCore(m: FromCore) {
   switch (m.t) {
     case 'frame': onFrame(m); return;
+    case 'snap': onSnap(m); return;
     case 'prefer': settle(m.id, m); return;
     case 'loaded': {
       const wasEdit = reqKind.get(m.id) === 'edit', wasResume = reqKind.get(m.id) === 'resume';

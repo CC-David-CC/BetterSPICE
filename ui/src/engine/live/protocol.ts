@@ -27,6 +27,8 @@ export type ToCore =
   | { t: 'run'; on: boolean }
   | { t: 'speed'; speed: number }
   | { t: 'sampleDt'; dt: number }
+  /** the stored frame nearest to run time `time` (answered by a 'snap' message) */
+  | { t: 'snapAt'; req: number; time: number }
   | { t: 'sampler'; sampler: SamplerSpec }
   /** another document tab comes forward: keep this engine as it is, under the tab's key */
   | { t: 'park'; key: number }
@@ -50,6 +52,9 @@ export interface CoreInfo {
   /** engine digital channels (null: the engine has no digital API, the UI thresholds pin voltages) */
   channels: { name: string; width: number; part: string }[] | null;
 }
+
+/** A stored frame for the paused playhead (null data: nothing stored). */
+export interface SnapMsg { t: 'snap'; v: number; req: number; time: number; nodeV: Float64Array | null; pinI: Float64Array | null }
 
 export interface FrameMsg {
   t: 'frame';
@@ -87,6 +92,7 @@ export interface FrameMsg {
 
 export type FromCore =
   | FrameMsg
+  | SnapMsg
   | { t: 'prefer'; id: number; ok: boolean; error?: string }
   | { t: 'loaded'; id: number; info: CoreInfo; diags: Diag[]; engineDiags: Diag[]; ms: number; /** a parked engine continued */ resumed?: boolean }
   | { t: 'edited'; id: number; info: CoreInfo; diags: Diag[]; stepDiags: Diag[]; ms: number }

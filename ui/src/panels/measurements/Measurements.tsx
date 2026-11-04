@@ -13,10 +13,10 @@ import { batteryVoc } from '@/engine/sourcewave';
 import { CATALOG } from '@/editor';
 import type { BscPart } from '@/engine/types';
 import { running } from '@/shell/adapters';
-import { floored, readoutHz } from '@/state/sim';
+import { floored, readoutHz, READOUT_EVERY_FRAME } from '@/state/sim';
 import { rememberPref } from '@/state/ui';
 
-const RATES = [4, 10, 30];
+const RATES = [1, 2, 4, 10, 20, 30, 60, READOUT_EVERY_FRAME];
 rememberPref('readoutHz', readoutHz, v => RATES.includes(v as number));
 
 function valueOf(part: { type: string; variant?: string; p?: Record<string, unknown> }): string {
@@ -99,7 +99,7 @@ export function Measurements() {
       <h2>Measurements <span class="meas-h-r"><span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Live' : 'Paused'}</span>
         <label class="meas-rate" title="How often the readouts change: Measurements, the inspector and the values on the probe tags">Update
           <select aria-label="Readout updates per second" value={readoutHz.value} onChange={e => { readoutHz.value = +(e.currentTarget as HTMLSelectElement).value; }}>
-            {RATES.map(r => <option key={r} value={r}>{r}/s</option>)}
+            {RATES.map(r => <option key={r} value={r}>{r === READOUT_EVERY_FRAME ? 'Every frame' : `${r}/s`}</option>)}
           </select></label></span></h2>
       {d.parts.length > 12 && <input class="op-filter meas-filter" type="search" placeholder={`Filter ${d.parts.length.toLocaleString('en-US')} parts (id, type, value)`} aria-label="Filter the measurements" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
       {parts.length === 0 ? <div class="empty">{q.trim() ? `Nothing matches "${q.trim()}".` : 'No parts yet.'}</div> : <>
