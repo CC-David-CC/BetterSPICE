@@ -67,7 +67,10 @@ pub async fn open_file<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: Optio
         .into_path()
         .map_err(|e| format!("The chosen file is not a local path ({e}); pick a file on a local or mapped drive."))?;
     let text = read_text_file(&path)?;
-    crate::desktop::note_recent(&app, &path);
+    // (the dialog can open a file of another name by its typed name; read_text would refuse it from the recent list)
+    if own_file(&norm(&path), &READABLE, "reads").is_ok() {
+        crate::desktop::note_recent(&app, &path);
+    }
     Ok(Some(OpenedFile { path: norm(&path), text }))
 }
 

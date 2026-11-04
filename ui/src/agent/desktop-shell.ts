@@ -37,7 +37,7 @@ function fileDiag(message: string, fix: string) {
 /** Open a file by path: .bsc in a new tab (or the empty start tab), .bspart / .bssym into the user parts library. */
 export async function openPath(path: string): Promise<boolean> {
   let text: string;
-  try { text = await D.readText(path); } catch (e) { fileDiag(`Cannot open ${path}: ${e}`, 'Check that the file still exists; it is removed from the recent list.'); return false; }
+  try { text = await D.readText(path); } catch (e) { fileDiag(`Cannot open ${path}: ${e}`, /only reads its own files/.test(String(e)) ? 'File > Open still opens it when you type its name in the dialog; to reach it from here, rename it to .bsc.' : 'Check that the file still exists; it is removed from the recent list.'); return false; }
   if (/\.(bspart|bssym)$/i.test(path)) {
     try {
       const L = await import('../editor/userlib');
