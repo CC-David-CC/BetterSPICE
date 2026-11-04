@@ -99,9 +99,9 @@ export function Measurements() {
     <section class="panel meas-panel">
       <Resizer v="--meas-h" edge="top" min={120} max={() => window.innerHeight - 260} label="measurements" />
       <h2>Measurements <span class="meas-h-r"><span class="pill"><i class={running.value ? '' : 'off'} />{running.value ? 'Live' : 'Paused'}</span>
-        <label class="meas-rate" title="How often the readouts change: Measurements, the inspector and the values on the probe tags">Update
+        <label class="meas-rate" title="How often the readouts change: Measurements, the inspector and the values on the probe tags. Max: every frame">Update
           <select aria-label="Readout updates per second" value={readoutHz.value} onChange={e => { readoutHz.value = +(e.currentTarget as HTMLSelectElement).value; }}>
-            {RATES.map(r => <option key={r} value={r}>{r === READOUT_EVERY_FRAME ? 'Every frame' : `${r}/s`}</option>)}
+            {RATES.map(r => <option key={r} value={r}>{r === READOUT_EVERY_FRAME ? 'Max' : `${r}/s`}</option>)}
           </select></label></span></h2>
       {d.parts.length > 12 && <input class="op-filter meas-filter" type="search" placeholder={`Filter ${d.parts.length.toLocaleString('en-US')} parts (id, type, value)`} aria-label="Filter the measurements" value={q} onInput={e => setQ((e.currentTarget as HTMLInputElement).value)} />}
       {parts.length === 0 ? <div class="empty">{q.trim() ? `Nothing matches "${q.trim()}".` : 'No parts yet.'}</div> : <>
