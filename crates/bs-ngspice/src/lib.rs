@@ -692,8 +692,12 @@ fn error_reasons(lines: &[String]) -> Vec<String> {
 }
 
 fn error_lines(lines: &[String]) -> Vec<String> {
+    // "Warning: singular matrix" is a step on the way when ngspice then reports a finished stepping run: the operating
+    // point exists (1N754, EDZV6_2B and other zener cards with NBV < 1 at most bias points); a run that gives up says so in other lines
+    let recovered = lines.iter().any(|l| l.to_ascii_lowercase().contains("stepping completed"));
     lines
         .iter()
+        .filter(|l| !(recovered && l.to_ascii_lowercase().contains("warning: singular matrix")))
         .map(|l| l.trim_start_matches("stderr ").trim_start_matches("stdout ").to_string())
         .filter(|l| {
             let lower = l.to_ascii_lowercase();
@@ -1427,6 +1431,14 @@ mod title_echo_tests {
 
     /// "Analog voltage-mode buck: op-amp error amp + PWM modulator" (examples/digital-control/analog-pwm-loop.bsc) was
     /// rejected as "ngspice rejected the netlist" because ngspice echoes the title and it contains " error".
+    #[test]
+    fn singular_matrix_recovered_by_stepping_is_not_an_error() {
+        let done = ["stdout Warning: singular matrix:  check node a".to_string(), "stdout Note: Dynamic gmin stepping completed".to_string()];
+        assert!(error_lines(&done).is_empty(), "{:?}", error_lines(&done));
+        let failed = ["stdout Warning: singular matrix:  check node a".to_string(), "stdout Warning: source stepping failed".to_string()];
+        assert_eq!(error_lines(&failed).len(), 1);
+    }
+
     #[test]
     fn a_title_that_says_error_is_not_an_error() {
         let out = vec!["stdout Circuit: * analog voltage-mode buck: op-amp error amp + pwm modulator".to_string(), "stdout Note: gnd in a subcircuit is not set to 0 automatically".to_string()];
