@@ -1193,6 +1193,8 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
     let sid = ''; for (let k = 1; !sid; k++) if (!sheetsTaken.has('S' + k)) sid = 'S' + k;
     sheetsTaken.add(sid);
     const { id: _old, ...rest } = JSON.parse(JSON.stringify(sh)) as BscSheet;
+    // the copy of a sheet kept in its own file is embedded: two boxes on one file wrote it twice on Save, the last edit won
+    if (rest.doc) delete rest.file;
     let name = rest.name === sh.id ? sid : rest.name;
     if (namesTaken.has(name)) { let k = 2; while (namesTaken.has(`${name} ${k}`)) k++; name = `${name} ${k}`; }
     namesTaken.add(name);
