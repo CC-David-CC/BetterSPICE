@@ -2,7 +2,7 @@
 const PREFIX: [number, string][] = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
 export const TS = '⁠ ⁠'; // thin space held by word joiners: figure and unit never split across lines
 
-const NO_PREFIX = new Set(['dB', 'dBV', 'dBm', '°', 'deg', '%', '°C', '°C/W']);
+const NO_PREFIX = new Set(['dB', 'dBV', 'dBA', 'dBm', '°', 'deg', '%', '°C', '°C/W']);
 
 export function eng(v: number, unit = '', digits = 3): string {
   if (v === undefined || v === null || !isFinite(v)) return '–';

@@ -26,6 +26,9 @@ export function synthTran(stop: number, maxStep: number, rl = 220): Waves {
   ] };
 }
 
+/** The spectrum's unit for a trace in `unit`: decibels of its own quantity (a current's spectrum is not in dBV). */
+export const fftUnit = (unit: string | undefined) => (unit === 'A' ? 'dBA' : 'dBV');
+
 export function fftMag(x: ArrayLike<number>, dt: number, windowName: string, points: number): Waves {
   let n = 1; while (n < points) n <<= 1;
   const re = new Float64Array(n), im = new Float64Array(n);

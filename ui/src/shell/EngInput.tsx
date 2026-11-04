@@ -29,7 +29,7 @@ interface Props {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const TSRE = new RegExp(escapeRe(TS), 'g');
 /** units that never take an SI prefix (eng() writes them plain) */
-const PLAIN_UNITS = new Set(['dB', 'dBV', 'dBm', '°', 'deg', '%', '°C', '°C/W']);
+const PLAIN_UNITS = new Set(['dB', 'dBV', 'dBA', 'dBm', '°', 'deg', '%', '°C', '°C/W']);
 /** Esc is down right now (seen before any other key handler): a field unmounted by that key (its dialog closing) was
  *  cancelled, not left, so its text must not be committed. */
 let escDown = false;

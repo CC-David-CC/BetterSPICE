@@ -6,7 +6,7 @@ import * as S from '@/state/sim';
 import type { BscDoc, BscPart, Diag as EDiag } from '@/engine/types';
 import { logActivity, docTitle, docSaved, highlight as uiHighlight, activeTool, agentPresence, followAI, lastAuthor as uiLastAuthor, showToast, type Author } from '@/state/ui';
 import type { AnalysisKind, AnalysisResult, Params, Series, Waves } from '@/panels/analysis/types';
-import { synthesize, fftOf } from '@/panels/analysis/synthetic';
+import { synthesize, fftOf, fftUnit } from '@/panels/analysis/synthetic';
 import { engineTran, engineOp, engineStep, engineFft, stepPlan, withParam, chosen, analysisProgress, warningNote, joinNotes } from '@/panels/analysis/engineRun';
 import { plotted, probeSeries, ALL_BUDGET, type NetMap } from '@/panels/analysis/tranCore';
 import { runCall } from '@/panels/analysis/pool';
@@ -421,6 +421,7 @@ async function fftNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): P
   if (t.length - i0 < 16) throw new Error('Not enough data for an FFT: use a longer stop time or an earlier "Use data from".');
   const w = fftOf(Array.prototype.slice.call(t, i0), Array.prototype.slice.call(s.values, i0), p.window || 'hann', Math.max(16, parseEng(p.points ?? '') || 65536));
   w.series[0].name = `|${s.name}|`;
+  w.series[0].unit = fftUnit(s.unit);
   return { kind: 'fft', ngspice: true, waves: w, elapsedMs: performance.now() - t0 };
 }
 

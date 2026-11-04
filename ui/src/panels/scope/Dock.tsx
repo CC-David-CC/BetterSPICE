@@ -12,7 +12,7 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { WaveView } from '@/panels/analysis/WaveView';
 import { ScrubTrack } from '@/panels/analysis/ScrubTrack';
-import { fftMag, fftOf } from '@/panels/analysis/synthetic';
+import { fftMag, fftOf, fftUnit } from '@/panels/analysis/synthetic';
 import { analysisResult, analysisResults } from '@/panels/analysis/state';
 import { NO_PROBES_HINT } from '@/panels/analysis/probed';
 import { dockExtra } from '@/panels/dock-state';
@@ -380,14 +380,14 @@ function FftBody() {
       if (key !== m.key || !m.pow) { m.key = key; m.pow = Float64Array.from(db, v => Math.pow(10, v / 10)); }
       else for (let k = 0; k < db.length; k++) m.pow[k] = m.pow[k] * 0.7 + Math.pow(10, db[k] / 10) * 0.3;
       const avg = Float64Array.from(m.pow, p => 10 * Math.log10(Math.max(p, 1e-24)));
-      m.out = { ...w, series: [{ ...w.series[0], name: `${s0.name} spectrum`, values: avg }] };
+      m.out = { ...w, series: [{ ...w.series[0], name: `${s0.name} spectrum`, unit: fftUnit(s0.unit), values: avg }] };
       m.at = now;
     }
   }
   const w = s0 && n >= 64 ? st.current.out : null;
   if (!w) return <div class="empty pad">No live traces yet. Add a probe to see its spectrum.</div>;
   const yRange = stableRange(`fft|${s0!.name}`, rangeOf(w.series)) ?? undefined;
-  return <WaveView x={w.t} xUnit="Hz" xLog panes={[{ series: w.series, yRange }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
+  return <WaveView x={w.t} xUnit="Hz" xLog legend panes={[{ series: w.series, yRange }]} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
 // the badges' list (open pins once edits pause), red only when there is an error: a warning alone was a red "1"

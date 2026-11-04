@@ -12,7 +12,7 @@ import { plotted, TranError, type TranOut } from './tranCore';
 import { runTrans, runCall } from './pool';
 import { parseEng } from '@/shell/format';
 import type { AnalysisResult, Params, Series } from './types';
-import { fftOf } from './synthetic';
+import { fftOf, fftUnit } from './synthetic';
 
 export const analysisProgress = signal<number | null>(null);
 const num = (s: string | undefined, d: number) => { const v = parseEng(s ?? ''); return isFinite(v) ? v : d; };
@@ -186,6 +186,7 @@ export async function engineFft(src: BscDoc, p: Params, tran: Params, extra: Bsc
   if (r.t.length < 16) throw new AnalysisError('Not enough data for an FFT: use a longer stop time or an earlier "Use data from".');
   const w = fftOf(r.t, s.values, p.window || 'hann', num(p.points, 65536));
   w.series[0].name = `|${s.name}|`;
+  w.series[0].unit = fftUnit(s.unit);
   const note = warningNote(r.diags);
   return { kind: 'fft', waves: w, elapsedMs: performance.now() - t0, ...(note ? { note } : {}) };
 }
