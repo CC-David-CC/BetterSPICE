@@ -37,14 +37,14 @@ export default function (def) {
   def({ slug: 'buck-nmos-synchronous-dead-time-gates', category: cat, name: 'Synchronous buck with N-channel switches and gate-made dead time',
     description: 'Both switches are N-channel. PWM from the comparator is delayed by an RC and a Schmitt buffer; AND(PWM, delayed) drives the high side and NOR(PWM, delayed) the low side, so each switch waits about 80 ns for the other to turn off. Floating 10 V sources stand in for the gate-drive transformer. 12 V to 5 V into 5 Ω.',
     sim: conv(0.012, 14, 2e-7, 5e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['PWM', 'HX', 'LX', 'VCC'] });
-    S.DC('V1', 'VIN', 12, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    NMOSX(S, 'M1', 1.8, -1.0, 'VIN', 'GH', 'SW'); NMOSX(S, 'M2', 1.8, 1.2, 'SW', 'GL', 0);
-    drv(S, 'E1', 'GH', 'SW', 'HX', 0.6, -2.4); drv(S, 'E2', 'GL', 0, 'LX', 0.6, 2.4);
-    S.L('L1', 'SW', 'OUT', 47e-6, 3.4, 0.1, 'h', { dcr: 0.03 });
-    S.C('C1', 'OUT', 0, 100e-6, 4.4, 1.2, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 5, 5.1, 1.2, 'v');
-    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 6.0, row: 0.1 });
-    deadBlock(S, 6.0, 1.6, 'HX', 'LX');
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['PWM', 'HX', 'LX', 'VCC'] });
+    S.DC('V1', 'VIN', 12, 8, 13); S.DC('V5', 'VCC', 5, 8, 30);
+    NMOSX(S, 'M1', 22, 10, 'VIN', 'GH', 'SW'); NMOSX(S, 'M2', 22, 18, 'SW', 'GL', 0);
+    drv(S, 'E1', 'GH', 'SW', 'HX', 15, 12); drv(S, 'E2', 'GL', 0, 'LX', 15, 20);
+    S.L('L1', 'SW', 'OUT', 47e-6, 29, 14, 'h', { dcr: 0.03 });
+    S.C('C1', 'OUT', 0, 100e-6, 35, 18, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 5, 39, 18, 'v');
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 43, row: 14 });
+    deadBlock(S, 14, 28, 'HX', 'LX');
     S.v('V out', 'OUT').v('V sw', 'SW').v('V hx', 'HX').v('V lx', 'LX').i('I L1', 'L1');
     S.note('HX (high-side drive) and LX (low-side drive) never overlap: AND and NOR of PWM with its delayed copy.');
   });
@@ -150,15 +150,15 @@ export default function (def) {
   def({ slug: 'boost-synchronous-dead-time-gates', category: cat, name: 'Synchronous boost: P-channel rectifier switch and gate-made dead time',
     description: 'The boost diode is replaced by a P-channel MOSFET whose source is the output: it conducts whenever the N-channel switch is off. AND and NOR gates on the PWM and a delayed copy create the dead time that keeps the two from conducting together, and floating 10 V sources drive the gates. 5 V to 12 V into 24 Ω.',
     sim: conv(0.012, 16, 4e-7, 5e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VCC', 'PWM', 'LX', 'PX'] });
-    S.DC('V1', 'VIN', 5, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    S.L('L1', 'VIN', 'SW', 47e-6, 1.6, -0.9, 'h', { dcr: 0.03 });
-    NMOSX(S, 'M1', 2.4, 0.9, 'SW', 'GL', 0, NML);
-    PMOSH(S, 'M2', 3.6, -0.9, 'SW', 'GP', 'OUT', PM);
-    drv(S, 'E1', 'GL', 0, 'LX', 0.6, 2.6); drv(S, 'E2', 'OUT', 'GP', 'PX', 3.6, 2.6);
-    S.C('C1', 'OUT', 0, 100e-6, 5.0, 0.9, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 24, 5.7, 0.9, 'v');
-    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 12, col: 6.6, row: 0.9, cc: 680e-9, soft: 3e-3 });
-    deadBlock(S, 6.6, 2.6, 'LX', 'PX');
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC', 'PWM', 'LX', 'PX', 'GP'] });
+    S.DC('V1', 'VIN', 5, 8, 26); S.DC('V5', 'VCC', 5, 8, 36);
+    S.L('L1', 'VIN', 'SW', 47e-6, 14, 22, 'h', { dcr: 0.03 });
+    NMOSX(S, 'M1', 21, 26, 'SW', 'GL', 0, NML);
+    S.p('M2', 'pmos', 30, 20, 'l', ['SW', 'GP', 'OUT'], PM, 'power');
+    drv(S, 'E1', 'GL', 0, 'LX', 14, 30); drv(S, 'E2', 'OUT', 'GP', 'PX', 33, 13);
+    S.C('C1', 'OUT', 0, 100e-6, 35, 22, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 24, 39, 22, 'v');
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 12, col: 43, row: 18, cc: 680e-9, soft: 3e-3 });
+    deadBlock(S, 68, 14, 'LX', 'PX');
     S.v('V out', 'OUT').v('V sw', 'SW').v('V lx', 'LX').v('V px', 'PX').i('I L1', 'L1');
     S.note('LX turns the N switch on, PX the P rectifier; they are never high together (dead time from the delayed PWM).');
   });
