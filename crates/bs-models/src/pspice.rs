@@ -259,6 +259,13 @@ fn work_dir() -> PathBuf {
     d
 }
 
+/// Delete a batch's work folder (kept when `BSPICE_PSPICE_KEEP` is set, for debugging).
+fn remove_work_dir(dir: &Path) {
+    if std::env::var_os("BSPICE_PSPICE_KEEP").is_none() {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 const TAG: &str = "BSPC";
 
 /// Parse a `.csd` file into sections.
@@ -469,7 +476,10 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         // a last tiny circuit: its "Total job time" says that every circuit before it finished
         text.push_str(&format!("* {TAG}{} end\nV_BSEND BSEND 0 1\nR_BSEND BSEND 0 1\n.OP\n.END\n", circs.len()));
         let cir = dir.join("bspice.cir");
-        std::fs::write(&cir, &text).map_err(|e| format!("cannot write {}: {e}", cir.display()))?;
+        std::fs::write(&cir, &text).map_err(|e| {
+            remove_work_dir(&dir);
+            format!("cannot write {}: {e}", cir.display())
+        })?;
         let out_path = dir.join("bspice.out");
         let csd_path = dir.join("bspice.csd");
         let end_tag = format!("\n * {TAG}{} end", circs.len());
@@ -575,7 +585,11 @@ pub fn run_batch(circs: &[Circ], per_circ: Duration, interactive: bool) -> Resul
         };
         let total = per_circ * (todo.len() as u32 + 1) + Duration::from_secs(60);
         let ended = crate::pspice_proc::run_hidden(&exe, &["-r", "bspice.cir"], &dir, total, &|| cancel_flag(interactive), &mut done, &mut |p| pid_seen.set(p))
-            .map_err(|e| format!("cannot start PSpice ({}): {e}", exe.display()))?;
+            .map_err(|e| {
+                // PSpice never started: the work folder would stay in the temp folder for good
+                remove_work_dir(&dir);
+                format!("cannot start PSpice ({}): {e}", exe.display())
+            })?;
         let out = std::fs::read(&out_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
         // PSpice runs one simulation at a time per Windows session: a second pspice.exe hands its file to the PSpice
         // already running (the user's own window, or another BetterSPICE run) and exits at once without a listing
