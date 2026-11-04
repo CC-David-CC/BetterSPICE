@@ -1,5 +1,6 @@
 // Adapter between the shell and the editor / engine modules (AG4: '@/state/circuit', '@/state/sim', '@/editor').
 // Panels import from here only, so engine or API changes stay a one-file change.
+import type { ViewPiece } from '@/state/trace-record';
 import { signal, computed, effect, type Signal } from '@preact/signals';
 import * as C from '@/state/circuit';
 import * as S from '@/state/sim';
@@ -144,46 +145,26 @@ S.traces.subscribe(() => {
   const flush = () => { traceRaf = 0; tracesSlow.value = S.traces.peek(); };
   traceRaf = typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(flush) : (setTimeout(flush, 16) as unknown as number);
 });
-// Reused buffers: unrolling the ring buffer allocates nothing per frame unless the sample or probe count changes.
-// A fresh wrapper object is still returned each time so the view redraws.
-let xBuf = new Float64Array(0);
-let vBufs: Float64Array[] = [];
-let hxBuf = new Float64Array(0);
 export const scope = computed(() => {
-  const tr = tracesSlow.value;
-  // paused: the whole run since Restart / Clear, so the scrub and zoom-out reach t = 0 (running: the ring window)
-  const hs = S.history;
-  if (!S.running.value && hs.n > tr.store.count && hs.v.length === tr.probes.length) {
-    const st = tr.store, n0 = hs.n, newest = st.count ? (st.head - 1 + st.H) % st.H : -1;
-    // same time origin as the running view (the ring's newest sample), so a zoomed view stays put on pause
-    const tEnd = newest >= 0 ? st.t[newest] : hs.t[n0 - 1];
-    // a long run's history keeps every stride-th sample: add the newest one when it was skipped, so the view reaches it
-    const tail = newest >= 0 && st.t[newest] > hs.t[n0 - 1] ? 1 : 0, n = n0 + tail;
-    if (hxBuf.length !== n) hxBuf = new Float64Array(n);
-    for (let k = 0; k < n0; k++) hxBuf[k] = hs.t[k] - tEnd;
-    if (tail) hxBuf[n0] = 0;
-    const series: Trace[] = tr.probes.map((p, j) => {
-      const values = new Float64Array(n);
-      values.set(hs.v[j].subarray(0, n0));
-      if (tail) values[n0] = st.v[j] ? st.v[j][newest] : NaN;
-      return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values, dt: (hs.t[n0 - 1] - hs.t[0]) / Math.max(1, n0 - 1), scope: Math.max(0, Math.floor(Number(p.scope) || 0)) };
-    });
-    return { x: hxBuf, series, window: tr.window, tEnd };
+  const tr = tracesSlow.value, on = S.running.value, focus = S.scopeFocus.value;
+  const rec = tr.record, tEnd = rec.newest;
+  // running: the window; paused: the whole run since Restart / Clear, so the scrub and zoom-out reach t = 0
+  const from = on ? tEnd - tr.window : -Infinity;
+  const pieces: ViewPiece[] = [];
+  let at = from;
+  for (const [a, b] of focus) {
+    const fa = Math.max(at, a + tEnd), fb = b + tEnd;
+    if (!(fb > fa)) continue;
+    if (fa > at) pieces.push({ a: at, b: fa, budget: S.VIEW_COARSE });
+    pieces.push({ a: fa, b: fb, budget: S.VIEW_FOCUS });
+    at = fb;
   }
-  const st = tr.store, n = st.count, H = st.H;
-  if (xBuf.length !== n) xBuf = new Float64Array(n);
-  if (vBufs.length !== tr.probes.length || (vBufs[0] && vBufs[0].length !== n)) vBufs = tr.probes.map(() => new Float64Array(n));
-  const x = xBuf;
-  const start = (st.head - n + H) % H;
-  const tEnd = n ? st.t[(st.head - 1 + H) % H] : 0;
-  for (let k = 0; k < n; k++) x[k] = st.t[(start + k) % H] - tEnd;
-  const series: Trace[] = tr.probes.map((p, j) => {
-    const v = vBufs[j], src = st.v[j];
-    for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % H] : NaN;
-    return { name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values: v, dt: tr.window / H, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) };
-  });
+  pieces.push({ a: at, b: Infinity, budget: S.VIEW_COARSE });
+  const w = rec.view(pieces, tEnd);
+  const dtv = w.n > 1 ? (w.x[w.n - 1] - w.x[0]) / (w.n - 1) : tr.window;
+  const series: Trace[] = tr.probes.map((p, j) => ({ name: p.label, unit: p.kind === 'i' ? 'A' : 'V', color: probeColour(p, j), values: w.v[j] ?? new Float64Array(w.n).fill(NaN), dt: dtv, scope: Math.max(0, Math.floor(Number(p.scope) || 0)) }));
   // x keeps the newest sample at 0 (trigger, FFT and the logic analyzer use that); tEnd is the run time to show
-  return { x, series, window: tr.window, tEnd };
+  return { x: w.x, series, window: tr.window, tEnd };
 });
 
 // ---------- editor ----------

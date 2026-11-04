@@ -5,7 +5,7 @@ import { optsOf, setOpts, clearHeldRanges, fftTrace, activeScope, SWATCHES, type
 import { scopeCursors, scopeReset } from './scope-state';
 import { addScope, removeScope, moveTrace, scopesShown } from './scopes';
 import { popouts, popOut, sendScope, homeOf } from './popout';
-import { setWindow, traces, clearTraces } from '@/state/sim';
+import { setWindow, traces, clearTraces, traceSlice } from '@/state/sim';
 import * as C from '@/state/circuit';
 import { scopeTab } from '@/state/ui';
 import { csvField } from '@/shell/files';
@@ -61,8 +61,12 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
   const exportCsv = () => {
     const rows = ['t,' + list.map(t => csvField(`${t.name} (${t.unit})`)).join(',')];
     // the visible data, against run time (the scope keeps its newest sample at x = 0)
-    const [i0, i1] = windowIdx(x, range);
-    for (let k = i0; k < i1; k++) rows.push([(Number(x[k]) + tEnd).toPrecision(9), ...list.map(t => (isFinite(t.values[k]) ? t.values[k].toPrecision(7) : ''))].join(','));
+    // (the recording's own rows, up to a million, not the plot's; a held pane exports its snapshot)
+    const all = traces.peek().probes, rec = o.hold ? null : traceSlice(range, 1 << 20);
+    const [i0, i1] = rec ? [0, rec.x.length] : windowIdx(x, range);
+    const xs = rec ? rec.x : x, end = rec ? rec.tEnd : tEnd;
+    const vals = list.map(t => { const j = all.findIndex(p => p.label === t.name); return rec && j >= 0 ? rec.v[j] : t.values; });
+    for (let k = i0; k < i1; k++) rows.push([(Number(xs[k]) + end).toPrecision(9), ...vals.map(c => (isFinite(c[k]) ? c[k].toPrecision(7) : ''))].join(','));
     // the Save dialog in the desktop app (a webview download has nowhere to go), a download in the browser
     saveCsv(`scope${scope + 1}.csv`, rows.join('\n'));
   };

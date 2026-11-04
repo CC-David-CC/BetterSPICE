@@ -2,8 +2,9 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import { logActivity, showToast, rememberPref } from '@/state/ui';
 import { activeScope, scopeCount, scopeOptsAll, optsOf } from './scope-options';
-import { running, traces, history, setZoomSpan, scrubTime } from '@/state/sim';
+import { running, traces, scopeFocus, scrubTime } from '@/state/sim';
 import { scope } from '@/shell/adapters';
+import type { TraceRecord } from '@/state/trace-record';
 
 export const scopeCursors = signal(false);
 export const scopeZoom = signal<{ n: number; dir: 1 | -1 }>({ n: 0, dir: 1 });
@@ -18,26 +19,29 @@ export const scopePaneRange = signal<Record<number, [number, number] | null>>({}
 /** paused, not linked: the window panes without one of their own keep showing (the screen they showed at the pause) */
 export const scopePauseRange = signal<[number, number] | null>(null);
 effect(() => { scopeReset.value; scopeLink.value; scopeLinkedRange.value = null; scopePaneRange.value = {}; });
-// Zoomed-in views set the live sample rate (state/sim setZoomSpan), like a scope's time/div: the ring keeps as much of
-// the run as the shown panes reach back from the newest sample. A zoomed view needs two of its widths or back to its
-// left edge, whichever is more (a view zoomed on an older part of the window went blank); a pane that is not zoomed, or
-// is triggered (it shows the whole window), needs the whole window; a held pane draws its snapshot and needs nothing.
-// The panes are those of the probes the scope shows: the engine's list, the whole design with its sub-sheets (the probes
-// of the sheet on screen left a zoomed pane sampling at the whole window's rate while a sheet without probes was open).
+// What the shown panes are zoomed to is read back at full detail (state/sim scopeFocus), with one width of room on each
+// side for panning; the recording itself does not change with the zoom. A held pane draws its snapshot and needs nothing.
+// The panes are those of the probes the scope shows: the engine's list, the whole design with its sub-sheets.
 // A computed: traces itself changes at 30 Hz while running, its probe list only when probes change.
 const scopeProbes = computed(() => traces.value.probes);
 effect(() => {
   const link = scopeLink.value, lr = scopeLinkedRange.value, pr = scopePaneRange.value;
   scopeOptsAll.value;
   const panes = new Set(scopeProbes.value.map(p => Math.max(0, Math.floor(Number(p.scope) || 0))));
-  const reach = (r: [number, number] | null | undefined) => (r ? Math.max(2 * (r[1] - r[0]), -r[0]) : Infinity);
-  let need = 0;
+  const want: [number, number][] = [];
   for (const i of panes) {
-    const o = optsOf(i);
-    if (o.hold) continue;
-    need = Math.max(need, o.trigger.on ? Infinity : reach(link ? lr : pr[i]));
+    const r = link ? lr : pr[i];
+    if (!r || optsOf(i).hold) continue;
+    const w = r[1] - r[0];
+    want.push([r[0] - w, r[1] + w]);
   }
-  setZoomSpan(need > 0 && isFinite(need) ? need : null);
+  want.sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const r of want) {
+    const m = merged[merged.length - 1];
+    if (m && r[0] <= m[1]) m[1] = Math.max(m[1], r[1]); else merged.push([r[0], r[1]]);
+  }
+  scopeFocus.value = merged;
 });
 // On pause the scope data grows to the whole run (state/sim history): linked panes keep showing the window they were
 // showing, and zooming out or scrubbing reaches t = 0. On play, a window set here goes back to following the run.
@@ -46,9 +50,8 @@ let pauseRange: [number, number] | null = null;
 effect(() => {
   const on = running.value;
   if (wasRunning && !on) {
-    const st = traces.peek().store;
-    if (st.count > 1 && history.n > st.count) {
-      const tEnd = st.t[(st.head - 1 + st.H) % st.H], t0 = st.t[(st.head - st.count + st.H) % st.H];
+    const tr = traces.peek(), rec = tr.record, tEnd = rec.newest, t0 = tEnd - tr.window;
+    if (!rec.empty && rec.oldest < t0) {
       if (!scopeLink.peek()) scopePauseRange.value = [t0 - tEnd, 0];
       else if (!scopeLinkedRange.peek()) scopeLinkedRange.value = pauseRange = [t0 - tEnd, 0];
     }
@@ -73,11 +76,11 @@ effect(() => {
 export const scopePlayhead = signal<number | null>(null);
 // Paused, a Step adds samples and moves the newest one (x = 0): the playhead and a zoomed window keep their run time
 // (a playhead or window at the newest sample keeps following it).
-let lastStoreT: Float64Array | null = null, lastEnd = 0;
+let lastRecord: TraceRecord | null = null, lastEnd = 0;
 effect(() => {
-  const end = scope.value.tEnd, st = traces.peek().store;
+  const end = scope.value.tEnd, rec = traces.peek().record;
   const d = end - lastEnd;
-  if (!running.peek() && st.t === lastStoreT && d) {
+  if (!running.peek() && rec === lastRecord && d) {
     const move = (r: [number, number] | null): [number, number] | null => (r && r[1] < 0 ? [r[0] - d, r[1] - d] : r);
     batch(() => {
       const ph = scopePlayhead.peek();
@@ -86,7 +89,7 @@ effect(() => {
       const pr = scopePaneRange.peek();
       if (Object.keys(pr).length) scopePaneRange.value = Object.fromEntries(Object.entries(pr).map(([k, r]) => [k, move(r)]));
     });
-  } else if (lastStoreT && st.t !== lastStoreT) {
+  } else if (lastRecord && rec !== lastRecord) {
     // Restart, Clear history or another circuit: the old windows and playhead belong to the old run; the view
     // follows the new one (paused, the playhead waits at its newest sample)
     batch(() => {
@@ -95,7 +98,7 @@ effect(() => {
       scopePlayhead.value = running.peek() ? null : 0;
     });
   }
-  lastStoreT = st.t; lastEnd = end;
+  lastRecord = rec; lastEnd = end;
 });
 export const extraTraces = signal<string[]>([]);
 

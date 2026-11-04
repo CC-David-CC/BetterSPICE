@@ -22,6 +22,96 @@ pub struct Live {
     steps_per_ms: f64,
     explicit_budget: bool,
     ro_buf: Vec<(&'static str, f64)>,
+    sampler: Option<StepSampler>,
+}
+
+/// Scope rows taken inside the step loop, so a row costs a few reads instead of a return to the caller and a refresh of
+/// every part's frame values. A row is `[t, V(nets)..., I(pin 0 of parts)...]`. Steps shorter than `bin` are folded: per
+/// channel the lowest and highest value of the bin become two rows (in the order they came, at the bin's first and last
+/// step), so a spike between rows is kept. A step as long as a bin is a row of its own.
+#[derive(Default)]
+struct StepSampler {
+    nets: Vec<i32>,
+    parts: Vec<u32>,
+    bin: f64,
+    n: u32,
+    t0: f64,
+    now: Vec<f64>,
+    lo: Vec<f64>,
+    hi: Vec<f64>,
+    tlo: Vec<f64>,
+    thi: Vec<f64>,
+    pin: Vec<f64>,
+    rows: Vec<f64>,
+}
+
+/// Rows waiting to be taken, as floats, before the oldest go (nobody is reading).
+const SAMPLER_MAX_FLOATS: usize = 1 << 23;
+
+impl StepSampler {
+    fn on_step(&mut self, e: &Engine) {
+        let nn = self.nets.len();
+        for (k, &n) in self.nets.iter().enumerate() {
+            self.now[k] = if n >= 0 { e.x.get(n as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN };
+        }
+        for (k, &p) in self.parts.iter().enumerate() {
+            self.now[nn + k] = e.pin0_current(p as usize, &mut self.pin);
+        }
+        let t = e.t;
+        if self.rows.len() > SAMPLER_MAX_FLOATS {
+            let keep = self.rows.len() / 2 / (1 + self.now.len()) * (1 + self.now.len());
+            self.rows.drain(..keep);
+        }
+        if e.h_last >= self.bin {
+            if self.n > 0 {
+                self.flush();
+            }
+            self.rows.push(t);
+            self.rows.extend_from_slice(&self.now);
+            return;
+        }
+        if self.n == 0 {
+            self.t0 = t;
+            self.lo.copy_from_slice(&self.now);
+            self.hi.copy_from_slice(&self.now);
+            self.tlo.fill(t);
+            self.thi.fill(t);
+        } else {
+            for k in 0..self.now.len() {
+                let v = self.now[k];
+                if v < self.lo[k] || self.lo[k].is_nan() {
+                    self.lo[k] = v;
+                    self.tlo[k] = t;
+                }
+                if v > self.hi[k] || self.hi[k].is_nan() {
+                    self.hi[k] = v;
+                    self.thi[k] = t;
+                }
+            }
+        }
+        self.n += 1;
+        if t - self.t0 >= self.bin {
+            self.flush_to(t);
+        }
+    }
+    /// The open bin as rows, up to its last folded step.
+    fn flush(&mut self) {
+        let t1 = self.tlo.iter().chain(self.thi.iter()).copied().fold(self.t0, f64::max);
+        self.flush_to(t1);
+    }
+    fn flush_to(&mut self, t1: f64) {
+        for second in [false, true] {
+            if second && t1 <= self.t0 {
+                break;
+            }
+            self.rows.push(if second { t1 } else { self.t0 });
+            for k in 0..self.now.len() {
+                let lo_first = self.tlo[k] <= self.thi[k];
+                self.rows.push(if second == lo_first { self.hi[k] } else { self.lo[k] });
+            }
+        }
+        self.n = 0;
+    }
 }
 
 /// `sim.start: "rest"`: the live view starts with every node at 0 V and every capacitor empty (power-on), not from
@@ -54,7 +144,7 @@ impl Live {
             eng.op().map_err(|d| vec![d])?;
         }
         eng.start_tran(live_dt(c));
-        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new() };
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new() };
         l.init_readouts();
         // initial value of every digital channel at t = 0
         l.eng.record_digital();
@@ -117,6 +207,9 @@ impl Live {
                 rep.diags.push(d);
                 rep.stopped = true;
                 break;
+            }
+            if let Some(s) = self.sampler.as_mut() {
+                s.on_step(&self.eng);
             }
             n += 1;
             if n >= budget {
@@ -188,6 +281,47 @@ impl Live {
 
     pub fn frame(&self) -> &Frame {
         &self.frame
+    }
+
+    /// Take a scope row on every step from now on (see StepSampler); empty lists stop it. `bin`: seconds of run per
+    /// pair of rows.
+    pub fn set_sampler(&mut self, nets: &[i32], parts: &[u32], bin: f64) {
+        if nets.is_empty() && parts.is_empty() {
+            self.sampler = None;
+            return;
+        }
+        let nc = nets.len() + parts.len();
+        self.sampler = Some(StepSampler {
+            nets: nets.to_vec(),
+            parts: parts.to_vec(),
+            bin,
+            now: vec![0.0; nc],
+            lo: vec![0.0; nc],
+            hi: vec![0.0; nc],
+            tlo: vec![0.0; nc],
+            thi: vec![0.0; nc],
+            ..StepSampler::default()
+        });
+    }
+
+    pub fn set_sampler_bin(&mut self, bin: f64) {
+        if let Some(s) = self.sampler.as_mut() {
+            s.bin = bin;
+        }
+    }
+
+    /// Floats of scope rows waiting in the sampler.
+    pub fn sampled_len(&self) -> usize {
+        self.sampler.as_ref().map_or(0, |s| s.rows.len())
+    }
+
+    /// Move the waiting rows into `out` (as many whole floats as fit, oldest first).
+    pub fn take_samples(&mut self, out: &mut [f64]) -> usize {
+        let Some(s) = self.sampler.as_mut() else { return 0 };
+        let n = s.rows.len().min(out.len());
+        out[..n].copy_from_slice(&s.rows[..n]);
+        s.rows.drain(..n);
+        n
     }
 
     pub fn circuit(&self) -> &Circuit {

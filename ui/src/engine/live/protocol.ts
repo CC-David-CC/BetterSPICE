@@ -26,7 +26,7 @@ export type ToCore =
   | { t: 'step'; id: number; n: number }
   | { t: 'run'; on: boolean }
   | { t: 'speed'; speed: number }
-  | { t: 'sampleDt'; dt: number }
+  | { t: 'sampleDt'; dt: number; snapDt: number }
   /** the stored frame nearest to run time `time` (answered by a 'snap' message) */
   | { t: 'snapAt'; req: number; time: number }
   | { t: 'sampler'; sampler: SamplerSpec }

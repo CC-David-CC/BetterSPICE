@@ -1502,6 +1502,15 @@ impl Engine {
         }
     }
 
+    /// Pin 0 current of one part (for scope rows taken every step: pin_currents_into does every part).
+    /// `buf` is scratch space, so a step allocates nothing.
+    pub fn pin0_current(&self, part: usize, buf: &mut Vec<f64>) -> f64 {
+        let (Some(d), Some(p)) = (self.devs.get(part), self.parts.get(part)) else { return f64::NAN };
+        buf.resize(p.nets.len(), 0.0);
+        d.pin_currents(&self.x, &self.st, buf);
+        buf.first().copied().unwrap_or(f64::NAN)
+    }
+
     /// E_NUMERIC naming the first part whose pin current (or a net voltage) is not a finite number:
     /// a model overflowed (parameters near 1e308 or 1e-308). Results never carry NaN silently.
     pub fn nonfinite_diag(&self, pin_i: &[Vec<f64>]) -> Option<Diag> {

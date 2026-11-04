@@ -291,6 +291,24 @@ mod imp {
         /// Scope / logic-analyzer sample without building the frame object (the live worker calls it after
         /// every advance chunk): `out[0]` = t, then the voltage of each net in `nets` (NaN for a negative id),
         /// then the pin 0 current of each engine part in `parts` (NaN for an index out of range).
+        /// Take a scope row on every engine step from now on, without returning to JS per row (Live::set_sampler).
+        #[wasm_bindgen(js_name = setSampler)]
+        pub fn set_sampler(&mut self, nets: &[i32], parts: &[u32], bin: f64) {
+            self.live.set_sampler(nets, parts, bin);
+        }
+        #[wasm_bindgen(js_name = setSamplerBin)]
+        pub fn set_sampler_bin(&mut self, bin: f64) {
+            self.live.set_sampler_bin(bin);
+        }
+        #[wasm_bindgen(js_name = sampledLen)]
+        pub fn sampled_len(&self) -> usize {
+            self.live.sampled_len()
+        }
+        #[wasm_bindgen(js_name = takeSamples)]
+        pub fn take_samples(&mut self, out: &mut [f64]) -> usize {
+            self.live.take_samples(out)
+        }
+
         pub fn sample(&self, nets: &[i32], parts: &[u32], out: &mut [f64]) {
             let f = self.live.frame();
             if out.is_empty() {
@@ -522,6 +540,18 @@ mod imp {
             JsValue::NULL
         }
         pub fn sample(&self, _nets: &[i32], _parts: &[u32], _out: &mut [f64]) {}
+        #[wasm_bindgen(js_name = setSampler)]
+        pub fn set_sampler(&mut self, _nets: &[i32], _parts: &[u32], _bin: f64) {}
+        #[wasm_bindgen(js_name = setSamplerBin)]
+        pub fn set_sampler_bin(&mut self, _bin: f64) {}
+        #[wasm_bindgen(js_name = sampledLen)]
+        pub fn sampled_len(&self) -> usize {
+            0
+        }
+        #[wasm_bindgen(js_name = takeSamples)]
+        pub fn take_samples(&mut self, _out: &mut [f64]) -> usize {
+            0
+        }
         #[wasm_bindgen(js_name = digitalChannels)]
         pub fn digital_channels(&self) -> JsValue {
             JsValue::NULL

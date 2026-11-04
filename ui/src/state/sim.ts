@@ -4,6 +4,7 @@
 // cannot start): it advances as fast as the requested speed needs (up to a whole core), samples the scope and logic
 // analyzer after every chunk and posts one frame per animation frame. This thread only renders: it copies each frame
 // into persistent arrays (no per-frame allocation), derives wire currents and publishes the signals below.
+import { TraceRecord } from './trace-record';
 import { signal, computed, batch, effect, untracked } from '@preact/signals';
 import type { BscDoc, BscProbe, Diag, Frame, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
@@ -25,16 +26,7 @@ export interface LiveFrame extends Frame {
   seq: number;
 }
 
-export interface TraceStore {
-  /** capacity */
-  H: number;
-  t: Float64Array;
-  /** per probe (same order as probes) */
-  v: Float64Array[];
-  head: number;
-  count: number;
-}
-export interface Traces { probes: BscProbe[]; store: TraceStore; window: number; version: number }
+export interface Traces { probes: BscProbe[]; record: TraceRecord; window: number; version: number }
 
 /* ------------------------------------------------------------ signals */
 export const running = signal(true);
@@ -74,47 +66,24 @@ const engineDiags = signal<Diag[]>([]);
 /** Every diagnostic: editor (file / op), engine load (pre-solve checks), runtime (E_NEWTON, ...). Exact engine messages. */
 export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value]);
 
-/** Scope samples in the live ring: a few per pixel of a wide screen, so the whole window (zoomed out) costs little;
- *  detail comes from sampling faster when the scope is zoomed in (setZoomSpan), like a real scope's time/div. */
-const H = 1 << 13;
-/** Most scope rows per real second, whatever the zoom: a zoomed-in view at a fast timebase would otherwise ingest a
- *  row per engine step (500 k/s at 100 ms/s) on the UI thread. */
+/** Scope rows per real second, whatever the zoom or the window: what is recorded does not depend on what is shown
+ *  (state/trace-record). The zoom only chooses how much of it is read back. */
 const ROWS_MAX = 60_000;
-function newStore(n: number): TraceStore { return { H, t: new Float64Array(H), v: Array.from({ length: n }, () => new Float64Array(H).fill(NaN)), head: 0, count: 0 }; }
-export const traces = signal<Traces>({ probes: doc.peek().probes, store: newStore(doc.peek().probes.length), window: (doc.peek().sim.speed || 0.01) * 6, version: 0 });
-
-/** The whole run since the last Restart / Clear, for the paused scope (scrub and zoom out to t = 0). It takes every
- *  `stride`-th scope sample; when full it drops every other sample and doubles the stride, so a long run keeps its
- *  start at a coarser spacing instead of losing it. Same probe order as `traces`. */
-export interface TraceHistory { t: Float64Array; v: Float32Array[]; n: number; stride: number; skip: number }
-const HIST_MAX = 1 << 18;
-function newHistory(n: number): TraceHistory { return { t: new Float64Array(HIST_MAX), v: Array.from({ length: n }, () => new Float32Array(HIST_MAX).fill(NaN)), n: 0, stride: 1, skip: 0 }; }
-export let history: TraceHistory = newHistory(doc.peek().probes.length);
-function histPush(t: number, vals: (j: number) => number) {
-  const hs = history;
-  if (hs.skip > 0) { hs.skip--; return; }
-  hs.skip = hs.stride - 1;
-  if (hs.n === HIST_MAX) {
-    const half = HIST_MAX >> 1;
-    // each new pair spans its four: the first one's time and the last one's (a slope stays a slope, not a staircase)
-    for (let k = 0; k < half; k += 2) { hs.t[k] = hs.t[2 * k]; hs.t[k + 1] = hs.t[2 * k + 3]; }
-    // every 4 samples become 2 at the times of the 1st and 3rd: the lowest and the highest of the 4, in the order they
-    // came (the live core's peak detect sends min / max pairs; keeping every other sample would drop one of each pair)
-    for (const a of hs.v) {
-      for (let k = 0; k < half; k += 2) {
-        const b = 2 * k;
-        let lo = b, hi = b;
-        for (let i = b + 1; i < b + 4; i++) { if (a[i] < a[lo] || !(a[lo] === a[lo])) lo = i; if (a[i] > a[hi] || !(a[hi] === a[hi])) hi = i; }
-        const v1 = a[Math.min(lo, hi)], v2 = a[Math.max(lo, hi)];
-        a[k] = v1; a[k + 1] = v2;
-      }
-      a.fill(NaN, half);
-    }
-    hs.n = half; hs.stride *= 2; hs.skip = hs.stride - 1;
-  }
-  hs.t[hs.n] = t;
-  for (let j = 0; j < hs.v.length; j++) hs.v[j][hs.n] = vals(j);
-  hs.n++;
+export const traces = signal<Traces>({ probes: doc.peek().probes, record: new TraceRecord(doc.peek().probes.length), window: (doc.peek().sim.speed || 0.01) * 6, version: 0 });
+/** Windows the zoomed scope panes show or are about to pan to, oldest first, in scope x (the newest sample at 0): the
+ *  scope reads these at full detail and the rest of the run coarsely. Empty when nothing is zoomed. */
+export const scopeFocus = signal<[number, number][]>([]);
+/** Rows of the whole shown range, or of a zoomed window (a read costs this much whatever the run's length). */
+export const VIEW_COARSE = 4096;
+export const VIEW_FOCUS = 6144;
+/** Bounded copy of the recording over `r` (scope x; null: the window while running, the whole run while paused), at
+ *  full detail if at most `budget` rows lie in it, for what needs samples rather than a picture: spectrum, statistics,
+ *  CSV. Values are by probe, in the order of traces.probes. */
+export function traceSlice(r: [number, number] | null, budget: number): { x: Float64Array; v: Float64Array[]; tEnd: number } {
+  const t = traces.peek(), rec = t.record, tEnd = rec.newest;
+  const a = r ? r[0] + tEnd : running.peek() ? tEnd - t.window : -Infinity, b = r ? r[1] + tEnd : Infinity;
+  const w = rec.view([{ a, b, budget }], tEnd, true);
+  return { x: w.x, v: w.v, tEnd };
 }
 
 /* ------------------------------------------------------------ engine (worker) */
@@ -404,11 +373,13 @@ function buildSampler(d: BscDoc): SamplerSpec {
 }
 const colOf = (at: Pt) => layout.ptCol.get(pkey(at[0], at[1])) ?? -1;
 
+let rowBuf = new Float64Array(0);
 function ingestRows(m: FrameMsg) {
   if (m.sv !== layout.sv || !m.nRows) return;
   const rows = m.rows, st = m.stride;
-  const tr = traces.peek(), s = tr.store;
+  const tr = traces.peek(), rec = tr.record;
   const traceOk = tr.probes === layout.probes;
+  if (rowBuf.length !== layout.cols.length) rowBuf = new Float64Array(layout.cols.length);
   const iv = sampleIv();
   const cols = layout.cols;
   for (let r = 0; r < m.nRows; r++) {
@@ -419,16 +390,11 @@ function ingestRows(m: FrameMsg) {
     if (t < nextSample - iv * 1e-3 && !(m.force && r === m.nRows - 1)) continue;
     // peak-detect pairs sit at their bin's first and last step, closer than one interval to the next bin's first
     nextSample = t + iv * 0.2;
-    const h = s.head;
-    s.t[h] = t;
     for (let j = 0; j < cols.length; j++) {
-      const c = cols[j], dst = s.v[j];
-      if (!dst) continue;
-      dst[h] = c.kind === 'v' || c.kind === 'i' ? (c.a >= 0 ? rows[off + c.a] : NaN) : c.kind === 'vd' ? (c.a >= 0 && c.b >= 0 ? rows[off + c.a] - rows[off + c.b] : NaN) : NaN;
+      const c = cols[j];
+      rowBuf[j] = c.kind === 'v' || c.kind === 'i' ? (c.a >= 0 ? rows[off + c.a] : NaN) : c.kind === 'vd' ? (c.a >= 0 && c.b >= 0 ? rows[off + c.a] - rows[off + c.b] : NaN) : NaN;
     }
-    s.head = (h + 1) % H;
-    s.count = Math.min(s.count + 1, H);
-    histPush(t, j => (s.v[j] ? s.v[j][h] : NaN));
+    rec.push(t, rowBuf);
     // paused: rows still on their way (or from Step) are drawn at the next tick
     if (!running.peek()) pausedRows = true;
   }
@@ -508,6 +474,7 @@ function onFrame(m: FrameMsg) {
     return;
   }
   const t0 = performance.now();
+  if (running.peek() && m.steps) trackSimRate(m.time); else rateWall = 0;
   ingestRows(m);
   if (m.dig) digitalEdges(m.dig);
   if (m.logs.length) logsToConsole(m.logs);
@@ -633,18 +600,15 @@ export function clearTraces() { resetTraces(); }
 function resetTraces() {
   const d = engineDoc;
   snapReset();
-  history = newHistory(d.probes.length);
-  traces.value = { probes: d.probes, store: newStore(d.probes.length), window: traces.peek().window, version: traces.peek().version + 1 };
+  traces.value = { probes: d.probes, record: new TraceRecord(d.probes.length), window: traces.peek().window, version: traces.peek().version + 1 };
   nextSample = 0;
 }
 function syncProbes(d: BscDoc) {
   const t = traces.peek();
   if (t.probes === d.probes) return;
-  const old = new Map(t.probes.map((p, i) => [p.label, t.store.v[i]]));
-  const oldH = new Map(t.probes.map((p, i) => [p.label, history.v[i]]));
-  history = { ...history, v: d.probes.map(p => oldH.get(p.label) || new Float32Array(HIST_MAX).fill(NaN)) };
-  const v = d.probes.map(p => old.get(p.label) || new Float64Array(H).fill(NaN));
-  traces.value = { probes: d.probes, store: { ...t.store, v }, window: t.window, version: t.version + 1 };
+  const old = new Map(t.probes.map((p, i) => [p.label, i]));
+  t.record.remap(d.probes.map(p => old.get(p.label) ?? -1));
+  traces.value = { probes: d.probes, record: t.record, window: t.window, version: t.version + 1 };
 }
 
 /** Value of a probe in a frame (NaN when it cannot be resolved). */
@@ -670,26 +634,35 @@ export function reset() { void loadEngine(root.peek()); }
 export function setSpeed(s: number) {
   // 1 ps/s ... 10 s/s; the live core shrinks the engine's max step to follow (engine/live/core.ts applyDt)
   speed.value = Math.max(1e-12, Math.min(10, s));
+  simRate = 0; ivSent = 0;
   const t = traces.peek();
   traces.value = { ...t, window: speed.peek() * 6, version: t.version + 1 };
   send({ t: 'speed', speed: speed.peek() });
-  send({ t: 'sampleDt', dt: sampleIv() });
+  sendSampling();
 }
-export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; send({ t: 'sampleDt', dt: sampleIv() }); }
-/** How far back from the newest sample the live scope's zoomed-in views reach (null: the whole window; the scope works
- *  it out, panels/scope/scope-state). Like a real scope's time/div, a shorter view samples faster: the ring then covers
- *  that much instead of the whole window, so a fast signal zoomed to a few cycles shows their shape at any timebase
- *  (the part of the window older than that refills as it runs). */
-let zoomSpan: number | null = null;
-function sampleIv() {
-  const w = traces.peek().window, cover = zoomSpan && zoomSpan < w ? zoomSpan : w;
-  return Math.max(cover / H, speed.peek() / ROWS_MAX);
+export function setWindow(w: number) { const t = traces.peek(); traces.value = { ...t, window: w, version: t.version + 1 }; sendSampling(); }
+/** Rows, and the playhead's frame copies: those stay a screenful per shown width (each is a copy of the whole circuit). */
+function sendSampling() {
+  const f = scopeFocus.peek(), w = traces.peek().window;
+  const cover = f.length ? Math.min(w, f[f.length - 1][1] - f[0][0]) : w;
+  send({ t: 'sampleDt', dt: sampleIv(), snapDt: Math.max(sampleIv(), cover / SNAP_PER_VIEW, sampleIv() * ROWS_MAX / SNAPS_MAX) });
 }
-export function setZoomSpan(span: number | null) {
-  const z = span && span > 0 && isFinite(span) ? span : null;
-  if (z === zoomSpan) return;
-  zoomSpan = z;
-  send({ t: 'sampleDt', dt: sampleIv() });
+const SNAP_PER_VIEW = 8192;
+/** Most copies per real second: each is a return from the engine, so a zoomed view must not ask for one per step. */
+const SNAPS_MAX = 2000;
+function sampleIv() { return Math.min(speed.peek(), simRate > 0 ? simRate * 1.2 : Infinity) / ROWS_MAX; }
+/** Simulated seconds per wall second really achieved: a circuit that cannot keep up with the timebase would otherwise
+ *  get its rows at the requested rate's spacing (1 000 a second, 1.7 us apart, on a buck stepping at 10 ns). */
+let simRate = 0, rateWall = 0, rateT = 0, ivSent = 0;
+scopeFocus.subscribe(() => sendSampling());
+function trackSimRate(t: number) {
+  const now = performance.now();
+  if (!rateWall || t < rateT) { rateWall = now; rateT = t; return; }
+  if (now - rateWall < 500) return;
+  simRate = (t - rateT) / ((now - rateWall) / 1000);
+  rateWall = now; rateT = t;
+  const iv = sampleIv();
+  if (iv > 0 && Math.abs(iv / (ivSent || iv * 2) - 1) > 0.25) { ivSent = iv; sendSampling(); }
 }
 /** Add a probe to the document (one undo step) and to the scope. */
 export function addProbe(p: BscProbe, author: Author = 'user') { applyOps({ op: 'probe', probe: p }, author); }
@@ -747,7 +720,7 @@ function scriptDiagsToConsole(ds: Diag[]) {
 /* ------------------------------------------------------------ document tabs (QL-04) */
 /** The live state of documents in other tabs: the engine waits parked in the core, its traces, history, logic
  *  recordings, run state and diagnostics here; back on the tab it all continues where it stopped. */
-interface TabLive { root: BscDoc; traces: Traces; history: TraceHistory; digital: DigitalState; nextSample: number; running: boolean; speed: number; t: number; diags: [Diag[], Diag[], Diag[]]; halted: boolean; snaps: SnapState }
+interface TabLive { root: BscDoc; traces: Traces; digital: DigitalState; nextSample: number; running: boolean; speed: number; t: number; diags: [Diag[], Diag[], Diag[]]; halted: boolean; snaps: SnapState }
 const tabLive = new Map<number, TabLive>();
 let liveTab = activeDoc.peek();
 /** The root document the engine runs (the tab being left still has it when the next one loads). */
@@ -757,7 +730,7 @@ function parkTab(key: number, r: BscDoc) {
   flushEdit();
   if (!engineDoc.parts.length) return;
   tabLive.delete(key);
-  tabLive.set(key, { root: r, traces: traces.peek(), history, digital: digital.peek(), nextSample, running: running.peek(), speed: speed.peek(), t: raw.t,
+  tabLive.set(key, { root: r, traces: traces.peek(), digital: digital.peek(), nextSample, running: running.peek(), speed: speed.peek(), t: raw.t,
     diags: [loadDiags.peek(), engineDiags.peek(), runDiags.peek()], halted: halted.peek(), snaps: snapSave() });
   send({ t: 'park', key });
   // as many as the core keeps engines for: the traces and history (MBs per tab) of a tab whose engine the core let go
@@ -771,7 +744,7 @@ function resumeEngine(r: BscDoc, key: number, st: TabLive) {
   topoInflight++;
   lastEditT = null;
   setSpeed(st.speed);
-  history = st.history; nextSample = st.nextSample;
+  nextSample = st.nextSample;
   // the same probes (a document with sheets gets a new flat copy of them)
   traces.value = { ...st.traces, probes: d.probes, version: traces.peek().version + 1 };
   digital.value = st.digital;
@@ -861,7 +834,7 @@ function tick(now: number) {
 function startEngine() {
   sendRun();
   send({ t: 'speed', speed: speed.peek() });
-  send({ t: 'sampleDt', dt: sampleIv() });
+  sendSampling();
   const js = typeof location !== 'undefined' && /[?&]engine=js/.test(location.search);
   if (wasmAvailable() && !js && preferred !== 'js') useEngine('wasm').catch(e => {
     engineDiags.value = [{ severity: 'warning', code: 'E_ENGINE', message: `WASM engine failed: ${e instanceof Error ? e.message : e}`, fix: 'Using the JS live engine.', parts: [], at: [], time: null, source: 'editor' }];
@@ -929,19 +902,6 @@ export const nodeCount = computed(() => topology.value.nNets);
 
 /** Unit of a probe ('V' for v / vd, 'A' for i). */
 export const probeUnit = (p: BscProbe) => (p.kind === 'i' ? 'A' : 'V');
-
-/** Chronological copy of the trace ring buffer: one series per probe (for scope panels). `tr` index = colour --tr(k % 6 + 1). */
-export function traceSeries(): { label: string; unit: string; color: string; t: Float64Array; v: Float64Array }[] {
-  const tr = traces.peek(), s = tr.store, n = s.count;
-  const start = (s.head - n + s.H) % s.H;
-  const t = new Float64Array(n);
-  for (let k = 0; k < n; k++) t[k] = s.t[(start + k) % s.H];
-  return tr.probes.map((p, j) => {
-    const v = new Float64Array(n), src = s.v[j];
-    for (let k = 0; k < n; k++) v[k] = src ? src[(start + k) % s.H] : NaN;
-    return { label: p.label, unit: probeUnit(p), color: `var(--tr${(j % 6) + 1})`, t, v };
-  });
-}
 
 /** Transient parameter change straight to the engine, not recorded in the document (momentary push buttons). */
 export function pressParam(id: string, key: string, value: unknown) {

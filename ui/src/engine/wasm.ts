@@ -253,6 +253,12 @@ export class WasmEngine implements LiveEngine {
     for (let k = 0; k < parts.length; k++) { const e = this.map[parts[k]]; out[k] = e === undefined || e < 0 ? 0xFFFFFFFF : e; }
     return out;
   }
+  /** The engine takes scope rows itself, every step (a pkg older than Engine.setSampler does not). */
+  canSample() { return !!this.eng && typeof this.eng.setSampler === 'function'; }
+  setSampler(nets: Int32Array, eparts: Uint32Array, bin: number) { this.eng?.setSampler?.(nets, eparts, bin); }
+  setSamplerBin(bin: number) { this.eng?.setSamplerBin?.(bin); }
+  sampledLen(): number { return this.eng?.sampledLen?.() ?? 0; }
+  takeSamples(out: Float64Array): number { return this.eng?.takeSamples?.(out) ?? 0; }
   private sbuf = new Float64Array(1);
   /** One scope sample without building the JS frame: out[off] = t, then V(nets), then I(pin 0) of `eparts`
    *  (from engineParts). Falls back to the full frame on a pkg without Engine.sample. */

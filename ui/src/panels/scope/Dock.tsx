@@ -26,7 +26,7 @@ import { bodePanes, AnalysisView, prettyName } from '@/panels/analysis/AnalysisV
 import { ScopeMenu, removeTrace } from './ScopeMenu';
 import { probeOnce, existingProbe } from '@/editor/menu';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
-import { clearTraces, running, traces, floored } from '@/state/sim';
+import { clearTraces, running, traces, floored, traceSlice } from '@/state/sim';
 import { lowerBound } from '@/panels/analysis/decimate';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
@@ -223,6 +223,12 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     const live = running.peek() && r !== null && r[1] > -(r[1] - r[0]) * 0.02;
     if (i === 0 || scopeLink.peek()) logicView.value = r ? { span: r[1] - r[0], end: live || !frameSlow.peek() ? null : frameSlow.peek()!.t + r[1] } : { span: null, end: null };
   };
+  // statistics of the recording's rows in the window (a held pane: its snapshot), not of the plot's min / max pairs
+  const statRows = o.stats && !o.hold ? traceSlice(vis, STATS_MAX) : null;
+  const statsOf = (t: typeof visible[number]) => {
+    const j = statRows ? traces.peek().probes.findIndex(p => p.label === t.name) : -1;
+    return statRows && j >= 0 ? traceStats(statRows.x, statRows.v[j]) : traceStats(data.x, t.values, ...windowIdx(data.x, vis));
+  };
   // drag a legend chip from one scope onto another to move the trace
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDropOver(false); const label = e.dataTransfer?.getData('application/x-bs-trace'); if (label) moveTrace(label, i); };
   return (
@@ -266,7 +272,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
         {o.stats && visible.length > 0 && (
           <table class="scope-stats">
             <thead><tr><th /><th>Max</th><th>Min</th><th>Avg</th><th>RMS</th><th>P-P</th><th>Freq</th><th>Duty</th></tr></thead>
-            <tbody>{visible.map(t => { const s = traceStats(data.x, t.values, ...windowIdx(data.x, vis)); return (
+            <tbody>{visible.map(t => { const s = statsOf(t); return (
               <tr key={t.name}><td><i style={{ background: t.color }} />{t.name}</td><td>{eng(s.max, t.unit)}</td><td>{eng(s.min, t.unit)}</td><td>{eng(s.avg, t.unit)}</td><td>{eng(s.rms, t.unit)}</td><td>{eng(s.pp, t.unit)}</td><td>{isFinite(s.freq) ? eng(s.freq, 'Hz') : '–'}</td><td>{isFinite(s.duty) ? (s.duty * 100).toFixed(1) + ' %' : '–'}</td></tr>
             ); })}</tbody>
           </table>
@@ -288,8 +294,10 @@ function BodeBody() {
   return <WaveView x={r.bode.f} xUnit="Hz" xLog panes={bodePanes(r.bode)} nameOf={prettyName} cursors={scopeCursors.value} readout={scopeCursors.value} resetKey={scopeReset.value} zoomCmd={scopeZoom.value} />;
 }
 
-/** Most points the live spectrum transforms (a paused run zoomed out holds up to 262,144 samples per trace). */
-const FFT_MAX = 1 << 18;
+/** Most points the live spectrum transforms. */
+const FFT_MAX = 1 << 16;
+/** Rows the statistics table reads: the shown window's own rows, as long as it holds no more than this. */
+const STATS_MAX = 1 << 15;
 /** Samples [i0, i1) of a trace for the live spectrum, box-averaged down to at most `max` points (resampling more
  *  samples than FFT points straight onto the FFT grid folds high frequencies down). */
 function fftInput(x: ArrayLike<number>, v: ArrayLike<number>, i0: number, i1: number, max = FFT_MAX): [Float64Array, Float64Array] {
@@ -310,20 +318,17 @@ function FftBody() {
   const st = useRef<{ key: string; pow: Float64Array | null; f: ArrayLike<number> | null; at: number; out: ReturnType<typeof fftMag> | null }>({ key: '', pow: null, f: null, at: 0, out: null });
   const pick = fftTrace.value;
   const s0 = sc.series.find(t => t.name === pick) ?? sc.series[0];
-  // paused, the data is the whole run: transform what the linked scopes show, else one screen ending at the playhead
-  let i0 = 0, i1 = sc.x.length;
-  const H = traces.peek().store.H;
-  if (i1 > H) {
-    const lr = scopeLink.value ? scopeLinkedRange.value : null, ph = scopePlayhead.value;
-    if (lr) [i0, i1] = windowIdx(sc.x, lr);
-    else { i1 = ph === null ? i1 : Math.min(i1, lowerBound(sc.x, ph) + 1); i0 = Math.max(0, i1 - H); }
-  }
+  const i0 = 0, i1 = sc.x.length;
   const n = i1 - i0;
   if (s0 && n >= 64) {
     const now = performance.now(), m = st.current;
     if (!m.out || now - m.at > 100) {
       // at least as many points as samples (4096 for one live screen), so nothing above the data's Nyquist is folded
-      const w = fftOf(...fftInput(sc.x, s0.values, i0, i1), 'hann', Math.min(FFT_MAX, Math.max(4096, n)));
+      // the recording's own rows, not the plot's: paused, what the linked scopes show, else one screen ending at the playhead
+      const lr = scopeLink.peek() ? scopeLinkedRange.peek() : null, ph = scopePlayhead.peek(), win = traces.peek().window;
+      const s = traceSlice(lr ?? (running.peek() ? null : [(ph ?? 0) - win, (ph ?? 0) + 1e-30]), FFT_MAX);
+      const j = traces.peek().probes.findIndex(p => p.label === s0.name);
+      const w = fftOf(...fftInput(s.x, j >= 0 ? s.v[j] : s0.values, 0, s.x.length), 'hann', Math.min(FFT_MAX, Math.max(4096, s.x.length)));
       const db = w.series[0].values as ArrayLike<number>;
       const key = `${s0.name}|${db.length}|${Number(w.t[1]).toPrecision(4)}`;
       if (key !== m.key || !m.pow) { m.key = key; m.pow = Float64Array.from(db, v => Math.pow(10, v / 10)); }

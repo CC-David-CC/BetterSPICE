@@ -47,6 +47,8 @@ export class LiveCore {
   private dtSet = NaN;
   private capped = false;
   private sampleDt = 1e-5;
+  /** Run time between the whole-frame copies of the paused playhead, and between returns from the engine. */
+  private snapDt = 1e-5;
   // whole frames for the paused playhead (see snaps.ts); at most SNAP_BUDGET_MS of each second goes to copying them
   private snaps = new SnapRing();
   private snapSim = 0;
@@ -202,7 +204,11 @@ export class LiveCore {
         if (m.on) this.kick();
         return;
       case 'speed': this.speed = m.speed; this.acc = 0; this.applyDt(false); return;
-      case 'sampleDt': this.sampleDt = m.dt > 0 ? m.dt : 1e-5; return;
+      case 'sampleDt':
+        this.sampleDt = m.dt > 0 ? m.dt : 1e-5;
+        this.snapDt = m.snapDt > 0 ? m.snapDt : this.sampleDt;
+        if (this.engine instanceof WasmEngine) this.engine.setSamplerBin(2 * this.sampleDt);
+        return;
       case 'snapAt': {
         const s = this.snaps.at(m.time);
         this.post({ t: 'snap', v: this.v, req: m.req, time: s ? s.time : m.time, nodeV: s ? s.nodeV : null, pinI: s ? s.pinI : null }, s ? [s.nodeV.buffer, s.pinI.buffer] : []);
@@ -348,6 +354,7 @@ export class LiveCore {
     this.stride = 1 + np + s.parts.length;
     this.nRows = 0;
     this.pkReset();
+    if (this.engine instanceof WasmEngine) this.engine.setSampler(this.nets, this.eparts, 2 * this.sampleDt);
     if (this.rows.length < this.stride * 64) this.rows = new Float64Array(this.stride * 64);
   }
 
@@ -414,8 +421,36 @@ export class LiveCore {
     return this.nRows * st;
   }
 
+  /** The rows the engine took itself since the last call. */
+  private pullSamples() {
+    const e = this.engine;
+    if (!(e instanceof WasmEngine) || !e.canSample()) return;
+    const st = this.stride, n = e.sampledLen();
+    if (!n) return;
+    const add = Math.floor(n / st);
+    // a row at a time for the room: thinning when nobody reads works as for every other row
+    let need = (this.nRows + add) * st;
+    if (need > this.rows.length) {
+      if (this.nRows + add > MAX_ROWS && this.nRows >= 2) {
+        const half = this.nRows >> 1;
+        for (let r = 0; r < half; r++) this.rows.copyWithin(r * st, (2 * r + 1) * st, (2 * r + 2) * st);
+        this.nRows = half;
+        need = (this.nRows + add) * st;
+      }
+      if (need > this.rows.length) {
+        const g = new Float64Array(Math.max(need, this.rows.length * 2));
+        g.set(this.rows.subarray(0, this.nRows * st));
+        this.rows = g;
+      }
+    }
+    const got = e.takeSamples(this.rows.subarray(this.nRows * st, this.nRows * st + add * st));
+    this.nRows += Math.floor(got / st);
+    if (got) this.dirty = true;
+  }
+
   /** One row of samples at the current engine time. */
   private record() {
+    this.pullSamples();
     const st = this.stride;
     if ((this.nRows + 1) * st > this.rows.length) {
       if (this.nRows >= MAX_ROWS) {
@@ -475,7 +510,7 @@ export class LiveCore {
   /** Store the whole frame for the paused playhead: at the scope's sample spacing, within the time budget. */
   private snapStore(advanced: number, force = false) {
     this.snapSim += advanced;
-    if (!this.doc || (!force && this.snapSim < this.sampleDt / 2)) return;
+    if (!this.doc || (!force && this.snapSim < this.snapDt / 2)) return;
     const now = performance.now();
     if (now - this.snapWin > 1000) { this.snapWin = now; this.snapMs = 0; }
     if (!force && this.snapMs > SNAP_BUDGET_MS) return;
@@ -575,15 +610,17 @@ export class LiveCore {
       while (this.acc > 0) {
         const left = SLICE_MS - (performance.now() - t0);
         if (left <= 0.25) { busy = true; break; }
-        // several engine steps per sample interval: step finely and peak-detect, else one advance per sample
-        const fine = this.sampleDt > 2 * edt && this.stride > 1;
+        // the engine takes the rows itself: it only comes back for the playhead's frame copies
+        const inEngine = e instanceof WasmEngine && e.canSample() && this.stride > 1;
+        // else several engine steps per sample interval: step finely and peak-detect, or one advance per sample
+        const fine = !inEngine && this.sampleDt > 2 * edt && this.stride > 1;
         if (fine !== this.pk.on) { this.pk.n = 0; this.pk.on = fine; }
-        const want = fine ? Math.min(this.acc, Math.max(edt, this.sampleDt / 4)) : Math.min(this.acc, Math.max(this.sampleDt, edt));
+        const want = inEngine ? Math.min(this.acc, Math.max(this.snapDt, edt)) : fine ? Math.min(this.acc, Math.max(edt, this.sampleDt / 4)) : Math.min(this.acc, Math.max(this.sampleDt, edt));
         const rep = e.advance(want, left);
         this.steps += rep.steps; this.wallMs += rep.wallMs; this.simAdv += rep.simTime;
         this.acc -= rep.simTime;
         if (rep.diags.length) this.diags.push(...rep.diags);
-        if (rep.steps || rep.simTime > 0) { if (fine) this.accumulate(); else this.record(); this.snapStore(rep.simTime); }
+        if (rep.steps || rep.simTime > 0) { if (inEngine) this.pullSamples(); else if (fine) this.accumulate(); else this.record(); this.snapStore(rep.simTime); }
         if (rep.halted) { this.halted = true; break; }
         if (rep.simTime <= 0) break;
       }
