@@ -25,21 +25,21 @@ export default function (def) {
   def({ slug: 'flyback-three-outputs-multi-winding', category: cat, name: 'Flyback with three secondaries: +12 V, -12 V and +5 V from one core',
     description: 'One 24-turn primary and three secondary windings of 12, 12 and 5 turns on one gapped core. Every winding sees the same volts per turn, so each output follows its own turns: 12.5 V and 5.2 V before the diode and winding drops (the -12 V winding has its dot on the diode and its other end on ground, giving a negative rail). Open loop, so the outputs move together with the load and against each other with the unequal loads (cross-regulation): the report lists the figures. Design: DCM, 100 kHz, D = 0.4, 14.6 W out, Ipk about 3.4 A.',
     sim: CONV(30, 2e-3, 2e-4) }, c => {
-    const S = sch(c, { W: 14, H: 14 });
-    S.DC('V1', 'VIN', 24, 0, 0.5);
-    S.p('T1', 'xfmr_wdg', 2.4, 0.5, 'r', ['VIN', 'DR', 0, 'P12', 'M12', 0, 0, 'P5'], {
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
+    S.DC('V1', 'VIN', 24, 6, 20);
+    S.p('T1', 'xfmr_wdg', 24, 18, 'r', ['VIN', 'DR', 0, 'P12', 'M12', 0, 0, 'P5'], {
       windings: [wd('Pri', ['P1', 'P2'], [24], { side: 'l', r: 0.04, llk: 0.5e-6 }), wd('S+12', ['A1', 'A2'], [12], { side: 'r', r: 0.03, llk: 0.12e-6 }), wd('S-12', ['B1', 'B2'], [12], { side: 'r', r: 0.03, llk: 0.12e-6 }), wd('S+5', ['C1', 'C2'], [5], { side: 'r', r: 0.01, llk: 0.03e-6 })],
       lp: 28e-6, ae: 40e-6, bsat: 0.32, lsat: 0.03, rc: 20e3, calc_mode: 'unipolar', calc_v: 24, calc_f: 1e5, calc_d: 0.4, calc_i: 3.4,
     });
-    M(S, 'M1', 1.0, 2.4, 'DR', 'G', 0);
-    G(S, 'VG', 'G', 0, 0.2, 2.4, 0.4, 0, 1e-5);
-    S.D('D4', 'DR', 'CL', FST, 1.5, -2.6, 'h');
-    S.R('R9', 'CL', 'VIN', 3.3e3, 2.3, -2.6, 'h'); S.C('C9', 'CL', 'VIN', 10e-9, 2.9, -2.6, 'h');
-    S.D('D1', 'P12', 'O12', SK, 3.7, -1.5, 'h'); S.C('C1', 'O12', 0, 47e-6, 4.6, -0.5, 'v', { esr: 0.03 }); S.R('R1', 'O12', 0, 24, 5.3, -0.5, 'v');
-    S.D('D2', 'OM', 'M12', SK, 3.7, 0.9, 'h'); S.C('C2', 'OM', 0, 47e-6, 4.6, 1.9, 'v', { esr: 0.03 }); S.R('R2', 'OM', 0, 40, 5.3, 1.9, 'v');
-    S.D('D3', 'P5', 'O5', SK, 3.7, 3.3, 'h'); S.C('C3', 'O5', 0, 100e-6, 4.6, 4.3, 'v', { esr: 0.03 }); S.R('R3', 'O5', 0, 5, 5.3, 4.3, 'v');
+    M(S, 'M1', 17, 26, 'DR', 'G', 0);
+    G(S, 'VG', 'G', 0, 11, 28, 0.4, 0, 1e-5);
+    S.D('D4', 'DR', 'CL', FST, 15, 22, 'H');
+    S.R('R9', 'CL', 'VIN', 3.3e3, 10, 20, 'V'); S.C('C9', 'CL', 'VIN', 10e-9, 13, 20, 'V');
+    S.D('D1', 'P12', 'O12', SK, 34, 14, 'h'); S.C('C1', 'O12', 0, 47e-6, 40, 18, 'v', { esr: 0.03 }); S.R('R1', 'O12', 0, 24, 44, 18, 'v');
+    S.D('D2', 'OM', 'M12', SK, 34, 24, 'H'); S.C('C2', 'OM', 0, 47e-6, 40, 28, 'v', { esr: 0.03 }); S.R('R2', 'OM', 0, 40, 44, 28, 'v');
+    S.D('D3', 'P5', 'O5', SK, 34, 36, 'h'); S.C('C3', 'O5', 0, 100e-6, 40, 40, 'v', { esr: 0.03 }); S.R('R3', 'O5', 0, 5, 44, 40, 'v');
     S.v('V drain', 'DR').v('V +12', 'O12').v('V -12', 'OM').v('V +5', 'O5').i('I primary', 'T1', 'p1');
-    note(c, [2, -4.5], 'Four windings on one core: 24 turns primary, 12 + 12 + 5 turns secondaries. The dots of the two positive outputs are on ground,', 'the dot of the -12 V winding is on its diode (cathode on the dot): the winding gives a negative rail.');
+    note(c, [6, 48], 'Four windings on one core: 24 turns primary, 12 + 12 + 5 turns secondaries. The dots of the two positive outputs are on ground,', 'the dot of the -12 V winding is on its diode (cathode on the dot): the winding gives a negative rail.');
   });
 
   // Flyback with a bias winding. 24 V in, 12 V / 0.5 A out, 100 kHz, DCM: primary 24 turns, secondary 12, bias 20 turns. The bias winding
@@ -48,22 +48,22 @@ export default function (def) {
   def({ slug: 'flyback-bias-winding-controller-supply', category: cat, name: 'Flyback with a bias winding that powers the controller (start-up resistor, 24 V to 12 V)',
     description: 'A 24-turn primary, a 12-turn secondary for the 12 V output and a 20-turn bias winding: one turn carries about 1 V (12 V out on 12 turns), so the bias winding gives about 20 V, and the peak charging of the leakage spike lifts the rail to about 22 V once the converter runs. Until then a 22 kΩ start-up resistor from the 24 V input charges the 10 µF bias capacitor; the controller is a 1 kΩ load (about 9 mA). Probes show the bias rail climbing from the start-up resistor level to about 22 V over the first 2 ms. Design: DCM, 100 kHz, D = 0.4, 6 W out.',
     sim: CONV(30, 2e-3, 2e-4) }, c => {
-    const S = sch(c, { W: 14, H: 14 });
-    S.DC('V1', 'VIN', 24, 0, 0.5);
-    S.p('T1', 'xfmr_wdg', 2.4, 0.5, 'r', ['VIN', 'DR', 0, 'SA', 0, 'BA'], {
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
+    S.DC('V1', 'VIN', 24, 6, 20);
+    S.p('T1', 'xfmr_wdg', 24, 18, 'r', ['VIN', 'DR', 0, 'SA', 0, 'BA'], {
       windings: [wd('Pri', ['P1', 'P2'], [24], { side: 'l', r: 0.05, llk: 0.6e-6 }), wd('Sec', ['S1', 'S2'], [12], { side: 'r', r: 0.02, llk: 0.15e-6 }), wd('Bias', ['B1', 'B2'], [20], { side: 'r', r: 0.15, llk: 0.4e-6 })],
       lp: 60e-6, ae: 40e-6, bsat: 0.32, lsat: 0.03, rc: 20e3, calc_mode: 'unipolar', calc_v: 24, calc_f: 1e5, calc_d: 0.4, calc_i: 1.6,
     });
-    M(S, 'M1', 1.0, 2.4, 'DR', 'G', 0);
-    G(S, 'VG', 'G', 0, 0.2, 2.4, 0.4, 0, 1e-5);
-    S.D('D4', 'DR', 'CL', FST, 1.5, -2.6, 'h');
-    S.R('R9', 'CL', 'VIN', 4.7e3, 2.3, -2.6, 'h'); S.C('C9', 'CL', 'VIN', 10e-9, 2.9, -2.6, 'h');
-    S.D('D1', 'SA', 'OUT', SK, 3.7, -1.0, 'h'); S.C('C1', 'OUT', 0, 47e-6, 4.6, 0.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 24, 5.3, 0.0, 'v');
-    S.D('D2', 'BA', 'VB', SK, 3.7, 2.4, 'h'); S.C('C2', 'VB', 0, 10e-6, 4.6, 3.4, 'v', { esr: 0.1 });
-    S.R('R5', 'VIN', 'VB', 22e3, 3.0, 2.4, 'h');
-    S.R('RC', 'VB', 0, 1e3, 5.2, 3.4, 'v');
+    M(S, 'M1', 17, 26, 'DR', 'G', 0);
+    G(S, 'VG', 'G', 0, 11, 28, 0.4, 0, 1e-5);
+    S.D('D4', 'DR', 'CL', FST, 15, 22, 'H');
+    S.R('R9', 'CL', 'VIN', 4.7e3, 10, 20, 'V'); S.C('C9', 'CL', 'VIN', 10e-9, 13, 20, 'V');
+    S.D('D1', 'SA', 'OUT', SK, 32, 20, 'h'); S.C('C1', 'OUT', 0, 47e-6, 38, 24, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 24, 42, 24, 'v');
+    S.D('D2', 'BA', 'VB', SK, 32, 28, 'h'); S.C('C2', 'VB', 0, 10e-6, 38, 32, 'v', { esr: 0.1 });
+    S.R('R5', 'VIN', 'VB', 22e3, 46, 26, 'v');
+    S.R('RC', 'VB', 0, 1e3, 42, 32, 'v');
     S.v('V drain', 'DR').v('V out', 'OUT').v('V bias', 'VB').i('I primary', 'T1', 'p1').i('I bias', 'D2');
-    note(c, [2, -4.5], 'The bias winding (20 turns, dot on ground) is rectified by D2 to the controller rail VB. R5 starts the rail from the input;', 'once the converter runs the winding takes over, and VB follows the output: 20 turns x about 1 V, plus the leakage-spike charge.');
+    note(c, [6, 40], 'The bias winding (20 turns, dot on ground) is rectified by D2 to the controller rail VB. R5 starts the rail from the input;', 'once the converter runs the winding takes over, and VB follows the output: 20 turns x about 1 V, plus the leakage-spike charge.');
   });
 
   // ------------------------------------------------------------------------------------------------ common-mode choke from its curve
@@ -82,26 +82,26 @@ export default function (def) {
   def({ slug: 'push-pull-tapped-secondary-two-outputs', category: cat, name: 'Push-pull converter with a tapped secondary: 18 V and 9 V from one winding',
     description: 'The secondary is four sections of 5 turns with the centre on ground: its ends (10 turns from the centre) give ±24 V and its taps (5 turns) ±12 V while a MOSFET conducts. D1 / D2 rectify the ends into a 100 µH / 22 µF filter, D3 / D4 the taps into 47 µH / 47 µF. The filters average over 0.8 of the half period: 24 × 0.8 = 19.2 V and 12 × 0.8 = 9.6 V before the diode and winding drops, about 18.8 V into 15 Ω and 9.2 V into 9 Ω. Core swing ±0.16 T from 24 V × 4 µs on 10 turns and 60 mm².',
     sim: CONV(100, 2e-3, 2e-4) }, c => {
-    const S = sch(c, { W: 14, H: 14 });
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
     const T = 1e-5;
-    S.DC('V1', 'VCT', 24, 0, 0.5);
-    S.p('T1', 'xfmr_wdg', 2.4, 0.5, 'r', ['DA', 'VCT', 'DB', 'SA', 'TA', 0, 'TB', 'SB'], {
+    S.DC('V1', 'VCT', 24, 6, 20);
+    S.p('T1', 'xfmr_wdg', 24, 16, 'r', ['DA', 'VCT', 'DB', 'SA', 'TA', 0, 'TB', 'SB'], {
       windings: [wd('Pri', ['PA', 'PC', 'PB'], [10, 10], { side: 'l', r: 0.02, llk: 0.4e-6 }), wd('Sec', ['SA', 'TA', 'SC', 'TB', 'SB'], [5, 5, 5, 5], { side: 'r', r: 0.02, llk: 0.4e-6 })],
       lp: 600e-6, k: 0.995, ae: 60e-6, bsat: 0.3, lsat: 0.03, rc: 20e3,
       calc_mode: 'bipolar', calc_v: 24, calc_f: 1e5, calc_d: 0.8, calc_i: 2.2,
     });
-    M(S, 'M1', 1.0, 2.4, 'DA', 'GA', 0); M(S, 'M2', 2.4, 2.4, 'DB', 'GB', 0);
-    G(S, 'VGA', 'GA', 0, 0.2, 2.4, 0.4, 0, T, 12); G(S, 'VGB', 'GB', 0, 3.2, 2.4, 0.4, T / 2, T, 12);
-    S.R('R1', 'DA', 'NA1', 33, 1.0, -1.2, 'h'); S.C('C2', 'NA1', 0, 2.2e-9, 0.3, -1.2, 'v');
-    S.R('R2', 'DB', 'NB1', 33, 2.4, -1.2, 'h'); S.C('C5', 'NB1', 0, 2.2e-9, 3.0, -1.2, 'v');
-    S.D('D1', 'SA', 'P', SK60, 3.6, -0.9, 'h'); S.D('D2', 'SB', 'P', SK60, 3.6, 4.7, 'h');
-    S.D('D3', 'TA', 'Q', SK60, 3.6, 0.5, 'h'); S.D('D4', 'TB', 'Q', SK60, 3.6, 3.3, 'h');
-    S.L('L1', 'P', 'OUT', 100e-6, 4.8, -0.9, 'h', { dcr: 0.03 });
-    S.C('C1', 'OUT', 0, 22e-6, 5.7, -0.2, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 15, 6.4, -0.2, 'v');
-    S.L('L2', 'Q', 'OUT2', 47e-6, 4.8, 1.9, 'h', { dcr: 0.03 });
-    S.C('C4', 'OUT2', 0, 47e-6, 5.7, 2.6, 'v', { esr: 0.03 }); S.R('RL2', 'OUT2', 0, 9, 6.4, 2.6, 'v');
+    M(S, 'M1', 14, 11, 'DA', 'GA', 0); M(S, 'M2', 14, 25, 'DB', 'GB', 0);
+    G(S, 'VGA', 'GA', 0, 7, 13, 0.4, 0, T, 12); G(S, 'VGB', 'GB', 0, 7, 27, 0.4, T / 2, T, 12);
+    S.R('R1', 'DA', 'NA1', 33, 21, 5, 'h'); S.C('C2', 'NA1', 0, 2.2e-9, 25, 7, 'v');
+    S.R('R2', 'DB', 'NB1', 33, 21, 31, 'h'); S.C('C5', 'NB1', 0, 2.2e-9, 25, 33, 'v');
+    S.D('D1', 'SA', 'P', SK60, 34, 12, 'h'); S.D('D2', 'SB', 'P', SK60, 34, 28, 'h');
+    S.D('D3', 'TA', 'Q', SK60, 34, 18, 'h'); S.D('D4', 'TB', 'Q', SK60, 34, 22, 'h');
+    S.L('L1', 'P', 'OUT', 100e-6, 44, 12, 'h', { dcr: 0.03 });
+    S.C('C1', 'OUT', 0, 22e-6, 50, 16, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 15, 54, 16, 'v');
+    S.L('L2', 'Q', 'OUT2', 47e-6, 44, 26, 'h', { dcr: 0.03 });
+    S.C('C4', 'OUT2', 0, 47e-6, 50, 30, 'v', { esr: 0.03 }); S.R('RL2', 'OUT2', 0, 9, 54, 30, 'v');
     S.v('V drain A', 'DA').v('V drain B', 'DB').v('V out 18 V', 'OUT').v('V out 9 V', 'OUT2').i('I L1', 'L1').i('I L2', 'L2');
-    note(c, [2, -4], 'One secondary, four 5-turn sections, centre tap on ground: the ends (10 turns) feed the high output through D1 / D2,', 'the taps (5 turns) feed the low output through D3 / D4. Both outputs are open loop: they share the same volts per turn.');
+    note(c, [6, 38], 'One secondary, four 5-turn sections, centre tap on ground: the ends (10 turns) feed the high output through D1 / D2,', 'the taps (5 turns) feed the low output through D3 / D4. Both outputs are open loop: they share the same volts per turn.');
   });
 
   // Forward converter whose output is chosen by the tap the rectifier is wired to. 48 V in, 100 kHz, D = 0.4, N = 20 : 20 : 13 (primary : reset :
@@ -293,25 +293,25 @@ export default function (def) {
   def({ slug: 'half-bridge-center-tapped-transformer', category: cat, name: 'Half-bridge converter with a centre-tapped secondary (48 V to 9.6 V)',
     description: 'Two 100 µF capacitors split the 48 V input; M1 and M2 take turns (4 µs each in 10 µs) connecting the 24-turn primary, through a 1 µF blocking capacitor, to the top or bottom rail, so the primary sees ±24 V. The 12 + 12 turn centre-tapped secondary gives ±12 V per half, rectified by D1 / D2 into the 47 µH / 100 µF filter: 12 × 0.8 = 9.6 V before the drops, 2 A into 4.7 Ω. The core swings ±0.08 T.',
     sim: CONV(70, 1.2e-3, 1.2e-4) }, c => {
-    const S = sch(c, { W: 14, H: 14 });
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
     const T = 1e-5;
-    S.DC('V1', 'VIN', 48, 0, 0.5);
-    S.C('CA', 'VIN', 'MID', 100e-6, 1.0, -0.8, 'v'); S.C('CB', 'MID', 0, 100e-6, 1.0, 2.2, 'v');
-    S.R('RA', 'VIN', 'MID', 1e6, 0.4, -0.8, 'v'); S.R('RB', 'MID', 0, 1e6, 0.4, 2.2, 'v');
-    M(S, 'M1', 2.2, -0.5, 'VIN', 'GH', 'SW'); G(S, 'VGH', 'GH', 'SW', 2.2, 1.0, 0.4, 0, T, 12);
-    M(S, 'M2', 2.2, 2.7, 'SW', 'GL', 0); G(S, 'VGL', 'GL', 0, 1.3, 3.8, 0.4, T / 2, T, 12);
-    S.C('C3', 'SW', 'PA', 1e-6, 3.1, 0.5);
-    S.p('T1', 'xfmr_wdg', 4.0, 0.5, 'r', ['PA', 'MID', 'SA', 0, 'SB'], {
+    S.DC('V1', 'VIN', 48, 6, 14);
+    M(S, 'M1', 20, 10, 'VIN', 'GH', 'SW'); G(S, 'VGH', 'GH', 'SW', 13, 12, 0.4, 0, T, 12);
+    M(S, 'M2', 20, 18, 'SW', 'GL', 0); G(S, 'VGL', 'GL', 0, 13, 20, 0.4, T / 2, T, 12);
+    S.C('C3', 'SW', 'PA', 1e-6, 25, 14);
+    S.C('CA', 'VIN', 'MID', 100e-6, 32, 10, 'v'); S.C('CB', 'MID', 0, 100e-6, 32, 14, 'v');
+    S.R('RA', 'VIN', 'MID', 1e6, 36, 10, 'v'); S.R('RB', 'MID', 0, 1e6, 36, 14, 'v');
+    S.p('T1', 'xfmr_wdg', 44, 20, 'r', ['PA', 'MID', 'SA', 0, 'SB'], {
       windings: [wd('Pri', ['P1', 'P2'], [24], { side: 'l', r: 0.05, llk: 0.8e-6 }), wd('Sec', ['SA', 'SC', 'SB'], [12, 12], { side: 'r', r: 0.02, llk: 0.4e-6 })],
       lp: 600e-6, k: 0.995, ae: 50e-6, bsat: 0.3, lsat: 0.03, rc: 20e3,
       calc_mode: 'bipolar', calc_v: 24, calc_f: 1e5, calc_d: 0.8, calc_i: 0.5,
     });
-    S.D('D1', 'SA', 'P', SK, 5.0, -0.9, 'h'); S.D('D2', 'SB', 'P', SK, 5.0, 1.9, 'h');
-    S.R('R3', 'SA', 'NA', 22, 4.4, -0.2, 'h'); S.C('C5', 'NA', 'P', 1e-9, 5.4, -0.2, 'h');
-    S.R('R4', 'SB', 'NB', 22, 4.4, 2.6, 'h'); S.C('C6', 'NB', 'P', 1e-9, 5.4, 2.6, 'h');
-    S.L('L1', 'P', 'OUT', 47e-6, 5.7, -0.9, 'h', { dcr: 0.02 });
-    S.C('C1', 'OUT', 0, 100e-6, 6.3, 1.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 4.7, 7.0, 1.0, 'v');
+    S.D('D1', 'SA', 'P', SK, 52, 20, 'h'); S.D('D2', 'SB', 'P', SK, 52, 24, 'h');
+    S.R('R3', 'SA', 'NA', 22, 51, 15, 'h'); S.C('C5', 'NA', 'P', 1e-9, 56, 15, 'h');
+    S.R('R4', 'SB', 'NB', 22, 51, 29, 'h'); S.C('C6', 'NB', 'P', 1e-9, 56, 29, 'h');
+    S.L('L1', 'P', 'OUT', 47e-6, 63, 22, 'h', { dcr: 0.02 });
+    S.C('C1', 'OUT', 0, 100e-6, 69, 26, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 4.7, 73, 26, 'v');
     S.v('V sw', 'SW').v('V primary', 'PA').v('V out', 'OUT').i('I L1', 'L1').i('I primary', 'T1', 'p1');
-    note(c, [2, -4], 'The primary is the single winding P1 - P2 (24 turns); the secondary has its centre tap on ground.', `Volt-seconds per half cycle: 24 V x 4 us = ${eng(96e-6)}Vs.`);
+    note(c, [6, 36], 'The primary is the single winding P1 - P2 (24 turns); the secondary has its centre tap on ground.', `Volt-seconds per half cycle: 24 V x 4 us = ${eng(96e-6)}Vs.`);
   });
 }
