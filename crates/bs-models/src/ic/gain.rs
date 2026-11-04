@@ -6,6 +6,10 @@
 use super::*;
 use std::time::Instant;
 
+/// The smallest differential gain (V/V) a gain stage may read: the INA146 is a true attenuator of 0.1 V/V (data sheet, from memory), the readings below
+/// it are amplifiers that are not running.
+pub(super) const MIN_GAIN: f64 = 0.09;
+
 /// Half-ranges (V) of the input sweeps, widest first: a gain of 1 shows over 0.2 V, a gain of 1000 only over 2 mV.
 pub(super) const VDS: [f64; 3] = [0.2, 0.02, 0.002];
 
@@ -125,7 +129,9 @@ pub(super) fn gain_check(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, nam
             Reading::Flat => return Err(false),
             Reading::Nonlinear => continue,
             Reading::Linear { g: gp, out0 } => {
-                if gp.abs() * 2.0 * vd < 2e-3 {
+                // an output that moves by a hundredth of the input is a leak through an amplifier that is not running (PA04 on ±5 V: 0.007 V/V, OPA640 with its
+                // pins misread: 0.08 V/V), not a gain
+                if gp.abs() * 2.0 * vd < 2e-3 || gp.abs() < MIN_GAIN {
                     return Err(false);
                 }
                 let bn = gain_bench(roles, vp, vn, cm, vd, true);
@@ -398,7 +404,7 @@ pub(super) fn openloop_inn_bench(roles: &[&str], vp: f64, vn: f64, cm: f64) -> B
     els.push(El::L { name: "LFB".into(), a: "bsout".into(), b: "bsq".into(), l: 1e9 });
     els.push(El::C { name: "CFB".into(), a: "bsq".into(), b: "0".into(), c: 1e3 });
     els.push(vsrc("VAC", "bsinn", "bsq", Src::Ac(0.0)));
-    els.push(res("RL", "bsout", "0", 10e3));
+    els.push(res("RL", "bsout", "0", BENCH_RL.get()));
     els.push(El::Dut { nodes });
     els.extend(extra);
     Bench { name: "openloop_inn".into(), els, ana: Ana::Ac { f1: 1.0, f2: 10.0, ppd: 1 }, reltol: 1e-4 }

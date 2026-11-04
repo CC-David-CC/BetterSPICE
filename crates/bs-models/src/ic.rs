@@ -43,6 +43,15 @@ fn norm(s: &str) -> String {
 pub fn name_role(name: &str, class: Class) -> Option<&'static str> {
     let n = norm(name);
     let r = match class {
+        // Apex boost supplies (`+VB`, `-VB`) and the current-limit sense pins on the output (PA04 `ILIM-10`, `ILIM-11`); TI's `ILIM` goes to V- (OPA547,
+        // OPA561: open means no output current); `D1_IN+`, `D1_OUT`, `D1_FB` are the first driver of the THS6212 / THS6222
+        Class::Opamp if n == "+vb" => "vp",
+        Class::Opamp if n == "-vb" => "vn",
+        Class::Opamp if n == "ilim-10" || n == "ilim-11" => "out",
+        Class::Opamp if n == "ilim" => "vn",
+        Class::Opamp if n == "d1in+" => "inp",
+        Class::Opamp if n == "d1fb" => "inn",
+        Class::Opamp if n == "d1out" => "out",
         Class::Opamp | Class::Comparator => match n.as_str() {
             "in+" | "+in" | "inp" | "inplus" | "vin+" | "vinp" | "vip" | "ip" | "noninv" | "noninverting" | "ni" | "+" | "pos" | "in1+" | "inpos" | "v+in" | "nin" | "plus" | "ninv" | "posin" | "inputp" | "+input" | "noninvinput" | "plusin" => "inp",
             "in-" | "-in" | "inn" | "inm" | "inminus" | "vin-" | "vinn" | "vinm" | "vim" | "im" | "inv" | "inverting" | "-" | "neg" | "in1-" | "inneg" | "v-in" | "minus" | "iin" | "negin" | "inputn" | "-input" | "invinput" | "minusin" => "inn",
@@ -54,7 +63,7 @@ pub fn name_role(name: &str, class: Class) -> Option<&'static str> {
             "out" | "vout" | "vo" | "output" | "o" | "op" | "out+" | "q" | "colout" | "collector" | "coll" | "outcol" => "out",
             "emitout" | "emitter" | "emit" | "outemit" => "gnd",
             // strobe: normal operation with the pin open or high
-            "en" | "enable" | "shdn" | "sd" | "shutdown" | "pd" | "ena" | "on" | "onoff" | "ce" | "shdnb" | "enb" | "strobe" | "strob" | "stb" => "en",
+            "en" | "enable" | "shdn" | "sd" | "shutdown" | "pd" | "pdbar" | "es" | "ena" | "on" | "onoff" | "ce" | "shdnb" | "enb" | "strobe" | "strob" | "stb" => "en",
             _ => return None,
         },
         Class::Regulator => return regulator_role(&n),
@@ -548,6 +557,9 @@ pub fn bar_ladder_roles(comments: &[String], npins: usize, class: Class) -> Opti
                 "fb"
             } else if low.starts_with("enable") || low.starts_with("shutdown") || low.starts_with("powerdown") || low.starts_with("power down") {
                 "en"
+            } else if low.starts_with("current limit") {
+                // OPA547: open means no output current
+                "vn"
             } else {
                 name_role(l, class).filter(|r| *r != "en" && l.len() >= 2).or_else(|| describe_role(l, class)).or_else(|| first_channel_role(l, class)).unwrap_or("x")
             }
@@ -1090,6 +1102,18 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
                 v.push(vec!["out", "inn", "inp", "vn", "x", "x", "x", "vp"]);
                 v.push(vec!["x", "inn", "inp", "vn", "x", "out", "vp", "x"]);
             }
+            // the SOT-23 packages, numbered as on the chip (LTC6246, LTC6252: M1 drain on 1, source on 2, shut-down on 5); the polarity of the inputs varies
+            if class == Class::Opamp && (n == 5 || n == 6) && pins.iter().enumerate().all(|(i, p)| p.parse::<usize>().ok() == Some(i + 1)) {
+                for (a, b) in [("inp", "inn"), ("inn", "inp")] {
+                    v.push(if n == 6 { vec!["out", "vn", a, b, "en", "vp"] } else { vec!["out", "vn", a, b, "vp"] });
+                }
+            }
+            // a macro-model with a ground pin in front of the usual five (the Qucs-S `OpAmp_140`, `OpAmp_544` libraries: `gnd 1 2 3 4 5`)
+            if class == Class::Opamp && n >= 6 && pins[0].eq_ignore_ascii_case("gnd") {
+                let mut r = vec!["gnd", "inp", "inn", "vp", "vn", "out"];
+                r.resize(n, "x");
+                v.push(r);
+            }
         }
         Class::Opamp if n == 3 => v.push(vec!["inp", "inn", "out"]),
         Class::Regulator if n >= 3 => {
@@ -1281,6 +1305,12 @@ pub fn opamp_benches(roles: &[&str], vs: f64, t_step: f64) -> Vec<Bench> {
 
 /// Op-amp bench set between the rails `vp` / `vn` (single supply: `vn` = 0), the input centred at
 /// mid-supply.
+thread_local! {
+    /// The load of the op-amp benches (Ω). 10 kΩ, unless nothing followed on it: a micropower CMOS part (NJU7007, Iq about 15 µA; data sheet from memory)
+    /// cannot drive 10 kΩ at all, and its data sheet states the output on 1 MΩ.
+    static BENCH_RL: std::cell::Cell<f64> = const { std::cell::Cell::new(10e3) };
+}
+
 pub fn opamp_benches_at(roles: &[&str], vp: f64, vn: f64, t_step: f64) -> Vec<Bench> {
     opamp_benches_ext(roles, vp, vn, t_step, 0.5)
 }
@@ -1328,9 +1358,10 @@ pub fn opamp_benches_cm(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64
     let (bn, bx) = pin_nodes(roles, &buf);
     let (on, ox) = pin_nodes(roles, &ol);
     let sup = || vec![vsrc("VP", "bsvp", "0", Src::Dc(vp)), vsrc("VN", "bsvn", "0", Src::Dc(vn))];
+    let rl = BENCH_RL.get();
     let mut swing = sup();
     swing.push(vsrc("VIN", "bsinp", "0", Src::Dc(mid)));
-    swing.push(res("RL", "bsout", "0", 10e3));
+    swing.push(res("RL", "bsout", "0", rl));
     if rf > 0.0 {
         swing.push(res("RFB", "bsout", "bsfb", rf));
     }
@@ -1340,7 +1371,7 @@ pub fn opamp_benches_cm(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64
     olb.push(vsrc("VIN", "bsinp", "0", Src::Ac(mid)));
     olb.push(El::L { name: "LFB".into(), a: "bsout".into(), b: "bsinn".into(), l: 1e9 });
     olb.push(El::C { name: "CFB".into(), a: "bsinn".into(), b: "0".into(), c: 1e3 });
-    olb.push(res("RL", "bsout", "0", 10e3));
+    olb.push(res("RL", "bsout", "0", rl));
     olb.push(El::Dut { nodes: on.clone() });
     olb.extend(ox.clone());
     let mut zo = sup();
@@ -1353,7 +1384,7 @@ pub fn opamp_benches_cm(roles: &[&str], vp: f64, vn: f64, t_step: f64, over: f64
     let mut st = sup();
     let amp = vs.min(2.0) / 2.0;
     st.push(vsrc("VIN", "bsinp", "0", Src::Pulse { v1: mid - amp, v2: mid + amp, td: t_step * 0.1, tr: 1e-9, pw: 3.0 * t_step, per: 6.0 * t_step }));
-    st.push(res("RL", "bsout", "0", 10e3));
+    st.push(res("RL", "bsout", "0", rl));
     if rf > 0.0 {
         st.push(res("RFB", "bsout", "bsfb", rf));
     }
@@ -2250,6 +2281,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
         pinout_order_names(&c, pins.len()).or_else(|| if class == Class::Regulator { regulator_name_row(&header_comments(lib, f, l), pins.len()) } else { None }).map(|n| canonical_pin_names(n, class))
     });
     let eff_pins: &[String] = sym_pins.as_deref().unwrap_or(pins);
+    // the header or the symbol names the pins: a gain stage found by scanning other pins is a wrong reading, whatever it shows (PA04 below its minimum supply:
+    // 0.37 V/V from the compensation pin with the supplies swapped)
+    let pins_named = ladder.is_some() || sym_pins.is_some();
     let mut cands = candidates(class, eff_pins, ladder);
     // `ON/OFF` is active low on the LM2576 and active high on the LP2985 (`ON_OFF VIN VOUT BYPASS GND`: tied to ground it
     // stayed off, 0.006 V): every order with an active-low enable is followed by the same order with it high
@@ -2288,6 +2322,8 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             // supplies: split ±5 / ±15 / ±2.5 V, single 0-5 V (models that tie their reference to
             // ground), ±0.9 V (1.8 V parts), ±40 V (high-voltage amplifiers)
             const SUPPLIES: [(f64, f64); 6] = [(5.0, -5.0), (15.0, -15.0), (2.5, -2.5), (5.0, 0.0), (0.9, -0.9), (40.0, -40.0)];
+            BENCH_RL.set(10e3);
+            let t_job = std::time::Instant::now();
             let mut first_broken: Option<Outcome> = None;
             let mut first_ran: Option<Outcome> = None;
             let mut tries = 0usize;
@@ -2303,7 +2339,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 return o;
             }
             let mut not_diff: Option<String> = None;
-            let mut gain_scanned = false;
+            let mut gain_scanned = pins_named;
             // a gain stage on the part's pin orders (a netlist error or a hung ngspice ends the search for a follower, not the gain test;
             // the raw-text rerun of the pool reports its failures as load errors)
             macro_rules! gain_exit {
@@ -2321,11 +2357,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             'rounds: loop {
             for (si, (vp, vn)) in SUPPLIES.into_iter().enumerate() {
                 for roles in &cands {
-                    // a pin order that hung ngspice on this supply in an earlier worker (`pool::hang_rerun`): a hang costs that try, not the search
-                    let hang_key = format!("cand:{vp}/{vn}:{roles:?}");
-                    if w.skip.contains(&hang_key) {
+                    // a pin order that hung ngspice on this supply in an earlier worker (`pool::hang_rerun`): a hang costs that try, not the search; a second
+                    // hang on a supply costs the supply (a 5 V part on ±40 V: every rerun repeats all that came before, minutes per part)
+                    let supply_key = format!("cand:{vp}/{vn}/{}", BENCH_RL.get());
+                    let order_key = format!("{supply_key}:{roles:?}");
+                    if w.skip.contains(&order_key) || w.skip.contains(&supply_key) {
                         continue;
                     }
+                    let hang_key = if w.skip.iter().any(|s| s.starts_with(&supply_key)) { supply_key } else { order_key };
                     let benches = opamp_benches_at(roles, vp, vn, 1e-3);
                     let mid = (vp + vn) / 2.0;
                     let vs = (vp - vn) / 2.0;
@@ -2609,6 +2648,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         o.m.insert("swing_narrow".into(), 1.0);
                     }
                     o.m.insert("vs".into(), vs);
+                    if BENCH_RL.get() != 10e3 {
+                        o.m.insert("rl".into(), BENCH_RL.get());
+                    }
                     if cm != mid {
                         // the follower works with the input biased here, not at mid-supply
                         o.m.insert("input_bias".into(), cm);
@@ -2623,7 +2665,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     return o;
                 }
             // no follower on the first supply, and the ladder above the subcircuit names one input only (EL2005, MAX497): a closed-loop buffer
-            if si == 0 && !w.dead {
+            if si == 0 && !w.dead && BENCH_RL.get() == 10e3 {
                 let roles = def_line.and_then(|(f, l)| gain::buffer_roles(&header_comments(lib, f, l), pins.len()).or_else(|| gain::buffer_row_roles(&header_comments(lib, f, l), pins.len())));
                 if let Some(o) = roles.and_then(|r| gain::buffer_try(w, job, lib, deck, conv, name, &r, pins, missing.clone())) {
                     return o;
@@ -2632,7 +2674,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             // no follower on the first supply: an instrumentation, current-sense, fixed-gain or power amplifier has no feedback pin to close a
             // unity-gain follower, so its pin orders are tried as a gain stage now (the other supplies of the follower search cost the
             // job its time: INA823 ran into the 150 s limit before it got here)
-            if si == 0 && !w.dead && not_diff.is_none() {
+            if si == 0 && !w.dead && not_diff.is_none() && BENCH_RL.get() == 10e3 {
                 if let Some(r) = first_ran.as_ref() {
                     let (dk, mode) = if r.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
                     if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &gain::LEVELS[..2], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
@@ -2667,6 +2709,12 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     continue 'rounds;
                 }
             }
+            }
+            // nothing followed on 10 kΩ: once more on 1 MΩ, the load a micropower part's data sheet states
+            if BENCH_RL.get() == 10e3 && first_ran.is_some() && !w.dead && t_job.elapsed().as_secs() < 90 {
+                BENCH_RL.set(1e6);
+                debug_log(format!("opamp {name}: nothing follows on 10 kΩ, trying 1 MΩ"));
+                continue 'rounds;
             }
             break 'rounds;
             }
@@ -4857,6 +4905,11 @@ IQ 3 4 1m
         assert_eq!(gain::buffer_row_roles(&["* PINOUT ORDER  IN COM CL OUT +V -V GAIN COMP".to_string()], 8), Some(vec!["inp", "gnd", "fb", "out", "vp", "vn", "fb", "x"]));
         assert_eq!(gain::buffer_row_roles(&["*LT1010CT PINOUT   IN   V+   V-   BIAS OUTPUT".to_string()], 5), Some(vec!["inp", "vp", "vn", "x", "out"]));
         assert_eq!(gain::buffer_row_roles(&["* PINOUT ORDER IN+ IN- V+ V- OUT".to_string()], 5), None);
+        // the first driver of a two-driver part, Apex boost supplies
+        assert_eq!(name_role("D1_FB", Class::Opamp), Some("inn"));
+        assert_eq!(name_role("D2_FB", Class::Opamp), None);
+        assert_eq!(name_role("-VB", Class::Opamp), Some("vn"));
+        assert_eq!(name_role("PDBAR", Class::Opamp), Some("en"));
         // labels that say nothing keep their pin's place (AD624: 12 pins, the last three below the header)
         let ad624: Vec<String> = ["* Node assignments", "*", "*              rg1", "*              |  inverting input", "*              |  |  non-inverting input", "*              |  |  |  negative supply", "*              |  |  |  |   reference (ground usually)", "*              |  |  |  |   |   output", "*              |  |  |  |   |   |   positive supply", "*              |  |  |  |   |   |   |   rg2", "*              |  |  |  |   |   |   |   |  sense", "*              |  |  |  |   |   |   |   |  |"].iter().map(|s| s.to_string()).collect();
         assert_eq!(bar_ladder_roles(&ad624, 12, Class::Opamp), Some(vec!["x", "inn", "inp", "vn", "ref", "out", "vp", "x", "fb", "x", "x", "x"]));
