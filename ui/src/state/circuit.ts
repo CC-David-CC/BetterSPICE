@@ -593,11 +593,16 @@ export async function pasteFromSystem(at?: Pt, author: Author = 'user'): Promise
   let o: any;
   try { o = JSON.parse(text); } catch { return []; }
   if (!o || typeof o !== 'object' || (!o.bscClip && o.bsc !== 1)) return [];
-  const parts = Array.isArray(o.parts) ? o.parts : [], wires = Array.isArray(o.wires) ? o.wires : [], labels = Array.isArray(o.labels) ? o.labels : [];
-  const pts: Pt[] = [...parts.flatMap((p: any) => p.pins || []), ...wires.flatMap((w: any) => [[w[0], w[1]], [w[2], w[3]]]), ...labels.map((l: any) => l.at)];
-  const bb = bboxOf(pts);
+  // checked like a file: a hand-made clipboard text stayed in the clipboard and threw on every Ctrl+V after it
+  let d: BscDoc;
+  try { d = normalizeDoc({ name: 'clipboard', sim: {}, ...o, bsc: 1 }); } catch (e) {
+    pushDocDiag({ severity: 'error', code: 'E_OP', message: `Cannot paste the clipboard: ${e instanceof Error ? e.message : e}`, fix: 'Copy the parts again.', parts: [], at: [], time: null, source: 'editor' });
+    return [];
+  }
+  // every element counts for the position: a copy holding only flags, a sheet or a note did nothing in another window
+  const bb = bboxOf(selectionPoints(d, elementIds(d, false)));
   if (!bb) return [];
-  clip = { parts, wires, labels, power: Array.isArray(o.power) ? o.power : [], globals: Array.isArray(o.globals) ? o.globals : [], graphics: Array.isArray(o.graphics) ? o.graphics : [], ports: Array.isArray(o.ports) ? o.ports : [], buses: Array.isArray(o.buses) ? o.buses : [], busEntries: Array.isArray(o.busEntries) ? o.busEntries : [], sheets: Array.isArray(o.sheets) ? o.sheets : [], origin: o.origin || [Math.floor(bb[0]), Math.floor(bb[1])] };
+  clip = { parts: d.parts, wires: d.wires, labels: d.labels, power: d.power || [], globals: d.globals || [], graphics: d.graphics || [], ports: d.ports || [], buses: d.buses || [], busEntries: d.busEntries || [], sheets: d.sheets || [], probes: d.probes, origin: Array.isArray(o.origin) ? o.origin : [Math.floor(bb[0]), Math.floor(bb[1])] };
   clipFilled.value = true;
   return paste(at, author);
 }
