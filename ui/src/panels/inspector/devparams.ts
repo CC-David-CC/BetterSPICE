@@ -115,7 +115,8 @@ const OPAMP: ParamDef[] = [
   P('rail', 'Rail headroom', 'V', 0, { note: 'How far the output stays from each supply; 0 for rail-to-rail. The 3-pin op-amp runs on internal ±15 V rails.' }),
   P('iq', 'Supply current', 'A', 1e-3, { when: variantNot('3pin') }), P('rout', 'Output resistance', 'Ω', 50),
 ];
-const regKind = (part: Part) => String(part.p?.kind ?? part.variant ?? 'ldo');
+// as the engine reads it (devices/ics.rs): only the `kind` key, whatever the symbol's variant
+const regKind = (part: Part) => String(part.p?.kind ?? 'ldo');
 const kindIn = (...k: string[]) => (part: Part) => k.includes(regKind(part));
 const SWITCHER = ['buck', 'boost', 'buckboost', 'iso'];
 const REG: ParamDef[] = [
