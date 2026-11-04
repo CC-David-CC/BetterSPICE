@@ -2742,7 +2742,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             }
             }
             // nothing followed on 10 kΩ: once more on 1 MΩ, the load a micropower part's data sheet states
-            if BENCH_RL.get() == 10e3 && first_ran.is_some() && !w.dead && t_job.elapsed().as_secs() < 90 {
+            if BENCH_RL.get() == 10e3 && first_ran.is_some() && not_diff.is_none() && !w.dead && t_job.elapsed().as_secs() < 90 {
                 BENCH_RL.set(1e6);
                 debug_log(format!("opamp {name}: nothing follows on 10 kΩ, trying 1 MΩ"));
                 continue 'rounds;
