@@ -55,7 +55,7 @@ function Num({ part, k, label, unit, def, scale = 1, main = false }: { part: Par
   const raw = part.p?.[k] ?? CATALOG[part.type]?.params?.[k] ?? def;
   const v = (typeof raw === 'number' ? raw : parseEng(String(raw))) * scale;
   // standard values and refused values are in SI units: only for an unscaled field (duty in % steps by 1 %)
-  const d: ParamDef = scale === 1 ? hinted(part.type, { key: k, label, unit, def }) : { key: k, label, unit, def: def * scale, step: 1 };
+  const d: ParamDef = scale === 1 ? hinted(part.type, { key: k, label, unit, def }) : { key: k, label, unit, def: def * scale, step: 1, limit: { ge: 0, le: 100 } };
   const slider = isFinite(v) && sliderShown(part, k, main);
   const check = (x: number) => paramRefusal(part, k, x / scale);
   return (
