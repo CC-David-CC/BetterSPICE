@@ -7,7 +7,7 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace } from './state';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, markTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace } from './state';
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
@@ -169,8 +169,9 @@ function OpTable({ rows, note }: { rows: { name: string; value: number; unit: st
   const f = q.trim().toLowerCase();
   const hit = f ? rows.filter(x => x.name.toLowerCase().includes(f)) : rows;
   const show = all ? hit : hit.slice(0, OP_PAGE);
-  // a row click marks its net or part on the schematic (as hovering a trace does)
-  const pick = (name: string) => { setPicked(name); hoverTrace(name); };
+  // a row click marks its net or part on the schematic for a moment
+  const pick = (name: string) => { setPicked(name); markTrace(name, () => setPicked(p => (p === name ? null : p))); };
+  useEffect(() => () => hoverTrace(null), []);
   // solver residue ("-2.318 fV" on a net the circuit holds at 0) reads 0: the floor is 1e-9 of the largest value of each
   // unit in this result, as the live readouts do (QL-05); the exact value stays in the tooltip and in Copy as table
   const top: Record<string, number> = {};

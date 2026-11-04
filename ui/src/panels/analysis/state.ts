@@ -350,8 +350,35 @@ export function setShowAll(on: boolean) {
   if (on && r && (r.kind === 'tran' || r.kind === 'dc') && !r.waves.all && !analysisBusy.peek()) { analysisKind.value = r.kind; runCurrentAnalysis(); }
 }
 
-/** Hovering a trace highlights its net or part on the canvas. */
+/** Stops watching the pointer for a hover's end. */
+let hoverWatch: (() => void) | null = null;
+/** How long a clicked row of the results table stays marked on the schematic. */
+const MARK_MS = 3000;
+// the marks belong to the circuit that was open
+onChange(e => { if (e.kind === 'load') hoverTrace(null); });
+
+/** Hovering a trace highlights its net or part on the canvas. The mark ends with the hover even when the chip goes away
+ *  under the pointer (removed, hidden, another tab): no mouse-leave comes then, and the part stayed marked for good. */
 export function hoverTrace(name: string | null) {
+  hoverWatch?.();
+  hoverWatch = null;
+  markTarget(name);
+  if (!name || typeof window === 'undefined') return;
+  const move = (e: Event) => { if (!(e.target as Element | null)?.closest?.('.lg')) hoverTrace(null); };
+  window.addEventListener('pointermove', move, true);
+  hoverWatch = () => window.removeEventListener('pointermove', move, true);
+}
+
+/** A click on a row of the results table marks its net or part for a moment (as Highlight net does). Resolves when the
+ *  mark is gone. */
+export function markTrace(name: string, done: () => void) {
+  hoverTrace(null);
+  markTarget(name);
+  const h = netHighlight.peek();
+  setTimeout(() => { if (netHighlight.peek() === h) netHighlight.value = null; done(); }, MARK_MS);
+}
+
+function markTarget(name: string | null) {
   if (!name) { netHighlight.value = null; return; }
   const base = name.replace(/^[|∠]|[|]$/g, '').replace(/ · .*$/, '');
   const t = traceTargets.get(name) ?? traceTargets.get(base);
