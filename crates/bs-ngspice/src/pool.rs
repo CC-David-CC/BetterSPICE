@@ -47,6 +47,11 @@ pub fn set_worker_command(program: PathBuf, args: Vec<String>) {
     *PROGRAM.lock().unwrap_or_else(|e| e.into_inner()) = Some((program, args));
 }
 
+/// True when a worker command is set, so runs can leave this process.
+pub(crate) fn has_worker() -> bool {
+    PROGRAM.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+}
+
 /// How many ngspice runs may go at once (the Threads setting; clamped to 1..=64). 1 = in-process only.
 pub fn set_parallel(n: usize) {
     let n = n.clamp(1, 64);
@@ -310,7 +315,7 @@ fn strs(v: &Value) -> Vec<String> {
 }
 
 fn code_of(s: &str) -> &'static str {
-    const CODES: [&str; 12] = ["NG_CANCELLED", "NG_COMMAND", "NG_DLL_LOAD", "NG_DLL_MISSING", "NG_INIT", "NG_NETLIST", "NG_NO_VECTOR", "NG_RUN", "NG_STALLED", "NG_SYMBOL", "NG_TIMEOUT", "NG_WORKER"];
+    const CODES: [&str; 13] = ["NG_CANCELLED", "NG_COMMAND", "NG_DLL_LOAD", "NG_DLL_MISSING", "NG_INIT", "NG_NETLIST", "NG_NO_VECTOR", "NG_OP_STALLED", "NG_RUN", "NG_STALLED", "NG_SYMBOL", "NG_TIMEOUT", "NG_WORKER"];
     CODES.iter().find(|c| **c == s).copied().unwrap_or("NG_RUN")
 }
 
@@ -360,6 +365,7 @@ fn encode(r: &Result<NgWaves, NgError>) -> (Value, Vec<u8>) {
 /// Entry point of a worker process (`bspice ngspice-worker`, `betterspice --ngspice-worker`): jobs on stdin,
 /// results on stdout, until stdin closes. Returns the process exit code.
 pub fn worker_main() -> i32 {
+    crate::IN_WORKER.store(true, Ordering::SeqCst);
     // stdin is read on its own thread: when it closes the app is gone (closed, crashed, killed), and a run in progress
     // has nobody left to answer. It used to go on to its end, at full load, long after the app was closed.
     let (tx, jobs) = std::sync::mpsc::channel::<String>();

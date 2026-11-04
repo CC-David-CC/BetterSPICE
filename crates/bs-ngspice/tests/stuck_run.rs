@@ -25,7 +25,7 @@ fn a_stuck_run_does_not_block_the_next_one() {
     if bs_ngspice::find_library().is_none() {
         return;
     }
-    let h = std::thread::spawn(|| bs_ngspice::run_ngspice(STUBBORN, None).map(|_| ()).map_err(|e| e.code));
+    let h = std::thread::spawn(|| bs_ngspice::run_ngspice(STUBBORN, None).map(|_| ()).map_err(|e| (e.code, e.message, e.fix)));
     let t0 = Instant::now();
     while !bs_ngspice::progress().busy {
         assert!(t0.elapsed() < Duration::from_secs(20), "it never started");
@@ -37,7 +37,12 @@ fn a_stuck_run_does_not_block_the_next_one() {
         return;
     }
     assert!(bs_ngspice::cancel());
-    assert_eq!(h.join().unwrap(), Err("NG_CANCELLED"));
+    let cancelled = h.join().unwrap().unwrap_err();
+    assert_eq!(cancelled.0, "NG_CANCELLED");
+    // the user is told that ngspice did not stop, what that costs and what the choice is
+    assert!(cancelled.1.contains("did not stop"), "{cancelled:?}");
+    assert!(cancelled.2.contains("processor core") && cancelled.2.contains("restart the program"), "{cancelled:?}");
+    assert!(bs_ngspice::is_stuck());
 
     // no worker program: a clear refusal, at once
     let (tx, rx) = std::sync::mpsc::channel();

@@ -454,6 +454,12 @@ pub fn trap_ringing(w: &bs_ngspice::NgWaves) -> Option<(String, usize)> {
     best
 }
 
+/// A run that ended for good: the user pressed Cancel, or the operating point went past bs_ngspice's time limit
+/// (`NG_OP_STALLED`). Neither is retried: a retry would only wait out the same limit again.
+fn is_final(e: &bs_ngspice::NgError) -> bool {
+    e.code == "NG_CANCELLED" || e.code == "NG_OP_STALLED"
+}
+
 /// The kind of convergence failure an ngspice run ended with; None for anything else (a syntax error, a missing
 /// model, a cancel), which convergence aids cannot fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -468,7 +474,7 @@ pub enum ConvFail {
 
 /// Classify a failed ngspice run (only failed runs: a run that finishes logs "gmin stepping failed" too).
 pub fn convergence_failure(e: &bs_ngspice::NgError) -> Option<ConvFail> {
-    if e.code == "NG_CANCELLED" {
+    if is_final(e) {
         return None;
     }
     if e.code == "NG_STALLED" {
@@ -849,7 +855,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             let first = bs_ngspice::run_ngspice(&conv, None);
             // Cancel during this run must not start the raw deck below
             if let Err(e) = &first {
-                if e.code == "NG_CANCELLED" {
+                if is_final(&e) {
                     return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]);
                 }
             }
@@ -869,7 +875,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
     let w = match bs_ngspice::run_ngspice(&deck, None) {
         Ok(w) => w,
         // the user pressed Cancel (bs_ngspice::cancel): say so, not "failed", and don't retry
-        Err(e) if e.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
+        Err(e) if is_final(&e) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
         Err(e) => {
             // the raw vendor text failed: run the converter's ngspice-native text (what validation calls `converted`)
             let (mut conv, d2) = prepare_inner(&c, base_dir, ac.as_deref(), true)?;
@@ -891,7 +897,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                     deck = conv;
                     w
                 }
-                Err(e2) if e2.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e2.message.clone(), e2.fix.clone())]),
+                Err(e2) if is_final(&e2) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e2.message.clone(), e2.fix.clone())]),
                 Err(e2) => {
                     // a transient whose operating point cannot be found (vendor op-amp / current-sense models at 0 V
                     // common mode): run it again from 0 V, like a power-up, instead of failing
@@ -915,7 +921,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                                     ));
                                     return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w, "diags": diags }));
                                 }
-                                Err(e3) if e3.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
+                                Err(e3) if is_final(&e3) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
                                 Err(_) => {}
                             }
                         }
@@ -957,7 +963,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                                 diags.push(d);
                                 return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w, "diags": diags }));
                             }
-                            Err(e3) if e3.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
+                            Err(e3) if is_final(&e3) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e3.message.clone(), e3.fix.clone())]),
                             Err(e3) => {
                                 aid_note = Some(Diag::error(
                                     W_CONVERGENCE_AIDS,
@@ -992,7 +998,7 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
                         ));
                         return Ok(serde_json::json!({ "engine": "ngspice", "analysis": analysis, "netlist": retry, "waves": w2, "diags": diags }));
                     }
-                    Err(e) if e.code == "NG_CANCELLED" => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
+                    Err(e) if is_final(&e) => return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]),
                     // Gear failed where trapezoidal ran: keep the trapezoidal result and say it rings
                     Err(_) => diags.push(Diag::warning(
                         W_TRAP_RINGING,
@@ -1130,6 +1136,7 @@ mod tests {
         assert_eq!(convergence_failure(&ng(&["Warning: singular matrix:  check node mid"])), Some(ConvFail::OpPoint));
         assert_eq!(convergence_failure(&ng(&["Error on line 3 :", "unknown subckt: x1 a b nosuch"])), None);
         assert_eq!(convergence_failure(&bs_ngspice::NgError { code: "NG_CANCELLED", ..ts.clone() }), None);
+        assert_eq!(convergence_failure(&bs_ngspice::NgError { code: "NG_OP_STALLED", message: "operating point".into(), ..ts.clone() }), None);
         // timestep: Gear, itl4 and a tenth of the maximum step; the setup's own options and uic stay
         let (card, words) = aided_card(".options reltol=1e-4\n.tran 2e-4 4e-1 0 2e-4 uic", &[ConvFail::Timestep]).unwrap();
         assert_eq!(card, ".options reltol=1e-4\n.options method=gear itl4=100\n.tran 2e-4 4e-1 0 2e-5 uic");

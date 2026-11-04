@@ -56,6 +56,28 @@ pub fn stall_limit() -> Option<Duration> {
     (s > 0.0).then(|| Duration::from_secs_f64(s))
 }
 
+/// How long an operating point may go on before [`run_local`] gives up on it (`NG_OP_STALLED`). ngspice's operating
+/// point never checks the stop flag, so one that does not converge (a diode with `IS = 1e18`, a loop of ideal sources)
+/// runs until the process ends, and Cancel cannot end it: without a limit the user waits for nothing. Two minutes is
+/// far past any operating point that converges (a 200-device power stage takes under a second; a vendor model with
+/// source stepping, a few seconds). `BSPICE_NG_OP_S` overrides it; 0 turns it off.
+pub fn op_limit() -> Option<Duration> {
+    let s = std::env::var("BSPICE_NG_OP_S").ok().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(120.0);
+    (s > 0.0).then(|| Duration::from_secs_f64(s))
+}
+
+/// True for the status lines of an operating point (`"op"`, `"optran"`, `"op: ..."`), or none yet.
+fn op_status(status: &str) -> bool {
+    let t = status.trim().to_ascii_lowercase();
+    t.is_empty() || t.starts_with("op")
+}
+
+/// An analysis card whose run ngspice reports as "op" from start to end (no progress of its own).
+fn has_slow_status_card(line: &str) -> bool {
+    let t = line.trim_start().to_ascii_lowercase();
+    [".noise", ".sens", ".pz", ".tf", ".disto"].iter().any(|c| t.starts_with(c) && t[c.len()..].starts_with(|ch: char| ch.is_whitespace()))
+}
+
 /// The transient percentage in an ngspice status line (`"tran: 37.2%"`); None for other analyses and the
 /// operating point.
 fn tran_percent(status: &str) -> Option<f64> {
@@ -113,6 +135,28 @@ pub fn cancel() -> bool {
 /// flag). It keeps its thread until the process ends, and anything sent to it hangs: from then on runs go to a new
 /// worker process, or are refused when there is none. It used to look cancelled, and the next Simulate hung for good.
 static STUCK: AtomicBool = AtomicBool::new(false);
+
+/// True when this process's ngspice is stuck in a run it could not stop (see [`STUCK`]): one processor core stays busy
+/// until the process ends. The desktop app can show it.
+pub fn is_stuck() -> bool {
+    STUCK.load(Ordering::SeqCst)
+}
+
+/// Set in a worker process: its stuck ngspice ends with the worker, right after it answers.
+static IN_WORKER: AtomicBool = AtomicBool::new(false);
+
+/// What to tell the user about a stuck ngspice: what happened, and the choice.
+fn stuck_note() -> &'static str {
+    if IN_WORKER.load(Ordering::SeqCst) {
+        "ngspice could not stop this operating point; its worker process ends now, which frees the processor core it was using."
+    } else {
+        if pool::has_worker() {
+            "ngspice could not stop this operating point (it never checks the stop button), so it keeps one processor core busy until you close the program. Simulate still works, in a separate process; to free the core, save your circuit and restart the program."
+        } else {
+            "ngspice could not stop this operating point (it never checks the stop button), so it keeps one processor core busy until you close the program, and it cannot run another simulation meanwhile. Save your circuit and restart the program."
+        }
+    }
+}
 
 /// [`STUCK`] as an error, for callers that need this process's ngspice.
 fn stuck_err() -> NgError {
@@ -1163,12 +1207,16 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     let stall = stall_limit();
     // the transient's last percentage and when it last moved: a run stuck at one point is stopped (NG_STALLED)
     let mut moved: (f64, Instant) = (-1.0, Instant::now());
+    // an operating point has no percentage: the limit is on its whole length (`NG_OP_STALLED`)
+    // (not for a deck with .noise and the like: ngspice reports "op" for the whole of those)
+    let op_lim = if lines.iter().any(|l| has_slow_status_card(l)) { None } else { op_limit() };
+    let mut op_since: Option<Instant> = None;
     loop {
         let still = *sh.running.lock().unwrap() || unsafe { (s.ng.running)() };
         if !still {
             break;
         }
-        let pct = sh.status.lock().ok().and_then(|st| tran_percent(&st));
+        let (pct, in_op) = sh.status.lock().ok().map(|st| (tran_percent(&st), op_status(&st))).unwrap_or((None, false));
         if let Some(p) = pct {
             if p > moved.0 {
                 moved = (p, Instant::now());
@@ -1178,7 +1226,12 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             (Some(lim), Some(p)) if p < 99.95 && moved.1.elapsed() > lim => Some((p, lim)),
             _ => None,
         };
-        if CANCEL.load(Ordering::SeqCst) || job_cancelled() || stalled.is_some() {
+        op_since = if in_op { Some(op_since.unwrap_or_else(Instant::now)) } else { None };
+        let op_over = match (op_lim, op_since) {
+            (Some(lim), Some(t)) if t.elapsed() > lim => Some(lim),
+            _ => None,
+        };
+        if CANCEL.load(Ordering::SeqCst) || job_cancelled() || stalled.is_some() || op_over.is_some() {
             let _ = s.ng.raw_command("bg_halt");
             let t0 = Instant::now();
             while unsafe { (s.ng.running)() } && t0.elapsed() < Duration::from_secs(5) {
@@ -1192,6 +1245,19 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
                 let _ = s.ng.raw_command("destroy all");
                 let _ = s.ng.raw_command("remcirc");
             }
+            let stuck = STUCK.load(Ordering::SeqCst);
+            if let Some(lim) = op_over {
+                let mut e = NgError {
+                    code: "NG_OP_STALLED",
+                    message: format!("ngspice has been working on the operating point for {:.0} s and has not found it: the circuit does not converge.", lim.as_secs_f64()),
+                    fix: "Check the part values (a huge saturation current, a zero or enormous resistance, ideal sources in a loop) and the starting guess (.nodeset).".into(),
+                    log: full_log(&out),
+                };
+                if stuck {
+                    e.fix = format!("{} {}", e.fix, stuck_note());
+                }
+                return Err(e);
+            }
             if let Some((p, lim)) = stalled {
                 return Err(NgError {
                     code: "NG_STALLED",
@@ -1199,6 +1265,9 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
                     fix: "Simulate retries with looser absolute tolerances; if it still stalls, smooth the edge (rise / fall time) or lower the maximum step.".into(),
                     log: full_log(&out),
                 });
+            }
+            if stuck {
+                return Err(err("NG_CANCELLED", "Simulation cancelled, but ngspice did not stop.", stuck_note()));
             }
             return Err(err("NG_CANCELLED", "Simulation cancelled.", "Press Simulate to run it again."));
         }
@@ -1284,6 +1353,16 @@ pub fn run_netlist(netlist: &str, vectors: &[&str]) -> Result<Vec<(String, Vec<f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_operating_point_limit_skips_analyses_that_report_op_throughout() {
+        assert!(has_slow_status_card(".noise v(out) V1 dec 20 1 1meg"));
+        assert!(has_slow_status_card("  .TF V(out) V1"));
+        assert!(!has_slow_status_card(".tran 1u 1m"));
+        assert!(!has_slow_status_card(".op"));
+        assert!(!has_slow_status_card(".tfoo"));
+        assert!(op_status("") && op_status("op") && op_status("optran") && !op_status("tran: 5%") && !op_status("ac"));
+    }
 
     #[test]
     fn stall_watchdog_reads_only_transient_percentages() {
