@@ -5,9 +5,9 @@ import { RES_PACKAGES, CUSTOM_PKG, RATING_PRESETS, ratingOf, overPower, fmtRatin
 
 test('every package has a distinct id and a positive rating, and the usual sizes are all there', () => {
   assert.equal(new Set(RES_PACKAGES.map(p => p.id)).size, RES_PACKAGES.length);
-  assert.ok(RES_PACKAGES.every(p => p.w > 0));
+  assert.ok(RES_PACKAGES.every(p => p.val > 0));
   for (const id of ['SMD 0201', 'SMD 0402', 'SMD 0603', 'SMD 0805', 'SMD 1206', 'SMD 1210', 'SMD 2010', 'SMD 2512', 'Axial 1/8 W', 'Axial 1/4 W', 'Axial 1/2 W', 'Axial 1 W', 'Axial 2 W', 'Axial 3 W', 'Axial 5 W', 'TO-220']) assert.ok(pkgById(id), id);
-  assert.equal(pkgById('Axial 1/4 W').w, 0.25);
+  assert.equal(pkgById('Axial 1/4 W').val, 0.25);
   assert.ok([...RATING_PRESETS].sort((a, b) => a - b).every((v, i) => v === RATING_PRESETS[i]));
 });
 
@@ -41,4 +41,31 @@ test('a typed rating keeps the package only while it still matches, else Custom'
   assert.equal(pkgAfterRating('SMD 1206', 0.3), CUSTOM_PKG);
   assert.equal(pkgAfterRating(undefined, 0.25), CUSTOM_PKG);
   assert.equal(pkgAfterRating(CUSTOM_PKG, 0.25), CUSTOM_PKG);
+});
+
+import { kindOf, overOf, overLimit, figures, isRated, RATING_KEYS } from '../src/editor/rating.ts';
+
+test('the kind of a part comes from its type and variant; parts the table does not list have none', () => {
+  assert.equal(kindOf({ type: 'res' }).id, 'res');
+  assert.equal(kindOf({ type: 'vdc' }), undefined);
+  assert.equal(kindOf({ type: 'res', variant: 'anything' }).id, 'res');
+  assert.ok(RATING_KEYS.includes('pkg') && RATING_KEYS.includes('prated'));
+});
+
+test('readings of a part from its pins match partReading: two pins V x I, more pins the power over all pins', () => {
+  assert.deepEqual(figures([6, 0], [0.06, -0.06]), { v: 6, i: 0.06, p: 0.36 });
+  assert.equal(figures([1], [0]), null);
+  const f = figures([5, 1, 0], [0.002, 0.001, -0.003]);       // three pins: V across first and last, P over all
+  assert.equal(f.v, 5); assert.equal(f.i, 0.002); assert.ok(Math.abs(f.p - (0.01 + 0.001)) < 1e-12);
+});
+
+test('overOf: nothing without a rating, the resistor over its power, within it quiet', () => {
+  const r = { type: 'res', prated: 0.25 };
+  assert.equal(overOf({ type: 'res' }, { v: 100, i: 1, p: 100 }), null);
+  assert.equal(isRated({ type: 'res' }), false);
+  assert.equal(isRated(r), true);
+  assert.equal(overOf(r, { v: 6, i: 0.04, p: 0.24 }), null);
+  const o = overOf(r, { v: 6, i: 0.06, p: -0.36 });
+  assert.equal(o.unit, 'W'); assert.equal(o.value, 0.36); assert.equal(o.text((x, u) => `${x} ${u}`), '0.36 W: over the 1/4 W rating');
+  assert.equal(overLimit(-3, 2, 'neg'), true); assert.equal(overLimit(3, 2, 'neg'), false);
 });

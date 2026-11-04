@@ -15,7 +15,7 @@ import type { BscPart } from '@/engine/types';
 import { running } from '@/shell/adapters';
 import { floored, readoutHz, READOUT_EVERY_FRAME } from '@/state/sim';
 import { rememberPref } from '@/state/ui';
-import { ratingOf, overPower, fmtRating } from '@/editor/rating';
+import { isRated, overOf } from '@/editor/rating';
 
 const RATES = [1, 2, 4, 10, 20, 30, 60, READOUT_EVERY_FRAME];
 rememberPref('readoutHz', readoutHz, v => RATES.includes(v as number));
@@ -49,12 +49,12 @@ function valueOf(part: { type: string; variant?: string; p?: Record<string, unkn
 
 function MeasRow({ part, sel, prefix }: { part: { id: string; type: string; variant?: string; p?: Record<string, unknown> }; sel: boolean; prefix: string }) {
   const x = readingOf(part.id); // subscribes this row to the 10 Hz frame only
-  const rate = part.type === 'res' ? ratingOf(part) : undefined, over = !!x && overPower(x.p, rate);
+  const over = x && isRated(part) ? overOf(part, x) : null;
   return (
-    <div class={'mrow2' + (sel ? ' sel' : '') + (over ? ' over' : '')} onClick={() => { selection.value = [part.id]; panTo((part as BscPart).pins ?? []); }}>
+    <div class={'mrow2' + (sel ? ' sel' : '') + (over ? ' over over-' + over.unit : '')} onClick={() => { selection.value = [part.id]; panTo((part as BscPart).pins ?? []); }}>
       <span class="m-id">{prefix}{part.id}</span><span class="m-val" title={valueOf(part)}>{valueOf(part).split(' · ').map((t, i, a) => <Fragment key={i}>{i ? ' ' : ''}<span class="m-tok">{t}{i < a.length - 1 ? ' ·' : ''}</span></Fragment>)}</span>
       {/* solver residue reads 0 (the exact value on hover) */}
-      <span class="fig" title={x ? eng(x.v, 'V', 6) : undefined}>{x ? eng(floored(x.v, 'V'), 'V') : '–'}</span><span class="fig" title={x ? eng(x.i, 'A', 6) : undefined}>{x ? eng(floored(x.i, 'A'), 'A') : '–'}</span><span class="fig" title={over ? `${eng(x!.p, 'W', 6)}: over the ${fmtRating(rate!)} rating` : x ? eng(x.p, 'W', 6) : undefined}>{x ? eng(floored(x.p, 'W'), 'W') : '–'}</span>
+      <span class="fig" title={x ? eng(x.v, 'V', 6) : undefined}>{x ? eng(floored(x.v, 'V'), 'V') : '–'}</span><span class="fig" title={x ? eng(x.i, 'A', 6) : undefined}>{x ? eng(floored(x.i, 'A'), 'A') : '–'}</span><span class="fig" title={over ? over.text((v, u) => eng(v, u, 6)) : x ? eng(x.p, 'W', 6) : undefined}>{x ? eng(floored(x.p, 'W'), 'W') : '–'}</span>
     </div>
   );
 }

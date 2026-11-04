@@ -506,7 +506,8 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .mrow2 { display: grid; grid-template-columns: 40px minmax(0, 1fr) 56px 58px 62px; gap: 4px; align-items: baseline; min-height: 31px; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 12px; cursor: pointer; }
 .mrow2 > span { text-align: right; white-space: nowrap; }
 .mrow2 > span:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
-.mrow2.over > .fig:last-child { color: var(--danger); font-weight: 700; }
+/* the figure that is over its rating: P, I or V (the last three columns) */
+.mrow2.over-W > .fig:nth-last-child(1), .mrow2.over-A > .fig:nth-last-child(2), .mrow2.over-V > .fig:nth-last-child(3) { color: var(--danger); font-weight: 700; }
 .mrow2 .m-val { color: var(--muted); font-weight: 500; white-space: normal; text-align: left; }
 /* the value wraps only between its parts ("300 mV ·" / "20 kHz"); one part too long for the column ends in … */
 .mrow2 .m-tok { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

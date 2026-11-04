@@ -9,6 +9,7 @@ import { partSymbol, placePartPins, registerDocSymbols, findSymbol, useDocSymbol
 import { bspartToDraft, draftPart } from './bspart';
 import { engv } from '../engine/format';
 import { retypePart } from './retype';
+import { RATING_KEYS } from './rating';
 import { flatten, replaceAtPath, resolvePath } from './flatten';
 
 export type Op =
@@ -821,7 +822,7 @@ function checkOp(op: Op) {
     case 'wire': case 'bus': needPt(o.a, `${op.op}.a`); needPt(o.b, `${op.op}.b`); break;
     case 'move': need(Number.isInteger(o.dx ?? 0) && Number.isInteger(o.dy ?? 0), 'move dx and dy must be whole grid units', [o.dx, o.dy]); break;
     case 'set': if (o.key === 'pins') need(Array.isArray(o.value) && o.value.every(isGridPt), 'pins must be [x, y] integer grid points', o.value);
-      else if (o.key === 'prated') need(o.value === undefined || o.value === null || (typeof o.value === 'number' && o.value > 0 && isFinite(o.value)), 'prated is the power rating in W: a number above 0', o.value);
+      else if (typeof o.key === 'string' && o.key !== 'pkg' && RATING_KEYS.includes(o.key)) need(o.value === undefined || o.value === null || (typeof o.value === 'number' && o.value > 0 && isFinite(o.value)), `${o.key} is a rating: a number above 0`, o.value);
       break;
     case 'label': need(isName(o.name), 'label needs a name', o.name); needPt(o.at, 'label.at'); break;
     case 'power': if (o.net !== undefined) need(isName(o.net), 'power.net must be a net name', o.net); needPt(o.at, 'power.at'); break;
@@ -971,9 +972,9 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       } else if (op.key === 'pins') {
         np = { ...part, pins: (op.value as Pt[]).map(q => [q[0], q[1]] as Pt) };
         kind = 'topology';
-      } else if (op.key === 'pkg' || op.key === 'prated') {
-        // a resistor's package and power rating (editor/rating.ts): notes for the over-power warning, kept on the part
-        // outside p so the engines and the SPICE export never see them
+      } else if (RATING_KEYS.includes(op.key)) {
+        // a part's package and ratings (editor/rating.ts): notes for the over-limit warning, kept on the part outside p so
+        // the engines and the SPICE export never see them
         np = { ...part };
         if (op.value === undefined || op.value === null || op.value === '') delete np[op.key]; else np[op.key] = op.value;
         kind = 'meta';

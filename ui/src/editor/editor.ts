@@ -20,7 +20,7 @@ import { buildGeometry, patchGeometry, partGeom, partGeomCached, obstacles, dist
 
 import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic } from './signals';
 import { latinKey, fieldOwnsKey } from './keymap';
-import { ratingOf, overPower } from './rating';
+import { isRated, figures, overOf } from './rating';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
 import { showPartMenu, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
@@ -163,7 +163,7 @@ export class Editor {
   baseCtx: CanvasRenderingContext2D = this.base.getContext('2d')!;
   baseDirty = true;
   baseAt = 0;
-  /** resistors with a power rating in the document last looked at (indices into doc.parts), and those of them over it at
+  /** parts with a rating (editor/rating.ts) in the document last looked at (indices into doc.parts), and those of them over it at
    *  the readout frame last looked at: drawn pulsing red in the dynamic layer (overPower) */
   ratedDoc: BscDoc | null = null;
   rated: number[] = [];
@@ -1128,14 +1128,15 @@ export class Editor {
     return null;
   }
 
-  /** Parts whose power (the absolute instantaneous reading of the readout frame: live, or the scope's playhead while
-   *  paused) is over their rating pulse red: a halo on the body in the dynamic layer. Only rated resistors are looked at,
+  /** Parts whose reading (the instantaneous reading of the readout frame: live, or the scope's playhead while paused) is
+   *  over a rating (power, voltage or current, whichever the part carries) pulse red: a halo on the body in the dynamic
+   *  layer. Only rated parts are looked at,
    *  once per new document and readout frame, so a circuit with none costs a comparison per frame. */
   drawOverPower(ctx: CanvasRenderingContext2D, doc: BscDoc, geo: Geometry, now: number, visible: (r: Rect) => boolean) {
     if (this.ratedDoc !== doc) {
       this.ratedDoc = doc; this.overRf = null;
       this.rated = [];
-      doc.parts.forEach((p, i) => { if (p.type === 'res' && ratingOf(p) !== undefined) this.rated.push(i); });
+      doc.parts.forEach((p, i) => { if (isRated(p)) this.rated.push(i); });
     }
     if (!this.rated.length) { if (this.over.length) this.over = []; return; }
     const rf = S.readoutFrame.peek();
@@ -1143,9 +1144,8 @@ export class Editor {
       this.overRf = rf;
       this.over = [];
       if (rf) for (const i of this.rated) {
-        const p = doc.parts[i], pi = rf.pinI[i];
-        if (!pi || p.pins.length < 2) continue;
-        if (overPower((S.pointV(p.pins[0], rf) - S.pointV(p.pins[1], rf)) * pi[0], ratingOf(p))) this.over.push(i);
+        const p = doc.parts[i], f = figures(p.pins.map(q => S.pointV(q, rf)), rf.pinI[i]);
+        if (f && overOf(p, f)) this.over.push(i);
       }
     }
     if (!this.over.length) return;
