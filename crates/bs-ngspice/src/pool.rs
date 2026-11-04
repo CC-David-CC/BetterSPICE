@@ -228,6 +228,18 @@ pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result
             Err(now) => cur = now,
         }
     }
+    run_remote(netlist, analysis)
+}
+
+/// Run in a worker whatever the Threads setting says: this process's ngspice can no longer run anything. `None` = no
+/// worker can be started.
+pub(crate) fn try_remote_forced(netlist: &str, analysis: Option<&str>) -> Option<Result<NgWaves, NgError>> {
+    REMOTE.fetch_add(1, Ordering::SeqCst);
+    run_remote(netlist, analysis)
+}
+
+/// The run itself; the caller has taken its slot in [`REMOTE`].
+fn run_remote(netlist: &str, analysis: Option<&str>) -> Option<Result<NgWaves, NgError>> {
     struct Slot;
     impl Drop for Slot {
         fn drop(&mut self) {
@@ -396,6 +408,10 @@ pub fn worker_main() -> i32 {
         let mut o = std::io::stdout().lock();
         if writeln!(o, "@@{meta}").and_then(|_| o.write_all(&bin)).and_then(|_| o.flush()).is_err() {
             return 1;
+        }
+        // its ngspice cannot run anything more: the next job goes to a new worker
+        if crate::STUCK.load(Ordering::SeqCst) {
+            return 0;
         }
     }
     0

@@ -109,6 +109,20 @@ pub fn cancel() -> bool {
     }
 }
 
+/// This process's ngspice did not stop when told to (an operating point that does not converge never checks the stop
+/// flag). It keeps its thread until the process ends, and anything sent to it hangs: from then on runs go to a new
+/// worker process, or are refused when there is none. It used to look cancelled, and the next Simulate hung for good.
+static STUCK: AtomicBool = AtomicBool::new(false);
+
+/// [`STUCK`] as an error, for callers that need this process's ngspice.
+fn stuck_err() -> NgError {
+    err(
+        "NG_RUN",
+        "ngspice is still busy with a run it could not stop, so it cannot start another in this process.",
+        "Restart the program to free it (save first). An operating point that does not converge is the usual cause: check the part values.",
+    )
+}
+
 // ---------- cancelling one job among several ----------
 
 /// Bumped by [`cancel`]: a [`scoped`] job started before the bump is cancelled.
@@ -820,6 +834,9 @@ impl Session {
     /// Clear previous circuits and plots, then load a netlist (title line first, `.end` last).
     /// Errors name the failing netlist line where ngspice reports one.
     pub fn load_netlist<S: AsRef<str>>(&mut self, lines: &[S]) -> Result<(), NgError> {
+        if STUCK.load(Ordering::SeqCst) {
+            return Err(stuck_err());
+        }
         let _ = self.ng.raw_command("destroy all");
         let _ = self.ng.raw_command("remcirc");
         self.take_output();
@@ -1068,6 +1085,9 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
     if job_cancelled() {
         return Err(cancelled_err());
     }
+    if STUCK.load(Ordering::SeqCst) {
+        return pool::try_remote_forced(netlist, analysis).unwrap_or_else(|| Err(stuck_err()));
+    }
     // this process's ngspice is idle, or frees up before its run has gone on for the grace period: run here; a
     // long run in it (another thread's): a worker process when the Threads setting allows one (pool.rs), else wait
     if !pool::enabled() {
@@ -1166,8 +1186,12 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             }
             *sh.running.lock().unwrap() = false;
             let out = s.take_output();
-            let _ = s.ng.raw_command("destroy all");
-            let _ = s.ng.raw_command("remcirc");
+            if unsafe { (s.ng.running)() } {
+                STUCK.store(true, Ordering::SeqCst); // these commands would hang too
+            } else {
+                let _ = s.ng.raw_command("destroy all");
+                let _ = s.ng.raw_command("remcirc");
+            }
             if let Some((p, lim)) = stalled {
                 return Err(NgError {
                     code: "NG_STALLED",
