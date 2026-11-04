@@ -165,10 +165,28 @@ const num = (x: Sx | undefined) => (typeof x === 'string' ? parseFloat(x) : NaN)
 const KI_ROLE: Record<string, PinRole> = { input: 'in', output: 'out', bidirectional: 'bidir', tri_state: 'tristate', passive: 'passive', power_in: 'power_in',
   power_out: 'power_out', open_collector: 'open_collector', open_emitter: 'open_emitter', no_connect: 'nc', unspecified: 'unspecified', free: 'unspecified' };
 
+/** The arc through three points (grid units, y down) as a symbol graphic: drawn from `start` to `end` with growing angle. */
+function arcThrough(a: [number, number], m: [number, number], b: [number, number]): SymGraphic | null {
+  if (![...a, ...m, ...b].every(isFinite)) return null;
+  const d = 2 * (a[0] * (m[1] - b[1]) + m[0] * (b[1] - a[1]) + b[0] * (a[1] - m[1]));
+  if (Math.abs(d) < 1e-9) return null;
+  const s = (q: [number, number]) => q[0] * q[0] + q[1] * q[1];
+  const cx = (s(a) * (m[1] - b[1]) + s(m) * (b[1] - a[1]) + s(b) * (a[1] - m[1])) / d;
+  const cy = (s(a) * (b[0] - m[0]) + s(m) * (a[0] - b[0]) + s(b) * (m[0] - a[0])) / d;
+  const ang = (q: [number, number]) => { const t = (Math.atan2(q[1] - cy, q[0] - cx) * 180) / Math.PI; return t < 0 ? t + 360 : t; };
+  const a0 = ang(a), am = ang(m), a1 = ang(b);
+  const sweep = (from: number, to: number) => ((to - from) % 360 + 360) % 360;
+  // growing angle from a reaches the middle point before b, or the arc runs the other way round
+  const fwd = sweep(a0, am) <= sweep(a0, a1);
+  return { kind: 'arc', at: [round(cx), round(cy)], r: round(Math.hypot(a[0] - cx, a[1] - cy)), start: round(fwd ? a0 : a1), end: round(fwd ? a1 : a0) };
+}
+
 /**
  * Symbols of a KiCad symbol library (.kicad_sym) as symbol documents: pins (unit 1, the normal body style) with
- * their side, role and shape, rectangles, polylines and circles. KiCad millimetres become grid units of 1.27 mm (50 mil,
- * the schematic grid the importer uses), y pointing down. Symbols that only extend another one are skipped.
+ * their side, role and shape, rectangles, polylines, circles, arcs and text. KiCad millimetres become grid units of 1.27 mm
+ * (50 mil, the schematic grid the importer uses), y pointing down. Symbols that only extend another one are skipped.
+ * KiCad's marks are read too: an unnamed pin is "~", an overbar is ~{X}, pin names / numbers can be hidden for the whole
+ * symbol, and pins stacked on one point (several hidden GND pins) are one connection point here: the first one stays.
  */
 export function kicadSymbols(text: string): { name: string; sym: SymbolDoc }[] {
   const lib = parseSexpr(text).find((x): x is Sx[] => Array.isArray(x) && x[0] === 'kicad_symbol_lib');
@@ -184,10 +202,10 @@ export function kicadSymbols(text: string): { name: string; sym: SymbolDoc }[] {
       for (const pin of kids(p, 'pin')) {
         const at = kid(pin, 'at') || [];
         const x = Math.round(num(at[1]) / 1.27), y = Math.round(-num(at[2]) / 1.27), ang = ((Math.round(num(at[3]) || 0) % 360) + 360) % 360;
-        if (!isFinite(x) || !isFinite(y)) continue;
+        if (!isFinite(x) || !isFinite(y) || pins.some(q => q.at[0] === x && q.at[1] === y)) continue;
         const shape = String(pin[2] ?? 'line');
         pins.push({
-          name: String((kid(pin, 'name') || [])[1] ?? ''), number: String((kid(pin, 'number') || [])[1] ?? pins.length + 1), at: [x, y],
+          name: String((kid(pin, 'name') || [])[1] ?? '').replace(/^~$/, '').replace(/~\{([^}]*)\}/g, '$1'), number: String((kid(pin, 'number') || [])[1] ?? pins.length + 1), at: [x, y],
           // the pin points from its connection point into the body: 0° = body to the right of it
           side: ang === 180 ? 'r' : ang === 90 ? 'b' : ang === 270 ? 't' : 'l',
           role: KI_ROLE[String(pin[1])] ?? 'unspecified',
@@ -207,17 +225,35 @@ export function kicadSymbols(text: string): { name: string; sym: SymbolDoc }[] {
         const ce = kid(c, 'center') || [], r = g(num((kid(c, 'radius') || [])[1]));
         if (isFinite(r) && r > 0) graphics.push({ kind: 'circle', at: [g(num(ce[1])), g(-num(ce[2]))], r });
       }
+      for (const a of kids(p, 'arc')) {
+        const q = (head: string): [number, number] => { const k = kid(a, head) || []; return [num(k[1]) / 1.27, -num(k[2]) / 1.27]; };
+        const arc = arcThrough(q('start'), q('mid'), q('end'));
+        if (arc) graphics.push(arc);
+      }
+      for (const t of kids(p, 'text')) {
+        const at = kid(t, 'at') || [], size = num((kid(kid(kid(t, 'effects') || [], 'font') || [], 'size') || [])[1]);
+        if (typeof t[1] === 'string' && t[1] && isFinite(num(at[1])) && isFinite(num(at[2]))) graphics.push({ kind: 'text', at: [g(num(at[1])), g(-num(at[2]))], text: t[1], ...(isFinite(size) ? { size: Math.max(0.2, Math.min(4, g(size))) } : {}) });
+      }
     }
     if (!pins.length && !graphics.length) continue; // "extends" another symbol: nothing of its own to draw
     // body: the graphics' extent, else the box the pins' inner ends span
     const xs: number[] = [], ys: number[] = [];
     for (const gr of graphics) {
-      const pts: [number, number][] = gr.kind === 'rect' ? [gr.at, gr.to] : gr.kind === 'polyline' ? gr.pts : gr.kind === 'circle' ? [[gr.at[0] - gr.r, gr.at[1] - gr.r], [gr.at[0] + gr.r, gr.at[1] + gr.r]] : [];
+      const pts: [number, number][] = gr.kind === 'rect' ? [gr.at, gr.to] : gr.kind === 'polyline' ? gr.pts : gr.kind === 'circle' ? [[gr.at[0] - gr.r, gr.at[1] - gr.r], [gr.at[0] + gr.r, gr.at[1] + gr.r]]
+        : gr.kind === 'arc' ? (() => { const b = graphicBox(gr); return b ? [[b[0] / 20, b[1] / 20], [b[2] / 20, b[3] / 20]] as [number, number][] : []; })() : [];
       for (const q of pts) { xs.push(q[0]); ys.push(q[1]); }
     }
     const sym: SymbolDoc = { bssym: 1, id: name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'kicad-symbol', name, body: [-3, -2, 3, 2], title: '', pins };
     if (xs.length) sym.body = [round(Math.min(...xs)), round(Math.min(...ys)), round(Math.max(...xs)), round(Math.max(...ys))];
     else if (pins.length) sym.body = fitBody(sym);
+    // a pin on the box's edge (an arc's extent can stop short of the pin's column): the body takes it in
+    for (const p of pins) {
+      if (p.side === 'l' || p.side === 'r') { sym.body[1] = Math.min(sym.body[1], p.at[1]); sym.body[3] = Math.max(sym.body[3], p.at[1]); }
+      else { sym.body[0] = Math.min(sym.body[0], p.at[0]); sym.body[2] = Math.max(sym.body[2], p.at[0]); }
+    }
+    const hides = (head: string) => { const k = kid(s, head); return !!k && (k.includes('hide') || (kid(k, 'hide') || [])[1] === 'yes'); };
+    if (hides('pin_names')) sym.pinNames = 'hidden';
+    if (hides('pin_numbers')) sym.pinNumbers = 'hidden';
     // a single rectangle is the body itself (drawn without a graphics list); anything more is kept as drawn
     if (graphics.length > 1 || (graphics.length === 1 && graphics[0].kind !== 'rect')) sym.graphics = graphics;
     out.push({ name, sym });
