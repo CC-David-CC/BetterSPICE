@@ -1,13 +1,13 @@
 {
   "bsc": 1,
-  "name": "Common-mode noise through a choke characterised from its impedance curve",
+  "name": "Common-mode noise through a Bourns SRF4530A-220Y choke (curves read from its datasheet)",
   "category": "Filters",
-  "description": "A 1 V common-mode noise source with 50 Ω source impedance drives two branches that share a 4.7 nF common-mode capacitor and a 25 Ω load (the two 50 Ω LISN inputs in parallel): one through L1, a common-mode choke whose impedance curve (27 points, 10 kHz to 300 MHz) is entered in its inspector, one without it. L1 runs as a passive RLC network fitted to the curve, so the attenuation against frequency (AC analysis: V out filtered over V out unfiltered) follows the real curve, with its 5 MHz resonance and its roll-off, not an ideal inductor. The table is a synthetic stand-in of the shape of a 1 mH-class ferrite choke; paste the points of your part to characterise it.",
-  "sim": {"dt":2e-9,"speed":2e-7,"vRange":2,"simulate":{"stop":0.000002,"maxStep":2e-9},"ac":{"source":"V1","fStart":10000,"fStop":300000000,"ppd":20}},
+  "description": "A 1 V common-mode noise source with 50 Ω source impedance drives two branches that share a 4.7 nF common-mode capacitor and a 25 Ω load (the two 50 Ω LISN inputs in parallel): one through L1, the other without a choke. L1 is a Bourns SRF4530A-220Y (22 µH, CANbus common-mode chip choke) characterised from the common-mode and differential-mode curves of its typical-impedance graph (datasheet, 2024 edition): 20 and 21 points, 1 MHz to 1 GHz, READ FROM THE GRAPH, so approximate (a few percent in frequency, 5 to 10 % in impedance, and the graph is itself a typical curve). The two lowest common-mode rows (10 kHz, 100 kHz) are not from the graph but the rated 22 µH (2 · 2π f · L), because the graph starts at 1 MHz. The datasheet does not say how its impedances are measured: zcm is entered as read (one winding, both driven alike) and zdm as twice the reading; the DCR 0.36 Ω is 0.6 of the rated maximum. L1 runs as a passive RLC network fitted to the tables (0.7 dB rms from the entered common-mode points), so the attenuation (AC analysis: V out filtered over V out unfiltered) follows the real curve with its resonance near 56 MHz, not an ideal inductor.",
+  "sim": {"dt":2e-9,"speed":2e-7,"vRange":2,"simulate":{"stop":0.000002,"maxStep":2e-9},"ac":{"source":"V1","fStart":10000,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,21],[10,25]],"p":{"amp":1,"freq":5000000}},
     {"id":"RN","type":"res","pins":[[8,12],[12,12]],"p":{"r":50}},
-    {"id":"L1","type":"cmc","pins":[[16,10],[20,10],[16,14],[20,14]],"p":{"dcr":0.05,"zcm":[[10000,50.54],[14680,74.16],[21540,108.8],[31620,159.5],[46420,233.5],[68130,341],[100000,495],[146800,709.8],[215400,994.2],[316200,1337],[464200,1690],[681300,1989],[1000000,2196],[1468000,2318],[2154000,2384],[3162000,2422],[4642000,2448],[6813000,2470],[10000000,2484],[14680000,2473],[21540000,2413],[31620000,2269],[46420000,2016],[68130000,1677],[100000000,1324],[146800000,1023],[215400000,802.2]]}},
+    {"id":"L1","type":"cmc","pins":[[16,10],[20,10],[16,14],[20,14]],"p":{"dcr":0.36,"zcm":[[10000,2.7646],[100000,27.646],[1000000,148],[1470000,211],[2160000,303],[3170000,428],[4670000,620],[6860000,875],[10100000,1250],[14800000,1770],[21800000,2470],[32000000,3360],[47000000,4180],[56500000,4340],[69100000,4030],[102000000,3000],[149000000,1990],[219000000,1250],[323000000,840],[474000000,627],[697000000,402],[1020000000,254]],"zdm":[[1000000,0.79],[1470000,1.11],[2160000,1.554],[3170000,2.2],[4670000,3.2],[6860000,4.66],[10100000,6.68],[14800000,9.48],[21800000,13.66],[32000000,19.8],[47000000,28],[69100000,40.2],[102000000,59.6],[149000000,133],[219000000,286],[283000000,468],[323000000,142],[415000000,22.2],[474000000,45.4],[697000000,153.2],[1020000000,322]]}},
     {"id":"CA","type":"cap","pins":[[18,21],[18,25]],"p":{"c":4.7e-9}},
     {"id":"RA","type":"res","pins":[[22,21],[22,25]],"p":{"r":25}},
     {"id":"RW","type":"res","pins":[[16,31],[20,31]],"p":{"r":0.001}},
@@ -35,6 +35,6 @@
     {"label":"V out (no choke)","kind":"v","at":[20,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-3.4],"text":"Both windings of L1 carry the noise in the same direction (common mode): the impedance curve of the choke sets the attenuation.\nAnalysis, AC: V(OUTA) against V(OUTB). Live: a 5 MHz sine, where the choke is near its resonance peak.","size":12}
+    {"kind":"text","at":[2,-3.4],"text":"Both windings of L1 carry the noise in the same direction (common mode): the impedance curve of the choke sets the attenuation.\nAnalysis, AC: V(OUTA) against V(OUTB). Live: a 5 MHz sine. Choke: Bourns SRF4530A-220Y, curves read from its datasheet graph (approximate).","size":12}
   ]
 }

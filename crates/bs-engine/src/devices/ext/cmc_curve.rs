@@ -368,7 +368,7 @@ fn fit_cells(target: &Curve, phase: &[f64], base: &dyn Fn(f64) -> Cx, factor: f6
         }
         let (mut q, _) = round_best.unwrap();
         let c = lm(&mut q, &resid, 150);
-        if c < best_cost * 0.85 || k == 0 {
+        if c < best_cost * 0.97 || k == 0 {
             best_cost = c;
             p = q;
         } else {
@@ -646,7 +646,32 @@ pub fn model_of(p: &Part) -> Result<CmcModel, String> {
     let (mut zo, mut llk, mut dm_fit) = (vec![], 0.0, None);
     if let Some(d) = &dm {
         let half = Curve { f: d.f.clone(), z: d.z.iter().map(|z| z / 2.0).collect(), r: d.r.iter().map(|r| r / 2.0).collect(), x: d.x.iter().map(|x| x / 2.0).collect() };
-        let dense = densify(&half, 8.0);
+        // The network puts Zo in series in both modes, so a differential impedance above the common-mode one (the resonance of the leakage
+        // with the winding capacitance, as in the SRF1206A) cannot be built: limit the differential target to 0.8 of the common-mode
+        // impedance there. The error reported is still measured against the table as entered.
+        let clip = |h: &Curve| -> Curve {
+            let mut c = h.clone();
+            for i in 0..c.f.len() {
+                let f = c.f[i];
+                if f < cm.f[0] || f > cm.f[cm.f.len() - 1] {
+                    continue;
+                }
+                let j = cm.f.partition_point(|x| *x < f).clamp(1, cm.f.len() - 1);
+                let t = ((f / cm.f[j - 1]).ln() / (cm.f[j] / cm.f[j - 1]).ln()).clamp(0.0, 1.0);
+                let zc = (cm.z[j - 1].ln() * (1.0 - t) + cm.z[j].ln() * t).exp();
+                let lim = 0.8 * zc;
+                if c.z[i] > lim {
+                    let s = lim / c.z[i];
+                    c.z[i] = lim;
+                    if c.r[i].is_finite() && c.x[i].is_finite() {
+                        c.r[i] *= s;
+                        c.x[i] *= s;
+                    }
+                }
+            }
+            c
+        };
+        let dense = densify(&clip(&half), 8.0);
         let ph = if dense.has_phase() { dense.r.iter().zip(&dense.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&dense.f, &dense.z) };
         let oph: Vec<f64> = if half.has_phase() { half.r.iter().zip(&half.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&half.f, &half.z) };
         let base = move |_w: f64| Cx(rdc, 0.0);

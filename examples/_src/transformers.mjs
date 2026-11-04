@@ -67,12 +67,14 @@ export default function (def) {
   });
 
   // ------------------------------------------------------------------------------------------------ common-mode choke from its curve
-  // SYNTHETIC curve (generated from a network: broad resonance near 5 MHz at about 2.4 kohm, a second near 70 MHz), of the shape of a
-  // 1 mH-class ferrite choke: replace it with the points of your part's datasheet. The branch with the choke and the branch without it
-  // share the noise source, a 4.7 nF common-mode capacitor and the two 50 ohm LISN inputs in parallel (25 ohm).
-  const cellZ = (l, f, r, w) => { const c = 1 / ((2 * Math.PI * f) ** 2 * l); const g = 1 / r, b = w * c - 1 / (w * l); const d = g * g + b * b; return [g / d, -b / d]; };
-  const zcmAt = (f) => { const w = 2 * Math.PI * f; let re = 0.05, im = 0; for (const [l, fr, r, k] of [[1.5e-6, 200e6, 250, 1], [0.4e-3, 5e6, 1200, 2], [1.5e-6, 70e6, 80, 2]]) { const [a, b] = cellZ(l, fr, r, w); re += k * a; im += k * b; } return Math.hypot(re, im); };
-  const CURVE = Array.from({ length: 27 }, (_, k) => { const f = 1e4 * 10 ** (k / 6); return [Number(f.toPrecision(4)), Number(zcmAt(f).toPrecision(4))]; });
+  // Bourns SRF4530A-220Y (22 uH, CANbus common-mode chip choke): the two curves of its typical-impedance graph (datasheet 2024 edition) read
+  // by measuring them against the axis frame (crates/bs-engine/tests/data/cmc_real_parts.json has the same numbers and the reading
+  // accuracy: a few percent in frequency, 5 to 10 % in impedance, APPROXIMATE). zcm as read, zdm as twice the reading (the part's zdm is the
+  // pair in series); the first two rows of zcm (10 kHz, 100 kHz) are NOT from the graph: 2 w L with the rated 22 uH, so that the low end is
+  // the rated inductance (the graph starts at 1 MHz). dcr = 0.6 x the rated maximum 0.6 ohm. The branch with the choke and the branch
+  // without it share the noise source, a 4.7 nF common-mode capacitor and the two 50 ohm LISN inputs in parallel (25 ohm).
+  const ZCM = [[10000, 2.7646], [100000, 27.646], [1e+06, 148], [1.47e+06, 211], [2.16e+06, 303], [3.17e+06, 428], [4.67e+06, 620], [6.86e+06, 875], [1.01e+07, 1250], [1.48e+07, 1770], [2.18e+07, 2470], [3.2e+07, 3360], [4.7e+07, 4180], [5.65e+07, 4340], [6.91e+07, 4030], [1.02e+08, 3000], [1.49e+08, 1990], [2.19e+08, 1250], [3.23e+08, 840], [4.74e+08, 627], [6.97e+08, 402], [1.02e+09, 254]];
+  const ZDM = [[1e+06, 0.79], [1.47e+06, 1.11], [2.16e+06, 1.554], [3.17e+06, 2.2], [4.67e+06, 3.2], [6.86e+06, 4.66], [1.01e+07, 6.68], [1.48e+07, 9.48], [2.18e+07, 13.66], [3.2e+07, 19.8], [4.7e+07, 28], [6.91e+07, 40.2], [1.02e+08, 59.6], [1.49e+08, 133], [2.19e+08, 286], [2.83e+08, 468], [3.23e+08, 142], [4.15e+08, 22.2], [4.74e+08, 45.4], [6.97e+08, 153.2], [1.02e+09, 322]];
   // Push-pull with two outputs from the taps of one secondary. 24 V in, 100 kHz, each MOSFET on 4 us of 10 us, primary 10 + 10 turns. The
   // secondary is four sections of 5 turns (pins SA, TA, SC, TB, SB): the centre tap SC is ground, SA / SB (10 turns from the centre) feed
   // the high output, the taps TA / TB (5 turns from the centre) the low one. Volts per turn while a MOSFET is on: 24 V / 10 = 2.4 V, so
@@ -185,19 +187,19 @@ export default function (def) {
     note(c, [2, -4], 'One winding, two sections (10 + 10 turns): input on the bottom end, switch on the tap, diode on the top end.', 'On: only the lower half is driven. Off: the whole winding discharges into the output, so the gain is 1 + D n / (1 - D) with n = 2.');
   });
 
-  def({ slug: 'emi-common-mode-choke-curve', category: 'Filters', name: 'Common-mode noise through a choke characterised from its impedance curve',
-    description: 'A 1 V common-mode noise source with 50 Ω source impedance drives two branches that share a 4.7 nF common-mode capacitor and a 25 Ω load (the two 50 Ω LISN inputs in parallel): one through L1, a common-mode choke whose impedance curve (27 points, 10 kHz to 300 MHz) is entered in its inspector, one without it. L1 runs as a passive RLC network fitted to the curve, so the attenuation against frequency (AC analysis: V out filtered over V out unfiltered) follows the real curve, with its 5 MHz resonance and its roll-off, not an ideal inductor. The table is a synthetic stand-in of the shape of a 1 mH-class ferrite choke; paste the points of your part to characterise it.',
-    ac: ['V1', 1e4, 3e8],
+  def({ slug: 'emi-common-mode-choke-curve', category: 'Filters', name: 'Common-mode noise through a Bourns SRF4530A-220Y choke (curves read from its datasheet)',
+    description: 'A 1 V common-mode noise source with 50 Ω source impedance drives two branches that share a 4.7 nF common-mode capacitor and a 25 Ω load (the two 50 Ω LISN inputs in parallel): one through L1, the other without a choke. L1 is a Bourns SRF4530A-220Y (22 µH, CANbus common-mode chip choke) characterised from the common-mode and differential-mode curves of its typical-impedance graph (datasheet, 2024 edition): 20 and 21 points, 1 MHz to 1 GHz, READ FROM THE GRAPH, so approximate (a few percent in frequency, 5 to 10 % in impedance, and the graph is itself a typical curve). The two lowest common-mode rows (10 kHz, 100 kHz) are not from the graph but the rated 22 µH (2 · 2π f · L), because the graph starts at 1 MHz. The datasheet does not say how its impedances are measured: zcm is entered as read (one winding, both driven alike) and zdm as twice the reading; the DCR 0.36 Ω is 0.6 of the rated maximum. L1 runs as a passive RLC network fitted to the tables (0.7 dB rms from the entered common-mode points), so the attenuation (AC analysis: V out filtered over V out unfiltered) follows the real curve with its resonance near 56 MHz, not an ideal inductor.',
+    ac: ['V1', 1e4, 1e9],
     sim: { dt: 2e-9, speed: 2e-7, vRange: 2, simulate: { stop: 2e-6, maxStep: 2e-9 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'N1', 0, { amp: 1, freq: 5e6 }, 0, 0.5);
     S.R('RN', 'N1', 'IN', 50, 1.2, -0.8);
-    S.p('L1', 'cmc', 2.4, -0.3, 'r', ['IN', 'OUTA', 'IN', 'OUTA'], { dcr: 0.05, zcm: CURVE });
+    S.p('L1', 'cmc', 2.4, -0.3, 'r', ['IN', 'OUTA', 'IN', 'OUTA'], { dcr: 0.36, zcm: ZCM, zdm: ZDM });
     S.C('CA', 'OUTA', 0, 4.7e-9, 3.6, 0.6, 'v'); S.R('RA', 'OUTA', 0, 25, 4.2, 0.6, 'v');
     S.R('RW', 'IN', 'OUTB', 0.001, 2.4, 2.1);
     S.C('CB', 'OUTB', 0, 4.7e-9, 3.6, 3.0, 'v'); S.R('RB', 'OUTB', 0, 25, 4.2, 3.0, 'v');
     S.v('V in', 'IN').v('V out (choke)', 'OUTA').v('V out (no choke)', 'OUTB');
-    note(c, [2, -3.4], 'Both windings of L1 carry the noise in the same direction (common mode): the impedance curve of the choke sets the attenuation.', 'Analysis, AC: V(OUTA) against V(OUTB). Live: a 5 MHz sine, where the choke is near its resonance peak.');
+    note(c, [2, -3.4], 'Both windings of L1 carry the noise in the same direction (common mode): the impedance curve of the choke sets the attenuation.', 'Analysis, AC: V(OUTA) against V(OUTB). Live: a 5 MHz sine. Choke: Bourns SRF4530A-220Y, curves read from its datasheet graph (approximate).');
   });
 
   // ------------------------------------------------------------------------------------------------ flyback
