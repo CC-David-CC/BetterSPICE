@@ -5458,7 +5458,6 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         assert!(e[1].message.contains("PHASEDET"));
         assert_eq!(e[1].model, "U");
     }
-}
 
     #[test]
     fn flip_flop_set_and_reset_tied_to_a_pullup_become_inactive() {
@@ -5477,3 +5476,4 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         let c = conv(".subckt CNT clk q qb\nad h clk 0 0 q qb ls_dff\nal h high\n.model high d_pullup\n.model ls_dff d_dff\n.ends\n", "CNT");
         assert!(!c.deck.text().contains("d_pulldown"), "{}", c.deck.text());
     }
+}
