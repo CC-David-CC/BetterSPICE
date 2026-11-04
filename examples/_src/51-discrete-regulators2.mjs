@@ -1,5 +1,5 @@
 import { sch, NM, NML, PM, OP } from './_an.mjs';
-import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, deadBlock, dly, drv } from './_reg.mjs';
+import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, deadBlock, latchBlock, dly, drv } from './_reg.mjs';
 
 // Discrete regulators, part 2: more buck variants and the boost family.
 const LED = { color: 'white', rs: 0.5 };
@@ -21,15 +21,15 @@ export default function (def) {
   def({ slug: 'buck-hysteretic-comparator-ripple-regulator', category: cat, name: 'Hysteretic (ripple) buck regulator with one comparator',
     description: 'No oscillator and no error amplifier: a comparator with 50 mV of hysteresis watches the divided output against 2.5 V and turns the P-channel switch on when it is low and off when it is high. The output ripple (set by the 0.1 Ω ESR) is the control signal, the switching frequency follows from L, C and the band, and the reply to a load step is immediate.',
     sim: conv(0.004, 14, 1e-7, 2e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE'] });
-    S.DC('V1', 'VIN', 12, 0, 0);
-    PMOSH(S, 'M1', 1.6, -0.8, 'SW', 'GATE', 'VIN');
-    S.D('D1', 0, 'SW', SK, 2.4, 0.6, 'v');
-    S.L('L1', 'SW', 'OUT', 47e-6, 3.2, -0.8, 'h', { dcr: 0.03 });
-    S.C('C1', 'OUT', 0, 100e-6, 4.2, 0.6, 'v', { esr: 0.1 }); S.R('RL', 'OUT', 0, 5, 4.9, 0.6, 'v');
-    S.R('R1', 'OUT', 'FB', 10000, 3.0, 3.2, 'v'); S.R('R2', 'FB', 0, 10000, 3.0, 5.0, 'v');
-    S.DC('VREF', 'REF', 2.5, 0.4, 3.6);
-    CMP(S, 'U1', 1.6, 3.8, ['FB', 'REF', 'GATE', 'VIN', 0], { hyst: 0.05, tpd: 1e-7 });
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VIN', 'GATE'] });
+    S.DC('V1', 'VIN', 12, 8, 22);
+    PMOSH(S, 'M1', 15, 20, 'SW', 'GATE', 'VIN');
+    S.L('L1', 'SW', 'OUT', 47e-6, 21, 22, 'h', { dcr: 0.03 });
+    S.D('D1', 0, 'SW', SK, 18, 26, 'V');
+    S.C('C1', 'OUT', 0, 100e-6, 27, 26, 'v', { esr: 0.1 }); S.R('RL', 'OUT', 0, 5, 31, 26, 'v');
+    S.R('R1', 'OUT', 'FB', 10000, 36, 26, 'v'); S.R('R2', 'FB', 0, 10000, 36, 32, 'v');
+    S.DC('VREF', 'REF', 2.5, 40, 24);
+    CMP(S, 'U1', 46, 28, ['FB', 'REF', 'GATE', 'VIN', 0], { hyst: 0.05, tpd: 1e-7 });
     S.v('V out', 'OUT').v('V sw', 'SW').v('V fb', 'FB').i('I L1', 'L1');
     S.note('V fb moves inside the +-25 mV comparator band around 2.5 V; the switch follows it (V sw), the output sits at 5 V.');
   });
@@ -111,20 +111,22 @@ export default function (def) {
   def({ slug: 'boost-pulse-skipping-fixed-peak-current', category: cat, name: 'Pulse-skipping boost: fixed peak current, one comparator decides each cycle',
     description: 'Every 100 kHz clock pulse may start a switching cycle, but only if a comparator says the divided 12 V output is below 2.5 V (AND gate); the cycle ends when the switch current reaches a fixed 2 A peak (0.1 Ω sense resistor, second comparator, NOR latch). When the load is light most cycles are skipped, so the efficiency stays high, and the output is held at 12 V with a small ripple.',
     sim: conv(0.008, 16, 2e-7, 4e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE', 'VCC', 'CLK', 'QB', 'RST', 'SET'] });
-    S.DC('V1', 'VIN', 5, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    S.L('L1', 'VIN', 'SW', 47e-6, 1.6, -0.9, 'h', { dcr: 0.03 });
-    NMOSX(S, 'M1', 2.4, 0.5, 'SW', 'GATE', 'SNS', NML); S.R('RS', 'SNS', 0, 0.1, 2.4, 1.7, 'v');
-    S.D('D1', 'SW', 'OUT', SK, 3.2, -0.9);
-    S.C('C1', 'OUT', 0, 100e-6, 4.2, 0.5, 'v', { esr: 0.05 }); S.R('RL', 'OUT', 0, 24, 4.9, 0.5, 'v');
-    S.V('VREF', 'vpwl', 'REF', 0, { points: [[0, 0], [1e-3, 2.5], [1, 2.5]] }, 0.4, 3.4);
-    S.R('R1', 'OUT', 'FB', 10000, 3.0, 3.2, 'v'); S.R('R2', 'FB', 0, 2632, 3.0, 5.0, 'v');
-    CMP(S, 'U1', 1.8, 3.8, ['REF', 'FB', 'LOW', 'VCC', 0], { hyst: 0.02, tpd: 1e-7 });
-    S.DC('VPK', 'PK', 0.2, 0.4, 5.6);
-    CMP(S, 'U2', 5.4, 3.8, ['SNS', 'PK', 'RST', 'VCC', 0]);
-    S.V('VCLK', 'vpulse', 'CLK', 0, { v1: 0, v2: 5, delay: 5e-7, width: 3e-7, period: 1e-5, rise: 1e-8, fall: 1e-8 }, 0.4, 7.4);
-    G(S, 'GS', 'and2', 3.8, 6.4, ['CLK', 'LOW', 'SET']);
-    G(S, 'N1', 'nor2', 7.4, 3.2, ['RST', 'QB', 'GATE']); G(S, 'N2', 'nor2', 7.4, 4.6, ['SET', 'GATE', 'QB']);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['GATE', 'VCC', 'SET'] });
+    S.DC('V1', 'VIN', 5, 8, 26); S.DC('V5', 'VCC', 5, 8, 38);
+    S.L('L1', 'VIN', 'SW', 47e-6, 14, 22, 'h', { dcr: 0.03 });
+    NMOSX(S, 'M1', 21, 26, 'SW', 'GATE', 'SNS', NML); S.R('RS', 'SNS', 0, 0.1, 22, 32, 'v');
+    S.D('D1', 'SW', 'OUT', SK, 25, 22);
+    S.C('C1', 'OUT', 0, 100e-6, 31, 26, 'v', { esr: 0.05 }); S.R('RL', 'OUT', 0, 24, 35, 26, 'v');
+    S.block(39, 22);
+    S.R('R1', 'OUT', 'FB', 10000, 0, 2, 'v'); S.R('R2', 'FB', 0, 2632, 0, 8, 'v');
+    S.V('VREF', 'vpwl', 'REF', 0, { points: [[0, 0], [1e-3, 2.5], [1, 2.5]] }, 3, 12);
+    CMP(S, 'U1', 8, 6, ['REF', 'FB', 'LOW', 'VCC', 0], { hyst: 0.02, tpd: 1e-7 });
+    G(S, 'GS', 'and2', 17, 6, ['CLK', 'LOW', 'SET']);
+    S.V('VCLK', 'vpulse', 'CLK', 0, { v1: 0, v2: 5, delay: 5e-7, width: 3e-7, period: 1e-5, rise: 1e-8, fall: 1e-8 }, 13, 12);
+    CMP(S, 'U2', 30, 6, ['SNS', 'PK', 'RST', 'VCC', 0]);
+    S.DC('VPK', 'PK', 0.2, 24, 12);
+    G(S, 'N1', 'nor2', 40, 4, ['RST', 'QB', 'GATE']); G(S, 'N2', 'nor2', 40, 12, ['SET', 'GATE', 'QB']);
+    S.end();
     S.v('V out', 'OUT').v('V sense', 'SNS').v('V gate', 'GATE').v('V fb', 'FB').i('I L1', 'L1');
     S.note('A cycle starts only when V fb is below 2.5 V (SET = clock AND comparator) and ends at 2 A (V sense = 0.2 V). Skipped cycles show as missing V gate pulses.');
   });
@@ -132,17 +134,14 @@ export default function (def) {
   def({ slug: 'boost-peak-current-mode-sr-latch', category: cat, name: 'Peak current-mode boost: clock, SR latch (two NOR gates) and comparators',
     description: 'Each 100 kHz clock pulse sets a latch made of two NOR gates and turns the switch on; a comparator resets it when the voltage across the 0.1 Ω source resistor reaches a threshold made by the error amplifier (COMP / 10), so the switch current is limited cycle by cycle. 6 V to 9 V into 9 Ω; the loop needs only the integrator.',
     sim: conv(0.012, 11, 2e-7, 5e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE', 'VCC', 'CLK', 'QB', 'RST'] });
-    S.DC('V1', 'VIN', 6, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    S.L('L1', 'VIN', 'SW', 47e-6, 1.6, -0.9, 'h', { dcr: 0.03 });
-    NMOSX(S, 'M1', 2.4, 0.5, 'SW', 'GATE', 'SNS', NML); S.R('RS', 'SNS', 0, 0.1, 2.4, 1.7, 'v');
-    S.D('D1', 'SW', 'OUT', SK, 3.2, -0.9);
-    S.C('C1', 'OUT', 0, 100e-6, 4.2, 0.5, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 9, 4.9, 0.5, 'v');
-    errAmp(S, { out: 'OUT', vout: 9, col: 0.2, row: 3.6, cc: 100e-9 });
-    S.R('RC1', 'COMP', 'CP', 9000, 3.8, 2.8); S.R('RC2', 'CP', 0, 1000, 3.8, 4.4, 'v');
-    CMP(S, 'U1', 5.4, 3.8, ['SNS', 'CP', 'RST', 'VCC', 0]);
-    S.V('VCLK', 'vpulse', 'CLK', 0, { v1: 0, v2: 5, delay: 5e-7, width: 3e-7, period: 1e-5, rise: 1e-8, fall: 1e-8 }, 0.4, 5.6);
-    G(S, 'N1', 'nor2', 7.4, 3.2, ['RST', 'QB', 'GATE']); G(S, 'N2', 'nor2', 7.4, 4.6, ['CLK', 'GATE', 'QB']);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['GATE', 'VCC'] });
+    S.DC('V1', 'VIN', 6, 8, 26); S.DC('V5', 'VCC', 5, 8, 38);
+    S.L('L1', 'VIN', 'SW', 47e-6, 14, 22, 'h', { dcr: 0.03 });
+    NMOSX(S, 'M1', 21, 26, 'SW', 'GATE', 'SNS', NML); S.R('RS', 'SNS', 0, 0.1, 22, 32, 'v');
+    S.D('D1', 'SW', 'OUT', SK, 25, 22);
+    S.C('C1', 'OUT', 0, 100e-6, 31, 26, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 9, 35, 26, 'v');
+    ctl(S, { out: 'OUT', vout: 9, col: 39, row: 22, cc: 100e-9 });
+    latchBlock(S, 60, 23);
     S.v('V out', 'OUT').v('V sense', 'SNS').v('V cp', 'CP').v('V gate', 'GATE').i('I L1', 'L1');
     S.note('Clock sets the latch (switch on); V sense (0.1 ohm x inductor current) crossing V cp resets it. Inductor current peaks near 2 A.');
   });

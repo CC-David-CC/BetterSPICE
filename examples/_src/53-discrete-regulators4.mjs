@@ -1,5 +1,5 @@
 import { sch, NM, NML, PM, OP } from './_an.mjs';
-import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, dly, drv } from './_reg.mjs';
+import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, latchBlock, dly, drv } from './_reg.mjs';
 
 // Discrete regulators, part 4: transients, interleaving, lockout, peak-current flyback, ripple injection.
 const OPT = { W: 13, H: 12, gap: 6 };
@@ -71,18 +71,15 @@ export default function (def) {
   def({ slug: 'flyback-peak-current-mode-sr-latch', category: cat, name: 'Discrete peak current-mode flyback: clock, NOR latch, sense resistor and comparators',
     description: 'Each 100 kHz clock pulse sets a NOR latch and turns the N-channel switch on; the primary current ramps up through a 0.2 Ω sense resistor until its voltage reaches a threshold set by the error amplifier (COMP / 10) and a comparator resets the latch. The energy per cycle is therefore controlled directly, the loop needs only an integrator, and the line variation is rejected at once. 24 V to 5.0 V into 10 Ω (RCD clamp on the primary).',
     sim: conv(0.012, 60, 2e-7, 5e-4) }, c => {
-    const S = sch(c, { ...OPT, labels: ['VIN', 'GATE', 'VCC', 'CLK', 'QB', 'RST'] });
-    S.DC('V1', 'VIN', 24, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    S.p('T1', 'xfmr', 2.0, 0.3, 'r', ['VIN', 'DR', 0, 'SA'], { lp: 50e-6, ratio: 0.5, k: 0.99 });
-    NMOSX(S, 'M1', 1.2, 2.0, 'DR', 'GATE', 'SNS', NML); S.R('RS', 'SNS', 0, 0.2, 1.2, 3.4, 'v');
-    S.D('D2', 'DR', 'CL', SK, 2.2, -1.6); S.C('C2', 'CL', 'VIN', 10e-9, 3.2, -0.9, 'v'); S.R('R2', 'CL', 'VIN', 1500, 3.9, -0.9, 'v');
-    S.D('D1', 'SA', 'OUT', SK, 3.4, 0.3);
-    S.C('C1', 'OUT', 0, 100e-6, 4.4, 1.8, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 5.1, 1.8, 'v');
-    errAmp(S, { out: 'OUT', vout: 5, col: 0.2, row: 5.0, cc: 220e-9 });
-    S.R('RC1', 'COMP', 'CP', 9000, 3.8, 4.2); S.R('RC2', 'CP', 0, 1000, 3.8, 5.8, 'v');
-    CMP(S, 'U1', 5.6, 5.2, ['SNS', 'CP', 'RST', 'VCC', 0]);
-    S.V('VCLK', 'vpulse', 'CLK', 0, { v1: 0, v2: 5, delay: 5e-7, width: 3e-7, period: 1e-5, rise: 1e-8, fall: 1e-8 }, 0.4, 7.0);
-    G(S, 'N1', 'nor2', 7.6, 4.6, ['RST', 'QB', 'GATE']); G(S, 'N2', 'nor2', 7.6, 6.0, ['CLK', 'GATE', 'QB']);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['GATE', 'VCC'] });
+    S.DC('V1', 'VIN', 24, 8, 25); S.DC('V5', 'VCC', 5, 8, 38);
+    S.p('T1', 'xfmr', 20, 24, 'r', ['VIN', 'DR', 0, 'SA'], { lp: 50e-6, ratio: 0.5, k: 0.99 });
+    NMOSX(S, 'M1', 17, 30, 'DR', 'GATE', 'SNS', NML); S.R('RS', 'SNS', 0, 0.2, 18, 36, 'v');
+    S.D('D2', 'DR', 'CL', SK, 13, 28, 'H'); S.C('C2', 'CL', 'VIN', 10e-9, 11, 23, 'V'); S.R('R2', 'CL', 'VIN', 1500, 14, 23, 'V');
+    S.D('D1', 'SA', 'OUT', SK, 27, 26);
+    S.C('C1', 'OUT', 0, 100e-6, 33, 30, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 37, 30, 'v');
+    ctl(S, { out: 'OUT', vout: 5, col: 41, row: 26, cc: 220e-9 });
+    latchBlock(S, 62, 27);
     S.v('V out', 'OUT').v('V sense', 'SNS').v('V cp', 'CP').v('V drain', 'DR').i('I M1', 'M1');
     S.note('V sense (0.2 ohm x primary current) rising to V cp ends each on-time. The clamp D2 / C2 / R2 absorbs the leakage spike.');
   });

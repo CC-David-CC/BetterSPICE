@@ -111,7 +111,7 @@ export default function (def) {
       const y = 27 - 6 * k;
       S.R('RF' + (k + 1), 'N', 'M' + (k + 1), r, 23, y);
       S.p('S' + (k + 1), 'vswitch', 29, y, 'r', ['M' + (k + 1), 'OUT', ctl, 0], { von: 2.5, voff: 2.5, ron: 1, roff: 1e12 });
-      S.V('VC' + (k + 1), 'vpulse', ctl, 0, { v1: 0, v2: 5, delay: k * 3e-3, width: 3e-3, period: 12e-3, rise: 1e-7, fall: 1e-7 }, 40 + 4 * k, 36);
+      S.V('VC' + (k + 1), 'vpulse', ctl, 0, { v1: 0, v2: 5, delay: k * 3e-3, width: 3e-3, period: 12e-3, rise: 1e-7, fall: 1e-7 }, 40 + 9 * k, 36);
     });
     S.v('V in', 'IN').v('V out', 'OUT');
     S.note('Gain = -RF / 10k. Controls C1..C4 are one-hot: 10k for 0-3 ms, 20k for 3-6 ms, 50k, then 100k.',

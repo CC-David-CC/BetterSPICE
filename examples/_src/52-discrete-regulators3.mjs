@@ -130,20 +130,20 @@ export default function (def) {
   def({ slug: 'half-bridge-voltage-mode-regulator', category: cat, name: 'Discrete half-bridge regulator with floating gate drives, 24 V to 5 V',
     description: 'Two capacitors split the 24 V input into a 12 V midpoint; the high- and low-side N-channel switches alternately connect one end of the primary (through a DC-blocking capacitor) to the rails, so the transformer sees ±12 V. The PWM comparator, toggle flip-flop and AND gates steer the pulses, floating 10 V sources drive the gates, and the loop holds 5.0 V into 10 Ω.',
     sim: conv(0.0035, 40, 4e-7, 1.5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'VCC', 'PWM', 'XA', 'XB'] });
-    S.DC('V1', 'VIN', 24, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    S.C('CA', 'VIN', 'MID', 100e-6, 1.0, -0.8, 'v'); S.C('CB', 'MID', 0, 100e-6, 1.0, 2.2, 'v');
-    S.R('RA', 'VIN', 'MID', 1e6, 0.4, -0.8, 'v'); S.R('RB', 'MID', 0, 1e6, 0.4, 2.2, 'v');
-    NMOSX(S, 'M1', 2.2, -0.5, 'VIN', 'GH', 'SW'); NMOSX(S, 'M2', 2.2, 2.7, 'SW', 'GL', 0);
-    drv(S, 'E1', 'GH', 'SW', 'XA', 3.4, -1.6); drv(S, 'E2', 'GL', 0, 'XB', 3.4, 3.8);
-    S.C('C3', 'SW', 'PA', 1e-6, 3.1, 0.5);
-    S.p('T1', 'xfmr_multi', 4.0, 0.5, 'r', ['PA', 'MID', 'SA', 0, 'SB'], { lp: 1e-3, ratio: 1, k: 0.999 }, 'ct');
-    S.D('D1', 'SA', 'P', SK, 5.0, -0.9, 'h'); S.D('D2', 'SB', 'P', SK, 5.0, 1.9, 'h');
-    S.R('RN1', 'SA', 'NA', 33, 4.6, -2.2); S.C('CN1', 'NA', 0, 1e-9, 4.0, -2.2, 'v'); S.R('RN2', 'SB', 'NB', 33, 4.6, 3.2); S.C('CN2', 'NB', 0, 1e-9, 4.0, 3.2, 'v');
-    S.L('L1', 'P', 'OUT', 47e-6, 5.7, -0.9, 'h', { dcr: 0.02 });
-    S.C('C1', 'OUT', 0, 100e-6, 6.3, 1.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 7.0, 1.0, 'v');
-    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 8.0, row: -0.9, cc: 68e-9, soft: 0.8e-3, fsw: 2e5 });
-    steerBlock(S, 8.0, -3.2);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC', 'PWM', 'XA', 'XB'] });
+    S.DC('V1', 'VIN', 24, 6, 14); S.DC('V5', 'VCC', 5, 6, 40);
+    NMOSX(S, 'M1', 20, 10, 'VIN', 'GH', 'SW'); NMOSX(S, 'M2', 20, 18, 'SW', 'GL', 0);
+    drv(S, 'E1', 'GH', 'SW', 'XA', 12, 12); drv(S, 'E2', 'GL', 0, 'XB', 12, 20);
+    S.C('C3', 'SW', 'PA', 1e-6, 25, 14);
+    S.C('CA', 'VIN', 'MID', 100e-6, 32, 10, 'v'); S.C('CB', 'MID', 0, 100e-6, 32, 14, 'v');
+    S.R('RA', 'VIN', 'MID', 1e6, 36, 10, 'v'); S.R('RB', 'MID', 0, 1e6, 36, 14, 'v');
+    S.p('T1', 'xfmr_multi', 46, 22, 'r', ['PA', 'MID', 'SA', 0, 'SB'], { lp: 1e-3, ratio: 1, k: 0.999 }, 'ct');
+    S.D('D1', 'SA', 'P', SK, 53, 20, 'h'); S.D('D2', 'SB', 'P', SK, 53, 24, 'h');
+    S.R('RN1', 'SA', 'NA', 33, 52, 15); S.C('CN1', 'NA', 0, 1e-9, 57, 15, 'h'); S.R('RN2', 'SB', 'NB', 33, 52, 29); S.C('CN2', 'NB', 0, 1e-9, 57, 29, 'h');
+    S.L('L1', 'P', 'OUT', 47e-6, 62, 22, 'h', { dcr: 0.02 });
+    S.C('C1', 'OUT', 0, 100e-6, 68, 26, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 72, 26, 'v');
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 62, row: 36, cc: 68e-9, soft: 0.8e-3, fsw: 2e5 });
+    steerBlock(S, 30, 34);
     S.v('V out', 'OUT').v('V sw', 'SW').v('V primary', 'PA').v('V pwm', 'PWM').i('I L1', 'L1');
     S.note('V sw alternates between 24 V and 0, the primary (V primary) sees +-12 V because C3 blocks the DC.');
   });

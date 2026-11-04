@@ -90,3 +90,14 @@ export function deadBlock(S, col, row, a, b) {
   G(S, 'GA', 'and2', 16, 8, ['PWM', 'PWMD', a]); G(S, 'GB', 'nor2', 16, 14, ['PWM', 'PWMD', b]);
   S.end();
 }
+
+/** Peak current-mode latch block (agent AP): RC divider COMP -> CP, sense comparator (SNS vs CP -> RST), clock source and the two NOR gates of the SR latch
+ *  (N1: RST, QB -> GATE; N2: CLK, GATE -> QB). The left end of RC1 is at (-7, 5), so COMP enters from the left. */
+export function latchBlock(S, col, row) {
+  S.block(col, row);
+  S.R('RC1', 'COMP', 'CP', 9000, -5, 5); S.R('RC2', 'CP', 0, 1000, 0, 9, 'v');
+  CMP(S, 'U1', 6, 6, ['SNS', 'CP', 'RST', 'VCC', 0]);
+  G(S, 'N1', 'nor2', 18, 4, ['RST', 'QB', 'GATE']); G(S, 'N2', 'nor2', 18, 12, ['CLK', 'GATE', 'QB']);
+  S.V('VCLK', 'vpulse', 'CLK', 0, { v1: 0, v2: 5, delay: 5e-7, width: 3e-7, period: 1e-5, rise: 1e-8, fall: 1e-8 }, 10, 14);
+  S.end();
+}
