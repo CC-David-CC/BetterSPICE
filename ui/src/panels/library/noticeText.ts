@@ -43,12 +43,16 @@ export function retiredNotice(p: NoticePart, id: string, r: Retired, viaAlias: b
   };
 }
 
-export function genericNotice(p: NoticePart, noun: string): Diag {
+/** `desktop`: the desktop app's Simulate runs the vendor model in ngspice; in the browser it runs the built-in engine,
+ *  with the same generic device as the live view. */
+export function genericNotice(p: NoticePart, noun: string, desktop = true): Diag {
   const model = modelNameOf(p);
   return {
     severity: 'warning', code: W_LIVE_GENERIC,
-    message: `${p.id}: the live view uses a generic ${noun}; Simulate uses the vendor model${model ? ` ${model}` : ''}.`,
-    fix: `The live view has no fitted values for ${model || 'this model'}, so its results can differ from Simulate (F5). Trust Simulate for this part, or set the ${noun}'s values by hand.`,
+    message: desktop ? `${p.id}: the live view uses a generic ${noun}; Simulate uses the vendor model${model ? ` ${model}` : ''}.`
+      : `${p.id}: in the browser the live view and Simulate use a generic ${noun}; the desktop app's Simulate runs the vendor model${model ? ` ${model}` : ''}.`,
+    fix: desktop ? `The live view has no fitted values for ${model || 'this model'}, so its results can differ from Simulate (F5). Trust Simulate for this part, or set the ${noun}'s values by hand.`
+      : `There are no fitted values for ${model || 'this model'}. Run the circuit in the desktop app for the vendor model, or set the ${noun}'s values by hand.`,
     parts: [p.id], at: [], time: null, source: 'editor',
   };
 }

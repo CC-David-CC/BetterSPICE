@@ -1,5 +1,6 @@
 // Model catalog: loaded from ui/public/catalog/models.json (AG5) with a bundled sample as fallback.
 import { pspiceAvailable, pspiceSteps } from '@/agent/desktop-shell';
+import { isDesktop } from '@/agent/desktop';
 import { signal, computed } from '@preact/signals';
 import { rememberPref } from '@/state/ui';
 import sample from '@/shell/samples/models.json';
@@ -217,6 +218,15 @@ export function pspiceStatusLine(): string {
   if (a === true) return 'PSpice was found on this computer: Simulate runs the vendor model in PSpice; the live view uses values fitted from PSpice (approximate).';
   if (a === false) return `PSpice is not available on this computer: Simulate and the live view use the fitted behavioural model (approximate). To run the vendor model: ${pspiceSteps()}`;
   return 'In the browser the fitted behavioural model is used (approximate); the desktop app runs the vendor model in PSpice when PSpice for TI is installed.';
+}
+/** What Simulate runs for this vendor model here, next to what the live view runs (a browser has no ngspice or PSpice). */
+export function simulateRuns(m: { pspice?: boolean }, fitted = true): string {
+  const same = fitted ? 'uses the fitted model too' : 'leaves it out too';
+  if (m.pspice) {
+    const a = pspiceAvailable();
+    return a === true ? 'Simulate runs the vendor model in PSpice' : a === false ? `Simulate ${same} (PSpice is not available here)` : `in the browser Simulate ${same}; the desktop app runs the vendor model in PSpice`;
+  }
+  return isDesktop() ? 'Simulate runs the vendor model in ngspice' : `in the browser Simulate ${same}; the desktop app runs the vendor model in ngspice`;
 }
 /** The Needs-PSpice badge text: says when PSpice is missing here. */
 export function pspiceBadge(): string { return pspiceAvailable() === true ? 'Needs PSpice' : 'Needs PSpice · not found'; }

@@ -9,6 +9,7 @@ import { effect } from '@preact/signals';
 import { doc } from '@/state/circuit';
 import { modelDiags } from '@/state/modelDiags';
 import { CATALOG } from '@/editor/symbols/index';
+import { isDesktop } from '@/agent/desktop';
 import { kindsForType } from './catalog';
 import { ensureFits, fitOf } from './fits';
 import { loadAliases, loadRetired, resolveAlias, retiredIn } from './aliases';
@@ -42,7 +43,7 @@ export async function noticesFor(parts: Part[]): Promise<Diag[]> {
     if (r) { out.push(retiredNotice(p, id, r.entry, r.viaAlias)); continue; }
     // an accurate-only subcircuit already says so (E_MODEL); a type with no catalog kind has no fits to miss
     if (p.type === 'subckt' || !kindsForType(p.type).length) continue;
-    if ((await hasFit(p.type, id, aliases)) === false) out.push(genericNotice(p, nounOf(p.type, CATALOG[p.type]?.name)));
+    if ((await hasFit(p.type, id, aliases)) === false) out.push(genericNotice(p, nounOf(p.type, CATALOG[p.type]?.name), isDesktop()));
   }
   return out;
 }

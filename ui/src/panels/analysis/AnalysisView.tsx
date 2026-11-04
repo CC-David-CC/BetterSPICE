@@ -368,8 +368,10 @@ function AnalysisBody({ popout }: { popout?: number }) {
           // the live view and Simulate can differ for these parts: say which one a plot comes from
           const ns = noticeSummary(modelDiags.value);
           if (!ns.generic.length && !ns.retired.length) return null;
-          return <span class="chip an-livenote" role="note" title={`${ns.generic.length ? `The live view has no fitted values for the vendor model of ${ns.generic.join(', ')}: it runs a generic device there, while Simulate runs the vendor model. ` : ''}${ns.retired.length ? `${ns.retired.join(', ')}: the catalog model was retired, see Diagnostics for the reason.` : ''}`}>
-            {ns.generic.length > 0 && <>Simulate uses the vendor model of {ns.generic.join(', ')}; the live view uses a generic one</>}
+          // (the browser's Simulate is the built-in engine: this plot then has the generic device too)
+          const desk = D.isDesktop();
+          return <span class="chip an-livenote" role="note" title={`${ns.generic.length ? `There are no fitted values for the vendor model of ${ns.generic.join(', ')}: the live view runs a generic device there, ${desk ? 'while Simulate runs the vendor model' : 'and so does Simulate in the browser; the desktop app runs the vendor model'}. ` : ''}${ns.retired.length ? `${ns.retired.join(', ')}: the catalog model was retired, see Diagnostics for the reason.` : ''}`}>
+            {ns.generic.length > 0 && (desk ? <>Simulate uses the vendor model of {ns.generic.join(', ')}; the live view uses a generic one</> : <>Generic device for {ns.generic.join(', ')}: the vendor model runs in the desktop app</>)}
             {ns.generic.length > 0 && ns.retired.length > 0 && ' · '}
             {ns.retired.length > 0 && <>Retired model on {ns.retired.join(', ')}</>}
           </span>;
