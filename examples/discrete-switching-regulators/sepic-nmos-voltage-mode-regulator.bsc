@@ -1,0 +1,69 @@
+{
+  "bsc": 1,
+  "name": "Discrete SEPIC regulator, 9 V to 5 V",
+  "category": "Discrete switching regulators",
+  "description": "A SEPIC can step a voltage up or down without inverting it: the coupling capacitor passes energy to L2 while the switch is on and to the output through the diode while it is off, so the output holds 5 V from a 9 V supply (and would from 3 V or 15 V too). Op-amp, sawtooth and comparator close the loop; 5.0 V into 5 Ω.",
+  "sim": {"dt":4e-7,"speed":0.0005,"vRange":14,"simulate":{"stop":0.012,"maxStep":4e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":9}},
+    {"id":"V5","type":"vdc","pins":[[8,31],[8,35]],"p":{"v":5}},
+    {"id":"VM","type":"vdc","pins":[[14,31],[14,35]],"p":{"v":0.3}},
+    {"id":"L1","type":"ind","pins":[[18,11],[22,11]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[21,19],[18,21],[21,23]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"C1","type":"cap","pins":[[28,11],[32,11]],"p":{"c":0.00001,"esr":0.05}},
+    {"id":"L2","type":"ind","pins":[[30,19],[30,23]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"D1","type":"diode","pins":[[38,11],[42,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C2","type":"cap","pins":[[40,19],[40,23]],"p":{"c":0.0001,"esr":0.02}},
+    {"id":"RL","type":"res","pins":[[46,19],[46,23]],"p":{"r":5}},
+    {"id":"VREF","type":"vpwl","pins":[[8,44],[8,48]],"p":{"points":[[0,0],[0.003,2.5],[1,2.5]]}},
+    {"id":"RFB1","type":"res","pins":[[20,31],[20,35]],"p":{"r":10000}},
+    {"id":"RFB2","type":"res","pins":[[20,57],[20,61]],"p":{"r":10000}},
+    {"id":"UEA","type":"opamp","variant":"5pin","pins":[[25,47],[25,45],[31,46],[28,44],[28,48]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CC","type":"cap","pins":[[26,33],[30,33]],"p":{"c":6.8e-7,"ic":0}},
+    {"id":"VRAMP","type":"vfunc","pins":[[30,57],[30,61]],"p":{"wave":"sawtooth","freq":100000,"vpp":5,"levels":"custom","offset":2.5,"phase":0}},
+    {"id":"UPWM","type":"comparator","pins":[[37,47],[37,45],[43,46],[40,44],[40,48]],"p":{"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,35]]},
+    {"id":"GND3","type":"gnd","pins":[[14,35]]},
+    {"id":"GND4","type":"gnd","pins":[[21,23]]},
+    {"id":"GND5","type":"gnd","pins":[[30,23]]},
+    {"id":"GND6","type":"gnd","pins":[[40,23]]},
+    {"id":"GND7","type":"gnd","pins":[[46,23]]},
+    {"id":"GND8","type":"gnd","pins":[[8,48]]},
+    {"id":"GND9","type":"gnd","pins":[[20,61]]},
+    {"id":"GND10","type":"gnd","pins":[[30,61]]},
+    {"id":"GND11","type":"gnd","pins":[[40,48]]}
+  ],
+  "wires": [
+    [8,8,8,9], [17,11,18,11], [8,30,8,31], [28,43,28,44], [40,43,40,44], [17,21,18,21],
+    [43,46,44,46], [22,11,28,11], [22,11,22,13], [21,13,22,13], [21,13,21,19], [32,11,38,11],
+    [32,11,32,19], [30,19,32,19], [30,57,33,57], [33,45,33,57], [33,45,37,45], [8,44,10,44],
+    [10,44,10,47], [10,47,25,47], [31,46,32,46], [32,46,32,47], [32,47,37,47], [32,44,32,46],
+    [32,44,33,44], [33,33,33,44], [30,33,33,33], [20,35,24,35], [24,35,26,35], [26,33,26,35],
+    [24,35,24,45], [24,45,25,45], [20,45,24,45], [20,45,20,57], [12,31,14,31], [12,31,12,38],
+    [6,38,12,38], [6,38,6,64], [6,64,28,64], [28,48,28,64], [42,11,42,19], [40,19,42,19],
+    [42,19,46,19], [42,19,42,31], [20,31,42,31]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,8]},
+    {"name":"VIN","at":[17,11]},
+    {"name":"VCC","at":[8,30]},
+    {"name":"VCC","at":[28,43]},
+    {"name":"VCC","at":[40,43]},
+    {"name":"GATE","at":[17,21]},
+    {"name":"GATE","at":[44,46]},
+    {"name":"OUT","at":[42,11]},
+    {"name":"A","at":[22,11]},
+    {"name":"COMP","at":[31,46]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[42,11]},
+    {"label":"V a","kind":"v","at":[22,11]},
+    {"label":"V comp","kind":"v","at":[31,46]},
+    {"label":"I L1","kind":"i","part":"L1"},
+    {"label":"I L2","kind":"i","part":"L2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,68],"text":"The error amplifier is limited to 0.3-5 V (minimum duty) because the L1 / D1 path charges the output to Vin first.\nChange V1 (4 V to 15 V): the loop moves the duty (V comp) and V out stays at 5 V.","size":0.5}
+  ]
+}

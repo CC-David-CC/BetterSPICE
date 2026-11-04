@@ -4390,5 +4390,165 @@
     "name": "Ultrasonic tone generator (mosquito and pest repeller style)",
     "description": "A 555 astable with small timing parts runs at about 19 kHz, above the hearing of most adults, and drives a piezo speaker. The same circuit at lower frequencies makes audible beepers; here a 10 nF timing capacitor and 1 kΩ / 3.3 kΩ resistors give the high frequency. Output is the square wave on the piezo through a coupling capacitor.",
     "file": "hobby-circuits/ultrasonic-tone-generator-555.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-hysteretic-comparator-regulator",
+    "name": "Hysteretic boost regulator with one comparator",
+    "description": "The boost switch turns on whenever the divided 12 V output is below 2.5 V and off above it; a comparator with 40 mV of hysteresis is the entire controller. The inductor refills the output capacitor in bursts, so the switching rate varies with load, and the output holds 12 V.",
+    "file": "discrete-switching-regulators/boost-hysteretic-comparator-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-pmos-voltage-mode-regulator",
+    "name": "Discrete buck regulator: P-channel switch, op-amp and comparator",
+    "description": "A 12 V to 5 V buck whose whole control loop is discrete: an op-amp integrator compares the divided output with a soft-started 2.5 V reference, a comparator turns its output and a 100 kHz sawtooth into the gate drive of a P-channel MOSFET, and a Schottky diode and 47 µH / 100 µF filter finish the stage. The output settles at 5.0 V into 5 Ω.",
+    "file": "discrete-switching-regulators/buck-pmos-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-synchronous-complementary-switches",
+    "name": "Synchronous buck from a complementary P/N MOSFET pair",
+    "description": "P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.",
+    "file": "discrete-switching-regulators/buck-synchronous-complementary-switches.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-hysteretic-comparator-ripple-regulator",
+    "name": "Hysteretic (ripple) buck regulator with one comparator",
+    "description": "No oscillator and no error amplifier: a comparator with 50 mV of hysteresis watches the divided output against 2.5 V and turns the P-channel switch on when it is low and off when it is high. The output ripple (set by the 0.1 Ω ESR) is the control signal, the switching frequency follows from L, C and the band, and the reply to a load step is immediate.",
+    "file": "discrete-switching-regulators/buck-hysteretic-comparator-ripple-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-nmos-synchronous-dead-time-gates",
+    "name": "Synchronous buck with N-channel switches and gate-made dead time",
+    "description": "Both switches are N-channel. PWM from the comparator is delayed by an RC and a Schmitt buffer; AND(PWM, delayed) drives the high side and NOR(PWM, delayed) the low side, so each switch waits about 80 ns for the other to turn off. Floating 10 V sources stand in for the gate-drive transformer. 12 V to 5 V into 5 Ω.",
+    "file": "discrete-switching-regulators/buck-nmos-synchronous-dead-time-gates.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-cot-monostable-regulator",
+    "name": "Constant on-time buck: comparator and 74HC123 one-shot",
+    "description": "When the divided output drops below 2.5 V a comparator triggers a 74HC123 monostable; its pulse (about 0.45 × 10 kΩ × 470 pF = 2.1 µs) turns the P-channel switch on for a fixed time. There is no clock and no compensation: the off time stretches until the output has sagged again, so the frequency follows the load. 12 V to 5 V.",
+    "file": "discrete-switching-regulators/buck-cot-monostable-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-led-hysteretic-current-regulator",
+    "name": "Hysteretic buck constant-current driver for 3 white LEDs",
+    "description": "A comparator measures the voltage across a 0.5 Ω sense resistor in series with the LED string and chops the P-channel switch so that the current stays between 0.36 A and 0.44 A (0.2 V ± 20 mV): a 400 mA driver with no oscillator, regulating from a 24 V supply through a 100 µH inductor.",
+    "file": "discrete-switching-regulators/buck-led-hysteretic-current-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-nmos-voltage-mode-regulator",
+    "name": "Discrete boost regulator: op-amp, sawtooth and comparator",
+    "description": "A 5 V to 12 V boost with a discrete voltage-mode loop: the op-amp integrator, the 100 kHz sawtooth and the comparator set the duty of the logic-level N-channel switch (about 58 %), and a 47 µH inductor, a Schottky diode and 100 µF give 12 V into 24 Ω. The slow integrator keeps the loop clear of the boost converter's right-half-plane zero.",
+    "file": "discrete-switching-regulators/boost-nmos-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-pulse-skipping-fixed-peak-current",
+    "name": "Pulse-skipping boost: fixed peak current, one comparator decides each cycle",
+    "description": "Every 100 kHz clock pulse may start a switching cycle, but only if a comparator says the divided 12 V output is below 2.5 V (AND gate); the cycle ends when the switch current reaches a fixed 2 A peak (0.1 Ω sense resistor, second comparator, NOR latch). When the load is light most cycles are skipped, so the efficiency stays high, and the output is held at 12 V with a small ripple.",
+    "file": "discrete-switching-regulators/boost-pulse-skipping-fixed-peak-current.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-peak-current-mode-sr-latch",
+    "name": "Peak current-mode boost: clock, SR latch (two NOR gates) and comparators",
+    "description": "Each 100 kHz clock pulse sets a latch made of two NOR gates and turns the switch on; a comparator resets it when the voltage across the 0.1 Ω source resistor reaches a threshold made by the error amplifier (COMP / 10), so the switch current is limited cycle by cycle. 6 V to 9 V into 9 Ω; the loop needs only the integrator.",
+    "file": "discrete-switching-regulators/boost-peak-current-mode-sr-latch.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-synchronous-dead-time-gates",
+    "name": "Synchronous boost: P-channel rectifier switch and gate-made dead time",
+    "description": "The boost diode is replaced by a P-channel MOSFET whose source is the output: it conducts whenever the N-channel switch is off. AND and NOR gates on the PWM and a delayed copy create the dead time that keeps the two from conducting together, and floating 10 V sources drive the gates. 5 V to 12 V into 24 Ω.",
+    "file": "discrete-switching-regulators/boost-synchronous-dead-time-gates.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "inverting-buck-boost-pmos-regulator",
+    "name": "Discrete inverting buck-boost regulator, 12 V to -5 V",
+    "description": "A P-channel switch connects 12 V to the inductor, a diode steers its current into the negative output when the switch opens, giving -5 V from a positive supply. The error amplifier compares the output (through a divider tied to the +2.5 V reference) with ground; the op-amp, sawtooth and comparator close the loop. -5.00 V into 10 Ω.",
+    "file": "discrete-switching-regulators/inverting-buck-boost-pmos-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "cuk-converter-nmos-voltage-mode",
+    "name": "Discrete Cuk regulator, 12 V to -5 V",
+    "description": "Two inductors, a coupling capacitor and a diode: the Cuk converter has continuous current on both input and output, so both are smooth. The N-channel switch pulls the coupling capacitor's left plate to ground, the diode lets L2 freewheel, and the same discrete op-amp / sawtooth / comparator loop holds -5 V. The 10 µF capacitor carries Vin + |Vout| = 17 V.",
+    "file": "discrete-switching-regulators/cuk-converter-nmos-voltage-mode.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "sepic-nmos-voltage-mode-regulator",
+    "name": "Discrete SEPIC regulator, 9 V to 5 V",
+    "description": "A SEPIC can step a voltage up or down without inverting it: the coupling capacitor passes energy to L2 while the switch is on and to the output through the diode while it is off, so the output holds 5 V from a 9 V supply (and would from 3 V or 15 V too). Op-amp, sawtooth and comparator close the loop; 5.0 V into 5 Ω.",
+    "file": "discrete-switching-regulators/sepic-nmos-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "zeta-pmos-voltage-mode-regulator",
+    "name": "Discrete Zeta regulator, 12 V to 5 V",
+    "description": "The Zeta converter is the buck-boost with a high-side switch and a non-inverting output: while the P-channel switch is on, L1 charges and L2 carries current to the output through the coupling capacitor; when it opens the diode clamps the right plate to ground and both inductors freewheel. The loop is the same discrete op-amp / sawtooth / comparator; 5.0 V into 5 Ω from 12 V.",
+    "file": "discrete-switching-regulators/zeta-pmos-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "flyback-nmos-voltage-mode-regulator",
+    "name": "Discrete flyback regulator with RCD clamp, 24 V to 5 V",
+    "description": "The transformer stores energy while the N-channel switch is on and delivers it to the secondary through D1 when it turns off. The leakage spike is caught by the RCD clamp, and a discrete op-amp / sawtooth / comparator loop (feedback taken straight from the output; a real isolated flyback adds a TL431 and an optocoupler here) holds 5.0 V into 10 Ω.",
+    "file": "discrete-switching-regulators/flyback-nmos-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "forward-converter-voltage-mode-regulator",
+    "name": "Discrete forward regulator with reset winding, 48 V to 5 V",
+    "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding returns the magnetising energy to the 48 V input through D3 when M1 turns off. The discrete voltage-mode loop adjusts the duty (about 21 %) so that V out = D × 0.5 × 48 V holds 5.0 V into 5 Ω.",
+    "file": "discrete-switching-regulators/forward-converter-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "push-pull-voltage-mode-regulator",
+    "name": "Discrete push-pull regulator: sawtooth, toggle flip-flop and AND steering",
+    "description": "A comparator makes one PWM pulse per sawtooth period (200 kHz); a D flip-flop wired as a toggle alternates the pulses between the two N-channel switches through AND gates fed from a delayed copy of the PWM, so each switch runs at 100 kHz with at most 50 % duty and they never overlap. The centre-tapped 12 V primary and a bridge on the secondary give 5.0 V into 10 Ω.",
+    "file": "discrete-switching-regulators/push-pull-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "half-bridge-voltage-mode-regulator",
+    "name": "Discrete half-bridge regulator with floating gate drives, 24 V to 5 V",
+    "description": "Two capacitors split the 24 V input into a 12 V midpoint; the high- and low-side N-channel switches alternately connect one end of the primary (through a DC-blocking capacitor) to the rails, so the transformer sees ±12 V. The PWM comparator, toggle flip-flop and AND gates steer the pulses, floating 10 V sources drive the gates, and the loop holds 5.0 V into 10 Ω.",
+    "file": "discrete-switching-regulators/half-bridge-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "full-bridge-voltage-mode-regulator",
+    "name": "Discrete full-bridge regulator, diagonal switching, 48 V to 5 V",
+    "description": "Four N-channel switches drive the primary in both directions: M1 and M4 conduct on one phase, M2 and M3 on the other, so the 1 µF blocking capacitor and the transformer see ±48 V pulses. The PWM, toggle flip-flop and AND steering make the diagonals alternate with dead time between, floating 10 V sources stand for the gate-drive transformers, and the loop regulates 5.0 V into 10 Ω.",
+    "file": "discrete-switching-regulators/full-bridge-voltage-mode-regulator.bsc"
   }
 ]

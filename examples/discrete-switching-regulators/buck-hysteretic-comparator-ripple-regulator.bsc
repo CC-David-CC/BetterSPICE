@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Hysteretic (ripple) buck regulator with one comparator",
+  "category": "Discrete switching regulators",
+  "description": "No oscillator and no error amplifier: a comparator with 50 mV of hysteresis watches the divided output against 2.5 V and turns the P-channel switch on when it is low and off when it is high. The output ripple (set by the 0.1 Ω ESR) is the control signal, the switching frequency follows from L, C and the band, and the reply to a load step is immediate.",
+  "sim": {"dt":1e-7,"speed":0.0002,"vRange":14,"simulate":{"stop":0.004,"maxStep":1e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[18,13],[15,11],[18,9]],"p":{"vto":-3,"kp":6,"lambda":0.02,"bodyDiode":1,"cgs":1.5e-9,"cgd":2e-10}},
+    {"id":"D1","type":"diode","pins":[[17,21],[17,25]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"L1","type":"ind","pins":[[26,11],[30,11]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[28,21],[28,25]],"p":{"c":0.0001,"esr":0.1}},
+    {"id":"RL","type":"res","pins":[[34,21],[34,25]],"p":{"r":5}},
+    {"id":"R1","type":"res","pins":[[26,34],[26,38]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[26,46],[26,50]],"p":{"r":10000}},
+    {"id":"VREF","type":"vdc","pins":[[8,34],[8,38]],"p":{"v":2.5}},
+    {"id":"U1","type":"comparator","pins":[[14,37],[14,35],[20,36],[17,34],[17,38]],"p":{"hyst":0.05,"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[17,21]]},
+    {"id":"GND3","type":"gnd","pins":[[28,25]]},
+    {"id":"GND4","type":"gnd","pins":[[34,25]]},
+    {"id":"GND5","type":"gnd","pins":[[26,50]]},
+    {"id":"GND6","type":"gnd","pins":[[8,38]]},
+    {"id":"GND7","type":"gnd","pins":[[17,38]]}
+  ],
+  "wires": [
+    [8,8,8,9], [18,8,18,9], [17,33,17,34], [14,11,15,11], [20,36,21,36], [8,34,10,34],
+    [10,34,10,35], [10,35,14,35], [26,38,26,41], [26,41,26,46], [13,41,26,41], [13,37,13,41],
+    [13,37,14,37], [18,13,18,14], [18,14,19,14], [19,14,26,14], [26,11,26,14], [19,14,19,25],
+    [17,25,19,25], [30,11,30,21], [28,21,30,21], [30,21,34,21], [26,21,28,21], [26,21,26,34]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,8]},
+    {"name":"VIN","at":[18,8]},
+    {"name":"VIN","at":[17,33]},
+    {"name":"GATE","at":[14,11]},
+    {"name":"GATE","at":[21,36]},
+    {"name":"OUT","at":[30,11]},
+    {"name":"SW","at":[18,13]},
+    {"name":"FB","at":[26,38]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[30,11]},
+    {"label":"V sw","kind":"v","at":[18,13]},
+    {"label":"V fb","kind":"v","at":[26,38]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,57],"text":"V fb moves inside the +-25 mV comparator band around 2.5 V; the switch follows it (V sw), the output sits at 5 V.","size":0.5}
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "bsc": 1,
+  "name": "Discrete flyback regulator with RCD clamp, 24 V to 5 V",
+  "category": "Discrete switching regulators",
+  "description": "The transformer stores energy while the N-channel switch is on and delivers it to the secondary through D1 when it turns off. The leakage spike is caught by the RCD clamp, and a discrete op-amp / sawtooth / comparator loop (feedback taken straight from the output; a real isolated flyback adds a TL431 and an optocoupler here) holds 5.0 V into 10 Ω.",
+  "sim": {"dt":2e-7,"speed":0.0005,"vRange":60,"simulate":{"stop":0.012,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":24}},
+    {"id":"VD","type":"vdc","pins":[[8,21],[8,25]],"p":{"v":10}},
+    {"id":"T1","type":"xfmr","pins":[[14,19],[14,23],[18,19],[18,23]],"p":{"lp":0.00005,"ratio":0.5,"k":0.99}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[17,31],[14,33],[17,35]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"D2","type":"diode","pins":[[14,11],[18,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C2","type":"cap","pins":[[27,9],[27,13]],"p":{"c":1e-8}},
+    {"id":"R2","type":"res","pins":[[33,9],[33,13]],"p":{"r":1500}},
+    {"id":"D1","type":"diode","pins":[[25,21],[29,21]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C1","type":"cap","pins":[[35,21],[35,25]],"p":{"c":0.0001,"esr":0.03}},
+    {"id":"RL","type":"res","pins":[[41,21],[41,25]],"p":{"r":10}},
+    {"id":"VREF","type":"vpwl","pins":[[8,44],[8,48]],"p":{"points":[[0,0],[0.003,2.5],[1,2.5]]}},
+    {"id":"RFB1","type":"res","pins":[[16,44],[16,48]],"p":{"r":10000}},
+    {"id":"RFB2","type":"res","pins":[[16,56],[16,60]],"p":{"r":10000}},
+    {"id":"UEA","type":"opamp","variant":"3pin","pins":[[24,47],[24,45],[30,46]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CC","type":"cap","pins":[[25,33],[29,33]],"p":{"c":6.8e-7,"ic":0}},
+    {"id":"VRAMP","type":"vfunc","pins":[[27,57],[27,61]],"p":{"wave":"sawtooth","freq":100000,"vpp":5,"levels":"custom","offset":2.5,"phase":0}},
+    {"id":"UPWM","type":"comparator","pins":[[38,47],[38,45],[44,46],[41,44],[41,48]],"p":{"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[8,25]]},
+    {"id":"GND3","type":"gnd","pins":[[18,19]]},
+    {"id":"GND4","type":"gnd","pins":[[17,35]]},
+    {"id":"GND5","type":"gnd","pins":[[35,25]]},
+    {"id":"GND6","type":"gnd","pins":[[41,25]]},
+    {"id":"GND7","type":"gnd","pins":[[8,48]]},
+    {"id":"GND8","type":"gnd","pins":[[16,60]]},
+    {"id":"GND9","type":"gnd","pins":[[27,61]]},
+    {"id":"GND10","type":"gnd","pins":[[41,48]]}
+  ],
+  "wires": [
+    [8,8,8,9], [13,19,14,19], [27,13,27,14], [33,13,33,14], [8,20,8,21], [41,43,41,44],
+    [13,33,14,33], [44,46,45,46], [18,23,25,23], [25,21,25,23], [18,9,18,11], [18,9,27,9],
+    [27,9,33,9], [8,42,8,44], [8,42,18,42], [18,42,18,47], [18,47,24,47], [14,23,14,24],
+    [14,24,17,24], [17,24,17,28], [17,28,17,31], [6,28,17,28], [6,18,6,28], [6,18,14,18],
+    [14,11,14,18], [30,46,31,46], [31,46,31,47], [31,47,38,47], [31,33,31,46], [29,33,31,33],
+    [27,57,32,57], [32,45,32,57], [32,45,38,45], [16,48,16,56], [16,48,19,48], [19,45,19,48],
+    [19,45,23,45], [23,45,24,45], [23,33,23,45], [23,33,25,33], [29,21,35,21], [35,21,41,21],
+    [29,21,29,24], [22,24,29,24], [22,24,22,44], [16,44,22,44]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,8]},
+    {"name":"VIN","at":[13,19]},
+    {"name":"VIN","at":[27,14]},
+    {"name":"VIN","at":[33,14]},
+    {"name":"VDR","at":[8,20]},
+    {"name":"VDR","at":[41,43]},
+    {"name":"GATE","at":[13,33]},
+    {"name":"GATE","at":[45,46]},
+    {"name":"OUT","at":[29,21]},
+    {"name":"DRAIN","at":[14,23]},
+    {"name":"CLAMP","at":[18,11]},
+    {"name":"COMP","at":[30,46]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[29,21]},
+    {"label":"V drain","kind":"v","at":[14,23]},
+    {"label":"V clamp","kind":"v","at":[18,11]},
+    {"label":"V comp","kind":"v","at":[30,46]},
+    {"label":"I M1","kind":"i","part":"M1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,68],"text":"V drain peaks at Vin plus the reflected output plus the clamp voltage; V comp is the duty control.","size":0.5}
+  ]
+}

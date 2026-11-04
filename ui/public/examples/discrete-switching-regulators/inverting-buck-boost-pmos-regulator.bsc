@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "Discrete inverting buck-boost regulator, 12 V to -5 V",
+  "category": "Discrete switching regulators",
+  "description": "A P-channel switch connects 12 V to the inductor, a diode steers its current into the negative output when the switch opens, giving -5 V from a positive supply. The error amplifier compares the output (through a divider tied to the +2.5 V reference) with ground; the op-amp, sawtooth and comparator close the loop. -5.00 V into 10 Ω.",
+  "sim": {"dt":4e-7,"speed":0.0005,"vRange":14,"simulate":{"stop":0.012,"maxStep":4e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[18,13],[15,11],[18,9]],"p":{"vto":-3,"kp":6,"lambda":0.02,"bodyDiode":1,"cgs":1.5e-9,"cgd":2e-10}},
+    {"id":"L1","type":"ind","pins":[[17,21],[17,25]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"D1","type":"diode","pins":[[26,11],[30,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C1","type":"cap","pins":[[28,21],[28,25]],"p":{"c":0.0001,"esr":0.02}},
+    {"id":"RL","type":"res","pins":[[34,21],[34,25]],"p":{"r":10}},
+    {"id":"VREF","type":"vpwl","pins":[[8,43],[8,47]],"p":{"points":[[0,0],[0.003,2.5],[1,2.5]]}},
+    {"id":"RFB1","type":"res","pins":[[8,31],[8,35]],"p":{"r":10000}},
+    {"id":"RFB2","type":"res","pins":[[8,55],[8,59]],"p":{"r":20000}},
+    {"id":"UEA","type":"opamp","variant":"3pin","pins":[[14,46],[14,44],[20,45]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CC","type":"cap","pins":[[15,33],[19,33]],"p":{"c":3.3e-7,"ic":-5}},
+    {"id":"VRAMP","type":"vfunc","pins":[[28,55],[28,59]],"p":{"wave":"sawtooth","freq":100000,"vpp":5,"levels":"custom","offset":2.5,"phase":0}},
+    {"id":"UPWM","type":"comparator","pins":[[34,46],[34,44],[40,45],[37,43],[37,47]],"p":{"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[17,25]]},
+    {"id":"GND3","type":"gnd","pins":[[28,25]]},
+    {"id":"GND4","type":"gnd","pins":[[34,25]]},
+    {"id":"GND5","type":"gnd","pins":[[8,47]]},
+    {"id":"GND6","type":"gnd","pins":[[14,46]]},
+    {"id":"GND7","type":"gnd","pins":[[28,59]]},
+    {"id":"GND8","type":"gnd","pins":[[37,47]]}
+  ],
+  "wires": [
+    [8,8,8,9], [18,8,18,9], [37,42,37,43], [14,11,15,11], [40,45,41,45], [6,43,8,43],
+    [6,31,6,43], [6,31,8,31], [28,44,28,55], [28,44,34,44], [18,13,18,14], [18,14,18,21],
+    [17,21,18,21], [18,14,30,14], [30,11,30,14], [20,45,21,45], [21,33,21,45], [19,33,21,33],
+    [21,45,21,46], [21,46,34,46], [8,35,13,35], [13,35,15,35], [15,33,15,35], [13,35,13,44],
+    [13,44,14,44], [13,44,13,55], [8,55,13,55], [26,9,26,11], [26,9,32,9], [32,9,32,21],
+    [28,21,30,21], [30,21,32,21], [32,21,34,21], [30,21,30,28], [5,28,30,28], [5,28,5,59],
+    [5,59,8,59]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,8]},
+    {"name":"VIN","at":[18,8]},
+    {"name":"VIN","at":[37,42]},
+    {"name":"GATE","at":[14,11]},
+    {"name":"GATE","at":[41,45]},
+    {"name":"OUT","at":[26,11]},
+    {"name":"SW","at":[18,13]},
+    {"name":"COMP","at":[20,45]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[26,11]},
+    {"label":"V sw","kind":"v","at":[18,13]},
+    {"label":"V comp","kind":"v","at":[20,45]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,66],"text":"Output is negative: R1 / R2 tie V out to the +2.5 V reference so that V fb = 0 when V out = -5 V. Inductor current flows to ground.","size":0.5}
+  ]
+}

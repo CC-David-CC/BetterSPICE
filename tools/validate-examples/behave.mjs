@@ -2,7 +2,7 @@
 // Runs `bspice validate` and a short `bspice tran` (the file's sim.simulate stop / maxStep) on examples and prints a
 // one-line summary per probe: min / max / final value and the number of mid-level crossings (edges).
 // Usage: node tools/validate-examples/behave.mjs <slug|category/slug>... | --cat "Combinational logic" | --all | --checked (every example that has a behaviour check) | --from list.txt
-import { readFileSync } from 'node:fs';
+import { readFileSync, openSync, readSync, closeSync, statSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -18,6 +18,31 @@ for (const f of readdirSync(join(root, 'examples/_src')).filter(n => n.endsWith(
   Object.assign(acChecks, mod.acChecks || {});
 }
 /** AC sweep result: db(net, f) / ph(net, f) interpolate on log f; find(net, fn) first frequency where fn(db) holds. */
+/** Transient result kept in a CSV file (huge runs do not fit one JSON string): columns are read lazily, one scan of the file per column. */
+function csvRun(path, nm) {
+  const head = (() => { const fd = openSync(path, 'r'); const b = Buffer.alloc(1 << 20); const n = readSync(fd, b, 0, b.length, 0); closeSync(fd); const l = b.toString('utf8', 0, n).split('\n')[0]; return (l.match(/"[^"]*"|[^,]+/g) || []).map(x => x.replace(/^"|"$/g, '')); })();
+  const scan = (j) => {
+    const out = []; const fd = openSync(path, 'r'); const buf = Buffer.alloc(1 << 26); let pos = 0, rest = '', first = true;
+    for (;;) {
+      const n = readSync(fd, buf, 0, buf.length, pos); if (!n) break; pos += n;
+      const lines = (rest + buf.toString('utf8', 0, n)).split('\n'); rest = lines.pop();
+      for (const l of lines) { if (first) { first = false; continue; } let k = 0, a = 0; while (k < j) { a = l.indexOf(',', a) + 1; k++; } const b = l.indexOf(',', a); out.push(+(b < 0 ? l.slice(a) : l.slice(a, b))); }
+    }
+    if (rest && !first) { let k = 0, a = 0; while (k < j) { a = rest.indexOf(',', a) + 1; k++; } const b = rest.indexOf(',', a); out.push(+(b < 0 ? rest.slice(a) : rest.slice(a, b))); }
+    closeSync(fd); return Float64Array.from(out);
+  };
+  const cache = new Map(); const col = (name) => { if (!cache.has(name)) { const j = head.indexOf(name); if (j < 0) return null; cache.set(name, scan(j)); } return cache.get(name); };
+  const r = { t: col('time'), series: [] };
+  const run = new Run(r, nm);
+  run.get = function (net) {
+    const direct = net.startsWith('V(') || net.startsWith('I(') ? net : `V(${net})`;
+    let v = col(direct);
+    if (!v) for (const q of this.nm[net] || []) { v = col(`V(N@${q[0]},${q[1]})`); if (v) break; }
+    if (!v) throw new Error('no trace ' + net); return v;
+  };
+  run.csv = true; return run;
+}
+
 class AcRun {
   constructor(r, nm = {}) { this.logs = []; this.f = r.f; this.s = new Map((r.series || []).map(x => [x.name, x])); this.nm = nm; }
   ser(net) {
@@ -159,7 +184,7 @@ for (let i = 0; i < args.length; i++) {
   else { const e = index.find(e => e.slug === a || e.file === a); if (e) list.push(e); else console.log('unknown', a); }
 }
 const run = (cmd) => {
-  try { return { out: execFileSync(bin, cmd, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }), code: 0 }; } catch (e) { return { out: (e.stdout || '') + (e.stderr || ''), code: e.status || 1 }; }
+  try { return { out: execFileSync(bin, cmd, { encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'] }), code: 0 }; } catch (e) { return { out: (e.stdout || '') + (e.stderr || ''), code: e.status || 1 }; }
 };
 const eng = (v) => { const a = Math.abs(v); return a === 0 ? '0' : a >= 1e3 || a < 1e-2 ? v.toExponential(2) : v.toFixed(3); };
 let fails = 0;
@@ -171,9 +196,12 @@ for (const e of list) {
   const errs = diags.filter(d => d.severity === 'error' || d.raw);
   const warns = diags.filter(d => d.severity === 'warning');
   const sim = doc.sim?.simulate || {};
-  const t = run(['tran', file, '--stop', String(sim.stop ?? 1e-3), '--max-step', String(sim.maxStep ?? 1e-6), '--out', 'json']);
+  const useCsv = process.env.BEHAVE_CSV === '1' || doc.category === 'Discrete switching regulators';
+  const csvPath = join(process.env.TMP || '.', 'behave-run.csv');
+  const t = run(['tran', file, '--stop', String(sim.stop ?? 1e-3), '--max-step', String(sim.maxStep ?? 1e-6), '--out', useCsv ? csvPath : 'json']);
   let r = null;
-  try { r = JSON.parse(t.out); } catch { /* */ }
+  if (useCsv) { r = { diags: [], series: [] }; try { statSync(csvPath); } catch { r = null; t.out = t.out || 'no csv written'; } }
+  else try { r = JSON.parse(t.out); } catch { /* */ }
   const bad = errs.length || !r || (r.diags || []).some(d => d.severity === 'error');
   if (bad) fails++;
   console.log(`${bad ? 'FAIL' : 'ok  '} ${e.slug}${warns.length ? `  (${warns.length} warn)` : ''}`);
@@ -183,7 +211,7 @@ for (const e of list) {
   for (const d of (r.diags || []).filter(d => d.severity === 'error')) console.log('   tran:', d.code, d.message);
   if (checks[e.slug]) {
     let bad2 = [];
-    const RR = new Run(r, netmap[e.slug] || {});
+    const RR = useCsv ? csvRun(csvPath, netmap[e.slug] || {}) : new Run(r, netmap[e.slug] || {});
     try { bad2 = checks[e.slug](RR, doc) || []; } catch (err) { bad2 = ['check threw: ' + err.message]; }
     if (bad2.length) { fails++; console.log('   CHECK FAILED:'); for (const m of bad2.slice(0, 8)) console.log('     ' + m); } else console.log('   check passed');
     if (process.env.BEHAVE_LOG) for (const m of RR.logs) console.log('     measured: ' + m);

@@ -34,7 +34,7 @@ let nm = {}; try { nm = JSON.parse(readFileSync(netPath, 'utf8')); } catch { /* 
 for (const c of all) {
   const m = c.meta;
   if (!CATEGORY_ORDER.includes(m.category)) { console.log(`${m.slug}: unknown category ${m.category}`); bad++; continue; }
-  const doc = c.build();
+  let doc; try { doc = c.build(); } catch (e) { console.log(`${m.slug}: BUILD ERROR: ${e.message}`); bad++; continue; }
   const r = checkCircuit(doc);
   r.errors.push(...(c.throughPins || []));
   r.errors.push(...r.warnings.filter(w => /shorted together/.test(w)));

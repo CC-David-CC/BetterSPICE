@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const symDir = join(root, 'ui', 'src', 'editor', 'symbols');
+const symDir = process.env.BS_SYMDIR || join(root, 'ui', 'src', 'editor', 'symbols');
 
 function load(name) {
   return readFileSync(join(symDir, name), 'utf8')

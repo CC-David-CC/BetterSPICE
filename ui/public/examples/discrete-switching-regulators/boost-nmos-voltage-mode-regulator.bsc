@@ -1,0 +1,60 @@
+{
+  "bsc": 1,
+  "name": "Discrete boost regulator: op-amp, sawtooth and comparator",
+  "category": "Discrete switching regulators",
+  "description": "A 5 V to 12 V boost with a discrete voltage-mode loop: the op-amp integrator, the 100 kHz sawtooth and the comparator set the duty of the logic-level N-channel switch (about 58 %), and a 47 µH inductor, a Schottky diode and 100 µF give 12 V into 24 Ω. The slow integrator keeps the loop clear of the boost converter's right-half-plane zero.",
+  "sim": {"dt":4e-7,"speed":0.0005,"vRange":16,"simulate":{"stop":0.012,"maxStep":4e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,17],[8,21]],"p":{"v":5}},
+    {"id":"L1","type":"ind","pins":[[12,9],[16,9]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[17,17],[14,19],[17,21]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"D1","type":"diode","pins":[[23,9],[27,9]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C1","type":"cap","pins":[[25,17],[25,21]],"p":{"c":0.0001,"esr":0.02}},
+    {"id":"RL","type":"res","pins":[[31,17],[31,21]],"p":{"r":24}},
+    {"id":"V5","type":"vdc","pins":[[8,29],[8,33]],"p":{"v":5}},
+    {"id":"VREF","type":"vpwl","pins":[[8,42],[8,46]],"p":{"points":[[0,0],[0.003,2.5],[1,2.5]]}},
+    {"id":"RFB1","type":"res","pins":[[14,29],[14,33]],"p":{"r":10000}},
+    {"id":"RFB2","type":"res","pins":[[14,55],[14,59]],"p":{"r":2631.5789473684213}},
+    {"id":"UEA","type":"opamp","variant":"3pin","pins":[[19,45],[19,43],[25,44]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CC","type":"cap","pins":[[20,31],[24,31]],"p":{"c":6.8e-7,"ic":0}},
+    {"id":"VRAMP","type":"vfunc","pins":[[25,55],[25,59]],"p":{"wave":"sawtooth","freq":100000,"vpp":5,"levels":"custom","offset":2.5,"phase":0}},
+    {"id":"UPWM","type":"comparator","pins":[[31,45],[31,43],[37,44],[34,42],[34,46]],"p":{"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,21]]},
+    {"id":"GND2","type":"gnd","pins":[[17,21]]},
+    {"id":"GND3","type":"gnd","pins":[[25,21]]},
+    {"id":"GND4","type":"gnd","pins":[[31,21]]},
+    {"id":"GND5","type":"gnd","pins":[[8,33]]},
+    {"id":"GND6","type":"gnd","pins":[[8,46]]},
+    {"id":"GND7","type":"gnd","pins":[[14,59]]},
+    {"id":"GND8","type":"gnd","pins":[[25,59]]},
+    {"id":"GND9","type":"gnd","pins":[[34,46]]}
+  ],
+  "wires": [
+    [8,16,8,17], [11,9,12,9], [13,19,14,19], [37,44,38,44], [8,28,8,29], [34,41,34,42],
+    [8,42,10,42], [10,42,10,45], [10,45,19,45], [16,9,17,9], [17,9,23,9], [17,9,17,17],
+    [25,55,27,55], [27,43,27,55], [27,43,31,43], [25,44,26,44], [26,44,26,45], [26,45,31,45],
+    [26,31,26,44], [24,31,26,31], [14,33,18,33], [18,33,20,33], [20,31,20,33], [18,33,18,40],
+    [18,40,18,43], [18,43,19,43], [6,40,18,40], [6,40,6,55], [6,55,14,55], [27,9,27,17],
+    [25,17,27,17], [27,17,31,17], [27,17,27,29], [14,29,27,29]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,16]},
+    {"name":"VIN","at":[11,9]},
+    {"name":"GATE","at":[13,19]},
+    {"name":"GATE","at":[38,44]},
+    {"name":"VCC","at":[8,28]},
+    {"name":"VCC","at":[34,41]},
+    {"name":"OUT","at":[27,9]},
+    {"name":"SW","at":[16,9]},
+    {"name":"COMP","at":[25,44]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[27,9]},
+    {"label":"V sw","kind":"v","at":[16,9]},
+    {"label":"V comp","kind":"v","at":[25,44]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,66],"text":"Duty = 1 - Vin / Vout = 58 %: V comp settles near 2.9 V on the 0-5 V sawtooth. Inductor current averages 1.1 A.","size":0.5}
+  ]
+}

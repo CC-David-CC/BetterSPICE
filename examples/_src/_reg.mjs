@@ -1,0 +1,45 @@
+import { OP, NM, NML, PM } from './_an.mjs';
+
+// Discrete switching regulators (agent AN, 2026-11-04): power stage from MOSFETs, diodes, inductors; control from an op-amp
+// error amplifier (integrator), a sawtooth source and a comparator (or a hysteretic comparator / SR latch), no controller IC.
+export const cat = 'Discrete switching regulators';
+export const SK = { is: 3e-5, n: 1.1, rs: 0.03, bv: 100, cj0: 1e-10 };
+export const A = (S, id, col, row, nets, p = OP) => S.p(id, 'opamp', col, row, 'r', nets, p, '3pin');
+export const CMP = (S, id, col, row, nets, p = { tpd: 1e-7 }) => S.p(id, 'comparator', col, row, 'r', nets, p);
+export const NMOSX = (S, id, col, row, d, g, s, p = NM) => S.p(id, 'nmos', col, row, 'r', [d, g, s], p, 'power');
+export const PMOSH = (S, id, col, row, d, g, s, p = PM) => S.p(id, 'pmos', col, row, 'mx', [d, g, s], p, 'power');
+export const G = (S, id, kind, col, row, nets, p = {}) => S.p(id, 'gate', col, row, 'r', nets, p, kind);
+export const conv = (stop, vr, dt = 2e-7, speed) => ({ dt, speed: speed ?? stop / 40, vRange: vr, simulate: { stop, maxStep: dt } });
+
+/** Error amplifier: ideal 3-pin op-amp, or (o.rails = [positive net, negative net]) a 5-pin one limited to those rails (no integrator windup). */
+export function EA(S, o, col, row, nets) { if (o.rails) S.p('UEA', 'opamp', col, row, 'r', [...nets, ...o.rails], OP, '5pin'); else A(S, 'UEA', col, row, nets); }
+/** Reference, divider, integrating error amplifier. Positive outputs: divider R1 (out to FB) / R2 (FB to ground), EA in+ = REF, in- = FB,
+ *  COMP rises when the output is low. Negative outputs (o.neg): REF - R1 - FB - R2 - out, EA in+ = ground, in- = FB, COMP falls when |out| is low.
+ *  Reference ramps over o.soft seconds (soft start); Cc starts discharged. Nets: REF, FB, COMP. */
+export function errAmp(S, o) {
+  const { out, vref = 2.5, r1 = 10000, cc = 150e-9, col = 0, row = 3, soft = 3e-3 } = o;
+  S.V('VREF', 'vpwl', 'REF', 0, { points: [[0, 0], [soft, vref], [1, vref]] }, col, row);
+  if (o.neg) {
+    const r2 = r1 * Math.abs(o.vout) / vref;
+    S.R('RFB1', 'REF', 'FB', r1, col + 1.2, row - 1.4, 'v'); S.R('RFB2', 'FB', out, r2, col + 1.2, row + 1.2, 'v');
+    EA(S, o, col + 2.8, row, [0, 'FB', 'COMP']);
+  } else {
+    const r2 = r1 * vref / (o.vout - vref);
+    S.R('RFB1', out, 'FB', r1, col + 1.2, row - 1.4, 'v'); S.R('RFB2', 'FB', 0, r2, col + 1.2, row + 1.2, 'v');
+    EA(S, o, col + 2.8, row, ['REF', 'FB', 'COMP']);
+  }
+  S.C('CC', 'FB', 'COMP', cc, col + 2.8, row - 1.8, 'h', { ic: o.neg ? -(o.vpk ?? 5) : 0 });
+}
+/** Sawtooth (0 to vpk, fsw) and PWM comparator: gate = (COMP > RAMP), or (RAMP > COMP) with o.flip, supplied from net sup. */
+export function pwm(S, o) {
+  const { gate, sup = 'VCC', fsw = 1e5, vpk = 5, col = 0, row = 3, flip = false, id = '' } = o;
+  S.V('VRAMP' + id, 'vfunc', 'RAMP' + id, 0, { wave: 'sawtooth', freq: fsw, vpp: vpk, levels: 'custom', offset: vpk / 2, phase: o.phase ?? 0 }, col, row + 1.4);
+  CMP(S, 'UPWM' + id, col + 2, row + 0.4, flip ? ['RAMP' + id, 'COMP', gate, sup, 0] : ['COMP', 'RAMP' + id, gate, sup, 0]);
+}
+/** Voltage-mode loop = errAmp + pwm. */
+export function vmCtl(S, o) { errAmp(S, o); pwm(S, { ...o, col: (o.col ?? 0) + 3.4 }); }
+/** Delay of a logic signal by an RC and a Schmitt buffer (about 80 ns). */
+export function dly(S, id, a, b, col, row) { S.R('RD' + id, a, 'DL' + id, 1000, col, row); S.C('CD' + id, 'DL' + id, 0, 100e-12, col + 0.7, row + 1.6, 'v'); G(S, 'BD' + id, 'buf_st', col + 2.2, row, ['DL' + id, b]); }
+/** Floating gate drive: isolated 10 V source between g and ref, following a 5 V logic signal (gate-drive transformer). */
+export const drv = (S, id, g, ref, x, col, row, gain = 10) => S.p(id, 'vcvs', col, row, 'r', [g, ref, x, 0], { gain });
+

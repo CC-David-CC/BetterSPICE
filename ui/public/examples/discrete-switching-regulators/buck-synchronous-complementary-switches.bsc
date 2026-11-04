@@ -1,0 +1,58 @@
+{
+  "bsc": 1,
+  "name": "Synchronous buck from a complementary P/N MOSFET pair",
+  "category": "Discrete switching regulators",
+  "description": "P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.",
+  "sim": {"dt":2e-7,"speed":0.0005,"vRange":14,"simulate":{"stop":0.012,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":12}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[17,13],[14,11],[17,9]],"p":{"vto":-3,"kp":6,"lambda":0.02,"bodyDiode":1,"cgs":1.5e-9,"cgd":2e-10}},
+    {"id":"M2","type":"nmos","variant":"power","pins":[[17,21],[14,23],[17,25]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"L1","type":"ind","pins":[[25,11],[29,11]],"p":{"l":0.000033,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[35,21],[35,25]],"p":{"c":0.0001,"esr":0.02}},
+    {"id":"RL","type":"res","pins":[[41,21],[41,25]],"p":{"r":3.3}},
+    {"id":"VREF","type":"vpwl","pins":[[8,34],[8,38]],"p":{"points":[[0,0],[0.003,2.5],[1,2.5]]}},
+    {"id":"RFB1","type":"res","pins":[[8,21],[8,25]],"p":{"r":10000}},
+    {"id":"RFB2","type":"res","pins":[[8,47],[8,51]],"p":{"r":31250.000000000007}},
+    {"id":"UEA","type":"opamp","variant":"3pin","pins":[[24,37],[24,35],[30,36]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CC","type":"cap","pins":[[25,23],[29,23]],"p":{"c":1.5e-7,"ic":0}},
+    {"id":"VRAMP","type":"vfunc","pins":[[27,47],[27,51]],"p":{"wave":"sawtooth","freq":100000,"vpp":5,"levels":"custom","offset":2.5,"phase":0}},
+    {"id":"UPWM","type":"comparator","pins":[[38,37],[38,35],[44,36],[41,34],[41,38]],"p":{"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[17,25]]},
+    {"id":"GND3","type":"gnd","pins":[[35,25]]},
+    {"id":"GND4","type":"gnd","pins":[[41,25]]},
+    {"id":"GND5","type":"gnd","pins":[[8,38]]},
+    {"id":"GND6","type":"gnd","pins":[[8,51]]},
+    {"id":"GND7","type":"gnd","pins":[[27,51]]},
+    {"id":"GND8","type":"gnd","pins":[[41,38]]}
+  ],
+  "wires": [
+    [8,8,8,9], [17,8,17,9], [41,33,41,34], [13,11,14,11], [13,23,14,23], [44,36,45,36],
+    [17,13,17,14], [17,14,17,21], [17,14,25,14], [25,11,25,14], [8,34,10,34], [10,34,10,37],
+    [10,37,24,37], [27,47,31,47], [31,37,31,47], [31,37,38,37], [30,36,31,36], [31,35,31,36],
+    [31,35,38,35], [31,23,31,35], [29,23,31,23], [8,25,8,28], [8,28,23,28], [23,28,25,28],
+    [25,23,25,28], [23,28,23,35], [23,35,24,35], [6,28,8,28], [6,28,6,47], [6,47,8,47],
+    [29,11,29,21], [29,21,35,21], [35,21,41,21], [29,7,29,11], [6,7,29,7], [6,7,6,21],
+    [6,21,8,21]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,8]},
+    {"name":"VIN","at":[17,8]},
+    {"name":"VIN","at":[41,33]},
+    {"name":"GATE","at":[13,11]},
+    {"name":"GATE","at":[13,23]},
+    {"name":"GATE","at":[45,36]},
+    {"name":"OUT","at":[29,11]},
+    {"name":"SW","at":[17,13]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[29,11]},
+    {"label":"V sw","kind":"v","at":[17,13]},
+    {"label":"V gate","kind":"v","at":[14,11]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,58],"text":"M1 (P) and M2 (N) form a CMOS inverter half-bridge driven by one signal; the loop is the same as the P-channel buck.","size":0.5}
+  ]
+}
