@@ -844,7 +844,7 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
 /// whatever the input), so the bench ties it to the positive supply.
 fn shutdown_name(word: &str) -> Option<&'static str> {
     let n = norm(word);
-    ["shdn", "shutdown", "disable", "enable"].iter().any(|k| n.starts_with(k)).then_some("en")
+    (word.eq_ignore_ascii_case("en") || ["shdn", "shutdown", "disable", "enable"].iter().any(|k| n.starts_with(k))).then_some("en")
 }
 
 /// Op-amp pins from a row of names over a row of node numbers in the first comments of a subcircuit, which need not follow the order of its
