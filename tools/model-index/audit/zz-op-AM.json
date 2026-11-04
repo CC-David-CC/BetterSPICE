@@ -1,0 +1,39 @@
+{
+ "kind": "opamp",
+ "agent": "AM",
+ "about": "Op-amp entries with a damaged vendor text (corrected copies), and blocks that are no part at all (4 Nov 2026, project notes)",
+ "fix": [
+  {
+   "id": "22293f4734eeef00",
+   "file": "library/raw-fix/audit/opamp/TLV2442.lib",
+   "mpn": "TLV2442",
+   "subckt": "TLV2442",
+   "datasheet": "TI TLV2442 data sheet macromodel; compared with TLV2442A in Micro-Cap ti.lib",
+   "changed": "Kraus transcription errors: FB nodes 99 0 -> 7 99, 216.OE-6 and 100.OE3 (letter O), lost space in the JFET card. Reads exactly as TLV2442A: GBW 1.6 MHz; Iq and slew read high, see AM.md"
+  },
+  {
+   "id": "46038816fb76726e",
+   "file": "library/raw-fix/audit/opamp/INA111E.lib",
+   "mpn": "INA111E",
+   "subckt": "INA111E",
+   "datasheet": "Burr-Brown INA111 data sheet (gain 1 with no RG, from memory)",
+   "changed": "VLIMm renamed VLIM, as HLIM and FQ3 read it. Gain 1.025 V/V without RG. Also on the rekind list (instrumentation amplifier)"
+  },
+  {
+   "id": "1f272cf394d08f9e",
+   "file": "library/raw-fix/audit/opamp/EL2090C.lib",
+   "mpn": "EL2090C",
+   "subckt": "EL2090C",
+   "datasheet": "Elantec EL2090C (100 MHz DC-restored video amplifier, from memory)",
+   "changed": "the commented-out .param vclamp = {-0.002*(TEMP-25)} restored inside the subcircuit"
+  },
+  {
+   "id": "bca28c8f134aaaa6",
+   "file": "library/raw-fix/audit/opamp/OPA4188.lib",
+   "mpn": "OPA4188",
+   "subckt": "OPA4188",
+   "datasheet": "TI SBOS525 (figures from memory: GBW 2 MHz, 0.8 V/us)",
+   "changed": "element text of the same group's OPA2188 file (identical apart from IC=0 flags), pin order of the OPA4188 file; the numbered copy hung ngspice. GBW 2.06 MHz, 0.79 V/us, Iq 415 uA, Vos -4.1 uV"
+  }
+ ]
+}
