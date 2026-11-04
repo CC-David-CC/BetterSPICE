@@ -47,14 +47,35 @@ pub fn decode(bytes: &[u8]) -> Result<String, String> {
 
 /// Write `text` to `path` without ever leaving a half-written file: the text goes to a temporary file next to it
 /// that then replaces the target (a crash, a full disk or a lost network share mid-save used to truncate the
-/// circuit). When the replace is not possible (another program holds the file open without delete sharing) the
-/// file is written in place.
+/// circuit). When the replace is not possible (another program holds the file open without delete sharing, or the
+/// folder takes no new files) the file is written in place. A staging file that could not be written because of the
+/// disk or the share is an error and the file stays as it was: writing in place then destroyed it.
 pub fn write_text(path: &Path, text: &str) -> Result<(), String> {
     write_bytes(path, text.as_bytes())
 }
 
+/// The staging file, on the disk before it replaces anything (and with the permissions of the file it replaces: a
+/// private file stayed private only until the first save on Linux).
+fn stage(tmp: &Path, target: &Path, text: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let mut f = std::fs::File::create(tmp)?;
+    f.write_all(text)?;
+    f.sync_all()?;
+    #[cfg(unix)]
+    if let Ok(m) = std::fs::metadata(target) {
+        std::fs::set_permissions(tmp, m.permissions())?;
+    }
+    #[cfg(not(unix))]
+    let _ = target;
+    Ok(())
+}
+
 /// Atomic write of any bytes (pictures): the same checks and staging file as `write_text`.
 pub fn write_bytes(path: &Path, text: &[u8]) -> Result<(), String> {
+    write_staged(path, text, &|tmp| stage(tmp, path, text))
+}
+
+fn write_staged(path: &Path, text: &[u8], stage: &dyn Fn(&Path) -> std::io::Result<()>) -> Result<(), String> {
     let shown = path.display();
     if path.is_dir() {
         return Err(format!("Cannot write {shown}: it is a folder. Choose a file name inside it."));
@@ -75,10 +96,22 @@ pub fn write_bytes(path: &Path, text: &[u8]) -> Result<(), String> {
         static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let tmp = path.with_file_name(format!(".{name}.{}-{n}.tmp", std::process::id()));
-        if std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, path)).is_ok() {
-            return Ok(());
+        match stage(&tmp) {
+            Ok(()) => {
+                if std::fs::rename(&tmp, path).is_ok() {
+                    return Ok(());
+                }
+                let _ = std::fs::remove_file(&tmp); // the target is locked: in place, below
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp); // best effort: it may not exist
+                // only a folder that takes no new files leaves writing in place: anything else (disk full, share gone)
+                // would fail the same way there, after the old contents are already gone
+                if e.kind() != std::io::ErrorKind::PermissionDenied {
+                    return Err(format!("Cannot write {shown}: {e}. The file was not changed. Check the disk has space and the folder is still reachable."));
+                }
+            }
         }
-        let _ = std::fs::remove_file(&tmp); // best effort: the staging file may not exist when the first write failed
     }
     std::fs::write(path, text).map_err(|e| {
         let hint = match e.kind() {
@@ -121,6 +154,50 @@ mod tests {
         assert!(t.starts_with("{\"v\":") && t.ends_with('}'), "{t}");
         let left: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name()).collect();
         assert_eq!(left.len(), 1, "{left:?}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A full disk mid-save: the staging file fails and the circuit must keep its old contents. It used to be written
+    /// in place next, which truncates it first.
+    #[test]
+    fn a_failed_staging_file_leaves_the_target_alone() {
+        let d = std::env::temp_dir().join(format!("bs-fsx-full-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("c.bsc");
+        std::fs::write(&f, "old").unwrap();
+        let full = |tmp: &Path| {
+            std::fs::write(tmp, "half")?;
+            Err(std::io::Error::new(std::io::ErrorKind::StorageFull, "There is not enough space on the disk"))
+        };
+        let e = write_staged(&f, b"new", &full).unwrap_err();
+        assert!(e.contains("not enough space") && e.contains("not changed"), "{e}");
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "old");
+        let left: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left.len(), 1, "no staging file left: {left:?}");
+        // a folder that takes no new files, but a file that can be written: in place
+        let denied = |_: &Path| Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied"));
+        write_staged(&f, b"new", &denied).unwrap();
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "new");
+        // the normal path
+        write_bytes(&f, b"third").unwrap();
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "third");
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_save_keeps_the_files_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("bs-fsx-mode-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("c.bsc");
+        std::fs::write(&f, "old").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
+        write_text(&f, "new").unwrap();
+        assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o600);
         let _ = std::fs::remove_dir_all(&d);
     }
 
