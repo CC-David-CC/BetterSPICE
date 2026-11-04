@@ -501,6 +501,61 @@ pub fn ladder_roles(comments: &[String], npins: usize) -> Option<Vec<&'static st
     }
 }
 
+/// Roles from a pin ladder by position: the number of bars in front of a label is the index of its pin (`* rg1` / `* | inverting input` / `* | |
+/// non-inverting input` ...), so a label that says nothing (AD624 `rg1`, OPA547 `CURRENT LIMIT ADJUST`, AD797 `decompensation`) leaves its pin open
+/// instead of shifting the pins after it, as `ladder_roles` does. A reference pin sits at mid-supply and a sense pin on the output (`gain::gain_bench`).
+pub fn bar_ladder_roles(comments: &[String], npins: usize, class: Class) -> Option<Vec<&'static str>> {
+    if class != Class::Opamp {
+        return None;
+    }
+    let mut labels: Vec<Option<String>> = vec![None; npins];
+    let mut prev_plain: Option<String> = None;
+    let mut any = false;
+    for c in comments {
+        let body = c.trim_start_matches('*');
+        let bars = body.matches('|').count();
+        let text = body.rsplit('|').next().unwrap_or("").trim();
+        if bars == 0 {
+            // the first pin's label has no bar: the last line before the first bar, after a heading like `connections:`
+            prev_plain = Some(text.rsplit(':').next().unwrap_or("").trim().to_string());
+            continue;
+        }
+        if text.is_empty() {
+            continue;
+        }
+        if !any {
+            any = true;
+            if bars == 1 {
+                labels[0] = prev_plain.take().filter(|t| !t.is_empty());
+            }
+        }
+        if bars >= npins || labels[bars].is_some() {
+            return None;
+        }
+        labels[bars] = Some(text.to_string());
+    }
+    if !any || labels.iter().skip(1).take_while(|l| l.is_some()).count() < 4 {
+        return None;
+    }
+    let roles: Vec<&'static str> = labels
+        .iter()
+        .map(|l| {
+            let Some(l) = l else { return "x" };
+            let low = l.to_ascii_lowercase();
+            if low.starts_with("reference") {
+                "ref"
+            } else if low == "sense" {
+                "fb"
+            } else if low.starts_with("enable") || low.starts_with("shutdown") || low.starts_with("powerdown") || low.starts_with("power down") {
+                "en"
+            } else {
+                name_role(l, class).filter(|r| *r != "en" && l.len() >= 2).or_else(|| describe_role(l, class)).unwrap_or("x")
+            }
+        })
+        .collect();
+    ["inp", "inn", "vp", "vn", "out"].iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1).then_some(roles)
+}
+
 /// Labels of a pin ladder in a header: `* +IN` / `* | -IN` / `* | | V+` / ... / `* | | | | | GND QOUT QOUTCOMP` (Maxim, ADI): the first
 /// label has no bar, every later line carries bars before its label(s), a line may name several pins. Lower case; a number and its
 /// `V` are one label (`10.0 V`).
@@ -726,24 +781,45 @@ pub fn explicit_roles(comments: &[String], pins: &[String], class: Class) -> Opt
     for c in comments {
         let t = c.trim_start_matches('*').trim();
         let t = t.strip_prefix("pin").map(|x| x.trim()).unwrap_or(t);
-        let Some(pos) = ["-->", "->", "=", ":"].iter().filter_map(|sep| t.find(sep).map(|p| (p, sep.len()))).min() else { continue };
-        let (tok, rest) = (t[..pos.0].trim(), &t[pos.0 + pos.1..]);
-        if tok.is_empty() || tok.contains(' ') {
-            continue;
-        }
+        let sep = ["-->", "->", "=", ":"].iter().filter_map(|sep| t.find(sep).map(|p| (p, sep.len()))).min();
+        let (tok, rest) = match sep {
+            Some(pos) if !t[..pos.0].trim().is_empty() && !t[..pos.0].trim().contains(' ') => (t[..pos.0].trim(), &t[pos.0 + pos.1..]),
+            // `* 1 INVERTING INPUT` (the SGS-Thomson macro-models, whose pin list is not in numeric order): a description only, never over a designation
+            _ => {
+                let Some((a, b)) = t.split_once(char::is_whitespace) else { continue };
+                let Some(k) = pins.iter().position(|p| p.eq_ignore_ascii_case(a)) else { continue };
+                if roles[k] == "x" {
+                    if let Some(r) = describe_role(b, class) {
+                        roles[k] = r;
+                    }
+                }
+                continue;
+            }
+        };
         let Some(k) = pins.iter().position(|p| p.eq_ignore_ascii_case(tok)) else { continue };
         // "1 = IN+" (Maxim): the description is a pin name
         let first_word = rest.split_whitespace().next().unwrap_or("");
-        if let Some(r) = name_role(first_word, class).filter(|r| *r != "en" && first_word.len() >= 2).or_else(|| describe_role(rest, class)).or_else(|| first_channel_role(first_word, class)) {
+        if let Some(r) = name_role(first_word, class).filter(|r| *r != "en" && first_word.len() >= 2).or_else(|| shutdown_name(first_word)).or_else(|| describe_role(rest, class)).or_else(|| first_channel_role(first_word, class)) {
             roles[k] = r;
         }
     }
     let core = ["inp", "inn", "vp", "vn", "out"];
-    if core.iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1) {
+    // two supply pins of one polarity (`7 = VCC`, `8 = VCC`) are one supply
+    if core.iter().all(|r| {
+        let c = roles.iter().filter(|x| *x == r).count();
+        c == 1 || (c > 1 && matches!(*r, "vp" | "vn"))
+    }) {
         Some(roles)
     } else {
         None
     }
+}
+
+/// A designated shut-down or disable pin (`5 = SHDN_`, `1 = DISABLE_`, `5 = SHDN1_`): it floats low and keeps the part off (MAX4336: output 0 V
+/// whatever the input), so the bench ties it to the positive supply.
+fn shutdown_name(word: &str) -> Option<&'static str> {
+    let n = norm(word);
+    ["shdn", "shutdown", "disable", "enable"].iter().any(|k| n.starts_with(k)).then_some("en")
 }
 
 /// The role of a pin named for the first channel of a dual or quad part (`INA+`, `OUTA`, `IN1-`, `OUT1`; Maxim's `1 = OUTA` headers: MAX4292): the
@@ -971,6 +1047,11 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
             v.push(s);
             // LT / ADI 6-8 pin variants keep the first five in Boyle order; some TI put out third
             v.push(rest(vec!["inp", "inn", "out", "vp", "vn"]));
+            // the 8-pin packages, numbered as on the chip: the dual (ALD2701, MAX4453, MAX4482) and the single with null pins
+            if class == Class::Opamp && n == 8 && pins.iter().enumerate().all(|(i, p)| p.parse::<usize>().ok() == Some(i + 1)) {
+                v.push(vec!["out", "inn", "inp", "vn", "x", "x", "x", "vp"]);
+                v.push(vec!["x", "inn", "inp", "vn", "x", "out", "vp", "x"]);
+            }
         }
         Class::Opamp if n == 3 => v.push(vec!["inp", "inn", "out"]),
         Class::Regulator if n >= 3 => {
@@ -2111,7 +2192,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     let ladder = def_line.and_then(|(f, l)| {
         let mut c = header_comments(lib, f, l);
         c.extend(body_comments(lib, f, l));
-        explicit_roles(&c, pins, class).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
+        explicit_roles(&c, pins, class).or_else(|| bar_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| ladder_roles(&header_comments(lib, f, l), pins.len())).or_else(|| short_ladder_roles(&header_comments(lib, f, l), pins.len(), class)).or_else(|| if class == Class::Regulator { regulator_designations(&c, pins) } else { None })
     });
     // numbered pins of an LTspice model: the symbol says which is which
     let sym_pins = effective_pin_names(name, pins, class).or_else(|| {
@@ -2192,6 +2273,11 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             'rounds: loop {
             for (si, (vp, vn)) in SUPPLIES.into_iter().enumerate() {
                 for roles in &cands {
+                    // a pin order that hung ngspice on this supply in an earlier worker (`pool::hang_rerun`): a hang costs that try, not the search
+                    let hang_key = format!("cand:{vp}/{vn}:{roles:?}");
+                    if w.skip.contains(&hang_key) {
+                        continue;
+                    }
                     let benches = opamp_benches_at(roles, vp, vn, 1e-3);
                     let mid = (vp + vn) / 2.0;
                     let vs = (vp - vn) / 2.0;
@@ -2221,10 +2307,14 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                         let cheap_secs = t_cheap.elapsed().as_secs_f64();
                         let pc = w.take_plots();
                         if oc.status == "broken" || oc.status == "encrypted" {
-                            let load_error = w.last_fail_kind != "run";
+                            // a netlist error does not depend on the pins and ends the search, but once a bench has run the failure belongs to this try
+                            let load_error = w.last_fail_kind != "run" && first_ran.is_none();
                             debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: {} ({}) {}", oc.status, w.last_fail_kind, crate::parse::shorten(&real_error(&oc.reason), 400)));
                             if first_broken.is_none() {
                                 first_broken = Some(oc);
+                            }
+                            if w.dead {
+                                w.hang = Some(hang_key.clone());
                             }
                             if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
                                 gain_exit!();
@@ -2384,10 +2474,13 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     }
                     if o.status == "broken" || o.status == "encrypted" {
                         // a netlist error does not depend on pins or supply; a dead ngspice cannot go on
-                        let load_error = w.last_fail_kind != "run";
+                        let load_error = w.last_fail_kind != "run" && first_ran.is_none();
                         debug_log(format!("opamp {name} supplies {vp}/{vn} roles {roles:?}: swing sweep after a follower: {} ({}) {}", o.status, w.last_fail_kind, crate::parse::shorten(&real_error(&o.reason), 400)));
                         if first_broken.is_none() {
                             first_broken = Some(o);
+                        }
+                        if w.dead {
+                            w.hang = Some(hang_key.clone());
                         }
                         if w.dead || load_error || first_broken.as_ref().map(|f| f.status == "encrypted").unwrap_or(false) {
                             gain_exit!();
@@ -2483,7 +2576,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 }
             // no follower on the first supply, and the ladder above the subcircuit names one input only (EL2005, MAX497): a closed-loop buffer
             if si == 0 && !w.dead {
-                let roles = def_line.and_then(|(f, l)| gain::buffer_roles(&header_comments(lib, f, l), pins.len()));
+                let roles = def_line.and_then(|(f, l)| gain::buffer_roles(&header_comments(lib, f, l), pins.len()).or_else(|| gain::buffer_row_roles(&header_comments(lib, f, l), pins.len())));
                 if let Some(o) = roles.and_then(|r| gain::buffer_try(w, job, lib, deck, conv, name, &r, pins, missing.clone())) {
                     return o;
                 }
@@ -4683,6 +4776,23 @@ IQ 3 4 1m
         let dual: Vec<String> = ["1 = OUTA", "2 = INA-", "3 = INA+", "4 = VEE", "5 = INB+", "6 = INB-", "7 = OUTB", "8 = VCC"].iter().map(|s| s.to_string()).collect();
         let p8: Vec<String> = (1..=8).map(|i| i.to_string()).collect();
         assert_eq!(explicit_roles(&dual, &p8, Class::Opamp), Some(vec!["out", "inn", "inp", "vn", "x", "x", "x", "vp"]));
+        // a shut-down pin is tied high, a supply on two pins is one supply (MAX4336, MAX4265)
+        let sd: Vec<String> = ["1 = IN+", "2 = GND", "3 = IN-", "4 = OUT", "5 = SHDN_", "6 = VCC"].iter().map(|s| s.to_string()).collect();
+        let p6: Vec<String> = (1..=6).map(|i| i.to_string()).collect();
+        assert_eq!(explicit_roles(&sd, &p6, Class::Opamp), Some(vec!["inp", "vn", "inn", "out", "en", "vp"]));
+        let two: Vec<String> = ["1  = DISABLE_", "2  = IN-", "3  = IN+", "4  = VEE", "5  = VEE", "6  = OUT", "7  = VCC", "8  = VCC"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(explicit_roles(&two, &p8, Class::Opamp), Some(vec!["en", "inn", "inp", "vn", "vn", "out", "vp", "vp"]));
+        // no separator, pins out of numeric order (SGS-Thomson `1 3 2 4 5`)
+        let st: Vec<String> = ["* CONNECTIONS :", "* 1 INVERTING INPUT", "* 2 NON-INVERTING INPUT", "* 3 OUTPUT", "* 4 POSITIVE POWER SUPPLY", "* 5 NEGATIVE POWER SUPPLY"].iter().map(|s| s.to_string()).collect();
+        let order: Vec<String> = ["1", "3", "2", "4", "5"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(explicit_roles(&st, &order, Class::Opamp), Some(vec!["inn", "out", "inp", "vp", "vn"]));
+        // one input in a pin row: a booster, a follower with a bias pin; an op-amp is not one
+        assert_eq!(gain::buffer_row_roles(&["* PINOUT ORDER  IN COM CL OUT +V -V GAIN COMP".to_string()], 8), Some(vec!["inp", "gnd", "fb", "out", "vp", "vn", "fb", "x"]));
+        assert_eq!(gain::buffer_row_roles(&["*LT1010CT PINOUT   IN   V+   V-   BIAS OUTPUT".to_string()], 5), Some(vec!["inp", "vp", "vn", "x", "out"]));
+        assert_eq!(gain::buffer_row_roles(&["* PINOUT ORDER IN+ IN- V+ V- OUT".to_string()], 5), None);
+        // labels that say nothing keep their pin's place (AD624: 12 pins, the last three below the header)
+        let ad624: Vec<String> = ["* Node assignments", "*", "*              rg1", "*              |  inverting input", "*              |  |  non-inverting input", "*              |  |  |  negative supply", "*              |  |  |  |   reference (ground usually)", "*              |  |  |  |   |   output", "*              |  |  |  |   |   |   positive supply", "*              |  |  |  |   |   |   |   rg2", "*              |  |  |  |   |   |   |   |  sense", "*              |  |  |  |   |   |   |   |  |"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(bar_ladder_roles(&ad624, 12, Class::Opamp), Some(vec!["x", "inn", "inp", "vn", "ref", "out", "vp", "x", "fb", "x", "x", "x"]));
         let p3 = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(reference_adjust_orders("LT1009", &p3(&["1", "2", "3"])), vec![vec!["k", "a", "x"]]);
         assert_eq!(reference_adjust_orders("LT1009XY", &p3(&["MINUS", "REF", "ADJ"])), vec![vec!["a", "k", "x"]]);

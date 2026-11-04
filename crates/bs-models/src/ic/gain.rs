@@ -428,12 +428,43 @@ pub(super) fn buffer_roles(comments: &[String], npins: usize) -> Option<Vec<&'st
     (["inp", "out"].iter().all(|x| roles.iter().filter(|r| *r == x).count() == 1) && roles.contains(&"vp") && roles.contains(&"vn")).then_some(roles)
 }
 
+/// Roles of a part whose header row lists one input and no inverting one (`* PINOUT ORDER IN COM CL OUT +V -V GAIN COMP`, `*LT1010CT PINOUT IN V+ V-
+/// BIAS OUTPUT`). The current-limit sense and the gain-setting divider of a booster sit on its output (Apex PB50 / PB51 / PB58: R3 runs from GAIN
+/// to the divider, so tied to the output the gain is 1 + R3 / R2); anything else stays open.
+pub(super) fn buffer_row_roles(comments: &[String], npins: usize) -> Option<Vec<&'static str>> {
+    for c in comments {
+        let Some(at) = c.to_ascii_lowercase().find("pinout") else { continue };
+        let toks: Vec<String> = c[at + 6..].split_whitespace().map(|t| t.to_ascii_lowercase()).filter(|t| !matches!(t.as_str(), "order" | "is" | "is:" | ":")).collect();
+        if toks.len() != npins {
+            continue;
+        }
+        let roles: Vec<&'static str> = toks
+            .iter()
+            .map(|t| match t.as_str() {
+                "in" | "input" | "vin" => "inp",
+                "out" | "output" | "vout" => "out",
+                "gnd" | "ground" | "com" => "gnd",
+                "cl" | "gain" => "fb",
+                "v+" | "+v" | "vcc" => "vp",
+                "v-" | "-v" | "vee" => "vn",
+                _ => "x",
+            })
+            .collect();
+        let count = |r: &str| roles.iter().filter(|x| **x == r).count();
+        if count("inp") == 1 && count("out") == 1 && count("vp") == 1 && count("vn") == 1 {
+            return Some(roles);
+        }
+    }
+    None
+}
+
 /// A closed-loop buffer on its own bench (the follower test needs an inverting pin to close the loop): the output must be a straight, finite
 /// multiple of the input around the bias, over the narrow sweep and over a five times wider one (which may only clip into a rail, not change the
 /// slope where it is linear); gain, offset, supply current and the -3 dB frequency are what it measures. No voltage-feedback fit.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn buffer_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, name: &str, roles: &[&'static str], pins: &[String], missing: Option<(String, usize, usize)>) -> Option<Outcome> {
-    for (vp, vn) in [(5.0, -5.0), (15.0, -15.0)] {
+    // a power booster does not run below ±15 V (PB50 / PB58: ±15 to ±100 V and more)
+    for (vp, vn) in [(5.0, -5.0), (15.0, -15.0), (40.0, -40.0)] {
         let mut o = w.run_status(job, lib, deck, conv, &[gain_bench(roles, vp, vn, 0.0, 0.2, false)], 'X', name, missing.clone());
         let plots = w.take_plots();
         if w.dead {
@@ -448,6 +479,14 @@ pub(super) fn buffer_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, 
         debug_log(format!("buffer {name} on {vp}/{vn}: {reading:?}"));
         let Some(Reading::Linear { g, out0 }) = reading else { continue };
         if !(0.1..=100.0).contains(&g.abs()) {
+            continue;
+        }
+        // the input does not drive the load itself: a resistor from input to output has no current gain
+        let swing = |y: &[f64]| y.iter().fold((f64::MAX, f64::MIN), |(l, h), &t| (l.min(t), h.max(t)));
+        let (vlo, vhi) = swing(p.get("v(bsout)")?);
+        let (ilo, ihi) = swing(p.get("i(vin)")?);
+        debug_log(format!("buffer {name}: gain {g:.4}, input current swing {:.3e} A, load current swing {:.3e} A", ihi - ilo, (vhi - vlo) / 10e3));
+        if ihi - ilo > 0.2 * (vhi - vlo) / 10e3 {
             continue;
         }
         let (dk, mode) = if o.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
