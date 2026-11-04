@@ -61,10 +61,59 @@ export const RES_PACKAGES: Pkg[] = [
   mk('TO-220', 'Power', 'TO-220', 20, `TO-220 · ${fmtRating(20, 'W')} (heatsunk)`),
 ];
 
+
+// ---------- capacitors ----------
+/** DC working voltage, compared with the absolute voltage across the part (the instantaneous reading). */
+const VOLT: Limit = {
+  key: 'vwork', label: 'Voltage rating', unit: 'V', presets: [2.5, 4, 6.3, 10, 16, 25, 35, 50, 63, 100, 160, 250, 400, 450, 630, 1000],
+  of: f => f.v, sense: 'abs', said: (v, r) => `${v}: over the ${r} voltage rating`,
+};
+const volts = (id: string, group: string, name: string, val: number, label = `${name} · ${fmtRating(val, 'V')}`) => mk(id, group, name, val, label);
+/** Typical working voltages of common parts. A package does not set a voltage (a 0805 is 6.3 V to 100 V, depending on the capacitance
+ *  made in it): these are the figures most catalogue parts of that size carry. */
+const MLCC_PKGS = [
+  volts('MLCC 0201', 'Ceramic chip (MLCC)', '0201', 6.3), volts('MLCC 0402', 'Ceramic chip (MLCC)', '0402', 16), volts('MLCC 0603', 'Ceramic chip (MLCC)', '0603', 25),
+  volts('MLCC 0805', 'Ceramic chip (MLCC)', '0805', 50), volts('MLCC 1206', 'Ceramic chip (MLCC)', '1206', 50), volts('MLCC 1210', 'Ceramic chip (MLCC)', '1210', 100),
+];
+const ELEC_PKGS = [
+  ...[10, 16, 25, 35, 50, 63, 100, 250, 400, 450].map(v => volts(`Radial ${v} V`, 'Radial lead', `${v} V`, v, `Radial · ${v} V`)),
+  ...[6.3, 10, 16, 25, 35, 50].map(v => volts(`SMD can ${v} V`, 'SMD can (V-chip)', `${v} V`, v, `SMD can · ${v} V`)),
+];
+const TANT_PKGS = [
+  volts('Tantalum A 3216', 'Tantalum chip', 'A 3216', 10, 'Case A 3216 · 10 V'), volts('Tantalum B 3528', 'Tantalum chip', 'B 3528', 16, 'Case B 3528 · 16 V'),
+  volts('Tantalum C 6032', 'Tantalum chip', 'C 6032', 25, 'Case C 6032 · 25 V'), volts('Tantalum D 7343', 'Tantalum chip', 'D 7343', 35, 'Case D 7343 · 35 V'),
+  volts('Tantalum dipped', 'Dipped (radial)', 'Dipped', 25, 'Dipped radial · 25 V'),
+];
+const POLY_PKGS = [
+  volts('Polymer Ta B 3528', 'Polymer tantalum chip', 'B 3528', 6.3, 'Case B 3528 · 6.3 V'), volts('Polymer Ta D 7343', 'Polymer tantalum chip', 'D 7343', 16, 'Case D 7343 · 16 V'),
+  volts('Polymer Al SMD can', 'Polymer aluminium', 'SMD can', 25, 'SMD can · 25 V'), volts('Polymer Al radial', 'Polymer aluminium', 'Radial', 35, 'Radial · 35 V'),
+];
+const FILM_PKGS = [63, 100, 250, 400, 630, 1000].map(v => volts(`Film ${v} V`, 'Film box (radial)', `${v} V`, v, `Box · ${v} V`));
+const SUPER_PKGS = [volts('Supercap cell', 'Supercapacitor', 'Cell', 2.7, 'Cell · 2.7 V'), volts('Supercap 2 cells', 'Supercapacitor', '2 cells', 5.5, 'Two cells, balanced · 5.5 V')];
+const TRIM_PKGS = [volts('Trimmer ceramic', 'Trimmer', 'Ceramic', 100, 'Ceramic trimmer · 100 V'), volts('Trimmer air', 'Trimmer', 'Air', 250, 'Air trimmer · 250 V')];
+// mains-rated: the peak of the AC rating (the reading is instantaneous)
+const SAFETY_PKGS = [volts('X2 275 VAC', 'Across the line (X)', 'X2', 389, 'X2 · 275 VAC (389 V peak)'), volts('X1 440 VAC', 'Across the line (X)', 'X1', 622, 'X1 · 440 VAC (622 V peak)'),
+  volts('Y2 250 VAC', 'Line to earth (Y)', 'Y2', 354, 'Y2 · 250 VAC (354 V peak)')];
+/** Reverse voltage a polarised capacitor may see: aluminium and tantalum datasheets allow about 1 V briefly (tantalum: 10 % of
+ *  the rating, at most 1 V), so the warning starts at half of that, above a clamping diode's 0.3 V and below a silicon one's 0.6 V. */
+const REVERSE_MARGIN = 0.5;
+const capKind = (id: string, variants: string[] | null, groups: string[], pkgs: Pkg[], note: string, reverse?: number): Kind =>
+  ({ id, has: (t, v) => t === 'cap' && (variants ? variants.includes(v ?? '') : true), limits: [VOLT], pkgKey: 'vwork', groups, pkgs, reverse, note });
+const groupsOf = (pkgs: Pkg[]) => [...new Set(pkgs.map(p => p.group))];
+
 // ---------- the table ----------
 export const KINDS: Kind[] = [
   { id: 'res', has: t => t === 'res', limits: [POWER], pkgKey: 'prated', groups: ['Surface mount', 'Through-hole axial', 'Power'], pkgs: RES_PACKAGES,
     note: 'Typical values, not any maker’s datasheet.' },
+  // capacitors by variant; the last one also takes a capacitor with no variant or one the table does not know
+  capKind('cap-al', ['polarized'], groupsOf(ELEC_PKGS), ELEC_PKGS, 'Typical working voltages of aluminium electrolytics. Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
+  capKind('cap-ta', ['tantalum'], groupsOf(TANT_PKGS), TANT_PKGS, 'Typical working voltages of tantalum capacitors (derate by half in a power rail). Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
+  capKind('cap-poly', ['polymer'], groupsOf(POLY_PKGS), POLY_PKGS, 'Typical working voltages of polymer capacitors. Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
+  capKind('cap-super', ['supercap'], groupsOf(SUPER_PKGS), SUPER_PKGS, 'Per cell 2.7 V is usual. Reverse voltage beyond 0.5 V warns.', REVERSE_MARGIN),
+  capKind('cap-film', ['film'], groupsOf(FILM_PKGS), FILM_PKGS, 'Typical DC working voltages of film capacitors.'),
+  capKind('cap-safety', ['safety_x', 'safety_y'], groupsOf(SAFETY_PKGS), SAFETY_PKGS, 'The peak of the AC rating, since the reading is instantaneous.'),
+  capKind('cap-trim', ['trimmer'], groupsOf(TRIM_PKGS), TRIM_PKGS, 'Typical working voltages of trimmer capacitors.'),
+  capKind('cap-mlcc', null, groupsOf(MLCC_PKGS), MLCC_PKGS, 'Typical X7R figures for the size; a ceramic loses capacitance under DC bias, which this does not model.'),
 ];
 
 /** The package of a rating typed by hand. */
@@ -118,7 +167,7 @@ export function overOf(part: { type?: string; variant?: unknown; [k: string]: un
   // a polarised part is annotated (it has its voltage rating): it must not be driven backwards by more than the margin
   const vr = k.reverse, vl = k.limits.find(l => l.unit === 'V');
   if (vr !== undefined && vl && ratingOf(part, vl.key) !== undefined && isFinite(f.v) && f.v < -vr * (1 + eps))
-    return { limit: null, unit: 'V', value: -f.v, rating: vr, text: fmt => `${fmt(-f.v, 'V')} reverse: polarised, past the ${fmtRating(vr, 'V')} reverse margin` };
+    return { limit: null, unit: 'V', value: -f.v, rating: vr, text: fmt => `${fmt(-f.v, 'V')} reverse-biased: over the ${fmtRating(vr, 'V')} a polarised part takes` };
   return null;
 }
 

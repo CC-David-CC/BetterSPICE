@@ -43,7 +43,7 @@ test('a typed rating keeps the package only while it still matches, else Custom'
   assert.equal(pkgAfterRating(CUSTOM_PKG, 0.25), CUSTOM_PKG);
 });
 
-import { kindOf, overOf, overLimit, figures, isRated, RATING_KEYS } from '../src/editor/rating.ts';
+import { kindOf, overOf, overLimit, figures, isRated, RATING_KEYS, KINDS } from '../src/editor/rating.ts';
 
 test('the kind of a part comes from its type and variant; parts the table does not list have none', () => {
   assert.equal(kindOf({ type: 'res' }).id, 'res');
@@ -68,4 +68,31 @@ test('overOf: nothing without a rating, the resistor over its power, within it q
   const o = overOf(r, { v: 6, i: 0.06, p: -0.36 });
   assert.equal(o.unit, 'W'); assert.equal(o.value, 0.36); assert.equal(o.text((x, u) => `${x} ${u}`), '0.36 W: over the 1/4 W rating');
   assert.equal(overLimit(-3, 2, 'neg'), true); assert.equal(overLimit(3, 2, 'neg'), false);
+});
+
+// (the engines' view of a document without the notes, flatten.ts withoutNotes, needs the TypeScript hook: checked in the
+// browser, scratch-ratings/equiv.mjs)
+
+test('capacitors: a voltage rating by variant, polarised ones warn on reverse bias past 0.5 V (and only when rated)', () => {
+  assert.equal(kindOf({ type: 'cap' }).id, 'cap-mlcc');
+  assert.equal(kindOf({ type: 'cap', variant: 'ideal' }).id, 'cap-mlcc');
+  assert.equal(kindOf({ type: 'cap', variant: 'ceramic' }).id, 'cap-mlcc');
+  assert.equal(kindOf({ type: 'cap', variant: 'whatever' }).id, 'cap-mlcc');
+  for (const [v, id] of [['polarized', 'cap-al'], ['tantalum', 'cap-ta'], ['polymer', 'cap-poly'], ['film', 'cap-film'], ['supercap', 'cap-super'], ['safety_x', 'cap-safety'], ['safety_y', 'cap-safety'], ['trimmer', 'cap-trim']]) assert.equal(kindOf({ type: 'cap', variant: v }).id, id, v);
+  const tt = (x) => (n) => `${n} ${x}`;
+  const al = { type: 'cap', variant: 'polarized', vwork: 25 };
+  assert.equal(overOf(al, { v: 24.9, i: 0, p: 0 }), null);
+  assert.match(overOf(al, { v: 25.1, i: 0, p: 0 }).text((x, u) => `${x} ${u}`), /^25.1 V: over the 25 V voltage rating$/);
+  assert.match(overOf(al, { v: -26, i: 0, p: 0 }).text((x, u) => `${x} ${u}`), /^26 V: over the 25 V voltage rating$/);
+  assert.equal(overOf(al, { v: -0.4, i: 0, p: 0 }), null);
+  const rev = overOf(al, { v: -0.6, i: 0, p: 0 });
+  assert.equal(rev.limit, null); assert.equal(rev.unit, 'V'); assert.equal(rev.rating, 0.5);
+  assert.match(rev.text((x, u) => `${x} ${u}`), /reverse-biased/);
+  assert.equal(overOf({ type: 'cap', variant: 'polarized' }, { v: -12, i: 0, p: 0 }), null);           // not rated: never warned
+  assert.equal(overOf({ type: 'cap', variant: 'ceramic', vwork: 25 }, { v: -12, i: 0, p: 0 }), null);  // not polarised
+  assert.equal(overOf({ type: 'cap', variant: 'tantalum', vwork: 10 }, { v: -0.7, i: 0, p: 0 }) !== null, true);
+  assert.equal(overOf({ type: 'cap', variant: 'supercap', vwork: 2.7 }, { v: 2.8, i: 0, p: 0 }) !== null, true);
+  assert.equal(fmtRating(6.3, 'V'), '6.3 V'); assert.equal(fmtRating(450, 'V'), '450 V');
+  assert.ok(RATING_KEYS.includes('vwork'));
+  for (const k of KINDS.filter(k => k.id.startsWith('cap'))) { assert.ok(k.pkgs.length > 0 && k.pkgs.every(p => p.val > 0 && k.groups.includes(p.group)), k.id); assert.ok(new Set(k.pkgs.map(p => p.id)).size === k.pkgs.length, k.id); }
 });
