@@ -381,6 +381,11 @@ async function inParallel<T, R>(jobs: T[], limit: number, run: (j: T, k: number)
   return out;
 }
 
+/** One value of a parameter step in the native engine: its group (`simulate_cancel_group`) and whether the step has
+ *  already failed. */
+interface NativeRun { group: number; over: boolean }
+let nextRunGroup = 0;
+
 /** Parameter step of a transient in the desktop app's native engine (ngspice for vendor models): the values run side
  *  by side, up to the Threads setting at once (each extra ngspice run goes to a worker process, bs_ngspice pool;
  *  PSpice runs take turns); every probe (or the chosen one) once per value, in value order. */
@@ -390,12 +395,19 @@ async function stepNative(d: Doc, p: Params, tran: Params, probes: BscProbe[]): 
   let tRef: Waves['t'] | null = null;
   const series: Series[] = [];
   const lanes = Math.min(values.length, nativeThreads());
+  // the values stand or fall together: the first failure stops the ones still running or waiting (their processes
+  // too), and what they report afterwards must not replace its error in Diagnostics
+  const run: NativeRun = { group: Date.now() * 1024 + (nextRunGroup++ % 1024), over: false };
   try {
     analysisProgress.value = 0;
     const runs = await inParallel(values, lanes, async v => {
       const dv = withParam(d, id, key, v);
-      return withProbes(await nativeAnalysis('tran', tran, dv, probes), dv, probes, {});
-    }, n => { analysisProgress.value = n / values.length; });
+      return withProbes(await nativeAnalysis('tran', tran, dv, probes, run), dv, probes, {});
+    }, n => { analysisProgress.value = n / values.length; }).catch(e => {
+      run.over = true;
+      D.simulateCancelGroup(run.group).catch(() => { /* an older desktop build: they run to their end */ });
+      throw e;
+    });
     runThreads = lanes;
     runs.forEach((r, k) => {
       if (r.kind !== 'tran') return;
@@ -618,7 +630,7 @@ async function wasmSweep(kind: 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[
 
 /** Native engine (bs-engine on a worker thread in the desktop app, AG2's `simulate` command; ngspice for circuits with
  *  vendor models). Every signal of the run except ngspice's subcircuit internals; withProbes picks the probes. */
-async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = []): Promise<AnalysisResult> {
+async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: Doc, probes: BscProbe[] = [], run?: NativeRun): Promise<AnalysisResult> {
   const t0 = performance.now();
   const args: Record<string, unknown> =
     kind === 'tran' ? { stop: p.stop, maxStep: p.maxStep, method: p.method, uic: p.uic } :
@@ -626,10 +638,14 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
     kind === 'dc' ? { source: p.source, start: p.start, stop: p.stop, step: p.step } : { gmin: p.gmin, srcStep: p.srcStep };
   // ngspice keeps only these when a long run would return too much (bs_models::accurate::save_for_run)
   if (kind !== 'op' && probes.length && needsAccurate(d)) args.probes = probeVectors(probes, d, await netMapOf(d));
+  if (run) args.runGroup = run.group;
   let r: any;
   try { r = await D.simulate(JSON.stringify(d), kind, args); }
   catch (e) {
     const ds = Array.isArray(e) ? (e as Diag[]) : D.normalizeDiags(e);
+    // Cancel is not a finding about the circuit (the caller says it was cancelled), and after another value of a
+    // parameter step failed, Diagnostics keeps that failure
+    if (run?.over || ds.some(x => /^Simulation cancelled/.test(x.message))) throw Object.assign(new Error(ds[0]?.message ?? 'Simulation cancelled.'), { diags: ds });
     const psp = ds.find(x => x.code === 'E_PSPICE_MISSING');
     if (psp) {
       // not an error of the circuit: a warning in Diagnostics (with the steps as its fix), and the built-in run follows
@@ -646,7 +662,7 @@ async function nativeAnalysis(kind: 'tran' | 'op' | 'ac' | 'dc', p: Params, d: D
   // accurate-mode runs: ngspice, or PSpice for circuits with Cadence-encrypted vendor models (same result shape)
   const accurate = r.engine === 'ngspice' || r.engine === 'pspice';
   const warns = accurate ? D.normalizeDiags(r.diags ?? []).filter(x => x.severity === 'warning') : [];
-  if (warns.length || C.docDiags.peek().some(x => x.source === 'native')) C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...warns];
+  if (!run?.over && (warns.length || C.docDiags.peek().some(x => x.source === 'native'))) C.docDiags.value = [...C.docDiags.peek().filter(x => x.source !== 'native'), ...warns];
   const limited = warns.some(x => x.code === 'W_SAVE_PROBES');
   const ms = performance.now() - t0;
   const ngspice = accurate;

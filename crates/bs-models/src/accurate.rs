@@ -795,7 +795,14 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             conv.push_str(&cards(&list));
             conv.push_str(&card);
             conv.push_str("\n.end\n");
-            if let Ok(w) = bs_ngspice::run_ngspice(&conv, None) {
+            let first = bs_ngspice::run_ngspice(&conv, None);
+            // Cancel during this run must not start the raw deck below
+            if let Err(e) = &first {
+                if e.code == "NG_CANCELLED" {
+                    return Err(vec![Diag::error(bs_engine::codes::E_MODEL, e.message.clone(), e.fix.clone())]);
+                }
+            }
+            if let Ok(w) = first {
                 let kept: Vec<Diag> = diags.iter().filter(|d| d.code == "W_SAVE_PROBES").cloned().collect();
                 let mut diags = d2;
                 diags.extend(kept);

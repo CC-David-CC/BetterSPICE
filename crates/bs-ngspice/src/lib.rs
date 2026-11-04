@@ -21,7 +21,7 @@ use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -31,6 +31,8 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static CANCEL: AtomicBool = AtomicBool::new(false);
 static QUEUED: AtomicUsize = AtomicUsize::new(0);
 static STARTED: Mutex<Option<Instant>> = Mutex::new(None);
+/// The group of the job running in this process's ngspice.
+static ACTIVE_GROUP: Mutex<Option<u64>> = Mutex::new(None);
 
 /// What the simulator is doing right now, for progress bars: `busy` while a [`run_ngspice`] runs, `queued`
 /// callers waiting for it, ngspice's own status line (`"tran: 37.2%"`), its percentage when it gives one,
@@ -93,15 +95,84 @@ pub fn omp_threads() -> usize {
     OMP_WANT.load(Ordering::Relaxed)
 }
 
-/// Ask the run in flight to stop (it returns `NG_CANCELLED`). False when nothing is running.
+/// Ask the run in flight to stop (it returns `NG_CANCELLED`), and with it every [`scoped`] job started before now,
+/// also one still waiting for its turn or preparing its deck. False when nothing is running.
 pub fn cancel() -> bool {
+    CANCEL_ALL.fetch_add(1, Ordering::SeqCst);
     let remote = pool::cancel_remote();
+    let scoped = SCOPES.load(Ordering::SeqCst) > 0;
     if ACTIVE.load(Ordering::SeqCst) {
         CANCEL.store(true, Ordering::SeqCst);
         true
     } else {
-        remote
+        remote || scoped
     }
+}
+
+// ---------- cancelling one job among several ----------
+
+/// Bumped by [`cancel`]: a [`scoped`] job started before the bump is cancelled.
+static CANCEL_ALL: AtomicU64 = AtomicU64::new(0);
+/// [`scoped`] jobs going on right now.
+static SCOPES: AtomicUsize = AtomicUsize::new(0);
+/// Groups cancelled with [`cancel_group`], newest last. Ids are never reused by a well-behaved caller; the list only
+/// has to outlive the runs still in flight.
+static CANCELLED_GROUPS: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+const CANCELLED_KEPT: usize = 64;
+
+thread_local! {
+    /// This thread's job: (its group, [`CANCEL_ALL`] when it started).
+    static SCOPE: std::cell::Cell<Option<(Option<u64>, u64)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Run `f`, one job of the program (a Simulate, one value of a parameter step), so that a later [`cancel`] or
+/// [`cancel_group`] stops it wherever it is: in ngspice, in a worker, waiting for its turn, or between its automatic
+/// retries. Without a scope only the run in flight can be stopped, and a queued one goes on to run after Cancel.
+/// `group`: the jobs that stand or fall together (the values of one parameter step).
+pub fn scoped<R>(group: Option<u64>, f: impl FnOnce() -> R) -> R {
+    struct Leave(Option<(Option<u64>, u64)>);
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            SCOPE.with(|s| s.set(self.0));
+            SCOPES.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+    SCOPES.fetch_add(1, Ordering::SeqCst);
+    let _leave = Leave(SCOPE.with(|s| s.replace(Some((group, CANCEL_ALL.load(Ordering::SeqCst))))));
+    f()
+}
+
+/// Stop the [`scoped`] jobs of `group` and only those: the other values of a parameter step whose one value failed.
+/// Later jobs of the group are refused too. True when one of them had a run going.
+pub fn cancel_group(group: u64) -> bool {
+    {
+        let mut g = CANCELLED_GROUPS.lock().unwrap_or_else(|e| e.into_inner());
+        if !g.contains(&group) {
+            g.push(group);
+        }
+        let n = g.len();
+        if n > CANCELLED_KEPT {
+            g.drain(..n - CANCELLED_KEPT);
+        }
+    }
+    let remote = pool::cancel_group(group);
+    let local = *ACTIVE_GROUP.lock().unwrap_or_else(|e| e.into_inner()) == Some(group);
+    remote || local
+}
+
+/// Has this thread's job been cancelled? (False outside [`scoped`].)
+pub fn job_cancelled() -> bool {
+    let Some((group, at)) = SCOPE.with(|s| s.get()) else { return false };
+    CANCEL_ALL.load(Ordering::SeqCst) != at || group.is_some_and(|g| CANCELLED_GROUPS.lock().unwrap_or_else(|e| e.into_inner()).contains(&g))
+}
+
+/// This thread's job's group.
+pub(crate) fn job_group() -> Option<u64> {
+    SCOPE.with(|s| s.get()).and_then(|(g, _)| g)
+}
+
+fn cancelled_err() -> NgError {
+    err("NG_CANCELLED", "Simulation cancelled.", "Press Simulate to run it again.")
 }
 
 // ---------- errors ----------
@@ -964,6 +1035,9 @@ fn normalise_vec_name(raw: &str) -> (String, String) {
 /// (any existing analysis cards are kept, ngspice then runs them all and the last plot is returned).
 /// Errors carry ngspice's error text verbatim (`NgError::log`, first line also in `message`).
 pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgError> {
+    if job_cancelled() {
+        return Err(cancelled_err());
+    }
     // this process's ngspice is idle, or frees up before its run has gone on for the grace period: run here; a
     // long run in it (another thread's): a worker process when the Threads setting allows one (pool.rs), else wait
     if !pool::enabled() {
@@ -982,7 +1056,9 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
     if let Some(r) = pool::try_remote(netlist, analysis) {
         return r;
     }
-    pool::claim_local(true);
+    if !pool::claim_local(true) {
+        return Err(cancelled_err());
+    }
     let _r = Release;
     run_local(netlist, analysis)
 }
@@ -993,12 +1069,17 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     QUEUED.fetch_add(1, Ordering::SeqCst);
     let mut s = ng.session();
     QUEUED.fetch_sub(1, Ordering::SeqCst);
+    // it waited for its turn: Cancel may have come meanwhile
+    if job_cancelled() {
+        return Err(cancelled_err());
+    }
     // progress() reports this run until the guard drops (also on every early return)
     struct Active;
     impl Drop for Active {
         fn drop(&mut self) {
             ACTIVE.store(false, Ordering::SeqCst);
             CANCEL.store(false, Ordering::SeqCst);
+            *ACTIVE_GROUP.lock().unwrap_or_else(|e| e.into_inner()) = None;
             if let Ok(mut t) = STARTED.lock() {
                 *t = None;
             }
@@ -1011,6 +1092,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
     if let Ok(mut st) = shared().status.lock() {
         st.clear();
     }
+    *ACTIVE_GROUP.lock().unwrap_or_else(|e| e.into_inner()) = job_group();
     ACTIVE.store(true, Ordering::SeqCst);
     let _active = Active;
     let mut lines: Vec<String> = netlist.lines().map(|l| l.to_string()).collect();
@@ -1046,7 +1128,7 @@ pub(crate) fn run_local(netlist: &str, analysis: Option<&str>) -> Result<NgWaves
             (Some(lim), Some(p)) if p < 99.95 && moved.1.elapsed() > lim => Some((p, lim)),
             _ => None,
         };
-        if CANCEL.load(Ordering::SeqCst) || stalled.is_some() {
+        if CANCEL.load(Ordering::SeqCst) || job_cancelled() || stalled.is_some() {
             let _ = s.ng.raw_command("bg_halt");
             let t0 = Instant::now();
             while unsafe { (s.ng.running)() } && t0.elapsed() < Duration::from_secs(5) {

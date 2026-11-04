@@ -426,7 +426,7 @@ fn messages(text: &str) -> (Vec<String>, Vec<String>) {
 }
 
 fn cancel_flag(interactive: bool) -> bool {
-    interactive && CANCEL.load(Ordering::SeqCst)
+    interactive && (CANCEL.load(Ordering::SeqCst) || bs_ngspice::job_cancelled())
 }
 
 /// Run circuits through PSpice, invisibly: one process for the whole batch (a circuit that hangs is reported as

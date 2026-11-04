@@ -37,8 +37,8 @@ static REMOTE: AtomicUsize = AtomicUsize::new(0);
 static CANCEL_EPOCH: AtomicU64 = AtomicU64::new(0);
 static STATUS: Mutex<String> = Mutex::new(String::new());
 static IDLE: Mutex<Vec<(Worker, Instant)>> = Mutex::new(Vec::new());
-/// Children of the runs in flight, for cancel().
-static BUSY: Mutex<Vec<Arc<Mutex<Child>>>> = Mutex::new(Vec::new());
+/// Children of the runs in flight and their jobs' groups, for cancel() and cancel_group().
+static BUSY: Mutex<Vec<(Arc<Mutex<Child>>, Option<u64>)>> = Mutex::new(Vec::new());
 const IDLE_FOR: Duration = Duration::from_secs(60);
 
 /// The command that starts a worker process: `program args...` must call [`worker_main`]. Without it every run
@@ -105,10 +105,21 @@ pub(crate) fn cancel_remote() -> bool {
         return false;
     }
     CANCEL_EPOCH.fetch_add(1, Ordering::SeqCst);
-    for c in busy.iter() {
+    for (c, _) in busy.iter() {
         let _ = c.lock().unwrap_or_else(|e| e.into_inner()).kill();
     }
     true
+}
+
+/// Kill the workers of `group`'s runs (their runs see `job_cancelled` and return NG_CANCELLED); the others go on.
+pub(crate) fn cancel_group(group: u64) -> bool {
+    let busy = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let mut any = false;
+    for (c, _) in busy.iter().filter(|(_, g)| *g == Some(group)) {
+        let _ = c.lock().unwrap_or_else(|e| e.into_inner()).kill();
+        any = true;
+    }
+    any
 }
 
 struct Worker {
@@ -148,13 +159,13 @@ pub(crate) fn enabled() -> bool {
 }
 
 /// Claim this process's ngspice for one run. `patient`: wait as long as it takes; otherwise give up (false) once
-/// the run in it has been going for [`GRACE`] (a worker is then worth starting). True = run in-process now
-/// (release with [`release_local`]).
+/// the run in it has been going for [`GRACE`] (a worker is then worth starting), or when this thread's job is
+/// cancelled while it waits. True = run in-process now (release with [`release_local`]).
 pub(crate) fn claim_local(patient: bool) -> bool {
     let mut cur = LOCAL.lock().unwrap_or_else(|e| e.into_inner());
     while let Some(since) = *cur {
         let age = since.elapsed();
-        if !patient && age >= GRACE {
+        if (!patient && age >= GRACE) || crate::job_cancelled() {
             return false;
         }
         let slice = if patient { Duration::from_secs(1) } else { GRACE - age };
@@ -200,9 +211,10 @@ pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result
         None => return None,
     };
     let epoch = CANCEL_EPOCH.load(Ordering::SeqCst);
-    BUSY.lock().unwrap_or_else(|e| e.into_inner()).push(w.child.clone());
-    let r = run_in(&mut w, netlist, analysis);
-    BUSY.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| !Arc::ptr_eq(c, &w.child));
+    BUSY.lock().unwrap_or_else(|e| e.into_inner()).push((w.child.clone(), crate::job_group()));
+    // a cancel that came before the line above found no worker to kill
+    let r = if crate::job_cancelled() { Err("cancelled".to_string()) } else { run_in(&mut w, netlist, analysis) };
+    BUSY.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, _)| !Arc::ptr_eq(c, &w.child));
     match r {
         Ok(res) => {
             park(w);
@@ -210,8 +222,8 @@ pub(crate) fn try_remote(netlist: &str, analysis: Option<&str>) -> Option<Result
         }
         Err(why) => {
             drop(w);
-            if CANCEL_EPOCH.load(Ordering::SeqCst) != epoch {
-                return Some(Err(err("NG_CANCELLED", "Simulation cancelled.", "Press Simulate to run it again.")));
+            if CANCEL_EPOCH.load(Ordering::SeqCst) != epoch || crate::job_cancelled() {
+                return Some(Err(crate::cancelled_err()));
             }
             Some(Err(err("NG_RUN", format!("The ngspice worker process stopped: {why}."), "Run it again; with Threads set to 1 it runs inside the app instead.")))
         }

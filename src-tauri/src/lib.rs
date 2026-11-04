@@ -7,6 +7,7 @@
 //! - `read_text({ path }) -> string`, `write_text({ path, text })`
 //! - `simulate({ json | doc, analysis, params, path? }) -> result` (bs-engine, or ngspice with vendor models via
 //!   accurate.rs, same result shape; worker thread; rejects with Diag[])
+//! - `simulate_progress()`, `simulate_cancel()`, `simulate_cancel_group({ group })` (the runs with that `params.runGroup`)
 //! - `validate({ json }) -> Diag[]`
 //! - `list_examples() -> ExampleInfo[]`
 //! - `verify_circuit({ json, path? }) -> CircuitResult` (bs-engine vs ngspice, MCP verify_circuit)
@@ -141,6 +142,7 @@ pub fn run() {
             commands::simulate,
             commands::simulate_progress,
             commands::simulate_cancel,
+            commands::simulate_cancel_group,
             commands::set_threads,
             packed::simulate_packed,
             models::simulate_accurate, models::needs_accurate,

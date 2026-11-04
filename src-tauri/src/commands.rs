@@ -225,11 +225,13 @@ pub async fn simulate(json: Option<String>, doc: Option<Value>, analysis: String
             .unwrap_or(Value::Null))
         }
     };
+    // `params.runGroup`: the values of one parameter step, cancelled together (simulate_cancel_group)
+    let group = params.get("runGroup").and_then(|v| v.as_u64());
     let res = tauri::async_runtime::spawn_blocking(move || {
         let file = path.as_deref().map(std::path::Path::new);
         if crate::accurate::needed(&json) {
             let base = file.and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-            return crate::accurate::simulate(&json, &analysis, &params, &base);
+            return bs_ngspice::scoped(group, || crate::accurate::simulate(&json, &analysis, &params, &base));
         }
         bs_cli::sim::simulate_in(&json, file, &analysis, &params).map_err(|d| serde_json::to_value(d).unwrap_or(Value::Null))
     })
@@ -276,6 +278,13 @@ pub fn simulate_cancel() -> bool {
     // PSpice: the process (and everything it started) is killed
     let ps = bs_cli::models_cmd::bs_models::pspice::cancel();
     ng || be || ps
+}
+
+/// Cancel one group of runs (`params.runGroup` of `simulate`) and nothing else: the other values of a parameter step
+/// when one value has failed. Returns true when one of them was running.
+#[tauri::command]
+pub fn simulate_cancel_group(group: u64) -> bool {
+    bs_ngspice::cancel_group(group)
 }
 
 /// The Threads setting (Simulate > Threads in the UI): `null` = Auto (logical cores - 1), `n` = n threads, for the

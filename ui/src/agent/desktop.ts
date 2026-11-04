@@ -80,6 +80,8 @@ export interface SimProgress { busy: boolean; queued: number; status: string; pe
 export const simulateProgress = () => call<SimProgress>('simulate_progress');
 /** Cancel the ngspice run in flight (its simulate() then rejects with "Simulation cancelled."). False when idle. */
 export const simulateCancel = () => call<boolean>('simulate_cancel');
+/** Cancel only the runs started with this `runGroup` param (the other values of a parameter step when one has failed). */
+export const simulateCancelGroup = (group: number) => call<boolean>('simulate_cancel_group', { group });
 /**
  * The document as the engines must see it (same as the live engine, state/sim.ts engineInput): hierarchical
  * documents flattened, the extra package pins of custom symbols (symPins: several GND pins, exposed pad) tied to
