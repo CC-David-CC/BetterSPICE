@@ -53,7 +53,7 @@ export const FIELDS: Record<AnalysisKind, Field[]> = {
   ],
   step: [
     { key: 'param', label: 'Parameter', def: '', pick: 'param', ph: 'part.key, for example R1.r', help: 'Which part value to vary, written as part.key, for example R1.r or C1.c. Defaults to the first resistor of the circuit.' },
-    { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', help: 'Comma-separated list of values, one run each.' },
+    { key: 'values', label: 'Values', def: '100, 220, 470, 1k, 2.2k', help: 'Up to 12 values, separated by commas, one run each.' },
     { key: 'base', label: 'Analysis to repeat', def: 'tran', options: ['tran', 'ac', 'dc'], labels: { tran: 'Transient', ac: 'AC sweep', dc: 'DC sweep' }, help: 'The analysis that runs once per value with its own settings from its tab.' },
     { key: 'signal', label: 'Probe to plot', def: '', pick: 'probe', ph: 'empty: every probe', help: 'The probe label to compare across the values, for example V out. Empty plots every probe once per value.' },
   ],

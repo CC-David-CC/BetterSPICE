@@ -1,10 +1,11 @@
 // Simulation setup dialog: tabs per analysis, each field with a one-line plain-English explanation.
 import { closeDialog } from '@/state/ui';
 import { revealResults } from '@/shell/reveal';
-import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick, keepSetup } from './state';
+import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick, keepSetup, resetSetup } from './state';
+import { stepValues } from './engineRun';
 import { getCommand } from '@/shell/commands';
 import { Icon } from '@/shell/icons';
-import { FIELDS, KIND_HELP, KIND_LABEL, kindInText, defaults } from './fields';
+import { FIELDS, KIND_HELP, KIND_LABEL, kindInText } from './fields';
 import type { AnalysisKind } from './types';
 import { parseEng, eng } from '@/shell/format';
 import { analysisDoc } from '@/shell/adapters';
@@ -22,18 +23,41 @@ function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param', string[
     source: d.parts.filter(x => SOURCE.test(x.type)).map(x => x.id),
     node: [...names],
     probe: d.probes.map(x => x.label),
-    param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([, v]) => typeof v === 'number').map(([k]) => `${q.id}.${k}`)),
+    param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([, v]) => typeof v === 'number' || (typeof v === 'string' && isFinite(parseEng(v)))).map(([k]) => `${q.id}.${k}`)),
   };
 }
 const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value' } as const;
+
+/** Field values that are numbers but that the run refuses, with the reason (field key -> text). */
+function refusals(kind: AnalysisKind, p: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {}, v = (k: string) => parseEng(p[k] ?? '');
+  if (kind === 'tran') {
+    if (v('stop') <= 0) out.stop = 'Must be greater than zero.';
+    if (v('maxStep') <= 0) out.maxStep = 'Must be greater than zero, for example 1u.';
+  } else if (kind === 'ac') {
+    if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
+    if (v('fStop') < v('fStart')) out.fStop = 'Must not be below the start frequency.';
+    if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 50.';
+  } else if (kind === 'dc') {
+    const d = v('stop') - v('start');
+    if (v('step') === 0) out.step = 'Cannot be zero.';
+    else if (d * v('step') < 0) out.step = `Must be ${d < 0 ? 'negative: the sweep runs downwards' : 'positive: the sweep runs upwards'}.`;
+  } else if (kind === 'step') {
+    const why = stepValues(p.values ?? '').why;
+    if (why) out.values = why;
+  }
+  return out;
+}
 
 export function SimSetup() {
   const kind = analysisKind.value;
   const p = analysisParams.value[kind];
   const bad = FIELDS[kind].filter(f => f.unit !== undefined && !f.options && !isFinite(parseEng(p[f.key] ?? '')));
   // "Start saving at" at or past the stop time would keep nothing
-  const late = kind === 'tran' && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
-  const blocked = bad.length > 0 || late;
+  const late = kind === 'tran' && parseEng(p.stop ?? '') > 0 && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
+  // values the run would refuse, said at the field before it starts
+  const refused = refusals(kind, p);
+  const blocked = bad.length > 0 || late || Object.keys(refused).length > 0;
   const run = () => { keepSetup(kind); closeDialog(); runCurrentAnalysis(); revealResults(); };
   // its key runs this analysis directly once the circuit has a setup for it (QL-13); F6 comes back here
   const key = getCommand(`analysis.${kind}`)?.hotkey;
@@ -57,7 +81,7 @@ export function SimSetup() {
           {FIELDS[kind].map(f => {
             const v = p[f.key] ?? f.def;
             const tooLate = late && f.key === 'start';
-            const invalid = bad.includes(f) || tooLate;
+            const invalid = bad.includes(f) || tooLate || !!refused[f.key];
             return (
               <div key={f.key} class="setup-row">
                 <label for={`s-${f.key}`} class="setup-lab">{f.label}</label>
@@ -73,7 +97,7 @@ export function SimSetup() {
                   {f.pick && f.pick !== 'param' && <button class="btn2 sm setup-pick" title={`Pick on the schematic: click ${f.pick === 'source' ? 'a source' : f.pick === 'node' ? 'a net' : 'a probed net or part'}`} aria-label={`Pick ${f.label} on the schematic`} onClick={() => startPick(kind, f.key, f.pick as 'source' | 'node' | 'probe')}><Icon name="probe" size={14} /></button>}
                   {f.unit && <span class="unit">{unitOf(f.unit)}</span>}
                 </div>
-                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
+                <span class="setup-exp">{bad.includes(f) ? <b class="badtxt">Not a number. Use plain values or SI prefixes such as 200m, 1u, 10k, 1Meg.</b> : refused[f.key] ? <b class="badtxt">{refused[f.key]}</b> : tooLate ? <b class="badtxt">Must be earlier than the stop time, or nothing is kept.</b>
                   : f.pick && f.pick !== 'node' && v.trim() && !opts[f.pick].some(o => o.toLowerCase() === v.trim().toLowerCase()) ? <b class="badtxt">No {PICK_WORD[f.pick]} "{v.trim()}" in this circuit{opts[f.pick].length ? `; pick one from the list (${opts[f.pick].slice(0, 6).join(', ')}${opts[f.pick].length > 6 ? ', …' : ''})` : ''}.</b>
                   : f.key === 'from' && fftLate ? <b class="badtxt">Past the first half of the transient (stop {eng(tStop, 's')}): the FFT uses data from {eng(tStop / 2, 's')}.</b> : f.help}</span>
               </div>
@@ -81,7 +105,7 @@ export function SimSetup() {
           })}
         </div>
         <div class="dlg-f">
-          <button class="btn2" onClick={() => { for (const f of FIELDS[kind]) setParam(kind, f.key, defaults(kind)[f.key]); }}>Reset tab</button>
+          <button class="btn2" onClick={() => resetSetup(kind)}>Reset tab</button>
           <span class="grow" />
           <button class="btn2" onClick={closeDialog}>Close</button>
           <button class="btn2 pri" disabled={blocked} onClick={run}>Run {kindInText(kind)}</button>

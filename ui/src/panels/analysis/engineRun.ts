@@ -11,6 +11,7 @@ import { probeValue } from '@/engine/probe';
 import { plotted, TranError, type TranOut } from './tranCore';
 import { runTrans, runCall } from './pool';
 import { parseEng } from '@/shell/format';
+import { parseValue } from '@/editor/inline';
 import type { AnalysisResult, Params, Series } from './types';
 import { fftOf, fftUnit } from './synthetic';
 
@@ -107,6 +108,20 @@ export function defaultStepParam(parts: { id: string; type: string; p?: Record<s
   return '';
 }
 
+/** Most values one parameter step runs. */
+const STEP_MAX = 12;
+/** The values of a parameter step (separated by commas, semicolons or spaces), or why the text cannot be used: a typo
+ *  used to be dropped without a word ("1k, abc, 2k" ran two values), and values past the 12th too. */
+export function stepValues(text: string): { values: number[]; why: string | null } {
+  const toks = text.split(/[,;\s]+/).filter(Boolean);
+  const values = toks.map(t => parseValue(t));
+  const bad = toks.filter((_, i) => !isFinite(values[i]));
+  if (bad.length) return { values, why: `"${bad[0]}" is not a value: use numbers with SI prefixes, such as 100, 4k7, 1u.` };
+  if (!toks.length) return { values, why: 'Give at least one value, for example 100, 220, 470.' };
+  if (toks.length > STEP_MAX) return { values, why: `At most ${STEP_MAX} values at a time: this list has ${toks.length}.` };
+  return { values, why: null };
+}
+
 export function stepPlan(src: BscDoc, p: Params): { id: string; key: string; values: number[] } {
   const param = (p.param || '').trim();
   const ex = defaultStepParam(src.parts);
@@ -119,8 +134,8 @@ export function stepPlan(src: BscDoc, p: Params): { id: string; key: string; val
   if (!key) throw new AnalysisError(`Add the value to step after the part id, for example ${part.id}.${numeric[0] ?? 'r'} (part.key).`);
   // a key the part does not have would run the same circuit every time: say so instead of plotting identical traces
   if (!(key in (part.p ?? {}))) throw new AnalysisError(`${part.id} has no value "${key}"${numeric.length ? `; its values: ${numeric.join(', ')}` : ''}. Set it in the inspector first, or step one of those.`);
-  const values = (p.values || '').split(',').map(s => parseEng(s)).filter(v => isFinite(v)).slice(0, 12);
-  if (!values.length) throw new AnalysisError('Give at least one value, for example 100, 220, 470.');
+  const { values, why } = stepValues(p.values || '');
+  if (why) throw new AnalysisError(why);
   return { id: part.id, key, values };
 }
 
