@@ -1,0 +1,65 @@
+{
+  "bsc": 1,
+  "name": "Discrete boost regulator: response to a load step",
+  "category": "Discrete switching regulators",
+  "description": "The 5 V to 12 V voltage-mode boost with a 24 Ω load (0.5 A) gets a second 24 Ω load at 8 ms (1 A in total). The boost converter's right-half-plane zero makes its reply to a load step slower than a buck's: the output dips by a few hundred millivolts and the slow integrator brings it back to 12.0 V within a few milliseconds.",
+  "sim": {"dt":4e-7,"speed":0.0005,"vRange":16,"simulate":{"stop":0.012,"maxStep":4e-7}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":5}},
+    {"id":"V5","type":"vdc","pins":[[8,31],[8,35]],"p":{"v":5}},
+    {"id":"L1","type":"ind","pins":[[12,11],[16,11]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[17,21],[14,23],[17,25]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"D1","type":"diode","pins":[[23,11],[27,11]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"C1","type":"cap","pins":[[25,21],[25,25]],"p":{"c":0.0001,"esr":0.02}},
+    {"id":"RL","type":"res","pins":[[31,21],[31,25]],"p":{"r":24}},
+    {"id":"SL","type":"vswitch","pins":[[33,11],[37,11],[34,13],[36,13]],"p":{"von":2.5,"voff":2,"ron":0.01,"roff":1000000000000}},
+    {"id":"RL2","type":"res","pins":[[37,21],[37,25]],"p":{"r":24}},
+    {"id":"VL","type":"vpwl","pins":[[35,33],[35,37]],"p":{"points":[[0,0],[0.008,0],[0.0080001,5],[1,5]]}},
+    {"id":"VREF","type":"vpwl","pins":[[8,46],[8,50]],"p":{"points":[[0,0],[0.003,2.5],[1,2.5]]}},
+    {"id":"RFB1","type":"res","pins":[[14,33],[14,37]],"p":{"r":10000}},
+    {"id":"RFB2","type":"res","pins":[[14,59],[14,63]],"p":{"r":2631.5789473684213}},
+    {"id":"UEA","type":"opamp","variant":"3pin","pins":[[19,49],[19,47],[25,48]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CC","type":"cap","pins":[[20,33],[24,33]],"p":{"c":6.8e-7,"ic":0}},
+    {"id":"VRAMP","type":"vfunc","pins":[[25,59],[25,63]],"p":{"wave":"sawtooth","freq":100000,"vpp":5,"levels":"custom","offset":2.5,"phase":0}},
+    {"id":"UPWM","type":"comparator","pins":[[32,49],[32,47],[38,48],[35,46],[35,50]],"p":{"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[8,35]]},
+    {"id":"GND3","type":"gnd","pins":[[17,25]]},
+    {"id":"GND4","type":"gnd","pins":[[25,25]]},
+    {"id":"GND5","type":"gnd","pins":[[31,25]]},
+    {"id":"GND6","type":"gnd","pins":[[36,13]]},
+    {"id":"GND7","type":"gnd","pins":[[37,25]]},
+    {"id":"GND8","type":"gnd","pins":[[35,37]]},
+    {"id":"GND9","type":"gnd","pins":[[8,50]]},
+    {"id":"GND10","type":"gnd","pins":[[14,63]]},
+    {"id":"GND11","type":"gnd","pins":[[25,63]]},
+    {"id":"GND12","type":"gnd","pins":[[35,50]]}
+  ],
+  "wires": [
+    [8,18,8,19], [11,11,12,11], [8,30,8,31], [35,45,35,46], [13,23,14,23], [38,48,39,48],
+    [37,11,38,11], [38,11,38,21], [37,21,38,21], [8,46,10,46], [10,46,10,49], [10,49,19,49],
+    [16,11,17,11], [17,11,23,11], [17,11,17,21], [25,59,27,59], [27,47,27,59], [27,47,32,47],
+    [34,13,34,33], [34,33,35,33], [25,48,26,48], [26,48,26,49], [26,49,32,49], [26,33,26,48],
+    [24,33,26,33], [14,37,18,37], [18,37,20,37], [20,33,20,37], [18,37,18,44], [18,44,18,47],
+    [18,47,19,47], [6,44,18,44], [6,44,6,59], [6,59,14,59], [27,11,31,11], [31,11,33,11],
+    [31,11,31,21], [25,21,27,21], [27,21,31,21], [27,21,27,28], [14,28,27,28], [14,28,14,33]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,18]},
+    {"name":"VIN","at":[11,11]},
+    {"name":"VCC","at":[8,30]},
+    {"name":"VCC","at":[35,45]},
+    {"name":"GATE","at":[13,23]},
+    {"name":"GATE","at":[39,48]},
+    {"name":"OUT","at":[27,11]},
+    {"name":"LOAD","at":[34,13]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[27,11]},
+    {"label":"V load","kind":"v","at":[34,13]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,70],"text":"Load step 0.5 A to 1 A at 8 ms. V out sags and recovers to 12 V; I L1 doubles from about 1.2 A to 2.4 A.","size":0.5}
+  ]
+}

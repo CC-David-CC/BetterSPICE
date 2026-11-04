@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Comparator turns a sine into a pulse train whose duty follows a threshold",
+  "category": "Op-amp circuits",
+  "description": "A comparator compares a 1 kHz, 2 V peak sine with a DC threshold: the output is high while the sine is above it, so the duty cycle is 1/2 - asin(Vth / 2 V) / π. The threshold steps from 0 V (50 %) to +1 V (33.3 %) to -1 V (66.7 %): the same idea as the PWM modulator, with a sine instead of a triangle, and the basis of phase-cut and slicer circuits.",
+  "sim": {"dt":0.000002,"speed":0.001,"vRange":6,"simulate":{"stop":0.012,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,10],[8,14]],"p":{"amp":2,"freq":1000,"offset":2.5}},
+    {"id":"VC","type":"vdc","pins":[[8,24],[8,28]],"p":{"v":5}},
+    {"id":"VT","type":"vpwl","pins":[[8,38],[8,42]],"p":{"points":[[0,2.5],[0.004,2.5],[0.0040001,3.5],[0.008,3.5],[0.0080001,1.5],[1,1.5]]}},
+    {"id":"U1","type":"comparator","pins":[[16,13],[16,11],[22,12],[19,10],[19,14]],"p":{"tpd":1e-7}},
+    {"id":"RL","type":"res","pins":[[30,24],[30,28]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[8,28]]},
+    {"id":"GND3","type":"gnd","pins":[[8,42]]},
+    {"id":"GND4","type":"gnd","pins":[[19,14]]},
+    {"id":"GND5","type":"gnd","pins":[[30,28]]}
+  ],
+  "wires": [
+    [8,23,8,24], [19,9,19,10], [8,10,10,10], [10,10,10,13], [10,13,16,13], [22,12,30,12],
+    [30,12,30,24], [6,38,8,38], [6,8,6,38], [6,8,11,8], [11,8,11,11], [11,11,16,11]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,23]},
+    {"name":"VCC","at":[19,9]},
+    {"name":"IN","at":[8,10]},
+    {"name":"THR","at":[8,38]},
+    {"name":"OUT","at":[22,12]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,10]},
+    {"label":"V thr","kind":"v","at":[8,38]},
+    {"label":"V out","kind":"v","at":[22,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,49],"text":"Sine 0.5 V to 4.5 V (offset 2.5 V). Threshold 2.5 V: 50 %; 3.5 V: 33.3 %; 1.5 V: 66.7 %.","size":0.5}
+  ]
+}

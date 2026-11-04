@@ -1,0 +1,63 @@
+{
+  "bsc": 1,
+  "name": "Discrete buck regulator: response to a line step and a load step",
+  "category": "Discrete switching regulators",
+  "description": "The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 20 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)",
+  "sim": {"dt":2e-7,"speed":0.0005,"vRange":18,"simulate":{"stop":0.012,"maxStep":2e-7}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[8,9],[8,13]],"p":{"points":[[0,12],[0.004,12],[0.00402,15],[1,15]]}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[18,13],[15,11],[18,9]],"p":{"vto":-3,"kp":6,"lambda":0.02,"bodyDiode":1,"cgs":1.5e-9,"cgd":2e-10}},
+    {"id":"D1","type":"diode","pins":[[17,21],[17,25]],"p":{"is":0.00003,"n":1.1,"rs":0.03,"bv":100,"cj0":1e-10}},
+    {"id":"L1","type":"ind","pins":[[26,11],[30,11]],"p":{"l":0.000047,"dcr":0.03}},
+    {"id":"C1","type":"cap","pins":[[28,21],[28,25]],"p":{"c":0.0001,"esr":0.02}},
+    {"id":"RL","type":"res","pins":[[34,21],[34,25]],"p":{"r":5}},
+    {"id":"SL","type":"vswitch","pins":[[36,11],[40,11],[37,13],[39,13]],"p":{"von":2.5,"voff":2,"ron":0.01,"roff":1000000000000}},
+    {"id":"RL2","type":"res","pins":[[40,21],[40,25]],"p":{"r":5}},
+    {"id":"VL","type":"vpwl","pins":[[38,33],[38,37]],"p":{"points":[[0,0],[0.008,0],[0.0080001,5],[1,5]]}},
+    {"id":"VREF","type":"vpwl","pins":[[8,43],[8,47]],"p":{"points":[[0,0],[0.003,2.5],[1,2.5]]}},
+    {"id":"RFB1","type":"res","pins":[[8,31],[8,35]],"p":{"r":10000}},
+    {"id":"RFB2","type":"res","pins":[[8,55],[8,59]],"p":{"r":10000}},
+    {"id":"UEA","type":"opamp","variant":"3pin","pins":[[14,46],[14,44],[20,45]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CC","type":"cap","pins":[[15,33],[19,33]],"p":{"c":1.5e-7,"ic":0}},
+    {"id":"VRAMP","type":"vfunc","pins":[[28,55],[28,59]],"p":{"wave":"sawtooth","freq":100000,"vpp":5,"levels":"custom","offset":2.5,"phase":0}},
+    {"id":"UPWM","type":"comparator","pins":[[35,49],[35,47],[41,48],[38,46],[38,50]],"p":{"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,13]]},
+    {"id":"GND2","type":"gnd","pins":[[17,21]]},
+    {"id":"GND3","type":"gnd","pins":[[28,25]]},
+    {"id":"GND4","type":"gnd","pins":[[34,25]]},
+    {"id":"GND5","type":"gnd","pins":[[39,13]]},
+    {"id":"GND6","type":"gnd","pins":[[40,25]]},
+    {"id":"GND7","type":"gnd","pins":[[38,37]]},
+    {"id":"GND8","type":"gnd","pins":[[8,47]]},
+    {"id":"GND9","type":"gnd","pins":[[8,59]]},
+    {"id":"GND10","type":"gnd","pins":[[28,59]]},
+    {"id":"GND11","type":"gnd","pins":[[38,50]]}
+  ],
+  "wires": [
+    [8,8,8,9], [18,8,18,9], [38,45,38,46], [14,11,15,11], [41,48,42,48], [8,43,10,43],
+    [10,43,10,46], [10,46,14,46], [40,11,41,11], [41,11,41,21], [40,21,41,21], [28,49,28,55],
+    [28,49,35,49], [37,13,37,33], [37,33,38,33], [18,13,18,14], [18,14,19,14], [19,14,26,14],
+    [26,11,26,14], [19,14,19,25], [17,25,19,25], [8,35,13,35], [13,35,15,35], [15,33,15,35],
+    [13,35,13,41], [13,41,13,44], [13,44,14,44], [6,41,13,41], [6,41,6,55], [6,55,8,55],
+    [20,45,21,45], [21,33,21,45], [19,33,21,33], [21,45,21,47], [21,47,35,47], [30,11,34,11],
+    [34,11,36,11], [34,11,34,21], [28,21,30,21], [30,21,34,21], [30,21,30,31], [8,31,30,31]
+  ],
+  "labels": [
+    {"name":"VIN","at":[8,8]},
+    {"name":"VIN","at":[18,8]},
+    {"name":"VIN","at":[38,45]},
+    {"name":"GATE","at":[14,11]},
+    {"name":"GATE","at":[42,48]},
+    {"name":"OUT","at":[30,11]},
+    {"name":"LOAD","at":[37,13]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[30,11]},
+    {"label":"V in","kind":"v","at":[8,9]},
+    {"label":"V load","kind":"v","at":[37,13]},
+    {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,66],"text":"Line step 12 V to 15 V at 4 ms, load step 1 A to 2 A at 8 ms. V out jumps to about 7 V after the line step (no feed-forward) and dips to 4.45 V after the load step, then the integrator restores 5.0 V.","size":0.5}
+  ]
+}

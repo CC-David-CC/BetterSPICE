@@ -1440,6 +1440,30 @@
     "file": "op-amp-circuits/synchronous-detector-quadrature.bsc"
   },
   {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "bootstrapped-zener-reference-10v-opamp",
+    "name": "Precision 10 V reference: bootstrapped zener and a gain-1.6 op-amp",
+    "description": "A 6.2 V zener is biased from the amplifier's own, stable, 10 V output instead of the raw supply, so its current (3.8 mA) hardly changes when the supply moves; the op-amp multiplies the zener voltage by 1 + 6.1k / 10k = 1.61 to make 10 V. The op-amp runs from the same supply (output limited to 0 V and up) and a start-up resistor takes the loop away from its dead state at 0 V. The supply is swept from 12 V to 18 V and the output (9.997 V) moves by only 1.5 mV, 0.015 %.",
+    "file": "op-amp-circuits/bootstrapped-zener-reference-10v-opamp.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "comparator-sine-to-pulse-adjustable-duty",
+    "name": "Comparator turns a sine into a pulse train whose duty follows a threshold",
+    "description": "A comparator compares a 1 kHz, 2 V peak sine with a DC threshold: the output is high while the sine is above it, so the duty cycle is 1/2 - asin(Vth / 2 V) / π. The threshold steps from 0 V (50 %) to +1 V (33.3 %) to -1 V (66.7 %): the same idea as the PWM modulator, with a sine instead of a triangle, and the basis of phase-cut and slicer circuits.",
+    "file": "op-amp-circuits/comparator-sine-to-pulse-adjustable-duty.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "led-current-sink-opamp-npn",
+    "name": "LED driver: op-amp and NPN current sink set by a control voltage",
+    "description": "The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED's forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. The collector current differs from the emitter current only by the base current (under 1 %).",
+    "file": "op-amp-circuits/led-current-sink-opamp-npn.bsc"
+  },
+  {
     "category": "Oscillators",
     "family": "timing",
     "slug": "wien-bridge",
@@ -4506,14 +4530,6 @@
   {
     "category": "Discrete switching regulators",
     "family": "power",
-    "slug": "boost-hysteretic-comparator-regulator",
-    "name": "Hysteretic boost regulator with one comparator",
-    "description": "The boost switch turns on whenever the divided 12 V output is below 2.5 V and off above it; a comparator with 40 mV of hysteresis is the entire controller. The inductor refills the output capacitor in bursts, so the switching rate varies with load, and the output holds 12 V.",
-    "file": "discrete-switching-regulators/boost-hysteretic-comparator-regulator.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
     "slug": "buck-pmos-voltage-mode-regulator",
     "name": "Discrete buck regulator: P-channel switch, op-amp and comparator",
     "description": "A 12 V to 5 V buck whose whole control loop is discrete: an op-amp integrator compares the divided output with a soft-started 2.5 V reference, a comparator turns its output and a 100 kHz sawtooth into the gate drive of a P-channel MOSFET, and a Schottky diode and 47 µH / 100 µF filter finish the stage. The output settles at 5.0 V into 5 Ω.",
@@ -4662,6 +4678,54 @@
     "name": "Synchronous boost: P-channel rectifier switch and gate-made dead time",
     "description": "The boost diode is replaced by a P-channel MOSFET whose source is the output: it conducts whenever the N-channel switch is off. AND and NOR gates on the PWM and a delayed copy create the dead time that keeps the two from conducting together, and floating 10 V sources drive the gates. 5 V to 12 V into 24 Ω.",
     "file": "discrete-switching-regulators/boost-synchronous-dead-time-gates.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-regulator-line-and-load-step",
+    "name": "Discrete buck regulator: response to a line step and a load step",
+    "description": "The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 20 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)",
+    "file": "discrete-switching-regulators/buck-regulator-line-and-load-step.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-regulator-load-step",
+    "name": "Discrete boost regulator: response to a load step",
+    "description": "The 5 V to 12 V voltage-mode boost with a 24 Ω load (0.5 A) gets a second 24 Ω load at 8 ms (1 A in total). The boost converter's right-half-plane zero makes its reply to a load step slower than a buck's: the output dips by a few hundred millivolts and the slow integrator brings it back to 12.0 V within a few milliseconds.",
+    "file": "discrete-switching-regulators/boost-regulator-load-step.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "interleaved-two-phase-buck-pmos",
+    "name": "Two-phase interleaved buck from discrete parts (sawtooth shifted by 180 degrees)",
+    "description": "Two P-channel buck legs share one error amplifier and one output capacitor, but their PWM comparators see sawtooth waves 180 degrees apart, so the two 22 µH inductor currents are staggered by half a period and their ripples partly cancel at the output: the output ripple is far lower and its frequency doubles. 12 V to 5 V into 2.5 Ω (2 A), about 1 A per phase.",
+    "file": "discrete-switching-regulators/interleaved-two-phase-buck-pmos.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-undervoltage-lockout-comparator",
+    "name": "Discrete buck with an undervoltage-lockout comparator",
+    "description": "A divider and a comparator with 0.3 V of hysteresis watch the input: below about 8 V the comparator holds the error-amplifier output at ground through a switch, the duty is zero and the output stays off even though the reference is already ramping. The input rises from 0 to 12 V over 6 ms; the regulator starts only after 8 V is reached (at about 4 ms) and then the output rises to 5.0 V.",
+    "file": "discrete-switching-regulators/buck-undervoltage-lockout-comparator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "flyback-peak-current-mode-sr-latch",
+    "name": "Discrete peak current-mode flyback: clock, NOR latch, sense resistor and comparators",
+    "description": "Each 100 kHz clock pulse sets a NOR latch and turns the N-channel switch on; the primary current ramps up through a 0.2 Ω sense resistor until its voltage reaches a threshold set by the error amplifier (COMP / 10) and a comparator resets the latch. The energy per cycle is therefore controlled directly, the loop needs only an integrator, and the line variation is rejected at once. 24 V to 5.0 V into 10 Ω (RCD clamp on the primary).",
+    "file": "discrete-switching-regulators/flyback-peak-current-mode-sr-latch.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "interleaved-two-phase-boost-nmos",
+    "name": "Two-phase interleaved boost from discrete parts",
+    "description": "Two boost legs (47 µH, logic-level N-channel switch and Schottky diode each) share the 100 µF output capacitor and one voltage-mode loop; their sawtooth waves are 180 degrees apart, so the input current ripple and the output ripple are smaller than with a single phase and each leg handles only half of the 1 A load current. 5 V to 12 V into 12 Ω.",
+    "file": "discrete-switching-regulators/interleaved-two-phase-boost-nmos.bsc"
   },
   {
     "category": "Gate-level logic",
@@ -4816,6 +4880,46 @@
     "file": "gate-level-logic/full-adder-nine-nand-gates.bsc"
   },
   {
+    "category": "Gate-level logic",
+    "family": "logic",
+    "slug": "cmos-mirror-full-adder-28-transistors",
+    "name": "CMOS mirror full adder, 28 transistors",
+    "description": "The textbook CMOS full adder: a 10-transistor gate computes the inverted carry NOT(AB + Cin(A+B)), a 14-transistor gate computes the inverted sum NOT(ABCin + Cout'(A+B+Cin)) using the inverted carry, and two inverters restore the polarity. The pull-up networks are identical in shape to the pull-down networks (the mirror), which keeps the layout compact. A, B and Cin step through all eight combinations.",
+    "file": "gate-level-logic/cmos-mirror-full-adder-28-transistors.bsc"
+  },
+  {
+    "category": "Gate-level logic",
+    "family": "logic",
+    "slug": "alu-4bit-gates-and-multiplexers",
+    "name": "4-bit ALU: AND, OR, XOR and ADD with a multiplexer per bit",
+    "description": "Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010; B counts 0 to 15 while the operation steps through all four, 64 combinations in all.",
+    "file": "gate-level-logic/alu-4bit-gates-and-multiplexers.bsc"
+  },
+  {
+    "category": "Gate-level logic",
+    "family": "logic",
+    "slug": "hamming-7-4-error-correcting-code-gates",
+    "name": "Hamming (7,4) code: encoder, error injector and single-error corrector from XOR gates",
+    "description": "Three parity bits protect four data bits so that any single flipped bit among the seven can be found and repaired: the syndrome (three XORs of the received bits) is the binary position of the error. A counter supplies the data (0 to 15), a second counter chooses which of the seven transmitted bits is flipped (or none); the decoded data equals the original in all 128 combinations and the error flag is high exactly when a bit was flipped.",
+    "file": "gate-level-logic/hamming-7-4-error-correcting-code-gates.bsc"
+  },
+  {
+    "category": "Gate-level logic",
+    "family": "logic",
+    "slug": "multiplier-3x3-array-gates",
+    "name": "3 x 3 binary array multiplier from AND gates, half adders and full adders",
+    "description": "Nine AND gates form the partial products ai·bj and a small array of half and full adders adds them column by column (weight 1, 2, 4, 8, 16, 32) into the six-bit product. Two counters present every pair of 3-bit numbers (64 combinations) and the output equals A × B each time; 7 × 7 gives 110001 (49).",
+    "file": "gate-level-logic/multiplier-3x3-array-gates.bsc"
+  },
+  {
+    "category": "Gate-level logic",
+    "family": "logic",
+    "slug": "bcd-to-7-segment-decoder-from-gates",
+    "name": "BCD to 7-segment decoder from gates: minterm AND gates and an OR gate per segment",
+    "description": "Ten four-input AND gates decode the digits 0 to 9 from the four BCD bits (and their inverses); each of the segments a to g is the OR of the digits that light it (a NOR of the few digits that do not, when that is shorter). The codes 10 to 15 light nothing. A counter steps through all sixteen codes and every segment output agrees with the standard seven-segment table.",
+    "file": "gate-level-logic/bcd-to-7-segment-decoder-from-gates.bsc"
+  },
+  {
     "category": "Discrete data converters",
     "family": "mixed",
     "slug": "r2r-dac-8bit-counter-ramp",
@@ -4942,6 +5046,22 @@
     "name": "First-order sigma-delta ADC with a counter as the decimation filter",
     "description": "An op-amp integrator, a comparator and a flip-flop clocked at 256 kHz turn the input into a 1-bit stream whose density of zeros is Vin / 5 V. A CD4040 counter, cleared every 256 clocks (1 ms), counts the zeros and so averages (decimates) the stream into an 8-bit word: 1.0, 2.5 and 4.0 V give about 51, 128 and 205. The count of a window is the digital output; the whole converter is one integrator, one comparator, one flip-flop and a counter.",
     "file": "discrete-data-converters/sigma-delta-adc-counter-decimator.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "thermometer-coded-dac-3bit-unary-current-cells",
+    "name": "3-bit thermometer-coded (unary) DAC: seven equal current cells and a binary-to-thermometer decoder",
+    "description": "Instead of binary-weighted currents the converter has seven identical 1 mA cells; a few gates turn the 3-bit code into a thermometer code (code N turns on exactly N cells) and switches steer the cells into the output resistor. Every code adds one cell to the previous one, so the DAC is monotonic by construction and the big carry from 011 to 100 switches one cell, not three, which makes its glitches small. 0.1 V per count into 100 Ω.",
+    "file": "discrete-data-converters/thermometer-coded-dac-3bit-unary-current-cells.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "sample-and-hold-acquisition-time-error",
+    "name": "Sample-and-hold: error against acquisition time (1 µs time constant)",
+    "description": "A 1 kΩ switch and a 1 nF hold capacitor have a time constant of 1 µs. After the input jumps by 2 V the sample window stays open for 1, 2 or 5 µs and then the switch opens: the held value is short of the input by 2 V × e^(-t/τ): 0.736 V, 0.271 V and 0.013 V. This is why an ADC's sample-and-hold needs several time constants (about 8 for 12 bits) before it may hold.",
+    "file": "discrete-data-converters/sample-and-hold-acquisition-time-error.bsc"
   },
   {
     "category": "Transformers",

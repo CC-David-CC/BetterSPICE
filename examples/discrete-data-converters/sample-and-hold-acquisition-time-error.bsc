@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Sample-and-hold: error against acquisition time (1 µs time constant)",
+  "category": "Discrete data converters",
+  "description": "A 1 kΩ switch and a 1 nF hold capacitor have a time constant of 1 µs. After the input jumps by 2 V the sample window stays open for 1, 2 or 5 µs and then the switch opens: the held value is short of the input by 2 V × e^(-t/τ): 0.736 V, 0.271 V and 0.013 V. This is why an ADC's sample-and-hold needs several time constants (about 8 for 12 bits) before it may hold.",
+  "sim": {"dt":2e-8,"speed":1e-7,"vRange":2.5,"simulate":{"stop":0.00018,"maxStep":5e-8}},
+  "parts": [
+    {"id":"V1","type":"vpwl","pins":[[8,10],[8,14]],"p":{"points":[[0,0],[0.00002,0],[0.000020001,2],[0.00006,2],[0.000060001,0],[0.00008,0],[0.00008000100000000001,2],[0.00012,2],[0.000120001,0],[0.00014000000000000001,0],[0.000140001,2],[0.00018,2],[0.000180001,0]]}},
+    {"id":"VS","type":"vpwl","pins":[[8,22],[8,26]],"p":{"points":[[0,0],[0.000001,0],[0.000001001,5],[0.000016,5],[0.000016001,0],[0.00002,0],[0.000020001,5],[0.000021000000000000002,5],[0.000021001,0],[0.000061,0],[0.000061001,5],[0.000076,5],[0.000076001,0],[0.00008,0],[0.00008000100000000001,5],[0.000082,5],[0.000082001,0],[0.000121,0],[0.000121001,5],[0.000136,5],[0.00013600100000000001,0],[0.00014000000000000001,0],[0.000140001,5],[0.00014500000000000003,5],[0.00014500100000000002,0]]}},
+    {"id":"S1","type":"vswitch","pins":[[14,12],[18,12],[15,14],[17,14]],"p":{"von":2.5,"voff":2,"ron":1000,"roff":1000000000000}},
+    {"id":"CH","type":"cap","pins":[[16,22],[16,26]],"p":{"c":1e-9,"ic":0}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[24,13],[24,11],[30,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[8,26]]},
+    {"id":"GND3","type":"gnd","pins":[[17,14]]},
+    {"id":"GND4","type":"gnd","pins":[[16,26]]}
+  ],
+  "wires": [
+    [23,11,24,11], [23,9,23,11], [23,9,31,9], [31,9,31,12], [30,12,31,12], [8,10,10,10],
+    [10,10,10,12], [10,12,14,12], [8,22,15,22], [15,14,15,22], [18,12,19,12], [19,12,19,13],
+    [19,13,24,13], [19,13,19,22], [16,22,19,22]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,10]},
+    {"name":"SAMPLE","at":[8,22]},
+    {"name":"OUT","at":[24,11]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,10]},
+    {"label":"V sample","kind":"v","at":[8,22]},
+    {"label":"V out","kind":"v","at":[24,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,33],"text":"Each 60 us test: acquire 0 V (16 us), then the input jumps to 2 V and the switch closes for 1, 2 or 5 us. V out is the held value.","size":0.5}
+  ]
+}

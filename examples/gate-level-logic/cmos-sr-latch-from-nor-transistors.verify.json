@@ -1,0 +1,7 @@
+{
+ "note": "Transistor-level SR latch driven by piecewise-linear sources only, so every part is exact-class and the engine can be compared with ngspice point by point (the supply current spikes at each latch flip are compared as window integrals).",
+ "analyses": [
+  {"type": "op"},
+  {"type": "tran", "stop": 0.006, "maxStep": 1e-05}
+ ]
+}
