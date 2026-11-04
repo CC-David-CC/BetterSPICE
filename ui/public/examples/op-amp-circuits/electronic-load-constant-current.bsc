@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Constant-current electronic load",
+  "category": "Op-amp circuits",
+  "description": "The op-amp drives a power MOSFET until the voltage across the 0.5 Ω sense resistor equals the set voltage, so the load draws Vset / 0.5 Ω whatever the source does. A source under test (8 to 16 V triangle behind 1 Ω) sweeps in voltage while the set voltage steps from 0.5 V to 1.0 V: the current holds 1 A and then 2 A.",
+  "sim": {"dt":0.000004,"speed":0.002,"vRange":18,"simulate":{"stop":0.02,"maxStep":0.000008}},
+  "parts": [
+    {"id":"VS","type":"vfunc","pins":[[10,15],[10,19]],"p":{"wave":"triangle","freq":100,"vpp":8,"levels":"custom","offset":12}},
+    {"id":"RSRC","type":"res","pins":[[8,9],[12,9]],"p":{"r":1}},
+    {"id":"VSET","type":"vpwl","pins":[[10,26],[10,30]],"p":{"points":[[0,0.5],[0.01,0.5],[0.010001,1],[1,1]]}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,29],[14,27],[20,28]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[18,15],[15,17],[18,19]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RSN","type":"res","pins":[[24,26],[24,30]],"p":{"r":0.5}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[10,30]]},
+    {"id":"GND3","type":"gnd","pins":[[24,30]]}
+  ],
+  "wires": [
+    [10,26,12,26], [12,26,12,29], [12,29,14,29], [8,15,10,15], [8,9,8,15], [12,9,18,9],
+    [18,9,18,15], [20,28,21,28], [21,25,21,28], [14,25,21,25], [14,17,14,25], [14,17,15,17],
+    [13,27,14,27], [13,24,13,27], [13,24,18,24], [18,24,24,24], [24,24,24,26], [18,19,18,24]
+  ],
+  "labels": [
+    {"name":"DRAIN","at":[12,9]},
+    {"name":"SENSE","at":[14,27]},
+    {"name":"SET","at":[10,26]}
+  ],
+  "probes": [
+    {"label":"V drain","kind":"v","at":[12,9]},
+    {"label":"V sense","kind":"v","at":[14,27]},
+    {"label":"V set","kind":"v","at":[10,26]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,37],"text":"Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2 A afterwards, while V drain moves with the source.","size":0.5}
+  ]
+}

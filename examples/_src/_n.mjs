@@ -260,7 +260,7 @@ export function sch(c, o = {}) {
     const labelNets = [], routeList = [];
     for (const [net, list] of netOf) {
       if (net === '0') continue;
-      if (list.length < 2 || RAIL.test(net) || list.length >= 7) labelNets.push([net, list]); else routeList.push([net, list]);
+      if (list.length < 2 || RAIL.test(net) || list.length >= 7 || (o.labels || []).includes(net)) labelNets.push([net, list]); else routeList.push([net, list]);
     }
     for (const [net, list] of labelNets) for (const m of list) if (!stub(m, net)) throw new Error(`${c.meta.slug}: no room for a label stub on ${net} at ${m.pt}`);
     const hp = (list) => { const xs = list.map(m => m.pt[0]), ys = list.map(m => m.pt[1]); return Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys); };

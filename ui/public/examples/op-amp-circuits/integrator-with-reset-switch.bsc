@@ -1,0 +1,36 @@
+{
+  "bsc": 1,
+  "name": "Integrator with reset switch (ramp and clear)",
+  "category": "Op-amp circuits",
+  "description": "A 1 V input into 10 kΩ and 100 nF integrates to -1 V per millisecond. Every 5 ms a switch across the capacitor closes for 0.5 ms and discharges it, so the output is a negative sawtooth reaching about -4.5 V; the switch is the reset every real integrator needs.",
+  "sim": {"dt":0.000002,"speed":0.001,"vRange":5,"simulate":{"stop":0.012,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vdc","pins":[[8,26],[8,30]],"p":{"v":1}},
+    {"id":"R1","type":"res","pins":[[12,28],[16,28]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,29],[20,27],[26,28]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"C1","type":"cap","pins":[[21,19],[25,19]],"p":{"c":1e-7,"ic":0}},
+    {"id":"S1","type":"vswitch","pins":[[21,11],[25,11],[22,13],[24,13]],"p":{"von":2.5,"voff":2.5,"ron":10,"roff":1000000000}},
+    {"id":"VR","type":"vpulse","pins":[[8,9],[8,13]],"p":{"v1":0,"v2":5,"delay":0.004,"width":0.0005,"period":0.005,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,30]]},
+    {"id":"GND2","type":"gnd","pins":[[20,29]]},
+    {"id":"GND3","type":"gnd","pins":[[24,13]]},
+    {"id":"GND4","type":"gnd","pins":[[8,13]]}
+  ],
+  "wires": [
+    [8,26,12,26], [12,26,12,28], [26,28,27,28], [27,19,27,28], [25,19,26,19], [26,19,27,19],
+    [26,11,26,19], [25,11,26,11], [22,13,22,14], [19,14,22,14], [19,9,19,14], [8,9,19,9],
+    [16,27,16,28], [16,27,19,27], [19,27,20,27], [19,19,19,27], [19,19,20,19], [20,19,21,19],
+    [20,11,20,19], [20,11,21,11]
+  ],
+  "labels": [
+    {"name":"OUT","at":[26,28]},
+    {"name":"RESET","at":[22,13]}
+  ],
+  "probes": [
+    {"label":"V out","kind":"v","at":[26,28]},
+    {"label":"V reset","kind":"v","at":[22,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,37],"text":"Slope = -Vin / (R x C) = -1 V per ms. The reset pulse (V reset) clears the capacitor every 5 ms.","size":0.5}
+  ]
+}

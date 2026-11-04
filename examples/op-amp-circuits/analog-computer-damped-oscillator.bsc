@@ -1,0 +1,57 @@
+{
+  "bsc": 1,
+  "name": "Analog computer: solving a damped oscillator with op-amps",
+  "category": "Op-amp circuits",
+  "description": "Two integrators, an inverter and a summer solve x'' = -ω²x - 2ζωx' for ω = 1000 rad/s and ζ = 0.1: the second integrator starts at 1 V (the initial position) and its output rings at 159 Hz with the amplitude shrinking by 0.53 each period, exactly e^(-ζωT). Change RD (the damping resistor) to change ζ.",
+  "sim": {"dt":0.000005,"speed":0.003,"vRange":1.2,"simulate":{"stop":0.03,"maxStep":0.00001}},
+  "parts": [
+    {"id":"RI1","type":"res","pins":[[8,18],[12,18]],"p":{"r":100000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,19],[16,17],[22,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"C1","type":"cap","pins":[[17,9],[21,9]],"p":{"c":1e-8,"ic":0}},
+    {"id":"RI2","type":"res","pins":[[26,18],[30,18]],"p":{"r":100000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[34,19],[34,17],[40,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"C2","type":"cap","pins":[[35,9],[39,9]],"p":{"c":1e-8,"ic":-1}},
+    {"id":"RW1","type":"res","pins":[[26,30],[30,30]],"p":{"r":10000}},
+    {"id":"U4","type":"opamp","variant":"3pin","pins":[[34,31],[34,29],[40,30]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RW2","type":"res","pins":[[35,39],[39,39]],"p":{"r":10000}},
+    {"id":"RA","type":"res","pins":[[8,24],[12,24]],"p":{"r":10000}},
+    {"id":"RD","type":"res","pins":[[8,30],[12,30]],"p":{"r":50000}},
+    {"id":"U3","type":"opamp","variant":"3pin","pins":[[16,31],[16,29],[22,30]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RF","type":"res","pins":[[17,39],[21,39]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[16,19]]},
+    {"id":"GND2","type":"gnd","pins":[[34,19]]},
+    {"id":"GND3","type":"gnd","pins":[[34,31]]},
+    {"id":"GND4","type":"gnd","pins":[[16,31]]}
+  ],
+  "wires": [
+    [7,18,8,18], [22,30,23,30], [21,39,22,39], [22,18,23,18], [21,9,22,9], [26,18,26,20],
+    [26,30,26,32], [40,18,41,18], [39,9,40,9], [7,24,8,24], [40,30,41,30], [39,39,40,39],
+    [7,30,8,30], [12,17,12,18], [12,17,15,17], [15,17,16,17], [15,9,15,17], [15,9,17,9],
+    [30,17,30,18], [30,17,33,17], [33,17,34,17], [33,9,33,17], [33,9,35,9], [30,29,30,30],
+    [30,29,33,29], [33,29,34,29], [33,29,33,39], [33,39,35,39], [12,24,12,29], [12,29,12,30],
+    [12,29,15,29], [15,29,16,29], [15,29,15,39], [15,39,17,39]
+  ],
+  "labels": [
+    {"name":"S","at":[7,18]},
+    {"name":"S","at":[23,30]},
+    {"name":"S","at":[22,39]},
+    {"name":"V","at":[23,18]},
+    {"name":"V","at":[22,9]},
+    {"name":"V","at":[26,20]},
+    {"name":"V","at":[26,32]},
+    {"name":"X","at":[41,18]},
+    {"name":"X","at":[40,9]},
+    {"name":"X","at":[7,24]},
+    {"name":"W","at":[41,30]},
+    {"name":"W","at":[40,39]},
+    {"name":"W","at":[7,30]}
+  ],
+  "probes": [
+    {"label":"V x","kind":"v","at":[40,18]},
+    {"label":"V velocity","kind":"v","at":[22,18]},
+    {"label":"V s","kind":"v","at":[8,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,43],"text":"X is the position (starts at 1 V), V the velocity. X = e^(-100 t) cos(995 t): peaks 0.53 and 0.28 at 6.3 and 12.6 ms.","size":0.5}
+  ]
+}

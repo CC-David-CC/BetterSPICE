@@ -1,0 +1,34 @@
+{
+  "bsc": 1,
+  "name": "RIAA phono equalisation stage",
+  "category": "Op-amp circuits",
+  "description": "An inverting stage whose feedback network (100k, 14.54k + 21.87n and 7.5n in parallel) produces the three RIAA playback time constants 3180 µs, 318 µs and 75 µs: +19 dB at 20 Hz, 0 dB at 1 kHz, -19.6 dB at 20 kHz relative to 1 kHz, the exact inverse of the record cutting curve. Open the Bode plot.",
+  "sim": {"dt":0.00001,"speed":0.001,"vRange":0.2,"simulate":{"stop":0.01,"maxStep":0.00002},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,28],[8,32]],"p":{"amp":0.005,"freq":1000}},
+    {"id":"RIN","type":"res","pins":[[12,30],[16,30]],"p":{"r":1000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,31],[20,29],[26,30]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R1","type":"res","pins":[[21,21],[25,21]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[12,15],[16,15]],"p":{"r":14540}},
+    {"id":"C2","type":"cap","pins":[[21,15],[25,15]],"p":{"c":2.187e-8}},
+    {"id":"C3","type":"cap","pins":[[21,9],[25,9]],"p":{"c":7.5e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,32]]},
+    {"id":"GND2","type":"gnd","pins":[[20,31]]}
+  ],
+  "wires": [
+    [16,15,21,15], [8,28,12,28], [12,28,12,30], [26,30,27,30], [27,21,27,30], [25,21,27,21],
+    [25,15,25,21], [25,9,25,15], [16,29,16,30], [16,29,19,29], [19,29,20,29], [19,21,19,29],
+    [19,21,21,21], [11,21,19,21], [11,9,11,15], [11,15,11,21], [11,9,21,9], [11,15,12,15]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,28]},
+    {"name":"OUT","at":[26,30]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,28]},
+    {"label":"V out","kind":"v","at":[26,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,39],"text":"Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05 Hz, 500.5 Hz, 2122 Hz). Gain at 1 kHz is about 10 (20 dB).","size":0.5}
+  ]
+}

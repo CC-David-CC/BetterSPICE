@@ -1184,6 +1184,150 @@
     "file": "op-amp-circuits/voltage-to-frequency-integrator.bsc"
   },
   {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "cascaded-stages-vs-single-gain-bandwidth",
+    "name": "Gain of 1000: one op-amp or two stages (gain-bandwidth)",
+    "description": "A 1 MHz gain-bandwidth op-amp has a closed-loop bandwidth of GBW / gain. One stage of gain 1000 therefore stops at 1 kHz, while two cascaded stages of gain 31.6 each reach about 20 kHz with the same total gain. Open the AC analysis and compare V one with V two.",
+    "file": "op-amp-circuits/cascaded-stages-vs-single-gain-bandwidth.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "bridge-instrumentation-amplifier",
+    "name": "Strain-gauge bridge with three-op-amp instrumentation amplifier",
+    "description": "A 5 V excited bridge of four 350 Ω gauges sits at a 2.5 V common mode; the small imbalance (a 5 mV, 5 Hz source in one arm, so 2.5 mV differential) is amplified by 1 + 2·25k/500 = 101 and the common mode is rejected by the matched difference stage. 2.5 mV in gives about 253 mV out, centred on 0 V.",
+    "file": "op-amp-circuits/bridge-instrumentation-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "difference-amp-cmrr-resistor-mismatch",
+    "name": "Difference amplifier: how resistor mismatch ruins common-mode rejection",
+    "description": "Both amplifiers see a 10 mV, 100 Hz signal riding on a 5 V, 1 kHz common-mode hum. With exact resistors (U1) the hum is cancelled; with R8 = 99 kΩ instead of 100 kΩ (U2, a 1 % error) 5 V × 0.917 % = 46 mV of the hum leaks through, almost half as large as the 100 mV signal.",
+    "file": "op-amp-circuits/difference-amp-cmrr-resistor-mismatch.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "integrator-with-reset-switch",
+    "name": "Integrator with reset switch (ramp and clear)",
+    "description": "A 1 V input into 10 kΩ and 100 nF integrates to -1 V per millisecond. Every 5 ms a switch across the capacitor closes for 0.5 ms and discharges it, so the output is a negative sawtooth reaching about -4.5 V; the switch is the reset every real integrator needs.",
+    "file": "op-amp-circuits/integrator-with-reset-switch.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "peak-detector-with-hold-and-reset",
+    "name": "Precision peak detector with hold and reset",
+    "description": "The diode inside the loop of A1 charges the 100 nF capacitor to the exact input peak (1 V). At 5 ms the input is attenuated to 0.5 V but the held value stays at 1 V: that is the hold. A reset pulse at 8 ms (which also grounds the input) dumps the capacitor, and the detector then locks onto the new peak of 0.5 V.",
+    "file": "op-amp-circuits/peak-detector-with-hold-and-reset.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "programmable-gain-inverting-amplifier",
+    "name": "Programmable-gain inverting amplifier (switched feedback)",
+    "description": "Four feedback resistors (10k, 20k, 50k, 100k) can be switched into the loop of an inverting amplifier with a 10 kΩ input resistor, giving gains of -1, -2, -5 and -10. A 100 mV, 1 kHz sine is amplified; every 3 ms the controller selects the next gain and the output grows from 100 mV to 1 V.",
+    "file": "op-amp-circuits/programmable-gain-inverting-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "transistor-log-amplifier-npn",
+    "name": "Logarithmic amplifier with a transistor in the feedback loop",
+    "description": "An NPN transistor with its base grounded and its collector at the virtual ground replaces the diode of the simple log amplifier: Vout = -(kT/q) ln(Iin / Is) over many decades because every collector-current ratio gives the same base-emitter step. Vin steps 0.01, 0.1, 1 and 10 V into 100 kΩ (100 nA to 100 µA): each decade moves the output by about 60 mV.",
+    "file": "op-amp-circuits/transistor-log-amplifier-npn.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "high-side-current-sense-opamp-mosfet",
+    "name": "High-side current sense with op-amp and MOSFET",
+    "description": "A 0.1 Ω shunt sits in the 12 V supply line of the load. The op-amp forces the same voltage across a 100 Ω resistor; the P-MOSFET passes that small current (I·0.1/100) to ground into 4.7 kΩ, so Vout = I × 0.1 × 4.7k/100 = 4.7 V per ampere, referenced to ground even though the shunt is at 12 V. A second load switches in at 5 ms.",
+    "file": "op-amp-circuits/high-side-current-sense-opamp-mosfet.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "4-20ma-current-loop-transmitter",
+    "name": "4-20 mA current-loop transmitter (0-5 V in)",
+    "description": "An op-amp and a MOSFET make a current sink with a 100 Ω sense resistor: the op-amp forces V(SENSE) = 0.4 V + 0.32 × Vin, so the loop current is 4 mA at 0 V in and 20 mA at 5 V in, whatever the 24 V loop sees (here 250 Ω of receiver). Vin steps through 0, 2.5 and 5 V.",
+    "file": "op-amp-circuits/4-20ma-current-loop-transmitter.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "4-20ma-receiver-with-fault-detect",
+    "name": "4-20 mA receiver: 0-5 V output and broken-loop alarm",
+    "description": "The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA.",
+    "file": "op-amp-circuits/4-20ma-receiver-with-fault-detect.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "electronic-load-constant-current",
+    "name": "Constant-current electronic load",
+    "description": "The op-amp drives a power MOSFET until the voltage across the 0.5 Ω sense resistor equals the set voltage, so the load draws Vset / 0.5 Ω whatever the source does. A source under test (8 to 16 V triangle behind 1 Ω) sweeps in voltage while the set voltage steps from 0.5 V to 1.0 V: the current holds 1 A and then 2 A.",
+    "file": "op-amp-circuits/electronic-load-constant-current.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "rail-splitter-virtual-ground",
+    "name": "Rail splitter: virtual ground from a single 12 V supply",
+    "description": "A divider sets half the supply (6 V) and the op-amp follower buffers it so it can both source and sink current: for 5 ms a 120 Ω load to ground draws 50 mA out of the buffer, then a 120 Ω load from the 12 V rail pushes 50 mA into it. The artificial ground stays within a few millivolts of 6 V both ways.",
+    "file": "op-amp-circuits/rail-splitter-virtual-ground.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "analog-computer-damped-oscillator",
+    "name": "Analog computer: solving a damped oscillator with op-amps",
+    "description": "Two integrators, an inverter and a summer solve x'' = -ω²x - 2ζωx' for ω = 1000 rad/s and ζ = 0.1: the second integrator starts at 1 V (the initial position) and its output rings at 159 Hz with the amplitude shrinking by 0.53 each period, exactly e^(-ζωT). Change RD (the damping resistor) to change ζ.",
+    "file": "op-amp-circuits/analog-computer-damped-oscillator.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "opamp-class-ab-output-booster",
+    "name": "Op-amp with complementary emitter-follower booster",
+    "description": "A complementary NPN/PNP pair inside the feedback loop lets an op-amp drive an 8 Ω load with 125 mA peaks. The pair alone would have a ±0.6 V dead zone (crossover distortion); with the loop closed around it the op-amp jumps across the dead zone and the 1 V, 1 kHz output stays a clean sine with gain 2.",
+    "file": "op-amp-circuits/opamp-class-ab-output-booster.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "comparator-pwm-modulator",
+    "name": "Comparator PWM modulator: triangle versus control voltage",
+    "description": "A 10 kHz triangle (0-5 V) is compared with a DC control voltage: the output is high while the control is above the triangle, so its duty equals Vc / 5 V. The control steps 1 V, 2.5 V, 4 V for 20 %, 50 % and 80 % duty; this is the modulator inside every PWM controller.",
+    "file": "op-amp-circuits/comparator-pwm-modulator.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "bipolar-to-unipolar-level-shifter",
+    "name": "Bipolar to unipolar level shifter for an ADC input",
+    "description": "An ADC that accepts 0-5 V cannot take a ±5 V signal. Two 10 kΩ resistors average the signal with a 5 V reference, giving (Vin + 5 V) / 2, and a follower buffers it: the ±5 V, 100 Hz sine becomes a 0-5 V sine centred on 2.5 V, with no output ever below ground.",
+    "file": "op-amp-circuits/bipolar-to-unipolar-level-shifter.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "zener-feedback-precision-limiter",
+    "name": "Precision limiter: back-to-back zeners in the feedback path",
+    "description": "An inverting amplifier of gain -2 with two zener diodes in series opposition across the feedback resistor: below the zener voltage the stage is linear, above it the zeners conduct and the output clamps at about ±(Vz + Vf), here near ±5.9 V. A 5 V, 1 kHz input (10 V output unclipped) is flattened on both peaks.",
+    "file": "op-amp-circuits/zener-feedback-precision-limiter.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "riaa-phono-preamp-equalization",
+    "name": "RIAA phono equalisation stage",
+    "description": "An inverting stage whose feedback network (100k, 14.54k + 21.87n and 7.5n in parallel) produces the three RIAA playback time constants 3180 µs, 318 µs and 75 µs: +19 dB at 20 Hz, 0 dB at 1 kHz, -19.6 dB at 20 kHz relative to 1 kHz, the exact inverse of the record cutting curve. Open the Bode plot.",
+    "file": "op-amp-circuits/riaa-phono-preamp-equalization.bsc"
+  },
+  {
     "category": "Oscillators",
     "family": "timing",
     "slug": "wien-bridge",

@@ -1,0 +1,64 @@
+{
+  "bsc": 1,
+  "name": "Programmable-gain inverting amplifier (switched feedback)",
+  "category": "Op-amp circuits",
+  "description": "Four feedback resistors (10k, 20k, 50k, 100k) can be switched into the loop of an inverting amplifier with a 10 kΩ input resistor, giving gains of -1, -2, -5 and -10. A 100 mV, 1 kHz sine is amplified; every 3 ms the controller selects the next gain and the output grows from 100 mV to 1 V.",
+  "sim": {"dt":0.000004,"speed":0.001,"vRange":1.5,"simulate":{"stop":0.012,"maxStep":0.000008}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,28],[8,32]],"p":{"amp":0.1,"freq":1000}},
+    {"id":"RIN","type":"res","pins":[[12,30],[16,30]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,31],[20,29],[26,30]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R0","type":"res","pins":[[21,11],[25,11]],"p":{"r":100000000}},
+    {"id":"RF1","type":"res","pins":[[12,19],[16,19]],"p":{"r":10000}},
+    {"id":"S1","type":"vswitch","pins":[[29,19],[33,19],[30,21],[32,21]],"p":{"von":2.5,"voff":2.5,"ron":1,"roff":1000000000000}},
+    {"id":"VC1","type":"vpulse","pins":[[55,28],[55,32]],"p":{"v1":0,"v2":5,"delay":0,"width":0.003,"period":0.012,"rise":1e-7,"fall":1e-7}},
+    {"id":"RF2","type":"res","pins":[[21,19],[25,19]],"p":{"r":20000}},
+    {"id":"S2","type":"vswitch","pins":[[37,19],[41,19],[38,21],[40,21]],"p":{"von":2.5,"voff":2.5,"ron":1,"roff":1000000000000}},
+    {"id":"VC2","type":"vpulse","pins":[[59,28],[59,32]],"p":{"v1":0,"v2":5,"delay":0.003,"width":0.003,"period":0.012,"rise":1e-7,"fall":1e-7}},
+    {"id":"RF3","type":"res","pins":[[29,11],[33,11]],"p":{"r":50000}},
+    {"id":"S3","type":"vswitch","pins":[[45,11],[49,11],[46,13],[48,13]],"p":{"von":2.5,"voff":2.5,"ron":1,"roff":1000000000000}},
+    {"id":"VC3","type":"vpulse","pins":[[63,28],[63,32]],"p":{"v1":0,"v2":5,"delay":0.006,"width":0.003,"period":0.012,"rise":1e-7,"fall":1e-7}},
+    {"id":"RF4","type":"res","pins":[[37,11],[41,11]],"p":{"r":100000}},
+    {"id":"S4","type":"vswitch","pins":[[53,11],[57,11],[54,13],[56,13]],"p":{"von":2.5,"voff":2.5,"ron":1,"roff":1000000000000}},
+    {"id":"VC4","type":"vpulse","pins":[[67,28],[67,32]],"p":{"v1":0,"v2":5,"delay":0.009000000000000001,"width":0.003,"period":0.012,"rise":1e-7,"fall":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,32]]},
+    {"id":"GND2","type":"gnd","pins":[[20,31]]},
+    {"id":"GND3","type":"gnd","pins":[[32,21]]},
+    {"id":"GND4","type":"gnd","pins":[[55,32]]},
+    {"id":"GND5","type":"gnd","pins":[[40,21]]},
+    {"id":"GND6","type":"gnd","pins":[[59,32]]},
+    {"id":"GND7","type":"gnd","pins":[[48,13]]},
+    {"id":"GND8","type":"gnd","pins":[[63,32]]},
+    {"id":"GND9","type":"gnd","pins":[[56,13]]},
+    {"id":"GND10","type":"gnd","pins":[[67,32]]}
+  ],
+  "wires": [
+    [16,30,17,30], [19,29,20,29], [20,11,21,11], [11,19,12,19], [20,19,21,19], [28,11,29,11],
+    [36,11,37,11], [8,28,12,28], [12,28,12,30], [25,17,25,19], [25,17,35,17], [35,17,35,19],
+    [35,19,37,19], [33,11,33,13], [33,13,43,13], [43,11,43,13], [43,11,45,11], [41,9,41,11],
+    [41,9,51,9], [51,9,51,11], [51,11,53,11], [16,19,16,21], [16,21,27,21], [27,19,27,21],
+    [27,19,29,19], [38,21,38,24], [38,24,59,24], [59,24,59,28], [54,13,54,16], [54,16,67,16],
+    [67,16,67,28], [30,21,30,28], [30,28,55,28], [46,13,46,17], [46,17,63,17], [63,17,63,28],
+    [26,30,34,30], [34,19,34,25], [34,25,34,30], [33,19,34,19], [34,25,42,25], [42,19,42,25],
+    [41,19,42,19], [42,19,50,19], [50,11,50,19], [49,11,50,11], [50,8,50,11], [50,8,58,8],
+    [58,8,58,11], [57,11,58,11], [42,16,42,19], [25,16,42,16], [25,11,25,16]
+  ],
+  "labels": [
+    {"name":"N","at":[17,30]},
+    {"name":"N","at":[19,29]},
+    {"name":"N","at":[20,11]},
+    {"name":"N","at":[11,19]},
+    {"name":"N","at":[20,19]},
+    {"name":"N","at":[28,11]},
+    {"name":"N","at":[36,11]},
+    {"name":"IN","at":[8,28]},
+    {"name":"OUT","at":[26,30]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,28]},
+    {"label":"V out","kind":"v","at":[26,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,39],"text":"Gain = -RF / 10k. Controls C1..C4 are one-hot: 10k for 0-3 ms, 20k for 3-6 ms, 50k, then 100k.\nThe 100 M resistor R0 only keeps the loop closed in the instant between two switches.","size":0.5}
+  ]
+}

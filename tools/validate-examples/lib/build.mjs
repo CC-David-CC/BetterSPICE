@@ -76,6 +76,11 @@ export class Circuit {
     this.gndN++;
     return this.add('GND' + this.gndN, 'gnd', [at]);
   }
+  /** Free text note on the sheet (graphics array): `at` is the top-left corner in grid units. */
+  text(at, text, size = 0.5, color, bold) {
+    (this.graphics ||= []).push({ kind: 'text', at: [at[0], at[1]], text: Array.isArray(text) ? text.join('\n') : text, size, ...(color ? { color } : {}), ...(bold ? { bold: true } : {}) });
+    return this;
+  }
   label(name, at) { this.labels.push({ name, at: [at[0], at[1]] }); return this; }
   v(label, at) { this.probes.push({ label, kind: 'v', at: [at[0], at[1]] }); return this; }
   vd(label, at, ref) { this.probes.push({ label, kind: 'vd', at: [at[0], at[1]], ref: [ref[0], ref[1]] }); return this; }
@@ -134,6 +139,7 @@ export class Circuit {
     const doc = { bsc: 1, name: m.name, category: m.category, description: m.description, sim: m.sim, parts: this.parts, wires: out };
     if (this.labels.length) doc.labels = this.labels;
     doc.probes = this.probes;
+    if (this.graphics?.length) doc.graphics = this.graphics;
     return doc;
   }
 }

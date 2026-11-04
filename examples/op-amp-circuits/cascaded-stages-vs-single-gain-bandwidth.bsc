@@ -1,0 +1,48 @@
+{
+  "bsc": 1,
+  "name": "Gain of 1000: one op-amp or two stages (gain-bandwidth)",
+  "category": "Op-amp circuits",
+  "description": "A 1 MHz gain-bandwidth op-amp has a closed-loop bandwidth of GBW / gain. One stage of gain 1000 therefore stops at 1 kHz, while two cascaded stages of gain 31.6 each reach about 20 kHz with the same total gain. Open the AC analysis and compare V one with V two.",
+  "sim": {"dt":0.000002,"speed":0.00025,"vRange":2,"simulate":{"stop":0.003,"maxStep":0.000004},"ac":{"source":"V1","fStart":10,"fStop":1000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,16],[8,20]],"p":{"amp":0.001,"freq":500}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[12,19],[12,17],[18,18]],"p":{"gain":1000000,"gbw":1000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R1","type":"res","pins":[[13,9],[17,9]],"p":{"r":999000}},
+    {"id":"R2","type":"res","pins":[[8,26],[8,30]],"p":{"r":1000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[12,38],[12,36],[18,37]],"p":{"gain":1000000,"gbw":1000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R3","type":"res","pins":[[13,28],[17,28]],"p":{"r":30600}},
+    {"id":"R4","type":"res","pins":[[8,46],[8,50]],"p":{"r":1000}},
+    {"id":"U3","type":"opamp","variant":"3pin","pins":[[22,38],[22,36],[28,37]],"p":{"gain":1000000,"gbw":1000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R5","type":"res","pins":[[23,28],[27,28]],"p":{"r":30600}},
+    {"id":"R6","type":"res","pins":[[15,46],[15,50]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,20]]},
+    {"id":"GND2","type":"gnd","pins":[[8,30]]},
+    {"id":"GND3","type":"gnd","pins":[[8,50]]},
+    {"id":"GND4","type":"gnd","pins":[[15,50]]}
+  ],
+  "wires": [
+    [8,15,8,16], [11,19,12,19], [11,38,12,38], [18,18,19,18], [19,9,19,18], [17,9,19,9],
+    [28,37,29,37], [29,28,29,37], [27,28,29,28], [18,37,19,37], [19,37,19,38], [19,38,22,38],
+    [19,28,19,37], [17,28,19,28], [11,36,12,36], [11,28,11,36], [11,28,13,28], [6,36,11,36],
+    [6,36,6,46], [6,46,8,46], [21,36,22,36], [21,28,21,36], [21,28,23,28], [20,36,21,36],
+    [20,36,20,46], [15,46,20,46], [11,17,12,17], [12,9,13,9], [8,25,8,26]
+  ],
+  "labels": [
+    {"name":"IN","at":[8,15]},
+    {"name":"IN","at":[11,19]},
+    {"name":"IN","at":[11,38]},
+    {"name":"N1","at":[11,17]},
+    {"name":"N1","at":[12,9]},
+    {"name":"N1","at":[8,25]},
+    {"name":"ONE","at":[18,18]},
+    {"name":"TWO","at":[28,37]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,16]},
+    {"label":"V one","kind":"v","at":[18,18]},
+    {"label":"V two","kind":"v","at":[28,37]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,57],"text":"Both outputs have gain 1000 at low frequency (1 mV in, 1 V out at 500 Hz).\nAC analysis: V one is -3 dB at about 1 kHz, V two at about 20 kHz. Splitting gain across stages buys bandwidth.","size":0.5}
+  ]
+}

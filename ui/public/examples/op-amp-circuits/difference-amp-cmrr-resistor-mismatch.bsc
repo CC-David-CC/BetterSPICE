@@ -1,0 +1,51 @@
+{
+  "bsc": 1,
+  "name": "Difference amplifier: how resistor mismatch ruins common-mode rejection",
+  "category": "Op-amp circuits",
+  "description": "Both amplifiers see a 10 mV, 100 Hz signal riding on a 5 V, 1 kHz common-mode hum. With exact resistors (U1) the hum is cancelled; with R8 = 99 kΩ instead of 100 kΩ (U2, a 1 % error) 5 V × 0.917 % = 46 mV of the hum leaks through, almost half as large as the 100 mV signal.",
+  "sim": {"dt":0.00001,"speed":0.002,"vRange":0.5,"simulate":{"stop":0.02,"maxStep":0.00002}},
+  "parts": [
+    {"id":"VC","type":"vsin","pins":[[8,19],[8,23]],"p":{"amp":5,"freq":1000}},
+    {"id":"VD","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.01,"freq":100}},
+    {"id":"R1","type":"res","pins":[[12,17],[16,17]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[12,11],[16,11]],"p":{"r":100000}},
+    {"id":"R3","type":"res","pins":[[12,23],[16,23]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[14,29],[14,33]],"p":{"r":100000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,22],[20,20],[26,21]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R5","type":"res","pins":[[12,45],[16,45]],"p":{"r":10000}},
+    {"id":"R6","type":"res","pins":[[12,39],[16,39]],"p":{"r":100000}},
+    {"id":"R7","type":"res","pins":[[12,51],[16,51]],"p":{"r":10000}},
+    {"id":"R8","type":"res","pins":[[14,57],[14,61]],"p":{"r":99000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[20,46],[20,44],[26,45]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[14,33]]},
+    {"id":"GND3","type":"gnd","pins":[[14,61]]}
+  ],
+  "wires": [
+    [8,18,8,19], [8,13,8,14], [11,17,12,17], [11,45,12,45], [8,8,8,9], [11,23,12,23],
+    [11,51,12,51], [16,22,16,23], [16,22,20,22], [16,23,16,29], [14,29,16,29], [16,44,16,45],
+    [16,44,20,44], [16,43,16,44], [12,43,16,43], [12,39,12,43], [16,39,27,39], [27,39,27,45],
+    [26,45,27,45], [16,17,16,20], [16,20,20,20], [16,13,16,17], [12,13,16,13], [12,11,12,13],
+    [16,51,16,57], [14,57,16,57], [16,46,16,51], [16,46,20,46], [16,11,27,11], [27,11,27,21],
+    [26,21,27,21]
+  ],
+  "labels": [
+    {"name":"INN","at":[8,18]},
+    {"name":"INN","at":[8,14]},
+    {"name":"INN","at":[11,17]},
+    {"name":"INN","at":[11,45]},
+    {"name":"INP","at":[8,8]},
+    {"name":"INP","at":[11,23]},
+    {"name":"INP","at":[11,51]},
+    {"name":"O1","at":[16,11]},
+    {"name":"O2","at":[16,39]}
+  ],
+  "probes": [
+    {"label":"V O1","kind":"v","at":[16,11]},
+    {"label":"V O2","kind":"v","at":[16,39]},
+    {"label":"V hum","kind":"v","at":[8,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,68],"text":"Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted: 5 V of 1 kHz hum on both inputs.\nV O1 (matched) shows a clean 100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about 46 mV on top.","size":0.5}
+  ]
+}

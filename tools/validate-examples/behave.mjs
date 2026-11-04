@@ -9,15 +9,42 @@ import { join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const bin = join(root, 'target/release/bspice.exe');
+const bin = process.env.BSPICE_EXE || join(root, 'target/release/bspice.exe');
 // Expected behaviour: generators in examples/_src may export `checks = { slug: R => [failure messages] }`.
-const checks = {};
+const checks = {}, acChecks = {};
 for (const f of readdirSync(join(root, 'examples/_src')).filter(n => n.endsWith('.mjs') && !n.startsWith('_'))) {
   const mod = await import(pathToFileURL(join(root, 'examples/_src', f)).href);
   Object.assign(checks, mod.checks || {});
+  Object.assign(acChecks, mod.acChecks || {});
 }
+/** AC sweep result: db(net, f) / ph(net, f) interpolate on log f; find(net, fn) first frequency where fn(db) holds. */
+class AcRun {
+  constructor(r, nm = {}) { this.logs = []; this.f = r.f; this.s = new Map((r.series || []).map(x => [x.name, x])); this.nm = nm; }
+  ser(net) {
+    let x = this.s.get(net.startsWith('V(') ? net : `V(${net})`);
+    if (!x) for (const q of this.nm[net] || []) { x = this.s.get(`V(N@${q[0]},${q[1]})`); if (x) break; }
+    if (!x) throw new Error('no ac trace ' + net); return x;
+  }
+  at(net, f, key) {
+    const x = this.ser(net)[key], F = this.f; if (f <= F[0]) return x[0]; if (f >= F[F.length - 1]) return x[x.length - 1];
+    let lo = 0, hi = F.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (F[m] <= f) lo = m; else hi = m; }
+    const u = Math.log(f / F[lo]) / Math.log(F[hi] / F[lo]); return x[lo] + u * (x[hi] - x[lo]);
+  }
+  db(net, f) { return this.at(net, f, 'mag_db'); }
+  ph(net, f) { return this.at(net, f, 'phase_deg'); }
+  /** frequency where the trace first crosses `level` dB (rising or falling), log-interpolated; NaN if never */
+  cross(net, level, from = 0) {
+    const x = this.ser(net).mag_db, F = this.f;
+    for (let i = 1; i < F.length; i++) if (F[i] > from && (x[i - 1] - level) * (x[i] - level) <= 0 && x[i - 1] !== x[i]) return F[i - 1] * (F[i] / F[i - 1]) ** ((level - x[i - 1]) / (x[i] - x[i - 1]));
+    return NaN;
+  }
+  peak(net) { const x = this.ser(net).mag_db; let k = 0; for (let i = 1; i < x.length; i++) if (x[i] > x[k]) k = i; return { f: this.f[k], db: x[k] }; }
+  near(net, f, want, tol, what = net) { const g = this.db(net, f); this.logs.push(`${what} @${f} Hz = ${g.toFixed(2)} dB (want ${want})`); return Math.abs(g - want) <= tol ? [] : [`${what} at ${f} Hz: ${g.toFixed(2)} dB, expected ${want} +- ${tol}`]; }
+  nearF(label, got, want, relTol) { this.logs.push(`${label} = ${got.toPrecision(4)} Hz (want ${want})`); return Math.abs(got / want - 1) <= relTol ? [] : [`${label}: ${got.toPrecision(4)} Hz, expected ${want} Hz +- ${relTol * 100} %`]; }
+}
+
 class Run {
-  constructor(r, nm = {}) { this.series = new Map(); for (const s of r.series || []) this.series.set(s.name, s.values); this.time = r.t || []; this.nm = nm; }
+  constructor(r, nm = {}) { this.logs = []; this.series = new Map(); for (const s of r.series || []) this.series.set(s.name, s.values); this.time = r.t || []; this.nm = nm; }
   get(net) {
     let v = this.series.get(net.startsWith('V(') || net.startsWith('I(') ? net : `V(${net})`);
     if (!v) for (const q of this.nm[net] || []) { v = this.series.get(`V(N@${q[0]},${q[1]})`); if (v) break; } // unlabelled net of a generated layout
@@ -32,7 +59,7 @@ class Run {
   b(net, t, thr = 2.5) { return this.v(net, t) > thr ? 1 : 0; }
   /** value of a group of nets as an integer, first net = LSB */
   word(nets, t, thr = 2.5) { return nets.reduce((a, n, k) => a | (this.b(n, t, thr) << k), 0); }
-  win(net, t0, t1) { const x = this.get(net), T = this.time; let lo = Infinity, hi = -Infinity, sum = 0, n = 0; for (let i = 0; i < T.length; i++) if (T[i] >= t0 && T[i] <= t1) { const y = x[i]; if (y < lo) lo = y; if (y > hi) hi = y; sum += y; n++; } return { min: lo, max: hi, mean: n ? sum / n : NaN, n }; }
+  win(net, t0, t1) { const x = this.get(net), T = this.time; let lo = Infinity, hi = -Infinity, sum = 0, n = 0; for (let i = 0; i < T.length; i++) if (T[i] >= t0 && T[i] <= t1) { const y = x[i]; if (y < lo) lo = y; if (y > hi) hi = y; sum += y; n++; } this.logs.push(`win ${net} ${t0.toExponential(1)}..${t1.toExponential(1)}: min ${lo.toPrecision(4)} max ${hi.toPrecision(4)} mean ${(sum / n).toPrecision(4)}`); return { min: lo, max: hi, mean: n ? sum / n : NaN, n }; }
   /** rising crossings of the mid level between t0 and t1 -> frequency estimate (Hz) */
   freq(net, t0 = 0, t1 = Infinity, thr = 2.5) { const x = this.get(net), T = this.time; const c = []; for (let i = 1; i < T.length; i++) if (T[i] >= t0 && T[i] <= t1 && x[i - 1] <= thr && x[i] > thr) c.push(T[i]); return c.length < 2 ? 0 : (c.length - 1) / (c[c.length - 1] - c[0]); }
   /** n consecutive states of length `period`; fn(k) -> {net: expectedBit | [expected word nets...]}; sampled at phase*period */
@@ -65,7 +92,7 @@ class Run {
   duty(net, t0, t1, thr = 2.5) {
     const x = this.get(net), T = this.time; let hi = 0, tot = 0;
     for (let i = 1; i < T.length; i++) { const a = Math.max(T[i - 1], t0), b = Math.min(T[i], t1); if (b <= a) continue; const d = b - a; tot += d; if (x[i - 1] > thr && x[i] > thr) hi += d; else if ((x[i - 1] > thr) !== (x[i] > thr)) hi += d / 2; }
-    return tot ? hi / tot : 0;
+    const dd = tot ? hi / tot : 0; this.logs.push(`duty ${net} ${t0.toExponential(1)}..${t1.toExponential(1)} = ${dd.toFixed(4)}`); return dd;
   }
   /** crossing times of `net` through thr (dir 'rise' | 'fall' | 'both') */
   edges(net, dir = 'rise', thr = 2.5) {
@@ -105,7 +132,15 @@ class Run {
     }
     return bad.slice(0, 6);
   }
-  near(net, t, want, tol, what = net) { const g = this.v(net, t); return Math.abs(g - want) <= tol ? [] : [`${what} at t=${t.toExponential(2)}: ${g.toFixed(3)}, expected ${want} +- ${tol}`]; }
+  /** amplitude of the component of `net` at frequency f over [t0, t1] (trapezoid correlation with sin / cos; use whole periods) */
+  amp(net, f, t0, t1) {
+    const x = this.get(net), T = this.time; let a = 0, b = 0, w = 2 * Math.PI * f;
+    for (let i = 1; i < T.length; i++) { const p = Math.max(T[i - 1], t0), q = Math.min(T[i], t1); if (q <= p) continue; const y0 = x[i - 1] + (x[i] - x[i - 1]) * (p - T[i - 1]) / (T[i] - T[i - 1]), y1 = x[i - 1] + (x[i] - x[i - 1]) * (q - T[i - 1]) / (T[i] - T[i - 1]); a += 0.5 * (y0 * Math.sin(w * p) + y1 * Math.sin(w * q)) * (q - p); b += 0.5 * (y0 * Math.cos(w * p) + y1 * Math.cos(w * q)) * (q - p); }
+    const L = t1 - t0, res = 2 * Math.hypot(a, b) / L; this.logs.push(`amp ${net} @${f} Hz = ${res.toPrecision(4)}`); return res;
+  }
+  /** value of the first trace at time t as number; shorthand for checks: R.v(net, t) */
+  in(net, t, lo, hi, what = net) { const g = this.v(net, t); this.logs.push(`${what} @${t.toExponential(2)} = ${g.toPrecision(4)}`); return g >= lo && g <= hi ? [] : [`${what} at t=${t.toExponential(2)}: ${g.toFixed(4)}, expected ${lo}..${hi}`]; }
+  near(net, t, want, tol, what = net) { const g = this.v(net, t); this.logs.push(`${what} @${t.toExponential(2)} = ${g.toPrecision(4)} (want ${want})`); return Math.abs(g - want) <= tol ? [] : [`${what} at t=${t.toExponential(2)}: ${g.toFixed(3)}, expected ${want} +- ${tol}`]; }
 }
 
 let netmap = {};
@@ -118,7 +153,7 @@ for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--quiet') continue;
   if (a === '--all') list.push(...index);
-  else if (a === '--checked') list.push(...index.filter(e => checks[e.slug]));
+  else if (a === '--checked') list.push(...index.filter(e => checks[e.slug] || acChecks[e.slug]));
   else if (a === '--cat') { const c = args[++i]; list.push(...index.filter(e => e.category === c)); }
   else if (a === '--from') { const f = readFileSync(args[++i], 'utf8').split(/\s+/).filter(Boolean); for (const s of f) list.push(...index.filter(e => e.slug === s)); }
   else { const e = index.find(e => e.slug === a || e.file === a); if (e) list.push(e); else console.log('unknown', a); }
@@ -148,10 +183,21 @@ for (const e of list) {
   for (const d of (r.diags || []).filter(d => d.severity === 'error')) console.log('   tran:', d.code, d.message);
   if (checks[e.slug]) {
     let bad2 = [];
-    try { bad2 = checks[e.slug](new Run(r, netmap[e.slug] || {}), doc) || []; } catch (err) { bad2 = ['check threw: ' + err.message]; }
+    const RR = new Run(r, netmap[e.slug] || {});
+    try { bad2 = checks[e.slug](RR, doc) || []; } catch (err) { bad2 = ['check threw: ' + err.message]; }
     if (bad2.length) { fails++; console.log('   CHECK FAILED:'); for (const m of bad2.slice(0, 8)) console.log('     ' + m); } else console.log('   check passed');
+    if (process.env.BEHAVE_LOG) for (const m of RR.logs) console.log('     measured: ' + m);
   }
-  for (const s of (quiet && checks[e.slug] ? [] : (r.series || []))) {
+  if (acChecks[e.slug]) {
+    const a = doc.sim?.ac || {};
+    const ar = run(['ac', file, '--source', a.source, '--fstart', String(a.fStart), '--fstop', String(a.fStop), '--ppd', '40', '--out', 'json']);
+    let bad3 = [];
+    const AR = new AcRun(JSON.parse(ar.out), netmap[e.slug] || {});
+    try { bad3 = acChecks[e.slug](AR, doc) || []; } catch (err) { bad3 = ['ac check threw: ' + err.message + ' ' + ar.out.slice(0, 200)]; }
+    if (bad3.length) { fails++; console.log('   AC CHECK FAILED:'); for (const m of bad3.slice(0, 8)) console.log('     ' + m); } else console.log('   ac check passed');
+    if (process.env.BEHAVE_LOG) for (const m of AR.logs) console.log('     measured: ' + m);
+  }
+  for (const s of (quiet && (checks[e.slug] || acChecks[e.slug]) ? [] : (r.series || []))) {
     if (!s.values?.length || s.name === 'time' || /^V\(N@/.test(s.name) || /^I\(.*\./.test(s.name)) continue;
     if (/^I\(/.test(s.name) && !(doc.probes || []).some(p => p.kind === 'i' && s.name === `I(${p.part})`)) continue;
     const x = s.values; let lo = Infinity, hi = -Infinity;

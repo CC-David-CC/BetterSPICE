@@ -1,0 +1,59 @@
+{
+  "bsc": 1,
+  "name": "Precision peak detector with hold and reset",
+  "category": "Op-amp circuits",
+  "description": "The diode inside the loop of A1 charges the 100 nF capacitor to the exact input peak (1 V). At 5 ms the input is attenuated to 0.5 V but the held value stays at 1 V: that is the hold. A reset pulse at 8 ms (which also grounds the input) dumps the capacitor, and the detector then locks onto the new peak of 0.5 V.",
+  "sim": {"dt":0.000002,"speed":0.001,"vRange":1.5,"simulate":{"stop":0.011,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,10],[8,14]],"p":{"amp":1,"freq":1000}},
+    {"id":"RS","type":"res","pins":[[12,12],[16,12]],"p":{"r":10000}},
+    {"id":"SA","type":"vswitch","pins":[[12,23],[16,23],[13,25],[15,25]],"p":{"von":2.5,"voff":2.5,"ron":0.01,"roff":1000000000}},
+    {"id":"RA","type":"res","pins":[[20,21],[20,25]],"p":{"r":10000}},
+    {"id":"VA","type":"vpwl","pins":[[8,21],[8,25]],"p":{"points":[[0,0],[0.005,0],[0.0050001,5],[1,5]]}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,13],[20,11],[26,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"D1","type":"diode","pins":[[30,12],[34,12]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"CH","type":"cap","pins":[[32,21],[32,25]],"p":{"c":1e-7}},
+    {"id":"SR","type":"vswitch","pins":[[36,23],[40,23],[37,25],[39,25]],"p":{"von":2.5,"voff":2.5,"ron":50,"roff":1000000000000}},
+    {"id":"SG","type":"vswitch","pins":[[21,33],[25,33],[22,35],[24,35]],"p":{"von":2.5,"voff":2.5,"ron":0.01,"roff":1000000000000}},
+    {"id":"VRS","type":"vpulse","pins":[[8,31],[8,35]],"p":{"v1":0,"v2":5,"delay":0.008,"width":0.0004,"period":1,"rise":1e-7,"fall":1e-7}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[38,13],[38,11],[44,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[15,25]]},
+    {"id":"GND3","type":"gnd","pins":[[20,25]]},
+    {"id":"GND4","type":"gnd","pins":[[8,25]]},
+    {"id":"GND5","type":"gnd","pins":[[32,25]]},
+    {"id":"GND6","type":"gnd","pins":[[40,23]]},
+    {"id":"GND7","type":"gnd","pins":[[39,25]]},
+    {"id":"GND8","type":"gnd","pins":[[25,33]]},
+    {"id":"GND9","type":"gnd","pins":[[24,35]]},
+    {"id":"GND10","type":"gnd","pins":[[8,35]]}
+  ],
+  "wires": [
+    [16,12,17,12], [11,23,12,23], [19,13,20,13], [20,33,21,33], [37,25,37,26], [22,35,22,36],
+    [8,30,8,31], [26,12,30,12], [8,10,12,10], [12,10,12,12], [16,23,17,23], [17,21,17,23],
+    [17,21,20,21], [37,11,38,11], [37,9,37,11], [37,9,45,9], [45,9,45,12], [44,12,45,12],
+    [13,25,13,28], [6,28,13,28], [6,21,6,28], [6,21,8,21], [19,11,20,11], [19,9,19,11],
+    [19,9,34,9], [34,9,34,12], [34,12,34,13], [34,13,38,13], [34,13,34,21], [32,21,34,21],
+    [34,21,34,23], [34,23,36,23]
+  ],
+  "labels": [
+    {"name":"IN","at":[17,12]},
+    {"name":"IN","at":[11,23]},
+    {"name":"IN","at":[19,13]},
+    {"name":"IN","at":[20,33]},
+    {"name":"RST","at":[37,26]},
+    {"name":"RST","at":[22,36]},
+    {"name":"RST","at":[8,30]},
+    {"name":"PK","at":[20,11]},
+    {"name":"OUT","at":[38,11]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[16,12]},
+    {"label":"V PK","kind":"v","at":[20,11]},
+    {"label":"V out","kind":"v","at":[38,11]},
+    {"label":"V reset","kind":"v","at":[37,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,42],"text":"A1 + D1 + CH: peak detector with no diode drop. SR resets it, SG also grounds the input during the reset.\nAt 5 ms the input halves (SA) and V PK stays at 1 V; after the reset at 8 ms it follows the new, lower peak.","size":0.5}
+  ]
+}
