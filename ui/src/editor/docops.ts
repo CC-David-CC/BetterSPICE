@@ -850,6 +850,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       const src = op.part;
       const info = CATALOG[src.type];
       const taken = new Set(doc.parts.map(p => p.id));
+      if (typeof src.id === 'string' && /[\s:/]/.test(src.id)) throw new Error(`Part id "${src.id}": a part id cannot hold spaces, ":" or "/".`);
       let id = typeof src.id === 'string' && src.id && !taken.has(src.id) ? src.id : nextId(doc, src.type);
       const variant = src.variant ?? defaultVariant(src.type);
       const p = { ...(info ? info.params : {}), ...(variant && info?.variantParams?.[variant] || {}), ...(src.p || {}) };
@@ -1102,6 +1103,11 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
 
 /** 'set' on power flags, globals, ports, graphics and sheets (e.g. rename a net, edit a text). */
 function setExtra(doc: BscDoc, id: string, key: string, value: unknown): OpResult | null {
+  // what normalizeDoc asks of a file: an empty name or a fractional point here gave a circuit that saved but did not open
+  if (/^(pw|g|po):/.test(id) && (key === 'net' || key === 'name')) need(isName(value), `${key} must be a name`, value);
+  if (/^(pw|g|po|sh):/.test(id) && key === 'at') needPt(value, 'at');
+  if (id.startsWith('sh:') && key === 'size') needPt(value, 'size');
+  if (id.startsWith('gr:') && key === 'at') need(isNumPt(value), 'at must be an [x, y] point', value);
   const upd = <T>(list: T[] | undefined, idOf: (t: T, i: number) => string): T[] | null => {
     if (!list) return null;
     const i = list.findIndex((t, k) => idOf(t, k) === id);
