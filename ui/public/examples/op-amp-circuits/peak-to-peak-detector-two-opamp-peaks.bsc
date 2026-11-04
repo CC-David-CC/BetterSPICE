@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "Peak-to-peak detector: positive and negative precision peak holds and a subtractor",
+  "category": "Op-amp circuits",
+  "description": "Two precision peak detectors (a diode in each op-amp loop, a hold capacitor and a follower), one for the positive and one for the negative peaks, feed a difference amplifier: the output is Vpp whatever the DC level of the signal. The input is a 1 kHz sine of 1 V amplitude riding on 0.3 V of DC; the peaks are +1.3 V and -0.7 V and the output reads 2.02 V (each held peak is within 10 mV of the true one: the diode loops overshoot slightly).",
+  "sim": {"dt":0.000002,"speed":0.0008,"vRange":3,"simulate":{"stop":0.008,"maxStep":0.000004}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[11,25],[11,29]],"p":{"amp":1,"freq":1000,"offset":0.3}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[8,13],[8,11],[14,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"D1","type":"diode","pins":[[22,12],[26,12]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C1","type":"cap","pins":[[24,22],[24,26]],"p":{"c":1e-7}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[34,13],[34,11],[40,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"U3","type":"opamp","variant":"3pin","pins":[[8,52],[8,50],[14,51]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"D2","type":"diode","pins":[[22,51],[26,51]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"C2","type":"cap","pins":[[24,61],[24,65]],"p":{"c":1e-7}},
+    {"id":"U4","type":"opamp","variant":"3pin","pins":[[34,52],[34,50],[40,51]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R1","type":"res","pins":[[48,22],[52,22]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[48,12],[52,12]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[48,48],[52,48]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[50,58],[50,62]],"p":{"r":10000}},
+    {"id":"U5","type":"opamp","variant":"3pin","pins":[[47,36],[47,34],[53,35]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[11,29]]},
+    {"id":"GND2","type":"gnd","pins":[[24,26]]},
+    {"id":"GND3","type":"gnd","pins":[[24,65]]},
+    {"id":"GND4","type":"gnd","pins":[[50,62]]}
+  ],
+  "wires": [
+    [7,11,8,11], [26,12,27,12], [24,21,24,22], [33,13,34,13], [7,50,8,50], [21,51,22,51],
+    [24,60,24,61], [33,52,34,52], [14,12,22,12], [14,51,15,51], [15,49,15,51], [15,49,26,49],
+    [26,49,26,51], [52,12,54,12], [54,12,54,35], [53,35,54,35], [52,20,52,22], [48,20,52,20],
+    [48,12,48,20], [46,20,48,20], [46,20,46,34], [46,34,47,34], [52,48,52,50], [52,50,52,58],
+    [50,58,52,58], [46,50,52,50], [46,36,46,50], [46,36,47,36], [7,25,11,25], [7,13,7,25],
+    [7,13,8,13], [2,25,7,25], [2,25,2,52], [2,52,8,52], [33,50,34,50], [33,48,33,50],
+    [33,48,41,48], [41,48,41,51], [40,51,41,51], [41,22,41,48], [41,22,48,22], [33,11,34,11],
+    [33,9,33,11], [33,9,41,9], [41,9,41,10], [41,10,41,12], [40,12,41,12], [41,10,55,10],
+    [55,10,55,38], [48,38,55,38], [48,38,48,48]
+  ],
+  "labels": [
+    {"name":"PK","at":[7,11]},
+    {"name":"PK","at":[27,12]},
+    {"name":"PK","at":[24,21]},
+    {"name":"PK","at":[33,13]},
+    {"name":"NK","at":[7,50]},
+    {"name":"NK","at":[21,51]},
+    {"name":"NK","at":[24,60]},
+    {"name":"NK","at":[33,52]},
+    {"name":"IN","at":[11,25]},
+    {"name":"PKB","at":[34,11]},
+    {"name":"NKB","at":[34,50]},
+    {"name":"PP","at":[52,12]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[11,25]},
+    {"label":"PKB","kind":"v","at":[34,11]},
+    {"label":"NKB","kind":"v","at":[34,50]},
+    {"label":"V pp","kind":"v","at":[52,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,72],"text":"PKB (positive peak) settles to +1.3 V, NKB (negative peak) to -0.7 V; V pp = PKB - NKB = 2.02 V (independent of the 0.3 V offset).","size":0.5}
+  ]
+}

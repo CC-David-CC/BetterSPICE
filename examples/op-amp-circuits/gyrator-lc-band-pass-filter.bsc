@@ -1,0 +1,38 @@
+{
+  "bsc": 1,
+  "name": "Band-pass filter with a gyrator instead of an inductor",
+  "category": "Op-amp circuits",
+  "description": "The gyrator (a follower, 100 Ω, 1 MΩ and 10 nF) makes node A behave like a 1 H inductor in series with 100 Ω; with a 1 µF capacitor in parallel and a 10 kΩ source it forms a parallel-resonant band-pass at about 160 Hz with no real coil. The AC analysis follows the exact transfer function of this network within a fraction of a dB.",
+  "sim": {"dt":0.00002,"speed":0.01,"vRange":1,"simulate":{"stop":0.1,"maxStep":0.00004},"ac":{"source":"V1","fStart":10,"fStop":5000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":1,"freq":160}},
+    {"id":"RS","type":"res","pins":[[16,19],[20,19]],"p":{"r":10000}},
+    {"id":"CT","type":"cap","pins":[[18,29],[18,33]],"p":{"c":0.000001}},
+    {"id":"R1","type":"res","pins":[[28,9],[32,9]],"p":{"r":100}},
+    {"id":"C1","type":"cap","pins":[[28,19],[32,19]],"p":{"c":1e-8}},
+    {"id":"R2","type":"res","pins":[[30,29],[30,33]],"p":{"r":1000000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[40,20],[40,18],[46,19]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,21]]},
+    {"id":"GND2","type":"gnd","pins":[[18,33]]},
+    {"id":"GND3","type":"gnd","pins":[[30,33]]}
+  ],
+  "wires": [
+    [20,19,21,19], [18,28,18,29], [27,9,28,9], [27,19,28,19], [8,17,16,17], [16,17,16,19],
+    [32,19,32,20], [32,20,40,20], [32,20,32,29], [30,29,32,29], [32,9,32,18], [32,18,39,18],
+    [39,18,40,18], [39,16,39,18], [39,16,47,16], [47,16,47,19], [46,19,47,19]
+  ],
+  "labels": [
+    {"name":"A","at":[21,19]},
+    {"name":"A","at":[18,28]},
+    {"name":"A","at":[27,9]},
+    {"name":"A","at":[27,19]},
+    {"name":"SRC","at":[8,17]}
+  ],
+  "probes": [
+    {"label":"V src","kind":"v","at":[8,17]},
+    {"label":"V a","kind":"v","at":[20,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,40],"text":"Z(A) = R1 (1 + s R2 C1) / (1 + s R1 C1) is R1 in series with L = R1 R2 C1 = 1 H below 16 kHz. f0 = 1 / (2 pi sqrt(L CT)) = 159 Hz.","size":0.5}
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "bsc": 1,
+  "name": "Synchronous (lock-in) detector with the reference in phase",
+  "category": "Op-amp circuits",
+  "description": "A 1 kHz signal of 1 V amplitude hides next to a 1.7 kHz interferer of 0.5 V. A sign-changing amplifier (gain +1 or -1 under control of a 1 kHz reference square wave) multiplies the input by ±1 in step with the signal and an RC filter keeps the mean: with the reference in phase the mean of |signal| is 2/π = 0.637 V, while the interferer averages to zero.",
+  "sim": {"dt":0.00001,"speed":0.05,"vRange":1.5,"simulate":{"stop":0.5,"maxStep":0.00002}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,23],[8,27]],"p":{"amp":1,"freq":1000,"phase":0}},
+    {"id":"V2","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":0.5,"freq":1700}},
+    {"id":"VR","type":"vsquare","pins":[[8,37],[8,41]],"p":{"vlo":0,"vhi":5,"freq":1000}},
+    {"id":"GN","type":"gate","variant":"inv","pins":[[16,39],[22,39]]},
+    {"id":"VC","type":"vdc","pins":[[8,51],[8,55]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[30,21],[34,21]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[30,11],[34,11]],"p":{"r":10000}},
+    {"id":"S1","type":"vswitch","pins":[[30,33],[34,33],[31,35],[33,35]],"p":{"von":2.5,"voff":2,"ron":1,"roff":1000000000000}},
+    {"id":"S2","type":"vswitch","pins":[[30,47],[34,47],[31,49],[33,49]],"p":{"von":2.5,"voff":2,"ron":1,"roff":1000000000000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[42,26],[42,24],[48,25]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RF","type":"res","pins":[[56,25],[60,25]],"p":{"r":100000}},
+    {"id":"CF","type":"cap","pins":[[58,37],[58,41]],"p":{"c":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[8,27]]},
+    {"id":"GND2","type":"gnd","pins":[[8,41]]},
+    {"id":"GND3","type":"gnd","pins":[[8,55]]},
+    {"id":"GND4","type":"gnd","pins":[[33,35]]},
+    {"id":"GND5","type":"gnd","pins":[[34,47]]},
+    {"id":"GND6","type":"gnd","pins":[[33,49]]},
+    {"id":"GND7","type":"gnd","pins":[[58,41]]}
+  ],
+  "wires": [
+    [8,36,8,37], [15,39,16,39], [31,35,31,36], [22,39,23,39], [31,49,31,50], [8,50,8,51],
+    [8,13,8,23], [60,25,60,37], [58,37,60,37], [34,21,34,24], [34,24,42,24], [34,19,34,21],
+    [30,19,34,19], [30,11,30,19], [34,33,35,33], [35,26,35,31], [35,31,35,33], [35,26,42,26],
+    [28,31,35,31], [28,31,28,47], [28,47,30,47], [34,11,49,11], [49,11,49,25], [48,25,49,25],
+    [49,25,56,25], [8,9,10,9], [10,9,10,21], [10,21,29,21], [29,21,30,21], [29,21,29,33],
+    [29,33,30,33]
+  ],
+  "labels": [
+    {"name":"REF","at":[8,36]},
+    {"name":"REF","at":[15,39]},
+    {"name":"REF","at":[31,36]},
+    {"name":"NREF","at":[23,39]},
+    {"name":"NREF","at":[31,50]},
+    {"name":"VCC","at":[8,50]},
+    {"name":"SIG","at":[8,9]},
+    {"name":"RECT","at":[34,11]},
+    {"name":"AVG","at":[60,25]}
+  ],
+  "probes": [
+    {"label":"V sig","kind":"v","at":[8,9]},
+    {"label":"V ref","kind":"v","at":[8,37]},
+    {"label":"V rect","kind":"v","at":[34,11]},
+    {"label":"V avg","kind":"v","at":[60,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,62],"text":"The switches pass the signal (REF high) or ground the + input (REF low): the amplifier then has gain +1 or -1, in step with the reference.\nThe 0.1 s filter keeps the DC part. In phase: V avg = 0.637 V (2 / pi x 1 V).","size":0.5}
+  ]
+}

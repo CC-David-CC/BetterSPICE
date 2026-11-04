@@ -1,0 +1,44 @@
+{
+  "bsc": 1,
+  "name": "Wide band-pass filter: a first-order high-pass and low-pass in cascade",
+  "category": "Op-amp circuits",
+  "description": "When the pass band spans decades there is no need for a resonant filter: an inverting high-pass stage with its corner at 100 Hz followed by an inverting low-pass stage with its corner at 10 kHz (each of gain 1) gives a flat 40 dB-wide band between them with 20 dB per decade skirts. The AC analysis shows -3 dB at the two corners, -20 dB one decade outside.",
+  "sim": {"dt":0.000001,"speed":0.0004,"vRange":1.5,"simulate":{"stop":0.004,"maxStep":0.000002},"ac":{"source":"V1","fStart":1,"fStop":1000000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,30],[8,34]],"p":{"amp":0.5,"freq":1000}},
+    {"id":"C1","type":"cap","pins":[[16,32],[20,32]],"p":{"c":1.59e-7}},
+    {"id":"R1","type":"res","pins":[[28,32],[32,32]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[40,33],[40,31],[46,32]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R2","type":"res","pins":[[41,19],[45,19]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[54,32],[58,32]],"p":{"r":10000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[66,33],[66,31],[72,32]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R4","type":"res","pins":[[67,19],[71,19]],"p":{"r":10000}},
+    {"id":"C2","type":"cap","pins":[[67,9],[71,9]],"p":{"c":1.59e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,34]]},
+    {"id":"GND2","type":"gnd","pins":[[40,33]]},
+    {"id":"GND3","type":"gnd","pins":[[66,33]]}
+  ],
+  "wires": [
+    [58,32,59,32], [65,31,66,31], [66,19,67,19], [66,9,67,9], [20,32,28,32], [8,30,16,30],
+    [16,30,16,32], [32,31,32,32], [32,31,39,31], [39,31,40,31], [39,19,39,31], [39,19,41,19],
+    [46,32,47,32], [47,32,54,32], [47,19,47,32], [45,19,47,19], [72,32,73,32], [73,19,73,32],
+    [71,19,73,19], [71,9,71,19]
+  ],
+  "labels": [
+    {"name":"N2","at":[59,32]},
+    {"name":"N2","at":[65,31]},
+    {"name":"N2","at":[66,19]},
+    {"name":"N2","at":[66,9]},
+    {"name":"IN","at":[8,30]},
+    {"name":"MID","at":[46,32]},
+    {"name":"OUT","at":[72,32]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,30]},
+    {"label":"V mid","kind":"v","at":[46,32]},
+    {"label":"V out","kind":"v","at":[72,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,41],"text":"Stage 1: H = s tau1 / (1 + s tau1), tau1 = R1 C1 (100 Hz). Stage 2: H = 1 / (1 + s tau2), tau2 = R4 C2 (10 kHz). Two inversions: net gain +1.","size":0.5}
+  ]
+}

@@ -1328,6 +1328,118 @@
     "file": "op-amp-circuits/riaa-phono-preamp-equalization.bsc"
   },
   {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "ac-voltmeter-average-responding-rectifier",
+    "name": "Average-responding AC voltmeter: precision rectifier, filter and calibrating gain",
+    "description": "A precision full-wave rectifier makes |Vin|, an RC filter averages it (the mean of a sine of peak Vp is 2Vp/π = 0.637 Vp) and a gain of 1.1107 = π / (2√2) scales that mean so the DC output reads the RMS value of a sine: a 2 V peak, 1 kHz sine gives 1.414 V. This is how most inexpensive AC meters work (and why they misread non-sinusoidal waves).",
+    "file": "op-amp-circuits/ac-voltmeter-average-responding-rectifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "peak-to-peak-detector-two-opamp-peaks",
+    "name": "Peak-to-peak detector: positive and negative precision peak holds and a subtractor",
+    "description": "Two precision peak detectors (a diode in each op-amp loop, a hold capacitor and a follower), one for the positive and one for the negative peaks, feed a difference amplifier: the output is Vpp whatever the DC level of the signal. The input is a 1 kHz sine of 1 V amplitude riding on 0.3 V of DC; the peaks are +1.3 V and -0.7 V and the output reads 2.02 V (each held peak is within 10 mV of the true one: the diode loops overshoot slightly).",
+    "file": "op-amp-circuits/peak-to-peak-detector-two-opamp-peaks.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "dc-servo-amplifier-offset-removal",
+    "name": "DC servo: an integrator removes the offset of a gain-100 amplifier",
+    "description": "A non-inverting amplifier of gain 100 amplifies a 1 mV, 1 kHz signal that sits on a 5 mV DC offset: without help the output carries 0.5 V of DC. A slow integrator (0.1 s) watches the output and feeds a correction into the input network until the DC output is zero, while the 1 kHz signal still gets its full gain. The offset disappears with a time constant of 0.1 s.",
+    "file": "op-amp-circuits/dc-servo-amplifier-offset-removal.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "capacitance-multiplier-miller-opamp",
+    "name": "Capacitance multiplier: a 1 nF capacitor behaves like 101 nF",
+    "description": "A 1 nF capacitor is connected between the input and the output of an inverting amplifier of gain -100; the Miller effect makes the input see 1 nF × (1 + 100) = 101 nF. With the 10 kΩ source and the amplifier's 10 kΩ input resistor the step response has a time constant of 5 kΩ × 101 nF = 0.505 ms, instead of the 5 µs of the same RC with the plain 1 nF capacitor drawn underneath for comparison.",
+    "file": "op-amp-circuits/capacitance-multiplier-miller-opamp.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "schmitt-trigger-noninverting-comparator-thresholds",
+    "name": "Non-inverting Schmitt trigger with comparator: thresholds from two resistors",
+    "description": "Resistor R1 (10 k) connects the input to the non-inverting pin and R2 (100 k) feeds the 0 / 5 V output back to it, while the inverting pin is held at 2.5 V. The output switches up when Vin reaches 2.5 × (1 + R1/R2) = 2.75 V and down when it falls to 2.5 × (1 + R1/R2) - 5 V × R1/R2 = 2.25 V: a 0.5 V hysteresis band. A 100 Hz triangle crosses both thresholds and the edges occur at exactly these values.",
+    "file": "op-amp-circuits/schmitt-trigger-noninverting-comparator-thresholds.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "gyrator-lc-band-pass-filter",
+    "name": "Band-pass filter with a gyrator instead of an inductor",
+    "description": "The gyrator (a follower, 100 Ω, 1 MΩ and 10 nF) makes node A behave like a 1 H inductor in series with 100 Ω; with a 1 µF capacitor in parallel and a 10 kΩ source it forms a parallel-resonant band-pass at about 160 Hz with no real coil. The AC analysis follows the exact transfer function of this network within a fraction of a dB.",
+    "file": "op-amp-circuits/gyrator-lc-band-pass-filter.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "t-network-inverting-amplifier-gain-1000",
+    "name": "Gain of -1000 with modest resistors: T-network feedback",
+    "description": "An inverting amplifier of gain -1000 normally needs a 10 MΩ feedback resistor. A T network (100 k, 100 k and a 1 kΩ leg to ground) gives the same effective feedback resistance, 100 k + 100 k + (100 k × 100 k) / 1 k = 10.2 MΩ, so the gain is -10.2 MΩ / 10 kΩ = -1020 with resistors no larger than 100 kΩ; a 1 mV, 100 Hz input gives 1.02 V.",
+    "file": "op-amp-circuits/t-network-inverting-amplifier-gain-1000.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "lossy-integrator-bounded-dc-gain",
+    "name": "Lossy integrator: a resistor across the capacitor limits the DC gain",
+    "description": "A real integrator drifts into the rails because DC offsets integrate forever. A 100 kΩ resistor across the 1.59 nF feedback capacitor makes it a first-order low-pass with a DC gain of -10 (20 dB) and a corner at 1 / (2π · 100 k · 1.59 nF) = 1 kHz: above the corner it integrates (-20 dB per decade), below it it is a plain amplifier and cannot saturate on offset.",
+    "file": "op-amp-circuits/lossy-integrator-bounded-dc-gain.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "wide-band-pass-filter-two-first-order-stages",
+    "name": "Wide band-pass filter: a first-order high-pass and low-pass in cascade",
+    "description": "When the pass band spans decades there is no need for a resonant filter: an inverting high-pass stage with its corner at 100 Hz followed by an inverting low-pass stage with its corner at 10 kHz (each of gain 1) gives a flat 40 dB-wide band between them with 20 dB per decade skirts. The AC analysis shows -3 dB at the two corners, -20 dB one decade outside.",
+    "file": "op-amp-circuits/wide-band-pass-filter-two-first-order-stages.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "programmable-gain-instrumentation-amplifier",
+    "name": "Instrumentation amplifier with switch-selected gain (11, 21, 51, 101)",
+    "description": "The gain of a three-op-amp instrumentation amplifier is 1 + 2R / RG, so one resistor sets it. Four resistors (5 k, 2.5 k, 1 k, 500 Ω) are switched in turn between the two input op-amps, giving 11, 21, 51 and 101 while a 10 mV, 1 kHz differential signal rides on 2.5 V of common mode; the output grows from 110 mV to 1.01 V and the common mode never appears at the output.",
+    "file": "op-amp-circuits/programmable-gain-instrumentation-amplifier.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "thermocouple-amplifier-type-k-with-cold-junction",
+    "name": "Type-K thermocouple amplifier with cold-junction compensation: 10 mV per degree C",
+    "description": "A type-K thermocouple gives about 41 µV per degree C between the hot and the cold (terminal) junction. The cold-junction source adds the 1.025 mV a thermocouple would give for the terminal block at 25 °C, so the amplifier (gain 244) sees 41 µV × T and puts out 10 mV per degree from 0 °C: 0.25, 0.5, 1.0, 1.5, 2.0 and 3.0 V for 25, 50, 100, 150, 200 and 300 °C.",
+    "file": "op-amp-circuits/thermocouple-amplifier-type-k-with-cold-junction.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "bidirectional-current-sense-amplifier-with-reference",
+    "name": "Bidirectional current sense: difference amplifier around a 2.5 V reference",
+    "description": "The current of a load flows both ways through a 0.1 Ω shunt (a supply that swings from -10 V to +10 V into 10 Ω, so ±1 A with the common mode moving by ±10 V). A difference amplifier of gain 20 with its reference pin at 2.5 V turns the shunt voltage into 2.5 V ± 2 V, centred in the range of a single-supply ADC: 0.5 V at -1 A, 2.5 V at 0 A, 4.5 V at +1 A.",
+    "file": "op-amp-circuits/bidirectional-current-sense-amplifier-with-reference.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "synchronous-detector-in-phase",
+    "name": "Synchronous (lock-in) detector with the reference in phase",
+    "description": "A 1 kHz signal of 1 V amplitude hides next to a 1.7 kHz interferer of 0.5 V. A sign-changing amplifier (gain +1 or -1 under control of a 1 kHz reference square wave) multiplies the input by ±1 in step with the signal and an RC filter keeps the mean: with the reference in phase the mean of |signal| is 2/π = 0.637 V, while the interferer averages to zero.",
+    "file": "op-amp-circuits/synchronous-detector-in-phase.bsc"
+  },
+  {
+    "category": "Op-amp circuits",
+    "family": "analog",
+    "slug": "synchronous-detector-quadrature",
+    "name": "Synchronous detector with the reference 90 degrees out of phase: the output vanishes",
+    "description": "The same lock-in as the in-phase circuit but the signal is shifted by a quarter period relative to the reference. The signal is now as often multiplied by +1 as by -1 while it has one sign, so its mean over a period is zero: a phase-sensitive detector only reports the component of the signal in phase with the reference, which is how lock-in amplifiers pull signals out of noise and measure phase.",
+    "file": "op-amp-circuits/synchronous-detector-quadrature.bsc"
+  },
+  {
     "category": "Oscillators",
     "family": "timing",
     "slug": "wien-bridge",

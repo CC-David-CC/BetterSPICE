@@ -1,0 +1,37 @@
+{
+  "bsc": 1,
+  "name": "Non-inverting Schmitt trigger with comparator: thresholds from two resistors",
+  "category": "Op-amp circuits",
+  "description": "Resistor R1 (10 k) connects the input to the non-inverting pin and R2 (100 k) feeds the 0 / 5 V output back to it, while the inverting pin is held at 2.5 V. The output switches up when Vin reaches 2.5 × (1 + R1/R2) = 2.75 V and down when it falls to 2.5 × (1 + R1/R2) - 5 V × R1/R2 = 2.25 V: a 0.5 V hysteresis band. A 100 Hz triangle crosses both thresholds and the edges occur at exactly these values.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":6,"simulate":{"stop":0.02,"maxStep":0.000002}},
+  "parts": [
+    {"id":"V1","type":"vfunc","pins":[[8,10],[8,14]],"p":{"wave":"triangle","freq":100,"vpp":5,"levels":"from0"}},
+    {"id":"VC","type":"vdc","pins":[[8,24],[8,28]],"p":{"v":5}},
+    {"id":"VR","type":"vdc","pins":[[8,38],[8,42]],"p":{"v":2.5}},
+    {"id":"R1","type":"res","pins":[[16,12],[20,12]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[16,26],[20,26]],"p":{"r":100000}},
+    {"id":"U1","type":"comparator","pins":[[28,13],[28,11],[34,12],[31,10],[31,14]],"p":{"tpd":1e-7}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[8,28]]},
+    {"id":"GND3","type":"gnd","pins":[[8,42]]},
+    {"id":"GND4","type":"gnd","pins":[[31,14]]}
+  ],
+  "wires": [
+    [8,23,8,24], [31,9,31,10], [8,10,16,10], [16,10,16,12], [20,12,20,13], [20,13,28,13],
+    [20,13,20,26], [16,26,16,28], [16,28,35,28], [35,12,35,28], [34,12,35,12], [6,38,8,38],
+    [6,8,6,38], [6,8,20,8], [20,8,20,11], [20,11,28,11]
+  ],
+  "labels": [
+    {"name":"VCC","at":[8,23]},
+    {"name":"VCC","at":[31,9]},
+    {"name":"IN","at":[8,10]},
+    {"name":"OUT","at":[16,26]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,10]},
+    {"label":"V out","kind":"v","at":[16,26]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,49],"text":"Rising threshold 2.75 V, falling threshold 2.25 V. V in is the triangle; V out is high between the two crossings.","size":0.5}
+  ]
+}

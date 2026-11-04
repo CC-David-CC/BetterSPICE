@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "Average-responding AC voltmeter: precision rectifier, filter and calibrating gain",
+  "category": "Op-amp circuits",
+  "description": "A precision full-wave rectifier makes |Vin|, an RC filter averages it (the mean of a sine of peak Vp is 2Vp/π = 0.637 Vp) and a gain of 1.1107 = π / (2√2) scales that mean so the DC output reads the RMS value of a sine: a 2 V peak, 1 kHz sine gives 1.414 V. This is how most inexpensive AC meters work (and why they misread non-sinusoidal waves).",
+  "sim": {"dt":0.000005,"speed":0.025,"vRange":3,"simulate":{"stop":0.25,"maxStep":0.00001}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,20],[8,24]],"p":{"amp":2,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[16,22],[20,22]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,23],[28,21],[34,22]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"D1","type":"diode","pins":[[29,9],[33,9]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"D2","type":"diode","pins":[[29,35],[33,35]],"p":{"is":2.52e-9,"n":1.752,"rs":0.568,"bv":100,"cj0":4e-12}},
+    {"id":"R2","type":"res","pins":[[16,9],[20,9]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[42,9],[46,9]],"p":{"r":10000}},
+    {"id":"R4","type":"res","pins":[[42,22],[46,22]],"p":{"r":5000}},
+    {"id":"R5","type":"res","pins":[[55,9],[59,9]],"p":{"r":10000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[54,23],[54,21],[60,22]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R6","type":"res","pins":[[68,22],[72,22]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[70,33],[70,37]],"p":{"c":0.0000022}},
+    {"id":"U3","type":"opamp","variant":"3pin","pins":[[80,23],[80,21],[86,22]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RF","type":"res","pins":[[81,9],[85,9]],"p":{"r":1107}},
+    {"id":"RG","type":"res","pins":[[78,35],[78,39]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,24]]},
+    {"id":"GND2","type":"gnd","pins":[[28,23]]},
+    {"id":"GND3","type":"gnd","pins":[[54,23]]},
+    {"id":"GND4","type":"gnd","pins":[[70,37]]},
+    {"id":"GND5","type":"gnd","pins":[[78,39]]}
+  ],
+  "wires": [
+    [20,22,21,22], [27,21,28,21], [33,35,34,35], [15,9,16,9], [46,9,47,9], [46,22,47,22],
+    [54,9,55,9], [53,21,54,21], [86,22,87,22], [87,9,87,22], [85,9,87,9], [72,22,72,23],
+    [72,23,80,23], [72,23,72,33], [70,33,72,33], [59,9,61,9], [61,9,61,22], [60,22,61,22],
+    [61,22,68,22], [79,21,80,21], [79,9,79,21], [79,9,81,9], [78,21,79,21], [78,21,78,35],
+    [34,22,35,22], [35,9,35,22], [33,9,35,9], [35,22,35,25], [29,25,35,25], [29,25,29,35],
+    [20,9,29,9], [29,7,29,9], [29,7,36,7], [36,7,36,22], [36,22,42,22], [8,20,10,20],
+    [10,20,16,20], [16,20,16,22], [10,6,10,20], [10,6,42,6], [42,6,42,9]
+  ],
+  "labels": [
+    {"name":"N1","at":[21,22]},
+    {"name":"N1","at":[27,21]},
+    {"name":"N1","at":[34,35]},
+    {"name":"N1","at":[15,9]},
+    {"name":"N2","at":[47,9]},
+    {"name":"N2","at":[47,22]},
+    {"name":"N2","at":[54,9]},
+    {"name":"N2","at":[53,21]},
+    {"name":"IN","at":[8,20]},
+    {"name":"RECT","at":[59,9]},
+    {"name":"AVG","at":[72,22]},
+    {"name":"DC","at":[86,22]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,20]},
+    {"label":"V rect","kind":"v","at":[59,9]},
+    {"label":"V avg","kind":"v","at":[72,22]},
+    {"label":"V dc","kind":"v","at":[86,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,46],"text":"Mean of |sin| is 0.637 Vp = 1.273 V for Vp = 2 V; times 1.1107 = 1.414 V = Vp / sqrt(2). The filter has a 22 ms time constant.","size":0.5}
+  ]
+}

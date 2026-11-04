@@ -1,0 +1,35 @@
+{
+  "bsc": 1,
+  "name": "Lossy integrator: a resistor across the capacitor limits the DC gain",
+  "category": "Op-amp circuits",
+  "description": "A real integrator drifts into the rails because DC offsets integrate forever. A 100 kΩ resistor across the 1.59 nF feedback capacitor makes it a first-order low-pass with a DC gain of -10 (20 dB) and a corner at 1 / (2π · 100 k · 1.59 nF) = 1 kHz: above the corner it integrates (-20 dB per decade), below it it is a plain amplifier and cannot saturate on offset.",
+  "sim": {"dt":0.00001,"speed":0.0004,"vRange":1.5,"simulate":{"stop":0.004,"maxStep":0.00002},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
+  "parts": [
+    {"id":"V1","type":"vsin","pins":[[8,30],[8,34]],"p":{"amp":0.1,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[16,32],[20,32]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,33],[28,31],[34,32]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RF","type":"res","pins":[[29,19],[33,19]],"p":{"r":100000}},
+    {"id":"CF","type":"cap","pins":[[29,9],[33,9]],"p":{"c":1.59e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,34]]},
+    {"id":"GND2","type":"gnd","pins":[[28,33]]}
+  ],
+  "wires": [
+    [20,32,21,32], [27,31,28,31], [28,19,29,19], [28,9,29,9], [8,30,16,30], [16,30,16,32],
+    [34,32,35,32], [35,19,35,32], [33,19,35,19], [33,9,33,19]
+  ],
+  "labels": [
+    {"name":"N","at":[21,32]},
+    {"name":"N","at":[27,31]},
+    {"name":"N","at":[28,19]},
+    {"name":"N","at":[28,9]},
+    {"name":"IN","at":[8,30]},
+    {"name":"OUT","at":[34,32]}
+  ],
+  "probes": [
+    {"label":"V in","kind":"v","at":[8,30]},
+    {"label":"V out","kind":"v","at":[34,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,41],"text":"H(s) = -(Rf / R1) / (1 + s Rf Cf): -20 dB... DC gain 20 dB, -3 dB at 1 kHz, then -20 dB per decade.","size":0.5}
+  ]
+}
