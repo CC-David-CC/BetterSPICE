@@ -894,6 +894,8 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (op.key === 'id') {
         const nid = String(op.value);
         if (!nid || doc.parts.some(p => p.id === nid)) throw new Error(`Cannot rename ${part.id} to "${nid}": the id is empty or already used.`);
+        // ":" marks element ids (w:, l:, ...) and "/" sheet paths: a part named R:1 could no longer be edited at all
+        if (/[\s:/]/.test(nid)) throw new Error(`Cannot rename ${part.id} to "${nid}": a part id cannot hold spaces, ":" or "/".`);
         np = { ...part, id: nid };
         const parts = doc.parts.map((p, i) => (i === idx ? np : p));
         const probes = doc.probes.map(pr => (pr.part === part.id ? { ...pr, part: nid } : pr));
