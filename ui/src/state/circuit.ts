@@ -257,7 +257,7 @@ function pruneSelection(d: BscDoc, before?: BscDoc) {
   if (keep.length !== sel.length) selection.value = keep;
 }
 
-function pushDocDiag(d: Diag) {
+export function pushDocDiag(d: Diag) {
   docDiags.value = [...docDiags.peek().filter(x => x.code !== d.code || x.message !== d.message), d].slice(-20);
 }
 export function clearDocDiags(code?: string) { docDiags.value = code ? docDiags.peek().filter(d => d.code !== code) : []; }

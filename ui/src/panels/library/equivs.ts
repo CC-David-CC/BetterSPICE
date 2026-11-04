@@ -62,6 +62,33 @@ export function equivOps(parts: EquivPart[], lookup: (modelId: string) => EquivR
   return ops;
 }
 
+/** Whether the equivalent stored on a part (`p.equiv`) still is the catalog's: 'same', 'changed' (the catalog refitted
+ *  it, or a duplicate id now resolves to another record) or 'gone' (the catalog has none for the id any more: the fit
+ *  was rejected, or the part was dropped). Only what the live view runs is compared (type, variant, values, pin map,
+ *  units), not the sentence or the error. */
+export function equivState(stored: unknown, rec: EquivRec | undefined): 'same' | 'changed' | 'gone' {
+  if (!rec?.equiv?.type) return 'gone';
+  const key = (e: any) => JSON.stringify([e?.type, e?.variant ?? null, sortedP(e?.p), e?.pins ?? null, (e?.units ?? null)?.map?.((u: EquivUnit) => [u.type, u.variant ?? null, sortedP(u.p), u.pins])]);
+  return key(stored) === key(partEquiv(rec)) ? 'same' : 'changed';
+}
+const sortedP = (p: unknown) => Object.entries((p ?? {}) as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+/** The vendor subcircuit parts of a document (and its sheets) that carry an equivalent the catalog no longer holds:
+ *  `{id, sheet, state}` for each. `lookup` = the catalog's record for a model id. */
+export function staleEquivs(d: { parts: EquivPart[]; sheets?: { name?: string; doc?: unknown }[] }, lookup: (modelId: string) => EquivRec | undefined, sheet = ''): { id: string; sheet: string; state: 'changed' | 'gone' }[] {
+  const out: { id: string; sheet: string; state: 'changed' | 'gone' }[] = [];
+  for (const p of d.parts) {
+    const id = p.p?.modelId;
+    if (p.type !== 'subckt' || typeof id !== 'string' || id === '' || p.p?.equiv === undefined || p.p.equiv === null) continue;
+    const st = equivState(p.p.equiv, lookup(id));
+    if (st !== 'same') out.push({ id: p.id, sheet, state: st });
+  }
+  for (const sh of d.sheets ?? []) {
+    if (sh.doc && typeof sh.doc === 'object') out.push(...staleEquivs(sh.doc as { parts: EquivPart[]; sheets?: { name?: string; doc?: unknown }[] }, lookup, sheet ? `${sheet} / ${sh.name ?? ''}` : (sh.name ?? '')));
+  }
+  return out;
+}
+
 /** The record of catalog id `id`; an old id (a duplicate the model audit dropped) is looked up again as its keeper
  *  (`keeper` = aliases.ts resolveAlias bound to aliases.json). Own properties only. */
 export function lookupIn(all: Record<string, EquivRec>, id: string, keeper: (id: string) => string = x => x): EquivRec | undefined {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { icPinout } from '../src/panels/library/pinroles.ts';
 import { resolveAlias } from '../src/panels/library/aliases.ts';
-import { partEquiv, equivPlacement, needsEquiv, equivOps, lookupIn } from '../src/panels/library/equivs.ts';
+import { partEquiv, equivPlacement, needsEquiv, equivOps, lookupIn, equivState, staleEquivs } from '../src/panels/library/equivs.ts';
 
 const cap = {
   equiv: { type: 'cap', p: { c: 1e-7, esr: 0.03, esl: 5e-10 } },
@@ -99,3 +99,36 @@ test('a multi-unit package keeps its units (a register of several flip-flops)', 
   assert.equal(reg.equiv.units[0].pins[0], 2);
 });
 
+
+test('a stored equivalent is compared with the catalog\'s: same, refitted, or no longer listed', () => {
+  const stored = partEquiv(cap);
+  assert.equal(equivState(stored, cap), 'same');
+  // the sentence and the error do not matter; the values the live view runs do
+  assert.equal(equivState(stored, { ...cap, err: 0.5, how: 'another sentence' }), 'same');
+  assert.equal(equivState(stored, { ...cap, equiv: { ...cap.equiv, p: { ...cap.equiv.p, esr: 0.05 } } }), 'changed');
+  assert.equal(equivState(stored, { ...cap, equiv: { ...cap.equiv, type: 'res', p: { r: 1 } } }), 'changed');
+  assert.equal(equivState(stored, diode), 'changed');
+  assert.equal(equivState(stored, undefined), 'gone');
+  // key order in the stored parameters does not matter
+  assert.equal(equivState({ ...stored, p: { esl: 5e-10, esr: 0.03, c: 1e-7 } }, cap), 'same');
+});
+
+test('staleEquivs lists the parts whose stored equivalent differs, on every sheet', () => {
+  const cat = { C1: cap, D1: diode };
+  const lookup = id => cat[id];
+  const doc = {
+    parts: [
+      { id: 'U1', type: 'subckt', p: { modelId: 'C1', equiv: partEquiv(cap) } },                                 // current
+      { id: 'U2', type: 'subckt', p: { modelId: 'C1', equiv: { ...partEquiv(cap), p: { c: 2e-7 } } } },            // refitted since
+      { id: 'U3', type: 'subckt', p: { modelId: 'X9', equiv: partEquiv(cap) } },                                   // rejected / dropped
+      { id: 'U4', type: 'subckt', p: { modelId: 'C1' } },                                                          // none stored: attached, not stale
+      { id: 'R1', type: 'res', p: { r: 1 } },
+    ],
+    sheets: [{ name: 'Filter', doc: { parts: [{ id: 'U5', type: 'subckt', p: { modelId: 'D1', equiv: partEquiv(cap) } }] } }, { name: 'Empty' }],
+  };
+  assert.deepEqual(staleEquivs(doc, lookup), [
+    { id: 'U2', sheet: '', state: 'changed' },
+    { id: 'U3', sheet: '', state: 'gone' },
+    { id: 'U5', sheet: 'Filter', state: 'changed' },
+  ]);
+});

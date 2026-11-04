@@ -6,10 +6,10 @@
 // The whole hierarchy is covered: the live view runs every sheet, so a vendor part in a sheet that was never opened ran
 // as a generic box until the user went into that sheet.
 import { effect } from '@preact/signals';
-import { root, updateRootQuietly } from '@/state/circuit';
+import { root, updateRootQuietly, activeDoc, pushDocDiag } from '@/state/circuit';
 import type { BscDoc } from '@/engine/types';
 import { applyOp } from '@/editor/docops';
-import { ensureAllEquivs, equivOps, lookupIn, needsEquiv, type EquivRec } from './equivs';
+import { ensureAllEquivs, equivOps, lookupIn, needsEquiv, staleEquivs, type EquivRec } from './equivs';
 import { loadAliases, resolveAlias } from './aliases';
 
 let seq = 0;
@@ -84,12 +84,41 @@ function withEquivs(d: BscDoc, lookup: (id: string) => EquivRec | undefined): Bs
   return out;
 }
 
+/** Documents (tabs) already checked for stored equivalents the catalog has since replaced. A stored equivalent is never
+ *  rewritten behind the user's back: it is part of their file, the live view of a design they may have reviewed would
+ *  change on the next open, and Simulate does not depend on it. It is reported once per tab instead, with the way to
+ *  take the new one (Assign model again, which replaces the equivalent with the catalog's). */
+const staleChecked = new Set<number>();
+const hasStored = (d: BscDoc): boolean => d.parts.some(p => p.type === 'subckt' && typeof p.p?.modelId === 'string' && p.p?.equiv != null) || subDocs(d).some(hasStored);
+
+async function reportStale(r: BscDoc, tab: number) {
+  const [all, aliases] = await Promise.all([ensureAllEquivs(), loadAliases()]);
+  // none loaded (no catalog here, or the files could not be read): nothing to compare with, and no verdict
+  if (!Object.keys(all).length) { staleChecked.delete(tab); return; }
+  const stale = staleEquivs(r, id => lookupIn(all, id, k => resolveAlias(k, aliases)));
+  if (!stale.length) return;
+  const where = (s: { id: string; sheet: string }) => (s.sheet ? `${s.id} (sheet ${s.sheet})` : s.id);
+  const changed = stale.filter(s => s.state === 'changed'), gone = stale.filter(s => s.state === 'gone');
+  const list = (a: typeof stale) => a.slice(0, 6).map(where).join(', ') + (a.length > 6 ? ` and ${a.length - 6} more` : '');
+  const bits = [changed.length ? `${list(changed)} ${changed.length === 1 ? 'has' : 'have'} a live-view equivalent that the catalog has since refitted` : '', gone.length ? `${list(gone)} ${gone.length === 1 ? 'has' : 'have'} one the catalog no longer lists (the fit was rejected)` : ''].filter(Boolean);
+  pushDocDiag({
+    severity: 'warning', code: 'W_EQUIV_STALE', message: `${bits.join('; ')}. The live view still runs the stored one.`,
+    fix: "Simulate is not affected (it runs the vendor model). To take the catalog's current equivalent, open the part's Assign model dialog and assign the same model again; to keep the stored one, ignore this.",
+    parts: stale.map(s => s.id), at: [], time: null, source: 'editor',
+  });
+}
+
 /** Keep the circuit's vendor subcircuits (on every sheet) supplied with their equivalent (call once at start-up). */
 export function watchEquivs(): () => void {
   return effect(() => {
     const r = root.value;
     const mine = ++seq;
     clearTimeout(timer);
+    const tab = activeDoc.peek();
+    if (!staleChecked.has(tab) && hasStored(r)) {
+      staleChecked.add(tab);
+      void reportStale(r, tab).catch(() => { staleChecked.delete(tab); /* no equivalents available: no verdict */ });
+    }
     if (!needs(r)) return;
     // an edit burst (a drag, a paste) settles first
     timer = setTimeout(async () => {
