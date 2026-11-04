@@ -85,6 +85,7 @@ pub(crate) fn harmless_note(line: &str) -> bool {
         "doing analysis at temp",
         "reducing trtol",
         "using sparse",
+        "option cshunt:",
         "circuit:",
         "title:",
     ];
@@ -188,6 +189,7 @@ mod tests {
                 "Note: Compatibility modes selected: ps lt a",
                 "Doing analysis at TEMP = 27.000000 and TNOM = 27.000000",
                 "Reducing trtol to 1 for xspice 'A' devices",
+                "Option cshunt: 4 capacitors added with 1e-15 F each",
                 "Warning: singular matrix:  check node bsp0",
                 "Error: Transient op failed, timestep too small",
             ]),
