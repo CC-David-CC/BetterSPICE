@@ -58,6 +58,6 @@
     {"label":"I half A","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"Both windings are centre-tapped: the primary centre on the supply, the secondary centre on ground.\nThe dot is at pin A of each; the drains swing to 2 x Vin.","size":12}
+    {"kind":"text","at":[2,-4],"text":"Both windings are centre-tapped: the primary centre on the supply, the secondary centre on ground.\nThe dot is at pin A of each; the drains swing to 2 x Vin.","size":0.5}
   ]
 }

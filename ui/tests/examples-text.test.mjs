@@ -1,0 +1,21 @@
+// The notes on the example sheets: a size in grid units. Size 12 (a pixel size by mistake) made a note about 500 grid
+// squares wide, so the sheet opened zoomed out until the parts vanished and only their labels stayed, floating.
+// Run: node --test ui/tests/examples-text.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../examples');
+const files = fs.readdirSync(root, { recursive: true }).map(String).filter(f => f.endsWith('.bsc'));
+
+test('every note on an example sheet has a sensible size', () => {
+  const bad = [];
+  for (const f of files) {
+    const d = JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+    for (const g of d.graphics || []) if (g.kind === 'text' && typeof g.size === 'number' && g.size > 2) bad.push(`${f}: size ${g.size}`);
+  }
+  assert.ok(files.length > 500);
+  assert.deepEqual(bad, []);
+});

@@ -58,6 +58,6 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"The primary is the single winding P1 - P2 (24 turns); the secondary has its centre tap on ground.\nVolt-seconds per half cycle: 24 V x 4 us = 96µVs.","size":12}
+    {"kind":"text","at":[2,-4],"text":"The primary is the single winding P1 - P2 (24 turns); the secondary has its centre tap on ground.\nVolt-seconds per half cycle: 24 V x 4 us = 96µVs.","size":0.5}
   ]
 }

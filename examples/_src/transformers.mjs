@@ -13,7 +13,7 @@ export default function (def) {
   const G = (S, id, g, ref, col, row, duty, delay, T, vhi = 10) =>
     S.V(id, 'vpulse', g, ref, { v1: 0, v2: vhi, delay, width: duty * T, period: T, rise: 2e-8, fall: 2e-8 }, col, row);
   const CONV = (vr, stop, speed) => ({ dt: 5e-8, speed, vRange: vr, simulate: { stop, maxStep: 1e-7 } });
-  const note = (c, at, ...lines) => { (c.graphics ||= []).push({ kind: 'text', at, text: lines.join('\n'), size: 12 }); };
+  const note = (c, at, ...lines) => { (c.graphics ||= []).push({ kind: 'text', at, text: lines.join('\n'), size: 0.5 }); };
   const wd = (name, pins, turns, o = {}) => ({ name, pins, turns, ...o });
 
   // ------------------------------------------------------------------------------------------------ multi-tap and multi-winding converters
