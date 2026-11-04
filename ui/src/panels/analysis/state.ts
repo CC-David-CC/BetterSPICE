@@ -42,7 +42,7 @@ analysisResult.subscribe(r => {
 function setupWords(kind: AnalysisKind, p: Params): string {
   const e = (s: string | undefined, u: string) => { const v = parseEng(s ?? ''); return isFinite(v) ? eng(v, u).replace(/⁠/g, '') : `${s} ${u}`; };
   if (kind === 'tran') return e(p.stop, 's');
-  if (kind === 'ac') return `${p.source} · ${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
+  if (kind === 'ac') return `${p.source?.trim() ? `${p.source} · ` : ''}${e(p.fStart, 'Hz')} to ${e(p.fStop, 'Hz')}`;
   if (kind === 'dc') { const u = root.peek().parts.find(x => x.id === (p.source ?? '').trim())?.type.startsWith('i') ? 'A' : 'V'; return `${p.source} ${e(p.start, u)} to ${e(p.stop, u)}`; }
   if (kind === 'step') return `${p.param} = ${p.values}`;
   if (kind === 'fft') return p.signal || 'first probe';

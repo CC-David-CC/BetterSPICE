@@ -444,7 +444,7 @@ function withSetupNote(r: AnalysisResult, kind: AnalysisKind, p: Params): Analys
   if (kind !== 'tran' || r.ngspice) return r;
   const m = (p.method || 'trap').toLowerCase(), uic = (p.uic || 'no').toLowerCase() === 'yes';
   if (m === 'trap' && !uic) return r;
-  return { ...r, note: (r.note ? r.note + ' ' : '') + `${m !== 'trap' ? `Integration method "${m}"` : ''}${m !== 'trap' && uic ? ' and ' : ''}${uic ? '"Start from initial conditions"' : ''} apply to accurate-mode (ngspice) runs only; the built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.` };
+  return { ...r, note: (r.note ? r.note + ' ' : '') + `${m !== 'trap' ? `Integration method "${m}"` : ''}${m !== 'trap' && uic ? ' and ' : ''}${uic ? '"Start from initial conditions"' : ''} ${m !== 'trap' && uic ? 'apply' : 'applies'} to accurate-mode (ngspice) runs only; the built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.` };
 }
 
 /** Parameter step over an AC or DC sweep (the sweep's own setup): every probe once per value. */
