@@ -72,7 +72,8 @@ export function valueItem(q: string): PlaceItem | null {
   const words = q.trim().split(/\s+/);
   if (!words.length || words.length > 2) return null;
   for (const w of words) {
-    const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?(?:meg|[TGMkKmuUnNpPfµμ])?)(.*)$/.exec(w);
+    // (with the digits of a resistor or capacitor code: "4k7 resistor" took 4 k, "1R5 res" 1 Ω)
+    const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?(?:[mM][eE][gG]|[TGMkKmuUnNpPfµμ]\d*|[Rr]\d+)?)(.*)$/.exec(w);
     if (!m) continue;
     const v = parseEng(m[1]);
     if (!isFinite(v)) continue;
