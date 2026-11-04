@@ -130,6 +130,9 @@ export function installHotkeys(isBlocked: () => boolean, isSuspended: () => bool
     if (!hk) return;
     // a modal editor outside the shell (the symbol editor) owns the keyboard; only Esc still reaches it
     if (hk !== 'Esc' && isSuspended()) return;
+    // Esc in a value drop-down (PresetMenu) closes only that menu, which takes the key itself; the capture phase here
+    // closed the dialog behind it first
+    if (hk === 'Esc' && e.target instanceof Element && e.target.closest('.pi-menu')) return;
     const typing = isTyping(e);
     if (typing && !hk.startsWith('Ctrl') && !/^F\d+$/.test(hk) && hk !== 'Esc') return;
     const blocked = isBlocked();
