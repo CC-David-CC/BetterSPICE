@@ -55,6 +55,11 @@ pub fn run(pos: &[String], opts: &[(String, String)], flags: &[String]) -> i32 {
         println!("{USAGE}");
         return 2;
     };
+    // `bspice models validate --help` used to start a real validation of the catalog in place
+    if flags.iter().any(|f| f == "help" || f == "h") {
+        println!("{USAGE}");
+        return 0;
+    }
     match cmd.as_str() {
         "worker" => pool::worker_main(default_search_dirs()),
         "validate" => validate(opts, flags),
@@ -867,4 +872,18 @@ pub fn now_utc() -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, (rem % 3600) / 60, rem % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn help_on_a_subcommand_prints_the_usage_and_runs_nothing() {
+        // the catalog named does not exist: running the subcommand would fail, not return 0
+        let opts = [("catalog".to_string(), "no-such-folder".to_string())];
+        for cmd in ["validate", "equiv", "reshard", "check"] {
+            assert_eq!(run(&[cmd.to_string()], &opts, &["help".to_string()]), 0, "{cmd}");
+        }
+    }
 }
