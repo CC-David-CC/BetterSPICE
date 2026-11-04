@@ -174,7 +174,7 @@ export const checks = {
   'buck-hysteretic-comparator-ripple-regulator': R => [...last(R, 'OUT', 0.003, 0.004, 5, 0.2), ...(R.freq('SW', 0.002, 0.004, 6) > 2e4 ? [] : ['no switching'])],
   'buck-nmos-synchronous-dead-time-gates': R => last(R, 'OUT', 0.0105, 0.012, 5, 0.15),
   'buck-cot-monostable-regulator': R => last(R, 'OUT', 0.003, 0.004, 5, 0.2),
-  'buck-led-hysteretic-current-regulator': R => { const w = R.win('SENSE', 0.002, 0.003); return Math.abs(w.mean / 0.5 - 0.4) < 0.03 ? [] : [`LED current ${(w.mean / 0.5).toFixed(3)} A, expected 0.4`]; },
+  'buck-led-hysteretic-current-regulator': R => { const w = R.win('CS', 0.002, 0.003); return Math.abs(w.mean / 0.5 - 0.4) < 0.03 ? [] : [`LED current ${(w.mean / 0.5).toFixed(3)} A, expected 0.4`]; },
   'boost-nmos-voltage-mode-regulator': R => last(R, 'OUT', 0.0105, 0.012, 12, 0.3),
   'boost-pulse-skipping-fixed-peak-current': R => [...last(R, 'OUT', 0.006, 0.008, 12, 0.5), ...(R.freq('GATE', 0.006, 0.008, 2.5) > 1000 ? [] : ['no switching'])],
   'boost-peak-current-mode-sr-latch': R => last(R, 'OUT', 0.0105, 0.012, 9, 0.25),

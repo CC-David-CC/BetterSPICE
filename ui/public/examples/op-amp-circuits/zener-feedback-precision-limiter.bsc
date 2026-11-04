@@ -5,29 +5,33 @@
   "description": "An inverting amplifier of gain -2 with two zener diodes in series opposition across the feedback resistor: below the zener voltage the stage is linear, above it the zeners conduct and the output clamps at about ±(Vz + Vf), here near ±5.9 V. A 5 V, 1 kHz input (10 V output unclipped) is flattened on both peaks.",
   "sim": {"dt":0.000001,"speed":0.0004,"vRange":8,"simulate":{"stop":0.004,"maxStep":0.000002}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,22],[8,26]],"p":{"amp":5,"freq":1000}},
-    {"id":"R1","type":"res","pins":[[12,24],[16,24]],"p":{"r":10000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,25],[20,23],[26,24]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"RF","type":"res","pins":[[21,15],[25,15]],"p":{"r":20000}},
-    {"id":"Z1","type":"diode","pins":[[12,9],[16,9]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":5.1,"ibv":0.005}},
-    {"id":"Z2","type":"diode","pins":[[21,9],[25,9]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":5.1,"ibv":0.005}},
-    {"id":"GND1","type":"gnd","pins":[[8,26]]},
-    {"id":"GND2","type":"gnd","pins":[[20,25]]}
+    {"id":"V1","type":"vsin","pins":[[8,30],[8,34]],"p":{"amp":5,"freq":1000}},
+    {"id":"R1","type":"res","pins":[[16,32],[20,32]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,33],[28,31],[34,32]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RF","type":"res","pins":[[29,19],[33,19]],"p":{"r":20000}},
+    {"id":"Z1","type":"diode","pins":[[16,9],[20,9]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":5.1,"ibv":0.005}},
+    {"id":"Z2","type":"diode","pins":[[29,9],[33,9]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":5.1,"ibv":0.005}},
+    {"id":"GND1","type":"gnd","pins":[[8,34]]},
+    {"id":"GND2","type":"gnd","pins":[[28,33]]}
   ],
   "wires": [
-    [8,22,12,22], [12,22,12,24], [16,7,16,9], [16,7,25,7], [25,7,25,9], [26,24,27,24],
-    [27,15,27,24], [25,15,27,15], [25,13,25,15], [21,13,25,13], [21,9,21,13], [16,23,16,24],
-    [16,23,19,23], [19,23,20,23], [19,15,19,23], [19,15,21,15], [12,15,19,15], [12,9,12,15]
+    [20,32,21,32], [27,31,28,31], [28,19,29,19], [15,9,16,9], [8,30,16,30], [16,30,16,32],
+    [20,7,20,9], [20,7,33,7], [33,7,33,9], [34,32,35,32], [35,19,35,32], [33,19,35,19],
+    [33,17,33,19], [29,17,33,17], [29,9,29,17]
   ],
   "labels": [
-    {"name":"IN","at":[8,22]},
-    {"name":"OUT","at":[26,24]}
+    {"name":"N","at":[21,32]},
+    {"name":"N","at":[27,31]},
+    {"name":"N","at":[28,19]},
+    {"name":"N","at":[15,9]},
+    {"name":"IN","at":[8,30]},
+    {"name":"OUT","at":[34,32]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,22]},
-    {"label":"V out","kind":"v","at":[26,24]}
+    {"label":"V in","kind":"v","at":[8,30]},
+    {"label":"V out","kind":"v","at":[34,32]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,33],"text":"Linear up to about 3 V of input; beyond that the zeners clamp the output near +-5.9 V (Vz 5.1 V + one forward drop).","size":0.5}
+    {"kind":"text","at":[6,41],"text":"Linear up to about 3 V of input; beyond that the zeners clamp the output near +-5.9 V (Vz 5.1 V + one forward drop).","size":0.5}
   ]
 }

@@ -14,12 +14,13 @@ const src = join(root, 'examples/_src');
 const prefixes = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const only = process.argv.find(a => a.startsWith('--only='))?.slice(7);
 const files = readdirSync(src).filter(n => n.endsWith('.mjs') && !n.startsWith('_') && prefixes.some(p => n.startsWith(p))).sort();
-const all = []; let bad = 0;
+const all = []; let bad = 0; const fns = new Map();
 const define = (meta, fn) => {
   if (only && meta.slug !== only) return;
   const ac = meta.ac;
   if (ac && !meta.sim.ac) meta.sim = { ...meta.sim, ac: { source: ac[0], fStart: ac[1], fStop: ac[2], ppd: 20 } };
   const c = new Circuit(meta);
+  fns.set(meta.slug, { meta, fn });
   try { fn(c); all.push(c); } catch (e) { console.log(`${meta.slug}: BUILD ERROR: ${e.message}`); bad++; }
 };
 for (const f of files) { const mod = await import(pathToFileURL(join(src, f)).href); mod.default(define); }
@@ -34,7 +35,12 @@ let nm = {}; try { nm = JSON.parse(readFileSync(netPath, 'utf8')); } catch { /* 
 for (const c of all) {
   const m = c.meta;
   if (!CATEGORY_ORDER.includes(m.category)) { console.log(`${m.slug}: unknown category ${m.category}`); bad++; continue; }
-  let doc; try { doc = c.build(); } catch (e) { console.log(`${m.slug}: BUILD ERROR: ${e.message}`); bad++; continue; }
+  let doc;
+  try { doc = c.build(); } catch (e0) {
+    // retry without automatic net labels
+    try { globalThis.__AN_AUTO = false; const c2 = new Circuit(fns.get(m.slug).meta); fns.get(m.slug).fn(c2); doc = c2.build(); Object.assign(c, c2); console.log(`${m.slug}: built without automatic labels (${e0.message.replace(/^.*?: /, '')})`); }
+    catch (e) { console.log(`${m.slug}: BUILD ERROR: ${e.message}`); bad++; continue; } finally { globalThis.__AN_AUTO = undefined; }
+  }
   const r = checkCircuit(doc);
   r.errors.push(...(c.throughPins || []));
   r.errors.push(...r.warnings.filter(w => /shorted together/.test(w)));
@@ -51,7 +57,7 @@ for (const c of all) {
   if (c.netPins) nm[m.slug] = c.netPins;
 }
 index = index.map((e, i) => [e, i]).sort((a, b) => CATEGORY_ORDER.indexOf(a[0].category) - CATEGORY_ORDER.indexOf(b[0].category) || a[1] - b[1]).map(x => x[0]);
-writeFileSync(idxPath, JSON.stringify(index, null, 2) + '\n');
+for (let k = 0; k < 10; k++) { try { writeFileSync(idxPath, JSON.stringify(index, null, 2) + '\n'); break; } catch (e) { if (k === 9) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500); } }
 // index mirrored too
 const uiIdx = join(root, 'ui/public/examples/index.json');
 if (existsSync(join(root, 'ui/public/examples'))) for (let k = 0; k < 8; k++) { try { writeFileSync(uiIdx, readFileSync(idxPath)); break; } catch (e) { if (k === 7) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500); } }

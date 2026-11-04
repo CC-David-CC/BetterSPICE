@@ -4,7 +4,14 @@ export * from './_k.mjs';
 
 /** sch(c, opts) plus S.note(line, ...): lines of text placed under the finished schematic ("what to look at"). */
 export function sch(c, o = {}) {
-  const S = sch0(c, o);
+  // Every net with `autoLabel` or more pins is drawn as net labels instead of long wires (cleaner sheets); build-subset.mjs retries a circuit
+  // without it (globalThis.__AN_AUTO = false) when the router finds no room for a label.
+  const auto = globalThis.__AN_AUTO === false ? 0 : (o.autoLabel ?? 4);
+  const counts = {};
+  const labels = auto ? { includes: (n) => (o.labels || []).includes(n) || (counts[String(n)] || 0) >= auto } : o.labels;
+  const S = sch0(c, { ...o, labels, gap: o.gap ?? (auto ? 8 : undefined) });
+  const p0 = S.p;
+  S.p = (id, type, col, row, ori, nets, ...rest) => { for (const n of nets) if (n !== undefined && n !== null && n !== '~') counts[String(n)] = (counts[String(n)] || 0) + 1; return p0(id, type, col, row, ori, nets, ...rest); };
   const notes = [];
   S.note = (...lines) => { notes.push(...lines); return S; };
   (c.finalizers ||= []).push(() => {

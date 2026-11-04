@@ -5,29 +5,32 @@
   "description": "An NPN transistor with its base grounded and its collector at the virtual ground replaces the diode of the simple log amplifier: Vout = -(kT/q) ln(Iin / Is) over many decades because every collector-current ratio gives the same base-emitter step. Vin steps 0.01, 0.1, 1 and 10 V into 100 kΩ (100 nA to 100 µA): each decade moves the output by about 60 mV.",
   "sim": {"dt":0.000002,"speed":0.001,"vRange":0.8,"simulate":{"stop":0.012,"maxStep":0.000004}},
   "parts": [
-    {"id":"V1","type":"vpwl","pins":[[8,26],[8,30]],"p":{"points":[[0,0.01],[0.003,0.01],[0.003001,0.1],[0.006,0.1],[0.006001,1],[0.009,1],[0.009001,10],[1,10]]}},
-    {"id":"R1","type":"res","pins":[[12,28],[16,28]],"p":{"r":100000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,29],[20,27],[26,28]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"CF","type":"cap","pins":[[21,9],[25,9]],"p":{"c":1e-10}},
-    {"id":"Q1","type":"npn","pins":[[24,15],[21,17],[24,19]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
-    {"id":"GND1","type":"gnd","pins":[[8,30]]},
-    {"id":"GND2","type":"gnd","pins":[[20,29]]},
-    {"id":"GND3","type":"gnd","pins":[[21,17]]}
+    {"id":"V1","type":"vpwl","pins":[[8,34],[8,38]],"p":{"points":[[0,0.01],[0.003,0.01],[0.003001,0.1],[0.006,0.1],[0.006001,1],[0.009,1],[0.009001,10],[1,10]]}},
+    {"id":"R1","type":"res","pins":[[16,36],[20,36]],"p":{"r":100000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,37],[28,35],[34,36]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CF","type":"cap","pins":[[29,9],[33,9]],"p":{"c":1e-10}},
+    {"id":"Q1","type":"npn","pins":[[32,19],[29,21],[32,23]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"GND1","type":"gnd","pins":[[8,38]]},
+    {"id":"GND2","type":"gnd","pins":[[28,37]]},
+    {"id":"GND3","type":"gnd","pins":[[29,21]]}
   ],
   "wires": [
-    [8,26,12,26], [12,26,12,28], [26,28,27,28], [27,19,27,28], [24,19,25,19], [25,19,27,19],
-    [25,9,25,19], [16,27,16,28], [16,27,19,27], [19,27,20,27], [19,14,19,27], [19,14,21,14],
-    [21,14,24,14], [24,14,24,15], [21,9,21,14]
+    [20,36,21,36], [27,35,28,35], [28,9,29,9], [32,18,32,19], [8,34,16,34], [16,34,16,36],
+    [34,36,35,36], [35,23,35,36], [32,23,35,23], [35,23,37,23], [37,9,37,23], [33,9,37,9]
   ],
   "labels": [
-    {"name":"IN","at":[8,26]},
-    {"name":"OUT","at":[26,28]}
+    {"name":"N","at":[21,36]},
+    {"name":"N","at":[27,35]},
+    {"name":"N","at":[28,9]},
+    {"name":"N","at":[32,18]},
+    {"name":"IN","at":[8,34]},
+    {"name":"OUT","at":[34,36]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,26]},
-    {"label":"V out","kind":"v","at":[26,28]}
+    {"label":"V in","kind":"v","at":[8,34]},
+    {"label":"V out","kind":"v","at":[34,36]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,37],"text":"CF (100 pF) is needed: without it the loop rings at the 100 uA step, as every transistor log amp does.\nVout = -Vt x ln(Iin / Is): one decade of input current is 59.6 mV of output at room temperature.\nCompare with the diode version (log-amplifier): the transistor stays logarithmic from 100 nA to 100 uA.","size":0.5}
+    {"kind":"text","at":[6,45],"text":"CF (100 pF) is needed: without it the loop rings at the 100 uA step, as every transistor log amp does.\nVout = -Vt x ln(Iin / Is): one decade of input current is 59.6 mV of output at room temperature.\nCompare with the diode version (log-amplifier): the transistor stays logarithmic from 100 nA to 100 uA.","size":0.5}
   ]
 }

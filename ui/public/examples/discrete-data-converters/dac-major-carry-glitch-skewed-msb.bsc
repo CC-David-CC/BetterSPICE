@@ -1,0 +1,61 @@
+{
+  "bsc": 1,
+  "name": "DAC glitch at the major carry: a late MSB in a 4-bit R-2R DAC",
+  "category": "Discrete data converters",
+  "description": "When the code goes from 7 (0111) to 8 (1000) all four bits must change at once. If the MSB arrives 3 µs late (here an RC and a Schmitt buffer in its path), the DAC briefly sees 0000 and the output spikes from 2.2 V to 0 V and back before reaching 2.5 V. Current-steering and segmented DACs, and a deglitching sample-and-hold, exist to remove this glitch.",
+  "sim": {"dt":5e-7,"speed":0.0001,"vRange":5,"simulate":{"stop":0.0017,"maxStep":0.000001}},
+  "parts": [
+    {"id":"VCLK","type":"vsquare","pins":[[8,21],[8,25]],"p":{"vlo":0,"vhi":5,"freq":10000}},
+    {"id":"VDD5","type":"vdc","pins":[[8,33],[8,37]],"p":{"v":5}},
+    {"id":"CNT","type":"counter4","pins":[[14,26],[20,23],[20,25],[20,27],[20,29]]},
+    {"id":"RD","type":"res","pins":[[15,11],[19,11]],"p":{"r":10000}},
+    {"id":"CD","type":"cap","pins":[[26,21],[26,25]],"p":{"c":4.7e-10}},
+    {"id":"BD","type":"gate","variant":"buf_st","pins":[[25,11],[31,11]]},
+    {"id":"RL0","type":"res","pins":[[37,11],[41,11]],"p":{"r":20000}},
+    {"id":"RL1","type":"res","pins":[[37,26],[41,26]],"p":{"r":20000}},
+    {"id":"RS1","type":"res","pins":[[37,43],[41,43]],"p":{"r":10000}},
+    {"id":"RL2","type":"res","pins":[[47,11],[51,11]],"p":{"r":20000}},
+    {"id":"RS2","type":"res","pins":[[47,35],[51,35]],"p":{"r":10000}},
+    {"id":"RL3","type":"res","pins":[[47,26],[51,26]],"p":{"r":20000}},
+    {"id":"RS3","type":"res","pins":[[47,43],[51,43]],"p":{"r":10000}},
+    {"id":"RT","type":"res","pins":[[28,33],[28,37]],"p":{"r":20000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[57,27],[57,25],[63,26]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[8,25]]},
+    {"id":"GND2","type":"gnd","pins":[[8,37]]},
+    {"id":"GND3","type":"gnd","pins":[[26,25]]},
+    {"id":"GND4","type":"gnd","pins":[[28,37]]}
+  ],
+  "wires": [
+    [8,20,8,21], [13,26,14,26], [8,32,8,33], [20,23,21,23], [36,11,37,11], [20,25,21,25],
+    [36,26,37,26], [20,27,21,27], [46,11,47,11], [20,29,21,29], [14,11,15,11], [56,25,57,25],
+    [56,23,56,25], [56,23,64,23], [64,23,64,26], [63,26,64,26], [19,11,24,11], [24,11,25,11],
+    [24,11,24,21], [24,21,26,21], [41,26,41,35], [41,35,47,35], [41,35,41,43], [51,26,51,27],
+    [51,27,53,27], [53,27,57,27], [53,27,53,43], [51,43,53,43], [31,11,32,11], [32,11,32,13],
+    [32,13,47,13], [47,13,47,26], [51,11,51,14], [45,14,51,14], [45,14,45,28], [45,28,51,28],
+    [51,28,51,35], [51,35,51,37], [47,37,51,37], [47,37,47,43], [41,11,41,14], [28,14,41,14],
+    [28,14,28,33], [28,33,37,33], [37,33,37,43]
+  ],
+  "labels": [
+    {"name":"CLK","at":[8,20]},
+    {"name":"CLK","at":[13,26]},
+    {"name":"VCC","at":[8,32]},
+    {"name":"B0","at":[21,23]},
+    {"name":"B0","at":[36,11]},
+    {"name":"B1","at":[21,25]},
+    {"name":"B1","at":[36,26]},
+    {"name":"B2","at":[21,27]},
+    {"name":"B2","at":[46,11]},
+    {"name":"B3","at":[21,29]},
+    {"name":"B3","at":[14,11]},
+    {"name":"VDAC","at":[57,25]},
+    {"name":"B3D","at":[31,11]}
+  ],
+  "probes": [
+    {"label":"VDAC","kind":"v","at":[57,25]},
+    {"label":"B3","kind":"v","at":[20,29]},
+    {"label":"B3D","kind":"v","at":[31,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,47],"text":"B3D is the MSB 3 us behind the other bits. At the 7 to 8 step V dac dips to about 0 V for those 3 us: the glitch.","size":0.5}
+  ]
+}

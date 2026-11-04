@@ -1,0 +1,71 @@
+{
+  "bsc": 1,
+  "name": "Charge-balancing voltage-to-frequency converter (integrator, comparator and one-shot)",
+  "category": "Discrete data converters",
+  "description": "The input current Vin / 100 k charges an op-amp integrator; each time its output falls through zero a comparator fires a 74HC123 one-shot that pulls a fixed charge out of the integrator through a switch from -5 V. In balance Iin = f × Iref × tw, so the output frequency is exactly proportional to Vin: 9.5 kHz per volt with the 21 µs pulse of this one-shot (1, 2 and 3 V give 9.5, 19.0 and 28.6 kHz), a converter whose accuracy comes from the pulse width and reference alone. Counting the pulses gives an ADC.",
+  "sim": {"dt":2e-7,"speed":0.001,"vRange":6,"simulate":{"stop":0.015,"maxStep":5e-7}},
+  "parts": [
+    {"id":"VDD5","type":"vdc","pins":[[10,28],[10,32]],"p":{"v":5}},
+    {"id":"VN","type":"vdc","pins":[[10,40],[10,44]],"p":{"v":5}},
+    {"id":"VIN","type":"vpwl","pins":[[10,52],[10,56]],"p":{"points":[[0,1],[0.0049999,1],[0.005,2],[0.0099999,2],[0.01,3],[0.0149999,3]]}},
+    {"id":"R1","type":"res","pins":[[8,19],[12,19]],"p":{"r":100000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,31],[16,29],[22,30]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"C1","type":"cap","pins":[[17,11],[21,11]],"p":{"c":1e-9,"ic":0}},
+    {"id":"U2","type":"comparator","pins":[[28,31],[28,29],[34,30],[31,28],[31,32]],"p":{"tpd":1e-7}},
+    {"id":"U3","type":"logic","variant":"123","pins":[[40,25],[40,27],[40,29],[52,27],[52,29],[42,21],[44,21],[46,39],[40,31],[40,33],[40,35],[52,31],[52,33],[46,21],[48,21],[50,21]]},
+    {"id":"RT","type":"res","pins":[[58,9],[58,13]],"p":{"r":4400}},
+    {"id":"CT","type":"cap","pins":[[58,28],[58,32]],"p":{"c":1e-8}},
+    {"id":"S1","type":"vswitch","pins":[[64,30],[68,30],[65,32],[67,32]],"p":{"von":3.5,"voff":3,"ron":10,"roff":1000000000000}},
+    {"id":"R2","type":"res","pins":[[64,11],[68,11]],"p":{"r":100000}},
+    {"id":"GND1","type":"gnd","pins":[[10,32]]},
+    {"id":"GND2","type":"gnd","pins":[[10,40]]},
+    {"id":"GND3","type":"gnd","pins":[[10,56]]},
+    {"id":"GND4","type":"gnd","pins":[[16,31]]},
+    {"id":"GND5","type":"gnd","pins":[[28,31]]},
+    {"id":"GND6","type":"gnd","pins":[[31,32]]},
+    {"id":"GND7","type":"gnd","pins":[[40,25]]},
+    {"id":"GND8","type":"gnd","pins":[[46,39]]},
+    {"id":"GND9","type":"gnd","pins":[[40,33]]},
+    {"id":"GND10","type":"gnd","pins":[[40,35]]},
+    {"id":"GND11","type":"gnd","pins":[[67,32]]}
+  ],
+  "wires": [
+    [10,27,10,28], [31,27,31,28], [39,29,40,29], [39,31,40,31], [50,20,50,21], [58,8,58,9],
+    [10,44,10,45], [63,30,64,30], [12,19,13,19], [15,29,16,29], [16,11,17,11], [68,11,69,11],
+    [34,30,35,30], [39,27,40,27], [52,27,53,27], [52,33,53,33], [65,32,65,33], [46,19,46,21],
+    [46,19,70,19], [70,19,70,35], [58,35,70,35], [58,32,58,35], [68,30,69,30], [69,28,69,30],
+    [64,28,69,28], [64,11,64,28], [48,18,48,21], [48,18,58,18], [58,18,58,28], [58,13,58,18],
+    [22,30,23,30], [23,29,23,30], [23,29,28,29], [23,11,23,29], [21,11,23,11], [8,52,10,52],
+    [8,19,8,52]
+  ],
+  "labels": [
+    {"name":"VCC","at":[10,27]},
+    {"name":"VCC","at":[31,27]},
+    {"name":"VCC","at":[39,29]},
+    {"name":"VCC","at":[39,31]},
+    {"name":"VCC","at":[50,20]},
+    {"name":"VCC","at":[58,8]},
+    {"name":"VN5","at":[10,45]},
+    {"name":"VN5","at":[63,30]},
+    {"name":"N","at":[13,19]},
+    {"name":"N","at":[15,29]},
+    {"name":"N","at":[16,11]},
+    {"name":"N","at":[69,11]},
+    {"name":"TRIG","at":[35,30]},
+    {"name":"TRIG","at":[39,27]},
+    {"name":"NQM","at":[53,27]},
+    {"name":"QM","at":[53,33]},
+    {"name":"QM","at":[65,33]},
+    {"name":"VIN","at":[10,52]},
+    {"name":"OUT","at":[22,30]}
+  ],
+  "probes": [
+    {"label":"VIN","kind":"v","at":[10,52]},
+    {"label":"V out","kind":"v","at":[22,30]},
+    {"label":"TRIG","kind":"v","at":[34,30]},
+    {"label":"QM","kind":"v","at":[52,33]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,63],"text":"Each pulse of QM (about 20 us) removes 50 uA x 20 us = 1 nC from the integrator. f = (Vin / 100k) / (50 uA x tw).\nVin steps 1 V, 2 V, 3 V every 5 ms; the pulse rate follows 9.5 kHz, 19.0 kHz, 28.6 kHz.","size":0.5}
+  ]
+}

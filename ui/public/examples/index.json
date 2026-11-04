@@ -4410,78 +4410,6 @@
   {
     "category": "Discrete switching regulators",
     "family": "power",
-    "slug": "buck-synchronous-complementary-switches",
-    "name": "Synchronous buck from a complementary P/N MOSFET pair",
-    "description": "P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.",
-    "file": "discrete-switching-regulators/buck-synchronous-complementary-switches.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
-    "slug": "buck-hysteretic-comparator-ripple-regulator",
-    "name": "Hysteretic (ripple) buck regulator with one comparator",
-    "description": "No oscillator and no error amplifier: a comparator with 50 mV of hysteresis watches the divided output against 2.5 V and turns the P-channel switch on when it is low and off when it is high. The output ripple (set by the 0.1 Ω ESR) is the control signal, the switching frequency follows from L, C and the band, and the reply to a load step is immediate.",
-    "file": "discrete-switching-regulators/buck-hysteretic-comparator-ripple-regulator.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
-    "slug": "buck-nmos-synchronous-dead-time-gates",
-    "name": "Synchronous buck with N-channel switches and gate-made dead time",
-    "description": "Both switches are N-channel. PWM from the comparator is delayed by an RC and a Schmitt buffer; AND(PWM, delayed) drives the high side and NOR(PWM, delayed) the low side, so each switch waits about 80 ns for the other to turn off. Floating 10 V sources stand in for the gate-drive transformer. 12 V to 5 V into 5 Ω.",
-    "file": "discrete-switching-regulators/buck-nmos-synchronous-dead-time-gates.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
-    "slug": "buck-cot-monostable-regulator",
-    "name": "Constant on-time buck: comparator and 74HC123 one-shot",
-    "description": "When the divided output drops below 2.5 V a comparator triggers a 74HC123 monostable; its pulse (about 0.45 × 10 kΩ × 470 pF = 2.1 µs) turns the P-channel switch on for a fixed time. There is no clock and no compensation: the off time stretches until the output has sagged again, so the frequency follows the load. 12 V to 5 V.",
-    "file": "discrete-switching-regulators/buck-cot-monostable-regulator.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
-    "slug": "buck-led-hysteretic-current-regulator",
-    "name": "Hysteretic buck constant-current driver for 3 white LEDs",
-    "description": "A comparator measures the voltage across a 0.5 Ω sense resistor in series with the LED string and chops the P-channel switch so that the current stays between 0.36 A and 0.44 A (0.2 V ± 20 mV): a 400 mA driver with no oscillator, regulating from a 24 V supply through a 100 µH inductor.",
-    "file": "discrete-switching-regulators/buck-led-hysteretic-current-regulator.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
-    "slug": "boost-nmos-voltage-mode-regulator",
-    "name": "Discrete boost regulator: op-amp, sawtooth and comparator",
-    "description": "A 5 V to 12 V boost with a discrete voltage-mode loop: the op-amp integrator, the 100 kHz sawtooth and the comparator set the duty of the logic-level N-channel switch (about 58 %), and a 47 µH inductor, a Schottky diode and 100 µF give 12 V into 24 Ω. The slow integrator keeps the loop clear of the boost converter's right-half-plane zero.",
-    "file": "discrete-switching-regulators/boost-nmos-voltage-mode-regulator.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
-    "slug": "boost-pulse-skipping-fixed-peak-current",
-    "name": "Pulse-skipping boost: fixed peak current, one comparator decides each cycle",
-    "description": "Every 100 kHz clock pulse may start a switching cycle, but only if a comparator says the divided 12 V output is below 2.5 V (AND gate); the cycle ends when the switch current reaches a fixed 2 A peak (0.1 Ω sense resistor, second comparator, NOR latch). When the load is light most cycles are skipped, so the efficiency stays high, and the output is held at 12 V with a small ripple.",
-    "file": "discrete-switching-regulators/boost-pulse-skipping-fixed-peak-current.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
-    "slug": "boost-peak-current-mode-sr-latch",
-    "name": "Peak current-mode boost: clock, SR latch (two NOR gates) and comparators",
-    "description": "Each 100 kHz clock pulse sets a latch made of two NOR gates and turns the switch on; a comparator resets it when the voltage across the 0.1 Ω source resistor reaches a threshold made by the error amplifier (COMP / 10), so the switch current is limited cycle by cycle. 6 V to 9 V into 9 Ω; the loop needs only the integrator.",
-    "file": "discrete-switching-regulators/boost-peak-current-mode-sr-latch.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
-    "slug": "boost-synchronous-dead-time-gates",
-    "name": "Synchronous boost: P-channel rectifier switch and gate-made dead time",
-    "description": "The boost diode is replaced by a P-channel MOSFET whose source is the output: it conducts whenever the N-channel switch is off. AND and NOR gates on the PWM and a delayed copy create the dead time that keeps the two from conducting together, and floating 10 V sources drive the gates. 5 V to 12 V into 24 Ω.",
-    "file": "discrete-switching-regulators/boost-synchronous-dead-time-gates.bsc"
-  },
-  {
-    "category": "Discrete switching regulators",
-    "family": "power",
     "slug": "inverting-buck-boost-pmos-regulator",
     "name": "Discrete inverting buck-boost regulator, 12 V to -5 V",
     "description": "A P-channel switch connects 12 V to the inductor, a diode steers its current into the negative output when the switch opens, giving -5 V from a positive supply. The error amplifier compares the output (through a divider tied to the +2.5 V reference) with ground; the op-amp, sawtooth and comparator close the loop. -5.00 V into 10 Ω.",
@@ -4550,6 +4478,78 @@
     "name": "Discrete full-bridge regulator, diagonal switching, 48 V to 5 V",
     "description": "Four N-channel switches drive the primary in both directions: M1 and M4 conduct on one phase, M2 and M3 on the other, so the 1 µF blocking capacitor and the transformer see ±48 V pulses. The PWM, toggle flip-flop and AND steering make the diagonals alternate with dead time between, floating 10 V sources stand for the gate-drive transformers, and the loop regulates 5.0 V into 10 Ω.",
     "file": "discrete-switching-regulators/full-bridge-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-synchronous-complementary-switches",
+    "name": "Synchronous buck from a complementary P/N MOSFET pair",
+    "description": "P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.",
+    "file": "discrete-switching-regulators/buck-synchronous-complementary-switches.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-hysteretic-comparator-ripple-regulator",
+    "name": "Hysteretic (ripple) buck regulator with one comparator",
+    "description": "No oscillator and no error amplifier: a comparator with 50 mV of hysteresis watches the divided output against 2.5 V and turns the P-channel switch on when it is low and off when it is high. The output ripple (set by the 0.1 Ω ESR) is the control signal, the switching frequency follows from L, C and the band, and the reply to a load step is immediate.",
+    "file": "discrete-switching-regulators/buck-hysteretic-comparator-ripple-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-nmos-synchronous-dead-time-gates",
+    "name": "Synchronous buck with N-channel switches and gate-made dead time",
+    "description": "Both switches are N-channel. PWM from the comparator is delayed by an RC and a Schmitt buffer; AND(PWM, delayed) drives the high side and NOR(PWM, delayed) the low side, so each switch waits about 80 ns for the other to turn off. Floating 10 V sources stand in for the gate-drive transformer. 12 V to 5 V into 5 Ω.",
+    "file": "discrete-switching-regulators/buck-nmos-synchronous-dead-time-gates.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-cot-monostable-regulator",
+    "name": "Constant on-time buck: comparator and 74HC123 one-shot",
+    "description": "When the divided output drops below 2.5 V a comparator triggers a 74HC123 monostable; its pulse (about 0.45 × 10 kΩ × 470 pF = 2.1 µs) turns the P-channel switch on for a fixed time. There is no clock and no compensation: the off time stretches until the output has sagged again, so the frequency follows the load. 12 V to 5 V.",
+    "file": "discrete-switching-regulators/buck-cot-monostable-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "buck-led-hysteretic-current-regulator",
+    "name": "Hysteretic buck constant-current driver for 3 white LEDs",
+    "description": "A comparator measures the voltage across a 0.5 Ω sense resistor in series with the LED string and chops the P-channel switch so that the current stays between 0.36 A and 0.44 A (0.2 V ± 20 mV): a 400 mA driver with no oscillator, regulating from a 24 V supply through a 100 µH inductor.",
+    "file": "discrete-switching-regulators/buck-led-hysteretic-current-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-nmos-voltage-mode-regulator",
+    "name": "Discrete boost regulator: op-amp, sawtooth and comparator",
+    "description": "A 5 V to 12 V boost with a discrete voltage-mode loop: the op-amp integrator, the 100 kHz sawtooth and the comparator set the duty of the logic-level N-channel switch (about 58 %), and a 47 µH inductor, a Schottky diode and 100 µF give 12 V into 24 Ω. The slow integrator keeps the loop clear of the boost converter's right-half-plane zero.",
+    "file": "discrete-switching-regulators/boost-nmos-voltage-mode-regulator.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-pulse-skipping-fixed-peak-current",
+    "name": "Pulse-skipping boost: fixed peak current, one comparator decides each cycle",
+    "description": "Every 100 kHz clock pulse may start a switching cycle, but only if a comparator says the divided 12 V output is below 2.5 V (AND gate); the cycle ends when the switch current reaches a fixed 2 A peak (0.1 Ω sense resistor, second comparator, NOR latch). When the load is light most cycles are skipped, so the efficiency stays high, and the output is held at 12 V with a small ripple.",
+    "file": "discrete-switching-regulators/boost-pulse-skipping-fixed-peak-current.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-peak-current-mode-sr-latch",
+    "name": "Peak current-mode boost: clock, SR latch (two NOR gates) and comparators",
+    "description": "Each 100 kHz clock pulse sets a latch made of two NOR gates and turns the switch on; a comparator resets it when the voltage across the 0.1 Ω source resistor reaches a threshold made by the error amplifier (COMP / 10), so the switch current is limited cycle by cycle. 6 V to 9 V into 9 Ω; the loop needs only the integrator.",
+    "file": "discrete-switching-regulators/boost-peak-current-mode-sr-latch.bsc"
+  },
+  {
+    "category": "Discrete switching regulators",
+    "family": "power",
+    "slug": "boost-synchronous-dead-time-gates",
+    "name": "Synchronous boost: P-channel rectifier switch and gate-made dead time",
+    "description": "The boost diode is replaced by a P-channel MOSFET whose source is the output: it conducts whenever the N-channel switch is off. AND and NOR gates on the PWM and a delayed copy create the dead time that keeps the two from conducting together, and floating 10 V sources drive the gates. 5 V to 12 V into 24 Ω.",
+    "file": "discrete-switching-regulators/boost-synchronous-dead-time-gates.bsc"
   },
   {
     "category": "Gate-level logic",
@@ -4702,5 +4702,165 @@
     "name": "Full adder from nine NAND gates only",
     "description": "NAND is universal, and the most economical full adder uses just nine two-input NANDs: four make the XOR of A and B, four more make the sum with the carry-in, and the ninth merges the two intermediate terms into the carry-out. A, B and Cin run through all eight combinations; Sum and Cout give the binary result.",
     "file": "gate-level-logic/full-adder-nine-nand-gates.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "r2r-dac-8bit-counter-ramp",
+    "name": "8-bit R-2R ladder DAC driven by a counter, buffered output",
+    "description": "Eighteen resistors of only two values (100 k and 200 k) turn the eight outputs of a CD4040 counter into 256 equally spaced voltages: every ladder node sees 2R to the left and 2R to the right, so each bit contributes half the weight of the one above it. A follower buffers the high-impedance ladder. The counter runs at 100 kHz, so the output is a 256-step staircase of 5/256 = 19.5 mV steps.",
+    "file": "discrete-data-converters/r2r-dac-8bit-counter-ramp.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "r2r-current-mode-dac-4bit-opamp",
+    "name": "4-bit current-mode R-2R DAC with switches and a summing op-amp",
+    "description": "The ladder is fed by a 3.2 V reference and its 2R legs are switched between ground and the virtual ground of an op-amp (both at 0 V), so the ladder voltages never move and no settling or glitch comes from the ladder itself. The leg currents are Vref/2R, /4R, /8R, /16R; the op-amp turns the sum into Vout = -3.2 V x code / 16: a 0.2 V step per count.",
+    "file": "discrete-data-converters/r2r-current-mode-dac-4bit-opamp.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "resistor-string-dac-3bit-decoder",
+    "name": "3-bit resistor-string DAC with a decoder-selected switch tree",
+    "description": "Eight equal resistors divide 5 V into eight steps and exactly one of eight analog switches connects the selected tap to the output; a 74HC138 decoder turns the 3-bit counter into the one-hot control. A string DAC is monotonic by construction (a higher code can never give a lower voltage) and needs only matched resistors; a follower buffers the tap. Output 0, 0.625, ... 4.375 V.",
+    "file": "discrete-data-converters/resistor-string-dac-3bit-decoder.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "pwm-dac-second-order-filter-ripple",
+    "name": "PWM DAC: first-order RC against a second-order Sallen-Key filter",
+    "description": "A 20 kHz, 30 % duty PWM wave (0 or 5 V) is a digital 1.5 V in disguise. An RC low-pass at 1 kHz leaves visible ripple on it; a unity-gain Sallen-Key Butterworth stage with the same 1 kHz corner takes the ripple down by an order of magnitude because it rolls off at 40 dB per decade, at the cost of a slightly longer settling time.",
+    "file": "discrete-data-converters/pwm-dac-second-order-filter-ripple.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "current-steering-dac-4bit-binary-sources",
+    "name": "4-bit current-steering DAC: binary-weighted current sources and switches",
+    "description": "Current sources of 1, 2, 4 and 8 mA are steered by switches either into the output resistor or into an identical dump resistor, so the total current drawn from the sources never changes (the reason this architecture is the fastest and the cleanest for glitches). The output voltage is 0.1 V per count, the dump voltage is its complement, and their sum is a constant 1.5 V.",
+    "file": "discrete-data-converters/current-steering-dac-4bit-binary-sources.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "r2r-dac-8bit-msb-resistor-mismatch",
+    "name": "8-bit R-2R DAC with a 0.5 % error in the MSB resistor (DNL at mid-scale)",
+    "description": "The same ladder as the 8-bit counter DAC, but the 2R resistor of the most significant bit is 0.5 % too large (201 k instead of 200 k). The step at the major carry, from 127 (0111 1111) to 128 (1000 0000), shrinks from 19.5 mV to 3.1 mV: DNL = -0.84 LSB there, while the other steps stay within a few hundredths of a LSB. With a 1 % error the step would be negative (DNL = -1.47 LSB, a non-monotonic DAC). Matching the MSB resistor is the whole difficulty of high-resolution ladders.",
+    "file": "discrete-data-converters/r2r-dac-8bit-msb-resistor-mismatch.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "dac-major-carry-glitch-skewed-msb",
+    "name": "DAC glitch at the major carry: a late MSB in a 4-bit R-2R DAC",
+    "description": "When the code goes from 7 (0111) to 8 (1000) all four bits must change at once. If the MSB arrives 3 µs late (here an RC and a Schmitt buffer in its path), the DAC briefly sees 0000 and the output spikes from 2.2 V to 0 V and back before reaching 2.5 V. Current-steering and segmented DACs, and a deglitching sample-and-hold, exist to remove this glitch.",
+    "file": "discrete-data-converters/dac-major-carry-glitch-skewed-msb.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "sar-adc-4bit-flip-flops-and-gates",
+    "name": "4-bit SAR ADC built from D flip-flops, gates, an R-2R DAC and a comparator",
+    "description": "No controller chip: a four-stage shift register passes a single 1 down the line (the sequencer) and four more flip-flops hold the trial bits. In each clock the bit under test is kept if the comparator says the input is above the DAC voltage and cleared otherwise, and the next bit is set; four clocks give four bits. The R-2R ladder makes the trial voltage. Inputs of 3.1, 0.7, 4.8, 2.3, 3.9 and 1.6 V give codes 9, 2, 15, 7, 12 and 5.",
+    "file": "discrete-data-converters/sar-adc-4bit-flip-flops-and-gates.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "sar-adc-8bit-controller-and-r2r-dac",
+    "name": "8-bit SAR ADC: logic controller, discrete R-2R DAC and comparator",
+    "description": "An 8-bit successive-approximation converter at 5 V full scale (19.5 mV per code): a clocked logic controller tries bit 7 first, the discrete R-2R ladder (100 k / 200 k) turns the trial code into a voltage, a comparator tells whether the input is above it, and the controller keeps or drops the bit; eight comparisons per conversion. The input steps 1.30, 3.72, 0.40 and 4.99 V and the result register shows codes 66, 190, 20 and 255.",
+    "file": "discrete-data-converters/sar-adc-8bit-controller-and-r2r-dac.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "flash-adc-4bit-15-comparators-gate-encoder",
+    "name": "4-bit flash ADC: 15 comparators and a thermometer-to-binary gate encoder",
+    "description": "Sixteen equal resistors make fifteen references (k/16 of 5 V), fifteen comparators compare the input with all of them at once, and gates convert the thermometer code T1..T15 into four bits (B3 = T8, B2 = T4·NOT T8 + T12, and so on): one clock-free conversion, 2^N - 1 comparators. The input is a staircase through the middle of each of the 16 code bins and the output counts 0 to 15.",
+    "file": "discrete-data-converters/flash-adc-4bit-15-comparators-gate-encoder.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "flash-adc-2bit-three-comparators",
+    "name": "2-bit flash ADC: three comparators and three gates",
+    "description": "The smallest flash converter: three comparators against 1.25, 2.5 and 3.75 V (four 1 kΩ resistors from 5 V) give a 3-bit thermometer code, and B1 = T2, B0 = T1·NOT T2 + T3 turn it into two bits. Compare with the 4-bit version: every extra bit doubles the comparator count. The input steps through the middle of each of the four bins.",
+    "file": "discrete-data-converters/flash-adc-2bit-three-comparators.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "pipeline-adc-three-1p5bit-stages",
+    "name": "Pipeline-style ADC: three 1.5-bit stages with residue amplifiers",
+    "description": "Each stage has two comparators (thresholds at ±0.25 V of a 1 V reference), switches that choose -Vref, 0 (two series switches, closed when both comparators are low) or +Vref, and an op-amp that outputs the residue 2·Vin - d·Vref. The residue goes to the next stage, so each stage resolves one more bit with three decisions, and the word 4·d1 + 2·d2 + d3 (each d = -1, 0 or +1) approximates Vin to within Vref / 8. The input steps through eight values between -0.9 V and +0.9 V (sample-and-holds between stages are omitted: the input is DC).",
+    "file": "discrete-data-converters/pipeline-adc-three-1p5bit-stages.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "single-slope-adc-integrator-ramp-counter",
+    "name": "Single-slope ADC: op-amp integrator ramp, comparator and counter",
+    "description": "A -1 V reference into 10 kΩ and 100 nF makes a linear ramp of exactly 1 V per millisecond; a comparator stops the clock gate when the ramp passes the input, so a CD4040 counter running at 20 kHz holds 20 counts per volt. The ramp and the counter restart every 6 ms. Inputs of 1.30, 3.70, 0.40 and 4.90 V give counts of 26, 74, 8 and 98, each within one count. Accuracy depends on R, C and the clock, which dual-slope converters cancel.",
+    "file": "discrete-data-converters/single-slope-adc-integrator-ramp-counter.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "charge-balance-voltage-to-frequency-converter",
+    "name": "Charge-balancing voltage-to-frequency converter (integrator, comparator and one-shot)",
+    "description": "The input current Vin / 100 k charges an op-amp integrator; each time its output falls through zero a comparator fires a 74HC123 one-shot that pulls a fixed charge out of the integrator through a switch from -5 V. In balance Iin = f × Iref × tw, so the output frequency is exactly proportional to Vin: 9.5 kHz per volt with the 21 µs pulse of this one-shot (1, 2 and 3 V give 9.5, 19.0 and 28.6 kHz), a converter whose accuracy comes from the pulse width and reference alone. Counting the pulses gives an ADC.",
+    "file": "discrete-data-converters/charge-balance-voltage-to-frequency-converter.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "tracking-adc-up-down-counter",
+    "name": "Tracking ADC: up / down counter, R-2R DAC and comparator following a sine",
+    "description": "There is no search at all: the comparator drives an up/down counter, the counter drives the R-2R DAC and the DAC output is compared with the input again, so the code always steps one count toward the input every clock (500 kHz) and the DAC voltage chases the 500 Hz, 4 V peak-to-peak sine within two least significant bits. It is fast for slowly moving signals but cannot slew faster than one LSB per clock (9.8 V/ms here).",
+    "file": "discrete-data-converters/tracking-adc-up-down-counter.bsc"
+  },
+  {
+    "category": "Discrete data converters",
+    "family": "mixed",
+    "slug": "sigma-delta-adc-counter-decimator",
+    "name": "First-order sigma-delta ADC with a counter as the decimation filter",
+    "description": "An op-amp integrator, a comparator and a flip-flop clocked at 256 kHz turn the input into a 1-bit stream whose density of zeros is Vin / 5 V. A CD4040 counter, cleared every 256 clocks (1 ms), counts the zeros and so averages (decimates) the stream into an 8-bit word: 1.0, 2.5 and 4.0 V give about 51, 128 and 205. The count of a window is the digital output; the whole converter is one integrator, one comparator, one flip-flop and a counter.",
+    "file": "discrete-data-converters/sigma-delta-adc-counter-decimator.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "flyback-custom-transformer",
+    "name": "Flyback supply with a customised transformer (24 V to 12 V)",
+    "description": "A 20-turn primary (35 µH, 0.5 µH leakage) and a 10-turn secondary on a 35 mm² core with Bsat 0.32 T: the inspector shows the flux swing, peak B and the margin to saturation for the design drive. M1 stores 96 µVs in the core for 4 µs of every 10 µs (peak primary current about 2.7 A), the secondary dumps it into 22 µF and 12 Ω through D1 once M1 opens, and D2 / R2 / C2 clamp the leakage spike. Design: DCM, reflected voltage 25 V, 13 W in for 12 W out, so Vout is about 12 V (a little below with the drops).",
+    "file": "transformers/flyback-custom-transformer.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "forward-reset-winding-transformer",
+    "name": "Forward converter with a reset winding on a customised transformer (48 V to 11.5 V)",
+    "description": "Primary, reset winding and secondary of 20 : 20 : 12 turns, magnetising inductance 2 mH. While M1 is on, D1 passes the secondary (0.6 × 48 V = 28.8 V) to the LC filter; when M1 opens, the reset winding and D3 return the 96 mA of magnetising current to the 48 V input and the drain goes to 2 × Vin. Design: Vout = D · Vin · Ns/Np = 0.4 × 48 × 0.6 = 11.5 V before diode and winding drops, 2 A into 5.5 Ω.",
+    "file": "transformers/forward-reset-winding-transformer.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "push-pull-center-tapped-transformer",
+    "name": "Push-pull converter with centre-tapped primary and secondary (24 V to 38 V)",
+    "description": "M1 and M2 pull the two ends of a 10 + 10 turn primary to ground in turn (4 µs of every 10 µs each), so the core swings ±0.16 T from a single 24 V supply. The 20 + 20 turn secondary has its centre tap on ground and D1 / D2 rectify each half: 48 V for 4 µs of every 5 µs, which the 100 µH / 22 µF filter averages to 48 × 0.8 = 38.4 V before the drops, 1 A into 38 Ω. Each drain sees 2 × Vin = 48 V plus the leakage spike.",
+    "file": "transformers/push-pull-center-tapped-transformer.bsc"
+  },
+  {
+    "category": "Transformers",
+    "family": "power",
+    "slug": "half-bridge-center-tapped-transformer",
+    "name": "Half-bridge converter with a centre-tapped secondary (48 V to 9.6 V)",
+    "description": "Two 100 µF capacitors split the 48 V input; M1 and M2 take turns (4 µs each in 10 µs) connecting the 24-turn primary, through a 1 µF blocking capacitor, to the top or bottom rail, so the primary sees ±24 V. The 12 + 12 turn centre-tapped secondary gives ±12 V per half, rectified by D1 / D2 into the 47 µH / 100 µF filter: 12 × 0.8 = 9.6 V before the drops, 2 A into 4.7 Ω. The core swings ±0.08 T.",
+    "file": "transformers/half-bridge-center-tapped-transformer.bsc"
   }
 ]
