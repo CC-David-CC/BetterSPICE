@@ -306,7 +306,7 @@ function overrideView(s: Frame): LiveFrame {
   return f;
 }
 /** What the readouts show: the transient run under the Analysis plot's playhead, else the moment under the scope's
- *  playhead while paused, else the live frame (4 Hz). */
+ *  playhead while paused, else the live frame (at `readoutHz`). */
 export const readoutFrame = computed<LiveFrame | null>(() => {
   const o = readoutOverride.value;
   if (o) { doc.value; return overrideView(o); }

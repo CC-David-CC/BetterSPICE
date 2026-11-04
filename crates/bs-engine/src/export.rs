@@ -98,7 +98,7 @@ pub fn card_names(text: &str) -> Vec<String> {
 /// The id each part of `c` goes under in the deck, in part order: its own, unless a card it would write has the name of
 /// an earlier part's. Part ids may differ only by case (`R1`, `r1`), clean up to one name (`S1/R1` in a sheet and
 /// `S1_R1`), or gain the same letter (`R1`, `1`), and ngspice stops at the second card with "device already exists":
-/// such a part becomes `<id>_2` (`ui/src/panels/analysis/probed.ts` `spiceElems` has the same rule, for its current).
+/// such a part becomes `<id>_2` (`ui/src/panels/analysis/spiceNames.ts` `spiceElems` has the same rule, for its current).
 pub fn spice_ids(c: &Circuit) -> Vec<String> {
     let names = spice_net_names(c);
     let mut taken = std::collections::HashSet::new();
