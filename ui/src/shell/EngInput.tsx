@@ -4,7 +4,7 @@
 // one in the second significant digit of the decade the value moves into (4.7k -> 4.8k, 1.0 -> 0.99; Shift: the
 // third), or the field's own linear `step`.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { eng, engNum, parseEng, TS } from './format';
+import { bareUnit, eng, engNum, parseEng, TS } from './format';
 import { parseValue } from '@/editor/inline';
 import { showToast } from '@/state/ui';
 
@@ -42,7 +42,7 @@ export function editText(value: string, unit = ''): string {
   const n = parseEng(value);
   if (!isFinite(n)) return value;
   // (a fraction without a unit is typed 0.75, not 750m)
-  if (PLAIN_UNITS.has(unit) || (!unit && Math.abs(n) >= 1e-3 && Math.abs(n) < 1e3)) return String(tidy(n));
+  if (PLAIN_UNITS.has(unit) || bareUnit(unit) || (!unit && Math.abs(n) >= 1e-3 && Math.abs(n) < 1e3)) return String(tidy(n));
   for (const d of [4, 6, 9]) {
     const t = eng(n, '', d).replace(TSRE, '').replace(/\s+/g, '');
     // a field in metres keeps the whole unit after a prefix: "100mm", since "100m" typed there means 100 metres

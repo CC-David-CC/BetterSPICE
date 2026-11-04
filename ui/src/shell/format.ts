@@ -4,8 +4,12 @@ export const TS = '⁠ ⁠'; // thin space held by word joiners: figure and un
 
 const NO_PREFIX = new Set(['dB', 'dBV', 'dBA', 'dBm', '°', 'deg', '%', '°C', '°C/W']);
 
+/** Units an SI prefix makes unreadable: "10 m1/V", "10000 T1/cm³", "500 mmT". Their values are written as plain numbers. */
+export const bareUnit = (unit: string) => unit.startsWith('1/') || unit === 'cm²/Vs' || unit === 'mT';
+
 export function eng(v: number, unit = '', digits = 3): string {
   if (v === undefined || v === null || !isFinite(v)) return '–';
+  if (bareUnit(unit)) { const x = Number(v.toPrecision(digits)); return (x !== 0 && (Math.abs(x) >= 1e6 || Math.abs(x) < 1e-3) ? x.toExponential() : String(x)) + TS + unit; }
   if (NO_PREFIX.has(unit)) {
     // logarithmic and angular units never take SI prefixes: -6000 dB, not -6 kdB
     const a = Math.abs(v), d = a >= 100 ? 0 : a >= 10 ? 1 : 2;
