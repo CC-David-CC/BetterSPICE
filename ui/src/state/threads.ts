@@ -16,7 +16,8 @@ export const cores = (): number => (typeof navigator !== 'undefined' && navigato
 export const autoThreads = (): number => Math.max(1, cores() - 1);
 
 export const threadSetting = signal<ThreadSetting>('auto');
-rememberPref('threads', threadSetting, v => v === 'auto' || (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 256));
+// (a count from a bigger machine goes back to Auto: the status bar said "32 of 24 cores" and no menu entry was ticked)
+rememberPref('threads', threadSetting, v => v === 'auto' || (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= cores()));
 
 /** Threads a native run may use: the setting, Auto = cores - 1 (at least 1). */
 export function nativeThreads(): number {
