@@ -109,6 +109,7 @@ export function ParamSlider({ part, k, label, v, unit = '', scale = 1, dmin, dma
   const set = (nr: Partial<SliderRange>) => saveRange(part.id, k, { ...r, ...nr }, unit, scale);
   const lim = (which: 'min' | 'max') => (
     <EngInput class="input ps-lim" label={`${label} slider ${which === 'min' ? 'minimum' : 'maximum'}`} unit={unit} value={String(r[which] * scale)}
+      validate={x => (which === 'min' ? (x < r.max * scale ? null : 'must be below the slider maximum') : x > r.min * scale ? null : 'must be above the slider minimum')}
       onChange={s => { const x = parseEng(s) / scale; if (isFinite(x)) set({ [which]: x }); }} />
   );
   return (
