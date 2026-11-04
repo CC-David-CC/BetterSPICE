@@ -98,7 +98,8 @@ export function WaveView(props: WaveViewProps) {
   const drag = useRef<{ kind: 'box' | 'pan' | 'cur' | 'ph'; which?: 0 | 1; sx: number; sy: number; xr: Range; pane: number } | null>(null);
 
   const n = x.length;
-  const fullX: Range = n ? [Number(x[0]), Number(x[n - 1])] : [0, 1];
+  // (a sweep of one point gets an axis around that point: start = stop, or a step larger than the range)
+  const fullX: Range = n > 1 ? [Number(x[0]), Number(x[n - 1])] : n === 1 ? (xLog ? [Number(x[0]) / 2, Number(x[0]) * 2] : [Number(x[0]) - (Math.abs(Number(x[0])) * 0.1 || 1), Number(x[0]) + (Math.abs(Number(x[0])) * 0.1 || 1)]) : [0, 1];
   const vx: Range = props.xRange ?? xr ?? fullX;
   // readout digits: resolve a thousandth of the visible span (65.50123 ms when zoomed in, not 65.5 ms)
   const rd = xLog ? 4 : Math.max(4, digitsFor(vx[0] + off, vx[1] + off, (vx[1] - vx[0]) / 1000));
@@ -235,6 +236,8 @@ export function WaveView(props: WaveViewProps) {
         if (count <= plotW * 2) {
           for (let k = k0; k < i1; k++) { const px = toPx(Number(x[k])), py = toPy(s.values[k]); k === k0 ? g.moveTo(px, py) : g.lineTo(px, py); }
           g.stroke();
+          // a single point has no line to draw
+          if (n === 1) { g.beginPath(); g.arc(toPx(Number(x[0])), toPy(s.values[0]), 3.5, 0, 6.2832); g.fillStyle = g.strokeStyle; g.fill(); }
         } else {
           // one filled bar per pixel column, covering exactly what the line through the samples covers in that column
           // (its value at both edges and every sample inside, columnRange), so neighbouring bars meet and no column
