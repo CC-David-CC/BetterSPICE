@@ -228,9 +228,36 @@ export function showSheetMenu(host: HTMLElement, x: number, y: number, sheetId: 
   if (!C.selection.peek().includes(id)) C.select([id]);
   showMenu(host, x, y, sheetId, [
     ['Edit subcircuit', 'Dbl-click', () => editSubcircuit(id)],
+    ['Rename…', '', () => {
+      const was = (C.doc.peek().sheets || []).find(sh => sh.id === sheetId)?.name ?? sheetId;
+      inlineAsk({ label: `Rename sheet ${was}`, value: was, validate: t => (t.trim() ? null : 'Type a name or press Esc.'), onCommit: name => { if (name !== was) C.applyOps({ op: 'set', id, key: 'name', value: name }, 'user', { summary: `Renamed sheet ${was} to ${name}` }); } }, [x, y]);
+    }],
     ['Copy', 'Ctrl C', () => C.copySelection()],
     ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
     // no Rotate: a sheet's box stays upright (rotating one on its own only moved it)
+    ['Delete', 'Del', () => C.deleteSelection()],
+  ]);
+}
+
+/** Edit the text of a text note in place (a placed note could only be deleted and typed again). */
+export function editGraphicText(host: HTMLElement, x: number, y: number, id: string): boolean {
+  const g = (C.doc.peek().graphics || [])[+id.slice(3)];
+  if (g?.kind !== 'text') return false;
+  const was = String(g.text ?? '');
+  inlineEdit(host, x, y, { label: 'Text', value: was, placeholder: 'Note on the schematic', hint: 'Enter to apply · Esc to cancel', validate: t => (t.trim() ? null : 'Type a text or press Esc; Del removes the note.'),
+    onCommit: text => { if (text !== was) C.applyOps({ op: 'set', id, key: 'text', value: text }, 'user', { summary: 'Edited a text note' }); } });
+  return true;
+}
+
+/** Context menu of a drawing on the schematic (text, line, rectangle, ...): it had none. */
+export function showGraphicMenu(host: HTMLElement, x: number, y: number, id: string) {
+  if (!C.selection.peek().includes(id)) C.select([id]);
+  const g = (C.doc.peek().graphics || [])[+id.slice(3)];
+  showMenu(host, x, y, g?.kind === 'text' ? 'Text note' : 'Drawing', [
+    ...(g?.kind === 'text' ? [['Edit text…', 'Dbl-click', () => { editGraphicText(host, x, y, id); }] as Item] : []),
+    ['Copy', 'Ctrl C', () => C.copySelection()],
+    ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
+    ['Rotate', 'Ctrl R', () => C.rotateSelection()],
     ['Delete', 'Del', () => C.deleteSelection()],
   ]);
 }

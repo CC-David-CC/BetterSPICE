@@ -32,6 +32,8 @@ Scopes: **shell** keys work everywhere outside text fields; **editor** keys are 
 | `D` | Diode | editor | Place |
 | `Del` | Delete | editor | Edit |
 | `Double-click net label` | Rename net | editor |  |
+| `Double-click power flag, global label or sheet port` | Rename it | editor |  |
+| `Double-click text note` | Edit the text | editor |  |
 | `Double-click part` | Assign model | editor |  |
 | `Double-click sheet` | Open sheet | editor |  |
 | `Double-click value label` | Edit value | editor |  |

@@ -22,7 +22,7 @@ import { hotkeysEnabled, uiRequest, reducedMotion, currentSpeed, pickOnSchematic
 import { latinKey, fieldOwnsKey } from './keymap';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
-import { showPartMenu, showNetMenu, showCanvasMenu, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
+import { showPartMenu, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
@@ -1592,6 +1592,7 @@ export class Editor {
           else if (hit && /^(l|pw|g|po):/.test(hit)) { const m = /@(-?\d+),(-?\d+)$/.exec(hit)!; const at: Pt = [+m[1], +m[2]]; showNetMenu(this.host, sx, sy, at, this.netDisplayAt(at)); }
           else if (hit && C.doc.peek().parts.some(p => p.id === hit)) showPartMenu(this.host, sx, sy, hit);
           else if (hit && hit.startsWith('sh:')) showSheetMenu(this.host, sx, sy, hit.slice(3));
+          else if (hit && hit.startsWith('gr:')) showGraphicMenu(this.host, sx, sy, hit);
           else if (!hit) showCanvasMenu(this.host, sx, sy, this.snap(sx, sy));
         }
       }
@@ -1686,6 +1687,19 @@ export class Editor {
       });
       return;
     }
+    // a power flag, global label or sheet port takes a new name in place (only net labels did; the others had to be
+    // deleted and placed again)
+    const fl = hit ? /^(pw|g|po):(.*)@(-?\d+),(-?\d+)$/.exec(hit) : null;
+    if (fl) {
+      const at: Pt = [+fl[3], +fl[4]], kind = fl[1], was = fl[2];
+      inlineEdit(this.host, at[0] * G * this.scale + this.ox, at[1] * G * this.scale + this.oy, {
+        label: `Rename ${kind === 'pw' ? 'power flag' : kind === 'g' ? 'global label' : 'sheet port'} ${was}`, value: was, validate: validName,
+        onCommit: name => { if (name !== was && C.applyOps({ op: 'set', id: hit!, key: kind === 'pw' ? 'net' : 'name', value: name }, 'user', { summary: `Renamed ${was} to ${name}` })) C.select([`${kind}:${name}@${at[0]},${at[1]}`]); },
+      });
+      return;
+    }
+    // a text note: edit its text (the same as its context menu's Edit text)
+    if (hit && hit.startsWith('gr:')) { editGraphicText(this.host, sx, sy, hit); return; }
     if (hit && hit.startsWith('sh:')) { openSheetById(hit.slice(3)); return; }
     // a Subcircuit / IC without a vendor model: its inside is drawn as a sheet (with a model: the model dialog, below)
     if (hit && isBlankSubckt(C.doc.peek().parts.find(p => p.id === hit))) { editSubcircuit(hit); return; }
