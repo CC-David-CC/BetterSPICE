@@ -7,6 +7,7 @@ import { assignModel } from '@/state/circuit';
 import { eng, engNum, parseEng } from '@/shell/format';
 import { EngInput } from '@/shell/EngInput';
 import { PwlEditor } from '@/panels/inspector/PwlEditor';
+import { tlineDefs } from '@/panels/inspector/tline';
 import { Icon } from '@/shell/icons';
 import { downloadText } from '@/shell/files';
 import * as D from '@/agent/desktop';
@@ -339,14 +340,19 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
   );
 }
 
-function advancedDefs(part: Part): ParamDef[] {
-  const defs = [...(paramDefs(part) ?? [])];
+/** Every field All parameters lists: a transmission line's cross-section fields, the type's fields that apply, and
+ *  anything else the part carries (the inspector's "All N parameters" counts these). */
+export function advancedDefs(part: Part): ParamDef[] {
+  const defs = [...(tlineDefs(part) ?? paramDefs(part) ?? [])];
   // a key covered by a field that does not apply to this part (a buck's dropout, a level-3 parameter on a level-1
   // MOSFET) is one the engine ignores: not listed
   const known = new Set([...defs.map(d => d.key), ...typeKeys(part.type)]);
   const extra = { ...(CATALOG[part.type]?.params ?? {}), ...(part.p ?? {}) } as Record<string, unknown>;
   for (const [k, v] of Object.entries(extra)) {
-    if (known.has(k) || k === 'model' || k === 'code' || k === 'pinmap' || typeof v === 'object') continue;
+    if (known.has(k) || k === 'model' || k === 'code' || k === 'pinmap') continue;
+    // a PWL source's points get the points table; other structured values (tables, an equivalent) have no field here
+    if (k === 'points' && Array.isArray(v)) { defs.push({ key: k, label: 'Points', def: '' }); continue; }
+    if (typeof v === 'object') continue;
     defs.push({ key: k, label: k.replace(/_/g, ' '), def: v as number | string, ...(typeof v === 'string' ? { text: true } : {}) });
   }
   return defs;
@@ -366,7 +372,7 @@ function groupOf(d: ParamDef, main: Set<string>, documented: Set<string>): strin
 function AdvancedTab({ part }: { part: Part }) {
   const [q, setQ] = useState('');
   const [changedOnly, setChangedOnly] = useState(false);
-  const typed = paramDefs(part) ?? [];
+  const typed = tlineDefs(part) ?? paramDefs(part) ?? [];
   const documented = new Set(typed.map(d => d.key));
   const main = new Set(basicDefs(part.type, part.variant, typed).map(d => d.key));
   const defs = advancedDefs(part).map(d => hinted(part.type, d));

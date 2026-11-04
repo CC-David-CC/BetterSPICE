@@ -11,8 +11,8 @@ import { potSplit } from '@/engine/pot';
 import { EngInput } from '@/shell/EngInput';
 import { Sym } from '@/panels/library/symbols';
 import { models } from '@/panels/library/catalog';
-import { paramDefs, typeKeys, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params';
-import { openModelDialog } from '@/panels/model/ModelDialog';
+import { paramDefs, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params';
+import { openModelDialog, advancedDefs } from '@/panels/model/ModelDialog';
 import { quickKindOf } from '@/panels/model/quick';
 import { TlineExtra, TlineGeo, tlineDefs } from './tline';
 import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
@@ -20,13 +20,6 @@ import { ParamInput, ScrubLabel, SliderToggle, sliderShown } from './ParamInput'
 import { hinted, isUnsetRaw, unsetText, yesNo } from './paramHints';
 import { uiRequest } from '@/editor/signals';
 
-function advancedCount(part: Part, defs: ParamDef[]) {
-  // keys covered by a field that does not apply to this part (a buck's dropout) are ignored by the engine: not counted
-  const covered = typeKeys(part.type);
-  const keys = new Set([...defs.map(d => d.key), ...[...Object.keys(CATALOG[part.type]?.params ?? {}), ...Object.keys(part.p ?? {})].filter(k => !covered.has(k))]);
-  ['model', 'code', 'pinmap'].forEach(k => keys.delete(k));
-  return keys.size;
-}
 import { CodeTab } from './CodeTab';
 import { basicDefaultsFor } from './basicDefaults';
 import { applyOps, describeIds, parseWireId } from '@/state/circuit';
@@ -137,7 +130,7 @@ function focusMain(id: string) {
   const part = doc.peek().parts.find(p => p.id === id);
   if (!part) return;
   const defs = paramDefs(part) ?? catalogDefs(part.type);
-  if (defs.length === 0 && part.type !== 'gnd' && part.type !== 'vpwl' && advancedCount(part, defs) > 0) { openModelDialog(part.id, 'advanced'); return; }
+  if (defs.length === 0 && part.type !== 'gnd' && part.type !== 'vpwl' && advancedDefs(part).length > 0) { openModelDialog(part.id, 'advanced'); return; }
   if (sections.peek().params === false) sections.value = { ...sections.peek(), params: true };
   // after the shell's own focus (App.tsx focuses the first field one frame later)
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -218,7 +211,7 @@ export function Inspector() {
   const shownDefs = (ds: ParamDef[]) => (part.type === 'gnd' && !dom ? ds.filter(d => d.key !== 'r_iso' && d.key !== 'c_iso') : ds);
   const model = typeof part.p?.model === 'string' && part.p.model ? part.p.model as string : '';
   const typeName = TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type;
-  const nAll = advancedCount(part, defs);
+  const nAll = advancedDefs(part).length;
   // keyed by part: a field being typed in belongs to its part, never to the next one selected (an AI select, a reload)
   return (
     <div class="insp" key={group ? sel.join(' ') : part.id}>

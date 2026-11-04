@@ -45,13 +45,6 @@ export function tlineDefs(part: Part): ParamDef[] | null {
   if (!isTline(part.type)) return null;
   return [...(DEFS[`${part.type}:${variantOf(part)}`] ?? []), ...COMMON];
 }
-/** All fields of a type (every cross section), for the "All parameters" dialog. */
-export function tlineAllDefs(type: string): ParamDef[] {
-  const seen = new Map<string, ParamDef>();
-  for (const [k, ds] of Object.entries(DEFS)) if (k.startsWith(type + ':')) for (const d of ds) if (!seen.has(d.key)) seen.set(d.key, d);
-  for (const d of COMMON) seen.set(d.key, d);
-  return [...seen.values()];
-}
 
 const mod = signal<any>(null);
 let loading = false;
