@@ -127,7 +127,8 @@ pub fn spice_num(s: &str) -> Option<f64> {
     let mut v = match pow10(mult) {
         Some(p) => {
             let (m, e) = match mtext.find(['e', 'E']) {
-                Some(k) => (&mtext[..k], mtext[k + 1..].parse::<i32>().unwrap_or(0)),
+                // (a `1e2147483647m` in a vendor file overflowed the sum below)
+                Some(k) => (&mtext[..k], mtext[k + 1..].parse::<i32>().unwrap_or(0).clamp(-100_000, 100_000)),
                 None => (mtext, 0),
             };
             format!("{m}e{}", e + p).parse::<f64>().unwrap_or(mantissa * mult)

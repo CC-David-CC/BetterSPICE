@@ -83,7 +83,8 @@ fn bin_cards(c: &Converted) -> HashMap<String, Vec<(usize, f64, f64)>> {
     let mut fam: HashMap<String, Vec<(usize, f64, f64)>> = HashMap::new();
     for (i, l) in c.deck.lines.iter().enumerate() {
         let t = l.trim_start();
-        if t.len() < 8 || !t[..6].eq_ignore_ascii_case(".model") {
+        // get: a line may start with a multi-byte letter (`é` in a vendor file panicked here)
+        if t.len() < 8 || !t.get(..6).is_some_and(|h| h.eq_ignore_ascii_case(".model")) {
             continue;
         }
         let Some(name) = t.split_whitespace().nth(1) else { continue };
@@ -382,6 +383,17 @@ fn guard_line(l: &str, zero: &HashSet<String>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_line_starting_with_a_multi_byte_letter_is_not_a_model_card() {
+        use crate::convert::Converted;
+        let mut c = Converted::default();
+        c.deck.lines.push("*.mod\u{e9}l x y z".to_string());
+        c.deck.lines.push("\u{e9}.model nf.0 nmos lmin=1 lmax=2 wmin=1 wmax=2".to_string());
+        c.deck.origin.extend([None, None]);
+        assert!(bin_cards(&c).is_empty());
+        assert!(crate::text::spice_num("1e2147483647m").is_some_and(|x| x.is_infinite()));
+    }
 
     #[test]
     fn bin_gaps_are_closed_to_the_nearest_bin() {

@@ -298,7 +298,8 @@ fn param_text(v: &Value) -> String {
         other => {
             let t = other.to_string();
             if t.len() > 60 {
-                format!("{}…", &t[..57])
+                // an array or object of non-ASCII text (Ω, µ): the cut must not land inside a character
+                format!("{}…", &t[..t.char_indices().nth(57).map(|(i, _)| i).unwrap_or(t.len())])
             } else {
                 t
             }
@@ -686,6 +687,14 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn long_values_are_cut_between_characters() {
+        let v = serde_json::json!(["\u{3a9}".repeat(40)]);
+        let t = super::param_text(&v);
+        assert!(t.ends_with('\u{2026}') && t.chars().count() == 58, "{t}");
+        assert!(super::param_text(&serde_json::json!("\u{3a9}".repeat(40))).contains("chars"));
+    }
+
     #[test]
     fn svg_is_sanitised() {
         let s = super::safe_svg(r#"<?xml?><svg onload="x()" width="10"><script>alert(1)</script><rect onclick='y' x="1"/></svg>"#).unwrap();
