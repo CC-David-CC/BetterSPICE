@@ -1056,7 +1056,8 @@ fn waveform(r: &Value, name: &str, a: &Value) -> Result<Value, hub::RpcError> {
     if from.is_some_and(|f| f > x1) || to.is_some_and(|t| t < x0) {
         return Err(tool_err(format!("get_waveform: the window from {} to {} lies outside the run, which spans {x0} to {x1}.", from.map_or("start".into(), |f| f.to_string()), to.map_or("end".into(), |t| t.to_string()))));
     }
-    let num = |k: &str| -> Vec<f64> { s[k].as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default() };
+    // null = NaN in the result: dropping it would slide every later sample to the wrong time
+    let num = |k: &str| -> Vec<f64> { s[k].as_array().map(|a| a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect()).unwrap_or_default() };
     if s.get("values").is_some() {
         let (ox, oy) = decimate(&x, &num("values"), max, from, to);
         Ok(json!({"name": s["name"], "unit": s.get("unit"), "x": ox, "y": oy, "xName": r.get("x_name")}))
@@ -1356,6 +1357,15 @@ pub fn run_stdio() -> ExitCode {
 #[cfg(test)]
 mod platform_tests {
     use super::*;
+
+    /// A NaN point (null in the result) keeps its place: dropping it slid every later sample to the wrong time.
+    #[test]
+    fn a_waveform_keeps_its_nan_points_in_place() {
+        let r = json!({"t": [0.0, 1.0, 2.0, 3.0], "series": [{"name": "V(A)", "values": [1.0, null, 3.0, 4.0]}]});
+        let w = waveform(&r, "V(A)", &json!({})).unwrap();
+        assert_eq!(w["x"], json!([0.0, 1.0, 2.0, 3.0]));
+        assert_eq!(w["y"], json!([1.0, null, 3.0, 4.0]));
+    }
 
     #[test]
     fn a_panicking_tool_answers_with_an_error() {
