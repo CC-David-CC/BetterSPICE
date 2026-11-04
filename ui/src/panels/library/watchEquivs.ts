@@ -9,7 +9,7 @@ import { effect } from '@preact/signals';
 import { root, updateRootQuietly, activeDoc, pushDocDiag } from '@/state/circuit';
 import type { BscDoc } from '@/engine/types';
 import { applyOp } from '@/editor/docops';
-import { ensureAllEquivs, equivOps, lookupIn, needsEquiv, staleEquivs, type EquivRec } from './equivs';
+import { allEquivsRead, ensureAllEquivs, equivOps, lookupIn, needsEquiv, staleEquivs, type EquivRec } from './equivs';
 import { loadAliases, resolveAlias } from './aliases';
 
 let seq = 0;
@@ -93,9 +93,13 @@ const hasStored = (d: BscDoc): boolean => d.parts.some(p => p.type === 'subckt' 
 
 async function reportStale(r: BscDoc, tab: number) {
   const [all, aliases] = await Promise.all([ensureAllEquivs(), loadAliases()]);
-  // none loaded (no catalog here, or the files could not be read): nothing to compare with, and no verdict
-  if (!Object.keys(all).length) { staleChecked.delete(tab); return; }
-  const stale = staleEquivs(r, id => lookupIn(all, id, k => resolveAlias(k, aliases)));
+  // not every kind could be read (no catalog here, or a file that failed): a part of a missing kind would read as dropped,
+  // so no verdict, and the next change asks again
+  if (!Object.keys(all).length || !allEquivsRead()) { staleChecked.delete(tab); return; }
+  // the first load takes seconds and the user may have moved on: the warning goes in the active tab's Diagnostics, where it
+  // named parts of another circuit and its own tab never showed it. That tab is checked again when it comes back.
+  if (activeDoc.peek() !== tab) { staleChecked.delete(tab); return; }
+  const stale = staleEquivs(root.peek(), id => lookupIn(all, id, k => resolveAlias(k, aliases)));
   if (!stale.length) return;
   const where = (s: { id: string; sheet: string }) => (s.sheet ? `${s.id} (sheet ${s.sheet})` : s.id);
   const changed = stale.filter(s => s.state === 'changed'), gone = stale.filter(s => s.state === 'gone');

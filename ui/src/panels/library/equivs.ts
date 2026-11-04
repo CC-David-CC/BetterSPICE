@@ -169,6 +169,9 @@ export async function loadEquiv(m: { kind: string; id?: string }): Promise<Equiv
 
 /** Every kind's equivalents in one map (model-equiv/index.json lists the kinds), for a part that stores only its
  *  `modelId`. Fetched once; {} when the catalog has no model-equiv folder. */
+/** After `ensureAllEquivs` has answered: every kind was read (false: its answer lacks some, and the next call asks again). */
+export const allEquivsRead = () => everything !== null;
+
 export function ensureAllEquivs(): Promise<Record<string, EquivRec>> {
   return (everything ??= (async () => {
     const idx = await fetchJson('index.json');
