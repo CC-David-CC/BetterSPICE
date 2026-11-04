@@ -10,6 +10,9 @@ fn u32le(b: &[u8], i: usize) -> Option<u32> {
 
 /// Largest entry [`read`] inflates (a zip bomb of a few MB would otherwise fill the memory).
 pub const MAX_ENTRY: usize = 256 << 20;
+/// Largest sum of all entries: many directory records can point at one and the same 256 MB entry, and running out of
+/// memory ends the program without a word.
+pub const MAX_TOTAL: usize = 1 << 30;
 
 /// All file entries (directories skipped) as (name, bytes).
 pub fn read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
@@ -18,6 +21,11 @@ pub fn read(b: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 
 /// [`read`] with a limit on the size of one inflated entry.
 pub fn read_with_limit(b: &[u8], max_entry: usize) -> Result<Vec<(String, Vec<u8>)>, String> {
+    read_with_limits(b, max_entry, MAX_TOTAL)
+}
+
+fn read_with_limits(b: &[u8], max_entry: usize, max_total: usize) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut total = 0usize;
     // end of central directory record: search backwards for PK\x05\x06
     let min = b.len().saturating_sub(22 + 65535);
     let mut eocd = None;
@@ -66,6 +74,10 @@ pub fn read_with_limit(b: &[u8], max_entry: usize) -> Result<Vec<(String, Vec<u8
             m => return Err(format!("ZIP entry {name} uses compression method {m}; only store and deflate are supported")),
         };
         let _ = usize_;
+        total += bytes.len();
+        if total > max_total {
+            return Err(format!("the archive unpacks to more than {} MB (at {name}), too much for a schematic project", max_total >> 20));
+        }
         out.push((name, bytes));
     }
     Ok(out)
@@ -99,6 +111,27 @@ mod tests {
         out.extend(cd_off.to_le_bytes());
         out.extend(0u16.to_le_bytes());
         out
+    }
+
+    /// A directory that lists one entry again and again: each record stays under the entry limit, their sum does not.
+    #[test]
+    fn many_records_of_one_entry_stop_at_the_total_limit() {
+        let one = deflated_zip("a.txt", &vec![0u8; 1 << 20]);
+        let eocd = one.len() - 22;
+        let cd_off = u32::from_le_bytes(one[eocd + 16..eocd + 20].try_into().unwrap()) as usize;
+        let rec = one[cd_off..eocd].to_vec();
+        let mut z = one[..cd_off].to_vec();
+        let n = 20u16;
+        for _ in 0..n {
+            z.extend(&rec);
+        }
+        let mut end = one[eocd..].to_vec();
+        end[8..10].copy_from_slice(&n.to_le_bytes());
+        end[10..12].copy_from_slice(&n.to_le_bytes());
+        z.extend(&end);
+        assert_eq!(read(&z).unwrap().len(), 20, "within the default limits");
+        let e = read_with_limits(&z, MAX_ENTRY, 5 << 20).unwrap_err();
+        assert!(e.contains("unpacks to more than 5 MB"), "{e}");
     }
 
     #[test]
