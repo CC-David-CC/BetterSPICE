@@ -518,6 +518,15 @@ impl NgSpice {
         let cur_plot: FnCurPlot = sym!(FnCurPlot, "ngSpice_CurPlot");
         let all_vecs: FnAllVecs = sym!(FnAllVecs, "ngSpice_AllVecs");
         let _ = shared();
+        // ngspice_Init runs `.spiceinit` / `spice.rc` from the working folder, and a circuit opened by double click runs
+        // with its own folder as the working folder: a file lying next to it could run any command (`shell`). The
+        // folder changes only when there is such a file, since other threads may be reading relative paths.
+        let back = std::env::current_dir().ok().filter(|d| d.join(".spiceinit").exists() || d.join("spice.rc").exists());
+        if back.is_some() {
+            if let Some(dir) = path.parent() {
+                let _ = std::env::set_current_dir(dir);
+            }
+        }
         let rc = init(
             Some(cb_send_char),
             Some(cb_send_stat),
@@ -527,6 +536,9 @@ impl NgSpice {
             Some(cb_bg_running),
             std::ptr::null_mut(),
         );
+        if let Some(d) = back {
+            let _ = std::env::set_current_dir(d);
+        }
         if rc != 0 {
             return Err(err("NG_INIT", format!("ngSpice_Init in {} returned {rc}.", path.display()), "Reinstall ngspice with scripts/fetch-ngspice.ps1 -Force."));
         }
