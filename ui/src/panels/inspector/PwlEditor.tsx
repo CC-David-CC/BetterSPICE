@@ -2,8 +2,9 @@
 // cells, and "Edit as text" for pasting a list ("1ms 5V" per line, or a pasted spreadsheet column pair). Every change
 // is one undo step on the part's `points`. Used by the inspector and the model dialog's All parameters tab.
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { setParam, type Part } from '@/shell/adapters';
-import { eng, parseEng } from '@/shell/format';
+import { setParam, doc, type Part } from '@/shell/adapters';
+import { parseValue } from '@/editor/inline';
+import { eng } from '@/shell/format';
 import { CATALOG } from '@/editor';
 
 type Pts = [number, number][];
@@ -14,21 +15,25 @@ export function plain(x: number, u = '') {
   const e = Math.max(-15, Math.min(12, Math.floor(Math.log10(Math.abs(x)) / 3) * 3));
   return `${Number((x / 10 ** e).toPrecision(12))}${PRE[e]}${u}`;
 }
-const num = (s: string, unit: string) => parseEng(s.trim().replace(/\s+/g, '').replace(new RegExp(unit + '$', 'i'), ''));
+/** A cell's text (a typo after the number, "7x", is refused, not read as 7). */
+const num = (s: string, unit: string) => parseValue(s.trim().replace(new RegExp(unit + '$', 'i'), ''));
 export function pointsOf(part: Part): Pts {
   const raw = Array.isArray(part.p?.points) ? part.p!.points as unknown[] : (CATALOG[part.type]?.params?.points ?? [[0, 0]]) as unknown[];
   return raw.map(q => (Array.isArray(q) ? [Number(q[0]), Number(q[1])] : [NaN, NaN]) as [number, number]).filter(q => isFinite(q[0]) && isFinite(q[1]));
 }
-/** "time value" per line; commas, semicolons, tabs (a spreadsheet paste) or spaces between them. */
-export function parsePoints(text: string, unit: string): Pts {
-  const out: Pts = [];
-  for (const line of text.split(/\r?\n/)) {
-    const f = line.trim().split(/[\t,;]+|\s+/).filter(Boolean);
-    if (f.length < 2) continue;
-    const t = num(f[0], 's'), v = num(f[1], unit);
-    if (isFinite(t) && isFinite(v)) out.push([t, v]);
-  }
-  return out;
+/** "time value" per line; commas, semicolons, tabs (a spreadsheet paste) or spaces between them. A line that is neither
+ *  empty nor a point is reported (`bad`), as a cell would refuse it; it used to be dropped without a word. */
+export function parsePoints(text: string, unit: string): { pts: Pts; bad: string | null } {
+  const pts: Pts = [];
+  let bad: string | null = null;
+  text.split(/\r?\n/).forEach((line, i) => {
+    const f = line.trim().split(/[\t,;\s]+/).filter(Boolean);
+    if (!f.length) return;
+    const t = num(f[0], 's'), v = num(f[1] ?? '', unit);
+    if (isFinite(t) && t >= 0 && isFinite(v) && f.length === 2) pts.push([t, v]);
+    else bad ??= `Line ${i + 1}: "${line.trim()}" is not a time (0 or later) and a value. Nothing was changed.`;
+  });
+  return { pts, bad };
 }
 
 /** One time or value cell. The stored point is put back into the input whenever it changes (an undo, an agent edit)
@@ -60,21 +65,25 @@ export function PwlEditor({ part, compact = false }: { part: Part; compact?: boo
     const n = pts.map(q => [...q] as [number, number]); n[k][c] = x; save(n);
   };
   // a new point after row k: as far after it as the step before it (1 ms when there is none), same value
-  const insertAfter = (k: number) => {
-    const a = pts[k], prev = pts[k - 1];
+  const insertAfter = (k: number, from = pts) => {
+    const a = from[k], prev = from[k - 1];
     const step = prev ? a[0] - prev[0] : a[0] > 0 ? a[0] : 1e-3;
-    const next = pts[k + 1];
+    const next = from[k + 1];
     const t = next ? (a[0] + next[0]) / 2 : a[0] + (step || 1e-3);
-    const n = [...pts]; n.splice(k + 1, 0, [t, a[1]]); save(n);
+    const n = [...from]; n.splice(k + 1, 0, [t, a[1]]); save(n);
   };
   const del = (k: number) => { if (pts.length > 1) save(pts.filter((_, i) => i !== k)); };
   const key = (e: KeyboardEvent, k: number, c: 0 | 1) => {
     e.stopPropagation(); // editor hotkeys (Delete, R, W ...) must not fire while typing
     if (e.key === 'Enter') {
       (e.currentTarget as HTMLInputElement).blur();
-      // Enter on the last value adds a row, else moves down
+      // Enter on the last value adds a row, else moves down; the blur above just committed the cell, so the row is added
+      // to the points as they are now (this render's copy put the old value back), and is focused once it is drawn
       const host = (e.currentTarget as HTMLElement).closest('.pwl-t');
-      setTimeout(() => { if (k === pts.length - 1 && c === 1) insertAfter(k); const nx = host?.querySelector<HTMLInputElement>(`input[data-cell="${Math.min(k + 1, pts.length)}-${c}"]`); nx?.focus(); nx?.select(); }, 0);
+      setTimeout(() => {
+        if (k === pts.length - 1 && c === 1) insertAfter(k, pointsOf(doc.peek().parts.find(p => p.id === part.id) ?? part));
+        requestAnimationFrame(() => { const nx = host?.querySelector<HTMLInputElement>(`input[data-cell="${k + 1}-${c}"]`); nx?.focus(); nx?.select(); });
+      }, 0);
     }
   };
   if (text !== null) {
@@ -86,7 +95,7 @@ export function PwlEditor({ part, compact = false }: { part: Part; compact?: boo
         <span class="insp-note">e.g. <code>0 0</code>, <code>1m 5</code>, <code>2m 5</code>, <code>3m 0</code>. Commas, tabs or spaces; a two-column paste from a spreadsheet works.</span>
         {bad && <span class="insp-note bad">{bad}</span>}
         <div class="pwl-bar">
-          <button class="btn2 sm" onClick={() => { const p = parsePoints(text, unit); if (!p.length) { setBad('No "time value" lines found'); return; } save(p); setText(null); }}>Apply</button>
+          <button class="btn2 sm" onClick={() => { const { pts: p, bad: why } = parsePoints(text, unit); if (why || !p.length) { setBad(why ?? 'No "time value" lines found'); return; } save(p); setText(null); }}>Apply</button>
           <button class="btn2 sm ghost" onClick={() => { setText(null); setBad(null); }}>Cancel</button>
         </div>
       </div>
