@@ -152,11 +152,13 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
   // fit the view to the symbol once the canvas has its real size
   const fitted = useRef(false);
   useEffect(() => { if (!fitted.current && wrapRef.current && size.w === wrapRef.current.clientWidth && size.w > 0) { fitted.current = true; fitView(); } }, [size]);
-  function fitView() {
-    const L = symLayout(sym);
+  /** Zoom to a symbol (default the shown one). After an edit pass the new symbol: the frame callback of this render
+   *  still sees the old one, so IC box, Auto-place and Start from zoomed to what they had just replaced. */
+  function fitView(of: SymbolDoc = sym) {
+    const L = symLayout(of);
     let [x0, y0, x1, y1] = L.bbox;
-    for (const p of sym.pins) { x0 = Math.min(x0, p.at[0] * G); y0 = Math.min(y0, p.at[1] * G); x1 = Math.max(x1, p.at[0] * G); y1 = Math.max(y1, p.at[1] * G); }
-    const z = Math.max(0.6, Math.min(4, Math.min(size.w / (x1 - x0 + 160), size.h / (y1 - y0 + 160))));
+    for (const p of of.pins) { x0 = Math.min(x0, p.at[0] * G); y0 = Math.min(y0, p.at[1] * G); x1 = Math.max(x1, p.at[0] * G); y1 = Math.max(y1, p.at[1] * G); }
+    const z = Math.max(0.15, Math.min(4, Math.min(size.w / (x1 - x0 + 160), size.h / (y1 - y0 + 160))));
     setView({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, z });
   }
 
@@ -187,16 +189,18 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     if (!specs.length) { setStatus('Add pins first (pin tool or the pin list), then generate the IC box.'); return; }
     let g: ReturnType<typeof icBox>;
     try { g = icBox(specs, sym.title || sym.name || ''); } catch (e) { setStatus(`Cannot lay out the IC box: ${e instanceof Error ? e.message : e}`); return; }
-    setSym({ ...sym, ...g, graphics: undefined, titleAt: g.titleAt });
+    const next: SymbolDoc = { ...sym, ...g, graphics: undefined, titleAt: g.titleAt };
+    setSym(next);
     setSel(null); setStatus(`IC box: ${g.pins.length} pins, body ${g.body.join(', ')}`);
-    requestAnimationFrame(fitView);
+    requestAnimationFrame(() => fitView(next));
   };
   /** Start from another symbol: its body, pins and drawing replace this one's (the id and name stay); one undo step. */
   const startFrom = (src: SymbolDoc, what: string) => {
     const { id: _id, name: _name, bssym: _v, ...rest } = structuredClone(src);
-    setSym({ ...rest, id: sym.id, name: sym.name || src.name || src.id, bssym: 1 } as SymbolDoc);
+    const next = { ...rest, id: sym.id, name: sym.name || src.name || src.id, bssym: 1 } as SymbolDoc;
+    setSym(next);
     setSel(null); setStatus(`Started from ${what}: ${src.pins.length} pins. Ctrl+Z goes back.`);
-    requestAnimationFrame(fitView);
+    requestAnimationFrame(() => fitView(next));
   };
   /** a name picked from the list (or typed in full) */
   const pickable = (text: string) => { const t = text.trim().toLowerCase(); return !!t && (kicad.some(x => `kicad: ${x.name}`.toLowerCase() === t) || registeredSymbols().some(x => x.id.toLowerCase() === t)); };
@@ -227,9 +231,10 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     const fn = new Map((target.kind === 'pins' ? target.pins : []).map(p => [p.number, p.function]));
     let g: ReturnType<typeof icBox>;
     try { g = icBox(specs.map(s => ({ ...s, function: s.function || fn.get(s.number) })), sym.title || sym.name || '', true); } catch (e) { setStatus(`Cannot place the pins: ${e instanceof Error ? e.message : e}`); return; }
-    setSym({ ...sym, ...g, graphics: undefined, titleAt: g.titleAt });
+    const next: SymbolDoc = { ...sym, ...g, graphics: undefined, titleAt: g.titleAt };
+    setSym(next);
     setSel(null); setStatus(`Placed ${g.pins.length} pins from the list`);
-    requestAnimationFrame(fitView);
+    requestAnimationFrame(() => fitView(next));
   };
 
   /* ---------------------------------------------------------- pointer */
@@ -310,7 +315,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
     e.preventDefault();
     const [gx, gy] = toGrid(e);
     const f = Math.exp(-e.deltaY * 0.0015);
-    setView(v => { const z = Math.max(0.4, Math.min(8, v.z * f)); const k = v.z / z; return { z, cx: gx * G + (v.cx - gx * G) * k, cy: gy * G + (v.cy - gy * G) * k }; });
+    setView(v => { const z = Math.max(0.15, Math.min(8, v.z * f)); const k = v.z / z; return { z, cx: gx * G + (v.cx - gx * G) * k, cy: gy * G + (v.cy - gy * G) * k }; });
   };
   useEffect(() => {
     const el = svgRef.current; if (!el) return;
@@ -429,7 +434,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
             <hr />
             <button class="se-tool" onClick={genIcBox} title="Lay the pins out as an IC box: supplies on top, grounds at the bottom, outputs right, inputs left"><span>IC box</span></button>
             <button class="se-tool" onClick={() => { setSym({ ...sym, body: fitBody(sym) }); }} title="Shrink / grow the body to the pins"><span>Fit body</span></button>
-            <button class="se-tool" onClick={fitView} title="Zoom to the symbol (F)"><span>Zoom fit</span><kbd>F</kbd></button>
+            <button class="se-tool" onClick={() => fitView()} title="Zoom to the symbol (F)"><span>Zoom fit</span><kbd>F</kbd></button>
             <button class="se-tool" disabled={!sel} onClick={del} title="Delete the selection (Del)"><span>Delete</span><kbd>Del</kbd></button>
             <button class="se-tool" disabled={!hist.current.undo.length} onClick={undo} title="Undo (Ctrl+Z)"><span>Undo</span></button>
             <button class="se-tool" disabled={!hist.current.redo.length} onClick={redo} title="Redo (Ctrl+Y, Ctrl+Shift+Z)"><span>Redo</span></button>
