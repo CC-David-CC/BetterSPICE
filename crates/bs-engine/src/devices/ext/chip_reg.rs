@@ -90,7 +90,7 @@ impl RegMap {
         let vbytes = (p.num("value_bytes", 2.0).round() as usize).clamp(1, 2);
         let vreg = if p.has("value_reg") { Some(p.num("value_reg", 0.0).round().max(0.0) as usize) } else { None };
         if let Some(r) = vreg {
-            if r + vbytes > size {
+            if r.saturating_add(vbytes) > size {
                 return Err(param_err(
                     p,
                     "value_reg",
