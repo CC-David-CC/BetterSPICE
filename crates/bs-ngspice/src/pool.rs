@@ -316,10 +316,20 @@ fn encode(r: &Result<NgWaves, NgError>) -> (Value, Vec<u8>) {
 /// Entry point of a worker process (`bspice ngspice-worker`, `betterspice --ngspice-worker`): jobs on stdin,
 /// results on stdout, until stdin closes. Returns the process exit code.
 pub fn worker_main() -> i32 {
-    let stdin = std::io::stdin();
+    // stdin is read on its own thread: when it closes the app is gone (closed, crashed, killed), and a run in progress
+    // has nobody left to answer. It used to go on to its end, at full load, long after the app was closed.
+    let (tx, jobs) = std::sync::mpsc::channel::<String>();
+    let _ = std::thread::Builder::new().name("ngspice-worker-stdin".into()).spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            let Ok(line) = line else { break };
+            if tx.send(line).is_err() {
+                break;
+            }
+        }
+        std::process::exit(0);
+    });
     let done = Arc::new(AtomicBool::new(false));
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else { break };
+    for line in jobs {
         if line.trim().is_empty() {
             continue;
         }

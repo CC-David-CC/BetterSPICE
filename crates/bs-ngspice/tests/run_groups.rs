@@ -15,6 +15,48 @@ fn worker_entry() {
     std::process::exit(bs_ngspice::worker_main());
 }
 
+/// The app closes or crashes during a parameter step: the worker's stdin closes and it stops at once, not when its
+/// run is over.
+#[test]
+fn a_worker_stops_when_the_app_is_gone() {
+    if bs_ngspice::find_library().is_none() {
+        return;
+    }
+    use std::io::{BufRead, Write};
+    use std::process::{Command, Stdio};
+    let mut w = Command::new(std::env::current_exe().unwrap()).args(["--ignored", "--exact", "worker_entry", "--nocapture"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut stdin = w.stdin.take().unwrap();
+    let job = serde_json::json!({ "netlist": LONG, "analysis": null, "omp": 1 });
+    writeln!(stdin, "{job}").unwrap();
+    stdin.flush().unwrap();
+    // its first progress line: the run is going
+    let mut out = std::io::BufReader::new(w.stdout.take().unwrap());
+    let mut line = String::new();
+    loop {
+        line.clear();
+        assert!(out.read_line(&mut line).unwrap() > 0, "the worker ended before its run started");
+        if line.starts_with("%%") {
+            break;
+        }
+    }
+    drop(stdin);
+    let t0 = Instant::now();
+    let st = loop {
+        if let Some(st) = w.try_wait().unwrap() {
+            break Some(st);
+        }
+        if t0.elapsed() > Duration::from_secs(10) {
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    if st.is_none() {
+        let _ = w.kill();
+    }
+    let _ = w.wait();
+    assert!(st.is_some(), "the worker is still running 10 s after its stdin closed");
+}
+
 fn wait_for(what: &str, secs: u64, ok: impl Fn() -> bool) {
     let t0 = Instant::now();
     while !ok() {
