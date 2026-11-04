@@ -2296,6 +2296,33 @@
    "datasheet": "Analog Devices ADR3425 data sheet (2.5 V output, 0.1 %); no URL checked",
    "changed": "the yahoo-group copy numbers its pins 6 100 101 2 5 4 (VF VS EN VIN GS GF in the vendor NODE NUMBERS diagram) while the LTspice symbol ADR3425 numbers GNDF GNDS EN IN OUTS OUTF 1..6, so the bench applied the symbol's names to the wrong pins and left the sense pin open (reads 1.26 V, half of 2.5 V: the model's sense divider sits on VS). Wrapped in the symbol order, vendor body unchanged as ADR3425_CORE: bench vref 2.4993 V, line regulation 4.5e-5",
    "followup6_t": true
+  },
+  {
+   "id": "2d14e7328e007336",
+   "file": "library/raw-fix/audit/reference/LT6656-3.3.lib",
+   "mpn": "LT6656-3.3",
+   "subckt": "LT6656-3.3",
+   "changed": "B4 I=.36561686u*V(3,1) -> .36893939u: every other LT6656 version has coefficient x Vout = 1.2175u, this one 1.2065u; the part read 3.3298 V (+0.9 %)",
+   "datasheet": "LT6656-3.3: 3.3 V +-0.05 % (A) / 0.1 % (B), https://www.analog.com/media/en/technical-documentation/data-sheets/6656fc.pdf",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "93869c40da2928c1",
+   "file": "library/raw-fix/audit/reference/MMTL431B.lib",
+   "mpn": "MMTL431B",
+   "subckt": "MMTL431B",
+   "changed": "R4 3k4 -> 3k017: Vref 2.574 V (+3.2 %) -> 2.495 V at 6 mA; rest of the vendor text unchanged",
+   "datasheet": "Diotec MMTL431B: 2.495 V +-0.5 % (Digi-Key listing of the part, https://www.digikey.de/en/products/detail/diotec-semiconductor/MMTL431B/22192379)",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "57d974caa9b0479f",
+   "file": "library/raw-fix/audit/reference/LT1461-4.lib",
+   "mpn": "LT1461-4",
+   "subckt": "LT1461-4",
+   "changed": "RFB1 37500 -> 40060: output 3.9941 V (-2.5 %) -> 4.0961 V at 10 V input, 10 k load; the macro was set up for 4.000 V, the -4 version is the 4.096 V part",
+   "datasheet": "LT1461: 2.5 V, 3 V, 3.3 V, 4.096 V, 5 V options, 0.04 % max; LT1461CCS8-4 is listed as fixed 4.096 V, https://www.digikey.co.uk/en/products/detail/analog-devices-inc/LT1461CCS8-4-TRPBF/960733",
+   "bad_models_hunt": "2026-11-04"
   }
  ],
  "retire": [

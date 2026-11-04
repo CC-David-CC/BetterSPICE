@@ -15189,6 +15189,15 @@
    "datasheet": "https://www.ti.com/lit/ds/symlink/ua78m.pdf",
    "changed": "new: TI / Wierzba uA78M macro-model (UA78M12/27C) with RFB1 = 27432.4 ohm (Vout = 3.7 V x (1 + RFB1 / 5k)); benched 23.94 / 23.94 V",
    "new": true
+  },
+  {
+   "id": "1d499cac035856f5",
+   "file": "library/raw-fix/audit/regulator/NV78L05.lib",
+   "mpn": "NV78L05",
+   "subckt": "NV78L05",
+   "changed": "R3 2.65k -> 3.17k: output 4.52 V -> 5.00 V at 10 mA; rest of the text unchanged",
+   "datasheet": "onsemi MC78L05 / NCV78L05: 4.8-5.2 V at 40 mA, https://www.onsemi.com/pdf/datasheet/mc78l00a-d.pdf",
+   "bad_models_hunt": "2026-11-04"
   }
  ],
  "retire": [

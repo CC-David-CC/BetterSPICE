@@ -37588,6 +37588,60 @@
    "datasheet": "Maxim MAX4400-MAX4403 data sheet (GBW 800 kHz); no URL checked",
    "changed": "pins named IN- VSS IN+ OUT VDD (the vendor macromodel numbers them 1 2 3 4 6 under the header of the previous part, so no pin-role search could settle it); vendor body unchanged as MAX4403_CORE; benches as an op-amp: GBW 0.80 MHz (datasheet 0.8), a0 115 dB",
    "followup3_p": true
+  },
+  {
+   "id": "4e06d16ef9bf67c5",
+   "file": "library/raw-fix/audit/opamp/TL061_MC.lib",
+   "mpn": "TL061_MC",
+   "subckt": "TL061_MC",
+   "changed": "c2 5 pF -> 25 pF: follower GBW 4.92 -> 1.00 MHz, slew 10.0 -> 3.06 V/us at +-15 V, phase margin 84 deg; supply current unchanged",
+   "datasheet": "TI TL061 (SLOS074): unity-gain bandwidth 1 MHz, slew rate 1.5 min / 3.5 typ V/us, https://www.ti.com/lit/ds/symlink/tl061.pdf",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "95a7b11031eba7df",
+   "file": "library/raw-fix/audit/opamp/TL062_MC.lib",
+   "mpn": "TL062_MC",
+   "subckt": "TL062_MC",
+   "changed": "c2 5 pF -> 25 pF: follower GBW 4.92 -> 1.00 MHz, slew 10.0 -> 3.06 V/us at +-15 V, phase margin 84 deg; supply current unchanged",
+   "datasheet": "TI TL061 (SLOS074): unity-gain bandwidth 1 MHz, slew rate 1.5 min / 3.5 typ V/us, https://www.ti.com/lit/ds/symlink/tl061.pdf",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "510266e7594848af",
+   "file": "library/raw-fix/audit/opamp/TL064_MC.lib",
+   "mpn": "TL064_MC",
+   "subckt": "TL064_MC",
+   "changed": "c2 5 pF -> 25 pF: follower GBW 4.92 -> 1.00 MHz, slew 10.0 -> 3.06 V/us at +-15 V, phase margin 84 deg; supply current unchanged",
+   "datasheet": "TI TL061 (SLOS074): unity-gain bandwidth 1 MHz, slew rate 1.5 min / 3.5 typ V/us, https://www.ti.com/lit/ds/symlink/tl061.pdf",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "32f2007c13c703fa",
+   "file": "library/raw-fix/audit/opamp/TL061_ON.lib",
+   "mpn": "TL061/ON",
+   "subckt": "TL061/ON",
+   "changed": "c2 5 pF -> 25 pF: follower GBW 4.92 -> 1.00 MHz, slew 10.0 -> 3.06 V/us at +-15 V, phase margin 84 deg; supply current unchanged",
+   "datasheet": "TI TL061 (SLOS074): unity-gain bandwidth 1 MHz, slew rate 1.5 min / 3.5 typ V/us, https://www.ti.com/lit/ds/symlink/tl061.pdf",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "1ce5595690fd494b",
+   "file": "library/raw-fix/audit/opamp/TL062_ON.lib",
+   "mpn": "TL062/ON",
+   "subckt": "TL062/ON",
+   "changed": "c2 5 pF -> 25 pF: follower GBW 4.92 -> 1.00 MHz, slew 10.0 -> 3.06 V/us at +-15 V, phase margin 84 deg; supply current unchanged",
+   "datasheet": "TI TL061 (SLOS074): unity-gain bandwidth 1 MHz, slew rate 1.5 min / 3.5 typ V/us, https://www.ti.com/lit/ds/symlink/tl061.pdf",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "c1320ffe2004962d",
+   "file": "library/raw-fix/audit/opamp/TL064_ON.lib",
+   "mpn": "TL064/ON",
+   "subckt": "TL064/ON",
+   "changed": "c2 5 pF -> 25 pF: follower GBW 4.92 -> 1.00 MHz, slew 10.0 -> 3.06 V/us at +-15 V, phase margin 84 deg; supply current unchanged",
+   "datasheet": "TI TL061 (SLOS074): unity-gain bandwidth 1 MHz, slew rate 1.5 min / 3.5 typ V/us, https://www.ti.com/lit/ds/symlink/tl061.pdf",
+   "bad_models_hunt": "2026-11-04"
   }
  ],
  "retire": [

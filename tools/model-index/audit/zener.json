@@ -63840,6 +63840,210 @@
    "datasheet": "https://static.chipdip.ru/lib/906/DOC027906447.pdf (Nexperia BZT52H series, same C band) and https://diotec.com/request/datasheet/zmm1.pdf (ZMM5.1 4.8-5.4 V); the Vishay BZV55 sheet was not reachable",
    "changed": "BV 4.884 -> 5.272 so that V(0.005 A) = 5.1 V",
    "followup": true
+  },
+  {
+   "id": "6fed4ae6760de89a",
+   "file": "library/raw-fix/audit/zener/DI_BZX84C36T.lib",
+   "mpn": "DI_BZX84C36T",
+   "subckt": "DI_BZX84C36T",
+   "changed": "VZ 533 -> 33.6 V and the DF / DR saturation currents of DI_BZX84C36TS: the vendor line reads \"536V\" for a 36 V part (siblings: C33T VZ 30.6, C36TS 33.6, C39T 36.5)",
+   "datasheet": "Diodes Inc. BZX84C2V4T - BZX84C39T: VZ 34-38 V at 2 mA",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "a195929b206e8349",
+   "file": "library/raw-fix/audit/zener/PZU2_7B1.lib",
+   "mpn": "PZU2_7B1",
+   "subckt": "PZU2_7B1",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "76f282fb06d3be3f",
+   "file": "library/raw-fix/audit/zener/PZU2_7B2.lib",
+   "mpn": "PZU2_7B2",
+   "subckt": "PZU2_7B2",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "2d3f23058d3b947e",
+   "file": "library/raw-fix/audit/zener/PZU3_0B1.lib",
+   "mpn": "PZU3_0B1",
+   "subckt": "PZU3_0B1",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "ccc291a398c61d0e",
+   "file": "library/raw-fix/audit/zener/PZU3_0B2.lib",
+   "mpn": "PZU3_0B2",
+   "subckt": "PZU3_0B2",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "6415c3ee2dc65605",
+   "file": "library/raw-fix/audit/zener/PZU3_3B1.lib",
+   "mpn": "PZU3_3B1",
+   "subckt": "PZU3_3B1",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "97a28974e5f03ed6",
+   "file": "library/raw-fix/audit/zener/PZU3_3B2.lib",
+   "mpn": "PZU3_3B2",
+   "subckt": "PZU3_3B2",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "3efbdb6f60dd953c",
+   "file": "library/raw-fix/audit/zener/PZU3_6B1.lib",
+   "mpn": "PZU3_6B1",
+   "subckt": "PZU3_6B1",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "3478799b95446fbf",
+   "file": "library/raw-fix/audit/zener/PZU3_6B2.lib",
+   "mpn": "PZU3_6B2",
+   "subckt": "PZU3_6B2",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "1283b78aee02aa9b",
+   "file": "library/raw-fix/audit/zener/PZU3_9B.lib",
+   "mpn": "PZU3_9B",
+   "subckt": "PZU3_9B",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "30db25da95f6b091",
+   "file": "library/raw-fix/audit/zener/PZU3_9B1.lib",
+   "mpn": "PZU3_9B1",
+   "subckt": "PZU3_9B1",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "5e8bf17b7f71bdc3",
+   "file": "library/raw-fix/audit/zener/PZU3_9B2.lib",
+   "mpn": "PZU3_9B2",
+   "subckt": "PZU3_9B2",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "9627d97ebfaec97c",
+   "file": "library/raw-fix/audit/zener/PZU4_3B.lib",
+   "mpn": "PZU4_3B",
+   "subckt": "PZU4_3B",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "ae58e6fe75b9c599",
+   "file": "library/raw-fix/audit/zener/PZU4_3B1.lib",
+   "mpn": "PZU4_3B1",
+   "subckt": "PZU4_3B1",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "dc19ceb205f95c22",
+   "file": "library/raw-fix/audit/zener/PZU4_3B2.lib",
+   "mpn": "PZU4_3B2",
+   "subckt": "PZU4_3B2",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "a01ce3a4b911cad0",
+   "file": "library/raw-fix/audit/zener/PZU4_3B3.lib",
+   "mpn": "PZU4_3B3",
+   "subckt": "PZU4_3B3",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "f4a71a29dd95ef30",
+   "file": "library/raw-fix/audit/zener/PZU4_7B.lib",
+   "mpn": "PZU4_7B",
+   "subckt": "PZU4_7B",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "56798abb8b1406fd",
+   "file": "library/raw-fix/audit/zener/PZU4_7B1.lib",
+   "mpn": "PZU4_7B1",
+   "subckt": "PZU4_7B1",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "94197ae0d19e3dab",
+   "file": "library/raw-fix/audit/zener/PZU4_7B2.lib",
+   "mpn": "PZU4_7B2",
+   "subckt": "PZU4_7B2",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "945402367df514a6",
+   "file": "library/raw-fix/audit/zener/PZU4_7B3.lib",
+   "mpn": "PZU4_7B3",
+   "subckt": "PZU4_7B3",
+   "changed": "DIODE2 IS (about 0.24 A) -> 3.311E-13: that diode conducts in reverse as its RS of about 391 ohm across the part, Vz at 5 mA read 2.1-2.4 V and the leakage at 1 V 2.5 mA",
+   "datasheet": "Nexperia PZUxB series: IR 5 uA max at 1 V (PZU3.6B1), VZ 3.40 V min at 5 mA, https://www.nexperia.com/group/18248",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "ec3e12b93047a8ef",
+   "file": "library/raw-fix/audit/zener/D1N747A.lib",
+   "mpn": "D1N747A",
+   "changed": "BV 3.60 -> 3.14: BV was given at IBV with RS on top, so Vz at the 20 mA test current read 4.054 V; CJO=5.05-12 (no E: ngspice reads 5.05 F on a zener, transients crawl) -> 5.05E-10 (between 1N746A 1.3 nF and 1N748A 478 pF)",
+   "datasheet": "1N746A-1N759A series (Microsemi / onsemi): VZ 3.6 V +-5 % at IZT 20 mA",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "936533548846dd81",
+   "file": "library/raw-fix/audit/zener/D1N748A.lib",
+   "mpn": "D1N748A",
+   "changed": "BV 3.90 -> 3.44: BV was given at IBV with RS on top, so Vz at the 20 mA test current read 4.336 V",
+   "datasheet": "1N746A-1N759A series (Microsemi / onsemi): VZ 3.9 V +-5 % at IZT 20 mA",
+   "bad_models_hunt": "2026-11-04"
+  },
+  {
+   "id": "6a55d5818e78708d",
+   "file": "library/raw-fix/audit/zener/D1N749A.lib",
+   "mpn": "D1N749A",
+   "changed": "BV 4.30 -> 3.86: BV was given at IBV with RS on top, so Vz at the 20 mA test current read 4.719 V",
+   "datasheet": "1N746A-1N759A series (Microsemi / onsemi): VZ 4.3 V +-5 % at IZT 20 mA",
+   "bad_models_hunt": "2026-11-04"
   }
  ],
  "retire": [
