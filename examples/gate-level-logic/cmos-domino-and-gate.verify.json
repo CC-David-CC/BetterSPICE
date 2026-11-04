@@ -1,0 +1,8 @@
+{
+ "note": "Domino gate: the dynamic node X floats during evaluate. At the suite's reltol 1e-6 ngspice stops advancing at the first clock edge; compared at ngspice's and Simulate's default reltol 1e-3, where it runs in under a second.",
+ "reltol": 0.001,
+ "analyses": [
+  {"type": "op"},
+  {"type": "tran", "stop": 0.001, "maxStep": 2e-06}
+ ]
+}
