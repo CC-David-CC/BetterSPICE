@@ -30,7 +30,9 @@ export const DRAG_MIME = 'application/x-bspice-place';
 
 /** Last placed items, newest first, remembered per viewer. */
 const RECENT_KEY = 'bs.libRecent';
-function savedRecent(): PlaceItem[] { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.slice(0, 8) : []; } catch { return []; } }
+// (an entry that is not a place item, from a damaged store, took the whole library down when Recent drew it)
+const isItem = (x: any): x is PlaceItem => !!x && ((x.k === 'part' && typeof x.type === 'string' && typeof x.label === 'string') || (x.k === 'model' && typeof x.id === 'string' && typeof x.mpn === 'string' && typeof x.kind === 'string'));
+function savedRecent(): PlaceItem[] { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter(isItem).slice(0, 8) : []; } catch { return []; } }
 export const recentItems = signal<PlaceItem[]>(savedRecent());
 effect(() => { const v = JSON.stringify(recentItems.value); try { localStorage.setItem(RECENT_KEY, v); } catch { /* session only */ } });
 const same = (a: PlaceItem, b: PlaceItem) => (a.k === 'model' && b.k === 'model' ? a.id === b.id : a.k === 'part' && b.k === 'part' && a.type === b.type && a.variant === b.variant && JSON.stringify(a.params ?? {}) === JSON.stringify(b.params ?? {}));
