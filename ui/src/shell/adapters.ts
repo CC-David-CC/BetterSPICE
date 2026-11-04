@@ -576,6 +576,9 @@ async function netMapOf(d: Doc): Promise<NetMap | null> {
   return map;
 }
 
+/** The net map of the circuit analyses run on (the readouts of a transient run at the Analysis plot's playhead use it). */
+export const analysisNetMap = (): Promise<NetMap | null> => netMapOf(analysisDoc().doc);
+
 /** AC / DC sweep on the Rust engine compiled to WASM (bs-wasm `ac`, `dcSweep`): every node and current it returns
  *  (withProbes narrows the plot to the probes), except a DC sweep too big to hold them all: then only the probes'
  *  signals. Null when the package is absent. */

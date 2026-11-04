@@ -18,6 +18,9 @@ export const anScale = signal<AnScale>('auto');
 /** ranges frozen by "Fix current scale" ("<kind>|<pane key>") */
 export const anHeld = new Map<string, [number, number]>();
 
+/** The transient plot's playhead (run time; null = none). The plot, the Go to box and the readouts on the schematic share it. */
+export const anPlayhead = signal<number | null>(null);
+
 export const anTraces = signal<Partial<Record<AnalysisKind, TraceOv>>>({});
 export const ovOf = (k: AnalysisKind): TraceOv => anTraces.value[k] ?? EMPTY_OV;
 export function setOv(k: AnalysisKind, patch: Partial<TraceOv>) {

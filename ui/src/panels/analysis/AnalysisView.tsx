@@ -11,6 +11,7 @@ import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, an
 import { TraceChip } from '@/panels/scope/TraceChip';
 import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
 import { existingProbe } from '@/editor/menu';
+import { tranReadoutInfo } from './tranReadout';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { ScrollTabs } from '@/shell/ScrollTabs';
@@ -18,9 +19,9 @@ import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Series, Waves } from './types';
 import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
 import { applyTraceOv, planPanes, canOverlay, scaleRanges, statCols, statRows, type PanePlan, type StatCol } from './view-options';
-import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anHeld, ovOf, setOv, setScaleMode } from './view-state';
+import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anHeld, anPlayhead, ovOf, setOv, setScaleMode } from './view-state';
 import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
-import { rangeMinMax } from './decimate';
+import { rangeMinMax, interpAt } from './decimate';
 import { prettyNetText } from '@/editor/netname';
 import { root, doc, applyOps, probeId } from '@/state/circuit';
 import { summarizeEngineError } from './engineError';
@@ -319,7 +320,12 @@ function AnalysisBody({ popout }: { popout?: number }) {
   };
   const plotted = view ? view.panes.flatMap(p => [...p.series, ...(p.series2 ?? [])]) : [];
   const overlayable = !!view && !view.xLog && canOverlay(plotted);
+  // the transient's playhead is shared with the readouts on the schematic (tranReadout.ts); a new run starts without one
   const isTran = r?.kind === 'tran';
+  const runT = r && r.kind !== 'ac' && r.kind !== 'op' ? r.waves.t : null;
+  const lastT = useRef<unknown>(null);
+  useEffect(() => { if (lastT.current && lastT.current !== runT) anPlayhead.value = null; lastT.current = runT; }, [runT]);
+  const ph = isTran ? anPlayhead.value : null;
   // trace chips in the legend (hide, right-click menu, remove) for the waveform kinds; a Bode plot lists magnitude and phase
   // per trace and an FFT result is one spectrum: they keep the plain legend
   const chipKind = !!r && (r.kind === 'tran' || r.kind === 'dc' || r.kind === 'step');
@@ -330,8 +336,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
   });
   const chipSeries: Series[] = chipKind && shown ? (shown as Waves).series.filter(x => !ov.removed.includes(x.name)) : [];
   const legendItems = chipKind ? chipSeries.map((x, k) => {
-    const name = labelOf(x.name);
+    const name = labelOf(x.name), v = ph !== null && view ? interpAt(view.x, x.values, ph) : NaN;
     return <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
+      value={isFinite(v) ? eng(v, x.unit, 4) : undefined}
       title={`${name}: click to hide or show, right-click for options (remove, colour, rename)`} removeTitle={`Take ${name} off the plot`}
       onToggle={() => menuActions.toggleHidden(x.name)} onRemove={() => menuActions.remove(x.name)}
       onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: x.name })}
@@ -454,6 +461,11 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <span>Phase crossover <b>{m.f180 !== undefined ? eng(m.f180, 'Hz') : 'none'}</b></span>
           {m.gm !== undefined && <span>Gain margin <b class={m.gm < 6 ? 'warnfig' : ''}>{m.gm.toFixed(1)} dB</b></span>}
         </div>); })()}
+      {tranReadoutInfo.value && (() => {
+        const i = tranReadoutInfo.value;
+        const part = i.netsSaved === i.nets && i.partsSaved === i.parts ? 'every net and part current is in the run' : `the run saved ${i.netsSaved} of ${i.nets} nets and ${i.partsSaved} of ${i.parts} part currents; the rest read –`;
+        return <div class="an-readout" role="status">Schematic, Measurements and Inspector show this run at <b>{eng(i.t, 's', 5)}</b> ({part}). <button class="linkbtn" onClick={() => { anPlayhead.value = null; }}>Back to live</button></div>;
+      })()}
       <div class="an-body">
         {!r && (analysisBusy.value
           ? <div class="an-empty" role="status"><b>Simulating…</b><span><button class="btn2 sm" onClick={cancelAnalysis}>Cancel</button></span></div>
@@ -463,7 +475,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} legend legendItems={legendItems} nameOf={labelOf} onSeriesHover={hoverTrace} legendExtra={<>
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} legend legendItems={legendItems} playhead={isTran ? ph : undefined} onPlayhead={isTran ? (t => { anPlayhead.value = t; }) : undefined} nameOf={labelOf} onSeriesHover={hoverTrace} legendExtra={<>
           {(!all && miss.length) || r?.note ? <span class="an-missing" role="note">{!all && miss.length ? `Not in this run: ${miss.map(prettyName).join(', ')}` : ''}{!all && miss.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
           {!all && later.length > 0 && <span class="an-missing" role="note">{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</span>}
           {all && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}

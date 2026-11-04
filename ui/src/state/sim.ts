@@ -291,8 +291,25 @@ function snapView(s: Frame): LiveFrame {
   viewMemo = { s, d, path, topo, flat, f };
   return f;
 }
-/** What the readouts show: the moment under the scope's playhead while paused, else the live frame (4 Hz). */
+/** A frame the readouts show instead of the live engine's: a finished transient run at the Analysis plot's playhead
+ *  (panels/analysis/tranReadout.ts). It holds NaN for what the run did not save. Null: the live frame, or the scope's
+ *  playhead while paused. */
+export const readoutOverride = signal<Frame | null>(null);
+let overMemo: { s: Frame; d: BscDoc; topo: unknown; f: LiveFrame } | null = null;
+function overrideView(s: Frame): LiveFrame {
+  const d = doc.peek(), topo = topology.peek();
+  if (overMemo && overMemo.s === s && overMemo.d === d && overMemo.topo === topo) return overMemo.f;
+  // (a wire's current needs every pin current: with one the run did not save, no wire claims a value)
+  const whole = s.pinI.every(a => !a || Array.prototype.every.call(a, (c: number) => c === c));
+  const f: LiveFrame = { ...s, wireI: whole ? wireCurrents(d, topo, s.pinI) : new Float64Array(d.wires.length).fill(NaN), seq: -1 };
+  overMemo = { s, d, topo, f };
+  return f;
+}
+/** What the readouts show: the transient run under the Analysis plot's playhead, else the moment under the scope's
+ *  playhead while paused, else the live frame (4 Hz). */
 export const readoutFrame = computed<LiveFrame | null>(() => {
+  const o = readoutOverride.value;
+  if (o) { doc.value; return overrideView(o); }
   const t = scrubTime.value, f = frameRead.value;
   if (t !== null && !running.value) {
     // mapped onto the doc and sheet on screen: follow them
