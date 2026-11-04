@@ -213,6 +213,9 @@ pub struct Worker {
     /// Hold the junction-temperature pin at 25 °C from the first try (the second pass over a MOSFET subcircuit that runs but does not
     /// behave like a MOSFET with the pin left to the model: Wolfspeed CPM2 / CPM3 take their junction temperature from it).
     hold_tj: bool,
+    /// Only these relax levels are run (empty: the whole ladder). The op-amp swing sweep runs the slow levels 2 and 5 only after the
+    /// sweep inside the rails failed too (see `ic.rs`).
+    pub only_levels: Vec<u8>,
     /// `Job::skip` of the job in hand.
     pub skip: Vec<String>,
     /// The pin-role probe that hung ngspice in this job.
@@ -223,7 +226,7 @@ pub struct Worker {
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, skip_failed_raw: false, hold_tj: false, skip: vec![], hang: None, job_start: Instant::now() }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, skip_failed_raw: false, hold_tj: false, only_levels: vec![], skip: vec![], hang: None, job_start: Instant::now() }
     }
 
     /// Announce the run about to start (see `crumbs`).
@@ -276,6 +279,9 @@ impl Worker {
             if level > self.max_level && first.is_some() {
                 break;
             }
+            if !self.only_levels.is_empty() && !self.only_levels.contains(&level) {
+                continue;
+            }
             let (lines, rev, note) = match crate::bench::relaxed(b, level) {
                 None if self.fast_opts => (b.spice_lines_opts(prefix, model, &format!(".options reltol={} abstol=1e-9 vntol=1e-4 itl1=100 itl2=50", crate::text::fmt_num(b.reltol.max(1e-3)))), false, ""),
                 None => (b.spice_lines(prefix, model), false, ""),
@@ -287,7 +293,7 @@ impl Worker {
                 let safe: String = model.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
                 let _ = std::fs::write(PathBuf::from(d).join(format!("{safe}-{}-{:?}-L{level}.cir", b.name, mode)), a.lines.join("\n"));
             }
-            let timeout = if level >= 3 { self.timeout.mul_f64(1.5) } else { self.timeout };
+            let timeout = if (3..5).contains(&level) { self.timeout.mul_f64(1.5) } else { self.timeout };
             self.crumb(b, mode);
             let t_ng = Instant::now();
             let ng_result = ng::run(&a.lines, mode, timeout);

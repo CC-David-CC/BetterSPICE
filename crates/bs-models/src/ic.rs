@@ -2306,7 +2306,9 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     }
                     // the raw text of this model hung or crashed ngspice in the swing sweep (the pool reruns the job on the converted deck): the
                     // sweep stays inside the rails and has fewer points, since the points past a rail are where the input structures stall
-                    let inside_first = lvl == 0 && job.raw_failed.as_ref().is_some_and(|(r, _, _)| r.contains("did not finish") || r.contains("No answer within") || r.contains("crashed the worker"));
+                    // (the pool's rerun after a time-limit hit, `job.relax` 3, does the same: whatever hung in the first run was the over-rail
+                    // sweep, and a hang kills the worker, so the sweep inside the rails goes first; LTC2058 comes back this way)
+                    let inside_first = lvl == 0 && (job.relax >= 3 || job.raw_failed.as_ref().is_some_and(|(r, _, _)| r.contains("did not finish") || r.contains("No answer within") || r.contains("crashed the worker")));
                     let benches = if inside_first {
                         opamp_benches_cm(roles, vp, vn, 1e-3, -0.3, rf, cm, pts.min(40))
                     } else if rf > 0.0 || cm != mid || pts != 100 {
@@ -2323,12 +2325,18 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             None => continue,
                         }
                     } else {
-                        w.max_level = if first_guess { u8::MAX } else { 1 };
+                        // the first guess gets the whole ladder, but the slow levels (2 and up: a reversed sweep, a capacitance on every
+                        // node, then the split sweep) come after the sweep inside the rails below: for the rail-to-rail macros whose output
+                        // stage lost its gate capacitance (ADA4000, LTC6085, LTC6268, LTC6406 ... after the VDMOS fix) and the LT fully
+                        // differential amplifiers (LTC6404, LTC6403, LTC2058) those levels run into the time limit, a hang is fatal to the
+                        // worker, and the retry inside the rails below never got its turn
+                        w.max_level = if first_guess && inside_first { u8::MAX } else { 1 };
                         let o = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
                         w.max_level = u8::MAX;
                         (o, w.take_plots())
                     };
                     let mut narrow = inside_first;
+                    let full_ladder_left = first_guess && !inside_first && lvl == 0 && o.status == "broken" && w.last_fail_kind == "run" && !w.dead;
                     if o.status == "broken" && w.last_fail_kind == "run" && !w.dead && (first_guess || searched) && lvl == 0 {
                         // driving the input 0.5 V past a rail does not converge for some models (input protection
                         // structures): judge the follower on a sweep that stays inside the rails
@@ -2346,6 +2354,17 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                                 narrow = true;
                                 break;
                             }
+                        }
+                    }
+                    if full_ladder_left && o.status == "broken" && w.last_fail_kind == "run" && !w.dead {
+                        // nothing inside the rails either: the slow levels of the over-rail sweep, as before
+                        w.only_levels = vec![2, 5];
+                        let o3 = w.run_status(job, lib, deck, conv, &benches[..1], 'X', name, missing.clone());
+                        w.only_levels.clear();
+                        let p3 = w.take_plots();
+                        if o3.status != "broken" && o3.status != "encrypted" {
+                            o = o3;
+                            plots = p3;
                         }
                     }
                     if o.status == "broken" || o.status == "encrypted" {
@@ -3083,6 +3102,20 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     }
 }
 
+/// The time-limit sentence at the end of a long failure text ("ngspice did not finish within 20 s."), which `shorten` would cut off:
+/// the pool reads it (`pool::relax_rerun`) to run the job once more in a fresh worker at a coarse relax level.
+fn timeout_tail(reason: &str) -> String {
+    let key = "did not finish within";
+    match reason.find(key) {
+        Some(at) if !crate::parse::shorten(reason, 160).contains(key) => {
+            let rest = &reason[at..];
+            let end = rest.find(". ").map(|e| e + 1).unwrap_or(rest.len());
+            format!(" ... ngspice {}", rest[..end].trim_end())
+        }
+        _ => String::new(),
+    }
+}
+
 /// It runs, but is no unity-gain follower in any pin order and supply: not a pass.
 fn not_a_buffer(mut o: Outcome, cands: &[Vec<&'static str>], probes: usize, complete: bool, pins: &[String], other: Option<&Outcome>) -> Outcome {
     let searched = if probes > 0 { format!(" and {probes} electrical probes of supply and signal pins{}", if complete { "" } else { " (stopped at the time limit)" }) } else { String::new() };
@@ -3091,7 +3124,7 @@ fn not_a_buffer(mut o: Outcome, cands: &[Vec<&'static str>], probes: usize, comp
         o.status,
         cands.len(),
         pins.join(" "),
-        other.map(|b| format!(" Other orders failed: {}", crate::parse::shorten(&b.reason, 160))).unwrap_or_default()
+        other.map(|b| format!(" Other orders failed: {}{}", crate::parse::shorten(&b.reason, 160), timeout_tail(&b.reason))).unwrap_or_default()
     );
     o.status = "broken".into();
     o.fit = None;

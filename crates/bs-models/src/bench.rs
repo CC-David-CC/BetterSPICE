@@ -77,10 +77,13 @@ pub fn dut_line(prefix: char, nodes: &[String], model: &str) -> String {
 /// options and, where it helps, changes the sweep without changing what is measured:
 /// 1. Gear integration, gmin 1e-10, rshunt 1e12 (every node gets 1 TΩ to ground), reltol 1e-3, higher
 ///    iteration limits;
-/// 2. as 1 with gmin 1e-9 / rshunt 1e9 / cshunt 1e-15, DC sweeps run from the other end (the plot is turned back
+/// 2. as 1 with gmin 1e-9 / rshunt 1e9, DC sweeps run from the other end (the plot is turned back
 ///    afterwards), transients with a 10x smaller maximum step;
-/// 3. (after a timeout) as 1 with reltol 3e-3 and a 4x coarser sweep / 5x coarser time step.
-pub const RELAX_LADDER: [u8; 3] = [0, 1, 2];
+/// 3. (after a timeout) as 1 with reltol 3e-3 and a 4x coarser sweep / 5x coarser time step;
+/// 5. as 2 with cshunt 1e-15 (a capacitance on every node), the last resort after 2 failed with a convergence error.
+///    It is not part of level 2: with it the LT op-amp macros whose swing sweep converged only at level 2 (LTC2058, LTC6404,
+///    LT6106 ...) failed or ran past the time limit, which killed the worker and the whole part went broken.
+pub const RELAX_LADDER: [u8; 4] = [0, 1, 2, 5];
 pub const RELAX_LADDER_TIMEOUT: [u8; 2] = [3, 2];
 
 /// The bench at relax `level` (None for level 0 or a level that cannot change it), its `.options`
@@ -102,10 +105,14 @@ pub fn relaxed(b: &Bench, level: u8) -> Option<(Bench, String, bool, &'static st
                 Ana::Tran { step, .. } => *step /= 10.0,
                 _ => {}
             }
+            Some((nb, base(rt(1e-3), "1e-9", "1e9"), rev, "gear, gmin 1e-9, rshunt 1e9, reversed sweep / 10x finer step"))
+        }
+        5 => {
+            let (nb, opts, rev, _) = relaxed(b, 2)?;
             // (cshunt 1 fF: a macro with several DC solutions and a stiff characteristic -- Vishay VDR / Siemens SIOV
             // varistors behind 1 Mohm shunts -- failed "singular matrix" in the transient fallback of the operating
             // point; with a capacitance on every node it settles)
-            Some((nb, format!("{} cshunt=1e-15", base(rt(1e-3), "1e-9", "1e9")), rev, "gear, gmin 1e-9, rshunt 1e9, cshunt 1f, reversed sweep / 10x finer step"))
+            Some((nb, format!("{opts} cshunt=1e-15"), rev, "gear, gmin 1e-9, rshunt 1e9, cshunt 1f, reversed sweep / 10x finer step"))
         }
         3 => {
             match &mut nb.ana {
@@ -872,5 +879,17 @@ mod tests {
         // a negative sweep (P-channel)
         p.v.insert("v(bsg)".into(), vec![0.0, 0.0, -1.0, -2.0, -2.0]);
         assert_eq!(ramp_plot(&p, "bsg", -1.0).unwrap().x, vec![0.0, -1.0, -2.0]);
+    }
+
+    #[test]
+    fn relax_level_2_has_no_cshunt_and_level_5_adds_it() {
+        // the LT op-amp macros whose swing sweep converges only at level 2 failed or hung once level 2 carried cshunt
+        let b = Bench { name: "t".into(), els: vec![], ana: Ana::Dc { src: "V1".into(), start: -5.5, stop: 5.5, step: 0.11 }, reltol: 1e-4 };
+        let (_, o2, rev2, _) = relaxed(&b, 2).unwrap();
+        assert!(rev2 && !o2.contains("cshunt"), "{o2}");
+        let (b5, o5, rev5, _) = relaxed(&b, 5).unwrap();
+        assert!(rev5 && o5.starts_with(&o2) && o5.contains("cshunt=1e-15"), "{o5}");
+        assert!(matches!(b5.ana, Ana::Dc { start, stop, .. } if start == 5.5 && stop == -5.5));
+        assert_eq!(RELAX_LADDER, [0, 1, 2, 5]);
     }
 }
