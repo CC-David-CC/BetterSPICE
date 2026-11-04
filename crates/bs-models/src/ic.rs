@@ -1907,6 +1907,9 @@ pub fn reference_benches_to(roles: &[&str], vmax: f64) -> Vec<Bench> {
         })
     };
     let (nodes, extra) = pin_nodes(roles, &map);
+    // the open pins of a reference are its trim, temperature and noise pins: 1 MOhm to ground already moves the output
+    // (REF5025 2.4832 V, open 2.5012 V), so they stay open as far as the bench can leave them
+    let extra: Vec<El> = extra.into_iter().map(|el| if let El::R { name, a, b, .. } = el { El::R { name, a, b, r: 1e9 } } else { el }).collect();
     let mut e = if shunt {
         vec![vsrc("VIN", "bsin", "0", Src::Dc(0.0)), res("RS", "bsin", "bsk", 2.2e3), El::Dut { nodes }]
     } else {
