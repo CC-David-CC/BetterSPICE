@@ -10,6 +10,7 @@ import type { BscDoc, BscPart, BscSheet, Pt } from '../engine/types';
 import { pkey, sheetPinAt, isBusName, gndDomain } from '../engine/types';
 import type { BscLabel } from '../engine/types';
 import { auxPinPoints, useDocSymbols } from './symbols/index';
+import { RATING_KEYS } from './rating';
 
 /** Labels that tie the extra package pins of custom symbols (several GND pins, exposed pad) to their device pin, for
  *  engines that only read pins, wires and labels. Names are unique per part and device pin ("~aux:U3:2"); rank -1
@@ -27,9 +28,18 @@ export function auxLabels(d: BscDoc, prefix = '', off: Pt = [0, 0]): BscLabel[] 
   }
   return out;
 }
-/** The document as the live engine should see it: aux pins of custom symbols joined by labels. */
+/** The parts as the engines should see them: the package and rating notes (editor/rating.ts) are not the circuit and
+ *  stay out of what the engines and the SPICE export read. The same array when no part carries one. */
+export function withoutNotes(parts: BscPart[]): BscPart[] {
+  if (!parts.some(p => RATING_KEYS.some(k => k in p))) return parts;
+  return parts.map(p => RATING_KEYS.some(k => k in p) ? Object.fromEntries(Object.entries(p).filter(([k]) => !RATING_KEYS.includes(k))) as unknown as BscPart : p);
+}
+/** The document as the live engine should see it: aux pins of custom symbols joined by labels, rating notes left out. */
 // (first: on a tie of rank the engine names a net after its last label, so the user's labels win)
-export function withAuxLabels(d: BscDoc): BscDoc { const l = auxLabels(d); return l.length ? { ...d, labels: [...l, ...d.labels] } : d; }
+export function withAuxLabels(d: BscDoc): BscDoc {
+  const l = auxLabels(d), parts = withoutNotes(d.parts);
+  return l.length || parts !== d.parts ? { ...d, parts, labels: l.length ? [...l, ...d.labels] : d.labels } : d;
+}
 
 export interface SheetRef { id: string; name: string }
 
@@ -79,7 +89,7 @@ export function flatten(root: BscDoc): FlatResult {
   const walk = (d: BscDoc, prefix: string, off: Pt) => {
     offsets.set(prefix, off);
     const P = (q: Pt): Pt => [q[0] + off[0], q[1] + off[1]];
-    for (const p of d.parts) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
+    for (const p of withoutNotes(d.parts)) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
     for (const w of d.wires) out.wires.push([w[0] + off[0], w[1] + off[1], w[2] + off[0], w[3] + off[1]]);
     out.labels.push(...auxLabels(d, prefix, off));
     // rule 2: inside one sheet, labels, globals, power flags and ports share one namespace.
