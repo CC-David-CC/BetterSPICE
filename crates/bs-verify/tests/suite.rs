@@ -12,7 +12,7 @@ fn linear_circuits_match_ngspice() {
         eprintln!("skipping: ngspice DLL not found (run scripts/fetch-ngspice.ps1)");
         return;
     }
-    for c in ["divider.bsc", "rc_step.bsc", "rlc_step.bsc", "controlled_sources.bsc", "rc_ladder50.bsc"] {
+    for c in ["divider.bsc", "rc_step.bsc", "rlc_step.bsc", "controlled_sources.bsc", "rc_ladder50.bsc", "lowr_series_rc.bsc", "lowr_jumpers.bsc", "lowr_open_tree.bsc"] {
         let r = bs_verify::verify_file(&suite(c));
         assert!(r.pass, "{c} fails against ngspice:\n{}", bs_verify::text_table(&[r.clone()], true));
     }

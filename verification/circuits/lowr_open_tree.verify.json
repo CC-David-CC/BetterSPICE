@@ -1,0 +1,12 @@
+{
+ "note": "Relay tree with every branch open: nearly all capacitive behind 1 uohm jumpers.",
+ "analyses": [
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 30000000.0,
+   "ppd": 20
+  }
+ ]
+}

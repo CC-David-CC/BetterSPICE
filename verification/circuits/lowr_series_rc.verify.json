@@ -1,0 +1,12 @@
+{
+ "note": "0.05 ohm in series with 4990 ohm parallel 1 pF: C taken as (G + C) - G lost 1 pF in the 20 S entry.",
+ "analyses": [
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 30000000.0,
+   "ppd": 20
+  }
+ ]
+}

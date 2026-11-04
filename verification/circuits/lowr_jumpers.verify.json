@@ -1,0 +1,20 @@
+{
+ "note": "1 uohm jumpers (1e6 S) next to 50 fF: the test-fixture weakness, ground-referenced so that every node is well determined.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.003,
+   "maxStep": 1e-06
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 10,
+   "fstop": 30000000.0,
+   "ppd": 20
+  }
+ ]
+}

@@ -65,6 +65,11 @@ pub const SPARSE_MIN: usize = 3;
 /// the growth right after the last ordering.
 pub const MAX_GROWTH: f64 = 1e5;
 
+/// A pivot below this fraction of the magnitudes that formed it is the round-off of a cancelled row (an exact
+/// zero in exact arithmetic), not a value. Round-off is a few units of 2^-53 of them, so 2 eps: a real pivot may
+/// sit just above it (1 uohm in series with 4990 ohm and 1 Gohm to ground: 1e-15, which 1e-14 called singular).
+pub const CANCEL_TOL: f64 = 2.0 * f64::EPSILON;
+
 impl<T: Scalar> Lu<T> {
     pub fn new(n: usize, pat: &Pattern) -> Lu<T> {
         if n < SPARSE_MIN {
@@ -148,9 +153,8 @@ impl<T: Scalar> DenseLu<T> {
         for (i, p) in self.perm.iter_mut().enumerate() {
             *p = i;
         }
-        // singularity test: a pivot below 1e-14 of the magnitudes that formed it is the round-off of a
-        // cancelled row (an exact zero in exact arithmetic), not a value. Measured against what was
-        // subtracted, not against the row's largest entry: a gain row [1, -1, -1e14] has a true pivot 1
+        // singularity test (CANCEL_TOL): measured against what was subtracted, not against the row's
+        // largest entry: a gain row [1, -1, -1e14] has a true pivot 1
         let mag = &mut self.mag;
         for (m, v) in mag.iter_mut().zip(a.iter()) {
             *m = v.mag();
@@ -165,7 +169,7 @@ impl<T: Scalar> DenseLu<T> {
                     piv = r;
                 }
             }
-            if max == 0.0 || !max.is_finite() || max < 1e-14 * mag[piv * n + k] {
+            if max == 0.0 || !max.is_finite() || max < CANCEL_TOL * mag[piv * n + k] {
                 return Err(Singular { col: k + 1 });
             }
             if piv != k {
@@ -502,8 +506,8 @@ impl<T: Scalar> SparseLu<T> {
                 w[c] = v;
             }
             // singularity reference: |assembled pivot| + sum of |l u| subtracted from it. A pivot below
-            // 1e-14 of that is the round-off of a cancelled row (an island the LU cannot see). The row's
-            // largest entry is no reference: a gain row [1, -1, -1e15] has a true pivot 1
+            // CANCEL_TOL of that is the round-off of a cancelled row (an island the LU cannot see). The
+            // row's largest entry is no reference: a gain row [1, -1, -1e15] has a true pivot 1
             let mut pm = w[i].mag();
             for p in a..d {
                 let k = cols[p];
@@ -526,7 +530,7 @@ impl<T: Scalar> SparseLu<T> {
                 w[c] = T::zero();
             }
             let pv = lu[d].mag();
-            if pv == 0.0 || !pv.is_finite() || pv < 1e-14 * pm {
+            if pv == 0.0 || !pv.is_finite() || pv < CANCEL_TOL * pm {
                 return Err(i);
             }
         }
@@ -697,7 +701,7 @@ mod tests {
         let mut lu: Lu<f64> = Lu::new_sparse(2, &p);
         assert!(lu.factor(&v).is_err());
         let mut lu: Lu<f64> = Lu::new_dense(2, &p);
-        assert!(lu.factor(&v).is_err(), "dense must apply the same 1e-14 cancellation rule as sparse");
+        assert!(lu.factor(&v).is_err(), "dense must apply the same cancellation rule as sparse");
         // a true pivot of 1 in a row with a 1e15 gain entry (op-amp macromodel) is not singular
         // (the row-max rule called the open-loop AC bench of a one-pole op-amp singular at 17.8 kHz)
         let a: [&[f64]; 3] = [&[1.0, 0.0, -1e15], &[0.0, 1.0, 1.0], &[1e-3, 0.0, 1.0]];
@@ -706,6 +710,12 @@ mod tests {
         assert!(lu.factor(&v).is_ok());
         let mut lu: Lu<f64> = Lu::new_sparse(3, &p);
         assert!(lu.factor(&v).is_ok(), "sparse: a large entry in the row does not make a unit pivot round-off");
+        let (g1, g2) = (1e6, 1.0 / 4990.0);
+        // 1 uohm + 4990 ohm held by 1 Gohm shunts is a value, 1e-15 of its terms
+        let a: [&[f64]; 3] = [&[g1 + g2 + 1e-9, -g1, -g2], &[-g1, g1 + g2, -g2], &[-g2, -g2, 2.0 * g2 + 1e-9]];
+        let (p, v) = build(&a);
+        let mut lu: Lu<f64> = Lu::new_sparse(3, &p);
+        assert!(lu.factor(&v).is_ok(), "held by 1 Gohm shunts");
         // a small but well-scaled matrix is not singular
         let a: [&[f64]; 2] = [&[1e-20, 0.0], &[0.0, 1e-20]];
         let (p, v) = build(&a);

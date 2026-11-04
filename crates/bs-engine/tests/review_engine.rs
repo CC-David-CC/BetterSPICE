@@ -3,13 +3,14 @@ mod common;
 use bs_engine::*;
 use common::*;
 
-/// An island held by a 1 Tohm open switch next to a 1 mohm closed one: the LU calls it singular and
+/// An island held by a 10 Tohm open switch next to a 1 mohm closed one (1e-13 S is under one bit of the 1e3 S entry):
+/// the LU calls it singular and
 /// op() retries with gmin from every net; the first dc_sweep point must do the same.
 #[test]
 fn dc_sweep_first_point_gmin_shunt() {
     let c = net(&[
         ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
-        ("S1", "switch", &["in", "b"], r#"{"closed":0,"roff":1e12}"#),
+        ("S1", "switch", &["in", "b"], r#"{"closed":0,"roff":1e13}"#),
         ("S2", "switch", &["b", "c"], r#"{"closed":1,"ron":1e-3}"#),
         ("C1", "cap", &["c", "0"], r#"{"c":1e-6}"#),
         ("R1", "res", &["in", "0"], r#"{"r":1000}"#),
@@ -20,6 +21,23 @@ fn dc_sweep_first_point_gmin_shunt() {
     assert_eq!(w.t.len(), 6);
     assert!(w.diags.iter().any(|d| d.code == "W_GMIN_SHUNT"));
     assert!((wave(&w, "V(in)")[5] - 5.0).abs() < 1e-9);
+}
+
+/// At 1 Tohm the path is still there in the 1e3 S entry, by a few bits: solved directly (gmin from every net would halve
+/// the voltage on the island), to the few percent those bits hold.
+#[test]
+fn an_island_above_the_last_bit_is_solved_without_a_shunt() {
+    let c = net(&[
+        ("V1", "vdc", &["in", "0"], r#"{"v":5}"#),
+        ("S1", "switch", &["in", "b"], r#"{"closed":0,"roff":1e12}"#),
+        ("S2", "switch", &["b", "c"], r#"{"closed":1,"ron":1e-3}"#),
+        ("C1", "cap", &["c", "0"], r#"{"c":1e-6}"#),
+        ("R1", "res", &["in", "0"], r#"{"r":1000}"#),
+    ]);
+    let op = analysis::op(&c).unwrap();
+    assert!(!op.diags.iter().any(|d| d.code == "W_GMIN_SHUNT"));
+    let k = c.nets.iter().position(|n| n.name == "c").unwrap();
+    assert!((op.node_v[k] - 5.0).abs() < 1.0, "V(c) = {}", op.node_v[k]);
 }
 
 /// A slider drag is hundreds of set_param calls: each must cost the part, not the circuit.
