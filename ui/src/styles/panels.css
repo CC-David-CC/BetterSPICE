@@ -560,6 +560,12 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .ctx-menu .ctx-note { padding: 4px 12px 6px 38px; color: var(--muted); }
 .ctx-menu .ctx-hint { color: var(--muted); font-size: 11px; }
 .ctx-menu button:disabled { color: var(--faint); cursor: default; }
+.ctx-limits { display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 38px; }
+.ctx-limits b { min-width: 14px; font-weight: 600; color: var(--muted); }
+.ctx-limit { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+.ctx-limit .input { width: 64px; height: 24px; min-width: 0; padding: 0 6px; font-variant-numeric: tabular-nums; }
+.ctx-limit .input[aria-invalid="true"] { border-color: var(--danger); }
+.ctx-menu .ctx-limit-note { padding-top: 0; color: var(--danger); }
 .ctx-trace { display: grid; grid-template-columns: 1fr auto auto; align-items: center; padding-right: 8px; gap: 4px; }
 /* scope menu groups (one open at a time) and per-trace rename / colour */
 .ctx-menu .ctx-group { font-weight: 600; }

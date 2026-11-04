@@ -28,6 +28,7 @@ import { probeOnce, existingProbe } from '@/editor/menu';
 import { scopeOptsAll, optsOf, setOpts, heldRanges, clearHeldRanges, traceStats, windowIdx, findTrigger, fftTrace, activeScope } from './scope-options';
 import { clearTraces, running, traces, floored, traceSlice } from '@/state/sim';
 import { lowerBound } from '@/panels/analysis/decimate';
+import { limitedRange, needsAuto } from './scale-limits';
 import { scopesShown, addScope, removeScope, moveTrace } from './scopes';
 import * as C from '@/state/circuit';
 import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout';
@@ -188,6 +189,10 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
   const groups = o.stacked ? visible.map(t => [t]) : overlay ? [visible] : units.length > 1 ? units.map(u => visible.filter(t => t.unit === u)) : [visible];
   const rangeFor = (key: string, g: typeof visible) => {
     let yRange: [number, number] | undefined;
+    if (o.scale === 'manual') {
+      const lim = o.limits[g[0]?.unit ?? ''];
+      return limitedRange(needsAuto(lim) ? stableRange(key, rangeOf(g), !running.value) : null, lim);
+    }
     if (o.scale === 'auto' && !o.hold) yRange = stableRange(key, rangeOf(g), !running.value) ?? undefined;
     if (o.scale !== 'auto') {
       const now = rangeOf(g), prev = heldRanges.get(key);
@@ -267,7 +272,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
           : <div class="sp-empty" role="status"><span>{i === 0 && n === 1 ? 'No probes yet.' : 'Empty scope.'} Select a part and press Add to scope in the Inspector, drag a trace name here, or</span>
             <button class="btn2 sm" onClick={() => { activeScope.value = i; C.setTool('probe'); }}><Icon name="probe" size={14} />Probe tool (P)</button></div>}
         {(o.hold || o.trigger.on || o.scale !== 'auto') && (
-          <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}</div>
+          <div class="scope-flags">{o.hold && <span>Hold</span>}{o.trigger.on && <span>Trig {o.trigger.edge === 'rise' ? '↑' : '↓'}</span>}{o.scale === 'max' && <span>Max</span>}{o.scale === 'fixed' && <span>Fixed</span>}{o.scale === 'manual' && <span>Manual</span>}</div>
         )}
         {o.stats && visible.length > 0 && (
           <table class="scope-stats">

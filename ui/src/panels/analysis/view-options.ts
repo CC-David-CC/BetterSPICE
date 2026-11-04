@@ -3,8 +3,9 @@
 // so they run under plain node for the tests (ui/tests/analysis-view.test.mjs).
 import type { Series } from './types';
 import { traceStats, windowIdx, type TraceStats } from '../scope/trace-stats';
+import { limitedRange, needsAuto, type Limits } from '../scope/scale-limits';
 
-export type AnScale = 'auto' | 'max' | 'fixed';
+export type AnScale = 'auto' | 'max' | 'fixed' | 'manual';
 type Range = [number, number];
 
 /** Per-trace choices of one analysis kind, keyed by the series' own name (the legend shows the renamed one). */
@@ -63,9 +64,13 @@ export function autoRangeOf(list: Series[], i0: number, i1: number, minMax: (v: 
  *  on time keeps the scale (the finished-run form of the scope's "grow only"). fixed: the range at the moment it was
  *  chosen, kept in `held` (cleared when another mode is picked or the zoom is reset). */
 export function scaleRanges(plans: PanePlan[], x: ArrayLike<number>, mode: AnScale, win: Range | null, held: Map<string, Range>, prefix: string,
-  minMax?: (v: ArrayLike<number>, i0: number, i1: number) => Range): { yRange?: Range; y2Range?: Range }[] {
+  minMax?: (v: ArrayLike<number>, i0: number, i1: number) => Range, limits: Limits = {}): { yRange?: Range; y2Range?: Range }[] {
   const pick = (key: string, list: Series[]): Range | undefined => {
     if (mode === 'auto' || !list.length) return undefined;
+    if (mode === 'manual') {
+      const lim = limits[list[0].unit ?? ''];
+      return limitedRange(needsAuto(lim) ? autoRangeOf(list, ...windowIdx(x, win), minMax) : null, lim);
+    }
     const hk = prefix + key;
     if (mode === 'fixed' && held.has(hk)) return held.get(hk);
     const [i0, i1] = mode === 'max' ? [0, x.length] : windowIdx(x, win);

@@ -11,6 +11,7 @@ import { scopeTab } from '@/state/ui';
 import { csvField } from '@/shell/files';
 import { saveCsv } from '@/panels/analysis/AnalysisView';
 import { windowIdx } from './scope-options';
+import { ScaleLimits } from './ScaleLimits';
 
 export interface MenuTrace { name: string; unit: string; values: ArrayLike<number> }
 
@@ -152,6 +153,8 @@ export function ScopeMenu({ at, doc, home, scope, count, traces: list, x, tEnd, 
         <button onClick={act(() => setScale('auto'))}>{ck(o.scale === 'auto')}Auto fit<span /></button>
         <button onClick={act(() => setScale('max'))}>{ck(o.scale === 'max')}Max hold (grow only)<span /></button>
         <button onClick={act(() => setScale('fixed'))}>{ck(o.scale === 'fixed')}Fix current scale<span /></button>
+        <button onClick={() => setScale('manual')}>{ck(o.scale === 'manual')}Manual min and max<span /></button>
+        <ScaleLimits units={[...new Set(list.map(t => t.unit))]} value={o.limits} onChange={limits => set({ scale: 'manual', limits })} />
       </>)}
       {group('time', 'Time (all scopes)', () => <>
         <button onClick={act(() => setWindow(win / 2))}><span />Faster (window ÷ 2)<span /></button>

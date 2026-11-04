@@ -8,7 +8,9 @@ import { rememberPref } from '@/state/ui';
 /** Trace colours offered in the menus: the theme's six trace colours (light and dark), and the default ('' = by order). */
 export const SWATCHES = ['', 'var(--tr1)', 'var(--tr2)', 'var(--tr3)', 'var(--tr4)', 'var(--tr5)', 'var(--tr6)'];
 
-export type ScaleMode = 'auto' | 'max' | 'fixed';
+import type { Limits } from './scale-limits';
+
+export type ScaleMode = 'auto' | 'max' | 'fixed' | 'manual';
 export type TriggerEdge = 'rise' | 'fall';
 
 export interface ScopeOptions {
@@ -16,8 +18,10 @@ export interface ScopeOptions {
   hidden: string[];
   /** one pane per trace instead of all overlaid */
   stacked: boolean;
-  /** auto: fit what is visible; max: grow only, never shrink; fixed: the range at the moment it was chosen */
+  /** auto: fit what is visible; max: grow only, never shrink; fixed: the range at the moment it was chosen; manual: `limits` */
   scale: ScaleMode;
+  /** min and max typed by hand, per unit */
+  limits: Limits;
   /** min / max / avg / RMS / p-p / frequency / duty per trace over the visible window */
   stats: boolean;
   /** freeze the picture while the simulation keeps running */
@@ -29,7 +33,7 @@ export interface ScopeOptions {
 }
 
 const DEFAULT: ScopeOptions = {
-  hidden: [], stacked: false, scale: 'auto', stats: false, hold: false,
+  hidden: [], stacked: false, scale: 'auto', limits: {}, stats: false, hold: false,
   trigger: { on: false, trace: '', edge: 'rise', level: null }, currents: 'own',
 };
 /** Options per scope pane (index = probe.scope). */
@@ -46,7 +50,7 @@ export function optsOf(i: number): ScopeOptions { return scopeOptsAll.value[i] ?
 export function setOpts(i: number, patch: Partial<ScopeOptions>) {
   const n = { ...optsOf(i), ...patch };
   scopeOptsAll.value = { ...scopeOptsAll.value, [i]: n };
-  scopePrefs.value = { stacked: n.stacked, stats: n.stats, scale: n.scale === 'fixed' ? scopePrefs.peek().scale ?? 'auto' : n.scale, trigger: { on: n.trigger.on, edge: n.trigger.edge }, currents: n.currents };
+  scopePrefs.value = { stacked: n.stacked, stats: n.stats, scale: n.scale === 'fixed' || n.scale === 'manual' ? scopePrefs.peek().scale ?? 'auto' : n.scale, trigger: { on: n.trigger.on, edge: n.trigger.edge }, currents: n.currents };
 }
 /** Trace shown in the FFT tab (any scope). */
 export const fftTrace = signal<string | null>(null);

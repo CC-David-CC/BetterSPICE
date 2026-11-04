@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { SWATCHES } from '@/panels/scope/scope-options';
 import type { AnScale } from './view-options';
+import { ScaleLimits } from '@/panels/scope/ScaleLimits';
+import type { Limits } from '@/panels/scope/scale-limits';
 
 export interface MenuTrace { name: string; label: string; unit: string; hidden: boolean; colour: string; fft: boolean; /** why FFT is off for this trace */ fftWhy?: string;
   /** a probe of the circuit: whether its value shows on the schematic (undefined: a trace added to the plot only) */ onSchematic?: boolean;
@@ -15,7 +17,7 @@ export interface AnalysisMenuProps {
   traces: MenuTrace[];
   /** traces taken off the plot with Remove (Restore brings them back) */
   removed: number;
-  scale: AnScale; stacked: boolean; split: boolean; overlay: boolean; canOverlay: boolean; stats: boolean; cursors: boolean; zoomed: boolean;
+  scale: AnScale; limits: Limits; stacked: boolean; split: boolean; overlay: boolean; canOverlay: boolean; stats: boolean; cursors: boolean; zoomed: boolean;
   /** a plot is shown (zoom and export need one) */
   hasData: boolean;
   /** the menu of one trace (right-click on its name in the legend) instead of the plot's */
@@ -25,7 +27,7 @@ export interface AnalysisMenuProps {
   actions: {
     toggleHidden(name: string): void; rename(name: string, to: string): void; setColour(name: string, c: string): void;
     remove(name: string): void; restore(): void; fft(name: string): void;
-    setScale(m: AnScale): void; setStacked(on: boolean): void; setSplit(on: boolean): void; setOverlay(on: boolean): void; setStats(on: boolean): void; setCursors(on: boolean): void;
+    setScale(m: AnScale): void; setLimits(l: Limits): void; setStacked(on: boolean): void; setSplit(on: boolean): void; setOverlay(on: boolean): void; setStats(on: boolean): void; setCursors(on: boolean): void;
     zoom(dir: 1 | -1): void; resetZoom(): void; csv(): void; png(): void;
     toggleOnSchematic(name: string): void;
     /** with `panes` */
@@ -34,7 +36,7 @@ export interface AnalysisMenuProps {
   onClose: () => void;
 }
 
-export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, overlay, canOverlay, stats, cursors, zoomed, hasData, only, panes, actions: a, onClose }: AnalysisMenuProps) {
+export function AnalysisMenu({ at, doc, traces, removed, scale, limits, stacked, split, overlay, canOverlay, stats, cursors, zoomed, hasData, only, panes, actions: a, onClose }: AnalysisMenuProps) {
   const view = doc.defaultView ?? window;
   const ref = useRef<HTMLDivElement>(null);
   // groups open one at a time, as in the scope's menu; Traces is open at first
@@ -121,6 +123,8 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, 
         <button onClick={act(() => a.setScale('auto'))}>{ck(scale === 'auto')}Auto fit (the zoomed window)<span /></button>
         <button onClick={act(() => a.setScale('max'))}>{ck(scale === 'max')}Max hold (the whole run's range)<span /></button>
         <button onClick={act(() => a.setScale('fixed'))}>{ck(scale === 'fixed')}Fix current scale<span /></button>
+        <button onClick={() => a.setScale('manual')}>{ck(scale === 'manual')}Manual min and max<span /></button>
+        <ScaleLimits units={[...new Set(traces.map(t => t.unit))]} value={limits} onChange={a.setLimits} />
       </>)}
       {group('display', 'Display', () => <>
         <button onClick={act(() => a.setStacked(!stacked))}>{ck(stacked)}Stack traces (one pane each)<span /></button>

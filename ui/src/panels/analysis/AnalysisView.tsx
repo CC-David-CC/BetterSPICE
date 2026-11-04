@@ -19,8 +19,9 @@ import { ScrollTabs } from '@/shell/ScrollTabs';
 import { analysisProgress } from './engineRun';
 import type { AnalysisKind, BodeResult, Series, Waves } from './types';
 import { AnalysisMenu, type MenuTrace } from './AnalysisMenu';
+import type { Limits } from '@/panels/scope/scale-limits';
 import { applyTraceOv, planPanes, canOverlay, scaleRanges, statCols, statRows, type PanePlan, type StatCol } from './view-options';
-import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anHeld, anPlayhead, ovOf, setOv, setScaleMode } from './view-state';
+import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anLimits, anHeld, anPlayhead, ovOf, setOv, setScaleMode } from './view-state';
 import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
 import { rangeMinMax, interpAt } from './decimate';
 import { prettyNetText } from '@/editor/netname';
@@ -223,6 +224,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
   /** the pane group in the legend a trace name is dragged over */
   const [dropGroup, setDropGroup] = useState<number | null>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const limits = anLimits.value;
   const cursors = anCursors.value, split = anSplit.value, stacked = anStacked.value, overlay = anCurrents.value === 'overlay', stats = anStats.value, scaleMode = anScale.value;
   const all = showAllSignals.value;
   const ok: AnalysisKind = r?.kind ?? analysisKind.value;
@@ -271,11 +273,11 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const empty = !plans.some(p => p.series.length || p.series2?.length);
     if (!panes.length) panes = [{ series: [] }];
     else {
-      const rg = scaleRanges(plans, x, scaleMode, vis, anHeld, r.kind + '|', rangeMinMax);
+      const rg = scaleRanges(plans, x, scaleMode, vis, anHeld, r.kind + '|', rangeMinMax, limits);
       panes = panes.map((p, i) => ({ ...p, ...rg[i] }));
     }
     return { x, xUnit, xLog, panes, cols, empty, place, paneOf };
-  }, [r, shown, ov, split, stacked, overlay, scaleMode, scaleMode === 'fixed' ? vis : null]);
+  }, [r, shown, ov, split, stacked, overlay, scaleMode, limits, scaleMode === 'fixed' || scaleMode === 'manual' ? vis : null]);
   const allCount = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.all?.filter(acLive).length : r.waves.all?.length) : undefined;
   const canAll = !!r && (r.kind === 'tran' || r.kind === 'dc' || (r.kind === 'ac' && !!r.bode.all));
 
@@ -353,6 +355,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     // the spectrum of a probe: the FFT analysis with that signal, run at once
     fft: (n: string) => { setParam('fft', 'signal', fftBase(n)); analysisKind.value = 'fft'; runCurrentAnalysis(); },
     setScale: setScaleMode,
+    setLimits: (l: Limits) => { anLimits.value = l; setScaleMode('manual'); },
     // (stacking is the automatic layout: it ends the user's arrangement of panes)
     setStacked: (on: boolean) => { anStacked.value = on; if (on && custom) setOv(ok, { panes: 0 }); },
     setSplit: (on: boolean) => { anSplit.value = on; },
@@ -551,7 +554,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
       </div>
       {picker && canPick && <TracePicker heading="Plot: click to add, ✓ to take off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
         note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
-      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}
+      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} limits={limits} stacked={stackedEff} panes={isTran ? { n: paneCount, custom } : undefined} split={split} overlay={overlay} canOverlay={overlayable}
         stats={stats} cursors={cursors} zoomed={vis !== null} hasData={!view.empty} actions={menuActions} onClose={() => setMenu(null)} />}
     </main>
   );

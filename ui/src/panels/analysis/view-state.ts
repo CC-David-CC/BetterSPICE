@@ -1,6 +1,7 @@
 // State of the Analysis view's plot options. Module signals, not component state, so they survive switching the
 // analysis kind, the Split / Analysis mode and the pop-out window. Display choices apply to every kind; the trace
 // choices (hidden, renamed, coloured, removed) belong to one kind, since each kind names its traces its own way.
+import type { Limits } from '../scope/scale-limits';
 import { signal } from '@preact/signals';
 import { onChange } from '@/state/circuit';
 import type { AnalysisKind } from './types';
@@ -15,6 +16,8 @@ export const anStacked = signal(false);
 export const anCurrents = signal<'own' | 'overlay'>('own');
 export const anStats = signal(false);
 export const anScale = signal<AnScale>('auto');
+/** min and max typed by hand, per unit (scale mode manual) */
+export const anLimits = signal<Limits>({});
 /** ranges frozen by "Fix current scale" ("<kind>|<pane key>") */
 export const anHeld = new Map<string, [number, number]>();
 
