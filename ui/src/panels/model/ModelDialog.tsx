@@ -34,10 +34,11 @@ export function openModelDialog(partId: string, tab: ModelTab = 'library') {
   openDialog('model');
 }
 
-/** Same kind and compatible pinout; generic IC boxes (`subckt`) and unknown imported parts take any vendor SPICE model. */
+/** Same kind and compatible pinout; a generic IC box (`subckt`) takes any vendor subcircuit (a `.model` card has no pin
+ *  list for its box: 29 k transistor and diode cards headed its list), unknown imported parts any vendor SPICE model. */
 function compatible(part: Part): Model[] {
-  const generic = part.type === 'subckt' || !CATALOG[part.type];
-  return models.value.filter(m => generic ? m.dialect !== 'BSPART' : m.type === part.type);
+  if (part.type === 'subckt') return models.value.filter(m => m.dialect !== 'BSPART' && m.card === 'subckt');
+  return models.value.filter(m => !CATALOG[part.type] ? m.dialect !== 'BSPART' : m.type === part.type);
 }
 
 /** .bspart units as written: Ohm -> Ω, and the degree sign the files leave out (C, C/W, ppm/C, V/C are degrees Celsius). */
@@ -233,7 +234,8 @@ function LibraryTab({ part }: { part: Part }) {
   }, [all, q, mfr, dia]);
   const cur = typeof part.p?.model === 'string' ? part.p.model : '';
   const [sel, setSel] = useState<Model | null>(null);
-  const pick = sel ?? list.find(m => m.mpn === cur) ?? list[0] ?? null;
+  // (a pick the search has filtered away is not shown: "Assign 13003" stayed next to a list of 2N3904s)
+  const pick = (sel && list.includes(sel) ? sel : null) ?? list.find(m => m.mpn === cur) ?? list[0] ?? null;
   // the live-view equivalents of a kind arrive on demand (specRows asks): redraw the "Live view" row when they are in
   const [, setEquivTick] = useState(0);
   useEffect(() => onEquivsLoaded(() => setEquivTick(n => n + 1)), []);
