@@ -1191,6 +1191,12 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
         let extra = comparator_extra_candidates(pins, &v);
         v.extend(extra);
     }
+    // a shutdown pin that is active high and whose threshold sits above the negative supply: tied to V+ the op-amp is off, and so at 0 V on +-5 V
+    // (ADA4097-1 `SD`, `A5 6 N054 ... SCHMITT Vt=1`; the symbol's name reaches this point as the role `en`): the same orders with it at V-
+    if class == Class::Opamp {
+        let low: Vec<Vec<&'static str>> = v.iter().filter(|r| r.contains(&"en")).map(|r| r.iter().map(|x| if *x == "en" { "vn" } else { *x }).collect()).collect();
+        v.extend(low);
+    }
     // each order once (the first occurrence keeps its rank)
     let mut seen: Vec<Vec<&'static str>> = vec![];
     v.retain(|r| {
@@ -4262,6 +4268,17 @@ D1 OUT GND DX
         // AMS1117-ADJ: pins named ADJ OUT IN, no ground pin: the named order comes first
         let n: Vec<String> = ["ADJ", "OUT", "IN"].iter().map(|s| s.to_string()).collect();
         assert_eq!(candidates(Class::Regulator, &n, None)[0], vec!["adj", "out", "in"]);
+    }
+
+    #[test]
+    fn an_op_amp_shutdown_pin_is_also_tried_at_the_negative_supply() {
+        // ADA4097-1 `SD`: off at V+ and at 0 V on +-5 V, on at V-
+        let pins: Vec<String> = ["IN+", "IN-", "V+", "V-", "OUT", "EN"].iter().map(|s| s.to_string()).collect();
+        let c = candidates(Class::Opamp, &pins, None);
+        let at = |r: &[&str]| c.iter().position(|x| x.as_slice() == r);
+        let high = at(&["inp", "inn", "vp", "vn", "out", "en"]).expect("enable at V+");
+        let low = at(&["inp", "inn", "vp", "vn", "out", "vn"]).expect("enable at V-");
+        assert!(high < low);
     }
 
     #[test]
