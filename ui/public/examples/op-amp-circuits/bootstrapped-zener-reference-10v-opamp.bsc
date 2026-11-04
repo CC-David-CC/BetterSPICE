@@ -5,38 +5,36 @@
   "description": "A 6.2 V zener is biased from the amplifier's own, stable, 10 V output instead of the raw supply, so its current (3.8 mA) hardly changes when the supply moves; the op-amp multiplies the zener voltage by 1 + 6.1k / 10k = 1.61 to make 10 V. The op-amp runs from the same supply (output limited to 0 V and up) and a start-up resistor takes the loop away from its dead state at 0 V. The supply is swept from 12 V to 18 V and the output (9.997 V) moves by only 1.5 mV, 0.015 %.",
   "sim": {"dt":0.00001,"speed":0.0006,"vRange":14,"simulate":{"stop":0.006,"maxStep":0.00002}},
   "parts": [
-    {"id":"V1","type":"vpwl","pins":[[8,23],[8,27]],"p":{"points":[[0,15],[0.001,15],[0.0015,12],[0.003,12],[0.0045,18],[1,18]]}},
-    {"id":"RSU","type":"res","pins":[[8,9],[8,13]],"p":{"r":100000}},
-    {"id":"DZ","type":"diode","pins":[[16,23],[16,27]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":6.2,"ibv":0.005}},
-    {"id":"RB","type":"res","pins":[[16,11],[20,11]],"p":{"r":1000}},
-    {"id":"U1","type":"opamp","variant":"5pin","pins":[[27,26],[27,24],[33,25],[30,23],[30,27]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"R2","type":"res","pins":[[28,11],[32,11]],"p":{"r":6100}},
-    {"id":"R1","type":"res","pins":[[18,37],[18,41]],"p":{"r":10000}},
-    {"id":"GND1","type":"gnd","pins":[[8,27]]},
-    {"id":"GND2","type":"gnd","pins":[[16,23]]},
-    {"id":"GND3","type":"gnd","pins":[[30,27]]},
-    {"id":"GND4","type":"gnd","pins":[[18,41]]}
+    {"id":"V1","type":"vpwl","pins":[[8,21],[8,25]],"p":{"points":[[0,15],[0.001,15],[0.0015,12],[0.003,12],[0.0045,18],[1,18]]}},
+    {"id":"RSU","type":"res","pins":[[8,12],[8,16]],"p":{"r":100000}},
+    {"id":"DZ","type":"diode","pins":[[12,21],[12,25]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":6.2,"ibv":0.005}},
+    {"id":"RB","type":"res","pins":[[12,14],[16,14]],"p":{"r":1000}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[16,24],[16,22],[22,23],[19,21],[19,25]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R2","type":"res","pins":[[17,9],[21,9]],"p":{"r":6100}},
+    {"id":"R1","type":"res","pins":[[14,31],[14,35]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[8,25]]},
+    {"id":"GND2","type":"gnd","pins":[[12,21]]},
+    {"id":"GND3","type":"gnd","pins":[[19,25]]},
+    {"id":"GND4","type":"gnd","pins":[[14,35]]}
   ],
   "wires": [
-    [8,13,8,14], [16,27,16,28], [20,11,21,11], [26,26,27,26], [16,9,16,11], [16,9,32,9],
-    [32,9,32,11], [32,11,34,11], [34,11,34,25], [33,25,34,25], [6,23,8,23], [6,9,6,22],
-    [6,22,6,23], [6,9,8,9], [6,22,30,22], [30,22,30,23], [26,24,27,24], [26,11,26,24],
-    [26,11,28,11], [21,24,26,24], [21,24,21,37], [18,37,21,37]
+    [8,16,14,16], [14,16,16,16], [16,14,16,16], [14,16,14,24], [14,24,16,24], [14,24,14,25],
+    [12,25,14,25], [6,21,8,21], [6,12,6,21], [6,12,8,12], [8,12,19,12], [19,12,19,21],
+    [12,11,12,14], [12,11,21,11], [21,9,21,11], [21,11,23,11], [23,11,23,23], [22,23,23,23],
+    [15,22,16,22], [15,20,15,22], [10,20,15,20], [10,20,10,28], [10,28,10,31], [10,31,14,31],
+    [5,28,10,28], [5,9,5,28], [5,9,17,9]
   ],
   "labels": [
-    {"name":"ZN","at":[8,14]},
-    {"name":"ZN","at":[16,28]},
-    {"name":"ZN","at":[21,11]},
-    {"name":"ZN","at":[26,26]},
-    {"name":"OUT","at":[16,11]},
-    {"name":"SUPPLY","at":[8,23]}
+    {"name":"OUT","at":[12,14]},
+    {"name":"ZENER","at":[8,16]},
+    {"name":"SUPPLY","at":[8,21]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[16,11]},
-    {"label":"V zener","kind":"v","at":[8,13]},
-    {"label":"V supply","kind":"v","at":[8,23]}
+    {"label":"V out","kind":"v","at":[12,14]},
+    {"label":"V zener","kind":"v","at":[8,16]},
+    {"label":"V supply","kind":"v","at":[8,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,48],"text":"Vout = Vz x (1 + R2 / R1). The zener current comes from Vout through RB, not from the supply: V out hardly follows the supply sweep.","size":0.5}
+    {"kind":"text","at":[6,42],"text":"Vout = Vz x (1 + R2 / R1). The zener current comes from Vout through RB, not from the\nsupply: V out hardly follows the supply sweep.","size":0.5}
   ]
 }

@@ -26,11 +26,16 @@ class Heap {
 }
 
 export function sch(c, o = {}) {
-  const W = o.W ?? 14, H = o.H ?? 12, X0 = o.X0 ?? 8, Y0 = o.Y0 ?? 8;
-  const GAP = o.gap ?? 4;
-  const parts = [], probes = [];
+  const W = o.abs ? 1 : (o.W ?? 14), H = o.abs ? 1 : (o.H ?? 12), X0 = o.abs ? 0 : (o.X0 ?? 8), Y0 = o.abs ? 0 : (o.Y0 ?? 8);
+  const GAP = o.gap ?? 4, GAPY = o.gapY ?? GAP;
+  const parts = [], probes = [], units = [];
+  let curBlock = null;
   const S = {
     c,
+    /** S.block(col, row): until S.end(), parts are placed at grid offsets (col, row) from the block's anchor and move as one rigid
+     *  unit in the compaction (a tidy sub-circuit such as a control strip keeps its shape). */
+    block(col, row) { curBlock = { cx: Math.round(X0 + col * W), cy: Math.round(Y0 + row * H), members: [], body: null }; units.push(curBlock); return S; },
+    end() { curBlock = null; return S; },
     p(id, type, col, row, ori, nets, params, variant) {
       const dev = DEVICES[type];
       if (!dev) throw new Error(`${c.meta.slug}: unknown type ${type}`);
@@ -49,6 +54,7 @@ export function sch(c, o = {}) {
       }
       if (parts.some(q => q.id === id)) throw new Error(`${c.meta.slug}: duplicate id ${id}`);
       const part = { id, type, ori: ori || 'r', two: !!dev.two, params, variant, nets, rel, body, cx: Math.round(X0 + col * W), cy: Math.round(Y0 + row * H) };
+      if (curBlock) { part.off = [Math.round(col), Math.round(row)]; part.cx = curBlock.cx + part.off[0]; part.cy = curBlock.cy + part.off[1]; part.unit = curBlock; curBlock.members.push(part); }
       parts.push(part);
       return part;
     },
@@ -68,11 +74,17 @@ export function sch(c, o = {}) {
   // ------------------------------------------------------------------------------------------------------------
   function compact() {
     const ext = (p) => ({ x0: Math.floor(p.body[0]), x1: Math.ceil(p.body[2]), y0: Math.floor(p.body[1]) - 1, y1: Math.ceil(p.body[3]) + 1 }); // +-1 for ids / values drawn above and below
+    for (const u of units) {
+      const bs = u.members.map(p => [p.off[0] + p.body[0], p.off[1] + p.body[1], p.off[0] + p.body[2], p.off[1] + p.body[3]]);
+      u.body = [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))];
+    }
+    const items = [...parts.filter(p => !p.unit), ...units.filter(u => u.members.length)];
     const pass = (axis) => {
+      const GP = axis ? GAPY : GAP, GO = axis ? GAP : GAPY;
       const lo = axis ? 'y0' : 'x0', hi = axis ? 'y1' : 'x1', olo = axis ? 'x0' : 'y0', ohi = axis ? 'x1' : 'y1';
       const pos = axis ? 'cy' : 'cx', opos = axis ? 'cx' : 'cy';
-      const order = parts.slice().sort((a, b) => a[pos] - b[pos] || a[opos] - b[opos]);
-      const orig = new Map(parts.map(p => [p, p[pos]]));
+      const order = items.slice().sort((a, b) => a[pos] - b[pos] || a[opos] - b[opos]);
+      const orig = new Map(items.map(p => [p, p[pos]]));
       const placed = [];
       for (let gi = 0; gi < order.length;) {
         let gj = gi + 1;
@@ -83,8 +95,8 @@ export function sch(c, o = {}) {
           const e = ext(p);
           for (const q of placed) {
             const f = ext(q);
-            if (!(p[opos] + e[olo] < q[opos] + f[ohi] + GAP && q[opos] + f[olo] < p[opos] + e[ohi] + GAP)) continue;
-            v = Math.max(v, q[pos] + f[hi] + GAP - e[lo]);
+            if (!(p[opos] + e[olo] < q[opos] + f[ohi] + GO && q[opos] + f[olo] < p[opos] + e[ohi] + GO)) continue;
+            v = Math.max(v, q[pos] + f[hi] + GP - e[lo]);
           }
         }
         for (const p of group) p[pos] = v;
@@ -92,15 +104,16 @@ export function sch(c, o = {}) {
         gi = gj;
       }
       // normalise: the left-most / top-most part goes to the margin
-      let m = Infinity; for (const p of parts) m = Math.min(m, p[pos] + ext(p)[lo]);
-      for (const p of parts) p[pos] += 8 - m;
+      let m = Infinity; for (const p of items) m = Math.min(m, p[pos] + ext(p)[lo]);
+      for (const p of items) p[pos] += 8 - m;
     };
     // first pass: ordering constraints use the original arrangement only for overlapping bands, so widen the band
     pass(0); pass(1); pass(0); pass(1);
+    for (const u of units) for (const p of u.members) { p.cx = u.cx + p.off[0]; p.cy = u.cy + p.off[1]; }
   }
 
   function layout() {
-    compact();
+    if (!o.abs) compact(); // abs: parts at absolute grid coordinates (W = H = 1, X0 = Y0 = 0), no compaction
     // ---- create parts
     const abs = new Map();
     for (const p of parts) {

@@ -1,5 +1,5 @@
 import { sch, NM, NML, PM, OP } from './_an.mjs';
-import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, dly, drv } from './_reg.mjs';
+import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, dly, drv } from './_reg.mjs';
 
 // Discrete regulators, part 2: more buck variants and the boost family.
 const LED = { color: 'white', rs: 0.5 };
@@ -8,12 +8,12 @@ export default function (def) {
   def({ slug: 'buck-synchronous-complementary-switches', category: cat, name: 'Synchronous buck from a complementary P/N MOSFET pair',
     description: 'P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.',
     sim: conv(0.012, 14, 2e-7, 5e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE'] });
-    S.DC('V1', 'VIN', 12, 0, 0);
-    PMOSH(S, 'M1', 1.6, -1.4, 'SW', 'GATE', 'VIN'); NMOSX(S, 'M2', 1.6, 0.8, 'SW', 'GATE', 0);
-    S.L('L1', 'SW', 'OUT', 33e-6, 3.2, -0.3, 'h', { dcr: 0.03 });
-    S.C('C1', 'OUT', 0, 100e-6, 4.2, 0.9, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 3.3, 4.9, 0.9, 'v');
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: 3.3, col: 0.2, row: 3.4, flip: true });
+    const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
+    S.DC('V1', 'VIN', 12, 8, 22);
+    PMOSH(S, 'M1', 15, 20, 'SW', 'GATE', 'VIN'); NMOSX(S, 'M2', 15, 26, 'SW', 'GATE', 0);
+    S.L('L1', 'SW', 'OUT', 33e-6, 22, 23, 'h', { dcr: 0.03 });
+    S.C('C1', 'OUT', 0, 100e-6, 28, 27, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 3.3, 32, 27, 'v');
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: 3.3, col: 36, row: 23, flip: true });
     S.v('V out', 'OUT').v('V sw', 'SW').v('V gate', 'GATE').i('I L1', 'L1');
     S.note('M1 (P) and M2 (N) form a CMOS inverter half-bridge driven by one signal; the loop is the same as the P-channel buck.');
   });
@@ -93,19 +93,19 @@ export default function (def) {
 
   // ------------------------------------------------------------------------------------------------ boost family
   const boostPower = (S, o = {}) => {
-    S.DC('V1', 'VIN', o.vin ?? 5, 0, 0);
-    S.L('L1', 'VIN', 'SW', o.l ?? 47e-6, 1.6, -0.9, 'h', { dcr: 0.03 });
-    NMOSX(S, 'M1', 2.4, 0.5, 'SW', 'GATE', 0, NML);
-    S.D('D1', 'SW', 'OUT', SK, 3.2, -0.9);
-    S.C('C1', 'OUT', 0, o.c ?? 100e-6, 4.2, 0.5, 'v', { esr: o.esr ?? 0.02 }); S.R('RL', 'OUT', 0, o.rl ?? 24, 4.9, 0.5, 'v');
+    S.DC('V1', 'VIN', o.vin ?? 5, 8, 26);
+    S.L('L1', 'VIN', 'SW', o.l ?? 47e-6, 14, 22, 'h', { dcr: 0.03 });
+    NMOSX(S, 'M1', 21, 26, 'SW', 'GATE', 0, NML);
+    S.D('D1', 'SW', 'OUT', SK, 25, 22);
+    S.C('C1', 'OUT', 0, o.c ?? 100e-6, 31, 26, 'v', { esr: o.esr ?? 0.02 }); S.R('RL', 'OUT', 0, o.rl ?? 24, 35, 26, 'v');
   };
 
   def({ slug: 'boost-nmos-voltage-mode-regulator', category: cat, name: 'Discrete boost regulator: op-amp, sawtooth and comparator',
     description: 'A 5 V to 12 V boost with a discrete voltage-mode loop: the op-amp integrator, the 100 kHz sawtooth and the comparator set the duty of the logic-level N-channel switch (about 58 %), and a 47 µH inductor, a Schottky diode and 100 µF give 12 V into 24 Ω. The slow integrator keeps the loop clear of the boost converter\'s right-half-plane zero.',
     sim: conv(0.012, 16, 4e-7, 5e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE', 'VCC'] });
-    boostPower(S); S.DC('V5', 'VCC', 5, 0, 1.6);
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VCC', vout: 12, col: 0.2, row: 3.4, cc: 680e-9, soft: 3e-3 });
+    const S = sch(c, { abs: true, labels: ['GATE', 'VCC'] });
+    boostPower(S); S.DC('V5', 'VCC', 5, 8, 36);
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VCC', vout: 12, col: 39, row: 22, cc: 680e-9, soft: 3e-3 });
     S.v('V out', 'OUT').v('V sw', 'SW').v('V comp', 'COMP').i('I L1', 'L1');
     S.note('Duty = 1 - Vin / Vout = 58 %: V comp settles near 2.9 V on the 0-5 V sawtooth. Inductor current averages 1.1 A.');
   });

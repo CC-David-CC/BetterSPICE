@@ -5,32 +5,32 @@
   "description": "The op-amp drives a power MOSFET until the voltage across the 0.5 Ω sense resistor equals the set voltage, so the load draws Vset / 0.5 Ω whatever the source does. A source under test (8 to 16 V triangle behind 1 Ω) sweeps in voltage while the set voltage steps from 0.5 V to 1.0 V: the current holds 1 A and then 2 A.",
   "sim": {"dt":0.000004,"speed":0.002,"vRange":18,"simulate":{"stop":0.02,"maxStep":0.000008}},
   "parts": [
-    {"id":"VS","type":"vfunc","pins":[[10,20],[10,24]],"p":{"wave":"triangle","freq":100,"vpp":8,"levels":"custom","offset":12}},
-    {"id":"RSRC","type":"res","pins":[[8,9],[12,9]],"p":{"r":1}},
-    {"id":"VSET","type":"vpwl","pins":[[10,34],[10,38]],"p":{"points":[[0,0.5],[0.01,0.5],[0.010001,1],[1,1]]}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[18,23],[18,21],[24,22]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"M1","type":"nmos","variant":"power","pins":[[35,20],[32,22],[35,24]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"RSN","type":"res","pins":[[34,34],[34,38]],"p":{"r":0.5}},
-    {"id":"GND1","type":"gnd","pins":[[10,24]]},
-    {"id":"GND2","type":"gnd","pins":[[10,38]]},
-    {"id":"GND3","type":"gnd","pins":[[34,38]]}
+    {"id":"VS","type":"vfunc","pins":[[11,14],[11,18]],"p":{"wave":"triangle","freq":100,"vpp":8,"levels":"custom","offset":12}},
+    {"id":"RSRC","type":"res","pins":[[9,9],[13,9]],"p":{"r":1}},
+    {"id":"VSET","type":"vpwl","pins":[[11,34],[11,38]],"p":{"points":[[0,0.5],[0.01,0.5],[0.010001,1],[1,1]]}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[8,27],[8,25],[14,26]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[19,14],[16,16],[19,18]],"p":{"vto":3,"kp":8,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RSN","type":"res","pins":[[18,24],[18,28]],"p":{"r":0.5}},
+    {"id":"GND1","type":"gnd","pins":[[11,18]]},
+    {"id":"GND2","type":"gnd","pins":[[11,38]]},
+    {"id":"GND3","type":"gnd","pins":[[18,28]]}
   ],
   "wires": [
-    [24,22,32,22], [8,20,10,20], [8,9,8,20], [10,34,12,34], [12,23,12,34], [12,23,18,23],
-    [17,21,18,21], [17,18,17,21], [17,18,37,18], [37,18,37,25], [35,25,37,25], [35,24,35,25],
-    [34,25,35,25], [34,25,34,34], [12,9,35,9], [35,9,35,20]
+    [9,14,11,14], [9,9,9,14], [7,34,11,34], [7,27,7,34], [7,27,8,27], [13,9,19,9],
+    [19,9,19,14], [14,26,15,26], [15,16,15,26], [15,16,16,16], [7,25,8,25], [7,23,7,25],
+    [7,23,18,23], [18,23,18,24], [18,23,19,23], [19,18,19,23]
   ],
   "labels": [
-    {"name":"DRAIN","at":[12,9]},
-    {"name":"SENSE","at":[18,21]},
-    {"name":"SET","at":[10,34]}
+    {"name":"DRAIN","at":[13,9]},
+    {"name":"SENSE","at":[8,25]},
+    {"name":"SET","at":[11,34]}
   ],
   "probes": [
-    {"label":"V drain","kind":"v","at":[12,9]},
-    {"label":"V sense","kind":"v","at":[18,21]},
-    {"label":"V set","kind":"v","at":[10,34]}
+    {"label":"V drain","kind":"v","at":[13,9]},
+    {"label":"V sense","kind":"v","at":[8,25]},
+    {"label":"V set","kind":"v","at":[11,34]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2 A afterwards, while V drain moves with the source.","size":0.5}
+    {"kind":"text","at":[6,45],"text":"Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2 A\nafterwards, while V drain moves with the source.","size":0.5}
   ]
 }

@@ -5,37 +5,37 @@
   "description": "A 1 nF capacitor is connected between the input and the output of an inverting amplifier of gain -100; the Miller effect makes the input see 1 nF × (1 + 100) = 101 nF. With the 10 kΩ source and the amplifier's 10 kΩ input resistor the step response has a time constant of 5 kΩ × 101 nF = 0.505 ms, instead of the 5 µs of the same RC with the plain 1 nF capacitor drawn underneath for comparison.",
   "sim": {"dt":2e-7,"speed":0.0004,"vRange":0.2,"simulate":{"stop":0.003,"maxStep":4e-7}},
   "parts": [
-    {"id":"V1","type":"vpwl","pins":[[10,29],[10,33]],"p":{"points":[[0,0],[0.0001,0],[0.0001001,0.1],[1,0.1]]}},
+    {"id":"V1","type":"vpwl","pins":[[10,24],[10,28]],"p":{"points":[[0,0],[0.0001,0],[0.0001001,0.1],[1,0.1]]}},
     {"id":"RS","type":"res","pins":[[8,19],[12,19]],"p":{"r":10000}},
-    {"id":"R1","type":"res","pins":[[18,31],[22,31]],"p":{"r":10000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[30,23],[30,21],[36,22]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"C1","type":"cap","pins":[[18,9],[22,9]],"p":{"c":1e-9}},
-    {"id":"R2","type":"res","pins":[[31,9],[35,9]],"p":{"r":1000000}},
-    {"id":"RS2","type":"res","pins":[[8,43],[12,43]],"p":{"r":10000}},
-    {"id":"R3","type":"res","pins":[[10,53],[10,57]],"p":{"r":10000}},
-    {"id":"C2","type":"cap","pins":[[20,53],[20,57]],"p":{"c":1e-9}},
-    {"id":"GND1","type":"gnd","pins":[[10,33]]},
-    {"id":"GND2","type":"gnd","pins":[[30,23]]},
-    {"id":"GND3","type":"gnd","pins":[[10,57]]},
-    {"id":"GND4","type":"gnd","pins":[[20,57]]}
+    {"id":"R1","type":"res","pins":[[14,30],[18,30]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,23],[16,21],[22,22]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"C1","type":"cap","pins":[[14,14],[18,14]],"p":{"c":1e-9}},
+    {"id":"R2","type":"res","pins":[[17,9],[21,9]],"p":{"r":1000000}},
+    {"id":"RS2","type":"res","pins":[[8,35],[12,35]],"p":{"r":10000}},
+    {"id":"R3","type":"res","pins":[[10,40],[10,44]],"p":{"r":10000}},
+    {"id":"C2","type":"cap","pins":[[16,40],[16,44]],"p":{"c":1e-9}},
+    {"id":"GND1","type":"gnd","pins":[[10,28]]},
+    {"id":"GND2","type":"gnd","pins":[[16,23]]},
+    {"id":"GND3","type":"gnd","pins":[[10,44]]},
+    {"id":"GND4","type":"gnd","pins":[[16,44]]}
   ],
   "wires": [
-    [12,43,12,53], [10,53,12,53], [12,53,20,53], [8,29,10,29], [8,19,8,29], [8,29,8,43],
-    [36,22,37,22], [37,9,37,11], [37,11,37,22], [35,9,37,9], [22,11,37,11], [22,9,22,11],
-    [12,9,12,19], [12,9,18,9], [12,19,18,19], [18,19,18,31], [22,21,22,31], [22,21,29,21],
-    [29,21,30,21], [29,9,29,21], [29,9,31,9]
+    [12,35,12,40], [10,40,12,40], [12,40,16,40], [22,22,23,22], [23,14,23,22], [18,14,21,14],
+    [21,14,23,14], [21,9,21,14], [8,24,10,24], [8,19,8,24], [8,24,8,35], [12,19,14,19],
+    [14,14,14,19], [14,19,14,30], [18,28,18,30], [15,28,18,28], [15,21,15,28], [15,21,16,21],
+    [18,28,24,28], [24,7,24,28], [17,7,24,7], [17,7,17,9]
   ],
   "labels": [
     {"name":"IN","at":[12,19]},
-    {"name":"OUT","at":[36,22]},
-    {"name":"PLAIN","at":[12,43]}
+    {"name":"OUT","at":[22,22]},
+    {"name":"PLAIN","at":[12,35]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[12,19]},
-    {"label":"V out","kind":"v","at":[36,22]},
-    {"label":"V plain","kind":"v","at":[12,43]}
+    {"label":"V out","kind":"v","at":[22,22]},
+    {"label":"V plain","kind":"v","at":[12,35]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,64],"text":"V in reaches half of the 0.1 V step with tau = 0.505 ms (Ceff = 101 nF); V plain, the same network with a real 1 nF, takes 5 us.","size":0.5}
+    {"kind":"text","at":[6,51],"text":"V in reaches half of the 0.1 V step with tau = 0.505 ms (Ceff = 101 nF); V plain, the\nsame network with a real 1 nF, takes 5 us.","size":0.5}
   ]
 }

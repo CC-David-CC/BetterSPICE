@@ -36,11 +36,18 @@ for (const c of all) {
   const m = c.meta;
   if (!CATEGORY_ORDER.includes(m.category)) { console.log(`${m.slug}: unknown category ${m.category}`); bad++; continue; }
   let doc;
-  try { doc = c.build(); } catch (e0) {
-    // retry without automatic net labels
-    try { globalThis.__AN_AUTO = false; const c2 = new Circuit(fns.get(m.slug).meta); fns.get(m.slug).fn(c2); doc = c2.build(); Object.assign(c, c2); console.log(`${m.slug}: built without automatic labels (${e0.message.replace(/^.*?: /, '')})`); }
-    catch (e) { console.log(`${m.slug}: BUILD ERROR: ${e.message}`); bad++; continue; } finally { globalThis.__AN_AUTO = undefined; }
+  // layout retries (agent AP): the tightest gap that leaves the router room for its label stubs; then without automatic labels
+  const tries = [[4, 7], [5, 7], [6, 7], [8, 7], [8, 4], [8, 0]];
+  let lastErr = null;
+  for (let k = 0; k < tries.length && !doc; k++) {
+    try {
+      globalThis.__AP_GAP = tries[k][0]; globalThis.__AP_AUTO = tries[k][1];
+      if (k === 0) doc = c.build();
+      else { const c2 = new Circuit(fns.get(m.slug).meta); fns.get(m.slug).fn(c2); doc = c2.build(); Object.assign(c, c2); }
+      if (k > 0) console.log(`${m.slug}: layout gap ${tries[k][0]}, automatic labels from ${tries[k][1]} pins`);
+    } catch (e) { lastErr = e; } finally { globalThis.__AP_GAP = undefined; globalThis.__AP_AUTO = undefined; }
   }
+  if (!doc) { console.log(`${m.slug}: BUILD ERROR: ${lastErr.message}`); bad++; continue; }
   const r = checkCircuit(doc);
   r.errors.push(...(c.throughPins || []));
   r.errors.push(...r.warnings.filter(w => /shorted together/.test(w)));

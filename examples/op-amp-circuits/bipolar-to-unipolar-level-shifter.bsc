@@ -5,27 +5,27 @@
   "description": "An ADC that accepts 0-5 V cannot take a ±5 V signal. Two 10 kΩ resistors average the signal with a 5 V reference, giving (Vin + 5 V) / 2, and a follower buffers it: the ±5 V, 100 Hz sine becomes a 0-5 V sine centred on 2.5 V, with no output ever below ground.",
   "sim": {"dt":0.00001,"speed":0.002,"vRange":6,"simulate":{"stop":0.02,"maxStep":0.00002}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,10],[8,14]],"p":{"amp":5,"freq":100}},
-    {"id":"VR","type":"vdc","pins":[[8,24],[8,28]],"p":{"v":5}},
-    {"id":"R1","type":"res","pins":[[16,12],[20,12]],"p":{"r":10000}},
-    {"id":"R2","type":"res","pins":[[16,22],[20,22]],"p":{"r":10000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,13],[28,11],[34,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"GND1","type":"gnd","pins":[[8,14]]},
-    {"id":"GND2","type":"gnd","pins":[[8,28]]}
+    {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":5,"freq":100}},
+    {"id":"VR","type":"vdc","pins":[[10,30],[10,34]],"p":{"v":5}},
+    {"id":"R1","type":"res","pins":[[8,9],[12,9]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[8,25],[12,25]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,18],[14,16],[20,17]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"GND1","type":"gnd","pins":[[10,19]]},
+    {"id":"GND2","type":"gnd","pins":[[10,34]]}
   ],
   "wires": [
-    [27,11,28,11], [27,9,27,11], [27,9,35,9], [35,9,35,12], [34,12,35,12], [8,10,16,10],
-    [16,10,16,12], [8,22,8,24], [8,22,16,22], [20,12,20,13], [20,13,28,13], [20,13,20,22]
+    [8,30,10,30], [8,25,8,30], [13,16,14,16], [13,14,13,16], [13,14,21,14], [21,14,21,17],
+    [20,17,21,17], [8,15,10,15], [8,9,8,15], [12,9,12,18], [12,18,14,18], [12,18,12,25]
   ],
   "labels": [
-    {"name":"IN","at":[8,10]},
-    {"name":"OUT","at":[28,11]}
+    {"name":"IN","at":[10,15]},
+    {"name":"OUT","at":[14,16]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,10]},
-    {"label":"V out","kind":"v","at":[28,11]}
+    {"label":"V in","kind":"v","at":[10,15]},
+    {"label":"V out","kind":"v","at":[14,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,35],"text":"Vout = (Vin + 5 V) / 2 : -5 V in gives 0 V out, +5 V gives 5 V, 0 V gives 2.5 V.","size":0.5}
+    {"kind":"text","at":[6,41],"text":"Vout = (Vin + 5 V) / 2 : -5 V in gives 0 V out, +5 V gives 5 V, 0 V gives\n2.5 V.","size":0.5}
   ]
 }

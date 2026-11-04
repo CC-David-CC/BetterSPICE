@@ -43,3 +43,32 @@ export function dly(S, id, a, b, col, row) { S.R('RD' + id, a, 'DL' + id, 1000, 
 /** Floating gate drive: isolated 10 V source between g and ref, following a 5 V logic signal (gate-drive transformer). */
 export const drv = (S, id, g, ref, x, col, row, gain = 10) => S.p(id, 'vcvs', col, row, 'r', [g, ref, x, 0], { gain });
 
+
+/** Tidy control strip as one rigid block (agent AP): feedback divider, error amplifier, compensation capacitor and, with o.gate, the sawtooth
+ *  and PWM comparator, in a fixed arrangement anchored at the divider's OUT input (col, row). Same parts, ids and nets as errAmp + pwm. */
+export function ctl(S, o) {
+  const { out, vref = 2.5, r1 = 10000, cc = 150e-9, col = 0, row = 0, soft = 3e-3 } = o;
+  S.block(col, row);
+  S.V('VREF', 'vpwl', 'REF', 0, { points: [[0, 0], [soft, vref], [1, vref]] }, o.neg ? -4 : 3, o.neg ? 2 : 12);
+  if (o.neg) {
+    const r2 = r1 * Math.abs(o.vout) / vref;
+    S.R('RFB1', 'REF', 'FB', r1, 0, 2, 'v'); S.R('RFB2', 'FB', out, r2, 0, 8, 'v');
+    EA(S, o, 8, 6, [0, 'FB', 'COMP']);
+  } else {
+    const r2 = r1 * vref / (o.vout - vref);
+    S.R('RFB1', out, 'FB', r1, 0, 2, 'v'); S.R('RFB2', 'FB', 0, r2, 0, 8, 'v');
+    EA(S, o, 8, 6, ['REF', 'FB', 'COMP']);
+  }
+  S.C('CC', 'FB', 'COMP', cc, 8, 1, 'h', { ic: o.neg ? -(o.vpk ?? 5) : 0 });
+  if (o.gate) {
+    const { gate, sup = 'VCC', fsw = 1e5, vpk = 5, flip = false, id = '' } = o;
+    S.V('VRAMP' + id, 'vfunc', 'RAMP' + id, 0, { wave: 'sawtooth', freq: fsw, vpp: vpk, levels: 'custom', offset: vpk / 2, phase: o.phase ?? 0 }, 13, 12);
+    CMP(S, 'UPWM' + id, 18, 6, flip ? ['RAMP' + id, 'COMP', gate, sup, 0] : ['COMP', 'RAMP' + id, gate, sup, 0]);
+    if (o.pwm2) { // second phase (interleaving): own sawtooth and comparator to the right of the first
+      const { gate: g2, id: i2 = '2', phase = 180 } = o.pwm2;
+      S.V('VRAMP' + i2, 'vfunc', 'RAMP' + i2, 0, { wave: 'sawtooth', freq: fsw, vpp: vpk, levels: 'custom', offset: vpk / 2, phase }, 25, 12);
+      CMP(S, 'UPWM' + i2, 30, 6, flip ? ['RAMP' + i2, 'COMP', g2, sup, 0] : ['COMP', 'RAMP' + i2, g2, sup, 0]);
+    }
+  }
+  S.end();
+}

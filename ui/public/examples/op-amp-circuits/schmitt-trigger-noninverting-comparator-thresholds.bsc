@@ -6,32 +6,32 @@
   "sim": {"dt":0.000001,"speed":0.002,"vRange":6,"simulate":{"stop":0.02,"maxStep":0.000002}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,10],[8,14]],"p":{"wave":"triangle","freq":100,"vpp":5,"levels":"from0"}},
-    {"id":"VC","type":"vdc","pins":[[8,24],[8,28]],"p":{"v":5}},
-    {"id":"VR","type":"vdc","pins":[[8,38],[8,42]],"p":{"v":2.5}},
-    {"id":"R1","type":"res","pins":[[16,12],[20,12]],"p":{"r":10000}},
-    {"id":"R2","type":"res","pins":[[16,26],[20,26]],"p":{"r":100000}},
-    {"id":"U1","type":"comparator","pins":[[28,13],[28,11],[34,12],[31,10],[31,14]],"p":{"tpd":1e-7}},
+    {"id":"VC","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":5}},
+    {"id":"VR","type":"vdc","pins":[[8,28],[8,32]],"p":{"v":2.5}},
+    {"id":"R1","type":"res","pins":[[12,12],[16,12]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[12,21],[16,21]],"p":{"r":100000}},
+    {"id":"U1","type":"comparator","pins":[[20,13],[20,11],[26,12],[23,10],[23,14]],"p":{"tpd":1e-7}},
     {"id":"GND1","type":"gnd","pins":[[8,14]]},
-    {"id":"GND2","type":"gnd","pins":[[8,28]]},
-    {"id":"GND3","type":"gnd","pins":[[8,42]]},
-    {"id":"GND4","type":"gnd","pins":[[31,14]]}
+    {"id":"GND2","type":"gnd","pins":[[8,23]]},
+    {"id":"GND3","type":"gnd","pins":[[8,32]]},
+    {"id":"GND4","type":"gnd","pins":[[23,14]]}
   ],
   "wires": [
-    [8,23,8,24], [31,9,31,10], [8,10,16,10], [16,10,16,12], [20,12,20,13], [20,13,28,13],
-    [20,13,20,26], [16,26,16,28], [16,28,35,28], [35,12,35,28], [34,12,35,12], [6,38,8,38],
-    [6,8,6,38], [6,8,20,8], [20,8,20,11], [20,11,28,11]
+    [8,18,8,19], [23,9,23,10], [8,10,12,10], [12,10,12,12], [16,12,16,13], [16,13,20,13],
+    [16,13,16,21], [12,21,12,23], [12,23,27,23], [27,12,27,23], [26,12,27,12], [6,28,8,28],
+    [6,8,6,28], [6,8,16,8], [16,8,16,11], [16,11,20,11]
   ],
   "labels": [
-    {"name":"VCC","at":[8,23]},
-    {"name":"VCC","at":[31,9]},
+    {"name":"VCC","at":[8,18]},
+    {"name":"VCC","at":[23,9]},
     {"name":"IN","at":[8,10]},
-    {"name":"OUT","at":[16,26]}
+    {"name":"OUT","at":[12,21]}
   ],
   "probes": [
     {"label":"V in","kind":"v","at":[8,10]},
-    {"label":"V out","kind":"v","at":[16,26]}
+    {"label":"V out","kind":"v","at":[12,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,49],"text":"Rising threshold 2.75 V, falling threshold 2.25 V. V in is the triangle; V out is high between the two crossings.","size":0.5}
+    {"kind":"text","at":[6,39],"text":"Rising threshold 2.75 V, falling threshold 2.25 V. V in is the triangle; V out is high between the two\ncrossings.","size":0.5}
   ]
 }

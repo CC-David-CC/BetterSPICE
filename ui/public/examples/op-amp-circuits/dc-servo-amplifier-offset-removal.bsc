@@ -5,36 +5,36 @@
   "description": "A non-inverting amplifier of gain 100 amplifies a 1 mV, 1 kHz signal that sits on a 5 mV DC offset: without help the output carries 0.5 V of DC. A slow integrator (0.1 s) watches the output and feeds a correction into the input network until the DC output is zero, while the 1 kHz signal still gets its full gain. The offset disappears with a time constant of 0.1 s.",
   "sim": {"dt":0.00001,"speed":0.06,"vRange":0.8,"simulate":{"stop":0.6,"maxStep":0.00002}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,23],[8,27]],"p":{"amp":0.001,"freq":1000}},
+    {"id":"V1","type":"vsin","pins":[[8,18],[8,22]],"p":{"amp":0.001,"freq":1000}},
     {"id":"VO","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":0.005}},
-    {"id":"RA","type":"res","pins":[[16,11],[20,11]],"p":{"r":1000}},
-    {"id":"RB","type":"res","pins":[[16,25],[20,25]],"p":{"r":100000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,26],[28,24],[34,25]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"RF","type":"res","pins":[[29,11],[33,11]],"p":{"r":100000}},
-    {"id":"RG","type":"res","pins":[[18,35],[18,39]],"p":{"r":1000}},
-    {"id":"RS","type":"res","pins":[[41,11],[45,11]],"p":{"r":100000}},
-    {"id":"U2","type":"opamp","variant":"3pin","pins":[[52,26],[52,24],[58,25]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"CS","type":"cap","pins":[[53,11],[57,11]],"p":{"c":0.000001,"ic":0}},
-    {"id":"GND1","type":"gnd","pins":[[8,27]]},
-    {"id":"GND2","type":"gnd","pins":[[18,39]]},
-    {"id":"GND3","type":"gnd","pins":[[52,26]]}
+    {"id":"RA","type":"res","pins":[[12,11],[16,11]],"p":{"r":1000}},
+    {"id":"RB","type":"res","pins":[[12,20],[16,20]],"p":{"r":100000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,21],[20,19],[26,20]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"RF","type":"res","pins":[[21,11],[25,11]],"p":{"r":100000}},
+    {"id":"RG","type":"res","pins":[[14,25],[14,29]],"p":{"r":1000}},
+    {"id":"RS","type":"res","pins":[[29,11],[33,11]],"p":{"r":100000}},
+    {"id":"U2","type":"opamp","variant":"3pin","pins":[[36,21],[36,19],[42,20]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"CS","type":"cap","pins":[[37,11],[41,11]],"p":{"c":0.000001,"ic":0}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"GND2","type":"gnd","pins":[[14,29]]},
+    {"id":"GND3","type":"gnd","pins":[[36,21]]}
   ],
   "wires": [
-    [8,13,8,23], [8,9,16,9], [16,9,16,11], [45,11,51,11], [51,11,53,11], [51,11,51,24],
-    [51,24,52,24], [34,25,35,25], [35,11,35,25], [33,11,35,11], [35,11,41,11], [20,11,20,25],
-    [20,25,20,26], [20,26,28,26], [27,24,28,24], [27,11,27,24], [27,11,29,11], [26,24,27,24],
-    [26,24,26,35], [18,35,26,35], [16,25,16,42], [16,42,59,42], [59,25,59,42], [58,25,59,25],
-    [59,11,59,25], [57,11,59,11]
+    [8,13,8,18], [8,9,12,9], [12,9,12,11], [33,11,35,11], [35,11,37,11], [35,11,35,19],
+    [35,19,36,19], [26,20,27,20], [27,11,27,20], [25,11,27,11], [27,11,29,11], [16,11,16,20],
+    [16,20,16,21], [16,21,20,21], [19,19,20,19], [19,11,19,19], [19,11,21,11], [18,19,19,19],
+    [18,19,18,25], [14,25,18,25], [12,20,12,32], [12,32,43,32], [43,20,43,32], [42,20,43,20],
+    [43,11,43,20], [41,11,43,11]
   ],
   "labels": [
-    {"name":"OUT","at":[34,25]},
-    {"name":"SERVO","at":[16,25]}
+    {"name":"OUT","at":[26,20]},
+    {"name":"SERVO","at":[12,20]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[34,25]},
-    {"label":"V servo","kind":"v","at":[16,25]}
+    {"label":"V out","kind":"v","at":[26,20]},
+    {"label":"V servo","kind":"v","at":[12,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,46],"text":"Without the servo V out would be 0.505 V of DC plus the signal. V servo drifts to about -0.5 V and cancels it (time constant 0.1 s).","size":0.5}
+    {"kind":"text","at":[6,36],"text":"Without the servo V out would be 0.505 V of DC plus the signal. V servo drifts to about -0.5 V and cancels it (time constant 0.1 s).","size":0.5}
   ]
 }

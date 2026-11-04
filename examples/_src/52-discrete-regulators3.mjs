@@ -1,5 +1,5 @@
 import { sch, NM, NML, PM, OP } from './_an.mjs';
-import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, dly, drv } from './_reg.mjs';
+import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, dly, drv } from './_reg.mjs';
 
 // Discrete regulators, part 3: inverting / buck-boost family, isolated topologies, interleaving, steps.
 const O = { sch: { W: 13, H: 12, gap: 6 } };
@@ -9,13 +9,13 @@ export default function (def) {
   def({ slug: 'inverting-buck-boost-pmos-regulator', category: cat, name: 'Discrete inverting buck-boost regulator, 12 V to -5 V',
     description: 'A P-channel switch connects 12 V to the inductor, a diode steers its current into the negative output when the switch opens, giving -5 V from a positive supply. The error amplifier compares the output (through a divider tied to the +2.5 V reference) with ground; the op-amp, sawtooth and comparator close the loop. -5.00 V into 10 Ω.',
     sim: conv(0.012, 14, 4e-7, 5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'GATE'] });
-    S.DC('V1', 'VIN', 12, 0, 0);
-    PMOSH(S, 'M1', 1.6, -0.8, 'SW', 'GATE', 'VIN');
-    S.L('L1', 'SW', 0, 47e-6, 2.6, 0.6, 'v', { dcr: 0.03 });
-    S.D('D1', 'OUT', 'SW', SK, 3.4, -0.8, 'h');
-    S.C('C1', 'OUT', 0, 100e-6, 4.4, 0.6, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 10, 5.1, 0.6, 'v');
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: -5, neg: true, col: 0.2, row: 3.4, cc: 330e-9 });
+    const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
+    S.DC('V1', 'VIN', 12, 8, 22);
+    PMOSH(S, 'M1', 15, 20, 'SW', 'GATE', 'VIN');
+    S.L('L1', 'SW', 0, 47e-6, 20, 26, 'v', { dcr: 0.03 });
+    S.D('D1', 'OUT', 'SW', SK, 25, 22, 'H');
+    S.C('C1', 'OUT', 0, 100e-6, 31, 26, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 10, 35, 26, 'v');
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: -5, neg: true, col: 41, row: 12, cc: 330e-9 });
     S.v('V out', 'OUT').v('V sw', 'SW').v('V comp', 'COMP').i('I L1', 'L1');
     S.note('Output is negative: R1 / R2 tie V out to the +2.5 V reference so that V fb = 0 when V out = -5 V. Inductor current flows to ground.');
   });
@@ -23,15 +23,15 @@ export default function (def) {
   def({ slug: 'cuk-converter-nmos-voltage-mode', category: cat, name: 'Discrete Cuk regulator, 12 V to -5 V',
     description: 'Two inductors, a coupling capacitor and a diode: the Cuk converter has continuous current on both input and output, so both are smooth. The N-channel switch pulls the coupling capacitor\'s left plate to ground, the diode lets L2 freewheel, and the same discrete op-amp / sawtooth / comparator loop holds -5 V. The 10 µF capacitor carries Vin + |Vout| = 17 V.',
     sim: conv(0.012, 18, 4e-7, 5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'GATE', 'VCC'] });
-    S.DC('V1', 'VIN', 12, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    S.L('L1', 'VIN', 'A', 47e-6, 1.6, -0.9, 'h', { dcr: 0.03 });
-    NMOSX(S, 'M1', 2.2, 0.5, 'A', 'GATE', 0, NML);
-    S.C('C1', 'A', 'B', 10e-6, 3.2, -0.9, 'h', { esr: 0.05 });
-    S.D('D1', 'B', 0, SK, 3.8, 0.5, 'v');
-    S.L('L2', 'B', 'OUT', 47e-6, 4.6, -0.9, 'h', { dcr: 0.03 });
-    S.C('C2', 'OUT', 0, 100e-6, 5.6, 0.5, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 10, 6.3, 0.5, 'v');
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VCC', vout: -5, neg: true, flip: true, col: 0.2, row: 3.6, cc: 330e-9 });
+    const S = sch(c, { abs: true, labels: ['GATE', 'VCC'] });
+    S.DC('V1', 'VIN', 12, 8, 26); S.DC('V5', 'VCC', 5, 8, 36);
+    S.L('L1', 'VIN', 'A', 47e-6, 14, 22, 'h', { dcr: 0.03 });
+    NMOSX(S, 'M1', 19, 26, 'A', 'GATE', 0, NML);
+    S.C('C1', 'A', 'B', 10e-6, 22, 22, 'h', { esr: 0.05 });
+    S.D('D1', 'B', 0, SK, 26, 26, 'v');
+    S.L('L2', 'B', 'OUT', 47e-6, 30, 22, 'h', { dcr: 0.03 });
+    S.C('C2', 'OUT', 0, 100e-6, 36, 26, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 10, 40, 26, 'v');
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VCC', vout: -5, neg: true, flip: true, col: 44, row: 12, cc: 330e-9 });
     S.v('V out', 'OUT').v('V a', 'A').v('V b', 'B').i('I L1', 'L1').i('I L2', 'L2');
     S.note('V a jumps between 0 and 17 V, V b between -17 V and 0. Both inductor currents are nearly ripple-free triangles.');
   });
@@ -39,15 +39,15 @@ export default function (def) {
   def({ slug: 'sepic-nmos-voltage-mode-regulator', category: cat, name: 'Discrete SEPIC regulator, 9 V to 5 V',
     description: 'A SEPIC can step a voltage up or down without inverting it: the coupling capacitor passes energy to L2 while the switch is on and to the output through the diode while it is off, so the output holds 5 V from a 9 V supply (and would from 3 V or 15 V too). Op-amp, sawtooth and comparator close the loop; 5.0 V into 5 Ω.',
     sim: conv(0.012, 14, 4e-7, 5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'GATE', 'VCC'] });
-    S.DC('V1', 'VIN', 9, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6); S.DC('VM', 'VMIN', 0.3, 0.8, 1.6);
-    S.L('L1', 'VIN', 'A', 47e-6, 1.6, -0.9, 'h', { dcr: 0.03 });
-    NMOSX(S, 'M1', 2.2, 0.5, 'A', 'GATE', 0, NML);
-    S.C('C1', 'A', 'B', 10e-6, 3.2, -0.9, 'h', { esr: 0.05 });
-    S.L('L2', 'B', 0, 47e-6, 3.8, 0.5, 'v', { dcr: 0.03 });
-    S.D('D1', 'B', 'OUT', SK, 4.6, -0.9);
-    S.C('C2', 'OUT', 0, 100e-6, 5.4, 0.5, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 5, 6.1, 0.5, 'v');
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VCC', vout: 5, col: 0.2, row: 3.6, cc: CC, rails: ['VCC', 'VMIN'] });
+    const S = sch(c, { abs: true, labels: ['GATE', 'VCC', 'VMIN'] });
+    S.DC('V1', 'VIN', 9, 8, 26); S.DC('V5', 'VCC', 5, 8, 36); S.DC('VM', 'VMIN', 0.3, 14, 36);
+    S.L('L1', 'VIN', 'A', 47e-6, 14, 22, 'h', { dcr: 0.03 });
+    NMOSX(S, 'M1', 19, 26, 'A', 'GATE', 0, NML);
+    S.C('C1', 'A', 'B', 10e-6, 22, 22, 'h', { esr: 0.05 });
+    S.L('L2', 'B', 0, 47e-6, 26, 26, 'v', { dcr: 0.03 });
+    S.D('D1', 'B', 'OUT', SK, 30, 22);
+    S.C('C2', 'OUT', 0, 100e-6, 36, 26, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 5, 40, 26, 'v');
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VCC', vout: 5, col: 44, row: 22, cc: CC, rails: ['VCC', 'VMIN'] });
     S.v('V out', 'OUT').v('V a', 'A').v('V comp', 'COMP').i('I L1', 'L1').i('I L2', 'L2');
     S.note('The error amplifier is limited to 0.3-5 V (minimum duty) because the L1 / D1 path charges the output to Vin first.',
       'Change V1 (4 V to 15 V): the loop moves the duty (V comp) and V out stays at 5 V.');
@@ -56,15 +56,15 @@ export default function (def) {
   def({ slug: 'zeta-pmos-voltage-mode-regulator', category: cat, name: 'Discrete Zeta regulator, 12 V to 5 V',
     description: 'The Zeta converter is the buck-boost with a high-side switch and a non-inverting output: while the P-channel switch is on, L1 charges and L2 carries current to the output through the coupling capacitor; when it opens the diode clamps the right plate to ground and both inductors freewheel. The loop is the same discrete op-amp / sawtooth / comparator; 5.0 V into 5 Ω from 12 V.',
     sim: conv(0.012, 14, 4e-7, 5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'GATE'] });
-    S.DC('V1', 'VIN', 12, 0, 0);
-    PMOSH(S, 'M1', 1.6, -0.8, 'X', 'GATE', 'VIN');
-    S.L('L1', 'X', 0, 47e-6, 2.6, 0.6, 'v', { dcr: 0.03 });
-    S.C('C1', 'X', 'Y', 10e-6, 3.4, -0.8, 'h', { esr: 0.05 });
-    S.D('D1', 0, 'Y', SK, 4.0, 0.6, 'v');
-    S.L('L2', 'Y', 'OUT', 47e-6, 4.8, -0.8, 'h', { dcr: 0.03 });
-    S.C('C2', 'OUT', 0, 100e-6, 5.8, 0.6, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 5, 6.5, 0.6, 'v');
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: 5, flip: true, col: 0.2, row: 3.6, cc: CC });
+    const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
+    S.DC('V1', 'VIN', 12, 8, 22);
+    PMOSH(S, 'M1', 15, 20, 'X', 'GATE', 'VIN');
+    S.L('L1', 'X', 0, 47e-6, 19, 26, 'v', { dcr: 0.03 });
+    S.C('C1', 'X', 'Y', 10e-6, 24, 22, 'h', { esr: 0.05 });
+    S.D('D1', 0, 'Y', SK, 28, 26, 'V');
+    S.L('L2', 'Y', 'OUT', 47e-6, 32, 22, 'h', { dcr: 0.03 });
+    S.C('C2', 'OUT', 0, 100e-6, 38, 26, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 5, 42, 26, 'v');
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: 5, flip: true, col: 46, row: 22, cc: CC });
     S.v('V out', 'OUT').v('V x', 'X').v('V y', 'Y').i('I L1', 'L1').i('I L2', 'L2');
     S.note('V x swings from 12 V to about -5 V, V y from 17 V to -0.4 V: the capacitor C1 holds V out.');
   });
@@ -73,14 +73,14 @@ export default function (def) {
   def({ slug: 'flyback-nmos-voltage-mode-regulator', category: cat, name: 'Discrete flyback regulator with RCD clamp, 24 V to 5 V',
     description: 'The transformer stores energy while the N-channel switch is on and delivers it to the secondary through D1 when it turns off. The leakage spike is caught by the RCD clamp, and a discrete op-amp / sawtooth / comparator loop (feedback taken straight from the output; a real isolated flyback adds a TL431 and an optocoupler here) holds 5.0 V into 10 Ω.',
     sim: conv(0.012, 60, 2e-7, 5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'GATE', 'VDR'] });
-    S.DC('V1', 'VIN', 24, 0, 0); S.DC('VD', 'VDR', 10, 0, 1.6);
-    S.p('T1', 'xfmr', 2.0, 0.3, 'r', ['VIN', 'DR', 0, 'SA'], { lp: 50e-6, ratio: 0.5, k: 0.99 });
-    NMOSX(S, 'M1', 1.2, 2.0, 'DR', 'GATE', 0);
-    S.D('D2', 'DR', 'CL', SK, 2.2, -1.6); S.C('C2', 'CL', 'VIN', 10e-9, 3.2, -0.9, 'v'); S.R('R2', 'CL', 'VIN', 1500, 3.9, -0.9, 'v');
-    S.D('D1', 'SA', 'OUT', SK, 3.4, 0.3);
-    S.C('C1', 'OUT', 0, 100e-6, 4.4, 1.8, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 5.1, 1.8, 'v');
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VDR', vout: 5, col: 0.2, row: 4.4, cc: 680e-9 });
+    const S = sch(c, { abs: true, labels: ['GATE', 'VDR'] });
+    S.DC('V1', 'VIN', 24, 8, 25); S.DC('VD', 'VDR', 10, 8, 36);
+    S.p('T1', 'xfmr', 20, 24, 'r', ['VIN', 'DR', 0, 'SA'], { lp: 50e-6, ratio: 0.5, k: 0.99 });
+    NMOSX(S, 'M1', 17, 30, 'DR', 'GATE', 0);
+    S.D('D2', 'DR', 'CL', SK, 13, 28, 'H'); S.C('C2', 'CL', 'VIN', 10e-9, 11, 23, 'V'); S.R('R2', 'CL', 'VIN', 1500, 14, 23, 'V');
+    S.D('D1', 'SA', 'OUT', SK, 27, 26);
+    S.C('C1', 'OUT', 0, 100e-6, 33, 30, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 37, 30, 'v');
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VDR', vout: 5, col: 41, row: 26, cc: 680e-9 });
     S.v('V out', 'OUT').v('V drain', 'DR').v('V clamp', 'CL').v('V comp', 'COMP').i('I M1', 'M1');
     S.note('V drain peaks at Vin plus the reflected output plus the clamp voltage; V comp is the duty control.');
   });
@@ -88,17 +88,17 @@ export default function (def) {
   def({ slug: 'forward-converter-voltage-mode-regulator', category: cat, name: 'Discrete forward regulator with reset winding, 48 V to 5 V',
     description: 'During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding returns the magnetising energy to the 48 V input through D3 when M1 turns off. The discrete voltage-mode loop adjusts the duty (about 21 %) so that V out = D × 0.5 × 48 V holds 5.0 V into 5 Ω.',
     sim: conv(0.006, 110, 4e-7, 2.5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'GATE', 'VDR'] });
-    S.DC('V1', 'VIN', 48, 0, 0); S.DC('VD', 'VDR', 10, 0, 1.6);
-    S.p('T1', 'xfmr_multi', 2.0, 0.5, 'r', ['VIN', 'DR', 'SA', 0, 0, 'RS'], { lp: 2e-3, ratio: 0.5, ratio2: 1, k: 0.9995 }, 'dual');
-    S.D('D3', 'RS', 'VIN', SK, 2.2, -1.6, 'h');
-    NMOSX(S, 'M1', 1.0, 2.2, 'DR', 'GATE', 0);
-    S.R('RN', 'SA', 'NS', 47, 3.0, -1.6); S.C('CN', 'NS', 0, 1e-9, 3.8, -1.6, 'v');
-    S.D('D1', 'SA', 'X', SK, 3.3, -0.3, 'h');
-    S.D('D2', 0, 'X', SK, 3.8, 1.4, 'v');
-    S.L('L1', 'X', 'OUT', 100e-6, 4.4, -0.3, 'h', { dcr: 0.02 });
-    S.C('C1', 'OUT', 0, 100e-6, 5.2, 1.4, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 5, 5.9, 1.4, 'v');
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VDR', vout: 5, col: 0.2, row: 4.6, cc: 470e-9, soft: 0.8e-3 });
+    const S = sch(c, { abs: true, labels: ['GATE', 'VDR', 'RS'] });
+    S.DC('V1', 'VIN', 48, 8, 25); S.DC('VD', 'VDR', 10, 8, 35);
+    S.p('T1', 'xfmr_multi', 20, 24, 'r', ['VIN', 'DR', 'SA', 0, 0, 'RS'], { lp: 2e-3, ratio: 0.5, ratio2: 1, k: 0.9995 }, 'dual');
+    S.D('D3', 'RS', 'VIN', SK, 14, 17, 'H');
+    NMOSX(S, 'M1', 14, 30, 'DR', 'GATE', 0);
+    S.R('RN', 'SA', 'NS', 47, 26, 17); S.C('CN', 'NS', 0, 1e-9, 32, 17, 'h');
+    S.D('D1', 'SA', 'X', SK, 26, 21, 'h');
+    S.D('D2', 0, 'X', SK, 30, 25, 'V');
+    S.L('L1', 'X', 'OUT', 100e-6, 34, 21, 'h', { dcr: 0.02 });
+    S.C('C1', 'OUT', 0, 100e-6, 40, 25, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 5, 44, 25, 'v');
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VDR', vout: 5, col: 48, row: 21, cc: 470e-9, soft: 0.8e-3 });
     S.v('V out', 'OUT').v('V drain', 'DR').v('V x', 'X').v('V comp', 'COMP').i('I L1', 'L1');
     S.note('V drain reaches twice Vin during reset (the 1:1 reset winding); V x is the rectified square wave in front of L1.');
   });

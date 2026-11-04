@@ -5,45 +5,44 @@
   "description": "A complementary NPN/PNP pair inside the feedback loop lets an op-amp drive an 8 Ω load with 125 mA peaks. The pair alone would have a ±0.6 V dead zone (crossover distortion); with the loop closed around it the op-amp jumps across the dead zone and the 1 V, 1 kHz output stays a clean sine with gain 2.",
   "sim": {"dt":0.000002,"speed":0.0004,"vRange":1.5,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
-    {"id":"VP","type":"vdc","pins":[[8,10],[8,14]],"p":{"v":12}},
-    {"id":"VN","type":"vdc","pins":[[8,25],[8,29]],"p":{"v":12}},
-    {"id":"V1","type":"vsin","pins":[[8,39],[8,43]],"p":{"amp":0.5,"freq":1000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,13],[16,11],[22,12]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"Q1","type":"npn","pins":[[33,10],[30,12],[33,14]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
-    {"id":"Q2","type":"pnp","pins":[[33,25],[30,27],[33,29]],"p":{"is":1.41e-15,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
-    {"id":"RL","type":"res","pins":[[42,25],[42,29]],"p":{"r":8}},
-    {"id":"RF","type":"res","pins":[[27,39],[31,39]],"p":{"r":10000}},
-    {"id":"RG","type":"res","pins":[[19,25],[19,29]],"p":{"r":10000}},
-    {"id":"GND1","type":"gnd","pins":[[8,14]]},
-    {"id":"GND2","type":"gnd","pins":[[8,25]]},
-    {"id":"GND3","type":"gnd","pins":[[8,43]]},
-    {"id":"GND4","type":"gnd","pins":[[42,29]]},
-    {"id":"GND5","type":"gnd","pins":[[19,29]]}
+    {"id":"VP","type":"vdc","pins":[[11,9],[11,13]],"p":{"v":12}},
+    {"id":"VN","type":"vdc","pins":[[11,29],[11,33]],"p":{"v":12}},
+    {"id":"V1","type":"vsin","pins":[[11,47],[11,51]],"p":{"amp":0.5,"freq":1000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[8,22],[8,20],[14,21]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"Q1","type":"npn","pins":[[18,9],[15,11],[18,13]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"Q2","type":"pnp","pins":[[18,29],[15,31],[18,33]],"p":{"is":1.41e-15,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"RL","type":"res","pins":[[23,29],[23,33]],"p":{"r":8}},
+    {"id":"RF","type":"res","pins":[[15,40],[19,40]],"p":{"r":10000}},
+    {"id":"RG","type":"res","pins":[[11,38],[11,42]],"p":{"r":10000}},
+    {"id":"GND1","type":"gnd","pins":[[11,13]]},
+    {"id":"GND2","type":"gnd","pins":[[11,29]]},
+    {"id":"GND3","type":"gnd","pins":[[11,51]]},
+    {"id":"GND4","type":"gnd","pins":[[23,33]]},
+    {"id":"GND5","type":"gnd","pins":[[11,42]]}
   ],
   "wires": [
-    [8,9,8,10], [33,9,33,10], [8,29,8,30], [33,24,33,25], [33,14,33,15], [33,29,33,30],
-    [42,24,42,25], [26,39,27,39], [22,12,29,12], [29,12,30,12], [29,12,29,27], [29,27,30,27],
-    [8,39,13,39], [13,13,13,39], [13,13,16,13], [14,11,16,11], [14,11,14,25], [14,25,17,25],
-    [17,25,19,25], [17,25,17,32], [17,32,31,32], [31,32,31,39]
+    [11,8,11,9], [18,8,18,9], [11,33,11,34], [18,28,18,29], [14,21,15,21], [15,18,15,21],
+    [14,18,15,18], [14,11,14,18], [14,11,15,11], [15,21,15,24], [14,24,15,24], [14,24,14,31],
+    [14,31,15,31], [7,47,11,47], [7,22,7,47], [7,22,8,22], [6,20,8,20], [6,20,6,38],
+    [6,38,11,38], [11,38,19,38], [19,38,19,40], [18,13,25,13], [25,13,25,29], [25,29,25,36],
+    [18,36,21,36], [21,36,25,36], [18,33,18,36], [23,29,25,29], [21,36,21,42], [15,42,21,42],
+    [15,40,15,42]
   ],
   "labels": [
-    {"name":"VCC","at":[8,9]},
-    {"name":"VCC","at":[33,9]},
-    {"name":"VEE","at":[8,30]},
-    {"name":"VEE","at":[33,24]},
-    {"name":"OUT","at":[33,15]},
-    {"name":"OUT","at":[33,30]},
-    {"name":"OUT","at":[42,24]},
-    {"name":"OUT","at":[26,39]},
-    {"name":"IN","at":[8,39]},
-    {"name":"DRIVE","at":[22,12]}
+    {"name":"VCC","at":[11,8]},
+    {"name":"VCC","at":[18,8]},
+    {"name":"VEE","at":[11,34]},
+    {"name":"VEE","at":[18,28]},
+    {"name":"IN","at":[11,47]},
+    {"name":"DRIVE","at":[14,21]},
+    {"name":"OUT","at":[18,13]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,39]},
-    {"label":"V drive","kind":"v","at":[22,12]},
-    {"label":"V out","kind":"v","at":[33,14]}
+    {"label":"V in","kind":"v","at":[11,47]},
+    {"label":"V drive","kind":"v","at":[14,21]},
+    {"label":"V out","kind":"v","at":[18,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,50],"text":"V drive (op-amp output) jumps across the 1.2 V dead zone of the pair; V out is a clean 1 V sine, gain 1 + RF / RG = 2.","size":0.5}
+    {"kind":"text","at":[6,58],"text":"V drive (op-amp output) jumps across the 1.2 V dead zone of the pair; V out is a clean 1 V\nsine, gain 1 + RF / RG = 2.","size":0.5}
   ]
 }

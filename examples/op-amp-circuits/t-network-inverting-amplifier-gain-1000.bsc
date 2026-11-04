@@ -5,32 +5,32 @@
   "description": "An inverting amplifier of gain -1000 normally needs a 10 MΩ feedback resistor. A T network (100 k, 100 k and a 1 kΩ leg to ground) gives the same effective feedback resistance, 100 k + 100 k + (100 k × 100 k) / 1 k = 10.2 MΩ, so the gain is -10.2 MΩ / 10 kΩ = -1020 with resistors no larger than 100 kΩ; a 1 mV, 100 Hz input gives 1.02 V.",
   "sim": {"dt":0.00002,"speed":0.003,"vRange":1.5,"simulate":{"stop":0.03,"maxStep":0.00004}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,20],[8,24]],"p":{"amp":0.001,"freq":100}},
-    {"id":"R1","type":"res","pins":[[16,22],[20,22]],"p":{"r":10000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,23],[28,21],[34,22]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"R2","type":"res","pins":[[29,9],[33,9]],"p":{"r":100000}},
-    {"id":"R3","type":"res","pins":[[41,9],[45,9]],"p":{"r":100000}},
-    {"id":"R4","type":"res","pins":[[43,20],[43,24]],"p":{"r":1000}},
-    {"id":"GND1","type":"gnd","pins":[[8,24]]},
-    {"id":"GND2","type":"gnd","pins":[[28,23]]},
-    {"id":"GND3","type":"gnd","pins":[[43,24]]}
+    {"id":"V1","type":"vsin","pins":[[8,15],[8,19]],"p":{"amp":0.001,"freq":100}},
+    {"id":"R1","type":"res","pins":[[12,17],[16,17]],"p":{"r":10000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,18],[20,16],[26,17]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R2","type":"res","pins":[[21,9],[25,9]],"p":{"r":100000}},
+    {"id":"R3","type":"res","pins":[[29,9],[33,9]],"p":{"r":100000}},
+    {"id":"R4","type":"res","pins":[[31,15],[31,19]],"p":{"r":1000}},
+    {"id":"GND1","type":"gnd","pins":[[8,19]]},
+    {"id":"GND2","type":"gnd","pins":[[20,18]]},
+    {"id":"GND3","type":"gnd","pins":[[31,19]]}
   ],
   "wires": [
-    [8,20,16,20], [16,20,16,22], [33,9,41,9], [41,9,41,20], [41,20,43,20], [20,21,20,22],
-    [20,21,27,21], [27,21,28,21], [27,9,27,21], [27,9,29,9], [34,22,35,22], [35,22,35,27],
-    [35,27,45,27], [45,9,45,27]
+    [8,15,12,15], [12,15,12,17], [25,9,29,9], [29,9,29,15], [29,15,31,15], [16,16,16,17],
+    [16,16,19,16], [19,16,20,16], [19,9,19,16], [19,9,21,9], [26,17,27,17], [27,17,27,22],
+    [27,22,33,22], [33,9,33,22]
   ],
   "labels": [
-    {"name":"IN","at":[8,20]},
-    {"name":"OUT","at":[34,22]},
-    {"name":"J","at":[33,9]}
+    {"name":"IN","at":[8,15]},
+    {"name":"OUT","at":[26,17]},
+    {"name":"J","at":[25,9]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,20]},
-    {"label":"V out","kind":"v","at":[34,22]},
-    {"label":"V j","kind":"v","at":[33,9]}
+    {"label":"V in","kind":"v","at":[8,15]},
+    {"label":"V out","kind":"v","at":[26,17]},
+    {"label":"V j","kind":"v","at":[25,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,31],"text":"Gain = -(R2 + R3 + R2 R3 / R4) / R1 = -1020. The leg R4 makes the voltage at J a 1 / 101 attenuated copy... of the output.","size":0.5}
+    {"kind":"text","at":[6,26],"text":"Gain = -(R2 + R3 + R2 R3 / R4) / R1 = -1020. The leg R4 makes the voltage at J a 1 / 101 attenuated copy... of the output.","size":0.5}
   ]
 }

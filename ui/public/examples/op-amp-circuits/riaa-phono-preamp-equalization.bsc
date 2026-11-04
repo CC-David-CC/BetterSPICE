@@ -5,37 +5,30 @@
   "description": "An inverting stage whose feedback network (100k, 14.54k + 21.87n and 7.5n in parallel) produces the three RIAA playback time constants 3180 µs, 318 µs and 75 µs: +19 dB at 20 Hz, 0 dB at 1 kHz, -19.6 dB at 20 kHz relative to 1 kHz, the exact inverse of the record cutting curve. Open the Bode plot.",
   "sim": {"dt":0.00001,"speed":0.001,"vRange":0.2,"simulate":{"stop":0.01,"maxStep":0.00002},"ac":{"source":"V1","fStart":10,"fStop":100000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vsin","pins":[[8,40],[8,44]],"p":{"amp":0.005,"freq":1000}},
-    {"id":"RIN","type":"res","pins":[[16,42],[20,42]],"p":{"r":1000}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[28,43],[28,41],[34,42]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"R1","type":"res","pins":[[29,29],[33,29]],"p":{"r":100000}},
-    {"id":"R2","type":"res","pins":[[16,19],[20,19]],"p":{"r":14540}},
-    {"id":"C2","type":"cap","pins":[[29,19],[33,19]],"p":{"c":2.187e-8}},
-    {"id":"C3","type":"cap","pins":[[29,9],[33,9]],"p":{"c":7.5e-9}},
-    {"id":"GND1","type":"gnd","pins":[[8,44]]},
-    {"id":"GND2","type":"gnd","pins":[[28,43]]}
+    {"id":"V1","type":"vsin","pins":[[8,25],[8,29]],"p":{"amp":0.005,"freq":1000}},
+    {"id":"RIN","type":"res","pins":[[12,27],[16,27]],"p":{"r":1000}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[20,28],[20,26],[26,27]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"R1","type":"res","pins":[[21,19],[25,19]],"p":{"r":100000}},
+    {"id":"R2","type":"res","pins":[[12,14],[16,14]],"p":{"r":14540}},
+    {"id":"C2","type":"cap","pins":[[21,14],[25,14]],"p":{"c":2.187e-8}},
+    {"id":"C3","type":"cap","pins":[[21,9],[25,9]],"p":{"c":7.5e-9}},
+    {"id":"GND1","type":"gnd","pins":[[8,29]]},
+    {"id":"GND2","type":"gnd","pins":[[20,28]]}
   ],
   "wires": [
-    [20,42,21,42], [27,41,28,41], [28,29,29,29], [15,19,16,19], [28,9,29,9], [34,42,35,42],
-    [33,29,34,29], [33,19,34,19], [33,9,34,9], [20,19,29,19], [8,40,16,40], [16,40,16,42]
+    [16,14,21,14], [8,25,12,25], [12,25,12,27], [26,27,27,27], [27,19,27,27], [25,19,27,19],
+    [25,14,25,19], [25,9,25,14], [16,26,16,27], [16,26,19,26], [19,26,20,26], [19,19,19,26],
+    [19,19,21,19], [11,19,19,19], [11,9,11,14], [11,14,11,19], [11,9,21,9], [11,14,12,14]
   ],
   "labels": [
-    {"name":"N","at":[21,42]},
-    {"name":"N","at":[27,41]},
-    {"name":"N","at":[28,29]},
-    {"name":"N","at":[15,19]},
-    {"name":"N","at":[28,9]},
-    {"name":"OUT","at":[35,42]},
-    {"name":"OUT","at":[34,29]},
-    {"name":"OUT","at":[34,19]},
-    {"name":"OUT","at":[34,9]},
-    {"name":"IN","at":[8,40]}
+    {"name":"IN","at":[8,25]},
+    {"name":"OUT","at":[26,27]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,40]},
-    {"label":"V out","kind":"v","at":[34,42]}
+    {"label":"V in","kind":"v","at":[8,25]},
+    {"label":"V out","kind":"v","at":[26,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05 Hz, 500.5 Hz, 2122 Hz). Gain at 1 kHz is about 10 (20 dB).","size":0.5}
+    {"kind":"text","at":[6,36],"text":"Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05 Hz, 500.5 Hz, 2122 Hz). Gain at 1 kHz is about\n10 (20 dB).","size":0.5}
   ]
 }

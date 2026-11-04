@@ -5,34 +5,34 @@
   "description": "The op-amp drives an NPN transistor until the voltage across the 100 Ω emitter resistor equals the control voltage, so the LED current is Vctl / 100 Ω whatever the LED's forward voltage or the supply: 5, 10 and 20 mA for 0.5, 1 and 2 V. The collector current differs from the emitter current only by the base current (under 1 %).",
   "sim": {"dt":0.00001,"speed":0.0009,"vRange":6,"simulate":{"stop":0.009,"maxStep":0.00002}},
   "parts": [
-    {"id":"V1","type":"vpwl","pins":[[8,23],[8,27]],"p":{"points":[[0,0.5],[0.003,0.5],[0.0030001,1],[0.006,1],[0.0060001,2],[1,2]]}},
-    {"id":"VS","type":"vdc","pins":[[8,38],[8,42]],"p":{"v":5}},
-    {"id":"RLED","type":"res","pins":[[19,9],[19,13]],"p":{"r":150}},
-    {"id":"LD","type":"led","pins":[[19,23],[19,27]],"p":{"color":"red"}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[16,41],[16,39],[22,40]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"Q1","type":"npn","pins":[[31,23],[28,25],[31,27]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
-    {"id":"RE","type":"res","pins":[[30,38],[30,42]],"p":{"r":100}},
-    {"id":"GND1","type":"gnd","pins":[[8,27]]},
-    {"id":"GND2","type":"gnd","pins":[[8,42]]},
-    {"id":"GND3","type":"gnd","pins":[[30,42]]}
+    {"id":"V1","type":"vpwl","pins":[[8,18],[8,22]],"p":{"points":[[0,0.5],[0.003,0.5],[0.0030001,1],[0.006,1],[0.0060001,2],[1,2]]}},
+    {"id":"VS","type":"vdc","pins":[[8,28],[8,32]],"p":{"v":5}},
+    {"id":"RLED","type":"res","pins":[[15,9],[15,13]],"p":{"r":150}},
+    {"id":"LD","type":"led","pins":[[15,18],[15,22]],"p":{"color":"red"}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[12,31],[12,29],[18,30]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"Q1","type":"npn","pins":[[23,18],[20,20],[23,22]],"p":{"is":6.734e-15,"bf":200,"br":0.7371,"vaf":74,"cje":4.5e-12,"cjc":3.6e-12}},
+    {"id":"RE","type":"res","pins":[[22,28],[22,32]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,22]]},
+    {"id":"GND2","type":"gnd","pins":[[8,32]]},
+    {"id":"GND3","type":"gnd","pins":[[22,32]]}
   ],
   "wires": [
-    [19,13,19,23], [19,27,21,27], [21,22,21,27], [21,22,31,22], [31,22,31,23], [22,40,23,40],
-    [23,25,23,40], [23,25,28,25], [8,23,10,23], [10,23,10,41], [10,41,16,41], [15,39,16,39],
-    [15,37,15,39], [15,37,30,37], [30,37,30,38], [30,37,31,37], [31,27,31,37], [6,38,8,38],
-    [6,9,6,38], [6,9,19,9]
+    [15,13,15,18], [15,22,17,22], [17,17,17,22], [17,17,23,17], [23,17,23,18], [18,30,19,30],
+    [19,20,19,30], [19,20,20,20], [8,18,10,18], [10,18,10,31], [10,31,12,31], [11,29,12,29],
+    [11,27,11,29], [11,27,22,27], [22,27,22,28], [22,27,23,27], [23,22,23,27], [6,28,8,28],
+    [6,9,6,28], [6,9,15,9]
   ],
   "labels": [
-    {"name":"CTL","at":[8,23]},
-    {"name":"SENSE","at":[16,39]},
-    {"name":"LED","at":[19,27]}
+    {"name":"CTL","at":[8,18]},
+    {"name":"SENSE","at":[12,29]},
+    {"name":"LED","at":[15,22]}
   ],
   "probes": [
-    {"label":"V ctl","kind":"v","at":[8,23]},
-    {"label":"V sense","kind":"v","at":[16,39]},
-    {"label":"V led","kind":"v","at":[19,27]}
+    {"label":"V ctl","kind":"v","at":[8,18]},
+    {"label":"V sense","kind":"v","at":[12,29]},
+    {"label":"V led","kind":"v","at":[15,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,49],"text":"LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150 ohm resistor from the 5 V supply only limits the transistor's dissipation.","size":0.5}
+    {"kind":"text","at":[6,39],"text":"LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150 ohm resistor from the 5 V\nsupply only limits the transistor's dissipation.","size":0.5}
   ]
 }
