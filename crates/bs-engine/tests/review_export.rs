@@ -36,7 +36,8 @@ fn exported_examples_are_well_formed() {
                 continue;
             }
             let low = l.to_ascii_lowercase();
-            if low.contains("nan") || low.split_whitespace().any(|t| t == "inf" || t == "-inf" || t.ends_with("=inf")) {
+            // whole tokens: a NAND gate or a net named "nand1" has "nan" in it and is no bad number
+            if low.split(|c: char| c.is_whitespace() || "=(),{}".contains(c)).any(|t| matches!(t, "nan" | "+nan" | "-nan" | "inf" | "+inf" | "-inf")) {
                 bad.push(format!("{}: non-finite value in `{l}`", f.display()));
             }
             if low.starts_with(".model") {
