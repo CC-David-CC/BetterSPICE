@@ -10,7 +10,6 @@ import { eng, parseEng } from '@/shell/format';
 import { potSplit } from '@/engine/pot';
 import { EngInput } from '@/shell/EngInput';
 import { Sym } from '@/panels/library/symbols';
-import { models } from '@/panels/library/catalog';
 import { paramDefs, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params';
 import { openModelDialog, advancedDefs } from '@/panels/model/ModelDialog';
 import { quickKindOf } from '@/panels/model/quick';
@@ -149,20 +148,10 @@ function groundNames(): string[] {
   return [...used, `ISO${k}`];
 }
 
-function ModelPicker({ part }: { part: Part }) {
-  const list = models.value.filter(m => m.type === part.type).slice(0, 400);
-  const model = typeof part.p?.model === 'string' ? (part.p.model as string) : '';
-  if (!list.length && !model) return null;
-  return (
-    <div class="insp-field">
-      <label class="insp-lab" for="f-model">Model</label>
-      <select id="f-model" class="input" value={model} onChange={e => setParam(part.id, 'model', (e.currentTarget as HTMLSelectElement).value || undefined)}>
-        <option value="">Ideal / parameters below</option>
-        {model && !list.some(m => m.mpn === model) && <option value={model}>{model}</option>}
-        {list.map(m => <option key={m.mpn} value={m.mpn}>{m.mpn} · {m.desc}</option>)}
-      </select>
-    </div>
-  );
+/** Back to the generic part: the vendor model's name, file and pin map go (one undo step), its fitted values stay. */
+function removeModel(part: Part) {
+  const keys = ['model', 'lib', 'libSource', 'modelId', 'modelLine', 'pinmap', 'equiv'].filter(k => part.p?.[k] !== undefined);
+  applyOps(keys.map(key => ({ op: 'set' as const, id: part.id, key, value: null })), 'user', { summary: `Removed the vendor model of ${part.id}` });
 }
 
 /** A potentiometer's two resistances at the wiper, as the engine uses them. */
@@ -264,6 +253,7 @@ export function Inspector() {
               {/* a resistor's "quick model" only restates its value */}
               {quickKindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
               <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>{`All ${nAll} parameter${nAll === 1 ? '' : 's'}`}</button>
+              {model && <button class="linkbtn" title="Back to the generic part: Simulate no longer loads the vendor model; the values stay" onClick={() => removeModel(part)}>Remove model</button>}
             </div>
           </Section>
         )}
