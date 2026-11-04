@@ -297,7 +297,7 @@ fn param_text(v: &Value) -> String {
         Value::Bool(b) => b.to_string(),
         other => {
             let t = other.to_string();
-            if t.len() > 60 {
+            if t.chars().count() > 60 {
                 // an array or object of non-ASCII text (Ω, µ): the cut must not land inside a character
                 format!("{}…", &t[..t.char_indices().nth(57).map(|(i, _)| i).unwrap_or(t.len())])
             } else {
@@ -689,9 +689,10 @@ pub fn build_circuit(c: Circuit, file: &str, o: &ReportOptions) -> Result<String
 mod tests {
     #[test]
     fn long_values_are_cut_between_characters() {
-        let v = serde_json::json!(["\u{3a9}".repeat(40)]);
-        let t = super::param_text(&v);
+        let t = super::param_text(&serde_json::json!(["\u{3a9}".repeat(70)]));
         assert!(t.ends_with('\u{2026}') && t.chars().count() == 58, "{t}");
+        let t = super::param_text(&serde_json::json!(["\u{3a9}".repeat(40)]));
+        assert!(!t.ends_with('\u{2026}'), "it fits: {t}");
         assert!(super::param_text(&serde_json::json!("\u{3a9}".repeat(40))).contains("chars"));
     }
 
