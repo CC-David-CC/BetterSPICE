@@ -27,17 +27,17 @@ export default function (def) {
   def({ slug: '4-20ma-current-loop-transmitter', category: cat, name: '4-20 mA current-loop transmitter (0-5 V in)',
     description: 'An op-amp and a MOSFET make a current sink with a 100 Ω sense resistor: the op-amp forces V(SENSE) = 0.4 V + 0.32 × Vin, so the loop current is 4 mA at 0 V in and 20 mA at 5 V in, whatever the 24 V loop sees (here 250 Ω of receiver). Vin steps through 0, 2.5 and 5 V.',
     sim: SIM(2e-6, 0.012, 2.2, 0.001) }, c => {
-    const S = sch(c, { W: 13, H: 12 });
-    S.V('V1', 'vpwl', 'VIN', 0, ramp([[0, 0], [3e-3, 0], [3.001e-3, 2.5], [6e-3, 2.5], [6.001e-3, 5], [1, 5]]), 0, 0);
-    S.DC('VR', 'VREF', 5, 0, 2);
-    S.R('RA', 'VIN', 'P', 10000, 1.2, -0.6);
-    S.R('RB', 'VREF', 'P', 40000, 1.2, 1.0);
-    S.R('RC', 'P', 0, 5333.33, 1.8, 2.2, 'v');
-    A(S, 'U1', 2.8, 0.2, ['P', 'SENSE', 'G']);
-    S.DC('VL', 'LOOP', 24, 4.4, -1.8);
-    S.R('RLD', 'LOOP', 'D', 250, 4.4, -0.4, 'v');
-    S.p('M1', 'nmos', 4.0, 0.7, 'r', ['D', 'G', 'SENSE'], NML, 'power');
-    S.R('RSN', 'SENSE', 0, 100, 4.8, 2.0, 'v');
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
+    S.V('V1', 'vpwl', 'VIN', 0, ramp([[0, 0], [3e-3, 0], [3.001e-3, 2.5], [6e-3, 2.5], [6.001e-3, 5], [1, 5]]), 8, 12);
+    S.DC('VR', 'VREF', 5, 8, 22);
+    S.R('RA', 'VIN', 'P', 10000, 14, 10);
+    S.R('RB', 'VREF', 'P', 40000, 14, 18);
+    S.R('RC', 'P', 0, 5333.33, 22, 21, 'v');
+    S.p('U1', 'opamp', 28, 14, 'mx', ['P', 'SENSE', 'G'], OP, '3pin');
+    S.DC('VL', 'LOOP', 24, 43, 9);
+    S.R('RLD', 'LOOP', 'D', 250, 37, 8, 'v');
+    S.p('M1', 'nmos', 36, 14, 'r', ['D', 'G', 'SENSE'], NML, 'power');
+    S.R('RSN', 'SENSE', 0, 100, 37, 20, 'v');
     S.v('V in', 'VIN').v('V sense', 'SENSE').v('V drain', 'D');
     S.note('Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin = 0, 2.5, 5 V. 250 ohm is the receiver in the loop.');
   });
@@ -45,15 +45,15 @@ export default function (def) {
   def({ slug: '4-20ma-receiver-with-fault-detect', category: cat, name: '4-20 mA receiver: 0-5 V output and broken-loop alarm',
     description: 'The loop current flows through a 250 Ω resistor (1 V to 5 V for 4 to 20 mA). A difference amplifier subtracts the 1 V live-zero and applies a gain of 1.25, so 0-5 V corresponds to 4-20 mA; a comparator raises FAULT when the loop falls below 3.6 mA (0.9 V), which only a broken wire or dead transmitter can do. The current sweeps 0 to 22 mA.',
     sim: SIM(1e-5, 0.02, 6, 0.002) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['VCC'] });
-    S.V('IL', 'ifunc', 'SENSE', 0, { wave: 'triangle', freq: 100, ipp: 22e-3, levels: 'from0' }, 0, 0);
-    S.R('RSN', 'SENSE', 0, 250, 0.8, 1.4, 'v');
-    S.DC('VR1', 'VR', 1, 0, 2.6);
-    S.R('R1', 'VR', 'N', 40000, 1.6, -0.8); S.R('R2', 'N', 'OUT', 50000, 2.6, -2.2);
-    S.R('R3', 'SENSE', 'P', 40000, 1.6, 0.8); S.R('R4', 'P', 0, 50000, 2.2, 2.2, 'v');
-    A(S, 'U1', 2.8, 0, ['P', 'N', 'OUT']);
-    S.DC('VCC', 'VCC', 5, 4.6, -1.5); S.DC('VT', 'VTH', 0.9, 4.6, 1.0);
-    S.p('U2', 'comparator', 4.2, 0.2, 'r', ['VTH', 'SENSE', 'FAULT', 'VCC', 0], { tpd: 1e-7 });
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC'] });
+    S.V('IL', 'ifunc', 'SENSE', 0, { wave: 'triangle', freq: 100, ipp: 22e-3, levels: 'from0' }, 8, 18);
+    S.R('RSN', 'SENSE', 0, 250, 13, 18, 'v');
+    S.DC('VR1', 'VR', 1, 18, 8);
+    S.R('R1', 'VR', 'N', 40000, 24, 6); S.R('R2', 'N', 'OUT', 50000, 32, 3);
+    S.R('R3', 'SENSE', 'P', 40000, 24, 12); S.R('R4', 'P', 0, 50000, 27, 16, 'v');
+    A(S, 'U1', 32, 9, ['P', 'N', 'OUT']);
+    S.DC('VCC', 'VCC', 5, 30, 22); S.DC('VT', 'VTH', 0.9, 16, 29);
+    S.p('U2', 'comparator', 24, 26, 'r', ['VTH', 'SENSE', 'FAULT', 'VCC', 0], { tpd: 1e-7 });
     S.v('V sense', 'SENSE').v('V out', 'OUT').v('V fault', 'FAULT');
     S.note('V out = 1.25 x (V(SENSE) - 1 V) for 4-20 mA; FAULT goes high while the loop current is below 3.6 mA.');
   });
@@ -75,17 +75,17 @@ export default function (def) {
   def({ slug: 'rail-splitter-virtual-ground', category: cat, name: 'Rail splitter: virtual ground from a single 12 V supply',
     description: 'A divider sets half the supply (6 V) and the op-amp follower buffers it so it can both source and sink current: for 5 ms a 120 Ω load to ground draws 50 mA out of the buffer, then a 120 Ω load from the 12 V rail pushes 50 mA into it. The artificial ground stays within a few millivolts of 6 V both ways.',
     sim: SIM(4e-6, 0.012, 13, 0.001) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['MID'] });
-    S.DC('V1', 'VCC', 12, 0, 0);
-    S.R('R1', 'VCC', 'MID', 10000, 1, -1); S.R('R2', 'MID', 0, 10000, 1, 1.4);
-    S.C('C1', 'MID', 0, 10e-6, 1.6, 1.4, 'v');
-    S.p('U1', 'opamp', 2.8, 0, 'r', ['MID', 'OUT', 'OUT', 'VCC', 0], { gain: 1e6, gbw: 1e7, slew: 1e7, rail: 0, rout: 0.05 }, '5pin');
-    S.p('SD', 'vswitch', 4.2, 1.2, 'r', ['OUT', 'LD', 'PH1', 0], { von: 2.5, voff: 2.5, ron: 0.01, roff: 1e12 });
-    S.R('RD', 'LD', 0, 120, 5.0, 1.4, 'v');
-    S.p('SU', 'vswitch', 4.2, -1.4, 'r', ['VCC', 'LU', 'PH2', 0], { von: 2.5, voff: 2.5, ron: 0.01, roff: 1e12 });
-    S.R('RU', 'LU', 'OUT', 120, 5.0, -1.4);
-    S.V('VP1', 'vpulse', 'PH1', 0, { v1: 0, v2: 5, delay: 0, width: 5e-3, period: 10e-3, rise: 1e-6, fall: 1e-6 }, 0, 2.6);
-    S.V('VP2', 'vpulse', 'PH2', 0, { v1: 0, v2: 5, delay: 5e-3, width: 5e-3, period: 10e-3, rise: 1e-6, fall: 1e-6 }, 0.8, 2.6);
+const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
+    S.DC('V1', 'VCC', 12, 8, 16);
+    S.R('R1', 'VCC', 'MID', 10000, 14, 12, 'v'); S.R('R2', 'MID', 0, 10000, 14, 18, 'v');
+    S.C('C1', 'MID', 0, 10e-6, 18, 18, 'v');
+    S.p('U1', 'opamp', 28, 16, 'r', ['MID', 'OUT', 'OUT', 'VCC', 0], { gain: 1e6, gbw: 1e7, slew: 1e7, rail: 0, rout: 0.05 }, '5pin');
+    S.p('SD', 'vswitch', 40, 16, 'r', ['OUT', 'LD', 'PH1', 0], { von: 2.5, voff: 2.5, ron: 0.01, roff: 1e12 });
+    S.R('RD', 'LD', 0, 120, 45, 19, 'v');
+    S.p('SU', 'vswitch', 46, 8, 'ml', ['VCC', 'LU', 'PH2', 0], { von: 2.5, voff: 2.5, ron: 0.01, roff: 1e12 });
+    S.R('RU', 'LU', 'OUT', 120, 38, 8, 'H');
+    S.V('VP1', 'vpulse', 'PH1', 0, { v1: 0, v2: 5, delay: 0, width: 5e-3, period: 10e-3, rise: 1e-6, fall: 1e-6 }, 38, 24);
+    S.V('VP2', 'vpulse', 'PH2', 0, { v1: 0, v2: 5, delay: 5e-3, width: 5e-3, period: 10e-3, rise: 1e-6, fall: 1e-6 }, 52, 14);
     S.v('V out', 'OUT').v('V ph1', 'PH1').v('V mid', 'MID');
     S.note('Phase 1 (0-5 ms): the op-amp sources 50 mA into RD. Phase 2: it sinks 50 mA from RU. V out stays at 6 V.');
   });
@@ -114,15 +114,15 @@ export default function (def) {
   def({ slug: 'opamp-class-ab-output-booster', category: cat, name: 'Op-amp with complementary emitter-follower booster',
     description: 'A complementary NPN/PNP pair inside the feedback loop lets an op-amp drive an 8 Ω load with 125 mA peaks. The pair alone would have a ±0.6 V dead zone (crossover distortion); with the loop closed around it the op-amp jumps across the dead zone and the 1 V, 1 kHz output stays a clean sine with gain 2.',
     sim: SIM(2e-6, 0.004, 1.5, 0.0004) }, c => {
-    const S = sch(c, { W: 13, H: 12 });
-    S.DC('VP', 'VCC', 12, 0, -1.4); S.V('VN', 'vdc', 0, 'VEE', { v: 12 }, 0, 1.4);
-    S.V('V1', 'vsin', 'IN', 0, { amp: 0.5, freq: 1000 }, 0, 4);
-    A(S, 'U1', 2.2, 0.6, ['IN', 'FB', 'DRV']);
-    S.p('Q1', 'npn', 3.8, -0.6, 'r', ['VCC', 'DRV', 'OUT'], Q3904);
-    S.p('Q2', 'pnp', 3.8, 1.8, 'r', ['VEE', 'DRV', 'OUT'], Q3906);
-    S.R('RL', 'OUT', 0, 8, 5.2, 1.8, 'v');
-    S.R('RF', 'OUT', 'FB', 10000, 3.6, 3.6);
-    S.R('RG', 'FB', 0, 10000, 2.4, 3.2, 'v');
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
+    S.DC('VP', 'VCC', 12, 34, 4); S.V('VN', 'vdc', 0, 'VEE', { v: 12 }, 34, 27, 'V');
+    S.V('V1', 'vsin', 'IN', 0, { amp: 0.5, freq: 1000 }, 8, 17);
+    S.p('U1', 'opamp', 16, 16, 'mx', ['IN', 'FB', 'DRV'], OP, '3pin');
+    S.p('Q1', 'npn', 26, 10, 'r', ['VCC', 'DRV', 'OUT'], Q3904);
+    S.p('Q2', 'pnp', 26, 22, 'mx', ['VEE', 'DRV', 'OUT'], Q3906);
+    S.R('RL', 'OUT', 0, 8, 34, 17, 'v');
+    S.R('RF', 'OUT', 'FB', 10000, 20, 30, 'H');
+    S.R('RG', 'FB', 0, 10000, 11, 23, 'v');
     S.v('V in', 'IN').v('V drive', 'DRV').v('V out', 'OUT');
     S.note('V drive (op-amp output) jumps across the 1.2 V dead zone of the pair; V out is a clean 1 V sine, gain 1 + RF / RG = 2.');
   });

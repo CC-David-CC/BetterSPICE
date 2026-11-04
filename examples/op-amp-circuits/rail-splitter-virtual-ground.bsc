@@ -5,53 +5,48 @@
   "description": "A divider sets half the supply (6 V) and the op-amp follower buffers it so it can both source and sink current: for 5 ms a 120 Ω load to ground draws 50 mA out of the buffer, then a 120 Ω load from the 12 V rail pushes 50 mA into it. The artificial ground stays within a few millivolts of 6 V both ways.",
   "sim": {"dt":0.000004,"speed":0.001,"vRange":13,"simulate":{"stop":0.012,"maxStep":0.000008}},
   "parts": [
-    {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":12}},
-    {"id":"R1","type":"res","pins":[[10,11],[14,11]],"p":{"r":10000}},
-    {"id":"R2","type":"res","pins":[[10,31],[14,31]],"p":{"r":10000}},
-    {"id":"C1","type":"cap","pins":[[18,29],[18,33]],"p":{"c":0.00001}},
-    {"id":"U1","type":"opamp","variant":"5pin","pins":[[15,22],[15,20],[21,21],[18,19],[18,23]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":0.05}},
-    {"id":"SD","type":"vswitch","pins":[[22,31],[26,31],[23,33],[25,33]],"p":{"von":2.5,"voff":2.5,"ron":0.01,"roff":1000000000000}},
-    {"id":"RD","type":"res","pins":[[32,29],[32,33]],"p":{"r":120}},
-    {"id":"SU","type":"vswitch","pins":[[22,11],[26,11],[23,13],[25,13]],"p":{"von":2.5,"voff":2.5,"ron":0.01,"roff":1000000000000}},
-    {"id":"RU","type":"res","pins":[[30,11],[34,11]],"p":{"r":120}},
-    {"id":"VP1","type":"vpulse","pins":[[8,36],[8,40]],"p":{"v1":0,"v2":5,"delay":0,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
-    {"id":"VP2","type":"vpulse","pins":[[12,36],[12,40]],"p":{"v1":0,"v2":5,"delay":0.005,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
-    {"id":"GND1","type":"gnd","pins":[[8,23]]},
-    {"id":"GND2","type":"gnd","pins":[[14,31]]},
-    {"id":"GND3","type":"gnd","pins":[[18,33]]},
-    {"id":"GND4","type":"gnd","pins":[[18,23]]},
-    {"id":"GND5","type":"gnd","pins":[[25,33]]},
-    {"id":"GND6","type":"gnd","pins":[[32,33]]},
-    {"id":"GND7","type":"gnd","pins":[[25,13]]},
-    {"id":"GND8","type":"gnd","pins":[[8,40]]},
-    {"id":"GND9","type":"gnd","pins":[[12,40]]}
+    {"id":"V1","type":"vdc","pins":[[8,14],[8,18]],"p":{"v":12}},
+    {"id":"R1","type":"res","pins":[[14,10],[14,14]],"p":{"r":10000}},
+    {"id":"R2","type":"res","pins":[[14,16],[14,20]],"p":{"r":10000}},
+    {"id":"C1","type":"cap","pins":[[18,16],[18,20]],"p":{"c":0.00001}},
+    {"id":"U1","type":"opamp","variant":"5pin","pins":[[25,17],[25,15],[31,16],[28,14],[28,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":0.05}},
+    {"id":"SD","type":"vswitch","pins":[[38,16],[42,16],[39,18],[41,18]],"p":{"von":2.5,"voff":2.5,"ron":0.01,"roff":1000000000000}},
+    {"id":"RD","type":"res","pins":[[45,17],[45,21]],"p":{"r":120}},
+    {"id":"SU","type":"vswitch","pins":[[48,8],[44,8],[47,10],[45,10]],"p":{"von":2.5,"voff":2.5,"ron":0.01,"roff":1000000000000}},
+    {"id":"RU","type":"res","pins":[[40,8],[36,8]],"p":{"r":120}},
+    {"id":"VP1","type":"vpulse","pins":[[38,22],[38,26]],"p":{"v1":0,"v2":5,"delay":0,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
+    {"id":"VP2","type":"vpulse","pins":[[52,12],[52,16]],"p":{"v1":0,"v2":5,"delay":0.005,"width":0.005,"period":0.01,"rise":0.000001,"fall":0.000001}},
+    {"id":"GND1","type":"gnd","pins":[[8,18]]},
+    {"id":"GND2","type":"gnd","pins":[[14,20]]},
+    {"id":"GND3","type":"gnd","pins":[[18,20]]},
+    {"id":"GND4","type":"gnd","pins":[[28,18]]},
+    {"id":"GND5","type":"gnd","pins":[[41,18]]},
+    {"id":"GND6","type":"gnd","pins":[[45,21]]},
+    {"id":"GND7","type":"gnd","pins":[[45,10]]},
+    {"id":"GND8","type":"gnd","pins":[[38,26]]},
+    {"id":"GND9","type":"gnd","pins":[[52,16]]}
   ],
   "wires": [
-    [8,18,8,19], [9,11,10,11], [18,18,18,19], [21,11,22,11], [14,11,15,11], [9,31,10,31],
-    [18,28,18,29], [14,22,15,22], [26,11,30,11], [26,31,27,31], [27,29,27,31], [27,29,32,29],
-    [23,33,23,36], [17,36,23,36], [17,34,17,36], [8,34,17,34], [8,34,8,36], [23,13,23,16],
-    [23,16,34,16], [34,16,34,37], [16,37,34,37], [16,36,16,37], [12,36,16,36], [14,20,15,20],
-    [14,17,14,20], [14,17,23,17], [23,17,23,21], [21,21,23,21], [23,21,23,29], [21,29,23,29],
-    [21,29,21,31], [21,31,22,31], [23,17,35,17], [35,11,35,17], [34,11,35,11]
+    [8,13,8,14], [14,9,14,10], [28,13,28,14], [48,8,49,8], [42,16,45,16], [45,16,45,17],
+    [40,8,44,8], [39,18,39,22], [38,22,39,22], [47,10,47,12], [47,12,52,12], [14,14,14,16],
+    [14,16,18,16], [18,16,20,16], [20,16,20,17], [20,17,25,17], [24,15,25,15], [24,12,24,15],
+    [24,12,33,12], [33,12,33,16], [31,16,33,16], [33,16,36,16], [36,16,38,16], [36,8,36,16]
   ],
   "labels": [
-    {"name":"VCC","at":[8,18]},
-    {"name":"VCC","at":[9,11]},
-    {"name":"VCC","at":[18,18]},
-    {"name":"VCC","at":[21,11]},
-    {"name":"MID","at":[15,11]},
-    {"name":"MID","at":[9,31]},
-    {"name":"MID","at":[18,28]},
-    {"name":"MID","at":[14,22]},
-    {"name":"OUT","at":[15,20]},
-    {"name":"PH1","at":[23,33]}
+    {"name":"VCC","at":[8,13]},
+    {"name":"VCC","at":[14,9]},
+    {"name":"VCC","at":[28,13]},
+    {"name":"VCC","at":[49,8]},
+    {"name":"OUT","at":[25,15]},
+    {"name":"PH1","at":[39,18]},
+    {"name":"MID","at":[14,14]}
   ],
   "probes": [
-    {"label":"V out","kind":"v","at":[15,20]},
-    {"label":"V ph1","kind":"v","at":[23,33]},
-    {"label":"V mid","kind":"v","at":[14,11]}
+    {"label":"V out","kind":"v","at":[25,15]},
+    {"label":"V ph1","kind":"v","at":[39,18]},
+    {"label":"V mid","kind":"v","at":[14,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"Phase 1 (0-5 ms): the op-amp sources 50 mA into RD. Phase 2: it sinks 50 mA from RU. V out stays at 6 V.","size":0.5}
+    {"kind":"text","at":[6,33],"text":"Phase 1 (0-5 ms): the op-amp sources 50 mA into RD. Phase 2: it sinks 50 mA from RU. V out stays at 6 V.","size":0.5}
   ]
 }

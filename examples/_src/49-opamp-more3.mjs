@@ -27,15 +27,15 @@ export default function (def) {
   def({ slug: 'peak-to-peak-detector-two-opamp-peaks', category: cat, name: 'Peak-to-peak detector: positive and negative precision peak holds and a subtractor',
     description: 'Two precision peak detectors (a diode in each op-amp loop, a hold capacitor and a follower), one for the positive and one for the negative peaks, feed a difference amplifier: the output is Vpp whatever the DC level of the signal. The input is a 1 kHz sine of 1 V amplitude riding on 0.3 V of DC; the peaks are +1.3 V and -0.7 V and the output reads 2.02 V (each held peak is within 10 mV of the true one: the diode loops overshoot slightly).',
     sim: SIM(2e-6, 0.008, 3, 0.0008) }, c => {
-    const S = sch(c, { W: 13, H: 12 });
-    S.V('V1', 'vsin', 'IN', 0, { amp: 1, freq: 1000, offset: 0.3 }, 0, 0);
-    A(S, 'U1', 2.0, -2.0, ['IN', 'PK', 'A1']); S.D('D1', 'A1', 'PK', D4148, 3.4, -2.0); S.C('C1', 'PK', 0, 100e-9, 3.8, -0.4, 'v');
-    A(S, 'U2', 5.0, -2.0, ['PK', 'PKB', 'PKB']);
-    A(S, 'U3', 2.0, 2.0, ['IN', 'NK', 'A2']); S.D('D2', 'NK', 'A2', D4148, 3.4, 2.0); S.C('C2', 'NK', 0, 100e-9, 3.8, 3.6, 'v');
-    A(S, 'U4', 5.0, 2.0, ['NK', 'NKB', 'NKB']);
-    S.R('R1', 'NKB', 'N5', 10000, 6.6, -1.0); S.R('R2', 'N5', 'OUT', 10000, 7.6, -2.4);
-    S.R('R3', 'PKB', 'P5', 10000, 6.6, 1.6); S.R('R4', 'P5', 0, 10000, 7.6, 3.0, 'v');
-    A(S, 'U5', 8.0, 0.4, ['P5', 'N5', 'OUT']);
+const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
+    S.V('V1', 'vsin', 'IN', 0, { amp: 1, freq: 1000, offset: 0.3 }, 8, 18);
+    A(S, 'U1', 20, 10, ['IN', 'PK', 'A1']); S.D('D1', 'A1', 'PK', D4148, 28, 10); S.C('C1', 'PK', 0, 100e-9, 33, 13, 'v');
+    S.p('U2', 'opamp', 42, 10, 'mx', ['PK', 'PKB', 'PKB'], OP, '3pin');
+    S.p('U3', 'opamp', 20, 26, 'mx', ['IN', 'NK', 'A2'], OP, '3pin'); S.D('D2', 'NK', 'A2', D4148, 28, 26, 'H'); S.C('C2', 'NK', 0, 100e-9, 33, 29, 'v');
+    S.p('U4', 'opamp', 42, 26, 'mx', ['NK', 'NKB', 'NKB'], OP, '3pin');
+    S.R('R1', 'NKB', 'N5', 10000, 52, 24); S.R('R2', 'N5', 'OUT', 10000, 62, 24);
+    S.R('R3', 'PKB', 'P5', 10000, 52, 12); S.R('R4', 'P5', 0, 10000, 56, 16, 'v');
+    S.p('U5', 'opamp', 62, 18, 'mx', ['P5', 'N5', 'OUT'], OP, '3pin');
     S.v('V in', 'IN').v('PKB', 'PKB').v('NKB', 'NKB').v('V pp', 'OUT');
     S.note('PKB (positive peak) settles to +1.3 V, NKB (negative peak) to -0.7 V; V pp = PKB - NKB = 2.02 V (independent of the 0.3 V offset).');
   });
@@ -55,11 +55,11 @@ export default function (def) {
   def({ slug: 'capacitance-multiplier-miller-opamp', category: cat, name: 'Capacitance multiplier: a 1 nF capacitor behaves like 101 nF',
     description: 'A 1 nF capacitor is connected between the input and the output of an inverting amplifier of gain -100; the Miller effect makes the input see 1 nF × (1 + 100) = 101 nF. With the 10 kΩ source and the amplifier\'s 10 kΩ input resistor the step response has a time constant of 5 kΩ × 101 nF = 0.505 ms, instead of the 5 µs of the same RC with the plain 1 nF capacitor drawn underneath for comparison.',
     sim: SIM(2e-7, 3e-3, 0.2, 0.0004) }, c => {
-    const S = sch(c, { W: 13, H: 12 });
-    S.V('V1', 'vpwl', 'SRC', 0, { points: [[0, 0], [1e-4, 0], [1.001e-4, 0.1], [1, 0.1]] }, 0, 0);
-    S.R('RS', 'SRC', 'IN', 10000, 1.4, -1.0); S.R('R1', 'IN', 'N', 10000, 2.6, 0.2); A(S, 'U1', 3.8, -0.6, [0, 'N', 'OUT']);
-    S.C('C1', 'IN', 'OUT', 1e-9, 3.2, -2.6, 'h'); S.R('R2', 'N', 'OUT', 1e6, 3.8, -4.2);
-    S.R('RS2', 'SRC', 'PLAIN', 10000, 1.4, 2.6); S.R('R3', 'PLAIN', 0, 10000, 2.4, 4.0, 'v'); S.C('C2', 'PLAIN', 0, 1e-9, 3.2, 4.0, 'v');
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
+    S.V('V1', 'vpwl', 'SRC', 0, { points: [[0, 0], [1e-4, 0], [1.001e-4, 0.1], [1, 0.1]] }, 8, 18);
+    S.R('RS', 'SRC', 'IN', 10000, 14, 12); S.R('R1', 'IN', 'N', 10000, 22, 12); A(S, 'U1', 30, 14, [0, 'N', 'OUT']);
+    S.C('C1', 'IN', 'OUT', 1e-9, 26, 5, 'h'); S.R('R2', 'N', 'OUT', 1e6, 30, 9);
+    S.R('RS2', 'SRC', 'PLAIN', 10000, 14, 24); S.R('R3', 'PLAIN', 0, 10000, 20, 27, 'v'); S.C('C2', 'PLAIN', 0, 1e-9, 25, 27, 'v');
     S.v('V in', 'IN').v('V out', 'OUT').v('V plain', 'PLAIN');
     S.note('V in reaches half of the 0.1 V step with tau = 0.505 ms (Ceff = 101 nF); V plain, the same network with a real 1 nF, takes 5 us.');
   });
@@ -120,17 +120,18 @@ export default function (def) {
   def({ slug: 'programmable-gain-instrumentation-amplifier', category: cat, name: 'Instrumentation amplifier with switch-selected gain (11, 21, 51, 101)',
     description: 'The gain of a three-op-amp instrumentation amplifier is 1 + 2R / RG, so one resistor sets it. Four resistors (5 k, 2.5 k, 1 k, 500 Ω) are switched in turn between the two input op-amps, giving 11, 21, 51 and 101 while a 10 mV, 1 kHz differential signal rides on 2.5 V of common mode; the output grows from 110 mV to 1.01 V and the common mode never appears at the output.',
     sim: SIM(4e-6, 0.012, 1.5, 0.001) }, c => {
-    const S = sch(c, { W: 13, H: 12 });
-    S.DC('VCM', 'CM', 2.5, 0, 0); S.V('VD', 'vsin', 'INP', 'CM', { amp: 0.01, freq: 1000 }, 0, -1.4);
-    A(S, 'U1', 2.4, -2.0, ['INP', 'N1', 'O1']); S.R('RF1', 'N1', 'O1', 25000, 2.4, -3.8);
-    A(S, 'U2', 2.4, 2.4, ['CM', 'N2', 'O2']); S.R('RF2', 'N2', 'O2', 25000, 2.4, 4.2);
+const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['INP', 'CM', 'C1', 'C2', 'C3', 'C4'] });
+    S.DC('VCM', 'CM', 2.5, 8, 42); S.V('VD', 'vsin', 'INP', 'CM', { amp: 0.01, freq: 1000 }, 14, 42);
+    A(S, 'U1', 42, 13, ['INP', 'N1', 'O1']); S.R('RF1', 'N1', 'O1', 25000, 42, 7);
+    S.p('U2', 'opamp', 42, 31, 'mx', ['CM', 'N2', 'O2'], OP, '3pin'); S.R('RF2', 'N2', 'O2', 25000, 42, 37);
     [[5000, 'C1'], [2500, 'C2'], [1000, 'C3'], [500, 'C4']].forEach(([r, ctl], k) => {
-      S.R('RG' + (k + 1), 'N1', 'M' + (k + 1), r, 1.4 + k * 0.4, 0.1 + k * 0.5, 'v');
-      SWI(S, 'S' + (k + 1), 'M' + (k + 1), 'N2', ctl, 1.4 + k * 0.4, 1.0 + k * 0.5);
-      S.V('VC' + (k + 1), 'vpulse', ctl, 0, { v1: 0, v2: 5, delay: k * 3e-3, width: 3e-3, period: 12e-3, rise: 1e-7, fall: 1e-7 }, 5.4 + k * 0.7, 3.6);
+      const x = 10 + 8 * k;
+      S.R('RG' + (k + 1), 'N1', 'M' + (k + 1), r, x, 20, 'v');
+      S.p('S' + (k + 1), 'vswitch', x, 25, 'd', ['M' + (k + 1), 'N2', ctl, 0], { von: 2.5, voff: 2.0, ron: 1, roff: 1e12 });
+      S.V('VC' + (k + 1), 'vpulse', ctl, 0, { v1: 0, v2: 5, delay: k * 3e-3, width: 3e-3, period: 12e-3, rise: 1e-7, fall: 1e-7 }, 22 + 5 * k, 42);
     });
-    S.R('RA', 'O1', 'N3', 10000, 4.4, -2.0); S.R('RB', 'N3', 'OUT', 10000, 5.2, -3.8); S.R('RC', 'O2', 'P3', 10000, 4.4, 2.4); S.R('RD', 'P3', 0, 10000, 5.0, 4.2, 'v');
-    A(S, 'U3', 5.6, 0.2, ['P3', 'N3', 'OUT']);
+    S.R('RA', 'O1', 'N3', 10000, 51, 13); S.R('RB', 'N3', 'OUT', 10000, 60, 8); S.R('RC', 'O2', 'P3', 10000, 51, 31); S.R('RD', 'P3', 0, 10000, 53, 35, 'v');
+    A(S, 'U3', 60, 22, ['P3', 'N3', 'OUT']);
     S.v('V out', 'OUT').v('V o1', 'O1');
     S.note('Gain = 1 + 50 k / RG: 11, 21, 51, 101 for RG = 5 k, 2.5 k, 1 k, 500 ohm, selected 3 ms each. The 2.5 V common mode is rejected.');
   });
@@ -162,14 +163,14 @@ export default function (def) {
   });
 
   const lockin = (slug, name, description, phase, expect) => def({ slug, category: cat, name, description, sim: SIM(1e-5, 0.5, 1.5, 0.05) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['VCC', 'REF', 'NREF'] });
-    S.V('V1', 'vsin', 'SIG', 0, { amp: 1, freq: 1000, phase }, 0, 0); S.V('V2', 'vsin', 'IN', 'SIG', { amp: 0.5, freq: 1700 }, 0, -1.4);
-    S.V('VR', 'vsquare', 'REF', 0, { vlo: 0, vhi: 5, freq: 1000 }, 0, 1.6);
-    S.p('GN', 'gate', 1.8, 1.6, 'r', ['REF', 'NREF'], {}, 'inv'); S.DC('VC', 'VCC', 5, 0, 3.2);
-    S.R('R1', 'IN', 'N', 10000, 2.0, -0.4); S.R('R2', 'N', 'OUT', 10000, 3.4, -2.2);
-    SWI(S, 'S1', 'IN', 'P', 'REF', 2.0, 0.8); SWI(S, 'S2', 'P', 0, 'NREF', 2.0, 2.2);
-    A(S, 'U1', 4.4, 0.2, ['P', 'N', 'OUT']);
-    S.R('RF', 'OUT', 'AVG', 100000, 6.0, 0.2); S.C('CF', 'AVG', 0, 1e-6, 6.8, 1.6, 'v');
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC'] });
+    S.V('V1', 'vsin', 'SIG', 0, { amp: 1, freq: 1000, phase }, 8, 24); S.V('V2', 'vsin', 'IN', 'SIG', { amp: 0.5, freq: 1700 }, 8, 18);
+    S.R('R1', 'IN', 'N', 10000, 16, 12); S.R('R2', 'N', 'OUT', 10000, 30, 8);
+    SWI(S, 'S1', 'IN', 'P', 'REF', 16, 20); SWI(S, 'S2', 'P', 0, 'NREF', 22, 24);
+    A(S, 'U1', 30, 14, ['P', 'N', 'OUT']);
+    S.V('VR', 'vsquare', 'REF', 0, { vlo: 0, vhi: 5, freq: 1000 }, 8, 32);
+    S.p('GN', 'gate', 14, 32, 'r', ['REF', 'NREF'], {}, 'inv'); S.DC('VC', 'VCC', 5, 8, 42);
+    S.R('RF', 'OUT', 'AVG', 100000, 40, 14); S.C('CF', 'AVG', 0, 1e-6, 45, 17, 'v');
     S.v('V sig', 'IN').v('V ref', 'REF').v('V rect', 'OUT').v('V avg', 'AVG');
     S.note('The switches pass the signal (REF high) or ground the + input (REF low): the amplifier then has gain +1 or -1, in step with the reference.',
       'The 0.1 s filter keeps the DC part. ' + expect);

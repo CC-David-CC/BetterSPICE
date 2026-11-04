@@ -5,40 +5,38 @@
   "description": "An op-amp and a MOSFET make a current sink with a 100 Ω sense resistor: the op-amp forces V(SENSE) = 0.4 V + 0.32 × Vin, so the loop current is 4 mA at 0 V in and 20 mA at 5 V in, whatever the 24 V loop sees (here 250 Ω of receiver). Vin steps through 0, 2.5 and 5 V.",
   "sim": {"dt":0.000002,"speed":0.001,"vRange":2.2,"simulate":{"stop":0.012,"maxStep":0.000004}},
   "parts": [
-    {"id":"V1","type":"vpwl","pins":[[10,18],[10,22]],"p":{"points":[[0,0],[0.003,0],[0.003001,2.5],[0.006,2.5],[0.006001,5],[1,5]]}},
-    {"id":"VR","type":"vdc","pins":[[10,36],[10,40]],"p":{"v":5}},
-    {"id":"RA","type":"res","pins":[[8,11],[12,11]],"p":{"r":10000}},
-    {"id":"RB","type":"res","pins":[[8,29],[12,29]],"p":{"r":40000}},
-    {"id":"RC","type":"res","pins":[[14,36],[14,40]],"p":{"r":5333.33}},
-    {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,21],[14,19],[20,20]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"VL","type":"vdc","pins":[[26,9],[26,13]],"p":{"v":24}},
-    {"id":"RLD","type":"res","pins":[[26,18],[26,22]],"p":{"r":250}},
-    {"id":"M1","type":"nmos","variant":"power","pins":[[27,27],[24,29],[27,31]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
-    {"id":"RSN","type":"res","pins":[[26,36],[26,40]],"p":{"r":100}},
-    {"id":"GND1","type":"gnd","pins":[[10,22]]},
-    {"id":"GND2","type":"gnd","pins":[[10,40]]},
-    {"id":"GND3","type":"gnd","pins":[[14,40]]},
-    {"id":"GND4","type":"gnd","pins":[[26,13]]},
-    {"id":"GND5","type":"gnd","pins":[[26,40]]}
+    {"id":"V1","type":"vpwl","pins":[[8,10],[8,14]],"p":{"points":[[0,0],[0.003,0],[0.003001,2.5],[0.006,2.5],[0.006001,5],[1,5]]}},
+    {"id":"VR","type":"vdc","pins":[[8,20],[8,24]],"p":{"v":5}},
+    {"id":"RA","type":"res","pins":[[12,10],[16,10]],"p":{"r":10000}},
+    {"id":"RB","type":"res","pins":[[12,18],[16,18]],"p":{"r":40000}},
+    {"id":"RC","type":"res","pins":[[22,19],[22,23]],"p":{"r":5333.33}},
+    {"id":"U1","type":"opamp","variant":"3pin","pins":[[25,13],[25,15],[31,14]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
+    {"id":"VL","type":"vdc","pins":[[43,7],[43,11]],"p":{"v":24}},
+    {"id":"RLD","type":"res","pins":[[37,6],[37,10]],"p":{"r":250}},
+    {"id":"M1","type":"nmos","variant":"power","pins":[[37,12],[34,14],[37,16]],"p":{"vto":1.5,"kp":11.4,"lambda":0.01,"bodyDiode":1,"cgs":1.5e-9,"cgd":1.5e-10}},
+    {"id":"RSN","type":"res","pins":[[37,18],[37,22]],"p":{"r":100}},
+    {"id":"GND1","type":"gnd","pins":[[8,14]]},
+    {"id":"GND2","type":"gnd","pins":[[8,24]]},
+    {"id":"GND3","type":"gnd","pins":[[22,23]]},
+    {"id":"GND4","type":"gnd","pins":[[43,11]]},
+    {"id":"GND5","type":"gnd","pins":[[37,22]]}
   ],
   "wires": [
-    [26,22,27,22], [27,22,27,27], [8,18,10,18], [8,11,8,18], [8,36,10,36], [8,29,8,36],
-    [26,9,28,9], [28,9,28,18], [26,18,28,18], [20,20,21,20], [21,20,21,29], [21,29,24,29],
-    [12,11,12,21], [12,21,14,21], [12,21,12,29], [12,29,12,36], [12,36,14,36], [13,19,14,19],
-    [13,17,13,19], [13,17,14,17], [14,7,14,17], [14,7,29,7], [29,7,29,32], [27,32,29,32],
-    [27,31,27,32], [26,32,27,32], [26,32,26,36]
+    [37,10,37,12], [31,14,34,14], [8,10,12,10], [8,20,12,20], [12,18,12,20], [43,6,43,7],
+    [37,6,43,6], [24,15,25,15], [24,15,24,17], [24,17,37,17], [37,16,37,17], [37,17,37,18],
+    [16,10,16,13], [16,13,16,18], [16,18,16,19], [16,19,22,19], [16,13,25,13]
   ],
   "labels": [
-    {"name":"IN","at":[10,18]},
-    {"name":"SENSE","at":[14,19]},
-    {"name":"DRAIN","at":[26,22]}
+    {"name":"IN","at":[8,10]},
+    {"name":"SENSE","at":[25,15]},
+    {"name":"DRAIN","at":[37,10]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[10,18]},
-    {"label":"V sense","kind":"v","at":[14,19]},
-    {"label":"V drain","kind":"v","at":[26,22]}
+    {"label":"V in","kind":"v","at":[8,10]},
+    {"label":"V sense","kind":"v","at":[25,15]},
+    {"label":"V drain","kind":"v","at":[37,10]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin = 0, 2.5, 5 V. 250 ohm is the receiver in the\nloop.","size":0.5}
+    {"kind":"text","at":[6,31],"text":"Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin = 0, 2.5, 5 V. 250 ohm is the receiver in the loop.","size":0.5}
   ]
 }

@@ -44,6 +44,7 @@ for (const c of all) {
       globalThis.__AP_GAP = tries[k][0]; globalThis.__AP_AUTO = tries[k][1];
       if (k === 0) doc = c.build();
       else { const c2 = new Circuit(fns.get(m.slug).meta); fns.get(m.slug).fn(c2); doc = c2.build(); Object.assign(c, c2); }
+      if (k > 0) console.log(`${m.slug}: first error: ${lastErr?.message}`);
       if (k > 0) console.log(`${m.slug}: layout gap ${tries[k][0]}, automatic labels from ${tries[k][1]} pins`);
     } catch (e) { lastErr = e; } finally { globalThis.__AP_GAP = undefined; globalThis.__AP_AUTO = undefined; }
   }
@@ -57,7 +58,7 @@ for (const c of all) {
   const dir = slugify(m.category), file = `${dir}/${m.slug}.bsc`;
   for (const base of [join(root, 'examples'), join(root, 'ui/public/examples')]) {
     mkdirSync(join(base, dir), { recursive: true });
-    writeFileSync(join(base, file), dumpBsc(doc));
+    for (let k = 0; ; k++) { try { writeFileSync(join(base, file), dumpBsc(doc)); break; } catch (e) { if (k >= 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } // a dev server may hold the file for a moment
   }
   index = index.filter(e => e.slug !== m.slug);
   index.push({ category: m.category, family: FAMILY[m.category], slug: m.slug, name: m.name, description: m.description, file });

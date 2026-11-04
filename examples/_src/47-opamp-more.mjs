@@ -8,18 +8,20 @@ export default function (def) {
   def({ slug: 'cascaded-stages-vs-single-gain-bandwidth', category: cat, name: 'Gain of 1000: one op-amp or two stages (gain-bandwidth)',
     description: 'A 1 MHz gain-bandwidth op-amp has a closed-loop bandwidth of GBW / gain. One stage of gain 1000 therefore stops at 1 kHz, while two cascaded stages of gain 31.6 each reach about 20 kHz with the same total gain. Open the AC analysis and compare V one with V two.',
     ac: ['V1', 10, 1e6], sim: SIM(2e-6, 3e-3, 2, undefined) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['IN'] });
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99 });
     const OP1 = { gain: 1e6, gbw: 1e6, slew: 1e7, rail: 0, rout: 10 };
-    S.V('V1', 'vsin', 'IN', 0, { amp: 1e-3, freq: 500 }, 0, 0);
-    A(S, 'U1', 1.8, -0.6, ['IN', 'N1', 'ONE'], OP1);
-    S.R('R1', 'N1', 'ONE', 999e3, 1.8, -1.9);
-    S.R('R2', 'N1', 0, 1000, 1.2, 0.5, 'v');
-    A(S, 'U2', 1.8, 1.4, ['IN', 'N2', 'MID'], OP1);
-    S.R('R3', 'N2', 'MID', 30.6e3, 1.8, 0.4);
-    S.R('R4', 'N2', 0, 1000, 1.2, 2.5, 'v');
-    A(S, 'U3', 3.4, 1.4, ['MID', 'N3', 'TWO'], OP1);
-    S.R('R5', 'N3', 'TWO', 30.6e3, 3.4, 0.4);
-    S.R('R6', 'N3', 0, 1000, 2.8, 2.5, 'v');
+    // non-inverting stages drawn with the op-amp flipped (+ input on top, feedback below)
+    const NI = (id, x, y, nets, rf, rg) => { S.p(id, 'opamp', x, y, 'mx', nets, OP1, '3pin'); };
+    S.V('V1', 'vsin', 'IN', 0, { amp: 1e-3, freq: 500 }, 8, 21);
+    NI('U1', 22, 12, ['IN', 'N1', 'ONE']);
+    S.R('R1', 'N1', 'ONE', 999e3, 22, 18);
+    S.R('R2', 'N1', 0, 1000, 16, 17, 'v');
+    NI('U2', 22, 29, ['IN', 'N2', 'MID']);
+    S.R('R3', 'N2', 'MID', 30.6e3, 22, 35);
+    S.R('R4', 'N2', 0, 1000, 16, 34, 'v');
+    NI('U3', 40, 29, ['MID', 'N3', 'TWO']);
+    S.R('R5', 'N3', 'TWO', 30.6e3, 40, 35);
+    S.R('R6', 'N3', 0, 1000, 34, 34, 'v');
     S.v('V in', 'IN').v('V one', 'ONE').v('V two', 'TWO');
     S.note('Both outputs have gain 1000 at low frequency (1 mV in, 1 V out at 500 Hz).',
       'AC analysis: V one is -3 dB at about 1 kHz, V two at about 20 kHz. Splitting gain across stages buys bandwidth.');
@@ -28,17 +30,17 @@ export default function (def) {
   def({ slug: 'bridge-instrumentation-amplifier', category: cat, name: 'Strain-gauge bridge with three-op-amp instrumentation amplifier',
     description: 'A 5 V excited bridge of four 350 Ω gauges sits at a 2.5 V common mode; the small imbalance (a 5 mV, 5 Hz source in one arm, so 2.5 mV differential) is amplified by 1 + 2·25k/500 = 101 and the common mode is rejected by the matched difference stage. 2.5 mV in gives about 253 mV out, centred on 0 V.',
     sim: SIM(1e-4, 0.4, 0.5, 0.05) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['A', 'BX', 'VEXC'] });
-    S.DC('VX', 'VEXC', 5, 0, 0);
-    S.R('R1', 'VEXC', 'A', 350, 0.9, -1, 'v'); S.R('R2', 'A', 0, 350, 0.9, 1, 'v');
-    S.R('R3', 'VEXC', 'B', 350, 1.7, -1, 'v'); S.R('R4', 'BX', 0, 350, 1.7, 1.6, 'v');
-    S.V('VS', 'vsin', 'BX', 'B', { amp: 5e-3, freq: 5 }, 1.7, 0.3);
-    A(S, 'U1', 3.2, -0.8, ['A', 'N1', 'O1']); S.R('RF1', 'N1', 'O1', 25000, 3.2, -2.2);
-    A(S, 'U2', 3.2, 1.2, ['BX', 'N2', 'O2']); S.R('RF2', 'N2', 'O2', 25000, 3.2, 2.7);
-    S.R('RG', 'N1', 'N2', 500, 2.6, 0.2, 'v');
-    S.R('RA', 'O1', 'N3', 10000, 4.4, -0.8); S.R('RB', 'N3', 'OUT', 10000, 5.2, -2.2);
-    S.R('RC', 'O2', 'P3', 10000, 4.4, 1.2); S.R('RD', 'P3', 0, 10000, 5.0, 2.7, 'v');
-    A(S, 'U3', 5.4, 0.2, ['P3', 'N3', 'OUT']);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['A', 'BX'] });
+    S.DC('VX', 'VEXC', 5, 8, 13);
+    S.R('R1', 'VEXC', 'A', 350, 14, 13, 'v'); S.R('R2', 'A', 0, 350, 14, 17, 'v');
+    S.R('R3', 'VEXC', 'B', 350, 22, 13, 'v'); S.R('R4', 'BX', 0, 350, 22, 21, 'v');
+    S.V('VS', 'vsin', 'BX', 'B', { amp: 5e-3, freq: 5 }, 22, 17, 'V');
+    A(S, 'U1', 34, 14, ['A', 'N1', 'O1']); S.R('RF1', 'N1', 'O1', 25000, 34, 9);
+    S.p('U2', 'opamp', 34, 26, 'mx', ['BX', 'N2', 'O2'], OP, '3pin'); S.R('RF2', 'N2', 'O2', 25000, 34, 31);
+    S.R('RG', 'N1', 'N2', 500, 27, 20, 'v');
+    S.R('RA', 'O1', 'N3', 10000, 43, 14); S.R('RB', 'N3', 'OUT', 10000, 52, 9);
+    S.R('RC', 'O2', 'P3', 10000, 43, 26); S.R('RD', 'P3', 0, 10000, 45, 29, 'v');
+    A(S, 'U3', 52, 20, ['P3', 'N3', 'OUT']);
     S.v('V bridge diff', 'BX').v('V out', 'OUT').v('V O1', 'O1').v('V O2', 'O2');
     S.note('Bridge midpoints sit at 2.5 V (common mode); the signal on top of them is only 2.5 mV.',
       'V out is 101 x the difference, around 0 V: the common mode is gone. Try RG = 100 ohm for gain 501.');
@@ -47,15 +49,15 @@ export default function (def) {
   def({ slug: 'difference-amp-cmrr-resistor-mismatch', category: cat, name: 'Difference amplifier: how resistor mismatch ruins common-mode rejection',
     description: 'Both amplifiers see a 10 mV, 100 Hz signal riding on a 5 V, 1 kHz common-mode hum. With exact resistors (U1) the hum is cancelled; with R8 = 99 kΩ instead of 100 kΩ (U2, a 1 % error) 5 V × 0.917 % = 46 mV of the hum leaks through, almost half as large as the 100 mV signal.',
     sim: SIM(1e-5, 0.02, 0.5, 0.002) }, c => {
-    const S = sch(c, { W: 13, H: 12, labels: ['INP', 'INN'] });
-    S.V('VC', 'vsin', 'INN', 0, { amp: 5, freq: 1000 }, 0, 0);
-    S.V('VD', 'vsin', 'INP', 'INN', { amp: 0.01, freq: 100 }, 0, -1.2);
-    S.R('R1', 'INN', 'N1', 10000, 1.2, -0.3); S.R('R2', 'N1', 'O1', 100000, 2.2, -2);
-    S.R('R3', 'INP', 'P1', 10000, 1.2, 0.8); S.R('R4', 'P1', 0, 100000, 2.2, 2.4, 'v');
-    A(S, 'U1', 3.0, 0.2, ['P1', 'N1', 'O1']);
-    S.R('R5', 'INN', 'N2', 10000, 1.2, 3.8); S.R('R6', 'N2', 'O2', 100000, 2.2, 3.2);
-    S.R('R7', 'INP', 'P2', 10000, 1.2, 5.0); S.R('R8', 'P2', 0, 99000, 2.2, 6.4, 'v');
-    A(S, 'U2', 3.0, 4.6, ['P2', 'N2', 'O2']);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['INP', 'INN'] });
+    S.V('VD', 'vsin', 'INP', 'INN', { amp: 0.01, freq: 100 }, 8, 13);
+    S.V('VC', 'vsin', 'INN', 0, { amp: 5, freq: 1000 }, 8, 17);
+    S.R('R1', 'INN', 'N1', 10000, 21, 13); S.R('R2', 'N1', 'O1', 100000, 30, 8);
+    S.R('R3', 'INP', 'P1', 10000, 21, 17); S.R('R4', 'P1', 0, 100000, 26, 21, 'v');
+    A(S, 'U1', 30, 14, ['P1', 'N1', 'O1']);
+    S.R('R5', 'INN', 'N2', 10000, 21, 31); S.R('R6', 'N2', 'O2', 100000, 30, 26);
+    S.R('R7', 'INP', 'P2', 10000, 21, 35); S.R('R8', 'P2', 0, 99000, 26, 39, 'v');
+    A(S, 'U2', 30, 32, ['P2', 'N2', 'O2']);
     S.v('V O1', 'O1').v('V O2', 'O2').v('V hum', 'INN');
     S.note('Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted: 5 V of 1 kHz hum on both inputs.',
       'V O1 (matched) shows a clean 100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about 46 mV on top.');
@@ -99,16 +101,17 @@ export default function (def) {
   def({ slug: 'programmable-gain-inverting-amplifier', category: cat, name: 'Programmable-gain inverting amplifier (switched feedback)',
     description: 'Four feedback resistors (10k, 20k, 50k, 100k) can be switched into the loop of an inverting amplifier with a 10 kΩ input resistor, giving gains of -1, -2, -5 and -10. A 100 mV, 1 kHz sine is amplified; every 3 ms the controller selects the next gain and the output grows from 100 mV to 1 V.',
     sim: SIM(4e-6, 0.012, 1.5, 0.001) }, c => {
-    const S = sch(c, { W: 13, H: 12 });
-    S.V('V1', 'vsin', 'IN', 0, { amp: 0.1, freq: 1000 }, 0, 0);
-    S.R('RIN', 'IN', 'N', 10000, 1, 0);
-    A(S, 'U1', 2.8, 0, [0, 'N', 'OUT']);
-    S.R('R0', 'N', 'OUT', 100e6, 2.8, -4.6);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['C1', 'C2', 'C3', 'C4'] });
+    S.V('V1', 'vsin', 'IN', 0, { amp: 0.1, freq: 1000 }, 8, 33);
+    S.R('RIN', 'IN', 'N', 10000, 13, 32);
+    A(S, 'U1', 24, 33, [0, 'N', 'OUT']);
+    S.R('R0', 'N', 'OUT', 100e6, 26, 3);
     const g = [[10e3, 'C1'], [20e3, 'C2'], [50e3, 'C3'], [100e3, 'C4']];
     g.forEach(([r, ctl], k) => {
-      S.R('RF' + (k + 1), 'N', 'M' + (k + 1), r, 1.8 + k * 0.9, -2.0 - k * 0.55);
-      S.p('S' + (k + 1), 'vswitch', 3.2 + k * 0.9, -2.0 - k * 0.55, 'r', ['M' + (k + 1), 'OUT', ctl, 0], { von: 2.5, voff: 2.5, ron: 1, roff: 1e12 });
-      S.V('VC' + (k + 1), 'vpulse', ctl, 0, { v1: 0, v2: 5, delay: k * 3e-3, width: 3e-3, period: 12e-3, rise: 1e-7, fall: 1e-7 }, 6.4 + k * 0.7, 1.4 + k * 0.1);
+      const y = 27 - 6 * k;
+      S.R('RF' + (k + 1), 'N', 'M' + (k + 1), r, 23, y);
+      S.p('S' + (k + 1), 'vswitch', 29, y, 'r', ['M' + (k + 1), 'OUT', ctl, 0], { von: 2.5, voff: 2.5, ron: 1, roff: 1e12 });
+      S.V('VC' + (k + 1), 'vpulse', ctl, 0, { v1: 0, v2: 5, delay: k * 3e-3, width: 3e-3, period: 12e-3, rise: 1e-7, fall: 1e-7 }, 40 + 4 * k, 36);
     });
     S.v('V in', 'IN').v('V out', 'OUT');
     S.note('Gain = -RF / 10k. Controls C1..C4 are one-hot: 10k for 0-3 ms, 20k for 3-6 ms, 50k, then 100k.',

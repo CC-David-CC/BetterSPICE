@@ -6,7 +6,7 @@ export * from './_k.mjs';
 export function sch(c, o = {}) {
   // Every net with `autoLabel` or more pins is drawn as net labels instead of long wires (cleaner sheets); build-subset.mjs retries a circuit
   // without it (globalThis.__AN_AUTO = false) when the router finds no room for a label.
-  const auto = globalThis.__AP_AUTO !== undefined ? globalThis.__AP_AUTO : (o.autoLabel ?? Number(process.env.AP_AUTO ?? 7));
+  const auto = o.autoLabel ?? (globalThis.__AP_AUTO !== undefined ? globalThis.__AP_AUTO : Number(process.env.AP_AUTO ?? 7));
   const counts = {};
   const labels = auto ? { includes: (n) => (o.labels || []).includes(n) || (counts[String(n)] || 0) >= auto } : o.labels;
   const gap = globalThis.__AP_GAP ?? (process.env.AP_GAP ? Number(process.env.AP_GAP) : 4);

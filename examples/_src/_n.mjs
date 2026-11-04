@@ -192,7 +192,7 @@ export function sch(c, o = {}) {
     // ---- routing
     const routeNet = (net, list) => {
       const tree = new Set([id(list[0].pt[0], list[0].pt[1])]);
-      const pending = list.slice(1);
+      const pending = list.slice(1).filter((q, i, a) => !(q.pt[0] === list[0].pt[0] && q.pt[1] === list[0].pt[1]) && a.findIndex(r => r.pt[0] === q.pt[0] && r.pt[1] === q.pt[1]) === i); // pins sharing a grid point are already joined
       const cells = (x, y) => cell.get(id(x, y));
       while (pending.length) {
         // nearest pending pin to the tree
@@ -273,9 +273,9 @@ export function sch(c, o = {}) {
     const labelNets = [], routeList = [];
     for (const [net, list] of netOf) {
       if (net === '0') continue;
-      if (list.length < 2 || RAIL.test(net) || list.length >= 7 || (o.labels || []).includes(net)) labelNets.push([net, list]); else routeList.push([net, list]);
+      if (list.length < 2 || RAIL.test(net) || list.length >= (o.maxPins ?? 7) || (o.labels || []).includes(net)) labelNets.push([net, list]); else routeList.push([net, list]);
     }
-    for (const [net, list] of labelNets) for (const m of list) if (!stub(m, net)) throw new Error(`${c.meta.slug}: no room for a label stub on ${net} at ${m.pt}`);
+    for (const [net, list] of labelNets) for (const m of list.filter((q, i) => list.findIndex(r => r.pt[0] === q.pt[0] && r.pt[1] === q.pt[1]) === i)) if (!stub(m, net)) throw new Error(`${c.meta.slug}: no room for a label stub on ${net} at ${m.pt}`);
     const hp = (list) => { const xs = list.map(m => m.pt[0]), ys = list.map(m => m.pt[1]); return Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys); };
     routeList.sort((a, b) => hp(a[1]) - hp(b[1]));
     const failed = [];
