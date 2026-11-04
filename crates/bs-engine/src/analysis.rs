@@ -12,7 +12,7 @@ use crate::types::{AcResult, AcSeries, OpResult, Series, Waves};
 /// Progress and cancel of the batch transients / DC sweeps running in this process, for the desktop app's progress bar
 /// and Cancel button (the Tauri `simulate_progress` / `simulate_cancel` commands). Any thread may poll or cancel.
 pub mod run_state {
-    use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
     // std::time::Instant::now panics on wasm32-unknown-unknown (the WASM build runs these analyses too)
     #[cfg(not(target_arch = "wasm32"))]
     use std::time::Instant;
@@ -31,7 +31,10 @@ pub mod run_state {
     use std::sync::Mutex;
 
     static ACTIVE: AtomicUsize = AtomicUsize::new(0);
-    static CANCEL: AtomicBool = AtomicBool::new(false);
+    /// Bumped by [`cancel`]: a run started before the bump is cancelled, one started after it is not. (A single flag,
+    /// cleared when the last run ended, also stopped a run started while a cancelled one was still finishing, or
+    /// beside a long one: the new run failed with "Simulation cancelled." nobody had asked for.)
+    static CANCEL_EPOCH: AtomicU64 = AtomicU64::new(0);
     static FRAC: AtomicU64 = AtomicU64::new(0);
     static STARTED: Mutex<Option<Instant>> = Mutex::new(None);
 
@@ -49,31 +52,35 @@ pub mod run_state {
         if ACTIVE.load(Ordering::SeqCst) == 0 {
             return false;
         }
-        CANCEL.store(true, Ordering::SeqCst);
+        CANCEL_EPOCH.fetch_add(1, Ordering::SeqCst);
         true
     }
 
-    pub(crate) struct Run;
+    #[doc(hidden)]
+    pub struct Run {
+        epoch: u64,
+    }
     impl Drop for Run {
         fn drop(&mut self) {
-            if ACTIVE.fetch_sub(1, Ordering::SeqCst) == 1 {
-                CANCEL.store(false, Ordering::SeqCst);
-            }
+            ACTIVE.fetch_sub(1, Ordering::SeqCst);
         }
     }
-    pub(crate) fn begin() -> Run {
+    #[doc(hidden)]
+    pub fn begin() -> Run {
         if ACTIVE.fetch_add(1, Ordering::SeqCst) == 0 {
-            CANCEL.store(false, Ordering::SeqCst);
             FRAC.store(0f64.to_bits(), Ordering::SeqCst);
             if let Ok(mut s) = STARTED.lock() {
                 *s = Some(Instant::now());
             }
         }
-        Run
+        Run { epoch: CANCEL_EPOCH.load(Ordering::SeqCst) }
     }
-    pub(crate) fn tick(frac: f64) -> bool {
-        FRAC.store(frac.clamp(0.0, 1.0).to_bits(), Ordering::SeqCst);
-        CANCEL.load(Ordering::SeqCst)
+    impl Run {
+        /// Report the progress; true when this run has been cancelled.
+        pub fn tick(&self, frac: f64) -> bool {
+            FRAC.store(frac.clamp(0.0, 1.0).to_bits(), Ordering::SeqCst);
+            CANCEL_EPOCH.load(Ordering::SeqCst) != self.epoch
+        }
     }
     pub(crate) fn cancelled() -> Vec<crate::diag::Diag> {
         vec![crate::diag::Diag::error(crate::diag::codes::E_PARAM, "Simulation cancelled.", "Press Simulate to run it again.")]
@@ -232,7 +239,7 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
     if !stop.is_finite() || stop <= 0.0 {
         return Err(vec![Diag::error(codes::E_PARAM, format!("Transient stop time {stop} must be a finite number > 0."), "Set a positive, finite stop time.")]);
     }
-    let _run = run_state::begin();
+    let run = run_state::begin();
     let mut e = engine(c, o)?;
     let ms = if max_step > 0.0 { max_step } else { stop / 50.0 };
     // a step floor (user max step, or a source / block asking for a tiny one) that cannot be
@@ -307,7 +314,7 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
             return Err(ds);
         }
         n_steps += 1;
-        if n_steps % 256 == 0 && run_state::tick(e.t / stop) {
+        if n_steps % 256 == 0 && run.tick(e.t / stop) {
             return Err(run_state::cancelled());
         }
         if n_steps % 1_000_000 == 0 {
@@ -556,9 +563,9 @@ pub fn dc_sweep_keep(c: &Circuit, source: &str, start: f64, stop: f64, step: f64
     }
     let npts = ((stop - start) / step + 1e-9).floor() as usize + 1;
     let mut pin_i = Vec::new();
-    let _run = run_state::begin();
+    let run = run_state::begin();
     for k in 0..npts {
-        if run_state::tick(k as f64 / npts as f64) {
+        if run.tick(k as f64 / npts as f64) {
             return Err(run_state::cancelled());
         }
         let v = start + step * k as f64;
