@@ -996,6 +996,8 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
             diags.push(Diag::warning(bs_engine::codes::E_MODEL, format!("{} ({}) has no vendor model; it is left out of the PSpice run.", p.id, p.kind), "Assign a vendor model to it, or use the live view for this circuit.").with_parts([p.id.clone()]));
         }
     }
+    // instances must not repeat a card name (ids `U1` and `u1`)
+    let mut taken: BTreeSet<String> = bs_engine::export::card_names(&base).into_iter().collect();
     let mut libs: HashMap<PathBuf, Library> = HashMap::new();
     let mut lib_cards: Vec<String> = vec![];
     let mut inst = String::new();
@@ -1065,9 +1067,11 @@ pub fn pspice_netlist(c: &Circuit, base_dir: &Path, ac_source: Option<&str>) -> 
                 if prefix == 'M' && nodes.len() == 3 {
                     nodes.push(nodes[2].clone());
                 }
+                let id = crate::accurate::free_name(&mut taken, prefix, &id);
                 inst.push_str(&format!("{prefix}{id} {} {}\n", nodes.join(" "), v.model));
             }
             DefRef::Subckt(si) => {
+                let id = crate::accurate::free_name(&mut taken, 'X', &id);
                 let npins = lib.subckts[si].pins.len();
                 let pin_names = lib.subckts[si].pins.clone();
                 let map: Vec<usize> = match p.p.get("pinmap").and_then(|x| x.as_array()) {

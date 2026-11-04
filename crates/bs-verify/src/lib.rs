@@ -358,6 +358,16 @@ pub fn spice_elem(id: &str, prefix: char) -> String {
     }
 }
 
+/// `spice_elem` for a part of `c`, under the id the deck gives it (`export::spice_ids`: another part may clean up to the
+/// same name). Worked out only when another part really shares the name: a verify asks once per signal.
+fn deck_elem(c: &Circuit, id: &str, prefix: char) -> String {
+    let own = spice_elem(id, prefix);
+    if c.parts.iter().filter(|q| spice_elem(&q.id, prefix) == own).count() > 1 {
+        return spice_elem(&bs_engine::export::spice_id(c, id), prefix);
+    }
+    own
+}
+
 /// ngspice vector name for an engine series name, or None if ngspice has no such vector.
 pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
     let inner = ours.strip_prefix("V(").or_else(|| ours.strip_prefix("I(")).and_then(|s| s.strip_suffix(')'))?;
@@ -372,10 +382,10 @@ pub fn ng_name(c: &Circuit, ours: &str) -> Option<String> {
     };
     let p = c.part(id)?;
     match (p.kind.as_str(), pin) {
-        ("vdc" | "vsin" | "vpulse" | "vpwl", None) => Some(format!("I({})", spice_elem(id, 'V'))),
-        ("ind", None) => Some(format!("I({})", spice_elem(id, 'L'))),
-        ("xfmr", Some("p1")) => Some(format!("I({}_P)", spice_elem(id, 'L'))),
-        ("xfmr", Some("s1")) => Some(format!("I({}_S)", spice_elem(id, 'L'))),
+        ("vdc" | "vsin" | "vpulse" | "vpwl", None) => Some(format!("I({})", deck_elem(c, id, 'V'))),
+        ("ind", None) => Some(format!("I({})", deck_elem(c, id, 'L'))),
+        ("xfmr", Some("p1")) => Some(format!("I({}_P)", deck_elem(c, id, 'L'))),
+        ("xfmr", Some("s1")) => Some(format!("I({}_S)", deck_elem(c, id, 'L'))),
         _ => None,
     }
 }
@@ -744,7 +754,7 @@ fn run_analysis(c: &Circuit, a: &AnalysisSpec, reltol: f64, ng_reltol: f64, defa
                     None => Err(format!("dc sweep source {source} is not in the circuit")),
                     Some(p) => {
                         let letter = if p.kind.starts_with('i') { 'I' } else { 'V' };
-                        Ok(format!(".dc {} {:e} {:e} {:e}", spice_elem(source, letter), start, stop, step))
+                        Ok(format!(".dc {} {:e} {:e} {:e}", deck_elem(c, source, letter), start, stop, step))
                     }
                 },
                 _ => Ok(format!(".tran {:e} {:e} 0 {:e}{}", max_step, stop, max_step, uic(c))),

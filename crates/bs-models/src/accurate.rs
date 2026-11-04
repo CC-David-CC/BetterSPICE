@@ -189,6 +189,8 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
             ));
         }
     }
+    // vendor instances must not repeat a card name either (ids `U1` and `u1`, `S1/U1` and `S1_U1`)
+    let mut taken: BTreeSet<String> = bs_engine::export::card_names(&base).into_iter().collect();
     // vendor definitions (one library per file) and instances
     let mut libs: Vec<(PathBuf, Library)> = vec![];
     let mut emitted: BTreeSet<String> = BTreeSet::new();
@@ -297,9 +299,11 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
                 if prefix == 'M' && mt == "VDMOS" {
                     nodes.truncate(3);
                 }
+                let id_clean = free_name(&mut taken, prefix, &id_clean);
                 inst.push_str(&format!("{prefix}{id_clean} {} {model}\n", nodes.join(" ")));
             }
             DefRef::Subckt(si) => {
+                let id_clean = free_name(&mut taken, 'X', &id_clean);
                 let npins = lib.subckts[si].pins.len();
                 let map: Vec<usize> = match p.p.get("pinmap").and_then(|v| v.as_array()) {
                     Some(a) => a.iter().filter_map(|x| x.as_u64().map(|u| u as usize)).collect(),
@@ -363,6 +367,17 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
     out.push_str(&inst);
     out.push_str(&defs);
     Ok((out, diags))
+}
+
+/// `id`, or `id_2`, `id_3`, ... when `<prefix><id>` is the name of a card already in the deck. Notes the name as taken.
+pub(crate) fn free_name(taken: &mut BTreeSet<String>, prefix: char, id: &str) -> String {
+    let mut name = id.to_string();
+    let mut k = 2;
+    while !taken.insert(format!("{prefix}{name}").to_ascii_lowercase()) {
+        name = format!("{id}_{k}");
+        k += 1;
+    }
+    name
 }
 
 /// `prepare_accurate` + analysis cards + `.end`.
@@ -791,7 +806,10 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
             if st == 0.0 || (b - a) / st < 0.0 {
                 return Err(param_err(format!("DC sweep step {st} does not move from {a} to {b}."), "Use a non-zero step with the same sign as stop - start."));
             }
-            (format!(".dc {} {} {} {}", spice_src(&src), crate::text::fmt_num(a), crate::text::fmt_num(b), crate::text::fmt_num(st)), None)
+            // under the id the deck gives it (`v1` beside a `V1` is `V1_2`); the vendor parts are not in the exporter's list
+            let mut rest = c.clone();
+            rest.parts.retain(|p| !has_vendor_model(p));
+            (format!(".dc {} {} {} {}", spice_src(&bs_engine::export::spice_id(&rest, &src)), crate::text::fmt_num(a), crate::text::fmt_num(b), crate::text::fmt_num(st)), None)
         }
         other => return Err(bad(&format!("Unknown analysis `{other}` (op, tran, ac, dc)."))),
     };
@@ -1006,6 +1024,47 @@ mod tests {
     }
 
     use super::*;
+
+    /// Ids that clean up to one name stopped ngspice with "device already exists": here two plain resistors, two sources
+    /// (one of them swept) and two vendor subcircuits.
+    #[test]
+    fn parts_whose_ids_clean_up_alike_run_in_ngspice() {
+        let dir = std::env::temp_dir().join(format!("bs-acc-names-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor\n.subckt LOAD a b\nR1 a b 4k\n.ends\n.model DV D(IS=1n)\n").unwrap();
+        let doc = serde_json::json!({"bsc": 1, "name": "t", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": {"v": 10}},
+            {"id": "v1", "type": "vdc", "pins": [[20, 0], [0, 8]], "p": {"v": 2}},
+            {"id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1000}},
+            {"id": "r1", "type": "res", "pins": [[4, 0], [0, 8]], "p": {"r": 3000}},
+            {"id": "R9", "type": "res", "pins": [[20, 0], [24, 0]], "p": {"r": 1000}},
+            {"id": "U1", "type": "subckt", "pins": [[24, 0], [0, 8]], "p": {"model": "LOAD", "lib": "v.lib", "pinmap": [0, 1]}},
+            {"id": "u1", "type": "subckt", "pins": [[24, 0], [0, 8]], "p": {"model": "LOAD", "lib": "v.lib", "pinmap": [0, 1]}},
+            {"id": "D1", "type": "diode", "pins": [[24, 0], [28, 0]], "p": {"model": "DV", "lib": "v.lib"}},
+            {"id": "d1", "type": "diode", "pins": [[28, 0], [0, 8]], "p": {"model": "DV", "lib": "v.lib"}},
+            {"id": "G", "type": "gnd", "pins": [[0, 8]]}], "wires": [], "labels": [{"name": "OUT", "at": [4, 0]}, {"name": "B", "at": [24, 0]}]})
+        .to_string();
+        let c = bs_engine::load(&doc).unwrap_or_else(|d| panic!("{d:?}"));
+        let (deck, _) = prepare_accurate(&c, &dir).unwrap_or_else(|d| panic!("{d:?}"));
+        let names = bs_engine::export::card_names(&deck);
+        let mut u = names.clone();
+        u.sort();
+        u.dedup();
+        assert_eq!(u.len(), names.len(), "{deck}");
+        assert!(deck.lines().any(|l| l.starts_with("XU1_2 ")) && deck.lines().any(|l| l.starts_with("DD1_2 ")), "{deck}");
+        if bs_ngspice::find_library().is_some() {
+            let r = simulate_accurate(&doc, "op", &serde_json::json!({}), &dir).unwrap_or_else(|d| panic!("{d:?}"));
+            let w: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap();
+            assert!((w.get("V(OUT)").unwrap().values[0] - 7.5).abs() < 1e-6, "{:?}", w.get("V(OUT)"));
+            // the swept source is the second one, under its new name: only V(B)'s side moves
+            let r = simulate_accurate(&doc, "dc", &serde_json::json!({"source": "v1", "start": 1, "stop": 2, "step": 1}), &dir).unwrap_or_else(|d| panic!("{d:?}"));
+            assert!(r["netlist"].as_str().unwrap().contains(".dc V1_2 "), "{}", r["netlist"]);
+            let w: bs_ngspice::NgWaves = serde_json::from_value(r["waves"].clone()).unwrap();
+            assert_eq!(w.get("V(OUT)").unwrap().values.len(), 2);
+            assert!((w.get("V(OUT)").unwrap().values[1] - 7.5).abs() < 1e-6);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Bad numbers are refused before a deck exists, as in the built-in engine's path.
     #[test]

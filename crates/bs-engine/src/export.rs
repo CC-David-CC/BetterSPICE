@@ -69,6 +69,66 @@ pub fn to_spice(c: &Circuit) -> String {
     to_spice_ac(c, None)
 }
 
+/// The names a deck's text defines, lower case (ngspice's names are case-insensitive): element cards, `.model` and
+/// `.subckt` definitions; what is inside a `.subckt` is local to it.
+pub fn card_names(text: &str) -> Vec<String> {
+    let (mut out, mut depth) = (vec![], 0usize);
+    for l in text.lines() {
+        let low = l.trim().to_ascii_lowercase();
+        let mut w = low.split_whitespace();
+        let Some(first) = w.next() else { continue };
+        if first.starts_with(['*', '+']) {
+            continue;
+        }
+        match first {
+            ".ends" => depth = depth.saturating_sub(1),
+            ".subckt" | ".model" => {
+                if depth == 0 {
+                    out.push(format!("{first} {}", w.next().unwrap_or("")));
+                }
+                depth += usize::from(first == ".subckt");
+            }
+            _ if first.starts_with('.') || depth > 0 => {}
+            _ => out.push(first.to_string()),
+        }
+    }
+    out
+}
+
+/// The id each part of `c` goes under in the deck, in part order: its own, unless a card it would write has the name of
+/// an earlier part's. Part ids may differ only by case (`R1`, `r1`), clean up to one name (`S1/R1` in a sheet and
+/// `S1_R1`), or gain the same letter (`R1`, `1`), and ngspice stops at the second card with "device already exists":
+/// such a part becomes `<id>_2` (`ui/src/panels/analysis/probed.ts` `spiceElems` has the same rule, for its current).
+pub fn spice_ids(c: &Circuit) -> Vec<String> {
+    let names = spice_net_names(c);
+    let mut taken = std::collections::HashSet::new();
+    c.parts
+        .iter()
+        .map(|p| {
+            let mut q = p.clone();
+            for k in 2.. {
+                let (mut out, mut models) = (String::new(), String::new());
+                part_lines(&names, &q, &mut out, &mut models, false);
+                let cards = [card_names(&out), card_names(&models)].concat();
+                if !cards.iter().any(|n| taken.contains(n)) {
+                    taken.extend(cards);
+                    break;
+                }
+                q.id = format!("{}_{k}", p.id);
+            }
+            q.id
+        })
+        .collect()
+}
+
+/// The id part `id` of `c` goes under in the deck ([`spice_ids`]); `id` itself when it is not in the circuit.
+pub fn spice_id(c: &Circuit, id: &str) -> String {
+    match c.part_index(id) {
+        Some(i) => spice_ids(c).swap_remove(i),
+        None => id.to_string(),
+    }
+}
+
 /// Like `to_spice`, with `AC 1` on the source `ac_source` (for `.ac`).
 pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     let mut out = String::new();
@@ -76,8 +136,13 @@ pub fn to_spice_ac(c: &Circuit, ac_source: Option<&str>) -> String {
     out.push_str(&format!("* {title}\n* exported by bs-engine for ngspice\n"));
     let mut models = String::new();
     let names = spice_net_names(c);
-    for p in &c.parts {
-        part_lines(&names, p, &mut out, &mut models, ac_source == Some(p.id.as_str()));
+    for (p, id) in c.parts.iter().zip(spice_ids(c)) {
+        let ac = ac_source == Some(p.id.as_str());
+        if id == p.id {
+            part_lines(&names, p, &mut out, &mut models, ac);
+        } else {
+            part_lines(&names, &Part { id, ..p.clone() }, &mut out, &mut models, ac);
+        }
     }
     out.push_str(&models);
     out
@@ -536,6 +601,56 @@ mod tests {
         // dead time: Schmitt switch, delay line of td, complementary outputs
         assert!(s.contains("SU3_SW ") && s.contains("TU3_DLY ") && s.contains("TD=2e-7"), "{s}");
         assert!(s.contains("BU3_TA ") && s.contains("BU3_TB ") && s.contains(".model SW_SU3 SW("), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    fn deck(a: &str, b: &str) -> (Circuit, String) {
+        let doc = serde_json::json!({"bsc": 1, "name": "t", "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": {"v": 10}},
+            {"id": a, "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1000}},
+            {"id": b, "type": "res", "pins": [[4, 0], [0, 8]], "p": {"r": 3000}},
+            {"id": "G", "type": "gnd", "pins": [[0, 8]]}], "wires": [], "labels": []});
+        let c = crate::load(&doc.to_string()).unwrap_or_else(|d| panic!("{d:?}"));
+        let s = to_spice(&c);
+        (c, s)
+    }
+
+    /// Each pair wrote two cards of one name, and ngspice stopped with "device already exists".
+    #[test]
+    fn ids_that_clean_up_to_one_name_get_their_own_cards() {
+        for (a, b, second) in [("R1", "r1", "R1_2"), ("R-1", "R_1", "R_1_2"), ("R1", "1", "R1_2"), ("S1/R1", "S1_R1", "RS1_R1_2"), ("R 1", "R_1", "R_1_2")] {
+            let (c, s) = deck(a, b);
+            let names = card_names(&s);
+            let mut u = names.clone();
+            u.sort();
+            u.dedup();
+            assert_eq!(u.len(), names.len(), "{a} {b}: {s}");
+            assert!(s.lines().any(|l| l.starts_with(&format!("{second} "))), "{a} {b}: {s}");
+            assert_eq!(spice_ids(&c)[1], a, "the first part keeps its id");
+            assert_ne!(spice_id(&c, b), b);
+        }
+        // a third of the same name, and a name already taken by a renamed part
+        let doc = serde_json::json!({"bsc": 1, "name": "t", "parts": [
+            {"id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1}},
+            {"id": "r1", "type": "res", "pins": [[4, 0], [8, 0]], "p": {"r": 2}},
+            {"id": "R-1", "type": "res", "pins": [[8, 0], [12, 0]], "p": {"r": 3}},
+            {"id": "1", "type": "res", "pins": [[12, 0], [0, 0]], "p": {"r": 4}},
+            {"id": "G", "type": "gnd", "pins": [[0, 0]]}], "wires": [], "labels": []});
+        let c = crate::load(&doc.to_string()).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(spice_ids(&c)[..4], ["R1", "r1_2", "R-1", "1_3"], "{}", to_spice(&c));
+        // the same id under another letter is no collision, and an AC source stays the source after a rename
+        let (c, s) = deck("R1", "C1");
+        assert!(spice_ids(&c).iter().zip(&c.parts).all(|(i, p)| *i == p.id), "{s}");
+    }
+
+    #[test]
+    fn card_names_skip_comments_and_subcircuit_bodies() {
+        let n = card_names("* c\nR1 a b 1\n+ x\n.model DX D()\n.subckt S a\nR1 a 0 1\n.ends\n.tran 1 2\nV1 a 0 1\n");
+        assert_eq!(n, ["r1", ".model dx", ".subckt s", "v1"]);
     }
 }
 

@@ -5,72 +5,10 @@
 import type { BscDoc, BscProbe } from '@/engine/types';
 import { probeSeries, type NetMap } from './tranCore';
 import type { BodeSeries, Series } from './types';
+import { seriesFinder, spiceElem, spiceElems, spiceNetNames, probeVectors } from './spiceNames';
 
-const up = (s: string) => s.toUpperCase();
-const clean = (s: string) => s.replace(/[^A-Za-z0-9_]/g, '_');
+export { seriesFinder, spiceElem, spiceElems, spiceNetNames, probeVectors };
 
-/** The ngspice deck's node names (bs-engine export.rs spice_net_names): sanitised, `n<k>` for an empty / 0 / gnd
- *  name, `_<k>` appended when two nets sanitise to the same name (ngspice is case-insensitive). */
-export function spiceNetNames(netNames: string[]): string[] {
-  const cleaned = netNames.map(clean);
-  const count = new Map<string, number>();
-  cleaned.forEach((s, k) => { if (k) count.set(s.toLowerCase(), (count.get(s.toLowerCase()) ?? 0) + 1); });
-  return cleaned.map((s, k) => {
-    if (!k) return '0';
-    let o = s;
-    if (!o || o === '0' || o.toLowerCase() === 'gnd') o = `n${k}`;
-    if ((count.get(s.toLowerCase()) ?? 0) > 1) o = `${o}_${k}`;
-    return o;
-  });
-}
-
-/** SPICE element letter of a part type in the exported deck (bs-engine export.rs), for its branch current. */
-function elemPrefix(type: string): string | null {
-  if (type === 'res') return 'R';
-  if (type === 'cap') return 'C';
-  if (type === 'ind' || type === 'wireseg') return 'L';
-  if (/^(vdc|vsin|vpulse|vpwl|vfunc|vsquare|battery)$/.test(type)) return 'V';
-  if (/^(idc|isin|ifunc)$/.test(type)) return 'I';
-  if (type === 'diode' || type === 'led') return 'D';
-  return null;
-}
-/** The deck's element name of a part (bs-engine export.rs `elem`): upper case, sanitised, prefixed with its letter. */
-export function spiceElem(id: string, type: string): string | null {
-  const p = elemPrefix(type);
-  if (!p) return null;
-  const c = clean(up(id));
-  return c.startsWith(p) ? c : p + c;
-}
-
-/** Series lookup by engine name: exact, then case-insensitive, then the ngspice deck's name of the same net / part.
- *  A name ending in "." matches the first series with that prefix (bs-engine's multi-pin currents "I(U1.1)"). */
-export function seriesFinder<T extends { name: string }>(series: T[], d: BscDoc | null, map: NetMap | null): (name: string) => T | undefined {
-  const exact = new Map<string, T>(), loose = new Map<string, T>();
-  for (const s of series) { if (!exact.has(s.name)) exact.set(s.name, s); const u = up(s.name); if (!loose.has(u)) loose.set(u, s); }
-  // bs-engine name -> ngspice name (upper case), built on first need
-  let alias: Map<string, string> | null = null;
-  const aliases = () => {
-    if (alias) return alias;
-    alias = new Map();
-    if (map) {
-      const sp = spiceNetNames(map.netNames);
-      map.netNames.forEach((n, k) => { if (k) alias!.set(up(`V(${n})`), up(`V(${sp[k]})`)); });
-    }
-    for (const p of d?.parts ?? []) { const e = spiceElem(p.id, p.type); if (e) alias!.set(up(`I(${p.id})`), `I(${e})`); }
-    return alias;
-  };
-  return (name: string) => {
-    if (name.endsWith('.')) {
-      const u = up(name);
-      // the native operating point lists a multi-pin part's pin 0 current as I(part)
-      return series.find(s => s.name.startsWith(name)) ?? series.find(s => up(s.name).startsWith(u)) ?? loose.get(up(name.slice(0, -1) + ')'));
-    }
-    const hit = exact.get(name) ?? loose.get(up(name));
-    if (hit) return hit;
-    const a = aliases().get(up(name));
-    return a ? loose.get(a) : undefined;
-  };
-}
 
 /** The probes' waveforms out of a full result (`series`, `len` points), under the probe labels with V / A units;
  *  `missing` lists the probes no series resolves (a net the engine did not save, a part with no current vector). */
@@ -159,19 +97,6 @@ export function pickBodeProbes(series: BodeSeries[], f: ArrayLike<number>, probe
     out.push({ name: p.label, ...phasorDiff(a, b, nf) });
   }
   return { out, missing };
-}
-
-/** The ngspice result names the probes read (`V(N_4_2)`, `I(RLOAD)`): what a long accurate-mode run keeps when it
- *  cannot keep everything (bs_models::accurate::save_for_run). */
-export function probeVectors(probes: BscProbe[], d: BscDoc, map: NetMap | null): string[] {
-  const sp = map ? spiceNetNames(map.netNames) : [];
-  const v = (at?: [number, number]) => { const k = at && map ? map.netOfPoint[at[0] + ',' + at[1]] : undefined; return k ? `V(${sp[k]})` : null; };
-  const out: string[] = [];
-  for (const p of probes) {
-    if (p.kind === 'i') { const q = d.parts.find(x => x.id === p.part); const e = q && spiceElem(q.id, q.type); if (e) out.push(`I(${e})`); continue; }
-    for (const n of [v(p.at), p.kind === 'vd' ? v(p.ref) : null]) if (n && !out.includes(n)) out.push(n);
-  }
-  return out;
 }
 
 /** Subcircuit-internal vectors of an ngspice run (`V(XU9_A.21)`, `V(A.XU9_A.XCLAWN.AG1#BRANCH_1_0)`,

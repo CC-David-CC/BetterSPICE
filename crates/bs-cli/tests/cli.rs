@@ -35,6 +35,35 @@ fn a_silent_connection_is_closed() {
     assert!(t0.elapsed() < Duration::from_secs(15), "took {:?}", t0.elapsed());
 }
 
+/// Part ids that clean up to one element name: ngspice stopped with "device already exists". The exported netlist runs,
+/// and verify compares the right vectors, also of a renamed source (the sweep and the current).
+#[test]
+fn parts_whose_ids_clean_up_alike_verify() {
+    let dir = std::env::temp_dir().join(format!("bs-cli-names-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, a, b, v2) in [("case", "R1", "r1", "v1"), ("clean", "R-1", "R_1", "V-1"), ("letter", "R7", "7", "1"), ("sheet", "S1/R1", "S1_R1", "V_1")] {
+        let doc = json!({"bsc": 1, "name": name, "sim": {"simulate": {"stop": 1e-3, "maxStep": 1e-5}}, "parts": [
+            {"id": "V1", "type": "vdc", "pins": [[0, 0], [0, 8]], "p": {"v": 10}},
+            {"id": a, "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1000}},
+            {"id": b, "type": "res", "pins": [[4, 0], [0, 8]], "p": {"r": 3000}},
+            {"id": v2, "type": "vdc", "pins": [[8, 0], [0, 8]], "p": {"v": 2}},
+            {"id": "R9", "type": "res", "pins": [[8, 0], [0, 8]], "p": {"r": 1000}},
+            {"id": "G", "type": "gnd", "pins": [[0, 8]]}], "wires": [], "labels": [{"name": "OUT", "at": [4, 0]}]});
+        let f = dir.join(format!("{name}.bsc"));
+        std::fs::write(&f, doc.to_string()).unwrap();
+        let spec = json!({"analyses": [{"type": "op"}, {"type": "dc", "source": v2, "start": 0, "stop": 2, "step": 1}]});
+        std::fs::write(dir.join(format!("{name}.verify.json")), spec.to_string()).unwrap();
+        let out = Command::new(bin()).args(["verify", &f.to_string_lossy()]).env("BSPICE_PORT", "1").env("BSPICE_PSPICE", "off").output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        if text.contains("ngspice") && text.contains("not found") {
+            return; // no ngspice here
+        }
+        assert!(!text.contains("already exists"), "{name}: {text}");
+        assert!(out.status.success(), "{name}: {text} {}", String::from_utf8_lossy(&out.stderr));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The reader of a pipe goes away (`bspice ... | head -1`): no Rust panic, no exit code 101.
 #[test]
 fn a_closed_stdout_is_not_a_panic() {
