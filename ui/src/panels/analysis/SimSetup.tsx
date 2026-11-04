@@ -23,7 +23,7 @@ function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param', string[
     source: d.parts.filter(x => SOURCE.test(x.type)).map(x => x.id),
     node: [...names],
     probe: d.probes.map(x => x.label),
-    param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([, v]) => typeof v === 'number' || (typeof v === 'string' && isFinite(parseEng(v)))).map(([k]) => `${q.id}.${k}`)),
+    param: d.parts.flatMap(q => Object.entries(q.p ?? {}).filter(([k, v]) => k !== 'modelLine' && (typeof v === 'number' || (typeof v === 'string' && isFinite(parseEng(v))))).map(([k]) => `${q.id}.${k}`)),
   };
 }
 const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value' } as const;
