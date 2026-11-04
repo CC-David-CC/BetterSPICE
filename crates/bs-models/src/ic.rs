@@ -549,7 +549,7 @@ pub fn bar_ladder_roles(comments: &[String], npins: usize, class: Class) -> Opti
             } else if low.starts_with("enable") || low.starts_with("shutdown") || low.starts_with("powerdown") || low.starts_with("power down") {
                 "en"
             } else {
-                name_role(l, class).filter(|r| *r != "en" && l.len() >= 2).or_else(|| describe_role(l, class)).unwrap_or("x")
+                name_role(l, class).filter(|r| *r != "en" && l.len() >= 2).or_else(|| describe_role(l, class)).or_else(|| first_channel_role(l, class)).unwrap_or("x")
             }
         })
         .collect();
@@ -762,6 +762,9 @@ fn describe_role(d: &str, class: Class) -> Option<&'static str> {
                 Some("vn")
             } else if has("output") {
                 Some("out")
+            // `* 6 STANDBY` (TS902, TS904, TS3V902): it floats low and keeps the part off
+            } else if class == Class::Opamp && has("standby") {
+                Some("en")
             } else {
                 None
             }
