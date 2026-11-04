@@ -12,6 +12,7 @@ import { ParamInput, ScrubLabel, SliderToggle, sliderShown } from './ParamInput'
 import { hinted } from './paramHints';
 import type { ParamDef } from './params';
 import { PwlEditor } from './PwlEditor';
+import { paramRefusal } from '@/engine/wasm';
 
 const W = 300, H = 120, PL = 46, PR = 8, PT = 10, PB = 20;
 
@@ -56,14 +57,15 @@ function Num({ part, k, label, unit, def, scale = 1, main = false }: { part: Par
   // standard values and refused values are in SI units: only for an unscaled field (duty in % steps by 1 %)
   const d: ParamDef = scale === 1 ? hinted(part.type, { key: k, label, unit, def }) : { key: k, label, unit, def: def * scale, step: 1 };
   const slider = isFinite(v) && sliderShown(part, k, main);
+  const check = (x: number) => paramRefusal(part, k, x / scale);
   return (
     <div class={'insp-field' + (main ? ' main' : '')}>
       <div class="insp-lc">
-        <ScrubLabel htmlFor={`fg-${k}`} text={label} def={d} v={v} onStart={() => liveStart(`${part.id}.${k}`)} onLive={x => livePush(part.id, k, x / scale)} onEnd={liveEnd} />
+        <ScrubLabel htmlFor={`fg-${k}`} text={label} def={d} v={v} check={check} onStart={() => liveStart(`${part.id}.${k}`)} onLive={x => livePush(part.id, k, x / scale)} onEnd={liveEnd} />
         {isFinite(v) && !main && <SliderToggle part={part} k={k} label={label} on={slider} />}
       </div>
       <ParamInput id={`fg-${k}`} label={label} def={d} value={isFinite(v) ? String(Number(v.toPrecision(6))) : String(def * scale)}
-        onChange={x => { if (isFinite(x)) setParam(part.id, k, x / scale); }} />
+        onChange={x => { if (isFinite(x)) setParam(part.id, k, x / scale); }} check={check} />
       {slider && <ParamSlider part={part} k={k} label={label} v={v / scale} unit={unit} scale={scale} def={def} />}
     </div>
   );

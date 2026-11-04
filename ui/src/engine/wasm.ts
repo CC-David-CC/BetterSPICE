@@ -89,6 +89,19 @@ export function probeSimulates(type: string, variant: string | undefined, pins: 
   probeCache.set(k, ok);
   return ok;
 }
+/** Why the engine refuses `value` for this key of this part (its parameter ranges, bs-engine params.rs), in the engine's
+ *  words ("allowed > 0"), so a field can refuse it instead of the whole circuit stopping on an error; null when it
+ *  takes it, and while the engine is not loaded. */
+export function paramRefusal(part: { type: string; variant?: string; pins?: Pt[]; p?: Record<string, unknown> }, key: string, value: number): string | null {
+  if (typeof loadedMod?.validate !== 'function') return null;
+  const doc = { bsc: 1, name: 'probe', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, parts: [{ id: 'X1', type: part.type, ...(part.variant ? { variant: part.variant } : {}), pins: part.pins ?? [], p: { ...part.p, [key]: value } }], wires: [], labels: [], probes: [] };
+  try {
+    const ds = loadedMod.validate(JSON.stringify(doc));
+    const d = (Array.isArray(ds) ? ds.map(asDiag) : []).find((x: Diag) => x.code === 'E_PARAM' && x.message.includes(` parameter ${key} = `));
+    return d ? /allowed (.*?)\.?$/.exec(d.message)?.[0].replace(/\.$/, '') ?? d.message : null;
+  } catch { return null; }
+}
+
 export async function loadWasmModule(): Promise<any> {
   if (!modPromise) {
     const key = entryKey();

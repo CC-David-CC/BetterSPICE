@@ -31,6 +31,7 @@ import { BlockTable, BLOCK_TABLE_TYPES } from './BlockTables';
 import { LiveValues } from './LiveValues';
 import { WireFields } from './WireFields';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
+import { paramRefusal } from '@/engine/wasm';
 
 /** Fields for types without a hand-written definition: numeric defaults from the editor catalog. */
 function catalogDefs(type: string): ParamDef[] {
@@ -105,6 +106,7 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
   }
   const v = typeof raw === 'number' ? raw : raw === '' ? NaN : parseEng(String(raw));
   const canSlide = isFinite(v) && !many;
+  const check = (x: number) => paramRefusal(part, d.key, x);
   const slider = canSlide && sliderShown(part, d.key, !!d.main);
   // scrubbing the label: a live edit per step, one undo step per drag (several parts: one op for all of them)
   // (the key lives outside the render: every step re-renders the inspector, and a key kept in this closure was lost)
@@ -114,10 +116,10 @@ function Field({ part, d: d0, all }: { part: Part; d: ParamDef; all?: Part[] }) 
   return (
     <div class={'insp-field' + (d.main ? ' main' : '')}>
       <div class="insp-lc">
-        <ScrubLabel htmlFor={`f-${d.key}`} text={d.label} def={d} v={mixed ? NaN : v} {...scrub} />
+        <ScrubLabel htmlFor={`f-${d.key}`} text={d.label} def={d} v={mixed ? NaN : v} check={check} {...scrub} />
         {canSlide && !d.main && <SliderToggle part={part} k={d.key} label={d.label} on={slider} />}
       </div>
-      <ParamInput id={`f-${d.key}`} label={d.label} def={d} value={mixed ? 'mixed' : raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => set(x)} onUnset={ut !== undefined ? () => set(undefined) : undefined} />
+      <ParamInput id={`f-${d.key}`} label={d.label} def={d} value={mixed ? 'mixed' : raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => set(x)} onUnset={ut !== undefined ? () => set(undefined) : undefined} check={check} />
       {slider && <ParamSlider part={part} k={d.key} label={d.label} v={v} unit={d.unit} dmin={d.min} dmax={d.max} def={typeof (typical?.[d.key] ?? d.def) === 'number' ? Number(typical?.[d.key] ?? d.def) : undefined} />}
       {d.note && <span class="insp-note">{d.note}</span>}
     </div>

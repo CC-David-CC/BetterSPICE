@@ -18,10 +18,12 @@ interface InputProps {
   class?: string;
   /** the field can be left unset (unsetText(def)): empty, ∞ or "auto" calls this (the key is removed) */
   onUnset?: () => void;
+  /** why a value is refused beyond def.limit (the engine's own range for this part: paramRefusal), or null */
+  check?: (v: number) => string | null;
 }
 
 /** The field's input and, under the row, why the text typed cannot be used. Renders two grid items. */
-export function ParamInput({ id, label, def, value, onChange, class: cls = 'input insp-in', onUnset }: InputProps) {
+export function ParamInput({ id, label, def, value, onChange, class: cls = 'input insp-in', onUnset, check }: InputProps) {
   const [why, setWhy] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const unit = def.unit ?? '';
@@ -31,7 +33,7 @@ export function ParamInput({ id, label, def, value, onChange, class: cls = 'inpu
     <>
       <div class={'pi' + (presets.length ? ' has-pre' : '') + (editing && unit ? ' has-unit' : '')}>
         <EngInput id={id} class={cls} label={label} unit={unit} value={value} step={def.step} presets={presets.length ? presets : undefined}
-          validate={x => limitReason(def.limit, x, unit)} onInvalid={setWhy} onEditing={setEditing} unset={onUnset ? unsetText(def) : undefined} onUnset={onUnset}
+          validate={x => limitReason(def.limit, x, unit) ?? check?.(x) ?? null} onInvalid={setWhy} onEditing={setEditing} unset={onUnset ? unsetText(def) : undefined} onUnset={onUnset}
           onChange={s => onChange(parseEng(s))} />
         {editing && unit && <span class="pi-unit" aria-hidden="true">{unit}</span>}
         {presets.length > 0 && <PresetMenu label={label} unit={unit} v={v} values={presets} onPick={onChange} />}
@@ -100,11 +102,13 @@ interface ScrubProps {
   /** present value (NaN: not scrubbable, e.g. mixed) */
   v: number;
   onStart: () => void; onLive: (v: number) => void; onEnd: () => void;
+  /** values to stop at beyond def.limit (ParamInput's check) */
+  check?: (v: number) => string | null;
 }
 
 /** A field label that changes the value when dragged sideways: one step per 6 px (Shift: a tenth of that), clamped to
  *  the values the field accepts. A click without a drag still focuses the field. */
-export function ScrubLabel({ htmlFor, text, def, v, onStart, onLive, onEnd }: ScrubProps) {
+export function ScrubLabel({ htmlFor, text, def, v, onStart, onLive, onEnd, check }: ScrubProps) {
   const st = useRef<{ x: number; v0: number; last: number; moved: boolean; id: number } | null>(null);
   const swallow = useRef(false);
   const ok = isFinite(v);
@@ -114,7 +118,7 @@ export function ScrubLabel({ htmlFor, text, def, v, onStart, onLive, onEnd }: Sc
     const dir = steps > 0 ? 1 : -1;
     for (let i = 0; i < Math.min(Math.abs(steps), 400); i++) {
       const nx = stepValue(x, dir, { step: def.step, fine });
-      if (limitReason(def.limit, nx, unit)) break;
+      if (limitReason(def.limit, nx, unit) || check?.(nx)) break;
       x = nx;
     }
     return x;

@@ -14,6 +14,7 @@ import * as D from '@/agent/desktop';
 import { CATALOG } from '@/editor';
 import { makerName, models, partDocs, loadCatalog, ensureKinds, ensureAll, kindsForType, statusText, replacedText, replacementOf, pspiceBadge, type Model } from '@/panels/library/catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
+import { paramRefusal } from '@/engine/wasm';
 import { ensureFits, fitOf, fitsReady, loadFit, placeAs } from '@/panels/library/fits';
 import { ensureEquivs, equivOf, equivPlacement, equivsReady, loadEquiv, onEquivsLoaded } from '@/panels/library/equivs';
 import { rolePinmap, icPinout } from '@/panels/library/pinroles';
@@ -415,7 +416,7 @@ function AdvancedTab({ part }: { part: Part }) {
             const dtext = ut !== undefined && documented.has(d.key) ? ut : d.options && yesNo(d.options) ? (String(df) === '1' ? 'Yes' : 'No') : typeof df === 'number' ? (isFinite(df) ? engNum(df, unit, 4) : '∞') : String(df || '–');
             return (
               <div key={d.key} class={'arow' + (changed(d) ? ' changed' : '')}>
-                {isNum ? <span class="nm"><ScrubLabel htmlFor={id} text={d.label} def={d} v={v} onStart={() => liveStart(`${part.id}.${d.key}`)} onLive={x => livePush(part.id, d.key, x)} onEnd={liveEnd} /><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span> : nm}
+                {isNum ? <span class="nm"><ScrubLabel htmlFor={id} text={d.label} def={d} v={v} check={x => paramRefusal(part, d.key, x)} onStart={() => liveStart(`${part.id}.${d.key}`)} onLive={x => livePush(part.id, d.key, x)} onEnd={liveEnd} /><code class="key">{d.key}{d.canon ? ` (= ${d.canon})` : ''}</code></span> : nm}
                 <div class="aval">
                   {d.options ? (
                     <select id={id} class="input" value={String(raw)} onChange={e => { const x = (e.currentTarget as HTMLSelectElement).value; setParam(part.id, d.key, isFinite(Number(x)) ? Number(x) : x); }}>
@@ -426,7 +427,7 @@ function AdvancedTab({ part }: { part: Part }) {
                       onKeyDown={e => { const t = e.currentTarget as HTMLInputElement; if (e.key === 'Enter') t.blur(); else if (e.key === 'Escape') { e.stopPropagation(); t.value = String(raw); t.blur(); } }}
                       onChange={e => setParam(part.id, d.key, (e.currentTarget as HTMLInputElement).value)} />
                   ) : (
-                    <ParamInput id={id} label={d.label} def={d} class="input" value={raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => setParam(part.id, d.key, x)} onUnset={ut !== undefined ? () => setParam(part.id, d.key, undefined) : undefined} />
+                    <ParamInput id={id} label={d.label} def={d} class="input" value={raw === '' ? '' : isFinite(v) ? String(v) : '∞'} onChange={x => setParam(part.id, d.key, x)} onUnset={ut !== undefined ? () => setParam(part.id, d.key, undefined) : undefined} check={x => paramRefusal(part, d.key, x)} />
                   )}
                 </div>
                 <span class="rng">{[unit && `in ${unit}`, range, `default ${dtext}`].filter(Boolean).join(' · ')}</span>
