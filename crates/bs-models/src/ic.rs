@@ -949,6 +949,11 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
                 m.resize(n, "x");
                 v.push(m);
             }
+            // the pins of a single op-amp in its 8-pin package, numbered as on the package: 2 -in, 3 +in, 4 V-, 6 out, 7 V+ (ALD1701, whose
+            // output diodes of emission coefficient 0.1 do not converge on any wrong order, so the pin-role search has nothing to go on)
+            if class == Class::Opamp && pins.iter().map(String::as_str).eq(["2", "3", "4", "6", "7"]) {
+                v.push(vec!["inn", "inp", "vn", "out", "vp"]);
+            }
             let r = rest(boyle.to_vec());
             v.push(r.clone());
             let mut s = r.clone();
