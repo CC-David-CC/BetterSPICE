@@ -576,7 +576,6 @@ export function paste(at?: Pt, author: Author = 'user'): string[] {
   const { ops, ids } = cloneOps(doc.peek(), clip, dx, dy);
   if (applyOps(ops, author, { summary: `Pasted ${clip.parts.map(p => p.id).join(', ') || 'wires'}` })) {
     selection.value = liveIds(doc.peek(), ids);
-    if (!at) clip = { ...clip, origin: [clip.origin[0] + dx, clip.origin[1] + dy] };
   }
   return ids;
 }
