@@ -21,6 +21,7 @@ export type AnalysisResult = (
   /** the accurate-mode run went to PSpice (Cadence-encrypted vendor models; `ngspice` is true as well) */ pspice?: boolean;
   /** a long accurate-mode run kept only the probed signals: a cross-probed trace needs another run */ limited?: boolean;
   /** labels of probes / traces the result has no signal for (shown under the plot, never dropped silently) */ missing?: string[];
+  /** the part of `missing` a new run would supply: traces asked for after the run, which it did not save (the plot offers "Run again") */ rerun?: string[];
   /** a setup choice this run could not honour, shown under the plot */ note?: string;
 };
 

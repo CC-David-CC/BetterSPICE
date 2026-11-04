@@ -7,7 +7,10 @@ import { Icon } from '@/shell/icons';
 import { eng } from '@/shell/format';
 import { downloadText, csvField, saveUserFile } from '@/shell/files';
 import { WaveView, type Pane } from './WaveView';
-import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun } from './state';
+import { setParam, analysisKind, analysisResult, analysisBusy, analysisError, analysisErrorDiags, runStatus, runCurrentAnalysis, cancelAnalysis, hoverTrace, extraProbes, removeExtraTraces, showAllSignals, setShowAll, lastRun, plotProbe, dropExtraTrace } from './state';
+import { TraceChip } from '@/panels/scope/TraceChip';
+import { TracePicker, type PickItem, type PickRow } from '@/panels/scope/TracePicker';
+import { existingProbe } from '@/editor/menu';
 import { NO_PROBES_HINT, acLive } from './probed';
 import { KIND_LABEL, kindInText } from './fields';
 import { ScrollTabs } from '@/shell/ScrollTabs';
@@ -19,7 +22,7 @@ import { anCursors, anSplit, anStacked, anCurrents, anStats, anScale, anHeld, ov
 import { windowIdx, type TraceStats } from '@/panels/scope/trace-stats';
 import { rangeMinMax } from './decimate';
 import { prettyNetText } from '@/editor/netname';
-import { root, doc } from '@/state/circuit';
+import { root, doc, applyOps, probeId } from '@/state/circuit';
 import { summarizeEngineError } from './engineError';
 import { modelDiags } from '@/state/modelDiags';
 import { noticeSummary } from '@/panels/library/noticeText';
@@ -109,7 +112,7 @@ export async function saveCsv(name: string, text: string) {
 export function exportPlotPng(host: Element | null, kind: string) {
   const cv = host?.querySelector<HTMLCanvasElement>('canvas[aria-label="Waveform plot"]');
   if (!cv) { showToast('Nothing to export: run an analysis first.'); return; }
-  const names = [...(host!.querySelectorAll('.wave-legend .lg') as NodeListOf<HTMLElement>)].map(e => ({ text: e.textContent ?? '', colour: getComputedStyle(e.querySelector('i')!).backgroundColor }));
+  const names = [...(host!.querySelectorAll('.wave-legend .lg:not(.off)') as NodeListOf<HTMLElement>)].map(e => ({ text: e.textContent ?? '', colour: getComputedStyle(e.querySelector('i')!).backgroundColor }));
   const dpr = cv.width / Math.max(1, cv.clientWidth);
   const lh = names.length ? 22 * dpr : 0;
   const out = document.createElement('canvas');
@@ -210,7 +213,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const [zoom, setZoom] = useState<{ n: number; dir: 1 | -1 }>({ n: 0, dir: 1 });
   /** the x window the plot shows (null = the whole run), reported by the plot; statistics, the fixed scale and the CSV follow it */
   const [vis, setVis] = useState<[number, number] | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; doc: Document } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; doc: Document; only?: string } | null>(null);
+  const [picker, setPicker] = useState<{ x: number; y: number; doc: Document } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const cursors = anCursors.value, split = anSplit.value, stacked = anStacked.value, overlay = anCurrents.value === 'overlay', stats = anStats.value, scaleMode = anScale.value;
   const all = showAllSignals.value;
@@ -289,13 +293,19 @@ function AnalysisBody({ popout }: { popout?: number }) {
   const menuTraces: MenuTrace[] = shown ? shown.series.filter(s => !ov.removed.includes(s.name)).map(s => ({
     name: s.name, label: ov.rename[s.name] ?? prettyName(s.name), unit: 'unit' in s ? s.unit : 'dB', hidden: ov.hidden.includes(s.name), colour: ov.colour[s.name] ?? '', fft: canFft(s.name),
     ...(r?.kind === 'step' && stepOff(s.name) ? { fftWhy: stepOff(s.name)! } : {}),
+    ...((() => { const pr = r?.kind === 'ac' ? undefined : doc.value.probes.find(p => p.label === s.name); return pr ? { onSchematic: pr.value === true } : {}; })()),
   })) : [];
   const withoutKey = (m: Record<string, string>, k: string) => { const o = { ...m }; delete o[k]; return o; };
   const menuActions = {
     toggleHidden: (n: string) => setOv(ok, { hidden: ov.hidden.includes(n) ? ov.hidden.filter(h => h !== n) : [...ov.hidden, n] }),
     rename: (n: string, to: string) => { const nm = to.trim(); setOv(ok, { rename: !nm || nm === prettyName(n) ? withoutKey(ov.rename, n) : { ...ov.rename, [n]: nm } }); },
     setColour: (n: string, c: string) => setOv(ok, { colour: c ? { ...ov.colour, [n]: c } : withoutKey(ov.colour, n) }),
-    remove: (n: string) => setOv(ok, { removed: [...ov.removed, n] }),
+    // (a trace added from the "+" list or by Alt+click leaves the run's next plots too; a circuit probe is only hidden here)
+    remove: (n: string) => { if (!dropExtraTrace(n)) setOv(ok, { removed: [...ov.removed, n] }); },
+    toggleOnSchematic: (n: string) => {
+      const pr = doc.peek().probes.find(p => p.label === n);
+      if (pr) applyOps({ op: 'set', id: probeId(pr), key: 'value', value: pr.value === true ? undefined : true } as any, 'user', { summary: `${n}: value ${pr.value === true ? 'hidden' : 'shown'} on the schematic` });
+    },
     restore: () => setOv(ok, { removed: [] }),
     // the spectrum of a probe: the FFT analysis with that signal, run at once
     fft: (n: string) => { setParam('fft', 'signal', fftBase(n)); analysisKind.value = 'fft'; runCurrentAnalysis(); },
@@ -309,6 +319,40 @@ function AnalysisBody({ popout }: { popout?: number }) {
   };
   const plotted = view ? view.panes.flatMap(p => [...p.series, ...(p.series2 ?? [])]) : [];
   const overlayable = !!view && !view.xLog && canOverlay(plotted);
+  const isTran = r?.kind === 'tran';
+  // trace chips in the legend (hide, right-click menu, remove) for the waveform kinds; a Bode plot lists magnitude and phase
+  // per trace and an FFT result is one spectrum: they keep the plain legend
+  const chipKind = !!r && (r.kind === 'tran' || r.kind === 'dc' || r.kind === 'step');
+  const colourOf = new Map<string, string>();
+  if (view) view.panes.forEach((p, pi) => {
+    p.series.forEach((x, si) => colourOf.set(x.name, x.color ?? `var(--tr${((si + pi * 3) % 6) + 1})`));
+    (p.series2 ?? []).forEach((x, si) => colourOf.set(x.name, x.color ?? `var(--tr${((p.series.length + si + pi * 3) % 6) + 1})`));
+  });
+  const chipSeries: Series[] = chipKind && shown ? (shown as Waves).series.filter(x => !ov.removed.includes(x.name)) : [];
+  const legendItems = chipKind ? chipSeries.map((x, k) => {
+    const name = labelOf(x.name);
+    return <TraceChip key={x.name} label={name} color={colourOf.get(x.name) ?? ov.colour[x.name] ?? `var(--tr${(k % 6) + 1})`} off={ov.hidden.includes(x.name)}
+      title={`${name}: click to hide or show, right-click for options (remove, colour, rename)`} removeTitle={`Take ${name} off the plot`}
+      onToggle={() => menuActions.toggleHidden(x.name)} onRemove={() => menuActions.remove(x.name)}
+      onMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document, only: x.name })}
+      onEnter={() => hoverTrace(x.name)} onLeave={() => hoverTrace(null)} />;
+  }) : undefined;
+  // the "+" list: what each net / part is on this plot (shown, hidden, taken off, waiting for a run)
+  const canPick = r?.kind === 'tran' && !all;
+  const rowOf = (it: PickItem): PickRow => {
+    const label = existingProbe(it.probe)?.label ?? it.probe.label;
+    const present = shown?.series.some(x => x.name === label) ?? false, gone = ov.removed.includes(label), pending = !!r?.rerun?.includes(label);
+    const on = !gone && (present || pending);
+    return { on, label, hint: gone ? 'taken off' : pending ? 'needs a run' : on && ov.hidden.includes(label) ? 'hidden' : '',
+      title: on ? `Take ${label} off the plot` : gone ? `Show ${label} on the plot again` : `Add ${label} to the plot` };
+  };
+  const togglePick = async (it: PickItem) => {
+    const row = rowOf(it), label = row.label;
+    if (ov.removed.includes(label)) { setOv(ok, { removed: ov.removed.filter(l => l !== label) }); return; }
+    if (row.on) { menuActions.remove(label); return; }
+    const res = await plotProbe(it.probe);
+    if (res === 'absent') showToast(`${label}: this run has no signal for it`, 5000);
+  };
   // statistics of the plotted traces over the window the plot shows
   const statTable = useMemo(() => {
     if (!stats || !view || view.empty) return null;
@@ -318,6 +362,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
     return { cols: statCols(view.xUnit, view.xLog), rows: statRows(view.x, list, vis) };
   }, [stats, view, vis]);
 
+  // labels the run lacks: ones a new run would supply (traces added after it) apart from ones it cannot have; a trace taken off is not missed
+  const later = (r?.rerun ?? []).filter(l => !ov.removed.includes(l));
+  const miss = (r?.missing ?? []).filter(l => !r?.rerun?.includes(l));
   const points = r && r.kind !== 'op' ? (r.kind === 'ac' ? r.bode.f.length : r.waves.t.length) : 0;
   return (
     <main class="analysis" aria-label="Analysis" ref={mainRef}>
@@ -354,6 +401,8 @@ function AnalysisBody({ popout }: { popout?: number }) {
         {popout
           ? <button class="tb wide-tb" title="Put the Analysis view back in the main window" aria-label="Dock back" onClick={() => dockBack(popout)}><Icon name="dockin" size={14} />Dock back</button>
           : <button class="tb" title="Pop the Analysis view out into its own window" aria-label="Pop out the Analysis view" onClick={() => popOut('analysis')}><Icon name="popout" /></button>}
+        {isTran && <button class="tb" title={all ? 'All signals plots every net and part: turn it off (Probes only) to choose traces' : 'Add or remove traces on the plot: nets and parts'} aria-label="Add or remove traces" aria-haspopup="menu" disabled={!canPick}
+          onClick={e => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPicker(picker ? null : { x: b.left, y: b.bottom + 4, doc: (e.currentTarget as Node).ownerDocument ?? document }); }}><Icon name="plus" /></button>}
         <button class="tb" title="Zoom in" aria-label="Zoom in" disabled={!view} onClick={() => zoomBy(1)}><Icon name="zin" /></button>
         <button class="tb" title="Zoom out" aria-label="Zoom out" disabled={!view} onClick={() => zoomBy(-1)}><Icon name="zout" /></button>
         <button class={'tb' + (cursors ? ' on' : '')} title="Cursors" aria-label="Cursors" aria-pressed={cursors} onClick={() => { anCursors.value = !cursors; }}><Icon name="cursor" /></button>
@@ -363,6 +412,13 @@ function AnalysisBody({ popout }: { popout?: number }) {
         <button class="tb wide-tb" title="Save the plot as a PNG image" aria-label="Export PNG" disabled={!view} onClick={exportPng}>PNG</button>
         <button class={'btn2 sm' + (all ? ' on' : '')} aria-pressed={all} disabled={!canAll && !all} title={all ? 'Plot only the probes again' : 'Plot every node voltage and current of the run (off: only the probes)'}
           onClick={() => setShowAll(!all)}>{all ? 'Probes only' : `All signals${allCount ? ` (${allCount})` : ''}`}</button>
+        {overlayable && !stacked && (
+          <span class="sp-seg" role="radiogroup" aria-label="Currents">
+            <span class="sp-seg-l">Current:</span>
+            <button role="radio" aria-checked={!overlay && split} title="Currents in their own chart below the voltages" onClick={() => { anCurrents.value = 'own'; anSplit.value = true; }}>Own chart</button>
+            <button role="radio" aria-checked={overlay} title="Currents on the voltage chart, with their own scale on the right" onClick={() => { anCurrents.value = 'overlay'; }}>On V chart</button>
+          </span>
+        )}
         {extraProbes.value.length > 0 && <button class="btn2 sm" onClick={removeExtraTraces}>Remove {extraProbes.value.length} probed trace{extraProbes.value.length > 1 ? 's' : ''}</button>}
         {(() => {
           // the live view and Simulate can differ for these parts: say which one a plot comes from
@@ -407,8 +463,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
           <div class="an-empty an-noprobe" role="status"><b>{NO_PROBES_HINT}</b>
             <span>{r.missing?.length ? `The run has no signal for ${r.missing.join(', ')}. ` : ''}{canAll && !all ? <>Or <button class="linkbtn" onClick={() => setShowAll(true)}>show all signals{allCount ? ` (${allCount})` : ''}</button>.</> : ''}</span></div>
         )}
-        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} legend nameOf={labelOf} onSeriesHover={hoverTrace} legendExtra={<>
-          {(!all && r?.missing?.length) || r?.note ? <span class="an-missing" role="note">{!all && r?.missing?.length ? `Not in this run: ${r.missing.map(prettyName).join(', ')}` : ''}{!all && r?.missing?.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
+        {view && <WaveView x={view.x} xUnit={view.xUnit} xLog={view.xLog} panes={view.panes} cursors={cursors} resetKey={reset} zoomCmd={zoom} onRangeChange={setVis} onContextMenu={e => setMenu({ x: e.clientX, y: e.clientY, doc: (e.target as Node).ownerDocument ?? document })} legend legendItems={legendItems} nameOf={labelOf} onSeriesHover={hoverTrace} legendExtra={<>
+          {(!all && miss.length) || r?.note ? <span class="an-missing" role="note">{!all && miss.length ? `Not in this run: ${miss.map(prettyName).join(', ')}` : ''}{!all && miss.length && r?.note ? ' · ' : ''}{r?.note ?? ''}</span> : null}
+          {!all && later.length > 0 && <span class="an-missing" role="note">{`Not saved in this run: ${later.map(prettyName).join(', ')}. `}<button class="linkbtn" disabled={analysisBusy.value} onClick={runCurrentAnalysis}>Run again</button> to plot {later.length > 1 ? 'them' : 'it'}.</span>}
           {all && (allCount ?? 0) > ALL_CAP ? <span class="an-missing" role="note">Showing {ALL_CAP} of {allCount!.toLocaleString('en-US')} signals: Alt+click a net or part in Split view to plot it, or press P to probe it</span> : null}
         </>} scrub={!view.xLog && view.xUnit === 's'} />}
         {view?.empty && <div class="wave-empty" style={{ pointerEvents: 'none' }} role="status">Every trace is hidden or removed: right-click the plot, Traces, to bring them back.</div>}
@@ -421,7 +478,9 @@ function AnalysisBody({ popout }: { popout?: number }) {
           </table>
         )}
       </div>
-      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} removed={ov.removed.length} scale={scaleMode} stacked={stacked} split={split} overlay={overlay} canOverlay={overlayable}
+      {picker && canPick && <TracePicker heading="Plot: click to add, ✓ to take off" label="Add or remove traces on the plot" at={picker} doc={picker.doc} row={rowOf} onToggle={it => { void togglePick(it); }} onClose={() => setPicker(null)}
+        note="Nets and parts the run did not save are added by a new run: a quick one starts at once, a long one waits for Run again." />}
+      {menu && view && <AnalysisMenu at={menu} doc={menu.doc} traces={menuTraces} only={menu.only} removed={ov.removed.length} scale={scaleMode} stacked={stacked} split={split} overlay={overlay} canOverlay={overlayable}
         stats={stats} cursors={cursors} zoomed={vis !== null} hasData={!view.empty} actions={menuActions} onClose={() => setMenu(null)} />}
     </main>
   );

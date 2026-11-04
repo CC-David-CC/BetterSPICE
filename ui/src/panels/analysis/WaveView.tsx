@@ -52,6 +52,8 @@ export interface WaveViewProps {
   nameOf?: (name: string) => string;
   /** shown at the end of the legend strip (notes about the result), clear of the plot and its axis labels */
   legendExtra?: preact.ComponentChildren;
+  /** the legend's entries instead of the plain ones (trace chips: hide, menu, remove); the strip then shows also when every trace is hidden */
+  legendItems?: preact.ComponentChildren;
 }
 
 /** Most rows the hover readout lists (the cursor table lists every trace). */
@@ -385,9 +387,9 @@ export function WaveView(props: WaveViewProps) {
   return (
     <div class={'wave' + (showRead ? ' with-read' : '')}>
       <div class="wave-main">
-      {props.legend && allSeries.length > 0 && (
+      {props.legend && (allSeries.length > 0 || props.legendItems) && (
         <div class="wave-legend">
-          {allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg" onMouseEnter={() => props.onSeriesHover?.(s.name)} onMouseLeave={() => props.onSeriesHover?.(null)}><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{shown(s)}</span>)}
+          {props.legendItems ?? allSeries.map(({ s, ci }) => <span key={s.name + ci} class="lg" onMouseEnter={() => props.onSeriesHover?.(s.name)} onMouseLeave={() => props.onSeriesHover?.(null)}><i style={{ background: s.color ?? `var(${TRVARS[ci % 6]})` }} />{shown(s)}</span>)}
           {props.legendExtra}
         </div>
       )}

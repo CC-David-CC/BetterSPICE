@@ -285,6 +285,64 @@ async function addTrace(probe: BscProbe) {
   else showToast(`${probe.label} added; it appears in the next run`);
 }
 
+/** Longest run (ms) that is repeated at once for a trace added after it; a longer one asks first (see flagRerun). */
+const QUICK_RERUN_MS = 2000;
+
+/** The plot of a finished transient (or DC sweep) is missing traces the circuit now asks for, and the run did not save
+ *  them: say which ("Not saved in this run: ...", with a Run again button) instead of leaving them out without a word.
+ *  Traces whose probe is gone leave the plot. */
+function flagRerun(r: AnalysisResult) {
+  if (r.kind !== 'tran' && r.kind !== 'dc') return;
+  const want = [...doc.peek().probes.map(p => p.label), ...extraProbes.peek().map(p => p.label)];
+  const have = new Set(r.waves.series.map(s => s.name));
+  const need = want.filter((l, i) => !have.has(l) && want.indexOf(l) === i);
+  const series = r.waves.series.filter(s => want.includes(s.name));
+  if (!need.length && series.length === r.waves.series.length && !r.rerun?.length) return;
+  analysisResult.value = { ...r, waves: { ...r.waves, series }, missing: [...new Set([...(r.missing ?? []).filter(l => !r.rerun?.includes(l)), ...need])], rerun: need };
+}
+
+/** Put a net or part current on the plot of the shown run (the Analysis "+" list). Read from the run when it kept every
+ *  signal; else a quick run is repeated with it, and a long one says it needs a run and offers it (Run again). Returns
+ *  what happened: 'added', 'running' (a new run started), 'needs-run' (flagged, waiting for the user) or 'absent' (the
+ *  run has no such signal at all: say so). */
+export async function plotProbe(view: BscProbe): Promise<'added' | 'running' | 'needs-run' | 'absent'> {
+  const r = analysisResult.peek();
+  // `view` is a probe in the coordinates of the sheet on screen; the run takes the flat circuit's
+  const { offset } = analysisDoc();
+  const probe: BscProbe = { ...view, ...(view.at ? { at: offset(view.at) } : {}), ...(view.ref ? { ref: offset(view.ref) } : {}) };
+  const isDoc = doc.peek().probes.some(p => p.label === probe.label);
+  if (!isDoc && !extraProbes.peek().some(p => p.label === probe.label)) {
+    traceTargets.set(probe.label, { at: view.at, part: view.part });
+    extraProbes.value = [...extraProbes.peek(), probe];
+  }
+  if (!r || r.kind !== 'tran') { if (!analysisBusy.peek()) { analysisKind.value = 'tran'; runCurrentAnalysis(); } return 'running'; }
+  if (r.waves.series.some(s => s.name === probe.label)) return 'added';
+  const got = r.waves.all ? await addTracesFromAll(r, [probe]).catch(() => null) : null;
+  if (analysisResult.peek() !== r) return 'running';
+  if (got) {
+    if (got.missing.length) { extraProbes.value = extraProbes.peek().filter(p => p.label !== probe.label); return 'absent'; }
+    analysisResult.value = { ...got.result, missing: (r.missing ?? []).filter(l => l !== probe.label), rerun: (r.rerun ?? []).filter(l => l !== probe.label) };
+    return 'added';
+  }
+  if (analysisBusy.peek()) return 'needs-run';
+  if (r.elapsedMs < QUICK_RERUN_MS && !r.limited) { analysisKind.value = 'tran'; runCurrentAnalysis(); return 'running'; }
+  flagRerun(r);
+  return 'needs-run';
+}
+
+/** Take an extra trace (one added from the plot's "+" list or by Alt+click, not a probe of the circuit) off the plot and
+ *  out of the next runs. False when `label` is a probe of the circuit: the plot hides it instead (view-options). */
+export function dropExtraTrace(label: string): boolean {
+  if (!extraProbes.peek().some(p => p.label === label)) return false;
+  extraProbes.value = extraProbes.peek().filter(p => p.label !== label);
+  traceTargets.delete(label);
+  const r = analysisResult.peek();
+  if (r && (r.kind === 'tran' || r.kind === 'dc' || r.kind === 'step' || r.kind === 'fft')) {
+    analysisResult.value = { ...r, waves: { ...r.waves, series: r.waves.series.filter(s => s.name !== label) }, missing: r.missing?.filter(l => l !== label), rerun: r.rerun?.filter(l => l !== label) };
+  }
+  return true;
+}
+
 /** Turn "All signals" on or off; a run that computed only the probes runs again in full. */
 export function setShowAll(on: boolean) {
   showAllSignals.value = on;
@@ -395,6 +453,8 @@ onChange(e => {
     if (analysisResult.peek() !== r) return;
     if (nr) analysisResult.value = nr;
     else if (r.elapsedMs < 2000 && (r.kind === 'tran' || r.kind === 'step' || r.kind === 'fft')) { analysisKind.value = r.kind; runCurrentAnalysis(); }
+    // a long run is not repeated behind the user's back: the plot says what it lacks and offers the run
+    else flagRerun(r);
   }).catch(e => showToast(`Could not update the plot for the changed probes: ${(e as Error)?.message || e}. Run the analysis again.`, 6000));
 });
 

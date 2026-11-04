@@ -6,7 +6,8 @@ import { createPortal } from 'preact/compat';
 import { SWATCHES } from '@/panels/scope/scope-options';
 import type { AnScale } from './view-options';
 
-export interface MenuTrace { name: string; label: string; unit: string; hidden: boolean; colour: string; fft: boolean; /** why FFT is off for this trace */ fftWhy?: string }
+export interface MenuTrace { name: string; label: string; unit: string; hidden: boolean; colour: string; fft: boolean; /** why FFT is off for this trace */ fftWhy?: string;
+  /** a probe of the circuit: whether its value shows on the schematic (undefined: a trace added to the plot only) */ onSchematic?: boolean }
 
 export interface AnalysisMenuProps {
   at: { x: number; y: number }; doc: Document;
@@ -16,16 +17,19 @@ export interface AnalysisMenuProps {
   scale: AnScale; stacked: boolean; split: boolean; overlay: boolean; canOverlay: boolean; stats: boolean; cursors: boolean; zoomed: boolean;
   /** a plot is shown (zoom and export need one) */
   hasData: boolean;
+  /** the menu of one trace (right-click on its name in the legend) instead of the plot's */
+  only?: string;
   actions: {
     toggleHidden(name: string): void; rename(name: string, to: string): void; setColour(name: string, c: string): void;
     remove(name: string): void; restore(): void; fft(name: string): void;
     setScale(m: AnScale): void; setStacked(on: boolean): void; setSplit(on: boolean): void; setOverlay(on: boolean): void; setStats(on: boolean): void; setCursors(on: boolean): void;
     zoom(dir: 1 | -1): void; resetZoom(): void; csv(): void; png(): void;
+    toggleOnSchematic(name: string): void;
   };
   onClose: () => void;
 }
 
-export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, overlay, canOverlay, stats, cursors, zoomed, hasData, actions: a, onClose }: AnalysisMenuProps) {
+export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, overlay, canOverlay, stats, cursors, zoomed, hasData, only, actions: a, onClose }: AnalysisMenuProps) {
   const view = doc.defaultView ?? window;
   const ref = useRef<HTMLDivElement>(null);
   // groups open one at a time, as in the scope's menu; Traces is open at first
@@ -35,7 +39,11 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, 
   // close on outside click / Esc; keep the menu inside the window
   useEffect(() => {
     const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+      // a trace's own menu: Delete takes it off the plot (not while renaming it)
+      else if (only && e.key === 'Delete' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); a.remove(only); onClose(); }
+    };
     view.addEventListener('mousedown', down, true); view.addEventListener('keydown', key, true);
     return () => { view.removeEventListener('mousedown', down, true); view.removeEventListener('keydown', key, true); };
   }, []);
@@ -54,6 +62,30 @@ export function AnalysisMenu({ at, doc, traces, removed, scale, stacked, split, 
       {open === id && <div class="ctx-sub">{content()}</div>}
     </>
   );
+
+  const one = only ? traces.find(t => t.name === only) : undefined;
+  if (one) {
+    const t = one;
+    return createPortal(
+      <div ref={ref} class="drop ctx-menu" role="menu" aria-label={`${t.label} options`} style={{ left: at.x + 'px', top: at.y + 'px' }}>
+        <div class="ctx-h">{t.label}</div>
+        <button role="menuitem" title="Take it off the plot (the circuit and its probe stay)" onClick={act(() => a.remove(t.name))}><span />Remove from plot<kbd>Del</kbd></button>
+        <button role="menuitemcheckbox" aria-checked={t.hidden} onClick={act(() => a.toggleHidden(t.name))}>{ck(t.hidden)}Hide (keep in the run)<span /></button>
+        {t.onSchematic !== undefined && <button role="menuitemcheckbox" aria-checked={t.onSchematic} onClick={act(() => a.toggleOnSchematic(t.name))}>{ck(t.onSchematic)}Show value on the schematic<span /></button>}
+        {renaming === t.name
+          ? <input class="input ctx-rename" aria-label={`New name for ${t.label}`} value={t.label} ref={el => el?.focus()}
+              onKeyDown={e => { if (e.key === 'Enter') { a.rename(t.name, (e.currentTarget as HTMLInputElement).value); onClose(); } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
+          : <button onClick={() => setRenaming(t.name)}><span />Rename…<span /></button>}
+        <div class="ctx-trace"><span class="ctx-note">Colour</span><span class="ctx-swatches" role="group" aria-label={`Colour of ${t.label}`}>
+          {SWATCHES.map(c => <button key={c} class={'sw' + (t.colour === c ? ' on' : '')} title={c ? 'Colour' : 'Default colour (by order)'} style={{ background: c || 'transparent' }} onClick={() => a.setColour(t.name, c)}>{c ? '' : '×'}</button>)}
+        </span></div>
+        {canOverlay && !stacked && <button onClick={act(() => a.setOverlay(!overlay))}>{ck(overlay)}Currents on the voltage chart (right axis)<span /></button>}
+        <hr />
+        <button disabled={!t.fft} title={t.fft ? `Spectrum of ${t.label}: opens the FFT analysis for it` : t.fftWhy ?? 'A spectrum needs a probe of a transient run'} onClick={act(() => a.fft(t.name))}><span />Spectrum (FFT)<span /></button>
+      </div>,
+      doc.body,
+    );
+  }
 
   return createPortal(
     <div ref={ref} class="drop ctx-menu" role="menu" aria-label="Plot options" style={{ left: at.x + 'px', top: at.y + 'px' }}>
