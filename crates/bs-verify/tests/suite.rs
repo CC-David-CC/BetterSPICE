@@ -41,6 +41,8 @@ fn vendor_path_catches_a_wrong_pin_map() {
         eprintln!("skipping: KiCad-Spice-Library not found");
         return;
     };
+    // as `bspice verify-vendor` does: its direct reference decks `.include` the untouched vendor files
+    bs_ngspice::allow_deck_scripts(true);
     let mut fx = bs_verify::vendor::fixtures();
     let ok = bs_verify::vendor::run_fixture(&lib, &fx[4]); // 2N2222
     assert!(ok.pass, "{:?}", ok.error);
