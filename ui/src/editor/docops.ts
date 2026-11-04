@@ -341,8 +341,10 @@ export function lRoute(F: Pt, M: Pt, hv: boolean): Pt[] { return [F, hv ? [M[0],
  */
 export function routeWire(F: Pt, M: Pt, hv: boolean, wires: BscWire[] | NetWire[], pts: RoutePts, bodies: BscWire[] = [], net = -1): Pt[] | null {
   const first = lRoute(F, M, hv), c2: Pt = hv ? [F[0], M[1]] : [M[0], F[1]];
-  // only wires near the two ends can be in the way: filter once instead of per candidate
-  const m = 6, bx0 = Math.min(F[0], M[0]) - m, bx1 = Math.max(F[0], M[0]) + m, by0 = Math.min(F[1], M[1]) - m, by1 = Math.max(F[1], M[1]) + m;
+  // only wires near the two ends can be in the way: filter once instead of per candidate. The margin must reach every
+  // candidate (span below goes 8 past the ends): a Z route on a row outside it ran along a wire of another net and shorted
+  // the two
+  const m = 9, bx0 = Math.min(F[0], M[0]) - m, bx1 = Math.max(F[0], M[0]) + m, by0 = Math.min(F[1], M[1]) - m, by1 = Math.max(F[1], M[1]) + m;
   const near: NetWire[] = [];
   for (const x of wires) {
     const nw: NetWire = Array.isArray(x) ? { w: x, n: -1 } : x, w = nw.w;
@@ -591,7 +593,13 @@ export function landsOnOtherNet(doc: BscDoc, ids: string[], f: PtMap): boolean {
   doc.wires.forEach((w, i) => {
     if (sel.has(wireId(w))) { selWires.push({ a: f([w[0], w[1]]), b: f([w[2], w[3]]), n: topo.wireNet[i] }); movedKeys.add(pkey(w[0], w[1])); movedKeys.add(pkey(w[2], w[3])); }
   });
-  doc.wires.forEach((w, i) => { if (!sel.has(wireId(w)) && !movedKeys.has(pkey(w[0], w[1])) && !movedKeys.has(pkey(w[2], w[3]))) fixed.push({ w, n: topo.wireNet[i] }); });
+  doc.wires.forEach((w, i) => {
+    if (sel.has(wireId(w))) return;
+    const ka = pkey(w[0], w[1]), kb = pkey(w[2], w[3]), ma = movedKeys.has(ka), mb = movedKeys.has(kb);
+    if (!ma && !mb) fixed.push({ w, n: topo.wireNet[i] });
+    // the wire is routed anew, but from this end, which stays (a junction of wires that all go elsewhere too)
+    else if (ma !== mb) stay.set(ma ? kb : ka, topo.wireNet[i]);
+  });
   const onWire = (q: Pt, w: BscWire) => (w[0] === w[2] ? q[0] === w[0] && q[1] >= Math.min(w[1], w[3]) && q[1] <= Math.max(w[1], w[3])
     : w[1] === w[3] && q[1] === w[1] && q[0] >= Math.min(w[0], w[2]) && q[0] <= Math.max(w[0], w[2]));
   const clash = (q: Pt, n: number) => {
@@ -601,7 +609,11 @@ export function landsOnOtherNet(doc: BscDoc, ids: string[], f: PtMap): boolean {
   for (const q of from) if (clash(f(q), net(q))) return true;
   for (const w of selWires) {
     if (clash(w.a, w.n) || clash(w.b, w.n)) return true;
-    if (selWires.length <= 64) for (const [k, n] of stay) if (n !== w.n) { const [x, y] = k.split(',').map(Number); if (onWire([x, y], [w.a[0], w.a[1], w.b[0], w.b[1]])) return true; }
+    if (selWires.length > 64) continue;
+    const seg: BscWire = [w.a[0], w.a[1], w.b[0], w.b[1]];
+    for (const [k, n] of stay) if (n !== w.n) { const [x, y] = k.split(',').map(Number); if (onWire([x, y], seg)) return true; }
+    // running along a wire that stays (crossing one square does not join)
+    for (const x of fixed) if (x.n !== w.n && (onWire([x.w[0], x.w[1]], seg) || onWire([x.w[2], x.w[3]], seg))) return true;
   }
   return false;
 }
@@ -682,7 +694,10 @@ export function liveIds(d: BscDoc, want: string[]): string[] {
     if (++scans > 300) continue; // a huge edit: do not rescan the whole sheet for every wire
     for (const w of d.wires) {
       const within = (px: number, py: number) => (x1 === x2 ? px === x1 && py >= lo(y1, y2) && py <= hi(y1, y2) : y1 === y2 ? py === y1 && px >= lo(x1, x2) && px <= hi(x1, x2) : false);
-      if (within(w[0], w[1]) && within(w[2], w[3])) out.push(wireId(w));
+      // on it (split by the edit), or holding it (merged with the wire it now runs on: a nudged wire lost the selection,
+      // and the next arrow key did nothing)
+      const on = (px: number, py: number) => (w[0] === w[2] ? px === w[0] && py >= lo(w[1], w[3]) && py <= hi(w[1], w[3]) : w[1] === w[3] && py === w[1] && px >= lo(w[0], w[2]) && px <= hi(w[0], w[2]));
+      if ((within(w[0], w[1]) && within(w[2], w[3])) || (on(x1, y1) && on(x2, y2))) out.push(wireId(w));
     }
   }
   return [...new Set(out)];
