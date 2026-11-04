@@ -43,6 +43,10 @@ test('the retired notice says retired and why, on the part', () => {
   assert.deepEqual(d.parts, ['U1']);
   assert.match(d.message, /retired: OPGONE \(opamp, Acme\) was retired from the model catalog: Runs \(works\), but the output never leaves the rail\./);
   assert.match(d.message, /duplicate of a catalog entry that was retired/);
+  // the fix does not send the user to a file only a source checkout has: it says the reason above is the explanation
+  assert.match(d.fix, /Assign model/);
+  assert.match(d.fix, /an install does not carry that file/);
+  assert.doesNotMatch(d.fix, /are listed in library\/broken\/index\.csv\.$/);
   assert.match(retiredSentence({ mpn: 'X', kind: '', maker: '', reason: '' }), /X was retired from the model catalog: it does not run in BetterSPICE\./);
 });
 

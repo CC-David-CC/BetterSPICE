@@ -38,7 +38,7 @@ export function retiredNotice(p: NoticePart, id: string, r: Retired, viaAlias: b
   return {
     severity: 'warning', code: W_MODEL_RETIRED,
     message: `${p.id}: retired: ${retiredSentence(r)}${alias} The live view keeps the values saved in the circuit; Simulate cannot load the model.`,
-    fix: `Open ${p.id} and pick another model in Assign model; the retired entries and what was tried for each are listed in library/broken/index.csv.`,
+    fix: `Open ${p.id} and pick another model in Assign model: the reason above is why this one does not run. (A source checkout lists every retired entry and what was tried in library/broken/index.csv; an install does not carry that file.)`,
     parts: [p.id], at: [], time: null, source: 'editor',
   };
 }

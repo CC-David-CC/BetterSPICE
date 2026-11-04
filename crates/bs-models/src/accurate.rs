@@ -131,7 +131,7 @@ fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog
         let alias = if via_alias { format!(" (modelId {id} is a duplicate of {}, which was retired)", r.id) } else { String::new() };
         return Err(err(
             format!("{}: retired: {}{alias}", p.id, r.sentence()),
-            "Pick another model in Assign model; the retired entries and what was tried for each are listed in library/broken/index.csv (bspice models show <id> names the reason).",
+            "Pick another model in Assign model: the reason above is why this one does not run. (A source checkout lists every retired entry and what was tried in library/broken/index.csv; this install does not carry that file.)",
             &p.id,
         ));
     }
