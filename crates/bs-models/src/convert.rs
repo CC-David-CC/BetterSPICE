@@ -3769,6 +3769,10 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
     // VALUE= / VOL= / CUR=
     for kw in ["value", "vol", "cur"] {
         if let Some((_, rest)) = after_keyword(line, kw) {
+            // a node named so is no keyword: `EVOL VOL VEE TABLE { V(VIMONINV) } = ...` (TI OPA858, THS4531A) became BEVOL VOL VEE V=VEE, "Undefined parameter [vee]"
+            if kw != "value" && !rest.trim_start().starts_with(['=', '{', '\'']) {
+                continue;
+            }
             if lower.contains(" poly") {
                 break;
             }
@@ -5474,6 +5478,16 @@ g2 K A value = {irpwr(v(A,K))}
         assert!(t.contains("V(G,K)") && t.contains("V(A,K)"), "macros expanded into the B-source: {t}");
         assert!(t.to_ascii_lowercase().contains("rx=1k"), "plain params stay: {t}");
         assert!(c.rules.contains_key("node-voltage .param->inlined"));
+    }
+
+    #[test]
+    fn a_node_named_vol_is_no_hspice_keyword() {
+        let c = conv(".subckt Q A VOL VEE\nEVOL VOL VEE TABLE { V(A) } = (0,1) (1,2)\nR1 A 0 1k\n.ends\n", "Q");
+        let t = c.deck.text();
+        assert!(t.contains("pwl") && !t.contains("V=VEE"), "{t}");
+        // the HSPICE form itself stays
+        let c = conv(".subckt Q A B\nE1 B 0 VOL='2*V(A)'\nR1 A 0 1k\n.ends\n", "Q");
+        assert!(c.deck.text().contains("BE1 B 0 V="), "{}", c.deck.text());
     }
 
     #[test]
