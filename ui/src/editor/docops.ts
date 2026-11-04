@@ -405,7 +405,36 @@ function tieLabels(doc: BscDoc, labels: BscLabel[], tie: { net: number; at: Pt[]
   return out;
 }
 
-function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
+/** Offset (from (dx, dy) on) at which no pin of the turned sheet lands on anything of another net: elements that stay,
+ *  turned elements of the selection (wires ending on a pin of a selected sheet follow it and are routed later). */
+function sheetClear(doc: BscDoc, sel: Set<string>, f: PtMap, sh: BscSheet, dx: number, dy: number): Pt {
+  const topo = topologyOf(doc), occ = new Map<string, number>(), segs: { w: BscWire; n: number }[] = [];
+  const net = (q: Pt) => topo.netOf.get(pkey(q[0], q[1])) ?? -1;
+  const put = (selected: boolean, q: Pt) => { const t = selected ? f(q) : q, k = pkey(t[0], t[1]), n = net(q), o = occ.get(k); occ.set(k, o === undefined || o === n ? n : -1); };
+  for (const p of doc.parts) for (const q of p.pins) put(sel.has(p.id), q);
+  for (const l of doc.labels) put(sel.has(labelId(l)), l.at);
+  for (const p of doc.power || []) put(sel.has(powerId(p)), p.at);
+  for (const g of doc.globals || []) put(sel.has(globalId(g)), g.at);
+  for (const p of doc.ports || []) put(sel.has(portId(p)), p.at);
+  const onSelSheet = new Set<string>();
+  for (const o of doc.sheets || []) for (const sp of o.pins || []) { const q = sheetPinAt(o, sp); if (sel.has(sheetId(o))) onSelSheet.add(pkey(q[0], q[1])); else put(false, q); }
+  doc.wires.forEach((w, i) => {
+    if (onSelSheet.has(pkey(w[0], w[1])) || onSelSheet.has(pkey(w[2], w[3]))) return;
+    const mine = sel.has(wireId(w));
+    const p = mine ? f([w[0], w[1]]) : [w[0], w[1]], q = mine ? f([w[2], w[3]]) : [w[2], w[3]];
+    segs.push({ w: [p[0], p[1], q[0], q[1]], n: topo.wireNet[i] });
+  });
+  const on = (q: Pt, w: BscWire) => (w[0] === w[2] ? q[0] === w[0] && q[1] >= Math.min(w[1], w[3]) && q[1] <= Math.max(w[1], w[3]) : w[1] === w[3] && q[1] === w[1] && q[0] >= Math.min(w[0], w[2]) && q[0] <= Math.max(w[0], w[2]));
+  const clear = (ox: number, oy: number) => (sh.pins || []).every(sp => {
+    const p = sheetPinAt(sh, sp), q: Pt = [p[0] + ox, p[1] + oy], n = net(p), o = occ.get(pkey(q[0], q[1]));
+    return (o === undefined || o === n) && !segs.some(x => x.n !== n && on(q, x.w));
+  });
+  if (clear(dx, dy)) return [dx, dy];
+  for (let d = 2; d <= 60; d += 2) for (const [sx, sy] of [[0, -d], [0, d], [-d, 0], [d, 0]]) if (clear(dx + sx, dy + sy)) return [dx + sx, dy + sy];
+  return [dx, dy];
+}
+
+function transformSelection(doc: BscDoc, ids: string[], f: PtMap, turning = false): BscDoc {
   routeBudget = ROUTE_BUDGET;
   const sel = new Set(ids);
   const moved = new Map<string, Pt>(); // original point key -> new point (for attached wires)
@@ -423,12 +452,28 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
       moved.set(pkey(w[0], w[1]), a); moved.set(pkey(w[2], w[3]), b);
     }
   });
+  /** pins of selected sheets: original point key -> new point */
+  const sheetPins = new Map<string, Pt>();
+  const sheets = doc.sheets ? doc.sheets.map(sh => {
+    if (!sel.has(sheetId(sh))) return sh;
+    // sheets translate only (rotate / mirror keep the box upright): use the move of the box's centre. The top-left
+    // corner's move shifted a sheet turned on its own by its width (the corner went round the centre to another corner)
+    const c: Pt = [sh.at[0] + (sh.size?.[0] ?? 0) / 2, sh.at[1] + (sh.size?.[1] ?? 0) / 2], n = f(c);
+    let dx = Math.round(n[0] - c[0]), dy = Math.round(n[1] - c[1]);
+    // a turn: everything around the box turns while it only moves, so one of its pins can land on something of another
+    // net. It steps aside until none does (a turn is not a drop, see selectionMap).
+    if (turning) { const off = sheetClear(doc, sel, f, sh, dx, dy); dx = off[0]; dy = off[1]; }
+    for (const sp of sh.pins) { const p = sheetPinAt(sh, sp), q: Pt = [p[0] + dx, p[1] + dy]; moved.set(pkey(p[0], p[1]), q); sheetPins.set(pkey(p[0], p[1]), q); }
+    return { ...sh, at: [sh.at[0] + dx, sh.at[1] + dy] as Pt };
+  }) : undefined;
+  // a name on a pin of a selected sheet stays on that pin (sheets only translate; turned on its own it left the pin open)
+  const mvPt = (q: Pt) => sheetPins.get(pkey(q[0], q[1])) ?? f(q);
   const labels = doc.labels.map(l => {
     if (!sel.has(labelId(l))) return l;
-    const at = f(l.at); moved.set(pkey(l.at[0], l.at[1]), at);
+    const at = mvPt(l.at); moved.set(pkey(l.at[0], l.at[1]), at);
     return { ...l, at };
   });
-  const mvAt = <T extends { at: Pt }>(o: T): T => { const at = f(o.at); moved.set(pkey(o.at[0], o.at[1]), at); return { ...o, at }; };
+  const mvAt = <T extends { at: Pt }>(o: T): T => { const at = mvPt(o.at); moved.set(pkey(o.at[0], o.at[1]), at); return { ...o, at }; };
   const power = doc.power ? doc.power.map(p => (sel.has(powerId(p)) ? mvAt(p) : p)) : undefined;
   const globals = doc.globals ? doc.globals.map(g => (sel.has(globalId(g)) ? mvAt(g) : g)) : undefined;
   const ports = doc.ports ? doc.ports.map(p => (sel.has(portId(p)) ? mvAt(p) : p)) : undefined;
@@ -437,17 +482,6 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap): BscDoc {
     ? { ...g, at: fx(g.at), ...(g.to ? { to: fx(g.to) } : {}), ...(g.pts ? { pts: g.pts.map(fx) } : {}) } : g)) : undefined;
   const buses = doc.buses ? doc.buses.map(w => { if (!sel.has(busId(w))) return w; const a = f([w[0], w[1]]), b = f([w[2], w[3]]); return [a[0], a[1], b[0], b[1]] as BscWire; }) : undefined;
   const busEntries = doc.busEntries ? doc.busEntries.map(e => (sel.has(busEntryId(e)) ? { ...e, at: f(e.at), to: f(e.to) } : e)) : undefined;
-  /** pins of selected sheets: original point key -> new point */
-  const sheetPins = new Map<string, Pt>();
-  const sheets = doc.sheets ? doc.sheets.map(sh => {
-    if (!sel.has(sheetId(sh))) return sh;
-    // sheets translate only (rotate / mirror keep the box upright): use the move of the box's centre. The top-left
-    // corner's move shifted a sheet turned on its own by its width (the corner went round the centre to another corner)
-    const c: Pt = [sh.at[0] + (sh.size?.[0] ?? 0) / 2, sh.at[1] + (sh.size?.[1] ?? 0) / 2], n = f(c);
-    const dx = Math.round(n[0] - c[0]), dy = Math.round(n[1] - c[1]);
-    for (const sp of sh.pins) { const p = sheetPinAt(sh, sp), q: Pt = [p[0] + dx, p[1] + dy]; moved.set(pkey(p[0], p[1]), q); sheetPins.set(pkey(p[0], p[1]), q); }
-    return { ...sh, at: [sh.at[0] + dx, sh.at[1] + dy] as Pt };
-  }) : undefined;
   // Wires with one moved end are re-routed from their fixed end to the moved end (rubber band); so are the unselected
   // pins / labels that touched a moved point (they keep their connection through a new wire). The routes are chosen
   // after everything else is placed, so they can keep clear of it (see routeWire). Every element keeps the net it had
@@ -879,7 +913,9 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     case 'rotate': case 'mirror': {
       const f = selectionMap(doc, op);
       if (!f) return { doc, summary: 'Nothing to ' + op.op, partIds: [], kind: 'meta' };
-      const nd = transformSelection(doc, op.ids, f);
+      const nd = transformSelection(doc, op.ids, f, true);
+      // the last word: a turn never changes what is connected to what, whatever the routes and labels above made of it
+      if (!sameConnections(doc, nd, new Set(), '')) throw new Error(`${op.op === 'rotate' ? 'Rotating' : 'Mirroring'} ${describeIds(op.ids)} here would change its connections (a sheet's box stays upright). Do it without the sheet, or move the selection to a free area first.`);
       return { doc: nd, summary: `${op.op === 'rotate' ? 'Rotated' : 'Mirrored'} ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind: 'topology' };
     }
     case 'set': {
