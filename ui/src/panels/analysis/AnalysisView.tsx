@@ -269,7 +269,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
     const [i0, i1] = windowIdx(view.x, vis);
     saveCsv(r.kind === 'ac' ? 'bode.csv' : `${r.kind}.csv`, toCsv(view.x, r.kind === 'ac' ? 'f' : r.waves.xUnit ?? 'x', view.cols, i0, i1));
   };
-  const exportOpCsv = () => { if (r?.kind === 'op') saveCsv('operating-point.csv', ['Quantity,Value,Unit', ...r.op.rows.map(x => [csvField(x.name), x.value, x.unit].join(','))].join('\n')); };
+  const exportOpCsv = () => { if (r?.kind === 'op') saveCsv('operating-point.csv', ['Quantity,Value,Unit', ...r.op.rows.map(x => [csvField(prettyName(x.name)), x.value, x.unit].join(','))].join('\n')); };
   const exportPng = () => exportPlotPng(mainRef.current, r?.kind ?? 'plot');
   const resetZoom = () => { setReset(k => k + 1); setVis(null); anHeld.clear(); };
   const zoomBy = (dir: 1 | -1) => setZoom(z => ({ n: z.n + 1, dir }));
@@ -389,7 +389,7 @@ function AnalysisBody({ popout }: { popout?: number }) {
       </div>
       {r?.kind === 'ac' && (() => { const m = bodeMargins(r.bode); if (!m) return null; return (
         <div class="an-margins">
-          <span>{(r.bode.series.find(x => /out/i.test(x.name)) ?? r.bode.series[r.bode.series.length - 1])?.name}</span>
+          <span>{(() => { const n = (r.bode.series.find(x => /out/i.test(x.name)) ?? r.bode.series[r.bode.series.length - 1])?.name ?? ''; return ov.rename[n] ?? prettyName(n); })()}</span>
           {m.corners && m.corners.length > 0 && <span>−3 dB at <b>{m.corners.map(f => eng(f, 'Hz')).join(' and ')}</b></span>}
           <span>Gain crossover <b>{m.fc !== undefined ? eng(m.fc, 'Hz') : 'none'}</b></span>
           {m.pm !== undefined && <span>Phase margin <b class={m.pm < 45 ? 'warnfig' : ''}>{m.pm.toFixed(1)}°</b></span>}
