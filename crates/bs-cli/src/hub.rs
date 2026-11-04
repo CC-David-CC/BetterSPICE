@@ -147,6 +147,7 @@ pub fn load_or_create_token() -> Result<(String, PathBuf), String> {
     if let Ok(t) = std::fs::read_to_string(&p) {
         let t = t.trim().to_string();
         if t.len() >= 16 {
+            private_to_user(&p);
             return Ok((t, p));
         }
     }
@@ -155,7 +156,22 @@ pub fn load_or_create_token() -> Result<(String, PathBuf), String> {
         std::fs::create_dir_all(d).map_err(|e| format!("Cannot create {}: {e}. Check that %APPDATA% is writable.", d.display()))?;
     }
     std::fs::write(&p, &t).map_err(|e| format!("Cannot write the agent token file {}: {e}.", p.display()))?;
+    private_to_user(&p);
     Ok((t, p))
+}
+
+/// The token gives control of the app: other users of the machine must not read it. (`%APPDATA%` is private on Windows;
+/// on Linux the file was world-readable.)
+fn private_to_user(p: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(e) = std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600)) {
+            eprintln!("BetterSPICE: cannot make the agent token {} private: {e}", p.display());
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = p;
 }
 
 /// Token for clients (MCP server): the file if present.
@@ -640,5 +656,19 @@ pub fn native(method: &str, p: &Value) -> Option<Result<Value, RpcError>> {
             Some(crate::sim::simulate(&j, a, p.get("params").unwrap_or(p)).map_err(diag_err))
         }
         _ => None,
+    }
+}
+
+#[cfg(all(test, unix))]
+mod token_tests {
+    #[test]
+    fn the_token_file_is_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let p = std::env::temp_dir().join(format!("bs-token-{}", std::process::id()));
+        std::fs::write(&p, "x").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        super::private_to_user(&p);
+        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = std::fs::remove_file(&p);
     }
 }
