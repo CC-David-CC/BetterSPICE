@@ -423,3 +423,17 @@ fn malformed_inputs_do_not_panic() {
     std::panic::set_hook(hook);
     assert!(bad.is_empty(), "{} panics:\n{}", bad.len(), bad.join("\n"));
 }
+
+/// A KiCad label with no text names nothing: kept, it gave a label the editor refuses, and the circuit did not open.
+#[test]
+fn kicad_empty_label_is_dropped() {
+    let p = fixture("divider.kicad_sch");
+    let text = std::fs::read_to_string(&p).unwrap();
+    let cut = text.rfind(')').unwrap();
+    let src = format!("{}  (label \"\" (at 10 10 0) (effects (font (size 1.27 1.27))))\n  (label \"~{{}}\" (at 12 10 0) (effects (font (size 1.27 1.27))))\n)\n", &text[..cut]);
+    let files = DirFiles { root: p.parent().unwrap().to_path_buf() };
+    let r = import("divider.kicad_sch", src.as_bytes(), &files, &Options { add_supplies: true, flat: false, schematic: None }).unwrap();
+    for l in r.doc["labels"].as_array().unwrap() {
+        assert!(!l["name"].as_str().unwrap().trim().is_empty(), "{l}");
+    }
+}

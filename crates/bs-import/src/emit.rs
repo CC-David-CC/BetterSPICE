@@ -493,6 +493,28 @@ pub fn build(ir: &Ir, nl: &Netlist, ms: &[Matched], opts: &Options) -> Built {
     if opts.add_supplies {
         added = add_supplies(ir, nl, &mut docs, &mut diags);
     }
+    // part ids are unique per document or the circuit does not open at all ("Part id X is used twice"): EasyEDA power
+    // symbols carry a short id that repeats across a big project, and a reference can be used twice by mistake
+    for d in docs.iter_mut() {
+        let mut taken: HashSet<String> = d.parts.iter().map(|p| p.id.clone()).collect();
+        let mut seen: HashSet<String> = HashSet::new();
+        for p in d.parts.iter_mut() {
+            if seen.insert(p.id.clone()) {
+                continue;
+            }
+            let mut k = 2;
+            while taken.contains(&format!("{}_{k}", p.id)) {
+                k += 1;
+            }
+            let new = format!("{}_{k}", p.id);
+            if !p.id.starts_with('#') {
+                diags.push(Diag::warning(codes::W_APPROX, format!("{} is used by two parts on one sheet: the second one is named {new} here.", p.id), "Give the parts their own references in the source design.").part(&new));
+            }
+            taken.insert(new.clone());
+            seen.insert(new.clone());
+            p.id = new;
+        }
+    }
     Built { docs, grid: g, diags, added_supplies: added }
 }
 

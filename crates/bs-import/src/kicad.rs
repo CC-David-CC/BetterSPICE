@@ -292,7 +292,11 @@ impl<'a> Reader<'a> {
                         _ => LabelKind::Hier,
                     };
                     let nm = unescape(item.arg_text(0).unwrap_or(""));
-                    self.ir.labels.push(Label { sheet: sheet_idx, name: nm, kind, at: (iu(x), iu(y)) });
+                    // a label with no text names nothing (KiCad draws it, its net stays unnamed); kept, it joined every
+                    // other empty label and the circuit could not be opened
+                    if !clean_name(&nm).is_empty() {
+                        self.ir.labels.push(Label { sheet: sheet_idx, name: nm, kind, at: (iu(x), iu(y)) });
+                    }
                 }
                 Some(g @ ("polyline" | "rectangle" | "circle" | "arc" | "text_box" | "bus" | "bus_entry")) => {
                     let xy = |s: &Sexp| -> (f64, f64) { (s.arg_num(0).unwrap_or(0.0) * IU_PER_MM, s.arg_num(1).unwrap_or(0.0) * IU_PER_MM) };
