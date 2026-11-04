@@ -71,9 +71,12 @@ pub fn pt(v: &Value) -> Option<Pt> {
     Some([whole(&a[0])?, whole(&a[1])?])
 }
 
+/// Largest grid coordinate or move: far beyond any drawing, and sums of them cannot overflow.
+const MAX_GRID: i64 = 1_000_000_000_000;
+
 /// An integer, or a float with no fraction (JSON from Python / JS may spell 10 as 10.0).
 fn whole(v: &Value) -> Option<i64> {
-    v.as_i64().or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e12).map(|f| f as i64))
+    v.as_i64().filter(|n| n.abs() < MAX_GRID).or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e12).map(|f| f as i64))
 }
 
 fn wire(v: &Value) -> Option<[i64; 4]> {
@@ -125,7 +128,7 @@ pub fn next_id(doc: &Value, kind: &str) -> String {
         if let Some(id) = p.get("id").and_then(|v| v.as_str()) {
             if let Some(rest) = id.strip_prefix(&pre) {
                 if let Ok(n) = rest.parse::<u64>() {
-                    max = max.max(n);
+                    max = max.max(n.min(u64::MAX - 1));
                 }
             }
         }
@@ -379,8 +382,11 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
         }
         "move" => {
             let ids = ids_of(op)?;
-            let dx = op.get("dx").and_then(|v| v.as_i64()).unwrap_or(0);
-            let dy = op.get("dy").and_then(|v| v.as_i64()).unwrap_or(0);
+            let delta = |k: &str| match op.get(k) {
+                None | Some(Value::Null) => Ok(0),
+                Some(v) => whole(v).ok_or_else(|| format!("Op move: \"{k}\" must be a whole number of grid units, got {v}.")),
+            };
+            let (dx, dy) = (delta("dx")?, delta("dy")?);
             check_ids(doc, &ids)?;
             transform(doc, &ids, &|q| [q[0] + dx, q[1] + dy]);
             Ok(out(format!("Moved {}", describe(&ids)), ids.into_iter().filter(|i| !i.contains(':')).collect()))
@@ -493,6 +499,11 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
         "doc" => {
             let key = op.get("key").and_then(|v| v.as_str()).ok_or_else(|| e("Op doc needs \"key\" (name, description, category, sim.<key>)."))?.to_string();
             let value = op.get("value").cloned().unwrap_or(Value::Null);
+            // the document's own lists and version have ops of their own: overwriting one left the next op of the batch
+            // without its list (a panic) and the next call with an empty circuit
+            if matches!(key.as_str(), "bsc" | "parts" | "wires" | "labels" | "probes") {
+                return Err(format!("Op doc cannot set \"{key}\": it is the document's own structure. Use the add, wire, label, probe, move and del ops."));
+            }
             if let Some(k) = key.strip_prefix("sim.") {
                 if !doc.get("sim").map(|v| v.is_object()).unwrap_or(false) {
                     doc["sim"] = json!({});
@@ -617,6 +628,37 @@ mod tests {
         apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "at": [10.0, 4.0]}}), json!({"op": "add", "part": {"type": "res"}})]).unwrap();
         assert_eq!(d["parts"][0]["pins"], json!([[10, 4], [10, 8]]));
         assert_eq!(d["parts"][1]["pins"], json!([[0, 0], [0, 4]]));
+    }
+
+    /// Each of these panicked (`unwrap` on a list a doc op had replaced, `attempt to add with overflow`), which ended the
+    /// MCP server.
+    #[test]
+    fn structural_doc_keys_and_huge_numbers_are_errors() {
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res"}})]).unwrap();
+        let keep = d.clone();
+        for key in ["parts", "wires", "labels", "probes", "bsc"] {
+            let e = apply_ops(&mut d, &[json!({"op": "doc", "key": key, "value": 5}), json!({"op": "add", "part": {"type": "res"}})]).unwrap_err();
+            assert!(e.contains(key) && e.contains("rejected"), "{e}");
+            let e = apply_ops(&mut d, &[json!({"op": "set", "id": "$doc", "key": key, "value": null})]).unwrap_err();
+            assert!(e.contains(key), "{e}");
+        }
+        assert_eq!(d, keep, "nothing changed");
+        apply_ops(&mut d, &[json!({"op": "doc", "key": "name", "value": "x"}), json!({"op": "doc", "key": "sim.dt", "value": 1e-6})]).unwrap();
+        assert_eq!(d["name"], "x");
+        let big = i64::MAX;
+        for op in [
+            json!({"op": "move", "ids": ["R1"], "dx": big, "dy": 0}),
+            json!({"op": "move", "ids": ["R1"], "dx": 1.5}),
+            json!({"op": "add", "part": {"type": "res", "at": [big, 0]}}),
+            json!({"op": "add", "part": {"type": "res", "pins": [[big, big], [0, 0]]}}),
+            json!({"op": "wire", "a": [big, 0], "b": [0, 0]}),
+            json!({"op": "label", "name": "A", "at": [big, big]}),
+        ] {
+            assert!(apply_ops(&mut d, &[op.clone()]).is_err(), "{op}");
+        }
+        apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "id": format!("R{}", u64::MAX), "at": [8, 0]}})]).unwrap();
+        apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "at": [12, 0]}})]).unwrap();
     }
 
     #[test]

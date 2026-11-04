@@ -1215,6 +1215,25 @@ fn content_for(name: &str, v: &Value, mode: &str) -> Value {
     json!({"content": [{"type": "text", "text": wrapped.to_string()}]})
 }
 
+/// `handle`, but a panic in a tool answers that request with an error and the server goes on: it used to end the server,
+/// and the agent lost the open document and every later call.
+fn handle_guarded(srv: &mut Server, msg: &Value) -> Option<Value> {
+    guarded(msg, || handle(srv, msg))
+}
+
+fn guarded(msg: &Value, f: impl FnOnce() -> Option<Value>) -> Option<Value> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(r) => r,
+        Err(p) => {
+            let what = p.downcast_ref::<String>().map(|s| s.as_str()).or_else(|| p.downcast_ref::<&str>().copied()).unwrap_or("no message");
+            let name = msg.pointer("/params/name").and_then(|v| v.as_str()).or_else(|| msg.get("method").and_then(|v| v.as_str())).unwrap_or("?");
+            let text = format!("Internal error in bspice mcp while handling `{name}`: {what}. The server is still running; report this with the arguments of the call.");
+            eprintln!("bspice mcp: {text}");
+            msg.get("id").map(|id| hub::rpc_response(id, Err(hub::RpcError::new(-32603, text))))
+        }
+    }
+}
+
 fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
     let id = msg.get("id").cloned();
     let Some(method) = msg.get("method").and_then(|m| m.as_str()) else {
@@ -1314,14 +1333,14 @@ pub fn run_stdio() -> ExitCode {
         }
         let reply = match serde_json::from_str::<Value>(line) {
             Ok(Value::Array(batch)) => {
-                let r: Vec<Value> = batch.iter().filter_map(|m| handle(&mut srv, m)).collect();
+                let r: Vec<Value> = batch.iter().filter_map(|m| handle_guarded(&mut srv, m)).collect();
                 if r.is_empty() {
                     None
                 } else {
                     Some(Value::Array(r))
                 }
             }
-            Ok(msg) => handle(&mut srv, &msg),
+            Ok(msg) => handle_guarded(&mut srv, &msg),
             Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("Parse error: {e}")}})),
         };
         if let Some(r) = reply {
@@ -1337,6 +1356,20 @@ pub fn run_stdio() -> ExitCode {
 #[cfg(test)]
 mod platform_tests {
     use super::*;
+
+    #[test]
+    fn a_panicking_tool_answers_with_an_error() {
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let msg = json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "apply"}});
+        let r = guarded(&msg, || panic!("boom {}", 1)).expect("a reply");
+        std::panic::set_hook(hook);
+        assert_eq!(r["id"], 7);
+        let m = r["error"]["message"].as_str().unwrap();
+        assert!(m.contains("`apply`") && m.contains("boom 1"), "{m}");
+        assert_eq!(guarded(&json!({"method": "x"}), || panic!("notification")), None, "no id, no reply");
+        assert_eq!(guarded(&msg, || Some(json!(1))), Some(json!(1)));
+    }
 
     #[test]
     fn slug_matches_the_editor() {
