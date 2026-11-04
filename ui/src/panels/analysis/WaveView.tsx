@@ -198,7 +198,8 @@ export function WaveView(props: WaveViewProps) {
       g.stroke();
       g.strokeRect(PAD_L + 0.5, top + 0.5, plotW - 1, paneH - 1);
       g.fillStyle = cMuted; g.textAlign = 'right';
-      const unit = p.yLabel ?? p.series[0]?.unit ?? '';
+      // (voltages and currents on one axis: its numbers are in neither, the legend and readouts say which trace is which)
+      const unit = p.yLabel ?? (p.series.every(s => s.unit === p.series[0].unit) ? p.series[0]?.unit : '') ?? '';
       const yd = tickDigits(yt);
       const shownT = yt.filter(inPane);
       if (shownT.length >= 3 || paneH < 30) for (const t of shownT) g.fillText(eng(t, unit, yd), PAD_L - 6, toPy(t));
