@@ -1,5 +1,5 @@
 import { sch, NM, NML, PM, OP } from './_an.mjs';
-import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, dly, drv } from './_reg.mjs';
+import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, steerBlock, dly, drv } from './_reg.mjs';
 
 // Discrete regulators, part 3: inverting / buck-boost family, isolated topologies, interleaving, steps.
 const O = { sch: { W: 13, H: 12, gap: 6 } };
@@ -112,18 +112,17 @@ export default function (def) {
   def({ slug: 'push-pull-voltage-mode-regulator', category: cat, name: 'Discrete push-pull regulator: sawtooth, toggle flip-flop and AND steering',
     description: 'A comparator makes one PWM pulse per sawtooth period (200 kHz); a D flip-flop wired as a toggle alternates the pulses between the two N-channel switches through AND gates fed from a delayed copy of the PWM, so each switch runs at 100 kHz with at most 50 % duty and they never overlap. The centre-tapped 12 V primary and a bridge on the secondary give 5.0 V into 10 Ω.',
     sim: conv(0.0035, 40, 4e-7, 1.5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VCT', 'VCC', 'PWM', 'PWMD'] });
-    S.DC('V1', 'VCT', 12, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
-    S.p('T1', 'xfmr_multi', 2.2, 0.5, 'r', ['DA', 'VCT', 'DB', 'SA', 'SB'], { lp: 200e-6, ratio: 0.75, k: 0.999 }, 'ct_pri');
-    NMOSX(S, 'M1', 1.0, 2.4, 'DA', 'XA', 0, NML); NMOSX(S, 'M2', 2.4, 2.4, 'DB', 'XB', 0, NML);
-    S.D('D1', 'SA', 'P', SK, 3.5, -0.9, 'h'); S.D('D2', 'SB', 'P', SK, 3.5, 1.9, 'h');
-    S.D('D3', 0, 'SA', SK, 4.3, 0.2, 'v'); S.D('D4', 0, 'SB', SK, 4.9, 0.2, 'v');
-    S.R('RN1', 'DA', 'NA', 33, 1.0, -1.2); S.C('CN1', 'NA', 0, 1e-9, 0.3, -1.2, 'v'); S.R('RN2', 'DB', 'NB', 33, 2.4, -1.2); S.C('CN2', 'NB', 0, 1e-9, 3.0, -1.2, 'v');
-    S.L('L1', 'P', 'OUT', 47e-6, 5.4, -0.9, 'h', { dcr: 0.02 });
-    S.C('C1', 'OUT', 0, 100e-6, 6.0, 1.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 6.7, 1.0, 'v');
-    errAmp(S, { out: 'OUT', vout: 5, col: 0.2, row: 5.2, cc: 150e-9, soft: 0.8e-3 });
-    pwm(S, { gate: 'PWM', sup: 'VCC', col: 3.6, row: 5.2, fsw: 2e5 });
-    steer(S, 7, 4.6);
+    const S = sch(c, { abs: true, maxPins: 20, autoLabel: 99, labels: ['VCC', 'PWM', 'XA', 'XB'] });
+    S.DC('V1', 'VCT', 12, 10, 20); S.DC('V5', 'VCC', 5, 10, 34);
+    S.p('T1', 'xfmr_multi', 24, 18, 'r', ['DA', 'VCT', 'DB', 'SA', 'SB'], { lp: 200e-6, ratio: 0.75, k: 0.999 }, 'ct_pri');
+    NMOSX(S, 'M1', 16, 11, 'DA', 'XA', 0, NML); NMOSX(S, 'M2', 16, 27, 'DB', 'XB', 0, NML);
+    S.R('RN1', 'DA', 'NA', 33, 23, 5); S.C('CN1', 'NA', 0, 1e-9, 28, 7, 'v'); S.R('RN2', 'DB', 'NB', 33, 22, 31); S.C('CN2', 'NB', 0, 1e-9, 26, 33, 'v');
+    S.D('D1', 'SA', 'P', SK, 33, 16, 'h'); S.D('D2', 'SB', 'P', SK, 33, 26, 'h');
+    S.D('D3', 0, 'SA', SK, 28, 21, 'V'); S.D('D4', 0, 'SB', SK, 30, 30, 'V');
+    S.L('L1', 'P', 'OUT', 47e-6, 41, 21, 'h', { dcr: 0.02 });
+    S.C('C1', 'OUT', 0, 100e-6, 47, 25, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 51, 25, 'v');
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 55, row: 21, cc: 150e-9, soft: 0.8e-3, fsw: 2e5 });
+    steerBlock(S, 55, 0);
     S.v('V out', 'OUT').v('V drain A', 'DA').v('V drain B', 'DB').v('V pwm', 'PWM').i('I L1', 'L1');
     S.note('Drain A and drain B pulse alternately (toggle flip-flop); each switch conducts at most half of the 200 kHz PWM periods.');
   });
@@ -131,7 +130,7 @@ export default function (def) {
   def({ slug: 'half-bridge-voltage-mode-regulator', category: cat, name: 'Discrete half-bridge regulator with floating gate drives, 24 V to 5 V',
     description: 'Two capacitors split the 24 V input into a 12 V midpoint; the high- and low-side N-channel switches alternately connect one end of the primary (through a DC-blocking capacitor) to the rails, so the transformer sees ±12 V. The PWM comparator, toggle flip-flop and AND gates steer the pulses, floating 10 V sources drive the gates, and the loop holds 5.0 V into 10 Ω.',
     sim: conv(0.0035, 40, 4e-7, 1.5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'VCC', 'PWM', 'PWMD', 'MID'] });
+    const S = sch(c, { ...O.sch, labels: ['VIN', 'VCC', 'PWM', 'XA', 'XB'] });
     S.DC('V1', 'VIN', 24, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
     S.C('CA', 'VIN', 'MID', 100e-6, 1.0, -0.8, 'v'); S.C('CB', 'MID', 0, 100e-6, 1.0, 2.2, 'v');
     S.R('RA', 'VIN', 'MID', 1e6, 0.4, -0.8, 'v'); S.R('RB', 'MID', 0, 1e6, 0.4, 2.2, 'v');
@@ -143,9 +142,8 @@ export default function (def) {
     S.R('RN1', 'SA', 'NA', 33, 4.6, -2.2); S.C('CN1', 'NA', 0, 1e-9, 4.0, -2.2, 'v'); S.R('RN2', 'SB', 'NB', 33, 4.6, 3.2); S.C('CN2', 'NB', 0, 1e-9, 4.0, 3.2, 'v');
     S.L('L1', 'P', 'OUT', 47e-6, 5.7, -0.9, 'h', { dcr: 0.02 });
     S.C('C1', 'OUT', 0, 100e-6, 6.3, 1.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 7.0, 1.0, 'v');
-    errAmp(S, { out: 'OUT', vout: 5, col: 0.2, row: 5.6, cc: 68e-9, soft: 0.8e-3 });
-    pwm(S, { gate: 'PWM', sup: 'VCC', col: 3.6, row: 5.6, fsw: 2e5 });
-    steer(S, 7, 5.0);
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 8.0, row: -0.9, cc: 68e-9, soft: 0.8e-3, fsw: 2e5 });
+    steerBlock(S, 8.0, -3.2);
     S.v('V out', 'OUT').v('V sw', 'SW').v('V primary', 'PA').v('V pwm', 'PWM').i('I L1', 'L1');
     S.note('V sw alternates between 24 V and 0, the primary (V primary) sees +-12 V because C3 blocks the DC.');
   });
@@ -153,7 +151,7 @@ export default function (def) {
   def({ slug: 'full-bridge-voltage-mode-regulator', category: cat, name: 'Discrete full-bridge regulator, diagonal switching, 48 V to 5 V',
     description: 'Four N-channel switches drive the primary in both directions: M1 and M4 conduct on one phase, M2 and M3 on the other, so the 1 µF blocking capacitor and the transformer see ±48 V pulses. The PWM, toggle flip-flop and AND steering make the diagonals alternate with dead time between, floating 10 V sources stand for the gate-drive transformers, and the loop regulates 5.0 V into 10 Ω.',
     sim: conv(0.0035, 60, 4e-7, 1.5e-4) }, c => {
-    const S = sch(c, { ...O.sch, labels: ['VIN', 'VCC', 'PWM', 'PWMD', 'XA', 'XB'] });
+    const S = sch(c, { ...O.sch, labels: ['VIN', 'VCC', 'PWM', 'XA', 'XB'] });
     S.DC('V1', 'VIN', 48, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
     NMOSX(S, 'M1', 1.6, -0.6, 'VIN', 'G1', 'LA'); NMOSX(S, 'M3', 1.6, 2.6, 'LA', 'G3', 0);
     NMOSX(S, 'M2', 3.2, -0.6, 'VIN', 'G2', 'RA'); NMOSX(S, 'M4', 3.2, 2.6, 'RA', 'G4', 0);
@@ -162,13 +160,12 @@ export default function (def) {
     S.C('C3', 'LA', 'PA', 1e-6, 4.6, -0.7, 'h');
     S.p('T1', 'xfmr', 5.6, 0.5, 'r', ['PA', 'RA', 'SA', 'SB'], { lp: 1e-3, ratio: 0.25, k: 0.999 });
     S.D('D1', 'SA', 'P', SK, 6.6, -0.9, 'h'); S.D('D2', 'SB', 'P', SK, 6.6, 1.9, 'h');
-    S.D('D3', 0, 'SA', SK, 7.3, 0.2, 'v'); S.D('D4', 0, 'SB', SK, 7.9, 0.2, 'v');
+    S.D('D3', 0, 'SA', SK, 7.3, 0.2, 'V'); S.D('D4', 0, 'SB', SK, 7.9, 0.2, 'V');
     S.R('RN1', 'SA', 'NA', 33, 6.4, -2.2); S.C('CN1', 'NA', 0, 1e-9, 5.8, -2.2, 'v');
     S.L('L1', 'P', 'OUT', 47e-6, 8.1, -0.9, 'h', { dcr: 0.02 });
     S.C('C1', 'OUT', 0, 100e-6, 8.8, 1.0, 'v', { esr: 0.03 }); S.R('RL', 'OUT', 0, 10, 9.5, 1.0, 'v');
-    errAmp(S, { out: 'OUT', vout: 5, col: 0.2, row: 5.8, cc: 150e-9, soft: 0.8e-3 });
-    pwm(S, { gate: 'PWM', sup: 'VCC', col: 3.6, row: 5.8, fsw: 2e5 });
-    steer(S, 7, 5.2);
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 10.0, row: -0.9, cc: 150e-9, soft: 0.8e-3, fsw: 2e5 });
+    steerBlock(S, 10.0, -3.4);
     S.v('V out', 'OUT').v('V left leg', 'LA').v('V right leg', 'RA').v('V pwm', 'PWM').i('I L1', 'L1');
     S.note('V left leg and V right leg are in antiphase; the primary (PA to RA) sees +48 V, 0, -48 V, 0.');
   });

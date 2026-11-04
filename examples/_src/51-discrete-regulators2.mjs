@@ -1,5 +1,5 @@
 import { sch, NM, NML, PM, OP } from './_an.mjs';
-import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, dly, drv } from './_reg.mjs';
+import { cat, SK, A, CMP, NMOSX, PMOSH, G, conv, errAmp, pwm, vmCtl, ctl, deadBlock, dly, drv } from './_reg.mjs';
 
 // Discrete regulators, part 2: more buck variants and the boost family.
 const LED = { color: 'white', rs: 0.5 };
@@ -37,16 +37,14 @@ export default function (def) {
   def({ slug: 'buck-nmos-synchronous-dead-time-gates', category: cat, name: 'Synchronous buck with N-channel switches and gate-made dead time',
     description: 'Both switches are N-channel. PWM from the comparator is delayed by an RC and a Schmitt buffer; AND(PWM, delayed) drives the high side and NOR(PWM, delayed) the low side, so each switch waits about 80 ns for the other to turn off. Floating 10 V sources stand in for the gate-drive transformer. 12 V to 5 V into 5 Ω.',
     sim: conv(0.012, 14, 2e-7, 5e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'PWM', 'PWMD', 'VCC'] });
+    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['PWM', 'HX', 'LX', 'VCC'] });
     S.DC('V1', 'VIN', 12, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
     NMOSX(S, 'M1', 1.8, -1.0, 'VIN', 'GH', 'SW'); NMOSX(S, 'M2', 1.8, 1.2, 'SW', 'GL', 0);
     drv(S, 'E1', 'GH', 'SW', 'HX', 0.6, -2.4); drv(S, 'E2', 'GL', 0, 'LX', 0.6, 2.4);
     S.L('L1', 'SW', 'OUT', 47e-6, 3.4, 0.1, 'h', { dcr: 0.03 });
     S.C('C1', 'OUT', 0, 100e-6, 4.4, 1.2, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 5, 5.1, 1.2, 'v');
-    errAmp(S, { out: 'OUT', vout: 5, col: 0.2, row: 4.4 });
-    pwm(S, { gate: 'PWM', sup: 'VCC', col: 3.6, row: 4.4 });
-    dly(S, 'A', 'PWM', 'PWMD', 7, 3.6);
-    G(S, 'GA', 'and2', 8.2, 4.4, ['PWM', 'PWMD', 'HX']); G(S, 'GB', 'nor2', 8.2, 5.4, ['PWM', 'PWMD', 'LX']);
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 5, col: 6.0, row: 0.1 });
+    deadBlock(S, 6.0, 1.6, 'HX', 'LX');
     S.v('V out', 'OUT').v('V sw', 'SW').v('V hx', 'HX').v('V lx', 'LX').i('I L1', 'L1');
     S.note('HX (high-side drive) and LX (low-side drive) never overlap: AND and NOR of PWM with its delayed copy.');
   });
@@ -152,17 +150,15 @@ export default function (def) {
   def({ slug: 'boost-synchronous-dead-time-gates', category: cat, name: 'Synchronous boost: P-channel rectifier switch and gate-made dead time',
     description: 'The boost diode is replaced by a P-channel MOSFET whose source is the output: it conducts whenever the N-channel switch is off. AND and NOR gates on the PWM and a delayed copy create the dead time that keeps the two from conducting together, and floating 10 V sources drive the gates. 5 V to 12 V into 24 Ω.',
     sim: conv(0.012, 16, 4e-7, 5e-4) }, c => {
-    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'VCC', 'PWM', 'PWMD'] });
+    const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VCC', 'PWM', 'LX', 'PX'] });
     S.DC('V1', 'VIN', 5, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
     S.L('L1', 'VIN', 'SW', 47e-6, 1.6, -0.9, 'h', { dcr: 0.03 });
     NMOSX(S, 'M1', 2.4, 0.9, 'SW', 'GL', 0, NML);
     PMOSH(S, 'M2', 3.6, -0.9, 'SW', 'GP', 'OUT', PM);
     drv(S, 'E1', 'GL', 0, 'LX', 0.6, 2.6); drv(S, 'E2', 'OUT', 'GP', 'PX', 3.6, 2.6);
     S.C('C1', 'OUT', 0, 100e-6, 5.0, 0.9, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 24, 5.7, 0.9, 'v');
-    errAmp(S, { out: 'OUT', vout: 12, col: 0.2, row: 4.6, cc: 680e-9, soft: 3e-3 });
-    pwm(S, { gate: 'PWM', sup: 'VCC', col: 3.6, row: 4.6 });
-    dly(S, 'A', 'PWM', 'PWMD', 7, 3.8);
-    G(S, 'GA', 'and2', 8.2, 4.6, ['PWM', 'PWMD', 'LX']); G(S, 'GB', 'nor2', 8.2, 5.6, ['PWM', 'PWMD', 'PX']);
+    ctl(S, { out: 'OUT', gate: 'PWM', sup: 'VCC', vout: 12, col: 6.6, row: 0.9, cc: 680e-9, soft: 3e-3 });
+    deadBlock(S, 6.6, 2.6, 'LX', 'PX');
     S.v('V out', 'OUT').v('V sw', 'SW').v('V lx', 'LX').v('V px', 'PX').i('I L1', 'L1');
     S.note('LX turns the N switch on, PX the P rectifier; they are never high together (dead time from the delayed PWM).');
   });

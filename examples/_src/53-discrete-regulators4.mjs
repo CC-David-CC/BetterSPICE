@@ -59,7 +59,7 @@ export default function (def) {
     S.D('D1', 0, 'SW', SK, 2.4, 0.6, 'v');
     S.L('L1', 'SW', 'OUT', 47e-6, 3.2, -0.8, 'h', { dcr: 0.03 });
     S.C('C1', 'OUT', 0, 100e-6, 4.2, 0.6, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 5, 4.9, 0.6, 'v');
-    vmCtl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: 5, col: 0.2, row: 3.4, flip: true, soft: 10e-3 });
+    ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: 5, col: 5.8, row: -0.8, flip: true, soft: 10e-3 });
     S.R('RU1', 'VIN', 'VD', 22000, 7.0, -0.8, 'v'); S.R('RU2', 'VD', 0, 10000, 7.0, 1.2, 'v'); S.DC('VU', 'REFU', 2.5, 7.8, 1.6);
     S.p('UUV', 'comparator', 8.4, 0.2, 'r', ['REFU', 'VD', 'UV', 'VCC', 0], { hyst: 0.3, tpd: 1e-6 });
     S.p('SUV', 'vswitch', 9.8, 1.4, 'r', ['COMP', 0, 'UV', 0], { von: 2.5, voff: 2.0, ron: 0.01, roff: 1e12 });

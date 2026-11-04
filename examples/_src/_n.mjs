@@ -40,6 +40,8 @@ export function sch(c, o = {}) {
       const dev = DEVICES[type];
       if (!dev) throw new Error(`${c.meta.slug}: unknown type ${type}`);
       let rel, body;
+      // a vertical two-pin part whose first pin is ground would hang its ground symbol over its own body: flip it (agent AP)
+      if (dev.two && ori === 'v' && isGnd(nets[0]) && !isGnd(nets[1])) ori = 'V';
       if (dev.two) {
         rel = TWO[ori || 'h'];
         body = [Math.min(rel[0][0], rel[1][0]), Math.min(rel[0][1], rel[1][1]), Math.max(rel[0][0], rel[1][0]), Math.max(rel[0][1], rel[1][1])];

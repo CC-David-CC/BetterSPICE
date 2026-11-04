@@ -72,3 +72,21 @@ export function ctl(S, o) {
   }
   S.end();
 }
+
+/** Steering block for push-pull / bridge converters (agent AP): RC delay and Schmitt buffer make PWMD from PWM, a D flip-flop wired as a toggle
+ *  makes Q / QN, two AND gates give XA = Q and PWMD, XB = QN and PWMD. Same parts, ids and nets as dly(S,'A',...) plus the flip-flop and gates. */
+export function steerBlock(S, col, row) {
+  S.block(col, row);
+  S.R('RDA', 'PWM', 'DLA', 1000, 2, 0); S.C('CDA', 'DLA', 0, 100e-12, 4, 4, 'v'); G(S, 'BDA', 'buf_st', 9, 0, ['DLA', 'PWMD']);
+  S.p('FF', 'dff', 3, 12, 'r', ['QN', 'PWM', 'Q', 'QN'], { tpd: 1e-8 });
+  G(S, 'GA', 'and2', 16, 10, ['Q', 'PWMD', 'XA']); G(S, 'GB', 'and2', 16, 16, ['QN', 'PWMD', 'XB']);
+  S.end();
+}
+
+/** Dead-time steering block (agent AP): PWM -> RC -> Schmitt buffer = PWMD; AND(PWM, PWMD) -> net a, NOR(PWM, PWMD) -> net b. Same parts and ids as dly + two gates. */
+export function deadBlock(S, col, row, a, b) {
+  S.block(col, row);
+  S.R('RDA', 'PWM', 'DLA', 1000, 2, 0); S.C('CDA', 'DLA', 0, 100e-12, 4, 4, 'v'); G(S, 'BDA', 'buf_st', 9, 0, ['DLA', 'PWMD']);
+  G(S, 'GA', 'and2', 16, 8, ['PWM', 'PWMD', a]); G(S, 'GB', 'nor2', 16, 14, ['PWM', 'PWMD', b]);
+  S.end();
+}
