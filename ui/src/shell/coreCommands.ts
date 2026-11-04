@@ -40,15 +40,26 @@ async function exportNetlist() {
   const gone = fl?.missing.length ? ` · sheet${fl.missing.length > 1 ? 's' : ''} ${fl.missing.join(', ')} not loaded, left out` : '';
   const name = (docTitle.value || r.name || 'circuit').replace(/\.bsc$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '.cir';
   try {
-    const { exportSpiceNetlist } = await import('@/engine/wasm');
-    const { text, left } = await exportSpiceNetlist(d);
+    const { exportSpiceNetlist, notExported } = await import('@/engine/wasm');
+    // desktop: parts with vendor models go in as Simulate runs them (the deck with their definitions); the engine's own
+    // export only writes a comment for them, and the toast said "Exported" over a netlist without those parts
+    let deck: string | null = null;
+    if (D.isDesktop()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      try { deck = await invoke<string | null>('export_accurate_deck', { json: JSON.stringify(d), path: C.filePath.peek() }); }
+      catch (e) { throw Object.assign(new Error(typeof e === 'string' ? e : 'The vendor models could not be read.'), { diags: Array.isArray(e) ? e : [] }); }
+    }
+    const { text, left } = deck !== null ? { text: deck, left: [] as string[] } : await exportSpiceNetlist(d);
+    const skipped = notExported(text);
+    const out = skipped.length ? ` · not in the netlist: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ` and ${skipped.length - 6} more` : ''} (${D.isDesktop() ? 'no ngspice form' : 'the desktop app writes vendor models; this browser cannot read them'})` : '';
+    const long = gone || out ? 9000 : undefined;
     if (D.isDesktop()) {
       const path = await D.saveFile(text, null, name, [{ name: 'SPICE netlist', extensions: ['cir', 'sp', 'net'] }]);
       if (!path) return;
-      showToast(`Exported ${path.split(/[\\/]/).pop()}${left.length ? ` · left out ${left.length} symbol-only part(s)` : ''}${gone}`, gone ? 8000 : undefined);
+      showToast(`Exported ${path.split(/[\\/]/).pop()}${left.length ? ` · left out ${left.length} symbol-only part(s)` : ''}${out}${gone}`, long);
     } else {
       downloadText(name, text, 'text/plain');
-      showToast(`Exported ${name}${left.length ? ` · left out ${left.length} symbol-only part(s): ${left.join(', ')}` : ''}${gone}`, gone ? 8000 : undefined);
+      showToast(`Exported ${name}${left.length ? ` · left out ${left.length} symbol-only part(s): ${left.join(', ')}` : ''}${out}${gone}`, long);
     }
     logActivity('user', `Exported SPICE netlist ${name}`);
   } catch (e) {

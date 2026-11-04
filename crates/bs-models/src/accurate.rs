@@ -376,6 +376,16 @@ pub fn accurate_deck(c: &Circuit, base_dir: &Path, analyses: &[&str]) -> Result<
     Ok((s, d))
 }
 
+/// The netlist File > Export SPICE netlist writes for a circuit with vendor models: the deck Simulate runs, without an
+/// analysis card. `None` when the circuit has no such part (the plain export is the same netlist then).
+pub fn export_deck_json(json: &str, base_dir: &Path) -> Result<Option<String>, Vec<Diag>> {
+    let c = bs_engine::load(json)?;
+    if !needs_accurate(&c) {
+        return Ok(None);
+    }
+    Ok(Some(accurate_deck(&c, base_dir, &[])?.0))
+}
+
 /// One ngspice option assignment from a circuit file (`rshunt=1e10`): a letter-led name, `=`, a plain value.
 fn option_word(w: &str) -> bool {
     let Some((k, v)) = w.split_once('=') else { return false };
@@ -980,6 +990,21 @@ pub fn simulate_accurate(json: &str, analysis: &str, params: &serde_json::Value,
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn export_deck_holds_the_vendor_definition() {
+        let dir = std::env::temp_dir().join(format!("bs_export_deck_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("v.lib"), "* vendor\n.subckt BUF in out vcc vee\nE1 out 0 in 0 1\nR1 vcc vee 10k\n.ends\n").unwrap();
+        let json = r#"{"bsc":1,"name":"x","sim":{},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G1","type":"gnd","pins":[[0,4]]},
+          {"id":"U1","type":"subckt","pins":[[0,0],[8,0],[0,4],[0,4]],"p":{"model":"BUF","lib":"v.lib","pinmap":[0,1,2,3]}}],"wires":[],"labels":[],"probes":[]}"#;
+        let deck = super::export_deck_json(json, &dir).unwrap().expect("a vendor part needs the deck");
+        assert!(deck.to_ascii_uppercase().contains(".SUBCKT BUF"), "{deck}");
+        assert!(!deck.contains("not exported"), "{deck}");
+        let plain = r#"{"bsc":1,"name":"x","sim":{},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G1","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[],"probes":[]}"#;
+        assert!(super::export_deck_json(plain, &dir).unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     /// Bad numbers are refused before a deck exists, as in the built-in engine's path.

@@ -379,6 +379,11 @@ export class WasmEngine implements LiveEngine {
   dispose() { try { this.eng?.free?.(); } catch { /* already freed */ } this.eng = null; }
 }
 
+/** Parts a netlist leaves out: the export writes a comment for each ("* X1 (subckt) on N1 N2: approximate-class model, not exported"). */
+export function notExported(text: string): string[] {
+  return [...text.matchAll(/^\* (\S+) \([^)]*\)[^:\n]*: approximate-class model, not exported$/gm)].map(m => m[1]);
+}
+
 /** ngspice netlist of a circuit through the WASM engine's exportSpice (File → Export SPICE netlist). Parts the engine
  *  does not simulate are left out and listed in a comment at the top. Throws Diag[] (as an Error with .diags) on failure. */
 export async function exportSpiceNetlist(doc: BscDoc): Promise<{ text: string; left: string[] }> {

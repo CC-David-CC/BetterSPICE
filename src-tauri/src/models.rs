@@ -21,6 +21,19 @@ pub async fn simulate_accurate(json: String, analysis: String, params: Option<Va
     }
 }
 
+/// `export_accurate_deck({ json, path? })`: the netlist with the vendor definitions spliced in, for File > Export SPICE
+/// netlist; null when the circuit has no vendor-model part. `path` is the circuit's file, for models next to it.
+#[tauri::command]
+pub async fn export_accurate_deck(json: String, path: Option<String>) -> Result<Option<String>, Value> {
+    let base = path.as_deref().and_then(|p| std::path::Path::new(p).parent()).filter(|p| p.is_absolute()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    let res = tauri::async_runtime::spawn_blocking(move || bs_models::accurate::export_deck_json(&json, &base)).await;
+    match res {
+        Ok(Ok(v)) => Ok(v),
+        Ok(Err(diags)) => Err(serde_json::to_value(diags).unwrap_or(Value::Null)),
+        Err(e) => Err(Value::String(format!("The netlist export thread crashed: {e}. Save the circuit and report it with the file attached."))),
+    }
+}
+
 #[tauri::command]
 pub async fn needs_accurate(json: String) -> Result<bool, Value> {
     match bs_models::accurate::needs_accurate_json(&json) {
