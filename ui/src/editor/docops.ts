@@ -1024,6 +1024,9 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
       if (doc.graphics) nd.graphics = doc.graphics.filter((_, i) => !sel.has(graphicId(i)));
       if (doc.buses) nd.buses = doc.buses.filter(w => !sel.has(busId(w)));
       if (doc.busEntries) nd.busEntries = doc.busEntries.filter(e => !sel.has(busEntryId(e)));
+      // nothing left to read: the probes go too (Ctrl+A, which leaves probes out, then Del left a ring on an empty sheet
+      // and a trace that reads nothing)
+      if (!parts.length && !wires.length && !labels.length && !nd.power?.length && !nd.globals?.length && !nd.ports?.length && !nd.sheets?.length) nd.probes = [];
       const kind: ChangeKind = n ? 'topology' : 'meta';
       return { doc: nd, summary: `Deleted ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind };
     }
