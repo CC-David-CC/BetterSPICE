@@ -1,4 +1,5 @@
 import { sch, OP } from './_an.mjs';
+import { hsch } from './_hier.mjs';
 
 // More gate-level circuits and two more converter circuits (agent AN, 2026-11-04).
 const F = 1000, P = 0.5 / F;
@@ -49,7 +50,7 @@ export default function (def) {
   def({ slug: 'alu-4bit-gates-and-multiplexers', category: 'Gate-level logic', name: '4-bit ALU: AND, OR, XOR and ADD with a multiplexer per bit',
     description: 'Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010; B counts 0 to 15 while the operation steps through all four, 64 combinations in all.',
     sim: ms(64) }, c => {
-    const S = sch(c, { ...OPT, labels: ['VCC'] });
+    const S = hsch(c, { ...OPT, labels: ['VCC'] }, { 'Bit 0': [/^F0/, 'OR0', 'MX0'], 'Bit 1': [/^F1/, 'OR1', 'MX1'], 'Bit 2': [/^F2/, 'OR2', 'MX2'], 'Bit 3': [/^F3/, 'OR3', 'MX3'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VO0', 'OP0', F / 16, 0, 0.9); SQ(S, 'VO1', 'OP1', F / 32, 0, 1.8); SUP(S, 0, 2.8);
     S.p('CNT', 'counter4', 1.6, 0.4, 'r', ['CLK', 'B0', 'B1', 'B2', 'B3']);
     const a = [0, 1, 0, 1]; const A = (i) => (a[i] ? 'VCC' : 0);
@@ -65,7 +66,7 @@ export default function (def) {
   def({ slug: 'hamming-7-4-error-correcting-code-gates', category: 'Gate-level logic', name: 'Hamming (7,4) code: encoder, error injector and single-error corrector from XOR gates',
     description: 'Three parity bits protect four data bits so that any single flipped bit among the seven can be found and repaired: the syndrome (three XORs of the received bits) is the binary position of the error. A counter supplies the data (0 to 15), a second counter chooses which of the seven transmitted bits is flipped (or none); the decoded data equals the original in all 128 combinations and the error flag is high exactly when a bit was flipped.',
     sim: ms(128) }, c => {
-    const S = sch(c, { ...OPT, labels: ['VCC', 'D1', 'D2', 'D3', 'D4', 'E0', 'E1', 'E2'] });
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'D1', 'D2', 'D3', 'D4', 'E0', 'E1', 'E2'], grid: { 'Error injector': 6 } }, { 'Parity encoder': [/^XP\d/], 'Error injector': [/^NE\d/, /^EH\d/, /^XR\d/], 'Syndrome': [/^XS\d/, /^NS\d/], 'Corrector': [/^DS\d/, 'FL', /^XC\d/] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VCK2', 'CK2', F / 16, 0, 0.9); SUP(S, 0, 1.8);
     S.p('C1', 'counter4', 1.6, -0.2, 'r', ['CLK', 'D1', 'D2', 'D3', 'D4']); S.p('C2', 'counter4', 1.6, 1.8, 'r', ['CK2', 'E0', 'E1', 'E2', 'NC4']);
     const x = (id, a, b, o, col, row) => G(S, id, 'xor2', col, row, [a, b, o]);
