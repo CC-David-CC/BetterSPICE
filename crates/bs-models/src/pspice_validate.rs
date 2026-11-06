@@ -566,6 +566,67 @@ fn combined_generic(file: &std::path::Path, es: &[&Entry]) -> Circ {
     Circ { lines: l, group: None }
 }
 
+/// The global parameter a PSpice error names ("Undefined parameter: Steady_State."), if any.
+fn undefined_param(c: &CircOut) -> Option<String> {
+    c.errors.iter().find_map(|m| m.split("Undefined parameter:").nth(1).map(|x| x.trim().trim_end_matches('.').to_string())).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+}
+
+/// Add the `.PARAM` card for `nm` to the entry (and to the run's learned cards); false when it already has one.
+fn add_param(e: &mut Entry, nm: &str) -> bool {
+    if e.params.len() >= 12 || e.params.iter().any(|p| p.to_ascii_lowercase().starts_with(&format!(".param {}=", nm.to_ascii_lowercase()))) {
+        return false;
+    }
+    let card = format!(".PARAM {nm}={}", param_default(nm));
+    if let Ok(mut l) = LEARNED.lock() {
+        if !l.iter().any(|c| c.eq_ignore_ascii_case(&card)) {
+            l.push(card.clone());
+        }
+    }
+    e.params.push(card);
+    true
+}
+
+/// Find the global parameters the encrypted bodies need before the class benches run. PSpice stops a batch at every circuit that
+/// fails, so a bench of 100+ pin orders that all die on the same `Undefined parameter` costs a PSpice restart each (minutes, and a
+/// result that depends on the time limit and on the neighbours in the batch). One operating-point circuit per entry shows the
+/// missing parameters; the entries that name one get its card and are probed again.
+fn probe_params(entries: &mut [Entry], per_circ: Duration) {
+    for _ in 0..14 {
+        let mut circs: Vec<Circ> = vec![];
+        let mut who: Vec<usize> = vec![];
+        for (i, e) in entries.iter().enumerate() {
+            if e.out.is_some() {
+                continue;
+            }
+            let b = ic::generic_bench(e.pins.len().max(1)).remove(0);
+            let mut c = pspice::bench_circ_libs(&b, &e.libs, 'X', &e.name);
+            let mut cards: Vec<String> = e.params.clone();
+            if let Ok(l) = LEARNED.lock() {
+                cards.extend(l.iter().filter(|p| !e.params.iter().any(|q| q.eq_ignore_ascii_case(p))).cloned());
+            }
+            for (k, p) in cards.iter().enumerate() {
+                c.lines.insert(k, p.clone());
+            }
+            c.group = Some(i);
+            circs.push(c);
+            who.push(i);
+        }
+        if circs.is_empty() {
+            return;
+        }
+        let Ok(res) = pspice::run_batch(&circs, per_circ, false) else { return };
+        let mut any = false;
+        for (k, &i) in who.iter().enumerate() {
+            if let Some(nm) = undefined_param(&res[k]) {
+                any |= add_param(&mut entries[i], &nm);
+            }
+        }
+        if !any {
+            return;
+        }
+    }
+}
+
 /// Run `chunk` entries to completion (several PSpice processes, each with many circuits).
 fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
     // combined operating point of the generic entries of each file
@@ -597,6 +658,7 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
             }
         }
     }
+    probe_params(entries, per_circ);
     for e in entries.iter_mut() {
         if e.out.is_none() {
             plan(e);
@@ -712,7 +774,7 @@ pub fn validate_jobs(mut jobs: Vec<Job>, threads: usize, chunk: usize, quick: bo
     let chunks: Vec<Vec<Job>> = jobs.chunks(chunk.max(1)).map(|c| c.to_vec()).collect();
     let queue = Mutex::new(chunks.into_iter());
     let sink = Mutex::new(&mut on_result);
-    let per = Duration::from_secs(std::env::var("BSPICE_PSPICE_TIMEOUT").ok().and_then(|s| s.parse().ok()).unwrap_or(60));
+    let per = Duration::from_secs(std::env::var("BSPICE_PSPICE_TIMEOUT").ok().and_then(|s| s.parse().ok()).unwrap_or(180));
     std::thread::scope(|s| {
         for _ in 0..threads.max(1) {
             s.spawn(|| {
