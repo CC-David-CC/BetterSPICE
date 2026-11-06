@@ -164,6 +164,16 @@ impl DiodeModel {
         self.temp.unwrap_or(REFTEMP + self.dtemp)
     }
 
+    /// The temperature (deg C) and the unfloored junction potential (V) when the potential has vanished at the part's
+    /// temperature (below 10 mV), else None. See [`temp_update`](Self::temp_update).
+    pub fn vanished_potential(&self) -> Option<(f64, f64)> {
+        if self.cj0 <= 0.0 {
+            return None;
+        }
+        let t = self.temp_update(1e-3);
+        (t.pot_raw < 0.01).then(|| (self.temp_k() - 273.15, t.pot_raw))
+    }
+
     /// ngspice `.model` parameters (every value explicit so ngspice defaults never differ).
     pub fn spice_params(&self) -> String {
         let f = crate::export::num;
@@ -312,6 +322,16 @@ impl DiodeModel {
             tjctswcap = jswcap * (1.0 + self.ctp * (temp - REFTEMP));
         }
 
+        // The junction potential falls with temperature (about -2 mV/K): a Schottky-like VJ of 0.35 V is below zero at 147 C.
+        // ngspice then takes pow() of a negative base (NaN: "Timestep too small" in a transient), and the capacitance here
+        // made DC sweeps E_SINGULAR. Keep it positive; `pot_raw` lets the checks say so.
+        let pot_raw = tjctpot;
+        const POT_MIN: f64 = 0.01;
+        if self.tlevc == 0 || self.tlevc == 1 {
+            tjctpot = tjctpot.max(POT_MIN);
+            tjctswpot = tjctswpot.max(POT_MIN);
+        }
+
         let eg = self.eg;
         let (tsat, tsatsw, ttun, ttunsw, trec);
         if self.tlev == 0 || self.tlev == 1 {
@@ -383,6 +403,7 @@ impl DiodeModel {
             tgrad,
             tjctcap,
             tjctpot,
+            pot_raw,
             tjctswcap,
             tjctswpot,
             tf1,
@@ -417,6 +438,8 @@ struct DioT {
     tgrad: f64,
     tjctcap: f64,
     tjctpot: f64,
+    /// `tjctpot` before the floor (negative: the junction potential vanished at this temperature)
+    pot_raw: f64,
     tjctswcap: f64,
     tjctswpot: f64,
     tf1: f64,

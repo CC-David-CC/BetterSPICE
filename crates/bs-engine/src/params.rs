@@ -443,6 +443,19 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
     if part.kind == crate::devices::xfmr_wdg::KIND {
         crate::devices::xfmr_wdg::check_part(part, out);
     }
+    if matches!(part.kind.as_str(), "diode" | "led") && part.has("temp") && (part.has("cjo") || part.has("cj0")) {
+        if let Some((t, pot)) = crate::devices::semi::DiodeModel::from_part(part, part.kind == "led").vanished_potential() {
+            out.push(
+                Diag::warning(
+                    "W_PARAM",
+                    format!("{}: the junction potential vj has fallen to {:.3} V at {t:.0} degC (about -2 mV per kelvin), so the depletion capacitance is undefined; ngspice returns NaN here and stops. The engine keeps it at 0.01 V.", part.id, pot),
+                    format!("Raise vj of {} (a Schottky diode at {t:.0} degC needs 0.5 V or more) or lower its temperature.", part.id),
+                )
+                .with_parts([part.id.clone()])
+                .with_at(part.pins.first().copied()),
+            );
+        }
+    }
     for s in specs_of(part) {
         let Some(v) = part.p.get(s.key) else { continue };
         let x = match v {
