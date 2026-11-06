@@ -748,7 +748,9 @@ fn cmd_report(args: &Args) -> ExitCode {
             }
         },
         Err(m) => {
-            print_diags(Some(file), &[DiagJson::error("E_REPORT", m, "Fix the circuit diagnostics first (bspice validate).")]);
+            // the message says what is wrong; the fix follows from it (an FFT probe that is not there is not a circuit diagnostic)
+            let fix = if m.contains("FFT probe") { "Name a probe that exists in the circuit, or drop --fft." } else { "Fix the circuit diagnostics first (bspice validate)." };
+            print_diags(Some(file), &[DiagJson::error("E_REPORT", m, fix)]);
             ExitCode::from(1)
         }
     }

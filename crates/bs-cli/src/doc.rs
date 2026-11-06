@@ -476,7 +476,13 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
         "label" => {
             let name = op.get("name").and_then(|v| v.as_str()).ok_or_else(|| e("Op label needs \"name\"."))?.to_string();
             let at = need_pt(op, "at")?;
-            doc["labels"].as_array_mut().unwrap().push(json!({"name": name, "at": at}));
+            let mut lab = json!({"name": name, "at": at});
+            // a hand-set direction (r, l, u, d), as the editor's label op keeps it
+            if let Some(dir) = op.get("dir").and_then(|v| v.as_str()).filter(|d| matches!(*d, "r" | "l" | "u" | "d")) {
+                lab["dir"] = json!(dir);
+                lab["dirHand"] = json!(true);
+            }
+            doc["labels"].as_array_mut().unwrap().push(lab);
             normalize_wires(doc);
             Ok(out(format!("Label {name} at ({}, {})", at[0], at[1]), vec![]))
         }
@@ -659,6 +665,16 @@ mod tests {
         }
         apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "id": format!("R{}", u64::MAX), "at": [8, 0]}})]).unwrap();
         apply_ops(&mut d, &[json!({"op": "add", "part": {"type": "res", "at": [12, 0]}})]).unwrap();
+    }
+
+    /// BF-08: a label op keeps a hand-set direction like the editor's, and ignores a direction that is not one.
+    #[test]
+    fn label_op_keeps_a_hand_set_direction() {
+        let mut d = empty_doc("t");
+        apply_ops(&mut d, &[json!({"op": "label", "name": "A", "at": [0, 0], "dir": "u"}), json!({"op": "label", "name": "B", "at": [4, 0], "dir": "x"}), json!({"op": "label", "name": "C", "at": [8, 0]})]).unwrap();
+        let l = d["labels"].as_array().unwrap();
+        assert_eq!((l[0]["dir"].as_str(), l[0]["dirHand"].as_bool()), (Some("u"), Some(true)));
+        assert!(l[1].get("dir").is_none() && l[2].get("dir").is_none());
     }
 
     #[test]
