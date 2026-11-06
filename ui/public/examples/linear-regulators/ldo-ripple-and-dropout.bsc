@@ -25,5 +25,10 @@
     {"label":"V in","kind":"v","at":[2,2]},
     {"label":"V out","kind":"v","at":[26,2]},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15,8],"text":"V1 is 4.5 V with 1 V\namplitude at 100 Hz;\nCI (1 uF) decouples\nthe input.","explain":true},
+    {"kind":"text","at":[3,-1],"text":"U1 is a 3.3 V LDO with\n250 mV dropout and 65 dB\nPSRR: it needs IN above\n3.55 V to regulate.","explain":true},
+    {"kind":"text","at":[15,5],"text":"On the dips the\noutput follows V in\n- 0.25 V. RL (33\nohm) draws 0.1 A.","explain":true}
   ]
 }

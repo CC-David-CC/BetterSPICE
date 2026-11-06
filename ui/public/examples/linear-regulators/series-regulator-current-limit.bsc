@@ -41,5 +41,10 @@
     {"label":"V out","kind":"v","at":[24,11]},
     {"label":"V e1","kind":"v","at":[15,23]},
     {"label":"I rs","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,14],"text":"Z1 (6.8 V) sets Q1's\nbase; R1 (1k) biases\nit. OUT is about 5.8\nV: Z1 less one V be\nand the drop in RS.","explain":true},
+    {"kind":"text","at":[14,26],"text":"Q2 senses the voltage across RS (4.7 ohm). At 0.7 V,\ni.e. 0.7 / 4.7 = 150 mA, Q2 steals Q1's base drive.","explain":true},
+    {"kind":"text","at":[31,25],"text":"RL1 (100 ohm) is the normal\nload. At 10 ms VP closes SW\nfor 5 ms and adds RL2 (4\nohm): the output collapses\nbut I RS stays near 150 mA.","explain":true}
   ]
 }

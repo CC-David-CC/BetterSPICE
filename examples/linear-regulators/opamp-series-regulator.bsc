@@ -32,5 +32,11 @@
     {"label":"V in","kind":"v","at":[2,2]},
     {"label":"V out","kind":"v","at":[32,8]},
     {"label":"V FB","kind":"v","at":[24,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,1],"text":"V1 is 12 V with 1 V of 100 Hz ripple.","explain":true},
+    {"kind":"text","at":[12,10],"text":"VR (1.25 V) is the\nreference. U1 drives Q1\nuntil FB equals it.","explain":true},
+    {"kind":"text","at":[20,5],"text":"Q1 is an emitter follower.\nR1 (3k) and R2 (1k) divide\nOUT by 4: OUT = 1.25 V x (1\n+ 3k / 1k) = 5 V.","explain":true},
+    {"kind":"text","at":[22,3],"text":"The loop gain fights the ripple.\nRL (50 ohm) draws 0.1 A.","explain":true}
   ]
 }

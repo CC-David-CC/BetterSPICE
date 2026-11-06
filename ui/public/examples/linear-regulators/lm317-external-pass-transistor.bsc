@@ -41,5 +41,10 @@
     {"label":"V out","kind":"v","at":[24,21]},
     {"label":"V in2","kind":"v","at":[10,13]},
     {"label":"I rb","kind":"i","part":"RB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,9],"text":"RB (10 ohm) in series with the LM317 input.\nAt about 70 mA it drops 0.7 V, Q1 (PNP)\nturns on and carries the rest of the load.","explain":true},
+    {"kind":"text","at":[18,17],"text":"U1 with R1 (240 ohm) and\nR2 (720 ohm) sets 5 V.","explain":true},
+    {"kind":"text","at":[20,26],"text":"RL1 (50 ohm) is always\non. Every 5 ms VP closes\nSW and adds RL2 (5.6\nohm): the load goes from\n0.1 A to about 1 A.","explain":true}
   ]
 }

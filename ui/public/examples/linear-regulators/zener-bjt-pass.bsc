@@ -28,5 +28,10 @@
     {"label":"V base","kind":"v","at":[8,6]},
     {"label":"V out","kind":"v","at":[22,8]},
     {"label":"I zener","kind":"i","part":"DZ"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,9],"text":"R1 (680 ohm) feeds\nthe zener DZ (5.6\nV), about 9 mA. DZ\nholds Q1's base at\n5.6 V.","explain":true},
+    {"kind":"text","at":[15,3],"text":"Q1 is an emitter\nfollower: OUT is one\nV be (0.65 V) below\nthe base, near 5 V.","explain":true},
+    {"kind":"text","at":[10,0],"text":"The load current (RL 50 ohm, 100 mA)\ncomes from Q1, not from the zener,\nwhich carries only the base current.","explain":true}
   ]
 }

@@ -31,5 +31,10 @@
     {"label":"V raw","kind":"v","at":[24,2]},
     {"label":"V out","kind":"v","at":[40,2]},
     {"label":"I C1","kind":"i","part":"C1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,0],"text":"V1 is 12 V rms (17 V peak, 50 Hz). D1 to D4\nrectify both half cycles, giving 100 Hz\npulses on VRAW.","explain":true},
+    {"kind":"text","at":[3,3],"text":"C1 (1000 uF) holds VRAW at 14.3 to\n15.2 V: 0.9 V of ripple at 0.1 A.","explain":true},
+    {"kind":"text","at":[27,12],"text":"U1 is a 5 V regulator that needs 2 V\nheadroom (VRAW over 7 V). The 5 V output\nstays flat. RL (50 ohm) draws 0.1 A.","explain":true}
   ]
 }

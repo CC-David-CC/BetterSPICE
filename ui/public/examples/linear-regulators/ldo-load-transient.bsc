@@ -26,5 +26,10 @@
   "probes": [
     {"label":"V out","kind":"v","at":[20,11]},
     {"label":"I load","kind":"i","part":"IL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,15],"text":"U1 is a fixed 3.3 V\nLDO (dropout 0.3 V,\n1 A limit) from 5 V.\nC1 (4.7 uF) is its\ninput capacitor.","explain":true},
+    {"kind":"text","at":[22,18],"text":"IL is a load current\nsource: 20 mA to 500\nmA in 0.2 us edges,\nevery 100 us (5 kHz\nsquare wave).","explain":true},
+    {"kind":"text","at":[9,26],"text":"C2 (10 uF, 0.1 ohm ESR) supplies the edge: V\nout dips about 10 mV and recovers.","explain":true}
   ]
 }

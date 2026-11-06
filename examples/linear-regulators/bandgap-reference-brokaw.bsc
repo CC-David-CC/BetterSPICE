@@ -40,5 +40,11 @@
     {"label":"V ref","kind":"v","at":[18,24]},
     {"label":"V a","kind":"v","at":[12,25]},
     {"label":"V b","kind":"v","at":[12,23]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,18],"text":"V1 sweeps the supply from 4\nV to 14 V at 50 Hz. REF\nshould hardly move.","explain":true},
+    {"kind":"text","at":[16,12],"text":"Q2 has 8 times the emitter area of Q1 (IS 8\nfA against 1 fA). At equal currents their V\nbe differ by 26 mV x ln 8 = 54 mV, and R3\n(1k) turns that into a 54 uA current.","explain":true},
+    {"kind":"text","at":[21,17],"text":"U1 forces nodes A and B\nequal through equal RA and\nRB (10k). REF = V be1 + 10k\nx 54 uA = 0.65 + 0.54: the\nrun gives 1.18 V.","explain":true},
+    {"kind":"text","at":[31,9],"text":"RSU (10 Mohm)\ninjects a trickle\ninto A so the loop\ncannot stay in its\nzero-current state.","explain":true}
   ]
 }

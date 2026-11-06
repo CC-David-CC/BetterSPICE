@@ -38,5 +38,11 @@
     {"label":"V in","kind":"v","at":[8,16]},
     {"label":"V out","kind":"v","at":[25,16]},
     {"label":"V drive","kind":"v","at":[18,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,23],"text":"V1 sweeps IN from 3 V to\n5.5 V at 25 Hz. U1 is\npowered from IN.","explain":true},
+    {"kind":"text","at":[20,21],"text":"RF1 and RF2 (10k\neach) halve OUT. U1\ncompares it with VR\n= 1.65 V, so OUT =\n3.3 V.","explain":true},
+    {"kind":"text","at":[13,27],"text":"U1 drives the PNP Q1 through RD\n(470 ohm). Q1 collector goes to\nOUT: it can saturate, so dropout\nis tens of mV, not a V be.","explain":true},
+    {"kind":"text","at":[28,22],"text":"C1 (10 uF, 1 ohm ESR)\nstabilises the loop. RL\n(33 ohm) draws 100 mA.\nBelow about 3.35 V in,\nOUT follows IN.","explain":true}
   ]
 }

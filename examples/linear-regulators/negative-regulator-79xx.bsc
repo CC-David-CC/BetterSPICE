@@ -27,5 +27,10 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,10]},
     {"label":"V out","kind":"v","at":[22,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,16],"text":"V1 moves IN between\n-15 V and -9 V at 50\nHz. C1 (10 uF) is\nthe input capacitor.","explain":true},
+    {"kind":"text","at":[9,7],"text":"U1 is a 5 V negative regulator (7905 style, 2 V\ndropout): its output stays at -5 V, with IN at least\n2 V more negative.","explain":true},
+    {"kind":"text","at":[4,16],"text":"C2 (10 uF)\nstabilises it. RL\n(100 ohm) draws 50\nmA out of the -5 V\nrail.","explain":true}
   ]
 }

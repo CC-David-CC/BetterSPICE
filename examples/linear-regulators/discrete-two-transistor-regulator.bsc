@@ -39,5 +39,10 @@
     {"label":"V out","kind":"v","at":[15,13]},
     {"label":"V base","kind":"v","at":[12,11]},
     {"label":"V sample","kind":"v","at":[12,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,16],"text":"Q1 is the pass\ntransistor; R1 (2.2k)\nfeeds its base from IN.","explain":true},
+    {"kind":"text","at":[19,25],"text":"Q2 compares SAMPLE with\nZ1 (5.1 V zener) plus\none V be, and steals\nbase current from Q1. R2\n(1k) biases Z1 from OUT.","explain":true},
+    {"kind":"text","at":[21,15],"text":"R3 and R4 (1k each) halve\nOUT: OUT = 2 x (5.1 + 0.7) =\n11.6 V, 11.7 V in the run.\nIN sweeps 15 to 20 V; RL\n(220 ohm).","explain":true}
   ]
 }

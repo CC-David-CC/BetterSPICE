@@ -28,5 +28,10 @@
     {"label":"V in","kind":"v","at":[2,2]},
     {"label":"V out","kind":"v","at":[28,2]},
     {"label":"I shunt","kind":"i","part":"U1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,4],"text":"R1 (330 ohm) drops the\ndifference between IN\n(12 V, 100 Hz ripple)\nand OUT.","explain":true},
+    {"kind":"text","at":[9,7],"text":"U1 sinks the current\nthat keeps REF at\n2.495 V. R2 = R3\n(10k) put OUT at 2 x\n2.495 = 5.0 V.","explain":true},
+    {"kind":"text","at":[7,11],"text":"About 21 mA flows in R1, 5\nmA goes to RL (1k), 0.25 mA\nto R2 and R3 and the other\n16 mA is shunted by U1.","explain":true}
   ]
 }

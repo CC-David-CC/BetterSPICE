@@ -26,5 +26,9 @@
     {"label":"V out","kind":"v","at":[22,17]},
     {"label":"V load","kind":"v","at":[17,20]},
     {"label":"I load","kind":"i","part":"R1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,10],"text":"U1 holds 1.25 V between\nOUT and ADJ, so R1 (125\nohm) carries 1.25 / 125\n= 10 mA, which flows on\nthrough the load.","explain":true},
+    {"kind":"text","at":[8,23],"text":"V2 sweeps the load voltage\nfrom 0 V to 8 V. The current\nstays at 10.0 mA over the\nwhole sweep: IN (12 V) still\nhas 2 V of headroom.","explain":true}
   ]
 }

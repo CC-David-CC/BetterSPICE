@@ -30,5 +30,10 @@
     {"label":"V in","kind":"v","at":[8,15]},
     {"label":"V out","kind":"v","at":[22,17]},
     {"label":"V adj","kind":"v","at":[17,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,21],"text":"V1 ramps IN between 8 V and 18 V at 50 Hz.","explain":true},
+    {"kind":"text","at":[8,22],"text":"U1 holds 1.25 V across R1\n(240 ohm). Its 50 uA ADJ\ncurrent adds 36 mV across R2\n(720 ohm): OUT = 1.25 x (1 +\n720 / 240) + 0.04 = 5.03 V.","explain":true},
+    {"kind":"text","at":[8,26],"text":"C1 (10 uF) steadies OUT.\nRL (100 ohm) takes 50\nmA. The output stays\nflat while IN is above\nabout 7 V.","explain":true}
   ]
 }
