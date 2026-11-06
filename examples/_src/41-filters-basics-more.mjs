@@ -5,14 +5,14 @@ export default function (def) {
   const A = (S, id, col, row, nets, p = OP) => S.p(id, 'opamp', col, row, 'r', nets, p, '3pin');
 
   def({ slug: 'active-twin-t-notch-60hz', category: cat, name: 'Active twin-T notch filter, 60 Hz, adjustable Q',
-    description: 'A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning the R/2 leg to a fraction k = 0.9 of the buffered output instead of ground raises the Q from 0.25 to 1/(4(1 − k)) = 2.5, making the notch narrow. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.',
+    description: 'A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning the R/2 leg to a fraction k = 0.9 of the buffered output instead of ground (RC = R/2 − 900 Ω, because the 1 kΩ / 9 kΩ divider adds its own 900 Ω to that leg) raises the Q from 0.25 to 1/(4(1 − k)) = 2.5, making the notch narrow. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.',
     ac: ['V1', 5, 5000], sim: SIM(2e-5, 0.15, 1.6, 0.015) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     const R = 2653, Cc = 1e-6;
     S.V('V2', 'vsin', 'M', 0, { amp: 0.5, freq: 60 }, 0, 1.2);
     S.V('V1', 'vsin', 'IN', 'M', { amp: 0.5, freq: 1000 }, 0, 0.0);
     S.R('RA', 'IN', 'A', R, 1.3, -1.2); S.R('RB', 'A', 'T', R, 2.5, -1.2); S.C('CA', 'A', 0, 2 * Cc, 1.9, 0.3, 'v');
-    S.C('CC', 'IN', 'B', Cc, 1.3, 2.2); S.C('CD', 'B', 'T', Cc, 2.5, 2.2); S.R('RC', 'B', 'F', R / 2, 1.9, 3.5, 'v');
+    S.C('CC', 'IN', 'B', Cc, 1.3, 2.2); S.C('CD', 'B', 'T', Cc, 2.5, 2.2); S.R('RC', 'B', 'F', R / 2 - 900, 1.9, 3.5, 'v');
     A(S, 'U1', 4.0, 0.5, ['T', 'BUF', 'BUF']);
     S.R('RF1', 'BUF', 'F', 1000, 5.2, 3.5); S.R('RF2', 'F', 0, 9000, 3.6, 4.3, 'v');
     S.v('V in', 'IN').v('V out', 'BUF').v('V twin-T', 'T');
@@ -155,6 +155,15 @@ export default function (def) {
 }
 
 /** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
+/** DK: the notch must be at 60 Hz (twin-T null at 1/(2 pi R C), R/2 leg trimmed for the 900 ohm feedback divider; hand value > 50 dB). */
+export const acChecks = {
+  'active-twin-t-notch-60hz': A => {
+    const x = A.ser('OUT').mag_db; let m = 1e9, fm = 0; A.f.forEach((f, i) => { if (f > 40 && f < 90 && x[i] < m) { m = x[i]; fm = f; } });
+    A.logs.push(`deepest point ${m.toFixed(1)} dB at ${fm.toFixed(1)} Hz`);
+    return [...(fm > 57 && fm < 63 ? [] : ['notch at ' + fm.toFixed(1) + ' Hz, not 60 Hz']), ...(m < -35 ? [] : ['notch only ' + m.toFixed(1) + ' dB deep']), ...A.near('OUT', 1000, 0, 0.5, 'passband at 1 kHz'), ...A.near('OUT', 10, 0, 1.0, 'passband at 10 Hz')];
+  },
+};
+
 export const checks = {
   // Y = 1/(20 + j 15.08) S; C = 63.5 uF cancels its -j 0.0239 S, so I source = 120 V x 0.0317 S = 3.8 A rms (5.4 A peak) in phase with V.
   'power-factor-correction-capacitor': R => {

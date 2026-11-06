@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Active twin-T notch filter, 60 Hz, adjustable Q",
   "category": "Filters",
-  "description": "A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning the R/2 leg to a fraction k = 0.9 of the buffered output instead of ground raises the Q from 0.25 to 1/(4(1 − k)) = 2.5, making the notch narrow. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.",
+  "description": "A twin-T network (R = 2.65 kΩ, C = 1 µF, with 2C and R/2 legs) notches 60 Hz; returning the R/2 leg to a fraction k = 0.9 of the buffered output instead of ground (RC = R/2 − 900 Ω, because the 1 kΩ / 9 kΩ divider adds its own 900 Ω to that leg) raises the Q from 0.25 to 1/(4(1 − k)) = 2.5, making the notch narrow. A 60 Hz hum on a 1 kHz signal is removed while the signal passes undistorted.",
   "sim": {"dt":0.00002,"speed":0.015,"vRange":1.6,"simulate":{"stop":0.15,"maxStep":0.00004},"ac":{"source":"V1","fStart":5,"fStop":5000,"ppd":20}},
   "parts": [
     {"id":"V2","type":"vsin","pins":[[10,26],[10,30]],"p":{"amp":0.5,"freq":60}},
@@ -12,7 +12,7 @@
     {"id":"CA","type":"cap","pins":[[14,16],[14,20]],"p":{"c":0.000002}},
     {"id":"CC","type":"cap","pins":[[8,36],[12,36]],"p":{"c":0.000001}},
     {"id":"CD","type":"cap","pins":[[16,36],[20,36]],"p":{"c":0.000001}},
-    {"id":"RC","type":"res","pins":[[14,42],[14,46]],"p":{"r":1326.5}},
+    {"id":"RC","type":"res","pins":[[14,42],[14,46]],"p":{"r":426.5}},
     {"id":"U1","type":"opamp","variant":"3pin","pins":[[18,19],[18,17],[24,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
     {"id":"RF1","type":"res","pins":[[19,44],[23,44]],"p":{"r":1000}},
     {"id":"RF2","type":"res","pins":[[18,50],[18,54]],"p":{"r":9000}},
