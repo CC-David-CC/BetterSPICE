@@ -5,7 +5,7 @@
     21,
     22.5
    ],
-   "text": "D1 (red) and D2 (green) are back to back, so the polarity across the\npair picks the colour. P1 and P2 are always opposite, and R1 (330 R)\nsets about 7 mA either way. VC runs at 200 Hz: slow it to see the flash."
+   "text": "D1 (red) and D2 (green) are back to back, so the polarity\nacross the pair picks the colour. P1 and P2 are always\nopposite, and R1 (330 R) sets about 7 mA either way. VC runs\nat 200 Hz: slow it to see the flash."
   },
   {
    "at": [
@@ -51,7 +51,7 @@
     23,
     6
    ],
-   "text": "U1 compares the 1 kHz triangle VT (0 to 5 V) with the control VC.\nPWM is high while the triangle is below CTRL, so the duty follows\nCTRL: 0.5 V to 4.5 V is about 10 % to 90 %."
+   "text": "U1 compares the 1 kHz triangle VT (0 to 5 V) with the\ncontrol VC. PWM is high while the triangle is below CTRL, so\nthe duty follows CTRL: 0.5 V to 4.5 V is about 10 % to 90 %."
   },
   {
    "at": [
@@ -72,7 +72,7 @@
     22,
     25
    ],
-   "text": "VS (5 V) powers the comparator; V12 (12 V) powers the LED branch.\nCTRL ramps from 0.5 V to 4.5 V over 20 ms."
+   "text": "VS (5 V) powers the comparator; V12 (12 V) powers the LED\nbranch. CTRL ramps from 0.5 V to 4.5 V over 20 ms."
   }
  ],
  "led-strip-series-parallel-12v": [
@@ -120,7 +120,7 @@
     26,
     22.5
    ],
-   "text": "U1 makes three 20 kHz PWM channels (PR, PG, PB) whose duty follows sine waves\n120 degrees apart, so the colour of D1 goes round once every 50 ms.\nR0..R2 (330 R) set the currents: peaks of 8 mA red, 5 mA green and blue."
+   "text": "U1 makes three 20 kHz PWM channels (PR, PG, PB) whose duty\nfollows sine waves 120 degrees apart, so the colour of D1\ngoes round once every 50 ms. R0..R2 (330 R) set the\ncurrents: peaks of 8 mA red, 5 mA green and blue."
   }
  ]
 }

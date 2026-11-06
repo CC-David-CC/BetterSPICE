@@ -31,6 +31,6 @@
     {"label":"PB","kind":"v","at":[25,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[26,22.5],"text":"U1 makes three 20 kHz PWM channels (PR, PG, PB) whose duty follows sine waves\n120 degrees apart, so the colour of D1 goes round once every 50 ms.\nR0..R2 (330 R) set the currents: peaks of 8 mA red, 5 mA green and blue.","explain":true}
+    {"kind":"text","at":[26,22.5],"text":"U1 makes three 20 kHz PWM channels (PR, PG, PB) whose duty\nfollows sine waves 120 degrees apart, so the colour of D1\ngoes round once every 50 ms. R0..R2 (330 R) set the\ncurrents: peaks of 8 mA red, 5 mA green and blue.","explain":true}
   ]
 }

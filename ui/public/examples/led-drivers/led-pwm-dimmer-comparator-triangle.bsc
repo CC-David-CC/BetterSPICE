@@ -45,9 +45,9 @@
     {"label":"DRAIN","kind":"v","at":[40,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[23,6],"text":"U1 compares the 1 kHz triangle VT (0 to 5 V) with the control VC.\nPWM is high while the triangle is below CTRL, so the duty follows\nCTRL: 0.5 V to 4.5 V is about 10 % to 90 %.","explain":true},
+    {"kind":"text","at":[23,6],"text":"U1 compares the 1 kHz triangle VT (0 to 5 V) with the\ncontrol VC. PWM is high while the triangle is below CTRL, so\nthe duty follows CTRL: 0.5 V to 4.5 V is about 10 % to 90 %.","explain":true},
     {"kind":"text","at":[33,15.5],"text":"PWM swings 0 to 5 V and\ndrives the gate of Q1.","explain":true},
     {"kind":"text","at":[34,9],"text":"Q1 switches the white LED D1.\nRL (120 R) sets the peak:\n(12 V - 3.4 V) / 120 R = 72 mA.\nAverage = duty x 72 mA.","explain":true},
-    {"kind":"text","at":[22,25],"text":"VS (5 V) powers the comparator; V12 (12 V) powers the LED branch.\nCTRL ramps from 0.5 V to 4.5 V over 20 ms.","explain":true}
+    {"kind":"text","at":[22,25],"text":"VS (5 V) powers the comparator; V12 (12 V) powers the LED\nbranch. CTRL ramps from 0.5 V to 4.5 V over 20 ms.","explain":true}
   ]
 }

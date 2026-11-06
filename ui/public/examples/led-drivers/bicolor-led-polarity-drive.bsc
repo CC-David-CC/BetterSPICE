@@ -33,7 +33,7 @@
     {"label":"P2","kind":"v","at":[19,26]}
   ],
   "graphics": [
-    {"kind":"text","at":[21,22.5],"text":"D1 (red) and D2 (green) are back to back, so the polarity across the\npair picks the colour. P1 and P2 are always opposite, and R1 (330 R)\nsets about 7 mA either way. VC runs at 200 Hz: slow it to see the flash.","explain":true},
+    {"kind":"text","at":[21,22.5],"text":"D1 (red) and D2 (green) are back to back, so the polarity\nacross the pair picks the colour. P1 and P2 are always\nopposite, and R1 (330 R) sets about 7 mA either way. VC runs\nat 200 Hz: slow it to see the flash.","explain":true},
     {"kind":"text","at":[13.5,19],"text":"G1 buffers VC,\nG2 inverts it:\nP1 and P2 are\nalways opposite.","explain":true},
     {"kind":"text","at":[8.3,19],"text":"VC: 0 to 5 V\nsquare wave,\n200 Hz.","explain":true}
   ]
