@@ -65,7 +65,8 @@ export function hsch(c, o = {}, plan = {}) {
     const top = calls.filter(a => groupOf(a[0]) === TOP);
     const topNets = new Set(names(top.flatMap(a => a[5])));
     const S1 = sch(c, { ...o, labels: [...new Set([...(o.labels || []), ...[...topNets].filter(n => crossing.has(n))])] });
-    for (const a of top) S1.p(...a);
+    // o.topGrid = n: the top sheet's own parts go into columns of n (a tall column of sources made portrait sheets)
+    for (const [i, a] of top.entries()) o.topGrid ? S1.p(a[0], a[1], Math.floor(i / o.topGrid) * 1.0, (i % o.topGrid) * 0.4, ...a.slice(4)) : S1.p(...a);
     if (notes.length) S1.note(...notes);
     // probes of nets inside a single sheet go into that sheet; the others are made after the boxes exist
     const topProbes = [];

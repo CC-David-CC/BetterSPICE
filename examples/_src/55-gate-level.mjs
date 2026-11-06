@@ -164,7 +164,7 @@ export default function (def) {
   def({ slug: 'bcd-adder-one-digit', category: cat, name: 'BCD adder for one decimal digit (binary adder plus +6 correction)',
     description: 'A binary adder cannot add decimal digits: 7 + 5 gives 1100, not 12. Whenever the 4-bit sum exceeds 9 (carry out, or bit 3 with bit 2 or bit 1) the circuit adds 6 (0110) with a second small adder and raises the decimal carry, so 7 + 5 comes out as carry 1, digit 2. The digit A = 7 is fixed, B steps 0 to 9 on a counter.',
     sim: ms(16) }, c => {
-    const S = sch(c, { ...OPT, labels: ['VCC'] });
+    const S = hsch(c, { ...OPT, labels: ['VCC'] }, { 'Binary adder': [/^F[0-3]/], 'Decimal correction': ['D1', 'D2', 'DC', 'H1X', 'H1A', /^F4/, 'H3X', 'B0b'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
     S.p('CNT', 'counter4', 1.6, 0.4, 'r', ['CLK', 'B0', 'B1', 'B2', 'B3']);
     const a = [1, 1, 1, 0]; const A = (i) => (a[i] ? 'VCC' : 0);
@@ -207,7 +207,7 @@ export default function (def) {
   def({ slug: 'priority-encoder-8to3-gates', category: cat, name: '8-to-3 priority encoder from gates',
     description: 'Eight request lines I0 to I7 become the 3-bit number of the highest active request; lower requests are ignored. Y2 = I4+I5+I6+I7, Y1 and Y0 follow the priority terms, V says whether any line is active. Two 4-bit counters drive all 256 input patterns, so every priority case is exercised.',
     sim: { dt: 2e-6, speed: 2.56e-3 / 10, vRange: 5, simulate: { stop: 256 * 1e-4 + 2e-4, maxStep: 4e-6 } } }, c => {
-    const S = sch(c, { ...OPT, labels: ['VCC'] });
+    const S = hsch(c, { ...OPT, labels: ['VCC'] }, { 'Inverters and Y2': [/^N\d/, 'Y2G'], 'Y1 logic': ['O23', 'A1', 'Y1G'], 'Y0 and valid': ['A5', 'A3', 'A1b', 'Y0G', 'VG'] });
     SQ(S, 'VCLK', 'CLK', 1e4, 0, 0); SQ(S, 'VCK2', 'CK2', 1e4 / 16, 0, 1.0); SUP(S, 0, 2.2);
     S.p('C1', 'counter4', 1.6, -0.2, 'r', ['CLK', 'I0', 'I1', 'I2', 'I3']); S.p('C2', 'counter4', 1.6, 1.8, 'r', ['CK2', 'I4', 'I5', 'I6', 'I7']);
     G(S, 'Y2G', 'or4', 3.4, -2.0, ['I4', 'I5', 'I6', 'I7', 'Y2']);
