@@ -1330,6 +1330,7 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
   // ... and a name of its own: a sheet named after its id (an edited subcircuit X1) is named after the new id, a name
   // the user gave gets " 2", " 3" ... (the copy of X1 read "X1" on its box and in its "↳ X1" tab)
   const namesTaken = new Set((doc.sheets || []).map(sh => sh.name));
+  const sheetMap = new Map<string, string>();
   for (const sh of src.sheets || []) {
     let sid = ''; for (let k = 1; !sid; k++) if (!sheetsTaken.has('S' + k)) sid = 'S' + k;
     sheetsTaken.add(sid);
@@ -1337,8 +1338,10 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
     // the copy of a sheet kept in its own file is embedded: two boxes on one file wrote it twice on Save, the last edit won
     if (rest.doc) delete rest.file;
     let name = rest.name === sh.id ? sid : rest.name;
-    if (namesTaken.has(name)) { let k = 2; while (namesTaken.has(`${name} ${k}`)) k++; name = `${name} ${k}`; }
+    // (the copy of "Module 2" is "Module 3", not "Module 2 2")
+    if (namesTaken.has(name)) { const stem = name.replace(/ \d+$/, ''); let k = 2; while (namesTaken.has(`${stem} ${k}`)) k++; name = `${stem} ${k}`; }
     namesTaken.add(name);
+    sheetMap.set(sh.id, sid);
     ops.push({ op: 'sheet', sheet: { ...rest, id: sid, name, at: [sh.at[0] + dx, sh.at[1] + dy] } });
     ids.push('sh:' + sid);
   }
@@ -1360,6 +1363,15 @@ export function cloneOps(doc: BscDoc, src: ClipSrc, dx: number, dy: number): { o
     }
     if (pr.at) np.at = [pr.at[0] + dx, pr.at[1] + dy];
     if (pr.ref) np.ref = [pr.ref[0] + dx, pr.ref[1] + dy];
+    // the probes of a module's pins (the monitor) belong to the copy of the module, named after it ("S1 IN" -> "S2 IN")
+    if (typeof pr.modSheet === 'string') {
+      const ns = sheetMap.get(pr.modSheet);
+      if (!ns) continue;
+      np.modSheet = ns;
+      const swap = (t: string) => (t.startsWith(pr.modSheet + ' ') ? ns + t.slice(String(pr.modSheet).length) : t);
+      np.label = swap(String(pr.label));
+      if (typeof pr.group === 'string') np.group = swap(pr.group);
+    }
     ops.push({ op: 'probe', probe: np });
   }
   return { ops, ids };
@@ -1447,14 +1459,19 @@ export function sameConnections(before: BscDoc, after: BscDoc, inside: Set<strin
   const asSheet = (d: BscDoc): BscDoc => (d.ports?.length ? { bsc: 1, name: '', sim: {}, parts: [], wires: [], labels: [], probes: [], sheets: [{ id: 'W', name: 'W', at: [0, 0], size: [2, 2], pins: [], doc: d }] } as unknown as BscDoc : d);
   const read = (d: BscDoc) => { const fl = flatten(asSheet(d)), o = fl.offsets.get(d.ports?.length ? 'W/' : '') ?? [0, 0]; return { doc: fl.doc, ports: (d.ports || []).map(p => ({ ...p, at: [p.at[0] + o[0], p.at[1] + o[1]] as Pt })) }; };
   const strip = (id: string) => (id.startsWith('W/') ? id.slice(2) : id);
+  const prefixes = [...inside].filter(x => x.endsWith('/'));
+  const isIn = (id: string) => inside.has(id) || prefixes.some(x => id.startsWith(x));
   const b = read(before), a = read(after);
-  return classes(b.doc, id => (inside.has(strip(id)) ? sid + '/' + strip(id) : strip(id)), b.ports) === classes(a.doc, strip, a.ports);
+  return classes(b.doc, id => (isIn(strip(id)) ? sid + '/' + strip(id) : strip(id)), b.ports) === classes(a.doc, strip, a.ports);
 }
 
 export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift: Pt, link: 'wires' | 'labels' = 'wires', gndPin = false, spec?: PlanSpec[], plan?: ModulePlan): { doc: BscDoc; sheetId: string; inside: Set<string> } {
   const sel = new Set(ids);
   const inParts = doc.parts.filter(p => sel.has(p.id));
-  if (!inParts.length) throw new Error('Select at least one part to create a subcircuit.');
+  // modules in the selection move into the new one with their wiring (a module of modules)
+  const inSheets = (doc.sheets || []).filter(s => sel.has(sheetId(s)));
+  const sheetOut = (s: BscSheet) => !sel.has(sheetId(s));
+  if (!inParts.length && !inSheets.length) throw new Error('Select at least one part to create a subcircuit.');
   // A wire net that touches only selected parts (and labels / flags, which are names, not structure) belongs to the
   // selection even when its wires and labels were not clicked: selecting just the parts would otherwise leave their
   // wiring outside, tangled with the pins of the new sheet.
@@ -1462,7 +1479,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
     const mine = new Set<string>(), foreign = new Set<string>();
     for (const p of doc.parts) for (const q of p.pins) (sel.has(p.id) ? mine : foreign).add(pkey(q[0], q[1]));
     for (const p of doc.ports || []) foreign.add(pkey(p.at[0], p.at[1]));
-    for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); foreign.add(pkey(q[0], q[1])); }
+    for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); (sheetOut(sh) ? foreign : mine).add(pkey(q[0], q[1])); }
     const root = new Map<string, string>();
     const find = (k: string): string => { let r = root.get(k) ?? k; while (root.has(r) && root.get(r) !== r) r = root.get(r)!; root.set(k, r); return r; };
     for (const w of doc.wires) { const a = find(pkey(w[0], w[1])), b = find(pkey(w[2], w[3])); if (a !== b) root.set(a, b); }
@@ -1488,6 +1505,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   // points owned by the selection
   const own = new Set<string>();
   for (const p of inParts) for (const q of p.pins) own.add(pkey(q[0], q[1]));
+  for (const sh of inSheets) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); own.add(pkey(q[0], q[1])); }
   const inWire = (w: BscWire) => sel.has(wireId(w)) || (own.has(pkey(w[0], w[1])) && own.has(pkey(w[2], w[3])));
   // grow along selected wires so wire-connected interior points count as owned
   for (let changed = true; changed;) {
@@ -1509,13 +1527,14 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   const topo = buildTopology(doc);
   const inside = new Set<number>(), outside = new Set<number>();
   doc.parts.forEach((p, i) => topo.pinNets[i].forEach(n => (inPartIds.has(p.id) ? inside : outside).add(n)));
+  for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp), n = topo.netOf.get(pkey(q[0], q[1])); if (n !== undefined) (sheetOut(sh) ? outside : inside).add(n); }
   doc.wires.forEach((w, i) => (inWire(w) ? inside : outside).add(topo.wireNet[i]));
   for (const l of doc.labels) (sel.has(labelId(l)) ? inside : outside).add(topo.netOf.get(pkey(l.at[0], l.at[1]))!);
   for (const p of doc.power || []) (sel.has(powerId(p)) ? inside : outside).add(topo.netOf.get(pkey(p.at[0], p.at[1]))!);
   for (const g of doc.globals || []) (sel.has(globalId(g)) ? inside : outside).add(topo.netOf.get(pkey(g.at[0], g.at[1]))!);
   // the ports of a sheet and the pins of sheets beside the selection stay outside too: inside a sheet, a block whose net
   // leaves only through a port was cut off from it (a nested subcircuit lost its connection, and nothing noticed)
-  const stayPts: Pt[] = [...(doc.ports || []).map(p => p.at), ...(doc.sheets || []).flatMap(sh => (sh.pins || []).map(sp => sheetPinAt(sh, sp)))];
+  const stayPts: Pt[] = [...(doc.ports || []).map(p => p.at), ...(doc.sheets || []).filter(sheetOut).flatMap(sh => (sh.pins || []).map(sp => sheetPinAt(sh, sp)))];
   for (const q of stayPts) { const n = topo.netOf.get(pkey(q[0], q[1])); if (n !== undefined) outside.add(n); }
   // only the main ground counts: an isolated ground (a named domain) is not net 0
   const childHasGround = inParts.some(p => p.type === 'gnd' && !gndDomain(p.p)) || inPower.some(isGroundPower);
@@ -1538,6 +1557,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   // bounding box of the selection
   const pts: Pt[] = [];
   for (const p of inParts) pts.push(...p.pins);
+  for (const sh of inSheets) pts.push(sh.at, [sh.at[0] + sh.size[0], sh.at[1] + sh.size[1]]);
   for (const w of inWires) pts.push([w[0], w[1]], [w[2], w[3]]);
   let bx0 = Math.min(...pts.map(p => p[0])), by0 = Math.min(...pts.map(p => p[1])), bx1 = Math.max(...pts.map(p => p[0])), by1 = Math.max(...pts.map(p => p[1]));
   // child coordinates: selection moved so its corner sits at (6, 4)
@@ -1608,6 +1628,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   const child: BscDoc = {
     bsc: 1, name, sim: { ...doc.sim },
     parts: inParts.map(p => ({ ...p, pins: p.pins.map(C) })),
+    ...(inSheets.length ? { sheets: inSheets.map(sh => ({ ...sh, at: C(sh.at) })) } : {}),
     wires: inWires.map(w => [w[0] + cdx, w[1] + cdy, w[2] + cdx, w[3] + cdy] as BscWire),
     labels: inLabels.map(l => ({ ...l, at: C(l.at) })),
     probes: doc.probes.filter(pr => (pr.part && inPartIds.has(pr.part)) || (pr.at && own.has(pkey(pr.at[0], pr.at[1])) && (!pr.ref || own.has(pkey(pr.ref[0], pr.ref[1])))))
@@ -1686,7 +1707,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
     for (const p of doc.parts) if (!inPartIds.has(p.id)) for (const q of p.pins) keepPts.add(pkey(q[0], q[1]));
     for (const l of parentLabels) keepPts.add(pkey(l.at[0], l.at[1]));
     for (const o of [...(doc.power || []).filter(x => !sel.has(powerId(x))), ...(doc.globals || []).filter(x => !sel.has(globalId(x))), ...(doc.ports || [])]) keepPts.add(pkey(o.at[0], o.at[1]));
-    for (const sh of doc.sheets || []) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); keepPts.add(pkey(q[0], q[1])); }
+    for (const sh of (doc.sheets || []).filter(sheetOut)) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); keepPts.add(pkey(q[0], q[1])); }
     for (const pp of pinPos.values()) keepPts.add(pkey(pp[0], pp[1]));
     for (const bd of bends) keepPts.add(pkey(bd.fixed[0], bd.fixed[1]));
     for (const bd of bends) {
@@ -1701,13 +1722,14 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
     wires: keepWires,
     labels: parentLabels,
     probes: doc.probes.filter(pr => !((pr.part && inPartIds.has(pr.part)) || (pr.at && own.has(pkey(pr.at[0], pr.at[1])) && (!pr.ref || own.has(pkey(pr.ref[0], pr.ref[1])))))),
-    sheets: [...(doc.sheets || []), { id: sid, name, at: [sx, sy] as Pt, size: [W, H] as [number, number], pins: sheetPins, doc: child }],
+    sheets: [...(doc.sheets || []).filter(sheetOut), { id: sid, name, at: [sx, sy] as Pt, size: [W, H] as [number, number], pins: sheetPins, doc: child }],
   };
   if (doc.power) parent.power = doc.power.filter(p => !sel.has(powerId(p)));
   if (doc.globals) parent.globals = doc.globals.filter(g => !sel.has(globalId(g)));
   if (doc.graphics) parent.graphics = doc.graphics.filter((_, i) => !sel.has(graphicId(i)));
   parent.wires = normalizeWires(parent);
-  return { doc: parent, sheetId: sid, inside: inPartIds };
+  // (the parts of a module that moved in are named under it in the flat circuit: "S1/R2" becomes "S3/S1/R2")
+  return { doc: parent, sheetId: sid, inside: new Set([...inPartIds, ...inSheets.map(s => s.id + '/')]) };
 }
 
 export { xform };

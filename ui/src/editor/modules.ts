@@ -58,6 +58,14 @@ export function guessDir(doc: BscDoc, net: number, inside: Set<string>): DirGues
       (r === 'drive' ? drive : r === 'load' ? load : passive).push(tag);
     });
   });
+  // modules: a pin marked output drives the net, one marked input reads it (a direction set by the user is a fair clue)
+  for (const sh of doc.sheets || []) for (const sp of sh.pins || []) {
+    const q = sheetPinAt(sh, sp);
+    if (t.netOf.get(pkey(q[0], q[1])) !== net || (sp.dir !== 'in' && sp.dir !== 'out')) continue;
+    const tag = `${sh.id}.${sp.name}`;
+    if (inside.has('sh:' + sh.id)) (sp.dir === 'out' ? drive : load).push(tag);
+    else if (sp.dir === 'out') outsideDrive.push(tag);
+  }
   const few = (l: string[]) => (l.length > 3 ? l.slice(0, 3).join(', ') + '…' : l.join(', '));
   if (drive.length) return { dir: 'out', why: `driven inside by ${few(drive)}` };
   if (outsideDrive.length) return { dir: 'in', why: `driven from outside by ${few(outsideDrive)}` };
@@ -87,6 +95,7 @@ export interface ModuleProposal { rows: PlanRow[]; candidates: PlanRow[]; ground
 function whereOf(doc: BscDoc, net: number, inside: Set<string>): string {
   const t = buildTopology(doc), out: string[] = [];
   doc.parts.forEach((p, i) => p.pins.forEach((_, j) => { if (inside.has(p.id) && t.pinNets[i][j] === net && p.type !== 'gnd') out.push(p.pins.length > 1 ? `${p.id} pin ${j + 1}` : p.id); }));
+  for (const sh of doc.sheets || []) if (inside.has('sh:' + sh.id)) for (const sp of sh.pins || []) { const q = sheetPinAt(sh, sp); if (t.netOf.get(pkey(q[0], q[1])) === net) out.push(`${sh.id}.${sp.name}`); }
   return out.length > 4 ? out.slice(0, 4).join(', ') + ` (+${out.length - 4})` : out.join(', ');
 }
 
@@ -117,9 +126,8 @@ function suggestName(doc: BscDoc, net: number, inside: Set<string>, used: Set<st
 export function proposeModule(doc: BscDoc, ids: string[]): ModuleProposal {
   const plan: ModulePlan = { pins: [] };
   subcircuitFromSelection(doc, ids, 'Module', undefined, plan);
-  const inside = new Set(ids.filter(i => doc.parts.some(p => p.id === i)));
-  // parts that ride along (a wire net holding only selected parts is theirs too): same as buildSubcircuit
-  for (const p of doc.parts) if (inside.has(p.id)) inside.add(p.id);
+  // the parts and modules of the selection
+  const inside = new Set(ids.filter(i => doc.parts.some(p => p.id === i) || (doc.sheets || []).some(s => 'sh:' + s.id === i)));
   const t = buildTopology(doc);
   const used = new Set<string>();
   // every name a net label, flag or global of the sheet uses: a pin of that name could join it inside
@@ -148,6 +156,20 @@ export function proposeModule(doc: BscDoc, ids: string[]): ModuleProposal {
       candidates.push({ net: n, name, label, dir: g.dir, why: g.why, side: g.dir === 'in' ? 'l' : g.dir === 'out' ? 'r' : 'r', crossing: false, where: whereOf(doc, n, inside) });
     });
   });
+  // the nets between the modules of the selection can be pins too
+  for (const sh of doc.sheets || []) {
+    if (!inside.has('sh:' + sh.id)) continue;
+    for (const sp of sh.pins || []) {
+      const q = sheetPinAt(sh, sp), n = t.netOf.get(pkey(q[0], q[1]));
+      if (n === undefined || have.has(n) || seen.has(n)) continue;
+      seen.add(n);
+      const g = guessDir(doc, n, inside), label = t.netNames.get(n) || '';
+      let name = label && !used.has(label) ? label : `${sh.id}_${sp.name}`;
+      for (let k = 2; used.has(name) || taken.has(name); k++) name = `${sh.id}_${sp.name}_${k}`;
+      used.add(name);
+      candidates.push({ net: n, name, label, dir: g.dir, why: g.why, side: g.dir === 'in' ? 'l' : 'r', crossing: false, where: whereOf(doc, n, inside) });
+    }
+  }
   const hasGnd = doc.parts.some(p => inside.has(p.id) && p.type === 'gnd');
   const groundNote = hasGnd && !rows.some(r => /^(gnd|0)$/i.test(r.name)) ? 'Ground is not a pin: the ground symbols inside tie to the main ground of the whole circuit.' : '';
   return { rows, candidates, groundNote };
