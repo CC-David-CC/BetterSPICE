@@ -85,7 +85,7 @@ export function hsch(c, o = {}, plan = {}) {
             for (const p of doc.parts) for (const q of p.pins) at(q[0], q[1]);
             for (const w of doc.wires) { at(w[0], w[1]); at(w[2], w[3]); }
             z = Math.min(920 / Math.max(1, (x1 - x0) * 20), 540 / Math.max(1, (y1 - y0) * 20));
-          } catch { z = -1; }
+          } catch (err) { z = -1; if (process.env.HFIT) console.log('fit error', g, err.stack.slice(0, 400)); }
           if (process.env.HFIT) console.log('fit', g, JSON.stringify(e), n, sc, z.toFixed(3));
           if (z > best + 1e-9) { best = z; gridN = n; env = e; scale = sc; }
         }

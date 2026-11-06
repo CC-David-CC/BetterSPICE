@@ -1,5 +1,7 @@
 import { withLay, clocked } from './_lay.mjs';
 import { sweep, halfAdder, fullAdder, mux2 } from './_blocks.mjs';
+import { hsch } from './_hier.mjs';
+import { OPT, COL as HCOL, SQ, SUP, G, LEDH, FA, probes as hprobes } from './_hgates.mjs';
 
 // Combinational logic. Gate pins (rotation 'r'): 2-input in1 (-3,-1) in2 (-3,1) out (3,0); inv in (-3,0) out (3,0).
 // Truth-table sweeps use square waves at f, f/2, f/4 ... so one pass through all input combinations takes 2^n / f.
@@ -63,17 +65,17 @@ export default function (def0) {
     L.probe('A', 'A').probe('B', 'B').probe('Cin', 'CIN').probe('SUM', 'SUM').probe('COUT', 'COUT');
   });
 
-  def({ slug: 'ripple-carry-adder-4bit', category: cat, name: '4-bit ripple-carry adder',
+  def0({ slug: 'ripple-carry-adder-4bit', category: cat, name: '4-bit ripple-carry adder',
     description: 'Four full adders chained carry-to-carry add the constant A = 0110 (6) to a counter B that runs 0 to 15. S3..S0 and the carry out show 6 + B in binary; the carry has to ripple through every stage, which is why long adders are slow.',
-    sim: { dt: 5e-6, speed: 1e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, L => {
-    CLK(L, 3, 4);
-    L.supply(9, 4);
-    L.sym('UC', 'counter4', [18, 8], 'r', {}, undefined, ['CLK', 'B0', 'B1', 'B2', 'B3']);
-    const A = ['GND', 'VCC', 'VCC', 'GND'];
-    for (let i = 0; i < 4; i++) fullAdder(L, 'F' + i, 40, 14 + i * 11, A[i], 'B' + i, i ? 'C' + i : 'GND', 'S' + i, 'C' + (i + 1));
-    for (let i = 0; i < 4; i++) L.ledh('D' + i, 72, 14 + i * 11, 'S' + i, COL[i]);
-    L.ledh('DC', 72, 58, 'C4', 'white');
-    ['B0', 'B1', 'B2', 'B3', 'S0', 'S1', 'S2', 'S3', 'C4'].forEach(n => L.probe(n, n));
+    sim: { dt: 5e-6, speed: 1e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, c => {
+    // four bit sheets (full adder + sum LED each); the clock, supply, counter and carry LED stay on the top sheet
+    const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, Object.fromEntries([0, 1, 2, 3].map(i => ['Bit ' + i, [new RegExp('^F' + i), 'D' + i, 'RD' + i]])));
+    SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
+    S.p('UC', 'counter4', 1.6, 0.4, 'r', ['CLK', 'B0', 'B1', 'B2', 'B3']);
+    const A = [0, 'VCC', 'VCC', 0];
+    for (let i = 0; i < 4; i++) { FA(S, 'F' + i, 3.4, -3.2 + i * 2.6, A[i], 'B' + i, i ? 'C' + i : 0, 'S' + i, 'C' + (i + 1)); LEDH(S, 'D' + i, 9.4, -3.0 + i * 2.6, 'S' + i, HCOL[i]); }
+    LEDH(S, 'DC', 9.4, 7.6, 'C4', 'white');
+    hprobes(S, 'B0', 'B1', 'B2', 'B3', 'S0', 'S1', 'S2', 'S3', 'C4');
   });
 
   def({ slug: 'adder-subtractor-4bit', category: cat, name: '4-bit adder / subtractor',
