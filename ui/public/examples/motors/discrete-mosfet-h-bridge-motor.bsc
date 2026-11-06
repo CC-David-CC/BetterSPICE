@@ -42,5 +42,10 @@
     {"label":"B","kind":"v","at":[20,30]},
     {"label":"OA","kind":"v","at":[29,16]},
     {"label":"OB","kind":"v","at":[46,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23,20],"text":"P1 / N1 form one\nCMOS half-bridge on\ngate A: A low puts\nOA at 12 V, A high\nputs it at ground.","explain":true},
+    {"kind":"text","at":[34,24],"text":"P2 / N2 are the same on\ngate B. The motor M1\nsits between OA and OB.","explain":true},
+    {"kind":"text","at":[31,13],"text":"A = B = 12 V: brake (0 to 10\nms and 70 to 90 ms). A = 0,\nB = 12 V: forward, 10 to 70\nms. A = 12 V, B = 0:\nreverse, 90 to 150 ms.","explain":true}
   ]
 }

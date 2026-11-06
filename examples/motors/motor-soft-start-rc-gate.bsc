@@ -36,5 +36,10 @@
     {"label":"EN","kind":"v","at":[10,17]},
     {"label":"GATE","kind":"v","at":[24,16]},
     {"label":"DRAIN","kind":"v","at":[32,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13,18],"text":"VE switches on at 10 ms. RG\n(10k) and CG (2.2 uF) give\nthe gate a time constant of\n22 ms.","explain":true},
+    {"kind":"text","at":[14,27],"text":"Q1 turns on as the gate passes its 3 V threshold and\nthe drain voltage falls slowly instead of at once.","explain":true},
+    {"kind":"text","at":[23,7],"text":"M1 starts with a voltage\nthat ramps up, so the\nstarting current ramps too\n(stall is 1 A). D1 absorbs\nthe turn-off spike.","explain":true}
   ]
 }

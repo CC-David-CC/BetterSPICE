@@ -1,0 +1,163 @@
+{
+ "discrete-mosfet-h-bridge-motor": [
+  {
+   "at": [
+    23,
+    20
+   ],
+   "text": "P1 / N1 form one\nCMOS half-bridge on\ngate A: A low puts\nOA at 12 V, A high\nputs it at ground."
+  },
+  {
+   "at": [
+    34,
+    24
+   ],
+   "text": "P2 / N2 are the same on\ngate B. The motor M1\nsits between OA and OB."
+  },
+  {
+   "at": [
+    31,
+    13
+   ],
+   "text": "A = B = 12 V: brake (0 to 10\nms and 70 to 90 ms). A = 0,\nB = 12 V: forward, 10 to 70\nms. A = 12 V, B = 0:\nreverse, 90 to 150 ms."
+  }
+ ],
+ "h-bridge-speed-direction-ramp": [
+  {
+   "at": [
+    12,
+    16
+   ],
+   "text": "U1 is a small program: demand = sin(2 pi t /\n0.1 s). Positive: 20 kHz PWM on IN1, IN2\nlow. Negative: PWM on IN2, IN1 low."
+  },
+  {
+   "at": [
+    16,
+    14
+   ],
+   "text": "U2 (IN1 / IN2 H-bridge) drives OUT1 and OUT2\nfrom 12 V. The motor voltage is OUT1 - OUT2."
+  },
+  {
+   "at": [
+    16,
+    12
+   ],
+   "text": "M1 (12 V, 3000 rpm, 1 A stall) speeds up, slows down and\nreverses every 100 ms as the duty follows the sine."
+  }
+ ],
+ "motor-soft-start-rc-gate": [
+  {
+   "at": [
+    13,
+    18
+   ],
+   "text": "VE switches on at 10 ms. RG\n(10k) and CG (2.2 uF) give\nthe gate a time constant of\n22 ms."
+  },
+  {
+   "at": [
+    14,
+    27
+   ],
+   "text": "Q1 turns on as the gate passes its 3 V threshold and\nthe drain voltage falls slowly instead of at once."
+  },
+  {
+   "at": [
+    23,
+    7
+   ],
+   "text": "M1 starts with a voltage\nthat ramps up, so the\nstarting current ramps too\n(stall is 1 A). D1 absorbs\nthe turn-off spike."
+  }
+ ],
+ "stepper-driver-step-dir-a4988": [
+  {
+   "at": [
+    13,
+    18
+   ],
+   "text": "U1 makes STEP: a 0.2 ms pulse every 5\nms (200 steps/s). DIR is high for the\nfirst 12 steps (60 ms), then low."
+  },
+  {
+   "at": [
+    12,
+    36
+   ],
+   "text": "U2 (A4988 style) turns each STEP edge into one step\nand chops the coil current at its 1 A limit. VS (5\nV) is its logic supply, V12 the motor supply."
+  },
+  {
+   "at": [
+    18,
+    15
+   ],
+   "text": "M1 is a bipolar stepper (2.8\nohm, 3 mH per phase). The two\ncoil currents are 90 degrees\napart; the order flips with DIR."
+  }
+ ],
+ "stepper-full-step-drive": [
+  {
+   "at": [
+    13,
+    17
+   ],
+   "text": "U1 steps through four states, 10 ms each (100\nsteps/s): (A+ B+), (A- B+), (A- B-), (A+ B-)."
+  },
+  {
+   "at": [
+    18,
+    15
+   ],
+   "text": "U2 has two H-bridges, one per coil, from\nV12; VS (5 V) is its logic supply."
+  },
+  {
+   "at": [
+    33,
+    14
+   ],
+   "text": "M1: two coils of 12 ohm, rated 1\nA, which is 12 V / 12 ohm. The\ncoil currents are square waves\n90 degrees apart; each state is\none 1.8 degree step."
+  }
+ ],
+ "stepper-half-step-drive": [
+  {
+   "at": [
+    14,
+    16
+   ],
+   "text": "U1 steps through eight states, 10 ms\neach: the full-step states plus four\nin which only one coil is on."
+  },
+  {
+   "at": [
+    19,
+    30
+   ],
+   "text": "U2 has two H-bridges, one\nper coil. In the half states\none bridge has both inputs\nlow and coasts."
+  },
+  {
+   "at": [
+    35,
+    17
+   ],
+   "text": "M1 sees 3-level\ncurrents (+1 A, 0,\n-1 A), 0.9 degrees\nper step, 80 ms per\nelectrical cycle."
+  }
+ ],
+ "vibration-motor-pulse-driver": [
+  {
+   "at": [
+    11,
+    24
+   ],
+   "text": "VE pulses Q1's gate to\n3.3 V: 60 ms on, 140 ms\noff, from 20 ms. Q1 is a\nlogic-level NMOS (3.3 V\nis enough)."
+  },
+  {
+   "at": [
+    29,
+    19
+   ],
+   "text": "M1 is a coin vibration motor (3\nV, 9000 rpm, 0.25 A stall). Each\npulse starts with an inrush peak\nthat falls as it speeds up."
+  },
+  {
+   "at": [
+    29,
+    10
+   ],
+   "text": "D1 (Schottky) carries the\nmotor current when Q1 opens."
+  }
+ ]
+}

@@ -44,5 +44,10 @@
     {"label":"I coil 2","kind":"i","part":"M1","pin":2},
     {"label":"STEP","kind":"v","at":[21,23]},
     {"label":"DIR","kind":"v","at":[21,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13,18],"text":"U1 makes STEP: a 0.2 ms pulse every 5\nms (200 steps/s). DIR is high for the\nfirst 12 steps (60 ms), then low.","explain":true},
+    {"kind":"text","at":[12,36],"text":"U2 (A4988 style) turns each STEP edge into one step\nand chops the coil current at its 1 A limit. VS (5\nV) is its logic supply, V12 the motor supply.","explain":true},
+    {"kind":"text","at":[18,15],"text":"M1 is a bipolar stepper (2.8\nohm, 3 mH per phase). The two\ncoil currents are 90 degrees\napart; the order flips with DIR.","explain":true}
   ]
 }

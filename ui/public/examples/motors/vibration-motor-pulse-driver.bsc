@@ -30,5 +30,10 @@
     {"label":"I motor","kind":"i","part":"M1"},
     {"label":"EN","kind":"v","at":[18,17]},
     {"label":"DRAIN","kind":"v","at":[26,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,24],"text":"VE pulses Q1's gate to\n3.3 V: 60 ms on, 140 ms\noff, from 20 ms. Q1 is a\nlogic-level NMOS (3.3 V\nis enough).","explain":true},
+    {"kind":"text","at":[29,19],"text":"M1 is a coin vibration motor (3\nV, 9000 rpm, 0.25 A stall). Each\npulse starts with an inrush peak\nthat falls as it speeds up.","explain":true},
+    {"kind":"text","at":[29,10],"text":"D1 (Schottky) carries the\nmotor current when Q1 opens.","explain":true}
   ]
 }

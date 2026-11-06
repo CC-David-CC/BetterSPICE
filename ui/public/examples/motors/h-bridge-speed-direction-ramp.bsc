@@ -33,5 +33,10 @@
     {"label":"IN2","kind":"v","at":[21,23]},
     {"label":"OUT1","kind":"v","at":[33,21]},
     {"label":"OUT2","kind":"v","at":[33,23]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,16],"text":"U1 is a small program: demand = sin(2 pi t /\n0.1 s). Positive: 20 kHz PWM on IN1, IN2\nlow. Negative: PWM on IN2, IN1 low.","explain":true},
+    {"kind":"text","at":[16,14],"text":"U2 (IN1 / IN2 H-bridge) drives OUT1 and OUT2\nfrom 12 V. The motor voltage is OUT1 - OUT2.","explain":true},
+    {"kind":"text","at":[16,12],"text":"M1 (12 V, 3000 rpm, 1 A stall) speeds up, slows down and\nreverses every 100 ms as the duty follows the sine.","explain":true}
   ]
 }

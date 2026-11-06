@@ -40,5 +40,10 @@
     {"label":"AIN2","kind":"v","at":[21,23]},
     {"label":"BIN1","kind":"v","at":[21,25]},
     {"label":"BIN2","kind":"v","at":[21,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,16],"text":"U1 steps through eight states, 10 ms\neach: the full-step states plus four\nin which only one coil is on.","explain":true},
+    {"kind":"text","at":[19,30],"text":"U2 has two H-bridges, one\nper coil. In the half states\none bridge has both inputs\nlow and coasts.","explain":true},
+    {"kind":"text","at":[35,17],"text":"M1 sees 3-level\ncurrents (+1 A, 0,\n-1 A), 0.9 degrees\nper step, 80 ms per\nelectrical cycle.","explain":true}
   ]
 }

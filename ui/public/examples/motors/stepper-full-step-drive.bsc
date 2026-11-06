@@ -40,5 +40,10 @@
     {"label":"AIN2","kind":"v","at":[21,23]},
     {"label":"BIN1","kind":"v","at":[21,25]},
     {"label":"BIN2","kind":"v","at":[21,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13,17],"text":"U1 steps through four states, 10 ms each (100\nsteps/s): (A+ B+), (A- B+), (A- B-), (A+ B-).","explain":true},
+    {"kind":"text","at":[18,15],"text":"U2 has two H-bridges, one per coil, from\nV12; VS (5 V) is its logic supply.","explain":true},
+    {"kind":"text","at":[33,14],"text":"M1: two coils of 12 ohm, rated 1\nA, which is 12 V / 12 ohm. The\ncoil currents are square waves\n90 degrees apart; each state is\none 1.8 degree step.","explain":true}
   ]
 }
