@@ -57,6 +57,8 @@ for (const c of all) {
   for (const w of r.warnings.filter(w => !/shorted together/.test(w))) console.log(`${m.slug}: warn: ${w}`);
   if (r.errors.length) { bad++; continue; }
   const dir = slugify(m.category), file = `${dir}/${m.slug}.bsc`;
+  // 24 older examples carry a hand-added sim.ac sweep spec that their generators lack: keep it when rebuilding (CK)
+  if (!doc.sim?.ac) { try { const old = JSON.parse(readFileSync(join(root, 'examples', file), 'utf8')); if (old.sim?.ac) doc.sim = { ...doc.sim, ac: old.sim.ac }; } catch { /* new file */ } }
   for (const base of [join(root, 'examples'), join(root, 'ui/public/examples')]) {
     mkdirSync(join(base, dir), { recursive: true });
     for (let k = 0; ; k++) { try { writeFileSync(join(base, file), dumpBsc(doc)); break; } catch (e) { if (k >= 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } // a dev server may hold the file for a moment
