@@ -628,7 +628,7 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .tb.wide-tb, .scope-h .r .tb.wide-tb { width: auto; padding: 0 9px; gap: 5px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* waveform hover readout: value of every trace under the pointer */
-.wave-tip { position: absolute; z-index: 3; pointer-events: none; min-width: 150px; max-width: 320px; padding: 5px 9px 6px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; }
+.wave-tip { position: absolute; z-index: 3; pointer-events: none; width: max-content; min-width: 150px; max-width: 320px; padding: 5px 9px 6px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-surface); font-size: 12px; }
 .wave-tip.flip { transform: translateX(-100%); }
 .wave-tip .wt-x { font-size: 10px; font-weight: 500; letter-spacing: .1em; color: var(--muted); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
 .wave-tip .wt-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 19px; }
