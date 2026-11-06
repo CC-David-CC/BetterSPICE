@@ -36,5 +36,8 @@
     {"label":"IN","kind":"v","at":[9,14]},
     {"label":"EN","kind":"v","at":[9,23]},
     {"label":"OUT","kind":"v","at":[30,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[41,14],"text":"TN (NMOS) and TP (PMOS) in\nparallel pass the full 0 to 5 V\nswing of IN while EN is high.\nEN (200 Hz) gates it every 2.5 ms;\nGI inverts EN for TP.","explain":true}
   ]
 }

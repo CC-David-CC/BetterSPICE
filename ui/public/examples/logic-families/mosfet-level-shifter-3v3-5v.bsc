@@ -39,5 +39,9 @@
     {"label":"DRV","kind":"v","at":[14,10]},
     {"label":"LV","kind":"v","at":[24,14]},
     {"label":"HV","kind":"v","at":[39,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,18],"text":"VA swings 0 to 3.3 V through RD\n(100 ohm) onto the LV (3.3 V) side.\nR1 pulls LV up to 3.3 V, R2 pulls\nHV up to 5 V; RH (100 kohm) loads HV.","explain":true},
+    {"kind":"text","at":[34,16],"text":"Q1 (gate at 3.3 V): LV low turns\nit on and pulls HV low; LV high turns\nit off and R2 lifts HV (about 4.5 V\nwith RH, 0.1 V when low).","explain":true}
   ]
 }

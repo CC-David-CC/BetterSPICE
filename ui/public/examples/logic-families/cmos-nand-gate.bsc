@@ -40,5 +40,8 @@
     {"label":"A","kind":"v","at":[16,14]},
     {"label":"B","kind":"v","at":[16,23]},
     {"label":"Y","kind":"v","at":[25,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33,28],"text":"Y = NOT(A.B). PA, PB (PMOS, in\nparallel) pull Y up when A or B is\nlow; NA, NB (NMOS, in series) pull\nit down only when both are high.\nCL = 10 pF.","explain":true}
   ]
 }

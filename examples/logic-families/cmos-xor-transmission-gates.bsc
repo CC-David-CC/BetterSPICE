@@ -47,5 +47,8 @@
     {"label":"A","kind":"v","at":[9,12]},
     {"label":"B","kind":"v","at":[9,21]},
     {"label":"Y","kind":"v","at":[30,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[41,12],"text":"Y = A xor B. T1 (T1N + T1P) passes B when A = 0;\nT2 (T2N + T2P) passes inverted B when A = 1.\nIA and IB are the inverters for A and B.\nRL (1 Mohm) loads Y.","explain":true}
   ]
 }

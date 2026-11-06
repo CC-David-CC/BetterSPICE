@@ -54,5 +54,8 @@
     {"label":"A","kind":"v","at":[14,12]},
     {"label":"B","kind":"v","at":[14,21]},
     {"label":"Y","kind":"v","at":[51,26]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,40],"text":"R1 (4 kohm) with DA, DB, DC: input AND. Q2 (R2 1.6 kohm, R3 1\nkohm) is the phase splitter that\ndrives the totem pole: Q3 + DO pull OUT up (R4 130 ohm), Q4\npulls it down. A = B = high:\nOUT is low (0.02 V); otherwise about 3.6 V with the LED load.","explain":true}
   ]
 }

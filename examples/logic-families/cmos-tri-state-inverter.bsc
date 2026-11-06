@@ -42,5 +42,8 @@
     {"label":"IN","kind":"v","at":[9,12]},
     {"label":"EN","kind":"v","at":[9,21]},
     {"label":"OUT","kind":"v","at":[30,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[46,12],"text":"EN high: P1, P2 (PMOS) and N2, N1\n(NMOS) in series form an inverter,\nOUT = NOT IN. EN low (GE inverts\nit): both stacks open, OUT floats.\nRU, RD (1 Mohm) hold it near 2.5 V.","explain":true}
   ]
 }

@@ -46,5 +46,8 @@
     {"label":"A","kind":"v","at":[16,12]},
     {"label":"B","kind":"v","at":[16,21]},
     {"label":"Y","kind":"v","at":[55,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,37.5],"text":"DA, DB and R1 (2 kohm) AND the inputs; D1, D2 shift the level so\nQ1 stays off until that node is high. Q1 (RB 5 kohm, RC 470 ohm)\ninverts: OUT is low (0.06 V) only if A and B are both high.","explain":true}
   ]
 }

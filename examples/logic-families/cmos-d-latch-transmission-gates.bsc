@@ -48,5 +48,10 @@
     {"label":"D","kind":"v","at":[9,12]},
     {"label":"EN","kind":"v","at":[9,21]},
     {"label":"Q","kind":"v","at":[55,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,38],"text":"CMOS D latch: D (1.7 kHz), EN (500 Hz, high 35 %).\nQ follows D while EN is high and freezes when EN\nfalls. D1 shows Q.","explain":true},
+    {"kind":"text","at":[46,30],"text":"T1N + T1P: transmission gate that lets D into\nthe loop while EN is high (GE inverts EN).","explain":true},
+    {"kind":"text","at":[46,38],"text":"I1, I2: two inverters hold the bit.\nT2N + T2P close the feedback loop\nwhen EN is low.","explain":true}
   ]
 }

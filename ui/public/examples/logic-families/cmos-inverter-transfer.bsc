@@ -30,5 +30,8 @@
   "probes": [
     {"label":"IN","kind":"v","at":[14,14]},
     {"label":"OUT","kind":"v","at":[23,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33,13],"text":"VI is a triangle, 0 to 5 V and back in 10 ms.\nMP (PMOS) pulls OUT to VCC, MN (NMOS) pulls it to\nground, never both at once, so no static current.\nOUT flips near 2.5 V; CL = 10 pF.","explain":true}
   ]
 }

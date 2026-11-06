@@ -40,5 +40,8 @@
     {"label":"A","kind":"v","at":[16,12]},
     {"label":"B","kind":"v","at":[16,21]},
     {"label":"Y","kind":"v","at":[29,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33,13],"text":"Y = NOT(A + B). PA, PB (PMOS, in\nseries) pull Y up only when both\ninputs are low; NA, NB (NMOS, in\nparallel) pull it down when either\ninput is high.","explain":true}
   ]
 }

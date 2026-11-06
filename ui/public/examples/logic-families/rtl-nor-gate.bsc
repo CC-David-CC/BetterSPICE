@@ -41,5 +41,9 @@
     {"label":"A","kind":"v","at":[14,10]},
     {"label":"B","kind":"v","at":[14,19]},
     {"label":"Y","kind":"v","at":[31,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22,11],"text":"RTL NOR: RA, RB (450 ohm) feed\nthe bases of QA and QB; both\ncollectors share RC (640 ohm).\nA 1 kHz, B 500 Hz.","explain":true},
+    {"kind":"text","at":[25,31.6],"text":"Either input high saturates its transistor\nand pulls Y low (0.02 V): Y = NOT(A + B).\nWith both low Y is about 3.1 V (LED load).","explain":true}
   ]
 }

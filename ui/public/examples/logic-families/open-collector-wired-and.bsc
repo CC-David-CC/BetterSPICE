@@ -45,5 +45,9 @@
     {"label":"C","kind":"v","at":[23,30]},
     {"label":"D","kind":"v","at":[23,39]},
     {"label":"BUS","kind":"v","at":[35,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[58,12],"text":"G1, G2: open-drain NAND gates sharing the wire BUS.\nThey can only pull it low; RP (1 kohm) pulls it up.\nBUS = G1 AND G2 (wired-AND).","explain":true},
+    {"kind":"text","at":[58,24],"text":"A, B, C, D (1 kHz down to 125 Hz) run through all\nsixteen combinations. The LED (D1 via 330 ohm)\nloads BUS: high reads about 2.8 V, low 0.1 V.","explain":true}
   ]
 }

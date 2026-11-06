@@ -47,5 +47,8 @@
     {"label":"S1","kind":"v","at":[16,14]},
     {"label":"S2","kind":"v","at":[19,16]},
     {"label":"S3","kind":"v","at":[34,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,31],"text":"Three inverters (P1/N1, P2/N2, P3/N3) in a loop: an odd count\ncannot settle, so it oscillates. Each stage drives a 100 pF load\n(C1..C3) through weak transistors (kp 0.001): period about 0.34\nus\n(2.9 MHz). The capacitors start at 0, 5, 0 V to kick it off.","explain":true}
   ]
 }

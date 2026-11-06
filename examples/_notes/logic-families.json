@@ -1,0 +1,170 @@
+{
+ "cmos-d-latch-transmission-gates": [
+  {
+   "at": [
+    16,
+    38
+   ],
+   "text": "CMOS D latch: D (1.7 kHz), EN (500 Hz, high 35 %).\nQ follows D while EN is high and freezes when EN\nfalls. D1 shows Q."
+  },
+  {
+   "at": [
+    46,
+    30
+   ],
+   "text": "T1N + T1P: transmission gate that lets D into\nthe loop while EN is high (GE inverts EN)."
+  },
+  {
+   "at": [
+    46,
+    38
+   ],
+   "text": "I1, I2: two inverters hold the bit.\nT2N + T2P close the feedback loop\nwhen EN is low."
+  }
+ ],
+ "cmos-inverter-transfer": [
+  {
+   "at": [
+    33,
+    13
+   ],
+   "text": "VI is a triangle, 0 to 5 V and back in 10 ms.\nMP (PMOS) pulls OUT to VCC, MN (NMOS) pulls it to\nground, never both at once, so no static current.\nOUT flips near 2.5 V; CL = 10 pF."
+  }
+ ],
+ "cmos-nand-gate": [
+  {
+   "at": [
+    33,
+    28
+   ],
+   "text": "Y = NOT(A.B). PA, PB (PMOS, in\nparallel) pull Y up when A or B is\nlow; NA, NB (NMOS, in series) pull\nit down only when both are high.\nCL = 10 pF."
+  }
+ ],
+ "cmos-nor-gate": [
+  {
+   "at": [
+    33,
+    13
+   ],
+   "text": "Y = NOT(A + B). PA, PB (PMOS, in\nseries) pull Y up only when both\ninputs are low; NA, NB (NMOS, in\nparallel) pull it down when either\ninput is high."
+  }
+ ],
+ "cmos-ring-oscillator": [
+  {
+   "at": [
+    10,
+    31
+   ],
+   "text": "Three inverters (P1/N1, P2/N2, P3/N3) in a loop: an odd count\ncannot settle, so it oscillates. Each stage drives a 100 pF load\n(C1..C3) through weak transistors (kp 0.001): period about 0.34\nus\n(2.9 MHz). The capacitors start at 0, 5, 0 V to kick it off."
+  }
+ ],
+ "cmos-schmitt-trigger-6t": [
+  {
+   "at": [
+    46,
+    14
+   ],
+   "text": "VI is a triangle, 0 to 5 V and back in 20 ms.\nOUT falls when IN rises past about 3.1 V and rises\nagain when IN falls below about 1.9 V: 1.3 V of hysteresis."
+  },
+  {
+   "at": [
+    46,
+    26
+   ],
+   "text": "M1..M4 are the normal inverter stack;\nM5 and M6 feed the output back to the\nmiddle node and shift the thresholds."
+  }
+ ],
+ "cmos-transmission-gate": [
+  {
+   "at": [
+    41,
+    14
+   ],
+   "text": "TN (NMOS) and TP (PMOS) in\nparallel pass the full 0 to 5 V\nswing of IN while EN is high.\nEN (200 Hz) gates it every 2.5 ms;\nGI inverts EN for TP."
+  }
+ ],
+ "cmos-tri-state-inverter": [
+  {
+   "at": [
+    46,
+    12
+   ],
+   "text": "EN high: P1, P2 (PMOS) and N2, N1\n(NMOS) in series form an inverter,\nOUT = NOT IN. EN low (GE inverts\nit): both stacks open, OUT floats.\nRU, RD (1 Mohm) hold it near 2.5 V."
+  }
+ ],
+ "cmos-xor-transmission-gates": [
+  {
+   "at": [
+    41,
+    12
+   ],
+   "text": "Y = A xor B. T1 (T1N + T1P) passes B when A = 0;\nT2 (T2N + T2P) passes inverted B when A = 1.\nIA and IB are the inverters for A and B.\nRL (1 Mohm) loads Y."
+  }
+ ],
+ "dtl-nand-gate": [
+  {
+   "at": [
+    16,
+    37.5
+   ],
+   "text": "DA, DB and R1 (2 kohm) AND the inputs; D1, D2 shift the level so\nQ1 stays off until that node is high. Q1 (RB 5 kohm, RC 470 ohm)\ninverts: OUT is low (0.06 V) only if A and B are both high."
+  }
+ ],
+ "mosfet-level-shifter-3v3-5v": [
+  {
+   "at": [
+    16,
+    18
+   ],
+   "text": "VA swings 0 to 3.3 V through RD\n(100 ohm) onto the LV (3.3 V) side.\nR1 pulls LV up to 3.3 V, R2 pulls\nHV up to 5 V; RH (100 kohm) loads HV."
+  },
+  {
+   "at": [
+    34,
+    16
+   ],
+   "text": "Q1 (gate at 3.3 V): LV low turns\nit on and pulls HV low; LV high turns\nit off and R2 lifts HV (about 4.5 V\nwith RH, 0.1 V when low)."
+  }
+ ],
+ "open-collector-wired-and": [
+  {
+   "at": [
+    58,
+    12
+   ],
+   "text": "G1, G2: open-drain NAND gates sharing the wire BUS.\nThey can only pull it low; RP (1 kohm) pulls it up.\nBUS = G1 AND G2 (wired-AND)."
+  },
+  {
+   "at": [
+    58,
+    24
+   ],
+   "text": "A, B, C, D (1 kHz down to 125 Hz) run through all\nsixteen combinations. The LED (D1 via 330 ohm)\nloads BUS: high reads about 2.8 V, low 0.1 V."
+  }
+ ],
+ "rtl-nor-gate": [
+  {
+   "at": [
+    22,
+    11
+   ],
+   "text": "RTL NOR: RA, RB (450 ohm) feed\nthe bases of QA and QB; both\ncollectors share RC (640 ohm).\nA 1 kHz, B 500 Hz."
+  },
+  {
+   "at": [
+    25,
+    31.6
+   ],
+   "text": "Either input high saturates its transistor\nand pulls Y low (0.02 V): Y = NOT(A + B).\nWith both low Y is about 3.1 V (LED load)."
+  }
+ ],
+ "ttl-nand-gate-discrete": [
+  {
+   "at": [
+    8,
+    40
+   ],
+   "text": "R1 (4 kohm) with DA, DB, DC: input AND. Q2 (R2 1.6 kohm, R3 1\nkohm) is the phase splitter that\ndrives the totem pole: Q3 + DO pull OUT up (R4 130 ohm), Q4\npulls it down. A = B = high:\nOUT is low (0.02 V); otherwise about 3.6 V with the LED load."
+  }
+ ]
+}
