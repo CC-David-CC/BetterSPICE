@@ -899,3 +899,9 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .mp-gain label { display: inline-flex; gap: 6px; align-items: center; } .mp-gain .input { height: 24px; }
 .mp-ratio { font-variant-numeric: tabular-nums; margin-left: auto; }
 .sp-name b { font-weight: 700; color: var(--text); }
+.dsm.edited { border-color: var(--accent); color: var(--accent-text); }
+.md-text { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 4px 2px; }
+.md-text-area { flex: 1; min-height: 260px; width: 100%; resize: none; padding: 8px 10px; border: 1px solid var(--rule); border-radius: var(--radius-surface); background: var(--surface); color: var(--text); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre; overflow: auto; }
+.md-text-area:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
+.md-text-bar { display: flex; align-items: center; gap: 8px; }
+.md-text-bar .muted { margin-left: auto; font-size: 11px; }

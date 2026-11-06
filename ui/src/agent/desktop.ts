@@ -97,6 +97,8 @@ export async function engineInputJson(json: string): Promise<string> {
   const f = await import('../editor/flatten');
   return JSON.stringify(needsFlat ? f.flatten(d).doc : f.withAuxLabels(d));
 }
+/** The vendor's text of a part's model with what it needs ("Edit a copy of this model"): `{ model, text }`. */
+export const modelText = (json: string, partId: string, path?: string | null) => call<{ model: string; text: string }>('model_text', { json, partId, path: path ?? undefined });
 export const validate = (json: string) => call<Diag[]>('validate', { json }).then(d => normalizeDiags(d));
 
 /** Watch the open file; `cb` runs with the new text on every external write (agent, editor, git). */

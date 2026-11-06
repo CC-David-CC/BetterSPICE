@@ -25,7 +25,7 @@ import { ParamInput, ScrubLabel } from '@/panels/inspector/ParamInput';
 import { liveStart, livePush, liveEnd } from '@/panels/inspector/ParamSlider';
 import { QUICK, kindOf, quickKindOf, quickModel, fieldsFromBspart, fitLocal, bspartElectrical, bspartKind, type QuickKind } from './quick';
 
-export type ModelTab = 'library' | 'quick' | 'advanced';
+export type ModelTab = 'library' | 'quick' | 'advanced' | 'text';
 export const modelTarget = signal<{ partId: string; tab: ModelTab } | null>(null);
 
 /** Open the model dialog for a part (also exported from '@/shell'). */
@@ -178,7 +178,7 @@ export async function placeModel(m: Model) {
 }
 
 /** Keys that describe the assigned vendor model (cleared on Assign when the new model does not set them). */
-const STALE_KEYS = ['lib', 'libSource', 'modelId', 'modelLine', 'pinmap', 'equiv'];
+const STALE_KEYS = ['lib', 'libSource', 'modelId', 'modelLine', 'pinmap', 'equiv', 'modelText'];
 
 /** Assigns through circuit.assignModel (one undo step; wires follow pins when the variant changes). */
 async function assign(part: Part, picked: Model) {
@@ -304,7 +304,7 @@ function QuickTab({ part, kind }: { part: Part; kind: QuickKind }) {
     const cur = typeof part.p?.model === 'string' ? (part.p.model as string).replace(/ \(fitted\)$/, '') : '';
     const meta: { op: 'set'; id: string; key: string; value: unknown }[] = [];
     if (cur) meta.push({ op: 'set', id: part.id, key: 'model', value: `${cur} (fitted)` });
-    for (const k of ['lib', 'libSource', 'modelId', 'modelLine']) if (part.p?.[k] !== undefined) meta.push({ op: 'set', id: part.id, key: k, value: null });
+    for (const k of ['lib', 'libSource', 'modelId', 'modelLine', 'modelText']) if (part.p?.[k] !== undefined) meta.push({ op: 'set', id: part.id, key: k, value: null });
     applyOps([...Object.entries(now.params).map(([key, value]) => ({ op: 'set' as const, id: part.id, key, value })), ...meta], 'user', `Quick model for ${part.id} from datasheet values`);
     showToast(`Quick model applied to ${part.id}${cur ? `: ${cur} (fitted)` : ''}`);
   };
@@ -451,6 +451,60 @@ function AdvancedTab({ part }: { part: Part }) {
   );
 }
 
+/** A part that runs a vendor model file (its text can be copied and edited). */
+export const hasVendorModel = (part: Part) => typeof part.p?.model === 'string' && !!part.p.model && (typeof part.p?.lib === 'string' || typeof part.p?.modelId === 'string');
+
+/** "Edit a copy of this model": the vendor's text goes into the circuit as `modelText`, Simulate runs the copy, the vendor
+ *  file is never written. The live view keeps the values fitted to the vendor model. */
+function ModelTextTab({ part }: { part: Part }) {
+  const saved = typeof part.p?.modelText === 'string' ? part.p.modelText : '';
+  const [draft, setDraft] = useState<string | null>(saved || null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setDraft(saved || null); setErr(''); }, [part.id, saved]);
+  const name = typeof part.p?.model === 'string' ? part.p.model : '';
+  const load = async () => {
+    setBusy(true); setErr('');
+    try {
+      const { filePath } = await import('@/state/circuit');
+      const r = await D.modelText(JSON.stringify(doc.peek()), part.id, filePath.peek());
+      setDraft(String(r.text));
+    } catch (e) {
+      const d = D.normalizeDiags(e);
+      setErr(d.length ? d.map(x => x.message).join(' ') : String((e as Error)?.message ?? e));
+    } finally { setBusy(false); }
+  };
+  const apply = () => {
+    if (draft == null || !draft.trim()) return;
+    applyOps([{ op: 'set', id: part.id, key: 'modelText', value: draft }, { op: 'set', id: part.id, key: 'modelLine', value: null }], 'user', `Edited copy of ${name} for ${part.id}`);
+    showToast(`${part.id} now runs its own copy of ${name}; the vendor file is untouched`);
+  };
+  const back = () => {
+    applyOps([{ op: 'set', id: part.id, key: 'modelText', value: null }], 'user', `${part.id} back to the vendor model ${name}`);
+    setDraft(null);
+  };
+  const dirty = draft != null && draft !== saved;
+  return (
+    <div class="md-text" data-model-text>
+      <p class="md-adv-hint">{saved
+        ? <>This part runs <b>an edited copy</b> of {name}, kept in the circuit file. Simulate (F5) uses the copy; the vendor's file is untouched, and Undo (Ctrl+Z) takes an applied edit back. The live view keeps the values it fitted to the vendor model, so it does not follow edits to this text.</>
+        : <>The vendor's text for {name}. Make a copy to change values in it: the copy is stored with the circuit and Simulate (F5) runs it, marked as edited. The vendor's file is never changed.</>}</p>
+      {draft == null
+        ? <div class="md-text-start"><button class="btn2 pri" disabled={busy} onClick={load}>{busy ? 'Reading…' : 'Edit a copy of this model'}</button>{err && <p class="insp-note bad" role="alert">{err}</p>}</div>
+        : <>
+          <textarea class="md-text-area" aria-label={`Model text of ${name}`} spellcheck={false} wrap="off" value={draft} onInput={e => setDraft((e.currentTarget as HTMLTextAreaElement).value)} onKeyDown={e => { if (e.key === 'Escape') e.stopPropagation(); }} />
+          <div class="md-text-bar">
+            <button class="btn2 pri" disabled={!draft.trim() || (!!saved && !dirty)} onClick={apply}>{saved ? 'Apply changes' : 'Use this copy'}</button>
+            {dirty && saved && <button class="btn2" onClick={() => setDraft(saved)}>Discard edits</button>}
+            {saved && <button class="btn2" onClick={back}>Use the vendor model again</button>}
+            {!saved && <button class="btn2" onClick={() => setDraft(null)}>Cancel</button>}
+            <span class="muted">{draft.split(String.fromCharCode(10)).length} lines</span>
+          </div>
+        </>}
+    </div>
+  );
+}
+
 export function ModelDialog() {
   const t = modelTarget.value;
   const part = t ? doc.value.parts.find(p => p.id === t.partId) : undefined;
@@ -463,7 +517,7 @@ export function ModelDialog() {
   useEffect(() => { if (!part) closeDialog(); }, [part]);
   if (!part) return null;
   const kind = quickKindOf(part);
-  const tabs: [ModelTab, string][] = [['library', 'Library'], ...(kind ? [['quick', 'Quick model'] as [ModelTab, string]] : []), ['advanced', 'All parameters']];
+  const tabs: [ModelTab, string][] = [['library', 'Library'], ...(kind ? [['quick', 'Quick model'] as [ModelTab, string]] : []), ['advanced', 'All parameters'], ...(hasVendorModel(part) ? [['text', 'Model text'] as [ModelTab, string]] : [])];
   const curTab = tab === 'quick' && !kind ? 'library' : tab;
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
@@ -482,6 +536,7 @@ export function ModelDialog() {
           {curTab === 'library' && <LibraryTab part={part} />}
           {curTab === 'quick' && kind && <QuickTab part={part} kind={kind} />}
           {curTab === 'advanced' && <AdvancedTab part={part} />}
+          {curTab === 'text' && <ModelTextTab part={part} />}
         </div>
         <div class="dlg-f"><span>{curTab === 'advanced' ? 'The inspector shows the main fields; every value here is the same one, so switching never loses anything.' : 'Basic fields stay in the inspector; every tier maps onto the same model, so switching never loses values.'}</span><span class="grow" /><button class="btn2" onClick={closeDialog}>Done</button></div>
       </div>

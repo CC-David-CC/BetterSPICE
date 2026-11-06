@@ -13,7 +13,7 @@ import { potSplit } from '@/engine/pot';
 import { EngInput } from '@/shell/EngInput';
 import { Sym } from '@/panels/library/symbols';
 import { paramDefs, TYPE_NAME, TYPE_SYM, basicDefs, type ParamDef } from './params';
-import { openModelDialog, advancedDefs } from '@/panels/model/ModelDialog';
+import { openModelDialog, advancedDefs, hasVendorModel } from '@/panels/model/ModelDialog';
 import { quickKindOf } from '@/panels/model/quick';
 import { TlineExtra, TlineGeo, tlineDefs } from './tline';
 import { ParamSlider, liveStart, livePush, liveEnd } from './ParamSlider';
@@ -160,7 +160,7 @@ function groundNames(): string[] {
 
 /** Back to the generic part: the vendor model's name, file and pin map go (one undo step), its fitted values stay. */
 function removeModel(part: Part) {
-  const keys = ['model', 'lib', 'libSource', 'modelId', 'modelLine', 'pinmap', 'equiv'].filter(k => part.p?.[k] !== undefined);
+  const keys = ['model', 'lib', 'libSource', 'modelId', 'modelLine', 'pinmap', 'equiv', 'modelText'].filter(k => part.p?.[k] !== undefined);
   applyOps(keys.map(key => ({ op: 'set' as const, id: part.id, key, value: null })), 'user', { summary: `Removed the vendor model of ${part.id}` });
 }
 
@@ -212,6 +212,7 @@ export function Inspector() {
   const shownDefs = (ds: ParamDef[]) => (part.type === 'gnd' && !dom ? ds.filter(d => d.key !== 'r_iso' && d.key !== 'c_iso') : ds);
   const model = typeof part.p?.model === 'string' && part.p.model ? part.p.model as string : '';
   const dsm = model ? mismatchOfPart(part) : undefined;
+  const edited = !!model && typeof part.p?.modelText === 'string' && part.p.modelText.trim() !== '';
   const typeName = TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type;
   const nAll = advancedDefs(part).length;
   // keyed by part: a field being typed in belongs to its part, never to the next one selected (an AI select, a reload)
@@ -223,6 +224,7 @@ export function Inspector() {
           <div class="insp-title"><span class="insp-id" title={group ? group.map(p => p.id).join(', ') : part.id}>{group ? `${group.length} × ${typeName}` : part.id}</span>{!group && who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
           <div class="insp-type">{part.type === 'gnd' ? (gndDomain(part.p) ? `Isolated ground · ${gndDomain(part.p)}` : 'Main ground') : <>{typeName}{part.variant && part.type !== 'xfmr_wdg' ? ` · ${part.variant}` : ''}</>}</div>
           {!group && model && <div class="insp-mtag" title={`Model: ${model}`}>{model}</div>}
+          {!group && edited && <span class="dsm edited" data-edited-mark title="This part runs an edited copy of the vendor model, kept in the circuit. Simulate uses the copy; the vendor file is untouched.">edited copy</span>}
           {!group && dsm && <span class="dsm" data-ds-mark title={mismatchSentence(dsm)}>{MARK_TEXT}</span>}
         </div>
       </div>
@@ -270,6 +272,7 @@ export function Inspector() {
               {/* a resistor's "quick model" only restates its value */}
               {quickKindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
               <button class="linkbtn" onClick={() => openModelDialog(part.id, 'advanced')}>{`All ${nAll} parameter${nAll === 1 ? '' : 's'}`}</button>
+              {hasVendorModel(part) && <button class="linkbtn" data-edit-copy title={edited ? 'The edited copy of the model text' : "Copy the vendor's model text into this circuit and change values in it; the vendor file is untouched"} onClick={() => openModelDialog(part.id, 'text')}>{edited ? 'Model text…' : 'Edit a copy of this model…'}</button>}
               {model && <button class="linkbtn" title="Back to the generic part: Simulate no longer loads the vendor model; the values stay" onClick={() => removeModel(part)}>Remove model</button>}
             </div>
           </Section>

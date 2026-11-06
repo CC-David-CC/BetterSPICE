@@ -49,6 +49,78 @@ pub(crate) fn resolve_part(p: &bs_engine::Part, base_dir: &Path, cat: &mut Optio
 /// Resolve `(file, model name)` of a part.
 fn resolve(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog>>) -> Result<(PathBuf, String), Diag> {
     let model = p.p.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    // "Edit a copy of this model": the text the user changed is kept in the circuit (p.modelText) and Simulate runs it
+    // instead of the vendor file, which stays untouched
+    if let Some(text) = edited_text(p) {
+        return edited_file(p, text, &model);
+    }
+    resolve_vendor(p, base_dir, cat, model)
+}
+
+/// The edited copy of a part's model (`p.modelText`), when it has one.
+pub fn edited_text(p: &bs_engine::Part) -> Option<&str> {
+    p.p.get("modelText").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty())
+}
+
+/// The copy written to a file ngspice and the library parser can read: the name carries a hash of the text, so the same
+/// text is written once and an edit is a new file.
+fn edited_file(p: &bs_engine::Part, text: &str, model: &str) -> Result<(PathBuf, String), Diag> {
+    if model.is_empty() {
+        return Err(err(format!("{}: p.modelText is set but p.model (the .subckt / .model name) is empty.", p.id), "Set the model name.", &p.id));
+    }
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in text.bytes() {
+        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+    }
+    let id: String = p.id.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    let dir = std::env::temp_dir().join("bspice-edited-models");
+    let path = dir.join(format!("{id}-{h:016x}.lib"));
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(text) {
+        std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, text)).map_err(|e| {
+            err(format!("{}: the edited copy of {model} could not be written to {}: {e}.", p.id, path.display()), "Free some space or check the temporary folder; or go back to the vendor model (Assign model).", &p.id)
+        })?;
+    }
+    Ok((path, model.to_string()))
+}
+
+/// The vendor definition of a part's model with everything it needs, as the text "Edit a copy" starts from (nothing is
+/// converted: this is the vendor's own text). `Ok((model name, text))`.
+pub fn model_text_json(json: &str, part_id: &str, base_dir: &Path) -> Result<(String, String), Vec<Diag>> {
+    let c = bs_engine::load(json)?;
+    let Some(p) = c.parts.iter().find(|p| p.id == part_id) else {
+        return Err(vec![err(format!("There is no part {part_id}."), "Select a part with a vendor model.", part_id)]);
+    };
+    if !has_vendor_model(p) {
+        return Err(vec![err(format!("{part_id} has no vendor model."), "Assign a model first (Assign model…).", part_id)]);
+    }
+    let mut cat: Option<Option<Catalog>> = None;
+    // the vendor file, not an earlier copy
+    let model = p.p.get("model").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let (path, model) = resolve_vendor(p, base_dir, &mut cat, model).map_err(|d| vec![d])?;
+    let mut lib = Library::with_search(default_search_dirs());
+    lib.load_file(&path);
+    let fid = lib.file_index(&path).unwrap_or(0);
+    let at_line = p.p.get("modelLine").and_then(|v| v.as_u64()).and_then(|ln| lib.at_line(fid, ln as usize)).filter(|d| match *d {
+        DefRef::Subckt(i) => lib.subckts[i].name.eq_ignore_ascii_case(&model),
+        DefRef::Model(i) => lib.models[i].name.eq_ignore_ascii_case(&model),
+    });
+    let def = at_line.or_else(|| lib.find_subckt(&model, Some(fid)).map(DefRef::Subckt)).or_else(|| lib.find_model(&model, Some(fid)).map(DefRef::Model));
+    let Some(def) = def else {
+        return Err(vec![err(format!("{part_id}: no .subckt or .model named {model} in {}.", path.display()), "Check the model name.", part_id)]);
+    };
+    if let Some((line, m)) = &lib.files[fid].encrypted {
+        return Err(vec![err(format!("{part_id}: {model} is encrypted ({m}, {}:{line}); there is no text to edit.", path.display()), "Pick an unencrypted model of the same part.", part_id)]);
+    }
+    let deck = crate::deck::closure_full(&mut lib, def);
+    let mut text = format!("* Copy of {model} from {}: edit the values you want to change; the vendor file is not touched.{nl}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), nl = "\n");
+    for l in &deck.lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    Ok((model, text))
+}
+
+fn resolve_vendor(p: &bs_engine::Part, base_dir: &Path, cat: &mut Option<Option<Catalog>>, model: String) -> Result<(PathBuf, String), Diag> {
     if let Some(lib) = p.p.get("lib").and_then(|v| v.as_str()) {
         // p.lib from the model library is relative to its catalog source root (`sub/LT1117.lib` in the LTspice
         // library, `gh-.../x.lib` in library/raw); a hand-written one is relative to the circuit file
@@ -160,7 +232,12 @@ fn prepare_inner(c: &Circuit, base_dir: &Path, ac_source: Option<&str>, converte
     for (i, p) in c.parts.iter().enumerate() {
         if has_vendor_model(p) {
             match resolve(p, base_dir, &mut cat) {
-                Ok((f, m)) => vendor.push((i, f, m)),
+                Ok((f, m)) => {
+                    if edited_text(p).is_some() {
+                        diags.push(warn(format!("{}: runs an edited copy of {m} kept in the circuit, not the vendor model; the vendor file is untouched.", p.id), "Nothing to do. Assign model > Model text > Use the vendor model again goes back to the vendor's own text.", &p.id));
+                    }
+                    vendor.push((i, f, m))
+                }
                 Err(d) => errors.push(d),
             }
         } else if p.kind == "subckt" {
@@ -1026,6 +1103,35 @@ mod tests {
         assert!(!deck.contains("not exported"), "{deck}");
         let plain = r#"{"bsc":1,"name":"x","sim":{},"parts":[{"id":"V1","type":"vdc","pins":[[0,0],[0,4]],"p":{"v":1}},{"id":"G1","type":"gnd","pins":[[0,4]]}],"wires":[],"labels":[],"probes":[]}"#;
         assert!(super::export_deck_json(plain, &dir).unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "Edit a copy of this model": p.modelText runs instead of the vendor file, which is not touched; the text comes back
+    /// from model_text_json; a warning says the copy ran.
+    #[test]
+    fn an_edited_copy_runs_instead_of_the_vendor_file() {
+        let dir = std::env::temp_dir().join(format!("bs_edited_copy_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let vendor = "* vendor
+.subckt LOAD a b
+R1 a b 4k
+.ends
+";
+        std::fs::write(dir.join("v.lib"), vendor).unwrap();
+        let mk = |extra: &str| format!(r#"{{"bsc":1,"name":"t","sim":{{}},"parts":[{{"id":"V1","type":"vdc","pins":[[0,0],[0,8]],"p":{{"v":8}}}},{{"id":"G","type":"gnd","pins":[[0,8]]}},
+          {{"id":"U1","type":"subckt","pins":[[0,0],[0,8]],"p":{{"model":"LOAD","lib":"v.lib","pinmap":[0,1]{extra}}}}}],"wires":[],"labels":[],"probes":[]}}"#);
+        let (name, text) = model_text_json(&mk(""), "U1", &dir).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(name, "LOAD");
+        assert!(text.contains("R1 a b 4k") && text.contains(".subckt LOAD"), "{text}");
+        let edited = text.replace("4k", "1k");
+        let json = mk(&format!(r#","modelText":{}"#, serde_json::to_string(&edited).unwrap()));
+        let c = bs_engine::load(&json).unwrap_or_else(|d| panic!("{d:?}"));
+        let (deck, diags) = prepare_accurate(&c, &dir).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(deck.contains("R1 a b 1k") && !deck.contains("R1 a b 4k"), "{deck}");
+        assert!(diags.iter().any(|d| d.message.contains("edited copy")), "{diags:?}");
+        let (deck, diags) = prepare_accurate(&bs_engine::load(&mk("")).unwrap(), &dir).unwrap();
+        assert!(deck.contains("R1 a b 4k") && !diags.iter().any(|d| d.message.contains("edited copy")), "{deck}");
+        assert_eq!(std::fs::read_to_string(dir.join("v.lib")).unwrap(), vendor, "the vendor file is untouched");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

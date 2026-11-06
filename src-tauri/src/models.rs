@@ -41,3 +41,16 @@ pub async fn needs_accurate(json: String) -> Result<bool, Value> {
         Err(d) => Err(serde_json::to_value(d).unwrap_or(Value::Null)),
     }
 }
+
+/// `model_text({ json, partId, path? }) -> { model, text }`: the vendor definition of a part's model with what it needs, the
+/// text "Edit a copy of this model" starts from (the vendor's own text, nothing converted). `path` is the circuit's file.
+#[tauri::command]
+pub async fn model_text(json: String, part_id: String, path: Option<String>) -> Result<Value, Value> {
+    let base = path.as_deref().and_then(|p| std::path::Path::new(p).parent()).filter(|p| p.is_absolute()).map(|p| p.to_path_buf()).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    let res = tauri::async_runtime::spawn_blocking(move || bs_models::accurate::model_text_json(&json, &part_id, &base)).await;
+    match res {
+        Ok(Ok((model, text))) => Ok(serde_json::json!({ "model": model, "text": text })),
+        Ok(Err(diags)) => Err(serde_json::to_value(diags).unwrap_or(Value::Null)),
+        Err(e) => Err(Value::String(format!("The model text thread crashed: {e}."))),
+    }
+}
