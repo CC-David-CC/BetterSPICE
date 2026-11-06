@@ -3314,9 +3314,9 @@ fn convert_model(cx: &mut Ctx, k: usize, line: &str) {
     }
     // LTspice's VDMOS capacitances default to 0, ngspice's do not (Cgs and Cgd of hundreds of pF on a bare card): the LT op-amp
     // macros drive their output VDMOS followers from a 1 Meg node, so a card like `VDMOS(vto=-100m kp=70m)` got a pole near 400 Hz
-    // (LT1013 follower GBW 21 kHz instead of 0.7 MHz, phase margin about 0, slew 14 kV/s whatever the part).
+    // (LT1013 follower GBW 21 kHz instead of 0.7 MHz, phase margin about 0, slew 14 kV/s whatever the part). The body diode's Cjo too: a common-source stage on `VDMOS(vto=300m kp=120m rd=4)` into 1 k reads 24.4 dB flat in LTspice up to 100 MHz, in ngspice 14 dB at 1 MHz and -15 dB at 100 MHz until cjo=0 (LTC6252: unity gain 45 MHz instead of LTspice's 135).
     if mtype == "VDMOS" && cx.dialect == "ltspice" {
-        for key in ["cgs", "cgdmax", "cgdmin"] {
+        for key in ["cgs", "cgdmax", "cgdmin", "cjo"] {
             if !params.iter().any(|p| p.key == key) {
                 params.push(Param { key: key.into(), value: Some("0".into()) });
                 cx.rule("VDMOS capacitances default to 0 as in LTspice");
@@ -3495,6 +3495,58 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
             return paren_braces(cx, &b);
         }
     }
+    paren_braces(cx, &out)
+}
+
+/// ngspice puts the value of a `{expr}` into a B-source expression as plain text, without parentheses: `x / {2*(a-b)}`
+/// divides by 2 and multiplies by (a-b) (Harris PSW2 switch, `V(3,4)/{2* (VOFF-VON)}`: 4 times the exponent, the switch
+/// never leaves its on state smoothly). A braced group that holds an operator gets its own parentheses.
+fn paren_braces(cx: &mut Ctx, e: &str) -> String {
+    let c: Vec<char> = e.chars().collect();
+    let mut out = String::with_capacity(e.len() + 8);
+    let mut i = 0;
+    let mut changed = false;
+    while i < c.len() {
+        if c[i] == '{' {
+            let mut d = 0i32;
+            let mut j = i;
+            while j < c.len() {
+                match c[j] {
+                    '{' => d += 1,
+                    '}' => {
+                        d -= 1;
+                        if d == 0 {
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+            if j < c.len() {
+                let inner: String = c[i + 1..j].iter().collect();
+                let t = inner.trim();
+                let has_op = t.char_indices().any(|(k, ch)| "+-*/^<>?:&|=%".contains(ch) && !(k == 0 && ch == '-') && !(ch == '-' && t[..k].ends_with(['e', 'E']) && t[..k].chars().rev().nth(1).map(|x| x.is_ascii_digit()).unwrap_or(false)));
+                if has_op {
+                    out.push_str("({");
+                    out.push_str(&inner);
+                    out.push_str("})");
+                    changed = true;
+                } else {
+                    out.push('{');
+                    out.push_str(&inner);
+                    out.push('}');
+                }
+                i = j + 1;
+                continue;
+            }
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    if changed {
+        cx.rule("braced expression in a B-source parenthesised");
+    }
     out
 }
 
@@ -3564,6 +3616,21 @@ fn aux_calls(cx: &mut Ctx, k: usize, e: &str) -> String {
                             cx.rule("idt()/sdt()->XSPICE int");
                             true
                         }
+                        ("idtmod", 3 | 4) => {
+                            // idtmod(x, ic, m[, off]) = the integral of x from ic wrapped into [off, off+m): the same
+                            // int model, its output (never wrapped, so no reset is needed) folded by floor()
+                            cx.aux += 1;
+                            let ic = if spice_num(&args[1]).is_some() { args[1].clone() } else { format!("{{{}}}", args[1]) };
+                            let m = bexpr(cx, k, &args[2]);
+                            let off = args.get(3).map(|a| bexpr(cx, k, a)).unwrap_or_else(|| "0".into());
+                            cx.emit(k, format!("B{node}_in {node}_in 0 V={}", args[0]));
+                            cx.emit(k, format!("A{node} {node}_in {node} {node}_m"));
+                            cx.emit(k, format!(".model {node}_m int(gain=1 out_ic={ic} out_lower_limit=-1e30 out_upper_limit=1e30)"));
+                            cx.rule("idtmod()->XSPICE int + floor() wrap");
+                            out.push_str(&format!("(V({node})-({m})*floor((V({node})-({off}))/({m})))"));
+                            i = end + 1;
+                            continue;
+                        }
                         ("delay" | "absdelay", 2) if !has_v_or_i(&args[1]) => {
                             cx.aux += 1;
                             let td = if spice_num(&args[1]).is_some() { args[1].clone() } else { format!("{{{}}}", args[1]) };
@@ -3616,21 +3683,6 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
         // positive one only when below 1 (x**0.76 at x = 0: "0, -0.24 out of range for pwr", photo-resistors)
         let mut j = i + oplen;
         while j < c.len() && c[j] == ' ' {
-                        ("idtmod", 3 | 4) => {
-                            // idtmod(x, ic, m[, off]) = the integral of x from ic wrapped into [off, off+m): the same
-                            // int model, its output (never wrapped, so no reset is needed) folded by floor()
-                            cx.aux += 1;
-                            let ic = if spice_num(&args[1]).is_some() { args[1].clone() } else { format!("{{{}}}", args[1]) };
-                            let m = bexpr(cx, k, &args[2]);
-                            let off = args.get(3).map(|a| bexpr(cx, k, a)).unwrap_or_else(|| "0".into());
-                            cx.emit(k, format!("B{node}_in {node}_in 0 V={}", args[0]));
-                            cx.emit(k, format!("A{node} {node}_in {node} {node}_m"));
-                            cx.emit(k, format!(".model {node}_m int(gain=1 out_ic={ic} out_lower_limit=-1e30 out_upper_limit=1e30)"));
-                            cx.rule("idtmod()->XSPICE int + floor() wrap");
-                            out.push_str(&format!("(V({node})-({m})*floor((V({node})-({off}))/({m})))"));
-                            i = end + 1;
-                            continue;
-                        }
             j += 1;
         }
         let neg = j < c.len() && c[j] == '-';
@@ -3885,58 +3937,6 @@ fn strip_outer_parens(s: &str) -> &str {
                 }
                 _ => {}
             }
-    paren_braces(cx, &out)
-}
-
-/// ngspice puts the value of a `{expr}` into a B-source expression as plain text, without parentheses: `x / {2*(a-b)}`
-/// divides by 2 and multiplies by (a-b) (Harris PSW2 switch, `V(3,4)/{2* (VOFF-VON)}`: 4 times the exponent, the switch
-/// never leaves its on state smoothly). A braced group that holds an operator gets its own parentheses.
-fn paren_braces(cx: &mut Ctx, e: &str) -> String {
-    let c: Vec<char> = e.chars().collect();
-    let mut out = String::with_capacity(e.len() + 8);
-    let mut i = 0;
-    let mut changed = false;
-    while i < c.len() {
-        if c[i] == '{' {
-            let mut d = 0i32;
-            let mut j = i;
-            while j < c.len() {
-                match c[j] {
-                    '{' => d += 1,
-                    '}' => {
-                        d -= 1;
-                        if d == 0 {
-                            break;
-                        }
-                    }
-                    _ => {}
-                }
-                j += 1;
-            }
-            if j < c.len() {
-                let inner: String = c[i + 1..j].iter().collect();
-                let t = inner.trim();
-                let has_op = t.char_indices().any(|(k, ch)| "+-*/^<>?:&|=%".contains(ch) && !(k == 0 && ch == '-') && !(ch == '-' && t[..k].ends_with(['e', 'E']) && t[..k].chars().rev().nth(1).map(|x| x.is_ascii_digit()).unwrap_or(false)));
-                if has_op {
-                    out.push_str("({");
-                    out.push_str(&inner);
-                    out.push_str("})");
-                    changed = true;
-                } else {
-                    out.push('{');
-                    out.push_str(&inner);
-                    out.push('}');
-                }
-                i = j + 1;
-                continue;
-            }
-        }
-        out.push(c[i]);
-        i += 1;
-    }
-    if changed {
-        cx.rule("braced expression in a B-source parenthesised");
-    }
         }
         if !whole {
             break;
@@ -4850,22 +4850,6 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
             return;
         }
     }
-    // an LTspice behavioural resistor, unbraced: `R23 ATNfilt 3 R=1k*V(RATN,3)` (AD8336, MAX41400): "mal formed resistor instance"
-    if first == 'r' && toks.len() == 4 && toks[3].len() > 2 && toks[3][..2].eq_ignore_ascii_case("r=") && !toks[3][2..].starts_with(['{', '\'']) && has_v_or_i(&toks[3][2..]) {
-        let ex = bexpr(cx, k, &toks[3][2..]);
-        cx.rule("LTspice R=expr of node voltages->B-source");
-        cx.renames.push((name.clone(), format!("B{name}")));
-        cx.emit(k, format!("B{name} {a} {b} I=V({a},{b})/({ex})", a = toks[1], b = toks[2]));
-        return;
-    }
-    // another element reads the resistor's current (`B7 vcc com I=... i(r3) ...`, Micro-Cap CS517x): ngspice can probe the current of a
-    // voltage source only, so a zero-volt source in series carries it and the reads follow it
-    if first == 'r' && toks.len() > 3 && toks[1] != format!("{name}_m") && current_is_read(cx, &name) {
-        cx.emit(k, format!("V{name}_i {} {name}_m 0", toks[1]));
-        cx.renames.push((name.clone(), format!("V{name}_i")));
-        cx.rule("I(R) read->zero-volt source in series");
-        let mut t2 = toks.clone();
-        t2[1] = format!("{name}_m");
     // RKM numbers in a source's arguments (`I1 Ri COM PULSE(1m1 0 0 1n 1n 1k 2k)`, the Bordodynov UC384x models: "Misplaced operator"):
     // 1m1 is 1.1m in LTspice, PSpice and HSPICE read 1m
     if matches!(first, 'v' | 'i') && toks.len() > 3 && !matches!(cx.dialect, "pspice" | "hspice") {
@@ -4887,6 +4871,22 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
             return convert_passive(cx, k, &t2.join(" "));
         }
     }
+    // an LTspice behavioural resistor, unbraced: `R23 ATNfilt 3 R=1k*V(RATN,3)` (AD8336, MAX41400): "mal formed resistor instance"
+    if first == 'r' && toks.len() == 4 && toks[3].len() > 2 && toks[3][..2].eq_ignore_ascii_case("r=") && !toks[3][2..].starts_with(['{', '\'']) && has_v_or_i(&toks[3][2..]) {
+        let ex = bexpr(cx, k, &toks[3][2..]);
+        cx.rule("LTspice R=expr of node voltages->B-source");
+        cx.renames.push((name.clone(), format!("B{name}")));
+        cx.emit(k, format!("B{name} {a} {b} I=V({a},{b})/({ex})", a = toks[1], b = toks[2]));
+        return;
+    }
+    // another element reads the resistor's current (`B7 vcc com I=... i(r3) ...`, Micro-Cap CS517x): ngspice can probe the current of a
+    // voltage source only, so a zero-volt source in series carries it and the reads follow it
+    if first == 'r' && toks.len() > 3 && toks[1] != format!("{name}_m") && current_is_read(cx, &name) {
+        cx.emit(k, format!("V{name}_i {} {name}_m 0", toks[1]));
+        cx.renames.push((name.clone(), format!("V{name}_i")));
+        cx.rule("I(R) read->zero-volt source in series");
+        let mut t2 = toks.clone();
+        t2[1] = format!("{name}_m");
         return convert_passive(cx, k, &t2.join(" "));
     }
     // LTspice value written as a bare parenthesised expression (`rg gatein gate (.6*1077/aWg)`, EPC GaN FETs):
@@ -5243,17 +5243,21 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     let mut rout: Option<String> = None;
     let mut cout: Option<String> = None;
     let mut linear = false;
+    // `asym isource= isink=`: different output current limits for the two directions (measured in LTspice 26: isource limits the
+    // current into the output node, |isink| the current out of it, each as Ilim*tanh(G*x/Ilim))
+    let mut asym = false;
+    let (mut isource, mut isink): (Option<String>, Option<String>) = (None, None);
     let mut reftxt: Option<String> = None;
     let mut rclamp: Option<String> = None;
     let mut gtxt = "0".to_string();
     for tok in &t[10..] {
         let low = tok.to_ascii_lowercase();
-    // `asym isource= isink=`: different output current limits for the two directions (measured in LTspice 26: isource limits the
-    // current into the output node, |isink| the current out of it, each as Ilim*tanh(G*x/Ilim))
-    let mut asym = false;
-    let (mut isource, mut isink): (Option<String>, Option<String>) = (None, None);
         if low == "linear" {
             linear = true;
+            continue;
+        }
+        if low == "asym" {
+            asym = true;
             continue;
         }
         let Some((key, v)) = tok.split_once('=') else { continue };
@@ -5261,20 +5265,16 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
         match key.to_ascii_lowercase().as_str() {
             "g" => {
                 gtxt = v.clone();
-        if low == "asym" {
-            asym = true;
-            continue;
-        }
                 g = spice_num(&v).or_else(|| eval_const(&v, &cx.env).ok()).unwrap_or(1.0);
             }
             "iout" => iout = Some(v),
+            "isource" => isource = Some(v),
+            "isink" => isink = Some(v),
             // the differential input at which the output current is zero (LT1117 `Ref=1.259`: the 1.25 V reference of the
             // regulator; LT1490 `ref=-30m`: an input offset)
             "ref" => reftxt = Some(v),
             "rclamp" => rclamp = Some(v),
             "vhigh" => vh = Some(v),
-            "isource" => isource = Some(v),
-            "isink" => isink = Some(v),
             "vlow" => vl = Some(v),
             "rout" => rout = Some(v),
             "cout" => cout = Some(v),
@@ -5300,16 +5300,16 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
         vd = format!("({vd}*V({p2},{n2}))");
     }
     let core = match (&iout, linear) {
-        (Some(i), false) => format!("({i})*tanh(({gtxt})*{vd}/({i}))"),
-        _ => format!("({gtxt})*{vd}"),
-    };
-    // the current into the output node is the negative of the transfer function
-    let mut expr = format!("-({core})");
         _ if asym && !linear && isource.is_some() && isink.is_some() => {
             let (src, snk) = (isource.clone().unwrap(), isink.clone().unwrap());
             let a = format!("(({gtxt})*{vd})");
             format!("(({a}) > 0 ? abs({snk})*tanh({a}/abs({snk})) : ({src})*tanh({a}/({src})))")
         }
+        (Some(i), false) => format!("({i})*tanh(({gtxt})*{vd}/({i}))"),
+        _ => format!("({gtxt})*{vd}"),
+    };
+    // the current into the output node is the negative of the transfer function
+    let mut expr = format!("-({core})");
     // excess current leaves through Rclamp (1 Ohm by default); LTspice clamps to 0..2 V when Vlow / Vhigh are not given
     let gcl = match &rclamp {
         Some(r) => format!("(1/({r}))"),
@@ -5825,7 +5825,7 @@ X0 SOURCE GATE DRAIN SUBSTRATE sky130_fd_pr__nfet_01v8 w=1.65e+06u l=150000u
         let card = ".model N VDMOS(vto=-100m kp=70m)
 ";
         let t = conv_as(card, "N", "ltspice").deck.text().to_ascii_lowercase();
-        assert!(t.contains("cgs=0") && t.contains("cgdmax=0") && t.contains("cgdmin=0"), "{t}");
+        assert!(t.contains("cgs=0") && t.contains("cgdmax=0") && t.contains("cgdmin=0") && t.contains("cjo=0"), "{t}");
         // a card that gives them keeps its own, and only the missing one is written
         let c = conv_as(".model N2 VDMOS(vto=2 kp=10 cgs=473p cgdmax=349p)
 ", "N2", "ltspice");
@@ -6543,28 +6543,6 @@ B1 a b I=I(V_G)
 V_G 5 5 0"), "{t}");
         assert!(c.rules.contains_key("zero-volt source across one node removed"), "{:?}", c.rules);
     }
-}
-
-    #[test]
-    fn a_source_across_one_node_is_dropped_unless_something_reads_its_current() {
-        // National LMC7215 / LMC7225 (Micro-Cap probe leftover) and TLV4062: "instance ... is a shorted VSRC / VCVS"
-        let c = conv(".subckt PR a b
-R1 a b 1k
-V_F 811 811 0
-R2 811 0 1k
-EOUT x x VALUE={V(a)*2}
-V_G 5 5 0
-B1 a b I=I(V_G)
-.ends
-", "PR");
-        let t = c.deck.text();
-        assert!(t.contains("* V_F 811 811 0"), "{t}");
-        assert!(t.contains("* EOUT x x"), "{t}");
-        // V_G is read by B1: it stays (the reading is the only way to ask for the zero current)
-        assert!(t.contains("
-V_G 5 5 0"), "{t}");
-        assert!(c.rules.contains_key("zero-volt source across one node removed"), "{:?}", c.rules);
-    }
     #[test]
     fn cb_idtmod_arcsin_and_rkm_sources() {
         // idtmod(x, ic, m, off): the XSPICE integrator wrapped by floor(); arcsin -> asin; 1m1 in a PULSE is 1.1m
@@ -6619,6 +6597,23 @@ R1 1 2 RM 1k
 .subckt T a b
 XA a b A
 R2 a b RM 1k
+.model RM RES (TC1=2m)
+.ends
+", "T");
+        assert!(c.rules.contains_key("same .model name in two subcircuits->suffixed per subcircuit"), "{:?}", c.rules);
+    }
+
+    #[test]
+    fn a_braced_group_with_an_operator_is_parenthesised_in_a_b_source() {
+        // ngspice pastes {2*(b-a)} as text: `x / {2*(b-a)}` is (x/2)*(b-a) there (Harris PSW2 switch exponent, 4 times too large)
+        let c = conv(".subckt SW a b c d params: von=-4.55 voff=-2.55
+B1 a b I=V(c,d)*3/{2* (voff-von)}+{von}
+.ends
+", "SW");
+        let t = c.deck.text();
+        assert!(t.contains("/({2* (voff-von)})"), "{t}");
+        assert!(t.contains("+{von}"), "{t}");
+    }
     #[test]
     fn cb_ota_asym_limits_match_ltspice() {
         if bs_ngspice::find_library().is_none() {
@@ -6640,20 +6635,3 @@ A8 0 in 0 0 0 0 o8 0 OTA G=1m asym isource=1.9m isink=-1.2m Rout=1k Vhigh=10 Vlo
         assert!((v("v(o8)") - 1.9 * (1.0f64 / 1.9).tanh()).abs() < 2e-3, "source side {}", v("v(o8)"));
     }
 }
-.model RM RES (TC1=2m)
-.ends
-", "T");
-        assert!(c.rules.contains_key("same .model name in two subcircuits->suffixed per subcircuit"), "{:?}", c.rules);
-    }
-
-    #[test]
-    fn a_braced_group_with_an_operator_is_parenthesised_in_a_b_source() {
-        // ngspice pastes {2*(b-a)} as text: `x / {2*(b-a)}` is (x/2)*(b-a) there (Harris PSW2 switch exponent, 4 times too large)
-        let c = conv(".subckt SW a b c d params: von=-4.55 voff=-2.55
-B1 a b I=V(c,d)*3/{2* (voff-von)}+{von}
-.ends
-", "SW");
-        let t = c.deck.text();
-        assert!(t.contains("/({2* (voff-von)})"), "{t}");
-        assert!(t.contains("+{von}"), "{t}");
-    }
