@@ -43,5 +43,10 @@
     {"label":"Comparator out","kind":"v","at":[18,12]},
     {"label":"I heater","kind":"i","part":"RH"},
     {"label":"I coil","kind":"i","part":"K1","pin":0}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,19],"text":"RT1 (NTC 10 kΩ, beta 3950) over RB1 (3.6 kΩ)\nmakes SENSE: 7.1 V at its set 60 °C, 6.0 V at\n50 °C. Drag t_amb to change it.","explain":true},
+    {"kind":"text","at":[2,1.75],"text":"R2 and R3 (10 kΩ) set VREF = 6 V. U1 (0.2 V\nhysteresis) goes low when SENSE passes VREF,\nabove about 50 °C.","explain":true},
+    {"kind":"text","at":[16.25,15.75],"text":"Q1 (via RB 4.7 kΩ) drives the\nK1 coil; D1 clamps it. Hot: Q1\noff, heater RH (24 Ω, 0.5 A)\ncut.","explain":true}
   ]
 }

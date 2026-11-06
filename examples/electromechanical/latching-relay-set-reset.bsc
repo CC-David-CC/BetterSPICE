@@ -35,5 +35,9 @@
     {"label":"I reset","kind":"i","part":"SW2"},
     {"label":"I green","kind":"i","part":"D1"},
     {"label":"I red","kind":"i","part":"D2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,19],"text":"K1 is a dual-coil latching relay: it keeps its\ncontact with no coil power. Only a pulse of at\nleast 10 ms flips it.","explain":true},
+    {"kind":"text","at":[-4.75,19],"text":"SW1 (SET) flips the contact to NO: green D1\nlights and stays lit. SW2 (RESET) flips it\nback to NC: red D2 lights. Coil current flows\nonly while a button is held.","explain":true}
   ]
 }

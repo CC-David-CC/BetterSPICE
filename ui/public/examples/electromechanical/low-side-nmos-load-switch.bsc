@@ -40,5 +40,10 @@
     {"label":"EN","kind":"v","at":[8,22]},
     {"label":"DRAIN","kind":"v","at":[28,19]},
     {"label":"LOAD","kind":"v","at":[32,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9.5,28.75],"text":"EN (3.3 V, 50 Hz) drives the gate of Q1\nthrough R1 (100 Ω). R2 (100 kΩ) keeps the gate\nlow when the driver is off. DRAIN falls to a\nfew mV when on.","explain":true},
+    {"kind":"text","at":[9.25,17.75],"text":"D1 across the K1 coil catches the inductive\nspike when Q1 turns off.","explain":true},
+    {"kind":"text","at":[28.5,22.25],"text":"K1 (12 V, 400 Ω coil, 30 mA) switches the lamp\nD2 through RD2 (470 Ω).","explain":true}
   ]
 }

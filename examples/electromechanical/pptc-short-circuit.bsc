@@ -26,5 +26,9 @@
     {"label":"V across F1","kind":"vd","at":[2,2],"ref":[10,2]},
     {"label":"I F1","kind":"i","part":"F1"},
     {"label":"I short","kind":"i","part":"S1","pin":0}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-4.75,15],"text":"F1 (PPTC, 0.5 A hold, 1 A trip) feeds RL (47\nΩ, 0.25 A) from 12 V. At 2 s S1 shorts the\noutput: tens of amps flow for a few ms until\nF1 heats up and goes high-resistance.","explain":true},
+    {"kind":"text","at":[0.25,-3],"text":"The short is removed at 4 s but F1 stays hot\nand latched (V load about 1 V) until the\nsupply drops out between 5 and 6.5 s; then F1\nresets.","explain":true}
   ]
 }

@@ -33,5 +33,10 @@
     {"label":"V drain","kind":"v","at":[20,11]},
     {"label":"I LED in","kind":"i","part":"U1","pin":0},
     {"label":"I load","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-2.5,2.75],"text":"VIN (5 V pulse) drives the LED of U1 (PC817)\nthrough R1 (330 Ω): about 11 mA.","explain":true},
+    {"kind":"text","at":[-0.25,15.25],"text":"The phototransistor, on the 12 V side, drives\nGATE up through RE (10 kΩ). Only the ground is\nshared.","explain":true},
+    {"kind":"text","at":[16.25,0.25],"text":"M1 turns on the load: RL (1 kΩ) and the LED D1\non 12 V. DRAIN goes low when on.","explain":true}
   ]
 }

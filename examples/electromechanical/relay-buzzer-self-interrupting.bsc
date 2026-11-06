@@ -24,5 +24,9 @@
   "probes": [
     {"label":"I coil","kind":"i","part":"K1","pin":0},
     {"label":"COILN","kind":"v","at":[24,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5.25,26.25],"text":"The coil current runs through K1's own NC\ncontact. K1 pulls in, the contact opens and\ncuts the current, the armature falls back, the\ncontact closes, and the cycle repeats.","explain":true},
+    {"kind":"text","at":[6,32.75],"text":"The model buzzes at about 2.5 kHz. D1 catches\nthe coil current each time the contact opens.","explain":true}
   ]
 }

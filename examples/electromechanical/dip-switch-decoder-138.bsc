@@ -62,5 +62,10 @@
     {"label":"C","kind":"v","at":[10,11]},
     {"label":"/Y5","kind":"v","at":[25,9]},
     {"label":"I LED Y5","kind":"i","part":"D5"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[29.25,22.75],"text":"SW1 (DIP) sets the address A, B, C: a closed\nswitch pulls its line to 5 V, an open one is\npulled low by R1-R3 (10 kΩ). Set to 1 + 4, so\naddress 5. Switch 4 drives G2A; R4 pulls it\nlow.","explain":true},
+    {"kind":"text","at":[5.25,15],"text":"U1 (74HC138) pulls low the one output named by\nA, B, C. Y5 is low, so D5 lights.","explain":true},
+    {"kind":"text","at":[36.25,9],"text":"D0..D7 with RD0..RD7 (680 Ω)\nlight when their output is\nlow. Closing switch 4 raises\nG2A: all off.","explain":true}
   ]
 }

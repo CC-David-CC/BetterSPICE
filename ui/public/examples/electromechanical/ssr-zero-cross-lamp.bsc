@@ -26,5 +26,9 @@
     {"label":"Control","kind":"v","at":[2,7]},
     {"label":"Mains","kind":"v","at":[22,7]},
     {"label":"I lamp","kind":"i","part":"LP1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-3.5,13.25],"text":"CTRL (5 V) drives the SSR input through R1\n(330 Ω) at 9 ms, but K1 waits for the next\nzero crossing (10 ms) before it conducts.","explain":true},
+    {"kind":"text","at":[8,15.25],"text":"LP1 (60 W, 230 V) on VAC (325 V peak, 50 Hz).\nThe cold filament still draws an inrush for a\nfew cycles. At 50 ms CTRL goes low and K1\nstops at the next zero crossing.","explain":true}
   ]
 }

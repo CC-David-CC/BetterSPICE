@@ -55,5 +55,10 @@
     {"label":"S1","kind":"v","at":[26,16]},
     {"label":"S2","kind":"v","at":[26,18]},
     {"label":"Clock","kind":"v","at":[30,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[38.5,3.25],"text":"RL0..RL8 (nine 1 kΩ) divide 5 V into eight\ntaps: 4.44 V down to 0.56 V in steps of 0.56\nV.","explain":true},
+    {"kind":"text","at":[22.25,3],"text":"U1 (4051) connects the tap\npicked by S0-S2 to Z; RZ (100\nkΩ) loads Z.","explain":true},
+    {"kind":"text","at":[38.5,28.25],"text":"U2 (74HC161) counts VCLK (1 kHz) and drives\nS0-S2. V Z is an 8-step staircase, 8 ms per\nsweep, like one ADC pin scanning eight\nsensors.","explain":true}
   ]
 }

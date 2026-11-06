@@ -35,5 +35,9 @@
     {"label":"EN","kind":"v","at":[4,17]},
     {"label":"GATE","kind":"v","at":[28,20]},
     {"label":"LOAD","kind":"v","at":[31,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6.75,9],"text":"R1 (100 kΩ) holds the gate of Q1 at 12 V, so\nthe PMOS is off. The 3.3 V signal alone cannot\nlift the gate that high, so Q2 pulls it down\nto turn Q1 on.","explain":true},
+    {"kind":"text","at":[5.5,25],"text":"EN (3.3 V, 200 Hz) drives Q2 through R2 (2.2\nkΩ). EN high saturates Q2, GATE drops near\nground and Q1 passes 12 V to RL (100 Ω, 120\nmA).","explain":true}
   ]
 }

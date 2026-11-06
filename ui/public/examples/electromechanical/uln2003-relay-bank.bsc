@@ -70,5 +70,10 @@
     {"label":"L1","kind":"v","at":[46,9]},
     {"label":"L2","kind":"v","at":[46,23]},
     {"label":"L3","kind":"v","at":[46,37]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[21.25,6],"text":"V1, V2, V3 (5 V squares at 20, 10, 5 Hz) drive\nthree inputs of U1 (ULN2003).","explain":true},
+    {"kind":"text","at":[25.5,37.25],"text":"U1's open-collector outputs pull the K1..K3\ncoils low. Its built-in flyback diodes return\nto COM on 12 V, so no external diodes.","explain":true},
+    {"kind":"text","at":[46.5,14.5],"text":"Each contact lights its lamp (D1..D3, RD 470\nΩ) while its relay is on.","explain":true}
   ]
 }

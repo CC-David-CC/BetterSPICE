@@ -32,5 +32,9 @@
     {"label":"A","kind":"v","at":[17,14]},
     {"label":"B","kind":"v","at":[14,8]},
     {"label":"DIR","kind":"v","at":[30,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0.25,3.75],"text":"SW1 opens and closes A and B 90 degrees apart\nat 60 rpm (set rpm negative to reverse). RA\nand RB (10 kΩ) pull both lines up to 5 V.","explain":true},
+    {"kind":"text","at":[17.5,2.25],"text":"U1 (D flip-flop) samples A on each rising edge\nof B. Clockwise, A leads, so DIR stays high;\ncounter-clockwise it goes low.","explain":true}
   ]
 }

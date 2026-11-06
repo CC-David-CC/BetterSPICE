@@ -43,5 +43,10 @@
     {"label":"REV","kind":"v","at":[10,27]},
     {"label":"K1P","kind":"v","at":[20,21]},
     {"label":"K2P","kind":"v","at":[23,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,14.25],"text":"K1 (forward) coil is fed from FWD through K2's\nnormally-closed contact; K2 (reverse) coil\nfrom REV through K1's.","explain":true},
+    {"kind":"text","at":[18.75,32.5],"text":"FWD is held 5 to 40 ms, REV 20 to 70 ms. Once\nK1 is on, REV does nothing until FWD is\nreleased; then K2 takes over. D1, D2 clamp the\ncoils.","explain":true},
+    {"kind":"text","at":[39.5,21.5],"text":"DA and DB show which of K1P and K2P is on.","explain":true}
   ]
 }

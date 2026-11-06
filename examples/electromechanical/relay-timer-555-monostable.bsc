@@ -52,5 +52,10 @@
     {"label":"TH","kind":"v","at":[17,28]},
     {"label":"OUT","kind":"v","at":[25,28]},
     {"label":"LAMP","kind":"v","at":[43,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-4.5,21.25],"text":"VT pulls TRIGIN low for 1 ms. U1 (555\nmonostable) answers with a pulse on OUT of 1.1\nx RA x CA = 1.1 x 27 kΩ x 1 µF = 30 ms.","explain":true},
+    {"kind":"text","at":[17.5,5],"text":"RA (27 kΩ) charges CA (1 µF). CC (10 nF)\ndecouples the control pin.","explain":true},
+    {"kind":"text","at":[33.5,34.5],"text":"OUT holds K1 in for that time, so the lamp D2\nis on for 30 ms. D1 absorbs the turn-off\nspike.","explain":true}
   ]
 }

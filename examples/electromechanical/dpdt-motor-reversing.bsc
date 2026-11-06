@@ -36,5 +36,10 @@
     {"label":"Motor B","kind":"v","at":[20,19]},
     {"label":"I motor","kind":"i","part":"M1"},
     {"label":"I coil","kind":"i","part":"K1","pin":0}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-10.25,16.25],"text":"VIN (5 V, 0.4 s on and off) drives Q1 through\nRB (2.2 kΩ) and energises the K1 coil (30 mA).\nD1 catches the coil current at turn-off.","explain":true},
+    {"kind":"text","at":[4.5,5],"text":"K1's two poles swap the motor leads between\n+12 V and ground, so M1 reverses every 0.4 s.","explain":true},
+    {"kind":"text","at":[-4.75,24],"text":"RS (47 Ω) and CS (1 µF) absorb the motor\ninductance while the contacts travel; delete\nthem and a large spike appears.","explain":true}
   ]
 }

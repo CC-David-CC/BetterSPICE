@@ -61,5 +61,11 @@
     {"label":"AND","kind":"v","at":[36,19]},
     {"label":"OR","kind":"v","at":[24,37]},
     {"label":"NOT","kind":"v","at":[24,49]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-3.75,18],"text":"A and B step through all four combinations (A\nat 12.5 Hz, B at 6.25 Hz). Each relay coil is\n400 Ω at 12 V.","explain":true},
+    {"kind":"text","at":[36.5,24.5],"text":"AND: K1 and K2 contacts in series. Lit only\nwhen A and B are both on.","explain":true},
+    {"kind":"text","at":[36.5,42.5],"text":"OR: K3 and K4 contacts in parallel. Lit when\neither is on.","explain":true},
+    {"kind":"text","at":[25.75,51.75],"text":"NOT: K5 is normally closed and its coil is\ndriven by A, so the lamp is on when A is off.","explain":true}
   ]
 }

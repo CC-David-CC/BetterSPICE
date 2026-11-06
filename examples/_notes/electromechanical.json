@@ -1,0 +1,374 @@
+{
+ "dip-switch-decoder-138": [
+  {
+   "at": [
+    29.25,
+    22.75
+   ],
+   "text": "SW1 (DIP) sets the address A, B, C: a closed\nswitch pulls its line to 5 V, an open one is\npulled low by R1-R3 (10 kΩ). Set to 1 + 4, so\naddress 5. Switch 4 drives G2A; R4 pulls it\nlow."
+  },
+  {
+   "at": [
+    5.25,
+    15
+   ],
+   "text": "U1 (74HC138) pulls low the one output named by\nA, B, C. Y5 is low, so D5 lights."
+  },
+  {
+   "at": [
+    36.25,
+    9
+   ],
+   "text": "D0..D7 with RD0..RD7 (680 Ω)\nlight when their output is\nlow. Closing switch 4 raises\nG2A: all off."
+  }
+ ],
+ "dpdt-motor-reversing": [
+  {
+   "at": [
+    -10.25,
+    16.25
+   ],
+   "text": "VIN (5 V, 0.4 s on and off) drives Q1 through\nRB (2.2 kΩ) and energises the K1 coil (30 mA).\nD1 catches the coil current at turn-off."
+  },
+  {
+   "at": [
+    4.5,
+    5
+   ],
+   "text": "K1's two poles swap the motor leads between\n+12 V and ground, so M1 reverses every 0.4 s."
+  },
+  {
+   "at": [
+    -4.75,
+    24
+   ],
+   "text": "RS (47 Ω) and CS (1 µF) absorb the motor\ninductance while the contacts travel; delete\nthem and a large spike appears."
+  }
+ ],
+ "high-side-pmos-load-switch": [
+  {
+   "at": [
+    6.75,
+    9
+   ],
+   "text": "R1 (100 kΩ) holds the gate of Q1 at 12 V, so\nthe PMOS is off. The 3.3 V signal alone cannot\nlift the gate that high, so Q2 pulls it down\nto turn Q1 on."
+  },
+  {
+   "at": [
+    5.5,
+    25
+   ],
+   "text": "EN (3.3 V, 200 Hz) drives Q2 through R2 (2.2\nkΩ). EN high saturates Q2, GATE drops near\nground and Q1 passes 12 V to RL (100 Ω, 120\nmA)."
+  }
+ ],
+ "latching-relay-set-reset": [
+  {
+   "at": [
+    7,
+    19
+   ],
+   "text": "K1 is a dual-coil latching relay: it keeps its\ncontact with no coil power. Only a pulse of at\nleast 10 ms flips it."
+  },
+  {
+   "at": [
+    -4.75,
+    19
+   ],
+   "text": "SW1 (SET) flips the contact to NO: green D1\nlights and stays lit. SW2 (RESET) flips it\nback to NC: red D2 lights. Coil current flows\nonly while a button is held."
+  }
+ ],
+ "low-side-nmos-load-switch": [
+  {
+   "at": [
+    9.5,
+    28.75
+   ],
+   "text": "EN (3.3 V, 50 Hz) drives the gate of Q1\nthrough R1 (100 Ω). R2 (100 kΩ) keeps the gate\nlow when the driver is off. DRAIN falls to a\nfew mV when on."
+  },
+  {
+   "at": [
+    9.25,
+    17.75
+   ],
+   "text": "D1 across the K1 coil catches the inductive\nspike when Q1 turns off."
+  },
+  {
+   "at": [
+    28.5,
+    22.25
+   ],
+   "text": "K1 (12 V, 400 Ω coil, 30 mA) switches the lamp\nD2 through RD2 (470 Ω)."
+  }
+ ],
+ "mux-scanner-4051": [
+  {
+   "at": [
+    38.5,
+    3.25
+   ],
+   "text": "RL0..RL8 (nine 1 kΩ) divide 5 V into eight\ntaps: 4.44 V down to 0.56 V in steps of 0.56\nV."
+  },
+  {
+   "at": [
+    22.25,
+    3
+   ],
+   "text": "U1 (4051) connects the tap\npicked by S0-S2 to Z; RZ (100\nkΩ) loads Z."
+  },
+  {
+   "at": [
+    38.5,
+    28.25
+   ],
+   "text": "U2 (74HC161) counts VCLK (1 kHz) and drives\nS0-S2. V Z is an 8-step staircase, 8 ms per\nsweep, like one ADC pin scanning eight\nsensors."
+  }
+ ],
+ "ntc-thermal-shutdown": [
+  {
+   "at": [
+    8.5,
+    19
+   ],
+   "text": "RT1 (NTC 10 kΩ, beta 3950) over RB1 (3.6 kΩ)\nmakes SENSE: 7.1 V at its set 60 °C, 6.0 V at\n50 °C. Drag t_amb to change it."
+  },
+  {
+   "at": [
+    2,
+    1.75
+   ],
+   "text": "R2 and R3 (10 kΩ) set VREF = 6 V. U1 (0.2 V\nhysteresis) goes low when SENSE passes VREF,\nabove about 50 °C."
+  },
+  {
+   "at": [
+    16.25,
+    15.75
+   ],
+   "text": "Q1 (via RB 4.7 kΩ) drives the\nK1 coil; D1 clamps it. Hot: Q1\noff, heater RH (24 Ω, 0.5 A)\ncut."
+  }
+ ],
+ "optocoupler-isolated-switch": [
+  {
+   "at": [
+    -2.5,
+    2.75
+   ],
+   "text": "VIN (5 V pulse) drives the LED of U1 (PC817)\nthrough R1 (330 Ω): about 11 mA."
+  },
+  {
+   "at": [
+    -0.25,
+    15.25
+   ],
+   "text": "The phototransistor, on the 12 V side, drives\nGATE up through RE (10 kΩ). Only the ground is\nshared."
+  },
+  {
+   "at": [
+    16.25,
+    0.25
+   ],
+   "text": "M1 turns on the load: RL (1 kΩ) and the LED D1\non 12 V. DRAIN goes low when on."
+  }
+ ],
+ "pptc-short-circuit": [
+  {
+   "at": [
+    -4.75,
+    15
+   ],
+   "text": "F1 (PPTC, 0.5 A hold, 1 A trip) feeds RL (47\nΩ, 0.25 A) from 12 V. At 2 s S1 shorts the\noutput: tens of amps flow for a few ms until\nF1 heats up and goes high-resistance."
+  },
+  {
+   "at": [
+    0.25,
+    -3
+   ],
+   "text": "The short is removed at 4 s but F1 stays hot\nand latched (V load about 1 V) until the\nsupply drops out between 5 and 6.5 s; then F1\nresets."
+  }
+ ],
+ "relay-buzzer-self-interrupting": [
+  {
+   "at": [
+    5.25,
+    26.25
+   ],
+   "text": "The coil current runs through K1's own NC\ncontact. K1 pulls in, the contact opens and\ncuts the current, the armature falls back, the\ncontact closes, and the cycle repeats."
+  },
+  {
+   "at": [
+    6,
+    32.75
+   ],
+   "text": "The model buzzes at about 2.5 kHz. D1 catches\nthe coil current each time the contact opens."
+  }
+ ],
+ "relay-driver-flyback": [
+  {
+   "at": [
+    12.5,
+    0.75
+   ],
+   "text": "VIN (0/5 V, 20 ms on, 20 ms off) drives Q1\nthrough RB (1 kΩ). Q1 switches the K1 coil (5\nV, 70 Ω, 71 mA)."
+  },
+  {
+   "at": [
+    14,
+    16.75
+   ],
+   "text": "K1 moves about 5 ms after the\ncoil current rises: NO lights\ngreen D2, NC goes dark (red\nD3)."
+  },
+  {
+   "at": [
+    2.5,
+    4
+   ],
+   "text": "D1 catches the coil current at\nturn-off, so COIL rises only\nto about 5.7 V. Delete D1 to\nsee a spike."
+  }
+ ],
+ "relay-logic-gates-and-or-not": [
+  {
+   "at": [
+    -3.75,
+    18
+   ],
+   "text": "A and B step through all four combinations (A\nat 12.5 Hz, B at 6.25 Hz). Each relay coil is\n400 Ω at 12 V."
+  },
+  {
+   "at": [
+    36.5,
+    24.5
+   ],
+   "text": "AND: K1 and K2 contacts in series. Lit only\nwhen A and B are both on."
+  },
+  {
+   "at": [
+    36.5,
+    42.5
+   ],
+   "text": "OR: K3 and K4 contacts in parallel. Lit when\neither is on."
+  },
+  {
+   "at": [
+    25.75,
+    51.75
+   ],
+   "text": "NOT: K5 is normally closed and its coil is\ndriven by A, so the lamp is on when A is off."
+  }
+ ],
+ "relay-self-hold-start-stop": [
+  {
+   "at": [
+    11.5,
+    15.25
+   ],
+   "text": "START pulses reach the K1 coil through D1.\nOnce K1 pulls in, its own NO contact feeds the\ncoil from STOPV."
+  },
+  {
+   "at": [
+    6.25,
+    28.25
+   ],
+   "text": "STOPV is the supply through the STOP button;\nits dip to 0 at 40 ms drops K1 out. It stays\noff until START again (60 ms). D2 clamps the\ncoil; D3 lights while K1 is on."
+  }
+ ],
+ "relay-timer-555-monostable": [
+  {
+   "at": [
+    -4.5,
+    21.25
+   ],
+   "text": "VT pulls TRIGIN low for 1 ms. U1 (555\nmonostable) answers with a pulse on OUT of 1.1\nx RA x CA = 1.1 x 27 kΩ x 1 µF = 30 ms."
+  },
+  {
+   "at": [
+    17.5,
+    5
+   ],
+   "text": "RA (27 kΩ) charges CA (1 µF). CC (10 nF)\ndecouples the control pin."
+  },
+  {
+   "at": [
+    33.5,
+    34.5
+   ],
+   "text": "OUT holds K1 in for that time, so the lamp D2\nis on for 30 ms. D1 absorbs the turn-off\nspike."
+  }
+ ],
+ "rotary-encoder-direction": [
+  {
+   "at": [
+    0.25,
+    3.75
+   ],
+   "text": "SW1 opens and closes A and B 90 degrees apart\nat 60 rpm (set rpm negative to reverse). RA\nand RB (10 kΩ) pull both lines up to 5 V."
+  },
+  {
+   "at": [
+    17.5,
+    2.25
+   ],
+   "text": "U1 (D flip-flop) samples A on each rising edge\nof B. Clockwise, A leads, so DIR stays high;\ncounter-clockwise it goes low."
+  }
+ ],
+ "ssr-zero-cross-lamp": [
+  {
+   "at": [
+    -3.5,
+    13.25
+   ],
+   "text": "CTRL (5 V) drives the SSR input through R1\n(330 Ω) at 9 ms, but K1 waits for the next\nzero crossing (10 ms) before it conducts."
+  },
+  {
+   "at": [
+    8,
+    15.25
+   ],
+   "text": "LP1 (60 W, 230 V) on VAC (325 V peak, 50 Hz).\nThe cold filament still draws an inrush for a\nfew cycles. At 50 ms CTRL goes low and K1\nstops at the next zero crossing."
+  }
+ ],
+ "two-relay-interlock": [
+  {
+   "at": [
+    8.5,
+    14.25
+   ],
+   "text": "K1 (forward) coil is fed from FWD through K2's\nnormally-closed contact; K2 (reverse) coil\nfrom REV through K1's."
+  },
+  {
+   "at": [
+    18.75,
+    32.5
+   ],
+   "text": "FWD is held 5 to 40 ms, REV 20 to 70 ms. Once\nK1 is on, REV does nothing until FWD is\nreleased; then K2 takes over. D1, D2 clamp the\ncoils."
+  },
+  {
+   "at": [
+    39.5,
+    21.5
+   ],
+   "text": "DA and DB show which of K1P and K2P is on."
+  }
+ ],
+ "uln2003-relay-bank": [
+  {
+   "at": [
+    21.25,
+    6
+   ],
+   "text": "V1, V2, V3 (5 V squares at 20, 10, 5 Hz) drive\nthree inputs of U1 (ULN2003)."
+  },
+  {
+   "at": [
+    25.5,
+    37.25
+   ],
+   "text": "U1's open-collector outputs pull the K1..K3\ncoils low. Its built-in flyback diodes return\nto COM on 12 V, so no external diodes."
+  },
+  {
+   "at": [
+    46.5,
+    14.5
+   ],
+   "text": "Each contact lights its lamp (D1..D3, RD 470\nΩ) while its relay is on."
+  }
+ ]
+}

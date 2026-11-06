@@ -38,5 +38,10 @@
     {"label":"I coil","kind":"i","part":"K1","pin":0},
     {"label":"I green (NO)","kind":"i","part":"D2"},
     {"label":"I red (NC)","kind":"i","part":"D3"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,0.75],"text":"VIN (0/5 V, 20 ms on, 20 ms off) drives Q1\nthrough RB (1 kΩ). Q1 switches the K1 coil (5\nV, 70 Ω, 71 mA).","explain":true},
+    {"kind":"text","at":[14,16.75],"text":"K1 moves about 5 ms after the\ncoil current rises: NO lights\ngreen D2, NC goes dark (red\nD3).","explain":true},
+    {"kind":"text","at":[2.5,4],"text":"D1 catches the coil current at\nturn-off, so COIL rises only\nto about 5.7 V. Delete D1 to\nsee a spike.","explain":true}
   ]
 }
