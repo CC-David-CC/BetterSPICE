@@ -28,5 +28,9 @@
   "probes": [
     {"label":"V near","kind":"v","at":[12,9]},
     {"label":"V far","kind":"v","at":[20,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23.75,13.75],"text":"V1 and RS (10 Ω) send a 3.3 V clock down T1\n(50 Ω, 3 ns).","explain":true},
+    {"kind":"text","at":[34.75,31.25],"text":"RT (50 Ω) in series with CT (470 pF) ends the\nline. Edges see 50 Ω and are absorbed, but CT\nblocks DC, so no static current flows.","explain":true}
   ]
 }

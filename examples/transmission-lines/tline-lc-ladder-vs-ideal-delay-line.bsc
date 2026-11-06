@@ -58,5 +58,9 @@
     {"label":"V ladder out","kind":"v","at":[80,11]},
     {"label":"V ideal out","kind":"v","at":[33,28]},
     {"label":"V source","kind":"v","at":[8,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[24,4],"text":"Top: eight LC sections (L0..L7 25 nH, C0..C7\n10 pF; 50 Ω, 0.5 ns each) imitate a 4 ns line,\nended by RT1 (50 Ω). Its bandwidth is limited,\nso the edge at LADDER_OUT rounds and rings.","explain":true},
+    {"kind":"text","at":[31.75,24.75],"text":"Bottom: ideal line T1 (50 Ω, 4 ns) with RT2\n(50 Ω). IDEAL_OUT keeps the sharp 0.2 ns edge.","explain":true}
   ]
 }

@@ -29,5 +29,9 @@
   "probes": [
     {"label":"V near (TDR)","kind":"v","at":[12,9]},
     {"label":"V far","kind":"v","at":[31,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-4,11.25],"text":"V1 and RS (50 Ω) launch a 1 V step into T1 and\nT2 (50 Ω, 3 ns each), ended by RL (50 Ω).\nNEAR_TDR shows what comes back.","explain":true},
+    {"kind":"text","at":[-4.25,6.75],"text":"LD (10 nH) in series, like a long via, first\nlooks like an open: NEAR_TDR bumps up 6 ns\nafter the edge and relaxes with tau = L/(2 x\n50 Ω) = 0.1 ns.","explain":true}
   ]
 }

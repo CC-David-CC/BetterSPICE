@@ -27,5 +27,9 @@
     {"label":"V source","kind":"v","at":[10,15]},
     {"label":"V line input","kind":"v","at":[12,9]},
     {"label":"V load","kind":"v","at":[20,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14.5,11.25],"text":"V1 (2 V, 100 MHz) drives T1 through RS (50 Ω).\nT1 is 70.7 Ω (= sqrt(50 x 100)), 2.5 ns: a\nquarter wave at 100 MHz.","explain":true},
+    {"kind":"text","at":[8.5,22.75],"text":"It turns RL (100 Ω) into 50 Ω at the input: no\nreflection, and LOAD gets 1.41 V peak. Away\nfrom 100 MHz the match degrades (AC sweep).","explain":true}
   ]
 }

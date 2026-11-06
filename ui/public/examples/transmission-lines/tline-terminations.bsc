@@ -42,5 +42,10 @@
     {"label":"Input none","kind":"v","at":[23,4]},
     {"label":"Input series","kind":"v","at":[23,16]},
     {"label":"Input parallel","kind":"v","at":[23,28]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[29.25,5.75],"text":"V0, RS0 (10 Ω), T0 (50 Ω, 3 ns), CIN0 (5 pF):\nno termination. IN_NONE overshoots and rings.","explain":true},
+    {"kind":"text","at":[42,17.25],"text":"Series: RS1 (49 Ω) is the driver plus 39 Ω.\nThe half wave doubles at the open end to a\nclean 3.3 V at IN_SERIES.","explain":true},
+    {"kind":"text","at":[51,29.25],"text":"Parallel: RT2 (50 Ω) at the load. IN_PARALLEL\ngets the edge at once, at the cost of static\ncurrent.","explain":true}
   ]
 }

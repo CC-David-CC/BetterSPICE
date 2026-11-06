@@ -37,5 +37,9 @@
   "probes": [
     {"label":"V diff ok","kind":"vd","at":[23,4],"ref":[23,8]},
     {"label":"V diff open","kind":"vd","at":[23,20],"ref":[23,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26.5,7],"text":"VP and VN drive opposite edges through RP and\nRN (20 Ω each) onto 15 cm of coupled\nmicrostrip T1 (Zdiff about 100 Ω). RT (100 Ω)\nends the pair: the edge arrives once, clean.","explain":true},
+    {"kind":"text","at":[35.75,23],"text":"RT2 = 10 kΩ is no termination: the wave\ndoubles at the receiver and rings against the\n20 Ω drivers. Compare V diff ok and V diff\nopen.","explain":true}
   ]
 }

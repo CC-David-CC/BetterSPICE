@@ -33,5 +33,9 @@
   "probes": [
     {"label":"V near","kind":"v","at":[12,11]},
     {"label":"V far","kind":"v","at":[20,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[27.25,15.75],"text":"V1 and RS (10 Ω) drive T1 (50 Ω, 3 ns) into\nCIN (4 pF), with no matching resistor.","explain":true},
+    {"kind":"text","at":[36.5,9.25],"text":"D1 and D2 clamp FAR to VCC (3.3 V) and to\nground: overshoot stops about one diode drop\nbeyond the rails and no static current flows.","explain":true}
   ]
 }

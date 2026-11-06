@@ -55,5 +55,10 @@
     {"label":"Far r25","kind":"v","at":[19,28]},
     {"label":"Near r100","kind":"v","at":[10,40]},
     {"label":"Far r100","kind":"v","at":[19,40]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[25.5,3.25],"text":"Four 50 Ω, 5 ns lines (T0..T3), each driven\nthrough 50 Ω. Incident wave 1 V; Gamma = (ZL -\n50)/(ZL + 50). Open: FAR 2 V. Short: -1.","explain":true},
+    {"kind":"text","at":[39,30],"text":"RL2 = 25 Ω: Gamma -1/3, FAR 0.67 V.","explain":true},
+    {"kind":"text","at":[49.5,42],"text":"RL3 = 100 Ω: Gamma +1/3, FAR 1.33 V.","explain":true}
   ]
 }

@@ -27,5 +27,10 @@
   "probes": [
     {"label":"Driver","kind":"v","at":[10,4]},
     {"label":"CMOS input","kind":"v","at":[23,4]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7.25,13],"text":"V1 and RDRV (15 Ω) are a 3.3 V logic output\ndriving T1: 15 cm of microstrip, about 55 Ω\nand 0.9 ns.","explain":true},
+    {"kind":"text","at":[4.25,15.5],"text":"CIN (4 pF) is the CMOS input. CMOS_IN\novershoots and rings about every 3.6 ns (4 x\n0.9 ns).","explain":true},
+    {"kind":"text","at":[23,-1],"text":"D1 and D2 clamp CMOS_IN to VCC and ground.","explain":true}
   ]
 }

@@ -44,5 +44,9 @@
     {"label":"Near end","kind":"v","at":[10,4]},
     {"label":"Far end","kind":"v","at":[50,4]},
     {"label":"I source","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4.25,0],"text":"Same 50 Ω, 5 ns ladder driven through RS (50\nΩ), with the far end shorted.","explain":true},
+    {"kind":"text","at":[24.25,13],"text":"The wave reflects inverted: NEAR sits at 1 V\nfor the 10 ns round trip, then collapses to\nabout 0 V while the source current rises (I\nsource).","explain":true}
   ]
 }

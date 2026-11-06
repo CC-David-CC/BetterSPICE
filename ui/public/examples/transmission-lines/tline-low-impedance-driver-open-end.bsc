@@ -22,5 +22,8 @@
   "probes": [
     {"label":"V near","kind":"v","at":[12,9]},
     {"label":"V far (open)","kind":"v","at":[20,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14.5,10.5],"text":"RS (10 Ω) drives an open 50 Ω, 5 ns line T1.\nThe far end doubles each wave and the near end\nre-reflects it with Gamma = (10 - 50)/(10 +\n50) = -0.67, so FAR steps every 10 ns: 3.3,\n1.1, 2.6 V ... toward 2 V.","explain":true}
   ]
 }

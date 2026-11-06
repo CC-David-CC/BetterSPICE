@@ -1,0 +1,336 @@
+{
+ "long-coax-cable": [
+  {
+   "at": [
+    25.75,
+    7
+   ],
+   "text": "Top: 50 m of RG-58 (T0) into a 52 Ω load RL0,\nso it is matched. The step reaches END_MATCHED\n250 ns after launch, smaller and rounded by\ncable loss."
+  },
+  {
+   "at": [
+    29.5,
+    19.25
+   ],
+   "text": "Bottom: the same cable T1 left open. The step\ndoubles at END_OPEN and the reflection is back\nat SEND_OPEN after 500 ns."
+  }
+ ],
+ "lvds-diff-pair": [
+  {
+   "at": [
+    26.5,
+    7
+   ],
+   "text": "VP and VN drive opposite edges through RP and\nRN (20 Ω each) onto 15 cm of coupled\nmicrostrip T1 (Zdiff about 100 Ω). RT (100 Ω)\nends the pair: the edge arrives once, clean."
+  },
+  {
+   "at": [
+    35.75,
+    23
+   ],
+   "text": "RT2 = 10 kΩ is no termination: the wave\ndoubles at the receiver and rings against the\n20 Ω drivers. Compare V diff ok and V diff\nopen."
+  }
+ ],
+ "pcb-trace-cmos-ringing": [
+  {
+   "at": [
+    7.25,
+    13
+   ],
+   "text": "V1 and RDRV (15 Ω) are a 3.3 V logic output\ndriving T1: 15 cm of microstrip, about 55 Ω\nand 0.9 ns."
+  },
+  {
+   "at": [
+    4.25,
+    15.5
+   ],
+   "text": "CIN (4 pF) is the CMOS input. CMOS_IN\novershoots and rings about every 3.6 ns (4 x\n0.9 ns)."
+  },
+  {
+   "at": [
+    23,
+    -1
+   ],
+   "text": "D1 and D2 clamp CMOS_IN to VCC and ground."
+  }
+ ],
+ "quarter-wave-stub": [
+  {
+   "at": [
+    7.25,
+    13
+   ],
+   "text": "V1 drives a 50 Ω path (RS into RL). T1 is an\nopen stub: 50 Ω, 2.5 ns, a quarter wave at 100\nMHz, so JUNCTION sees a short and that\nfrequency vanishes."
+  },
+  {
+   "at": [
+    6.25,
+    16.25
+   ],
+   "text": "AC sweep: notches at 100, 300 and 500 MHz."
+  }
+ ],
+ "tline-ac-termination": [
+  {
+   "at": [
+    23.75,
+    13.75
+   ],
+   "text": "V1 and RS (10 Ω) send a 3.3 V clock down T1\n(50 Ω, 3 ns)."
+  },
+  {
+   "at": [
+    34.75,
+    31.25
+   ],
+   "text": "RT (50 Ω) in series with CT (470 pF) ends the\nline. Edges see 50 Ω and are absorbed, but CT\nblocks DC, so no static current flows."
+  }
+ ],
+ "tline-capacitive-discontinuity-tdr": [
+  {
+   "at": [
+    14.5,
+    11.25
+   ],
+   "text": "V1 and RS (50 Ω) launch a 1 V step into T1 and\nT2 (50 Ω, 3 ns each), ended by RL (50 Ω).\nNEAR_TDR shows what comes back."
+  },
+  {
+   "at": [
+    8.75,
+    22
+   ],
+   "text": "CD (10 pF) at the junction, like a via pad,\nlooks briefly like a short: NEAR_TDR dips 6 ns\nafter the edge and recovers with tau = 25 Ω x\n10 pF = 0.25 ns."
+  }
+ ],
+ "tline-diode-clamp-termination": [
+  {
+   "at": [
+    27.25,
+    15.75
+   ],
+   "text": "V1 and RS (10 Ω) drive T1 (50 Ω, 3 ns) into\nCIN (4 pF), with no matching resistor."
+  },
+  {
+   "at": [
+    36.5,
+    9.25
+   ],
+   "text": "D1 and D2 clamp FAR to VCC (3.3 V) and to\nground: overshoot stops about one diode drop\nbeyond the rails and no static current flows."
+  }
+ ],
+ "tline-impedance-step-50-to-75": [
+  {
+   "at": [
+    14.5,
+    11
+   ],
+   "text": "V1 and RS (50 Ω) launch a 1 V step into T1 (50\nΩ, 3 ns), then T2 (75 Ω, 3 ns) ended by RL (75\nΩ). At the junction Gamma = (75 - 50)/(75 +\n50) = +0.2."
+  },
+  {
+   "at": [
+    12.5,
+    24.75
+   ],
+   "text": "NEAR_TDR rises from 1 V to 1.2 V 6 ns after\nthe edge. FAR gets 1.2 V and RL absorbs it."
+  }
+ ],
+ "tline-inductive-discontinuity-tdr": [
+  {
+   "at": [
+    -4,
+    11.25
+   ],
+   "text": "V1 and RS (50 Ω) launch a 1 V step into T1 and\nT2 (50 Ω, 3 ns each), ended by RL (50 Ω).\nNEAR_TDR shows what comes back."
+  },
+  {
+   "at": [
+    -4.25,
+    6.75
+   ],
+   "text": "LD (10 nH) in series, like a long via, first\nlooks like an open: NEAR_TDR bumps up 6 ns\nafter the edge and relaxes with tau = L/(2 x\n50 Ω) = 0.1 ns."
+  }
+ ],
+ "tline-lc-ladder-vs-ideal-delay-line": [
+  {
+   "at": [
+    24,
+    4
+   ],
+   "text": "Top: eight LC sections (L0..L7 25 nH, C0..C7\n10 pF; 50 Ω, 0.5 ns each) imitate a 4 ns line,\nended by RT1 (50 Ω). Its bandwidth is limited,\nso the edge at LADDER_OUT rounds and rings."
+  },
+  {
+   "at": [
+    31.75,
+    24.75
+   ],
+   "text": "Bottom: ideal line T1 (50 Ω, 4 ns) with RT2\n(50 Ω). IDEAL_OUT keeps the sharp 0.2 ns edge."
+  }
+ ],
+ "tline-lossy-microstrip-edge-degradation": [
+  {
+   "at": [
+    26.25,
+    13
+   ],
+   "text": "Top: T1 is 1.5 m of lossy FR4 microstrip\n(about 55 Ω, 9 ns). Skin and dielectric loss\neat the fast edge, so LOSSY_FAR creeps up\nslowly."
+  },
+  {
+   "at": [
+    37.25,
+    33.25
+   ],
+   "text": "Bottom: lossless line T2 (55 Ω, 8.8 ns) for\ncomparison. IDEAL_FAR steps at once to 3.3 V x\n55/70 x (1 + Gamma) = 2.47 V."
+  }
+ ],
+ "tline-low-impedance-driver-open-end": [
+  {
+   "at": [
+    14.5,
+    10.5
+   ],
+   "text": "RS (10 Ω) drives an open 50 Ω, 5 ns line T1.\nThe far end doubles each wave and the near end\nre-reflects it with Gamma = (10 - 50)/(10 +\n50) = -0.67, so FAR steps every 10 ns: 3.3,\n1.1, 2.6 V ... toward 2 V."
+  }
+ ],
+ "tline-matched": [
+  {
+   "at": [
+    4.5,
+    -0.75
+   ],
+   "text": "RS (50 Ω) drives ten LC sections (L1..L10 25\nnH, C1..C10 10 pF): Z0 = sqrt(L/C) = 50 Ω, 0.5\nns each, 5 ns total."
+  },
+  {
+   "at": [
+    24,
+    13
+   ],
+   "text": "RL (50 Ω) ends the line, so the 1 V step (half\nof 2 V) goes down once: FAR follows NEAR 5 ns\nlater and nothing comes back."
+  }
+ ],
+ "tline-open-end": [
+  {
+   "at": [
+    4.75,
+    -0.75
+   ],
+   "text": "Same 50 Ω, 5 ns ladder (L1..L10, C1..C10)\ndriven through RS (50 Ω), with the far end\nleft open."
+  },
+  {
+   "at": [
+    24,
+    13
+   ],
+   "text": "The 1 V wave reflects with the same sign: FAR\njumps to 2 V at 5 ns and NEAR rises from 1 V\nto 2 V at 10 ns. A long trace into a CMOS\ninput does this."
+  }
+ ],
+ "tline-quarter-wave-transformer": [
+  {
+   "at": [
+    14.5,
+    11.25
+   ],
+   "text": "V1 (2 V, 100 MHz) drives T1 through RS (50 Ω).\nT1 is 70.7 Ω (= sqrt(50 x 100)), 2.5 ns: a\nquarter wave at 100 MHz."
+  },
+  {
+   "at": [
+    8.5,
+    22.75
+   ],
+   "text": "It turns RL (100 Ω) into 50 Ω at the input: no\nreflection, and LOAD gets 1.41 V peak. Away\nfrom 100 MHz the match degrades (AC sweep)."
+  }
+ ],
+ "tline-series-termination": [
+  {
+   "at": [
+    4,
+    -0.75
+   ],
+   "text": "RDRV (10 Ω) is the driver. R1 (39 Ω) makes the\nsource 49 Ω, matching the 50 Ω ladder line, so\nthe wave leaves at 1.65 V (half of 3.3 V)."
+  },
+  {
+   "at": [
+    24.25,
+    13
+   ],
+   "text": "The open end (CIN 5 pF) doubles it to 3.3 V at\nFAR with no ringing. Set R1 to 0.1 Ω to see\nthe unterminated overshoot."
+  }
+ ],
+ "tline-shorted-end": [
+  {
+   "at": [
+    4.25,
+    0
+   ],
+   "text": "Same 50 Ω, 5 ns ladder driven through RS (50\nΩ), with the far end shorted."
+  },
+  {
+   "at": [
+    24.25,
+    13
+   ],
+   "text": "The wave reflects inverted: NEAR sits at 1 V\nfor the 10 ns round trip, then collapses to\nabout 0 V while the source current rises (I\nsource)."
+  }
+ ],
+ "tline-terminations": [
+  {
+   "at": [
+    29.25,
+    5.75
+   ],
+   "text": "V0, RS0 (10 Ω), T0 (50 Ω, 3 ns), CIN0 (5 pF):\nno termination. IN_NONE overshoots and rings."
+  },
+  {
+   "at": [
+    42,
+    17.25
+   ],
+   "text": "Series: RS1 (49 Ω) is the driver plus 39 Ω.\nThe half wave doubles at the open end to a\nclean 3.3 V at IN_SERIES."
+  },
+  {
+   "at": [
+    51,
+    29.25
+   ],
+   "text": "Parallel: RT2 (50 Ω) at the load. IN_PARALLEL\ngets the edge at once, at the cost of static\ncurrent."
+  }
+ ],
+ "tline-thevenin-termination": [
+  {
+   "at": [
+    22.5,
+    13.75
+   ],
+   "text": "V1 and RS (10 Ω) drive T1 (50 Ω, 3 ns). VCC is\nthe 3.3 V rail that RT1 pulls up to."
+  },
+  {
+   "at": [
+    34,
+    25
+   ],
+   "text": "RT1 and RT2 (100 Ω each) to VCC and ground\nlook like 50 Ω to the line and bias FAR at\n1.65 V: no ringing. The price is about 30 mA\nfrom VCC when the output is low."
+  }
+ ],
+ "tline-unmatched-loads": [
+  {
+   "at": [
+    25.5,
+    3.25
+   ],
+   "text": "Four 50 Ω, 5 ns lines (T0..T3), each driven\nthrough 50 Ω. Incident wave 1 V; Gamma = (ZL -\n50)/(ZL + 50). Open: FAR 2 V. Short: -1."
+  },
+  {
+   "at": [
+    39,
+    30
+   ],
+   "text": "RL2 = 25 Ω: Gamma -1/3, FAR 0.67 V."
+  },
+  {
+   "at": [
+    49.5,
+    42
+   ],
+   "text": "RL3 = 100 Ω: Gamma +1/3, FAR 1.33 V."
+  }
+ ]
+}

@@ -33,5 +33,9 @@
     {"label":"End matched","kind":"v","at":[19,4]},
     {"label":"Send open","kind":"v","at":[10,16]},
     {"label":"End open","kind":"v","at":[21,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[25.75,7],"text":"Top: 50 m of RG-58 (T0) into a 52 Ω load RL0,\nso it is matched. The step reaches END_MATCHED\n250 ns after launch, smaller and rounded by\ncable loss.","explain":true},
+    {"kind":"text","at":[29.5,19.25],"text":"Bottom: the same cable T1 left open. The step\ndoubles at END_OPEN and the reflection is back\nat SEND_OPEN after 500 ns.","explain":true}
   ]
 }

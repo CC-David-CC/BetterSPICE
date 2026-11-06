@@ -45,5 +45,9 @@
   "probes": [
     {"label":"Near end","kind":"v","at":[10,4]},
     {"label":"Far end","kind":"v","at":[50,4]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,-0.75],"text":"RDRV (10 Ω) is the driver. R1 (39 Ω) makes the\nsource 49 Ω, matching the 50 Ω ladder line, so\nthe wave leaves at 1.65 V (half of 3.3 V).","explain":true},
+    {"kind":"text","at":[24.25,13],"text":"The open end (CIN 5 pF) doubles it to 3.3 V at\nFAR with no ringing. Set R1 to 0.1 Ω to see\nthe unterminated overshoot.","explain":true}
   ]
 }

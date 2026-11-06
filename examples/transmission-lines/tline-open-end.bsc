@@ -44,5 +44,9 @@
     {"label":"Near end","kind":"v","at":[10,4]},
     {"label":"Far end","kind":"v","at":[50,4]},
     {"label":"I source","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4.75,-0.75],"text":"Same 50 Ω, 5 ns ladder (L1..L10, C1..C10)\ndriven through RS (50 Ω), with the far end\nleft open.","explain":true},
+    {"kind":"text","at":[24,13],"text":"The 1 V wave reflects with the same sign: FAR\njumps to 2 V at 5 ns and NEAR rises from 1 V\nto 2 V at 10 ns. A long trace into a CMOS\ninput does this.","explain":true}
   ]
 }

@@ -31,5 +31,9 @@
     {"label":"V near","kind":"v","at":[12,11]},
     {"label":"V far","kind":"v","at":[20,20]},
     {"label":"I rail","kind":"i","part":"RT1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22.5,13.75],"text":"V1 and RS (10 Ω) drive T1 (50 Ω, 3 ns). VCC is\nthe 3.3 V rail that RT1 pulls up to.","explain":true},
+    {"kind":"text","at":[34,25],"text":"RT1 and RT2 (100 Ω each) to VCC and ground\nlook like 50 Ω to the line and bias FAR at\n1.65 V: no ringing. The price is about 30 mA\nfrom VCC when the output is low.","explain":true}
   ]
 }

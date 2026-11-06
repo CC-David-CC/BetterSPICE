@@ -23,5 +23,9 @@
   "probes": [
     {"label":"Junction","kind":"v","at":[13,4]},
     {"label":"Stub end","kind":"v","at":[25,4]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7.25,13],"text":"V1 drives a 50 Ω path (RS into RL). T1 is an\nopen stub: 50 Ω, 2.5 ns, a quarter wave at 100\nMHz, so JUNCTION sees a short and that\nfrequency vanishes.","explain":true},
+    {"kind":"text","at":[6.25,16.25],"text":"AC sweep: notches at 100, 300 and 500 MHz.","explain":true}
   ]
 }

@@ -32,5 +32,9 @@
   "probes": [
     {"label":"V lossy far","kind":"v","at":[22,10]},
     {"label":"V ideal far","kind":"v","at":[22,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26.25,13],"text":"Top: T1 is 1.5 m of lossy FR4 microstrip\n(about 55 Ω, 9 ns). Skin and dielectric loss\neat the fast edge, so LOSSY_FAR creeps up\nslowly.","explain":true},
+    {"kind":"text","at":[37.25,33.25],"text":"Bottom: lossless line T2 (55 Ω, 8.8 ns) for\ncomparison. IDEAL_FAR steps at once to 3.3 V x\n55/70 x (1 + Gamma) = 2.47 V.","explain":true}
   ]
 }

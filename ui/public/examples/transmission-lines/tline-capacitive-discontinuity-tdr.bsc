@@ -32,5 +32,9 @@
     {"label":"V near (TDR)","kind":"v","at":[12,9]},
     {"label":"V junction","kind":"v","at":[20,16]},
     {"label":"V far","kind":"v","at":[30,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14.5,11.25],"text":"V1 and RS (50 Ω) launch a 1 V step into T1 and\nT2 (50 Ω, 3 ns each), ended by RL (50 Ω).\nNEAR_TDR shows what comes back.","explain":true},
+    {"kind":"text","at":[8.75,22],"text":"CD (10 pF) at the junction, like a via pad,\nlooks briefly like a short: NEAR_TDR dips 6 ns\nafter the edge and recovers with tau = 25 Ω x\n10 pF = 0.25 ns.","explain":true}
   ]
 }
