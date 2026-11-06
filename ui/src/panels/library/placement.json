@@ -77,7 +77,7 @@
     "^(in\\+|\\+in|inp|in_p|vinp|vin\\+|non_?inv\\w*|ninv|noninv|plus|vp|ip|\\+)$"
    ],
    [
-    "in\u00e2\u02c6\u2019",
+    "in\u2212",
     "^(in-|-in|inn|in_n|inm|vinn|vinm|vin-|inv\\w*|minus|vn|im|-)$"
    ],
    [
@@ -89,7 +89,7 @@
     "^(v\\+|vcc|vdd|vs\\+|\\+vs|vpos|vs|vsp|v_pos|pos|supp\\+|vplus|\\+v|avdd)$"
    ],
    [
-    "v\u00e2\u02c6\u2019",
+    "v\u2212",
     "^(v-|vee|vss|vs-|-vs|vneg|vsn|v_neg|neg|gnd|supp-|vminus|-v|avss)$"
    ]
   ],
