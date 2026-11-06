@@ -160,12 +160,12 @@ export default function (def) {
     S.DC('VB', 'BUS0', 24, 0, 0.5);
     S.R('RB', 'BUS0', 'BUS', 0.1, 0.6, -1.1, 'v');
     M(S, 'M1', 1.8, -0.5, 'BUS', 'GH', 'SW'); M(S, 'M2', 1.8, 2.7, 'SW', 'GL', 0);
-    S.p('U1', 'gatedrv', 3.2, 3.9, 'r', ['HI', 'LI', 'VD', 0, 'GH', 'SW', 'GL', 'VBT'], { vdd_uvlo: 4, deadtime: 1e-7 }, 'half_bridge');
-    S.DC('VDR', 'VD', 12, 0.6, 3.6);
-    S.D('DBT', 'VD', 'VBT', SK, 4.4, 2.2, 'h'); S.C('CBT', 'VBT', 'SW', 100e-9, 4.4, 3.5, 'v');
-    S.p('U2', 'pwmgen', 1.4, 4.9, 'r', ['CT', 'HI', 0], { freq: 1e5, vramp_lo: 0, vramp_hi: 1, vhi: 5, rout: 10 });
-    S.V('VC', 'vpwl', 'CT', 0, { points: [[0, 0.45], [1.5e-3, 0.45], [1.5001e-3, 0.55], [1, 0.55]] }, 0.6, 4.9);
-    S.p('N1', 'not', 2.4, 4.9, 'r', ['HI', 'LI'], { vdd: 5, tpd: 1e-8 });
+    S.p('U1', 'gatedrv', 9.7, 0.3, 'r', ['HI', 'LI', 'VD', 0, 'GH', 'SW', 'GL', 'VBT'], { vdd_uvlo: 4, deadtime: 1e-7 }, 'half_bridge');
+    S.DC('VDR', 'VD', 12, 7.1, 0.0);
+    S.D('DBT', 'VD', 'VBT', SK, 10.9, -1.4, 'h'); S.C('CBT', 'VBT', 'SW', 100e-9, 10.9, -0.1, 'v');
+    S.p('U2', 'pwmgen', 7.9, 1.3, 'r', ['CT', 'HI', 0], { freq: 1e5, vramp_lo: 0, vramp_hi: 1, vhi: 5, rout: 10 });
+    S.V('VC', 'vpwl', 'CT', 0, { points: [[0, 0.45], [1.5e-3, 0.45], [1.5001e-3, 0.55], [1, 0.55]] }, 7.1, 1.3);
+    S.p('N1', 'not', 8.9, 1.3, 'r', ['HI', 'LI'], { vdd: 5, tpd: 1e-8 });
     S.L('L1', 'SW', 'LO', 47e-6, 3.4, 0.5, 'h', { dcr: 0.03 });
     S.C('C1', 'BUS', 0, 100e-6, 3.0, -1.1, 'v'); S.C('C2', 'LO', 0, 100e-6, 4.3, 1.5, 'v');
     S.R('RBAT', 'LO', 'BAT', 0.1, 5.2, 0.5); S.DC('VBAT', 'BAT', 12, 6.0, 1.6);
