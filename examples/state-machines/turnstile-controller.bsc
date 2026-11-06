@@ -37,6 +37,6 @@
     {"label":"UNLOCKED","kind":"v","at":[25,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[21,23],"text":"FSM U1: locked <-> unlocked. COIN unlocks, PUSH locks; anything\nelse changes\nnothing. LOCKED lights D1 (red), UNLOCKED lights D2 (green).\nStimulus: PUSH at 3 ms, COIN 8, COIN 14, PUSH 20, PUSH 26 ms.","explain":true}
+    {"kind":"text","at":[21,23],"text":"FSM U1: locked <-> unlocked. COIN unlocks, PUSH locks;\nanything else changes nothing. LOCKED lights D1 (red),\nUNLOCKED lights D2 (green). Stimulus: PUSH at 3 ms, COIN 8,\nCOIN 14, PUSH 20, PUSH 26 ms.","explain":true}
   ]
 }

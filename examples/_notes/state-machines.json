@@ -14,7 +14,7 @@
     21,
     23
    ],
-   "text": "FSM: closed -> opening on OPEN; opening 3 ms, open 4 ms, closing\n3 ms,\nthen closed. SENSOR during closing sends it back to opening.\nMOTOR_OPEN drives D1 (green), MOTOR_CLOSE drives D2 (red)."
+   "text": "FSM: closed -> opening on OPEN; opening 3 ms, open 4 ms,\nclosing 3 ms, then closed. SENSOR during closing sends it back\nto opening. MOTOR_OPEN drives D1 (green), MOTOR_CLOSE drives\nD2 (red)."
   }
  ],
  "knight-rider-scanner": [
@@ -57,7 +57,7 @@
     8,
     23
    ],
-   "text": "FSM U1: five states remember how much of 1011 has been seen: A\n(nothing), B (1),\nC (10), D (101), E (1011, DET high). Overlaps work: from E a 1\ngoes to B and a 0 to C.\nDET goes high at 5, 8 and 14 ms, once for each 1011 in DATA."
+   "text": "FSM U1: five states remember how much of 1011 has been seen: A\n(nothing), B (1), C (10), D (101), E (1011, DET high).\nOverlaps work: from E a 1 goes to B and a 0 to C. DET goes\nhigh at 5, 8 and 14 ms, once for each 1011 in DATA."
   }
  ],
  "traffic-light-counter-gates": [
@@ -75,7 +75,7 @@
     21,
     23
    ],
-   "text": "FSM U1: locked <-> unlocked. COIN unlocks, PUSH locks; anything\nelse changes\nnothing. LOCKED lights D1 (red), UNLOCKED lights D2 (green).\nStimulus: PUSH at 3 ms, COIN 8, COIN 14, PUSH 20, PUSH 26 ms."
+   "text": "FSM U1: locked <-> unlocked. COIN unlocks, PUSH locks;\nanything else changes nothing. LOCKED lights D1 (red),\nUNLOCKED lights D2 (green). Stimulus: PUSH at 3 ms, COIN 8,\nCOIN 14, PUSH 20, PUSH 26 ms."
   }
  ],
  "two-way-traffic-light": [
