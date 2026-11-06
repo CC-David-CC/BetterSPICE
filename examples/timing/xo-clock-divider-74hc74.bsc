@@ -41,7 +41,8 @@
     {"label":"Q2 (2 MHz)","kind":"v","at":[28,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,14],"text":"X1 is an 8 MHz oscillator module.\nIt starts 10 us after power-up and\ndrives the clock of the first flip-flop.","explain":true},
-    {"kind":"text","at":[27,17],"text":"Both flip-flops toggle (D = /Q):\nQ1 = 4 MHz (CLK/2),\nQ2 = 2 MHz (CLK/4).","explain":true}
+    {"kind":"text","at":[4,-10.86],"text":"WHAT IT DOES: turns an 8 MHz clock from an oscillator module into two slower clocks, 4 MHz\nand 2 MHz.\n\nHOW IT WORKS: X1 is a ready-made oscillator: with power on its EN pin it puts an 8 MHz\nsquare wave on OUT, starting 10 us after power-up. U1 holds two flip-flops. A flip-flop\ncopies its D input to its Q output at each rising edge of its clock input and holds it\nbetween edges. D is wired to the flip-flop's own inverted output nQ, so each rising edge\nmakes Q flip to the opposite of what it was. A signal that flips on every rising edge\nneeds two clock cycles to repeat, so it runs at half the frequency. The first flip-flop is\nclocked by X1 and makes Q1 at 4 MHz. Q1 clocks the second flip-flop, which halves it again\nto Q2 at 2 MHz.\n\nWATCH: nothing happens until 10 us. Then the 8 MHz probe shows a square wave, Q1 is 4 MHz\nand Q2 is 2 MHz. Each output changes only on a rising edge of the one before it.\n\nTRY: set X1's frequency to 4 MHz. Q1 becomes 2 MHz and Q2 1 MHz.","explain":true},
+    {"kind":"text","at":[3,14],"text":"X1 is an oscillator module. It\nstarts 10 us after power-up and\ndrives the clock of the first\nflip-flop.","explain":true},
+    {"kind":"text","at":[27,17],"text":"Both flip-flops have D tied to their\nown nQ, so each one toggles on every\nrising edge of its clock. The second\nis clocked by Q1, not by X1, which\nis what makes the divide-by-4.","explain":true}
   ]
 }

@@ -39,9 +39,10 @@
     {"label":"I LEDs","kind":"i","part":"RLED"}
   ],
   "graphics": [
-    {"kind":"text","at":[21,17.5],"text":"555 astable, ~1.3 kHz.\nRV1 sets the duty\n(OUT high 28 % at\npos 0.25), not f.","explain":true},
-    {"kind":"text","at":[3,4],"text":"D1, D2: charge and\ndischarge go through\ndifferent halves of RV1,\nso the sum, and f, stay\nconstant.","explain":true},
-    {"kind":"text","at":[21,6],"text":"RG gates M1; RLED\n(220 R) limits the\nLED current.","explain":true},
-    {"kind":"text","at":[5,18],"text":"CT (10 nF) swings between\n1/3 and 2/3 of 12 V\n(4 V to 8 V).","explain":true}
+    {"kind":"text","at":[2,-12.52],"text":"WHAT IT DOES: dims three LEDs by switching them fully on and off about 1,300 times a\nsecond, and changing how long they stay on in each cycle. The eye averages the flashes: a\nshort on-time looks dim, a long one bright.\n\nHOW IT WORKS: the 555 chip watches the voltage on CT. When CT falls to 1/3 of the supply\n(4 V) the 555 sets OUT high, and when CT rises to 2/3 (8 V) it sets OUT low and connects\nDIS to ground. While OUT is high, CT charges from the 12 V rail through R1, the top part\nof RV1 and D1. While OUT is low, CT drains through D2, the bottom part of RV1 and the DIS\npin. The diodes keep each current in its own path, so the high time depends on the top of\nthe pot and the low time on the bottom. Sliding the wiper lengthens one and shortens the\nother by the same amount, so the frequency hardly changes. OUT drives M1 through RG, and\nM1 connects the LEDs to ground while OUT is high.\n\nWATCH: Timing capacitor ramps between 4 V and 8 V. 555 out is high for about 26 % of each\n0.79 ms cycle (1.27 kHz). I LEDs is a 28 mA pulse during each high time, and averages 7.4\nmA.\n\nTRY: set RV1 pos to 0.75. OUT is now high 74 % of the time, the frequency is still about\n1.29 kHz, and the average LED current rises to 21 mA.","explain":true},
+    {"kind":"text","at":[3,3.3],"text":"CT charges along the\nupper path: R1, the top\nof RV1 and D1. It\ndischarges along the\nlower path: D2, the\nbottom of RV1 and the\n555's DIS pin to\nground. The diodes stop\neach current taking the\nother path.","explain":true},
+    {"kind":"text","at":[5.5,18],"text":"CT is the timer's stopwatch.\nIt swings between 4 V and 8 V,\nthe 555's two trip points, and\nits value together with the\npot sets the cycle time.","explain":true},
+    {"kind":"text","at":[21,5.8],"text":"RG passes OUT to\nM1's gate. M1 is the\nswitch: while OUT is\nhigh, the LEDs and\nRLED are connected\nto ground. RLED sets\n28 mA.","explain":true},
+    {"kind":"text","at":[21,17.5],"text":"The 555 compares CT with\n4 V and 8 V. Below 4 V\nit makes OUT high; above\n8 V it makes OUT low and\npulls DIS to ground.","explain":true}
   ]
 }

@@ -40,7 +40,9 @@
     {"label":"CLK","kind":"v","at":[29,7]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,0],"text":"Pierce oscillator: Q1 is the amplifier, Y1 (4 MHz crystal)\nwith C1 and C2 is the feedback network. RB (470 k),\ncollector to base, biases Q1. U1 squares XOUT into CLK.","explain":true},
-    {"kind":"text","at":[21,10],"text":"C3 blocks DC. R1, R2 (100 k)\nbias U1's input at 2.5 V,\nso it switches mid-sine.","explain":true}
+    {"kind":"text","at":[3,-12.52],"text":"WHAT IT DOES: makes a 4 MHz square-wave clock, CLK, whose frequency is fixed by a quartz\ncrystal. The frequency stays at 4 MHz even if the other parts change.\n\nHOW IT WORKS: Q1 is an amplifier: a small change at its base (XIN) gives a bigger,\nupside-down change at its collector (XOUT). Feeding XOUT back to XIN makes the circuit\noscillate if the signal comes round in step with itself and bigger. Y1 is a slice of\nquartz that passes signal only at its resonance, 4 MHz. Together with C1 and C2 it turns\nthe signal over once more at that frequency, and no other, so after Q1's own inversion the\nsignal arrives back in step and grows. The swing starts from tiny noise (here Y1 is given\na small kick to save waiting) and stops growing when Q1 can no longer amplify it. RB runs\nfrom collector to base and only sets Q1's DC level so it is partly on. C3 passes the swing\non and blocks DC. R1 and R2 hold U1's input at 2.5 V, the middle of the swing, so U1\nswitches once per half cycle and gives a clean 0 to 5 V square wave.\n\nWATCH: XOUT (collector) swells from nothing to about 3.4 V peak to peak over 50 us, at\n4.00 MHz (250 ns a cycle). CLK is a full 0 to 5 V square wave at 4.00 MHz.\n\nTRY: raise C2 to 100p. XOUT only reaches about 1.7 V peak to peak after 50 us, but CLK is\nstill 4.00 MHz: the capacitors set how hard the crystal is driven, not the frequency.","explain":true},
+    {"kind":"text","at":[3,3.2],"text":"Y1 fixes the\nfrequency: a\nquartz crystal\nthat vibrates at\n4 MHz. C1 and C2\nload it.","explain":true},
+    {"kind":"text","at":[8,13.6],"text":"Q1 amplifies\nand flips the\nsignal. RC is\nits load and RB\nsets its DC\nlevel.","explain":true},
+    {"kind":"text","at":[21,10.2],"text":"C3 passes the 4 MHz swing\nand blocks DC. R1 and R2\nhold U1's input at 2.5 V,\nso it switches in the\nmiddle of each swing.","explain":true}
   ]
 }

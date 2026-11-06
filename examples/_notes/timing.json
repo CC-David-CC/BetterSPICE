@@ -2,79 +2,137 @@
  "555-pwm-dimmer": [
   {
    "at": [
-    21,
-    17.5
+    2,
+    -12.52
    ],
-   "text": "555 astable, ~1.3 kHz.\nRV1 sets the duty\n(OUT high 28 % at\npos 0.25), not f."
+   "wrap": 90,
+   "text": "WHAT IT DOES: dims three LEDs by switching them fully on and off about 1,300 times a second, and changing how long they stay on in each cycle. The eye averages the flashes: a short on-time looks dim, a long one bright.\n\nHOW IT WORKS: the 555 chip watches the voltage on CT. When CT falls to 1/3 of the supply (4 V) the 555 sets OUT high, and when CT rises to 2/3 (8 V) it sets OUT low and connects DIS to ground. While OUT is high, CT charges from the 12 V rail through R1, the top part of RV1 and D1. While OUT is low, CT drains through D2, the bottom part of RV1 and the DIS pin. The diodes keep each current in its own path, so the high time depends on the top of the pot and the low time on the bottom. Sliding the wiper lengthens one and shortens the other by the same amount, so the frequency hardly changes. OUT drives M1 through RG, and M1 connects the LEDs to ground while OUT is high.\n\nWATCH: Timing capacitor ramps between 4 V and 8 V. 555 out is high for about 26 % of each 0.79 ms cycle (1.27 kHz). I LEDs is a 28 mA pulse during each high time, and averages 7.4 mA.\n\nTRY: set RV1 pos to 0.75. OUT is now high 74 % of the time, the frequency is still about 1.29 kHz, and the average LED current rises to 21 mA."
   },
   {
    "at": [
     3,
-    4
+    3.3
    ],
-   "text": "D1, D2: charge and\ndischarge go through\ndifferent halves of RV1,\nso the sum, and f, stay\nconstant."
+   "wrap": 23,
+   "text": "CT charges along the upper path: R1, the top of RV1 and D1. It discharges along the lower path: D2, the bottom of RV1 and the 555's DIS pin to ground. The diodes stop each current taking the other path."
+  },
+  {
+   "at": [
+    5.5,
+    18
+   ],
+   "wrap": 30,
+   "text": "CT is the timer's stopwatch. It swings between 4 V and 8 V, the 555's two trip points, and its value together with the pot sets the cycle time."
   },
   {
    "at": [
     21,
-    6
+    5.8
    ],
-   "text": "RG gates M1; RLED\n(220 R) limits the\nLED current."
+   "wrap": 20,
+   "text": "RG passes OUT to M1's gate. M1 is the switch: while OUT is high, the LEDs and RLED are connected to ground. RLED sets 28 mA."
   },
   {
    "at": [
-    5,
-    18
+    21,
+    17.5
    ],
-   "text": "CT (10 nF) swings between\n1/3 and 2/3 of 12 V\n(4 V to 8 V)."
+   "wrap": 24,
+   "text": "The 555 compares CT with 4 V and 8 V. Below 4 V it makes OUT high; above 8 V it makes OUT low and pulls DIS to ground."
   }
  ],
  "cd4060-rc-oscillator-divider": [
   {
    "at": [
-    20,
-    2
+    -9.5,
+    -1
    ],
-   "text": "RT (10 k), CT (2.2 nF) and RS (100 k) around U1's own\ninverters make an RC oscillator, about 19.5 kHz here.\nRS only isolates the input; RT x CT sets the frequency."
+   "wrap": 78,
+   "text": "WHAT IT DOES: makes a clock from one resistor and one capacitor, then divides it by 16, 32, 64 and 128 to give slower square waves. No crystal is needed.\n\nHOW IT WORKS: U1 contains two inverters in a row, each turning a high input into a low output and the reverse. PHO is the output of the first and PHOB of the second. RT connects PHOB back to the RCN node and CT connects PHO to it, and RS joins RCN to the first inverter's input. Say the first inverter has just flipped. CT passes that step across, so RCN is thrown about 5 V past the switching point (it swings from -2 V to 7 V), and RT then pulls it back toward the new level. When RCN crosses half the supply again, the inverters flip back and the cycle repeats. Each half takes about RT x CT, so the period is about 2.2 x RT x CT. The counter in U1 flips each output once for every two flips of the one before.\n\nWATCH: Oscillator (PHO) is a 5 V square wave at about 19.5 kHz. Q4 is 1.22 kHz, and Q5, Q6, Q7 show 609, 304 and 152 Hz, each half the one before.\n\nTRY: make CT 4.4n. Everything halves: PHO runs at 9.9 kHz and Q4 at 617 Hz, because the frequency goes as 1/(RT x CT)."
+  },
+  {
+   "at": [
+    0.5,
+    17.4
+   ],
+   "wrap": 24,
+   "text": "RS (100 k) sits between RCN and the input pin. RCN swings beyond both supplies, so RS limits the current into the pin's protection diodes, which hold the pin to within about 0.6 V of 0 V and 5 V."
+  },
+  {
+   "at": [
+    24,
+    17.5
+   ],
+   "wrap": 34,
+   "text": "RT and CT are the only timing parts. RT sets how fast RCN moves toward each level, and CT sets how big the step it passes across is."
   },
   {
    "at": [
     20,
     23
    ],
-   "text": "Ripple counter: every stage halves the one before.\nQ4 = f/16 (about 1.2 kHz), Q5 = f/32 (about 610 Hz),\nand so on up to Q14 = f/16384."
+   "wrap": 42,
+   "text": "The counter flips each output when the one before falls, so every output runs at half the rate of the one before: Q4 is the oscillator divided by 16, Q5 by 32, and so on up to Q14 at divided by 16384."
   }
  ],
  "crystal-oscillator-pierce": [
   {
    "at": [
     3,
-    0
+    -12.52
    ],
-   "text": "Pierce oscillator: Q1 is the amplifier, Y1 (4 MHz crystal)\nwith C1 and C2 is the feedback network. RB (470 k),\ncollector to base, biases Q1. U1 squares XOUT into CLK."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a 4 MHz square-wave clock, CLK, whose frequency is fixed by a quartz crystal. The frequency stays at 4 MHz even if the other parts change.\n\nHOW IT WORKS: Q1 is an amplifier: a small change at its base (XIN) gives a bigger, upside-down change at its collector (XOUT). Feeding XOUT back to XIN makes the circuit oscillate if the signal comes round in step with itself and bigger. Y1 is a slice of quartz that passes signal only at its resonance, 4 MHz. Together with C1 and C2 it turns the signal over once more at that frequency, and no other, so after Q1's own inversion the signal arrives back in step and grows. The swing starts from tiny noise (here Y1 is given a small kick to save waiting) and stops growing when Q1 can no longer amplify it. RB runs from collector to base and only sets Q1's DC level so it is partly on. C3 passes the swing on and blocks DC. R1 and R2 hold U1's input at 2.5 V, the middle of the swing, so U1 switches once per half cycle and gives a clean 0 to 5 V square wave.\n\nWATCH: XOUT (collector) swells from nothing to about 3.4 V peak to peak over 50 us, at 4.00 MHz (250 ns a cycle). CLK is a full 0 to 5 V square wave at 4.00 MHz.\n\nTRY: raise C2 to 100p. XOUT only reaches about 1.7 V peak to peak after 50 us, but CLK is still 4.00 MHz: the capacitors set how hard the crystal is driven, not the frequency."
+  },
+  {
+   "at": [
+    3,
+    3.2
+   ],
+   "wrap": 17,
+   "text": "Y1 fixes the frequency: a quartz crystal that vibrates at 4 MHz. C1 and C2 load it."
+  },
+  {
+   "at": [
+    8,
+    13.6
+   ],
+   "wrap": 15,
+   "text": "Q1 amplifies and flips the signal. RC is its load and RB sets its DC level."
   },
   {
    "at": [
     21,
-    10
+    10.2
    ],
-   "text": "C3 blocks DC. R1, R2 (100 k)\nbias U1's input at 2.5 V,\nso it switches mid-sine."
+   "wrap": 26,
+   "text": "C3 passes the 4 MHz swing and blocks DC. R1 and R2 hold U1's input at 2.5 V, so it switches in the middle of each swing."
   }
  ],
  "xo-clock-divider-74hc74": [
   {
    "at": [
+    4,
+    -10.86
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns an 8 MHz clock from an oscillator module into two slower clocks, 4 MHz and 2 MHz.\n\nHOW IT WORKS: X1 is a ready-made oscillator: with power on its EN pin it puts an 8 MHz square wave on OUT, starting 10 us after power-up. U1 holds two flip-flops. A flip-flop copies its D input to its Q output at each rising edge of its clock input and holds it between edges. D is wired to the flip-flop's own inverted output nQ, so each rising edge makes Q flip to the opposite of what it was. A signal that flips on every rising edge needs two clock cycles to repeat, so it runs at half the frequency. The first flip-flop is clocked by X1 and makes Q1 at 4 MHz. Q1 clocks the second flip-flop, which halves it again to Q2 at 2 MHz.\n\nWATCH: nothing happens until 10 us. Then the 8 MHz probe shows a square wave, Q1 is 4 MHz and Q2 is 2 MHz. Each output changes only on a rising edge of the one before it.\n\nTRY: set X1's frequency to 4 MHz. Q1 becomes 2 MHz and Q2 1 MHz."
+  },
+  {
+   "at": [
     3,
     14
    ],
-   "text": "X1 is an 8 MHz oscillator module.\nIt starts 10 us after power-up and\ndrives the clock of the first flip-flop."
+   "wrap": 36,
+   "text": "X1 is an oscillator module. It starts 10 us after power-up and drives the clock of the first flip-flop."
   },
   {
    "at": [
     27,
     17
    ],
-   "text": "Both flip-flops toggle (D = /Q):\nQ1 = 4 MHz (CLK/2),\nQ2 = 2 MHz (CLK/4)."
+   "wrap": 36,
+   "text": "Both flip-flops have D tied to their own nQ, so each one toggles on every rising edge of its clock. The second is clocked by Q1, not by X1, which is what makes the divide-by-4."
   }
  ]
 }
