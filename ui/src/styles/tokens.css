@@ -18,10 +18,10 @@
 }
 :root[data-vcolor="design"] { --v-pos: #FF6B00; --v-neg: #3B82F6; --v-zero: #555555; --dot: #FFFFFF; }
 :root[data-ground="light"] {
-  --ground: #F5F5F5; --surface: #FFFFFF; --raised: #FAFAFA; --rule: #E0E0E0; --text: #1A1A1A; --muted: #666666; --faint: #767676;
+  --ground: #F5F5F5; --surface: #FFFFFF; --raised: #FAFAFA; --rule: #E0E0E0; --text: #1A1A1A; --muted: #666666; --faint: #6F6F6F;
   --accent-text: #BA4E00; --sch-bg: #FAFAFA; --sch-grid: #E0E0E0; --sch-body: #333333; --v-zero: #9A9A9A;
   --v-pos: #15803D; --v-neg: #D32F2F; --dot: #1A1A1A; --label: #666666; --label-value: #1A1A1A; --scope-bg: #FFFFFF; --sel: #BA4E00;
   /* status and trace colours readable on white (the dark-theme yellow trace and green / amber text were ~1.3 to 2.3:1) */
-  --ok: #15803D; --warn: #B45309; --danger: #DC2626; --info: #2563EB; --tr1: #B58900; --tr2: #16A34A;
+  --ok: #15803D; --warn: #B45309; --danger: #D62323; --info: #2563EB; --tr1: #B58900; --tr2: #16A34A; --ai: #7C3AED;
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
