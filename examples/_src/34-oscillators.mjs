@@ -153,13 +153,13 @@ export default function (def) {
   });
 
   def({ slug: '555-sawtooth-oscillator', category: cat, name: '555 sawtooth generator (constant-current charge)',
-    description: 'A PNP current source (about 1 mA) charges C1 linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a straight-line ramp from 4 V to 8 V rather than an exponential. Frequency is about 2.5 kHz.',
+    description: 'A PNP current source (about 1 mA) charges C1 linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a nearly straight ramp from 3.8 V to 8 V rather than an exponential. The base divider puts the emitter at 9.1 V: a PNP source whose emitter sits below the top of the ramp would saturate and stop charging. Frequency: C·ΔV / I = 100 nF × 4 V / 1 mA gives 2.5 kHz; the simulation shows 2.3 kHz (the ramp is 4.2 V and the current falls to 0.95 mA as the collector rises).',
     sim: SIM(5e-7, 2e-3, 13, 2e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 12, 0, 0.5);
-    S.R('RB1', 'VCC', 'PB', 47000, 1.0, -0.8, 'v'); S.R('RB2', 'PB', 0, 22000, 1.0, 1.7, 'v');
+    S.R('RB1', 'VCC', 'PB', 10000, 1.0, -0.8, 'v'); S.R('RB2', 'PB', 0, 24000, 1.0, 1.7, 'v');
     P(S, 'Q1', 2.2, 0.4, 'CAP', 'PB', 'PE');
-    S.R('RE', 'VCC', 'PE', 7500, 2.9, -1.5, 'v');
+    S.R('RE', 'VCC', 'PE', 2900, 2.9, -1.5, 'v');
     T555(S, 'U1', 4.8, 0.5, [0, 'CAP', 'OUT', 'VCC', 'CT', 'CAP', 'CAP', 'VCC']);
     S.C('CC', 'CAP', 0, 100e-9, 2.9, 1.8, 'v');
     S.C('CTL', 'CT', 0, 10e-9, 5.1, 1.9, 'v');
@@ -227,6 +227,8 @@ export default function (def) {
 
 /** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
 export const checks = {
+  // PNP source I = (12 - 9.1 V) / 2.9 k = 1 mA into 100 nF: the 3.8 to 8 V ramp takes about 440 us (2.3 kHz); with the old bias (emitter at 4.5 V) it saturated above 4.4 V and gave 1.5 kHz.
+  '555-sawtooth-oscillator': R => { const f = R.freq('RAMP', 8e-4, 2e-3, 6), w = R.win('RAMP', 8e-4, 2e-3), bad = []; if (!(f > 2150 && f < 2450)) bad.push(`${f.toFixed(0)} Hz, expected 2.3 kHz`); if (!(w.min > 3.6 && w.min < 4.1 && w.max > 7.8 && w.max < 8.2)) bad.push(`ramp ${w.min.toFixed(2)}..${w.max.toFixed(2)} V, expected 3.8..8 V`); return bad; },
   // f = R1 / (4 R2 R3 C) = 1.6 kHz, triangle at +-(R2/R1) Vsat; the ideal circuit sits at 0 V forever unless C1 starts charged.
   'triangle-square-function-generator': R => {
     const bad = [], f = R.freq('SQUARE', 1e-3, 4e-3, 0), w = R.win('TRIANGLE', 1e-3, 4e-3);

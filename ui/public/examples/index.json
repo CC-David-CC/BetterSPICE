@@ -1604,7 +1604,7 @@
     "family": "timing",
     "slug": "555-sawtooth-oscillator",
     "name": "555 sawtooth generator (constant-current charge)",
-    "description": "A PNP current source (about 1 mA) charges C1 linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a straight-line ramp from 4 V to 8 V rather than an exponential. Frequency is about 2.5 kHz.",
+    "description": "A PNP current source (about 1 mA) charges C1 linearly instead of through a resistor; the 555 discharges it at 2/3 VCC and releases at 1/3 VCC, so the capacitor voltage is a nearly straight ramp from 3.8 V to 8 V rather than an exponential. The base divider puts the emitter at 9.1 V: a PNP source whose emitter sits below the top of the ramp would saturate and stop charging. Frequency: C·ΔV / I = 100 nF × 4 V / 1 mA gives 2.5 kHz; the simulation shows 2.3 kHz (the ramp is 4.2 V and the current falls to 0.95 mA as the collector rises).",
     "file": "oscillators/555-sawtooth-oscillator.bsc"
   },
   {
