@@ -95,11 +95,11 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,57],"text":"V sw alternates between 24 V and 0, the primary (V primary) sees +-12 V because C3 blocks the DC."},
     {"kind":"text","at":[23,5],"text":"CA and CB split 24 V into a 12 V midpoint; RA and RB (1\nMohm) balance them.","explain":true},
     {"kind":"text","at":[6,25],"text":"M1 (high side) and M2 (low side) switch SW between 24 V and\n0. E1 and E2 are floating 10 V gate drives.","explain":true},
     {"kind":"text","at":[30,27],"text":"C3 (1 uF) blocks DC, so the primary sees +-12 V against the\nmidpoint.","explain":true},
     {"kind":"text","at":[47,12],"text":"Centre-tapped secondary with D1 / D2 into L1; RN1/CN1 and\nRN2/CN2 damp ringing.","explain":true},
-    {"kind":"text","at":[23,50],"text":"FF toggles each PWM pulse; GA and GB gate it with a delayed\nPWM copy for dead time.","explain":true}
+    {"kind":"text","at":[23,50],"text":"FF toggles each PWM pulse; GA and GB gate it with a delayed\nPWM copy for dead time.","explain":true},
+    {"kind":"text","at":[35,30],"text":"V sw alternates between 24 V and 0, the primary (V primary)\nsees +-12 V because C3 blocks the DC.","explain":true}
   ]
 }

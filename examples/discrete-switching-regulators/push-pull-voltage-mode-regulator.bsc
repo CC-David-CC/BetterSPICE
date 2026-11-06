@@ -86,11 +86,11 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,43],"text":"Drain A and drain B pulse alternately (toggle flip-flop); each switch conducts at most half of the 200 kHz PWM periods."},
     {"kind":"text","at":[23,13],"text":"Centre-tapped primary at 12 V; M1 and M2 pull each half to\nground in turn. RN/CN pairs damp ringing.","explain":true},
     {"kind":"text","at":[25,12],"text":"Bridge rectifier D1 to D4 into L1, C1 and RL (10 ohm).","explain":true},
     {"kind":"text","at":[50,16],"text":"FF toggles on each PWM pulse; GA and GB AND it with a\ndelayed PWM so M1 and M2 alternate, never overlap.","explain":true},
     {"kind":"text","at":[62,38],"text":"200 kHz sawtooth: each switch runs at 100 kHz with at most\n50 % duty.","explain":true},
-    {"kind":"text","at":[51,19],"text":"10k/10k divider; UEA with CC integrates the error.","explain":true}
+    {"kind":"text","at":[51,19],"text":"10k/10k divider; UEA with CC integrates the error.","explain":true},
+    {"kind":"text","at":[33,10],"text":"Drain A and drain B pulse alternately (toggle flip-flop); each\nswitch conducts at most half of the 200 kHz PWM periods.","explain":true}
   ]
 }

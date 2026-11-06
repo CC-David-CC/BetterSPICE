@@ -251,6 +251,14 @@
     30
    ],
    "text": "RS (0.5 ohm) senses the LED current.\nU1 holds 0.2 V / 0.5 ohm = 0.4 A;\nits 40 mV band is +-40 mA."
+  },
+  {
+   "at": [
+    8.5,
+    25
+   ],
+   "text": "LED current = V(sense) / 0.5 ohm: the comparator keeps it at\n0.4 A on average, whatever the LEDs' forward voltage.",
+   "replace": "LED current = V(sense) / 0.5 o"
   }
  ],
  "buck-nmos-synchronous-dead-time-gates": [
@@ -637,6 +645,14 @@
     50
    ],
    "text": "FF toggles each PWM pulse; GA and GB gate it with a delayed\nPWM copy for dead time."
+  },
+  {
+   "at": [
+    35,
+    30
+   ],
+   "text": "V sw alternates between 24 V and 0, the primary (V primary)\nsees +-12 V because C3 blocks the DC.",
+   "replace": "V sw alternates between 24 V a"
   }
  ],
  "interleaved-two-phase-boost-nmos": [
@@ -764,6 +780,14 @@
     19
    ],
    "text": "10k/10k divider; UEA with CC integrates the error."
+  },
+  {
+   "at": [
+    33,
+    10
+   ],
+   "text": "Drain A and drain B pulse alternately (toggle flip-flop); each\nswitch conducts at most half of the 200 kHz PWM periods.",
+   "replace": "Drain A and drain B pulse alte"
   }
  ],
  "sepic-nmos-voltage-mode-regulator": [

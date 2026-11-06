@@ -46,9 +46,9 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,39],"text":"LED current = V(sense) / 0.5 ohm: the comparator keeps it at 0.4 A on average, whatever the LEDs' forward voltage."},
     {"kind":"text","at":[7,23],"text":"24 V buck stage: M1 chops, D1\nfreewheels L1.","explain":true},
     {"kind":"text","at":[31,12],"text":"Three white LEDs in series. C1 (4.7\nuF) smooths the LED current.","explain":true},
-    {"kind":"text","at":[31,30],"text":"RS (0.5 ohm) senses the LED current.\nU1 holds 0.2 V / 0.5 ohm = 0.4 A;\nits 40 mV band is +-40 mA.","explain":true}
+    {"kind":"text","at":[31,30],"text":"RS (0.5 ohm) senses the LED current.\nU1 holds 0.2 V / 0.5 ohm = 0.4 A;\nits 40 mV band is +-40 mA.","explain":true},
+    {"kind":"text","at":[8.5,25],"text":"LED current = V(sense) / 0.5 ohm: the comparator keeps it at\n0.4 A on average, whatever the LEDs' forward voltage.","explain":true}
   ]
 }
