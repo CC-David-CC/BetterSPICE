@@ -99,7 +99,7 @@
     11,
     28.5
    ],
-   "text": "DIN (2 kHz) goes only to the output\npicked by S1 S0 (S0 250 Hz, S1 125 Hz).\nN0, N1 invert S0, S1 so each AND3\n(A0..A3) opens for one code only.\nThe addressed LED flickers; others stay dark."
+   "text": "DIN (2 kHz) goes only to the output\npicked by S1 S0 (250 Hz, 125 Hz). N0, N1\ninvert them so each AND3 (A0..A3) opens\nfor one code. The addressed LED flickers;\nthe others stay dark."
   }
  ],
  "gray-to-binary": [
