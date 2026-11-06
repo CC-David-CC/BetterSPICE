@@ -1,0 +1,39 @@
+{
+ "kind": "nmos",
+ "agent": "CC",
+ "about": "2026-11-06 CC: four Bordodynov subthreshold JFET macros whose header never defines n, mj, fc, isr, nr (corrected copies with SPICE JFET defaults)",
+ "fix": [
+  {
+   "id": "0744b2774169ac55",
+   "file": "library/raw-fix/audit/nmos/BF861A_x.lib",
+   "mpn": "BF861A_x",
+   "subckt": "BF861A_x",
+   "datasheet": "none used (defaults are SPICE's documented JFET ones)",
+   "changed": "added header parameters n=1 mj=0.5 fc=0.5 isr=0 nr=2"
+  },
+  {
+   "id": "8f07a92b46adf7d5",
+   "file": "library/raw-fix/audit/nmos/BF862_x.lib",
+   "mpn": "BF862_x",
+   "subckt": "BF862_x",
+   "datasheet": "none used (defaults are SPICE's documented JFET ones)",
+   "changed": "added header parameters mj=.6015 n=1"
+  },
+  {
+   "id": "c304d0c840da61bf",
+   "file": "library/raw-fix/audit/nmos/kp303a_x.lib",
+   "mpn": "kp303a_x",
+   "subckt": "kp303a_x",
+   "datasheet": "none used (defaults are SPICE's documented JFET ones)",
+   "changed": "added header parameters vto=-0.9 n=1 mj=0.5 fc=0.5 isr=0 nr=2 pb=1"
+  },
+  {
+   "id": "efd00bef763629cf",
+   "file": "library/raw-fix/audit/nmos/BF861C_x.lib",
+   "mpn": "BF861C_x",
+   "subckt": "BF861C_x",
+   "datasheet": "none used (defaults are SPICE's documented JFET ones)",
+   "changed": "added header parameters n=1 mj=0.5 fc=0.5 isr=0 nr=2"
+  }
+ ]
+}
