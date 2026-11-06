@@ -167,14 +167,14 @@ export default function (def) {
   });
 
   def({ slug: 'triangle-square-function-generator', category: cat, name: 'Op-amp triangle and square wave generator',
-    description: 'A Schmitt-trigger op-amp (output ±14 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±4.7 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz.',
+    description: 'A Schmitt-trigger op-amp (output ±15 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±5 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz (1.57 kHz in the simulation). An ideal circuit sits exactly at 0 V and never starts, so C1 begins with 0.5 V of charge; a real one starts from noise.',
     sim: SIM(1e-6, 4e-3, 16, 5e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     A(S, 'U1', 1.5, 0.5, ['P', 0, 'SQ']);
     S.R('R1', 'SQ', 'P', 30000, 0.7, -1.2); S.R('R2', 'TRI', 'P', 10000, 0.4, 1.8, 'H');
     S.R('R3', 'SQ', 'N2', 10000, 3.0, 0.5);
     A(S, 'U2', 4.4, 0.5, [0, 'N2', 'TRI']);
-    S.C('C1', 'N2', 'TRI', 47e-9, 4.4, -1.4, 'h', { ic: 0 });
+    S.C('C1', 'N2', 'TRI', 47e-9, 4.4, -1.4, 'h', { ic: 0.5 });
     S.v('V square', 'SQ').v('V triangle', 'TRI');
   });
 
@@ -224,3 +224,14 @@ export default function (def) {
     S.i('I led', 'LED1');
   });
 }
+
+/** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
+export const checks = {
+  // f = R1 / (4 R2 R3 C) = 1.6 kHz, triangle at +-(R2/R1) Vsat; the ideal circuit sits at 0 V forever unless C1 starts charged.
+  'triangle-square-function-generator': R => {
+    const bad = [], f = R.freq('SQUARE', 1e-3, 4e-3, 0), w = R.win('TRIANGLE', 1e-3, 4e-3);
+    if (!(f > 1500 && f < 1650)) bad.push(`square wave ${f.toFixed(0)} Hz, expected 1.6 kHz (R1 / (4 R2 R3 C) = 1596 Hz)`);
+    if (!(w.max > 4.7 && w.max < 5.3 && w.min < -4.7 && w.min > -5.3)) bad.push(`triangle ${w.min.toFixed(2)}..${w.max.toFixed(2)} V, expected +-5 V`);
+    return bad;
+  },
+};

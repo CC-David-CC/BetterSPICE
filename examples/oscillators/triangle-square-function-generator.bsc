@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Op-amp triangle and square wave generator",
   "category": "Oscillators",
-  "description": "A Schmitt-trigger op-amp (output ±14 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±4.7 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz.",
+  "description": "A Schmitt-trigger op-amp (output ±15 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±5 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz (1.57 kHz in the simulation). An ideal circuit sits exactly at 0 V and never starts, so C1 begins with 0.5 V of charge; a real one starts from noise.",
   "sim": {"dt":0.000001,"speed":0.0005,"vRange":16,"simulate":{"stop":0.004,"maxStep":0.000002}},
   "parts": [
     {"id":"U1","type":"opamp","variant":"3pin","pins":[[8,19],[8,17],[14,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
@@ -10,7 +10,7 @@
     {"id":"R2","type":"res","pins":[[13,27],[9,27]],"p":{"r":10000}},
     {"id":"R3","type":"res","pins":[[18,18],[22,18]],"p":{"r":10000}},
     {"id":"U2","type":"opamp","variant":"3pin","pins":[[26,19],[26,17],[32,18]],"p":{"gain":1000000,"gbw":10000000,"slew":10000000,"rail":0,"rout":10}},
-    {"id":"C1","type":"cap","pins":[[27,9],[31,9]],"p":{"c":4.7e-8,"ic":0}},
+    {"id":"C1","type":"cap","pins":[[27,9],[31,9]],"p":{"c":4.7e-8,"ic":0.5}},
     {"id":"GND1","type":"gnd","pins":[[8,17]]},
     {"id":"GND2","type":"gnd","pins":[[26,19]]}
   ],

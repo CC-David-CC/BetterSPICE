@@ -1612,7 +1612,7 @@
     "family": "timing",
     "slug": "triangle-square-function-generator",
     "name": "Op-amp triangle and square wave generator",
-    "description": "A Schmitt-trigger op-amp (output ±14 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±4.7 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz.",
+    "description": "A Schmitt-trigger op-amp (output ±15 V) drives an integrator; the integrator output feeds back through R2 to the trigger, which flips whenever the triangle reaches ±(R2/R1)·Vsat = ±5 V. Frequency = R1/(4·R2·R3·C) ≈ 1.6 kHz (1.57 kHz in the simulation). An ideal circuit sits exactly at 0 V and never starts, so C1 begins with 0.5 V of charge; a real one starts from noise.",
     "file": "oscillators/triangle-square-function-generator.bsc"
   },
   {
