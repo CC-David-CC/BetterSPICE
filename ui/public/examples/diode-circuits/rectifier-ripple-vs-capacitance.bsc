@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Ripple versus reservoir capacitance",
   "category": "Diode circuits",
-  "description": "Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 5 V, 1 V and 0.2 V.",
+  "description": "Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 9 V, 1.9 V and 0.4 V (the first is limited to 5.8 V by the exponential decay of a 22 ms RC).",
   "sim": {"dt":0.0001,"speed":0.012499999999999999,"vRange":14,"simulate":{"stop":0.15,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[8,9],[8,13]],"p":{"amp":12,"freq":50}},

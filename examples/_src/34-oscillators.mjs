@@ -38,8 +38,8 @@ export default function (def) {
     S.v('V collector', 'CN').v('V feedback', 'BN').v('V base', 'B');
   });
 
-  def({ slug: 'clapp-oscillator-bjt', category: cat, name: 'Clapp oscillator (series-tuned Colpitts, ~3 MHz)',
-    description: 'A Colpitts with a small capacitor C3 = 100 pF in series with the inductor: because C3 is much smaller than C1 and C2, the frequency (about 3 MHz with L = 25 µH) depends almost only on L and C3, and the transistor capacitances barely pull it. RFC supplies the collector.',
+  def({ slug: 'clapp-oscillator-bjt', category: cat, name: 'Clapp oscillator (series-tuned Colpitts, ~3.5 MHz)',
+    description: 'A Colpitts with a small capacitor C3 = 100 pF in series with the inductor: because C3 is much smaller than C1 and C2, the frequency (about 3.5 MHz with L = 25 µH: C3 alone would give 3.2 MHz, and C1 and C2 in series add a little) depends almost only on L and C3, and the transistor capacitances barely pull it. RFC supplies the collector.',
     sim: SIM(2e-9, 2e-5, 22, 4e-6) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     kick(S, 9, 0, 1);

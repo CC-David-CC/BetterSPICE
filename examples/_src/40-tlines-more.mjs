@@ -9,7 +9,7 @@ export default function (def) {
   const SK = { is: 3e-5, n: 1.1, rs: 0.03, bv: 40, cj0: 1e-11 };
 
   def({ slug: 'tline-low-impedance-driver-open-end', category: cat, name: 'Low-impedance driver into an open line: reflection staircase',
-    description: 'A 10 Ω driver sends a 2 V step into a 50 Ω, 5 ns line left open. The far end doubles each arriving wave, the near end re-reflects it with Γ = (10 − 50)/(10 + 50) = −0.67, and the far-end voltage climbs in steps of 10 ns round trips (3.3 V, then back down to 0.74 V, up again...) ringing toward the final 2 V.',
+    description: 'A 10 Ω driver sends a 2 V step into a 50 Ω, 5 ns line left open. The far end doubles each arriving wave, the near end re-reflects it with Γ = (10 − 50)/(10 + 50) = −0.67, and the far-end voltage climbs in steps of 10 ns round trips (3.3 V, then back down to 1.1 V, up again to 2.6 V...) ringing toward the final 2 V.',
     sim: FAST(1.2e-7, 4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vpulse', 'SRC', 0, { ...STEP, width: 1.1e-7, period: 2.4e-7 }, 0, 0.7);
@@ -135,3 +135,13 @@ export default function (def) {
     S.v('V near', 'NEAR').v('V far', 'FAR');
   });
 }
+
+/** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
+export const checks = {
+  // 10 ohm driver, 2 V, open 50 ohm line: far end 2 x 1.667 = 3.33 V, then 3.33 - 2.22 = 1.11 V, then 1.11 + 1.48 = 2.59 V, then 1.60 V.
+  'tline-low-impedance-driver-open-end': R => {
+    const bad = [], want = [[5.5e-9, 9.5e-9, 'max', 3.333], [15.5e-9, 19.5e-9, 'min', 1.111], [25.5e-9, 29.5e-9, 'max', 2.593], [35.5e-9, 39.5e-9, 'min', 1.605]];
+    for (const [a, b, k, v] of want) { const w = R.win('FAR', a, b)[k]; if (Math.abs(w - v) > 0.05) bad.push(`far end ${k} ${w.toFixed(3)} V at ${a * 1e9} ns, expected ${v}`); }
+    return bad;
+  },
+};

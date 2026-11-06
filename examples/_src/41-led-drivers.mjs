@@ -77,7 +77,7 @@ fn step(s, t, ain) {
   });
 
   def({ slug: 'led-strip-series-parallel-12v', category: cat, name: 'LED strip: series strings in parallel from 12 V',
-    description: 'A 12 V strip is built from identical strings of three white LEDs (about 3.1 V each) with one 47 Ω resistor per string: (12 V − 9.3 V) / 47 Ω ≈ 57 mA per string. Because every string has its own resistor the strings do not steal current from each other the way directly paralleled LEDs would.',
+    description: 'A 12 V strip is built from identical strings of three white LEDs (about 3.3 V each at this current) with one 47 Ω resistor per string: (12 V − 9.9 V) / 47 Ω ≈ 45 mA per string (57 mA if the LEDs dropped only 3.1 V). Because every string has its own resistor the strings do not steal current from each other the way directly paralleled LEDs would.',
     sim: sim(2e-3, 2e-4, 1e-5) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12');
     for (let k = 0; k < 3; k++) {

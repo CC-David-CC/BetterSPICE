@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Series RLC step response: overdamped, critical, underdamped",
   "category": "Basics",
-  "description": "The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots toward 1.7 V).",
+  "description": "The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots to 1.6 V).",
   "sim": {"dt":2e-7,"speed":0.00015,"vRange":2,"simulate":{"stop":0.0015,"maxStep":4e-7}},
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[8,15],[8,19]],"p":{"v1":0,"v2":1,"delay":0.0001,"width":0.0007,"period":0.0015,"rise":1e-8,"fall":1e-8}},

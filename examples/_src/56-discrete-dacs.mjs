@@ -114,7 +114,7 @@ export default function (def) {
   });
 
   def({ slug: 'r2r-dac-8bit-msb-resistor-mismatch', category: cat, name: '8-bit R-2R DAC with a 0.5 % error in the MSB resistor (DNL at mid-scale)',
-    description: 'The same ladder as the 8-bit counter DAC, but the 2R resistor of the most significant bit is 0.5 % too large (201 k instead of 200 k). The step at the major carry, from 127 (0111 1111) to 128 (1000 0000), shrinks from 19.5 mV to 3.1 mV: DNL = -0.84 LSB there, while the other steps stay within a few hundredths of a LSB. With a 1 % error the step would be negative (DNL = -1.47 LSB, a non-monotonic DAC). Matching the MSB resistor is the whole difficulty of high-resolution ladders.',
+    description: 'The same ladder as the 8-bit counter DAC, but the 2R resistor of the most significant bit is 0.5 % too large (201 k instead of 200 k). The step at the major carry, from 127 (0111 1111) to 128 (1000 0000), shrinks from 19.5 mV to 3.1 mV: DNL = -0.84 LSB there (the 0.5 % alone would give -0.64 LSB; the CD4040 outputs have about 500 Ω each, which adds to the 2R legs but not to the ladder and accounts for the other -0.2 LSB), while the other steps stay within 0.1 LSB. With a 1 % error the step would be negative (DNL = -1.47 LSB, a non-monotonic DAC). Matching the MSB resistor is the whole difficulty of high-resolution ladders.',
     sim: SIM8 }, c => {
     const S = sch(c, { ...OPT, labels: ['VCC', 'CLK', 'B0', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'] });
     SQ(S, 'VCLK', 'CLK', 1e5, 0, 0); SUP(S, 0, 1.4);

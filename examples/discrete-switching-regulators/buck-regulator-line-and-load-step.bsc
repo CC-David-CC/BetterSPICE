@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Discrete buck regulator: response to a line step and a load step",
   "category": "Discrete switching regulators",
-  "description": "The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 20 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)",
+  "description": "The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)",
   "sim": {"dt":2e-7,"speed":0.0005,"vRange":18,"simulate":{"stop":0.012,"maxStep":2e-7}},
   "parts": [
     {"id":"V1","type":"vpwl","pins":[[8,20],[8,24]],"p":{"points":[[0,12],[0.004,12],[0.00402,15],[1,15]]}},

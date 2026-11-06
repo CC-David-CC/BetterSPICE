@@ -31,7 +31,7 @@ export default function (def) {
   });
 
   def({ slug: 'rectifier-ripple-vs-capacitance', category: cat, name: 'Ripple versus reservoir capacitance',
-    description: 'Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 5 V, 1 V and 0.2 V.',
+    description: 'Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 9 V, 1.9 V and 0.4 V (the first is limited to 5.8 V by the exponential decay of a 22 ms RC).',
     sim: SIM(1e-4, 0.15, 14) }, c => {
     const S = sch(c);
     S.V('V1', 'vsin', 'IN', 0, { amp: 12, freq: 50 }, 0, 1);
@@ -251,3 +251,13 @@ export default function (def) {
     S.v('V in', 'AC1').v('V load', 'P');
   });
 }
+
+/** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
+export const checks = {
+  // dV = I / (f C) with I = 45 mA: 9.4 V (100 uF, limited to 5.8 V by the exponential decay), 1.9 V (470 uF), 0.41 V (2200 uF).
+  'rectifier-ripple-vs-capacitance': R => {
+    const bad = [];
+    for (const [n, lo, hi] of [['N100_F', 5.2, 6.4], ['N470_F', 1.5, 2.0], ['N2_2MF', 0.35, 0.5]]) { const w = R.win(n, 0.08, 0.15), pp = w.max - w.min; if (!(pp > lo && pp < hi)) bad.push(`${n} ripple ${pp.toFixed(2)} V, expected ${lo} to ${hi} V`); }
+    return bad;
+  },
+};

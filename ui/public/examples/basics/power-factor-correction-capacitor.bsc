@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Power factor correction with a parallel capacitor",
   "category": "Basics",
-  "description": "A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 5.5 A at a lagging power factor of about 0.8. Adding a 120 µF capacitor in parallel supplies the reactive current locally, so the current from the source drops to about 4.4 A, in phase with the voltage. Compare I(source) with and without the capacitor (open the switch).",
+  "description": "A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 4.8 A (6.8 A peak) at a lagging power factor of about 0.8. Adding a 64 µF capacitor in parallel (63.5 µF cancels the 0.024 S of inductive susceptance of the load) supplies the reactive current locally, so the current from the source drops to about 3.8 A (5.4 A peak), in phase with the voltage. A bigger capacitor, such as 120 µF, overcompensates: the current leads and is 4.6 A. Compare I(source) with and without the capacitor (open the switch).",
   "sim": {"dt":0.00005,"speed":0.01,"vRange":190,"simulate":{"stop":0.1,"maxStep":0.0001}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":170,"freq":60}},
@@ -10,7 +10,7 @@
     {"id":"R1","type":"res","pins":[[14,15],[14,19]],"p":{"r":20}},
     {"id":"L1","type":"ind","pins":[[14,25],[14,29]],"p":{"l":0.04}},
     {"id":"SW","type":"switch","pins":[[16,9],[20,9]],"p":{"closed":1,"ron":0.001}},
-    {"id":"CP","type":"cap","pins":[[18,15],[18,19]],"p":{"c":0.00012}},
+    {"id":"CP","type":"cap","pins":[[18,15],[18,19]],"p":{"c":0.000064}},
     {"id":"GND1","type":"gnd","pins":[[10,19]]},
     {"id":"GND2","type":"gnd","pins":[[14,29]]},
     {"id":"GND3","type":"gnd","pins":[[18,19]]}

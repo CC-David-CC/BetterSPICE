@@ -68,7 +68,7 @@
     "family": "passives",
     "slug": "rlc-damping-comparison",
     "name": "Series RLC step response: overdamped, critical, underdamped",
-    "description": "The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots toward 1.7 V).",
+    "description": "The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots to 1.6 V).",
     "file": "basics/rlc-damping-comparison.bsc"
   },
   {
@@ -92,7 +92,7 @@
     "family": "passives",
     "slug": "power-factor-correction-capacitor",
     "name": "Power factor correction with a parallel capacitor",
-    "description": "A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 5.5 A at a lagging power factor of about 0.8. Adding a 120 µF capacitor in parallel supplies the reactive current locally, so the current from the source drops to about 4.4 A, in phase with the voltage. Compare I(source) with and without the capacitor (open the switch).",
+    "description": "A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 4.8 A (6.8 A peak) at a lagging power factor of about 0.8. Adding a 64 µF capacitor in parallel (63.5 µF cancels the 0.024 S of inductive susceptance of the load) supplies the reactive current locally, so the current from the source drops to about 3.8 A (5.4 A peak), in phase with the voltage. A bigger capacitor, such as 120 µF, overcompensates: the current leads and is 4.6 A. Compare I(source) with and without the capacitor (open the switch).",
     "file": "basics/power-factor-correction-capacitor.bsc"
   },
   {
@@ -468,7 +468,7 @@
     "family": "diodes",
     "slug": "rectifier-ripple-vs-capacitance",
     "name": "Ripple versus reservoir capacitance",
-    "description": "Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 5 V, 1 V and 0.2 V.",
+    "description": "Three identical half-wave rectifiers (12 V, 50 Hz, 220 Ω load) with 100 µF, 470 µF and 2200 µF reservoirs. Ripple is ΔV ≈ I/(f·C): about 9 V, 1.9 V and 0.4 V (the first is limited to 5.8 V by the exponential decay of a 22 ms RC).",
     "file": "diode-circuits/rectifier-ripple-vs-capacitance.bsc"
   },
   {
@@ -1516,7 +1516,7 @@
     "family": "timing",
     "slug": "ring-oscillator",
     "name": "Ring oscillator, three inverters",
-    "description": "An odd number of inverters in a loop has no stable state. Each RC stage (10 kΩ, 1 nF) slows the edge so the ring runs at about 25 kHz instead of the gate-delay limit; watch the three phases chase each other.",
+    "description": "An odd number of inverters in a loop has no stable state. Each RC stage (10 kΩ, 1 nF) slows the edge so the ring runs at about 34 kHz instead of the gate-delay limit (three times 0.69 RC would give 24 kHz, but the edges never reach the rails: the nodes swing 0.9 to 4.1 V and the switching points come sooner); watch the three phases chase each other.",
     "file": "oscillators/ring-oscillator.bsc"
   },
   {
@@ -1539,8 +1539,8 @@
     "category": "Oscillators",
     "family": "timing",
     "slug": "clapp-oscillator-bjt",
-    "name": "Clapp oscillator (series-tuned Colpitts, ~3 MHz)",
-    "description": "A Colpitts with a small capacitor C3 = 100 pF in series with the inductor: because C3 is much smaller than C1 and C2, the frequency (about 3 MHz with L = 25 µH) depends almost only on L and C3, and the transistor capacitances barely pull it. RFC supplies the collector.",
+    "name": "Clapp oscillator (series-tuned Colpitts, ~3.5 MHz)",
+    "description": "A Colpitts with a small capacitor C3 = 100 pF in series with the inductor: because C3 is much smaller than C1 and C2, the frequency (about 3.5 MHz with L = 25 µH: C3 alone would give 3.2 MHz, and C1 and C2 in series add a little) depends almost only on L and C3, and the transistor capacitances barely pull it. RFC supplies the collector.",
     "file": "oscillators/clapp-oscillator-bjt.bsc"
   },
   {
@@ -2460,7 +2460,7 @@
     "family": "rf",
     "slug": "tline-low-impedance-driver-open-end",
     "name": "Low-impedance driver into an open line: reflection staircase",
-    "description": "A 10 Ω driver sends a 2 V step into a 50 Ω, 5 ns line left open. The far end doubles each arriving wave, the near end re-reflects it with Γ = (10 − 50)/(10 + 50) = −0.67, and the far-end voltage climbs in steps of 10 ns round trips (3.3 V, then back down to 0.74 V, up again...) ringing toward the final 2 V.",
+    "description": "A 10 Ω driver sends a 2 V step into a 50 Ω, 5 ns line left open. The far end doubles each arriving wave, the near end re-reflects it with Γ = (10 − 50)/(10 + 50) = −0.67, and the far-end voltage climbs in steps of 10 ns round trips (3.3 V, then back down to 1.1 V, up again to 2.6 V...) ringing toward the final 2 V.",
     "file": "transmission-lines/tline-low-impedance-driver-open-end.bsc"
   },
   {
@@ -3348,7 +3348,7 @@
     "family": "rf",
     "slug": "l-match-50-to-200-ohm",
     "name": "L-network impedance match, 50 Ω to 200 Ω at 10 MHz",
-    "description": "A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load; the matched network delivers 2 V: the load receives the maximum available power (a 25 % gain over the mismatch).",
+    "description": "A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load; the matched network delivers 2 V: the load receives the maximum available power (25 % more voltage and 56 % more power than the direct connection).",
     "file": "rf/l-match-50-to-200-ohm.bsc"
   },
   {
@@ -4460,7 +4460,7 @@
     "family": "displays",
     "slug": "led-strip-series-parallel-12v",
     "name": "LED strip: series strings in parallel from 12 V",
-    "description": "A 12 V strip is built from identical strings of three white LEDs (about 3.1 V each) with one 47 Ω resistor per string: (12 V − 9.3 V) / 47 Ω ≈ 57 mA per string. Because every string has its own resistor the strings do not steal current from each other the way directly paralleled LEDs would.",
+    "description": "A 12 V strip is built from identical strings of three white LEDs (about 3.3 V each at this current) with one 47 Ω resistor per string: (12 V − 9.9 V) / 47 Ω ≈ 45 mA per string (57 mA if the LEDs dropped only 3.1 V). Because every string has its own resistor the strings do not steal current from each other the way directly paralleled LEDs would.",
     "file": "led-drivers/led-strip-series-parallel-12v.bsc"
   },
   {
@@ -4692,7 +4692,7 @@
     "family": "power",
     "slug": "buck-regulator-line-and-load-step",
     "name": "Discrete buck regulator: response to a line step and a load step",
-    "description": "The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 20 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)",
+    "description": "The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)",
     "file": "discrete-switching-regulators/buck-regulator-line-and-load-step.bsc"
   },
   {
@@ -4972,7 +4972,7 @@
     "family": "mixed",
     "slug": "r2r-dac-8bit-msb-resistor-mismatch",
     "name": "8-bit R-2R DAC with a 0.5 % error in the MSB resistor (DNL at mid-scale)",
-    "description": "The same ladder as the 8-bit counter DAC, but the 2R resistor of the most significant bit is 0.5 % too large (201 k instead of 200 k). The step at the major carry, from 127 (0111 1111) to 128 (1000 0000), shrinks from 19.5 mV to 3.1 mV: DNL = -0.84 LSB there, while the other steps stay within a few hundredths of a LSB. With a 1 % error the step would be negative (DNL = -1.47 LSB, a non-monotonic DAC). Matching the MSB resistor is the whole difficulty of high-resolution ladders.",
+    "description": "The same ladder as the 8-bit counter DAC, but the 2R resistor of the most significant bit is 0.5 % too large (201 k instead of 200 k). The step at the major carry, from 127 (0111 1111) to 128 (1000 0000), shrinks from 19.5 mV to 3.1 mV: DNL = -0.84 LSB there (the 0.5 % alone would give -0.64 LSB; the CD4040 outputs have about 500 Ω each, which adds to the 2R legs but not to the ladder and accounts for the other -0.2 LSB), while the other steps stay within 0.1 LSB. With a 1 % error the step would be negative (DNL = -1.47 LSB, a non-monotonic DAC). Matching the MSB resistor is the whole difficulty of high-resolution ladders.",
     "file": "discrete-data-converters/r2r-dac-8bit-msb-resistor-mismatch.bsc"
   },
   {

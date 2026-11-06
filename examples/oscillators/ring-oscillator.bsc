@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Ring oscillator, three inverters",
   "category": "Oscillators",
-  "description": "An odd number of inverters in a loop has no stable state. Each RC stage (10 kΩ, 1 nF) slows the edge so the ring runs at about 25 kHz instead of the gate-delay limit; watch the three phases chase each other.",
+  "description": "An odd number of inverters in a loop has no stable state. Each RC stage (10 kΩ, 1 nF) slows the edge so the ring runs at about 34 kHz instead of the gate-delay limit (three times 0.69 RC would give 24 kHz, but the edges never reach the rails: the nodes swing 0.9 to 4.1 V and the switching points come sooner); watch the three phases chase each other.",
   "sim": {"dt":1e-8,"speed":0.0001,"vRange":5,"simulate":{"stop":0.0005,"maxStep":2e-8}},
   "parts": [
     {"id":"N1","type":"not","pins":[[4,4],[10,4]],"p":{"vdd":5,"tpd":1e-8}},

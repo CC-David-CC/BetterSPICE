@@ -6,7 +6,7 @@ export default function (def) {
   const GE = { is: 2e-7, n: 1.05, rs: 5, bv: 30, cj0: 1e-12 }; // germanium-like point-contact detector diode
 
   def({ slug: 'l-match-50-to-200-ohm', category: cat, name: 'L-network impedance match, 50 Ω to 200 Ω at 10 MHz',
-    description: 'A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load; the matched network delivers 2 V: the load receives the maximum available power (a 25 % gain over the mismatch).',
+    description: 'A series inductor (1.38 µH) and a shunt capacitor (138 pF) transform the 200 Ω load to look like 50 Ω to the source (Q = 1.73). The upper circuit connects source and load directly and delivers 1.6 V peak to the load; the matched network delivers 2 V: the load receives the maximum available power (25 % more voltage and 56 % more power than the direct connection).',
     ac: ['V1', 1e6, 1e8], sim: SIM(2e-9, 1.2e-6, 2.5, 1e-7) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 2, freq: 10e6 }, 0, 0.5);
@@ -164,3 +164,14 @@ export default function (def) {
     S.v('V message', 'MSG').v('V FM', 'FM').v('V demod', 'AV');
   });
 }
+
+/** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
+export const checks = {
+  // 50 -> 200 ohm L-match at 10 MHz: direct connection 2 V x 200 / 250 = 1.6 V peak, matched 2.0 V peak (25 % more voltage, 56 % more power).
+  'l-match-50-to-200-ohm': R => {
+    const bad = [], d = R.win('LOAD_DIRECT', 8e-7, 1.2e-6), m = R.win('LOAD_MATCHED', 8e-7, 1.2e-6);
+    if (!(d.max > 1.55 && d.max < 1.65)) bad.push(`direct load ${d.max.toFixed(3)} V peak, expected 1.6 V`);
+    if (!(m.max > 1.9 && m.max < 2.1)) bad.push(`matched load ${m.max.toFixed(3)} V peak, expected 2.0 V`);
+    return bad;
+  },
+};

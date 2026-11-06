@@ -82,7 +82,7 @@ export default function (def) {
   cat = 'Basics';
 
   def({ slug: 'rlc-damping-comparison', category: cat, name: 'Series RLC step response: overdamped, critical, underdamped',
-    description: 'The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots toward 1.7 V).',
+    description: 'The same 1 mH / 1 µF series circuit (ω0 = 31.6 krad/s, Z0 = 31.6 Ω) with three resistors: 100 Ω (overdamped, slow creep), 63 Ω (critically damped, fastest without overshoot) and 10 Ω (underdamped, rings at about 5 kHz and overshoots to 1.6 V).',
     sim: SIM(2e-7, 1.5e-3, 2, 1.5e-4) }, c => {
     const S = sch(c, { W: 14, H: 12 });
     S.V('V1', 'vpulse', 'IN', 0, { v1: 0, v2: 1, delay: 1e-4, width: 7e-4, period: 1.5e-3, rise: 1e-8, fall: 1e-8 }, 0, 1.5);
@@ -117,14 +117,14 @@ export default function (def) {
   });
 
   def({ slug: 'power-factor-correction-capacitor', category: cat, name: 'Power factor correction with a parallel capacitor',
-    description: 'A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 5.5 A at a lagging power factor of about 0.8. Adding a 120 µF capacitor in parallel supplies the reactive current locally, so the current from the source drops to about 4.4 A, in phase with the voltage. Compare I(source) with and without the capacitor (open the switch).',
+    description: 'A 120 V, 60 Hz inductive load (R = 20 Ω in series with 40 mH) draws 4.8 A (6.8 A peak) at a lagging power factor of about 0.8. Adding a 64 µF capacitor in parallel (63.5 µF cancels the 0.024 S of inductive susceptance of the load) supplies the reactive current locally, so the current from the source drops to about 3.8 A (5.4 A peak), in phase with the voltage. A bigger capacitor, such as 120 µF, overcompensates: the current leads and is 4.6 A. Compare I(source) with and without the capacitor (open the switch).',
     sim: SIM(5e-5, 0.1, 190, 1e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'LINE', 0, { amp: 170, freq: 60 }, 0, 0.8);
     S.R('RS', 'LINE', 'L1N', 0.01, 1.3, -0.4);
     S.R('R1', 'L1N', 'M', 20, 2.5, 0.8, 'v'); S.L('L1', 'M', 0, 0.04, 2.5, 2.4, 'v');
     S.p('SW', 'switch', 3.8, -0.4, 'h', ['L1N', 'CN'], { closed: 1, ron: 0.001 });
-    S.C('CP', 'CN', 0, 120e-6, 4.6, 1.0, 'v');
+    S.C('CP', 'CN', 0, 64e-6, 4.6, 1.0, 'v');
     S.v('V line', 'LINE').i('I source', 'RS').i('I load', 'R1').i('I cap', 'CP');
   });
 
@@ -153,3 +153,18 @@ export default function (def) {
     S.vd('V unbalanced (C-D)', 'C', 'D');
   });
 }
+
+/** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
+export const checks = {
+  // Y = 1/(20 + j 15.08) S; C = 63.5 uF cancels its -j 0.0239 S, so I source = 120 V x 0.0317 S = 3.8 A rms (5.4 A peak) in phase with V.
+  'power-factor-correction-capacitor': R => {
+    const bad = [], w = R.win('I(RS)', 0.05, 0.1), l = R.win('I(R1)', 0.05, 0.1);
+    if (!(w.max > 5.2 && w.max < 5.6)) bad.push(`source current peak ${w.max.toFixed(2)} A, expected 5.4 A (3.8 A rms)`);
+    if (!(l.max > 6.6 && l.max < 7.0)) bad.push(`load current peak ${l.max.toFixed(2)} A, expected 6.8 A (4.8 A rms)`);
+    const ti = R.edges('I(RS)', 'rise', 0).filter(t => t > 0.05), tv = R.edges('LINE', 'rise', 0).filter(t => t > 0.05);
+    if (!ti.length || !tv.length || Math.abs(ti[0] - tv[0]) > 3e-4) bad.push(`source current not in phase with the voltage (zero crossings ${ti[0]} s and ${tv[0]} s)`);
+    return bad;
+  },
+  // zeta = R / (2 Z0) = 0.158: overshoot exp(-pi zeta / sqrt(1 - zeta^2)) = 60 %, peak 1.6 V (not 1.7 V).
+  'rlc-damping-comparison': R => { const p = R.win('UNDERDAMPED', 0, 3e-4).max; return p > 1.55 && p < 1.65 ? [] : [`underdamped peak ${p.toFixed(3)} V, expected 1.605 V`]; },
+};

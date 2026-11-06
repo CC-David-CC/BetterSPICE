@@ -6,7 +6,7 @@ const OPT = { W: 13, H: 12, gap: 6 };
 
 export default function (def) {
   def({ slug: 'buck-regulator-line-and-load-step', category: cat, name: 'Discrete buck regulator: response to a line step and a load step',
-    description: 'The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 20 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)',
+    description: 'The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)',
     sim: conv(0.012, 18, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
     S.V('V1', 'vpwl', 'VIN', 0, { points: [[0, 12], [4e-3, 12], [4.02e-3, 15], [1, 15]] }, 8, 22);
@@ -94,7 +94,7 @@ export default function (def) {
     S.C('C1', 'OUT', 0, 100e-6, 33, 27, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 12, 37, 27, 'v');
     ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VCC', vout: 12, col: 42, row: 19, cc: 680e-9, pwm2: { gate: 'GATE2', id: '2', phase: 180 } });
     S.v('V out', 'OUT').v('V sw1', 'SW1').v('V sw2', 'SW2').i('I L1', 'L1').i('I L2', 'L2');
-    S.note('The two inductor currents are staggered by half a period; each carries about 0.6 A of the 1.2 A input current.');
+    S.note('The two inductor currents are staggered by half a period; each carries about 1.2 A of the 2.4 A input current (12 W at 5 V).');
   });
 }
 

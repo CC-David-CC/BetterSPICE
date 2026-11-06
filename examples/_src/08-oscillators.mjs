@@ -133,7 +133,7 @@ export default function (def) {
   });
 
   def({ slug: 'ring-oscillator', category: cat, name: 'Ring oscillator, three inverters',
-    description: 'An odd number of inverters in a loop has no stable state. Each RC stage (10 kΩ, 1 nF) slows the edge so the ring runs at about 25 kHz instead of the gate-delay limit; watch the three phases chase each other.',
+    description: 'An odd number of inverters in a loop has no stable state. Each RC stage (10 kΩ, 1 nF) slows the edge so the ring runs at about 34 kHz instead of the gate-delay limit (three times 0.69 RC would give 24 kHz, but the edges never reach the rails: the nodes swing 0.9 to 4.1 V and the switching points come sooner); watch the three phases chase each other.',
     sim: { dt: 1e-8, speed: 1e-4, vRange: 5, simulate: { stop: 5e-4, maxStep: 2e-8 } } }, c => {
     c.sym('N1', 'not', [7, 4], 'r', { vdd: 5, tpd: 1e-8 }); // in (4,4), out (10,4)
     horz(c, 'R1', 'res', 4, 10, 16, { r: 10000 });
@@ -153,3 +153,9 @@ export default function (def) {
     c.v('A', [16, 4]).v('B', [30, 4]).v('C', [44, 4]);
   });
 }
+
+/** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
+export const checks = {
+  // three RC stages (10 k, 1 nF) around three inverters: x = T / (2 RC) solves x = 3 ln(2 e^x / (e^x + 1)), x = 1.48, T = 29.6 us, 34 kHz; the nodes swing 0.93 to 4.07 V.
+  'ring-oscillator': R => { const f = R.freq('A', 2e-4, 5e-4, 2.5), w = R.win('A', 2e-4, 5e-4), bad = []; if (!(f > 32e3 && f < 36e3)) bad.push(`${f.toFixed(0)} Hz, expected 34 kHz`); if (!(w.min > 0.8 && w.min < 1.1 && w.max > 3.9 && w.max < 4.2)) bad.push(`swing ${w.min.toFixed(2)}..${w.max.toFixed(2)} V, expected 0.93..4.07`); return bad; },
+};
