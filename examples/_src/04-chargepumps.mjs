@@ -7,7 +7,7 @@ export default function (def) {
   const cat = 'Charge pumps';
 
   def({ slug: 'dickson-4-stage', category: cat, name: 'Dickson charge pump, 4 stages',
-    description: 'Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop, so 5 V in becomes about 21 V. Watch the node voltages step up from left to right.',
+    description: 'Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop (0.3 V), so 5 V in becomes about 24 V (5 + 4 × 4.7). Watch the node voltages step up from left to right.',
     sim: { dt: 2e-8, speed: 2e-4, vRange: 22, simulate: { stop: 2e-3, maxStep: 5e-8 } } }, c => {
     c.add('V1', 'vdc', [[2, 6], [2, 10]], { v: 5 });
     c.wire([2, 10], [2, 12]);
@@ -39,7 +39,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-inverter-pump', category: cat, name: 'Inverting charge pump (negative supply)',
-    description: 'A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −8.8 V from a positive-only drive.',
+    description: 'A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −9.7 V (10 V minus the diode drops) from a positive-only drive.',
     sim: { dt: 1e-7, speed: 1e-3, vRange: 10, simulate: { stop: 0.01, maxStep: 2e-7 } } }, c => {
     c.wire([4, 10], [24, 10]);
     vert(c, 'V1', 'vpulse', 4, 2, 10, { v1: 0, v2: 10, width: 4.9e-5, period: 1e-4, rise: 1e-7, fall: 1e-7 });

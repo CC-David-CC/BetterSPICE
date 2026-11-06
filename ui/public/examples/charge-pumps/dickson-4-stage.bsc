@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Dickson charge pump, 4 stages",
   "category": "Charge pumps",
-  "description": "Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop, so 5 V in becomes about 21 V. Watch the node voltages step up from left to right.",
+  "description": "Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop (0.3 V), so 5 V in becomes about 24 V (5 + 4 × 4.7). Watch the node voltages step up from left to right.",
   "sim": {"dt":2e-8,"speed":0.0002,"vRange":22,"simulate":{"stop":0.002,"maxStep":5e-8}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":5}},

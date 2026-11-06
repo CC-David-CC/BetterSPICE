@@ -612,7 +612,7 @@
     "family": "power",
     "slug": "dickson-4-stage",
     "name": "Dickson charge pump, 4 stages",
-    "description": "Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop, so 5 V in becomes about 21 V. Watch the node voltages step up from left to right.",
+    "description": "Two opposite 100 kHz clocks (PHI1, PHI2) push charge along the diode chain; each stage adds about 5 V minus a Schottky drop (0.3 V), so 5 V in becomes about 24 V (5 + 4 × 4.7). Watch the node voltages step up from left to right.",
     "file": "charge-pumps/dickson-4-stage.bsc"
   },
   {
@@ -620,7 +620,7 @@
     "family": "power",
     "slug": "diode-inverter-pump",
     "name": "Inverting charge pump (negative supply)",
-    "description": "A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −8.8 V from a positive-only drive.",
+    "description": "A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −9.7 V (10 V minus the diode drops) from a positive-only drive.",
     "file": "charge-pumps/diode-inverter-pump.bsc"
   },
   {

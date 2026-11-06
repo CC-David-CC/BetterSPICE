@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Inverting charge pump (negative supply)",
   "category": "Charge pumps",
-  "description": "A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −8.8 V from a positive-only drive.",
+  "description": "A 10 V square wave drives C1. On the high half D1 charges C1; on the low half C1 pulls node X negative and D2 moves the charge into CO, giving about −9.7 V (10 V minus the diode drops) from a positive-only drive.",
   "sim": {"dt":1e-7,"speed":0.001,"vRange":10,"simulate":{"stop":0.01,"maxStep":2e-7}},
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[4,4],[4,8]],"p":{"v1":0,"v2":10,"width":0.000049,"period":0.0001,"rise":1e-7,"fall":1e-7}},
