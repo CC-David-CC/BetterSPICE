@@ -358,6 +358,9 @@ fn import_file_bad_input_is_a_diag() {
     assert!(m.contains("path"), "{m}");
     let m = diag(block(import::import_file(Some("Z:/no/such/board.kicad_sch".into()), None, None, None)).unwrap_err());
     assert!(m.contains("Cannot read"), "{m}");
+    // BF-07: an existing file of another kind is not read at all
+    let m = diag(block(import::import_file(Some(std::env::current_exe().unwrap().to_string_lossy().into_owned()), None, None, None)).unwrap_err());
+    assert!(m.contains("not a schematic file"), "{m}");
     for (name, bytes) in [("x.kicad_sch", vec![]), ("x.zip", b"PK\x03\x04garbage".to_vec()), ("x.epro", vec![0xFF; 1000]), ("x.kicad_sch", b"(kicad_sch (version".to_vec()), ("x.txt", b"hello".to_vec())] {
         let r = block(import::import_file(None, Some(name.into()), Some(bytes), Some(json!({"flat": "yes"}))));
         if let Err(v) = r {

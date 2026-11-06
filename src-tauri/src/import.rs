@@ -38,6 +38,11 @@ fn run(path: Option<String>, name: Option<String>, bytes: Option<Vec<u8>>, optio
     let err = |m: String, fix: &str| json!([{ "severity": "Error", "code": "E_IMPORT_FORMAT", "message": m, "fix": fix, "parts": [], "at": [], "time": null }]);
     let res = if let Some(p) = path {
         let pb = std::path::PathBuf::from(&p);
+        // a path from script: only the schematic kinds the Import dialog offers, not any file on the disk (BF-07)
+        let ok = pb.extension().and_then(|e| e.to_str()).is_some_and(|e| ["kicad_sch", "kicad_pro", "zip", "epro", "epro2", "eprj", "epru"].iter().any(|k| e.eq_ignore_ascii_case(k)));
+        if !ok {
+            return Err(err(format!("{p} is not a schematic file BetterSPICE imports (.kicad_sch, .kicad_pro, .zip, .epro, .epro2, .eprj)."), "Pick a KiCad or EasyEDA Pro schematic."));
+        }
         let data = std::fs::read(&pb).map_err(|e| err(format!("Cannot read {p}: {e}."), "Check that the file exists and is not open exclusively in another program."))?;
         let files = bs_import::DirFiles { root: pb.parent().map(|x| x.to_path_buf()).unwrap_or_default() };
         let nm = pb.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or(p.clone());
