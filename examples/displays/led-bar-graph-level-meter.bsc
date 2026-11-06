@@ -120,7 +120,7 @@
     {"label":"O8","kind":"v","at":[56,37]}
   ],
   "graphics": [
-    {"kind":"text","at":[30,42],"text":"Nine 1 k resistors (RL0..RL8) split 5 V into eight thresholds 0.56 V\napart. Comparators C1..C8 compare VI with them; each drives one LED of B1\nthrough 330 R (8.8 mA), so the bar grows by one LED per 0.56 V.","explain":true},
+    {"kind":"text","at":[30,42],"text":"Nine 1 k resistors (RL0..RL8) split 5 V into eight\nthresholds 0.56 V apart. Comparators C1..C8 compare VI with\nthem; each drives one LED of B1 through 330 R (8.8 mA), so\nthe bar grows by one LED per 0.56 V.","explain":true},
     {"kind":"text","at":[11,24],"text":"VI sweeps\n0 to 5 V and\nback in 20 ms.","explain":true}
   ]
 }

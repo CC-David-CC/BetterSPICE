@@ -105,7 +105,7 @@
     {"label":"Q3","kind":"v","at":[23,37]}
   ],
   "graphics": [
-    {"kind":"text","at":[71.5,31],"text":"U1 raises column lines CL0..CL3 one\nat a time, 50 us each (5 kHz). A key\njoins its column to its row; RP0..RP3\n(10 k) hold the rows low. K12 is held:\nRW1 goes high only while CL2 is high,\nso U1 reports key 6 (0110) on Q3..Q0.","explain":true},
+    {"kind":"text","at":[70,31],"text":"U1 raises CL0..CL3 one at a time, 50 us each (5 kHz). A key\njoins its column to its row; RP0..RP3 (10 k) hold rows low.\nK12 is held: RW1 is high only while CL2 is, so U1 shows\nkey 6 (0110) on Q3..Q0.","explain":true},
     {"kind":"text","at":[75,29.5],"text":"DQ0..DQ3 show the code\nQ0 (red) .. Q3 (blue).","explain":true},
     {"kind":"text","at":[29,8],"text":"Keys: Kxy joins column line CLy (driven by U1) to row line RWx.\nK12, row 1 and column 2, is the one held down.","explain":true}
   ]

@@ -62,7 +62,7 @@
     {"label":"Sg","kind":"v","at":[26,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[27,37.5],"text":"U1 puts the segment pattern of one digit on a-g (and the dot SP), pulls that\ndigit's common (D1..D4) low for 250 us, then moves on. All four digits are\nrefreshed 1000 times a second, so 12 pins show 1234 instead of 32.","explain":true},
+    {"kind":"text","at":[27,37.5],"text":"U1 puts the segment pattern of one digit on a-g (and the dot\nSP), pulls that digit's common (D1..D4) low for 250 us, then\nmoves on. All four digits are refreshed 1000 times a second,\nso 12 pins show 1234 instead of 32.","explain":true},
     {"kind":"text","at":[38.5,13.5],"text":"R0..R7 (330 R) limit the segment\ncurrent to about 8.8 mA.","explain":true}
   ]
 }

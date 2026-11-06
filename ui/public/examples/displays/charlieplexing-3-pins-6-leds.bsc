@@ -56,7 +56,7 @@
     {"label":"L2","kind":"v","at":[35,38]}
   ],
   "graphics": [
-    {"kind":"text","at":[38,29],"text":"T0..T2 are tri-state buffers: for each step U1 sets one line high, one low\nand switches the third to Hi-Z. Each pair of lines carries two LEDs in\nopposite directions, so only one of the six LEDs conducts per step.\nU1 steps through all six at 6 kHz, so each LED is lit one step in six.","explain":true},
+    {"kind":"text","at":[38,29],"text":"T0..T2 are tri-state buffers: for each step U1 sets one line\nhigh, one low and switches the third to Hi-Z. Each pair of\nlines carries two LEDs in opposite directions, so only one\nof the six LEDs conducts per step. U1 steps through all six\nat 6 kHz, so each LED is lit one step in six.","explain":true},
     {"kind":"text","at":[54,16],"text":"R0..R5 (330 R) limit the lit LED to about 7 mA.","explain":true}
   ]
 }
