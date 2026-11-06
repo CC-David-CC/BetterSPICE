@@ -246,6 +246,64 @@ fn seq_pins(v: &str) -> Option<&'static [&'static str]> {
     Some(leaked)
 }
 
+// ------------------------------------------------------- truth-table units
+//
+// Combinational lookup unit for the live view of vendor subcircuits (`bspice models equiv`): a `gate` variant without a
+// library symbol. `lut<NI>x<NO>[_p]`, pins `in1 .. in<NI>`, `out1 .. out<NO>`, then `VCC`, `GND` with `_p`. The table is the
+// string parameter `tt`: hex digits, entry `e` (bit k of `e` = input k+1) holds output `o` at bit `e * NO + o` of the
+// string (digit c carries bits 4c .. 4c+3, least significant first). The optional string `zt` has the same layout:
+// a 1 releases that output (high impedance) for that input pattern. Without `tt` every output is low.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LutSpec {
+    pub ni: u32,
+    pub no: u32,
+}
+
+/// Parse a lookup variant: (spec, has supply pins).
+pub fn lut_parse(v: &str) -> Option<(LutSpec, bool)> {
+    let (v, p) = match v.strip_suffix("_p") {
+        Some(b) => (b, true),
+        None => (v, false),
+    };
+    let (a, b) = v.strip_prefix("lut")?.split_once('x')?;
+    let (ni, no): (u32, u32) = (a.parse().ok()?, b.parse().ok()?);
+    ((1..=12).contains(&ni) && (1..=32).contains(&no)).then_some((LutSpec { ni, no }, p))
+}
+
+fn lut_pins(v: &str) -> Option<&'static [&'static str]> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<String, &'static [&'static str]>>> = OnceLock::new();
+    let (s, p) = lut_parse(v)?;
+    let mut c = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap();
+    if let Some(x) = c.get(v) {
+        return Some(x);
+    }
+    let mut names: Vec<String> = (1..=s.ni).map(|k| format!("in{k}")).chain((1..=s.no).map(|k| format!("out{k}"))).collect();
+    if p {
+        names.extend(["VCC".to_string(), "GND".to_string()]);
+    }
+    let leaked: Vec<&'static str> = names.into_iter().map(|n| &*Box::leak(n.into_boxed_str())).collect();
+    let leaked: &'static [&'static str] = Box::leak(leaked.into_boxed_slice());
+    c.insert(v.to_string(), leaked);
+    Some(leaked)
+}
+
+/// A hex string as 64-bit words (digit c at bits 4c.. of the string).
+fn hex_words(s: &str) -> Vec<u64> {
+    let mut w = vec![0u64; s.len().div_ceil(16)];
+    for (c, ch) in s.bytes().enumerate() {
+        let n = (ch as char).to_digit(16).unwrap_or(0) as u64;
+        w[c / 16] |= n << (4 * (c % 16));
+    }
+    w
+}
+
+fn bit_of(w: &[u64], k: usize) -> bool {
+    w.get(k / 64).is_some_and(|x| x >> (k % 64) & 1 == 1)
+}
+
 // ------------------------------------------------------- counters and shift registers
 //
 // Counter and shift-register units for the live view of vendor subcircuits (`bspice models equiv`): `gate` variants
@@ -751,7 +809,7 @@ fn reg_pins(v: &str) -> Option<&'static [&'static str]> {
 
 /// Gate pin names (static tables for every variant).
 fn gate_pins(v: &str) -> Option<&'static [&'static str]> {
-    if let Some(p) = seq_pins(v).or_else(|| reg_pins(v)) {
+    if let Some(p) = seq_pins(v).or_else(|| reg_pins(v)).or_else(|| lut_pins(v)) {
         return Some(p);
     }
     let (b, p) = gate_split(v)?;
@@ -778,11 +836,19 @@ pub fn pin_names(kind: &str, variant: Option<&str>) -> Option<&'static [&'static
     }
 }
 
-const COUNTS: [[usize; 1]; 21] = [[0], [1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12], [13], [14], [15], [16], [17], [18], [19], [20]];
+const COUNTS: [[usize; 1]; 65] = {
+    let mut a = [[0usize; 1]; 65];
+    let mut k = 0;
+    while k < 65 {
+        a[k][0] = k;
+        k += 1;
+    }
+    a
+};
 
 pub fn pin_counts(kind: &str, variant: Option<&str>) -> Option<&'static [usize]> {
     let n = pin_names(kind, variant)?.len();
-    Some(&COUNTS[n.min(20)])
+    Some(&COUNTS[n.min(64)])
 }
 
 pub fn specs(kind: &str) -> Option<Vec<Spec>> {
@@ -799,7 +865,7 @@ pub fn check_part(p: &Part, out: &mut Vec<Diag>) {
         }
         _ => {
             let v = p.variant.as_deref().unwrap_or("nand2");
-            if gate_split(v).is_none() && seq_parse(v).is_none() && cnt_parse(v).is_none() && sr_parse(v).is_none() {
+            if gate_split(v).is_none() && seq_parse(v).is_none() && cnt_parse(v).is_none() && sr_parse(v).is_none() && lut_parse(v).is_none() {
                 let mut all: Vec<&str> = GATE_BASE.to_vec();
                 all.push("…_p");
                 out.push(variant_err(p, &all));
@@ -888,6 +954,8 @@ enum Func {
     Cnt { s: CntSpec, c: CntCfg },
     /// shift register unit (`sr_parse`)
     Shift { s: SrSpec, c: SrCfg },
+    /// truth-table unit (`lut_parse`)
+    Lut { s: LutSpec },
 }
 
 const QN: usize = 8;
@@ -920,6 +988,9 @@ pub struct Chip {
     t_acc: f64,
     /// 123: (REXT/CEXT pin, CEXT pin) per half, discharge switches and CEXT ties.
     mono: Vec<(usize, usize, G2, G2)>,
+    /// truth-table unit: output values and released outputs (`tt`, `zt`)
+    lut: Vec<u64>,
+    lutz: Vec<u64>,
 }
 
 impl Chip {
@@ -972,6 +1043,11 @@ impl Chip {
                 let nout = if s.nq { 1 } else { 2 };
                 let f = Func::Seq { s, neg: p.num("neg", 0.0) >= 0.5, slow: p.num("slow", 0.0) >= 0.5, jinv: p.num("jinv", 0.0) >= 0.5, kinv: p.num("kinv", 0.0) >= 0.5, jm: p.num("jmask", 0.0) as u32, km: p.num("kmask", 0.0) as u32 };
                 return Chip::finish(p, pins, &pins[..nin], &pins[nin..nin + nout], f, Family::Hc);
+            }
+            if let Some((s, _)) = lut_parse(v) {
+                let pins = gate_pins(v).unwrap();
+                let (ni, no) = (s.ni as usize, s.no as usize);
+                return Chip::finish(p, pins, &pins[..ni], &pins[ni..ni + no], Func::Lut { s }, Family::Hc);
             }
             if let Some((s, _)) = cnt_parse(v) {
                 let pins = gate_pins(v).unwrap();
@@ -1053,6 +1129,8 @@ impl Chip {
             warned: false,
             diags: Vec::new(),
             t_acc: 0.0,
+            lut: p.str("tt").map(hex_words).unwrap_or_default(),
+            lutz: p.str("zt").map(hex_words).unwrap_or_default(),
             mono: if matches!(func, Func::Mono123) { vec![(14, 13, G2::default(), G2::default()), (6, 5, G2::default(), G2::default())] } else { Vec::new() },
         }))
     }
@@ -1413,6 +1491,16 @@ impl Chip {
                 self.st[0] = v;
                 // a disabled storage register leaves its outputs open (the serial output stays driven)
                 (o, if sr_oe(&s, &c, i) { all } else { all & !((1u64 << s.n) - 1) })
+            }
+            Func::Lut { s } => {
+                let e = (i & ((1u64 << s.ni) - 1)) as usize;
+                let (mut o, mut en) = (0u64, 0u64);
+                for k in 0..s.no as usize {
+                    let at = e * s.no as usize + k;
+                    o |= (bit_of(&self.lut, at) as u64) << k;
+                    en |= ((!bit_of(&self.lutz, at)) as u64) << k;
+                }
+                (o, en)
             }
             Func::Tri { inv } => {
                 // ins: oe (or nOE for 1g125), in
