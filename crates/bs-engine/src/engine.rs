@@ -224,6 +224,10 @@ impl Default for Opts {
 /// Unknown count below which a failed DC solve is retried with the dense LU.
 const SPARSE_DC_FALLBACK: usize = 40;
 
+/// A Newton failure at a step this much shorter than the last step the truncation check rejected (but Newton solved) is the
+/// check asking for more than the matrix can give (a gate edge into a transformer's leakage at reltol 1e-6 asked for 8e-15 s,
+/// 1e-4 of the step, where C/h is 1e4 S beside conductances of 1e-7 S): that step is taken as it stands.
+const LTE_NEWTON_GAP: f64 = 1e-3;
 /// Event location tolerance (s): steps that see an event are cut to this.
 pub const EVENT_TOL: f64 = 1e-9;
 
@@ -552,7 +556,13 @@ impl Engine {
                 if conv {
                     let xo = self.xg[k];
                     let cur = self.unk[k].is_current;
-                    let tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol };
+                    // From the fourth iteration on, the correction of the refinement step is the round-off of the linear solve
+                    // itself. A node that floats on a conductance of 1e-7 S beside capacitors of 1e4 S (a tiny step behind a
+                    // switching edge: C/h) is known no better than that however often Newton iterates, and the 2-cycle it
+                    // makes between two roundings of the same answer never met the tolerance (E_TIMESTEP / E_SINGULAR in
+                    // hard-switched supplies with leakage at reltol 1e-6)
+                    let noise = if refine && it >= 3 { 4.0 * self.rref[k].abs() } else { 0.0 };
+                    let tol = self.opts.reltol * xn.abs().max(xo.abs()) + if cur { self.opts.abstol } else { self.opts.vntol } + noise;
                     let d = (xn - xo).abs();
                     if d > tol {
                         if cur && mode == Mode::Tran {
@@ -1349,6 +1359,9 @@ impl Engine {
             h = 0.5 * (bp - self.t);
         }
         let mut at_min = false;
+        // the last step the truncation check turned down although Newton had solved it, and whether it is now taken anyway
+        let mut lte_back: Option<f64> = None;
+        let mut forced = false;
         loop {
             if h < self.delmin {
                 if at_min {
@@ -1364,6 +1377,13 @@ impl Engine {
             match self.newton(Mode::Tran, tn, h, trap, 1.0, 0.0, self.opts.itl_tran, false) {
                 Err(NewtonFail::Singular(s)) => return Err(self.singular_diag(s, Some(tn))),
                 Err(NewtonFail::NoConv) => {
+                    if let Some(hb) = lte_back.filter(|&hb| h < LTE_NEWTON_GAP * hb) {
+                        h = hb;
+                        forced = true;
+                        lte_back = None;
+                        hit_bp = false;
+                        continue;
+                    }
                     self.rejected += 1;
                     self.last_fail_devs = self.worst_devices();
                     h /= 8.0;
@@ -1384,17 +1404,18 @@ impl Engine {
                 hit_bp = false;
                 continue;
             }
-            let hl = self.lte_step(h, trap);
+            let hl = if forced { f64::INFINITY } else { self.lte_step(h, trap) };
             if hl <= 0.9 * h && !ev && !at_min {
                 self.rejected += 1;
+                lte_back = Some(h);
                 h = hl;
                 hit_bp = false;
                 continue;
             }
             // order for the next step (ngspice: try order 2, keep 1 unless it allows > 1.05 h)
-            let mut hn = hl.min(2.0 * h);
+            let mut hn = if forced { h } else { hl.min(2.0 * h) };
             let mut next_order1 = self.order1;
-            if self.order1 && !self.force_be {
+            if self.order1 && !self.force_be && !forced {
                 let h2 = self.lte_step(h, true);
                 if h2.is_finite() && h2 > 1.05 * h {
                     next_order1 = false;
