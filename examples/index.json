@@ -300,7 +300,7 @@
     "family": "analog",
     "slug": "speaker-crossover-2nd-order",
     "name": "Two-way loudspeaker crossover, 2 kHz",
-    "description": "Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 14.1 µF + L = 0.45 mH. A 500 Hz and an 8 kHz tone are sent to the right driver; the woofer gets the bass, the tweeter the treble.",
+    "description": "Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 7.03 µF + L = 0.90 mH (the same pair: both sections have Q = R / (ω0 L) = 0.707). A 500 Hz and an 8 kHz tone are sent to the right driver; the woofer gets the bass, the tweeter the treble.",
     "file": "filters/speaker-crossover-2nd-order.bsc"
   },
   {
@@ -3316,7 +3316,7 @@
     "family": "audio",
     "slug": "speaker-crossover-lc-2way",
     "name": "Two-way loudspeaker crossover (3 kHz, 12 dB/octave)",
-    "description": "A second-order Butterworth crossover splits the amplifier signal at 3 kHz: an L-C low-pass (0.6 mH series, 9.4 µF shunt) feeds the 8 Ω woofer and a C-L high-pass (4.7 µF series, 0.3 mH shunt) feeds the 8 Ω tweeter. At the crossover frequency both are 3 dB down and 90° apart; run the AC analysis to see the two responses cross.",
+    "description": "A second-order Butterworth crossover splits the amplifier signal at 3 kHz: an L-C low-pass (0.6 mH series, 4.7 µF shunt) feeds the 8 Ω woofer and a C-L high-pass (4.7 µF series, 0.6 mH shunt) feeds the 8 Ω tweeter (Q = R / (ω0 L) = 0.707 for both: L = 1.414 R / ω0, C = 1 / (ω0² L)). At the crossover frequency both are 3 dB down and 90° from the input, so 180° from each other (a 12 dB/octave tweeter is usually wired in reverse); run the AC analysis to see the two responses cross.",
     "file": "audio/speaker-crossover-lc-2way.bsc"
   },
   {

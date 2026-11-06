@@ -233,15 +233,15 @@ export default function (def) {
   });
 
   def({ slug: 'speaker-crossover-2nd-order', category: cat, name: 'Two-way loudspeaker crossover, 2 kHz',
-    description: 'Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 14.1 µF + L = 0.45 mH. A 500 Hz and an 8 kHz tone are sent to the right driver; the woofer gets the bass, the tweeter the treble.',
+    description: 'Passive 2nd-order Butterworth crossover for 8 Ω drivers: woofer L = 0.90 mH + C = 7.03 µF, tweeter C = 7.03 µF + L = 0.90 mH (the same pair: both sections have Q = R / (ω0 L) = 0.707). A 500 Hz and an 8 kHz tone are sent to the right driver; the woofer gets the bass, the tweeter the treble.',
     ac: ['V1', 20, 2e5], sim: SIM(1e-6, 0.01, 2) }, c => {
     const S = sch(c, { W: 13, H: 12 });
     twoTone(S, 'IN', 0, 0, 500, 1, 8000, 1);
     S.L('LW', 'IN', 'W', 0.9e-3, 1.5, -1);
     S.C('CW', 'W', 0, 7.03e-6, 2, 0.2, 'v');
     S.R('RW', 'W', 0, 8, 2.8, 0.2, 'v');
-    S.C('CT', 'IN', 'T', 14.1e-6, 1.5, 2);
-    S.L('LT', 'T', 0, 0.45e-3, 2, 3.2, 'v');
+    S.C('CT', 'IN', 'T', 7.03e-6, 1.5, 2);
+    S.L('LT', 'T', 0, 0.9e-3, 2, 3.2, 'v');
     S.R('RT', 'T', 0, 8, 2.8, 3.2, 'v');
     S.v('V in', 'IN').v('V woofer', 'W').v('V tweeter', 'T');
   });
@@ -290,3 +290,9 @@ export default function (def) {
     S.v('V in', 'IN').v('V x', 'X').v('V out', 'OUT');
   });
 }
+
+/** CK audit: AC check of the 2 kHz crossover (outside reference: Butterworth, -3 dB at 2 kHz, flat on both sides, no peaking). */
+export const acChecks = {
+  'speaker-crossover-2nd-order': A => [...A.near('WOOFER', 2000, -3.01, 0.3, 'woofer at 2 kHz'), ...A.near('TWEETER', 2000, -3.01, 0.3, 'tweeter at 2 kHz'),
+    ...A.near('WOOFER', 200, 0, 0.1, 'woofer pass band'), ...A.near('TWEETER', 20000, 0, 0.1, 'tweeter pass band'), ...(A.peak('TWEETER').db < 0.1 && A.peak('WOOFER').db < 0.1 ? [] : ['a section peaks above 0.1 dB (Q above 0.707)'])],
+};

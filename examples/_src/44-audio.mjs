@@ -75,14 +75,14 @@ export default function (def0) {
   });
 
   def({ slug: 'speaker-crossover-lc-2way', category: cat, name: 'Two-way loudspeaker crossover (3 kHz, 12 dB/octave)',
-    description: 'A second-order Butterworth crossover splits the amplifier signal at 3 kHz: an L-C low-pass (0.6 mH series, 9.4 µF shunt) feeds the 8 Ω woofer and a C-L high-pass (4.7 µF series, 0.3 mH shunt) feeds the 8 Ω tweeter. At the crossover frequency both are 3 dB down and 90° apart; run the AC analysis to see the two responses cross.',
+    description: 'A second-order Butterworth crossover splits the amplifier signal at 3 kHz: an L-C low-pass (0.6 mH series, 4.7 µF shunt) feeds the 8 Ω woofer and a C-L high-pass (4.7 µF series, 0.6 mH shunt) feeds the 8 Ω tweeter (Q = R / (ω0 L) = 0.707 for both: L = 1.414 R / ω0, C = 1 / (ω0² L)). At the crossover frequency both are 3 dB down and 90° from the input, so 180° from each other (a 12 dB/octave tweeter is usually wired in reverse); run the AC analysis to see the two responses cross.',
     ac: ['V1', 50, 50000], sim: sim(2e-3, 2e-4, 2e-6, 5) }, L => {
     L.two('V1', 'vsin', [3, 4], 'd', 4, { amp: 2, freq: 3000, offset: 0 }, undefined, ['IN', 'GND']);
     L.two('L1', 'ind', [20, 12], 'r', 6, { l: 0.6e-3 }, undefined, ['IN', 'WOOF']);
-    L.two('C1', 'cap', [28, 12], 'd', 4, { c: 9.4e-6 }, undefined, ['WOOF', 'GND']);
+    L.two('C1', 'cap', [28, 12], 'd', 4, { c: 4.7e-6 }, undefined, ['WOOF', 'GND']);
     L.two('R1', 'res', [34, 12], 'd', 4, { r: 8 }, undefined, ['WOOF', 'GND']);
     L.two('C2', 'cap', [20, 28], 'r', 6, { c: 4.7e-6 }, undefined, ['IN', 'TWEET']);
-    L.two('L2', 'ind', [28, 28], 'd', 4, { l: 0.3e-3 }, undefined, ['TWEET', 'GND']);
+    L.two('L2', 'ind', [28, 28], 'd', 4, { l: 0.6e-3 }, undefined, ['TWEET', 'GND']);
     L.two('R2', 'res', [34, 28], 'd', 4, { r: 8 }, undefined, ['TWEET', 'GND']);
     probes(L, 'IN', 'WOOF', 'TWEET');
   });
@@ -134,4 +134,10 @@ export const checks = {
   'headphone-amplifier-buffer': R => { const g = pp(R, 'PHONE', 1e-3, 4e-3) / pp(R, 'IN', 1e-3, 4e-3); return Math.abs(g - 32 / 79) < 0.03 ? [] : [`gain ${g.toFixed(3)}, expected 0.405`]; },
   'audio-envelope-follower': R => { const w = R.win('ENV', 50e-3, 150e-3); return w.max - w.min > 0.5 && w.max > 1 ? [] : [`envelope ${w.min.toFixed(2)}..${w.max.toFixed(2)} V`]; },
   'diode-soft-limiter': R => { const w = R.win('OUT', 1e-3, 4e-3); return w.max < 0.85 && w.max > 0.45 && w.min > -0.85 && w.min < -0.45 ? [] : [`output ${w.min.toFixed(2)}..${w.max.toFixed(2)} V`]; },
+};
+
+/** CK audit: AC check of the crossover (outside reference: Butterworth, Q = R / (w0 L) = 0.707 for both sections). */
+export const acChecks = {
+  'speaker-crossover-lc-2way': A => [...A.near('WOOF', 3000, -3.01, 0.3, 'woofer at 3 kHz'), ...A.near('TWEET', 3000, -3.01, 0.3, 'tweeter at 3 kHz'),
+    ...A.near('WOOF', 300, 0, 0.1, 'woofer pass band'), ...A.near('TWEET', 30000, 0, 0.1, 'tweeter pass band'), ...(Math.abs(A.ph('WOOF', 3000) + 90) < 3 && Math.abs(A.ph('TWEET', 3000) - 90) < 3 ? [] : ['phases at 3 kHz are not -90 / +90 degrees'])],
 };
