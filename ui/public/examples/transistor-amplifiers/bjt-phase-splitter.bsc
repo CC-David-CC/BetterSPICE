@@ -42,5 +42,10 @@
     {"label":"V in","kind":"v","at":[8,17]},
     {"label":"V collector","kind":"v","at":[30,11]},
     {"label":"V emitter","kind":"v","at":[30,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[34,12],"text":"Collector output (via C2):\ninverted, about 0.98 of\nthe input (RC = 1 k).","explain":true},
+    {"kind":"text","at":[34,32],"text":"Emitter output (via C3):\nin phase, about 0.98 of\nthe input (RE = 1 k).","explain":true},
+    {"kind":"text","at":[16.3,25.5],"text":"Same current in RC\nand RE (1 k each):\nthe outputs match.","explain":true}
   ]
 }

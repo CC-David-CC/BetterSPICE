@@ -26,5 +26,8 @@
     {"label":"V CE","kind":"v","at":[18,8]},
     {"label":"I LED","kind":"i","part":"D1"},
     {"label":"I base","kind":"i","part":"RB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.5,3],"text":"V1 (0/3.3 V) drives Q1\nthrough RB (5.6 k): IB is\n0.46 mA, so CE drops to\n0.11 V and D1 gets 20.6 mA\nfrom 12 V via RC (470 R).","explain":true}
   ]
 }

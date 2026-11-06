@@ -27,5 +27,8 @@
     {"label":"V in","kind":"v","at":[6,10]},
     {"label":"V gate","kind":"v","at":[15,10]},
     {"label":"V out","kind":"v","at":[22,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.5,3.5],"text":"The JFET gate draws almost nothing, so V1 (1 V peak)\nbehind RSRC (1 M) is buffered without loss. RS (2.2 k)\nself-biases J1: OUT follows IN with gain 0.8 on a\nDC level of 1.38 V.","explain":true}
   ]
 }

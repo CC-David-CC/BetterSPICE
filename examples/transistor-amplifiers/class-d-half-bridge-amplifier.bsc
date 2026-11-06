@@ -46,5 +46,9 @@
     {"label":"V switch","kind":"v","at":[25,10]},
     {"label":"V out","kind":"v","at":[26,20]},
     {"label":"V load","kind":"v","at":[35,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[27,10],"text":"U1 compares SINE (1 kHz, 6 V +-2 V)\nwith the 200 kHz triangle V2. PWM\ndrives MP and MN, a half-bridge from\n12 V: SWITCH is a 0/12 V square wave.","explain":true},
+    {"kind":"text","at":[27,14.5],"text":"L1 (100 uH) and C1 (1 uF) filter it\n(cut-off about 16 kHz): OUT = 6 V +-4 V\nat 1 kHz. CB (100 uF) blocks the 6 V:\nLOAD gets +-4 V into RL (8 R).","explain":true}
   ]
 }

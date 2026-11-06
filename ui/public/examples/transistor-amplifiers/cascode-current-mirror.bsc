@@ -34,5 +34,8 @@
     {"label":"V out node","kind":"v","at":[27,9]},
     {"label":"I out","kind":"i","part":"RL"},
     {"label":"I ref","kind":"i","part":"RREF"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,25],"text":"RREF (13.6 k) sets the 1 mA reference. Q3 and Q4 are stacked\non the Q1/Q2 mirror and keep Q2's collector nearly constant,\nso the output ignores the Early effect: Iout = 0.986 mA\n(within 2 %: the base currents) and it moves only 0.14 %\nwhile OUT_NODE goes from 2 V to 14 V.","explain":true}
   ]
 }

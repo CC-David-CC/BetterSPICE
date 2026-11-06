@@ -33,5 +33,9 @@
     {"label":"V in","kind":"v","at":[6,10]},
     {"label":"V collector","kind":"v","at":[18,8]},
     {"label":"V out","kind":"v","at":[26,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,3],"text":"R1/R2 bias the base at\n2.05 V; RE sets about\n1.4 mA. CE bypasses RE\nfor AC.","explain":true},
+    {"kind":"text","at":[22.3,3.2],"text":"Gain about -150:\n10 mV peak in gives\nabout 1.6 V out.","explain":true}
   ]
 }

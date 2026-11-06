@@ -39,5 +39,8 @@
     {"label":"V in","kind":"v","at":[8,17]},
     {"label":"V collector","kind":"v","at":[23,19]},
     {"label":"V out","kind":"v","at":[32,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33.5,12],"text":"RE (1 k) is not bypassed: local\nfeedback makes the gain about -3\n(RC||RL / (RE + r_e)): 0.5 V peak\nin gives 1.56 V peak out, with\nstable gain and high input resistance.","explain":true}
   ]
 }

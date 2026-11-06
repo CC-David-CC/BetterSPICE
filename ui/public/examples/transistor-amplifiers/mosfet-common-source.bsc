@@ -28,5 +28,9 @@
     {"label":"V in","kind":"v","at":[6,10]},
     {"label":"V drain","kind":"v","at":[18,8]},
     {"label":"I drain","kind":"i","part":"RD"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.2,3],"text":"RG1/RG2 (400 k / 100 k)\nbias the gate at 2.4 V,\njust above threshold.","explain":true},
+    {"kind":"text","at":[22.3,2.5],"text":"50 mV peak in\ngives 1.8 V p-p\nout, inverted:\ngain about 18.","explain":true}
   ]
 }

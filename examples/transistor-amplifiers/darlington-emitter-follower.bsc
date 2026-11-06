@@ -43,5 +43,9 @@
     {"label":"V mid","kind":"v","at":[31,21]},
     {"label":"V emitter","kind":"v","at":[39,21]},
     {"label":"V out","kind":"v","at":[48,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,22.3],"text":"Q1 drives Q2: beta about beta1 x beta2,\nVbe about 1.3 V (BASE 6.0 V, MID 5.4 V,\nEMITTER 4.7 V). RS (100 k) is the source.","explain":true},
+    {"kind":"text","at":[25.5,22.3],"text":"R1, R2 (470 k) bias the base and set the\ninput resistance. OUT follows the base:\n1.37 V peak out for 1.40 V peak (gain 0.97).","explain":true}
   ]
 }

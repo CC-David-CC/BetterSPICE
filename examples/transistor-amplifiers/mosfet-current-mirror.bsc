@@ -32,5 +32,8 @@
     {"label":"V out node","kind":"v","at":[26,9]},
     {"label":"I out","kind":"i","part":"RL"},
     {"label":"I ref","kind":"i","part":"RREF"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,25],"text":"M1 is diode-connected: RREF (13.3 k) sets Iref = 0.97 mA at\nGATE (2.14 V). M2 shares its Vgs and copies it: Iout = 0.96\nto 1.08 mA while OUT_NODE sweeps 2 V to 14 V; the slow rise\nis channel-length modulation.","explain":true}
   ]
 }

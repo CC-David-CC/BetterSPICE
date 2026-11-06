@@ -34,5 +34,8 @@
     {"label":"V ref node","kind":"v","at":[12,13]},
     {"label":"I out","kind":"i","part":"RL"},
     {"label":"I ref","kind":"i","part":"RREF"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14.3,14.5],"text":"Q3 is the diode, Q2\nmirrors it; Q1 sits in\nthe output with its base\non the reference node:\nIout = 0.997 mA.","explain":true}
   ]
 }

@@ -30,5 +30,8 @@
     {"label":"V in","kind":"v","at":[6,10]},
     {"label":"V emitter","kind":"v","at":[18,12]},
     {"label":"V out","kind":"v","at":[26,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18.5,3],"text":"Gain just under 1, but the\nsource only supplies base\ncurrent. IN +-2 V gives OUT\n+1.97 V / -1.59 V: the negative\npeaks flatten near cut-off.","explain":true}
   ]
 }

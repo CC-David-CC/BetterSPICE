@@ -38,5 +38,9 @@
     {"label":"V in","kind":"v","at":[26,16]},
     {"label":"V out","kind":"v","at":[22,6]},
     {"label":"V Q1 collector","kind":"v","at":[18,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[28,4],"text":"Q1 (common emitter) drives\nQ2 (common base, base held\nat about 6 V by RB1, RB2,\nCB). Q1's collector moves\nonly 0.04 V: no Miller effect.","explain":true},
+    {"kind":"text","at":[28,12],"text":"Gain about -9: 0.2 V p-p in\ngives 1.8 V p-p at VOUT.","explain":true}
   ]
 }

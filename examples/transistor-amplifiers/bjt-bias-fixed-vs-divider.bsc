@@ -60,5 +60,8 @@
     {"label":"V divider β=100","kind":"v","at":[16,31]},
     {"label":"V fixed β=300","kind":"v","at":[34,13]},
     {"label":"V divider β=300","kind":"v","at":[34,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,22.2],"text":"Top: fixed bias (RB 470 k). Bottom: divider R1/R2 + RE (1\nk). Left beta 100, right beta 300. Fixed: collector 6.3 V,\nthen 0.18 V (saturated). Divider: 9.14 V, then 9.03 V: it\nmoves only 0.1 V.","explain":true}
   ]
 }

@@ -39,5 +39,9 @@
     {"label":"V c1","kind":"v","at":[8,13]},
     {"label":"V out","kind":"v","at":[23,19]},
     {"label":"V emitter","kind":"v","at":[15,23]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,14],"text":"IN is a 0-8 V triangle. When it rises\npast 5.4 V Q1 takes over from Q2 and OUT\nsnaps high; on the way down OUT snaps\nlow again at 3.6 V: 1.8 V of hysteresis.","explain":true},
+    {"kind":"text","at":[26,22],"text":"Q1 and Q2 share RE (470 R). RA (2.2 k)\nand RB (4.7 k) feed Q1's collector\nback to Q2's base.","explain":true}
   ]
 }

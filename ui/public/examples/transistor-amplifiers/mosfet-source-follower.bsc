@@ -38,5 +38,8 @@
     {"label":"V gate","kind":"v","at":[24,19]},
     {"label":"V source","kind":"v","at":[31,21]},
     {"label":"V out","kind":"v","at":[39,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,22.5],"text":"R1, R2 (1 M) bias the gate at 6 V; the source sits\n2.2 V lower. RS1 (100 k) is the source impedance:\nOUT follows with gain 0.96 (0.80 V peak out for\n0.83 V peak at the gate).","explain":true}
   ]
 }

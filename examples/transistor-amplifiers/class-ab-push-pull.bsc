@@ -35,5 +35,8 @@
     {"label":"V out","kind":"v","at":[24,12]},
     {"label":"I Q1","kind":"i","part":"Q1"},
     {"label":"I Q2","kind":"i","part":"Q2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,4],"text":"D1, D2 hold the bases\nabout 1.2 V apart: Q1\nsources the positive half\ninto RL (8 R), Q2 sinks\nthe negative half.","explain":true}
   ]
 }

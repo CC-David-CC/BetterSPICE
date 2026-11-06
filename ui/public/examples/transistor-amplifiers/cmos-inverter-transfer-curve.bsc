@@ -27,5 +27,8 @@
     {"label":"V in","kind":"v","at":[8,19]},
     {"label":"V out","kind":"v","at":[15,9]},
     {"label":"I VDD","kind":"i","part":"VDD"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23,12],"text":"V1: a slow 0-5 V triangle (200 Hz). OUT\nflips near VDD/2, where MP and MN both\nconduct: the supply current spikes to\n110 mA (shoot-through) and is about\nzero elsewhere.","explain":true}
   ]
 }

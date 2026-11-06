@@ -32,5 +32,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[12,19]},
     {"label":"V out","kind":"v","at":[15,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23,14],"text":"Q1 and Q2 are emitter followers with no\nbias: neither conducts while |IN| < 0.65 V,\nso OUT (+-2.2 V for a 3 V peak input)\nhas flat notches at each zero crossing.","explain":true}
   ]
 }

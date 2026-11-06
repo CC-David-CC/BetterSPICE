@@ -34,5 +34,9 @@
     {"label":"OUT1","kind":"v","at":[12,10]},
     {"label":"OUT2","kind":"v","at":[20,10]},
     {"label":"V tail","kind":"v","at":[16,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,17.5],"text":"Q1, Q2 share the tail\ncurrent set by RT (11.3 k)\nfrom VEE: about 1 mA.","explain":true},
+    {"kind":"text","at":[27,4],"text":"10 mV peak in steers the\ncurrent: each collector swings\n+-0.9 V around 7 V, in\nopposite directions.","explain":true}
   ]
 }

@@ -29,5 +29,8 @@
     {"label":"V in","kind":"v","at":[8,19]},
     {"label":"V out","kind":"v","at":[15,9]},
     {"label":"I VDD","kind":"i","part":"VDD"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23,12],"text":"V1 (0-5 V, 100 kHz) drives MP and MN.\nThey charge and discharge CL (2 nF)\nthrough their on-resistance; the P-channel\nis weaker, so the rise is slower. The\nsupply current peaks at 1.1 A.","explain":true}
   ]
 }

@@ -58,5 +58,9 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V stage 1","kind":"v","at":[27,9]},
     {"label":"V out","kind":"v","at":[64,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,25],"text":"Two common-emitter stages in cascade, coupled by C2. Each\nhas RE (100 R) unbypassed plus RF (910 R) bypassed by CE:\ngain about -22 per stage. 2 mV peak in gives 43 mV at\nSTAGE_1 and 1.1 V peak out (gain about 550).","explain":true},
+    {"kind":"text","at":[38,25],"text":"Stage 2 repeats stage 1 (bias RC, RD; load RC2 4.7 k).\nC3 couples it to RL (10 k).","explain":true}
   ]
 }

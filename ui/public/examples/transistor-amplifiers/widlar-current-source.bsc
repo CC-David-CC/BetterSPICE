@@ -33,5 +33,8 @@
     {"label":"V load","kind":"v","at":[21,19]},
     {"label":"I load","kind":"i","part":"RL"},
     {"label":"I ref","kind":"i","part":"RREF"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[24,14],"text":"RE (1 k) in Q2's emitter lets a\nreference of about 1 mA make only\nabout 65 uA. VCC sweeps 5 V to 15 V:\nIref changes 3:1 (0.39 to 1.27 mA),\nIout only 52 to 76 uA.","explain":true}
   ]
 }

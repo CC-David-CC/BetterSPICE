@@ -36,5 +36,9 @@
     {"label":"V drive","kind":"v","at":[8,9]},
     {"label":"V base","kind":"v","at":[16,21]},
     {"label":"V collector","kind":"v","at":[23,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33,12],"text":"Self-bias: the drive charges CIN, so BASE\nsits below 0 V (-5.6 V to 0.8 V) and Q1\nconducts only in short pulses (up to\n0.3 A) at the peaks.","explain":true},
+    {"kind":"text","at":[33,20],"text":"The tank L1 (10 uH) and C1 (2.53 nF),\n1 MHz, rings between the pulses: COLLECTOR\nswings -1.2 V to 25.9 V, nearly 2 x VCC\np-p. RP (20 k) loads it.","explain":true}
   ]
 }

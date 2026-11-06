@@ -31,5 +31,8 @@
     {"label":"V base","kind":"v","at":[12,13]},
     {"label":"V collector","kind":"v","at":[19,19]},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22,14],"text":"The red LED holds the base at about 1.7 V; Vbe\ndrops 0.65 V, so RE (1 k) carries about 1.05 mA\nand the collector current follows: 1.01 to 1.09 mA\nwhile VCC sweeps from 5 V to 15 V.","explain":true}
   ]
 }

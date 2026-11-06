@@ -25,5 +25,8 @@
     {"label":"V out","kind":"v","at":[16,8]},
     {"label":"I ref","kind":"i","part":"R1"},
     {"label":"I out","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,8.5],"text":"Q2 copies Q1:\nIref 1.13 mA,\nIout 1.2 to\n1.28 mA as V2\nsweeps 1 to 11 V.","explain":true}
   ]
 }

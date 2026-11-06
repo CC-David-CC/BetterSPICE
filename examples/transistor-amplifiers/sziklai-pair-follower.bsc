@@ -33,5 +33,8 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[15,23]},
     {"label":"V Q1 collector","kind":"v","at":[15,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23,12],"text":"Q1 (NPN) drives Q2 (PNP) in a feedback\nloop: the pair acts like one NPN with beta\nabout beta1 x beta2 but only one Vbe. OUT\nfollows IN (3 V peak on 6 V) 0.6 V lower:\n2.4 V to 8.4 V into RL (1 k).","explain":true}
   ]
 }

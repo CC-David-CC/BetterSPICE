@@ -41,5 +41,9 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V collector","kind":"v","at":[21,19]},
     {"label":"V out","kind":"v","at":[30,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33,14],"text":"L1 (100 mH) carries the DC (about\n20 mA) and, as its current cannot\nchange instantly, lets the collector\nswing above the 12 V rail: 8.1 V to\n13.9 V for a 50 mV peak input.","explain":true},
+    {"kind":"text","at":[33,27],"text":"R1, R2 bias the base; RE and CE\nstabilise it. COUT passes the\nswing to RL (100 R).","explain":true}
   ]
 }

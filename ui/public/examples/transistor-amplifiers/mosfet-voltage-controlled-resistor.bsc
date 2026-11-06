@@ -26,5 +26,8 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[16,11]},
     {"label":"V gate","kind":"v","at":[20,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[25,12],"text":"M1 is a voltage-controlled resistor: V2 (20 Hz, 3-8 V)\nmoves its Rds from about 500 R to 100 R, so R1 (1 k)\nand M1 divide V1 (0.1 V peak, 5 kHz): OUT falls\nfrom 33 mV to 8 mV peak.","explain":true}
   ]
 }

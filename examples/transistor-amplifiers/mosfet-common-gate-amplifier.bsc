@@ -43,5 +43,8 @@
     {"label":"V source","kind":"v","at":[16,19]},
     {"label":"V drain","kind":"v","at":[23,19]},
     {"label":"V out","kind":"v","at":[31,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[33.5,14],"text":"Signal in at the source (RS 1 k),\nout at the drain (RD 3.3 k); CG\n(10 uF) grounds the gate. 50 mV\npeak in gives about 2.1 V peak\nout: not inverted, gain about 42.","explain":true}
   ]
 }

@@ -1,0 +1,406 @@
+{
+ "bjt-bias-fixed-vs-divider": [
+  {
+   "at": [
+    8,
+    22.2
+   ],
+   "text": "Top: fixed bias (RB 470 k). Bottom: divider R1/R2 + RE (1\nk). Left beta 100, right beta 300. Fixed: collector 6.3 V,\nthen 0.18 V (saturated). Divider: 9.14 V, then 9.03 V: it\nmoves only 0.1 V."
+  }
+ ],
+ "bjt-phase-splitter": [
+  {
+   "at": [
+    34,
+    12
+   ],
+   "text": "Collector output (via C2):\ninverted, about 0.98 of\nthe input (RC = 1 k)."
+  },
+  {
+   "at": [
+    34,
+    32
+   ],
+   "text": "Emitter output (via C3):\nin phase, about 0.98 of\nthe input (RE = 1 k)."
+  },
+  {
+   "at": [
+    16.3,
+    25.5
+   ],
+   "text": "Same current in RC\nand RE (1 k each):\nthe outputs match."
+  }
+ ],
+ "bjt-schmitt-trigger": [
+  {
+   "at": [
+    26,
+    14
+   ],
+   "text": "IN is a 0-8 V triangle. When it rises\npast 5.4 V Q1 takes over from Q2 and OUT\nsnaps high; on the way down OUT snaps\nlow again at 3.6 V: 1.8 V of hysteresis."
+  },
+  {
+   "at": [
+    26,
+    22
+   ],
+   "text": "Q1 and Q2 share RE (470 R). RA (2.2 k)\nand RB (4.7 k) feed Q1's collector\nback to Q2's base."
+  }
+ ],
+ "cascode-amplifier": [
+  {
+   "at": [
+    28,
+    4
+   ],
+   "text": "Q1 (common emitter) drives\nQ2 (common base, base held\nat about 6 V by RB1, RB2,\nCB). Q1's collector moves\nonly 0.04 V: no Miller effect."
+  },
+  {
+   "at": [
+    28,
+    12
+   ],
+   "text": "Gain about -9: 0.2 V p-p in\ngives 1.8 V p-p at VOUT."
+  }
+ ],
+ "cascode-current-mirror": [
+  {
+   "at": [
+    8,
+    25
+   ],
+   "text": "RREF (13.6 k) sets the 1 mA reference. Q3 and Q4 are stacked\non the Q1/Q2 mirror and keep Q2's collector nearly constant,\nso the output ignores the Early effect: Iout = 0.986 mA\n(within 2 %: the base currents) and it moves only 0.14 %\nwhile OUT_NODE goes from 2 V to 14 V."
+  }
+ ],
+ "class-a-inductor-load-amplifier": [
+  {
+   "at": [
+    33,
+    14
+   ],
+   "text": "L1 (100 mH) carries the DC (about\n20 mA) and, as its current cannot\nchange instantly, lets the collector\nswing above the 12 V rail: 8.1 V to\n13.9 V for a 50 mV peak input."
+  },
+  {
+   "at": [
+    33,
+    27
+   ],
+   "text": "R1, R2 bias the base; RE and CE\nstabilise it. COUT passes the\nswing to RL (100 R)."
+  }
+ ],
+ "class-ab-push-pull": [
+  {
+   "at": [
+    26,
+    4
+   ],
+   "text": "D1, D2 hold the bases\nabout 1.2 V apart: Q1\nsources the positive half\ninto RL (8 R), Q2 sinks\nthe negative half."
+  }
+ ],
+ "class-ab-vbe-multiplier": [
+  {
+   "at": [
+    26,
+    14.3
+   ],
+   "text": "Q3 with R3, R4 (1 k) is a Vbe multiplier:\nit holds about 1.3 V between the bases of\nQ1 and Q2, so both stay slightly on at the\nzero crossing: no crossover notch."
+  },
+  {
+   "at": [
+    26,
+    21
+   ],
+   "text": "RE1, RE2 (1 R) share the\ncurrent. A 3 V peak sine\ndrives RL (100 R): OUT\nis +-2.9 V."
+  }
+ ],
+ "class-b-push-pull-crossover": [
+  {
+   "at": [
+    23,
+    14
+   ],
+   "text": "Q1 and Q2 are emitter followers with no\nbias: neither conducts while |IN| < 0.65 V,\nso OUT (+-2.2 V for a 3 V peak input)\nhas flat notches at each zero crossing."
+  }
+ ],
+ "class-c-tuned-amplifier": [
+  {
+   "at": [
+    33,
+    12
+   ],
+   "text": "Self-bias: the drive charges CIN, so BASE\nsits below 0 V (-5.6 V to 0.8 V) and Q1\nconducts only in short pulses (up to\n0.3 A) at the peaks."
+  },
+  {
+   "at": [
+    33,
+    20
+   ],
+   "text": "The tank L1 (10 uH) and C1 (2.53 nF),\n1 MHz, rings between the pulses: COLLECTOR\nswings -1.2 V to 25.9 V, nearly 2 x VCC\np-p. RP (20 k) loads it."
+  }
+ ],
+ "class-d-half-bridge-amplifier": [
+  {
+   "at": [
+    27,
+    10
+   ],
+   "text": "U1 compares SINE (1 kHz, 6 V +-2 V)\nwith the 200 kHz triangle V2. PWM\ndrives MP and MN, a half-bridge from\n12 V: SWITCH is a 0/12 V square wave."
+  },
+  {
+   "at": [
+    27,
+    14.5
+   ],
+   "text": "L1 (100 uH) and C1 (1 uF) filter it\n(cut-off about 16 kHz): OUT = 6 V +-4 V\nat 1 kHz. CB (100 uF) blocks the 6 V:\nLOAD gets +-4 V into RL (8 R)."
+  }
+ ],
+ "cmos-inverter-load-capacitance": [
+  {
+   "at": [
+    23,
+    12
+   ],
+   "text": "V1 (0-5 V, 100 kHz) drives MP and MN.\nThey charge and discharge CL (2 nF)\nthrough their on-resistance; the P-channel\nis weaker, so the rise is slower. The\nsupply current peaks at 1.1 A."
+  }
+ ],
+ "cmos-inverter-transfer-curve": [
+  {
+   "at": [
+    23,
+    12
+   ],
+   "text": "V1: a slow 0-5 V triangle (200 Hz). OUT\nflips near VDD/2, where MP and MN both\nconduct: the supply current spikes to\n110 mA (shoot-through) and is about\nzero elsewhere."
+  }
+ ],
+ "common-base-amplifier": [
+  {
+   "at": [
+    9,
+    15
+   ],
+   "text": "V1 (5 mV peak) enters\nthe emitter via CIN.\nRE (2.2 k) sets about\n1 mA; input resistance\nis low, about 1/gm."
+  },
+  {
+   "at": [
+    26.3,
+    15
+   ],
+   "text": "R1, R2 bias the base;\nC2 grounds it for AC.\nOUT is about +-0.49 V:\ngain about 98."
+  }
+ ],
+ "common-emitter-degenerated": [
+  {
+   "at": [
+    33.5,
+    12
+   ],
+   "text": "RE (1 k) is not bypassed: local\nfeedback makes the gain about -3\n(RC||RL / (RE + r_e)): 0.5 V peak\nin gives 1.56 V peak out, with\nstable gain and high input resistance."
+  }
+ ],
+ "common-emitter": [
+  {
+   "at": [
+    3,
+    3
+   ],
+   "text": "R1/R2 bias the base at\n2.05 V; RE sets about\n1.4 mA. CE bypasses RE\nfor AC."
+  },
+  {
+   "at": [
+    22.3,
+    3.2
+   ],
+   "text": "Gain about -150:\n10 mV peak in gives\nabout 1.6 V out."
+  }
+ ],
+ "current-mirror": [
+  {
+   "at": [
+    18,
+    8.5
+   ],
+   "text": "Q2 copies Q1:\nIref 1.13 mA,\nIout 1.2 to\n1.28 mA as V2\nsweeps 1 to 11 V."
+  }
+ ],
+ "darlington-emitter-follower": [
+  {
+   "at": [
+    9,
+    22.3
+   ],
+   "text": "Q1 drives Q2: beta about beta1 x beta2,\nVbe about 1.3 V (BASE 6.0 V, MID 5.4 V,\nEMITTER 4.7 V). RS (100 k) is the source."
+  },
+  {
+   "at": [
+    25.5,
+    22.3
+   ],
+   "text": "R1, R2 (470 k) bias the base and set the\ninput resistance. OUT follows the base:\n1.37 V peak out for 1.40 V peak (gain 0.97)."
+  }
+ ],
+ "differential-pair": [
+  {
+   "at": [
+    8,
+    17.5
+   ],
+   "text": "Q1, Q2 share the tail\ncurrent set by RT (11.3 k)\nfrom VEE: about 1 mA."
+  },
+  {
+   "at": [
+    27,
+    4
+   ],
+   "text": "10 mV peak in steers the\ncurrent: each collector swings\n+-0.9 V around 7 V, in\nopposite directions."
+  }
+ ],
+ "emitter-follower": [
+  {
+   "at": [
+    18.5,
+    3
+   ],
+   "text": "Gain just under 1, but the\nsource only supplies base\ncurrent. IN +-2 V gives OUT\n+1.97 V / -1.59 V: the negative\npeaks flatten near cut-off."
+  }
+ ],
+ "jfet-common-source-amplifier": [
+  {
+   "at": [
+    9,
+    15
+   ],
+   "text": "RG (1 M) holds the\ngate at 0 V. RS (1 k)\nlifts the source to\n1.09 V: self-bias. CS\n(100 uF) bypasses it."
+  }
+ ],
+ "jfet-current-regulator": [
+  {
+   "at": [
+    22,
+    10
+   ],
+   "text": "V1 sweeps 0 to 15 V. RS (220 R) in the\nsource lifts it to 0.59 V while the\ngate is at ground, so Vgs = -0.59 V\nand J1 limits the current to about\n2.7 mA, whatever the supply does."
+  }
+ ],
+ "jfet-source-follower": [
+  {
+   "at": [
+    3.5,
+    3.5
+   ],
+   "text": "The JFET gate draws almost nothing, so V1 (1 V peak)\nbehind RSRC (1 M) is buffered without loss. RS (2.2 k)\nself-biases J1: OUT follows IN with gain 0.8 on a\nDC level of 1.38 V."
+  }
+ ],
+ "led-referenced-current-source": [
+  {
+   "at": [
+    22,
+    14
+   ],
+   "text": "The red LED holds the base at about 1.7 V; Vbe\ndrops 0.65 V, so RE (1 k) carries about 1.05 mA\nand the collector current follows: 1.01 to 1.09 mA\nwhile VCC sweeps from 5 V to 15 V."
+  }
+ ],
+ "mosfet-common-gate-amplifier": [
+  {
+   "at": [
+    33.5,
+    14
+   ],
+   "text": "Signal in at the source (RS 1 k),\nout at the drain (RD 3.3 k); CG\n(10 uF) grounds the gate. 50 mV\npeak in gives about 2.1 V peak\nout: not inverted, gain about 42."
+  }
+ ],
+ "mosfet-common-source": [
+  {
+   "at": [
+    3.2,
+    3
+   ],
+   "text": "RG1/RG2 (400 k / 100 k)\nbias the gate at 2.4 V,\njust above threshold."
+  },
+  {
+   "at": [
+    22.3,
+    2.5
+   ],
+   "text": "50 mV peak in\ngives 1.8 V p-p\nout, inverted:\ngain about 18."
+  }
+ ],
+ "mosfet-current-mirror": [
+  {
+   "at": [
+    8,
+    25
+   ],
+   "text": "M1 is diode-connected: RREF (13.3 k) sets Iref = 0.97 mA at\nGATE (2.14 V). M2 shares its Vgs and copies it: Iout = 0.96\nto 1.08 mA while OUT_NODE sweeps 2 V to 14 V; the slow rise\nis channel-length modulation."
+  }
+ ],
+ "mosfet-source-follower": [
+  {
+   "at": [
+    10,
+    22.5
+   ],
+   "text": "R1, R2 (1 M) bias the gate at 6 V; the source sits\n2.2 V lower. RS1 (100 k) is the source impedance:\nOUT follows with gain 0.96 (0.80 V peak out for\n0.83 V peak at the gate)."
+  }
+ ],
+ "mosfet-voltage-controlled-resistor": [
+  {
+   "at": [
+    25,
+    12
+   ],
+   "text": "M1 is a voltage-controlled resistor: V2 (20 Hz, 3-8 V)\nmoves its Rds from about 500 R to 100 R, so R1 (1 k)\nand M1 divide V1 (0.1 V peak, 5 kHz): OUT falls\nfrom 33 mV to 8 mV peak."
+  }
+ ],
+ "sziklai-pair-follower": [
+  {
+   "at": [
+    23,
+    12
+   ],
+   "text": "Q1 (NPN) drives Q2 (PNP) in a feedback\nloop: the pair acts like one NPN with beta\nabout beta1 x beta2 but only one Vbe. OUT\nfollows IN (3 V peak on 6 V) 0.6 V lower:\n2.4 V to 8.4 V into RL (1 k)."
+  }
+ ],
+ "transistor-switch-led": [
+  {
+   "at": [
+    3.5,
+    3
+   ],
+   "text": "V1 (0/3.3 V) drives Q1\nthrough RB (5.6 k): IB is\n0.46 mA, so CE drops to\n0.11 V and D1 gets 20.6 mA\nfrom 12 V via RC (470 R)."
+  }
+ ],
+ "two-stage-rc-coupled-amplifier": [
+  {
+   "at": [
+    10,
+    25
+   ],
+   "text": "Two common-emitter stages in cascade, coupled by C2. Each\nhas RE (100 R) unbypassed plus RF (910 R) bypassed by CE:\ngain about -22 per stage. 2 mV peak in gives 43 mV at\nSTAGE_1 and 1.1 V peak out (gain about 550)."
+  },
+  {
+   "at": [
+    38,
+    25
+   ],
+   "text": "Stage 2 repeats stage 1 (bias RC, RD; load RC2 4.7 k).\nC3 couples it to RL (10 k)."
+  }
+ ],
+ "widlar-current-source": [
+  {
+   "at": [
+    24,
+    14
+   ],
+   "text": "RE (1 k) in Q2's emitter lets a\nreference of about 1 mA make only\nabout 65 uA. VCC sweeps 5 V to 15 V:\nIref changes 3:1 (0.39 to 1.27 mA),\nIout only 52 to 76 uA."
+  }
+ ],
+ "wilson-current-mirror": [
+  {
+   "at": [
+    14.3,
+    14.5
+   ],
+   "text": "Q3 is the diode, Q2\nmirrors it; Q1 sits in\nthe output with its base\non the reference node:\nIout = 0.997 mA."
+  }
+ ]
+}
