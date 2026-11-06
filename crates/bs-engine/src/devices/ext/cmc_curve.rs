@@ -426,6 +426,85 @@ fn fit_cells(target: &Curve, phase: &[f64], base: &dyn Fn(f64) -> Cx, factor: f6
 }
 
 
+/// Impedance of one winding in differential mode: `Rdc + Zo + 2 Zd`.
+fn dm_z(rdc: f64, zo: &[Cell], zd: &[Cell], w: f64) -> Cx {
+    let mut z = Cx(rdc, 0.0);
+    for c in zo {
+        z = z.add(cell_z(c, w));
+    }
+    for c in zd {
+        let zc = cell_z(c, w);
+        z = z.add(Cx(2.0 * zc.0, 2.0 * zc.1));
+    }
+    z
+}
+
+/// rms and largest |Z| error (dB) and rms phase error (degrees) of the differential model at the entered points.
+fn dm_stats(oc: &Curve, oph: &[f64], rdc: f64, zo: &[Cell], zd: &[Cell]) -> (f64, f64, f64) {
+    let (mut db, mut ph) = (vec![], vec![]);
+    for i in 0..oc.f.len() {
+        let z = dm_z(rdc, zo, zd, 2.0 * PI * oc.f[i]);
+        let tzi = if oc.r[i].is_finite() && oc.x[i].is_finite() { oc.r[i].hypot(oc.x[i]) } else { oc.z[i] };
+        let mut dp = z.arg() - oph[i];
+        while dp > PI {
+            dp -= 2.0 * PI;
+        }
+        while dp < -PI {
+            dp += 2.0 * PI;
+        }
+        db.push(8.685889638 * (z.abs().ln() - tzi.ln()));
+        ph.push(dp * 180.0 / PI);
+    }
+    let n = db.len() as f64;
+    ((db.iter().map(|x| x * x).sum::<f64>() / n).sqrt(), db.iter().fold(0.0f64, |a, x| a.max(x.abs())), (ph.iter().map(|x| x * x).sum::<f64>() / n).sqrt())
+}
+
+/// Refit the cells of `Zo` and `Zd` together to the whole differential target (`Rdc + Zo + 2 Zd`). `None` when it does not lower the
+/// cost or when `Zo` would pass the magnitude it had (the common-mode fit has `Zo` in series and was built on it).
+fn joint_polish(target: &Curve, phase: &[f64], beta: f64, rdc: f64, zo: &[Cell], zd: &[Cell]) -> Option<(Vec<Cell>, Vec<Cell>)> {
+    let nz = zo.len();
+    let w: Vec<f64> = target.f.iter().map(|f| 2.0 * PI * f).collect();
+    let tz: Vec<f64> = (0..w.len()).map(|i| if target.r[i].is_finite() && target.x[i].is_finite() { target.r[i].hypot(target.x[i]) } else { target.z[i] }).collect();
+    // |Rdc + Zo| may not pass what it was: the common-mode fit was built on that Zo and has no room for more
+    let lim: Vec<f64> = w.iter().map(|&wi| dm_z(rdc, zo, &[], wi).abs()).collect();
+    // the cells of Zo lose their capacitor (R || L: no resonance of their own, so the common-mode network can follow them); Zd
+    // carries the resonance. Unknowns: (ln L, ln R) per Zo cell, then (ln L, ln R, ln C) per Zd cell
+    let unpack = |p: &[f64]| -> (Vec<Cell>, Vec<Cell>) {
+        let a: Vec<Cell> = p[..2 * nz].chunks(2).map(|q| Cell { l: clampv(q[0], -34.0, 7.0).exp(), r: clampv(q[1], -7.0, 21.0).exp(), c: 1e-19 }).collect();
+        (a, cells_from(&p[2 * nz..]))
+    };
+    let resid = |p: &[f64]| -> Vec<f64> {
+        let (a, d) = unpack(p);
+        let mut out = Vec::with_capacity(3 * w.len());
+        for i in 0..w.len() {
+            out.push(4.0 * (dm_z(rdc, &a, &[], w[i]).abs() / lim[i]).ln().max(0.0));
+            let z = dm_z(rdc, &a, &d, w[i]);
+            let mut dp = z.arg() - phase[i];
+            while dp > PI {
+                dp -= 2.0 * PI;
+            }
+            while dp < -PI {
+                dp += 2.0 * PI;
+            }
+            out.push(z.abs().ln() - tz[i].ln());
+            out.push(beta * dp);
+        }
+        out
+    };
+    let cost = |r: &[f64]| r.iter().map(|x| x * x).sum::<f64>();
+    let mut p: Vec<f64> = zo.iter().flat_map(|c| [c.l.ln(), c.r.ln()]).chain(zd.iter().flat_map(|c| [c.l.ln(), c.r.ln(), c.c.ln()])).collect();
+    let c0 = cost(&resid(&p));
+    let c1 = lm(&mut p, &resid, 250);
+    if !(c1 < 0.97 * c0) {
+        return None;
+    }
+    let (a, d) = unpack(&p);
+    if (0..w.len()).any(|i| dm_z(rdc, &a, &[], w[i]).abs() > 1.05 * lim[i]) {
+        return None;
+    }
+    Some((a, d))
+}
+
 /// Largest deviation (dB) of `model` from the log-log line between neighbouring points of `c`, and the frequency of it.
 fn between(c: &Curve, model: &dyn Fn(f64) -> f64) -> (f64, f64) {
     let (mut worst, mut at) = (0.0f64, c.f[0]);
@@ -627,6 +706,10 @@ pub struct CmcModel {
     pub llk: f64,
     /// common-mode magnetising network (to ground, through the ideal 1:1)
     pub zm: Vec<Cell>,
+    /// differential-only network: carries the difference of the two winding currents and puts `2 Zd` in series with each winding
+    /// in differential mode and nothing in common mode, so a differential resonance far above the common-mode impedance (the
+    /// leakage with the winding capacitance of the SRF1206A) can be built. Empty when `Zo` alone reaches the differential curve.
+    pub zd: Vec<Cell>,
     pub li: Option<LiCurve>,
     pub cm_fit: Fit,
     pub dm_fit: Option<Fit>,
@@ -643,7 +726,7 @@ pub fn model_of(p: &Part) -> Result<CmcModel, String> {
         _ => None,
     };
     // differential mode first: one winding sees Zdm / 2
-    let (mut zo, mut llk, mut dm_fit) = (vec![], 0.0, None);
+    let (mut zo, mut llk, mut dm_fit, mut zd) = (vec![], 0.0, None, Vec::<Cell>::new());
     if let Some(d) = &dm {
         let half = Curve { f: d.f.clone(), z: d.z.iter().map(|z| z / 2.0).collect(), r: d.r.iter().map(|r| r / 2.0).collect(), x: d.x.iter().map(|x| x / 2.0).collect() };
         // The network puts Zo in series in both modes, so a differential impedance above the common-mode one (the resonance of the leakage
@@ -671,13 +754,47 @@ pub fn model_of(p: &Part) -> Result<CmcModel, String> {
             }
             c
         };
-        let dense = densify(&clip(&half), 8.0);
+        let clipped = clip(&half);
+        let was_clipped = clipped.z.iter().zip(&half.z).any(|(a, b)| a != b);
+        let dense = densify(&clipped, 8.0);
         let ph = if dense.has_phase() { dense.r.iter().zip(&dense.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&dense.f, &dense.z) };
         let oph: Vec<f64> = if half.has_phase() { half.r.iter().zip(&half.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&half.f, &half.z) };
         let base = move |_w: f64| Cx(rdc, 0.0);
         let mut f = fit_cells(&dense, &ph, &base, 1.0, if half.has_phase() { 1.0 } else { 0.3 }, 3, (&half, &oph));
         f.min_phase = !half.has_phase();
         zo = f.cells.clone();
+        if was_clipped {
+            // The part of the differential curve above 0.8 of the common-mode impedance goes to a differential-only network `Zd` in series
+            // with `Zo` in differential mode (and absent in common mode), fitted to the whole table with `Zo` as its base.
+            let full = densify(&half, 8.0);
+            let fph = if full.has_phase() { full.r.iter().zip(&full.x).map(|(r, x)| x.atan2(*r)).collect() } else { min_phase(&full.f, &full.z) };
+            let zo_c = zo.clone();
+            let base_zo = move |w: f64| {
+                let mut z = Cx(rdc, 0.0);
+                for c in &zo_c {
+                    z = z.add(cell_z(c, w));
+                }
+                z
+            };
+            let mut fd = fit_cells(&full, &fph, &base_zo, 2.0, if half.has_phase() { 1.0 } else { 0.3 }, 3, (&half, &oph));
+            fd.min_phase = !half.has_phase();
+            // keep it only when it beats the limited curve on the table as entered
+            if fd.rms_db < f.rms_db {
+                zd = fd.cells.clone();
+                f = Fit { cells: f.cells.clone(), ..fd };
+                // Zo was fitted to the limited curve before Zd existed: settle both together on the whole table, as long as Zo stays
+                // below the common-mode impedance (the common-mode fit builds on it)
+                let beta = if half.has_phase() { 1.0 } else { 0.3 };
+                if let Some((zo2, zd2)) = joint_polish(&full, &fph, beta, rdc, &zo, &zd) {
+                    let (rms, max, ph_rms) = dm_stats(&half, &oph, rdc, &zo2, &zd2);
+                    if rms < f.rms_db {
+                        zo = zo2.clone();
+                        zd = zd2;
+                        f = Fit { cells: zo2, rms_db: rms, max_db: max, phase_rms_deg: ph_rms, ..f };
+                    }
+                }
+            }
+        }
         dm_fit = Some(f);
     } else {
         // low-frequency common-mode inductance L = |Z| / w, coupling k of the part: leakage per winding (1 - k) L / (1 + k)
@@ -718,7 +835,7 @@ pub fn model_of(p: &Part) -> Result<CmcModel, String> {
         Some(v) if v.as_array().is_some_and(|a| !a.is_empty()) => Some(fit_li(v)?),
         _ => None,
     };
-    Ok(CmcModel { rdc, zm: cm_fit.cells.clone(), zo, llk, li, cm_fit, dm_fit, cm, dm })
+    Ok(CmcModel { rdc, zm: cm_fit.cells.clone(), zd, zo, llk, li, cm_fit, dm_fit, cm, dm })
 }
 
 impl CmcModel {
@@ -742,6 +859,10 @@ impl CmcModel {
         for c in &self.zo {
             z = z.add(cell_z(c, w));
         }
+        for c in &self.zd {
+            let zc = cell_z(c, w);
+            z = z.add(Cx(2.0 * zc.0, 2.0 * zc.1));
+        }
         (2.0 * z.abs(), z.arg())
     }
 }
@@ -764,9 +885,9 @@ pub fn fit_report(p: &Part) -> Value {
                 "dm": grid.iter().map(|&f| m.zdm_at(f).0).collect::<Vec<_>>(),
                 "cmFit": fit(&m.cm_fit),
                 "dmFit": m.dm_fit.as_ref().map(fit),
-                "zm": cells(&m.zm), "zo": cells(&m.zo), "rdc": m.rdc, "llk": m.llk,
+                "zm": cells(&m.zm), "zo": cells(&m.zo), "zd": cells(&m.zd), "rdc": m.rdc, "llk": m.llk,
                 "li": m.li.map(|l| json!({ "l0": l.l0, "ls": l.ls, "i0": l.i0, "n": l.n, "rmsPct": l.rms_pct })),
-                "elements": m.zm.len() * 3 + m.zo.len() * 3,
+                "elements": m.zm.len() * 3 + m.zo.len() * 3 + m.zd.len() * 3,
             })
         }
     }
@@ -925,6 +1046,12 @@ pub struct CmcCurve {
     h_m: [usize; 2],
     vm: usize,
     zm: Chain,
+    /// differential-only network (node `vd` to ground) driven by the difference of the winding currents; absent when `None`
+    zd: Option<Chain>,
+    vd: usize,
+    /// per winding: (winding row, vd) and (vd row, winding branch)
+    h_wd: [usize; 2],
+    h_dw: [usize; 2],
 }
 
 impl CmcCurve {
@@ -932,7 +1059,8 @@ impl CmcCurve {
         let m = model_of(p).map_err(|e| Diag::error(codes::E_PARAM, format!("{} {}.", p.id, e), format!("Fix the impedance table of {}.", p.id)).with_parts([p.id.clone()]).with_at(p.pins.first().copied()))?;
         let n = [p.nets[0], p.nets[1], p.nets[2], p.nets[3]];
         let ch = |a: usize| Chain::new(a, &m.zo, Some(m.rdc), m.llk, None);
-        Ok(Box::new(CmcCurve { nets: n, zo: [ch(n[0]), ch(n[2])], x: [0; 2], ie: [0; 2], h: [[0; 4]; 2], h_vm: [0; 2], h_m: [0; 2], vm: 0, zm: Chain::new(0, &m.zm, None, 0.0, m.li.map(per_branch)) }))
+        let zd = if m.zd.is_empty() { None } else { Some(Chain::new(0, &m.zd, None, 0.0, None)) };
+        Ok(Box::new(CmcCurve { nets: n, zo: [ch(n[0]), ch(n[2])], x: [0; 2], ie: [0; 2], h: [[0; 4]; 2], h_vm: [0; 2], h_m: [0; 2], vm: 0, zm: Chain::new(0, &m.zm, None, 0.0, m.li.map(per_branch)), zd, vd: 0, h_wd: [0; 2], h_dw: [0; 2] }))
     }
 }
 
@@ -941,6 +1069,11 @@ impl Device for CmcCurve {
         self.vm = s.internal("common node");
         self.zm.nodes[0] = self.vm;
         self.zm.setup(s, 0);
+        if let Some(zd) = self.zd.as_mut() {
+            self.vd = s.internal("differential node");
+            zd.nodes[0] = self.vd;
+            zd.setup(s, 0);
+        }
         for k in 0..2 {
             self.x[k] = s.internal("winding node");
             let q = self.x[k];
@@ -950,10 +1083,17 @@ impl Device for CmcCurve {
             self.h[k] = [s.entry(x, ie), s.entry(b, ie), s.entry(ie, x), s.entry(ie, b)];
             self.h_vm[k] = s.entry(ie, vm);
             self.h_m[k] = s.entry(vm, ie);
+            if self.zd.is_some() {
+                self.h_wd[k] = s.entry(ie, self.vd);
+                self.h_dw[k] = s.entry(self.vd, ie);
+            }
         }
     }
     fn load(&mut self, cx: &mut LoadCtx) {
         self.zm.load(cx);
+        if let Some(zd) = &self.zd {
+            zd.load(cx);
+        }
         for k in 0..2 {
             self.zo[k].load(cx);
             let h = &self.h[k];
@@ -963,6 +1103,12 @@ impl Device for CmcCurve {
             cx.m[h[3]] -= 1.0;
             cx.m[self.h_vm[k]] -= 1.0;
             cx.m[self.h_m[k]] -= 1.0;
+            if self.zd.is_some() {
+                // winding 1 gets +V(vd), winding 2 -V(vd); the network carries i1 - i2
+                let sgn = if k == 0 { 1.0 } else { -1.0 };
+                cx.m[self.h_wd[k]] -= sgn;
+                cx.m[self.h_dw[k]] -= sgn;
+            }
         }
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
@@ -1063,12 +1209,29 @@ pub fn spice_lines(p: &Part, base: &str, node: &dyn Fn(usize) -> String, out: &m
         idx += 1;
     };
     chain(&mnode, "0", &m.zm, None, 0.0, "M", out);
+    let dnode = format!("{b}_d");
+    if !m.zd.is_empty() {
+        chain(&dnode, "0", &m.zd, None, 0.0, "N", out);
+    }
     for w in 0..2 {
         let (a, bb) = (node(2 * w), node(2 * w + 1));
         let (xa, xb) = (format!("{b}_x{w}"), format!("{b}_y{w}"));
         out.push_str(&format!("V{b}_S{w} {a} {xa} 0\n"));
         chain(&xa, &xb, &m.zo, Some(m.rdc), m.llk, &format!("D{w}"), out);
-        out.push_str(&format!("E{b}_E{w} {xb} {bb} {mnode} 0 1\n"));
+        if m.zd.is_empty() {
+            out.push_str(&format!("E{b}_E{w} {xb} {bb} {mnode} 0 1\n"));
+        } else {
+            // the winding's voltage gets the common node and, with the sign of the winding, the differential node
+            let yb = format!("{b}_z{w}");
+            out.push_str(&format!("E{b}_E{w} {yb} {bb} {mnode} 0 1\n"));
+            out.push_str(&format!("E{b}_G{w} {xb} {yb} {dnode} 0 {}\n", if w == 0 { "1" } else { "-1" }));
+            // the network carries i1 - i2
+            if w == 0 {
+                out.push_str(&format!("F{b}_H{w} 0 {dnode} V{b}_S{w} 1\n"));
+            } else {
+                out.push_str(&format!("F{b}_H{w} {dnode} 0 V{b}_S{w} 1\n"));
+            }
+        }
         out.push_str(&format!("F{b}_F{w} 0 {mnode} V{b}_S{w} 1\n"));
     }
     let _ = idx;

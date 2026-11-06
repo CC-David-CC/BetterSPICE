@@ -58,10 +58,11 @@ fn real_parts_fit_and_report() {
             if name.starts_with("SRF4530A") {
                 assert!(dm.rms_db < 1.2, "{name}: differential fit rms {:.2} dB", dm.rms_db);
             } else {
-                // the SRF1206A differential impedance peaks (5 kohm per winding pair at 150 MHz) far above its common-mode impedance there: the
-                // network has Zo in series in both modes, so the peak cannot be built and the differential target is limited to 0.8 of the
-                // common-mode one; the error against the table as entered is large and reported
-                assert!(dm.max_db > 10.0 && dm.rms_db > 3.0, "{name}: expected the structural limit to show, rms {:.2} max {:.2}", dm.rms_db, dm.max_db);
+                // the SRF1206A differential impedance peaks (14 kohm per winding pair at 130 MHz) far above its common-mode impedance there
+                // (about 1 kohm): a differential-only branch (zd) builds the peak. Before it existed the fit was 6.7 dB rms and 18.5 dB at
+                // the peak (the differential target was limited to 0.8 of the common-mode impedance)
+                assert!(!m.zd.is_empty(), "{name}: no differential-only branch");
+                assert!(dm.rms_db < 1.0 && dm.max_db < 2.0, "{name}: differential fit rms {:.2} max {:.2} dB", dm.rms_db, dm.max_db);
             }
             if anchor {
                 assert!((l_at(1e5) / l_rated - 1.0).abs() < 0.06, "{name}: L at 100 kHz {:.3} uH against rated {:.3}", l_at(1e5) * 1e6, l_rated * 1e6);
@@ -70,5 +71,51 @@ fn real_parts_fit_and_report() {
                 assert!(l_at(1e5) / l_rated < 0.85, "{name}: ratio {:.2}", l_at(1e5) / l_rated);
             }
         }
+    }
+}
+
+/// The simulated choke (AC sweep of the engine's own network, a 1 kohm source into the windings in series, opposed) reproduces the SRF1206A-102Y
+/// differential peak as read from the graph, and the common-mode curve beside it stays where it was.
+#[test]
+fn srf1206a_differential_peak_in_an_ac_sweep() {
+    let d = data();
+    let p = d["parts"].as_array().unwrap().iter().find(|p| p["name"].as_str().unwrap().starts_with("SRF1206A")).unwrap();
+    let prm = params(p, true);
+    let sweep = |differential: bool, fs: &[f64]| -> Vec<f64> {
+        let pins: &[&str] = if differential { &["x", "m", "0", "m"] } else { &["x", "0", "x", "0"] };
+        let c = net(&[("V1", "vsin", &["in", "0"], r#"{"amp":1,"freq":1e5}"#), ("RS", "res", &["in", "x"], r#"{"r":1000}"#), ("L1", "cmc", pins, &prm.to_string())]);
+        fs.iter()
+            .map(|&f| {
+                // one point at exactly f: the resonance is steep, the nearest point of a log grid is a few per cent of the peak away
+                let r = bs_engine::analysis::ac(&c, "V1", f, f * 1.000001, 1).unwrap();
+                let s = r.get("V(x)").unwrap();
+                let k = (0..r.f.len()).min_by(|&a, &b| (r.f[a] / f).ln().abs().partial_cmp(&(r.f[b] / f).ln().abs()).unwrap()).unwrap();
+                assert!((r.f[k] / f - 1.0).abs() < 1e-5, "sweep grid {} vs {}", r.f[k], f);
+                let (m, ph) = (10f64.powf(s.mag_db[k] / 20.0), s.phase_deg[k].to_radians());
+                let (hr, hi) = (m * ph.cos(), m * ph.sin());
+                let (dr, di) = (1.0 - hr, -hi);
+                let den = dr * dr + di * di;
+                let (zr, zi) = (1000.0 * (hr * dr + hi * di) / den, 1000.0 * (hi * dr - hr * di) / den);
+                let z = zr.hypot(zi);
+                if differential { z } else { 2.0 * z }
+            })
+            .collect()
+    };
+    let rows = p["zdm_read"].as_array().unwrap();
+    let fs: Vec<f64> = rows.iter().map(|r| r[0].as_f64().unwrap()).filter(|f| *f >= 3e6).collect();
+    let dm = sweep(true, &fs);
+    let m = model_for(p, true).unwrap();
+    let mut worst = 0.0f64;
+    for (k, &f) in fs.iter().enumerate() {
+        let table = 2.0 * rows.iter().find(|r| r[0].as_f64().unwrap() == f).unwrap()[1].as_f64().unwrap();
+        let e = 20.0 * (dm[k] / table).log10();
+        eprintln!("NUM SRF1206A differential {f:.3e} Hz: table {table:.0} ohm, simulated {:.0} ohm, {e:+.2} dB", dm[k]);
+        worst = worst.max(e.abs());
+        assert!((dm[k] / m.zdm_at(f).0 - 1.0).abs() < 0.03, "{f}: sweep {} model {}", dm[k], m.zdm_at(f).0);
+    }
+    assert!(worst < 2.0, "worst differential error {worst:.2} dB (it was 16.6 dB at the peak without the differential-only branch)");
+    let cm = sweep(false, &fs);
+    for (k, &f) in fs.iter().enumerate() {
+        assert!((cm[k] / m.zcm_at(f).0 - 1.0).abs() < 0.03, "{f}: common-mode sweep {} model {}", cm[k], m.zcm_at(f).0);
     }
 }

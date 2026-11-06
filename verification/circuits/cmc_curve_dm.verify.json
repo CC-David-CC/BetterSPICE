@@ -1,0 +1,20 @@
+{
+ "note": "Bourns SRF1206A-102Y curves (read from the graph, approximate) entered on the choke, fitted to a passive network with a differential-only branch; AC and a 130MHz sine through the windings in series (differential mode) in time against ngspice.",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 6e-08,
+   "maxStep": 7e-11
+  },
+  {
+   "type": "ac",
+   "source": "V1",
+   "fstart": 1000000.0,
+   "fstop": 1000000000.0,
+   "ppd": 10
+  }
+ ]
+}
