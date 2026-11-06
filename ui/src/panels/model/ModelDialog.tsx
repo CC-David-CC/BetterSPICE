@@ -208,6 +208,9 @@ async function assign(part: Part, picked: Model) {
   showToast(`${rep ? rep + '. ' : ''}${m.mpn} assigned to ${part.id}${warn}${m.status === 'enc' ? ' · encrypted: Simulate cannot run it' : m.issue ? ` · ${m.issue}` : ''}`, rep || warn || m.issue || m.status === 'enc' ? 8000 : 2400);
 }
 
+import { mismatchOfModel, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
+import { DatasheetNote } from '@/panels/library/DatasheetNote';
+
 function LibraryTab({ part }: { part: Part }) {
   const [q, setQ] = useState('');
   const [mfr, setMfr] = useState<string | null>(null);
@@ -262,7 +265,7 @@ function LibraryTab({ part }: { part: Part }) {
         {list.length === 0 ? <div class="empty">No compatible model{q ? ` matches “${q}”` : ' in the catalog yet'}. Use the Quick model tab to build one from datasheet values.</div> :
           <VirtualList items={list} resetOn={`${part.id}|${q}|${mfr}|${dia}`} rowHeight={44} label="Compatible models" class="md-v" render={m => (
             <button class={'mrow' + (pick === m ? ' on' : '')} onClick={() => setSel(m)} onDblClick={() => { assign(part, m); closeDialog(); }}>
-              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>{m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={statusText(m)}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
+              <b>{m.mpn}{m.mpn === cur ? ' · current' : ''}{mismatchOfModel(m) && <span class="dsm" data-ds-mark title={mismatchSentence(mismatchOfModel(m)!)}>{MARK_TEXT}</span>}</b><span class="d">{replacedText(m) ?? m.issue ?? <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>{m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={statusText(m)}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={statusText(m)} />
             </button>
           )} />}
       </div>
@@ -271,6 +274,7 @@ function LibraryTab({ part }: { part: Part }) {
           <h3>{pick.mpn}</h3>
           <p class="muted">{pick.desc}</p>
           <table class="meas spec"><tbody>{specRows(pick).map(([k, v]) => <tr key={k}><td class="m-id">{k}</td><td class="fig">{v}</td></tr>)}</tbody></table>
+          {mismatchOfModel(pick) && <DatasheetNote rec={mismatchOfModel(pick)!} />}
           <button class="btn2 pri" onClick={() => { assign(part, pick); closeDialog(); }}>Assign {pick.mpn}</button>
         </> : <div class="empty">Pick a model to see its key specs.</div>}
       </div>

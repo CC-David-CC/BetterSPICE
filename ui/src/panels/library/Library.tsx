@@ -7,6 +7,7 @@ import { showToast, rememberPref } from '@/state/ui';
 import { Icon } from '@/shell/icons';
 import { getCommand, commandsVersion, runCommand } from '@/shell/commands';
 import { PartSym } from './symbols';
+import { mismatchOfModel, mismatchSentence, MARK_TEXT } from './datasheetMismatch';
 import { chips, CHIPS, toggleChip, filterModels, loadCatalog, ensureKinds, ensureAll, totalModels, catalogLoading, catalogErrors, countForKinds, whenIdle, statusText, replacedText, pspiceBadge, models, type Model } from './catalog';
 import { pspiceAvailable } from '@/agent/desktop-shell';
 import { families, loadTaxonomy, shardKinds, partInfo, LEVEL_LABEL, type Family, type Subcategory, type TaxPart } from './taxonomy';
@@ -24,7 +25,7 @@ import { userParts, userPartSvg, type UserPart } from '@/editor/userlib';
 const query = signal('');
 // QA hooks (tools/qa/library-place.mjs, library-perf.mjs): placement and search over the real catalog
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('e2e'))
-  (window as unknown as { __bsLib: unknown }).__bsLib = { placementOf, placementTarget, statusText, filterModels, models, ensureAll, loadCatalog, chips, query };
+  (window as unknown as { __bsLib: unknown }).__bsLib = { placementOf, placementTarget, statusText, filterModels, models, ensureAll, loadCatalog, chips, query, mismatchOfModel };
 /** Engine capability list (type -> variants with physics); null until the WASM engine loaded. */
 const caps = signal<Record<string, string[]> | null>(null);
 onEngineCaps(c => { caps.value = c; });
@@ -117,9 +118,10 @@ function ModelRow({ m, hl, more }: { m: Model; hl?: boolean; more?: number }) {
   const st = statusText(m);
   const bad = !!m.issue || m.status === 'bad' || m.status === 'enc';
   const rep = replacedText(m);
+  const ds = mismatchOfModel(m);
   return (
-    <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}`} onClick={() => placeModelRow(m)} {...dragFrom(modelItem(m))}>
-      <b>{m.mpn}</b><span class="d">{rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
+    <button class={'mrow' + (m.issue ? ' issue' : '') + (hl ? ' hl' : '')} title={`Place ${rep ? m.replacedBy!.mpn : m.mpn}${bad ? `. ${st}` : ''}${ds ? `. ${mismatchSentence(ds)}` : ''}`} onClick={() => placeModelRow(m)} {...dragFrom(modelItem(m))}>
+      <b>{m.mpn}{ds && <span class="dsm" data-ds-mark>{MARK_TEXT}</span>}</b><span class="d">{rep ? <>{m.origin ? m.origin + ' · ' : ''}{rep}</> : m.issue ? m.issue : <>{m.desc}{m.mfr ? ' · ' + m.mfr : ''}{m.origin ? ' · ' + m.origin : ''}</>}</span>
       {m.pspice && !m.issue ? <em class={'tag psp' + (pspiceAvailable() === true ? '' : ' off')} title={st}>{pspiceBadge()}</em> : <em class="tag">{m.dialect}</em>}<i class={'st ' + (m.issue ? 'bad' : m.status)} title={st} aria-label={st} />
       {more ? <span class="more mrow-more" role="button" tabIndex={0} title={`Show the other ${more} model${more > 1 ? 's' : ''} named ${m.mpn}`}
         onClick={e => { e.stopPropagation(); toggleMore(m.mpn); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); toggleMore(m.mpn); } }}>{expanded.value.has(m.mpn.toLowerCase()) ? '− fewer' : `+${more} other model${more > 1 ? 's' : ''}`}</span> : null}

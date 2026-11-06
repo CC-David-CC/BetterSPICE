@@ -1,0 +1,294 @@
+{
+ "schema": 1,
+ "about": "Where a vendor model differs from the same vendor's datasheet. A record exists only when the datasheet is from the same vendor as the model. Informational: nothing here changes a run. tools/model-index/datasheet_mismatch.py checks and mirrors this file to ui/src/panels/library/datasheet-mismatch.json.",
+ "threshold": {
+  "limit": "model outside the sheet min/max by more than 10 % of the limit",
+  "typical": "sheet gives only a typical (or a typical and a max the model is far under): model at least 2 times or at most 0.5 times it"
+ },
+ "records": [
+  {
+   "mpn": "AO3400",
+   "file": "fets.lib",
+   "ids": [
+    "9b2d7da8fd60fda6",
+    "7786925ace0b328c",
+    "7d7e8435061246d2"
+   ],
+   "modelVendor": "Alpha and Omega Semiconductor",
+   "modelVendorBasis": "model header: \"(C) Alpha and Omega Semi\", links aosmd.com/pdfs/datasheet/ao3400.pdf (the catalog maker field says Infineon: wrong)",
+   "datasheet": {
+    "vendor": "Alpha and Omega Semiconductor",
+    "document": "AO3400A datasheet",
+    "rev": "Rev 3.1, July 2023",
+    "part": "AO3400A",
+    "url": "https://www.aosmd.com/res/data_sheets/AO3400A.pdf"
+   },
+   "figures": [
+    {
+     "name": "Input capacitance Ciss",
+     "condition": "VDS = 15 V, VGS = 0 V, f = 1 MHz",
+     "unit": "pF",
+     "model": 2157,
+     "sheetTyp": 630,
+     "note": "sheet gives a typical only; the model is 3.4 times it",
+     "basis": "typ",
+     "ratio": 3.424
+    }
+   ]
+  },
+  {
+   "mpn": "AO3401",
+   "file": "fets.lib",
+   "ids": [
+    "59b029c1e9c7ed6a",
+    "29e5f6295c63f16c",
+    "688fc7f08e8c4305",
+    "9cc87425f666c615",
+    "c7721eed3247e724",
+    "ea802cb4579b71a8"
+   ],
+   "modelVendor": "Alpha and Omega Semiconductor",
+   "modelVendorBasis": "model header credits Alpha and Omega Semi (same collection file as AO3400)",
+   "datasheet": {
+    "vendor": "Alpha and Omega Semiconductor",
+    "document": "AO3401A datasheet",
+    "rev": "Rev 3.1, December 2023",
+    "part": "AO3401A",
+    "url": "https://www.aosmd.com/res/data_sheets/AO3401A.pdf"
+   },
+   "figures": [
+    {
+     "name": "Input capacitance Ciss",
+     "condition": "VDS = -15 V, VGS = 0 V, f = 1 MHz",
+     "unit": "pF",
+     "model": 2065,
+     "sheetTyp": 645,
+     "note": "sheet gives a typical only; the model is 3.2 times it",
+     "basis": "typ",
+     "ratio": 3.202
+    }
+   ]
+  },
+  {
+   "mpn": "BAT54",
+   "file": "bat54_spice.lib",
+   "ids": [
+    "a3a28a0011afbf65",
+    "4ca3e0fdc4d8d041"
+   ],
+   "modelVendor": "Diotec Semiconductor",
+   "modelVendorBasis": "model header: \"(c) Diotec Semiconductor AG\", dated 2017-12-05",
+   "datasheet": {
+    "vendor": "Diotec Semiconductor",
+    "document": "BAT54, BAT54A, BAT54C, BAT54S datasheet",
+    "rev": "Version 2026-05-22",
+    "part": "BAT54",
+    "url": "https://diotec.com/request/datasheet/bat54.pdf"
+   },
+   "figures": [
+    {
+     "name": "Forward voltage VF",
+     "condition": "IF = 0.1 mA, Tj = 25 C",
+     "unit": "V",
+     "model": 0.414,
+     "sheetMax": 0.24,
+     "basis": "max",
+     "ratio": 1.725
+    },
+    {
+     "name": "Forward voltage VF",
+     "condition": "IF = 1 mA, Tj = 25 C",
+     "unit": "V",
+     "model": 0.552,
+     "sheetMax": 0.32,
+     "basis": "max",
+     "ratio": 1.725
+    },
+    {
+     "name": "Forward voltage VF",
+     "condition": "IF = 10 mA, Tj = 25 C",
+     "unit": "V",
+     "model": 0.691,
+     "sheetMax": 0.4,
+     "basis": "max",
+     "ratio": 1.727
+    }
+   ]
+  },
+  {
+   "mpn": "LM78L05_TRANS",
+   "file": "LM78L05_TRANS.LIB",
+   "ids": [
+    "d4315b839ea596d5",
+    "d7bedbccb011d0bf"
+   ],
+   "modelVendor": "Texas Instruments",
+   "modelVendorBasis": "TI PSPICE model (SNVMAR7)",
+   "datasheet": {
+    "vendor": "Texas Instruments",
+    "document": "LM78L 100mA Fixed Output Linear Regulator, SNVS754O",
+    "rev": "SNVS754O, January 2000, revised August 2026",
+    "part": "LM78L05",
+    "url": "https://www.ti.com/lit/ds/symlink/lm78l.pdf"
+   },
+   "figures": [
+    {
+     "name": "Quiescent current IQ",
+     "condition": "VIN = 10 V, IO = 40 mA, Tj = 25 C (legacy chip column)",
+     "unit": "mA",
+     "model": 0.022,
+     "sheetTyp": 3.0,
+     "sheetMax": 5.0,
+     "note": "the model draws almost nothing from the ground pin; the sheet shows 3 mA typical",
+     "basis": "typ",
+     "ratio": 0.007
+    }
+   ]
+  },
+  {
+   "mpn": "LM1117_N_1P8_TRANS",
+   "file": "LM1117_N_1P8_TRANS.LIB",
+   "ids": [
+    "b4c92b6c085129d3",
+    "549adaa2131e61d4"
+   ],
+   "modelVendor": "Texas Instruments",
+   "modelVendorBasis": "TI PSPICE model (ti-regulators/LM1117)",
+   "datasheet": {
+    "vendor": "Texas Instruments",
+    "document": "LM1117 800-mA Low-Dropout Linear Regulator, SNOS412Q",
+    "rev": "SNOS412Q, February 2000, revised January 2023",
+    "part": "LM1117",
+    "url": "https://www.ti.com/lit/ds/symlink/lm1117.pdf"
+   },
+   "figures": [
+    {
+     "name": "Load regulation",
+     "condition": "VIN = 3.3 V, IOUT = 0 to 800 mA, Tj = 25 C",
+     "unit": "mV",
+     "model": 15.5,
+     "sheetMax": 7.2,
+     "note": "the sheet's headline: load regulation 0.4 % maximum (1.8 V x 0.4 %); the table was garbled in text extraction",
+     "basis": "max",
+     "ratio": 2.153
+    }
+   ]
+  },
+  {
+   "mpn": "LM1117_N_2P5_TRANS",
+   "file": "LM1117_N_2P5_TRANS.LIB",
+   "ids": [
+    "90c6c5af0d1ff819",
+    "d33230c0b6e7289f"
+   ],
+   "modelVendor": "Texas Instruments",
+   "modelVendorBasis": "TI PSPICE model (ti-regulators/LM1117)",
+   "datasheet": {
+    "vendor": "Texas Instruments",
+    "document": "LM1117 800-mA Low-Dropout Linear Regulator, SNOS412Q",
+    "rev": "SNOS412Q, February 2000, revised January 2023",
+    "part": "LM1117",
+    "url": "https://www.ti.com/lit/ds/symlink/lm1117.pdf"
+   },
+   "figures": [
+    {
+     "name": "Load regulation",
+     "condition": "VIN = 4 V, IOUT = 0 to 800 mA, Tj = 25 C",
+     "unit": "mV",
+     "model": 22.7,
+     "sheetMax": 10.0,
+     "note": "the sheet's headline: load regulation 0.4 % maximum (2.5 V x 0.4 %); the table was garbled in text extraction",
+     "basis": "max",
+     "ratio": 2.27
+    }
+   ]
+  },
+  {
+   "mpn": "LM1117_N_2P85_TRANS",
+   "file": "LM1117_N_2P85_TRANS.LIB",
+   "ids": [
+    "9f8bd17a1e46b816",
+    "9fd0502effe465b5"
+   ],
+   "modelVendor": "Texas Instruments",
+   "modelVendorBasis": "TI PSPICE model (ti-regulators/LM1117)",
+   "datasheet": {
+    "vendor": "Texas Instruments",
+    "document": "LM1117 800-mA Low-Dropout Linear Regulator, SNOS412Q",
+    "rev": "SNOS412Q, February 2000, revised January 2023",
+    "part": "LM1117",
+    "url": "https://www.ti.com/lit/ds/symlink/lm1117.pdf"
+   },
+   "figures": [
+    {
+     "name": "Load regulation",
+     "condition": "VIN = 4.35 V, IOUT = 0 to 800 mA, Tj = 25 C",
+     "unit": "mV",
+     "model": 22.2,
+     "sheetMax": 11.4,
+     "note": "the sheet's headline: load regulation 0.4 % maximum (2.85 V x 0.4 %); the table was garbled in text extraction",
+     "basis": "max",
+     "ratio": 1.947
+    }
+   ]
+  },
+  {
+   "mpn": "LM1117_N_3P3_TRANS",
+   "file": "LM1117_N_3P3_TRANS.LIB",
+   "ids": [
+    "092d16cab35e0527",
+    "9901b75afcd92d18"
+   ],
+   "modelVendor": "Texas Instruments",
+   "modelVendorBasis": "TI PSPICE model (ti-regulators/LM1117)",
+   "datasheet": {
+    "vendor": "Texas Instruments",
+    "document": "LM1117 800-mA Low-Dropout Linear Regulator, SNOS412Q",
+    "rev": "SNOS412Q, February 2000, revised January 2023",
+    "part": "LM1117",
+    "url": "https://www.ti.com/lit/ds/symlink/lm1117.pdf"
+   },
+   "figures": [
+    {
+     "name": "Load regulation",
+     "condition": "VIN = 4.75 V, IOUT = 0 to 800 mA, Tj = 25 C",
+     "unit": "mV",
+     "model": 24.1,
+     "sheetMax": 13.2,
+     "note": "the sheet's headline: load regulation 0.4 % maximum (3.3 V x 0.4 %); the table was garbled in text extraction",
+     "basis": "max",
+     "ratio": 1.826
+    }
+   ]
+  },
+  {
+   "mpn": "LM1117_N_5P0_TRANS",
+   "file": "LM1117_N_5P0_TRANS.LIB",
+   "ids": [
+    "9c1baa1d903293a6",
+    "f72f5116f300e67d"
+   ],
+   "modelVendor": "Texas Instruments",
+   "modelVendorBasis": "TI PSPICE model (ti-regulators/LM1117)",
+   "datasheet": {
+    "vendor": "Texas Instruments",
+    "document": "LM1117 800-mA Low-Dropout Linear Regulator, SNOS412Q",
+    "rev": "SNOS412Q, February 2000, revised January 2023",
+    "part": "LM1117",
+    "url": "https://www.ti.com/lit/ds/symlink/lm1117.pdf"
+   },
+   "figures": [
+    {
+     "name": "Load regulation",
+     "condition": "VIN = 6.5 V, IOUT = 0 to 800 mA, Tj = 25 C",
+     "unit": "mV",
+     "model": 26.5,
+     "sheetMax": 20.0,
+     "note": "the sheet's headline: load regulation 0.4 % maximum (5 V x 0.4 %); the table was garbled in text extraction",
+     "basis": "max",
+     "ratio": 1.325
+    }
+   ]
+  }
+ ]
+}

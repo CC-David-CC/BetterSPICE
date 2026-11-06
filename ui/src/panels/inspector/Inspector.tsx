@@ -33,6 +33,8 @@ import { kindOf } from '@/editor/rating';
 import { WireFields } from './WireFields';
 import { XfmrEditor, XfmrCalc } from './XfmrEditor';
 import { CmcCurves } from './CmcCurves';
+import { mismatchOfPart, mismatchSentence, MARK_TEXT } from '@/panels/library/datasheetMismatch';
+import { DatasheetNote } from '@/panels/library/DatasheetNote';
 import { PREVIEW_TYPES } from '@/engine/sourcewave';
 import { paramRefusal } from '@/engine/wasm';
 
@@ -207,6 +209,7 @@ export function Inspector() {
   const domParts = dom ? doc.value.parts.filter(p => p.type === 'gnd' && gndDomain(p.p) === dom) : null;
   const shownDefs = (ds: ParamDef[]) => (part.type === 'gnd' && !dom ? ds.filter(d => d.key !== 'r_iso' && d.key !== 'c_iso') : ds);
   const model = typeof part.p?.model === 'string' && part.p.model ? part.p.model as string : '';
+  const dsm = model ? mismatchOfPart(part) : undefined;
   const typeName = TYPE_NAME[part.type] ?? CATALOG[part.type]?.name ?? part.type;
   const nAll = advancedDefs(part).length;
   // keyed by part: a field being typed in belongs to its part, never to the next one selected (an AI select, a reload)
@@ -218,6 +221,7 @@ export function Inspector() {
           <div class="insp-title"><span class="insp-id" title={group ? group.map(p => p.id).join(', ') : part.id}>{group ? `${group.length} × ${typeName}` : part.id}</span>{!group && who && who.startsWith('ai:') && <span class="ai-badge" title={`Last edited by ${who.slice(3)}`}>AI · {who.slice(3)}</span>}</div>
           <div class="insp-type">{part.type === 'gnd' ? (gndDomain(part.p) ? `Isolated ground · ${gndDomain(part.p)}` : 'Main ground') : <>{typeName}{part.variant && part.type !== 'xfmr_wdg' ? ` · ${part.variant}` : ''}</>}</div>
           {!group && model && <div class="insp-mtag" title={`Model: ${model}`}>{model}</div>}
+          {!group && dsm && <span class="dsm" data-ds-mark title={mismatchSentence(dsm)}>{MARK_TEXT}</span>}
         </div>
       </div>
       {group ? <div class="insp-note multi">Editing {group.map(p => p.id).join(', ')} together; a value set here goes to all of them.</div>
@@ -259,6 +263,7 @@ export function Inspector() {
               <span class="mname" title={model || 'No vendor model: the part runs on the parameters above'}>{model || <>Generic <span class="muted">· no vendor model</span></>}</span>
               <button class="insp-btn sm" onClick={() => openModelDialog(part.id, 'library')}>Assign model…</button>
             </div>
+            {dsm && <DatasheetNote rec={dsm} />}
             <div class="insp-more">
               {/* a resistor's "quick model" only restates its value */}
               {quickKindOf(part) && <button class="linkbtn" onClick={() => openModelDialog(part.id, 'quick')}>Quick model from datasheet</button>}
