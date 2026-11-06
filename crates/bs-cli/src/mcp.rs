@@ -271,8 +271,10 @@ fn diags_err(d: Vec<DiagJson>) -> hub::RpcError {
     hub::RpcError { code: -32010, message: first, data: Some(json!({"diags": d})) }
 }
 
-/// Series stats for get_measurements.
-fn stats(values: &[f64]) -> Value {
+/// Series stats for get_measurements. With the time axis of a transient, the mean and RMS are time-weighted (trapezoids
+/// between samples): the engine's steps are uneven, crowded at edges, and a plain mean of the samples reads a 30 % duty
+/// square as 4 V instead of 3 V (the report and the Analysis view fixed the same thing).
+fn stats(values: &[f64], times: Option<&[f64]>) -> Value {
     if values.is_empty() {
         return json!(null);
     }
@@ -284,7 +286,23 @@ fn stats(values: &[f64]) -> Value {
         sum += v;
         sq += v * v;
     }
-    json!({"min": mn, "max": mx, "mean": sum / n, "rms": (sq / n).sqrt(), "pp": mx - mn, "final": values[values.len() - 1], "points": values.len()})
+    let (mut mean, mut rms) = (sum / n, (sq / n).sqrt());
+    if let Some(t) = times.filter(|t| t.len() == values.len() && t.len() > 1) {
+        let (mut span, mut ws, mut wq) = (0.0, 0.0, 0.0);
+        for k in 1..values.len() {
+            let dt = t[k] - t[k - 1];
+            if dt > 0.0 && values[k].is_finite() && values[k - 1].is_finite() {
+                span += dt;
+                ws += dt * (values[k] + values[k - 1]) / 2.0;
+                wq += dt * (values[k] * values[k] + values[k - 1] * values[k - 1]) / 2.0;
+            }
+        }
+        if span > 0.0 {
+            mean = ws / span;
+            rms = (wq / span).sqrt();
+        }
+    }
+    json!({"min": mn, "max": mx, "mean": mean, "rms": rms, "pp": mx - mn, "final": values[values.len() - 1], "points": values.len()})
 }
 
 fn decimate(x: &[f64], y: &[f64], max: usize, from: Option<f64>, to: Option<f64>) -> (Vec<f64>, Vec<f64>) {
@@ -1031,7 +1049,9 @@ fn measurements(r: &Value, names: Option<&Value>) -> Value {
             }
             let key = if s.get("values").is_some() { "values" } else { "mag_db" };
             let vals: Vec<f64> = s[key].as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect()).unwrap_or_default();
-            m.insert(name, stats(&vals));
+            // a transient carries its time axis ("t"); an AC or DC sweep is averaged by point as before
+            let ts: Option<Vec<f64>> = if key == "values" && r.get("analysis").and_then(|a| a.as_str()) == Some("tran") { r.get("t").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_f64()).collect()) } else { None };
+            m.insert(name, stats(&vals, ts.as_deref()));
         }
     } else if let (Some(names), Some(v)) = (r.get("net_names").and_then(|x| x.as_array()), r.get("node_v").and_then(|x| x.as_array())) {
         for (n, v) in names.iter().zip(v.iter()) {
@@ -1415,6 +1435,27 @@ mod platform_tests {
         assert!(m.contains("`apply`") && m.contains("boom 1"), "{m}");
         assert_eq!(guarded(&json!({"method": "x"}), || panic!("notification")), None, "no id, no reply");
         assert_eq!(guarded(&msg, || Some(json!(1))), Some(json!(1)));
+    }
+
+    #[test]
+    fn transient_mean_and_rms_follow_time_not_the_sample_count() {
+        // 0 / 10 V square, 30 % high, sampled densely on the edges and sparsely on the flats (an adaptive engine's steps)
+        let (mut t, mut v) = (vec![], vec![]);
+        for k in 0..10 {
+            let t0 = k as f64 * 1e-3;
+            for (dt, y) in [(0.0, 0.0), (1e-6, 10.0), (150e-6, 10.0), (299e-6, 10.0), (300e-6, 10.0), (301e-6, 0.0), (700e-6, 0.0)] {
+                t.push(t0 + dt);
+                v.push(y);
+            }
+        }
+        t.push(10e-3);
+        v.push(0.0);
+        let s = stats(&v, Some(&t));
+        assert!((s["mean"].as_f64().unwrap() - 3.0).abs() < 0.05, "{s}");
+        assert!((s["rms"].as_f64().unwrap() - 0.3f64.sqrt() * 10.0).abs() < 0.1, "{s}");
+        // without a time axis (an AC or DC sweep) the plain mean is kept
+        let p = stats(&v, None);
+        assert!((p["mean"].as_f64().unwrap() - v.iter().sum::<f64>() / v.len() as f64).abs() < 1e-12);
     }
 
     #[test]
