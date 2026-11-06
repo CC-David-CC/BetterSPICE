@@ -111,10 +111,34 @@ const sheets = () => `
 <h3>Making a sheet from a selection</h3>
 ${steps([
   'Select the parts, wires and labels that belong together. Drag a box around them.',
-  'Press ' + k('Ctrl+G') + ', or right-click a part and choose <b>Create subcircuit from selection</b>.',
-  'Type a name for the sheet (default <code>Subcircuit</code>) and press Enter.',
+  'Press ' + k('Ctrl+G') + ', or right-click a part and choose <b>Create subcircuit from selection…</b> (Edit menu too).' + see('The <b>Create module</b> dialog opens: the module\u2019s name, and one row for every net that crosses the selection.'),
+  'Check the rows. Each pin has a name (the net\u2019s label when it has one, else the part and pin it touches), a direction and a side. Press Enter, or <b>Create module</b>. Esc cancels and changes nothing.',
 ])}
-<p>The selection becomes one sheet symbol, named S1, S2 and so on, with a port for every net that crossed the edge of the selection. The whole change is one undo step and the new symbol is selected.</p>
+<p>The selection becomes one sheet symbol, named S1, S2 and so on, with a pin for every net that crossed the edge of the selection. The whole change is one undo step and the new symbol is selected. A selection of modules becomes a module of modules.</p>
+<h3>The Create module dialog</h3>
+${tbl(['Part of the dialog', 'What it does'], [
+  ['Name', 'The module\u2019s name, drawn above its box. Up to 60 characters.'],
+  ['Pin name', 'Up to 64 characters; spaces and symbols are fine. Two pins cannot share a name (two nets would join), a name cannot be a vector like <code>D[0..7]</code>, and it cannot be a name a net label or flag inside the selection uses for another net. The dialog says which rule a name breaks and keeps <b>Create module</b> disabled until it is fixed.'],
+  ['Direction', '<b>Input</b>, <b>Output</b> or <b>Both</b>. It is guessed from the parts: a net driven inside (a source, an IC output pin) is an output; a net read inside (an IC input, a gate or base) or driven only from outside is an input; a net with only passive parts is Both. The line under each row says what the guess rests on, and changes to \u201cdirection set by you\u201d when you edit it. Inputs go on the left and outputs on the right by default.'],
+  ['Side', 'Left, right, top or bottom. A pin that is Both faces the wiring around it.'],
+  ['Required', 'A net that also touches something outside the selection must be a pin, or the circuit would change; it cannot be left out. Nets wholly inside can be added from <b>Add a pin for a net inside</b> and removed again.'],
+  ['Ground', 'Ground symbols inside tie to the main ground of the whole circuit, so ground is not a pin (the dialog says so).'],
+])}
+<p><b>Direction is a label.</b> It changes how a pin is drawn (a small triangle pointing into the box for an input, out of it for an output, a diamond for Both), how the pin window sorts it and what the monitor watches. It never changes the solved circuit: a pin marked output can still carry current in either direction. A file from before directions has none, which reads as Both and is drawn as before.</p>
+<h3>Wiring modules together</h3>
+<p>A module box is wired like a part. Drag from a pin with the wire tool, or from a part\u2019s pin to a module pin; the wires follow when you move the box. A box stays upright (Rotate and Mirror leave its pins where they are, and nothing is disconnected). You can also join modules <b>without a wire</b>: put a net label on a pin of one module and a label of the same name on a pin of another module, or on any wire or part on the same sheet. Labels with one name join on one sheet, and the same name inside a module is a different net.</p>
+<h3>Tying a pin to a net inside</h3>
+<p>Inside a module, a pin reaches the circuit in one of two ways, and both mean the same thing: a <b>sheet port</b> (${k('Alt+P')}) of the pin\u2019s name on a wire, or a <b>net label</b> of the pin\u2019s name on a wire. No port is needed. The pin window shows which one a pin has (\u201cTied by a port\u201d, \u201cby a net label\u201d, \u201cNot tied inside\u201d) and what it reaches. A label inside a module never joins a label of the same name in another module or on the parent sheet unless the name is a pin of that module; a <b>global label</b> still joins everywhere, and two copies of a module stay separate circuits.</p>
+<h3>The module pin window</h3>
+${steps([
+  'Click a module, or open it. Then choose <b>Module pins…</b> from its right-click menu or the inspector, double-click one of its pins, or press ' + k('Alt+8') + '.' + see('The <b>Modules</b> tab of the dock shows Inputs, Outputs and Both in separate groups, for the selected module or the one you have open. <b>Pin to this module</b> keeps it when the selection moves.'),
+  'Each pin has its name (type, press Enter), direction, side, up and down arrows (order on its side), the net inside it is tied to, what it joins outside, and its live voltage and current.',
+  'To tie a pin, choose a net by name from <b>Tie to a net inside…</b>, or press <b>Pick on the sheet</b>, which opens the module and takes one click on a wire or pin inside.',
+  'To add a pin, type its name at the bottom, choose direction, side and (optionally) the net, and press Enter. To remove one, press its cross: the window says what that cuts, and Ctrl+Z puts it back.',
+])}
+<p>Every change is one undo step and shows on the box at once. Renaming a pin also renames the ports and net labels inside that carry its name, so nothing disconnects. Renaming onto another pin\u2019s name is refused. The pop-out button at the top right opens the window as its own window to keep beside the schematic; <b>Dock back</b> returns it. The current shown is the current that flows into the module through the pin.</p>
+<h3>Watching inputs against outputs</h3>
+<p><b>Put inputs and outputs on a scope</b> (pin window, inspector, or the module\u2019s right-click menu) adds a voltage probe on every pin marked Input or Output, grouped and named <code>S1 IN</code> and <code>S1 OUT</code> (one scope pane each, titled with the group). The probes are saved with the circuit, and renaming a pin keeps its probe. The <b>Monitor</b> tab lists every module of the sheet with its input and output voltages live (or at the scope\u2019s playhead while paused, or at the playhead of a Simulate run) and the gain from a chosen input to a chosen output, in V/V and dB. Several modules are watched together.</p>
 ${example('Pack a filter into a block', ['Open the example <b>Filters, Active high-pass</b>.', 'Box-select the op-amp and its two resistors and two capacitors.', 'Press ' + k('Ctrl+G') + ', type <code>HPF</code>, press Enter.'], 'One box named HPF replaces the filter, with ports for the input, output and supplies. The scope still shows the same waveforms, because the circuit hasn\'t changed.')}
 <h3>Editing a subcircuit</h3>
 <p>The <b>Subcircuit / IC</b> part (${k('X')}) is a box with pins and, until you give it a vendor model, nothing inside. You can build its inside yourself.</p>
@@ -130,7 +154,7 @@ ${tbl(['Detail', 'How it works'], [
   ['Pins and ports', 'Every pin becomes a port at the same place on the same side, so the wires keep their connections. Two pins with the same name become <code>name</code> and <code>name_2</code>. The sheet is named after the part\u2019s title, or its id.'],
   ['Undo', 'The whole change is one undo step. Undo brings the part back and removes the tab.'],
   ['The ↳ tab', 'Every sheet you open shows as a <b>↳</b> tab after its circuit\u2019s tab, however you opened it. It\'s the same document: edits go straight into the circuit and are saved, simulated and undone with it. The tab has no file of its own. The <b>×</b> or a middle click closes only the tab, and so does ' + k('Ctrl+W') + ' while it\'s showing.'],
-  ['Existing sheets', 'Right-clicking any sheet gives the same <b>Edit subcircuit</b>. Rotate and Mirror turn the box with its wires.'],
+  ['Existing sheets', 'Right-clicking any sheet gives the same <b>Edit subcircuit</b> and <b>Module pins…</b>. The box stays upright.'],
 ])}
 <h3>Opening and leaving a sheet</h3>
 ${fig('hierarchy', 'Inside a sheet. The breadcrumb at the top left leads back to the parent.')}

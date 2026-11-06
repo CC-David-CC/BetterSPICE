@@ -118,11 +118,12 @@ T('howto-draw', 'Organise a big circuit with sheets and buses', ['hierarchy', 's
   goal: 'Put a block of the circuit inside a box with ports, so the top sheet stays readable.',
   steps: [
     'Select the parts, wires and labels of the block.',
-    'Press ' + k('Ctrl+G') + '. Type a name, for example <code>HPF</code>, and press ' + k('Enter') + '.' + see('One sheet symbol replaces the selection, with a port for every net that crossed its edge.'),
-    'Double-click the sheet symbol to open it. ' + k('Backspace') + ' with nothing selected goes back up.',
-    'Inside the sheet, place a <b>Sheet port</b> (' + k('Alt+P') + ') on any net that must reach the parent.',
+    'Press ' + k('Ctrl+G') + '. In the <b>Create module</b> dialog type a name, for example <code>HPF</code>, check the pin names and directions, and press ' + k('Enter') + '.' + see('One box replaces the selection, with a pin for every net that crossed its edge, inputs on the left and outputs on the right. Esc instead cancels and changes nothing.'),
+    'Wire the box like a part, or join modules with net labels: a label on a pin, and the same label elsewhere on the sheet.',
+    'Double-click the box to open it. ' + k('Backspace') + ' with nothing selected goes back up. Double-click a pin to see its pin window (' + k('Alt+8') + ').',
+    'To add a pin later, use the pin window, or inside the module put a <b>Sheet port</b> (' + k('Alt+P') + ') or a net label of the pin’s name on the net.',
   ],
-  result: 'The circuit simulates exactly as before. Parts inside are named with a prefix, like <code>S1/R3</code>.',
+  result: 'The circuit simulates exactly as before. Parts inside are named with a prefix, like <code>S1/R3</code>. Direction is only a label for drawing, sorting and monitoring.',
   seeAlso: `${ref('sheets')}.`,
 }),
 T('howto-draw', 'Build the inside of a subcircuit myself', ['edit subcircuit', 'blank IC', 'make a block', 'sub-sheet tab', 'X1', 'subckt'], {
