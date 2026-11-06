@@ -56,7 +56,7 @@ fn step(s, t, ain) {
     L.vdc('V12', 3, 4, 12, 'V12'); L.supply(9, 4);
     L.sym('U1', 'ctrl', [22, 24], 'r', { inputs: 1, outputs: 4, fs: 10000, vhi: 5, vref: 5, code: stepCode(full, 0.01) }, undefined, ['GND', 'AIN1', 'AIN2', 'BIN1', 'BIN2', 'GND']);
     L.sym('U2', 'hbridge2', [46, 24], 'r', {}, 'in_in', ['AIN1', 'AIN2', 'BIN1', 'BIN2', 'AO1', 'AO2', 'BO1', 'BO2', 'V12', 'GND', 'VCC']);
-    L.sym('M1', 'stepper', [66, 24], 'r', { i_rated: 1, r_phase: 6, l_phase: 5e-3 }, 'bipolar', ['AO1', 'AO2', 'BO1', 'BO2']);
+    L.sym('M1', 'stepper', [66, 24], 'r', { i_rated: 1, r_phase: 12, l_phase: 5e-3 }, 'bipolar', ['AO1', 'AO2', 'BO1', 'BO2']);
     probes(L, 'AIN1', 'AIN2', 'BIN1', 'BIN2');
     L.probeI('I coil A', 'M1', 'a+'); L.probeI('I coil B', 'M1', 'b+');
   });
@@ -68,7 +68,7 @@ fn step(s, t, ain) {
     L.vdc('V12', 3, 4, 12, 'V12'); L.supply(9, 4);
     L.sym('U1', 'ctrl', [22, 24], 'r', { inputs: 1, outputs: 4, fs: 10000, vhi: 5, vref: 5, code: stepCode(half, 0.01) }, undefined, ['GND', 'AIN1', 'AIN2', 'BIN1', 'BIN2', 'GND']);
     L.sym('U2', 'hbridge2', [46, 24], 'r', {}, 'in_in', ['AIN1', 'AIN2', 'BIN1', 'BIN2', 'AO1', 'AO2', 'BO1', 'BO2', 'V12', 'GND', 'VCC']);
-    L.sym('M1', 'stepper', [66, 24], 'r', { i_rated: 1, r_phase: 6, l_phase: 5e-3 }, 'bipolar', ['AO1', 'AO2', 'BO1', 'BO2']);
+    L.sym('M1', 'stepper', [66, 24], 'r', { i_rated: 1, r_phase: 12, l_phase: 5e-3 }, 'bipolar', ['AO1', 'AO2', 'BO1', 'BO2']);
     probes(L, 'AIN1', 'AIN2', 'BIN1', 'BIN2');
     L.probeI('I coil A', 'M1', 'a+'); L.probeI('I coil B', 'M1', 'b+');
   });
