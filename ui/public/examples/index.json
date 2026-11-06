@@ -1588,7 +1588,7 @@
     "family": "timing",
     "slug": "555-voltage-controlled-oscillator",
     "name": "555 VCO: frequency modulation through the control pin",
-    "description": "Driving the control pin (pin 5) moves the 555's comparator thresholds from the usual 2/3 and 1/3 of VCC, so the astable frequency follows the voltage there. A 50 Hz sine of ±2 V around 8 V swings the 3.9 kHz output by roughly ±30 % (frequency modulation).",
+    "description": "Driving the control pin (pin 5) moves the 555's comparator thresholds from the usual 2/3 and 1/3 of VCC, so the astable frequency follows the voltage there. A 50 Hz sine of ±2 V around 8 V swings the 4.8 kHz output (1.44 / ((RA + 2 RB) C) at the default 2/3 threshold) between 3.2 and 6.5 kHz, roughly ±35 % (frequency modulation).",
     "file": "oscillators/555-voltage-controlled-oscillator.bsc"
   },
   {

@@ -128,7 +128,7 @@ export default function (def) {
   });
 
   def({ slug: '555-voltage-controlled-oscillator', category: cat, name: '555 VCO: frequency modulation through the control pin',
-    description: 'Driving the control pin (pin 5) moves the 555\'s comparator thresholds from the usual 2/3 and 1/3 of VCC, so the astable frequency follows the voltage there. A 50 Hz sine of ±2 V around 8 V swings the 3.9 kHz output by roughly ±30 % (frequency modulation).',
+    description: 'Driving the control pin (pin 5) moves the 555\'s comparator thresholds from the usual 2/3 and 1/3 of VCC, so the astable frequency follows the voltage there. A 50 Hz sine of ±2 V around 8 V swings the 4.8 kHz output (1.44 / ((RA + 2 RB) C) at the default 2/3 threshold) between 3.2 and 6.5 kHz, roughly ±35 % (frequency modulation).',
     sim: SIM(2e-7, 4e-2, 13, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 12, 0, 0.5);
@@ -227,6 +227,8 @@ export default function (def) {
 
 /** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
 export const checks = {
+  // f = 1.44 / ((10 k + 2 x 10 k) 10 nF) = 4.8 kHz with the control pin at 8 V (2/3 of 12 V); 3.2 kHz at 10 V, 6.5 kHz at 6 V.
+  '555-voltage-controlled-oscillator': R => { const bad = [], want = [[3e-3, 7e-3, 3200], [8e-3, 12e-3, 4870], [13e-3, 17e-3, 6500]]; for (const [a, b, f0] of want) { const f = R.freq('OUT', a, b, 5); if (Math.abs(f / f0 - 1) > 0.1) bad.push(`${(f).toFixed(0)} Hz at ${a * 1e3} ms, expected ${f0}`); } return bad; },
   // PNP source I = (12 - 9.1 V) / 2.9 k = 1 mA into 100 nF: the 3.8 to 8 V ramp takes about 440 us (2.3 kHz); with the old bias (emitter at 4.5 V) it saturated above 4.4 V and gave 1.5 kHz.
   '555-sawtooth-oscillator': R => { const f = R.freq('RAMP', 8e-4, 2e-3, 6), w = R.win('RAMP', 8e-4, 2e-3), bad = []; if (!(f > 2150 && f < 2450)) bad.push(`${f.toFixed(0)} Hz, expected 2.3 kHz`); if (!(w.min > 3.6 && w.min < 4.1 && w.max > 7.8 && w.max < 8.2)) bad.push(`ramp ${w.min.toFixed(2)}..${w.max.toFixed(2)} V, expected 3.8..8 V`); return bad; },
   // f = R1 / (4 R2 R3 C) = 1.6 kHz, triangle at +-(R2/R1) Vsat; the ideal circuit sits at 0 V forever unless C1 starts charged.
