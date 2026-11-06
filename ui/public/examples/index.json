@@ -1996,7 +1996,7 @@
     "family": "motors",
     "slug": "three-phase-inverter-six-step",
     "name": "Three-phase inverter, six-step (180° conduction)",
-    "description": "Three complementary P/N MOSFET legs from 24 V are driven by 50 % square waves 120° apart (1 kHz here). The star-connected R-L load sees line-to-line voltages of 24 V in the familiar six-step pattern, and the phase currents lag the voltages by the L/R time constant.",
+    "description": "Three complementary P/N MOSFET legs from 24 V are driven by 50 % square waves 120° apart (1 kHz here), each switch with its own gate drive and a 10 µs dead time (one shared gate signal would turn both on for about 2 µs at every edge and draw 300 A). The star-connected R-L load sees line-to-line voltages of 24 V in the familiar six-step pattern, and the phase currents lag the voltages by the L/R time constant.",
     "file": "power-and-drives/three-phase-inverter-six-step.bsc"
   },
   {

@@ -26,16 +26,19 @@ export default function (def) {
   });
 
   def({ slug: 'three-phase-inverter-six-step', category: cat, name: 'Three-phase inverter, six-step (180° conduction)',
-    description: 'Three complementary P/N MOSFET legs from 24 V are driven by 50 % square waves 120° apart (1 kHz here). The star-connected R-L load sees line-to-line voltages of 24 V in the familiar six-step pattern, and the phase currents lag the voltages by the L/R time constant.',
+    description: 'Three complementary P/N MOSFET legs from 24 V are driven by 50 % square waves 120° apart (1 kHz here), each switch with its own gate drive and a 10 µs dead time (one shared gate signal would turn both on for about 2 µs at every edge and draw 300 A). The star-connected R-L load sees line-to-line voltages of 24 V in the familiar six-step pattern, and the phase currents lag the voltages by the L/R time constant.',
     sim: SIM(5e-7, 6e-3, 28, 6e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     const T = 1e-3;
     S.DC('V1', 'VCC', 24, 0, 1.2);
     ['A', 'B', 'C'].forEach((k, i) => {
       const col = 1.6 + i * 1.7;
-      S.V('VG' + k, 'vpulse', 'G' + k, 0, { v1: 0, v2: 24, delay: i * T / 3, width: T / 2, period: T, rise: 3e-6, fall: 3e-6 }, col - 0.1, 3.6);
-      S.p('MP' + k, 'pmos', col, -0.2, 'r', ['P' + k, 'G' + k, 'VCC'], PM, 'power');
-      S.p('MN' + k, 'nmos', col, 1.2, 'r', ['P' + k, 'G' + k, 0], NM, 'power');
+      // separate gate drives with a 10 us dead time: one shared gate signal puts both FETs on for about 2 us at every edge (300 A peaks)
+      const dt = 10e-6;
+      S.V('VGN' + k, 'vpulse', 'GN' + k, 0, { v1: 0, v2: 24, delay: i * T / 3, width: T / 2 - dt, period: T, rise: 3e-6, fall: 3e-6 }, col - 0.6, 3.6);
+      S.V('VGP' + k, 'vpulse', 'GP' + k, 0, { v1: 24, v2: 0, delay: i * T / 3 + T / 2, width: T / 2 - dt, period: T, rise: 3e-6, fall: 3e-6 }, col + 0.4, 3.6);
+      S.p('MP' + k, 'pmos', col, -0.2, 'r', ['P' + k, 'GP' + k, 'VCC'], PM, 'power');
+      S.p('MN' + k, 'nmos', col, 1.2, 'r', ['P' + k, 'GN' + k, 0], NM, 'power');
       S.L('L' + k, 'P' + k, 'Q' + k, 2e-3, 7.2, -0.4 + i * 1.0, 'h');
       S.R('R' + k, 'Q' + k, 'NX', 10, 8.6, -0.4 + i * 1.0, 'h');
     });
@@ -115,3 +118,13 @@ export default function (def) {
     });
   });
 }
+
+/** CK audit: numeric checks (outside reference: IRF540-class FETs are rated 28 A; shared gates gave 300 A shoot-through). */
+export const checks = {
+  'three-phase-inverter-six-step': R => {
+    const bad = [], i = Math.max(R.win('I(MNA.d)', 2e-3, 6e-3).max, -R.win('I(MNA.d)', 2e-3, 6e-3).min), ab = R.win('LEG_A', 2e-3, 6e-3);
+    if (!(i < 3)) bad.push(`switch current peaks at ${i.toFixed(1)} A (shoot-through?), expected under 3 A (24 V / 10 ohm loads)`);
+    if (!(ab.max > 24 && ab.max < 25.5)) bad.push(`leg voltage peaks at ${ab.max.toFixed(1)} V, expected 24 V`);
+    return bad;
+  },
+};
