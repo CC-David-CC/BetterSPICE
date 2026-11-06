@@ -5,7 +5,7 @@
     9,
     5
    ],
-   "text": "Half adder: adds two bits A and B (A 1 kHz, B 500 Hz).\nThe four input pairs 00, 01, 10, 11 last 0.5 ms each, 2 ms in all."
+   "text": "Half adder: adds two bits A and B (A 1 kHz, B 500 Hz).\nThe four input pairs 00, 01, 10, 11 last 0.5 ms each, 2 ms in\nall."
   },
   {
    "at": [
@@ -76,7 +76,7 @@
     9,
     5
    ],
-   "text": "Two square waves, A (1 kHz) and B (500 Hz), feed six gates.\nEach LED is lit for the input pairs where its gate output is high."
+   "text": "Two square waves, A (1 kHz) and B (500 Hz), feed six gates.\nEach LED is lit for the input pairs where its gate output is\nhigh."
   },
   {
    "at": [
@@ -99,7 +99,7 @@
     11,
     28.5
    ],
-   "text": "DIN (2 kHz) goes only to the output\npicked by S1 S0 (S0 250 Hz, S1 125 Hz).\nN0, N1 invert S0, S1 so each AND3\n(A0..A3) opens for one code only.\nThe addressed LED flickers with the\ndata; the other three stay dark."
+   "text": "DIN (2 kHz) goes only to the output\npicked by S1 S0 (S0 250 Hz, S1 125 Hz).\nN0, N1 invert S0, S1 so each AND3\n(A0..A3) opens for one code only.\nThe addressed LED flickers; others stay dark."
   }
  ],
  "gray-to-binary": [
@@ -108,7 +108,7 @@
     1,
     5
    ],
-   "text": "Counter UC feeds a binary-to-Gray stage, then a Gray-to-binary\nstage that undoes it: the R LEDs follow the B bits of the counter."
+   "text": "Counter UC feeds a binary-to-Gray stage, then a Gray-to-binary\nstage that undoes it: the R LEDs follow the B bits of the\ncounter."
   },
   {
    "at": [
@@ -131,7 +131,7 @@
     1,
     7
    ],
-   "text": "Counter UC counts 0 to 15 at 1 kHz; the XOR stage turns it into Gray code."
+   "text": "Counter UC counts 0 to 15 at 1 kHz; the XOR stage turns it into\nGray code."
   },
   {
    "at": [
@@ -147,14 +147,14 @@
     25,
     11.3
    ],
-   "text": "2x2 multiplier: P3..P0 = A1A0 x B1B0 (A0 1 kHz, B1 125 Hz).\nAll 16 operand pairs run, 0.5 ms each; the largest is 3 x 3 = 1001."
+   "text": "2x2 multiplier: P3..P0 = A1A0 x B1B0 (A0 1 kHz, B1 125 Hz).\nAll 16 operand pairs run, 0.5 ms each; the largest is 3 x 3 =\n1001."
   },
   {
    "at": [
     17,
     38
    ],
-   "text": "M00, M10, M01, M11 (AND): partial products A0B0, A1B0, A0B1, A1B1.\nH1X + H1A: half adder on the two middle products, giving P1 and a carry.\nH2X + H2A: half adder on that carry and A1B1, giving P2 and P3."
+   "text": "M00, M10, M01, M11 (AND): partial products A0B0, A1B0, A0B1,\nA1B1.\nH1X + H1A: half adder on the two middle products, giving P1 and\na carry.\nH2X + H2A: half adder on that carry and A1B1, giving P2 and P3."
   },
   {
    "at": [
@@ -255,7 +255,7 @@
     26,
     11
    ],
-   "text": "4-to-2 priority encoder: the highest active request I3..I0 sets A1 A0.\nAll 16 request patterns run, 0.5 ms each (8 ms in all)."
+   "text": "4-to-2 priority encoder: the highest active request I3..I0 sets\nA1 A0.\nAll 16 request patterns run, 0.5 ms each (8 ms in all)."
   },
   {
    "at": [
@@ -278,7 +278,7 @@
     9,
     36
    ],
-   "text": "Each Bit box is one full adder: two XOR, two AND and one OR.\nA is tied to VCC (1) or ground (0) inside; Bit 0 has no carry in.\nLEDs: S0 red, S1 green, S2 yellow, S3 blue; DC (white) = C4."
+   "text": "Each Bit box is one full adder: two XOR, two AND and one OR.\nA is tied to VCC (1) or ground (0) inside; Bit 0 has no carry\nin.\nLEDs: S0 red, S1 green, S2 yellow, S3 blue; DC (white) = C4."
   },
   {
    "sheet": "Bit 0",
@@ -326,7 +326,7 @@
     24,
     33
    ],
-   "text": "B1 is on while SEL is low; inverter N flips SEL so B2 is on while it is high.\nThe other buffer floats (high impedance); RP (100 kohm) is a weak\npull-down on BUS. Never enable both at once: they would fight."
+   "text": "B1 is on while SEL is low; inverter N flips SEL so B2 is on\nwhile it is high.\nThe other buffer floats (high impedance); RP (100 kohm) is a\nweak\npull-down on BUS. Never enable both at once: they would fight."
   }
  ],
  "comparator-2bit": [
@@ -335,7 +335,7 @@
     26,
     12
    ],
-   "text": "2-bit magnitude comparator: A1A0 against B1B0, all 16 input pairs\nin turn. Exactly one of three LEDs lights: A > B, A = B or A < B."
+   "text": "2-bit magnitude comparator: A1A0 against B1B0, all 16 input\npairs\nin turn. Exactly one of three LEDs lights: A > B, A = B or A <\nB."
   },
   {
    "at": [
@@ -358,7 +358,7 @@
     5,
     5
    ],
-   "text": "UC counts at 1 kHz; the CD4511 decodes the BCD word to segments a to g.\nDigits 0 to 9 show; counts 10 to 15 blank the display."
+   "text": "UC counts at 1 kHz; the CD4511 decodes the BCD word to segments\na to g.\nDigits 0 to 9 show; counts 10 to 15 blank the display."
   },
   {
    "at": [
@@ -381,7 +381,7 @@
     15,
     37
    ],
-   "text": "Each Bit box: an XOR (XB) flips B when M = 1, then a full adder\nadds fixed A, that B bit and the carry. M is also the carry in of Bit 0,\nso A + not B + 1 = A - B. LEDs show S0..S3; DC (white) lights on C4."
+   "text": "Each Bit box: an XOR (XB) flips B when M = 1, then a full adder\nadds fixed A, that B bit and the carry. M is also the carry in\nof Bit 0,\nso A + not B + 1 = A - B. LEDs show S0..S3; DC (white) lights on\nC4."
   },
   {
    "sheet": "Bit 0",
@@ -452,7 +452,7 @@
     8,
     34
    ],
-   "text": "N0, N1 invert S0, S1. M0..M3 (AND3) each open for one S1 S0 code:\nM0 passes RA (00), M1 RO (01), M2 RX (10), M3 RS (11).\nOF (OR4) merges them into F; RDF + DF (green) light when F is high."
+   "text": "N0, N1 invert S0, S1. M0..M3 (AND3) each open for one S1 S0\ncode:\nM0 passes RA (00), M1 RO (01), M2 RX (10), M3 RS (11).\nOF (OR4) merges them into F; RDF + DF (green) light when F is\nhigh."
   }
  ],
  "comparator-4bit": [
@@ -461,7 +461,7 @@
     8,
     5
    ],
-   "text": "4-bit magnitude comparator (7485 style): UC counts A from 0 to\n15 at 1 kHz, B is fixed at 1001 (9) by VCC and ground ties inside.\nA = B lights for one count, A > B for the six counts above it."
+   "text": "4-bit magnitude comparator (7485 style): UC counts A from 0 to\n15 at 1 kHz, B is fixed at 1001 (9) by VCC and ground ties\ninside.\nA = B lights for one count, A > B for the six counts above it."
   },
   {
    "at": [

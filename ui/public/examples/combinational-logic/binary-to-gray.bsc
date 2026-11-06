@@ -57,7 +57,7 @@
     {"label":"G3","kind":"v","at":[25,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[1,7],"text":"Counter UC counts 0 to 15 at 1 kHz; the XOR stage turns it into Gray code.","explain":true},
+    {"kind":"text","at":[1,7],"text":"Counter UC counts 0 to 15 at 1 kHz; the XOR stage turns it into\nGray code.","explain":true},
     {"kind":"text","at":[1,25.5],"text":"GB passes B3 as G3.\nGX2, GX1, GX0 XOR neighbouring\nbits: G2 = B3 xor B2,\nG1 = B2 xor B1, G0 = B1 xor B0.\nOnly one G LED changes per count.","explain":true}
   ]
 }

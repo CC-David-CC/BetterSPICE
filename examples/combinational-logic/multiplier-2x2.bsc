@@ -69,8 +69,8 @@
     {"label":"P3","kind":"v","at":[47,35]}
   ],
   "graphics": [
-    {"kind":"text","at":[25,11.3],"text":"2x2 multiplier: P3..P0 = A1A0 x B1B0 (A0 1 kHz, B1 125 Hz).\nAll 16 operand pairs run, 0.5 ms each; the largest is 3 x 3 = 1001.","explain":true},
-    {"kind":"text","at":[17,38],"text":"M00, M10, M01, M11 (AND): partial products A0B0, A1B0, A0B1, A1B1.\nH1X + H1A: half adder on the two middle products, giving P1 and a carry.\nH2X + H2A: half adder on that carry and A1B1, giving P2 and P3.","explain":true},
+    {"kind":"text","at":[25,11.3],"text":"2x2 multiplier: P3..P0 = A1A0 x B1B0 (A0 1 kHz, B1 125 Hz).\nAll 16 operand pairs run, 0.5 ms each; the largest is 3 x 3 =\n1001.","explain":true},
+    {"kind":"text","at":[17,38],"text":"M00, M10, M01, M11 (AND): partial products A0B0, A1B0, A0B1,\nA1B1.\nH1X + H1A: half adder on the two middle products, giving P1 and\na carry.\nH2X + H2A: half adder on that carry and A1B1, giving P2 and P3.","explain":true},
     {"kind":"text","at":[53,33],"text":"D0 red .. D3 blue show P0..P3.","explain":true}
   ]
 }

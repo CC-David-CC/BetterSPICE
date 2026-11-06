@@ -61,7 +61,7 @@
     {"label":"SG","kind":"v","at":[31,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[5,5],"text":"UC counts at 1 kHz; the CD4511 decodes the BCD word to segments a to g.\nDigits 0 to 9 show; counts 10 to 15 blank the display.","explain":true},
+    {"kind":"text","at":[5,5],"text":"UC counts at 1 kHz; the CD4511 decodes the BCD word to segments\na to g.\nDigits 0 to 9 show; counts 10 to 15 blank the display.","explain":true},
     {"kind":"text","at":[29,28],"text":"Re, Rd, Rc, Rb, Ra, Rg, Rf: 330 ohm each limit one segment\nof the common-cathode display DS.","explain":true}
   ]
 }

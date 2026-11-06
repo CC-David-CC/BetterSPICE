@@ -73,7 +73,7 @@
     {"label":"R3","kind":"v","at":[37,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[1,5],"text":"Counter UC feeds a binary-to-Gray stage, then a Gray-to-binary\nstage that undoes it: the R LEDs follow the B bits of the counter.","explain":true},
+    {"kind":"text","at":[1,5],"text":"Counter UC feeds a binary-to-Gray stage, then a Gray-to-binary\nstage that undoes it: the R LEDs follow the B bits of the\ncounter.","explain":true},
     {"kind":"text","at":[10,32],"text":"Gray stage: G3 = B3 (buffer GB),\nG2, G1, G0 = XOR of neighbouring B bits.","explain":true},
     {"kind":"text","at":[31,32],"text":"Converter: R3 = G3 (RB); RX2, RX1, RX0\nXOR the bit above with G: R2 = R3 xor G2, ...","explain":true}
   ]
