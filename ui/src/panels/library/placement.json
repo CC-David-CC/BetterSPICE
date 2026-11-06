@@ -1,0 +1,465 @@
+{
+ "_": "Shared by ui/src/panels/library/pinroles.ts and crates/bs-cli/src/placement.rs (bspice mcp add_part): pin roles of vendor subcircuits. Patterns are case-insensitive, JS and Rust regex syntax.",
+ "roles": {
+  "diode": [
+   [
+    "anode",
+    "^(a|an|anode|1|p|\\+)$"
+   ],
+   [
+    "cathode",
+    "^(k|c|ca|cathode|kathode|2|n|-)$"
+   ]
+  ],
+  "npn": [
+   [
+    "c",
+    "^(c|col|collector|1)$"
+   ],
+   [
+    "b",
+    "^(b|base|2)$"
+   ],
+   [
+    "e",
+    "^(e|emit|emtr|emitter|3)$"
+   ]
+  ],
+  "nmos": [
+   [
+    "d",
+    "^(d|drain|1)$"
+   ],
+   [
+    "g",
+    "^(g|gate|2)$"
+   ],
+   [
+    "s",
+    "^(s|source|3)$"
+   ]
+  ],
+  "nmos|4pin": [
+   [
+    "d",
+    "^(d|drain)$"
+   ],
+   [
+    "g",
+    "^(g|gate)$"
+   ],
+   [
+    "s",
+    "^(s|source)$"
+   ],
+   [
+    "b",
+    "^(b|bulk|body|sub)$"
+   ]
+  ],
+  "njf": [
+   [
+    "d",
+    "^(d|drain|1)$"
+   ],
+   [
+    "g",
+    "^(g|gate|2)$"
+   ],
+   [
+    "s",
+    "^(s|source|3)$"
+   ]
+  ],
+  "opamp": [
+   [
+    "in+",
+    "^(in\\+|\\+in|inp|in_p|vinp|vin\\+|non_?inv\\w*|ninv|noninv|plus|vp|ip|\\+)$"
+   ],
+   [
+    "in\u00e2\u02c6\u2019",
+    "^(in-|-in|inn|in_n|inm|vinn|vinm|vin-|inv\\w*|minus|vn|im|-)$"
+   ],
+   [
+    "out",
+    "^(out|vout|output|vo|o)$"
+   ],
+   [
+    "v+",
+    "^(v\\+|vcc|vdd|vs\\+|\\+vs|vpos|vs|vsp|v_pos|pos|supp\\+|vplus|\\+v|avdd)$"
+   ],
+   [
+    "v\u00e2\u02c6\u2019",
+    "^(v-|vee|vss|vs-|-vs|vneg|vsn|v_neg|neg|gnd|supp-|vminus|-v|avss)$"
+   ]
+  ],
+  "reg": [
+   [
+    "IN",
+    "^(in|vin|input|vi)$"
+   ],
+   [
+    "OUT",
+    "^(out|vout|output|vo)$"
+   ],
+   [
+    "GND",
+    "^(gnd|com|common|0|vss|agnd)$"
+   ]
+  ],
+  "timer555": [
+   [
+    "GND",
+    "^(gnd|1)$"
+   ],
+   [
+    "TRIG",
+    "^(trig\\w*|tr|2)$"
+   ],
+   [
+    "OUT",
+    "^(out|q|3)$"
+   ],
+   [
+    "RESET",
+    "^(reset|rst|r|4)$"
+   ],
+   [
+    "CTRL",
+    "^(ctrl|cont\\w*|cv|5)$"
+   ],
+   [
+    "THR",
+    "^(thr\\w*|th|6)$"
+   ],
+   [
+    "DIS",
+    "^(dis\\w*|7)$"
+   ],
+   [
+    "VCC",
+    "^(vcc|vdd|v\\+|8)$"
+   ]
+  ]
+ },
+ "same": {
+  "led": "diode",
+  "pnp": "npn",
+  "pmos": "nmos",
+  "pmos|4pin": "nmos|4pin",
+  "pjf": "njf",
+  "opamp|5pin": "opamp",
+  "comparator": "opamp"
+ },
+ "pinout": {
+  "out": "^(v?out\\w*|o|q\\w*|y\\d*|sw\\w*|pg\\w*|flt\\w*|fault|ho|lo|gate|drv\\w*|c\\[?\\d*\\]?|tx\\w*|do\\w*|ss\\w*)$",
+  "pwr": "^(v\\+|vcc\\w*|vdd\\w*|vs\\+?|\\+vs|vpos|vp|vbat|vbus|vin|in|avdd|dvdd|vm|vh|boot|bst|vb)$",
+  "gnd": "^(gnd\\w*|agnd|pgnd|dgnd|vss\\w*|vee|v-|-vs|vs-|vneg|com|ep|pad|0|sub)$",
+  "maxTopBottom": 3
+ },
+ "roleCases": [
+  {
+   "type": "diode",
+   "variant": null,
+   "pins": [
+    "K",
+    "A"
+   ],
+   "pinmap": [
+    1,
+    0
+   ]
+  },
+  {
+   "type": "led",
+   "variant": null,
+   "pins": [
+    "1",
+    "2"
+   ],
+   "pinmap": [
+    0,
+    1
+   ]
+  },
+  {
+   "type": "npn",
+   "variant": null,
+   "pins": [
+    "B",
+    "C",
+    "E"
+   ],
+   "pinmap": [
+    1,
+    0,
+    2
+   ]
+  },
+  {
+   "type": "pnp",
+   "variant": null,
+   "pins": [
+    "collector",
+    "base",
+    "emitter"
+   ],
+   "pinmap": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "type": "nmos",
+   "variant": null,
+   "pins": [
+    "G",
+    "D",
+    "S"
+   ],
+   "pinmap": [
+    1,
+    0,
+    2
+   ]
+  },
+  {
+   "type": "pmos",
+   "variant": "4pin",
+   "pins": [
+    "D",
+    "G",
+    "S",
+    "BULK"
+   ],
+   "pinmap": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "type": "njf",
+   "variant": null,
+   "pins": [
+    "source",
+    "drain",
+    "gate"
+   ],
+   "pinmap": [
+    1,
+    2,
+    0
+   ]
+  },
+  {
+   "type": "opamp",
+   "variant": "5pin",
+   "pins": [
+    "IN+",
+    "IN-",
+    "V+",
+    "V-",
+    "OUT"
+   ],
+   "pinmap": [
+    0,
+    1,
+    4,
+    2,
+    3
+   ]
+  },
+  {
+   "type": "opamp",
+   "variant": "5pin",
+   "pins": [
+    "INP",
+    "INN",
+    "VCC",
+    "VEE",
+    "OUT"
+   ],
+   "pinmap": [
+    0,
+    1,
+    4,
+    2,
+    3
+   ]
+  },
+  {
+   "type": "opamp",
+   "variant": null,
+   "pins": [
+    "+IN",
+    "-IN",
+    "OUT"
+   ],
+   "pinmap": null
+  },
+  {
+   "type": "comparator",
+   "variant": null,
+   "pins": [
+    "NINV",
+    "INV",
+    "VDD",
+    "GND",
+    "O"
+   ],
+   "pinmap": [
+    0,
+    1,
+    4,
+    2,
+    3
+   ]
+  },
+  {
+   "type": "reg",
+   "variant": null,
+   "pins": [
+    "VIN",
+    "GND",
+    "VOUT"
+   ],
+   "pinmap": [
+    0,
+    2,
+    1
+   ]
+  },
+  {
+   "type": "timer555",
+   "variant": null,
+   "pins": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+   ],
+   "pinmap": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "type": "npn",
+   "variant": null,
+   "pins": [
+    "A",
+    "B",
+    "C"
+   ],
+   "pinmap": null
+  },
+  {
+   "type": "diode",
+   "variant": null,
+   "pins": [
+    "A",
+    "A"
+   ],
+   "pinmap": null
+  },
+  {
+   "type": "res",
+   "variant": null,
+   "pins": [
+    "1",
+    "2"
+   ],
+   "pinmap": null
+  },
+  {
+   "type": "opamp",
+   "variant": null,
+   "pins": [
+    "IN+",
+    "IN-"
+   ],
+   "pinmap": null
+  }
+ ],
+ "pinoutCases": [
+  {
+   "pins": [
+    "IN",
+    "OUT",
+    "GND"
+   ],
+   "pinout": "IN:t OUT:r GND:b"
+  },
+  {
+   "pins": [
+    "VCC",
+    "GND",
+    "OUT",
+    "FB",
+    "EN",
+    "SW",
+    "BOOT",
+    "PGND"
+   ],
+   "pinout": "VCC:t GND:b OUT:r FB:l EN:l SW:r BOOT:t PGND:b"
+  },
+  {
+   "pins": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "Y1",
+    "Y2"
+   ],
+   "pinout": "A1:l A2:l A3:l A4:l A5:l A6:r Y1:r Y2:r"
+  },
+  {
+   "pins": [
+    "x y",
+    "x y",
+    "VDD",
+    "GND",
+    "GND",
+    "GND",
+    "GND",
+    "GND"
+   ],
+   "pinout": "x_y:l x_y_2:l VDD:t GND:b GND_2:b GND_3:b GND_4:r GND_5:r"
+  },
+  {
+   "pins": [
+    "",
+    "1",
+    ""
+   ],
+   "pinout": "1:l 1_2:l 3:l"
+  },
+  {
+   "pins": [
+    "VIN",
+    "VIN",
+    "VIN",
+    "VIN",
+    "VIN",
+    "GND"
+   ],
+   "pinout": "VIN:t VIN_2:t VIN_3:t VIN_4:l VIN_5:l GND:b"
+  }
+ ]
+}

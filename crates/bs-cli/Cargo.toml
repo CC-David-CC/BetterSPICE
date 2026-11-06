@@ -31,6 +31,7 @@ bs-models = { path = "../bs-models" }
 bs-verify = { path = "../bs-verify" }
 tiny-skia = "0.11"
 base64 = "0.22"
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
 tungstenite = "0.24"
 serde.workspace = true
 serde_json.workspace = true

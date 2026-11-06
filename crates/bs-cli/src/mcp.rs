@@ -407,6 +407,12 @@ impl Headless {
                 if let Some(o) = part.as_object_mut() {
                     o.remove("author");
                 }
+                // a catalog model comes with what placing it in the app gives it (fitted values, pin map, variant, IC box)
+                if part.pointer("/p/modelId").is_some() {
+                    if let Some(cat) = bs_models::catalog::Catalog::find_default().and_then(|d| bs_models::catalog::Catalog::open(&d).ok()) {
+                        crate::placement::complete_part(&mut part, &cat);
+                    }
+                }
                 self.apply(vec![json!({"op": "add", "part": part})])
             }
             "add_wire" => self.apply(vec![json!({"op": "wire", "a": a.get("a"), "b": a.get("b"), "via": a.get("via")})]),

@@ -11,6 +11,7 @@ pub mod mcp;
 pub mod ngspice;
 pub mod models_cmd;
 pub mod parts_cmd;
+pub mod placement;
 pub mod relay;
 pub mod render;
 pub mod report;

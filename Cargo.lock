@@ -367,6 +367,7 @@ dependencies = [
  "bs-ngspice",
  "bs-parts",
  "bs-verify",
+ "regex",
  "serde",
  "serde_json",
  "static_vcruntime",
