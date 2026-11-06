@@ -84,5 +84,11 @@
     {"label":"SW","kind":"v","at":[42,8]},
     {"label":"V load","kind":"v","at":[58,8]},
     {"label":"I Lr","kind":"i","part":"LR"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,5],"text":"U1 drives S1 and S2 at 50 % duty with\n100 ns dead time. fmin and fmax are\npinned at 100.7 kHz, the resonance.","explain":true},
+    {"kind":"text","at":[24,20],"text":"S1 (high) and S2 (low) with body diodes D1 and D2\nmake a square wave on SW from the 100 V bus. VBT\nfloats 12 V on SW for the high-side drive.","explain":true},
+    {"kind":"text","at":[44,10],"text":"LR (50 uH) and CR (50 nF)\nresonate at 1 / (2 pi sqrt(LR\nCR)) = 100.7 kHz. LM (250 uH)\nand RL (100 ohm) in parallel.\nLoad peak 58.5 V.","explain":true},
+    {"kind":"text","at":[2,23],"text":"CC, RG, CSS and RRT sit on\nthe controller's COMP, GATE,\nSS and RT pins.","explain":true}
   ]
 }

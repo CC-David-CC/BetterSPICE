@@ -42,5 +42,11 @@
     {"label":"SW","kind":"v","at":[20,9]},
     {"label":"FB","kind":"v","at":[29,13]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,19],"text":"U1 is a buck IC with its own switch (500 kHz, 3 A limit). It\nsoft-starts in 1 ms and holds FB at 0.8 V.","explain":true},
+    {"kind":"text","at":[21,4],"text":"CBST (100 nF) powers the high-\nside driver. D1 carries the L1\n(10 uH) current while the switch\nis off: ripple about 0.5 A.","explain":true},
+    {"kind":"text","at":[25,7],"text":"R1 / R2 set 0.8 V x\n(1 + 31.6k / 10k) =\n3.33 V.","explain":true},
+    {"kind":"text","at":[31,3],"text":"RL1 (6.6 ohm) draws\n0.5 A. At 4 ms VS1\ncloses S1 and RL2\n(11 ohm) adds 0.3 A:\n0.8 A in total.","explain":true}
   ]
 }

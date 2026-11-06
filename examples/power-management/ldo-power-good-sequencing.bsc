@@ -46,5 +46,10 @@
     {"label":"PG1","kind":"v","at":[17,7]},
     {"label":"PG2","kind":"v","at":[17,17]},
     {"label":"EN1","kind":"v","at":[28,5]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,10],"text":"VEN enables U1 at 1 ms;\nits 0.5 A limit charges\nC1 (470 uF) and RL1.","explain":true},
+    {"kind":"text","at":[13,19],"text":"PG1 is open drain:\nRPG1 (10k) pulls it\nup once V3V3 passes\n92 % (3.04 V). PG1\nis also U2's enable.","explain":true},
+    {"kind":"text","at":[3,20],"text":"U2 starts after PG1:\ncore after I/O. PG2\nsays both rails are\nup.","explain":true}
   ]
 }

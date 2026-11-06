@@ -74,5 +74,11 @@
     {"label":"HO","kind":"v","at":[30,13]},
     {"label":"VB","kind":"v","at":[27,7]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,16],"text":"U1 is a 200 kHz\nvoltage-mode\ncontroller with a\n0.7 V reference.","explain":true},
+    {"kind":"text","at":[29,8],"text":"U2 drives the high-side\nNMOS M1. CB (100 nF) is\nrecharged from VDD\nthrough U2's bootstrap\ndiode while SW is low.","explain":true},
+    {"kind":"text","at":[47,9],"text":"HO rides on SW: it swings from 0\nup to 23.9 V while SW reaches 12\nV, so M1 keeps about 12 V of\ngate drive. D1 freewheels L1.","explain":true},
+    {"kind":"text","at":[51,24],"text":"R1 / R2 set 0.7 V x\n(1 + 37.4k / 10k) =\n3.32 V. RL (3.3 ohm)\ndraws 1 A.","explain":true}
   ]
 }

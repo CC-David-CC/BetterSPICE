@@ -62,5 +62,10 @@
     {"label":"SW","kind":"v","at":[28,4]},
     {"label":"COMP","kind":"v","at":[4,20]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13,18],"text":"U1 compares COMP with a 2 V\nsawtooth at 100 kHz: duty =\n(COMP - 0.5 V) / 2 V. CC\n(680 nF) sets a slow loop;\nCSS soft-starts.","explain":true},
+    {"kind":"text","at":[20,9],"text":"S1 chops 12 V, D1\nfreewheels L1 (47 uH). D\n= 5 / 12 = 42 %, so COMP\nsettles near 1.33 V.","explain":true},
+    {"kind":"text","at":[29,14],"text":"R1 / R2 set 0.8 V x (1 + 52.5k /\n10k) = 5.0 V into RL (5 ohm).","explain":true}
   ]
 }

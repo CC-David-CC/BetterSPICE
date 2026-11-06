@@ -25,5 +25,9 @@
     {"label":"ON","kind":"v","at":[5,9]},
     {"label":"V out","kind":"v","at":[20,8]},
     {"label":"I in","kind":"i","part":"U1","pin":0}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,2],"text":"VON raises ON at 2 ms. U1 ramps V out\nover its 1 ms rise time instead of\nconnecting 5 V at once.","explain":true},
+    {"kind":"text","at":[14,5],"text":"Inrush = C dV/dt = 100 uF x 5 V\n/ 1 ms = 0.5 A, on top of the\n0.5 A load (RL 10 ohm).","explain":true}
   ]
 }

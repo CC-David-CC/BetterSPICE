@@ -46,5 +46,10 @@
     {"label":"VBUS","kind":"v","at":[9,3]},
     {"label":"3.3 V rail","kind":"v","at":[31,3]},
     {"label":"I out","kind":"i","part":"U1","pin":1}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,15],"text":"RCC1 and RCC2 (5.1k on CC1 /\nCC2) tell the host this is a\nsink, so it puts 5 V on VBUS.\nVUSB stands for the host.","explain":true},
+    {"kind":"text","at":[20,10],"text":"U1 (AMS1117-3.3, 1.1 V dropout) makes\n3.3 V from VBUS: 3.296 V in the run.\nCIN 10 uF, COUT 22 uF.","explain":true},
+    {"kind":"text","at":[29,15],"text":"RL1 (33 ohm) draws 100 mA. At 5 ms VS1\ncloses S1 and RL2 (15 ohm) adds 220\nmA: 320 mA, and the rail dips briefly.","explain":true}
   ]
 }

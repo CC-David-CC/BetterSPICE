@@ -65,5 +65,11 @@
     {"label":"CS","kind":"v","at":[27,12]},
     {"label":"COMP","kind":"v","at":[4,20]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,5],"text":"A boost stage: M1 on charges L1\n(22 uH) from 12 V, D1 passes it\nto C1. D = 1 - 12 / 24 = 50 %.","explain":true},
+    {"kind":"text","at":[15,12],"text":"U1 turns M1 on each\nclock and off when CS\nacross RS (0.1 ohm)\nreaches its limit: the\npeak is 2.4 A, 0.24 V.","explain":true},
+    {"kind":"text","at":[13,18],"text":"R1 / R2 set 2.5 V x (1 + 86.4k /\n10k) = 24 V. RC, CC and CP\ncompensate the error amplifier.","explain":true},
+    {"kind":"text","at":[7,30],"text":"CSS gives the 2 ms soft start;\nRRT sets the timing.","explain":true}
   ]
 }

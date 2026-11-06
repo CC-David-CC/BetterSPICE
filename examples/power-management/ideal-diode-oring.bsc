@@ -32,5 +32,10 @@
     {"label":"V out","kind":"v","at":[22,16]},
     {"label":"I adapter","kind":"i","part":"U1","pin":0},
     {"label":"I battery","kind":"i","part":"U2","pin":0}
+  ],
+  "graphics": [
+    {"kind":"text","at":[17,5],"text":"VAD is the 12 V adapter.\nIt unplugs at 10 ms and\nreturns at 20 ms. U1\npasses it to VOUT while\nit is the higher.","explain":true},
+    {"kind":"text","at":[17,12],"text":"B1 is an 11.1 V battery.\nU2 turns on when VADAPT\nfalls under it, and U1\nblocks so the battery\ncannot feed the adapter.","explain":true},
+    {"kind":"text","at":[17,9],"text":"COUT (47 uF) bridges the\nswap: VOUT dips to 11.0\nV. RL is 12 ohm.","explain":true}
   ]
 }

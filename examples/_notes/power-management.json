@@ -1,0 +1,260 @@
+{
+ "ams1117-from-usb": [
+  {
+   "at": [
+    12,
+    15
+   ],
+   "text": "RCC1 and RCC2 (5.1k on CC1 /\nCC2) tell the host this is a\nsink, so it puts 5 V on VBUS.\nVUSB stands for the host."
+  },
+  {
+   "at": [
+    20,
+    10
+   ],
+   "text": "U1 (AMS1117-3.3, 1.1 V dropout) makes\n3.3 V from VBUS: 3.296 V in the run.\nCIN 10 uF, COUT 22 uF."
+  },
+  {
+   "at": [
+    29,
+    15
+   ],
+   "text": "RL1 (33 ohm) draws 100 mA. At 5 ms VS1\ncloses S1 and RL2 (15 ohm) adds 220\nmA: 320 mA, and the rail dips briefly."
+  }
+ ],
+ "buck-ic-12v-to-3v3-load-step": [
+  {
+   "at": [
+    2,
+    19
+   ],
+   "text": "U1 is a buck IC with its own switch (500 kHz, 3 A limit). It\nsoft-starts in 1 ms and holds FB at 0.8 V."
+  },
+  {
+   "at": [
+    21,
+    4
+   ],
+   "text": "CBST (100 nF) powers the high-\nside driver. D1 carries the L1\n(10 uH) current while the switch\nis off: ripple about 0.5 A."
+  },
+  {
+   "at": [
+    25,
+    7
+   ],
+   "text": "R1 / R2 set 0.8 V x\n(1 + 31.6k / 10k) =\n3.33 V."
+  },
+  {
+   "at": [
+    31,
+    3
+   ],
+   "text": "RL1 (6.6 ohm) draws\n0.5 A. At 4 ms VS1\ncloses S1 and RL2\n(11 ohm) adds 0.3 A:\n0.8 A in total."
+  }
+ ],
+ "ideal-diode-oring": [
+  {
+   "at": [
+    17,
+    5
+   ],
+   "text": "VAD is the 12 V adapter.\nIt unplugs at 10 ms and\nreturns at 20 ms. U1\npasses it to VOUT while\nit is the higher."
+  },
+  {
+   "at": [
+    17,
+    12
+   ],
+   "text": "B1 is an 11.1 V battery.\nU2 turns on when VADAPT\nfalls under it, and U1\nblocks so the battery\ncannot feed the adapter."
+  },
+  {
+   "at": [
+    17,
+    9
+   ],
+   "text": "COUT (47 uF) bridges the\nswap: VOUT dips to 11.0\nV. RL is 12 ohm."
+  }
+ ],
+ "ldo-power-good-sequencing": [
+  {
+   "at": [
+    11,
+    10
+   ],
+   "text": "VEN enables U1 at 1 ms;\nits 0.5 A limit charges\nC1 (470 uF) and RL1."
+  },
+  {
+   "at": [
+    13,
+    19
+   ],
+   "text": "PG1 is open drain:\nRPG1 (10k) pulls it\nup once V3V3 passes\n92 % (3.04 V). PG1\nis also U2's enable."
+  },
+  {
+   "at": [
+    3,
+    20
+   ],
+   "text": "U2 starts after PG1:\ncore after I/O. PG2\nsays both rails are\nup."
+  }
+ ],
+ "llc-half-bridge-resonance": [
+  {
+   "at": [
+    6,
+    5
+   ],
+   "text": "U1 drives S1 and S2 at 50 % duty with\n100 ns dead time. fmin and fmax are\npinned at 100.7 kHz, the resonance."
+  },
+  {
+   "at": [
+    24,
+    20
+   ],
+   "text": "S1 (high) and S2 (low) with body diodes D1 and D2\nmake a square wave on SW from the 100 V bus. VBT\nfloats 12 V on SW for the high-side drive."
+  },
+  {
+   "at": [
+    44,
+    10
+   ],
+   "text": "LR (50 uH) and CR (50 nF)\nresonate at 1 / (2 pi sqrt(LR\nCR)) = 100.7 kHz. LM (250 uH)\nand RL (100 ohm) in parallel.\nLoad peak 58.5 V."
+  },
+  {
+   "at": [
+    2,
+    23
+   ],
+   "text": "CC, RG, CSS and RRT sit on\nthe controller's COMP, GATE,\nSS and RT pins."
+  }
+ ],
+ "load-switch-soft-start": [
+  {
+   "at": [
+    8,
+    2
+   ],
+   "text": "VON raises ON at 2 ms. U1 ramps V out\nover its 1 ms rise time instead of\nconnecting 5 V at once."
+  },
+  {
+   "at": [
+    14,
+    5
+   ],
+   "text": "Inrush = C dV/dt = 100 uF x 5 V\n/ 1 ms = 0.5 A, on top of the\n0.5 A load (RL 10 ohm)."
+  }
+ ],
+ "pfc-transition-mode-boost": [
+  {
+   "at": [
+    4,
+    10
+   ],
+   "text": "V1 is 120 V rms, 50\nHz. B1 rectifies it;\nRF (1 Mohm) ties AC2\nto ground."
+  },
+  {
+   "at": [
+    9,
+    21
+   ],
+   "text": "RSH (0.1 ohm) turns the inductor current into a\nvoltage; E1 amplifies it by 10 for the ZCD pin: the\nnext cycle starts when it hits zero."
+  },
+  {
+   "at": [
+    33,
+    20
+   ],
+   "text": "COMP is held at 1.5 V by\nVC, so every on-time is\n5 us. The peak current\nis Vin x 5 us / 500 uH =\n1.7 A at the line peak."
+  },
+  {
+   "at": [
+    36,
+    5
+   ],
+   "text": "L1, M1, D1 form the boost stage into VO (400\nV, the bus capacitor). The average current\nfollows the line: power factor close to 1."
+  }
+ ],
+ "tl494-buck-12v-to-5v": [
+  {
+   "at": [
+    13,
+    18
+   ],
+   "text": "U1 compares COMP with a 2 V\nsawtooth at 100 kHz: duty =\n(COMP - 0.5 V) / 2 V. CC\n(680 nF) sets a slow loop;\nCSS soft-starts."
+  },
+  {
+   "at": [
+    20,
+    9
+   ],
+   "text": "S1 chops 12 V, D1\nfreewheels L1 (47 uH). D\n= 5 / 12 = 42 %, so COMP\nsettles near 1.33 V."
+  },
+  {
+   "at": [
+    29,
+    14
+   ],
+   "text": "R1 / R2 set 0.8 V x (1 + 52.5k /\n10k) = 5.0 V into RL (5 ohm)."
+  }
+ ],
+ "tps40200-buck-bootstrap-driver": [
+  {
+   "at": [
+    4,
+    16
+   ],
+   "text": "U1 is a 200 kHz\nvoltage-mode\ncontroller with a\n0.7 V reference."
+  },
+  {
+   "at": [
+    29,
+    8
+   ],
+   "text": "U2 drives the high-side\nNMOS M1. CB (100 nF) is\nrecharged from VDD\nthrough U2's bootstrap\ndiode while SW is low."
+  },
+  {
+   "at": [
+    47,
+    9
+   ],
+   "text": "HO rides on SW: it swings from 0\nup to 23.9 V while SW reaches 12\nV, so M1 keeps about 12 V of\ngate drive. D1 freewheels L1."
+  },
+  {
+   "at": [
+    51,
+    24
+   ],
+   "text": "R1 / R2 set 0.7 V x\n(1 + 37.4k / 10k) =\n3.32 V. RL (3.3 ohm)\ndraws 1 A."
+  }
+ ],
+ "uc3843-boost-12v-to-24v": [
+  {
+   "at": [
+    16,
+    5
+   ],
+   "text": "A boost stage: M1 on charges L1\n(22 uH) from 12 V, D1 passes it\nto C1. D = 1 - 12 / 24 = 50 %."
+  },
+  {
+   "at": [
+    15,
+    12
+   ],
+   "text": "U1 turns M1 on each\nclock and off when CS\nacross RS (0.1 ohm)\nreaches its limit: the\npeak is 2.4 A, 0.24 V."
+  },
+  {
+   "at": [
+    13,
+    18
+   ],
+   "text": "R1 / R2 set 2.5 V x (1 + 86.4k /\n10k) = 24 V. RC, CC and CP\ncompensate the error amplifier."
+  },
+  {
+   "at": [
+    7,
+    30
+   ],
+   "text": "CSS gives the 2 ms soft start;\nRRT sets the timing."
+  }
+ ]
+}

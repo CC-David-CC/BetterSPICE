@@ -71,5 +71,11 @@
     {"label":"GATE","kind":"v","at":[46,10]},
     {"label":"ZCD","kind":"v","at":[20,13]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,10],"text":"V1 is 120 V rms, 50\nHz. B1 rectifies it;\nRF (1 Mohm) ties AC2\nto ground.","explain":true},
+    {"kind":"text","at":[9,21],"text":"RSH (0.1 ohm) turns the inductor current into a\nvoltage; E1 amplifies it by 10 for the ZCD pin: the\nnext cycle starts when it hits zero.","explain":true},
+    {"kind":"text","at":[33,20],"text":"COMP is held at 1.5 V by\nVC, so every on-time is\n5 us. The peak current\nis Vin x 5 us / 500 uH =\n1.7 A at the line peak.","explain":true},
+    {"kind":"text","at":[36,5],"text":"L1, M1, D1 form the boost stage into VO (400\nV, the bus capacitor). The average current\nfollows the line: power factor close to 1.","explain":true}
   ]
 }
