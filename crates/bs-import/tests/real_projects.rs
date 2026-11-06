@@ -196,3 +196,31 @@ fn easyeda_projects_match_their_pcb() {
     eprintln!("{ok} of {compared} EasyEDA projects match their PCB exactly");
     assert!(ok as f64 >= 0.9 * compared as f64, "{ok} of {compared}");
 }
+
+/// KiCad's own simulation demos: no import adds a supply that a source already makes (generic_opamp_bip and mult_vca810
+/// draw a source with its + pin on ground and its - pin on the -5V rail; the import added a second -5 V source there and
+/// the engine refused the circuit with E_VSRC_LOOP).
+#[test]
+fn kicad_simulation_demos_have_no_source_loops() {
+    let root = Path::new(r"C:\Program Files\KiCad\10.0\share\kicad\demos\simulation");
+    let Ok(rd) = std::fs::read_dir(root) else {
+        eprintln!("KiCad demos not installed: skipped");
+        return;
+    };
+    let mut checked = 0;
+    for e in rd.flatten() {
+        let dir = e.path();
+        let Some(f) = std::fs::read_dir(&dir).ok().and_then(|r| r.flatten().map(|x| x.path()).find(|p| p.extension().and_then(|x| x.to_str()) == Some("kicad_pro"))) else { continue };
+        let sch = f.with_extension("kicad_sch");
+        let Ok(bytes) = std::fs::read(&sch) else { continue };
+        let files = DirFiles { root: dir.clone() };
+        let name = sch.file_name().unwrap().to_string_lossy().into_owned();
+        let Ok(r) = import(&name, &bytes, &files, &Options::default()) else { continue };
+        if let Err(d) = bs_engine::load(&r.doc.to_string()) {
+            let loops: Vec<String> = d.iter().filter(|x| x.code == "E_VSRC_LOOP").map(|x| x.message.clone()).collect();
+            assert!(loops.is_empty(), "{}: {loops:?}", sch.display());
+        }
+        checked += 1;
+    }
+    eprintln!("{checked} KiCad simulation demos checked");
+}

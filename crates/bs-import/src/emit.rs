@@ -663,7 +663,12 @@ fn add_supplies(ir: &Ir, nl: &Netlist, docs: &mut [EDoc], diags: &mut Vec<Diag>)
             for (k, &n) in p.nets.iter().enumerate() {
                 let nm = names.get(k).map(|s| s.to_ascii_uppercase()).unwrap_or_default();
                 match p.ty.as_str() {
-                    "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" | "psu_module" if k == 0 => {
+                    // either pin of a two-pin source sets a rail: a source drawn with its + pin on ground and its - pin on
+                    // the -5V rail drives that rail (KiCad's generic_opamp_bip demo got a second -5 V source: a source loop)
+                    "vdc" | "vsin" | "vpulse" | "vpwl" | "battery" => {
+                        driven.insert(n);
+                    }
+                    "psu_module" if k == 0 => {
                         driven.insert(n);
                     }
                     "ldo" | "reg" | "loadsw" | "boostic" | "chgctl" | "charger" if nm == "OUT" || nm == "VOUT" || nm == "BAT" => {
