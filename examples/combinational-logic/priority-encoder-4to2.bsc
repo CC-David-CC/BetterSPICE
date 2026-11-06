@@ -56,5 +56,9 @@
     {"label":"A1","kind":"v","at":[23,14]},
     {"label":"A0","kind":"v","at":[47,22]},
     {"label":"V","kind":"v","at":[35,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,11],"text":"4-to-2 priority encoder: the highest active request I3..I0 sets A1 A0.\nAll 16 request patterns run, 0.5 ms each (8 ms in all).","explain":true},
+    {"kind":"text","at":[20,40],"text":"O1: A1 = I3 or I2 (D1 green).\nN2 + T + O0: A0 = I3 or (I1 and not I2) (D0 yellow).\nOV (OR4): V is high when any request is active (DV red).","explain":true}
   ]
 }

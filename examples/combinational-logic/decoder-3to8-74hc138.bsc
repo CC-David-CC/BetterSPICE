@@ -83,5 +83,9 @@
     {"label":"Y5","kind":"v","at":[33,21]},
     {"label":"Y6","kind":"v","at":[33,19]},
     {"label":"Y7","kind":"v","at":[33,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,16],"text":"74HC138 3-to-8 decoder: A, B, C (1 kHz, 500 Hz,\n250 Hz) count 0 to 7, 0.5 ms per code, 4 ms in all.\nExactly one of Y0..Y7 goes low for each code.\nG1, nG2A and nG2B are tied active, so the\nchip is always enabled.","explain":true},
+    {"kind":"text","at":[3,26],"text":"Each LED sits between VCC and one output (330 ohm),\nso it lights when its output is low: the lit LED\nwalks from D0 to D7 as the code counts.","explain":true}
   ]
 }

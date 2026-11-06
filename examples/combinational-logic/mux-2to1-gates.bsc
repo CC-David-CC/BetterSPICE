@@ -37,5 +37,9 @@
     {"label":"D1","kind":"v","at":[11,19]},
     {"label":"S","kind":"v","at":[11,28]},
     {"label":"Y","kind":"v","at":[41,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,5],"text":"2-to-1 multiplexer: Y = D1 when S is high, D0 when S is low.\nD0 2 kHz, D1 700 Hz; S (125 Hz) flips the source every 4 ms.","explain":true},
+    {"kind":"text","at":[17,24],"text":"MN inverts S. MA0 passes D0 when S is low,\nMA1 passes D1 when S is high; MO (OR) merges them.","explain":true}
   ]
 }

@@ -46,5 +46,10 @@
     {"label":"Cin","kind":"v","at":[9,30]},
     {"label":"SUM","kind":"v","at":[33,14]},
     {"label":"COUT","kind":"v","at":[45,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,7],"text":"Full adder: adds A + B + CIN (1 kHz, 500 Hz, 250 Hz).\nThe eight input combinations last 0.5 ms each, 4 ms in all.","explain":true},
+    {"kind":"text","at":[24,25],"text":"FX1 + FA1: first half adder, A xor B and A and B.\nFX2 + FA2: second half adder, adds CIN to that partial sum.\nFX2 gives SUM; FO1 (OR) merges both carries into COUT.","explain":true},
+    {"kind":"text","at":[24,30],"text":"D1 green shows SUM, D2 red shows COUT, each via 330 ohm.","explain":true}
   ]
 }

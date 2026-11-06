@@ -39,5 +39,9 @@
     {"label":"D2","kind":"v","at":[11,21]},
     {"label":"SEL","kind":"v","at":[11,30]},
     {"label":"BUS","kind":"v","at":[35,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[27,12],"text":"Two tri-state buffers share one wire BUS; SEL (125 Hz) enables\none at a time. BUS = D1 (4 kHz) while SEL is low, D2 (1 kHz)\nwhile SEL is high.","explain":true},
+    {"kind":"text","at":[24,33],"text":"B1 is on while SEL is low; inverter N flips SEL so B2 is on while it is high.\nThe other buffer floats (high impedance); RP (100 kohm) is a weak\npull-down on BUS. Never enable both at once: they would fight.","explain":true}
   ]
 }

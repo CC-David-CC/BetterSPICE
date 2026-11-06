@@ -55,5 +55,9 @@
     {"label":"C","kind":"v","at":[21,33]},
     {"label":"Y","kind":"v","at":[33,29]},
     {"label":"W","kind":"v","at":[33,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[36,13.5],"text":"74HC151 8-to-1 multiplexer: A, B, C (1 kHz, 500 Hz, 250 Hz)\ncount the select code 0 to 7, 0.5 ms per code.","explain":true},
+    {"kind":"text","at":[36,17],"text":"Data inputs are tied to VCC or ground: D7..D0 = 1011 0010.\nY follows the selected bit: 0, 1, 0, 0, 1, 1, 0, 1 over 4 ms.\nD1 green shows Y, D2 red shows W = not Y.","explain":true}
   ]
 }

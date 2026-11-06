@@ -35,5 +35,9 @@
     {"label":"B","kind":"v","at":[9,19]},
     {"label":"SUM","kind":"v","at":[21,12]},
     {"label":"CARRY","kind":"v","at":[21,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,5],"text":"Half adder: adds two bits A and B (A 1 kHz, B 500 Hz).\nThe four input pairs 00, 01, 10, 11 last 0.5 ms each, 2 ms in all.","explain":true},
+    {"kind":"text","at":[14,21],"text":"HX (XOR): SUM is high when exactly one input is high.\nHA (AND): CARRY is high only for A = B = 1.\nD1 green shows SUM, D2 red shows CARRY, each via 330 ohm.","explain":true}
   ]
 }

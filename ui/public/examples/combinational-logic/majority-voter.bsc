@@ -37,5 +37,9 @@
     {"label":"B","kind":"v","at":[11,21]},
     {"label":"C","kind":"v","at":[11,30]},
     {"label":"Y","kind":"v","at":[35,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,11.5],"text":"Majority voter: Y = AB + BC + AC (A 1 kHz, B 500 Hz, C 250 Hz).\nY is high whenever at least two of the three inputs are high.","explain":true},
+    {"kind":"text","at":[24,30],"text":"G1, G2, G3 (AND) test the pairs AB, BC and AC.\nO (3-input OR) is high if any pair is high, so one wrong\ninput can never change Y: triple modular redundancy.","explain":true}
   ]
 }

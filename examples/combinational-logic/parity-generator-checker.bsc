@@ -53,5 +53,10 @@
     {"label":"P","kind":"v","at":[35,14]},
     {"label":"ERR","kind":"v","at":[11,39]},
     {"label":"FLAG","kind":"v","at":[59,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,7],"text":"Even parity: D0, D1, D2 (1 kHz, 500, 250 Hz) get a parity bit P\nso D0 D1 D2 P always holds an even number of ones.","explain":true},
+    {"kind":"text","at":[17,31],"text":"X1, X2 (XOR tree): P = D0 xor D1 xor D2 (D1 green shows P).\nXE: ERR (125 Hz) flips D1 on its way to the checker.\nC1, C2, C3 re-XOR D0, D1', D2 and P: FLAG is high on odd parity.","explain":true},
+    {"kind":"text","at":[41,38],"text":"FLAG (D2 red) lights for every word while ERR is high.","explain":true}
   ]
 }

@@ -65,5 +65,10 @@
     {"label":"A>B","kind":"v","at":[47,27]},
     {"label":"A=B","kind":"v","at":[47,35]},
     {"label":"A<B","kind":"v","at":[59,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,12],"text":"2-bit magnitude comparator: A1A0 against B1B0, all 16 input pairs\nin turn. Exactly one of three LEDs lights: A > B, A = B or A < B.","explain":true},
+    {"kind":"text","at":[49,41],"text":"X1, X0 (XNOR): bit pairs equal. G1: A1 wins at\nthe top bit. G2 (AND3): top bits equal and A0 wins.\nOG (OR) = A > B; EQ (AND) = X1 and X0;\nLT (NOR) = neither.","explain":true},
+    {"kind":"text","at":[62,36],"text":"D1 green: A > B\nD2 yellow: A = B\nD3 red: A < B","explain":true}
   ]
 }

@@ -1,0 +1,528 @@
+{
+ "half-adder": [
+  {
+   "at": [
+    9,
+    5
+   ],
+   "text": "Half adder: adds two bits A and B (A 1 kHz, B 500 Hz).\nThe four input pairs 00, 01, 10, 11 last 0.5 ms each, 2 ms in all."
+  },
+  {
+   "at": [
+    14,
+    21
+   ],
+   "text": "HX (XOR): SUM is high when exactly one input is high.\nHA (AND): CARRY is high only for A = B = 1.\nD1 green shows SUM, D2 red shows CARRY, each via 330 ohm."
+  }
+ ],
+ "full-adder": [
+  {
+   "at": [
+    9,
+    7
+   ],
+   "text": "Full adder: adds A + B + CIN (1 kHz, 500 Hz, 250 Hz).\nThe eight input combinations last 0.5 ms each, 4 ms in all."
+  },
+  {
+   "at": [
+    24,
+    25
+   ],
+   "text": "FX1 + FA1: first half adder, A xor B and A and B.\nFX2 + FA2: second half adder, adds CIN to that partial sum.\nFX2 gives SUM; FO1 (OR) merges both carries into COUT."
+  },
+  {
+   "at": [
+    24,
+    30
+   ],
+   "text": "D1 green shows SUM, D2 red shows COUT, each via 330 ohm."
+  }
+ ],
+ "majority-voter": [
+  {
+   "at": [
+    26,
+    11.5
+   ],
+   "text": "Majority voter: Y = AB + BC + AC (A 1 kHz, B 500 Hz, C 250 Hz).\nY is high whenever at least two of the three inputs are high."
+  },
+  {
+   "at": [
+    24,
+    30
+   ],
+   "text": "G1, G2, G3 (AND) test the pairs AB, BC and AC.\nO (3-input OR) is high if any pair is high, so one wrong\ninput can never change Y: triple modular redundancy."
+  }
+ ],
+ "mux-2to1-gates": [
+  {
+   "at": [
+    11,
+    5
+   ],
+   "text": "2-to-1 multiplexer: Y = D1 when S is high, D0 when S is low.\nD0 2 kHz, D1 700 Hz; S (125 Hz) flips the source every 4 ms."
+  },
+  {
+   "at": [
+    17,
+    24
+   ],
+   "text": "MN inverts S. MA0 passes D0 when S is low,\nMA1 passes D1 when S is high; MO (OR) merges them."
+  }
+ ],
+ "all-gates-truth-table": [
+  {
+   "at": [
+    9,
+    5
+   ],
+   "text": "Two square waves, A (1 kHz) and B (500 Hz), feed six gates.\nEach LED is lit for the input pairs where its gate output is high."
+  },
+  {
+   "at": [
+    14,
+    31
+   ],
+   "text": "U1 AND: lit only for A = B = 1 (D1 red).\nU2 OR: dark only for A = B = 0 (D2 green).\nU3 NAND: dark only for A = B = 1 (D3 yellow)."
+  },
+  {
+   "at": [
+    37,
+    31
+   ],
+   "text": "U4 NOR: lit only for A = B = 0 (D4 blue).\nU5 XOR: lit when A and B differ (D5 orange).\nU6 XNOR: lit when A = B (D6 white)."
+  }
+ ],
+ "demux-1to4-gates": [
+  {
+   "at": [
+    11,
+    28.5
+   ],
+   "text": "DIN (2 kHz) goes only to the output\npicked by S1 S0 (S0 250 Hz, S1 125 Hz).\nN0, N1 invert S0, S1 so each AND3\n(A0..A3) opens for one code only.\nThe addressed LED flickers with the\ndata; the other three stay dark."
+  }
+ ],
+ "gray-to-binary": [
+  {
+   "at": [
+    1,
+    5
+   ],
+   "text": "Counter UC feeds a binary-to-Gray stage, then a Gray-to-binary\nstage that undoes it: the R LEDs follow the B bits of the counter."
+  },
+  {
+   "at": [
+    10,
+    32
+   ],
+   "text": "Gray stage: G3 = B3 (buffer GB),\nG2, G1, G0 = XOR of neighbouring B bits."
+  },
+  {
+   "at": [
+    31,
+    32
+   ],
+   "text": "Converter: R3 = G3 (RB); RX2, RX1, RX0\nXOR the bit above with G: R2 = R3 xor G2, ..."
+  }
+ ],
+ "binary-to-gray": [
+  {
+   "at": [
+    1,
+    7
+   ],
+   "text": "Counter UC counts 0 to 15 at 1 kHz; the XOR stage turns it into Gray code."
+  },
+  {
+   "at": [
+    1,
+    25.5
+   ],
+   "text": "GB passes B3 as G3.\nGX2, GX1, GX0 XOR neighbouring\nbits: G2 = B3 xor B2,\nG1 = B2 xor B1, G0 = B1 xor B0.\nOnly one G LED changes per count."
+  }
+ ],
+ "multiplier-2x2": [
+  {
+   "at": [
+    25,
+    11.3
+   ],
+   "text": "2x2 multiplier: P3..P0 = A1A0 x B1B0 (A0 1 kHz, B1 125 Hz).\nAll 16 operand pairs run, 0.5 ms each; the largest is 3 x 3 = 1001."
+  },
+  {
+   "at": [
+    17,
+    38
+   ],
+   "text": "M00, M10, M01, M11 (AND): partial products A0B0, A1B0, A0B1, A1B1.\nH1X + H1A: half adder on the two middle products, giving P1 and a carry.\nH2X + H2A: half adder on that carry and A1B1, giving P2 and P3."
+  },
+  {
+   "at": [
+    53,
+    33
+   ],
+   "text": "D0 red .. D3 blue show P0..P3."
+  }
+ ],
+ "mux-4to1": [
+  {
+   "at": [
+    37,
+    10.5
+   ],
+   "text": "4-to-1 multiplexer: S0 (1 kHz) and S1 (500 Hz) count 0 to 3,\n0.5 ms per code. Y plays D0..D3 = 1, 0, 1, 1: high 1.5 ms of 2."
+  },
+  {
+   "at": [
+    37,
+    29
+   ],
+   "text": "N0, N1 invert the selects. A0..A3 (AND3) each open\nfor one code and carry one data bit (T0..T3, tied\nto VCC or ground). O (OR4) merges them into Y."
+  }
+ ],
+ "mux-8to1-74hc151": [
+  {
+   "at": [
+    36,
+    13.5
+   ],
+   "text": "74HC151 8-to-1 multiplexer: A, B, C (1 kHz, 500 Hz, 250 Hz)\ncount the select code 0 to 7, 0.5 ms per code."
+  },
+  {
+   "at": [
+    36,
+    17
+   ],
+   "text": "Data inputs are tied to VCC or ground: D7..D0 = 1011 0010.\nY follows the selected bit: 0, 1, 0, 0, 1, 1, 0, 1 over 4 ms.\nD1 green shows Y, D2 red shows W = not Y."
+  }
+ ],
+ "nand-universal": [
+  {
+   "at": [
+    14,
+    17
+   ],
+   "text": "Only NAND gates. A (1 kHz) and B (500 Hz) step\nthrough all four input pairs; each LED shows\none function rebuilt from NAND."
+  },
+  {
+   "at": [
+    32,
+    12
+   ],
+   "text": "U1: NAND with both inputs\ntied to A is NOT A (D1 red)."
+  },
+  {
+   "at": [
+    14,
+    25
+   ],
+   "text": "U2 + U3: NAND then NOT = AND (D2 green)."
+  },
+  {
+   "at": [
+    18,
+    35.2
+   ],
+   "text": "U4, U5 invert A and B, U6 NANDs them = A OR B (D3 yellow)."
+  }
+ ],
+ "parity-generator-checker": [
+  {
+   "at": [
+    11,
+    7
+   ],
+   "text": "Even parity: D0, D1, D2 (1 kHz, 500, 250 Hz) get a parity bit P\nso D0 D1 D2 P always holds an even number of ones."
+  },
+  {
+   "at": [
+    17,
+    31
+   ],
+   "text": "X1, X2 (XOR tree): P = D0 xor D1 xor D2 (D1 green shows P).\nXE: ERR (125 Hz) flips D1 on its way to the checker.\nC1, C2, C3 re-XOR D0, D1', D2 and P: FLAG is high on odd parity."
+  },
+  {
+   "at": [
+    41,
+    38
+   ],
+   "text": "FLAG (D2 red) lights for every word while ERR is high."
+  }
+ ],
+ "priority-encoder-4to2": [
+  {
+   "at": [
+    26,
+    11
+   ],
+   "text": "4-to-2 priority encoder: the highest active request I3..I0 sets A1 A0.\nAll 16 request patterns run, 0.5 ms each (8 ms in all)."
+  },
+  {
+   "at": [
+    20,
+    40
+   ],
+   "text": "O1: A1 = I3 or I2 (D1 green).\nN2 + T + O0: A0 = I3 or (I1 and not I2) (D0 yellow).\nOV (OR4): V is high when any request is active (DV red)."
+  }
+ ],
+ "ripple-carry-adder-4bit": [
+  {
+   "at": [
+    9,
+    27
+   ],
+   "text": "4-bit ripple-carry adder: S = 6 + B. A is fixed at 0110,\nUC counts B from 0 to 15 at 1 kHz (1 ms per count).\nThe carry ripples C1, C2, C3 through all four Bit boxes,\nso a long adder has to wait for the slowest stage."
+  },
+  {
+   "at": [
+    9,
+    36
+   ],
+   "text": "Each Bit box is one full adder: two XOR, two AND and one OR.\nA is tied to VCC (1) or ground (0) inside; Bit 0 has no carry in.\nLEDs: S0 red, S1 green, S2 yellow, S3 blue; DC (white) = C4."
+  },
+  {
+   "sheet": "Bit 0",
+   "at": [
+    5,
+    25
+   ],
+   "text": "F0X1 + F0A1: half adder on B0 and A0 (tied low).\nF0X2 + F0A2: adds the carry in, also tied low, giving S0.\nF0O1 merges the carries into C1 for Bit 1."
+  },
+  {
+   "sheet": "Bit 1",
+   "at": [
+    4,
+    15
+   ],
+   "text": "F1X1 + F1A1: half adder on B1 and A1 (tied to VCC = 1).\nF1X2 + F1A2: adds the carry C1 from Bit 0, giving S1.\nF1O1 merges the two carries into C2."
+  },
+  {
+   "sheet": "Bit 2",
+   "at": [
+    4,
+    15
+   ],
+   "text": "F2X1 + F2A1: half adder on B2 and A2 (tied to VCC = 1).\nF2X2 + F2A2: adds the carry C2 from Bit 1, giving S2.\nF2O1 merges the two carries into C3."
+  },
+  {
+   "sheet": "Bit 3",
+   "at": [
+    4,
+    15
+   ],
+   "text": "F3X1 + F3A1: half adder on B3 and A3 (tied to ground = 0).\nF3X2 + F3A2: adds the carry C3 from Bit 2, giving S3.\nF3O1 merges the two carries into C4."
+  }
+ ],
+ "tri-state-bus": [
+  {
+   "at": [
+    27,
+    12
+   ],
+   "text": "Two tri-state buffers share one wire BUS; SEL (125 Hz) enables\none at a time. BUS = D1 (4 kHz) while SEL is low, D2 (1 kHz)\nwhile SEL is high."
+  },
+  {
+   "at": [
+    24,
+    33
+   ],
+   "text": "B1 is on while SEL is low; inverter N flips SEL so B2 is on while it is high.\nThe other buffer floats (high impedance); RP (100 kohm) is a weak\npull-down on BUS. Never enable both at once: they would fight."
+  }
+ ],
+ "comparator-2bit": [
+  {
+   "at": [
+    26,
+    12
+   ],
+   "text": "2-bit magnitude comparator: A1A0 against B1B0, all 16 input pairs\nin turn. Exactly one of three LEDs lights: A > B, A = B or A < B."
+  },
+  {
+   "at": [
+    49,
+    41
+   ],
+   "text": "X1, X0 (XNOR): bit pairs equal. G1: A1 wins at\nthe top bit. G2 (AND3): top bits equal and A0 wins.\nOG (OR) = A > B; EQ (AND) = X1 and X0;\nLT (NOR) = neither."
+  },
+  {
+   "at": [
+    62,
+    36
+   ],
+   "text": "D1 green: A > B\nD2 yellow: A = B\nD3 red: A < B"
+  }
+ ],
+ "bcd-to-7segment-4511": [
+  {
+   "at": [
+    5,
+    5
+   ],
+   "text": "UC counts at 1 kHz; the CD4511 decodes the BCD word to segments a to g.\nDigits 0 to 9 show; counts 10 to 15 blank the display."
+  },
+  {
+   "at": [
+    29,
+    28
+   ],
+   "text": "Re, Rd, Rc, Rb, Ra, Rg, Rf: 330 ohm each limit one segment\nof the common-cathode display DS."
+  }
+ ],
+ "adder-subtractor-4bit": [
+  {
+   "at": [
+    21,
+    18
+   ],
+   "text": "Adder/subtractor: S = A + B while M is low,\nS = A - B while M is high. A is fixed at 0101 (5);\nUC counts B 0 to 15 at 1 kHz. M (31.25 Hz) is low\nfor 16 ms, then high for 16 ms."
+  },
+  {
+   "at": [
+    15,
+    37
+   ],
+   "text": "Each Bit box: an XOR (XB) flips B when M = 1, then a full adder\nadds fixed A, that B bit and the carry. M is also the carry in of Bit 0,\nso A + not B + 1 = A - B. LEDs show S0..S3; DC (white) lights on C4."
+  },
+  {
+   "sheet": "Bit 0",
+   "at": [
+    4,
+    23.5
+   ],
+   "text": "XB0: B0 xor M, inverts B when M = 1.\nF0X1 + F0A1: half adder of A0 (VCC = 1) and that bit.\nF0X2 + F0A2: add the carry in, which is M.\nF0O1 merges the carries into C1."
+  },
+  {
+   "sheet": "Bit 1",
+   "at": [
+    10,
+    23.5
+   ],
+   "text": "XB1: B1 xor M, inverts B when M = 1.\nF1X1 + F1A1: half adder of A1 (tied low = 0) and that bit.\nF1X2 + F1A2: add the carry C1.\nF1O1 merges the carries into C2."
+  },
+  {
+   "sheet": "Bit 2",
+   "at": [
+    4,
+    23.5
+   ],
+   "text": "XB2: B2 xor M, inverts B when M = 1.\nF2X1 + F2A1: half adder of A2 (tied VCC = 1) and that bit.\nF2X2 + F2A2: add the carry C2.\nF2O1 merges the carries into C3."
+  },
+  {
+   "sheet": "Bit 3",
+   "at": [
+    10,
+    23.5
+   ],
+   "text": "XB3: B3 xor M, inverts B when M = 1.\nF3X1 + F3A1: half adder of A3 (tied low = 0) and that bit.\nF3X2 + F3A2: add the carry C3.\nF3O1 merges the carries into C4."
+  }
+ ],
+ "alu-slice-1bit": [
+  {
+   "at": [
+    20,
+    35
+   ],
+   "text": "1-bit ALU slice: A (2 kHz), B (1 kHz), CIN (500 Hz) and the\nselects S0 (250 Hz), S1 (125 Hz) sweep all 32 combinations.\nS1 S0 picks the result F: 00 AND, 01 OR, 10 XOR, 11 ADD\n(A + B + CIN, carry out on COUT). Open both boxes to see inside."
+  },
+  {
+   "at": [
+    40,
+    9
+   ],
+   "text": "Logic and adder: gates make A and B, A or B,\nA xor B (RA, RO, RX); a full adder gives the\nsum RS and the carry COUT."
+  },
+  {
+   "at": [
+    40,
+    23
+   ],
+   "text": "Selector: S1 S0 pass one of RA, RO, RX, RS\nto F, which drives the green LED."
+  },
+  {
+   "sheet": "Logic and adder",
+   "at": [
+    3,
+    14
+   ],
+   "text": "GA, GO, GX: AND, OR and XOR of A and B (RA, RO, RX).\nFX1 (A xor B) and FA1 (A and B), then FX2 and FA2: a full adder\nwith CIN. FX2 gives RS = A xor B xor CIN; FO1 gives COUT.\nRDC + DC (red) show COUT."
+  },
+  {
+   "sheet": "Selector",
+   "at": [
+    8,
+    34
+   ],
+   "text": "N0, N1 invert S0, S1. M0..M3 (AND3) each open for one S1 S0 code:\nM0 passes RA (00), M1 RO (01), M2 RX (10), M3 RS (11).\nOF (OR4) merges them into F; RDF + DF (green) light when F is high."
+  }
+ ],
+ "comparator-4bit": [
+  {
+   "at": [
+    8,
+    5
+   ],
+   "text": "4-bit magnitude comparator (7485 style): UC counts A from 0 to\n15 at 1 kHz, B is fixed at 1001 (9) by VCC and ground ties inside.\nA = B lights for one count, A > B for the six counts above it."
+  },
+  {
+   "at": [
+    33,
+    6
+   ],
+   "text": "Bits 0 and 1: XNOR gives E (bits equal),\nAND gives W (A bit is 1, B bit is 0)."
+  },
+  {
+   "at": [
+    56,
+    6
+   ],
+   "text": "Bits 2 and 3: the same for the top two bits."
+  },
+  {
+   "at": [
+    53,
+    26
+   ],
+   "text": "Decision: GT = W3 or (E3 W2) or\n(E3 E2 W1) or (E3 E2 E1 W0).\nEQ = all four E high. LT = neither.\nLEDs: D1 green GT, D2 yellow EQ, D3 red LT."
+  },
+  {
+   "sheet": "Bits 0 and 1",
+   "at": [
+    3,
+    26
+   ],
+   "text": "NB0, NB1 invert the B bit (B0 = 1 via VCC, B1 = 0 via ground).\nXE (XNOR): E = A bit equals B bit.\nGG (AND): W = A bit is 1 and B bit is 0, so A wins at this bit."
+  },
+  {
+   "sheet": "Bits 2 and 3",
+   "at": [
+    3,
+    26
+   ],
+   "text": "NB2, NB3 invert the B bit (B2 = 0 via ground, B3 = 1 via VCC).\nXE (XNOR): E = A bit equals B bit.\nGG (AND): W = A bit is 1 and B bit is 0, so A wins at this bit."
+  },
+  {
+   "sheet": "Decision",
+   "at": [
+    22,
+    10
+   ],
+   "text": "T2 = E3 and W2: A wins at bit 2 with the top bits equal.\nT1 = E3 E2 W1 and T0 = E3 E2 E1 W0 likewise.\nOG (OR4) with W3 gives GT = A > B.\nEQ (AND4): all four bits equal. LT (NOR) = neither."
+  }
+ ],
+ "decoder-3to8-74hc138": [
+  {
+   "at": [
+    3,
+    16
+   ],
+   "text": "74HC138 3-to-8 decoder: A, B, C (1 kHz, 500 Hz,\n250 Hz) count 0 to 7, 0.5 ms per code, 4 ms in all.\nExactly one of Y0..Y7 goes low for each code.\nG1, nG2A and nG2B are tied active, so the\nchip is always enabled."
+  },
+  {
+   "at": [
+    3,
+    26
+   ],
+   "text": "Each LED sits between VCC and one output (330 ohm),\nso it lights when its output is low: the lit LED\nwalks from D0 to D7 as the code counts."
+  }
+ ]
+}

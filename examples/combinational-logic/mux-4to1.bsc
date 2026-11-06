@@ -56,5 +56,9 @@
     {"label":"T2","kind":"v","at":[33,27]},
     {"label":"T3","kind":"v","at":[33,34]},
     {"label":"Y","kind":"v","at":[45,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[37,10.5],"text":"4-to-1 multiplexer: S0 (1 kHz) and S1 (500 Hz) count 0 to 3,\n0.5 ms per code. Y plays D0..D3 = 1, 0, 1, 1: high 1.5 ms of 2.","explain":true},
+    {"kind":"text","at":[37,29],"text":"N0, N1 invert the selects. A0..A3 (AND3) each open\nfor one code and carry one data bit (T0..T3, tied\nto VCC or ground). O (OR4) merges them into Y.","explain":true}
   ]
 }

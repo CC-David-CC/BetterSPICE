@@ -48,5 +48,11 @@
     {"label":"NOT A","kind":"v","at":[19,14]},
     {"label":"AND","kind":"v","at":[31,22]},
     {"label":"OR","kind":"v","at":[31,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,17],"text":"Only NAND gates. A (1 kHz) and B (500 Hz) step\nthrough all four input pairs; each LED shows\none function rebuilt from NAND.","explain":true},
+    {"kind":"text","at":[32,12],"text":"U1: NAND with both inputs\ntied to A is NOT A (D1 red).","explain":true},
+    {"kind":"text","at":[14,25],"text":"U2 + U3: NAND then NOT = AND (D2 green).","explain":true},
+    {"kind":"text","at":[18,35.2],"text":"U4, U5 invert A and B, U6 NANDs them = A OR B (D3 yellow).","explain":true}
   ]
 }

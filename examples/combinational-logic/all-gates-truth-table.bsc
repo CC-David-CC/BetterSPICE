@@ -65,5 +65,10 @@
     {"label":"XNOR","kind":"v","at":[43,26]},
     {"label":"A","kind":"v","at":[9,10]},
     {"label":"B","kind":"v","at":[9,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,5],"text":"Two square waves, A (1 kHz) and B (500 Hz), feed six gates.\nEach LED is lit for the input pairs where its gate output is high.","explain":true},
+    {"kind":"text","at":[14,31],"text":"U1 AND: lit only for A = B = 1 (D1 red).\nU2 OR: dark only for A = B = 0 (D2 green).\nU3 NAND: dark only for A = B = 1 (D3 yellow).","explain":true},
+    {"kind":"text","at":[37,31],"text":"U4 NOR: lit only for A = B = 0 (D4 blue).\nU5 XOR: lit when A and B differ (D5 orange).\nU6 XNOR: lit when A = B (D6 white).","explain":true}
   ]
 }
