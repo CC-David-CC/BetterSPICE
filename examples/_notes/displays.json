@@ -1,0 +1,146 @@
+{
+ "595-shift-register-led-bar": [
+  {
+   "at": [
+    21,
+    22
+   ],
+   "text": "VSER puts a single 1 into U1 (74HC595); each rising VCLK edge shifts it\none place. RCLK shares the clock, so the output latch shows the shift\nregister one clock late. R1..R8 (470 R) limit each LED of U2 to 5.8 mA."
+  },
+  {
+   "at": [
+    38,
+    14.5
+   ],
+   "text": "VCLK: 1 kHz.\nVSER: one 1 ms pulse\nevery 8 ms, so the lit\nLED restarts each 8 ms."
+  }
+ ],
+ "charlieplexing-3-pins-6-leds": [
+  {
+   "at": [
+    38,
+    29
+   ],
+   "text": "T0..T2 are tri-state buffers: for each step U1 sets one line high, one low\nand switches the third to Hi-Z. Each pair of lines carries two LEDs in\nopposite directions, so only one of the six LEDs conducts per step.\nU1 steps through all six at 6 kHz, so each LED is lit one step in six."
+  },
+  {
+   "at": [
+    54,
+    16
+   ],
+   "text": "R0..R5 (330 R) limit the lit LED to about 7 mA."
+  }
+ ],
+ "keypad-4x4-matrix-scan": [
+  {
+   "at": [
+    71.5,
+    31
+   ],
+   "text": "U1 raises column lines CL0..CL3 one\nat a time, 50 us each (5 kHz). A key\njoins its column to its row; RP0..RP3\n(10 k) hold the rows low. K12 is held:\nRW1 goes high only while CL2 is high,\nso U1 reports key 6 (0110) on Q3..Q0."
+  },
+  {
+   "at": [
+    75,
+    29.5
+   ],
+   "text": "DQ0..DQ3 show the code\nQ0 (red) .. Q3 (blue)."
+  },
+  {
+   "at": [
+    29,
+    8
+   ],
+   "text": "Keys: Kxy joins column line CLy (driven by U1) to row line RWx.\nK12, row 1 and column 2, is the one held down."
+  }
+ ],
+ "led-bar-graph-level-meter": [
+  {
+   "at": [
+    30,
+    42
+   ],
+   "text": "Nine 1 k resistors (RL0..RL8) split 5 V into eight thresholds 0.56 V\napart. Comparators C1..C8 compare VI with them; each drives one LED of B1\nthrough 330 R (8.8 mA), so the bar grows by one LED per 0.56 V."
+  },
+  {
+   "at": [
+    11,
+    24
+   ],
+   "text": "VI sweeps\n0 to 5 V and\nback in 20 ms."
+  }
+ ],
+ "led-matrix-8x8-row-scan": [
+  {
+   "at": [
+    38,
+    44
+   ],
+   "text": "U1 raises one row line R1..R8 at a time and pulls low the column\nlines CX1..CX8 of the pixels that should light in that row\n(RC1..RC8, 330 R, about 8.7 mA). All 8 rows repeat at 1 kHz\n(125 us each), so the eye sees a steady heart."
+  },
+  {
+   "at": [
+    39,
+    15
+   ],
+   "text": "M1: a pixel lights when its row is high\nand its column is low."
+  }
+ ],
+ "rgb-led-pwm-mixing": [
+  {
+   "at": [
+    14,
+    13.5
+   ],
+   "text": "VR, VG, VB: 1 kHz PWM,\n80 %, 30 %, 10 % duty.\nPeak die current is about\n20 mA (RR 150 R; RG, RB\n100 R). The eye mixes\nthem to orange."
+  }
+ ],
+ "seven-segment-4-digit-multiplex": [
+  {
+   "at": [
+    27,
+    37.5
+   ],
+   "text": "U1 puts the segment pattern of one digit on a-g (and the dot SP), pulls that\ndigit's common (D1..D4) low for 250 us, then moves on. All four digits are\nrefreshed 1000 times a second, so 12 pins show 1234 instead of 32."
+  },
+  {
+   "at": [
+    38.5,
+    13.5
+   ],
+   "text": "R0..R7 (330 R) limit the segment\ncurrent to about 8.8 mA."
+  }
+ ],
+ "seven-segment-counter": [
+  {
+   "at": [
+    18,
+    28
+   ],
+   "text": "VCLK (100 Hz) clocks counter U1 (74HC161). U2, a NAND of QA and QD,\npulls NLOAD low at count 9, so the next clock loads 0: it counts 0 to 9.\nU3 (CD4511) decodes QD..QA into segments a to g; RA..RG (330 R) limit\nthe current into the display U4, which changes digit every 10 ms."
+  }
+ ],
+ "ws2812-chain-ctrl": [
+  {
+   "at": [
+    8,
+    30
+   ],
+   "text": "U1 sends one data line: 3 x 24 bits (green, red, blue per LED),\nthen a low gap of 75 us that latches the frame. A 0 bit is a\n0.375 us high pulse in a 1.25 us slot, a 1 bit is 0.875 us high."
+  },
+  {
+   "at": [
+    37,
+    18.5
+   ],
+   "text": "W1 keeps the\nfirst 24 bits\n(red) and passes\n48 pulses on."
+  },
+  {
+   "at": [
+    53,
+    18.5
+   ],
+   "text": "W2 keeps the\nnext 24 (green)\nand passes\n24 on to W3\n(blue)."
+  }
+ ]
+}

@@ -57,5 +57,9 @@
     {"label":"QD","kind":"v","at":[17,10]},
     {"label":"QH","kind":"v","at":[17,18]},
     {"label":"I LED 1","kind":"i","part":"R1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[21,22],"text":"VSER puts a single 1 into U1 (74HC595); each rising VCLK edge shifts it\none place. RCLK shares the clock, so the output latch shows the shift\nregister one clock late. R1..R8 (470 R) limit each LED of U2 to 5.8 mA.","explain":true},
+    {"kind":"text","at":[38,14.5],"text":"VCLK: 1 kHz.\nVSER: one 1 ms pulse\nevery 8 ms, so the lit\nLED restarts each 8 ms.","explain":true}
   ]
 }

@@ -29,5 +29,8 @@
     {"label":"I R","kind":"i","part":"RR"},
     {"label":"I G","kind":"i","part":"RG"},
     {"label":"I B","kind":"i","part":"RB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,13.5],"text":"VR, VG, VB: 1 kHz PWM,\n80 %, 30 %, 10 % duty.\nPeak die current is about\n20 mA (RR 150 R; RG, RB\n100 R). The eye mixes\nthem to orange.","explain":true}
   ]
 }

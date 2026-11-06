@@ -83,5 +83,8 @@
     {"label":"QD","kind":"v","at":[17,12]},
     {"label":"Segment a","kind":"v","at":[37,18]},
     {"label":"Clock","kind":"v","at":[54,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,28],"text":"VCLK (100 Hz) clocks counter U1 (74HC161). U2, a NAND of QA and QD,\npulls NLOAD low at count 9, so the next clock loads 0: it counts 0 to 9.\nU3 (CD4511) decodes QD..QA into segments a to g; RA..RG (330 R) limit\nthe current into the display U4, which changes digit every 10 ms.","explain":true}
   ]
 }

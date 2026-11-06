@@ -83,5 +83,9 @@
     {"label":"CX6","kind":"v","at":[26,41]},
     {"label":"CX7","kind":"v","at":[26,43]},
     {"label":"CX8","kind":"v","at":[26,45]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[38,44],"text":"U1 raises one row line R1..R8 at a time and pulls low the column\nlines CX1..CX8 of the pixels that should light in that row\n(RC1..RC8, 330 R, about 8.7 mA). All 8 rows repeat at 1 kHz\n(125 us each), so the eye sees a steady heart.","explain":true},
+    {"kind":"text","at":[39,15],"text":"M1: a pixel lights when its row is high\nand its column is low.","explain":true}
   ]
 }

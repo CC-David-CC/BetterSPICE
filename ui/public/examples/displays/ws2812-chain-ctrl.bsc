@@ -36,5 +36,10 @@
     {"label":"DIN1","kind":"v","at":[20,20]},
     {"label":"DIN2","kind":"v","at":[36,22]},
     {"label":"DIN3","kind":"v","at":[52,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,30],"text":"U1 sends one data line: 3 x 24 bits (green, red, blue per LED),\nthen a low gap of 75 us that latches the frame. A 0 bit is a\n0.375 us high pulse in a 1.25 us slot, a 1 bit is 0.875 us high.","explain":true},
+    {"kind":"text","at":[37,18.5],"text":"W1 keeps the\nfirst 24 bits\n(red) and passes\n48 pulses on.","explain":true},
+    {"kind":"text","at":[53,18.5],"text":"W2 keeps the\nnext 24 (green)\nand passes\n24 on to W3\n(blue).","explain":true}
   ]
 }
