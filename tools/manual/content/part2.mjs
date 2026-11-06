@@ -48,6 +48,7 @@ ${tbl(['Key', 'Element', 'What it connects'], [
   [k('Alt+P'), 'Sheet port', 'Inside a hierarchical sheet, a named connection to the sheet symbol in the parent. On the top sheet a message explains that a net label does that job there.'],
 ])}
 <p>Names can't contain spaces. Use an underscore instead. An empty name is refused with <i>"Type a name or press Esc."</i> Double-click a net label to rename that net.</p>
+<p>A net label is a flag that points right, left, up or down. Select one or more labels and press ${k('R')} (${k('Shift+R')} turns the other way), or right-click a label and choose <b>Rotate label</b>, or pick the side with the four arrow buttons in the inspector. A side chosen by hand stays when the label is moved or other parts are edited.</p>
 <h3>Graphics</h3>
 <p>Text (${k('T')}), lines (${k('Shift+L')}), rectangles (${k('Shift+R')}) and circles (${k('Alt+C')}) have no electrical meaning. Use them for notes, titles and boxes around blocks. Drag to draw a line, rectangle or circle. Click and type for text.</p>
 <h3>Selecting</h3>

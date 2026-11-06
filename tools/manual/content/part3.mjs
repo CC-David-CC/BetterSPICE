@@ -140,6 +140,7 @@ ${tbl(['Group', 'Entry', 'What it does'], [
   ['Scale', 'Auto fit', 'The vertical range follows the data. It grows at once and shrinks only after the traces used less than half of it for a second, so it doesn\'t jump. Paused, it fits at once.'],
   ['', 'Max hold (grow only)', 'The range only grows.'],
   ['', 'Fix current scale', 'Freezes the range as it\'s now.'],
+  ['', 'Manual min and max', 'Type a Min and a Max for each unit shown (volts, amps), for example <code>-5</code> and <code>500m</code>. A field left empty follows the auto scale on that side. Min has to be below Max, and nothing changes until it is. The same entry is in the Analysis view\'s Scale menu.'],
   ['Time (all scopes)', 'Faster (window ÷ 2) / Slower (window × 2)', 'Halves or doubles the time window.'],
   ['', 'Reset zoom, Clear scope history', ''],
   ['Trigger', 'Off (free running)', 'The trace scrolls.'],
