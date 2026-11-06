@@ -266,11 +266,11 @@ export default function (def) {
     const S = sch(c, { W: 12, H: 12 });
     S.V('V1', 'vsquare', 'IN', 0, { vlo: 0, vhi: 10, freq: 500 }, 0, 1);
     [['U', 5e-12, 'under'], ['O', 13.33e-12, 'ok'], ['H', 30e-12, 'over']].forEach(([k, cc, nm], i) => {
-      const y = i * 3 - 0.2;
-      S.R('R1' + k, 'IN', 'A' + k, 9e6, 1.5, y);
-      S.C('C1' + k, 'IN', 'A' + k, cc, 1.5, y - 1.2);
-      S.R('R2' + k, 'A' + k, 0, 1e6, 2.5, y + 0.8, 'v');
-      S.C('C2' + k, 'A' + k, 0, 120e-12, 3.5, y + 0.8, 'v');
+      const y = -0.2, x = i * 3.4; // the three probes side by side (stacked, the sheet was a tall strip at 0.43)
+      S.R('R1' + k, 'IN', 'A' + k, 9e6, 1.5 + x, y);
+      S.C('C1' + k, 'IN', 'A' + k, cc, 1.5 + x, y - 1.2);
+      S.R('R2' + k, 'A' + k, 0, 1e6, 2.5 + x, y + 0.8, 'v');
+      S.C('C2' + k, 'A' + k, 0, 120e-12, 3.5 + x, y + 0.8, 'v');
       S.v('V ' + nm, 'A' + k);
     });
     S.v('V in', 'IN');
