@@ -205,7 +205,7 @@ export default function (def) {
   });
 
   def({ slug: 'dc-restorer-biased', category: cat, name: 'Clamper (DC restorer) with positive bias',
-    description: 'C1 and D1 shift a ±3 V square wave so its negative peaks sit at +2 V plus a diode drop: the bias source B1 sets the clamped level instead of ground. The full 6 V swing rides between about +1.4 V and +7.4 V.',
+    description: 'C1 and D1 shift a ±3 V square wave so its negative peaks sit a diode drop below the +2 V bias: the bias source B1 sets the clamped level instead of ground. The full 6 V swing rides between about +1.5 V and +7.5 V.',
     sim: SIM(1e-6, 4e-3, 9) }, c => {
     const S = sch(c);
     S.V('V1', 'vsquare', 'IN', 0, { vlo: -3, vhi: 3, freq: 1000 }, 0, 0);

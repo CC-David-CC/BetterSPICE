@@ -55,7 +55,7 @@ export default function (def) {
   });
 
   def({ slug: 'thermocouple-k-amplifier', category: cat, name: 'Type K thermocouple with ×101 amplifier',
-    description: 'TC1 is a type K thermocouple with its hot junction at 200 °C and the cold (reference) junction at 25 °C: it produces about 41 µV/K × 175 K ≈ 7.1 mV. The non-inverting amplifier (1 + 100 k / 1 k = 101) turns that into about 0.72 V. Change t_hot to see 7.3 mV per 10 °C at the output; a real design adds cold-junction compensation for t_cold.',
+    description: 'TC1 is a type K thermocouple with its hot junction at 200 °C and the cold (reference) junction at 25 °C: it produces about 41 µV/K × 175 K ≈ 7.1 mV. The non-inverting amplifier (1 + 100 k / 1 k = 101) turns that into about 0.72 V. Change t_hot to see 41 mV per 10 °C at the output; a real design adds cold-junction compensation for t_cold.',
     sim: { dt: 1e-5, speed: 0.01, vRange: 5, simulate: { stop: 0.01, maxStep: 1e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 18, { v: 5 });
     c.label('V5', [2, 2]);
