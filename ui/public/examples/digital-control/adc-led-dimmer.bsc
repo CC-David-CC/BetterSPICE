@@ -31,5 +31,8 @@
     {"label":"V gate","kind":"v","at":[11,14]},
     {"label":"V sense","kind":"v","at":[14,16]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,12.5],"text":"U1 reads V(RS) (10 ohm, 0.2 V at 20 mA),\nintegrates the error against a 0 to 20 mA\ntriangle (2 s) and drives M1's gate via RG.\nD1..D3 share the current; M1 drops the rest\nof the 12 V.","explain":true}
   ]
 }

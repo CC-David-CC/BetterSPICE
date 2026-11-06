@@ -1,0 +1,140 @@
+{
+ "adc-led-dimmer": [
+  {
+   "at": [
+    20,
+    12.5
+   ],
+   "text": "U1 reads V(RS) (10 ohm, 0.2 V at 20 mA),\nintegrates the error against a 0 to 20 mA\ntriangle (2 s) and drives M1's gate via RG.\nD1..D3 share the current; M1 drops the rest\nof the 12 V."
+  }
+ ],
+ "analog-pwm-loop": [
+  {
+   "at": [
+    18,
+    -3.2
+   ],
+   "text": "Power stage: E1 drives M1 (high side) at 100 kHz, D1\nfreewheels, L1 (47 uH) + C1 (100 uF) filter. RL (5 ohm) is the\nload; RA, RB divide VOUT by 4 into FB."
+  },
+  {
+   "at": [
+    24,
+    18
+   ],
+   "text": "U1 with RI and CF: error amplifier,\nintegrates VR (1.25 V) minus FB,\ncrossover about 200 Hz."
+  },
+  {
+   "at": [
+    24,
+    25.5
+   ],
+   "text": "U2: PWM generator, compares VCTRL with\na 0..3 V, 100 kHz ramp."
+  }
+ ],
+ "digital-pi-buck": [
+  {
+   "at": [
+    18,
+    -3.2
+   ],
+   "text": "Power stage: E1 (isolated driver, x3) switches M1 at 100 kHz,\nD1 freewheels, L1 (47 uH) + C1 (100 uF) filter, RL (5 ohm)\nload. RA, RB (30 k / 10 k) divide VOUT by 4 into FB."
+  },
+  {
+   "at": [
+    24,
+    19
+   ],
+   "text": "U1 samples FB at 20 kHz and runs a PI loop\nin code (kp 0.005, ki 150): it sets the duty\nof the 100 kHz PWM so VOUT settles at 5 V.\nChange RL to watch it retune."
+  }
+ ],
+ "mcu-blink": [
+  {
+   "at": [
+    3,
+    10
+   ],
+   "text": "U1 toggles pin LED every 500 ms\n(see its Code tab). The pin drives\nR1 (330 ohm) and D1: about 4 mA\nat 3.3 V."
+  }
+ ],
+ "mcu-button-led": [
+  {
+   "at": [
+    4,
+    5.3
+   ],
+   "text": "SW1 pulls BTN to ground;\nthe internal pull-up holds\nit high otherwise. U1 lights\nthe LED while BTN is low."
+  }
+ ],
+ "mcu-can-two-nodes": [
+  {
+   "at": [
+    3,
+    24
+   ],
+   "text": "U1 sends a standard CAN frame (id 0x100: button state and a\ncounter) every 10 ms through transceiver X1. X2 passes the bus\nto U2, which acknowledges it and lights its LED (D1) while SW1\nis pressed. RT1 and RT2 (120 ohm) terminate CANH / CANL."
+  }
+ ],
+ "mcu-i2c-oled": [
+  {
+   "at": [
+    3,
+    20.5
+   ],
+   "text": "U1 starts the SSD1306 OLED U2 at address 0x3C (charge pump,\ndisplay on) and writes HELLO in a 5x7 font. SDA and SCL are\nopen drain: R1 and R2 (4.7 kohm) pull them up; remove one and\nthe transfer fails with a diagnostic."
+  }
+ ],
+ "mcu-i2c-rtc-clock": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "text": "U1 starts the DS1307-style RTC U2 at 12:30:00 (writing the\nseconds register clears its halt bit), then reads the BCD\nseconds, minutes and hours once a second and prints the time\nin the Console. R1, R2 (4.7 kohm) pull up SDA and SCL."
+  }
+ ],
+ "mcu-pot-pwm-fan": [
+  {
+   "at": [
+    3,
+    28
+   ],
+   "text": "RV1 sets the ADC input (0 to 3.3 V); U1 turns it into the duty\nof a 25 kHz PWM (FAN = POT / 3.3 V), which drives M1 through\nRG (100 ohm). M1 switches the 12 V fan M2; D1 (Schottky)\ncatches the motor current when M1 turns off."
+  }
+ ],
+ "mcu-uart-two-mcus": [
+  {
+   "at": [
+    3,
+    24
+   ],
+   "text": "U1 sends the pot reading as one byte (0 to 255) at 9600 baud\nevery 20 ms. U2 receives it, sets the brightness of D1 (via\nR1, 330 ohm) with a 1 kHz PWM and prints each new value. TX of\neach chip goes to RX of the other."
+  }
+ ],
+ "mppt-boost": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "text": "The panel (VPV 20 V behind RPV 10 ohm) gives most power, 10 W,\nat 10 V. U1 measures the panel voltage (RA, RB divide by 10)\nand current (RS 0.05 ohm, x20 in E1), nudges the boost duty of\nM1 (with L1, D1) every ms and reverses when the power drops.\nVB (24 V) is the battery."
+  }
+ ],
+ "pwm-motor-speed-loop": [
+  {
+   "at": [
+    3,
+    25
+   ],
+   "text": "Motor model: RA, LA and back-EMF E1; E2 turns the current (via\nRS) into torque, RM and CM model the inertia (J/B = 0.1 s),\nSPEED reads rad/s / 100. U1 runs the PI loop and drives M1\nwith PWM; DF freewheels. The target steps 400 / 800 rad/s each\nsecond."
+  }
+ ],
+ "sigma-delta-modulator": [
+  {
+   "at": [
+    3,
+    15
+   ],
+   "text": "U1 samples the 200 Hz input at 200 kHz, integrates input minus\nits own 1-bit output and outputs 1 while the sum is positive:\nthe density of ones in BITS follows the sine. Two RC stages\naverage the bit stream back into the analog copy AOUT."
+  }
+ ]
+}

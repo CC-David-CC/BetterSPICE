@@ -42,5 +42,8 @@
   "probes": [
     {"label":"V TX","kind":"v","at":[21,14]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"U1 sends the pot reading as one byte (0 to 255) at 9600 baud\nevery 20 ms. U2 receives it, sets the brightness of D1 (via\nR1, 330 ohm) with a 1 kHz PWM and prints each new value. TX of\neach chip goes to RX of the other.","explain":true}
   ]
 }

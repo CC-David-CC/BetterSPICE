@@ -51,5 +51,8 @@
     {"label":"I panel (sense)","kind":"v","at":[48,14]},
     {"label":"I battery","kind":"i","part":"VB"},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"The panel (VPV 20 V behind RPV 10 ohm) gives most power, 10 W,\nat 10 V. U1 measures the panel voltage (RA, RB divide by 10)\nand current (RS 0.05 ohm, x20 in E1), nudges the boost duty of\nM1 (with L1, D1) every ms and reverses when the power drops.\nVB (24 V) is the battery.","explain":true}
   ]
 }

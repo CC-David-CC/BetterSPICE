@@ -36,5 +36,8 @@
   "probes": [
     {"label":"V SDA","kind":"v","at":[30,9]},
     {"label":"V SCL","kind":"v","at":[34,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"U1 starts the DS1307-style RTC U2 at 12:30:00 (writing the\nseconds register clears its halt bit), then reads the BCD\nseconds, minutes and hours once a second and prints the time\nin the Console. R1, R2 (4.7 kohm) pull up SDA and SCL.","explain":true}
   ]
 }

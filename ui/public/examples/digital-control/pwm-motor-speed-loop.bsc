@@ -49,5 +49,8 @@
     {"label":"Speed (rad/s ÷ 100)","kind":"v","at":[42,4]},
     {"label":"I motor","kind":"i","part":"RA"},
     {"label":"PWM","kind":"v","at":[40,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,25],"text":"Motor model: RA, LA and back-EMF E1; E2 turns the current (via\nRS) into torque, RM and CM model the inertia (J/B = 0.1 s),\nSPEED reads rad/s / 100. U1 runs the PI loop and drives M1\nwith PWM; DF freewheels. The target steps 400 / 800 rad/s each\nsecond.","explain":true}
   ]
 }

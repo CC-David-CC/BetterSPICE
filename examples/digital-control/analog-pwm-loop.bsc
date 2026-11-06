@@ -50,5 +50,10 @@
     {"label":"V ctrl","kind":"v","at":[18,23]},
     {"label":"PWM","kind":"v","at":[28,23]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,-3.2],"text":"Power stage: E1 drives M1 (high side) at 100 kHz, D1\nfreewheels, L1 (47 uH) + C1 (100 uF) filter. RL (5 ohm) is the\nload; RA, RB divide VOUT by 4 into FB.","explain":true},
+    {"kind":"text","at":[24,18],"text":"U1 with RI and CF: error amplifier,\nintegrates VR (1.25 V) minus FB,\ncrossover about 200 Hz.","explain":true},
+    {"kind":"text","at":[24,25.5],"text":"U2: PWM generator, compares VCTRL with\na 0..3 V, 100 kHz ramp.","explain":true}
   ]
 }

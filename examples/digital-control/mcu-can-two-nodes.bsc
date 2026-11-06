@@ -66,5 +66,8 @@
     {"label":"V CANH","kind":"v","at":[40,39]},
     {"label":"V TXA","kind":"v","at":[21,14]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,24],"text":"U1 sends a standard CAN frame (id 0x100: button state and a\ncounter) every 10 ms through transceiver X1. X2 passes the bus\nto U2, which acknowledges it and lights its LED (D1) while SW1\nis pressed. RT1 and RT2 (120 ohm) terminate CANH / CANL.","explain":true}
   ]
 }

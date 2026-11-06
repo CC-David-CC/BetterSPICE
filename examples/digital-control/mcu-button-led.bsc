@@ -32,5 +32,8 @@
   "probes": [
     {"label":"V BTN","kind":"v","at":[4,13]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,5.3],"text":"SW1 pulls BTN to ground;\nthe internal pull-up holds\nit high otherwise. U1 lights\nthe LED while BTN is low.","explain":true}
   ]
 }

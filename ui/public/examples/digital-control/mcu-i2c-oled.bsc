@@ -35,5 +35,8 @@
   "probes": [
     {"label":"V SDA","kind":"v","at":[30,9]},
     {"label":"V SCL","kind":"v","at":[34,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20.5],"text":"U1 starts the SSD1306 OLED U2 at address 0x3C (charge pump,\ndisplay on) and writes HELLO in a 5x7 font. SDA and SCL are\nopen drain: R1 and R2 (4.7 kohm) pull them up; remove one and\nthe transfer fails with a diagnostic.","explain":true}
   ]
 }

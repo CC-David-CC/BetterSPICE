@@ -28,5 +28,8 @@
   "probes": [
     {"label":"V LED pin","kind":"v","at":[28,5]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,10],"text":"U1 toggles pin LED every 500 ms\n(see its Code tab). The pin drives\nR1 (330 ohm) and D1: about 4 mA\nat 3.3 V.","explain":true}
   ]
 }

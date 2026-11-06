@@ -39,5 +39,9 @@
     {"label":"V SW","kind":"v","at":[18,4]},
     {"label":"PWM","kind":"v","at":[20,20]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,-3.2],"text":"Power stage: E1 (isolated driver, x3) switches M1 at 100 kHz,\nD1 freewheels, L1 (47 uH) + C1 (100 uF) filter, RL (5 ohm)\nload. RA, RB (30 k / 10 k) divide VOUT by 4 into FB.","explain":true},
+    {"kind":"text","at":[24,19],"text":"U1 samples FB at 20 kHz and runs a PI loop\nin code (kp 0.005, ki 150): it sets the duty\nof the 100 kHz PWM so VOUT settles at 5 V.\nChange RL to watch it retune.","explain":true}
   ]
 }

@@ -44,5 +44,8 @@
     {"label":"V POT","kind":"v","at":[4,16]},
     {"label":"V PWM","kind":"v","at":[24,22]},
     {"label":"I fan","kind":"i","part":"M2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,28],"text":"RV1 sets the ADC input (0 to 3.3 V); U1 turns it into the duty\nof a 25 kHz PWM (FAN = POT / 3.3 V), which drives M1 through\nRG (100 ohm). M1 switches the 12 V fan M2; D1 (Schottky)\ncatches the motor current when M1 turns off.","explain":true}
   ]
 }
