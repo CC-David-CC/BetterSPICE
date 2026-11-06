@@ -66,7 +66,7 @@ export default function (def) {
   def({ slug: 'hamming-7-4-error-correcting-code-gates', category: 'Gate-level logic', name: 'Hamming (7,4) code: encoder, error injector and single-error corrector from XOR gates',
     description: 'Three parity bits protect four data bits so that any single flipped bit among the seven can be found and repaired: the syndrome (three XORs of the received bits) is the binary position of the error. A counter supplies the data (0 to 15), a second counter chooses which of the seven transmitted bits is flipped (or none); the decoded data equals the original in all 128 combinations and the error flag is high exactly when a bit was flipped.',
     sim: ms(128) }, c => {
-    const S = hsch(c, { ...OPT, labels: ['VCC', 'D1', 'D2', 'D3', 'D4', 'E0', 'E1', 'E2'], grid: { 'Error injector': 6 } }, { 'Parity encoder': [/^XP\d/], 'Error injector': [/^NE\d/, /^EH\d/, /^XR\d/], 'Syndrome': [/^XS\d/, /^NS\d/], 'Corrector': [/^DS\d/, 'FL', /^XC\d/] });
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'D1', 'D2', 'D3', 'D4', 'E0', 'E1', 'E2'], grid: { 'Error decoder': 5, 'Error flip': 4 } }, { 'Parity encoder': [/^XP\d/], 'Error decoder': [/^NE\d/, /^EH\d/], 'Error flip': [/^XR\d/], 'Syndrome': [/^XS\d/, /^NS\d/], 'Corrector': [/^DS\d/, 'FL', /^XC\d/] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VCK2', 'CK2', F / 16, 0, 0.9); SUP(S, 0, 1.8);
     S.p('C1', 'counter4', 1.6, -0.2, 'r', ['CLK', 'D1', 'D2', 'D3', 'D4']); S.p('C2', 'counter4', 1.6, 1.8, 'r', ['CK2', 'E0', 'E1', 'E2', 'NC4']);
     const x = (id, a, b, o, col, row) => G(S, id, 'xor2', col, row, [a, b, o]);
@@ -112,7 +112,7 @@ export default function (def) {
   def({ slug: 'bcd-to-7-segment-decoder-from-gates', category: 'Gate-level logic', name: 'BCD to 7-segment decoder from gates: minterm AND gates and an OR gate per segment',
     description: 'Ten four-input AND gates decode the digits 0 to 9 from the four BCD bits (and their inverses); each of the segments a to g is the OR of the digits that light it (a NOR of the few digits that do not, when that is shorter). The codes 10 to 15 light nothing. A counter steps through all sixteen codes and every segment output agrees with the standard seven-segment table.',
     sim: ms(16) }, c => {
-    const S = hsch(c, { ...OPT, labels: ['VCC', 'X0', 'X1', 'X2', 'X3'], grid: { 'Digit decoder': 5, 'Segment gates': 5 } }, { 'Digit decoder': [/^NX\d/, /^M\d/], 'Segment gates': [/^S[a-g]$/, /^[TV][a-g]$/] });
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'X0', 'X1', 'X2', 'X3'], grid: { 'Digit decoder': 5, 'Segments a-d': 4, 'Segments e-g': 3 } }, { 'Digit decoder': [/^NX\d/, /^M\d/], 'Segments a-d': [/^S[a-d]$/, /^[TV][a-d]$/], 'Segments e-g': [/^S[e-g]$/, /^[TV][e-g]$/] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
     S.p('CNT', 'counter4', 1.6, 0.4, 'r', ['CLK', 'X0', 'X1', 'X2', 'X3']);
     for (let k = 0; k < 4; k++) G(S, 'NX' + k, 'inv', 3.4, -2.0 + k * 1.2, ['X' + k, 'NX' + k]);
