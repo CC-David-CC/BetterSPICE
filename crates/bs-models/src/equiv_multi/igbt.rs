@@ -221,7 +221,24 @@ pub fn measure_igbt(rig: &mut PinRig, names: &[String]) -> Result<Result<([usize
         let i = p.get("i(vc)").ok_or_else(|| nofail("no collector current in the sweep"))?;
         Ok(p.x.iter().copied().zip(i.iter().map(|v| -v)).collect())
     };
-    Ok(Ok((o, IgbtData { transfer: col(&tr)?, output: col(&ou)? })))
+    let data = IgbtData { transfer: col(&tr)?, output: col(&ou)? };
+    // BSPICE_COMB_DUMP: the sweeps at a few points, for the live-view proof (id is written by the caller's tag: names only here)
+    if let Some(d) = std::env::var_os("BSPICE_COMB_DUMP") {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(d) {
+            for vg in [6.0, 8.0, 10.0, 12.0, 15.0, 18.0] {
+                if let Some(pt) = data.transfer.iter().find(|p| (p.0 - vg).abs() < 1e-6) {
+                    let _ = writeln!(f, "IGBT	{}	{vg}	10	{:e}", names.join(","), pt.1);
+                }
+            }
+            for vc in [0.5, 1.0, 1.5, 2.0, 3.0, 5.0] {
+                if let Some(pt) = data.output.iter().find(|p| (p.0 - vc).abs() < 1e-6) {
+                    let _ = writeln!(f, "IGBT	{}	15	{vc}	{:e}", names.join(","), pt.1);
+                }
+            }
+        }
+    }
+    Ok(Ok((o, data)))
 }
 
 pub fn igbt_record(job: &EquivJob, order: [usize; 3], f: &IgbtFit, d: &IgbtData) -> Result<EquivOut, String> {

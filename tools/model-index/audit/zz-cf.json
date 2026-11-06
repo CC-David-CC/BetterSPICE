@@ -1,0 +1,15 @@
+{
+  "kind": "nmos",
+  "agent": "CF",
+  "about": "2026-11-06 CF: 2N7002L (ON, Symmetry MODPEX card) read 3.06 V gate threshold at 250 uA against the datasheet's 1.0 to 2.5 V",
+  "fix": [
+    {
+      "id": "c4359497dfaa8b75",
+      "file": "library/raw-fix/audit/nmos/2n7002l.lib",
+      "mpn": "2n7002l",
+      "subckt": "2n7002l",
+      "datasheet": "onsemi 2N7002L/D (https://www.onsemi.com/pdf/datasheet/2n7002l-d.pdf), read: VGS(th) 1.0 to 2.5 V at ID = 250 uA, RDS(on) max 7.5 ohm at 10 V / 500 mA and 5 V / 50 mA",
+      "changed": "VTO 3.00733 -> 2.0, KP 0.185175 -> 0.123: VGS(th at 250 uA) 3.06 -> 2.06 V; RDS(on) 4.7 -> 4.6 ohm at 5 V / 50 mA and 2.68 -> 2.95 ohm at 10 V / 500 mA (both under the 7.5 ohm maximum); ngspice benches in the file header"
+    }
+  ]
+}

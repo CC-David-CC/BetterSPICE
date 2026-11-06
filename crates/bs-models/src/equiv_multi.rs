@@ -2051,7 +2051,7 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
     if mode != "mos" && (job.kind == "logic" || (job.kind == "other" && matches!(supply_pins(names), (Some(_), Some(_))))) {
         let (fam, vdd) = logic_family(&job.mpn);
         rig.nodes = vec!["0".into(); names.len()];
-        match comb::measure_comb(rig, names, vdd) {
+        match comb::measure_comb(rig, names, vdd, &job.id) {
             Ok(Ok(t)) => return Ok(comb::comb_record(job, &t, names, vdd, fam)),
             Ok(Err(m)) => {
                 why = Some(match why {

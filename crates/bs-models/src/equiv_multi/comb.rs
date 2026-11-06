@@ -208,8 +208,54 @@ fn settled(runs: &[&Vec<Vec<(f64, f64)>>], vdd: f64) -> bool {
     runs.iter().all(|r| r.iter().all(|row| row.iter().all(|(a, b)| (a - b).abs() < 0.08 * vdd)))
 }
 
+/// A pseudo-random walk over the input patterns (`seq`), outputs against 10 kOhm to ground sampled late in each step: the
+/// level (above half the supply) of every output at every step. A part with memory (a counter, a latch, a one-shot) gives a
+/// different level on a second visit of a pattern than the table of the first sweep says.
+fn walk(rig: &mut PinRig, c: &CombPins, vdd: f64, t: f64, seq: &[u32]) -> Result<Vec<Vec<bool>>, NgFail> {
+    let ni = c.inputs.len();
+    let mut src = vec![format!("VS vs 0 DC {vdd}")];
+    for j in 0..ni {
+        let lv = |k: usize| if seq[k] >> j & 1 == 1 { vdd } else { 0.0 };
+        let mut pts = vec![(0.0, lv(0))];
+        for k in 1..seq.len() {
+            if lv(k) != lv(k - 1) {
+                pts.push((k as f64 * t, lv(k - 1)));
+                pts.push((k as f64 * t + 1e-9, lv(k)));
+            }
+        }
+        pts.push((seq.len() as f64 * t, lv(seq.len() - 1)));
+        // continuation lines of 8 points: a PWL of hundreds of points is not one line
+        let mut line = format!("VI{j} i{j} 0 PWL(");
+        for (k, ch) in pts.chunks(8).enumerate() {
+            let body = ch.iter().map(|(a, b)| format!("{a:e} {b}")).collect::<Vec<_>>().join(" ");
+            if k == 0 {
+                line.push_str(&body);
+                src.push(std::mem::take(&mut line));
+                src.last_mut().unwrap().push_str("");
+            } else {
+                src.push(format!("+ {body}"));
+            }
+        }
+        src.push("+ )".to_string());
+    }
+    for o in 0..c.outputs.len() {
+        src.push(format!("RM{o} y{o} 0 10k"));
+    }
+    let p = rig.run("comb walk", &src, &format!(".tran {:e} {:e} 0 {:e}", t / 20.0, seq.len() as f64 * t, t / 8.0))?;
+    let mut out = vec![];
+    for k in 0..seq.len() {
+        let mut row = vec![];
+        for o in 0..c.outputs.len() {
+            let v = p.get(&format!("v(y{o})")).ok_or_else(|| nofail("no output vector in the walk run"))?;
+            row.push(at(&p.x, v, (k as f64 + 0.9) * t).ok_or_else(|| nofail("the walk run stopped early"))? > 0.5 * vdd);
+        }
+        out.push(row);
+    }
+    Ok(out)
+}
+
 /// Measure the table of a combinational part. Ok(Err(why)) when the part is not one.
-pub fn measure_comb(rig: &mut PinRig, names: &[String], vdd: f64) -> Result<Result<CombTable, String>, NgFail> {
+pub fn measure_comb(rig: &mut PinRig, names: &[String], vdd: f64, tag: &str) -> Result<Result<CombTable, String>, NgFail> {
     let mut found = match find_outputs(rig, names, vdd) {
         Ok(f) => f,
         Err(e) if e.fatal || rig.dead => return Err(e),
@@ -274,19 +320,57 @@ pub fn measure_comb(rig: &mut PinRig, names: &[String], vdd: f64) -> Result<Resu
     if diff > 0 {
         return Ok(Err(format!("comb-memory: the table differs in {diff} of {n} patterns when the patterns are run backwards")));
     }
+    // a random walk over the patterns, each visited about three times in a different order: the levels must be the table's
+    {
+        let len = (3 * n).clamp(96, 600);
+        let mut seed = 0x9E37_79B9u32 ^ (n as u32).wrapping_mul(2654435761);
+        let mut seq = Vec::with_capacity(len);
+        for k in 0..len {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            // every pattern is visited once in the first n steps' worth of picks when n is small
+            seq.push(if k < n && n <= len / 3 { ((seed >> 8) as usize % n) as u32 } else { (seed >> 8) % n as u32 });
+        }
+        let w = match walk(rig, &c, vdd, t, &seq) {
+            Ok(w) => w,
+            Err(e) if e.fatal || rig.dead => return Err(e),
+            Err(e) => return Ok(Err(format!("comb-walk: {}", e.message.chars().take(120).collect::<String>()))),
+        };
+        let mut bad = 0;
+        for (k, &e) in seq.iter().enumerate() {
+            for o in 0..no {
+                // a released output reads low against the pull-down
+                let want = lv[e as usize][o] == L3::H;
+                if w[k][o] != want {
+                    bad += 1;
+                }
+            }
+        }
+        if bad > 0 {
+            return Ok(Err(format!("comb-memory: {bad} of {} output readings in a random walk over the patterns differ from the table (the outputs depend on the order: a counter, latch or one-shot)", len * no)));
+        }
+    }
     // an output that is never driven, or never changes at all
     for o in 0..no {
         if (0..n).all(|e| lv[e][o] == L3::Z) {
             return Ok(Err(format!("comb-hiz: output pin {} is released for every pattern", names[c.outputs[o]])));
         }
     }
-    // eight patterns on their own, in .op
+    // eight patterns on their own, in .op (BSPICE_COMB_DUMP: 24, and the raw voltages are appended to that file for the live-view proof)
+    let dump = std::env::var_os("BSPICE_COMB_DUMP");
     let mut seed = 0x2545_F491u32 ^ (n as u32);
-    for _ in 0..8 {
+    for _ in 0..if dump.is_some() { 24 } else { 8 } {
         seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
         let e = (seed >> 8) % n as u32;
         let a = op_pattern(rig, &c, vdd, e, false)?;
         let b = op_pattern(rig, &c, vdd, e, true)?;
+        if let Some(d) = &dump {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(d) {
+                for o in 0..no {
+                    let _ = writeln!(f, "{tag}	{e}	{o}	{:.5}	{:.5}", a[o], b[o]);
+                }
+            }
+        }
         for o in 0..no {
             let l = lvl3(a[o], b[o], vdd);
             if l != Some(lv[e as usize][o]) {
