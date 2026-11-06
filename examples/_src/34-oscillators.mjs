@@ -100,7 +100,7 @@ export default function (def) {
     S.v('V set', 'SET').v('V reset', 'RST').v('V c1', 'C1').v('V c2', 'C2');
   });
 
-  def({ slug: 'wien-bridge-diode-limited', category: cat, name: 'Wien-bridge oscillator with diode amplitude control',
+  def({ slug: 'wien-bridge-diode-limited', category: cat, name: 'Wien-bridge oscillator, 1 kHz, soft diode limiting (1.6 V peak)',
     description: 'R = 10 kΩ and C = 16 nF set 1 kHz. The gain 1 + Rf/Rg starts above 3 and the diodes across part of Rf shunt more of it as the swing grows, so the amplitude settles at about 1.6 V peak with low distortion instead of clipping at the supply.',
     sim: SIM(5e-6, 0.06, 4, 5e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
