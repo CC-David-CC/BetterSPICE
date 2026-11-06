@@ -144,6 +144,12 @@ export function checkCircuit(c) {
   const at = (q) => { const k = K(q); if (!pts.has(k)) pts.set(k, { p: q, pins: [], wireEnds: [], labels: [] }); return pts.get(k); };
   for (const p of good) pinNames(p).forEach((n, j) => at(p.pins[j]).pins.push({ id: p.id, j, name: n }));
   for (const { i, s } of segs) { at(s[0]).wireEnds.push(i); at(s[1]).wireEnds.push(i); }
+  // sheet pins (hierarchy): a pin of the box on the sheet, wired like a part pin
+  for (const sh of Array.isArray(c.sheets) ? c.sheets : []) for (const [j, sp] of (sh.pins || []).entries()) {
+    const [x, y] = sh.at, [w, h] = sh.size;
+    const q = sp.side === 'r' ? [x + w, y + sp.offset] : sp.side === 't' ? [x + sp.offset, y] : sp.side === 'b' ? [x + sp.offset, y + h] : [x, y + sp.offset];
+    at(q).pins.push({ id: sh.id, j, name: sp.name });
+  }
   for (const l of labels) {
     if (!l || !Array.isArray(l.at)) continue;
     const e = pts.get(K(l.at));

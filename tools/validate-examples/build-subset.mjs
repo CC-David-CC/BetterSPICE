@@ -50,6 +50,7 @@ for (const c of all) {
   }
   if (!doc) { console.log(`${m.slug}: BUILD ERROR: ${lastErr.message}`); bad++; continue; }
   const r = checkCircuit(doc);
+  for (const sh of doc.sheets || []) { const rc = checkCircuit(sh.doc); r.errors.push(...rc.errors.filter(e => !/not connected to ground|isolated sub-circuit|no gnd part/.test(e)).map(e => `sheet ${sh.name}: ${e}`)); r.warnings.push(...rc.warnings.filter(w => !/cross at|no DC path|sim:|probes:/.test(w)).map(w => `sheet ${sh.name}: ${w}`)); }
   r.errors.push(...(c.throughPins || []));
   r.errors.push(...r.warnings.filter(w => /shorted together/.test(w)));
   for (const e of r.errors) console.log(`${m.slug}: error: ${e}`);

@@ -140,6 +140,8 @@ export class Circuit {
     if (this.labels.length) doc.labels = this.labels;
     doc.probes = this.probes;
     if (this.graphics?.length) doc.graphics = this.graphics;
+    if (this.ports?.length) doc.ports = this.ports;
+    if (this.sheets?.length) doc.sheets = this.sheets;
     return doc;
   }
 }
