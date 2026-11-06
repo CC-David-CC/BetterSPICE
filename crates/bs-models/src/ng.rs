@@ -124,6 +124,10 @@ pub fn run(lines: &[String], mode: Mode, timeout: Duration) -> Result<Plot, NgFa
         Mode::Ltpsa => "set ngbehavior=ltpsa",
         Mode::Native => "unset ngbehavior",
     };
+    // `.options cshunt=1e-15` (relax level 5) leaves the interpreter variable `cshunt_value` behind, and every circuit loaded after it in this process
+    // got a 1 fF capacitor on its nodes, up to the end of the worker: LM6164_NSC read 93.9 MHz after OP237E_LT's failed transient
+    // and 129.8 MHz alone, HA5101's step failed at level 0 and its slew read 8.6e11 V/s instead of 9.8e6.
+    let _ = s.command("unset cshunt_value");
     let _ = s.command(mode_cmd);
     s.load_netlist(lines).map_err(|e| fail_from("load", &e))?;
     s.bg_run().map_err(|e| fail_from("run", &e))?;
@@ -198,6 +202,18 @@ mod tests {
         // only notes: keep them rather than an empty reason
         let f = fail_from("run", &mk(&["Note: gnd in a subcircuit is not set to 0 automatically"]));
         assert!(f.message.starts_with("Note: gnd"));
+    }
+
+    /// Needs the ngspice dll (`BSPICE_NGSPICE`): `cargo test -p bs-models --lib -- --ignored cshunt`.
+    #[test]
+    #[ignore]
+    fn cshunt_of_one_run_does_not_reach_the_next() {
+        let deck = |opt: &str| -> Vec<String> { ["* t", "V1 a 0 1", "R1 a b 1k", "R2 b 0 1k", opt, ".op"].iter().map(|s| s.to_string()).collect() };
+        run(&deck(".options cshunt=1e-15"), Mode::Ltpsa, Duration::from_secs(20)).unwrap();
+        run(&deck("* none"), Mode::Ltpsa, Duration::from_secs(20)).unwrap();
+        let ng = bs_ngspice::NgSpice::get(None).unwrap();
+        let o = ng.session().command_output("set");
+        assert!(!o.iter().any(|l| l.contains("cshunt_value")), "{o:?}");
     }
 
     #[test]
