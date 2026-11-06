@@ -273,7 +273,7 @@ pub(super) const LEVELS: [(f64, f64); 3] = [(5.0, -5.0), (15.0, -15.0), (5.0, 0.
 /// Does a gain stage read on a 10 V supply read the same on ±15 V (within 35 % on both inputs)? A power amplifier (Apex PA41, PA78: minimum
 /// supply ±15 V and more) or any amplifier run below its supply range shows a small, offset "gain" at ±5 V that has nothing to do with the part;
 /// a fixed-gain, instrumentation or current-sense amplifier reads the same on any supply it works on. A reading that cannot be judged (the
-/// ±15 V sweep does not converge, the time is up) counts as confirmed: the question is whether to refuse, and a failure to run is no evidence.
+/// ±15 V sweep does not converge, shows nothing, the time is up) counts as confirmed: the question is whether to refuse, and a failure to run is no evidence.
 fn same_on_higher_supply(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, h: &GainHit, deadline: Instant) -> bool {
     if h.vp - h.vn > 10.5 || h.vn >= 0.0 || w.dead {
         // (a single-supply reading is biased at mid-supply, which ±15 V does not repeat)
@@ -287,9 +287,10 @@ fn same_on_higher_supply(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, nam
             ok
         }
         Err(true) => true,
+        // no gain stage at ±15 V is no evidence either: the part may be rated below 15 V (OPA622X2, MAX4363RECAMP lost their pass on it, a 5 V part outside its ratings)
         Err(false) => {
-            debug_log(format!("gain {name}: no gain stage on ±15 V (±5 V: {:.4} / {:.4}): refused", h.gp, h.gn));
-            false
+            debug_log(format!("gain {name}: no gain stage on ±15 V (±5 V: {:.4} / {:.4}): not judged", h.gp, h.gn));
+            true
         }
     }
 }
