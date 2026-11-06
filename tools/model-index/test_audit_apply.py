@@ -164,6 +164,21 @@ class ApplyRestore(unittest.TestCase):
         self.assertEqual(P.removed["n2"]["op"], "retire")
         self.assertIn("conflict", text)
 
+    def test_drop_towards_a_missing_keeper_yields_to_a_drop_towards_a_live_one(self):
+        # LTC1992-2: two copies of one part, dropped for a third that is no longer in the catalog by one decision file and for each other by
+        # another; the first decision used to win and both stayed
+        self.write("models-opamp.json", [entry("l1", "LTC1992-2", "opamp", type="subckt"), entry("l2", "LTC1992-2", "opamp", type="subckt", file="b/LTC4.lib")])
+        cats = self.read("categories.json")
+        cats["files"]["opamp"] = ["models-opamp.json"]
+        self.write("categories.json", cats)
+        self.dfile("opamp.json", {"kind": "opamp", "agent": "A", "drop": [{"id": "l1", "keep": "gone"}, {"id": "l2", "keep": "gone"}]})
+        self.dfile("zz-opamp.json", {"kind": "opamp", "agent": "Z", "drop": [{"id": "l2", "keep": "l1"}]})
+        self.run_apply()
+        got = self.entries()
+        self.assertIn("l1", got)
+        self.assertNotIn("l2", got)
+        self.assertEqual(self.read("aliases.json")["aliases"]["l2"], "l1")
+
     def test_shard_split(self):
         old = A.MAX_FILE_JSON
         A.MAX_FILE_JSON = 300
