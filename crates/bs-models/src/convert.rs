@@ -5248,6 +5248,10 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     let mut gtxt = "0".to_string();
     for tok in &t[10..] {
         let low = tok.to_ascii_lowercase();
+    // `asym isource= isink=`: different output current limits for the two directions (measured in LTspice 26: isource limits the
+    // current into the output node, |isink| the current out of it, each as Ilim*tanh(G*x/Ilim))
+    let mut asym = false;
+    let (mut isource, mut isink): (Option<String>, Option<String>) = (None, None);
         if low == "linear" {
             linear = true;
             continue;
@@ -5257,6 +5261,10 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
         match key.to_ascii_lowercase().as_str() {
             "g" => {
                 gtxt = v.clone();
+        if low == "asym" {
+            asym = true;
+            continue;
+        }
                 g = spice_num(&v).or_else(|| eval_const(&v, &cx.env).ok()).unwrap_or(1.0);
             }
             "iout" => iout = Some(v),
@@ -5265,6 +5273,8 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
             "ref" => reftxt = Some(v),
             "rclamp" => rclamp = Some(v),
             "vhigh" => vh = Some(v),
+            "isource" => isource = Some(v),
+            "isink" => isink = Some(v),
             "vlow" => vl = Some(v),
             "rout" => rout = Some(v),
             "cout" => cout = Some(v),
@@ -5295,6 +5305,11 @@ fn convert_ota(cx: &mut Ctx, k: usize, line: &str) {
     };
     // the current into the output node is the negative of the transfer function
     let mut expr = format!("-({core})");
+        _ if asym && !linear && isource.is_some() && isink.is_some() => {
+            let (src, snk) = (isource.clone().unwrap(), isink.clone().unwrap());
+            let a = format!("(({gtxt})*{vd})");
+            format!("(({a}) > 0 ? abs({snk})*tanh({a}/abs({snk})) : ({src})*tanh({a}/({src})))")
+        }
     // excess current leaves through Rclamp (1 Ohm by default); LTspice clamps to 0..2 V when Vlow / Vhigh are not given
     let gcl = match &rclamp {
         Some(r) => format!("(1/({r}))"),
@@ -6604,6 +6619,27 @@ R1 1 2 RM 1k
 .subckt T a b
 XA a b A
 R2 a b RM 1k
+    #[test]
+    fn cb_ota_asym_limits_match_ltspice() {
+        if bs_ngspice::find_library().is_none() {
+            return;
+        }
+        // LTspice 26, batch .dc, A in 0 0 0 0 0 out 0 OTA g=1u asym isource=1.9u isink=-1.2u: I(Vo) = +0.9169u at -1 V in, -0.8187u at +1 V in
+        let c = conv(".subckt T in o7 o8
+A7 in 0 0 0 0 0 o7 0 OTA G=1m asym isource=1.9m isink=-1.2m Rout=1k Vhigh=10 Vlow=-10
+A8 0 in 0 0 0 0 o8 0 OTA G=1m asym isource=1.9m isink=-1.2m Rout=1k Vhigh=10 Vlow=-10
+.ends
+", "T");
+        assert!(c.unsupported().is_none(), "{:?}", c.diags);
+        let mut lines = vec!["* t".to_string()];
+        lines.extend(c.deck.lines.iter().cloned());
+        lines.extend(["VIN in 0 DC 1", "XT in o7 o8 T", ".op", ".end"].iter().map(|s| s.to_string()));
+        let p = crate::ng::run(&lines, crate::ng::Mode::Native, std::time::Duration::from_secs(10)).unwrap_or_else(|e| panic!("{e:?}"));
+        let v = |n: &str| p.get(n).unwrap_or_else(|| panic!("{n}: {:?}", p.v.keys()))[0];
+        assert!((v("v(o7)") + 1.2 * (1.0f64 / 1.2).tanh()).abs() < 2e-3, "sink side {}", v("v(o7)"));
+        assert!((v("v(o8)") - 1.9 * (1.0f64 / 1.9).tanh()).abs() < 2e-3, "source side {}", v("v(o8)"));
+    }
+}
 .model RM RES (TC1=2m)
 .ends
 ", "T");

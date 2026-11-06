@@ -572,6 +572,10 @@ pub fn validate_timer(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
         o.reason = format!("555 astable bench (RA 1 kΩ, RB 10 kΩ, 10 nF, 5 V): OUT does not oscillate ({} rising edges after 0.5 ms; expected {:.2} kHz).", rises.len(), f_exp / 1e3);
         return Some(o);
     }
+    // the last periods only: a CMOS 555 (TLC555) charges its 10 nF control-voltage capacitor through the 3 x 100 kΩ divider, so the
+    // thresholds drift for the first ~1.5 ms and the edges after 0.5 ms read 6.95 kHz / 38 % duty where the settled part runs
+    // 6.68 kHz / 51.5 % (data sheet: 52 %); the average over all edges is the start-up transient, not the part
+    let rises: Vec<f64> = rises[rises.len().saturating_sub(4)..].to_vec();
     let per = (rises[rises.len() - 1] - rises[0]) / (rises.len() - 1) as f64;
     let f = 1.0 / per;
     o.m.insert("f".into(), f);
