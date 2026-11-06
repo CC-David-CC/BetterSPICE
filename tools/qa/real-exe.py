@@ -26,9 +26,10 @@ def main():
     ap.add_argument('--timeout', type=int, default=300)
     ap.add_argument('--env', action='append', default=[])
     ap.add_argument('--args', default='')
+    ap.add_argument('--port', type=int, help='the debug port compiled into the exe (the window config additionalBrowserArgs wins over the environment variable)')
     a = ap.parse_args(argv)
     env = dict(kv.split('=', 1) for kv in a.env)
-    app = RealExe(a.exe, a.scratch, examples=a.examples, seed=a.seed, env=env, args=a.args)
+    app = RealExe(a.exe, a.scratch, port=a.port, examples=a.examples, seed=a.seed, env=env, args=a.args)
     rc = 1
     try:
         app.start()
