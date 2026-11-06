@@ -129,12 +129,12 @@ export default function (def) {
     const S = sch(c, { W: 14, H: 12 });
     S.DC('V1', 'VIN', 12, 0, 1);
     for (let i = 0; i < 3; i++) {
-      const r = i * 2.2 - 0.3;
-      M(S, 'M' + (i + 1), 1.4, r, 'VIN', 'G' + i, 'S' + i); G(S, 'VG' + i, 'G' + i, 'S' + i, 1.4, r + 1.1, 0.42, i * TS / 3, TS);
-      S.D('D' + (i + 1), 0, 'S' + i, SK, 2.6, r + 0.6, 'v');
-      S.L('L' + (i + 1), 'S' + i, 'OUT', 22e-6, 3.5, r + 0.0, 'h', { dcr: 0.03 });
+      const r = -0.3, x = i * 3.9; // the three legs side by side (stacked, the sheet was a tall strip at 0.49)
+      M(S, 'M' + (i + 1), 1.4 + x, r, 'VIN', 'G' + i, 'S' + i); G(S, 'VG' + i, 'G' + i, 'S' + i, 1.4 + x, r + 1.1, 0.42, i * TS / 3, TS);
+      S.D('D' + (i + 1), 0, 'S' + i, SK, 2.6 + x, r + 0.6, 'v');
+      S.L('L' + (i + 1), 'S' + i, 'OUT', 22e-6, 3.5 + x, r + 0.0, 'h', { dcr: 0.03 });
     }
-    S.C('C1', 'OUT', 0, 100e-6, 4.6, 1.1, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 1.7, 5.3, 1.1, 'v');
+    S.C('C1', 'OUT', 0, 100e-6, 12.8, 1.1, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 1.7, 13.5, 1.1, 'v');
     S.v('V out', 'OUT').v('V sw1', 'S0').i('I L1', 'L1').i('I L2', 'L2').i('I L3', 'L3');
   });
 
