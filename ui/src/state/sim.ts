@@ -81,6 +81,10 @@ function tagGmin(d: Diag): Diag {
   if (d.code === 'W_GMIN_SHUNT') { const k = gminMembers(d); if (k !== null) gminNet.set(d, k); }
   return d;
 }
+/** A kept run-time warning about parts that are all gone from the circuit (a blown fuse that was then deleted) ends. */
+function partsGone(d: Diag): boolean {
+  return d.parts.length > 0 && !d.parts.some(id => engineDoc.parts.some(p => p.id === id));
+}
 function gminStale(d: Diag): boolean {
   if (d.code !== 'W_GMIN_SHUNT') return false;
   const was = gminNet.get(d);
@@ -473,7 +477,7 @@ function onCore(m: FromCore) {
         // an edit may fix earlier runtime errors: keep only runtime warnings
         scriptDiagsToConsole(m.stepDiags);
         batch(() => {
-          runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning' && !gminStale(x)), ...m.stepDiags.map(tagGmin)];
+          runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning' && !gminStale(x) && !partsGone(x)), ...m.stepDiags.map(tagGmin)];
           loadDiags.value = emptyDoc() ? [] : m.diags;
           if (emptyDoc()) engineDiags.value = [];
           scriptDiagsToConsole(m.diags);
