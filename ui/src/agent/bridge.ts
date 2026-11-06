@@ -173,11 +173,22 @@ async function builtIn(analysis: string, p: Json, json: string): Promise<Json> {
   throw new RpcError(E_PARAMS, `Unknown analysis "${analysis}". Use op, tran, ac or dc.`);
 }
 
-function stats(v: number[]) {
+function stats(v: number[], t?: number[]) {
   if (!v.length) return null;
   let mn = Infinity, mx = -Infinity, s = 0, q = 0;
   for (const x of v) { mn = Math.min(mn, x); mx = Math.max(mx, x); s += x; q += x * x; }
-  return { min: mn, max: mx, mean: s / v.length, rms: Math.sqrt(q / v.length), pp: mx - mn, final: v[v.length - 1], points: v.length };
+  let mean = s / v.length, rms = Math.sqrt(q / v.length);
+  // a transient's mean and RMS are time-weighted (trapezoids): the engine's steps are uneven, crowded at edges, and the
+  // plain mean of the samples reads a 30 % duty square as 4 V instead of 3 V (as the report and Analysis view fixed)
+  if (t && t.length === v.length && t.length > 1) {
+    let span = 0, ws = 0, wq = 0;
+    for (let k = 1; k < v.length; k++) {
+      const dt = t[k] - t[k - 1];
+      if (dt > 0 && isFinite(v[k]) && isFinite(v[k - 1])) { span += dt; ws += dt * (v[k] + v[k - 1]) / 2; wq += dt * (v[k] * v[k] + v[k - 1] * v[k - 1]) / 2; }
+    }
+    if (span > 0) { mean = ws / span; rms = Math.sqrt(wq / span); }
+  }
+  return { min: mn, max: mx, mean, rms, pp: mx - mn, final: v[v.length - 1], points: v.length };
 }
 function measure(r: Json, names?: string[]) {
   const want = names?.map(n => n.toLowerCase());
@@ -185,7 +196,7 @@ function measure(r: Json, names?: string[]) {
   if (Array.isArray(r?.series)) {
     for (const s of r.series) {
       if (want && !want.includes(String(s.name).toLowerCase())) continue;
-      out[s.name] = stats(s.values ?? s.mag_db ?? []);
+      out[s.name] = stats(s.values ?? s.mag_db ?? [], r.analysis === 'tran' && s.values ? r.t : undefined);
     }
   } else if (Array.isArray(r?.net_names)) {
     r.net_names.forEach((n: string, i: number) => { out[`V(${n})`] = r.node_v[i]; });
