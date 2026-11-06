@@ -42,7 +42,7 @@
         25.5,
         27
       ],
-      "text": "As drawn, RC returns through RF1 || RF2 = 900 ohm,\nwhich adds to RC and detunes it: the notch sits\nnear 54 Hz and is 19 dB deep. At 60 Hz OUT is down\n17 dB, at 1 kHz 0.1 dB."
+      "text": "RC is R/2 - 900 ohm = 426.5 ohm: RF1 || RF2 (900 ohm)\nin series brings that leg back to R/2. Notch at 60.0\nHz, 72 dB deep; at 1 kHz OUT is down 0.1 dB."
     },
     {
       "at": [
@@ -119,6 +119,14 @@
         32.5
       ],
       "text": "Reference branch: RW (1 mohm, a\nplain wire) in place of L1, with the\nsame CB and RB. Compare the two\noutputs."
+    },
+    {
+      "at": [
+        -1,
+        27
+      ],
+      "text": "Both windings of L1 carry the noise in the same direction\n(common mode): the impedance curve of the choke sets the\nattenuation. Analysis, AC: V(OUTA) against V(OUTB). Live: a 5\nMHz sine. Choke: Bourns SRF4530A-220Y, curves read from its\ndatasheet graph (approximate).",
+      "replace": "Both windings of L1 carry the "
     }
   ],
   "fm-de-emphasis-network": [
