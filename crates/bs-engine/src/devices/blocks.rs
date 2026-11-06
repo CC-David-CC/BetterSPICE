@@ -1001,6 +1001,11 @@ impl Device for Pid {
     fn next_breakpoint(&self, t: f64) -> f64 {
         self.clk.next_bp(t).min(self.out.edge.next_breakpoint(t))
     }
+    fn max_step(&self) -> f64 {
+        // a sample every 1/fs already ends a step; saying so lets a transient refuse an absurd fs at once ("needs at least N steps")
+        // instead of stepping for a minute until the progress watch gives up
+        1.0 / self.clk.fs
+    }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let (a, b) = (self.lk[0].current(x), self.lk[1].current(x));
         let o = self.out.current(x, self.t);
@@ -1180,6 +1185,11 @@ impl Device for Filter {
     }
     fn next_breakpoint(&self, t: f64) -> f64 {
         self.clk.next_bp(t).min(self.out.edge.next_breakpoint(t))
+    }
+    fn max_step(&self) -> f64 {
+        // a sample every 1/fs already ends a step; saying so lets a transient refuse an absurd fs at once ("needs at least N steps")
+        // instead of stepping for a minute until the progress watch gives up
+        1.0 / self.clk.fs
     }
     fn pin_currents(&self, x: &[f64], _st: &States, out: &mut [f64]) {
         let a = self.lk[0].current(x);

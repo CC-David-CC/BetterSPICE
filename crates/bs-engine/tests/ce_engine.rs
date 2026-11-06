@@ -95,3 +95,30 @@ fn eddy_loss_conductance_falls_above_its_corner() {
         assert!((gre - want).abs() < 0.02 * want + 1e-7, "f {f}: Re Y = {gre}, hand {want}");
     }
 }
+
+/// A sampled block with an absurd `fs` (the damaged-file sweep wrote 1.8e19): the clock ends a step every 1/fs, but the transient
+/// only noticed after a million steps, about 40 s. The block now reports 1/fs as its step limit, so the run is refused at once.
+#[test]
+fn sampled_block_with_absurd_sample_rate_is_refused_at_once() {
+    for (ty, p, nets) in [("filter", r#"{"kind":"fir","fs":1.8e19,"coeffs":[0.2,0.2,0.2,0.2,0.2]}"#, vec!["in", "out", "0"]), ("pid", r#"{"fs":1e19}"#, vec!["in", "in", "out", "0"])] {
+        let c = net(&[("V1", "vsin", &["in", "0"], r#"{"amp":0.5,"freq":300}"#), ("U1", ty, &nets, p), ("RL", "res", &["out", "0"], r#"{"r":1000}"#)]);
+        let t0 = std::time::Instant::now();
+        let e = bs_engine::analysis::tran(&c, 2e-5, 1e-6).err().unwrap_or_else(|| panic!("{ty}: ran"));
+        assert!(t0.elapsed().as_secs_f64() < 5.0 && e[0].code == "E_PARAM" && e[0].message.contains("U1"), "{ty}: {:?} after {:?}", e[0], t0.elapsed());
+    }
+    // a normal sample rate is untouched
+    let c = net(&[("V1", "vsin", &["in", "0"], r#"{"amp":0.5,"freq":300}"#), ("U1", "filter", &["in", "out", "0"], r#"{"kind":"fir","fs":1000,"coeffs":[0.2,0.2,0.2,0.2,0.2]}"#), ("RL", "res", &["out", "0"], r#"{"r":1000}"#)]);
+    assert!(bs_engine::analysis::tran(&c, 5e-3, 1e-5).is_ok());
+}
+
+/// A periodic source with an absurd frequency (the sweep wrote 1e15 Hz into a function source) ran for minutes before the progress watch
+/// refused it. Its period is now its step limit, so the run is refused at once, like a sine source always was.
+#[test]
+fn periodic_source_with_absurd_frequency_is_refused_at_once() {
+    for (ty, p) in [("vfunc", r#"{"wave":"square","freq":1e15,"vpp":10,"levels":"from0"}"#), ("vsquare", r#"{"freq":1e15,"vhi":3,"vlo":1}"#), ("vpulse", r#"{"v1":0,"v2":5,"period":1e-15,"width":5e-16}"#)] {
+        let c = net(&[("V1", ty, &["in", "0"], p), ("R1", "res", &["in", "0"], r#"{"r":1000}"#)]);
+        let t0 = std::time::Instant::now();
+        let e = bs_engine::analysis::tran(&c, 2e-5, 1e-6).err().unwrap_or_else(|| panic!("{ty}: ran"));
+        assert!(t0.elapsed().as_secs_f64() < 5.0 && e[0].code == "E_PARAM", "{ty}: {:?} after {:?}", e[0], t0.elapsed());
+    }
+}

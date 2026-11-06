@@ -89,6 +89,13 @@ fn damage(doc: &Value, r: &mut Rng) -> (String, String) {
     let mut d = doc.clone();
     let mut ps = Vec::new();
     paths(&d, &mut Vec::new(), &mut ps);
+    // CE_MODE=p: only the parameters of parts (the circuit then loads far more often and the devices see the values)
+    if std::env::var("CE_MODE").is_ok_and(|m| m == "p") {
+        let only: Vec<Vec<String>> = ps.iter().filter(|p| p.len() >= 4 && p[0] == "parts" && p[2] == "p").cloned().collect();
+        if !only.is_empty() {
+            ps = only;
+        }
+    }
     let mut what = String::new();
     let n = 1 + r.below(3);
     for _ in 0..n {

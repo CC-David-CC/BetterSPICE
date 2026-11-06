@@ -231,6 +231,8 @@ impl Wave {
     pub fn max_step(&self) -> f64 {
         match self {
             Wave::Sin { freq, .. } if *freq > 0.0 => 1.0 / (20.0 * freq),
+            // a period already ends a step at its edges; saying so lets a transient refuse a period of 1e-15 s at once
+            Wave::Pulse { period, .. } if *period > 0.0 => *period,
             _ => f64::INFINITY,
         }
     }
