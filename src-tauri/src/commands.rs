@@ -108,7 +108,11 @@ pub async fn save_file<R: tauri::Runtime>(
     directory: Option<String>,
 ) -> Result<Option<String>, String> {
     let target = match path {
-        Some(p) => std::path::PathBuf::from(p),
+        Some(p) => {
+            // a path from script: only the app's own kinds of file (BF-01)
+            own_file(&p, &SAVABLE, "writes")?;
+            std::path::PathBuf::from(p)
+        }
         None => {
             let mut d = start_in(app.dialog().file().set_title("Save circuit"), directory);
             if let Some(n) = suggested_name {
@@ -199,6 +203,8 @@ pub fn write_text_file(path: &std::path::Path, text: &str) -> Result<(), String>
 const READABLE: [&str; 4] = ["bsc", "json", "bspart", "bssym"];
 /// Files the window may write: circuit sheet files next to a circuit (always .bsc) and the user parts library.
 const WRITABLE: [&str; 3] = ["bsc", "bspart", "bssym"];
+/// What `save_file` may write to a given path: the above and a circuit saved as .json (File > Save on a circuit that was opened as .json).
+const SAVABLE: [&str; 4] = ["bsc", "json", "bspart", "bssym"];
 
 /// The window's file commands take a path from script, so they only touch the app's own kinds of file: a script that
 /// got into the window could otherwise read or replace any document the user may. (Folders pass: the reader names

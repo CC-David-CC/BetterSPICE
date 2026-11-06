@@ -16,6 +16,11 @@ pub async fn report(json: String, path: Option<String>, out: Option<String>, fft
             bs_cli::report::generate(&json, &file, &opts)?
         };
         if let Some(o) = out {
+            // `out` comes from an agent call: it writes a report, not any file (BF-02)
+            let ok = std::path::Path::new(&o).extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"));
+            if !ok {
+                return Err(format!("Cannot write the report to {o}: the file must end in .html or .htm."));
+            }
             bs_cli::fsx::write_text(std::path::Path::new(&o), &html).map_err(|e| format!("Cannot write the report: {e}"))?;
         }
         Ok(html)

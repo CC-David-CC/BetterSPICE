@@ -318,6 +318,32 @@ fn report_errors_and_output() {
     let e = block(report::report(RC.into(), None, Some(s(&d.join("no/dir/r.html"))), None, None)).unwrap_err();
     assert!(e.contains("Cannot write the report"), "{e}");
     assert!(report::verification_status().is_ok());
+    // BF-02: `out` is a report file, not any file
+    let keep = d.join("keep.txt");
+    std::fs::write(&keep, "mine").unwrap();
+    let e = block(report::report(RC.into(), None, Some(s(&keep)), None, None)).unwrap_err();
+    assert!(e.contains(".html"), "{e}");
+    assert_eq!(std::fs::read_to_string(&keep).unwrap(), "mine");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn save_file_with_a_path_writes_only_the_apps_own_kinds() {
+    // BF-01: a path from script is not a way to replace any document
+    let a = app();
+    let h = a.handle().clone();
+    let d = tmp("savekinds");
+    let keep = d.join("notes.txt");
+    std::fs::write(&keep, "mine").unwrap();
+    for name in ["notes.txt", "run.bat", "noext", "x.exe"] {
+        let e = block(commands::save_file(h.clone(), "oops".into(), Some(s(&d.join(name))), None, None, None)).unwrap_err();
+        assert!(e.contains("only writes its own files"), "{name}: {e}");
+        assert!(!d.join(name).exists() || name == "notes.txt");
+    }
+    assert_eq!(std::fs::read_to_string(&keep).unwrap(), "mine");
+    for name in ["a.bsc", "b.JSON", "c.bspart", "d.bssym"] {
+        block(commands::save_file(h.clone(), "{}".into(), Some(s(&d.join(name))), None, None, None)).unwrap();
+    }
     let _ = std::fs::remove_dir_all(&d);
 }
 
