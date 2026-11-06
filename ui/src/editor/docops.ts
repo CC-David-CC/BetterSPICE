@@ -460,6 +460,15 @@ function sheetClear(doc: BscDoc, sel: Set<string>, f: PtMap, sh: BscSheet, dx: n
   return [dx, dy];
 }
 
+/** The side a flag pointing `dir` from `at` points to after the point map `f` (a turn or a mirror; a move gives the same side). */
+export function turnedSide(at: Pt, dir: NonNullable<BscLabel['dir']>, f: PtMap): NonNullable<BscLabel['dir']> {
+  const v = { r: [1, 0], d: [0, 1], l: [-1, 0], u: [0, -1] }[dir];
+  const o = f(at), e = f([at[0] + v[0], at[1] + v[1]] as Pt);
+  const dx = e[0] - o[0], dy = e[1] - o[1];
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'r' : dx < 0 ? 'l' : dir;
+  return dy > 0 ? 'd' : 'u';
+}
+
 function transformSelection(doc: BscDoc, ids: string[], f: PtMap, turning = false): BscDoc {
   routeBudget = ROUTE_BUDGET;
   const sel = new Set(ids);
@@ -497,7 +506,8 @@ function transformSelection(doc: BscDoc, ids: string[], f: PtMap, turning = fals
   const labels = doc.labels.map(l => {
     if (!sel.has(labelId(l))) return l;
     const at = mvPt(l.at); moved.set(pkey(l.at[0], l.at[1]), at);
-    return { ...l, at };
+    // a turn or a mirror turns the flag with the circuit (a move leaves it); an unset side is chosen again afterwards
+    return l.dir ? { ...l, at, dir: turnedSide(l.at, l.dir, f) } : { ...l, at };
   });
   const mvAt = <T extends { at: Pt }>(o: T): T => { const at = mvPt(o.at); moved.set(pkey(o.at[0], o.at[1]), at); return { ...o, at }; };
   const power = doc.power ? doc.power.map(p => (sel.has(powerId(p)) ? mvAt(p) : p)) : undefined;
