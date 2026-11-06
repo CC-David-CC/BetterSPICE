@@ -60,6 +60,10 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"The primary is one winding (24 turns) between the two bridge legs, in series with a 2.2 µF blocking capacitor; the centre tap of the 10 + 10 turn secondary is on ground.\nM1 + M4 give +48 V, M2 + M3 give -48 V across it; the dot is at the SWA end of the primary and at XA on the secondary."}
+    {"kind":"text","at":[2,-4],"text":"The primary is one winding (24 turns) between the two bridge legs, in series with a 2.2 µF blocking capacitor; the centre tap of the 10 + 10 turn secondary is on ground.\nM1 + M4 give +48 V, M2 + M3 give -48 V across it; the dot is at the SWA end of the primary and at XA on the secondary."},
+    {"kind":"text","at":[12,24],"text":"M1 and M4 are on 4 us of every 10 us\n(+48 V on the primary); M2 and M3 are\non in the other half period (-48 V).","explain":true},
+    {"kind":"text","at":[29,19],"text":"C2 (2.2 uF) blocks DC. T1:\n24 turns primary, 10 + 10\nsecondary: 20 V per half.\nCore swing 192 uVs / (24 x\n50 mm2) = 0.16 T.","explain":true},
+    {"kind":"text","at":[42,27],"text":"D1 and D2 rectify each half;\nR3 / C5 and R4 / C6 (22 ohm,\n1 nF) damp ringing.","explain":true},
+    {"kind":"text","at":[45,19],"text":"Vout = 20 V x 0.8 =\n16 V before drops, 2\nA into RL (8 ohm).","explain":true}
   ]
 }

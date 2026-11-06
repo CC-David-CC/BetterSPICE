@@ -55,6 +55,10 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"The primary is the single winding P1 - P2 (24 turns); the secondary has its centre tap on ground.\nVolt-seconds per half cycle: 24 V x 4 us = 96µVs."}
+    {"kind":"text","at":[6,36],"text":"The primary is the single winding P1 - P2 (24 turns); the secondary has its centre tap on ground.\nVolt-seconds per half cycle: 24 V x 4 us = 96µVs."},
+    {"kind":"text","at":[29,4],"text":"CA and CB (100 uF) split 48 V\ninto a 24 V midpoint; RA and RB\n(1 Mohm) balance them.","explain":true},
+    {"kind":"text","at":[10,15],"text":"M1 and M2 are each on 4 us\nof 10 us. C3 (1 uF) blocks\nDC: the primary sees +-24 V.","explain":true},
+    {"kind":"text","at":[40,26],"text":"24 turns primary, 12 + 12\nsecondary: +-12 V per half,\nrectified by D1 and D2. R3 /\nC5 and R4 / C6 damp ringing.","explain":true},
+    {"kind":"text","at":[62,24],"text":"Vout = 12 V x 0.8 =\n9.6 V before drops,\n2 A into RL (4.7\nohm).","explain":true}
   ]
 }

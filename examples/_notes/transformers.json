@@ -1,0 +1,316 @@
+{
+ "flyback-bias-winding-controller-supply": [
+  {
+   "at": [
+    6,
+    32
+   ],
+   "text": "VG gives M1 40 % duty (4 us of 10 us). T1 has 24 turns on the\nprimary, 12 on the 12 V secondary and 20 on the bias winding."
+  },
+  {
+   "at": [
+    7,
+    23
+   ],
+   "text": "D4, R9 (4.7k) and C9 (10 nF)\nclamp the leakage spike back\nto the 24 V input."
+  },
+  {
+   "at": [
+    31,
+    22
+   ],
+   "text": "D1 and C1 (47 uF)\nmake the 12 V\noutput. RL (24 ohm)\ndraws 0.5 A: 6 W."
+  },
+  {
+   "at": [
+    30,
+    36
+   ],
+   "text": "R5 (22k) charges C2 (10 uF) from the input to start\nthe controller; RC (1k) is the controller: 22 mA at\nthe 22 V the bias winding then holds through D2."
+  }
+ ],
+ "flyback-custom-transformer": [
+  {
+   "at": [
+    16,
+    21
+   ],
+   "text": "T1: 20 turns, 35 uH. M1 is on 4\nus of 10 us: peak current 24 V x\n4 us / 35 uH = 2.7 A, 0.5 x 35\nuH x 2.7 A^2 = 131 uJ per cycle\n= 13 W."
+  },
+  {
+   "at": [
+    15,
+    12
+   ],
+   "text": "D2, R2 (2.2k) and C2 (10 nF)\nclamp the 0.5 uH leakage\nspike to the input rail."
+  },
+  {
+   "at": [
+    30,
+    18
+   ],
+   "text": "R3 (22 ohm) and C3 (1 nF)\ndamp the ringing across D1."
+  },
+  {
+   "at": [
+    37,
+    26
+   ],
+   "text": "C1 (22 uF) and RL (12 ohm): 1 A at 12\nV. Reflected voltage (12 V + diode) x\n2 = 25 V. Flux swing 96 uVs / (20 x 35\nmm2) = 0.14 T, Bsat 0.32 T."
+  }
+ ],
+ "flyback-three-outputs-multi-winding": [
+  {
+   "at": [
+    8,
+    23
+   ],
+   "text": "VG gives M1 40 % duty at\n100 kHz. The primary has\n24 turns, so each turn\ncarries about 1 V."
+  },
+  {
+   "at": [
+    8,
+    16
+   ],
+   "text": "D4, R9 (3.3k) and C9 (10 nF)\nclamp the leakage spike to the\ninput."
+  },
+  {
+   "at": [
+    33,
+    16
+   ],
+   "text": "+12 V: 12 turns, D1,\nC1, R1 (24 ohm)."
+  },
+  {
+   "at": [
+    39,
+    22
+   ],
+   "text": "-12 V: 12 turns, but the\ndiode D2 sits on the dot\nand the other end on\nground, so N12_2 is\nnegative. R2 is 40 ohm."
+  },
+  {
+   "at": [
+    37,
+    33
+   ],
+   "text": "+5 V: 5 turns, D3, C3 (100 uF),\nR3 (5 ohm). With open loop,\nuneven loads shift the three\nrails against each other."
+  }
+ ],
+ "forward-reset-winding-transformer": [
+  {
+   "at": [
+    16,
+    30
+   ],
+   "text": "Primary, reset and secondary\nhave 20, 20 and 12 turns. M1\nis on 40 % of the time: the\nsecondary is 0.6 x 48 V =\n28.8 V."
+  },
+  {
+   "at": [
+    13,
+    11
+   ],
+   "text": "D3 and the reset winding\nreturn the magnetising\ncurrent 48 V x 4 us / 2\nmH = 96 mA to the input\nwhen M1 opens."
+  },
+  {
+   "at": [
+    25,
+    12
+   ],
+   "text": "D4, R2 (47k) and C2\n(4.7 nF) catch the\nleakage spike."
+  },
+  {
+   "at": [
+    32,
+    16
+   ],
+   "text": "D1 passes the secondary\nto L1; D2 freewheels it.\nR3 / C3 damp ringing.\nVout = 0.4 x 28.8 V =\n11.5 V."
+  },
+  {
+   "at": [
+    44,
+    34
+   ],
+   "text": "RL (5.5 ohm) draws 2 A."
+  }
+ ],
+ "forward-tapped-secondary-output-select": [
+  {
+   "at": [
+    16,
+    31
+   ],
+   "text": "Primary and reset winding have\n20 turns; M1 is on 40 % of the\ntime. Each secondary turn\ncarries 2.4 V while it is on."
+  },
+  {
+   "at": [
+    18,
+    34
+   ],
+   "text": "J12, J9 and J5 are 1\nmohm when closed, 1 Gohm\nwhen open: they pick the\n13, 10 or 6 turn tap.\nOnly J12 is closed."
+  },
+  {
+   "at": [
+    34,
+    10
+   ],
+   "text": "D1 and D2 rectify and freewheel;\nL1 and C1 average over D = 0.4:\n0.96 V per turn, so 12.5 V from\n13 turns (12.0 V in the run)."
+  },
+  {
+   "at": [
+    13,
+    10
+   ],
+   "text": "D3 returns the\nmagnetising energy to\nthe input; D4, R2 and C2\nclamp the leakage spike."
+  }
+ ],
+ "full-bridge-center-tapped-secondary": [
+  {
+   "at": [
+    12,
+    24
+   ],
+   "text": "M1 and M4 are on 4 us of every 10 us\n(+48 V on the primary); M2 and M3 are\non in the other half period (-48 V)."
+  },
+  {
+   "at": [
+    29,
+    19
+   ],
+   "text": "C2 (2.2 uF) blocks DC. T1:\n24 turns primary, 10 + 10\nsecondary: 20 V per half.\nCore swing 192 uVs / (24 x\n50 mm2) = 0.16 T."
+  },
+  {
+   "at": [
+    42,
+    27
+   ],
+   "text": "D1 and D2 rectify each half;\nR3 / C5 and R4 / C6 (22 ohm,\n1 nF) damp ringing."
+  },
+  {
+   "at": [
+    45,
+    19
+   ],
+   "text": "Vout = 20 V x 0.8 =\n16 V before drops, 2\nA into RL (8 ohm)."
+  }
+ ],
+ "half-bridge-center-tapped-transformer": [
+  {
+   "at": [
+    29,
+    4
+   ],
+   "text": "CA and CB (100 uF) split 48 V\ninto a 24 V midpoint; RA and RB\n(1 Mohm) balance them."
+  },
+  {
+   "at": [
+    10,
+    15
+   ],
+   "text": "M1 and M2 are each on 4 us\nof 10 us. C3 (1 uF) blocks\nDC: the primary sees +-24 V."
+  },
+  {
+   "at": [
+    40,
+    26
+   ],
+   "text": "24 turns primary, 12 + 12\nsecondary: +-12 V per half,\nrectified by D1 and D2. R3 /\nC5 and R4 / C6 damp ringing."
+  },
+  {
+   "at": [
+    62,
+    24
+   ],
+   "text": "Vout = 12 V x 0.8 =\n9.6 V before drops,\n2 A into RL (4.7\nohm)."
+  }
+ ],
+ "push-pull-center-tapped-transformer": [
+  {
+   "at": [
+    16,
+    27
+   ],
+   "text": "The primary centre is on\n24 V; M1 and M2 each\npull one end to ground\nfor 4 us of 10 us,\nalternating."
+  },
+  {
+   "at": [
+    15,
+    12
+   ],
+   "text": "R1 / C2 and R2 / C5\n(33 ohm, 2.2 nF)\ndamp the drain\nringing."
+  },
+  {
+   "at": [
+    29,
+    22
+   ],
+   "text": "10 + 10 turns primary, 20 + 20\nsecondary: 48 V per half. Each drain\nreaches 2 x 24 V = 48 V plus the\nleakage spike."
+  },
+  {
+   "at": [
+    47,
+    16
+   ],
+   "text": "Vout = 48 V x 0.8 =\n38.4 V before drops:\n1 A into RL (38\nohm)."
+  }
+ ],
+ "push-pull-tapped-secondary-two-outputs": [
+  {
+   "at": [
+    8,
+    16
+   ],
+   "text": "M1 and M2 pull the 10 + 10\nturn primary ends to ground\nin turn, 4 us of 10 us each."
+  },
+  {
+   "at": [
+    28,
+    13
+   ],
+   "text": "R1 / C2 and R2 / C5\n(33 ohm, 2.2 nF)\ndamp the drain\nringing."
+  },
+  {
+   "at": [
+    39,
+    15
+   ],
+   "text": "High output: the ends of the\nsecondary (+-24 V) through\nD1 and D2 and L1 (100 uH):\n19.2 V before drops, into 15\nohm."
+  },
+  {
+   "at": [
+    39,
+    20
+   ],
+   "text": "Low output: the taps (+-12\nV) through D3 and D4 and L2\n(47 uH): 9.6 V before drops,\ninto 9 ohm."
+  }
+ ],
+ "tapped-inductor-boost": [
+  {
+   "at": [
+    7,
+    19
+   ],
+   "text": "One 20-turn winding, tapped at 10 turns: the input goes on the\nbottom end. While M1 is on, only the lower half carries 12 V."
+  },
+  {
+   "at": [
+    10,
+    31
+   ],
+   "text": "M1 pulls the tap to ground, 40 %\nof the time. R1 (10 ohm) and C2\n(2.2 nF) damp the tap ringing."
+  },
+  {
+   "at": [
+    28,
+    17
+   ],
+   "text": "When M1 opens, all 20\nturns carry Vout - Vin\nand D1 conducts. R3 / C3\ndamp ringing across D1."
+  },
+  {
+   "at": [
+    32,
+    27
+   ],
+   "text": "Vout = 12 V x (1 + 0.4 x 2 / 0.6) = 28\nV. RL (28 ohm) draws 1 A. A plain\nboost would give only 20 V."
+  }
+ ]
+}

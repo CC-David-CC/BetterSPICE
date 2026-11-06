@@ -58,6 +58,10 @@
     {"label":"I half A","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"Both windings are centre-tapped: the primary centre on the supply, the secondary centre on ground.\nThe dot is at pin A of each; the drains swing to 2 x Vin."}
+    {"kind":"text","at":[2,-4],"text":"Both windings are centre-tapped: the primary centre on the supply, the secondary centre on ground.\nThe dot is at pin A of each; the drains swing to 2 x Vin."},
+    {"kind":"text","at":[16,27],"text":"The primary centre is on\n24 V; M1 and M2 each\npull one end to ground\nfor 4 us of 10 us,\nalternating.","explain":true},
+    {"kind":"text","at":[15,12],"text":"R1 / C2 and R2 / C5\n(33 ohm, 2.2 nF)\ndamp the drain\nringing.","explain":true},
+    {"kind":"text","at":[29,22],"text":"10 + 10 turns primary, 20 + 20\nsecondary: 48 V per half. Each drain\nreaches 2 x 24 V = 48 V plus the\nleakage spike.","explain":true},
+    {"kind":"text","at":[47,16],"text":"Vout = 48 V x 0.8 =\n38.4 V before drops:\n1 A into RL (38\nohm).","explain":true}
   ]
 }

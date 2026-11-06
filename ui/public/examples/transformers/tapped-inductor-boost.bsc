@@ -46,6 +46,10 @@
     {"label":"I diode","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"One winding, two sections (10 + 10 turns): input on the bottom end, switch on the tap, diode on the top end.\nOn: only the lower half is driven. Off: the whole winding discharges into the output, so the gain is 1 + D n / (1 - D) with n = 2."}
+    {"kind":"text","at":[2,-4],"text":"One winding, two sections (10 + 10 turns): input on the bottom end, switch on the tap, diode on the top end.\nOn: only the lower half is driven. Off: the whole winding discharges into the output, so the gain is 1 + D n / (1 - D) with n = 2."},
+    {"kind":"text","at":[7,19],"text":"One 20-turn winding, tapped at 10 turns: the input goes on the\nbottom end. While M1 is on, only the lower half carries 12 V.","explain":true},
+    {"kind":"text","at":[10,31],"text":"M1 pulls the tap to ground, 40 %\nof the time. R1 (10 ohm) and C2\n(2.2 nF) damp the tap ringing.","explain":true},
+    {"kind":"text","at":[28,17],"text":"When M1 opens, all 20\nturns carry Vout - Vin\nand D1 conducts. R3 / C3\ndamp ringing across D1.","explain":true},
+    {"kind":"text","at":[32,27],"text":"Vout = 12 V x (1 + 0.4 x 2 / 0.6) = 28\nV. RL (28 ohm) draws 1 A. A plain\nboost would give only 20 V.","explain":true}
   ]
 }

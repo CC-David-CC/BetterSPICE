@@ -48,6 +48,10 @@
     {"label":"I bias","kind":"i","part":"D2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"The bias winding (20 turns, dot on ground) is rectified by D2 to the controller rail VB. R5 starts the rail from the input;\nonce the converter runs the winding takes over, and VB follows the output: 20 turns x about 1 V, plus the leakage-spike charge."}
+    {"kind":"text","at":[6,40],"text":"The bias winding (20 turns, dot on ground) is rectified by D2 to the controller rail VB. R5 starts the rail from the input;\nonce the converter runs the winding takes over, and VB follows the output: 20 turns x about 1 V, plus the leakage-spike charge."},
+    {"kind":"text","at":[6,32],"text":"VG gives M1 40 % duty (4 us of 10 us). T1 has 24 turns on the\nprimary, 12 on the 12 V secondary and 20 on the bias winding.","explain":true},
+    {"kind":"text","at":[7,23],"text":"D4, R9 (4.7k) and C9 (10 nF)\nclamp the leakage spike back\nto the 24 V input.","explain":true},
+    {"kind":"text","at":[31,22],"text":"D1 and C1 (47 uF)\nmake the 12 V\noutput. RL (24 ohm)\ndraws 0.5 A: 6 W.","explain":true},
+    {"kind":"text","at":[30,36],"text":"R5 (22k) charges C2 (10 uF) from the input to start\nthe controller; RC (1k) is the controller: 22 mA at\nthe 22 V the bias winding then holds through D2.","explain":true}
   ]
 }

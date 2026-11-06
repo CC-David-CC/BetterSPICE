@@ -42,6 +42,10 @@
     {"label":"I secondary","kind":"i","part":"T1","pin":3}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"Dots: the primary dot (P1) is on the supply, the secondary dot (S1) on ground and the diode on S2,\nso D1 blocks while M1 is on and conducts after it opens (flyback)."}
+    {"kind":"text","at":[2,-4],"text":"Dots: the primary dot (P1) is on the supply, the secondary dot (S1) on ground and the diode on S2,\nso D1 blocks while M1 is on and conducts after it opens (flyback)."},
+    {"kind":"text","at":[16,21],"text":"T1: 20 turns, 35 uH. M1 is on 4\nus of 10 us: peak current 24 V x\n4 us / 35 uH = 2.7 A, 0.5 x 35\nuH x 2.7 A^2 = 131 uJ per cycle\n= 13 W.","explain":true},
+    {"kind":"text","at":[15,12],"text":"D2, R2 (2.2k) and C2 (10 nF)\nclamp the 0.5 uH leakage\nspike to the input rail.","explain":true},
+    {"kind":"text","at":[30,18],"text":"R3 (22 ohm) and C3 (1 nF)\ndamp the ringing across D1.","explain":true},
+    {"kind":"text","at":[37,26],"text":"C1 (22 uF) and RL (12 ohm): 1 A at 12\nV. Reflected voltage (12 V + diode) x\n2 = 25 V. Flux swing 96 uVs / (20 x 35\nmm2) = 0.14 T, Bsat 0.32 T.","explain":true}
   ]
 }
