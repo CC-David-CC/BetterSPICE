@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Gas-discharge tube relaxation oscillator",
   "category": "Oscillators",
-  "description": "A 150 V source charges C1 (10 nF) through 1 MΩ; the gas discharge tube fires near its 90-100 V spark-over voltage, pulls the capacitor down to about 80 V and extinguishes so the cycle restarts: a sawtooth, the classic neon-lamp flasher. (10 MΩ and 1 nF here; raise C for a slower flash.)",
+  "description": "A 150 V source charges C1 (1 nF) through 10 MΩ (τ = 10 ms); the gas discharge tube fires at about 105 V, pulls the capacitor down to about 82 V and extinguishes so the cycle restarts, about 245 times a second: a sawtooth, the classic neon-lamp flasher (10 ms × ln((150 − 82)/(150 − 105)) = 4.1 ms per cycle). Raise C for a slower flash.",
   "sim": {"dt":0.000002,"speed":0.005,"vRange":160,"simulate":{"stop":0.05,"maxStep":0.000004}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":150}},

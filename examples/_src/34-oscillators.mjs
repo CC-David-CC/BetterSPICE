@@ -191,7 +191,7 @@ export default function (def) {
   });
 
   def({ slug: 'neon-lamp-relaxation-oscillator', category: cat, name: 'Gas-discharge tube relaxation oscillator',
-    description: 'A 150 V source charges C1 (10 nF) through 1 MΩ; the gas discharge tube fires near its 90-100 V spark-over voltage, pulls the capacitor down to about 80 V and extinguishes so the cycle restarts: a sawtooth, the classic neon-lamp flasher. (10 MΩ and 1 nF here; raise C for a slower flash.)',
+    description: 'A 150 V source charges C1 (1 nF) through 10 MΩ (τ = 10 ms); the gas discharge tube fires at about 105 V, pulls the capacitor down to about 82 V and extinguishes so the cycle restarts, about 245 times a second: a sawtooth, the classic neon-lamp flasher (10 ms × ln((150 − 82)/(150 − 105)) = 4.1 ms per cycle). Raise C for a slower flash.',
     sim: SIM(2e-6, 5e-2, 160, 5e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 150, 0, 0.5);
