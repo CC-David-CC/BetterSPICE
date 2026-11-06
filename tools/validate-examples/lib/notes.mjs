@@ -36,6 +36,8 @@ export function withNotes(doc, dir, slug) {
   for (const n of notesOf(dir)[slug] || []) {
     const d = n.sheet ? (doc.sheets || []).find(s => s.name === n.sheet)?.doc : doc;
     if (!d) throw new Error(`${dir}/${slug}: no sheet named "${n.sheet}"`);
+    // "replace": the text of an older generator note that starts with this prefix is dropped (it sat far from the circuit)
+    if (n.replace && d.graphics) d.graphics = d.graphics.filter(g => !(g.kind === 'text' && !g.explain && String(g.text).startsWith(n.replace)));
     (d.graphics ||= []).push({ kind: 'text', at: n.at, text: n.text, explain: true });
   }
   return doc;
