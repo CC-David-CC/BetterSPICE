@@ -51,11 +51,11 @@
     {"label":"I reset","kind":"i","part":"T1","pin":2}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"The reset winding (dot on ground, other end through D3 to the supply) conducts while M1 is off,\nand takes as many volt-seconds back as the on-time put in: duty must stay below 0.5."},
     {"kind":"text","at":[16,30],"text":"Primary, reset and secondary\nhave 20, 20 and 12 turns. M1\nis on 40 % of the time: the\nsecondary is 0.6 x 48 V =\n28.8 V.","explain":true},
     {"kind":"text","at":[13,11],"text":"D3 and the reset winding\nreturn the magnetising\ncurrent 48 V x 4 us / 2\nmH = 96 mA to the input\nwhen M1 opens.","explain":true},
     {"kind":"text","at":[25,12],"text":"D4, R2 (47k) and C2\n(4.7 nF) catch the\nleakage spike.","explain":true},
     {"kind":"text","at":[32,16],"text":"D1 passes the secondary\nto L1; D2 freewheels it.\nR3 / C3 damp ringing.\nVout = 0.4 x 28.8 V =\n11.5 V.","explain":true},
-    {"kind":"text","at":[44,34],"text":"RL (5.5 ohm) draws 2 A.","explain":true}
+    {"kind":"text","at":[44,34],"text":"RL (5.5 ohm) draws 2 A.","explain":true},
+    {"kind":"text","at":[21.5,34],"text":"The reset winding (dot on ground, other end through D3 to the\nsupply) conducts while M1 is off, and takes as many\nvolt-seconds back as the on-time put in: duty must stay below\n0.5.","explain":true}
   ]
 }

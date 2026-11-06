@@ -55,10 +55,10 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"The secondary is one winding with taps (3 + 4 + 6 turns, ground at the bottom). J12 / J9 / J5 choose the tap that feeds D1:\neach turn above ground gives about 0.96 V at the output, so the jumper sets 12 V, 9 V or 5 V. Close one jumper (1 mΩ), open the others (1 GΩ)."},
     {"kind":"text","at":[16,31],"text":"Primary and reset winding have\n20 turns; M1 is on 40 % of the\ntime. Each secondary turn\ncarries 2.4 V while it is on.","explain":true},
     {"kind":"text","at":[18,34],"text":"J12, J9 and J5 are 1\nmohm when closed, 1 Gohm\nwhen open: they pick the\n13, 10 or 6 turn tap.\nOnly J12 is closed.","explain":true},
     {"kind":"text","at":[34,10],"text":"D1 and D2 rectify and freewheel;\nL1 and C1 average over D = 0.4:\n0.96 V per turn, so 12.5 V from\n13 turns (12.0 V in the run).","explain":true},
-    {"kind":"text","at":[13,10],"text":"D3 returns the\nmagnetising energy to\nthe input; D4, R2 and C2\nclamp the leakage spike.","explain":true}
+    {"kind":"text","at":[13,10],"text":"D3 returns the\nmagnetising energy to\nthe input; D4, R2 and C2\nclamp the leakage spike.","explain":true},
+    {"kind":"text","at":[21.5,38.5],"text":"The secondary is one winding with taps (3 + 4 + 6 turns,\nground at the bottom). J12 / J9 / J5 choose the tap that feeds\nD1: each turn above ground gives about 0.96 V at the output,\nso the jumper sets 12 V, 9 V or 5 V. Close one jumper (1 mΩ),\nopen the others (1 GΩ).","explain":true}
   ]
 }

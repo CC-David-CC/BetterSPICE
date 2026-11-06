@@ -54,11 +54,11 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[6,48],"text":"Four windings on one core: 24 turns primary, 12 + 12 + 5 turns secondaries. The dots of the two positive outputs are on ground,\nthe dot of the -12 V winding is on its diode (cathode on the dot): the winding gives a negative rail."},
     {"kind":"text","at":[8,23],"text":"VG gives M1 40 % duty at\n100 kHz. The primary has\n24 turns, so each turn\ncarries about 1 V.","explain":true},
     {"kind":"text","at":[8,16],"text":"D4, R9 (3.3k) and C9 (10 nF)\nclamp the leakage spike to the\ninput.","explain":true},
     {"kind":"text","at":[33,16],"text":"+12 V: 12 turns, D1,\nC1, R1 (24 ohm).","explain":true},
     {"kind":"text","at":[39,22],"text":"-12 V: 12 turns, but the\ndiode D2 sits on the dot\nand the other end on\nground, so N12_2 is\nnegative. R2 is 40 ohm.","explain":true},
-    {"kind":"text","at":[37,33],"text":"+5 V: 5 turns, D3, C3 (100 uF),\nR3 (5 ohm). With open loop,\nuneven loads shift the three\nrails against each other.","explain":true}
+    {"kind":"text","at":[37,33],"text":"+5 V: 5 turns, D3, C3 (100 uF),\nR3 (5 ohm). With open loop,\nuneven loads shift the three\nrails against each other.","explain":true},
+    {"kind":"text","at":[11,32],"text":"Four windings on one core: 24 turns primary, 12 + 12 + 5 turns\nsecondaries. The dots of the two positive outputs are on\nground, the dot of the -12 V winding is on its diode (cathode\non the dot): the winding gives a negative rail.","explain":true}
   ]
 }

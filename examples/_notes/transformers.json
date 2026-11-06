@@ -57,6 +57,14 @@
     26
    ],
    "text": "C1 (22 uF) and RL (12 ohm): 1 A at 12\nV. Reflected voltage (12 V + diode) x\n2 = 25 V. Flux swing 96 uVs / (20 x 35\nmm2) = 0.14 T, Bsat 0.32 T."
+  },
+  {
+   "at": [
+    24.5,
+    23.5
+   ],
+   "text": "Dots: the primary dot (P1) is on the supply, the secondary dot\n(S1) on ground and the diode on S2, so D1 blocks while M1 is\non and conducts after it opens (flyback).",
+   "replace": "Dots: the primary dot (P1) is "
   }
  ],
  "flyback-three-outputs-multi-winding": [
@@ -94,6 +102,14 @@
     33
    ],
    "text": "+5 V: 5 turns, D3, C3 (100 uF),\nR3 (5 ohm). With open loop,\nuneven loads shift the three\nrails against each other."
+  },
+  {
+   "at": [
+    11,
+    32
+   ],
+   "text": "Four windings on one core: 24 turns primary, 12 + 12 + 5 turns\nsecondaries. The dots of the two positive outputs are on\nground, the dot of the -12 V winding is on its diode (cathode\non the dot): the winding gives a negative rail.",
+   "replace": "Four windings on one core: 24 "
   }
  ],
  "forward-reset-winding-transformer": [
@@ -131,6 +147,14 @@
     34
    ],
    "text": "RL (5.5 ohm) draws 2 A."
+  },
+  {
+   "at": [
+    21.5,
+    34
+   ],
+   "text": "The reset winding (dot on ground, other end through D3 to the\nsupply) conducts while M1 is off, and takes as many\nvolt-seconds back as the on-time put in: duty must stay below\n0.5.",
+   "replace": "The reset winding (dot on grou"
   }
  ],
  "forward-tapped-secondary-output-select": [
@@ -161,6 +185,14 @@
     10
    ],
    "text": "D3 returns the\nmagnetising energy to\nthe input; D4, R2 and C2\nclamp the leakage spike."
+  },
+  {
+   "at": [
+    21.5,
+    38.5
+   ],
+   "text": "The secondary is one winding with taps (3 + 4 + 6 turns,\nground at the bottom). J12 / J9 / J5 choose the tap that feeds\nD1: each turn above ground gives about 0.96 V at the output,\nso the jumper sets 12 V, 9 V or 5 V. Close one jumper (1 mΩ),\nopen the others (1 GΩ).",
+   "replace": "The secondary is one winding w"
   }
  ],
  "full-bridge-center-tapped-secondary": [
@@ -191,6 +223,14 @@
     19
    ],
    "text": "Vout = 20 V x 0.8 =\n16 V before drops, 2\nA into RL (8 ohm)."
+  },
+  {
+   "at": [
+    39.5,
+    29.5
+   ],
+   "text": "The primary is one winding (24 turns) between the two bridge\nlegs, in series with a 2.2 µF blocking capacitor; the centre\ntap of the 10 + 10 turn secondary is on ground. M1 + M4 give\n+48 V, M2 + M3 give -48 V across it; the dot is at the SWA end\nof the primary and at XA on the secondary.",
+   "replace": "The primary is one winding (24"
   }
  ],
  "half-bridge-center-tapped-transformer": [
@@ -251,6 +291,14 @@
     16
    ],
    "text": "Vout = 48 V x 0.8 =\n38.4 V before drops:\n1 A into RL (38\nohm)."
+  },
+  {
+   "at": [
+    24,
+    6.5
+   ],
+   "text": "Both windings are centre-tapped: the primary centre on the\nsupply, the secondary centre on ground. The dot is at pin A of\neach; the drains swing to 2 x Vin.",
+   "replace": "Both windings are centre-tappe"
   }
  ],
  "push-pull-tapped-secondary-two-outputs": [
@@ -281,6 +329,14 @@
     20
    ],
    "text": "Low output: the taps (+-12\nV) through D3 and D4 and L2\n(47 uH): 9.6 V before drops,\ninto 9 ohm."
+  },
+  {
+   "at": [
+    25.5,
+    29.5
+   ],
+   "text": "One secondary, four 5-turn sections, centre tap on ground: the\nends (10 turns) feed the high output through D1 / D2, the taps\n(5 turns) feed the low output through D3 / D4. Both outputs\nare open loop: they share the same volts per turn.",
+   "replace": "One secondary, four 5-turn sec"
   }
  ],
  "tapped-inductor-boost": [
@@ -311,6 +367,14 @@
     27
    ],
    "text": "Vout = 12 V x (1 + 0.4 x 2 / 0.6) = 28\nV. RL (28 ohm) draws 1 A. A plain\nboost would give only 20 V."
+  },
+  {
+   "at": [
+    21.5,
+    30
+   ],
+   "text": "One winding, two sections (10 + 10 turns): input on the bottom\nend, switch on the tap, diode on the top end. On: only the\nlower half is driven. Off: the whole winding discharges into\nthe output, so the gain is 1 + D n / (1 - D) with n = 2.",
+   "replace": "One winding, two sections (10 "
   }
  ]
 }
