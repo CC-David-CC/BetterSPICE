@@ -78,5 +78,10 @@
     {"label":"Q5","kind":"v","at":[33,29]},
     {"label":"Q6","kind":"v","at":[33,31]},
     {"label":"Q7","kind":"v","at":[33,33]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.75,31.25],"text":"U1 sends 0xA5 in SPI mode 0: CS goes low, MOSI\nchanges while SCK is low, most significant bit\nfirst.","explain":true},
+    {"kind":"text","at":[17.75,14.25],"text":"U2 (74HC164) is the slave: it samples MOSI on\neach rising SCK edge. After eight clocks\nQ0..Q7 hold 10100101.","explain":true},
+    {"kind":"text","at":[37.5,13.25],"text":"RD0..RD7 (330 Ω) and D0..D7 show Q0..Q7.","explain":true}
   ]
 }

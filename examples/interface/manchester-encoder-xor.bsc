@@ -28,5 +28,9 @@
     {"label":"CLK","kind":"v","at":[13,14]},
     {"label":"DATA","kind":"v","at":[13,23]},
     {"label":"MAN","kind":"v","at":[25,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14.5,18.75],"text":"X1 XORs the 10 kHz clock (VC) with the NRZ\ndata (VD). Every bit has a transition mid-bit,\nso the receiver can recover the clock.","explain":true},
+    {"kind":"text","at":[21,22],"text":"MAN is the encoded output; RD1 and D1 show it.","explain":true}
   ]
 }

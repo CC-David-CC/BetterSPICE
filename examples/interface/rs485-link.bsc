@@ -37,5 +37,10 @@
     {"label":"B","kind":"v","at":[20,11]},
     {"label":"A − B","kind":"vd","at":[20,9],"ref":[20,11]},
     {"label":"RX","kind":"v","at":[37,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1.25,20],"text":"VTX sends a 500 kbit/s pattern. U1 drives the\nbus (DE high).","explain":true},
+    {"kind":"text","at":[12.75,12.25],"text":"RT1 and RT2 (120 Ω) terminate A and B. The\ndriver gives about ±1.1 V differential,\nsymmetric around 2.5 V.","explain":true},
+    {"kind":"text","at":[17.75,16.25],"text":"U2 listens (nRE low) and turns A - B back into\nRX, 50 ns after TX.","explain":true}
   ]
 }

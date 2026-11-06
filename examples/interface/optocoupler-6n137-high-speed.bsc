@@ -31,5 +31,9 @@
   "probes": [
     {"label":"IN","kind":"v","at":[8,17]},
     {"label":"OUT","kind":"v","at":[32,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,7.25],"text":"VI (200 kHz, 5 V) drives the LED of U1 (6N137)\nthrough R1 (330 Ω): about 11 mA.","explain":true},
+    {"kind":"text","at":[20.25,9.25],"text":"U1's open-collector output is pulled up by R2\n(1 kΩ), so OUT is the inverted, isolated copy,\nabout half a microsecond late.","explain":true}
   ]
 }

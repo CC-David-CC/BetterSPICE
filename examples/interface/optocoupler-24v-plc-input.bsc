@@ -29,5 +29,10 @@
   "probes": [
     {"label":"FIELD","kind":"v","at":[4,15]},
     {"label":"LOGIC","kind":"v","at":[34,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4.5,5.25],"text":"VF (24 V, 50 Hz) is the field signal. R1 (4.7\nkΩ) limits the LED of U1 to about 5 mA.","explain":true},
+    {"kind":"text","at":[10.5,21.25],"text":"RB (1 MΩ) stands for the isolation barrier and\ngives the field side a reference.","explain":true},
+    {"kind":"text","at":[24,9.25],"text":"U1's transistor pulls LOGIC low when the input\nis on. R2 (10 kΩ) pulls it to 5 V: LOGIC is\nthe inverted, isolated copy.","explain":true}
   ]
 }

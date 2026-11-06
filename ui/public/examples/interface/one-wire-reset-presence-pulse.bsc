@@ -34,5 +34,9 @@
     {"label":"MR","kind":"v","at":[17,19]},
     {"label":"SP","kind":"v","at":[17,28]},
     {"label":"BUS","kind":"v","at":[29,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19.5,11.25],"text":"GM (master) and GS (slave) are open-drain\ndrivers on one line. RP (4.7 kΩ) pulls BUS\nhigh; CB (200 pF) is the cable.","explain":true},
+    {"kind":"text","at":[20,29.25],"text":"The master holds BUS low 480 µs (reset). 70 µs\nafter it lets go the slave pulls it low for\nabout 150 µs: the presence pulse.","explain":true}
   ]
 }

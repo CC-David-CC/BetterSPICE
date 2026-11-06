@@ -20,5 +20,9 @@
   ],
   "probes": [
     {"label":"TX","kind":"v","at":[26,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13,20.25],"text":"U1 shifts out the letter A (0x41) at 9600\nbaud, 104 µs per bit: idle high, start bit\nlow, data bits LSB first (1 0 0 0 0 0 1 0),\nstop bit high.","explain":true},
+    {"kind":"text","at":[27.5,10],"text":"RD1 and D1 show TX.","explain":true}
   ]
 }

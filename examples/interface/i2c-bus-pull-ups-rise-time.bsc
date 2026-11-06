@@ -43,5 +43,10 @@
     {"label":"SCL","kind":"v","at":[29,16]},
     {"label":"SDA","kind":"v","at":[29,26]},
     {"label":"ACK","kind":"v","at":[17,37]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19.5,11.25],"text":"VC (100 kHz) drives SCL through open-drain GC;\nGM drives SDA. Open-drain drivers can only\npull low.","explain":true},
+    {"kind":"text","at":[20,37.75],"text":"GS (slave) pulls SDA low during the ninth\nclock (ACK). The wired-AND shows it.","explain":true},
+    {"kind":"text","at":[28.5,17],"text":"R1 and R2 (4.7 kΩ) pull SCL and SDA high. With\nC1 and C2 (100 pF) the rising edges are RC\ncurves, about 1 µs from 10 % to 90 %.","explain":true}
   ]
 }

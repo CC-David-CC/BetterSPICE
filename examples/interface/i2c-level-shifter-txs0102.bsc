@@ -48,5 +48,10 @@
     {"label":"SDA 5 V","kind":"v","at":[26,9]},
     {"label":"SCL 3.3 V","kind":"v","at":[11,13]},
     {"label":"SCL 5 V","kind":"v","at":[28,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0.25,5.75],"text":"M1 (SDA) and M2 (SCL) are the 3.3 V master,\nopen drain. VSDA and VSCL drive their gates.","explain":true},
+    {"kind":"text","at":[17.25,17.25],"text":"U1 (TXS0102) makes each line bidirectional: a\nlow on the 3.3 V side appears as 0 V on the 5\nV side, and the other way.","explain":true},
+    {"kind":"text","at":[20.5,19.75],"text":"M3 is the 5 V device acknowledging: it pulls\nSDA_5V low at 25 µs and the 3.3 V side\nfollows.","explain":true}
   ]
 }

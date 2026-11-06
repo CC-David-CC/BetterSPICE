@@ -1,0 +1,330 @@
+{
+ "analog-switch-4066-gate": [
+  {
+   "at": [
+    0.25,
+    3
+   ],
+   "text": "VIN (1 kHz sine, 2.5 V ± 2 V) goes into one\nswitch of U1 (CD4066). VG (200 Hz, 5 V) on C0\nopens and closes it, chopping IN into 2.5 ms\nbursts."
+  },
+  {
+   "at": [
+    19.75,
+    17.25
+   ],
+   "text": "RL (10 kΩ) loads OUT. The switch's 100 Ω on-\nresistance and RL divide the signal, so OUT is\nabout 1 % below IN. The other three switches\nare tied off."
+  }
+ ],
+ "can-bus-link": [
+  {
+   "at": [
+    -0.25,
+    19
+   ],
+   "text": "VTX sends a bit pattern on TXD of U1. A\nrecessive bit leaves CANH and CANL both at 2.5\nV; a dominant bit (TXD low) pushes them about\n1.1 V apart."
+  },
+  {
+   "at": [
+    12.5,
+    3.25
+   ],
+   "text": "RT1 and RT2 (120 Ω) terminate the bus at both\nends. RX1 echoes the node's own bits; RX2\ncopies them at U2."
+  }
+ ],
+ "digital-isolator-ground-shift": [
+  {
+   "at": [
+    -5,
+    18
+   ],
+   "text": "VA and VB drive INA and INB on side 1. V1 and\nV2 (3.3 V) supply the two sides."
+  },
+  {
+   "at": [
+    14,
+    20.25
+   ],
+   "text": "U1 passes the signals across the barrier.\nVSHIFT lifts side-2 ground (GND2) 50 V: OUTA\nand OUTB still copy INA and INB after 10 ns\nagainst GND2, but sit at 50 to 53.3 V against\nside-1 ground."
+  }
+ ],
+ "i2c-bus-pull-ups-rise-time": [
+  {
+   "at": [
+    19.5,
+    11.25
+   ],
+   "text": "VC (100 kHz) drives SCL through open-drain GC;\nGM drives SDA. Open-drain drivers can only\npull low."
+  },
+  {
+   "at": [
+    20,
+    37.75
+   ],
+   "text": "GS (slave) pulls SDA low during the ninth\nclock (ACK). The wired-AND shows it."
+  },
+  {
+   "at": [
+    28.5,
+    17
+   ],
+   "text": "R1 and R2 (4.7 kΩ) pull SCL and SDA high. With\nC1 and C2 (100 pF) the rising edges are RC\ncurves, about 1 µs from 10 % to 90 %."
+  }
+ ],
+ "i2c-level-shifter-txs0102": [
+  {
+   "at": [
+    0.25,
+    5.75
+   ],
+   "text": "M1 (SDA) and M2 (SCL) are the 3.3 V master,\nopen drain. VSDA and VSCL drive their gates."
+  },
+  {
+   "at": [
+    17.25,
+    17.25
+   ],
+   "text": "U1 (TXS0102) makes each line bidirectional: a\nlow on the 3.3 V side appears as 0 V on the 5\nV side, and the other way."
+  },
+  {
+   "at": [
+    20.5,
+    19.75
+   ],
+   "text": "M3 is the 5 V device acknowledging: it pulls\nSDA_5V low at 25 µs and the 3.3 V side\nfollows."
+  }
+ ],
+ "i2c-master-write-byte": [
+  {
+   "at": [
+    10.5,
+    9.25
+   ],
+   "text": "U1 bit-bangs the write: START, address byte\n0x90 (device 0x48, write), data byte 0x5A,\nSTOP."
+  },
+  {
+   "at": [
+    24,
+    19.5
+   ],
+   "text": "GC drives SCL, GM drives SDA and GS is the\nslave, which pulls SDA low (ACKD) in the ninth\nclock after each byte."
+  },
+  {
+   "at": [
+    27.25,
+    13
+   ],
+   "text": "R1 and R2 (4.7 kΩ) pull SCL and SDA high."
+  }
+ ],
+ "isolated-grounds-transformer-opto": [
+  {
+   "at": [
+    -2.25,
+    11.25
+   ],
+   "text": "V1 (1 kHz, 10 V peak) crosses T1 (ratio 0.5).\nD1 and C1 rectify it into an isolated rail\nVISO1, about 4 V, loaded by RL."
+  },
+  {
+   "at": [
+    14.5,
+    22
+   ],
+   "text": "VP (2 kHz) drives the LED of U1 through R1.\nThe phototransistor side has its own ground\nISO2 and 5 V supply V2 with RC, so OUT is an\ninverted copy."
+  }
+ ],
+ "level-shifter-74lvc1t45": [
+  {
+   "at": [
+    8.5,
+    14.75
+   ],
+   "text": "VA (3.3 V) powers side A of U1 (74LVC1T45), VB\n(5 V) side B. With DIR high, the 3.3 V logic\non A appears as full 5 V levels on B."
+  },
+  {
+   "at": [
+    31.25,
+    28
+   ],
+   "text": "RD1 (1 kΩ) and D1 show the 5 V output on B."
+  }
+ ],
+ "manchester-encoder-xor": [
+  {
+   "at": [
+    14.5,
+    18.75
+   ],
+   "text": "X1 XORs the 10 kHz clock (VC) with the NRZ\ndata (VD). Every bit has a transition mid-bit,\nso the receiver can recover the clock."
+  },
+  {
+   "at": [
+    21,
+    22
+   ],
+   "text": "MAN is the encoded output; RD1 and D1 show it."
+  }
+ ],
+ "one-wire-reset-presence-pulse": [
+  {
+   "at": [
+    19.5,
+    11.25
+   ],
+   "text": "GM (master) and GS (slave) are open-drain\ndrivers on one line. RP (4.7 kΩ) pulls BUS\nhigh; CB (200 pF) is the cable."
+  },
+  {
+   "at": [
+    20,
+    29.25
+   ],
+   "text": "The master holds BUS low 480 µs (reset). 70 µs\nafter it lets go the slave pulls it low for\nabout 150 µs: the presence pulse."
+  }
+ ],
+ "optocoupler-24v-plc-input": [
+  {
+   "at": [
+    4.5,
+    5.25
+   ],
+   "text": "VF (24 V, 50 Hz) is the field signal. R1 (4.7\nkΩ) limits the LED of U1 to about 5 mA."
+  },
+  {
+   "at": [
+    10.5,
+    21.25
+   ],
+   "text": "RB (1 MΩ) stands for the isolation barrier and\ngives the field side a reference."
+  },
+  {
+   "at": [
+    24,
+    9.25
+   ],
+   "text": "U1's transistor pulls LOGIC low when the input\nis on. R2 (10 kΩ) pulls it to 5 V: LOGIC is\nthe inverted, isolated copy."
+  }
+ ],
+ "optocoupler-6n137-high-speed": [
+  {
+   "at": [
+    8.5,
+    7.25
+   ],
+   "text": "VI (200 kHz, 5 V) drives the LED of U1 (6N137)\nthrough R1 (330 Ω): about 11 mA."
+  },
+  {
+   "at": [
+    20.25,
+    9.25
+   ],
+   "text": "U1's open-collector output is pulled up by R2\n(1 kΩ), so OUT is the inverted, isolated copy,\nabout half a microsecond late."
+  }
+ ],
+ "pwm-to-0-10v-converter": [
+  {
+   "at": [
+    13,
+    11
+   ],
+   "text": "VC is a 0 to 1 V control ramp. U1 turns it\ninto a 10 kHz PWM wave whose duty follows it."
+  },
+  {
+   "at": [
+    21.75,
+    19.25
+   ],
+   "text": "R1, C1 and R2, C2 (10 kΩ, 100 nF each) average\nthe PWM into a 0 to 5 V level (F2)."
+  },
+  {
+   "at": [
+    44.25,
+    11.75
+   ],
+   "text": "U2 with RF and RG (10 kΩ each) has gain 2: OUT\nis 0 to 10 V."
+  }
+ ],
+ "rs232-level-shifter-max3232": [
+  {
+   "at": [
+    7.25,
+    3.25
+   ],
+   "text": "C1 to C4 (100 nF) are the charge-pump\ncapacitors. U1 (MAX3232) makes VP and VM from\n3.3 V, about ±5.5 V."
+  },
+  {
+   "at": [
+    11.5,
+    23
+   ],
+   "text": "VT (3.3 V logic, 5 kHz) goes in as TX. The\ndriver inverts it to ±5 V on LINE."
+  },
+  {
+   "at": [
+    44.5,
+    32
+   ],
+   "text": "RR (3 kΩ) is the RS-232 receiver input. The\nloopback brings LINE back; the receiver\ninverts it again, so RX repeats TX."
+  }
+ ],
+ "rs485-link": [
+  {
+   "at": [
+    1.25,
+    20
+   ],
+   "text": "VTX sends a 500 kbit/s pattern. U1 drives the\nbus (DE high)."
+  },
+  {
+   "at": [
+    12.75,
+    12.25
+   ],
+   "text": "RT1 and RT2 (120 Ω) terminate A and B. The\ndriver gives about ±1.1 V differential,\nsymmetric around 2.5 V."
+  },
+  {
+   "at": [
+    17.75,
+    16.25
+   ],
+   "text": "U2 listens (nRE low) and turns A - B back into\nRX, 50 ns after TX."
+  }
+ ],
+ "spi-master-mode0-byte": [
+  {
+   "at": [
+    3.75,
+    31.25
+   ],
+   "text": "U1 sends 0xA5 in SPI mode 0: CS goes low, MOSI\nchanges while SCK is low, most significant bit\nfirst."
+  },
+  {
+   "at": [
+    17.75,
+    14.25
+   ],
+   "text": "U2 (74HC164) is the slave: it samples MOSI on\neach rising SCK edge. After eight clocks\nQ0..Q7 hold 10100101."
+  },
+  {
+   "at": [
+    37.5,
+    13.25
+   ],
+   "text": "RD0..RD7 (330 Ω) and D0..D7 show Q0..Q7."
+  }
+ ],
+ "uart-transmit-8n1-ctrl": [
+  {
+   "at": [
+    13,
+    20.25
+   ],
+   "text": "U1 shifts out the letter A (0x41) at 9600\nbaud, 104 µs per bit: idle high, start bit\nlow, data bits LSB first (1 0 0 0 0 0 1 0),\nstop bit high."
+  },
+  {
+   "at": [
+    27.5,
+    10
+   ],
+   "text": "RD1 and D1 show TX."
+  }
+ ]
+}

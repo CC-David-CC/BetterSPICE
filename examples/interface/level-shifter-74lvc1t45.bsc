@@ -34,5 +34,9 @@
   "probes": [
     {"label":"A","kind":"v","at":[21,35]},
     {"label":"B","kind":"v","at":[33,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,14.75],"text":"VA (3.3 V) powers side A of U1 (74LVC1T45), VB\n(5 V) side B. With DIR high, the 3.3 V logic\non A appears as full 5 V levels on B.","explain":true},
+    {"kind":"text","at":[31.25,28],"text":"RD1 (1 kΩ) and D1 show the 5 V output on B.","explain":true}
   ]
 }

@@ -37,5 +37,10 @@
     {"label":"PWM","kind":"v","at":[24,16]},
     {"label":"F2","kind":"v","at":[46,16]},
     {"label":"OUT","kind":"v","at":[65,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13,11],"text":"VC is a 0 to 1 V control ramp. U1 turns it\ninto a 10 kHz PWM wave whose duty follows it.","explain":true},
+    {"kind":"text","at":[21.75,19.25],"text":"R1, C1 and R2, C2 (10 kΩ, 100 nF each) average\nthe PWM into a 0 to 5 V level (F2).","explain":true},
+    {"kind":"text","at":[44.25,11.75],"text":"U2 with RF and RG (10 kΩ each) has gain 2: OUT\nis 0 to 10 V.","explain":true}
   ]
 }

@@ -36,5 +36,9 @@
     {"label":"VISO1 (ISO1)","kind":"vd","at":[22,4],"ref":[14,8]},
     {"label":"DRIVE","kind":"v","at":[2,16]},
     {"label":"OUT (ISO2)","kind":"vd","at":[24,16],"ref":[24,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-2.25,11.25],"text":"V1 (1 kHz, 10 V peak) crosses T1 (ratio 0.5).\nD1 and C1 rectify it into an isolated rail\nVISO1, about 4 V, loaded by RL.","explain":true},
+    {"kind":"text","at":[14.5,22],"text":"VP (2 kHz) drives the LED of U1 through R1.\nThe phototransistor side has its own ground\nISO2 and 5 V supply V2 with RC, so OUT is an\ninverted copy.","explain":true}
   ]
 }

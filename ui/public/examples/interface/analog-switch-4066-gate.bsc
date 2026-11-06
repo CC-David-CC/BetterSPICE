@@ -39,5 +39,9 @@
     {"label":"V in","kind":"v","at":[4,9]},
     {"label":"V out","kind":"v","at":[24,9]},
     {"label":"Gate","kind":"v","at":[34,3]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0.25,3],"text":"VIN (1 kHz sine, 2.5 V ± 2 V) goes into one\nswitch of U1 (CD4066). VG (200 Hz, 5 V) on C0\nopens and closes it, chopping IN into 2.5 ms\nbursts.","explain":true},
+    {"kind":"text","at":[19.75,17.25],"text":"RL (10 kΩ) loads OUT. The switch's 100 Ω on-\nresistance and RL divide the signal, so OUT is\nabout 1 % below IN. The other three switches\nare tied off.","explain":true}
   ]
 }

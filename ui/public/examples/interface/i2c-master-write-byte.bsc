@@ -34,5 +34,10 @@
     {"label":"SCL","kind":"v","at":[33,16]},
     {"label":"SDA","kind":"v","at":[33,24]},
     {"label":"ACKD","kind":"v","at":[21,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10.5,9.25],"text":"U1 bit-bangs the write: START, address byte\n0x90 (device 0x48, write), data byte 0x5A,\nSTOP.","explain":true},
+    {"kind":"text","at":[24,19.5],"text":"GC drives SCL, GM drives SDA and GS is the\nslave, which pulls SDA low (ACKD) in the ninth\nclock after each byte.","explain":true},
+    {"kind":"text","at":[27.25,13],"text":"R1 and R2 (4.7 kΩ) pull SCL and SDA high.","explain":true}
   ]
 }

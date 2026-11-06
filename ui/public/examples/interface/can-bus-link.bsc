@@ -40,5 +40,9 @@
     {"label":"CANH − CANL","kind":"vd","at":[22,12],"ref":[22,10]},
     {"label":"RX1","kind":"v","at":[8,10]},
     {"label":"RX2","kind":"v","at":[36,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-0.25,19],"text":"VTX sends a bit pattern on TXD of U1. A\nrecessive bit leaves CANH and CANL both at 2.5\nV; a dominant bit (TXD low) pushes them about\n1.1 V apart.","explain":true},
+    {"kind":"text","at":[12.5,3.25],"text":"RT1 and RT2 (120 Ω) terminate the bus at both\nends. RX1 echoes the node's own bits; RX2\ncopies them at U2.","explain":true}
   ]
 }
