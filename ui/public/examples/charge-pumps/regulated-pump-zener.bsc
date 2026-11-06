@@ -32,5 +32,10 @@
     {"label":"V pump","kind":"v","at":[16,2]},
     {"label":"V reg","kind":"v","at":[30,2]},
     {"label":"I zener","kind":"i","part":"D3"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,5],"text":"D1 charges C1\nwhile V2 is low.","explain":true},
+    {"kind":"text","at":[11,6],"text":"C1 stacks on\n5 V; D2 fills\nC2 (PUMP,\n9.5 V).","explain":true},
+    {"kind":"text","at":[17.5,4],"text":"R1 (220 R) and D3\n(6.2 V zener) clamp\nPUMP to VREG = 6.25 V;\nC3 smooths it.","explain":true}
   ]
 }

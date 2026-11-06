@@ -1,0 +1,103 @@
+{
+ "chargepump-block-inverter": [
+  {
+   "at": [
+    3,
+    11.5
+   ],
+   "text": "U1: behavioural charge-pump inverter (ICL7660 style, 50 R out).\nVNEG = -IN - I x 50 R. RL (1 k) draws 4.8 mA, so VNEG = -4.76 V.\nChange RL to see the output sag with load."
+  }
+ ],
+ "dickson-4-stage": [
+  {
+   "at": [
+    4,
+    10.5
+   ],
+   "text": "Diode chain D1..D5: each Schottky passes charge up to the next node,\nand C1..C4 lift the nodes alternately with the PHI1 / PHI2 clocks."
+  },
+  {
+   "at": [
+    18,
+    13.5
+   ],
+   "text": "5 V in, about 24.4 V out\nonce settled (5 + 4 x\nabout 4.85 V). CO (1 uF)\nand RL (100 k) load D5."
+  },
+  {
+   "at": [
+    9.5,
+    14
+   ],
+   "text": "V2 = PHI1, V3 = PHI2:\n0 to 5 V, 100 kHz,\nopposite phase."
+  }
+ ],
+ "diode-doubler-pump": [
+  {
+   "at": [
+    3,
+    5
+   ],
+   "text": "D1 charges C1 to\nabout 5 V while the\nclock V2 is low."
+  },
+  {
+   "at": [
+    11,
+    6.5
+   ],
+   "text": "Clock high:\nC1 stacks on\n5 V, D2 fills\nCO."
+  },
+  {
+   "at": [
+    17,
+    4
+   ],
+   "text": "VOUT about 9.5 V,\nripple a few mV\nwith RL = 1 k."
+  }
+ ],
+ "diode-inverter-pump": [
+  {
+   "at": [
+    5.5,
+    4.5
+   ],
+   "text": "V1: 0 to 10 V\nsquare wave,\n10 kHz, drives C1."
+  },
+  {
+   "at": [
+    13,
+    3.5
+   ],
+   "text": "D1 holds X's\ntop at about\n0 V; X swings\n-9.8 to +0.2 V."
+  },
+  {
+   "at": [
+    19.4,
+    4.5
+   ],
+   "text": "D2 moves it\ninto CO: VNEG\n= -9.65 V\n(RL 4.7 k)."
+  }
+ ],
+ "regulated-pump-zener": [
+  {
+   "at": [
+    3,
+    5
+   ],
+   "text": "D1 charges C1\nwhile V2 is low."
+  },
+  {
+   "at": [
+    11,
+    6
+   ],
+   "text": "C1 stacks on\n5 V; D2 fills\nC2 (PUMP,\n9.5 V)."
+  },
+  {
+   "at": [
+    17.5,
+    4
+   ],
+   "text": "R1 (220 R) and D3\n(6.2 V zener) clamp\nPUMP to VREG = 6.25 V;\nC3 smooths it."
+  }
+ ]
+}

@@ -27,5 +27,10 @@
     {"label":"V drive","kind":"v","at":[4,2]},
     {"label":"V X","kind":"v","at":[12,2]},
     {"label":"V out","kind":"v","at":[24,2]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5.5,4.5],"text":"V1: 0 to 10 V\nsquare wave,\n10 kHz, drives C1.","explain":true},
+    {"kind":"text","at":[13,3.5],"text":"D1 holds X's\ntop at about\n0 V; X swings\n-9.8 to +0.2 V.","explain":true},
+    {"kind":"text","at":[19.4,4.5],"text":"D2 moves it\ninto CO: VNEG\n= -9.65 V\n(RL 4.7 k).","explain":true}
   ]
 }

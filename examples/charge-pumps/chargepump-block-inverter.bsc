@@ -23,5 +23,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[2,2]},
     {"label":"V out","kind":"v","at":[20,2]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,11.5],"text":"U1: behavioural charge-pump inverter (ICL7660 style, 50 R out).\nVNEG = -IN - I x 50 R. RL (1 k) draws 4.8 mA, so VNEG = -4.76 V.\nChange RL to see the output sag with load.","explain":true}
   ]
 }

@@ -27,5 +27,10 @@
     {"label":"V flying","kind":"v","at":[10,2]},
     {"label":"V out","kind":"v","at":[22,2]},
     {"label":"I D2","kind":"i","part":"D2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,5],"text":"D1 charges C1 to\nabout 5 V while the\nclock V2 is low.","explain":true},
+    {"kind":"text","at":[11,6.5],"text":"Clock high:\nC1 stacks on\n5 V, D2 fills\nCO.","explain":true},
+    {"kind":"text","at":[17,4],"text":"VOUT about 9.5 V,\nripple a few mV\nwith RL = 1 k.","explain":true}
   ]
 }
