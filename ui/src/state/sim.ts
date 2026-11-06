@@ -25,6 +25,8 @@ export interface LiveFrame extends Frame {
   wireI: Float64Array<ArrayBufferLike>;
   /** increments on every new frame */
   seq: number;
+  /** current into each module pin of the sheet on screen ("x,y" of the pin -> A): what flows from outside into the box */
+  pinCur?: Map<string, number>;
 }
 
 export interface Traces { probes: BscProbe[]; record: TraceRecord; window: number; version: number }
@@ -314,7 +316,8 @@ function snapView(s: Frame): LiveFrame {
   const m = viewMemo;
   if (m && m.s === s && m.d === d && m.path === path && m.topo === topo && m.flat === flat) return m.f;
   const v = viewFrame(s);
-  const f: LiveFrame = { ...v, wireI: wireCurrents(d, topo, v.pinI, undefined, sheetPinCurrents(s)), seq: -1 };
+  const pc = sheetPinCurrents(s);
+  const f: LiveFrame = { ...v, wireI: wireCurrents(d, topo, v.pinI, undefined, pc), seq: -1, pinCur: pc };
   viewMemo = { s, d, path, topo, flat, f };
   return f;
 }
@@ -370,8 +373,9 @@ function publishFrame(force = false) {
   if (!rawValid) return;
   const f = viewFrame(raw);
   const d = doc.peek();
-  wireBuf = wireCurrents(d, topology.peek(), f.pinI, wireBuf, sheetPinCurrents(raw));
-  const lf: LiveFrame = { ...f, wireI: wireBuf, seq: ++seq };
+  const pc = sheetPinCurrents(raw);
+  wireBuf = wireCurrents(d, topology.peek(), f.pinI, wireBuf, pc);
+  const lf: LiveFrame = { ...f, wireI: wireBuf, seq: ++seq, pinCur: pc };
   const now = performance.now();
   batch(() => {
     frame.value = lf;

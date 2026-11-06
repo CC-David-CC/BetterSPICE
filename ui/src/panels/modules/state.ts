@@ -71,6 +71,9 @@ export function showModulePins(sheetId: string) {
   dockExtra.value = 'modules';
   showPane('dock');
   if (viewMode.value === 'analysis') viewMode.value = 'schematic';
+  // room for a few pins (this session only: the saved layout is left as the user set it)
+  const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--dock-h')) || 236;
+  if (cur < 330) document.documentElement.style.setProperty('--dock-h', Math.max(cur, Math.min(330, window.innerHeight - 260)) + 'px');
 }
 
 /* ------------------------------------------------------------ editing */

@@ -4,7 +4,7 @@
 // the inputs and outputs of every module on the sheet side by side with the gain between a chosen input and output.
 // It lives in the dock (tab "Modules") and can pop out into its own window (panels/scope/popout.ts).
 import { signal } from '@preact/signals';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import * as C from '@/state/circuit';
 import { frameRead, readoutFrame, readoutOverride, scrubTime, running, modulePinLive, floored } from '@/state/sim';
 import { eng } from '@/shell/format';
@@ -35,9 +35,13 @@ function pinVoltage(t: { parentPath: { id: string }[]; sheet: BscSheet }, at: Pt
   }
   return modulePinLive(t.parentPath, t.sheet.id, at)?.v ?? NaN;
 }
-/** Current into a pin: the engine's latest frame; unknown ("—") while the readouts show a past moment or a Simulate run. */
+/** Current into a pin: from the frame on screen when the box is on the sheet being viewed (so a paused playhead shows the
+ *  current of its moment); else the engine's latest frame. Unknown ("—") for a Simulate run, which does not keep pin currents. */
 function pinCurrent(t: { parentPath: { id: string }[]; sheet: BscSheet }, at: Pt): number {
-  if (readoutOverride.value || (scrubTime.value !== null && !running.value)) return NaN;
+  if (readoutOverride.value) return NaN;
+  const rf = readoutFrame.value;
+  if (rf && same(t.parentPath, C.sheetPath.value)) return rf.pinCur?.get(pkey(at[0], at[1])) ?? NaN;
+  if (scrubTime.value !== null && !running.value) return NaN;
   return modulePinLive(t.parentPath, t.sheet.id, at)?.i ?? NaN;
 }
 const show = (x: number, unit: 'V' | 'A') => (Number.isFinite(x) ? eng(floored(x, unit), unit) : '—');
@@ -46,6 +50,9 @@ export function ModulePins({ popout }: { popout?: number } = {}) {
   frameRead.value; // the live values follow the readout rate
   const t = moduleTarget.value;
   const out = modulesOut.value;
+  // a note belongs to the module it was about
+  const key = t ? t.path.map(r => r.id).join('/') + '|' + C.activeDoc.value : '';
+  useEffect(() => { note.value = null; }, [key]);
   if (!popout && out) {
     return (
       <div class="modpins"><div class="mp-empty"><b>The module pins are in their own window.</b>
