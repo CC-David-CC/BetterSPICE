@@ -206,6 +206,12 @@ pub struct Worker {
     /// the converted deck at once instead of waiting out the limit again (TLV9042: 2 x 20 s of a hopeless raw sweep, 1.4 s
     /// converted).
     raw_timed_out: bool,
+    /// The converted deck was cross-checked against the raw text once in this job (or failed that): it is not run again as a check. An op-amp
+    /// job calls `run_status` for every pin order, supply and sweep, and a converted deck that does not converge (OPAx211: 35 s of failed
+    /// retries per call, the last one a timeout that is fatal to the worker) cost the whole 150 s of the job.
+    xcheck_done: bool,
+    /// Its result (later calls of the job carry it).
+    xcheck_val: Option<f64>,
     /// A convergence failure of the raw text (not only a timeout) also sends the rest of the job to the converted deck once that
     /// ran: set for comparators, whose threshold sweep fails in the raw text through three relax levels for every bench (TLV9042:
     /// 8 s of failed raw runs, 1.4 s of converted ones).
@@ -213,6 +219,9 @@ pub struct Worker {
     /// Hold the junction-temperature pin at 25 °C from the first try (the second pass over a MOSFET subcircuit that runs but does not
     /// behave like a MOSFET with the pin left to the model: Wolfspeed CPM2 / CPM3 take their junction temperature from it).
     hold_tj: bool,
+    /// The model's own text says it is for transient analysis only (a chopper-stabilised amplifier such as the LTC2053): the DC and AC
+    /// benches of the op-amp class read nothing from it, so its gain stage is read from a transient (`ic::gain::gain_bench_tran`).
+    pub tran_only: bool,
     /// Only these relax levels are run (empty: the whole ladder). The op-amp swing sweep runs the slow levels 2 and 5 only after the
     /// sweep inside the rails failed too (see `ic.rs`).
     pub only_levels: Vec<u8>,
@@ -226,7 +235,9 @@ pub struct Worker {
 
 impl Worker {
     pub fn new(search: Vec<PathBuf>) -> Worker {
-        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, skip_failed_raw: false, hold_tj: false, only_levels: vec![], skip: vec![], hang: None, job_start: Instant::now() }
+        Worker { lib: None, last_plots: None, search, timeout: Duration::from_secs(12), dead: false, crumbs: false, native_name: None, start_level: 0, used_level: 0, used_note: String::new(), max_level: u8::MAX, fast_opts: false, last_fail_kind: "", raw_timed_out: false, xcheck_done: false, xcheck_val: None, skip_failed_raw: false, hold_tj: false, only_levels: vec![], skip: vec![], hang: None, job_start: Instant::now(),
+            tran_only: false,
+        }
     }
 
     /// Announce the run about to start (see `crumbs`).
@@ -448,6 +459,8 @@ impl Worker {
         timing(&job.mpn, "convert", t_convert);
         self.native_name = Some(conv.native_name(&name).to_string()).filter(|n| *n != name);
         self.raw_timed_out = false;
+        self.xcheck_done = false;
+        self.xcheck_val = None;
         self.skip_failed_raw = false;
         let missing = deck.missing.first().cloned();
         if let Some((mname, mf, ml)) = &missing {
@@ -640,10 +653,25 @@ impl Worker {
             Ok(plots) => {
                 o.status = "works".into();
                 // cross-check the converted deck when it differs from the raw text
-                if conv.unsupported().is_none() && !conv.rules.is_empty() && !self.dead {
+                // (the IC classes run a bench set per pin order, supply and sweep: there it is done once per job, without the relax ladder and inside
+                // a few seconds; a check is not worth the time of the job)
+                let ic = matches!(job.kind.as_str(), "opamp" | "comparator" | "regulator" | "reference");
+                if conv.unsupported().is_none() && !conv.rules.is_empty() && !self.dead && !(ic && self.xcheck_done) {
+                    let saved = (self.timeout, self.max_level);
+                    if ic {
+                        self.xcheck_done = true;
+                        self.timeout = self.timeout.min(Duration::from_secs(6));
+                        self.max_level = 0;
+                    }
                     if let Ok(cp) = self.run_benches(&conv.deck, benches, prefix, name, Mode::Native) {
                         o.xcheck = Some(max_rel_diff(&plots, &cp));
+                        if ic {
+                            self.xcheck_val = o.xcheck;
+                        }
                     }
+                    (self.timeout, self.max_level) = saved;
+                } else if ic {
+                    o.xcheck = self.xcheck_val;
                 }
                 o.rules = rules;
                 self.last_plots = Some(plots);

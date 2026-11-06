@@ -880,21 +880,52 @@ fn convstat_cmd(opts: &[(String, String)]) -> i32 {
 }
 
 fn ngrun_cmd(pos: &[String]) -> i32 {
-    let Some(f) = pos.get(1) else {
-        eprintln!("bspice models ngrun <deck.cir> [ltpsa]");
+    let files: Vec<&String> = pos.iter().skip(1).filter(|a| a.as_str() != "ltpsa").collect();
+    if files.is_empty() {
+        eprintln!("bspice models ngrun <deck.cir> [more decks] [ltpsa]   (BSPICE_NGRUN_FULL=1 prints every point; several decks run one after another in this process and are summarised)");
         return 2;
+    }
+    let mode = if pos.iter().any(|m| m == "ltpsa") { crate::ng::Mode::Ltpsa } else { crate::ng::Mode::Native };
+    let load = |f: &str| -> Option<Vec<String>> {
+        let Ok(t) = std::fs::read_to_string(f) else {
+            eprintln!("bspice models ngrun: cannot read {f}");
+            return None;
+        };
+        // the BSPICE_MODELS_DEBUG decks end with `* ngspice: <message>`: drop it
+        Some(t.lines().take_while(|l| !l.starts_with("* ngspice: ")).map(|l| l.to_string()).collect())
     };
-    let Ok(t) = std::fs::read_to_string(f) else {
-        eprintln!("bspice models ngrun: cannot read {f}");
-        return 1;
-    };
-    // the BSPICE_MODELS_DEBUG decks end with `* ngspice: <message>`: drop it
-    let lines: Vec<String> = t.lines().take_while(|l| !l.starts_with("* ngspice: ")).map(|l| l.to_string()).collect();
-    let mode = if pos.get(2).map(|m| m == "ltpsa").unwrap_or(false) { crate::ng::Mode::Ltpsa } else { crate::ng::Mode::Native };
+    if files.len() > 1 {
+        let mut bad = 0;
+        for f in &files {
+            let Some(lines) = load(f) else { return 1 };
+            let t0 = Instant::now();
+            // a deck named like the BSPICE_MODELS_DUMP files (`...-Native-L0.cir`, `...-Ltpsa-L0.cir`) runs in the mode its name says
+            let mode = if f.contains("-Native-") { crate::ng::Mode::Native } else if f.contains("-Ltpsa-") { crate::ng::Mode::Ltpsa } else { mode };
+            match crate::ng::run(&lines, mode, Duration::from_secs(60)) {
+                Ok(p) => println!("{f}: ok, {} points, {:.2} s", p.x.len(), t0.elapsed().as_secs_f64()),
+                Err(e) => {
+                    bad += 1;
+                    println!("{f}: FAIL {}: {} ({:.2} s)", e.kind, crate::parse::shorten(&e.message, 200), t0.elapsed().as_secs_f64());
+                }
+            }
+        }
+        return if bad == 0 { 0 } else { 1 };
+    }
+    let Some(lines) = load(files[0]) else { return 1 };
     match crate::ng::run(&lines, mode, Duration::from_secs(60)) {
         Ok(p) => {
+            if std::env::var_os("BSPICE_NGRUN_FULL").is_some() {
+                println!("x = {:?}", p.x);
+            }
+            // AC results: magnitude in dB and phase in degrees
+            for (k, v) in &p.c {
+                let db: Vec<f64> = v.iter().map(|c| 20.0 * c.0.hypot(c.1).max(1e-300).log10()).collect();
+                let ph: Vec<f64> = v.iter().map(|c| c.1.atan2(c.0).to_degrees()).collect();
+                println!("{k} dB = {db:?}
+{k} deg = {ph:?}");
+            }
             for (k, v) in &p.v {
-                if v.len() > 8 {
+                if v.len() > 8 && std::env::var_os("BSPICE_NGRUN_FULL").is_none() {
                     println!("{k} = {:?} .. {:?} ({} points)", &v[..4], &v[v.len() - 3..], v.len());
                 } else {
                     println!("{k} = {v:?}");
