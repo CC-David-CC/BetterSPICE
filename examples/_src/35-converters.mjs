@@ -1,4 +1,6 @@
 import { withLay } from './_lay.mjs';
+import { hsch } from './_hier.mjs';
+import { OPT, SUP, G, LEDH } from './_hgates.mjs';
 
 // Data converters (ADC, DAC, sample and hold) and PLL / clocking circuits.
 // opamp 3pin 'r': in+ (-3,1) in- (-3,-1) out (3,0); comparator: in+ (-3,1) in- (-3,-1) out (3,0) v+ (0,-2) v- (0,2);
@@ -14,20 +16,21 @@ export default function (def0) {
   const def = withLay(def0);
   const cat = 'Data converters';
 
-  def({ slug: 'flash-adc-3bit', category: cat, name: '3-bit flash ADC',
+  def0({ slug: 'flash-adc-3bit', category: cat, name: '3-bit flash ADC',
     description: 'A resistor ladder makes seven reference voltages (k/8 of 5 V) and seven comparators compare the input with every one of them at once, giving a thermometer code T1..T7. A priority encoder turns it into the 3-bit result B2 B1 B0. The fastest ADC architecture, but it needs 2^N − 1 comparators. The input ramps from 0 to 5 V.',
-    sim: sim(8e-3, 1e-3, 2e-5) }, L => {
-    L.vpl('VI', 3, 4, 'VIN', [[0, 0], [8e-3, 5]]); L.supply(9, 4);
-    for (let i = 0; i < 8; i++) L.two('RL' + i, 'res', [24, 10 + 6 * i], 'd', 4, { r: 1000 }, undefined, [i === 0 ? 'VCC' : 'REF' + (8 - i), i === 7 ? 'GND' : 'REF' + (7 - i)]);
-    for (let k = 1; k <= 7; k++) cmp(L, 'C' + k, [46, 10 + 9 * (k - 1)], 'VIN', 'REF' + k, 'T' + k);
-    const x0 = 66;
-    L.gate('N4', 'inv', [x0, 12], ['T4', 'N4']); L.gate('N2', 'inv', [x0, 17], ['T2', 'N2']); L.gate('N6', 'inv', [x0, 22], ['T6', 'N6']);
-    L.gate('A1', 'and2', [x0 + 14, 30], ['T2', 'N4', 'X1']); L.gate('O1', 'or2', [x0 + 28, 31], ['T6', 'X1', 'B1']);
-    L.gate('A2', 'and2', [x0 + 14, 38], ['T5', 'N6', 'X2']); L.gate('A3', 'and2', [x0 + 14, 44], ['T3', 'N4', 'X3']); L.gate('A4', 'and2', [x0 + 14, 50], ['T1', 'N2', 'X4']);
-    L.gate('O0', 'or4', [x0 + 28, 44], ['T7', 'X2', 'X3', 'X4', 'B0']);
-    L.gate('B2', 'buf', [x0 + 28, 60], ['T4', 'B2']);
-    L.ledh('D2', x0 + 36, 60, 'B2', 'red'); L.ledh('D1', x0 + 36, 31, 'B1', 'yellow'); L.ledh('D0', x0 + 36, 44, 'B0', 'green');
-    probes(L, 'VIN', 'T1', 'T4', 'T7', 'B2', 'B1', 'B0');
+    sim: sim(8e-3, 1e-3, 2e-5) }, c => {
+    // the ladder, the seven comparators and the encoder as three sheets
+    const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, { 'Reference ladder': [/^RL\d$/], 'Comparators': [/^C[1-7]$/], 'Encoder': ['N4', 'N2', 'N6', 'A1', 'A2', 'A3', 'A4', 'O1', 'O0', 'B2', 'D0', 'D1', 'D2', 'RD0', 'RD1', 'RD2'] });
+    S.V('VI', 'vpwl', 'VIN', 0, { points: [[0, 0], [8e-3, 5]] }, 0, 0); SUP(S, 0, 1.4);
+    for (let i = 0; i < 8; i++) S.R('RL' + i, i === 0 ? 'VCC' : 'REF' + (8 - i), i === 7 ? 0 : 'REF' + (7 - i), 1000, 2.0, -3.6 + i * 1.0, 'v');
+    for (let k = 1; k <= 7; k++) S.p('C' + k, 'comparator', 3.8, -3.6 + (k - 1) * 1.3, 'r', ['VIN', 'REF' + k, 'T' + k, 'VCC', 0], {});
+    G(S, 'N4', 'inv', 6.0, -3.0, ['T4', 'N4']); G(S, 'N2', 'inv', 6.0, -1.8, ['T2', 'N2']); G(S, 'N6', 'inv', 6.0, -0.6, ['T6', 'N6']);
+    G(S, 'A1', 'and2', 7.4, 0.6, ['T2', 'N4', 'X1']); G(S, 'O1', 'or2', 8.8, 0.6, ['T6', 'X1', 'B1']);
+    G(S, 'A2', 'and2', 7.4, 2.0, ['T5', 'N6', 'X2']); G(S, 'A3', 'and2', 7.4, 3.2, ['T3', 'N4', 'X3']); G(S, 'A4', 'and2', 7.4, 4.4, ['T1', 'N2', 'X4']);
+    G(S, 'O0', 'or4', 8.8, 3.2, ['T7', 'X2', 'X3', 'X4', 'B0']);
+    G(S, 'B2', 'buf', 8.8, 5.4, ['T4', 'B2']);
+    LEDH(S, 'D2', 10.4, 5.4, 'B2', 'red'); LEDH(S, 'D1', 10.4, 0.6, 'B1', 'yellow'); LEDH(S, 'D0', 10.4, 3.2, 'B0', 'green');
+    ['VIN', 'T1', 'T4', 'T7', 'B2', 'B1', 'B0'].forEach(k => S.v(k, k));
   });
 
   def({ slug: 'sar-adc-4bit-ctrl', category: cat, name: '4-bit successive-approximation ADC',
