@@ -32,5 +32,9 @@
     {"label":"SAMPLE","kind":"v","at":[14,24]},
     {"label":"HOLD","kind":"v","at":[24,18]},
     {"label":"OUT","kind":"v","at":[36,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,11.75],"text":"S1 connects VIN to CH (1 nF) while SAMPLE is\nhigh (5 kHz, 20 % duty). When SAMPLE falls, CH\nkeeps the value.","explain":true},
+    {"kind":"text","at":[24.5,27.25],"text":"U1 is a voltage follower: it reads HOLD\nwithout loading CH, so OUT barely droops.","explain":true}
   ]
 }

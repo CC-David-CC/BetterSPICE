@@ -42,5 +42,10 @@
     {"label":"VIN","kind":"v","at":[15,10]},
     {"label":"D","kind":"v","at":[39,19]},
     {"label":"APPROX","kind":"v","at":[21,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[17.25,14.75],"text":"U1 compares VIN (1 kHz sine) with the\napproximation APPROX.","explain":true},
+    {"kind":"text","at":[28,12.75],"text":"FF samples the comparison at 50 kHz: the 1-bit\nstream D is the digital output.","explain":true},
+    {"kind":"text","at":[40,29],"text":"R1, C1 and U2 integrate D to step APPROX up or\ndown. It tracks VIN while the slope stays\nbelow the step per sample, otherwise it\noverloads.","explain":true}
   ]
 }

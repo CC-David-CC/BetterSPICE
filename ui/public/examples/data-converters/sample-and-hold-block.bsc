@@ -25,5 +25,8 @@
     {"label":"VIN","kind":"v","at":[15,14]},
     {"label":"SAMPLE","kind":"v","at":[15,23]},
     {"label":"OUT","kind":"v","at":[29,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11.25,9.25],"text":"U1 follows VIN (500 Hz sine) while SAMPLE is\nhigh (5 kHz, 20 % duty) and freezes it while\nSAMPLE is low: OUT is a staircase.","explain":true}
   ]
 }

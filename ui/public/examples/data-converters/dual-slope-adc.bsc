@@ -67,5 +67,9 @@
     {"label":"SW1","kind":"v","at":[21,16]},
     {"label":"SW2","kind":"v","at":[21,26]},
     {"label":"RESULT","kind":"v","at":[92,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,33.25],"text":"Phase 1: S1 feeds VI to RI (100 kΩ)\nand CI (10 nF) for a fixed 2 ms.\nPhase 2: S2 feeds VR (-2.5 V); INT\nreturns to zero after 2 ms x VIN /\n2.5 V (0.4, 1.2, 1.92 ms).","explain":true},
+    {"kind":"text","at":[44.5,35.25],"text":"U3 times phase 2 with a\n200 kHz clock and drives\nS1..S3. U4 shows the count\nas RESULT.","explain":true}
   ]
 }

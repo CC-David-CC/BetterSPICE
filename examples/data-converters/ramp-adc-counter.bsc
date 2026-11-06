@@ -78,5 +78,10 @@
     {"label":"Q1","kind":"v","at":[43,28]},
     {"label":"Q2","kind":"v","at":[43,26]},
     {"label":"Q3","kind":"v","at":[43,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13,13.25],"text":"G1 gates the 16 kHz clock into the 4-bit\ncounter U1. VR clears it every 5 ms.","explain":true},
+    {"kind":"text","at":[42.75,18],"text":"U2 turns the count into a staircase VDAC.","explain":true},
+    {"kind":"text","at":[15.75,29],"text":"U3 compares VDAC with VIN (3.1 V). When the\nstaircase reaches VIN, CMP stops the clock;\nQ3..Q0 hold the count in steps of 5/16 V.\nD0..D3 show it.","explain":true}
   ]
 }

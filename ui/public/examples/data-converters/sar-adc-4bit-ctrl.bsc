@@ -60,5 +60,10 @@
     {"label":"R1","kind":"v","at":[35,27]},
     {"label":"R2","kind":"v","at":[35,29]},
     {"label":"R3","kind":"v","at":[35,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,12.25],"text":"U3 compares VIN (a slow ramp) with the trial\nvoltage VDAC.","explain":true},
+    {"kind":"text","at":[18.25,29.25],"text":"U1 is the SAR controller (16 kHz clock): it\ntries the MSB, keeps or drops it from CMP,\nthen tries the next bit. U2 turns the trial\ncode into VDAC.","explain":true},
+    {"kind":"text","at":[44.25,12.25],"text":"R3..R0 (LEDs D10..D13) show the result after\neach 4-comparison conversion.","explain":true}
   ]
 }

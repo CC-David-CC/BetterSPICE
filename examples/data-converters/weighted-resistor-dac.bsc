@@ -39,5 +39,9 @@
     {"label":"B1","kind":"v","at":[19,21]},
     {"label":"B0","kind":"v","at":[19,19]},
     {"label":"VOUT","kind":"v","at":[52,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,11.75],"text":"UC counts at 1 kHz. B3 (MSB) to B0 each drive\na resistor into the summing node of U1.","explain":true},
+    {"kind":"text","at":[34.5,19],"text":"R0..R3 are 10, 20, 40 and 80 kΩ, so each bit\nadds half the current of the bit above. U1 and\nRF (10 kΩ) give VOUT = -5 V (b3 + b2/2 + b1/4\n+ b0/8).","explain":true}
   ]
 }

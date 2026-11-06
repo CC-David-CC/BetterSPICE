@@ -29,5 +29,9 @@
     {"label":"CTRL","kind":"v","at":[10,14]},
     {"label":"PWM","kind":"v","at":[24,16]},
     {"label":"OUT","kind":"v","at":[48,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,10.5],"text":"VC steps 0.2, 0.5 and 0.8 V. U1 makes a 20 kHz\nsquare wave whose duty equals it (20, 50, 80\n%).","explain":true},
+    {"kind":"text","at":[23.5,19.25],"text":"R1, C1 and R2, C2 (4.7 kΩ, 100 nF each)\naverage PWM into OUT = 5 V x duty: about 1,\n2.5 and 4 V.","explain":true}
   ]
 }

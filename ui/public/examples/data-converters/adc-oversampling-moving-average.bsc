@@ -32,5 +32,10 @@
     {"label":"SUM","kind":"v","at":[19,16]},
     {"label":"DACOUT","kind":"v","at":[43,26]},
     {"label":"FILT","kind":"v","at":[59,26]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20.5,14.75],"text":"V1 (200 Hz sine) and V2 (7 kHz interferer) are\nadded into SUM. VC clocks the 8-bit ADC U1 at\n40 kHz.","explain":true},
+    {"kind":"text","at":[32.75,14.75],"text":"U2 turns the samples back into a voltage\n(DACOUT).","explain":true},
+    {"kind":"text","at":[42.75,32.25],"text":"U3 averages 8 consecutive samples (8 taps of\n0.125). The 7 kHz component drops to about\n0.23; the 200 Hz signal passes. FILT is the\nclean result.","explain":true}
   ]
 }

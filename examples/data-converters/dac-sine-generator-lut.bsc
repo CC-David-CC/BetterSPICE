@@ -32,5 +32,10 @@
     {"label":"RAMP","kind":"v","at":[31,20]},
     {"label":"SINE","kind":"v","at":[45,20]},
     {"label":"OUT","kind":"v","at":[57,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,13.25],"text":"VC (16 kHz) clocks the 4-bit counter UC. U1\nturns the count into a 16-step ramp (RAMP).","explain":true},
+    {"kind":"text","at":[29.25,26.5],"text":"U2 is a look-up table: it maps each ramp step\nonto one point of a sine, 16 points per\nperiod, so the sine is 1 kHz.","explain":true},
+    {"kind":"text","at":[38.25,15.75],"text":"An RC filter smooths the steps into OUT.\nChange the table and the waveform changes.","explain":true}
   ]
 }

@@ -1,0 +1,246 @@
+{
+ "adc-oversampling-moving-average": [
+  {
+   "at": [
+    20.5,
+    14.75
+   ],
+   "text": "V1 (200 Hz sine) and V2 (7 kHz interferer) are\nadded into SUM. VC clocks the 8-bit ADC U1 at\n40 kHz."
+  },
+  {
+   "at": [
+    32.75,
+    14.75
+   ],
+   "text": "U2 turns the samples back into a voltage\n(DACOUT)."
+  },
+  {
+   "at": [
+    42.75,
+    32.25
+   ],
+   "text": "U3 averages 8 consecutive samples (8 taps of\n0.125). The 7 kHz component drops to about\n0.23; the 200 Hz signal passes. FILT is the\nclean result."
+  }
+ ],
+ "dac-sine-generator-lut": [
+  {
+   "at": [
+    8.5,
+    13.25
+   ],
+   "text": "VC (16 kHz) clocks the 4-bit counter UC. U1\nturns the count into a 16-step ramp (RAMP)."
+  },
+  {
+   "at": [
+    29.25,
+    26.5
+   ],
+   "text": "U2 is a look-up table: it maps each ramp step\nonto one point of a sine, 16 points per\nperiod, so the sine is 1 kHz."
+  },
+  {
+   "at": [
+    38.25,
+    15.75
+   ],
+   "text": "An RC filter smooths the steps into OUT.\nChange the table and the waveform changes."
+  }
+ ],
+ "delta-modulator": [
+  {
+   "at": [
+    17.25,
+    14.75
+   ],
+   "text": "U1 compares VIN (1 kHz sine) with the\napproximation APPROX."
+  },
+  {
+   "at": [
+    28,
+    12.75
+   ],
+   "text": "FF samples the comparison at 50 kHz: the 1-bit\nstream D is the digital output."
+  },
+  {
+   "at": [
+    40,
+    29
+   ],
+   "text": "R1, C1 and U2 integrate D to step APPROX up or\ndown. It tracks VIN while the slope stays\nbelow the step per sample, otherwise it\noverloads."
+  }
+ ],
+ "dual-slope-adc": [
+  {
+   "at": [
+    12,
+    33.25
+   ],
+   "text": "Phase 1: S1 feeds VI to RI (100 kΩ)\nand CI (10 nF) for a fixed 2 ms.\nPhase 2: S2 feeds VR (-2.5 V); INT\nreturns to zero after 2 ms x VIN /\n2.5 V (0.4, 1.2, 1.92 ms)."
+  },
+  {
+   "at": [
+    44.5,
+    35.25
+   ],
+   "text": "U3 times phase 2 with a\n200 kHz clock and drives\nS1..S3. U4 shows the count\nas RESULT."
+  }
+ ],
+ "flash-adc-3bit": [
+  {
+   "at": [
+    10.5,
+    18.75
+   ],
+   "text": "VI ramps 0 to 5 V into VIN. Three sheets: the\nreference ladder, the seven comparators and\nthe encoder."
+  },
+  {
+   "sheet": "Reference ladder",
+   "at": [
+    6.25,
+    4.75
+   ],
+   "text": "Eight 1 kΩ resistors in series make seven\nreferences REF1..REF7 at k/8 of 5 V (0.625 V\nsteps)."
+  },
+  {
+   "sheet": "Comparators",
+   "at": [
+    4.5,
+    5.25
+   ],
+   "text": "C1..C7 compare VIN with REF1..REF7 at once.\nT1..T7 is a thermometer code: on from the\nbottom as VIN rises."
+  },
+  {
+   "sheet": "Encoder",
+   "at": [
+    4,
+    4.25
+   ],
+   "text": "Gates turn T1..T7 into B2 = T4; B1 = T2 AND\nNOT T4, OR T6; B0 = odd T AND NOT next T, OR\nT7. LEDs show them."
+  }
+ ],
+ "pwm-dac-rc-filter": [
+  {
+   "at": [
+    10,
+    10.5
+   ],
+   "text": "VC steps 0.2, 0.5 and 0.8 V. U1 makes a 20 kHz\nsquare wave whose duty equals it (20, 50, 80\n%)."
+  },
+  {
+   "at": [
+    23.5,
+    19.25
+   ],
+   "text": "R1, C1 and R2, C2 (4.7 kΩ, 100 nF each)\naverage PWM into OUT = 5 V x duty: about 1,\n2.5 and 4 V."
+  }
+ ],
+ "ramp-adc-counter": [
+  {
+   "at": [
+    13,
+    13.25
+   ],
+   "text": "G1 gates the 16 kHz clock into the 4-bit\ncounter U1. VR clears it every 5 ms."
+  },
+  {
+   "at": [
+    42.75,
+    18
+   ],
+   "text": "U2 turns the count into a staircase VDAC."
+  },
+  {
+   "at": [
+    15.75,
+    29
+   ],
+   "text": "U3 compares VDAC with VIN (3.1 V). When the\nstaircase reaches VIN, CMP stops the clock;\nQ3..Q0 hold the count in steps of 5/16 V.\nD0..D3 show it."
+  }
+ ],
+ "sample-and-hold-block": [
+  {
+   "at": [
+    11.25,
+    9.25
+   ],
+   "text": "U1 follows VIN (500 Hz sine) while SAMPLE is\nhigh (5 kHz, 20 % duty) and freezes it while\nSAMPLE is low: OUT is a staircase."
+  }
+ ],
+ "sample-and-hold-switch-opamp": [
+  {
+   "at": [
+    12,
+    11.75
+   ],
+   "text": "S1 connects VIN to CH (1 nF) while SAMPLE is\nhigh (5 kHz, 20 % duty). When SAMPLE falls, CH\nkeeps the value."
+  },
+  {
+   "at": [
+    24.5,
+    27.25
+   ],
+   "text": "U1 is a voltage follower: it reads HOLD\nwithout loading CH, so OUT barely droops."
+  }
+ ],
+ "sar-adc-4bit-ctrl": [
+  {
+   "at": [
+    12.5,
+    12.25
+   ],
+   "text": "U3 compares VIN (a slow ramp) with the trial\nvoltage VDAC."
+  },
+  {
+   "at": [
+    18.25,
+    29.25
+   ],
+   "text": "U1 is the SAR controller (16 kHz clock): it\ntries the MSB, keeps or drops it from CMP,\nthen tries the next bit. U2 turns the trial\ncode into VDAC."
+  },
+  {
+   "at": [
+    44.25,
+    12.25
+   ],
+   "text": "R3..R0 (LEDs D10..D13) show the result after\neach 4-comparison conversion."
+  }
+ ],
+ "sigma-delta-modulator-discrete": [
+  {
+   "at": [
+    19.5,
+    6.25
+   ],
+   "text": "R1 sums VIN (1 kHz sine) and R2 the fed-back\nbit BITN into the integrator U1 and C1 (INT)."
+  },
+  {
+   "at": [
+    34.5,
+    14.75
+   ],
+   "text": "U2 checks the sign of INT and FF samples it at\n100 kHz. The feedback forces the average of\nBIT to equal VIN."
+  },
+  {
+   "at": [
+    67,
+    11.75
+   ],
+   "text": "RF (10 kΩ) and CF (22 nF), about 720 Hz,\naverage the bit stream back into AVG."
+  }
+ ],
+ "weighted-resistor-dac": [
+  {
+   "at": [
+    8.5,
+    11.75
+   ],
+   "text": "UC counts at 1 kHz. B3 (MSB) to B0 each drive\na resistor into the summing node of U1."
+  },
+  {
+   "at": [
+    34.5,
+    19
+   ],
+   "text": "R0..R3 are 10, 20, 40 and 80 kΩ, so each bit\nadds half the current of the bit above. U1 and\nRF (10 kΩ) give VOUT = -5 V (b3 + b2/2 + b1/4\n+ b0/8)."
+  }
+ ]
+}

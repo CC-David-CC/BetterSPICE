@@ -49,5 +49,10 @@
     {"label":"INT","kind":"v","at":[43,20]},
     {"label":"BITN","kind":"v","at":[70,21]},
     {"label":"AVG","kind":"v","at":[82,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19.5,6.25],"text":"R1 sums VIN (1 kHz sine) and R2 the fed-back\nbit BITN into the integrator U1 and C1 (INT).","explain":true},
+    {"kind":"text","at":[34.5,14.75],"text":"U2 checks the sign of INT and FF samples it at\n100 kHz. The feedback forces the average of\nBIT to equal VIN.","explain":true},
+    {"kind":"text","at":[67,11.75],"text":"RF (10 kΩ) and CF (22 nF), about 720 Hz,\naverage the bit stream back into AVG.","explain":true}
   ]
 }
