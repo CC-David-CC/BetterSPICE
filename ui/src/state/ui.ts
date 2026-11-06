@@ -111,7 +111,10 @@ export function showToast(text: string, ms = 2400, opts: { kind?: ToastKind; act
   ms = Math.max(ms, Math.min(10000, 1000 + text.length * 45), opts.action ? 6000 : 0);
   const kind = opts.kind ?? (/\b(failed|cannot|could not|error|refused|not found)\b/i.test(text) ? 'error' : 'info');
   const t: Toast = { id: toastSeq++, text, kind, at: Date.now(), action: opts.action };
-  const list = [...toasts.peek(), t];
+  // the same message again (F5 pressed three times on a circuit that cannot run) replaces the one on screen instead of stacking a copy
+  const dup = toasts.peek().find(o => o.text === text && o.kind === kind && !o.action && !t.action);
+  if (dup) toastTimers.get(dup.id)?.stop();
+  const list = [...toasts.peek().filter(o => o !== dup), t];
   for (const old of list.slice(0, -3)) toastTimers.get(old.id)?.stop();
   toasts.value = list.slice(-3);
   toastTimers.set(t.id, toastTimer(t.id, ms));
