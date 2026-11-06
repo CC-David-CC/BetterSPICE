@@ -74,6 +74,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[21,18],"text":"Adder/subtractor: S = A + B while M is low,\nS = A - B while M is high. A is fixed at 0101 (5);\nUC counts B 0 to 15 at 1 kHz. M (31.25 Hz) is low\nfor 16 ms, then high for 16 ms.","explain":true},
-    {"kind":"text","at":[15,37],"text":"Each Bit box: an XOR (XB) flips B when M = 1, then a full adder\nadds fixed A, that B bit and the carry. M is also the carry in\nof Bit 0,\nso A + not B + 1 = A - B. LEDs show S0..S3; DC (white) lights on\nC4.","explain":true}
+    {"kind":"text","at":[15,37],"text":"Each Bit box: an XOR (XB) flips B when M = 1, then a full\nadder adds fixed A, that B bit and the carry. M is also the\ncarry in of Bit 0, so A + not B + 1 = A - B. LEDs show S0..S3;\nDC (white) lights on C4.","explain":true}
   ]
 }

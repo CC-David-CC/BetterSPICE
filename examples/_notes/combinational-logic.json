@@ -154,7 +154,7 @@
     17,
     38
    ],
-   "text": "M00, M10, M01, M11 (AND): partial products A0B0, A1B0, A0B1,\nA1B1.\nH1X + H1A: half adder on the two middle products, giving P1 and\na carry.\nH2X + H2A: half adder on that carry and A1B1, giving P2 and P3."
+   "text": "M00, M10, M01, M11 (AND): partial products A0B0, A1B0, A0B1,\nA1B1. H1X + H1A: half adder on the two middle products, giving\nP1 and a carry. H2X + H2A: half adder on that carry and A1B1,\ngiving P2 and P3."
   },
   {
    "at": [
@@ -255,7 +255,7 @@
     26,
     11
    ],
-   "text": "4-to-2 priority encoder: the highest active request I3..I0 sets\nA1 A0.\nAll 16 request patterns run, 0.5 ms each (8 ms in all)."
+   "text": "4-to-2 priority encoder: the highest active request I3..I0\nsets A1 A0. All 16 request patterns run, 0.5 ms each (8 ms in\nall)."
   },
   {
    "at": [
@@ -278,7 +278,7 @@
     9,
     36
    ],
-   "text": "Each Bit box is one full adder: two XOR, two AND and one OR.\nA is tied to VCC (1) or ground (0) inside; Bit 0 has no carry\nin.\nLEDs: S0 red, S1 green, S2 yellow, S3 blue; DC (white) = C4."
+   "text": "Each Bit box is one full adder: two XOR, two AND and one OR. A\nis tied to VCC (1) or ground (0) inside; Bit 0 has no carry\nin. LEDs: S0 red, S1 green, S2 yellow, S3 blue; DC (white) =\nC4."
   },
   {
    "sheet": "Bit 0",
@@ -326,7 +326,7 @@
     24,
     33
    ],
-   "text": "B1 is on while SEL is low; inverter N flips SEL so B2 is on\nwhile it is high.\nThe other buffer floats (high impedance); RP (100 kohm) is a\nweak\npull-down on BUS. Never enable both at once: they would fight."
+   "text": "B1 is on while SEL is low; inverter N flips SEL so B2 is on\nwhile it is high. The other buffer floats (high impedance); RP\n(100 kohm) is a weak pull-down on BUS. Never enable both at\nonce: they would fight."
   }
  ],
  "comparator-2bit": [
@@ -335,7 +335,7 @@
     26,
     12
    ],
-   "text": "2-bit magnitude comparator: A1A0 against B1B0, all 16 input\npairs\nin turn. Exactly one of three LEDs lights: A > B, A = B or A <\nB."
+   "text": "2-bit magnitude comparator: A1A0 against B1B0, all 16 input\npairs in turn. Exactly one of three LEDs lights: A > B, A = B\nor A < B."
   },
   {
    "at": [
@@ -381,7 +381,7 @@
     15,
     37
    ],
-   "text": "Each Bit box: an XOR (XB) flips B when M = 1, then a full adder\nadds fixed A, that B bit and the carry. M is also the carry in\nof Bit 0,\nso A + not B + 1 = A - B. LEDs show S0..S3; DC (white) lights on\nC4."
+   "text": "Each Bit box: an XOR (XB) flips B when M = 1, then a full\nadder adds fixed A, that B bit and the carry. M is also the\ncarry in of Bit 0, so A + not B + 1 = A - B. LEDs show S0..S3;\nDC (white) lights on C4."
   },
   {
    "sheet": "Bit 0",
@@ -452,7 +452,7 @@
     8,
     34
    ],
-   "text": "N0, N1 invert S0, S1. M0..M3 (AND3) each open for one S1 S0\ncode:\nM0 passes RA (00), M1 RO (01), M2 RX (10), M3 RS (11).\nOF (OR4) merges them into F; RDF + DF (green) light when F is\nhigh."
+   "text": "N0, N1 invert S0, S1. M0..M3 (AND3) each open for one S1 S0\ncode: M0 passes RA (00), M1 RO (01), M2 RX (10), M3 RS (11).\nOF (OR4) merges them into F; RDF + DF (green) light when F is\nhigh."
   }
  ],
  "comparator-4bit": [
