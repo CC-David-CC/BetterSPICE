@@ -694,6 +694,8 @@ def header_pins(rest):
         tl = tok.lower()
         if "=" in tok or tok.startswith("{") or tl.startswith("params:") or tl in ("params", "optional:", "text:"):
             break
+        if tok.startswith("*"):  # a comment written on the header line: `.SUBCKT LM317 1 2 3 **Changes may be required**`
+            break
         if i + 1 < len(toks) and toks[i + 1].startswith("="):
             break
         pins.append(tok)

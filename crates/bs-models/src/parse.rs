@@ -272,6 +272,14 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
                 continue;
             }
         }
+        // `.SUBCKT LM317 1 2 3 **Changes may be required on this line**` (a comment written on the header: ngspice takes
+        // its words for nodes, and the catalog took them for pins)
+        if lb.starts_with(".subckt") {
+            if let Some(p) = star_comment_at(&body) {
+                out.push((ln, body[..p].trim().to_string()));
+                continue;
+            }
+        }
         if lb.starts_with(".ends") {
             if let Some(p) = lb[5..].find(".subckt") {
                 let p = p + 5;
@@ -310,6 +318,29 @@ fn star_define(card: &str) -> Option<String> {
     let val = val.trim_start().strip_prefix('=')?.trim();
     let ok_name = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     (ok_name && !val.is_empty() && !val.contains(char::is_whitespace)).then(|| format!(".param {name}={val}"))
+}
+
+/// Byte index of a `*` that starts a word outside braces, parentheses and quotes (a comment written on a `.subckt` card).
+fn star_comment_at(s: &str) -> Option<usize> {
+    let b = s.as_bytes();
+    let (mut depth, mut quote) = (0i32, None::<u8>);
+    for i in 0..b.len() {
+        let c = b[i];
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            b'"' | b'\'' => quote = Some(c),
+            b'{' | b'(' => depth += 1,
+            b'}' | b')' => depth -= 1,
+            b'*' if depth <= 0 && i > 0 && (b[i - 1] == b' ' || b[i - 1] == b'\t') => return Some(i),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Remove `;` comments, ` $ ` HSPICE comments and `//` comments outside quotes and braces.
@@ -1104,5 +1135,17 @@ R1 1 2 1k
         let d = lib.diags.iter().find(|d| d.code == "E_INCLUDE").unwrap();
         assert_eq!(d.line, 2);
         assert!(d.message.contains("nosuchfile.lib"));
+    }
+
+    #[test]
+    fn a_comment_written_on_the_subckt_line_is_not_a_pin_list() {
+        let lines = logical_lines(".SUBCKT LM317 1 2 3 **Changes my be required on this line**\nR1 1 2 1k\n.ENDS LM317 **changes may be required on this line**\n");
+        assert_eq!(lines[0].1, ".SUBCKT LM317 1 2 3");
+        assert_eq!(lines[2].1, ".ENDS LM317");
+        let (name, pins, _, _) = parse_subckt_header(&lines[0].1).unwrap();
+        assert_eq!((name.as_str(), pins.len()), ("LM317", 3));
+        // a product inside braces or a parameter list is not a comment
+        let l = logical_lines(".subckt AMP in out PARAMS: g={2 * 3} f=1k\n");
+        assert_eq!(l[0].1, ".subckt AMP in out PARAMS: g={2 * 3} f=1k");
     }
 }

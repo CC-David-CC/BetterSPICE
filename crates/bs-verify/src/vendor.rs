@@ -54,6 +54,28 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
         if let Some(k) = body.find(" $ ") {
             body.truncate(k);
         }
+        // `.SUBCKT LM317 1 2 3 **Changes my be required on this line**`: ngspice takes the words of a comment written on a
+        // header for nodes. Only a `*` word outside braces and parentheses ends the card (`{2 * 3}` is a product).
+        let lb = body.to_ascii_lowercase();
+        if lb.starts_with(".subckt") || lb.starts_with(".ends") {
+            let b = body.as_bytes();
+            let mut depth = 0i32;
+            let mut cut = None;
+            for j in 0..b.len() {
+                match b[j] {
+                    b'{' | b'(' => depth += 1,
+                    b'}' | b')' => depth -= 1,
+                    b'*' if depth <= 0 && j > 0 && (b[j - 1] == b' ' || b[j - 1] == b'\t') => {
+                        cut = Some(j);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(j) = cut {
+                body.truncate(j);
+            }
+        }
         if let Some(rest) = body.strip_prefix('+') {
             if let Some(last) = out.last_mut() {
                 last.1.push(' ');
@@ -1002,6 +1024,17 @@ pub fn html(rs: &[VendorResult]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_comment_written_on_the_subckt_line_is_dropped() {
+        let text = ".SUBCKT LM317 1 2 3 **Changes my be required on this line**\nR1 1 2 1k\n.ENDS LM317 **changes may be required on this line**\n.subckt AMP in out PARAMS: g={2 * 3}\n.ends\n";
+        let l = logical_lines(text);
+        assert_eq!(l[0].1, ".SUBCKT LM317 1 2 3");
+        assert_eq!(l[2].1, ".ENDS LM317");
+        assert_eq!(l[3].1, ".subckt AMP in out PARAMS: g={2 * 3}");
+        let blocks = extract(text, "LM317", "lm317.sub").unwrap();
+        assert!(blocks.concat().contains(".SUBCKT LM317 1 2 3") && !blocks.concat().contains("Changes"));
+    }
 
     #[test]
     fn extract_with_dependencies_and_conversion() {
