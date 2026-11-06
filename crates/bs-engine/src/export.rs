@@ -397,15 +397,15 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     let rails_internal = p.nets.len() < 5;
     let sd = p.variant.as_deref() == Some("sd") && p.nets.len() >= 6;
     let node = |s: &str| format!("{}_{}", elem(id, 'X').to_ascii_lowercase(), s);
-    let (pole, hi, lo, w, vt, io, il) = (node("pole"), node("hi"), node("lo"), node("w"), node("vt"), node("io"), node("il"));
+    let (pole, hi, lo, w, vt, io) = (node("pole"), node("hi"), node("lo"), node("w"), node("vt"), node("io"));
     let (inp, inn, outp) = (n(0), n(1), n(2));
     let (vpos, vneg) = if rails_internal { ("15".to_string(), "-15".to_string()) } else { (sp_v(&n(3)), sp_v(&n(4))) };
     out.push_str(&format!("* {id} (opamp): behavioural op-amp, gain {} gbw {} slew {} rail {}\n", num(gain), num(gbw), num(slew), num(rail)));
     // input stage into the pole node
     // the stage's current limit is also the pole node's swing limit (R = 1 ohm): like devices/ics.rs it is raised to
     // 1.05 times the larger supply, so a low gain beside a small slew / gbw still reaches the rails
-    out.push_str(&format!("{} {il} 0 V = max({}, 1.05*max(abs({vpos}), abs({vneg})))\n", elem(&format!("{id}_il"), 'B'), num(ilim)));
-    out.push_str(&format!("{} 0 {pole} I = V({il})*tanh({g}*({vp} - {vn} + {vos})/V({il}))\n", elem(&format!("{id}_drv"), 'B'), g = num(gain), vos = num(vos), vp = sp_v(&inp), vn = sp_v(&inn)));
+    let il = format!("max({}, 1.05*max(abs({vpos}), abs({vneg})))", num(ilim));
+    out.push_str(&format!("{} 0 {pole} I = ({il})*tanh({g}*({vp} - {vn} + {vos})/({il}))\n", elem(&format!("{id}_drv"), 'B'), g = num(gain), vos = num(vos), vp = sp_v(&inp), vn = sp_v(&inn)));
     out.push_str(&format!("{} {pole} 0 1\n", elem(&format!("{id}_pole"), 'R')));
     out.push_str(&format!("{} {pole} 0 {}\n", elem(&format!("{id}_pole"), 'C'), num(cpole)));
     // output range and its soft clamp
@@ -419,7 +419,7 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
         a = sp_softplus(&format!("(V({pole}) - (V({hi}) + 0.2))/{}", num(s))),
         b = sp_softplus(&format!("((V({lo}) - 0.2) - V({pole}))/{}", num(s)))
     );
-    out.push_str(&format!("{} {pole} 0 I = V({il})/{}*({over})\n", elem(&format!("{id}_wnd"), 'B'), num(s)));
+    out.push_str(&format!("{} {pole} 0 I = ({il})/{}*({over})\n", elem(&format!("{id}_wnd"), 'B'), num(s)));
     out.push_str(&format!("{} {w} 0 V = min(max(0.5*{r}, 1e-3), 0.02*max(abs(V({hi}) - V({lo})), 0.1))\n", elem(&format!("{id}_w"), 'B'), r = num(rail)));
     // sclamp(pole, lo, hi, w): smooth max with lo, smooth min with hi, corner width w limited to a quarter of the span
     let ww = format!("min(V({w}), 0.25*(V({hi}) - V({lo})))");
