@@ -71,7 +71,19 @@ pub fn table_expr(x: &str, pts: &[String]) -> String {
             t.to_string()
         }
     };
-    let pts: Vec<String> = pts.iter().map(|p| unbrace(p)).collect();
+    // points written as pairs, `table(x, (-10,-1p), (0,0), ...)` (TPS63000): one coordinate each
+    let mut flat: Vec<String> = vec![];
+    for p in pts {
+        let t = p.trim();
+        match t.strip_prefix('(').and_then(|r| r.strip_suffix(')')).and_then(|r| r.split_once(',')) {
+            Some((a, b)) if !b.contains(',') && !a.contains(['(', ')']) && !b.contains(['(', ')']) => {
+                flat.push(a.trim().to_string());
+                flat.push(b.trim().to_string());
+            }
+            _ => flat.push(p.clone()),
+        }
+    }
+    let pts: Vec<String> = flat.iter().map(|p| unbrace(p)).collect();
     if pts.len() < 2 || pts.len() % 2 != 0 {
         return format!("pwl({}, {})", x, pts.join(", "));
     }
@@ -179,6 +191,15 @@ fn map_call(name: &str, a: &[String], rules: &mut Vec<&'static str>, bad: &mut V
         ("arctan", 1) => {
             rules.push("arctan->atan");
             format!("atan({})", a[0])
+        }
+        // PSpice / Micro-Cap ARCSIN / ARCCOS (the LM2678 family models: "no such function 'arcsin'")
+        ("arcsin", 1) => {
+            rules.push("arcsin->asin");
+            format!("asin({})", a[0])
+        }
+        ("arccos", 1) => {
+            rules.push("arccos->acos");
+            format!("acos({})", a[0])
         }
         ("atan2", 2) => {
             rules.push("atan2->expression");

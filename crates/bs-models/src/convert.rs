@@ -238,12 +238,22 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     let src = inlined.as_ref().unwrap_or(src);
     let params_kw = collapse_params_keyword(src);
     let src = params_kw.as_ref().map(|p| &p.0).unwrap_or(src);
+    let num_res = numeric_resistor_models(src);
+    let src = num_res.as_ref().unwrap_or(src);
+    let scoped_models = scope_duplicate_models(src);
+    let src = scoped_models.as_ref().unwrap_or(src);
     let spaces = split_model_namespaces(src);
     let src = spaces.as_ref().unwrap_or(src);
     let unclashed = rename_clashing_models(src);
     let src = unclashed.as_ref().unwrap_or(src);
     let dups = rename_duplicate_elements(src);
     let src = dups.as_ref().unwrap_or(src);
+    let circular = break_circular_defaults(src);
+    let src = circular.as_ref().unwrap_or(src);
+    let numeric_params = drop_numeric_params(src);
+    let src = numeric_params.as_ref().unwrap_or(src);
+    let tied_gnd = rename_tied_gnd(src);
+    let src = tied_gnd.as_ref().unwrap_or(src);
     let dollars = rename_dollar_nodes(src);
     let src = dollars.as_ref().unwrap_or(src);
     let embedded = rename_embedded_dollars(src);
@@ -293,6 +303,21 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     }
     if dups.is_some() {
         cx.rule("duplicate element names->_dupN");
+    }
+    if num_res.is_some() {
+        cx.rule("numeric model type on a resistor model->RES");
+    }
+    if scoped_models.is_some() {
+        cx.rule("same .model name in two subcircuits->suffixed per subcircuit");
+    }
+    if circular.is_some() {
+        cx.rule("circular subckt header default->1");
+    }
+    if numeric_params.is_some() {
+        cx.rule("digit-only parameter names dropped");
+    }
+    if tied_gnd.is_some() {
+        cx.rule("local GND net tied to a pin by a 0 V source->gnd_loc");
     }
     if dollars.is_some() {
         cx.rule("$ node names->dlr_ ($G_ global)");
@@ -1526,6 +1551,338 @@ fn rename_reserved_params(src: &Deck) -> Option<Deck> {
     (lines != src.lines).then(|| Deck { lines, origin: src.origin.clone(), ..empty_like(src) })
 }
 
+/// Parameters named with digits only (`.subckt AND3_BASIC_GEN A B C Y params: 1=1 0=1 vthresh=500E-3` and the instances that pass
+/// `1=1 0=0`: TI's PSpice logic cells in the Bordodynov TPS6xxxx files): ngspice stops on them ("identifier expected",
+/// "Mismatch: 1 formal but 3 actual params"). A digit-only name is a number in every expression, so the pair is dropped.
+fn drop_numeric_params(src: &Deck) -> Option<Deck> {
+    let numeric = |t: &str| t.split_once('=').is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    let mut any = false;
+    let mut d = empty_like(src);
+    for (l, o) in src.lines.iter().zip(src.origin.iter()) {
+        let w = first_lower(l);
+        if (w == ".subckt" || w.starts_with('x')) && l.split_whitespace().any(numeric) {
+            let mut t: Vec<&str> = l.split_whitespace().filter(|t| !numeric(t)).collect();
+            if t.last().is_some_and(|x| x.eq_ignore_ascii_case("params:")) {
+                t.pop();
+            }
+            any = true;
+            d.push(t.join(" "), *o);
+        } else {
+            d.push(l.clone(), *o);
+        }
+    }
+    any.then_some(d)
+}
+
+/// `name = value` pairs of a card (`.PARAM a= {b+1} c=2`, `PARAMS: Vout_={Vref}`): (name, value, value start, value end) in bytes.
+fn scan_assigns(s: &str) -> Vec<(String, String, usize, usize)> {
+    let b = s.as_bytes();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        if b[i].is_ascii_alphabetic() || b[i] == b'_' {
+            let st = i;
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
+                i += 1;
+            }
+            let name = &s[st..i];
+            let mut j = i;
+            while j < b.len() && b[j] == b' ' {
+                j += 1;
+            }
+            if j < b.len() && b[j] == b'=' && b.get(j + 1) != Some(&b'=') {
+                j += 1;
+                while j < b.len() && b[j] == b' ' {
+                    j += 1;
+                }
+                let vs = j;
+                if j < b.len() && b[j] == b'{' {
+                    let mut depth = 0;
+                    while j < b.len() {
+                        if b[j] == b'{' {
+                            depth += 1;
+                        } else if b[j] == b'}' {
+                            depth -= 1;
+                            if depth == 0 {
+                                j += 1;
+                                break;
+                            }
+                        }
+                        j += 1;
+                    }
+                } else {
+                    while j < b.len() && b[j] != b' ' {
+                        j += 1;
+                    }
+                }
+                out.push((name.to_ascii_lowercase(), s[vs..j].to_string(), vs, j));
+                i = j;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn idents_of(e: &str) -> Vec<String> {
+    let b: Vec<char> = e.chars().collect();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        if b[i].is_ascii_alphabetic() || b[i] == '_' {
+            let st = i;
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == '_') {
+                i += 1;
+            }
+            let prev_digit = st > 0 && (b[st - 1].is_ascii_digit() || b[st - 1] == '.');
+            if b.get(i) != Some(&'(') && !prev_digit {
+                out.push(b[st..i].iter().collect::<String>().to_ascii_lowercase());
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// A subcircuit header default that depends on itself through the subcircuit's own `.param` cards
+/// (`.SUBCKT REF35XX_0 ... PARAMS: Vout_={Vref}` with `.PARAM Vref={VOUTi}` and `.PARAM VOUTi={Vout_}`, the TI REF35xx / REF70xx
+/// references): PSpice always has the instance's value, ngspice evaluates the default and stops with "A level depth greater
+/// 1000 for dependent parameters". The default becomes 1.
+fn break_circular_defaults(src: &Deck) -> Option<Deck> {
+    let mut edits: Vec<(usize, String)> = vec![];
+    let mut stack: Vec<usize> = vec![];
+    for (k, l) in src.lines.iter().enumerate() {
+        match first_lower(l).as_str() {
+            ".subckt" => stack.push(k),
+            ".ends" => {
+                let Some(st) = stack.pop() else { continue };
+                let hdr = &src.lines[st];
+                let defaults = scan_assigns(hdr);
+                if defaults.is_empty() {
+                    continue;
+                }
+                // the subcircuit's own .param cards (not those of nested subcircuits: good enough, names rarely clash)
+                let mut deps: HashMap<String, Vec<String>> = HashMap::new();
+                for j in st + 1..k {
+                    if first_lower(&src.lines[j]) == ".param" {
+                        for (n, v, _, _) in scan_assigns(&src.lines[j]) {
+                            deps.entry(n).or_insert_with(|| idents_of(&v));
+                        }
+                    }
+                }
+                let mut new_hdr = hdr.clone();
+                let mut changed = false;
+                for (n, v, vs, ve) in defaults.iter().rev() {
+                    if !v.starts_with('{') {
+                        continue;
+                    }
+                    // reach n again from the default's identifiers?
+                    let mut seen: Vec<String> = vec![];
+                    // `x={x}` alone is a pass-through of a global of the same name, not a loop
+                    let mut todo: Vec<String> = idents_of(v).into_iter().filter(|x| x != n).collect();
+                    let mut cyc = false;
+                    while let Some(x) = todo.pop() {
+                        if x == *n {
+                            cyc = true;
+                            break;
+                        }
+                        if seen.contains(&x) {
+                            continue;
+                        }
+                        seen.push(x.clone());
+                        if let Some(d) = deps.get(&x) {
+                            todo.extend(d.iter().cloned());
+                        }
+                    }
+                    if cyc {
+                        new_hdr.replace_range(*vs..*ve, "1");
+                        changed = true;
+                    }
+                }
+                if changed {
+                    edits.push((st, new_hdr));
+                }
+            }
+            _ => {}
+        }
+    }
+    if edits.is_empty() {
+        return None;
+    }
+    let mut d = empty_like(src);
+    for (k, (l, o)) in src.lines.iter().zip(src.origin.iter()).enumerate() {
+        match edits.iter().find(|(s, _)| *s == k) {
+            Some((_, h)) => d.push(h.clone(), *o),
+            None => d.push(l.clone(), *o),
+        }
+    }
+    Some(d)
+}
+
+/// The same `.model` name defined inside two top-level subcircuits (`RMOD2 RES (TC1={TC1})` in BANDGAP_0 and `RMOD2 RES (TC1={RG_Tc})`
+/// in GAINSET_0 of the TI REF70xx references): in PSpice each subcircuit sees its own; the converter keeps one model per name and
+/// folded the later card into the earlier subcircuit's resistor ("Undefined parameter [rg_tc]"). The copies in all but the first
+/// block get the subcircuit's name as a suffix, on the card and on the tokens that name it.
+fn scope_duplicate_models(src: &Deck) -> Option<Deck> {
+    let mut blocks: Vec<(usize, usize)> = vec![];
+    let (mut depth, mut start) = (0, 0);
+    for (k, l) in src.lines.iter().enumerate() {
+        match first_lower(l).as_str() {
+            ".subckt" => {
+                if depth == 0 {
+                    start = k;
+                }
+                depth += 1;
+            }
+            ".ends" if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    blocks.push((start, k));
+                }
+            }
+            _ => {}
+        }
+    }
+    let model_name = |l: &str| -> Option<String> { (first_lower(l) == ".model").then(|| l.split_whitespace().nth(1).map(|n| n.to_ascii_lowercase())).flatten() };
+    let mut seen: HashMap<String, Vec<usize>> = HashMap::new();
+    for (bi, (a, b)) in blocks.iter().enumerate() {
+        for l in &src.lines[*a + 1..*b] {
+            if let Some(n) = model_name(l) {
+                let v = seen.entry(n).or_default();
+                if !v.contains(&bi) {
+                    v.push(bi);
+                }
+            }
+        }
+    }
+    let mut lines = src.lines.clone();
+    let mut any = false;
+    for (n, bs) in seen.iter().filter(|(_, v)| v.len() > 1) {
+        // the card texts must differ, else the copies are the same model and nothing is wrong
+        let texts: Vec<String> = bs
+            .iter()
+            .map(|&bi| src.lines[blocks[bi].0 + 1..blocks[bi].1].iter().filter(|l| model_name(l).as_deref() == Some(n)).cloned().collect::<Vec<_>>().join("
+").to_ascii_lowercase())
+            .collect();
+        if texts.windows(2).all(|w| w[0] == w[1]) {
+            continue;
+        }
+        for &bi in bs.iter().skip(1) {
+            let (a, b) = blocks[bi];
+            let sname = src.lines[a].split_whitespace().nth(1).unwrap_or("blk").to_ascii_lowercase();
+            let new = format!("{n}_{}", sname.replace(['-', '.', '/'], "_"));
+            for l in lines.iter_mut().take(b).skip(a + 1) {
+                if l.starts_with('*') {
+                    continue;
+                }
+                let toks: Vec<String> = l.split_whitespace().map(|t| if t.eq_ignore_ascii_case(n) { new.clone() } else { t.to_string() }).collect();
+                let r = toks.join(" ");
+                if r != l.split_whitespace().collect::<Vec<_>>().join(" ") {
+                    *l = r;
+                    any = true;
+                }
+            }
+        }
+    }
+    any.then(|| Deck { lines, origin: src.origin.clone(), ..empty_like(src) })
+}
+
+/// `.MODEL RMOD 3 TC1=1.04E-6` (the Analog Devices REF19x macromodels): a digit where the model type goes, on a card only a resistor
+/// names (`R1 10 4 21.18E6 RMOD`). It is the old resistor-model level number: the card becomes `RES`.
+fn numeric_resistor_models(src: &Deck) -> Option<Deck> {
+    let mut any = false;
+    let mut d = empty_like(src);
+    for (l, o) in src.lines.iter().zip(src.origin.iter()) {
+        let t: Vec<&str> = l.split_whitespace().collect();
+        let is_num_model = first_lower(l) == ".model" && t.len() >= 4 && t[2].bytes().all(|b| b.is_ascii_digit());
+        if is_num_model {
+            let n = t[1];
+            let used = src.lines.iter().any(|x| {
+                let u: Vec<&str> = x.split_whitespace().collect();
+                u.len() >= 4 && u[0].starts_with(['r', 'R']) && u[3..].iter().any(|w| w.eq_ignore_ascii_case(n))
+            });
+            if used {
+                any = true;
+                d.push(format!(".model {} RES {}", n, t[3..].join(" ")), *o);
+                continue;
+            }
+        }
+        d.push(l.clone(), *o);
+    }
+    any.then_some(d)
+}
+
+/// A net named `GND` inside a subcircuit that is not one of its pins, tied to a pin by a zero-volt source (TI's PSpice
+/// switcher models: `V_V111 AGND GND 0Vdc`). PSpice keeps it a separate net, ngspice reads every `gnd` as node 0 and
+/// stops with "instance v_v111 is a shorted VSRC" once the bench grounds AGND. The net is renamed `gnd_loc` in that
+/// subcircuit (header excluded).
+fn rename_tied_gnd(src: &Deck) -> Option<Deck> {
+    let is_word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$' || c == '#';
+    let rename = |l: &str| -> String {
+        let c: Vec<char> = l.chars().collect();
+        let mut out = String::with_capacity(l.len() + 8);
+        let mut i = 0;
+        while i < c.len() {
+            if i + 3 <= c.len() && c[i..i + 3].iter().collect::<String>().eq_ignore_ascii_case("gnd") && (i == 0 || !is_word(c[i - 1])) && (i + 3 == c.len() || !is_word(c[i + 3])) {
+                out.push_str("gnd_loc");
+                i += 3;
+            } else {
+                out.push(c[i]);
+                i += 1;
+            }
+        }
+        out
+    };
+    let mut hit = vec![false; src.lines.len()];
+    let mut any = false;
+    let mut stack: Vec<usize> = vec![];
+    for (k, l) in src.lines.iter().enumerate() {
+        match first_lower(l).as_str() {
+            ".subckt" => stack.push(k),
+            ".ends" => {
+                let Some(st) = stack.pop() else { continue };
+                let pins: Vec<String> = src.lines[st].split_whitespace().skip(2).take_while(|t| !t.contains('=') && !t.eq_ignore_ascii_case("params:")).map(|t| t.to_ascii_lowercase()).collect();
+                if pins.iter().any(|p| p == "gnd") {
+                    continue;
+                }
+                // GND is driven against node 0 by a voltage-defining element (`BE_GAIN2 GND 0 V=1*V(GND_0)`), or tied to another net
+                // by a zero-volt source: PSpice has a separate GND net there, ngspice a short to node 0
+                let tied = (st + 1..k).any(|j| {
+                    let t: Vec<String> = src.lines[j].split_whitespace().map(|x| x.to_ascii_lowercase()).collect();
+                    if t.len() < 4 || !(t[0].starts_with('v') || t[0].starts_with('e') || t[0].starts_with('b')) {
+                        return false;
+                    }
+                    let vs_gnd0 = (t[1] == "gnd" && t[2] == "0") || (t[1] == "0" && t[2] == "gnd");
+                    let zero_tie = t[0].starts_with('v') && (t[1] == "gnd") != (t[2] == "gnd") && t[1] != "0" && t[2] != "0" && matches!(t[3].as_str(), "0" | "0v" | "0vdc" | "0.0" | "0.0v");
+                    vs_gnd0 || zero_tie
+                });
+                if tied {
+                    any = true;
+                    for h in hit.iter_mut().take(k).skip(st + 1) {
+                        *h = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if !any {
+        return None;
+    }
+    let mut d = empty_like(src);
+    for (k, (l, o)) in src.lines.iter().zip(src.origin.iter()).enumerate() {
+        let w = first_lower(l);
+        if hit[k] && !w.starts_with('*') && w != ".subckt" {
+            d.push(rename(l), *o);
+        } else {
+            d.push(l.clone(), *o);
+        }
+    }
+    Some(d)
+}
+
 /// PSpice node names that start with `$` (`$G_IntVcc` global nets, `$N_0001` schematic nets): ngspice reads a
 /// `$` after whitespace as the start of a comment, so `C59 $G_IntVcc $G_IntGnd 4E-12` became `C59` ("too few
 /// nodes: c59", NXP / TI logic and interface models). `$x` -> `dlr_x`; PSpice `$G_` nets are global in every
@@ -1975,6 +2332,24 @@ const PHYS_CONSTS: &[(&str, &str)] = &[("boltz", "1.380649e-23"), ("echarge", "1
 /// Lexical normalisation of a non-model card.
 fn lexical(cx: &mut Ctx, _k: usize, line: &str, _prelude: &mut bool) -> String {
     let mut s = line.to_string();
+    // `Vlow={VSS}Cout=5n`: the next parameter written against the closing brace (TPS61099 A-devices, "Undefined parameter [cout]")
+    if s.starts_with(['a', 'A']) && s.contains("}") {
+        let b: Vec<char> = s.chars().collect();
+        let mut o = String::with_capacity(s.len() + 4);
+        for (i, &ch) in b.iter().enumerate() {
+            o.push(ch);
+            if ch == '}' && b.get(i + 1).is_some_and(|n| n.is_ascii_alphabetic()) && {
+                let rest: String = b[i + 1..].iter().take_while(|c| c.is_ascii_alphanumeric() || **c == '_').collect();
+                b.get(i + 1 + rest.chars().count()) == Some(&'=')
+            } {
+                o.push(' ');
+            }
+        }
+        if o != s {
+            cx.rule("}name=value glued->spaced");
+            s = o;
+        }
+    }
     if !s.starts_with(['.', '*', '+']) && s.contains(['e', 'E']) {
         let toks: Vec<&str> = s.split_whitespace().collect();
         if toks.iter().skip(3).any(|t| number_typo(t).is_some()) {
@@ -3144,7 +3519,7 @@ fn aux_calls(cx: &mut Ctx, k: usize, e: &str) -> String {
             while j < c.len() && c[j] == ' ' {
                 j += 1;
             }
-            if prev_ok && matches!(w.as_str(), "idt" | "sdt" | "delay" | "absdelay") && c.get(j) == Some(&'(') {
+            if prev_ok && matches!(w.as_str(), "idt" | "sdt" | "idtmod" | "delay" | "absdelay") && c.get(j) == Some(&'(') {
                 // arguments at depth 1
                 let mut depth = 0;
                 let mut args: Vec<String> = vec![];
@@ -3241,6 +3616,21 @@ fn guard_negative_powers(s: &str) -> (String, bool) {
         // positive one only when below 1 (x**0.76 at x = 0: "0, -0.24 out of range for pwr", photo-resistors)
         let mut j = i + oplen;
         while j < c.len() && c[j] == ' ' {
+                        ("idtmod", 3 | 4) => {
+                            // idtmod(x, ic, m[, off]) = the integral of x from ic wrapped into [off, off+m): the same
+                            // int model, its output (never wrapped, so no reset is needed) folded by floor()
+                            cx.aux += 1;
+                            let ic = if spice_num(&args[1]).is_some() { args[1].clone() } else { format!("{{{}}}", args[1]) };
+                            let m = bexpr(cx, k, &args[2]);
+                            let off = args.get(3).map(|a| bexpr(cx, k, a)).unwrap_or_else(|| "0".into());
+                            cx.emit(k, format!("B{node}_in {node}_in 0 V={}", args[0]));
+                            cx.emit(k, format!("A{node} {node}_in {node} {node}_m"));
+                            cx.emit(k, format!(".model {node}_m int(gain=1 out_ic={ic} out_lower_limit=-1e30 out_upper_limit=1e30)"));
+                            cx.rule("idtmod()->XSPICE int + floor() wrap");
+                            out.push_str(&format!("(V({node})-({m})*floor((V({node})-({off}))/({m})))"));
+                            i = end + 1;
+                            continue;
+                        }
             j += 1;
         }
         let neg = j < c.len() && c[j] == '-';
@@ -4460,6 +4850,27 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
         cx.rule("I(R) read->zero-volt source in series");
         let mut t2 = toks.clone();
         t2[1] = format!("{name}_m");
+    // RKM numbers in a source's arguments (`I1 Ri COM PULSE(1m1 0 0 1n 1n 1k 2k)`, the Bordodynov UC384x models: "Misplaced operator"):
+    // 1m1 is 1.1m in LTspice, PSpice and HSPICE read 1m
+    if matches!(first, 'v' | 'i') && toks.len() > 3 && !matches!(cx.dialect, "pspice" | "hspice") {
+        let mut t2 = toks.clone();
+        let mut any = false;
+        for t in t2.iter_mut().skip(3) {
+            let b = t.as_bytes();
+            let st = t.rfind(['(', ',']).map(|i| i + 1).unwrap_or(0);
+            let en = t.trim_end_matches([')', ',']).len();
+            if st < en && b[st].is_ascii_digit() {
+                if let Some((int, sc, frac)) = rkm_token(&t[st..en]) {
+                    *t = format!("{}{int}.{frac}{sc}{}", &t[..st], &t[en..]);
+                    any = true;
+                }
+            }
+        }
+        if any {
+            cx.rule("RKM number in a source (1m1)->1.1m");
+            return convert_passive(cx, k, &t2.join(" "));
+        }
+    }
         return convert_passive(cx, k, &t2.join(" "));
     }
     // LTspice value written as a bare parenthesised expression (`rg gatein gate (.6*1077/aWg)`, EPC GaN FETs):

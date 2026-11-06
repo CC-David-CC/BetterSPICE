@@ -82,6 +82,8 @@ pub(crate) fn harmless_note(line: &str) -> bool {
         "note: starting true gmin stepping",
         "note: starting source stepping",
         "note: transient op started",
+        // numparam warns once per P / S / X card whose line number it reuses; the error that follows is the reason
+        "numparam warning: overwriting p,s or x line",
         "doing analysis at temp",
         "reducing trtol",
         "using sparse",
