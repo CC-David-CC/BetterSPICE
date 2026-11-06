@@ -31,5 +31,8 @@
     {"label":"V in","kind":"v","at":[2,2]},
     {"label":"V stage 2","kind":"v","at":[14,10]},
     {"label":"V out","kind":"v","at":[22,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,12.5],"text":"V1 (10 V peak, 10 kHz) drives four diode-capacitor stages\n(D1..D4, C1..C4, 1 uF). Each stage adds about 2 x 10 V less\nthe diode drops: STAGE_2 reaches 18.8 V and VOUT 37.6 V. RL\nis 1 M, so the load barely loads the pump.","explain":true}
   ]
 }

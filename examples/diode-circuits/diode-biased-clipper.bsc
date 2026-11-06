@@ -28,5 +28,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,19]},
     {"label":"V out","kind":"v","at":[16,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22,15],"text":"R1 (1 k) limits the diode current.\nD1 clips at B1 + a diode drop =\n3.67 V, D2 at -(B2 + a drop) =\n-2.68 V, so the 10 V peak sine is\nflattened asymmetrically.","explain":true}
   ]
 }

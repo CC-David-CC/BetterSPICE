@@ -37,5 +37,8 @@
     {"label":"I red","kind":"i","part":"LEDR"},
     {"label":"I green","kind":"i","part":"LEDG"},
     {"label":"I blue","kind":"i","part":"LEDB"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,23],"text":"Each LED: 5 V through 220 R. Forward drops: red 1.86 V,\ngreen 2.18 V, blue 3.10 V, so the currents are 14.3 mA, 12.8\nmA and 8.6 mA: the blue one gets the least.","explain":true}
   ]
 }

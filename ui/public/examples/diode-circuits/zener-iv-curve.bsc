@@ -22,5 +22,8 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V zener","kind":"v","at":[16,11]},
     {"label":"I zener","kind":"i","part":"Z1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,12],"text":"V1: +-10 V, 100 Hz triangle through R1\n(100 R). Plot I(Z1) against V(ZENER):\nalmost no current between the knees;\nforward knee near 0.7 V, breakdown\nat -5.1 V.","explain":true}
   ]
 }

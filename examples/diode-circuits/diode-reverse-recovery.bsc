@@ -29,5 +29,9 @@
     {"label":"V schottky","kind":"v","at":[16,27]},
     {"label":"I rect","kind":"i","part":"D1"},
     {"label":"I schottky","kind":"i","part":"D2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,12],"text":"V1: +-5 V square wave, 500 kHz, through R1 (500 R).\nD1 (rectifier, tt = 200 ns): when V1 flips, stored\ncharge lets the current reverse, about -11 mA for\nroughly 115 ns, before D1 turns off.","explain":true},
+    {"kind":"text","at":[18,28],"text":"D2 (Schottky) stores no charge: only its 100 pF\njunction capacitance discharges, a -10 mA spike\nthat decays in about 80 ns.","explain":true}
   ]
 }

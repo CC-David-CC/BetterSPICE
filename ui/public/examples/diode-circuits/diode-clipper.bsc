@@ -25,5 +25,8 @@
     {"label":"V in","kind":"v","at":[4,2]},
     {"label":"V out","kind":"v","at":[22,2]},
     {"label":"I D1","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,12],"text":"R1 (1 k) limits the current. D1 and D2, antiparallel 1N4148s,\nclip the 5 V peak sine at about +-0.65 V at OUT.","explain":true}
   ]
 }

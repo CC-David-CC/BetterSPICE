@@ -24,5 +24,8 @@
     {"label":"V in","kind":"v","at":[4,2]},
     {"label":"V out","kind":"v","at":[20,2]},
     {"label":"I D1","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,12],"text":"D1 charges C1 (100 uF) on the positive peaks only; RL (1 k)\ndrains it in between. OUT is about 13 V with 2.3 V p-p\nripple at 50 Hz. The diode current pulses are short and tall\n(up to 0.25 A).","explain":true}
   ]
 }

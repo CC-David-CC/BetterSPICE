@@ -34,5 +34,8 @@
     {"label":"V rectifier","kind":"v","at":[16,11]},
     {"label":"V signal","kind":"v","at":[24,11]},
     {"label":"V schottky","kind":"v","at":[32,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,23],"text":"About 10 mA flows through each diode from 5 V via 470 R.\nDrops: 1N4007 0.72 V, 1N4148 0.69 V, Schottky 0.29 V: why\nthe Schottky suits low-voltage rectifiers and OR-ing.","explain":true}
   ]
 }

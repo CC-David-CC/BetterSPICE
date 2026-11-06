@@ -22,5 +22,8 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V diode","kind":"v","at":[16,11]},
     {"label":"I diode","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,12],"text":"V1: +-1 V, 100 Hz triangle through\nR1 (10 R). Plot I(D1) against V(DIODE):\nflat in reverse, a knee near 0.6 V,\nand 0.75 V at the top of the sweep.","explain":true}
   ]
 }

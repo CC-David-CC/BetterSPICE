@@ -28,5 +28,8 @@
     {"label":"V out","kind":"v","at":[22,2]},
     {"label":"I D1","kind":"i","part":"D1"},
     {"label":"I D2","kind":"i","part":"D2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,12],"text":"V1 and V2 are the two halves of the centre-tapped secondary\n(17 V peak each), centre grounded. D1 and D2 conduct in\nturn, so C1 (470 uF) is recharged 100 times a second: VOUT\nis about 15.5 V with 1.3 V p-p ripple into RL (220 R).","explain":true}
   ]
 }

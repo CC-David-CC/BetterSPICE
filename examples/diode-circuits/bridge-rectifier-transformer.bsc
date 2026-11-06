@@ -31,5 +31,8 @@
     {"label":"V A","kind":"v","at":[16,10]},
     {"label":"I C1","kind":"i","part":"C1"},
     {"label":"I D1","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,19.5],"text":"T1 steps 230 V mains (V1, 325 V peak) down to a 17 V peak\nsecondary. D1..D4 are the bridge: two conduct at a time and\ndrop about 1.6 V. C1 (1000 uF) holds VOUT near 14.5 V (13.9\nto 15.2 V, 100 Hz ripple) under RL (100 R).","explain":true}
   ]
 }

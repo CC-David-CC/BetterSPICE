@@ -31,5 +31,8 @@
     {"label":"V out","kind":"v","at":[16,11]},
     {"label":"Load ctl","kind":"v","at":[21,13]},
     {"label":"I Z1","kind":"i","part":"Z1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[28,14],"text":"V1 (12 V) feeds Z1 (5.1 V) through RS (330 R).\nEvery 5 ms SW adds RL2, so the load goes from\n2 k to 500 R: the zener current falls from\n17.8 mA to 10.3 mA while OUT only sags from\n5.26 V to 5.19 V.","explain":true}
   ]
 }

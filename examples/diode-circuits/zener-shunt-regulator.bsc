@@ -25,5 +25,8 @@
     {"label":"V out","kind":"v","at":[20,2]},
     {"label":"I zener","kind":"i","part":"D1"},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,12],"text":"V1 is 12 V with 2 V p-p ripple (100 Hz). R1 (220 R) and D1\n(5.1 V zener) shunt it to VOUT = 5.25 V with only 60 mV p-p\nripple. RL (470 R) draws 11 mA; make it smaller (below about\n175 R) and the zener drops out of regulation.","explain":true}
   ]
 }

@@ -26,5 +26,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,10]},
     {"label":"V limited","kind":"v","at":[16,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23.5,16],"text":"D1, D2 (1N4148) clamp\nLIMITED at about +-0.69 V\nwhatever V1 does (10 V\npeak). R1 (1 k) keeps\nit near 10 mA.","explain":true}
   ]
 }

@@ -30,5 +30,9 @@
   "probes": [
     {"label":"V rect","kind":"v","at":[12,9]},
     {"label":"V out","kind":"v","at":[28,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[17.2,10.8],"text":"D1..D4 rectify the 50 Hz\nsource (20 V peak). L1\n(100 mH) and C1 (470 uF)\nfilter it: OUT about 10.5 V,\nabout 1 V p-p ripple.","explain":true},
+    {"kind":"text","at":[13.3,20.5],"text":"RL (30 R) draws about\n350 mA. The choke keeps\nthe diode current nearly\ncontinuous, unlike a\ncapacitor-input filter.","explain":true}
   ]
 }

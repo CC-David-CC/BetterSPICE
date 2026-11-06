@@ -44,5 +44,10 @@
     {"label":"V N2","kind":"v","at":[24,19]},
     {"label":"V N4","kind":"v","at":[40,19]},
     {"label":"V out","kind":"v","at":[56,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9.5,22.5],"text":"V1 (5 V peak, 5 kHz) drives\nthe ladder: D1..D6 pass charge\nup one stage at a time.","explain":true},
+    {"kind":"text","at":[25,22.5],"text":"C1..C6 (22 uF): every stage adds\nabout 2 x 5 V minus a diode drop;\nthe no-load ideal is 30 V.","explain":true},
+    {"kind":"text","at":[34.5,14.5],"text":"OUT is about 25 V after the 20 ms shown, and\nstill creeping up. Each extra stage adds 2 Vpeak\nbut also output resistance and ripple. RL is 1\nM.","explain":true}
   ]
 }

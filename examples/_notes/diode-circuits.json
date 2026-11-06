@@ -1,0 +1,310 @@
+{
+ "bridge-lc-choke-input-filter": [
+  {
+   "at": [
+    17.2,
+    10.8
+   ],
+   "text": "D1..D4 rectify the 50 Hz\nsource (20 V peak). L1\n(100 mH) and C1 (470 uF)\nfilter it: OUT about 10.5 V,\nabout 1 V p-p ripple."
+  },
+  {
+   "at": [
+    13.3,
+    20.5
+   ],
+   "text": "RL (30 R) draws about\n350 mA. The choke keeps\nthe diode current nearly\ncontinuous, unlike a\ncapacitor-input filter."
+  }
+ ],
+ "bridge-rectifier-filtered": [
+  {
+   "at": [
+    26,
+    9
+   ],
+   "text": "D1..D4 rectify the 17 V peak, 50 Hz\nsource: two charging pulses per cycle."
+  },
+  {
+   "at": [
+    26,
+    14
+   ],
+   "text": "C1 (1000 uF) holds OUT at about 15 V\nwith 0.4 V p-p ripple into RL (330 R).\nD3 and D4 tie the negative rail to\nground, so the source floats."
+  }
+ ],
+ "bridge-rectifier-transformer": [
+  {
+   "at": [
+    4,
+    19.5
+   ],
+   "text": "T1 steps 230 V mains (V1, 325 V peak) down to a 17 V peak\nsecondary. D1..D4 are the bridge: two conduct at a time and\ndrop about 1.6 V. C1 (1000 uF) holds VOUT near 14.5 V (13.9\nto 15.2 V, 100 Hz ripple) under RL (100 R)."
+  }
+ ],
+ "center-tap-dual-rail-supply": [
+  {
+   "at": [
+    26,
+    12
+   ],
+   "text": "The centre tap of T1 is the ground. D1 and D2\nfeed the positive rail N (C1 1000 uF, R1 470 R)."
+  },
+  {
+   "at": [
+    26,
+    32
+   ],
+   "text": "D3 and D4 feed the negative rail N_2\n(C2, R2). The halves conduct alternately:\nabout +16 V and -16 V with 0.3 V p-p ripple."
+  }
+ ],
+ "cockcroft-walton-x4": [
+  {
+   "at": [
+    5,
+    12.5
+   ],
+   "text": "V1 (10 V peak, 10 kHz) drives four diode-capacitor stages\n(D1..D4, C1..C4, 1 uF). Each stage adds about 2 x 10 V less\nthe diode drops: STAGE_2 reaches 18.8 V and VOUT 37.6 V. RL\nis 1 M, so the load barely loads the pump."
+  }
+ ],
+ "cockcroft-walton-x6": [
+  {
+   "at": [
+    9.5,
+    22.5
+   ],
+   "text": "V1 (5 V peak, 5 kHz) drives\nthe ladder: D1..D6 pass charge\nup one stage at a time."
+  },
+  {
+   "at": [
+    25,
+    22.5
+   ],
+   "text": "C1..C6 (22 uF): every stage adds\nabout 2 x 5 V minus a diode drop;\nthe no-load ideal is 30 V."
+  },
+  {
+   "at": [
+    34.5,
+    14.5
+   ],
+   "text": "OUT is about 25 V after the 20 ms shown, and\nstill creeping up. Each extra stage adds 2 Vpeak\nbut also output resistance and ripple. RL is 1\nM."
+  }
+ ],
+ "dc-restorer-biased": [
+  {
+   "at": [
+    22,
+    14
+   ],
+   "text": "C1 (1 uF) and D1 shift V1's +-3 V\nsquare wave: B1 (2 V) sets the clamped\nlevel. D1 conducts on the negative\npeaks, so OUT swings 1.5 V to 7.6 V."
+  }
+ ],
+ "diode-and-gate": [
+  {
+   "at": [
+    18,
+    22
+   ],
+   "text": "R1 (4.7 k) pulls Y up to 5 V. Y is high only when A and B\nare both high; if either input is 0 V its diode pulls Y\ndown to about 0.57 V, a diode drop above 0."
+  }
+ ],
+ "diode-biased-clipper": [
+  {
+   "at": [
+    22,
+    15
+   ],
+   "text": "R1 (1 k) limits the diode current.\nD1 clips at B1 + a diode drop =\n3.67 V, D2 at -(B2 + a drop) =\n-2.68 V, so the 10 V peak sine is\nflattened asymmetrically."
+  }
+ ],
+ "diode-clamper": [
+  {
+   "at": [
+    4,
+    12
+   ],
+   "text": "C1 (10 uF) charges through D1 on the negative half-cycles,\nso OUT is lifted: it swings from -0.63 V to 9.38 V, the same\n10 V p-p shape on a new DC level. RL (100 k) is the load."
+  }
+ ],
+ "diode-clipper": [
+  {
+   "at": [
+    4,
+    12
+   ],
+   "text": "R1 (1 k) limits the current. D1 and D2, antiparallel 1N4148s,\nclip the 5 V peak sine at about +-0.65 V at OUT."
+  }
+ ],
+ "diode-iv-curve": [
+  {
+   "at": [
+    18,
+    12
+   ],
+   "text": "V1: +-1 V, 100 Hz triangle through\nR1 (10 R). Plot I(D1) against V(DIODE):\nflat in reverse, a knee near 0.6 V,\nand 0.75 V at the top of the sweep."
+  }
+ ],
+ "diode-limiter-opamp-input": [
+  {
+   "at": [
+    23.5,
+    16
+   ],
+   "text": "D1, D2 (1N4148) clamp\nLIMITED at about +-0.69 V\nwhatever V1 does (10 V\npeak). R1 (1 k) keeps\nit near 10 mA."
+  }
+ ],
+ "diode-or-gate": [
+  {
+   "at": [
+    18,
+    13
+   ],
+   "text": "Each diode passes its input to Y; RL (10 k)\npulls Y to 0 V. Y is the higher of A and B\nless a diode drop: 4.45 V when either is 5 V."
+  }
+ ],
+ "diode-reverse-recovery": [
+  {
+   "at": [
+    18,
+    12
+   ],
+   "text": "V1: +-5 V square wave, 500 kHz, through R1 (500 R).\nD1 (rectifier, tt = 200 ns): when V1 flips, stored\ncharge lets the current reverse, about -11 mA for\nroughly 115 ns, before D1 turns off."
+  },
+  {
+   "at": [
+    18,
+    28
+   ],
+   "text": "D2 (Schottky) stores no charge: only its 100 pF\njunction capacitance discharges, a -10 mA spike\nthat decays in about 80 ns."
+  }
+ ],
+ "full-wave-center-tap": [
+  {
+   "at": [
+    4,
+    12
+   ],
+   "text": "V1 and V2 are the two halves of the centre-tapped secondary\n(17 V peak each), centre grounded. D1 and D2 conduct in\nturn, so C1 (470 uF) is recharged 100 times a second: VOUT\nis about 15.5 V with 1.3 V p-p ripple into RL (220 R)."
+  }
+ ],
+ "half-wave-rectifier-filtered": [
+  {
+   "at": [
+    20,
+    12
+   ],
+   "text": "V1 (12 V peak, 50 Hz) charges C1 (470 uF)\nthrough D1 once per cycle. OUT sits near\n10.3 V with 1.75 V p-p ripple under\nRL (220 R)."
+  }
+ ],
+ "half-wave-rectifier": [
+  {
+   "at": [
+    4,
+    12
+   ],
+   "text": "D1 charges C1 (100 uF) on the positive peaks only; RL (1 k)\ndrains it in between. OUT is about 13 V with 2.3 V p-p\nripple at 50 Hz. The diode current pulses are short and tall\n(up to 0.25 A)."
+  }
+ ],
+ "led-colors-forward-voltage": [
+  {
+   "at": [
+    8,
+    23
+   ],
+   "text": "Each LED: 5 V through 220 R. Forward drops: red 1.86 V,\ngreen 2.18 V, blue 3.10 V, so the currents are 14.3 mA, 12.8\nmA and 8.6 mA: the blue one gets the least."
+  }
+ ],
+ "peak-detector-diode": [
+  {
+   "at": [
+    20,
+    22
+   ],
+   "text": "V2 (10 kHz, 2 V) on top of V1 (500 Hz, 2 V)\ngives IN a 0 to 4 V envelope. D1 charges C1\n(100 nF) to each new peak; R1 (100 k, tau 10 ms)\nlets it droop. PEAK follows the envelope about\n0.5 V below the peaks."
+  }
+ ],
+ "polarity-guard-bridge": [
+  {
+   "at": [
+    22,
+    13
+   ],
+   "text": "V1 swings +-9 V at 50 Hz: the supply\npolarity flips every 10 ms. D1..D4 steer\nthe positive side to LOAD either way\nround: LOAD sits at 7.5 V, about two\ndiode drops below the input."
+  }
+ ],
+ "rectifier-ripple-vs-capacitance": [
+  {
+   "at": [
+    29,
+    10.5
+   ],
+   "text": "CA 100 uF: ripple 5.8 V p-p\n(limited by the 22 ms RC decay)."
+  },
+  {
+   "at": [
+    29,
+    20.5
+   ],
+   "text": "CB 470 uF: ripple 1.8 V p-p."
+  },
+  {
+   "at": [
+    29,
+    30.5
+   ],
+   "text": "CC 2200 uF: ripple 0.4 V p-p."
+  }
+ ],
+ "schottky-vs-silicon-drop": [
+  {
+   "at": [
+    8,
+    23
+   ],
+   "text": "About 10 mA flows through each diode from 5 V via 470 R.\nDrops: 1N4007 0.72 V, 1N4148 0.69 V, Schottky 0.29 V: why\nthe Schottky suits low-voltage rectifiers and OR-ing."
+  }
+ ],
+ "voltage-doubler": [
+  {
+   "at": [
+    4,
+    12
+   ],
+   "text": "C1 (10 uF) and D1 clamp V1 (10 V peak, 1 kHz): CLAMP swings\nfrom -0.8 V to 19.1 V. D2 peak-detects that into C2 (10 uF):\nVOUT = 18.3 V, 2 x 10 V less two diode drops, into RL (10\nk)."
+  }
+ ],
+ "zener-double-clipper": [
+  {
+   "at": [
+    26,
+    11
+   ],
+   "text": "R1 (1 k) limits the current. Z1 and Z2\n(5.1 V) are back to back: one conducts as\na zener, the other as a diode, so OUT is\nlimited at +-6.2 V and a 12 V peak sine\nbecomes a trapezoid."
+  }
+ ],
+ "zener-iv-curve": [
+  {
+   "at": [
+    18,
+    12
+   ],
+   "text": "V1: +-10 V, 100 Hz triangle through R1\n(100 R). Plot I(Z1) against V(ZENER):\nalmost no current between the knees;\nforward knee near 0.7 V, breakdown\nat -5.1 V."
+  }
+ ],
+ "zener-regulator-load-step": [
+  {
+   "at": [
+    28,
+    14
+   ],
+   "text": "V1 (12 V) feeds Z1 (5.1 V) through RS (330 R).\nEvery 5 ms SW adds RL2, so the load goes from\n2 k to 500 R: the zener current falls from\n17.8 mA to 10.3 mA while OUT only sags from\n5.26 V to 5.19 V."
+  }
+ ],
+ "zener-shunt-regulator": [
+  {
+   "at": [
+    4,
+    12
+   ],
+   "text": "V1 is 12 V with 2 V p-p ripple (100 Hz). R1 (220 R) and D1\n(5.1 V zener) shunt it to VOUT = 5.25 V with only 60 mV p-p\nripple. RL (470 R) draws 11 mA; make it smaller (below about\n175 R) and the zener drops out of regulation."
+  }
+ ]
+}

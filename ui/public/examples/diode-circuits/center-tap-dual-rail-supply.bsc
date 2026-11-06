@@ -36,5 +36,9 @@
   "probes": [
     {"label":"V +","kind":"v","at":[16,11]},
     {"label":"V -","kind":"v","at":[12,33]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,12],"text":"The centre tap of T1 is the ground. D1 and D2\nfeed the positive rail N (C1 1000 uF, R1 470 R).","explain":true},
+    {"kind":"text","at":[26,32],"text":"D3 and D4 feed the negative rail N_2\n(C2, R2). The halves conduct alternately:\nabout +16 V and -16 V with 0.3 V p-p ripple.","explain":true}
   ]
 }

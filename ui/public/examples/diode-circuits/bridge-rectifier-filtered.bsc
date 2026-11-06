@@ -31,5 +31,9 @@
     {"label":"V ac1","kind":"v","at":[10,15]},
     {"label":"V ac2","kind":"v","at":[10,19]},
     {"label":"V out","kind":"v","at":[12,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,9],"text":"D1..D4 rectify the 17 V peak, 50 Hz\nsource: two charging pulses per cycle.","explain":true},
+    {"kind":"text","at":[26,14],"text":"C1 (1000 uF) holds OUT at about 15 V\nwith 0.4 V p-p ripple into RL (330 R).\nD3 and D4 tie the negative rail to\nground, so the source floats.","explain":true}
   ]
 }

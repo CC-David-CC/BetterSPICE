@@ -25,5 +25,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[16,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,11],"text":"R1 (1 k) limits the current. Z1 and Z2\n(5.1 V) are back to back: one conducts as\na zener, the other as a diode, so OUT is\nlimited at +-6.2 V and a 12 V peak sine\nbecomes a trapezoid.","explain":true}
   ]
 }

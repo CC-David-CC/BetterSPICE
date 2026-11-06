@@ -37,5 +37,10 @@
     {"label":"V 100µF","kind":"v","at":[16,11]},
     {"label":"V 470µF","kind":"v","at":[16,17]},
     {"label":"V 2.2mF","kind":"v","at":[16,23]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[29,10.5],"text":"CA 100 uF: ripple 5.8 V p-p\n(limited by the 22 ms RC decay).","explain":true},
+    {"kind":"text","at":[29,20.5],"text":"CB 470 uF: ripple 1.8 V p-p.","explain":true},
+    {"kind":"text","at":[29,30.5],"text":"CC 2200 uF: ripple 0.4 V p-p.","explain":true}
   ]
 }

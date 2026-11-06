@@ -31,5 +31,8 @@
     {"label":"A","kind":"v","at":[8,9]},
     {"label":"B","kind":"v","at":[8,19]},
     {"label":"Y","kind":"v","at":[14,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,22],"text":"R1 (4.7 k) pulls Y up to 5 V. Y is high only when A and B\nare both high; if either input is 0 V its diode pulls Y\ndown to about 0.57 V, a diode drop above 0.","explain":true}
   ]
 }

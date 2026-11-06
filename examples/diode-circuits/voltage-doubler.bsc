@@ -28,5 +28,8 @@
     {"label":"V in","kind":"v","at":[4,2]},
     {"label":"V clamp","kind":"v","at":[12,2]},
     {"label":"V out","kind":"v","at":[26,2]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,12],"text":"C1 (10 uF) and D1 clamp V1 (10 V peak, 1 kHz): CLAMP swings\nfrom -0.8 V to 19.1 V. D2 peak-detects that into C2 (10 uF):\nVOUT = 18.3 V, 2 x 10 V less two diode drops, into RL (10\nk).","explain":true}
   ]
 }

@@ -27,5 +27,8 @@
     {"label":"A","kind":"v","at":[8,9]},
     {"label":"B","kind":"v","at":[8,19]},
     {"label":"Y","kind":"v","at":[16,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,13],"text":"Each diode passes its input to Y; RL (10 k)\npulls Y to 0 V. Y is the higher of A and B\nless a diode drop: 4.45 V when either is 5 V.","explain":true}
   ]
 }

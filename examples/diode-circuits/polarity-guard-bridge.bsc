@@ -27,5 +27,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[10,15]},
     {"label":"V load","kind":"v","at":[12,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22,13],"text":"V1 swings +-9 V at 50 Hz: the supply\npolarity flips every 10 ms. D1..D4 steer\nthe positive side to LOAD either way\nround: LOAD sits at 7.5 V, about two\ndiode drops below the input.","explain":true}
   ]
 }

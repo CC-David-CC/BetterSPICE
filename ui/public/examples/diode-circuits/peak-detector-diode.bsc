@@ -24,5 +24,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V peak","kind":"v","at":[16,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,22],"text":"V2 (10 kHz, 2 V) on top of V1 (500 Hz, 2 V)\ngives IN a 0 to 4 V envelope. D1 charges C1\n(100 nF) to each new peak; R1 (100 k, tau 10 ms)\nlets it droop. PEAK follows the envelope about\n0.5 V below the peaks.","explain":true}
   ]
 }
