@@ -107,24 +107,105 @@ pub(super) fn gain_reading(p: &Plot, vp: f64, vn: f64) -> Option<Reading> {
     Some(Reading::Linear { g, out0: my })
 }
 
+/// Does the model's own text say it is for transient analysis only (`* Note: This model should be used for TRAN analysis only! Do not use for
+/// AC or NOISE analysis.`, the LTC2053 chopper)?
+pub(super) fn tran_only_text(comments: &[String]) -> bool {
+    comments.iter().any(|c| {
+        let l = c.to_ascii_lowercase();
+        l.contains("tran analysis only") || l.contains("transient analysis only") || l.contains("for tran only") || l.contains("tran only")
+    })
+}
+
+/// Settling time of one input level of a transient gain bench, and the stretch at its end the output is averaged over (a chopper's ripple
+/// is a few hundred microseconds long).
+const TRAN_T: f64 = 8e-3;
+const TRAN_W: f64 = 1.5e-3;
+
+/// `gain_bench` for a model that is for transient analysis only: the input sits on `cm - vd` for `TRAN_T`, then on `cm + vd` for `TRAN_T`.
+pub(super) fn gain_bench_tran(roles: &[&str], vp: f64, vn: f64, cm: f64, vd: f64, drive_inn: bool) -> Bench {
+    let mut b = gain_bench(roles, vp, vn, cm, vd, drive_inn);
+    for e in b.els.iter_mut() {
+        if let El::V { name, src, .. } = e {
+            if name == "VIN" {
+                *src = Src::Pulse { v1: cm - vd, v2: cm + vd, td: TRAN_T, tr: 1e-6, pw: 3.0 * TRAN_T, per: 8.0 * TRAN_T };
+            }
+        }
+    }
+    b.ana = Ana::Tran { step: 5e-6, stop: 2.0 * TRAN_T };
+    b
+}
+
+/// Mean of `y` over the time window `[t0, t1]` (samples weighted by the step they cover).
+fn window_mean(x: &[f64], y: &[f64], t0: f64, t1: f64) -> Option<f64> {
+    let n = x.len().min(y.len());
+    let (mut sum, mut wsum) = (0.0, 0.0);
+    for k in 1..n {
+        if x[k] >= t0 && x[k] <= t1 {
+            let dt = x[k] - x[k - 1];
+            sum += 0.5 * (y[k] + y[k - 1]) * dt;
+            wsum += dt;
+        }
+    }
+    (wsum > 0.0).then(|| sum / wsum)
+}
+
+/// Reads one transient gain bench: the output averaged over the end of each input level gives the two points of a "sweep".
+pub(super) fn gain_reading_tran(p: &Plot, vp: f64, vn: f64, vd: f64) -> Option<(Reading, Option<f64>)> {
+    let vo = p.get("v(bsout)")?;
+    if p.x.last().copied().unwrap_or(0.0) < 2.0 * TRAN_T * 0.99 || vo.iter().any(|t| !t.is_finite()) {
+        return None;
+    }
+    let lo = window_mean(&p.x, vo, TRAN_T - TRAN_W, TRAN_T)?;
+    let hi = window_mean(&p.x, vo, 2.0 * TRAN_T - TRAN_W, 2.0 * TRAN_T)?;
+    let iq = p.get("i(vp)").and_then(|i| window_mean(&p.x, i, 2.0 * TRAN_T - TRAN_W, 2.0 * TRAN_T)).map(|i| -i);
+    if hi > vp - 0.05 || lo > vp - 0.05 || hi < vn + 0.05 || lo < vn + 0.05 {
+        return Some((Reading::Nonlinear, iq));
+    }
+    if (hi - lo).abs() < 2e-3 {
+        return Some((Reading::Flat, iq));
+    }
+    Some((Reading::Linear { g: (hi - lo) / (2.0 * vd), out0: 0.5 * (hi + lo) }, iq))
+}
+
 /// Differential gain of a role assignment on one supply: both inputs swept at the widest `vd` that keeps the output inside the rails;
 /// the gains must be about equal and opposite (a differential pair, not one pin of a regulator that happens to move the output).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn gain_check(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, roles: &[&'static str], vp: f64, vn: f64, cm: f64, deadline: Instant) -> Result<GainHit, bool> {
+    let tran = w.tran_only;
+    // one sweep (DC) or one pair of input levels (transient): the reading and the supply current at the bias
+    let mut measure = |w: &mut Worker, vd: f64, drive_inn: bool| -> Result<(Option<Reading>, Option<f64>), bool> {
+        if tran {
+            let b = gain_bench_tran(roles, vp, vn, cm, vd, drive_inn);
+            let p = w.run_bench_named(deck, &b, 'X', name, mode).map_err(|(f, _)| {
+                debug_log(format!("gain {name}: {roles:?} on {vp}/{vn}: transient failed ({}) {}", f.kind, crate::parse::shorten(&real_error(&f.message), 160)));
+                true
+            })?;
+            Ok(match gain_reading_tran(&p, vp, vn, vd) {
+                Some((r, iq)) => (Some(r), iq),
+                None => (None, None),
+            })
+        } else {
+            let b = gain_bench(roles, vp, vn, cm, vd, drive_inn);
+            let p = w.run_bench_named(deck, &b, 'X', name, mode).map_err(|(f, _)| {
+                if !drive_inn {
+                    debug_log(format!("gain {name}: {roles:?} on {vp}/{vn}: sweep failed ({}) {}", f.kind, crate::parse::shorten(&real_error(&f.message), 160)));
+                }
+                true
+            })?;
+            let rd = gain_reading(&p, vp, vn);
+            let iq = match rd {
+                Some(Reading::Linear { out0, .. }) if !drive_inn => p.get("i(vp)").and_then(|i| y_at(&p.x, i, cm)).map(|i| (-i - (out0 / 10e3).max(0.0)).abs()),
+                _ => None,
+            };
+            Ok((rd, iq))
+        }
+    };
     for vd in VDS {
         if w.dead || Instant::now() > deadline {
             return Err(true);
         }
-        let bp = gain_bench(roles, vp, vn, cm, vd, false);
-        let p = match w.run_bench_named(deck, &bp, 'X', name, mode) {
-            Ok(p) => p,
-            Err((f, _)) => {
-                debug_log(format!("gain {name}: {roles:?} on {vp}/{vn}: sweep failed ({}) {}", f.kind, crate::parse::shorten(&real_error(&f.message), 160)));
-                return Err(true);
-            }
-        };
-        let rd = gain_reading(&p, vp, vn);
-        debug_log(format!("gain {name}: {roles:?} on {vp}/{vn} ±{vd}: {rd:?}"));
+        let (rd, iq0) = measure(w, vd, false)?;
+        debug_log(format!("gain {name}: {roles:?} on {vp}/{vn} ±{vd}: {rd:?}{}", if tran { " (transient)" } else { "" }));
         match rd.ok_or(false)? {
             Reading::Flat => return Err(false),
             Reading::Nonlinear => continue,
@@ -134,16 +215,14 @@ pub(super) fn gain_check(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, nam
                 if gp.abs() * 2.0 * vd < 2e-3 || gp.abs() < MIN_GAIN {
                     return Err(false);
                 }
-                let bn = gain_bench(roles, vp, vn, cm, vd, true);
-                let q = w.run_bench_named(deck, &bn, 'X', name, mode).map_err(|_| true)?;
-                let rn = gain_reading(&q, vp, vn);
+                let (rn, _) = measure(w, vd, true).map_err(|_| true)?;
                 debug_log(format!("gain {name}: inverting input ±{vd}: {rn:?} (non-inverting {gp:.4})"));
                 let Some(Reading::Linear { g: gn, .. }) = rn else { return Err(false) };
                 // equal and opposite within 30 %
                 if gp * gn >= 0.0 || (gp + gn).abs() > 0.3 * gp.abs().max(gn.abs()) {
                     return Err(false);
                 }
-                let iq = p.get("i(vp)").and_then(|i| y_at(&p.x, i, cm)).map(|i| (-i - (out0 / 10e3).max(0.0)).abs());
+                let iq = if tran { iq0.map(|i| (i - (out0 / 10e3).max(0.0)).abs()) } else { iq0 };
                 // an offset of a volt at the input, or amperes of supply current, is a wrong pin order and no gain stage: LM146 read 0.005 V/V with 2.5 V at
                 // the output, TS902 0.41 V/V on its standby pin, MAX4147 3.7e21 A, LM318N 8 A. The search goes on.
                 if (out0 - cm).abs() > gp.abs().max(gn.abs()) || iq.is_some_and(|i| i > 1.0) {
@@ -191,8 +270,32 @@ pub(super) fn scaled_copy(p: &Plot, mid: f64, vs: f64) -> bool {
 /// The supplies the gain stage is tried on, in order.
 pub(super) const LEVELS: [(f64, f64); 3] = [(5.0, -5.0), (15.0, -15.0), (5.0, 0.0)];
 
+/// Does a gain stage read on a 10 V supply read the same on ±15 V (within 35 % on both inputs)? A power amplifier (Apex PA41, PA78: minimum
+/// supply ±15 V and more) or any amplifier run below its supply range shows a small, offset "gain" at ±5 V that has nothing to do with the part;
+/// a fixed-gain, instrumentation or current-sense amplifier reads the same on any supply it works on. A reading that cannot be judged (the
+/// ±15 V sweep does not converge, the time is up) counts as confirmed: the question is whether to refuse, and a failure to run is no evidence.
+fn same_on_higher_supply(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, h: &GainHit, deadline: Instant) -> bool {
+    if h.vp - h.vn > 10.5 || h.vn >= 0.0 || w.dead {
+        // (a single-supply reading is biased at mid-supply, which ±15 V does not repeat)
+        return true;
+    }
+    match gain_check(w, deck, mode, name, &h.roles, 15.0, -15.0, 0.0, deadline) {
+        Ok(h2) => {
+            let close = |a: f64, b: f64| (a - b).abs() <= 0.35 * a.abs().max(b.abs());
+            let ok = close(h.gp, h2.gp) && close(h.gn, h2.gn);
+            debug_log(format!("gain {name}: on ±15 V the gain reads {:.4} / {:.4} (±5 V: {:.4} / {:.4}): {}", h2.gp, h2.gn, h.gp, h.gn, if ok { "same" } else { "refused" }));
+            ok
+        }
+        Err(true) => true,
+        Err(false) => {
+            debug_log(format!("gain {name}: no gain stage on ±15 V (±5 V: {:.4} / {:.4}): refused", h.gp, h.gn));
+            false
+        }
+    }
+}
+
 /// The role lists of the part (conventional pin orders, or the ones the pin-role search found) on every supply: first hit.
-pub(super) fn gain_try(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, cands: &[Vec<&'static str>], levels: &[(f64, f64)], full: bool, deadline: Instant) -> Option<GainHit> {
+pub(super) fn gain_try(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name: &str, cands: &[Vec<&'static str>], never: &[usize], levels: &[(f64, f64)], full: bool, deadline: Instant) -> Option<GainHit> {
     let saved = (w.max_level, w.timeout, w.fast_opts);
     // the whole convergence ladder for one pin order that already follows (INA823 needs source stepping), one retry for the search
     w.max_level = if full { u8::MAX } else { 1 };
@@ -210,12 +313,18 @@ pub(super) fn gain_try(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name:
             if !["inp", "inn", "out", "vp", "vn"].iter().all(|r| roles.contains(r)) {
                 continue;
             }
-            let free: Vec<usize> = (0..roles.len()).filter(|&i| roles[i] == "x").collect();
+            // (a pin the name marks as compensation or not connected stays open: tied to the output it makes a local loop and a "gain" of its own)
+            let free: Vec<usize> = (0..roles.len()).filter(|&i| roles[i] == "x" && !never.contains(&i)).collect();
             let mut failed = 0;
             for r in tie_variants(roles, &free) {
                 match gain_check(w, deck, mode, name, &r, vp, vn, (vp + vn) / 2.0, deadline) {
                     Ok(h) => {
                         debug_log(format!("gain {name}: {r:?} on {vp}/{vn}: gain {:.4} / {:.4} (±{} V)", h.gp, h.gn, h.vd));
+                        if !same_on_higher_supply(w, deck, mode, name, &h, deadline) {
+                            // an amplifier below its supply range (an Apex PA41 on ±5 V: 1.7 V/V and 0.66 V offset, gone on ±15 V): not its gain
+                            failed = 0;
+                            continue;
+                        }
                         hit = Some(h);
                         break 'all;
                     }
@@ -328,6 +437,10 @@ pub(super) fn gain_scan(w: &mut Worker, deck: &Deck, mode: crate::ng::Mode, name
                             match gain_check(w, deck, mode, name, &r, vp, vn, (vp + vn) / 2.0, deadline) {
                                 Ok(h) => {
                                     debug_log(format!("gain scan {name}: {r:?} on {vp}/{vn}: gain {:.4} / {:.4} (±{} V)", h.gp, h.gn, h.vd));
+                                    if !same_on_higher_supply(w, deck, mode, name, &h, deadline) {
+                                        failed = 0;
+                                        continue;
+                                    }
                                     found = Some(h);
                                     break 'scan;
                                 }
@@ -567,17 +680,44 @@ pub(super) fn fda_roles(names: &[String]) -> Option<Vec<&'static str>> {
     ["inp", "inn", "out", "outn", "vocm", "vp", "vn"].iter().all(|r| roles.iter().filter(|x| *x == r).count() == 1).then_some(roles)
 }
 
+/// Fully differential amplifiers whose models and symbols number their pins (ADI ADA4930-1 / ADA4940 macro-models). The roles come from how the netlist uses
+/// each pin: supplies where the Schmitt supply monitor and `BIq` sit, the power-down pin where `BIpd`/`A1` read it, the output pins at the 1 mΩ or 0 V links to the
+/// output stage, the common-mode pin where the `MID` source ties it. Which input is the non-inverting one is not written anywhere: both orders are returned and
+/// the bench decides (a wrong one is positive feedback and shows no difference gain of 1).
+pub(super) fn fda_numbered(model: &str, npins: usize) -> Vec<Vec<&'static str>> {
+    let m = model.to_ascii_lowercase();
+    let (base, swap): (Vec<&'static str>, [(usize, usize); 2]) = match (m.as_str(), npins) {
+        ("ada4930-1", 10) => (vec!["inp", "inn", "x", "x", "vp", "vn", "vocm", "out", "outn", "en"], [(0, 1), (7, 8)]),
+        ("ada4940", 10) => (vec!["outn", "out", "inp", "inn", "vp", "vn", "x", "x", "vocm", "en"], [(2, 3), (0, 1)]),
+        _ => return vec![],
+    };
+    let mut v = vec![base.clone()];
+    for sw in [swap[0], swap[1]] {
+        let mut r = base.clone();
+        r.swap(sw.0, sw.1);
+        v.push(r);
+    }
+    let mut r = base.clone();
+    r.swap(swap[0].0, swap[0].1);
+    r.swap(swap[1].0, swap[1].1);
+    v.push(r);
+    v
+}
+
 /// A fully differential amplifier in its usual circuit: 1 kΩ in, 1 kΩ of feedback from each output to the opposite input, the input swept around the
 /// common-mode voltage on one side and held on it on the other, 10 kΩ from each output to the common-mode voltage. The difference of the outputs is
 /// the input, by the resistors.
-fn fda_bench(roles: &[&str], vp: f64, vn: f64, ana: Ana, ac: bool) -> Bench {
+fn fda_bench(roles: &[&str], vp: f64, vn: f64, ana: Ana, ac: bool, internal: bool) -> Bench {
     let cm = (vp + vn) / 2.0;
     let mut els = vec![vsrc("VP", "bsvp", "0", Src::Dc(vp)), vsrc("VN", "bsvn", "0", Src::Dc(vn)), vsrc("VCM", "bscm", "0", Src::Dc(cm))];
     els.push(vsrc("VIN", "bsin", "0", if ac { Src::Ac(cm) } else { Src::Dc(cm) }));
-    els.push(res("RG1", "bsin", "bsinp", 1e3));
-    els.push(res("RG2", "bscm", "bsinn", 1e3));
-    els.push(res("RF1", "bsout", "bsinn", 1e3));
-    els.push(res("RF2", "bsoutn", "bsinp", 1e3));
+    // (`internal`: the part holds its gain-setting resistors itself, LTC6363: the input is driven straight into its resistor pins)
+    els.push(res("RG1", "bsin", "bsinp", if internal { 1e-3 } else { 1e3 }));
+    els.push(res("RG2", "bscm", "bsinn", if internal { 1e-3 } else { 1e3 }));
+    if !internal {
+        els.push(res("RF1", "bsout", "bsinn", 1e3));
+        els.push(res("RF2", "bsoutn", "bsinp", 1e3));
+    }
     els.push(res("RL1", "bsout", "bscm", 10e3));
     els.push(res("RL2", "bsoutn", "bscm", 10e3));
     let mut nodes = vec![];
@@ -604,7 +744,7 @@ fn fda_bench(roles: &[&str], vp: f64, vn: f64, ana: Ana, ac: bool) -> Bench {
 
 /// What the sweep of [`fda_bench`] shows: (difference gain, offset of the difference, output common mode against `cm`), when the two outputs move
 /// in a straight line, opposite and about equal, inside the rails.
-pub(super) fn fda_reading(p: &Plot, vp: f64, vn: f64) -> Option<(f64, f64, f64)> {
+pub(super) fn fda_reading(p: &Plot, vp: f64, vn: f64, gt: f64) -> Option<(f64, f64, f64)> {
     let (a, b) = (p.get("v(bsout)")?, p.get("v(bsoutn)")?);
     let n = p.x.len().min(a.len()).min(b.len());
     if n < 5 {
@@ -621,17 +761,22 @@ pub(super) fn fda_reading(p: &Plot, vp: f64, vn: f64) -> Option<(f64, f64, f64)>
     let straight = (0..n).all(|i| (d[i] - line(i)).abs() <= 0.03 * (g * (p.x[n - 1] - p.x[0])).abs() + 1e-3);
     let inside = a.iter().chain(b.iter()).all(|v| v.is_finite() && *v < vp - 0.05 && *v > vn + 0.05);
     let ocm = (a[mid] + b[mid]) / 2.0 - cm;
-    ((0.8..=1.2).contains(&g) && sa * sb < 0.0 && (sa.abs() - sb.abs()).abs() < 0.3 * g && straight && inside && ocm.abs() < 0.3).then_some((g, d[mid], ocm))
+    ((0.8 * gt..=1.2 * gt).contains(&g) && sa * sb < 0.0 && (sa.abs() - sb.abs()).abs() < 0.3 * g && straight && inside && ocm.abs() < 0.3).then_some((g, d[mid], ocm))
 }
 
 /// A fully differential amplifier on its own bench: it must keep the difference of its outputs at the input, with the two outputs moving in opposite
 /// senses around the common-mode pin's voltage. No follower numbers, no voltage-feedback fit.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn fda_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: &Converted, name: &str, roles: &[&'static str], missing: Option<(String, usize, usize)>) -> Option<Outcome> {
-    for (vp, vn) in [(5.0, -5.0), (2.5, -2.5), (5.0, 0.0)] {
+    // LTC6363-.5 / -1 / -2 hold their gain-setting resistors (gain 0.5, 1, 2 from the name): the input is driven straight into them
+    let internal_gain = name.to_ascii_lowercase().strip_prefix("ltc6363-").and_then(|g| g.parse::<f64>().ok());
+    let mut modes: Vec<(bool, f64)> = vec![(false, 1.0)];
+    modes.extend(internal_gain.map(|g| (true, g)));
+    let tries: Vec<(f64, f64, bool, f64)> = modes.iter().flat_map(|&(i, gt)| [(5.0, -5.0), (2.5, -2.5), (5.0, 0.0)].map(|(vp, vn)| (vp, vn, i, gt))).collect();
+    for (vp, vn, internal, gt) in tries {
         let cm = (vp + vn) / 2.0;
         let sweep = Ana::Dc { src: "VIN".into(), start: cm - 0.5, stop: cm + 0.5, step: 0.125 };
-        let mut o = w.run_status(job, lib, deck, conv, &[fda_bench(roles, vp, vn, sweep, false)], 'X', name, missing.clone());
+        let mut o = w.run_status(job, lib, deck, conv, &[fda_bench(roles, vp, vn, sweep, false, internal)], 'X', name, missing.clone());
         let plots = w.take_plots();
         if w.dead {
             return None;
@@ -641,13 +786,13 @@ pub(super) fn fda_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
             continue;
         }
         let p = plots.as_ref().and_then(|p| p.first())?;
-        let Some((g, vod, ocm)) = fda_reading(p, vp, vn) else {
-            debug_log(format!("fda {name} on {vp}/{vn}: no differential gain of 1 (out+ {:?}, out- {:?})", p.get("v(bsout)").map(|v| [v[0], v[v.len() - 1]]), p.get("v(bsoutn)").map(|v| [v[0], v[v.len() - 1]])));
+        let Some((g, vod, ocm)) = fda_reading(p, vp, vn, gt) else {
+            debug_log(format!("fda {name} on {vp}/{vn}: no differential gain of {gt} (out+ {:?}, out- {:?})", p.get("v(bsout)").map(|v| [v[0], v[v.len() - 1]]), p.get("v(bsoutn)").map(|v| [v[0], v[v.len() - 1]])));
             continue;
         };
         let iq = p.get("i(vp)").and_then(|i| y_at(&p.x, i, cm)).map(f64::abs);
         let (dk, mode) = if o.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
-        let f3 = w.run_bench_named(dk, &fda_bench(roles, vp, vn, Ana::Ac { f1: 1e3, f2: 1e10, ppd: 10 }, true), 'X', name, mode).ok().and_then(|q| {
+        let f3 = w.run_bench_named(dk, &fda_bench(roles, vp, vn, Ana::Ac { f1: 1e3, f2: 1e10, ppd: 10 }, true, internal), 'X', name, mode).ok().and_then(|q| {
             let (a, b) = (q.cget("v(bsout)")?, q.cget("v(bsoutn)")?);
             let m: Vec<f64> = a.iter().zip(b).map(|(x, y)| (x.0 - y.0).hypot(x.1 - y.1)).collect();
             let i = m.iter().position(|v| *v < m[0] * std::f64::consts::FRAC_1_SQRT_2)?;
@@ -667,7 +812,7 @@ pub(super) fn fda_try(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, con
             o.m.insert("f3db".into(), f);
         }
         o.fit = None;
-        o.reason = format!("Fully differential amplifier: output difference {g:.3} x input with 1 k input and feedback resistors on {vp}/{vn} V; no voltage-feedback fit.");
+        o.reason = format!("Fully differential amplifier: output difference {g:.3} x input {} on {vp}/{vn} V; no voltage-feedback fit.", if internal { "(its own gain-setting resistors)" } else { "with 1 k input and feedback resistors" });
         return Some(o);
     }
     None
@@ -726,12 +871,12 @@ mod tests {
         p.x = x.clone();
         p.v.insert("v(bsout)".into(), x.iter().map(|v| 0.5 * v).collect());
         p.v.insert("v(bsoutn)".into(), x.iter().map(|v| -0.5 * v).collect());
-        let (g, _, ocm) = fda_reading(&p, 5.0, -5.0).unwrap();
+        let (g, _, ocm) = fda_reading(&p, 5.0, -5.0, 1.0).unwrap();
         assert!((g - 1.0).abs() < 1e-9 && ocm.abs() < 1e-9);
         // one output moving, the other stuck: a single-ended stage, not this
         p.v.insert("v(bsoutn)".into(), vec![0.0; 9]);
         p.v.insert("v(bsout)".into(), x.clone());
-        assert!(fda_reading(&p, 5.0, -5.0).is_none());
+        assert!(fda_reading(&p, 5.0, -5.0, 1.0).is_none());
     }
 
     #[test]
@@ -746,6 +891,34 @@ mod tests {
         assert_eq!(buffer_roles(&oa, 5), None);
         // nor is a row count that does not match the pins
         assert_eq!(buffer_roles(&mx, 6), None);
+    }
+
+    #[test]
+    fn the_transient_reading_averages_the_end_of_each_input_level() {
+        // 0.1 V on the first level, 0.3 V on the second, with a ripple a chopper would leave; the start of each level (settling) is not read
+        let x: Vec<f64> = (0..=1600).map(|k| k as f64 * 1e-5).collect();
+        let vo: Vec<f64> = x.iter().map(|&t| {
+            let level = if t < TRAN_T { 0.1 * (1.0 - (-t / 1e-3).exp()) } else { 0.1 + 0.2 * (1.0 - (-(t - TRAN_T) / 1e-3).exp()) };
+            level + 0.002 * (t * 2.0 * std::f64::consts::PI / 330e-6).sin()
+        }).collect();
+        match gain_reading_tran(&plot(x, vo), 5.0, -5.0, 0.1) {
+            Some((Reading::Linear { g, out0 }, _)) => {
+                assert!((g - 1.0).abs() < 0.03, "{g}");
+                assert!((out0 - 0.2).abs() < 0.01, "{out0}");
+            }
+            r => panic!("{r:?}"),
+        }
+        // too short a run (the second level was not reached) is no reading
+        let x: Vec<f64> = (0..=500).map(|k| k as f64 * 1e-5).collect();
+        let vo = vec![0.1; x.len()];
+        assert!(gain_reading_tran(&plot(x, vo), 5.0, -5.0, 0.1).is_none());
+    }
+
+    #[test]
+    fn a_note_for_transient_analysis_only_is_found() {
+        let c = |s: &str| vec![s.to_string()];
+        assert!(tran_only_text(&c("* Note: This model should be used for TRAN analysis only! Do not use for AC or NOISE analysis.")));
+        assert!(!tran_only_text(&c("* Pinout: IN+ IN- VCC VEE OUT")));
     }
 
     #[test]

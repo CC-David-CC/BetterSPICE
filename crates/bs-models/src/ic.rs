@@ -49,6 +49,10 @@ pub fn name_role(name: &str, class: Class) -> Option<&'static str> {
         Class::Opamp if n == "-vb" => "vn",
         Class::Opamp if n == "ilim-10" || n == "ilim-11" => "out",
         Class::Opamp if n == "ilim" => "vn",
+        // Apex PA41 / PA85 / PA141 ...: the output stage reaches the output through its current-limit resistor, which sits between `CL` and `OUT`
+        Class::Opamp if n == "cl" => "out",
+        // LTC2053 `_E` (symbol) / `EN/` (header): an active-low enable, held on at V-. The model pulls the pin to V+ through 10 MΩ, which switches it off
+        Class::Opamp if n == "e" => "vn",
         Class::Opamp if n == "d1in+" => "inp",
         Class::Opamp if n == "d1fb" => "inn",
         Class::Opamp if n == "d1out" => "out",
@@ -2316,6 +2320,13 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
     // the header or the symbol names the pins: a gain stage found by scanning other pins is a wrong reading, whatever it shows (PA04 below its minimum supply:
     // 0.37 V/V from the compensation pin with the supplies swapped)
     let pins_named = ladder.is_some() || sym_pins.is_some();
+    // a model that says it is for transient analysis only: its gain stage is read from a transient (the DC and AC benches see nothing of a chopper)
+    w.tran_only = class == Class::Opamp
+        && def_line.is_some_and(|(f, l)| {
+            let mut c = header_comments(lib, f, l);
+            c.extend(body_comments(lib, f, l));
+            gain::tran_only_text(&c)
+        });
     let mut cands = candidates(class, eff_pins, ladder);
     // `ON/OFF` is active low on the LM2576 and active high on the LP2985 (`ON_OFF VIN VOUT BYPASS GND`: tied to ground it
     // stayed off, 0.006 V): every order with an active-low enable is followed by the same order with it high
@@ -2367,11 +2378,46 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             let mut cm_scans = 0usize;
             // a follower was found, but the part is no differential pair (the reason to report if nothing better turns up)
             // the pins are a fully differential amplifier's: no single output to close a follower on, and the follower on a wrong pair can hang
-            if let Some(o) = gain::fda_roles(eff_pins).and_then(|r| gain::fda_try(w, job, lib, deck, conv, name, &r, missing.clone())) {
+            // (the symbol's own names: `canonical_pin_names` turns +OUT and -OUT into the same `out`)
+            let fda_pins = gain::fda_roles(eff_pins).or_else(|| {
+                if !pins.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())) {
+                    return None;
+                }
+                symbol_pin_names(name).filter(|n| n.len() == pins.len()).and_then(|n| gain::fda_roles(&n))
+            });
+            if let Some(o) = fda_pins.and_then(|r| gain::fda_try(w, job, lib, deck, conv, name, &r, missing.clone())) {
                 return o;
+            }
+            if !w.dead {
+                for r in gain::fda_numbered(name, eff_pins.len()) {
+                    if let Some(o) = gain::fda_try(w, job, lib, deck, conv, name, &r, missing.clone()) {
+                        return o;
+                    }
+                    if w.dead {
+                        break;
+                    }
+                }
             }
             let mut not_diff: Option<String> = None;
             let mut gain_scanned = pins_named;
+            // pins the name marks as compensation / not connected: a gain test never ties them to the output or a reference
+            let never_tie: Vec<usize> = (0..eff_pins.len()).filter(|&i| pin_allow(&eff_pins[i], Class::Opamp) == Allow::Never).collect();
+            if w.tran_only && !w.dead {
+                // the follower and the open-loop benches read nothing from such a model: the gain stage, from a transient
+                let b = opamp_benches_at(&cands[0], 5.0, -5.0, 1e-3);
+                let o = w.run_status(job, lib, deck, conv, &b[..1], 'X', name, missing.clone());
+                let _ = w.take_plots();
+                if o.status != "broken" && o.status != "encrypted" && !w.dead {
+                    let (dk, mode) = if o.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
+                    if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &never_tie, &gain::LEVELS[..2], false, std::time::Instant::now() + std::time::Duration::from_secs(60)) {
+                        let mut out = gain::gain_outcome(o, &h, pins);
+                        out.reason.push_str(" The model says it is for transient analysis only: the gain is read from a transient.");
+                        w.tran_only = false;
+                        return out;
+                    }
+                }
+                w.tran_only = false;
+            }
             // a gain stage on the part's pin orders (a netlist error or a hung ngspice ends the search for a follower, not the gain test;
             // the raw-text rerun of the pool reports its failures as load errors)
             macro_rules! gain_exit {
@@ -2379,7 +2425,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                     if !w.dead && not_diff.is_none() {
                         if let Some(r) = first_ran.as_ref() {
                             let (dk, mode) = if r.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
-                            if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &gain::LEVELS[..2], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
+                            if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &never_tie, &gain::LEVELS[..2], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
                                 return gain::gain_outcome(r.clone(), &h, pins);
                             }
                         }
@@ -2454,7 +2500,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             // G / (1 + G) of the input): a gain stage on this pin order, at once
                             if !w.dead && not_diff.is_none() && pc.as_ref().is_some_and(|p| gain::scaled_copy(&p[0], mid, vs)) {
                                 let (dk, mode) = if oc.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
-                                if let Some(h) = gain::gain_try(w, dk, mode, name, std::slice::from_ref(roles), &[(vp, vn)], true, std::time::Instant::now() + std::time::Duration::from_secs(20)) {
+                                if let Some(h) = gain::gain_try(w, dk, mode, name, std::slice::from_ref(roles), &never_tie, &[(vp, vn)], true, std::time::Instant::now() + std::time::Duration::from_secs(20)) {
                                     return gain::gain_outcome(oc, &h, pins);
                                 }
                             }
@@ -2470,7 +2516,25 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                             if let Some(p) = run_one(w, dk, &lead[0], name, mode) {
                                 good = buffer_ok_at(&p, mid, vs);
                             }
+                            // a current-feedback amplifier (THS3120) settles at relax level 2 as a voltage follower with no resistor in the feedback
+                            // path, in a state that is no reading of the part: with the 1 kΩ resistor it follows at once, so that is asked first
                             if !good && !w.dead {
+                                let mut cf = opamp_benches_rf(roles, vp, vn, 1e-3, 0.5, 1e3).remove(0);
+                                cf.ana = cheap[0].ana.clone();
+                                if let Some(p) = run_one(w, dk, &cf, name, mode) {
+                                    if buffer_ok_at(&p, mid, vs) {
+                                        good = true;
+                                        rf = 1e3;
+                                    }
+                                }
+                            }
+                            // (an order with an enable pin tied high has a sibling with the pin at V-: if the part is off with it high, a relaxed solve can still
+                            // invent a follower out of the off state - THS3120 at level 2, gain 0.69 - so the sibling is asked first)
+                            let low_sibling = roles.contains(&"en") && {
+                                let low: Vec<&'static str> = roles.iter().map(|x| if *x == "en" { "vn" } else { *x }).collect();
+                                cands.iter().any(|c| *c == low)
+                            };
+                            if !good && !w.dead && !low_sibling {
                                 if let Some(p) = run_at_level(w, dk, conv, &cheap[0], name, mode, 2) {
                                     if buffer_ok_at(&p, mid, vs) {
                                         good = true;
@@ -2714,7 +2778,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
             if si == 0 && !w.dead && not_diff.is_none() && BENCH_RL.get() == 10e3 {
                 if let Some(r) = first_ran.as_ref() {
                     let (dk, mode) = if r.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
-                    if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &gain::LEVELS[..2], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
+                    if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &never_tie, &gain::LEVELS[..2], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
                         return gain::gain_outcome(r.clone(), &h, pins);
                     }
                     // pins that say nothing: the supplies and inputs of a gain stage from the quiescent current and the input sweeps (cheaper
@@ -2734,7 +2798,7 @@ pub fn validate_ic(w: &mut Worker, job: &Job, lib: &Library, deck: &Deck, conv: 
                 // the single supply is the one level the gain stage has not been tried on yet
                 if let Some(r) = first_ran.as_ref().filter(|_| not_diff.is_none()) {
                     let (dk, mode) = if r.status == "converted" { (&conv.deck, crate::ng::Mode::Native) } else { (deck, crate::ng::Mode::Ltpsa) };
-                    if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &gain::LEVELS[2..], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
+                    if let Some(h) = gain::gain_try(w, dk, mode, name, &cands, &never_tie, &gain::LEVELS[2..], false, std::time::Instant::now() + std::time::Duration::from_secs(30)) {
                         return gain::gain_outcome(r.clone(), &h, pins);
                     }
                 }
@@ -4903,6 +4967,14 @@ IQ 3 4 1m
         let m = regulator_measures(&[line, load]);
         let r = m["rout"];
         assert!((r - 0.01).abs() < 1e-6, "{m:?}");
+    }
+
+    #[test]
+    fn the_current_limit_pin_of_an_apex_amplifier_is_the_output() {
+        // PA41 / PA85 / PA141: `* PINOUT ORDER +IN -IN CL OUT +V -V COMP COMP`; the output stage reaches OUT through the resistor between CL and OUT
+        assert_eq!(name_role("CL", Class::Opamp), Some("out"));
+        assert_eq!(name_role("COMP", Class::Opamp), None);
+        assert_eq!(pin_allow("COMP", Class::Opamp), Allow::Never);
     }
 
     #[test]

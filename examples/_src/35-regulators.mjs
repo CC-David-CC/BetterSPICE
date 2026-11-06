@@ -62,13 +62,14 @@ export default function (def) {
   });
 
   def({ slug: 'bandgap-reference-brokaw', category: cat, name: 'Bandgap voltage reference (Brokaw cell)',
-    description: 'Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current; V_ref = V_BE1 + (R1/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.2 V. The supply ramps from 4 to 14 V and the output does not move.',
+    description: 'Two diode-connected transistors with an 8:1 emitter-area ratio carry equal currents, forced by the op-amp. Their V_BE difference (ΔV_BE = V_T·ln 8 ≈ 54 mV) across R3 sets the current; V_ref = V_BE1 + (R1/R3)·ΔV_BE ≈ 0.65 + 0.54 = 1.19 V. The loop also has a dead state with no current at all (V ref about 0.1 V), so the 10 MΩ start-up resistor RSU pushes a few microamps into Q1 until the loop takes over. The supply ramps from 4 to 14 V and the output (1.179 to 1.184 V) moves by 5 mV, 0.4 %.',
     sim: SIM(1e-4, 0.04, 14, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VCC', 0, { wave: 'triangle', freq: 50, vpp: 10, levels: 'custom', offset: 9 }, 0, 0.5);
     S.p('U1', 'opamp', 2.4, 0.5, 'r', ['A', 'B', 'VREF', 'VCC', 0], { gain: 1e5, gbw: 1e6, slew: 5e5, rail: 0.1, iq: 1e-4 }, '5pin');
     S.R('RA', 'VREF', 'A', 10000, 3.4, -1.5);
     S.R('RB', 'VREF', 'B', 10000, 3.4, -0.2);
+    S.R('RSU', 'VCC', 'A', 10e6, 6.0, -1.5);
     S.R('R3', 'B', 'C', 1000, 4.2, 1.1, 'v');
     N(S, 'Q1', 5.2, 1.5, 'A', 'A', 0, { is: 1e-15, bf: 150 });
     N(S, 'Q2', 6.6, 1.5, 'C', 'C', 0, { is: 8e-15, bf: 150 });
@@ -130,3 +131,16 @@ export default function (def) {
     S.v('V out', 'OUT').i('I load', 'IL');
   });
 }
+
+/** CK audit: numeric checks of what the descriptions claim (outside reference: hand calculation). */
+export const checks = {
+  // V_ref = V_BE1 + (R1/R3) V_T ln 8 = 0.65 + 0.54 = 1.19 V, flat over the 4 to 14 V supply ramp; the dead state (0.1 V) must not come back.
+  'bandgap-reference-brokaw': R => {
+    const bad = [];
+    for (const [a, b] of [[0.001, 0.002], [0.009, 0.011], [0.019, 0.021], [0.029, 0.031], [0.038, 0.04]]) {
+      const w = R.win('REF', a, b), vcc = R.win('VCC', a, b);
+      if (!(w.min > 1.15 && w.max < 1.22)) bad.push(`V(REF) ${w.min.toFixed(3)}..${w.max.toFixed(3)} V at ${a * 1e3} ms (supply ${vcc.mean.toFixed(1)} V), expected 1.19 V`);
+    }
+    return bad;
+  },
+};

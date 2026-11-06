@@ -4204,6 +4204,12 @@ fn convert_eg(cx: &mut Ctx, k: usize, line: &str) {
     let name = toks[0].clone();
     let is_g = name.to_ascii_lowercase().starts_with('g');
     let (np, nm) = (toks[1].clone(), toks[2].clone());
+    // a voltage source across one node (TLV4062: `eout x x value=...` inside a TI macro): "instance e.xdut...eout is a shorted VCVS"; it can only ever read 0 = 0
+    if !is_g && np.eq_ignore_ascii_case(&nm) && name.to_ascii_lowercase().starts_with('e') && !current_is_read(cx, &name) {
+        cx.rule("voltage source across one node removed");
+        cx.emit(k, format!("* {line}"));
+        return;
+    }
     let lower = line.to_ascii_lowercase();
     if lt_controlled_source(cx, k, &toks, is_g) {
         return;
@@ -4834,6 +4840,16 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
     }
     let name = toks[0].clone();
     let first = name.chars().next().unwrap().to_ascii_lowercase();
+    // a zero-volt source with both terminals on one node (a Micro-Cap current-probe leftover, `V_F 811 811 0` in the National LMC7215 / LMC7225): ngspice stops on
+    // "instance v.xdut.v_f is a shorted VSRC". Nothing reads its current, so it is dropped.
+    if first == 'v' && toks.len() >= 3 && toks[1].eq_ignore_ascii_case(&toks[2]) && !current_is_read(cx, &name) {
+        let val: Vec<&String> = toks[3..].iter().filter(|t| !t.eq_ignore_ascii_case("dc")).collect();
+        if val.is_empty() || (val.len() == 1 && spice_num(val[0]) == Some(0.0)) {
+            cx.rule("zero-volt source across one node removed");
+            cx.emit(k, format!("* {line}"));
+            return;
+        }
+    }
     // an LTspice behavioural resistor, unbraced: `R23 ATNfilt 3 R=1k*V(RATN,3)` (AD8336, MAX41400): "mal formed resistor instance"
     if first == 'r' && toks.len() == 4 && toks[3].len() > 2 && toks[3][..2].eq_ignore_ascii_case("r=") && !toks[3][2..].starts_with(['{', '\'']) && has_v_or_i(&toks[3][2..]) {
         let ex = bexpr(cx, k, &toks[3][2..]);
@@ -6490,6 +6506,27 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         // a pull-up on a data input is a real logic 1
         let c = conv(".subckt CNT clk q qb\nad h clk 0 0 q qb ls_dff\nal h high\n.model high d_pullup\n.model ls_dff d_dff\n.ends\n", "CNT");
         assert!(!c.deck.text().contains("d_pulldown"), "{}", c.deck.text());
+    }
+
+    #[test]
+    fn a_source_across_one_node_is_dropped_unless_something_reads_its_current() {
+        // National LMC7215 / LMC7225 (Micro-Cap probe leftover) and TLV4062: "instance ... is a shorted VSRC / VCVS"
+        let c = conv(".subckt PR a b
+R1 a b 1k
+V_F 811 811 0
+R2 811 0 1k
+EOUT x x VALUE={V(a)*2}
+V_G 5 5 0
+B1 a b I=I(V_G)
+.ends
+", "PR");
+        let t = c.deck.text();
+        assert!(t.contains("* V_F 811 811 0"), "{t}");
+        assert!(t.contains("* EOUT x x"), "{t}");
+        // V_G is read by B1: it stays (the reading is the only way to ask for the zero current)
+        assert!(t.contains("
+V_G 5 5 0"), "{t}");
+        assert!(c.rules.contains_key("zero-volt source across one node removed"), "{:?}", c.rules);
     }
 }
 
