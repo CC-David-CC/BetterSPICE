@@ -101,7 +101,7 @@ function whereOf(doc: BscDoc, net: number, inside: Set<string>): string {
 
 /** A name for an unnamed net from the parts of the selection on it: the name of an IC pin ("OUT", "FB"), else the part and
  *  its pin ("U1_OUT", "R2_1"). Never one `used` already has, never a name that would join a net label of the sheet. */
-function suggestName(doc: BscDoc, net: number, inside: Set<string>, used: Set<string>, taken: Set<string>): string {
+function suggestName(doc: BscDoc, net: number, inside: Set<string>, used: Set<string>, taken: Set<string>, roleName?: () => string): string {
   const t = buildTopology(doc), cands: { part: string; pin: string; plain: boolean }[] = [];
   doc.parts.forEach((p, i) => p.pins.forEach((_, j) => {
     if (!inside.has(p.id) || t.pinNets[i][j] !== net || p.type === 'gnd') return;
@@ -114,6 +114,8 @@ function suggestName(doc: BscDoc, net: number, inside: Set<string>, used: Set<st
   }));
   const ok = (n: string) => !used.has(n) && !taken.has(n);
   for (const c of cands) if (c.plain && ok(c.pin.toUpperCase())) return c.pin.toUpperCase();
+  // nothing on the net names it: IN1, OUT1, ... by the direction it was given
+  if (roleName) for (let k = 0; k < 200; k++) { const n = roleName(); if (ok(n)) return n; }
   for (const c of cands) if (ok(`${c.part}_${c.pin}`)) return `${c.part}_${c.pin}`;
   for (let k = 1; ; k++) if (ok('NET' + k)) return 'NET' + k;
 }
@@ -133,10 +135,15 @@ export function proposeModule(doc: BscDoc, ids: string[], keep?: string[]): Modu
   // every name a net label, flag or global of the sheet uses: a pin of that name could join it inside
   const taken = new Set<string>([...doc.labels.map(l => l.name.trim()), ...(doc.globals || []).map(g => g.name.trim()), ...(doc.power || []).map(p => p.net.trim())]);
   for (const p of plan.pins) if (p.label) used.add(p.name);
+  const count = { in: 0, out: 0, io: 0 };
   const rows: PlanRow[] = plan.pins.map(p => {
-    const g = guessDir(doc, p.net, inside);
+    let g = guessDir(doc, p.net, inside);
+    // nothing decides (only passive parts, no source, no outside driver): the wiring comes from the left, so the net is
+    // the module's input; it leaves to the right, so it is an output. Marked as a guess by its reason.
+    if (g.dir === 'io' && !/^ground/.test(g.why) && (p.side === 'l' || p.side === 'r')) g = { dir: p.side === 'l' ? 'in' : 'out', why: `nothing inside or outside drives it; guessed from where its wiring runs (${p.side === 'l' ? 'from the left: input' : 'to the right: output'})` };
     const side: PinSide = g.dir === 'in' ? 'l' : g.dir === 'out' ? 'r' : p.side;
-    const name = p.label || /^(gnd|0)$/i.test(p.name) ? p.name : suggestName(doc, p.net, inside, used, taken);
+    const tag = g.dir === 'in' ? 'IN' : g.dir === 'out' ? 'OUT' : 'IO';
+    const name = p.label || /^(gnd|0)$/i.test(p.name) ? p.name : suggestName(doc, p.net, inside, used, taken, () => `${tag}${++count[g.dir]}`);
     used.add(name);
     return { net: p.net, name, label: p.label, dir: g.dir, why: g.why, side, crossing: p.crossing, where: whereOf(doc, p.net, inside) };
   });
@@ -151,7 +158,7 @@ export function proposeModule(doc: BscDoc, ids: string[], keep?: string[]): Modu
       seen.add(n);
       const g = guessDir(doc, n, inside);
       const label = t.netNames.get(n) || '';
-      const name = label && !used.has(label) ? label : suggestName(doc, n, inside, used, taken);
+      const name = label && !used.has(label) ? label : suggestName(doc, n, inside, used, taken, () => `${g.dir === 'in' ? 'IN' : g.dir === 'out' ? 'OUT' : 'IO'}${++count[g.dir]}`);
       used.add(name);
       candidates.push({ net: n, name, label, dir: g.dir, why: g.why, side: g.dir === 'in' ? 'l' : g.dir === 'out' ? 'r' : 'r', crossing: false, where: whereOf(doc, n, inside) });
     });

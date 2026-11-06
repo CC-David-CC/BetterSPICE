@@ -120,5 +120,5 @@ export function ModuleDialog() {
 /** The guessed direction of a proposed row, kept on the row as the text "why" starts with it; the row's own `dir` after an edit differs. */
 function guessOf(r: Row): PinDir {
   // proposeModule sets side from the guess: left = input, right = output; the stored guess is recoverable from `why`
-  return /^driven inside/.test(r.why) ? "out" : /^(only read|driven from outside)/.test(r.why) ? "in" : "io";
+  return /^driven inside/.test(r.why) ? 'out' : /^(only read|driven from outside)/.test(r.why) ? 'in' : /^nothing inside or outside.*input\)/.test(r.why) ? 'in' : /^nothing inside or outside.*output\)/.test(r.why) ? 'out' : 'io';
 }

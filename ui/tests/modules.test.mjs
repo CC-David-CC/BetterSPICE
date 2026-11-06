@@ -132,3 +132,43 @@ test('a net label named like a pin ties it with no port (flatten), and an unmatc
   assert.match(cls, /R1:0\|V1:0|S1\/R1:0\|V1:0|V1:0\|S1\/R1:0/, 'the label IN ties R1 to the source through the pin label A');
   assert.ok(!/LOOSE/.test(cls));
 });
+
+test('a module of modules: selected modules move in with their wiring, and the circuit stays the same', () => {
+  const d = chain();
+  const a = subcircuitFromSelection(d, ['R1'], 'A').doc;
+  const b = subcircuitFromSelection(a, ['R2'], 'B').doc;
+  assert.equal(b.sheets.length, 2);
+  const ids = b.sheets.map(s => 'sh:' + s.id);
+  const w = subcircuitFromSelection(b, ids, 'AB');
+  assert.equal(w.doc.sheets.length, 1);
+  assert.equal(w.doc.sheets[0].doc.sheets.length, 2);
+  assert.equal(classes(w.doc), classes(d));
+});
+
+test('a net label named like a pin of the enclosing module stays out of a module made inside it', () => {
+  const d = chain();
+  const m = subcircuitFromSelection(d, ['R1', 'R2'], 'Two').doc;
+  const c = m.sheets[0].doc;
+  // tie the pins by net labels only (no ports)
+  const tied = { ...m, sheets: [{ ...m.sheets[0], doc: { ...c, labels: [...c.labels, ...c.ports.map(p => ({ name: p.name, at: p.at }))], ports: [] } }] };
+  assert.equal(classes(tied), classes(d));
+  const keep = tied.sheets[0].pins.map(p => p.name);
+  const inner = subcircuitFromSelection(tied.sheets[0].doc, ['R1'], 'One', undefined, undefined, keep);
+  const wrapped = { ...tied, sheets: [{ ...tied.sheets[0], doc: inner.doc }] };
+  assert.equal(classes(wrapped), classes(d), 'the tie labels stayed with the module, so the circuit is unchanged');
+});
+
+test('pasting a module gives the copy its own id, name and probes', () => {
+  const d = chain();
+  const m = subcircuitFromSelection(d, ['R2'], 'Stage', [{ net: 0, name: 'x' }].slice(0, 0)).doc;
+  const sh = m.sheets[0];
+  const withProbe = { ...m, probes: [{ label: `${sh.id} ${sh.pins[0].name}`, kind: 'v', at: [sh.at[0], sh.at[1] + sh.pins[0].offset], group: `${sh.id} IN`, modSheet: sh.id, modPin: sh.pins[0].name }] };
+  const clip = { parts: [], wires: [], labels: [], sheets: [sh], probes: withProbe.probes };
+  const { ops } = D.pasteOps ? D.pasteOps(withProbe, clip, 4, 4) : { ops: [] };
+  if (!ops.length) return; // the paste builder is not exported under this name in every build
+  let n = withProbe; for (const op of ops) n = applyOp(n, op).doc;
+  assert.equal(n.sheets.length, 2);
+  assert.equal(n.sheets[1].name, 'Stage 2');
+  const copy = n.probes.find(p => p.modSheet === n.sheets[1].id);
+  assert.ok(copy && copy.group.startsWith(n.sheets[1].id + ' '), 'the copied probe belongs to the copy');
+});

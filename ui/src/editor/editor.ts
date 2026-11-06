@@ -1737,6 +1737,12 @@ export class Editor {
       }
     }
     const hit = this.hitTest(sx, sy);
+    // a double-click on a pin of a module opens that module's pin window (the wire or the box under it does not matter;
+    // a label, flag or probe on the pin keeps its own double-click)
+    if (!(hit && /^(l|pw|g|po|p|gr):/.test(hit))) {
+      const hs = (C.doc.peek().sheets || []).find(sh => (sh.pins || []).some(sp => { const q = sheetPinAt(sh, sp); return Math.hypot(q[0] * G * this.scale + this.ox - sx, q[1] * G * this.scale + this.oy - sy) <= 9; }));
+      if (hs) { showModulePins(hs.id); return; }
+    }
     if (hit && hit.startsWith('l:')) {
       // rename a net label
       const m = /^l:(.*)@(-?\d+),(-?\d+)$/.exec(hit);
@@ -1761,13 +1767,7 @@ export class Editor {
     }
     // a text note: edit its text (the same as its context menu's Edit text)
     if (hit && hit.startsWith('gr:')) { editGraphicText(this.host, sx, sy, hit); return; }
-    if (hit && hit.startsWith('sh:')) {
-      // a double-click on one of the box's pins opens the module's pin window; anywhere else on the box opens the module
-      const sh = (C.doc.peek().sheets || []).find(s => 'sh:' + s.id === hit);
-      const onPin = sh && (sh.pins || []).some(sp => { const q = sheetPinAt(sh, sp); return Math.hypot(q[0] * G * this.scale + this.ox - sx, q[1] * G * this.scale + this.oy - sy) <= 9; });
-      if (sh && onPin) { showModulePins(sh.id); return; }
-      openSheetById(hit.slice(3)); return;
-    }
+    if (hit && hit.startsWith('sh:')) { openSheetById(hit.slice(3)); return; }
     // a Subcircuit / IC without a vendor model: its inside is drawn as a sheet (with a model: the model dialog, below)
     if (hit && isBlankSubckt(C.doc.peek().parts.find(p => p.id === hit))) { editSubcircuit(hit); return; }
     if (hit && !isWireId(hit) && !hit.startsWith('p:') && !hit.startsWith('gr:') && !/^(pw|g|po):/.test(hit)) openModelDialog(hit, 'library');

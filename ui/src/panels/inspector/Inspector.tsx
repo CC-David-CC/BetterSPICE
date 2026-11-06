@@ -306,11 +306,19 @@ function OtherSelection({ ids }: { ids: string[] }) {
   return (
     <div class="insp" key={ids.join(' ')}>
       <div class="insp-head"><div class="insp-t"><div class="insp-title">{kind}</div><div class="insp-type">{title}</div></div></div>
+      {module ? (
+        <div class="insp-read">
+          <div class="stat"><div class="stat-lab">Pins</div><div class="stat-fig">{(module.pins || []).length}</div></div>
+          <div class="stat"><div class="stat-lab">Inputs</div><div class="stat-fig">{(module.pins || []).filter(p => p.dir === 'in').length}</div></div>
+          <div class="stat"><div class="stat-lab">Outputs</div><div class="stat-fig">{(module.pins || []).filter(p => p.dir === 'out').length}</div></div>
+        </div>
+      ) : (
       <div class="insp-read">
         <div class="stat" title={isFinite(v) ? eng(v, unit, 6) : undefined}><div class="stat-lab">{what}</div><div class="stat-fig">{isFinite(v) ? eng(floored(v, unit), unit) : '–'}</div></div>
         <div class="stat"><div class="stat-lab">Items</div><div class="stat-fig">{ids.length}</div></div>
         <div class="stat"><div class="stat-lab">Grid point</div><div class="stat-fig">{pt ? `${pt[0]}, ${pt[1]}` : '–'}</div></div>
       </div>
+      )}
       {module && (
         <div class="insp-note">
           <b>{module.name}</b> · {(module.pins || []).length} pin{(module.pins || []).length === 1 ? '' : 's'}: {(module.pins || []).filter(p => p.dir === 'in').length} in, {(module.pins || []).filter(p => p.dir === 'out').length} out.
