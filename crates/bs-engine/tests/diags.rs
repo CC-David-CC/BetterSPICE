@@ -196,3 +196,30 @@ fn bjt_accepts_ngspice_clamped_junction_params() {
         assert!(close(vb, 0.75088, 1e-3) && close(vc, 0.9461, 0.01), "t {t}: V(b) {vb}, V(c) {vc}");
     }
 }
+
+#[test]
+fn a_part_with_a_wire_across_it_is_reported() {
+    // a wire (6,0)-(10,0) lies across R2: both its pins are on one net
+    let doc = r#"{ "bsc": 1, "name": "shorted resistor",
+      "parts": [
+        { "id": "V1", "type": "vdc", "pins": [[0, 0], [0, 6]], "p": { "v": 5 } },
+        { "id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": { "r": 1000 } },
+        { "id": "R2", "type": "res", "pins": [[6, 0], [10, 0]], "p": { "r": 1000 } },
+        { "id": "R3", "type": "res", "pins": [[12, 0], [12, 6]], "p": { "r": 1000 } },
+        { "id": "GND", "type": "gnd", "pins": [[0, 6]] } ],
+      "wires": [[4, 0, 6, 0], [6, 0, 10, 0], [10, 0, 12, 0], [0, 6, 12, 6]] }"#;
+    let d = err(load(doc));
+    let x = find(&d, "W_PART_SHORTED");
+    assert_eq!(x.parts, vec!["R2"]);
+    assert!(x.message.contains("R2 has both pins on net"), "{}", x.message);
+    // the same circuit without the wire across R2 is clean of it
+    let ok = doc.replace("[6, 0, 10, 0], ", "");
+    assert!(!err(load(&ok)).iter().any(|x| x.code == "W_PART_SHORTED"));
+}
+
+#[test]
+fn a_part_across_a_short_to_ground_is_not_reported() {
+    // the transmission-line example shorts the far end on purpose: its last capacitor sits across that short
+    let text = std::fs::read_to_string(format!("{}/../../examples/transmission-lines/tline-shorted-end.bsc", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    assert!(!err(load(&text)).iter().any(|x| x.code == "W_PART_SHORTED"));
+}

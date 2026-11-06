@@ -193,6 +193,7 @@ pub fn check(c: &Circuit) -> Vec<Diag> {
     check_iso_grounds(c, &mut out);
     check_unconnected(c, &infos, &mut out);
     check_vsrc(c, &infos, &mut out);
+    check_shorted_parts(c, &mut out);
     check_floating(c, &infos, &mut out);
     out
 }
@@ -337,6 +338,26 @@ fn check_unconnected(c: &Circuit, infos: &[DcInfo], out: &mut Vec<Diag>) {
                 );
             }
         }
+    }
+}
+
+/// A resistor, capacitor, diode or LED with both pins on one net does nothing: a wire runs across it (a part dropped on
+/// a wire at a junction, or a wire drawn over it). Voltage sources and inductors have their own checks. Not on ground:
+/// a part wired across a short to ground (the last section of a line shorted at its far end) is a design, not a slip.
+fn check_shorted_parts(c: &Circuit, out: &mut Vec<Diag>) {
+    for p in &c.parts {
+        if !matches!(p.kind.as_str(), "res" | "cap" | "diode" | "led") || p.pins.len() != 2 || p.nets.len() != 2 || p.nets[0] != p.nets[1] || p.nets[0] == 0 {
+            continue;
+        }
+        out.push(
+            Diag::warning(
+                codes::W_PART_SHORTED,
+                format!("{} has both pins on net {}: a wire runs across it, so it does nothing.", p.id, c.net_name(p.nets[0])),
+                format!("Remove the wire across {} or move one of its pins.", p.id),
+            )
+            .with_parts([p.id.clone()])
+            .with_at([p.pins[0], p.pins[1]]),
+        );
     }
 }
 

@@ -30,6 +30,8 @@ pub mod codes {
     pub const E_NUMERIC: &str = "E_NUMERIC";
     /// An isolated ground domain is wired to the main ground or to another domain.
     pub const W_ISO_TIED: &str = "W_ISO_TIED";
+    /// A two-terminal part (resistor, capacitor, diode, LED) has both pins on one net: a wire runs across it.
+    pub const W_PART_SHORTED: &str = "W_PART_SHORTED";
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
