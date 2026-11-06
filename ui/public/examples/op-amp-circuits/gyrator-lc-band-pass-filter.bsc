@@ -30,8 +30,8 @@
     {"label":"V a","kind":"v","at":[16,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,30],"text":"Z(A) = R1 (1 + s R2 C1) / (1 + s R1 C1) is R1 in series with L = R1 R2 C1 = 1 H below 16 kHz. f0 = 1 / (2 pi sqrt(L CT)) = 159 Hz."},
     {"kind":"text","at":[24.5,8.5],"text":"U1, R1, C1, R2 make node A act like\nR1 in series with an inductor L = R1\nR2 C1 = 1 H.","explain":true},
-    {"kind":"text","at":[12,25],"text":"RS (10 kohm) and CT (1 uF) with\nthe simulated coil resonate near\n159 Hz: a parallel-resonant band-\npass.","explain":true}
+    {"kind":"text","at":[12,25],"text":"RS (10 kohm) and CT (1 uF) with\nthe simulated coil resonate near\n159 Hz: a parallel-resonant band-\npass.","explain":true},
+    {"kind":"text","at":[5.5,9.5],"text":"Z(A) = R1 (1 + s R2 C1) / (1 + s R1 C1) is R1 in series with L\n= R1 R2 C1 = 1 H below 16 kHz. f0 = 1 / (2 pi sqrt(L CT)) =\n159 Hz.","explain":true}
   ]
 }

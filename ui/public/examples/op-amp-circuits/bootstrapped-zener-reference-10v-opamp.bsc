@@ -35,8 +35,8 @@
     {"label":"V supply","kind":"v","at":[8,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"Vout = Vz x (1 + R2 / R1). The zener current comes from Vout through RB, not from the\nsupply: V out hardly follows the supply sweep."},
     {"kind":"text","at":[8,6.5],"text":"R1 (10 kohm) and R2 (6.1 kohm) set U1\nto gain 1 + R2 / R1 = 1.61: the 6.2 V\nzener DZ becomes 10 V.","explain":true},
-    {"kind":"text","at":[-2.5,12],"text":"RSU starts the circuit\nfrom SUPPLY. Once OUT is\nup, RB feeds DZ from OUT.","explain":true}
+    {"kind":"text","at":[-2.5,12],"text":"RSU starts the circuit\nfrom SUPPLY. Once OUT is\nup, RB feeds DZ from OUT.","explain":true},
+    {"kind":"text","at":[10.5,27],"text":"Vout = Vz x (1 + R2 / R1). The zener current comes from Vout\nthrough RB, not from the supply: V out hardly follows the\nsupply sweep.","explain":true}
   ]
 }

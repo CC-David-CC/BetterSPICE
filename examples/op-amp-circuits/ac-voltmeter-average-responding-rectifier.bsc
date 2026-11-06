@@ -50,9 +50,9 @@
     {"label":"V dc","kind":"v","at":[54,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"Mean of |sin| is 0.637 Vp = 1.273 V for Vp = 2 V; times 1.1107 = 1.414 V = Vp / sqrt(2). The filter has a 22 ms time constant."},
     {"kind":"text","at":[12.5,12.5],"text":"U1, D1, D2, R1..R4: precision full-\nwave rectifier; no diode drop, so\nsmall signals are not lost.","explain":true},
     {"kind":"text","at":[36,28],"text":"R6 and C1 (10 kohm, 2.2 uF)\naverage the rectified wave (RC =\n22 ms).","explain":true},
-    {"kind":"text","at":[38.5,12],"text":"U3: gain 1 + RF / RG = 1.11,\nso the mean reads as the RMS\nof a sine.","explain":true}
+    {"kind":"text","at":[38.5,12],"text":"U3: gain 1 + RF / RG = 1.11,\nso the mean reads as the RMS\nof a sine.","explain":true},
+    {"kind":"text","at":[21,28],"text":"Mean of |sin| is 0.637 Vp = 1.273 V for Vp = 2 V; times 1.1107\n= 1.414 V = Vp / sqrt(2). The filter has a 22 ms time\nconstant.","explain":true}
   ]
 }

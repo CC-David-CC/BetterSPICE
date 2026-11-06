@@ -47,7 +47,7 @@
     {"label":"V avg","kind":"v","at":[42,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"The switches pass the signal (REF high) or ground the + input (REF low): the amplifier then has gain +1 or -1, in step with the reference.\nThe 0.1 s filter keeps the DC part. Quadrature: V avg = 0 V."},
-    {"kind":"text","at":[30,22],"text":"Same circuit; V1 is shifted by 90\ndegrees, so the product with the\nreference averages to zero.","explain":true}
+    {"kind":"text","at":[30,22],"text":"Same circuit; V1 is shifted by 90\ndegrees, so the product with the\nreference averages to zero.","explain":true},
+    {"kind":"text","at":[21.5,28],"text":"The switches pass the signal (REF high) or ground the + input\n(REF low): the amplifier then has gain +1 or -1, in step with\nthe reference. The 0.1 s filter keeps the DC part. Quadrature:\nV avg = 0 V.","explain":true}
   ]
 }

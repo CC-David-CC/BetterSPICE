@@ -33,8 +33,8 @@
     {"label":"V led","kind":"v","at":[15,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,39],"text":"LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150 ohm resistor from the 5 V\nsupply only limits the transistor's dissipation."},
     {"kind":"text","at":[23.5,24],"text":"U1 drives Q1 until the voltage\nacross RE (100 ohm) equals CTL:\nthe LED current is CTL / 100 ohm.","explain":true},
-    {"kind":"text","at":[18,10],"text":"RLED (150 ohm) from 5 V only takes\nthe excess voltage, so Q1 does not\nget too hot.","explain":true}
+    {"kind":"text","at":[18,10],"text":"RLED (150 ohm) from 5 V only takes\nthe excess voltage, so Q1 does not\nget too hot.","explain":true},
+    {"kind":"text","at":[15.5,14.5],"text":"LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150\nohm resistor from the 5 V supply only limits the transistor's\ndissipation.","explain":true}
   ]
 }

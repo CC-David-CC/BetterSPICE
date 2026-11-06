@@ -28,7 +28,7 @@
     {"label":"V out","kind":"v","at":[26,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,31],"text":"Linear up to about 3 V of input; beyond that the zeners clamp the output near +-5.9 V (Vz 5.1 V + one\nforward drop)."},
-    {"kind":"text","at":[9,16],"text":"U1 inverts with gain -RF / R1 = -2. Z1\nand Z2 (5.1 V) back to back across RF\nclamp OUT near +-5.9 V.","explain":true}
+    {"kind":"text","at":[9,16],"text":"U1 inverts with gain -RF / R1 = -2. Z1\nand Z2 (5.1 V) back to back across RF\nclamp OUT near +-5.9 V.","explain":true},
+    {"kind":"text","at":[9,25],"text":"Linear up to about 3 V of input; beyond that the zeners clamp\nthe output near +-5.9 V (Vz 5.1 V + one forward drop).","explain":true}
   ]
 }

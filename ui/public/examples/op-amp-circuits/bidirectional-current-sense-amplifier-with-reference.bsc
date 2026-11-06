@@ -36,8 +36,8 @@
     {"label":"V load","kind":"v","at":[12,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"Vout = 2.5 V + 20 x 0.1 ohm x I. The shunt is at a common-mode voltage of up to 10 V,\nwhich the difference amplifier rejects."},
     {"kind":"text","at":[-1,6.5],"text":"RSH (0.1 ohm) is the shunt. VS\nswings from -10 V to +10 V, so the\ncurrent in RL flows both ways.","explain":true},
-    {"kind":"text","at":[12.5,24],"text":"U1 with R1..R4 is a difference amplifier\nof gain R2 / R1 = 20. VR (2.5 V) is its\nreference, so OUT = 2.5 V + 20 x shunt\nvoltage.","explain":true}
+    {"kind":"text","at":[12.5,24],"text":"U1 with R1..R4 is a difference amplifier\nof gain R2 / R1 = 20. VR (2.5 V) is its\nreference, so OUT = 2.5 V + 20 x shunt\nvoltage.","explain":true},
+    {"kind":"text","at":[23.5,23],"text":"Vout = 2.5 V + 20 x 0.1 ohm x I. The shunt is at a common-mode\nvoltage of up to 10 V, which the difference amplifier rejects.","explain":true}
   ]
 }

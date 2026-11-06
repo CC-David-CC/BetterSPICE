@@ -26,7 +26,7 @@
     {"label":"V out","kind":"v","at":[14,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,41],"text":"Vout = (Vin + 5 V) / 2 : -5 V in gives 0 V out, +5 V gives 5 V, 0 V gives\n2.5 V."},
-    {"kind":"text","at":[14,10],"text":"R1 and R2 (10 kohm) average V1\nwith VR (5 V). U1 buffers that\nmid-point, (Vin + 5 V) / 2.","explain":true}
+    {"kind":"text","at":[14,10],"text":"R1 and R2 (10 kohm) average V1\nwith VR (5 V). U1 buffers that\nmid-point, (Vin + 5 V) / 2.","explain":true},
+    {"kind":"text","at":[8.5,26.5],"text":"Vout = (Vin + 5 V) / 2 : -5 V in gives 0 V out, +5 V gives 5\nV, 0 V gives 2.5 V.","explain":true}
   ]
 }

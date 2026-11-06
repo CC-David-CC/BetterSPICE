@@ -31,8 +31,8 @@
     {"label":"V set","kind":"v","at":[11,34]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2 A\nafterwards, while V drain moves with the source."},
     {"kind":"text","at":[14.5,30],"text":"U1 drives the gate of M1 until the\nvoltage across RSN (0.5 ohm) equals\nVSET: constant current whatever VS\ndoes.","explain":true},
-    {"kind":"text","at":[11,11],"text":"VS with RSRC (1 ohm) is the\nsource under test, a triangle\nsweeping 8 to 16 V.","explain":true}
+    {"kind":"text","at":[11,11],"text":"VS with RSRC (1 ohm) is the\nsource under test, a triangle\nsweeping 8 to 16 V.","explain":true},
+    {"kind":"text","at":[13.5,33.5],"text":"Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2\nA afterwards, while V drain moves with the source.","explain":true}
   ]
 }

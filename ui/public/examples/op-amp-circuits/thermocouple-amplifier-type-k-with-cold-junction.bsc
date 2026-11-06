@@ -29,8 +29,8 @@
     {"label":"V out","kind":"v","at":[18,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"V out = 244 x 41 uV x T = 10 mV per degree C. Steps of 2 ms: 25,\n50, 100, 150, 200, 300 degrees C hot-junction temperature."},
     {"kind":"text","at":[19.5,15],"text":"VT is the thermocouple (41 uV per\ndegree C). VJ adds 1.025 mV for the\n25 degree C cold junction.","explain":true},
-    {"kind":"text","at":[12,25],"text":"RF (24.3 kohm) and RG (100\nohm): gain 244, so OUT is 10\nmV per degree C.","explain":true}
+    {"kind":"text","at":[12,25],"text":"RF (24.3 kohm) and RG (100\nohm): gain 244, so OUT is 10\nmV per degree C.","explain":true},
+    {"kind":"text","at":[11,23],"text":"V out = 244 x 41 uV x T = 10 mV per degree C. Steps of 2 ms:\n25, 50, 100, 150, 200, 300 degrees C hot-junction temperature.","explain":true}
   ]
 }

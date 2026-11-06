@@ -13,6 +13,14 @@
         18.5
       ],
       "text": "U1 drives M1 until the voltage across\nRSN (100 ohm) matches that, so the loop\ncurrent is set by RSN alone. VL (24 V)\nand RLD (250 ohm receiver) are the loop."
+    },
+    {
+      "at": [
+        17.5,
+        25
+      ],
+      "text": "Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin\n= 0, 2.5, 5 V. 250 ohm is the receiver in the loop.",
+      "replace": "Loop current = V(SENSE) / 100 "
     }
   ],
   "4-20ma-receiver-with-fault-detect": [
@@ -36,6 +44,14 @@
         30.5
       ],
       "text": "U2 compares SENSE with VT (0.9 V = 3.6\nmA through RSN). FAULT goes high when\nthe loop falls below that: a broken\nwire."
+    },
+    {
+      "at": [
+        4,
+        22
+      ],
+      "text": "V out = 1.25 x (V(SENSE) - 1 V) for 4-20 mA; FAULT goes high\nwhile the loop current is below 3.6 mA.",
+      "replace": "V out = 1.25 x (V(SENSE) - 1 V"
     }
   ],
   "ac-voltmeter-average-responding-rectifier": [
@@ -59,6 +75,14 @@
         12
       ],
       "text": "U3: gain 1 + RF / RG = 1.11,\nso the mean reads as the RMS\nof a sine."
+    },
+    {
+      "at": [
+        21,
+        28
+      ],
+      "text": "Mean of |sin| is 0.637 Vp = 1.273 V for Vp = 2 V; times 1.1107\n= 1.414 V = Vp / sqrt(2). The filter has a 22 ms time\nconstant.",
+      "replace": "Mean of |sin| is 0.637 Vp = 1."
     }
   ],
   "analog-computer-damped-oscillator": [
@@ -89,6 +113,14 @@
         32
       ],
       "text": "U4 (RW1, RW2) inverts the velocity\nV into W for the damping term of\nU3."
+    },
+    {
+      "at": [
+        17,
+        22
+      ],
+      "text": "X is the position (starts at 1 V), V the velocity. X = e^(-100\nt) cos(995 t): peaks 0.53 and 0.28 at 6.3 and 12.6 ms.",
+      "replace": "X is the position (starts at 1"
     }
   ],
   "antilog-amplifier": [
@@ -114,6 +146,14 @@
         24
       ],
       "text": "U1 with R1..R4 is a difference amplifier\nof gain R2 / R1 = 20. VR (2.5 V) is its\nreference, so OUT = 2.5 V + 20 x shunt\nvoltage."
+    },
+    {
+      "at": [
+        23.5,
+        23
+      ],
+      "text": "Vout = 2.5 V + 20 x 0.1 ohm x I. The shunt is at a common-mode\nvoltage of up to 10 V, which the difference amplifier rejects.",
+      "replace": "Vout = 2.5 V + 20 x 0.1 ohm x "
     }
   ],
   "bipolar-to-unipolar-level-shifter": [
@@ -123,6 +163,14 @@
         10
       ],
       "text": "R1 and R2 (10 kohm) average V1\nwith VR (5 V). U1 buffers that\nmid-point, (Vin + 5 V) / 2."
+    },
+    {
+      "at": [
+        8.5,
+        26.5
+      ],
+      "text": "Vout = (Vin + 5 V) / 2 : -5 V in gives 0 V out, +5 V gives 5\nV, 0 V gives 2.5 V.",
+      "replace": "Vout = (Vin + 5 V) / 2 : -5 V "
     }
   ],
   "bootstrapped-zener-reference-10v-opamp": [
@@ -139,6 +187,14 @@
         12
       ],
       "text": "RSU starts the circuit\nfrom SUPPLY. Once OUT is\nup, RB feeds DZ from OUT."
+    },
+    {
+      "at": [
+        10.5,
+        27
+      ],
+      "text": "Vout = Vz x (1 + R2 / R1). The zener current comes from Vout\nthrough RB, not from the supply: V out hardly follows the\nsupply sweep.",
+      "replace": "Vout = Vz x (1 + R2 / R1). The"
     }
   ],
   "bridge-instrumentation-amplifier": [
@@ -162,6 +218,14 @@
         23
       ],
       "text": "U3 with RA..RD (10 kohm) subtracts\nthe two outputs and removes the\ncommon mode."
+    },
+    {
+      "at": [
+        13,
+        28
+      ],
+      "text": "Bridge midpoints sit at 2.5 V (common mode); the signal on top\nof them is only 2.5 mV. V out is 101 x the difference, around\n0 V: the common mode is gone. Try RG = 100 ohm for gain 501.",
+      "replace": "Bridge midpoints sit at 2.5 V "
     }
   ],
   "capacitance-multiplier-miller-opamp": [
@@ -178,6 +242,14 @@
         19
       ],
       "text": "RS2, R3 and C2 below are the same\nnetwork with a real 1 nF (PLAIN),\nfor comparison."
+    },
+    {
+      "at": [
+        15.5,
+        21.5
+      ],
+      "text": "V in reaches half of the 0.1 V step with tau = 0.505 ms (Ceff\n= 101 nF); V plain, the same network with a real 1 nF, takes 5\nus.",
+      "replace": "V in reaches half of the 0.1 V"
     }
   ],
   "cascaded-stages-vs-single-gain-bandwidth": [
@@ -194,6 +266,14 @@
         24
       ],
       "text": "U2 and U3: two stages of gain 31.6 each,\n1 + 30.6 k / 1 k. Total gain is the same\n1000, but each stage keeps 31 kHz of\nbandwidth (TWO)."
+    },
+    {
+      "at": [
+        16.5,
+        21.5
+      ],
+      "text": "Both outputs have gain 1000 at low frequency (1 mV in, 1 V out\nat 500 Hz). AC analysis: V one is -3 dB at about 1 kHz, V two\nat about 20 kHz. Splitting gain across stages buys bandwidth.",
+      "replace": "Both outputs have gain 1000 at"
     }
   ],
   "charge-amplifier": [
@@ -219,6 +299,14 @@
         29
       ],
       "text": "U1 compares the triangle VT with\nCONTROL: PWM is high while CONTROL\nis above the triangle."
+    },
+    {
+      "at": [
+        4.5,
+        15
+      ],
+      "text": "Duty cycle of V pwm = V control / 5 V: 20 %, 50 %, 80 % in the\nthree 3 ms steps.",
+      "replace": "Duty cycle of V pwm = V contro"
     }
   ],
   "comparator-sine-to-pulse-adjustable-duty": [
@@ -228,6 +316,14 @@
         21
       ],
       "text": "U1 compares the sine V1 with THR:\nOUT is high while the sine is above\nthe threshold. Moving THR changes\nthe duty."
+    },
+    {
+      "at": [
+        6.5,
+        26
+      ],
+      "text": "Sine 0.5 V to 4.5 V (offset 2.5 V). Threshold 2.5 V: 50 %; 3.5\nV: 33.3 %; 1.5 V: 66.7 %.",
+      "replace": "Sine 0.5 V to 4.5 V (offset 2."
     }
   ],
   "comparator-with-hysteresis": [
@@ -260,6 +356,14 @@
         23
       ],
       "text": "U2, RS, CS: integrator (tau = 0.1 s)\nthat watches OUT and feeds its output\nback into the input network through RB,\nuntil the DC is zero."
+    },
+    {
+      "at": [
+        17,
+        26
+      ],
+      "text": "Without the servo V out would be 0.505 V of DC plus the\nsignal. V servo drifts to about -0.5 V and cancels it (time\nconstant 0.1 s).",
+      "replace": "Without the servo V out would "
     }
   ],
   "difference-amp-cmrr-resistor-mismatch": [
@@ -276,6 +380,14 @@
         26.5
       ],
       "text": "U2 is the same but R8 = 99 kohm: 1\n% off. The hum leaks to O2, about\n45 mV."
+    },
+    {
+      "at": [
+        8.5,
+        23
+      ],
+      "text": "Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted: 5\nV of 1 kHz hum on both inputs. V O1 (matched) shows a clean\n100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about 46\nmV on top.",
+      "replace": "Wanted signal: 10 mV at 100 Hz"
     }
   ],
   "difference-amplifier": [
@@ -317,6 +429,14 @@
         11
       ],
       "text": "VS with RSRC (1 ohm) is the\nsource under test, a triangle\nsweeping 8 to 16 V."
+    },
+    {
+      "at": [
+        13.5,
+        33.5
+      ],
+      "text": "Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2\nA afterwards, while V drain moves with the source.",
+      "replace": "Load current = V(SENSE) / 0.5 "
     }
   ],
   "frequency-doubler-multiplier": [
@@ -349,6 +469,14 @@
         25
       ],
       "text": "RS (10 kohm) and CT (1 uF) with\nthe simulated coil resonate near\n159 Hz: a parallel-resonant band-\npass."
+    },
+    {
+      "at": [
+        5.5,
+        9.5
+      ],
+      "text": "Z(A) = R1 (1 + s R2 C1) / (1 + s R1 C1) is R1 in series with L\n= R1 R2 C1 = 1 H below 16 kHz. f0 = 1 / (2 pi sqrt(L CT)) =\n159 Hz.",
+      "replace": "Z(A) = R1 (1 + s R2 C1) / (1 +"
     }
   ],
   "gyrator-simulated-inductor": [
@@ -388,6 +516,14 @@
         28
       ],
       "text": "M1 passes I x 0.1 / 100 into\nRO (4.7 kohm), to ground: 4.7\nV per ampere."
+    },
+    {
+      "at": [
+        25,
+        18.5
+      ],
+      "text": "Iload = 0.5 A, then 1.48 A at 5 ms. Vout = Iload x Rs x Ro /\nRg: 2.35 V then 6.96 V, ground referenced.",
+      "replace": "Iload = 0.5 A, then 1.48 A at "
     }
   ],
   "howland-current-source": [
@@ -436,6 +572,14 @@
         13
       ],
       "text": "S1 shorts C1 for 0.5 ms every\n5 ms: it is the reset pulse\nVR."
+    },
+    {
+      "at": [
+        6,
+        16.5
+      ],
+      "text": "Slope = -Vin / (R x C) = -1 V per ms. The reset pulse (V\nreset) clears the capacitor every 5 ms.",
+      "replace": "Slope = -Vin / (R x C) = -1 V "
     }
   ],
   "integrator": [
@@ -470,6 +614,14 @@
         10
       ],
       "text": "RLED (150 ohm) from 5 V only takes\nthe excess voltage, so Q1 does not\nget too hot."
+    },
+    {
+      "at": [
+        15.5,
+        14.5
+      ],
+      "text": "LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150\nohm resistor from the 5 V supply only limits the transistor's\ndissipation.",
+      "replace": "LED current = V(sense) / 100 o"
     }
   ],
   "log-amplifier": [
@@ -488,6 +640,14 @@
         16
       ],
       "text": "CF (1.59 nF) integrates; RF (100 kohm)\nacross it limits the DC gain to -RF / R1\n= -10 and puts the corner at 1 kHz."
+    },
+    {
+      "at": [
+        6.5,
+        12.5
+      ],
+      "text": "H(s) = -(Rf / R1) / (1 + s Rf Cf): -20 dB... DC gain 20 dB, -3\ndB at 1 kHz, then -20 dB per decade.",
+      "replace": "H(s) = -(Rf / R1) / (1 + s Rf "
     }
   ],
   "non-inverting-amplifier": [
@@ -513,6 +673,14 @@
         27
       ],
       "text": "RF and RG (10 kohm) set the\ngain 1 + RF / RG = 2 from U1's\ninput to OUT."
+    },
+    {
+      "at": [
+        9.5,
+        8.5
+      ],
+      "text": "V drive (op-amp output) jumps across the 1.2 V dead zone of\nthe pair; V out is a clean 1 V sine, gain 1 + RF / RG = 2.",
+      "replace": "V drive (op-amp output) jumps "
     }
   ],
   "opamp-gbw-slew-limits": [
@@ -561,6 +729,14 @@
         17
       ],
       "text": "SA and RA divide the input by 2\nonce VA goes high at 5 ms; SG\ngrounds it during the reset."
+    },
+    {
+      "at": [
+        17.5,
+        26
+      ],
+      "text": "A1 + D1 + CH: peak detector with no diode drop. SR resets it,\nSG also grounds the input during the reset. At 5 ms the input\nhalves (SA) and V PK stays at 1 V; after the reset at 8 ms it\nfollows the new, lower peak.",
+      "replace": "A1 + D1 + CH: peak detector wi"
     }
   ],
   "peak-to-peak-detector-two-opamp-peaks": [
@@ -659,6 +835,14 @@
         14
       ],
       "text": "U3 and RA..RD (10 kohm):\ndifference stage, gain 1."
+    },
+    {
+      "at": [
+        35.5,
+        25
+      ],
+      "text": "Gain = 1 + 50 k / RG: 11, 21, 51, 101 for RG = 5 k, 2.5 k, 1\nk, 500 ohm, selected 3 ms each. The 2.5 V common mode is\nrejected.",
+      "replace": "Gain = 1 + 50 k / RG: 11, 21, "
     }
   ],
   "programmable-gain-inverting-amplifier": [
@@ -675,6 +859,14 @@
         24
       ],
       "text": "Switches S1..S4 connect one\nresistor at a time, 3 ms each,\nfrom the pulses VC1..VC4."
+    },
+    {
+      "at": [
+        33.5,
+        20
+      ],
+      "text": "Gain = -RF / 10k. Controls C1..C4 are one-hot: 10k for 0-3 ms,\n20k for 3-6 ms, 50k, then 100k. The 100 M resistor R0 only\nkeeps the loop closed in the instant between two switches.",
+      "replace": "Gain = -RF / 10k. Controls C1."
     }
   ],
   "rail-splitter-virtual-ground": [
@@ -707,6 +899,14 @@
         20
       ],
       "text": "RIN (1 kohm) and the feedback network R1,\nR2, C2, C3: three time constants shape the\ngain, 39 dB at 20 Hz down to 20 dB at 1\nkHz and 0.5 dB at 20 kHz."
+    },
+    {
+      "at": [
+        7,
+        7.5
+      ],
+      "text": "Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05 Hz,\n500.5 Hz, 2122 Hz). Gain at 1 kHz is about 10 (20 dB).",
+      "replace": "Time constants: R1 x C3 x ... "
     }
   ],
   "sample-and-hold-opamp": [
@@ -732,6 +932,14 @@
         16
       ],
       "text": "R1 (10 kohm) and R2 (100 kohm) from\nOUT set the thresholds; the - input of\nU1 is held at 2.5 V by VR."
+    },
+    {
+      "at": [
+        9,
+        24
+      ],
+      "text": "Rising threshold 2.75 V, falling threshold 2.25 V. V in is the\ntriangle; V out is high between the two crossings.",
+      "replace": "Rising threshold 2.75 V, falli"
     }
   ],
   "schmitt-trigger": [
@@ -782,6 +990,14 @@
         18
       ],
       "text": "RF (100 kohm) and CF (1 uF):\nAVG averages the rectified\nsignal."
+    },
+    {
+      "at": [
+        21.5,
+        28
+      ],
+      "text": "The switches pass the signal (REF high) or ground the + input\n(REF low): the amplifier then has gain +1 or -1, in step with\nthe reference. The 0.1 s filter keeps the DC part. In phase: V\navg = 0.637 V (2 / pi x 1 V).",
+      "replace": "The switches pass the signal ("
     }
   ],
   "synchronous-detector-quadrature": [
@@ -791,6 +1007,14 @@
         22
       ],
       "text": "Same circuit; V1 is shifted by 90\ndegrees, so the product with the\nreference averages to zero."
+    },
+    {
+      "at": [
+        21.5,
+        28
+      ],
+      "text": "The switches pass the signal (REF high) or ground the + input\n(REF low): the amplifier then has gain +1 or -1, in step with\nthe reference. The 0.1 s filter keeps the DC part. Quadrature:\nV avg = 0 V.",
+      "replace": "The switches pass the signal ("
     }
   ],
   "t-network-inverting-amplifier-gain-1000": [
@@ -816,6 +1040,14 @@
         25
       ],
       "text": "RF (24.3 kohm) and RG (100\nohm): gain 244, so OUT is 10\nmV per degree C."
+    },
+    {
+      "at": [
+        11,
+        23
+      ],
+      "text": "V out = 244 x 41 uV x T = 10 mV per degree C. Steps of 2 ms:\n25, 50, 100, 150, 200, 300 degrees C hot-junction temperature.",
+      "replace": "V out = 244 x 41 uV x T = 10 m"
     }
   ],
   "transimpedance-amplifier-compensated": [
@@ -841,6 +1073,14 @@
         12
       ],
       "text": "Q1 has its base at ground and its\ncollector at the virtual ground: Vbe\nis the log of the collector current.\nCF (100 pF) keeps U1 stable."
+    },
+    {
+      "at": [
+        4.5,
+        9
+      ],
+      "text": "CF (100 pF) is needed: without it the loop rings at the 100 uA\nstep, as every transistor log amp does. Vout = -Vt x ln(Iin /\nIs): one decade of input current is 59.6 mV of output at room\ntemperature. Compare with the diode version (log-amplifier):\nthe transistor stays logarithmic from 100 nA to 100 uA.",
+      "replace": "CF (100 pF) is needed: without"
     }
   ],
   "voltage-controlled-amplifier-multiplier": [
@@ -932,6 +1172,14 @@
         16
       ],
       "text": "U1 inverts with gain -RF / R1 = -2. Z1\nand Z2 (5.1 V) back to back across RF\nclamp OUT near +-5.9 V."
+    },
+    {
+      "at": [
+        9,
+        25
+      ],
+      "text": "Linear up to about 3 V of input; beyond that the zeners clamp\nthe output near +-5.9 V (Vz 5.1 V + one forward drop).",
+      "replace": "Linear up to about 3 V of inpu"
     }
   ],
   "zero-crossing-detector": [

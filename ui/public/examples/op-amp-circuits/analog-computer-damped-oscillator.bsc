@@ -52,10 +52,10 @@
     {"label":"V s","kind":"v","at":[8,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"X is the position (starts at 1 V), V the velocity. X = e^(-100 t) cos(995 t): peaks 0.53 and 0.28 at 6.3 and 12.6 ms."},
     {"kind":"text","at":[4.5,12.5],"text":"U1 + C1: first integrator. Its input\nis the acceleration summed by U3; its\noutput is the velocity V.","explain":true},
     {"kind":"text","at":[22.5,12.5],"text":"U2 + C2: second integrator. Its output\nX is the position; the initial\ncondition of C2 makes X start at 1 V.","explain":true},
     {"kind":"text","at":[4,33],"text":"U3 sums X (through RA) and the inverted\nvelocity W (through RD, 50 kohm). RF /\nRD = 0.2 = 2 zeta, so zeta = 0.1; change\nRD to change the damping.","explain":true},
-    {"kind":"text","at":[23.5,32],"text":"U4 (RW1, RW2) inverts the velocity\nV into W for the damping term of\nU3.","explain":true}
+    {"kind":"text","at":[23.5,32],"text":"U4 (RW1, RW2) inverts the velocity\nV into W for the damping term of\nU3.","explain":true},
+    {"kind":"text","at":[17,22],"text":"X is the position (starts at 1 V), V the velocity. X = e^(-100\nt) cos(995 t): peaks 0.53 and 0.28 at 6.3 and 12.6 ms.","explain":true}
   ]
 }
