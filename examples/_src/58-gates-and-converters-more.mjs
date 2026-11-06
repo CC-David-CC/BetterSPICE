@@ -96,7 +96,7 @@ export default function (def) {
   def({ slug: 'multiplier-3x3-array-gates', category: 'Gate-level logic', name: '3 x 3 binary array multiplier from AND gates, half adders and full adders',
     description: 'Nine AND gates form the partial products ai·bj and a small array of half and full adders adds them column by column (weight 1, 2, 4, 8, 16, 32) into the six-bit product. Two counters present every pair of 3-bit numbers (64 combinations) and the output equals A × B each time; 7 × 7 gives 110001 (49).',
     sim: ms(64) }, c => {
-    const S = hsch(c, { ...OPT, labels: ['VCC', 'A0', 'A1', 'A2', 'B0', 'B1', 'B2'], grid: { 'Adder array': 6 } }, { 'Partial products': [/^PP\d\d/], 'Adder array': [/^[GH]\d/, 'BP0'] });
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'A0', 'A1', 'A2', 'B0', 'B1', 'B2'], grid: { 'Adder array': 6 }, fit: ['Adder array'] }, { 'Partial products': [/^PP\d\d/], 'Adder array': [/^[GH]\d/, 'BP0'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VCK2', 'CK2', F / 8, 0, 0.9); SUP(S, 0, 1.8);
     S.p('C1', 'counter4', 1.6, -0.2, 'r', ['CLK', 'A0', 'A1', 'A2', 'NC1']); S.p('C2', 'counter4', 1.6, 1.8, 'r', ['CK2', 'B0', 'B1', 'B2', 'NC2']);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) G(S, 'PP' + i + j, 'and2', 3.4 + j * 1.6, -2.4 + i * 1.3, ['A' + i, 'B' + j, 'PP' + i + j]);
@@ -132,7 +132,7 @@ export default function (def) {
   def({ slug: 'thermometer-coded-dac-3bit-unary-current-cells', category: 'Discrete data converters', name: '3-bit thermometer-coded (unary) DAC: seven equal current cells and a binary-to-thermometer decoder',
     description: 'Instead of binary-weighted currents the converter has seven identical 1 mA cells; a few gates turn the 3-bit code into a thermometer code (code N turns on exactly N cells) and switches steer the cells into the output resistor. Every code adds one cell to the previous one, so the DAC is monotonic by construction and the big carry from 011 to 100 switches one cell, not three, which makes its glitches small. 0.1 V per count into 100 Ω.',
     sim: { dt: 5e-6, speed: 6e-4, vRange: 2, simulate: { stop: 8e-3, maxStep: 1e-5 } } }, c => {
-    const S = hsch(c, { ...OPT, labels: ['VCC', 'CLK'] }, { 'Thermometer decoder': [/^G\d/], 'Current cells 1-3': [/^(NT|I|SO|SD)[123]$/], 'Current cells 4-5': [/^(NT|I|SO|SD)[45]$/], 'Current cells 6-7': [/^(NT|I|SO|SD)[67]$/] });
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'CLK'], fit: ['Thermometer decoder'] }, { 'Thermometer decoder': [/^G\d/], 'Current cells 1-3': [/^(NT|I|SO|SD)[123]$/], 'Current cells 4-5': [/^(NT|I|SO|SD)[45]$/], 'Current cells 6-7': [/^(NT|I|SO|SD)[67]$/] });
     SQ(S, 'VCLK', 'CLK', 1000, 0, 0); SUP(S, 0, 1.4);
     S.p('CNT', 'counter4', 1.6, 0.4, 'r', ['CLK', 'Q0', 'Q1', 'Q2', 'NC3']);
     G(S, 'G1', 'or3', 3.4, -3.0, ['Q0', 'Q1', 'Q2', 'T1']); G(S, 'G2', 'or2', 3.4, -1.6, ['Q1', 'Q2', 'T2']);

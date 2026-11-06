@@ -52,7 +52,7 @@ export default function (def) {
   def({ slug: 'r2r-current-mode-dac-4bit-opamp', category: cat, name: '4-bit current-mode R-2R DAC with switches and a summing op-amp',
     description: 'The ladder is fed by a 3.2 V reference and its 2R legs are switched between ground and the virtual ground of an op-amp (both at 0 V), so the ladder voltages never move and no settling or glitch comes from the ladder itself. The leg currents are Vref/2R, /4R, /8R, /16R; the op-amp turns the sum into Vout = -3.2 V x code / 16: a 0.2 V step per count.',
     sim: { dt: 5e-6, speed: 8e-4, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, c => {
-    const S = hsch(c, { ...OPT, labels: ['VCC', 'CLK', 'VREF', 'Q0', 'Q1', 'Q2', 'Q3'] }, { 'R-2R ladder': ['RT', /^RL\d/, /^RS\d/, 'RTM'], 'Leg switches': [/^S[AB]\d/] });
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'CLK', 'VREF', 'Q0', 'Q1', 'Q2', 'Q3'], fit: true }, { 'R-2R ladder': ['RT', /^RL\d/, /^RS\d/, 'RTM'], 'Leg switches': [/^S[AB]\d/] });
     SQ(S, 'VCLK', 'CLK', 1000, 0, 0); SUP(S, 0, 1.4); S.DC('VR', 'VREF', 3.2, 0, 2.8);
     S.p('CNT', 'counter4', 1.6, 0.4, 'r', ['CLK', 'Q0', 'Q1', 'Q2', 'Q3']);
     for (let i = 0; i < 4; i++) G(S, 'IV' + i, 'inv', 3.2, -1.8 + i * 1.2, ['Q' + i, 'NQ' + i]);

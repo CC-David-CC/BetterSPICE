@@ -26,7 +26,7 @@ export default function (def) {
   def({ slug: 'sar-adc-4bit-flip-flops-and-gates', category: cat, name: '4-bit SAR ADC built from D flip-flops, gates, an R-2R DAC and a comparator',
     description: 'No controller chip: a four-stage shift register passes a single 1 down the line (the sequencer) and four more flip-flops hold the trial bits. In each clock the bit under test is kept if the comparator says the input is above the DAC voltage and cleared otherwise, and the next bit is set; four clocks give four bits. The R-2R ladder makes the trial voltage. Inputs of 3.1, 0.7, 4.8, 2.3, 3.9 and 1.6 V give codes 9, 2, 15, 7, 12 and 5.',
     sim: { dt: 5e-7, speed: 4e-4, vRange: 5, simulate: { stop: 4.8e-3, maxStep: 1e-6 } } }, c => {
-    const S = hsch(c, { ...OPT, gap: 9, labels: ['VCC', 'CLK', 'START', 'NSTART', 'CMP', 'S3', 'S2', 'S1', 'S0', 'B0', 'B1', 'B2', 'B3', 'VIN'] }, { 'Sequencer': [/^SQ\d/, 'IS'], 'Trial bits': [/^[AHO]\d$/, /^BF\d/], 'DAC and comparator': [/^R[LST]\d?$/, 'U1'] });
+    const S = hsch(c, { ...OPT, gap: 9, labels: ['VCC', 'CLK', 'START', 'NSTART', 'CMP', 'S3', 'S2', 'S1', 'S0', 'B0', 'B1', 'B2', 'B3', 'VIN'], fit: ['Trial bits'] }, { 'Sequencer': [/^SQ\d/, 'IS'], 'Trial bits': [/^[AHO]\d$/, /^BF\d/], 'DAC and comparator': [/^R[LST]\d?$/, 'U1'] });
     SQ(S, 'VCLK', 'CLK', 1e4, 0, 0); SUP(S, 0, 1.4);
     S.V('VST', 'vpulse', 'START', 0, { v1: 0, v2: 5, delay: 2e-5, width: 1e-4, period: 8e-4, rise: 1e-8, fall: 1e-8 }, 0, 2.8);
     S.V('VIN', 'vpwl', 'VIN', 0, { points: stairs([3.1, 0.7, 4.8, 2.3, 3.9, 1.6], 8e-4) }, 0, 4.2);
@@ -76,13 +76,13 @@ fn step(s, t, ain) {
   def({ slug: 'flash-adc-4bit-15-comparators-gate-encoder', category: cat, name: '4-bit flash ADC: 15 comparators and a thermometer-to-binary gate encoder',
     description: 'Sixteen equal resistors make fifteen references (k/16 of 5 V), fifteen comparators compare the input with all of them at once, and gates convert the thermometer code T1..T15 into four bits (B3 = T8, B2 = T4·NOT T8 + T12, and so on): one clock-free conversion, 2^N - 1 comparators. The input is a staircase through the middle of each of the 16 code bins and the output counts 0 to 15.',
     sim: { dt: 1e-5, speed: 8e-4, vRange: 5, simulate: { stop: 8.5e-3, maxStep: 2e-5 } } }, c => {
-    // three slices of five comparators with their ladder resistors, and the encoder, as sheets
+    // four slices of up to four comparators with their ladder resistors, and the encoder, as sheets
     const slice = (a, b) => [...Array.from({ length: b - a + 2 }, (_, i) => 'RL' + (a - 1 + i)), ...Array.from({ length: b - a + 1 }, (_, i) => 'C' + (a + i))];
     const S = hsch(c, { ...OPT, labels: ['VCC', 'VREF', 'B0', 'B1', 'B2', 'B3', ...Array.from({ length: 15 }, (_, i) => 'T' + (i + 1))],
-      grid: { Encoder: 6 },
+      fit: ['Encoder, inverters and B3 to B1', 'Encoder, B0'],
       // ladder and comparators of one slice side by side, the highest tap on top
       place: (id, col, row, g) => { const m = /^(RL|C)(\d+)$/.exec(id); if (!m) return null; const k = +m[2]; return m[1] === 'C' ? [3.6, -k * 0.4] : [2.0, -k * 0.4 - 0.15]; } },
-      { 'Ladder and comparators 1-5': slice(1, 5).filter(i => i !== 'RL5'), 'Ladder and comparators 6-10': slice(6, 10).filter(i => i !== 'RL10'), 'Ladder and comparators 11-15': slice(11, 15).filter(i => i !== 'RL15').concat(['RL15']), 'Encoder': [/^N\d/, /^[XOYZ]\d/, 'BF'] });
+      { 'Ladder and comparators 1-4': slice(1, 4).filter(i => i !== 'RL4'), 'Ladder and comparators 5-8': slice(5, 8).filter(i => i !== 'RL8'), 'Ladder and comparators 9-12': slice(9, 12).filter(i => i !== 'RL12'), 'Ladder and comparators 13-15': slice(13, 15).filter(i => i !== 'RL15').concat(['RL15']), 'Encoder, inverters and B3 to B1': [/^N\d/, /^[XOY]\d/, 'BF'], 'Encoder, B0': [/^Z\d/, 'O0'] });
     SUP(S, 0, 0); S.DC('VR', 'VREF', 5, 0, 1.4);
     S.V('VIN', 'vpwl', 'VIN', 0, { points: stairs(Array.from({ length: 16 }, (_, k) => (k + 0.5) * 5 / 16), 5e-4) }, 0, 2.8);
     for (let k = 0; k < 16; k++) S.R('RL' + k, k === 15 ? 'VREF' : 'V' + (k + 1), k === 0 ? 0 : 'V' + k, 1000, 2.0, 5.4 - k * 0.7, 'v');
@@ -115,7 +115,7 @@ fn step(s, t, ain) {
   def({ slug: 'pipeline-adc-three-1p5bit-stages', category: cat, name: 'Pipeline-style ADC: three 1.5-bit stages with residue amplifiers',
     description: 'Each stage has two comparators (thresholds at ±0.25 V of a 1 V reference), switches that choose -Vref, 0 (two series switches, closed when both comparators are low) or +Vref, and an op-amp that outputs the residue 2·Vin - d·Vref. The residue goes to the next stage, so each stage resolves one more bit with three decisions, and the word 4·d1 + 2·d2 + d3 (each d = -1, 0 or +1) approximates Vin to within Vref / 8. The input steps through eight values between -0.9 V and +0.9 V (sample-and-holds between stages are omitted: the input is DC).',
     sim: { dt: 1e-5, speed: 4e-4, vRange: 2, simulate: { stop: 4e-3, maxStep: 2e-5 } } }, c => {
-    const S = hsch(c, { ...OPT, labels: ['VCC', 'VEE', 'THP', 'THN', 'VRP', 'VRN'], topGrid: 4 }, Object.fromEntries([1, 2, 3].map(k => ['Stage ' + k, [new RegExp('^(CP|CN|SP|SN|ZA|ZB|RG|RH|UA)' + k + '$')]])));
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'VEE', 'THP', 'THN', 'VRP', 'VRN'], topGrid: 4, fit: true }, Object.fromEntries([1, 2, 3].map(k => ['Stage ' + k, [new RegExp('^(CP|CN|SP|SN|ZA|ZB|RG|RH|UA)' + k + '$')]])));
     S.DC('VP', 'VCC', 5, 0, 0); S.V('VM', 'vdc', 0, 'VEE', { v: 5 }, 0, 1.4);
     S.DC('T1', 'THP', 0.25, 0, 2.8); S.V('T2', 'vdc', 0, 'THN', { v: 0.25 }, 0, 4.2); S.DC('RF1', 'VRP', 1, 0, 5.6); S.V('RF2', 'vdc', 0, 'VRN', { v: 1 }, 0, 7.0);
     S.V('VIN', 'vpwl', 'VIN', 0, { points: stairs([-0.9, -0.55, -0.3, -0.1, 0.1, 0.3, 0.55, 0.9], 5e-4) }, 0, 8.4);

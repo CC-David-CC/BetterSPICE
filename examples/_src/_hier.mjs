@@ -65,33 +65,33 @@ export function hsch(c, o = {}, plan = {}) {
     for (const g of Object.keys(plan)) {
       const mine = calls.filter(a => groupOf(a[0]) === g);
       if (!mine.length) continue;
-      const mkChild = (gridN) => {
+      const mkChild = (gridN, sc = 1) => {
         const cc = new Circuit({ ...c.meta, name: g, slug: c.meta.slug + '/' + g, sim: {} });
         const S2 = sch(cc, { ...o, labels: [...new Set([...(o.labels || []), ...names(mine.flatMap(a => a[5])).filter(n => crossing.has(n))])] });
         // o.grid[sheet] = n: the parts of that sheet go into columns of n, in call order (a tidy start for the router)
-        for (const [i, a] of mine.entries()) { const [col, row] = gridN ? [3 + Math.floor(i / gridN) * 1.3, (i % gridN) * 0.4] : o.place ? (o.place(a[0], a[2], a[3], g) || [a[2], a[3]]) : [a[2], a[3]]; S2.p(a[0], a[1], col, row, ...a.slice(4)); }
+        for (const [i, a] of mine.entries()) { const [col, row] = gridN ? [3 + Math.floor(i / gridN) * 1.3, (i % gridN) * 0.4] : (o.place ? (o.place(a[0], a[2], a[3], g) || [a[2], a[3]]) : [a[2], a[3]]).map(v => v * sc); S2.p(a[0], a[1], col, row, ...a.slice(4)); }
         return { cc, S2 };
       };
-      let gridN = o.grid && o.grid[g], env = null;
+      let gridN = o.grid && o.grid[g], env = null, scale = 1;
       if (fitList.includes(g)) {
         let best = -1;
         // the same retries build-subset.mjs makes for a whole circuit, here per sheet: gap, labels from N pins
-        for (const e of [null, [4, 7], [5, 7], [6, 7], [8, 7], [8, 4], [8, 0]]) for (const n of [gridN, undefined, 2, 3, 4, 5, 6, 8]) {
+        for (const e of [null, [4, 7], [5, 7], [6, 7], [8, 7], [8, 4], [8, 0]]) for (const [n, sc] of [[gridN, 1], [undefined, 1], [undefined, 0.8], [undefined, 0.65], [undefined, 0.5], ...[2, 3, 4, 5, 6, 8].map(k => [k, 1])]) {
           let z = -1;
           try {
-            const doc = withEnv(e, () => mkChild(n).cc.build());
+            const doc = withEnv(e, () => mkChild(n, sc).cc.build());
             let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
             const at = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
             for (const p of doc.parts) for (const q of p.pins) at(q[0], q[1]);
             for (const w of doc.wires) { at(w[0], w[1]); at(w[2], w[3]); }
             z = Math.min(920 / Math.max(1, (x1 - x0) * 20), 540 / Math.max(1, (y1 - y0) * 20));
           } catch { z = -1; }
-          if (process.env.HFIT) console.log('fit', g, JSON.stringify(e), n, z.toFixed(3));
-          if (z > best + 1e-9) { best = z; gridN = n; env = e; }
+          if (process.env.HFIT) console.log('fit', g, JSON.stringify(e), n, sc, z.toFixed(3));
+          if (z > best + 1e-9) { best = z; gridN = n; env = e; scale = sc; }
         }
         if (best < 0) throw new Error(`${c.meta.slug}: sheet ${g}: no layout could be routed`);
       }
-      const { cc, S2 } = withEnv(env, () => mkChild(gridN));
+      const { cc, S2 } = withEnv(env, () => mkChild(gridN, scale));
 
       children.push({ g, cc, S2, env, nets: [...new Set(names(mine.flatMap(a => a[5])))].filter(n => crossing.has(n)) });
     }
