@@ -1,0 +1,1 @@
+{"note": "x", "analyses": [{"type": "op"}, {"type": "tran", "stop": 0.0002, "maxStep": 1e-07}, {"type": "ac", "source": "V1", "fstart": 1000.0, "fstop": 10000000.0, "ppd": 10}]}

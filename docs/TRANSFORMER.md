@@ -68,7 +68,11 @@ Energy in the leakage at a current `I` in winding 1: `E = ½ Llk1 I²`. This is 
 
 ### Winding resistance
 
-Direct, or `R = ρ · N · mlt / (π d²/4 · par)` with `ρ = 1.724·10⁻⁸ Ω·m · (1 + 0.00393 (T − 20 °C))` (copper) and the AWG diameter `d = 0.127 mm · 92^((36 − AWG)/39)` (ASTM B258). The engine never uses less than 1 µΩ per winding so an ideal winding stays well posed at DC. Skin and proximity effect are not modelled: use a resistance for the frequency you care about.
+Direct, or `R = ρ · N · mlt / (π d²/4 · par)` with `ρ = 1.724·10⁻⁸ Ω·m · (1 + 0.00393 (T − 20 °C))` (copper) and the AWG diameter `d = 0.127 mm · 92^((36 − AWG)/39)` (ASTM B258). The engine never uses less than 1 µΩ per winding so an ideal winding stays well posed at DC. Skin and proximity effect are an option (`rsk`, `fsk`, below); without it the resistance is the one you give, at every frequency.
+
+### Skin and proximity effect (frequency-dependent winding resistance)
+
+`rsk` (default 0 = off) and `fsk` (Hz). Every section gets a resistance `rs = rsk · R_section` in parallel with an inductance `ls = rs / (2π fsk)`, in series with its resistance and leakage. At low frequency `ls` shorts `rs` and the section has its DC resistance `R`; well above `fsk` it has `R (1 + rsk)`; at `fsk` the extra resistance is half of that (`R_ac(f) = R (1 + rsk (f/fsk)² / (1 + (f/fsk)²))`). One corner for the whole part, so pick the frequency at which your wire's AC/DC resistance ratio is `1 + rsk` halfway (for round copper wire of diameter `d` the skin depth equals the radius at `f = 4ρ / (π μ0 d²)`, about 17 kHz at 0.5 mm... and the ratio then climbs roughly as √f). Exported to ngspice as a parallel R/L in each section, so Simulate and the live view agree. It adds one branch current per section, no effect on the operating point.
 
 ### Capacitance
 
@@ -77,6 +81,8 @@ Direct, or `R = ρ · N · mlt / (π d²/4 · par)` with `ρ = 1.724·10⁻⁸ �
 ### Core loss
 
 A resistance `Rc` across winding 1, in parallel with the magnetising branch: `P = Vrms² / Rc` (it carries the loss current `V/Rc` into the ampere-turn balance). From a datasheet loss figure `Pv` (W/m³) at a flux density `B` (peak) and frequency `f`: `Vrms = 2π f N1 Ae B / √2`, `Rc = Vrms² / (Pv · Ae · le)`. The resistance is fixed at that operating point; it does not follow `f` and `B` the way `Pv = k f^α B^β` does. Say so when you read a loss number far from the point you entered.
+
+**Core loss that follows the frequency.** A second path across winding 1, `rce` (Ω) in series with an inductance `le = rce / (2π fce)` (`fce` in Hz), carries the eddy-current part: its loss conductance is `1/rce / (1 + (f/fce)²)`. Together with `Rc` the loss per volt² is `1/Rc + 1/rce / (1 + (f/fce)²)`: below `fce` it behaves like another `Rc` (`P ∝ f²B²`, the classical eddy law), above it the loss stops growing with `V²` (`P ∝ B²` at any frequency), which is how a datasheet `Pv(f)` curve flattens its exponent from 2 toward 1 and below. Fit it from two points: with `Pv1` at `f1` and `Pv2` at `f2` (same `B`), choose `fce` between them and solve `1/Rc + 1/rce / (1 + (f/fce)²)` for the two loss resistances. Exported to ngspice as a series R/L from the magnetising node to ground. Readout `Pcore` includes it.
 
 ### Saturation
 
@@ -131,4 +137,4 @@ This is a magnetising branch, a leakage per section and ideal turns ratios, so t
 
 ## Limits
 
-Single-valued core curve (no remanence, no hysteresis loop); core loss and winding resistance do not change with frequency (no skin or proximity effect, no `f^α B^β`); leakage is spread over a winding's sections in proportion to their turns, not by geometry; the gap enters through `Lm` and `Isat` only; the JavaScript fallback engine does not know this part (the WebAssembly engine does). `bspice` headless ops do not re-place pins when `windings` is set.
+Single-valued core curve (no remanence, no hysteresis loop); core loss and winding resistance follow the frequency only through the optional `rsk` / `fsk` and `rce` / `fce` first-order branches (no `f^α B^β` law); leakage is spread over a winding's sections in proportion to their turns, not by geometry; the gap enters through `Lm` and `Isat` only; the JavaScript fallback engine does not know this part (the WebAssembly engine does). `bspice` headless ops do not re-place pins when `windings` is set.

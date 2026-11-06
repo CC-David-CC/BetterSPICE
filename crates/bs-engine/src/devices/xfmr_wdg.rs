@@ -214,6 +214,10 @@ pub struct Sec {
     pub ratio: f64,
     pub r: f64,
     pub l: f64,
+    /// Skin / proximity effect: a resistance `rs` in parallel with an inductance `ls`, in series with `r`. It is shorted at
+    /// low frequency and adds `rs` above the corner `rs / (2 pi ls)`, so the AC resistance rises from `r` to `r + rs`. 0 = none.
+    pub rs: f64,
+    pub ls: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -254,6 +258,11 @@ pub struct Model {
     pub caps: Vec<(usize, usize, f64)>,
     pub ae: f64,
     pub bsat: f64,
+    /// Eddy-current loss branch across winding 1: `re` in series with `le` (ohm, H), 0 = none. Its loss conductance
+    /// `1/re / (1 + (f/fe)^2)` falls above the corner `fe = re / (2 pi le)`, so with `Rc` it makes the core loss follow
+    /// the frequency (`P ~ f^2` below the corner, flat in `B^2` above it).
+    pub re: f64,
+    pub le: f64,
 }
 
 fn pnum(p: &Part, key: &str, d: f64) -> f64 {
@@ -310,6 +319,18 @@ impl Model {
             return Err(errs);
         }
         let temp = pnum(p, "temp", 20.0);
+        // frequency-dependent loss: skin / proximity (rsk, fsk) and eddy currents in the core (rce, fce)
+        let (rsk, fsk) = (pnum(p, "rsk", 0.0), pnum(p, "fsk", 0.0));
+        if rsk > 0.0 && !(fsk > 0.0) {
+            errs.push("rsk (the rise of the winding resistance at high frequency) needs fsk, the frequency (Hz) where it sets in".to_string());
+        }
+        let (rce, fce) = (pnum(p, "rce", 0.0), pnum(p, "fce", 0.0));
+        if rce > 0.0 && !(fce > 0.0) {
+            errs.push("rce (the eddy-current loss resistance) needs fce, the frequency (Hz) above which that loss stops growing".to_string());
+        }
+        if !errs.is_empty() {
+            return Err(errs);
+        }
         let mut secs = Vec::new();
         let mut w = Vec::new();
         let mut first = 0usize;
@@ -325,7 +346,10 @@ impl Model {
             let r = r_wire.max(R_MIN);
             for (i, &n) in d.turns.iter().enumerate() {
                 let s = if d.flip { -1.0 } else { 1.0 } * if d.rev[i] { -1.0 } else { 1.0 };
-                secs.push(Sec { a: first + i, b: first + i + 1, ratio: s * n / n_ref, r: r * n / nj, l: llk * n / nj });
+                let rk = r * n / nj;
+                let rs = rk * rsk;
+                let ls = if rs > 0.0 { rs / (2.0 * PI * fsk) } else { 0.0 };
+                secs.push(Sec { a: first + i, b: first + i + 1, ratio: s * n / n_ref, r: rk, l: llk * n / nj, rs, ls });
             }
             w.push(WModel { name: d.name.clone(), first_pin: first, npins: d.pins.len(), turns: nj, n_ratio: nj / n_ref, r, llk, lm: lm_j, cw: d.cw, cint: d.cint });
             first += d.pins.len();
@@ -361,7 +385,8 @@ impl Model {
                 caps.push((l, w[0].first_pin + w[0].npins - 1, wm.cint / 2.0));
             }
         }
-        Ok(Model { secs, npins: first, n_ref, lm, l_sat, lam_c, i0, knee, g_core, caps, ae, bsat, w })
+        let (re, le) = if rce > 0.0 { (rce, rce / (2.0 * PI * fce)) } else { (0.0, 0.0) };
+        Ok(Model { secs, npins: first, n_ref, lm, l_sat, lam_c, i0, knee, g_core, caps, ae, bsat, w, re, le })
     }
 
     /// Flux linkage of winding 1 (Wb turn) and the incremental inductance (H) at the magnetising current `im`:
@@ -405,6 +430,8 @@ impl Model {
             && self.caps.len() == o.caps.len()
             && self.caps.iter().zip(&o.caps).all(|(a, b)| a.0 == b.0 && a.1 == b.1)
             && (self.g_core > 0.0) == (o.g_core > 0.0)
+            && (self.re > 0.0) == (o.re > 0.0)
+            && self.secs.iter().zip(&o.secs).all(|(a, b)| (a.rs > 0.0) == (b.rs > 0.0))
     }
 }
 
@@ -431,6 +458,10 @@ pub fn specs() -> Vec<crate::params::Spec> {
         gt0("pv"),
         gt0("pv_f"),
         gt0("pv_b"),
+        ge0("rsk"),
+        gt0("fsk"),
+        gt0("rce"),
+        gt0("fce"),
         range("temp", -273.0, 1000.0, false),
     ]
 }
@@ -468,6 +499,14 @@ pub struct XfmrWdg {
     h_core: [usize; 4],
     st_core: usize,
     caps: Vec<Cap2>,
+    /// per section with a skin branch: its current unknown, flux state and matrix entries (br,iL) (iL,br) (iL,iL); usize::MAX = none
+    sk_br: Vec<usize>,
+    sk_st: Vec<usize>,
+    sk_h: Vec<[usize; 3]>,
+    /// eddy branch: current unknown, flux state, entries (im,ie) (ie,vm) (ie,ie)
+    ed_br: usize,
+    ed_st: usize,
+    ed_h: [usize; 3],
     /// flux linkage and integration coefficient of the last load: `converged` checks that the state it stored is the
     /// flux of the solution (a steep knee turns a tolerance-sized error in `im` into a visible error in the flux)
     last_lam: f64,
@@ -488,7 +527,7 @@ impl XfmrWdg {
             .with_parts([p.id.clone()])
             .with_at(p.pins.first().copied()));
         }
-        Ok(XfmrWdg { m, nets: p.nets.clone(), vm: 0, im: 0, br: vec![], h: vec![], st_sec: vec![], h_core: [0; 4], st_core: 0, caps: vec![], last_lam: 0.0, last_ag0: 0.0 })
+        Ok(XfmrWdg { m, nets: p.nets.clone(), vm: 0, im: 0, br: vec![], h: vec![], st_sec: vec![], h_core: [0; 4], st_core: 0, caps: vec![], sk_br: vec![], sk_st: vec![], sk_h: vec![], ed_br: usize::MAX, ed_st: 0, ed_h: [0; 3], last_lam: 0.0, last_ag0: 0.0 })
     }
 }
 
@@ -509,6 +548,21 @@ impl Device for XfmrWdg {
             } else {
                 self.st_sec.push(usize::MAX);
             }
+            if self.m.secs[k].rs > 0.0 {
+                let ib = s.branch("skin effect");
+                self.sk_br.push(ib);
+                self.sk_st.push(s.state_flux());
+                self.sk_h.push([s.entry(br, ib), s.entry(ib, br), s.entry(ib, ib)]);
+            } else {
+                self.sk_br.push(usize::MAX);
+                self.sk_st.push(usize::MAX);
+                self.sk_h.push([0; 3]);
+            }
+        }
+        if self.m.re > 0.0 {
+            self.ed_br = s.branch("eddy-current loss");
+            self.ed_st = s.state_flux();
+            self.ed_h = [s.entry(im, self.ed_br), s.entry(self.ed_br, vm), s.entry(self.ed_br, self.ed_br)];
         }
         for &(a, b, _) in &self.m.caps {
             self.caps.push(Cap2::new(s, self.nets[a], self.nets[b]));
@@ -533,6 +587,26 @@ impl Device for XfmrWdg {
             } else {
                 cx.m[h[4]] -= sec.r;
             }
+            if self.sk_br[k] != usize::MAX {
+                // (rs || ls) in series: v = rs (i - iL), ls diL/dt = v
+                let (ib, hs) = (self.sk_br[k], &self.sk_h[k]);
+                let il = cx.x[ib];
+                cx.m[h[4]] -= sec.rs;
+                cx.m[hs[0]] += sec.rs;
+                cx.m[hs[1]] += sec.rs;
+                let (c, ag0) = cx.integrate(self.sk_st[k], sec.ls * il);
+                cx.m[hs[2]] -= sec.rs + ag0 * sec.ls;
+                cx.rhs[ib] += c - ag0 * sec.ls * il;
+            }
+        }
+        if self.ed_br != usize::MAX {
+            // vm = re ie + le die/dt; the loss current joins the ampere-turn balance
+            let ie = cx.x[self.ed_br];
+            cx.m[self.ed_h[0]] += 1.0;
+            cx.m[self.ed_h[1]] += 1.0;
+            let (c, ag0) = cx.integrate(self.ed_st, self.m.le * ie);
+            cx.m[self.ed_h[2]] -= self.m.re + ag0 * self.m.le;
+            cx.rhs[self.ed_br] += c - ag0 * self.m.le * ie;
         }
         let hc = &self.h_core;
         cx.m[hc[3]] += 1.0;
@@ -601,7 +675,8 @@ impl Device for XfmrWdg {
         out.push(("B", b));
         out.push(("Lm", dl));
         out.push(("Satur", if self.m.lam_c > 0.0 { 1.0 - ((dl - self.m.l_sat) / (self.m.lm - self.m.l_sat)).clamp(0.0, 1.0) } else { 0.0 }));
-        out.push(("Pcore", self.m.g_core * vm * vm));
+        let ie = if self.ed_br != usize::MAX { x[self.ed_br] } else { 0.0 };
+        out.push(("Pcore", self.m.g_core * vm * vm + self.m.re * ie * ie));
     }
 }
 
@@ -651,17 +726,28 @@ pub fn spice_lines(p: &Part, base: &str, node: &dyn Fn(usize) -> String, out: &m
         let (na, nb) = (node(s.a), node(s.b));
         let x1 = format!("{b}_s{k}a");
         let x2 = format!("{b}_s{k}b");
-        let x3 = if s.l > 0.0 { format!("{b}_s{k}c") } else { x2.clone() };
+        // skin effect: (rs || ls) in series after the resistance
+        let x2s = if s.rs > 0.0 { format!("{b}_s{k}s") } else { x2.clone() };
+        let x3 = if s.l > 0.0 { format!("{b}_s{k}c") } else { x2s.clone() };
         out.push_str(&format!("V{b}_S{k} {na} {x1} 0\n"));
         out.push_str(&format!("R{b}_R{k} {x1} {x2} {}\n", spice_num(s.r)));
+        if s.rs > 0.0 {
+            out.push_str(&format!("R{b}_RS{k} {x2} {x2s} {}\n", spice_num(s.rs)));
+            out.push_str(&format!("L{b}_LS{k} {x2} {x2s} {}\n", spice_num(s.ls)));
+        }
         if s.l > 0.0 {
-            out.push_str(&format!("L{b}_L{k} {x2} {x3} {}\n", spice_num(s.l)));
+            out.push_str(&format!("L{b}_L{k} {x2s} {x3} {}\n", spice_num(s.l)));
         }
         out.push_str(&format!("E{b}_E{k} {x3} {nb} {mnode} 0 {}\n", spice_num(s.ratio)));
         out.push_str(&format!("F{b}_F{k} 0 {mnode} V{b}_S{k} {}\n", spice_num(s.ratio)));
     }
     if m.g_core > 0.0 {
         out.push_str(&format!("R{b}_RC {mnode} 0 {}\n", spice_num(1.0 / m.g_core)));
+    }
+    if m.re > 0.0 {
+        let e = format!("{b}_e");
+        out.push_str(&format!("R{b}_RE {mnode} {e} {}\n", spice_num(m.re)));
+        out.push_str(&format!("L{b}_LE {e} 0 {}\n", spice_num(m.le)));
     }
     let (mx, j, jx) = (format!("{b}_mx"), format!("{b}_j"), format!("{b}_jx"));
     out.push_str(&format!("V{b}_MS {mnode} {mx} 0\n"));
