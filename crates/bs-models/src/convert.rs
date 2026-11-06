@@ -60,7 +60,17 @@ impl Converted {
 
 /// Rules without which ngspice fails on the vendor text as written (not just a syntax nicety): ksubthres below
 /// [`VDMOS_KSUBTHRES_MIN`] makes every operating point with the gate driven diverge ("timestep too small").
-pub const NGSPICE_REQUIRED_RULES: &[&str] = &["VDMOS ksubthres raised (ngspice exp() overflow)", RKM_MODEL_RULE, FLOP_PRESET_RULE, LEAK_OVERFLOW_RULE];
+pub const NGSPICE_REQUIRED_RULES: &[&str] = &[
+    "VDMOS ksubthres raised (ngspice exp() overflow)",
+    RKM_MODEL_RULE,
+    FLOP_PRESET_RULE,
+    LEAK_OVERFLOW_RULE,
+    // LTspice digital libraries (74HC, CD4000): `vcc1={vcc}` names a symbol parameter nothing defines, so ngspice stops on
+    // the raw text ("Undefined parameter [vcc]"); and a failed first run left Simulate's ngspice unable to run the converted
+    // text in the same process. The supply-pin rule changes the levels, so it is the text to run.
+    crate::digital::SYMBOL_DEFAULT_RULE,
+    crate::digital::SUPPLY_PIN_RULE,
+];
 
 /// A leakage source in parallel with a diode (Panjit zeners, TVS diodes and rectifiers: `d1 A K zener` and `g1 K A value = {...exp(vc3*v(K,A))...}`)
 /// whose expression has an `exp()` or a power, made safe against overflow (required: the raw text runs, but a current source into the part
@@ -276,10 +286,17 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
     // XSPICE digital primitives + IO-model bridges (crate::digital)
     let dparams = crate::digital::fix_digital_params(src);
     let src = dparams.as_ref().map(|d| &d.0).unwrap_or(src);
+    let supply_pins = crate::digital::tie_supply_pins(src);
+    let src = supply_pins.as_ref().map(|d| &d.0).unwrap_or(src);
     let lowered = crate::digital::lower_udevices(src);
     let src = lowered.as_ref().map(|l| &l.deck).unwrap_or(src);
     let mut cx = Ctx { lib, src, dialect, out: Converted::default(), models: HashMap::new(), env: HashMap::from([("pi".to_string(), std::f64::consts::PI)]), subst: vec![], cur_model: String::new(), renames: vec![], sub_start: 0, aux: 0, globals: Default::default(), scope: Default::default(), all_names: Default::default() };
     if let Some((_, r)) = &dparams {
+        for (r, n) in r {
+            *cx.out.rules.entry(r.clone()).or_insert(0) += n;
+        }
+    }
+    if let Some((_, r)) = &supply_pins {
         for (r, n) in r {
             *cx.out.rules.entry(r.clone()).or_insert(0) += n;
         }

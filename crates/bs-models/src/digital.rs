@@ -1782,6 +1782,9 @@ pub fn is_xspice_digital_model(mtype: &str) -> bool {
 
 // ---------------------------------------------------------------- LTspice digital library parameters
 
+/// Rule text of the symbol-parameter defaults in [`fix_digital_params`].
+pub const SYMBOL_DEFAULT_RULE: &str = "LTspice symbol parameter default (vcc/vdd=5, speed=1, tripdt=1n)";
+
 /// Default of an LTspice digital-library symbol parameter (the symbols' SpiceLine: `vcc=5 speed=1.0
 /// tripdt=1e-9`, CD4000: `vdd=5`), by name. None for anything else.
 fn symbol_default(name: &str) -> Option<f64> {
@@ -1967,7 +1970,7 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
                         // parent always overrides, 1 ns when the block runs on its own
                         if let Some(d) = symbol_default(&id).or_else(|| id.starts_with("td").then_some(1e-9)) {
                             v2 = fmt_num(d);
-                            *rules.entry("LTspice symbol parameter default (vcc/vdd=5, speed=1, tripdt=1n)".into()).or_insert(0) += 1;
+                            *rules.entry(SYMBOL_DEFAULT_RULE.into()).or_insert(0) += 1;
                         }
                     }
                 }
@@ -2001,7 +2004,7 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
                 }
                 if hit {
                     v2 = e.trim_end().to_string();
-                    *rules.entry("LTspice symbol parameter default (vcc/vdd=5, speed=1, tripdt=1n)".into()).or_insert(0) += 1;
+                    *rules.entry(SYMBOL_DEFAULT_RULE.into()).or_insert(0) += 1;
                 }
             }
             let lv = v2.to_ascii_lowercase();
@@ -2032,6 +2035,137 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
     } else {
         None
     }
+}
+
+// ---------------------------------------------------------------- supply pin of the LTspice digital libraries
+
+/// Rule text of [`tie_supply_pins`].
+pub const SUPPLY_PIN_RULE: &str = "LTspice digital library: output swing and input scaling follow the VCC/VDD pin (the vcc/vdd parameter keeps scaling the delays)";
+
+fn is_supply_pin(p: &str) -> bool {
+    matches!(p.to_ascii_lowercase().as_str(), "vcc" | "vdd")
+}
+
+fn is_ground_pin(p: &str) -> bool {
+    matches!(p.to_ascii_lowercase().as_str(), "vgnd" | "gnd" | "vss")
+}
+
+/// `vcc3`, `vdd1`, ... : a supply parameter of the library's symbols.
+fn is_supply_param(n: &str) -> bool {
+    let l = n.to_ascii_lowercase();
+    (l.starts_with("vcc") || l.starts_with("vdd")) && l[3..].chars().all(|c| c.is_ascii_digit())
+}
+
+fn strip_wrap(v: &str) -> String {
+    v.chars().filter(|c| !matches!(c, '{' | '}' | '(' | ')' | ' ')).collect::<String>().to_ascii_lowercase()
+}
+
+fn first_word_is(l: &str, w: &str) -> bool {
+    l.split_whitespace().next().map_or(false, |x| x.eq_ignore_ascii_case(w))
+}
+
+/// Bordodynov's 74HC / 74HCT / CD4000 libraries (74hc.lib, 74HC_v, 74Hc_Don, 74hct, CD4000_v, CD4000_Don, ...) take the
+/// supply from a header parameter (`vcc1={vcc}`, default 5): the output stage is `E out VGND ctl 0 {vcc3}` and the input
+/// stage divides by it (`gain=1/{vcc3}`), while the `VCC` pin is wired through every cell and used by nothing. A gate on a
+/// 3.3 V rail therefore swung 5 V. The author left the pin form in the files as comments (`B1 out20 VGND V=V(out10)*V(VCC,VGND)`,
+/// `V(out10,VGND)/max(V(VCC,VGND),1)`). Subcircuits that have a VCC / VDD pin get that form; the parameters stay for
+/// the delays, rise times and output resistance (numbers fixed when the netlist is read). Subcircuits without a
+/// supply pin keep their parameter.
+pub fn tie_supply_pins(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)> {
+    let n = src.lines.len();
+    let mut out = Deck { missing: src.missing.clone(), encrypted: src.encrypted.clone(), implicit: src.implicit.clone(), ..Default::default() };
+    let mut count = 0usize;
+    let mut k = 0;
+    while k < n {
+        let l = &src.lines[k];
+        if !first_word_is(l, ".subckt") {
+            out.push(l.clone(), src.origin[k]);
+            k += 1;
+            continue;
+        }
+        let toks = split_tokens(l);
+        let pins: Vec<&String> = toks.iter().skip(2).take_while(|t| !t.contains('=') && !t.eq_ignore_ascii_case("params:")).collect();
+        let sup = pins.iter().find(|p| is_supply_pin(p)).map(|p| p.to_string());
+        let gnd = pins.iter().find(|p| is_ground_pin(p)).map(|p| p.to_string()).unwrap_or_else(|| "0".into());
+        let hdr_params: BTreeSet<String> =
+            toks.iter().skip(2).filter_map(|t| t.split_once('=').map(|(a, _)| a.trim().to_ascii_lowercase())).filter(|a| is_supply_param(a)).collect();
+        let mut end = k + 1;
+        while end < n && !first_word_is(&src.lines[end], ".ends") && !first_word_is(&src.lines[end], ".subckt") {
+            end += 1;
+        }
+        out.push(l.clone(), src.origin[k]);
+        let Some(sup) = sup.filter(|_| !hdr_params.is_empty()) else {
+            for j in k + 1..end {
+                out.push(src.lines[j].clone(), src.origin[j]);
+            }
+            k = end;
+            continue;
+        };
+        // `.param gain=(1/{vcc3})`: parameters that are 1 / supply
+        let mut inv: BTreeSet<String> = BTreeSet::new();
+        for j in k + 1..end {
+            if first_word_is(&src.lines[j], ".param") {
+                for tk in split_tokens(&src.lines[j]).iter().skip(1) {
+                    if let Some((a, v)) = tk.split_once('=') {
+                        let v = strip_wrap(v);
+                        if let Some(id) = v.strip_prefix("1/") {
+                            if hdr_params.contains(id) {
+                                inv.insert(a.trim().to_ascii_lowercase());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let vsup = format!("V({sup},{gnd})");
+        for j in k + 1..end {
+            let line = &src.lines[j];
+            let t = split_tokens(line);
+            let first = t.first().map(|x| x.to_ascii_lowercase()).unwrap_or_default();
+            // E out+ out- ctl+ ctl- {vcc3}  ->  B: out = ctl * V(VCC,VGND)
+            if first.starts_with('e') && t.len() == 6 {
+                let g = strip_wrap(&t[5]);
+                if hdr_params.contains(&g) {
+                    out.push(format!("Bpin_{} {} {} V=V({},{})*{}", t[0], t[1], t[2], t[3], t[4], vsup), src.origin[j]);
+                    count += 1;
+                    continue;
+                } else if inv.contains(&g) {
+                    out.push(format!("Bpin_{} {} {} V=V({},{})/max({},1)", t[0], t[1], t[2], t[3], t[4], vsup), src.origin[j]);
+                    count += 1;
+                    continue;
+                }
+            }
+            // B ... V=LIMIT(0,V(a,b)*{gain},1)
+            if first.starts_with('b') {
+                let mut s = line.clone();
+                let mut hit = false;
+                for g in &inv {
+                    for pat in [format!("*{{{g}}}"), format!("*{g}")] {
+                        let low = s.to_ascii_lowercase();
+                        if let Some(pos) = low.find(&pat) {
+                            let after = low[pos + pat.len()..].chars().next();
+                            if after.map_or(true, |c| !(c.is_ascii_alphanumeric() || c == '_')) {
+                                s.replace_range(pos..pos + pat.len(), &format!("/max({vsup},1)"));
+                                hit = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if hit {
+                    count += 1;
+                    out.push(s, src.origin[j]);
+                    continue;
+                }
+            }
+            out.push(line.clone(), src.origin[j]);
+        }
+        k = end;
+    }
+    if count == 0 {
+        return None;
+    }
+    Some((out, BTreeMap::from([(SUPPLY_PIN_RULE.to_string(), count)])))
 }
 
 /// Node names inside `V(a)` / `V(a,b)` of a behavioural expression.
@@ -2231,5 +2365,29 @@ mod v_tests {
         let (out, _) = fix_digital_params(&d).expect("the second header changes");
         assert!(out.lines[0].contains("vcc3={vcc2}"), "{}", out.lines[0]);
         assert!(out.lines[3].contains("vcc1=5"), "{}", out.lines[3]);
+    }
+
+    #[test]
+    fn supply_pin_replaces_the_supply_parameter_in_the_cells() {
+        let lines = [
+            ".subckt 74HC_OUT_1X in out VCC VGND vcc3=5 speed3=1",
+            "E1 out20 VGND out10 0 {vcc3}",
+            ".ends",
+            ".subckt 74HC_IN_1 in out VCC VGND vcc3=5",
+            ".param gain={(1/vcc3)}",
+            "B1 out20 0 V=LIMIT(0,V(out10,VGND)*{gain},1)",
+            "E2 out30 0 in VGND {gain}",
+            ".ends",
+            ".subckt NOPIN in out vcc3=5",
+            "E1 out20 0 out10 0 {vcc3}",
+            ".ends",
+        ];
+        let d = Deck { lines: lines.iter().map(|s| s.to_string()).collect(), origin: vec![None; lines.len()], ..Default::default() };
+        let (o, r) = tie_supply_pins(&d).expect("changes");
+        assert_eq!(o.lines[1], "Bpin_E1 out20 VGND V=V(out10,0)*V(VCC,VGND)");
+        assert_eq!(o.lines[5], "B1 out20 0 V=LIMIT(0,V(out10,VGND)/max(V(VCC,VGND),1),1)");
+        assert_eq!(o.lines[6], "Bpin_E2 out30 0 V=V(in,VGND)/max(V(VCC,VGND),1)");
+        assert_eq!(o.lines[9], "E1 out20 0 out10 0 {vcc3}", "no supply pin: stays parameter-driven");
+        assert_eq!(r.values().sum::<usize>(), 3);
     }
 }

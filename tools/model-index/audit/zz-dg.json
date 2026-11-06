@@ -1,0 +1,77 @@
+{
+ "kind": "regulator",
+ "agent": "DG",
+ "about": "2026-11-07: LT3842A1/A2, LT3843A1/A2, LT3844A1/A2, LT3845A1/A2 (gh-GLuisF-LTspice .../UC384xA/OLD/) use ExtOsc, which LTspice 26 rejects; dropped in favour of the working versions (old ids keep resolving through aliases.json; the originals stay in library/broken/audit/journal and in library/raw)",
+ "drop": [
+  {
+   "id": "03cee9785e552a68",
+   "keep": "acfd121961a1da7b",
+   "mpn": "LT3842A1",
+   "why": "retired 2026-11-07 (owner: retire the old models): the OLD-folder LT384xAn model uses the LTspice A-devices ExtOsc/SERflop, which LTspice 26.1.1 itself rejects ('Unknown special function name') and ngspice has no equivalent for, so it cannot run (project notes); LT3842A1 now points to UC3842B, which runs (same controller function; the LT3842/LT3844 family has no LT working copy, so the onsemi UC384xB model is the stand-in)"
+  },
+  {
+   "id": "670d624338de1f0a",
+   "keep": "acfd121961a1da7b",
+   "mpn": "LT3842A2",
+   "why": "retired 2026-11-07 (owner: retire the old models): the OLD-folder LT384xAn model uses the LTspice A-devices ExtOsc/SERflop, which LTspice 26.1.1 itself rejects ('Unknown special function name') and ngspice has no equivalent for, so it cannot run (project notes); LT3842A2 now points to UC3842B, which runs (same controller function; the LT3842/LT3844 family has no LT working copy, so the onsemi UC384xB model is the stand-in)"
+  },
+  {
+   "id": "e7d08c5ea94b4303",
+   "keep": "b830fbe84546a507",
+   "mpn": "LT3843A1",
+   "why": "retired 2026-11-07 (owner: retire the old models): the OLD-folder LT384xAn model uses the LTspice A-devices ExtOsc/SERflop, which LTspice 26.1.1 itself rejects ('Unknown special function name') and ngspice has no equivalent for, so it cannot run (project notes); LT3843A1 now points to LT3843A, which runs (same controller function)"
+  },
+  {
+   "id": "bc239bc35afe9d6f",
+   "keep": "b830fbe84546a507",
+   "mpn": "LT3843A2",
+   "why": "retired 2026-11-07 (owner: retire the old models): the OLD-folder LT384xAn model uses the LTspice A-devices ExtOsc/SERflop, which LTspice 26.1.1 itself rejects ('Unknown special function name') and ngspice has no equivalent for, so it cannot run (project notes); LT3843A2 now points to LT3843A, which runs (same controller function)"
+  },
+  {
+   "id": "bb10d9df70222039",
+   "keep": "d7e9a3fcd32d7ced",
+   "mpn": "LT3844A1",
+   "why": "retired 2026-11-07 (owner: retire the old models): the OLD-folder LT384xAn model uses the LTspice A-devices ExtOsc/SERflop, which LTspice 26.1.1 itself rejects ('Unknown special function name') and ngspice has no equivalent for, so it cannot run (project notes); LT3844A1 now points to UC3844B, which runs (same controller function; the LT3842/LT3844 family has no LT working copy, so the onsemi UC384xB model is the stand-in)"
+  },
+  {
+   "id": "5136159991dd8525",
+   "keep": "d7e9a3fcd32d7ced",
+   "mpn": "LT3844A2",
+   "why": "retired 2026-11-07 (owner: retire the old models): the OLD-folder LT384xAn model uses the LTspice A-devices ExtOsc/SERflop, which LTspice 26.1.1 itself rejects ('Unknown special function name') and ngspice has no equivalent for, so it cannot run (project notes); LT3844A2 now points to UC3844B, which runs (same controller function; the LT3842/LT3844 family has no LT working copy, so the onsemi UC384xB model is the stand-in)"
+  },
+  {
+   "id": "62b50e2c2d85950d",
+   "keep": "98638d0a58b2661d",
+   "mpn": "LT3845A1",
+   "why": "retired 2026-11-07 (owner: retire the old models): the OLD-folder LT384xAn model uses the LTspice A-devices ExtOsc/SERflop, which LTspice 26.1.1 itself rejects ('Unknown special function name') and ngspice has no equivalent for, so it cannot run (project notes); LT3845A1 now points to LT3845A, which runs (same controller function)"
+  },
+  {
+   "id": "8c5f679ae93d3ede",
+   "keep": "98638d0a58b2661d",
+   "mpn": "LT3845A2",
+   "why": "retired 2026-11-07 (owner: retire the old models): the OLD-folder LT384xAn model uses the LTspice A-devices ExtOsc/SERflop, which LTspice 26.1.1 itself rejects ('Unknown special function name') and ngspice has no equivalent for, so it cannot run (project notes); LT3845A2 now points to LT3845A, which runs (same controller function)"
+  }
+ ],
+ "meta": [
+  {
+   "id": "acfd121961a1da7b",
+   "description": "PSpice translation by Christophe Basso, christophe.basso@onsemi.com; also found as LT3842A, LT3842A1, LT3842A2 (retired LTspice-community copies)",
+   "why": "search for the retired LT3842A1/A2 lands on this part"
+  },
+  {
+   "id": "d7e9a3fcd32d7ced",
+   "description": "PSpice translation by Christophe Basso, christophe.basso@onsemi.com; also found as LT3844A, LT3844A1, LT3844A2 (retired LTspice-community copies)",
+   "why": "search for the retired LT3844A1/A2 lands on this part"
+  },
+  {
+   "id": "b830fbe84546a507",
+   "description": "LTspice-community UC384xA controller; replaces the retired LT3843A1, LT3843A2",
+   "why": "search for the retired LT3843A1/A2 lands on this part"
+  },
+  {
+   "id": "98638d0a58b2661d",
+   "description": "LTspice-community UC384xA controller; replaces the retired LT3845A1, LT3845A2",
+   "why": "search for the retired LT3845A1/A2 lands on this part"
+  }
+ ]
+}
