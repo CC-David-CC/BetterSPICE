@@ -14,26 +14,8 @@ import type { Series } from '@/panels/analysis/types';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export interface WaveStats { min: number; max: number; mean: number; rms: number; pp: number; freq: number; rise: number; ripple: number }
-
-export function waveStats(t: ArrayLike<number>, v: ArrayLike<number>): WaveStats {
-  const n = v.length;
-  let min = Infinity, max = -Infinity, sum = 0, sq = 0, cnt = 0;
-  for (let i = 0; i < n; i++) { const x = v[i]; if (!isFinite(x)) continue; if (x < min) min = x; if (x > max) max = x; sum += x; sq += x * x; cnt++; }
-  const mean = cnt ? sum / cnt : NaN, rms = cnt ? Math.sqrt(sq / cnt) : NaN;
-  // frequency from rising crossings of the mean
-  let last = -1, periods = 0, first = -1;
-  for (let i = 1; i < n; i++) if (v[i - 1] < mean && v[i] >= mean) { if (first < 0) first = i; else periods++; last = i; }
-  const freq = periods > 0 ? periods / (t[last] - t[first]) : NaN;
-  // 10-90 % rise time of the first rising edge
-  const lo = min + 0.1 * (max - min), hi = min + 0.9 * (max - min);
-  let i10 = -1, rise = NaN;
-  for (let i = 0; i < n; i++) { if (i10 < 0 && v[i] >= lo) i10 = i; if (i10 >= 0 && v[i] >= hi) { rise = t[i] - t[i10]; break; } }
-  // ripple: peak-to-peak over the last 20 % (steady state)
-  let rmin = Infinity, rmax = -Infinity;
-  for (let i = Math.floor(n * 0.8); i < n; i++) { const x = v[i]; if (!isFinite(x)) continue; if (x < rmin) rmin = x; if (x > rmax) rmax = x; }
-  return { min, max, mean, rms, pp: max - min, freq, rise, ripple: rmax - rmin };
-}
+export { waveStats, type WaveStats } from './wave-stats';
+import { waveStats } from './wave-stats';
 
 function plotSvg(t: ArrayLike<number>, s: Series, colour: string): string {
   const W = 760, H = 180, n = t.length;
