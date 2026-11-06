@@ -115,13 +115,13 @@ export default function (def) {
   });
 
   def({ slug: 'automotive-load-dump-clamp', category: cat, name: 'Automotive load-dump transient and TVS',
-    description: 'A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and decays over 200 ms with 0.5 Ω of source resistance. The 33 V TVS (SM8S33-class) clamps the module supply at about 46 V (the TVS dynamic resistance plus the 0.5 Ω source) so downstream 60 V-rated converters survive.',
+    description: 'A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and holds for 200 ms behind 4 Ω of source resistance (the top of the 0.5 to 4 Ω range of the ISO 7637-2 / ISO 16750-2 load-dump pulse). The 33 V standoff TVS (SM8S33A-class: 36.7 to 40.6 V breakdown, 53.3 V clamp at 124 A) clamps the module supply at about 40 V (breakdown plus the 0.12 Ω dynamic resistance, about 9.6 A, 380 W for 200 ms, inside the derated pulse rating of the part) so downstream 60 V-rated converters survive; the 100 Ω load is the quiescent module. At the low-impedance end of the range (0.5 Ω) the TVS would carry about 70 A for 200 ms, roughly a hundred times its 6.6 kW, 1 ms pulse energy, and a central suppressor would be used instead.',
     sim: SIM(1e-5, 0.4, 100, 4e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vpwl', 'SRC', 0, { points: [[0, 12], [0.05, 12], [0.0501, 80], [0.25, 80], [0.4, 12]] }, 0, 0.5);
-    S.R('RS', 'SRC', 'VBAT', 0.5, 1.4, -0.4);
-    S.D('D1', 0, 'VBAT', { is: 1e-12, n: 1.5, rs: 0.2, bv: 33, ibv: 5e-3 }, 2.6, 1.2, 'v', 'tvs');
-    S.R('RL', 'VBAT', 0, 12, 3.4, 1.2, 'v');
+    S.R('RS', 'SRC', 'VBAT', 4, 1.4, -0.4);
+    S.D('D1', 0, 'VBAT', { is: 1e-12, n: 1.5, rs: 0.12, bv: 38.6, ibv: 5e-3 }, 2.6, 1.2, 'v', 'tvs');
+    S.R('RL', 'VBAT', 0, 100, 3.4, 1.2, 'v');
     S.v('V source', 'SRC').v('V module', 'VBAT').i('I tvs', 'D1');
   });
 
@@ -197,3 +197,9 @@ export default function (def) {
     S.v('V top', 'TOP').v('V mid (cell 2)', 'MID').i('I charge', 'R1').i('I cell1', 'B1').i('I cell2', 'B2');
   });
 }
+
+/** DK: load dump behind Ri = 4 ohm (ISO 7637-2 pulse 5a range 0.5 to 4 ohm). Hand: (80 - V) / 4 = Itvs + V / 100 with V = 38.6 + 0.12 Itvs gives Itvs = 9.6 A, V = 39.8 V
+ *  (SM8S33A: VBR 36.7 to 40.6 V, 53.3 V at 124 A so rd about 0.12 ohm). Before the dump the module sees 12 V x 100 / 104 = 11.5 V. */
+export const checks = {
+  'automotive-load-dump-clamp': R => [...R.in('MODULE', 0.04, 11.3, 11.7, 'module before the dump'), ...R.in('MODULE', 0.15, 39.3, 40.4, 'module clamped'), ...R.in('I(D1)', 0.15, -10.1, -9.1, 'TVS current')],
+};

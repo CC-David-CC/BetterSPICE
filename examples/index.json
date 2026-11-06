@@ -3012,7 +3012,7 @@
     "family": "protection",
     "slug": "automotive-load-dump-clamp",
     "name": "Automotive load-dump transient and TVS",
-    "description": "A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and decays over 200 ms with 0.5 Ω of source resistance. The 33 V TVS (SM8S33-class) clamps the module supply at about 46 V (the TVS dynamic resistance plus the 0.5 Ω source) so downstream 60 V-rated converters survive.",
+    "description": "A 12 V automotive supply suffers a load dump: the alternator output jumps to 80 V and holds for 200 ms behind 4 Ω of source resistance (the top of the 0.5 to 4 Ω range of the ISO 7637-2 / ISO 16750-2 load-dump pulse). The 33 V standoff TVS (SM8S33A-class: 36.7 to 40.6 V breakdown, 53.3 V clamp at 124 A) clamps the module supply at about 40 V (breakdown plus the 0.12 Ω dynamic resistance, about 9.6 A, 380 W for 200 ms, inside the derated pulse rating of the part) so downstream 60 V-rated converters survive; the 100 Ω load is the quiescent module. At the low-impedance end of the range (0.5 Ω) the TVS would carry about 70 A for 200 ms, roughly a hundred times its 6.6 kW, 1 ms pulse energy, and a central suppressor would be used instead.",
     "file": "protection/automotive-load-dump-clamp.bsc"
   },
   {
