@@ -55,6 +55,15 @@ pub fn out_name(name: &str) -> bool {
     u.len() == 2 && u.starts_with('Q') && u.as_bytes()[1].is_ascii_uppercase()
 }
 
+/// Names of clock inputs (CLK, CLOCK, CP, CK, CKI, STROBE, LE, LATCH).
+pub fn clock_name(n: &str) -> bool {
+    let u = n.trim().to_ascii_uppercase();
+    u.contains("CLK") || u.contains("CLOCK") || u.contains("STROBE") || u.starts_with("LATCH") || {
+        let b = u.trim_end_matches("BAR").trim_end_matches(|c: char| c.is_ascii_digit());
+        matches!(b, "CP" | "CK" | "CKI" | "LE")
+    }
+}
+
 fn drive_pins(names: &[String]) -> Vec<usize> {
     (0..names.len()).filter(|&k| !matches!(role(&names[k]), Role::Ground | Role::Supply) && !is_nc_name(&names[k])).collect()
 }
@@ -349,6 +358,16 @@ pub fn measure_comb(rig: &mut PinRig, names: &[String], vdd: f64, tag: &str) -> 
             return Ok(Err(format!("comb-memory: {bad} of {} output readings in a random walk over the patterns differ from the table (the outputs depend on the order: a counter, latch or one-shot)", len * no)));
         }
     }
+    // an output that does not depend on the inputs at all is a counter or register that did not move in the short steps
+    for o in 0..no {
+        if (1..n).all(|e| lv[e][o] == lv[0][o]) {
+            return Ok(Err(format!("comb-const: output pin {} has the same level for every pattern (a clocked part whose state never moved, or a pin that is not an output)", names[c.outputs[o]])));
+        }
+    }
+    // a clock-like input: the part is sequential whatever the short bench saw
+    if let Some(&k) = c.inputs.iter().find(|&&k| clock_name(&names[k])) {
+        return Ok(Err(format!("comb-clock: input pin {} is a clock", names[k])));
+    }
     // an output that is never driven, or never changes at all
     for o in 0..no {
         if (0..n).all(|e| lv[e][o] == L3::Z) {
@@ -462,6 +481,16 @@ mod tests {
         }
         for n in ["A", "B", "G1BAR", "S0", "1A2", "SEL", "OEZ", "VCC", "D0", "EN"] {
             assert!(!out_name(n), "{n}");
+        }
+    }
+
+    #[test]
+    fn clock_names() {
+        for n in ["CLK", "clk", "CP", "CP1", "CPBAR", "CKI", "CLK_I", "Clock", "STROBE", "LE", "LATCH"] {
+            assert!(clock_name(n), "{n}");
+        }
+        for n in ["A", "G1BAR", "CLR", "OEZ", "CN", "C", "D0"] {
+            assert!(!clock_name(n), "{n}");
         }
     }
 
