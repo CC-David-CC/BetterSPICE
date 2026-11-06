@@ -8,7 +8,8 @@ const mul = (a: M, b: M): M => [
   a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5],
 ];
 const f = (v: number) => (Math.round(v * 100) / 100).toString();
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// (characters XML cannot hold at all, such as NUL or a form feed pasted into a note, are left out: one made the whole file unreadable)
+const esc = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 class SvgGradient {
   stops: [number, string][] = [];
