@@ -34,6 +34,7 @@ import * as C from '@/state/circuit';
 import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout';
 import { TracePicker, type PickItem, type PickRow } from './TracePicker';
 import { TraceChip } from './TraceChip';
+import { ModulePins } from '@/panels/modules/ModulePins';
 
 /** The scope header's "+" list: every net (voltage) and every two-pin part (current) of the circuit, searchable. A
  *  click adds it to this scope; an entry the scope already shows (✓) is removed by a click. */
@@ -240,7 +241,7 @@ function ScopePane({ i, n, home }: { i: number; n: number; home: number }) {
     <div class={'sp' + (active ? ' active' : '') + (dropOver ? ' drop-target' : '')} onMouseDownCapture={() => { if (activeScope.peek() !== i) activeScope.value = i; }}
       onDragOver={e => { if (e.dataTransfer?.types.includes('application/x-bs-trace')) { e.preventDefault(); setDropOver(true); } }} onDragLeave={() => setDropOver(false)} onDrop={onDrop as any}>
       <div class="sp-head">
-        <span class="sp-name" title={active ? 'New probes go to this scope' : 'Click to send new probes to this scope'}>Scope {i + 1}</span>
+        <span class="sp-name" title={active ? 'New probes go to this scope' : 'Click to send new probes to this scope'}>{paneGroup(i) ? <>Scope {i + 1} · <b>{paneGroup(i)}</b></> : <>Scope {i + 1}</>}</span>
         <div class="sp-legend">
           {data.series.map(t => (
             <TraceChip key={t.name} label={t.name} color={t.color} off={o.hidden.includes(t.name)} value={eng(floored(lastFinite(t.values), t.unit), t.unit)}
@@ -362,7 +363,7 @@ const plotData = computed(() => {
 /** Pop-out windows: their content is rendered from here into the other window's document (same state). */
 export function Popouts() {
   return <>{popouts.value.map(p => createPortal(
-    p.kind === 'dock' ? <Dock popout={p.id} /> : p.kind === 'analysis' ? <AnalysisView popout={p.id} /> : <PopScopes id={p.id} />, p.root))}</>;
+    p.kind === 'dock' ? <Dock popout={p.id} /> : p.kind === 'analysis' ? <AnalysisView popout={p.id} /> : p.kind === 'modules' ? <ModulePins popout={p.id} /> : <PopScopes id={p.id} />, p.root))}</>;
 }
 
 function PopScopes({ id }: { id: number }) {
@@ -389,6 +390,13 @@ function PopScopes({ id }: { id: number }) {
   );
 }
 
+/** The name a scope pane carries when every trace on it belongs to one group (a module's "S1 IN" / "S1 OUT"). */
+function paneGroup(i: number): string {
+  const ps = traces.value.probes.filter(p => Math.max(0, Math.floor(Number(p.scope) || 0)) === i);
+  const g = ps.length ? ps[0].group : undefined;
+  return typeof g === 'string' && g && ps.every(p => p.group === g) ? g : '';
+}
+
 export function Dock({ popout }: { popout?: number } = {}) {
   if (!popout && dockOut.value) return null;
   const extra = dockExtra.value;
@@ -396,11 +404,11 @@ export function Dock({ popout }: { popout?: number } = {}) {
   const isWave = extra === 'none';
   const hasData = plotData.value[tab];
   // the tabs in the order of their keys, Alt+1 ... Alt+7
-  const key = (id: string) => `Alt+${['scope', 'bode', 'fft', 'logic', 'console', 'diagnostics', 'activity'].indexOf(id) + 1}`;
+  const key = (id: string) => `Alt+${['scope', 'bode', 'fft', 'logic', 'console', 'diagnostics', 'activity', 'modules'].indexOf(id) + 1}`;
   const tabBtn = (id: 'scope' | 'bode' | 'fft', label: string) => (
     <button class={isWave && tab === id ? 'on' : ''} role="tab" aria-selected={isWave && tab === id} title={key(id)} onClick={() => { scopeTab.value = id; dockExtra.value = 'none'; }}>{label}</button>
   );
-  const extraBtn = (id: 'logic' | 'console' | 'diagnostics' | 'activity', label: string, badge?: preact.JSX.Element | null) => (
+  const extraBtn = (id: 'logic' | 'console' | 'diagnostics' | 'activity' | 'modules', label: string, badge?: preact.JSX.Element | null) => (
     <button class={extra === id ? 'on' : ''} role="tab" aria-selected={extra === id} title={key(id)} onClick={() => { dockExtra.value = id; }}>{label}{badge}</button>
   );
   return (
@@ -413,6 +421,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
           {extraBtn('console', 'Console', consoleLog.value.some(c => c.level === 'error') ? <span class="count">{consoleLog.value.filter(c => c.level === 'error').length}</span> : null)}
           {extraBtn('diagnostics', 'Diagnostics', errCount.value ? <span class={'count' + (errOnly.value ? '' : ' warn')}>{errCount.value}</span> : null)}
           {extraBtn('activity', 'Activity', null)}
+          {extraBtn('modules', 'Modules', null)}
         </ScrollTabs>
         <span class="legend" />
         {isWave && (
@@ -434,7 +443,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
         {extra === 'activity' && <span class="r dock-meta">{activity.value.length} entries</span>}
       </div>
       <div class="dock-body">
-        {extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'console' ? <Console /> :
+        {extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'modules' ? <ModulePins /> : extra === 'console' ? <Console /> :
           tab === 'bode' ? <BodeBody /> : tab === 'fft' ? <FftBody /> : <ScopeStack />}
       </div>
     </section>

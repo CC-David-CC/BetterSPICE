@@ -2,7 +2,7 @@
 // (text / line / rect / circle / arc / polyline, fractional coordinates allowed). Layout, drawing and hit tests.
 import type { BscDoc, BscGraphic, BscPower, BscSheet, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
-import { powerId, globalId, portId, graphicId, sheetId, busId, busEntryId } from './docops';
+import { powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, PIN_NAME_DRAWN } from './docops';
 
 const G = 20;
 type Rect = [number, number, number, number];
@@ -271,16 +271,48 @@ function drawSheet(ctx: CanvasRenderingContext2D, sh: BscSheet, th: ExtraTheme, 
   ctx.fillText(sh.name, x0, y0 - 9);
   if (sh.file) { ctx.font = `500 10px ${th.font}`; ctx.fillStyle = th.label; ctx.fillText(sh.file, x0, y0 + h + 9); }
   ctx.font = `500 10px ${th.font}`;
-  for (const sp of sh.pins || []) {
+  const pins = sh.pins || [];
+  for (const sp of pins) {
     const [gx, gy] = sheetPinAt(sh, sp), x = gx * G, y = gy * G;
     ctx.fillStyle = vcol(pkey(gx, gy)); ctx.fillRect(x - 3, y - 3, 6, 6);
     ctx.fillStyle = th.label;
-    if (sp.side === 'l') { ctx.textAlign = 'left'; ctx.fillText(sp.name, x + 10, y); }
-    else if (sp.side === 'r') { ctx.textAlign = 'right'; ctx.fillText(sp.name, x - 10, y); }
-    else { ctx.textAlign = 'center'; ctx.fillText(sp.name, x, sp.side === 't' ? y + 12 : y - 12); }
+    // a pin with a direction (input, output, both) carries a small mark just inside the frame; a pin from a file that has
+    // none is drawn as before
+    const dir = sp.dir === 'in' || sp.dir === 'out' || sp.dir === 'io' ? sp.dir : null;
+    const pad = dir ? 18 : 10;
+    const horiz = sp.side === 'l' || sp.side === 'r';
+    let text = sp.name;
+    if (dir) {
+      // names too long for their place end in an ellipsis (the pin window shows them whole)
+      let room = PIN_NAME_DRAWN;
+      if (!horiz) {
+        const gaps = pins.filter(o => o !== sp && o.side === sp.side).map(o => Math.abs(o.offset - sp.offset));
+        const gap = gaps.length ? Math.min(...gaps) : 8;
+        room = Math.max(3, Math.min(room, Math.floor((gap * G - 8) / 6.2)));
+      }
+      if (text.length > room) text = text.slice(0, Math.max(1, room - 1)) + '…';
+    }
+    if (sp.side === 'l') { ctx.textAlign = 'left'; ctx.fillText(text, x + pad, y); }
+    else if (sp.side === 'r') { ctx.textAlign = 'right'; ctx.fillText(text, x - pad, y); }
+    else { ctx.textAlign = 'center'; ctx.fillText(text, x, sp.side === 't' ? y + pad + 2 : y - pad - 2); }
+    if (dir) drawPinMark(ctx, x, y, sp.side, dir);
   }
   ctx.font = `500 9px ${th.font}`; ctx.fillStyle = th.label; ctx.textAlign = 'right';
   ctx.fillText('double-click to open', x0 + w - 8, y0 + h - 10);
+}
+
+/** The mark of a pin's direction, inside the frame: a small triangle pointing into the box (input) or out of it (output),
+ *  a diamond for a pin that goes both ways. Direction is a label; it says nothing about which way current flows. */
+function drawPinMark(ctx: CanvasRenderingContext2D, x: number, y: number, side: 'l' | 'r' | 't' | 'b', dir: 'in' | 'out' | 'io') {
+  // unit vector pointing into the box, and its perpendicular
+  const ix = side === 'l' ? 1 : side === 'r' ? -1 : 0, iy = side === 't' ? 1 : side === 'b' ? -1 : 0;
+  const px = -iy, py = ix;
+  const at = (d: number, w: number): [number, number] => [x + ix * d + px * w, y + iy * d + py * w];
+  ctx.beginPath();
+  if (dir === 'io') { const a = at(5, 0), b = at(9, 3.5), c = at(13, 0), e = at(9, -3.5); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(e[0], e[1]); }
+  else if (dir === 'in') { const a = at(5, 3.5), b = at(13, 0), c = at(5, -3.5); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); }
+  else { const a = at(13, 3.5), b = at(5, 0), c = at(13, -3.5); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); }
+  ctx.closePath(); ctx.fill();
 }
 
 /** Ghost of a power flag while placing. */

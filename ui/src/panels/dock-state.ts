@@ -2,5 +2,5 @@
 import { signal } from '@preact/signals';
 import { rememberPref } from '@/state/ui';
 
-export const dockExtra = signal<'none' | 'logic' | 'console' | 'diagnostics' | 'activity'>('none');
-rememberPref('dockTab', dockExtra, v => ['none', 'logic', 'console', 'diagnostics', 'activity'].includes(v as string));
+export const dockExtra = signal<'none' | 'logic' | 'console' | 'diagnostics' | 'activity' | 'modules'>('none');
+rememberPref('dockTab', dockExtra, v => ['none', 'logic', 'console', 'diagnostics', 'activity', 'modules'].includes(v as string));

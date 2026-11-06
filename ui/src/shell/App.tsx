@@ -35,6 +35,7 @@ import { Dock } from '@/panels/scope/Dock';
 import { Examples } from '@/panels/examples/Examples';
 import { AnalysisView } from '@/panels/analysis/AnalysisView';
 const SimSetup = lazyComponent(() => import('@/panels/analysis/SimSetup').then(m => m.SimSetup));
+const ModuleDialog = lazyComponent(() => import('@/panels/modules/ModuleDialog').then(m => m.ModuleDialog));
 const PartWizard = lazyComponent(() => import('@/panels/wizard/PartWizard').then(m => m.PartWizard));
 import { ModelDialog, openModelDialog } from '@/panels/model/ModelDialog';
 const ImportReport = lazyComponent(() => import('@/panels/import/ImportReport').then(m => m.ImportReport));
@@ -131,6 +132,7 @@ export function App() {
       {dialog.value === 'examples' && <Modal><Examples /></Modal>}
       {dialog.value === 'simsetup' && <Modal><SimSetup /></Modal>}
       {dialog.value === 'wizard' && <Modal><PartWizard /></Modal>}
+      {dialog.value === 'module' && <Modal><ModuleDialog /></Modal>}
       {dialog.value === 'model' && <Modal><ModelDialog /></Modal>}
       {dialog.value === 'import' && <Modal><ImportReport /></Modal>}
       {dialog.value === 'export' && <Modal><ExportImage /></Modal>}

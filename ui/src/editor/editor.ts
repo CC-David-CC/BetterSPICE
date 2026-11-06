@@ -24,6 +24,7 @@ import { isRated, figures, overOf } from './rating';
 import { Minimap } from './minimap';
 import { SchematicGL } from './gl';
 import { showPartMenu, showNetMenu, showCanvasMenu, showGraphicMenu, editGraphicText, closeMenu, openModelDialog, probeOnce, probeOnce as placeProbe, existingProbe, netProbe, toggleSwitch, editPartValue, MENU_STYLE, showSheetMenu, editSubcircuit, sheetOpener } from './menu';
+import { showModulePins } from '../panels/modules/state';
 import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 export { hotkeysEnabled, uiRequest };
@@ -1470,6 +1471,7 @@ export class Editor {
       return;
     }
     if (t.kind === 'probe') { this.probeAt(sx, sy, e.shiftKey); return; }
+    if (t.kind === 'pick') { if (e.detail > 1) return; const p = this.snap(sx, sy); let done = false; try { done = t.onPick(p); } finally { if (done) C.setTool('select'); } return; }
     if (t.kind === 'power') { C.applyOps({ op: 'power', net: t.net, at: this.snap(sx, sy), style: t.style }); return; }
     if (t.kind === 'busEntry') {
       const at = this.snap(sx, sy), dx = t.dir.includes('e') ? 1 : -1, dy = t.dir.includes('n') ? -1 : 1;
@@ -1759,7 +1761,13 @@ export class Editor {
     }
     // a text note: edit its text (the same as its context menu's Edit text)
     if (hit && hit.startsWith('gr:')) { editGraphicText(this.host, sx, sy, hit); return; }
-    if (hit && hit.startsWith('sh:')) { openSheetById(hit.slice(3)); return; }
+    if (hit && hit.startsWith('sh:')) {
+      // a double-click on one of the box's pins opens the module's pin window; anywhere else on the box opens the module
+      const sh = (C.doc.peek().sheets || []).find(s => 'sh:' + s.id === hit);
+      const onPin = sh && (sh.pins || []).some(sp => { const q = sheetPinAt(sh, sp); return Math.hypot(q[0] * G * this.scale + this.ox - sx, q[1] * G * this.scale + this.oy - sy) <= 9; });
+      if (sh && onPin) { showModulePins(sh.id); return; }
+      openSheetById(hit.slice(3)); return;
+    }
     // a Subcircuit / IC without a vendor model: its inside is drawn as a sheet (with a model: the model dialog, below)
     if (hit && isBlankSubckt(C.doc.peek().parts.find(p => p.id === hit))) { editSubcircuit(hit); return; }
     if (hit && !isWireId(hit) && !hit.startsWith('p:') && !hit.startsWith('gr:') && !/^(pw|g|po):/.test(hit)) openModelDialog(hit, 'library');

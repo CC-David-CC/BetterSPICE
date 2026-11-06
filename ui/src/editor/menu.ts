@@ -13,6 +13,7 @@ import { showToast } from '../state/ui';
 import { netGroundDomain, netShortName } from './netname';
 import { pathPrefix } from './flatten';
 import { quickKindOf } from '../panels/model/quick';
+import { openModuleDialog, showModulePins, watchModule, moduleTarget } from '../panels/modules/state';
 
 const SHELL = import.meta.glob(['../shell/index.ts', '../shell/index.tsx']);
 
@@ -209,7 +210,7 @@ export function showPartMenu(host: HTMLElement, x: number, y: number, partId: st
       const want = partProbe(partId), have = want ? existingProbe(want) : undefined;
       return have ? [[`Remove probe ${have.label}`, '', () => C.applyOps({ op: 'del', ids: ['p:' + have.label] })]] : [['Add probe', '', () => probePart(partId)]];
     })(),
-    ['Create subcircuit from selection', '', () => { inlineAsk({ label: 'Subcircuit sheet name', value: 'Subcircuit', hint: 'Enter to create · Esc to cancel', onCommit: n => C.createSubcircuitFromSelection(n) }, [x, y]); }],
+    ['Create subcircuit from selection…', 'Ctrl G', () => { openModuleDialog(); }],
     ['Properties', '', () => { uiRequest.value = { kind: 'edit', id: partId, t: Date.now() }; }],
   ];
   showMenu(host, x, y, partId, items);
@@ -228,6 +229,8 @@ export function showSheetMenu(host: HTMLElement, x: number, y: number, sheetId: 
   if (!C.selection.peek().includes(id)) C.select([id]);
   showMenu(host, x, y, sheetId, [
     ['Edit subcircuit', 'Dbl-click', () => editSubcircuit(id)],
+    ['Module pins…', 'Dbl-click a pin', () => showModulePins(sheetId)],
+    ['Put its inputs and outputs on a scope', '', () => { showModulePins(sheetId); const t = moduleTarget.peek(); showToast(t ? watchModule(t) : 'Select the module first.', 5000); }],
     ['Rename…', '', () => {
       const was = (C.doc.peek().sheets || []).find(sh => sh.id === sheetId)?.name ?? sheetId;
       inlineAsk({ label: `Rename sheet ${was}`, value: was, validate: t => (t.trim() ? null : 'Type a name or press Esc.'), onCommit: name => { if (name !== was) C.applyOps({ op: 'set', id, key: 'name', value: name }, 'user', { summary: `Renamed sheet ${was} to ${name}` }); } }, [x, y]);

@@ -5,7 +5,9 @@ import type { ComponentChildren } from 'preact';
 import { selection, doc, readingOf, setParam, editor, lastAuthor as docAuthor, type Part } from '@/shell/adapters';
 import { gndDomain } from '@/engine/types';
 import { floored } from '@/state/sim';
-import { lastAuthor, rememberPref } from '@/state/ui';
+import { lastAuthor, rememberPref, showToast } from '@/state/ui';
+import { showModulePins, watchModule, moduleTarget } from '@/panels/modules/state';
+import { editSubcircuit } from '@/editor/menu';
 import { eng, parseEng } from '@/shell/format';
 import { potSplit } from '@/engine/pot';
 import { EngInput } from '@/shell/EngInput';
@@ -291,6 +293,8 @@ function OtherSelection({ ids }: { ids: string[] }) {
   else if (first.startsWith('l:')) { const m = /@(-?\d+),(-?\d+)$/.exec(first); if (m) pt = [+m[1], +m[2]]; kind = 'Net label'; }
   const probe = first.startsWith('p:') ? doc.value.probes.find(p => 'p:' + p.label === first) : undefined;
   if (probe) { pt = probe.at; kind = 'Probe'; }
+  const module = first.startsWith('sh:') && ids.length === 1 ? (doc.value.sheets || []).find(s => 'sh:' + s.id === first) : undefined;
+  if (module) kind = 'Module';
   const netLabel = first.startsWith('l:') ? doc.value.labels.find(l => `l:${l.name}@${l.at[0]},${l.at[1]}` === first) : undefined;
   // a probe reads what its tag and the scope show: V(at), V(at) − V(ref) or the current into its part
   const f = readoutFrame.value;
@@ -304,6 +308,19 @@ function OtherSelection({ ids }: { ids: string[] }) {
         <div class="stat"><div class="stat-lab">Items</div><div class="stat-fig">{ids.length}</div></div>
         <div class="stat"><div class="stat-lab">Grid point</div><div class="stat-fig">{pt ? `${pt[0]}, ${pt[1]}` : '–'}</div></div>
       </div>
+      {module && (
+        <div class="insp-note">
+          <b>{module.name}</b> · {(module.pins || []).length} pin{(module.pins || []).length === 1 ? '' : 's'}: {(module.pins || []).filter(p => p.dir === 'in').length} in, {(module.pins || []).filter(p => p.dir === 'out').length} out.
+          Wire it like a part: drag from a pin, or put a net label on a pin and the same label elsewhere.
+        </div>
+      )}
+      {module && (
+        <div class="insp-actions">
+          <button class="insp-btn" onClick={() => showModulePins(module.id)}>Module pins…</button>
+          <button class="insp-btn ghost" onClick={() => { showModulePins(module.id); const t = moduleTarget.peek(); if (t) showToast(watchModule(t), 5000); }}>Put its inputs and outputs on a scope</button>
+          <button class="insp-btn ghost" onClick={() => editSubcircuit(first)}>Open inside <kbd>Dbl-click</kbd></button>
+        </div>
+      )}
       {probe && (
         <label class="insp-check">
           <input type="checkbox" checked={probe.value === true}

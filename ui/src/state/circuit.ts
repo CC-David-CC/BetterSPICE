@@ -3,7 +3,7 @@
 import { signal, computed, batch, effect } from '@preact/signals';
 import type { BscDoc, BscLabel, BscPart, BscWire, Diag, Pt } from '../engine/types';
 import { buildTopology } from '../engine/topology';
-import { applyOp, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
+import { applyOp, type PlanSpec, pinLabelDirs, cloneOps, freeOffset, sheetFromSubcktOps, syncSheetPins, normalizeDoc, selectionPoints, selectionMap, elementIds, mapIds, liveIds, wireId, labelId, powerId, globalId, portId, graphicId, sheetId, busId, busEntryId, type ChangeKind, type Op, type ClipSrc } from '../editor/docops';
 import { bridgeLdoDoc } from '../editor/demo';
 import { resolvePath, replaceAtPath, type SheetRef } from '../editor/flatten';
 export type { SheetRef } from '../editor/flatten';
@@ -91,7 +91,9 @@ export type Tool =
   | { kind: 'port'; name: string }
   | { kind: 'graphic'; g: 'text' | 'line' | 'rect' | 'circle' }
   | { kind: 'bus' }
-  | { kind: 'busEntry'; dir: 'ne' | 'nw' | 'se' | 'sw' };
+  | { kind: 'busEntry'; dir: 'ne' | 'nw' | 'se' | 'sw' }
+  /** click a point of the open sheet and hand it to `onPick` (true: done, the tool goes back to select; false: pick again) */
+  | { kind: 'pick'; prompt: string; onPick: (p: Pt) => boolean };
 export const tool = signal<Tool>({ kind: 'select' });
 
 /* ------------------------------------------------------------ listeners */
@@ -138,6 +140,9 @@ export interface ApplyOptions {
   /** false: no undo step, the redo list is kept and the document is not marked edited (bookkeeping the user did not
    *  edit, e.g. the analysis last run: it is saved with the next save) */
   history?: false;
+  /** apply the ops to the document at this sheet path instead of the open one, keeping the open sheet on screen: how the
+   *  pins of a module are changed from its pin window while another sheet (or the module itself) is open. */
+  at?: SheetRef[];
 }
 
 /**
@@ -155,7 +160,10 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
   // document-level ops (the circuit's name, its sim settings) belong to the circuit, also while a sheet is open: they
   // went into the open sheet's own document (a tab renamed inside a sheet renamed the sheet)
   const onRoot = path.length > 0 && list.every(o => { const x = o as any; return x && (x.op === 'doc' || (x.op === 'set' && (x.id === '$doc' || x.id === ''))); });
-  const prev = onRoot ? root.peek() : doc.peek();
+  const aim = opts.at && !onRoot && JSON.stringify(opts.at.map(r => r.id)) !== JSON.stringify(path.map(r => r.id)) ? resolvePath(root.peek(), opts.at) : null;
+  const up = !!aim;
+  const basePath = up ? opts.at! : path;
+  const prev = onRoot ? root.peek() : aim ?? doc.peek();
   let d = prev;
   let kind: ChangeKind | null = null;
   const summaries: string[] = [], partIds = new Set<string>(), added: string[] = [];
@@ -174,14 +182,14 @@ export function applyOps(ops: Op[] | Op | any[], author: Author = 'user', opts: 
     return null;
   }
   if (d === prev) return null;
-  if (!onRoot && opts.history !== false && labelDirs) d = pinLabelDirs(prev, d, d.labels.some(l => !l.dir) ? labelDirs() : new Map());
+  if (!onRoot && !up && opts.history !== false && labelDirs) d = pinLabelDirs(prev, d, d.labels.some(l => !l.dir) ? labelDirs() : new Map());
   const summary = opts.summary || (summaries.length > 3 ? summaries.slice(0, 3).join('; ') + ` (+${summaries.length - 3})` : summaries.join('; '));
   const now = Date.now();
   const prevRoot = root.peek();
   // inside a sheet, a new, renamed or deleted port also changes the pins of the sheet's box in its parent
-  const newRoot = onRoot ? d : syncSheetPins(replaceAtPath(prevRoot, path, d), path, prev, d);
+  const newRoot = onRoot ? d : up ? replaceAtPath(prevRoot, basePath, d) : syncSheetPins(replaceAtPath(prevRoot, path, d), path, prev, d);
   // the view stays on the open sheet (unchanged by a document-level op)
-  const shown = onRoot ? doc.peek() : d, shownPrev = onRoot ? shown : prev;
+  const shown = onRoot ? doc.peek() : up ? (resolvePath(newRoot, path) ?? doc.peek()) : d, shownPrev = onRoot || up ? doc.peek() : prev;
   const top = undoStack[undoStack.length - 1];
   const merged = !!(opts.merge && top && top.merge === opts.merge && (opts.mergeAny || now - top.time < 1500));
   if (opts.history === false) { /* not an edit of the user's: nothing to undo */ }
@@ -725,10 +733,10 @@ export function sheetFilesToSave(r: BscDoc = root.peek(), files: Map<string, Bsc
 }
 
 /** Move the selection into a new child sheet (one undo step). Returns the new sheet id or null. */
-export function createSubcircuitFromSelection(name = 'Subcircuit', author: Author = 'user'): string | null {
+export function createSubcircuitFromSelection(name = 'Subcircuit', author: Author = 'user', pins?: PlanSpec[]): string | null {
   const ids = selection.peek();
   const before = new Set((doc.peek().sheets || []).map(s => s.id));
-  if (!applyOps({ op: 'subcircuit', ids, name }, author)) return null;
+  if (!applyOps({ op: 'subcircuit', ids, name, ...(pins ? { pins } : {}) }, author)) return null;
   const sh = (doc.peek().sheets || []).find(s => !before.has(s.id));
   if (sh) selection.value = ['sh:' + sh.id];
   return sh ? sh.id : null;

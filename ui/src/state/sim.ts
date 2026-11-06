@@ -175,32 +175,62 @@ function viewFrame(f: Frame): Frame {
   return { ...f, netOfPoint: net, pinI, extra };
 }
 
-const topoCache = new WeakMap<BscDoc, ReturnType<typeof buildTopology>>();
-/** Current into each sheet pin of the viewed doc (sum of the child's pin currents on the port's net). */
+/** Pin nets of every flat part (engine net ids, -1 where a pin touches nothing the engine knows), cached per net map. */
+const flatPinNets = new WeakMap<Map<string, number>, Int32Array[]>();
+function pinNetsOfFlat(r: Frame): Int32Array[] {
+  let a = flatPinNets.get(r.netOfPoint);
+  if (!a) { a = flat!.doc.parts.map(p => Int32Array.from(p.pins, q => r.netOfPoint.get(pkey(q[0], q[1])) ?? -1)); flatPinNets.set(r.netOfPoint, a); }
+  return a;
+}
+/** Indices into the flat parts of everything inside the module whose instance prefix is `cp` ("S1/", "S1/S2/"). */
+const flatUnder = new WeakMap<object, Map<string, number[]>>();
+function partsUnder(cp: string): number[] {
+  let m = flatUnder.get(flat!.doc);
+  if (!m) flatUnder.set(flat!.doc, m = new Map());
+  let l = m.get(cp);
+  if (!l) { l = []; flat!.doc.parts.forEach((p, i) => { if (p.id.startsWith(cp)) l!.push(i); }); m.set(cp, l); }
+  return l;
+}
+/** Current that flows into the parts inside module `cp` from engine net `n` (what comes in through the pins on that net). */
+function currentIntoModule(cp: string, n: number, r: Frame): number {
+  const nets = pinNetsOfFlat(r);
+  let sum = 0;
+  for (const i of partsUnder(cp)) {
+    const pi = r.pinI[i], pn = nets[i];
+    if (!pi) continue;
+    for (let j = 0; j < pn.length; j++) if (pn[j] === n) sum += pi[j] || 0;
+  }
+  return sum;
+}
+/** Voltage and current into a pin of a module, from the engine's latest frame whatever sheet is on screen. `parentPath`
+ *  is the sheet path of the document that holds the module's box. Null while there is no frame or the pin is not in the
+ *  engine's netlist. The current is what flows from the outside into the module through every pin that reaches the same
+ *  net inside (pins tied to one net inside share one value). */
+export function modulePinLive(parentPath: { id: string }[], sheetId: string, at: Pt): { v: number; i: number; net: number } | null {
+  if (!flat || !rawValid) return null;
+  const prefix = parentPath.map(p => p.id + '/').join(''), off = flat.offsets.get(prefix);
+  if (!off) return null;
+  const n = raw.netOfPoint.get(pkey(at[0] + off[0], at[1] + off[1]));
+  if (n === undefined) return null;
+  return { v: raw.nodeV[n], i: currentIntoModule(prefix + sheetId + '/', n, raw), net: n };
+}
+
+/** Current into each sheet pin of the viewed doc: what flows from the outside into the box through the pin (the sum of
+ *  the pin currents of the parts inside, on the pin's net). Pins tied by a port or by a net label alike, nested modules
+ *  included. */
 function sheetPinCurrents(raw: Frame): Map<string, number> | undefined {
   const d = doc.peek();
   if (!flat || !d.sheets || !d.sheets.length) return undefined;
-  const prefix = pathPrefix(sheetPath.peek());
+  const prefix = pathPrefix(sheetPath.peek()), off = flat.offsets.get(prefix);
+  if (!off) return undefined;
   const out = new Map<string, number>();
   for (const sh of d.sheets) {
-    const child = sh.doc as BscDoc | undefined;
-    if (!child) continue;
-    let ct = topoCache.get(child);
-    if (!ct) { ct = buildTopology(child); topoCache.set(child, ct); }
+    if (!sh.doc) continue;
     const cp = prefix + sh.id + '/';
-    const sum = new Map<number, number>();
-    child.parts.forEach((p, i) => {
-      const fi = flatIndex.get(cp + p.id);
-      const pi = fi !== undefined ? raw.pinI[fi] : undefined;
-      if (!pi) return;
-      ct.pinNets[i].forEach((n, j) => sum.set(n, (sum.get(n) || 0) + (pi[j] || 0)));
-    });
     for (const sp of sh.pins || []) {
-      const port = (child.ports || []).find(po => po.name === sp.name);
-      if (!port) continue;
-      const n = ct.netOf.get(pkey(port.at[0], port.at[1]));
       const at = sheetPinAt(sh, sp);
-      if (n !== undefined) out.set(pkey(at[0], at[1]), sum.get(n) || 0);
+      const n = raw.netOfPoint.get(pkey(at[0] + off[0], at[1] + off[1]));
+      if (n !== undefined) out.set(pkey(at[0], at[1]), currentIntoModule(cp, n, raw));
     }
   }
   return out;

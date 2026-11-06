@@ -33,6 +33,7 @@ const toolHint = computed<string | null>(() => {
     case 'select': return null;
     case 'place': return `Placing ${t.label || CATALOG[t.type]?.name || t.type}: click to drop · its key or Ctrl+R rotate · Ctrl+E mirror · another part's key switches · Esc stops`;
     case 'wire': return 'Wire: click to start, click to bend or end · double-click ends · Esc stops';
+    case 'pick': return `${t.prompt} · Esc cancels`;
     case 'bus': return 'Bus: click to start, click to bend or end · Esc stops';
     case 'busEntry': return 'Bus entry: click a member wire end next to the bus · Esc stops';
     case 'probe': return probeMeter.value
