@@ -33,5 +33,9 @@
     {"label":"VOUT","kind":"v","at":[17,17]},
     {"label":"PD","kind":"v","at":[23,16]},
     {"label":"CTRL","kind":"v","at":[35,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,9.75],"text":"VR (10 kHz reference) and VOUT go into X1\n(XOR). R1 and C1 average the result into CTRL.","explain":true},
+    {"kind":"text","at":[22.5,19.25],"text":"U1 free-runs at 8 kHz plus 1 kHz per volt of\nCTRL. The loop locks at exactly 10 kHz with\nCTRL = 2 V, VOUT a fixed phase behind REF.","explain":true}
   ]
 }

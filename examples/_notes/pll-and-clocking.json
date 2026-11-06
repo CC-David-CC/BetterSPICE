@@ -1,0 +1,158 @@
+{
+ "clock-doubler-xor-delay": [
+  {
+   "at": [
+    4.75,
+    9.75
+   ],
+   "text": "VC is a 10 kHz clock. B1 delays a copy (CLKD)\nby 25 µs, a quarter period."
+  },
+  {
+   "at": [
+    18,
+    11
+   ],
+   "text": "X1 (XOR) of CLK and CLKD pulses at every edge,\nso OUT2X runs at 20 kHz with 50 % duty. D1\nshows it. Only works over a narrow frequency\nrange."
+  }
+ ],
+ "duty-cycle-restorer-divide-by-2": [
+  {
+   "at": [
+    8.75,
+    10
+   ],
+   "text": "VC is a 20 kHz clock with only 20 % duty."
+  },
+  {
+   "at": [
+    16.5,
+    20
+   ],
+   "text": "F0 toggles on each rising edge only, so Q is\n10 kHz with exactly 50 % duty, whatever the\ninput duty."
+  }
+ ],
+ "edge-detector-xor-delay": [
+  {
+   "at": [
+    8.25,
+    19
+   ],
+   "text": "VI (5 kHz square) goes in. B1 makes a copy\ndelayed by 1 µs, which sets the pulse width."
+  },
+  {
+   "at": [
+    22.25,
+    13.25
+   ],
+   "text": "A1 with N1: IN AND NOT delayed copy gives a\npulse on each rising edge (RISE, D1)."
+  },
+  {
+   "at": [
+    10,
+    29.75
+   ],
+   "text": "A2 with N2: NOT IN AND delayed copy pulses on\nfalling edges (FALL, D2)."
+  },
+  {
+   "at": [
+    22.25,
+    41.25
+   ],
+   "text": "X1 (XOR) of IN and the delayed copy pulses on\nboth edges (BOTH, D3)."
+  }
+ ],
+ "non-overlapping-two-phase-clock": [
+  {
+   "at": [
+    3.75,
+    28
+   ],
+   "text": "VC (20 kHz) and N0 drive two cross-coupled NOR\ngates G1 and G2."
+  },
+  {
+   "at": [
+    22.5,
+    11.25
+   ],
+   "text": "Each gate only lets its phase rise after the\nother has fallen. The delay buffers B1 and B2\n(0.5 µs) in the feedback leave a dead time\nbetween PHI1 and PHI2, so they are never high\ntogether."
+  }
+ ],
+ "phase-detector-xor-vs-pfd": [
+  {
+   "at": [
+    15.5,
+    20.75
+   ],
+   "text": "VR and VS are 10 kHz squares, SIG lagging REF\nby 60 degrees."
+  },
+  {
+   "at": [
+    15.5,
+    22.5
+   ],
+   "text": "X1 (XOR) is high for a third of each cycle:\nR1, C1 average it to 1.67 V (XAVG), 60/180 of\n5 V."
+  },
+  {
+   "at": [
+    21.25,
+    35.75
+   ],
+   "text": "U1 (PFD) gives UP pulses for 60/360 of each\ncycle: R2, C2 average it to 0.83 V (UAVG).\nUnlike the XOR it also tells which signal is\nfaster."
+  }
+ ],
+ "pll-frequency-multiplier-x4": [
+  {
+   "at": [
+    6,
+    9.75
+   ],
+   "text": "VR is the 10 kHz reference. X1 (XOR) compares\nit with FB, the VCO output divided by 4."
+  },
+  {
+   "at": [
+    22.25,
+    21.25
+   ],
+   "text": "R1 and C1 average the XOR into CTRL, which\nsteers the VCO U1 (30 kHz + 5 kHz per volt).\nIt locks at 40 kHz, CTRL = 2 V."
+  },
+  {
+   "at": [
+    35.25,
+    29
+   ],
+   "text": "U2 divides VOUT by 4."
+  }
+ ],
+ "pll-xor-phase-detector": [
+  {
+   "at": [
+    6,
+    9.75
+   ],
+   "text": "VR (10 kHz reference) and VOUT go into X1\n(XOR). R1 and C1 average the result into CTRL."
+  },
+  {
+   "at": [
+    22.5,
+    19.25
+   ],
+   "text": "U1 free-runs at 8 kHz plus 1 kHz per volt of\nCTRL. The loop locks at exactly 10 kHz with\nCTRL = 2 V, VOUT a fixed phase behind REF."
+  }
+ ],
+ "quadrature-clock-generator": [
+  {
+   "at": [
+    10.25,
+    10
+   ],
+   "text": "VC is a 40 kHz master clock."
+  },
+  {
+   "at": [
+    14.25,
+    20
+   ],
+   "text": "F0 and F1 form a twisted ring (Q1 feeds Q0\ninverted): divide by four. I and Q are two 10\nkHz squares exactly 90 degrees apart. D1 and\nD2 show them."
+  }
+ ]
+}

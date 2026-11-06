@@ -43,5 +43,11 @@
     {"label":"RISE","kind":"v","at":[43,16]},
     {"label":"FALL","kind":"v","at":[43,28]},
     {"label":"BOTH","kind":"v","at":[43,40]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.25,19],"text":"VI (5 kHz square) goes in. B1 makes a copy\ndelayed by 1 µs, which sets the pulse width.","explain":true},
+    {"kind":"text","at":[22.25,13.25],"text":"A1 with N1: IN AND NOT delayed copy gives a\npulse on each rising edge (RISE, D1).","explain":true},
+    {"kind":"text","at":[10,29.75],"text":"A2 with N2: NOT IN AND delayed copy pulses on\nfalling edges (FALL, D2).","explain":true},
+    {"kind":"text","at":[22.25,41.25],"text":"X1 (XOR) of IN and the delayed copy pulses on\nboth edges (BOTH, D3).","explain":true}
   ]
 }

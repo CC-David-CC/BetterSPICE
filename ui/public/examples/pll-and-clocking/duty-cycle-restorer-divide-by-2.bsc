@@ -24,5 +24,9 @@
   "probes": [
     {"label":"CLK","kind":"v","at":[13,13]},
     {"label":"Q","kind":"v","at":[25,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.75,10],"text":"VC is a 20 kHz clock with only 20 % duty.","explain":true},
+    {"kind":"text","at":[16.5,20],"text":"F0 toggles on each rising edge only, so Q is\n10 kHz with exactly 50 % duty, whatever the\ninput duty.","explain":true}
   ]
 }

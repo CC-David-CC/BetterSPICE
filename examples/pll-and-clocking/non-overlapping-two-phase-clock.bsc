@@ -36,5 +36,9 @@
     {"label":"CLK","kind":"v","at":[7,10]},
     {"label":"PHI1","kind":"v","at":[31,18]},
     {"label":"PHI2","kind":"v","at":[31,28]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.75,28],"text":"VC (20 kHz) and N0 drive two cross-coupled NOR\ngates G1 and G2.","explain":true},
+    {"kind":"text","at":[22.5,11.25],"text":"Each gate only lets its phase rise after the\nother has fallen. The delay buffers B1 and B2\n(0.5 µs) in the feedback leave a dead time\nbetween PHI1 and PHI2, so they are never high\ntogether.","explain":true}
   ]
 }

@@ -33,5 +33,10 @@
     {"label":"FB","kind":"v","at":[17,17]},
     {"label":"VOUT","kind":"v","at":[49,16]},
     {"label":"CTRL","kind":"v","at":[35,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,9.75],"text":"VR is the 10 kHz reference. X1 (XOR) compares\nit with FB, the VCO output divided by 4.","explain":true},
+    {"kind":"text","at":[22.25,21.25],"text":"R1 and C1 average the XOR into CTRL, which\nsteers the VCO U1 (30 kHz + 5 kHz per volt).\nIt locks at 40 kHz, CTRL = 2 V.","explain":true},
+    {"kind":"text","at":[35.25,29],"text":"U2 divides VOUT by 4.","explain":true}
   ]
 }

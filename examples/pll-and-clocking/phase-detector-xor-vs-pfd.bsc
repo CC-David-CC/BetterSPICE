@@ -42,5 +42,10 @@
     {"label":"DN","kind":"v","at":[25,33]},
     {"label":"XAVG","kind":"v","at":[35,18]},
     {"label":"UAVG","kind":"v","at":[35,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15.5,20.75],"text":"VR and VS are 10 kHz squares, SIG lagging REF\nby 60 degrees.","explain":true},
+    {"kind":"text","at":[15.5,22.5],"text":"X1 (XOR) is high for a third of each cycle:\nR1, C1 average it to 1.67 V (XAVG), 60/180 of\n5 V.","explain":true},
+    {"kind":"text","at":[21.25,35.75],"text":"U1 (PFD) gives UP pulses for 60/360 of each\ncycle: R2, C2 average it to 0.83 V (UAVG).\nUnlike the XOR it also tells which signal is\nfaster.","explain":true}
   ]
 }

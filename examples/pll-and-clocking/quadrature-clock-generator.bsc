@@ -33,5 +33,9 @@
     {"label":"CLK","kind":"v","at":[13,13]},
     {"label":"I","kind":"v","at":[25,15]},
     {"label":"Q","kind":"v","at":[37,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10.25,10],"text":"VC is a 40 kHz master clock.","explain":true},
+    {"kind":"text","at":[14.25,20],"text":"F0 and F1 form a twisted ring (Q1 feeds Q0\ninverted): divide by four. I and Q are two 10\nkHz squares exactly 90 degrees apart. D1 and\nD2 show them.","explain":true}
   ]
 }
