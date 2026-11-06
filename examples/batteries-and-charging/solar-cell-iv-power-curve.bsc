@@ -19,5 +19,9 @@
   "probes": [
     {"label":"V panel","kind":"v","at":[8,9]},
     {"label":"I panel","kind":"i","part":"PV"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,5],"text":"PV is a 36-cell\npanel: Voc = 36 x\n0.6 V = 21.6 V, Isc\n= 1 A at 1000 W/m2.","explain":true},
+    {"kind":"text","at":[6,15],"text":"IL pulls a current ramp from 0 to 0.99\nA (5 Hz) out of the panel: it sweeps\nthe I-V curve from Isc to near Voc. V\nx I along the sweep is the power\ncurve.","explain":true}
   ]
 }

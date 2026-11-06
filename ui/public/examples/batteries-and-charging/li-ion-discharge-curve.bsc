@@ -19,5 +19,9 @@
   "probes": [
     {"label":"V cell","kind":"v","at":[8,9]},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,15],"text":"B1 is a 1 mAh Li-ion model\nstarting full (4.2 V). The\nterminal voltage follows the\ncell's open-circuit curve,\nminus I x 0.2 ohm.","explain":true},
+    {"kind":"text","at":[7,5],"text":"RL (100 ohm) draws about 37 mA:\n1 mAh lasts about 100 s of model\ntime. Watch the 3.7 V plateau\nand the knee below 3.4 V.","explain":true}
   ]
 }

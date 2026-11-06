@@ -28,5 +28,10 @@
     {"label":"V rail","kind":"v","at":[10,15]},
     {"label":"V supercap","kind":"v","at":[12,25]},
     {"label":"V load","kind":"v","at":[12,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,11],"text":"V1 is the 5 V rail,\nlost at 40 ms. D1\nfeeds the load while\nthe rail is present.","explain":true},
+    {"kind":"text","at":[5,27],"text":"RC (10 ohm) charges\nCS (1 F, starts at 5\nV). It stands in for\na 10 F capacitor\nscaled down.","explain":true},
+    {"kind":"text","at":[19,19],"text":"When the rail goes, D2 feeds\nRL (100 ohm, 50 mA) from CS:\nthe load sags by I / C = 50\nmV per second, plus the\ndiode drop.","explain":true}
   ]
 }

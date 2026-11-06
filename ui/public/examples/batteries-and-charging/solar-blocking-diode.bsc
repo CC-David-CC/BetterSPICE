@@ -23,5 +23,10 @@
     {"label":"V panel","kind":"v","at":[8,2]},
     {"label":"V battery","kind":"v","at":[18,2]},
     {"label":"I charge","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,4],"text":"VPV rises from 0 V at\nnight to 20 V at midday\nbehind RPV (15 ohm),\nlike a weak panel.","explain":true},
+    {"kind":"text","at":[5,7],"text":"D1 passes current only while the panel\nis above the battery plus its drop. At\nnight it blocks, so the battery cannot\ndischarge into the panel.","explain":true},
+    {"kind":"text","at":[11,10],"text":"B1 is a 12.6 V, 7 Ah\nbattery. Peak charge\ncurrent: (20 V -\n12.6 V - 0.35 V) /\n15 ohm = 0.47 A.","explain":true}
   ]
 }

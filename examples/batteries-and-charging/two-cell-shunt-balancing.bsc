@@ -30,5 +30,10 @@
     {"label":"I charge","kind":"i","part":"R1"},
     {"label":"I cell1","kind":"i","part":"B1"},
     {"label":"I cell2","kind":"i","part":"B2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,7],"text":"V1 (8.6 V) and R1 (20 ohm) charge the two cells in series. At\nthe end the current is about (8.6 V - 8.2 V) / 20 ohm = 20 mA.","explain":true},
+    {"kind":"text","at":[9,14],"text":"B1 starts at 95 %.\nWhen it reaches 4.1\nV, Z1 diverts the\ncurrent around it.","explain":true},
+    {"kind":"text","at":[21,17],"text":"B2 starts at 50 %\nand keeps charging\nthrough B1's zener\nuntil Z2 clamps it\nat 4.1 V as well.","explain":true}
   ]
 }

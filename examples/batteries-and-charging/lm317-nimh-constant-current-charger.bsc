@@ -26,5 +26,10 @@
     {"label":"V in","kind":"v","at":[8,15]},
     {"label":"V pack","kind":"v","at":[30,17]},
     {"label":"I charge","kind":"i","part":"R1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,11],"text":"U1 holds 1.25 V across R1\n(12.5 ohm): 1.25 / 12.5 =\n100 mA into the pack,\nwhatever its voltage.","explain":true},
+    {"kind":"text","at":[20,13],"text":"D1 stops the pack\ndischarging into U1\nif V1 goes away.","explain":true},
+    {"kind":"text","at":[18,23],"text":"B1 is a 2-cell NiMH pack\n(2.4 V nominal), starting at\n30 %. It is a tiny model, so\nit charges in about a\nsecond.","explain":true}
   ]
 }

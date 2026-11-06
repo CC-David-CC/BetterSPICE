@@ -23,5 +23,10 @@
     {"label":"V charger","kind":"v","at":[18,2]},
     {"label":"V cell","kind":"v","at":[26,2]},
     {"label":"I charge","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,5],"text":"U1 is a 4.2 V\nregulator with a 0.5\nA limit, from the 5\nV USB rail. It is\nthe whole charger.","explain":true},
+    {"kind":"text","at":[18,4],"text":"RS (0.1 ohm) senses the\ncharge current. B1 is\n3.6 V with 0.15 ohm.","explain":true},
+    {"kind":"text","at":[11,9],"text":"CC: the limit holds 0.5 A until the cell\nsource reaches 4.2 V - 0.5 A x 0.25 ohm =\n4.075 V. Above that the current tapers (CV).","explain":true}
   ]
 }

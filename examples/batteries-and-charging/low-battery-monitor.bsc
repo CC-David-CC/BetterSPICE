@@ -28,5 +28,10 @@
     {"label":"V battery","kind":"v","at":[2,2]},
     {"label":"V sense","kind":"v","at":[8,8]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,3],"text":"V1 imitates a cell\ngoing from 4.2 V to\n3.0 V in 10 s. R1\nand R2 divide it by\n3 into SENSE.","explain":true},
+    {"kind":"text","at":[18,12],"text":"U1 compares SENSE\nwith VR = 1.2 V: it\nflips at 3 x 1.2 V =\n3.6 V (20 mV of\nhysteresis).","explain":true},
+    {"kind":"text","at":[12,0],"text":"D1 is wired from VBAT through R3 (1k) to U1's\noutput. It glows (2 mA) while the battery is above\n3.6 V and goes out below it.","explain":true}
   ]
 }

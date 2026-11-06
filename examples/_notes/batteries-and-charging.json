@@ -1,0 +1,271 @@
+{
+ "battery-internal-resistance": [
+  {
+   "at": [
+    9,
+    -1
+   ],
+   "text": "B1 is a 3.7 V Li-ion cell\nwith 50 mohm of internal\nresistance: it drives R1 (10\nohm) all the time."
+  },
+  {
+   "at": [
+    16,
+    4
+   ],
+   "text": "Every 50 ms VP\ncloses S1 for 20 ms\nand adds R2 (1 ohm):\nabout 3.8 A instead\nof 0.37 A."
+  },
+  {
+   "at": [
+    6,
+    15
+   ],
+   "text": "The 50 mohm drops 3.84 A x 0.05 ohm =\n0.19 V: the terminal goes from 3.68 V\nto 3.51 V during each pulse."
+  }
+ ],
+ "diode-or-power-path": [
+  {
+   "at": [
+    3,
+    3
+   ],
+   "text": "VUSB (5 V) is gone from 20\nto 40 ms. D1 passes it to\nVSYS while it is higher."
+  },
+  {
+   "at": [
+    8,
+    12
+   ],
+   "text": "B1 (3.9 V) feeds\nVSYS via D2 only\nwithout USB: 3.66\nV, above the 3.55 V\nneeded."
+  },
+  {
+   "at": [
+    7,
+    7
+   ],
+   "text": "U1 makes 3.3 V from\nVSYS; the rail stays\nat 3.295 V through\nthe swap. RL (33\nohm) draws 0.1 A."
+  }
+ ],
+ "li-ion-discharge-curve": [
+  {
+   "at": [
+    5,
+    15
+   ],
+   "text": "B1 is a 1 mAh Li-ion model\nstarting full (4.2 V). The\nterminal voltage follows the\ncell's open-circuit curve,\nminus I x 0.2 ohm."
+  },
+  {
+   "at": [
+    7,
+    5
+   ],
+   "text": "RL (100 ohm) draws about 37 mA:\n1 mAh lasts about 100 s of model\ntime. Watch the 3.7 V plateau\nand the knee below 3.4 V."
+  }
+ ],
+ "linear-cccv-charger": [
+  {
+   "at": [
+    11,
+    5
+   ],
+   "text": "U1 is a 4.2 V\nregulator with a 0.5\nA limit, from the 5\nV USB rail. It is\nthe whole charger."
+  },
+  {
+   "at": [
+    18,
+    4
+   ],
+   "text": "RS (0.1 ohm) senses the\ncharge current. B1 is\n3.6 V with 0.15 ohm."
+  },
+  {
+   "at": [
+    11,
+    9
+   ],
+   "text": "CC: the limit holds 0.5 A until the cell\nsource reaches 4.2 V - 0.5 A x 0.25 ohm =\n4.075 V. Above that the current tapers (CV)."
+  }
+ ],
+ "lm317-nimh-constant-current-charger": [
+  {
+   "at": [
+    7,
+    11
+   ],
+   "text": "U1 holds 1.25 V across R1\n(12.5 ohm): 1.25 / 12.5 =\n100 mA into the pack,\nwhatever its voltage."
+  },
+  {
+   "at": [
+    20,
+    13
+   ],
+   "text": "D1 stops the pack\ndischarging into U1\nif V1 goes away."
+  },
+  {
+   "at": [
+    18,
+    23
+   ],
+   "text": "B1 is a 2-cell NiMH pack\n(2.4 V nominal), starting at\n30 %. It is a tiny model, so\nit charges in about a\nsecond."
+  }
+ ],
+ "low-battery-monitor": [
+  {
+   "at": [
+    18,
+    3
+   ],
+   "text": "V1 imitates a cell\ngoing from 4.2 V to\n3.0 V in 10 s. R1\nand R2 divide it by\n3 into SENSE."
+  },
+  {
+   "at": [
+    18,
+    12
+   ],
+   "text": "U1 compares SENSE\nwith VR = 1.2 V: it\nflips at 3 x 1.2 V =\n3.6 V (20 mV of\nhysteresis)."
+  },
+  {
+   "at": [
+    12,
+    0
+   ],
+   "text": "D1 is wired from VBAT through R3 (1k) to U1's\noutput. It glows (2 mA) while the battery is above\n3.6 V and goes out below it."
+  }
+ ],
+ "powerbank-boost": [
+  {
+   "at": [
+    3,
+    5
+   ],
+   "text": "B1 is a 3.7 V Li-ion\ncell (5 Ah, 50 mohm)."
+  },
+  {
+   "at": [
+    3,
+    8
+   ],
+   "text": "U1 is a behavioural\nboost block: 5 V\nout, 92 % efficient,\n1 MHz ripple, 2.5 A\nlimit."
+  },
+  {
+   "at": [
+    7,
+    13
+   ],
+   "text": "RL (5 ohm) takes 1 A, 5 W. The cell gives 5\nW / (0.92 x 3.7 V) = 1.47 A, so the cell\ncurrent is about 1.5 times the load."
+  }
+ ],
+ "solar-blocking-diode": [
+  {
+   "at": [
+    3,
+    4
+   ],
+   "text": "VPV rises from 0 V at\nnight to 20 V at midday\nbehind RPV (15 ohm),\nlike a weak panel."
+  },
+  {
+   "at": [
+    5,
+    7
+   ],
+   "text": "D1 passes current only while the panel\nis above the battery plus its drop. At\nnight it blocks, so the battery cannot\ndischarge into the panel."
+  },
+  {
+   "at": [
+    11,
+    10
+   ],
+   "text": "B1 is a 12.6 V, 7 Ah\nbattery. Peak charge\ncurrent: (20 V -\n12.6 V - 0.35 V) /\n15 ohm = 0.47 A."
+  }
+ ],
+ "solar-cell-iv-power-curve": [
+  {
+   "at": [
+    7,
+    5
+   ],
+   "text": "PV is a 36-cell\npanel: Voc = 36 x\n0.6 V = 21.6 V, Isc\n= 1 A at 1000 W/m2."
+  },
+  {
+   "at": [
+    6,
+    15
+   ],
+   "text": "IL pulls a current ramp from 0 to 0.99\nA (5 Hz) out of the panel: it sweeps\nthe I-V curve from Isc to near Voc. V\nx I along the sweep is the power\ncurve."
+  }
+ ],
+ "supercap-backup-ride-through": [
+  {
+   "at": [
+    9,
+    11
+   ],
+   "text": "V1 is the 5 V rail,\nlost at 40 ms. D1\nfeeds the load while\nthe rail is present."
+  },
+  {
+   "at": [
+    5,
+    27
+   ],
+   "text": "RC (10 ohm) charges\nCS (1 F, starts at 5\nV). It stands in for\na 10 F capacitor\nscaled down."
+  },
+  {
+   "at": [
+    19,
+    19
+   ],
+   "text": "When the rail goes, D2 feeds\nRL (100 ohm, 50 mA) from CS:\nthe load sags by I / C = 50\nmV per second, plus the\ndiode drop."
+  }
+ ],
+ "tp4056-liion-charger": [
+  {
+   "at": [
+    10,
+    8
+   ],
+   "text": "U1 charges the cell in\nconstant current, then\nconstant voltage at 4.2 V\n(VFLOAT). CE is tied to VCC."
+  },
+  {
+   "at": [
+    8,
+    19
+   ],
+   "text": "RP (1.2k) on PROG sets the\ncurrent: 1200 / 1.2k = 1 A.\nRT (10k) on TEMP stands for\nthe NTC."
+  },
+  {
+   "at": [
+    24,
+    8
+   ],
+   "text": "LC lights through RC (1k) while\nCHRG is pulled low: charging.\nSTDBY goes low when the current\nfalls under 100 mA."
+  },
+  {
+   "at": [
+    19,
+    23
+   ],
+   "text": "B1 is a 0.1 mAh cell\nstarting at 10 %, so the\ncharge takes a fraction\nof a second."
+  }
+ ],
+ "two-cell-shunt-balancing": [
+  {
+   "at": [
+    5,
+    7
+   ],
+   "text": "V1 (8.6 V) and R1 (20 ohm) charge the two cells in series. At\nthe end the current is about (8.6 V - 8.2 V) / 20 ohm = 20 mA."
+  },
+  {
+   "at": [
+    9,
+    14
+   ],
+   "text": "B1 starts at 95 %.\nWhen it reaches 4.1\nV, Z1 diverts the\ncurrent around it."
+  },
+  {
+   "at": [
+    21,
+    17
+   ],
+   "text": "B2 starts at 50 %\nand keeps charging\nthrough B1's zener\nuntil Z2 clamps it\nat 4.1 V as well."
+  }
+ ]
+}

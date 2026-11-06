@@ -37,5 +37,11 @@
     {"label":"V chrg","kind":"v","at":[26,17]},
     {"label":"V stdby","kind":"v","at":[26,15]},
     {"label":"I bat","kind":"i","part":"B1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,8],"text":"U1 charges the cell in\nconstant current, then\nconstant voltage at 4.2 V\n(VFLOAT). CE is tied to VCC.","explain":true},
+    {"kind":"text","at":[8,19],"text":"RP (1.2k) on PROG sets the\ncurrent: 1200 / 1.2k = 1 A.\nRT (10k) on TEMP stands for\nthe NTC.","explain":true},
+    {"kind":"text","at":[24,8],"text":"LC lights through RC (1k) while\nCHRG is pulled low: charging.\nSTDBY goes low when the current\nfalls under 100 mA.","explain":true},
+    {"kind":"text","at":[19,23],"text":"B1 is a 0.1 mAh cell\nstarting at 10 %, so the\ncharge takes a fraction\nof a second.","explain":true}
   ]
 }

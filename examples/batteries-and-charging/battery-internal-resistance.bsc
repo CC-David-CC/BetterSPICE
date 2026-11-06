@@ -26,5 +26,10 @@
   "probes": [
     {"label":"V terminal","kind":"v","at":[8,2]},
     {"label":"I battery","kind":"i","part":"B1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,-1],"text":"B1 is a 3.7 V Li-ion cell\nwith 50 mohm of internal\nresistance: it drives R1 (10\nohm) all the time.","explain":true},
+    {"kind":"text","at":[16,4],"text":"Every 50 ms VP\ncloses S1 for 20 ms\nand adds R2 (1 ohm):\nabout 3.8 A instead\nof 0.37 A.","explain":true},
+    {"kind":"text","at":[6,15],"text":"The 50 mohm drops 3.84 A x 0.05 ohm =\n0.19 V: the terminal goes from 3.68 V\nto 3.51 V during each pulse.","explain":true}
   ]
 }

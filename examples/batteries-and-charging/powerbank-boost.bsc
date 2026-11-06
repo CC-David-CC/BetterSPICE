@@ -25,5 +25,10 @@
     {"label":"V USB","kind":"v","at":[20,2]},
     {"label":"I cell","kind":"i","part":"B1"},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,5],"text":"B1 is a 3.7 V Li-ion\ncell (5 Ah, 50 mohm).","explain":true},
+    {"kind":"text","at":[3,8],"text":"U1 is a behavioural\nboost block: 5 V\nout, 92 % efficient,\n1 MHz ripple, 2.5 A\nlimit.","explain":true},
+    {"kind":"text","at":[7,13],"text":"RL (5 ohm) takes 1 A, 5 W. The cell gives 5\nW / (0.92 x 3.7 V) = 1.47 A, so the cell\ncurrent is about 1.5 times the load.","explain":true}
   ]
 }

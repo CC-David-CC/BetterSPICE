@@ -32,5 +32,10 @@
     {"label":"V sys","kind":"v","at":[16,2]},
     {"label":"3.3 V rail","kind":"v","at":[30,2]},
     {"label":"I battery","kind":"i","part":"B1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,3],"text":"VUSB (5 V) is gone from 20\nto 40 ms. D1 passes it to\nVSYS while it is higher.","explain":true},
+    {"kind":"text","at":[8,12],"text":"B1 (3.9 V) feeds\nVSYS via D2 only\nwithout USB: 3.66\nV, above the 3.55 V\nneeded.","explain":true},
+    {"kind":"text","at":[7,7],"text":"U1 makes 3.3 V from\nVSYS; the rail stays\nat 3.295 V through\nthe swap. RL (33\nohm) draws 0.1 A.","explain":true}
   ]
 }
