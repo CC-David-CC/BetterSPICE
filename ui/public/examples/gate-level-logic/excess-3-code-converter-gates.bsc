@@ -49,6 +49,7 @@
     {"label":"Y3","kind":"v","at":[52,41]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,46],"text":"Y = X + 3 for X = 0..9 (the counter runs on to 15, where the code is not defined)."}
+    {"kind":"text","at":[6,46],"text":"Y = X + 3 for X = 0..9 (the counter runs on to 15, where the code is not defined)."},
+    {"kind":"text","at":[34,13],"text":"N0: Y0 = NOT x0.   XN: Y1 = x1 xnor x0.\nO1 + XO: Y2 = x2 xor (x1 + x0).\nA1 + O2: Y3 = x3 + x2 (x1 + x0).","explain":true}
   ]
 }

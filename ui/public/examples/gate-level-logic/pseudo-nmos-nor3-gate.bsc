@@ -43,6 +43,7 @@
     {"label":"NOR3","kind":"v","at":[17,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"MP is always on (gate at ground) and is weak (kp 6 times smaller than each pull-down). The output is high only when A = B = C =\n0."}
+    {"kind":"text","at":[6,38],"text":"MP is always on (gate at ground) and is weak (kp 6 times smaller than each pull-down). The output is high only when A = B = C =\n0."},
+    {"kind":"text","at":[40,10],"text":"A (1 kHz), B (500 Hz), C (250 Hz): eight combinations.\nMP is a weak always-on PMOS load; MA, MB, MC pull the\noutput low when any input is high.","explain":true}
   ]
 }

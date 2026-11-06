@@ -50,6 +50,7 @@
     {"label":"QB","kind":"v","at":[12,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"S pulses at 0.5 ms and 4.0 ms (set), R at 2.5 ms and 4.6 ms (reset). Q holds its value between pulses; QB is always the opposite."}
+    {"kind":"text","at":[6,47],"text":"S pulses at 0.5 ms and 4.0 ms (set), R at 2.5 ms and 4.6 ms (reset). Q holds its value between pulses; QB is always the opposite."},
+    {"kind":"text","at":[40,8],"text":"Two cross-coupled NOR gates of four transistors each:\nP1A, P1B, N1A, N1B (output Q) and P2A, P2B, N2A, N2B\n(output QB). S and R are pulsed by piecewise sources.","explain":true}
   ]
 }

@@ -43,6 +43,7 @@
     {"label":"QB","kind":"v","at":[22,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,49],"text":"Rising edges at 0, 2, 4, 6 ms. D is 0, 1, 0, 1 at those edges, so Q goes 0, 1, 0, 1 and holds in between,\neven though D glitches high between the edges at 3.3 ms."}
+    {"kind":"text","at":[6,49],"text":"Rising edges at 0, 2, 4, 6 ms. D is 0, 1, 0, 1 at those edges, so Q goes 0, 1, 0, 1 and holds in between,\neven though D glitches high between the edges at 3.3 ms."},
+    {"kind":"text","at":[33,9],"text":"N1..N4: input stage, holds two internal nodes\naccording to D while CLK is low.\nN5, N6: cross-coupled output latch giving Q and QB.","explain":true}
   ]
 }
