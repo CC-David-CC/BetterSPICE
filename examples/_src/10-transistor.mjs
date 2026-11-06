@@ -31,7 +31,7 @@ export default function (def) {
   });
 
   def({ slug: 'emitter-follower', category: cat, name: 'Emitter follower (common collector)',
-    description: 'The emitter follows the base one V_BE lower with a gain just under 1, but the source now only supplies the base current: the 1 kΩ load is driven from a 47 kΩ-impedance source with almost no loss.',
+    description: 'The emitter follows the base one V_BE lower with a gain just under 1, but the source now only supplies the base current: the 1 kΩ load is driven from a 47 kΩ-impedance source with almost no loss. With the 2 V peak input of this run the 2.4 mA bias cannot supply the 2.9 mA that the 2.2 kΩ || 1 kΩ load needs on the negative half, so those peaks flatten at about -1.6 V (the positive peaks reach +1.97 V).',
     sim: S(2e-3, 12, 0.01) }, c => {
     c.wire([2, 2], [18, 2]); c.wire([2, 18], [26, 18]);
     vert(c, 'VCC', 'vdc', 2, 2, 18, { v: 12 });

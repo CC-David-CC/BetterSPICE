@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Diode reverse recovery",
   "category": "Diode circuits",
-  "description": "A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge makes the current reverse for about tt before it turns off; the Schottky shows only a small junction-capacitance spike.",
+  "description": "A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge keeps the reverse current flowing at about 11 mA (limited by the 500 Ω) for roughly 130 ns, of the order of tt, before the diode turns off; the Schottky has no stored charge, so its reverse current, also about 10 mA at first because the 500 Ω sets it, is only the junction capacitance discharging and is gone in about 75 ns.",
   "sim": {"dt":2e-9,"speed":0.000001,"vRange":12,"simulate":{"stop":0.000004,"maxStep":4e-9}},
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[8,9],[8,13]],"p":{"v1":-5,"v2":5,"width":0.000001,"period":0.000002,"rise":1e-9,"fall":1e-9}},

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Half-bridge converter with centre-tapped secondary",
   "category": "Switching converters",
-  "description": "Two 470 µF capacitors split the 48 V input; M1 and M2 alternately connect one end of the primary (through DC-blocking C3) to the top or bottom rail, so the transformer sees ±24 V. The centre-tapped secondary (1:1 overall, so ±12 V per half) and two Schottkys rectify full wave; the LC filter averages it to about 10-11 V.",
+  "description": "Two 470 µF capacitors split the 48 V input; M1 and M2 alternately connect one end of the primary (through DC-blocking C3) to the top or bottom rail, so the transformer sees ±24 V. The centre-tapped secondary (1:1 overall, so ±12 V per half) and two Schottkys rectify full wave; the LC filter averages it to 24 V × 0.5 × 2 × 0.4 (duty of each switch) = 9.6 V ideal, 9.4 V measured.",
   "sim": {"dt":5e-8,"speed":0.00012,"vRange":60,"simulate":{"stop":0.0012,"maxStep":1e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":48}},

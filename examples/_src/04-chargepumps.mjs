@@ -56,7 +56,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-doubler-pump', category: cat, name: 'Charge-pump doubler from a logic clock',
-    description: 'D1 charges the flying cap C1 to 5 V; when the clock goes high it stacks C1 on top of the 5 V rail and D2 delivers about 9.4 V into CO. The output ripple depends on the 1 kΩ load and the 100 kHz clock.',
+    description: 'D1 charges the flying cap C1 to 5 V; when the clock goes high it stacks C1 on top of the 5 V rail and D2 delivers about 9.5 V (9.54 V measured) into CO. The output ripple depends on the 1 kΩ load and the 100 kHz clock.',
     sim: { dt: 2e-8, speed: 2e-4, vRange: 10, simulate: { stop: 2e-3, maxStep: 5e-8 } } }, c => {
     c.add('V1', 'vdc', [[2, 4], [2, 8]], { v: 5 });
     c.wire([2, 8], [2, 14]);

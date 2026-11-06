@@ -247,7 +247,7 @@ export default function (def) {
   });
 
   def({ slug: 'lc-pi-filter-supply-ripple', category: cat, name: 'CLC pi filter on a 12 V rail',
-    description: 'C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple (resonance near 1.6 kHz, far below the ripple). R1 damps the inductor; watch the ripple fall by roughly 50 dB.',
+    description: 'C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple (resonance near 1.6 kHz, far below the ripple). RD (100 Ω across L1) damps the inductor; watch the ripple fall by about 40 dB (the 12.5 Ω of L1 in parallel with RD against the 0.13 Ω of C2 and its ESR at 20 kHz).',
     ac: ['V2', 100, 1e6], sim: SIM(2e-7, 2e-3, 14) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vdc', 'RAW0', 0, { v: 12 }, 0, 0);

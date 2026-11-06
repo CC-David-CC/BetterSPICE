@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Potentiometer as adjustable divider",
   "category": "Basics",
-  "description": "The wiper of P1 picks any voltage between 0 and 9 V; Q1 is not needed, the LED is fed through R1 from the wiper. Change P1 pos from 0 to 1 and watch the LED current.",
+  "description": "The wiper of P1 picks any voltage between 0 and 9 V; there is no transistor: the LED is fed through R1 straight from the wiper (pos 0 is the 9 V end, pos 1 the ground end; at the default pos 0.7 the wiper is 2.1 V and the LED gets 0.3 mA). Change P1 pos from 0 to 1 and watch the LED current.",
   "sim": {"dt":0.00001,"speed":0.001,"vRange":9},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[4,5],[4,9]],"p":{"v":9}},

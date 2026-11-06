@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Wien-bridge oscillator with diode amplitude control",
   "category": "Oscillators",
-  "description": "The R1-C1 / R2-C2 network has zero phase shift at f = 1/(2πRC) ≈ 1 kHz with a loss of 3. The amplifier gain starts at 3.5 so oscillation builds up from C1’s small initial charge; D1 and D2 then shunt RF2 and settle the gain at 3, giving a clean sine of about 2 V.",
+  "description": "The R1-C1 / R2-C2 network has zero phase shift at f = 1/(2πRC) ≈ 1 kHz with a loss of 3. The amplifier gain starts at 3.5 so oscillation builds up from C1’s small initial charge; D1 and D2 then shunt RF2 and settle the gain at 3, giving a clean sine of about 3.2 V peak (2.4 V peak at the + input).",
   "sim": {"dt":5e-7,"speed":0.002,"vRange":4,"simulate":{"stop":0.05,"maxStep":0.000001}},
   "parts": [
     {"id":"C1","type":"cap","pins":[[15,2],[19,2]],"p":{"c":1.6e-8,"ic":0.5}},

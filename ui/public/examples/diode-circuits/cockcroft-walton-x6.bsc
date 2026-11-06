@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Cockcroft-Walton multiplier, six stages",
   "category": "Diode circuits",
-  "description": "Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops, taking about 25 cycles to climb. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.",
+  "description": "Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops (about 26 V), taking about 45 cycles (9 ms) to climb to 90 % of that; the 20 ms run ends at 25 V, still creeping up. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.",
   "sim": {"dt":0.000002,"speed":0.002,"vRange":36,"simulate":{"stop":0.02,"maxStep":0.000004}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[8,17],[8,21]],"p":{"amp":5,"freq":5000}},

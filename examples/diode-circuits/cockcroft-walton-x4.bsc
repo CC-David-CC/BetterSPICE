@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Cockcroft-Walton multiplier, ×4",
   "category": "Diode circuits",
-  "description": "Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops. Each stage adds 2 × V peak; watch the stage voltages ramp up one after another.",
+  "description": "Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops (37.6 V measured). Each stage adds 2 × V peak; watch the stage voltages ramp up one after another.",
   "sim": {"dt":2e-7,"speed":0.002,"vRange":40,"simulate":{"stop":0.02,"maxStep":5e-7}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[2,2],[2,6]],"p":{"amp":10,"freq":10000}},

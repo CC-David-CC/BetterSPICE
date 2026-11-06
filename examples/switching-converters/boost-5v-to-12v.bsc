@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Boost converter, 5 V to 12 V",
   "category": "Switching converters",
-  "description": "While M1 is on, L1 stores energy from 5 V; when it turns off the inductor voltage adds to the input and D1 delivers it to C1. 60 % duty gives Vout = Vin / (1 − D) ≈ 12 V at 250 mA.",
+  "description": "While M1 is on, L1 stores energy from 5 V; when it turns off the inductor voltage adds to the input and D1 delivers it to C1. 60 % duty gives Vout = Vin / (1 − D) = 12.5 V ideal, 12.4 V settled (the switch and inductor losses), at about 250 mA.",
   "sim": {"dt":5e-8,"speed":0.0002,"vRange":14,"simulate":{"stop":0.01,"maxStep":5e-8}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,6],[2,10]],"p":{"v":5}},

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Coordinated three-stage surge protection (GDT, inductor, TVS)",
   "category": "Protection",
-  "description": "A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube fires at about 90 V and shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.",
+  "description": "A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube (90 V DC spark-over; on this fast surge the line reaches about 420 V before it conducts, like the impulse spark-over of a real tube) shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.",
   "sim": {"dt":2e-8,"speed":0.00001,"vRange":60,"simulate":{"stop":0.00012,"maxStep":4e-8}},
   "parts": [
     {"id":"V0","type":"vdc","pins":[[10,25],[10,29]],"p":{"v":24}},

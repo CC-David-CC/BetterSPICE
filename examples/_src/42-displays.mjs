@@ -120,7 +120,7 @@ fn step(s, t, ain) {
   s.n += 1;
 }`;
   def({ slug: 'ws2812-chain-ctrl', category: cat, name: 'WS2812 addressable LED chain driven by a controller',
-    description: 'Each WS2812 takes the first 24 bits (green, red, blue) from its data input, then passes everything that follows on to the next LED with regenerated timing. One data pin from the controller sets three LEDs (red, green, blue): a 0 bit is a 0.375 µs high pulse in a 1.25 µs slot, a 1 bit is 0.875 µs high, and a 60 µs low latches the frame. DOUT1 carries 48 pulses, DOUT2 24.',
+    description: 'Each WS2812 takes the first 24 bits (green, red, blue) from its data input, then passes everything that follows on to the next LED with regenerated timing. One data pin from the controller sets three LEDs (red, green, blue): a 0 bit is a 0.375 µs high pulse in a 1.25 µs slot, a 1 bit is 0.875 µs high, and a low of 75 µs (600 controller clocks at 8 MHz, longer than the 50 µs reset time; the 150 µs run shows the first 60 µs of it) latches the frame. DOUT1 carries 48 pulses, DOUT2 24.',
     sim: sim(150e-6, 1.5e-5, 5e-8) }, L => {
     L.supply(3, 4);
     L.sym('U1', 'ctrl', [20, 20], 'r', { inputs: 1, outputs: 1, fs: 8000000, vhi: 5, vref: 5, code: wsCode }, undefined, ['GND', 'DIN1', 'GND']);

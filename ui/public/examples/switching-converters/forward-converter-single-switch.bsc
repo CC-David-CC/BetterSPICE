@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Single-switch forward converter with reset winding",
   "category": "Switching converters",
-  "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain to twice Vin. Vout = D · n · Vin = 0.45 × 0.5 × 48 ≈ 11 V.",
+  "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain plateau to twice Vin (96 V; leakage-inductance spikes still reach about 166 V once settled; the start-up in the 1 ms run is worse). Vout = D · n · Vin = 0.45 × 0.5 × 48 = 10.8 V ideal, 10.4 V measured once settled (the 1 ms run is still ringing around it).",
   "sim": {"dt":5e-8,"speed":0.0001,"vRange":100,"simulate":{"stop":0.001,"maxStep":1e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,18],[8,22]],"p":{"v":48}},

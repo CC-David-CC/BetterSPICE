@@ -111,7 +111,7 @@ export default function (def) {
   });
 
   def({ slug: 'tline-thevenin-termination', category: cat, name: 'Thevenin (split) termination to 3.3 V and ground',
-    description: 'Two 100 Ω resistors from the far end to 3.3 V and to ground present 50 Ω to the line and bias the idle level at 1.65 V. Edges are absorbed (no ringing at the receiver), at the cost of 33 mA of static current from the 3.3 V rail.',
+    description: 'Two 100 Ω resistors from the far end to 3.3 V and to ground present 50 Ω to the line and bias the idle level at 1.65 V. Edges are absorbed (no ringing at the receiver), at the cost of static current from the 3.3 V rail: 30 mA while the 10 Ω driver holds the line low, 2.8 mA while it holds it high (17 mA on average).',
     sim: FAST(5e-8, 4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 3.3, 0, 2.2);

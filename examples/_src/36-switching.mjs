@@ -24,7 +24,7 @@ export default function (def) {
   });
 
   def({ slug: 'boost-discontinuous-mode', category: cat, name: 'Boost converter in discontinuous mode (light load)',
-    description: 'With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V → 16 V) because energy per cycle is fixed and has nowhere else to go.',
+    description: 'With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V → 20 V once settled, 20.9 V from the discontinuous-mode formula; the 0.8 ms run shows it still rising, at 17 V) because energy per cycle is fixed and has nowhere else to go.',
     sim: CONV(22, 8e-4, 8e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 5, 0, 0.5);
@@ -37,7 +37,7 @@ export default function (def) {
   });
 
   def({ slug: 'forward-converter-single-switch', category: cat, name: 'Single-switch forward converter with reset winding',
-    description: 'During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain to twice Vin. Vout = D · n · Vin = 0.45 × 0.5 × 48 ≈ 11 V.',
+    description: 'During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding and D3 return the magnetising energy to the 48 V input when M1 turns off, limiting the drain plateau to twice Vin (96 V; leakage-inductance spikes still reach about 166 V once settled; the start-up in the 1 ms run is worse). Vout = D · n · Vin = 0.45 × 0.5 × 48 = 10.8 V ideal, 10.4 V measured once settled (the 1 ms run is still ringing around it).',
     sim: CONV(100, 1e-3, 1e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 48, 0, 0.5);
@@ -87,7 +87,7 @@ export default function (def) {
   });
 
   def({ slug: 'half-bridge-converter', category: cat, name: 'Half-bridge converter with centre-tapped secondary',
-    description: 'Two 470 µF capacitors split the 48 V input; M1 and M2 alternately connect one end of the primary (through DC-blocking C3) to the top or bottom rail, so the transformer sees ±24 V. The centre-tapped secondary (1:1 overall, so ±12 V per half) and two Schottkys rectify full wave; the LC filter averages it to about 10-11 V.',
+    description: 'Two 470 µF capacitors split the 48 V input; M1 and M2 alternately connect one end of the primary (through DC-blocking C3) to the top or bottom rail, so the transformer sees ±24 V. The centre-tapped secondary (1:1 overall, so ±12 V per half) and two Schottkys rectify full wave; the LC filter averages it to 24 V × 0.5 × 2 × 0.4 (duty of each switch) = 9.6 V ideal, 9.4 V measured.',
     sim: CONV(60, 1.2e-3, 1.2e-4) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     const T = 2e-5;
@@ -173,7 +173,7 @@ export default function (def) {
   });
 
   def({ slug: 'led-driver-buck-constant-current', category: cat, name: 'Buck constant-current LED driver',
-    description: 'A hysteretic LED-driver controller regulates the voltage across the 0.4 Ω sense resistor to 0.2 V, so the string of three LEDs carries a constant current of about 400 mA although the 24 V input varies between 20 and 28 V. The inductor current is a triangle around that value.',
+    description: 'A hysteretic LED-driver controller limits the voltage across the 0.4 Ω sense resistor to a 0.2 V peak (0.5 A) and lets it fall to about 0.1 V (0.25 A) before switching on again, so the string of three LEDs carries an average current of about 400 mA although the 24 V input varies between 20 and 28 V. The inductor current is a triangle between 0.25 and 0.5 A.',
     sim: { dt: 1e-7, speed: 1e-4, vRange: 30, simulate: { stop: 1.5e-3, maxStep: 1e-7 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 1000, vpp: 8, levels: 'custom', offset: 24 }, 0, 0.5);

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Comparator with hysteresis (noise immunity)",
   "category": "Op-amp circuits",
-  "description": "R1/R2 feed part of the output back to the + input, giving thresholds near ±0.5 V (5 V × 1 kΩ/10 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.",
+  "description": "R1/R2 feed part of the output back to the + input, giving thresholds of ±0.45 V (5 V × R2 / (R1 + R2) = 5 V × 1 kΩ / 11 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.",
   "sim": {"dt":0.000001,"speed":0.00025,"vRange":6,"simulate":{"stop":0.003,"maxStep":0.000002}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[10,19],[10,23]],"p":{"wave":"triangle","freq":1000,"vpp":3,"levels":"centred"}},

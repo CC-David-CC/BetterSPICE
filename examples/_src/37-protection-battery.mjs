@@ -70,7 +70,7 @@ export default function (def) {
   });
 
   def({ slug: 'uvlo-comparator-load-disconnect', category: cat, name: 'Undervoltage lockout with hysteresis (load disconnect)',
-    description: 'A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.5 V and opens again below about 8.2 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.',
+    description: 'A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.2 V and opens again below about 8.8 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.',
     sim: SIM(5e-5, 0.1, 14, 1e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 10, vpp: 6, levels: 'custom', offset: 9 }, 0, 0.5);
@@ -84,7 +84,7 @@ export default function (def) {
   });
 
   def({ slug: 'three-stage-surge-protection', category: cat, name: 'Coordinated three-stage surge protection (GDT, inductor, TVS)',
-    description: 'A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube fires at about 90 V and shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.',
+    description: 'A 4 kV, 1.2/50 µs-style surge hits a 24 V line. The gas discharge tube (90 V DC spark-over; on this fast surge the line reaches about 420 V before it conducts, like the impulse spark-over of a real tube) shunts most of the energy, the 10 µH inductor decouples it from the fast clamp, and the 33 V TVS takes the remaining spike. The protected node stays below about 48 V while the unprotected line would see kilovolts.',
     sim: SIM(2e-8, 1.2e-4, 60, 1e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V0', 'DC', 24, 0, 1.0);

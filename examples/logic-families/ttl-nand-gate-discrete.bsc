@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "TTL NAND gate (7400 style) from discrete parts",
   "category": "Logic families",
-  "description": "Input diodes AND the inputs on the 4 k base resistor, a phase splitter Q2 drives the totem-pole output (Q3 pulls up through a diode, Q4 pulls down). With both inputs high Q2 saturates and OUT goes low; if either input is low OUT is about 3.4 V. The output swing is the classic 0.2 V / 3.4 V of TTL.",
+  "description": "Input diodes AND the inputs on the 4 k base resistor, a phase splitter Q2 drives the totem-pole output (Q3 pulls up through a diode, Q4 pulls down). With both inputs high Q2 saturates and OUT goes low; if either input is low OUT is about 3.6 V (5 V minus three junction drops). The output swing here is 0.02 V / 3.64 V with only the LED as load; a datasheet 7400 specifies 0.2 V / 3.4 V typical at its rated load.",
   "sim": {"dt":0.000005,"speed":0.0005,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.00001}},
   "parts": [
     {"id":"VA","type":"vsquare","pins":[[14,12],[14,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},

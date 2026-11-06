@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LM386 audio amplifier into an 8 Ω speaker",
   "category": "Audio",
-  "description": "A 15 mV, 1 kHz signal enters the LM386 through C1. CG (10 µF) across the gain pins raises the gain from 20 to 200, so the output swings about ±3 V around half the 9 V supply. COUT blocks that DC from the 8 Ω speaker; RZ/CZ (Zobel) keep the amplifier stable. Remove CG to see the gain drop to 20; the AC sweep shows the gain and the COUT low-cut.",
+  "description": "A 15 mV, 1 kHz signal enters the LM386 through C1. CG (10 µF) across the gain pins raises the gain from 20 to 200, so (measured gain about 180 into the 8 Ω speaker) the speaker swings about ±2.7 V around half the 9 V supply. COUT blocks that DC from the 8 Ω speaker; RZ/CZ (Zobel) keep the amplifier stable. Remove CG to see the gain drop to 20; the AC sweep shows the gain and the COUT low-cut.",
   "sim": {"dt":0.000001,"speed":0.002,"vRange":9,"simulate":{"stop":0.03,"maxStep":0.000005},"ac":{"source":"VIN","fStart":10,"fStop":1000000,"ppd":20}},
   "parts": [
     {"id":"VIN","type":"vsin","pins":[[3,11],[3,15]],"p":{"amp":0.015,"freq":1000}},

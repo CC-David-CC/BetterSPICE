@@ -246,7 +246,7 @@ export default function (def) {
   cat = 'Audio';
 
   def({ slug: 'lm386-audio-amp', category: cat, name: 'LM386 audio amplifier into an 8 Ω speaker',
-    description: 'A 15 mV, 1 kHz signal enters the LM386 through C1. CG (10 µF) across the gain pins raises the gain from 20 to 200, so the output swings about ±3 V around half the 9 V supply. COUT blocks that DC from the 8 Ω speaker; RZ/CZ (Zobel) keep the amplifier stable. Remove CG to see the gain drop to 20; the AC sweep shows the gain and the COUT low-cut.',
+    description: 'A 15 mV, 1 kHz signal enters the LM386 through C1. CG (10 µF) across the gain pins raises the gain from 20 to 200, so (measured gain about 180 into the 8 Ω speaker) the speaker swings about ±2.7 V around half the 9 V supply. COUT blocks that DC from the 8 Ω speaker; RZ/CZ (Zobel) keep the amplifier stable. Remove CG to see the gain drop to 20; the AC sweep shows the gain and the COUT low-cut.',
     sim: { dt: 1e-6, speed: 2e-3, vRange: 9, simulate: { stop: 0.03, maxStep: 5e-6 } } }, c => {
     c.add('VIN', 'vsin', [[3, 11], [3, 15]], { amp: 0.015, freq: 1000 });
     c.wire([3, 15], [3, 20]);

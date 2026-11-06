@@ -190,7 +190,7 @@ export default function (def0) {
   });
 
   def({ slug: 'counter-4040-divider-chain', category: cat, name: '12-stage ripple counter CD4040 divider chain',
-    description: 'The CD4040 divides its clock by 2 at Q1, by 4 at Q2, up to 4096 at Q12. A 4 kHz clock gives 2 kHz, 1 kHz, 500 Hz, 250 Hz ... on the successive outputs; the LEDs on Q4 to Q7 blink at the slower rates. Reset (RST) is held low.',
+    description: 'The CD4040 divides its clock by 2 at Q1, by 4 at Q2, up to 4096 at Q12. A 4 kHz clock gives 2 kHz, 1 kHz, 500 Hz, 250 Hz ... on the successive outputs; the LEDs on Q3 to Q8 blink at 500 Hz down to 15.6 Hz. Reset (RST) is held low.',
     sim: sim(64e-3, 4e-3, 1e-5) }, L => {
     L.vsq('VC', 3, 4, 'CLK', 4000); SUPPLY(L);
     const n = { clk: 'CLK', rst: 'GND', vss: 'GND', vdd: 'VCC' };

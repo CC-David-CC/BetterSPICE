@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Transistor monostable (one-shot)",
   "category": "Oscillators",
-  "description": "Q2 normally conducts through its 100 kΩ base resistor; a negative-going trigger turns Q2 off through C1, Q1 comes on, and C2 holds Q2 off until it recharges: one 0.69·R·C ≈ 70 ms output pulse per trigger.",
+  "description": "Q2 normally conducts through its 100 kΩ base resistor; a negative-going trigger turns Q2 off through C1, Q1 comes on, and C2 holds Q2 off until it recharges: one output pulse per trigger of 0.1 s · ln((5 + 4.25) / (5 − 0.65)) ≈ 75 ms (76 ms measured; the ideal 0.69·R·C is 69 ms, but the base sits 4.25 V below ground at the start, not 5 V, and turns on at 0.65 V).",
   "sim": {"dt":0.0001,"speed":0.05,"vRange":6,"simulate":{"stop":0.4,"maxStep":0.0002}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":5}},

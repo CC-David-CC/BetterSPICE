@@ -124,7 +124,7 @@ export default function (def) {
   });
 
   def({ slug: 'cockcroft-walton-x4', category: cat, name: 'Cockcroft-Walton multiplier, ×4',
-    description: 'Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops. Each stage adds 2 × V peak; watch the stage voltages ramp up one after another.',
+    description: 'Four diode-capacitor stages pump a 10 V peak, 10 kHz sine up to about 4 × 10 V minus the diode drops (37.6 V measured). Each stage adds 2 × V peak; watch the stage voltages ramp up one after another.',
     sim: { dt: 2e-7, speed: 2e-3, vRange: 40, simulate: { stop: 0.02, maxStep: 5e-7 } } }, c => {
     c.add('V1', 'vsin', [[2, 2], [2, 6]], { amp: 10, freq: 10000 });
     c.wire([2, 6], [2, 10], [6, 10]);

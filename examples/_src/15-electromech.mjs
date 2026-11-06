@@ -204,7 +204,7 @@ export default function (def) {
   });
 
   def({ slug: 'pptc-short-circuit', category: cat, name: 'Resettable PTC fuse tripping on a short',
-    description: 'F1 (PPTC, 0.5 A hold, 1 A trip) feeds a 47 Ω load from 12 V. At 2 s the fault switch S1 shorts the output: about 20 A flows for a few milliseconds until the polymer heats past its switching point, then F1 jumps to a high resistance and only a trickle keeps it hot. The short is removed at 4 s, but like a real polyfuse F1 stays latched: the load current alone keeps it hot (V load about 1 V). Only when the supply is switched off (5 to 6.5 s) does it cool down and reset, and the load gets its 12 V back.',
+    description: 'F1 (PPTC, 0.5 A hold, 1 A trip) feeds a 47 Ω load from 12 V. At 2 s the fault switch S1 shorts the output: a peak of about 28 A flows for a few milliseconds (about 7 ms above 5 A) until the polymer heats past its switching point, then F1 jumps to a high resistance and only a trickle keeps it hot. The short is removed at 4 s, but like a real polyfuse F1 stays latched: the load current alone keeps it hot (V load about 1 V). Only when the supply is switched off (5 to 6.5 s) does it cool down and reset, and the load gets its 12 V back.',
     sim: { dt: 1e-4, speed: 1, vRange: 12, simulate: { stop: 10, maxStep: 2e-3 } } }, c => {
     vert(c, 'VCC', 'vpwl', 2, 2, 14, { points: [[0, 12], [5, 12], [5.001, 0], [6.5, 0], [6.501, 12], [10, 12]] });
     horz(c, 'F1', 'pptc', 2, 2, 10, { ihold: 0.5, itrip: 1, r_min: 0.15, r1max: 0.6, t_trip: 0.1, vmax: 30 });

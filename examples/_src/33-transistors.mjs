@@ -28,7 +28,7 @@ export default function (def) {
   });
 
   def({ slug: 'common-base-amplifier', category: cat, name: 'Common-base amplifier',
-    description: 'The signal enters at the emitter and leaves at the collector while the base is held at AC ground by C2. The stage has high voltage gain (about gm·RC‖RL ≈ 120, non-inverting), a low input resistance (1/gm ≈ 26 Ω) and wide bandwidth: 5 mV in gives about 0.6 V out.',
+    description: 'The signal enters at the emitter and leaves at the collector while the base is held at AC ground by C2. The stage has high voltage gain (mid-band gm·RC‖RL ≈ 115, non-inverting), a low input resistance (1/gm ≈ 27 Ω) and wide bandwidth: at 1 kHz the 10 µF input capacitor (16 Ω) in series with that 27 Ω costs 14 %, so 5 mV in gives about 0.49 V out (gain about 98).',
     ac: ['V1', 100, 1e9], sim: SIM(2e-6, 4e-3, 12) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 12, 0, 1);
@@ -332,7 +332,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-schmitt-trigger', category: cat, name: 'Emitter-coupled Schmitt trigger',
-    description: 'Two transistors share RE; the divider from Q1\'s collector sets Q2\'s base. As the input triangle rises Q1 takes over and the output snaps low; on the way down it snaps back at a lower input level, so the two thresholds differ by about 0.7 V.',
+    description: 'Two transistors share RE; the divider from Q1\'s collector sets Q2\'s base. As the input triangle rises Q1 takes over and the output (Q2 collector) snaps high at an input of 5.4 V; on the way down it snaps back low at 3.6 V, so the two thresholds differ by about 1.8 V.',
     sim: SIM(2e-6, 4e-3, 13) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 12, 0, 1);
@@ -348,7 +348,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-phase-splitter', category: cat, name: 'Unity-gain phase splitter',
-    description: 'With RC = RE = 1 kΩ the same collector current gives opposite signals at the collector (inverted) and emitter (in phase), each about 0.95 of the input: a single-transistor way to drive a push-pull stage from one input.',
+    description: 'With RC = RE = 1 kΩ the same collector current gives opposite signals at the collector (inverted) and emitter (in phase), each about 0.98 of the input: a single-transistor way to drive a push-pull stage from one input.',
     sim: SIM(2e-6, 4e-3, 12) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 12, 0, 1);

@@ -5,7 +5,7 @@ export default function (def) {
   const A = (S, id, col, row, nets, p = OP) => S.p(id, 'opamp', col, row, 'r', nets, p, '3pin');
 
   def({ slug: 'voltage-follower', category: cat, name: 'Voltage follower (buffer)',
-    description: 'Unity-gain buffer: the output copies the input while drawing no current from it. A 10 kΩ source feeds a 1 kΩ load: directly the load would take 91% of the signal divided down to 0.09, with the follower the full signal arrives.',
+    description: 'Unity-gain buffer: the output copies the input while drawing no current from it. A 10 kΩ source feeds a 1 kΩ load: directly the load would get only 1 kΩ / 11 kΩ = 9 % of the signal (0.09 V for 1 V), with the follower the full signal arrives.',
     ac: ['V1', 10, 1e7], sim: SIM(2e-6, 4e-3, 2.5) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vsin', 'SRC', 0, { amp: 1, freq: 1000 }, 0, 0);
@@ -80,7 +80,7 @@ export default function (def) {
   });
 
   def({ slug: 'comparator-with-hysteresis', category: cat, name: 'Comparator with hysteresis (noise immunity)',
-    description: 'R1/R2 feed part of the output back to the + input, giving thresholds near ±0.5 V (5 V × 1 kΩ/10 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.',
+    description: 'R1/R2 feed part of the output back to the + input, giving thresholds of ±0.45 V (5 V × R2 / (R1 + R2) = 5 V × 1 kΩ / 11 kΩ). A 1 kHz triangle with 0.3 V of 30 kHz noise switches the output once per edge instead of chattering at each noisy crossing.',
     sim: SIM(1e-6, 3e-3, 6) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vfunc', 'M', 0, { wave: 'triangle', freq: 1000, vpp: 3, levels: 'centred' }, 0, 0);
@@ -145,7 +145,7 @@ export default function (def) {
   });
 
   def({ slug: 'sample-and-hold-opamp', category: cat, name: 'Sample-and-hold with op-amp buffers',
-    description: 'A switch driven by a short 10 µs pulse every 100 µs charges the 1 nF hold capacitor to the 500 Hz input; the output buffer holds the value between samples, giving a staircase that follows the sine. Droop is set by the 1 pA-class leakage.',
+    description: 'A switch driven by a short 15 µs pulse every 100 µs charges the 1 nF hold capacitor to the 1 kHz input; the output buffer holds the value between samples, giving a staircase that follows the sine. Droop is set by the 1 pA-class leakage.',
     sim: SIM(5e-7, 2e-3, 2.5) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 2, freq: 1000 }, 0, 0);
@@ -212,7 +212,7 @@ export default function (def) {
   });
 
   def({ slug: 'opamp-gbw-slew-limits', category: cat, name: 'Op-amp bandwidth and slew-rate limits',
-    description: 'Gain-of-10 amplifier built with a 1 MHz gain-bandwidth, 0.5 V/µs part: closed-loop bandwidth is 100 kHz, so a 200 kHz sine has less than half the gain. A 10 V p-p, 50 kHz sine needs 1.6 V/µs, more than the slew rate, and turns into a triangle.',
+    description: 'Inverting amplifier of gain -9 (noise gain 10) built with a 1 MHz gain-bandwidth, 0.5 V/µs part: closed-loop bandwidth is 100 kHz (the gain is down 3 dB there), so a 200 kHz sine has less than half the gain (0.45). A 10 V p-p, 50 kHz sine needs 1.6 V/µs, more than the slew rate, and turns into a triangle.',
     ac: ['V1', 1e3, 1e7], sim: SIM(2e-8, 6e-5, 12, 1e-5) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vsin', 'IN', 0, { amp: 0.5, freq: 50000 }, 0, 0);

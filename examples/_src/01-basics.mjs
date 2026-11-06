@@ -99,7 +99,7 @@ export default function (def) {
   });
 
   def({ slug: 'potentiometer-dimmer', category: cat, name: 'Potentiometer as adjustable divider',
-    description: 'The wiper of P1 picks any voltage between 0 and 9 V; Q1 is not needed, the LED is fed through R1 from the wiper. Change P1 pos from 0 to 1 and watch the LED current.',
+    description: 'The wiper of P1 picks any voltage between 0 and 9 V; there is no transistor: the LED is fed through R1 straight from the wiper (pos 0 is the 9 V end, pos 1 the ground end; at the default pos 0.7 the wiper is 2.1 V and the LED gets 0.3 mA). Change P1 pos from 0 to 1 and watch the LED current.',
     sim: { dt: 1e-5, speed: 1e-3, vRange: 9 } }, c => {
     c.wire([4, 12], [18, 12]);
     vert(c, 'V1', 'vdc', 4, 2, 12, { v: 9 });

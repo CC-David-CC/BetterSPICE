@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Op-amp bandwidth and slew-rate limits",
   "category": "Op-amp circuits",
-  "description": "Gain-of-10 amplifier built with a 1 MHz gain-bandwidth, 0.5 V/µs part: closed-loop bandwidth is 100 kHz, so a 200 kHz sine has less than half the gain. A 10 V p-p, 50 kHz sine needs 1.6 V/µs, more than the slew rate, and turns into a triangle.",
+  "description": "Inverting amplifier of gain -9 (noise gain 10) built with a 1 MHz gain-bandwidth, 0.5 V/µs part: closed-loop bandwidth is 100 kHz (the gain is down 3 dB there), so a 200 kHz sine has less than half the gain (0.45). A 10 V p-p, 50 kHz sine needs 1.6 V/µs, more than the slew rate, and turns into a triangle.",
   "sim": {"dt":2e-8,"speed":0.00001,"vRange":12,"simulate":{"stop":0.00006,"maxStep":4e-8},"ac":{"source":"V1","fStart":1000,"fStop":10000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[8,16],[8,20]],"p":{"amp":0.5,"freq":50000}},

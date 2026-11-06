@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "555 as a Schmitt trigger",
   "category": "Oscillators",
-  "description": "Trigger and threshold inputs joined: the output goes high below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V), so the noisy 5 V p-p input sine becomes a clean inverted square wave with 1.7 V of hysteresis.",
+  "description": "Trigger and threshold inputs joined: the output goes high below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V), so the noisy 4 V p-p input sine (0.5 to 4.5 V) becomes a clean inverted square wave with 1.7 V of hysteresis (the bipolar 555 output is 3.3 V when high, 1.7 V below VCC).",
   "sim": {"dt":0.000001,"speed":0.0003333333333333333,"vRange":6,"simulate":{"stop":0.004,"maxStep":0.000002}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":5}},

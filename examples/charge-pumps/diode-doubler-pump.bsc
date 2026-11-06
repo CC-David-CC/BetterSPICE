@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Charge-pump doubler from a logic clock",
   "category": "Charge pumps",
-  "description": "D1 charges the flying cap C1 to 5 V; when the clock goes high it stacks C1 on top of the 5 V rail and D2 delivers about 9.4 V into CO. The output ripple depends on the 1 kΩ load and the 100 kHz clock.",
+  "description": "D1 charges the flying cap C1 to 5 V; when the clock goes high it stacks C1 on top of the 5 V rail and D2 delivers about 9.5 V (9.54 V measured) into CO. The output ripple depends on the 1 kΩ load and the 100 kHz clock.",
   "sim": {"dt":2e-8,"speed":0.0002,"vRange":10,"simulate":{"stop":0.002,"maxStep":5e-8}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,4],[2,8]],"p":{"v":5}},

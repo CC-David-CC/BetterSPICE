@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Sample-and-hold with op-amp buffers",
   "category": "Op-amp circuits",
-  "description": "A switch driven by a short 10 µs pulse every 100 µs charges the 1 nF hold capacitor to the 500 Hz input; the output buffer holds the value between samples, giving a staircase that follows the sine. Droop is set by the 1 pA-class leakage.",
+  "description": "A switch driven by a short 15 µs pulse every 100 µs charges the 1 nF hold capacitor to the 1 kHz input; the output buffer holds the value between samples, giving a staircase that follows the sine. Droop is set by the 1 pA-class leakage.",
   "sim": {"dt":5e-7,"speed":0.00016666666666666666,"vRange":2.5,"simulate":{"stop":0.002,"maxStep":0.000001}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[8,10],[8,14]],"p":{"amp":2,"freq":1000}},

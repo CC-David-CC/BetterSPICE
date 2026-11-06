@@ -13,7 +13,7 @@ export default function (def0) {
   const cat = 'Audio';
 
   def({ slug: 'jfet-guitar-input-buffer', category: cat, name: 'JFET source-follower input buffer for a guitar',
-    description: 'Guitar pickups need a very high input impedance. A JFET source follower (1 MΩ gate resistor, 4.7 kΩ source resistor) loads the pickup with 1 MΩ and still drives the next stage with a low impedance. The gain is slightly below one (about 0.85) and the stage adds no phase inversion. The input is a 440 Hz, 0.5 V tone.',
+    description: 'Guitar pickups need a very high input impedance. A JFET source follower (1 MΩ gate resistor, 4.7 kΩ source resistor) loads the pickup with 1 MΩ and still drives the next stage with a low impedance. The gain is slightly below one (about 0.83) and the stage adds no phase inversion. The input is a 440 Hz, 0.5 V tone.',
     sim: sim(10e-3, 1e-3, 1e-5, 9) }, L => {
     L.vdc('VS', 3, 4, 9, 'V9'); sine(L, 'VI', 9, 4, 'IN', 0.5, 440);
     L.two('CI', 'cap', [20, 14], 'r', 6, { c: 22e-9 }, undefined, ['IN', 'G']);
@@ -88,7 +88,7 @@ export default function (def0) {
   });
 
   def({ slug: 'headphone-amplifier-buffer', category: cat, name: 'Headphone amplifier: op-amp buffer with an output resistor',
-    description: 'A unity-gain op-amp buffer drives 32 Ω headphones through a 47 Ω series resistor, which isolates the op-amp from cable capacitance and limits the current. The resistor and the headphone form a divider, so the headphone voltage is 32 / (47 + 32) = 0.41 of the buffer output: a 1 V peak input gives 0.41 V peak and about 5 mW of power per ear.',
+    description: 'A unity-gain op-amp buffer drives 32 Ω headphones through a 47 Ω series resistor, which isolates the op-amp from cable capacitance and limits the current. The resistor and the headphone form a divider, so the headphone voltage is 32 / (47 + 32) = 0.41 of the buffer output: a 1 V peak input gives 0.41 V peak and about 5 mW of peak power per ear (2.6 mW average).',
     sim: sim(4e-3, 4e-4, 4e-6) }, L => {
     sine(L, 'VI', 3, 4, 'IN', 1, 1000);
     oa(L, 'U1', [24, 18], 'IN', 'OUT', 'OUT');
@@ -112,7 +112,7 @@ export default function (def0) {
   });
 
   def({ slug: 'diode-soft-limiter', category: cat, name: 'Diode limiter protecting an audio input',
-    description: 'Two anti-parallel silicon diodes to ground after a 1 kΩ series resistor limit any signal to about ±0.6 V: below that they hardly conduct and the signal passes unchanged, above it they shunt the excess to ground. A 2 V tone at the input is clipped to ±0.6 V; the same trick, with LEDs or Schottky diodes, protects ADC and microphone inputs.',
+    description: 'Two anti-parallel silicon diodes to ground after a 1 kΩ series resistor limit any signal to about ±0.66 V: below that they hardly conduct and the signal passes unchanged, above it they shunt the excess to ground. A 2 V tone at the input is clipped to ±0.66 V; the same trick, with LEDs or Schottky diodes, protects ADC and microphone inputs.',
     sim: sim(4e-3, 4e-4, 4e-6) }, L => {
     sine(L, 'VI', 3, 4, 'IN', 2, 1000);
     L.two('R1', 'res', [14, 12], 'r', 6, { r: 1000 }, undefined, ['IN', 'OUT']);

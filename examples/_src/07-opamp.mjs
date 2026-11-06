@@ -169,7 +169,7 @@ export default function (def) {
   });
 
   def({ slug: 'schmitt-trigger', category: cat, name: 'Inverting Schmitt trigger',
-    description: 'RF and R2 feed half the output back to the + input, so the switching thresholds are ±6.75 V. The noisy sine crosses zero many times, but the output flips only once per half-cycle: hysteresis ignores the 5 kHz noise.',
+    description: 'RF and R2 feed half the output back to the + input, so the switching thresholds are ±6.65 V (half of the ±13.3 V output swing). The noisy sine crosses zero many times, but the output flips only once per half-cycle: hysteresis ignores the 5 kHz noise.',
     sim: S(1e-2, 15, 0.05) }, c => {
     c.add('V1', 'vsin', [[2, 6], [2, 10]], { amp: 10, freq: 100 });
     c.add('V2', 'vsin', [[2, 10], [2, 14]], { amp: 1.5, freq: 5000 });

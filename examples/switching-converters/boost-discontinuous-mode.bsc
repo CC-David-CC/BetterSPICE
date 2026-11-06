@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Boost converter in discontinuous mode (light load)",
   "category": "Switching converters",
-  "description": "With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V → 16 V) because energy per cycle is fixed and has nowhere else to go.",
+  "description": "With only 4.7 µH and a 50 Ω load the boost inductor current reaches zero each cycle and the drain rings freely until M1 switches again. The output rises well above Vin/(1 − D) (here about 5 V → 20 V once settled, 20.9 V from the discontinuous-mode formula; the 0.8 ms run shows it still rising, at 17 V) because energy per cycle is fixed and has nowhere else to go.",
   "sim": {"dt":5e-8,"speed":0.00008,"vRange":22,"simulate":{"stop":0.0008,"maxStep":1e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[10,15],[10,19]],"p":{"v":5}},

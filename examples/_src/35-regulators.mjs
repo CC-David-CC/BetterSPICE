@@ -18,7 +18,7 @@ export default function (def) {
   });
 
   def({ slug: 'lm317-constant-current-source', category: cat, name: 'LM317 as a 10 mA constant-current source',
-    description: 'Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at about 10 mA until the input headroom runs out.',
+    description: 'Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at 10.0 mA over the whole sweep; with 12 V in and a 2 V dropout it would only fall once the load passes about 8.75 V, beyond the sweep.',
     sim: SIM(1e-4, 0.04, 14, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 12, 0, 0.5);
@@ -45,7 +45,7 @@ export default function (def) {
   });
 
   def({ slug: 'series-regulator-current-limit', category: cat, name: 'Series regulator with transistor current limit',
-    description: 'A zener-referenced emitter follower (6.8 V reference gives about 6 V out) with a 4.7 Ω sense resistor: when the load current produces 0.7 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.',
+    description: 'A zener-referenced emitter follower (6.8 V reference gives about 6.1 V at the emitter and 5.8 V out at light load, after the base-emitter drop and the drop across RS) with a 4.7 Ω sense resistor: when the load current produces 0.7 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.',
     sim: SIM(5e-6, 0.02, 14, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 12, 0, 0.5);

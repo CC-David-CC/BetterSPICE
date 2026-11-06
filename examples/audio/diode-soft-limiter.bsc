@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Diode limiter protecting an audio input",
   "category": "Audio",
-  "description": "Two anti-parallel silicon diodes to ground after a 1 kΩ series resistor limit any signal to about ±0.6 V: below that they hardly conduct and the signal passes unchanged, above it they shunt the excess to ground. A 2 V tone at the input is clipped to ±0.6 V; the same trick, with LEDs or Schottky diodes, protects ADC and microphone inputs.",
+  "description": "Two anti-parallel silicon diodes to ground after a 1 kΩ series resistor limit any signal to about ±0.66 V: below that they hardly conduct and the signal passes unchanged, above it they shunt the excess to ground. A 2 V tone at the input is clipped to ±0.66 V; the same trick, with LEDs or Schottky diodes, protects ADC and microphone inputs.",
   "sim": {"dt":0.000004,"speed":0.0004,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.000009999999999999999}},
   "parts": [
     {"id":"VI","type":"vsin","pins":[[4,12],[4,16]],"p":{"amp":2,"freq":1000,"offset":0}},

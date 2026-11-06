@@ -61,7 +61,7 @@ export default function (def) {
   });
 
   def({ slug: 'cockcroft-walton-x6', category: cat, name: 'Cockcroft-Walton multiplier, six stages',
-    description: 'Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops, taking about 25 cycles to climb. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.',
+    description: 'Six diodes and six capacitors in the classic ladder: at no load the output approaches 6 × 5 V = 30 V, minus the diode drops (about 26 V), taking about 45 cycles (9 ms) to climb to 90 % of that; the 20 ms run ends at 25 V, still creeping up. Each extra stage adds 2 Vpeak but also adds output resistance and ripple.',
     sim: SIM(2e-6, 2e-2, 36, 2e-3) }, c => {
     const S = sch(c, { W: 8, H: 14 });
     S.V('V1', 'vsin', 'DRV', 0, { amp: 5, freq: 5000 }, 0, 0);
@@ -217,7 +217,7 @@ export default function (def) {
   });
 
   def({ slug: 'diode-reverse-recovery', category: cat, name: 'Diode reverse recovery',
-    description: 'A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge makes the current reverse for about tt before it turns off; the Schottky shows only a small junction-capacitance spike.',
+    description: 'A ±5 V square wave switches a rectifier diode with transit time tt = 200 ns from forward conduction to reverse bias. The stored charge keeps the reverse current flowing at about 11 mA (limited by the 500 Ω) for roughly 130 ns, of the order of tt, before the diode turns off; the Schottky has no stored charge, so its reverse current, also about 10 mA at first because the 500 Ω sets it, is only the junction capacitance discharging and is gone in about 75 ns.',
     sim: SIM(2e-9, 4e-6, 12, 1e-6) }, c => {
     const S = sch(c, { W: 12 });
     S.V('V1', 'vpulse', 'IN', 0, { v1: -5, v2: 5, width: 1e-6, period: 2e-6, rise: 1e-9, fall: 1e-9 }, 0, 0);
@@ -229,7 +229,7 @@ export default function (def) {
   });
 
   def({ slug: 'bridge-lc-choke-input-filter', category: cat, name: 'Full-wave rectifier with LC (choke-input) filter',
-    description: 'A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (about 0.64 Vpeak) with little ripple, unlike a capacitor-input filter.',
+    description: 'A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (0.64 Vpeak = 12.7 V ideal) with little ripple, unlike a capacitor-input filter; here it settles at 10.5 V with about 1 V p-p of ripple, after two diode drops of about 0.85 V and the 1 Ω resistance of L1.',
     sim: SIM(1e-4, 0.25, 16, 0.02) }, c => {
     const S = sch(c, { W: 14, H: 12 });
     S.V('V1', 'vsin', 'AC1', 'AC2', { amp: 20, freq: 50 }, 0, 0);

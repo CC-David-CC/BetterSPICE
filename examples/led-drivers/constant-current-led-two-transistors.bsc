@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Constant-current LED driver from two transistors",
   "category": "LED drivers",
-  "description": "Q2 senses the voltage across the 33 Ω resistor and steals base drive from the pass transistor Q1 as soon as it reaches 0.6 V, so the current settles at 0.6 V / 33 Ω ≈ 18 mA whatever the supply does. The supply ramps from 6 V to 15 V: a plain resistor would change the LED current by a factor of three, this circuit by a few percent.",
+  "description": "Q2 senses the voltage across the 33 Ω resistor and steals base drive from the pass transistor Q1 as soon as it reaches its base-emitter voltage (0.65 to 0.68 V at this current), so the current settles at about 0.67 V / 33 Ω ≈ 20 mA whatever the supply does. The supply ramps from 6 V to 15 V: a plain resistor would change the LED current by a factor of three, this circuit by a few percent (19.5 to 20.4 mA over the ramp).",
   "sim": {"dt":0.00001,"speed":0.001,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000025}},
   "parts": [
     {"id":"VS","type":"vpwl","pins":[[8,6],[8,10]],"p":{"points":[[0,6],[0.01,15]]}},

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Full-wave rectifier with LC (choke-input) filter",
   "category": "Diode circuits",
-  "description": "A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (about 0.64 Vpeak) with little ripple, unlike a capacitor-input filter.",
+  "description": "A full-wave rectified 50 Hz source into L1 = 100 mH and C1 = 470 µF. The inductor smooths the current so the diodes conduct for nearly the whole cycle and the output is close to the average (0.64 Vpeak = 12.7 V ideal) with little ripple, unlike a capacitor-input filter; here it settles at 10.5 V with about 1 V p-p of ripple, after two diode drops of about 0.85 V and the 1 Ω resistance of L1.",
   "sim": {"dt":0.0001,"speed":0.02,"vRange":16,"simulate":{"stop":0.25,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":20,"freq":50}},

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Emitter follower (common collector)",
   "category": "Transistor amplifiers",
-  "description": "The emitter follows the base one V_BE lower with a gain just under 1, but the source now only supplies the base current: the 1 kΩ load is driven from a 47 kΩ-impedance source with almost no loss.",
+  "description": "The emitter follows the base one V_BE lower with a gain just under 1, but the source now only supplies the base current: the 1 kΩ load is driven from a 47 kΩ-impedance source with almost no loss. With the 2 V peak input of this run the 2.4 mA bias cannot supply the 2.9 mA that the 2.2 kΩ || 1 kΩ load needs on the negative half, so those peaks flatten at about -1.6 V (the positive peaks reach +1.97 V).",
   "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},

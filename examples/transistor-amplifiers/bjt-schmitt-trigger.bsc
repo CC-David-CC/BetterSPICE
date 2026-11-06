@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Emitter-coupled Schmitt trigger",
   "category": "Transistor amplifiers",
-  "description": "Two transistors share RE; the divider from Q1's collector sets Q2's base. As the input triangle rises Q1 takes over and the output snaps low; on the way down it snaps back at a lower input level, so the two thresholds differ by about 0.7 V.",
+  "description": "Two transistors share RE; the divider from Q1's collector sets Q2's base. As the input triangle rises Q1 takes over and the output (Q2 collector) snaps high at an input of 5.4 V; on the way down it snaps back low at 3.6 V, so the two thresholds differ by about 1.8 V.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":13,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,29],[8,33]],"p":{"v":12}},

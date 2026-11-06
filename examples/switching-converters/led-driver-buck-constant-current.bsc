@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Buck constant-current LED driver",
   "category": "Switching converters",
-  "description": "A hysteretic LED-driver controller regulates the voltage across the 0.4 Ω sense resistor to 0.2 V, so the string of three LEDs carries a constant current of about 400 mA although the 24 V input varies between 20 and 28 V. The inductor current is a triangle around that value.",
+  "description": "A hysteretic LED-driver controller limits the voltage across the 0.4 Ω sense resistor to a 0.2 V peak (0.5 A) and lets it fall to about 0.1 V (0.25 A) before switching on again, so the string of three LEDs carries an average current of about 400 mA although the 24 V input varies between 20 and 28 V. The inductor current is a triangle between 0.25 and 0.5 A.",
   "sim": {"dt":1e-7,"speed":0.0001,"vRange":30,"simulate":{"stop":0.0015,"maxStep":1e-7}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,20],[8,24]],"p":{"wave":"triangle","freq":1000,"vpp":8,"levels":"custom","offset":24}},

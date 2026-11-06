@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Thevenin (split) termination to 3.3 V and ground",
   "category": "Transmission lines",
-  "description": "Two 100 Ω resistors from the far end to 3.3 V and to ground present 50 Ω to the line and bias the idle level at 1.65 V. Edges are absorbed (no ringing at the receiver), at the cost of 33 mA of static current from the 3.3 V rail.",
+  "description": "Two 100 Ω resistors from the far end to 3.3 V and to ground present 50 Ω to the line and bias the idle level at 1.65 V. Edges are absorbed (no ringing at the receiver), at the cost of static current from the 3.3 V rail: 30 mA while the 10 Ω driver holds the line low, 2.8 mA while it holds it high (17 mA on average).",
   "sim": {"dt":2e-11,"speed":1.6666666666666665e-9,"vRange":4,"simulate":{"stop":5e-8,"maxStep":2e-11}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[10,29],[10,33]],"p":{"v":3.3}},

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "CLC pi filter on a 12 V rail",
   "category": "Filters",
-  "description": "C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple (resonance near 1.6 kHz, far below the ripple). R1 damps the inductor; watch the ripple fall by roughly 50 dB.",
+  "description": "C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple (resonance near 1.6 kHz, far below the ripple). RD (100 Ω across L1) damps the inductor; watch the ripple fall by about 40 dB (the 12.5 Ω of L1 in parallel with RD against the 0.13 Ω of C2 and its ESR at 20 kHz).",
   "sim": {"dt":2e-7,"speed":0.00016666666666666666,"vRange":14,"simulate":{"stop":0.002,"maxStep":4e-7},"ac":{"source":"V2","fStart":100,"fStop":1000000,"ppd":20}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":12}},

@@ -7,7 +7,7 @@ export default function (def) {
   const cat = 'Sensors';
 
   def({ slug: 'wheatstone-strain-gauge', category: cat, name: 'Wheatstone bridge strain gauge with amplifier',
-    description: 'Three 1 kΩ resistors and a 1 kΩ strain gauge (RG, here strained to 1002 Ω) form a bridge on 5 V. The 2.5 mV imbalance is amplified ×100 by the difference amplifier to about 0.25 V. Edit RG to see the output follow the strain; equal resistors give 0 V.',
+    description: 'Three 1 kΩ resistors and a 1 kΩ strain gauge (RG, here strained to 1002 Ω) form a bridge on 5 V. The 2.5 mV imbalance is amplified by the difference amplifier (RF / RA = 100, but 95 in practice because the 500 Ω output resistance of the bridge adds to the 10 kΩ input resistors) to about 0.24 V. Edit RG to see the output follow the strain; equal resistors give 0 V.',
     sim: { dt: 1e-5, speed: 1e-2, vRange: 5 } }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 18, { v: 5 });
     c.wire([2, 2], [12, 2]); c.wire([2, 18], [12, 18]);

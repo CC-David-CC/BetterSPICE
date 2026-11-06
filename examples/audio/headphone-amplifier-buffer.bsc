@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Headphone amplifier: op-amp buffer with an output resistor",
   "category": "Audio",
-  "description": "A unity-gain op-amp buffer drives 32 Ω headphones through a 47 Ω series resistor, which isolates the op-amp from cable capacitance and limits the current. The resistor and the headphone form a divider, so the headphone voltage is 32 / (47 + 32) = 0.41 of the buffer output: a 1 V peak input gives 0.41 V peak and about 5 mW of power per ear.",
+  "description": "A unity-gain op-amp buffer drives 32 Ω headphones through a 47 Ω series resistor, which isolates the op-amp from cable capacitance and limits the current. The resistor and the headphone form a divider, so the headphone voltage is 32 / (47 + 32) = 0.41 of the buffer output: a 1 V peak input gives 0.41 V peak and about 5 mW of peak power per ear (2.6 mW average).",
   "sim": {"dt":0.000004,"speed":0.0004,"vRange":5,"simulate":{"stop":0.004,"maxStep":0.000009999999999999999}},
   "parts": [
     {"id":"VI","type":"vsin","pins":[[11,15],[11,19]],"p":{"amp":1,"freq":1000,"offset":0}},

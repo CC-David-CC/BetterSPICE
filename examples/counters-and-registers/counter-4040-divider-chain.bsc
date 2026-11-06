@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "12-stage ripple counter CD4040 divider chain",
   "category": "Counters and registers",
-  "description": "The CD4040 divides its clock by 2 at Q1, by 4 at Q2, up to 4096 at Q12. A 4 kHz clock gives 2 kHz, 1 kHz, 500 Hz, 250 Hz ... on the successive outputs; the LEDs on Q4 to Q7 blink at the slower rates. Reset (RST) is held low.",
+  "description": "The CD4040 divides its clock by 2 at Q1, by 4 at Q2, up to 4096 at Q12. A 4 kHz clock gives 2 kHz, 1 kHz, 500 Hz, 250 Hz ... on the successive outputs; the LEDs on Q3 to Q8 blink at 500 Hz down to 15.6 Hz. Reset (RST) is held low.",
   "sim": {"dt":0.00001,"speed":0.004,"vRange":5,"simulate":{"stop":0.064,"maxStep":0.00002}},
   "parts": [
     {"id":"VC","type":"vsquare","pins":[[21,13],[21,17]],"p":{"vlo":0,"vhi":5,"freq":4000}},

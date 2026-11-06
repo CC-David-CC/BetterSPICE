@@ -31,7 +31,7 @@ export default function (def) {
   });
 
   def({ slug: 'ldr-night-light', category: cat, name: 'LDR night light',
-    description: 'The LDR (15 kΩ at 10 lux, γ 0.7) and R1 divide 5 V; at night (lux = 2) the LDR is about 46 kΩ and V light falls to 0.9 V, below the 2 V reference, so the comparator output goes high and the LED turns on. Set the LDR’s lux to 100 (daylight, about 3 kΩ): V light rises to 3.8 V and the light goes off.',
+    description: 'The LDR (15 kΩ at 10 lux, γ 0.7) and R1 divide 5 V; at night (lux = 2) the LDR is about 44 kΩ (46 kΩ from the power law, less the 1 MΩ dark resistance in parallel) and V light falls to 0.92 V, below the 2 V reference, so the comparator output goes high and the LED turns on. Set the LDR’s lux to 100 (daylight, about 3 kΩ): V light rises to 3.8 V and the light goes off.',
     sim: { dt: 1e-5, speed: 0.01, vRange: 5, simulate: { stop: 0.05, maxStep: 5e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 4, 22, { v: 5 });
     c.label('V5', [2, 4]);

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Wheatstone bridge strain gauge with amplifier",
   "category": "Sensors",
-  "description": "Three 1 kΩ resistors and a 1 kΩ strain gauge (RG, here strained to 1002 Ω) form a bridge on 5 V. The 2.5 mV imbalance is amplified ×100 by the difference amplifier to about 0.25 V. Edit RG to see the output follow the strain; equal resistors give 0 V.",
+  "description": "Three 1 kΩ resistors and a 1 kΩ strain gauge (RG, here strained to 1002 Ω) form a bridge on 5 V. The 2.5 mV imbalance is amplified by the difference amplifier (RF / RA = 100, but 95 in practice because the 500 Ω output resistance of the bridge adds to the 10 kΩ input resistors) to about 0.24 V. Edit RG to see the output follow the strain; equal resistors give 0 V.",
   "sim": {"dt":0.00001,"speed":0.01,"vRange":5},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":5}},

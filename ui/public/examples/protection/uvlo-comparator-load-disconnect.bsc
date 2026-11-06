@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Undervoltage lockout with hysteresis (load disconnect)",
   "category": "Protection",
-  "description": "A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.5 V and opens again below about 8.2 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.",
+  "description": "A comparator watches the battery through a divider and feedback resistor Rh: the load switch closes only above about 9.2 V and opens again below about 8.8 V, so a sagging battery cannot make the load chatter on and off. The supply sweeps 6-12 V and back.",
   "sim": {"dt":0.00005,"speed":0.01,"vRange":14,"simulate":{"stop":0.1,"maxStep":0.0001}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,28],[8,32]],"p":{"wave":"triangle","freq":10,"vpp":6,"levels":"custom","offset":9}},

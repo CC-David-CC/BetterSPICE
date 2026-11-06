@@ -9,7 +9,7 @@ export default function (def0) {
   const cat = 'LED drivers';
 
   def({ slug: 'constant-current-led-two-transistors', category: cat, name: 'Constant-current LED driver from two transistors',
-    description: 'Q2 senses the voltage across the 33 Ω resistor and steals base drive from the pass transistor Q1 as soon as it reaches 0.6 V, so the current settles at 0.6 V / 33 Ω ≈ 18 mA whatever the supply does. The supply ramps from 6 V to 15 V: a plain resistor would change the LED current by a factor of three, this circuit by a few percent.',
+    description: 'Q2 senses the voltage across the 33 Ω resistor and steals base drive from the pass transistor Q1 as soon as it reaches its base-emitter voltage (0.65 to 0.68 V at this current), so the current settles at about 0.67 V / 33 Ω ≈ 20 mA whatever the supply does. The supply ramps from 6 V to 15 V: a plain resistor would change the LED current by a factor of three, this circuit by a few percent (19.5 to 20.4 mA over the ramp).',
     sim: sim(10e-3, 1e-3, 1e-5) }, L => {
     L.vpl('VS', 3, 4, 'VIN', [[0, 6], [10e-3, 15]]);
     L.two('D1', 'led', [24, 6], 'd', 6, { color: 'red' }, undefined, ['VIN', 'C1']);
@@ -48,7 +48,7 @@ export default function (def0) {
   });
 
   def({ slug: 'bicolor-led-polarity-drive', category: cat, name: 'Bicolor LED driven by polarity reversal',
-    description: 'A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while OUT1 is high, green while OUT2 is, and an alternating 2 Hz-style flash if the clock is slow.',
+    description: 'A two-lead bicolor LED holds a red and a green LED back to back, so the colour depends on the polarity of the voltage across it. Two gate outputs driven in opposite phase swing the voltage across the 330 Ω and the pair both ways: red while P1 is high, green while P2 is. The clock is 200 Hz here, so the two colours blend; slow it to about 2 Hz to see them alternate.',
     sim: sim(10e-3, 1e-3, 1e-5, 5) }, L => {
     L.vsq('VC', 3, 4, 'CLK', 200);
     L.gate('G1', 'buf', [20, 16], ['CLK', 'P1']);

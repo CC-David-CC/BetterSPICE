@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Unity-gain phase splitter",
   "category": "Transistor amplifiers",
-  "description": "With RC = RE = 1 kΩ the same collector current gives opposite signals at the collector (inverted) and emitter (in phase), each about 0.95 of the input: a single-transistor way to drive a push-pull stage from one input.",
+  "description": "With RC = RE = 1 kΩ the same collector current gives opposite signals at the collector (inverted) and emitter (in phase), each about 0.98 of the input: a single-transistor way to drive a push-pull stage from one input.",
   "sim": {"dt":0.000002,"speed":0.0003333333333333333,"vRange":12,"simulate":{"stop":0.004,"maxStep":0.000004}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,27],[8,31]],"p":{"v":12}},

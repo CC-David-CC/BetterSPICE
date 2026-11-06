@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Series regulator with transistor current limit",
   "category": "Linear regulators",
-  "description": "A zener-referenced emitter follower (6.8 V reference gives about 6 V out) with a 4.7 Ω sense resistor: when the load current produces 0.7 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.",
+  "description": "A zener-referenced emitter follower (6.8 V reference gives about 6.1 V at the emitter and 5.8 V out at light load, after the base-emitter drop and the drop across RS) with a 4.7 Ω sense resistor: when the load current produces 0.7 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.",
   "sim": {"dt":0.000005,"speed":0.002,"vRange":14,"simulate":{"stop":0.02,"maxStep":0.00001}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":12}},

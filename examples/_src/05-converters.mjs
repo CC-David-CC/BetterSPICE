@@ -64,7 +64,7 @@ export default function (def) {
   });
 
   def({ slug: 'boost-5v-to-12v', category: cat, name: 'Boost converter, 5 V to 12 V',
-    description: 'While M1 is on, L1 stores energy from 5 V; when it turns off the inductor voltage adds to the input and D1 delivers it to C1. 60 % duty gives Vout = Vin / (1 − D) ≈ 12 V at 250 mA.',
+    description: 'While M1 is on, L1 stores energy from 5 V; when it turns off the inductor voltage adds to the input and D1 delivers it to C1. 60 % duty gives Vout = Vin / (1 − D) = 12.5 V ideal, 12.4 V settled (the switch and inductor losses), at about 250 mA.',
     sim: SIM(14) }, c => {
     vert(c, 'V1', 'vdc', 2, 2, 14, { v: 5 });
     horz(c, 'L1', 'ind', 2, 2, 12, { l: 22e-6, dcr: 0.02 });

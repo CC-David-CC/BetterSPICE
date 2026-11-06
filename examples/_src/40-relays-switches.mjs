@@ -56,7 +56,7 @@ export default function (def0) {
   });
 
   def({ slug: 'relay-buzzer-self-interrupting', category: cat, name: 'Relay buzzer (self-interrupting coil)',
-    description: 'The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (a few kilohertz in this model). It is how the first electric doorbells buzzed.',
+    description: 'The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (about 2.5 kHz in this model). It is how the first electric doorbells buzzed.',
     sim: sim(20e-3, 2e-3, 4e-6) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12');
     relay(L, 'K1', [30, 22], 'spst_nc', 'V12', 'COILN', ['COILN', 'GND'], { t_op: 5e-3, t_rel: 3e-3 });

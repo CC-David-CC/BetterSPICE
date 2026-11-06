@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "JFET source-follower input buffer for a guitar",
   "category": "Audio",
-  "description": "Guitar pickups need a very high input impedance. A JFET source follower (1 MΩ gate resistor, 4.7 kΩ source resistor) loads the pickup with 1 MΩ and still drives the next stage with a low impedance. The gain is slightly below one (about 0.85) and the stage adds no phase inversion. The input is a 440 Hz, 0.5 V tone.",
+  "description": "Guitar pickups need a very high input impedance. A JFET source follower (1 MΩ gate resistor, 4.7 kΩ source resistor) loads the pickup with 1 MΩ and still drives the next stage with a low impedance. The gain is slightly below one (about 0.83) and the stage adds no phase inversion. The input is a 440 Hz, 0.5 V tone.",
   "sim": {"dt":0.00001,"speed":0.001,"vRange":9,"simulate":{"stop":0.01,"maxStep":0.000025}},
   "parts": [
     {"id":"VS","type":"vdc","pins":[[10,14],[10,18]],"p":{"v":9}},

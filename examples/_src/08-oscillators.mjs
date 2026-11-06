@@ -7,7 +7,7 @@ export default function (def) {
   const cat = 'Oscillators';
 
   def({ slug: 'wien-bridge', category: cat, name: 'Wien-bridge oscillator with diode amplitude control',
-    description: 'The R1-C1 / R2-C2 network has zero phase shift at f = 1/(2πRC) ≈ 1 kHz with a loss of 3. The amplifier gain starts at 3.5 so oscillation builds up from C1’s small initial charge; D1 and D2 then shunt RF2 and settle the gain at 3, giving a clean sine of about 2 V.',
+    description: 'The R1-C1 / R2-C2 network has zero phase shift at f = 1/(2πRC) ≈ 1 kHz with a loss of 3. The amplifier gain starts at 3.5 so oscillation builds up from C1’s small initial charge; D1 and D2 then shunt RF2 and settle the gain at 3, giving a clean sine of about 3.2 V peak (2.4 V peak at the + input).',
     sim: { dt: 5e-7, speed: 2e-3, vRange: 4, simulate: { stop: 0.05, maxStep: 1e-6 } } }, c => {
     c.wire([8, 2], [14, 2]);
     horz(c, 'C1', 'cap', 2, 14, 20, { c: 16e-9, ic: 0.5 });
@@ -37,7 +37,7 @@ export default function (def) {
   });
 
   def({ slug: 'rc-phase-shift', category: cat, name: 'RC phase-shift oscillator',
-    description: 'Three RC high-pass sections shift the phase by 180° at f = 1/(2πRC√6) ≈ 650 Hz and attenuate by 29; the inverting amplifier (gain −33) adds the other 180° and makes up the loss. The output grows until the op-amp limits it.',
+    description: 'Three RC high-pass sections shift the phase by 180° at f = 1/(2πRC√6) ≈ 650 Hz (the simulated op-amp, with its own phase lag and clipped output, oscillates at about 617 Hz) and attenuate by 29; the inverting amplifier (gain −33) adds the other 180° and makes up the loss. The output grows until the op-amp limits it.',
     sim: { dt: 5e-7, speed: 2e-3, vRange: 15, simulate: { stop: 0.05, maxStep: 1e-6 } } }, c => {
     c.wire([6, 5], [6, 0], [32, 0], [32, 6]);
     horz(c, 'C1', 'cap', 5, 6, 10, { c: 10e-9, ic: 0.1 });

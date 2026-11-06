@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Relay buzzer (self-interrupting coil)",
   "category": "Electromechanical",
-  "description": "The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (a few kilohertz in this model). It is how the first electric doorbells buzzed.",
+  "description": "The coil current runs through the relay’s own normally-closed contact: when the relay pulls in, the contact opens and cuts the current, the armature falls back, the contact closes again, and the cycle repeats: an electromechanical oscillator whose pitch is set by the armature’s motion and the coil’s L/R time (about 2.5 kHz in this model). It is how the first electric doorbells buzzed.",
   "sim": {"dt":0.000004,"speed":0.002,"vRange":12,"simulate":{"stop":0.02,"maxStep":0.000009999999999999999}},
   "parts": [
     {"id":"V12","type":"vdc","pins":[[12,19],[12,23]],"p":{"v":12}},

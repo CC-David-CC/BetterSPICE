@@ -56,7 +56,7 @@ export default function (def) {
   });
 
   def({ slug: 'fuse-blow-on-short', category: cat, name: 'Fast fuse blowing on a short circuit',
-    description: 'F1, a 1 A fast-acting fuse, carries the 0.5 A load current indefinitely. At 20 ms S1 shorts the output: about 20 A flows (limited by the 0.5 Ω source resistance), the fuse element reaches its melting I²t of 0.7 A²s within about 3 ms and opens for good (W_FUSE_BLOWN in the Console). Click F1 to replace it.',
+    description: 'F1, a 1 A fast-acting fuse, carries the 0.5 A load current indefinitely. At 20 ms S1 shorts the output: about 19 A flows (12 V limited by the 0.5 Ω source resistance and the fuse and switch resistance), the fuse element reaches its melting I²t of 0.7 A²s within about 3 ms and opens for good (W_FUSE_BLOWN in the Console). Click F1 to replace it.',
     sim: { dt: 1e-6, speed: 0.01, vRange: 12, simulate: { stop: 0.04, maxStep: 2e-6 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 14, { v: 12 });
     horz(c, 'RS', 'res', 2, 2, 7, { r: 0.5 });

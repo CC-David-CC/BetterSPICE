@@ -54,7 +54,7 @@ export default function (def) {
 
   const QMV = { ...Q3904, rb: 100 };
   def({ slug: 'bjt-astable-multivibrator', category: cat, name: 'Transistor astable multivibrator',
-    description: 'Two cross-coupled NPN stages: each collector drives the other base through a 1 µF capacitor that recharges through 47 kΩ. The transistors take turns conducting for about 0.69·R·C ≈ 33 ms each, so the two collectors give complementary 15 Hz square waves.',
+    description: 'Two cross-coupled NPN stages: each collector drives the other base through a 1 µF capacitor that recharges through 47 kΩ. The transistors take turns conducting for about 0.69·R·C ≈ 33 and 35 ms (the base resistors are 47 kΩ and 51 kΩ), so the two collectors give complementary square waves at about 15 Hz ideal, 14.2 Hz measured (the 0.65 V base-emitter drop at a 5 V supply lengthens each half-period).',
     sim: SIM(5e-5, 0.4, 6, 0.05) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.7);
@@ -68,7 +68,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-monostable-multivibrator', category: cat, name: 'Transistor monostable (one-shot)',
-    description: 'Q2 normally conducts through its 100 kΩ base resistor; a negative-going trigger turns Q2 off through C1, Q1 comes on, and C2 holds Q2 off until it recharges: one 0.69·R·C ≈ 70 ms output pulse per trigger.',
+    description: 'Q2 normally conducts through its 100 kΩ base resistor; a negative-going trigger turns Q2 off through C1, Q1 comes on, and C2 holds Q2 off until it recharges: one output pulse per trigger of 0.1 s · ln((5 + 4.25) / (5 − 0.65)) ≈ 75 ms (76 ms measured; the ideal 0.69·R·C is 69 ms, but the base sits 4.25 V below ground at the start, not 5 V, and turns on at 0.65 V).',
     sim: SIM(1e-4, 0.4, 6, 0.05) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.7);
@@ -115,7 +115,7 @@ export default function (def) {
   });
 
   def({ slug: '555-low-duty-astable', category: cat, name: '555 astable with diode: duty cycle below 50 %',
-    description: 'A diode across R_B lets C charge through R_A only (1 kΩ) and discharge through R_B (10 kΩ) alone: high time 0.69·R_A·C ≈ 7 µs, low time 0.69·R_B·C ≈ 69 µs, giving about 9 % duty at 13 kHz, impossible with the plain astable.',
+    description: 'A diode across R_B lets C charge through R_A only (1 kΩ) and discharge through R_B (10 kΩ) alone: high time about 9.5 µs (0.69·R_A·C is 6.9 µs, but the diode drop lowers the charging target to about 4.4 V, so ln 2 becomes ln 2.56), low time 0.69·R_B·C ≈ 69 µs (71 µs measured), giving about 12 % duty at 12.4 kHz, impossible with the plain astable.',
     sim: SIM(2e-7, 5e-4, 6, 5e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.5);
@@ -141,7 +141,7 @@ export default function (def) {
   });
 
   def({ slug: '555-schmitt-trigger', category: cat, name: '555 as a Schmitt trigger',
-    description: 'Trigger and threshold inputs joined: the output goes high below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V), so the noisy 5 V p-p input sine becomes a clean inverted square wave with 1.7 V of hysteresis.',
+    description: 'Trigger and threshold inputs joined: the output goes high below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V), so the noisy 4 V p-p input sine (0.5 to 4.5 V) becomes a clean inverted square wave with 1.7 V of hysteresis (the bipolar 555 output is 3.3 V when high, 1.7 V below VCC).',
     sim: SIM(1e-6, 4e-3, 6) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.5);
