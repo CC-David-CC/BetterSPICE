@@ -5,6 +5,7 @@ import { D1N4148, D1N5819, IRLZ44N, IRF540, Q2N3904, Q2N3906, zener, OPA } from 
 // 'mx' (flipped): d (C.x+1, C.y+2), s (C.x+1, C.y-2). 'l' (rotated 180): d (C.x-1, C.y+2), g (C.x+2, C.y), s (C.x-1, C.y-2).
 // 'ml' (mirrored): d (C.x-1, C.y-2), g (C.x+2, C.y), s (C.x-1, C.y+2).
 const PCH = { vto: -2, kp: 6, lambda: 0.01, bodyDiode: 1, cgs: 1e-9, cgd: 1e-10 };
+const QTIP = { is: 1e-12, bf: 50, vaf: 100 }; // TIP31 / TIP32 class
 const SK = { ...D1N5819, is: 3e-5, rs: 0.03, bv: 60 };
 
 export default function (def) {
@@ -44,7 +45,7 @@ export default function (def) {
   });
 
   def({ slug: 'totem-pole-gate-driver', category: cat, name: 'Totem-pole gate driver vs resistor drive',
-    description: 'Both MOSFETs get the same 0/12 V, 20 kHz signal through 1 kΩ. M1’s gate charges directly through the resistor and switches slowly (tens of µs plateau); for M2 the Q1/Q2 emitter followers supply amps of gate current and the drain switches in well under 1 µs.',
+    description: 'Both MOSFETs get the same 0/12 V, 20 kHz signal through 1 kΩ. M1’s gate charges directly through the resistor (1 kΩ × 1.5 nF gives a 1.5 µs time constant) and its drain takes about 1 µs to fall; for M2 the Q1/Q2 emitter followers (TIP31 / TIP32 class: a 2N3904 / 2N3906 is rated 200 mA) supply 0.3 A of gate current and the drain falls in about 0.1 µs.',
     sim: { dt: 2e-8, speed: 2e-5, vRange: 12, simulate: { stop: 2e-4, maxStep: 2e-8 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 22, { v: 12 });
     c.wire([2, 2], [30, 2]);
@@ -59,8 +60,8 @@ export default function (def) {
     // totem-pole drive: input to both bases through RB
     c.wire([8, 10], [8, 15]);
     horz(c, 'RB', 'res', 15, 8, 20, { r: 1000 });
-    c.sym('Q1', 'npn', [22, 13], 'r', Q2N3904);  // c (23,11) b (20,13) e (23,15)
-    c.sym('Q2', 'pnp', [22, 17], 'mx', Q2N3906); // c (23,19) b (20,17) e (23,15)
+    c.sym('Q1', 'npn', [22, 13], 'r', QTIP); // TIP31 / TIP32-class: amps of gate current, a 2N3904 / 2N3906 is rated 200 mA  // c (23,11) b (20,13) e (23,15)
+    c.sym('Q2', 'pnp', [22, 17], 'mx', QTIP); // c (23,19) b (20,17) e (23,15)
     c.wire([20, 13], [20, 15], [20, 17]);
     c.wire([23, 11], [23, 2]);
     c.wire([23, 19], [23, 22]);
@@ -167,3 +168,14 @@ export default function (def) {
     c.v('V supply', [2, 6]).v('V load', [16, 6]).i('I load', 'RL');
   });
 }
+
+/** CK audit: numeric checks (outside reference: gate time constant RG x Cgs = 1.5 us; the follower pair is rated for the 0.3 A peak). */
+export const checks = {
+  'totem-pole-gate-driver': R => {
+    const bad = [], f2 = R.win('D2', 0, 0.3e-6), f1 = R.win('D1', 0, 0.45e-6), f1b = R.win('D1', 1.3e-6, 2e-6), q = R.win('I(Q2.c)', 24.9e-6, 28e-6);
+    if (!(f2.min < 0.5)) bad.push(`M2 drain still at ${f2.min.toFixed(2)} V after 0.3 us, expected on within 0.1 us`);
+    if (!(f1.min > 11 && f1b.max < 1)) bad.push(`M1 drain should fall at about 1 us (${f1.min.toFixed(1)} V at 0.45 us, ${f1b.max.toFixed(1)} V at 1.3 us)`);
+    if (!(Math.abs(q.min) < 0.4)) bad.push(`follower peak ${Math.abs(q.min).toFixed(2)} A, expected 0.3 A (rated for under 3 A)`);
+    return bad;
+  },
+};

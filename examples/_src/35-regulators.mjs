@@ -109,7 +109,7 @@ export default function (def) {
     S.DC('V1', 'VIN', 12, 0, 0.5);
     S.R('RB', 'VIN', 'IN2', 10, 1.2, -1.0, 'v');
     S.p('U1', 'ldo', 3.3, 0.5, 'r', ['ADJ', 'OUT', 'IN2'], { vset: 5, vdo: 2, ilim: 1.5, vref: 1.25, iadj: 50e-6 }, 'adj3');
-    P(S, 'Q1', 2.0, 1.8, 'OUT', 'IN2', 'VIN', { ...Q3906, bf: 50 });
+    P(S, 'Q1', 2.0, 1.8, 'OUT', 'IN2', 'VIN', QTIP); // TIP42-class: the pass transistor carries about 1 A (a 2N3906 is rated 200 mA)
     S.R('R1', 'OUT', 'ADJ', 240, 4.5, -0.5);
     S.R('R2', 'ADJ', 0, 720, 4.3, 1.9, 'v');
     S.C('C1', 'OUT', 0, 22e-6, 5.2, 1.9, 'v'); S.R('RL1', 'OUT', 0, 50, 5.9, 1.9, 'v');

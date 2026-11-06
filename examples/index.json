@@ -1932,7 +1932,7 @@
     "family": "motors",
     "slug": "totem-pole-gate-driver",
     "name": "Totem-pole gate driver vs resistor drive",
-    "description": "Both MOSFETs get the same 0/12 V, 20 kHz signal through 1 kΩ. M1’s gate charges directly through the resistor and switches slowly (tens of µs plateau); for M2 the Q1/Q2 emitter followers supply amps of gate current and the drain switches in well under 1 µs.",
+    "description": "Both MOSFETs get the same 0/12 V, 20 kHz signal through 1 kΩ. M1’s gate charges directly through the resistor (1 kΩ × 1.5 nF gives a 1.5 µs time constant) and its drain takes about 1 µs to fall; for M2 the Q1/Q2 emitter followers (TIP31 / TIP32 class: a 2N3904 / 2N3906 is rated 200 mA) supply 0.3 A of gate current and the drain falls in about 0.1 µs.",
     "file": "power-and-drives/totem-pole-gate-driver.bsc"
   },
   {
