@@ -2,6 +2,7 @@
 import { closeDialog } from '@/state/ui';
 import { revealResults } from '@/shell/reveal';
 import { analysisKind, analysisParams, setParam, runCurrentAnalysis, startPick, keepSetup, resetSetup } from './state';
+import { refusals } from './setup-check';
 import { stepValues } from './engineRun';
 import { getCommand } from '@/shell/commands';
 import { Icon } from '@/shell/icons';
@@ -30,27 +31,6 @@ function picks(d: BscDoc): Record<'source' | 'node' | 'probe' | 'param', string[
 }
 const PICK_WORD = { source: 'source', probe: 'probe', param: 'part value' } as const;
 
-/** Field values that are numbers but that the run refuses, with the reason (field key -> text). */
-function refusals(kind: AnalysisKind, p: Record<string, string>): Record<string, string> {
-  const out: Record<string, string> = {}, v = (k: string) => parseEng(p[k] ?? '');
-  if (kind === 'tran') {
-    if (v('stop') <= 0) out.stop = 'Must be greater than zero.';
-    if (v('maxStep') <= 0) out.maxStep = 'Must be greater than zero, for example 1u.';
-  } else if (kind === 'ac') {
-    if (v('fStart') <= 0) out.fStart = 'Must be above zero: the sweep is logarithmic.';
-    if (v('fStop') < v('fStart')) out.fStop = 'Must not be below the start frequency.';
-    if (!(v('ppd') >= 1)) out.ppd = 'A whole number of 1 or more, such as 50.';
-  } else if (kind === 'dc') {
-    const d = v('stop') - v('start');
-    if (v('step') === 0) out.step = 'Cannot be zero.';
-    else if (d * v('step') < 0) out.step = `Must be ${d < 0 ? 'negative: the sweep runs downwards' : 'positive: the sweep runs upwards'}.`;
-  } else if (kind === 'step') {
-    const why = stepValues(p.values ?? '').why;
-    if (why) out.values = why;
-  }
-  return out;
-}
-
 export function SimSetup() {
   const kind = analysisKind.value;
   const p = analysisParams.value[kind];
@@ -58,7 +38,7 @@ export function SimSetup() {
   // "Start saving at" at or past the stop time would keep nothing
   const late = kind === 'tran' && parseEng(p.stop ?? '') > 0 && parseEng(p.start ?? '') >= parseEng(p.stop ?? '');
   // values the run would refuse, said at the field before it starts
-  const refused = refusals(kind, p);
+  const refused = refusals(kind, p, x => stepValues(x).why);
   const blocked = bad.length > 0 || late || Object.keys(refused).length > 0;
   const run = () => { keepSetup(kind); closeDialog(); runCurrentAnalysis(); revealResults(); };
   // its key runs this analysis directly once the circuit has a setup for it (QL-13); F6 comes back here

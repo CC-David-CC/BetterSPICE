@@ -10,7 +10,8 @@ import { prettyNetText } from '@/editor/netname';
 import { pickOnSchematic } from '@/editor/signals';
 import * as D from '@/agent/desktop';
 import { cancelPool } from './pool';
-import { defaultStepParam } from './engineRun';
+import { defaultStepParam, stepValues } from './engineRun';
+import { setupProblem } from './setup-check';
 import { summarizeEngineError, type ErrorDiag } from './engineError';
 import type { AnalysisKind, AnalysisResult, Params } from './types';
 
@@ -130,6 +131,14 @@ export async function runCurrentAnalysis() {
     const s = runStatus.peek();
     const what = s ? ` (${(s.elapsedMs / 1000).toFixed(0)} s${s.percent != null ? `, ${s.percent.toFixed(0)} %` : ''})` : '';
     showToast(`A simulation is already running${what}. Press Cancel to stop it, then Simulate again.`, 6000);
+    if (viewMode.peek() === 'schematic') viewMode.value = 'split';
+    return;
+  }
+  // a setup the run would refuse (or quietly replace by the engine's fallbacks) stops here, with the reason
+  const problem = setupProblem(kind, analysisParams.peek()[kind], x => stepValues(x).why);
+  if (problem) {
+    batch(() => { analysisError.value = problem; analysisErrorDiags.value = []; });
+    showToast(`${KIND_LABEL[kind]} not started: ${problem}`, 7000);
     if (viewMode.peek() === 'schematic') viewMode.value = 'split';
     return;
   }
