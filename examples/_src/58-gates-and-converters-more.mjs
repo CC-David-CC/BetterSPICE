@@ -57,7 +57,7 @@ export default function (def) {
     for (let i = 0; i < 4; i++) {
       fa(S, 'F' + i, 3.4, -3.2 + i * 2.6, A(i), 'B' + i, i ? 'K' + i : 0, 'SM' + i, 'K' + (i + 1));
       G(S, 'OR' + i, 'or2', 7.2, -3.2 + i * 2.6, [A(i), 'B' + i, 'ORR' + i]);
-      S.p('MX' + i, 'logic', 9.0, -3.0 + i * 2.8, 'r', ['SM' + i, 'F' + i + 'P', 'ORR' + i, 'F' + i + 'G', 'Y' + i, null, 0, 0, 0, 'OP1', 'OP0', 0, 0, 0, 0, 'VCC'], {}, '151');
+      S.p('MX' + i, 'logic', 9.0, -3.0 + i * 2.8, 'r', ['SM' + i, 'F' + i + 'P', 'ORR' + i, 'F' + i + 'G', 'Y' + i, 'NW' + i, 0, 0, 0, 'OP1', 'OP0', 0, 0, 0, 0, 'VCC'], {}, '151');
     }
     probes(S, 'B0', 'B1', 'B2', 'B3', 'OP0', 'OP1', 'Y0', 'Y1', 'Y2', 'Y3');
     S.note('151 inputs: D0 = A and B, D1 = A or B, D2 = A xor B, D3 = sum; select inputs A / B = OP0 / OP1, C = 0. Y3..Y0 is the result (carry out ignored).');
