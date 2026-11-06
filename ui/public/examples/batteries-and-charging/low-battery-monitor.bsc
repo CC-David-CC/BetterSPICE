@@ -32,6 +32,6 @@
   "graphics": [
     {"kind":"text","at":[18,3],"text":"V1 imitates a cell\ngoing from 4.2 V to\n3.0 V in 10 s. R1\nand R2 divide it by\n3 into SENSE.","explain":true},
     {"kind":"text","at":[18,12],"text":"U1 compares SENSE\nwith VR = 1.2 V: it\nflips at 3 x 1.2 V =\n3.6 V (20 mV of\nhysteresis).","explain":true},
-    {"kind":"text","at":[12,0],"text":"D1 is wired from VBAT through R3 (1k) to U1's\noutput. It glows (2 mA) while the battery is above\n3.6 V and goes out below it.","explain":true}
+    {"kind":"text","at":[21,0.5],"text":"R3 (1k) and D1 run from U1's output to ground. D1 is\ndark while the battery is above 3.6 V and lights (1.3 mA\nat 3.06 V) below it.","explain":true}
   ]
 }
