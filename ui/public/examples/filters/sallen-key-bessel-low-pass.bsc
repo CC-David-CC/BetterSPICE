@@ -26,5 +26,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,13]},
     {"label":"V out","kind":"v","at":[24,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9.5,19.5],"text":"Ka, Kb, Kc1 (feedback), Kc2 (to ground), UK:\nunity-gain Sallen-Key, Q = 0.577 (Bessel), -3 dB\nat 1 kHz. A square wave passes with almost no\novershoot.","explain":true}
   ]
 }

@@ -24,5 +24,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[10,9]},
     {"label":"V out","kind":"v","at":[12,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,12],"text":"V1 (1 kHz), V2 (5 kHz) and V3\n(15 kHz), 0.5 V each, are in\nseries: IN carries all three\ntones.","explain":true},
+    {"kind":"text","at":[16,22],"text":"R1 (75 kohm) + C1 (1 nF): tau = 75 us,\ncorner 2.1 kHz. It undoes the treble\nboost added at the FM transmitter: 1 kHz\nloses 0.9 dB, 5 kHz 8.2 dB, 15 kHz 17\ndB.","explain":true}
   ]
 }

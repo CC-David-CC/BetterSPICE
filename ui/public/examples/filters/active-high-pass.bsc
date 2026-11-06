@@ -34,5 +34,10 @@
   "probes": [
     {"label":"V in","kind":"v","at":[2,6]},
     {"label":"V out","kind":"v","at":[30,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,18],"text":"V1 (1 kHz, 0.3 V) and V2 (10 Hz, 1 V\ndrift) are in series: the filter must\nkeep V1 and remove V2.","explain":true},
+    {"kind":"text","at":[16.5,13],"text":"C1, C2, R1, R2 and U1: unity-gain Sallen-Key high-\npass. R1 feeds back from VOUT, R2 sets the DC\nlevel. f0 = 1 / (2 pi sqrt(R1 R2) C) = 100 Hz, Q =\n0.71. VOUT is -3 dB at 100 Hz, -40 dB at 10 Hz.","explain":true},
+    {"kind":"text","at":[29.5,15.5],"text":"VP and VN: +-12 V supply\nof U1.","explain":true}
   ]
 }

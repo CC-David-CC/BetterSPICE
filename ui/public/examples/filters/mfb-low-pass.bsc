@@ -29,5 +29,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[24,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-0.5,14],"text":"V1 (300 Hz) is the signal, V2 (10\nkHz) the noise, in series at IN.","explain":true},
+    {"kind":"text","at":[15,30.5],"text":"R1, R2, R3, C1 (feedback), C2 (to ground), U1:\ninverting MFB low-pass, gain -1, f0 = 1 kHz, Q\n= 0.71. 10 kHz is down 40 dB.","explain":true}
   ]
 }

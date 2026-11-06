@@ -54,7 +54,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[32,36],"text":"VA: 1 kHz audio, 2.5 V +- 1.5 V. VT: 0\nto 5 V triangle at 100 kHz, the carrier\nU1 compares the audio with.","explain":true},
-    {"kind":"text","at":[44,11],"text":"U1 turns the comparison into PWM, 0 or 12 V,\nwith its duty set by AUDIO. P1 and N1 switch\nthe supply with it, so they lose little\npower. The output is inverted.","explain":true},
+    {"kind":"text","at":[44.5,11],"text":"U1 turns the comparison into PWM, 0 or 12 V,\nwith its duty set by AUDIO. P1 and N1 switch\nthe supply with it, so they lose little\npower. The output is inverted.","explain":true},
     {"kind":"text","at":[44,27],"text":"L1 + C1 is a low-pass filter with its\ncorner at 1 / (2 pi sqrt(L C)) = 15.9\nkHz: it removes the 100 kHz carrier and\nkeeps the audio.","explain":true},
     {"kind":"text","at":[58,29],"text":"CO (100 uF) blocks the 6 V DC of the\nbridge. RL (8 ohm) gets the audio only:\n+-3.6 V peak, a gain of 12 V / 5 V = 2.4\n(inverted).","explain":true}
   ]

@@ -28,6 +28,6 @@
     {"label":"PHONE","kind":"v","at":[34,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[13,22],"text":"U1 is a unity-gain buffer: OUT follows IN and can drive a\nload. RO (47 ohm) isolates U1 from cable capacitance and\nlimits current; RO and RH (32 ohm) divide OUT by 32 / 79 =\n0.41. 1 V peak in gives 0.41 V peak, 2.6 mW average per ear.","explain":true}
+    {"kind":"text","at":[13,22.5],"text":"U1 is a unity-gain buffer: OUT follows IN and can drive a\nload. RO (47 ohm) isolates U1 from cable capacitance and\nlimits current; RO and RH (32 ohm) divide OUT by 32 / 79 =\n0.41. 1 V peak in gives 0.41 V peak, 2.6 mW average per ear.","explain":true}
   ]
 }

@@ -28,5 +28,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[16,21]},
     {"label":"V out","kind":"v","at":[24,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,14],"text":"V1 (5 MHz) and V2 (100 kHz) in series\nare the input. RS = RL = 50 ohm.","explain":true},
+    {"kind":"text","at":[27,30.5],"text":"C2 in series, L1 and L3 to ground: 3rd-order\nButterworth high-pass, corner 1 MHz (-9 dB). 5\nMHz passes at -6 dB, 100 kHz is down 66 dB.","explain":true}
   ]
 }

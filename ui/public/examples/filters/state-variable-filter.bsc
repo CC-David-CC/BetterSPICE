@@ -43,5 +43,10 @@
     {"label":"V hp","kind":"v","at":[21,9]},
     {"label":"V bp","kind":"v","at":[12,29]},
     {"label":"V lp","kind":"v","at":[12,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,11.5],"text":"V1: 1 kHz, 0.1 V, at resonance. U1\nsums V1, the LP feedback (R2) and\nthe BP feedback (RA, RB divider into\n+).","explain":true},
+    {"kind":"text","at":[26.5,19.5],"text":"U2 and U3 are integrators (R 15.9 kohm,\nC 10 nF), f0 = 1 kHz. HP is the output\nof U1, BP of U2, LP of U3.","explain":true},
+    {"kind":"text","at":[12,35],"text":"RA (29 kohm) and RB (1 kohm) set Q = 1 /\n(3 beta) = 10, so BP and LP reach 10\ntimes the input.","explain":true}
   ]
 }

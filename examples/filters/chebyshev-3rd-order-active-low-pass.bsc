@@ -32,5 +32,10 @@
     {"label":"V in","kind":"v","at":[8,13]},
     {"label":"V sk","kind":"v","at":[16,9]},
     {"label":"V out","kind":"v","at":[42,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15,18.5],"text":"R1, R2, C1 (feedback), C2 and U1:\nunity-gain Sallen-Key stage, f0 =\n1.07 kHz, Q = 1.71.","explain":true},
+    {"kind":"text","at":[30.5,19.5],"text":"R3 + C3: a passive pole at 626 Hz.\nWith the stage: 3rd-order, 0.5 dB\nripple Chebyshev with its edge at 1\nkHz.","explain":true},
+    {"kind":"text","at":[7,20],"text":"V1: 200 Hz square wave. The\nhigh Q makes OUT overshoot.","explain":true}
   ]
 }

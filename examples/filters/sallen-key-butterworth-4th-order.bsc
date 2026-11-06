@@ -37,5 +37,9 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V mid","kind":"v","at":[24,11]},
     {"label":"V out","kind":"v","at":[50,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11.5,7.5],"text":"V1 (300 Hz) and V2 (10 kHz, 0.3 V)\nin series are the input.","explain":true},
+    {"kind":"text","at":[14,33],"text":"Stage 1 (Ka, Kb, Kc1, Kc2, UK): Q = 0.541.\nStage 2 (Ma, Mb, Mc1, Mc2, UM): Q = 1.307.\nBoth at 1 kHz: a 4th-order Butterworth, -80\ndB/decade.","explain":true}
   ]
 }

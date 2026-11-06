@@ -26,5 +26,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[16,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,14],"text":"V1 (100 kHz) is the wanted\nsignal, V2 (1 MHz) the\ninterferer.","explain":true},
+    {"kind":"text","at":[26,25],"text":"L1 + C1 in series is a short at 1 MHz:\nit drains V2 to ground through R1 (-120\ndB at OUT). 100 kHz loses 5.6 dB. Edit\nC1 to detune it.","explain":true}
   ]
 }

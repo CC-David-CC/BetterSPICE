@@ -31,6 +31,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[26,20],"text":"U1 is non-inverting: gain 1 + RF / RG = 1 +\n100 k / 4.7 k = 22. D1 and D2 across RF\nclamp it: OUT cannot go more than one diode\ndrop beyond the input, so 0.3 V in is\nflattened at +-0.9 V.","explain":true},
-    {"kind":"text","at":[8,16],"text":"A quiet input stays almost\nclean; a loud one gets flat\ntops: distortion.","explain":true}
+    {"kind":"text","at":[8,15.5],"text":"A quiet input stays almost\nclean; a loud one gets flat\ntops: distortion.","explain":true}
   ]
 }

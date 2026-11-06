@@ -27,5 +27,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[24,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,14],"text":"R1 + C1 in series, R2 || C2 to ground. At f\n= 1 / (2 pi R C) = 1 kHz the gain is 1/3\nwith zero phase shift.","explain":true},
+    {"kind":"text","at":[12,26],"text":"V1 (100 Hz), V2 (1 kHz) and V3 (10\nkHz) in series: 1 kHz comes\nthrough best.","explain":true}
   ]
 }

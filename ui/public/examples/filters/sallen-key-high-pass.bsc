@@ -27,5 +27,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[24,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-1,14],"text":"V1 (100 Hz) is the hum, V2 (5 kHz)\nthe signal, in series at IN.","explain":true},
+    {"kind":"text","at":[9.5,30.5],"text":"C1, C2, R1 (feedback), R2 (to ground), U1:\nunity-gain Sallen-Key high-pass, f0 = 1 kHz,\nQ = 0.71.","explain":true}
   ]
 }

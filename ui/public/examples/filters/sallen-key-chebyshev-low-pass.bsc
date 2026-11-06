@@ -26,5 +26,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,13]},
     {"label":"V out","kind":"v","at":[24,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,20],"text":"Ka, Kb, Kc1, Kc2, UK: unity-gain Sallen-Key with\nf0 = 1.05 kHz, Q = 0.957 (1 dB Chebyshev). Sharper\nknee, 1 dB ripple, overshoot on the square wave.","explain":true}
   ]
 }

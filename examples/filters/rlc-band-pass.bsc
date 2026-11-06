@@ -23,5 +23,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[4,2]},
     {"label":"V out","kind":"v","at":[24,2]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,6],"text":"L1 and C1 in series resonate at 1 / (2\npi sqrt(L C)) = 10 kHz and pass it to R1\n(630 ohm), Q = sqrt(L/C) / R = 1. V2 (1\nkHz) is attenuated.","explain":true}
   ]
 }

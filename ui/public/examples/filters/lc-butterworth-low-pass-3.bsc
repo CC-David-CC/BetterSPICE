@@ -28,5 +28,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[16,21]},
     {"label":"V out","kind":"v","at":[24,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,14],"text":"V1 (500 kHz) and V2 (5 MHz) in series are\nthe input. RS = RL = 50 ohm: matched ends,\nso the passband sits at -6 dB.","explain":true},
+    {"kind":"text","at":[27,30.5],"text":"C1, L2, C3: 3rd-order Butterworth pi filter,\ncorner 1 MHz (-9 dB). 500 kHz passes at -6.1\ndB; 5 MHz is down at -48 dB.","explain":true}
   ]
 }

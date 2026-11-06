@@ -49,5 +49,8 @@
     {"label":"V ok","kind":"v","at":[20,15]},
     {"label":"V over","kind":"v","at":[28,15]},
     {"label":"V in","kind":"v","at":[10,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,16.5],"text":"UNDER: C1 5 pF, rounded edge. OK: C1\n13.3 pF, R1 C1 = R2 C2, a clean 1 V\nsquare. OVER: C1 30 pF, a spike on each\nedge.","explain":true}
   ]
 }

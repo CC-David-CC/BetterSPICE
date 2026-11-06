@@ -38,7 +38,7 @@
     {"label":"OUT","kind":"v","at":[44,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[13,26],"text":"CI (22 nF) couples the pickup to\nthe gate. RG (1 Mohm) holds the\ngate at 0 V DC and is the input\nimpedance; with CI it cuts below 7\nHz.","explain":true},
+    {"kind":"text","at":[13,26.5],"text":"CI (22 nF) couples the pickup to\nthe gate. RG (1 Mohm) holds the\ngate at 0 V DC and is the input\nimpedance; with CI it cuts below 7\nHz.","explain":true},
     {"kind":"text","at":[36,12],"text":"Q1 is a source follower: S follows the\ngate, with a gain of 0.83 and no\ninversion. RS (4.7 kohm) sets about 0.3\nmA of drain current, S rests at 1.5 V.","explain":true},
     {"kind":"text","at":[38.5,24.5],"text":"CO (10 uF) blocks the 1.5 V\nDC at S from RL, the next\nstage (100 kohm).","explain":true}
   ]

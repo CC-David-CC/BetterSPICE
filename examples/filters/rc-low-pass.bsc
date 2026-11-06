@@ -22,5 +22,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[4,2]},
     {"label":"V out","kind":"v","at":[20,2]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7.5,6],"text":"R1 and C1: fc = 1 / (2 pi R1 C1) = 1.6 kHz.\nV1 (200 Hz) passes with 0.07 dB loss; V2 (20\nkHz, 0.3 V) shrinks to about 24 mV.","explain":true}
   ]
 }

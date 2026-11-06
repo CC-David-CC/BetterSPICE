@@ -30,5 +30,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,19]},
     {"label":"V out","kind":"v","at":[25,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0,25],"text":"V1 (3 kHz) is the signal, V2\n(100 Hz) the hum. Both are in\nseries at IN.","explain":true},
+    {"kind":"text","at":[5,14],"text":"C1, C3 and C2 (10 nF each) make the gain -1.\nR1 (feedback) and R2 (to ground) set f0 = 1\nkHz, Q = 0.71. 100 Hz is down 40 dB; OUT is\ninverted.","explain":true}
   ]
 }

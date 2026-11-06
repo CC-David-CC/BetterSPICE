@@ -38,5 +38,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[4,6]},
     {"label":"V out","kind":"v","at":[34,5]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20],"text":"V1 (50 Hz) is the hum, V2 (1\nkHz, 0.2 V) the tone, in series.","explain":true},
+    {"kind":"text","at":[4.5,13.5],"text":"R1, R2, C3 (2C) and C1, C2, R3 (R/2) null 1\n/ (2 pi R C) = 50 Hz. U1 buffers the output\nso a load cannot detune it.","explain":true}
   ]
 }

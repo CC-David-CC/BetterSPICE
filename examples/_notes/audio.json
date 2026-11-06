@@ -3,7 +3,7 @@
     {
       "at": [
         3,
-        3.5
+        6.5
       ],
       "text": "D1 clamps the turn-off\nspike of the buzzer coil\nand protects Q1."
     },
@@ -71,7 +71,7 @@
     },
     {
       "at": [
-        44,
+        44.5,
         11
       ],
       "text": "U1 turns the comparison into PWM, 0 or 12 V,\nwith its duty set by AUDIO. P1 and N1 switch\nthe supply with it, so they lose little\npower. The output is inverted."
@@ -104,7 +104,7 @@
     {
       "at": [
         13,
-        22
+        22.5
       ],
       "text": "U1 is a unity-gain buffer: OUT follows IN and can drive a\nload. RO (47 ohm) isolates U1 from cable capacitance and\nlimits current; RO and RH (32 ohm) divide OUT by 32 / 79 =\n0.41. 1 V peak in gives 0.41 V peak, 2.6 mW average per ear."
     }
@@ -113,7 +113,7 @@
     {
       "at": [
         13,
-        26
+        26.5
       ],
       "text": "CI (22 nF) couples the pickup to\nthe gate. RG (1 Mohm) holds the\ngate at 0 V DC and is the input\nimpedance; with CI it cuts below 7\nHz."
     },
@@ -159,7 +159,7 @@
     {
       "at": [
         8,
-        16
+        15.5
       ],
       "text": "A quiet input stays almost\nclean; a loud one gets flat\ntops: distortion."
     }
@@ -167,14 +167,14 @@
   "speaker-crossover-lc-2way": [
     {
       "at": [
-        16,
+        15.5,
         14.5
       ],
       "text": "L1 + C1: low-pass to the\nwoofer R1 (8 ohm). Corner 1\n/ (2 pi sqrt(L C)) = 3.0\nkHz, Q = 0.71."
     },
     {
       "at": [
-        16,
+        15,
         24.5
       ],
       "text": "C2 + L2: high-pass to the\ntweeter R2 (8 ohm), same 3.0\nkHz. There each branch is 3\ndB down: 1.41 V of the 2 V\npeak."

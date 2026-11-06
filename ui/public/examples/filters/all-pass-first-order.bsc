@@ -26,5 +26,10 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,16]},
     {"label":"V out","kind":"v","at":[25,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[17.5,25],"text":"R3 and C1 lag the + input; their\ncorner 1 / (2 pi R3 C1) = 1 kHz.\nChange R3 to slide the phase.","explain":true},
+    {"kind":"text","at":[27.5,12],"text":"At low frequency C1 is open and U1 has gain +1; at\nhigh frequency C1 shorts the + input and U1 inverts\nwith gain -1 (R1 = R2). The gain stays 1, the phase\ngoes 0 to -180 deg.","explain":true},
+    {"kind":"text","at":[22,22],"text":"At 1 kHz OUT lags V in by 90\ndeg, a quarter period (0.25\nms).","explain":true}
   ]
 }

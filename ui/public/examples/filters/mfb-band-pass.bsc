@@ -35,5 +35,10 @@
   "probes": [
     {"label":"V in","kind":"v","at":[2,8]},
     {"label":"V out","kind":"v","at":[32,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,12],"text":"V1: 1 kHz square wave. Only\nits fundamental gets through.","explain":true},
+    {"kind":"text","at":[14,17],"text":"R1, R2, R3, C1, C2 and U1: multiple-feedback\nband-pass. f0 = 1 kHz, Q = pi f0 R3 C = 5,\ngain R3 / (2 R1) = 2 (inverting).","explain":true},
+    {"kind":"text","at":[28,12],"text":"VP and VN: +-12 V supply\nof U1.","explain":true}
   ]
 }

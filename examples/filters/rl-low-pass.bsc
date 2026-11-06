@@ -22,5 +22,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[16,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,14],"text":"V1 (1 kHz) and V2 (100 kHz) in\nseries are the input.","explain":true},
+    {"kind":"text","at":[12,25],"text":"L1 in series, R1 across the output: fc = R /\n(2 pi L) = 10 kHz. 100 kHz falls to a tenth\nwhile 1 kHz passes.","explain":true}
   ]
 }

@@ -21,5 +21,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[4,2]},
     {"label":"V out","kind":"v","at":[20,2]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,12],"text":"C1 passes the changes and blocks DC. fc\n= 1 / (2 pi R1 C1) = 159 Hz; each edge\nof V1 gives a spike that decays with tau\n= 1 ms.","explain":true}
   ]
 }

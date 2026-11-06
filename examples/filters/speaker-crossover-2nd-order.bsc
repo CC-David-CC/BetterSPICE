@@ -32,5 +32,10 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V woofer","kind":"v","at":[16,11]},
     {"label":"V tweeter","kind":"v","at":[16,29]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,12],"text":"LW + CW: low-pass to the woofer RW\n(8 ohm). L = 0.90 mH, C = 7.03 uF:\nf0 = 2 kHz, Q = 0.71.","explain":true},
+    {"kind":"text","at":[20,30],"text":"CT + LT: high-pass to the tweeter RT\n(8 ohm), same values and f0.","explain":true},
+    {"kind":"text","at":[20.5,22],"text":"V1 (500 Hz) and V2 (8 kHz) in\nseries: bass to the woofer, treble\nto the tweeter.","explain":true}
   ]
 }

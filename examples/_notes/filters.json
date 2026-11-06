@@ -1,0 +1,588 @@
+{
+  "active-high-pass": [
+    {
+      "at": [
+        3,
+        18
+      ],
+      "text": "V1 (1 kHz, 0.3 V) and V2 (10 Hz, 1 V\ndrift) are in series: the filter must\nkeep V1 and remove V2."
+    },
+    {
+      "at": [
+        16.5,
+        13
+      ],
+      "text": "C1, C2, R1, R2 and U1: unity-gain Sallen-Key high-\npass. R1 feeds back from VOUT, R2 sets the DC\nlevel. f0 = 1 / (2 pi sqrt(R1 R2) C) = 100 Hz, Q =\n0.71. VOUT is -3 dB at 100 Hz, -40 dB at 10 Hz."
+    },
+    {
+      "at": [
+        29.5,
+        15.5
+      ],
+      "text": "VP and VN: +-12 V supply\nof U1."
+    }
+  ],
+  "active-twin-t-notch-60hz": [
+    {
+      "at": [
+        22,
+        12
+      ],
+      "text": "Twin-T: RA, RB, CA (R, R, 2C) is one arm,\nCC, CD, RC (C, C, R/2) the other. They null\n1 / (2 pi R C) = 60 Hz."
+    },
+    {
+      "at": [
+        26,
+        45
+      ],
+      "text": "U1 buffers the notch. RF1 and RF2 return\n0.9 of OUT to RC, which narrows the\nnotch (Q 0.25 to 2.5)."
+    },
+    {
+      "at": [
+        25.5,
+        27
+      ],
+      "text": "As drawn, RC returns through RF1 || RF2 = 900 ohm,\nwhich adds to RC and detunes it: the notch sits\nnear 54 Hz and is 19 dB deep. At 60 Hz OUT is down\n17 dB, at 1 kHz 0.1 dB."
+    },
+    {
+      "at": [
+        12,
+        24
+      ],
+      "text": "V1: 1 kHz signal. V2: 60\nHz hum."
+    }
+  ],
+  "all-pass-first-order": [
+    {
+      "at": [
+        17.5,
+        25
+      ],
+      "text": "R3 and C1 lag the + input; their\ncorner 1 / (2 pi R3 C1) = 1 kHz.\nChange R3 to slide the phase."
+    },
+    {
+      "at": [
+        27.5,
+        12
+      ],
+      "text": "At low frequency C1 is open and U1 has gain +1; at\nhigh frequency C1 shorts the + input and U1 inverts\nwith gain -1 (R1 = R2). The gain stays 1, the phase\ngoes 0 to -180 deg."
+    },
+    {
+      "at": [
+        22,
+        22
+      ],
+      "text": "At 1 kHz OUT lags V in by 90\ndeg, a quarter period (0.25\nms)."
+    }
+  ],
+  "chebyshev-3rd-order-active-low-pass": [
+    {
+      "at": [
+        15,
+        18.5
+      ],
+      "text": "R1, R2, C1 (feedback), C2 and U1:\nunity-gain Sallen-Key stage, f0 =\n1.07 kHz, Q = 1.71."
+    },
+    {
+      "at": [
+        30.5,
+        19.5
+      ],
+      "text": "R3 + C3: a passive pole at 626 Hz.\nWith the stage: 3rd-order, 0.5 dB\nripple Chebyshev with its edge at 1\nkHz."
+    },
+    {
+      "at": [
+        7,
+        20
+      ],
+      "text": "V1: 200 Hz square wave. The\nhigh Q makes OUT overshoot."
+    }
+  ],
+  "emi-common-mode-choke-curve": [
+    {
+      "at": [
+        -1,
+        16
+      ],
+      "text": "RN (50 ohm) is the source\nimpedance of the noise V1. Both\nwindings of L1 are in parallel:\nthey carry the noise together."
+    },
+    {
+      "at": [
+        24,
+        16
+      ],
+      "text": "Choke branch: the output of L1\ndrives CA (4.7 nF) and RA (25 ohm),\nthe two 50 ohm LISN inputs in\nparallel."
+    },
+    {
+      "at": [
+        24,
+        32.5
+      ],
+      "text": "Reference branch: RW (1 mohm, a\nplain wire) in place of L1, with the\nsame CB and RB. Compare the two\noutputs."
+    }
+  ],
+  "fm-de-emphasis-network": [
+    {
+      "at": [
+        16,
+        12
+      ],
+      "text": "V1 (1 kHz), V2 (5 kHz) and V3\n(15 kHz), 0.5 V each, are in\nseries: IN carries all three\ntones."
+    },
+    {
+      "at": [
+        16,
+        22
+      ],
+      "text": "R1 (75 kohm) + C1 (1 nF): tau = 75 us,\ncorner 2.1 kHz. It undoes the treble\nboost added at the FM transmitter: 1 kHz\nloses 0.9 dB, 5 kHz 8.2 dB, 15 kHz 17\ndB."
+    }
+  ],
+  "lc-butterworth-low-pass-3": [
+    {
+      "at": [
+        12.5,
+        14
+      ],
+      "text": "V1 (500 kHz) and V2 (5 MHz) in series are\nthe input. RS = RL = 50 ohm: matched ends,\nso the passband sits at -6 dB."
+    },
+    {
+      "at": [
+        27,
+        30.5
+      ],
+      "text": "C1, L2, C3: 3rd-order Butterworth pi filter,\ncorner 1 MHz (-9 dB). 500 kHz passes at -6.1\ndB; 5 MHz is down at -48 dB."
+    }
+  ],
+  "lc-chebyshev-low-pass-5": [
+    {
+      "at": [
+        12.5,
+        14
+      ],
+      "text": "V1 (700 kHz) and V2 (3 MHz) in series\nare the input. RS = RL = 50 ohm."
+    },
+    {
+      "at": [
+        2,
+        30.5
+      ],
+      "text": "C1, L2, C3, L4, C5: 5th-order 0.5 dB\nChebyshev, ripple edge at 1 MHz. 700 kHz\npasses at -6.3 dB, 3 MHz is down 67 dB."
+    }
+  ],
+  "lc-double-tuned-band-pass": [
+    {
+      "at": [
+        12.5,
+        14
+      ],
+      "text": "V1 (1 MHz) and V2 (300 kHz) in series\nare the input. RS = RL = 5 kohm, so the\npeak is at -6 dB."
+    },
+    {
+      "at": [
+        24.5,
+        24
+      ],
+      "text": "Two parallel tanks, L1 / C1 and L2 / C2 (10 uH,\n2.53 nF), both tuned to 1 MHz, coupled by CC (100\npF); the coupling sets the bandwidth. 300 kHz is\ndown 96 dB, 3 MHz 74 dB."
+    }
+  ],
+  "lc-high-pass-3": [
+    {
+      "at": [
+        12.5,
+        14
+      ],
+      "text": "V1 (5 MHz) and V2 (100 kHz) in series\nare the input. RS = RL = 50 ohm."
+    },
+    {
+      "at": [
+        27,
+        30.5
+      ],
+      "text": "C2 in series, L1 and L3 to ground: 3rd-order\nButterworth high-pass, corner 1 MHz (-9 dB). 5\nMHz passes at -6 dB, 100 kHz is down 66 dB."
+    }
+  ],
+  "lc-pi-filter-supply-ripple": [
+    {
+      "at": [
+        20,
+        12
+      ],
+      "text": "V1 is the 12 V rail, V2 the 20 kHz\nripple (1 V peak to peak) riding\non it: RAW."
+    },
+    {
+      "at": [
+        20,
+        26
+      ],
+      "text": "C1, L1 and C2 form a pi filter. RD (100\nohm) across L1 damps its resonance at\n1.6 kHz. 20 kHz ripple at FILTERED is\ndown 40 dB. RL (24 ohm) draws 0.5 A."
+    }
+  ],
+  "lc-rejector-trap": [
+    {
+      "at": [
+        20,
+        14
+      ],
+      "text": "R1 (100 ohm) is the source resistance. L1 in\nparallel with C1 sits in the signal path: at\nits 1 MHz resonance it is a very high\nimpedance, so V2 is blocked (-75 dB) while 100\nkHz passes (-0.8 dB)."
+    },
+    {
+      "at": [
+        17,
+        30.5
+      ],
+      "text": "V1 (100 kHz) is the wanted\nsignal, V2 (1 MHz) the\ninterferer."
+    }
+  ],
+  "lc-wave-trap": [
+    {
+      "at": [
+        12.5,
+        14
+      ],
+      "text": "V1 (100 kHz) is the wanted\nsignal, V2 (1 MHz) the\ninterferer."
+    },
+    {
+      "at": [
+        26,
+        25
+      ],
+      "text": "L1 + C1 in series is a short at 1 MHz:\nit drains V2 to ground through R1 (-120\ndB at OUT). 100 kHz loses 5.6 dB. Edit\nC1 to detune it."
+    }
+  ],
+  "mfb-band-pass": [
+    {
+      "at": [
+        3,
+        12
+      ],
+      "text": "V1: 1 kHz square wave. Only\nits fundamental gets through."
+    },
+    {
+      "at": [
+        14,
+        17
+      ],
+      "text": "R1, R2, R3, C1, C2 and U1: multiple-feedback\nband-pass. f0 = 1 kHz, Q = pi f0 R3 C = 5,\ngain R3 / (2 R1) = 2 (inverting)."
+    },
+    {
+      "at": [
+        28,
+        12
+      ],
+      "text": "VP and VN: +-12 V supply\nof U1."
+    }
+  ],
+  "mfb-high-pass": [
+    {
+      "at": [
+        0,
+        25
+      ],
+      "text": "V1 (3 kHz) is the signal, V2\n(100 Hz) the hum. Both are in\nseries at IN."
+    },
+    {
+      "at": [
+        5,
+        14
+      ],
+      "text": "C1, C3 and C2 (10 nF each) make the gain -1.\nR1 (feedback) and R2 (to ground) set f0 = 1\nkHz, Q = 0.71. 100 Hz is down 40 dB; OUT is\ninverted."
+    }
+  ],
+  "mfb-low-pass": [
+    {
+      "at": [
+        -0.5,
+        14
+      ],
+      "text": "V1 (300 Hz) is the signal, V2 (10\nkHz) the noise, in series at IN."
+    },
+    {
+      "at": [
+        15,
+        30.5
+      ],
+      "text": "R1, R2, R3, C1 (feedback), C2 (to ground), U1:\ninverting MFB low-pass, gain -1, f0 = 1 kHz, Q\n= 0.71. 10 kHz is down 40 dB."
+    }
+  ],
+  "rc-high-pass": [
+    {
+      "at": [
+        8,
+        12
+      ],
+      "text": "C1 passes the changes and blocks DC. fc\n= 1 / (2 pi R1 C1) = 159 Hz; each edge\nof V1 gives a spike that decays with tau\n= 1 ms."
+    }
+  ],
+  "rc-ladder-3rd-order": [
+    {
+      "at": [
+        12.5,
+        14
+      ],
+      "text": "V1 (200 Hz) and V2 (20 kHz, 0.3 V)\nin series are the input."
+    },
+    {
+      "at": [
+        2,
+        30
+      ],
+      "text": "Three RC sections (1 kohm, 100 nF), each\nloading the last. The slope reaches -60\ndB/decade: 200 Hz loses 1.5 dB, 20 kHz is\ndown 66 dB."
+    }
+  ],
+  "rc-low-pass": [
+    {
+      "at": [
+        7.5,
+        6
+      ],
+      "text": "R1 and C1: fc = 1 / (2 pi R1 C1) = 1.6 kHz.\nV1 (200 Hz) passes with 0.07 dB loss; V2 (20\nkHz, 0.3 V) shrinks to about 24 mV."
+    }
+  ],
+  "rl-high-pass": [
+    {
+      "at": [
+        12.5,
+        14
+      ],
+      "text": "V1 (1 kHz) and V2 (100 kHz) in\nseries are the input."
+    },
+    {
+      "at": [
+        12,
+        25
+      ],
+      "text": "R1 in series, L1 to ground: fc = R / (2 pi\nL) = 10 kHz. L1 shorts the 1 kHz to ground\nand passes the 100 kHz."
+    }
+  ],
+  "rl-low-pass": [
+    {
+      "at": [
+        12.5,
+        14
+      ],
+      "text": "V1 (1 kHz) and V2 (100 kHz) in\nseries are the input."
+    },
+    {
+      "at": [
+        12,
+        25
+      ],
+      "text": "L1 in series, R1 across the output: fc = R /\n(2 pi L) = 10 kHz. 100 kHz falls to a tenth\nwhile 1 kHz passes."
+    }
+  ],
+  "rlc-band-pass": [
+    {
+      "at": [
+        6,
+        6
+      ],
+      "text": "L1 and C1 in series resonate at 1 / (2\npi sqrt(L C)) = 10 kHz and pass it to R1\n(630 ohm), Q = sqrt(L/C) / R = 1. V2 (1\nkHz) is attenuated."
+    }
+  ],
+  "sallen-key-bessel-low-pass": [
+    {
+      "at": [
+        9.5,
+        19.5
+      ],
+      "text": "Ka, Kb, Kc1 (feedback), Kc2 (to ground), UK:\nunity-gain Sallen-Key, Q = 0.577 (Bessel), -3 dB\nat 1 kHz. A square wave passes with almost no\novershoot."
+    }
+  ],
+  "sallen-key-butterworth-4th-order": [
+    {
+      "at": [
+        11.5,
+        7.5
+      ],
+      "text": "V1 (300 Hz) and V2 (10 kHz, 0.3 V)\nin series are the input."
+    },
+    {
+      "at": [
+        14,
+        33
+      ],
+      "text": "Stage 1 (Ka, Kb, Kc1, Kc2, UK): Q = 0.541.\nStage 2 (Ma, Mb, Mc1, Mc2, UM): Q = 1.307.\nBoth at 1 kHz: a 4th-order Butterworth, -80\ndB/decade."
+    }
+  ],
+  "sallen-key-chebyshev-low-pass": [
+    {
+      "at": [
+        9,
+        20
+      ],
+      "text": "Ka, Kb, Kc1, Kc2, UK: unity-gain Sallen-Key with\nf0 = 1.05 kHz, Q = 0.957 (1 dB Chebyshev). Sharper\nknee, 1 dB ripple, overshoot on the square wave."
+    }
+  ],
+  "sallen-key-high-pass": [
+    {
+      "at": [
+        -1,
+        14
+      ],
+      "text": "V1 (100 Hz) is the hum, V2 (5 kHz)\nthe signal, in series at IN."
+    },
+    {
+      "at": [
+        9.5,
+        30.5
+      ],
+      "text": "C1, C2, R1 (feedback), R2 (to ground), U1:\nunity-gain Sallen-Key high-pass, f0 = 1 kHz,\nQ = 0.71."
+    }
+  ],
+  "sallen-key-low-pass": [
+    {
+      "at": [
+        3,
+        18
+      ],
+      "text": "V1 (300 Hz) is the signal, V2 (10\nkHz, 0.3 V) the hum, in series."
+    },
+    {
+      "at": [
+        4,
+        11
+      ],
+      "text": "R1, R2, C1 (feedback), C2 (to ground), U1:\nunity-gain Sallen-Key low-pass, f0 = 1 / (2 pi\nR sqrt(C1 C2)) = 1 kHz, Q = 0.71."
+    },
+    {
+      "at": [
+        26,
+        13
+      ],
+      "text": "VP and VN: +-12 V supply\nof U1."
+    }
+  ],
+  "scope-probe-compensation": [
+    {
+      "at": [
+        1,
+        16.5
+      ],
+      "text": "UNDER: C1 5 pF, rounded edge. OK: C1\n13.3 pF, R1 C1 = R2 C2, a clean 1 V\nsquare. OVER: C1 30 pF, a spike on each\nedge."
+    }
+  ],
+  "speaker-crossover-2nd-order": [
+    {
+      "at": [
+        20,
+        12
+      ],
+      "text": "LW + CW: low-pass to the woofer RW\n(8 ohm). L = 0.90 mH, C = 7.03 uF:\nf0 = 2 kHz, Q = 0.71."
+    },
+    {
+      "at": [
+        20,
+        30
+      ],
+      "text": "CT + LT: high-pass to the tweeter RT\n(8 ohm), same values and f0."
+    },
+    {
+      "at": [
+        20.5,
+        22
+      ],
+      "text": "V1 (500 Hz) and V2 (8 kHz) in\nseries: bass to the woofer, treble\nto the tweeter."
+    }
+  ],
+  "state-variable-filter": [
+    {
+      "at": [
+        6,
+        11.5
+      ],
+      "text": "V1: 1 kHz, 0.1 V, at resonance. U1\nsums V1, the LP feedback (R2) and\nthe BP feedback (RA, RB divider into\n+)."
+    },
+    {
+      "at": [
+        26.5,
+        19.5
+      ],
+      "text": "U2 and U3 are integrators (R 15.9 kohm,\nC 10 nF), f0 = 1 kHz. HP is the output\nof U1, BP of U2, LP of U3."
+    },
+    {
+      "at": [
+        12,
+        35
+      ],
+      "text": "RA (29 kohm) and RB (1 kohm) set Q = 1 /\n(3 beta) = 10, so BP and LP reach 10\ntimes the input."
+    }
+  ],
+  "switched-capacitor-resistor": [
+    {
+      "at": [
+        15,
+        8.5
+      ],
+      "text": "V1: 100 Hz square, 1 V."
+    },
+    {
+      "at": [
+        4,
+        16
+      ],
+      "text": "CK1 and CK2: 10 kHz non-\noverlapping clocks. S1 charges\nC1 from IN, S2 passes the charge\nto C2."
+    },
+    {
+      "at": [
+        14,
+        30
+      ],
+      "text": "C1, switched at 10 kHz, acts as R = 1 /\n(fclk C1) = 10 kohm. With C2 = 100 nF\nthe corner is 160 Hz; change the clock\nto move it."
+    }
+  ],
+  "tow-thomas-biquad": [
+    {
+      "at": [
+        6.5,
+        16.5
+      ],
+      "text": "V1: 1 kHz, 0.2 V, at f0. R2, RQ, C1,\nU1: the lossy integrator; RQ sets Q\n= RQ / R = 10."
+    },
+    {
+      "at": [
+        30,
+        13.5
+      ],
+      "text": "R3, C2, U2: second integrator. LP\nfollows 90 deg behind BP."
+    },
+    {
+      "at": [
+        44.5,
+        30
+      ],
+      "text": "R4 + R5 + U3: inverter closing the\nloop. The BP output builds up over\nabout 10 cycles."
+    }
+  ],
+  "twin-t-notch": [
+    {
+      "at": [
+        3,
+        20
+      ],
+      "text": "V1 (50 Hz) is the hum, V2 (1\nkHz, 0.2 V) the tone, in series."
+    },
+    {
+      "at": [
+        4.5,
+        13.5
+      ],
+      "text": "R1, R2, C3 (2C) and C1, C2, R3 (R/2) null 1\n/ (2 pi R C) = 50 Hz. U1 buffers the output\nso a load cannot detune it."
+    }
+  ],
+  "wien-network-frequency-response": [
+    {
+      "at": [
+        12,
+        14
+      ],
+      "text": "R1 + C1 in series, R2 || C2 to ground. At f\n= 1 / (2 pi R C) = 1 kHz the gain is 1/3\nwith zero phase shift."
+    },
+    {
+      "at": [
+        12,
+        26
+      ],
+      "text": "V1 (100 Hz), V2 (1 kHz) and V3 (10\nkHz) in series: 1 kHz comes\nthrough best."
+    }
+  ]
+}

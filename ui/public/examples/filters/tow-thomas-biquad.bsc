@@ -39,5 +39,10 @@
     {"label":"V in","kind":"v","at":[8,22]},
     {"label":"V bp","kind":"v","at":[25,15]},
     {"label":"V lp","kind":"v","at":[43,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6.5,16.5],"text":"V1: 1 kHz, 0.2 V, at f0. R2, RQ, C1,\nU1: the lossy integrator; RQ sets Q\n= RQ / R = 10.","explain":true},
+    {"kind":"text","at":[30,13.5],"text":"R3, C2, U2: second integrator. LP\nfollows 90 deg behind BP.","explain":true},
+    {"kind":"text","at":[44.5,30],"text":"R4 + R5 + U3: inverter closing the\nloop. The BP output builds up over\nabout 10 cycles.","explain":true}
   ]
 }

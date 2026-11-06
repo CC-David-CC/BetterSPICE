@@ -33,5 +33,9 @@
     {"label":"V A","kind":"v","at":[16,21]},
     {"label":"V B","kind":"v","at":[24,21]},
     {"label":"V out","kind":"v","at":[32,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,14],"text":"V1 (200 Hz) and V2 (20 kHz, 0.3 V)\nin series are the input.","explain":true},
+    {"kind":"text","at":[2,30],"text":"Three RC sections (1 kohm, 100 nF), each\nloading the last. The slope reaches -60\ndB/decade: 200 Hz loses 1.5 dB, 20 kHz is\ndown 66 dB.","explain":true}
   ]
 }

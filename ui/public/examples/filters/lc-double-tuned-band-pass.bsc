@@ -32,5 +32,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[16,21]},
     {"label":"V out","kind":"v","at":[24,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,14],"text":"V1 (1 MHz) and V2 (300 kHz) in series\nare the input. RS = RL = 5 kohm, so the\npeak is at -6 dB.","explain":true},
+    {"kind":"text","at":[24.5,24],"text":"Two parallel tanks, L1 / C1 and L2 / C2 (10 uH,\n2.53 nF), both tuned to 1 MHz, coupled by CC (100\npF); the coupling sets the bandwidth. 300 kHz is\ndown 96 dB, 3 MHz 74 dB.","explain":true}
   ]
 }

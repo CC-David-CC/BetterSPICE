@@ -28,5 +28,9 @@
   "probes": [
     {"label":"V raw","kind":"v","at":[8,9]},
     {"label":"V filtered","kind":"v","at":[16,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,12],"text":"V1 is the 12 V rail, V2 the 20 kHz\nripple (1 V peak to peak) riding\non it: RAW.","explain":true},
+    {"kind":"text","at":[20,26],"text":"C1, L1 and C2 form a pi filter. RD (100\nohm) across L1 damps its resonance at\n1.6 kHz. 20 kHz ripple at FILTERED is\ndown 40 dB. RL (24 ohm) draws 0.5 A.","explain":true}
   ]
 }

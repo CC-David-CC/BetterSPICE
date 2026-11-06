@@ -34,5 +34,10 @@
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V x","kind":"v","at":[16,11]},
     {"label":"V out","kind":"v","at":[24,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15,8.5],"text":"V1: 100 Hz square, 1 V.","explain":true},
+    {"kind":"text","at":[4,16],"text":"CK1 and CK2: 10 kHz non-\noverlapping clocks. S1 charges\nC1 from IN, S2 passes the charge\nto C2.","explain":true},
+    {"kind":"text","at":[14,30],"text":"C1, switched at 10 kHz, acts as R = 1 /\n(fclk C1) = 10 kohm. With C2 = 100 nF\nthe corner is 160 Hz; change the clock\nto move it.","explain":true}
   ]
 }

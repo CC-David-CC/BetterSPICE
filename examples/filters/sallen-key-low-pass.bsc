@@ -34,5 +34,10 @@
   "probes": [
     {"label":"V in","kind":"v","at":[2,6]},
     {"label":"V out","kind":"v","at":[30,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,18],"text":"V1 (300 Hz) is the signal, V2 (10\nkHz, 0.3 V) the hum, in series.","explain":true},
+    {"kind":"text","at":[4,11],"text":"R1, R2, C1 (feedback), C2 (to ground), U1:\nunity-gain Sallen-Key low-pass, f0 = 1 / (2 pi\nR sqrt(C1 C2)) = 1 kHz, Q = 0.71.","explain":true},
+    {"kind":"text","at":[26,13],"text":"VP and VN: +-12 V supply\nof U1.","explain":true}
   ]
 }

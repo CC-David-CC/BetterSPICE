@@ -25,5 +25,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[10,21]},
     {"label":"V out","kind":"v","at":[18,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,14],"text":"R1 (100 ohm) is the source resistance. L1 in\nparallel with C1 sits in the signal path: at\nits 1 MHz resonance it is a very high\nimpedance, so V2 is blocked (-75 dB) while 100\nkHz passes (-0.8 dB).","explain":true},
+    {"kind":"text","at":[17,30.5],"text":"V1 (100 kHz) is the wanted\nsignal, V2 (1 MHz) the\ninterferer.","explain":true}
   ]
 }

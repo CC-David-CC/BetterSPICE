@@ -35,7 +35,7 @@
     {"label":"TWEET","kind":"v","at":[22,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[16,14.5],"text":"L1 + C1: low-pass to the\nwoofer R1 (8 ohm). Corner 1\n/ (2 pi sqrt(L C)) = 3.0\nkHz, Q = 0.71.","explain":true},
-    {"kind":"text","at":[16,24.5],"text":"C2 + L2: high-pass to the\ntweeter R2 (8 ohm), same 3.0\nkHz. There each branch is 3\ndB down: 1.41 V of the 2 V\npeak.","explain":true}
+    {"kind":"text","at":[15.5,14.5],"text":"L1 + C1: low-pass to the\nwoofer R1 (8 ohm). Corner 1\n/ (2 pi sqrt(L C)) = 3.0\nkHz, Q = 0.71.","explain":true},
+    {"kind":"text","at":[15,24.5],"text":"C2 + L2: high-pass to the\ntweeter R2 (8 ohm), same 3.0\nkHz. There each branch is 3\ndB down: 1.41 V of the 2 V\npeak.","explain":true}
   ]
 }

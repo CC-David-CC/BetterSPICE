@@ -31,5 +31,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[16,21]},
     {"label":"V out","kind":"v","at":[32,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,14],"text":"V1 (700 kHz) and V2 (3 MHz) in series\nare the input. RS = RL = 50 ohm.","explain":true},
+    {"kind":"text","at":[2,30.5],"text":"C1, L2, C3, L4, C5: 5th-order 0.5 dB\nChebyshev, ripple edge at 1 MHz. 700 kHz\npasses at -6.3 dB, 3 MHz is down 67 dB.","explain":true}
   ]
 }
