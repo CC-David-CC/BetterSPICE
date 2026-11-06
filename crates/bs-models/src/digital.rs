@@ -1960,7 +1960,9 @@ pub fn fix_digital_params(src: &Deck) -> Option<(Deck, BTreeMap<String, usize>)>
             let mut v2 = v.to_string();
             if is_hdr {
                 if let Some(id) = ident_of(v) {
-                    if !globals.contains(&id) {
+                    // a default naming a parameter of the same header (`vcc3={vcc2}`, with `vcc2=` passed by the parent) tracks it
+                    let sibling = scope.last().map_or(false, |s| s.contains(&id));
+                    if !globals.contains(&id) && !sibling {
                         // internal blocks pass their delays down (`td1b={td1a}`): a header default the
                         // parent always overrides, 1 ns when the block runs on its own
                         if let Some(d) = symbol_default(&id).or_else(|| id.starts_with("td").then_some(1e-9)) {
@@ -2212,5 +2214,22 @@ mod v_tests {
         assert_eq!(node_name("DLR_D_LO"), "bs_d_lo");
         assert_eq!(node_name("dlr_d_other"), "dlr_d_other");
         assert_eq!(supply_default(&node_name("dlr_d_hi")), Some(5.0));
+    }
+
+    #[test]
+    fn a_header_default_naming_a_sibling_parameter_keeps_tracking_it() {
+        // Bordodynov 74HC_OUT_1X: the parent passes `vcc2=`; `vcc3={vcc2}` set the output swing. Replacing it by 5 made
+        // `vcc1=3.3` on a 74HC00 swing 5 V
+        let lines = [
+            ".subckt 74HC_OUT_1X in out VCC VGND vcc3={vcc2} speed3=1 vcc2=1",
+            "E1 out20 VGND out10 0 {vcc3}",
+            ".ends",
+            ".subckt G A Y VCC VGND vcc1={vcc} ",
+            ".ends",
+        ];
+        let d = Deck { lines: lines.iter().map(|s| s.to_string()).collect(), origin: vec![None; lines.len()], ..Default::default() };
+        let (out, _) = fix_digital_params(&d).expect("the second header changes");
+        assert!(out.lines[0].contains("vcc3={vcc2}"), "{}", out.lines[0]);
+        assert!(out.lines[3].contains("vcc1=5"), "{}", out.lines[3]);
     }
 }
