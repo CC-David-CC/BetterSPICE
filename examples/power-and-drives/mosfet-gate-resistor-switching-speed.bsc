@@ -39,5 +39,10 @@
     {"label":"V drain Rg=10","kind":"v","at":[17,19]},
     {"label":"V gate Rg=220","kind":"v","at":[12,37]},
     {"label":"V drain Rg=220","kind":"v","at":[17,43]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,23],"text":"Top: RGA = 10 ohm. With Cgs 1.5 nF the\ngate time constant is 15 ns: a fast\nedge, with the highest dV/dt.","explain":true},
+    {"kind":"text","at":[1,33],"text":"Bottom: RGB = 220 ohm, 330 ns. The drain edge is\nslower: less EMI, more switching loss.","explain":true},
+    {"kind":"text","at":[1,27],"text":"Both load resistors are\n12 ohm from 12 V: 1 A.\nThe gate sits on the\nMiller plateau while the\ndrain falls.","explain":true}
   ]
 }

@@ -28,5 +28,10 @@
     {"label":"V source","kind":"v","at":[10,2]},
     {"label":"V sense","kind":"v","at":[18,14]},
     {"label":"I load","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,4],"text":"VS (12 V) with RINT (1\nohm) is the source under\ntest: it sags to 11.5 V\nat 0.5 A.","explain":true},
+    {"kind":"text","at":[5,16],"text":"VSET steps between 0.2 V and 0.5\nV every 10 ms. U1 drives M1\nuntil V sense equals V set.","explain":true},
+    {"kind":"text","at":[12,4],"text":"M1 takes the\ndifference. I = V\nset / RS; about 5.5\nW in M1 at 0.5 A.","explain":true}
   ]
 }

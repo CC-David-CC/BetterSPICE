@@ -25,5 +25,10 @@
     {"label":"V supply","kind":"v","at":[2,6]},
     {"label":"V load","kind":"v","at":[16,6]},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,15],"text":"V1 goes +12 V, then\n-12 V (2.2 s), then\nback to 0 V.","explain":true},
+    {"kind":"text","at":[1,3],"text":"M1 in the supply line, body diode forward. RG (100k)\ngrounds the gate: Vgs = -12 V shorts the diode.","explain":true},
+    {"kind":"text","at":[6,19],"text":"DZ (15 V zener) protects the gate. At\n-12 V in, the body diode blocks: V\nload = 0 V. RL 24 ohm.","explain":true}
   ]
 }

@@ -36,5 +36,10 @@
     {"label":"V logic","kind":"v","at":[8,29]},
     {"label":"V gate","kind":"v","at":[22,23]},
     {"label":"V load","kind":"v","at":[29,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,27],"text":"VL is the 3.3 V logic. R1 (1k) gives Q1 2.6\nmA of base current, enough to saturate it.","explain":true},
+    {"kind":"text","at":[21,14],"text":"R3 (10k) holds the gate\nat 12 V: M1 is off. With\nQ1 on, R3 and R2 (4.7k)\nput the gate at 3.8 V,\nVgs = -8.2 V: M1 on.","explain":true},
+    {"kind":"text","at":[29,23],"text":"M1 is a P-MOSFET with\nits source on the 12 V\nrail; a 3.3 V gate would\nnever turn it off. RL\n(24 ohm) is the load.","explain":true}
   ]
 }

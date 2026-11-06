@@ -29,5 +29,10 @@
     {"label":"V gate","kind":"v","at":[17,19]},
     {"label":"V load","kind":"v","at":[18,17]},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,21],"text":"V1 is a 170 V peak, 60 Hz line.","explain":true},
+    {"kind":"text","at":[9,22],"text":"R1 (470k) and D1 feed gate\ncurrent on the positive half\ncycle; R2 (22k) is the gate-\ncathode path.","explain":true},
+    {"kind":"text","at":[11,13],"text":"The SCR fires about 41 degrees in (112 V here) and\nstays on until the current stops. RL (100 ohm) gets\nthe tail: peak 1.7 A. The negative half is blocked.","explain":true}
   ]
 }

@@ -54,5 +54,11 @@
     {"label":"V leg A","kind":"v","at":[26,10]},
     {"label":"V leg B","kind":"v","at":[26,47]},
     {"label":"V out (A-B)","kind":"vd","at":[27,20],"ref":[27,57]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,53],"text":"VS is a 1 kHz sine (6 V +-2.4 V), VS2 its opposite.\nVT is a 200 kHz triangle (3 V to 9 V).","explain":true},
+    {"kind":"text","at":[11,24],"text":"UA and UB compare the sines\nwith the triangle: the PWM\nduty follows them\n(modulation 2.4 / 3 = 0.8).","explain":true},
+    {"kind":"text","at":[19,32],"text":"MP1 / MN1 are leg A and MP2\n/ MN2 leg B, complementary\npairs on the 12 V rail. The\nlegs average 6 V +-4.8 V in\nantiphase.","explain":true},
+    {"kind":"text","at":[26,41],"text":"L1, L2 (100 uH) and C1 (1\nuF) filter at about 11 kHz.\nAcross RL (16 ohm) is a sine\nof 9.6 V peak, 0.6 A.","explain":true}
   ]
 }

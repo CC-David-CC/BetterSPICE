@@ -55,5 +55,10 @@
     {"label":"I B1","kind":"i","part":"M1","pin":2},
     {"label":"I A2","kind":"i","part":"M1","pin":3},
     {"label":"I B2","kind":"i","part":"M1","pin":4}
+  ],
+  "graphics": [
+    {"kind":"text","at":[36,14],"text":"The four sources switch on\nin turn, 5 ms each (wave\ndrive): A1, B1, A2, B2, one\nfull cycle per 20 ms.","explain":true},
+    {"kind":"text","at":[19,4],"text":"U1 (ULN2003) sinks each\nwinding to ground. Its COM\npin clamps the turn-off\nspike at the supply plus a\ndiode drop: about 5.7 V.","explain":true},
+    {"kind":"text","at":[19,21],"text":"M1's common wire sits at +5 V. Each winding\nis 50 ohm, so 100 mA, the rated current.","explain":true}
   ]
 }

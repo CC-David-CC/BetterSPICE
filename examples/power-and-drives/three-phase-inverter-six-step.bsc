@@ -67,5 +67,10 @@
     {"label":"I B","kind":"i","part":"LB"},
     {"label":"I C","kind":"i","part":"LC"},
     {"label":"V AB","kind":"vd","at":[15,9],"ref":[24,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[36,26],"text":"V1 (24 V) feeds three\nlegs, each a P and an N\nMOSFET with its own gate\nsource. 1 kHz, 490 us\non, 10 us dead time.","explain":true},
+    {"kind":"text","at":[20,25],"text":"Legs A, B and C are\ndriven 120 degrees\n(333 us) apart: the\nsix-step pattern.","explain":true},
+    {"kind":"text","at":[38,18],"text":"The star load is 2 mH + 10 ohm\nper phase: currents lag by L/R =\n0.2 ms. RN (1 Mohm) ties the\nstar point to ground.","explain":true}
   ]
 }

@@ -35,5 +35,10 @@
     {"label":"V drain A","kind":"v","at":[12,9]},
     {"label":"V drain B","kind":"v","at":[12,13]},
     {"label":"V out","kind":"v","at":[16,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19,10],"text":"The centre tap sits on 12 V.\nT1 is a 60 Hz iron-core\ntransformer: 2 H magnetising\ninductance, step-up about\n10.","explain":true},
+    {"kind":"text","at":[19,14],"text":"VGA and VGB switch M1 and M2\nalternately at 60 Hz, each on\nfor 47 % of the period with a\ngap, so out is +-120 V.","explain":true},
+    {"kind":"text","at":[17,23],"text":"RL (1k) sees +-120\nV. Drain spikes\nreach about 110 V at\nturn-off.","explain":true}
   ]
 }

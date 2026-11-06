@@ -35,5 +35,10 @@
     {"label":"Drain 2","kind":"v","at":[22,10]},
     {"label":"I coil 1","kind":"i","part":"L1"},
     {"label":"I coil 2","kind":"i","part":"L2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,3],"text":"Coil 1: 100 mH, 100 ohm (1\nms), 0.12 A. D1 clamps at\n12.7 V: slow decay.","explain":true},
+    {"kind":"text","at":[14,15],"text":"Coil 2 adds a 24 V\nzener D3: drain 37\nV, current decays 3\ntimes faster.","explain":true},
+    {"kind":"text","at":[13,11],"text":"VG turns both off at\n6 ms (on at 1 ms).","explain":true}
   ]
 }

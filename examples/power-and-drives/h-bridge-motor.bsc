@@ -35,5 +35,10 @@
     {"label":"OUT B","kind":"v","at":[22,10]},
     {"label":"I motor","kind":"i","part":"RM"},
     {"label":"I supply","kind":"i","part":"VCC"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,12],"text":"M1 and M3 (P) are the high\nside, M2 and M4 (N) the low\nside. A P-channel is on when\nits gate is pulled to\nground.","explain":true},
+    {"kind":"text","at":[12,16],"text":"VG1 and VG4 turn M1 + M4 on\nfor 9.8 ms (forward), VG2\nand VG3 turn M3 + M2 on 10\nms later (reverse). 0.2 ms\nbetween: dead time.","explain":true},
+    {"kind":"text","at":[12,4],"text":"RM and LM (2 ohm, 1 mH) are\nthe motor: 6 A peak,\nreturned to the supply by\nthe body diodes in the dead\ntime.","explain":true}
   ]
 }

@@ -29,5 +29,10 @@
     {"label":"V lamp","kind":"v","at":[18,17]},
     {"label":"V cap","kind":"v","at":[12,9]},
     {"label":"I lamp","kind":"i","part":"RLAMP"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,12],"text":"V1 is 120 V rms, 60 Hz. RV\n(100k) charges C1 (100 nF):\ntau = 10 ms, a phase delay.","explain":true},
+    {"kind":"text","at":[7,21],"text":"When C1 reaches 32 V the diac D1\nbreaks over and fires the triac\nQ1 in either half cycle. It\nstays on until the current drops\nto zero.","explain":true},
+    {"kind":"text","at":[21,11],"text":"RLAMP: 144 ohm, 100 W.\nFires about 100 degrees\nin: about 40 % of full\npower. Lower RV to\nbrighten it.","explain":true}
   ]
 }

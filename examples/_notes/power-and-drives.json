@@ -1,0 +1,354 @@
+{
+ "electronic-load": [
+  {
+   "at": [
+    3,
+    4
+   ],
+   "text": "VS (12 V) with RINT (1\nohm) is the source under\ntest: it sags to 11.5 V\nat 0.5 A."
+  },
+  {
+   "at": [
+    5,
+    16
+   ],
+   "text": "VSET steps between 0.2 V and 0.5\nV every 10 ms. U1 drives M1\nuntil V sense equals V set."
+  },
+  {
+   "at": [
+    12,
+    4
+   ],
+   "text": "M1 takes the\ndifference. I = V\nset / RS; about 5.5\nW in M1 at 0.5 A."
+  }
+ ],
+ "h-bridge-motor": [
+  {
+   "at": [
+    12,
+    12
+   ],
+   "text": "M1 and M3 (P) are the high\nside, M2 and M4 (N) the low\nside. A P-channel is on when\nits gate is pulled to\nground."
+  },
+  {
+   "at": [
+    12,
+    16
+   ],
+   "text": "VG1 and VG4 turn M1 + M4 on\nfor 9.8 ms (forward), VG2\nand VG3 turn M3 + M2 on 10\nms later (reverse). 0.2 ms\nbetween: dead time."
+  },
+  {
+   "at": [
+    12,
+    4
+   ],
+   "text": "RM and LM (2 ohm, 1 mH) are\nthe motor: 6 A peak,\nreturned to the supply by\nthe body diodes in the dead\ntime."
+  }
+ ],
+ "high-side-pmos-switch-level-shifter": [
+  {
+   "at": [
+    9,
+    27
+   ],
+   "text": "VL is the 3.3 V logic. R1 (1k) gives Q1 2.6\nmA of base current, enough to saturate it."
+  },
+  {
+   "at": [
+    21,
+    14
+   ],
+   "text": "R3 (10k) holds the gate\nat 12 V: M1 is off. With\nQ1 on, R3 and R2 (4.7k)\nput the gate at 3.8 V,\nVgs = -8.2 V: M1 on."
+  },
+  {
+   "at": [
+    29,
+    23
+   ],
+   "text": "M1 is a P-MOSFET with\nits source on the 12 V\nrail; a 3.3 V gate would\nnever turn it off. RL\n(24 ohm) is the load."
+  }
+ ],
+ "inductive-load-flyback": [
+  {
+   "at": [
+    3,
+    3
+   ],
+   "text": "Coil 1: 100 mH, 100 ohm (1\nms), 0.12 A. D1 clamps at\n12.7 V: slow decay."
+  },
+  {
+   "at": [
+    14,
+    15
+   ],
+   "text": "Coil 2 adds a 24 V\nzener D3: drain 37\nV, current decays 3\ntimes faster."
+  },
+  {
+   "at": [
+    13,
+    11
+   ],
+   "text": "VG turns both off at\n6 ms (on at 1 ms)."
+  }
+ ],
+ "mosfet-gate-resistor-switching-speed": [
+  {
+   "at": [
+    4,
+    23
+   ],
+   "text": "Top: RGA = 10 ohm. With Cgs 1.5 nF the\ngate time constant is 15 ns: a fast\nedge, with the highest dV/dt."
+  },
+  {
+   "at": [
+    1,
+    33
+   ],
+   "text": "Bottom: RGB = 220 ohm, 330 ns. The drain edge is\nslower: less EMI, more switching loss."
+  },
+  {
+   "at": [
+    1,
+    27
+   ],
+   "text": "Both load resistors are\n12 ohm from 12 V: 1 A.\nThe gate sits on the\nMiller plateau while the\ndrain falls."
+  }
+ ],
+ "pmos-reverse-polarity": [
+  {
+   "at": [
+    9,
+    15
+   ],
+   "text": "V1 goes +12 V, then\n-12 V (2.2 s), then\nback to 0 V."
+  },
+  {
+   "at": [
+    1,
+    3
+   ],
+   "text": "M1 in the supply line, body diode forward. RG (100k)\ngrounds the gate: Vgs = -12 V shorts the diode."
+  },
+  {
+   "at": [
+    6,
+    19
+   ],
+   "text": "DZ (15 V zener) protects the gate. At\n-12 V in, the body diode blocks: V\nload = 0 V. RL 24 ohm."
+  }
+ ],
+ "push-pull-inverter-12v-to-120v": [
+  {
+   "at": [
+    19,
+    10
+   ],
+   "text": "The centre tap sits on 12 V.\nT1 is a 60 Hz iron-core\ntransformer: 2 H magnetising\ninductance, step-up about\n10."
+  },
+  {
+   "at": [
+    19,
+    14
+   ],
+   "text": "VGA and VGB switch M1 and M2\nalternately at 60 Hz, each on\nfor 47 % of the period with a\ngap, so out is +-120 V."
+  },
+  {
+   "at": [
+    17,
+    23
+   ],
+   "text": "RL (1k) sees +-120\nV. Drain spikes\nreach about 110 V at\nturn-off."
+  }
+ ],
+ "scr-half-wave-phase-control": [
+  {
+   "at": [
+    7,
+    21
+   ],
+   "text": "V1 is a 170 V peak, 60 Hz line."
+  },
+  {
+   "at": [
+    9,
+    22
+   ],
+   "text": "R1 (470k) and D1 feed gate\ncurrent on the positive half\ncycle; R2 (22k) is the gate-\ncathode path."
+  },
+  {
+   "at": [
+    11,
+    13
+   ],
+   "text": "The SCR fires about 41 degrees in (112 V here) and\nstays on until the current stops. RL (100 ohm) gets\nthe tail: peak 1.7 A. The negative half is blocked."
+  }
+ ],
+ "servo-pwm-sweep": [
+  {
+   "at": [
+    4,
+    2
+   ],
+   "text": "U1 turns V ctrl into 50 Hz\npulses: duty = V ctrl / 5 V of\nthe 20 ms period, so 0.25 V = 1\nms, 0.5 V = 2 ms."
+  },
+  {
+   "at": [
+    16,
+    11
+   ],
+   "text": "The servo reads the\npulse width: 1 ms = 0\ndegrees, 2 ms = 180\ndegrees, moving at up to\n600 degrees per second."
+  },
+  {
+   "at": [
+    17,
+    2
+   ],
+   "text": "VS supplies 5 V:\nabout 0.8 A while it\nmoves, 6 mA at rest."
+  }
+ ],
+ "solenoid-pwm-hold": [
+  {
+   "at": [
+    3,
+    7
+   ],
+   "text": "U1 ORs VPULL (30 ms from 5 ms) with VPWM (20\nkHz, 30 %). The gate has full drive during\npull-in, then only the PWM."
+  },
+  {
+   "at": [
+    6,
+    3
+   ],
+   "text": "LS (50 mH, tau = 2 ms) and RSOL (24 ohm) are the\ncoil. Full current 12 V / 24 ohm = 0.5 A, held at\n0.145 A. D1 carries it between pulses."
+  },
+  {
+   "at": [
+    15,
+    16
+   ],
+   "text": "Hold power is (0.145\n/ 0.5)^2 = 8 % of\nthe pull-in power:\nalmost 90 % less."
+  }
+ ],
+ "spwm-full-bridge-inverter": [
+  {
+   "at": [
+    4,
+    53
+   ],
+   "text": "VS is a 1 kHz sine (6 V +-2.4 V), VS2 its opposite.\nVT is a 200 kHz triangle (3 V to 9 V)."
+  },
+  {
+   "at": [
+    11,
+    24
+   ],
+   "text": "UA and UB compare the sines\nwith the triangle: the PWM\nduty follows them\n(modulation 2.4 / 3 = 0.8)."
+  },
+  {
+   "at": [
+    19,
+    32
+   ],
+   "text": "MP1 / MN1 are leg A and MP2\n/ MN2 leg B, complementary\npairs on the 12 V rail. The\nlegs average 6 V +-4.8 V in\nantiphase."
+  },
+  {
+   "at": [
+    26,
+    41
+   ],
+   "text": "L1, L2 (100 uH) and C1 (1\nuF) filter at about 11 kHz.\nAcross RL (16 ohm) is a sine\nof 9.6 V peak, 0.6 A."
+  }
+ ],
+ "stepper-uln2003": [
+  {
+   "at": [
+    36,
+    14
+   ],
+   "text": "The four sources switch on\nin turn, 5 ms each (wave\ndrive): A1, B1, A2, B2, one\nfull cycle per 20 ms."
+  },
+  {
+   "at": [
+    19,
+    4
+   ],
+   "text": "U1 (ULN2003) sinks each\nwinding to ground. Its COM\npin clamps the turn-off\nspike at the supply plus a\ndiode drop: about 5.7 V."
+  },
+  {
+   "at": [
+    19,
+    21
+   ],
+   "text": "M1's common wire sits at +5 V. Each winding\nis 50 ohm, so 100 mA, the rated current."
+  }
+ ],
+ "three-phase-inverter-six-step": [
+  {
+   "at": [
+    36,
+    26
+   ],
+   "text": "V1 (24 V) feeds three\nlegs, each a P and an N\nMOSFET with its own gate\nsource. 1 kHz, 490 us\non, 10 us dead time."
+  },
+  {
+   "at": [
+    20,
+    25
+   ],
+   "text": "Legs A, B and C are\ndriven 120 degrees\n(333 us) apart: the\nsix-step pattern."
+  },
+  {
+   "at": [
+    38,
+    18
+   ],
+   "text": "The star load is 2 mH + 10 ohm\nper phase: currents lag by L/R =\n0.2 ms. RN (1 Mohm) ties the\nstar point to ground."
+  }
+ ],
+ "totem-pole-gate-driver": [
+  {
+   "at": [
+    6,
+    5
+   ],
+   "text": "Top: VIN drives M1 straight\nthrough RG1 (1k). 1k x 1.5\nnF = 1.5 us, so the gate and\nthe drain edge are slow."
+  },
+  {
+   "at": [
+    12,
+    18
+   ],
+   "text": "Bottom: Q1 (NPN) and Q2 (PNP)\nare emitter followers. They\nmultiply the current from RB\n(1k) about 50 times; RG2 (4.7\nohm) limits the peak."
+  },
+  {
+   "at": [
+    24,
+    9
+   ],
+   "text": "M2 drain falls in\nabout 0.1 us, M1 in\n1 us. RL1 and RL2\nare 12 ohm."
+  }
+ ],
+ "triac-lamp-dimmer": [
+  {
+   "at": [
+    11,
+    12
+   ],
+   "text": "V1 is 120 V rms, 60 Hz. RV\n(100k) charges C1 (100 nF):\ntau = 10 ms, a phase delay."
+  },
+  {
+   "at": [
+    7,
+    21
+   ],
+   "text": "When C1 reaches 32 V the diac D1\nbreaks over and fires the triac\nQ1 in either half cycle. It\nstays on until the current drops\nto zero."
+  },
+  {
+   "at": [
+    21,
+    11
+   ],
+   "text": "RLAMP: 144 ohm, 100 W.\nFires about 100 degrees\nin: about 40 % of full\npower. Lower RV to\nbrighten it."
+  }
+ ]
+}

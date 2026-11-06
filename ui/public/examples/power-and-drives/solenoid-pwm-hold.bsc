@@ -29,5 +29,10 @@
     {"label":"Gate","kind":"v","at":[16,14]},
     {"label":"Drain","kind":"v","at":[22,10]},
     {"label":"I coil","kind":"i","part":"LS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,7],"text":"U1 ORs VPULL (30 ms from 5 ms) with VPWM (20\nkHz, 30 %). The gate has full drive during\npull-in, then only the PWM.","explain":true},
+    {"kind":"text","at":[6,3],"text":"LS (50 mH, tau = 2 ms) and RSOL (24 ohm) are the\ncoil. Full current 12 V / 24 ohm = 0.5 A, held at\n0.145 A. D1 carries it between pulses.","explain":true},
+    {"kind":"text","at":[15,16],"text":"Hold power is (0.145\n/ 0.5)^2 = 8 % of\nthe pull-in power:\nalmost 90 % less.","explain":true}
   ]
 }

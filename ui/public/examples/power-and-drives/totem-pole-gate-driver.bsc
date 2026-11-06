@@ -36,5 +36,10 @@
     {"label":"Gate M2","kind":"v","at":[27,15]},
     {"label":"Drain M1","kind":"v","at":[17,8]},
     {"label":"Drain M2","kind":"v","at":[30,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,5],"text":"Top: VIN drives M1 straight\nthrough RG1 (1k). 1k x 1.5\nnF = 1.5 us, so the gate and\nthe drain edge are slow.","explain":true},
+    {"kind":"text","at":[12,18],"text":"Bottom: Q1 (NPN) and Q2 (PNP)\nare emitter followers. They\nmultiply the current from RB\n(1k) about 50 times; RG2 (4.7\nohm) limits the peak.","explain":true},
+    {"kind":"text","at":[24,9],"text":"M2 drain falls in\nabout 0.1 us, M1 in\n1 us. RL1 and RL2\nare 12 ohm.","explain":true}
   ]
 }

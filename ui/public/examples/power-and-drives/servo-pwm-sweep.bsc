@@ -24,5 +24,10 @@
     {"label":"V ctrl","kind":"v","at":[8,8]},
     {"label":"Servo signal","kind":"v","at":[20,8]},
     {"label":"I servo","kind":"i","part":"M1","pin":1}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,2],"text":"U1 turns V ctrl into 50 Hz\npulses: duty = V ctrl / 5 V of\nthe 20 ms period, so 0.25 V = 1\nms, 0.5 V = 2 ms.","explain":true},
+    {"kind":"text","at":[16,11],"text":"The servo reads the\npulse width: 1 ms = 0\ndegrees, 2 ms = 180\ndegrees, moving at up to\n600 degrees per second.","explain":true},
+    {"kind":"text","at":[17,2],"text":"VS supplies 5 V:\nabout 0.8 A while it\nmoves, 6 mA at rest.","explain":true}
   ]
 }
