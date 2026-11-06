@@ -17,6 +17,14 @@ import { Circuit } from '../../tools/validate-examples/lib/build.mjs';
 const isGnd = (n) => n === 0 || n === '0' || n === 'GND';
 const names = (nets) => nets.filter(n => n !== undefined && n !== null && n !== '~' && !isGnd(n)).map(String);
 
+// runs fn with the layout globals sch() reads set to [gap, autoLabel] (null: leave them as they are), then puts them back
+function withEnv(env, fn) {
+  if (!env) return fn();
+  const g0 = globalThis.__AP_GAP, a0 = globalThis.__AP_AUTO, y0 = globalThis.__AP_GAPY;
+  globalThis.__AP_GAP = env[0]; globalThis.__AP_AUTO = env[1]; globalThis.__AP_GAPY = undefined;
+  try { return fn(); } finally { globalThis.__AP_GAP = g0; globalThis.__AP_AUTO = a0; globalThis.__AP_GAPY = y0; }
+}
+
 export function hsch(c, o = {}, plan = {}) {
   const calls = [];       // { id, args } part calls in order
   const probes = [];      // { kind, label, net, ref, part, pin }
@@ -51,15 +59,41 @@ export function hsch(c, o = {}, plan = {}) {
     // ---- 2. a child circuit per sheet
     c.finalizers = null; // (the sch() calls below register layouts; they run explicitly)
     const children = [];
+    // o.fit = true (or a list of sheet names): the layout that gives the best fit zoom is chosen for those sheets, trying
+    // parts in columns of 2..8 (and the given o.grid / o.place layout); a layout the router cannot finish is dropped.
+    const fitList = o.fit === true ? Object.keys(plan) : (o.fit || []);
     for (const g of Object.keys(plan)) {
       const mine = calls.filter(a => groupOf(a[0]) === g);
       if (!mine.length) continue;
-      const cc = new Circuit({ ...c.meta, name: g, slug: c.meta.slug + '/' + g, sim: {} });
-      const S2 = sch(cc, { ...o, labels: [...new Set([...(o.labels || []), ...names(mine.flatMap(a => a[5])).filter(n => crossing.has(n))])] });
-      // o.grid[sheet] = n: the parts of that sheet go into columns of n, in call order (a tidy start for the router)
-      const gridN = o.grid && o.grid[g];
-      for (const [i, a] of mine.entries()) { const [col, row] = gridN ? [3 + Math.floor(i / gridN) * 1.3, (i % gridN) * 0.4] : o.place ? (o.place(a[0], a[2], a[3], g) || [a[2], a[3]]) : [a[2], a[3]]; S2.p(a[0], a[1], col, row, ...a.slice(4)); }
-      children.push({ g, cc, S2, nets: [...new Set(names(mine.flatMap(a => a[5])))].filter(n => crossing.has(n)) });
+      const mkChild = (gridN) => {
+        const cc = new Circuit({ ...c.meta, name: g, slug: c.meta.slug + '/' + g, sim: {} });
+        const S2 = sch(cc, { ...o, labels: [...new Set([...(o.labels || []), ...names(mine.flatMap(a => a[5])).filter(n => crossing.has(n))])] });
+        // o.grid[sheet] = n: the parts of that sheet go into columns of n, in call order (a tidy start for the router)
+        for (const [i, a] of mine.entries()) { const [col, row] = gridN ? [3 + Math.floor(i / gridN) * 1.3, (i % gridN) * 0.4] : o.place ? (o.place(a[0], a[2], a[3], g) || [a[2], a[3]]) : [a[2], a[3]]; S2.p(a[0], a[1], col, row, ...a.slice(4)); }
+        return { cc, S2 };
+      };
+      let gridN = o.grid && o.grid[g], env = null;
+      if (fitList.includes(g)) {
+        let best = -1;
+        // the same retries build-subset.mjs makes for a whole circuit, here per sheet: gap, labels from N pins
+        for (const e of [null, [4, 7], [5, 7], [6, 7], [8, 7], [8, 4], [8, 0]]) for (const n of [gridN, undefined, 2, 3, 4, 5, 6, 8]) {
+          let z = -1;
+          try {
+            const doc = withEnv(e, () => mkChild(n).cc.build());
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            const at = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+            for (const p of doc.parts) for (const q of p.pins) at(q[0], q[1]);
+            for (const w of doc.wires) { at(w[0], w[1]); at(w[2], w[3]); }
+            z = Math.min(920 / Math.max(1, (x1 - x0) * 20), 540 / Math.max(1, (y1 - y0) * 20));
+          } catch { z = -1; }
+          if (process.env.HFIT) console.log('fit', g, JSON.stringify(e), n, z.toFixed(3));
+          if (z > best + 1e-9) { best = z; gridN = n; env = e; }
+        }
+        if (best < 0) throw new Error(`${c.meta.slug}: sheet ${g}: no layout could be routed`);
+      }
+      const { cc, S2 } = withEnv(env, () => mkChild(gridN));
+
+      children.push({ g, cc, S2, env, nets: [...new Set(names(mine.flatMap(a => a[5])))].filter(n => crossing.has(n)) });
     }
     // ---- 3. the top sheet: its own parts, then the boxes
     const top = calls.filter(a => groupOf(a[0]) === TOP);
@@ -92,7 +126,7 @@ export function hsch(c, o = {}, plan = {}) {
     const x0 = c.parts.length ? bx1 + 14 : 0;
     const boxes = [];
     for (const ch of children) {
-      const doc = ch.cc.build();
+      const doc = withEnv(ch.env, () => ch.cc.build());
       doc.sim = {};
       doc.ports = [];
       for (const n of ch.nets) {

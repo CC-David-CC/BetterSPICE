@@ -144,7 +144,7 @@ export default function (def) {
   def({ slug: 'carry-lookahead-adder-4bit', category: cat, name: '4-bit carry-lookahead adder',
     description: 'A ripple-carry adder waits for the carry to crawl through every stage. Here each bit produces a propagate P = A xor B and a generate G = A·B, and two-level AND-OR gates compute all four carries directly from the inputs, so the sum is ready after about three gate delays whatever the width. A is fixed at 11, B counts 0 to 15 and the carry-in alternates; S and C4 equal A + B + Cin.',
     sim: ms(32) }, c => {
-    const S = hsch(c, { ...OPT, labels: ['VCC'] }, { 'Propagate and generate': [/^XP\d/, /^AG\d/], 'Carry logic': [/^T\d/, /^C\d/, 'PP'], 'Sum': [/^S\d/] });
+    const S = hsch(c, { ...OPT, labels: ['VCC'], fit: ['Carry logic'] }, { 'Propagate and generate': [/^XP\d/, /^AG\d/], 'Carry logic': [/^T\d/, /^C\d/, 'PP'], 'Sum': [/^S\d/] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VCIN', 'CIN', F / 32, 0, 1.0); SUP(S, 0, 2.2);
     S.p('CNT', 'counter4', 1.6, 0.6, 'r', ['CLK', 'B0', 'B1', 'B2', 'B3']);
     const a = [1, 1, 0, 1]; // A = 11 = 1011b, bit 0 first
