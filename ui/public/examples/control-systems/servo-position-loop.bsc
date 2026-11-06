@@ -36,5 +36,9 @@
     {"label":"POS","kind":"v","at":[19,17]},
     {"label":"SPD","kind":"v","at":[37,18]},
     {"label":"U","kind":"v","at":[25,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,26.25],"text":"VS steps the position setpoint from 1 V to 3\nV. U1 is a proportional controller; its output\nU drives the motor.","explain":true},
+    {"kind":"text","at":[24.25,23],"text":"RS and CS (1 kΩ, 5 µF) are the motor's speed\nlag (SPD). G1 and CP integrate speed into\nposition POS, so there is no steady-state\nerror.","explain":true}
   ]
 }

@@ -23,5 +23,9 @@
   "probes": [
     {"label":"IN","kind":"v","at":[20,14]},
     {"label":"OUT","kind":"v","at":[36,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,18],"text":"V1 is a 10 Hz square wave and V2 a 200 Hz\ninterferer, added into IN.","explain":true},
+    {"kind":"text","at":[18.5,23.25],"text":"U1 is y[n] = 0.1 x[n] + 0.9 y[n-1] at 1 kHz:\nthe digital version of an RC, time constant\nabout 10 ms. OUT is the smoothed wave.","explain":true}
   ]
 }

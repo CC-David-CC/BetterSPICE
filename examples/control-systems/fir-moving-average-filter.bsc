@@ -23,5 +23,9 @@
   "probes": [
     {"label":"IN","kind":"v","at":[20,14]},
     {"label":"OUT","kind":"v","at":[36,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,18],"text":"V1 is a 20 Hz square wave and V2 300 Hz\ninterference, added into IN.","explain":true},
+    {"kind":"text","at":[18.5,23],"text":"U1 is a 5-tap moving average (0.2 each, 1\nkHz): it cuts the 300 Hz to about a quarter\nand only slows the square edges by five\nsamples.","explain":true}
   ]
 }

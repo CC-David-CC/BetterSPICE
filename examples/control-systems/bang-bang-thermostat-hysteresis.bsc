@@ -38,5 +38,9 @@
     {"label":"SP","kind":"v","at":[11,8]},
     {"label":"T","kind":"v","at":[17,17]},
     {"label":"HEAT","kind":"v","at":[23,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12.5,11.5],"text":"VSP (1.5 V) is the setpoint. U1 has 0.2 V of\nhysteresis: it switches the heater fully on\nbelow 1.4 V and fully off above 1.6 V. D1\nshows the heater state.","explain":true},
+    {"kind":"text","at":[25.75,21.25],"text":"RUP (1 kΩ), CP (10 µF) and RLP (1 kΩ) are the\nplant: T warms while HEAT is on and cools\nthrough RLP. T cycles inside the band, and the\nduty adjusts to the heat loss.","explain":true}
   ]
 }

@@ -24,5 +24,9 @@
   "probes": [
     {"label":"IN","kind":"v","at":[10,12]},
     {"label":"OUT","kind":"v","at":[22,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6.75,19.25],"text":"R1 (1 kΩ) in parallel with C1 (159 nF), then\nR2 (111 Ω) to ground: a zero at 1 kHz and a\npole at 10 kHz.","explain":true},
+    {"kind":"text","at":[12.25,7.5],"text":"The gain climbs 20 dB between them and the\nphase leads by up to 55 degrees near 3 kHz.\nRun the AC sweep.","explain":true}
   ]
 }

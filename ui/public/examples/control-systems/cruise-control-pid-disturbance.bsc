@@ -36,5 +36,9 @@
     {"label":"V","kind":"v","at":[19,17]},
     {"label":"U","kind":"v","at":[25,18]},
     {"label":"HILL","kind":"v","at":[13,23]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10.75,11.25],"text":"VS (1.2 V) is the speed setpoint. U1 is a PI\ncontroller; its output U is the throttle.","explain":true},
+    {"kind":"text","at":[26,21.5],"text":"Vehicle: RUP (1 kΩ) drives the speed node V\nthrough CP (10 µF); RLP (2 kΩ) is drag. VH\npushes the hill force through RH (1 kΩ) at 100\nms: V dips, then the integrator raises U until\nV is back at 1.2 V.","explain":true}
   ]
 }

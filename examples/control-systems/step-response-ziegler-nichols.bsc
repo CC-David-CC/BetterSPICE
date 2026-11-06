@@ -42,5 +42,9 @@
     {"label":"S1","kind":"v","at":[22,14]},
     {"label":"S2","kind":"v","at":[42,14]},
     {"label":"S3","kind":"v","at":[62,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11.25,18],"text":"VS steps 2 V into three RC lags (5 kΩ, 1 µF =\n5 ms each) in series, separated by unity\nbuffers EA and EB.","explain":true},
+    {"kind":"text","at":[16.75,26],"text":"S1, S2, S3 show the S-shaped curve. Its\ntangent at the inflection gives the delay L\nand time T for the Ziegler-Nichols rules.","explain":true}
   ]
 }

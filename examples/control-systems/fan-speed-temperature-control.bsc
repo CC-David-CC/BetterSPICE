@@ -33,5 +33,10 @@
     {"label":"I fan","kind":"i","part":"M1"},
     {"label":"TEMP","kind":"v","at":[12,12]},
     {"label":"PWM","kind":"v","at":[26,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13.5,11.5],"text":"VT is the LM35 sensor (10 mV per degree), a\nramp from 25 to 60 degrees.","explain":true},
+    {"kind":"text","at":[13.75,26.25],"text":"U1 reads TEMP and sets the 25 kHz PWM duty: 20\n% at 30 degrees, rising to 100 % at 50\ndegrees.","explain":true},
+    {"kind":"text","at":[24.75,15.75],"text":"Q1 switches the 12 V fan M1 on the low side;\nD1 clamps the turn-off spike. The fan speeds\nup as the temperature climbs.","explain":true}
   ]
 }

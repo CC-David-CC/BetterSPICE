@@ -38,5 +38,9 @@
     {"label":"SP","kind":"v","at":[11,8]},
     {"label":"LEVEL","kind":"v","at":[17,17]},
     {"label":"PUMP","kind":"v","at":[23,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13.75,11],"text":"VSP (2 V) is the level setpoint. U1 has 0.5 V\nof hysteresis: the pump (D1) starts below 1.75\nV and stops above 2.25 V, so it does not\nchatter.","explain":true},
+    {"kind":"text","at":[26.5,21.25],"text":"RP (10 kΩ) charges C1 (the tank level) when\nthe pump is on; RD (20 kΩ) drains it. LEVEL\nsaws up and down inside the band.","explain":true}
   ]
 }

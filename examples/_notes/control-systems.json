@@ -1,0 +1,201 @@
+{
+ "bang-bang-thermostat-hysteresis": [
+  {
+   "at": [
+    12.5,
+    11.5
+   ],
+   "text": "VSP (1.5 V) is the setpoint. U1 has 0.2 V of\nhysteresis: it switches the heater fully on\nbelow 1.4 V and fully off above 1.6 V. D1\nshows the heater state."
+  },
+  {
+   "at": [
+    25.75,
+    21.25
+   ],
+   "text": "RUP (1 kΩ), CP (10 µF) and RLP (1 kΩ) are the\nplant: T warms while HEAT is on and cools\nthrough RLP. T cycles inside the band, and the\nduty adjusts to the heat loss."
+  }
+ ],
+ "biquad-notch-50hz": [
+  {
+   "at": [
+    8.5,
+    18
+   ],
+   "text": "V1 is the 10 Hz signal and V2 the 50 Hz hum,\nsame size, added into IN."
+  },
+  {
+   "at": [
+    18.5,
+    23
+   ],
+   "text": "U1 is a biquad IIR filter sampled at 1 kHz:\nzeros on the unit circle at 50 Hz, poles just\ninside. OUT is IN without the hum; the 10 Hz\npasses almost untouched."
+  }
+ ],
+ "cruise-control-pid-disturbance": [
+  {
+   "at": [
+    10.75,
+    11.25
+   ],
+   "text": "VS (1.2 V) is the speed setpoint. U1 is a PI\ncontroller; its output U is the throttle."
+  },
+  {
+   "at": [
+    26,
+    21.5
+   ],
+   "text": "Vehicle: RUP (1 kΩ) drives the speed node V\nthrough CP (10 µF); RLP (2 kΩ) is drag. VH\npushes the hill force through RH (1 kΩ) at 100\nms: V dips, then the integrator raises U until\nV is back at 1.2 V."
+  }
+ ],
+ "fan-speed-temperature-control": [
+  {
+   "at": [
+    13.5,
+    11.5
+   ],
+   "text": "VT is the LM35 sensor (10 mV per degree), a\nramp from 25 to 60 degrees."
+  },
+  {
+   "at": [
+    13.75,
+    26.25
+   ],
+   "text": "U1 reads TEMP and sets the 25 kHz PWM duty: 20\n% at 30 degrees, rising to 100 % at 50\ndegrees."
+  },
+  {
+   "at": [
+    24.75,
+    15.75
+   ],
+   "text": "Q1 switches the 12 V fan M1 on the low side;\nD1 clamps the turn-off spike. The fan speeds\nup as the temperature climbs."
+  }
+ ],
+ "fir-moving-average-filter": [
+  {
+   "at": [
+    8.5,
+    18
+   ],
+   "text": "V1 is a 20 Hz square wave and V2 300 Hz\ninterference, added into IN."
+  },
+  {
+   "at": [
+    18.5,
+    23
+   ],
+   "text": "U1 is a 5-tap moving average (0.2 each, 1\nkHz): it cuts the 300 Hz to about a quarter\nand only slows the square edges by five\nsamples."
+  }
+ ],
+ "iir-low-pass-filter-block": [
+  {
+   "at": [
+    8.5,
+    18
+   ],
+   "text": "V1 is a 10 Hz square wave and V2 a 200 Hz\ninterferer, added into IN."
+  },
+  {
+   "at": [
+    18.5,
+    23.25
+   ],
+   "text": "U1 is y[n] = 0.1 x[n] + 0.9 y[n-1] at 1 kHz:\nthe digital version of an RC, time constant\nabout 10 ms. OUT is the smoothed wave."
+  }
+ ],
+ "lead-compensator-network": [
+  {
+   "at": [
+    6.75,
+    19.25
+   ],
+   "text": "R1 (1 kΩ) in parallel with C1 (159 nF), then\nR2 (111 Ω) to ground: a zero at 1 kHz and a\npole at 10 kHz."
+  },
+  {
+   "at": [
+    12.25,
+    7.5
+   ],
+   "text": "The gain climbs 20 dB between them and the\nphase leads by up to 55 degrees near 3 kHz.\nRun the AC sweep."
+  }
+ ],
+ "p-vs-pi-control-steady-state-error": [
+  {
+   "at": [
+    6.25,
+    19.25
+   ],
+   "text": "VS (1.5 V) is the setpoint for both loops.\nTop: U1 is proportional only (kp = 4); the\nplant RUA, CA, RLA is a heated body."
+  },
+  {
+   "at": [
+    8.5,
+    34.25
+   ],
+   "text": "Bottom: U2 adds integral action on an\nidentical plant. TP settles short at 1.0 V, a\none-third error; TPI creeps up to 1.5 V."
+  }
+ ],
+ "pid-temperature-controller": [
+  {
+   "at": [
+    11,
+    9.25
+   ],
+   "text": "VS steps the setpoint from 1 V to 2 V. U1 is\nthe PID block; its output U drives the heater."
+  },
+  {
+   "at": [
+    24.75,
+    21
+   ],
+   "text": "RUP (1 kΩ), CP (10 µF) and RLP (1 kΩ): heater\ninto a heat capacity that leaks to ambient,\ntime constant 5 ms. The integral term removes\nthe error the proportional part leaves."
+  }
+ ],
+ "servo-position-loop": [
+  {
+   "at": [
+    11,
+    26.25
+   ],
+   "text": "VS steps the position setpoint from 1 V to 3\nV. U1 is a proportional controller; its output\nU drives the motor."
+  },
+  {
+   "at": [
+    24.25,
+    23
+   ],
+   "text": "RS and CS (1 kΩ, 5 µF) are the motor's speed\nlag (SPD). G1 and CP integrate speed into\nposition POS, so there is no steady-state\nerror."
+  }
+ ],
+ "step-response-ziegler-nichols": [
+  {
+   "at": [
+    11.25,
+    18
+   ],
+   "text": "VS steps 2 V into three RC lags (5 kΩ, 1 µF =\n5 ms each) in series, separated by unity\nbuffers EA and EB."
+  },
+  {
+   "at": [
+    16.75,
+    26
+   ],
+   "text": "S1, S2, S3 show the S-shaped curve. Its\ntangent at the inflection gives the delay L\nand time T for the Ziegler-Nichols rules."
+  }
+ ],
+ "tank-level-on-off-control": [
+  {
+   "at": [
+    13.75,
+    11
+   ],
+   "text": "VSP (2 V) is the level setpoint. U1 has 0.5 V\nof hysteresis: the pump (D1) starts below 1.75\nV and stops above 2.25 V, so it does not\nchatter."
+  },
+  {
+   "at": [
+    26.5,
+    21.25
+   ],
+   "text": "RP (10 kΩ) charges C1 (the tank level) when\nthe pump is on; RD (20 kΩ) drains it. LEVEL\nsaws up and down inside the band."
+  }
+ ]
+}

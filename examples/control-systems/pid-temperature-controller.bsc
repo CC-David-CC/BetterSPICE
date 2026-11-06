@@ -33,5 +33,9 @@
     {"label":"SP","kind":"v","at":[13,12]},
     {"label":"T","kind":"v","at":[19,17]},
     {"label":"U","kind":"v","at":[25,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,9.25],"text":"VS steps the setpoint from 1 V to 2 V. U1 is\nthe PID block; its output U drives the heater.","explain":true},
+    {"kind":"text","at":[24.75,21],"text":"RUP (1 kΩ), CP (10 µF) and RLP (1 kΩ): heater\ninto a heat capacity that leaks to ambient,\ntime constant 5 ms. The integral term removes\nthe error the proportional part leaves.","explain":true}
   ]
 }

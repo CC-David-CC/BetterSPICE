@@ -23,5 +23,9 @@
   "probes": [
     {"label":"IN","kind":"v","at":[20,14]},
     {"label":"OUT","kind":"v","at":[36,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,18],"text":"V1 is the 10 Hz signal and V2 the 50 Hz hum,\nsame size, added into IN.","explain":true},
+    {"kind":"text","at":[18.5,23],"text":"U1 is a biquad IIR filter sampled at 1 kHz:\nzeros on the unit circle at 50 Hz, poles just\ninside. OUT is IN without the hum; the 10 Hz\npasses almost untouched.","explain":true}
   ]
 }
