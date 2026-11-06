@@ -10,7 +10,7 @@ fn job(mpn: &str, kind: &str) -> Job {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("bench").join("kinds.lib");
     let text = std::fs::read_to_string(&path).unwrap();
     let line = text.lines().position(|l| l.to_ascii_lowercase().starts_with(&format!(".subckt {}", mpn.to_ascii_lowercase()))).expect("subckt in fixture") + 1;
-    Job { id: mpn.to_ascii_lowercase(), mpn: mpn.into(), kind: kind.into(), ty: "subckt".into(), path, line, pins: vec![], raw_failed: None, relax: 0 }
+    Job { id: mpn.to_ascii_lowercase(), mpn: mpn.into(), kind: kind.into(), ty: "subckt".into(), path, line, pins: vec![], raw_failed: None, relax: 0, skip: vec![] }
 }
 
 fn passes(o: &bs_models::validate::Outcome) -> bool {
