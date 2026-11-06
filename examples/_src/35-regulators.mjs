@@ -45,7 +45,7 @@ export default function (def) {
   });
 
   def({ slug: 'series-regulator-current-limit', category: cat, name: 'Series regulator with transistor current limit',
-    description: 'A zener-referenced emitter follower (6.8 V reference gives about 6 V out) with a 4.7 Ω sense resistor: when the load current produces 0.6 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.',
+    description: 'A zener-referenced emitter follower (6.8 V reference gives about 6 V out) with a 4.7 Ω sense resistor: when the load current produces 0.7 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.',
     sim: SIM(5e-6, 0.02, 14, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 12, 0, 0.5);

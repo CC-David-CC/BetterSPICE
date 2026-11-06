@@ -900,7 +900,7 @@
     "family": "power",
     "slug": "series-regulator-current-limit",
     "name": "Series regulator with transistor current limit",
-    "description": "A zener-referenced emitter follower (6.8 V reference gives about 6 V out) with a 4.7 Ω sense resistor: when the load current produces 0.6 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.",
+    "description": "A zener-referenced emitter follower (6.8 V reference gives about 6 V out) with a 4.7 Ω sense resistor: when the load current produces 0.7 V across it (about 150 mA) Q2 steals the base drive from Q1 and holds the current. The load steps from 100 Ω to a 4 Ω overload at 10 ms: the output collapses but the current stays near 150 mA.",
     "file": "linear-regulators/series-regulator-current-limit.bsc"
   },
   {
@@ -1780,7 +1780,7 @@
     "family": "transistors",
     "slug": "wilson-current-mirror",
     "name": "Wilson current mirror",
-    "description": "Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within a fraction of a percent of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.",
+    "description": "Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within 1 % of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.",
     "file": "transistor-amplifiers/wilson-current-mirror.bsc"
   },
   {
@@ -1788,7 +1788,7 @@
     "family": "transistors",
     "slug": "cascode-current-mirror",
     "name": "Cascode current mirror",
-    "description": "Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2's collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied within a fraction of a percent while the output terminal moves from 2 V to 14 V.",
+    "description": "Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2's collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied to within 2 % (the base currents) and the copy changes by only 0.14 % while the output terminal moves from 2 V to 14 V.",
     "file": "transistor-amplifiers/cascode-current-mirror.bsc"
   },
   {
@@ -1804,7 +1804,7 @@
     "family": "transistors",
     "slug": "led-referenced-current-source",
     "name": "LED-referenced constant-current source",
-    "description": "A red LED holds the base at about 1.9 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).",
+    "description": "A red LED holds the base at about 1.7 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).",
     "file": "transistor-amplifiers/led-referenced-current-source.bsc"
   },
   {

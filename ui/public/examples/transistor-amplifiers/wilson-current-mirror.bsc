@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Wilson current mirror",
   "category": "Transistor amplifiers",
-  "description": "Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within a fraction of a percent of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.",
+  "description": "Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within 1 % of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.",
   "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":15}},

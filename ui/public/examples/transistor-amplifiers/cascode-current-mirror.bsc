@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Cascode current mirror",
   "category": "Transistor amplifiers",
-  "description": "Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2's collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied within a fraction of a percent while the output terminal moves from 2 V to 14 V.",
+  "description": "Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2's collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied to within 2 % (the base currents) and the copy changes by only 0.14 % while the output terminal moves from 2 V to 14 V.",
   "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":15}},

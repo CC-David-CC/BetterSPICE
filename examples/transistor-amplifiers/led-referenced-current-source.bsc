@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LED-referenced constant-current source",
   "category": "Transistor amplifiers",
-  "description": "A red LED holds the base at about 1.9 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).",
+  "description": "A red LED holds the base at about 1.7 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).",
   "sim": {"dt":0.0001,"speed":0.002,"vRange":15,"simulate":{"stop":0.02,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,9],[8,13]],"p":{"wave":"triangle","freq":100,"vpp":10,"levels":"custom","offset":10}},

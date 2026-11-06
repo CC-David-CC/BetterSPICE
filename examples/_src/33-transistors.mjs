@@ -125,7 +125,7 @@ export default function (def) {
   });
 
   def({ slug: 'wilson-current-mirror', category: cat, name: 'Wilson current mirror',
-    description: 'Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within a fraction of a percent of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.',
+    description: 'Three NPNs: Q3 is the diode, Q2 mirrors it, and Q1 sits in the output with its base on the reference node. The feedback holds the output current within 1 % of 1 mA at a much higher output resistance than the simple mirror, for any collector voltage from 2 to 14 V.',
     sim: SIM(1e-4, 0.02, 15, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 15, 0, 0);
@@ -139,7 +139,7 @@ export default function (def) {
   });
 
   def({ slug: 'cascode-current-mirror', category: cat, name: 'Cascode current mirror',
-    description: 'Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2\'s collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied within a fraction of a percent while the output terminal moves from 2 V to 14 V.',
+    description: 'Q3 and Q4 are stacked on the Q1/Q2 mirror and keep Q2\'s collector voltage nearly constant, so the output current ignores the Early effect: the 1 mA reference is copied to within 2 % (the base currents) and the copy changes by only 0.14 % while the output terminal moves from 2 V to 14 V.',
     sim: SIM(1e-4, 0.02, 15, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 15, 0, 0);
@@ -165,7 +165,7 @@ export default function (def) {
   });
 
   def({ slug: 'led-referenced-current-source', category: cat, name: 'LED-referenced constant-current source',
-    description: 'A red LED holds the base at about 1.9 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).',
+    description: 'A red LED holds the base at about 1.7 V; V_BE drops 0.65 V so RE = 1 kΩ carries about 1.05 mA and the collector current follows. The supply ramps 5 V to 15 V and the load current stays flat (the LED also acts as a temperature-compensation junction).',
     sim: SIM(1e-4, 0.02, 15, 2e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VCC', 0, { wave: 'triangle', freq: 100, vpp: 10, levels: 'custom', offset: 10 }, 0, 0);
