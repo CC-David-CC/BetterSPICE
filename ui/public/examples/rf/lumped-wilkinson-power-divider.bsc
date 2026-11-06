@@ -39,5 +39,9 @@
     {"label":"V in","kind":"v","at":[12,21]},
     {"label":"V port 1","kind":"v","at":[22,11]},
     {"label":"V port 2","kind":"v","at":[22,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4.25,13.25],"text":"LA and LB (1.125 µH) with CI1, CA, CB (pi\nsections of 225 pF) are the two quarter-wave\narms of a 10 MHz Wilkinson divider.","explain":true},
+    {"kind":"text","at":[24.5,23],"text":"RI (100 Ω) isolates the ports and carries no\ncurrent when R1 and R2 (50 Ω) are equal. Each\nport gets 0.707 of the input voltage.","explain":true}
   ]
 }

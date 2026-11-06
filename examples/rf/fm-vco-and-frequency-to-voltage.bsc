@@ -32,5 +32,9 @@
     {"label":"V message","kind":"v","at":[8,15]},
     {"label":"V FM","kind":"v","at":[20,17]},
     {"label":"V demod","kind":"v","at":[26,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2.5,11.25],"text":"V1 (1 kHz, 2.5 V ± 1 V) tunes the VCO X1: 100\nkHz centre, 20 kHz per volt, so ±20 kHz\ndeviation. FM is its output.","explain":true},
+    {"kind":"text","at":[17.25,21.25],"text":"C1, D1, D2 form a diode pump: every cycle\nmoves a fixed charge. C2 (10 nF) and R2 (22\nkΩ) average it, so DEMOD follows the frequency\nand recovers the message.","explain":true}
   ]
 }

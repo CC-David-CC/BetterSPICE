@@ -39,5 +39,9 @@
     {"label":"V RF","kind":"v","at":[8,34]},
     {"label":"V mixer out","kind":"v","at":[18,17]},
     {"label":"V IF","kind":"v","at":[26,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,8.25],"text":"U1 (multiplier) multiplies RF (110 kHz) by the\nlocal oscillator VL (100 kHz): the output has\nthe 10 kHz difference and the 210 kHz sum.","explain":true},
+    {"kind":"text","at":[13.5,30.25],"text":"R1 (1 kΩ) and C1 (10 nF), corner 16 kHz, pass\nthe 10 kHz IF and cut the sum by about 22 dB.","explain":true}
   ]
 }

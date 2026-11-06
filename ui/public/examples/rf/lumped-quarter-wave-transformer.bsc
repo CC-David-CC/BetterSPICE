@@ -29,5 +29,9 @@
     {"label":"V source","kind":"v","at":[10,15]},
     {"label":"V in","kind":"v","at":[12,9]},
     {"label":"V load","kind":"v","at":[20,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-4.25,11.25],"text":"CA, L1, CB (225 pF, 1.125 µH, 225 pF) are the\npi equivalent of a 70.7 Ω quarter-wave line at\n10 MHz.","explain":true},
+    {"kind":"text","at":[4.5,21.25],"text":"They match RL (100 Ω) to RS (50 Ω): LOAD\nreaches 1.41 V for a 2 V source, instead of\n1.33 V when connected directly.","explain":true}
   ]
 }

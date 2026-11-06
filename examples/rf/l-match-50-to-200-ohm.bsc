@@ -30,5 +30,9 @@
     {"label":"V source","kind":"v","at":[10,15]},
     {"label":"V load direct","kind":"v","at":[12,9]},
     {"label":"V load matched","kind":"v","at":[20,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-3.5,11.75],"text":"Top: RS (50 Ω) drives RLD (200 Ω) directly.\nThe load gets 1.6 V peak.","explain":true},
+    {"kind":"text","at":[4,27],"text":"Bottom: L1 (1.378 µH) and C1 (138 pF) make the\nload look like 50 Ω (Q = 1.73). LOAD_MATCHED\ngets 2 V: 25 % more voltage and 56 % more\npower.","explain":true}
   ]
 }

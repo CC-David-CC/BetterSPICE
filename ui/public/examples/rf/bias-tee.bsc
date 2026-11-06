@@ -26,5 +26,9 @@
   "probes": [
     {"label":"V source","kind":"v","at":[10,25]},
     {"label":"V line","kind":"v","at":[20,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,11.25],"text":"L1 (100 µH, about 6 kΩ at 10 MHz) feeds 5 V DC\nfrom VDC onto LINE and keeps the RF out of the\nsupply.","explain":true},
+    {"kind":"text","at":[8.5,21.25],"text":"C1 (1 nF, 16 Ω at 10 MHz) passes the RF from\nV1 and RS (50 Ω) and blocks the DC. RL (50 Ω)\nsees 5 V with the 1 V RF on top.","explain":true}
   ]
 }

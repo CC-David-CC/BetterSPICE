@@ -41,5 +41,9 @@
     {"label":"V out (pi)","kind":"v","at":[20,9]},
     {"label":"V in (T)","kind":"v","at":[12,35]},
     {"label":"V out (T)","kind":"v","at":[28,35]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-2.5,6],"text":"Pi pad: R1 and R3 (96.2 Ω) to ground, R2 (71.1\nΩ) in series. 10 dB: 1 V in gives 0.316 V out,\nand it still looks like 50 Ω.","explain":true},
+    {"kind":"text","at":[8.5,31.25],"text":"T pad: R4 and R5 (26 Ω) in series, R6 (35.1 Ω)\nto ground. Same 10 dB and 50 Ω match.","explain":true}
   ]
 }

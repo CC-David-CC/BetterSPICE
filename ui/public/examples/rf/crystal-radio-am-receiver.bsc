@@ -41,5 +41,10 @@
     {"label":"V tuned","kind":"v","at":[16,11]},
     {"label":"V detected","kind":"v","at":[24,11]},
     {"label":"V audio","kind":"v","at":[32,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-5.75,10.25],"text":"V1, V2, V3 in series are the antenna signal: a\n200 kHz carrier with two 5 kHz sidebands, 50 %\nAM. CA (47 pF) is the antenna capacitance.","explain":true},
+    {"kind":"text","at":[8.5,25.25],"text":"L1 (1 mH) and C1 (586 pF, plus CA 47 pF) tune\nto 200 kHz. RQ (200 kΩ) damps the tank.","explain":true},
+    {"kind":"text","at":[20.25,25.25],"text":"D1 and C2 detect the carrier, leaving 5 kHz\naudio on R2. C3 couples it to R3 (8 kΩ), the\nearphone.","explain":true}
   ]
 }

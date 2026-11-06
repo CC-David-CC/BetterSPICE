@@ -43,5 +43,9 @@
     {"label":"V in","kind":"v","at":[10,35]},
     {"label":"V collector","kind":"v","at":[17,19]},
     {"label":"V out","kind":"v","at":[26,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.25,13],"text":"Q1 is a common-emitter stage biased by R1 and\nR2, with RE (470 Ω) bypassed by CE. CIN\ncouples the 5 mV, 10.7 MHz input.","explain":true},
+    {"kind":"text","at":[2.75,7.75],"text":"The collector load is a parallel tank: L1 (2.2\nµH) and C1 (100 pF) resonate at 10.7 MHz, so\nthe gain peaks there. CO couples OUT to RL (10\nkΩ).","explain":true}
   ]
 }

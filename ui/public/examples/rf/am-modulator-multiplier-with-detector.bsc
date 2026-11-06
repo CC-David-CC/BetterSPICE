@@ -41,5 +41,9 @@
     {"label":"V message","kind":"v","at":[8,34]},
     {"label":"V AM wave","kind":"v","at":[18,17]},
     {"label":"V detected","kind":"v","at":[26,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.25,7.5],"text":"U1 (multiplier) computes W = X x Y / 10 + Z.\nVM (2 kHz, 5 V) is X; the 100 kHz carrier VC\nis on Y and Z. The output is the carrier x (1\n+ X/10): 50 % AM.","explain":true},
+    {"kind":"text","at":[13.75,30.25],"text":"D1, C1 (1 nF) and R1 (20 kΩ) detect the\nenvelope: tau = 20 µs sits between the carrier\nand message periods, so DETECTED is the 2 kHz\nmessage.","explain":true}
   ]
 }

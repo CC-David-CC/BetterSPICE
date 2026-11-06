@@ -29,5 +29,9 @@
     {"label":"V sum","kind":"v","at":[16,11]},
     {"label":"V mixer","kind":"v","at":[14,21]},
     {"label":"V IF","kind":"v","at":[24,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-4,12.25],"text":"VL (1 MHz, 2 V) and VR (1.1 MHz, 0.5 V) are\nadded through RS and applied to D1.","explain":true},
+    {"kind":"text","at":[1.75,25.25],"text":"D1's non-linearity makes sum and difference\nfrequencies (MIXER). RF (1.5 kΩ) and CF (1 nF)\nlow-pass it to the 100 kHz difference (IF).","explain":true}
   ]
 }

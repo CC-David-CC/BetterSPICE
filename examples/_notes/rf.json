@@ -1,0 +1,194 @@
+{
+ "am-modulator-multiplier-with-detector": [
+  {
+   "at": [
+    3.25,
+    7.5
+   ],
+   "text": "U1 (multiplier) computes W = X x Y / 10 + Z.\nVM (2 kHz, 5 V) is X; the 100 kHz carrier VC\nis on Y and Z. The output is the carrier x (1\n+ X/10): 50 % AM."
+  },
+  {
+   "at": [
+    13.75,
+    30.25
+   ],
+   "text": "D1, C1 (1 nF) and R1 (20 kΩ) detect the\nenvelope: tau = 20 µs sits between the carrier\nand message periods, so DETECTED is the 2 kHz\nmessage."
+  }
+ ],
+ "bias-tee": [
+  {
+   "at": [
+    4,
+    11.25
+   ],
+   "text": "L1 (100 µH, about 6 kΩ at 10 MHz) feeds 5 V DC\nfrom VDC onto LINE and keeps the RF out of the\nsupply."
+  },
+  {
+   "at": [
+    8.5,
+    21.25
+   ],
+   "text": "C1 (1 nF, 16 Ω at 10 MHz) passes the RF from\nV1 and RS (50 Ω) and blocks the DC. RL (50 Ω)\nsees 5 V with the 1 V RF on top."
+  }
+ ],
+ "crystal-radio-am-receiver": [
+  {
+   "at": [
+    -5.75,
+    10.25
+   ],
+   "text": "V1, V2, V3 in series are the antenna signal: a\n200 kHz carrier with two 5 kHz sidebands, 50 %\nAM. CA (47 pF) is the antenna capacitance."
+  },
+  {
+   "at": [
+    8.5,
+    25.25
+   ],
+   "text": "L1 (1 mH) and C1 (586 pF, plus CA 47 pF) tune\nto 200 kHz. RQ (200 kΩ) damps the tank."
+  },
+  {
+   "at": [
+    20.25,
+    25.25
+   ],
+   "text": "D1 and C2 detect the carrier, leaving 5 kHz\naudio on R2. C3 couples it to R3 (8 kΩ), the\nearphone."
+  }
+ ],
+ "crystal-resonance-sweep": [
+  {
+   "at": [
+    8.5,
+    12
+   ],
+   "text": "RS (50 Ω) drives crystal X1 (10 MHz, 20 pF\nload) into RL (50 Ω). The AC sweep shows a\nvery narrow pass at series resonance and a\nnotch just above it at parallel resonance."
+  }
+ ],
+ "fm-vco-and-frequency-to-voltage": [
+  {
+   "at": [
+    2.5,
+    11.25
+   ],
+   "text": "V1 (1 kHz, 2.5 V ± 1 V) tunes the VCO X1: 100\nkHz centre, 20 kHz per volt, so ±20 kHz\ndeviation. FM is its output."
+  },
+  {
+   "at": [
+    17.25,
+    21.25
+   ],
+   "text": "C1, D1, D2 form a diode pump: every cycle\nmoves a fixed charge. C2 (10 nF) and R2 (22\nkΩ) average it, so DEMOD follows the frequency\nand recovers the message."
+  }
+ ],
+ "l-match-50-to-200-ohm": [
+  {
+   "at": [
+    -3.5,
+    11.75
+   ],
+   "text": "Top: RS (50 Ω) drives RLD (200 Ω) directly.\nThe load gets 1.6 V peak."
+  },
+  {
+   "at": [
+    4,
+    27
+   ],
+   "text": "Bottom: L1 (1.378 µH) and C1 (138 pF) make the\nload look like 50 Ω (Q = 1.73). LOAD_MATCHED\ngets 2 V: 25 % more voltage and 56 % more\npower."
+  }
+ ],
+ "lumped-quarter-wave-transformer": [
+  {
+   "at": [
+    -4.25,
+    11.25
+   ],
+   "text": "CA, L1, CB (225 pF, 1.125 µH, 225 pF) are the\npi equivalent of a 70.7 Ω quarter-wave line at\n10 MHz."
+  },
+  {
+   "at": [
+    4.5,
+    21.25
+   ],
+   "text": "They match RL (100 Ω) to RS (50 Ω): LOAD\nreaches 1.41 V for a 2 V source, instead of\n1.33 V when connected directly."
+  }
+ ],
+ "lumped-wilkinson-power-divider": [
+  {
+   "at": [
+    4.25,
+    13.25
+   ],
+   "text": "LA and LB (1.125 µH) with CI1, CA, CB (pi\nsections of 225 pF) are the two quarter-wave\narms of a 10 MHz Wilkinson divider."
+  },
+  {
+   "at": [
+    24.5,
+    23
+   ],
+   "text": "RI (100 Ω) isolates the ports and carries no\ncurrent when R1 and R2 (50 Ω) are equal. Each\nport gets 0.707 of the input voltage."
+  }
+ ],
+ "multiplier-mixer-downconversion": [
+  {
+   "at": [
+    3,
+    8.25
+   ],
+   "text": "U1 (multiplier) multiplies RF (110 kHz) by the\nlocal oscillator VL (100 kHz): the output has\nthe 10 kHz difference and the 210 kHz sum."
+  },
+  {
+   "at": [
+    13.5,
+    30.25
+   ],
+   "text": "R1 (1 kΩ) and C1 (10 nF), corner 16 kHz, pass\nthe 10 kHz IF and cut the sum by about 22 dB."
+  }
+ ],
+ "pi-and-t-attenuator-10db": [
+  {
+   "at": [
+    -2.5,
+    6
+   ],
+   "text": "Pi pad: R1 and R3 (96.2 Ω) to ground, R2 (71.1\nΩ) in series. 10 dB: 1 V in gives 0.316 V out,\nand it still looks like 50 Ω."
+  },
+  {
+   "at": [
+    8.5,
+    31.25
+   ],
+   "text": "T pad: R4 and R5 (26 Ω) in series, R6 (35.1 Ω)\nto ground. Same 10 dB and 50 Ω match."
+  }
+ ],
+ "single-diode-mixer": [
+  {
+   "at": [
+    -4,
+    12.25
+   ],
+   "text": "VL (1 MHz, 2 V) and VR (1.1 MHz, 0.5 V) are\nadded through RS and applied to D1."
+  },
+  {
+   "at": [
+    1.75,
+    25.25
+   ],
+   "text": "D1's non-linearity makes sum and difference\nfrequencies (MIXER). RF (1.5 kΩ) and CF (1 nF)\nlow-pass it to the 100 kHz difference (IF)."
+  }
+ ],
+ "tuned-if-amplifier-10p7mhz": [
+  {
+   "at": [
+    3.25,
+    13
+   ],
+   "text": "Q1 is a common-emitter stage biased by R1 and\nR2, with RE (470 Ω) bypassed by CE. CIN\ncouples the 5 mV, 10.7 MHz input."
+  },
+  {
+   "at": [
+    2.75,
+    7.75
+   ],
+   "text": "The collector load is a parallel tank: L1 (2.2\nµH) and C1 (100 pF) resonate at 10.7 MHz, so\nthe gain peaks there. CO couples OUT to RL (10\nkΩ)."
+  }
+ ]
+}
