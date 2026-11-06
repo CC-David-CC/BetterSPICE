@@ -41,7 +41,9 @@ function tabKey(el: HTMLTextAreaElement, ind: string, back: boolean) {
   const repl = out.join('\n');
   if (repl === v.slice(a, b)) return;
   editRange(el, a, b, repl);
-  el.setSelectionRange(a, a + repl.length);
+  // a caret stays a caret (it moves back with the removed indent); a selection stays selected
+  if (s === e) { const c = Math.max(a, s - (v.slice(a, b).length - repl.length)); el.setSelectionRange(c, c); }
+  else el.setSelectionRange(a, a + repl.length);
 }
 
 export function CodeTab({ part }: { part: Part }) {
