@@ -1483,6 +1483,12 @@ pub fn cmd(opts: &[(String, String)], flags: &[String]) -> i32 {
     let mpn = opt(&["mpn"]).map(|s| s.to_ascii_lowercase());
     // --family multi: the multi-pin parts (equiv_multi.rs); the default is the two-terminal parts
     let multi = matches!(opt(&["family"]).as_deref(), Some("multi") | Some("mos") | Some("logic") | Some("nport"));
+    if let Some(f) = opt(&["family"]) {
+        if !multi && f != "two" {
+            eprintln!("bspice models equiv: unknown --family `{f}`; use `two` (the two-terminal parts, the default) or `multi`.");
+            return 2;
+        }
+    }
     let mut done = load_previous(&out_dir);
     let mut entries = match select_pins(&cat, &kinds, only.as_ref(), multi) {
         Ok(e) => e,

@@ -132,9 +132,13 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     };
     let status_dir = cat.dir.join("model-status");
     let params_dir = cat.dir.join("model-params");
-    let limit: usize = opt(opts, &["limit", "n"]).and_then(|s| s.parse().ok()).unwrap_or(usize::MAX);
-    let workers: usize = opt(opts, &["jobs", "j"]).and_then(|s| s.parse().ok()).unwrap_or(4);
-    let timeout: u64 = opt(opts, &["timeout"]).and_then(|s| s.parse().ok()).unwrap_or(150);
+    let (limit, workers, timeout) = match (num_opt(opts, &["limit", "n"], usize::MAX), num_opt(opts, &["jobs", "j"], 4usize), num_opt(opts, &["timeout"], 150u64)) {
+        (Ok(a), Ok(b), Ok(c)) => (a, b, c),
+        (a, b, c) => {
+            eprintln!("bspice models validate: {}", [a.err(), b.err(), c.err()].into_iter().flatten().collect::<Vec<_>>().join("; "));
+            return 2;
+        }
+    };
     let force = flag(opts, flags, "force");
     let retry = flag(opts, flags, "retry-broken");
     let mpn = opt(opts, &["mpn"]).map(|s| s.to_ascii_lowercase());
@@ -604,9 +608,13 @@ fn smoke_cmd(opts: &[(String, String)]) -> i32 {
             return 1;
         }
     };
-    let per: usize = opt(opts, &["limit", "n"]).and_then(|s| s.parse().ok()).unwrap_or(20);
-    let jobs: usize = opt(opts, &["jobs", "j"]).and_then(|s| s.parse().ok()).unwrap_or(8);
-    let timeout = Duration::from_secs(opt(opts, &["timeout"]).and_then(|s| s.parse().ok()).unwrap_or(60));
+    let (per, jobs, timeout) = match (num_opt(opts, &["limit", "n"], 20usize), num_opt(opts, &["jobs", "j"], 8usize), num_opt(opts, &["timeout"], 60u64)) {
+        (Ok(a), Ok(b), Ok(c)) => (a, b, Duration::from_secs(c)),
+        (a, b, c) => {
+            eprintln!("bspice models smoke: {}", [a.err(), b.err(), c.err()].into_iter().flatten().collect::<Vec<_>>().join("; "));
+            return 2;
+        }
+    };
     let exe = match std::env::current_exe() {
         Ok(e) => e,
         Err(e) => {
@@ -901,6 +909,14 @@ fn ngrun_cmd(pos: &[String]) -> i32 {
     }
 }
 
+/// A whole-number option: a typo (`--jobs abc`, `--limit -1`) used to run on the default without a word.
+fn num_opt<T: std::str::FromStr>(opts: &[(String, String)], names: &[&str], default: T) -> Result<T, String> {
+    match opt(opts, names) {
+        None => Ok(default),
+        Some(s) => s.trim().parse().map_err(|_| format!("--{} {s} is not a whole number (0 or more)", names[0])),
+    }
+}
+
 fn show(pos: &[String], opts: &[(String, String)]) -> i32 {
     let Some(q) = pos.get(1).map(|s| s.to_ascii_lowercase()) else {
         eprintln!("bspice models show <mpn|id>");
@@ -945,6 +961,8 @@ fn show(pos: &[String], opts: &[(String, String)]) -> i32 {
     }
     println!("{}", serde_json::to_string_pretty(&found).unwrap_or_default());
     if found.is_empty() {
+        // `[]` and exit 1 told nothing: say what was looked for
+        eprintln!("bspice models show: no model `{}` in the catalog{} (match is on the id or the part number, any case).", pos[1], opt(opts, &["kind", "k"]).map(|k| format!(" for kind {k}")).unwrap_or_default());
         1
     } else {
         0
