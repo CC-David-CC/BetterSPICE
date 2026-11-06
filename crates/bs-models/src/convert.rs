@@ -5102,7 +5102,11 @@ fn convert_passive(cx: &mut Ctx, k: usize, line: &str) {
                 for p in &ps {
                     if (p.key == "tc1" || p.key == "tc2") && first == 'r' {
                         if let Some(v) = &p.value {
-                            nr.push(format!("{}={}", p.key, v));
+                            // ngspice rejects `tc1={Tc}` with a subcircuit parameter ("Undefined parameter [tc1]"; Diotec 2N7002A):
+                            // a bare parameter name is accepted
+                            let inner = strip_braces(v);
+                            let bare = !inner.is_empty() && inner.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') && inner.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+                            nr.push(format!("{}={}", p.key, if bare { inner.to_string() } else { v.clone() }));
                         }
                     }
                 }
@@ -6110,6 +6114,18 @@ g2 K A value = {irpwr(v(A,K))}
         assert!(t.contains("R1 a b 6Meg tc1=0 tc2=-.60u") && !t.contains("-2n") && !t.contains("40p"), "{t}");
         assert!(t.contains("R2 a b 1k tc1=1m tc2=1u") && !t.contains("1n"), "{t}");
         assert!(t.contains("R3 a b 1k tc1=504u tc2=2.33u"), "{t}");
+    }
+
+    #[test]
+    fn res_model_tc_naming_a_subckt_parameter_is_not_braced() {
+        // Diotec 2N7002A: `RDTC D DD RDSON-TC {Rdson}` with `.model RDSON-TC RES(Tc1={Tc})`: ngspice rejects `tc1={Tc}` in a subcircuit
+        let c = conv(".subckt TOP a b params: tc=8e-3 rd=2
+.model RT RES(Tc1={Tc})
+R1 a b RT {rd}
+.ends
+", "TOP");
+        let t = c.deck.text();
+        assert!(t.contains("tc1=Tc") && !t.contains("tc1={Tc}"), "{t}");
     }
 
     #[test]
