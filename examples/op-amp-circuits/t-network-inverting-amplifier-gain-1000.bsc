@@ -31,6 +31,7 @@
     {"label":"V j","kind":"v","at":[25,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,26],"text":"Gain = -(R2 + R3 + R2 R3 / R4) / R1 = -1020. The leg R4 makes the voltage at J a 1 / 101 attenuated copy... of the output."}
+    {"kind":"text","at":[6,26],"text":"Gain = -(R2 + R3 + R2 R3 / R4) / R1 = -1020. The leg R4 makes the voltage at J a 1 / 101 attenuated copy... of the output."},
+    {"kind":"text","at":[33.5,11],"text":"R2 and R3 (100 kohm) with R4 (1\nkohm) to ground form a T: the\neffective feedback resistance is\n10.2 Mohm.","explain":true}
   ]
 }

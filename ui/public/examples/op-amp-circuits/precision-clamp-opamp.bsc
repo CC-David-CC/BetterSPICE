@@ -26,5 +26,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,22]},
     {"label":"V out","kind":"v","at":[26,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9.5,16],"text":"Z1 and Z2 (2.7 V zeners) in the\nfeedback loop of U1 (gain -RF / R1 =\n-2) clamp OUT near +-3.5 V.","explain":true}
   ]
 }

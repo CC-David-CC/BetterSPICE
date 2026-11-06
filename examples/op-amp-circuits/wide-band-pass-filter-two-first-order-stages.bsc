@@ -35,6 +35,8 @@
     {"label":"V out","kind":"v","at":[52,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,31],"text":"Stage 1: H = s tau1 / (1 + s tau1), tau1 = R1 C1 (100 Hz). Stage 2: H = 1 / (1 + s tau2), tau2 = R4 C2 (10 kHz). Two inversions: net gain +1."}
+    {"kind":"text","at":[6,31],"text":"Stage 1: H = s tau1 / (1 + s tau1), tau1 = R1 C1 (100 Hz). Stage 2: H = 1 / (1 + s tau2), tau2 = R4 C2 (10 kHz). Two inversions: net gain +1."},
+    {"kind":"text","at":[14,16],"text":"C1, R1, U1: high-pass with its\ncorner at 1 / (2 pi R1 C1) = 100\nHz, inverting.","explain":true},
+    {"kind":"text","at":[36,16],"text":"R3, R4, C2, U2: low-pass with its\ncorner at 1 / (2 pi R4 C2) = 10\nkHz, inverting.","explain":true}
   ]
 }

@@ -29,5 +29,9 @@
     {"label":"V source","kind":"v","at":[8,10]},
     {"label":"V buffered","kind":"v","at":[20,11]},
     {"label":"V unbuffered","kind":"v","at":[16,33]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,16.5],"text":"U1 is a unity-gain buffer: RL (1\nkohm) gets all of V1 while the\nsource only sees U1's input.","explain":true},
+    {"kind":"text","at":[18,28.5],"text":"Without U1: RD (10 kohm) and RLD\n(1 kohm) divide the signal to 1/11\n= 0.09.","explain":true}
   ]
 }

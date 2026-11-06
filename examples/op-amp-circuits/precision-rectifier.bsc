@@ -29,5 +29,8 @@
     {"label":"V in","kind":"v","at":[2,8]},
     {"label":"V out","kind":"v","at":[32,9]},
     {"label":"V op-amp out","kind":"v","at":[20,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,15],"text":"R1 and RF (10 kohm): U1 inverts. D1\nconducts for positive input, D2 for\nnegative, so OUT is only on one\npolarity.","explain":true}
   ]
 }

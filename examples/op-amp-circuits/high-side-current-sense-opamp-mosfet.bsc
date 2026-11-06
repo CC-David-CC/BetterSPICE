@@ -41,6 +41,9 @@
     {"label":"V load","kind":"v","at":[12,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"Iload = 0.5 A, then 1.48 A at 5 ms. Vout = Iload x Rs x Ro / Rg: 2.35 V then 6.96 V, ground referenced."}
+    {"kind":"text","at":[6,42],"text":"Iload = 0.5 A, then 1.48 A at 5 ms. Vout = Iload x Rs x Ro / Rg: 2.35 V then 6.96 V, ground referenced."},
+    {"kind":"text","at":[21.5,16],"text":"RS (0.1 ohm) is the shunt in the 12\nV line. RL1 and RL2 (switched by SW\nat 5 ms) are the load.","explain":true},
+    {"kind":"text","at":[26.5,8],"text":"U1 keeps the voltage across RG\n(100 ohm) equal to the shunt\nvoltage by driving M1.","explain":true},
+    {"kind":"text","at":[28.5,28],"text":"M1 passes I x 0.1 / 100 into\nRO (4.7 kohm), to ground: 4.7\nV per ampere.","explain":true}
   ]
 }

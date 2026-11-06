@@ -47,6 +47,8 @@
     {"label":"V avg","kind":"v","at":[42,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"The switches pass the signal (REF high) or ground the + input (REF low): the amplifier then has gain +1 or -1, in step with the reference.\nThe 0.1 s filter keeps the DC part. In phase: V avg = 0.637 V (2 / pi x 1 V)."}
+    {"kind":"text","at":[6,51],"text":"The switches pass the signal (REF high) or ground the + input (REF low): the amplifier then has gain +1 or -1, in step with the reference.\nThe 0.1 s filter keeps the DC part. In phase: V avg = 0.637 V (2 / pi x 1 V)."},
+    {"kind":"text","at":[30,22],"text":"S1 passes the signal to the + input while\nREF is high; S2, through the inverting\ngate GN, grounds it while REF is low. U1\nis then a follower (+1) or an inverter\n(-1).","explain":true},
+    {"kind":"text","at":[36,18],"text":"RF (100 kohm) and CF (1 uF):\nAVG averages the rectified\nsignal.","explain":true}
   ]
 }

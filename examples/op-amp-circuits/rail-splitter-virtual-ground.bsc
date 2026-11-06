@@ -47,6 +47,9 @@
     {"label":"V mid","kind":"v","at":[14,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,33],"text":"Phase 1 (0-5 ms): the op-amp sources 50 mA into RD. Phase 2: it sinks 50 mA from RU. V out stays at 6 V."}
+    {"kind":"text","at":[6,33],"text":"Phase 1 (0-5 ms): the op-amp sources 50 mA into RD. Phase 2: it sinks 50 mA from RU. V out stays at 6 V."},
+    {"kind":"text","at":[17.5,11],"text":"R1 and R2 halve the 12 V\nsupply: MID is 6 V. C1\nsmooths it.","explain":true},
+    {"kind":"text","at":[26.5,9.5],"text":"U1 is a follower that can source\nand sink current, so OUT is a low-\nimpedance 6 V ground.","explain":true},
+    {"kind":"text","at":[40,25.5],"text":"SD and RD pull 50 mA from OUT to\nground in phase 1, SU and RU push 50\nmA into it in phase 2.","explain":true}
   ]
 }

@@ -43,6 +43,9 @@
     {"label":"V fault","kind":"v","at":[27,26]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"V out = 1.25 x (V(SENSE) - 1 V) for 4-20 mA; FAULT goes high while the loop current is below 3.6 mA."}
+    {"kind":"text","at":[6,38],"text":"V out = 1.25 x (V(SENSE) - 1 V) for 4-20 mA; FAULT goes high while the loop current is below 3.6 mA."},
+    {"kind":"text","at":[9,12],"text":"IL is the loop current (4 to 20\nmA). RSN (250 ohm) turns it into\n1 to 5 V at SENSE.","explain":true},
+    {"kind":"text","at":[27.5,12],"text":"U1, R1..R4: difference amplifier, gain R2\n/ R1 = 1.25. VR1 (1 V) removes the live\nzero, so 4 to 20 mA gives 0 to 5 V at OUT.","explain":true},
+    {"kind":"text","at":[17.5,30.5],"text":"U2 compares SENSE with VT (0.9 V = 3.6\nmA through RSN). FAULT goes high when\nthe loop falls below that: a broken\nwire.","explain":true}
   ]
 }

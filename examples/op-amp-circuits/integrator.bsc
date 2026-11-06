@@ -24,5 +24,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[2,7]},
     {"label":"V out","kind":"v","at":[24,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,-1.5],"text":"RIN (10 kohm) feeds a current V1 / RIN into\nC1 (10 nF), so OUT ramps -V1 / (RIN C1) = 10\nV per ms. RP keeps the output from drifting.","explain":true}
   ]
 }

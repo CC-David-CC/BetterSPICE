@@ -48,6 +48,9 @@
     {"label":"V pp","kind":"v","at":[64,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"PKB (positive peak) settles to +1.3 V, NKB (negative peak) to -0.7 V; V pp = PKB - NKB = 2.02 V (independent of the 0.3 V offset)."}
+    {"kind":"text","at":[6,38],"text":"PKB (positive peak) settles to +1.3 V, NKB (negative peak) to -0.7 V; V pp = PKB - NKB = 2.02 V (independent of the 0.3 V offset)."},
+    {"kind":"text","at":[20,4.5],"text":"U1, D1, C1, U2: positive peak\ndetector. PKB is the held top of\nthe signal.","explain":true},
+    {"kind":"text","at":[20,34],"text":"U3, D2, C2, U4: the same with the\ndiode reversed, for the negative\npeaks (NKB).","explain":true},
+    {"kind":"text","at":[48,13.5],"text":"U5 with R1..R4 (10 kohm)\nsubtracts: PP = PKB - NKB.","explain":true}
   ]
 }

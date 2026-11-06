@@ -33,5 +33,9 @@
     {"label":"V in","kind":"v","at":[2,6]},
     {"label":"V out","kind":"v","at":[26,7]},
     {"label":"I VP","kind":"i","part":"VP"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,17],"text":"RF and RG: gain 1 + 10 k / 1 k = 11. U1\nnow has +-12 V supplies and 1.5 V of\nheadroom, so the output stops near\n+-10.5 V.","explain":true},
+    {"kind":"text","at":[28,3],"text":"VP and VN: the +-12 V\nsupplies. The current U1\ndraws comes from here.","explain":true}
   ]
 }

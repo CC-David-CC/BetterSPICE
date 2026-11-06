@@ -54,6 +54,9 @@
     {"label":"V reset","kind":"v","at":[37,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"A1 + D1 + CH: peak detector with no diode drop. SR resets it, SG also grounds the input during the reset.\nAt 5 ms the input halves (SA) and V PK stays at 1 V; after the reset at 8 ms it follows the new, lower peak."}
+    {"kind":"text","at":[6,40],"text":"A1 + D1 + CH: peak detector with no diode drop. SR resets it, SG also grounds the input during the reset.\nAt 5 ms the input halves (SA) and V PK stays at 1 V; after the reset at 8 ms it follows the new, lower peak."},
+    {"kind":"text","at":[17,16.5],"text":"U1 + D1 charge CH (100 nF) to the\ninput peak. D1 sits in the loop, so\nthere is no diode drop.","explain":true},
+    {"kind":"text","at":[38,16.5],"text":"U2 buffers the held voltage at\nOUT. SR (a switch) discharges CH\non the reset pulse VRS.","explain":true},
+    {"kind":"text","at":[8.5,17],"text":"SA and RA divide the input by 2\nonce VA goes high at 5 ms; SG\ngrounds it during the reset.","explain":true}
   ]
 }

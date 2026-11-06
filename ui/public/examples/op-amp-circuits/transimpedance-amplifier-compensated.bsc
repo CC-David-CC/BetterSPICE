@@ -25,5 +25,9 @@
   "probes": [
     {"label":"V out","kind":"v","at":[17,15]},
     {"label":"V diode","kind":"v","at":[8,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[17.5,10.5],"text":"RF (100 kohm) turns the diode\ncurrent into -1 V per 10 uA. CF (3.3\npF) cancels the pole from CD (47\npF).","explain":true},
+    {"kind":"text","at":[3,28],"text":"IP is the photodiode\ncurrent; CD is its\njunction capacitance.","explain":true}
   ]
 }

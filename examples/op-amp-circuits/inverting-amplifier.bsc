@@ -26,5 +26,8 @@
     {"label":"V in","kind":"v","at":[2,6]},
     {"label":"V out","kind":"v","at":[24,7]},
     {"label":"V in−","kind":"v","at":[14,6]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,14],"text":"RIN (1 kohm) and RF (10\nkohm): gain -RF / RIN = -10.","explain":true}
   ]
 }

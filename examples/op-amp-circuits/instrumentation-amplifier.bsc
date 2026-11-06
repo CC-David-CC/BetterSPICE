@@ -39,5 +39,9 @@
     {"label":"V A","kind":"v","at":[2,6]},
     {"label":"V U1 out","kind":"v","at":[16,4]},
     {"label":"V out","kind":"v","at":[34,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[17,-0.5],"text":"U1, U2 and R5, RG, R6: gain 1 + 2 x\nR5 / RG = 21 on VD; the hum VCM\npasses at gain 1.","explain":true},
+    {"kind":"text","at":[24.5,13],"text":"U3 (R1..R4, all 10 kohm)\nsubtracts the two outputs and\nremoves the common mode.","explain":true}
   ]
 }

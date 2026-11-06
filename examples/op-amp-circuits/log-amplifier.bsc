@@ -23,5 +23,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,16]},
     {"label":"V out","kind":"v","at":[26,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[24.5,6.5],"text":"D1 in the feedback path of U1: OUT\n= -n Vt ln(V1 / (R1 Is)), a log of\nthe input.","explain":true}
   ]
 }

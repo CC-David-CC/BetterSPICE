@@ -35,5 +35,9 @@
     {"label":"V in","kind":"v","at":[10,9]},
     {"label":"V out","kind":"v","at":[20,21]},
     {"label":"V fb","kind":"v","at":[14,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22.5,28],"text":"R1 (10 kohm) and R2 (1 kohm) feed part of\nOUT back to the + input (FB): the\nthresholds sit at +-0.45 V, so the 30 kHz\nnoise on IN cannot make OUT chatter.","explain":true},
+    {"kind":"text","at":[14,12],"text":"V2 adds 0.3 V of 30 kHz noise\nto the 1 kHz triangle V1.","explain":true}
   ]
 }

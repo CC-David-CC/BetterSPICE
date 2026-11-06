@@ -35,6 +35,8 @@
     {"label":"V servo","kind":"v","at":[12,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"Without the servo V out would be 0.505 V of DC plus the signal. V servo drifts to about -0.5 V and cancels it (time constant 0.1 s)."}
+    {"kind":"text","at":[6,36],"text":"Without the servo V out would be 0.505 V of DC plus the signal. V servo drifts to about -0.5 V and cancels it (time constant 0.1 s)."},
+    {"kind":"text","at":[18.5,23],"text":"U1, RF, RG: non-inverting amplifier,\ngain 1 + 100 k / 1 k = 101. VO (5\nmV) is the offset it would amplify.","explain":true},
+    {"kind":"text","at":[32,23],"text":"U2, RS, CS: integrator (tau = 0.1 s)\nthat watches OUT and feeds its output\nback into the input network through RB,\nuntil the DC is zero.","explain":true}
   ]
 }

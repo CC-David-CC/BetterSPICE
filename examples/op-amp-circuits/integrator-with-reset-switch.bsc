@@ -31,6 +31,8 @@
     {"label":"V reset","kind":"v","at":[22,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,35],"text":"Slope = -Vin / (R x C) = -1 V per ms. The reset pulse (V reset) clears the capacitor every 5 ms."}
+    {"kind":"text","at":[6,35],"text":"Slope = -Vin / (R x C) = -1 V per ms. The reset pulse (V reset) clears the capacitor every 5 ms."},
+    {"kind":"text","at":[10,21.5],"text":"V1 (1 V) through R1 (10 kohm)\ncharges C1 (100 nF): OUT falls 1 V\nper millisecond.","explain":true},
+    {"kind":"text","at":[26.5,13],"text":"S1 shorts C1 for 0.5 ms every\n5 ms: it is the reset pulse\nVR.","explain":true}
   ]
 }

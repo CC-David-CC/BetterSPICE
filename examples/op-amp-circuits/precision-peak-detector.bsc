@@ -26,5 +26,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,9]},
     {"label":"V peak","kind":"v","at":[12,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,15],"text":"U1 and D1 charge C1 to the peak of V2\n(1 kHz) riding on V1 (5 Hz). R1 (2\nMohm) lets it fall slowly.","explain":true}
   ]
 }

@@ -44,5 +44,9 @@
     {"label":"V out","kind":"v","at":[34,20]},
     {"label":"V bias","kind":"v","at":[16,20]},
     {"label":"V op","kind":"v","at":[26,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19.5,14],"text":"RA and RB (100 kohm) bias the\n+ input at 4.5 V. C1 blocks DC\nfrom V1.","explain":true},
+    {"kind":"text","at":[28.5,15],"text":"RF and R1: gain 1 + 100 k / 10 k = 11. CG\n(100 uF) makes DC gain 1, so the 4.5 V\nbias is not amplified. C3 blocks DC to RL.","explain":true}
   ]
 }

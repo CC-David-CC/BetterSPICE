@@ -40,5 +40,9 @@
   "probes": [
     {"label":"V out","kind":"v","at":[26,22]},
     {"label":"V reset","kind":"v","at":[30,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,17],"text":"VIN (2 V) charges C1 through R1:\nOUT falls -VIN / (R1 C1) = -2000\nV/s.","explain":true},
+    {"kind":"text","at":[33.5,13],"text":"U2 compares OUT with VTH (3 V) with\nhysteresis; SW then discharges C1, and\nthe cycle repeats about 1000 times a\nsecond.","explain":true}
   ]
 }

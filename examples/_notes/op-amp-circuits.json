@@ -1,0 +1,946 @@
+{
+  "4-20ma-current-loop-transmitter": [
+    {
+      "at": [
+        15.5,
+        7.5
+      ],
+      "text": "RA, RB and RC mix V1 (0 to 5 V) with the\n5 V reference VR into the + input of U1:\n0.4 V + 0.32 x Vin."
+    },
+    {
+      "at": [
+        25.5,
+        18.5
+      ],
+      "text": "U1 drives M1 until the voltage across\nRSN (100 ohm) matches that, so the loop\ncurrent is set by RSN alone. VL (24 V)\nand RLD (250 ohm receiver) are the loop."
+    }
+  ],
+  "4-20ma-receiver-with-fault-detect": [
+    {
+      "at": [
+        9,
+        12
+      ],
+      "text": "IL is the loop current (4 to 20\nmA). RSN (250 ohm) turns it into\n1 to 5 V at SENSE."
+    },
+    {
+      "at": [
+        27.5,
+        12
+      ],
+      "text": "U1, R1..R4: difference amplifier, gain R2\n/ R1 = 1.25. VR1 (1 V) removes the live\nzero, so 4 to 20 mA gives 0 to 5 V at OUT."
+    },
+    {
+      "at": [
+        17.5,
+        30.5
+      ],
+      "text": "U2 compares SENSE with VT (0.9 V = 3.6\nmA through RSN). FAULT goes high when\nthe loop falls below that: a broken\nwire."
+    }
+  ],
+  "ac-voltmeter-average-responding-rectifier": [
+    {
+      "at": [
+        12.5,
+        12.5
+      ],
+      "text": "U1, D1, D2, R1..R4: precision full-\nwave rectifier; no diode drop, so\nsmall signals are not lost."
+    },
+    {
+      "at": [
+        36,
+        28
+      ],
+      "text": "R6 and C1 (10 kohm, 2.2 uF)\naverage the rectified wave (RC =\n22 ms)."
+    },
+    {
+      "at": [
+        38.5,
+        12
+      ],
+      "text": "U3: gain 1 + RF / RG = 1.11,\nso the mean reads as the RMS\nof a sine."
+    }
+  ],
+  "analog-computer-damped-oscillator": [
+    {
+      "at": [
+        4.5,
+        12.5
+      ],
+      "text": "U1 + C1: first integrator. Its input\nis the acceleration summed by U3; its\noutput is the velocity V."
+    },
+    {
+      "at": [
+        22.5,
+        12.5
+      ],
+      "text": "U2 + C2: second integrator. Its output\nX is the position; the initial\ncondition of C2 makes X start at 1 V."
+    },
+    {
+      "at": [
+        4,
+        33
+      ],
+      "text": "U3 sums X (through RA) and the inverted\nvelocity W (through RD, 50 kohm). RF /\nRD = 0.2 = 2 zeta, so zeta = 0.1; change\nRD to change the damping."
+    },
+    {
+      "at": [
+        23.5,
+        32
+      ],
+      "text": "U4 (RW1, RW2) inverts the velocity\nV into W for the damping term of\nU3."
+    }
+  ],
+  "antilog-amplifier": [
+    {
+      "at": [
+        8.5,
+        11.5
+      ],
+      "text": "D1 sits at the input: the current\nthrough it grows exponentially with V1.\nU1 turns that current into a voltage\nacross RF (1 kohm)."
+    }
+  ],
+  "bidirectional-current-sense-amplifier-with-reference": [
+    {
+      "at": [
+        -1,
+        6.5
+      ],
+      "text": "RSH (0.1 ohm) is the shunt. VS\nswings from -10 V to +10 V, so the\ncurrent in RL flows both ways."
+    },
+    {
+      "at": [
+        12.5,
+        24
+      ],
+      "text": "U1 with R1..R4 is a difference amplifier\nof gain R2 / R1 = 20. VR (2.5 V) is its\nreference, so OUT = 2.5 V + 20 x shunt\nvoltage."
+    }
+  ],
+  "bipolar-to-unipolar-level-shifter": [
+    {
+      "at": [
+        14,
+        10
+      ],
+      "text": "R1 and R2 (10 kohm) average V1\nwith VR (5 V). U1 buffers that\nmid-point, (Vin + 5 V) / 2."
+    }
+  ],
+  "bootstrapped-zener-reference-10v-opamp": [
+    {
+      "at": [
+        8,
+        6.5
+      ],
+      "text": "R1 (10 kohm) and R2 (6.1 kohm) set U1\nto gain 1 + R2 / R1 = 1.61: the 6.2 V\nzener DZ becomes 10 V."
+    },
+    {
+      "at": [
+        -2.5,
+        12
+      ],
+      "text": "RSU starts the circuit\nfrom SUPPLY. Once OUT is\nup, RB feeds DZ from OUT."
+    }
+  ],
+  "bridge-instrumentation-amplifier": [
+    {
+      "at": [
+        10,
+        6.5
+      ],
+      "text": "VX (5 V) excites the bridge R1..R4\n(350 ohm each). VS (5 mV, 5 Hz) in\none arm unbalances it."
+    },
+    {
+      "at": [
+        30,
+        18
+      ],
+      "text": "U1 and U2 with RF1, RF2 and RG (500\nohm) amplify only the difference: gain\n1 + 2 x 25 k / 500 = 101."
+    },
+    {
+      "at": [
+        45.5,
+        23
+      ],
+      "text": "U3 with RA..RD (10 kohm) subtracts\nthe two outputs and removes the\ncommon mode."
+    }
+  ],
+  "capacitance-multiplier-miller-opamp": [
+    {
+      "at": [
+        28,
+        18
+      ],
+      "text": "U1 inverts with gain -R2 / R1 = -100. C1\njoins the node between RS and R1 (the\namplifier input) to OUT, so that node\nsees 1 nF x 101 = 101 nF."
+    },
+    {
+      "at": [
+        12.5,
+        19
+      ],
+      "text": "RS2, R3 and C2 below are the same\nnetwork with a real 1 nF (PLAIN),\nfor comparison."
+    }
+  ],
+  "cascaded-stages-vs-single-gain-bandwidth": [
+    {
+      "at": [
+        9.5,
+        8.5
+      ],
+      "text": "U1: one non-inverting stage, gain 1 +\n999 k / 1 k = 1000. Its bandwidth is GBW\n/ 1000 = 1 kHz (ONE)."
+    },
+    {
+      "at": [
+        28,
+        24
+      ],
+      "text": "U2 and U3: two stages of gain 31.6 each,\n1 + 30.6 k / 1 k. Total gain is the same\n1000, but each stage keeps 31 kHz of\nbandwidth (TWO)."
+    }
+  ],
+  "charge-amplifier": [
+    {
+      "at": [
+        10.5,
+        18
+      ],
+      "text": "CS (100 pF) is the sensor: the 1\nV step of V1 pushes 100 pC into\nU1's virtual ground."
+    },
+    {
+      "at": [
+        27.5,
+        19
+      ],
+      "text": "CF (1 nF) collects that charge:\nOUT = -Q / CF. RF (10 Mohm) bleeds\nCF with tau = 10 ms."
+    }
+  ],
+  "comparator-pwm-modulator": [
+    {
+      "at": [
+        18,
+        29
+      ],
+      "text": "U1 compares the triangle VT with\nCONTROL: PWM is high while CONTROL\nis above the triangle."
+    }
+  ],
+  "comparator-sine-to-pulse-adjustable-duty": [
+    {
+      "at": [
+        18,
+        21
+      ],
+      "text": "U1 compares the sine V1 with THR:\nOUT is high while the sine is above\nthe threshold. Moving THR changes\nthe duty."
+    }
+  ],
+  "comparator-with-hysteresis": [
+    {
+      "at": [
+        22.5,
+        28
+      ],
+      "text": "R1 (10 kohm) and R2 (1 kohm) feed part of\nOUT back to the + input (FB): the\nthresholds sit at +-0.45 V, so the 30 kHz\nnoise on IN cannot make OUT chatter."
+    },
+    {
+      "at": [
+        14,
+        12
+      ],
+      "text": "V2 adds 0.3 V of 30 kHz noise\nto the 1 kHz triangle V1."
+    }
+  ],
+  "dc-servo-amplifier-offset-removal": [
+    {
+      "at": [
+        18.5,
+        23
+      ],
+      "text": "U1, RF, RG: non-inverting amplifier,\ngain 1 + 100 k / 1 k = 101. VO (5\nmV) is the offset it would amplify."
+    },
+    {
+      "at": [
+        32,
+        23
+      ],
+      "text": "U2, RS, CS: integrator (tau = 0.1 s)\nthat watches OUT and feeds its output\nback into the input network through RB,\nuntil the DC is zero."
+    }
+  ],
+  "difference-amp-cmrr-resistor-mismatch": [
+    {
+      "at": [
+        17.5,
+        8.5
+      ],
+      "text": "U1 (R1..R4, 10 k / 100 k): gain 10\non VD, the 5 V hum VC is\ncancelled."
+    },
+    {
+      "at": [
+        16.5,
+        26.5
+      ],
+      "text": "U2 is the same but R8 = 99 kohm: 1\n% off. The hum leaks to O2, about\n45 mV."
+    }
+  ],
+  "difference-amplifier": [
+    {
+      "at": [
+        10,
+        15
+      ],
+      "text": "R1, R2 and R3, R4 give U1 a gain of R3 /\nR1 = 10 on the difference VA - VB. VCM\nis hum on both inputs, which cancels."
+    }
+  ],
+  "differentiator": [
+    {
+      "at": [
+        4,
+        14
+      ],
+      "text": "RS (1 kohm) in series with C1\nlimits the gain at high frequency,\nto keep the circuit from ringing."
+    },
+    {
+      "at": [
+        18,
+        11.5
+      ],
+      "text": "U1 + RF: OUT = -RF C1 dV/dt,\nthe slope of the triangle."
+    }
+  ],
+  "electronic-load-constant-current": [
+    {
+      "at": [
+        14.5,
+        30
+      ],
+      "text": "U1 drives the gate of M1 until the\nvoltage across RSN (0.5 ohm) equals\nVSET: constant current whatever VS\ndoes."
+    },
+    {
+      "at": [
+        11,
+        11
+      ],
+      "text": "VS with RSRC (1 ohm) is the\nsource under test, a triangle\nsweeping 8 to 16 V."
+    }
+  ],
+  "frequency-doubler-multiplier": [
+    {
+      "at": [
+        15.5,
+        22
+      ],
+      "text": "U1 multiplies V1 by itself, W\n= X x Y / 10."
+    },
+    {
+      "at": [
+        24,
+        10
+      ],
+      "text": "VP and VN: +-15 V supply\nfor U1."
+    }
+  ],
+  "gyrator-lc-band-pass-filter": [
+    {
+      "at": [
+        24.5,
+        8.5
+      ],
+      "text": "U1, R1, C1, R2 make node A act like\nR1 in series with an inductor L = R1\nR2 C1 = 1 H."
+    },
+    {
+      "at": [
+        12,
+        25
+      ],
+      "text": "RS (10 kohm) and CT (1 uF) with\nthe simulated coil resonate near\n159 Hz: a parallel-resonant band-\npass."
+    }
+  ],
+  "gyrator-simulated-inductor": [
+    {
+      "at": [
+        24.5,
+        22.5
+      ],
+      "text": "C1, R2 and the follower U1 make node\nA look like R1 (100 ohm) in series\nwith L = R1 R2 C1 = 1 H."
+    },
+    {
+      "at": [
+        4,
+        22
+      ],
+      "text": "RS (10 kohm) and CT (1 uF) with that\n1 H resonate near 159 Hz. V1 is a 10\nHz square wave, which makes it ring."
+    }
+  ],
+  "high-side-current-sense-opamp-mosfet": [
+    {
+      "at": [
+        21.5,
+        16
+      ],
+      "text": "RS (0.1 ohm) is the shunt in the 12\nV line. RL1 and RL2 (switched by SW\nat 5 ms) are the load."
+    },
+    {
+      "at": [
+        26.5,
+        8
+      ],
+      "text": "U1 keeps the voltage across RG\n(100 ohm) equal to the shunt\nvoltage by driving M1."
+    },
+    {
+      "at": [
+        28.5,
+        28
+      ],
+      "text": "M1 passes I x 0.1 / 100 into\nRO (4.7 kohm), to ground: 4.7\nV per ampere."
+    }
+  ],
+  "howland-current-source": [
+    {
+      "at": [
+        11,
+        22.5
+      ],
+      "text": "U1 with R1..R4 (1 kohm each) is a\nHowland current source: the load\ncurrent is -V1 / 1 kohm, whatever RL\nis."
+    },
+    {
+      "at": [
+        30,
+        35
+      ],
+      "text": "RL (470 ohm) is the load.\n2 V peak gives 2 mA peak\nthrough it."
+    }
+  ],
+  "instrumentation-amplifier": [
+    {
+      "at": [
+        17,
+        -0.5
+      ],
+      "text": "U1, U2 and R5, RG, R6: gain 1 + 2 x\nR5 / RG = 21 on VD; the hum VCM\npasses at gain 1."
+    },
+    {
+      "at": [
+        24.5,
+        13
+      ],
+      "text": "U3 (R1..R4, all 10 kohm)\nsubtracts the two outputs and\nremoves the common mode."
+    }
+  ],
+  "integrator-with-reset-switch": [
+    {
+      "at": [
+        10,
+        21.5
+      ],
+      "text": "V1 (1 V) through R1 (10 kohm)\ncharges C1 (100 nF): OUT falls 1 V\nper millisecond."
+    },
+    {
+      "at": [
+        26.5,
+        13
+      ],
+      "text": "S1 shorts C1 for 0.5 ms every\n5 ms: it is the reset pulse\nVR."
+    }
+  ],
+  "integrator": [
+    {
+      "at": [
+        3,
+        -1.5
+      ],
+      "text": "RIN (10 kohm) feeds a current V1 / RIN into\nC1 (10 nF), so OUT ramps -V1 / (RIN C1) = 10\nV per ms. RP keeps the output from drifting."
+    }
+  ],
+  "inverting-amplifier": [
+    {
+      "at": [
+        8,
+        14
+      ],
+      "text": "RIN (1 kohm) and RF (10\nkohm): gain -RF / RIN = -10."
+    }
+  ],
+  "led-current-sink-opamp-npn": [
+    {
+      "at": [
+        23.5,
+        24
+      ],
+      "text": "U1 drives Q1 until the voltage\nacross RE (100 ohm) equals CTL:\nthe LED current is CTL / 100 ohm."
+    },
+    {
+      "at": [
+        18,
+        10
+      ],
+      "text": "RLED (150 ohm) from 5 V only takes\nthe excess voltage, so Q1 does not\nget too hot."
+    }
+  ],
+  "log-amplifier": [
+    {
+      "at": [
+        24.5,
+        6.5
+      ],
+      "text": "D1 in the feedback path of U1: OUT\n= -n Vt ln(V1 / (R1 Is)), a log of\nthe input."
+    }
+  ],
+  "lossy-integrator-bounded-dc-gain": [
+    {
+      "at": [
+        8.5,
+        16
+      ],
+      "text": "CF (1.59 nF) integrates; RF (100 kohm)\nacross it limits the DC gain to -RF / R1\n= -10 and puts the corner at 1 kHz."
+    }
+  ],
+  "non-inverting-amplifier": [
+    {
+      "at": [
+        3,
+        13
+      ],
+      "text": "RF (10 kohm) and RG (1 kohm): gain 1 +\nRF / RG = 11. The signal enters the +\ninput, so OUT has the same sign."
+    }
+  ],
+  "opamp-class-ab-output-booster": [
+    {
+      "at": [
+        30.5,
+        12
+      ],
+      "text": "Q1 (NPN) pushes current into RL on the\npositive half, Q2 (PNP) pulls it on the\nnegative half. Both are inside the\nfeedback loop of U1."
+    },
+    {
+      "at": [
+        10,
+        27
+      ],
+      "text": "RF and RG (10 kohm) set the\ngain 1 + RF / RG = 2 from U1's\ninput to OUT."
+    }
+  ],
+  "opamp-gbw-slew-limits": [
+    {
+      "at": [
+        8.5,
+        10.5
+      ],
+      "text": "R1 (1 kohm) and RF (9 kohm): inverting\ngain -9, noise gain 10, so the\nbandwidth is GBW / 10 = 100 kHz. U1 is\na slow part: GBW 1 MHz, slew rate 0.5\nV/us."
+    }
+  ],
+  "opamp-with-real-supplies": [
+    {
+      "at": [
+        18,
+        17
+      ],
+      "text": "RF and RG: gain 1 + 10 k / 1 k = 11. U1\nnow has +-12 V supplies and 1.5 V of\nheadroom, so the output stops near\n+-10.5 V."
+    },
+    {
+      "at": [
+        28,
+        3
+      ],
+      "text": "VP and VN: the +-12 V\nsupplies. The current U1\ndraws comes from here."
+    }
+  ],
+  "peak-detector-with-hold-and-reset": [
+    {
+      "at": [
+        17,
+        16.5
+      ],
+      "text": "U1 + D1 charge CH (100 nF) to the\ninput peak. D1 sits in the loop, so\nthere is no diode drop."
+    },
+    {
+      "at": [
+        38,
+        16.5
+      ],
+      "text": "U2 buffers the held voltage at\nOUT. SR (a switch) discharges CH\non the reset pulse VRS."
+    },
+    {
+      "at": [
+        8.5,
+        17
+      ],
+      "text": "SA and RA divide the input by 2\nonce VA goes high at 5 ms; SG\ngrounds it during the reset."
+    }
+  ],
+  "peak-to-peak-detector-two-opamp-peaks": [
+    {
+      "at": [
+        20,
+        4.5
+      ],
+      "text": "U1, D1, C1, U2: positive peak\ndetector. PKB is the held top of\nthe signal."
+    },
+    {
+      "at": [
+        20,
+        34
+      ],
+      "text": "U3, D2, C2, U4: the same with the\ndiode reversed, for the negative\npeaks (NKB)."
+    },
+    {
+      "at": [
+        48,
+        13.5
+      ],
+      "text": "U5 with R1..R4 (10 kohm)\nsubtracts: PP = PKB - NKB."
+    }
+  ],
+  "pi-controller-opamp": [
+    {
+      "at": [
+        19.5,
+        11
+      ],
+      "text": "R1 (10 kohm) is the input. RF (20 kohm) in\nseries with CF (100 nF) is the feedback:\nproportional gain -2, plus an integral\nterm."
+    }
+  ],
+  "precision-clamp-opamp": [
+    {
+      "at": [
+        9.5,
+        16
+      ],
+      "text": "Z1 and Z2 (2.7 V zeners) in the\nfeedback loop of U1 (gain -RF / R1 =\n-2) clamp OUT near +-3.5 V."
+    }
+  ],
+  "precision-full-wave-rectifier": [
+    {
+      "at": [
+        14,
+        12
+      ],
+      "text": "U1 and D1, D2: inverting half-wave\nrectifier; the diodes are in the\nloop, so no drop."
+    },
+    {
+      "at": [
+        28,
+        19.5
+      ],
+      "text": "U2 adds the half-wave signal (R3,\ntwice the weight) and the input\n(R4): the sum is |Vin|."
+    }
+  ],
+  "precision-peak-detector": [
+    {
+      "at": [
+        14,
+        15
+      ],
+      "text": "U1 and D1 charge C1 to the peak of V2\n(1 kHz) riding on V1 (5 Hz). R1 (2\nMohm) lets it fall slowly."
+    }
+  ],
+  "precision-rectifier": [
+    {
+      "at": [
+        9,
+        15
+      ],
+      "text": "R1 and RF (10 kohm): U1 inverts. D1\nconducts for positive input, D2 for\nnegative, so OUT is only on one\npolarity."
+    }
+  ],
+  "programmable-gain-instrumentation-amplifier": [
+    {
+      "at": [
+        22,
+        30
+      ],
+      "text": "S1..S4 pick one of RG1..RG4 (5 k, 2.5 k, 1\nk, 500 ohm) in turn, each 3 ms, from the\npulses VC1..VC4. Gain = 1 + 50 k / RG."
+    },
+    {
+      "at": [
+        40,
+        20
+      ],
+      "text": "U1, U2, RF1, RF2: input stage. The\ninput VD rides on VCM (2.5 V), which\npasses at gain 1."
+    },
+    {
+      "at": [
+        56.5,
+        14
+      ],
+      "text": "U3 and RA..RD (10 kohm):\ndifference stage, gain 1."
+    }
+  ],
+  "programmable-gain-inverting-amplifier": [
+    {
+      "at": [
+        11.5,
+        20
+      ],
+      "text": "RIN (10 kohm) with one of RF1..RF4\n(10, 20, 50, 100 kohm): gain -RF /\nRIN."
+    },
+    {
+      "at": [
+        34,
+        24
+      ],
+      "text": "Switches S1..S4 connect one\nresistor at a time, 3 ms each,\nfrom the pulses VC1..VC4."
+    }
+  ],
+  "rail-splitter-virtual-ground": [
+    {
+      "at": [
+        17.5,
+        11
+      ],
+      "text": "R1 and R2 halve the 12 V\nsupply: MID is 6 V. C1\nsmooths it."
+    },
+    {
+      "at": [
+        26.5,
+        9.5
+      ],
+      "text": "U1 is a follower that can source\nand sink current, so OUT is a low-\nimpedance 6 V ground."
+    },
+    {
+      "at": [
+        40,
+        25.5
+      ],
+      "text": "SD and RD pull 50 mA from OUT to\nground in phase 1, SU and RU push 50\nmA into it in phase 2."
+    }
+  ],
+  "riaa-phono-preamp-equalization": [
+    {
+      "at": [
+        7,
+        20
+      ],
+      "text": "RIN (1 kohm) and the feedback network R1,\nR2, C2, C3: three time constants shape the\ngain, 39 dB at 20 Hz down to 20 dB at 1\nkHz and 0.5 dB at 20 kHz."
+    }
+  ],
+  "sample-and-hold-opamp": [
+    {
+      "at": [
+        14,
+        16.5
+      ],
+      "text": "U1 buffers the input V1. S1 closes\nfor 15 us every 100 us (VCK) and\ncharges CH (1 nF)."
+    },
+    {
+      "at": [
+        28,
+        16.5
+      ],
+      "text": "U2 buffers CH, so OUT holds\nthe last sample until the next\npulse."
+    }
+  ],
+  "schmitt-trigger-noninverting-comparator-thresholds": [
+    {
+      "at": [
+        16.5,
+        16
+      ],
+      "text": "R1 (10 kohm) and R2 (100 kohm) from\nOUT set the thresholds; the - input of\nU1 is held at 2.5 V by VR."
+    }
+  ],
+  "schmitt-trigger": [
+    {
+      "at": [
+        19,
+        2.5
+      ],
+      "text": "RF and R2 (10 kohm) feed half of VOUT back\nto the + input: the thresholds are +-6.6\nV. V2 adds 5 kHz noise to V1 (100 Hz)."
+    }
+  ],
+  "single-supply-ac-amplifier": [
+    {
+      "at": [
+        19.5,
+        14
+      ],
+      "text": "RA and RB (100 kohm) bias the\n+ input at 4.5 V. C1 blocks DC\nfrom V1."
+    },
+    {
+      "at": [
+        28.5,
+        15
+      ],
+      "text": "RF and R1: gain 1 + 100 k / 10 k = 11. CG\n(100 uF) makes DC gain 1, so the 4.5 V\nbias is not amplified. C3 blocks DC to RL."
+    }
+  ],
+  "summing-amplifier": [
+    {
+      "at": [
+        8,
+        16
+      ],
+      "text": "R1, R2 and R3 (10 kohm) bring V1, V2 and\nV3 to the virtual ground of U1. RF (10\nkohm) makes OUT = -(V1 + V2 + V3)."
+    }
+  ],
+  "synchronous-detector-in-phase": [
+    {
+      "at": [
+        30,
+        22
+      ],
+      "text": "S1 passes the signal to the + input while\nREF is high; S2, through the inverting\ngate GN, grounds it while REF is low. U1\nis then a follower (+1) or an inverter\n(-1)."
+    },
+    {
+      "at": [
+        36,
+        18
+      ],
+      "text": "RF (100 kohm) and CF (1 uF):\nAVG averages the rectified\nsignal."
+    }
+  ],
+  "synchronous-detector-quadrature": [
+    {
+      "at": [
+        30,
+        22
+      ],
+      "text": "Same circuit; V1 is shifted by 90\ndegrees, so the product with the\nreference averages to zero."
+    }
+  ],
+  "t-network-inverting-amplifier-gain-1000": [
+    {
+      "at": [
+        33.5,
+        11
+      ],
+      "text": "R2 and R3 (100 kohm) with R4 (1\nkohm) to ground form a T: the\neffective feedback resistance is\n10.2 Mohm."
+    }
+  ],
+  "thermocouple-amplifier-type-k-with-cold-junction": [
+    {
+      "at": [
+        19.5,
+        15
+      ],
+      "text": "VT is the thermocouple (41 uV per\ndegree C). VJ adds 1.025 mV for the\n25 degree C cold junction."
+    },
+    {
+      "at": [
+        12,
+        25
+      ],
+      "text": "RF (24.3 kohm) and RG (100\nohm): gain 244, so OUT is 10\nmV per degree C."
+    }
+  ],
+  "transimpedance-amplifier-compensated": [
+    {
+      "at": [
+        17.5,
+        10.5
+      ],
+      "text": "RF (100 kohm) turns the diode\ncurrent into -1 V per 10 uA. CF (3.3\npF) cancels the pole from CD (47\npF)."
+    },
+    {
+      "at": [
+        3,
+        28
+      ],
+      "text": "IP is the photodiode\ncurrent; CD is its\njunction capacitance."
+    }
+  ],
+  "transistor-log-amplifier-npn": [
+    {
+      "at": [
+        25.5,
+        12
+      ],
+      "text": "Q1 has its base at ground and its\ncollector at the virtual ground: Vbe\nis the log of the collector current.\nCF (100 pF) keeps U1 stable."
+    }
+  ],
+  "voltage-controlled-amplifier-multiplier": [
+    {
+      "at": [
+        15.5,
+        22
+      ],
+      "text": "U1 multiplies the 5 kHz tone X\nby the control Y: W = X Y / 10."
+    },
+    {
+      "at": [
+        24,
+        10
+      ],
+      "text": "VP and VN: +-15 V supply\nfor U1."
+    }
+  ],
+  "voltage-follower": [
+    {
+      "at": [
+        18,
+        16.5
+      ],
+      "text": "U1 is a unity-gain buffer: RL (1\nkohm) gets all of V1 while the\nsource only sees U1's input."
+    },
+    {
+      "at": [
+        18,
+        28.5
+      ],
+      "text": "Without U1: RD (10 kohm) and RLD\n(1 kohm) divide the signal to 1/11\n= 0.09."
+    }
+  ],
+  "voltage-to-current-converter-mosfet": [
+    {
+      "at": [
+        14,
+        14
+      ],
+      "text": "U1 drives M1 until the voltage\nacross RS (1 kohm) equals V1: the\ncurrent in RL is V1 / RS, 1 mA per\nvolt."
+    }
+  ],
+  "voltage-to-frequency-integrator": [
+    {
+      "at": [
+        10,
+        17
+      ],
+      "text": "VIN (2 V) charges C1 through R1:\nOUT falls -VIN / (R1 C1) = -2000\nV/s."
+    },
+    {
+      "at": [
+        33.5,
+        13
+      ],
+      "text": "U2 compares OUT with VTH (3 V) with\nhysteresis; SW then discharges C1, and\nthe cycle repeats about 1000 times a\nsecond."
+    }
+  ],
+  "wide-band-pass-filter-two-first-order-stages": [
+    {
+      "at": [
+        14,
+        16
+      ],
+      "text": "C1, R1, U1: high-pass with its\ncorner at 1 / (2 pi R1 C1) = 100\nHz, inverting."
+    },
+    {
+      "at": [
+        36,
+        16
+      ],
+      "text": "R3, R4, C2, U2: low-pass with its\ncorner at 1 / (2 pi R4 C2) = 10\nkHz, inverting."
+    }
+  ],
+  "window-comparator": [
+    {
+      "at": [
+        19.5,
+        16
+      ],
+      "text": "UH trips when V1 is above VH (3 V), UL\nwhen it is below VL (1 V). The diodes D1\nand D2 OR the two outputs, and RL pulls\nOUT low."
+    }
+  ],
+  "zener-feedback-precision-limiter": [
+    {
+      "at": [
+        9,
+        16
+      ],
+      "text": "U1 inverts with gain -RF / R1 = -2. Z1\nand Z2 (5.1 V) back to back across RF\nclamp OUT near +-5.9 V."
+    }
+  ],
+  "zero-crossing-detector": [
+    {
+      "at": [
+        10,
+        15
+      ],
+      "text": "U1 compares V1 with ground: OUT is\nhigh while the sine is positive,\nlow while it is negative."
+    }
+  ]
+}

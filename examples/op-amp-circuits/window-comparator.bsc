@@ -42,5 +42,8 @@
     {"label":"V out","kind":"v","at":[34,12]},
     {"label":"V high","kind":"v","at":[26,12]},
     {"label":"V low","kind":"v","at":[26,28]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19.5,16],"text":"UH trips when V1 is above VH (3 V), UL\nwhen it is below VL (1 V). The diodes D1\nand D2 OR the two outputs, and RL pulls\nOUT low.","explain":true}
   ]
 }

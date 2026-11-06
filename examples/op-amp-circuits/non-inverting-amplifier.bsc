@@ -24,5 +24,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[2,6]},
     {"label":"V out","kind":"v","at":[24,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,13],"text":"RF (10 kohm) and RG (1 kohm): gain 1 +\nRF / RG = 11. The signal enters the +\ninput, so OUT has the same sign.","explain":true}
   ]
 }

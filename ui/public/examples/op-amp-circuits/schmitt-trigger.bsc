@@ -27,5 +27,8 @@
     {"label":"V in","kind":"v","at":[2,6]},
     {"label":"V out","kind":"v","at":[24,7]},
     {"label":"V threshold","kind":"v","at":[14,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19,2.5],"text":"RF and R2 (10 kohm) feed half of VOUT back\nto the + input: the thresholds are +-6.6\nV. V2 adds 5 kHz noise to V1 (100 Hz).","explain":true}
   ]
 }

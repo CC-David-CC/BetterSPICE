@@ -23,5 +23,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,16]},
     {"label":"V out","kind":"v","at":[25,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,10.5],"text":"R1 (1 kohm) and RF (9 kohm): inverting\ngain -9, noise gain 10, so the\nbandwidth is GBW / 10 = 100 kHz. U1 is\na slow part: GBW 1 MHz, slew rate 0.5\nV/us.","explain":true}
   ]
 }

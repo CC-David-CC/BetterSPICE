@@ -24,5 +24,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,22]},
     {"label":"V out","kind":"v","at":[26,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10.5,18],"text":"CS (100 pF) is the sensor: the 1\nV step of V1 pushes 100 pC into\nU1's virtual ground.","explain":true},
+    {"kind":"text","at":[27.5,19],"text":"CF (1 nF) collects that charge:\nOUT = -Q / CF. RF (10 Mohm) bleeds\nCF with tau = 10 ms.","explain":true}
   ]
 }

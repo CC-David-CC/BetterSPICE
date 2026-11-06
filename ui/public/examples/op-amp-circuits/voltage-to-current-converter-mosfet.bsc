@@ -32,5 +32,8 @@
     {"label":"V source","kind":"v","at":[12,20]},
     {"label":"V drain","kind":"v","at":[25,19]},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,14],"text":"U1 drives M1 until the voltage\nacross RS (1 kohm) equals V1: the\ncurrent in RL is V1 / RS, 1 mA per\nvolt.","explain":true}
   ]
 }

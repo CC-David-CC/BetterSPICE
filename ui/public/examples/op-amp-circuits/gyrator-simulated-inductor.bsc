@@ -31,5 +31,9 @@
     {"label":"V src","kind":"v","at":[8,16]},
     {"label":"V a","kind":"v","at":[16,18]},
     {"label":"V y","kind":"v","at":[28,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[24.5,22.5],"text":"C1, R2 and the follower U1 make node\nA look like R1 (100 ohm) in series\nwith L = R1 R2 C1 = 1 H.","explain":true},
+    {"kind":"text","at":[4,22],"text":"RS (10 kohm) and CT (1 uF) with that\n1 H resonate near 159 Hz. V1 is a 10\nHz square wave, which makes it ring.","explain":true}
   ]
 }

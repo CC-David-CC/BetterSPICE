@@ -30,5 +30,8 @@
     {"label":"V1","kind":"v","at":[2,4]},
     {"label":"V2","kind":"v","at":[6,6]},
     {"label":"V out","kind":"v","at":[26,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,16],"text":"R1, R2 and R3 (10 kohm) bring V1, V2 and\nV3 to the virtual ground of U1. RF (10\nkohm) makes OUT = -(V1 + V2 + V3).","explain":true}
   ]
 }

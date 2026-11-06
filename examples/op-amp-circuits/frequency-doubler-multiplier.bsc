@@ -31,5 +31,9 @@
   "probes": [
     {"label":"V x","kind":"v","at":[8,14]},
     {"label":"V w","kind":"v","at":[18,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15.5,22],"text":"U1 multiplies V1 by itself, W\n= X x Y / 10.","explain":true},
+    {"kind":"text","at":[24,10],"text":"VP and VN: +-15 V supply\nfor U1.","explain":true}
   ]
 }

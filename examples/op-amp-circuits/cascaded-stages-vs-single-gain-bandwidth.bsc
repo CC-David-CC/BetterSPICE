@@ -38,6 +38,8 @@
     {"label":"V two","kind":"v","at":[43,29]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"Both outputs have gain 1000 at low frequency (1 mV in, 1 V out at 500 Hz).\nAC analysis: V one is -3 dB at about 1 kHz, V two at about 20 kHz. Splitting gain across stages buys bandwidth."}
+    {"kind":"text","at":[6,43],"text":"Both outputs have gain 1000 at low frequency (1 mV in, 1 V out at 500 Hz).\nAC analysis: V one is -3 dB at about 1 kHz, V two at about 20 kHz. Splitting gain across stages buys bandwidth."},
+    {"kind":"text","at":[9.5,8.5],"text":"U1: one non-inverting stage, gain 1 +\n999 k / 1 k = 1000. Its bandwidth is GBW\n/ 1000 = 1 kHz (ONE).","explain":true},
+    {"kind":"text","at":[28,24],"text":"U2 and U3: two stages of gain 31.6 each,\n1 + 30.6 k / 1 k. Total gain is the same\n1000, but each stage keeps 31 kHz of\nbandwidth (TWO).","explain":true}
   ]
 }

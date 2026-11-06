@@ -41,6 +41,8 @@
     {"label":"V out","kind":"v","at":[27,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"V drive (op-amp output) jumps across the 1.2 V dead zone of the pair; V out is a clean 1 V sine, gain 1 + RF / RG = 2."}
+    {"kind":"text","at":[6,36],"text":"V drive (op-amp output) jumps across the 1.2 V dead zone of the pair; V out is a clean 1 V sine, gain 1 + RF / RG = 2."},
+    {"kind":"text","at":[30.5,12],"text":"Q1 (NPN) pushes current into RL on the\npositive half, Q2 (PNP) pulls it on the\nnegative half. Both are inside the\nfeedback loop of U1.","explain":true},
+    {"kind":"text","at":[10,27],"text":"RF and RG (10 kohm) set the\ngain 1 + RF / RG = 2 from U1's\ninput to OUT.","explain":true}
   ]
 }

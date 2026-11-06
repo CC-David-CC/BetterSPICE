@@ -33,5 +33,9 @@
     {"label":"V hold","kind":"v","at":[26,12]},
     {"label":"V out","kind":"v","at":[30,11]},
     {"label":"Clock","kind":"v","at":[8,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,16.5],"text":"U1 buffers the input V1. S1 closes\nfor 15 us every 100 us (VCK) and\ncharges CH (1 nF).","explain":true},
+    {"kind":"text","at":[28,16.5],"text":"U2 buffers CH, so OUT holds\nthe last sample until the next\npulse.","explain":true}
   ]
 }

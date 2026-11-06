@@ -30,5 +30,8 @@
     {"label":"V A","kind":"v","at":[2,4]},
     {"label":"V B","kind":"v","at":[2,8]},
     {"label":"V out","kind":"v","at":[26,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,15],"text":"R1, R2 and R3, R4 give U1 a gain of R3 /\nR1 = 10 on the difference VA - VB. VCM\nis hum on both inputs, which cancels.","explain":true}
   ]
 }

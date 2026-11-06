@@ -32,5 +32,9 @@
     {"label":"V out","kind":"v","at":[26,18]},
     {"label":"V load","kind":"v","at":[20,19]},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,22.5],"text":"U1 with R1..R4 (1 kohm each) is a\nHowland current source: the load\ncurrent is -V1 / 1 kohm, whatever RL\nis.","explain":true},
+    {"kind":"text","at":[30,35],"text":"RL (470 ohm) is the load.\n2 V peak gives 2 mA peak\nthrough it.","explain":true}
   ]
 }

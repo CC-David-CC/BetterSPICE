@@ -36,5 +36,9 @@
     {"label":"V in","kind":"v","at":[8,16]},
     {"label":"V x","kind":"v","at":[21,9]},
     {"label":"V out","kind":"v","at":[43,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,12],"text":"U1 and D1, D2: inverting half-wave\nrectifier; the diodes are in the\nloop, so no drop.","explain":true},
+    {"kind":"text","at":[28,19.5],"text":"U2 adds the half-wave signal (R3,\ntwice the weight) and the input\n(R4): the sum is |Vin|.","explain":true}
   ]
 }

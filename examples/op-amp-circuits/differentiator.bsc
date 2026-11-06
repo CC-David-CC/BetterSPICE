@@ -24,5 +24,9 @@
   "probes": [
     {"label":"V in","kind":"v","at":[2,6]},
     {"label":"V out","kind":"v","at":[26,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,14],"text":"RS (1 kohm) in series with C1\nlimits the gain at high frequency,\nto keep the circuit from ringing.","explain":true},
+    {"kind":"text","at":[18,11.5],"text":"U1 + RF: OUT = -RF C1 dV/dt,\nthe slope of the triangle.","explain":true}
   ]
 }

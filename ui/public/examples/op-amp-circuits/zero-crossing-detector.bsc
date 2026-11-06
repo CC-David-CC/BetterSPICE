@@ -25,5 +25,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,19]},
     {"label":"V out","kind":"v","at":[18,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,15],"text":"U1 compares V1 with ground: OUT is\nhigh while the sine is positive,\nlow while it is negative.","explain":true}
   ]
 }

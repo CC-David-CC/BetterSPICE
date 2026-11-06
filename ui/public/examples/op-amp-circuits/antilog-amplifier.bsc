@@ -23,5 +23,8 @@
   "probes": [
     {"label":"V in","kind":"v","at":[8,16]},
     {"label":"V out","kind":"v","at":[26,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8.5,11.5],"text":"D1 sits at the input: the current\nthrough it grows exponentially with V1.\nU1 turns that current into a voltage\nacross RF (1 kohm).","explain":true}
   ]
 }

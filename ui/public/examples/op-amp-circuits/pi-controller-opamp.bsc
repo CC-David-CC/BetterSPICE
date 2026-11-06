@@ -24,5 +24,8 @@
   "probes": [
     {"label":"V error","kind":"v","at":[8,16]},
     {"label":"V out","kind":"v","at":[26,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19.5,11],"text":"R1 (10 kohm) is the input. RF (20 kohm) in\nseries with CF (100 nF) is the feedback:\nproportional gain -2, plus an integral\nterm.","explain":true}
   ]
 }
