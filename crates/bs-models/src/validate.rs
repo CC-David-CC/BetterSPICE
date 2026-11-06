@@ -1172,6 +1172,9 @@ impl Worker {
         };
         // gate drives: the standard 10 V, then 15 / 20 V (SiC), the voltage a PDK cell is rated for, depletion mode
         let mut drives: Vec<(&'static str, MosDrive)> = vec![("", MosDrive::STANDARD)];
+        if class == Class::Diode {
+            drives.push(("1 kV reverse sweep", MosDrive::HIGH_VOLTAGE));
+        }
         if let Class::Mos { .. } = class {
             drives.push(("15 V gate drive", MosDrive::MID));
             drives.push(("20 V gate drive", MosDrive::HIGH));

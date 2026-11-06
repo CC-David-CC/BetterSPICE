@@ -419,6 +419,9 @@ impl MosDrive {
     pub const LOW: MosDrive = MosDrive { vg: 4.5, vd: 4.5, depletion: false };
     /// Depletion mode: Vgs from -6 V to +4 V.
     pub const DEPLETION: MosDrive = MosDrive { vg: 10.0, vd: 10.0, depletion: true };
+    /// Two-terminal diode macros that break down far above the 100 V reverse sweep (bidirectional TVS diodes of 150 V to 600 V
+    /// standoff, SMAJ180CA, P4SMA550CA, 5.0SMCJ120CA): the reverse sweep runs to 1 kV.
+    pub const HIGH_VOLTAGE: MosDrive = MosDrive { vg: 5.0, vd: 1000.0, depletion: false };
 }
 
 /// A DC sweep of a grounded voltage source run as a slow transient ramp of that source (`ramp` seconds from `start` to `stop`) instead:
@@ -468,6 +471,16 @@ pub fn ramp_plot(p: &crate::ng::Plot, node: &str, dir: f64) -> Option<crate::ng:
 
 pub fn discrete_subckt_drive(class: Class, d: MosDrive) -> Vec<Bench> {
     let mut b = discrete(class, None);
+    if class == Class::Diode && d.vd > 100.0 {
+        for x in b.iter_mut() {
+            if x.name == "rev" {
+                if let Ana::Dc { stop, step, .. } = &mut x.ana {
+                    *stop = -d.vd;
+                    *step = -d.vd / 400.0;
+                }
+            }
+        }
+    }
     if let Class::Mos { pch, .. } = class {
         let s = if pch { -1.0 } else { 1.0 };
         for x in b.iter_mut() {
