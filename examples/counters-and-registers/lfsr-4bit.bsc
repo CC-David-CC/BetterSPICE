@@ -59,6 +59,6 @@
     {"label":"FB","kind":"v","at":[15,28]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,35],"text":"4-bit LFSR: F0..F3 shift right on each clock; G1 = XNOR(Q3, Q2)\nis fed back to F0 (FB). It runs through 15 states (15 ms at 1\nkHz)\nin a fixed random-looking order. XNOR feedback makes all zeros\nlegal, so it needs no reset.","explain":true}
+    {"kind":"text","at":[4,35],"text":"4-bit LFSR: F0..F3 shift right on each clock; G1 = XNOR(Q3,\nQ2) is fed back to F0 (FB). It runs through 15 states (15 ms\nat 1 kHz) in a fixed random-looking order. XNOR feedback makes\nall zeros legal, so it needs no reset.","explain":true}
   ]
 }

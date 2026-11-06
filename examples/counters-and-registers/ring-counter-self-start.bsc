@@ -58,6 +58,6 @@
     {"label":"Q3","kind":"v","at":[63,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,35],"text":"Ring counter: G1 = NOR(Q0, Q1, Q2) feeds F0, so a single 1\ncirculates F0 to F3.\nFrom 0000 or any illegal pattern it falls into the single-1\nsequence within a\nfew clocks, so it starts itself with no reset.","explain":true}
+    {"kind":"text","at":[4,35],"text":"Ring counter: G1 = NOR(Q0, Q1, Q2) feeds F0, so a single 1\ncirculates F0 to F3. From 0000 or any illegal pattern it falls\ninto the single-1 sequence within a few clocks, so it starts\nitself with no reset.","explain":true}
   ]
 }

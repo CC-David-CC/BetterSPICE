@@ -59,6 +59,6 @@
     {"label":"Q2","kind":"v","at":[37,26]}
   ],
   "graphics": [
-    {"kind":"text","at":[7,35],"text":"Synchronous up/down: XA = Q0 xor DOWN, XB = Q1 xor DOWN, AA = XA\nand XB.\nX1 and X2 XOR them with Q1 and Q2 to make D1 and D2. DOWN (VDN)\nis low 8 ms\n(counts up) then high 8 ms (counts down), 16 ms period.","explain":true}
+    {"kind":"text","at":[7,35],"text":"Synchronous up/down: XA = Q0 xor DOWN, XB = Q1 xor DOWN, AA =\nXA and XB. X1 and X2 XOR them with Q1 and Q2 to make D1 and\nD2. DOWN (VDN) is low 8 ms (counts up) then high 8 ms (counts\ndown), 16 ms period.","explain":true}
   ]
 }

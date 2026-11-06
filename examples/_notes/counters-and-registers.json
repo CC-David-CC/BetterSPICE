@@ -128,7 +128,7 @@
     6,
     40
    ],
-   "text": "DU (CD4511) decodes U3..U0 into segments a to g. RUa..RUg (330\nohm)\nlimit the current in each segment of SU, a common-cathode\ndisplay."
+   "text": "DU (CD4511) decodes U3..U0 into segments a to g. RUa..RUg (330\nohm) limit the current in each segment of SU, a common-cathode\ndisplay."
   },
   {
    "sheet": "Tens display",
@@ -136,7 +136,7 @@
     6,
     40
    ],
-   "text": "DT (CD4511) decodes T3..T0 into segments a to g. RTa..RTg (330\nohm)\nlimit the current in each segment of ST, a common-cathode\ndisplay."
+   "text": "DT (CD4511) decodes T3..T0 into segments a to g. RTa..RTg (330\nohm) limit the current in each segment of ST, a common-cathode\ndisplay."
   }
  ],
  "divide-by-n-preset-counter": [
@@ -177,7 +177,7 @@
     5,
     43
    ],
-   "text": "F0..F2 share one clock. X0 = XNOR(Q1, Q2) feeds D0; N2, N0,\nA1..A3, O1 and O2\nbuild D1 and D2 as AND-OR terms. Only one output changes per\nclock:\n000, 001, 011, 010, 110, 111, 101, 100. D0..D2 show Q0..Q2."
+   "text": "F0..F2 share one clock. X0 = XNOR(Q1, Q2) feeds D0; N2, N0,\nA1..A3, O1 and O2 build D1 and D2 as AND-OR terms. Only one\noutput changes per clock: 000, 001, 011, 010, 110, 111, 101,\n100. D0..D2 show Q0..Q2."
   }
  ],
  "johnson-counter-4stage": [
@@ -228,7 +228,7 @@
     4,
     35
    ],
-   "text": "4-bit LFSR: F0..F3 shift right on each clock; G1 = XNOR(Q3, Q2)\nis fed back to F0 (FB). It runs through 15 states (15 ms at 1\nkHz)\nin a fixed random-looking order. XNOR feedback makes all zeros\nlegal, so it needs no reset."
+   "text": "4-bit LFSR: F0..F3 shift right on each clock; G1 = XNOR(Q3,\nQ2) is fed back to F0 (FB). It runs through 15 states (15 ms\nat 1 kHz) in a fixed random-looking order. XNOR feedback makes\nall zeros legal, so it needs no reset."
   }
  ],
  "lfsr-8bit-74hc164": [
@@ -246,7 +246,7 @@
     4,
     35
    ],
-   "text": "Ring counter: G1 = NOR(Q0, Q1, Q2) feeds F0, so a single 1\ncirculates F0 to F3.\nFrom 0000 or any illegal pattern it falls into the single-1\nsequence within a\nfew clocks, so it starts itself with no reset."
+   "text": "Ring counter: G1 = NOR(Q0, Q1, Q2) feeds F0, so a single 1\ncirculates F0 to F3. From 0000 or any illegal pattern it falls\ninto the single-1 sequence within a few clocks, so it starts\nitself with no reset."
   }
  ],
  "ripple-counter-4bit-down": [
@@ -273,7 +273,7 @@
     15,
     27.3
    ],
-   "text": "Serial adder: A (0101) and B (0011) arrive one bit at a time,\nLSB first. X1, X2\n(XOR) make SUM = A xor B xor carry; A1, A2 (AND) and O1 (OR)\nmake the new\ncarry, which flip-flop FC holds for the next bit."
+   "text": "Serial adder: A (0101) and B (0011) arrive one bit at a time,\nLSB first. X1, X2 (XOR) make SUM = A xor B xor carry; A1, A2\n(AND) and O1 (OR) make the new carry, which flip-flop FC holds\nfor the next bit."
   },
   {
    "at": [
@@ -334,7 +334,7 @@
     7,
     35
    ],
-   "text": "Synchronous up/down: XA = Q0 xor DOWN, XB = Q1 xor DOWN, AA = XA\nand XB.\nX1 and X2 XOR them with Q1 and Q2 to make D1 and D2. DOWN (VDN)\nis low 8 ms\n(counts up) then high 8 ms (counts down), 16 ms period."
+   "text": "Synchronous up/down: XA = Q0 xor DOWN, XB = Q1 xor DOWN, AA =\nXA and XB. X1 and X2 XOR them with Q1 and Q2 to make D1 and\nD2. DOWN (VDN) is low 8 ms (counts up) then high 8 ms (counts\ndown), 16 ms period."
   }
  ]
 }
