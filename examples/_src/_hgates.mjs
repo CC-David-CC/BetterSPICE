@@ -1,5 +1,6 @@
 // Gate-level helpers for the hsch (sub-sheet) form of the older _lay.mjs examples (agent CG, 2026-11-06).
 // Same ids, types, values and net names as the _lay versions (_blocks.mjs), so the connectivity proof can compare them.
+import { pinNames } from '../../tools/validate-examples/lib/devices.mjs';
 export const F = 1000;
 export const OPT = { W: 13, H: 12, gap: 6 };
 export const COL = ['red', 'green', 'yellow', 'blue', 'orange', 'white', 'red', 'green'];
@@ -26,3 +27,9 @@ export const MUX2 = (S, p, col, row, d0, d1, s, out) => {
   G(S, p + 'O', 'or2', col + 2.4, row + 0.5, [p + 'T0', p + 'T1', out]);
 };
 export const probes = (S, ...n) => { n.flat().forEach(k => S.v(k, k)); return S; };
+/** a symbol whose nets are given by pin name (L.logic / L.sym with an object); a second pin of the same name is name_2 */
+export const NAMED = (S, id, type, variant, col, row, nets, p = {}, ori = 'r') => {
+  const seen = {};
+  const names = pinNames({ type, variant, p }).map(n => { seen[n] = (seen[n] || 0) + 1; return seen[n] > 1 ? n + '_' + seen[n] : n; });
+  return S.p(id, type, col, row, ori, names.map(n => nets[n] ?? '~'), p, variant);
+};

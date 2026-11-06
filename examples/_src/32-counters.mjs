@@ -1,6 +1,6 @@
 import { withLay } from './_lay.mjs';
 import { hsch } from './_hier.mjs';
-import { OPT, SQ, SUP, G, LEDH } from './_hgates.mjs';
+import { OPT, SQ, SUP, G, LEDH, NAMED } from './_hgates.mjs';
 
 // Counters and registers. dff pins (rotation 'r'): d (-3,-1) clk (-3,1) q (3,-1) qn (3,1).
 // 74HC161 pins: left nclr clk a b c d enp nload ent at y -8 ... 8 (pitch 2), right qd qc qb qa rco.
@@ -294,30 +294,30 @@ export default function (def0) {
     probes(L, 'CLK', 'IN', 'OUT');
   });
 
-  def({ slug: 'digital-stopwatch-seconds', category: cat, name: 'Two-digit counter 00 to 59 on 7-segment displays',
+  def0({ slug: 'digital-stopwatch-seconds', category: cat, name: 'Two-digit counter 00 to 59 on 7-segment displays',
     description: 'Two cascaded 74HC161 counters: the units digit counts 0 to 9 (reset on 10), its carry clocks the tens digit that counts 0 to 5 (reset on 6), so the display runs 00 to 59 like the seconds of a clock. Two CD4511 decoders drive the two seven-segment digits. (Run at 1 kHz here, so 60 counts take 60 ms.)',
-    sim: sim(70e-3, 4e-3, 1e-5) }, L => {
-    L.vsq('VC', 3, 4, 'CLK', F); SUPPLY(L);
+    sim: sim(70e-3, 4e-3, 1e-5) }, c => {
+    // each digit as two sheets: the counter with its reset gate, and the decoder with the resistors and the display
+    const S = hsch(c, { ...OPT, labels: ['VCC', ...'UT'.split('').flatMap(d => [...'ABCDEFG'].flatMap(g => [d + g, d + 'L' + g]))], fit: true }, { 'Units counter': ['UU', 'NU', 'IT'], 'Units display': ['DU', /^RU/, 'SU'], 'Tens counter': ['UT', 'NT'], 'Tens display': ['DT', /^RT/, 'ST'] });
+    SQ(S, 'VC', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
     // units: 161 with sync load of 0 at count 9; tens clocked by units Q3 falling edge
-    L.logic('UU', '161', [28, 28], { nclr: 'VCC', clk: 'CLK', a: 'GND', b: 'GND', c: 'GND', d: 'GND', enp: 'VCC', ent: 'VCC', nload: 'NLU', qa: 'U0', qb: 'U1', qc: 'U2', qd: 'U3', gnd: 'GND', vcc: 'VCC' });
-    L.gate('NU', 'nand2', [14, 44], ['U3', 'U0', 'NLU']);
-    L.gate('IT', 'inv', [14, 50], ['U3', 'TCK']);
-    L.logic('UT', '161', [28, 66], { nclr: 'NCT', clk: 'TCK', a: 'GND', b: 'GND', c: 'GND', d: 'GND', enp: 'VCC', ent: 'VCC', nload: 'VCC', qa: 'T0', qb: 'T1', qc: 'T2', qd: 'T3', gnd: 'GND', vcc: 'VCC' });
-    L.gate('NT', 'nand2', [14, 82], ['T2', 'T1', 'NCT']);
-    const dec = (id, x, y, q, s) => {
-      L.logic(id, '4511', [x, y], { a: q[0], b: q[1], c: q[2], d: q[3], nlt: 'VCC', nbl: 'VCC', le: 'GND', vdd: 'VCC', vss: 'GND',
-        a_2: s + 'A', b_2: s + 'B', c_2: s + 'C', d_2: s + 'D', e: s + 'E', f: s + 'F', g: s + 'G' });
-    };
-    dec('DU', 52, 28, ['U0', 'U1', 'U2', 'U3'], 'U');
-    dec('DT', 52, 66, ['T0', 'T1', 'T2', 'T3'], 'T');
+    NAMED(S, 'UU', 'logic', '161', 2.4, 0, { nclr: 'VCC', clk: 'CLK', a: 'GND', b: 'GND', c: 'GND', d: 'GND', enp: 'VCC', ent: 'VCC', nload: 'NLU', qa: 'U0', qb: 'U1', qc: 'U2', qd: 'U3', gnd: 'GND', vcc: 'VCC' });
+    G(S, 'NU', 'nand2', 0.8, 2.6, ['U3', 'U0', 'NLU']);
+    G(S, 'IT', 'inv', 0.8, 3.8, ['U3', 'TCK']);
+    NAMED(S, 'UT', 'logic', '161', 2.4, 0, { nclr: 'NCT', clk: 'TCK', a: 'GND', b: 'GND', c: 'GND', d: 'GND', enp: 'VCC', ent: 'VCC', nload: 'VCC', qa: 'T0', qb: 'T1', qc: 'T2', qd: 'T3', gnd: 'GND', vcc: 'VCC' });
+    G(S, 'NT', 'nand2', 0.8, 2.6, ['T2', 'T1', 'NCT']);
+    const dec = (id, col, row, q, s) => NAMED(S, id, 'logic', '4511', col, row, { a: q[0], b: q[1], c: q[2], d: q[3], nlt: 'VCC', nbl: 'VCC', le: 'GND', vdd: 'VCC', vss: 'GND',
+      a_2: s + 'A', b_2: s + 'B', c_2: s + 'C', d_2: s + 'D', e: s + 'E', f: s + 'F', g: s + 'G' });
+    dec('DU', 5.0, 0, ['U0', 'U1', 'U2', 'U3'], 'U');
+    dec('DT', 5.0, 0, ['T0', 'T1', 'T2', 'T3'], 'T');
     const seg = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-    for (const [s, y0, id, yd] of [['U', 28, 'SU', 28], ['T', 66, 'ST', 66]]) {
-      ['e', 'd', 'c', 'b', 'a', 'g', 'f'].forEach((g, i) => L.two('R' + s + g, 'res', [60, y0 - 6 + 2 * i], 'r', 3, { r: 330 }, undefined, [s + g.toUpperCase(), s + 'L' + g.toUpperCase()]));
+    for (const [s, id] of [['U', 'SU'], ['T', 'ST']]) {
+      ['e', 'd', 'c', 'b', 'a', 'g', 'f'].forEach((g, i) => S.R('R' + s + g, s + g.toUpperCase(), s + 'L' + g.toUpperCase(), 330, 7.0, -1.2 + 0.4 * i));
       const n = { dp: 'GND', com: 'GND' };
       seg.forEach(g => { n[g] = s + 'L' + g.toUpperCase(); });
-      L.sym(id, 'seg7', [76, yd], 'r', {}, 'cc', n);
+      NAMED(S, id, 'seg7', 'cc', 9.2, 0, n);
     }
-    probes(L, 'CLK', 'U0', 'U1', 'U2', 'U3', 'T0', 'T1', 'T2', 'T3');
+    ['CLK', 'U0', 'U1', 'U2', 'U3', 'T0', 'T1', 'T2', 'T3'].forEach(k => S.v(k, k));
   });
 }
 
