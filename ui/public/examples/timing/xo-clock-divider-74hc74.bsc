@@ -39,5 +39,9 @@
     {"label":"8 MHz","kind":"v","at":[14,8]},
     {"label":"Q1 (4 MHz)","kind":"v","at":[28,9]},
     {"label":"Q2 (2 MHz)","kind":"v","at":[28,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,14],"text":"X1 is an 8 MHz oscillator module.\nIt starts 10 us after power-up and\ndrives the clock of the first flip-flop.","explain":true},
+    {"kind":"text","at":[27,17],"text":"Both flip-flops toggle (D = /Q):\nQ1 = 4 MHz (CLK/2),\nQ2 = 2 MHz (CLK/4).","explain":true}
   ]
 }

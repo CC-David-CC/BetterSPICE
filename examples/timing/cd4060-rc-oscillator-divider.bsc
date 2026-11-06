@@ -42,5 +42,9 @@
     {"label":"Q5 (f/32)","kind":"v","at":[20,13]},
     {"label":"Q6 (f/64)","kind":"v","at":[20,11]},
     {"label":"Q7 (f/128)","kind":"v","at":[20,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,2],"text":"RT (10 k), CT (2.2 nF) and RS (100 k) around U1's own\ninverters make an RC oscillator, about 19.5 kHz here.\nRS only isolates the input; RT x CT sets the frequency.","explain":true},
+    {"kind":"text","at":[20,23],"text":"Ripple counter: every stage halves the one before.\nQ4 = f/16 (about 1.2 kHz), Q5 = f/32 (about 610 Hz),\nand so on up to Q14 = f/16384.","explain":true}
   ]
 }
