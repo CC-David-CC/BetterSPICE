@@ -51,7 +51,7 @@
     3,
     0
    ],
-   "text": "Pierce oscillator: Q1 is the amplifier, Y1 (4 MHz crystal) with C1 and C2 is\nthe feedback network. RB (470 k), collector to base, biases Q1. U1 squares XOUT into CLK."
+   "text": "Pierce oscillator: Q1 is the amplifier, Y1 (4 MHz crystal)\nwith C1 and C2 is the feedback network. RB (470 k),\ncollector to base, biases Q1. U1 squares XOUT into CLK."
   },
   {
    "at": [
