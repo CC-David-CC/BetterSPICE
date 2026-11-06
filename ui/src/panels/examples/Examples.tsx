@@ -20,7 +20,9 @@ export function Examples() {
   const cat = exCategory.value ?? cats[0]?.name ?? null;
   const q = exQuery.value.trim().toLowerCase();
   const list = useMemo<ExampleEntry[]>(() => {
-    if (q) return examples.value.filter(e => `${e.name} ${e.description} ${e.category}`.toLowerCase().includes(q));
+    // every word has to be in the name, description or category, in any order ("regulator buck", "op amp filter" found nothing
+    // as one phrase while a dozen examples had all the words)
+    if (q) { const words = q.split(/\s+/); return examples.value.filter(e => { const t = `${e.name} ${e.description} ${e.category}`.toLowerCase(); return words.every(w => t.includes(w)); }); }
     return examples.value.filter(e => e.category === cat);
   }, [q, cat, examples.value]);
   useEffect(() => { setSel(0); }, [q, cat]);
