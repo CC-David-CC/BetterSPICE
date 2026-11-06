@@ -716,7 +716,16 @@ pub fn calc(kind: &str, variant: Option<&str>, pm: &Map<String, Value>) -> Calc 
     let diff = kind == "tline_diff";
     match resolve(diff, variant, pm) {
         Err(e) => Calc { ok: false, error: Some(e), geometry: variant.unwrap_or("ideal").into(), diff, ..Calc::default() },
-        Ok(ln) => calc_of(&ln),
+        Ok(ln) => {
+            let c = calc_of(&ln);
+            // a geometry far outside any real line (w = 1e300, h = 1e-300) comes out as NaN / inf: say so, not "ok" with null fields
+            let finite = [c.z0, c.eps_eff, c.vf, c.delay_per_m, c.td, c.l, c.c].iter().all(|x| x.is_finite());
+            if finite {
+                c
+            } else {
+                Calc { ok: false, error: Some("the geometry gives a result that is not a finite number: check w, h, er and len for values far outside a real line".into()), geometry: c.geometry, diff: c.diff, ..Calc::default() }
+            }
+        }
     }
 }
 
@@ -765,6 +774,15 @@ mod tests {
 
     fn map(v: serde_json::Value) -> Map<String, Value> {
         v.as_object().unwrap().clone()
+    }
+
+    /// BF-03: a geometry outside any real line is an error of the calculator, not "ok" with null fields.
+    #[test]
+    fn calculator_refuses_a_geometry_with_no_finite_result() {
+        let bad = calc("tline", Some("microstrip"), &map(json!({"w": 1e300, "h": 1e-300, "er": 1e300})));
+        assert!(!bad.ok && bad.error.as_deref().is_some_and(|e| e.contains("finite")), "{bad:?}");
+        let good = calc("tline", Some("microstrip"), &map(json!({"w": 3e-3, "h": 1.6e-3, "er": 4.5})));
+        assert!(good.ok && (good.z0 - 50.0).abs() < 2.0, "{good:?}");
     }
 
     #[test]

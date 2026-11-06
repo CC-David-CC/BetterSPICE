@@ -280,8 +280,9 @@ fn cmd_tline_calc(args: &Args) -> ExitCode {
         let opts = args.opts.iter().filter(|(k, _)| k != "diff").cloned();
         for (k, v) in kv.chain(opts) {
             match bs_engine::params::parse_value(&v) {
-                Some(x) => m.insert(k, json!(x)),
-                None => return usage_err(&format!("{k}={v} is not a number")),
+                // nan / inf would be stored as null, which reads as "not given" and runs on the default
+                Some(x) if x.is_finite() => m.insert(k, json!(x)),
+                _ => return usage_err(&format!("{k}={v} is not a finite number")),
             };
         }
         let kind = if args.flags.iter().any(|f| f == "diff") || args.opt(&["diff"]).is_some() { "tline_diff" } else { "tline" };
@@ -465,6 +466,11 @@ fn cmd_render(args: &Args) -> ExitCode {
             return ExitCode::from(1);
         }
     };
+    // `[]`, `null` or a number is valid JSON but no circuit: it used to give a blank picture and exit 0
+    if !doc.is_object() {
+        print_diags(Some(file), &[DiagJson::error("E_PARSE", format!("{file} is valid JSON but not a circuit: a .bsc file is a JSON object."), "Pass a .bsc file saved from BetterSPICE.")]);
+        return ExitCode::from(1);
+    }
     // a typo (`--scale 2O`) or 0 used to render silently at the default scale / an empty picture
     let scale = match args.opt(&["scale"]) {
         None => 20.0,
