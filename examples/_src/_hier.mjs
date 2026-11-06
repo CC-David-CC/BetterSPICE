@@ -6,6 +6,7 @@
 // Parts whose id matches a plan entry (string = exact id, RegExp = test) go into that sheet; the rest stays on the top
 // sheet. The calls are recorded, then replayed on one sch() per sheet (each laid out and routed on its own, so the sheets
 // are small), and the top sheet gets one box per sheet. A net used by more than one sheet (or by a sheet and the top)
+// (opts.place(id, col, row, sheet) may return another [col, row] for a part inside a sheet: the flat positions were chosen for one big sheet)
 // is carried by a sheet pin on the box and a port inside the child, both with the net's name: every pin of such a net is
 // drawn as a labelled stub, which is what the flat sheets did for rails anyway. Grounds stay global (a gnd symbol is the
 // ground net in every sheet), so GND needs no pin. Probes of a net that crosses sit at the sheet pin on the top sheet;
@@ -55,7 +56,9 @@ export function hsch(c, o = {}, plan = {}) {
       if (!mine.length) continue;
       const cc = new Circuit({ ...c.meta, name: g, slug: c.meta.slug + '/' + g, sim: {} });
       const S2 = sch(cc, { ...o, labels: [...new Set([...(o.labels || []), ...names(mine.flatMap(a => a[5])).filter(n => crossing.has(n))])] });
-      for (const a of mine) S2.p(...a);
+      // o.grid[sheet] = n: the parts of that sheet go into columns of n, in call order (a tidy start for the router)
+      const gridN = o.grid && o.grid[g];
+      for (const [i, a] of mine.entries()) { const [col, row] = gridN ? [3 + Math.floor(i / gridN) * 1.3, (i % gridN) * 0.4] : o.place ? (o.place(a[0], a[2], a[3], g) || [a[2], a[3]]) : [a[2], a[3]]; S2.p(a[0], a[1], col, row, ...a.slice(4)); }
       children.push({ g, cc, S2, nets: [...new Set(names(mine.flatMap(a => a[5])))].filter(n => crossing.has(n)) });
     }
     // ---- 3. the top sheet: its own parts, then the boxes
@@ -100,6 +103,9 @@ export function hsch(c, o = {}, plan = {}) {
       const gi = order.indexOf(ch.g);
       const side = (n) => { const others = [...users.get(n)].filter(g => g !== ch.g).map(g => g === TOP ? -1 : order.indexOf(g)); return others.reduce((m, v) => m + v, 0) / others.length < gi ? 'l' : 'r'; };
       const L = ch.nets.filter(n => side(n) === 'l'), R = ch.nets.filter(n => side(n) === 'r');
+      // keep the box short: move pins from the longer side to the other until they differ by at most one
+      while (L.length > R.length + 1) R.unshift(L.pop());
+      while (R.length > L.length + 1) L.push(R.shift());
       const rows = Math.max(L.length, R.length, 2);
       const pins = [...L.map((n, k) => ({ name: n, side: 'l', offset: 2 + k * 2 })), ...R.map((n, k) => ({ name: n, side: 'r', offset: 2 + k * 2 }))];
       boxes.push({ ch, doc, pins, w: 12, h: rows * 2 + 2 });

@@ -1,4 +1,5 @@
 import { sch, OP } from './_an.mjs';
+import { hsch } from './_hier.mjs';
 
 // Discrete ADCs (agent AN, 2026-11-04): SAR from flip-flops and gates, flash, pipeline stages, single-slope, charge-balance V/F,
 // tracking and sigma-delta with a counter. Comparators, op-amps, switches and logic only.
@@ -75,7 +76,13 @@ fn step(s, t, ain) {
   def({ slug: 'flash-adc-4bit-15-comparators-gate-encoder', category: cat, name: '4-bit flash ADC: 15 comparators and a thermometer-to-binary gate encoder',
     description: 'Sixteen equal resistors make fifteen references (k/16 of 5 V), fifteen comparators compare the input with all of them at once, and gates convert the thermometer code T1..T15 into four bits (B3 = T8, B2 = T4·NOT T8 + T12, and so on): one clock-free conversion, 2^N - 1 comparators. The input is a staircase through the middle of each of the 16 code bins and the output counts 0 to 15.',
     sim: { dt: 1e-5, speed: 8e-4, vRange: 5, simulate: { stop: 8.5e-3, maxStep: 2e-5 } } }, c => {
-    const S = sch(c, { ...OPT, labels: ['VCC', 'VREF', 'B0', 'B1', 'B2', 'B3', ...Array.from({ length: 15 }, (_, i) => 'T' + (i + 1))] });
+    // three slices of five comparators with their ladder resistors, and the encoder, as sheets
+    const slice = (a, b) => [...Array.from({ length: b - a + 2 }, (_, i) => 'RL' + (a - 1 + i)), ...Array.from({ length: b - a + 1 }, (_, i) => 'C' + (a + i))];
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'VREF', 'B0', 'B1', 'B2', 'B3', ...Array.from({ length: 15 }, (_, i) => 'T' + (i + 1))],
+      grid: { Encoder: 6 },
+      // ladder and comparators of one slice side by side, the highest tap on top
+      place: (id, col, row, g) => { const m = /^(RL|C)(\d+)$/.exec(id); if (!m) return null; const k = +m[2]; return m[1] === 'C' ? [3.6, -k * 0.4] : [2.0, -k * 0.4 - 0.15]; } },
+      { 'Ladder and comparators 1-5': slice(1, 5).filter(i => i !== 'RL5'), 'Ladder and comparators 6-10': slice(6, 10).filter(i => i !== 'RL10'), 'Ladder and comparators 11-15': slice(11, 15).filter(i => i !== 'RL15').concat(['RL15']), 'Encoder': [/^N\d/, /^[XOYZ]\d/, 'BF'] });
     SUP(S, 0, 0); S.DC('VR', 'VREF', 5, 0, 1.4);
     S.V('VIN', 'vpwl', 'VIN', 0, { points: stairs(Array.from({ length: 16 }, (_, k) => (k + 0.5) * 5 / 16), 5e-4) }, 0, 2.8);
     for (let k = 0; k < 16; k++) S.R('RL' + k, k === 15 ? 'VREF' : 'V' + (k + 1), k === 0 ? 0 : 'V' + k, 1000, 2.0, 5.4 - k * 0.7, 'v');
