@@ -86,7 +86,7 @@ export function flatten(root: BscDoc): FlatResult {
   const offsets = new Map<string, Pt>();
   const missing: string[] = [];
   let block = 0;
-  const walk = (d: BscDoc, prefix: string, off: Pt) => {
+  const walk = (d: BscDoc, prefix: string, off: Pt, pinNames: string[] = []) => {
     offsets.set(prefix, off);
     const P = (q: Pt): Pt => [q[0] + off[0], q[1] + off[1]];
     for (const p of withoutNotes(d.parts)) out.parts.push({ ...p, id: prefix + p.id, pins: p.pins.map(P) } as BscPart);
@@ -97,7 +97,8 @@ export function flatten(root: BscDoc): FlatResult {
     //  - a local label named like a port of the same (child) sheet joins the port ("S1:X")
     //  - other local labels stay local to the instance; root locals get "/" so they never meet child globals
     const globalNames = new Set<string>([...(d.globals || []).map(g => g.name), ...(d.power || []).map(p => p.net)]);
-    const portNames = new Set<string>(prefix ? (d.ports || []).map(p => p.name) : []);
+    // ... or like a pin of the box this sheet sits in: a module needs no port on the wire, a label of the pin's name ties it
+    const portNames = new Set<string>(prefix ? [...(d.ports || []).map(p => p.name), ...pinNames] : []);
     for (const l of d.labels) {
       if (isBusName(l.name)) continue; // bus names never join nets
       const name = globalNames.has(l.name) ? l.name : portNames.has(l.name) ? prefix.slice(0, -1) + ':' + l.name : (prefix || '/') + l.name;
@@ -124,7 +125,7 @@ export function flatten(root: BscDoc): FlatResult {
       const child = sheetDoc(sh);
       if (!child) { missing.push(cp.slice(0, -1)); continue; }
       block++;
-      walk(child, cp, [block * BLOCK, 0]);
+      walk(child, cp, [block * BLOCK, 0], (sh.pins || []).map(sp => sp.name));
     }
   };
   walk(root, '', [0, 0]);

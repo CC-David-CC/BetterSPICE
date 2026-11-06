@@ -220,3 +220,52 @@ fn sympins_tie_extra_package_pins() {
     let k = c.part("U1").unwrap().nets[1];
     assert!((op.node_v[k] - 3.3).abs() < 0.05, "{}", op.node_v[k]);
 }
+
+/// A module with one resistor between pin IN and pin OUT, tied inside by net labels only (no port anywhere).
+fn lab_module(id: &str, x: i32, name: &str) -> String {
+    format!(
+        r#"{{"id":"{id}","name":"{name}","at":[{x},0],"size":[6,4],"pins":[{{"name":"IN","side":"l","offset":2}},{{"name":"OUT","side":"r","offset":2}}],
+        "doc":{{"bsc":1,"parts":[{{"id":"R1","type":"res","p":{{"r":1000}},"pins":[[0,0],[6,0]]}}],
+          "labels":[{{"name":"IN","at":[0,0]}},{{"name":"OUT","at":[6,0]}},{{"name":"MID","at":[3,5]}}]}}}}"#
+    )
+}
+
+#[test]
+fn label_named_like_a_pin_ties_it_without_a_port() {
+    // 5 V -> module S1 (1k) -> module S2 (1k) -> load 2k to ground. S1 and S2 are tied to each other and to the
+    // source only by labels on the parent (no wire between the boxes), and to their resistors by labels inside.
+    let json = format!(
+        r#"{{"bsc":1,"parts":[{{"id":"V1","type":"vdc","p":{{"v":5}},"pins":[[0,0],[0,4]]}},{{"id":"RL","type":"res","p":{{"r":2000}},"pins":[[60,0],[60,4]]}},{{"id":"G","type":"gnd","pins":[[0,4]]}},{{"id":"G2","type":"gnd","pins":[[60,4]]}}],
+          "labels":[{{"name":"A","at":[0,0]}},{{"name":"A","at":[20,2]}},{{"name":"B","at":[26,2]}},{{"name":"B","at":[30,2]}},{{"name":"C","at":[36,2]}},{{"name":"C","at":[60,0]}}],
+          "sheets":[{},{}]}}"#,
+        lab_module("S1", 20, "m1"),
+        lab_module("S2", 30, "m2")
+    );
+    let c = load(&json).unwrap_or_else(|d| panic!("{d:#?}"));
+    let op = analysis::op(&c).unwrap();
+    let v = |id: &str, k: usize| op.node_v[c.part(id).unwrap().nets[k]];
+    // total 4k, 5 V -> 1.25 mA; after S1 3.75 V; after S2 2.5 V
+    assert!((v("S1/R1", 0) - 5.0).abs() < 1e-9, "{}", v("S1/R1", 0));
+    assert!((v("S1/R1", 1) - 3.75).abs() < 1e-9);
+    assert!((v("S2/R1", 1) - 2.5).abs() < 1e-9);
+    assert!((v("RL", 0) - 2.5).abs() < 1e-9);
+    // the label MID inside each module is local: S1's and S2's MID never meet
+    assert!(!c.nets.iter().any(|n| n.name == "MID"), "an unmatched label inside a module must not become a root net");
+}
+
+#[test]
+fn unmatched_label_inside_a_module_stays_local_and_copies_stay_apart() {
+    let json = format!(
+        r#"{{"bsc":1,"parts":[{{"id":"V1","type":"vdc","p":{{"v":5}},"pins":[[0,0],[0,4]]}},{{"id":"G","type":"gnd","pins":[[0,4]]}}],
+          "labels":[{{"name":"MID","at":[0,0]}},{{"name":"IN","at":[0,0]}}],
+          "sheets":[{},{}]}}"#,
+        lab_module("S1", 20, "m1"),
+        lab_module("S2", 30, "m2")
+    );
+    let c = load(&json).unwrap_or_else(|d| panic!("{d:#?}"));
+    // root labels MID / IN are not module pins: they do not reach inside either copy, and the copies stay apart
+    let n = |id: &str, k: usize| c.part(id).unwrap().nets[k];
+    assert_ne!(n("S1/R1", 0), n("S2/R1", 0));
+    assert_ne!(n("S1/R1", 0), n("V1", 0));
+    assert_ne!(n("S1/R1", 1), n("S2/R1", 1));
+}

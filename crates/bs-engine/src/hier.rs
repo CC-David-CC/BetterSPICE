@@ -90,12 +90,12 @@ pub fn flatten(root: &BscFile) -> (BscFile, Vec<Diag>, Vec<String>) {
     let mut diags = Vec::new();
     let mut block = 0;
     let mut blocks = vec![String::new()];
-    walk(root, "", [0, 0], &mut out, &mut block, &mut blocks, &mut diags, 0);
+    walk(root, "", [0, 0], &BTreeSet::new(), &mut out, &mut block, &mut blocks, &mut diags, 0);
     (out, diags, blocks)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut i32, blocks: &mut Vec<String>, diags: &mut Vec<Diag>, depth: usize) {
+fn walk(d: &BscFile, prefix: &str, off: [i32; 2], pin_names: &BTreeSet<String>, out: &mut BscFile, block: &mut i32, blocks: &mut Vec<String>, diags: &mut Vec<Diag>, depth: usize) {
     let mv = |q: [i32; 2]| [q[0] + off[0], q[1] + off[1]];
     // custom symbols of child sheets travel with their parts
     if !prefix.is_empty() {
@@ -116,7 +116,9 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut
     }
     // one name namespace per sheet (rule 2); globals and power flags are global (rule 4)
     let global: BTreeSet<&str> = d.globals.iter().map(|g| g.name.trim()).chain(d.power.iter().map(|p| p.net.trim())).collect();
-    let ports: BTreeSet<&str> = if prefix.is_empty() { BTreeSet::new() } else { d.ports.iter().map(|p| p.name.trim()).collect() };
+    // a label named like a port, or like a pin of the box this sheet sits in, joins that pin (a module needs no port
+    // drawn on the wire: a net label of the pin's name is enough)
+    let ports: BTreeSet<&str> = if prefix.is_empty() { BTreeSet::new() } else { d.ports.iter().map(|p| p.name.trim()).chain(pin_names.iter().map(|s| s.as_str())).collect() };
     let inst = prefix.trim_end_matches('/');
     let named = |name: &str, at: [i32; 2], ground: bool, rank: i64, out: &mut BscFile| {
         let nm = name.trim();
@@ -202,7 +204,8 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], out: &mut BscFile, block: &mut
         }
         *block += 1;
         blocks.push(cp.clone());
-        walk(child, &cp, [*block * SHEET_BLOCK, 0], out, block, blocks, diags, depth + 1);
+        let pn: BTreeSet<String> = sh.pins.iter().map(|sp| sp.name.trim().to_string()).collect();
+        walk(child, &cp, [*block * SHEET_BLOCK, 0], &pn, out, block, blocks, diags, depth + 1);
     }
 }
 
