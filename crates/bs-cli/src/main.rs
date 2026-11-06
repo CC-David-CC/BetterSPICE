@@ -97,7 +97,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
         "tline-calc" if a.pos.first().is_some_and(|f| f.ends_with(".bsc")) => &["part", "p"],
         "parts" => &["query", "q", "template", "t", "kind", "o", "out"],
         "import" => &["schematic", "s", "out", "o", "report", "r", "no-supplies", "flat", "quiet", "q"],
-        "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "catalog", "timeout", "models-only", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade", "family"],
+        "models" => &["kind", "k", "limit", "n", "jobs", "j", "force", "retry-broken", "mpn", "catalog", "timeout", "models-only", "changed", "stamp-fp", "progress", "out", "o", "show", "ids", "md", "retry-encrypted", "pspice-only", "pspice-jobs", "pspice-chunk", "pspice-quick", "pspice-upgrade", "family"],
         "serve" => &["port", "p"],
         _ => return None,
     })
@@ -113,7 +113,7 @@ fn unknown_option(cmd: &str, a: &Args) -> Option<String> {
 
 fn is_flag(name: &str) -> bool {
     // boolean switches: they never take the next word as their value (`bspice import --flat x.zip`)
-    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md")
+    matches!(name, "quiet" | "q" | "pretty" | "help" | "h" | "warnings" | "failures" | "all" | "flat" | "no-supplies" | "force" | "retry-broken" | "models-only" | "changed" | "stamp-fp" | "retry-encrypted" | "pspice-only" | "pspice-quick" | "pspice-upgrade" | "diff" | "md")
 }
 
 fn usage_err(msg: &str) -> ExitCode {
