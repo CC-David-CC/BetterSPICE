@@ -27,5 +27,10 @@
     {"label":"I LED","kind":"i","part":"D1"},
     {"label":"OUT","kind":"v","at":[27,16]},
     {"label":"ADJ","kind":"v","at":[22,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[26,25],"text":"U1 holds 1.25 V between\nOUT and ADJ, so the LEDs\nget a fixed current,\nwhatever the LEDs or\nthe supply.","explain":true},
+    {"kind":"text","at":[12,24],"text":"RS (62 R) between OUT and ADJ:\nI = 1.25 V / 62 R = 20.2 mA\nflows on through the LEDs.","explain":true},
+    {"kind":"text","at":[12,32],"text":"Three red LEDs drop 1.9 V\neach (5.7 V in all):\n9 V - 5.7 V - 1.25 V leaves\n2.1 V across U1.","explain":true}
   ]
 }

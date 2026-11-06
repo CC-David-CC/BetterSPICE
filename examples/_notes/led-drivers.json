@@ -1,0 +1,126 @@
+{
+ "bicolor-led-polarity-drive": [
+  {
+   "at": [
+    21,
+    22.5
+   ],
+   "text": "D1 (red) and D2 (green) are back to back, so the polarity across the\npair picks the colour. P1 and P2 are always opposite, and R1 (330 R)\nsets about 7 mA either way. VC runs at 200 Hz: slow it to see the flash."
+  },
+  {
+   "at": [
+    13.5,
+    19
+   ],
+   "text": "G1 buffers VC,\nG2 inverts it:\nP1 and P2 are\nalways opposite."
+  },
+  {
+   "at": [
+    8.3,
+    19
+   ],
+   "text": "VC: 0 to 5 V\nsquare wave,\n200 Hz."
+  }
+ ],
+ "constant-current-led-two-transistors": [
+  {
+   "at": [
+    15,
+    14.5
+   ],
+   "text": "Q1 (pass) carries the LED current through\nRS (33 R). Q2 watches the voltage across RS:\nat about 0.67 V it takes base drive from Q1."
+  },
+  {
+   "at": [
+    22,
+    23.5
+   ],
+   "text": "I = Vbe(Q2) / RS\n= 0.67 V / 33 R = 20 mA.\nSupply 6 V to 15 V:\n19.5 to 20.4 mA."
+  },
+  {
+   "at": [
+    9,
+    24
+   ],
+   "text": "RB (4.7 k) gives Q1\nits base drive; Q2\npulls it away (2.2 mA)."
+  }
+ ],
+ "led-pwm-dimmer-comparator-triangle": [
+  {
+   "at": [
+    23,
+    6
+   ],
+   "text": "U1 compares the 1 kHz triangle VT (0 to 5 V) with the control VC.\nPWM is high while the triangle is below CTRL, so the duty follows\nCTRL: 0.5 V to 4.5 V is about 10 % to 90 %."
+  },
+  {
+   "at": [
+    33,
+    15.5
+   ],
+   "text": "PWM swings 0 to 5 V and\ndrives the gate of Q1."
+  },
+  {
+   "at": [
+    34,
+    9
+   ],
+   "text": "Q1 switches the white LED D1.\nRL (120 R) sets the peak:\n(12 V - 3.4 V) / 120 R = 72 mA.\nAverage = duty x 72 mA."
+  },
+  {
+   "at": [
+    22,
+    25
+   ],
+   "text": "VS (5 V) powers the comparator; V12 (12 V) powers the LED branch.\nCTRL ramps from 0.5 V to 4.5 V over 20 ms."
+  }
+ ],
+ "led-strip-series-parallel-12v": [
+  {
+   "at": [
+    32,
+    6
+   ],
+   "text": "12 V strip: three identical strings in parallel,\neach with its own 47 R resistor and three white LEDs."
+  },
+  {
+   "at": [
+    32,
+    10
+   ],
+   "text": "Each string: (12 V - 3 x 3.29 V) / 47 R = 45 mA.\nAll three draw 136 mA from V12."
+  }
+ ],
+ "lm317-constant-current-led-source": [
+  {
+   "at": [
+    26,
+    25
+   ],
+   "text": "U1 holds 1.25 V between\nOUT and ADJ, so the LEDs\nget a fixed current,\nwhatever the LEDs or\nthe supply."
+  },
+  {
+   "at": [
+    12,
+    24
+   ],
+   "text": "RS (62 R) between OUT and ADJ:\nI = 1.25 V / 62 R = 20.2 mA\nflows on through the LEDs."
+  },
+  {
+   "at": [
+    12,
+    32
+   ],
+   "text": "Three red LEDs drop 1.9 V\neach (5.7 V in all):\n9 V - 5.7 V - 1.25 V leaves\n2.1 V across U1."
+  }
+ ],
+ "rgb-led-colour-cycle-ctrl": [
+  {
+   "at": [
+    26,
+    22.5
+   ],
+   "text": "U1 makes three 20 kHz PWM channels (PR, PG, PB) whose duty follows sine waves\n120 degrees apart, so the colour of D1 goes round once every 50 ms.\nR0..R2 (330 R) set the currents: peaks of 8 mA red, 5 mA green and blue."
+  }
+ ]
+}
