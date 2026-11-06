@@ -14,7 +14,7 @@
     4,
     10.5
    ],
-   "text": "Diode chain D1..D5: each Schottky passes charge up to the next node,\nand C1..C4 lift the nodes alternately with the PHI1 / PHI2 clocks."
+   "text": "Diode chain D1..D5: each Schottky passes charge up to the\nnext node, and C1..C4 lift the nodes alternately with the\nPHI1 / PHI2 clocks."
   },
   {
    "at": [
