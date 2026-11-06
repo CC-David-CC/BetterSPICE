@@ -1445,6 +1445,8 @@ export class Editor {
       return;
     }
     if (e.button !== 0) return;
+    // a mark from the Diagnostics list, the Activity list or a diagnostic marker ends with the next click on the canvas
+    if (C.highlights.peek() && !this.hoverDiag) C.highlight([]);
     const t = C.tool.peek();
     if (t.kind === 'place') {
       // a double-click drops one part, not two
