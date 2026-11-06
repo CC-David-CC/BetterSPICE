@@ -80,7 +80,10 @@ export function Measurements() {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean; order: string[] } | null>(null);
   const parts = useMemo(() => {
     const f = q.trim().toLowerCase();
-    const list = d.parts.filter(p => p.type !== 'gnd' && (!f || p.id.toLowerCase().includes(f) || p.type.toLowerCase().includes(f) || valueOf(p).toLowerCase().includes(f)));
+    // every word of the filter has to be in the id, type or value ("res 10k" is the 10 k resistors: the value also counts
+    // without spaces and trailing zeros, "10.0 kΩ" as "10kΩ")
+    const words = f.split(/\s+/).filter(Boolean);
+    const list = d.parts.filter(p => p.type !== 'gnd' && (!words.length || (() => { const v = valueOf(p), t = `${p.id} ${p.type} ${v} ${v.replace(/[\s⁠]+/g, '').replace(/(\d)\.0+(?=\D|$)/g, '$1').replace(/(\.\d*?)0+(?=\D|$)/g, '$1')}`.toLowerCase(); return words.every(w => t.includes(w)); })()));
     if (!sort) return list;
     const rank = new Map(sort.order.map((id, k) => [id, k]));
     return list.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
