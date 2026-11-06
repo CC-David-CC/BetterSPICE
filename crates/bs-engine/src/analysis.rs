@@ -350,7 +350,51 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
         }
     }
     w.diags = std::mem::take(&mut e.diags);
+    // every accepted point was kept and the trapezoidal rule was in use: look for point-to-point ringing
+    if o.max_points <= 1 && o.method == Method::Trap {
+        if let Some((name, n)) = trap_ringing(&w) {
+            w.diags.push(Diag::warning(
+                "W_TRAP_RINGING",
+                format!("{name} reversed direction at each of {n} time points in a row. That is the trapezoidal rule leaving a fast, stiff node undamped (its frequency follows the time step), a numerical artefact, not the circuit. ngspice rings the same way."),
+                "Set the integration method to Euler in Setup (F6) or lower the maximum step, and compare; add a small series resistance or a damping capacitor if the real circuit has one.",
+            ));
+        }
+    }
     Ok(w)
+}
+
+/// Trapezoidal ringing in a recorded transient: a node voltage that reverses direction at every time point for 30
+/// points or more, each step above 0.1 % of the node's range and 1 mV. Real signals and edges never reverse at
+/// consecutive points; the trapezoidal rule leaves a stiff node's point-to-point oscillation undamped (a hard
+/// switched MOSFET's switch node). Same test as `bs_models::accurate::trap_ringing` on ngspice waves. Returns the
+/// worst node and its run length.
+pub fn trap_ringing(w: &Waves) -> Option<(String, usize)> {
+    let mut best: Option<(String, usize)> = None;
+    for s in w.series.iter().filter(|s| s.unit == "V") {
+        let v = &s.values;
+        if v.len() < 50 {
+            continue;
+        }
+        let (lo, hi) = v.iter().filter(|x| x.is_finite()).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &x| (a.min(x), b.max(x)));
+        if !(hi > lo) {
+            continue;
+        }
+        let floor = ((hi - lo) * 1e-3).max(1e-3);
+        let (mut run, mut longest) = (0usize, 0usize);
+        for k in 1..v.len() - 1 {
+            let (d1, d2) = (v[k] - v[k - 1], v[k + 1] - v[k]);
+            if d1 * d2 < 0.0 && d1.abs() > floor && d2.abs() > floor {
+                run += 1;
+                longest = longest.max(run);
+            } else {
+                run = 0;
+            }
+        }
+        if longest >= 30 && best.as_ref().is_none_or(|b| longest > b.1) {
+            best = Some((s.name.clone(), longest));
+        }
+    }
+    best
 }
 
 /// AC with the circuit's `sim.ac` settings (source, fStart, fStop, ppd); missing
