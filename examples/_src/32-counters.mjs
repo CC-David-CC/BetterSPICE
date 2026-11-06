@@ -1,4 +1,6 @@
 import { withLay } from './_lay.mjs';
+import { hsch } from './_hier.mjs';
+import { OPT, SQ, SUP, G, LEDH } from './_hgates.mjs';
 
 // Counters and registers. dff pins (rotation 'r'): d (-3,-1) clk (-3,1) q (3,-1) qn (3,1).
 // 74HC161 pins: left nclr clk a b c d enp nload ent at y -8 ... 8 (pitch 2), right qd qc qb qa rco.
@@ -115,15 +117,17 @@ export default function (def0) {
     probes(L, 'CLK', bus('Q', 4));
   });
 
-  def({ slug: 'johnson-counter-decoded', category: cat, name: 'Johnson counter with decoded outputs',
+  def0({ slug: 'johnson-counter-decoded', category: cat, name: 'Johnson counter with decoded outputs',
     description: 'Each of the eight Johnson states is recognised by a two-input AND of adjacent bits, so eight LEDs light one at a time in a clean, glitch-free chaser: a "walking" LED sequence from just four flip-flops and eight AND gates.',
-    sim: sim(16e-3, 1e-3) }, L => {
-    L.vsq('VC', 3, 4, 'CLK', F);
-    ffRow(L, 4, 22, 14, 14, i => [i ? 'Q' + (i - 1) : 'N3', 'CLK', 'Q' + i, 'N' + i]);
+    sim: sim(16e-3, 1e-3) }, c => {
+    // the four flip-flops, then the eight decoding gates with their LEDs in two sheets
+    const S = hsch(c, { ...OPT, labels: [], fit: true }, { 'Flip-flops': [/^F\d$/], 'Decoder 0 to 3': [/^(G|D|RD)[0-3]$/], 'Decoder 4 to 7': [/^(G|D|RD)[4-7]$/] });
+    SQ(S, 'VC', 'CLK', F, 0, 0);
+    for (let i = 0; i < 4; i++) S.p('F' + i, 'dff', 2 + i * 1.4, 0, 'r', [i ? 'Q' + (i - 1) : 'N3', 'CLK', 'Q' + i, 'N' + i], {});
     // decode: state0 = N0 N3, state1 = Q0 N1, state2 = Q1 N2, state3 = Q2 N3, state4 = Q0 Q3, state5 = N0 Q1, state6 = N1 Q2, state7 = N2 Q3
     const dec = [['N0', 'N3'], ['Q0', 'N1'], ['Q1', 'N2'], ['Q2', 'N3'], ['Q0', 'Q3'], ['N0', 'Q1'], ['N1', 'Q2'], ['N2', 'Q3']];
-    dec.forEach((d, i) => { const x = 18 + (i % 4) * 20, y = 28 + Math.floor(i / 4) * 10; L.gate('G' + i, 'and2', [x, y], [d[0], d[1], 'S' + i]); L.ledh('D' + i, x + 6, y, 'S' + i, COL[i % 8]); });
-    probes(L, 'CLK', bus('S', 8));
+    dec.forEach((d, i) => { G(S, 'G' + i, 'and2', 2 + (i % 4) * 2.2, 1.6 + Math.floor(i / 4) * 1.2, [d[0], d[1], 'S' + i]); LEDH(S, 'D' + i, 2.6 + (i % 4) * 2.2, 1.6 + Math.floor(i / 4) * 1.2, 'S' + i, COL[i % 8]); });
+    ['CLK', 'S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7'].forEach(k => S.v(k, k));
   });
 
   def({ slug: 'ring-counter-self-start', category: cat, name: 'Self-starting ring counter',
