@@ -1817,6 +1817,8 @@ pub fn measure_nport(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Resu
     })
 }
 
+mod comb;
+mod igbt;
 mod reg;
 mod seq;
 
@@ -1871,6 +1873,13 @@ fn try_reg(job: &EquivJob, rig: &mut PinRig, names: &[String], vdd: f64, fam: &s
         }
     }
     Ok(None)
+}
+
+/// Whether the file path or the part number says IGBT (the three-pin test is run on those only).
+fn igbt_hint(job: &EquivJob) -> bool {
+    let path = job.path.to_string_lossy().to_ascii_uppercase();
+    let m = job.mpn.to_ascii_uppercase();
+    path.contains("IGBT") || path.contains("/GT/") || m.contains("IGBT") || m.starts_with("IRG") || m.starts_with("IKW") || m.starts_with("IKP") || m.starts_with("STGW") || m.starts_with("STGP") || m.starts_with("HGT") || m.starts_with("FGH") || m.starts_with("NGTB") || m.starts_with("IXG") || m.starts_with("AUIRG") || m.contains("GT60") || m.contains("GT40") || m.contains("GT30")
 }
 
 /// Which family a catalog entry goes to first, from its mpn and pin names.
@@ -2016,6 +2025,49 @@ pub fn measure(job: &EquivJob, rig: &mut PinRig, names: &[String]) -> Result<Equ
                 if let Some(o) = try_reg(job, rig, names, vdd, fam, &mut why)? {
                     return Ok(o);
                 }
+            }
+        }
+    }
+    // an IGBT (three plain pins, and the file or the name says IGBT): the engine's `igbt` fitted to two DC sweeps (`igbt.rs`)
+    if mode != "mos" && igbt::igbt_pins(names) && igbt_hint(job) {
+        match igbt::measure_igbt(rig, names) {
+            Ok(Ok((order, data))) => match igbt::fit_igbt(&data) {
+                Some(f) => match igbt::igbt_record(job, order, &f, &data) {
+                    Ok(o) => return Ok(o),
+                    Err(m) => why = Some(m),
+                },
+                None => why = Some("igbt-no-fit: the sweeps carry no current".into()),
+            },
+            Ok(Err(m)) => why = Some(m),
+            Err(e) => {
+                if e.fatal || rig.dead {
+                    return Err(e);
+                }
+                why = Some(format!("igbt-run: {}", e.message.chars().take(160).collect::<String>()));
+            }
+        }
+    }
+    // a part that is a pure function of its input pins: the measured truth table (`comb.rs`)
+    if mode != "mos" && (job.kind == "logic" || (job.kind == "other" && matches!(supply_pins(names), (Some(_), Some(_))))) {
+        let (fam, vdd) = logic_family(&job.mpn);
+        rig.nodes = vec!["0".into(); names.len()];
+        match comb::measure_comb(rig, names, vdd) {
+            Ok(Ok(t)) => return Ok(comb::comb_record(job, &t, names, vdd, fam)),
+            Ok(Err(m)) => {
+                why = Some(match why {
+                    Some(w) => format!("{w}; {m}"),
+                    None => m,
+                })
+            }
+            Err(e) => {
+                if e.fatal || rig.dead {
+                    return Err(e);
+                }
+                let m = format!("comb-run: {}", e.message.chars().take(160).collect::<String>());
+                why = Some(match why {
+                    Some(w) => format!("{w}; {m}"),
+                    None => m,
+                });
             }
         }
     }
