@@ -12,15 +12,16 @@
 # It builds the working tree in place (uncommitted edits included) into target-fix, whose cargo cache is warm: a
 # fresh git worktree per build gives every crate a new path and rebuilds all of them (that was the 9 minutes).
 # Options: --force-wasm  --force-ui  (rebuild that step anyway)
-#          --quick  (cargo profile "quick": no thin LTO, 16 codegen units; the app step takes about a third of the time,
-#                    the exe may run a little slower than a release build; the cache of the two profiles is separate)
+#          --release  (cargo profile "release": thin LTO, slower to build. The default is profile "quick", on the owner's
+#                    say of 7 November 2026: no thin LTO, 16 codegen units; the app step takes about a third of the time, and
+#                    no slowdown was measured. The caches of the two profiles are separate.)
 # Env: BSPICE_BUILD_TARGET (default target-fix), BSPICE_INSTALL_DIR (default target/release)
 set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO" || exit 1
 T0=$SECONDS
-FORCE_WASM=0; FORCE_UI=0; PROFILE=release
-for a in "$@"; do case "$a" in --force-wasm) FORCE_WASM=1 ;; --force-ui) FORCE_UI=1 ;; --quick) PROFILE=quick ;; *) echo "unknown option $a"; exit 2 ;; esac; done
+FORCE_WASM=0; FORCE_UI=0; PROFILE=quick
+for a in "$@"; do case "$a" in --force-wasm) FORCE_WASM=1 ;; --force-ui) FORCE_UI=1 ;; --quick) PROFILE=quick ;; --release) PROFILE=release ;; *) echo "unknown option $a"; exit 2 ;; esac; done
 
 TARGET="${BSPICE_BUILD_TARGET:-$REPO/target-fix}"
 export CARGO_TARGET_DIR="$TARGET"
