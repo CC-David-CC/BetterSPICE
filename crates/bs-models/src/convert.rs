@@ -3117,7 +3117,7 @@ fn bexpr(cx: &mut Ctx, k: usize, e: &str) -> String {
         let b = brace_params(&out, &cx.scope);
         if b != out {
             cx.rule("parameters inside pwl() expressions->braced");
-            return b;
+            return paren_braces(cx, &b);
         }
     }
     out
@@ -3495,6 +3495,58 @@ fn strip_outer_parens(s: &str) -> &str {
                 }
                 _ => {}
             }
+    paren_braces(cx, &out)
+}
+
+/// ngspice puts the value of a `{expr}` into a B-source expression as plain text, without parentheses: `x / {2*(a-b)}`
+/// divides by 2 and multiplies by (a-b) (Harris PSW2 switch, `V(3,4)/{2* (VOFF-VON)}`: 4 times the exponent, the switch
+/// never leaves its on state smoothly). A braced group that holds an operator gets its own parentheses.
+fn paren_braces(cx: &mut Ctx, e: &str) -> String {
+    let c: Vec<char> = e.chars().collect();
+    let mut out = String::with_capacity(e.len() + 8);
+    let mut i = 0;
+    let mut changed = false;
+    while i < c.len() {
+        if c[i] == '{' {
+            let mut d = 0i32;
+            let mut j = i;
+            while j < c.len() {
+                match c[j] {
+                    '{' => d += 1,
+                    '}' => {
+                        d -= 1;
+                        if d == 0 {
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+            if j < c.len() {
+                let inner: String = c[i + 1..j].iter().collect();
+                let t = inner.trim();
+                let has_op = t.char_indices().any(|(k, ch)| "+-*/^<>?:&|=%".contains(ch) && !(k == 0 && ch == '-') && !(ch == '-' && t[..k].ends_with(['e', 'E']) && t[..k].chars().rev().nth(1).map(|x| x.is_ascii_digit()).unwrap_or(false)));
+                if has_op {
+                    out.push_str("({");
+                    out.push_str(&inner);
+                    out.push_str("})");
+                    changed = true;
+                } else {
+                    out.push('{');
+                    out.push_str(&inner);
+                    out.push('}');
+                }
+                i = j + 1;
+                continue;
+            }
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    if changed {
+        cx.rule("braced expression in a B-source parenthesised");
+    }
         }
         if !whole {
             break;
@@ -6029,3 +6081,95 @@ E1 out 0 LAPLACE {V(in)} = {2/(1+s/1k)}
         assert!(!c.deck.text().contains("d_pulldown"), "{}", c.deck.text());
     }
 }
+
+    #[test]
+    fn a_source_across_one_node_is_dropped_unless_something_reads_its_current() {
+        // National LMC7215 / LMC7225 (Micro-Cap probe leftover) and TLV4062: "instance ... is a shorted VSRC / VCVS"
+        let c = conv(".subckt PR a b
+R1 a b 1k
+V_F 811 811 0
+R2 811 0 1k
+EOUT x x VALUE={V(a)*2}
+V_G 5 5 0
+B1 a b I=I(V_G)
+.ends
+", "PR");
+        let t = c.deck.text();
+        assert!(t.contains("* V_F 811 811 0"), "{t}");
+        assert!(t.contains("* EOUT x x"), "{t}");
+        // V_G is read by B1: it stays (the reading is the only way to ask for the zero current)
+        assert!(t.contains("
+V_G 5 5 0"), "{t}");
+        assert!(c.rules.contains_key("zero-volt source across one node removed"), "{:?}", c.rules);
+    }
+    #[test]
+    fn cb_idtmod_arcsin_and_rkm_sources() {
+        // idtmod(x, ic, m, off): the XSPICE integrator wrapped by floor(); arcsin -> asin; 1m1 in a PULSE is 1.1m
+        let c = conv(".subckt T a b
+BS a 0 V=idtmod(V(b),0,2,1)+arcsin(0.5)
+I1 b 0 PULSE(1m1 0 0 1n 1n 1k 2k)
+.ends
+", "T");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("int(gain=1") && t.contains("floor("), "{t}");
+        assert!(t.contains("asin(0.5)"), "{t}");
+        assert!(c.unsupported().is_none(), "{:?}", c.unsupported());
+    }
+
+    #[test]
+    fn cb_local_gnd_digit_params_and_circular_defaults() {
+        // a local GND net tied to a pin by a 0 V source is not node 0
+        let c = conv(".subckt T AGND a
+V_V1 AGND GND 0Vdc
+R1 a GND 1k
+.ends
+", "T");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("v_v1 agnd gnd_loc") && t.contains("r1 a gnd_loc"), "{t}");
+        // digit-only parameter names are dropped on the header and the instance
+        let c = conv(".subckt C A B params: 1=1 0=1 vt=0.5
+R1 A B {vt}
+.ends
+.subckt T a b
+X1 a b C PARAMS: 1=1 0=0 VT=1
+.ends
+", "T");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(!t.contains("1=1") && !t.contains("0=0"), "{t}");
+        // a header default that loops back through the subcircuit's own .param cards
+        let c = conv(".subckt C A B PARAMS: Vo={Vr}
+.PARAM Vr= {Vi}
+.PARAM Vi= {Vo}
+R1 A B {Vr}
+.ends
+.subckt T a b
+X1 a b C PARAMS: Vo=2
+.ends
+", "T");
+        let t = c.deck.text().to_ascii_lowercase();
+        assert!(t.contains("vo=1") && !t.contains("vo={vr}"), "{t}");
+        // the same .model name in two subcircuits keeps each subcircuit's own card
+        let c = conv(".subckt A 1 2
+R1 1 2 RM 1k
+.model RM RES (TC1=1m)
+.ends
+.subckt T a b
+XA a b A
+R2 a b RM 1k
+.model RM RES (TC1=2m)
+.ends
+", "T");
+        assert!(c.rules.contains_key("same .model name in two subcircuits->suffixed per subcircuit"), "{:?}", c.rules);
+    }
+
+    #[test]
+    fn a_braced_group_with_an_operator_is_parenthesised_in_a_b_source() {
+        // ngspice pastes {2*(b-a)} as text: `x / {2*(b-a)}` is (x/2)*(b-a) there (Harris PSW2 switch exponent, 4 times too large)
+        let c = conv(".subckt SW a b c d params: von=-4.55 voff=-2.55
+B1 a b I=V(c,d)*3/{2* (voff-von)}+{von}
+.ends
+", "SW");
+        let t = c.deck.text();
+        assert!(t.contains("/({2* (voff-von)})"), "{t}");
+        assert!(t.contains("+{von}"), "{t}");
+    }
