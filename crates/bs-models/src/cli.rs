@@ -12,11 +12,15 @@ pub const USAGE: &str = "bspice models: vendor SPICE model pipeline (docs/MODELS
 
   bspice models validate [--kind diode,npn|all] [--limit N] [--jobs 4] [--force] [--retry-broken]
                          [--mpn NAME] [--catalog ui/public/catalog] [--timeout 60]
-                         [--models-only] [--progress FILE] [--ids FILE]
+                         [--models-only] [--progress FILE] [--ids FILE] [--changed] [--stamp-fp]
         run the device-class benches in ngspice (parallel, resumable), write
         ui/public/catalog/model-status/<kind>[-n].json and model-params/<kind>[-n].json;
         --models-only skips subcircuits; --progress FILE lists finished ids so an
-        interrupted --force run resumes where it stopped
+        interrupted --force run resumes where it stopped; every stored result carries `fp` (a fingerprint of the
+        model's file text and of the files it includes) and `bv` (the bench code version, BENCH_VERSION in
+        crates/bs-models/src/cli.rs: bump it when a bench or the converter changes a verdict); --changed runs only
+        the entries with no result, a different fp, or an older bv; --stamp-fp writes fp / bv on the stored results
+        that have none, without running anything (use it once, on a catalog whose results are known to be current)
   bspice models check [--kind K|all] [--jobs N] [--out report.json] [--show 5]
         every catalog entry resolves: file, definition at its line, type, include closure,
         pins, encrypted flag; counts per class, source folder and vendor/dialect bucket
@@ -137,6 +141,8 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     // --ids FILE: rerun exactly these catalog ids (one per line), e.g. the entries a resolver fix made complete
     let only_ids: Option<std::collections::HashSet<String>> = opt(opts, &["ids"]).map(|f| std::fs::read_to_string(f).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect());
     let models_only = flag(opts, flags, "models-only");
+    let changed = flag(opts, flags, "changed");
+    let stamp_fp = flag(opts, flags, "stamp-fp");
     // Cadence-encrypted entries run through PSpice (crate::pspice_validate) when it is installed; --retry-encrypted
     // also reruns stored `encrypted` results that did not go through PSpice yet, --pspice-jobs N (default 2) PSpice
     // processes, --pspice-only skips the ngspice pool (only stored-encrypted entries are run)
@@ -171,6 +177,33 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
         // existing results are always kept; --force reruns the selected models
         let mut status = pool::load_status(&status_dir, &kind);
         let mut params: BTreeMap<String, Value> = load_params(&params_dir, &kind);
+        let mut fps: BTreeMap<String, String> = BTreeMap::new();
+        {
+            let mut cache = FpCache::default();
+            for e in &entries {
+                if let Some(p) = cat.path_of(e) {
+                    fps.insert(e.id.clone(), cache.fingerprint(&p, e.line, &e.ty));
+                }
+            }
+        }
+        if stamp_fp {
+            let mut n = 0usize;
+            for (id, v) in status.iter_mut() {
+                if let (Some(fp), Some(m)) = (fps.get(id), v.as_object_mut()) {
+                    if !m.contains_key("fp") {
+                        m.insert("fp".into(), json!(fp));
+                        m.insert("bv".into(), json!(BENCH_VERSION));
+                        n += 1;
+                    }
+                }
+            }
+            eprintln!("models validate {kind}: stamped fp / bv on {n} stored results");
+            if let Err(e) = write_all(&status_dir, &params_dir, &kind, &status, &params) {
+                eprintln!("bspice models validate: cannot write shards for {kind}: {e}");
+                return 1;
+            }
+            continue;
+        }
         let mut jobs: Vec<Job> = entries
             .iter()
             .filter(|e| mpn.as_ref().map(|m| e.mpn.to_ascii_lowercase() == *m || e.id == *m).unwrap_or(true))
@@ -178,6 +211,7 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
             .filter(|e| match status.get(&e.id) {
                 _ if force || only_ids.is_some() => true,
                 None => !pspice_only,
+                Some(v) if changed && is_stale(v, fps.get(&e.id)) => !pspice_only,
                 Some(v) => {
                     let s = v.get("s").and_then(|s| s.as_str());
                     // a PSpice failure is Cadence-encrypted: ngspice fixes cannot change it, only --retry-encrypted reruns it
@@ -236,7 +270,7 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
                     params.remove(&o.id);
                 }
             }
-            status.insert(o.id.clone(), pool::status_record(&o));
+            status.insert(o.id.clone(), stamped(pool::status_record(&o), &fps, &o.id));
             pending.push(o.id.clone());
             if i % 200 == 0 || i == total {
                 let el = t0.elapsed().as_secs_f64();
@@ -273,7 +307,7 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
                         params.remove(&o.id);
                     }
                 }
-                status.insert(o.id.clone(), pool::status_record(&o));
+                status.insert(o.id.clone(), stamped(pool::status_record(&o), &fps, &o.id));
                 pending.push(o.id.clone());
                 if i % 50 == 0 || i == total {
                     let el = tp.elapsed().as_secs_f64();
@@ -299,6 +333,67 @@ fn validate(opts: &[(String, String)], flags: &[String]) -> i32 {
     let _ = write_index(&status_dir);
     println!("{}", serde_json::to_string_pretty(&grand).unwrap_or_default());
     0
+}
+
+/// Version of the bench code as far as verdicts go. Bump it whenever a bench, the converter or the resolver changes
+/// what a stored result would say: `validate --changed` then reruns everything stored under an older version.
+pub const BENCH_VERSION: u32 = 1;
+
+/// Fingerprints of model text: FNV-1a 64 over the model's file and, one level down, the files its `.include` /
+/// `.lib` cards name, plus the entry's line and type (the same file can hold many models; an edit to the file
+/// re-benches all of them, which is the safe side).
+#[derive(Default)]
+struct FpCache {
+    files: std::collections::HashMap<PathBuf, u64>,
+}
+
+fn fnv(mut h: u64, b: &[u8]) -> u64 {
+    for x in b {
+        h = (h ^ *x as u64).wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+impl FpCache {
+    fn file_hash(&mut self, p: &Path) -> u64 {
+        if let Some(h) = self.files.get(p) {
+            return *h;
+        }
+        let bytes = std::fs::read(p).unwrap_or_default();
+        let mut h = fnv(0xcbf29ce484222325, &bytes);
+        let dir = p.parent().unwrap_or(Path::new("."));
+        for l in String::from_utf8_lossy(&bytes).lines() {
+            let t = l.trim_start().to_ascii_lowercase();
+            if t.starts_with(".inc") || t.starts_with(".lib") {
+                let arg = l.trim_start().split_whitespace().nth(1).unwrap_or("").trim_matches(|c| c == '"' || c == '\'');
+                let ip = dir.join(arg);
+                if !arg.is_empty() && ip.is_file() && ip != p {
+                    h = fnv(h, &std::fs::read(&ip).unwrap_or_default());
+                }
+            }
+        }
+        self.files.insert(p.to_path_buf(), h);
+        h
+    }
+
+    fn fingerprint(&mut self, p: &Path, line: usize, ty: &str) -> String {
+        let h = self.file_hash(p);
+        format!("{:016x}", fnv(fnv(h, &line.to_le_bytes()), ty.as_bytes()))
+    }
+}
+
+/// A stored result is stale when it has no fingerprint, a different one, or an older bench version.
+fn is_stale(rec: &Value, fp: Option<&String>) -> bool {
+    let bv = rec.get("bv").and_then(|v| v.as_u64()).unwrap_or(0);
+    bv < BENCH_VERSION as u64 || fp.is_some_and(|f| rec.get("fp").and_then(|v| v.as_str()) != Some(f.as_str()))
+}
+
+fn stamped(mut rec: Value, fps: &BTreeMap<String, String>, id: &str) -> Value {
+    if let (Some(fp), Some(m)) = (fps.get(id), rec.as_object_mut()) {
+        m.insert("fp".into(), json!(fp));
+        m.insert("bv".into(), json!(BENCH_VERSION));
+    }
+    rec
 }
 
 /// Record ids whose results are on disk (written shards) in the --progress file.
@@ -885,5 +980,30 @@ mod tests {
         for cmd in ["validate", "equiv", "reshard", "check"] {
             assert_eq!(run(&[cmd.to_string()], &opts, &["help".to_string()]), 0, "{cmd}");
         }
+    }
+}
+
+#[cfg(test)]
+mod fp_tests {
+    use super::*;
+
+    #[test]
+    fn fingerprint_follows_text_and_includes() {
+        let d = std::env::temp_dir().join(format!("bs-fp-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (m, inc) = (d.join("m.lib"), d.join("sub.inc"));
+        std::fs::write(&inc, ".model a D\n").unwrap();
+        std::fs::write(&m, ".include sub.inc\n.model b D(is=1e-14)\n").unwrap();
+        let f1 = FpCache::default().fingerprint(&m, 2, "model");
+        assert_eq!(f1, FpCache::default().fingerprint(&m, 2, "model"));
+        assert_ne!(f1, FpCache::default().fingerprint(&m, 3, "model"));
+        std::fs::write(&inc, ".model a D(is=2e-14)\n").unwrap();
+        assert_ne!(f1, FpCache::default().fingerprint(&m, 2, "model"), "an included file changed");
+        let rec = json!({"s": "pass", "fp": f1, "bv": BENCH_VERSION});
+        assert!(!is_stale(&rec, Some(&f1)));
+        assert!(is_stale(&rec, Some(&"0".to_string())));
+        assert!(is_stale(&json!({"s": "pass"}), Some(&f1)), "no fingerprint yet");
+        assert!(is_stale(&json!({"s": "pass", "fp": f1, "bv": 0}), Some(&f1)), "older bench version");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
