@@ -595,12 +595,13 @@ table.meas.spec td { white-space: normal; overflow-wrap: anywhere; }
 .sp { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .sp + .sp { border-top: 1px solid var(--rule); }
 .sp.drop-target { box-shadow: inset 0 0 0 2px var(--accent); }
-.sp-head { flex: none; display: flex; align-items: center; gap: 12px; min-height: 26px; padding: 0 6px 0 14px; min-width: 0; }
+.sp-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 26px; padding: 0 6px 0 14px; min-width: 0; }
 .sp-name { flex: none; font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .scope-stack:has(.sp + .sp) .sp.active .sp-name { color: var(--accent-text); }
 .scope-stack:has(.sp + .sp) .sp.active .sp-head { box-shadow: inset 2px 0 0 var(--accent); }
 /* many traces wrap onto a second row instead of dropping off the end */
-.sp-legend { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 4px 0; overflow: hidden; }
+/* a narrow dock wraps the header (the Current switch and buttons go to the next row) rather than squeeze the names away */
+.sp-legend { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 4px 0; overflow: hidden; }
 .sp-legend .lg { cursor: grab; user-select: none; }
 .sp-legend .lg.off { opacity: .45; }
 .sp-legend .lg.off b { text-decoration: line-through; }

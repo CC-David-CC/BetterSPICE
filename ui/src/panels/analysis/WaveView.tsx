@@ -215,7 +215,7 @@ export function WaveView(props: WaveViewProps) {
       const blank = !!p.hint && !p.series.length && !p.series2?.length;
       if (blank) {
         g.fillStyle = cMuted; g.textAlign = 'center'; g.fillText(p.hint!, PAD_L + plotW / 2, top + paneH / 2); g.textAlign = 'right';
-      } else if (shownT.length >= 3 || paneH < 30) for (const t of shownT) g.fillText(eng(t, unit, yd), PAD_L - 6, toPy(t));
+      } else if (shownT.length >= 3 || paneH < 30) { let last = -Infinity; for (const t of [...shownT].sort((a, b) => toPy(a) - toPy(b))) { const ty = toPy(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, unit, yd), PAD_L - 6, ty); } } // (labels closer than a text line are left out: in a pane 20 px high they printed over each other)
       else {
         // too short for 3 round ticks: label the top, middle and bottom of the range
         const ed = digitsFor(y0, y1, (y1 - y0) / 2);
@@ -235,7 +235,7 @@ export function WaveView(props: WaveViewProps) {
         for (let m = 3; zt.filter(in2).length < 3 && m <= 12; m++) zt = niceTicks(z0, z1, m);
         const zd = tickDigits(zt);
         g.textAlign = 'left'; g.fillStyle = seriesColor(el, s2[0], p.series.length + pi * 3);
-        for (const t of zt.filter(in2)) g.fillText(eng(t, u2, zd), PAD_L + plotW + 6, toPy2(t));
+        { let last = -Infinity; for (const t of zt.filter(in2).sort((a, b) => toPy2(a) - toPy2(b))) { const ty = toPy2(t); if (ty - last < 12) continue; last = ty; g.fillText(eng(t, u2, zd), PAD_L + plotW + 6, ty); } }
       }
       // series
       g.save(); g.beginPath(); g.rect(PAD_L, top, plotW, paneH); g.clip();
