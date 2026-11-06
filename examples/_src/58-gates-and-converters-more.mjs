@@ -28,7 +28,8 @@ export default function (def) {
   def({ slug: 'cmos-mirror-full-adder-28-transistors', category: 'Gate-level logic', name: 'CMOS mirror full adder, 28 transistors',
     description: 'The textbook CMOS full adder: a 10-transistor gate computes the inverted carry NOT(AB + Cin(A+B)), a 14-transistor gate computes the inverted sum NOT(ABCin + Cout\'(A+B+Cin)) using the inverted carry, and two inverters restore the polarity. The pull-up networks are identical in shape to the pull-down networks (the mirror), which keeps the layout compact. A, B and Cin step through all eight combinations.',
     sim: ms(8) }, c => {
-    const S = sch(c, { ...OPT, labels: ['VCC'] });
+    // the textbook structure as sheets: carry gate, sum gate, output inverters
+    const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, { 'Carry gate': [/^[PN]C\d/], 'Sum gate': [/^[PN]S\d/], 'Output inverters': [/^[PN]I\d/] });
     SWEEP(S, ['A', 'B', 'CIN'], 0, 0); SUP(S, 0, 3.2);
     // carry gate: CN = NOT(A B + CIN (A + B))
     pm(S, 'PC1', 2.0, -2.4, 'A', 'Y1', 'VCC'); pm(S, 'PC2', 2.0, -0.8, 'B', 'CN', 'Y1');
