@@ -5,7 +5,7 @@
     14,
     38
    ],
-   "text": "4-bit ALU: A is fixed at 1010, CNT steps B from 0 to 15 at 1\nkHz.\nOP1 OP0 (31.25 Hz, 62.5 Hz) pick AND, OR, XOR or ADD and change\nevery 8 ms, while B needs 16 ms to count: in the 32 ms run each\noperation meets only half of the B values (0-7 or 8-15)."
+   "text": "4-bit ALU: A is fixed at 1010, CNT steps B from 0 to 15 at 1\nkHz. OP1 OP0 (15.6 Hz, 31.3 Hz) pick AND, OR, XOR or ADD and\nchange every 16 ms, as long as B takes to count: the 64 ms run\nshows all 64 operation and B combinations."
   },
   {
    "at": [
@@ -61,6 +61,14 @@
     38
    ],
    "text": "U1 (74157, four 2-to-1 muxes): S0 high shifts by 1.\nU2: S1 high shifts by 2. Y3..Y0 show the shifted word."
+  },
+  {
+   "at": [
+    16.5,
+    26
+   ],
+   "text": "Stage 1 shifts left by S0 (M = D << S0), stage 2 by 2 x S1: Y\n= (1011b << (S0 + 2 S1)) and 1111b, zeros in from the right.",
+   "replace": "Stage 1 shifts left by S0 (M ="
   }
  ],
  "bcd-adder-one-digit": [
@@ -69,7 +77,7 @@
     14,
     21
    ],
-   "text": "BCD adder: A = 7 is fixed, CNT steps B up at 1 kHz.\nThe run covers B = 0 to 7; a valid BCD digit needs B <= 9.\nS3..S0 is the decimal digit, CY the decimal carry."
+   "text": "BCD adder: A = 7 is fixed, CNT steps B up at 1 kHz.\nThe 9 ms run covers B = 1 to 9, the decimal digits.\nS3..S0 is the decimal digit, CY the decimal carry."
   },
   {
    "at": [
@@ -92,7 +100,7 @@
     6,
     33.5
    ],
-   "text": "D1, D2 and DC (OR3) with K raise CY when Z > 9 (K, Z3 Z2 or Z3\nZ1).\nH1X, F4X1, F4X2, H3X and their AND gates add 0110 when CY = 1:\nS0 = Z0 (buffer B0b), S1 = Z1 xor CY, S2 and S3 add the carries."
+   "text": "D1, D2 and DC (OR3) with K raise CY when Z > 9 (K, Z3 Z2 or Z3\nZ1). H1X, F4X1, F4X2, H3X and their AND gates add 0110 when CY\n= 1: S0 = Z0 (buffer B0b), S1 = Z1 xor CY, S2 and S3 add the\ncarries."
   }
  ],
  "bcd-to-7-segment-decoder-from-gates": [
@@ -101,7 +109,7 @@
     8,
     37
    ],
-   "text": "BCD to 7-segment from gates: CNT steps through all 16 codes at 1\nkHz.\nThe Digit decoder makes one line per digit (M0..M9); the other\nboxes OR those lines into the segments SEGa..SEGg. Codes 10-15\nlight nothing."
+   "text": "BCD to 7-segment from gates: CNT steps through all 16 codes at\n1 kHz. The Digit decoder makes one line per digit (M0..M9);\nthe other boxes OR those lines into the segments SEGa..SEGg.\nCodes 10-15 light nothing."
   },
   {
    "at": [
@@ -138,7 +146,7 @@
     5,
     26.5
    ],
-   "text": "Sa, Sb, Tc, Sd: OR8 gates, each ORs the digit lines that light\nits\nsegment. Vc (OR2) adds M9 to Tc via Uc to finish segment c."
+   "text": "Sa, Sb, Tc, Sd: OR8 gates, each ORs the digit lines that light\nits segment. Vc (OR2) adds M9 to Tc via Uc to finish segment\nc."
   },
   {
    "sheet": "Segments e-g",
@@ -155,7 +163,7 @@
     8,
     36
    ],
-   "text": "4-bit carry-lookahead adder: A is fixed at 1011, CNT steps B\nfrom\n0 to 15 at 1 kHz and CIN toggles every 16 ms (31.25 Hz).\nS and C4 equal A + B + CIN after about three gate delays."
+   "text": "4-bit carry-lookahead adder: A is fixed at 1011, CNT steps B\nfrom 0 to 15 at 1 kHz and CIN toggles every 16 ms (31.25 Hz).\nS and C4 equal A + B + CIN after about three gate delays."
   },
   {
    "at": [
@@ -192,7 +200,7 @@
     4,
     52
    ],
-   "text": "T terms (AND) and C1..C4 (OR): C1 = G0 + P0 CIN, C2 = G1 + P1 G0\n+ P1 P0 CIN,\nand so on up to C4. Each carry is only two gate levels deep, so\nnothing ripples."
+   "text": "T terms (AND) and C1..C4 (OR): C1 = G0 + P0 CIN, C2 = G1 + P1\nG0 + P1 P0 CIN, and so on up to C4. Each carry is only two\ngate levels deep, so nothing ripples."
   },
   {
    "sheet": "Sum",
@@ -224,6 +232,14 @@
     30
    ],
    "text": "Pull-down: NA and NB (A, B) in series, in parallel with\nNC (C). CL (10 pF) is the load on Y."
+  },
+  {
+   "at": [
+    15.5,
+    25.5
+   ],
+   "text": "Y = NOT(A AND B OR C): low whenever C = 1 or both A and B are\n1.",
+   "replace": "Y = NOT(A AND B OR C): low whe"
   }
  ],
  "cmos-domino-and-gate": [
@@ -240,6 +256,14 @@
     24
    ],
    "text": "PO + NO: a static inverter turns X into Y = A AND B.\nCX (20 fF) and CY (50 fF) are the node capacitances."
+  },
+  {
+   "at": [
+    18.5,
+    24
+   ],
+   "text": "CLK low: precharge (X = 5 V). CLK high: evaluate - X falls\nonly when A and B are both high, so Y = A AND B. A and B\nchange in the middle of the precharge phase, never during\nevaluate.",
+   "replace": "CLK low: precharge (X = 5 V). "
   }
  ],
  "cmos-mirror-full-adder-28-transistors": [
@@ -287,6 +311,14 @@
     10
    ],
    "text": "PI1 + NI1 invert CN into COUT.\nPI2 + NI2 invert SN into SUM."
+  },
+  {
+   "at": [
+    10,
+    17
+   ],
+   "text": "Carry gate: 5 + 5 transistors; sum gate: 7 + 7; two inverters:\n4. Total 28. SUM = A xor B xor Cin, COUT = majority(A, B,\nCin).",
+   "replace": "Carry gate: 5 + 5 transistors;"
   }
  ],
  "cmos-mux-2to1-transmission-gates": [
@@ -303,6 +335,14 @@
     14
    ],
    "text": "TN1 + TP1 and TN2 + TP2 are the two transmission gates;\nS = 0 passes A, S = 1 passes B. PI + NI invert S for the\ncomplementary gate drive. RL (100 kohm) loads Y."
+  },
+  {
+   "at": [
+    23.5,
+    26
+   ],
+   "text": "Y = A when S = 0 and B when S = 1. Each transmission gate\npasses both 0 V and 5 V without loss.",
+   "replace": "Y = A when S = 0 and B when S "
   }
  ],
  "cmos-sr-latch-from-nor-transistors": [
@@ -312,6 +352,14 @@
     8
    ],
    "text": "Two cross-coupled NOR gates of four transistors each:\nP1A, P1B, N1A, N1B (output Q) and P2A, P2B, N2A, N2B\n(output QB). S and R are pulsed by piecewise sources."
+  },
+  {
+   "at": [
+    14.5,
+    35
+   ],
+   "text": "S pulses at 0.5 ms and 4.0 ms (set), R at 2.5 ms and 4.6 ms\n(reset). Q holds its value between pulses; QB is always the\nopposite.",
+   "replace": "S pulses at 0.5 ms and 4.0 ms "
   }
  ],
  "decoder-2to4-nand-with-enable": [
@@ -328,6 +376,14 @@
     22
    ],
    "text": "NA, NB invert A and B. G0..G3 (NAND3) each take EN and\none decode of A B, so an output goes low only when EN = 1\nand the address matches."
+  },
+  {
+   "at": [
+    22.5,
+    40
+   ],
+   "text": "Exactly one output is low while EN = 1: Y0 for AB = 00, Y1 for\n01 (A = 1), Y2 for 10, Y3 for 11.",
+   "replace": "Exactly one output is low whil"
   }
  ],
  "diode-logic-and-or-gates": [
@@ -344,6 +400,14 @@
     19
    ],
    "text": "OR: D3, D4 lift the output when A or B is high;\nR2 (4.7 kohm) pulls it down."
+  },
+  {
+   "at": [
+    20.5,
+    27.5
+   ],
+   "text": "AND: output high only if both diodes are off (both inputs\nhigh). OR: output high if either diode conducts. Look at the\nlevels: the AND output is low at about 0.6 V, the OR output\nhigh at about 4.3 V (one diode drop lost).",
+   "replace": "AND: output high only if both "
   }
  ],
  "ecl-or-nor-gate-differential-pair": [
@@ -353,6 +417,14 @@
     10
    ],
    "text": "Q1, Q2 take A and B, Q3 takes VREF = -1.3 V.\nThe tail current goes to whichever side is higher,\nso one collector gives NOR and the other OR.\nEmitter followers shift the outputs to ECL levels."
+  },
+  {
+   "at": [
+    19.5,
+    34
+   ],
+   "text": "Logic 1 is about -0.9 V, logic 0 about -1.75 V (threshold -1.3\nV). OR and NOR are complementary outputs of one gate.",
+   "replace": "Logic 1 is about -0.9 V, logic"
   }
  ],
  "edge-triggered-d-flip-flop-six-nand": [
@@ -362,6 +434,14 @@
     9
    ],
    "text": "N1..N4: input stage, holds two internal nodes\naccording to D while CLK is low.\nN5, N6: cross-coupled output latch giving Q and QB."
+  },
+  {
+   "at": [
+    19.5,
+    32.5
+   ],
+   "text": "Rising edges at 0, 2, 4, 6 ms. D is 0, 1, 0, 1 at those edges,\nso Q goes 0, 1, 0, 1 and holds in between, even though D\nglitches high between the edges at 3.3 ms.",
+   "replace": "Rising edges at 0, 2, 4, 6 ms."
   }
  ],
  "equality-comparator-4bit-xnor": [
@@ -371,6 +451,14 @@
     12
    ],
    "text": "XN0..XN3 (XNOR): each is high when a counter\nbit matches the fixed bit of A (VCC or ground).\nAND (AND4): EQ is high only if all four match."
+  },
+  {
+   "at": [
+    16.5,
+    31.5
+   ],
+   "text": "A = 1010 is wired to the XNOR inputs (VCC / ground). EQ is\nhigh only in the 11th count (B = 10).",
+   "replace": "A = 1010 is wired to the XNOR "
   }
  ],
  "excess-3-code-converter-gates": [
@@ -380,6 +468,14 @@
     13
    ],
    "text": "N0: Y0 = NOT x0.   XN: Y1 = x1 xnor x0.\nO1 + XO: Y2 = x2 xor (x1 + x0).\nA1 + O2: Y3 = x3 + x2 (x1 + x0)."
+  },
+  {
+   "at": [
+    23.5,
+    16.5
+   ],
+   "text": "Y = X + 3 for X = 0..9 (the counter runs on to 15, where the\ncode is not defined).",
+   "replace": "Y = X + 3 for X = 0..9 (the co"
   }
  ],
  "full-adder-nine-nand-gates": [
@@ -389,6 +485,14 @@
     41.5
    ],
    "text": "A (1 kHz), B (500 Hz), Cin (250 Hz): eight combinations.\nSUM comes from N8, COUT from N9."
+  },
+  {
+   "at": [
+    31.5,
+    32
+   ],
+   "text": "N1..N4 build A xor B; N5..N8 add Cin to it; N9 = NAND(W1, W5)\nis the carry: (A and B) or (Cin and (A xor B)).",
+   "replace": "N1..N4 build A xor B; N5..N8 a"
   }
  ],
  "full-subtractor-gates": [
@@ -405,6 +509,14 @@
     20
    ],
    "text": "N1 + A1: NOT(A) and B, borrow when B is larger.\nN2 + A2: NOT(A xor B) and Bin, borrow passed on.\nO1 (OR) merges them into Bout."
+  },
+  {
+   "at": [
+    16,
+    31.5
+   ],
+   "text": "D = A xor B xor Bin; Bout = NOT(A)·B + NOT(A xor B)·Bin.\nCompare with the full adder: only NOT(A) differs.",
+   "replace": "D = A xor B xor Bin; Bout = NO"
   }
  ],
  "hamming-7-4-error-correcting-code-gates": [
@@ -456,7 +568,7 @@
     32,
     10
    ],
-   "text": "Each parity bit is the XOR of three data bits (two XOR gates\neach):\nP1 = D1 D2 D4, P2 = D1 D3 D4, P3 = D2 D3 D4 (code positions 1,\n2, 4)."
+   "text": "Each parity bit is the XOR of three data bits (two XOR gates\neach): P1 = D1 D2 D4, P2 = D1 D3 D4, P3 = D2 D3 D4 (code\npositions 1, 2, 4)."
   },
   {
    "sheet": "Error decoder",
@@ -497,7 +609,7 @@
     8,
     44
    ],
-   "text": "3 x 3 array multiplier: C1 counts A (1 kHz), C2 counts B (125\nHz),\nso every pair of 3-bit numbers runs and P5..P0 = A x B."
+   "text": "3 x 3 array multiplier: C1 counts A (1 kHz), C2 counts B (125\nHz), so every pair of 3-bit numbers runs and P5..P0 = A x B."
   },
   {
    "at": [
@@ -537,6 +649,14 @@
     10
    ],
    "text": "A (1 kHz), B (500 Hz) step through the four combinations.\nPull-down transistors (kp 0.2) are ten times stronger\nthan the depletion loads (kp 0.02, vto -2 V)."
+  },
+  {
+   "at": [
+    23.5,
+    15.5
+   ],
+   "text": "NAND: two pull-down transistors in series; NOR: in parallel.\nML1 / ML2 are depletion loads (gate tied to source).",
+   "replace": "NAND: two pull-down transistor"
   }
  ],
  "parity-tree-8bit-xor": [
@@ -546,6 +666,14 @@
     10
    ],
    "text": "C1 (10 kHz) and C2 (625 Hz) supply D0..D7: all 256 bytes.\nXA0..XA3 pair the bits, XB0 and XB1 pair those, and XC\ngives PAR: three gate levels."
+  },
+  {
+   "at": [
+    9.5,
+    25.5
+   ],
+   "text": "PAR = 1 for an odd number of ones in D0..D7. Tree depth 3\ninstead of 7 for a chain of XOR gates.",
+   "replace": "PAR = 1 for an odd number of o"
   }
  ],
  "priority-encoder-8to3-gates": [

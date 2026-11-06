@@ -51,8 +51,8 @@
     {"label":"Y3","kind":"v","at":[28,45]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,59],"text":"Exactly one output is low while EN = 1: Y0 for AB = 00, Y1 for 01 (A = 1), Y2 for 10, Y3 for 11."},
     {"kind":"text","at":[36,9],"text":"A (1 kHz), B (500 Hz), EN (250 Hz) step through the eight\ncombinations, 0.5 ms each. Y0..Y3 are active low.","explain":true},
-    {"kind":"text","at":[36,22],"text":"NA, NB invert A and B. G0..G3 (NAND3) each take EN and\none decode of A B, so an output goes low only when EN = 1\nand the address matches.","explain":true}
+    {"kind":"text","at":[36,22],"text":"NA, NB invert A and B. G0..G3 (NAND3) each take EN and\none decode of A B, so an output goes low only when EN = 1\nand the address matches.","explain":true},
+    {"kind":"text","at":[22.5,40],"text":"Exactly one output is low while EN = 1: Y0 for AB = 00, Y1 for\n01 (A = 1), Y2 for 10, Y3 for 11.","explain":true}
   ]
 }

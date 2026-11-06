@@ -40,8 +40,8 @@
     {"label":"OR","kind":"v","at":[24,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,35],"text":"AND: output high only if both diodes are off (both inputs high). OR: output high if either diode conducts.\nLook at the levels: the AND output is low at about 0.6 V, the OR output high at about 4.3 V (one diode drop lost)."},
     {"kind":"text","at":[36,9],"text":"AND: R1 (4.7 kohm) pulls the output up;\nD1, D2 pull it down when A or B is low.","explain":true},
-    {"kind":"text","at":[36,19],"text":"OR: D3, D4 lift the output when A or B is high;\nR2 (4.7 kohm) pulls it down.","explain":true}
+    {"kind":"text","at":[36,19],"text":"OR: D3, D4 lift the output when A or B is high;\nR2 (4.7 kohm) pulls it down.","explain":true},
+    {"kind":"text","at":[20.5,27.5],"text":"AND: output high only if both diodes are off (both inputs\nhigh). OR: output high if either diode conducts. Look at the\nlevels: the AND output is low at about 0.6 V, the OR output\nhigh at about 4.3 V (one diode drop lost).","explain":true}
   ]
 }

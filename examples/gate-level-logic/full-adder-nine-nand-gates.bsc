@@ -51,7 +51,7 @@
     {"label":"COUT","kind":"v","at":[39,38]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"N1..N4 build A xor B; N5..N8 add Cin to it; N9 = NAND(W1, W5) is the carry: (A and B) or (Cin and (A xor B))."},
-    {"kind":"text","at":[24,41.5],"text":"A (1 kHz), B (500 Hz), Cin (250 Hz): eight combinations.\nSUM comes from N8, COUT from N9.","explain":true}
+    {"kind":"text","at":[24,41.5],"text":"A (1 kHz), B (500 Hz), Cin (250 Hz): eight combinations.\nSUM comes from N8, COUT from N9.","explain":true},
+    {"kind":"text","at":[31.5,32],"text":"N1..N4 build A xor B; N5..N8 add Cin to it; N9 = NAND(W1, W5)\nis the carry: (A and B) or (Cin and (A xor B)).","explain":true}
   ]
 }

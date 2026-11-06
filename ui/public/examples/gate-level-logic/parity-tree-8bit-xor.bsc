@@ -55,7 +55,7 @@
     {"label":"PAR","kind":"v","at":[38,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"PAR = 1 for an odd number of ones in D0..D7. Tree depth 3 instead of 7 for a chain of XOR gates."},
-    {"kind":"text","at":[43,10],"text":"C1 (10 kHz) and C2 (625 Hz) supply D0..D7: all 256 bytes.\nXA0..XA3 pair the bits, XB0 and XB1 pair those, and XC\ngives PAR: three gate levels.","explain":true}
+    {"kind":"text","at":[43,10],"text":"C1 (10 kHz) and C2 (625 Hz) supply D0..D7: all 256 bytes.\nXA0..XA3 pair the bits, XB0 and XB1 pair those, and XC\ngives PAR: three gate levels.","explain":true},
+    {"kind":"text","at":[9.5,25.5],"text":"PAR = 1 for an odd number of ones in D0..D7. Tree depth 3\ninstead of 7 for a chain of XOR gates.","explain":true}
   ]
 }

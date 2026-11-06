@@ -72,7 +72,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[6,50],"text":"151 inputs: D0 = A and B, D1 = A or B, D2 = A xor B, D3 = sum;\nselect inputs A / B = OP0 / OP1, C = 0. Y3..Y0 is the result\n(carry out ignored)."},
-    {"kind":"text","at":[14,38],"text":"4-bit ALU: A is fixed at 1010, CNT steps B from 0 to 15 at 1\nkHz.\nOP1 OP0 (31.25 Hz, 62.5 Hz) pick AND, OR, XOR or ADD and change\nevery 8 ms, while B needs 16 ms to count: in the 32 ms run each\noperation meets only half of the B values (0-7 or 8-15).","explain":true},
+    {"kind":"text","at":[14,38],"text":"4-bit ALU: A is fixed at 1010, CNT steps B from 0 to 15 at 1\nkHz. OP1 OP0 (15.6 Hz, 31.3 Hz) pick AND, OR, XOR or ADD and\nchange every 16 ms, as long as B takes to count: the 64 ms run\nshows all 64 operation and B combinations.","explain":true},
     {"kind":"text","at":[33,38],"text":"Each Bit box is one slice: full-adder gates plus a 74HC151 that\npicks the AND, OR, XOR or sum result. K1..K3 carry from slice to\nslice; Y0..Y3 are the 4-bit result.","explain":true}
   ],
   "sheets": [

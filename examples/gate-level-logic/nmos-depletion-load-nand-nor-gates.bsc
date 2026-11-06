@@ -45,7 +45,7 @@
     {"label":"NOR","kind":"v","at":[20,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"NAND: two pull-down transistors in series; NOR: in parallel. ML1 / ML2 are depletion loads (gate tied to source)."},
-    {"kind":"text","at":[36,10],"text":"A (1 kHz), B (500 Hz) step through the four combinations.\nPull-down transistors (kp 0.2) are ten times stronger\nthan the depletion loads (kp 0.02, vto -2 V).","explain":true}
+    {"kind":"text","at":[36,10],"text":"A (1 kHz), B (500 Hz) step through the four combinations.\nPull-down transistors (kp 0.2) are ten times stronger\nthan the depletion loads (kp 0.02, vto -2 V).","explain":true},
+    {"kind":"text","at":[23.5,15.5],"text":"NAND: two pull-down transistors in series; NOR: in parallel.\nML1 / ML2 are depletion loads (gate tied to source).","explain":true}
   ]
 }

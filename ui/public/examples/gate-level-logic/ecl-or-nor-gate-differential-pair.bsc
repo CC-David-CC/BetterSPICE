@@ -55,7 +55,7 @@
     {"label":"NOR","kind":"v","at":[23,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,56],"text":"Logic 1 is about -0.9 V, logic 0 about -1.75 V (threshold -1.3 V). OR and NOR are complementary outputs of one\ngate."},
-    {"kind":"text","at":[36,10],"text":"Q1, Q2 take A and B, Q3 takes VREF = -1.3 V.\nThe tail current goes to whichever side is higher,\nso one collector gives NOR and the other OR.\nEmitter followers shift the outputs to ECL levels.","explain":true}
+    {"kind":"text","at":[36,10],"text":"Q1, Q2 take A and B, Q3 takes VREF = -1.3 V.\nThe tail current goes to whichever side is higher,\nso one collector gives NOR and the other OR.\nEmitter followers shift the outputs to ECL levels.","explain":true},
+    {"kind":"text","at":[19.5,34],"text":"Logic 1 is about -0.9 V, logic 0 about -1.75 V (threshold -1.3\nV). OR and NOR are complementary outputs of one gate.","explain":true}
   ]
 }

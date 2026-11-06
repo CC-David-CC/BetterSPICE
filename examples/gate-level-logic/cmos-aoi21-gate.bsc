@@ -49,9 +49,9 @@
     {"label":"Y","kind":"v","at":[15,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,56],"text":"Y = NOT(A AND B OR C): low whenever C = 1 or both A and B are 1."},
     {"kind":"text","at":[29,8],"text":"AOI21: Y = NOT(A.B + C). A, B, C (1 kHz, 500 Hz, 250 Hz)\nstep through all eight combinations, 0.5 ms each.","explain":true},
     {"kind":"text","at":[29,13],"text":"Pull-up: PA and PB (A, B) in parallel, in series with\nPC (C). It conducts only when C = 0 and A or B is 0.","explain":true},
-    {"kind":"text","at":[29,30],"text":"Pull-down: NA and NB (A, B) in series, in parallel with\nNC (C). CL (10 pF) is the load on Y.","explain":true}
+    {"kind":"text","at":[29,30],"text":"Pull-down: NA and NB (A, B) in series, in parallel with\nNC (C). CL (10 pF) is the load on Y.","explain":true},
+    {"kind":"text","at":[15.5,25.5],"text":"Y = NOT(A AND B OR C): low whenever C = 1 or both A and B are\n1.","explain":true}
   ]
 }

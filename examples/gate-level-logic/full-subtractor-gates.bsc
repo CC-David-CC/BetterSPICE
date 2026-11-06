@@ -46,8 +46,8 @@
     {"label":"BOUT","kind":"v","at":[38,29]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"D = A xor B xor Bin; Bout = NOT(A)·B + NOT(A xor B)·Bin. Compare with the full adder: only NOT(A) differs."},
     {"kind":"text","at":[43,9],"text":"X1 + X2 (XOR): D = A xor B xor Bin.","explain":true},
-    {"kind":"text","at":[43,20],"text":"N1 + A1: NOT(A) and B, borrow when B is larger.\nN2 + A2: NOT(A xor B) and Bin, borrow passed on.\nO1 (OR) merges them into Bout.","explain":true}
+    {"kind":"text","at":[43,20],"text":"N1 + A1: NOT(A) and B, borrow when B is larger.\nN2 + A2: NOT(A xor B) and Bin, borrow passed on.\nO1 (OR) merges them into Bout.","explain":true},
+    {"kind":"text","at":[16,31.5],"text":"D = A xor B xor Bin; Bout = NOT(A)·B + NOT(A xor B)·Bin.\nCompare with the full adder: only NOT(A) differs.","explain":true}
   ]
 }

@@ -44,7 +44,7 @@
     {"label":"EQ","kind":"v","at":[38,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"A = 1010 is wired to the XNOR inputs (VCC / ground). EQ is high only in the 11th count (B = 10)."},
-    {"kind":"text","at":[42,12],"text":"XN0..XN3 (XNOR): each is high when a counter\nbit matches the fixed bit of A (VCC or ground).\nAND (AND4): EQ is high only if all four match.","explain":true}
+    {"kind":"text","at":[42,12],"text":"XN0..XN3 (XNOR): each is high when a counter\nbit matches the fixed bit of A (VCC or ground).\nAND (AND4): EQ is high only if all four match.","explain":true},
+    {"kind":"text","at":[16.5,31.5],"text":"A = 1010 is wired to the XNOR inputs (VCC / ground). EQ is\nhigh only in the 11th count (B = 10).","explain":true}
   ]
 }

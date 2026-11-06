@@ -53,8 +53,8 @@
     {"label":"Y","kind":"v","at":[22,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"CLK low: precharge (X = 5 V). CLK high: evaluate - X falls only when A and B are both high, so Y = A AND\nB.\nA and B change in the middle of the precharge phase, never during evaluate."},
     {"kind":"text","at":[34,8],"text":"Domino AND: while CLK is low, MP precharges node X to 5 V.\nWhen CLK rises, foot MF lets MA and MB (A and B, in series)\npull X down, but only if both A and B are high.","explain":true},
-    {"kind":"text","at":[34,24],"text":"PO + NO: a static inverter turns X into Y = A AND B.\nCX (20 fF) and CY (50 fF) are the node capacitances.","explain":true}
+    {"kind":"text","at":[34,24],"text":"PO + NO: a static inverter turns X into Y = A AND B.\nCX (20 fF) and CY (50 fF) are the node capacitances.","explain":true},
+    {"kind":"text","at":[18.5,24],"text":"CLK low: precharge (X = 5 V). CLK high: evaluate - X falls\nonly when A and B are both high, so Y = A AND B. A and B\nchange in the middle of the precharge phase, never during\nevaluate.","explain":true}
   ]
 }
