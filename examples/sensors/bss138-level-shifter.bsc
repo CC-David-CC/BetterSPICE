@@ -35,5 +35,8 @@
     {"label":"LV (3.3 V side)","kind":"v","at":[14,7]},
     {"label":"HV (5 V side)","kind":"v","at":[24,7]},
     {"label":"Drive","kind":"v","at":[4,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,13.3],"text":"VIN high turns M2 on and pulls LV low;\nM1 then turns on and pulls HV low too.\nR1 (3.3 V) and R2 (5 V) pull each side\nhigh again when M2 lets go, so HV\nswings 0 to 5 V and LV 0 to 3.3 V.","explain":true}
   ]
 }

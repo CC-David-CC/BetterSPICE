@@ -27,5 +27,8 @@
     {"label":"Collector","kind":"v","at":[16,7]},
     {"label":"OUT","kind":"v","at":[27,7]},
     {"label":"I IR LED","kind":"i","part":"RF"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14.3,10],"text":"U1's IR LED (RF 220 R) lights the\nphototransistor: COLL = 0.1 V, so\nU2 gives OUT = 5 V. Vane in the\nslot: COLL rises through RC (10 k)\nand OUT goes low.","explain":true}
   ]
 }

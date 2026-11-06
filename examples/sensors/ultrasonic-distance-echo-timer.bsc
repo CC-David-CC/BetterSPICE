@@ -98,5 +98,10 @@
     {"label":"Q7","kind":"v","at":[53,21]},
     {"label":"Q8","kind":"v","at":[53,33]},
     {"label":"Q9","kind":"v","at":[53,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,28.5],"text":"VT sends a 10 us TRIG pulse; the HC-SR04 module S1 (target\n0.5 m) raises ECHO for the round trip: 2 x 0.5 m / 343 m/s =\n2.9 ms.","explain":true},
+    {"kind":"text","at":[16,32],"text":"G1 ANDs ECHO with the 100 kHz clock VC (GCLK): about 291 pulses\nof 10 us reach the CD4040 counter U1 (1.7 mm per count).\nVR clears the counter before each measurement.","explain":true},
+    {"kind":"text","at":[18,38],"text":"D1..D9 (330 R) show counter outputs as a binary number.","explain":true}
   ]
 }

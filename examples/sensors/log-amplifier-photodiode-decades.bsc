@@ -24,5 +24,8 @@
   "probes": [
     {"label":"VPH","kind":"v","at":[6,4]},
     {"label":"OUT","kind":"v","at":[33,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19,6],"text":"D1 in the feedback path makes OUT follow the logarithm\nof the input current: about -60 mV per decade. VP ramps\nfrom 1 mV to 10 V through RP (10 M), standing for 100 pA\nto 1 uA of photocurrent: four decades, but OUT moves\nonly 0.24 V (-0.24 V to -0.48 V).","explain":true}
   ]
 }

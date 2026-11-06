@@ -25,5 +25,8 @@
   "probes": [
     {"label":"V RTD","kind":"v","at":[14,6]},
     {"label":"V out","kind":"v","at":[28,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15.5,0.2],"text":"I1 pushes 1 mA through the PT100: VRTD = 138.5 mV\nat 100 C. U1 computes 26 x VRTD - 25 x VOFS; VOFS\n(104 mV) cancels the 100 R at 0 C, leaving\n10 mV per C: VOUT = 1.0 V at 100 C.","explain":true}
   ]
 }

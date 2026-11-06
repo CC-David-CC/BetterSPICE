@@ -25,5 +25,8 @@
   "probes": [
     {"label":"Thermocouple","kind":"v","at":[4,6]},
     {"label":"V out","kind":"v","at":[24,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[12,15.3],"text":"VTC (4.1 mV = 100 C of type K) plus VN (0.2 mV\nof 50 Hz hum). U1: gain 1 + RF/RG = 101, so about\n0.41 V. CF (100 nF) across RF rolls the gain\noff above 16 Hz and cuts the hum.","explain":true}
   ]
 }

@@ -34,5 +34,8 @@
     {"label":"V shunt","kind":"v","at":[12,14]},
     {"label":"V out","kind":"v","at":[28,13]},
     {"label":"I load","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15,3],"text":"RL1 (24 R) is always on; S1 switches RL2 (12 R) in\nparallel every 5 ms: 0.5 A and 1.5 A from 12 V. RS\n(0.1 R) in the return gives 0.05 V and 0.15 V; U1\n(gain 1 + RF/RG = 21) makes VOUT about 1.05 V and 3.1 V.","explain":true}
   ]
 }

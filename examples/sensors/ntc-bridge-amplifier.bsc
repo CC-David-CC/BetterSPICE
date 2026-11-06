@@ -39,5 +39,8 @@
     {"label":"A","kind":"v","at":[16,16]},
     {"label":"B","kind":"v","at":[22,16]},
     {"label":"OUT","kind":"v","at":[34,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[36,12],"text":"R1, R2, R3 and the NTC RT (10 k at\n25 C) form a bridge, balanced at 25 C.\nAt 40 C RT falls to 5.3 k, B drops to\n1.72 V, and U1 (gain 3) gives\nOUT = 2.34 V.","explain":true}
   ]
 }

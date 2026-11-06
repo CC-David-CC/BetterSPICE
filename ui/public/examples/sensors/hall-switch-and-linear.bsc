@@ -29,5 +29,9 @@
     {"label":"Switch out","kind":"v","at":[18,8]},
     {"label":"Linear out","kind":"v","at":[37,8]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,17.5],"text":"U1 (Hall switch): B = 15 mT is above its 10 mT operate\npoint, so OUT pulls low (0.09 V) and D1 lights (3.1 mA). It\nreleases only below 7 mT.","explain":true},
+    {"kind":"text","at":[30.3,13.3],"text":"U2 (14 mV/mT): 2.5 V\n+ 15 mT x 14 mV =\n2.71 V on VLIN.","explain":true}
   ]
 }

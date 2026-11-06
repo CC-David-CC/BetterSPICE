@@ -35,5 +35,10 @@
     {"label":"SP","kind":"v","at":[23,19]},
     {"label":"SN","kind":"v","at":[23,21]},
     {"label":"OUT","kind":"v","at":[40,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[41,24.5],"text":"U1 amplifies the bridge's 5 mV\n(SP - SN) by 495 and rejects the\n2.5 V common mode: OUT is 2.5 V.","explain":true},
+    {"kind":"text","at":[14,28],"text":"B1: 350 R load cell,\n2 mV/V, at half load:\nSP 2.502 V, SN 2.498 V.","explain":true},
+    {"kind":"text","at":[14,32.5],"text":"RG (100 R) sets the gain: 1 + 2 x 24.7 k / 100 = 495.","explain":true}
   ]
 }

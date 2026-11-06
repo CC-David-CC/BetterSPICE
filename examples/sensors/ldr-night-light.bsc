@@ -34,5 +34,8 @@
     {"label":"V light","kind":"v","at":[8,11]},
     {"label":"Comparator out","kind":"v","at":[18,12]},
     {"label":"I lamp LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16.5,15.6],"text":"LDR1 (44 k at lux 2) and\nR1 give LIGHT = 0.92 V.\nR2, R3 give VREF = 2 V.\nLIGHT below VREF: U1\nturns D1 on (9 mA).","explain":true}
   ]
 }

@@ -32,5 +32,8 @@
     {"label":"V sense","kind":"v","at":[8,10]},
     {"label":"Comparator out","kind":"v","at":[20,11]},
     {"label":"I fan LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[21,7],"text":"RNTC over R1 divides VT's ramp, so\nSENSE rises as it warms. U1 turns the\nfan LED D1 on above 2.6 V and off\nagain below 2.4 V (VREF 2.5 V,\nhysteresis 0.2 V).","explain":true}
   ]
 }

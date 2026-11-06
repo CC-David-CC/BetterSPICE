@@ -26,5 +26,8 @@
   "probes": [
     {"label":"DIV","kind":"v","at":[16,16]},
     {"label":"TEMPV","kind":"v","at":[32,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22,11.5],"text":"RT (NTC, 10 k at 25 C, here 40 C) and\nR1 divide 5 V: DIV = 1.72 V, very\nnon-linear. U1 is a look-up table, DIV\nin and 10 mV per C out: TEMPV = 0.40 V.","explain":true}
   ]
 }

@@ -29,5 +29,8 @@
   "probes": [
     {"label":"Thermocouple","kind":"v","at":[8,8]},
     {"label":"V out","kind":"v","at":[24,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13,2.5],"text":"TC1: type K, hot 200 C, cold 25 C: 41 uV/K\nx 175 K = 7.1 mV. U1 (gain 1 + RF/RG = 101)\ngives VOUT = 0.72 V. RL (10 k) is the load.","explain":true}
   ]
 }

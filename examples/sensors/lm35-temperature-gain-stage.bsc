@@ -32,5 +32,8 @@
   "probes": [
     {"label":"TS","kind":"v","at":[20,18]},
     {"label":"OUT","kind":"v","at":[39,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[28,22],"text":"S1 gives 10 mV per degree: 0.40 V at 40 degrees. U1 is a\nnon-inverting amplifier, gain 1 + RF/RG = 1 + 40 k / 10 k =\n5, so OUT is 50 mV per degree: 2.0 V at 40 degrees. D1 shows\nthe level.","explain":true}
   ]
 }

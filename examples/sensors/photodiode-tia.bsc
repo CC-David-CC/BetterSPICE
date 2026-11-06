@@ -23,5 +23,8 @@
   "probes": [
     {"label":"V out","kind":"v","at":[25,7]},
     {"label":"Photocurrent","kind":"i","part":"I1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15,9.5],"text":"I1 is the photodiode: 5 uA ambient plus\na 4 uA, 1 kHz signal. U1 holds it at 0 V:\nVOUT = I x RF (100 k) = 0.5 V +- 0.4 V.\nCF (10 pF) keeps it stable, about 160 kHz.","explain":true}
   ]
 }

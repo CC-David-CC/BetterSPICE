@@ -35,5 +35,8 @@
     {"label":"Bridge A","kind":"v","at":[8,10]},
     {"label":"Bridge B","kind":"v","at":[12,10]},
     {"label":"V out","kind":"v","at":[34,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,-0.8],"text":"R1..R3 (1 k) and the strain gauge RG (1002 R) form a bridge\non 5 V: 2.5 mV of imbalance. U1 with RA, RB (10 k) and RF,\nRH (1 M) is a difference amplifier, gain 100: VOUT is about\n0.24 V.","explain":true}
   ]
 }

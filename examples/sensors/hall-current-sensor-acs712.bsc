@@ -31,5 +31,8 @@
   "probes": [
     {"label":"IPP","kind":"v","at":[12,26]},
     {"label":"OUT","kind":"v","at":[30,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[31,25],"text":"U1 senses the current in its own 1.2 mOhm\nprimary path, isolated from the output:\nOUT = 2.5 V + 0.185 V per A. I1 (50 Hz,\n+-5 A) swings OUT from 1.58 V to 3.42 V.","explain":true}
   ]
 }

@@ -19,5 +19,8 @@
   "probes": [
     {"label":"I source","kind":"i","part":"VT"},
     {"label":"VT","kind":"v","at":[14,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22,12],"text":"VT ramps 0 to 0.65 V over 10 ms and sweeps\nthe cell from short to open circuit. The\ncurrent stays near 100 mA (Isc), bends at\nabout 0.5 V and reaches 0 at Voc = 0.6 V.\nPower peaks near 0.50 V, 93 mA (46 mW).","explain":true}
   ]
 }

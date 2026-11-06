@@ -56,5 +56,10 @@
     {"label":"AMP","kind":"v","at":[51,16]},
     {"label":"ENV","kind":"v","at":[60,16]},
     {"label":"SOUND","kind":"v","at":[80,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[24,20.5],"text":"M1 (electret, 94 dB SPL, 1 kHz) is biased from VS through\nRB (2.2 k); CC (1 uF) passes its few mV of audio to U1.","explain":true},
+    {"kind":"text","at":[44,20.5],"text":"U1 inverts with gain RF/RI = 470 (470 k / 1 k) around\n2.5 V (VM): the tone at AMP is about 3.3 V peak to peak.","explain":true},
+    {"kind":"text","at":[63,24],"text":"D1, CE (1 uF) and RE (100 k) turn\nthe tone into a DC envelope, ENV =\n3.46 V. U2 compares it with VT\n(3.2 V): above it, D2 lights.","explain":true}
   ]
 }

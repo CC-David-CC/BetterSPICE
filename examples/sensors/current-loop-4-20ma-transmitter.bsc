@@ -40,5 +40,9 @@
     {"label":"TGT","kind":"v","at":[22,14]},
     {"label":"SENSE","kind":"v","at":[29,17]},
     {"label":"COL","kind":"v","at":[47,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,27],"text":"VIN ramps 0 to 1 V. E1 (gain 0.8) plus VO (0.2 V) give TGT =\n0.2 V + 0.8 VIN. U1 drives Q1 through RB until the drop\nacross RS (50 R) equals TGT, so the loop current is 4 mA +\n16 mA x VIN. VL (24 V) powers the loop; Q1's collector sits\nat about 20 V.","explain":true},
+    {"kind":"text","at":[38,8],"text":"RX (250 R) turns the\nloop current into\n1 V to 5 V.","explain":true}
   ]
 }

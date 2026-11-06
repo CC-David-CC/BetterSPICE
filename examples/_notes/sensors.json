@@ -1,0 +1,247 @@
+{
+ "bss138-level-shifter": [
+  {
+   "at": [
+    11,
+    13.3
+   ],
+   "text": "VIN high turns M2 on and pulls LV low;\nM1 then turns on and pulls HV low too.\nR1 (3.3 V) and R2 (5 V) pull each side\nhigh again when M2 lets go, so HV\nswings 0 to 5 V and LV 0 to 3.3 V."
+  }
+ ],
+ "current-loop-4-20ma-transmitter": [
+  {
+   "at": [
+    16,
+    27
+   ],
+   "text": "VIN ramps 0 to 1 V. E1 (gain 0.8) plus VO (0.2 V) give TGT =\n0.2 V + 0.8 VIN. U1 drives Q1 through RB until the drop\nacross RS (50 R) equals TGT, so the loop current is 4 mA +\n16 mA x VIN. VL (24 V) powers the loop; Q1's collector sits\nat about 20 V."
+  },
+  {
+   "at": [
+    38,
+    8
+   ],
+   "text": "RX (250 R) turns the\nloop current into\n1 V to 5 V."
+  }
+ ],
+ "hall-current-sensor-acs712": [
+  {
+   "at": [
+    31,
+    25
+   ],
+   "text": "U1 senses the current in its own 1.2 mOhm\nprimary path, isolated from the output:\nOUT = 2.5 V + 0.185 V per A. I1 (50 Hz,\n+-5 A) swings OUT from 1.58 V to 3.42 V."
+  }
+ ],
+ "hall-switch-and-linear": [
+  {
+   "at": [
+    10,
+    17.5
+   ],
+   "text": "U1 (Hall switch): B = 15 mT is above its 10 mT operate\npoint, so OUT pulls low (0.09 V) and D1 lights (3.1 mA). It\nreleases only below 7 mT."
+  },
+  {
+   "at": [
+    30.3,
+    13.3
+   ],
+   "text": "U2 (14 mV/mT): 2.5 V\n+ 15 mT x 14 mV =\n2.71 V on VLIN."
+  }
+ ],
+ "ldr-night-light": [
+  {
+   "at": [
+    16.5,
+    15.6
+   ],
+   "text": "LDR1 (44 k at lux 2) and\nR1 give LIGHT = 0.92 V.\nR2, R3 give VREF = 2 V.\nLIGHT below VREF: U1\nturns D1 on (9 mA)."
+  }
+ ],
+ "lm35-temperature-gain-stage": [
+  {
+   "at": [
+    28,
+    22
+   ],
+   "text": "S1 gives 10 mV per degree: 0.40 V at 40 degrees. U1 is a\nnon-inverting amplifier, gain 1 + RF/RG = 1 + 40 k / 10 k =\n5, so OUT is 50 mV per degree: 2.0 V at 40 degrees. D1 shows\nthe level."
+  }
+ ],
+ "load-cell-instrumentation-amplifier": [
+  {
+   "at": [
+    41,
+    24.5
+   ],
+   "text": "U1 amplifies the bridge's 5 mV\n(SP - SN) by 495 and rejects the\n2.5 V common mode: OUT is 2.5 V."
+  },
+  {
+   "at": [
+    14,
+    28
+   ],
+   "text": "B1: 350 R load cell,\n2 mV/V, at half load:\nSP 2.502 V, SN 2.498 V."
+  },
+  {
+   "at": [
+    14,
+    32.5
+   ],
+   "text": "RG (100 R) sets the gain: 1 + 2 x 24.7 k / 100 = 495."
+  }
+ ],
+ "log-amplifier-photodiode-decades": [
+  {
+   "at": [
+    19,
+    6
+   ],
+   "text": "D1 in the feedback path makes OUT follow the logarithm\nof the input current: about -60 mV per decade. VP ramps\nfrom 1 mV to 10 V through RP (10 M), standing for 100 pA\nto 1 uA of photocurrent: four decades, but OUT moves\nonly 0.24 V (-0.24 V to -0.48 V)."
+  }
+ ],
+ "low-side-current-sense": [
+  {
+   "at": [
+    15,
+    3
+   ],
+   "text": "RL1 (24 R) is always on; S1 switches RL2 (12 R) in\nparallel every 5 ms: 0.5 A and 1.5 A from 12 V. RS\n(0.1 R) in the return gives 0.05 V and 0.15 V; U1\n(gain 1 + RF/RG = 21) makes VOUT about 1.05 V and 3.1 V."
+  }
+ ],
+ "microphone-preamp-envelope-detector": [
+  {
+   "at": [
+    24,
+    20.5
+   ],
+   "text": "M1 (electret, 94 dB SPL, 1 kHz) is biased from VS through\nRB (2.2 k); CC (1 uF) passes its few mV of audio to U1."
+  },
+  {
+   "at": [
+    44,
+    20.5
+   ],
+   "text": "U1 inverts with gain RF/RI = 470 (470 k / 1 k) around\n2.5 V (VM): the tone at AMP is about 3.3 V peak to peak."
+  },
+  {
+   "at": [
+    63,
+    24
+   ],
+   "text": "D1, CE (1 uF) and RE (100 k) turn\nthe tone into a DC envelope, ENV =\n3.46 V. U2 compares it with VT\n(3.2 V): above it, D2 lights."
+  }
+ ],
+ "ntc-bridge-amplifier": [
+  {
+   "at": [
+    36,
+    12
+   ],
+   "text": "R1, R2, R3 and the NTC RT (10 k at\n25 C) form a bridge, balanced at 25 C.\nAt 40 C RT falls to 5.3 k, B drops to\n1.72 V, and U1 (gain 3) gives\nOUT = 2.34 V."
+  }
+ ],
+ "ntc-thermostat": [
+  {
+   "at": [
+    21,
+    7
+   ],
+   "text": "RNTC over R1 divides VT's ramp, so\nSENSE rises as it warms. U1 turns the\nfan LED D1 on above 2.6 V and off\nagain below 2.4 V (VREF 2.5 V,\nhysteresis 0.2 V)."
+  }
+ ],
+ "photodiode-tia": [
+  {
+   "at": [
+    15,
+    9.5
+   ],
+   "text": "I1 is the photodiode: 5 uA ambient plus\na 4 uA, 1 kHz signal. U1 holds it at 0 V:\nVOUT = I x RF (100 k) = 0.5 V +- 0.4 V.\nCF (10 pF) keeps it stable, about 160 kHz."
+  }
+ ],
+ "rtd-pt100": [
+  {
+   "at": [
+    15.5,
+    0.2
+   ],
+   "text": "I1 pushes 1 mA through the PT100: VRTD = 138.5 mV\nat 100 C. U1 computes 26 x VRTD - 25 x VOFS; VOFS\n(104 mV) cancels the 100 R at 0 C, leaving\n10 mV per C: VOUT = 1.0 V at 100 C."
+  }
+ ],
+ "slot-interrupter-schmitt": [
+  {
+   "at": [
+    14.3,
+    10
+   ],
+   "text": "U1's IR LED (RF 220 R) lights the\nphototransistor: COLL = 0.1 V, so\nU2 gives OUT = 5 V. Vane in the\nslot: COLL rises through RC (10 k)\nand OUT goes low."
+  }
+ ],
+ "solar-cell-iv-curve": [
+  {
+   "at": [
+    22,
+    12
+   ],
+   "text": "VT ramps 0 to 0.65 V over 10 ms and sweeps\nthe cell from short to open circuit. The\ncurrent stays near 100 mA (Isc), bends at\nabout 0.5 V and reaches 0 at Voc = 0.6 V.\nPower peaks near 0.50 V, 93 mA (46 mW)."
+  }
+ ],
+ "thermistor-linearisation-lut": [
+  {
+   "at": [
+    22,
+    11.5
+   ],
+   "text": "RT (NTC, 10 k at 25 C, here 40 C) and\nR1 divide 5 V: DIV = 1.72 V, very\nnon-linear. U1 is a look-up table, DIV\nin and 10 mV per C out: TEMPV = 0.40 V."
+  }
+ ],
+ "thermocouple-amplifier": [
+  {
+   "at": [
+    12,
+    15.3
+   ],
+   "text": "VTC (4.1 mV = 100 C of type K) plus VN (0.2 mV\nof 50 Hz hum). U1: gain 1 + RF/RG = 101, so about\n0.41 V. CF (100 nF) across RF rolls the gain\noff above 16 Hz and cuts the hum."
+  }
+ ],
+ "thermocouple-k-amplifier": [
+  {
+   "at": [
+    13,
+    2.5
+   ],
+   "text": "TC1: type K, hot 200 C, cold 25 C: 41 uV/K\nx 175 K = 7.1 mV. U1 (gain 1 + RF/RG = 101)\ngives VOUT = 0.72 V. RL (10 k) is the load."
+  }
+ ],
+ "ultrasonic-distance-echo-timer": [
+  {
+   "at": [
+    16,
+    28.5
+   ],
+   "text": "VT sends a 10 us TRIG pulse; the HC-SR04 module S1 (target\n0.5 m) raises ECHO for the round trip: 2 x 0.5 m / 343 m/s =\n2.9 ms."
+  },
+  {
+   "at": [
+    16,
+    32
+   ],
+   "text": "G1 ANDs ECHO with the 100 kHz clock VC (GCLK): about 291 pulses\nof 10 us reach the CD4040 counter U1 (1.7 mm per count).\nVR clears the counter before each measurement."
+  },
+  {
+   "at": [
+    18,
+    38
+   ],
+   "text": "D1..D9 (330 R) show counter outputs as a binary number."
+  }
+ ],
+ "wheatstone-strain-gauge": [
+  {
+   "at": [
+    14,
+    -0.8
+   ],
+   "text": "R1..R3 (1 k) and the strain gauge RG (1002 R) form a bridge\non 5 V: 2.5 mV of imbalance. U1 with RA, RB (10 k) and RF,\nRH (1 M) is a difference amplifier, gain 100: VOUT is about\n0.24 V."
+  }
+ ]
+}
