@@ -1,0 +1,8 @@
+{
+ "kind": "other",
+ "agent": "BA",
+ "about": "2026-11-06: PSW1 of the corrected LMC6681A copy is the part's own switch subcircuit (XS1, XS2 call it), not a part",
+ "fragment": [
+  {"id": "4829af7044cbb5b2", "why": "PSW1 inside library/raw-fix/audit/opamp/LMC6681A.lib: building block of LMC6681A (X cards XS1, XS2); the HARRMOS.LIB PSW1 stays the listed part", "parents": ["LMC6681A"]}
+ ]
+}

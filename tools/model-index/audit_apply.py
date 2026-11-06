@@ -206,6 +206,12 @@ def build_plan(idx, docs):
                 P.w("conflict", f"{fn}: {i} is dropped in favour of itself; ignored")
                 continue
             if i in drops and drops[i][0] != k:
+                # a keeper that is not in the catalog cannot keep anything: the drop towards a live keeper wins (LTC1992-2: two copies
+                # dropped for a retired third one by opamp.json, for each other by zz-residual2.json: both stayed)
+                if drops[i][0] not in rec and k in rec:
+                    P.w("conflict", f"{fn}: {i} dropped for {k}, already dropped for {drops[i][0]} ({drops[i][3]}), which is not in the catalog; {k} used")
+                    drops[i] = (k, x.get("why", ""), ag, fn, dk)
+                    continue
                 P.w("conflict", f"{fn}: {i} dropped for {k}, already dropped for {drops[i][0]} ({drops[i][3]}); first kept")
                 continue
             drops.setdefault(i, (k, x.get("why", ""), ag, fn, dk))
