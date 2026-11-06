@@ -99,7 +99,9 @@ async function loadParts(): Promise<Model[]> {
       const m = KIND_MAP[j.kind as string];
       if (!m) continue;
       if (j.identity?.mpn) partDocs.set(j.identity.mpn, j);
-      out.push(normalise({ mpn: j.identity?.mpn, desc: j.identity?.description ?? j.kind, mfr: j.identity?.manufacturer, dialect: 'BSPART', status: 'ok', cat: m[0], type: m[1], variant: m[2], file: k.split('/').pop() }));
+      // a shunt reference (TL431) has three pins, cathode, anode and ref: the plain reference symbol has two (out, gnd)
+      const variant = m[2] ?? (j.kind === 'analog.reference' && j.identity?.topology === 'shunt' ? 'shunt' : undefined);
+      out.push(normalise({ mpn: j.identity?.mpn, desc: j.identity?.description ?? j.kind, mfr: j.identity?.manufacturer, dialect: 'BSPART', status: 'ok', cat: m[0], type: m[1], variant, file: k.split('/').pop() }));
     } catch { /* skip unreadable part */ }
   }
   return out;
