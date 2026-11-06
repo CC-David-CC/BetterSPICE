@@ -1080,7 +1080,8 @@ pub fn candidates(class: Class, pins: &[String], ladder: Option<Vec<&'static str
             v.extend(tie_variants(&r));
         }
     }
-    let named: Vec<Option<&'static str>> = pins.iter().map(|p| name_role(p, class)).collect();
+    // a dual or quad part names its pins for the channels (`OUT1 -IN1 +IN1 VEE +IN2 -IN2 OUT2 VCC`, NJM4560): the first channel is the one the bench runs
+    let named: Vec<Option<&'static str>> = pins.iter().map(|p| name_role(p, class).or_else(|| first_channel_role(p, class))).collect();
     let core: &[&str] = match class {
         Class::Opamp | Class::Comparator => &["inp", "inn", "vp", "vn", "out"],
         Class::Regulator => &["in", "out", "gnd"],
@@ -4607,6 +4608,13 @@ PINATTR SpiceOrder 2
         assert!(!comparator_ok_roles(&m(0.05, 5.0, 0.0), 5.0, 0.0, &roles));
         // a swing of 0.3 V is no logic output
         assert!(!comparator_ok_roles(&m(2.4, 2.7, 1.0), 5.0, 0.0, &roles));
+    }
+
+    #[test]
+    fn dual_channel_names_give_the_first_channel_its_roles() {
+        // NJM4560 / NJM062: the names carry the channel (`-IN1`, `OUT1`); positional Boyle roles put the output on a supply and parked it at a rail
+        let pins: Vec<String> = ["OUT1", "-IN1", "+IN1", "VEE", "+IN2", "-IN2", "OUT2", "VCC"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(candidates(Class::Opamp, &pins, None)[0], vec!["out", "inn", "inp", "vn", "x", "x", "x", "vp"]);
     }
 
     #[test]
