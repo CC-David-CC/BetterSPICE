@@ -36,5 +36,8 @@
     {"label":"Q1","kind":"v","at":[15,9]},
     {"label":"Q2","kind":"v","at":[15,11]},
     {"label":"Q3","kind":"v","at":[15,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,23],"text":"A 4 Hz clock (V1) steps the counter U1; Q0..Q3 drive D0..D3\nthrough 330 ohm. The LEDs count 0 to 15 in binary every 4 s,\nQ0 toggling on each clock.","explain":true}
   ]
 }

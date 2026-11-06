@@ -31,5 +31,8 @@
     {"label":"Contact","kind":"v","at":[4,6]},
     {"label":"RC","kind":"v","at":[12,6]},
     {"label":"Clean","kind":"v","at":[25,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,19],"text":"V1 imitates a bouncing contact: it chatters between 0 and 5 V\nat 2 to 4 ms (closing) and 12 to 13.5 ms (opening). R1 (10\nkohm) + C1 (100 nF) smooth it; comparator U1 with hysteresis\n(about 1.7 V and 3.3 V around VTH = 2.5 V) makes one clean\nedge on CLEAN.","explain":true}
   ]
 }

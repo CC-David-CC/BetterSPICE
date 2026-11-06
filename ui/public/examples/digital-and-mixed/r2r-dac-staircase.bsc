@@ -33,5 +33,8 @@
     {"label":"V DAC","kind":"v","at":[37,6]},
     {"label":"MSB (Q3)","kind":"v","at":[15,7]},
     {"label":"LSB (Q0)","kind":"v","at":[15,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,21.8],"text":"U1 counts at 1 kHz; Q3..Q0 drive the R-2R ladder,\neach bit half the weight of the one above. U2\nbuffers it: VDAC rises in 16 steps of 5/16 V, then wraps.","explain":true}
   ]
 }

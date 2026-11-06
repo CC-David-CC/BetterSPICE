@@ -1,0 +1,74 @@
+{
+ "binary-counter-leds": [
+  {
+   "at": [
+    3,
+    23
+   ],
+   "text": "A 4 Hz clock (V1) steps the counter U1; Q0..Q3 drive D0..D3\nthrough 330 ohm. The LEDs count 0 to 15 in binary every 4 s,\nQ0 toggling on each clock."
+  }
+ ],
+ "cd4017-led-chaser": [
+  {
+   "at": [
+    25,
+    10
+   ],
+   "text": "CD4017 on 9 V: each rising edge of CLK (100 Hz)\nmoves the single high output to the next of Q0..Q9,\nso the ten LEDs light one after another. R1 (680 ohm)\nis shared because only one LED is on. CO is high for\nthe first five counts."
+  }
+ ],
+ "comparator-pwm": [
+  {
+   "at": [
+    1,
+    21
+   ],
+   "text": "U1 compares the 50 Hz control sine (0.7 to 4.3 V) with the 5\nkHz triangle (0.3 to 4.7 V): PWM is high while the control is\nabove the triangle. R1 (33 kohm) + C1 (47 nF) average it back\ninto AVG, a copy of the sine: the idea of a class-D amplifier."
+  }
+ ],
+ "dff-frequency-divider": [
+  {
+   "at": [
+    2,
+    19
+   ],
+   "text": "U1 and U2 each toggle on every rising clock edge (NQ fed back\nto D), so each divides by 2: the 10 kHz clock gives DIV2 = 5\nkHz and DIV4 = 2.5 kHz."
+  }
+ ],
+ "nand-sr-latch": [
+  {
+   "at": [
+    22,
+    5
+   ],
+   "text": "U1, U2: cross-coupled NAND gates (the Q and QN\nlabels close the loop). A low pulse on SN (at 10 ms)\nsets Q high, a low pulse on RN (at 35 ms) resets it;\nboth inputs high holds the state."
+  }
+ ],
+ "r2r-dac-staircase": [
+  {
+   "at": [
+    3,
+    21.8
+   ],
+   "text": "U1 counts at 1 kHz; Q3..Q0 drive the R-2R ladder,\neach bit half the weight of the one above. U2\nbuffers it: VDAC rises in 16 steps of 5/16 V, then wraps."
+  }
+ ],
+ "switch-debounce": [
+  {
+   "at": [
+    2,
+    19
+   ],
+   "text": "V1 imitates a bouncing contact: it chatters between 0 and 5 V\nat 2 to 4 ms (closing) and 12 to 13.5 ms (opening). R1 (10\nkohm) + C1 (100 nF) smooth it; comparator U1 with hysteresis\n(about 1.7 V and 3.3 V around VTH = 2.5 V) makes one clean\nedge on CLEAN."
+  }
+ ],
+ "xor-edge-detector": [
+  {
+   "at": [
+    2,
+    19
+   ],
+   "text": "R1 (10 kohm) + C1 (1 nF) delay a copy of the 1 kHz square wave\nby about 0.7 R C = 7 us. U1 (XOR) is high only while the two\ndiffer: a short pulse after every rising and falling edge, so\nEDGES runs at 2 kHz."
+  }
+ ]
+}

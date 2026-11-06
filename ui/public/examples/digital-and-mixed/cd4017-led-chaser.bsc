@@ -49,5 +49,8 @@
     {"label":"Q9","kind":"v","at":[17,24]},
     {"label":"CO","kind":"v","at":[19,26]},
     {"label":"I LED Q0","kind":"i","part":"D0"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[25,10],"text":"CD4017 on 9 V: each rising edge of CLK (100 Hz)\nmoves the single high output to the next of Q0..Q9,\nso the ten LEDs light one after another. R1 (680 ohm)\nis shared because only one LED is on. CO is high for\nthe first five counts.","explain":true}
   ]
 }

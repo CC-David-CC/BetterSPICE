@@ -27,5 +27,8 @@
     {"label":"CLK","kind":"v","at":[4,9]},
     {"label":"÷2","kind":"v","at":[15,7]},
     {"label":"÷4","kind":"v","at":[31,7]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,19],"text":"U1 and U2 each toggle on every rising clock edge (NQ fed back\nto D), so each divides by 2: the 10 kHz clock gives DIV2 = 5\nkHz and DIV4 = 2.5 kHz.","explain":true}
   ]
 }

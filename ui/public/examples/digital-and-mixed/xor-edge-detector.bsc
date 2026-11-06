@@ -25,5 +25,8 @@
     {"label":"In","kind":"v","at":[4,7]},
     {"label":"Delayed","kind":"v","at":[12,11]},
     {"label":"Edges","kind":"v","at":[24,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,19],"text":"R1 (10 kohm) + C1 (1 nF) delay a copy of the 1 kHz square wave\nby about 0.7 R C = 7 us. U1 (XOR) is high only while the two\ndiffer: a short pulse after every rising and falling edge, so\nEDGES runs at 2 kHz.","explain":true}
   ]
 }

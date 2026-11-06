@@ -29,5 +29,8 @@
     {"label":"R̄","kind":"v","at":[3,15]},
     {"label":"Q","kind":"v","at":[19,6]},
     {"label":"QN","kind":"v","at":[19,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22,5],"text":"U1, U2: cross-coupled NAND gates (the Q and QN\nlabels close the loop). A low pulse on SN (at 10 ms)\nsets Q high, a low pulse on RN (at 35 ms) resets it;\nboth inputs high holds the state.","explain":true}
   ]
 }
