@@ -139,6 +139,22 @@ pub fn complete_part(part: &mut Value, cat: &bs_models::catalog::Catalog) {
             part["p"]["title"] = json!(entry.mpn);
         }
     }
+    // the live-view equivalent of a vendor subcircuit (model-equiv/<kind>.json, stored as `p.equiv` like the app does)
+    if ty == "subckt" && is_sub && part.pointer("/p/equiv").is_none() {
+        let recs = bs_models::pool::load_shards(&cat.dir.join("model-equiv"), &entry.kind);
+        if let Some(rec) = recs.get(&entry.id) {
+            if let Some(e) = rec["equiv"].as_object().filter(|e| e.get("type").and_then(|t| t.as_str()).is_some_and(|t| !t.is_empty())) {
+                let mut out = e.clone();
+                out.insert("approx".into(), json!(true));
+                for k in ["err", "how"] {
+                    if let Some(v) = rec.get(k).filter(|v| !v.is_null()) {
+                        out.insert(k.into(), v.clone());
+                    }
+                }
+                part["p"]["equiv"] = Value::Object(out);
+            }
+        }
+    }
     if ty != "subckt" && is_sub && part.pointer("/p/pinmap").is_none() {
         let variant = part.get("variant").and_then(|v| v.as_str()).map(String::from);
         if let Some(m) = role_pinmap(&ty, variant.as_deref(), &entry.pins) {

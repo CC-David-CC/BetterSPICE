@@ -7,8 +7,10 @@
 //! `{op:'probe', probe}` · `{op:'doc', key, value}`.
 //! Element ids: part ids, wires `w:x1,y1,x2,y2`, labels `l:name@x,y`, probes `p:label`.
 //!
-//! Headless limits: `add` without `pins` places 2-pin parts vertically (`at`, `at + [0, 4]`, rotated by
-//! `rot` quarter turns); multi-pin parts need explicit `pins` (the app's symbol catalog places them).
+//! Headless `add` without `pins` places 2-pin parts vertically (`at`, `at + [0, 4]`, rotated by `rot` quarter
+//! turns); any other part with a layout in docs/SYMBOLS.md (fixed symbols, generic IC boxes, a `subckt` from its
+//! `pinout`) gets that layout at `at`, turned by `rot` and `mirror` (`symbols.rs`). Only a type or variant with no
+//! layout there (an IC box whose pins depend on its parameters) needs explicit `pins`.
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -338,13 +340,19 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
                 };
                 if ty == "gnd" {
                     vec![at]
-                } else if two_pin(&ty) {
+                } else if two_pin(&ty) || crate::symbols::is_two_pin(&ty) {
                     let rot = src.get("rot").and_then(|v| v.as_i64()).unwrap_or(0).rem_euclid(4);
                     let d = [[0, 4], [-4, 0], [0, -4], [4, 0]][rot as usize];
                     vec![at, [at[0] + d[0], at[1] + d[1]]]
+                } else if let Some(off) = crate::symbols::layout(&ty, src.get("variant").and_then(|v| v.as_str()), src.get("p").unwrap_or(&Value::Null)) {
+                    // the symbol catalog's layout (docs/SYMBOLS.md; a subckt box from its pinout), turned like the editor does
+                    let rot = src.get("rot").and_then(|v| v.as_i64()).unwrap_or(0);
+                    let mirror = src.get("mirror").and_then(|v| v.as_bool()).unwrap_or(false);
+                    crate::symbols::place(&off, at, rot, mirror)
                 } else {
                     return Err(format!(
-                        "Op add {id}: type {ty} has more than two pins, so headless mode needs explicit \"pins\" in DEVICES.md order (or run the BetterSPICE app, which places symbols)."
+                        "Op add {id}: type {ty} (variant {}) has no default pin layout in docs/SYMBOLS.md, so headless mode needs explicit \"pins\" in DEVICES.md order (or run the BetterSPICE app, which places symbols).",
+                        src.get("variant").and_then(|v| v.as_str()).unwrap_or("default")
                     ));
                 }
             };

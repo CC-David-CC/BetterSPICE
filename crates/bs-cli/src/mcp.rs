@@ -1579,6 +1579,28 @@ mod platform_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// `add_part` of a part with more than two pins used to need explicit `pins`. It now gets the symbol catalog's layout
+    /// (docs/SYMBOLS.md): fixed symbols by type and variant, turned by `rot` / `mirror`, a vendor `subckt` from its pinout.
+    #[test]
+    fn add_part_of_a_multi_pin_part_gets_the_symbol_layout() {
+        let mut h = Headless::default();
+        let r = h.call("add_part", &json!({"type": "npn", "at": [10, 10]})).unwrap();
+        assert!(r["added"].as_array().unwrap().iter().any(|x| x == "Q1"), "{r}");
+        h.call("add_part", &json!({"type": "nmos", "variant": "4pin", "at": [0, 0], "rot": 1})).unwrap();
+        h.call("add_part", &json!({"type": "opamp", "variant": "5pin", "at": [40, 0]})).unwrap();
+        h.call("add_part", &json!({"type": "subckt", "at": [60, 0], "p": {"title": "LM358", "pinout": "1:l 2:l 3:l 4:l 5:r"}})).unwrap();
+        let d = h.doc_mut().unwrap().clone();
+        let pins = |id: &str| d["parts"].as_array().unwrap().iter().find(|p| p["id"] == id).unwrap()["pins"].clone();
+        assert_eq!(pins("Q1"), json!([[11, 8], [8, 10], [11, 12]]));
+        // d (1,-2) g (-2,0) s (1,2) b (2,0) turned one quarter clockwise: (x, y) -> (-y, x)
+        assert_eq!(pins("M1"), json!([[2, 1], [0, -2], [-2, 1], [0, 2]]));
+        assert_eq!(pins("U1").as_array().unwrap().len(), 5);
+        assert_eq!(pins("SU1"), json!([[57, -3], [57, -1], [57, 1], [57, 3], [63, 0]]));
+        // a type or variant the table does not have still asks for pins, with the reason
+        let e = h.call("add_part", &json!({"type": "nosuchpart"})).unwrap_err();
+        assert!(e.message.contains("SYMBOLS.md"), "{}", e.message);
+    }
+
     /// Headless `get_measurements` has the shape the app returns (and docs/AGENT_API.md documents): `{live, last: {...}}`.
     #[test]
     fn get_measurements_has_the_same_shape_headless_and_in_the_app() {
