@@ -1,5 +1,7 @@
 import { withLay } from './_lay.mjs';
 import { sweep, halfAdder, fullAdder, mux2 } from './_blocks.mjs';
+import { hsch } from './_hier.mjs';
+import { OPT, SQ, G, LEDH, FA, probes as hprobes } from './_hgates.mjs';
 
 // Combinational logic, part 2 (selectors, decoders, converters, ALU). See 30-comb-logic.mjs for the conventions.
 const F = 1000;
@@ -153,21 +155,21 @@ export default function (def0) {
     ['CLK', 'B0', 'B1', 'B2', 'B3', 'G0', 'G1', 'G2', 'G3', 'R0', 'R1', 'R2', 'R3'].forEach(k => L.probe(k, k));
   });
 
-  def({ slug: 'alu-slice-1bit', category: cat, name: '1-bit ALU slice (AND, OR, XOR, ADD)',
+  def0({ slug: 'alu-slice-1bit', category: cat, name: '1-bit ALU slice (AND, OR, XOR, ADD)',
     description: 'One arithmetic-logic slice: AND, OR, XOR and a full adder all see A and B, and a 4-to-1 selector driven by S1 S0 passes one result to F (00 AND, 01 OR, 10 XOR, 11 ADD with carry-in). Five inputs sweep all 32 combinations; COUT only matters in ADD mode.',
-    sim: ms(32, 2000) }, L => {
-    sweep(L, ['A', 'B', 'CIN', 'S0', 'S1'], 2000, 3, 4, 6);
-    L.gate('GA', 'and2', [24, 14], ['A', 'B', 'RA']);
-    L.gate('GO', 'or2', [24, 20], ['A', 'B', 'RO']);
-    L.gate('GX', 'xor2', [24, 26], ['A', 'B', 'RX']);
-    fullAdder(L, 'F', 24, 34, 'A', 'B', 'CIN', 'RS', 'COUT');
-    L.gate('N0', 'inv', [58, 14], ['S0', 'NS0']);
-    L.gate('N1', 'inv', [58, 19], ['S1', 'NS1']);
+    sim: ms(32, 2000) }, c => {
+    // the four operations and the adder on one sheet, the selector with its output LED on another
+    const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, { 'Logic and adder': ['GA', 'GO', 'GX', /^F/, 'DC', 'RDC'], 'Selector': ['N0', 'N1', /^M\d/, 'OF', 'DF', 'RDF'] });
+    ['A', 'B', 'CIN', 'S0', 'S1'].forEach((n, k) => SQ(S, 'V' + n, n, 2000 / 2 ** k, 0, k * 0.9));
+    G(S, 'GA', 'and2', 1.8, -1.4, ['A', 'B', 'RA']); G(S, 'GO', 'or2', 1.8, -0.2, ['A', 'B', 'RO']); G(S, 'GX', 'xor2', 1.8, 1.0, ['A', 'B', 'RX']);
+    FA(S, 'F', 1.8, 2.4, 'A', 'B', 'CIN', 'RS', 'COUT');
+    LEDH(S, 'DC', 5.6, 2.8, 'COUT', 'red');
+    G(S, 'N0', 'inv', 4.6, -1.4, ['S0', 'NS0']); G(S, 'N1', 'inv', 4.6, -0.2, ['S1', 'NS1']);
     const sel = [['RA', 'NS1', 'NS0'], ['RO', 'NS1', 'S0'], ['RX', 'S1', 'NS0'], ['RS', 'S1', 'S0']];
-    sel.forEach((s, i) => L.gate('M' + i, 'and3', [78, 14 + i * 7], [...s, 'Z' + i]));
-    L.gate('OF', 'or4', [92, 24], ['Z0', 'Z1', 'Z2', 'Z3', 'F']);
-    L.ledh('DF', 98, 24, 'F', 'green'); L.ledh('DC', 56, 36, 'COUT', 'red');
-    ['A', 'B', 'CIN', 'S0', 'S1', 'F', 'COUT'].forEach(k => L.probe(k, k));
+    sel.forEach((q, i) => G(S, 'M' + i, 'and3', 6.0, -1.4 + i * 1.2, [...q, 'Z' + i]));
+    G(S, 'OF', 'or4', 7.6, 0.4, ['Z0', 'Z1', 'Z2', 'Z3', 'F']);
+    LEDH(S, 'DF', 9.0, 0.4, 'F', 'green');
+    hprobes(S, 'A', 'B', 'CIN', 'S0', 'S1', 'F', 'COUT');
   });
 
   def({ slug: 'tri-state-bus', category: cat, name: 'Tri-state shared bus',
