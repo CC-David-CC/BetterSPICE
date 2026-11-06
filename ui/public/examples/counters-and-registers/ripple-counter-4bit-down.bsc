@@ -48,5 +48,8 @@
     {"label":"Q1","kind":"v","at":[33,15]},
     {"label":"Q2","kind":"v","at":[45,15]},
     {"label":"Q3","kind":"v","at":[57,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,34],"text":"Four toggling flip-flops, each clocked by the true output Q\nof the one before. The count goes down 15 to 0 and wraps.\nQ0 toggles each clock, Q1 every second clock, and so on; the\nbits change one after the other (ripple). D0..D3 show Q0..Q3.","explain":true}
   ]
 }

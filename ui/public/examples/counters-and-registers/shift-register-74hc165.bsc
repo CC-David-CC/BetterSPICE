@@ -47,5 +47,8 @@
     {"label":"CLK","kind":"v","at":[20,13]},
     {"label":"NLD","kind":"v","at":[20,22]},
     {"label":"QH","kind":"v","at":[34,29]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[48,12],"text":"74HC165: while SH/nLD is low the 8 bits A..H (10110010) are\nloaded in parallel; then QH shifts them out MSB first, one\nper clock. nLD pulses every 12 ms, so the byte repeats. D1 shows\nQH.","explain":true}
   ]
 }

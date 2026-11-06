@@ -81,5 +81,9 @@
     {"label":"R1","kind":"v","at":[47,39]},
     {"label":"R2","kind":"v","at":[47,41]},
     {"label":"R3","kind":"v","at":[47,43]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15,27.3],"text":"Serial adder: A (0101) and B (0011) arrive one bit at a time,\nLSB first. X1, X2\n(XOR) make SUM = A xor B xor carry; A1, A2 (AND) and O1 (OR)\nmake the new\ncarry, which flip-flop FC holds for the next bit.","explain":true},
+    {"kind":"text","at":[50,51],"text":"SUM shifts into the 74HC164 on each CLK. After four\nclocks QA..QD (R0..R3, LEDs D0..D3) hold the result.","explain":true}
   ]
 }

@@ -63,5 +63,9 @@
     {"label":"Q2","kind":"v","at":[31,22]},
     {"label":"Q3","kind":"v","at":[31,20]},
     {"label":"RCO","kind":"v","at":[31,28]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,23.5],"text":"Divide by N: RCO of the 74HC161 reloads\nthe preset 0110 (6) on the next clock, so\nit counts 6 to 15: ten states.","explain":true},
+    {"kind":"text","at":[34,39],"text":"N1 inverts RCO into nLOAD. RCO pulses once every ten\nclocks: 1 kHz in, 100 Hz out. N = 16 - preset.\nDR (white) shows the RCO pulse.","explain":true}
   ]
 }

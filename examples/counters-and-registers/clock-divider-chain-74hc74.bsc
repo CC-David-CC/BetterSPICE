@@ -66,5 +66,9 @@
     {"label":"Q1","kind":"v","at":[33,21]},
     {"label":"Q3","kind":"v","at":[45,21]},
     {"label":"Q4","kind":"v","at":[45,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[46,10.5],"text":"Four D flip-flops (two 74HC74), each with its inverted\noutput wired back to D, halve the 16 kHz clock at every\nstage: 8, 4, 2 and 1 kHz.","explain":true},
+    {"kind":"text","at":[49,32],"text":"The output of each stage clocks the next.\nOne LED per stage shows the blink slowing down.","explain":true}
   ]
 }

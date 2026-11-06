@@ -48,5 +48,8 @@
     {"label":"Q0","kind":"v","at":[11,21]},
     {"label":"Q1","kind":"v","at":[11,19]},
     {"label":"Q2","kind":"v","at":[23,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,35],"text":"All three flip-flops share CLK, so the outputs change together\nwith no ripple. D0 = Q0 inverted;\nX1 = Q1 xor Q0 feeds D1; A1 = Q1 and Q0 and X2 = Q2 xor A1 feed\nD2: a stage toggles when all lower bits are 1.","explain":true}
   ]
 }

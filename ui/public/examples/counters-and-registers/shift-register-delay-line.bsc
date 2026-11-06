@@ -44,5 +44,8 @@
     {"label":"CLK","kind":"v","at":[21,13]},
     {"label":"IN","kind":"v","at":[21,31]},
     {"label":"OUT","kind":"v","at":[33,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[48,12],"text":"74HC164 as a delay line: IN shifts\ndown the 8 stages, so OUT (QH) repeats\nIN 8 clocks (8 ms at 1 kHz) later.\nD1 shows OUT.","explain":true}
   ]
 }

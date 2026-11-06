@@ -85,5 +85,8 @@
     {"label":"Q5","kind":"v","at":[13,27]},
     {"label":"Q6","kind":"v","at":[43,33]},
     {"label":"Q7","kind":"v","at":[13,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[58,18],"text":"74HC164 with XNOR feedback:\nX1, X2 (XOR) and X3 (XNOR)\ncombine taps Q3, Q4, Q5, Q7\ninto FB, the serial input.\n255 states at 10 kHz.","explain":true}
   ]
 }

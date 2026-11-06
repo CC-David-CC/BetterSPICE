@@ -1,0 +1,340 @@
+{
+ "bcd-decade-counter-74hc161": [
+  {
+   "at": [
+    5,
+    23.5
+   ],
+   "text": "74HC161 as a decade counter: it counts 0 to 9\non each 1 kHz clock, then loads 0000 (A..D grounded)\ninstead of rolling on to 10."
+  },
+  {
+   "at": [
+    28,
+    37
+   ],
+   "text": "N1 = NAND(Q3, Q0) goes low at count 9 and pulls nLOAD low,\nso the next clock loads 0000. LEDs D0..D3 show the count\nthrough 330 ohm resistors."
+  }
+ ],
+ "clock-divider-chain-74hc74": [
+  {
+   "at": [
+    46,
+    10.5
+   ],
+   "text": "Four D flip-flops (two 74HC74), each with its inverted\noutput wired back to D, halve the 16 kHz clock at every\nstage: 8, 4, 2 and 1 kHz."
+  },
+  {
+   "at": [
+    49,
+    32
+   ],
+   "text": "The output of each stage clocks the next.\nOne LED per stage shows the blink slowing down."
+  }
+ ],
+ "counter-4040-divider-chain": [
+  {
+   "at": [
+    51,
+    12
+   ],
+   "text": "CD4040: 12-stage ripple divider. The 4 kHz clock gives\nQ1 2 kHz, Q2 1 kHz, Q3 500 Hz, ... Q8 15.6 Hz.\nRST is held low so it counts freely."
+  },
+  {
+   "at": [
+    51,
+    24
+   ],
+   "text": "LEDs D3..D8 sit on Q3..Q8, so they blink at 500, 250,\n125, 62.5, 31.25 and 15.6 Hz. The rest of the outputs\n(Q9..Q12) are unused."
+  }
+ ],
+ "digital-pwm-generator-counter": [
+  {
+   "at": [
+    11,
+    30
+   ],
+   "text": "UC counts 0 to 15 at 16 kHz.\nZR (NOR4) raises ZERO when\nthe count is 0."
+  },
+  {
+   "at": [
+    50,
+    24
+   ],
+   "text": "E0..E3 (XNOR) compare the count with N = 0101 (5), set\nby the VCC and ground ties. EQ (AND4) raises HIT when\nall four bits match."
+  },
+  {
+   "at": [
+    33,
+    42.5
+   ],
+   "text": "SR1 + SR2 (NOR latch): ZERO sets PWM,\nHIT resets it, so PWM is high for 5 of\nevery 16 clocks. D1 shows it via RD1."
+  }
+ ],
+ "digital-stopwatch-seconds": [
+  {
+   "at": [
+    8,
+    34
+   ],
+   "text": "Seconds counter 00 to 59: the units digit (0 to 9) carries\ninto the tens digit (0 to 5). CD4511 decoders drive the two\n7-segment digits. The clock is 1 kHz here, so 60 counts take 60\nms."
+  },
+  {
+   "at": [
+    22,
+    19.2
+   ],
+   "text": "Units counter: 0 to 9,\nsends TCK to the tens."
+  },
+  {
+   "at": [
+    45,
+    19.2
+   ],
+   "text": "Units display: CD4511 + digit."
+  },
+  {
+   "at": [
+    22,
+    31
+   ],
+   "text": "Tens counter: 0 to 5."
+  },
+  {
+   "at": [
+    45,
+    31
+   ],
+   "text": "Tens display: CD4511 + digit."
+  },
+  {
+   "sheet": "Units counter",
+   "at": [
+    33,
+    10
+   ],
+   "text": "UU (74HC161) counts CLK. NU = NAND(U3, U0) detects count 9\nand loads 0000 on the next clock: the digit runs 0 to 9.\nIT inverts U3; its rising edge, as 9 wraps to 0, is TCK,\nthe carry that clocks the tens digit."
+  },
+  {
+   "sheet": "Tens counter",
+   "at": [
+    33,
+    10
+   ],
+   "text": "UT (74HC161) counts TCK. NT = NAND(T2, T1) detects 6 (0110) and\nresets the counter, so the tens digit runs 0 to 5."
+  },
+  {
+   "sheet": "Units display",
+   "at": [
+    6,
+    40
+   ],
+   "text": "DU (CD4511) decodes U3..U0 into segments a to g. RUa..RUg (330\nohm)\nlimit the current in each segment of SU, a common-cathode\ndisplay."
+  },
+  {
+   "sheet": "Tens display",
+   "at": [
+    6,
+    40
+   ],
+   "text": "DT (CD4511) decodes T3..T0 into segments a to g. RTa..RTg (330\nohm)\nlimit the current in each segment of ST, a common-cathode\ndisplay."
+  }
+ ],
+ "divide-by-n-preset-counter": [
+  {
+   "at": [
+    5,
+    23.5
+   ],
+   "text": "Divide by N: RCO of the 74HC161 reloads\nthe preset 0110 (6) on the next clock, so\nit counts 6 to 15: ten states."
+  },
+  {
+   "at": [
+    34,
+    39
+   ],
+   "text": "N1 inverts RCO into nLOAD. RCO pulses once every ten\nclocks: 1 kHz in, 100 Hz out. N = 16 - preset.\nDR (white) shows the RCO pulse."
+  }
+ ],
+ "frequency-counter-gated": [
+  {
+   "at": [
+    36,
+    16
+   ],
+   "text": "Frequency counter: GA lets SIG (7.4 kHz) into U1 only while\nG is high (1 ms every 4 ms). VK clears U1 just before each\nwindow; when G falls, U2 (74HC574) captures the count."
+  },
+  {
+   "at": [
+    21,
+    45
+   ],
+   "text": "U1 (74HC161) counts the pulses that pass GA: C3..C0.\nGN inverts G to clock U2."
+  }
+ ],
+ "gray-code-counter-3bit": [
+  {
+   "at": [
+    5,
+    43
+   ],
+   "text": "F0..F2 share one clock. X0 = XNOR(Q1, Q2) feeds D0; N2, N0,\nA1..A3, O1 and O2\nbuild D1 and D2 as AND-OR terms. Only one output changes per\nclock:\n000, 001, 011, 010, 110, 111, 101, 100. D0..D2 show Q0..Q2."
+  }
+ ],
+ "johnson-counter-4stage": [
+  {
+   "at": [
+    10,
+    35
+   ],
+   "text": "Johnson counter: the inverted Q3 (N3) feeds D of F0, so ones\nfill the register, then empty: 0000, 0001, 0011, 0111, 1111,\n1110, 1100, 1000. Four flip-flops give 8 states (8 ms at\n1 kHz); only one bit changes per step."
+  }
+ ],
+ "johnson-counter-decoded": [
+  {
+   "at": [
+    47,
+    28
+   ],
+   "text": "Johnson counter with decoded outputs: the Flip-flops box\nis a 4-stage Johnson counter; each Decoder box ANDs two\nadjacent bits to pick one of the 8 states, so LEDs D0..D7\nlight one at a time as a chaser."
+  },
+  {
+   "sheet": "Flip-flops",
+   "at": [
+    33,
+    10
+   ],
+   "text": "F0..F3 share CLK; the\ninverted Q3 (N3) feeds\nF0. Q0..Q3 and N0..N3\ngo to the decoders."
+  },
+  {
+   "sheet": "Decoder 0 to 3",
+   "at": [
+    6,
+    26
+   ],
+   "text": "G0..G3 (AND): S0 = N0 N3, S1 = Q0 N1, S2 = Q1 N2, S3 = Q2 N3.\nEach gate sees one pair of neighbouring bits, so one LED lights\nper state."
+  },
+  {
+   "sheet": "Decoder 4 to 7",
+   "at": [
+    6,
+    26
+   ],
+   "text": "G4..G7 (AND): S4 = Q0 Q3, S5 = N0 Q1, S6 = N1 Q2, S7 = N2 Q3.\nThe other four states of the 8-state sequence; LEDs D4..D7."
+  }
+ ],
+ "lfsr-4bit": [
+  {
+   "at": [
+    4,
+    35
+   ],
+   "text": "4-bit LFSR: F0..F3 shift right on each clock; G1 = XNOR(Q3, Q2)\nis fed back to F0 (FB). It runs through 15 states (15 ms at 1\nkHz)\nin a fixed random-looking order. XNOR feedback makes all zeros\nlegal, so it needs no reset."
+  }
+ ],
+ "lfsr-8bit-74hc164": [
+  {
+   "at": [
+    58,
+    18
+   ],
+   "text": "74HC164 with XNOR feedback:\nX1, X2 (XOR) and X3 (XNOR)\ncombine taps Q3, Q4, Q5, Q7\ninto FB, the serial input.\n255 states at 10 kHz."
+  }
+ ],
+ "ring-counter-self-start": [
+  {
+   "at": [
+    4,
+    35
+   ],
+   "text": "Ring counter: G1 = NOR(Q0, Q1, Q2) feeds F0, so a single 1\ncirculates F0 to F3.\nFrom 0000 or any illegal pattern it falls into the single-1\nsequence within a\nfew clocks, so it starts itself with no reset."
+  }
+ ],
+ "ripple-counter-4bit-down": [
+  {
+   "at": [
+    10,
+    34
+   ],
+   "text": "Four toggling flip-flops, each clocked by the true output Q\nof the one before. The count goes down 15 to 0 and wraps.\nQ0 toggles each clock, Q1 every second clock, and so on; the\nbits change one after the other (ripple). D0..D3 show Q0..Q3."
+  }
+ ],
+ "ripple-counter-4bit-up": [
+  {
+   "at": [
+    10,
+    34
+   ],
+   "text": "Each D flip-flop feeds its inverted output back to D, so it\ndivides by 2; the inverted output of a stage clocks the next.\nD0..D3 count 0 to 15 in binary at a 1 kHz clock:\nQ0 500 Hz, Q1 250 Hz, Q2 125 Hz, Q3 62.5 Hz."
+  }
+ ],
+ "serial-adder": [
+  {
+   "at": [
+    15,
+    27.3
+   ],
+   "text": "Serial adder: A (0101) and B (0011) arrive one bit at a time,\nLSB first. X1, X2\n(XOR) make SUM = A xor B xor carry; A1, A2 (AND) and O1 (OR)\nmake the new\ncarry, which flip-flop FC holds for the next bit."
+  },
+  {
+   "at": [
+    50,
+    51
+   ],
+   "text": "SUM shifts into the 74HC164 on each CLK. After four\nclocks QA..QD (R0..R3, LEDs D0..D3) hold the result."
+  }
+ ],
+ "shift-register-74hc164": [
+  {
+   "at": [
+    49,
+    12
+   ],
+   "text": "74HC164: A (SER) shifts one place right per clock into QA..QH;\nD0..D7 show them. A is a 3 ms pulse every 12 ms (3 clocks wide),\nso a bar of three lit LEDs marches along. B is tied high."
+  }
+ ],
+ "shift-register-74hc165": [
+  {
+   "at": [
+    48,
+    12
+   ],
+   "text": "74HC165: while SH/nLD is low the 8 bits A..H (10110010) are\nloaded in parallel; then QH shifts them out MSB first, one\nper clock. nLD pulses every 12 ms, so the byte repeats. D1 shows\nQH."
+  }
+ ],
+ "shift-register-74hc595-leds": [
+  {
+   "at": [
+    53,
+    14
+   ],
+   "text": "74HC595: SER data shifts in on SRCLK (1 kHz); RCLK copies the\n8 bits to the output latch every 8 ms, so D0..D7 never show\nthe data while it is shifting. SER has one 1 in every four bits."
+  }
+ ],
+ "shift-register-delay-line": [
+  {
+   "at": [
+    48,
+    12
+   ],
+   "text": "74HC164 as a delay line: IN shifts\ndown the 8 stages, so OUT (QH) repeats\nIN 8 clocks (8 ms at 1 kHz) later.\nD1 shows OUT."
+  }
+ ],
+ "sync-counter-3bit": [
+  {
+   "at": [
+    5,
+    35
+   ],
+   "text": "All three flip-flops share CLK, so the outputs change together\nwith no ripple. D0 = Q0 inverted;\nX1 = Q1 xor Q0 feeds D1; A1 = Q1 and Q0 and X2 = Q2 xor A1 feed\nD2: a stage toggles when all lower bits are 1."
+  }
+ ],
+ "sync-up-down-counter": [
+  {
+   "at": [
+    7,
+    35
+   ],
+   "text": "Synchronous up/down: XA = Q0 xor DOWN, XB = Q1 xor DOWN, AA = XA\nand XB.\nX1 and X2 XOR them with Q1 and Q2 to make D1 and D2. DOWN (VDN)\nis low 8 ms\n(counts up) then high 8 ms (counts down), 16 ms period."
+  }
+ ]
+}

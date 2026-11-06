@@ -56,5 +56,10 @@
     {"label":"HIT","kind":"v","at":[45,20]},
     {"label":"ZERO","kind":"v","at":[33,40]},
     {"label":"PWM","kind":"v","at":[57,36]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[11,30],"text":"UC counts 0 to 15 at 16 kHz.\nZR (NOR4) raises ZERO when\nthe count is 0.","explain":true},
+    {"kind":"text","at":[50,24],"text":"E0..E3 (XNOR) compare the count with N = 0101 (5), set\nby the VCC and ground ties. EQ (AND4) raises HIT when\nall four bits match.","explain":true},
+    {"kind":"text","at":[33,42.5],"text":"SR1 + SR2 (NOR latch): ZERO sets PWM,\nHIT resets it, so PWM is high for 5 of\nevery 16 clocks. D1 shows it via RD1.","explain":true}
   ]
 }

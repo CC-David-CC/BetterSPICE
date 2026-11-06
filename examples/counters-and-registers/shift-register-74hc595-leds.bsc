@@ -87,5 +87,8 @@
     {"label":"Q5","kind":"v","at":[37,28]},
     {"label":"Q6","kind":"v","at":[37,30]},
     {"label":"Q7","kind":"v","at":[37,32]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[53,14],"text":"74HC595: SER data shifts in on SRCLK (1 kHz); RCLK copies the\n8 bits to the output latch every 8 ms, so D0..D7 never show\nthe data while it is shifting. SER has one 1 in every four bits.","explain":true}
   ]
 }

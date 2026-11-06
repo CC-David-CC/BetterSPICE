@@ -77,5 +77,8 @@
     {"label":"Q5","kind":"v","at":[33,27]},
     {"label":"Q6","kind":"v","at":[33,29]},
     {"label":"Q7","kind":"v","at":[33,31]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[49,12],"text":"74HC164: A (SER) shifts one place right per clock into QA..QH;\nD0..D7 show them. A is a 3 ms pulse every 12 ms (3 clocks wide),\nso a bar of three lit LEDs marches along. B is tied high.","explain":true}
   ]
 }

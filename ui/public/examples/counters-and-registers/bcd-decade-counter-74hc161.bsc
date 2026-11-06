@@ -61,5 +61,9 @@
     {"label":"Q2","kind":"v","at":[31,22]},
     {"label":"Q3","kind":"v","at":[31,20]},
     {"label":"RCO","kind":"v","at":[33,28]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,23.5],"text":"74HC161 as a decade counter: it counts 0 to 9\non each 1 kHz clock, then loads 0000 (A..D grounded)\ninstead of rolling on to 10.","explain":true},
+    {"kind":"text","at":[28,37],"text":"N1 = NAND(Q3, Q0) goes low at count 9 and pulls nLOAD low,\nso the next clock loads 0000. LEDs D0..D3 show the count\nthrough 330 ohm resistors.","explain":true}
   ]
 }

@@ -65,5 +65,9 @@
     {"label":"Q4","kind":"v","at":[33,25]},
     {"label":"Q5","kind":"v","at":[33,21]},
     {"label":"Q6","kind":"v","at":[33,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[51,12],"text":"CD4040: 12-stage ripple divider. The 4 kHz clock gives\nQ1 2 kHz, Q2 1 kHz, Q3 500 Hz, ... Q8 15.6 Hz.\nRST is held low so it counts freely.","explain":true},
+    {"kind":"text","at":[51,24],"text":"LEDs D3..D8 sit on Q3..Q8, so they blink at 500, 250,\n125, 62.5, 31.25 and 15.6 Hz. The rest of the outputs\n(Q9..Q12) are unused.","explain":true}
   ]
 }

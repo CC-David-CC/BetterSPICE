@@ -51,5 +51,8 @@
     {"label":"Q1","kind":"v","at":[33,15]},
     {"label":"Q2","kind":"v","at":[45,15]},
     {"label":"Q3","kind":"v","at":[57,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,35],"text":"Johnson counter: the inverted Q3 (N3) feeds D of F0, so ones\nfill the register, then empty: 0000, 0001, 0011, 0111, 1111,\n1110, 1100, 1000. Four flip-flops give 8 states (8 ms at\n1 kHz); only one bit changes per step.","explain":true}
   ]
 }
