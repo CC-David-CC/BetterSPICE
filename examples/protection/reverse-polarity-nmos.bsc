@@ -27,5 +27,10 @@
     {"label":"V load","kind":"vd","at":[16,2],"ref":[16,8]},
     {"label":"Gate","kind":"v","at":[8,10]},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,12],"text":"VBAT is +12 V, then -12 V from\n10 ms to 20 ms. RG (10k) feeds\nthe gate from it.","explain":true},
+    {"kind":"text","at":[-1,-1],"text":"M1 sits in the ground return. Right way round it is fully on;\nreversed, the gate goes negative, M1 is off and its body diode\nblocks. DZ (15 V) protects the gate.","explain":true},
+    {"kind":"text","at":[15,12],"text":"RL (24 ohm) sees\nnothing while the\nbattery is reversed.","explain":true}
   ]
 }

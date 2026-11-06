@@ -29,5 +29,10 @@
     {"label":"SCR gate","kind":"v","at":[16,10]},
     {"label":"I fuse","kind":"i","part":"F1"},
     {"label":"I SCR","kind":"i","part":"SCR1","pin":0}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,4],"text":"The supply ramps from 5\nV to 8 V between 5 and\n40 ms. F1 (2 A fast\nfuse) is blown by the\nshort.","explain":true},
+    {"kind":"text","at":[6,11],"text":"At 5.6 V + 0.7 V = 6.3 V, DZ\nconducts and RG2 (100 ohm)\ngives SCR1 its gate voltage.\nSCR1 fires and stays on,\nshorting the rail.","explain":true},
+    {"kind":"text","at":[13,6],"text":"RL (10 ohm) never sees\nmore than about 6.3 V.","explain":true}
   ]
 }

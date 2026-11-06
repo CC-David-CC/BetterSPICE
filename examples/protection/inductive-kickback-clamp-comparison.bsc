@@ -47,5 +47,11 @@
     {"label":"V drain diode","kind":"v","at":[14,13]},
     {"label":"V drain zener","kind":"v","at":[21,13]},
     {"label":"V gate","kind":"v","at":[8,39]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,21],"text":"Left: bare coil LA (10 mH,\n20 ohm, 0.6 A). With nothing\nto take the current, the\ndrain spikes far off the\nscale.","explain":true},
+    {"kind":"text","at":[17,16],"text":"Middle: DB clamps the\ndrain at 12.7 V, but the\ncurrent decays slowly\n(tau = L / R = 0.5 ms).","explain":true},
+    {"kind":"text","at":[24,24],"text":"Right: DC in series with\nthe 24 V zener ZC. The\ndrain goes up to about\n39 V and the current\ndies much faster.","explain":true},
+    {"kind":"text","at":[4,35],"text":"VG switches all\nthree together: on\nfrom 0.5 ms for 1.5\nms.","explain":true}
   ]
 }

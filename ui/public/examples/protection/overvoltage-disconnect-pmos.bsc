@@ -35,5 +35,10 @@
     {"label":"V in","kind":"v","at":[8,29]},
     {"label":"V gate","kind":"v","at":[12,31]},
     {"label":"V out","kind":"v","at":[15,29]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,26],"text":"V1 sweeps IN between\n5 V and 25 V at 10\nHz.","explain":true},
+    {"kind":"text","at":[12,15],"text":"R2 (1k) feeds the zener Z1 (15\nV). Above 15 V + 0.7 V, Q2 turns\non and pulls the gate up to IN.","explain":true},
+    {"kind":"text","at":[3,35],"text":"R1 (100k) holds the gate\nlow: M1 passes IN. When\nQ2 pulls it up, M1 turns\noff and RL (100 ohm)\nsees nothing.","explain":true}
   ]
 }

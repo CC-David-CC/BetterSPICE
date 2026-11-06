@@ -30,5 +30,11 @@
     {"label":"V line","kind":"v","at":[12,9]},
     {"label":"V protected","kind":"v","at":[20,9]},
     {"label":"V source","kind":"v","at":[10,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,19],"text":"V0 is the 24 V line.\nVS adds a 4 kV surge\nthrough RS (20 ohm).","explain":true},
+    {"kind":"text","at":[11,21],"text":"Stage 1: the gas tube G1 shunts most\nof the energy (up to 166 A). The line\npeaks at about 420 V first.","explain":true},
+    {"kind":"text","at":[16,11],"text":"Stage 2: L1 (10 uH)\nseparates the slow\nGDT from the fast\nclamp.","explain":true},
+    {"kind":"text","at":[23,11],"text":"Stage 3: the 33 V\nTVS D1 clamps what\nis left: PROTECTED\nstays under 48 V. RL\nis 100 ohm.","explain":true}
   ]
 }

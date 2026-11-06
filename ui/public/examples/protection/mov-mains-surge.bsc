@@ -25,5 +25,10 @@
     {"label":"Line","kind":"v","at":[2,4]},
     {"label":"V load","kind":"v","at":[18,4]},
     {"label":"I MOV","kind":"i","part":"RV1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,13],"text":"VAC is the 230 V mains (325\nV peak). At 5 ms VS adds a 2\nkV pulse through RLINE (10\nohm): 2.3 kV unprotected.","explain":true},
+    {"kind":"text","at":[6,6],"text":"RV1 is a 430 V\nvaristor. It is\ninvisible at 325 V\nand conducts up to\n160 A on the surge.","explain":true},
+    {"kind":"text","at":[4,16],"text":"RL (1k) sees about 720 V\ninstead of 2.3 kV.","explain":true}
   ]
 }

@@ -25,5 +25,10 @@
   "probes": [
     {"label":"V load","kind":"v","at":[15,2]},
     {"label":"I fuse","kind":"i","part":"F1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,4],"text":"RS (0.5 ohm) is the supply\nresistance: the fault current is\nat most 12 V / 0.5 ohm = 24 A.\nRL (24 ohm) draws 0.5 A.","explain":true},
+    {"kind":"text","at":[6,7],"text":"F1 is a 1 A fast fuse. It\ncarries 0.5 A without\ntrouble, but the 18 A peak\nmelts it within a few ms.","explain":true},
+    {"kind":"text","at":[16,11],"text":"At 20 ms VS1 closes\nS1 and shorts the\noutput. Click F1 to\nreplace it.","explain":true}
   ]
 }

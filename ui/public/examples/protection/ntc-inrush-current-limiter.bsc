@@ -33,5 +33,10 @@
     {"label":"V without","kind":"v","at":[12,25]},
     {"label":"I ntc","kind":"i","part":"RT"},
     {"label":"I wire","kind":"i","part":"RW"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,18],"text":"V1 steps the bus to\n170 V at 1 ms. Both\nbranches charge 470\nuF into 100 ohm.","explain":true},
+    {"kind":"text","at":[15,11],"text":"Top: RT (10 ohm NTC)\nlimits the peak to 170 V\n/ 10 ohm = 17 A. In use\nit heats up and drops to\na fraction of an ohm.","explain":true},
+    {"kind":"text","at":[13,28],"text":"Bottom: only RW (0.1\nohm) of wiring: the\npeak is up to 170 V\n/ 0.1 ohm = 1.7 kA.","explain":true}
   ]
 }

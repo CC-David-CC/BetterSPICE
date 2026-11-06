@@ -31,5 +31,10 @@
     {"label":"V gate","kind":"v","at":[14,17]},
     {"label":"V out","kind":"v","at":[17,15]},
     {"label":"I load cap","kind":"i","part":"C2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,21],"text":"V1 steps to 12 V at 1 ms. C1\n(100 nF) takes the gate up with\nIN, so M1 is off. R1 (220k) then\npulls it down: tau = 22 ms.","explain":true},
+    {"kind":"text","at":[14,12],"text":"M1 turns on gradually as\nVsg grows over about 20\nms.","explain":true},
+    {"kind":"text","at":[20,22],"text":"C2 (1000 uF) charges at\na limited current\ninstead of a surge. RL\n(24 ohm) draws 0.5 A.","explain":true}
   ]
 }

@@ -25,5 +25,9 @@
     {"label":"V pulse","kind":"v","at":[10,16]},
     {"label":"V pin","kind":"v","at":[12,9]},
     {"label":"I esd","kind":"i","part":"U1","pin":0}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,12],"text":"V1 is a 1.5 kV pulse\nthrough R1 (330\nohm): at most 4.5 A,\n100 ns wide.","explain":true},
+    {"kind":"text","at":[5,22],"text":"U1 is a 2-channel ESD\narray. V2 (3.3 V) is the\nnormal signal on the\nother channel. The pin\nis clamped to 11.5 V.","explain":true}
   ]
 }

@@ -25,5 +25,10 @@
     {"label":"V source","kind":"v","at":[10,15]},
     {"label":"V module","kind":"v","at":[12,9]},
     {"label":"I tvs","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[0,11],"text":"V1 is the 12 V bus,\njumping to 80 V at 50 ms\nand holding until 250\nms. RS (0.5 ohm) is the\nsource resistance.","explain":true},
+    {"kind":"text","at":[0,23],"text":"D1 is a 33 V TVS. It carries about 64 A\nwhile it clamps (3 kW), holding MODULE at 46\nV: 33 V plus the 0.2 ohm and 0.5 ohm drops.","explain":true},
+    {"kind":"text","at":[15,25],"text":"RL (12 ohm) is the\nprotected module.","explain":true}
   ]
 }

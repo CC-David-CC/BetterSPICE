@@ -37,5 +37,10 @@
     {"label":"V in","kind":"v","at":[8,28]},
     {"label":"V sense","kind":"v","at":[8,13]},
     {"label":"V load","kind":"v","at":[17,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-1,25],"text":"V1 sweeps the\nbattery between 6 V\nand 12 V at 10 Hz.\nR1 and R2 (10k each)\nhalve it into SENSE.","explain":true},
+    {"kind":"text","at":[12,34],"text":"U1 compares SENSE with\nVR = 4.5 V. RH (220k)\nfeeds its output back to\nSENSE: hysteresis.","explain":true},
+    {"kind":"text","at":[21,25],"text":"S1 connects RL (47\nohm) when U1 is\nhigh: on at 9.2 V\nrising, off at 8.8 V\nfalling.","explain":true}
   ]
 }

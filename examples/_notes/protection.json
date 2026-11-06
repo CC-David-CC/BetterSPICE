@@ -1,0 +1,331 @@
+{
+ "automotive-load-dump-clamp": [
+  {
+   "at": [
+    0,
+    11
+   ],
+   "text": "V1 is the 12 V bus,\njumping to 80 V at 50 ms\nand holding until 250\nms. RS (0.5 ohm) is the\nsource resistance."
+  },
+  {
+   "at": [
+    0,
+    23
+   ],
+   "text": "D1 is a 33 V TVS. It carries about 64 A\nwhile it clamps (3 kW), holding MODULE at 46\nV: 33 V plus the 0.2 ohm and 0.5 ohm drops."
+  },
+  {
+   "at": [
+    15,
+    25
+   ],
+   "text": "RL (12 ohm) is the\nprotected module."
+  }
+ ],
+ "efuse-current-limit-and-shutdown": [
+  {
+   "at": [
+    4,
+    16
+   ],
+   "text": "U1 is an eFuse. RIL (50k) sets\nthe current limit: 100000 / 50k\n= 2 A. Normal load: RL (10 ohm)\ndraws 1.2 A."
+  },
+  {
+   "at": [
+    16,
+    28
+   ],
+   "text": "At 6 ms VF closes SW and puts a 1 ohm fault RF on OUT. The\ncurrent is clamped at 2 A and OUT collapses."
+  },
+  {
+   "at": [
+    6,
+    22
+   ],
+   "text": "After the 1 ms fault\ntimer U1 latches\noff. C1 (22 uF) is\nthe output\ncapacitor."
+  }
+ ],
+ "esd-array-surge-clamp": [
+  {
+   "at": [
+    1,
+    12
+   ],
+   "text": "V1 is a 1.5 kV pulse\nthrough R1 (330\nohm): at most 4.5 A,\n100 ns wide."
+  },
+  {
+   "at": [
+    5,
+    22
+   ],
+   "text": "U1 is a 2-channel ESD\narray. V2 (3.3 V) is the\nnormal signal on the\nother channel. The pin\nis clamped to 11.5 V."
+  }
+ ],
+ "fuse-blow-on-short": [
+  {
+   "at": [
+    3,
+    4
+   ],
+   "text": "RS (0.5 ohm) is the supply\nresistance: the fault current is\nat most 12 V / 0.5 ohm = 24 A.\nRL (24 ohm) draws 0.5 A."
+  },
+  {
+   "at": [
+    6,
+    7
+   ],
+   "text": "F1 is a 1 A fast fuse. It\ncarries 0.5 A without\ntrouble, but the 18 A peak\nmelts it within a few ms."
+  },
+  {
+   "at": [
+    16,
+    11
+   ],
+   "text": "At 20 ms VS1 closes\nS1 and shorts the\noutput. Click F1 to\nreplace it."
+  }
+ ],
+ "inductive-kickback-clamp-comparison": [
+  {
+   "at": [
+    6,
+    21
+   ],
+   "text": "Left: bare coil LA (10 mH,\n20 ohm, 0.6 A). With nothing\nto take the current, the\ndrain spikes far off the\nscale."
+  },
+  {
+   "at": [
+    17,
+    16
+   ],
+   "text": "Middle: DB clamps the\ndrain at 12.7 V, but the\ncurrent decays slowly\n(tau = L / R = 0.5 ms)."
+  },
+  {
+   "at": [
+    24,
+    24
+   ],
+   "text": "Right: DC in series with\nthe 24 V zener ZC. The\ndrain goes up to about\n39 V and the current\ndies much faster."
+  },
+  {
+   "at": [
+    4,
+    35
+   ],
+   "text": "VG switches all\nthree together: on\nfrom 0.5 ms for 1.5\nms."
+  }
+ ],
+ "mosfet-soft-start-inrush-limiter": [
+  {
+   "at": [
+    7,
+    21
+   ],
+   "text": "V1 steps to 12 V at 1 ms. C1\n(100 nF) takes the gate up with\nIN, so M1 is off. R1 (220k) then\npulls it down: tau = 22 ms."
+  },
+  {
+   "at": [
+    14,
+    12
+   ],
+   "text": "M1 turns on gradually as\nVsg grows over about 20\nms."
+  },
+  {
+   "at": [
+    20,
+    22
+   ],
+   "text": "C2 (1000 uF) charges at\na limited current\ninstead of a surge. RL\n(24 ohm) draws 0.5 A."
+  }
+ ],
+ "mov-mains-surge": [
+  {
+   "at": [
+    3,
+    13
+   ],
+   "text": "VAC is the 230 V mains (325\nV peak). At 5 ms VS adds a 2\nkV pulse through RLINE (10\nohm): 2.3 kV unprotected."
+  },
+  {
+   "at": [
+    6,
+    6
+   ],
+   "text": "RV1 is a 430 V\nvaristor. It is\ninvisible at 325 V\nand conducts up to\n160 A on the surge."
+  },
+  {
+   "at": [
+    4,
+    16
+   ],
+   "text": "RL (1k) sees about 720 V\ninstead of 2.3 kV."
+  }
+ ],
+ "ntc-inrush-current-limiter": [
+  {
+   "at": [
+    2,
+    18
+   ],
+   "text": "V1 steps the bus to\n170 V at 1 ms. Both\nbranches charge 470\nuF into 100 ohm."
+  },
+  {
+   "at": [
+    15,
+    11
+   ],
+   "text": "Top: RT (10 ohm NTC)\nlimits the peak to 170 V\n/ 10 ohm = 17 A. In use\nit heats up and drops to\na fraction of an ohm."
+  },
+  {
+   "at": [
+    13,
+    28
+   ],
+   "text": "Bottom: only RW (0.1\nohm) of wiring: the\npeak is up to 170 V\n/ 0.1 ohm = 1.7 kA."
+  }
+ ],
+ "overvoltage-disconnect-pmos": [
+  {
+   "at": [
+    3,
+    26
+   ],
+   "text": "V1 sweeps IN between\n5 V and 25 V at 10\nHz."
+  },
+  {
+   "at": [
+    12,
+    15
+   ],
+   "text": "R2 (1k) feeds the zener Z1 (15\nV). Above 15 V + 0.7 V, Q2 turns\non and pulls the gate up to IN."
+  },
+  {
+   "at": [
+    3,
+    35
+   ],
+   "text": "R1 (100k) holds the gate\nlow: M1 passes IN. When\nQ2 pulls it up, M1 turns\noff and RL (100 ohm)\nsees nothing."
+  }
+ ],
+ "reverse-polarity-nmos": [
+  {
+   "at": [
+    3,
+    12
+   ],
+   "text": "VBAT is +12 V, then -12 V from\n10 ms to 20 ms. RG (10k) feeds\nthe gate from it."
+  },
+  {
+   "at": [
+    -1,
+    -1
+   ],
+   "text": "M1 sits in the ground return. Right way round it is fully on;\nreversed, the gate goes negative, M1 is off and its body diode\nblocks. DZ (15 V) protects the gate."
+  },
+  {
+   "at": [
+    15,
+    12
+   ],
+   "text": "RL (24 ohm) sees\nnothing while the\nbattery is reversed."
+  }
+ ],
+ "scr-crowbar": [
+  {
+   "at": [
+    3,
+    4
+   ],
+   "text": "The supply ramps from 5\nV to 8 V between 5 and\n40 ms. F1 (2 A fast\nfuse) is blown by the\nshort."
+  },
+  {
+   "at": [
+    6,
+    11
+   ],
+   "text": "At 5.6 V + 0.7 V = 6.3 V, DZ\nconducts and RG2 (100 ohm)\ngives SCR1 its gate voltage.\nSCR1 fires and stays on,\nshorting the rail."
+  },
+  {
+   "at": [
+    13,
+    6
+   ],
+   "text": "RL (10 ohm) never sees\nmore than about 6.3 V."
+  }
+ ],
+ "three-stage-surge-protection": [
+  {
+   "at": [
+    3,
+    19
+   ],
+   "text": "V0 is the 24 V line.\nVS adds a 4 kV surge\nthrough RS (20 ohm)."
+  },
+  {
+   "at": [
+    11,
+    21
+   ],
+   "text": "Stage 1: the gas tube G1 shunts most\nof the energy (up to 166 A). The line\npeaks at about 420 V first."
+  },
+  {
+   "at": [
+    16,
+    11
+   ],
+   "text": "Stage 2: L1 (10 uH)\nseparates the slow\nGDT from the fast\nclamp."
+  },
+  {
+   "at": [
+    23,
+    11
+   ],
+   "text": "Stage 3: the 33 V\nTVS D1 clamps what\nis left: PROTECTED\nstays under 48 V. RL\nis 100 ohm."
+  }
+ ],
+ "tvs-surge-clamp": [
+  {
+   "at": [
+    1,
+    8
+   ],
+   "text": "VS adds a 500 V pulse\n(8/20 us) to the 24 V\nline through RW (2 ohm)."
+  },
+  {
+   "at": [
+    3,
+    13
+   ],
+   "text": "D1 is a TVS: off at 24 V,\nbreaking down near 27 V. On\nthe surge it takes up to 240\nA and clamps VLOAD at 44 V."
+  },
+  {
+   "at": [
+    4,
+    16
+   ],
+   "text": "RL (24 ohm) is the load.\nDelete D1 to see the full\n500 V arrive."
+  }
+ ],
+ "uvlo-comparator-load-disconnect": [
+  {
+   "at": [
+    -1,
+    25
+   ],
+   "text": "V1 sweeps the\nbattery between 6 V\nand 12 V at 10 Hz.\nR1 and R2 (10k each)\nhalve it into SENSE."
+  },
+  {
+   "at": [
+    12,
+    34
+   ],
+   "text": "U1 compares SENSE with\nVR = 4.5 V. RH (220k)\nfeeds its output back to\nSENSE: hysteresis."
+  },
+  {
+   "at": [
+    21,
+    25
+   ],
+   "text": "S1 connects RL (47\nohm) when U1 is\nhigh: on at 9.2 V\nrising, off at 8.8 V\nfalling."
+  }
+ ]
+}

@@ -36,5 +36,10 @@
     {"label":"V out","kind":"v","at":[18,11]},
     {"label":"I load","kind":"i","part":"RL"},
     {"label":"I fault","kind":"i","part":"RF"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,16],"text":"U1 is an eFuse. RIL (50k) sets\nthe current limit: 100000 / 50k\n= 2 A. Normal load: RL (10 ohm)\ndraws 1.2 A.","explain":true},
+    {"kind":"text","at":[16,28],"text":"At 6 ms VF closes SW and puts a 1 ohm fault RF on OUT. The\ncurrent is clamped at 2 A and OUT collapses.","explain":true},
+    {"kind":"text","at":[6,22],"text":"After the 1 ms fault\ntimer U1 latches\noff. C1 (22 uF) is\nthe output\ncapacitor.","explain":true}
   ]
 }

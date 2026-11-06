@@ -25,5 +25,10 @@
     {"label":"Line (source side)","kind":"v","at":[2,4]},
     {"label":"V load","kind":"v","at":[18,4]},
     {"label":"I TVS","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,8],"text":"VS adds a 500 V pulse\n(8/20 us) to the 24 V\nline through RW (2 ohm).","explain":true},
+    {"kind":"text","at":[3,13],"text":"D1 is a TVS: off at 24 V,\nbreaking down near 27 V. On\nthe surge it takes up to 240\nA and clamps VLOAD at 44 V.","explain":true},
+    {"kind":"text","at":[4,16],"text":"RL (24 ohm) is the load.\nDelete D1 to see the full\n500 V arrive.","explain":true}
   ]
 }
