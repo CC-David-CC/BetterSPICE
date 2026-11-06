@@ -49,5 +49,10 @@
     {"label":"3.3 V rail","kind":"v","at":[35,18]},
     {"label":"EN1","kind":"v","at":[13,6]},
     {"label":"EN2","kind":"v","at":[13,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2.5,19.25],"text":"VIN ramps to 12 V in 10 ms and falls at 30 to\n40 ms. U1 (UVLO) enables soft-start U2 above 9\nV; U2 ramps the 5 V reference over 4 ms.","explain":true},
+    {"kind":"text","at":[15.5,19.5],"text":"U3 and Q1 (follower) make RAIL1 from it,\nloaded by R1L (100 Ω).","explain":true},
+    {"kind":"text","at":[0,23],"text":"U4 watches RAIL1 and releases soft-start U5\nabove 4.5 V, so the 3.3 V rail (U6, Q2, R2L)\nstarts after the 5 V rail and falls with it.","explain":true}
   ]
 }

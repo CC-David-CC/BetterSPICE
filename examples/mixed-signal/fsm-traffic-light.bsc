@@ -32,5 +32,10 @@
     {"label":"Red","kind":"v","at":[15,8]},
     {"label":"Yellow","kind":"v","at":[15,10]},
     {"label":"Green","kind":"v","at":[15,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.25,3],"text":"VBTN is the pedestrian button (in0). U1 is the\nstate machine: red 30 ms, then green, then\nyellow 10 ms.","explain":true},
+    {"kind":"text","at":[-4,7],"text":"Green lasts 80 ms unless the button is pressed\nafter the 20 ms minimum. The press at 100 ms\ncuts that green short; the next one runs its\nfull 80 ms.","explain":true},
+    {"kind":"text","at":[15.75,6.25],"text":"D1, D2, D3 show red, yellow and green through\n330 Ω.","explain":true}
   ]
 }

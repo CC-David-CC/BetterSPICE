@@ -35,5 +35,10 @@
     {"label":"Clock","kind":"v","at":[7,13]},
     {"label":"D7 (MSB)","kind":"v","at":[19,19]},
     {"label":"D0 (LSB)","kind":"v","at":[19,5]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-1.25,8.75],"text":"VIN (50 Hz sine) is sampled by U1 (8-bit SAR\nADC) on every rising edge of CLOCK (2 kHz).\nThe code goes out on D0..D7.","explain":true},
+    {"kind":"text","at":[-0.5,7],"text":"U2 (8-bit DAC) turns the code back into VDAC,\na 40-step staircase copy of VIN.","explain":true},
+    {"kind":"text","at":[26.75,8],"text":"RF and CF (10 kΩ, 100 nF, 160 Hz) smooth it\ninto VREC.","explain":true}
   ]
 }

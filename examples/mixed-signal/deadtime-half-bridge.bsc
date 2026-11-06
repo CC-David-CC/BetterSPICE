@@ -43,5 +43,11 @@
     {"label":"LIN","kind":"v","at":[12,23]},
     {"label":"V out","kind":"v","at":[31,11]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-2,13.25],"text":"VPWM (100 kHz) goes into the dead-time block\nU1, which splits it into complementary HIN and\nLIN with 200 ns gaps.","explain":true},
+    {"kind":"text","at":[-1.25,16.75],"text":"E1 (floating on SW) and E2 stand in for the\ngate drivers, with RG1 and RG2 (4.7 Ω).","explain":true},
+    {"kind":"text","at":[20.5,3],"text":"M1 and M2 are the half-bridge. In each gap\nboth are off and L1 current flows through M2's\nbody diode, so SW dips to about -0.8 V.","explain":true},
+    {"kind":"text","at":[21.75,6.75],"text":"L1 (47 µH) and C1 (47 µF) filter SW into a\nsynchronous buck: 24 V in, about 11.5 V into\nRL (6 Ω).","explain":true}
   ]
 }

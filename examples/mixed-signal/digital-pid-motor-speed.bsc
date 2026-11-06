@@ -58,5 +58,10 @@
     {"label":"TACH","kind":"v","at":[44,8]},
     {"label":"PID out","kind":"v","at":[34,18]},
     {"label":"I motor","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2.5,4.5],"text":"V1 (12 V) feeds the motor model: RA, LA and\nthe back-EMF E1, switched by M1 with DF as\nfreewheel diode. RS senses the current; RSN\nand CSN snub the switch.","explain":true},
+    {"kind":"text","at":[20.5,1.25],"text":"E2, RM and CM (10 kΩ, 10 µF) give the 0.1 s\nmechanical time constant: SPEED volts = rad/s\n/ 100. RT and RB scale it to TACH.","explain":true},
+    {"kind":"text","at":[22,25.25],"text":"U1 (PID, 1 kHz) compares TACH with SETPOINT\nand sets the PWM duty through U2. SETPOINT\nsteps 400 to 800 rad/s at 0.5 s and back at 1\ns.","explain":true}
   ]
 }

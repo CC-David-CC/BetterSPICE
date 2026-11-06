@@ -47,5 +47,10 @@
     {"label":"VCO out","kind":"v","at":[41,12]},
     {"label":"UP","kind":"v","at":[13,11]},
     {"label":"DN","kind":"v","at":[13,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-2,6.75],"text":"VREF (10 kHz) and the VCO output divided by 10\n(FB) go into the phase-frequency detector U1,\nwhich pulses UP or DN.","explain":true},
+    {"kind":"text","at":[7.75,3.75],"text":"U2 with R1A/R2A/CA and R1B/R2B/CB is a PI loop\nfilter: it integrates UP - DN into VCTRL.","explain":true},
+    {"kind":"text","at":[26,25],"text":"U3 is the VCO: 80 kHz + 20 kHz per volt. VCTRL\nsettles at 1 V, so FOUT is exactly 100 kHz. U4\ndivides it by 10.","explain":true}
   ]
 }
