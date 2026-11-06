@@ -63,6 +63,9 @@
     {"label":"QM","kind":"v","at":[45,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"Each pulse of QM (about 20 us) removes 50 uA x 20 us = 1 nC from the integrator. f = (Vin / 100k) / (50 uA x tw).\nVin steps 1 V, 2 V, 3 V every 5 ms; the pulse rate follows 9.5 kHz, 19.0 kHz, 28.6 kHz."}
+    {"kind":"text","at":[6,43],"text":"Each pulse of QM (about 20 us) removes 50 uA x 20 us = 1 nC from the integrator. f = (Vin / 100k) / (50 uA x tw).\nVin steps 1 V, 2 V, 3 V every 5 ms; the pulse rate follows 9.5 kHz, 19.0 kHz, 28.6 kHz."},
+    {"kind":"text","at":[2.25,12.25],"text":"R1 (100 kΩ) turns Vin into a current (10 µA\nper volt) that charges the integrator U1 and\nC1 (1 nF); OUT ramps down.","explain":true},
+    {"kind":"text","at":[20.5,18.75],"text":"U2 fires when OUT crosses zero (TRIG) and\nstarts the one-shot U3 (74HC123).","explain":true},
+    {"kind":"text","at":[26.75,13.5],"text":"RT (4.4 kΩ) and CT (10 nF) set the pulse QM to\nabout 20 µs. S1 then pulls 50 µA (VN5 through\nR2) out of the integrator: 1 nC per pulse, so\nf = 10 kHz per volt of Vin.","explain":true}
   ]
 }

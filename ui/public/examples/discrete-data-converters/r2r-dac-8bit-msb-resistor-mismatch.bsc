@@ -75,6 +75,8 @@
     {"label":"B0","kind":"v","at":[18,32]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"RL7 = 201 k instead of 200 k. Look at V out around the middle of the staircase: the 127 to 128 step is almost flat."}
+    {"kind":"text","at":[6,51],"text":"RL7 = 201 k instead of 200 k. Look at V out around the middle of the staircase: the 127 to 128 step is almost flat."},
+    {"kind":"text","at":[-6.25,15.25],"text":"Same 8-bit ladder as the counter DAC, driven\nby U1 (CD4040) at 100 kHz.","explain":true},
+    {"kind":"text","at":[55.5,19],"text":"RL7 (the MSB leg) is 201 kΩ instead of 200 kΩ:\n0.5 % high. Step 127 to 128 shrinks from 19.5\nmV to 3.1 mV, DNL about -0.84 LSB. Other steps\nstay near 19.5 mV.","explain":true}
   ]
 }

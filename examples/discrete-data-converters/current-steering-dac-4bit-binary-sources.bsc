@@ -86,6 +86,9 @@
     {"label":"Q0","kind":"v","at":[18,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"V out = 0.1 V x code and V dump = 1.5 V - V out: the source currents are only steered, never switched off."}
+    {"kind":"text","at":[6,47],"text":"V out = 0.1 V x code and V dump = 1.5 V - V out: the source currents are only steered, never switched off."},
+    {"kind":"text","at":[4.5,12.75],"text":"CNT counts the 1 kHz clock; Q0..Q3 are the\ncode. IV0..IV3 invert each bit for the dump\nswitch.","explain":true},
+    {"kind":"text","at":[17,31.25],"text":"I0..I3 are 1, 2, 4, 8 mA. For each bit, SO\nsends its current to OUT when the bit is 1, SD\nto DUMP when it is 0.","explain":true},
+    {"kind":"text","at":[49.5,12.75],"text":"RO and RD (100 Ω): OUT = 0.1 V per count; the\nsources always draw 15 mA in total.","explain":true}
   ]
 }

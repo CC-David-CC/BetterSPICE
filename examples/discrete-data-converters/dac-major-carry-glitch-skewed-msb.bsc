@@ -56,6 +56,8 @@
     {"label":"B3D","kind":"v","at":[27,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"B3D is the MSB 3 us behind the other bits. At the 7 to 8 step V dac dips to about 0 V for those 3 us: the glitch."}
+    {"kind":"text","at":[6,38],"text":"B3D is the MSB 3 us behind the other bits. At the 7 to 8 step V dac dips to about 0 V for those 3 us: the glitch."},
+    {"kind":"text","at":[4,13],"text":"CNT counts at 10 kHz. B0..B2 reach the ladder\ndirectly. B3 goes through RD (10 kΩ), CD (470\npF) and the Schmitt buffer BD, so it arrives 3\nµs late (B3D).","explain":true},
+    {"kind":"text","at":[39.5,17.25],"text":"Ladder: RL0..RL3 (20 kΩ) and RS1..RS3 (10 kΩ)\nwith RT (20 kΩ) as the R-2R network. VDAC is\nthe ladder output, followed by the buffer U2.","explain":true}
   ]
 }

@@ -75,6 +75,9 @@
     {"label":"B0","kind":"v","at":[18,32]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"R-2R ladder: R = 100 k, 2R = 200 k. VOUT = 5 V x code / 256, where code = B7..B0 from the counter."}
+    {"kind":"text","at":[6,51],"text":"R-2R ladder: R = 100 k, 2R = 200 k. VOUT = 5 V x code / 256, where code = B7..B0 from the counter."},
+    {"kind":"text","at":[-6.25,15.25],"text":"U1 (CD4040) counts the 100 kHz clock; B0..B7\ndrive the ladder.","explain":true},
+    {"kind":"text","at":[-5.75,17],"text":"RL0..RL7 (200 kΩ) are the 2R legs, RS1..RS7\n(100 kΩ) the R rungs, RT (200 kΩ) the\ntermination. Each bit counts half of the one\nabove.","explain":true},
+    {"kind":"text","at":[55.5,25.75],"text":"U2 buffers the high-impedance ladder. VOUT is\na 256-step staircase, 19.5 mV per step.","explain":true}
   ]
 }

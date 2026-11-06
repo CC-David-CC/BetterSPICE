@@ -31,6 +31,8 @@
     {"label":"V out","kind":"v","at":[20,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,30],"text":"Each 60 us test: acquire 0 V (16 us), then the input jumps to 2 V and the switch closes for 1, 2 or 5\nus. V out is the held value."}
+    {"kind":"text","at":[6,30],"text":"Each 60 us test: acquire 0 V (16 us), then the input jumps to 2 V and the switch closes for 1, 2 or 5\nus. V out is the held value."},
+    {"kind":"text","at":[-6.75,8.75],"text":"S1 (1 kΩ) and CH (1 nF) give a 1 µs time\nconstant. V1 jumps by 2 V and SAMPLE opens the\nswitch after 1, 2 or 5 µs.","explain":true},
+    {"kind":"text","at":[17.5,17.25],"text":"U1 buffers the held voltage CH to OUT. Error\nleft: 2 V x e^(-t/tau) = 0.736, 0.271 and\n0.013 V.","explain":true}
   ]
 }

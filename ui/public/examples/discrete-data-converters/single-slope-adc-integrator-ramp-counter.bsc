@@ -73,6 +73,8 @@
     {"label":"B7","kind":"v","at":[67,33]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,48],"text":"RAMP rises 1 V per ms after the 0.2 ms clear pulse. The counter counts 20 kHz clocks until RAMP passes VIN: N = 20 x VIN."}
+    {"kind":"text","at":[6,48],"text":"RAMP rises 1 V per ms after the 0.2 ms clear pulse. The counter counts 20 kHz clocks until RAMP passes VIN: N = 20 x VIN."},
+    {"kind":"text","at":[6,11.25],"text":"VR (-1 V) into R1 (10 kΩ) and C1 (100 nF)\nmakes RAMP climb 1 V per ms. SR resets C1 at\nthe start of each 6 ms cycle.","explain":true},
+    {"kind":"text","at":[28.5,20.25],"text":"U2 compares RAMP with VIN. While the ramp is\nbelow VIN, AG lets the 20 kHz clock through to\nthe counter U3 (CD4040): 20 counts per volt.","explain":true}
   ]
 }

@@ -78,6 +78,9 @@
     {"label":"B0","kind":"v","at":[18,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"The counter code (B7..B0) is the conversion result at every moment. V DAC follows VIN with a one-count dither around it."}
+    {"kind":"text","at":[6,42],"text":"The counter code (B7..B0) is the conversion result at every moment. V DAC follows VIN with a one-count dither around it."},
+    {"kind":"text","at":[4.25,39],"text":"U2 is an up/down counter at 500 kHz: it steps\nits code B7..B0 one count toward VIN every\nclock.","explain":true},
+    {"kind":"text","at":[21.75,40],"text":"R-2R ladder (RL0..RL7 200 kΩ, RS1..RS7 100 kΩ,\nRT 200 kΩ) turns the code into VDAC.","explain":true},
+    {"kind":"text","at":[44.5,18.25],"text":"U1 compares VIN (500 Hz sine) with VDAC; its\noutput CMP sets the counting direction. Slew\nlimit: 19.5 mV per 2 µs = 9.8 V/ms.","explain":true}
   ]
 }

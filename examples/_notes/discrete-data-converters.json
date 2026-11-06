@@ -1,0 +1,544 @@
+{
+ "charge-balance-voltage-to-frequency-converter": [
+  {
+   "at": [
+    2.25,
+    12.25
+   ],
+   "text": "R1 (100 kΩ) turns Vin into a current (10 µA\nper volt) that charges the integrator U1 and\nC1 (1 nF); OUT ramps down."
+  },
+  {
+   "at": [
+    20.5,
+    18.75
+   ],
+   "text": "U2 fires when OUT crosses zero (TRIG) and\nstarts the one-shot U3 (74HC123)."
+  },
+  {
+   "at": [
+    26.75,
+    13.5
+   ],
+   "text": "RT (4.4 kΩ) and CT (10 nF) set the pulse QM to\nabout 20 µs. S1 then pulls 50 µA (VN5 through\nR2) out of the integrator: 1 nC per pulse, so\nf = 10 kHz per volt of Vin."
+  }
+ ],
+ "current-steering-dac-4bit-binary-sources": [
+  {
+   "at": [
+    4.5,
+    12.75
+   ],
+   "text": "CNT counts the 1 kHz clock; Q0..Q3 are the\ncode. IV0..IV3 invert each bit for the dump\nswitch."
+  },
+  {
+   "at": [
+    17,
+    31.25
+   ],
+   "text": "I0..I3 are 1, 2, 4, 8 mA. For each bit, SO\nsends its current to OUT when the bit is 1, SD\nto DUMP when it is 0."
+  },
+  {
+   "at": [
+    49.5,
+    12.75
+   ],
+   "text": "RO and RD (100 Ω): OUT = 0.1 V per count; the\nsources always draw 15 mA in total."
+  }
+ ],
+ "dac-major-carry-glitch-skewed-msb": [
+  {
+   "at": [
+    4,
+    13
+   ],
+   "text": "CNT counts at 10 kHz. B0..B2 reach the ladder\ndirectly. B3 goes through RD (10 kΩ), CD (470\npF) and the Schmitt buffer BD, so it arrives 3\nµs late (B3D)."
+  },
+  {
+   "at": [
+    39.5,
+    17.25
+   ],
+   "text": "Ladder: RL0..RL3 (20 kΩ) and RS1..RS3 (10 kΩ)\nwith RT (20 kΩ) as the R-2R network. VDAC is\nthe ladder output, followed by the buffer U2."
+  }
+ ],
+ "flash-adc-2bit-three-comparators": [
+  {
+   "at": [
+    -0.25,
+    16.25
+   ],
+   "text": "R0..R3 (1 kΩ each) divide VREF into 1.25, 2.5\nand 3.75 V. C1..C3 compare VIN with them and\ngive the thermometer code T1..T3."
+  },
+  {
+   "at": [
+    25.5,
+    17.75
+   ],
+   "text": "N2, A1, O0: B0 = T1 AND NOT T2, OR T3. B1 is\nT2 through BF."
+  }
+ ],
+ "flash-adc-4bit-15-comparators-gate-encoder": [
+  {
+   "at": [
+    18.5,
+    3.25
+   ],
+   "text": "The ladder of sixteen 1 kΩ resistors and the\nfifteen comparators sit in four sheets, left\nto right and top to bottom: C1-C4, C5-C8,\nC9-C12, C13-C15."
+  },
+  {
+   "at": [
+    42,
+    3.25
+   ],
+   "text": "Each comparator gives T1..T15, on when VIN is\nabove k/16 of 5 V (0.3125 V per step)."
+  },
+  {
+   "at": [
+    61.25,
+    48
+   ],
+   "text": "The two lower right sheets turn T1..T15 into\nthe 4 bits B3..B0, one conversion with no\nclock."
+  },
+  {
+   "sheet": "Ladder and comparators 1-4",
+   "at": [
+    18.25,
+    8
+   ],
+   "text": "RL0..RL3 (1 kΩ) are the bottom four resistors\nof the ladder; C1..C4 compare VIN with the\nfirst four taps and give T1..T4."
+  },
+  {
+   "sheet": "Ladder and comparators 5-8",
+   "at": [
+    18.25,
+    8
+   ],
+   "text": "RL4..RL7: taps 5 to 8 (V4 to V8 are the ladder\nnodes between sheets). C5..C8 give T5..T8."
+  },
+  {
+   "sheet": "Ladder and comparators 9-12",
+   "at": [
+    18.25,
+    8.25
+   ],
+   "text": "RL8..RL11: taps 9 to 12. C9..C12 give T9..T12."
+  },
+  {
+   "sheet": "Ladder and comparators 13-15",
+   "at": [
+    18.25,
+    8.25
+   ],
+   "text": "RL12..RL15: the top of the ladder, up to VREF.\nC13..C15 give T13..T15."
+  },
+  {
+   "sheet": "Encoder, inverters and B3 to B1",
+   "at": [
+    14,
+    15.25
+   ],
+   "text": "N2..N14 invert the even T lines. B3 = T8. B2 =\nT4 AND NOT T8 (X2), OR T12 (O2). B1 = OR4 of\nY1 = T2 AND NOT T4, Y2 = T6 AND NOT T8, Y3 =\nT10 AND NOT T12, and T14."
+  },
+  {
+   "sheet": "Encoder, B0",
+   "at": [
+    21.75,
+    15
+   ],
+   "text": "Z1..Z13 each pass T(odd) AND NOT T(next even):\na 1 where the thermometer code ends on an odd\nnumber. The OR8 on the other sheet turns them\ninto B0."
+  }
+ ],
+ "pipeline-adc-three-1p5bit-stages": [
+  {
+   "at": [
+    14.5,
+    7
+   ],
+   "text": "VIN goes through three identical stages. Each\none outputs two decision lines (DP, DN) and a\nresidue RES that feeds the next stage."
+  },
+  {
+   "at": [
+    28.25,
+    41.25
+   ],
+   "text": "Reference and thresholds: RF1, RF2 are +1 V\nand -1 V (VRP, VRN); THP and THN set the\ncomparator thresholds at ±0.25 V."
+  },
+  {
+   "sheet": "Stage 1",
+   "at": [
+    5.75,
+    4.25
+   ],
+   "text": "CP1 and CN1 compare VIN with +0.25 V and -0.25\nV (DP1, DN1). SP1, SN1 or the series pair ZA1,\nZB1 select +1 V, -1 V or 0."
+  },
+  {
+   "sheet": "Stage 1",
+   "at": [
+    46.5,
+    19.75
+   ],
+   "text": "RG1 and RH1 (10 kΩ) with UA1 make RES1 = 2 x\nVIN - d x 1 V."
+  },
+  {
+   "sheet": "Stage 2",
+   "at": [
+    5.75,
+    4.25
+   ],
+   "text": "Same stage, fed by RES1. CP2 and CN2 compare\nit with ±0.25 V (DP2, DN2) and the switches\npick +1 V, -1 V or 0."
+  },
+  {
+   "sheet": "Stage 2",
+   "at": [
+    46.5,
+    19.75
+   ],
+   "text": "RG2 and RH2 (10 kΩ) with UA2 make RES2 = 2 x\nRES1 - d x 1 V."
+  },
+  {
+   "sheet": "Stage 3",
+   "at": [
+    6,
+    4.25
+   ],
+   "text": "Last stage, fed by RES2. CP3 and CN3 compare\nit with ±0.25 V (DP3, DN3) and the switches\npick +1 V, -1 V or 0."
+  },
+  {
+   "sheet": "Stage 3",
+   "at": [
+    46.5,
+    19.75
+   ],
+   "text": "RG3 and RH3 (10 kΩ) with UA3 make RES3 = 2 x\nRES2 - d x 1 V."
+  }
+ ],
+ "pwm-dac-second-order-filter-ripple": [
+  {
+   "at": [
+    -2.75,
+    6.5
+   ],
+   "text": "VP is a 20 kHz, 30 % PWM wave (0 or 5 V); its\nmean is 1.5 V."
+  },
+  {
+   "at": [
+    14.5,
+    11.25
+   ],
+   "text": "R1 (15.9 kΩ) and C1 (10 nF): first-order low-\npass at 1 kHz. RC still shows ripple (26 dB\ndown at 20 kHz)."
+  },
+  {
+   "at": [
+    12.5,
+    39.25
+   ],
+   "text": "R2, R3 (10 kΩ), C2 (22.5 nF), C3 (7.07 nF) and\nU1: Sallen-Key low-pass. SK ripple is 48 dB\ndown at 20 kHz; the -3 dB point is about 1.5\nkHz."
+  }
+ ],
+ "r2r-current-mode-dac-4bit-opamp": [
+  {
+   "at": [
+    4.75,
+    13.25
+   ],
+   "text": "CNT counts at 1 kHz; Q0..Q3 are the code.\nIV0..IV3 invert each bit."
+  },
+  {
+   "at": [
+    41,
+    22.25
+   ],
+   "text": "Sheets: the R-2R ladder (VREF 3.2 V) and the\nleg switches. Leg currents are Vref / 2R =\n160, 80, 40 and 20 µA."
+  },
+  {
+   "at": [
+    28.5,
+    23.75
+   ],
+   "text": "U1 and RF (10 kΩ) sum the leg currents into\nVOUT = -3.2 V x code / 16: 0.2 V per count."
+  },
+  {
+   "sheet": "R-2R ladder",
+   "at": [
+    5,
+    4.25
+   ],
+   "text": "R-2R ladder from VREF: RL3..RL0 (20 kΩ) are\nthe 2R legs, RS3..RS1 (10 kΩ) the R rungs, RTM\n(20 kΩ) the termination."
+  },
+  {
+   "sheet": "Leg switches",
+   "at": [
+    6.75,
+    1
+   ],
+   "text": "SA3..SA0 connect a leg to the op-amp virtual\nground (VG) when its bit is 1, SB3..SB0 to\nground when it is 0. Both sit at 0 V, so the\nladder voltages never move."
+  }
+ ],
+ "r2r-dac-8bit-counter-ramp": [
+  {
+   "at": [
+    -6.25,
+    15.25
+   ],
+   "text": "U1 (CD4040) counts the 100 kHz clock; B0..B7\ndrive the ladder."
+  },
+  {
+   "at": [
+    -5.75,
+    17
+   ],
+   "text": "RL0..RL7 (200 kΩ) are the 2R legs, RS1..RS7\n(100 kΩ) the R rungs, RT (200 kΩ) the\ntermination. Each bit counts half of the one\nabove."
+  },
+  {
+   "at": [
+    55.5,
+    25.75
+   ],
+   "text": "U2 buffers the high-impedance ladder. VOUT is\na 256-step staircase, 19.5 mV per step."
+  }
+ ],
+ "r2r-dac-8bit-msb-resistor-mismatch": [
+  {
+   "at": [
+    -6.25,
+    15.25
+   ],
+   "text": "Same 8-bit ladder as the counter DAC, driven\nby U1 (CD4040) at 100 kHz."
+  },
+  {
+   "at": [
+    55.5,
+    19
+   ],
+   "text": "RL7 (the MSB leg) is 201 kΩ instead of 200 kΩ:\n0.5 % high. Step 127 to 128 shrinks from 19.5\nmV to 3.1 mV, DNL about -0.84 LSB. Other steps\nstay near 19.5 mV."
+  }
+ ],
+ "resistor-string-dac-3bit-decoder": [
+  {
+   "at": [
+    4.25,
+    13.25
+   ],
+   "text": "CNT counts the 1 kHz clock (C0..C2); U1\n(74HC138) turns it into one-hot Y0..Y7, active\nlow."
+  },
+  {
+   "at": [
+    34.5,
+    32
+   ],
+   "text": "U2 buffers the selected tap TAP into VOUT."
+  },
+  {
+   "at": [
+    48.25,
+    5.25
+   ],
+   "text": "Two sheets: the string RS0..RS7 (10 kΩ each)\ngives eight taps 0 to 4.375 V, and the switch\ntree S0..S7 picks one."
+  },
+  {
+   "sheet": "Resistor string",
+   "at": [
+    16.5,
+    7
+   ],
+   "text": "RS0..RS7 (10 kΩ) in series from VREF (5 V) to\nground: taps T1..T7 at 0.625 V steps. T0 is\nground."
+  },
+  {
+   "sheet": "Switch tree",
+   "at": [
+    -3.75,
+    8.25
+   ],
+   "text": "S0..S7 each connect one tap to TAP. Switch k\ncloses when decoder output Yk is low, so\nexactly one is on."
+  }
+ ],
+ "sample-and-hold-acquisition-time-error": [
+  {
+   "at": [
+    -6.75,
+    8.75
+   ],
+   "text": "S1 (1 kΩ) and CH (1 nF) give a 1 µs time\nconstant. V1 jumps by 2 V and SAMPLE opens the\nswitch after 1, 2 or 5 µs."
+  },
+  {
+   "at": [
+    17.5,
+    17.25
+   ],
+   "text": "U1 buffers the held voltage CH to OUT. Error\nleft: 2 V x e^(-t/tau) = 0.736, 0.271 and\n0.013 V."
+  }
+ ],
+ "sar-adc-4bit-flip-flops-and-gates": [
+  {
+   "at": [
+    34.5,
+    7
+   ],
+   "text": "Three sheets: the sequencer, the trial bits\nand the DAC with its comparator. Each clock\ntests one bit, MSB first."
+  },
+  {
+   "sheet": "Sequencer",
+   "at": [
+    4,
+    5.25
+   ],
+   "text": "SQ0..SQ3 (D flip-flops) shift a single 1 down\nthe line when START fires: S3, S2, S1, S0 mark\nwhich bit is being tried."
+  },
+  {
+   "sheet": "Trial bits",
+   "at": [
+    -5.25,
+    8
+   ],
+   "text": "For each bit, A: keep the bit if CMP is high,\nH: hold it after its turn, O: or set it when\nthe previous stage is active; BF3..BF0 store\nthe result."
+  },
+  {
+   "sheet": "DAC and comparator",
+   "at": [
+    -3.25,
+    6.25
+   ],
+   "text": "R-2R ladder (RL0..RL3 20 kΩ, RS1..RS3 10 kΩ,\nRT 20 kΩ) turns B3..B0 into a trial voltage;\nU1 compares it with VIN (CMP)."
+  }
+ ],
+ "sar-adc-8bit-controller-and-r2r-dac": [
+  {
+   "at": [
+    -5.75,
+    25
+   ],
+   "text": "U2 is the SAR controller (200 kHz): it tries\nB7 first, then lower bits, and keeps or drops\neach according to CMP. The result R7..R0 is\nlatched after the eighth comparison."
+  },
+  {
+   "at": [
+    12.75,
+    6.25
+   ],
+   "text": "R-2R ladder: RL0..RL7 (200 kΩ), RS1..RS7 (100\nkΩ), RT (200 kΩ) turns B7..B0 into VDAC."
+  },
+  {
+   "at": [
+    45.75,
+    52
+   ],
+   "text": "U1 compares VIN with VDAC and returns CMP to\nthe controller."
+  }
+ ],
+ "sigma-delta-adc-counter-decimator": [
+  {
+   "at": [
+    6.25,
+    9.25
+   ],
+   "text": "R1 and C1 feed U1, an integrator (INT) around\nVM (2.5 V). R2 feeds back the 1-bit result\nfrom FF."
+  },
+  {
+   "at": [
+    26.5,
+    38.5
+   ],
+   "text": "U2 (comparator) and FF (flip-flop, 256 kHz)\nturn INT into the bit stream BIT."
+  },
+  {
+   "at": [
+    31.75,
+    18.25
+   ],
+   "text": "NK and AG gate the clock so U3 (CD4040) counts\nthe zeros without glitches; VRS clears it\nevery 1 ms (256 clocks). B7..B0 is the result."
+  }
+ ],
+ "single-slope-adc-integrator-ramp-counter": [
+  {
+   "at": [
+    6,
+    11.25
+   ],
+   "text": "VR (-1 V) into R1 (10 kΩ) and C1 (100 nF)\nmakes RAMP climb 1 V per ms. SR resets C1 at\nthe start of each 6 ms cycle."
+  },
+  {
+   "at": [
+    28.5,
+    20.25
+   ],
+   "text": "U2 compares RAMP with VIN. While the ramp is\nbelow VIN, AG lets the 20 kHz clock through to\nthe counter U3 (CD4040): 20 counts per volt."
+  }
+ ],
+ "thermometer-coded-dac-3bit-unary-current-cells": [
+  {
+   "at": [
+    -2.5,
+    18.25
+   ],
+   "text": "CNT counts at 1 kHz. Q0..Q2 are the 3-bit\ncode."
+  },
+  {
+   "at": [
+    1.75,
+    8.75
+   ],
+   "text": "RO and RD (100 Ω): V out = 0.1 V x code, V\ndump takes the rest."
+  },
+  {
+   "at": [
+    24,
+    33.75
+   ],
+   "text": "Three sheets: the decoder, then the 1 mA cells\nT1..T7."
+  },
+  {
+   "sheet": "Thermometer decoder",
+   "at": [
+    -10.25,
+    8
+   ],
+   "text": "Gates turn the code Q2 Q1 Q0 into T1..T7: code\nN turns on exactly T1 to TN."
+  },
+  {
+   "sheet": "Current cells 1-3",
+   "at": [
+    -4.75,
+    8.5
+   ],
+   "text": "Each cell is a 1 mA source I1..I3 with two\nswitches: SO sends it to OUT when its T is\nhigh, SD to DUMP when low."
+  },
+  {
+   "sheet": "Current cells 4-5",
+   "at": [
+    3.75,
+    5.75
+   ],
+   "text": "Cells 4 and 5, same arrangement: SO to OUT, SD\nto DUMP."
+  },
+  {
+   "sheet": "Current cells 6-7",
+   "at": [
+    3.75,
+    5.75
+   ],
+   "text": "Cells 6 and 7, same arrangement: SO to OUT, SD\nto DUMP."
+  }
+ ],
+ "tracking-adc-up-down-counter": [
+  {
+   "at": [
+    4.25,
+    39
+   ],
+   "text": "U2 is an up/down counter at 500 kHz: it steps\nits code B7..B0 one count toward VIN every\nclock."
+  },
+  {
+   "at": [
+    21.75,
+    40
+   ],
+   "text": "R-2R ladder (RL0..RL7 200 kΩ, RS1..RS7 100 kΩ,\nRT 200 kΩ) turns the code into VDAC."
+  },
+  {
+   "at": [
+    44.5,
+    18.25
+   ],
+   "text": "U1 compares VIN (500 Hz sine) with VDAC; its\noutput CMP sets the counting direction. Slew\nlimit: 19.5 mV per 2 µs = 9.8 V/ms."
+  }
+ ]
+}
