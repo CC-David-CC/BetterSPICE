@@ -593,7 +593,8 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
 
 /// opamp: the input stage saturates at a differential input of slew / (2 pi gbw) (the slew limit is the stage's current limit
 /// into the pole capacitor), so the open-loop output cannot pass gain x that: a low gain or a high gbw beside the default slew
-/// clips the output far below the supply (gain 10, gbw 1 MHz, slew 1 V/us: 1.6 V, silently).
+/// would clip the output far below the supply (gain 10, gbw 1 MHz, slew 1 V/us: 1.6 V). The model lets the output reach the rails
+/// (see `Opamp::currents`), so what is left to say is that such a part slews faster than its slew spec.
 fn opamp_swing(part: &Part, out: &mut Vec<Diag>) {
     let n = |k: &str, d: f64| part.p.get(k).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(parse_value))).unwrap_or(d);
     let (gain, gbw, slew) = (n("gain", 1e5), n("gbw", 1e6), n("slew", 1e6));
@@ -607,13 +608,14 @@ fn opamp_swing(part: &Part, out: &mut Vec<Diag>) {
             Diag::warning(
                 "W_PARAM",
                 format!(
-                    "{}: with slew {}, gbw {} and gain {} the input stage saturates at {} of differential input, so the output cannot pass {} however large the supply.",
+                    "{}: with slew {}, gbw {} and gain {} the slew spec and the gain do not fit together: the input stage would saturate at {} of differential input and hold the output to {}. The engine lets the output reach the supply instead, so this part slews faster than its {} spec.",
                     part.id,
                     eng(slew, "V/s"),
                     eng(gbw, "Hz"),
                     fmt_num(gain),
                     eng(vsat, "V"),
-                    eng(swing, "V")
+                    eng(swing, "V"),
+                    eng(slew, "V/s")
                 ),
                 format!("Raise {} slew to at least {} (gain x slew / (2 pi gbw) must exceed the supply), or raise its gain.", part.id, eng(5.0 * 2.0 * std::f64::consts::PI * gbw / gain, "V/s")),
             )
