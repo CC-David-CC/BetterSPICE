@@ -9,6 +9,7 @@ import { signal, computed, batch, effect, untracked } from '@preact/signals';
 import type { BscDoc, BscProbe, Diag, Frame, Pt } from '../engine/types';
 import { pkey, sheetPinAt } from '../engine/types';
 import { wireCurrents, buildTopology } from '../engine/topology';
+import { devicePinNames } from '../editor/symbols';
 import { probeValue as probeValueOf } from '../engine/probe';
 import { wasmAvailable, loadWasmModule } from '../engine/wasm';
 import { LiveClient } from '../engine/live/client';
@@ -62,6 +63,29 @@ export const engineThread = signal<'worker' | 'inline'>('inline');
 
 const loadDiags = signal<Diag[]>([]);
 const runDiags = signal<Diag[]>([]);
+
+/** W_GMIN_SHUNT ("net N (R1 pin 2) has no determined voltage") is stated once, when the engine first meets the net. It stays
+ *  true only while that net keeps its members: an edit that joins the net to something ends the warning (it used to stay
+ *  until the circuit was reloaded). The net's members are noted when the warning arrives. */
+const gminNet = new WeakMap<Diag, string>();
+function gminMembers(d: Diag): string | null {
+  const m = /\((\S+) pin ([^)]+)\)/.exec(d.message);
+  if (!m) return null;
+  const part = engineDoc.parts.find(p => p.id === m[1]);
+  if (!part) return null;
+  const pin = /^\d+$/.test(m[2]) ? Number(m[2]) - 1 : devicePinNames(part).indexOf(m[2]);
+  const t = buildTopology(engineDoc), net = t.pinNets[engineDoc.parts.indexOf(part)]?.[pin];
+  return net === undefined || pin < 0 ? null : (t.netMembers[net] || []).join('|');
+}
+function tagGmin(d: Diag): Diag {
+  if (d.code === 'W_GMIN_SHUNT') { const k = gminMembers(d); if (k !== null) gminNet.set(d, k); }
+  return d;
+}
+function gminStale(d: Diag): boolean {
+  if (d.code !== 'W_GMIN_SHUNT') return false;
+  const was = gminNet.get(d);
+  return was !== undefined && gminMembers(d) !== was;
+}
 const engineDiags = signal<Diag[]>([]);
 /** Every diagnostic: editor (file / op), engine load (pre-solve checks), runtime (E_NEWTON, ...). Exact engine messages. */
 export const diags = computed<Diag[]>(() => [...docDiags.value, ...engineDiags.value, ...loadDiags.value, ...runDiags.value, ...modelDiags.value]);
@@ -449,7 +473,7 @@ function onCore(m: FromCore) {
         // an edit may fix earlier runtime errors: keep only runtime warnings
         scriptDiagsToConsole(m.stepDiags);
         batch(() => {
-          runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning'), ...m.stepDiags];
+          runDiags.value = [...runDiags.peek().filter(x => x.severity === 'warning' && !gminStale(x)), ...m.stepDiags.map(tagGmin)];
           loadDiags.value = emptyDoc() ? [] : m.diags;
           if (emptyDoc()) engineDiags.value = [];
           scriptDiagsToConsole(m.diags);
@@ -690,7 +714,7 @@ function handleReport(nd: Diag[], halt?: boolean) {
     });
     return;
   }
-  if (nd.length) runDiags.value = [...runDiags.peek(), ...nd].slice(-50);
+  if (nd.length) runDiags.value = [...runDiags.peek(), ...nd.map(tagGmin)].slice(-50);
   if (halt && !halted.peek()) halted.value = true;
   if (halt) runnable = false;
 }
