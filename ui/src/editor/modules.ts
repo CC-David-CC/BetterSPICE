@@ -123,9 +123,9 @@ function suggestName(doc: BscDoc, net: number, inside: Set<string>, used: Set<st
  * sides: inputs left, outputs right, the rest facing their wiring), plus the nets wholly inside that could be pins too.
  * Throws the editor's own message when the selection cannot be made a module.
  */
-export function proposeModule(doc: BscDoc, ids: string[]): ModuleProposal {
+export function proposeModule(doc: BscDoc, ids: string[], keep?: string[]): ModuleProposal {
   const plan: ModulePlan = { pins: [] };
-  subcircuitFromSelection(doc, ids, 'Module', undefined, plan);
+  subcircuitFromSelection(doc, ids, 'Module', undefined, plan, keep);
   // the parts and modules of the selection
   const inside = new Set(ids.filter(i => doc.parts.some(p => p.id === i) || (doc.sheets || []).some(s => 'sh:' + s.id === i)));
   const t = buildTopology(doc);

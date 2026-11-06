@@ -235,6 +235,7 @@ export function showSheetMenu(host: HTMLElement, x: number, y: number, sheetId: 
       const was = (C.doc.peek().sheets || []).find(sh => sh.id === sheetId)?.name ?? sheetId;
       inlineAsk({ label: `Rename sheet ${was}`, value: was, validate: t => (t.trim() ? null : 'Type a name or press Esc.'), onCommit: name => { if (name !== was) C.applyOps({ op: 'set', id, key: 'name', value: name }, 'user', { summary: `Renamed sheet ${was} to ${name}` }); } }, [x, y]);
     }],
+    ...(C.selection.peek().filter(s => s.startsWith('sh:') || C.doc.peek().parts.some(p => p.id === s)).length > 1 ? [['Create subcircuit from selection…', 'Ctrl G', () => openModuleDialog()] as Item] : []),
     ['Copy', 'Ctrl C', () => C.copySelection()],
     ['Duplicate', 'Ctrl D', () => C.duplicateSelection()],
     // no Rotate: a sheet's box stays upright (rotating one on its own only moved it)

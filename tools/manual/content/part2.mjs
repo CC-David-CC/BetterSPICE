@@ -125,6 +125,7 @@ ${tbl(['Part of the dialog', 'What it does'], [
   ['Ground', 'Ground symbols inside tie to the main ground of the whole circuit, so ground is not a pin (the dialog says so).'],
 ])}
 <p><b>Direction is a label.</b> It changes how a pin is drawn (a small triangle pointing into the box for an input, out of it for an output, a diamond for Both), how the pin window sorts it and what the monitor watches. It never changes the solved circuit: a pin marked output can still carry current in either direction. A file from before directions has none, which reads as Both and is drawn as before.</p>
+<p><b>Copies are independent.</b> Copy, paste and duplicate (Ctrl+C, Ctrl+V, Ctrl+D) give a module its own copy of the circuit inside: editing one never changes another. A file does not share one definition between boxes. Copies are named <code>Module 2</code>, <code>Module 3</code>, and each takes the next free id (S2, S3).</p>
 <h3>Wiring modules together</h3>
 <p>A module box is wired like a part. Drag from a pin with the wire tool, or from a part\u2019s pin to a module pin; the wires follow when you move the box. A box stays upright (Rotate and Mirror leave its pins where they are, and nothing is disconnected). You can also join modules <b>without a wire</b>: put a net label on a pin of one module and a label of the same name on a pin of another module, or on any wire or part on the same sheet. Labels with one name join on one sheet, and the same name inside a module is a different net.</p>
 <h3>Tying a pin to a net inside</h3>

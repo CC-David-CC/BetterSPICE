@@ -732,11 +732,19 @@ export function sheetFilesToSave(r: BscDoc = root.peek(), files: Map<string, Bsc
   return out;
 }
 
+/** Names of the pins of the module that is open (the sheet on screen is its inside): a net label of such a name ties the pin. */
+export function enclosingPins(): string[] {
+  const path = sheetPath.peek();
+  if (!path.length) return [];
+  const parent = resolvePath(root.peek(), path.slice(0, -1));
+  return (parent?.sheets?.find(s => s.id === path[path.length - 1].id)?.pins || []).map(p => p.name.trim());
+}
 /** Move the selection into a new child sheet (one undo step). Returns the new sheet id or null. */
 export function createSubcircuitFromSelection(name = 'Subcircuit', author: Author = 'user', pins?: PlanSpec[]): string | null {
   const ids = selection.peek();
   const before = new Set((doc.peek().sheets || []).map(s => s.id));
-  if (!applyOps({ op: 'subcircuit', ids, name, ...(pins ? { pins } : {}) }, author)) return null;
+  const keep = enclosingPins();
+  if (!applyOps({ op: 'subcircuit', ids, name, ...(pins ? { pins } : {}), ...(keep.length ? { keep } : {}) }, author)) return null;
   const sh = (doc.peek().sheets || []).find(s => !before.has(s.id));
   if (sh) selection.value = ['sh:' + sh.id];
   return sh ? sh.id : null;

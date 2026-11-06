@@ -30,7 +30,7 @@ export type Op =
   | { op: 'port'; name: string; at: Pt }
   | { op: 'graphic'; g: BscGraphic }
   | { op: 'sheet'; sheet: Partial<BscSheet> & { name: string; at: Pt } }
-  | { op: 'subcircuit'; ids: string[]; name?: string; /** the module's pins as the create dialog chose them (names, directions, sides); absent: one pin per crossing net, named after it */ pins?: PlanSpec[] }
+  | { op: 'subcircuit'; ids: string[]; name?: string; /** names of the pins of the module this sheet is the inside of: a net label of such a name ties the pin, so it stays out of the new module (a port does the same) */ keep?: string[]; /** the module's pins as the create dialog chose them (names, directions, sides); absent: one pin per crossing net, named after it */ pins?: PlanSpec[] }
   /** Edit a module's pins as a whole list (add, remove, rename, direction, side, order, tie to a net inside): see modpinsOp */
   | { op: 'modpins'; sheet: string; pins: ModPinSpec[] }
   | { op: 'bus'; a: Pt; b: Pt; via?: 'hv' | 'vh' }
@@ -756,7 +756,9 @@ export function syncSheetPins(root: BscDoc, path: { id: string; name: string }[]
   if (!path.length || before.ports === after.ports) return root;
   const names = (d: BscDoc) => new Set((d.ports || []).map(p => p.name));
   const was = names(before), now = names(after);
-  const added = [...now].filter(n => !was.has(n)), gone = [...was].filter(n => !now.has(n));
+  // (a pin whose name a net label inside still carries stays: the label ties it with no port)
+  const labelled = new Set(after.labels.filter(l => !isBusName(l.name)).map(l => l.name.trim()));
+  const added = [...now].filter(n => !was.has(n)), gone = [...was].filter(n => !now.has(n) && !labelled.has(n.trim()));
   if (!added.length && !gone.length) return root;
   const up = path.slice(0, -1), parent = resolvePath(root, up), sid = path[path.length - 1].id;
   const sh0 = parent?.sheets?.find(s => s.id === sid);
@@ -1198,7 +1200,7 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     }
     case 'modpins': return modpinsOp(doc, op);
     case 'subcircuit': {
-      const r = subcircuitFromSelection(doc, op.ids, op.name || 'Subcircuit', op.pins);
+      const r = subcircuitFromSelection(doc, op.ids, op.name || 'Subcircuit', op.pins, undefined, op.keep);
       return { doc: r.doc, summary: `Created sheet ${r.sheetId} (${op.name || 'Subcircuit'}) from ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind: 'topology', added: [r.sheetId] };
     }
     case 'probe': {
@@ -1429,7 +1431,7 @@ export function sheetFromSubcktOps(doc: BscDoc, partId: string): { ops: Op[]; sh
   return { ops: [{ op: 'del', ids: [part.id] }, { op: 'sheet', sheet: { id: sheetId, ...sheet, doc: child } }], sheetId };
 }
 
-export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subcircuit', spec?: PlanSpec[], plan?: ModulePlan): { doc: BscDoc; sheetId: string } {
+export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subcircuit', spec?: PlanSpec[], plan?: ModulePlan, keep?: string[]): { doc: BscDoc; sheetId: string } {
   // The new sheet box and its pins go where the selection was. Wiring and labels that stay behind can sit on a pin or
   // under the box and join nets that must stay apart, so every result is checked against the original connections
   // (flattened, pin by pin) and the sheet is moved aside until nothing is joined or lost.
@@ -1438,14 +1440,14 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
   // ground: no GND pin when the sheet holds its own ground symbol, unless a part inside reaches ground only through
   // wiring that stays outside (then the GND pin is needed; without it every attempt failed)
   for (const gndPin of [false, true]) for (const link of ['wires', 'labels'] as const) for (const sh of shifts) {
-    const r = buildSubcircuit(doc, ids, name, sh, link, gndPin, spec, plan);
-    if (sameConnections(doc, r.doc, r.inside, r.sheetId)) return { doc: r.doc, sheetId: r.sheetId };
+    const r = buildSubcircuit(doc, ids, name, sh, link, gndPin, spec, plan, keep);
+    if (sameConnections(doc, r.doc, r.inside, r.sheetId, keep)) return { doc: r.doc, sheetId: r.sheetId };
   }
   throw new Error('This selection cannot be moved into a sheet without changing the connections around it (wires or labels that stay behind run into the new sheet). Select the whole block, wires and labels included, or move it to an empty area first.');
 }
 
 /** Pin-by-pin connectivity of two documents is the same when every part of `inside` is read as living in sheet `sid`. */
-export function sameConnections(before: BscDoc, after: BscDoc, inside: Set<string>, sid: string): boolean {
+export function sameConnections(before: BscDoc, after: BscDoc, inside: Set<string>, sid: string, keep?: string[]): boolean {
   const classes = (d: BscDoc, rename: (id: string) => string, ports: BscPort[]) => {
     const t = buildTopology(d), g = new Map<number, string[]>();
     const add = (n: number | undefined, x: string) => { if (n === undefined) return; let l = g.get(n); if (!l) g.set(n, l = []); l.push(x); };
@@ -1457,7 +1459,9 @@ export function sameConnections(before: BscDoc, after: BscDoc, inside: Set<strin
   // `before` is flattened too: it may already hold sheets, whose parts the flat copy of `after` also has. A document
   // with ports is read as the child sheet it is: there, same-name ports and labels named like a port are one net.
   const asSheet = (d: BscDoc): BscDoc => (d.ports?.length ? { bsc: 1, name: '', sim: {}, parts: [], wires: [], labels: [], probes: [], sheets: [{ id: 'W', name: 'W', at: [0, 0], size: [2, 2], pins: [], doc: d }] } as unknown as BscDoc : d);
-  const read = (d: BscDoc) => { const fl = flatten(asSheet(d)), o = fl.offsets.get(d.ports?.length ? 'W/' : '') ?? [0, 0]; return { doc: fl.doc, ports: (d.ports || []).map(p => ({ ...p, at: [p.at[0] + o[0], p.at[1] + o[1]] as Pt })) }; };
+  // a net label named like a pin of the enclosing module is a connection to the outside, as a port is
+  const tieLabels = (d: BscDoc): BscPort[] => (keep?.length ? d.labels.filter(l => keep.includes(l.name.trim())).map(l => ({ name: l.name.trim(), at: l.at })) : []);
+  const read = (d: BscDoc) => { const fl = flatten(asSheet(d)), o = fl.offsets.get(d.ports?.length ? 'W/' : '') ?? [0, 0]; return { doc: fl.doc, ports: [...(d.ports || []), ...tieLabels(d)].map(p => ({ ...p, at: [p.at[0] + o[0], p.at[1] + o[1]] as Pt })) }; };
   const strip = (id: string) => (id.startsWith('W/') ? id.slice(2) : id);
   const prefixes = [...inside].filter(x => x.endsWith('/'));
   const isIn = (id: string) => inside.has(id) || prefixes.some(x => id.startsWith(x));
@@ -1465,7 +1469,7 @@ export function sameConnections(before: BscDoc, after: BscDoc, inside: Set<strin
   return classes(b.doc, id => (isIn(strip(id)) ? sid + '/' + strip(id) : strip(id)), b.ports) === classes(a.doc, strip, a.ports);
 }
 
-export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift: Pt, link: 'wires' | 'labels' = 'wires', gndPin = false, spec?: PlanSpec[], plan?: ModulePlan): { doc: BscDoc; sheetId: string; inside: Set<string> } {
+export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift: Pt, link: 'wires' | 'labels' = 'wires', gndPin = false, spec?: PlanSpec[], plan?: ModulePlan, keep?: string[]): { doc: BscDoc; sheetId: string; inside: Set<string> } {
   const sel = new Set(ids);
   const inParts = doc.parts.filter(p => sel.has(p.id));
   // modules in the selection move into the new one with their wiring (a module of modules)
@@ -1495,7 +1499,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
     if (goes.size) {
       const inNet = (at: Pt) => goes.has(find(pkey(at[0], at[1])));
       // (a label named like one of this sheet's ports joins that port: it stays with the port, or the net loses it)
-      const portNames = new Set((doc.ports || []).map(p => p.name));
+      const portNames = new Set([...(doc.ports || []).map(p => p.name), ...(keep || [])]);
       for (const l of doc.labels) if (inNet(l.at) && !portNames.has(l.name)) sel.add(labelId(l));
       for (const p of doc.power || []) if (inNet(p.at)) sel.add(powerId(p));
       for (const g of doc.globals || []) if (inNet(g.at)) sel.add(globalId(g));
@@ -1515,7 +1519,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   const inWires = doc.wires.filter(inWire);
   // names and flags move only when what they name moves: one on a wire or pin that stays behind stays with it
   for (const l of doc.labels) if (!own.has(pkey(l.at[0], l.at[1]))) sel.delete(labelId(l));
-  for (const l of doc.labels) if ((doc.ports || []).some(p => p.name === l.name)) sel.delete(labelId(l));
+  for (const l of doc.labels) if ((doc.ports || []).some(p => p.name === l.name) || (keep || []).includes(l.name.trim())) sel.delete(labelId(l));
   for (const p of doc.power || []) if (!own.has(pkey(p.at[0], p.at[1]))) sel.delete(powerId(p));
   for (const g of doc.globals || []) if (!own.has(pkey(g.at[0], g.at[1]))) sel.delete(globalId(g));
   const inLabels = doc.labels.filter(l => sel.has(labelId(l)));
@@ -1534,7 +1538,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   for (const g of doc.globals || []) (sel.has(globalId(g)) ? inside : outside).add(topo.netOf.get(pkey(g.at[0], g.at[1]))!);
   // the ports of a sheet and the pins of sheets beside the selection stay outside too: inside a sheet, a block whose net
   // leaves only through a port was cut off from it (a nested subcircuit lost its connection, and nothing noticed)
-  const stayPts: Pt[] = [...(doc.ports || []).map(p => p.at), ...(doc.sheets || []).filter(sheetOut).flatMap(sh => (sh.pins || []).map(sp => sheetPinAt(sh, sp)))];
+  const stayPts: Pt[] = [...(doc.ports || []).map(p => p.at), ...(keep?.length ? doc.labels.filter(l => keep.includes(l.name.trim())).map(l => l.at) : []), ...(doc.sheets || []).filter(sheetOut).flatMap(sh => (sh.pins || []).map(sp => sheetPinAt(sh, sp)))];
   for (const q of stayPts) { const n = topo.netOf.get(pkey(q[0], q[1])); if (n !== undefined) outside.add(n); }
   // only the main ground counts: an isolated ground (a named domain) is not net 0
   const childHasGround = inParts.some(p => p.type === 'gnd' && !gndDomain(p.p)) || inPower.some(isGroundPower);

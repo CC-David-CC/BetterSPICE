@@ -23,7 +23,7 @@ export function openModuleDialog() {
   let proposal: ModuleProposal | null = null, error = '';
   if (!ids.length) error = 'Select the parts for the module first (drag a box around them).';
   else if (!d.parts.some(p => ids.includes(p.id)) && !(d.sheets || []).some(s => ids.includes('sh:' + s.id))) error = 'The selection holds no part or module. Select at least one (wires and labels alone cannot make a module).';
-  else { try { proposal = proposeModule(d, ids); } catch (e) { error = e instanceof Error ? e.message : String(e); } }
+  else { try { proposal = proposeModule(d, ids, C.enclosingPins()); } catch (e) { error = e instanceof Error ? e.message : String(e); } }
   moduleDraft.value = { ids, proposal, error };
   openDialog('module');
 }

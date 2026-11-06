@@ -1278,8 +1278,8 @@ export class Editor {
       html = `<b>Net ${m ? esc(m[2]) : ''}</b><span>${kind}</span><i>V</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
     } else if (h.startsWith('sh:')) {
       const sh = (doc.sheets || []).find(x => 'sh:' + x.id === h);
-      html = `<b>${esc(sh ? sh.name : h.slice(3))}</b><span>Sheet ${esc(h.slice(3))}${sh?.file ? ' · ' + esc(sh.file) : ''} · double-click to open</span>`;
-      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); html += `<i>${esc(sp.name)}</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
+      html = `<b>${esc(sh ? sh.name : h.slice(3))}</b><span>Module ${esc(h.slice(3))}${sh?.file ? ' · ' + esc(sh.file) : ''} · double-click to open · double-click a pin for its pin window</span>`;
+      for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); const mark = sp.dir === 'in' ? ' (in)' : sp.dir === 'out' ? ' (out)' : ''; html += `<i>${esc(sp.name)}${mark}</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
     } else if (h.startsWith('gr:')) {
       if (tip.classList.contains('on')) tip.classList.remove('on');
       return;
