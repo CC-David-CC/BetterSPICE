@@ -626,6 +626,9 @@ fn cmd_verify(args: &Args) -> ExitCode {
     if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "periodic") {
         println!("PASS# = periodic steady state (periodicFrom in the .verify.json): the phase of a start-up set by round-off, or of numerical chatter, does not reproduce between simulators; period, mean, rms and 2 % / 98 % levels over whole periods agree.");
     }
+    if results.iter().flat_map(|r| r.analyses.iter()).flat_map(|a| a.signals.iter()).any(|s| s.reference == "known") {
+        println!("PASS! = a known difference (knownDifferences in the .verify.json): ngspice is wrong on this signal, proved against an independent reference; ours is within the listed bound of ngspice. The reason is in the signal's diagnosis.");
+    }
     for r in &results {
         for a in &r.analyses {
             if !a.note.is_empty() {

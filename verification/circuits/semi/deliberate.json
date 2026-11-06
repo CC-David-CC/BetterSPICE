@@ -1,0 +1,10 @@
+{
+ "_note": "Operating points where BetterSPICE deliberately differs from ngspice because ngspice is wrong (proved against an independent reference). golden.json keeps ngspice's number; `value` is what the engine must give. See docs/DEVICES.md 'Deliberate differences from ngspice'.",
+ "mos_cmos_l2_tran": {
+  "OUT": {
+   "value": 5.0,
+   "ngspice": 4.964218036055422,
+   "why": "HC_N level-2 NMOS (vto 0.72 V, vbin -0.04 V) with the gate at 0 V: ngspice's vdsat quartic root is negative below the threshold and the channel conducts 47 uA (36 mV drop over the 80 ohm PMOS); with no inversion charge the current is zero, so the output is on the rail."
+  }
+ }
+}

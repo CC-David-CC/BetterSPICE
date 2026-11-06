@@ -12,7 +12,7 @@ fn trapezoidal_ringing_is_warned_and_plain_circuits_are_not() {
     let s = c.file.sim.simulate.clone().unwrap();
     let w = bs_engine::analysis::tran(&c, s.stop.unwrap(), s.max_step.unwrap_or(0.0)).unwrap();
     let d = w.diags.iter().find(|d| d.code == "W_TRAP_RINGING").unwrap_or_else(|| panic!("no warning: {:?}", w.diags));
-    assert!(d.message.contains("reversed direction") && d.fix.contains("Euler"), "{d:?}");
+    assert!(d.message.contains("numerical oscillation") && d.message.contains("not ringing in the real circuit") && d.fix.contains("Backward Euler"), "{d:?}");
     // backward Euler is damped: no ringing, no warning
     let o = SimOptions { method: bs_engine::analysis::Method::Euler, ..SimOptions::default() };
     let w = tran_with(&c, s.stop.unwrap(), s.max_step.unwrap_or(0.0), &o).unwrap();

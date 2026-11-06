@@ -98,6 +98,19 @@ pub enum Method {
     Euler,
 }
 
+impl Method {
+    /// The method a Setup (F6) value names: `trap`, `gear` or `be` (also `euler`). The built-in engine has no Gear
+    /// rule: `gear` and `be` both run its backward Euler (first order, strongly damped), so both remove the
+    /// trapezoidal rule's point-to-point oscillation; only a run in ngspice integrates with Gear itself.
+    pub fn from_setup(s: &str) -> Option<Method> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "trap" | "trapezoidal" => Some(Method::Trap),
+            "gear" | "be" | "euler" => Some(Method::Euler),
+            _ => None,
+        }
+    }
+}
+
 /// Solver settings (defaults match ngspice).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -139,6 +152,15 @@ impl Default for SimOptions {
 }
 
 impl SimOptions {
+    /// The defaults with the integration method the circuit's Setup names (`sim.simulate.method`), if any.
+    pub fn for_circuit(c: &Circuit) -> SimOptions {
+        let mut o = SimOptions::default();
+        if let Some(m) = c.file.sim.simulate.as_ref().and_then(|s| s.extra.get("method")).and_then(|v| v.as_str()).and_then(Method::from_setup) {
+            o.method = m;
+        }
+        o
+    }
+
     fn apply(&self, e: &mut Engine) {
         e.opts = Opts {
             reltol: self.reltol,
@@ -218,7 +240,7 @@ pub const MAX_TRAN_STEPS: f64 = 5e8;
 
 /// Transient from 0 to `stop` with steps no larger than `max_step`.
 pub fn tran(c: &Circuit, stop: f64, max_step: f64) -> Result<Waves, Vec<Diag>> {
-    tran_with(c, stop, max_step, &SimOptions::default())
+    tran_with(c, stop, max_step, &SimOptions::for_circuit(c))
 }
 
 pub fn tran_with(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions) -> Result<Waves, Vec<Diag>> {
@@ -352,15 +374,32 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
     w.diags = std::mem::take(&mut e.diags);
     // every accepted point was kept and the trapezoidal rule was in use: look for point-to-point ringing
     if o.max_points <= 1 && o.method == Method::Trap {
-        if let Some((name, n)) = trap_ringing(&w) {
-            w.diags.push(Diag::warning(
-                "W_TRAP_RINGING",
-                format!("{name} reversed direction at each of {n} time points in a row. That is the trapezoidal rule leaving a fast, stiff node undamped (its frequency follows the time step), a numerical artefact, not the circuit. ngspice rings the same way."),
-                "Set the integration method to Euler in Setup (F6) or lower the maximum step, and compare; add a small series resistance or a damping capacitor if the real circuit has one.",
-            ));
+        if let Some(r) = trap_ringing_at(&w) {
+            w.diags.push(trap_ringing_diag(&r));
         }
     }
     Ok(w)
+}
+
+/// Where a recorded transient shows point-to-point trapezoidal oscillation (see [`trap_ringing_at`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrapRing {
+    /// The worst node, `V(SW)`.
+    pub name: String,
+    /// Length of its longest run of consecutive reversals.
+    pub run: usize,
+    /// Time of the first and of the last point of that run (s).
+    pub t0: f64,
+    pub t1: f64,
+    /// Peak-to-peak size of the alternation inside the run (V).
+    pub pp: f64,
+}
+
+impl TrapRing {
+    /// The period of the alternation: two time points (s).
+    pub fn period(&self) -> f64 {
+        2.0 * (self.t1 - self.t0) / self.run.max(1) as f64
+    }
 }
 
 /// Trapezoidal ringing in a recorded transient: a node voltage that reverses direction at every time point for 30
@@ -369,7 +408,18 @@ pub fn tran_keep(c: &Circuit, stop: f64, max_step: f64, o: &SimOptions, keep: Op
 /// switched MOSFET's switch node). Same test as `bs_models::accurate::trap_ringing` on ngspice waves. Returns the
 /// worst node and its run length.
 pub fn trap_ringing(w: &Waves) -> Option<(String, usize)> {
-    let mut best: Option<(String, usize)> = None;
+    trap_ringing_at(w).map(|r| (r.name, r.run))
+}
+
+/// [`trap_ringing`] with where and how big. What the test does and does not flag, measured (DF, 7 November,
+/// `tests/df_ring.rs`): a lossless LC tank at 8, 20 and 50 points per period, series RLC steps at Q 2 to 200 at 20 and
+/// 50 points per period, a transformer's leakage ring at 10 and 200 points per period, and a bare switch node ringing
+/// at 12 ns with 1 ns steps are not flagged: a ring the steps resolve never reverses at consecutive points. The same
+/// switch node with a 10 ns step (about one point per ring period) is flagged: a real ring the step cannot resolve
+/// alternates from point to point and cannot be told from the numerical oscillation at that step, which is why the
+/// message tells the reader to halve the step and to compare with the ring period of the stray L and C.
+pub fn trap_ringing_at(w: &Waves) -> Option<TrapRing> {
+    let mut best: Option<TrapRing> = None;
     for s in w.series.iter().filter(|s| s.unit == "V") {
         let v = &s.values;
         if v.len() < 50 {
@@ -380,21 +430,43 @@ pub fn trap_ringing(w: &Waves) -> Option<(String, usize)> {
             continue;
         }
         let floor = ((hi - lo) * 1e-3).max(1e-3);
-        let (mut run, mut longest) = (0usize, 0usize);
+        let (mut run, mut longest, mut end) = (0usize, 0usize, 0usize);
         for k in 1..v.len() - 1 {
             let (d1, d2) = (v[k] - v[k - 1], v[k + 1] - v[k]);
             if d1 * d2 < 0.0 && d1.abs() > floor && d2.abs() > floor {
                 run += 1;
-                longest = longest.max(run);
+                if run > longest {
+                    longest = run;
+                    end = k;
+                }
             } else {
                 run = 0;
             }
         }
-        if longest >= 30 && best.as_ref().is_none_or(|b| longest > b.1) {
-            best = Some((s.name.clone(), longest));
+        if longest >= 30 && best.as_ref().is_none_or(|b| longest > b.run) {
+            let start = end + 1 - longest;
+            let pp = v[start..=end].iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &x| (a.min(x), b.max(x)));
+            best = Some(TrapRing { name: s.name.clone(), run: longest, t0: w.t.get(start).copied().unwrap_or(0.0), t1: w.t.get(end).copied().unwrap_or(0.0), pp: pp.1 - pp.0 });
         }
     }
     best
+}
+
+/// The warning for a [`TrapRing`]: what it is, what it is not, how to tell and how to remove it.
+pub fn trap_ringing_diag(r: &TrapRing) -> Diag {
+    Diag::warning(
+        "W_TRAP_RINGING",
+        format!(
+            "{} changes direction at each of {} time points in a row ({} to {}, {} peak to peak), an alternation with a period of two time steps ({}). That is numerical oscillation from the trapezoidal integration rule, not ringing in the real circuit: the rule does not damp a fast, stiff node, and the oscillation follows the time step, so it gets faster when the step gets smaller. Real ringing keeps its period in seconds. ngspice's trapezoidal rule oscillates the same way.",
+            r.name,
+            r.run,
+            crate::diag::eng(r.t0, "s"),
+            crate::diag::eng(r.t1, "s"),
+            crate::diag::eng(r.pp, "V"),
+            crate::diag::eng(r.period(), "s")
+        ),
+        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6), or lower the maximum step. To tell it from real ringing, halve the maximum step and run again: a numerical oscillation changes its period with the step or vanishes, a real one does not. A real ring that the steps resolve never reverses at every point; if the circuit has a real ring as fast as this (a stray L and C), the step must be below a tenth of its period to show it.",
+    )
 }
 
 /// AC with the circuit's `sim.ac` settings (source, fStart, fStop, ppd); missing

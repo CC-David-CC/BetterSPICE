@@ -1,5 +1,5 @@
 {
- "note": "HC_N card (level 2): Vds = 5 V through 1 Ohm, Vgs swept 0..5 V; body to source.",
+ "note": "HC_N card (level 2): Vds = 5 V through 1 Ohm, Vgs swept 0..5 V; body to source. The sweep is split at 0.75 V: below the threshold ngspice's level 2 with vmax conducts (known difference, DF).",
  "analyses": [
   {
    "type": "op"
@@ -8,8 +8,31 @@
    "type": "dc",
    "source": "VG",
    "start": 0,
+   "stop": 0.75,
+   "step": 0.025
+  },
+  {
+   "type": "dc",
+   "source": "VG",
+   "start": 0.75,
    "stop": 5,
    "step": 0.025
+  }
+ ],
+ "knownDifferences": [
+  {
+   "analysis": "dc",
+   "signal": "V(D)",
+   "bound": 6.5e-05,
+   "why": "ngspice level-2 with vmax: between vbin and the threshold its vdsat quartic root is negative and the channel conducts a falling current with no inversion charge (HC_N: 47 uA at vgs = 0). Hand charge-sheet integration (crates/bs-engine/tests/df_mos2.rs) and the engine agree that the current is zero there and agree with ngspice above the threshold.",
+   "when": "0 .. 0.75"
+  },
+  {
+   "analysis": "dc",
+   "signal": "I(VD)",
+   "bound": 6.5e-05,
+   "why": "ngspice level-2 with vmax: between vbin and the threshold its vdsat quartic root is negative and the channel conducts a falling current with no inversion charge (HC_N: 47 uA at vgs = 0). Hand charge-sheet integration (crates/bs-engine/tests/df_mos2.rs) and the engine agree that the current is zero there and agree with ngspice above the threshold.",
+   "when": "0 .. 0.75"
   }
  ]
 }

@@ -21,6 +21,7 @@ fn operating_points_match_ngspice() {
     assert!(g.len() >= 10, "golden.json has {} circuits", g.len());
     let o = SimOptions { reltol: 1e-6, ..SimOptions::default() };
     let mut bad = vec![];
+    let deliberate: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir().join("deliberate.json")).unwrap()).unwrap();
     for (name, nodes) in &g {
         let c = bs_engine::load_path(&dir().join(format!("{name}.bsc"))).unwrap_or_else(|d| panic!("{name}: {d:#?}"));
         let op = analysis::op_with(&c, &o).unwrap_or_else(|d| panic!("{name}: {d:#?}"));
@@ -28,6 +29,16 @@ fn operating_points_match_ngspice() {
             let ng = v.as_f64().unwrap();
             let k = op.net_names.iter().position(|n| n.eq_ignore_ascii_case(net)).unwrap_or_else(|| panic!("{name}: no net {net}"));
             let ours = op.node_v[k];
+            // a deliberate difference (ngspice is wrong there, deliberate.json): the engine must give the listed value,
+            // and golden.json must still hold the ngspice number it was recorded with
+            if let Some(d) = deliberate.get(name).and_then(|d| d.get(net.as_str())) {
+                let (want, was) = (d["value"].as_f64().unwrap(), d["ngspice"].as_f64().unwrap());
+                assert_eq!(was, ng, "{name} V({net}): deliberate.json lists a different ngspice value than golden.json");
+                if (ours - want).abs() > 2e-6 * want.abs().max(1.0) {
+                    bad.push(format!("{name} V({net}): ours {ours} deliberate value {want}"));
+                }
+                continue;
+            }
             // engine reltol 1e-6 against ngspice at reltol 1e-6: allow both Newton stops
             let tol = 2e-6 * ng.abs().max(1.0);
             if (ours - ng).abs() > tol {

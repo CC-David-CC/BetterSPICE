@@ -90,6 +90,7 @@ fn pfs(s: &SignalResult) -> &'static str {
     match crate::result_word(s) {
         "PASS*" => "<span class=\"pass\" title=\"passes against ngspice at reltol 1e-10\">PASS*</span>",
         "PASS~" => "<span class=\"pass\" title=\"passes the edge-aware comparison (window integrals and settled values)\">PASS~</span>",
+        "PASS!" => "<span class=\"pass\" title=\"a known difference: ngspice is wrong on this signal (see the diagnosis); ours is within the listed bound\">PASS!</span>",
         "PASS" => "<span class=\"pass\">PASS</span>",
         _ => "<span class=\"fail\">FAIL</span>",
     }

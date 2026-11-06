@@ -81,12 +81,39 @@ pub struct Spec {
     /// that is an approximation of the ngspice one by design (lumped-loss line vs LTRA).
     #[serde(rename = "tranTol")]
     pub tran_tol: Option<f64>,
+    /// Integration method for both simulators: `trap` (default), `gear` or `be`. The environment variable
+    /// `BSPICE_VERIFY_METHOD` sets it for every circuit without one (a test of what a method change does).
+    pub method: Option<String>,
     /// Free-running oscillator (multivibrator, blocking oscillator): its first transition is set by round-off, so two
     /// correct simulators start the cycle at different times. A transient signal that fails the point-by-point test
     /// is then compared from this time on by what does not depend on the phase (period, and over whole periods the
     /// mean, rms and 2 % / 98 % levels; see `periodic.rs`).
     #[serde(rename = "periodicFrom")]
     pub periodic_from: Option<f64>,
+    /// Signals on which BetterSPICE deliberately differs from ngspice because ngspice is wrong there (proved
+    /// against an independent reference, written in `why`). Such a signal that fails the ngspice comparison passes
+    /// as `PASS!` when its error stays within `bound` (an absolute bound in the signal unit, set just above the
+    /// measured difference, so a growing difference still fails). Signals not listed are compared as always.
+    #[serde(rename = "knownDifferences")]
+    pub known_differences: Vec<KnownDifference>,
+}
+
+/// One entry of [`Spec::known_differences`].
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KnownDifference {
+    /// "op", "tran", "dc" or "ac".
+    pub analysis: String,
+    /// `V(OUT)`, `I(V1)` as in the report (compared case-insensitively).
+    pub signal: String,
+    /// Only the analyses whose label contains this text (`dc VIN 0 .. 0.74`); empty = every analysis of the kind. A
+    /// sweep is split in the sidecar so that the range where ngspice is wrong is separate and the rest is compared
+    /// as always.
+    pub when: String,
+    /// Largest accepted |ours - ngspice| in the signal unit.
+    pub bound: f64,
+    /// Why ngspice is wrong and how that was proven.
+    pub why: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -444,6 +471,13 @@ thread_local! {
 }
 
 thread_local! {
+    /// Integration method of the circuit being verified (`Spec::method`, or the environment variable
+    /// `BSPICE_VERIFY_METHOD`): `trap` (default), `gear` (ngspice Gear order 2; the built-in engine runs backward
+    /// Euler) or `be` (backward Euler in both).
+    static METHOD: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+thread_local! {
     /// Transient tolerance of the circuit being verified (`Spec::tran_tol`).
     static TRAN_TOL: std::cell::Cell<f64> = const { std::cell::Cell::new(TRAN_FRAC) };
 }
@@ -459,6 +493,9 @@ fn tran_frac() -> f64 {
 
 fn opts(reltol: f64) -> SimOptions {
     let mut o = SimOptions { reltol, ..SimOptions::default() };
+    if let Some(m) = METHOD.with(|m| m.borrow().clone()).and_then(|m| bs_engine::analysis::Method::from_setup(&m)) {
+        o.method = m;
+    }
     EXTRA.with(|e| {
         for (k, v) in e.borrow().iter() {
             match k.as_str() {
@@ -576,6 +613,7 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
     EXTRA.with(|e| *e.borrow_mut() = spec.options.iter().map(|(k, v)| (k.clone(), *v)).collect());
     TRAN_TOL.with(|t| t.set(spec.tran_tol.unwrap_or(TRAN_FRAC)));
     PERIODIC_FROM.with(|p| p.set(spec.periodic_from));
+    METHOD.with(|m| *m.borrow_mut() = spec.method.clone().or_else(|| std::env::var("BSPICE_VERIFY_METHOD").ok()).filter(|m| !m.is_empty() && m != "trap"));
     for a in &spec.analyses {
         let mut ar = run_analysis(&c, a, reltol, reltol, &spec.signals);
         // ngspice gives up on some switching circuits at the suite's tight reltol ("Timestep too small" a few ns after a
@@ -604,6 +642,7 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
                 AnalysisSpec::Ac { .. } => {}
             }
         }
+        apply_known_differences(spec, a.kind(), &mut ar);
         ar.pass = ar.error.is_none() && !ar.signals.is_empty() && ar.signals.iter().all(|s| s.pass);
         if ar.error.is_none() && ar.signals.is_empty() {
             ar.error = Some(format!("{file} {}: no signal could be matched between bs-engine and ngspice.", a.label()));
@@ -612,6 +651,22 @@ pub fn verify_circuit(c: Circuit, spec: &Spec, file: &str) -> CircuitResult {
     }
     r.pass = r.error.is_none() && !r.analyses.is_empty() && r.analyses.iter().all(|a| a.pass);
     r
+}
+
+/// A signal listed in the sidecar's `knownDifferences` that failed the comparison with ngspice passes when its error
+/// is within the listed bound (reference "known": `PASS!`); beyond the bound it still fails, and says so.
+fn apply_known_differences(spec: &Spec, kind: &str, ar: &mut AnalysisResult) {
+    let label = ar.label.clone();
+    for sg in ar.signals.iter_mut().filter(|s| !s.pass && !s.max_abs.is_nan()) {
+        let Some(k) = spec.known_differences.iter().find(|k| k.analysis.eq_ignore_ascii_case(kind) && k.signal.eq_ignore_ascii_case(&sg.name) && (k.when.is_empty() || label.contains(&k.when))) else { continue };
+        if sg.max_abs <= k.bound {
+            sg.pass = true;
+            sg.reference = "known".into();
+            sg.diagnosis = format!("known difference, ngspice is wrong here (bound {}): {}", fmt(k.bound, &sg.unit), k.why);
+        } else {
+            sg.diagnosis = format!("beyond the known difference of this signal (bound {}): {}", fmt(k.bound, &sg.unit), k.why);
+        }
+    }
 }
 
 /// Looser reltols tried, in order, when ngspice cannot finish a transient at the suite reltol.
@@ -624,6 +679,11 @@ fn ngspice_stalled(ar: &AnalysisResult) -> bool {
 
 fn options_line(reltol: f64) -> String {
     let mut l = format!(".options reltol={reltol:e}");
+    match METHOD.with(|m| m.borrow().clone()).as_deref() {
+        Some("gear") => l.push_str(" method=gear"),
+        Some("be") | Some("euler") => l.push_str(" method=gear maxord=1"),
+        _ => {}
+    }
     EXTRA.with(|e| {
         for (k, v) in e.borrow().iter() {
             l.push_str(&format!(" {k}={v:e}"));
@@ -1624,6 +1684,7 @@ pub fn result_word(sg: &SignalResult) -> &'static str {
         (true, "edge") => "PASS~",
         (true, "fine") => "PASS^",
         (true, "periodic") => "PASS#",
+        (true, "known") => "PASS!",
         (true, _) => "PASS",
         _ => "FAIL",
     }
@@ -1695,4 +1756,47 @@ pub fn repo_root() -> Option<PathBuf> {
         c.extend(e.ancestors().map(|p| p.to_path_buf()));
     }
     c.into_iter().find(|p| p.join("examples").is_dir() && p.join("crates").is_dir() && p.join("Cargo.toml").is_file())
+}
+
+#[cfg(test)]
+mod known_difference_tests {
+    use super::*;
+
+    fn failing(name: &str, err: f64) -> SignalResult {
+        SignalResult { name: name.into(), unit: "V".into(), max_abs: err, pass: false, ..Default::default() }
+    }
+
+    fn spec() -> Spec {
+        Spec {
+            known_differences: vec![KnownDifference { analysis: "dc".into(), signal: "V(OUT)".into(), when: "0 .. 0.74".into(), bound: 0.04, why: "ngspice is wrong".into() }],
+            ..Default::default()
+        }
+    }
+
+    /// A listed signal inside its bound passes as `PASS!`; beyond the bound, in another analysis of the kind, on another
+    /// signal, or in another kind of analysis it keeps failing.
+    #[test]
+    fn known_difference_passes_only_inside_its_bound_signal_and_window() {
+        let sp = spec();
+        let mk = |label: &str| AnalysisResult { label: label.into(), signals: vec![failing("V(OUT)", 0.03), failing("V(IN)", 0.03), failing("V(OUT)", 0.05)], ..Default::default() };
+        let mut ar = mk("dc VIN 0 .. 0.74 step 0.02");
+        apply_known_differences(&sp, "dc", &mut ar);
+        assert!(ar.signals[0].pass && ar.signals[0].reference == "known" && result_word(&ar.signals[0]) == "PASS!");
+        assert!(ar.signals[0].diagnosis.contains("ngspice is wrong"));
+        assert!(!ar.signals[1].pass, "another signal");
+        assert!(!ar.signals[2].pass && ar.signals[2].diagnosis.contains("beyond"), "beyond the bound: {}", ar.signals[2].diagnosis);
+        let mut other = mk("dc VIN 0.74 .. 5 step 0.02");
+        apply_known_differences(&sp, "dc", &mut other);
+        assert!(other.signals.iter().all(|s| !s.pass), "another window of the sweep");
+        let mut tran = mk("tran 1 us");
+        apply_known_differences(&sp, "tran", &mut tran);
+        assert!(tran.signals.iter().all(|s| !s.pass), "another kind");
+    }
+
+    #[test]
+    fn sidecar_with_known_differences_and_method_parses() {
+        let s: Spec = serde_json::from_str(r#"{"analyses":[{"type":"op"}],"method":"gear","knownDifferences":[{"analysis":"op","signal":"V(OUT)","bound":0.04,"why":"x"}]}"#).unwrap();
+        assert_eq!(s.method.as_deref(), Some("gear"));
+        assert_eq!(s.known_differences.len(), 1);
+    }
 }

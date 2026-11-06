@@ -449,7 +449,7 @@ mod imp {
         for &k in pick.iter().flatten() {
             keep[k] = true;
         }
-        let w = e::analysis::tran_keep(&c, stop, max_step, &e::analysis::SimOptions::default(), Some(&keep)).map_err(|d| throw(&d))?;
+        let w = e::analysis::tran_keep(&c, stop, max_step, &e::analysis::SimOptions::for_circuit(&c), Some(&keep)).map_err(|d| throw(&d))?;
         let o = Object::new();
         set(&o, "t", &Float64Array::from(&w.t[..]).into());
         let out = Array::new();

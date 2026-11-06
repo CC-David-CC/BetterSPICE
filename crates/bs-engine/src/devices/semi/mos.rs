@@ -735,6 +735,7 @@ impl MosModel {
             vgsx = lvgs.max(von);
         }
         let (mut dsdvgs, mut dsdvbs);
+        let mut vdsat_clamped = false;
         if gammad > 0.0 {
             let gammd2 = gammad * gammad;
             let argv = (vgsx - vbin) / eta + phi_min_vbs;
@@ -821,6 +822,18 @@ impl MosModel {
             if jknt > 0 {
                 vdsat = xvalid * xvalid - phi_min_vbs;
             }
+            // Below the threshold (vbin < vgs < von, no `nfs`) the quartic's only positive root is the continuation of the
+            // saturation root through zero: vdsat < 0, a "saturation point" below the source potential. There is no
+            // inversion charge anywhere in the channel there (q(0) = (vgs - von) / eta < 0 and q falls with the channel
+            // voltage), so the current is zero. ngspice's mos2load.c keeps the negative vdsat and the formulas below turn
+            // it into a falling channel current (3 mA at vgs = 0.69 V for a threshold of 1.04 V; an NMOS with VTO 0.72 V
+            // conducting 47 uA at vgs = 0). That is wrong and BetterSPICE deliberately differs: vdsat is held at zero
+            // (what ngspice itself does without vmax) and the vdsat derivatives with it. See docs/DEVICES.md (MOSFET
+            // level 2).
+            if vdsat < 0.0 {
+                vdsat = 0.0;
+                vdsat_clamped = true;
+            }
         }
         // effective channel length
         let (mut bsarg, mut dbsrdb, mut bodys, mut gdbdvs) = (0.0, 0.0, 0.0, 0.0);
@@ -862,6 +875,10 @@ impl MosModel {
                 let dfundb = -vl * (1.0 + dqdsat - factor / eta) + ueff * (gdbdvs - dgdvbs * bodys / 1.5) / eta;
                 dsdvgs = -dfundg / dfunds;
                 dsdvbs = -dfundb / dfunds;
+                if vdsat_clamped {
+                    dsdvgs = 0.0;
+                    dsdvbs = 0.0;
+                }
                 if !(nsub == 0.0 || xlamda > 0.0) {
                     let argv = (lvds - vdsat).max(0.0);
                     let xls = (xlv * xlv + argv).sqrt();

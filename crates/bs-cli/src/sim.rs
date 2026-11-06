@@ -292,7 +292,14 @@ mod imp {
                         "Use a positive stop time and max step, for example stop 10m, max step 1u.",
                     )]);
                 }
-                let r = e::analysis::tran(&c, stop, max_step).map_err(conv)?;
+                // the integration method of Setup (F6): `method` in the call, else the file's sim.simulate.method (trap | gear | be)
+                let mut o = e::analysis::SimOptions::for_circuit(&c);
+                if let Some(m) = text(params, &["method"]) {
+                    o.method = e::analysis::Method::from_setup(m).ok_or_else(|| {
+                        vec![DiagJson::error("E_PARAM", format!("The integration method `{m}` is not one of trap, gear, be."), "Use method trap, gear or be (the built-in engine runs gear as backward Euler).")]
+                    })?;
+                }
+                let r = e::analysis::tran_with(&c, stop, max_step, &o).map_err(conv)?;
                 ser(&r, "tran")
             }
             "ac" => {
