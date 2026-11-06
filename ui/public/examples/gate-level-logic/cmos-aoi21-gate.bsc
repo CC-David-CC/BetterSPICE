@@ -49,6 +49,6 @@
     {"label":"Y","kind":"v","at":[15,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,56],"text":"Y = NOT(A AND B OR C): low whenever C = 1 or both A and B are 1.","size":0.5}
+    {"kind":"text","at":[6,56],"text":"Y = NOT(A AND B OR C): low whenever C = 1 or both A and B are 1."}
   ]
 }

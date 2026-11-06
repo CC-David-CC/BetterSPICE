@@ -41,6 +41,6 @@
     {"label":"V load","kind":"v","at":[12,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"Iload = 0.5 A, then 1.48 A at 5 ms. Vout = Iload x Rs x Ro / Rg: 2.35 V then 6.96 V, ground referenced.","size":0.5}
+    {"kind":"text","at":[6,42],"text":"Iload = 0.5 A, then 1.48 A at 5 ms. Vout = Iload x Rs x Ro / Rg: 2.35 V then 6.96 V, ground referenced."}
   ]
 }

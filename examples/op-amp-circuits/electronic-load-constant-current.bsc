@@ -31,6 +31,6 @@
     {"label":"V set","kind":"v","at":[11,34]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2 A\nafterwards, while V drain moves with the source.","size":0.5}
+    {"kind":"text","at":[6,45],"text":"Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2 A\nafterwards, while V drain moves with the source."}
   ]
 }

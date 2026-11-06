@@ -55,6 +55,6 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"The secondary is one winding with taps (3 + 4 + 6 turns, ground at the bottom). J12 / J9 / J5 choose the tap that feeds D1:\neach turn above ground gives about 0.96 V at the output, so the jumper sets 12 V, 9 V or 5 V. Close one jumper (1 mΩ), open the others (1 GΩ).","size":0.5}
+    {"kind":"text","at":[2,-4],"text":"The secondary is one winding with taps (3 + 4 + 6 turns, ground at the bottom). J12 / J9 / J5 choose the tap that feeds D1:\neach turn above ground gives about 0.96 V at the output, so the jumper sets 12 V, 9 V or 5 V. Close one jumper (1 mΩ), open the others (1 GΩ)."}
   ]
 }

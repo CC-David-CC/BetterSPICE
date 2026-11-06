@@ -46,6 +46,6 @@
     {"label":"I diode","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"One winding, two sections (10 + 10 turns): input on the bottom end, switch on the tap, diode on the top end.\nOn: only the lower half is driven. Off: the whole winding discharges into the output, so the gain is 1 + D n / (1 - D) with n = 2.","size":0.5}
+    {"kind":"text","at":[2,-4],"text":"One winding, two sections (10 + 10 turns): input on the bottom end, switch on the tap, diode on the top end.\nOn: only the lower half is driven. Off: the whole winding discharges into the output, so the gain is 1 + D n / (1 - D) with n = 2."}
   ]
 }

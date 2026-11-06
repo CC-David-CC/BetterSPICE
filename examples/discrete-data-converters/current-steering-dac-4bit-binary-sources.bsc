@@ -86,6 +86,6 @@
     {"label":"Q0","kind":"v","at":[18,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"V out = 0.1 V x code and V dump = 1.5 V - V out: the source currents are only steered, never switched off.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"V out = 0.1 V x code and V dump = 1.5 V - V out: the source currents are only steered, never switched off."}
   ]
 }

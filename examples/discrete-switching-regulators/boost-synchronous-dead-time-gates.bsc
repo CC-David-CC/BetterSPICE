@@ -76,6 +76,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"LX turns the N switch on, PX the P rectifier; they are never high together (dead time from the delayed PWM).","size":0.5}
+    {"kind":"text","at":[6,45],"text":"LX turns the N switch on, PX the P rectifier; they are never high together (dead time from the delayed PWM)."}
   ]
 }

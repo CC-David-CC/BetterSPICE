@@ -88,6 +88,6 @@
     {"label":"R0","kind":"v","at":[21,34]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,59],"text":"Controller outputs: trial code B7..B0 (to the ladder) and result register R7..R0 (updated after the eighth comparison).\nA conversion takes 10 clocks of 200 kHz (50 us). The result for VIN = 1.30 V is floor(1.30 / 5 x 256) = 66.","size":0.5}
+    {"kind":"text","at":[6,59],"text":"Controller outputs: trial code B7..B0 (to the ladder) and result register R7..R0 (updated after the eighth comparison).\nA conversion takes 10 clocks of 200 kHz (50 us). The result for VIN = 1.30 V is floor(1.30 / 5 x 256) = 66."}
   ]
 }

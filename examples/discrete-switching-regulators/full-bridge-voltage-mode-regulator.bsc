@@ -102,6 +102,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,53],"text":"V left leg and V right leg are in antiphase; the primary (PA to RA) sees +48 V, 0, -48 V, 0.","size":0.5}
+    {"kind":"text","at":[4,53],"text":"V left leg and V right leg are in antiphase; the primary (PA to RA) sees +48 V, 0, -48 V, 0."}
   ]
 }

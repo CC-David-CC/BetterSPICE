@@ -54,6 +54,6 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[6,48],"text":"Four windings on one core: 24 turns primary, 12 + 12 + 5 turns secondaries. The dots of the two positive outputs are on ground,\nthe dot of the -12 V winding is on its diode (cathode on the dot): the winding gives a negative rail.","size":0.5}
+    {"kind":"text","at":[6,48],"text":"Four windings on one core: 24 turns primary, 12 + 12 + 5 turns secondaries. The dots of the two positive outputs are on ground,\nthe dot of the -12 V winding is on its diode (cathode on the dot): the winding gives a negative rail."}
   ]
 }

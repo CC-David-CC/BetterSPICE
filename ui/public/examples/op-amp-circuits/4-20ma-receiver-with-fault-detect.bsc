@@ -43,6 +43,6 @@
     {"label":"V fault","kind":"v","at":[27,26]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"V out = 1.25 x (V(SENSE) - 1 V) for 4-20 mA; FAULT goes high while the loop current is below 3.6 mA.","size":0.5}
+    {"kind":"text","at":[6,38],"text":"V out = 1.25 x (V(SENSE) - 1 V) for 4-20 mA; FAULT goes high while the loop current is below 3.6 mA."}
   ]
 }

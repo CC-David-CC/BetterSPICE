@@ -44,6 +44,6 @@
     {"label":"V hum","kind":"v","at":[8,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,48],"text":"Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted: 5 V of 1 kHz hum on both inputs.\nV O1 (matched) shows a clean 100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about 46 mV on top.","size":0.5}
+    {"kind":"text","at":[6,48],"text":"Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted: 5 V of 1 kHz hum on both inputs.\nV O1 (matched) shows a clean 100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about 46 mV on top."}
   ]
 }

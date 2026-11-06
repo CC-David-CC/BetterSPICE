@@ -78,6 +78,6 @@
     {"label":"B0","kind":"v","at":[18,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"The counter code (B7..B0) is the conversion result at every moment. V DAC follows VIN with a one-count dither around it.","size":0.5}
+    {"kind":"text","at":[6,42],"text":"The counter code (B7..B0) is the conversion result at every moment. V DAC follows VIN with a one-count dither around it."}
   ]
 }

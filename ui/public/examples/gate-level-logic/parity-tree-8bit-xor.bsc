@@ -55,6 +55,6 @@
     {"label":"PAR","kind":"v","at":[38,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"PAR = 1 for an odd number of ones in D0..D7. Tree depth 3 instead of 7 for a chain of XOR gates.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"PAR = 1 for an odd number of ones in D0..D7. Tree depth 3 instead of 7 for a chain of XOR gates."}
   ]
 }

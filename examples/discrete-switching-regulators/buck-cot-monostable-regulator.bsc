@@ -78,6 +78,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,56],"text":"Each trigger starts one fixed pulse (V pulse, about 2 us); U3 shifts it to 12 V for the P-channel gate. EN rises 10 us after start-up to give\nthe one-shot its first rising edge; nQ lets it retrigger itself while the output is still low.","size":0.5}
+    {"kind":"text","at":[6,56],"text":"Each trigger starts one fixed pulse (V pulse, about 2 us); U3 shifts it to 12 V for the P-channel gate. EN rises 10 us after start-up to give\nthe one-shot its first rising edge; nQ lets it retrigger itself while the output is still low."}
   ]
 }

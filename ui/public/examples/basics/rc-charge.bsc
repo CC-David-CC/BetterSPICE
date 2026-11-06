@@ -22,5 +22,8 @@
     {"label":"V in","kind":"v","at":[4,2]},
     {"label":"V C1","kind":"v","at":[16,2]},
     {"label":"I C1","kind":"i","part":"C1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,-1],"text":"V1 swings 0 to 5 V and drives R1 and C1.\nC1 charges and discharges through R1: tau = R x C = 1 ms.","explain":true}
   ]
 }

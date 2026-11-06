@@ -63,6 +63,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"Clock sets the latch (switch on); V sense (0.1 ohm x inductor current) crossing V cp resets it. Inductor current peaks near 2 A.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"Clock sets the latch (switch on); V sense (0.1 ohm x inductor current) crossing V cp resets it. Inductor current peaks near 2 A."}
   ]
 }

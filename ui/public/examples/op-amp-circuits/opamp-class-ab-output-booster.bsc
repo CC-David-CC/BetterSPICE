@@ -41,6 +41,6 @@
     {"label":"V out","kind":"v","at":[27,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"V drive (op-amp output) jumps across the 1.2 V dead zone of the pair; V out is a clean 1 V sine, gain 1 + RF / RG = 2.","size":0.5}
+    {"kind":"text","at":[6,36],"text":"V drive (op-amp output) jumps across the 1.2 V dead zone of the pair; V out is a clean 1 V sine, gain 1 + RF / RG = 2."}
   ]
 }

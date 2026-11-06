@@ -59,6 +59,6 @@
     {"label":"I M1","kind":"i","part":"M1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"V drain peaks at Vin plus the reflected output plus the clamp voltage; V comp is the duty control.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"V drain peaks at Vin plus the reflected output plus the clamp voltage; V comp is the duty control."}
   ]
 }

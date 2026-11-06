@@ -38,6 +38,6 @@
     {"label":"V two","kind":"v","at":[43,29]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"Both outputs have gain 1000 at low frequency (1 mV in, 1 V out at 500 Hz).\nAC analysis: V one is -3 dB at about 1 kHz, V two at about 20 kHz. Splitting gain across stages buys bandwidth.","size":0.5}
+    {"kind":"text","at":[6,43],"text":"Both outputs have gain 1000 at low frequency (1 mV in, 1 V out at 500 Hz).\nAC analysis: V one is -3 dB at about 1 kHz, V two at about 20 kHz. Splitting gain across stages buys bandwidth."}
   ]
 }

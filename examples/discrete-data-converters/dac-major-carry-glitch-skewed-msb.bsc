@@ -56,6 +56,6 @@
     {"label":"B3D","kind":"v","at":[27,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"B3D is the MSB 3 us behind the other bits. At the 7 to 8 step V dac dips to about 0 V for those 3 us: the glitch.","size":0.5}
+    {"kind":"text","at":[6,38],"text":"B3D is the MSB 3 us behind the other bits. At the 7 to 8 step V dac dips to about 0 V for those 3 us: the glitch."}
   ]
 }

@@ -35,6 +35,6 @@
     {"label":"V supply","kind":"v","at":[8,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"Vout = Vz x (1 + R2 / R1). The zener current comes from Vout through RB, not from the\nsupply: V out hardly follows the supply sweep.","size":0.5}
+    {"kind":"text","at":[6,42],"text":"Vout = Vz x (1 + R2 / R1). The zener current comes from Vout through RB, not from the\nsupply: V out hardly follows the supply sweep."}
   ]
 }

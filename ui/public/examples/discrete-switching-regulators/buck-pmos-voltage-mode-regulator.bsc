@@ -51,6 +51,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"Soft start: V ref ramps over 3 ms. The integrator (R1 and Cc) trims the duty until V out = 5.0 V;\nV comp is the duty control (comparator against the 0-5 V sawtooth), V sw the switch node, I L1 the inductor current.","size":0.5}
+    {"kind":"text","at":[6,43],"text":"Soft start: V ref ramps over 3 ms. The integrator (R1 and Cc) trims the duty until V out = 5.0 V;\nV comp is the duty control (comparator against the 0-5 V sawtooth), V sw the switch node, I L1 the inductor current."}
   ]
 }

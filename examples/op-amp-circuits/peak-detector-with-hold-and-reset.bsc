@@ -54,6 +54,6 @@
     {"label":"V reset","kind":"v","at":[37,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"A1 + D1 + CH: peak detector with no diode drop. SR resets it, SG also grounds the input during the reset.\nAt 5 ms the input halves (SA) and V PK stays at 1 V; after the reset at 8 ms it follows the new, lower peak.","size":0.5}
+    {"kind":"text","at":[6,40],"text":"A1 + D1 + CH: peak detector with no diode drop. SR resets it, SG also grounds the input during the reset.\nAt 5 ms the input halves (SA) and V PK stays at 1 V; after the reset at 8 ms it follows the new, lower peak."}
   ]
 }

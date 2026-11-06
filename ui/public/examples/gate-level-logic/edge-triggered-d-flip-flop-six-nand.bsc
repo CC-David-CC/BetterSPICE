@@ -43,6 +43,6 @@
     {"label":"QB","kind":"v","at":[22,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,49],"text":"Rising edges at 0, 2, 4, 6 ms. D is 0, 1, 0, 1 at those edges, so Q goes 0, 1, 0, 1 and holds in between,\neven though D glitches high between the edges at 3.3 ms.","size":0.5}
+    {"kind":"text","at":[6,49],"text":"Rising edges at 0, 2, 4, 6 ms. D is 0, 1, 0, 1 at those edges, so Q goes 0, 1, 0, 1 and holds in between,\neven though D glitches high between the edges at 3.3 ms."}
   ]
 }

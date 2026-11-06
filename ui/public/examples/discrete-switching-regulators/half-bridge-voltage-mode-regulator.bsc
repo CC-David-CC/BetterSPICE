@@ -95,6 +95,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,57],"text":"V sw alternates between 24 V and 0, the primary (V primary) sees +-12 V because C3 blocks the DC.","size":0.5}
+    {"kind":"text","at":[4,57],"text":"V sw alternates between 24 V and 0, the primary (V primary) sees +-12 V because C3 blocks the DC."}
   ]
 }

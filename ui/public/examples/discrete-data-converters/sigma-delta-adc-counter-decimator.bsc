@@ -75,6 +75,6 @@
     {"label":"B0","kind":"v","at":[57,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,50],"text":"Zeros of the bit stream are counted (gated with the inverted clock to avoid glitches); RST clears the counter every 1 ms.\nRead B7..B0 at the end of each 1 ms window: about 256 x Vin / 5 V.","size":0.5}
+    {"kind":"text","at":[6,50],"text":"Zeros of the bit stream are counted (gated with the inverted clock to avoid glitches); RST clears the counter every 1 ms.\nRead B7..B0 at the end of each 1 ms window: about 256 x Vin / 5 V."}
   ]
 }

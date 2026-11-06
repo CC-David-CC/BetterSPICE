@@ -69,6 +69,6 @@
     {"label":"I M1","kind":"i","part":"M1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,50],"text":"V sense (0.2 ohm x primary current) rising to V cp ends each on-time. The clamp D2 / C2 / R2 absorbs the leakage spike.","size":0.5}
+    {"kind":"text","at":[6,50],"text":"V sense (0.2 ohm x primary current) rising to V cp ends each on-time. The clamp D2 / C2 / R2 absorbs the leakage spike."}
   ]
 }

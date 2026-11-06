@@ -75,6 +75,6 @@
     {"label":"B0","kind":"v","at":[18,32]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"R-2R ladder: R = 100 k, 2R = 200 k. VOUT = 5 V x code / 256, where code = B7..B0 from the counter.","size":0.5}
+    {"kind":"text","at":[6,51],"text":"R-2R ladder: R = 100 k, 2R = 200 k. VOUT = 5 V x code / 256, where code = B7..B0 from the counter."}
   ]
 }

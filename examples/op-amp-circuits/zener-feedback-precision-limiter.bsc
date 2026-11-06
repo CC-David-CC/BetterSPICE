@@ -28,6 +28,6 @@
     {"label":"V out","kind":"v","at":[26,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,31],"text":"Linear up to about 3 V of input; beyond that the zeners clamp the output near +-5.9 V (Vz 5.1 V + one\nforward drop).","size":0.5}
+    {"kind":"text","at":[6,31],"text":"Linear up to about 3 V of input; beyond that the zeners clamp the output near +-5.9 V (Vz 5.1 V + one\nforward drop)."}
   ]
 }

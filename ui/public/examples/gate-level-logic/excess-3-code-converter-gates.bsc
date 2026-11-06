@@ -49,6 +49,6 @@
     {"label":"Y3","kind":"v","at":[52,41]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,46],"text":"Y = X + 3 for X = 0..9 (the counter runs on to 15, where the code is not defined).","size":0.5}
+    {"kind":"text","at":[6,46],"text":"Y = X + 3 for X = 0..9 (the counter runs on to 15, where the code is not defined)."}
   ]
 }

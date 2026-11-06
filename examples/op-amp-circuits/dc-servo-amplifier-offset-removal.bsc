@@ -35,6 +35,6 @@
     {"label":"V servo","kind":"v","at":[12,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"Without the servo V out would be 0.505 V of DC plus the signal. V servo drifts to about -0.5 V and cancels it (time constant 0.1 s).","size":0.5}
+    {"kind":"text","at":[6,36],"text":"Without the servo V out would be 0.505 V of DC plus the signal. V servo drifts to about -0.5 V and cancels it (time constant 0.1 s)."}
   ]
 }

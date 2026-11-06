@@ -50,6 +50,6 @@
     {"label":"V O2","kind":"v","at":[37,26]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"Bridge midpoints sit at 2.5 V (common mode); the signal on top of them is only 2.5 mV.\nV out is 101 x the difference, around 0 V: the common mode is gone. Try RG = 100 ohm for gain 501.","size":0.5}
+    {"kind":"text","at":[6,38],"text":"Bridge midpoints sit at 2.5 V (common mode); the signal on top of them is only 2.5 mV.\nV out is 101 x the difference, around 0 V: the common mode is gone. Try RG = 100 ohm for gain 501."}
   ]
 }

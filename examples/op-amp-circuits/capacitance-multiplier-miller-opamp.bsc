@@ -36,6 +36,6 @@
     {"label":"V plain","kind":"v","at":[16,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"V in reaches half of the 0.1 V step with tau = 0.505 ms (Ceff = 101 nF); V plain, the same network with a real 1 nF, takes 5 us.","size":0.5}
+    {"kind":"text","at":[6,36],"text":"V in reaches half of the 0.1 V step with tau = 0.505 ms (Ceff = 101 nF); V plain, the same network with a real 1 nF, takes 5 us."}
   ]
 }

@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Circuit, dumpBsc, slugify } from './lib/build.mjs';
 import { checkCircuit } from './lib/check.mjs';
+import { withNotes } from './lib/notes.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const src = join(root, 'examples/_src');
@@ -59,6 +60,7 @@ for (const c of all) {
   const dir = slugify(m.category), file = `${dir}/${m.slug}.bsc`;
   // 24 older examples carry a hand-added sim.ac sweep spec that their generators lack: keep it when rebuilding (CK)
   if (!doc.sim?.ac) { try { const old = JSON.parse(readFileSync(join(root, 'examples', file), 'utf8')); if (old.sim?.ac) doc.sim = { ...doc.sim, ac: old.sim.ac }; } catch { /* new file */ } }
+  withNotes(doc, dir, m.slug); // explanatory text from examples/_notes, so a rebuild keeps it
   for (const base of [join(root, 'examples'), join(root, 'ui/public/examples')]) {
     mkdirSync(join(base, dir), { recursive: true });
     for (let k = 0; ; k++) { try { writeFileSync(join(base, file), dumpBsc(doc)); break; } catch (e) { if (k >= 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } // a dev server may hold the file for a moment

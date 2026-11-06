@@ -46,6 +46,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,41],"text":"V fb moves inside the +-25 mV comparator band around 2.5 V; the switch follows it (V sw), the output sits at 5 V.","size":0.5}
+    {"kind":"text","at":[6,41],"text":"V fb moves inside the +-25 mV comparator band around 2.5 V; the switch follows it (V sw), the output sits at 5 V."}
   ]
 }

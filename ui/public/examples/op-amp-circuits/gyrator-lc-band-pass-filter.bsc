@@ -30,6 +30,6 @@
     {"label":"V a","kind":"v","at":[16,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,30],"text":"Z(A) = R1 (1 + s R2 C1) / (1 + s R1 C1) is R1 in series with L = R1 R2 C1 = 1 H below 16 kHz. f0 = 1 / (2 pi sqrt(L CT)) = 159 Hz.","size":0.5}
+    {"kind":"text","at":[6,30],"text":"Z(A) = R1 (1 + s R2 C1) / (1 + s R1 C1) is R1 in series with L = R1 R2 C1 = 1 H below 16 kHz. f0 = 1 / (2 pi sqrt(L CT)) = 159 Hz."}
   ]
 }

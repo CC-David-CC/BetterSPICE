@@ -86,6 +86,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,43],"text":"Drain A and drain B pulse alternately (toggle flip-flop); each switch conducts at most half of the 200 kHz PWM periods.","size":0.5}
+    {"kind":"text","at":[8,43],"text":"Drain A and drain B pulse alternately (toggle flip-flop); each switch conducts at most half of the 200 kHz PWM periods."}
   ]
 }

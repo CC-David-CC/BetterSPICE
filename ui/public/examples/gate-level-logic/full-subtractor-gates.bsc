@@ -46,6 +46,6 @@
     {"label":"BOUT","kind":"v","at":[38,29]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"D = A xor B xor Bin; Bout = NOT(A)·B + NOT(A xor B)·Bin. Compare with the full adder: only NOT(A) differs.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"D = A xor B xor Bin; Bout = NOT(A)·B + NOT(A xor B)·Bin. Compare with the full adder: only NOT(A) differs."}
   ]
 }

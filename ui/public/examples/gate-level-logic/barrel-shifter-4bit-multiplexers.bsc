@@ -64,6 +64,6 @@
     {"label":"Y3","kind":"v","at":[52,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"Stage 1 shifts left by S0 (M = D << S0), stage 2 by 2 x S1: Y = (1011b << (S0 + 2 S1)) and 1111b, zeros in from the right.","size":0.5}
+    {"kind":"text","at":[6,42],"text":"Stage 1 shifts left by S0 (M = D << S0), stage 2 by 2 x S1: Y = (1011b << (S0 + 2 S1)) and 1111b, zeros in from the right."}
   ]
 }

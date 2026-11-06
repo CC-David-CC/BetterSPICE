@@ -72,6 +72,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"HX (high-side drive) and LX (low-side drive) never overlap: AND and NOR of PWM with its delayed copy.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"HX (high-side drive) and LX (low-side drive) never overlap: AND and NOR of PWM with its delayed copy."}
   ]
 }

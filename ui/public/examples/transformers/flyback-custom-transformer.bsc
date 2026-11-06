@@ -42,6 +42,6 @@
     {"label":"I secondary","kind":"i","part":"T1","pin":3}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"Dots: the primary dot (P1) is on the supply, the secondary dot (S1) on ground and the diode on S2,\nso D1 blocks while M1 is on and conducts after it opens (flyback).","size":0.5}
+    {"kind":"text","at":[2,-4],"text":"Dots: the primary dot (P1) is on the supply, the secondary dot (S1) on ground and the diode on S2,\nso D1 blocks while M1 is on and conducts after it opens (flyback)."}
   ]
 }

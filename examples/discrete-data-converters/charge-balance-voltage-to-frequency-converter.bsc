@@ -63,6 +63,6 @@
     {"label":"QM","kind":"v","at":[45,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"Each pulse of QM (about 20 us) removes 50 uA x 20 us = 1 nC from the integrator. f = (Vin / 100k) / (50 uA x tw).\nVin steps 1 V, 2 V, 3 V every 5 ms; the pulse rate follows 9.5 kHz, 19.0 kHz, 28.6 kHz.","size":0.5}
+    {"kind":"text","at":[6,43],"text":"Each pulse of QM (about 20 us) removes 50 uA x 20 us = 1 nC from the integrator. f = (Vin / 100k) / (50 uA x tw).\nVin steps 1 V, 2 V, 3 V every 5 ms; the pulse rate follows 9.5 kHz, 19.0 kHz, 28.6 kHz."}
   ]
 }

@@ -68,6 +68,6 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,49],"text":"The two inductor currents are staggered by half a period; each carries about 1.2 A of the 2.4 A input current (12 W at 5 V).","size":0.5}
+    {"kind":"text","at":[6,49],"text":"The two inductor currents are staggered by half a period; each carries about 1.2 A of the 2.4 A input current (12 W at 5 V)."}
   ]
 }

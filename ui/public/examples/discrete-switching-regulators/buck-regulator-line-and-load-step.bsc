@@ -58,6 +58,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"Line step 12 V to 15 V at 4 ms, load step 1 A to 2 A at 8 ms. V out jumps to about 7 V after the line step (no feed-forward) and dips to 4.45 V after the load step, then the integrator restores 5.0 V.","size":0.5}
+    {"kind":"text","at":[6,43],"text":"Line step 12 V to 15 V at 4 ms, load step 1 A to 2 A at 8 ms. V out jumps to about 7 V after the line step (no feed-forward) and dips to 4.45 V after the load step, then the integrator restores 5.0 V."}
   ]
 }

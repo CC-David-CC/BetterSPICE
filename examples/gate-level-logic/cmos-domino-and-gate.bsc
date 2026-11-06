@@ -53,6 +53,6 @@
     {"label":"Y","kind":"v","at":[22,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"CLK low: precharge (X = 5 V). CLK high: evaluate - X falls only when A and B are both high, so Y = A AND\nB.\nA and B change in the middle of the precharge phase, never during evaluate.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"CLK low: precharge (X = 5 V). CLK high: evaluate - X falls only when A and B are both high, so Y = A AND\nB.\nA and B change in the middle of the precharge phase, never during evaluate."}
   ]
 }

@@ -46,6 +46,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,39],"text":"LED current = V(sense) / 0.5 ohm: the comparator keeps it at 0.4 A on average, whatever the LEDs' forward voltage.","size":0.5}
+    {"kind":"text","at":[6,39],"text":"LED current = V(sense) / 0.5 ohm: the comparator keeps it at 0.4 A on average, whatever the LEDs' forward voltage."}
   ]
 }

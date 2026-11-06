@@ -29,6 +29,6 @@
     {"label":"V out","kind":"v","at":[26,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05 Hz, 500.5 Hz, 2122 Hz). Gain at 1 kHz is about\n10 (20 dB).","size":0.5}
+    {"kind":"text","at":[6,36],"text":"Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05 Hz, 500.5 Hz, 2122 Hz). Gain at 1 kHz is about\n10 (20 dB)."}
   ]
 }

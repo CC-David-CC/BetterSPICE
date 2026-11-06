@@ -48,6 +48,6 @@
     {"label":"I bias","kind":"i","part":"D2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"The bias winding (20 turns, dot on ground) is rectified by D2 to the controller rail VB. R5 starts the rail from the input;\nonce the converter runs the winding takes over, and VB follows the output: 20 turns x about 1 V, plus the leakage-spike charge.","size":0.5}
+    {"kind":"text","at":[6,40],"text":"The bias winding (20 turns, dot on ground) is rectified by D2 to the controller rail VB. R5 starts the rail from the input;\nonce the converter runs the winding takes over, and VB follows the output: 20 turns x about 1 V, plus the leakage-spike charge."}
   ]
 }

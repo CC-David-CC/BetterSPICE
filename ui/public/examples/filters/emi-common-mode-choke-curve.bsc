@@ -35,6 +35,6 @@
     {"label":"V out (no choke)","kind":"v","at":[20,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-3.4],"text":"Both windings of L1 carry the noise in the same direction (common mode): the impedance curve of the choke sets the attenuation.\nAnalysis, AC: V(OUTA) against V(OUTB). Live: a 5 MHz sine. Choke: Bourns SRF4530A-220Y, curves read from its datasheet graph (approximate).","size":0.5}
+    {"kind":"text","at":[2,-3.4],"text":"Both windings of L1 carry the noise in the same direction (common mode): the impedance curve of the choke sets the attenuation.\nAnalysis, AC: V(OUTA) against V(OUTB). Live: a 5 MHz sine. Choke: Bourns SRF4530A-220Y, curves read from its datasheet graph (approximate)."}
   ]
 }

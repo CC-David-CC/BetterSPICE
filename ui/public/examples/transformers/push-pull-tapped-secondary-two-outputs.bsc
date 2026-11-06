@@ -61,6 +61,6 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"One secondary, four 5-turn sections, centre tap on ground: the ends (10 turns) feed the high output through D1 / D2,\nthe taps (5 turns) feed the low output through D3 / D4. Both outputs are open loop: they share the same volts per turn.","size":0.5}
+    {"kind":"text","at":[6,38],"text":"One secondary, four 5-turn sections, centre tap on ground: the ends (10 turns) feed the high output through D1 / D2,\nthe taps (5 turns) feed the low output through D3 / D4. Both outputs are open loop: they share the same volts per turn."}
   ]
 }

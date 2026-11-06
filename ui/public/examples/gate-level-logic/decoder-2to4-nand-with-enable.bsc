@@ -51,6 +51,6 @@
     {"label":"Y3","kind":"v","at":[28,45]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,59],"text":"Exactly one output is low while EN = 1: Y0 for AB = 00, Y1 for 01 (A = 1), Y2 for 10, Y3 for 11.","size":0.5}
+    {"kind":"text","at":[6,59],"text":"Exactly one output is low while EN = 1: Y0 for AB = 00, Y1 for 01 (A = 1), Y2 for 10, Y3 for 11."}
   ]
 }

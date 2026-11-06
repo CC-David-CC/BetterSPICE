@@ -31,6 +31,6 @@
     {"label":"V out","kind":"v","at":[20,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,30],"text":"Each 60 us test: acquire 0 V (16 us), then the input jumps to 2 V and the switch closes for 1, 2 or 5\nus. V out is the held value.","size":0.5}
+    {"kind":"text","at":[6,30],"text":"Each 60 us test: acquire 0 V (16 us), then the input jumps to 2 V and the switch closes for 1, 2 or 5\nus. V out is the held value."}
   ]
 }

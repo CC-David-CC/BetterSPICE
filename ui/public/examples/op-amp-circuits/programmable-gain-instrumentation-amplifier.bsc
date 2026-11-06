@@ -73,6 +73,6 @@
     {"label":"V o1","kind":"v","at":[45,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"Gain = 1 + 50 k / RG: 11, 21, 51, 101 for RG = 5 k, 2.5 k, 1 k, 500 ohm, selected 3 ms each. The 2.5 V common mode is rejected.","size":0.5}
+    {"kind":"text","at":[6,51],"text":"Gain = 1 + 50 k / RG: 11, 21, 51, 101 for RG = 5 k, 2.5 k, 1 k, 500 ohm, selected 3 ms each. The 2.5 V common mode is rejected."}
   ]
 }

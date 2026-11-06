@@ -60,6 +60,6 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"The primary is one winding (24 turns) between the two bridge legs, in series with a 2.2 µF blocking capacitor; the centre tap of the 10 + 10 turn secondary is on ground.\nM1 + M4 give +48 V, M2 + M3 give -48 V across it; the dot is at the SWA end of the primary and at XA on the secondary.","size":0.5}
+    {"kind":"text","at":[2,-4],"text":"The primary is one winding (24 turns) between the two bridge legs, in series with a 2.2 µF blocking capacitor; the centre tap of the 10 + 10 turn secondary is on ground.\nM1 + M4 give +48 V, M2 + M3 give -48 V across it; the dot is at the SWA end of the primary and at XA on the secondary."}
   ]
 }

@@ -37,6 +37,6 @@
     {"label":"V drain","kind":"v","at":[37,10]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,31],"text":"Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin = 0, 2.5, 5 V. 250 ohm is the receiver in the loop.","size":0.5}
+    {"kind":"text","at":[6,31],"text":"Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin = 0, 2.5, 5 V. 250 ohm is the receiver in the loop."}
   ]
 }

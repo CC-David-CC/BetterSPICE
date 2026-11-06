@@ -73,6 +73,6 @@
     {"label":"B7","kind":"v","at":[67,33]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,48],"text":"RAMP rises 1 V per ms after the 0.2 ms clear pulse. The counter counts 20 kHz clocks until RAMP passes VIN: N = 20 x VIN.","size":0.5}
+    {"kind":"text","at":[6,48],"text":"RAMP rises 1 V per ms after the 0.2 ms clear pulse. The counter counts 20 kHz clocks until RAMP passes VIN: N = 20 x VIN."}
   ]
 }

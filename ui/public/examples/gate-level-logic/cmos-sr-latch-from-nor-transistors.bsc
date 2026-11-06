@@ -50,6 +50,6 @@
     {"label":"QB","kind":"v","at":[12,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"S pulses at 0.5 ms and 4.0 ms (set), R at 2.5 ms and 4.6 ms (reset). Q holds its value between pulses; QB is always the opposite.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"S pulses at 0.5 ms and 4.0 ms (set), R at 2.5 ms and 4.6 ms (reset). Q holds its value between pulses; QB is always the opposite."}
   ]
 }

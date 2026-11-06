@@ -1,0 +1,5 @@
+{
+  "rc-charge": [
+    { "at": [4, -1], "text": "V1 swings 0 to 5 V and drives R1 and C1.\nC1 charges and discharges through R1: tau = R x C = 1 ms." }
+  ]
+}

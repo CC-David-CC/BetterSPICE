@@ -26,6 +26,6 @@
     {"label":"V out","kind":"v","at":[26,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,31],"text":"H(s) = -(Rf / R1) / (1 + s Rf Cf): -20 dB... DC gain 20 dB, -3 dB at 1 kHz, then -20 dB per decade.","size":0.5}
+    {"kind":"text","at":[6,31],"text":"H(s) = -(Rf / R1) / (1 + s Rf Cf): -20 dB... DC gain 20 dB, -3 dB at 1 kHz, then -20 dB per decade."}
   ]
 }

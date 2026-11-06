@@ -51,6 +51,6 @@
     {"label":"I reset","kind":"i","part":"T1","pin":2}
   ],
   "graphics": [
-    {"kind":"text","at":[2,-4],"text":"The reset winding (dot on ground, other end through D3 to the supply) conducts while M1 is off,\nand takes as many volt-seconds back as the on-time put in: duty must stay below 0.5.","size":0.5}
+    {"kind":"text","at":[2,-4],"text":"The reset winding (dot on ground, other end through D3 to the supply) conducts while M1 is off,\nand takes as many volt-seconds back as the on-time put in: duty must stay below 0.5."}
   ]
 }

@@ -61,6 +61,6 @@
     {"label":"T3","kind":"v","at":[22,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,50],"text":"Code 0..3 for VIN in 0-1.25, 1.25-2.5, 2.5-3.75, 3.75-5 V; the input sits at 0.625, 1.875, 3.125, 4.375 V in turn.","size":0.5}
+    {"kind":"text","at":[6,50],"text":"Code 0..3 for VIN in 0-1.25, 1.25-2.5, 2.5-3.75, 3.75-5 V; the input sits at 0.625, 1.875, 3.125, 4.375 V in turn."}
   ]
 }

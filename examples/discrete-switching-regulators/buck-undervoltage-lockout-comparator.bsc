@@ -71,6 +71,6 @@
     {"label":"V comp","kind":"v","at":[38,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"UV is high while VIN < 8 V (VD < 2.5 V): the switch holds V comp at 0 V, no pulses reach the P-channel switch.","size":0.5}
+    {"kind":"text","at":[6,40],"text":"UV is high while VIN < 8 V (VD < 2.5 V): the switch holds V comp at 0 V, no pulses reach the P-channel switch."}
   ]
 }

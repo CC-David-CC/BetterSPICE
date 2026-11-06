@@ -31,6 +31,6 @@
     {"label":"V reset","kind":"v","at":[22,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,35],"text":"Slope = -Vin / (R x C) = -1 V per ms. The reset pulse (V reset) clears the capacitor every 5 ms.","size":0.5}
+    {"kind":"text","at":[6,35],"text":"Slope = -Vin / (R x C) = -1 V per ms. The reset pulse (V reset) clears the capacitor every 5 ms."}
   ]
 }

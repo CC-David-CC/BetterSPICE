@@ -68,6 +68,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"A cycle starts only when V fb is below 2.5 V (SET = clock AND comparator) and ends at 2 A (V sense = 0.2 V). Skipped cycles show as missing V gate pulses.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"A cycle starts only when V fb is below 2.5 V (SET = clock AND comparator) and ends at 2 A (V sense = 0.2 V). Skipped cycles show as missing V gate pulses."}
   ]
 }

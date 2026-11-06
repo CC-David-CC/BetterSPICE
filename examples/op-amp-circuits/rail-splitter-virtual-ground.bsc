@@ -47,6 +47,6 @@
     {"label":"V mid","kind":"v","at":[14,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,33],"text":"Phase 1 (0-5 ms): the op-amp sources 50 mA into RD. Phase 2: it sinks 50 mA from RU. V out stays at 6 V.","size":0.5}
+    {"kind":"text","at":[6,33],"text":"Phase 1 (0-5 ms): the op-amp sources 50 mA into RD. Phase 2: it sinks 50 mA from RU. V out stays at 6 V."}
   ]
 }

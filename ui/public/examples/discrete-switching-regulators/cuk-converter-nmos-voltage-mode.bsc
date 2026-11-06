@@ -56,6 +56,6 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"V a jumps between 0 and 17 V, V b between -17 V and 0. Both inductor currents are nearly ripple-free triangles.","size":0.5}
+    {"kind":"text","at":[6,45],"text":"V a jumps between 0 and 17 V, V b between -17 V and 0. Both inductor currents are nearly ripple-free triangles."}
   ]
 }

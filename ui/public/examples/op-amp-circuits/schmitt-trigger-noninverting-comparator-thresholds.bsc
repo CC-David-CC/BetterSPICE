@@ -32,6 +32,6 @@
     {"label":"V out","kind":"v","at":[12,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,39],"text":"Rising threshold 2.75 V, falling threshold 2.25 V. V in is the triangle; V out is high between the two\ncrossings.","size":0.5}
+    {"kind":"text","at":[6,39],"text":"Rising threshold 2.75 V, falling threshold 2.25 V. V in is the triangle; V out is high between the two\ncrossings."}
   ]
 }

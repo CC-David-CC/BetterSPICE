@@ -62,6 +62,6 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"The error amplifier is limited to 0.3-5 V (minimum duty) because the L1 / D1 path charges the output to Vin first.\nChange V1 (4 V to 15 V): the loop moves the duty (V comp) and V out stays at 5 V.","size":0.5}
+    {"kind":"text","at":[6,45],"text":"The error amplifier is limited to 0.3-5 V (minimum duty) because the L1 / D1 path charges the output to Vin first.\nChange V1 (4 V to 15 V): the loop moves the duty (V comp) and V out stays at 5 V."}
   ]
 }

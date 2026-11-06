@@ -50,6 +50,6 @@
     {"label":"V dc","kind":"v","at":[54,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"Mean of |sin| is 0.637 Vp = 1.273 V for Vp = 2 V; times 1.1107 = 1.414 V = Vp / sqrt(2). The filter has a 22 ms time constant.","size":0.5}
+    {"kind":"text","at":[6,36],"text":"Mean of |sin| is 0.637 Vp = 1.273 V for Vp = 2 V; times 1.1107 = 1.414 V = Vp / sqrt(2). The filter has a 22 ms time constant."}
   ]
 }

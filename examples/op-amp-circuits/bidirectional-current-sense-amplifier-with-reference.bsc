@@ -36,6 +36,6 @@
     {"label":"V load","kind":"v","at":[12,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,42],"text":"Vout = 2.5 V + 20 x 0.1 ohm x I. The shunt is at a common-mode voltage of up to 10 V,\nwhich the difference amplifier rejects.","size":0.5}
+    {"kind":"text","at":[6,42],"text":"Vout = 2.5 V + 20 x 0.1 ohm x I. The shunt is at a common-mode voltage of up to 10 V,\nwhich the difference amplifier rejects."}
   ]
 }

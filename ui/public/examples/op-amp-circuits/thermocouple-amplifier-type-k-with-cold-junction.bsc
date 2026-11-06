@@ -29,6 +29,6 @@
     {"label":"V out","kind":"v","at":[18,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"V out = 244 x 41 uV x T = 10 mV per degree C. Steps of 2 ms: 25,\n50, 100, 150, 200, 300 degrees C hot-junction temperature.","size":0.5}
+    {"kind":"text","at":[6,38],"text":"V out = 244 x 41 uV x T = 10 mV per degree C. Steps of 2 ms: 25,\n50, 100, 150, 200, 300 degrees C hot-junction temperature."}
   ]
 }

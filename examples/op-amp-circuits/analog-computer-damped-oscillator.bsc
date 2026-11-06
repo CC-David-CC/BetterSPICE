@@ -52,6 +52,6 @@
     {"label":"V s","kind":"v","at":[8,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"X is the position (starts at 1 V), V the velocity. X = e^(-100 t) cos(995 t): peaks 0.53 and 0.28 at 6.3 and 12.6 ms.","size":0.5}
+    {"kind":"text","at":[6,40],"text":"X is the position (starts at 1 V), V the velocity. X = e^(-100 t) cos(995 t): peaks 0.53 and 0.28 at 6.3 and 12.6 ms."}
   ]
 }

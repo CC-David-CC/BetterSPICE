@@ -33,6 +33,6 @@
     {"label":"V led","kind":"v","at":[15,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,39],"text":"LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150 ohm resistor from the 5 V\nsupply only limits the transistor's dissipation.","size":0.5}
+    {"kind":"text","at":[6,39],"text":"LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150 ohm resistor from the 5 V\nsupply only limits the transistor's dissipation."}
   ]
 }

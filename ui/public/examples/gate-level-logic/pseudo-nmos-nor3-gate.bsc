@@ -43,6 +43,6 @@
     {"label":"NOR3","kind":"v","at":[17,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"MP is always on (gate at ground) and is weak (kp 6 times smaller than each pull-down). The output is high only when A = B = C =\n0.","size":0.5}
+    {"kind":"text","at":[6,38],"text":"MP is always on (gate at ground) and is weak (kp 6 times smaller than each pull-down). The output is high only when A = B = C =\n0."}
   ]
 }

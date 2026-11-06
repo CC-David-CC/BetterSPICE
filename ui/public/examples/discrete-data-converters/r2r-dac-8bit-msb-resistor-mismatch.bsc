@@ -75,6 +75,6 @@
     {"label":"B0","kind":"v","at":[18,32]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"RL7 = 201 k instead of 200 k. Look at V out around the middle of the staircase: the 127 to 128 step is almost flat.","size":0.5}
+    {"kind":"text","at":[6,51],"text":"RL7 = 201 k instead of 200 k. Look at V out around the middle of the staircase: the 127 to 128 step is almost flat."}
   ]
 }

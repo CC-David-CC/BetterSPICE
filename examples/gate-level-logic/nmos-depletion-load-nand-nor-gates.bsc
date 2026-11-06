@@ -45,6 +45,6 @@
     {"label":"NOR","kind":"v","at":[20,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"NAND: two pull-down transistors in series; NOR: in parallel. ML1 / ML2 are depletion loads (gate tied to source).","size":0.5}
+    {"kind":"text","at":[6,38],"text":"NAND: two pull-down transistors in series; NOR: in parallel. ML1 / ML2 are depletion loads (gate tied to source)."}
   ]
 }

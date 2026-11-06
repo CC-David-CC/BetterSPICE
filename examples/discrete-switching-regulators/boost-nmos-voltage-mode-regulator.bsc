@@ -52,6 +52,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"Duty = 1 - Vin / Vout = 58 %: V comp settles near 2.9 V on the 0-5 V sawtooth. Inductor current averages 1.1 A.","size":0.5}
+    {"kind":"text","at":[6,45],"text":"Duty = 1 - Vin / Vout = 58 %: V comp settles near 2.9 V on the 0-5 V sawtooth. Inductor current averages 1.1 A."}
   ]
 }

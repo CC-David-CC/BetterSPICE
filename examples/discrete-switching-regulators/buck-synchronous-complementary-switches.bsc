@@ -51,6 +51,6 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,44],"text":"M1 (P) and M2 (N) form a CMOS inverter half-bridge driven by one signal; the loop is the same as the P-channel buck.","size":0.5}
+    {"kind":"text","at":[6,44],"text":"M1 (P) and M2 (N) form a CMOS inverter half-bridge driven by one signal; the loop is the same as the P-channel buck."}
   ]
 }

@@ -54,6 +54,6 @@
     {"label":"Y","kind":"v","at":[21,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"Y = A when S = 0 and B when S = 1. Each transmission gate passes both 0 V and 5 V without loss.","size":0.5}
+    {"kind":"text","at":[6,38],"text":"Y = A when S = 0 and B when S = 1. Each transmission gate passes both 0 V and 5 V without loss."}
   ]
 }

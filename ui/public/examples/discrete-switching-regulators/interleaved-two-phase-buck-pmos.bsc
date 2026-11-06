@@ -67,6 +67,6 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"RAMP and RAMP2 are 180 degrees apart. I L1 and I L2 are staggered by 5 us; their sum, the load current, has a much smaller ripple.","size":0.5}
+    {"kind":"text","at":[6,47],"text":"RAMP and RAMP2 are 180 degrees apart. I L1 and I L2 are staggered by 5 us; their sum, the load current, has a much smaller ripple."}
   ]
 }

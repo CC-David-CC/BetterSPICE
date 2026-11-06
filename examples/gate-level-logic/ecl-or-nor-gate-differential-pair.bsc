@@ -55,6 +55,6 @@
     {"label":"NOR","kind":"v","at":[23,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,56],"text":"Logic 1 is about -0.9 V, logic 0 about -1.75 V (threshold -1.3 V). OR and NOR are complementary outputs of one\ngate.","size":0.5}
+    {"kind":"text","at":[6,56],"text":"Logic 1 is about -0.9 V, logic 0 about -1.75 V (threshold -1.3 V). OR and NOR are complementary outputs of one\ngate."}
   ]
 }

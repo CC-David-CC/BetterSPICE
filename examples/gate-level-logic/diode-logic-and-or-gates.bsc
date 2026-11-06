@@ -40,6 +40,6 @@
     {"label":"OR","kind":"v","at":[24,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,35],"text":"AND: output high only if both diodes are off (both inputs high). OR: output high if either diode conducts.\nLook at the levels: the AND output is low at about 0.6 V, the OR output high at about 4.3 V (one diode drop lost).","size":0.5}
+    {"kind":"text","at":[6,35],"text":"AND: output high only if both diodes are off (both inputs high). OR: output high if either diode conducts.\nLook at the levels: the AND output is low at about 0.6 V, the OR output high at about 4.3 V (one diode drop lost)."}
   ]
 }
