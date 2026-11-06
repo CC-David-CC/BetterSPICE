@@ -4900,7 +4900,7 @@
     "family": "logic",
     "slug": "alu-4bit-gates-and-multiplexers",
     "name": "4-bit ALU: AND, OR, XOR and ADD with a multiplexer per bit",
-    "description": "Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010; B counts 0 to 15 while the operation steps through all four, 64 combinations in all.",
+    "description": "Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010; B counts 0 to 15 while the operation steps through all four, 64 combinations in all (16 ms per operation, 64 ms run).",
     "file": "gate-level-logic/alu-4bit-gates-and-multiplexers.bsc"
   },
   {

@@ -49,10 +49,10 @@ export default function (def) {
   });
 
   def({ slug: 'alu-4bit-gates-and-multiplexers', category: 'Gate-level logic', name: '4-bit ALU: AND, OR, XOR and ADD with a multiplexer per bit',
-    description: 'Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010; B counts 0 to 15 while the operation steps through all four, 64 combinations in all.',
-    sim: ms(64) }, c => {
+    description: 'Each bit slice computes A and B, A or B, A xor B and the full-adder sum in parallel, and a 74HC151 multiplexer (eight-to-one, used as four-to-one) picks the result named by the two operation bits OP1 OP0: 00 AND, 01 OR, 10 XOR, 11 ADD. A is fixed at 1010; B counts 0 to 15 while the operation steps through all four, 64 combinations in all (16 ms per operation, 64 ms run).',
+    sim: ms(128) }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC'] }, { 'Bit 0': [/^F0/, 'OR0', 'MX0'], 'Bit 1': [/^F1/, 'OR1', 'MX1'], 'Bit 2': [/^F2/, 'OR2', 'MX2'], 'Bit 3': [/^F3/, 'OR3', 'MX3'] });
-    SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VO0', 'OP0', F / 16, 0, 0.9); SQ(S, 'VO1', 'OP1', F / 32, 0, 1.8); SUP(S, 0, 2.8);
+    SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VO0', 'OP0', F / 32, 0, 0.9); SQ(S, 'VO1', 'OP1', F / 64, 0, 1.8); SUP(S, 0, 2.8);
     S.p('CNT', 'counter4', 1.6, 0.4, 'r', ['CLK', 'B0', 'B1', 'B2', 'B3']);
     const a = [0, 1, 0, 1]; const A = (i) => (a[i] ? 'VCC' : 0);
     for (let i = 0; i < 4; i++) {
@@ -171,7 +171,7 @@ const tt = (R, n, ins, fn) => R.truth(P, n, ins, fn);
 const SEGN = 'abcdefg';
 export const checks = {
   'cmos-mirror-full-adder-28-transistors': R => tt(R, 8, ['A', 'B', 'CIN'], ([a, b, c]) => { const t = a + b + c; return { SUM: t & 1, COUT: t >> 1 }; }),
-  'alu-4bit-gates-and-multiplexers': R => R.each(1 / F, 64, t => { const b = word(R, ['B0', 'B1', 'B2', 'B3'], t), op = R.b('OP0', t) + 2 * R.b('OP1', t), a = 10; const want = [a & b, a | b, a ^ b, (a + b) & 15][op], got = word(R, ['Y0', 'Y1', 'Y2', 'Y3'], t); return got === want ? undefined : `op ${op} B=${b}: ${got}, expected ${want}`; }),
+  'alu-4bit-gates-and-multiplexers': R => { const seen = new Set(); const bad = R.each(1 / F, 64, t => { seen.add(R.b('OP0', t) + 2 * R.b('OP1', t) + 4 * word(R, ['B0', 'B1', 'B2', 'B3'], t)); const b = word(R, ['B0', 'B1', 'B2', 'B3'], t), op = R.b('OP0', t) + 2 * R.b('OP1', t), a = 10; const want = [a & b, a | b, a ^ b, (a + b) & 15][op], got = word(R, ['Y0', 'Y1', 'Y2', 'Y3'], t); return got === want ? undefined : `op ${op} B=${b}: ${got}, expected ${want}`; }); return [...bad, ...(seen.size === 64 ? [] : [`only ${seen.size} of the 64 operation x B combinations occur`])]; },
   'hamming-7-4-error-correcting-code-gates': R => R.each(1 / F, 128, t => { const d = word(R, ['D1', 'D2', 'D3', 'D4'], t), e = word(R, ['E0', 'E1', 'E2'], t), o = word(R, ['O1', 'O2', 'O3', 'O4'], t); if (o !== d) return `data ${d} error position ${e}: decoded ${o}`; return R.b('FLAG', t) === +(e !== 0) ? undefined : `flag ${R.b('FLAG', t)} for position ${e}`; }),
   'multiplier-3x3-array-gates': R => R.each(1 / F, 64, t => { const a = word(R, ['A0', 'A1', 'A2'], t), b = word(R, ['B0', 'B1', 'B2'], t), p = word(R, ['P0', 'P1', 'P2', 'P3', 'P4', 'P5'], t); return p === a * b ? undefined : `${a} x ${b} = ${p}, expected ${a * b}`; }),
   'bcd-to-7-segment-decoder-from-gates': R => R.each(1 / F, 16, t => { const x = word(R, ['X0', 'X1', 'X2', 'X3'], t); const segs = SEGN.split('').map(s => R.b('SEG' + s, t)); const want = SEGN.split('').map(s => (x <= 9 && SEG[x].includes(s) ? 1 : 0)); return segs.join('') === want.join('') ? undefined : `digit ${x}: ${segs.join('')}, expected ${want.join('')}`; }),
