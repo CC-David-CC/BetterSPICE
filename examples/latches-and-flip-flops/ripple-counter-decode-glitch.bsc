@@ -54,6 +54,6 @@
     {"label":"DEC_SYNC","kind":"v","at":[61,32]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,44.3],"text":"R0..R2: ripple counter, each stage clocks the next (100 ns\neach). GR decodes count 0 and glitches as the bits change in\nturn.\nS0..S2: synchronous counter, SX, SA, SX2 steer the toggles, so\nall bits change together; GS decodes 0 cleanly.","explain":true}
+    {"kind":"text","at":[4,44.3],"text":"R0..R2: ripple counter, each stage clocks the next (100 ns\neach). GR decodes count 0 and glitches as the bits change in\nturn. S0..S2: synchronous counter, SX, SA, SX2 steer the\ntoggles, so all bits change together; GS decodes 0 cleanly.","explain":true}
   ]
 }

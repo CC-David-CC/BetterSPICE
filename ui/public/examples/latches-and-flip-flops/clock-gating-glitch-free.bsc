@@ -46,6 +46,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[10,41.5],"text":"GB: plain AND of CLK and EN. EN (1.55 kHz) changes at random\nmoments, so GCLK_BAD can end in a runt pulse.","explain":true},
-    {"kind":"text","at":[40,41.5],"text":"N1..N4 (NAND latch) pass EN only while CLK is low and hold it\nwhile\nCLK is high; GO (AND) combines CLK with that held LQ, so every\nGCLK_OK pulse is whole.","explain":true}
+    {"kind":"text","at":[40,41.5],"text":"N1..N4 (NAND latch) pass EN only while CLK is low and hold it\nwhile CLK is high; GO (AND) combines CLK with that held LQ, so\nevery GCLK_OK pulse is whole.","explain":true}
   ]
 }

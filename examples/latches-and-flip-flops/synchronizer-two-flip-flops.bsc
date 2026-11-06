@@ -36,6 +36,6 @@
     {"label":"SYNC","kind":"v","at":[37,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[12,30],"text":"ASYNC (270 Hz) is not tied to CLK (1 kHz). F1 samples it and may\ngo\nmetastable; F2 samples F1 a full period later, so SYNC changes\nonly\non a clock edge, one to two cycles after ASYNC. D1 shows SYNC.","explain":true}
+    {"kind":"text","at":[12,30],"text":"ASYNC (270 Hz) is not tied to CLK (1 kHz). F1 samples it and\nmay go metastable; F2 samples F1 a full period later, so SYNC\nchanges only on a clock edge, one to two cycles after ASYNC.\nD1 shows SYNC.","explain":true}
   ]
 }

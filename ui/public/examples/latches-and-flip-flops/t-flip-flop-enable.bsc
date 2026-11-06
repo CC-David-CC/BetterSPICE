@@ -33,6 +33,6 @@
     {"label":"Q","kind":"v","at":[17,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,27.5],"text":"X1 = T xor Q feeds D of FF. While T (125 Hz, high 60 %) is high\nthe\nflip-flop toggles on every clock (2 kHz): divide by 2. While T\nis\nlow it holds. D1 shows Q.","explain":true}
+    {"kind":"text","at":[6,27.5],"text":"X1 = T xor Q feeds D of FF. While T (125 Hz, high 60 %) is\nhigh the flip-flop toggles on every clock (2 kHz): divide by\n2. While T is low it holds. D1 shows Q.","explain":true}
   ]
 }

@@ -12,7 +12,7 @@
     40,
     41.5
    ],
-   "text": "N1..N4 (NAND latch) pass EN only while CLK is low and hold it\nwhile\nCLK is high; GO (AND) combines CLK with that held LQ, so every\nGCLK_OK pulse is whole."
+   "text": "N1..N4 (NAND latch) pass EN only while CLK is low and hold it\nwhile CLK is high; GO (AND) combines CLK with that held LQ, so\nevery GCLK_OK pulse is whole."
   }
  ],
  "dff-74hc74": [
@@ -46,7 +46,7 @@
     10,
     28
    ],
-   "text": "NI inverts D. N1 and N2 pass D and its complement to the\ncross-coupled pair N3, N4 only while EN (500 Hz, high 30 % of\nthe\ntime) is high. With EN low the latch holds, however D (1.7 kHz)\nwiggles. D1 shows Q, D2 shows QN."
+   "text": "NI inverts D. N1 and N2 pass D and its complement to the\ncross-coupled pair N3, N4 only while EN (500 Hz, high 30 % of\nthe time) is high. With EN low the latch holds, however D (1.7\nkHz) wiggles. D1 shows Q, D2 shows QN."
   }
  ],
  "jk-flip-flop": [
@@ -121,7 +121,7 @@
     4,
     44.3
    ],
-   "text": "R0..R2: ripple counter, each stage clocks the next (100 ns\neach). GR decodes count 0 and glitches as the bits change in\nturn.\nS0..S2: synchronous counter, SX, SA, SX2 steer the toggles, so\nall bits change together; GS decodes 0 cleanly."
+   "text": "R0..R2: ripple counter, each stage clocks the next (100 ns\neach). GR decodes count 0 and glitches as the bits change in\nturn. S0..S2: synchronous counter, SX, SA, SX2 steer the\ntoggles, so all bits change together; GS decodes 0 cleanly."
   }
  ],
  "sr-latch-nor": [
@@ -130,7 +130,7 @@
     11,
     29
    ],
-   "text": "U1, U2 are cross-coupled NOR gates. A pulse on S (1 to 2 ms)\nsets Q,\na pulse on R (5 to 6 ms) resets it; between pulses the latch\nholds. D1 shows Q, D2 shows QN."
+   "text": "U1, U2 are cross-coupled NOR gates. A pulse on S (1 to 2 ms)\nsets Q, a pulse on R (5 to 6 ms) resets it; between pulses the\nlatch holds. D1 shows Q, D2 shows QN."
   }
  ],
  "synchronizer-two-flip-flops": [
@@ -139,7 +139,7 @@
     12,
     30
    ],
-   "text": "ASYNC (270 Hz) is not tied to CLK (1 kHz). F1 samples it and may\ngo\nmetastable; F2 samples F1 a full period later, so SYNC changes\nonly\non a clock edge, one to two cycles after ASYNC. D1 shows SYNC."
+   "text": "ASYNC (270 Hz) is not tied to CLK (1 kHz). F1 samples it and\nmay go metastable; F2 samples F1 a full period later, so SYNC\nchanges only on a clock edge, one to two cycles after ASYNC.\nD1 shows SYNC."
   }
  ],
  "t-flip-flop-enable": [
@@ -148,7 +148,7 @@
     6,
     27.5
    ],
-   "text": "X1 = T xor Q feeds D of FF. While T (125 Hz, high 60 %) is high\nthe\nflip-flop toggles on every clock (2 kHz): divide by 2. While T\nis\nlow it holds. D1 shows Q."
+   "text": "X1 = T xor Q feeds D of FF. While T (125 Hz, high 60 %) is\nhigh the flip-flop toggles on every clock (2 kHz): divide by\n2. While T is low it holds. D1 shows Q."
   }
  ],
  "toggle-button-debounced": [

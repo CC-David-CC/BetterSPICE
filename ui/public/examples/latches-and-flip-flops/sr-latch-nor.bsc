@@ -37,6 +37,6 @@
     {"label":"QN","kind":"v","at":[17,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[11,29],"text":"U1, U2 are cross-coupled NOR gates. A pulse on S (1 to 2 ms)\nsets Q,\na pulse on R (5 to 6 ms) resets it; between pulses the latch\nholds. D1 shows Q, D2 shows QN.","explain":true}
+    {"kind":"text","at":[11,29],"text":"U1, U2 are cross-coupled NOR gates. A pulse on S (1 to 2 ms)\nsets Q, a pulse on R (5 to 6 ms) resets it; between pulses the\nlatch holds. D1 shows Q, D2 shows QN.","explain":true}
   ]
 }
