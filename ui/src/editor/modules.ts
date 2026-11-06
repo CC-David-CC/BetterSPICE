@@ -43,9 +43,13 @@ export interface DirGuess { dir: PinDir; why: string }
 export function guessDir(doc: BscDoc, net: number, inside: Set<string>): DirGuess {
   const t = buildTopology(doc);
   if (net === 0 && t.hasGround) return { dir: 'io', why: 'ground' };
-  const drive: string[] = [], load: string[] = [], passive: string[] = [];
+  const drive: string[] = [], load: string[] = [], passive: string[] = [], outsideDrive: string[] = [];
   doc.parts.forEach((p, i) => {
-    if (!inside.has(p.id)) return;
+    if (!inside.has(p.id)) {
+      // outside the selection: something that drives the net from there makes it an input of the module
+      p.pins.forEach((_, j) => { if (t.pinNets[i][j] === net && pinRole(p, j) === 'drive') outsideDrive.push(`${p.id}${p.pins.length > 2 ? ' ' + (() => { try { return String(devicePinNames(p as never)[j] ?? ''); } catch { return ''; } })() : ''}`); });
+      return;
+    }
     p.pins.forEach((_, j) => {
       if (t.pinNets[i][j] !== net) return;
       const nm = (() => { try { return String(devicePinNames(p as never)[j] ?? ''); } catch { return ''; } })();
@@ -56,6 +60,7 @@ export function guessDir(doc: BscDoc, net: number, inside: Set<string>): DirGues
   });
   const few = (l: string[]) => (l.length > 3 ? l.slice(0, 3).join(', ') + '…' : l.join(', '));
   if (drive.length) return { dir: 'out', why: `driven inside by ${few(drive)}` };
+  if (outsideDrive.length) return { dir: 'in', why: `driven from outside by ${few(outsideDrive)}` };
   if (load.length) return { dir: 'in', why: `only read inside, by ${few(load)}` };
   return { dir: 'io', why: passive.length ? `only passive parts inside (${few(passive)}): nothing says which way it goes` : 'nothing inside says which way it goes' };
 }

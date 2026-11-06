@@ -45,7 +45,7 @@ export function ModuleDialog() {
   const nameBad = !name.trim() ? 'Give the module a name.' : name.trim().length > 60 ? 'At most 60 characters.' : '';
   const ok = !!draft?.proposal && !nameBad && problems.every(p => !p);
 
-  const patch = (key: number, p: Partial<Row>) => setRows(rows.map(r => (r.key === key ? { ...r, ...p, edited: true } : r)));
+  const patch = (key: number, p: Partial<Row>) => setRows(cur => cur.map(r => (r.key === key ? { ...r, ...p, edited: true } : r)));
   const create = () => {
     if (!draft?.proposal || !ok) return;
     C.clearDocDiags('E_OP');
@@ -63,7 +63,7 @@ export function ModuleDialog() {
 
   return (
     <div class="backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeDialog(); }}>
-      <div class="dlg moddlg" role="dialog" aria-label="Create module">
+      <div class="dlg moddlg" role="dialog" aria-label="Create module" onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'SELECT' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); create(); } }}>
         <div class="dlg-h"><h2>Create module</h2><span class="x">Enter to create · Esc to cancel</span></div>
         {!draft?.proposal ? (
           <div class="mod-b"><p class="badtxt" role="alert">{draft?.error || 'Nothing to make a module of.'}</p></div>
@@ -91,7 +91,7 @@ export function ModuleDialog() {
                   <div class="mod-why"><b>{r.where || 'a net of the selection'}</b><span>{r.edited && r.dir !== guessOf(r) ? 'direction set by you' : `guess: ${r.why}`}{r.crossing ? '' : ' · inside only'}</span></div>
                   {r.crossing
                     ? <span class="mod-lock" title="This net touches something outside the selection, so it has to be a pin" aria-label="Required: the net crosses the selection">required</span>
-                    : <button class="btn2 sm" aria-label={`Remove pin ${r.name}`} onClick={() => setRows(rows.filter(o => o !== r))}>Remove</button>}
+                    : <button class="btn2 sm" aria-label={`Remove pin ${r.name}`} onClick={() => setRows(cur => cur.filter(o => o.key !== r.key))}>Remove</button>}
                 </div>
               ))}
             </div>
@@ -99,7 +99,7 @@ export function ModuleDialog() {
               <label class="mod-add"><span>Add a pin for a net inside</span>
                 <select class="input" aria-label="Add a pin for a net inside the selection" value="" onChange={e => {
                   const c = cand.find(x => String(x.net) === (e.currentTarget as HTMLSelectElement).value);
-                  if (c) { setRows([...rows, { ...c, key: extraKey, edited: false }]); setExtraKey(extraKey + 1); }
+                  if (c) { const k = extraKey; setRows(cur => [...cur, { ...c, key: k, edited: false }]); setExtraKey(k + 1); }
                 }}>
                   <option value="">Choose a net…</option>
                   {cand.map(c => <option value={String(c.net)}>{c.label || c.where || `net ${c.net}`}{c.label && c.where ? ` (${c.where})` : ''}</option>)}
@@ -120,5 +120,5 @@ export function ModuleDialog() {
 /** The guessed direction of a proposed row, kept on the row as the text "why" starts with it; the row's own `dir` after an edit differs. */
 function guessOf(r: Row): PinDir {
   // proposeModule sets side from the guess: left = input, right = output; the stored guess is recoverable from `why`
-  return /^driven/.test(r.why) ? 'out' : /^only read/.test(r.why) ? 'in' : 'io';
+  return /^driven inside/.test(r.why) ? "out" : /^(only read|driven from outside)/.test(r.why) ? "in" : "io";
 }
