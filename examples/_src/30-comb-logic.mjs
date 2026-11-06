@@ -78,21 +78,21 @@ export default function (def0) {
     hprobes(S, 'B0', 'B1', 'B2', 'B3', 'S0', 'S1', 'S2', 'S3', 'C4');
   });
 
-  def({ slug: 'adder-subtractor-4bit', category: cat, name: '4-bit adder / subtractor',
+  def0({ slug: 'adder-subtractor-4bit', category: cat, name: '4-bit adder / subtractor',
     description: 'XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is low for the first 16 ms (A + B) and high for the next 16 ms (A - B).',
-    sim: { dt: 5e-6, speed: 2e-3, vRange: 5, simulate: { stop: 32e-3, maxStep: 1e-5 } } }, L => {
-    CLK(L, 3, 4);
-    L.vsq('VM', 9, 4, 'M', F / 32);
-    L.supply(15, 4);
-    L.sym('UC', 'counter4', [20, 16], 'r', {}, undefined, ['CLK', 'B0', 'B1', 'B2', 'B3']);
-    const A = ['VCC', 'GND', 'VCC', 'GND'];
+    sim: { dt: 5e-6, speed: 2e-3, vRange: 5, simulate: { stop: 32e-3, maxStep: 1e-5 } } }, c => {
+    // four bit sheets (XOR on B, full adder, sum LED); the clocks, supply and counter stay on the top sheet
+    const S = hsch(c, { ...OPT, labels: ['VCC', 'M'], fit: true }, Object.fromEntries([0, 1, 2, 3].map(i => ['Bit ' + i, ['XB' + i, new RegExp('^F' + i), 'D' + i, 'RD' + i]])));
+    SQ(S, 'VCLK', 'CLK', F, 0, 0); SQ(S, 'VM', 'M', F / 32, 0, 0.9); SUP(S, 0, 1.8);
+    S.p('UC', 'counter4', 1.6, 0.4, 'r', ['CLK', 'B0', 'B1', 'B2', 'B3']);
+    const A = ['VCC', 0, 'VCC', 0];
     for (let i = 0; i < 4; i++) {
-      L.gate('XB' + i, 'xor2', [36, 14 + i * 11], ['B' + i, 'M', 'X' + i]);
-      fullAdder(L, 'F' + i, 52, 14 + i * 11, A[i], 'X' + i, i ? 'C' + i : 'M', 'S' + i, 'C' + (i + 1));
-      L.ledh('D' + i, 84, 14 + i * 11, 'S' + i, COL[i]);
+      G(S, 'XB' + i, 'xor2', 3.4, -3.2 + i * 2.6, ['B' + i, 'M', 'X' + i]);
+      FA(S, 'F' + i, 4.8, -3.2 + i * 2.6, A[i], 'X' + i, i ? 'C' + i : 'M', 'S' + i, 'C' + (i + 1));
+      LEDH(S, 'D' + i, 9.6, -3.0 + i * 2.6, 'S' + i, HCOL[i]);
     }
-    L.ledh('DC', 84, 58, 'C4', 'white');
-    ['M', 'B0', 'B1', 'B2', 'B3', 'S0', 'S1', 'S2', 'S3', 'C4'].forEach(n => L.probe(n, n));
+    LEDH(S, 'DC', 9.6, 7.6, 'C4', 'white');
+    hprobes(S, 'M', 'B0', 'B1', 'B2', 'B3', 'S0', 'S1', 'S2', 'S3', 'C4');
   });
 
   def({ slug: 'comparator-2bit', category: cat, name: '2-bit magnitude comparator',
