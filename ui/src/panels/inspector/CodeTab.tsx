@@ -16,6 +16,34 @@ const QDEF: Record<string, number> = { fs: 1e5, bits: 12, vref: 3.3, inputs: 2, 
 const QUICK_MCU: [string, string, string][] = [['vdd', 'DAC full scale', 'V'], ['tick', 'Loop tick', 's'], ['rout', 'Pin resistance', 'Ω']];
 const QDEF_MCU: Record<string, number> = { vdd: 3.3, tick: 1e-3, rout: 25 };
 
+/** Replace [from, to) of the editor's text with `repl` the way typing does (the browser's own undo keeps working). */
+function editRange(el: HTMLTextAreaElement, from: number, to: number, repl: string) {
+  el.setSelectionRange(from, to);
+  if (!document.execCommand('insertText', false, repl)) {
+    el.value = el.value.slice(0, from) + repl + el.value.slice(to);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+
+/** Tab / Shift+Tab in the code editor. A caret: Tab inserts the indent, Shift+Tab takes one indent off the line. A selection:
+ *  every line it touches is indented (or outdented) and stays selected (Tab used to replace the selected code with spaces, and
+ *  Shift+Tab indented as well). */
+function tabKey(el: HTMLTextAreaElement, ind: string, back: boolean) {
+  const v = el.value, s = el.selectionStart, e = el.selectionEnd;
+  if (!back && s === e) { editRange(el, s, e, ind); return; }
+  const a = v.lastIndexOf('\n', s - 1) + 1;
+  // a selection that ends at the start of a line leaves that line alone
+  const end = e > s && v[e - 1] === '\n' ? e - 1 : e;
+  const nl = v.indexOf('\n', end), b = nl < 0 ? v.length : nl;
+  const lines = v.slice(a, b).split('\n');
+  const strip = new RegExp('^(?: {1,' + ind.length + '}|\\t)');
+  const out = lines.map(l => (back ? l.replace(strip, '') : l.length ? ind + l : l));
+  const repl = out.join('\n');
+  if (repl === v.slice(a, b)) return;
+  editRange(el, a, b, repl);
+  el.setSelectionRange(a, a + repl.length);
+}
+
 export function CodeTab({ part }: { part: Part }) {
   const pp = part.p ?? {};
   const isMcu = part.type === 'mcu';
@@ -92,7 +120,9 @@ export function CodeTab({ part }: { part: Part }) {
               e.stopPropagation();
               const el = e.currentTarget as HTMLTextAreaElement;
               const ind = lang === 'mcu' ? '  ' : '    ';
-              if (e.key === 'Tab') { e.preventDefault(); const s = el.selectionStart; setText(text.slice(0, s) + ind + text.slice(el.selectionEnd)); requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = s + ind.length; }); }
+              if (e.key === 'Tab') { e.preventDefault(); tabKey(el, ind, e.shiftKey); }
+              // Esc leaves the editor (Tab is the indent key here, so the keyboard had no other way out); the edit is applied by the blur
+              if (e.key === 'Escape') el.blur();
               if (e.key === 's' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit(); }
             }} />
         </div>

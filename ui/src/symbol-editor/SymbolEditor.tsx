@@ -460,7 +460,7 @@ export function SymbolEditor({ target, onClose }: { target: SymbolEditorTarget; 
               <defs><pattern id="se-grid" width={G * gridStep} height={G * gridStep} patternUnits="userSpaceOnUse"><circle cx={0} cy={0} r={1.4 / view.z} class="se-dot" /></pattern></defs>
               <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill="url(#se-grid)" />
               <path d={`M${vb.x} 0H${vb.x + vb.w}M0 ${vb.y}V${vb.y + vb.h}`} class="se-axis" />
-              <rect x={bx0} y={by0} width={bx1 - bx0} height={by1 - by0} class="se-bodybox" />
+              <rect x={Math.min(bx0, bx1)} y={Math.min(by0, by1)} width={Math.abs(bx1 - bx0)} height={Math.abs(by1 - by0)} class="se-bodybox" />
               <g class="se-sym" fill="none" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter" dangerouslySetInnerHTML={{ __html: markup }} />
               {(sym.graphics || []).map((g, i) => probs.graphics.has(i) ? (() => { const b = graphicBox(g); return b ? <rect key={'gw' + i} x={b[0] - 3} y={b[1] - 3} width={b[2] - b[0] + 6} height={b[3] - b[1] + 6} class="se-warnbox" /> : null; })() : null)}
               {sym.pins.map(pinMark)}

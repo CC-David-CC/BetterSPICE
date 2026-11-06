@@ -246,8 +246,14 @@ export function kicadSymbols(text: string): { name: string; sym: SymbolDoc }[] {
     const sym: SymbolDoc = { bssym: 1, id: name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'kicad-symbol', name, body: [-3, -2, 3, 2], title: '', pins };
     if (xs.length) sym.body = [round(Math.min(...xs)), round(Math.min(...ys)), round(Math.max(...xs)), round(Math.max(...ys))];
     else if (pins.length) sym.body = fitBody(sym);
+    // a no-connect pin that KiCad hides inside the body (stacked NC pins) is not drawn and cannot sit on an outer edge: drop it
+    sym.pins = sym.pins.filter(p => {
+      if (p.role !== 'nc') return true;
+      const [x0, y0, x1, y1] = sym.body;
+      return p.side === 'l' ? p.at[0] <= x0 : p.side === 'r' ? p.at[0] >= x1 : p.side === 't' ? p.at[1] <= y0 : p.at[1] >= y1;
+    });
     // a pin on the box's edge (an arc's extent can stop short of the pin's column): the body takes it in
-    for (const p of pins) {
+    for (const p of sym.pins) {
       if (p.side === 'l' || p.side === 'r') { sym.body[1] = Math.min(sym.body[1], p.at[1]); sym.body[3] = Math.max(sym.body[3], p.at[1]); }
       else { sym.body[0] = Math.min(sym.body[0], p.at[0]); sym.body[2] = Math.max(sym.body[2], p.at[0]); }
     }
