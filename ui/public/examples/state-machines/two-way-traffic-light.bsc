@@ -50,5 +50,8 @@
     {"label":"EWR","kind":"v","at":[27,21]},
     {"label":"EWY","kind":"v","at":[27,23]},
     {"label":"EWG","kind":"v","at":[27,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[43,10],"text":"FSM with six timed states: NS green 5 ms, NS yellow 1.5 ms,\nall red 1 ms, EW green 5 ms, EW yellow 1.5 ms, all red 1 ms:\na 15 ms cycle. D1..D3 are NS red, yellow, green; D4..D6 are\nEW red, yellow, green. The all-red gaps keep both from green.","explain":true}
   ]
 }

@@ -47,5 +47,9 @@
     {"label":"GRN","kind":"v","at":[23,16]},
     {"label":"WALK","kind":"v","at":[23,18]},
     {"label":"DONT","kind":"v","at":[23,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[38.5,8],"text":"Moore FSM: green until REQ\n(4 ms minimum), yellow 2 ms,\nred + WALK 5 ms, all-red\nclear 2 ms, then green again.","explain":true},
+    {"kind":"text","at":[38.5,13],"text":"D1..D3: car red,\nyellow, green. D4 blue =\nWALK, D5 orange = DONT.","explain":true}
   ]
 }

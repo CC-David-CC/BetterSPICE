@@ -35,5 +35,8 @@
     {"label":"SENSOR","kind":"v","at":[13,22]},
     {"label":"MOTOR_OPEN","kind":"v","at":[25,15]},
     {"label":"MOTOR_CLOSE","kind":"v","at":[25,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[21,23],"text":"FSM: closed -> opening on OPEN; opening 3 ms, open 4 ms, closing\n3 ms,\nthen closed. SENSOR during closing sends it back to opening.\nMOTOR_OPEN drives D1 (green), MOTOR_CLOSE drives D2 (red).","explain":true}
   ]
 }

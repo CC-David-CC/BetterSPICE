@@ -40,5 +40,8 @@
     {"label":"K3","kind":"v","at":[19,31]},
     {"label":"PROGRESS","kind":"v","at":[31,17]},
     {"label":"UNLOCK","kind":"v","at":[31,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[32,25],"text":"FSM U1: start -> s1 on K2, s1 -> s2 on K1, s2 -> open on K3.\nAny other key goes back to start. s1 and s2 light PROGRESS (D1);\nopen lights UNLOCK (D2) for 4 ms, then it re-arms.\nStimulus: K2, K3 (wrong) at 3 and 8 ms, then K2, K1, K3 at\n14, 18 and 22 ms (right code).","explain":true}
   ]
 }

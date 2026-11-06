@@ -1,0 +1,108 @@
+{
+ "combination-lock-fsm": [
+  {
+   "at": [
+    32,
+    25
+   ],
+   "text": "FSM U1: start -> s1 on K2, s1 -> s2 on K1, s2 -> open on K3.\nAny other key goes back to start. s1 and s2 light PROGRESS (D1);\nopen lights UNLOCK (D2) for 4 ms, then it re-arms.\nStimulus: K2, K3 (wrong) at 3 and 8 ms, then K2, K1, K3 at\n14, 18 and 22 ms (right code)."
+  }
+ ],
+ "elevator-door-controller": [
+  {
+   "at": [
+    21,
+    23
+   ],
+   "text": "FSM: closed -> opening on OPEN; opening 3 ms, open 4 ms, closing\n3 ms,\nthen closed. SENSOR during closing sends it back to opening.\nMOTOR_OPEN drives D1 (green), MOTOR_CLOSE drives D2 (red)."
+  }
+ ],
+ "knight-rider-scanner": [
+  {
+   "at": [
+    41,
+    12
+   ],
+   "text": "FSM U1 has ten states, one step per 1 ms clock:\nLED 1 to 6 and back 5 to 2, so the cycle is 10 ms.\nOutputs L0..L5 drive the six LEDs D1..D6."
+  }
+ ],
+ "led-dice-fsm": [
+  {
+   "at": [
+    41,
+    10
+   ],
+   "text": "While ROLL is held the FSM steps f1 to f6 every 0.2 ms (5 kHz),\ntoo fast to see; on release it stops on one face. The seven\noutputs (TL, TR, ML, C, MR, BL, BR) drive the LEDs in a die\npattern. ROLL is held 2 to 6.4 ms and 14 to 22.1 ms."
+  }
+ ],
+ "pedestrian-crossing-controller": [
+  {
+   "at": [
+    38.5,
+    8
+   ],
+   "text": "Moore FSM: green until REQ\n(4 ms minimum), yellow 2 ms,\nred + WALK 5 ms, all-red\nclear 2 ms, then green again."
+  },
+  {
+   "at": [
+    38.5,
+    13
+   ],
+   "text": "D1..D3: car red,\nyellow, green. D4 blue =\nWALK, D5 orange = DONT."
+  }
+ ],
+ "sequence-detector-1011": [
+  {
+   "at": [
+    8,
+    23
+   ],
+   "text": "FSM U1: five states remember how much of 1011 has been seen: A\n(nothing), B (1),\nC (10), D (101), E (1011, DET high). Overlaps work: from E a 1\ngoes to B and a 0 to C.\nDET goes high at 5, 8 and 14 ms, once for each 1011 in DATA."
+  }
+ ],
+ "traffic-light-counter-gates": [
+  {
+   "at": [
+    8,
+    34
+   ],
+   "text": "UC counts 0 to 3. NG inverts Q1: green for states 0 and 1. AY =\nQ1 and not Q0 (NQ inverts Q0):\nyellow for state 2. AR = Q1 and Q0: red for state 3. A counter\nplus decoding gates, no FSM block."
+  }
+ ],
+ "turnstile-controller": [
+  {
+   "at": [
+    21,
+    23
+   ],
+   "text": "FSM U1: locked <-> unlocked. COIN unlocks, PUSH locks; anything\nelse changes\nnothing. LOCKED lights D1 (red), UNLOCKED lights D2 (green).\nStimulus: PUSH at 3 ms, COIN 8, COIN 14, PUSH 20, PUSH 26 ms."
+  }
+ ],
+ "two-way-traffic-light": [
+  {
+   "at": [
+    43,
+    10
+   ],
+   "text": "FSM with six timed states: NS green 5 ms, NS yellow 1.5 ms,\nall red 1 ms, EW green 5 ms, EW yellow 1.5 ms, all red 1 ms:\na 15 ms cycle. D1..D3 are NS red, yellow, green; D4..D6 are\nEW red, yellow, green. The all-red gaps keep both from green."
+  }
+ ],
+ "vending-machine-controller": [
+  {
+   "at": [
+    25,
+    23.5
+   ],
+   "text": "FSM: credit states s0, s5, s10. At 15 cents it dispenses (D1);\na dime on 10 cents also returns a nickel (CHANGE, D2).\nCREDIT (D3) is on while 5 or 10 cents are held. Nickels at 2,\n5, 8 ms; dimes at 12 and 16 ms; nickel at 22 ms."
+  }
+ ],
+ "washing-machine-cycle": [
+  {
+   "at": [
+    9,
+    27.5
+   ],
+   "text": "START (2 ms pulse): fill 4, wash 8, drain 4, spin 6, done 5 ms,\nthen idle.\nD1 VALVE (fill), D2 MOTOR (wash, spin), D3 PUMP (drain, spin),\nD4 DONE."
+  }
+ ]
+}

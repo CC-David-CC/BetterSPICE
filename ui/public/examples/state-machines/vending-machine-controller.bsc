@@ -40,5 +40,8 @@
     {"label":"DISPENSE","kind":"v","at":[25,14]},
     {"label":"CHANGE","kind":"v","at":[25,16]},
     {"label":"CREDIT","kind":"v","at":[25,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[25,23.5],"text":"FSM: credit states s0, s5, s10. At 15 cents it dispenses (D1);\na dime on 10 cents also returns a nickel (CHANGE, D2).\nCREDIT (D3) is on while 5 or 10 cents are held. Nickels at 2,\n5, 8 ms; dimes at 12 and 16 ms; nickel at 22 ms.","explain":true}
   ]
 }

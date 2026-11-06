@@ -24,5 +24,8 @@
   "probes": [
     {"label":"DATA","kind":"v","at":[10,14]},
     {"label":"DET","kind":"v","at":[24,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,23],"text":"FSM U1: five states remember how much of 1011 has been seen: A\n(nothing), B (1),\nC (10), D (101), E (1011, DET high). Overlaps work: from E a 1\ngoes to B and a 0 to C.\nDET goes high at 5, 8 and 14 ms, once for each 1011 in DATA.","explain":true}
   ]
 }

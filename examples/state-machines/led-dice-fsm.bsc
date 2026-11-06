@@ -60,5 +60,8 @@
     {"label":"MR","kind":"v","at":[25,24]},
     {"label":"BL","kind":"v","at":[25,26]},
     {"label":"BR","kind":"v","at":[25,28]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[41,10],"text":"While ROLL is held the FSM steps f1 to f6 every 0.2 ms (5 kHz),\ntoo fast to see; on release it stops on one face. The seven\noutputs (TL, TR, ML, C, MR, BL, BR) drive the LEDs in a die\npattern. ROLL is held 2 to 6.4 ms and 14 to 22.1 ms.","explain":true}
   ]
 }

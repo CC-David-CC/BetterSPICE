@@ -50,5 +50,8 @@
     {"label":"L3","kind":"v","at":[25,21]},
     {"label":"L4","kind":"v","at":[25,23]},
     {"label":"L5","kind":"v","at":[25,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[41,12],"text":"FSM U1 has ten states, one step per 1 ms clock:\nLED 1 to 6 and back 5 to 2, so the cycle is 10 ms.\nOutputs L0..L5 drive the six LEDs D1..D6.","explain":true}
   ]
 }

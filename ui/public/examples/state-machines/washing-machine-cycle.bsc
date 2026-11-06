@@ -42,5 +42,8 @@
     {"label":"MOTOR","kind":"v","at":[23,17]},
     {"label":"PUMP","kind":"v","at":[23,19]},
     {"label":"DONE","kind":"v","at":[23,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,27.5],"text":"START (2 ms pulse): fill 4, wash 8, drain 4, spin 6, done 5 ms,\nthen idle.\nD1 VALVE (fill), D2 MOTOR (wash, spin), D3 PUMP (drain, spin),\nD4 DONE.","explain":true}
   ]
 }

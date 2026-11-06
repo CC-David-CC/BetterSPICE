@@ -47,5 +47,8 @@
     {"label":"G","kind":"v","at":[31,14]},
     {"label":"Y","kind":"v","at":[43,22]},
     {"label":"R","kind":"v","at":[43,30]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,34],"text":"UC counts 0 to 3. NG inverts Q1: green for states 0 and 1. AY =\nQ1 and not Q0 (NQ inverts Q0):\nyellow for state 2. AR = Q1 and Q0: red for state 3. A counter\nplus decoding gates, no FSM block.","explain":true}
   ]
 }
