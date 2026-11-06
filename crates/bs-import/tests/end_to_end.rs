@@ -437,3 +437,64 @@ fn kicad_empty_label_is_dropped() {
         assert!(!l["name"].as_str().unwrap().trim().is_empty(), "{l}");
     }
 }
+
+/// A zip of stored (uncompressed) entries.
+fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut cd = Vec::new();
+    for (name, data) in entries {
+        let off = out.len() as u32;
+        out.extend([0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        out.extend((data.len() as u32).to_le_bytes());
+        out.extend((data.len() as u32).to_le_bytes());
+        out.extend((name.len() as u16).to_le_bytes());
+        out.extend(0u16.to_le_bytes());
+        out.extend(name.as_bytes());
+        out.extend(*data);
+        cd.extend([0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        cd.extend((data.len() as u32).to_le_bytes());
+        cd.extend((data.len() as u32).to_le_bytes());
+        cd.extend((name.len() as u16).to_le_bytes());
+        cd.extend([0u8; 12]);
+        cd.extend(off.to_le_bytes());
+        cd.extend(name.as_bytes());
+    }
+    let cd_off = out.len() as u32;
+    let n = entries.len() as u16;
+    out.extend(&cd);
+    out.extend([0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0]);
+    out.extend(n.to_le_bytes());
+    out.extend(n.to_le_bytes());
+    out.extend((cd.len() as u32).to_le_bytes());
+    out.extend(cd_off.to_le_bytes());
+    out.extend(0u16.to_le_bytes());
+    out
+}
+
+#[test]
+fn a_zip_with_two_kicad_projects_says_which_it_took_and_can_pick() {
+    let sch = std::fs::read(fixture("divider.kicad_sch")).unwrap();
+    let load = std::fs::read(fixture("load.kicad_sch")).unwrap();
+    let pro = std::fs::read(fixture("divider.kicad_pro")).unwrap();
+    let zip = stored_zip(&[
+        ("alpha/alpha.kicad_pro", &pro),
+        ("alpha/alpha.kicad_sch", &sch),
+        ("alpha/load.kicad_sch", &load),
+        ("beta/beta.kicad_pro", &pro),
+        ("beta/beta.kicad_sch", &sch),
+        ("beta/load.kicad_sch", &load),
+    ]);
+    let files = DirFiles { root: fixture("divider.kicad_sch").parent().unwrap().to_path_buf() };
+    let o = |s: Option<&str>| Options { add_supplies: true, flat: false, schematic: s.map(String::from) };
+    let r = import("two.zip", &zip, &files, &o(None)).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+    let w = r.diags.iter().find(|d| d.message.contains("holds 2 projects")).unwrap_or_else(|| panic!("no note: {:?}", r.diags));
+    assert!(w.message.contains("imported 'alpha'") && w.message.contains("Others: beta"), "{}", w.message);
+    let r = import("two.zip", &zip, &files, &o(Some("beta"))).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| x.message.clone()).collect::<Vec<_>>()));
+    assert!(r.diags.iter().any(|d| d.message.contains("imported 'beta'")), "{:?}", r.diags);
+    let e = import("two.zip", &zip, &files, &o(Some("nope"))).err().expect("an unknown project is refused");
+    assert!(e[0].message.contains("alpha, beta"), "{}", e[0].message);
+    // one project: no note
+    let one = stored_zip(&[("p.kicad_pro", &pro), ("p.kicad_sch", &sch), ("load.kicad_sch", &load)]);
+    let r = import("one.zip", &one, &files, &o(None)).unwrap();
+    assert!(!r.diags.iter().any(|d| d.message.contains("projects")), "{:?}", r.diags);
+}
