@@ -1016,7 +1016,11 @@ impl Device for Bjt {
         let vrci = vbc - vbcx;
         let o = self.md.eval(&self.t, vbe, vbc, vbcx, vbx, vsub, cx.gmin);
         let (mut cc, mut cb, mut gpi, mut gmu) = (o.cc, o.cb, o.gpi, o.gmu);
-        let (gm, go, gx) = (o.gm, o.go, o.gx);
+        // no base resistance (RB = 0): the base' node is the base node and gx would cancel in the matrix. With RBM given it
+        // is 1 / (rbm - rbm / qb), which is about 1e14 S when qb is 1 - 1e-15 (reverse bias), and +gx - gx in one matrix entry then
+        // erased the other conductances of the node (a 1 kOhm base resistor, 0.3 V reverse: the base node at -3e8 V)
+        let (gm, go) = (o.gm, o.go);
+        let gx = if self.n[TB] == self.n[TBP] { 0.0 } else { o.gx };
         let (cqbe, ag0) = cx.integrate(self.sbe, o.qbe);
         let (cqbc, _) = cx.integrate(self.sbc, o.qbc);
         let (cqbx, _) = cx.integrate(self.sbx, o.qbx);

@@ -1,0 +1,13 @@
+{
+ "note": "The gate currents of the three high-side drivers carry spikes of 100 ns and shorter at every commutation (Miller charge when a leg's drain swings 24 V), which the example's own 1 us step (maxStep in the file) does not resolve: at 1 us, 10 ns and 1 ns steps both simulators trace different spikes, and only at 1 ns do engine and ngspice coincide (0.06 mA of a 78 mA peak). So the comparison runs at a 1 ns step, from 0 to 1.1 ms (all six commutations of the first period and the next turn-on).",
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0011,
+   "maxStep": 1e-09
+  }
+ ]
+}

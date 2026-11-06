@@ -555,6 +555,9 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
     if part.kind == "vpulse" {
         pulse_fit(part, out);
     }
+    if part.kind == "opamp" {
+        opamp_swing(part, out);
+    }
     if part.kind == "reg" {
         if let Some(k) = part.p.get("kind") {
             let ok = matches!(
@@ -572,6 +575,38 @@ pub fn check_part(part: &Part, out: &mut Vec<Diag>) {
                 );
             }
         }
+    }
+}
+
+/// opamp: the input stage saturates at a differential input of slew / (2 pi gbw) (the slew limit is the stage's current limit
+/// into the pole capacitor), so the open-loop output cannot pass gain x that: a low gain or a high gbw beside the default slew
+/// clips the output far below the supply (gain 10, gbw 1 MHz, slew 1 V/us: 1.6 V, silently).
+fn opamp_swing(part: &Part, out: &mut Vec<Diag>) {
+    let n = |k: &str, d: f64| part.p.get(k).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(parse_value))).unwrap_or(d);
+    let (gain, gbw, slew) = (n("gain", 1e5), n("gbw", 1e6), n("slew", 1e6));
+    if !(gain > 0.0 && gbw > 0.0 && slew > 0.0) {
+        return;
+    }
+    let vsat = slew / (2.0 * std::f64::consts::PI * gbw);
+    let swing = gain * vsat;
+    if swing < 5.0 {
+        out.push(
+            Diag::warning(
+                "W_PARAM",
+                format!(
+                    "{}: with slew {}, gbw {} and gain {} the input stage saturates at {} of differential input, so the output cannot pass {} however large the supply.",
+                    part.id,
+                    eng(slew, "V/s"),
+                    eng(gbw, "Hz"),
+                    fmt_num(gain),
+                    eng(vsat, "V"),
+                    eng(swing, "V")
+                ),
+                format!("Raise {} slew to at least {} (gain x slew / (2 pi gbw) must exceed the supply), or raise its gain.", part.id, eng(5.0 * 2.0 * std::f64::consts::PI * gbw / gain, "V/s")),
+            )
+            .with_parts([part.id.clone()])
+            .with_at(part.pins.first().copied()),
+        );
     }
 }
 

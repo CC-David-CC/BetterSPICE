@@ -269,6 +269,8 @@ pub struct Engine {
     node_shunt: f64,
     /// scratch: residual for iterative refinement
     rref: Vec<f64>,
+    /// How many times its tolerance the last Newton solve's round-off was (>= 1 only when the linear solve could not resolve the tolerance).
+    solve_noise: f64,
     pub st: States,
     gmin_h: Vec<usize>,
     /// pseudo-transient op: the stepping conductance pulls toward this solution instead of 0
@@ -316,6 +318,12 @@ pub struct Engine {
     pub stop_bp: f64,
     /// Linear circuits: key of the matrix the LU currently holds.
     lu_key: Option<(bool, u64, u64)>,
+}
+
+/// Devices `reload_at_solution` loads again: the MOSFETs, whose `limvds` / `fetlim` hold a step from 0 V to the converged solution without
+/// the iteration noticing (every other device either keeps no state from the load or limits through `noncon`).
+fn reload_kind(kind: &str) -> bool {
+    matches!(kind, "nmos" | "pmos")
 }
 
 impl Engine {
@@ -387,6 +395,7 @@ impl Engine {
             xg: vec![0.0; nu],
             xold: vec![0.0; nu],
             rref: Vec::with_capacity(nu),
+            solve_noise: 1.0,
             node_shunt: 0.0,
             st,
             gmin_h,
@@ -531,9 +540,15 @@ impl Engine {
                 }
                 self.rref[0] = 0.0;
                 self.lu.solve(&mut self.rref);
+                let mut nz = 1.0f64;
                 for k in 1..nu {
                     self.rhs[k] += self.rref[k];
+                    let tk = self.opts.reltol * self.rhs[k].abs() + if self.unk[k].is_current { self.opts.abstol } else { self.opts.vntol };
+                    nz = nz.max(self.rref[k].abs() / tk);
                 }
+                self.solve_noise = nz.min(1e3);
+            } else {
+                self.solve_noise = 1.0;
             }
             self.iters = it + 1;
             self.total_iters += 1;
@@ -1037,10 +1052,49 @@ impl Engine {
     }
 
     /// DC operating point; `warm` starts from the present `x`.
+    /// Load every device once more at the converged DC solution, so the charges and flux states the transient starts from are
+    /// those of the solution itself. The last Newton load can sit at a limited voltage (a MOSFET's drain stepping 0 -> 5 V
+    /// is held to 4 V by `limvds`; when nothing but a junction capacitor feels the difference the iteration counts as
+    /// converged), and the first transient step then saw the capacitor charge jump by the missing volt: a 0.7 V dip on the
+    /// drain of a MOSFET with a 0.15 pF drain-bulk capacitor at 5 V, 0.1 ns long, that ngspice does not have.
+    fn reload_at_solution(&mut self) {
+        for _ in 0..3 {
+            self.vals.iter_mut().for_each(|v| *v = 0.0);
+            self.rhs.iter_mut().for_each(|v| *v = 0.0);
+            let mut cx = LoadCtx {
+                x: &self.xg,
+                m: &mut self.vals,
+                rhs: &mut self.rhs,
+                st: &mut self.st,
+                mode: Mode::Dc,
+                t: 0.0,
+                h: 0.0,
+                ag0: 0.0,
+                trap: false,
+                srcfact: 1.0,
+                gmin: self.opts.gmin,
+                noncon: false,
+                init: false,
+                pred: false,
+                uic: false,
+                max_step: self.max_step,
+            };
+            for (i, d) in self.devs.iter_mut().enumerate() {
+                if reload_kind(&self.parts[i].kind) {
+                    d.load(&mut cx);
+                }
+            }
+            if !cx.noncon {
+                break;
+            }
+        }
+    }
+
     pub fn op_from(&mut self, warm: bool) -> Result<&'static str, Diag> {
         let itl = self.opts.itl_dc;
         let start: Vec<f64> = if warm { self.x.clone() } else { vec![0.0; self.x.len()] };
         let method = self.dc_solve(start, !warm)?;
+        self.reload_at_solution();
         self.x.copy_from_slice(&self.xg);
         self.x_prev.copy_from_slice(&self.xg);
         self.st.freeze();
@@ -1309,7 +1363,7 @@ impl Engine {
             let c0 = self.st.c[0][i];
             let c1 = self.st.c[1][i];
             // cktterr.c: volttol = abstol + reltol max(|ccap0|, |ccap1|) for charges and fluxes alike
-            let tol = (o.abstol + o.reltol * c0.abs().max(c1.abs())).max(o.reltol * q[0].abs().max(q[1].abs()).max(o.chgtol) / h);
+            let tol = self.solve_noise * (o.abstol + o.reltol * c0.abs().max(c1.abs())).max(o.reltol * q[0].abs().max(q[1].abs()).max(o.chgtol) / h);
             // divided differences
             let d1 = [(q[0] - q[1]) / (ts[0] - ts[1]), (q[1] - q[2]) / (ts[1] - ts[2]), (q[2] - q[3]) / (ts[2] - ts[3])];
             let d2a = (d1[0] - d1[1]) / (ts[0] - ts[2]);

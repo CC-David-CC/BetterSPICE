@@ -1,0 +1,19 @@
+{
+ "note": "ngspice stops with 'Timestep too small' at the first gate edge of the right leg (3 us) at its default reltol 1e-3, at every reltol from 1e-4 to 5e-3, with method=gear, and with every maximum step from 1 ns to 100 ns; it completes at reltol 1e-2, so both simulators are compared at 1e-2. At that tolerance the 100 V rectifier ringing and the gate-current spikes of both are not resolved (the diode node reaches 83 V in one and 6 V in the other at the same instant), so only the output voltage and the filter inductor current are compared, point by point to 2 % of the range (the means of V(OUT) over the last 0.2 ms agree to 0.03 %).",
+ "reltol": 0.01,
+ "tranTol": 0.02,
+ "analyses": [
+  {
+   "type": "op"
+  },
+  {
+   "type": "tran",
+   "stop": 0.0012,
+   "maxStep": 1e-07,
+   "signals": [
+    "V(OUT)",
+    "I(L1)"
+   ]
+  }
+ ]
+}

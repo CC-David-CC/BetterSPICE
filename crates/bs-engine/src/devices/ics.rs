@@ -61,13 +61,17 @@ impl Opamp {
         let vni = v[k];
         let vd = vp - vn + self.vos;
         // input stage: slew-limited gm into the pole node (R = 1 ohm)
-        let drive = self.ilim * (self.gain * vd / self.ilim).tanh();
+        // (the stage's current limit is the pole node's swing limit too, as the node has 1 ohm: a low gain beside a small
+        // slew/gbw (gain 10, gbw 1 MHz, slew 1 V/us: 1.6 V) kept the output far below the rails, so the limit is raised
+        // to what reaches them; that part then slews faster than its slew spec)
+        let ilim = self.ilim.max(1.05 * vpos.abs().max(vneg.abs()));
+        let drive = ilim * (self.gain * vd / ilim).tanh();
         let hi = vpos - self.rail;
         let lo = vneg + self.rail;
         // anti-windup: strong soft clamp a little beyond the output range (0.2 V out, 10 mV knee: its tail inside the
         // range is e^-20 of full drive; 0.1 V / 20 mV leaked ~0.5 mV of input error near the rails)
         let s = 0.01;
-        let gcl = self.ilim / s;
+        let gcl = ilim / s;
         let over = s * softplus((vni - (hi + 0.2)) / s) - s * softplus(((lo - 0.2) - vni) / s);
         i[k] = vni - drive + gcl * over;
         // output stage
