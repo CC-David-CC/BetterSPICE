@@ -24,7 +24,10 @@ for (const dir of dirs) {
       withNotes(doc, dir, slug);
       if (JSON.stringify(doc) === before) continue; // no change: the file stays byte for byte
       const text = dumpBsc(doc);
-      for (const q of [p, join(root, 'ui/public/examples', dir, f)]) writeFileSync(q, text);
+      // a dev server watching the mirror can hold a file for a moment on Windows
+      for (const q of [p, join(root, 'ui/public/examples', dir, f)]) {
+        for (let k = 0; ; k++) { try { writeFileSync(q, text); break; } catch (e) { if (k >= 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); } }
+      }
       changed++;
     } catch (e) { console.log(`${dir}/${f}: ${e.message}`); bad++; }
   }
