@@ -72,6 +72,12 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"HX (high-side drive) and LX (low-side drive) never overlap: AND and NOR of PWM with its delayed copy."}
+    {"kind":"text","at":[6,47],"text":"HX (high-side drive) and LX (low-side drive) never overlap: AND and NOR of PWM with its delayed copy."},
+    {"kind":"text","at":[20,23],"text":"M1 is the high-side and M2 the low-side N-channel switch; L1\nand C1 average SW to 5 V.","explain":true},
+    {"kind":"text","at":[7,25],"text":"E1 floats on SW to give M1 +10 V gate-source (gain 10 on\nHX). E2 drives M2 from LX.","explain":true},
+    {"kind":"text","at":[23,31],"text":"RDA/CDA (1k, 100 pF) delay a copy of PWM by tau = 100 ns;\nBDA squares it up.","explain":true},
+    {"kind":"text","at":[20,48],"text":"GA = PWM AND delayed (high side), GB = PWM NOR delayed (low\nside): each waits for the other to turn off.","explain":true},
+    {"kind":"text","at":[38,11],"text":"10k/10k divider: V ref 2.5 V gives 5.0 V out. UEA with CC\nintegrates the error.","explain":true},
+    {"kind":"text","at":[47,31],"text":"UPWM compares COMP with the 0-5 V, 100 kHz sawtooth to make\nPWM.","explain":true}
   ]
 }

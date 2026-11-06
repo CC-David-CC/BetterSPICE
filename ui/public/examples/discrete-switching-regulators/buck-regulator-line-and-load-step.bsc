@@ -58,6 +58,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"Line step 12 V to 15 V at 4 ms, load step 1 A to 2 A at 8 ms. V out jumps to about 7 V after the line step (no feed-forward) and dips to 4.45 V after the load step, then the integrator restores 5.0 V."}
+    {"kind":"text","at":[6,43],"text":"Line step 12 V to 15 V at 4 ms, load step 1 A to 2 A at 8 ms. V out jumps to about 7 V after the line step (no feed-forward) and dips to 4.45 V after the load step, then the integrator restores 5.0 V."},
+    {"kind":"text","at":[7,31],"text":"V1 steps from 12 V to 15 V at 4 ms (line step).","explain":true},
+    {"kind":"text","at":[29,20],"text":"At 8 ms VL closes SL and RL2 (5 ohm) joins RL: output\ncurrent 1 A to 2 A.","explain":true},
+    {"kind":"text","at":[9,32],"text":"Same buck stage as the voltage-mode example. At 15 V the\nduty must fall from 42 % to 33 %.","explain":true},
+    {"kind":"text","at":[52,20],"text":"The integrator UEA/CC only reacts after V out moves: no\ninput feed-forward, hence the overshoot.","explain":true}
   ]
 }

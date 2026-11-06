@@ -51,6 +51,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,44],"text":"M1 (P) and M2 (N) form a CMOS inverter half-bridge driven by one signal; the loop is the same as the P-channel buck."}
+    {"kind":"text","at":[6,44],"text":"M1 (P) and M2 (N) form a CMOS inverter half-bridge driven by one signal; the loop is the same as the P-channel buck."},
+    {"kind":"text","at":[7,31],"text":"M1 (P) and M2 (N) share GATE like a CMOS inverter: low puts\nSW at 12 V, high at ground. No dead time is built in.","explain":true},
+    {"kind":"text","at":[21,20],"text":"L1 and C1 average SW to 3.3 V: D = 3.3 / 12 = 27.5 %. RL\n(3.3 ohm) draws 1 A.","explain":true},
+    {"kind":"text","at":[27,19],"text":"RFB1 10k / RFB2 31.25k: 2.5 V x (1 + 10k / 31.25k) = 3.3 V.","explain":true},
+    {"kind":"text","at":[41,21],"text":"UEA with CC integrates the error; UPWM compares COMP with\nthe sawtooth VRAMP and drives GATE.","explain":true}
   ]
 }

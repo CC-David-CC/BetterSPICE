@@ -1,0 +1,822 @@
+{
+ "boost-nmos-voltage-mode-regulator": [
+  {
+   "at": [
+    12,
+    31
+   ],
+   "text": "Power stage: M1 on charges L1 from V1; M1 off pushes L1\ncurrent through D1 into C1 and RL. Vout = Vin / (1 - D), so\n5 V to 12 V needs D = 58 %."
+  },
+  {
+   "at": [
+    23,
+    35
+   ],
+   "text": "RFB1 and RFB2 divide V out to V ref: 2.5 V x (1 + 10k /\n2.63k) = 12.0 V."
+  },
+  {
+   "at": [
+    37,
+    39
+   ],
+   "text": "VREF ramps to 2.5 V in 3 ms (soft start). UEA with CC\nintegrates the error; its output COMP sets the duty."
+  },
+  {
+   "at": [
+    43,
+    41
+   ],
+   "text": "VRAMP is a 0 to 5 V, 100 kHz sawtooth. UPWM drives GATE high\nwhile COMP is above it, so D = V comp / 5 V."
+  }
+ ],
+ "boost-peak-current-mode-sr-latch": [
+  {
+   "at": [
+    11,
+    19
+   ],
+   "text": "Power stage 6 V to 9 V: the switch current flows through L1,\nM1 and the sense resistor RS."
+  },
+  {
+   "at": [
+    13,
+    40
+   ],
+   "text": "RS (0.1 ohm) turns the switch current into V sense = 0.1 V\nper amp."
+  },
+  {
+   "at": [
+    34,
+    40
+   ],
+   "text": "Divider RFB1/RFB2 gives 9.0 V at V ref = 2.5 V. UEA and CC\nintegrate the error into COMP."
+  },
+  {
+   "at": [
+    54,
+    24
+   ],
+   "text": "RC1/RC2 scale COMP by 1/10 to V cp. U1 trips when V sense\nreaches V cp: that is the peak current limit of each cycle."
+  },
+  {
+   "at": [
+    65,
+    22
+   ],
+   "text": "N1 and N2 (cross-coupled NOR) are an SR latch. The VCLK\npulse sets GATE high (switch on); U1 resets it low."
+  }
+ ],
+ "boost-pulse-skipping-fixed-peak-current": [
+  {
+   "at": [
+    12,
+    19
+   ],
+   "text": "Power stage 5 V to 12 V. RS (0.1 ohm) senses the switch\ncurrent."
+  },
+  {
+   "at": [
+    44,
+    22
+   ],
+   "text": "R1/R2 divide V out; U1 says high when V fb is below 2.5 V\n(VREF), 12.0 V at the output."
+  },
+  {
+   "at": [
+    45,
+    41
+   ],
+   "text": "GS ANDs the 100 kHz clock with U1: a clock pulse starts a\ncycle only if the output is low."
+  },
+  {
+   "at": [
+    62,
+    22
+   ],
+   "text": "U2 resets the latch when V sense reaches VPK = 0.2 V, a\nfixed 2 A peak (0.2 V / 0.1 ohm)."
+  },
+  {
+   "at": [
+    69,
+    38
+   ],
+   "text": "N1 and N2 are the NOR SR latch: set by GS, reset by U2. GATE\ndrives M1."
+  }
+ ],
+ "boost-regulator-load-step": [
+  {
+   "at": [
+    11,
+    31
+   ],
+   "text": "Power stage 5 V to 12 V, same as the voltage-mode boost. RL\n(24 ohm) draws 0.5 A."
+  },
+  {
+   "at": [
+    33,
+    37
+   ],
+   "text": "At 8 ms VL steps to 5 V, SL closes and RL2 (24 ohm) joins\nRL: the load doubles to 1 A (24 ohm || 24 ohm = 12 ohm)."
+  },
+  {
+   "at": [
+    46,
+    39
+   ],
+   "text": "Slow integrator loop (CC 680 nF): it is why the dip after\nthe step is a few ms long, clear of the right-half-plane\nzero."
+  },
+  {
+   "at": [
+    56,
+    42
+   ],
+   "text": "UPWM sets the duty from COMP against the sawtooth VRAMP (0\nto 5 V, 100 kHz)."
+  }
+ ],
+ "boost-synchronous-dead-time-gates": [
+  {
+   "at": [
+    10,
+    19
+   ],
+   "text": "M1 (N) is the switch. M2 (P, source at OUT) replaces the\ndiode and conducts while M1 is off."
+  },
+  {
+   "at": [
+    9,
+    17
+   ],
+   "text": "E1 and E2 are floating 10 V gate drives (gain 10 on LX and\nPX): E1 refers to ground, E2 to OUT."
+  },
+  {
+   "at": [
+    64,
+    11
+   ],
+   "text": "RDA/CDA (1k, 100 pF) delay a copy of PWM by tau = 100 ns,\nsquared up by BDA."
+  },
+  {
+   "at": [
+    70,
+    32
+   ],
+   "text": "GA = PWM AND delayed turns M1 on late; GB = PWM NOR delayed\nturns M2 off early. Dead time at both edges."
+  },
+  {
+   "at": [
+    39,
+    15
+   ],
+   "text": "Divider gives 12.0 V at V ref = 2.5 V. UEA and CC integrate\nthe error into the PWM comparator."
+  }
+ ],
+ "buck-cot-monostable-regulator": [
+  {
+   "at": [
+    31,
+    13
+   ],
+   "text": "R1/R2 halve V out. U1 goes high when V fb falls below VREF =\n2.5 V (V out under 5 V): the trigger."
+  },
+  {
+   "at": [
+    6,
+    54
+   ],
+   "text": "GE ANDs the trigger with EN and nQ: a new pulse\nstarts only when the one-shot is idle."
+  },
+  {
+   "at": [
+    27,
+    15
+   ],
+   "text": "U2 (74HC123) makes one fixed pulse: 0.45 x RT x CT = 0.45 x\n10k x 470 pF = 2.1 us."
+  },
+  {
+   "at": [
+    37,
+    54
+   ],
+   "text": "U3 shifts the 5 V pulse to 12 V for the P-channel gate: GATE\ngoes low (M1 on) while the pulse is high."
+  },
+  {
+   "at": [
+    22,
+    9
+   ],
+   "text": "M1 is on for a fixed 2.1 us; in steady state ton/T = 5/12,\nso the period is set by the load and the output droop."
+  }
+ ],
+ "buck-hysteretic-comparator-ripple-regulator": [
+  {
+   "at": [
+    32,
+    19
+   ],
+   "text": "R1/R2 halve V out into V fb. U1 compares it with VREF = 2.5\nV and has 50 mV of hysteresis (100 mV at the output)."
+  },
+  {
+   "at": [
+    9,
+    31
+   ],
+   "text": "M1 on when V fb is low, off when high. D1 carries the L1\ncurrent while M1 is off."
+  },
+  {
+   "at": [
+    21,
+    17
+   ],
+   "text": "The 0.1 ohm ESR of C1 turns the inductor ripple current into\nthe ripple that U1 sees; with no clock the frequency floats."
+  }
+ ],
+ "buck-led-hysteretic-current-regulator": [
+  {
+   "at": [
+    7,
+    23
+   ],
+   "text": "24 V buck stage: M1 chops, D1\nfreewheels L1."
+  },
+  {
+   "at": [
+    31,
+    12
+   ],
+   "text": "Three white LEDs in series. C1 (4.7\nuF) smooths the LED current."
+  },
+  {
+   "at": [
+    31,
+    30
+   ],
+   "text": "RS (0.5 ohm) senses the LED current.\nU1 holds 0.2 V / 0.5 ohm = 0.4 A;\nits 40 mV band is +-40 mA."
+  }
+ ],
+ "buck-nmos-synchronous-dead-time-gates": [
+  {
+   "at": [
+    20,
+    23
+   ],
+   "text": "M1 is the high-side and M2 the low-side N-channel switch; L1\nand C1 average SW to 5 V."
+  },
+  {
+   "at": [
+    7,
+    25
+   ],
+   "text": "E1 floats on SW to give M1 +10 V gate-source (gain 10 on\nHX). E2 drives M2 from LX."
+  },
+  {
+   "at": [
+    23,
+    31
+   ],
+   "text": "RDA/CDA (1k, 100 pF) delay a copy of PWM by tau = 100 ns;\nBDA squares it up."
+  },
+  {
+   "at": [
+    20,
+    48
+   ],
+   "text": "GA = PWM AND delayed (high side), GB = PWM NOR delayed (low\nside): each waits for the other to turn off."
+  },
+  {
+   "at": [
+    38,
+    11
+   ],
+   "text": "10k/10k divider: V ref 2.5 V gives 5.0 V out. UEA with CC\nintegrates the error."
+  },
+  {
+   "at": [
+    47,
+    31
+   ],
+   "text": "UPWM compares COMP with the 0-5 V, 100 kHz sawtooth to make\nPWM."
+  }
+ ],
+ "buck-pmos-voltage-mode-regulator": [
+  {
+   "at": [
+    9,
+    31
+   ],
+   "text": "M1 on connects SW to 12 V; M1 off lets D1 carry the L1\ncurrent. D = 5 / 12 = 42 %."
+  },
+  {
+   "at": [
+    30,
+    19
+   ],
+   "text": "10k/10k divider: V fb = 2.5 V at 5 V out. VREF ramps up over\n3 ms; UEA with CC integrates the error into COMP."
+  },
+  {
+   "at": [
+    39,
+    39
+   ],
+   "text": "M1 is on while COMP is above the 0-5 V sawtooth: D = V comp\n/ 5 V, so V comp is about 2.1 V."
+  }
+ ],
+ "buck-regulator-line-and-load-step": [
+  {
+   "at": [
+    7,
+    31
+   ],
+   "text": "V1 steps from 12 V to 15 V at 4 ms (line step)."
+  },
+  {
+   "at": [
+    29,
+    20
+   ],
+   "text": "At 8 ms VL closes SL and RL2 (5 ohm) joins RL: output\ncurrent 1 A to 2 A."
+  },
+  {
+   "at": [
+    9,
+    32
+   ],
+   "text": "Same buck stage as the voltage-mode example. At 15 V the\nduty must fall from 42 % to 33 %."
+  },
+  {
+   "at": [
+    52,
+    20
+   ],
+   "text": "The integrator UEA/CC only reacts after V out moves: no\ninput feed-forward, hence the overshoot."
+  }
+ ],
+ "buck-synchronous-complementary-switches": [
+  {
+   "at": [
+    7,
+    31
+   ],
+   "text": "M1 (P) and M2 (N) share GATE like a CMOS inverter: low puts\nSW at 12 V, high at ground. No dead time is built in."
+  },
+  {
+   "at": [
+    21,
+    20
+   ],
+   "text": "L1 and C1 average SW to 3.3 V: D = 3.3 / 12 = 27.5 %. RL\n(3.3 ohm) draws 1 A."
+  },
+  {
+   "at": [
+    27,
+    19
+   ],
+   "text": "RFB1 10k / RFB2 31.25k: 2.5 V x (1 + 10k / 31.25k) = 3.3 V."
+  },
+  {
+   "at": [
+    41,
+    21
+   ],
+   "text": "UEA with CC integrates the error; UPWM compares COMP with\nthe sawtooth VRAMP and drives GATE."
+  }
+ ],
+ "buck-undervoltage-lockout-comparator": [
+  {
+   "at": [
+    46,
+    37
+   ],
+   "text": "RU1/RU2 (22k, 10k) scale VIN by 10/32. UUV trips UV when\nthat is under VU = 2.5 V, i.e. VIN under 8 V."
+  },
+  {
+   "at": [
+    47,
+    39
+   ],
+   "text": "While UV is high, SUV shorts COMP to ground: duty stays at\nzero even though VREF is already ramping."
+  },
+  {
+   "at": [
+    6,
+    6
+   ],
+   "text": "P-channel buck stage 12 V to 5 V. VIN ramps from 0 to 12 V\nover 6 ms."
+  },
+  {
+   "at": [
+    32,
+    9
+   ],
+   "text": "Regulator loop: the integrator CC is released when SUV\nopens, then V out rises to 5.0 V."
+  }
+ ],
+ "cuk-converter-nmos-voltage-mode": [
+  {
+   "at": [
+    8,
+    19
+   ],
+   "text": "L1 on the input side and L2 on the output side keep both\ncurrents smooth. M1 pulls node A to ground."
+  },
+  {
+   "at": [
+    15,
+    17
+   ],
+   "text": "C1 (10 uF) transfers the energy and carries Vin + |Vout| =\n17 V. D1 conducts while M1 is off."
+  },
+  {
+   "at": [
+    27,
+    20
+   ],
+   "text": "L2 and C2 filter to -5 V. RL (10 ohm) draws 0.5 A."
+  },
+  {
+   "at": [
+    45,
+    29
+   ],
+   "text": "UEA keeps V fb at 0 V: 2.5 V through 10k and -5 V through\n20k cancel (0.25 mA each)."
+  },
+  {
+   "at": [
+    52,
+    11
+   ],
+   "text": "Duty = |Vout| / (Vin + |Vout|) = 5 / 17 = 29 %."
+  }
+ ],
+ "flyback-nmos-voltage-mode-regulator": [
+  {
+   "at": [
+    13,
+    35
+   ],
+   "text": "M1 on stores energy in T1; M1 off sends it to the secondary\nthrough D1. The two windings never conduct together."
+  },
+  {
+   "at": [
+    7,
+    18
+   ],
+   "text": "RCD clamp: D2 charges C2 with the leakage spike; R2 (1.5k)\nbleeds it back to V1."
+  },
+  {
+   "at": [
+    27,
+    23
+   ],
+   "text": "D1 rectifies the secondary into C1. RL (10 ohm) draws 0.5 A\nat 5.0 V."
+  },
+  {
+   "at": [
+    36,
+    21
+   ],
+   "text": "Output is sensed directly (no TL431 or optocoupler): 10k/10k\ngives V fb = 2.5 V at 5 V."
+  },
+  {
+   "at": [
+    36,
+    43
+   ],
+   "text": "VD (10 V) powers UPWM so GATE swings 0 to 10 V for M1."
+  }
+ ],
+ "flyback-peak-current-mode-sr-latch": [
+  {
+   "at": [
+    9,
+    44
+   ],
+   "text": "RS (0.2 ohm) senses the primary current through M1: V sense\n= 0.2 V per amp."
+  },
+  {
+   "at": [
+    7,
+    18
+   ],
+   "text": "RCD clamp D2 / C2 / R2 absorbs the leakage spike at the\ndrain."
+  },
+  {
+   "at": [
+    56,
+    28
+   ],
+   "text": "RC1/RC2 divide COMP by 10 into V cp. U1 trips when V sense\nreaches V cp."
+  },
+  {
+   "at": [
+    67,
+    26
+   ],
+   "text": "NOR latch N1/N2: each VCLK pulse sets GATE high, U1 resets\nit. Peak primary current follows COMP."
+  },
+  {
+   "at": [
+    27,
+    23
+   ],
+   "text": "D1 / C1 / RL: secondary rectifier and 10 ohm load, 5.0 V\nout."
+  },
+  {
+   "at": [
+    36,
+    22
+   ],
+   "text": "10k/10k divider; UEA and CC integrate the error into COMP."
+  }
+ ],
+ "forward-converter-voltage-mode-regulator": [
+  {
+   "at": [
+    13,
+    35
+   ],
+   "text": "While M1 is on the secondary conducts. At turn-off the reset\nwinding returns the magnetising energy to V1 through D3."
+  },
+  {
+   "at": [
+    21,
+    30
+   ],
+   "text": "D1 passes the pulse to the LC filter; D2 freewheels L1 while\nM1 is off."
+  },
+  {
+   "at": [
+    20,
+    14
+   ],
+   "text": "RN (47 ohm) and CN (1 nF) damp ringing on the rectifier\nnode."
+  },
+  {
+   "at": [
+    51,
+    18
+   ],
+   "text": "V out = D x 0.5 x 48 V = 5 V needs D = 21 %. UEA and CC set\nthe duty through UPWM (VD = 10 V gate level)."
+  }
+ ],
+ "full-bridge-voltage-mode-regulator": [
+  {
+   "at": [
+    18,
+    23
+   ],
+   "text": "M1 + M4 conduct on one phase, M2 + M3 on the other: the\nprimary sees +48 V, 0, -48 V, 0."
+  },
+  {
+   "at": [
+    17,
+    25
+   ],
+   "text": "E1 to E4 are floating 10 V gate drives, controlled by XA\n(M1, M4) and XB (M2, M3)."
+  },
+  {
+   "at": [
+    33,
+    27
+   ],
+   "text": "C3 (1 uF) blocks DC so T1 sees no net flux. Secondary: 0.25\nturns ratio."
+  },
+  {
+   "at": [
+    50,
+    7
+   ],
+   "text": "D1 to D4 form a bridge rectifier into L1; RN1/CN1 damp\nringing."
+  },
+  {
+   "at": [
+    25,
+    48
+   ],
+   "text": "FF toggles on every PWM pulse. GA and GB AND it with a\ndelayed PWM so XA and XB alternate with dead time."
+  },
+  {
+   "at": [
+    65,
+    30
+   ],
+   "text": "200 kHz sawtooth: each diagonal runs at 100 kHz, duty at\nmost 50 %."
+  }
+ ],
+ "half-bridge-voltage-mode-regulator": [
+  {
+   "at": [
+    23,
+    5
+   ],
+   "text": "CA and CB split 24 V into a 12 V midpoint; RA and RB (1\nMohm) balance them."
+  },
+  {
+   "at": [
+    6,
+    25
+   ],
+   "text": "M1 (high side) and M2 (low side) switch SW between 24 V and\n0. E1 and E2 are floating 10 V gate drives."
+  },
+  {
+   "at": [
+    30,
+    27
+   ],
+   "text": "C3 (1 uF) blocks DC, so the primary sees +-12 V against the\nmidpoint."
+  },
+  {
+   "at": [
+    47,
+    12
+   ],
+   "text": "Centre-tapped secondary with D1 / D2 into L1; RN1/CN1 and\nRN2/CN2 damp ringing."
+  },
+  {
+   "at": [
+    23,
+    50
+   ],
+   "text": "FF toggles each PWM pulse; GA and GB gate it with a delayed\nPWM copy for dead time."
+  }
+ ],
+ "interleaved-two-phase-boost-nmos": [
+  {
+   "at": [
+    12,
+    16
+   ],
+   "text": "Phase 1: L1, M1, D1, driven by GATE from the 0 degree\nsawtooth VRAMP."
+  },
+  {
+   "at": [
+    13,
+    42
+   ],
+   "text": "Phase 2: L2, M2, D2, driven by GATE2 from VRAMP2, shifted by\n180 degrees."
+  },
+  {
+   "at": [
+    27,
+    36
+   ],
+   "text": "Both diodes feed C1. RL (12 ohm) draws 1 A at 12 V: 12 W, so\n2.4 A from the 5 V source."
+  },
+  {
+   "at": [
+    37,
+    16
+   ],
+   "text": "One integrator for both phases: UEA/CC output COMP feeds\nUPWM and UPWM2."
+  }
+ ],
+ "interleaved-two-phase-buck-pmos": [
+  {
+   "at": [
+    9,
+    13
+   ],
+   "text": "Phase 1: M1, D1 and L1 (22 uH), from the 0 degree sawtooth."
+  },
+  {
+   "at": [
+    10,
+    43
+   ],
+   "text": "Phase 2: M2, D2 and L2 (22 uH), from VRAMP2, 180 degrees\nlater."
+  },
+  {
+   "at": [
+    24,
+    17
+   ],
+   "text": "Shared C1. RL (2.5 ohm) draws 2 A at 5 V, about 1 A per\nphase."
+  },
+  {
+   "at": [
+    49,
+    19
+   ],
+   "text": "One error amplifier feeds two comparators, one per sawtooth."
+  }
+ ],
+ "inverting-buck-boost-pmos-regulator": [
+  {
+   "at": [
+    10,
+    15
+   ],
+   "text": "M1 on charges L1 from 12 V; M1 off, L1 pushes current from\nground through D1 into the negative output."
+  },
+  {
+   "at": [
+    40,
+    29
+   ],
+   "text": "UEA + input is ground. 2.5 V through 10k and -5 V through\n20k cancel, so V fb is 0 V at -5 V out."
+  },
+  {
+   "at": [
+    53,
+    11
+   ],
+   "text": "Duty = 5 / (12 + 5) = 29 %."
+  },
+  {
+   "at": [
+    28,
+    31
+   ],
+   "text": "RL (10 ohm) draws 0.5 A from -5 V."
+  }
+ ],
+ "push-pull-voltage-mode-regulator": [
+  {
+   "at": [
+    23,
+    13
+   ],
+   "text": "Centre-tapped primary at 12 V; M1 and M2 pull each half to\nground in turn. RN/CN pairs damp ringing."
+  },
+  {
+   "at": [
+    25,
+    12
+   ],
+   "text": "Bridge rectifier D1 to D4 into L1, C1 and RL (10 ohm)."
+  },
+  {
+   "at": [
+    50,
+    16
+   ],
+   "text": "FF toggles on each PWM pulse; GA and GB AND it with a\ndelayed PWM so M1 and M2 alternate, never overlap."
+  },
+  {
+   "at": [
+    62,
+    38
+   ],
+   "text": "200 kHz sawtooth: each switch runs at 100 kHz with at most\n50 % duty."
+  },
+  {
+   "at": [
+    51,
+    19
+   ],
+   "text": "10k/10k divider; UEA with CC integrates the error."
+  }
+ ],
+ "sepic-nmos-voltage-mode-regulator": [
+  {
+   "at": [
+    10,
+    31
+   ],
+   "text": "M1 on charges L1 from V1 while C1 drives L2. C1 (10 uF)\naverages 9 V = Vin."
+  },
+  {
+   "at": [
+    25,
+    33
+   ],
+   "text": "M1 off: L1 and L2 both feed D1 and C2. Output is not\ninverted; RL (5 ohm) draws 1 A."
+  },
+  {
+   "at": [
+    27,
+    35
+   ],
+   "text": "UEA is a 5-pin op-amp: VM (0.3 V) is its low rail, so COMP\ncannot fall below minimum duty."
+  },
+  {
+   "at": [
+    59,
+    23
+   ],
+   "text": "Duty = 5 / (9 + 5) = 36 %."
+  }
+ ],
+ "zeta-pmos-voltage-mode-regulator": [
+  {
+   "at": [
+    9,
+    31
+   ],
+   "text": "M1 on charges L1 from 12 V. C1 (10 uF) averages V out = 5 V."
+  },
+  {
+   "at": [
+    26,
+    19
+   ],
+   "text": "M1 off: D1 clamps the right plate of C1 to ground and L2\nfeeds the output. Not inverted; RL 5 ohm."
+  },
+  {
+   "at": [
+    51,
+    20
+   ],
+   "text": "D = 5 / (12 + 5) = 29 %. UEA/CC integrate the error; UPWM\ncompares COMP with VRAMP."
+  }
+ ]
+}

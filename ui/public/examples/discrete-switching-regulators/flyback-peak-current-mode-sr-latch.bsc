@@ -69,6 +69,12 @@
     {"label":"I M1","kind":"i","part":"M1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,50],"text":"V sense (0.2 ohm x primary current) rising to V cp ends each on-time. The clamp D2 / C2 / R2 absorbs the leakage spike."}
+    {"kind":"text","at":[6,50],"text":"V sense (0.2 ohm x primary current) rising to V cp ends each on-time. The clamp D2 / C2 / R2 absorbs the leakage spike."},
+    {"kind":"text","at":[9,44],"text":"RS (0.2 ohm) senses the primary current through M1: V sense\n= 0.2 V per amp.","explain":true},
+    {"kind":"text","at":[7,18],"text":"RCD clamp D2 / C2 / R2 absorbs the leakage spike at the\ndrain.","explain":true},
+    {"kind":"text","at":[56,28],"text":"RC1/RC2 divide COMP by 10 into V cp. U1 trips when V sense\nreaches V cp.","explain":true},
+    {"kind":"text","at":[67,26],"text":"NOR latch N1/N2: each VCLK pulse sets GATE high, U1 resets\nit. Peak primary current follows COMP.","explain":true},
+    {"kind":"text","at":[27,23],"text":"D1 / C1 / RL: secondary rectifier and 10 ohm load, 5.0 V\nout.","explain":true},
+    {"kind":"text","at":[36,22],"text":"10k/10k divider; UEA and CC integrate the error into COMP.","explain":true}
   ]
 }

@@ -67,6 +67,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,44],"text":"V drain reaches twice Vin during reset (the 1:1 reset winding); V x is the rectified square wave in front of L1."}
+    {"kind":"text","at":[6,44],"text":"V drain reaches twice Vin during reset (the 1:1 reset winding); V x is the rectified square wave in front of L1."},
+    {"kind":"text","at":[13,35],"text":"While M1 is on the secondary conducts. At turn-off the reset\nwinding returns the magnetising energy to V1 through D3.","explain":true},
+    {"kind":"text","at":[21,30],"text":"D1 passes the pulse to the LC filter; D2 freewheels L1 while\nM1 is off.","explain":true},
+    {"kind":"text","at":[20,14],"text":"RN (47 ohm) and CN (1 nF) damp ringing on the rectifier\nnode.","explain":true},
+    {"kind":"text","at":[51,18],"text":"V out = D x 0.5 x 48 V = 5 V needs D = 21 %. UEA and CC set\nthe duty through UPWM (VD = 10 V gate level).","explain":true}
   ]
 }

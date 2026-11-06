@@ -57,6 +57,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"Load step 0.5 A to 1 A at 8 ms. V out sags and recovers to 12 V; I L1 doubles from about 1.2 A to 2.4 A."}
+    {"kind":"text","at":[6,45],"text":"Load step 0.5 A to 1 A at 8 ms. V out sags and recovers to 12 V; I L1 doubles from about 1.2 A to 2.4 A."},
+    {"kind":"text","at":[11,31],"text":"Power stage 5 V to 12 V, same as the voltage-mode boost. RL\n(24 ohm) draws 0.5 A.","explain":true},
+    {"kind":"text","at":[33,37],"text":"At 8 ms VL steps to 5 V, SL closes and RL2 (24 ohm) joins\nRL: the load doubles to 1 A (24 ohm || 24 ohm = 12 ohm).","explain":true},
+    {"kind":"text","at":[46,39],"text":"Slow integrator loop (CC 680 nF): it is why the dip after\nthe step is a few ms long, clear of the right-half-plane\nzero.","explain":true},
+    {"kind":"text","at":[56,42],"text":"UPWM sets the duty from COMP against the sawtooth VRAMP (0\nto 5 V, 100 kHz).","explain":true}
   ]
 }

@@ -46,6 +46,9 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,41],"text":"V fb moves inside the +-25 mV comparator band around 2.5 V; the switch follows it (V sw), the output sits at 5 V."}
+    {"kind":"text","at":[6,41],"text":"V fb moves inside the +-25 mV comparator band around 2.5 V; the switch follows it (V sw), the output sits at 5 V."},
+    {"kind":"text","at":[32,19],"text":"R1/R2 halve V out into V fb. U1 compares it with VREF = 2.5\nV and has 50 mV of hysteresis (100 mV at the output).","explain":true},
+    {"kind":"text","at":[9,31],"text":"M1 on when V fb is low, off when high. D1 carries the L1\ncurrent while M1 is off.","explain":true},
+    {"kind":"text","at":[21,17],"text":"The 0.1 ohm ESR of C1 turns the inductor ripple current into\nthe ripple that U1 sees; with no clock the frequency floats.","explain":true}
   ]
 }

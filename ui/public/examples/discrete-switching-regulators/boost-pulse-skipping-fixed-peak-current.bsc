@@ -68,6 +68,11 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"A cycle starts only when V fb is below 2.5 V (SET = clock AND comparator) and ends at 2 A (V sense = 0.2 V). Skipped cycles show as missing V gate pulses."}
+    {"kind":"text","at":[6,47],"text":"A cycle starts only when V fb is below 2.5 V (SET = clock AND comparator) and ends at 2 A (V sense = 0.2 V). Skipped cycles show as missing V gate pulses."},
+    {"kind":"text","at":[12,19],"text":"Power stage 5 V to 12 V. RS (0.1 ohm) senses the switch\ncurrent.","explain":true},
+    {"kind":"text","at":[44,22],"text":"R1/R2 divide V out; U1 says high when V fb is below 2.5 V\n(VREF), 12.0 V at the output.","explain":true},
+    {"kind":"text","at":[45,41],"text":"GS ANDs the 100 kHz clock with U1: a clock pulse starts a\ncycle only if the output is low.","explain":true},
+    {"kind":"text","at":[62,22],"text":"U2 resets the latch when V sense reaches VPK = 0.2 V, a\nfixed 2 A peak (0.2 V / 0.1 ohm).","explain":true},
+    {"kind":"text","at":[69,38],"text":"N1 and N2 are the NOR SR latch: set by GS, reset by U2. GATE\ndrives M1.","explain":true}
   ]
 }

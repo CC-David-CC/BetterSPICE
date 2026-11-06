@@ -76,6 +76,11 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"LX turns the N switch on, PX the P rectifier; they are never high together (dead time from the delayed PWM)."}
+    {"kind":"text","at":[6,45],"text":"LX turns the N switch on, PX the P rectifier; they are never high together (dead time from the delayed PWM)."},
+    {"kind":"text","at":[10,19],"text":"M1 (N) is the switch. M2 (P, source at OUT) replaces the\ndiode and conducts while M1 is off.","explain":true},
+    {"kind":"text","at":[9,17],"text":"E1 and E2 are floating 10 V gate drives (gain 10 on LX and\nPX): E1 refers to ground, E2 to OUT.","explain":true},
+    {"kind":"text","at":[64,11],"text":"RDA/CDA (1k, 100 pF) delay a copy of PWM by tau = 100 ns,\nsquared up by BDA.","explain":true},
+    {"kind":"text","at":[70,32],"text":"GA = PWM AND delayed turns M1 on late; GB = PWM NOR delayed\nturns M2 off early. Dead time at both edges.","explain":true},
+    {"kind":"text","at":[39,15],"text":"Divider gives 12.0 V at V ref = 2.5 V. UEA and CC integrate\nthe error into the PWM comparator.","explain":true}
   ]
 }

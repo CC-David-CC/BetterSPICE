@@ -56,6 +56,9 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"V x swings from 12 V to about -5 V, V y from 17 V to -0.4 V: the capacitor C1 holds V out."}
+    {"kind":"text","at":[6,43],"text":"V x swings from 12 V to about -5 V, V y from 17 V to -0.4 V: the capacitor C1 holds V out."},
+    {"kind":"text","at":[9,31],"text":"M1 on charges L1 from 12 V. C1 (10 uF) averages V out = 5 V.","explain":true},
+    {"kind":"text","at":[26,19],"text":"M1 off: D1 clamps the right plate of C1 to ground and L2\nfeeds the output. Not inverted; RL 5 ohm.","explain":true},
+    {"kind":"text","at":[51,20],"text":"D = 5 / (12 + 5) = 29 %. UEA/CC integrate the error; UPWM\ncompares COMP with VRAMP.","explain":true}
   ]
 }

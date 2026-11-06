@@ -59,6 +59,11 @@
     {"label":"I M1","kind":"i","part":"M1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"V drain peaks at Vin plus the reflected output plus the clamp voltage; V comp is the duty control."}
+    {"kind":"text","at":[6,47],"text":"V drain peaks at Vin plus the reflected output plus the clamp voltage; V comp is the duty control."},
+    {"kind":"text","at":[13,35],"text":"M1 on stores energy in T1; M1 off sends it to the secondary\nthrough D1. The two windings never conduct together.","explain":true},
+    {"kind":"text","at":[7,18],"text":"RCD clamp: D2 charges C2 with the leakage spike; R2 (1.5k)\nbleeds it back to V1.","explain":true},
+    {"kind":"text","at":[27,23],"text":"D1 rectifies the secondary into C1. RL (10 ohm) draws 0.5 A\nat 5.0 V.","explain":true},
+    {"kind":"text","at":[36,21],"text":"Output is sensed directly (no TL431 or optocoupler): 10k/10k\ngives V fb = 2.5 V at 5 V.","explain":true},
+    {"kind":"text","at":[36,43],"text":"VD (10 V) powers UPWM so GATE swings 0 to 10 V for M1.","explain":true}
   ]
 }

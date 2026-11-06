@@ -51,6 +51,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,35],"text":"Output is negative: R1 / R2 tie V out to the +2.5 V reference so that V fb = 0 when V out = -5 V. Inductor current flows to ground."}
+    {"kind":"text","at":[6,35],"text":"Output is negative: R1 / R2 tie V out to the +2.5 V reference so that V fb = 0 when V out = -5 V. Inductor current flows to ground."},
+    {"kind":"text","at":[10,15],"text":"M1 on charges L1 from 12 V; M1 off, L1 pushes current from\nground through D1 into the negative output.","explain":true},
+    {"kind":"text","at":[40,29],"text":"UEA + input is ground. 2.5 V through 10k and -5 V through\n20k cancel, so V fb is 0 V at -5 V out.","explain":true},
+    {"kind":"text","at":[53,11],"text":"Duty = 5 / (12 + 5) = 29 %.","explain":true},
+    {"kind":"text","at":[28,31],"text":"RL (10 ohm) draws 0.5 A from -5 V.","explain":true}
   ]
 }

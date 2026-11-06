@@ -102,6 +102,12 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,53],"text":"V left leg and V right leg are in antiphase; the primary (PA to RA) sees +48 V, 0, -48 V, 0."}
+    {"kind":"text","at":[4,53],"text":"V left leg and V right leg are in antiphase; the primary (PA to RA) sees +48 V, 0, -48 V, 0."},
+    {"kind":"text","at":[18,23],"text":"M1 + M4 conduct on one phase, M2 + M3 on the other: the\nprimary sees +48 V, 0, -48 V, 0.","explain":true},
+    {"kind":"text","at":[17,25],"text":"E1 to E4 are floating 10 V gate drives, controlled by XA\n(M1, M4) and XB (M2, M3).","explain":true},
+    {"kind":"text","at":[33,27],"text":"C3 (1 uF) blocks DC so T1 sees no net flux. Secondary: 0.25\nturns ratio.","explain":true},
+    {"kind":"text","at":[50,7],"text":"D1 to D4 form a bridge rectifier into L1; RN1/CN1 damp\nringing.","explain":true},
+    {"kind":"text","at":[25,48],"text":"FF toggles on every PWM pulse. GA and GB AND it with a\ndelayed PWM so XA and XB alternate with dead time.","explain":true},
+    {"kind":"text","at":[65,30],"text":"200 kHz sawtooth: each diagonal runs at 100 kHz, duty at\nmost 50 %.","explain":true}
   ]
 }

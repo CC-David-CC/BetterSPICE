@@ -52,6 +52,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"Duty = 1 - Vin / Vout = 58 %: V comp settles near 2.9 V on the 0-5 V sawtooth. Inductor current averages 1.1 A."}
+    {"kind":"text","at":[6,45],"text":"Duty = 1 - Vin / Vout = 58 %: V comp settles near 2.9 V on the 0-5 V sawtooth. Inductor current averages 1.1 A."},
+    {"kind":"text","at":[12,31],"text":"Power stage: M1 on charges L1 from V1; M1 off pushes L1\ncurrent through D1 into C1 and RL. Vout = Vin / (1 - D), so\n5 V to 12 V needs D = 58 %.","explain":true},
+    {"kind":"text","at":[23,35],"text":"RFB1 and RFB2 divide V out to V ref: 2.5 V x (1 + 10k /\n2.63k) = 12.0 V.","explain":true},
+    {"kind":"text","at":[37,39],"text":"VREF ramps to 2.5 V in 3 ms (soft start). UEA with CC\nintegrates the error; its output COMP sets the duty.","explain":true},
+    {"kind":"text","at":[43,41],"text":"VRAMP is a 0 to 5 V, 100 kHz sawtooth. UPWM drives GATE high\nwhile COMP is above it, so D = V comp / 5 V.","explain":true}
   ]
 }

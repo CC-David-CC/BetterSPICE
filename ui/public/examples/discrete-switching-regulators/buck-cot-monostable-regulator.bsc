@@ -78,6 +78,11 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,56],"text":"Each trigger starts one fixed pulse (V pulse, about 2 us); U3 shifts it to 12 V for the P-channel gate. EN rises 10 us after start-up to give\nthe one-shot its first rising edge; nQ lets it retrigger itself while the output is still low."}
+    {"kind":"text","at":[6,56],"text":"Each trigger starts one fixed pulse (V pulse, about 2 us); U3 shifts it to 12 V for the P-channel gate. EN rises 10 us after start-up to give\nthe one-shot its first rising edge; nQ lets it retrigger itself while the output is still low."},
+    {"kind":"text","at":[31,13],"text":"R1/R2 halve V out. U1 goes high when V fb falls below VREF =\n2.5 V (V out under 5 V): the trigger.","explain":true},
+    {"kind":"text","at":[6,54],"text":"GE ANDs the trigger with EN and nQ: a new pulse\nstarts only when the one-shot is idle.","explain":true},
+    {"kind":"text","at":[27,15],"text":"U2 (74HC123) makes one fixed pulse: 0.45 x RT x CT = 0.45 x\n10k x 470 pF = 2.1 us.","explain":true},
+    {"kind":"text","at":[37,54],"text":"U3 shifts the 5 V pulse to 12 V for the P-channel gate: GATE\ngoes low (M1 on) while the pulse is high.","explain":true},
+    {"kind":"text","at":[22,9],"text":"M1 is on for a fixed 2.1 us; in steady state ton/T = 5/12,\nso the period is set by the load and the output droop.","explain":true}
   ]
 }

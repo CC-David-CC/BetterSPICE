@@ -71,6 +71,10 @@
     {"label":"V comp","kind":"v","at":[38,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"UV is high while VIN < 8 V (VD < 2.5 V): the switch holds V comp at 0 V, no pulses reach the P-channel switch."}
+    {"kind":"text","at":[6,40],"text":"UV is high while VIN < 8 V (VD < 2.5 V): the switch holds V comp at 0 V, no pulses reach the P-channel switch."},
+    {"kind":"text","at":[46,37],"text":"RU1/RU2 (22k, 10k) scale VIN by 10/32. UUV trips UV when\nthat is under VU = 2.5 V, i.e. VIN under 8 V.","explain":true},
+    {"kind":"text","at":[47,39],"text":"While UV is high, SUV shorts COMP to ground: duty stays at\nzero even though VREF is already ramping.","explain":true},
+    {"kind":"text","at":[6,6],"text":"P-channel buck stage 12 V to 5 V. VIN ramps from 0 to 12 V\nover 6 ms.","explain":true},
+    {"kind":"text","at":[32,9],"text":"Regulator loop: the integrator CC is released when SUV\nopens, then V out rises to 5.0 V.","explain":true}
   ]
 }

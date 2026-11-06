@@ -67,6 +67,10 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"RAMP and RAMP2 are 180 degrees apart. I L1 and I L2 are staggered by 5 us; their sum, the load current, has a much smaller ripple."}
+    {"kind":"text","at":[6,47],"text":"RAMP and RAMP2 are 180 degrees apart. I L1 and I L2 are staggered by 5 us; their sum, the load current, has a much smaller ripple."},
+    {"kind":"text","at":[9,13],"text":"Phase 1: M1, D1 and L1 (22 uH), from the 0 degree sawtooth.","explain":true},
+    {"kind":"text","at":[10,43],"text":"Phase 2: M2, D2 and L2 (22 uH), from VRAMP2, 180 degrees\nlater.","explain":true},
+    {"kind":"text","at":[24,17],"text":"Shared C1. RL (2.5 ohm) draws 2 A at 5 V, about 1 A per\nphase.","explain":true},
+    {"kind":"text","at":[49,19],"text":"One error amplifier feeds two comparators, one per sawtooth.","explain":true}
   ]
 }

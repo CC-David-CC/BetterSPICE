@@ -56,6 +56,11 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,45],"text":"V a jumps between 0 and 17 V, V b between -17 V and 0. Both inductor currents are nearly ripple-free triangles."}
+    {"kind":"text","at":[6,45],"text":"V a jumps between 0 and 17 V, V b between -17 V and 0. Both inductor currents are nearly ripple-free triangles."},
+    {"kind":"text","at":[8,19],"text":"L1 on the input side and L2 on the output side keep both\ncurrents smooth. M1 pulls node A to ground.","explain":true},
+    {"kind":"text","at":[15,17],"text":"C1 (10 uF) transfers the energy and carries Vin + |Vout| =\n17 V. D1 conducts while M1 is off.","explain":true},
+    {"kind":"text","at":[27,20],"text":"L2 and C2 filter to -5 V. RL (10 ohm) draws 0.5 A.","explain":true},
+    {"kind":"text","at":[45,29],"text":"UEA keeps V fb at 0 V: 2.5 V through 10k and -5 V through\n20k cancel (0.25 mA each).","explain":true},
+    {"kind":"text","at":[52,11],"text":"Duty = |Vout| / (Vin + |Vout|) = 5 / 17 = 29 %.","explain":true}
   ]
 }

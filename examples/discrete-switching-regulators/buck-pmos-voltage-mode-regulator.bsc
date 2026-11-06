@@ -51,6 +51,9 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"Soft start: V ref ramps over 3 ms. The integrator (R1 and Cc) trims the duty until V out = 5.0 V;\nV comp is the duty control (comparator against the 0-5 V sawtooth), V sw the switch node, I L1 the inductor current."}
+    {"kind":"text","at":[6,43],"text":"Soft start: V ref ramps over 3 ms. The integrator (R1 and Cc) trims the duty until V out = 5.0 V;\nV comp is the duty control (comparator against the 0-5 V sawtooth), V sw the switch node, I L1 the inductor current."},
+    {"kind":"text","at":[9,31],"text":"M1 on connects SW to 12 V; M1 off lets D1 carry the L1\ncurrent. D = 5 / 12 = 42 %.","explain":true},
+    {"kind":"text","at":[30,19],"text":"10k/10k divider: V fb = 2.5 V at 5 V out. VREF ramps up over\n3 ms; UEA with CC integrates the error into COMP.","explain":true},
+    {"kind":"text","at":[39,39],"text":"M1 is on while COMP is above the 0-5 V sawtooth: D = V comp\n/ 5 V, so V comp is about 2.1 V.","explain":true}
   ]
 }

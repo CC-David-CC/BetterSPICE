@@ -63,6 +63,11 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"Clock sets the latch (switch on); V sense (0.1 ohm x inductor current) crossing V cp resets it. Inductor current peaks near 2 A."}
+    {"kind":"text","at":[6,47],"text":"Clock sets the latch (switch on); V sense (0.1 ohm x inductor current) crossing V cp resets it. Inductor current peaks near 2 A."},
+    {"kind":"text","at":[11,19],"text":"Power stage 6 V to 9 V: the switch current flows through L1,\nM1 and the sense resistor RS.","explain":true},
+    {"kind":"text","at":[13,40],"text":"RS (0.1 ohm) turns the switch current into V sense = 0.1 V\nper amp.","explain":true},
+    {"kind":"text","at":[34,40],"text":"Divider RFB1/RFB2 gives 9.0 V at V ref = 2.5 V. UEA and CC\nintegrate the error into COMP.","explain":true},
+    {"kind":"text","at":[54,24],"text":"RC1/RC2 scale COMP by 1/10 to V cp. U1 trips when V sense\nreaches V cp: that is the peak current limit of each cycle.","explain":true},
+    {"kind":"text","at":[65,22],"text":"N1 and N2 (cross-coupled NOR) are an SR latch. The VCLK\npulse sets GATE high (switch on); U1 resets it low.","explain":true}
   ]
 }

@@ -68,6 +68,10 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,49],"text":"The two inductor currents are staggered by half a period; each carries about 1.2 A of the 2.4 A input current (12 W at 5 V)."}
+    {"kind":"text","at":[6,49],"text":"The two inductor currents are staggered by half a period; each carries about 1.2 A of the 2.4 A input current (12 W at 5 V)."},
+    {"kind":"text","at":[12,16],"text":"Phase 1: L1, M1, D1, driven by GATE from the 0 degree\nsawtooth VRAMP.","explain":true},
+    {"kind":"text","at":[13,42],"text":"Phase 2: L2, M2, D2, driven by GATE2 from VRAMP2, shifted by\n180 degrees.","explain":true},
+    {"kind":"text","at":[27,36],"text":"Both diodes feed C1. RL (12 ohm) draws 1 A at 12 V: 12 W, so\n2.4 A from the 5 V source.","explain":true},
+    {"kind":"text","at":[37,16],"text":"One integrator for both phases: UEA/CC output COMP feeds\nUPWM and UPWM2.","explain":true}
   ]
 }
