@@ -332,6 +332,8 @@ function showMenu(host: HTMLElement, x: number, y: number, head: string, items: 
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(bs.length - 1);
     else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); e.stopPropagation(); bs[i].click(); }
+    // any other key goes on to the editor (Delete, R, Ctrl+Z, ...): the menu, made for the old selection, closes rather than stay
+    else if (!['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock', ' '].includes(e.key)) closeMenu();
   };
   // armed on the next tick so the click that opened the menu does not close it; closeMenu() (item click, another menu,
   // editor teardown) always removes both listeners, so a key later is not swallowed by a menu that is already gone
