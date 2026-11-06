@@ -1,0 +1,199 @@
+{
+  "active-buzzer-driver": [
+    {
+      "at": [
+        3,
+        3.5
+      ],
+      "text": "D1 clamps the turn-off\nspike of the buzzer coil\nand protects Q1."
+    },
+    {
+      "at": [
+        18,
+        3
+      ],
+      "text": "BZ1 is an active buzzer: it has its\nown oscillator and only needs 12 V\nDC (30 mA). A 5 V logic pin cannot\nsupply that, so Q1 switches it."
+    },
+    {
+      "at": [
+        18,
+        10
+      ],
+      "text": "VBEEP makes three 100 ms beeps. RB\n(2.2 kohm) feeds Q1 about 2 mA of\nbase current, far more than the 0.15\nmA (30 mA / 200) it needs, so Q1\nsaturates."
+    }
+  ],
+  "audio-envelope-follower": [
+    {
+      "at": [
+        46,
+        17
+      ],
+      "text": "D1 charges C1 to the peak of AM, less one\ndiode drop (0.65 V). R1 discharges it, tau =\n10 kohm x 1 uF = 10 ms: ENV follows the level\nof the tone, not the tone itself."
+    },
+    {
+      "at": [
+        46,
+        31
+      ],
+      "text": "U1 multiplies VA (2 kHz, 2 V peak) by MODV /\n10: AM is the tone with its peak swept between\n0.4 V and 2 V at 10 Hz. VP and VN are U1's\n+-15 V supply."
+    },
+    {
+      "at": [
+        38,
+        37
+      ],
+      "text": "VD (6 V) + VL (4 V peak, 10 Hz) in series\nmake MODV, 2 V to 10 V: the loudness\ncontrol. Raise VL to make the swing deeper."
+    }
+  ],
+  "audio-mixer-three-inputs": [
+    {
+      "at": [
+        22,
+        25
+      ],
+      "text": "V1 (300 Hz, 0.5 V), V2 (1 kHz, 0.3\nV) and V3 (2.3 kHz, 0.2 V) are\nseparate sources. R1, R2, R3 (10\nkohm) each feed a current into U1's\nsumming node."
+    },
+    {
+      "at": [
+        35,
+        25
+      ],
+      "text": "U1 holds that node at virtual ground,\nso the sources do not load each other.\nRF sets the gain per input: -RF / R =\n-1. OUT = -(V1 + V2 + V3)."
+    }
+  ],
+  "class-d-amplifier-half-bridge": [
+    {
+      "at": [
+        32,
+        36
+      ],
+      "text": "VA: 1 kHz audio, 2.5 V +- 1.5 V. VT: 0\nto 5 V triangle at 100 kHz, the carrier\nU1 compares the audio with."
+    },
+    {
+      "at": [
+        44,
+        11
+      ],
+      "text": "U1 turns the comparison into PWM, 0 or 12 V,\nwith its duty set by AUDIO. P1 and N1 switch\nthe supply with it, so they lose little\npower. The output is inverted."
+    },
+    {
+      "at": [
+        44,
+        27
+      ],
+      "text": "L1 + C1 is a low-pass filter with its\ncorner at 1 / (2 pi sqrt(L C)) = 15.9\nkHz: it removes the 100 kHz carrier and\nkeeps the audio."
+    },
+    {
+      "at": [
+        58,
+        29
+      ],
+      "text": "CO (100 uF) blocks the 6 V DC of the\nbridge. RL (8 ohm) gets the audio only:\n+-3.6 V peak, a gain of 12 V / 5 V = 2.4\n(inverted)."
+    }
+  ],
+  "diode-soft-limiter": [
+    {
+      "at": [
+        6,
+        20
+      ],
+      "text": "R1 (1 kohm) limits the current into the diodes. D1\nconducts on positive peaks, D2 on negative ones, so OUT is\nheld to about +-0.66 V. Below about 0.5 V they hardly\nconduct and the signal passes unchanged."
+    }
+  ],
+  "headphone-amplifier-buffer": [
+    {
+      "at": [
+        13,
+        22
+      ],
+      "text": "U1 is a unity-gain buffer: OUT follows IN and can drive a\nload. RO (47 ohm) isolates U1 from cable capacitance and\nlimits current; RO and RH (32 ohm) divide OUT by 32 / 79 =\n0.41. 1 V peak in gives 0.41 V peak, 2.6 mW average per ear."
+    }
+  ],
+  "jfet-guitar-input-buffer": [
+    {
+      "at": [
+        13,
+        26
+      ],
+      "text": "CI (22 nF) couples the pickup to\nthe gate. RG (1 Mohm) holds the\ngate at 0 V DC and is the input\nimpedance; with CI it cuts below 7\nHz."
+    },
+    {
+      "at": [
+        36,
+        12
+      ],
+      "text": "Q1 is a source follower: S follows the\ngate, with a gain of 0.83 and no\ninversion. RS (4.7 kohm) sets about 0.3\nmA of drain current, S rests at 1.5 V."
+    },
+    {
+      "at": [
+        38.5,
+        24.5
+      ],
+      "text": "CO (10 uF) blocks the 1.5 V\nDC at S from RL, the next\nstage (100 kohm)."
+    }
+  ],
+  "lm386-audio-amp": [
+    {
+      "at": [
+        3,
+        3
+      ],
+      "text": "VIN: 15 mV, 1 kHz. C1\ncouples it into IN+; RIN (10\nkohm) loads the input."
+    },
+    {
+      "at": [
+        20,
+        2.5
+      ],
+      "text": "CG (10 uF) across the gain pins\nraises the gain from 20 to 200:\n+-2.7 V at the speaker. COUT blocks\nthe 4.5 V DC at AMPOUT. RZ + CZ keep\nU1 stable."
+    }
+  ],
+  "overdrive-diode-clipping-stage": [
+    {
+      "at": [
+        26,
+        20
+      ],
+      "text": "U1 is non-inverting: gain 1 + RF / RG = 1 +\n100 k / 4.7 k = 22. D1 and D2 across RF\nclamp it: OUT cannot go more than one diode\ndrop beyond the input, so 0.3 V in is\nflattened at +-0.9 V."
+    },
+    {
+      "at": [
+        8,
+        16
+      ],
+      "text": "A quiet input stays almost\nclean; a loud one gets flat\ntops: distortion."
+    }
+  ],
+  "speaker-crossover-lc-2way": [
+    {
+      "at": [
+        16,
+        14.5
+      ],
+      "text": "L1 + C1: low-pass to the\nwoofer R1 (8 ohm). Corner 1\n/ (2 pi sqrt(L C)) = 3.0\nkHz, Q = 0.71."
+    },
+    {
+      "at": [
+        16,
+        24.5
+      ],
+      "text": "C2 + L2: high-pass to the\ntweeter R2 (8 ohm), same 3.0\nkHz. There each branch is 3\ndB down: 1.41 V of the 2 V\npeak."
+    }
+  ],
+  "tremolo-lfo-multiplier": [
+    {
+      "at": [
+        47,
+        20
+      ],
+      "text": "U1 multiplies AUDIO by LFO / 10, so OUT\n= AUDIO x LFO / 10."
+    },
+    {
+      "at": [
+        38,
+        36
+      ],
+      "text": "VA: 1 kHz tone, 1 V peak. VD (5 V) + VL (4 V\npeak, 8 Hz) make LFO, 1 V to 9 V. OUT swings\nbetween 0.1 V and 0.9 V peak, eight times a\nsecond."
+    }
+  ]
+}

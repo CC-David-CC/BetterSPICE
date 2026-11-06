@@ -42,5 +42,10 @@
     {"label":"MODV","kind":"v","at":[31,44]},
     {"label":"AM","kind":"v","at":[43,25]},
     {"label":"ENV","kind":"v","at":[53,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[46,17],"text":"D1 charges C1 to the peak of AM, less one\ndiode drop (0.65 V). R1 discharges it, tau =\n10 kohm x 1 uF = 10 ms: ENV follows the level\nof the tone, not the tone itself.","explain":true},
+    {"kind":"text","at":[46,31],"text":"U1 multiplies VA (2 kHz, 2 V peak) by MODV /\n10: AM is the tone with its peak swept between\n0.4 V and 2 V at 10 Hz. VP and VN are U1's\n+-15 V supply.","explain":true},
+    {"kind":"text","at":[38,37],"text":"VD (6 V) + VL (4 V peak, 10 Hz) in series\nmake MODV, 2 V to 10 V: the loudness\ncontrol. Raise VL to make the swing deeper.","explain":true}
   ]
 }

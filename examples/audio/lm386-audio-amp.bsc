@@ -38,5 +38,9 @@
     {"label":"Amplifier out","kind":"v","at":[18,10]},
     {"label":"Speaker","kind":"v","at":[27,10]},
     {"label":"I speaker","kind":"i","part":"LS1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,3],"text":"VIN: 15 mV, 1 kHz. C1\ncouples it into IN+; RIN (10\nkohm) loads the input.","explain":true},
+    {"kind":"text","at":[20,2.5],"text":"CG (10 uF) across the gain pins\nraises the gain from 20 to 200:\n+-2.7 V at the speaker. COUT blocks\nthe 4.5 V DC at AMPOUT. RZ + CZ keep\nU1 stable.","explain":true}
   ]
 }

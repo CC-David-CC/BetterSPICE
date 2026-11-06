@@ -35,5 +35,9 @@
     {"label":"AUDIO","kind":"v","at":[31,35]},
     {"label":"LFO","kind":"v","at":[31,44]},
     {"label":"OUT","kind":"v","at":[45,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[47,20],"text":"U1 multiplies AUDIO by LFO / 10, so OUT\n= AUDIO x LFO / 10.","explain":true},
+    {"kind":"text","at":[38,36],"text":"VA: 1 kHz tone, 1 V peak. VD (5 V) + VL (4 V\npeak, 8 Hz) make LFO, 1 V to 9 V. OUT swings\nbetween 0.1 V and 0.9 V peak, eight times a\nsecond.","explain":true}
   ]
 }

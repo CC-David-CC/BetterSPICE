@@ -36,5 +36,9 @@
     {"label":"IN2","kind":"v","at":[16,17]},
     {"label":"IN3","kind":"v","at":[16,26]},
     {"label":"OUT","kind":"v","at":[45,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[22,25],"text":"V1 (300 Hz, 0.5 V), V2 (1 kHz, 0.3\nV) and V3 (2.3 kHz, 0.2 V) are\nseparate sources. R1, R2, R3 (10\nkohm) each feed a current into U1's\nsumming node.","explain":true},
+    {"kind":"text","at":[35,25],"text":"U1 holds that node at virtual ground,\nso the sources do not load each other.\nRF sets the gain per input: -RF / R =\n-1. OUT = -(V1 + V2 + V3).","explain":true}
   ]
 }

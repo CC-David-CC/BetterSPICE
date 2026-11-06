@@ -25,5 +25,8 @@
   "probes": [
     {"label":"IN","kind":"v","at":[4,12]},
     {"label":"OUT","kind":"v","at":[16,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,20],"text":"R1 (1 kohm) limits the current into the diodes. D1\nconducts on positive peaks, D2 on negative ones, so OUT is\nheld to about +-0.66 V. Below about 0.5 V they hardly\nconduct and the signal passes unchanged.","explain":true}
   ]
 }

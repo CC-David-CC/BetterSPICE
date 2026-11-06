@@ -26,5 +26,10 @@
     {"label":"BEEP","kind":"v","at":[6,12]},
     {"label":"Q1 collector","kind":"v","at":[14,9]},
     {"label":"I buzzer","kind":"i","part":"BZ1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,3.5],"text":"D1 clamps the turn-off\nspike of the buzzer coil\nand protects Q1.","explain":true},
+    {"kind":"text","at":[18,3],"text":"BZ1 is an active buzzer: it has its\nown oscillator and only needs 12 V\nDC (30 mA). A 5 V logic pin cannot\nsupply that, so Q1 switches it.","explain":true},
+    {"kind":"text","at":[18,10],"text":"VBEEP makes three 100 ms beeps. RB\n(2.2 kohm) feeds Q1 about 2 mA of\nbase current, far more than the 0.15\nmA (30 mA / 200) it needs, so Q1\nsaturates.","explain":true}
   ]
 }
