@@ -112,26 +112,28 @@ export default function (def0) {
     ['A0', 'A1', 'B0', 'B1', 'GT', 'EQ', 'LT'].forEach(n => L.probe(n === 'GT' ? 'A>B' : n === 'EQ' ? 'A=B' : n === 'LT' ? 'A<B' : n, n));
   });
 
-  def({ slug: 'comparator-4bit', category: cat, name: '4-bit magnitude comparator (7485 style)',
+  def0({ slug: 'comparator-4bit', category: cat, name: '4-bit magnitude comparator (7485 style)',
     description: 'A counter supplies A (0 to 15) and B is fixed at 1001 (9). XNOR gates find equal bit pairs; A > B is the OR of "this bit wins and every higher bit is equal" terms, the way a 7485 works. A=B lights for one count, A>B for the six counts above it.',
-    sim: { dt: 5e-6, speed: 1e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, L => {
-    CLK(L, 3, 4);
-    L.supply(9, 4);
-    L.sym('UC', 'counter4', [18, 12], 'r', {}, undefined, ['CLK', 'A0', 'A1', 'A2', 'A3']);
-    const B = ['VCC', 'GND', 'GND', 'VCC'];
+    sim: { dt: 5e-6, speed: 1e-3, vRange: 5, simulate: { stop: 16e-3, maxStep: 1e-5 } } }, c => {
+    // the bit comparisons in two sheets, the decision gates and LEDs in a third
+    const S = hsch(c, { ...OPT, labels: ['VCC'], fit: true }, { 'Bits 0 and 1': [/^(NB|XE|GG)[01]$/], 'Bits 2 and 3': [/^(NB|XE|GG)[23]$/], 'Decision': ['T2', 'T1', 'T0', 'OG', 'EQ', 'LT', 'D1', 'D2', 'D3', 'RD1', 'RD2', 'RD3'] });
+    SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
+    S.p('UC', 'counter4', 1.6, 0.4, 'r', ['CLK', 'A0', 'A1', 'A2', 'A3']);
+    const B = ['VCC', 0, 0, 'VCC'];
     for (let i = 0; i < 4; i++) {
-      L.gate('NB' + i, 'inv', [34, 20 + i * 5], [B[i], 'NB' + i]);            // inverted B for A > B terms
-      L.gate('XE' + i, 'xnor2', [48, 20 + i * 5], ['A' + i, B[i], 'E' + i]);
-      L.gate('GG' + i, 'and2', [62, 20 + i * 5], ['A' + i, 'NB' + i, 'W' + i]);
+      G(S, 'NB' + i, 'inv', 3.4, -2.4 + i * 1.4, [B[i], 'NB' + i]);              // inverted B for A > B terms
+      G(S, 'XE' + i, 'xnor2', 4.8, -2.4 + i * 1.4, ['A' + i, B[i], 'E' + i]);
+      G(S, 'GG' + i, 'and2', 6.2, -2.4 + i * 1.4, ['A' + i, 'NB' + i, 'W' + i]);
     }
-    L.gate('T2', 'and2', [76, 20], ['E3', 'W2', 'Q2']);
-    L.gate('T1', 'and3', [76, 28], ['E3', 'E2', 'W1', 'Q1']);
-    L.gate('T0', 'and4', [76, 38], ['E3', 'E2', 'E1', 'W0', 'Q0']);
-    L.gate('OG', 'or4', [90, 28], ['W3', 'Q2', 'Q1', 'Q0', 'GT']);
-    L.gate('EQ', 'and4', [90, 40], ['E0', 'E1', 'E2', 'E3', 'EQ']);
-    L.gate('LT', 'nor2', [104, 34], ['GT', 'EQ', 'LT']);
-    L.ledh('D1', 110, 26, 'GT', 'green'); L.ledh('D2', 110, 31, 'EQ', 'yellow'); L.ledh('D3', 110, 36, 'LT', 'red');
-    ['A0', 'A1', 'A2', 'A3', 'GT', 'EQ', 'LT'].forEach(n => L.probe(n === 'GT' ? 'A>B' : n === 'EQ' ? 'A=B' : n === 'LT' ? 'A<B' : n, n));
+    G(S, 'T2', 'and2', 8.0, -2.4, ['E3', 'W2', 'Q2']);
+    G(S, 'T1', 'and3', 8.0, -1.0, ['E3', 'E2', 'W1', 'Q1']);
+    G(S, 'T0', 'and4', 8.0, 0.6, ['E3', 'E2', 'E1', 'W0', 'Q0']);
+    G(S, 'OG', 'or4', 9.6, -1.0, ['W3', 'Q2', 'Q1', 'Q0', 'GT']);
+    G(S, 'EQ', 'and4', 9.6, 0.8, ['E0', 'E1', 'E2', 'E3', 'EQ']);
+    G(S, 'LT', 'nor2', 11.2, 0, ['GT', 'EQ', 'LT']);
+    LEDH(S, 'D1', 12.6, -1.0, 'GT', 'green'); LEDH(S, 'D2', 12.6, 0, 'EQ', 'yellow'); LEDH(S, 'D3', 12.6, 1.0, 'LT', 'red');
+    ['A0', 'A1', 'A2', 'A3'].forEach(n => S.v(n, n));
+    S.v('A>B', 'GT').v('A=B', 'EQ').v('A<B', 'LT');
   });
 }
 
