@@ -35,6 +35,8 @@ export function mismatchOfPart(p: { p?: Record<string, unknown> }): Mismatch | u
   const id = typeof q.modelId === 'string' ? q.modelId : '';
   const name = typeof q.model === 'string' ? q.model : '';
   if (!id && !name) return undefined;
+  // an edited copy is no longer the vendor's model: the note would describe text that is not running
+  if (typeof q.modelText === 'string' && q.modelText.trim()) return undefined;
   return mismatchOfModel({ id: id || undefined, mpn: name || id, file: typeof q.lib === 'string' ? q.lib : undefined });
 }
 

@@ -26,7 +26,22 @@ test('found by id, by an old id, and by name + file when the id was renumbered',
   assert.equal(mismatchOfModel({ id: 'a3a28a0011afbf65', mpn: 'BAT54' })?.datasheet.vendor, 'Diotec Semiconductor');
   assert.equal(mismatchOfModel({ id: '4ca3e0fdc4d8d041', mpn: 'BAT54' })?.mpn, 'BAT54');
   assert.equal(mismatchOfModel({ id: 'renumbered', mpn: 'bat54', file: 'diotec/bat54/bat54_spice.lib' })?.mpn, 'BAT54');
-  assert.equal(mismatchOfModel({ id: 'x', mpn: 'AO3400', file: 'gh-RuiNelson-SpiceModelCollection/fets.lib' })?.datasheet.part, 'AO3400A');
+  assert.equal(mismatchOfModel({ id: 'x', mpn: 'AO3400', file: 'gh-RuiNelson-SpiceModelCollection/fets.lib' })?.datasheet.part, 'AO3400');
+});
+
+test('the other makers: Fairchild 2N7000 / 2N7002, International Rectifier IRLZ44, Diotec 2N7002A, TI LM1117 (no 2.85 V: the sheet has none)', () => {
+  const v = id => mismatchOfModel({ id, mpn: 'x' })?.datasheet.vendor;
+  assert.equal(v('550c42b1d3a3a31e'), 'Fairchild Semiconductor');
+  assert.equal(v('5a33164f2034c4cc'), 'Fairchild Semiconductor');
+  assert.equal(v('508ce2493d9ec504'), 'International Rectifier');
+  assert.equal(v('0a8a9b83c62226de'), 'Diotec Semiconductor');
+  assert.equal(v('092d16cab35e0527'), 'Texas Instruments');
+  assert.equal(v('9f8bd17a1e46b816'), undefined);
+});
+
+test('a placed part running an edited copy of its model has no datasheet note', () => {
+  assert.ok(mismatchOfPart({ p: { model: 'BAT54', modelId: 'a3a28a0011afbf65' } }));
+  assert.equal(mismatchOfPart({ p: { model: 'BAT54', modelId: 'a3a28a0011afbf65', modelText: '.subckt BAT54 a n k .ends' } }), undefined);
 });
 
 test('a model with another file or no record has none (the SMC BAT54 is not the Diotec one)', () => {
