@@ -269,3 +269,29 @@ fn unmatched_label_inside_a_module_stays_local_and_copies_stay_apart() {
     assert_ne!(n("S1/R1", 0), n("V1", 0));
     assert_ne!(n("S1/R1", 1), n("S2/R1", 1));
 }
+
+#[test]
+fn pin_direction_is_a_label_only() {
+    // the same circuit with and without directions on the pins solves to the same numbers, and a file keeps the key
+    let mk = |dirs: bool| {
+        let d = |d: &str| if dirs { format!(r#","dir":"{d}""#) } else { String::new() };
+        format!(
+            r#"{{"bsc":1,"parts":[{{"id":"V1","type":"vdc","p":{{"v":5}},"pins":[[0,0],[0,4]]}},{{"id":"RL","type":"res","p":{{"r":2000}},"pins":[[40,0],[40,4]]}},{{"id":"G","type":"gnd","pins":[[0,4]]}},{{"id":"G2","type":"gnd","pins":[[40,4]]}}],
+              "labels":[{{"name":"A","at":[0,0]}},{{"name":"A","at":[20,2]}},{{"name":"B","at":[26,2]}},{{"name":"B","at":[40,0]}}],
+              "sheets":[{{"id":"S1","name":"m","at":[20,0],"size":[6,4],"pins":[{{"name":"IN","side":"l","offset":2{}}},{{"name":"OUT","side":"r","offset":2{}}}],
+                "doc":{{"bsc":1,"parts":[{{"id":"R1","type":"res","p":{{"r":1000}},"pins":[[0,0],[6,0]]}}],"labels":[{{"name":"IN","at":[0,0]}},{{"name":"OUT","at":[6,0]}}]}}}}]}}"#,
+            d("in"), d("out")
+        )
+    };
+    let (a, b) = (load(&mk(false)).unwrap(), load(&mk(true)).unwrap());
+    let (oa, ob) = (analysis::op(&a).unwrap(), analysis::op(&b).unwrap());
+    assert_eq!(oa.node_v.len(), ob.node_v.len());
+    for (x, y) in oa.node_v.iter().zip(&ob.node_v) {
+        assert_eq!(x, y);
+    }
+    // the file reads back with the direction on the pin (unknown keys survive a round trip)
+    let f = bs_engine::circuit::parse_file(&mk(true)).unwrap();
+    let out = serde_json::to_value(&f).unwrap();
+    assert_eq!(out["sheets"][0]["pins"][0]["dir"], "in");
+    assert_eq!(out["sheets"][0]["pins"][1]["dir"], "out");
+}
