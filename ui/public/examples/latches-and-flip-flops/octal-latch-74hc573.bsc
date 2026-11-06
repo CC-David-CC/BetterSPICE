@@ -81,5 +81,8 @@
     {"label":"Q2","kind":"v","at":[37,31]},
     {"label":"Q3","kind":"v","at":[37,29]},
     {"label":"Q4","kind":"v","at":[37,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[56,10],"text":"UC (8.3 kHz) is a fast counter driving D1..D4. LE (1 kHz,\n30 % duty): while LE is high the 74HC573 is transparent and\nQ follows D; when LE falls the outputs freeze. D5..D12\nshow Q1..Q8.","explain":true}
   ]
 }

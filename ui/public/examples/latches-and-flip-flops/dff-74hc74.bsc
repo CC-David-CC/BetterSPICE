@@ -55,5 +55,9 @@
     {"label":"NPRE","kind":"v","at":[29,40]},
     {"label":"Q1","kind":"v","at":[41,21]},
     {"label":"Q2","kind":"v","at":[41,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[56,12],"text":"74HC74, FF1: D (730 Hz) is copied to Q1 on each rising edge of\nCLK (1 kHz). A low pulse on nCLR (2.6 to 3.3 ms) forces Q1 low\nat once, whatever CLK does. D1 shows Q1.","explain":true},
+    {"kind":"text","at":[56,34],"text":"FF2: D is tied low. A low pulse on nPRE (4.6 to 4.9 ms) sets Q2\nhigh asynchronously; the next clock edge returns it to 0.\nD2 shows Q2.","explain":true}
   ]
 }

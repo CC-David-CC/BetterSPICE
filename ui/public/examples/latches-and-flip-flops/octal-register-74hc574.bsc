@@ -81,5 +81,8 @@
     {"label":"Q2","kind":"v","at":[37,31]},
     {"label":"Q3","kind":"v","at":[37,29]},
     {"label":"Q4","kind":"v","at":[37,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[56,10],"text":"UC (8.3 kHz) is a fast counter driving D1..D4; D5..D8 are fixed\nat 0101. On each rising CLK edge (1 kHz) the 74HC574 copies\nall eight inputs to Q1..Q8, a snapshot of the counter.\nD5..D12 show Q1..Q8.","explain":true}
   ]
 }

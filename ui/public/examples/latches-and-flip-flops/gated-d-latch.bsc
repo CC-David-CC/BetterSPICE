@@ -41,5 +41,8 @@
     {"label":"EN","kind":"v","at":[9,19]},
     {"label":"Q","kind":"v","at":[45,18]},
     {"label":"QN","kind":"v","at":[39,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,28],"text":"NI inverts D. N1 and N2 pass D and its complement to the\ncross-coupled pair N3, N4 only while EN (500 Hz, high 30 % of\nthe\ntime) is high. With EN low the latch holds, however D (1.7 kHz)\nwiggles. D1 shows Q, D2 shows QN.","explain":true}
   ]
 }

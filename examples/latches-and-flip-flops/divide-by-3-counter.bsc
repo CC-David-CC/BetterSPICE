@@ -36,5 +36,8 @@
     {"label":"CLK","kind":"v","at":[7,11]},
     {"label":"Q0","kind":"v","at":[13,13]},
     {"label":"Q1","kind":"v","at":[13,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,28],"text":"G1 = NOR(Q0, Q1) feeds D0 and Q0 feeds D1, so the states run\n00, 01, 10 and repeat. Q1 is high for one clock in three:\n3 kHz in, 1 kHz out. D0, D1 show Q0, Q1.","explain":true}
   ]
 }

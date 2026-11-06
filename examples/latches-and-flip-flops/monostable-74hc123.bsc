@@ -44,5 +44,9 @@
     {"label":"TRIG","kind":"v","at":[12,12]},
     {"label":"Q","kind":"v","at":[30,27]},
     {"label":"RX","kind":"v","at":[26,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[30,29.5],"text":"R1 (22 kohm) and C1 (100 nF) set the pulse:\n0.45 x R x C = about 1 ms.","explain":true},
+    {"kind":"text","at":[10,33.5],"text":"VT sends a 0.1 ms pulse every 4 ms to B; Q goes high\nfor about 1 ms whatever the trigger width. D1 shows Q.","explain":true}
   ]
 }

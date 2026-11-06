@@ -34,5 +34,10 @@
     {"label":"RC","kind":"v","at":[14,12]},
     {"label":"CK","kind":"v","at":[36,12]},
     {"label":"Q","kind":"v","at":[48,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,20.5],"text":"BTN replays two presses with a few\nms of contact bounce. R1 (10 kohm)\n+ C1 (470 nF) filter it: RC = 4.7 ms.","explain":true},
+    {"kind":"text","at":[21,20.5],"text":"SI is a Schmitt-trigger inverter,\nSJ a second inverter: together a\nclean CK edge per press.","explain":true},
+    {"kind":"text","at":[39,20.5],"text":"FF toggles on each clean CK edge,\nQN fed back to D: each press flips\nQ. DL (yellow lamp) shows Q.","explain":true}
   ]
 }

@@ -1,0 +1,177 @@
+{
+ "clock-gating-glitch-free": [
+  {
+   "at": [
+    10,
+    41.5
+   ],
+   "text": "GB: plain AND of CLK and EN. EN (1.55 kHz) changes at random\nmoments, so GCLK_BAD can end in a runt pulse."
+  },
+  {
+   "at": [
+    40,
+    41.5
+   ],
+   "text": "N1..N4 (NAND latch) pass EN only while CLK is low and hold it\nwhile\nCLK is high; GO (AND) combines CLK with that held LQ, so every\nGCLK_OK pulse is whole."
+  }
+ ],
+ "dff-74hc74": [
+  {
+   "at": [
+    56,
+    12
+   ],
+   "text": "74HC74, FF1: D (730 Hz) is copied to Q1 on each rising edge of\nCLK (1 kHz). A low pulse on nCLR (2.6 to 3.3 ms) forces Q1 low\nat once, whatever CLK does. D1 shows Q1."
+  },
+  {
+   "at": [
+    56,
+    34
+   ],
+   "text": "FF2: D is tied low. A low pulse on nPRE (4.6 to 4.9 ms) sets Q2\nhigh asynchronously; the next clock edge returns it to 0.\nD2 shows Q2."
+  }
+ ],
+ "divide-by-3-counter": [
+  {
+   "at": [
+    8,
+    28
+   ],
+   "text": "G1 = NOR(Q0, Q1) feeds D0 and Q0 feeds D1, so the states run\n00, 01, 10 and repeat. Q1 is high for one clock in three:\n3 kHz in, 1 kHz out. D0, D1 show Q0, Q1."
+  }
+ ],
+ "gated-d-latch": [
+  {
+   "at": [
+    10,
+    28
+   ],
+   "text": "NI inverts D. N1 and N2 pass D and its complement to the\ncross-coupled pair N3, N4 only while EN (500 Hz, high 30 % of\nthe\ntime) is high. With EN low the latch holds, however D (1.7 kHz)\nwiggles. D1 shows Q, D2 shows QN."
+  }
+ ],
+ "jk-flip-flop": [
+  {
+   "at": [
+    10,
+    36
+   ],
+   "text": "NK inverts K. A1 = J and not Q, A2 = not K and Q, O1 ORs them\ninto D of FF: J K = 00 holds, 10 sets, 01 resets, 11 toggles.\nJ (250 Hz) and K (125 Hz) step through all four pairs while the\nclock runs at 2 kHz. D1 shows Q."
+  }
+ ],
+ "master-slave-d-flip-flop": [
+  {
+   "at": [
+    9,
+    5.5
+   ],
+   "text": "Master-slave D flip-flop from NAND gates:\nD (1.3 kHz), CLK (500 Hz). Q changes only\non rising CLK edges."
+  },
+  {
+   "at": [
+    27,
+    34
+   ],
+   "text": "Master M1..M4: a gated latch that\nfollows D while CLK is low."
+  },
+  {
+   "at": [
+    51,
+    34
+   ],
+   "text": "Slave S1..S4: the same latch on CLK itself, copies the master\n(M) while CLK is high. D1 shows Q, D2 its complement."
+  }
+ ],
+ "monostable-74hc123": [
+  {
+   "at": [
+    30,
+    29.5
+   ],
+   "text": "R1 (22 kohm) and C1 (100 nF) set the pulse:\n0.45 x R x C = about 1 ms."
+  },
+  {
+   "at": [
+    10,
+    33.5
+   ],
+   "text": "VT sends a 0.1 ms pulse every 4 ms to B; Q goes high\nfor about 1 ms whatever the trigger width. D1 shows Q."
+  }
+ ],
+ "octal-latch-74hc573": [
+  {
+   "at": [
+    56,
+    10
+   ],
+   "text": "UC (8.3 kHz) is a fast counter driving D1..D4. LE (1 kHz,\n30 % duty): while LE is high the 74HC573 is transparent and\nQ follows D; when LE falls the outputs freeze. D5..D12\nshow Q1..Q8."
+  }
+ ],
+ "octal-register-74hc574": [
+  {
+   "at": [
+    56,
+    10
+   ],
+   "text": "UC (8.3 kHz) is a fast counter driving D1..D4; D5..D8 are fixed\nat 0101. On each rising CLK edge (1 kHz) the 74HC574 copies\nall eight inputs to Q1..Q8, a snapshot of the counter.\nD5..D12 show Q1..Q8."
+  }
+ ],
+ "ripple-counter-decode-glitch": [
+  {
+   "at": [
+    4,
+    44.3
+   ],
+   "text": "R0..R2: ripple counter, each stage clocks the next (100 ns\neach). GR decodes count 0 and glitches as the bits change in\nturn.\nS0..S2: synchronous counter, SX, SA, SX2 steer the toggles, so\nall bits change together; GS decodes 0 cleanly."
+  }
+ ],
+ "sr-latch-nor": [
+  {
+   "at": [
+    11,
+    29
+   ],
+   "text": "U1, U2 are cross-coupled NOR gates. A pulse on S (1 to 2 ms)\nsets Q,\na pulse on R (5 to 6 ms) resets it; between pulses the latch\nholds. D1 shows Q, D2 shows QN."
+  }
+ ],
+ "synchronizer-two-flip-flops": [
+  {
+   "at": [
+    12,
+    30
+   ],
+   "text": "ASYNC (270 Hz) is not tied to CLK (1 kHz). F1 samples it and may\ngo\nmetastable; F2 samples F1 a full period later, so SYNC changes\nonly\non a clock edge, one to two cycles after ASYNC. D1 shows SYNC."
+  }
+ ],
+ "t-flip-flop-enable": [
+  {
+   "at": [
+    6,
+    27.5
+   ],
+   "text": "X1 = T xor Q feeds D of FF. While T (125 Hz, high 60 %) is high\nthe\nflip-flop toggles on every clock (2 kHz): divide by 2. While T\nis\nlow it holds. D1 shows Q."
+  }
+ ],
+ "toggle-button-debounced": [
+  {
+   "at": [
+    3,
+    20.5
+   ],
+   "text": "BTN replays two presses with a few\nms of contact bounce. R1 (10 kohm)\n+ C1 (470 nF) filter it: RC = 4.7 ms."
+  },
+  {
+   "at": [
+    21,
+    20.5
+   ],
+   "text": "SI is a Schmitt-trigger inverter,\nSJ a second inverter: together a\nclean CK edge per press."
+  },
+  {
+   "at": [
+    39,
+    20.5
+   ],
+   "text": "FF toggles on each clean CK edge,\nQN fed back to D: each press flips\nQ. DL (yellow lamp) shows Q."
+  }
+ ]
+}

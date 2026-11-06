@@ -52,5 +52,10 @@
     {"label":"CLK","kind":"v","at":[9,19]},
     {"label":"M","kind":"v","at":[45,22]},
     {"label":"Q","kind":"v","at":[69,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,5.5],"text":"Master-slave D flip-flop from NAND gates:\nD (1.3 kHz), CLK (500 Hz). Q changes only\non rising CLK edges.","explain":true},
+    {"kind":"text","at":[27,34],"text":"Master M1..M4: a gated latch that\nfollows D while CLK is low.","explain":true},
+    {"kind":"text","at":[51,34],"text":"Slave S1..S4: the same latch on CLK itself, copies the master\n(M) while CLK is high. D1 shows Q, D2 its complement.","explain":true}
   ]
 }

@@ -40,5 +40,8 @@
     {"label":"K","kind":"v","at":[9,19]},
     {"label":"CLK","kind":"v","at":[9,28]},
     {"label":"Q","kind":"v","at":[27,24]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10,36],"text":"NK inverts K. A1 = J and not Q, A2 = not K and Q, O1 ORs them\ninto D of FF: J K = 00 holds, 10 sets, 01 resets, 11 toggles.\nJ (250 Hz) and K (125 Hz) step through all four pairs while the\nclock runs at 2 kHz. D1 shows Q.","explain":true}
   ]
 }
