@@ -61,6 +61,13 @@ export function DocTabs() {
     window.addEventListener('mousedown', off, true); window.addEventListener('keydown', esc, true);
     return () => { window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', esc, true); };
   }, [listOpen.value]);
+  // Esc answers a Save / Don't save / Cancel prompt with Cancel (the prompt stayed on the tab until a button was clicked)
+  useLayoutEffect(() => {
+    if (asking.value === null) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); asking.value = null; } };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  }, [asking.value]);
   const list = tabs.value;
   // sheets opened for editing get their own tabs after their circuit's tab (same document: edits are the circuit's)
   sheetTabs.value; root.value;
