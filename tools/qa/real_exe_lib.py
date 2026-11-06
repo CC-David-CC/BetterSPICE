@@ -9,7 +9,7 @@ Safety guards (refuse to start otherwise):
     environment variable TAURI_CONFIG={"identifier":"app.betterspice.cgharness"}): the single-instance plugin derives its
     mutex and message window from the identifier, so a build with the owner's identifier would signal / focus the
     owner's window;
-  * APPDATA, LOCALAPPDATA, WEBVIEW2_USER_DATA_FOLDER, TEMP, TMP, USERPROFILE point under a scratch folder.
+  * APPDATA, LOCALAPPDATA, WEBVIEW2_USER_DATA_FOLDER, TEMP, TMP, TEMP, TMP point under a scratch folder.
 """
 import ctypes, ctypes.wintypes as wt, json, os, shutil, socket, time, urllib.request
 
@@ -118,8 +118,7 @@ class RealExe:
         e.update(home)
         e['TMP'] = home['TEMP']
         e['TMPDIR'] = home['TEMP']
-        e['USERPROFILE'] = os.path.join(s, 'home')
-        os.makedirs(e['USERPROFILE'], exist_ok=True)
+        # USERPROFILE is NOT redirected: with it moved, WebView2 / Chrome never open their remote debugging port (bisected, CG)
         e['BSPICE_PORT'] = '1'
         e['BSPICE_PSPICE'] = 'off'
         e['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = f'--remote-debugging-port={self.port}'
