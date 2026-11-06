@@ -4956,7 +4956,7 @@
     "family": "mixed",
     "slug": "pwm-dac-second-order-filter-ripple",
     "name": "PWM DAC: first-order RC against a second-order Sallen-Key filter",
-    "description": "A 20 kHz, 30 % duty PWM wave (0 or 5 V) is a digital 1.5 V in disguise. An RC low-pass at 1 kHz leaves visible ripple on it; a unity-gain Sallen-Key Butterworth stage with the same 1 kHz corner takes the ripple down by an order of magnitude because it rolls off at 40 dB per decade, at the cost of a slightly longer settling time.",
+    "description": "A 20 kHz, 30 % duty PWM wave (0 or 5 V) is a digital 1.5 V in disguise. An RC low-pass at 1 kHz leaves visible ripple on it; a unity-gain Sallen-Key Butterworth stage with the same 1 kHz corner (C3 = C2 / 2 = 11.25 nF) takes the ripple down by an order of magnitude because it rolls off at 40 dB per decade, at the cost of a slightly longer settling time.",
     "file": "discrete-data-converters/pwm-dac-second-order-filter-ripple.bsc"
   },
   {

@@ -86,12 +86,12 @@ export default function (def) {
   });
 
   def({ slug: 'pwm-dac-second-order-filter-ripple', category: cat, name: 'PWM DAC: first-order RC against a second-order Sallen-Key filter',
-    description: 'A 20 kHz, 30 % duty PWM wave (0 or 5 V) is a digital 1.5 V in disguise. An RC low-pass at 1 kHz leaves visible ripple on it; a unity-gain Sallen-Key Butterworth stage with the same 1 kHz corner takes the ripple down by an order of magnitude because it rolls off at 40 dB per decade, at the cost of a slightly longer settling time.',
-    sim: { dt: 2e-6, speed: 4e-4, vRange: 5, simulate: { stop: 5e-3, maxStep: 4e-6 } } }, c => {
+    description: 'A 20 kHz, 30 % duty PWM wave (0 or 5 V) is a digital 1.5 V in disguise. An RC low-pass at 1 kHz leaves visible ripple on it; a unity-gain Sallen-Key Butterworth stage with the same 1 kHz corner (C3 = C2 / 2 = 11.25 nF) takes the ripple down by an order of magnitude because it rolls off at 40 dB per decade, at the cost of a slightly longer settling time.',
+    ac: ['VP', 100, 1e5], sim: { dt: 2e-6, speed: 4e-4, vRange: 5, simulate: { stop: 5e-3, maxStep: 4e-6 } } }, c => {
     const S = sch(c, { ...OPT, labels: ['PWM'] });
     S.V('VP', 'vpulse', 'PWM', 0, { v1: 0, v2: 5, delay: 0, width: 15e-6, period: 50e-6, rise: 2e-8, fall: 2e-8 }, 0, 0);
     S.R('R1', 'PWM', 'RC', 15915, 1.6, -1.4); S.C('C1', 'RC', 0, 10e-9, 2.4, -0.4, 'v');
-    S.R('R2', 'PWM', 'A', 10000, 1.6, 1.4); S.R('R3', 'A', 'B', 10000, 2.8, 1.4); S.C('C2', 'A', 'SK', 22.5e-9, 2.8, 0.2); S.C('C3', 'B', 0, 7.07e-9, 3.6, 2.8, 'v');
+    S.R('R2', 'PWM', 'A', 10000, 1.6, 1.4); S.R('R3', 'A', 'B', 10000, 2.8, 1.4); S.C('C2', 'A', 'SK', 22.5e-9, 2.8, 0.2); S.C('C3', 'B', 0, 11.25e-9, 3.6, 2.8, 'v');
     FOLLOW(S, 'U1', 'B', 'SK', 4.6, 1.8);
     S.v('V pwm', 'PWM').v('V rc', 'RC').v('V sk', 'SK');
     S.note('Mean of both outputs = 5 V x 0.3 = 1.5 V. V rc shows the 20 kHz ripple, V sk almost none.');
@@ -138,6 +138,13 @@ export default function (def) {
     S.note('B3D is the MSB 3 us behind the other bits. At the 7 to 8 step V dac dips to about 0 V for those 3 us: the glitch.');
   });
 }
+
+/** DK: hand values. RC corner 1/(2 pi 15915 x 10 nF) = 1.000 kHz: -3.01 dB, 1/sqrt(1 + 20^2) = -26.0 dB at 20 kHz.
+ *  Sallen-Key unity gain, R2 = R3 = 10 k, C2 = 22.5 nF, C3 = C2 / 2 = 11.25 nF: f0 = 1 / (2 pi R sqrt(C2 C3)) = 1.000 kHz, Q = sqrt(C2 / C3) / 2 = 0.707,
+ *  so -3.01 dB at 1 kHz and 1/sqrt(1 + 20^4) = -52.0 dB at 20 kHz. */
+export const acChecks = {
+  'pwm-dac-second-order-filter-ripple': A => [...A.near('SK', 1000, -3.01, 0.15, 'Sallen-Key at 1 kHz'), ...A.near('SK', 20000, -52.04, 0.5, 'Sallen-Key at 20 kHz'), ...A.near('RC', 1000, -3.01, 0.15, 'RC at 1 kHz'), ...A.near('RC', 20000, -26.04, 0.3, 'RC at 20 kHz'), ...A.near('SK', 100, 0, 0.05, 'Sallen-Key pass band')],
+};
 
 export const checks = {
   'r2r-dac-8bit-counter-ramp': R => {
