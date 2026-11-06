@@ -329,8 +329,8 @@ pub fn convert(lib: &Library, src: &Deck, dialect: &str) -> Converted {
             ".subckt" => depth += 1,
             ".ends" => depth = depth.saturating_sub(1),
             ".param" if depth == 0 => {
-                for (n, _) in param_assignments(l) {
-                    cx.globals.insert(n.to_ascii_lowercase());
+                for n in param_names_of(l) {
+                    cx.globals.insert(n);
                 }
             }
             _ => {}
@@ -2270,7 +2270,7 @@ fn scope_params(globals: &std::collections::HashSet<String>, src: &Deck, k: usiz
                 }
                 depth -= 1;
             }
-            ".param" => s.extend(param_assignments(l).into_iter().map(|(n, _)| n.to_ascii_lowercase())),
+            ".param" => s.extend(param_names_of(l)),
             _ => {}
         }
     }

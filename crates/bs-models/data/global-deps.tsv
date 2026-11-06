@@ -47,3 +47,7 @@ Q2N2905	m	kicad	uncategorized/spice_complete/cadlab.lib	1	6e37d2170e4cd5be
 sky130_fd_pr__pfet_g5v0d10v5	s	raw	gh-mkghub-skywater130_fd_pr_models/cells/sky130_fd_pr__pfet_g5v0d10v5__ff.pm3.spice	7	028160389c15f7e6	
 sky130_fd_pr__nfet_g5v0d10v5	s	raw	gh-mkghub-skywater130_fd_pr_models/cells/sky130_fd_pr__nfet_g5v0d10v5__ff.pm3.spice	1	140cff667d5c9f83	
 sky130_fd_pr__pnp_05v5_W3p40L3p40	s	raw	gh-mkghub-skywater130_fd_pr_models/cells/sky130_fd_pr__pnp_05v5_W3p40L3p40.model.spice	3	e9caa64023bbedf5	
+pk14	s	raw	gh-GLuisF-LTspice/lib/sym/LtSpicePlus/Digital/ttl/lvc/tssop.s	manual		
+pk16	s	raw	gh-GLuisF-LTspice/lib/sym/LtSpicePlus/Digital/ttl/lvc/tssop.s	manual		
+pk21	s	raw	gh-GLuisF-LTspice/lib/sym/LtSpicePlus/Digital/ttl/lvc/tssop.s	manual		
+pk24	s	raw	gh-GLuisF-LTspice/lib/sym/LtSpicePlus/Digital/ttl/lvc/tssop.s	manual		

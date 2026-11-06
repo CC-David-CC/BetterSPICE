@@ -231,7 +231,7 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
             continue;
         }
         if in_protect {
-            if upper.starts_with(".UNPROTECT") {
+            if upper.starts_with(".UNPROT") {
                 in_protect = false;
             }
             continue;
@@ -241,7 +241,7 @@ pub fn logical_lines(text: &str) -> Vec<(usize, String)> {
             out.push((ln, format!("$ENCRYPTED {}", trimmed.split_whitespace().next().unwrap_or("$CDNENCSTART"))));
             continue;
         }
-        if upper.starts_with(".PROTECT") {
+        if upper.starts_with(".PROT") {
             in_protect = true;
             out.push((ln, "$ENCRYPTED .protect".into()));
             continue;
