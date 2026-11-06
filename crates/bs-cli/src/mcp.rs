@@ -1253,7 +1253,27 @@ fn guarded(msg: &Value, f: impl FnOnce() -> Option<Value>) -> Option<Value> {
     }
 }
 
+/// The reply to one parsed line: a message, or a batch (an empty batch and a message that is not an object are
+/// Invalid Request errors with id null, as JSON-RPC 2.0 says: a client waiting for them would wait for good).
+fn reply_to(srv: &mut Server, parsed: &Value) -> Option<Value> {
+    match parsed {
+        Value::Array(batch) if batch.is_empty() => Some(hub::rpc_response(&Value::Null, Err(hub::RpcError::new(-32600, "Invalid Request: an empty batch.")))),
+        Value::Array(batch) => {
+            let r: Vec<Value> = batch.iter().filter_map(|m| handle_guarded(srv, m)).collect();
+            if r.is_empty() {
+                None
+            } else {
+                Some(Value::Array(r))
+            }
+        }
+        msg => handle_guarded(srv, msg),
+    }
+}
+
 fn handle(srv: &mut Server, msg: &Value) -> Option<Value> {
+    if !msg.is_object() {
+        return Some(hub::rpc_response(&Value::Null, Err(hub::RpcError::new(-32600, "Invalid Request: a JSON-RPC message is an object."))));
+    }
     let id = msg.get("id").cloned();
     let Some(method) = msg.get("method").and_then(|m| m.as_str()) else {
         // a JSON-RPC response from the client (we send no requests) or a malformed message: never answer a response
@@ -1351,15 +1371,7 @@ pub fn run_stdio() -> ExitCode {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(line) {
-            Ok(Value::Array(batch)) => {
-                let r: Vec<Value> = batch.iter().filter_map(|m| handle_guarded(&mut srv, m)).collect();
-                if r.is_empty() {
-                    None
-                } else {
-                    Some(Value::Array(r))
-                }
-            }
-            Ok(msg) => handle_guarded(&mut srv, &msg),
+            Ok(parsed) => reply_to(&mut srv, &parsed),
             Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": format!("Parse error: {e}")}})),
         };
         if let Some(r) = reply {
@@ -1476,6 +1488,23 @@ mod platform_tests {
         let bad = handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 8})).unwrap();
         assert_eq!(bad["error"]["code"], -32600);
         assert_eq!(handle(&mut srv, &json!({"jsonrpc": "2.0", "id": 9, "method": "nope"})).unwrap()["error"]["code"], -32601);
+    }
+
+    /// BF-04: a line that is not a request (a number, null, an empty batch, a batch of numbers) used to get no
+    /// reply at all.
+    #[test]
+    fn lines_that_are_not_requests_get_invalid_request() {
+        let mut srv = Server::new("t".into(), 1);
+        for line in ["5", "null", "\"x\"", "[]", "true"] {
+            let r = reply_to(&mut srv, &serde_json::from_str(line).unwrap()).unwrap_or_else(|| panic!("no reply to {line}"));
+            assert_eq!(r["error"]["code"], -32600, "{line}: {r}");
+            assert!(r["id"].is_null());
+        }
+        let r = reply_to(&mut srv, &json!([1, {"jsonrpc": "2.0", "id": 3, "method": "ping"}])).unwrap();
+        assert_eq!(r[0]["error"]["code"], -32600);
+        assert_eq!(r[1]["id"], 3);
+        // a notification alone still gets nothing
+        assert!(reply_to(&mut srv, &json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).is_none());
     }
 
     /// `open_example` used to bind the shipped example as the document's file, so the next edit overwrote it.
