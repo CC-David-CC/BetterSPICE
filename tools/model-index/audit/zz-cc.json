@@ -1,0 +1,191 @@
+{
+ "kind": "other",
+ "agent": "CC",
+ "about": "2026-11-06 CC: corrected copies of the Barton-Koren triode models (TRIODE macro used {CGP}, every part passes CPG1)",
+ "fix": [
+  {
+   "id": "045d767776c927b5",
+   "file": "library/raw-fix/audit/other/12AX7-TUNGSOL-NEW.lib",
+   "mpn": "12AX7-TUNGSOL-NEW",
+   "subckt": "12AX7-TUNGSOL-NEW",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "08028be92d82affc",
+   "file": "library/raw-fix/audit/other/12AX7WB-Sovtek.lib",
+   "mpn": "12AX7WB-Sovtek",
+   "subckt": "12AX7WB-Sovtek",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "b1b9f3545ebaa54d",
+   "file": "library/raw-fix/audit/other/12AX7-Mullard-new.lib",
+   "mpn": "12AX7-Mullard-new",
+   "subckt": "12AX7-Mullard-new",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "c1be633501bb883c",
+   "file": "library/raw-fix/audit/other/12AX7-TFKN.lib",
+   "mpn": "12AX7-TFKN",
+   "subckt": "12AX7-TFKN",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "c1ee78a0b56913b6",
+   "file": "library/raw-fix/audit/other/12AX7-Amperex.lib",
+   "mpn": "12AX7-Amperex",
+   "subckt": "12AX7-Amperex",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "d11ac9fd71bcf79a",
+   "file": "library/raw-fix/audit/other/12AX7-SINO.lib",
+   "mpn": "12AX7-SINO",
+   "subckt": "12AX7-SINO",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "db98d657b7f1a3fa",
+   "file": "library/raw-fix/audit/other/ECC803S-JJ.lib",
+   "mpn": "ECC803S-JJ",
+   "subckt": "ECC803S-JJ",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "dd298802f632a3bc",
+   "file": "library/raw-fix/audit/other/12AX7-RCA.lib",
+   "mpn": "12AX7-RCA",
+   "subckt": "12AX7-RCA",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "dddba610b2557a50",
+   "file": "library/raw-fix/audit/other/12AX7-EI.lib",
+   "mpn": "12AX7-EI",
+   "subckt": "12AX7-EI",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "e4b408e7c615fa58",
+   "file": "library/raw-fix/audit/other/6U8A-TRI.lib",
+   "mpn": "6U8A-TRI",
+   "subckt": "6U8A-TRI",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "195fc61831347d93",
+   "file": "library/raw-fix/audit/other/12AX7-LPS-Sovtek.lib",
+   "mpn": "12AX7-LPS-Sovtek",
+   "subckt": "12AX7-LPS-Sovtek",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "19ae78e427ca6333",
+   "file": "library/raw-fix/audit/other/6AV6-TRI.lib",
+   "mpn": "6AV6-TRI",
+   "subckt": "6AV6-TRI",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "1a39c65027c822ab",
+   "file": "library/raw-fix/audit/other/12AX7-ITT.lib",
+   "mpn": "12AX7-ITT",
+   "subckt": "12AX7-ITT",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "1e75a7bfc9b86a0d",
+   "file": "library/raw-fix/audit/other/12AX7-GE.lib",
+   "mpn": "12AX7-GE",
+   "subckt": "12AX7-GE",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "20a8fa7d29fddf37",
+   "file": "library/raw-fix/audit/other/12AX7-Sylvania.lib",
+   "mpn": "12AX7-Sylvania",
+   "subckt": "12AX7-Sylvania",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "2afd4cd4b2f7673d",
+   "file": "library/raw-fix/audit/other/ECC83-JJ.lib",
+   "mpn": "ECC83-JJ",
+   "subckt": "ECC83-JJ",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "2c90d2f79ca14806",
+   "file": "library/raw-fix/audit/other/ECC81-JJ.lib",
+   "mpn": "ECC81-JJ",
+   "subckt": "ECC81-JJ",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "4ee5b0b707ebecfa",
+   "file": "library/raw-fix/audit/other/12AX7-Valvo.lib",
+   "mpn": "12AX7-Valvo",
+   "subckt": "12AX7-Valvo",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "5b3509f1b46e014f",
+   "file": "library/raw-fix/audit/other/12AX7-Realistic.lib",
+   "mpn": "12AX7-Realistic",
+   "subckt": "12AX7-Realistic",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "612f283d8495be20",
+   "file": "library/raw-fix/audit/other/12AX7-EH.lib",
+   "mpn": "12AX7-EH",
+   "subckt": "12AX7-EH",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "7cab2c1c36959c07",
+   "file": "library/raw-fix/audit/other/12AX7-Mullard.lib",
+   "mpn": "12AX7-Mullard",
+   "subckt": "12AX7-Mullard",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "96d7ce96798ea2b8",
+   "file": "library/raw-fix/audit/other/12AX7WC-Sovtek.lib",
+   "mpn": "12AX7WC-Sovtek",
+   "subckt": "12AX7WC-Sovtek",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  },
+  {
+   "id": "9cb6da49ca9fb29d",
+   "file": "library/raw-fix/audit/other/12AX7WA-Sovtek.lib",
+   "mpn": "12AX7WA-Sovtek",
+   "subckt": "12AX7WA-Sovtek",
+   "datasheet": "none used",
+   "changed": "TRIODE macro C2 {CGP} -> {CPG1} (the name every part passes; CGP is defined nowhere)"
+  }
+ ]
+}
