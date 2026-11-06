@@ -79,13 +79,15 @@ pub fn watch_file<R: Runtime>(app: tauri::AppHandle<R>, state: tauri::State<'_, 
         // Writers may truncate then write: give them a moment, then read the final text. A writer that still holds
         // the file locked (an editor saving a large file) gets a few more tries before the change is given up on.
         std::thread::sleep(Duration::from_millis(60));
-        let mut read = crate::commands::read_text_file(&tgt);
+        // read through the plain path: the canonical one (with the verbatim prefix) ended up in the "Cannot read ..." message the window shows
+        let shown = PathBuf::from(crate::commands::plain_path(&tgt));
+        let mut read = crate::commands::read_text_file(&shown);
         for _ in 0..8 {
             if read.is_ok() || !tgt.exists() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(100));
-            read = crate::commands::read_text_file(&tgt);
+            read = crate::commands::read_text_file(&shown);
         }
         let text = match read {
             Ok(t) => t,
