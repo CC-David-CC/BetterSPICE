@@ -24,6 +24,7 @@
     {"label":"I C1","kind":"i","part":"C1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,-1],"text":"V1 swings 0 to 5 V and drives R1 and C1.\nC1 charges and discharges through R1: tau = R x C = 1 ms.","explain":true}
+    {"kind":"text","at":[4,-1],"text":"V1 swings 0 to 5 V and drives R1 and C1.\nC1 charges and discharges through R1: tau = R x C = 1 ms.","explain":true},
+    {"kind":"text","at":[19,4],"text":"C1 reaches 63 % (3.2 V) after one tau and 99 % after the 5 ms\nof each half cycle. The current peaks at 5 mA on each edge.","explain":true}
   ]
 }

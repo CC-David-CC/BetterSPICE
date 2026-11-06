@@ -26,5 +26,8 @@
     {"label":"V source","kind":"v","at":[10,15]},
     {"label":"V primary","kind":"v","at":[12,9]},
     {"label":"V load","kind":"v","at":[18,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,3],"text":"T1 is 1:3, so RL (900 ohm) looks like 900 / 3^2 = 100 ohm at\nthe primary. RS and that reflected 100 ohm split V1 in half: 5\nV on the primary, 15 V on the secondary (LOAD).","explain":true}
   ]
 }

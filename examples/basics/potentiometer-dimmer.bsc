@@ -21,5 +21,8 @@
   "probes": [
     {"label":"V wiper","kind":"v","at":[12,6]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,15],"text":"P1 makes a variable voltage at WIPER: pos 0 is 9 V, pos 1 is\nground. At pos 0.7 WIPER is 2.07 V and only 0.3 mA reaches the\nLED through R1, so it is dim. At pos 0.1 it is 4.7 mA; above\npos 0.85 the LED is dark.","explain":true}
   ]
 }

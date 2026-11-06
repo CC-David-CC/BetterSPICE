@@ -20,5 +20,8 @@
   "probes": [
     {"label":"V LED","kind":"v","at":[14,2]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,13],"text":"R1 drops what the LED does not take. D1 sits at about 1.86 V,\nso I = (5 - 1.86) V / 220 ohm = 14 mA. Change V1 or R1 and the\ncurrent follows.","explain":true}
   ]
 }

@@ -23,5 +23,8 @@
     {"label":"V in","kind":"v","at":[4,2]},
     {"label":"V C1","kind":"v","at":[24,2]},
     {"label":"I loop","kind":"i","part":"R1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,13],"text":"V1 runs at 5.033 kHz, the f0 of R1, L1, C1. At f0 the\nreactances of L1 and C1 cancel, so only R1 limits the current:\n1 V / 33 ohm = 30 mA. VC then peaks at Q x 1 V = 9.6 V (Q =\nsqrt(L/C) / R = 316 / 33).","explain":true}
   ]
 }

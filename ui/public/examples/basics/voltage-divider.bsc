@@ -22,5 +22,8 @@
     {"label":"V out","kind":"v","at":[16,8]},
     {"label":"I R1","kind":"i","part":"R1"},
     {"label":"I load","kind":"i","part":"RL"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,2],"text":"R1 and R2 alone would give 5 V at VOUT. RL = 10 kohm sits\nacross R2 (R2 || RL = 5 kohm), so VOUT drops to 10 V x 5 / 15\n= 3.33 V.","explain":true}
   ]
 }

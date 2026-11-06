@@ -20,5 +20,8 @@
   "probes": [
     {"label":"V L1","kind":"v","at":[16,2]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,13],"text":"V1 steps 0 to 10 V. L1 resists the change in current: I = 100\nmA x (1 - e^(-t/tau)), tau = L/R = 100 mH / 100 ohm = 1 ms.\nWhen V1 drops back to 0, L1 keeps the current going and its\nvoltage reverses.","explain":true}
   ]
 }

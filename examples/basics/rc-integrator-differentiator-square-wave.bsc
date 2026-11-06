@@ -27,5 +27,9 @@
     {"label":"V in","kind":"v","at":[10,15]},
     {"label":"V integrated","kind":"v","at":[12,9]},
     {"label":"V differentiated","kind":"v","at":[12,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[17,6],"text":"Integrator: R1 + C1, tau = 50 kohm x 100 nF = 5 ms, ten times\nthe 0.5 ms half period, so INTEGRATED is a small triangle.","explain":true},
+    {"kind":"text","at":[17,22],"text":"Differentiator: C2 + R2, tau = 1 kohm x 20 nF = 20 us, far\nbelow the half period. DIFFERENTIATED is a 5 V spike at each\nedge that dies away in about 0.1 ms.","explain":true}
   ]
 }

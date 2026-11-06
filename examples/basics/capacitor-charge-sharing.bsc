@@ -30,5 +30,9 @@
     {"label":"V C1","kind":"v","at":[12,19]},
     {"label":"V C2","kind":"v","at":[24,19]},
     {"label":"I switch","kind":"i","part":"SW"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19,6.5],"text":"C1 starts at 10 V (ic), C2 at 0 V. At 1 ms\nVP closes SW (5 ohm on): C1 and C2 equalise\nat 5 V, tau = 5 ohm x 5 uF = 25 us.","explain":true},
+    {"kind":"text","at":[-4,17],"text":"Charge is conserved, energy is\nnot: 0.5 mJ before, 0.25 mJ\nafter, the rest lost in SW.\nRA, RB (100 Mohm) only bias\nthe nodes.","explain":true}
   ]
 }

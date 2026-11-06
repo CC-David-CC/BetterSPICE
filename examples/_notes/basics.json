@@ -1,5 +1,191 @@
 {
+  "capacitor-charge-sharing": [
+    {
+      "at": [
+        19,
+        6.5
+      ],
+      "text": "C1 starts at 10 V (ic), C2 at 0 V. At 1 ms\nVP closes SW (5 ohm on): C1 and C2 equalise\nat 5 V, tau = 5 ohm x 5 uF = 25 us."
+    },
+    {
+      "at": [
+        -4,
+        17
+      ],
+      "text": "Charge is conserved, energy is\nnot: 0.5 mJ before, 0.25 mJ\nafter, the rest lost in SW.\nRA, RB (100 Mohm) only bias\nthe nodes."
+    }
+  ],
+  "lc-tank": [
+    {
+      "at": [
+        4,
+        13
+      ],
+      "text": "C1 starts at 5 V (ic) and swaps its energy with L1 at f = 1 /\n(2 pi sqrt(L C)) = 5.03 kHz, a period of 0.2 ms. R1 is the\ncoil resistance and damps the ringing: tau = 2L/R = 2 ms."
+    }
+  ],
+  "led-current-limit": [
+    {
+      "at": [
+        4,
+        13
+      ],
+      "text": "R1 drops what the LED does not take. D1 sits at about 1.86 V,\nso I = (5 - 1.86) V / 220 ohm = 14 mA. Change V1 or R1 and the\ncurrent follows."
+    }
+  ],
+  "potentiometer-dimmer": [
+    {
+      "at": [
+        4,
+        15
+      ],
+      "text": "P1 makes a variable voltage at WIPER: pos 0 is 9 V, pos 1 is\nground. At pos 0.7 WIPER is 2.07 V and only 0.3 mA reaches the\nLED through R1, so it is dim. At pos 0.1 it is 4.7 mA; above\npos 0.85 the LED is dark."
+    }
+  ],
+  "power-factor-correction-capacitor": [
+    {
+      "at": [
+        23,
+        8
+      ],
+      "text": "V1: 120 V rms, 60 Hz (170 V peak).\nRS (10 mohm) senses I(source)."
+    },
+    {
+      "at": [
+        22,
+        14
+      ],
+      "text": "CP (64 uF) supplies the load\nreactive current locally. SW\nclosed: 3.8 A, in phase with V. SW\nopen: 4.8 A, power factor 0.8\nlagging."
+    },
+    {
+      "at": [
+        18,
+        24
+      ],
+      "text": "R1 + L1: 20 ohm + 40 mH inductive\nload, |Z| = 25 ohm. 120 uF would\novercompensate: the current leads."
+    }
+  ],
   "rc-charge": [
-    { "at": [4, -1], "text": "V1 swings 0 to 5 V and drives R1 and C1.\nC1 charges and discharges through R1: tau = R x C = 1 ms." }
+    {
+      "at": [
+        4,
+        -1
+      ],
+      "text": "V1 swings 0 to 5 V and drives R1 and C1.\nC1 charges and discharges through R1: tau = R x C = 1 ms."
+    },
+    {
+      "at": [
+        19,
+        4
+      ],
+      "text": "C1 reaches 63 % (3.2 V) after one tau and 99 % after the 5 ms\nof each half cycle. The current peaks at 5 mA on each edge."
+    }
+  ],
+  "rc-integrator-differentiator-square-wave": [
+    {
+      "at": [
+        17,
+        6
+      ],
+      "text": "Integrator: R1 + C1, tau = 50 kohm x 100 nF = 5 ms, ten times\nthe 0.5 ms half period, so INTEGRATED is a small triangle."
+    },
+    {
+      "at": [
+        17,
+        22
+      ],
+      "text": "Differentiator: C2 + R2, tau = 1 kohm x 20 nF = 20 us, far\nbelow the half period. DIFFERENTIATED is a 5 V spike at each\nedge that dies away in about 0.1 ms."
+    }
+  ],
+  "rl-step": [
+    {
+      "at": [
+        4,
+        13
+      ],
+      "text": "V1 steps 0 to 10 V. L1 resists the change in current: I = 100\nmA x (1 - e^(-t/tau)), tau = L/R = 100 mH / 100 ohm = 1 ms.\nWhen V1 drops back to 0, L1 keeps the current going and its\nvoltage reverses."
+    }
+  ],
+  "rlc-damping-comparison": [
+    {
+      "at": [
+        31,
+        10
+      ],
+      "text": "R0 = 100 ohm, above 2 Z0:\noverdamped. Creeps up to 1 V with\nno overshoot."
+    },
+    {
+      "at": [
+        31,
+        16
+      ],
+      "text": "R1 = 63.2 ohm = 2 Z0: critical.\nFastest rise with no overshoot."
+    },
+    {
+      "at": [
+        31,
+        22
+      ],
+      "text": "R2 = 10 ohm: underdamped. Rings at\nabout 5 kHz and overshoots to 1.6\nV."
+    },
+    {
+      "at": [
+        31,
+        29
+      ],
+      "text": "V1 steps 0 to 1 V. All three\nbranches share L = 1 mH, C = 1 uF:\nw0 = 31.6 krad/s, Z0 = sqrt(L/C) =\n31.6 ohm."
+    }
+  ],
+  "rlc-series-resonance": [
+    {
+      "at": [
+        4,
+        13
+      ],
+      "text": "V1 runs at 5.033 kHz, the f0 of R1, L1, C1. At f0 the\nreactances of L1 and C1 cancel, so only R1 limits the current:\n1 V / 33 ohm = 30 mA. VC then peaks at Q x 1 V = 9.6 V (Q =\nsqrt(L/C) / R = 316 / 33)."
+    }
+  ],
+  "superposition": [
+    {
+      "at": [
+        4,
+        14
+      ],
+      "text": "V1 alone (I1 open): MID = 10 V x R2 / (R1 + R2) = 5 V. I1\nalone (V1 shorted): 1 mA into R1 || R2 = 2.5 kohm gives 2.5 V.\nTogether MID = 7.5 V. R3 is in series with an ideal current\nsource and changes nothing at MID."
+    }
+  ],
+  "transformer-impedance-reflection": [
+    {
+      "at": [
+        8,
+        3
+      ],
+      "text": "T1 is 1:3, so RL (900 ohm) looks like 900 / 3^2 = 100 ohm at\nthe primary. RS and that reflected 100 ohm split V1 in half: 5\nV on the primary, 15 V on the secondary (LOAD)."
+    }
+  ],
+  "voltage-divider": [
+    {
+      "at": [
+        18,
+        2
+      ],
+      "text": "R1 and R2 alone would give 5 V at VOUT. RL = 10 kohm sits\nacross R2 (R2 || RL = 5 kohm), so VOUT drops to 10 V x 5 / 15\n= 3.33 V."
+    }
+  ],
+  "wheatstone-bridge-null-detector": [
+    {
+      "at": [
+        -8,
+        24
+      ],
+      "text": "Left bridge: R1/R3 and R2/R4\nare equal dividers, so A = B =\n2.5 V and V balanced (A-B) =\n0."
+    },
+    {
+      "at": [
+        24,
+        12
+      ],
+      "text": "Right bridge: R8 = 1.2 kohm lifts\nD to 2.73 V while C stays 2.5 V,\nso V unbalanced (C-D) = -0.23 V."
+    }
   ]
 }

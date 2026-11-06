@@ -23,5 +23,8 @@
   "probes": [
     {"label":"V mid","kind":"v","at":[12,2]},
     {"label":"I R2","kind":"i","part":"R2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,14],"text":"V1 alone (I1 open): MID = 10 V x R2 / (R1 + R2) = 5 V. I1\nalone (V1 shorted): 1 mA into R1 || R2 = 2.5 kohm gives 2.5 V.\nTogether MID = 7.5 V. R3 is in series with an ideal current\nsource and changes nothing at MID.","explain":true}
   ]
 }

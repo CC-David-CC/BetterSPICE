@@ -27,5 +27,10 @@
     {"label":"I source","kind":"i","part":"RS"},
     {"label":"I load","kind":"i","part":"R1"},
     {"label":"I cap","kind":"i","part":"CP"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[23,8],"text":"V1: 120 V rms, 60 Hz (170 V peak).\nRS (10 mohm) senses I(source).","explain":true},
+    {"kind":"text","at":[22,14],"text":"CP (64 uF) supplies the load\nreactive current locally. SW\nclosed: 3.8 A, in phase with V. SW\nopen: 4.8 A, power factor 0.8\nlagging.","explain":true},
+    {"kind":"text","at":[18,24],"text":"R1 + L1: 20 ohm + 40 mH inductive\nload, |Z| = 25 ohm. 120 uF would\novercompensate: the current leads.","explain":true}
   ]
 }

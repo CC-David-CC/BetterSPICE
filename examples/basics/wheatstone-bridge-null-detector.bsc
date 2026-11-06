@@ -37,5 +37,9 @@
     {"label":"V D","kind":"v","at":[20,13]},
     {"label":"V balanced (A-B)","kind":"vd","at":[8,13],"ref":[12,13]},
     {"label":"V unbalanced (C-D)","kind":"vd","at":[16,13],"ref":[20,13]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[-8,24],"text":"Left bridge: R1/R3 and R2/R4\nare equal dividers, so A = B =\n2.5 V and V balanced (A-B) =\n0.","explain":true},
+    {"kind":"text","at":[24,12],"text":"Right bridge: R8 = 1.2 kohm lifts\nD to 2.73 V while C stays 2.5 V,\nso V unbalanced (C-D) = -0.23 V.","explain":true}
   ]
 }

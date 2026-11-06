@@ -19,5 +19,8 @@
   "probes": [
     {"label":"V tank","kind":"v","at":[6,2]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,13],"text":"C1 starts at 5 V (ic) and swaps its energy with L1 at f = 1 /\n(2 pi sqrt(L C)) = 5.03 kHz, a period of 0.2 ms. R1 is the\ncoil resistance and damps the ringing: tau = 2L/R = 2 ms.","explain":true}
   ]
 }

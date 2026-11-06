@@ -36,5 +36,11 @@
     {"label":"V critdamped","kind":"v","at":[24,17]},
     {"label":"V underdamped","kind":"v","at":[24,23]},
     {"label":"V in","kind":"v","at":[8,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[31,10],"text":"R0 = 100 ohm, above 2 Z0:\noverdamped. Creeps up to 1 V with\nno overshoot.","explain":true},
+    {"kind":"text","at":[31,16],"text":"R1 = 63.2 ohm = 2 Z0: critical.\nFastest rise with no overshoot.","explain":true},
+    {"kind":"text","at":[31,22],"text":"R2 = 10 ohm: underdamped. Rings at\nabout 5 kHz and overshoots to 1.6\nV.","explain":true},
+    {"kind":"text","at":[31,29],"text":"V1 steps 0 to 1 V. All three\nbranches share L = 1 mH, C = 1 uF:\nw0 = 31.6 krad/s, Z0 = sqrt(L/C) =\n31.6 ohm.","explain":true}
   ]
 }
