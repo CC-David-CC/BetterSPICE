@@ -1,4 +1,5 @@
 // Model catalog: loaded from ui/public/catalog/models.json (AG5) with a bundled sample as fallback.
+import { cleanPins } from './pinclean';
 import { pspiceAvailable, pspiceSteps } from '@/agent/desktop-shell';
 import { isDesktop } from '@/agent/desktop';
 import { signal, computed } from '@preact/signals';
@@ -171,7 +172,8 @@ export function makerName(mfr: string): string {
 function fromCatalog(r: Raw, kind: string): Model {
   const k = KIND_TO[kind] ?? ['other', 'subckt'];
   const d = str(r.dialect).toLowerCase();
-  const pins = Array.isArray(r.pins) && r.pins.length ? ` · ${r.pins.length} pins` : '';
+  const pinCount = Array.isArray(r.pins) ? cleanPins((r.pins as unknown[]).map(str)).length : 0;
+  const pins = pinCount ? ` · ${pinCount} pins` : '';
   let d0 = cleanDesc(str(r.description).replace(/SYM=\S+/g, '').replace(/[|*=_#~]{2,}/g, ' ').trim());
   if (!/[a-z]{3}/i.test(d0) || junkDesc(d0)) d0 = '';
   // status is the ngspice validation result (bake.py `st`); the dialect says nothing about whether a model runs
@@ -183,7 +185,7 @@ function fromCatalog(r: Raw, kind: string): Model {
   const type = kind === 'jfet' && str(r.type).toUpperCase() === 'MODEL:PJF' ? 'pjf' : k[1];
   const m = normalise({ kind, mpn: r.mpn, desc: (d0 || (str(r.type).startsWith('model:') ? `${str(r.type).slice(6)} model` : 'Subcircuit')) + pins, mfr: r.manufacturer ?? '',
     dialect: DIALECT[d] ?? (d || 'SPICE'), status, cat: k[0], type, variant: k[2], file: r.file, id: r.id, source: r.source });
-  if (Array.isArray(r.pins)) m.pins = (r.pins as unknown[]).map(str);
+  if (Array.isArray(r.pins)) m.pins = cleanPins((r.pins as unknown[]).map(str));
   if (st === 'p') m.pspice = true;
   m.card = str(r.type);
   if (r.issue) m.issue = str(r.issue);
