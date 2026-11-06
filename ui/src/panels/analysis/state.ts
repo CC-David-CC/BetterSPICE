@@ -500,7 +500,7 @@ const tabResults = new Map<number, typeof analysisResults.value>();
 let paramsTab = activeDoc.peek();
 onChange(e => {
   if (e.kind !== 'load') return;
-  const tab = activeDoc.peek();
+  const tab = activeDoc.peek(), left = paramsTab;
   if (tab !== paramsTab) { tabParams.set(paramsTab, analysisParams.peek()); tabResults.set(paramsTab, analysisResults.peek()); }
   const kept = tab !== paramsTab ? tabParams.get(tab) : undefined;
   const results = tab !== paramsTab ? tabResults.get(tab) : undefined;
@@ -516,6 +516,11 @@ onChange(e => {
   clearExtraTraces();
   // a run in flight belongs to the previous circuit: stop it (ngspice / worker pool) and drop its result
   runGen++;
-  if (analysisBusy.peek()) stopRun(true);
+  if (analysisBusy.peek()) {
+    // (it used to stop without a word: a long run was gone, with no result, when the user came back to the tab)
+    const title = docs.peek().find(t => t.id === left)?.title;
+    if (tab !== left && title) showToast(`Stopped the run of ${title}: a run belongs to the circuit on screen. Switch back and run it again.`, 6000);
+    stopRun(true);
+  }
 });
 applyDocDefaults(root.peek());
