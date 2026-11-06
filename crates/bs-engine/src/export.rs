@@ -397,12 +397,15 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
     let rails_internal = p.nets.len() < 5;
     let sd = p.variant.as_deref() == Some("sd") && p.nets.len() >= 6;
     let node = |s: &str| format!("{}_{}", elem(id, 'X').to_ascii_lowercase(), s);
-    let (pole, hi, lo, w, vt, io) = (node("pole"), node("hi"), node("lo"), node("w"), node("vt"), node("io"));
+    let (pole, hi, lo, w, vt, io, il) = (node("pole"), node("hi"), node("lo"), node("w"), node("vt"), node("io"), node("il"));
     let (inp, inn, outp) = (n(0), n(1), n(2));
     let (vpos, vneg) = if rails_internal { ("15".to_string(), "-15".to_string()) } else { (sp_v(&n(3)), sp_v(&n(4))) };
     out.push_str(&format!("* {id} (opamp): behavioural op-amp, gain {} gbw {} slew {} rail {}\n", num(gain), num(gbw), num(slew), num(rail)));
     // input stage into the pole node
-    out.push_str(&format!("{} 0 {pole} I = {il}*tanh({g}*({vp} - {vn} + {vos})/{il})\n", elem(&format!("{id}_drv"), 'B'), il = num(ilim), g = num(gain), vos = num(vos), vp = sp_v(&inp), vn = sp_v(&inn)));
+    // the stage's current limit is also the pole node's swing limit (R = 1 ohm): like devices/ics.rs it is raised to
+    // 1.05 times the larger supply, so a low gain beside a small slew / gbw still reaches the rails
+    out.push_str(&format!("{} {il} 0 V = max({}, 1.05*max(abs({vpos}), abs({vneg})))\n", elem(&format!("{id}_il"), 'B'), num(ilim)));
+    out.push_str(&format!("{} 0 {pole} I = V({il})*tanh({g}*({vp} - {vn} + {vos})/V({il}))\n", elem(&format!("{id}_drv"), 'B'), g = num(gain), vos = num(vos), vp = sp_v(&inp), vn = sp_v(&inn)));
     out.push_str(&format!("{} {pole} 0 1\n", elem(&format!("{id}_pole"), 'R')));
     out.push_str(&format!("{} {pole} 0 {}\n", elem(&format!("{id}_pole"), 'C'), num(cpole)));
     // output range and its soft clamp
@@ -416,7 +419,7 @@ fn export_opamp(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String) {
         a = sp_softplus(&format!("(V({pole}) - (V({hi}) + 0.2))/{}", num(s))),
         b = sp_softplus(&format!("((V({lo}) - 0.2) - V({pole}))/{}", num(s)))
     );
-    out.push_str(&format!("{} {pole} 0 I = {}*({over})\n", elem(&format!("{id}_wnd"), 'B'), num(ilim / s)));
+    out.push_str(&format!("{} {pole} 0 I = V({il})/{}*({over})\n", elem(&format!("{id}_wnd"), 'B'), num(s)));
     out.push_str(&format!("{} {w} 0 V = min(max(0.5*{r}, 1e-3), 0.02*max(abs(V({hi}) - V({lo})), 0.1))\n", elem(&format!("{id}_w"), 'B'), r = num(rail)));
     // sclamp(pole, lo, hi, w): smooth max with lo, smooth min with hi, corner width w limited to a quarter of the span
     let ww = format!("min(V({w}), 0.25*(V({hi}) - V({lo})))");
@@ -537,6 +540,31 @@ fn export_deadtime(p: &Part, n: &dyn Fn(usize) -> String, out: &mut String, mode
     }
 }
 
+
+/// The PWL list (and its repeat time) of a pulse whose `delay` is negative, i.e. that is part-way through its period
+/// at t = 0: the rest of the first period, then full periods from `r` on. Same values as `Wave::Pulse::value`.
+pub(crate) fn shifted_pulse_pwl(v1: f64, v2: f64, delay: f64, rise: f64, fall: f64, width: f64, period: f64) -> (Vec<(f64, f64)>, f64) {
+    use crate::devices::sources::Wave;
+    let w = Wave::Pulse { v1, v2, delay, rise, fall, width, period };
+    let s0 = (-delay).rem_euclid(period);
+    let r = if s0 == 0.0 { 0.0 } else { period - s0 };
+    let corners = [rise, rise + width, rise + width + fall, period];
+    let mut times = vec![0.0];
+    if s0 > 0.0 {
+        // corners of the first (partial) period; its end, at period - s0, is r
+        times.extend(corners.iter().filter(|&&c| c > s0).map(|&c| c - s0));
+    }
+    times.extend(corners.iter().map(|&c| r + c));
+    let mut pts: Vec<(f64, f64)> = Vec::new();
+    for t in times {
+        if pts.last().map_or(true, |p| t > p.0) {
+            pts.push((t, w.value(t)));
+        }
+    }
+    // the repeat section r .. last point is one whole period
+    (pts, r)
+}
+
 fn source_spec(p: &Part, ac_on: bool) -> String {
     use crate::devices::sources::Wave;
     let ac = if ac_on { " AC 1" } else { "" };
@@ -548,7 +576,14 @@ fn source_spec(p: &Part, ac_on: bool) -> String {
             format!("DC {}{} SIN({} {} {} {} 0 {})", num(offset + amp * (phase.to_radians()).sin()), ac, num(offset), num(amp), num(freq), num(td), num(phase))
         }
         Wave::Pulse { v1, v2, delay, rise, fall, width, period } => {
-            // SPICE wants TD >= 0: a phase-shifted function generator (negative delay) starts at the same point of its period
+            // SPICE wants TD >= 0, and a PULSE holds v1 until TD. A phase-shifted function generator (negative delay)
+            // is already part-way through its period at t = 0, so it is written as the PWL of that first partial
+            // period followed by a repeated full period (a PULSE with a shifted TD differs from it for t < TD)
+            if delay < 0.0 && period > 0.0 && rise + width + fall <= period {
+                let (pts, r) = shifted_pulse_pwl(v1, v2, delay, rise, fall, width, period);
+                let s: Vec<String> = pts.iter().map(|(t, v)| format!("{} {}", num(*t), num(*v))).collect();
+                return format!("DC {}{} PWL({}) r={}", num(pts[0].1), ac, s.join(" "), num(r));
+            }
             let delay = if delay < 0.0 { delay.rem_euclid(period) } else { delay };
             format!("DC {}{} PULSE({} {} {} {} {} {} {})", num(v1), ac, num(v1), num(v2), num(delay), num(rise), num(fall), num(width), num(period))
         }
@@ -678,5 +713,37 @@ mod injection_tests {
         let deck = to_spice(&c);
         assert!(deck.lines().next().is_some_and(|l| l.starts_with("* x .control shell calc .endc")), "{deck}");
         assert!(!deck.lines().any(|l| l.trim().eq_ignore_ascii_case(".control") || l.trim() == "shell calc"), "{deck}");
+    }
+}
+
+#[cfg(test)]
+mod shifted_pulse_tests {
+    use super::*;
+    use crate::devices::sources::Wave;
+
+    /// A phase-shifted function generator is part-way through its period at t = 0; the exported PWL (first partial
+    /// period, then the repeated full one) must have the engine's value at every time (a PULSE with a shifted TD
+    /// held v1 until TD instead).
+    #[test]
+    fn shifted_pulse_pwl_matches_the_engine_wave() {
+        let cases = [
+            // triangle advanced by 232 degrees of 10 us: the tail of the period is mid-ramp
+            (0.0, 2.86, -(1.0 - 232.87 / 360.0) * 1e-5 + 1e-5 - 1e-5, 1.46e-7, 1e-5 - 1.46e-7, 0.0, 1e-5),
+            (-1.0, 3.0, -2.5e-6, 1e-7, 2e-7, 4e-6, 1e-5),
+            (0.0, 5.0, -9.99e-6, 1e-9, 1e-9, 5e-6, 1e-5),
+            (0.0, 5.0, -1e-5, 1e-9, 1e-9, 5e-6, 1e-5),
+            (0.0, 5.0, -3.2e-5, 2e-6, 1e-6, 3e-6, 1e-5),
+        ];
+        for (v1, v2, delay, rise, fall, width, period) in cases {
+            let w = Wave::Pulse { v1, v2, delay, rise, fall, width, period };
+            let (pts, r) = shifted_pulse_pwl(v1, v2, delay, rise, fall, width, period);
+            let pw = Wave::Pwl { pts, td: 0.0, rep: Some(r) };
+            let mut worst = 0.0f64;
+            for k in 0..4000 {
+                let t = k as f64 * 2.5e-8;
+                worst = worst.max((w.value(t) - pw.value(t)).abs());
+            }
+            assert!(worst < 1e-6 * (v2 - v1).abs().max(1.0), "delay {delay}: worst difference {worst}");
+        }
     }
 }

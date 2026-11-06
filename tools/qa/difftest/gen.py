@@ -11,7 +11,8 @@ KINDS = {
     'd': 'diode (dc, ac, reverse recovery)', 'q': 'BJT Gummel-Poon', 'm': 'MOSFET level 1/2/3', 'j': 'JFET',
     'e': 'vcvs', 'g': 'vccs', 'h': 'ccvs', 'f': 'cccs', 's': 'switch',
     'x': 'coupled inductors (xfmr)', 't': 'transmission line', 'b': 'waveform sources (vsin vpulse vpwl vfunc vsquare isin ifunc)',
-    'p': 'passives (L dcr, C esr, pot)', 'o': 'opamp',
+    'p': 'passives (L dcr, C esr, pot)', 'o': 'opamp', 'c': 'RLC with initial conditions (uic)',
+    'r': 'diode rectifier / clamp circuits', 'i': 'CMOS inverter chain',
 }
 # Not compared: vswitch and comparator are 'approximate-class' (export-spice does not write them), so ngspice would
 # simulate the circuit without the part.
@@ -218,6 +219,35 @@ def make(seed, out, n, what):
                      ('U1', 'opamp', ['0', 'n', 'o', 'vp', 'vn'], p, '5pin'), ('VP', 'vdc', ['vp', '0'], {'v': ch((5, 12, 15))}),
                      ('VN', 'vdc', ['vn', '0'], {'v': -ch((5, 12, 15))}), ('RL', 'res', ['o', '0'], {'r': lg(500, 1e5)})]
             mk(f'opa{i}', parts, [op(), dc('VS', -1, 1, 0.1), ac('VS', 10, 1e8, 10), tran(3 / fr, 3 / fr / 600)])
+        if 'c' in what:
+            l_, c_ = lg(1e-6, 1e-2), lg(1e-9, 1e-5)
+            f0 = 1 / (2 * math.pi * math.sqrt(l_ * c_))
+            parts = [('R1', 'res', ['a', 'b'], {'r': lg(0.01, 1e3)}), ('L1', 'ind', ['b', 'c'], {'l': l_, 'ic': ch((0, U(-1, 1)))}),
+                     ('C1', 'cap', ['c', 'a'], {'c': c_, 'ic': U(-5, 5)}), ('R2', 'res', ['c', '0'], {'r': lg(10, 1e5)}), ('RG', 'res', ['a', '0'], {'r': 1e-3})]
+            mk(f'ric{i}', parts, [tran(8 / f0, 8 / f0 / 800)])
+        if 'r' in what:
+            dp = pick({'is': (1, lambda: lg(1e-15, 1e-8)), 'n': (0.7, lambda: U(1, 2)), 'rs': (0.8, lambda: lg(0.01, 10)),
+                       'cjo': (0.5, lambda: lg(1e-12, 1e-10)), 'tt': (0.4, lambda: lg(1e-9, 1e-6)), 'bv': (0.5, lambda: lg(5, 100))})
+            fr = ch((50, 1e3, 1e4))
+            parts = [('V1', 'vsin', ['a', '0'], {'amp': U(2, 20), 'freq': fr}), ('R1', 'res', ['a', 'p'], {'r': lg(0.1, 100)}),
+                     ('D1', 'diode', ['p', 'o'], dp), ('C1', 'cap', ['o', '0'], {'c': lg(1e-7, 1e-3)}), ('RL', 'res', ['o', '0'], {'r': lg(10, 1e4)})]
+            if random.random() < 0.4:
+                parts.append(('D2', 'diode', ['0', 'p'], dp))
+            mk(f'rect{i}', parts, [op(), tran(4 / fr, 4 / fr / 600)])
+        if 'i' in what:
+            lvl = ch((1, 3))
+            pn = {'level': lvl, 'vto': U(0.5, 1.2), 'kp': lg(5e-5, 5e-4) if lvl == 3 else lg(1e-4, 1e-2), 'lambda': ch((0, 0.02)),
+                  'cgso': lg(1e-12, 1e-10), 'cgdo': lg(1e-12, 1e-10)}
+            pp = dict(pn, vto=-pn['vto'])
+            if lvl == 3:
+                for d_ in (pn, pp):
+                    d_.update({'w': 1e-5, 'l': 1e-6, 'tox': 2e-8, 'uo': 400, 'theta': U(0, 0.2), 'vmax': 1e5})
+            vdd = ch((3.3, 5, 1.8))
+            parts = [('VD', 'vdc', ['vdd', '0'], {'v': vdd}),
+                     ('VI', 'vpulse', ['in', '0'], {'v1': 0, 'v2': vdd, 'delay': 1e-9, 'rise': 1e-9, 'fall': 1e-9, 'width': 5e-9, 'period': 1.5e-8}),
+                     ('MP', 'pmos', ['out', 'in', 'vdd', 'vdd'], pp), ('MN', 'nmos', ['out', 'in', '0', '0'], pn),
+                     ('CL', 'cap', ['out', '0'], {'c': lg(1e-14, 1e-11)})]
+            mk(f'cmosi{i}', parts, [op(), dc('VI', 0, vdd, vdd / 40), tran(6e-8, 2e-11)])
     return len([f for f in os.listdir(out) if f.endswith('.bsc')])
 
 
