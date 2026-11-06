@@ -52,7 +52,10 @@ export interface BscGraphic {
   size?: number;
   [k: string]: unknown;
 }
-export interface BscSheetPin { name: string; side: 'l' | 'r' | 't' | 'b'; offset: number; [k: string]: unknown }
+/** Direction of a module pin: a label for how it is drawn, sorted and monitored, never physics (a pin marked out can
+ *  carry current either way). No `dir` = both, drawn as before. */
+export type PinDir = 'in' | 'out' | 'io';
+export interface BscSheetPin { name: string; side: 'l' | 'r' | 't' | 'b'; offset: number; dir?: PinDir; [k: string]: unknown }
 export interface BscSheet {
   id: string; name: string; file?: string; doc?: BscDoc;
   /** top-left corner (grid) */

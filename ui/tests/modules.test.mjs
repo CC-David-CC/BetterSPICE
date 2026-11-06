@@ -1,0 +1,134 @@
+// Modules (subcircuit sheets with named, directed pins): creating with chosen pins, the pin ops, label ties.
+// Run: node --test ui/tests/modules.test.mjs
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const vite = await createServer({ root: path.join(here, '..'), appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
+after(() => vite.close());
+const D = await vite.ssrLoadModule('/src/editor/docops.ts');
+const F = await vite.ssrLoadModule('/src/editor/flatten.ts');
+const T = await vite.ssrLoadModule('/src/engine/topology.ts');
+const { applyOp, normalizeDoc, subcircuitFromSelection, sameConnections, pinNameProblem } = D;
+
+const res = (id, a, b, r = 1000) => ({ id, type: 'res', pins: [a, b], p: { r } });
+/** 10 V -> R1 -> R2 -> R3 -> RL -> ground, one resistor per stage */
+const chain = () => normalizeDoc({
+  bsc: 1, name: 'chain', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, probes: [],
+  parts: [{ id: 'V1', type: 'vdc', pins: [[0, 0], [0, 6]], p: { v: 10 } }, { id: 'G1', type: 'gnd', pins: [[0, 6]] },
+    res('R1', [4, 0], [8, 0]), res('R2', [12, 0], [16, 0]), res('R3', [20, 0], [24, 0]),
+    { id: 'RL', type: 'res', pins: [[28, 0], [28, 6]], p: { r: 2000 } }, { id: 'G2', type: 'gnd', pins: [[28, 6]] }],
+  wires: [[0, 0, 4, 0], [8, 0, 12, 0], [16, 0, 20, 0], [24, 0, 28, 0]],
+  labels: [{ name: 'VIN', at: [0, 0] }],
+});
+/** connectivity of the flat circuit: sorted pin classes ("part:pin" joined), independent of net numbering */
+function classes(doc) {
+  const fl = F.flatten(doc).doc, t = T.buildTopology(fl), g = new Map();
+  fl.parts.forEach((p, i) => p.pins.forEach((_, j) => { const n = t.pinNets[i][j]; if (!g.has(n)) g.set(n, []); g.get(n).push(`${p.id.replace(/^(S\d+\/)+/, '')}:${j}`); }));
+  return [...g.values()].map(l => l.sort().join('|')).sort().join(';');
+}
+
+test('a module made without a spec is as before: no direction, pins named after the nets', () => {
+  const d = chain();
+  const r = subcircuitFromSelection(d, ['R1'], 'Stage');
+  const sh = r.doc.sheets[0];
+  assert.equal(sh.pins.length, 2);
+  assert.ok(sh.pins.every(p => p.dir === undefined));
+  assert.equal(classes(r.doc), classes(d));
+});
+
+test('a plan lists the pins with the nets they tie to, and a spec renames, directs and places them', () => {
+  const d = chain();
+  const plan = { pins: [] };
+  subcircuitFromSelection(d, ['R1'], 'Stage', undefined, plan);
+  assert.equal(plan.pins.length, 2);
+  assert.ok(plan.pins.every(p => p.crossing));
+  const spec = [
+    { net: plan.pins[0].net, name: 'IN', dir: 'in', side: 'l', order: 0 },
+    { net: plan.pins[1].net, name: 'OUT', dir: 'out', side: 'r', order: 0 },
+  ];
+  const r = subcircuitFromSelection(d, ['R1'], 'Stage', spec);
+  const pins = r.doc.sheets[0].pins;
+  assert.deepEqual(pins.map(p => [p.name, p.side, p.dir]).sort(), [['IN', 'l', 'in'], ['OUT', 'r', 'out']]);
+  assert.equal(classes(r.doc), classes(d), 'same circuit');
+  assert.ok(r.doc.sheets[0].doc.ports.some(p => p.name === 'IN') && r.doc.sheets[0].doc.ports.some(p => p.name === 'OUT'));
+});
+
+test('two pins with one name, an empty name or a bus name are refused', () => {
+  const d = chain();
+  const plan = { pins: [] };
+  subcircuitFromSelection(d, ['R1'], 'S', undefined, plan);
+  const a = plan.pins[0].net, b = plan.pins[1].net;
+  assert.throws(() => subcircuitFromSelection(d, ['R1'], 'S', [{ net: a, name: 'X' }, { net: b, name: 'X' }]), /Two pins are called/);
+  assert.throws(() => subcircuitFromSelection(d, ['R1'], 'S', [{ net: a, name: '  ' }]), /needs a name/);
+  assert.match(pinNameProblem('D[0..7]'), /bus/);
+  assert.match(pinNameProblem('x'.repeat(65)), /at most 64/);
+  assert.equal(pinNameProblem('A b c'), null);
+  assert.equal(pinNameProblem('Ä/Ω-1'), null);
+});
+
+test('a net wholly inside the selection can be a pin', () => {
+  // R1 and R2 selected together: the net between them is inside
+  const d = chain();
+  const t = T.buildTopology(d);
+  const mid = t.netOf.get('8,0');
+  const r = subcircuitFromSelection(d, ['R1', 'R2'], 'Two', [{ net: mid, name: 'MID', dir: 'out' }]);
+  const pins = r.doc.sheets[0].pins;
+  assert.ok(pins.some(p => p.name === 'MID' && p.dir === 'out'));
+  assert.equal(pins.length, 3);
+  assert.equal(classes(r.doc), classes(d));
+});
+
+test('modpins: add a pin tied by a label, rename it, move it, remove it; the circuit stays the same until a pin goes', () => {
+  const d0 = chain();
+  const m = subcircuitFromSelection(d0, ['R1', 'R2'], 'Two').doc;
+  const sh = m.sheets[0], base = classes(d0);
+  assert.equal(classes(m), base);
+  // add a pin on the net between R1 and R2 (inside), picked as a point on it
+  const child = sh.doc;
+  const wireInside = child.wires[0];
+  const a = applyOp(m, { op: 'modpins', sheet: 'S1', pins: [...sh.pins.map(p => ({ from: p.name, name: p.name })), { name: 'MID', dir: 'out', side: 'r', tie: [wireInside[0], wireInside[1]] }] }).doc;
+  const sa = a.sheets[0];
+  assert.equal(sa.pins.length, 3);
+  assert.ok(sa.doc.labels.some(l => l.name === 'MID'), 'tied by a net label');
+  assert.equal(classes(a), base);
+  // the label is the tie: flattening joins the pin's flat label to that net
+  const b = applyOp(a, { op: 'modpins', sheet: 'sh:S1', pins: sa.pins.map(p => (p.name === 'MID' ? { from: 'MID', name: 'MIDDLE' } : { from: p.name, name: p.name })) }).doc;
+  assert.ok(b.sheets[0].doc.labels.some(l => l.name === 'MIDDLE') && !b.sheets[0].doc.labels.some(l => l.name === 'MID'), 'the label follows the rename');
+  assert.equal(classes(b), base);
+  // swap two pins' sides and order: wires follow
+  const c = applyOp(b, { op: 'modpins', sheet: 'S1', pins: b.sheets[0].pins.map(p => ({ from: p.name, name: p.name, side: p.name === 'MIDDLE' ? 't' : p.side })) }).doc;
+  assert.equal(c.sheets[0].pins.find(p => p.name === 'MIDDLE').side, 't');
+  assert.equal(classes(c), base);
+  // remove it: the label stays but ties nothing; nothing else changes
+  const e = applyOp(c, { op: 'modpins', sheet: 'S1', pins: c.sheets[0].pins.filter(p => p.name !== 'MIDDLE').map(p => ({ from: p.name, name: p.name })) }).doc;
+  assert.equal(e.sheets[0].pins.length, 2);
+  assert.equal(classes(e), base);
+});
+
+test('modpins refuses a name that would join another net inside', () => {
+  const d0 = chain();
+  const m = subcircuitFromSelection(d0, ['R1', 'R2'], 'Two', [{ net: T.buildTopology(d0).netOf.get('8,0'), name: 'MID' }]).doc;
+  const sh = m.sheets[0];
+  const keep = sh.pins.map(p => ({ from: p.name, name: p.name }));
+  // MID is tied to the middle net; a new pin "MID" tied elsewhere is refused (two nets would join)
+  assert.throws(() => applyOp(m, { op: 'modpins', sheet: 'S1', pins: [...keep, { name: 'MID', tie: [sh.doc.wires[0][0], sh.doc.wires[0][1]] }] }), /Two pins are called/);
+  const other = sh.pins.find(p => p.name !== 'MID');
+  assert.throws(() => applyOp(m, { op: 'modpins', sheet: 'S1', pins: keep.map(p => (p.from === other.name ? { ...p, name: 'MID' } : p)) }), /Two pins are called/);
+});
+
+test('a net label named like a pin ties it with no port (flatten), and an unmatched label stays local', () => {
+  const d = normalizeDoc({
+    bsc: 1, name: 'lab', sim: { dt: 1e-6, speed: 1e-3, vRange: 10 }, probes: [],
+    parts: [{ id: 'V1', type: 'vdc', pins: [[0, 0], [0, 6]], p: { v: 5 } }, { id: 'G1', type: 'gnd', pins: [[0, 6]] }],
+    wires: [], labels: [{ name: 'A', at: [0, 0] }, { name: 'A', at: [20, 2] }],
+    sheets: [{ id: 'S1', name: 'm', at: [20, 0], size: [6, 4], pins: [{ name: 'IN', side: 'l', offset: 2 }],
+      doc: { bsc: 1, name: 'm', sim: {}, parts: [res('R1', [2, 0], [6, 0])], wires: [], probes: [], labels: [{ name: 'IN', at: [2, 0] }, { name: 'LOOSE', at: [6, 0] }], power: [{ net: 'GND', at: [6, 2], style: 'gnd' }], wires2: undefined } }],
+  });
+  const cls = classes(d);
+  assert.match(cls, /R1:0\|V1:0|S1\/R1:0\|V1:0|V1:0\|S1\/R1:0/, 'the label IN ties R1 to the source through the pin label A');
+  assert.ok(!/LOOSE/.test(cls));
+});

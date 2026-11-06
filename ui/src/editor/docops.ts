@@ -1,6 +1,7 @@
 // Pure document operations. Every edit (user, hotkey, AI) is one of these ops; applyOp returns a new doc.
 import type { BscDoc, BscLabel, BscPart, BscProbe, BscWire, Pt, BscPower, BscGlobal, BscGraphic, BscSheet, BscPort } from '../engine/types';
-import { sheetPinAt, gndDomain, isGroundPower } from '../engine/types';
+import { sheetPinAt, gndDomain, isGroundPower, isBusName } from '../engine/types';
+import type { PinDir } from '../engine/types';
 import { buildTopology } from '../engine/topology';
 import { pkey } from '../engine/types';
 import { CATALOG, defaultVariant, fitOrient, placePins, xform, type Orient } from './symbols/catalog';
@@ -29,7 +30,9 @@ export type Op =
   | { op: 'port'; name: string; at: Pt }
   | { op: 'graphic'; g: BscGraphic }
   | { op: 'sheet'; sheet: Partial<BscSheet> & { name: string; at: Pt } }
-  | { op: 'subcircuit'; ids: string[]; name?: string }
+  | { op: 'subcircuit'; ids: string[]; name?: string; /** the module's pins as the create dialog chose them (names, directions, sides); absent: one pin per crossing net, named after it */ pins?: PlanSpec[] }
+  /** Edit a module's pins as a whole list (add, remove, rename, direction, side, order, tie to a net inside): see modpinsOp */
+  | { op: 'modpins'; sheet: string; pins: ModPinSpec[] }
   | { op: 'bus'; a: Pt; b: Pt; via?: 'hv' | 'vh' }
   | { op: 'busEntry'; at: Pt; to: Pt }
   | { op: 'create_symbol'; symbol: SymbolDoc; replace?: boolean }
@@ -925,6 +928,7 @@ function checkOp(op: Op) {
     case 'global': case 'port': need(isName(o.name), `${op.op} needs a name`, o.name); needPt(o.at, `${op.op}.at`); break;
     case 'sheet': need(!!o.sheet && isName(o.sheet.name), 'sheet needs a name', o.sheet); needPt(o.sheet.at, 'sheet.at'); if (o.sheet.size !== undefined) needPt(o.sheet.size, 'sheet.size'); break;
     case 'busEntry': needPt(o.at, 'busEntry.at'); needPt(o.to, 'busEntry.to'); break;
+    case 'modpins': need(typeof o.sheet === 'string' && Array.isArray(o.pins), 'modpins needs sheet: "S1" and pins: [{name, ...}]', o.sheet); for (const q of o.pins) { need(!!q && typeof q === 'object' && typeof q.name === 'string', 'every pin needs a name', q); if (q.tie !== undefined && q.tie !== null) needPt(q.tie, 'pin.tie'); if (q.offset !== undefined) need(Number.isInteger(q.offset) && q.offset >= 0, 'pin.offset must be a whole number of grid units', q.offset); } break;
     case 'probe':
       need(!!o.probe && typeof o.probe === 'object', 'probe needs probe: {label, kind, ...}', o.probe);
       for (const k of ['at', 'ref']) if (o.probe[k] !== undefined) needPt(o.probe[k], `probe.${k}`);
@@ -1192,8 +1196,9 @@ export function applyOp(doc: BscDoc, op: Op): OpResult {
     case 'busEntry': {
       return { doc: { ...doc, busEntries: [...(doc.busEntries || []), { at: [op.at[0], op.at[1]], to: [op.to[0], op.to[1]] }] }, summary: `Bus entry at (${op.at[0]}, ${op.at[1]})`, partIds: [], kind: 'meta' };
     }
+    case 'modpins': return modpinsOp(doc, op);
     case 'subcircuit': {
-      const r = subcircuitFromSelection(doc, op.ids, op.name || 'Subcircuit');
+      const r = subcircuitFromSelection(doc, op.ids, op.name || 'Subcircuit', op.pins);
       return { doc: r.doc, summary: `Created sheet ${r.sheetId} (${op.name || 'Subcircuit'}) from ${describeIds(op.ids)}`, partIds: op.ids.filter(i => !i.includes(':')), kind: 'topology', added: [r.sheetId] };
     }
     case 'probe': {
@@ -1412,7 +1417,7 @@ export function sheetFromSubcktOps(doc: BscDoc, partId: string): { ops: Op[]; sh
   return { ops: [{ op: 'del', ids: [part.id] }, { op: 'sheet', sheet: { id: sheetId, ...sheet, doc: child } }], sheetId };
 }
 
-export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subcircuit'): { doc: BscDoc; sheetId: string } {
+export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subcircuit', spec?: PlanSpec[], plan?: ModulePlan): { doc: BscDoc; sheetId: string } {
   // The new sheet box and its pins go where the selection was. Wiring and labels that stay behind can sit on a pin or
   // under the box and join nets that must stay apart, so every result is checked against the original connections
   // (flattened, pin by pin) and the sheet is moved aside until nothing is joined or lost.
@@ -1421,7 +1426,7 @@ export function subcircuitFromSelection(doc: BscDoc, ids: string[], name = 'Subc
   // ground: no GND pin when the sheet holds its own ground symbol, unless a part inside reaches ground only through
   // wiring that stays outside (then the GND pin is needed; without it every attempt failed)
   for (const gndPin of [false, true]) for (const link of ['wires', 'labels'] as const) for (const sh of shifts) {
-    const r = buildSubcircuit(doc, ids, name, sh, link, gndPin);
+    const r = buildSubcircuit(doc, ids, name, sh, link, gndPin, spec, plan);
     if (sameConnections(doc, r.doc, r.inside, r.sheetId)) return { doc: r.doc, sheetId: r.sheetId };
   }
   throw new Error('This selection cannot be moved into a sheet without changing the connections around it (wires or labels that stay behind run into the new sheet). Select the whole block, wires and labels included, or move it to an empty area first.');
@@ -1446,7 +1451,7 @@ export function sameConnections(before: BscDoc, after: BscDoc, inside: Set<strin
   return classes(b.doc, id => (inside.has(strip(id)) ? sid + '/' + strip(id) : strip(id)), b.ports) === classes(a.doc, strip, a.ports);
 }
 
-export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift: Pt, link: 'wires' | 'labels' = 'wires', gndPin = false): { doc: BscDoc; sheetId: string; inside: Set<string> } {
+export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift: Pt, link: 'wires' | 'labels' = 'wires', gndPin = false, spec?: PlanSpec[], plan?: ModulePlan): { doc: BscDoc; sheetId: string; inside: Set<string> } {
   const sel = new Set(ids);
   const inParts = doc.parts.filter(p => sel.has(p.id));
   if (!inParts.length) throw new Error('Select at least one part to create a subcircuit.');
@@ -1514,7 +1519,21 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   for (const q of stayPts) { const n = topo.netOf.get(pkey(q[0], q[1])); if (n !== undefined) outside.add(n); }
   // only the main ground counts: an isolated ground (a named domain) is not net 0
   const childHasGround = inParts.some(p => p.type === 'gnd' && !gndDomain(p.p)) || inPower.some(isGroundPower);
-  const boundary = [...inside].filter(n => outside.has(n) && !(n === 0 && topo.hasGround && childHasGround && !gndPin));
+  const crossing = [...inside].filter(n => outside.has(n) && !(n === 0 && topo.hasGround && childHasGround && !gndPin));
+  // nets wholly inside that the user asked for as pins (the create dialog's "add a pin"): a pin with nothing outside yet
+  const extra = (spec || []).map(q => q.net).filter((n, i, a) => !crossing.includes(n) && inside.has(n) && a.indexOf(n) === i);
+  const boundary = [...crossing, ...extra];
+  const specOf = (n: number) => (spec || []).find(q => q.net === n);
+  if (spec) {
+    const seen = new Set<string>();
+    for (const q of spec) {
+      const nm = String(q.name ?? '').trim();
+      if (!nm) throw new Error('Every pin needs a name.');
+      if (seen.has(nm)) throw new Error(`Two pins are called "${nm}": two different nets would join through the name.`);
+      seen.add(nm);
+      if (!inside.has(q.net)) throw new Error(`Pin "${nm}" names a net that is not in the selection.`);
+    }
+  }
 
   // bounding box of the selection
   const pts: Pt[] = [];
@@ -1527,11 +1546,16 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
 
   // one port / sheet pin per boundary net, named after the net when it has a name
   const usedNames = new Set<string>();
-  const ports: { name: string; inner: Pt; outer: Pt[]; dir: Pt; net: string; n: number }[] = [];
+  const ports: { name: string; inner: Pt; outer: Pt[]; dir: Pt; net: string; n: number; pdir?: PinDir; order?: number; auto: string }[] = [];
   let auto = 1;
+  // names the user chose are taken first: an automatic name must not meet one of them
+  for (const q of spec || []) usedNames.add(String(q.name).trim());
   for (const n of boundary) {
+    const sp = specOf(n);
     let nm = topo.netNames.get(n) || (n === 0 ? 'GND' : '');
-    if (!nm || usedNames.has(nm)) { while (usedNames.has('N' + auto)) auto++; nm = nm && !usedNames.has(nm) ? nm : 'N' + auto++; }
+    const autoName = nm;
+    if (sp) nm = String(sp.name).trim();
+    else if (!nm || usedNames.has(nm)) { while (usedNames.has('N' + auto)) auto++; nm = nm && !usedNames.has(nm) ? nm : 'N' + auto++; }
     usedNames.add(nm);
     // inner point: a selection point on this net; outer points: where outside things touch it
     let inner: Pt | null = null;
@@ -1549,7 +1573,12 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
         if (w) { const o: Pt = w[0] === q[0] && w[1] === q[1] ? [w[2], w[3]] : [w[0], w[1]]; dir = [Math.sign(o[0] - q[0]), Math.sign(o[1] - q[1])]; }
       }
     }
-    if (inner) ports.push({ name: nm, inner, outer, dir, net: topo.netNames.get(n) || '', n });
+    if (sp?.side) dir = sp.side === 'l' ? [-1, 0] : sp.side === 'r' ? [1, 0] : sp.side === 't' ? [0, -1] : [0, 1];
+    if (inner) ports.push({ name: nm, inner, outer, dir, net: topo.netNames.get(n) || '', n, pdir: sp?.dir, order: sp?.order, auto: autoName });
+  }
+  // what the dialog shows: every pin as it is placed
+  if (plan) {
+    plan.pins = ports.map(p => ({ net: p.n, name: p.name, label: p.net, crossing: crossing.includes(p.n), side: Math.abs(p.dir[0]) >= Math.abs(p.dir[1]) ? (p.dir[0] > 0 ? 'r' : 'l') : (p.dir[1] > 0 ? 'b' : 't') }));
   }
 
   // sheet box over the selection, pins on the side facing the outside wiring
@@ -1559,16 +1588,17 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
   for (const p of ports) {
     if (Math.abs(p.dir[0]) >= Math.abs(p.dir[1])) (p.dir[0] > 0 ? pinsR : pinsL).push(p); else (p.dir[1] > 0 ? pinsB : pinsT).push(p);
   }
-  const W = Math.max(8, Math.max(pinsT.length, pinsB.length) * 2 + 2, bx1 - bx0 >= 8 ? Math.min(bx1 - bx0, 16) : 8);
+  // (chosen pins: room for the names on the left and right, and for top and bottom pins four apart)
+  const W = Math.max(8, Math.max(pinsT.length, pinsB.length) * (spec ? 4 : 2) + 2, bx1 - bx0 >= 8 ? Math.min(bx1 - bx0, 16) : 8, spec ? pinTextWidth(pinsL.map(p => p.name), pinsR.map(p => p.name)) : 0);
   const H = Math.max(6, Math.max(pinsL.length, pinsR.length) * 2 + 2);
   const sx = Math.round((bx0 + bx1) / 2 - W / 2) + shift[0], sy = Math.round((by0 + by1) / 2 - H / 2) + shift[1];
-  const sheetPins: { name: string; side: 'l' | 'r' | 't' | 'b'; offset: number }[] = [];
+  const sheetPins: { name: string; side: 'l' | 'r' | 't' | 'b'; offset: number; dir?: PinDir }[] = [];
   const pinPos = new Map<string, Pt>();
   const lay = (list: typeof ports, side: 'l' | 'r' | 't' | 'b') => {
-    const sorted = list.slice().sort((a, b) => (side === 'l' || side === 'r' ? a.inner[1] - b.inner[1] : a.inner[0] - b.inner[0]));
+    const sorted = list.slice().sort((a, b) => (a.order !== undefined && b.order !== undefined ? a.order - b.order : side === 'l' || side === 'r' ? a.inner[1] - b.inner[1] : a.inner[0] - b.inner[0]));
     sorted.forEach((p, k) => {
-      const offset = 2 + 2 * k;
-      sheetPins.push({ name: p.name, side, offset });
+      const offset = 2 + (spec && (side === 't' || side === 'b') ? 4 : 2) * k;
+      sheetPins.push({ name: p.name, side, offset, ...(p.pdir ? { dir: p.pdir } : {}) });
       pinPos.set(p.name, side === 'l' ? [sx, sy + offset] : side === 'r' ? [sx + W, sy + offset] : side === 't' ? [sx + offset, sy] : [sx + offset, sy + H]);
     });
   };
@@ -1741,4 +1771,247 @@ function placePart(doc: BscDoc, op: Extract<Op, { op: 'place_part' }>): OpResult
   const part = { ...draftPart(draft), p: { ...draft.p, ...(op.p || {}) }, ...(op.id ? { id: op.id } : {}), at: op.at || [0, 0], rot: quarterTurns(op.rot, 'place_part'), mirror: !!op.mirror } as any;
   const r = applyOp(d, { op: 'add', part });
   return { ...r, summary: `Placed ${draft.ref} as ${r.partIds[0]}` };
+}
+
+/* ------------------------------------------------------------ modules: the pins of a sheet box */
+export type PinSide = 'l' | 'r' | 't' | 'b';
+/** One pin as the create dialog chose it. `net` is the net id of the document being turned into a module (its topology). */
+export interface PlanSpec { net: number; name: string; dir?: PinDir; side?: PinSide; order?: number }
+/** What creating a module would make: the pins as placed, before anything is applied (filled by buildSubcircuit). */
+export interface ModulePlan { pins: { net: number; name: string; label: string; crossing: boolean; side: PinSide }[] }
+/**
+ * One pin of a module in `modpins`. `from` is the pin's current name (absent: a new pin). `tie` is a point inside the
+ * module on the net the pin should reach: a net label of the pin's name is put there (a module needs no port drawn on
+ * the wire). `side` / `offset` default to the pin's current place, or the first free slot on its side.
+ */
+export interface ModPinSpec { from?: string; name: string; dir?: PinDir | null; side?: PinSide; offset?: number; tie?: Pt | null }
+
+export const MAX_PIN_NAME = 64;
+/** Longest pin name drawn whole inside the box; longer ones end in an ellipsis (the pin window shows them whole). */
+export const PIN_NAME_DRAWN = 18;
+/** Width (grid units, even) a box needs for its left and right pin names. */
+export function pinTextWidth(left: string[], right: string[]): number {
+  const n = (l: string[]) => Math.min(PIN_NAME_DRAWN + 1, Math.max(0, ...l.map(x => x.length)));
+  const w = (n(left) + n(right)) * 0.34 + (left.length || right.length ? 3.5 : 0);
+  return Math.ceil(w / 2) * 2;
+}
+/** Why a pin name cannot be used (null: fine). The engine joins nets by these names, so they must stay plain. */
+export function pinNameProblem(raw: string): string | null {
+  const n = String(raw ?? '').trim();
+  if (!n) return 'A pin needs a name.';
+  if (n.length > MAX_PIN_NAME) return `A pin name can be at most ${MAX_PIN_NAME} characters.`;
+  if (/[\u0000-\u001f\u007f]/.test(n)) return 'A pin name cannot hold a line break, a tab or another control character.';
+  if (isBusName(n)) return `"${n}" names a bus (a vector like D[0..7]), which never joins a net. Give each pin its own name (D0, D1, ...).`;
+  return null;
+}
+
+/** Net id at a point of `d` (a wire end, a pin, a label, or anywhere along a wire), else undefined. */
+export function netAtPoint(d: BscDoc, p: Pt): number | undefined {
+  const t = topologyOf(d), n = t.netOf.get(pkey(p[0], p[1]));
+  if (n !== undefined) return n;
+  for (let i = 0; i < d.wires.length; i++) if (onSegInside(p, d.wires[i])) return t.wireNet[i];
+  return undefined;
+}
+
+/** Points inside `child` that a pin of this name is tied to: its ports and the net labels of that name. */
+export function pinTiePoints(child: BscDoc, name: string): { ports: Pt[]; labels: Pt[] } {
+  return { ports: (child.ports || []).filter(p => p.name.trim() === name).map(p => p.at), labels: child.labels.filter(l => l.name.trim() === name && !isBusName(l.name)).map(l => l.at) };
+}
+
+/**
+ * Move the points in `moved` (old point key -> new point) of a document whose sheet box has already been changed to
+ * `nd`: wires ending on them follow with the same rubber-band routing a moved selection gets, names sitting on the old
+ * point follow, probes follow, and parts or other boxes that touched the old point are joined to the new one. Every
+ * element keeps the net it had.
+ */
+function rewireMoved(old: BscDoc, nd: BscDoc, moved: Map<string, Pt>, ownPinNets: Map<string, number>, ownOldKeys: Set<string>): BscDoc {
+  if (!moved.size) return nd;
+  const topo = topologyOf(old);
+  const netAt = (q: Pt) => topo.netOf.get(pkey(q[0], q[1])) ?? -1;
+  const follow = (q: Pt): Pt => moved.get(pkey(q[0], q[1])) ?? q;
+  const wires: BscWire[] = [], wireNets: number[] = [];
+  const bends: { fixed: Pt; mov: Pt; hv: boolean; net: number }[] = [];
+  old.wires.forEach((w, i) => {
+    const ma = moved.get(pkey(w[0], w[1])), mb = moved.get(pkey(w[2], w[3]));
+    if (!ma && !mb) { wires.push(w); wireNets.push(topo.wireNet[i]); return; }
+    const a: Pt = ma || [w[0], w[1]], b: Pt = mb || [w[2], w[3]];
+    if (a[0] === b[0] && a[1] === b[1]) return;
+    bends.push({ fixed: ma ? b : a, mov: ma ? a : b, hv: w[1] === w[3], net: topo.wireNet[i] });
+  });
+  // parts and the pins of other boxes that touched an old point of this box stay, and get a wire to the new point
+  const stay = new Set<string>();
+  for (const p of old.parts) for (const q of p.pins) stay.add(pkey(q[0], q[1]));
+  for (const k of ownOldKeys) stay.delete(k);
+  for (const x of old.sheets || []) for (const sp of x.pins) { const q = sheetPinAt(x, sp); const k = pkey(q[0], q[1]); if (!ownOldKeys.has(k)) stay.add(k); }
+  for (const [k, np] of moved) {
+    if (!stay.has(k)) continue;
+    const [ox, oy] = k.split(',').map(Number);
+    if (ox === np[0] && oy === np[1]) continue;
+    bends.push({ fixed: [ox, oy], mov: np, hv: ox !== np[0] || oy === np[1], net: topo.netOf.get(k) ?? -1 });
+  }
+  const labels = old.labels.map(l => (moved.has(pkey(l.at[0], l.at[1])) ? { ...l, at: follow(l.at) } : l));
+  const mvAt = <T extends { at: Pt }>(o: T): T => (moved.has(pkey(o.at[0], o.at[1])) ? { ...o, at: follow(o.at) } : o);
+  const power = old.power ? old.power.map(mvAt) : undefined, globals = old.globals ? old.globals.map(mvAt) : undefined, ports = old.ports ? old.ports.map(mvAt) : undefined;
+  const tie: { net: number; at: Pt[] }[] = [];
+  if (bends.length) {
+    const pts = new Map<string, number>();
+    const put = (q: Pt, n: number) => { const k = pkey(q[0], q[1]), o = pts.get(k); pts.set(k, o === undefined || o === n ? n : -1); };
+    nd.parts.forEach((p, i) => p.pins.forEach((q, j) => put(q, topo.pinNets[i]?.[j] ?? -1)));
+    labels.forEach((l, i) => put(l.at, netAt(old.labels[i].at)));
+    const flags = (now: { at: Pt }[] | undefined, was: { at: Pt }[] | undefined) => (now || []).forEach((o, i) => put(o.at, netAt(was![i].at)));
+    flags(power, old.power); flags(globals, old.globals); flags(ports, old.ports);
+    for (const sh of nd.sheets || []) for (const sp of sh.pins) { const q = sheetPinAt(sh, sp); put(q, ownPinNets.get(pkey(q[0], q[1])) ?? netAt(q)); }
+    for (const bd of bends) put(bd.fixed, bd.net);
+    routeBudget = ROUTE_BUDGET;
+    const nw: NetWire[] = wires.map((w, i) => ({ w, n: wireNets[i] }));
+    for (const bd of bends) {
+      const route = routeWire(bd.fixed, bd.mov, bd.hv, nw, pts, [], bd.net);
+      if (!route) { tie.push({ net: bd.net, at: [bd.fixed, bd.mov] }); continue; }
+      for (let i = 0; i + 1 < route.length; i++) { const w: BscWire = [route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]]; wires.push(w); wireNets.push(bd.net); nw.push({ w, n: bd.net }); }
+    }
+  }
+  if (tie.length) labels.push(...tieLabels(old, labels, tie, topo));
+  const probes = nd.probes.map(pr => {
+    const out = { ...pr };
+    if (pr.at) { const m = moved.get(pkey(pr.at[0], pr.at[1])); if (m) out.at = m; }
+    if (pr.ref) { const m = moved.get(pkey(pr.ref[0], pr.ref[1])); if (m) out.ref = m; }
+    return out;
+  });
+  const r: BscDoc = { ...nd, wires, labels, probes };
+  if (power) r.power = power;
+  if (globals) r.globals = globals;
+  if (ports) r.ports = ports;
+  r.wires = normalizeWires(r);
+  return r;
+}
+
+/**
+ * The pins of one module as a whole list (see ModPinSpec): add, remove, rename, direction, side, order, and a tie to a
+ * net inside. Renaming a pin renames its ports and the net labels inside that carry the name (they are the same
+ * connection). The box only ever grows. Wires, probes and names on a pin that moves follow it. Unless a pin is removed,
+ * the result must connect exactly what the document connected before (checked), so the circuit simulates the same.
+ */
+function modpinsOp(doc: BscDoc, op: { sheet: string; pins: ModPinSpec[] }): OpResult {
+  const sid = String(op.sheet).replace(/^sh:/, '');
+  const sh = (doc.sheets || []).find(s => s.id === sid);
+  if (!sh) throw new Error(`There is no module ${sid} here.`);
+  const old = sh.pins || [];
+  const oldBy = new Map(old.map(p => [p.name, p]));
+  const specs = op.pins.map(s => ({ ...s, name: String(s.name ?? '').trim() }));
+  const seen = new Set<string>(), from = new Set<string>();
+  for (const s of specs) {
+    const bad = pinNameProblem(s.name);
+    if (bad) throw new Error(bad);
+    if (seen.has(s.name)) throw new Error(`Two pins are called "${s.name}": two different nets would join through the name.`);
+    seen.add(s.name);
+    if (s.from !== undefined) {
+      if (!oldBy.has(s.from)) throw new Error(`Module ${sid} has no pin "${s.from}".`);
+      if (from.has(s.from)) throw new Error(`Pin "${s.from}" is listed twice.`);
+      from.add(s.from);
+    }
+    if (s.side !== undefined && !/^[lrtb]$/.test(s.side)) throw new Error(`A pin side is l, r, t or b, got ${JSON.stringify(s.side)}.`);
+    if (s.dir !== undefined && s.dir !== null && s.dir !== 'in' && s.dir !== 'out' && s.dir !== 'io') throw new Error(`A pin direction is in, out or io, got ${JSON.stringify(s.dir)}.`);
+  }
+  const removed = old.filter(p => !from.has(p.name));
+  const child = sh.doc && typeof sh.doc === 'object' ? (sh.doc as BscDoc) : null;
+  const renames = new Map<string, string>(specs.filter(s => s.from !== undefined && s.from !== s.name).map(s => [s.from!, s.name]));
+  // inside: renames, removed ports, and the ties asked for
+  let nc = child;
+  if (!child && (renames.size || specs.some(s => s.tie))) throw new Error(`Module ${sid} has no circuit loaded, so its pins cannot be renamed or tied here (open the design with its sheet file).`);
+  if (child) {
+    const globalNames = new Set([...(child.power || []).map(p => p.net.trim()), ...(child.globals || []).map(g => g.name.trim())]);
+    for (const s of specs) {
+      const unchanged = s.from !== undefined && s.from === s.name;
+      if (!unchanged && globalNames.has(s.name) && !/^(gnd|0)$/i.test(s.name)) {
+        throw new Error(`Inside ${sh.name} a power flag or global label is called "${s.name}": a pin of that name would join it. Pick another name.`);
+      }
+      if (s.tie && netAtPoint(child, s.tie) === undefined) throw new Error(`Nothing of ${sh.name} lies at (${s.tie[0]}, ${s.tie[1]}) to tie pin "${s.name}" to.`);
+      // a name that already labels a net inside joins that net: it must be the net the pin is tied to
+      const leaving = renames.has(s.name);
+      if (!unchanged && !leaving) {
+        const here = pinTiePoints(child, s.name), others = [...here.ports, ...here.labels];
+        if (others.length && s.tie && netAtPoint(child, others[0]) !== netAtPoint(child, s.tie)) throw new Error(`Inside ${sh.name}, "${s.name}" already names another net (a net label or port of that name). Pick another pin name, or tie the pin to that net.`);
+      }
+    }
+    const gone = new Set(removed.map(p => p.name));
+    const ports = (child.ports || []).filter(p => !gone.has(p.name.trim())).map(p => (renames.has(p.name.trim()) ? { ...p, name: renames.get(p.name.trim())! } : p));
+    const labels = child.labels.map(l => (renames.has(l.name.trim()) && !isBusName(l.name) ? { ...l, name: renames.get(l.name.trim())! } : l));
+    // ties: a net label of the pin's name on the net (not when one is already there)
+    for (const s of specs) {
+      if (!s.tie) continue;
+      const want = netAtPoint(child, s.tie);
+      const have = [...ports.filter(p => p.name.trim() === s.name).map(p => p.at), ...labels.filter(l => l.name.trim() === s.name).map(l => l.at)];
+      if (have.some(q => netAtPoint(child, q) === want)) continue;
+      labels.push({ name: s.name, at: [s.tie[0], s.tie[1]] });
+    }
+    nc = { ...child, labels };
+    if (child.ports || ports.length) nc.ports = ports;
+    nc.wires = normalizeWires(nc);
+  }
+  // the box: places for the pins, the size they need
+  const keep = (s: (typeof specs)[number]) => (s.from !== undefined ? oldBy.get(s.from)! : undefined);
+  const placed: { s: (typeof specs)[number]; side: PinSide; offset: number | undefined }[] = specs.map(s => {
+    const o = keep(s), side = (s.side ?? o?.side ?? 'l') as PinSide;
+    return { s, side, offset: s.offset ?? (o && o.side === side ? o.offset : undefined) };
+  });
+  const names = (side: PinSide) => placed.filter(p => p.side === side).map(p => p.s.name);
+  let size: Pt = [Math.max(sh.size[0], pinTextWidth(names('l'), names('r'))), sh.size[1]];
+  const bare: BscDoc = { ...doc, sheets: (doc.sheets || []).map(x => (x.id === sid ? { ...x, pins: [] } : x)) };
+  const bt = topologyOf(bare);
+  const oldKeys = new Set(old.map(p => { const q = sheetPinAt(sh, p); return pkey(q[0], q[1]); }));
+  const point = (side: PinSide, offset: number) => sheetPinAt({ ...sh, size, pins: [] }, { name: '', side, offset });
+  const busy = (q: Pt) => (bt.netOf.has(pkey(q[0], q[1])) || bare.wires.some(w => onSegInside(q, w))) && !oldKeys.has(pkey(q[0], q[1]));
+  const slots = new Map<PinSide, Set<number>>([['l', new Set()], ['r', new Set()], ['t', new Set()], ['b', new Set()]]);
+  const sideName: Record<PinSide, string> = { l: 'left', r: 'right', t: 'top', b: 'bottom' };
+  for (const p of placed) if (p.offset !== undefined) {
+    if (slots.get(p.side)!.has(p.offset)) throw new Error(`Two pins sit at the same place on the ${sideName[p.side]} side (slot ${p.offset}).`);
+    slots.get(p.side)!.add(p.offset);
+  }
+  for (const p of placed) if (p.offset === undefined) {
+    const tb = p.side === 't' || p.side === 'b', used = slots.get(p.side)!;
+    let off = 2;
+    for (; ; off += tb ? 4 : 2) {
+      if (off > 400) throw new Error('No free place is left on that side of the module.');
+      if (used.has(off) || (tb && [...used].some(u => Math.abs(u - off) < 4))) continue;
+      if (!busy(point(p.side, off))) break;
+    }
+    p.offset = off; used.add(off);
+  }
+  size = [Math.max(size[0], ...placed.filter(p => p.side === 't' || p.side === 'b').map(p => p.offset! + 2)), Math.max(sh.size[1], ...placed.filter(p => p.side === 'l' || p.side === 'r').map(p => p.offset! + 2))];
+  const newPins: BscSheet['pins'] = placed.map(p => {
+    const o = keep(p.s);
+    const { dir: _d, ...rest } = (o ?? {}) as BscSheet['pins'][number];
+    const dir = p.s.dir === undefined ? o?.dir : p.s.dir ?? undefined;
+    return { ...rest, name: p.s.name, side: p.side, offset: p.offset!, ...(dir ? { dir } : {}) };
+  });
+  const nsh: BscSheet = { ...sh, size, pins: newPins, ...(nc ? { doc: nc } : {}) };
+  // the pins that stay in the module move to their new points: wires, names and probes follow
+  const moved = new Map<string, Pt>(), ownNets = new Map<string, number>();
+  const ot = topologyOf(doc);
+  newPins.forEach((np, i) => {
+    const o = keep(placed[i].s);
+    if (!o) return;
+    const to = sheetPinAt(nsh, np), at = sheetPinAt(sh, o);
+    ownNets.set(pkey(to[0], to[1]), ot.netOf.get(pkey(at[0], at[1])) ?? -1);
+    if (at[0] !== to[0] || at[1] !== to[1]) moved.set(pkey(at[0], at[1]), to);
+  });
+  // a point a pin moves to must be free of other things (or be a point another pin of this box leaves)
+  for (const [, to] of moved) if (busy(to) && !moved.has(pkey(to[0], to[1]))) throw new Error(`A pin of ${sh.name} would land on a wire or part at (${to[0]}, ${to[1]}). Move that first or pick another side.`);
+  let nd: BscDoc = { ...doc, sheets: (doc.sheets || []).map(x => (x.id === sid ? nsh : x)) };
+  // probes of the monitor follow a rename; those of a removed pin go
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  nd = { ...nd, probes: nd.probes.filter(pr => !(pr.modSheet === sid && typeof pr.modPin === 'string' && removed.some(r => r.name === pr.modPin))).map(pr => {
+    if (pr.modSheet !== sid || typeof pr.modPin !== 'string' || !renames.has(pr.modPin)) return pr;
+    const to = renames.get(pr.modPin)!;
+    return { ...pr, modPin: to, label: String(pr.label).replace(new RegExp(`(\\s)${esc(pr.modPin)}$`), `$1${to.replace(/\$/g, '$$$$')}`) };
+  }) };
+  nd = rewireMoved(doc, nd, moved, ownNets, oldKeys);
+  if (!removed.length && !sameConnections(doc, nd, new Set(), '')) throw new Error(`That change would connect or disconnect something around ${sh.name}, so it was not made. Move the wires near the box first.`);
+  const bits: string[] = [];
+  const added = specs.filter(s => s.from === undefined).map(s => s.name);
+  if (added.length) bits.push(`added ${added.join(', ')}`);
+  if (removed.length) bits.push(`removed ${removed.map(p => p.name).join(', ')}`);
+  if (renames.size) bits.push(`renamed ${[...renames].map(([a, b]) => `${a} to ${b}`).join(', ')}`);
+  if (!bits.length) bits.push('changed');
+  return { doc: nd, summary: `Module ${sid}: ${bits.join('; ')}`, partIds: [], kind: 'topology' };
 }
