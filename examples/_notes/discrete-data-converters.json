@@ -20,6 +20,14 @@
     13.5
    ],
    "text": "RT (4.4 kΩ) and CT (10 nF) set the pulse QM to\nabout 20 µs. S1 then pulls 50 µA (VN5 through\nR2) out of the integrator: 1 nC per pulse, so\nf = 10 kHz per volt of Vin."
+  },
+  {
+   "at": [
+    16.5,
+    28
+   ],
+   "text": "Each pulse of QM (about 20 us) removes 50 uA x 20 us = 1 nC\nfrom the integrator. f = (Vin / 100k) / (50 uA x tw). Vin\nsteps 1 V, 2 V, 3 V every 5 ms; the pulse rate follows 9.5\nkHz, 19.0 kHz, 28.6 kHz.",
+   "replace": "Each pulse of QM (about 20 us)"
   }
  ],
  "current-steering-dac-4bit-binary-sources": [
@@ -43,6 +51,14 @@
     12.75
    ],
    "text": "RO and RD (100 Ω): OUT = 0.1 V per count; the\nsources always draw 15 mA in total."
+  },
+  {
+   "at": [
+    13.5,
+    34
+   ],
+   "text": "V out = 0.1 V x code and V dump = 1.5 V - V out: the source\ncurrents are only steered, never switched off.",
+   "replace": "V out = 0.1 V x code and V dum"
   }
  ],
  "dac-major-carry-glitch-skewed-msb": [
@@ -75,6 +91,14 @@
     17.75
    ],
    "text": "N2, A1, O0: B0 = T1 AND NOT T2, OR T3. B1 is\nT2 through BF."
+  },
+  {
+   "at": [
+    18.5,
+    27
+   ],
+   "text": "Code 0..3 for VIN in 0-1.25, 1.25-2.5, 2.5-3.75, 3.75-5 V; the\ninput sits at 0.625, 1.875, 3.125, 4.375 V in turn.",
+   "replace": "Code 0..3 for VIN in 0-1.25, 1"
   }
  ],
  "flash-adc-4bit-15-comparators-gate-encoder": [
@@ -210,6 +234,14 @@
     19.75
    ],
    "text": "RG3 and RH3 (10 kΩ) with UA3 make RES3 = 2 x\nRES2 - d x 1 V."
+  },
+  {
+   "at": [
+    13,
+    22.5
+   ],
+   "text": "d = +1 when DP is high (VIN > +0.25 V), -1 when DN is high\n(VIN < -0.25 V), else 0. Residue RES = 2 x VIN - d x 1 V.\nEstimate = (4 d1 + 2 d2 + d3) / 8 volts: for VIN = 0.55 V, d1\n= 1, RES1 = 0.1, d2 = 0, RES2 = 0.2, d3 = 0: estimate 0.5 V.",
+   "replace": "d = +1 when DP is high (VIN > "
   }
  ],
  "pwm-dac-second-order-filter-ripple": [
@@ -229,10 +261,18 @@
   },
   {
    "at": [
-    12.5,
-    39.25
+    6,
+    30.5
    ],
-   "text": "R2, R3 (10 kΩ), C2 (22.5 nF), C3 (7.07 nF) and\nU1: Sallen-Key low-pass. SK ripple is 48 dB\ndown at 20 kHz; the -3 dB point is about 1.5\nkHz."
+   "text": "R2, R3 (10 kΩ), C2 (22.5 nF), C3 (11.25 nF) and\nU1: Sallen-Key low-pass, Butterworth: -3 dB at 1 kHz.\nSK ripple is 52 dB down at 20 kHz."
+  },
+  {
+   "at": [
+    15,
+    19
+   ],
+   "text": "Mean of both outputs = 5 V x 0.3 = 1.5 V. V rc shows the 20\nkHz ripple, V sk almost none.",
+   "replace": "Mean of both outputs = 5 V x 0"
   }
  ],
  "r2r-current-mode-dac-4bit-opamp": [
@@ -350,6 +390,14 @@
     8.25
    ],
    "text": "S0..S7 each connect one tap to TAP. Switch k\ncloses when decoder output Yk is low, so\nexactly one is on."
+  },
+  {
+   "at": [
+    20.5,
+    33
+   ],
+   "text": "The tap k is T0 = 0 V ... T7 = 4.375 V; switch k closes when\ndecoder output Yk is low (control = VCC - Yk).",
+   "replace": "The tap k is T0 = 0 V ... T7 ="
   }
  ],
  "sample-and-hold-acquisition-time-error": [
@@ -366,6 +414,14 @@
     17.25
    ],
    "text": "U1 buffers the held voltage CH to OUT. Error\nleft: 2 V x e^(-t/tau) = 0.736, 0.271 and\n0.013 V."
+  },
+  {
+   "at": [
+    8.5,
+    25
+   ],
+   "text": "Each 60 us test: acquire 0 V (16 us), then the input jumps to\n2 V and the switch closes for 1, 2 or 5 us. V out is the held\nvalue.",
+   "replace": "Each 60 us test: acquire 0 V ("
   }
  ],
  "sar-adc-4bit-flip-flops-and-gates": [
@@ -399,6 +455,14 @@
     6.25
    ],
    "text": "R-2R ladder (RL0..RL3 20 kΩ, RS1..RS3 10 kΩ,\nRT 20 kΩ) turns B3..B0 into a trial voltage;\nU1 compares it with VIN (CMP)."
+  },
+  {
+   "at": [
+    5,
+    43
+   ],
+   "text": "S3..S0 is the one-hot sequencer; D(i) = S(i) AND CMP, or B(i)\nheld, or S(i+1) (set the next trial bit). START clears the\nregister. Conversion of each input takes START plus 4 clocks\n(about 0.5 ms); the result B3..B0 is valid until the next\nSTART.",
+   "replace": "S3..S0 is the one-hot sequence"
   }
  ],
  "sar-adc-8bit-controller-and-r2r-dac": [
@@ -422,6 +486,14 @@
     52
    ],
    "text": "U1 compares VIN with VDAC and returns CMP to\nthe controller."
+  },
+  {
+   "at": [
+    5,
+    8
+   ],
+   "text": "Controller outputs: trial code B7..B0 (to the ladder) and\nresult register R7..R0 (updated after the eighth comparison).\nA conversion takes 10 clocks of 200 kHz (50 us). The result\nfor VIN = 1.30 V is floor(1.30 / 5 x 256) = 66.",
+   "replace": "Controller outputs: trial code"
   }
  ],
  "sigma-delta-adc-counter-decimator": [
@@ -445,6 +517,14 @@
     18.25
    ],
    "text": "NK and AG gate the clock so U3 (CD4040) counts\nthe zeros without glitches; VRS clears it\nevery 1 ms (256 clocks). B7..B0 is the result."
+  },
+  {
+   "at": [
+    28.5,
+    26.5
+   ],
+   "text": "Zeros of the bit stream are counted (gated with the inverted\nclock to avoid glitches); RST clears the counter every 1 ms.\nRead B7..B0 at the end of each 1 ms window: about 256 x Vin /\n5 V.",
+   "replace": "Zeros of the bit stream are co"
   }
  ],
  "single-slope-adc-integrator-ramp-counter": [
@@ -461,6 +541,14 @@
     20.25
    ],
    "text": "U2 compares RAMP with VIN. While the ramp is\nbelow VIN, AG lets the 20 kHz clock through to\nthe counter U3 (CD4040): 20 counts per volt."
+  },
+  {
+   "at": [
+    29.5,
+    30
+   ],
+   "text": "RAMP rises 1 V per ms after the 0.2 ms clear pulse. The\ncounter counts 20 kHz clocks until RAMP passes VIN: N = 20 x\nVIN.",
+   "replace": "RAMP rises 1 V per ms after th"
   }
  ],
  "thermometer-coded-dac-3bit-unary-current-cells": [

@@ -88,9 +88,9 @@
     {"label":"R0","kind":"v","at":[21,34]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,59],"text":"Controller outputs: trial code B7..B0 (to the ladder) and result register R7..R0 (updated after the eighth comparison).\nA conversion takes 10 clocks of 200 kHz (50 us). The result for VIN = 1.30 V is floor(1.30 / 5 x 256) = 66."},
     {"kind":"text","at":[-5.75,25],"text":"U2 is the SAR controller (200 kHz): it tries\nB7 first, then lower bits, and keeps or drops\neach according to CMP. The result R7..R0 is\nlatched after the eighth comparison.","explain":true},
     {"kind":"text","at":[12.75,6.25],"text":"R-2R ladder: RL0..RL7 (200 kΩ), RS1..RS7 (100\nkΩ), RT (200 kΩ) turns B7..B0 into VDAC.","explain":true},
-    {"kind":"text","at":[45.75,52],"text":"U1 compares VIN with VDAC and returns CMP to\nthe controller.","explain":true}
+    {"kind":"text","at":[45.75,52],"text":"U1 compares VIN with VDAC and returns CMP to\nthe controller.","explain":true},
+    {"kind":"text","at":[5,8],"text":"Controller outputs: trial code B7..B0 (to the ladder) and\nresult register R7..R0 (updated after the eighth comparison).\nA conversion takes 10 clocks of 200 kHz (50 us). The result\nfor VIN = 1.30 V is floor(1.30 / 5 x 256) = 66.","explain":true}
   ]
 }

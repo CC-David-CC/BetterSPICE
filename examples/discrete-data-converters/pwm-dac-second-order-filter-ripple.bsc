@@ -35,9 +35,9 @@
     {"label":"V sk","kind":"v","at":[20,23]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,44],"text":"Mean of both outputs = 5 V x 0.3 = 1.5 V. V rc shows the 20 kHz ripple, V sk almost none."},
     {"kind":"text","at":[-2.75,6.5],"text":"VP is a 20 kHz, 30 % PWM wave (0 or 5 V); its\nmean is 1.5 V.","explain":true},
     {"kind":"text","at":[14.5,11.25],"text":"R1 (15.9 kΩ) and C1 (10 nF): first-order low-\npass at 1 kHz. RC still shows ripple (26 dB\ndown at 20 kHz).","explain":true},
-    {"kind":"text","at":[12.5,39.25],"text":"R2, R3 (10 kΩ), C2 (22.5 nF), C3 (7.07 nF) and\nU1: Sallen-Key low-pass. SK ripple is 48 dB\ndown at 20 kHz; the -3 dB point is about 1.5\nkHz.","explain":true}
+    {"kind":"text","at":[6,30.5],"text":"R2, R3 (10 kΩ), C2 (22.5 nF), C3 (11.25 nF) and\nU1: Sallen-Key low-pass, Butterworth: -3 dB at 1 kHz.\nSK ripple is 52 dB down at 20 kHz.","explain":true},
+    {"kind":"text","at":[15,19],"text":"Mean of both outputs = 5 V x 0.3 = 1.5 V. V rc shows the 20\nkHz ripple, V sk almost none.","explain":true}
   ]
 }

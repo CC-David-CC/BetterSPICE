@@ -75,9 +75,9 @@
     {"label":"B0","kind":"v","at":[57,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,50],"text":"Zeros of the bit stream are counted (gated with the inverted clock to avoid glitches); RST clears the counter every 1 ms.\nRead B7..B0 at the end of each 1 ms window: about 256 x Vin / 5 V."},
     {"kind":"text","at":[6.25,9.25],"text":"R1 and C1 feed U1, an integrator (INT) around\nVM (2.5 V). R2 feeds back the 1-bit result\nfrom FF.","explain":true},
     {"kind":"text","at":[26.5,38.5],"text":"U2 (comparator) and FF (flip-flop, 256 kHz)\nturn INT into the bit stream BIT.","explain":true},
-    {"kind":"text","at":[31.75,18.25],"text":"NK and AG gate the clock so U3 (CD4040) counts\nthe zeros without glitches; VRS clears it\nevery 1 ms (256 clocks). B7..B0 is the result.","explain":true}
+    {"kind":"text","at":[31.75,18.25],"text":"NK and AG gate the clock so U3 (CD4040) counts\nthe zeros without glitches; VRS clears it\nevery 1 ms (256 clocks). B7..B0 is the result.","explain":true},
+    {"kind":"text","at":[28.5,26.5],"text":"Zeros of the bit stream are counted (gated with the inverted\nclock to avoid glitches); RST clears the counter every 1 ms.\nRead B7..B0 at the end of each 1 ms window: about 256 x Vin /\n5 V.","explain":true}
   ]
 }
