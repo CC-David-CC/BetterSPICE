@@ -2,7 +2,7 @@
 // optionally in differential mode, and of inductance against DC current. The tables are stored on the part (zcm, zdm, lidc,
 // in SI units) and the engine fits them to a passive RLC network that runs in the live view and in Simulate. This shows the
 // entered points against the fitted curve on log-log axes, the fit error and what the fit assumed.
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { applyOps } from '@/state/circuit';
 import { type Part } from '@/shell/adapters';
@@ -32,6 +32,9 @@ function TableBox({ part, keyName, title, hint, kind }: { part: Part; keyName: '
   const [u1, setU1] = useState(kind === 'z' ? 'MHz' : 'A');
   const [u2, setU2] = useState(kind === 'z' ? 'Ω' : 'µH');
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  // the stored table changed under the box (Undo, Redo, the AI, another tab's edit): the text and the note follow it
+  const shown = useRef(stored);
+  if (shown.current !== stored) { shown.current = stored; if (text !== tableText(stored)) { setText(tableText(stored)); setMsg(null); } }
   const apply = (txt = text) => {
     const r = kind === 'z' ? parseImpedanceTable(txt, F_UNITS[u1], Z_UNITS[u2]) : parsePairTable(txt, I_UNITS[u1], L_UNITS[u2], 'A', 'H');
     if (r.error) { setMsg({ ok: false, t: r.error }); return; }
