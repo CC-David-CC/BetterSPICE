@@ -55,6 +55,38 @@ struct Entry {
     out: Option<Outcome>,
     /// Why the class benches failed, when the entry fell back to the operating-point bench.
     class_err: Option<String>,
+    /// `.PARAM` cards added for global parameters the encrypted body uses and the vendor file never defines
+    /// (TI's own schematics define them on the page: Steady_State, VIN, VOUT, L1 ...), found from PSpice's
+    /// "Undefined parameter" errors.
+    params: Vec<String>,
+}
+
+/// `.PARAM` cards learned in this process from "Undefined parameter" errors.
+static LEARNED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// A bench value for a global parameter PSpice reports as undefined.
+fn param_default(name: &str) -> &'static str {
+    let l = name.to_ascii_lowercase();
+    let digits_after = |c: char| l.starts_with(c) && l[1..].chars().next().is_some_and(|x| x.is_ascii_digit());
+    if l.contains("tol") || l.contains("percent") || l.contains("steady") || l == "ss" || l.contains("external") {
+        "0"
+    } else if l.contains("dcr") || l.contains("esr") {
+        "10m"
+    } else if l.contains("load") {
+        "10"
+    } else if l == "vin" || l == "vinput" {
+        "3.6"
+    } else if l.starts_with("vout") {
+        "1.8"
+    } else if digits_after('l') {
+        "4.7u"
+    } else if digits_after('c') {
+        "10u"
+    } else if digits_after('r') || (l.starts_with('r') && l.len() > 2) {
+        "10k"
+    } else {
+        "1"
+    }
 }
 
 fn ok_run(c: &CircOut) -> bool {
@@ -201,7 +233,7 @@ fn prepare(job: Job, libs: &mut HashMap<PathBuf, Library>, quick: bool) -> Resul
         Stage::Generic { .. } if matches!(def, DefRef::Model(_)) => Stage::Discrete { sets: vec![(class, discrete(class, None).into_iter().take(1).collect())], prefix: class.prefix(), perm: None },
         s => s,
     };
-    Ok(Entry { file: path, libs: libs_used, name, pins, at, stage, circs: vec![], tags: vec![], started: Instant::now(), out: None, class_err: None, job })
+    Ok(Entry { file: path, libs: libs_used, name, pins, at, stage, circs: vec![], tags: vec![], started: Instant::now(), out: None, class_err: None, params: vec![], job })
 }
 
 /// The circuits of the entry's current phase.
@@ -279,6 +311,21 @@ fn plan(e: &mut Entry) {
                     tags.push(format!("{k}"));
                 }
             }
+        }
+    }
+    // the cards this entry needed, then those other entries of the run needed (PSpice names one undefined parameter per run; an unused
+    // global `.PARAM` costs nothing, so a later entry of the same family starts with them)
+    let mut cards: Vec<String> = e.params.clone();
+    if let Ok(l) = LEARNED.lock() {
+        for p in l.iter() {
+            if !cards.iter().any(|c| c.eq_ignore_ascii_case(p)) {
+                cards.push(p.clone());
+            }
+        }
+    }
+    for c in circs.iter_mut() {
+        for (k, p) in cards.iter().enumerate() {
+            c.lines.insert(k, p.clone());
         }
     }
     e.circs = circs;
@@ -556,10 +603,11 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
         }
     }
     let mut guard = 0;
+    let mut extra = 0;
     loop {
         guard += 1;
         let live: Vec<usize> = (0..entries.len()).filter(|&i| entries[i].out.is_none() && !entries[i].circs.is_empty()).collect();
-        if live.is_empty() || guard > 6 {
+        if live.is_empty() || guard > 6 + extra {
             break;
         }
         let mut all: Vec<Circ> = vec![];
@@ -595,6 +643,23 @@ fn run_chunk(entries: &mut [Entry], per_circ: Duration) {
         for (i, a, b) in span {
             let r: Vec<CircOut> = res[a..b].to_vec();
             entries[i].circs.clear();
+            // a global parameter the encrypted body uses is undefined: define it and run the same stage again
+            let undefined: Option<String> = r.iter().flat_map(|c| c.errors.iter()).find_map(|m| m.split("Undefined parameter:").nth(1).map(|x| x.trim().trim_end_matches('.').to_string()));
+            if let Some(nm) = undefined.filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+                if entries[i].params.len() < 12 && !entries[i].params.iter().any(|p| p.to_ascii_lowercase().starts_with(&format!(".param {}=", nm.to_ascii_lowercase()))) {
+                    let v = param_default(&nm);
+                    let card = format!(".PARAM {nm}={v}");
+                    if let Ok(mut l) = LEARNED.lock() {
+                        if !l.iter().any(|c| c.eq_ignore_ascii_case(&card)) {
+                            l.push(card.clone());
+                        }
+                    }
+                    entries[i].params.push(card);
+                    plan(&mut entries[i]);
+                    extra += 1;
+                    continue;
+                }
+            }
             evaluate(&mut entries[i], &r);
             // the class benches failed (too slow, convergence, a bench topology the model rejects): does the model run
             // at all? the operating-point bench decides works / broken, the class error stays in the reason
