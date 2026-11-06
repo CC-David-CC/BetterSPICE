@@ -257,6 +257,33 @@ def find_vendor(text_head, path):
     return None
 
 
+_VENDOR_RES = None
+
+
+def block_vendor(block, file_vendor, path_vendor):
+    """The maker named in the comment block directly above one definition, when the file-level guess is weak.
+
+    A collection file (gh-RuiNelson-SpiceModelCollection/fets.lib: AO3400 "(C) Alpha and Omega Semi" next to an Infineon
+    IRF3205) has one maker per model, but `find_vendor` reads the first 4000 characters once per file: every model in it got
+    the first maker named there (AO3400 and AO3401 were listed as Infineon). A vendor found from the path (a vendor folder)
+    is trusted for the whole file; otherwise the block above the definition decides, if it names a maker."""
+    global _VENDOR_RES
+    if path_vendor or not block:
+        return None
+    if _VENDOR_RES is None:
+        _VENDOR_RES = [(v, re.compile(r"(?<![A-Za-z])" + re.escape(v) + r"(?![A-Za-z])", re.I if len(v) > 4 else 0)) for v in VENDORS]
+    # the nearest line that credits a maker: "(C) X", "Copyright X" or the *SRC=part;part;family;MAKER; field (a line such as
+    # "Ref: International Rectifier Digest" names a source, not the maker of the model)
+    credit = [c for c in block if re.search(r"\(c\)|copyright|SRC=", c, re.I)]
+    if not credit:
+        return None
+    for v, r in _VENDOR_RES:
+        if r.search(credit[-1]):
+            nv = norm_vendor(VENDOR_ALIASES.get(v, v))
+            return nv if nv and nv != file_vendor else None
+    return None
+
+
 SUB_PATTERNS = [
     ("timer", re.compile(r"(^|[^0-9])(555|556|7555|7556)([^0-9]|$)|TIMER|^TLC55[1-9]", re.I)),
     ("reference", re.compile(r"^(TL431|TL432|TLV431|LM4040|LM4041|LM385|LM336|LT1009|LT1004|LT1019|LT1021|LT1236|LT6650|LTC665\d|LT665\d|LT1790|ADR\d|REF\d|MAX60\d\d|MAX61\d\d|LM4050|LM4120|LM4140|AD58\d|AD780|ATL431|AZ431|KA431|LMV431)", re.I)),
@@ -473,6 +500,8 @@ def scan_file(src_name, root, path, out, stats):
     top_protect = False
     file_entries = []
     vendor_file = norm_vendor(find_vendor(text[:4000], rel))
+    path_vendor = find_vendor("", rel)
+    cblock = []  # comment lines above the next definition (block_vendor)
     last_comment = ""
     header_lines = []
     stack = []  # open subckts: dict
@@ -489,6 +518,9 @@ def scan_file(src_name, root, path, out, stats):
                 continue
         if st.startswith("*") or st.startswith("$") or st.startswith(";") or st.startswith("//"):
             c = st.lstrip("*$;/ ").strip()
+            if not stack and c:
+                cblock.append(c)
+                del cblock[:-12]
             if c and not set(c) <= set("-=*#_~ "):
                 last_comment = c
                 if len(header_lines) < 25 and not stack:
@@ -521,15 +553,17 @@ def scan_file(src_name, root, path, out, stats):
                         continue
                     mfg = re.search(r"\bmfg\s*=\s*(?:\"([^\"]+)\"|([^\s)]+))", params, re.I)
                     mfg_name = (mfg.group(1) or mfg.group(2)).strip() if mfg else None
-                    vendor = norm_vendor(mfg_name) or vendor_file
+                    vendor = norm_vendor(mfg_name) or block_vendor(cblock, vendor_file, path_vendor) or vendor_file
                     e = entry(src_name, rel, ln, name, kind, vendor, dialect, file_encrypted or top_protect, [], last_comment,
                               "model:" + mtype.upper())
                     e["_h"] = text_hash([s])
                     out.append(e)
             else:
                 stack.append({"name": name, "pins": header_pins(rest), "line": ln, "inner": set(), "comment": last_comment,
+                              "bvendor": block_vendor(cblock, vendor_file, path_vendor),
                               "encrypted": top_protect, "li": li, "xrefs": set(), "mkinds": {}, "first_m": None, "ndev": 0, "nblk": 0})
             last_comment = ""
+            cblock = []
             continue
         if stack and PROTECT_RE.match(st):
             stack[-1]["encrypted"] = True
@@ -539,7 +573,7 @@ def scan_file(src_name, root, path, out, stats):
                 if not stack:
                     header = file_header(header_lines, sc)
                     kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
-                    e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect,
+                    e = entry(src_name, rel, sc["line"], sc["name"], kind, sc.get("bvendor") or vendor_file, dialect,
                               file_encrypted or sc["encrypted"], sc["pins"], sc["comment"], "subckt")
                     e["_h"] = text_hash([x[1] for x in lines[sc["li"]:li + 1]])
                     e["_x"] = sc["xrefs"]
@@ -572,7 +606,7 @@ def scan_file(src_name, root, path, out, stats):
     for sc in stack:  # unterminated subckts (common in encrypted files)
         header = file_header(header_lines, sc)
         kind = main_polarity(sc, classify_subckt(sc["name"], sc["pins"], sc["inner"], header))
-        e = entry(src_name, rel, sc["line"], sc["name"], kind, vendor_file, dialect, file_encrypted or sc["encrypted"],
+        e = entry(src_name, rel, sc["line"], sc["name"], kind, sc.get("bvendor") or vendor_file, dialect, file_encrypted or sc["encrypted"],
                   sc["pins"], sc["comment"], "subckt")
         e["_h"] = text_hash([x[1] for x in lines[sc["li"]:]][:20000])
         e["_x"] = sc["xrefs"]
