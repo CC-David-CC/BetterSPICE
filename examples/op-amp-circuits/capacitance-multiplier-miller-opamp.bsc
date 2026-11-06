@@ -38,6 +38,6 @@
   "graphics": [
     {"kind":"text","at":[28,18],"text":"U1 inverts with gain -R2 / R1 = -100. C1\njoins the node between RS and R1 (the\namplifier input) to OUT, so that node\nsees 1 nF x 101 = 101 nF.","explain":true},
     {"kind":"text","at":[12.5,19],"text":"RS2, R3 and C2 below are the same\nnetwork with a real 1 nF (PLAIN),\nfor comparison.","explain":true},
-    {"kind":"text","at":[15.5,21.5],"text":"V in reaches half of the 0.1 V step with tau = 0.505 ms (Ceff\n= 101 nF); V plain, the same network with a real 1 nF, takes 5\nus.","explain":true}
+    {"kind":"text","at":[15.5,21.5],"text":"V in reaches half of the 0.1 V step with tau = 0.505 ms\n(Ceff\n= 101 nF); V plain, the same network with a real 1 nF, takes\n5\nus.","explain":true}
   ]
 }

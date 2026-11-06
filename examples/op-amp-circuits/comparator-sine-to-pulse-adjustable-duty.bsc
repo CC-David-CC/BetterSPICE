@@ -35,6 +35,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[18,21],"text":"U1 compares the sine V1 with THR:\nOUT is high while the sine is above\nthe threshold. Moving THR changes\nthe duty.","explain":true},
-    {"kind":"text","at":[6.5,26],"text":"Sine 0.5 V to 4.5 V (offset 2.5 V). Threshold 2.5 V: 50 %; 3.5\nV: 33.3 %; 1.5 V: 66.7 %.","explain":true}
+    {"kind":"text","at":[6.5,26],"text":"Sine 0.5 V to 4.5 V (offset 2.5 V). Threshold 2.5 V: 50 %;\n3.5\nV: 33.3 %; 1.5 V: 66.7 %.","explain":true}
   ]
 }

@@ -39,6 +39,6 @@
   "graphics": [
     {"kind":"text","at":[15.5,7.5],"text":"RA, RB and RC mix V1 (0 to 5 V) with the\n5 V reference VR into the + input of U1:\n0.4 V + 0.32 x Vin.","explain":true},
     {"kind":"text","at":[25.5,18.5],"text":"U1 drives M1 until the voltage across\nRSN (100 ohm) matches that, so the loop\ncurrent is set by RSN alone. VL (24 V)\nand RLD (250 ohm receiver) are the loop.","explain":true},
-    {"kind":"text","at":[17.5,25],"text":"Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin\n= 0, 2.5, 5 V. 250 ohm is the receiver in the loop.","explain":true}
+    {"kind":"text","at":[17.5,25],"text":"Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for\nVin\n= 0, 2.5, 5 V. 250 ohm is the receiver in the loop.","explain":true}
   ]
 }

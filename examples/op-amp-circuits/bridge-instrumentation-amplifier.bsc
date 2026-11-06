@@ -53,6 +53,6 @@
     {"kind":"text","at":[10,6.5],"text":"VX (5 V) excites the bridge R1..R4\n(350 ohm each). VS (5 mV, 5 Hz) in\none arm unbalances it.","explain":true},
     {"kind":"text","at":[30,18],"text":"U1 and U2 with RF1, RF2 and RG (500\nohm) amplify only the difference: gain\n1 + 2 x 25 k / 500 = 101.","explain":true},
     {"kind":"text","at":[45.5,23],"text":"U3 with RA..RD (10 kohm) subtracts\nthe two outputs and removes the\ncommon mode.","explain":true},
-    {"kind":"text","at":[13,28],"text":"Bridge midpoints sit at 2.5 V (common mode); the signal on top\nof them is only 2.5 mV. V out is 101 x the difference, around\n0 V: the common mode is gone. Try RG = 100 ohm for gain 501.","explain":true}
+    {"kind":"text","at":[13,28],"text":"Bridge midpoints sit at 2.5 V (common mode); the signal on\ntop\nof them is only 2.5 mV. V out is 101 x the difference,\naround\n0 V: the common mode is gone. Try RG = 100 ohm for gain 501.","explain":true}
   ]
 }

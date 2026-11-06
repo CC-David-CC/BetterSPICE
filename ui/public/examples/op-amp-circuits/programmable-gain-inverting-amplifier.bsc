@@ -59,6 +59,6 @@
   "graphics": [
     {"kind":"text","at":[11.5,20],"text":"RIN (10 kohm) with one of RF1..RF4\n(10, 20, 50, 100 kohm): gain -RF /\nRIN.","explain":true},
     {"kind":"text","at":[34,24],"text":"Switches S1..S4 connect one\nresistor at a time, 3 ms each,\nfrom the pulses VC1..VC4.","explain":true},
-    {"kind":"text","at":[33.5,20],"text":"Gain = -RF / 10k. Controls C1..C4 are one-hot: 10k for 0-3 ms,\n20k for 3-6 ms, 50k, then 100k. The 100 M resistor R0 only\nkeeps the loop closed in the instant between two switches.","explain":true}
+    {"kind":"text","at":[33.5,20],"text":"Gain = -RF / 10k. Controls C1..C4 are one-hot: 10k for 0-3\nms,\n20k for 3-6 ms, 50k, then 100k. The 100 M resistor R0 only\nkeeps the loop closed in the instant between two switches.","explain":true}
   ]
 }

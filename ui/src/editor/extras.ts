@@ -168,7 +168,8 @@ export function drawGraphics(ctx: CanvasRenderingContext2D, doc: BscDoc, th: Ext
     switch (g.kind) {
       case 'text': {
         const h = textHeightPx(g);
-        ctx.fillStyle = selected ? th.sel : (typeof (g as any).color === 'string' ? (g as any).color : th.text);
+        // explanatory notes on example sheets are there to be read: the brighter ink of part values, not the muted label ink
+        ctx.fillStyle = selected ? th.sel : (typeof (g as any).color === 'string' ? (g as any).color : (g as any).explain ? th.value : th.text);
         ctx.font = `${(g as any).bold ? 700 : 500} ${h}px ${th.font}`;
         ctx.textAlign = (g as any).align === 'center' ? 'center' : (g as any).align === 'right' ? 'right' : 'left';
         ctx.textBaseline = 'middle';

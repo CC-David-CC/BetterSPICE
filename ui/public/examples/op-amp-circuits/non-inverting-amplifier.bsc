@@ -26,6 +26,9 @@
     {"label":"V out","kind":"v","at":[24,7]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,13],"text":"RF (10 kohm) and RG (1 kohm): gain 1 +\nRF / RG = 11. The signal enters the +\ninput, so OUT has the same sign.","explain":true}
+    {"kind":"text","at":[2,-6],"text":"WHAT IT DOES: makes the input signal 11 times bigger, with the same\nshape and not inverted, and draws almost no current from the source.\n\nHOW IT WORKS: an op-amp pushes its output up or down until its two\ninputs are at the same voltage. IN goes straight to the + input. RF and\nRG divide OUT down to 1/11 and feed that back to the - input. The two\ninputs can only match when OUT is 11 times IN.\n\nWATCH: V out swings 4.4 V peak while V in swings 0.4 V peak, rising and\nfalling together.\n\nTRY: change RF to 4.7k. The gain becomes 1 + 4.7k/1k = 5.7, and V out\ndrops to about 2.3 V peak.","explain":true},
+    {"kind":"text","at":[4,10],"text":"V1 is the signal to amplify: a\n0.4 V peak, 1 kHz sine.","explain":true},
+    {"kind":"text","at":[16,12],"text":"RF and RG set the gain:\n1 + RF/RG = 1 + 10k/1k =\n11.","explain":true},
+    {"kind":"text","at":[26,10],"text":"RL is the load. U1\nsupplies its current,\nnot the source.","explain":true}
   ]
 }

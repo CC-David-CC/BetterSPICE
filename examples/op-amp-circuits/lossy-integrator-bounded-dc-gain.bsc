@@ -27,6 +27,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[8.5,16],"text":"CF (1.59 nF) integrates; RF (100 kohm)\nacross it limits the DC gain to -RF / R1\n= -10 and puts the corner at 1 kHz.","explain":true},
-    {"kind":"text","at":[6.5,12.5],"text":"H(s) = -(Rf / R1) / (1 + s Rf Cf): -20 dB... DC gain 20 dB, -3\ndB at 1 kHz, then -20 dB per decade.","explain":true}
+    {"kind":"text","at":[6.5,12.5],"text":"H(s) = -(Rf / R1) / (1 + s Rf Cf): -20 dB... DC gain 20 dB,\n-3\ndB at 1 kHz, then -20 dB per decade.","explain":true}
   ]
 }

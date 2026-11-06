@@ -20,6 +20,19 @@ export function notesOf(dir) {
   return cache.get(dir);
 }
 
+// Notes are written as plain sentences; lines are broken here, at spaces, so a formula written without spaces stays whole.
+// A line break in the text starts a new line. `wrap` on a note sets its width in characters (default 60).
+function wrap(text, width) {
+  return String(text).split('\n').map(par => {
+    const lines = []; let cur = '';
+    for (const w of par.split(' ')) {
+      if (cur && (cur + ' ' + w).length > width) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+    }
+    lines.push(cur);
+    return lines.join('\n');
+  }).join('\n');
+}
+
 const docs = d => [d, ...(d.sheets || []).flatMap(s => (s.doc ? docs(s.doc) : []))];
 
 // The hand-drawn TPS54202 example keeps its own sizes (0.45 captions, 0.75 headings), from its own generator.
@@ -38,7 +51,7 @@ export function withNotes(doc, dir, slug) {
     if (!d) throw new Error(`${dir}/${slug}: no sheet named "${n.sheet}"`);
     // "replace": the text of an older generator note that starts with this prefix is dropped (it sat far from the circuit)
     if (n.replace && d.graphics) d.graphics = d.graphics.filter(g => !(g.kind === 'text' && !g.explain && String(g.text).startsWith(n.replace)));
-    (d.graphics ||= []).push({ kind: 'text', at: n.at, text: n.text, explain: true });
+    (d.graphics ||= []).push({ kind: 'text', at: n.at, text: wrap(n.text, n.wrap || 60), explain: true });
   }
   return doc;
 }

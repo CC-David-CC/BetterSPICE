@@ -29,6 +29,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[25.5,12],"text":"Q1 has its base at ground and its\ncollector at the virtual ground: Vbe\nis the log of the collector current.\nCF (100 pF) keeps U1 stable.","explain":true},
-    {"kind":"text","at":[4.5,9],"text":"CF (100 pF) is needed: without it the loop rings at the 100 uA\nstep, as every transistor log amp does. Vout = -Vt x ln(Iin /\nIs): one decade of input current is 59.6 mV of output at room\ntemperature. Compare with the diode version (log-amplifier):\nthe transistor stays logarithmic from 100 nA to 100 uA.","explain":true}
+    {"kind":"text","at":[4.5,9],"text":"CF (100 pF) is needed: without it the loop rings at the 100\nuA\nstep, as every transistor log amp does. Vout = -Vt x ln(Iin\n/\nIs): one decade of input current is 59.6 mV of output at\nroom\ntemperature. Compare with the diode version (log-amplifier):\nthe transistor stays logarithmic from 100 nA to 100 uA.","explain":true}
   ]
 }

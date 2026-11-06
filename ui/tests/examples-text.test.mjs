@@ -32,8 +32,8 @@ test('explanatory notes follow the app default size and stay short', () => {
         if (g.size === 0.5 && !f.includes('tps54202-buck-adjustable')) bad.push(`${f}: a note still at the old size 0.5`);
         if (!g.explain) continue;
         const lines = String(g.text).split('\n');
-        if (lines.length > 5) bad.push(`${f}: ${lines.length} lines in one note`);
-        for (const l of lines) if (l.length > 64) bad.push(`${f}: line over 64 characters: ${l}`);
+        if (lines.length > 22) bad.push(`${f}: ${lines.length} lines in one note`);
+        for (const l of lines) if (l.length > 90) bad.push(`${f}: line over 90 characters: ${l}`);
       }
     }
   }

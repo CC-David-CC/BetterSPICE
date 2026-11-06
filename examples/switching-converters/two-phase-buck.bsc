@@ -37,7 +37,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[12,-2],"text":"Phase 1: M1, D1, L1 (47 uH).\n43.5 % duty gives 0.65 A\nripple per inductor.","explain":true},
-    {"kind":"text","at":[3,15],"text":"Phase 2 is identical but VG2 starts 5 us later (180 degrees).","explain":true},
+    {"kind":"text","at":[3,15],"text":"Phase 2 is identical but VG2 starts 5 us later (180\ndegrees).","explain":true},
     {"kind":"text","at":[22,-2],"text":"The two currents add into RL\n(2.5 ohm, 2 A at 5 V). The\nload ripple is smaller and\nat 200 kHz.","explain":true}
   ]
 }

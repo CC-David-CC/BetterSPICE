@@ -71,24 +71,43 @@
  "buck-12v-to-5v": [
   {
    "at": [
-    5,
-    5
+    2,
+    -16
    ],
-   "text": "VG1 sits between gate and\nSW, so M1 keeps 10 V gate-\nsource whatever SW does.\n4.35 us on in 10 us."
+   "wrap": 78,
+   "text": "WHAT IT DOES: turns 12 V into about 5 V at 1 A by switching, which wastes far less power than dropping the 7 V across a resistor or linear regulator.\n\nHOW IT WORKS: M1 is a fast switch, on for 4.35 us of every 10 us (43.5 % of the time). While it is on, SW sits at 12 V. While it is off, SW sits just below 0 V. L1 and C1 smooth that square wave down to its average: 43.5 % of 12 V is 5.2 V, and the voltage lost in the parts leaves 5.04 V at the output.\n\nWATCH: V SW is a square wave while V out stays nearly flat. I L1 is a triangle around 1 A, 0.65 A peak to peak. I D1 flows only while M1 is off.\n\nTRY: widen VG1's pulse to 6 us. V out rises to about 7 V."
   },
   {
    "at": [
-    13,
+    11,
+    -6
+   ],
+   "wrap": 40,
+   "text": "VG1 turns M1 on and off at 100 kHz. It connects between the gate and SW, not ground, because M1's source moves with SW."
+  },
+  {
+   "at": [
+    16,
     -1
    ],
-   "text": "D1 carries the L1 current\nwhile M1 is off. Ripple =\n(12 - 5) x 4.35 us / 47 uH =\n0.65 A peak to peak."
+   "wrap": 36,
+   "text": "L1 resists changes in current and C1 resists changes in voltage, so together they smooth the square wave."
   },
   {
    "at": [
-    17,
-    -3
+    15,
+    6
    ],
-   "text": "0.435 x 12 V = 5.2 V less the\ndrops: 5.04 V into 5 ohm, 1 A."
+   "wrap": 22,
+   "text": "When M1 turns off, L1 keeps its current flowing. D1 gives it a path from ground."
+  },
+  {
+   "at": [
+    28,
+    6
+   ],
+   "wrap": 20,
+   "text": "RL is the load: 5 V / 5 ohm = 1 A."
   }
  ],
  "buck-constant-on-time": [

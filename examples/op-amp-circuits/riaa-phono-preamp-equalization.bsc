@@ -30,6 +30,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[7,20],"text":"RIN (1 kohm) and the feedback network R1,\nR2, C2, C3: three time constants shape the\ngain, 39 dB at 20 Hz down to 20 dB at 1\nkHz and 0.5 dB at 20 kHz.","explain":true},
-    {"kind":"text","at":[7,7.5],"text":"Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05 Hz,\n500.5 Hz, 2122 Hz). Gain at 1 kHz is about 10 (20 dB).","explain":true}
+    {"kind":"text","at":[7,7.5],"text":"Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05\nHz,\n500.5 Hz, 2122 Hz). Gain at 1 kHz is about 10 (20 dB).","explain":true}
   ]
 }

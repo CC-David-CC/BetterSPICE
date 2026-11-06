@@ -34,6 +34,6 @@
   ],
   "graphics": [
     {"kind":"text","at":[18,29],"text":"U1 compares the triangle VT with\nCONTROL: PWM is high while CONTROL\nis above the triangle.","explain":true},
-    {"kind":"text","at":[4.5,15],"text":"Duty cycle of V pwm = V control / 5 V: 20 %, 50 %, 80 % in the\nthree 3 ms steps.","explain":true}
+    {"kind":"text","at":[4.5,15],"text":"Duty cycle of V pwm = V control / 5 V: 20 %, 50 %, 80 % in\nthe\nthree 3 ms steps.","explain":true}
   ]
 }

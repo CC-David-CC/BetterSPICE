@@ -46,6 +46,6 @@
   "graphics": [
     {"kind":"text","at":[17.5,8.5],"text":"U1 (R1..R4, 10 k / 100 k): gain 10\non VD, the 5 V hum VC is\ncancelled.","explain":true},
     {"kind":"text","at":[16.5,26.5],"text":"U2 is the same but R8 = 99 kohm: 1\n% off. The hum leaks to O2, about\n45 mV.","explain":true},
-    {"kind":"text","at":[8.5,23],"text":"Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted: 5\nV of 1 kHz hum on both inputs. V O1 (matched) shows a clean\n100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about 46\nmV on top.","explain":true}
+    {"kind":"text","at":[8.5,23],"text":"Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted:\n5\nV of 1 kHz hum on both inputs. V O1 (matched) shows a clean\n100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about\n46\nmV on top.","explain":true}
   ]
 }
