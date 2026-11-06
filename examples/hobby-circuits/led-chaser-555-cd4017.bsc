@@ -100,5 +100,9 @@
     {"label":"Q7","kind":"v","at":[50,28]},
     {"label":"Q8","kind":"v","at":[50,32]},
     {"label":"Q9","kind":"v","at":[50,36]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6.25,21],"text":"UA is a 555 astable: R1A (1 kΩ), R2A (100 kΩ)\nand CA (1 µF) set about 7 Hz (1.44 / ((R1A + 2\nR2A) CA)). CCA (10 nF) decouples the control\npin.","explain":true},
+    {"kind":"text","at":[32.75,11],"text":"U2 (CD4017) moves a single high output along\nQ0..Q9 on each clock, so D0..D9 (680 Ω each)\nlight one after another. Wire Q6 to RESET for\na six-LED sequence.","explain":true}
   ]
 }

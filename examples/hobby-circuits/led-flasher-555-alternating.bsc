@@ -42,5 +42,9 @@
   "probes": [
     {"label":"OUT","kind":"v","at":[34,22]},
     {"label":"ATH","kind":"v","at":[26,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6.5,19.25],"text":"UA is a 555 astable: R1A (1 kΩ), R2A (47 kΩ)\nand CA (10 µF) give about 1.5 Hz: 1.44 / ((1\nkΩ + 2 x 47 kΩ) x 10 µF).","explain":true},
+    {"kind":"text","at":[28.5,9.25],"text":"DH (green) lights while OUT is high; DL (red)\nlights while it is low. RH and RL (470 Ω)\nlimit the current.","explain":true}
   ]
 }

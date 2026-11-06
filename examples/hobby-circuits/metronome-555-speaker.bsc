@@ -40,5 +40,9 @@
   "probes": [
     {"label":"OUT","kind":"v","at":[34,22]},
     {"label":"SP","kind":"v","at":[52,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6.25,19.25],"text":"UA is a 555 astable at about 1.9 Hz (114 beats\nper minute): R1A (10 kΩ), R2A (33 kΩ), CA (10\nµF). A potentiometer for R2A sets the tempo.","explain":true},
+    {"kind":"text","at":[35.5,19.25],"text":"CO (10 µF) couples OUT to the speaker LS\nthrough RS (47 Ω). Each edge pushes charging\ncurrent through the speaker: a click.","explain":true}
   ]
 }

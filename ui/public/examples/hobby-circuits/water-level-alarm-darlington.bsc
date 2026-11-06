@@ -36,5 +36,9 @@
     {"label":"I buzzer","kind":"i","part":"BZ1"},
     {"label":"WET","kind":"v","at":[12,17]},
     {"label":"BZN","kind":"v","at":[43,18]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13.5,7.25],"text":"VW and S1 model the water: it bridges the two\ncontacts with a 20 kΩ path at 5 ms and drops\nagain at 20 ms.","explain":true},
+    {"kind":"text","at":[20,19.25],"text":"RB (1 kΩ) feeds that current to the base of\nthe Darlington Q1; its high gain lets even a\nhigh-resistance path switch the buzzer BZ1. D1\nclamps the turn-off spike.","explain":true}
   ]
 }

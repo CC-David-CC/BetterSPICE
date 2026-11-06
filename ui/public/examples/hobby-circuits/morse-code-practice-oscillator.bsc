@@ -42,5 +42,9 @@
   "probes": [
     {"label":"KEY","kind":"v","at":[14,19]},
     {"label":"OUT","kind":"v","at":[38,22]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10.25,26.25],"text":"VK is the key line, replaying S O (dots 30 ms,\ndashes 90 ms). While it is low it holds RESET\nof UA low, so the oscillator is silent.","explain":true},
+    {"kind":"text","at":[10.25,31.25],"text":"UA is a 555 astable at about 630 Hz: R1A (4.7\nkΩ), R2A (22 kΩ), CA (47 nF). CO couples OUT\nto the speaker LS through RS.","explain":true}
   ]
 }

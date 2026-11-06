@@ -37,5 +37,9 @@
     {"label":"LOOPV","kind":"v","at":[12,15]},
     {"label":"GATE","kind":"v","at":[18,16]},
     {"label":"AN","kind":"v","at":[34,12]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[13.25,11.25],"text":"VL and S1 are the loop wire: while it is\nintact it shorts the gate of Q1 to ground.\nHere it breaks for 2 ms at 5 ms.","explain":true},
+    {"kind":"text","at":[31.5,14],"text":"RG (330 Ω) then pushes current into the gate:\nthe SCR Q1 fires and its anode current runs\nthe siren BZ1. It stays on after the loop is\nrestored; a thyristor only turns off when its\ncurrent is interrupted.","explain":true}
   ]
 }

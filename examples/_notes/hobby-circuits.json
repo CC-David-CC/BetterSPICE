@@ -1,0 +1,167 @@
+{
+ "battery-level-indicator-comparators": [
+  {
+   "at": [
+    3.5,
+    8
+   ],
+   "text": "VB is the battery, falling from 12.6 V to 9 V.\nVR (2.5 V) is the shared reference."
+  },
+  {
+   "at": [
+    24.5,
+    9.25
+   ],
+   "text": "RTG (34 kΩ) and RBG (10 kΩ) scale 11 V down to\n2.5 V: CG, and the green LED DG, stay on above\n11 V."
+  },
+  {
+   "at": [
+    26.5,
+    23.25
+   ],
+   "text": "RTY and RBY (30 kΩ and 10 kΩ) scale 10 V to\n2.5 V: CY and the yellow LED DY stay on above\n10 V."
+  },
+  {
+   "at": [
+    26.5,
+    37.25
+   ],
+   "text": "RTR and RBR (30 kΩ, 10 kΩ) also trip at 10 V,\nbut CR lights the red LED DR when the battery\nis below 10 V."
+  }
+ ],
+ "burglar-alarm-scr-latch": [
+  {
+   "at": [
+    13.25,
+    11.25
+   ],
+   "text": "VL and S1 are the loop wire: while it is\nintact it shorts the gate of Q1 to ground.\nHere it breaks for 2 ms at 5 ms."
+  },
+  {
+   "at": [
+    31.5,
+    14
+   ],
+   "text": "RG (330 Ω) then pushes current into the gate:\nthe SCR Q1 fires and its anode current runs\nthe siren BZ1. It stays on after the loop is\nrestored; a thyristor only turns off when its\ncurrent is interrupted."
+  }
+ ],
+ "led-chaser-555-cd4017": [
+  {
+   "at": [
+    6.25,
+    21
+   ],
+   "text": "UA is a 555 astable: R1A (1 kΩ), R2A (100 kΩ)\nand CA (1 µF) set about 7 Hz (1.44 / ((R1A + 2\nR2A) CA)). CCA (10 nF) decouples the control\npin."
+  },
+  {
+   "at": [
+    32.75,
+    11
+   ],
+   "text": "U2 (CD4017) moves a single high output along\nQ0..Q9 on each clock, so D0..D9 (680 Ω each)\nlight one after another. Wire Q6 to RESET for\na six-LED sequence."
+  }
+ ],
+ "led-flasher-555-alternating": [
+  {
+   "at": [
+    6.5,
+    19.25
+   ],
+   "text": "UA is a 555 astable: R1A (1 kΩ), R2A (47 kΩ)\nand CA (10 µF) give about 1.5 Hz: 1.44 / ((1\nkΩ + 2 x 47 kΩ) x 10 µF)."
+  },
+  {
+   "at": [
+    28.5,
+    9.25
+   ],
+   "text": "DH (green) lights while OUT is high; DL (red)\nlights while it is low. RH and RL (470 Ω)\nlimit the current."
+  }
+ ],
+ "metronome-555-speaker": [
+  {
+   "at": [
+    6.25,
+    19.25
+   ],
+   "text": "UA is a 555 astable at about 1.9 Hz (114 beats\nper minute): R1A (10 kΩ), R2A (33 kΩ), CA (10\nµF). A potentiometer for R2A sets the tempo."
+  },
+  {
+   "at": [
+    35.5,
+    19.25
+   ],
+   "text": "CO (10 µF) couples OUT to the speaker LS\nthrough RS (47 Ω). Each edge pushes charging\ncurrent through the speaker: a click."
+  }
+ ],
+ "morse-code-practice-oscillator": [
+  {
+   "at": [
+    10.25,
+    26.25
+   ],
+   "text": "VK is the key line, replaying S O (dots 30 ms,\ndashes 90 ms). While it is low it holds RESET\nof UA low, so the oscillator is silent."
+  },
+  {
+   "at": [
+    10.25,
+    31.25
+   ],
+   "text": "UA is a 555 astable at about 630 Hz: R1A (4.7\nkΩ), R2A (22 kΩ), CA (47 nF). CO couples OUT\nto the speaker LS through RS."
+  }
+ ],
+ "siren-two-555-modulated": [
+  {
+   "at": [
+    4.25,
+    23
+   ],
+   "text": "UA is a slow 555 (about 4 Hz): R1A, R2A (4.7\nkΩ, 33 kΩ), CA (4.7 µF). Its square wave MOD\nfeeds the control pin of UB through RM (22\nkΩ)."
+  },
+  {
+   "at": [
+    32.25,
+    33.25
+   ],
+   "text": "UB is a 555 at about 1.4 kHz (R1B 2.2 kΩ, R2B\n10 kΩ, CB 47 nF). MOD shifts its thresholds,\nso the pitch jumps between two tones."
+  },
+  {
+   "at": [
+    55.5,
+    18
+   ],
+   "text": "CO couples AUD to the speaker LS through RS."
+  }
+ ],
+ "ultrasonic-tone-generator-555": [
+  {
+   "at": [
+    6.5,
+    19.25
+   ],
+   "text": "UA is a 555 astable with small timing parts:\nR1A (1 kΩ), R2A (3.3 kΩ), CA (10 nF) give\nabout 19 kHz, above most adults' hearing."
+  },
+  {
+   "at": [
+    35.5,
+    19.75
+   ],
+   "text": "CO couples OUT to the piezo speaker LS through\nRS (47 Ω)."
+  }
+ ],
+ "water-level-alarm-darlington": [
+  {
+   "at": [
+    13.5,
+    7.25
+   ],
+   "text": "VW and S1 model the water: it bridges the two\ncontacts with a 20 kΩ path at 5 ms and drops\nagain at 20 ms."
+  },
+  {
+   "at": [
+    20,
+    19.25
+   ],
+   "text": "RB (1 kΩ) feeds that current to the base of\nthe Darlington Q1; its high gain lets even a\nhigh-resistance path switch the buzzer BZ1. D1\nclamps the turn-off spike."
+  }
+ ]
+}

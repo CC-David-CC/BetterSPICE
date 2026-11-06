@@ -40,5 +40,9 @@
   "probes": [
     {"label":"OUT","kind":"v","at":[34,22]},
     {"label":"SP","kind":"v","at":[52,14]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6.5,19.25],"text":"UA is a 555 astable with small timing parts:\nR1A (1 kΩ), R2A (3.3 kΩ), CA (10 nF) give\nabout 19 kHz, above most adults' hearing.","explain":true},
+    {"kind":"text","at":[35.5,19.75],"text":"CO couples OUT to the piezo speaker LS through\nRS (47 Ω).","explain":true}
   ]
 }

@@ -54,5 +54,10 @@
   "probes": [
     {"label":"MOD","kind":"v","at":[30,20]},
     {"label":"AUD","kind":"v","at":[54,20]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4.25,23],"text":"UA is a slow 555 (about 4 Hz): R1A, R2A (4.7\nkΩ, 33 kΩ), CA (4.7 µF). Its square wave MOD\nfeeds the control pin of UB through RM (22\nkΩ).","explain":true},
+    {"kind":"text","at":[32.25,33.25],"text":"UB is a 555 at about 1.4 kHz (R1B 2.2 kΩ, R2B\n10 kΩ, CB 47 nF). MOD shifts its thresholds,\nso the pitch jumps between two tones.","explain":true},
+    {"kind":"text","at":[55.5,18],"text":"CO couples AUD to the speaker LS through RS.","explain":true}
   ]
 }

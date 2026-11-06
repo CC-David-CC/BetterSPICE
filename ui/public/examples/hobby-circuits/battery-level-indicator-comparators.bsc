@@ -64,5 +64,11 @@
     {"label":"OG","kind":"v","at":[34,16]},
     {"label":"OY","kind":"v","at":[34,30]},
     {"label":"OR","kind":"v","at":[34,44]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3.5,8],"text":"VB is the battery, falling from 12.6 V to 9 V.\nVR (2.5 V) is the shared reference.","explain":true},
+    {"kind":"text","at":[24.5,9.25],"text":"RTG (34 kΩ) and RBG (10 kΩ) scale 11 V down to\n2.5 V: CG, and the green LED DG, stay on above\n11 V.","explain":true},
+    {"kind":"text","at":[26.5,23.25],"text":"RTY and RBY (30 kΩ and 10 kΩ) scale 10 V to\n2.5 V: CY and the yellow LED DY stay on above\n10 V.","explain":true},
+    {"kind":"text","at":[26.5,37.25],"text":"RTR and RBR (30 kΩ, 10 kΩ) also trip at 10 V,\nbut CR lights the red LED DR when the battery\nis below 10 V.","explain":true}
   ]
 }
