@@ -79,18 +79,18 @@
   },
   {
    "at": [
-    11,
+    14,
     -6
    ],
-   "wrap": 40,
+   "wrap": 44,
    "text": "VG1 turns M1 on and off at 100 kHz. It connects between the gate and SW, not ground, because M1's source moves with SW."
   },
   {
    "at": [
     16,
-    -1
+    -2
    ],
-   "wrap": 36,
+   "wrap": 40,
    "text": "L1 resists changes in current and C1 resists changes in voltage, so together they smooth the square wave."
   },
   {
