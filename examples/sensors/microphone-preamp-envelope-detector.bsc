@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Electret microphone preamp with envelope detector",
   "category": "Sensors",
-  "description": "An electret microphone needs a bias resistor to the supply. A coupling capacitor passes its few millivolts of 1 kHz sound to an inverting op-amp stage with gain 200 centred on 2.5 V, and a diode peak detector turns the amplified tone into a DC envelope that a comparator uses to switch the SOUND lamp when the level passes a threshold.",
+  "description": "An electret microphone needs a bias resistor to the supply. A coupling capacitor passes its few millivolts of 1 kHz sound to an inverting op-amp stage with gain 470 centred on 2.5 V, and a diode peak detector turns the amplified tone into a DC envelope that a comparator uses to switch the SOUND lamp when the level passes a threshold.",
   "sim": {"dt":0.000004,"speed":0.0005,"vRange":5,"simulate":{"stop":0.005,"maxStep":0.000009999999999999999}},
   "parts": [
     {"id":"VS","type":"vdc","pins":[[10,6],[10,10]],"p":{"v":5}},
@@ -12,7 +12,7 @@
     {"id":"CC","type":"cap","pins":[[22,14],[28,14]],"p":{"c":0.000001}},
     {"id":"RI","type":"res","pins":[[30,14],[36,14]],"p":{"r":1000}},
     {"id":"U1","type":"opamp","variant":"3pin","pins":[[45,17],[45,15],[51,16]]},
-    {"id":"RF","type":"res","pins":[[42,6],[56,6]],"p":{"r":200000}},
+    {"id":"RF","type":"res","pins":[[42,6],[56,6]],"p":{"r":470000}},
     {"id":"D1","type":"diode","variant":"schottky","pins":[[56,16],[60,16]]},
     {"id":"CE","type":"cap","pins":[[62,16],[62,20]],"p":{"c":0.000001}},
     {"id":"RE","type":"res","pins":[[68,16],[68,20]],"p":{"r":100000}},

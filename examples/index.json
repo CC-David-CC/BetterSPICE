@@ -2332,7 +2332,7 @@
     "family": "sensors",
     "slug": "microphone-preamp-envelope-detector",
     "name": "Electret microphone preamp with envelope detector",
-    "description": "An electret microphone needs a bias resistor to the supply. A coupling capacitor passes its few millivolts of 1 kHz sound to an inverting op-amp stage with gain 200 centred on 2.5 V, and a diode peak detector turns the amplified tone into a DC envelope that a comparator uses to switch the SOUND lamp when the level passes a threshold.",
+    "description": "An electret microphone needs a bias resistor to the supply. A coupling capacitor passes its few millivolts of 1 kHz sound to an inverting op-amp stage with gain 470 centred on 2.5 V, and a diode peak detector turns the amplified tone into a DC envelope that a comparator uses to switch the SOUND lamp when the level passes a threshold.",
     "file": "sensors/microphone-preamp-envelope-detector.bsc"
   },
   {

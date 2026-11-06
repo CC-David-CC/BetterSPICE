@@ -63,7 +63,7 @@ export default function (def0) {
   });
 
   def({ slug: 'microphone-preamp-envelope-detector', category: cat, name: 'Electret microphone preamp with envelope detector',
-    description: 'An electret microphone needs a bias resistor to the supply. A coupling capacitor passes its few millivolts of 1 kHz sound to an inverting op-amp stage with gain 200 centred on 2.5 V, and a diode peak detector turns the amplified tone into a DC envelope that a comparator uses to switch the SOUND lamp when the level passes a threshold.',
+    description: 'An electret microphone needs a bias resistor to the supply. A coupling capacitor passes its few millivolts of 1 kHz sound to an inverting op-amp stage with gain 470 centred on 2.5 V, and a diode peak detector turns the amplified tone into a DC envelope that a comparator uses to switch the SOUND lamp when the level passes a threshold.',
     sim: sim(5e-3, 5e-4, 4e-6) }, L => {
     L.supply(3, 4); L.vdc('VM', 9, 4, 2.5, 'VMID');
     L.two('RB', 'res', [20, 10], 'd', 4, { r: 2200 }, undefined, ['VCC', 'MIC']);
@@ -71,7 +71,7 @@ export default function (def0) {
     L.two('CC', 'cap', [26, 14], 'r', 6, { c: 1e-6 }, undefined, ['MIC', 'AIN']);
     L.two('RI', 'res', [34, 14], 'r', 6, { r: 1000 }, undefined, ['AIN', 'INM']);
     oa(L, 'U1', [52, 16], 'VMID', 'INM', 'AMP');
-    L.two('RF', 'res', [46, 6], 'r', 14, { r: 200000 }, undefined, ['INM', 'AMP']);
+    L.two('RF', 'res', [46, 6], 'r', 14, { r: 470000 }, undefined, ['INM', 'AMP']);
     L.two('D1', 'diode', [60, 16], 'r', 4, {}, 'schottky', ['AMP', 'ENV']);
     L.two('CE', 'cap', [66, 16], 'd', 4, { c: 1e-6 }, undefined, ['ENV', 'GND']);
     L.two('RE', 'res', [72, 16], 'd', 4, { r: 100000 }, undefined, ['ENV', 'GND']);
