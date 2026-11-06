@@ -457,7 +457,7 @@ pub fn trap_ringing_diag(r: &TrapRing) -> Diag {
     Diag::warning(
         "W_TRAP_RINGING",
         format!(
-            "{} changes direction at each of {} time points in a row ({} to {}, {} peak to peak), an alternation with a period of two time steps ({}). That is numerical oscillation from the trapezoidal integration rule, not ringing in the real circuit: the rule does not damp a fast, stiff node, and the oscillation follows the time step, so it gets faster when the step gets smaller. Real ringing keeps its period in seconds. ngspice's trapezoidal rule oscillates the same way.",
+            "{} changes direction at each of {} time points in a row ({} to {}, {} peak to peak): every second point is high and the next one low, an alternation with a period of two time steps ({}). That is numerical oscillation from the trapezoidal integration rule, not ringing in the real circuit: the rule does not damp a fast, stiff node, and the period of the oscillation is set by the time step, not by any L or C of the circuit. ngspice's trapezoidal rule oscillates the same way. It spoils the trace and the peak values read at that node, not the averages of the signals.",
             r.name,
             r.run,
             crate::diag::eng(r.t0, "s"),
@@ -465,7 +465,7 @@ pub fn trap_ringing_diag(r: &TrapRing) -> Diag {
             crate::diag::eng(r.pp, "V"),
             crate::diag::eng(r.period(), "s")
         ),
-        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6), or lower the maximum step. To tell it from real ringing, halve the maximum step and run again: a numerical oscillation changes its period with the step or vanishes, a real one does not. A real ring that the steps resolve never reverses at every point; if the circuit has a real ring as fast as this (a stray L and C), the step must be below a tenth of its period to show it.",
+        "To remove it, set the integration method to Gear or Backward Euler in Setup (F6); the built-in engine runs both as backward Euler. To tell it from real ringing, run once with Gear or Backward Euler: a numerical oscillation is gone, a real ring is still there, only damped (a damped method can also stop a real oscillator from starting, so check that the circuit still does what it did). A real ring that the steps resolve is smooth over several points per cycle and is never flagged. Lowering the maximum step changes it only when that step sets the point spacing (the solver's own error control often does). A real ring as fast as this (a stray L and C) looks the same at a coarse step: set the maximum step to a tenth of its period to see it.",
     )
 }
 

@@ -403,6 +403,19 @@ mod tests {
             assert_eq!(e[0].code, "E_PARAM", "{an} {p}: {:?}", e[0]);
         }
     }
+
+    /// Setup's integration method (`method`: trap, gear, be) reaches the engine; an unknown name is refused.
+    #[test]
+    fn transient_takes_the_setup_integration_method() {
+        use serde_json::json;
+        for m in ["trap", "gear", "be"] {
+            let r = super::simulate(RC, "tran", &json!({"stop": "1m", "maxStep": "10u", "method": m})).unwrap_or_else(|d| panic!("{m}: {d:?}"));
+            assert!(r.get("t").is_some(), "{m}");
+        }
+        let e = super::simulate(RC, "tran", &json!({"stop": "1m", "maxStep": "10u", "method": "rk4"})).expect_err("unknown method");
+        assert_eq!(e[0].code, "E_PARAM");
+        assert!(e[0].message.contains("rk4"), "{:?}", e[0]);
+    }
 }
 
 /// ngspice netlist of a `.bsc` circuit (`bspice export-spice`). Uses `bs_engine::export::to_spice`

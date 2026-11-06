@@ -128,6 +128,11 @@ fn fmt_run(w: &Result<Waves, String>, node: &str) -> String {
 
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(|a| a == "--effect").unwrap_or(false) {
+        args.remove(0);
+        effect_main(args);
+        return;
+    }
     let gear = args.iter().any(|a| a == "--gear");
     args.retain(|a| a != "--gear");
     let mut files = vec![];
@@ -235,5 +240,53 @@ fn main() {
             row += &format!("\t{:.3e}\t{}\t{:.3e}\t{}\t{:.3e}\t{:.3e}", worst.0, worst.1, worst.2, worst.3, worst_d.0, worst_d.1);
         }
         println!("{row}");
+    }
+}
+
+/// `df_ring --effect <files>`: what the alternation does to a result a user reads. For each flagged circuit: the flagged node's
+/// range and ring amplitude, and the difference of A (trapezoidal at the file's step) from B (trapezoidal at step / 4,
+/// a different alternation period) in time mean and in max / min, over the node and over the worst signal of the whole circuit,
+/// as a fraction of that signal's range. Run through `effect_main()` from `main` when the first argument is `--effect`.
+pub fn effect_main(files: Vec<String>) {
+    println!("file\tnode\tnode_range\tring_pp\tring_pp_over_range\tnode_dmean\tnode_dmax\tnode_dmin\tworst_dmean\tworst_dmean_sig\tworst_dpeak\tworst_dpeak_sig\tn_signals");
+    for f in files {
+        let Ok(text) = std::fs::read_to_string(&f) else { continue };
+        let Ok(c) = bs_engine::load(&text) else { continue };
+        let s = c.file.sim.simulate.clone().unwrap_or_default();
+        let stop = s.stop.unwrap_or(1e-3);
+        let ms = s.max_step.filter(|m| *m > 0.0).unwrap_or(stop / 1000.0);
+        let Ok(a) = run_engine(&c, stop, ms, Method::Trap) else { println!("{f}\tA failed"); continue };
+        let Some(ring) = bs_engine::analysis::trap_ringing_at(&a) else {
+            println!("{f}\t(not flagged)");
+            continue;
+        };
+        let Ok(b) = run_engine(&c, stop, ms / 4.0, Method::Trap) else { println!("{f}\tB failed"); continue };
+        let mut worst = (0.0f64, String::new(), 0.0f64, String::new());
+        let mut nd = (f64::NAN, f64::NAN, f64::NAN);
+        let mut node_range = 0.0;
+        let mut n = 0;
+        for ser in b.series.iter() {
+            let sb = Sig { t: b.t.clone(), v: ser.values.clone() };
+            let Some(sa) = sig_of(&a, &ser.name) else { continue };
+            let (mb, xb, nb) = mean_peak(&sb);
+            let rg = (xb - nb).max(if ser.unit == "V" { 1e-6 } else { 1e-9 });
+            let (m, x, nn) = mean_peak(&sa);
+            n += 1;
+            let dm = (m - mb).abs() / rg;
+            let dp = (x - xb).abs().max((nn - nb).abs()) / rg;
+            if dm > worst.0 {
+                worst.0 = dm;
+                worst.1 = ser.name.clone();
+            }
+            if dp > worst.2 {
+                worst.2 = dp;
+                worst.3 = ser.name.clone();
+            }
+            if ser.name == ring.name {
+                nd = ((m - mb) / rg, (x - xb) / rg, (nn - nb) / rg);
+                node_range = rg;
+            }
+        }
+        println!("{f}\t{}\t{:.4e}\t{:.4e}\t{:.4e}\t{:.3e}\t{:.3e}\t{:.3e}\t{:.3e}\t{}\t{:.3e}\t{}\t{n}", ring.name, node_range, ring.pp, ring.pp / node_range.max(1e-12), nd.0, nd.1, nd.2, worst.0, worst.1, worst.2, worst.3);
     }
 }

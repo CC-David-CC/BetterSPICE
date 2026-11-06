@@ -10,7 +10,7 @@ const USAGE: &str = "bspice: BetterSPICE command line
 USAGE
   bspice validate <file.bsc|dir>            Diags as JSON lines (exit 1 if any error)
   bspice op <file.bsc>                      DC operating point (JSON)
-  bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--out csv|json|<path.csv|.json>]
+  bspice tran <file.bsc> [--stop 10m] [--max-step 1u] [--method trap|gear|be] [--out csv|json|<path.csv|.json>]
   bspice ac <file.bsc> [--source V1] [--fstart 1] [--fstop 1meg] [--ppd 20] [--out ...]
   bspice dc <file.bsc> --source V1 --start 0 --stop 5 [--step 0.05] [--out ...]
   bspice render <file.bsc> --png <out.png> [--scale 20]
@@ -84,7 +84,7 @@ fn known_options(cmd: &str, a: &Args) -> Option<&'static [&'static str]> {
     Some(match cmd {
         "validate" | "verify-status" | "mcp" => &[],
         "op" => &["out", "o"],
-        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "out", "o"],
+        "tran" => &["stop", "tstop", "max-step", "maxstep", "step", "method", "out", "o"],
         "ac" => &["source", "src", "fstart", "f-start", "fstop", "f-stop", "ppd", "pts-per-dec", "points", "out", "o"],
         "dc" => &["source", "src", "start", "stop", "step", "out", "o"],
         "render" => &["png", "o", "out", "scale"],
@@ -356,7 +356,7 @@ fn cmd_validate(args: &Args) -> ExitCode {
 fn sim_params(cmd: &str, a: &Args) -> Value {
     let mut m = serde_json::Map::new();
     let pairs: &[(&str, &[&str])] = match cmd {
-        "tran" => &[("stop", &["stop", "tstop"]), ("maxStep", &["max-step", "maxstep", "step"])],
+        "tran" => &[("stop", &["stop", "tstop"]), ("maxStep", &["max-step", "maxstep", "step"]), ("method", &["method"])],
         "ac" => &[("source", &["source", "src"]), ("fStart", &["fstart", "f-start"]), ("fStop", &["fstop", "f-stop"]), ("ptsPerDec", &["ppd", "pts-per-dec", "points"])],
         "dc" => &[("source", &["source", "src"]), ("start", &["start"]), ("stop", &["stop"]), ("step", &["step"])],
         _ => &[],
