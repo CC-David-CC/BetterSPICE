@@ -26,8 +26,8 @@
     {"label":"I tvs","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[0,11],"text":"V1 is the 12 V bus,\njumping to 80 V at 50 ms\nand holding until 250\nms. RS (0.5 ohm) is the\nsource resistance.","explain":true},
-    {"kind":"text","at":[0,23],"text":"D1 is a 33 V TVS. It carries about 64 A\nwhile it clamps (3 kW), holding MODULE at 46\nV: 33 V plus the 0.2 ohm and 0.5 ohm drops.","explain":true},
-    {"kind":"text","at":[15,25],"text":"RL (12 ohm) is the\nprotected module.","explain":true}
+    {"kind":"text","at":[0,11],"text":"V1 is the 12 V bus,\njumping to 80 V at 50 ms\nand holding until 250\nms. RS (4 ohm) is the\nsource resistance.","explain":true},
+    {"kind":"text","at":[0.5,22],"text":"D1 is a 33 V standoff TVS (SM8S33A-class).\nIt carries about 9.6 A (380 W) while it\nclamps, holding MODULE at 40 V: 38.6 V\nbreakdown plus 0.12 ohm x 9.6 A.","explain":true},
+    {"kind":"text","at":[15,25],"text":"RL (100 ohm) is the\nprotected module.","explain":true}
   ]
 }
