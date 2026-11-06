@@ -4812,7 +4812,7 @@
     "family": "logic",
     "slug": "bcd-adder-one-digit",
     "name": "BCD adder for one decimal digit (binary adder plus +6 correction)",
-    "description": "A binary adder cannot add decimal digits: 7 + 5 gives 1100, not 12. Whenever the 4-bit sum exceeds 9 (carry out, or bit 3 with bit 2 or bit 1) the circuit adds 6 (0110) with a second small adder and raises the decimal carry, so 7 + 5 comes out as carry 1, digit 2. The digit A = 7 is fixed, B steps 0 to 9 on a counter.",
+    "description": "A binary adder cannot add decimal digits: 7 + 5 gives 1100, not 12. Whenever the 4-bit sum exceeds 9 (carry out, or bit 3 with bit 2 or bit 1) the circuit adds 6 (0110) with a second small adder and raises the decimal carry, so 7 + 5 comes out as carry 1, digit 2. The digit A = 7 is fixed, B steps 1 to 9 on a counter (a plain 4-bit counter with no reset: its first clock edge at t = 0 takes it from 0 to 1, and the 9 ms run stops before B = 10 to 15, which are not decimal digits).",
     "file": "gate-level-logic/bcd-adder-one-digit.bsc"
   },
   {

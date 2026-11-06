@@ -162,8 +162,8 @@ export default function (def) {
   });
 
   def({ slug: 'bcd-adder-one-digit', category: cat, name: 'BCD adder for one decimal digit (binary adder plus +6 correction)',
-    description: 'A binary adder cannot add decimal digits: 7 + 5 gives 1100, not 12. Whenever the 4-bit sum exceeds 9 (carry out, or bit 3 with bit 2 or bit 1) the circuit adds 6 (0110) with a second small adder and raises the decimal carry, so 7 + 5 comes out as carry 1, digit 2. The digit A = 7 is fixed, B steps 0 to 9 on a counter.',
-    sim: ms(16) }, c => {
+    description: 'A binary adder cannot add decimal digits: 7 + 5 gives 1100, not 12. Whenever the 4-bit sum exceeds 9 (carry out, or bit 3 with bit 2 or bit 1) the circuit adds 6 (0110) with a second small adder and raises the decimal carry, so 7 + 5 comes out as carry 1, digit 2. The digit A = 7 is fixed, B steps 1 to 9 on a counter (a plain 4-bit counter with no reset: its first clock edge at t = 0 takes it from 0 to 1, and the 9 ms run stops before B = 10 to 15, which are not decimal digits).',
+    sim: ms(18) }, c => {
     const S = hsch(c, { ...OPT, labels: ['VCC'], fit: ['Binary adder', 'Decimal correction'] }, { 'Binary adder': [/^F[0-3]/], 'Decimal correction': ['D1', 'D2', 'DC', 'H1X', 'H1A', /^F4/, 'H3X', 'B0b'] });
     SQ(S, 'VCLK', 'CLK', F, 0, 0); SUP(S, 0, 1.4);
     S.p('CNT', 'counter4', 1.6, 0.4, 'r', ['CLK', 'B0', 'B1', 'B2', 'B3']);
@@ -314,7 +314,7 @@ export const checks = {
   'cmos-domino-and-gate': R => { const bad = []; const A = [0, 1, 0, 1, 1, 0, 1, 0, 1, 1], B = [0, 0, 1, 1, 1, 0, 1, 1, 0, 1]; for (let k = 1; k < 10; k++) { const t = 100e-6 * k + 45e-6; const want = A[k] & B[k]; if (R.b('Y', t) !== want) bad.push(`cycle ${k}: Y = ${R.b('Y', t)}, A = ${A[k]} B = ${B[k]}`); if (R.v('X', 100e-6 * k + 95e-6) < 4.5) bad.push(`cycle ${k}: X not precharged`); } return bad; },
   'cmos-sr-latch-from-nor-transistors': R => [[0.9e-3, 1], [1.9e-3, 1], [2.9e-3, 0], [3.9e-3, 0], [4.3e-3, 1], [4.55e-3, 1], [4.9e-3, 0], [5.5e-3, 0]].flatMap(([t, q]) => R.b('Q', t) === q && R.b('QB', t) === 1 - q ? [] : [`t=${t}: Q = ${R.b('Q', t)} QB = ${R.b('QB', t)}, expected Q = ${q}`]),
   'carry-lookahead-adder-4bit': R => R.each(1 / F, 32, t => { const b = word(R, ['B0', 'B1', 'B2', 'B3'], t), ci = R.b('CIN', t), s = word(R, ['S0', 'S1', 'S2', 'S3', 'C4'], t); return s === 11 + b + ci ? undefined : `B=${b} Cin=${ci} sum=${s}, expected ${11 + b + ci}`; }),
-  'bcd-adder-one-digit': R => R.each(1 / F, 10, t => { const b = word(R, ['B0', 'B1', 'B2', 'B3'], t); if (b > 9) return undefined; const want = 7 + b; const got = R.b('CY', t) * 10 + word(R, ['S0', 'S1', 'S2', 'S3'], t); return got === want ? undefined : `B=${b} result ${got}, expected ${want}`; }),
+  'bcd-adder-one-digit': R => R.each(1 / F, 9, (t, k) => { const b = word(R, ['B0', 'B1', 'B2', 'B3'], t); if (b !== k + 1) return `B = ${b} at step ${k}: the run must show B = 1 to 9`; if (b > 9) return undefined; const want = 7 + b; const got = R.b('CY', t) * 10 + word(R, ['S0', 'S1', 'S2', 'S3'], t); return got === want ? undefined : `B=${b} result ${got}, expected ${want}`; }, { phase: 0.5 }),
   'full-subtractor-gates': R => tt(R, P, 8, ['A', 'B', 'BIN'], ([a, b, bi]) => { const d = a - b - bi; return { D: d & 1, BOUT: d < 0 ? 1 : 0 }; }),
   'decoder-2to4-nand-with-enable': R => tt(R, P, 8, ['A', 'B', 'EN'], ([a, b, en]) => { const k = a + 2 * b; return { Y0: 1 - (en & (k === 0)), Y1: 1 - (en & (k === 1)), Y2: 1 - (en & (k === 2)), Y3: 1 - (en & (k === 3)) }; }),
   'priority-encoder-8to3-gates': R => R.each(1e-4, 256, t => { const I = [0, 1, 2, 3, 4, 5, 6, 7].map(i => R.b('I' + i, t)); let hi = -1; I.forEach((v, i) => { if (v) hi = i; }); const y = word(R, ['Y0', 'Y1', 'Y2'], t), v = R.b('V', t); return hi < 0 ? (v === 0 ? undefined : 'V set with no request') : (y === hi && v === 1 ? undefined : `I=${I.join('')} Y=${y} V=${v}, expected ${hi}`); }, { phase: 0.9 }),
