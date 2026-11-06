@@ -3,6 +3,7 @@
 // `windings` parameter; every edit is one `set` operation, so the symbol, the pins and the wires follow (editor/docops.ts).
 import { applyOps } from '@/state/circuit';
 import { setParam, type Part } from '@/shell/adapters';
+import { showToast } from '@/state/ui';
 import { EngInput } from '@/shell/EngInput';
 import { eng, parseEng } from '@/shell/format';
 import {
@@ -25,6 +26,16 @@ export function XfmrEditor({ part }: { part: Part }) {
     applyOps({ op: 'set', id: part.id, key: 'windings', value: next }, 'user', { summary: `${what} · ${part.id}` });
   };
   const mut = (j: number, f: (w: Winding) => void, what: string) => { const c = JSON.parse(JSON.stringify(ws)) as Winding[]; f(c[j]); commit(c, what); };
+  // a pin's name is its identity (its wires follow it): the name is taken when the field is left (Enter or a click away); one another pin has, an empty one or one with a space is refused here
+  // and the field goes back, instead of the part keeping two pins of one name (the wires of one of them were lost)
+  const renamePin = (input: HTMLInputElement, j: number, k: number) => {
+    const v = input.value.trim(), was = ws[j].pins[k];
+    if (v === was) { input.value = was; return; }
+    const probe = JSON.parse(JSON.stringify(ws)) as Winding[]; probe[j].pins[k] = v;
+    const known = pinProblems(ws), bad = pinProblems(probe).find(m => !known.includes(m));
+    if (bad) { input.value = was; showToast(bad); return; }
+    mut(j, x => { x.pins[k] = v; }, 'Renamed pin');
+  };
   const applyTemplate = (id: string) => {
     const t = TEMPLATES.find(x => x.id === id);
     if (!t) return;
@@ -62,13 +73,14 @@ export function XfmrEditor({ part }: { part: Part }) {
                 <div class="xf-t" key={k}>
                   <div class="xf-row">
                     <span class="xf-dot" aria-hidden="true">●</span>
-                    <input class="input xf-pin" aria-label={`Pin ${k + 1} of ${w.name}`} value={pin} onChange={e => mut(j, x => { x.pins[k] = (e.currentTarget as HTMLInputElement).value.trim(); }, 'Renamed pin')} onKeyDown={e => e.stopPropagation()} />
+                    <input class="input xf-pin" key={pin} aria-label={`Pin ${k + 1} of ${w.name}`} defaultValue={pin} onBlur={e => renamePin(e.currentTarget as HTMLInputElement, j, k)}
+                      onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); else if (e.key === 'Escape') { (e.currentTarget as HTMLInputElement).value = pin; (e.currentTarget as HTMLInputElement).blur(); } }} />
                     {k > 0 && k < w.pins.length - 1 && <button type="button" class="xf-b" title="Remove this tap (its two sections become one)" onClick={() => commit(removeTap(ws, j, k).ws, `Removed tap ${pin}`)}>− tap</button>}
                   </div>
                   {k < w.turns.length && (
                     <div class="xf-row xf-sect">
                       <span class="xf-lab">section {k + 1}</span>
-                      <Num label={`Turns of section ${k + 1} of ${w.name}`} unit="" value={w.turns[k]} width={64} onChange={v => mut(j, x => { x.turns[k] = v; }, 'Turns changed')} />
+                      <Num label={`Turns of section ${k + 1} of ${w.name}`} unit="" value={w.turns[k]} width={64} onChange={v => { if (!(v > 0)) { showToast(`${w.name}: section ${k + 1} needs turns above 0`); return; } mut(j, x => { x.turns[k] = v; }, 'Turns changed'); }} />
                       <span class="xf-lab">turns</span>
                       <label class="xf-chk" title="Wound the other way round: the dot of this section is at its other end"><input type="checkbox" checked={!!w.rev?.[k]} onChange={e => mut(j, x => { x.rev = x.turns.map((_, q) => (q === k ? (e.currentTarget as HTMLInputElement).checked : !!x.rev?.[q])); }, 'Section polarity')} />reversed</label>
                       <button type="button" class="xf-b" title="Add a tap in the middle of this section" onClick={() => commit(addTap(ws, j, k).ws, 'Tap added')}>+ tap</button>
