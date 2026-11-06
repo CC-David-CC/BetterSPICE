@@ -53,5 +53,10 @@
     {"label":"V drain A","kind":"v","at":[12,19]},
     {"label":"V drain B","kind":"v","at":[12,23]},
     {"label":"V out","kind":"v","at":[46,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[21,13],"text":"The centre tap sits on 12 V; M1 and M2 each\npull one end to ground, so the core is\ndriven both ways. RN / CN (33 ohm, 1 nF)\ndamp drain ringing.","explain":true},
+    {"kind":"text","at":[21,17],"text":"Each gate is on 8 us of every 20 us (40 %,\n50 kHz). 2 us of dead time between them\nkeeps the core out of saturation.","explain":true},
+    {"kind":"text","at":[21,24],"text":"D1 to D4 form a bridge\nrectifier into L1 and C1; 13.7\nV into 10 ohm.","explain":true}
   ]
 }

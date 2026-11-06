@@ -34,5 +34,10 @@
     {"label":"V out","kind":"v","at":[28,2]},
     {"label":"I L1","kind":"i","part":"L1"},
     {"label":"I L2","kind":"i","part":"L2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-1],"text":"L1 (100 uH) keeps the input\ncurrent smooth. M1 pulls X\nto ground for 5.2 us of 10\nus (52 %).","explain":true},
+    {"kind":"text","at":[13,-1],"text":"C1 (10 uF) carries the energy across\nand averages Vin + |Vout| = 25 V. D1\nconducts while M1 is off.","explain":true},
+    {"kind":"text","at":[18,15],"text":"L2 keeps the output current smooth.\n|Vout| = Vin x D / (1 - D) = 13 V\nideal, 12.8 V in the run.","explain":true}
   ]
 }

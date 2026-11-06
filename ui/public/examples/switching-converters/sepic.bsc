@@ -32,5 +32,10 @@
     {"label":"V out","kind":"v","at":[28,2]},
     {"label":"I L1","kind":"i","part":"L1"},
     {"label":"I L2","kind":"i","part":"L2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[1,15],"text":"M1 on 5.8 us of 10 us (58 %). L1 charges\nfrom V1 while C1 drives L2.","explain":true},
+    {"kind":"text","at":[11,-1],"text":"C1 (10 uF) averages Vin = 9 V.\nM1 off: L1 and L2 both feed D1,\noutput not inverted.","explain":true},
+    {"kind":"text","at":[17,15],"text":"Vout = Vin x D / (1 - D) = 12.4 V\nideal; 12.2 V in the run. Below 50 %\nduty the output is under Vin.","explain":true}
   ]
 }

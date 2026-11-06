@@ -49,5 +49,11 @@
     {"label":"V sw","kind":"v","at":[19,13]},
     {"label":"V primary","kind":"v","at":[26,21]},
     {"label":"V out","kind":"v","at":[42,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,35],"text":"CA and CB (470 uF) split 48\nV to a 24 V midpoint; RA and\nRB (1 Mohm) balance them.","explain":true},
+    {"kind":"text","at":[20,26],"text":"M1 and M2 take turns: each\nis on 8 us of every 20 us\n(40 %), with 2 us between.\nVGH floats on SW.","explain":true},
+    {"kind":"text","at":[21,15],"text":"C3 (1 uF) blocks DC so the\nprimary sees +-24 V. The\ncentre tap gives +-12 V on\neach half.","explain":true},
+    {"kind":"text","at":[28,8],"text":"D1 and D2 rectify both halves into L1\nand C1. Ideal Vout = 12 V x 0.8 = 9.6\nV; the run gives 9.4 V.","explain":true}
   ]
 }

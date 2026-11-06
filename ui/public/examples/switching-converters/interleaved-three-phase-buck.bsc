@@ -47,5 +47,10 @@
     {"label":"I L1","kind":"i","part":"L1"},
     {"label":"I L2","kind":"i","part":"L2"},
     {"label":"I L3","kind":"i","part":"L3"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,6],"text":"Phase 1: M1 (42 % duty), D1, L1 (22 uH). VG1\nand VG2 start 3.33 us and 6.67 us later:\nthree phases 120 degrees apart.","explain":true},
+    {"kind":"text","at":[33,6],"text":"Phases 2 and 3 are identical, delayed by VG1 and VG2.","explain":true},
+    {"kind":"text","at":[50,5],"text":"RL (1.7 ohm) draws 3 A at 5 V, about 1\nA per phase. The ripple is at 300 kHz\nand much smaller than one phase's.","explain":true}
   ]
 }

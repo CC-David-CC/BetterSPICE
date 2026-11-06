@@ -29,5 +29,9 @@
     {"label":"V out","kind":"v","at":[22,2]},
     {"label":"I L1","kind":"i","part":"L1"},
     {"label":"I D1","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-1],"text":"VG1 turns M1 on for 6 us of\nevery 10 us (60 %). L1 (22\nuH) charges from V1 while M1\nis on.","explain":true},
+    {"kind":"text","at":[1,15],"text":"When M1 opens, L1 current flows through D1\ninto C1 and RL (48 ohm). Ideal Vout = 5 / (1\n- 0.6) = 12.5 V; the run settles near 13 V.","explain":true}
   ]
 }

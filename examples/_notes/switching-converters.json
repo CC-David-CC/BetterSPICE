@@ -1,0 +1,536 @@
+{
+ "bidirectional-half-bridge-converter": [
+  {
+   "at": [
+    16,
+    17
+   ],
+   "text": "VB (24 V, RB 0.1 ohm) is the\nbus. M1 is the high-side and\nM2 the low-side switch of\nthe half-bridge."
+  },
+  {
+   "at": [
+    43,
+    18
+   ],
+   "text": "U1 drives both gates with\n100 ns dead time. DBT and\nCBT bootstrap the high-side\nsupply from VDR (12 V)."
+  },
+  {
+   "at": [
+    40,
+    31
+   ],
+   "text": "U2 turns CTRL into a 100 kHz\nPWM (duty = CTRL); N1 makes\nthe complementary input for\nU1. VC steps 0.45 to 0.55 at\n1.5 ms."
+  },
+  {
+   "at": [
+    19,
+    20
+   ],
+   "text": "L1 joins SW to the 12 V\nbattery (VBAT, RBAT 0.1\nohm). Balance is D = 12 / 24\n= 50 %."
+  },
+  {
+   "at": [
+    25,
+    17
+   ],
+   "text": "Before 1.5 ms (45 %) the\nbattery feeds the bus, I L1\nabout -6.4 A. After (55 %)\nthe bus charges the battery."
+  }
+ ],
+ "boost-5v-to-12v": [
+  {
+   "at": [
+    2,
+    -1
+   ],
+   "text": "VG1 turns M1 on for 6 us of\nevery 10 us (60 %). L1 (22\nuH) charges from V1 while M1\nis on."
+  },
+  {
+   "at": [
+    1,
+    15
+   ],
+   "text": "When M1 opens, L1 current flows through D1\ninto C1 and RL (48 ohm). Ideal Vout = 5 / (1\n- 0.6) = 12.5 V; the run settles near 13 V."
+  }
+ ],
+ "boost-discontinuous-mode": [
+  {
+   "at": [
+    14,
+    21
+   ],
+   "text": "VG gives 50 % duty. L1 is\nonly 4.7 uH, so its current\nreaches 5 A and falls back\nto zero each cycle."
+  },
+  {
+   "at": [
+    14,
+    24
+   ],
+   "text": "With the load only 50 ohm the output climbs\nto about 20 V, not 5 / (1 - 0.5) = 10 V. The\ndiscontinuous-mode formula gives 20.9 V."
+  }
+ ],
+ "buck-12v-to-5v": [
+  {
+   "at": [
+    5,
+    5
+   ],
+   "text": "VG1 sits between gate and\nSW, so M1 keeps 10 V gate-\nsource whatever SW does.\n4.35 us on in 10 us."
+  },
+  {
+   "at": [
+    13,
+    -1
+   ],
+   "text": "D1 carries the L1 current\nwhile M1 is off. Ripple =\n(12 - 5) x 4.35 us / 47 uH =\n0.65 A peak to peak."
+  },
+  {
+   "at": [
+    17,
+    -3
+   ],
+   "text": "0.435 x 12 V = 5.2 V less the\ndrops: 5.04 V into 5 ohm, 1 A."
+  }
+ ],
+ "buck-constant-on-time": [
+  {
+   "at": [
+    14,
+    38
+   ],
+   "text": "U1 fires one on-pulse of 3.5\nus each time FB is under 0.8\nV. CSS sets the soft start,\nRRT is on its timing pin."
+  },
+  {
+   "at": [
+    38,
+    18
+   ],
+   "text": "R1 / R2 divide V out to FB:\n0.8 V x (1 + 52.5k / 10k) =\n5.0 V."
+  },
+  {
+   "at": [
+    18,
+    15
+   ],
+   "text": "S1 is the high-side switch\nopened and closed by GATE;\nD1 freewheels L1."
+  },
+  {
+   "at": [
+    34,
+    23
+   ],
+   "text": "In steady state ton / T = 5 /\n12, so the 3.5 us pulse repeats\nabout every 8 us (125 kHz). It\nslows down at light load."
+  }
+ ],
+ "buck-discontinuous-mode": [
+  {
+   "at": [
+    16,
+    7
+   ],
+   "text": "VG (floating on SW) turns M1\non for 3 us of every 10 us:\nD = 30 %, so D x Vin would\nbe 3.6 V."
+  },
+  {
+   "at": [
+    12,
+    5
+   ],
+   "text": "L1 is only 4.7 uH. Its current falls to zero before\nthe cycle ends, then SW floats and rings."
+  },
+  {
+   "at": [
+    9,
+    24
+   ],
+   "text": "Discontinuous mode lifts the output to 7.3\nV: with RL = 10 ohm, Vout / Vin = 2 / (1 +\nsqrt(1 + 4K / D^2)), K = 2L / (R T)."
+  }
+ ],
+ "buck-hysteretic-control": [
+  {
+   "at": [
+    14,
+    38
+   ],
+   "text": "U1 has no oscillator: it\nswitches on when FB drops\nbelow 0.8 V less half its\nband, off above it."
+  },
+  {
+   "at": [
+    38,
+    18
+   ],
+   "text": "R1 / R2 divide V out to FB:\n0.8 V x (1 + 52.5k / 10k) =\n5.0 V."
+  },
+  {
+   "at": [
+    17,
+    15
+   ],
+   "text": "S1 is the high-side switch driven by\nGATE; D1 freewheels L1."
+  },
+  {
+   "at": [
+    34,
+    24
+   ],
+   "text": "The frequency follows L, C, ESR\nand the band: about 26 kHz here,\nwith a 120 mV output ripple."
+  }
+ ],
+ "buck-module-block": [
+  {
+   "at": [
+    7,
+    15
+   ],
+   "text": "U1 is a behavioural 12 V to 5 V buck: 90 %\nefficient, 1 MHz ripple, 3 A limit, 20 us response."
+  },
+  {
+   "at": [
+    23,
+    0
+   ],
+   "text": "R1 (10 ohm) is a steady 0.5\nA load. Input current = P\nout / (0.9 x 12 V) = 0.23 A."
+  },
+  {
+   "at": [
+    7,
+    -1
+   ],
+   "text": "V2 closes S1 for 5 ms of every 10 ms and adds R2 (5\nohm): 1.5 A in total, 0.69 A drawn at the input."
+  }
+ ],
+ "buck-switch-node-ringing-snubber": [
+  {
+   "at": [
+    9,
+    11
+   ],
+   "text": "LP is the 20 nH loop\ninductance. M1 hard-\nswitches the 1 A of IL\nagainst D1 each\nmicrosecond."
+  },
+  {
+   "at": [
+    14,
+    21
+   ],
+   "text": "D1 is slow (tt 10 ns, 0.3\nnF): at turn-on LP and\nthat capacitance ring at\nabout 20 MHz, SW\novershoots to 21 V."
+  },
+  {
+   "at": [
+    22,
+    11
+   ],
+   "text": "RS 3.3 ohm and\nCS 1 nF damp the\nring (Z0 = 8\nohm). Open SN1\nto see it bare."
+  }
+ ],
+ "cuk": [
+  {
+   "at": [
+    2,
+    -1
+   ],
+   "text": "L1 (100 uH) keeps the input\ncurrent smooth. M1 pulls X\nto ground for 5.2 us of 10\nus (52 %)."
+  },
+  {
+   "at": [
+    13,
+    -1
+   ],
+   "text": "C1 (10 uF) carries the energy across\nand averages Vin + |Vout| = 25 V. D1\nconducts while M1 is off."
+  },
+  {
+   "at": [
+    18,
+    15
+   ],
+   "text": "L2 keeps the output current smooth.\n|Vout| = Vin x D / (1 - D) = 13 V\nideal, 12.8 V in the run."
+  }
+ ],
+ "flyback-rcd-clamp": [
+  {
+   "at": [
+    18,
+    14
+   ],
+   "text": "M1 is on 40 % of the time and T1\n(50 uH, k = 0.97) stores energy.\nWhen M1 opens, leakage spikes\nthe drain to 75 V: D2 charges\nC2, R2 bleeds it."
+  },
+  {
+   "at": [
+    16,
+    22
+   ],
+   "text": "D1 passes the secondary\nto C1 and RL (10 ohm)\nonce M1 is off: 9 V out."
+  }
+ ],
+ "flyback": [
+  {
+   "at": [
+    6,
+    0
+   ],
+   "text": "T1 (200 uH, ratio 1) stores energy while M1 is on\n(3.3 us of 10 us); s1 is grounded so D1 conducts\nwhen M1 is off."
+  },
+  {
+   "at": [
+    3,
+    15
+   ],
+   "text": "D2, C2 and R2 (10k) clamp the leakage spike\non the drain; the clamp returns to V1."
+  },
+  {
+   "at": [
+    15,
+    12
+   ],
+   "text": "Ideal Vout = 24 V x 0.33 /\n0.67 = 11.9 V; the run gives\n11.3 V into 24 ohm."
+  }
+ ],
+ "forward-converter-single-switch": [
+  {
+   "at": [
+    16,
+    24
+   ],
+   "text": "M1 on for 4.5 us of 10 us\n(45 %). While it is on, the\nsecondary passes power\nstraight to D1 and L1."
+  },
+  {
+   "at": [
+    21,
+    15
+   ],
+   "text": "The third winding and D3 return the\nmagnetising energy to V1 when M1 turns\noff. The drain sits near 2 x 48 V = 96\nV, with spikes to about 167 V."
+  },
+  {
+   "at": [
+    17,
+    27
+   ],
+   "text": "RN / CN (47 ohm, 1 nF) damp\nringing. D2 freewheels L1.\nVout = D x 0.5 x 48 V = 10.8\nV ideal; 10.3 V in the run."
+  }
+ ],
+ "half-bridge-converter": [
+  {
+   "at": [
+    6,
+    35
+   ],
+   "text": "CA and CB (470 uF) split 48\nV to a 24 V midpoint; RA and\nRB (1 Mohm) balance them."
+  },
+  {
+   "at": [
+    20,
+    26
+   ],
+   "text": "M1 and M2 take turns: each\nis on 8 us of every 20 us\n(40 %), with 2 us between.\nVGH floats on SW."
+  },
+  {
+   "at": [
+    21,
+    15
+   ],
+   "text": "C3 (1 uF) blocks DC so the\nprimary sees +-24 V. The\ncentre tap gives +-12 V on\neach half."
+  },
+  {
+   "at": [
+    28,
+    8
+   ],
+   "text": "D1 and D2 rectify both halves into L1\nand C1. Ideal Vout = 12 V x 0.8 = 9.6\nV; the run gives 9.4 V."
+  }
+ ],
+ "interleaved-three-phase-buck": [
+  {
+   "at": [
+    9,
+    6
+   ],
+   "text": "Phase 1: M1 (42 % duty), D1, L1 (22 uH). VG1\nand VG2 start 3.33 us and 6.67 us later:\nthree phases 120 degrees apart."
+  },
+  {
+   "at": [
+    33,
+    6
+   ],
+   "text": "Phases 2 and 3 are identical, delayed by VG1 and VG2."
+  },
+  {
+   "at": [
+    50,
+    5
+   ],
+   "text": "RL (1.7 ohm) draws 3 A at 5 V, about 1\nA per phase. The ripple is at 300 kHz\nand much smaller than one phase's."
+  }
+ ],
+ "inverting-buck-boost": [
+  {
+   "at": [
+    3,
+    9
+   ],
+   "text": "M1 on for 5.2 us of 10 us\n(52 %) charges L1 from 12 V.\nVG1 floats on SW."
+  },
+  {
+   "at": [
+    13,
+    -1
+   ],
+   "text": "M1 off: L1 pushes current from\nground up through D1, so the\noutput node goes below ground."
+  },
+  {
+   "at": [
+    13,
+    -3
+   ],
+   "text": "|Vout| = Vin x D / (1 - D) = 13 V\nideal, 12.7 V in the run (RL 24 ohm)."
+  }
+ ],
+ "led-driver-buck-constant-current": [
+  {
+   "at": [
+    18,
+    25
+   ],
+   "text": "V1 sweeps 20 V to 28 V at 1\nkHz: the current must not\nfollow it."
+  },
+  {
+   "at": [
+    32,
+    17
+   ],
+   "text": "U1 opens S1 when V sense\nreaches 0.2 V (0.5 A in RS)\nand closes it again at a\nlower threshold."
+  },
+  {
+   "at": [
+    32,
+    14
+   ],
+   "text": "L1 (100 uH) swings between\n0.25 A and 0.5 A, average\n0.4 A. C1 smooths the LED\ncurrent."
+  },
+  {
+   "at": [
+    32,
+    8
+   ],
+   "text": "Three white LEDs in series\nwith RS (0.4 ohm): the\naverage current is 0.4 A."
+  }
+ ],
+ "phase-shift-full-bridge": [
+  {
+   "at": [
+    7,
+    17
+   ],
+   "text": "Left leg MA / MB: 50 % duty\neach, 10 us apart, VGA / VGB\nare floating gate drives."
+  },
+  {
+   "at": [
+    14,
+    23
+   ],
+   "text": "Right leg MC / MD: the same,\ndelayed by 3 us of 20 us =\n54 degrees. That delay is\nthe control."
+  },
+  {
+   "at": [
+    26,
+    24
+   ],
+   "text": "LK (5 uH) is the series\nleakage inductance. Power\nflows only while diagonal\nswitches overlap."
+  },
+  {
+   "at": [
+    35,
+    9
+   ],
+   "text": "D1 to D4 form a bridge rectifier into\nL1 and C1: 8.9 V into 10 ohm."
+  }
+ ],
+ "push-pull-converter": [
+  {
+   "at": [
+    21,
+    13
+   ],
+   "text": "The centre tap sits on 12 V; M1 and M2 each\npull one end to ground, so the core is\ndriven both ways. RN / CN (33 ohm, 1 nF)\ndamp drain ringing."
+  },
+  {
+   "at": [
+    21,
+    17
+   ],
+   "text": "Each gate is on 8 us of every 20 us (40 %,\n50 kHz). 2 us of dead time between them\nkeeps the core out of saturation."
+  },
+  {
+   "at": [
+    21,
+    24
+   ],
+   "text": "D1 to D4 form a bridge\nrectifier into L1 and C1; 13.7\nV into 10 ohm."
+  }
+ ],
+ "sepic": [
+  {
+   "at": [
+    1,
+    15
+   ],
+   "text": "M1 on 5.8 us of 10 us (58 %). L1 charges\nfrom V1 while C1 drives L2."
+  },
+  {
+   "at": [
+    11,
+    -1
+   ],
+   "text": "C1 (10 uF) averages Vin = 9 V.\nM1 off: L1 and L2 both feed D1,\noutput not inverted."
+  },
+  {
+   "at": [
+    17,
+    15
+   ],
+   "text": "Vout = Vin x D / (1 - D) = 12.4 V\nideal; 12.2 V in the run. Below 50 %\nduty the output is under Vin."
+  }
+ ],
+ "sync-buck": [
+  {
+   "at": [
+    3,
+    4
+   ],
+   "text": "M1 is on 4.3 us of 10\nus. VG1 floats on SW."
+  },
+  {
+   "at": [
+    16,
+    4
+   ],
+   "text": "M2 turns on 100 ns\nafter M1 turns off\nand off 200 ns\nbefore M1 turns on\nagain."
+  },
+  {
+   "at": [
+    16,
+    9
+   ],
+   "text": "In the dead times\nthe body diode of\nM2 carries L1: SW\ndips just under 0\nV."
+  }
+ ],
+ "two-phase-buck": [
+  {
+   "at": [
+    12,
+    -2
+   ],
+   "text": "Phase 1: M1, D1, L1 (47 uH).\n43.5 % duty gives 0.65 A\nripple per inductor."
+  },
+  {
+   "at": [
+    3,
+    15
+   ],
+   "text": "Phase 2 is identical but VG2 starts 5 us later (180 degrees)."
+  },
+  {
+   "at": [
+    22,
+    -2
+   ],
+   "text": "The two currents add into RL\n(2.5 ohm, 2 A at 5 V). The\nload ripple is smaller and\nat 200 kHz."
+  }
+ ]
+}

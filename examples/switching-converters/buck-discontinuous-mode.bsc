@@ -30,5 +30,10 @@
     {"label":"V sw","kind":"v","at":[15,13]},
     {"label":"V out","kind":"v","at":[25,11]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,7],"text":"VG (floating on SW) turns M1\non for 3 us of every 10 us:\nD = 30 %, so D x Vin would\nbe 3.6 V.","explain":true},
+    {"kind":"text","at":[12,5],"text":"L1 is only 4.7 uH. Its current falls to zero before\nthe cycle ends, then SW floats and rings.","explain":true},
+    {"kind":"text","at":[9,24],"text":"Discontinuous mode lifts the output to 7.3\nV: with RL = 10 ohm, Vout / Vin = 2 / (1 +\nsqrt(1 + 4K / D^2)), K = 2L / (R T).","explain":true}
   ]
 }

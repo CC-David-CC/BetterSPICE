@@ -30,5 +30,10 @@
     {"label":"V out","kind":"v","at":[26,2]},
     {"label":"I L1","kind":"i","part":"L1"},
     {"label":"I M2","kind":"i","part":"M2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[4,5],"text":"M1 is on 4.3 us of 10 us. VG1\nfloats on SW.","explain":true},
+    {"kind":"text","at":[16,4],"text":"M2 turns on 100 ns\nafter M1 turns off\nand off 200 ns\nbefore M1 turns on\nagain.","explain":true},
+    {"kind":"text","at":[16,9],"text":"In the dead times\nthe body diode of\nM2 carries L1: SW\ndips just under 0\nV.","explain":true}
   ]
 }

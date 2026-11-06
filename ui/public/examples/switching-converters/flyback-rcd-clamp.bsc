@@ -38,5 +38,9 @@
     {"label":"V clamp","kind":"v","at":[16,11]},
     {"label":"V out","kind":"v","at":[24,19]},
     {"label":"I M1","kind":"i","part":"M1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,14],"text":"M1 is on 40 % of the time and T1\n(50 uH, k = 0.97) stores energy.\nWhen M1 opens, leakage spikes\nthe drain to 75 V: D2 charges\nC2, R2 bleeds it.","explain":true},
+    {"kind":"text","at":[16,22],"text":"D1 passes the secondary\nto C1 and RL (10 ohm)\nonce M1 is off: 9 V out.","explain":true}
   ]
 }

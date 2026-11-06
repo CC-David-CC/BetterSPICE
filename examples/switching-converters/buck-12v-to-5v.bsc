@@ -29,5 +29,10 @@
     {"label":"V out","kind":"v","at":[26,2]},
     {"label":"I L1","kind":"i","part":"L1"},
     {"label":"I D1","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[5,5],"text":"VG1 sits between gate and\nSW, so M1 keeps 10 V gate-\nsource whatever SW does.\n4.35 us on in 10 us.","explain":true},
+    {"kind":"text","at":[13,-1],"text":"D1 carries the L1 current\nwhile M1 is off. Ripple =\n(12 - 5) x 4.35 us / 47 uH =\n0.65 A peak to peak.","explain":true},
+    {"kind":"text","at":[17,-3],"text":"0.435 x 12 V = 5.2 V less the\ndrops: 5.04 V into 5 ohm, 1 A.","explain":true}
   ]
 }

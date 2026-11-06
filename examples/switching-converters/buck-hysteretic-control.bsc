@@ -52,5 +52,11 @@
     {"label":"V sw","kind":"v","at":[19,11]},
     {"label":"V gate","kind":"v","at":[20,29]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,38],"text":"U1 has no oscillator: it\nswitches on when FB drops\nbelow 0.8 V less half its\nband, off above it.","explain":true},
+    {"kind":"text","at":[38,18],"text":"R1 / R2 divide V out to FB:\n0.8 V x (1 + 52.5k / 10k) =\n5.0 V.","explain":true},
+    {"kind":"text","at":[17,15],"text":"S1 is the high-side switch driven by\nGATE; D1 freewheels L1.","explain":true},
+    {"kind":"text","at":[34,24],"text":"The frequency follows L, C, ESR\nand the band: about 26 kHz here,\nwith a 120 mV output ripple.","explain":true}
   ]
 }

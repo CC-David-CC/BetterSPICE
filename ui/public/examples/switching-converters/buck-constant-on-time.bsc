@@ -52,5 +52,11 @@
     {"label":"V sw","kind":"v","at":[19,11]},
     {"label":"V gate","kind":"v","at":[20,29]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,38],"text":"U1 fires one on-pulse of 3.5\nus each time FB is under 0.8\nV. CSS sets the soft start,\nRRT is on its timing pin.","explain":true},
+    {"kind":"text","at":[38,18],"text":"R1 / R2 divide V out to FB:\n0.8 V x (1 + 52.5k / 10k) =\n5.0 V.","explain":true},
+    {"kind":"text","at":[18,15],"text":"S1 is the high-side switch\nopened and closed by GATE;\nD1 freewheels L1.","explain":true},
+    {"kind":"text","at":[34,23],"text":"In steady state ton / T = 5 /\n12, so the 3.5 us pulse repeats\nabout every 8 us (125 kHz). It\nslows down at light load.","explain":true}
   ]
 }

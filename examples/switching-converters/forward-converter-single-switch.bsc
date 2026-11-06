@@ -44,5 +44,10 @@
     {"label":"V x","kind":"v","at":[24,20]},
     {"label":"V out","kind":"v","at":[32,20]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,24],"text":"M1 on for 4.5 us of 10 us\n(45 %). While it is on, the\nsecondary passes power\nstraight to D1 and L1.","explain":true},
+    {"kind":"text","at":[21,15],"text":"The third winding and D3 return the\nmagnetising energy to V1 when M1 turns\noff. The drain sits near 2 x 48 V = 96\nV, with spikes to about 167 V.","explain":true},
+    {"kind":"text","at":[17,27],"text":"RN / CN (47 ohm, 1 nF) damp\nringing. D2 freewheels L1.\nVout = D x 0.5 x 48 V = 10.8\nV ideal; 10.3 V in the run.","explain":true}
   ]
 }

@@ -27,5 +27,10 @@
     {"label":"V out","kind":"v","at":[20,2]},
     {"label":"I in","kind":"i","part":"V1"},
     {"label":"I load step","kind":"i","part":"R2"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,15],"text":"U1 is a behavioural 12 V to 5 V buck: 90 %\nefficient, 1 MHz ripple, 3 A limit, 20 us response.","explain":true},
+    {"kind":"text","at":[23,0],"text":"R1 (10 ohm) is a steady 0.5\nA load. Input current = P\nout / (0.9 x 12 V) = 0.23 A.","explain":true},
+    {"kind":"text","at":[7,-1],"text":"V2 closes S1 for 5 ms of every 10 ms and adds R2 (5\nohm): 1.5 A in total, 0.69 A drawn at the input.","explain":true}
   ]
 }

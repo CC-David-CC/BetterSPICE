@@ -54,5 +54,11 @@
     {"label":"V right leg","kind":"v","at":[24,13]},
     {"label":"V out","kind":"v","at":[50,11]},
     {"label":"I leakage","kind":"i","part":"LK"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,17],"text":"Left leg MA / MB: 50 % duty\neach, 10 us apart, VGA / VGB\nare floating gate drives.","explain":true},
+    {"kind":"text","at":[14,23],"text":"Right leg MC / MD: the same,\ndelayed by 3 us of 20 us =\n54 degrees. That delay is\nthe control.","explain":true},
+    {"kind":"text","at":[26,24],"text":"LK (5 uH) is the series\nleakage inductance. Power\nflows only while diagonal\nswitches overlap.","explain":true},
+    {"kind":"text","at":[35,9],"text":"D1 to D4 form a bridge rectifier into\nL1 and C1: 8.9 V into 10 ohm.","explain":true}
   ]
 }

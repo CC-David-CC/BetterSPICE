@@ -32,5 +32,10 @@
   "probes": [
     {"label":"V sw","kind":"v","at":[17,19]},
     {"label":"V drain","kind":"v","at":[12,9]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[9,11],"text":"LP is the 20 nH loop\ninductance. M1 hard-\nswitches the 1 A of IL\nagainst D1 each\nmicrosecond.","explain":true},
+    {"kind":"text","at":[14,21],"text":"D1 is slow (tt 10 ns, 0.3\nnF): at turn-on LP and\nthat capacitance ring at\nabout 20 MHz, SW\novershoots to 21 V.","explain":true},
+    {"kind":"text","at":[22,11],"text":"RS 3.3 ohm and\nCS 1 nF damp the\nring (Z0 = 8\nohm). Open SN1\nto see it bare.","explain":true}
   ]
 }

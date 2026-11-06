@@ -33,5 +33,10 @@
     {"label":"V out","kind":"v","at":[28,6]},
     {"label":"I primary","kind":"i","part":"M1"},
     {"label":"I D1","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[6,0],"text":"T1 (200 uH, ratio 1) stores energy while M1 is on\n(3.3 us of 10 us); s1 is grounded so D1 conducts\nwhen M1 is off.","explain":true},
+    {"kind":"text","at":[3,15],"text":"D2, C2 and R2 (10k) clamp the leakage spike\non the drain; the clamp returns to V1.","explain":true},
+    {"kind":"text","at":[15,12],"text":"Ideal Vout = 24 V x 0.33 /\n0.67 = 11.9 V; the run gives\n11.3 V into 24 ohm.","explain":true}
   ]
 }

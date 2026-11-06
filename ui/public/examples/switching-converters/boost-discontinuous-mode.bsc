@@ -30,5 +30,9 @@
     {"label":"V drain","kind":"v","at":[12,9]},
     {"label":"V out","kind":"v","at":[20,9]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[14,21],"text":"VG gives 50 % duty. L1 is\nonly 4.7 uH, so its current\nreaches 5 A and falls back\nto zero each cycle.","explain":true},
+    {"kind":"text","at":[14,24],"text":"With the load only 50 ohm the output climbs\nto about 20 V, not 5 / (1 - 0.5) = 10 V. The\ndiscontinuous-mode formula gives 20.9 V.","explain":true}
   ]
 }

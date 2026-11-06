@@ -28,5 +28,10 @@
     {"label":"V SW","kind":"v","at":[12,2]},
     {"label":"V out","kind":"v","at":[24,2]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,9],"text":"M1 on for 5.2 us of 10 us\n(52 %) charges L1 from 12 V.\nVG1 floats on SW.","explain":true},
+    {"kind":"text","at":[13,-1],"text":"M1 off: L1 pushes current from\nground up through D1, so the\noutput node goes below ground.","explain":true},
+    {"kind":"text","at":[13,-3],"text":"|Vout| = Vin x D / (1 - D) = 13 V\nideal, 12.7 V in the run (RL 24 ohm).","explain":true}
   ]
 }

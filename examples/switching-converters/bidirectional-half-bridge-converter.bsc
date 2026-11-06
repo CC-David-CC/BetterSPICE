@@ -54,5 +54,12 @@
     {"label":"V bus","kind":"v","at":[8,13]},
     {"label":"V ctrl","kind":"v","at":[39,36]},
     {"label":"I L1","kind":"i","part":"L1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,17],"text":"VB (24 V, RB 0.1 ohm) is the\nbus. M1 is the high-side and\nM2 the low-side switch of\nthe half-bridge.","explain":true},
+    {"kind":"text","at":[43,18],"text":"U1 drives both gates with\n100 ns dead time. DBT and\nCBT bootstrap the high-side\nsupply from VDR (12 V).","explain":true},
+    {"kind":"text","at":[40,31],"text":"U2 turns CTRL into a 100 kHz\nPWM (duty = CTRL); N1 makes\nthe complementary input for\nU1. VC steps 0.45 to 0.55 at\n1.5 ms.","explain":true},
+    {"kind":"text","at":[19,20],"text":"L1 joins SW to the 12 V\nbattery (VBAT, RBAT 0.1\nohm). Balance is D = 12 / 24\n= 50 %.","explain":true},
+    {"kind":"text","at":[25,17],"text":"Before 1.5 ms (45 %) the\nbattery feeds the bus, I L1\nabout -6.4 A. After (55 %)\nthe bus charges the battery.","explain":true}
   ]
 }

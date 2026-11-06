@@ -40,5 +40,11 @@
     {"label":"V sense","kind":"v","at":[18,21]},
     {"label":"I L1","kind":"i","part":"L1"},
     {"label":"I RS","kind":"i","part":"RS"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[18,25],"text":"V1 sweeps 20 V to 28 V at 1\nkHz: the current must not\nfollow it.","explain":true},
+    {"kind":"text","at":[32,17],"text":"U1 opens S1 when V sense\nreaches 0.2 V (0.5 A in RS)\nand closes it again at a\nlower threshold.","explain":true},
+    {"kind":"text","at":[32,14],"text":"L1 (100 uH) swings between\n0.25 A and 0.5 A, average\n0.4 A. C1 smooths the LED\ncurrent.","explain":true},
+    {"kind":"text","at":[32,8],"text":"Three white LEDs in series\nwith RS (0.4 ohm): the\naverage current is 0.4 A.","explain":true}
   ]
 }
