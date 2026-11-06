@@ -26,5 +26,8 @@
     {"label":"V out","kind":"v","at":[24,6]},
     {"label":"V C1","kind":"v","at":[10,5]},
     {"label":"V threshold","kind":"v","at":[14,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,12],"text":"R1, R2 (10 k) set the\nthreshold at half of VOUT\n(+-6.6 V). R (10 k) and\nC1 (100 nF) charge to it:\n451 Hz in the sim.","explain":true}
   ]
 }

@@ -27,5 +27,9 @@
   "probes": [
     {"label":"V square","kind":"v","at":[14,18]},
     {"label":"V triangle","kind":"v","at":[13,27]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[10.5,11.5],"text":"U1 is a Schmitt trigger (SQUARE, +-15 V). It\nflips when the triangle reaches +-(R2/R1) x 15\nV = +-5 V.","explain":true},
+    {"kind":"text","at":[9,21.5],"text":"U2, R3 (10 k) and C1 (47 nF) integrate the square wave into\nthe TRIANGLE. 1.57 kHz in the sim.","explain":true}
   ]
 }

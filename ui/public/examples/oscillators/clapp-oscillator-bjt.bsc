@@ -41,5 +41,10 @@
     {"label":"V collector","kind":"v","at":[23,19]},
     {"label":"V emitter","kind":"v","at":[23,23]},
     {"label":"V tank","kind":"v","at":[32,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[38,12],"text":"Tank: L1 (25 uH) in series with C3\n(100 pF). C1, C2 (1 nF) only tap the\nfeedback, so f is set mostly by L1\nand C3: 3.5 MHz (sim 3.49 MHz, about\n20 V peak).","explain":true},
+    {"kind":"text","at":[9,26],"text":"R1 47 k and R2 15 k bias the base;\nCB (100 nF) grounds it for RF.","explain":true},
+    {"kind":"text","at":[13,9.3],"text":"RFC (1 mH) feeds the\ncollector from VCC and\nblocks the RF.","explain":true}
   ]
 }

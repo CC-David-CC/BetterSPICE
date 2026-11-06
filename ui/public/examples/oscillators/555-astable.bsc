@@ -32,5 +32,10 @@
     {"label":"V C1","kind":"v","at":[6,10]},
     {"label":"V out","kind":"v","at":[20,10]},
     {"label":"I LED","kind":"i","part":"D1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[21,3],"text":"RA 1 k, RB 10 k, C1 100 nF set f = 1.44/((RA+2RB)C1):\nabout 680 Hz (sim), OUT high 52 % of the time.\nC1 swings 3 V to 6 V (1/3 to 2/3 of 9 V).","explain":true},
+    {"kind":"text","at":[21,12],"text":"R1 (470 R) limits\nthe LED D1 on OUT.","explain":true},
+    {"kind":"text","at":[18.5,17.5],"text":"C2 (10 nF) decouples\nthe control pin.","explain":true}
   ]
 }

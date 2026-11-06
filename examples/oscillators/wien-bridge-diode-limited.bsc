@@ -34,5 +34,8 @@
   "probes": [
     {"label":"V out","kind":"v","at":[21,24]},
     {"label":"V p","kind":"v","at":[15,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[15,28],"text":"R1 C1 / R2 C2 (10 k, 16 nF) set 1 kHz (sim 990 Hz).\nGain 1 + (RF1 + RF2)/RG = 3.2 starts it; D1, D2 shunt\nRF2 as the swing grows, so it settles at 1.6 V peak.","explain":true}
   ]
 }

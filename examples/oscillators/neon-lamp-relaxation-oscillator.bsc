@@ -26,5 +26,8 @@
   "probes": [
     {"label":"V cap","kind":"v","at":[8,13]},
     {"label":"V load","kind":"v","at":[16,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[20,14],"text":"R1 (10 M) charges C1 (1 nF) from 150 V, tau = 10 ms.\nG1 fires at about 105 V and drops C1 to about 82 V;\nRL (1 k) sees the discharge pulse. 246 Hz in the sim.","explain":true}
   ]
 }

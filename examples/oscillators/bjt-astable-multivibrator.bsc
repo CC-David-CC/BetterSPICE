@@ -41,5 +41,9 @@
     {"label":"V c2","kind":"v","at":[12,31]},
     {"label":"V b1","kind":"v","at":[8,33]},
     {"label":"V b2","kind":"v","at":[16,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[27,12],"text":"Q1 and Q2 take turns: each collector drives the other\nbase through CA / CB (1 uF), which recharge through\nRB1 47 k and RB2 51 k, about 0.69 R C = 33 ms per half.\nSim: about 14 Hz.","explain":true},
+    {"kind":"text","at":[27,24],"text":"RC1, RC2 (470 R) are the collector loads.\nC1 and C2 are complementary square waves, 0 to 5 V.","explain":true}
   ]
 }

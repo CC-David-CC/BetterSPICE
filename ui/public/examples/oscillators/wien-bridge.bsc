@@ -40,5 +40,8 @@
   "probes": [
     {"label":"V out","kind":"v","at":[34,9]},
     {"label":"V in+","kind":"v","at":[20,8]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[29,3],"text":"R1 C1 / R2 C2 (10 k, 16 nF)\nset f = 1 kHz (sim 986 Hz).\nGain 1 + (RF1 + RF2)/RG = 3.5\nstarts the oscillation; D1, D2\nshunt RF2 as the swing grows\nand bring the gain to 3. VOUT\nsettles at about 3.2 V peak.","explain":true}
   ]
 }

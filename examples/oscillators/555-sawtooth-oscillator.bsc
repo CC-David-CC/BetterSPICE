@@ -39,5 +39,9 @@
     {"label":"V ramp","kind":"v","at":[15,19]},
     {"label":"V out","kind":"v","at":[28,21]},
     {"label":"I charge","kind":"i","part":"CC"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[31,14],"text":"Q1 (PNP) is a current source: the RB1/RB2 divider puts its\nemitter at 9.1 V and RE (2.9 k) sets about 1 mA, so CC\n(100 nF) charges as a straight ramp instead of an exponential.","explain":true},
+    {"kind":"text","at":[31,22],"text":"U1 discharges CC at 2/3 of 12 V (8 V) and releases it\nat 1/3 (4 V): the ramp runs 3.8 V to 8 V at about 2.3 kHz.","explain":true}
   ]
 }

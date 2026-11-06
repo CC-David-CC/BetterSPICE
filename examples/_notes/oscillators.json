@@ -1,0 +1,305 @@
+{
+ "555-astable": [
+  {
+   "at": [
+    21,
+    3
+   ],
+   "text": "RA 1 k, RB 10 k, C1 100 nF set f = 1.44/((RA+2RB)C1):\nabout 680 Hz (sim), OUT high 52 % of the time.\nC1 swings 3 V to 6 V (1/3 to 2/3 of 9 V)."
+  },
+  {
+   "at": [
+    21,
+    12
+   ],
+   "text": "R1 (470 R) limits\nthe LED D1 on OUT."
+  },
+  {
+   "at": [
+    18.5,
+    17.5
+   ],
+   "text": "C2 (10 nF) decouples\nthe control pin."
+  }
+ ],
+ "555-low-duty-astable": [
+  {
+   "at": [
+    31,
+    10
+   ],
+   "text": "D1 bypasses RB while CT charges: the charge path is RA\nonly (1 k), so OUT is high only about 10 us. Discharge\ngoes through RB (10 k) alone, about 70 us."
+  },
+  {
+   "at": [
+    31,
+    16
+   ],
+   "text": "Result: about 12.4 kHz at 12 % duty (CT 10 nF). The diode\ndrop makes the high time longer than 0.69 RA CT."
+  }
+ ],
+ "555-monostable": [
+  {
+   "at": [
+    21,
+    3
+   ],
+   "text": "V2 pulls TRIG low for 1 ms every 300 ms. OUT then stays\nhigh while C1 (10 uF) charges through R1 (10 k) to\n2/3 of 9 V: about 110 ms (1.1 R C, same in the sim).\nThen C1 is dumped and OUT goes low."
+  }
+ ],
+ "555-sawtooth-oscillator": [
+  {
+   "at": [
+    31,
+    14
+   ],
+   "text": "Q1 (PNP) is a current source: the RB1/RB2 divider puts its\nemitter at 9.1 V and RE (2.9 k) sets about 1 mA, so CC\n(100 nF) charges as a straight ramp instead of an exponential."
+  },
+  {
+   "at": [
+    31,
+    22
+   ],
+   "text": "U1 discharges CC at 2/3 of 12 V (8 V) and releases it\nat 1/3 (4 V): the ramp runs 3.8 V to 8 V at about 2.3 kHz."
+  }
+ ],
+ "555-schmitt-trigger": [
+  {
+   "at": [
+    23,
+    9
+   ],
+   "text": "Trigger and threshold are tied together: OUT goes\nhigh below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V),\nso 1.7 V of hysteresis cleans up the input."
+  },
+  {
+   "at": [
+    23,
+    24
+   ],
+   "text": "IN is V1 (1 kHz, +-1.8 V around 2.5 V)\nplus V2 (23 kHz noise, +-0.2 V). OUT is inverted\nand high at 3.3 V."
+  }
+ ],
+ "555-voltage-controlled-oscillator": [
+  {
+   "at": [
+    31,
+    10
+   ],
+   "text": "Normal astable: RA 10 k, RB 10 k, CT 10 nF, about 4.8 kHz."
+  },
+  {
+   "at": [
+    31,
+    24
+   ],
+   "text": "VB (8 V) plus VM (50 Hz, +-2 V) drives the CONTROL pin\nbetween 6 V and 10 V, moving the thresholds, so the\nfrequency swings between about 3.1 and 6.6 kHz."
+  }
+ ],
+ "bjt-astable-multivibrator": [
+  {
+   "at": [
+    27,
+    12
+   ],
+   "text": "Q1 and Q2 take turns: each collector drives the other\nbase through CA / CB (1 uF), which recharge through\nRB1 47 k and RB2 51 k, about 0.69 R C = 33 ms per half.\nSim: about 14 Hz."
+  },
+  {
+   "at": [
+    27,
+    24
+   ],
+   "text": "RC1, RC2 (470 R) are the collector loads.\nC1 and C2 are complementary square waves, 0 to 5 V."
+  }
+ ],
+ "bjt-bistable-flip-flop": [
+  {
+   "at": [
+    16,
+    8.3
+   ],
+   "text": "Q1 and Q2 are cross-coupled through RF1 and RF2 (10 k): one\nis on, the other off, and the state is held. A SET pulse at\n20 ms turns Q1 on; a RESET pulse at 60 ms turns Q2 on."
+  },
+  {
+   "at": [
+    18,
+    22.5
+   ],
+   "text": "C1 low = Q1 on.\nC2 low = Q2 on."
+  }
+ ],
+ "bjt-monostable-multivibrator": [
+  {
+   "at": [
+    28,
+    14
+   ],
+   "text": "Q2 normally conducts through RB2 (100 k). A negative\nedge from VT (through RT, C1) turns Q2 off and Q1 on;\nC2 (1 uF) holds Q2 off while it recharges through RB2:\none pulse on OUT, about 76 ms in the sim."
+  }
+ ],
+ "clapp-oscillator-bjt": [
+  {
+   "at": [
+    38,
+    12
+   ],
+   "text": "Tank: L1 (25 uH) in series with C3\n(100 pF). C1, C2 (1 nF) only tap the\nfeedback, so f is set mostly by L1\nand C3: 3.5 MHz (sim 3.49 MHz, about\n20 V peak)."
+  },
+  {
+   "at": [
+    9,
+    26
+   ],
+   "text": "R1 47 k and R2 15 k bias the base;\nCB (100 nF) grounds it for RF."
+  },
+  {
+   "at": [
+    13,
+    9.3
+   ],
+   "text": "RFC (1 mH) feeds the\ncollector from VCC and\nblocks the RF."
+  }
+ ],
+ "colpitts-oscillator-bjt": [
+  {
+   "at": [
+    38,
+    12
+   ],
+   "text": "Tank: L1 (10 uH) with C1 and C2 (5.1\nnF each) in series resonates at 1\nMHz (sim 1.00 MHz). The C1/C2\ndivider feeds part of the collector\nswing back to the emitter."
+  },
+  {
+   "at": [
+    9,
+    26
+   ],
+   "text": "R1 47 k and R2 15 k bias the base;\nCB (2.2 nF) grounds it for RF."
+  },
+  {
+   "at": [
+    28.5,
+    13.3
+   ],
+   "text": "CO (100 pF) takes\nOUT to RL (100 k)."
+  }
+ ],
+ "diac-relaxation-oscillator": [
+  {
+   "at": [
+    19,
+    14
+   ],
+   "text": "R1 (470 k) charges C1 (22 nF) from 50 V. At 32 V the\ndiac breaks over and dumps C1 into RL (100 R): a pulse\nof about 5 V. C1 falls to about 26 V and it restarts,\n330 times a second."
+  }
+ ],
+ "hartley-oscillator-bjt": [
+  {
+   "at": [
+    27,
+    10
+   ],
+   "text": "Tank: L1 + L2 (5 uH each) in series with CT (2.53 nF),\nabout 1 MHz (sim 1.00 MHz). The tap joins VCC, so the\ntwo ends swing in antiphase; Q1 supplies the extra\n180 degrees."
+  },
+  {
+   "at": [
+    27,
+    32
+   ],
+   "text": "R1, R2 bias the base; RE and CE (100 nF)\nset and bypass the emitter."
+  }
+ ],
+ "joule-thief": [
+  {
+   "at": [
+    27,
+    10
+   ],
+   "text": "T1's base winding feeds back to keep Q1 on until the\ncurrent peaks; the collapsing field then kicks the\ncollector up to 5 V, above the 1.2 V battery, and\nlights LED1 in pulses about every 0.3 ms.\nR1 (1 k) limits the base current."
+  }
+ ],
+ "neon-lamp-relaxation-oscillator": [
+  {
+   "at": [
+    20,
+    14
+   ],
+   "text": "R1 (10 M) charges C1 (1 nF) from 150 V, tau = 10 ms.\nG1 fires at about 105 V and drops C1 to about 82 V;\nRL (1 k) sees the discharge pulse. 246 Hz in the sim."
+  }
+ ],
+ "opamp-relaxation": [
+  {
+   "at": [
+    16,
+    12
+   ],
+   "text": "R1, R2 (10 k) set the\nthreshold at half of VOUT\n(+-6.6 V). R (10 k) and\nC1 (100 nF) charge to it:\n451 Hz in the sim."
+  }
+ ],
+ "rc-phase-shift": [
+  {
+   "at": [
+    7,
+    13.5
+   ],
+   "text": "C1..C3 with R1..R3 (10 nF, 10 k) shift the phase by 180\ndegrees near 620 Hz (formula 650 Hz). U1 with RF (330 k)\ninverts with gain 33 and makes up the loss."
+  }
+ ],
+ "ring-oscillator": [
+  {
+   "at": [
+    3,
+    6.5
+   ],
+   "text": "Three inverters N1..N3 in a\nloop have no stable state,\nso the ring oscillates."
+  },
+  {
+   "at": [
+    31.5,
+    6
+   ],
+   "text": "R and C after each\ninverter slow the edge:\n34 kHz, nodes swing\n0.9 V to 4.1 V."
+  }
+ ],
+ "triangle-square-function-generator": [
+  {
+   "at": [
+    10.5,
+    11.5
+   ],
+   "text": "U1 is a Schmitt trigger (SQUARE, +-15 V). It\nflips when the triangle reaches +-(R2/R1) x 15\nV = +-5 V."
+  },
+  {
+   "at": [
+    9,
+    21.5
+   ],
+   "text": "U2, R3 (10 k) and C1 (47 nF) integrate the square wave into\nthe TRIANGLE. 1.57 kHz in the sim."
+  }
+ ],
+ "vco-block-voltage-to-frequency": [
+  {
+   "at": [
+    8,
+    16
+   ],
+   "text": "V1: a 50 Hz sawtooth, 0 to 4 V, is the control.\nX1 outputs 5 V pulses at 1 kHz plus 1 kHz per volt:\nfrom 1 kHz up to about 5 kHz at the top of the sweep."
+  }
+ ],
+ "wien-bridge-diode-limited": [
+  {
+   "at": [
+    15,
+    28
+   ],
+   "text": "R1 C1 / R2 C2 (10 k, 16 nF) set 1 kHz (sim 990 Hz).\nGain 1 + (RF1 + RF2)/RG = 3.2 starts it; D1, D2 shunt\nRF2 as the swing grows, so it settles at 1.6 V peak."
+  }
+ ],
+ "wien-bridge": [
+  {
+   "at": [
+    29,
+    3
+   ],
+   "text": "R1 C1 / R2 C2 (10 k, 16 nF)\nset f = 1 kHz (sim 986 Hz).\nGain 1 + (RF1 + RF2)/RG = 3.5\nstarts the oscillation; D1, D2\nshunt RF2 as the swing grows\nand bring the gain to 3. VOUT\nsettles at about 3.2 V peak."
+  }
+ ]
+}

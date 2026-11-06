@@ -39,5 +39,9 @@
     {"label":"V collector","kind":"v","at":[21,29]},
     {"label":"V feedback","kind":"v","at":[10,31]},
     {"label":"V base","kind":"v","at":[12,25]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[27,10],"text":"Tank: L1 + L2 (5 uH each) in series with CT (2.53 nF),\nabout 1 MHz (sim 1.00 MHz). The tap joins VCC, so the\ntwo ends swing in antiphase; Q1 supplies the extra\n180 degrees.","explain":true},
+    {"kind":"text","at":[27,32],"text":"R1, R2 bias the base; RE and CE (100 nF)\nset and bypass the emitter.","explain":true}
   ]
 }

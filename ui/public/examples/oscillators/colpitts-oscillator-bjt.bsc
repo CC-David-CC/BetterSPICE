@@ -41,5 +41,10 @@
     {"label":"V collector","kind":"v","at":[23,19]},
     {"label":"V emitter","kind":"v","at":[23,23]},
     {"label":"V out","kind":"v","at":[32,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[38,12],"text":"Tank: L1 (10 uH) with C1 and C2 (5.1\nnF each) in series resonates at 1\nMHz (sim 1.00 MHz). The C1/C2\ndivider feeds part of the collector\nswing back to the emitter.","explain":true},
+    {"kind":"text","at":[9,26],"text":"R1 47 k and R2 15 k bias the base;\nCB (2.2 nF) grounds it for RF.","explain":true},
+    {"kind":"text","at":[28.5,13.3],"text":"CO (100 pF) takes\nOUT to RL (100 k).","explain":true}
   ]
 }

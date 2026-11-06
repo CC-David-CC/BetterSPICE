@@ -48,5 +48,9 @@
     {"label":"V reset","kind":"v","at":[44,27]},
     {"label":"V c1","kind":"v","at":[14,13]},
     {"label":"V c2","kind":"v","at":[29,17]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[16,8.3],"text":"Q1 and Q2 are cross-coupled through RF1 and RF2 (10 k): one\nis on, the other off, and the state is held. A SET pulse at\n20 ms turns Q1 on; a RESET pulse at 60 ms turns Q2 on.","explain":true},
+    {"kind":"text","at":[18,22.5],"text":"C1 low = Q1 on.\nC2 low = Q2 on.","explain":true}
   ]
 }

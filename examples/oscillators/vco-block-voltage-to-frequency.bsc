@@ -20,5 +20,8 @@
   "probes": [
     {"label":"V control","kind":"v","at":[8,9]},
     {"label":"V out","kind":"v","at":[20,11]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[8,16],"text":"V1: a 50 Hz sawtooth, 0 to 4 V, is the control.\nX1 outputs 5 V pulses at 1 kHz plus 1 kHz per volt:\nfrom 1 kHz up to about 5 kHz at the top of the sweep.","explain":true}
   ]
 }

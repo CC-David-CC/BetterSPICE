@@ -36,5 +36,9 @@
     {"label":"V out","kind":"v","at":[28,15]},
     {"label":"V cap","kind":"v","at":[20,13]},
     {"label":"V control","kind":"v","at":[14,33]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[31,10],"text":"Normal astable: RA 10 k, RB 10 k, CT 10 nF, about 4.8 kHz.","explain":true},
+    {"kind":"text","at":[31,24],"text":"VB (8 V) plus VM (50 Hz, +-2 V) drives the CONTROL pin\nbetween 6 V and 10 V, moving the thresholds, so the\nfrequency swings between about 3.1 and 6.6 kHz.","explain":true}
   ]
 }

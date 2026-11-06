@@ -41,5 +41,8 @@
     {"label":"V trigger","kind":"v","at":[8,29]},
     {"label":"V c1","kind":"v","at":[14,13]},
     {"label":"V out","kind":"v","at":[23,19]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[28,14],"text":"Q2 normally conducts through RB2 (100 k). A negative\nedge from VT (through RT, C1) turns Q2 off and Q1 on;\nC2 (1 uF) holds Q2 off while it recharges through RB2:\none pulse on OUT, about 76 ms in the sim.","explain":true}
   ]
 }

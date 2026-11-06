@@ -34,5 +34,9 @@
   "probes": [
     {"label":"V cap","kind":"v","at":[20,13]},
     {"label":"V out","kind":"v","at":[28,15]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[31,10],"text":"D1 bypasses RB while CT charges: the charge path is RA\nonly (1 k), so OUT is high only about 10 us. Discharge\ngoes through RB (10 k) alone, about 70 us.","explain":true},
+    {"kind":"text","at":[31,16],"text":"Result: about 12.4 kHz at 12 % duty (CT 10 nF). The diode\ndrop makes the high time longer than 0.69 RA CT.","explain":true}
   ]
 }

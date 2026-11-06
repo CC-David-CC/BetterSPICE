@@ -27,5 +27,8 @@
     {"label":"V collector","kind":"v","at":[12,13]},
     {"label":"V base","kind":"v","at":[16,21]},
     {"label":"I led","kind":"i","part":"LED1"}
+  ],
+  "graphics": [
+    {"kind":"text","at":[27,10],"text":"T1's base winding feeds back to keep Q1 on until the\ncurrent peaks; the collapsing field then kicks the\ncollector up to 5 V, above the 1.2 V battery, and\nlights LED1 in pulses about every 0.3 ms.\nR1 (1 k) limits the base current.","explain":true}
   ]
 }

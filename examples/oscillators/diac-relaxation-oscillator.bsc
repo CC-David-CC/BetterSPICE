@@ -25,5 +25,8 @@
   "probes": [
     {"label":"V cap","kind":"v","at":[8,13]},
     {"label":"V load","kind":"v","at":[16,21]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[19,14],"text":"R1 (470 k) charges C1 (22 nF) from 50 V. At 32 V the\ndiac breaks over and dumps C1 into RL (100 R): a pulse\nof about 5 V. C1 falls to about 26 V and it restarts,\n330 times a second.","explain":true}
   ]
 }

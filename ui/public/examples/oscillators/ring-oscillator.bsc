@@ -31,5 +31,9 @@
     {"label":"A","kind":"v","at":[16,4]},
     {"label":"B","kind":"v","at":[30,4]},
     {"label":"C","kind":"v","at":[44,4]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[3,6.5],"text":"Three inverters N1..N3 in a\nloop have no stable state,\nso the ring oscillates.","explain":true},
+    {"kind":"text","at":[31.5,6],"text":"R and C after each\ninverter slow the edge:\n34 kHz, nodes swing\n0.9 V to 4.1 V.","explain":true}
   ]
 }

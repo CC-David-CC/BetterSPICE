@@ -30,5 +30,8 @@
     {"label":"V out","kind":"v","at":[34,6]},
     {"label":"V after 1st RC","kind":"v","at":[10,5]},
     {"label":"V after 2nd RC","kind":"v","at":[14,5]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[7,13.5],"text":"C1..C3 with R1..R3 (10 nF, 10 k) shift the phase by 180\ndegrees near 620 Hz (formula 650 Hz). U1 with RF (330 k)\ninverts with gain 33 and makes up the loss.","explain":true}
   ]
 }

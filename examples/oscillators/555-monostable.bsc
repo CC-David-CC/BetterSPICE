@@ -32,5 +32,8 @@
     {"label":"V trig","kind":"v","at":[32,12]},
     {"label":"V C1","kind":"v","at":[6,8]},
     {"label":"V out","kind":"v","at":[20,10]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[21,3],"text":"V2 pulls TRIG low for 1 ms every 300 ms. OUT then stays\nhigh while C1 (10 uF) charges through R1 (10 k) to\n2/3 of 9 V: about 110 ms (1.1 R C, same in the sim).\nThen C1 is dumped and OUT goes low.","explain":true}
   ]
 }
