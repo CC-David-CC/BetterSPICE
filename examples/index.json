@@ -2572,7 +2572,7 @@
     "family": "power",
     "slug": "low-battery-monitor",
     "name": "Low-battery monitor with a comparator",
-    "description": "R1/R2 divide the battery voltage by 3; the comparator compares it with a 1.2 V reference and lights the warning LED when the battery falls below about 3.6 V. V1 imitates a discharging cell going from 4.2 V to 3.0 V.",
+    "description": "R1/R2 divide the battery voltage by 3; the comparator compares it with a 1.2 V reference and lights the warning LED (through R3, to ground) when the battery falls below about 3.6 V; above it the comparator output is low and the LED stays dark. V1 imitates a discharging cell going from 4.2 V to 3.0 V.",
     "file": "batteries-and-charging/low-battery-monitor.bsc"
   },
   {

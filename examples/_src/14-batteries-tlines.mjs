@@ -92,10 +92,10 @@ export default function (def) {
   });
 
   def({ slug: 'low-battery-monitor', category: cat, name: 'Low-battery monitor with a comparator',
-    description: 'R1/R2 divide the battery voltage by 3; the comparator compares it with a 1.2 V reference and lights the warning LED when the battery falls below about 3.6 V. V1 imitates a discharging cell going from 4.2 V to 3.0 V.',
+    description: 'R1/R2 divide the battery voltage by 3; the comparator compares it with a 1.2 V reference and lights the warning LED (through R3, to ground) when the battery falls below about 3.6 V; above it the comparator output is low and the LED stays dark. V1 imitates a discharging cell going from 4.2 V to 3.0 V.',
     sim: { dt: 1e-4, speed: 1, vRange: 4.5, simulate: { stop: 10, maxStep: 1e-3 } } }, c => {
     vert(c, 'V1', 'vpwl', 2, 2, 18, { points: [[0, 4.2], [10, 3.0]] });
-    c.wire([2, 2], [28, 2]);
+    c.wire([2, 2], [17, 2]);
     c.add('R1', 'res', [[8, 2], [8, 8]], { r: 20000 });
     c.add('R2', 'res', [[8, 8], [8, 14]], { r: 10000 });
     c.wire([8, 14], [8, 18]);
@@ -107,9 +107,10 @@ export default function (def) {
     c.wire([17, 7], [17, 2]); c.wire([17, 11], [17, 18]);
     c.wire([20, 9], [22, 9]);
     c.add('R3', 'res', [[22, 9], [26, 9]], { r: 1000 });
-    c.add('D1', 'led', [[28, 2], [28, 6]], { color: 'red' });
-    c.wire([28, 6], [28, 9], [26, 9]);
-    c.wire([2, 18], [17, 18]);
+    c.add('D1', 'led', [[28, 9], [28, 13]], { color: 'red' }); // lit while the comparator output is high, i.e. while SENSE is below the 1.2 V reference (battery under 3.6 V)
+    c.wire([26, 9], [28, 9]);
+    c.wire([28, 13], [28, 18]);
+    c.wire([2, 18], [28, 18]);
     c.gnd([5, 18]);
     c.label('VBAT', [2, 2]).label('SENSE', [8, 8]);
     c.v('V battery', [2, 2]).v('V sense', [8, 8]).i('I LED', 'D1');
@@ -181,3 +182,8 @@ export default function (def) {
     c.v('Near end', [10, 4]).v('Far end', end);
   });
 }
+
+/** DK: a low-battery warning. V1 falls 4.2 V -> 3.0 V in 10 s (0.12 V/s), so SENSE = V/3 meets the 1.2 V reference at 3.6 V, t = 5.0 s: the LED must be dark before and lit after (about 1.3 mA at 3.06 V: (3.06 - 1.7 V)/1 k). */
+export const checks = {
+  'low-battery-monitor': R => [...R.in('I(D1)', 0.5, -1e-5, 1e-5, 'LED current at 4.14 V'), ...R.in('I(D1)', 4.5, -1e-5, 1e-5, 'LED current at 3.66 V'), ...R.in('I(D1)', 5.5, 0.5e-3, 3e-3, 'LED current at 3.54 V'), ...R.in('I(D1)', 9.5, 0.8e-3, 2e-3, 'LED current at 3.06 V')],
+};
