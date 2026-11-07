@@ -243,7 +243,7 @@ ${bullets([
 ${bullets([
   'The <b>Contents</b> button, and the tree beside the text when the panel is wide, list every chapter. Links in the text jump to the section they name, and <b>Back</b> and <b>Forward</b> (' + k('Alt+Left') + ', ' + k('Alt+Right') + ', or the mouse side buttons) walk your path.',
   'The search box finds every section that has all the words you type, best first. ' + k('Enter') + ' opens the first. The words are marked in the section you open.',
-  '<b>Find</b> (' + k('Ctrl+F') + ') searches the section you are reading and steps through the matches with ' + k('Enter') + ' and ' + k('Shift+Enter') + '. A click on a picture enlarges it, and another click shrinks it again.',
+  '<b>Find</b> (' + k('Ctrl+F') + ') searches the section you are reading and steps through the matches with ' + k('Enter') + ' and ' + k('Shift+Enter') + '. Click a picture to enlarge it, and click it again to shrink it.',
   'Three buttons choose where the guide is shown: a <b>floating panel</b> on the right of the window (the default, wide enough to read beside the circuit, and drag its left edge to resize it), a <b>Guide tab</b> in the dock, or its own <b>pop-out window</b>. The panel and the tab are remembered. ' + k('Esc') + ' closes the panel.',
   '<b>PDF</b> in the guide\'s bar, and ' + m('Help', 'User manual (PDF)') + ', open the printable manual where the PDF is installed.',
 ])}
