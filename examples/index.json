@@ -3516,7 +3516,7 @@
     "family": "logic",
     "slug": "mux-4to1",
     "name": "4-to-1 multiplexer",
-    "description": "Two select lines S1 S0 count through 0..3 and pick one of four data inputs, here the fixed pattern D = 1, 0, 1, 1. Four AND gates decode the selects and an OR gate merges them, so Y reads out the data word one bit after another.",
+    "description": "Two select lines S1 S0 count through 3, 2, 1, 0 (square-wave sources start high, so the code counts down) and pick one of four data inputs, here the fixed pattern D0..D3 = 1, 0, 1, 1. Four AND gates decode the selects and an OR gate merges them, so Y reads out the data word D3 D2 D1 D0 = 1, 1, 0, 1 one bit after another.",
     "file": "combinational-logic/mux-4to1.bsc"
   },
   {
@@ -3524,7 +3524,7 @@
     "family": "logic",
     "slug": "mux-8to1-74hc151",
     "name": "8-to-1 multiplexer (74HC151)",
-    "description": "The 74HC151 passes one of eight data inputs to Y, selected by A, B, C. The data word is fixed at D7..D0 = 1011 0010 and the select lines count 0..7, so Y plays the word back bit by bit, with W as the complement.",
+    "description": "The 74HC151 passes one of eight data inputs to Y, selected by A, B, C. The data word is fixed at D7..D0 = 1011 0010 and the select lines count 7, 6, ... 0 (square-wave sources start high, so the code counts down), so Y plays the word back from D7 to D0, 1011 0010, bit by bit, with W as the complement.",
     "file": "combinational-logic/mux-8to1-74hc151.bsc"
   },
   {
@@ -3540,7 +3540,7 @@
     "family": "logic",
     "slug": "decoder-3to8-74hc138",
     "name": "3-to-8 decoder (74HC138)",
-    "description": "A, B, C count 0 to 7 and the 74HC138 pulls exactly one of its eight active-low outputs low. The LEDs sit between VCC and the outputs, so the one lit LED walks along the row as the input code counts. Enable pins G1, nG2A, nG2B are tied active.",
+    "description": "A, B, C count 7 down to 0 (square-wave sources start high) and the 74HC138 pulls exactly one of its eight active-low outputs low. The LEDs sit between VCC and the outputs, so the one lit LED walks along the row from Y7 to Y0 as the input code counts down. Enable pins G1, nG2A, nG2B are tied active.",
     "file": "combinational-logic/decoder-3to8-74hc138.bsc"
   },
   {
@@ -3564,7 +3564,7 @@
     "family": "logic",
     "slug": "parity-generator-checker",
     "name": "Even parity generator and checker",
-    "description": "An XOR tree makes the parity bit P of three data bits so that D0 D1 D2 P always holds an even number of ones. A second XOR tree on the receiving side raises FLAG if the count is odd. ERR flips data bit D1 in transit during the second half of the run: the checker flags every word while ERR is high.",
+    "description": "An XOR tree makes the parity bit P of three data bits so that D0 D1 D2 P always holds an even number of ones. A second XOR tree on the receiving side raises FLAG if the count is odd. ERR flips data bit D1 in transit during the first half of the run (the 125 Hz square wave VERR starts high, as every vsquare source does; D0 D1 D2 also start at 111 and count down): the checker flags every word while ERR is high.",
     "file": "combinational-logic/parity-generator-checker.bsc"
   },
   {
