@@ -38,7 +38,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[34,9],"text":"WHAT IT DOES: sets the size (amplitude) of a 5 kHz tone with a control voltage:\na voltage-controlled amplifier, also used as an amplitude modulator.\n\nHOW IT WORKS: U1 is an analog multiplier. Its output W is the voltage on input X\ntimes the voltage on input Y, divided by 10 V. X is the 1 V peak 5 kHz tone. Y\nis a control voltage that slowly rises from 0 V to 10 V and back (a triangle at\n100 Hz). When Y is 0 V, W is 0 whatever X does. When Y is 10 V, W = X x 10/10 =\nX, an unchanged copy of the tone. In between, the tone is scaled by Y/10, so Y\nalone sets the gain. VP and VN power the chip.\n\nWATCH: W is the 5 kHz tone, with peaks growing from 0 to 1 V as Y rises to 10 V\n(at 5 ms) and shrinking back to 0. At 2.5 ms and 7.5 ms, when Y is 5 V, it is\n0.5 V peak.\n\nTRY: set V1 amplitude to 2 V. W reaches 2 V peak when Y is 10 V: the gain is\nstill Y/10, now applied to a bigger tone.","explain":true},
-    {"kind":"text","at":[15.5,22],"text":"U1 multiplies the tone on X by the\ncontrol on Y and divides by 10 V:\nW = XxY/10, so Y of 0 to 10 V sets\na gain of 0 to 1.","explain":true},
+    {"kind":"text","at":[13,28],"text":"U1 multiplies the tone on X by the\ncontrol on Y and divides by 10 V:\nW = XxY/10, so Y of 0 to 10 V sets\na gain of 0 to 1.","explain":true},
     {"kind":"text","at":[24.8,19.8],"text":"VP and VN (+-15 V) power the\nmultiplier chip.","explain":true}
   ]
 }

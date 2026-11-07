@@ -637,7 +637,7 @@
     6.5
    ],
    "wrap": 24,
-   "text": "V1 drives both multiplier inputs together."
+   "text": "V1 drives both multiplier inputs together, so the multiplier computes V1 times V1, the square of the sine."
   },
   {
    "at": [
@@ -843,10 +843,26 @@
   {
    "at": [
     -5.5,
-    -11.5
+    -9.9
    ],
-   "wrap": 64,
-   "text": "WHAT IT DOES: adds up its input over time. A square wave of +1 V and -1 V, which is steady for half a millisecond at a time, turns into ramps up and down: a triangle wave 5 V peak to peak.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the input voltage appears across RIN and makes a current of Vin/RIN = 1 V/10 kohm = 0.1 mA. That current has nowhere to go but into C1, and a capacitor fed a steady current changes its voltage at a steady rate: 0.1 mA/10 nF = 10 V per ms. The charge arrives on the - side, so OUT ramps in the opposite direction to the input: down while the input is +1 V, up while it is -1 V. Each half cycle is 0.5 ms, so each ramp is 5 V. RP (1 Mohm) lets the capacitor leak slowly, which stops the tiny DC offsets from adding up until the output hits the supply.\n\nWATCH: OUT is a triangle with 5 V peak to peak. In the first 10 ms it is not centred on 0: the input is -1 V at the very start, so OUT begins pinned near +13 V and RP drains it away with a 10 ms time constant (RP x C1). It is centred after about 50 ms.\n\nTRY: change RIN to 20k. The current halves, so once the output has settled the triangle is only 2.5 V peak to peak."
+   "wrap": 36,
+   "text": "WHAT IT DOES: adds up its input over time. A square wave of +1 V and -1 V, which is steady for half a millisecond at a time, turns into ramps up and down: a triangle wave 5 V peak to peak."
+  },
+  {
+   "at": [
+    5.2,
+    -9.9
+   ],
+   "wrap": 90,
+   "text": "HOW IT WORKS: the op-amp keeps its - input at 0 V, so the input voltage appears across RIN and makes a current of Vin/RIN = 1 V/10 kohm = 0.1 mA. That current has nowhere to go but into C1, and a capacitor fed a steady current changes its voltage at a steady rate: 0.1 mA/10 nF = 10 V per ms. The charge arrives on the - side, so OUT ramps in the opposite direction to the input: down while the input is +1 V, up while it is -1 V. Each half cycle is 0.5 ms, so each ramp is 5 V. RP (1 Mohm) lets the capacitor leak slowly, which stops the tiny DC offsets from adding up until the output hits the supply."
+  },
+  {
+   "at": [
+    27.8,
+    -3.5
+   ],
+   "wrap": 36,
+   "text": "WATCH: OUT is a triangle of 5 V peak to peak (+-2.5 V), centred on 0 from the first cycle: V1 is 0 V at t=0 and C1 starts at -2.5 V. (A pulse that started at -1 V would pin OUT near +13 V through the 100x DC gain RP/RIN, and RP x C1 = 10 ms would drain it away.) The AC sweep shows +40 dB at 1 Hz falling to 4 dB at 1 kHz.\n\nTRY: change RIN to 20k. The current halves, so once the output has settled the triangle is only 2.5 V peak to peak."
   },
   {
    "at": [
@@ -898,7 +914,7 @@
     9.5
    ],
    "wrap": 70,
-   "text": "WHAT IT DOES: sets the LED current with a control voltage: LED current = Vctl/100 ohm, whatever the LED's own voltage is. 0.5 V and 1 V give 5 mA and 10 mA. The third step, 2 V, aims at 20 mA but cannot reach it (see WATCH).\n\nHOW IT WORKS: the current through the LED has to come back through the NPN and out of its emitter into RE (100 ohm). The op-amp compares RE's voltage (SENSE) with V ctl and drives Q1's base. If SENSE is low it drives harder, so more current flows, until SENSE equals V ctl and the current is Vctl/100. If the LED's voltage changed, Q1 would take up the difference, and the current would stay the same. RLED (150 ohm) only shares the supply voltage between the LED and Q1.\n\nWATCH: V ctl steps 0.5, 1 and 2 V. I RLED is 5 mA and 10 mA for the first two. At 2 V the current stops at 7.7 mA: with 5 V and 150 ohm, 20 mA would use 3 V in RLED, the LED needs about 1.9 V and RE 2 V, which is more than the supply has, so Q1 saturates (V led falls to 2.03 V, hardly above V sense) and the op-amp can no longer hold the current.\n\nTRY: change VS to 12 V. There is now enough voltage for all three steps and I RLED reaches 5, 10 and 19.9 mA.",
+   "text": "WHAT IT DOES: sets the LED current with a control voltage: LED current = Vctl/100 ohm, whatever the LED's own voltage is. 0.5 V, 1 V and 2 V give 5 mA, 10 mA and 20 mA.\n\nHOW IT WORKS: the current through the LED has to come back through the NPN and out of its emitter into RE (100 ohm). The op-amp compares RE's voltage (SENSE) with V ctl and drives Q1's base. If SENSE is low it drives harder, so more current flows, until SENSE equals V ctl and the current is Vctl/100. If the LED's voltage changed, Q1 would take up the difference, and the current would stay the same. RLED (150 ohm) only shares the supply voltage between the LED and Q1.\n\nWATCH: V ctl steps 0.5, 1 and 2 V and I RLED follows: 5.0, 10.0 and 19.9 mA. VS is 9 V because 20 mA needs 2 V (RE) + 1.9 V (LED) + 3 V (RLED) + 0.2 V (Q1) = 7.1 V.\n\nTRY: change VS to 5 V. There is no longer enough voltage for the third step: Q1 saturates and the op-amp can no longer hold the current, so I RLED stops at 7.7 mA instead of 20 mA.",
    "replace": "LED current = V(sense) / 100 o"
   },
   {
@@ -1052,7 +1068,7 @@
   {
    "at": [
     8.5,
-    10.5
+    10
    ],
    "wrap": 32,
    "text": "R1 and RF set the gain. RF carries OUT back to the - input, which the op-amp holds at 0 V, so whatever current IN pushes through R1 must also go through RF: OUT = -9 x IN."
@@ -1198,7 +1214,7 @@
   {
    "at": [
     8.5,
-    12
+    11.5
    ],
    "wrap": 26,
    "text": "R1 turns the error voltage into a current for the op-amp to pass on to RF and CF."
@@ -1216,7 +1232,7 @@
   {
    "at": [
     9.5,
-    16.5
+    15.5
    ],
    "wrap": 32,
    "text": "Z1 and Z2 are the limit. Back to back, one always conducts forward and the other has to break down, so the pair only conducts when OUT is about 3.5 V away from the - input. Below that it is invisible."
@@ -1401,8 +1417,8 @@
   },
   {
    "at": [
-    7,
-    20
+    0,
+    19
    ],
    "wrap": 40,
    "text": "RIN sets the input current. The feedback network of R1, R2, C2 and C3 sets the feedback impedance, which changes with frequency, so the gain does too: large at low frequency, small at high frequency."
@@ -1473,7 +1489,7 @@
   {
    "at": [
     2.5,
-    17.5
+    18
    ],
    "wrap": 44,
    "text": "V1 is the 100 Hz signal. V2 is in series with it and adds 5 kHz noise."
@@ -1625,7 +1641,7 @@
   {
    "at": [
     19.5,
-    15
+    14
    ],
    "wrap": 34,
    "text": "VT is the thermocouple: it only knows the temperature above the terminals. VJ adds the missing 1.025 mV for the 25 C terminals, so IN corresponds to the true temperature."
@@ -1658,8 +1674,8 @@
   },
   {
    "at": [
-    1,
-    27.5
+    -1,
+    28
    ],
    "wrap": 30,
    "text": "IP is the photodiode: it makes a current, which is what the circuit measures. CD is the junction capacitance every photodiode has, which is what makes compensation necessary."
@@ -1695,8 +1711,8 @@
   },
   {
    "at": [
-    15.5,
-    22
+    13,
+    28
    ],
    "wrap": 34,
    "text": "U1 multiplies the tone on X by the control on Y and divides by 10 V: W = XxY/10, so Y of 0 to 10 V sets a gain of 0 to 1."
