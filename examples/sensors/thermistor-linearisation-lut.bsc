@@ -28,6 +28,8 @@
     {"label":"TEMPV","kind":"v","at":[32,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[22,11.5],"text":"RT (NTC, 10 k at 25 C, here 40 C) and\nR1 divide 5 V: DIV = 1.72 V, very\nnon-linear. U1 is a look-up table, DIV\nin and 10 mV per C out: TEMPV = 0.40 V.","explain":true}
+    {"kind":"text","at":[-7.72,9.91],"text":"WHAT IT DOES: turns the strongly curved voltage of an NTC\nthermistor into a straight scale: exactly 10 mV for each\ndegree Celsius, from -10 to 100 degrees.\n\nHOW IT WORKS: R1 and RT divide 5 V. RT is an NTC thermistor,\nand its resistance falls steeply and not in a straight line\nas it warms, so DIV is not proportional to temperature: it\nfalls from 3.84 V at 0 degrees to 0.75 V at 70 degrees. U1\nis a look-up table, the way a microcontroller would do it.\nIt holds pairs of numbers, the voltage DIV and the\ntemperature scale wanted for it, and, for each input, it\nfinds the two nearest entries and draws a straight line\nbetween them (interpolation). The pairs follow the\nthermistor's own curve in reverse, so the output is a\nstraight 10 mV per degree.\n\nWATCH: at 40 degrees DIV is 1.72 V and TEMPV is 0.403 V.\n\nTRY: set RT's t_amb to 70. DIV falls to 0.745 V and TEMPV\nrises to 0.70 V. At 0 degrees DIV is 3.84 V and TEMPV is\n0.002 V, and at 25 degrees DIV is 2.48 V and TEMPV is 0.253\nV.","explain":true},
+    {"kind":"text","at":[17.2,23.36],"text":"R1 and the NTC RT\ndivide 5 V. DIV is\nnot a straight line\nagainst\ntemperature.","explain":true},
+    {"kind":"text","at":[27.02,20.26],"text":"U1 is the look-up table.\nIt maps each DIV voltage\nto a value of 10 mV per\ndegree.","explain":true}
   ]
 }

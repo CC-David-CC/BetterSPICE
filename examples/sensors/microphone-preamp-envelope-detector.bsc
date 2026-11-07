@@ -58,8 +58,10 @@
     {"label":"SOUND","kind":"v","at":[80,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[24,20.5],"text":"M1 (electret, 94 dB SPL, 1 kHz) is biased from VS through\nRB (2.2 k); CC (1 uF) passes its few mV of audio to U1.","explain":true},
-    {"kind":"text","at":[44,20.5],"text":"U1 inverts with gain RF/RI = 470 (470 k / 1 k) around\n2.5 V (VM): the tone at AMP is about 3.3 V peak to peak.","explain":true},
-    {"kind":"text","at":[63,24],"text":"D1, CE (1 uF) and RE (100 k) turn\nthe tone into a DC envelope, ENV =\n3.46 V. U2 compares it with VT\n(3.2 V): above it, D2 lights.","explain":true}
+    {"kind":"text","at":[9.05,-9.55],"text":"WHAT IT DOES: listens for a loud sound. It amplifies a small microphone signal, measures\nits loudness and switches the SOUND lamp on when it is louder than a set level.\n\nHOW IT WORKS: the electret microphone M1 needs a bias resistor RB from the supply, so its\noutput MIC sits at 3.9 V with the sound as a 1 kHz signal of only +/-4 mV on top. CC\npasses the signal and blocks the 3.9 V. U1 amplifies it as an inverting amplifier of gain\nRF / RI = 470, referenced to VM (2.5 V), so AMP swings around 2.5 V, here from 0.83 V to\n4.11 V. Next, D1, CE and RE form a peak detector. D1 only lets the positive peaks through,\nand they charge CE to about the peak less a diode drop; RE slowly drains it. ENV is a\nsteady voltage that follows how loud the sound is. The comparator U2 compares ENV with the\n3.2 V of VT and, when ENV is higher, switches SOUND high and lights the lamp D2 through\nRD2.\n\nWATCH: MIC is 3.9 V with 8 mV peak to peak. AMP is a 1 kHz wave from 0.83 V to 4.11 V. ENV\nis 3.46 V, above 3.2 V, so SOUND is high at 4.97 V.\n\nTRY: set the microphone's spl to 74 (20 dB quieter, ten times less signal). AMP only\nswings 2.33 V to 2.66 V, ENV falls to 2.06 V, below the threshold, and SOUND goes to 0 V.","explain":true},
+    {"kind":"text","at":[11.2,17.64],"text":"RB feeds the\nmicrophone its\nbias current.\nMIC is the\nsignal on top of\nthat.","explain":true},
+    {"kind":"text","at":[34.03,18.66],"text":"CC blocks the DC. U1, RI and\nRF amplify 470 times and\ninvert, around 2.5 V.","explain":true},
+    {"kind":"text","at":[54.29,19.46],"text":"The peak detector: D1\ncharges CE to the peaks,\nRE slowly lets it fall, so\nENV follows the loudness.","explain":true},
+    {"kind":"text","at":[40.61,27.46],"text":"U2 compares ENV with the\n3.2 V of VT. Above it,\nSOUND goes high.","explain":true}
   ]
 }

@@ -41,6 +41,10 @@
     {"label":"OUT","kind":"v","at":[34,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[36,12],"text":"R1, R2, R3 and the NTC RT (10 k at\n25 C) form a bridge, balanced at 25 C.\nAt 40 C RT falls to 5.3 k, B drops to\n1.72 V, and U1 (gain 3) gives\nOUT = 2.34 V.","explain":true}
+    {"kind":"text","at":[9.05,-1.39],"text":"WHAT IT DOES: turns the temperature of an NTC thermistor into a voltage that is zero near\n25 degrees and grows as it gets warmer, using a bridge to remove the constant part.\n\nHOW IT WORKS: an NTC (negative temperature coefficient) thermistor is a resistor whose\nresistance falls as it warms: 10 kohm at 25 degrees, about 5.3 kohm at 40. The bridge is\ntwo voltage dividers. R1 and R2 are equal, so A is always 2.5 V. R3 and the NTC make B = 5\nV x RNTC / (R3 + RNTC): 2.5 V at 25 degrees, and 1.72 V at 40 degrees as RNTC falls. The\nsignal is the difference between A and B, zero when balanced, and much smaller than the\n2.5 V each carries. The instrumentation amplifier U1 amplifies just that difference by 3.\n\nWATCH: A is 2.5 V and B is 1.72 V. OUT is 3 x 0.78 V = 2.34 V. Near and below about 31\ndegrees OUT sits at 1.2 V and not at zero, the lowest voltage this amplifier can output\nfrom a 5 V supply.\n\nTRY: set the thermistor's t_amb to 60. B falls to 0.99 V and OUT rises to 3.80 V.","explain":true},
+    {"kind":"text","at":[12.92,26.66],"text":"R1 and R2 are equal, so A\nstays at 2.5 V whatever\nthe temperature. It is the\nreference side of the\nbridge.","explain":true},
+    {"kind":"text","at":[24,15.8],"text":"The NTC side: RT falls as\nit warms, so B falls below\nA.","explain":true},
+    {"kind":"text","at":[32.44,25.86],"text":"U1 amplifies the difference\nA minus B by 3.","explain":true},
+    {"kind":"text","at":[45.18,20.72],"text":"A light load\non OUT.","explain":true}
   ]
 }

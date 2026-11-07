@@ -37,6 +37,11 @@
     {"label":"Drive","kind":"v","at":[4,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[11,13.3],"text":"VIN high turns M2 on and pulls LV low;\nM1 then turns on and pulls HV low too.\nR1 (3.3 V) and R2 (5 V) pull each side\nhigh again when M2 lets go, so HV\nswings 0 to 5 V and LV 0 to 3.3 V.","explain":true}
+    {"kind":"text","at":[-14.51,1.91],"text":"WHAT IT DOES: lets a 3.3 V device and a 5 V device\nshare one signal wire in both directions, each\nside keeping its own voltage levels.\n\nHOW IT WORKS: R1 pulls the 3.3 V side (LV) up to\n3.3 V and R2 pulls the 5 V side (HV) up to 5 V\nwhenever nobody pulls them down. M1 sits between\nthe two sides, with its gate held at 3.3 V and its\nsource on LV. When both sides are high, M1's gate\nand source are both at 3.3 V, so it is off and the\nsides are separate. If the 3.3 V side pulls LV low\n(here M2 stands in for a device with an open-drain\noutput), M1's source falls below its gate, M1\nturns on and joins the two sides, so HV is pulled\nlow too. If the 5 V side pulls HV low instead,\ncurrent first flows through the diode inside M1,\nwhich drags LV down until M1 turns on and takes\nover. When whoever is pulling lets go, each\nresistor pulls its own side back to its own\nvoltage.","explain":true},
+    {"kind":"text","at":[-14.33,17.31],"text":"WATCH: Drive is a 3.3 V pulse. While it is high,\nboth LV and HV are pulled to about 0 V (2 mV and 3\nmV). Once Drive falls, LV is back at 3.3 V and HV\nat 5.0 V within about a microsecond.\n\nTRY: change R2 to 100k. The 5 V side now needs\nabout 10 us to climb back to 5 V, instead of under\n1 us, because the weaker pull-up charges the 20 pF\nload more slowly.","explain":true},
+    {"kind":"text","at":[10.61,9.46],"text":"M1 is the bridge\nbetween the two\nvoltages. It\nconducts only when\nLV is pulled below\nits 3.3 V gate.","explain":true},
+    {"kind":"text","at":[3.19,-0.1],"text":"R1 pulls LV up to\n3.3 V when nobody\nis pulling it down.","explain":true},
+    {"kind":"text","at":[22.61,0.62],"text":"R2 pulls HV up to 5\nV in the same way.","explain":true},
+    {"kind":"text","at":[5,15.86],"text":"M2 stands for\na 3.3 V device\nwith an\nopen-drain\noutput. VIN\nturns it on\nand pulls LV\nto ground.","explain":true}
   ]
 }

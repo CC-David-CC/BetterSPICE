@@ -37,6 +37,9 @@
     {"label":"V out","kind":"v","at":[34,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[14,-0.8],"text":"R1..R3 (1 k) and the strain gauge RG (1002 R) form a bridge\non 5 V: 2.5 mV of imbalance. U1 with RA, RB (10 k) and RF,\nRH (1 M) is a difference amplifier, gain 100: VOUT is about\n0.24 V.","explain":true}
+    {"kind":"text","at":[1.05,-9.66],"text":"WHAT IT DOES: detects the very small change in resistance of a strain gauge, 2 ohm out of\n1000, and gives a voltage that is easy to measure.\n\nHOW IT WORKS: a strain gauge is a resistor whose value changes slightly when it is\nstretched. The Wheatstone bridge compares two voltage dividers from the 5 V supply. R1 and\nR2 are equal, so BA is 2.5 V. R3 and the gauge RG make BB. When RG is exactly 1000 ohm\nlike R3, BB is also 2.5 V and the bridge is balanced, so the difference between BA and BB\nis zero. A stretched gauge, 1002 ohm, makes BB differ from BA by only about 2.5 mV. U1,\nRA, RB, RF and RH form a difference amplifier. It amplifies only the difference between BB\nand BA by RF / RA = 100 (about 95 in practice, as the bridge's own 500 ohm adds to the 10\nk input resistors). So 2.5 mV becomes about 0.24 V.\n\nWATCH: BA is 2.499 V, BB is 2.501 V and V out is 0.238 V.\n\nTRY: set RG to 1000. The bridge balances and V out is 0 V. Set it to 1004, and V out is\n0.475 V, twice as much.","explain":true},
+    {"kind":"text","at":[2.6,11.58],"text":"R1 and R2 are\nequal, so BA is a\nreference voltage\nof 2.5 V.","explain":true},
+    {"kind":"text","at":[14.8,13.08],"text":"R3 and the strain\ngauge RG make BB.\nWhen RG changes, BB\nmoves away from BA.","explain":true},
+    {"kind":"text","at":[29.35,10.1],"text":"The difference amplifier\nmultiplies the difference BB\nminus BA by about 95.","explain":true}
   ]
 }

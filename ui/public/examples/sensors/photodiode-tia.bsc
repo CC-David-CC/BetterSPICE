@@ -25,6 +25,9 @@
     {"label":"Photocurrent","kind":"i","part":"I1"}
   ],
   "graphics": [
-    {"kind":"text","at":[15,9.5],"text":"I1 is the photodiode: 5 uA ambient plus\na 4 uA, 1 kHz signal. U1 holds it at 0 V:\nVOUT = I x RF (100 k) = 0.5 V +- 0.4 V.\nCF (10 pF) keeps it stable, about 160 kHz.","explain":true}
+    {"kind":"text","at":[-17.88,-2.09],"text":"WHAT IT DOES: converts the tiny current from a photodiode into a\nvoltage, so that light becomes a signal you can measure.\n\nHOW IT WORKS: I1 stands for the photodiode: 5 uA from ambient light,\nplus a 4 uA, 1 kHz signal. A transimpedance amplifier turns a current\ninto a voltage. The op-amp's + input is at ground, and the op-amp\nchanges its output until its - input is at ground too: a virtual\nground. So the diode sits at 0 V, which keeps it fast and linear, and\nits current cannot go into the op-amp. It all flows through the\nfeedback resistor RF, so the output is OUT = I x RF: 100 kohm gives\n0.1 V per uA. CD is the diode's own capacitance (20 pF), which\ntogether with RF can make the amplifier ring or oscillate. CF in\nparallel with RF adds feedback at high frequencies to keep it stable,\nand sets a bandwidth of 1 / (2 pi RF CF) = 160 kHz.\n\nWATCH: V out is a 1 kHz sine from 0.1 V to 0.9 V around 0.5 V (5 uA x\n100k = 0.5 V, 4 uA x 100k = 0.4 V peak). Photocurrent swings between 1\nuA and 9 uA.\n\nTRY: change RF to 220k. The same currents now give a swing from 0.22 V\nto 1.98 V: 2.2 times larger.","explain":true},
+    {"kind":"text","at":[2.02,10.66],"text":"I1 stands for the\nphotodiode: ambient\nlight plus a 1 kHz\nsignal. CD is the\ndiode's own capacitance.","explain":true},
+    {"kind":"text","at":[18.1,-3.49],"text":"All the current flows\nthrough RF, so OUT = I x\nRF. CF keeps the loop\nstable and limits the\nbandwidth to 160 kHz.","explain":true},
+    {"kind":"text","at":[14.49,11.66],"text":"U1 holds its - input at\n0 V (a virtual ground)\nby changing OUT.","explain":true}
   ]
 }

@@ -100,8 +100,11 @@
     {"label":"Q9","kind":"v","at":[53,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[16,28.5],"text":"VT sends a 10 us TRIG pulse; the HC-SR04 module S1 (target\n0.5 m) raises ECHO for the round trip: 2 x 0.5 m / 343 m/s =\n2.9 ms.","explain":true},
-    {"kind":"text","at":[16,32],"text":"G1 ANDs ECHO with the 100 kHz clock VC (GCLK): about 291 pulses\nof 10 us reach the CD4040 counter U1 (1.7 mm per count).\nVR clears the counter before each measurement.","explain":true},
-    {"kind":"text","at":[18,38],"text":"D1..D9 (330 R) show counter outputs as a binary number.","explain":true}
+    {"kind":"text","at":[15.76,27.91],"text":"WHAT IT DOES: measures the distance to an object by timing an ultrasonic echo with a\ncounter, and shows the result as a binary number on nine LEDs.\n\nHOW IT WORKS: a 10 us pulse on TRIG makes the sensor S1 send a burst of ultrasound and\nraise ECHO until the echo returns. The sound travels there and back, so the time is 2 x\ndistance / 343 m/s: 2.9 ms for 0.5 m. G1 is an AND gate: it passes the 100 kHz clock to\nthe counter only while ECHO is high, so the counter U1 counts one pulse for every 10 us of\ndelay. The count is therefore proportional to the distance, 1.7 mm per count. VR clears\nthe counter before the measurement so it starts at zero. The counter outputs Q1 to Q9,\nwhich drive the LEDs, show the count in binary.","explain":true},
+    {"kind":"text","at":[18.26,35.41],"text":"WATCH: VR clears the counter at 0.2 ms, TRIG pulses at 1 ms, then ECHO is high\nfor about 2.9 ms. GCLK only has pulses while ECHO is high. At the end Q3, Q6 and\nQ9 are high: 4 + 32 + 256 = 292 counts = 2.92 ms, which is 0.50 m.\n\nTRY: set S1's dist to 0.25. The echo is half as long and the count is 146: Q2,\nQ5 and Q8 are lit.","explain":true},
+    {"kind":"text","at":[14.15,23.8],"text":"VT triggers a measurement.\nVR clears the counter\nbefore it.","explain":true},
+    {"kind":"text","at":[29.5,21.68],"text":"S1 is the distance sensor\nmodule. ECHO stays high\nfor the sound's round\ntrip.","explain":true},
+    {"kind":"text","at":[29.53,25.06],"text":"G1 only lets the 100\nkHz clock VC through\nwhile ECHO is high.","explain":true},
+    {"kind":"text","at":[42.66,21.46],"text":"U1 counts the clock\npulses that get\nthrough. The count\nis the distance in\n1.7 mm units.","explain":true}
   ]
 }

@@ -204,19 +204,11 @@
  "rgb-led-pwm-mixing": [
   {
    "at": [
-    -13.29,
+    -18.54,
     6.06
    ],
-   "wrap": 50,
-   "text": "WHAT IT DOES: mixes red, green and blue light in set proportions to make orange, by switching each colour on for a different share of the time.\n\nHOW IT WORKS: an RGB LED holds three small LEDs, red, green and blue, in one package with their cathodes joined to ground. Each has a 1 kHz pulse source of 0 to 5 V. While a pulse is high, current flows through its resistor and its LED. The pulses are 0.8 ms, 0.3 ms and 0.1 ms wide, so the colours are on for 80 %, 30 % and 10 % of every 1 ms. That is too fast for the eye, which sees brightness in proportion to the share of the time a colour is on, so it sees bright red, medium green and dim blue, which mix to orange. Each colour has its own resistor because the LEDs drop different voltages: red about 2 V, green and blue about 3 V. The same resistor would give them very different currents."
-  },
-  {
-   "at": [
-    -12.99,
-    20.02
-   ],
-   "wrap": 50,
-   "text": "WATCH: PWM red is high for 0.8 ms of each 1 ms. I R, I G and I B are pulses of about 20, 19 and 19 mA, and their averages are 16 mA, 5.7 mA and 1.9 mA, which is 80 : 30 : 10 in proportion.\n\nTRY: widen VG's pulse to 0.8 ms. The green average rises from 5.7 mA to 15 mA, about the same as red, and the mix turns yellow."
+   "wrap": 70,
+   "text": "WHAT IT DOES: mixes red, green and blue light in set proportions to make orange, by switching each colour on for a different share of the time.\n\nHOW IT WORKS: an RGB LED holds three small LEDs, red, green and blue, in one package with their cathodes joined to ground. Each has a 1 kHz pulse source of 0 to 5 V. While a pulse is high, current flows through its resistor and its LED. The pulses are 0.8 ms, 0.3 ms and 0.1 ms wide, so the colours are on for 80 %, 30 % and 10 % of every 1 ms. That is too fast for the eye, which sees brightness in proportion to the share of the time a colour is on, so it sees bright red, medium green and dim blue, which mix to orange. Each colour has its own resistor because the LEDs drop different voltages: red about 2 V, green and blue about 3 V. The same resistor would give them very different currents.\n\nWATCH: PWM red is high for 0.8 ms of each 1 ms. I R, I G and I B are pulses of about 20, 19 and 19 mA, and their averages are 16 mA, 5.7 mA and 1.9 mA, which is 80 : 30 : 10 in proportion.\n\nTRY: widen VG's pulse to 0.8 ms. The green average rises from 5.7 mA to 15 mA, about the same as red, and the mix turns yellow."
   },
   {
    "at": [
@@ -280,18 +272,18 @@
  "seven-segment-counter": [
   {
    "at": [
-    35.01,
-    27.91
+    28.69,
+    25.91
    ],
-   "wrap": 90,
+   "wrap": 70,
    "text": "WHAT IT DOES: counts from 0 to 9 on a seven-segment display, one step every 10 ms, and starts again at 0.\n\nHOW IT WORKS: U1 is a 74HC161, a 4-bit counter. On each rising edge of the 100 Hz clock its count goes up by one, and its outputs QA to QD show the count in binary. It would count on up to 15, so U2, a NAND gate (output low only when both inputs are high), watches QA and QD. They are both high only at 9 (binary 1001), and U2 then pulls NLOAD low. At the next clock edge the counter loads its data inputs, which are all 0, instead of counting, so after 9 it returns to 0. U3, a CD4511, decodes the binary count into the seven segment lines, high for the segments that make that digit. A 330 ohm resistor on each line limits the current, and U4 is a common-cathode display, so a segment lights when its line is high."
   },
   {
    "at": [
-    18.19,
-    27.91
+    48.64,
+    25.91
    ],
-   "wrap": 60,
+   "wrap": 45,
    "text": "WATCH: QA toggles every 10 ms (50 Hz), QB every 20 ms, QC every 40 ms and QD every 80 ms. Segment a is high for every digit except 1, 4 and 6 (the 4511 draws a 6 without its top bar). Each lit segment carries about 3.7 mA.\n\nTRY: change the clock VCLK to a 5 ms period (width 2.5 ms, delay 2.5 ms). The counting runs twice as fast: QA toggles at 100 Hz and the digit changes every 5 ms."
   },
   {

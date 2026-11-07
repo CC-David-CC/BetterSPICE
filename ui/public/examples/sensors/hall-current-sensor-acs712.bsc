@@ -33,6 +33,9 @@
     {"label":"OUT","kind":"v","at":[30,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[31,25],"text":"U1 senses the current in its own 1.2 mOhm\nprimary path, isolated from the output:\nOUT = 2.5 V + 0.185 V per A. I1 (50 Hz,\n+-5 A) swings OUT from 1.58 V to 3.42 V.","explain":true}
+    {"kind":"text","at":[11.05,2.89],"text":"WHAT IT DOES: measures an alternating current without touching it, and gives a voltage a\ncontroller can read: 2.5 V at zero current, moving 185 mV for every amp.\n\nHOW IT WORKS: I1 sends a 50 Hz current of 5 A peak through U1. Inside the package that\ncurrent runs through a copper strip of only 1.2 mOhm, so IPP, the voltage across it, is a\nmere 6 mV at 5 A and wastes almost no power. The magnetic field around the strip is picked\nup by a Hall element, a small plate that gives a voltage when a magnetic field crosses it.\nIt is electrically isolated from the strip. An amplifier inside turns that into OUT. The\noutput rests at half the supply, 2.5 V, so it can swing both above and below for either\ndirection of current, and it changes by 0.185 V per amp. At +5 A OUT is 2.5 V + 0.93 V, at\n-5 A it is 2.5 V - 0.93 V.\n\nWATCH: IPP is a 50 Hz sine of +/-6 mV. OUT is a sine centred on 2.5 V, from 1.58 V to 3.42\nV, in step with the current. RD1 and D1 are only a light load on OUT.\n\nTRY: change I1's amp to 2.5. The swing halves: OUT now runs between 2.04 V and 2.96 V.","explain":true},
+    {"kind":"text","at":[29.3,23.18],"text":"U1 is the sensor. Current\ngoes in on its primary side.\nOUT is isolated from it and\nrises 185 mV per amp.","explain":true},
+    {"kind":"text","at":[11.32,32.46],"text":"I1 is the current to\nbe measured: 50 Hz, 5\nA peak. RN is its\nreturn path.","explain":true},
+    {"kind":"text","at":[41.18,17.56],"text":"A light load\non OUT, so the\noutput has\nsomething to\ndrive.","explain":true}
   ]
 }

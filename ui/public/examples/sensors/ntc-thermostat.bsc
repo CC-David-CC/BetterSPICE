@@ -34,6 +34,10 @@
     {"label":"I fan LED","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[21,7],"text":"RNTC over R1 divides VT's ramp, so\nSENSE rises as it warms. U1 turns the\nfan LED D1 on above 2.6 V and off\nagain below 2.4 V (VREF 2.5 V,\nhysteresis 0.2 V).","explain":true}
+    {"kind":"text","at":[1.05,-7.86],"text":"WHAT IT DOES: switches a fan LED on when a temperature rises past a set point and off\nagain only when it has fallen a good way below it.\n\nHOW IT WORKS: RNTC is a thermistor, a resistor that gets smaller as it warms, and R1 is a\nfixed resistor below it. With them as a voltage divider, V sense rises as the sensor\nwarms. To keep things simple, the divider's supply VT ramps up and down slowly, standing\nin for the temperature rising and falling. The comparator U1 compares V sense with the 2.5\nV reference VREF but has hysteresis: it turns on when V sense rises past 2.6 V and does\nnot turn off until V sense falls below 2.4 V. The 0.2 V band between them prevents the\noutput from switching on and off repeatedly when the temperature hovers near the set\npoint. The output drives the fan LED D1 through R2.\n\nWATCH: V sense ramps from 1.75 V up to 3.25 V and back over 10 s. Comparator out goes high\nat 2.8 s (V sense 2.6 V) and does not fall again until 7.8 s (V sense 2.4 V), 5 s later on\nthe way down. I fan LED is 5.7 mA while it is on.\n\nTRY: set U1's hyst to 0.6. The band widens to 2.2 V to 2.8 V: the fan LED comes on later,\nat 3.5 s, and goes off later still, at 8.5 s.","explain":true},
+    {"kind":"text","at":[10.8,5.58],"text":"RNTC and R1\ndivide VT. As\nRNTC warms, V\nsense rises.","explain":true},
+    {"kind":"text","at":[-2.91,10.58],"text":"VT is a slow\nramp standing\nin for\ntemperature.","explain":true},
+    {"kind":"text","at":[11.75,18.66],"text":"U1 compares V sense with\nthe 2.5 V reference and\nhas 0.2 V of hysteresis.","explain":true},
+    {"kind":"text","at":[23.37,16.13],"text":"The fan LED and\nits resistor.","explain":true}
   ]
 }

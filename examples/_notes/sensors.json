@@ -2,246 +2,763 @@
  "bss138-level-shifter": [
   {
    "at": [
-    11,
-    13.3
+    -19.23,
+    1.91
    ],
-   "text": "VIN high turns M2 on and pulls LV low;\nM1 then turns on and pulls HV low too.\nR1 (3.3 V) and R2 (5 V) pull each side\nhigh again when M2 lets go, so HV\nswings 0 to 5 V and LV 0 to 3.3 V."
+   "wrap": 70,
+   "text": "WHAT IT DOES: lets a 3.3 V device and a 5 V device share one signal wire in both directions, each side keeping its own voltage levels.\n\nHOW IT WORKS: R1 pulls the 3.3 V side (LV) up to 3.3 V and R2 pulls the 5 V side (HV) up to 5 V whenever nobody pulls them down. M1 sits between the two sides, with its gate held at 3.3 V and its source on LV. When both sides are high, M1's gate and source are both at 3.3 V, so it is off and the sides are separate. If the 3.3 V side pulls LV low (here M2 stands in for a device with an open-drain output), M1's source falls below its gate, M1 turns on and joins the two sides, so HV is pulled low too. If the 5 V side pulls HV low instead, current first flows through the diode inside M1, which drags LV down until M1 turns on and takes over. When whoever is pulling lets go, each resistor pulls its own side back to its own voltage.\n\nWATCH: Drive is a 3.3 V pulse. While it is high, both LV and HV are pulled to about 0 V (2 mV and 3 mV). Once Drive falls, LV is back at 3.3 V and HV at 5.0 V within about a microsecond.\n\nTRY: change R2 to 100k. The 5 V side now needs about 10 us to climb back to 5 V, instead of under 1 us, because the weaker pull-up charges the 20 pF load more slowly."
+  },
+  {
+   "at": [
+    10.61,
+    9.46
+   ],
+   "wrap": 18,
+   "text": "M1 is the bridge between the two voltages. It conducts only when LV is pulled below its 3.3 V gate."
+  },
+  {
+   "at": [
+    3.19,
+    -0.1
+   ],
+   "wrap": 19,
+   "text": "R1 pulls LV up to 3.3 V when nobody is pulling it down."
+  },
+  {
+   "at": [
+    22.61,
+    0.62
+   ],
+   "wrap": 19,
+   "text": "R2 pulls HV up to 5 V in the same way."
+  },
+  {
+   "at": [
+    5,
+    15.86
+   ],
+   "wrap": 14,
+   "text": "M2 stands for a 3.3 V device with an open-drain output. VIN turns it on and pulls LV to ground."
   }
  ],
  "current-loop-4-20ma-transmitter": [
   {
    "at": [
-    16,
-    27
+    -1.25,
+    6.36
    ],
-   "text": "VIN ramps 0 to 1 V. E1 (gain 0.8) plus VO (0.2 V) give TGT =\n0.2 V + 0.8 VIN. U1 drives Q1 through RB until the drop\nacross RS (50 R) equals TGT, so the loop current is 4 mA +\n16 mA x VIN. VL (24 V) powers the loop; Q1's collector sits\nat about 20 V."
+   "wrap": 50,
+   "text": "WHAT IT DOES: sends a sensor value, here a voltage from 0 to 1 V, as a current of 4 to 20 mA down two wires, and turns it back into 1 to 5 V at the far end.\n\nHOW IT WORKS: a current signal does not change with the length or resistance of the wire, and 4 mA for zero means a broken wire (0 mA) can be told apart from a real zero reading. E1 scales VIN to 0.8 x VIN and adds the 0.2 V of VO, giving TGT between 0.2 V and 1.0 V. U1 compares TGT with SENSE, the voltage across the 50 ohm resistor RS, and drives the base of Q1 through RB until SENSE equals TGT. All the loop current must pass through Q1 and RS, so it is forced to TGT / 50 ohm: 0.2 V gives 4 mA and 1.0 V gives 20 mA. The 24 V supply, the 250 ohm receiver resistor RX and Q1 are in series. RX turns the loop current into 1 V to 5 V, and Q1 takes whatever voltage is left, so the current does not depend on the supply."
   },
   {
    "at": [
-    38,
-    8
+    -1.25,
+    21.76
    ],
-   "text": "RX (250 R) turns the\nloop current into\n1 V to 5 V."
+   "wrap": 50,
+   "text": "WATCH: VIN ramps from 0 to 1 V in 10 ms. TGT and SENSE rise together from 0.2 V to 1.0 V, I loop climbs from 4.0 mA to 20 mA, and COL falls from 23.0 V to 19.1 V as RX takes more voltage.\n\nTRY: set VL to 12 V. I loop still runs from 4 mA to 20 mA, and COL ends at 7.1 V instead of 19.1 V. The loop supply can change without changing the signal."
+  },
+  {
+   "at": [
+    15.17,
+    20.46
+   ],
+   "wrap": 26,
+   "text": "E1 and VO turn VIN (0 to 1 V) into a target between 0.2 V and 1.0 V. The 0.2 V is what makes 4 mA the lowest current."
+  },
+  {
+   "at": [
+    32.04,
+    20.66
+   ],
+   "wrap": 26,
+   "text": "U1 makes the voltage across RS equal the target, by giving Q1 more or less base current through RB."
+  },
+  {
+   "at": [
+    51.1,
+    19.64
+   ],
+   "wrap": 17,
+   "text": "Q1 and RS carry the whole loop current. RS (50 ohm) turns it into the voltage U1 watches."
+  },
+  {
+   "at": [
+    47.8,
+    15.58
+   ],
+   "wrap": 24,
+   "text": "VL is the 24 V loop supply. RX (250 ohm) is the receiver: 4 to 20 mA across it is 1 to 5 V."
   }
  ],
  "hall-current-sensor-acs712": [
   {
    "at": [
-    31,
-    25
+    11.05,
+    2.89
    ],
-   "text": "U1 senses the current in its own 1.2 mOhm\nprimary path, isolated from the output:\nOUT = 2.5 V + 0.185 V per A. I1 (50 Hz,\n+-5 A) swings OUT from 1.58 V to 3.42 V."
+   "wrap": 90,
+   "text": "WHAT IT DOES: measures an alternating current without touching it, and gives a voltage a controller can read: 2.5 V at zero current, moving 185 mV for every amp.\n\nHOW IT WORKS: I1 sends a 50 Hz current of 5 A peak through U1. Inside the package that current runs through a copper strip of only 1.2 mOhm, so IPP, the voltage across it, is a mere 6 mV at 5 A and wastes almost no power. The magnetic field around the strip is picked up by a Hall element, a small plate that gives a voltage when a magnetic field crosses it. It is electrically isolated from the strip. An amplifier inside turns that into OUT. The output rests at half the supply, 2.5 V, so it can swing both above and below for either direction of current, and it changes by 0.185 V per amp. At +5 A OUT is 2.5 V + 0.93 V, at -5 A it is 2.5 V - 0.93 V.\n\nWATCH: IPP is a 50 Hz sine of +/-6 mV. OUT is a sine centred on 2.5 V, from 1.58 V to 3.42 V, in step with the current. RD1 and D1 are only a light load on OUT.\n\nTRY: change I1's amp to 2.5. The swing halves: OUT now runs between 2.04 V and 2.96 V."
+  },
+  {
+   "at": [
+    29.3,
+    23.18
+   ],
+   "wrap": 28,
+   "text": "U1 is the sensor. Current goes in on its primary side. OUT is isolated from it and rises 185 mV per amp."
+  },
+  {
+   "at": [
+    11.32,
+    32.46
+   ],
+   "wrap": 21,
+   "text": "I1 is the current to be measured: 50 Hz, 5 A peak. RN is its return path."
+  },
+  {
+   "at": [
+    41.18,
+    17.56
+   ],
+   "wrap": 14,
+   "text": "A light load on OUT, so the output has something to drive."
   }
  ],
  "hall-switch-and-linear": [
   {
    "at": [
-    10,
-    17.5
+    0.27,
+    -10.83
    ],
-   "text": "U1 (Hall switch): B = 15 mT is above its 10 mT operate\npoint, so OUT pulls low (0.09 V) and D1 lights (3.1 mA). It\nreleases only below 7 mT."
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows two kinds of Hall sensor reacting to the same magnet: one that gives a yes or no, and one that gives a voltage in proportion to the magnetic field.\n\nHOW IT WORKS: a Hall sensor makes a voltage when a magnetic field passes through it. Both sensors see 15 mT (the b parameter). U1 is a switch: when the field rises above its operate point, 10 mT, its open-drain output turns on and pulls OUT to ground, otherwise RPU holds OUT at 5 V. With OUT low, current flows from 5 V through RL and the LED D1 into U1, so the LED lights. U1 only lets go again when the field falls below 7 mT. The gap between 10 mT and 7 mT is hysteresis, and it stops the output flickering when the magnet sits near the threshold. U2 is linear: its output rests at 2.5 V and moves 14 mV for every mT, so at 15 mT it reads 2.5 V + 0.21 V.\n\nWATCH: Switch out is low at 0.09 V and I LED is 3.1 mA, because 15 mT is above 10 mT. Linear out is 2.707 V.\n\nTRY: set b to 5 on both parts. U1 releases, so Switch out goes to 5 V and the LED goes out, and Linear out falls to 2.57 V (2.5 V + 5 x 14 mV)."
   },
   {
    "at": [
-    30.3,
-    13.3
+    2.35,
+    5.08
    ],
-   "text": "U2 (14 mV/mT): 2.5 V\n+ 15 mT x 14 mV =\n2.71 V on VLIN."
+   "wrap": 17,
+   "text": "U1 is the switch type. RPU holds OUT high until U1 pulls it low."
+  },
+  {
+   "at": [
+    21.27,
+    11.53
+   ],
+   "wrap": 24,
+   "text": "The LED lights when U1 pulls OUT low. RL limits its current."
+  },
+  {
+   "at": [
+    37.8,
+    2.24
+   ],
+   "wrap": 17,
+   "text": "U2 is the linear type. RLD is a load. Its voltage follows the field: 14 mV per mT around 2.5 V."
   }
  ],
  "ldr-night-light": [
   {
    "at": [
-    16.5,
-    15.6
+    -19.09,
+    3.91
    ],
-   "text": "LDR1 (44 k at lux 2) and\nR1 give LIGHT = 0.92 V.\nR2, R3 give VREF = 2 V.\nLIGHT below VREF: U1\nturns D1 on (9 mA)."
+   "wrap": 70,
+   "text": "WHAT IT DOES: switches a lamp on when it gets dark and off when it is light.\n\nHOW IT WORKS: an LDR (light-dependent resistor) has a resistance that falls as light gets brighter. LDR1 and R1 form a voltage divider, so V light is low when the LDR's resistance is high (dark) and high when the resistance is low (bright). R2 and R3 form a second divider that gives a fixed 2.0 V reference. The comparator U1 is a circuit whose output goes high when V light is below that reference, and low when it is above. The output drives the lamp LED D1 through the 330 ohm resistor R4. At night, 2 lux, the LDR is about 44 kilohm, so V light is only 0.92 V, below 2 V, and the lamp is on. In daylight the LDR is only a few kilohm, V light is above 2 V, and the lamp is off. The comparator has 50 mV of hysteresis, so the lamp does not flicker as the light passes the threshold.\n\nWATCH: V light is flat at 0.92 V, below the 2 V reference. Comparator out is 4.91 V, and I lamp LED is 9.0 mA.\n\nTRY: set the LDR's lux to 100 (daylight). V light rises to 3.85 V, Comparator out falls to 0 V and the lamp goes off."
+  },
+  {
+   "at": [
+    11,
+    17.64
+   ],
+   "wrap": 14,
+   "text": "The LDR and R1 divide 5 V. V light is high in the light and low in the dark."
+  },
+  {
+   "at": [
+    1.92,
+    22.66
+   ],
+   "wrap": 24,
+   "text": "R2 and R3 make a fixed 2.0 V reference, the level at which the lamp turns on."
+  },
+  {
+   "at": [
+    15.83,
+    18.13
+   ],
+   "wrap": 26,
+   "text": "U1 compares V light with the reference and switches the lamp D1 through R4."
   }
  ],
  "lm35-temperature-gain-stage": [
   {
    "at": [
-    28,
-    22
+    29.05,
+    21.41
    ],
-   "text": "S1 gives 10 mV per degree: 0.40 V at 40 degrees. U1 is a\nnon-inverting amplifier, gain 1 + RF/RG = 1 + 40 k / 10 k =\n5, so OUT is 50 mV per degree: 2.0 V at 40 degrees. D1 shows\nthe level."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns a temperature sensor's small output into a bigger voltage, 50 mV per degree Celsius, which is easy for an ADC to read.\n\nHOW IT WORKS: the LM35-style sensor S1 gives 10 mV for every degree, only 0.4 V at 40 degrees. U1 is a non-inverting amplifier. An op-amp changes its output until its two inputs are at the same voltage. The + input is the sensor voltage TS. RF and RG divide OUT by 1 + 40k / 10k = 5 and feed that back to the - input. The inputs can only match when OUT is 5 times TS. So OUT is 5 x 10 mV = 50 mV per degree, 2.0 V at 40 degrees.\n\nWATCH: TS is flat at 0.400 V and OUT at 2.001 V.\n\nTRY: set the sensor's temperature x to 25. TS falls to 0.25 V and OUT to 1.25 V."
+  },
+  {
+   "at": [
+    19.3,
+    19.68
+   ],
+   "wrap": 24,
+   "text": "S1 is the temperature sensor, 10 mV per degree, with x being the temperature in degrees."
+  },
+  {
+   "at": [
+    30.28,
+    31.46
+   ],
+   "wrap": 19,
+   "text": "RF and RG set the gain: 1 + RF/RG = 1 + 40k/10k = 5."
+  },
+  {
+   "at": [
+    50.18,
+    13.84
+   ],
+   "wrap": 14,
+   "text": "A load on OUT (a resistor and LED) so the output has something to drive."
   }
  ],
  "load-cell-instrumentation-amplifier": [
   {
    "at": [
-    41,
-    24.5
+    11.05,
+    -0.55
    ],
-   "text": "U1 amplifies the bridge's 5 mV\n(SP - SN) by 495 and rejects the\n2.5 V common mode: OUT is 2.5 V."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns the tiny voltage from a load cell (a weighing sensor) into a few volts a measuring circuit can read, ignoring the large voltage both wires share.\n\nHOW IT WORKS: the load cell is a bridge of four strain gauges, resistors that change a little when stretched. With 5 V on the bridge, the two output wires SP and SN each sit at about 2.5 V. Weight makes SP rise and SN fall by a few millivolts: at half load the two differ by only 5 mV (2 mV per volt of excitation x 5 V x 0.5), riding on 2.5 V that carries no information. That shared 2.5 V is the common-mode voltage. An ordinary amplifier would amplify it too, but the instrumentation amplifier U1 amplifies only the difference between its inputs. Its gain is set by one resistor: 1 + 2 x 24.7k / RG = 495 with RG at 100 ohm. So 5 mV becomes about 2.5 V.\n\nWATCH: SP is 2.5025 V and SN is 2.4975 V. OUT is 2.499 V.\n\nTRY: set the bridge load x to 1 (full load). The difference doubles to 10 mV, but OUT stops at 3.8 V, which is 1.2 V below the 5 V supply, where the amplifier runs out of range. Now also set RG to 200 ohm, which halves the gain to 248, and OUT is back in range at 2.49 V."
   },
   {
    "at": [
-    14,
-    28
+    22.3,
+    22.24
    ],
-   "text": "B1: 350 R load cell,\n2 mV/V, at half load:\nSP 2.502 V, SN 2.498 V."
+   "wrap": 19,
+   "text": "The load cell: a bridge of strain gauges. SP and SN move in opposite directions as the load changes."
   },
   {
    "at": [
-    14,
-    32.5
+    28.23,
+    31.16
    ],
-   "text": "RG (100 R) sets the gain: 1 + 2 x 24.7 k / 100 = 495."
+   "wrap": 28,
+   "text": "U1 amplifies only SP minus SN. RG sets the gain: smaller RG, bigger gain."
+  },
+  {
+   "at": [
+    51.18,
+    20.72
+   ],
+   "wrap": 14,
+   "text": "A light load on OUT."
   }
  ],
  "log-amplifier-photodiode-decades": [
   {
    "at": [
-    19,
-    6
+    3.89,
+    -11.35
    ],
-   "text": "D1 in the feedback path makes OUT follow the logarithm\nof the input current: about -60 mV per decade. VP ramps\nfrom 1 mV to 10 V through RP (10 M), standing for 100 pA\nto 1 uA of photocurrent: four decades, but OUT moves\nonly 0.24 V (-0.24 V to -0.48 V)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: converts a current that spans a huge range, 100 pA to 1 uA (10,000 times), into a voltage that moves in equal steps for each factor of ten, so one circuit can measure moonlight and sunlight without switching range.\n\nHOW IT WORKS: VP and RP stand in for a photodiode: VP rises by a factor of ten every 5 ms, and RP (10 Mohm) turns it into a current of VP / 10 Mohm. The op-amp holds its - input at 0 V, so all of that current must flow through the diode D1 in the feedback path. A diode's voltage is not proportional to its current: every tenfold change in current changes its voltage by the same amount, about 60 mV. The output is the negative of the diode voltage, so OUT drops by the same 60 mV for each decade of input current. The output is the logarithm of the input.\n\nWATCH: VPH steps up by 10 at 0, 5, 10, 15 and 20 ms (1 mV, 10 mV, 100 mV, 1 V, 9.8 V: currents 100 pA to about 1 uA), and OUT goes -0.239 V, -0.298 V, -0.357 V, -0.417 V, -0.476 V: 59 mV per decade.\n\nTRY: change RP to 1 Meg. Every current is ten times bigger, and OUT shifts down by one decade step, from -0.239 V to -0.299 V at the start."
+  },
+  {
+   "at": [
+    7.22,
+    13.16
+   ],
+   "wrap": 26,
+   "text": "VP and RP stand in for the photodiode: the current is VP / 10 Mohm."
+  },
+  {
+   "at": [
+    20.78,
+    5.11
+   ],
+   "wrap": 26,
+   "text": "D1 is the logarithm. Its voltage rises about 60 mV for every tenfold rise in current, and OUT is minus that voltage."
+  },
+  {
+   "at": [
+    32.35,
+    15.16
+   ],
+   "wrap": 14,
+   "text": "U1 keeps its input at 0 V so the whole current goes through D1."
   }
  ],
  "low-side-current-sense": [
   {
    "at": [
-    15,
-    3
+    -18.41,
+    2.36
    ],
-   "text": "RL1 (24 R) is always on; S1 switches RL2 (12 R) in\nparallel every 5 ms: 0.5 A and 1.5 A from 12 V. RS\n(0.1 R) in the return gives 0.05 V and 0.15 V; U1\n(gain 1 + RF/RG = 21) makes VOUT about 1.05 V and 3.1 V."
+   "wrap": 70,
+   "text": "WHAT IT DOES: measures how much current a load draws, by turning it into a voltage. The load current jumps between 0.5 A and 1.5 A, and V out jumps between about 1 V and 3.1 V.\n\nHOW IT WORKS: all the load current returns to ground through the shunt RS, a small 0.1 ohm resistor. By Ohm's law the voltage across it is 0.1 V for each amp, so only 50 mV at 0.5 A, too small to read directly. U1 is a non-inverting amplifier with RF and RG, gain 1 + 20k / 1k = 21: the op-amp changes its output until the voltage fed back from the divider RF / RG matches its + input, so OUT is 21 times the shunt voltage. It sits on the ground side, the low side, so U1 sees voltages near 0 V and needs no special input range. RL1 is always connected. Every 10 ms the switch S1, driven by VS, adds RL2 in parallel for 5 ms, tripling the load current.\n\nWATCH: V shunt steps between 0.050 V and 0.148 V and V out between 1.05 V and 3.11 V. I load steps between 0.50 A and 1.48 A.\n\nTRY: change RS to 0.2 ohm. The same currents give twice the shunt voltage and V out goes 2.08 V to 6.14 V. More signal, but twice the heat in the shunt."
+  },
+  {
+   "at": [
+    9.53,
+    18.66
+   ],
+   "wrap": 24,
+   "text": "RS is the shunt. The load current flowing through it makes the small voltage to be measured."
+  },
+  {
+   "at": [
+    23.35,
+    16.6
+   ],
+   "wrap": 26,
+   "text": "U1 amplifies the shunt voltage 21 times: 1 + RF/RG = 1 + 20k/1k."
+  },
+  {
+   "at": [
+    13.3,
+    5.58
+   ],
+   "wrap": 28,
+   "text": "RL1 is the load. S1 and VS add RL2 for half of every 10 ms, so the load steps between 0.5 A and 1.5 A."
   }
  ],
  "microphone-preamp-envelope-detector": [
   {
    "at": [
-    24,
-    20.5
+    9.05,
+    -9.55
    ],
-   "text": "M1 (electret, 94 dB SPL, 1 kHz) is biased from VS through\nRB (2.2 k); CC (1 uF) passes its few mV of audio to U1."
+   "wrap": 90,
+   "text": "WHAT IT DOES: listens for a loud sound. It amplifies a small microphone signal, measures its loudness and switches the SOUND lamp on when it is louder than a set level.\n\nHOW IT WORKS: the electret microphone M1 needs a bias resistor RB from the supply, so its output MIC sits at 3.9 V with the sound as a 1 kHz signal of only +/-4 mV on top. CC passes the signal and blocks the 3.9 V. U1 amplifies it as an inverting amplifier of gain RF / RI = 470, referenced to VM (2.5 V), so AMP swings around 2.5 V, here from 0.83 V to 4.11 V. Next, D1, CE and RE form a peak detector. D1 only lets the positive peaks through, and they charge CE to about the peak less a diode drop; RE slowly drains it. ENV is a steady voltage that follows how loud the sound is. The comparator U2 compares ENV with the 3.2 V of VT and, when ENV is higher, switches SOUND high and lights the lamp D2 through RD2.\n\nWATCH: MIC is 3.9 V with 8 mV peak to peak. AMP is a 1 kHz wave from 0.83 V to 4.11 V. ENV is 3.46 V, above 3.2 V, so SOUND is high at 4.97 V.\n\nTRY: set the microphone's spl to 74 (20 dB quieter, ten times less signal). AMP only swings 2.33 V to 2.66 V, ENV falls to 2.06 V, below the threshold, and SOUND goes to 0 V."
   },
   {
    "at": [
-    44,
-    20.5
+    11.2,
+    17.64
    ],
-   "text": "U1 inverts with gain RF/RI = 470 (470 k / 1 k) around\n2.5 V (VM): the tone at AMP is about 3.3 V peak to peak."
+   "wrap": 16,
+   "text": "RB feeds the microphone its bias current. MIC is the signal on top of that."
   },
   {
    "at": [
-    63,
-    24
+    34.03,
+    18.66
    ],
-   "text": "D1, CE (1 uF) and RE (100 k) turn\nthe tone into a DC envelope, ENV =\n3.46 V. U2 compares it with VT\n(3.2 V): above it, D2 lights."
+   "wrap": 30,
+   "text": "CC blocks the DC. U1, RI and RF amplify 470 times and invert, around 2.5 V."
+  },
+  {
+   "at": [
+    54.29,
+    19.46
+   ],
+   "wrap": 26,
+   "text": "The peak detector: D1 charges CE to the peaks, RE slowly lets it fall, so ENV follows the loudness."
+  },
+  {
+   "at": [
+    40.61,
+    27.46
+   ],
+   "wrap": 26,
+   "text": "U2 compares ENV with the 3.2 V of VT. Above it, SOUND goes high."
   }
  ],
  "ntc-bridge-amplifier": [
   {
    "at": [
-    36,
-    12
+    9.05,
+    -1.39
    ],
-   "text": "R1, R2, R3 and the NTC RT (10 k at\n25 C) form a bridge, balanced at 25 C.\nAt 40 C RT falls to 5.3 k, B drops to\n1.72 V, and U1 (gain 3) gives\nOUT = 2.34 V."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns the temperature of an NTC thermistor into a voltage that is zero near 25 degrees and grows as it gets warmer, using a bridge to remove the constant part.\n\nHOW IT WORKS: an NTC (negative temperature coefficient) thermistor is a resistor whose resistance falls as it warms: 10 kohm at 25 degrees, about 5.3 kohm at 40. The bridge is two voltage dividers. R1 and R2 are equal, so A is always 2.5 V. R3 and the NTC make B = 5 V x RNTC / (R3 + RNTC): 2.5 V at 25 degrees, and 1.72 V at 40 degrees as RNTC falls. The signal is the difference between A and B, zero when balanced, and much smaller than the 2.5 V each carries. The instrumentation amplifier U1 amplifies just that difference by 3.\n\nWATCH: A is 2.5 V and B is 1.72 V. OUT is 3 x 0.78 V = 2.34 V. Near and below about 31 degrees OUT sits at 1.2 V and not at zero, the lowest voltage this amplifier can output from a 5 V supply.\n\nTRY: set the thermistor's t_amb to 60. B falls to 0.99 V and OUT rises to 3.80 V."
+  },
+  {
+   "at": [
+    12.92,
+    26.66
+   ],
+   "wrap": 26,
+   "text": "R1 and R2 are equal, so A stays at 2.5 V whatever the temperature. It is the reference side of the bridge."
+  },
+  {
+   "at": [
+    24,
+    15.8
+   ],
+   "wrap": 26,
+   "text": "The NTC side: RT falls as it warms, so B falls below A."
+  },
+  {
+   "at": [
+    32.44,
+    25.86
+   ],
+   "wrap": 28,
+   "text": "U1 amplifies the difference A minus B by 3."
+  },
+  {
+   "at": [
+    45.18,
+    20.72
+   ],
+   "wrap": 14,
+   "text": "A light load on OUT."
   }
  ],
  "ntc-thermostat": [
   {
    "at": [
-    21,
-    7
+    1.05,
+    -7.86
    ],
-   "text": "RNTC over R1 divides VT's ramp, so\nSENSE rises as it warms. U1 turns the\nfan LED D1 on above 2.6 V and off\nagain below 2.4 V (VREF 2.5 V,\nhysteresis 0.2 V)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: switches a fan LED on when a temperature rises past a set point and off again only when it has fallen a good way below it.\n\nHOW IT WORKS: RNTC is a thermistor, a resistor that gets smaller as it warms, and R1 is a fixed resistor below it. With them as a voltage divider, V sense rises as the sensor warms. To keep things simple, the divider's supply VT ramps up and down slowly, standing in for the temperature rising and falling. The comparator U1 compares V sense with the 2.5 V reference VREF but has hysteresis: it turns on when V sense rises past 2.6 V and does not turn off until V sense falls below 2.4 V. The 0.2 V band between them prevents the output from switching on and off repeatedly when the temperature hovers near the set point. The output drives the fan LED D1 through R2.\n\nWATCH: V sense ramps from 1.75 V up to 3.25 V and back over 10 s. Comparator out goes high at 2.8 s (V sense 2.6 V) and does not fall again until 7.8 s (V sense 2.4 V), 5 s later on the way down. I fan LED is 5.7 mA while it is on.\n\nTRY: set U1's hyst to 0.6. The band widens to 2.2 V to 2.8 V: the fan LED comes on later, at 3.5 s, and goes off later still, at 8.5 s."
+  },
+  {
+   "at": [
+    10.8,
+    5.58
+   ],
+   "wrap": 16,
+   "text": "RNTC and R1 divide VT. As RNTC warms, V sense rises."
+  },
+  {
+   "at": [
+    -2.91,
+    10.58
+   ],
+   "wrap": 14,
+   "text": "VT is a slow ramp standing in for temperature."
+  },
+  {
+   "at": [
+    11.75,
+    18.66
+   ],
+   "wrap": 26,
+   "text": "U1 compares V sense with the 2.5 V reference and has 0.2 V of hysteresis."
+  },
+  {
+   "at": [
+    23.37,
+    16.13
+   ],
+   "wrap": 18,
+   "text": "The fan LED and its resistor."
   }
  ],
  "photodiode-tia": [
   {
    "at": [
-    15,
-    9.5
+    -17.88,
+    -2.09
    ],
-   "text": "I1 is the photodiode: 5 uA ambient plus\na 4 uA, 1 kHz signal. U1 holds it at 0 V:\nVOUT = I x RF (100 k) = 0.5 V +- 0.4 V.\nCF (10 pF) keeps it stable, about 160 kHz."
+   "wrap": 70,
+   "text": "WHAT IT DOES: converts the tiny current from a photodiode into a voltage, so that light becomes a signal you can measure.\n\nHOW IT WORKS: I1 stands for the photodiode: 5 uA from ambient light, plus a 4 uA, 1 kHz signal. A transimpedance amplifier turns a current into a voltage. The op-amp's + input is at ground, and the op-amp changes its output until its - input is at ground too: a virtual ground. So the diode sits at 0 V, which keeps it fast and linear, and its current cannot go into the op-amp. It all flows through the feedback resistor RF, so the output is OUT = I x RF: 100 kohm gives 0.1 V per uA. CD is the diode's own capacitance (20 pF), which together with RF can make the amplifier ring or oscillate. CF in parallel with RF adds feedback at high frequencies to keep it stable, and sets a bandwidth of 1 / (2 pi RF CF) = 160 kHz.\n\nWATCH: V out is a 1 kHz sine from 0.1 V to 0.9 V around 0.5 V (5 uA x 100k = 0.5 V, 4 uA x 100k = 0.4 V peak). Photocurrent swings between 1 uA and 9 uA.\n\nTRY: change RF to 220k. The same currents now give a swing from 0.22 V to 1.98 V: 2.2 times larger."
+  },
+  {
+   "at": [
+    2.02,
+    10.66
+   ],
+   "wrap": 24,
+   "text": "I1 stands for the photodiode: ambient light plus a 1 kHz signal. CD is the diode's own capacitance."
+  },
+  {
+   "at": [
+    18.1,
+    -3.49
+   ],
+   "wrap": 26,
+   "text": "All the current flows through RF, so OUT = I x RF. CF keeps the loop stable and limits the bandwidth to 160 kHz."
+  },
+  {
+   "at": [
+    14.49,
+    11.66
+   ],
+   "wrap": 24,
+   "text": "U1 holds its - input at 0 V (a virtual ground) by changing OUT."
   }
  ],
  "rtd-pt100": [
   {
    "at": [
-    15.5,
-    0.2
+    3.05,
+    -9.66
    ],
-   "text": "I1 pushes 1 mA through the PT100: VRTD = 138.5 mV\nat 100 C. U1 computes 26 x VRTD - 25 x VOFS; VOFS\n(104 mV) cancels the 100 R at 0 C, leaving\n10 mV per C: VOUT = 1.0 V at 100 C."
+   "wrap": 90,
+   "text": "WHAT IT DOES: reads temperature from a PT100 sensor (a platinum resistor) as a voltage: 10 mV per degree Celsius, 1.0 V at 100 degrees.\n\nHOW IT WORKS: a PT100 is 100 ohm at 0 degrees and about 0.385 ohm more for each degree, so measuring the resistance gives the temperature. I1 pushes exactly 1 mA through it, and by Ohm's law V RTD is 1 mA x R, 138.5 mV at 100 degrees. Of that, 100 mV is just the resistance it has at 0 degrees, and only 38.5 mV is the temperature part. The op-amp has gain 1 + 25k / 1k = 26 but its input resistor RG is fed from VOFS = 0.104 V, which gives it V out = 26 x V RTD - 25 x VOFS. The offset term subtracts 26 x 100 mV = 2.6 V, exactly what the 100 ohm adds, so only the temperature part remains: 0.385 ohm x 1 mA x 26 = 10 mV per degree.\n\nWATCH: V RTD is 0.1385 V and V out is 1.001 V.\n\nTRY: change RTD to 119.4 (50 degrees) and V out is 0.504 V. Change it to 100 ohm (0 degrees) and V out is 0 V."
+  },
+  {
+   "at": [
+    4.63,
+    5.46
+   ],
+   "wrap": 19,
+   "text": "I1 forces 1 mA through the PT100, so the voltage across it is its resistance in millivolts."
+  },
+  {
+   "at": [
+    15.93,
+    13.16
+   ],
+   "wrap": 28,
+   "text": "The amplifier has gain 26. RG is fed from VOFS to subtract the 100 ohm the sensor has at 0 degrees."
+  },
+  {
+   "at": [
+    9.16,
+    14.66
+   ],
+   "wrap": 24,
+   "text": "VOFS (0.104 V) cancels the sensor's 0 degree voltage."
   }
  ],
  "slot-interrupter-schmitt": [
   {
    "at": [
-    14.3,
-    10
+    0.27,
+    -10.11
    ],
-   "text": "U1's IR LED (RF 220 R) lights the\nphototransistor: COLL = 0.1 V, so\nU2 gives OUT = 5 V. Vane in the\nslot: COLL rises through RC (10 k)\nand OUT goes low."
+   "wrap": 90,
+   "text": "WHAT IT DOES: detects when something passes through a slot, as in a shaft encoder or a paper sensor, and gives a clean high or low signal.\n\nHOW IT WORKS: U1 has an infrared LED on one side of a slot and a phototransistor on the other. RF sets the LED current: (5 V - 1.2 V) / 220 ohm = 17 mA. When the beam crosses the gap, the phototransistor turns on and can carry up to 20 % of the LED current (3.4 mA), far more than the 0.5 mA that RC can supply, so it pulls Collector down to 0.10 V. When a vane blocks the beam, the phototransistor turns off, RC pulls Collector up to 5 V. U2 is a Schmitt inverter: it flips at two different thresholds, so a slow or noisy edge from the sensor gives one clean switch rather than a flicker. It also inverts, so OUT is high while the beam passes and low while it is blocked.\n\nWATCH: with the slot clear, Collector is 0.10 V, OUT is 5.0 V and I IR LED is 17 mA.\n\nTRY: set U1's blocked to 1 (or click U1). Collector rises to 5.0 V and OUT falls to 0 V, with the LED current unchanged."
+  },
+  {
+   "at": [
+    7.5,
+    10.26
+   ],
+   "wrap": 17,
+   "text": "RF limits the infrared LED to about 17 mA. The phototransistor can carry up to 20 % of that."
+  },
+  {
+   "at": [
+    11.09,
+    2.86
+   ],
+   "wrap": 14,
+   "text": "RC pulls Collector high when the phototransistor is off."
+  },
+  {
+   "at": [
+    27.8,
+    8.28
+   ],
+   "wrap": 14,
+   "text": "U2 cleans up and inverts the signal. RL is a load."
   }
  ],
  "solar-cell-iv-curve": [
   {
    "at": [
-    22,
-    12
+    -8.91,
+    11.36
    ],
-   "text": "VT ramps 0 to 0.65 V over 10 ms and sweeps\nthe cell from short to open circuit. The\ncurrent stays near 100 mA (Isc), bends at\nabout 0.5 V and reaches 0 at Voc = 0.6 V.\nPower peaks near 0.50 V, 93 mA (46 mW)."
+   "wrap": 80,
+   "text": "WHAT IT DOES: plots how much current a solar cell delivers at each output voltage, from short circuit to open circuit, to find where it delivers most power.\n\nHOW IT WORKS: a solar cell is a current source (set by the light) with a diode across it. VT sweeps the cell's terminal voltage from 0 V up to 0.65 V. At low voltage the diode carries nothing, so all of the light current reaches the output: about 100 mA, the short-circuit current. As the voltage approaches 0.5 V the diode starts to conduct and takes more and more of the current, which makes the curve bend at the knee. At 0.6 V the diode takes it all and the output current is zero, the open-circuit voltage. Power is voltage x current. At low voltage it is limited by the voltage, near the knee the falling current limits it, so there is a peak between, the maximum power point. MPPT converters hold the cell right there.\n\nWATCH: I source is 99 to 100 mA up to 0.4 V, 92 mA at 0.50 V, 53 mA at 0.57 V and 0 at about 0.6 V. The power is 43 mW at 0.44 V, 46 mW at 0.51 V (90 mA) and 39 mW at 0.55 V, so the maximum power point is near 0.5 V.\n\nTRY: set SC's isc to 0.05, half the light. The current at 0.2 V falls from 100 mA to 50 mA."
+  },
+  {
+   "at": [
+    14.93,
+    15.47
+   ],
+   "wrap": 14,
+   "text": "SC is the cell: a current source set by the light, with a diode across it."
+  },
+  {
+   "at": [
+    20.35,
+    11.08
+   ],
+   "wrap": 24,
+   "text": "VT sweeps the cell's voltage from 0 V to 0.65 V so the current at each voltage is plotted."
   }
  ],
  "thermistor-linearisation-lut": [
   {
    "at": [
-    22,
-    11.5
+    -7.72,
+    9.91
    ],
-   "text": "RT (NTC, 10 k at 25 C, here 40 C) and\nR1 divide 5 V: DIV = 1.72 V, very\nnon-linear. U1 is a look-up table, DIV\nin and 10 mV per C out: TEMPV = 0.40 V."
+   "wrap": 60,
+   "text": "WHAT IT DOES: turns the strongly curved voltage of an NTC thermistor into a straight scale: exactly 10 mV for each degree Celsius, from -10 to 100 degrees.\n\nHOW IT WORKS: R1 and RT divide 5 V. RT is an NTC thermistor, and its resistance falls steeply and not in a straight line as it warms, so DIV is not proportional to temperature: it falls from 3.84 V at 0 degrees to 0.75 V at 70 degrees. U1 is a look-up table, the way a microcontroller would do it. It holds pairs of numbers, the voltage DIV and the temperature scale wanted for it, and, for each input, it finds the two nearest entries and draws a straight line between them (interpolation). The pairs follow the thermistor's own curve in reverse, so the output is a straight 10 mV per degree.\n\nWATCH: at 40 degrees DIV is 1.72 V and TEMPV is 0.403 V.\n\nTRY: set RT's t_amb to 70. DIV falls to 0.745 V and TEMPV rises to 0.70 V. At 0 degrees DIV is 3.84 V and TEMPV is 0.002 V, and at 25 degrees DIV is 2.48 V and TEMPV is 0.253 V."
+  },
+  {
+   "at": [
+    17.2,
+    23.36
+   ],
+   "wrap": 19,
+   "text": "R1 and the NTC RT divide 5 V. DIV is not a straight line against temperature."
+  },
+  {
+   "at": [
+    27.02,
+    20.26
+   ],
+   "wrap": 26,
+   "text": "U1 is the look-up table. It maps each DIV voltage to a value of 10 mV per degree."
   }
  ],
  "thermocouple-amplifier": [
   {
    "at": [
-    12,
-    15.3
+    -18.04,
+    3.56
    ],
-   "text": "VTC (4.1 mV = 100 C of type K) plus VN (0.2 mV\nof 50 Hz hum). U1: gain 1 + RF/RG = 101, so about\n0.41 V. CF (100 nF) across RF rolls the gain\noff above 16 Hz and cuts the hum."
+   "wrap": 60,
+   "text": "WHAT IT DOES: amplifies the tiny voltage of a thermocouple (a temperature sensor made of two metals) by 101, while reducing mains hum picked up on the way.\n\nHOW IT WORKS: a type K thermocouple gives about 41 uV per degree: VTC is 4.1 mV, the voltage at 100 degrees. The long thin wires also pick up 50 Hz hum, here VN: 0.2 mV. U1 is a non-inverting amplifier: the op-amp changes OUT until its inputs match, so RF and RG, which feed back a hundredth part of OUT, make OUT 1 + 100k / 1k = 101 times the input: 10 mV per degree, 0.414 V for 100 degrees. CF is across RF. A capacitor is easier to pass the higher the frequency, so above 1 / (2 pi x 100k x 100n) = 16 Hz it lets more feedback through and the gain falls. DC, the temperature, still gets the full gain of 101, and 50 Hz hum gets much less.\n\nWATCH: Thermocouple is 4.1 mV with 0.2 mV of hum. V out averages 0.414 V with only about 12 mV peak to peak of hum.\n\nTRY: change CF to 1p. The hum on V out grows to 40 mV peak to peak, while the average stays at 0.414 V."
+  },
+  {
+   "at": [
+    -0.52,
+    13.46
+   ],
+   "wrap": 14,
+   "text": "VTC is the thermocouple voltage for 100 degrees. VN adds 0.2 mV of 50 Hz hum."
+  },
+  {
+   "at": [
+    10.88,
+    16.46
+   ],
+   "wrap": 14,
+   "text": "U1, RF and RG amplify 101 times: 1 + 100k / 1k."
+  },
+  {
+   "at": [
+    17.3,
+    14.51
+   ],
+   "wrap": 26,
+   "text": "CF lowers the gain above 16 Hz, so the 50 Hz hum is reduced but the slowly changing temperature is not."
   }
  ],
  "thermocouple-k-amplifier": [
   {
    "at": [
-    13,
-    2.5
+    -15.76,
+    1.91
    ],
-   "text": "TC1: type K, hot 200 C, cold 25 C: 41 uV/K\nx 175 K = 7.1 mV. U1 (gain 1 + RF/RG = 101)\ngives VOUT = 0.72 V. RL (10 k) is the load."
+   "wrap": 60,
+   "text": "WHAT IT DOES: converts the temperature of a hot junction, 200 degrees here, into a voltage of 0.72 V, using a thermocouple and an amplifier.\n\nHOW IT WORKS: a thermocouple is the junction of two different metals. It makes a voltage that depends on the temperature difference between its hot junction (200 degrees) and the cold or reference junction, where the wires meet the circuit (25 degrees): about 41 uV for each of the 175 degrees of difference, 7.2 mV in all. That is too small to use, so U1 amplifies it with a non-inverting amplifier: the op-amp changes OUT until its inputs match, so RF and RG, which feed back a 1/101 part of OUT, make OUT 1 + 100k / 1k = 101 times the thermocouple voltage.\n\nWATCH: Thermocouple is 7.1 mV and V out is 0.720 V.\n\nTRY: set TC1's t_hot to 100. The difference is now 75 degrees, and V out falls to 0.312 V. A real design would also measure the temperature at the cold junction and correct for it, which this circuit does not."
+  },
+  {
+   "at": [
+    3.47,
+    11.36
+   ],
+   "wrap": 16,
+   "text": "TC1 gives about 41 uV for every degree between the hot and cold junctions."
+  },
+  {
+   "at": [
+    11.02,
+    18.66
+   ],
+   "wrap": 28,
+   "text": "The amplifier multiplies by 1 + RF/RG = 101."
+  },
+  {
+   "at": [
+    18.45,
+    14.52
+   ],
+   "wrap": 22,
+   "text": "RL is the load on V out."
   }
  ],
  "ultrasonic-distance-echo-timer": [
   {
    "at": [
-    16,
-    28.5
+    15.76,
+    27.91
    ],
-   "text": "VT sends a 10 us TRIG pulse; the HC-SR04 module S1 (target\n0.5 m) raises ECHO for the round trip: 2 x 0.5 m / 343 m/s =\n2.9 ms."
+   "wrap": 90,
+   "text": "WHAT IT DOES: measures the distance to an object by timing an ultrasonic echo with a counter, and shows the result as a binary number on nine LEDs.\n\nHOW IT WORKS: a 10 us pulse on TRIG makes the sensor S1 send a burst of ultrasound and raise ECHO until the echo returns. The sound travels there and back, so the time is 2 x distance / 343 m/s: 2.9 ms for 0.5 m. G1 is an AND gate: it passes the 100 kHz clock to the counter only while ECHO is high, so the counter U1 counts one pulse for every 10 us of delay. The count is therefore proportional to the distance, 1.7 mm per count. VR clears the counter before the measurement so it starts at zero. The counter outputs Q1 to Q9, which drive the LEDs, show the count in binary."
   },
   {
    "at": [
-    16,
-    32
+    18.26,
+    35.41
    ],
-   "text": "G1 ANDs ECHO with the 100 kHz clock VC (GCLK): about 291 pulses\nof 10 us reach the CD4040 counter U1 (1.7 mm per count).\nVR clears the counter before each measurement."
+   "wrap": 80,
+   "text": "WATCH: VR clears the counter at 0.2 ms, TRIG pulses at 1 ms, then ECHO is high for about 2.9 ms. GCLK only has pulses while ECHO is high. At the end Q3, Q6 and Q9 are high: 4 + 32 + 256 = 292 counts = 2.92 ms, which is 0.50 m.\n\nTRY: set S1's dist to 0.25. The echo is half as long and the count is 146: Q2, Q5 and Q8 are lit."
   },
   {
    "at": [
-    18,
-    38
+    14.15,
+    23.8
    ],
-   "text": "D1..D9 (330 R) show counter outputs as a binary number."
+   "wrap": 26,
+   "text": "VT triggers a measurement. VR clears the counter before it."
+  },
+  {
+   "at": [
+    29.5,
+    21.68
+   ],
+   "wrap": 26,
+   "text": "S1 is the distance sensor module. ECHO stays high for the sound's round trip."
+  },
+  {
+   "at": [
+    29.53,
+    25.06
+   ],
+   "wrap": 21,
+   "text": "G1 only lets the 100 kHz clock VC through while ECHO is high."
+  },
+  {
+   "at": [
+    42.66,
+    21.46
+   ],
+   "wrap": 19,
+   "text": "U1 counts the clock pulses that get through. The count is the distance in 1.7 mm units."
   }
  ],
  "wheatstone-strain-gauge": [
   {
    "at": [
-    14,
-    -0.8
+    1.05,
+    -9.66
    ],
-   "text": "R1..R3 (1 k) and the strain gauge RG (1002 R) form a bridge\non 5 V: 2.5 mV of imbalance. U1 with RA, RB (10 k) and RF,\nRH (1 M) is a difference amplifier, gain 100: VOUT is about\n0.24 V."
+   "wrap": 90,
+   "text": "WHAT IT DOES: detects the very small change in resistance of a strain gauge, 2 ohm out of 1000, and gives a voltage that is easy to measure.\n\nHOW IT WORKS: a strain gauge is a resistor whose value changes slightly when it is stretched. The Wheatstone bridge compares two voltage dividers from the 5 V supply. R1 and R2 are equal, so BA is 2.5 V. R3 and the gauge RG make BB. When RG is exactly 1000 ohm like R3, BB is also 2.5 V and the bridge is balanced, so the difference between BA and BB is zero. A stretched gauge, 1002 ohm, makes BB differ from BA by only about 2.5 mV. U1, RA, RB, RF and RH form a difference amplifier. It amplifies only the difference between BB and BA by RF / RA = 100 (about 95 in practice, as the bridge's own 500 ohm adds to the 10 k input resistors). So 2.5 mV becomes about 0.24 V.\n\nWATCH: BA is 2.499 V, BB is 2.501 V and V out is 0.238 V.\n\nTRY: set RG to 1000. The bridge balances and V out is 0 V. Set it to 1004, and V out is 0.475 V, twice as much."
+  },
+  {
+   "at": [
+    2.6,
+    11.58
+   ],
+   "wrap": 19,
+   "text": "R1 and R2 are equal, so BA is a reference voltage of 2.5 V."
+  },
+  {
+   "at": [
+    14.8,
+    13.08
+   ],
+   "wrap": 19,
+   "text": "R3 and the strain gauge RG make BB. When RG changes, BB moves away from BA."
+  },
+  {
+   "at": [
+    29.35,
+    10.1
+   ],
+   "wrap": 28,
+   "text": "The difference amplifier multiplies the difference BB minus BA by about 95."
   }
  ]
 }
