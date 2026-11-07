@@ -26,8 +26,8 @@
   },
   {
    "at": [
-    25.5,
-    9.2
+    25,
+    10.2
    ],
    "wrap": 16,
    "text": "RL is the load. It pulls OUT to 0 V when the switch is open, and it forms a divider with the closed switch's 100 ohm."
@@ -44,7 +44,7 @@
  "can-bus-link": [
   {
    "at": [
-    43.0,
+    43,
     1
    ],
    "wrap": 46,
@@ -52,7 +52,7 @@
   },
   {
    "at": [
-    43.0,
+    43,
     17.3
    ],
    "wrap": 46,
@@ -146,7 +146,7 @@
  "i2c-level-shifter-txs0102": [
   {
    "at": [
-    41.0,
+    41,
     2
    ],
    "wrap": 44,
@@ -154,7 +154,7 @@
   },
   {
    "at": [
-    41.0,
+    41,
     16.9
    ],
    "wrap": 44,
@@ -238,7 +238,7 @@
   },
   {
    "at": [
-    3,
+    2.5,
     11
    ],
    "wrap": 40,
@@ -324,7 +324,7 @@
  "one-wire-reset-presence-pulse": [
   {
    "at": [
-    44.0,
+    44,
     7.86
    ],
    "wrap": 80,
@@ -412,7 +412,7 @@
     -7.34
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: passes a fast logic signal across an isolation barrier and gives a clean logic level at the output. The output is the inverted copy of the input.\n\nHOW IT WORKS: R1 sets the current through the LED inside the 6N137: (5-1.2)/330 = 11.5 mA. Unlike a plain phototransistor optocoupler, the 6N137 has a fast light detector with a logic gate behind it, which is why it can follow hundreds of kilohertz. Once the LED current is high enough (this model needs about 8 mA), the output switches on and pulls OUT low. Its output is open collector, so it can only pull low, and R2 (1 kohm) pulls OUT up to 5 V when it lets go. So OUT is low while IN is high.\n\nWATCH: IN is a 200 kHz square wave. OUT falls to 0.44 V about 1.4 us after IN rises and returns to 5 V about 1.5 us after IN falls. That delay is more than half of the 2.5 us half-period, so it shows clearly.\n\nTRY: set R1 to 1k. The LED only gets 3.8 mA, below what this model needs, and OUT never leaves 5 V."
+   "text": "WHAT IT DOES: passes a fast logic signal across an isolation barrier and gives a clean logic level at the output. The output is the inverted copy of the input.\n\nHOW IT WORKS: R1 sets the current through the LED inside the 6N137: (5-1.2)/330 = 11.5 mA. Unlike a plain phototransistor optocoupler, the 6N137 has a fast light detector with a logic gate behind it, which is why it can follow hundreds of kilohertz. Once the LED current is high enough (this model needs about 8 mA), the output switches on and pulls OUT low. Its output is open collector, so it can only pull low, and R2 (1 kohm) pulls OUT up to 5 V when it lets go. So OUT is low while IN is high.\n\nWATCH: IN is a 200 kHz square wave. OUT falls to 0.44 V about 0.76 us after IN rises and returns to 5 V about 0.40 us after IN falls. The delay is about a third of the 2.5 us half-period, so it shows clearly (a real 6N137 is faster, about 50 ns: this model's output stage sets a floor).\n\nTRY: set R1 to 1k. The LED only gets 3.8 mA, below what this model needs, and OUT never leaves 5 V."
   },
   {
    "at": [
@@ -443,10 +443,18 @@
   {
    "at": [
     7.6,
-    -6.54
+    -3.2
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: turns a PWM signal (a fast on and off whose on-time carries the value) into a smooth 0 to 10 V level, the way industrial controllers expect an analog output.\n\nHOW IT WORKS: U1 compares CTRL, a slow 0 to 1 V ramp that stands for the wanted value, with a 10 kHz sawtooth inside it. PWM is 5 V while the sawtooth is below CTRL, so the fraction of time it is high equals CTRL: 0.2 V gives 20 percent. Averaging that gives a voltage proportional to the duty. R1 with C1 and R2 with C2 are two RC filters of 1 ms each. They let the average through and hold back the 10 kHz pulses, so F2 is 5 V x duty. U2 is an op-amp with RF and RG both 10 kohm, giving a gain of 1+RF/RG = 2, which turns 0 to 5 V into 0 to 10 V.\n\nWATCH: CTRL ramps 0 to 1 V over 0.1 s. At 50 ms the duty is 50 percent: F2 is 2.35 V with 0.05 V of ripple and OUT is 4.70 V. OUT trails the ideal 10 x CTRL line by about 0.3 V (3 ms of delay) and reaches 9.68 V at 99 ms.\n\nTRY: set R1 and R2 to 1k. The delay shrinks to 0.3 ms, but the ripple on OUT grows from 0.1 V to 0.39 V peak to peak."
+   "wrap": 80,
+   "text": "WHAT IT DOES: turns a PWM signal (a fast on and off whose on-time carries the value) into a smooth 0 to 10 V level, the way industrial controllers expect an analog output.\n\nHOW IT WORKS: U1 compares CTRL, a slow 0 to 1 V ramp that stands for the wanted value, with a 10 kHz sawtooth inside it. PWM is 5 V while the sawtooth is below CTRL, so the fraction of time it is high equals CTRL: 0.2 V gives 20 percent. Averaging that gives a voltage proportional to the duty. R1 with C1 and R2 with C2 are two RC filters of 1 ms each. They let the average through and hold back the 10 kHz pulses, so F2 is 5 V x duty. U2 is an op-amp with RF and RG both 10 kohm, giving a gain of 1+RF/RG = 2, which turns 0 to 5 V into 0 to 10 V."
+  },
+  {
+   "at": [
+    30.1,
+    -3.2
+   ],
+   "wrap": 42,
+   "text": "WATCH: CTRL ramps 0 to 1 V over 0.1 s. At 50 ms the duty is 50 percent: F2 is 2.35 V with 0.05 V of ripple and OUT is 4.70 V. OUT trails the ideal 10 x CTRL line by about 0.3 V (3 ms of delay) and reaches 9.68 V at 99 ms.\n\nTRY: set R1 and R2 to 1k. The delay shrinks to 0.3 ms, but the ripple on OUT grows from 0.1 V to 0.39 V peak to peak."
   },
   {
    "at": [
@@ -484,10 +492,10 @@
  "rs232-level-shifter-max3232": [
   {
    "at": [
-    8.2,
-    -8.74
+    59,
+    16.4
    ],
-   "wrap": 88,
+   "wrap": 66,
    "text": "WHAT IT DOES: converts 3.3 V logic into RS-232 levels, with a positive voltage for 0 and a negative one for 1, and back again, from a single 3.3 V supply.\n\nHOW IT WORKS: RS-232 needs voltages above and below ground, but the board only has 3.3 V. The MAX3232 has a charge pump: it uses C1 and C2 as flying capacitors that are charged and then switched in series, so it produces V+ of about 5.4 V and V- of about -5.2 V, which C3 and C4 store. The driver uses V+ and V- as its supply, so when TX is high, LINE goes to -3.6 V and when TX is low LINE goes to +3.5 V, both with a 3 kohm load RR. RS-232 inverts the logic. The receiver in the same chip is connected to LINE like a loopback cable, and inverts it again into a 3.3 V logic level RX that repeats TX. RB0 to RB3 only tie the flying capacitor pins weakly to ground so the simulator has a starting point.\n\nWATCH: VP sits at about +5.1 V to +5.4 V and VM at about -5.2 V to -5.6 V. LINE is inverted relative to TX, and RX repeats TX 0.5 to 0.75 us later.\n\nTRY: set RR to 100k. With a lighter load, the high level of LINE reaches +4.0 V instead of +3.5 V."
   },
   {
@@ -535,7 +543,7 @@
   {
    "at": [
     15.5,
-    5.2
+    3.7
    ],
    "wrap": 30,
    "text": "RT1 and RT2 terminate the cable. They absorb the signal at its ends so it does not bounce back, and they set the 60 ohm load the drivers see."
@@ -560,18 +568,18 @@
  "spi-master-mode0-byte": [
   {
    "at": [
-    56.5,
-    12
+    4,
+    32.9
    ],
-   "wrap": 44,
+   "wrap": 42,
    "text": "WHAT IT DOES: sends one byte, 0xA5, over SPI, a clocked link where the master sets each bit on MOSI and a clock pulse on SCK tells the slave to read it.\n\nHOW IT WORKS: in mode 0, SCK idles low and the data line changes only while SCK is low, so it is steady when the clock rises. CS goes low at 3 us to say the slave is selected. For each of the eight bits the controller U1 puts the next bit on MOSI, most significant first, and then raises SCK. U2, a 74HC164 shift register standing in for the slave, copies MOSI into its first output on each rising SCK edge and shifts earlier bits along by one. After eight clocks the first bit sent has travelled to the last output. CS rises again at 38 us. The 74HC164 has no select pin, so CS is only there to show the framing."
   },
   {
    "at": [
-    56.5,
-    27.6
+    16.5,
+    32.9
    ],
-   "wrap": 44,
+   "wrap": 36,
    "text": "WATCH: SCK pulses eight times from 6 us to 36 us. After the last one the outputs read Q7 to Q0 = 1 0 1 0 0 1 0 1, which is 0xA5: Q0 holds the last bit sent and Q7 the first.\n\nTRY: in U1's code, change 0xA5 to 0x3C. After eight clocks the outputs read Q7 to Q0 = 0 0 1 1 1 1 0 0."
   },
   {
@@ -622,7 +630,7 @@
     16.5
    ],
    "wrap": 20,
-   "text": "The LED blinks with the data."
+   "text": "The LED is on the data line and blinks with the bits as they go out."
   }
  ]
 }
