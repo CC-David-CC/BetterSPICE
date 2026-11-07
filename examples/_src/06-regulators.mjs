@@ -5,7 +5,7 @@ export default function (def) {
   const cat = 'Linear regulators';
 
   def({ slug: 'zener-bjt-pass', category: cat, name: 'Zener reference with BJT pass transistor',
-    description: 'DZ holds Q1’s base at 5.6 V; the emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener only carries the base current, not the load current.',
+    description: 'DZ holds Q1’s base at 5.6 V; the emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener carries 7 to 10 mA (680 Ω feeds about 9 mA; the base takes only 0.6 mA of it); only the 100 mA load current bypasses it.',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 13, simulate: { stop: 0.1, maxStep: 2e-5 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 2, 14, { amp: 1, freq: 100, offset: 12 });
     c.wire([2, 2], [14, 2]);

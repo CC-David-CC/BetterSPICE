@@ -130,7 +130,7 @@ export default function (def) {
   cat = 'Batteries and charging';
 
   def({ slug: 'tp4056-liion-charger', category: cat, name: 'TP4056 single-cell Li-ion charger',
-    description: 'A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (3.2 V) is charged in constant current, then constant voltage at 4.2 V, and the charge-done output toggles when the current falls below 10 % of the programmed value. The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.',
+    description: 'A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (10 % state of charge, 3.62 V at its terminal with 1 A flowing) is charged in constant current, then constant voltage at 4.2 V, and the CHRG output goes high (3.9 V) at 0.395 s, when the current falls below 10 % of the programmed value (STDBY is not wired in this example). The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.',
     sim: SIM(2e-4, 0.5, 5, 4e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VCC', 5, 0, 0.5);
@@ -164,8 +164,8 @@ export default function (def) {
   });
 
   def({ slug: 'li-ion-discharge-curve', category: cat, name: 'Li-ion cell discharge curve under constant load',
-    description: 'A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry\'s open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V) minus the I·R drop; the state of charge is integrated from the current. Simulated time is compressed for viewing.',
-    sim: SIM(0.05, 80, 4.5, 6) }, c => {
+    description: 'A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry\'s open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V, reached at 88 s; the 100 s run ends at 2.99 V) minus the I·R drop; the state of charge is integrated from the current. Simulated time is compressed for viewing.',
+    sim: SIM(0.05, 100, 4.5, 7.5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.p('B1', 'battery', 1.2, 0.5, 'v', ['BAT', 0], { capacity_ah: 1e-3, soc: 1, r: 0.2 }, 'liion');
     S.R('RL', 'BAT', 0, 100, 2.4, 0.5, 'v');

@@ -81,7 +81,7 @@ fn step(s, t, ain) {
   dout(1, k < 12);
 }`;
   def({ slug: 'stepper-driver-step-dir-a4988', category: cat, name: 'Stepper driver module (A4988 style) with STEP and DIR',
-    description: 'A step/direction driver turns each rising edge on STEP into one step of the motor and regulates the winding current itself with a chopper, so the controller only needs two pins. DIR is high for the first 12 steps (60 ms) and then reverses; the coil currents (chopped at the 1 A limit) show the rotation direction as the phase order of the two windings.',
+    description: 'A step/direction driver turns each rising edge on STEP into one step of the motor and regulates the winding current itself with a chopper, so the controller only needs two pins. DIR is high for the first 12 steps (60 ms) and then reverses; the coil currents (chopped at 0.707 A: in full-step mode each winding holds 70.7 % of the 1 A limit, as in the A4988 datasheet) show the rotation direction as the phase order of the two windings.',
     sim: sim(120e-3, 1.2e-2, 1e-5, 12) }, L => {
     L.vdc('V12', 3, 4, 12, 'V12'); L.supply(9, 4);
     L.sym('U1', 'ctrl', [22, 24], 'r', { inputs: 1, outputs: 2, fs: 20000, vhi: 5, vref: 5, code: stepPulse }, undefined, ['GND', 'STEP', 'DIR', 'GND']);

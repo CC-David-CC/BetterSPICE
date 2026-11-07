@@ -86,8 +86,8 @@ export default function (def) {
   });
 
   def({ slug: 'forward-converter-voltage-mode-regulator', category: cat, name: 'Discrete forward regulator with reset winding, 48 V to 5 V',
-    description: 'During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding returns the magnetising energy to the 48 V input through D3 when M1 turns off. The discrete voltage-mode loop adjusts the duty (about 21 %) so that V out = D × 0.5 × 48 V holds 5.0 V into 5 Ω.',
-    sim: conv(0.006, 110, 4e-7, 2.5e-4) }, c => {
+    description: 'During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding returns the magnetising energy to the 48 V input through D3 when M1 turns off. The discrete voltage-mode loop adjusts the duty (about 21 %) so that V out = D × 0.5 × 48 V holds 5.0 V into 5 Ω: V out overshoots to 10.1 V at 1 ms, is within 1 % of 5 V after about 6 ms and holds 5.00 V (4.99 to 5.01) from about 8 ms, which is why the run is 12 ms.',
+    sim: conv(0.012, 110, 4e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VDR', 'RS'] });
     S.DC('V1', 'VIN', 48, 8, 25); S.DC('VD', 'VDR', 10, 8, 35);
     S.p('T1', 'xfmr_multi', 20, 24, 'r', ['VIN', 'DR', 'SA', 0, 0, 'RS'], { lp: 2e-3, ratio: 0.5, ratio2: 1, k: 0.9995 }, 'dual');

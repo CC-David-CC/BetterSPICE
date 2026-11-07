@@ -6,7 +6,7 @@ const OPT = { W: 13, H: 12, gap: 6 };
 
 export default function (def) {
   def({ slug: 'buck-regulator-line-and-load-step', category: cat, name: 'Discrete buck regulator: response to a line step and a load step',
-    description: 'The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)',
+    description: 'The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; the load step is back within 50 mV after about 1.25 ms, while the line step also undershoots to 4.92 V and needs about 3 ms to settle within 20 mV. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)',
     sim: conv(0.012, 18, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
     S.V('V1', 'vpwl', 'VIN', 0, { points: [[0, 12], [4e-3, 12], [4.02e-3, 15], [1, 15]] }, 8, 22);
@@ -22,7 +22,7 @@ export default function (def) {
   });
 
   def({ slug: 'boost-regulator-load-step', category: cat, name: 'Discrete boost regulator: response to a load step',
-    description: 'The 5 V to 12 V voltage-mode boost with a 24 Ω load (0.5 A) gets a second 24 Ω load at 8 ms (1 A in total). The boost converter\'s right-half-plane zero makes its reply to a load step slower than a buck\'s: the output dips by a few hundred millivolts and the slow integrator brings it back to 12.0 V within a few milliseconds.',
+    description: 'The 5 V to 12 V voltage-mode boost with a 24 Ω load (0.5 A) gets a second 24 Ω load at 8 ms (1 A in total). The boost converter\'s right-half-plane zero makes its reply to a load step slower than a buck\'s: the output dips by 0.72 V (11.92 V to 11.20 V within 0.2 ms), overshoots to 12.39 V at +0.8 ms and the slow integrator brings it within 50 mV of 12.0 V in about 4 ms (it is still settling at 11.92 V just before the step).',
     sim: { dt: 4e-7, speed: 5e-4, vRange: 16, simulate: { stop: 0.012, maxStep: 4e-7 } } }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VCC'] });
     S.DC('V1', 'VIN', 5, 8, 26); S.DC('V5', 'VCC', 5, 8, 36);

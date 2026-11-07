@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "TP4056 single-cell Li-ion charger",
   "category": "Batteries and charging",
-  "description": "A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (3.2 V) is charged in constant current, then constant voltage at 4.2 V, and the charge-done output toggles when the current falls below 10 % of the programmed value. The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.",
+  "description": "A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (10 % state of charge, 3.62 V at its terminal with 1 A flowing) is charged in constant current, then constant voltage at 4.2 V, and the CHRG output goes high (3.9 V) at 0.395 s, when the current falls below 10 % of the programmed value (STDBY is not wired in this example). The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.",
   "sim": {"dt":0.0002,"speed":0.04,"vRange":5,"simulate":{"stop":0.5,"maxStep":0.0004}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,13],[8,17]],"p":{"v":5}},

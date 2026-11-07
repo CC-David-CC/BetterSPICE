@@ -14,6 +14,10 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // D x 0.5 x 48 V = 5.0 V, reached only after the start-up overshoot to 10.1 V: 5.00 V (4.99 to 5.01) over the last millisecond of the 12 ms run
+  'forward-converter-voltage-mode-regulator': R => [...is(R, 'OUT', 0.011, 0.012, 'mean', 5.0, 0.03, 'settled output'), ...is(R, 'OUT', 0, 0.003, 'max', 10.15, 0.3, 'start-up overshoot')],
+  // the 1 mAh cell into 100 ohm passes the knee below 3.4 V and ends at 2.99 V after 100 s
+  'li-ion-discharge-curve': R => [...is(R, 'CELL', 99, 100, 'min', 2.99, 0.05, 'cell voltage at 100 s'), ...is(R, 'CELL', 0, 5, 'max', 4.19, 0.03, 'full cell')],
   // after the rail is lost only the load (4.78 V / 100 ohm = 48 mA) drains the 1 F cap: 48 mA / 1 F = 48 mV/s, so 5.2 mV between 41 ms and 149 ms (0.55 mA/10 ohm path blocked by D3)
   'supercap-backup-ride-through': R => { const a = R.v('LOAD', 0.041), b = R.v('LOAD', 0.149); R.logs.push(`load sag ${((a - b) * 1e3).toFixed(2)} mV over 108 ms`); return Math.abs((a - b) - 0.0052) < 0.0015 ? [] : [`sag ${(a - b) * 1e3} mV, expected 5.2 mV (I / C)`]; },
   // PNP base current at 25 V in: (25 - 0.7 - 15) V / 1 k = 9.3 mA (measured 9.0 mA), not the 1.8 A of the junction across the zener; cut-off 15.9 V rising

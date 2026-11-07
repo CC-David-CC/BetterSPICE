@@ -836,7 +836,7 @@
     "family": "power",
     "slug": "zener-bjt-pass",
     "name": "Zener reference with BJT pass transistor",
-    "description": "DZ holds Q1’s base at 5.6 V; the emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener only carries the base current, not the load current.",
+    "description": "DZ holds Q1’s base at 5.6 V; the emitter follows one V_BE lower, so the 100 mA load sees about 5 V while the input ripples between 11 and 13 V. The zener carries 7 to 10 mA (680 Ω feeds about 9 mA; the base takes only 0.6 mA of it); only the 100 mA load current bypasses it.",
     "file": "linear-regulators/zener-bjt-pass.bsc"
   },
   {
@@ -2588,7 +2588,7 @@
     "family": "power",
     "slug": "tp4056-liion-charger",
     "name": "TP4056 single-cell Li-ion charger",
-    "description": "A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (3.2 V) is charged in constant current, then constant voltage at 4.2 V, and the charge-done output toggles when the current falls below 10 % of the programmed value. The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.",
+    "description": "A TP4056-class linear charger: R_PROG = 1.2 kΩ sets 1 A (I = 1200/R). The discharged cell (10 % state of charge, 3.62 V at its terminal with 1 A flowing) is charged in constant current, then constant voltage at 4.2 V, and the CHRG output goes high (3.9 V) at 0.395 s, when the current falls below 10 % of the programmed value (STDBY is not wired in this example). The cell is a tiny 0.1 mAh model so that a full charge takes a fraction of a second of simulated time.",
     "file": "batteries-and-charging/tp4056-liion-charger.bsc"
   },
   {
@@ -2612,7 +2612,7 @@
     "family": "power",
     "slug": "li-ion-discharge-curve",
     "name": "Li-ion cell discharge curve under constant load",
-    "description": "A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry's open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V) minus the I·R drop; the state of charge is integrated from the current. Simulated time is compressed for viewing.",
+    "description": "A tiny 1 mAh Li-ion cell (4.2 V full) feeds a 100 Ω load: the terminal voltage follows the chemistry's open-circuit curve (the plateau near 3.7 V, then the knee below 3.4 V, reached at 88 s; the 100 s run ends at 2.99 V) minus the I·R drop; the state of charge is integrated from the current. Simulated time is compressed for viewing.",
     "file": "batteries-and-charging/li-ion-discharge-curve.bsc"
   },
   {
@@ -4396,7 +4396,7 @@
     "family": "motors",
     "slug": "stepper-driver-step-dir-a4988",
     "name": "Stepper driver module (A4988 style) with STEP and DIR",
-    "description": "A step/direction driver turns each rising edge on STEP into one step of the motor and regulates the winding current itself with a chopper, so the controller only needs two pins. DIR is high for the first 12 steps (60 ms) and then reverses; the coil currents (chopped at the 1 A limit) show the rotation direction as the phase order of the two windings.",
+    "description": "A step/direction driver turns each rising edge on STEP into one step of the motor and regulates the winding current itself with a chopper, so the controller only needs two pins. DIR is high for the first 12 steps (60 ms) and then reverses; the coil currents (chopped at 0.707 A: in full-step mode each winding holds 70.7 % of the 1 A limit, as in the A4988 datasheet) show the rotation direction as the phase order of the two windings.",
     "file": "motors/stepper-driver-step-dir-a4988.bsc"
   },
   {
@@ -4588,7 +4588,7 @@
     "family": "power",
     "slug": "forward-converter-voltage-mode-regulator",
     "name": "Discrete forward regulator with reset winding, 48 V to 5 V",
-    "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding returns the magnetising energy to the 48 V input through D3 when M1 turns off. The discrete voltage-mode loop adjusts the duty (about 21 %) so that V out = D × 0.5 × 48 V holds 5.0 V into 5 Ω.",
+    "description": "During the on-time the transformer passes power straight to the output LC filter through D1; the tertiary winding returns the magnetising energy to the 48 V input through D3 when M1 turns off. The discrete voltage-mode loop adjusts the duty (about 21 %) so that V out = D × 0.5 × 48 V holds 5.0 V into 5 Ω: V out overshoots to 10.1 V at 1 ms, is within 1 % of 5 V after about 6 ms and holds 5.00 V (4.99 to 5.01) from about 8 ms, which is why the run is 12 ms.",
     "file": "discrete-switching-regulators/forward-converter-voltage-mode-regulator.bsc"
   },
   {
@@ -4692,7 +4692,7 @@
     "family": "power",
     "slug": "buck-regulator-line-and-load-step",
     "name": "Discrete buck regulator: response to a line step and a load step",
-    "description": "The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; both recover to 5.00 V within about 1.5 ms. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)",
+    "description": "The P-channel voltage-mode buck of the first example, now with two disturbances: at 4 ms the input steps from 12 V to 15 V and at 8 ms a second 5 Ω load (a switch and a resistor) doubles the output current from 1 A to 2 A. The integrating loop pulls the 5 V output back after each step, but a plain voltage-mode loop has no input feed-forward: the 25 % line step makes the output overshoot to about 7 V for a moment, while the load step only pulls it down to 4.45 V; the load step is back within 50 mV after about 1.25 ms, while the line step also undershoots to 4.92 V and needs about 3 ms to settle within 20 mV. (A peak current-mode loop, like the flyback in this folder, rejects line steps at once.)",
     "file": "discrete-switching-regulators/buck-regulator-line-and-load-step.bsc"
   },
   {
@@ -4700,7 +4700,7 @@
     "family": "power",
     "slug": "boost-regulator-load-step",
     "name": "Discrete boost regulator: response to a load step",
-    "description": "The 5 V to 12 V voltage-mode boost with a 24 Ω load (0.5 A) gets a second 24 Ω load at 8 ms (1 A in total). The boost converter's right-half-plane zero makes its reply to a load step slower than a buck's: the output dips by a few hundred millivolts and the slow integrator brings it back to 12.0 V within a few milliseconds.",
+    "description": "The 5 V to 12 V voltage-mode boost with a 24 Ω load (0.5 A) gets a second 24 Ω load at 8 ms (1 A in total). The boost converter's right-half-plane zero makes its reply to a load step slower than a buck's: the output dips by 0.72 V (11.92 V to 11.20 V within 0.2 ms), overshoots to 12.39 V at +0.8 ms and the slow integrator brings it within 50 mV of 12.0 V in about 4 ms (it is still settling at 11.92 V just before the step).",
     "file": "discrete-switching-regulators/boost-regulator-load-step.bsc"
   },
   {
