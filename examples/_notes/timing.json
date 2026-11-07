@@ -2,11 +2,27 @@
  "555-pwm-dimmer": [
   {
    "at": [
-    -17.55,
-    2.36
+    36.3,
+    2.4
    ],
-   "wrap": 60,
-   "text": "WHAT IT DOES: dims three LEDs by switching them fully on and off about 1,300 times a second, and changing how long they stay on in each cycle. The eye averages the flashes: a short on-time looks dim, a long one bright.\n\nHOW IT WORKS: the 555 chip watches the voltage on CT. When CT falls to 1/3 of the supply (4 V) the 555 sets OUT high, and when CT rises to 2/3 (8 V) it sets OUT low and connects DIS to ground. While OUT is high, CT charges from the 12 V rail through R1, the top part of RV1 and D1. While OUT is low, CT drains through D2, the bottom part of RV1 and the DIS pin. The diodes keep each current in its own path, so the high time depends on the top of the pot and the low time on the bottom. Sliding the wiper lengthens one and shortens the other by the same amount, so the frequency hardly changes. OUT drives M1 through RG, and M1 connects the LEDs to ground while OUT is high.\n\nWATCH: Timing capacitor ramps between 4 V and 8 V. 555 out is high for about 26 % of each 0.79 ms cycle (1.27 kHz). I LEDs is a 28 mA pulse during each high time, and averages 7.4 mA.\n\nTRY: set RV1 pos to 0.75. OUT is now high 74 % of the time, the frequency is still about 1.29 kHz, and the average LED current rises to 21 mA."
+   "wrap": 36,
+   "text": "WHAT IT DOES: dims three LEDs by switching them fully on and off about 1,300 times a second, and changing how long they stay on in each cycle. The eye averages the flashes: a short on-time looks dim, a long one bright."
+  },
+  {
+   "at": [
+    36.3,
+    8.4
+   ],
+   "wrap": 36,
+   "text": "HOW IT WORKS: the 555 chip watches the voltage on CT. When CT falls to 1/3 of the supply (4 V) the 555 sets OUT high, and when CT rises to 2/3 (8 V) it sets OUT low and connects DIS to ground. While OUT is high, CT charges from the 12 V rail through R1, the top part of RV1 and D1. While OUT is low, CT drains through D2, the bottom part of RV1 and the DIS pin. The diodes keep each current in its own path, so the high time depends on the top of the pot and the low time on the bottom. Sliding the wiper lengthens one and shortens the other by the same amount, so the frequency hardly changes. OUT drives M1 through RG, and M1 connects the LEDs to ground while OUT is high."
+  },
+  {
+   "at": [
+    -0.4,
+    -3.3
+   ],
+   "wrap": 90,
+   "text": "WATCH: Timing capacitor ramps between 4 V and 8 V. 555 out is high for about 26 % of each 0.79 ms cycle (1.27 kHz). I LEDs is a 28 mA pulse during each high time, and averages 7.4 mA.\n\nTRY: set RV1 pos to 0.75. OUT is now high 74 % of the time, the frequency is still about 1.29 kHz, and the average LED current rises to 21 mA."
   },
   {
    "at": [
