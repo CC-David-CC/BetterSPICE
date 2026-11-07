@@ -29,6 +29,8 @@ pub fn find_examples_dir() -> Option<PathBuf> {
             // Linux packages: /usr/bin/betterspice, resources in /usr/lib/BetterSPICE (deb, AppImage)
             #[cfg(all(unix, not(target_os = "macos")))]
             starts.push(d.join("..").join("lib").join("BetterSPICE"));
+            #[cfg(target_os = "macos")]
+            starts.push(d.join("..").join("Resources"));
         }
     }
     if let Ok(cwd) = std::env::current_dir() {

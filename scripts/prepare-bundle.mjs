@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fail = m => { console.error(`[prepare-bundle] ${m}`); process.exit(1); };
 
-const dll = join(root, 'vendor', 'ngspice', 'bin', process.platform === 'win32' ? 'ngspice.dll' : 'libngspice.so');
+const dll = join(root, 'vendor', 'ngspice', 'bin', process.platform === 'win32' ? 'ngspice.dll' : process.platform === 'darwin' ? 'libngspice.dylib' : 'libngspice.so');
 if (!existsSync(dll)) fail(`ngspice is missing (${dll}). Run scripts/fetch-ngspice.ps1 first; the installer bundles that folder.`);
 
 const triple = (() => {

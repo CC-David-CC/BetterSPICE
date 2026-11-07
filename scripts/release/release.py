@@ -37,6 +37,8 @@ RULES = [
     (r'-Arch-Patch$', 'linux-arch-x86_64', 'patch'),
     (r'-Linux-Full-x86_64\.AppImage$', 'linux-appimage-full-x86_64', 'appimage'),
     (r'-Linux-x86_64\.AppImage$', 'linux-appimage-x86_64', 'appimage'),
+    (r'-macOS-arm64\.app\.tar\.gz$', 'macos-arm64', 'app'),
+    (r'-macOS-arm64\.dmg$', 'macos-arm64', 'dmg'),
 ]
 
 

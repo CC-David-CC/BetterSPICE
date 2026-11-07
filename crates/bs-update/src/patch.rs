@@ -77,6 +77,9 @@ pub fn platform_of(exe: &Path) -> String {
     if cfg!(windows) {
         return "windows-x64".into();
     }
+    if cfg!(target_os = "macos") {
+        return if cfg!(target_arch = "aarch64") { "macos-arm64".into() } else { "macos-x64".into() };
+    }
     let owned_by = |tool: &str, arg: &str| {
         std::process::Command::new(tool).arg(arg).arg(exe).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
     };
@@ -604,6 +607,53 @@ fn apply_checked(path: &Path, m: &Manifest, root: &Path, installed: &str, progre
     Ok(applied)
 }
 
+/// The .app this exe is in: `<...>/BetterSPICE.app/Contents/MacOS/betterspice`.
+pub fn app_bundle_of(exe: &Path) -> Option<PathBuf> {
+    exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Path::to_path_buf)
+}
+
+/// Replace a Mac app with the one in `archive` (a .tar.gz holding one .app). A signed bundle can't be patched file by file: the
+/// signature seals every file in it. The new one is unpacked and checked beside the old, the two change places by rename, and
+/// any failure leaves the old one where it was. macOS lets a running app be renamed: it keeps its old code until it is restarted.
+pub fn replace_app_bundle(archive: &Path, target: &Path) -> Result<(), String> {
+    if target.to_string_lossy().contains("/AppTranslocation/") {
+        return Err("macOS is running this copy from a temporary read-only place. Move BetterSPICE to Applications, start it from there and update again. Nothing was changed".into());
+    }
+    let parent = target.parent().ok_or("the app has no folder")?;
+    let stage = parent.join(".BetterSPICE-update");
+    let old = parent.join(".BetterSPICE-old.app");
+    let _ = fs::remove_dir_all(&stage);
+    let _ = fs::remove_dir_all(&old);
+    fs::create_dir_all(&stage).map_err(|e| format!("{} can't be written ({e}): move BetterSPICE to a folder you can change, such as Applications. Nothing was changed", parent.display()))?;
+    let result = (|| -> Result<(), String> {
+        let st = std::process::Command::new("tar").arg("-xzf").arg(archive).arg("-C").arg(&stage).stderr(std::process::Stdio::null()).status().map_err(|e| format!("tar did not start: {e}"))?;
+        if !st.success() {
+            return Err("the downloaded app can't be unpacked. Nothing was changed".into());
+        }
+        let new = fs::read_dir(&stage).map_err(|e| e.to_string())?.filter_map(|e| e.ok()).map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "app")).ok_or("the download holds no app. Nothing was changed")?;
+        if !new.join("Contents").join("MacOS").is_dir() {
+            return Err("the download is no complete app. Nothing was changed".into());
+        }
+        if cfg!(target_os = "macos") {
+            let st = std::process::Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(&new).stderr(std::process::Stdio::null()).status().map_err(|e| format!("codesign did not start: {e}"))?;
+            if !st.success() {
+                return Err("the downloaded app's signature does not hold. Nothing was changed".into());
+            }
+        }
+        fs::rename(target, &old).map_err(|e| format!("{} can't be moved ({e}). Nothing was changed", target.display()))?;
+        if let Err(e) = fs::rename(&new, target) {
+            let back = fs::rename(&old, target);
+            return Err(format!("the new app can't be put in place ({e}). {}", if back.is_ok() { "The old one is back" } else { "The old one is at .BetterSPICE-old.app beside it" }));
+        }
+        Ok(())
+    })();
+    let _ = fs::remove_dir_all(&stage);
+    if result.is_ok() {
+        let _ = fs::remove_dir_all(&old);
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -733,6 +783,53 @@ mod tests {
         assert_eq!((a.changed, a.removed, a.unchanged), (1, 0, 0));
         assert_eq!(get(&install, "update.json"), "with token");
         assert_eq!(get(&install, "betterspice.exe"), "exe");
+    }
+
+    #[test]
+    fn finds_the_app_bundle() {
+        assert_eq!(app_bundle_of(Path::new("/Applications/BetterSPICE.app/Contents/MacOS/betterspice")), Some(PathBuf::from("/Applications/BetterSPICE.app")));
+        assert_eq!(app_bundle_of(Path::new("/usr/bin/betterspice")), None);
+    }
+
+    /// A real signed bundle on the Mac (codesign checks it there); elsewhere on Unix the swap and its failures.
+    #[cfg(unix)]
+    #[test]
+    fn replaces_an_app_bundle_or_leaves_it() {
+        let t = Tmp::new("app");
+        let bundle = |root: &Path, text: &str| {
+            let a = root.join("BetterSPICE.app");
+            put(&a, "Contents/Info.plist", "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>CFBundleExecutable</key><string>betterspice</string><key>CFBundleIdentifier</key><string>test.bs</string></dict></plist>");
+            fs::create_dir_all(a.join("Contents/MacOS")).unwrap();
+            fs::copy("/bin/ls", a.join("Contents/MacOS/betterspice")).unwrap();
+            put(&a, "Contents/Resources/which.txt", text);
+            if cfg!(target_os = "macos") {
+                assert!(std::process::Command::new("codesign").args(["-f", "-s", "-"]).arg(&a).status().unwrap().success());
+            }
+        };
+        let (inst, src) = (t.0.join("Applications"), t.0.join("src"));
+        fs::create_dir_all(&inst).unwrap();
+        fs::create_dir_all(&src).unwrap();
+        bundle(&inst, "old");
+        bundle(&src, "new");
+        let target = inst.join("BetterSPICE.app");
+        let archive = t.0.join("new.tar.gz");
+        assert!(std::process::Command::new("tar").arg("czf").arg(&archive).arg("-C").arg(&src).arg("BetterSPICE.app").status().unwrap().success());
+
+        // a damaged download: the old one stays, nothing is left beside it
+        let bad = t.0.join("bad.tar.gz");
+        fs::write(&bad, b"not an archive").unwrap();
+        let e = replace_app_bundle(&bad, &target).unwrap_err();
+        assert!(e.contains("Nothing was changed"), "{e}");
+        assert_eq!(get(&target, "Contents/Resources/which.txt"), "old");
+
+        // macOS's temporary place: refused with words
+        let e = replace_app_bundle(&archive, Path::new("/private/var/folders/x/AppTranslocation/y/d/BetterSPICE.app")).unwrap_err();
+        assert!(e.contains("Move BetterSPICE to Applications"), "{e}");
+
+        replace_app_bundle(&archive, &target).unwrap();
+        assert_eq!(get(&target, "Contents/Resources/which.txt"), "new");
+        let left: Vec<_> = fs::read_dir(&inst).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left.len(), 1, "only the app is left: {left:?}");
     }
 
     #[test]

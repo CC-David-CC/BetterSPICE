@@ -344,6 +344,8 @@ pub fn find_manual() -> Option<std::path::PathBuf> {
         // Linux packages: resources in <exe dir>/../lib/BetterSPICE (deb, AppImage)
         #[cfg(all(unix, not(target_os = "macos")))]
         starts.push(d.join("..").join("lib").join("BetterSPICE"));
+        #[cfg(target_os = "macos")]
+        starts.push(d.join("..").join("Resources"));
         starts.push(d);
     }
     if let Ok(c) = std::env::current_dir() {

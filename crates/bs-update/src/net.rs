@@ -228,7 +228,7 @@ fn days_until(exp: &str) -> Option<i64> {
 /// platform's whole package.
 pub fn choose<'a>(packages: &'a [ManifestPackage], platform: &str, current: &str) -> Option<&'a ManifestPackage> {
     let mine: Vec<_> = packages.iter().filter(|p| p.platform == platform).collect();
-    mine.iter().find(|p| p.kind == "patch" && !version::newer(&p.min_from, current)).or_else(|| mine.iter().find(|p| p.kind != "patch")).copied()
+    mine.iter().find(|p| p.kind == "patch" && !version::newer(&p.min_from, current)).or_else(|| mine.iter().find(|p| p.kind != "patch" && p.kind != "dmg")).copied()
 }
 
 /// Is there a newer version than `current` for this platform?

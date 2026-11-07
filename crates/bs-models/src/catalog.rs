@@ -309,6 +309,8 @@ pub fn installed_model_dirs() -> Vec<PathBuf> {
         // Linux Full packages: the library inside the app's resources (/usr/lib/BetterSPICE/models, AppImage too)
         #[cfg(all(unix, not(target_os = "macos")))]
         v.push(d.join("..").join("lib").join("BetterSPICE").join("models"));
+        #[cfg(target_os = "macos")]
+        v.push(d.join("..").join("Resources").join("models"));
     }
     if let Some(a) = std::env::var_os("APPDATA") {
         v.push(PathBuf::from(a).join("BetterSPICE").join("models"));

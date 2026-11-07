@@ -533,6 +533,9 @@ pub fn find_library() -> Option<PathBuf> {
             // Linux bundles: /usr/bin/betterspice + /usr/lib/BetterSPICE/vendor/ngspice/bin (deb, AppImage)
             #[cfg(all(unix, not(target_os = "macos")))]
             starts.push(d.join("..").join("lib").join("BetterSPICE"));
+            // the Mac app: BetterSPICE.app/Contents/MacOS/betterspice + Contents/Resources/vendor/ngspice/bin
+            #[cfg(target_os = "macos")]
+            starts.push(d.join("..").join("Resources"));
         }
     }
     for s in starts {

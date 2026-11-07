@@ -63,6 +63,8 @@ fn token_dirs() -> Vec<PathBuf> {
     for sub in ["lib/BetterSPICE", "lib/betterspice", "lib/better-spice"] {
         v.push(r.join(sub));
     }
+    // the Mac app: Contents/MacOS/betterspice + Contents/Resources/update.json (sealed, so a token goes in the settings folder)
+    v.push(r.join("..").join("Resources"));
     v.push(config_dir());
     v
 }
@@ -77,6 +79,7 @@ fn how(platform: &str) -> &'static str {
         "windows-x64" | "linux-deb-x86_64" | "linux-arch-x86_64" => "patch",
         "linux-appimage-x86_64" | "linux-appimage-full-x86_64" => "appimage",
         "linux-nix-x86_64" => "nix",
+        "macos-arm64" | "macos-x64" => "app",
         _ => "none",
     }
 }
@@ -263,6 +266,12 @@ fn install_found<R: Runtime>(h: &tauri::AppHandle<R>, update: &Update) -> Result
         "appimage" => {
             let target = appimage().ok_or("this copy is no AppImage")?;
             replace_appimage(&file, &target)?;
+            Ok(json!({ "restart": true, "message": format!("{} replaced", target.display()) }))
+        }
+        "app" => {
+            let target = patch::app_bundle_of(&exe()).ok_or("this copy is not an installed Mac app")?;
+            patch::replace_app_bundle(&file, &target)?;
+            let _ = std::fs::remove_file(&file);
             Ok(json!({ "restart": true, "message": format!("{} replaced", target.display()) }))
         }
         // a copy too old for the patch: the whole setup, on screen, as the user knows it

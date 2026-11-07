@@ -1,0 +1,123 @@
+# The Mac build: Apple Silicon, by hand only (Mac runner minutes cost much more than Linux ones on a private repo).
+# Compile, engine tests, .app and .dmg, a start of the real app. Nothing is published from here: the owner's PC signs and publishes
+# (scripts/release/release.py), and the signing key and the read token are never on GitHub.
+name: macOS build
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Run the engine tests
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: macos-build
+  cancel-in-progress: false
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rust
+        run: |
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          rustc -V
+      - name: Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/wasm-bindgen*
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: mac-cargo-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: mac-cargo-${{ hashFiles('Cargo.lock') }}-
+      - name: ngspice cache
+        id: ngspice
+        uses: actions/cache@v4
+        with:
+          path: vendor/ngspice/bin
+          key: mac-ngspice-47-${{ hashFiles('scripts/installer/build-ngspice-macos.sh') }}
+      - name: Build ngspice
+        if: steps.ngspice.outputs.cache-hit != 'true'
+        run: bash scripts/installer/build-ngspice-macos.sh vendor/ngspice/bin 3
+      - name: The current catalog (not in git, kept on the private build-inputs release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download build-inputs -p catalog.tar.gz -D "$RUNNER_TEMP"
+          rm -rf ui/public/catalog
+          tar xzf "$RUNNER_TEMP/catalog.tar.gz" -C ui/public
+          ls ui/public/catalog | wc -l
+      - name: An empty update.json (the read token never goes in a package on GitHub)
+        run: |
+          mkdir -p target/update-stage
+          printf '{"repo":"arwidcool/BetterSPICE","token":""}' > target/update-stage/update.json
+      - name: Compile the command line
+        run: cargo build --release -p bs-cli
+      - name: Engine tests
+        if: inputs.tests
+        continue-on-error: true
+        timeout-minutes: 15
+        run: cargo test --release -p bs-update -p bs-ngspice -p bs-engine --no-fail-fast
+      - name: UI packages
+        run: cd ui && npm ci --no-audit --no-fund
+      - name: Build the app, .app and .dmg
+        env:
+          CI: 'true'
+        run: cd src-tauri && ../ui/node_modules/.bin/tauri build --config tauri.bundle.json --config tauri.update.json
+      - name: Check the bundle, and start the real app
+        continue-on-error: true
+        run: |
+          APP=$(ls -d target/release/bundle/macos/*.app)
+          echo "$APP"; du -sh "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          ls "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          test -f "$APP/Contents/Resources/vendor/ngspice/bin/libngspice.dylib"
+          "$APP/Contents/MacOS/bspice" --version
+          EX=$(find "$APP/Contents/Resources/examples" -name '*.bsc' | head -1)
+          BSPICE_PORT=1 "$APP/Contents/MacOS/bspice" tran "$EX" | tail -3 || true
+          # a normal start: is there a window, does the app stay up?
+          mkdir -p shots
+          BSPICE_PORT=1 "$APP/Contents/MacOS/betterspice" > shots/app.log 2>&1 &
+          PID=$!
+          sleep 25
+          kill -0 $PID && echo "the app is still running after 25 s" || echo "THE APP EXITED"
+          screencapture -x shots/app.png || echo "no screen capture on this runner"
+          kill $PID || true
+          tail -20 shots/app.log
+          # the update path as the app itself runs it (no token here: it should say so and close)
+          BS_UPDATE_AUTOTEST=$PWD/shots/autotest.txt BSPICE_PORT=1 "$APP/Contents/MacOS/betterspice" > /dev/null 2>&1 &
+          PID=$!
+          sleep 30
+          kill $PID 2>/dev/null || true
+          cat shots/autotest.txt || echo "no autotest output"
+      - name: Package
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          mkdir -p dist
+          tar czf "dist/BetterSPICE-$V-macOS-arm64.app.tar.gz" -C target/release/bundle/macos BetterSPICE.app
+          cp target/release/bundle/dmg/*.dmg "dist/BetterSPICE-$V-macOS-arm64.dmg"
+          (cd dist && shasum -a 256 * | tee SHA256SUMS.txt)
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterSPICE-macOS-arm64
+          path: dist/
+          retention-days: 3
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start-of-the-app
+          path: shots/
+          retention-days: 3
+          if-no-files-found: ignore
