@@ -78,7 +78,7 @@
   },
   {
    "at": [
-    10.5,
+    11,
     26.2
    ],
    "wrap": 40,
@@ -128,8 +128,8 @@
   },
   {
    "at": [
-    13,
-    11
+    13.5,
+    5.5
    ],
    "wrap": 24,
    "text": "VG (5 V) turns both MOSFETs on at 1 ms and off at 6 ms."
@@ -138,7 +138,7 @@
  "mosfet-gate-resistor-switching-speed": [
   {
    "at": [
-    21,
+    22,
     14
    ],
    "wrap": 74,
@@ -173,7 +173,7 @@
   {
    "at": [
     1,
-    3
+    2.5
    ],
    "wrap": 50,
    "text": "M1 sits in the supply line with its body diode pointing forward. RG (100k) holds the gate at ground."
@@ -257,7 +257,7 @@
   {
    "at": [
     11,
-    12.6
+    12.1
    ],
    "wrap": 60,
    "text": "Q1 is the SCR. RL (100 ohm) gets the tail of each positive half-cycle."
@@ -283,7 +283,7 @@
   {
    "at": [
     16,
-    11
+    11.5
    ],
    "wrap": 22,
    "text": "The servo reads the pulse width: 1 ms is 0 degrees, 2 ms is 180 degrees."
@@ -334,11 +334,11 @@
  "spwm-full-bridge-inverter": [
   {
    "at": [
-    34,
-    18
+    34.7,
+    9
    ],
-   "wrap": 70,
-   "text": "WHAT IT DOES: makes a 1 kHz sine of 9.6 V peak across a 16 ohm load from a 12 V supply, by switching MOSFETs at 200 kHz (sine PWM).\n\nHOW IT WORKS: VS is a 1 kHz sine and VT a 200 kHz triangle. Comparator UA compares them, so its output is a train of pulses whose width is set by where the sine is. UB does the same with VS2, the inverted sine. Each comparator drives a complementary pair of MOSFETs (a P-channel over an N-channel with joined gates): the leg's output is either 12 V or 0 V. The two legs have opposite duty, so the voltage between them is a PWM wave whose average is the sine. L1, L2 and C1 filter out the 200 kHz and leave the 1 kHz across RL.\n\nWATCH: LEG A and LEG B are 0 V and 12 V pulse trains with opposite duty; V out (A-B) is a clean sine of +-9.6 V. I V1 shows spikes up to 42 A: while a gate crosses between 3 V and 9 V both MOSFETs of the leg are on and short the supply. The average supply current is 3.7 A (45 W) for 2.9 W in the load.\n\nTRY: set MP1 and MP2 vto to -7 and MN1 and MN2 vto to 7: the two transistors of a leg are never on together, supply current falls to 0.27 A (peak 1.1 A) and V out is still 9.5 V peak."
+   "wrap": 80,
+   "text": "WHAT IT DOES: makes a 1 kHz sine of 9.6 V peak across a 16 ohm load from a 12 V supply, by switching MOSFETs at 200 kHz (sine PWM).\n\nHOW IT WORKS: VS is a 1 kHz sine and VT a 200 kHz triangle. Comparator UA compares them, so its output is a train of pulses whose width is set by where the sine is. UB does the same with VS2, the inverted sine. Each comparator drives a complementary pair of MOSFETs (a P-channel over an N-channel with joined gates): the leg's output is either 12 V or 0 V. The two legs have opposite duty, so the voltage between them is a PWM wave whose average is the sine. L1, L2 and C1 filter out the 200 kHz and leave the 1 kHz across RL.\n\nWATCH: LEG A and LEG B are 0 V and 12 V pulse trains with opposite duty; V out (A-B) is a clean sine of +-9.5 V (0.60 A in the 16 ohm load). I V1 peaks at 1.1 A and averages 0.27 A. The MOSFET thresholds are +-6.5 V, so while a gate crosses the middle one transistor of the leg has already turned off before the other turns on, and the leg never shorts the supply.\n\nTRY: set MP1 and MP2 vto to -3 and MN1 and MN2 vto to 3, the old values: the thresholds now add up to less than the 12 V rail, both transistors of a leg conduct while the gate crosses between 3 V and 9 V, and I V1 shows spikes of 42 A (3.7 A on average for 2.9 W in the load)."
   },
   {
    "at": [
@@ -410,11 +410,27 @@
  "three-phase-inverter-six-step": [
   {
    "at": [
-    8,
-    -7.8
+    2.9,
+    0
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: drives a three-phase load such as a brushless motor from 24 V DC by switching three legs between +24 V and 0 V in a rotating pattern.\n\nHOW IT WORKS: each leg (A, B, C) is a P-channel MOSFET over an N-channel one, connecting the leg to +24 V or to 0 V. Each leg spends 490 us high, 10 us off, 490 us low, 10 us off, repeating at 1 kHz; B is shifted by a third of a cycle and C by two thirds. At any moment two legs sit at one level and the third at the other, so the star point of the three 10 ohm + 2 mH windings is at 8 V or 16 V and current flows from the high legs through their windings into the low one. That makes six steps per cycle, one every 167 us. The 10 us gaps keep the top and bottom of a leg from being on together.\n\nWATCH: V star steps between 7.8 V and 16.2 V. Each phase current peaks at 0.94 A, 120 degrees apart; the supply current averages 0.53 A.\n\nTRY: widen all six gate pulses to 500 us (no gap): the supply current spikes to 1465 A at the edges."
+   "wrap": 36,
+   "text": "WHAT IT DOES: drives a three-phase load such as a brushless motor from 24 V DC by switching three legs between +24 V and 0 V in a rotating pattern."
+  },
+  {
+   "at": [
+    13.4,
+    0
+   ],
+   "wrap": 90,
+   "text": "HOW IT WORKS: each leg (A, B, C) is a P-channel MOSFET over an N-channel one, connecting the leg to +24 V or to 0 V. Each leg spends 490 us high, 10 us off, 490 us low, 10 us off, repeating at 1 kHz; B is shifted by a third of a cycle and C by two thirds. At any moment two legs sit at one level and the third at the other, so the star point of the three 10 ohm + 2 mH windings is at 8 V or 16 V and current flows from the high legs through their windings into the low one. That makes six steps per cycle, one every 167 us. The 10 us gaps keep the top and bottom of a leg from being on together."
+  },
+  {
+   "at": [
+    38.3,
+    0
+   ],
+   "wrap": 48,
+   "text": "WATCH: V star steps between 7.8 V and 16.2 V. Each phase current peaks at 0.94 A, 120 degrees apart; the supply current averages 0.53 A.\n\nTRY: widen all six gate pulses to 500 us (no gap): the supply current spikes to 1465 A at the edges."
   },
   {
    "at": [
@@ -469,7 +485,7 @@
   {
    "at": [
     24,
-    9
+    4
    ],
    "wrap": 24,
    "text": "M2's drain falls in under 0.1 us, M1's takes 0.8 us. RL1 and RL2 are 12 ohm."
@@ -486,8 +502,8 @@
   },
   {
    "at": [
-    11,
-    12
+    12.5,
+    10.5
    ],
    "wrap": 30,
    "text": "V1 is 120 V rms, 60 Hz. RV (100k) charges C1 (100 nF): a time constant of 10 ms sets the delay."
