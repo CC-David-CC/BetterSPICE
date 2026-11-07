@@ -63,11 +63,15 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"Clock sets the latch (switch on); V sense (0.1 ohm x inductor current) crossing V cp resets it. Inductor current peaks near 2 A."},
-    {"kind":"text","at":[11,19],"text":"Power stage 6 V to 9 V: the switch current flows through L1,\nM1 and the sense resistor RS.","explain":true},
-    {"kind":"text","at":[13,40],"text":"RS (0.1 ohm) turns the switch current into V sense = 0.1 V\nper amp.","explain":true},
-    {"kind":"text","at":[34,40],"text":"Divider RFB1/RFB2 gives 9.0 V at V ref = 2.5 V. UEA and CC\nintegrate the error into COMP.","explain":true},
-    {"kind":"text","at":[54,24],"text":"RC1/RC2 scale COMP by 1/10 to V cp. U1 trips when V sense\nreaches V cp: that is the peak current limit of each cycle.","explain":true},
-    {"kind":"text","at":[65,22],"text":"N1 and N2 (cross-coupled NOR) are an SR latch. The VCLK\npulse sets GATE high (switch on); U1 resets it low.","explain":true}
+    {"kind":"text","at":[8,12],"text":"WHAT IT DOES: boosts 6 V to a steady 9 V, but instead of\nchoosing how long the switch stays on, the loop chooses how\nmuch current the inductor may reach. Every cycle ends the\nmoment the switch current hits a limit, and the output error\nsets that limit.\n\nHOW IT WORKS: every 10 us a clock pulse sets a latch (two NOR\ngates that together remember one bit), GATE goes high and M1\nturns on. SW drops to ground, so 6 V sits across L1 and its\ncurrent ramps up through M1 and the 0.1 ohm resistor RS, which","explain":true},
+    {"kind":"text","at":[27,12],"text":"turns current into a voltage on SENSE (0.1 V per amp).\nComparator U1 compares SENSE with CP. When SENSE reaches CP,\nthe current has hit its limit: U1 resets the latch, GATE drops\nand M1 turns off. L1 will not stop its current, so SW rises to\nabout 9.4 V, D1 conducts, and the current flows into C1 and\nthe load while it falls until the next clock. The latch is\nneeded because SENSE drops to zero as soon as M1 opens, which\nwould otherwise switch M1 straight back on; the latch keeps it\noff until the next clock. The limit CP comes from the voltage\nloop. RFB1 and RFB2 scale OUT to 2.5 V when it is 9 V. UEA is","explain":true},
+    {"kind":"text","at":[45.5,12],"text":"an integrator (an op-amp with a capacitor from its output back\nto its input, so its output keeps climbing while its inputs\ndiffer) comparing that with VREF, and RC1 with RC2 divide its\noutput COMP by 10 to make CP. If OUT is low, COMP climbs, the\nlimit rises, each cycle stores more energy and OUT goes back\nup. At 9.0 V the loop is balanced: COMP rests at 1.81 V, so CP\nis 0.181 V, a peak current near 1.8 A.\n\nWATCH: V gate is high for 3.7 us of every 10 us. V sense ramps\nup to about 0.19 V and collapses to zero when M1 opens. I L1","explain":true},
+    {"kind":"text","at":[64.5,12],"text":"swings between 1.38 A and 1.83 A (1.65 A average) and V out\nsits at 8.99 V.\n\nTRY: set the load RL to 6 ohm (1.5 A instead of 1 A). V out\nstays at 8.98 V and the frequency at 100 kHz; what changes is\nthe limit: COMP rises to 2.66 V, CP to 0.266 V and the peak I\nL1 to 2.68 A.","explain":true},
+    {"kind":"text","at":[11,30],"text":"M1 on: L1 charges from 6 V through\nM1 and RS. M1 off: the same current\ngoes through D1 into C1 and the\nload, and C1 keeps OUT steady in\nbetween.","explain":true},
+    {"kind":"text","at":[26,30],"text":"RS turns the switch current\ninto a voltage, 0.1 V per amp.\nIt sees current only while M1\nis on.","explain":true},
+    {"kind":"text","at":[27,34],"text":"RFB1 and RFB2 scale OUT to 2.5 V at\n9 V. UEA integrates the difference\nfrom VREF (VREF ramps over 3 ms for\na soft start), so COMP climbs until\nthe two match.","explain":true},
+    {"kind":"text","at":[50,31],"text":"RC1 and RC2 divide COMP by\n10 to make CP. Peak switch\ncurrent = CP/0.1 ohm.","explain":true},
+    {"kind":"text","at":[62.5,22.5],"text":"U1 trips when SENSE reaches CP, ending\nthe on-time.","explain":true},
+    {"kind":"text","at":[77,38],"text":"The clock sets the latch (M1 on) and\nU1 resets it (M1 off). The latch\nholds M1 off for the rest of the\ncycle.","explain":true}
   ]
 }

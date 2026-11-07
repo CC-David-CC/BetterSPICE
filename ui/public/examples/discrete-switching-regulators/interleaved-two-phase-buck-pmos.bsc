@@ -67,10 +67,13 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,47],"text":"RAMP and RAMP2 are 180 degrees apart. I L1 and I L2 are staggered by 5 us; their sum, the load current, has a much smaller ripple."},
-    {"kind":"text","at":[9,13],"text":"Phase 1: M1, D1 and L1 (22 uH), from the 0 degree sawtooth.","explain":true},
-    {"kind":"text","at":[10,43],"text":"Phase 2: M2, D2 and L2 (22 uH), from VRAMP2, 180 degrees\nlater.","explain":true},
-    {"kind":"text","at":[24,17],"text":"Shared C1. RL (2.5 ohm) draws 2 A at 5 V, about 1 A per\nphase.","explain":true},
-    {"kind":"text","at":[49,19],"text":"One error amplifier feeds two comparators, one per sawtooth.","explain":true}
+    {"kind":"text","at":[8,5],"text":"WHAT IT DOES: steps 12 V down to 5 V for a 2 A load using two identical buck\nstages that switch half a period apart. Each carries about 1 A, and the\nripple that reaches the output is much smaller than either stage produces\nalone.\n\nHOW IT WORKS: each stage is an ordinary buck. When its P-channel switch (M1\nor M2) is on, its node (SW1 or SW2) sits at 12 V, 7 V is across its 22 uH\ninductor and the current ramps up; when it turns off, the inductor keeps its\ncurrent flowing through its diode (D1 or D2) from ground and the current\nramps down. Both inductor currents flow into the same C1 and load. One loop","explain":true},
+    {"kind":"text","at":[30.5,5],"text":"controls both: RFB1 and RFB2 halve OUT, UEA, an integrator (an op-amp with a\ncapacitor CC from its output back to its input), raises COMP while OUT is\nlow, and each comparator turns its switch on while its own sawtooth is below\nCOMP. The two sawtooth waves are identical, but VRAMP2 is 180 degrees (5 us)\nbehind VRAMP, so the stages take turns. Each switch is on for 4.35 us of\nevery 10 us, so their on-times never overlap, and when one inductor current\nis falling the other is usually rising. Their sum, which is the current C1\nhas to smooth, therefore swings far less than either current alone, and at\ntwice the frequency (200 kHz), which is easier for C1 to filter.","explain":true},
+    {"kind":"text","at":[53,5],"text":"WATCH: V sw1 and V sw2 are the same 12 V pulses, 5 us apart. I L1 and I L2\neach swing from 0.31 A to 1.69 A around 0.99 A, but their sum only moves\nbetween 1.84 A and 2.16 A (0.32 A against about 1.4 A for one stage). V out\nis 5.00 V with 7 mV of ripple.\n\nTRY: set the threshold of M2 to -100 V so that it can never turn on, which\nleaves one stage. L1 now carries all 2 A, swinging from 1.31 A to 2.69 A\n(the same 1.4 A swing) and the V out ripple grows from 7 mV to 30 mV.","explain":true},
+    {"kind":"text","at":[8.3,21.9],"text":"M1 on: L1 charges from 12\nV. M1 off: D1 carries L1's\ncurrent from ground.","explain":true},
+    {"kind":"text","at":[8.3,35.9],"text":"M2, D2 and L2 do the same,\nbut half a period later.","explain":true},
+    {"kind":"text","at":[27.5,31.5],"text":"C1 collects the current of both\ninductors and smooths it. RL (2.5\nohm) draws 2 A.","explain":true},
+    {"kind":"text","at":[28,36.5],"text":"RFB1 and RFB2 halve OUT. UEA and CC\nintegrate its difference from the 2.5 V VREF\ninto COMP, which rises while OUT is low.","explain":true},
+    {"kind":"text","at":[50,36.5],"text":"UPWM turns M1 on while the sawtooth VRAMP is below COMP. UPWM2 does the\nsame for M2 with VRAMP2, the same sawtooth 5 us (180 degrees) later.","explain":true}
   ]
 }

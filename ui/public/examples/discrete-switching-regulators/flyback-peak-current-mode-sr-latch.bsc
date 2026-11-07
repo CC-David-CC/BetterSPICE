@@ -69,12 +69,17 @@
     {"label":"I M1","kind":"i","part":"M1"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,50],"text":"V sense (0.2 ohm x primary current) rising to V cp ends each on-time. The clamp D2 / C2 / R2 absorbs the leakage spike."},
-    {"kind":"text","at":[9,44],"text":"RS (0.2 ohm) senses the primary current through M1: V sense\n= 0.2 V per amp.","explain":true},
-    {"kind":"text","at":[7,18],"text":"RCD clamp D2 / C2 / R2 absorbs the leakage spike at the\ndrain.","explain":true},
-    {"kind":"text","at":[56,28],"text":"RC1/RC2 divide COMP by 10 into V cp. U1 trips when V sense\nreaches V cp.","explain":true},
-    {"kind":"text","at":[67,26],"text":"NOR latch N1/N2: each VCLK pulse sets GATE high, U1 resets\nit. Peak primary current follows COMP.","explain":true},
-    {"kind":"text","at":[27,23],"text":"D1 / C1 / RL: secondary rectifier and 10 ohm load, 5.0 V\nout.","explain":true},
-    {"kind":"text","at":[36,22],"text":"10k/10k divider; UEA and CC integrate the error into COMP.","explain":true}
+    {"kind":"text","at":[8,8],"text":"WHAT IT DOES: turns 24 V into 5 V through a transformer, and\ninstead of choosing how long the switch stays on, it sets how\nhigh the transformer current may climb. Every cycle ends when\nthe primary current reaches that limit, so every cycle stores a\nknown amount of energy and a change in the input voltage cannot\nupset the output.\n\nHOW IT WORKS: every 10 us a clock pulse sets a latch (two NOR\ngates that together remember one bit), GATE goes high and M1\nturns on. The 24 V sits across the primary, so its current ramps\nup through M1 and the 0.2 ohm resistor RS, which turns current","explain":true},
+    {"kind":"text","at":[27.5,8],"text":"into a voltage on SENSE (0.2 V per amp). Comparator U1 compares\nSENSE with CP. When SENSE reaches CP the current has hit its\nlimit: U1 resets the latch, GATE falls and M1 turns off. The\nprimary current cannot stop, so the transformer's field flips\nevery winding: DRAIN rises to about 34.5 V, D1 conducts and the\nstored energy flows out through the secondary into C1 and the\nload, and the latch keeps M1 off until the next clock. The limit\nCP comes from the voltage loop. RFB1 and RFB2 halve OUT, UEA is\nan integrator (an op-amp with a capacitor CC from its output\nback to its input, so it keeps climbing while its inputs differ)\ncomparing that with VREF, and RC1 with RC2 divide its output","explain":true},
+    {"kind":"text","at":[46.5,8],"text":"COMP by 10 to make CP. If OUT is low, COMP climbs, the limit\nrises, each cycle stores more energy and OUT goes back up. At\n5.0 V COMP rests at 1.94 V, so CP is 0.194 V, a limit near 1 A.\nD2, C2 and R2 catch the spike that the transformer's leakage\ninductance (the part of the primary not linked to the secondary)\nwould put on DRAIN.\n\nWATCH: V gate is high for 2.2 us of each 10 us. V sense ramps to\nabout 0.21 V and falls to zero when M1 opens, and I M1 peaks at\n1.06 A, a little above CP/0.2 ohm = 0.97 A because the\ncomparator and latch need a moment to react. I D1 jumps to 2.3 A","explain":true},
+    {"kind":"text","at":[66,8],"text":"(twice the primary current, because the secondary has half the\nturns) and decays. V drain peaks at 44.7 V on the leakage spike;\nV out is 5.00 V.\n\nTRY: set V1 to 30 V. The peak current stays at 1.06 A and V out\nat 5.00 V; only the on-time changes, from 2.2 us to 1.7 us,\nbecause the same current is reached sooner. With V1 at 18 V it\ngrows to 2.9 us. A plain voltage-mode loop would have to find\nthe new duty through its slow integrator instead.","explain":true},
+    {"kind":"text","at":[9,19.2],"text":"D2, C2 and R2 catch the spike of leakage energy when M1 opens,\nand R2 bleeds it back to the supply.","explain":true},
+    {"kind":"text","at":[24.5,21],"text":"T1 is two windings on one core. The\nprimary (50 uH) takes 24 V while M1 is\non and stores energy. The secondary has\nhalf the turns and passes it on through\nD1 only while M1 is off.","explain":true},
+    {"kind":"text","at":[19.5,29.7],"text":"M1 pulls DRAIN to ground, putting\n24 V across the primary. RS below\nit turns the switch current into\nthe voltage SENSE for U1.","explain":true},
+    {"kind":"text","at":[29,34.5],"text":"D1 lets energy out only in the off half.\nC1 supplies the load while M1 is on.","explain":true},
+    {"kind":"text","at":[43,22],"text":"RFB1 and RFB2 halve OUT. UEA and CC\nintegrate its difference from the 2.5 V\nVREF into COMP, which rises while OUT is\nlow.","explain":true},
+    {"kind":"text","at":[53.5,34.5],"text":"RC1 and RC2 divide COMP by\n10 to make CP. Peak current\n= CP/0.2 ohm.","explain":true},
+    {"kind":"text","at":[65.5,24.5],"text":"U1 trips when SENSE reaches CP,\nending the on-time.","explain":true},
+    {"kind":"text","at":[78.5,41.5],"text":"The clock sets the latch (M1 on), U1\nresets it (M1 off), and it stays off\nuntil the next clock.","explain":true}
   ]
 }

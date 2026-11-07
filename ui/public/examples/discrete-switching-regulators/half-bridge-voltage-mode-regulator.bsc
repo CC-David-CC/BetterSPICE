@@ -95,11 +95,18 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[23,5],"text":"CA and CB split 24 V into a 12 V midpoint; RA and RB (1\nMohm) balance them.","explain":true},
-    {"kind":"text","at":[6,25],"text":"M1 (high side) and M2 (low side) switch SW between 24 V and\n0. E1 and E2 are floating 10 V gate drives.","explain":true},
-    {"kind":"text","at":[30,27],"text":"C3 (1 uF) blocks DC, so the primary sees +-12 V against the\nmidpoint.","explain":true},
-    {"kind":"text","at":[47,12],"text":"Centre-tapped secondary with D1 / D2 into L1; RN1/CN1 and\nRN2/CN2 damp ringing.","explain":true},
-    {"kind":"text","at":[23,50],"text":"FF toggles each PWM pulse; GA and GB gate it with a delayed\nPWM copy for dead time.","explain":true},
-    {"kind":"text","at":[35,30],"text":"V sw alternates between 24 V and 0, the primary (V primary)\nsees +-12 V because C3 blocks the DC.","explain":true}
+    {"kind":"text","at":[6,-3],"text":"WHAT IT DOES: turns 24 V into 5 V through a transformer using only\ntwo switches. They push the primary alternately up and down around\na 12 V midpoint, so the transformer is driven in both directions\nand the secondary gets a pulse on every half cycle.\n\nHOW IT WORKS: CA and CB split the 24 V supply into two 12 V\nhalves, so the point between them sits at 12 V. The primary of T1\nis connected between that midpoint and SW, through the DC-blocking\ncapacitor C3. When M1 is on, SW is at 24 V and the primary sees\n+12 V; when M2 is on, SW is at 0 V and it sees -12 V. T1's","explain":true},
+    {"kind":"text","at":[26,-3],"text":"secondary has a centre tap on ground and two diodes, D1 and D2,\neach passing the pulse of one polarity, so L1 receives a positive\npulse (about 5.9 V) every half cycle; L1 and C1 average the pulses\ninto 5 V. The control: UPWM compares COMP with a 200 kHz 0 to 5 V\nsawtooth and makes PWM, high while the sawtooth is below COMP, so\nthe PWM duty is COMP/5 V. A toggle flip-flop FF changes state on\nevery PWM pulse, so the pulses go alternately to M1 (XA) and M2\n(XB): XA = FF output AND delayed PWM, XB = the opposite output AND\ndelayed PWM. The flip-flop has only one state at a time, so the\ntwo switches can never be on together, and the gap between one","explain":true},
+    {"kind":"text","at":[45.5,-3],"text":"pulse and the next is the time PWM spends low, 0.6 us. RDA and CDA\ndelay PWM by about 0.1 us, so FF has already chosen the switch\nwhen the pulse arrives. The loop is as usual: RFB1 and RFB2 halve\nOUT, and UEA, an integrator (an op-amp with a capacitor, CC, from\nits output back to its input), raises COMP while OUT is low, which\nlengthens the pulses. Each switch is on for 4.4 us of every 10 us\nhere because the pulses are only +-12 V, scaled down by the\ntransformer, so they must be long.\n\nWATCH: V sw jumps between 0 V and 24 V, high for 4.4 us of every","explain":true},
+    {"kind":"text","at":[65.5,-3],"text":"10 us; V primary follows it but is centred on 12 V. The secondary\nshows alternate +-6 V pulses and V out rises to 4.98 V by the end\nof the 3.5 ms run (it settles at 5.00 V a little later). I L1\nstays between 0.46 A and 0.54 A at 200 kHz, V comp at 4.39 V.\n\nTRY: set V1 to 30 V. The midpoint rises to 15 V, each pulse is\nbigger, and the loop shortens the on-time of each switch from 4.4\nus to 3.5 us, with V out at 5.00 V.","explain":true},
+    {"kind":"text","at":[15.5,22.8],"text":"M1 connects SW to 24 V and M2 connects\nit to ground. C3 blocks DC so the\nprimary sees equal and opposite pulses.","explain":true},
+    {"kind":"text","at":[38.5,9.5],"text":"CA and CB split 24 V into two 12\nV halves (RA and RB keep them\nequal). Their midpoint is the\nprimary's return.","explain":true},
+    {"kind":"text","at":[6,27.5],"text":"E1 and E2 turn the 5 V steering signals\nXA and XB into gate drive for M1 and M2,\nriding on each switch's source (gain\n10). A real design would use gate-drive\ntransformers or ICs.","explain":true},
+    {"kind":"text","at":[38.5,26],"text":"T1 gives +-6 V on each half of its\ncentre-tapped secondary. D1 takes\nthe positive half cycle and D2 the\nother, so L1 always gets a\npositive pulse.","explain":true},
+    {"kind":"text","at":[51,11.3],"text":"RN1/CN1 and RN2/CN2 are snubbers that\ndamp ringing at the diodes.","explain":true},
+    {"kind":"text","at":[66,30],"text":"L1 and C1 average the pulses into 5\nV. RL (10 ohm) draws 0.5 A.","explain":true},
+    {"kind":"text","at":[43.5,37],"text":"RFB1 and RFB2 halve OUT. UEA and CC\nintegrate its difference from the 2.5\nV VREF into COMP: it rises while OUT\nis low.","explain":true},
+    {"kind":"text","at":[11,44],"text":"RDA and CDA delay PWM by about 0.1 us. FF\ntoggles on every PWM pulse, and GA and GB\npass each delayed pulse to XA or XB\nalternately.","explain":true},
+    {"kind":"text","at":[68,52.5],"text":"UPWM sets PWM high while the 200 kHz sawtooth is\nbelow COMP.","explain":true}
   ]
 }

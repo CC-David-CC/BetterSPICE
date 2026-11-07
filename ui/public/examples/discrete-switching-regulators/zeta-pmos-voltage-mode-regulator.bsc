@@ -56,9 +56,13 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[6,43],"text":"V x swings from 12 V to about -5 V, V y from 17 V to -0.4 V: the capacitor C1 holds V out."},
-    {"kind":"text","at":[9,31],"text":"M1 on charges L1 from 12 V. C1 (10 uF) averages V out = 5 V.","explain":true},
-    {"kind":"text","at":[26,19],"text":"M1 off: D1 clamps the right plate of C1 to ground and L2\nfeeds the output. Not inverted; RL 5 ohm.","explain":true},
-    {"kind":"text","at":[51,20],"text":"D = 5 / (12 + 5) = 29 %. UEA/CC integrate the error; UPWM\ncompares COMP with VRAMP.","explain":true}
+    {"kind":"text","at":[8,6.5],"text":"WHAT IT DOES: makes a steady 5 V from 12 V with a high-side switch\nand a non-inverting output. A Zeta converter, like a SEPIC, can step\nthe voltage up or down; here it steps down. The coupling capacitor C1\ncarries the energy between its two inductors.\n\nHOW IT WORKS: while the P-channel switch M1 is on, X is at 12 V. L1\nhas the full 12 V across it and its current ramps up from 0.06 A to\n0.85 A. C1 holds about 5 V (charged earlier), so Y sits 5 V above X,\nat 17 V, and L2 has 17 V - 5 V = 12 V across it: its current ramps up\ntoo, from 0.61 A to 1.40 A, pushing current to the load. D1 is\nreversed. When M1 turns off, both inductor currents must keep","explain":true},
+    {"kind":"text","at":[28.5,6.5],"text":"flowing. They pull X down to -5.3 V and Y down to -0.4 V, where D1\nturns on: D1 takes the current of both inductors (up to 2.4 A) from\nground, the energy stored in L1 goes into C1 and the energy in L2\ninto C2 and the load, and both currents fall. Because each inductor\nmust lose as much current while M1 is off as it gained while it was\non, Vout = Vin x D/(1-D), D being the fraction of time M1 is on: 12 V\nx 0.309/0.691 = 5.4 V before losses, 5.0 V as measured. The loop\nfinds D itself. RFB1 and RFB2 halve OUT, and UEA, an integrator (an\nop-amp with a capacitor, CC, from its output back to its input),\nraises COMP while OUT is low. UPWM turns M1 on (gate low) while the 0\nto 5 V sawtooth is below COMP, so M1 is on for COMP/5 V of each","explain":true},
+    {"kind":"text","at":[49.5,6.5],"text":"period.\n\nWATCH: V gate is low (M1 on) for 3.1 us of each 10 us and V comp\nrests at 1.55 V. V x swings between 12 V and -5.4 V, V y between 17.1\nV and -0.4 V. I L1 ramps 0.06 A to 0.85 A and I L2 0.61 A to 1.40 A,\nalways rising together while M1 is on and falling together while it\nis off. V out is 5.00 V.\n\nTRY: set V1 to 18 V. The same 5 V now needs a shorter on-time and the\nloop finds it: V comp falls from 1.55 V to 1.13 V, M1's on-time from\n3.1 us to 2.2 us, and V out stays at 5.00 V.","explain":true},
+    {"kind":"text","at":[9.5,26.5],"text":"M1 on: X is at 12 V and L1\ncharges. M1 off: L1 keeps its\ncurrent flowing, pulling X\nbelow ground.","explain":true},
+    {"kind":"text","at":[20.5,30.2],"text":"C1 holds about 5 V and passes energy between\nthe two sides. D1 clamps Y near ground when\nM1 is off, so L1 and L2 both discharge.","explain":true},
+    {"kind":"text","at":[29.8,24.5],"text":"L2 feeds the output.\nC2 smooths it.","explain":true},
+    {"kind":"text","at":[33,32.7],"text":"RFB1 and RFB2 halve OUT. UEA and\nCC integrate its difference from\nthe 2.5 V VREF into COMP, which\nrises while OUT is low.","explain":true},
+    {"kind":"text","at":[50.5,38],"text":"UPWM turns M1 on while the 0 to 5 V sawtooth is below COMP:\nthe on-time is COMP/5 V of each period.","explain":true}
   ]
 }

@@ -71,10 +71,13 @@
     {"label":"V comp","kind":"v","at":[38,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,40],"text":"UV is high while VIN < 8 V (VD < 2.5 V): the switch holds V comp at 0 V, no pulses reach the P-channel switch."},
-    {"kind":"text","at":[46,37],"text":"RU1/RU2 (22k, 10k) scale VIN by 10/32. UUV trips UV when\nthat is under VU = 2.5 V, i.e. VIN under 8 V.","explain":true},
-    {"kind":"text","at":[47,39],"text":"While UV is high, SUV shorts COMP to ground: duty stays at\nzero even though VREF is already ramping.","explain":true},
-    {"kind":"text","at":[6,6],"text":"P-channel buck stage 12 V to 5 V. VIN ramps from 0 to 12 V\nover 6 ms.","explain":true},
-    {"kind":"text","at":[32,9],"text":"Regulator loop: the integrator CC is released when SUV\nopens, then V out rises to 5.0 V.","explain":true}
+    {"kind":"text","at":[7,-2],"text":"WHAT IT DOES: a 12 V to 5 V buck regulator with an undervoltage\nlockout: it refuses to start until the input has risen above\nabout 8.5 V. Here the input climbs from 0 to 12 V over 6 ms, so\nyou can watch the regulator wait and then start.\n\nHOW IT WORKS: the regulator is the usual one: M1 (P-channel) is\non while the sawtooth is below COMP, and UEA, an integrator (an\nop-amp with a capacitor from its output back to its input),\nraises COMP while the halved OUT is below VREF. The lockout sits\nbeside it. RU1 and RU2 divide VIN by 3.2, and comparator UUV","explain":true},
+    {"kind":"text","at":[26.5,-2],"text":"compares that with 2.5 V. While the divided input is lower, UUV's\noutput UV is high and closes switch SUV, which ties COMP to\nground. With COMP at ground the sawtooth is never below it, so M1\nnever turns on and OUT stays at 0 V, however much the reference\nhas already risen. When VIN passes about 8.5 V, UV falls, SUV\nopens, and the integrator is free to raise COMP: the duty grows\nfrom zero and OUT follows the reference up to 5 V. UUV has 0.3 V\nof hysteresis (it releases a little above its trip point and\nre-engages a little below it), so noise near the threshold cannot\nmake it chatter: it releases at 8.5 V and locks again at 7.5 V.","explain":true},
+    {"kind":"text","at":[46,-2],"text":"WATCH: V uv sits at 5 V until 4.24 ms, when V in is 8.5 V, then\ndrops to 0 V. Until then V comp stays at 0.015 V and V out at 0\nV. Afterwards V comp climbs, V out rises with the reference,\nreaches 5.0 V at about 10 ms and settles at 5.00 V with V comp at\n2.17 V.\n\nTRY: set RU1 to 15k. The divider now reaches 2.5 V at a lower\ninput, so the lockout releases at 3.3 ms (6.6 V) instead of 4.24\nms, and OUT still ends at 5.00 V.","explain":true},
+    {"kind":"text","at":[14,26.5],"text":"M1 on: L1 charges from VIN. M1 off: D1\ngives L1's current a path from ground.\nL1 and C1 average the pulses into the\noutput.","explain":true},
+    {"kind":"text","at":[28.5,27.5],"text":"RFB1 and RFB2 halve OUT. UEA and\nCC integrate the difference from\nVREF (which ramps to 2.5 V over\n10 ms) into COMP.","explain":true},
+    {"kind":"text","at":[42,27.5],"text":"UPWM turns M1 on while the 0\nto 5 V sawtooth is below COMP,\nso the duty is COMP/5 V. If\nCOMP is held at 0 V, M1 never\nturns on.","explain":true},
+    {"kind":"text","at":[54,10],"text":"RU1 and RU2 scale VIN down by 3.2, so\nthe 2.5 V trip point is at a VIN of 8 V.","explain":true},
+    {"kind":"text","at":[59,25.5],"text":"UUV (0.3 V hysteresis) raises UV when\nthe divided input is low. UV closes\nSUV, which clamps COMP to ground and\nkeeps the regulator off.","explain":true}
   ]
 }
