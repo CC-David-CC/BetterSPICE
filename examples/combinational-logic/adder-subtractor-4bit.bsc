@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "4-bit adder / subtractor",
   "category": "Combinational logic",
-  "description": "XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is low for the first 16 ms (A + B) and high for the next 16 ms (A - B).",
+  "description": "XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is a square wave that starts high, so the first 16 ms are A - B and the next 16 ms A + B.",
   "sim": {"dt":0.000005,"speed":0.002,"vRange":5,"simulate":{"stop":0.032,"maxStep":0.00001}},
   "parts": [
     {"id":"VCLK","type":"vsquare","pins":[[8,12],[8,16]],"p":{"vlo":0,"vhi":5,"freq":1000}},

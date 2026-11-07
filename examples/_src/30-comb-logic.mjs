@@ -79,7 +79,7 @@ export default function (def0) {
   });
 
   def0({ slug: 'adder-subtractor-4bit', category: cat, name: '4-bit adder / subtractor',
-    description: 'XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is low for the first 16 ms (A + B) and high for the next 16 ms (A - B).',
+    description: 'XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is a square wave that starts high, so the first 16 ms are A - B and the next 16 ms A + B.',
     sim: { dt: 5e-6, speed: 2e-3, vRange: 5, simulate: { stop: 32e-3, maxStep: 1e-5 } } }, c => {
     // four bit sheets (XOR on B, full adder, sum LED); the clocks, supply and counter stay on the top sheet
     const S = hsch(c, { ...OPT, labels: ['VCC', 'M'], fit: true }, Object.fromEntries([0, 1, 2, 3].map(i => ['Bit ' + i, ['XB' + i, new RegExp('^F' + i), 'D' + i, 'RD' + i]])));

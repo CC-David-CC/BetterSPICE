@@ -3484,7 +3484,7 @@
     "family": "logic",
     "slug": "adder-subtractor-4bit",
     "name": "4-bit adder / subtractor",
-    "description": "XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is low for the first 16 ms (A + B) and high for the next 16 ms (A - B).",
+    "description": "XOR gates in front of one adder input flip B when M = 1, and M also feeds the carry-in: that adds the two’s complement, so S = A - B. A is fixed at 0101 (5), B counts 0 to 15 twice; M is a square wave that starts high, so the first 16 ms are A - B and the next 16 ms A + B.",
     "file": "combinational-logic/adder-subtractor-4bit.bsc"
   },
   {
