@@ -87,7 +87,7 @@ const waitGuide = async (id, ms = 6000) => {
 async function f1At(x, y, id, label, { keep = false, pg = page } = {}) {
   if (!keep) await closeGuide();
   await pg.mouse.move(x - 3, y - 1); await pg.mouse.move(x, y, { steps: 2 });
-  await sleep(40);
+  await sleep(REAL ? 160 : 40); // the desktop webview hands mouse events to the page a little later than a browser does
   await pg.keyboard.press('F1');
   const s = await waitGuide(id);
   const ok = s && s.open && s.nav === id && s.unit === unitOf.get(R(id))?.key && s.vis;
@@ -114,7 +114,7 @@ const press = k => page.keyboard.press(k);
 const click = async sel => { const c = await centre(sel); if (!c) return false; await page.mouse.click(c[0], c[1]); await sleep(150); return true; };
 const openDoc = async (doc, name = 'F1 help test') => { await ev((d, n) => window.__bs.openDocJson(d, n), doc, name); await sleep(500); await ev(() => window.__bs.run('view.fit')); await sleep(400); };
 /** the pop-out window's page: the window is written to after it opens, which can detach the first frame: ask again */
-const findPop = async () => { for (const p of await browser.pages()) { if (p === page) continue; try { if (await p.evaluate(() => !!document.querySelector('.popout-root'))) return p; } catch (e) { if (process.env.GB_DEBUG) console.log('findPop', p.url(), e.message.slice(0, 100)); } } return null; };
+const findPop = async () => { for (const t of browser.targets()) { if (t.type() !== 'page') continue; let p; try { p = await t.page(); } catch { continue; } if (!p || p === page) continue; try { if (await p.evaluate(() => !!document.querySelector('.popout-root'))) return p; } catch (e) { if (process.env.GB_DEBUG) console.log('findPop', p.url(), e.message.slice(0, 100)); } } return null; };
 const popRetry = async fn => { let err; for (let i = 0; i < 6; i++) { try { const pg = await findPop(); if (pg) return await fn(pg); } catch (e) { err = e; if (!/detached|closed|Target|context/i.test(e.message)) throw e; } await sleep(400); } throw err ?? new Error('no pop-out window'); };
 const closeExtra = async () => { for (const p of await browser.pages()) if (p !== page) await p.close().catch(() => {}); };
 const resetUi = async () => { await ev(() => window.__bsHelp.close()); for (let i = 0; i < 3; i++) await press('Escape'); await sleep(100); };
@@ -587,7 +587,7 @@ await run('places', async () => {
   await click('.guide-root button[aria-label="Pop out"]'); await sleep(1500);
   let pages = await browser.pages();
   const pop = await findPop();
-  check('Pop out opens a second window', pages.length > before && !!pop, `${before} -> ${pages.length}`);
+  check('Pop out opens a second window', !!pop, `${before} -> ${pages.length}`);
   if (pop) {
     await sleep(800);
     const ps = await popRetry(pg => probe(pg));
@@ -614,7 +614,7 @@ await run('pop-out window F1', async () => {
   await click('.scope .scope-h button[aria-label="Pop out the dock"]'); await sleep(1500);
   const pages = await browser.pages();
   const pop = await findPop();
-  check('the dock pops out', !!pop && pages.length > before);
+  check('the dock pops out', !!pop);
   if (pop) {
     const bode = await pop.evaluate(() => { const b = [...document.querySelectorAll('.scope .stabs button')].find(b => b.textContent.trim().startsWith('Bode')); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     check('Bode tab found in the pop-out', !!bode);
