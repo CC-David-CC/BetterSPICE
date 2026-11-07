@@ -45,8 +45,9 @@
     {"label":"K2P","kind":"v","at":[23,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[8.5,14.25],"text":"K1 (forward) coil is fed from FWD through K2's\nnormally-closed contact; K2 (reverse) coil\nfrom REV through K1's.","explain":true},
-    {"kind":"text","at":[18.75,32.5],"text":"FWD is held 5 to 40 ms, REV 20 to 70 ms. Once\nK1 is on, REV does nothing until FWD is\nreleased; then K2 takes over. D1, D2 clamp the\ncoils.","explain":true},
-    {"kind":"text","at":[39.5,21.5],"text":"DA and DB show which of K1P and K2P is on.","explain":true}
+    {"kind":"text","at":[9.1,-2.14],"text":"WHAT IT DOES: stops forward and reverse contactors (relays that switch a motor) from\never being on together, which would short the supply through the motor's reversing\ncontacts.\n\nHOW IT WORKS: K1 (forward) and K2 (reverse) each have a coil and an SPDT contact. Each\ncoil is fed through the other relay's normally closed contact. FWD goes through K2's NC\ncontact to K1's coil, and REV goes through K1's NC contact to K2's coil. If K1 is on,\nits NC contact is open, so REV cannot reach K2's coil, and pressing REV does nothing. If\nK2 is on, FWD cannot reach K1 in the same way. Whichever is pressed first wins. D1 and\nD2 give each coil a loop for turn-off.\n\nWATCH: FWD is high from 5 to 40 ms and REV from 20 to 70 ms. K1 turns on at 5 ms and\nstays on, so K2 stays off while REV overlaps (20 to 40 ms). When FWD ends and K1 drops\nout (about 42 ms), K2 takes over because REV is still held, until 70 ms. The green LED\nshows K1 on and the red shows K2 on.\n\nTRY: make REV press first: set REV to start at 5 ms and FWD at 20 ms. K2 now wins and\nFWD is ignored until REV is released.","explain":true},
+    {"kind":"text","at":[8.5,12.5],"text":"K1's coil is fed by FWD through K2's\nNC contact. K2's coil is fed by REV\nthrough K1's.","explain":true},
+    {"kind":"text","at":[19,32.5],"text":"D1 and D2 give each coil a loop\nwhen its current stops.","explain":true},
+    {"kind":"text","at":[41,21.5],"text":"DA lights when K1 is\non, DB when K2 is on.","explain":true}
   ]
 }

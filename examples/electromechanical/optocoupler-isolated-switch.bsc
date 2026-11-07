@@ -35,8 +35,9 @@
     {"label":"I load","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[-2.5,2.75],"text":"VIN (5 V pulse) drives the LED of U1 (PC817)\nthrough R1 (330 Ω): about 11 mA.","explain":true},
-    {"kind":"text","at":[-0.25,15.25],"text":"The phototransistor, on the 12 V side, drives\nGATE up through RE (10 kΩ). Only the ground is\nshared.","explain":true},
-    {"kind":"text","at":[16.25,0.25],"text":"M1 turns on the load: RL (1 kΩ) and the LED D1\non 12 V. DRAIN goes low when on.","explain":true}
+    {"kind":"text","at":[0.1,-12.24],"text":"WHAT IT DOES: switches a 12 V load (RL and an LED) on and off from a 5 V logic signal\nwith no electrical connection between the two sides. Only light crosses between them.\n\nHOW IT WORKS: VIN pushes 11.5 mA through R1 into the LED inside U1, an optocoupler. The\nlight turns on the phototransistor on the 12 V side, which passes about 1.2 mA from 12 V\ninto the gate of M1 and through RE. That raises GATE to 11.9 V, above M1's threshold of\n1.5 V, so M1 turns on and pulls DRAIN to ground, and RL and the LED D1 get 12 V and\ncarry 10 mA. The phototransistor can only supply a small current, so M1 does the heavy\nswitching. When VIN falls, the phototransistor stops, and RE alone discharges the gate,\nwhich is slower than charging it. A fault on the 12 V side cannot reach the logic side,\nbecause nothing electrical joins them (the simulator joins all grounds, a real board\nwould not).\n\nWATCH: V gate rises to 11.9 V about 3 us after V in rises, but falls through 6 V about\n18 us after V in falls, and V drain takes 47 us to rise.\n\nTRY: set RE to 100k. The gate now falls 124 us after V in does, and the load switches\noff about 400 us late.","explain":true},
+    {"kind":"text","at":[0.2,3.5],"text":"R1 sets the LED current.\nOnly light passes to the\noutput side.","explain":true},
+    {"kind":"text","at":[6,15.5],"text":"RE pulls the gate down\nwhen the light stops. A\nbigger RE means a slower\nturn-off.","explain":true},
+    {"kind":"text","at":[24.5,7],"text":"M1 switches RL\nand the LED D1.\nDRAIN goes low\nwhen on.","explain":true}
   ]
 }

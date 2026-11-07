@@ -45,8 +45,10 @@
     {"label":"I coil","kind":"i","part":"K1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[8.5,19],"text":"RT1 (NTC 10 kΩ, beta 3950) over RB1 (3.6 kΩ)\nmakes SENSE: 7.1 V at its set 60 °C, 6.0 V at\n50 °C. Drag t_amb to change it.","explain":true},
-    {"kind":"text","at":[2,1.75],"text":"R2 and R3 (10 kΩ) set VREF = 6 V. U1 (0.2 V\nhysteresis) goes low when SENSE passes VREF,\nabove about 50 °C.","explain":true},
-    {"kind":"text","at":[16.25,15.75],"text":"Q1 (via RB 4.7 kΩ) drives the\nK1 coil; D1 clamps it. Hot: Q1\noff, heater RH (24 Ω, 0.5 A)\ncut.","explain":true}
+    {"kind":"text","at":[0.1,-13.34],"text":"WHAT IT DOES: cuts power to a heater when it gets too hot. An NTC thermistor (a resistor\nwhose resistance falls as it warms) is the thermometer and a relay is the switch.\n\nHOW IT WORKS: RT1 and RB1 divide 12 V, and as RT1 warms its resistance drops, so more of\nthe 12 V lands on RB1 and SENSE rises. R2 and R3 halve 12 V into a fixed reference,\nVREF, of 6 V. Comparator U1 compares the two: with SENSE below 6 V its output is high,\nand above 6 V it is low. High output pushes current through RB into Q1, which pulls the\nrelay coil to ground, so K1 closes and the heater runs. When SENSE passes 6 V, the\noutput falls, Q1 and the coil turn off, K1 opens and the heater is cut. U1's 0.2 V of\nhysteresis means SENSE has to fall a little below where it tripped before the relay\ncomes back, so the relay does not chatter at the trip point.\n\nWATCH: with t_amb at 60 C, SENSE is 7.56 V, above VREF, so the comparator output is 0 V,\nand the coil and heater currents are zero. At 40 C, SENSE is 5.43 V, the output is 12 V,\nI coil is 30 mA and I heater is 0.5 A.\n\nTRY: drag RT1's t_amb. The relay opens above about 45 C and closes below it. RT1 warms\nitself a little with its own current, so it trips at a slightly lower ambient than the\ndivider alone suggests.","explain":true},
+    {"kind":"text","at":[10.3,4.2],"text":"RT1 is the\nthermometer: 10\nkohm at 25 C, and\nit falls as it\nwarms.","explain":true},
+    {"kind":"text","at":[-4,13],"text":"R2 and R3 split\n12 V to give a\nsteady 6 V\nreference to\ncompare against.","explain":true},
+    {"kind":"text","at":[16.5,15.5],"text":"Q1 lets the coil current\nflow, because U1 cannot\nsupply 30 mA. D1 gives the\ncoil's current a loop at\nturn-off.","explain":true},
+    {"kind":"text","at":[34.5,6],"text":"K1 closes to power\nthe heater RH (24\nohm, 0.5 A).","explain":true}
   ]
 }

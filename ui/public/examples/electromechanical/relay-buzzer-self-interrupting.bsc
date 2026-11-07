@@ -26,7 +26,8 @@
     {"label":"COILN","kind":"v","at":[24,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[5.25,26.25],"text":"The coil current runs through K1's own NC\ncontact. K1 pulls in, the contact opens and\ncuts the current, the armature falls back, the\ncontact closes, and the cycle repeats.","explain":true},
-    {"kind":"text","at":[6,32.75],"text":"The model buzzes at about 2.5 kHz. D1 catches\nthe coil current each time the contact opens.","explain":true}
+    {"kind":"text","at":[37.4,16.96],"text":"WHAT IT DOES: a relay wired to switch off its own coil so it keeps chattering\nfrom a steady 12 V, like the first electric doorbells.\n\nHOW IT WORKS: current runs from 12 V through K1's coil and then through K1's own\nnormally closed contact to ground. The coil's magnetic field pulls the armature,\nwhich opens that contact, so the current stops. The field collapses, the\narmature falls back, the contact closes, and current flows again. That repeats\ncontinuously. The coil's current cannot stop at once, so D1 gives it a loop back\nto 12 V when the contact opens. COILN then rises only to 12.7 V.\n\nWATCH: I coil is a train of pulses up to 29 mA and COILN swings between 0 V and\n12.7 V about every 0.4 ms, which is 2.5 kHz.\n\nTRY: set K1's lcoil (coil inductance) from 20 mH to 40 mH. The current rises\nmore slowly, so the buzz drops to about 1.3 kHz. Removing D1 sends COILN to\nabout 8 kV in this model.","explain":true},
+    {"kind":"text","at":[30.5,19],"text":"The NC contact is\nclosed when K1 is\nidle. When K1 pulls in\nit opens, which cuts\nthe coil's own\ncurrent.","explain":true},
+    {"kind":"text","at":[13,33],"text":"D1 gives the coil current a loop when the contact\nopens.","explain":true}
   ]
 }

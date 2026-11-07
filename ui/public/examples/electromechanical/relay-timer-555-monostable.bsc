@@ -54,8 +54,9 @@
     {"label":"LAMP","kind":"v","at":[43,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[-4.5,21.25],"text":"VT pulls TRIGIN low for 1 ms. U1 (555\nmonostable) answers with a pulse on OUT of 1.1\nx RA x CA = 1.1 x 27 kΩ x 1 µF = 30 ms.","explain":true},
-    {"kind":"text","at":[17.5,5],"text":"RA (27 kΩ) charges CA (1 µF). CC (10 nF)\ndecouples the control pin.","explain":true},
-    {"kind":"text","at":[33.5,34.5],"text":"OUT holds K1 in for that time, so the lamp D2\nis on for 30 ms. D1 absorbs the turn-off\nspike.","explain":true}
+    {"kind":"text","at":[58.5,5.86],"text":"WHAT IT DOES: after one short trigger pulse, holds a relay (and lamp) on for a\nfixed time set by one resistor and one capacitor, here 30 ms.\n\nHOW IT WORKS: the 555 is in monostable (one-shot) mode. While waiting, its\noutput is low and an internal switch holds CA empty. VT pulls TRIGIN low for 1\nms, below one third of the supply, which makes the 555 set OUT high and release\nCA. RA charges CA from 9 V, so the voltage TH on CA climbs. When TH reaches two\nthirds of the supply, 6 V, the 555 switches OUT low again and empties CA.\nCharging to that point takes 1.1 x RA x CA = 29.7 ms. OUT drives K1's coil\ndirectly, so the relay closes 3 ms after OUT rises and the lamp lights for the\nsame time. D1 gives the coil a loop for its current when OUT falls. CC keeps\nnoise off the 555's control pin, which would shift the two thirds threshold.\n\nWATCH: TRIGIN dips to 0 V at 10 ms. OUT rises at 10.0 ms and falls at 39.7 ms, a\npulse of 29.65 ms, peaking at 7.3 V (a 555's output sits below its supply). TH\nramps up to 6 V. The lamp is on from 13.0 ms to 40.0 ms.\n\nTRY: set RA to 54k. The pulse doubles to 59.3 ms.","explain":true},
+    {"kind":"text","at":[14.5,0.5],"text":"RA charges CA, and the time\nthat takes sets how long the\noutput stays on.","explain":true},
+    {"kind":"text","at":[10.8,18],"text":"VT pulls the\ntrigger input\nlow for 1 ms to\nstart the\ntiming.","explain":true},
+    {"kind":"text","at":[34.5,35],"text":"OUT feeds the relay\ncoil directly. D1\nabsorbs the coil's\nturn-off spike.","explain":true}
   ]
 }

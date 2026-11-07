@@ -57,8 +57,9 @@
     {"label":"Clock","kind":"v","at":[30,10]}
   ],
   "graphics": [
-    {"kind":"text","at":[38.5,3.25],"text":"RL0..RL8 (nine 1 kΩ) divide 5 V into eight\ntaps: 4.44 V down to 0.56 V in steps of 0.56\nV.","explain":true},
-    {"kind":"text","at":[22.25,3],"text":"U1 (4051) connects the tap\npicked by S0-S2 to Z; RZ (100\nkΩ) loads Z.","explain":true},
-    {"kind":"text","at":[38.5,28.25],"text":"U2 (74HC161) counts VCLK (1 kHz) and drives\nS0-S2. V Z is an 8-step staircase, 8 ms per\nsweep, like one ADC pin scanning eight\nsensors.","explain":true}
+    {"kind":"text","at":[0.3,-13.34],"text":"WHAT IT DOES: shows how a microcontroller can read eight sensors through one input pin.\nA counter steps an analog multiplexer through its eight positions, so the one output Z\nshows each tap in turn.\n\nHOW IT WORKS: nine 1 kohm resistors in series from 5 V to ground make a voltage divider\nwith eight taps, at 4.44 V down to 0.56 V in steps of 0.56 V. They stand in for eight\nsensors. The 74HC161 counter counts the 1 kHz clock pulses, and its three low outputs\nS0, S1 and S2 are a binary number from 0 to 7. S0 to S2 are the address pins of the\n4051, a multiplexer: it closes one of its eight internal switches, the one with that\nnumber, joining that tap to Z through about 100 ohm. Each clock pulse adds one to the\ncount, so Z moves to the next tap. After 7 the counter wraps to 0 and the sweep repeats\nevery 8 ms.\n\nWATCH: V Z is a staircase: 4.40 V, then 3.83, 3.27, 2.72, 2.17, 1.63, 1.09 and 0.55 V,\none step per clock pulse, then back to 4.40 V. S0 toggles on every clock, S1 every\nsecond clock and S2 every fourth, counting in binary.\n\nTRY: set RZ to 1k. It loads the divider so heavily that Z only reaches 2.26 V at the top\nand 0.09 V at the bottom.","explain":true},
+    {"kind":"text","at":[2.6,17.5],"text":"The nine resistors\nform a divider.\nEach junction is\none tap, standing\nin for a sensor\nreading.","explain":true},
+    {"kind":"text","at":[24.5,5.8],"text":"U1 joins the\ntap chosen by\nS0 to S2 to Z.\nRZ loads Z like\na measuring\npin.","explain":true},
+    {"kind":"text","at":[47.5,14],"text":"U2 counts the clock and\noutputs the count as S0,\nS1 and S2. A clock pulse\nevery 1 ms means a new tap\nevery 1 ms.","explain":true}
   ]
 }

@@ -36,7 +36,9 @@
     {"label":"COILP","kind":"v","at":[22,12]}
   ],
   "graphics": [
-    {"kind":"text","at":[11.5,15.25],"text":"START pulses reach the K1 coil through D1.\nOnce K1 pulls in, its own NO contact feeds the\ncoil from STOPV.","explain":true},
-    {"kind":"text","at":[6.25,28.25],"text":"STOPV is the supply through the STOP button;\nits dip to 0 at 40 ms drops K1 out. It stays\noff until START again (60 ms). D2 clamps the\ncoil; D3 lights while K1 is on.","explain":true}
+    {"kind":"text","at":[7.3,-6.24],"text":"WHAT IT DOES: the classic start/stop circuit: a brief press of START turns a relay on,\nand it stays on by itself until STOP is pressed. Motor starters work this way.\n\nHOW IT WORKS: the START pulse passes through D1 to K1's coil, which pulls in about 3 ms\nlater. K1's normally open contact is wired from STOPV, the supply that goes through the\nSTOP button, to the top of the coil. So once it closes, the relay feeds its own coil,\nand START can be released. That is called self-holding. STOP is a normally closed button\nin series with that supply, so pressing it breaks the feed: in the simulation STOPV dips\nto 0 V at 40 ms, K1 drops out, and the contact opens. When STOP is released, the coil is\nstill not fed, so the relay stays off until START is pressed again. D1 stops the holding\nsupply from flowing back into the START source, and D2 is a loop for the coil's current\nwhen it is switched off. D3 lights while the coil is powered.\n\nWATCH: START pulses at 5 to 8 ms and 60 to 63 ms. COILP is 12 V from the first press and\nstays at 12 V after START ends, until STOPV dips at 40 to 44 ms. It then stays at 0 V\nafter STOPV returns, until the second START at 60 ms.\n\nTRY: shorten the first START pulse so it ends at 7.5 ms instead of 8 ms (edit VSTART's\npoints). It is gone before the contact has closed (3 ms of travel), so the first press\ndoes nothing.","explain":true},
+    {"kind":"text","at":[14,14],"text":"START reaches the\ncoil through D1. D1\nblocks current the\nother way.","explain":true},
+    {"kind":"text","at":[13.5,25],"text":"STOPV is the supply through\nthe STOP button. D2 gives\nthe coil a loop at turn-off.","explain":true},
+    {"kind":"text","at":[39,24],"text":"D3 lights while the\ncoil is powered.","explain":true}
   ]
 }

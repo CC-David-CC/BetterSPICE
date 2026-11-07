@@ -64,8 +64,9 @@
     {"label":"I LED Y5","kind":"i","part":"D5"}
   ],
   "graphics": [
-    {"kind":"text","at":[29.25,22.75],"text":"SW1 (DIP) sets the address A, B, C: a closed\nswitch pulls its line to 5 V, an open one is\npulled low by R1-R3 (10 kΩ). Set to 1 + 4, so\naddress 5. Switch 4 drives G2A; R4 pulls it\nlow.","explain":true},
-    {"kind":"text","at":[5.25,15],"text":"U1 (74HC138) pulls low the one output named by\nA, B, C. Y5 is low, so D5 lights.","explain":true},
-    {"kind":"text","at":[36.25,9],"text":"D0..D7 with RD0..RD7 (680 Ω)\nlight when their output is\nlow. Closing switch 4 raises\nG2A: all off.","explain":true}
+    {"kind":"text","at":[38.2,0.96],"text":"WHAT IT DOES: turns a binary number set on a DIP switch (a row of tiny slide\nswitches) into one lit LED out of eight, so each of the eight possible numbers\nhas its own lamp.\n\nHOW IT WORKS: each of switches 1 to 3 connects its line (A, B or C) to 5 V when\nclosed. When open, a 10 kohm resistor to ground holds the line at 0 V. A, B and\nC are the three bits of a number, with A worth 1, B worth 2 and C worth 4. The\n74HC138 decoder reads that number and pulls exactly one of its outputs Y0 to Y7\nlow, the one with that number, and leaves the other seven at 5 V. Each LED sits\nbetween 5 V and an output, so it only has current when its output is pulled low.\nSwitch 4 drives G2A, an enable pin that is active low: while it is low the chip\nworks, and when it goes high every output goes high and all the LEDs go dark.\n\nWATCH: switches 1 and 3 are closed, so A and C are 5 V, B is 0 V, and the number\nis 1+4=5. Y5 drops to 0.16 V and D5 carries 4.0 mA through its 680 ohm resistor,\nwhile the other seven outputs stay at 5 V.\n\nTRY: close only switches 1 and 2 (number 3): D3 lights at 4.0 mA and D5 goes\ndark. Add switch 4 and all eight LEDs go dark.","explain":true},
+    {"kind":"text","at":[5.5,27.2],"text":"R1 to R3 hold a line at 0 V when its switch is open. Without\nthem an open line would float, and the chip would read\nrandom bits.","explain":true},
+    {"kind":"text","at":[9.5,1.6],"text":"U1 reads A, B and C as a number and\npulls the matching output low. G2A is\nits on/off input: R4 holds it low, so\nthe chip is on.","explain":true},
+    {"kind":"text","at":[37.8,16],"text":"Each LED lights when its\noutput pulls low,\nbecause the output then\nsinks current from 5 V\nthrough the 680 ohm\nresistor.","explain":true}
   ]
 }

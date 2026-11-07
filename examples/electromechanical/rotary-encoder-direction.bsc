@@ -34,7 +34,8 @@
     {"label":"DIR","kind":"v","at":[30,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[0.25,3.75],"text":"SW1 opens and closes A and B 90 degrees apart\nat 60 rpm (set rpm negative to reverse). RA\nand RB (10 kΩ) pull both lines up to 5 V.","explain":true},
-    {"kind":"text","at":[17.5,2.25],"text":"U1 (D flip-flop) samples A on each rising edge\nof B. Clockwise, A leads, so DIR stays high;\ncounter-clockwise it goes low.","explain":true}
+    {"kind":"text","at":[3.9,-10.44],"text":"WHAT IT DOES: reads which way a knob (a rotary encoder) is being turned, and not only\nthat it is turning.\n\nHOW IT WORKS: the encoder is two switches that open and close as the shaft turns, set a\nquarter of a cycle apart. RA and RB pull A and B to 5 V when their switch is open, and\nthe switch pulls them to ground when closed. Turning one way, A changes before B, by\n12.5 ms at this speed. The other way, B changes first. U1 is a D flip-flop: at each\nrising edge of its clock input (B), it copies the level on its D input (A) to its\noutput. Clockwise, A has already gone high 12.5 ms before B rises, so DIR becomes high.\nCounter-clockwise, A is still low when B rises, so DIR is low.\n\nWATCH: A and B edges are 25 ms apart, with B 12.5 ms behind A. DIR rises to 5 V at the\nfirst rising edge of B, at 50 ms, and then stays high.\n\nTRY: set rpm to -60. B now leads A, and DIR stays at 0 V throughout.","explain":true},
+    {"kind":"text","at":[0.25,2.5],"text":"SW1 closes each contact to\nground in turn as the shaft\nturns. RA and RB pull the lines\nup when open.","explain":true},
+    {"kind":"text","at":[22,14.5],"text":"U1 samples A when B rises.\nWhich way the knob turns\ndecides whether A is already\nhigh.","explain":true}
   ]
 }

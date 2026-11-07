@@ -28,7 +28,9 @@
     {"label":"I short","kind":"i","part":"S1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[-4.75,15],"text":"F1 (PPTC, 0.5 A hold, 1 A trip) feeds RL (47\nΩ, 0.25 A) from 12 V. At 2 s S1 shorts the\noutput: tens of amps flow for a few ms until\nF1 heats up and goes high-resistance.","explain":true},
-    {"kind":"text","at":[0.25,-3],"text":"The short is removed at 4 s but F1 stays hot\nand latched (V load about 1 V) until the\nsupply drops out between 5 and 6.5 s; then F1\nresets.","explain":true}
+    {"kind":"text","at":[-21.2,-0.44],"text":"WHAT IT DOES: a resettable fuse (PPTC, a polymer fuse) that passes normal\ncurrent but cuts a short circuit to a trickle, then recovers by itself.\n\nHOW IT WORKS: F1 is a polymer loaded with carbon. While cool, it conducts well:\nnormal load current of 0.25 A leaves its resistance near 0.15 ohm and V load at\n11.9 V. A short circuit makes the current leap to 28 A, which heats the polymer\nquickly. After about 8 ms it passes its switching point, the polymer expands,\nthe carbon paths break and its resistance jumps to hundreds of ohms, so the\ncurrent falls to 20 mA. It stays that way as long as that 20 mA across the\nroughly 11 V now on it keeps it warm. So even after S1 stops shorting the output\nat 4 s, V load is only 0.97 V. Only removing the supply (5 to 6.5 s) lets it\ncool and drop back to low resistance.\n\nWATCH: I F1 sits at 0.25 A, jumps to 28 A at 2.000 s and is under 1 A within 8\nms and under 0.1 A by 2.03 s. V load falls from 11.9 V to about 0.001 V. After\nthe short ends at 4 s it is only 0.97 V. At 6.5 s, when the supply returns, it\nis back to 11.9 V.\n\nTRY: set RL to 470 ohm. The lighter load cannot keep F1 hot: by 4.5 s after the\nshort is gone V load is back at 11.5 V, and 11.95 V by 4.9 s.","explain":true},
+    {"kind":"text","at":[2,-3],"text":"F1 is in series with the load.\nIt holds 0.5 A and trips at 1 A.","explain":true},
+    {"kind":"text","at":[22,4],"text":"S1 shorts the output\nwhen VF is high,\nfrom 2 s to 4 s.","explain":true},
+    {"kind":"text","at":[6,8.5],"text":"RL is the 47 ohm load, 0.25\nA at 12 V.","explain":true}
   ]
 }

@@ -38,8 +38,10 @@
     {"label":"I coil","kind":"i","part":"K1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[-10.25,16.25],"text":"VIN (5 V, 0.4 s on and off) drives Q1 through\nRB (2.2 kΩ) and energises the K1 coil (30 mA).\nD1 catches the coil current at turn-off.","explain":true},
-    {"kind":"text","at":[4.5,5],"text":"K1's two poles swap the motor leads between\n+12 V and ground, so M1 reverses every 0.4 s.","explain":true},
-    {"kind":"text","at":[-4.75,24],"text":"RS (47 Ω) and CS (1 µF) absorb the motor\ninductance while the contacts travel; delete\nthem and a large spike appears.","explain":true}
+    {"kind":"text","at":[30.4,4.86],"text":"WHAT IT DOES: reverses a DC motor every 0.4 s with a DPDT relay (two switches\nmoved together by one coil), switched by a 5 V logic signal.\n\nHOW IT WORKS: a DC motor turns whichever way its supply polarity pushes it. K1's\ntwo contacts connect the motor leads either MA to ground and MB to 12 V, or the\nother way round. When VIN goes high, RB passes about 2 mA into Q1, so Q1 turns\non and 30 mA flows through K1's coil. About 6 ms later the contacts swing over\nand the motor's polarity flips. The motor is still spinning the old way and,\nbecause a spinning motor acts like a generator (its back-EMF), it makes nearly\n12 V that now adds to the supply instead of opposing it. So the current jumps to\na large 3.8 A the other way. That brakes the motor, which then reverses and\nspeeds up as the current falls.\n\nWATCH: I motor sits at 0.1 A, jumps to 3.8 A at each flip, then settles back to\n0.1 A in the new direction about 0.3 s later. MA and MB swap between 0 V and 12\nV. In the 6 ms the contacts are moving, the motor is connected to neither side.\n\nTRY: set RS to 1G, which removes the snubber. MA and MB then spike to about +275\nV and -260 V at each flip.","explain":true},
+    {"kind":"text","at":[3,25.5],"text":"VIN is the logic signal. RB limits Q1's\nbase current, and Q1 acts as the switch\nthat lets the coil current flow.","explain":true},
+    {"kind":"text","at":[2.5,6.6],"text":"When Q1 turns off,\nthe coil's current\nhas to go\nsomewhere. D1 gives\nit a loop so the\ncollector does not\nspike.","explain":true},
+    {"kind":"text","at":[14.5,25.5],"text":"While the contacts travel, the\nmotor's winding (an inductor) is\nconnected to nothing, and its\ncurrent would cause a huge spike.\nRS and CS give it a place to go.","explain":true},
+    {"kind":"text","at":[23,5.5],"text":"K1 at rest connects MA\nto ground and MB to 12\nV. Energised, it swaps\nthem.","explain":true}
   ]
 }

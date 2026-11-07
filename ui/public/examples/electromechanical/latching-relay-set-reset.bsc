@@ -37,7 +37,8 @@
     {"label":"I red","kind":"i","part":"D2"}
   ],
   "graphics": [
-    {"kind":"text","at":[7,19],"text":"K1 is a dual-coil latching relay: it keeps its\ncontact with no coil power. Only a pulse of at\nleast 10 ms flips it.","explain":true},
-    {"kind":"text","at":[-4.75,19],"text":"SW1 (SET) flips the contact to NO: green D1\nlights and stays lit. SW2 (RESET) flips it\nback to NC: red D2 lights. Coil current flows\nonly while a button is held.","explain":true}
+    {"kind":"text","at":[0.3,-11.24],"text":"WHAT IT DOES: a relay that remembers its position with no power. One press of SET turns\nthe green lamp on, and it stays on. One press of RESET switches back to the red lamp.\n\nHOW IT WORKS: K1 is a latching relay with two coils on one armature, and a mechanism\nthat holds the armature in whichever position it was last driven to. Pressing SET (SW1)\nputs 5 V across the SET coil, which is 125 ohm, so 40 mA flows and the contact swings\nfrom NC to NO. That connects 5 V through R1 to the green LED. When SET is released the\ncoil current stops, but the contact stays where it is. Pressing RESET (SW2) does the\nsame with the other coil and swings the contact back, so the red LED lights through R2.\nA normal relay needs power the whole time to stay switched, but this one only needs a\npulse.\n\nWATCH: at start the red LED carries 9.6 mA and the green is dark. While SET is held, I\nset is 40 mA and the green LED carries 8.6 mA. After release I set drops to 0 but the\ngreen LED stays on. With the relay already set to NO and no button pressed, the supply\ncurrent is exactly the LED's 8.6 mA: holding costs nothing.","explain":true},
+    {"kind":"text","at":[-4.5,7],"text":"SET and RESET are\npush buttons. Each\none only needs to be\npressed briefly.","explain":true},
+    {"kind":"text","at":[31.5,8],"text":"The contact joins 5 V to\nNC or NO. Each LED has its\nown 330 ohm\ncurrent-limiting resistor.","explain":true}
   ]
 }

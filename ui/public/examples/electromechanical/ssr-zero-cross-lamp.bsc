@@ -28,7 +28,8 @@
     {"label":"I lamp","kind":"i","part":"LP1"}
   ],
   "graphics": [
-    {"kind":"text","at":[-3.5,13.25],"text":"CTRL (5 V) drives the SSR input through R1\n(330 Ω) at 9 ms, but K1 waits for the next\nzero crossing (10 ms) before it conducts.","explain":true},
-    {"kind":"text","at":[8,15.25],"text":"LP1 (60 W, 230 V) on VAC (325 V peak, 50 Hz).\nThe cold filament still draws an inrush for a\nfew cycles. At 50 ms CTRL goes low and K1\nstops at the next zero crossing.","explain":true}
+    {"kind":"text","at":[26.2,2.56],"text":"WHAT IT DOES: switches a 230 V mains lamp from a 5 V logic signal using a\nsolid-state relay (SSR: a semiconductor switch with no moving parts, isolated\nfrom the logic by light).\n\nHOW IT WORKS: CTRL pushes 11.5 mA through R1 into the SSR's input LED, which\nlight-couples to the output, a triac (a semiconductor that conducts both\ndirections of AC). A zero-cross circuit stops the triac from turning on until\nthe mains voltage is near zero. Switching on at a high voltage makes a sudden\njump in current, which causes electrical noise. CTRL goes high at 9 ms, when the\nmains is at +100 V, so K1 waits and conducts from about 9.85 ms, when the mains\nhas fallen to about 20 V. A triac stays on until its current falls to zero, so\nafter CTRL falls at 50 ms, it keeps conducting to about 50.1 ms. A cold filament\nhas about 1/12 of its hot resistance, so the first full half-cycle draws an\ninrush.\n\nWATCH: I lamp stays at zero after CTRL rises until about 9.85 ms. Then it peaks\nat 2.38 A in the next half-cycle, then 0.99, 0.75 and 0.63 A over the next\ncycles as the filament warms, towards a hot peak of about 0.37 A (325 V over 882\nohm).\n\nTRY: set VCTRL's delay to 14.5 ms. The lamp current does not start at 14.5 ms:\nit starts at 19.85 ms, the next zero crossing.","explain":true},
+    {"kind":"text","at":[-0.5,15],"text":"R1 sets the SSR's input LED current.\nNothing electrical joins the logic\nside to the mains side.","explain":true},
+    {"kind":"text","at":[8.5,0.5],"text":"LP1 is a 60 W, 230 V lamp.\nIts cold resistance is\nlow, so it draws a surge\nwhen switched on.","explain":true}
   ]
 }

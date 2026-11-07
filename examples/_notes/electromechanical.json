@@ -2,373 +2,597 @@
  "dip-switch-decoder-138": [
   {
    "at": [
-    29.25,
-    22.75
+    38.2,
+    0.96
    ],
-   "text": "SW1 (DIP) sets the address A, B, C: a closed\nswitch pulls its line to 5 V, an open one is\npulled low by R1-R3 (10 kΩ). Set to 1 + 4, so\naddress 5. Switch 4 drives G2A; R4 pulls it\nlow."
+   "wrap": 80,
+   "text": "WHAT IT DOES: turns a binary number set on a DIP switch (a row of tiny slide switches) into one lit LED out of eight, so each of the eight possible numbers has its own lamp.\n\nHOW IT WORKS: each of switches 1 to 3 connects its line (A, B or C) to 5 V when closed. When open, a 10 kohm resistor to ground holds the line at 0 V. A, B and C are the three bits of a number, with A worth 1, B worth 2 and C worth 4. The 74HC138 decoder reads that number and pulls exactly one of its outputs Y0 to Y7 low, the one with that number, and leaves the other seven at 5 V. Each LED sits between 5 V and an output, so it only has current when its output is pulled low. Switch 4 drives G2A, an enable pin that is active low: while it is low the chip works, and when it goes high every output goes high and all the LEDs go dark.\n\nWATCH: switches 1 and 3 are closed, so A and C are 5 V, B is 0 V, and the number is 1+4=5. Y5 drops to 0.16 V and D5 carries 4.0 mA through its 680 ohm resistor, while the other seven outputs stay at 5 V.\n\nTRY: close only switches 1 and 2 (number 3): D3 lights at 4.0 mA and D5 goes dark. Add switch 4 and all eight LEDs go dark."
   },
   {
    "at": [
-    5.25,
-    15
+    5.5,
+    27.2
    ],
-   "text": "U1 (74HC138) pulls low the one output named by\nA, B, C. Y5 is low, so D5 lights."
+   "wrap": 60,
+   "text": "R1 to R3 hold a line at 0 V when its switch is open. Without them an open line would float, and the chip would read random bits."
   },
   {
    "at": [
-    36.25,
-    9
+    9.5,
+    1.6
    ],
-   "text": "D0..D7 with RD0..RD7 (680 Ω)\nlight when their output is\nlow. Closing switch 4 raises\nG2A: all off."
+   "wrap": 40,
+   "text": "U1 reads A, B and C as a number and pulls the matching output low. G2A is its on/off input: R4 holds it low, so the chip is on."
+  },
+  {
+   "at": [
+    37.8,
+    16
+   ],
+   "wrap": 24,
+   "text": "Each LED lights when its output pulls low, because the output then sinks current from 5 V through the 680 ohm resistor."
   }
  ],
  "dpdt-motor-reversing": [
   {
    "at": [
-    -10.25,
-    16.25
+    30.4,
+    4.86
    ],
-   "text": "VIN (5 V, 0.4 s on and off) drives Q1 through\nRB (2.2 kΩ) and energises the K1 coil (30 mA).\nD1 catches the coil current at turn-off."
+   "wrap": 80,
+   "text": "WHAT IT DOES: reverses a DC motor every 0.4 s with a DPDT relay (two switches moved together by one coil), switched by a 5 V logic signal.\n\nHOW IT WORKS: a DC motor turns whichever way its supply polarity pushes it. K1's two contacts connect the motor leads either MA to ground and MB to 12 V, or the other way round. When VIN goes high, RB passes about 2 mA into Q1, so Q1 turns on and 30 mA flows through K1's coil. About 6 ms later the contacts swing over and the motor's polarity flips. The motor is still spinning the old way and, because a spinning motor acts like a generator (its back-EMF), it makes nearly 12 V that now adds to the supply instead of opposing it. So the current jumps to a large 3.8 A the other way. That brakes the motor, which then reverses and speeds up as the current falls.\n\nWATCH: I motor sits at 0.1 A, jumps to 3.8 A at each flip, then settles back to 0.1 A in the new direction about 0.3 s later. MA and MB swap between 0 V and 12 V. In the 6 ms the contacts are moving, the motor is connected to neither side.\n\nTRY: set RS to 1G, which removes the snubber. MA and MB then spike to about +275 V and -260 V at each flip."
   },
   {
    "at": [
-    4.5,
-    5
+    3,
+    25.5
    ],
-   "text": "K1's two poles swap the motor leads between\n+12 V and ground, so M1 reverses every 0.4 s."
+   "wrap": 40,
+   "text": "VIN is the logic signal. RB limits Q1's base current, and Q1 acts as the switch that lets the coil current flow."
   },
   {
    "at": [
-    -4.75,
-    24
+    2.5,
+    6.6
    ],
-   "text": "RS (47 Ω) and CS (1 µF) absorb the motor\ninductance while the contacts travel; delete\nthem and a large spike appears."
+   "wrap": 19,
+   "text": "When Q1 turns off, the coil's current has to go somewhere. D1 gives it a loop so the collector does not spike."
+  },
+  {
+   "at": [
+    14.5,
+    25.5
+   ],
+   "wrap": 34,
+   "text": "While the contacts travel, the motor's winding (an inductor) is connected to nothing, and its current would cause a huge spike. RS and CS give it a place to go."
+  },
+  {
+   "at": [
+    23,
+    5.5
+   ],
+   "wrap": 22,
+   "text": "K1 at rest connects MA to ground and MB to 12 V. Energised, it swaps them."
   }
  ],
  "high-side-pmos-load-switch": [
   {
    "at": [
-    6.75,
-    9
+    41.1,
+    5.86
    ],
-   "text": "R1 (100 kΩ) holds the gate of Q1 at 12 V, so\nthe PMOS is off. The 3.3 V signal alone cannot\nlift the gate that high, so Q2 pulls it down\nto turn Q1 on."
+   "wrap": 80,
+   "text": "WHAT IT DOES: lets a 3.3 V logic signal switch the positive side of a 12 V load. The load's other end stays on ground.\n\nHOW IT WORKS: Q1 is a P-channel MOSFET. It conducts when its gate is at least 2 V below its source, and its source is on the 12 V rail. R1 pulls the gate up to 12 V, so Q1 is off. To turn it on, the gate must be pulled below 10 V. A 3.3 V signal on the gate directly could never turn Q1 off, because even its high level leaves the gate 8.7 V below the source, which is still on. So Q2, an NPN transistor, does the pulling instead. EN high pushes about 1.2 mA into Q2 through R2, Q2 saturates and drags GATE down to 0.02 V. Q1 turns on and passes 12 V to RL. When EN falls, Q2 turns off and R1 pulls GATE back up to 12 V.\n\nWATCH: GATE moves opposite to EN: 12 V while EN is low, 0.02 V while EN is high. LOAD follows EN, between 0 V and 12 V, and RL (100 ohm) carries 120 mA when on.\n\nTRY: set R1 to 10k. While on, R1 now passes 1.2 mA from 12 V through Q2 instead of 0.12 mA, ten times more current wasted."
   },
   {
    "at": [
-    5.5,
+    24.5,
+    9.5
+   ],
+   "wrap": 24,
+   "text": "R1 holds GATE at the same 12 V as the source, so Q1 is off. It also pulls the gate back up after Q2 stops."
+  },
+  {
+   "at": [
+    26.5,
+    31
+   ],
+   "wrap": 26,
+   "text": "Q2 is the pull-down. R2 (2.2 kohm) limits the base current it takes from the 3.3 V signal."
+  },
+  {
+   "at": [
+    24.5,
     25
    ],
-   "text": "EN (3.3 V, 200 Hz) drives Q2 through R2 (2.2\nkΩ). EN high saturates Q2, GATE drops near\nground and Q1 passes 12 V to RL (100 Ω, 120\nmA)."
+   "wrap": 24,
+   "text": "Q1 is the switch. With the gate near 0 V and the source at 12 V it is fully on."
   }
  ],
  "latching-relay-set-reset": [
   {
    "at": [
-    7,
-    19
+    0.3,
+    -11.24
    ],
-   "text": "K1 is a dual-coil latching relay: it keeps its\ncontact with no coil power. Only a pulse of at\nleast 10 ms flips it."
+   "wrap": 88,
+   "text": "WHAT IT DOES: a relay that remembers its position with no power. One press of SET turns the green lamp on, and it stays on. One press of RESET switches back to the red lamp.\n\nHOW IT WORKS: K1 is a latching relay with two coils on one armature, and a mechanism that holds the armature in whichever position it was last driven to. Pressing SET (SW1) puts 5 V across the SET coil, which is 125 ohm, so 40 mA flows and the contact swings from NC to NO. That connects 5 V through R1 to the green LED. When SET is released the coil current stops, but the contact stays where it is. Pressing RESET (SW2) does the same with the other coil and swings the contact back, so the red LED lights through R2. A normal relay needs power the whole time to stay switched, but this one only needs a pulse.\n\nWATCH: at start the red LED carries 9.6 mA and the green is dark. While SET is held, I set is 40 mA and the green LED carries 8.6 mA. After release I set drops to 0 but the green LED stays on. With the relay already set to NO and no button pressed, the supply current is exactly the LED's 8.6 mA: holding costs nothing."
   },
   {
    "at": [
-    -4.75,
-    19
+    -4.5,
+    7
    ],
-   "text": "SW1 (SET) flips the contact to NO: green D1\nlights and stays lit. SW2 (RESET) flips it\nback to NC: red D2 lights. Coil current flows\nonly while a button is held."
+   "wrap": 20,
+   "text": "SET and RESET are push buttons. Each one only needs to be pressed briefly."
+  },
+  {
+   "at": [
+    31.5,
+    8
+   ],
+   "wrap": 26,
+   "text": "The contact joins 5 V to NC or NO. Each LED has its own 330 ohm current-limiting resistor."
   }
  ],
  "low-side-nmos-load-switch": [
   {
    "at": [
-    9.5,
-    28.75
+    48.5,
+    10.96
    ],
-   "text": "EN (3.3 V, 50 Hz) drives the gate of Q1\nthrough R1 (100 Ω). R2 (100 kΩ) keeps the gate\nlow when the driver is off. DRAIN falls to a\nfew mV when on."
+   "wrap": 80,
+   "text": "WHAT IT DOES: lets a 3.3 V logic signal switch a 12 V relay by connecting the bottom of its coil to ground. The relay contact then lights a lamp.\n\nHOW IT WORKS: a logic pin cannot supply the relay coil's 30 mA, so Q1 does it. Q1 is an N-channel MOSFET, a switch controlled by voltage at its gate that needs almost no gate current. EN rises to 3.3 V, above Q1's gate threshold of about 2 V, so Q1 turns on and pulls DRAIN to ground. 12 V across the 400 ohm coil means 30 mA, and the contact closes 3 ms later and lights D2. When EN falls, Q1 turns off. The coil is an inductor, so its current resists stopping and the drain voltage would shoot up. D1 across the coil lets that current circulate until it dies away, so DRAIN only rises to 12.7 V, which is 12 V plus the diode's 0.7 V. Without D1, this ideal model spikes to millions of volts.\n\nWATCH: DRAIN is 12 V while off and falls to essentially 0 V while on, with I coil at 30 mA. LOAD reaches 12 V when the contact closes, and the lamp D2 carries 21 mA.\n\nTRY: set VE's high level from 3.3 V to 1.8 V. That is below Q1's threshold, so the coil never gets current. At 2.5 V it still works."
   },
   {
    "at": [
-    9.25,
-    17.75
+    10,
+    36.5
    ],
-   "text": "D1 across the K1 coil catches the inductive\nspike when Q1 turns off."
+   "wrap": 32,
+   "text": "R1 limits the surge into the gate when EN changes. R2 pulls the gate to ground so Q1 stays off when nothing drives EN."
   },
   {
    "at": [
-    28.5,
-    22.25
+    15.5,
+    16.5
    ],
-   "text": "K1 (12 V, 400 Ω coil, 30 mA) switches the lamp\nD2 through RD2 (470 Ω)."
+   "wrap": 20,
+   "text": "D1 gives the coil current a loop when Q1 turns off."
+  },
+  {
+   "at": [
+    34,
+    23
+   ],
+   "wrap": 28,
+   "text": "K1 closes when its coil has current. It switches the lamp D2 through RD2 (470 ohm)."
   }
  ],
  "mux-scanner-4051": [
   {
    "at": [
-    38.5,
-    3.25
+    0.3,
+    -13.34
    ],
-   "text": "RL0..RL8 (nine 1 kΩ) divide 5 V into eight\ntaps: 4.44 V down to 0.56 V in steps of 0.56\nV."
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows how a microcontroller can read eight sensors through one input pin. A counter steps an analog multiplexer through its eight positions, so the one output Z shows each tap in turn.\n\nHOW IT WORKS: nine 1 kohm resistors in series from 5 V to ground make a voltage divider with eight taps, at 4.44 V down to 0.56 V in steps of 0.56 V. They stand in for eight sensors. The 74HC161 counter counts the 1 kHz clock pulses, and its three low outputs S0, S1 and S2 are a binary number from 0 to 7. S0 to S2 are the address pins of the 4051, a multiplexer: it closes one of its eight internal switches, the one with that number, joining that tap to Z through about 100 ohm. Each clock pulse adds one to the count, so Z moves to the next tap. After 7 the counter wraps to 0 and the sweep repeats every 8 ms.\n\nWATCH: V Z is a staircase: 4.40 V, then 3.83, 3.27, 2.72, 2.17, 1.63, 1.09 and 0.55 V, one step per clock pulse, then back to 4.40 V. S0 toggles on every clock, S1 every second clock and S2 every fourth, counting in binary.\n\nTRY: set RZ to 1k. It loads the divider so heavily that Z only reaches 2.26 V at the top and 0.09 V at the bottom."
   },
   {
    "at": [
-    22.25,
-    3
+    2.6,
+    17.5
    ],
-   "text": "U1 (4051) connects the tap\npicked by S0-S2 to Z; RZ (100\nkΩ) loads Z."
+   "wrap": 18,
+   "text": "The nine resistors form a divider. Each junction is one tap, standing in for a sensor reading."
   },
   {
    "at": [
-    38.5,
-    28.25
+    24.5,
+    5.8
    ],
-   "text": "U2 (74HC161) counts VCLK (1 kHz) and drives\nS0-S2. V Z is an 8-step staircase, 8 ms per\nsweep, like one ADC pin scanning eight\nsensors."
+   "wrap": 15,
+   "text": "U1 joins the tap chosen by S0 to S2 to Z. RZ loads Z like a measuring pin."
+  },
+  {
+   "at": [
+    47.5,
+    14
+   ],
+   "wrap": 26,
+   "text": "U2 counts the clock and outputs the count as S0, S1 and S2. A clock pulse every 1 ms means a new tap every 1 ms."
   }
  ],
  "ntc-thermal-shutdown": [
   {
    "at": [
-    8.5,
-    19
+    0.1,
+    -13.34
    ],
-   "text": "RT1 (NTC 10 kΩ, beta 3950) over RB1 (3.6 kΩ)\nmakes SENSE: 7.1 V at its set 60 °C, 6.0 V at\n50 °C. Drag t_amb to change it."
+   "wrap": 88,
+   "text": "WHAT IT DOES: cuts power to a heater when it gets too hot. An NTC thermistor (a resistor whose resistance falls as it warms) is the thermometer and a relay is the switch.\n\nHOW IT WORKS: RT1 and RB1 divide 12 V, and as RT1 warms its resistance drops, so more of the 12 V lands on RB1 and SENSE rises. R2 and R3 halve 12 V into a fixed reference, VREF, of 6 V. Comparator U1 compares the two: with SENSE below 6 V its output is high, and above 6 V it is low. High output pushes current through RB into Q1, which pulls the relay coil to ground, so K1 closes and the heater runs. When SENSE passes 6 V, the output falls, Q1 and the coil turn off, K1 opens and the heater is cut. U1's 0.2 V of hysteresis means SENSE has to fall a little below where it tripped before the relay comes back, so the relay does not chatter at the trip point.\n\nWATCH: with t_amb at 60 C, SENSE is 7.56 V, above VREF, so the comparator output is 0 V, and the coil and heater currents are zero. At 40 C, SENSE is 5.43 V, the output is 12 V, I coil is 30 mA and I heater is 0.5 A.\n\nTRY: drag RT1's t_amb. The relay opens above about 45 C and closes below it. RT1 warms itself a little with its own current, so it trips at a slightly lower ambient than the divider alone suggests."
   },
   {
    "at": [
-    2,
-    1.75
+    10.3,
+    4.2
    ],
-   "text": "R2 and R3 (10 kΩ) set VREF = 6 V. U1 (0.2 V\nhysteresis) goes low when SENSE passes VREF,\nabove about 50 °C."
+   "wrap": 18,
+   "text": "RT1 is the thermometer: 10 kohm at 25 C, and it falls as it warms."
   },
   {
    "at": [
-    16.25,
-    15.75
+    -4,
+    13
    ],
-   "text": "Q1 (via RB 4.7 kΩ) drives the\nK1 coil; D1 clamps it. Hot: Q1\noff, heater RH (24 Ω, 0.5 A)\ncut."
+   "wrap": 16,
+   "text": "R2 and R3 split 12 V to give a steady 6 V reference to compare against."
+  },
+  {
+   "at": [
+    16.5,
+    15.5
+   ],
+   "wrap": 28,
+   "text": "Q1 lets the coil current flow, because U1 cannot supply 30 mA. D1 gives the coil's current a loop at turn-off."
+  },
+  {
+   "at": [
+    34.5,
+    6
+   ],
+   "wrap": 18,
+   "text": "K1 closes to power the heater RH (24 ohm, 0.5 A)."
   }
  ],
  "optocoupler-isolated-switch": [
   {
    "at": [
-    -2.5,
-    2.75
+    0.1,
+    -12.24
    ],
-   "text": "VIN (5 V pulse) drives the LED of U1 (PC817)\nthrough R1 (330 Ω): about 11 mA."
+   "wrap": 88,
+   "text": "WHAT IT DOES: switches a 12 V load (RL and an LED) on and off from a 5 V logic signal with no electrical connection between the two sides. Only light crosses between them.\n\nHOW IT WORKS: VIN pushes 11.5 mA through R1 into the LED inside U1, an optocoupler. The light turns on the phototransistor on the 12 V side, which passes about 1.2 mA from 12 V into the gate of M1 and through RE. That raises GATE to 11.9 V, above M1's threshold of 1.5 V, so M1 turns on and pulls DRAIN to ground, and RL and the LED D1 get 12 V and carry 10 mA. The phototransistor can only supply a small current, so M1 does the heavy switching. When VIN falls, the phototransistor stops, and RE alone discharges the gate, which is slower than charging it. A fault on the 12 V side cannot reach the logic side, because nothing electrical joins them (the simulator joins all grounds, a real board would not).\n\nWATCH: V gate rises to 11.9 V about 3 us after V in rises, but falls through 6 V about 18 us after V in falls, and V drain takes 47 us to rise.\n\nTRY: set RE to 100k. The gate now falls 124 us after V in does, and the load switches off about 400 us late."
   },
   {
    "at": [
-    -0.25,
-    15.25
+    0.2,
+    3.5
    ],
-   "text": "The phototransistor, on the 12 V side, drives\nGATE up through RE (10 kΩ). Only the ground is\nshared."
+   "wrap": 24,
+   "text": "R1 sets the LED current. Only light passes to the output side."
   },
   {
    "at": [
-    16.25,
-    0.25
+    6,
+    15.5
    ],
-   "text": "M1 turns on the load: RL (1 kΩ) and the LED D1\non 12 V. DRAIN goes low when on."
+   "wrap": 26,
+   "text": "RE pulls the gate down when the light stops. A bigger RE means a slower turn-off."
+  },
+  {
+   "at": [
+    24.5,
+    7
+   ],
+   "wrap": 16,
+   "text": "M1 switches RL and the LED D1. DRAIN goes low when on."
   }
  ],
  "pptc-short-circuit": [
   {
    "at": [
-    -4.75,
-    15
+    -21.2,
+    -0.44
    ],
-   "text": "F1 (PPTC, 0.5 A hold, 1 A trip) feeds RL (47\nΩ, 0.25 A) from 12 V. At 2 s S1 shorts the\noutput: tens of amps flow for a few ms until\nF1 heats up and goes high-resistance."
+   "wrap": 80,
+   "text": "WHAT IT DOES: a resettable fuse (PPTC, a polymer fuse) that passes normal current but cuts a short circuit to a trickle, then recovers by itself.\n\nHOW IT WORKS: F1 is a polymer loaded with carbon. While cool, it conducts well: normal load current of 0.25 A leaves its resistance near 0.15 ohm and V load at 11.9 V. A short circuit makes the current leap to 28 A, which heats the polymer quickly. After about 8 ms it passes its switching point, the polymer expands, the carbon paths break and its resistance jumps to hundreds of ohms, so the current falls to 20 mA. It stays that way as long as that 20 mA across the roughly 11 V now on it keeps it warm. So even after S1 stops shorting the output at 4 s, V load is only 0.97 V. Only removing the supply (5 to 6.5 s) lets it cool and drop back to low resistance.\n\nWATCH: I F1 sits at 0.25 A, jumps to 28 A at 2.000 s and is under 1 A within 8 ms and under 0.1 A by 2.03 s. V load falls from 11.9 V to about 0.001 V. After the short ends at 4 s it is only 0.97 V. At 6.5 s, when the supply returns, it is back to 11.9 V.\n\nTRY: set RL to 470 ohm. The lighter load cannot keep F1 hot: by 4.5 s after the short is gone V load is back at 11.5 V, and 11.95 V by 4.9 s."
   },
   {
    "at": [
-    0.25,
+    2,
     -3
    ],
-   "text": "The short is removed at 4 s but F1 stays hot\nand latched (V load about 1 V) until the\nsupply drops out between 5 and 6.5 s; then F1\nresets."
+   "wrap": 32,
+   "text": "F1 is in series with the load. It holds 0.5 A and trips at 1 A."
+  },
+  {
+   "at": [
+    22,
+    4
+   ],
+   "wrap": 20,
+   "text": "S1 shorts the output when VF is high, from 2 s to 4 s."
+  },
+  {
+   "at": [
+    6,
+    8.5
+   ],
+   "wrap": 27,
+   "text": "RL is the 47 ohm load, 0.25 A at 12 V."
   }
  ],
  "relay-buzzer-self-interrupting": [
   {
    "at": [
-    5.25,
-    26.25
+    37.4,
+    16.96
    ],
-   "text": "The coil current runs through K1's own NC\ncontact. K1 pulls in, the contact opens and\ncuts the current, the armature falls back, the\ncontact closes, and the cycle repeats."
+   "wrap": 80,
+   "text": "WHAT IT DOES: a relay wired to switch off its own coil so it keeps chattering from a steady 12 V, like the first electric doorbells.\n\nHOW IT WORKS: current runs from 12 V through K1's coil and then through K1's own normally closed contact to ground. The coil's magnetic field pulls the armature, which opens that contact, so the current stops. The field collapses, the armature falls back, the contact closes, and current flows again. That repeats continuously. The coil's current cannot stop at once, so D1 gives it a loop back to 12 V when the contact opens. COILN then rises only to 12.7 V.\n\nWATCH: I coil is a train of pulses up to 29 mA and COILN swings between 0 V and 12.7 V about every 0.4 ms, which is 2.5 kHz.\n\nTRY: set K1's lcoil (coil inductance) from 20 mH to 40 mH. The current rises more slowly, so the buzz drops to about 1.3 kHz. Removing D1 sends COILN to about 8 kV in this model."
   },
   {
    "at": [
-    6,
-    32.75
+    30.5,
+    19
    ],
-   "text": "The model buzzes at about 2.5 kHz. D1 catches\nthe coil current each time the contact opens."
+   "wrap": 22,
+   "text": "The NC contact is closed when K1 is idle. When K1 pulls in it opens, which cuts the coil's own current."
+  },
+  {
+   "at": [
+    13,
+    33
+   ],
+   "wrap": 50,
+   "text": "D1 gives the coil current a loop when the contact opens."
   }
  ],
  "relay-driver-flyback": [
   {
    "at": [
-    12.5,
-    0.75
+    37.5,
+    1.96
    ],
-   "text": "VIN (0/5 V, 20 ms on, 20 ms off) drives Q1\nthrough RB (1 kΩ). Q1 switches the K1 coil (5\nV, 70 Ω, 71 mA)."
+   "wrap": 80,
+   "text": "WHAT IT DOES: lets a 5 V logic signal switch a relay coil that needs 71 mA, and shows why the diode across the coil is needed.\n\nHOW IT WORKS: a logic signal cannot supply 71 mA, so VIN drives Q1's base through RB with about 4 mA and Q1 turns fully on like a closed switch. That puts 5 V across K1's 70 ohm coil. The contact takes time to move: the NC contact opens about 2.5 ms after the coil current starts, then the NO contact closes 5 ms after it, so the red lamp goes out and the green one lights, with a gap in between when neither is lit. At turn-off, Q1 stops conducting. A coil resists any sudden change in current, so it keeps pushing 71 mA, and with nowhere to go its voltage flies up and would break Q1. D1, across the coil, takes that current and loops it back to 5 V. So COIL rises only 0.8 V above 5 V.\n\nWATCH: V collector is about 0.08 V while on, then peaks at 5.8 V at turn-off and settles at 5 V. The coil current rises at 5.5 ms, the red LED goes out at 8.0 ms and the green one lights at 10.8 ms. At turn-off the green goes out at 26.8 ms and the red returns at 28.4 ms.\n\nTRY: select D1 and delete it. V collector spikes to about 5400 V, in this model."
   },
   {
    "at": [
-    14,
-    16.75
+    3,
+    4.5
    ],
-   "text": "K1 moves about 5 ms after the\ncoil current rises: NO lights\ngreen D2, NC goes dark (red\nD3)."
+   "wrap": 19,
+   "text": "D1 catches the coil current at turn-off. COIL then only rises to 5.8 V."
   },
   {
    "at": [
-    2.5,
-    4
+    3.5,
+    22.5
    ],
-   "text": "D1 catches the coil current at\nturn-off, so COIL rises only\nto about 5.7 V. Delete D1 to\nsee a spike."
+   "wrap": 50,
+   "text": "Q1 is the switch. VIN reaches its base through RB, which limits the base current."
+  },
+  {
+   "at": [
+    30.5,
+    8
+   ],
+   "wrap": 22,
+   "text": "K1 swings its contact between NC and NO. Each LED has its own 330 ohm resistor."
   }
  ],
  "relay-logic-gates-and-or-not": [
   {
    "at": [
-    -3.75,
-    18
+    52.5,
+    17.36
    ],
-   "text": "A and B step through all four combinations (A\nat 12.5 Hz, B at 6.25 Hz). Each relay coil is\n400 Ω at 12 V."
+   "wrap": 80,
+   "text": "WHAT IT DOES: builds the three basic logic gates, AND, OR and NOT, out of relays, as logic was done before transistors. The inputs A and B are 12 V or 0 V, and each lamp shows one result.\n\nHOW IT WORKS: a relay is a switch closed by an electromagnet: 12 V across its 400 ohm coil gives 30 mA, which pulls the contact closed. A drives K1, K3 and K5, and B drives K2 and K4. For AND, the contacts of K1 and K2 are in series between 12 V and the lamp, so current only reaches it if both are closed. For OR, K3 and K4 are in parallel, so either one closing is enough. K5 has a normally closed contact, which opens when A energises it, so the NOT lamp is on when A is off.\n\nWATCH: A runs at 12.5 Hz and B at 6.25 Hz, so together they step through all four combinations, 40 ms each, starting with both high. The AND lamp is lit only in the first 40 ms, the OR lamp until 120 ms, and the NOT lamp while A is low (40 to 80 ms and 120 to 160 ms). A lit lamp's node reads 12 V, a dark one about 1.2 V, and each lamp lags its inputs by the 2 to 3 ms the contacts take to move.\n\nTRY: set VA's high level to 8 V. That is below the coil's 9 V pull-in voltage (75 percent of 12 V), so K1, K3 and K5 never close: the AND lamp never lights and the NOT lamp stays on."
   },
   {
    "at": [
-    36.5,
-    24.5
+    24,
+    13
    ],
-   "text": "AND: K1 and K2 contacts in series. Lit only\nwhen A and B are both on."
+   "wrap": 30,
+   "text": "K1 and K2 are the AND gate: the lamp is only fed when both contacts are closed."
   },
   {
    "at": [
-    36.5,
-    42.5
+    24,
+    31
    ],
-   "text": "OR: K3 and K4 contacts in parallel. Lit when\neither is on."
+   "wrap": 30,
+   "text": "K3 and K4 are the OR gate: either contact can feed the lamp."
   },
   {
    "at": [
-    25.75,
-    51.75
+    36,
+    53
    ],
-   "text": "NOT: K5 is normally closed and its coil is\ndriven by A, so the lamp is on when A is off."
+   "wrap": 26,
+   "text": "K5's contact is closed at rest, so the lamp is on when A is off."
   }
  ],
  "relay-self-hold-start-stop": [
   {
    "at": [
-    11.5,
-    15.25
+    7.3,
+    -6.24
    ],
-   "text": "START pulses reach the K1 coil through D1.\nOnce K1 pulls in, its own NO contact feeds the\ncoil from STOPV."
+   "wrap": 88,
+   "text": "WHAT IT DOES: the classic start/stop circuit: a brief press of START turns a relay on, and it stays on by itself until STOP is pressed. Motor starters work this way.\n\nHOW IT WORKS: the START pulse passes through D1 to K1's coil, which pulls in about 3 ms later. K1's normally open contact is wired from STOPV, the supply that goes through the STOP button, to the top of the coil. So once it closes, the relay feeds its own coil, and START can be released. That is called self-holding. STOP is a normally closed button in series with that supply, so pressing it breaks the feed: in the simulation STOPV dips to 0 V at 40 ms, K1 drops out, and the contact opens. When STOP is released, the coil is still not fed, so the relay stays off until START is pressed again. D1 stops the holding supply from flowing back into the START source, and D2 is a loop for the coil's current when it is switched off. D3 lights while the coil is powered.\n\nWATCH: START pulses at 5 to 8 ms and 60 to 63 ms. COILP is 12 V from the first press and stays at 12 V after START ends, until STOPV dips at 40 to 44 ms. It then stays at 0 V after STOPV returns, until the second START at 60 ms.\n\nTRY: shorten the first START pulse so it ends at 7.5 ms instead of 8 ms (edit VSTART's points). It is gone before the contact has closed (3 ms of travel), so the first press does nothing."
   },
   {
    "at": [
-    6.25,
-    28.25
+    14,
+    14
    ],
-   "text": "STOPV is the supply through the STOP button;\nits dip to 0 at 40 ms drops K1 out. It stays\noff until START again (60 ms). D2 clamps the\ncoil; D3 lights while K1 is on."
+   "wrap": 20,
+   "text": "START reaches the coil through D1. D1 blocks current the other way."
+  },
+  {
+   "at": [
+    13.5,
+    25
+   ],
+   "wrap": 28,
+   "text": "STOPV is the supply through the STOP button. D2 gives the coil a loop at turn-off."
+  },
+  {
+   "at": [
+    39,
+    24
+   ],
+   "wrap": 22,
+   "text": "D3 lights while the coil is powered."
   }
  ],
  "relay-timer-555-monostable": [
   {
    "at": [
-    -4.5,
-    21.25
+    58.5,
+    5.86
    ],
-   "text": "VT pulls TRIGIN low for 1 ms. U1 (555\nmonostable) answers with a pulse on OUT of 1.1\nx RA x CA = 1.1 x 27 kΩ x 1 µF = 30 ms."
+   "wrap": 80,
+   "text": "WHAT IT DOES: after one short trigger pulse, holds a relay (and lamp) on for a fixed time set by one resistor and one capacitor, here 30 ms.\n\nHOW IT WORKS: the 555 is in monostable (one-shot) mode. While waiting, its output is low and an internal switch holds CA empty. VT pulls TRIGIN low for 1 ms, below one third of the supply, which makes the 555 set OUT high and release CA. RA charges CA from 9 V, so the voltage TH on CA climbs. When TH reaches two thirds of the supply, 6 V, the 555 switches OUT low again and empties CA. Charging to that point takes 1.1 x RA x CA = 29.7 ms. OUT drives K1's coil directly, so the relay closes 3 ms after OUT rises and the lamp lights for the same time. D1 gives the coil a loop for its current when OUT falls. CC keeps noise off the 555's control pin, which would shift the two thirds threshold.\n\nWATCH: TRIGIN dips to 0 V at 10 ms. OUT rises at 10.0 ms and falls at 39.7 ms, a pulse of 29.65 ms, peaking at 7.3 V (a 555's output sits below its supply). TH ramps up to 6 V. The lamp is on from 13.0 ms to 40.0 ms.\n\nTRY: set RA to 54k. The pulse doubles to 59.3 ms."
   },
   {
    "at": [
-    17.5,
-    5
+    14.5,
+    0.5
    ],
-   "text": "RA (27 kΩ) charges CA (1 µF). CC (10 nF)\ndecouples the control pin."
+   "wrap": 30,
+   "text": "RA charges CA, and the time that takes sets how long the output stays on."
   },
   {
    "at": [
-    33.5,
-    34.5
+    10.8,
+    18
    ],
-   "text": "OUT holds K1 in for that time, so the lamp D2\nis on for 30 ms. D1 absorbs the turn-off\nspike."
+   "wrap": 15,
+   "text": "VT pulls the trigger input low for 1 ms to start the timing."
+  },
+  {
+   "at": [
+    34.5,
+    35
+   ],
+   "wrap": 21,
+   "text": "OUT feeds the relay coil directly. D1 absorbs the coil's turn-off spike."
   }
  ],
  "rotary-encoder-direction": [
   {
    "at": [
-    0.25,
-    3.75
+    3.9,
+    -10.44
    ],
-   "text": "SW1 opens and closes A and B 90 degrees apart\nat 60 rpm (set rpm negative to reverse). RA\nand RB (10 kΩ) pull both lines up to 5 V."
+   "wrap": 88,
+   "text": "WHAT IT DOES: reads which way a knob (a rotary encoder) is being turned, and not only that it is turning.\n\nHOW IT WORKS: the encoder is two switches that open and close as the shaft turns, set a quarter of a cycle apart. RA and RB pull A and B to 5 V when their switch is open, and the switch pulls them to ground when closed. Turning one way, A changes before B, by 12.5 ms at this speed. The other way, B changes first. U1 is a D flip-flop: at each rising edge of its clock input (B), it copies the level on its D input (A) to its output. Clockwise, A has already gone high 12.5 ms before B rises, so DIR becomes high. Counter-clockwise, A is still low when B rises, so DIR is low.\n\nWATCH: A and B edges are 25 ms apart, with B 12.5 ms behind A. DIR rises to 5 V at the first rising edge of B, at 50 ms, and then stays high.\n\nTRY: set rpm to -60. B now leads A, and DIR stays at 0 V throughout."
   },
   {
    "at": [
-    17.5,
-    2.25
+    0.25,
+    2.5
    ],
-   "text": "U1 (D flip-flop) samples A on each rising edge\nof B. Clockwise, A leads, so DIR stays high;\ncounter-clockwise it goes low."
+   "wrap": 32,
+   "text": "SW1 closes each contact to ground in turn as the shaft turns. RA and RB pull the lines up when open."
+  },
+  {
+   "at": [
+    22,
+    14.5
+   ],
+   "wrap": 30,
+   "text": "U1 samples A when B rises. Which way the knob turns decides whether A is already high."
   }
  ],
  "ssr-zero-cross-lamp": [
   {
    "at": [
-    -3.5,
-    13.25
+    26.2,
+    2.56
    ],
-   "text": "CTRL (5 V) drives the SSR input through R1\n(330 Ω) at 9 ms, but K1 waits for the next\nzero crossing (10 ms) before it conducts."
+   "wrap": 80,
+   "text": "WHAT IT DOES: switches a 230 V mains lamp from a 5 V logic signal using a solid-state relay (SSR: a semiconductor switch with no moving parts, isolated from the logic by light).\n\nHOW IT WORKS: CTRL pushes 11.5 mA through R1 into the SSR's input LED, which light-couples to the output, a triac (a semiconductor that conducts both directions of AC). A zero-cross circuit stops the triac from turning on until the mains voltage is near zero. Switching on at a high voltage makes a sudden jump in current, which causes electrical noise. CTRL goes high at 9 ms, when the mains is at +100 V, so K1 waits and conducts from about 9.85 ms, when the mains has fallen to about 20 V. A triac stays on until its current falls to zero, so after CTRL falls at 50 ms, it keeps conducting to about 50.1 ms. A cold filament has about 1/12 of its hot resistance, so the first full half-cycle draws an inrush.\n\nWATCH: I lamp stays at zero after CTRL rises until about 9.85 ms. Then it peaks at 2.38 A in the next half-cycle, then 0.99, 0.75 and 0.63 A over the next cycles as the filament warms, towards a hot peak of about 0.37 A (325 V over 882 ohm).\n\nTRY: set VCTRL's delay to 14.5 ms. The lamp current does not start at 14.5 ms: it starts at 19.85 ms, the next zero crossing."
   },
   {
    "at": [
-    8,
-    15.25
+    -0.5,
+    15
    ],
-   "text": "LP1 (60 W, 230 V) on VAC (325 V peak, 50 Hz).\nThe cold filament still draws an inrush for a\nfew cycles. At 50 ms CTRL goes low and K1\nstops at the next zero crossing."
+   "wrap": 36,
+   "text": "R1 sets the SSR's input LED current. Nothing electrical joins the logic side to the mains side."
+  },
+  {
+   "at": [
+    8.5,
+    0.5
+   ],
+   "wrap": 26,
+   "text": "LP1 is a 60 W, 230 V lamp. Its cold resistance is low, so it draws a surge when switched on."
   }
  ],
  "two-relay-interlock": [
   {
    "at": [
-    8.5,
-    14.25
+    9.1,
+    -2.14
    ],
-   "text": "K1 (forward) coil is fed from FWD through K2's\nnormally-closed contact; K2 (reverse) coil\nfrom REV through K1's."
+   "wrap": 88,
+   "text": "WHAT IT DOES: stops forward and reverse contactors (relays that switch a motor) from ever being on together, which would short the supply through the motor's reversing contacts.\n\nHOW IT WORKS: K1 (forward) and K2 (reverse) each have a coil and an SPDT contact. Each coil is fed through the other relay's normally closed contact. FWD goes through K2's NC contact to K1's coil, and REV goes through K1's NC contact to K2's coil. If K1 is on, its NC contact is open, so REV cannot reach K2's coil, and pressing REV does nothing. If K2 is on, FWD cannot reach K1 in the same way. Whichever is pressed first wins. D1 and D2 give each coil a loop for turn-off.\n\nWATCH: FWD is high from 5 to 40 ms and REV from 20 to 70 ms. K1 turns on at 5 ms and stays on, so K2 stays off while REV overlaps (20 to 40 ms). When FWD ends and K1 drops out (about 42 ms), K2 takes over because REV is still held, until 70 ms. The green LED shows K1 on and the red shows K2 on.\n\nTRY: make REV press first: set REV to start at 5 ms and FWD at 20 ms. K2 now wins and FWD is ignored until REV is released."
   },
   {
    "at": [
-    18.75,
+    8.5,
+    12.5
+   ],
+   "wrap": 36,
+   "text": "K1's coil is fed by FWD through K2's NC contact. K2's coil is fed by REV through K1's."
+  },
+  {
+   "at": [
+    19,
     32.5
    ],
-   "text": "FWD is held 5 to 40 ms, REV 20 to 70 ms. Once\nK1 is on, REV does nothing until FWD is\nreleased; then K2 takes over. D1, D2 clamp the\ncoils."
+   "wrap": 32,
+   "text": "D1 and D2 give each coil a loop when its current stops."
   },
   {
    "at": [
-    39.5,
+    41,
     21.5
    ],
-   "text": "DA and DB show which of K1P and K2P is on."
+   "wrap": 22,
+   "text": "DA lights when K1 is on, DB when K2 is on."
   }
  ],
  "uln2003-relay-bank": [
   {
    "at": [
-    21.25,
-    6
+    -5.5,
+    6.86
    ],
-   "text": "V1, V2, V3 (5 V squares at 20, 10, 5 Hz) drive\nthree inputs of U1 (ULN2003)."
+   "wrap": 80,
+   "text": "WHAT IT DOES: lets weak logic signals switch several 12 V relays directly, using a ULN2003 array chip. Here three of its seven channels drive three relays and lamps.\n\nHOW IT WORKS: each ULN2003 channel is a Darlington transistor (two transistors in a chain, so a tiny input current controls a large output current) with an open collector output. A 5 V input draws about 1.3 mA. That turns the output on, pulling it down to 0.7 V and sending 28 mA through the relay coil from 12 V. When the input falls, the output stops pulling and the coil's current would spike. The chip has a diode for each channel, joined at the COM pin to 12 V, which gives that current a loop. So no diodes are needed outside. V1, V2 and V3 square waves at 20, 10 and 5 Hz switch the relays at different rates, and each lamp lights while its relay's contact is closed.\n\nWATCH: O1 drops to 0.72 V while IN1 is high and rises to 12 V when it is low, with a brief rise to 12.7 V at turn-off. L1 follows 2.9 ms after O1 falls and falls 0.24 ms after O1 rises. L2 and L3 blink at half and quarter the rate.\n\nTRY: set V1 to a high level of 1 V. That is not enough to turn the Darlington on, so O1 stays at 12 V and K1 never closes."
+  },
+  {
+   "at": [
+    13.5,
+    44.5
+   ],
+   "wrap": 24,
+   "text": "V1 to V3 are logic signals of different frequency. Each drives one input."
   },
   {
    "at": [
     25.5,
     37.25
    ],
-   "text": "U1's open-collector outputs pull the K1..K3\ncoils low. Its built-in flyback diodes return\nto COM on 12 V, so no external diodes."
+   "wrap": 38,
+   "text": "Each output pulls its relay coil to ground. The diodes inside the chip return to COM at 12 V."
   },
   {
    "at": [
     46.5,
     14.5
    ],
-   "text": "Each contact lights its lamp (D1..D3, RD 470\nΩ) while its relay is on."
+   "wrap": 30,
+   "text": "Each relay contact lights its lamp while its coil is on."
   }
  ]
 }

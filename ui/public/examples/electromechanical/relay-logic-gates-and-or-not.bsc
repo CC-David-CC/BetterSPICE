@@ -63,9 +63,9 @@
     {"label":"NOT","kind":"v","at":[24,49]}
   ],
   "graphics": [
-    {"kind":"text","at":[-3.75,18],"text":"A and B step through all four combinations (A\nat 12.5 Hz, B at 6.25 Hz). Each relay coil is\n400 Ω at 12 V.","explain":true},
-    {"kind":"text","at":[36.5,24.5],"text":"AND: K1 and K2 contacts in series. Lit only\nwhen A and B are both on.","explain":true},
-    {"kind":"text","at":[36.5,42.5],"text":"OR: K3 and K4 contacts in parallel. Lit when\neither is on.","explain":true},
-    {"kind":"text","at":[25.75,51.75],"text":"NOT: K5 is normally closed and its coil is\ndriven by A, so the lamp is on when A is off.","explain":true}
+    {"kind":"text","at":[52.5,17.36],"text":"WHAT IT DOES: builds the three basic logic gates, AND, OR and NOT, out of\nrelays, as logic was done before transistors. The inputs A and B are 12 V or 0\nV, and each lamp shows one result.\n\nHOW IT WORKS: a relay is a switch closed by an electromagnet: 12 V across its\n400 ohm coil gives 30 mA, which pulls the contact closed. A drives K1, K3 and\nK5, and B drives K2 and K4. For AND, the contacts of K1 and K2 are in series\nbetween 12 V and the lamp, so current only reaches it if both are closed. For\nOR, K3 and K4 are in parallel, so either one closing is enough. K5 has a\nnormally closed contact, which opens when A energises it, so the NOT lamp is on\nwhen A is off.\n\nWATCH: A runs at 12.5 Hz and B at 6.25 Hz, so together they step through all\nfour combinations, 40 ms each, starting with both high. The AND lamp is lit only\nin the first 40 ms, the OR lamp until 120 ms, and the NOT lamp while A is low\n(40 to 80 ms and 120 to 160 ms). A lit lamp's node reads 12 V, a dark one about\n1.2 V, and each lamp lags its inputs by the 2 to 3 ms the contacts take to move.\n\nTRY: set VA's high level to 8 V. That is below the coil's 9 V pull-in voltage\n(75 percent of 12 V), so K1, K3 and K5 never close: the AND lamp never lights\nand the NOT lamp stays on.","explain":true},
+    {"kind":"text","at":[24,13],"text":"K1 and K2 are the AND gate:\nthe lamp is only fed when both\ncontacts are closed.","explain":true},
+    {"kind":"text","at":[24,31],"text":"K3 and K4 are the OR gate:\neither contact can feed the\nlamp.","explain":true},
+    {"kind":"text","at":[36,53],"text":"K5's contact is closed at\nrest, so the lamp is on\nwhen A is off.","explain":true}
   ]
 }
