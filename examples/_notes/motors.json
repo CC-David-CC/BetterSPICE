@@ -18,7 +18,7 @@
   },
   {
    "at": [
-    31,
+    31.5,
     13.4
    ],
    "wrap": 34,
@@ -70,11 +70,19 @@
  "motor-soft-start-rc-gate": [
   {
    "at": [
-    9,
-    -7.8
+    44.6,
+    6
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: starts a 12 V motor gently instead of putting the full voltage on it at once, by making the MOSFET switch turn on slowly.\n\nHOW IT WORKS: at 10 ms the enable VE jumps to 12 V. It charges CG (2.2 uF) through RG (10k), so the gate voltage climbs slowly, with a time constant of 22 ms. Q1 only starts to conduct when the gate passes its 3 V threshold, at 16.3 ms, and is fully on by about 3.7 V. In between it behaves like a resistance falling from infinity to almost nothing, so the motor's voltage and current ramp up instead of jumping. Once the motor turns, its back-EMF (the voltage a spinning motor generates) pulls the current down to 0.23 A.\n\nWATCH: nothing happens until 16.3 ms; then I motor ramps from 0 to 0.94 A in 1.5 ms and falls as the motor speeds up. The ramp is short: Q1 goes from off to on over only 0.7 V of gate swing (3.0 V to 3.7 V).\n\nTRY: set CG to 10 uF: the gate crosses 3 V at 39 ms and the current ramps up over about 6 ms instead of 1.5 ms."
+   "wrap": 36,
+   "text": "WHAT IT DOES: starts a 12 V motor gently instead of putting the full voltage on it at once, by making the MOSFET switch turn on slowly.\n\nHOW IT WORKS: at 10 ms the enable VE jumps to 12 V. It charges CG (2.2 uF) through RG (10k), so the gate voltage climbs slowly, with a time constant of 22 ms. Q1 only starts to conduct when the gate passes its 3 V threshold, at 16.3 ms, and is fully on by about 3.7 V. In between it behaves like a resistance falling from infinity to almost nothing, so the motor's voltage and current ramp up instead of jumping. Once the motor turns, its back-EMF (the voltage a spinning motor generates) pulls the current down to 0.23 A."
+  },
+  {
+   "at": [
+    44.6,
+    21.4
+   ],
+   "wrap": 36,
+   "text": "WATCH: nothing happens until 16.3 ms; then I motor ramps from 0 to 0.94 A in 1.5 ms and falls as the motor speeds up. The ramp is short: Q1 goes from off to on over only 0.7 V of gate swing (3.0 V to 3.7 V).\n\nTRY: set CG to 10 uF: the gate crosses 3 V at 39 ms and the current ramps up over about 6 ms instead of 1.5 ms."
   },
   {
    "at": [
@@ -94,7 +102,7 @@
   },
   {
    "at": [
-    23,
+    22.5,
     7.4
    ],
    "wrap": 34,
@@ -104,11 +112,19 @@
  "stepper-driver-step-dir-a4988": [
   {
    "at": [
-    9,
-    -0.5
+    48.6,
+    15
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: moves a bipolar stepper motor one step for every pulse on STEP, with DIR choosing the direction, while the module limits each winding's current by itself.\n\nHOW IT WORKS: U1 sends a 0.2 ms pulse on STEP every 5 ms (200 steps a second) and holds DIR high for the first 12 steps (60 ms), then low. U2 (A4988 style) has two H-bridges, one per winding, and a sequencer: each rising edge on STEP moves it to the next of four states, giving the two windings the currents (+,+), (-,+), (-,-), (+,-) in turn, each +-0.707 A; DIR reverses the order. On 12 V the 2.8 ohm windings would draw over 4 A, so U2 switches its outputs on and off rapidly to hold each winding at 0.707 A (70.7 % of its 1 A limit in full-step mode).\n\nWATCH: I coil 1 and I coil 2 are square waves of +-0.7 A that change sign one after the other at each STEP, 5 ms apart. At 60 ms DIR drops and the order reverses. The 12 V supply gives only 0.25 A on average, far less than the 0.7 A in each winding, because the rapid switching works like a buck converter.\n\nTRY: set U2's ilim to 0.5 A: the coil currents fall to +-0.35 A."
+   "wrap": 36,
+   "text": "WHAT IT DOES: moves a bipolar stepper motor one step for every pulse on STEP, with DIR choosing the direction, while the module limits each winding's current by itself.\n\nHOW IT WORKS: U1 sends a 0.2 ms pulse on STEP every 5 ms (200 steps a second) and holds DIR high for the first 12 steps (60 ms), then low. U2 (A4988 style) has two H-bridges, one per winding, and a sequencer: each rising edge on STEP moves it to the next of four states, giving the two windings the currents (+,+), (-,+), (-,-), (+,-) in turn, each +-0.707 A; DIR reverses the order. On 12 V the 2.8 ohm windings would draw over 4 A, so U2 switches its outputs on and off rapidly to hold each winding at 0.707 A (70.7 % of its 1 A limit in full-step mode)."
+  },
+  {
+   "at": [
+    48.6,
+    31.8
+   ],
+   "wrap": 36,
+   "text": "WATCH: I coil 1 and I coil 2 are square waves of +-0.7 A that change sign one after the other at each STEP, 5 ms apart. At 60 ms DIR drops and the order reverses. The 12 V supply gives only 0.25 A on average, far less than the 0.7 A in each winding, because the rapid switching works like a buck converter.\n\nTRY: set U2's ilim to 0.5 A: the coil currents fall to +-0.35 A."
   },
   {
    "at": [
@@ -129,7 +145,7 @@
   {
    "at": [
     36.5,
-    31
+    31.5
    ],
    "wrap": 22,
    "text": "M1 is a bipolar stepper (2.8 ohm, 3 mH per phase). The two coil currents are 90 degrees apart; the order flips with DIR."
@@ -176,7 +192,7 @@
     -1
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: turns a bipolar stepper motor half a step at a time, twice as many positions per turn as full-step drive, by adding a state in which only one winding is on.\n\nHOW IT WORKS: U1 steps through eight states, 10 ms each. In four of them both windings carry current and the rotor sits between their poles; in the four between, one winding is off (both its bridge inputs low) and the rotor lines up with the other alone. Alternating them moves the rotor half the distance each time: one electrical cycle takes eight steps (80 ms). One winding makes less field than two, so the torque alternates.\n\nWATCH: each coil current goes +0.9 A, 0, -0.9 A, 0 in turn. The supply current alternates between 1.8 A (two windings) and 0.9 A (one).\n\nTRY: set M1's l_phase to 20 mH: 0.5 ms after winding A switches on, its current is only 0.25 A instead of 0.86 A."
+   "text": "WHAT IT DOES: turns a bipolar stepper motor half a step at a time, twice as many positions per turn as full-step drive, by adding a state in which only one winding is on.\n\nHOW IT WORKS: U1 steps through eight states, 10 ms each. In four of them both windings carry current and the rotor sits between their poles; in the four between, one winding is off (both its bridge inputs low) and the rotor lines up with the other alone. Alternating them moves the rotor half the distance each time: one electrical cycle takes eight steps (80 ms). One winding makes less field than two, so the torque alternates.\n\nWATCH: each coil current goes +0.9 A, 0, -0.9 A, 0 in turn. The supply current alternates between 1.9 A (two windings) and 0.9 A (one).\n\nTRY: set M1's l_phase to 20 mH: 0.5 ms after winding A switches on, its current is only 0.25 A instead of 0.86 A."
   },
   {
    "at": [
