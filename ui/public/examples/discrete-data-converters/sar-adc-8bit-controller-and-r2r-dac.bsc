@@ -88,9 +88,9 @@
     {"label":"R0","kind":"v","at":[21,34]}
   ],
   "graphics": [
-    {"kind":"text","at":[-5.75,25],"text":"U2 is the SAR controller (200 kHz): it tries\nB7 first, then lower bits, and keeps or drops\neach according to CMP. The result R7..R0 is\nlatched after the eighth comparison.","explain":true},
-    {"kind":"text","at":[12.75,6.25],"text":"R-2R ladder: RL0..RL7 (200 kΩ), RS1..RS7 (100\nkΩ), RT (200 kΩ) turns B7..B0 into VDAC.","explain":true},
-    {"kind":"text","at":[45.75,52],"text":"U1 compares VIN with VDAC and returns CMP to\nthe controller.","explain":true},
-    {"kind":"text","at":[5,8],"text":"Controller outputs: trial code B7..B0 (to the ladder) and\nresult register R7..R0 (updated after the eighth comparison).\nA conversion takes 10 clocks of 200 kHz (50 us). The result\nfor VIN = 1.30 V is floor(1.30 / 5 x 256) = 66.","explain":true}
+    {"kind":"text","at":[-10.6,7.6],"text":"WHAT IT DOES: converts VIN (0 to 5 V) into an 8-bit\nnumber, 0 to 255, 19.5 mV per code, by successive\napproximation: it tries one bit at a time, biggest\nfirst, and keeps the bit if the guess is not too\nhigh. Eight comparisons give eight bits.\n\nHOW IT WORKS: controller U2 (a logic block on a 200\nkHz clock) starts with B7 = 1, trial code 10000000.\nThe R-2R ladder turns the code into VDAC (2.5 V) and\ncomparator U1 raises CMP if VIN is above it. CMP\nhigh: keep the bit; low: drop it. Then the next bit\nis tried, halving the range each time. After the\neighth comparison the answer is copied to R7..R0. A\nconversion takes 10 clocks, 50 us.\n\nWATCH: for VIN = 1.30 V the trials are 2.5 V (drop\nB7), 1.25 V (keep B6), 1.875, 1.563, 1.406, 1.328 V\n(drop), 1.289 V (keep B1), 1.309 V (drop B0):\n01000010 = 66. The next inputs give 190, 20 and 255.\n\nTRY: set the first VIN level to 2.6 V: the result is\n133.","explain":true},
+    {"kind":"text","at":[-10.6,38.5],"text":"U2 holds the trial code B7..B0 (sent to the ladder),\nreads CMP at every clock and keeps or drops the bit\njust tried. The result register R7..R0 changes only\nafter the eighth comparison, so it shows a steady\nanswer.","explain":true},
+    {"kind":"text","at":[12.5,11.7],"text":"R-2R ladder: RL (200k) are the 2R\nlegs, RS (100k) the rungs, RT\n(200k) the end. Each bit counts\nhalf as much as the one above, so\nVDAC = 5 V x code/256.","explain":true},
+    {"kind":"text","at":[45.75,52],"text":"U1 compares VIN with VDAC. CMP is high when\nVIN is higher, which tells U2 to keep the bit\nit just tried.","explain":true}
   ]
 }

@@ -63,9 +63,10 @@
     {"label":"QM","kind":"v","at":[45,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[2.25,12.25],"text":"R1 (100 kΩ) turns Vin into a current (10 µA\nper volt) that charges the integrator U1 and\nC1 (1 nF); OUT ramps down.","explain":true},
-    {"kind":"text","at":[20.5,18.75],"text":"U2 fires when OUT crosses zero (TRIG) and\nstarts the one-shot U3 (74HC123).","explain":true},
-    {"kind":"text","at":[26.75,13.5],"text":"RT (4.4 kΩ) and CT (10 nF) set the pulse QM to\nabout 20 µs. S1 then pulls 50 µA (VN5 through\nR2) out of the integrator: 1 nC per pulse, so\nf = 10 kHz per volt of Vin.","explain":true},
-    {"kind":"text","at":[16.5,28],"text":"Each pulse of QM (about 20 us) removes 50 uA x 20 us = 1 nC\nfrom the integrator. f = (Vin / 100k) / (50 uA x tw). Vin\nsteps 1 V, 2 V, 3 V every 5 ms; the pulse rate follows 9.5\nkHz, 19.0 kHz, 28.6 kHz.","explain":true}
+    {"kind":"text","at":[-1.5,3],"text":"WHAT IT DOES: turns a voltage into pulses\nwhose rate is proportional to it, 9.5 kHz\nper volt. Counting the pulses gives a\ndigital reading, so it is an ADC.\n\nHOW IT WORKS: R1 turns VIN into a current\nVIN/100k that integrator U1 (an op-amp with\nC1 in its feedback) collects as charge, so\nOUT falls 10 V per ms at 1 V in. When OUT\ndrops below 0 V, comparator U2 raises TRIG\nand one-shot U3 (makes one pulse of fixed\nlength) sends a 21 us pulse on QM. S1 then\npulls 50 uA out through R2 from -5 V for\nthat time, 1.05 nC, which lifts OUT 0.84 V.\nCharge in equals charge out, so pulses per\nsecond = (VIN/100k)/1.05nC.\n\nWATCH: VIN steps 1, 2, 3 V every 5 ms; TRIG\npulses come at 9.5, 19.0 and 28.6 kHz.\n\nTRY: RT=8.8k makes the pulse 40 us and the\nrate at 1 V 4.97 kHz.","explain":true},
+    {"kind":"text","at":[21,8.5],"text":"R1 turns VIN into 10\nuA per volt. C1\nstores it as charge,\nso OUT ramps down at\n10 V per ms at 1 V\nin. U1 holds its -\ninput at 0 V, so the\ncurrent is exactly\nVIN/100k.","explain":true},
+    {"kind":"text","at":[20.5,17.5],"text":"U2 asks: is OUT below 0 V? If so the\nintegrator has run out of stored charge,\nso U2 raises TRIG and starts the\none-shot U3.","explain":true},
+    {"kind":"text","at":[27.5,9.5],"text":"U3 makes one pulse of fixed length\nper TRIG: CT charges through RT\nuntil a threshold ends it, about 21\nus. The width never varies, so every\npulse removes the same package of\ncharge.","explain":true},
+    {"kind":"text","at":[46,31],"text":"While QM is high, S1 connects -5 V\nthrough R2 to the integrator input and\npulls 50 uA out for the whole pulse\n(about 1 nC). The -5 V and R2 are the\nreference: they set the size of each\npackage.","explain":true}
   ]
 }

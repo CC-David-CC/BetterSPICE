@@ -86,9 +86,10 @@
     {"label":"Q0","kind":"v","at":[18,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[4.5,12.75],"text":"CNT counts the 1 kHz clock; Q0..Q3 are the\ncode. IV0..IV3 invert each bit for the dump\nswitch.","explain":true},
-    {"kind":"text","at":[17,31.25],"text":"I0..I3 are 1, 2, 4, 8 mA. For each bit, SO\nsends its current to OUT when the bit is 1, SD\nto DUMP when it is 0.","explain":true},
-    {"kind":"text","at":[49.5,12.75],"text":"RO and RD (100 Ω): OUT = 0.1 V per count; the\nsources always draw 15 mA in total.","explain":true},
-    {"kind":"text","at":[13.5,34],"text":"V out = 0.1 V x code and V dump = 1.5 V - V out: the source\ncurrents are only steered, never switched off.","explain":true}
+    {"kind":"text","at":[0,32.2],"text":"WHAT IT DOES: turns the counter's 4-bit code into a voltage, 0.1 V per\ncount, by steering currents instead of switching them on and off.\n\nHOW IT WORKS: each bit owns a current source weighted like the bit: 1, 2, 4\nand 8 mA. A bit that is 1 sends its current into OUT through RO (100 ohm); a\nbit that is 0 sends it into DUMP through RD. So OUT carries 1 mA times the\ncode, and Ohm's law makes that 0.1 V per count. Each source always has a\npath, so the 15 mA total never changes; that is why this DAC is fast and\nfree of spikes. V dump is the mirror image, 1.5 V minus V out.\n\nWATCH: V out climbs from 0 to 1.5 V in 16 steps of 0.1 V, one per ms, while\nV dump falls from 1.5 V to 0.\n\nTRY: RO=200 ohm gives 0.2 V per count and 3.0 V at code 15.","explain":true},
+    {"kind":"text","at":[0,9.5],"text":"Each inverter flips a bit,\nso when the OUT switch SO\ncloses the dump switch SD\nopens, and the other way\nround. The current always\nhas one path.","explain":true},
+    {"kind":"text","at":[8,11.5],"text":"CNT counts the 1 kHz clock edges\nin binary. Q0 is the 1s bit and Q3\nthe 8s bit; together they are the\ncode the DAC turns into a voltage.","explain":true},
+    {"kind":"text","at":[50,33],"text":"I0 to I3 are 1, 2, 4 and 8 mA,\nthe same ratios as the bit\nweights. SO or SD routes each\ncurrent to OUT or DUMP; it is\nnever switched off.","explain":true},
+    {"kind":"text","at":[50,24],"text":"RO turns the current sent to\nOUT into the output voltage:\n1 mA through 100 ohm is 0.1\nV. RD does the same for\nDUMP.","explain":true}
   ]
 }

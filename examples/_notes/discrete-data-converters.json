@@ -2,631 +2,1231 @@
  "charge-balance-voltage-to-frequency-converter": [
   {
    "at": [
-    2.25,
-    12.25
+    -1.5,
+    3
    ],
-   "text": "R1 (100 kΩ) turns Vin into a current (10 µA\nper volt) that charges the integrator U1 and\nC1 (1 nF); OUT ramps down."
+   "wrap": 44,
+   "text": "WHAT IT DOES: turns a voltage into pulses whose rate is proportional to it, 9.5 kHz per volt. Counting the pulses gives a digital reading, so it is an ADC.\n\nHOW IT WORKS: R1 turns VIN into a current VIN/100k that integrator U1 (an op-amp with C1 in its feedback) collects as charge, so OUT falls 10 V per ms at 1 V in. When OUT drops below 0 V, comparator U2 raises TRIG and one-shot U3 (makes one pulse of fixed length) sends a 21 us pulse on QM. S1 then pulls 50 uA out through R2 from -5 V for that time, 1.05 nC, which lifts OUT 0.84 V. Charge in equals charge out, so pulses per second = (VIN/100k)/1.05nC.\n\nWATCH: VIN steps 1, 2, 3 V every 5 ms; TRIG pulses come at 9.5, 19.0 and 28.6 kHz.\n\nTRY: RT=8.8k makes the pulse 40 us and the rate at 1 V 4.97 kHz."
+  },
+  {
+   "at": [
+    21,
+    8.5
+   ],
+   "wrap": 21,
+   "text": "R1 turns VIN into 10 uA per volt. C1 stores it as charge, so OUT ramps down at 10 V per ms at 1 V in. U1 holds its - input at 0 V, so the current is exactly VIN/100k."
   },
   {
    "at": [
     20.5,
-    18.75
+    17.5
    ],
-   "text": "U2 fires when OUT crosses zero (TRIG) and\nstarts the one-shot U3 (74HC123)."
+   "wrap": 40,
+   "text": "U2 asks: is OUT below 0 V? If so the integrator has run out of stored charge, so U2 raises TRIG and starts the one-shot U3."
   },
   {
    "at": [
-    26.75,
-    13.5
+    27.5,
+    9.5
    ],
-   "text": "RT (4.4 kΩ) and CT (10 nF) set the pulse QM to\nabout 20 µs. S1 then pulls 50 µA (VN5 through\nR2) out of the integrator: 1 nC per pulse, so\nf = 10 kHz per volt of Vin."
+   "wrap": 36,
+   "text": "U3 makes one pulse of fixed length per TRIG: CT charges through RT until a threshold ends it, about 21 us. The width never varies, so every pulse removes the same package of charge."
   },
   {
    "at": [
-    16.5,
-    28
+    46,
+    31
    ],
-   "text": "Each pulse of QM (about 20 us) removes 50 uA x 20 us = 1 nC\nfrom the integrator. f = (Vin / 100k) / (50 uA x tw). Vin\nsteps 1 V, 2 V, 3 V every 5 ms; the pulse rate follows 9.5\nkHz, 19.0 kHz, 28.6 kHz.",
+   "wrap": 38,
+   "text": "While QM is high, S1 connects -5 V through R2 to the integrator input and pulls 50 uA out for the whole pulse (about 1 nC). The -5 V and R2 are the reference: they set the size of each package.",
    "replace": "Each pulse of QM (about 20 us)"
   }
  ],
  "current-steering-dac-4bit-binary-sources": [
   {
    "at": [
-    4.5,
-    12.75
+    0,
+    32.2
    ],
-   "text": "CNT counts the 1 kHz clock; Q0..Q3 are the\ncode. IV0..IV3 invert each bit for the dump\nswitch."
+   "wrap": 76,
+   "text": "WHAT IT DOES: turns the counter's 4-bit code into a voltage, 0.1 V per count, by steering currents instead of switching them on and off.\n\nHOW IT WORKS: each bit owns a current source weighted like the bit: 1, 2, 4 and 8 mA. A bit that is 1 sends its current into OUT through RO (100 ohm); a bit that is 0 sends it into DUMP through RD. So OUT carries 1 mA times the code, and Ohm's law makes that 0.1 V per count. Each source always has a path, so the 15 mA total never changes; that is why this DAC is fast and free of spikes. V dump is the mirror image, 1.5 V minus V out.\n\nWATCH: V out climbs from 0 to 1.5 V in 16 steps of 0.1 V, one per ms, while V dump falls from 1.5 V to 0.\n\nTRY: RO=200 ohm gives 0.2 V per count and 3.0 V at code 15."
   },
   {
    "at": [
-    17,
-    31.25
+    0,
+    9.5
    ],
-   "text": "I0..I3 are 1, 2, 4, 8 mA. For each bit, SO\nsends its current to OUT when the bit is 1, SD\nto DUMP when it is 0."
+   "wrap": 28,
+   "text": "Each inverter flips a bit, so when the OUT switch SO closes the dump switch SD opens, and the other way round. The current always has one path."
   },
   {
    "at": [
-    49.5,
-    12.75
+    8,
+    11.5
    ],
-   "text": "RO and RD (100 Ω): OUT = 0.1 V per count; the\nsources always draw 15 mA in total."
+   "wrap": 34,
+   "text": "CNT counts the 1 kHz clock edges in binary. Q0 is the 1s bit and Q3 the 8s bit; together they are the code the DAC turns into a voltage."
   },
   {
    "at": [
-    13.5,
-    34
+    50,
+    33
    ],
-   "text": "V out = 0.1 V x code and V dump = 1.5 V - V out: the source\ncurrents are only steered, never switched off.",
+   "wrap": 30,
+   "text": "I0 to I3 are 1, 2, 4 and 8 mA, the same ratios as the bit weights. SO or SD routes each current to OUT or DUMP; it is never switched off.",
    "replace": "V out = 0.1 V x code and V dum"
+  },
+  {
+   "at": [
+    50,
+    24
+   ],
+   "wrap": 28,
+   "text": "RO turns the current sent to OUT into the output voltage: 1 mA through 100 ohm is 0.1 V. RD does the same for DUMP."
   }
  ],
  "dac-major-carry-glitch-skewed-msb": [
   {
    "at": [
-    4,
-    13
+    3,
+    -1.0
    ],
-   "text": "CNT counts at 10 kHz. B0..B2 reach the ladder\ndirectly. B3 goes through RD (10 kΩ), CD (470\npF) and the Schmitt buffer BD, so it arrives 3\nµs late (B3D)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows a flaw of real DACs: when the code goes from 7 to 8 every bit flips at once, and a late bit makes the output spike to a wrong value. The 8s bit is slowed on purpose.\n\nHOW IT WORKS: CNT counts 0 to 15 at 10 kHz. B0 to B2 go straight to the R-2R ladder, where each bit adds a share of 5 V (0.3125 V for the 1s bit, double for each next bit), so VDAC is a staircase. B3 detours through RD, CD and Schmitt buffer BD (snaps cleanly between 0 and 1), arriving about 4 us late. At 7 (0111) to 8 (1000) the ladder sees 0000 for 4 us, so VDAC drops from 2.19 V to 0 V before reaching 2.5 V.\n\nWATCH: at 700 us VDAC falls to 0 V; B3D follows 4.1 us later and VDAC jumps to 2.5 V.\n\nTRY: set RD to 1 ohm. The delay shrinks to 17 ns and the dip to only 1.8 V.",
+   "replace": "B3D is the MSB 3 us behind"
   },
   {
    "at": [
-    39.5,
-    17.25
+    4,
+    12.5
    ],
-   "text": "Ladder: RL0..RL3 (20 kΩ) and RS1..RS3 (10 kΩ)\nwith RT (20 kΩ) as the R-2R network. VDAC is\nthe ladder output, followed by the buffer U2."
+   "wrap": 44,
+   "text": "B3 takes a deliberate detour. RD and CD (10 kohm and 470 pF) slow its edge, and the Schmitt buffer BD turns the slow slope into a clean edge, B3D, about 4 us late. This imitates a DAC whose bits do not switch together."
+  },
+  {
+   "at": [
+    11.5,
+    29
+   ],
+   "wrap": 28,
+   "text": "CNT counts clock pulses and shows the count as four bits: B0 (1s) to B3 (8s)."
+  },
+  {
+   "at": [
+    44.2,
+    11.6
+   ],
+   "wrap": 32,
+   "text": "The R-2R ladder: each bit drives a 20k leg (RL), and 10k links (RS) pass the result along to the output. Every bit counts half as much as the next one, with RT closing the end. U2 copies VDAC without loading the ladder."
   }
  ],
  "flash-adc-2bit-three-comparators": [
   {
    "at": [
-    -0.25,
-    16.25
+    36,
+    27
    ],
-   "text": "R0..R3 (1 kΩ each) divide VREF into 1.25, 2.5\nand 3.75 V. C1..C3 compare VIN with them and\ngive the thermometer code T1..T3."
+   "wrap": 90,
+   "text": "WHAT IT DOES: converts a voltage from 0 to 5 V into a 2-bit number, 0 to 3, all at once with no waiting; this is called a flash ADC. VIN steps through the middle of each of the four ranges (0.625, 1.875, 3.125 and 4.375 V) and B1 B0 read 00, 01, 10 and 11.\n\nHOW IT WORKS: four 1 kohm resistors split the 5 V reference into three levels, 1.25, 2.5 and 3.75 V. Each comparator (a circuit that outputs 1 when its + input is above its - input) checks VIN against one level, so T1 goes high above 1.25 V, T2 above 2.5 V and T3 above 3.75 V. As VIN rises the three outputs switch on one after another, like mercury rising in a thermometer. The gates then turn that thermometer code into two bits. B1 is just T2, since the code is 2 or 3 once VIN passes 2.5 V. B0 must be 1 for code 1 (T1 high, T2 low) and for code 3 (T3 high), so B0 = T1 AND NOT T2, OR T3.\n\nWATCH: for VIN of 0.625, 1.875, 3.125 and 4.375 V the comparators T1 T2 T3 read 000, 100, 110 and 111, and B1 B0 read 00, 01, 10 and 11.\n\nTRY: set VR to 2.5 V. The levels halve to 0.625, 1.25 and 1.875 V, so VIN = 0.625 V now reads code 1 and VIN = 3.125 V already reads full scale, code 3.",
+   "replace": "Code 0..3 for VIN in 0-1.25, 1"
+  },
+  {
+   "at": [
+    -0.25,
+    13.5
+   ],
+   "wrap": 26,
+   "text": "The four 1 kohm resistors divide VREF into 1.25, 2.5 and 3.75 V, one reference level for each comparator. Each level is the edge between two neighbouring codes."
+  },
+  {
+   "at": [
+    17.1,
+    38.2
+   ],
+   "wrap": 52,
+   "text": "C1 to C3 each compare VIN with one level and output 1 when VIN is higher. Together T1 to T3 form a thermometer code: the more VIN rises, the more of them are 1."
   },
   {
    "at": [
     25.5,
     17.75
    ],
-   "text": "N2, A1, O0: B0 = T1 AND NOT T2, OR T3. B1 is\nT2 through BF."
-  },
-  {
-   "at": [
-    18.5,
-    27
-   ],
-   "text": "Code 0..3 for VIN in 0-1.25, 1.25-2.5, 2.5-3.75, 3.75-5 V; the\ninput sits at 0.625, 1.875, 3.125, 4.375 V in turn.",
-   "replace": "Code 0..3 for VIN in 0-1.25, 1"
+   "wrap": 42,
+   "text": "The gates turn T1 to T3 into two bits. BF passes T2 straight to B1. N2 inverts T2 so A1 can find T1 AND NOT T2 (code 1), and O0 adds T3 (code 3) to make B0."
   }
  ],
  "flash-adc-4bit-15-comparators-gate-encoder": [
   {
    "at": [
-    18.5,
-    3.25
+    7.7,
+    35.7
    ],
-   "text": "The ladder of sixteen 1 kΩ resistors and the\nfifteen comparators sit in four sheets, left\nto right and top to bottom: C1-C4, C5-C8,\nC9-C12, C13-C15."
+   "wrap": 88,
+   "text": "WHAT IT DOES: converts a voltage from 0 to 5 V into a 4-bit number, 0 to 15, in one step with no clock: a flash ADC. VIN steps through the middle of each of the 16 ranges and B3 B2 B1 B0 count 0000 to 1111.\n\nHOW IT WORKS: sixteen 1 kohm resistors from VREF (5 V) to ground make fifteen levels 0.3125 V apart (one LSB, the smallest step 4 bits can show). Fifteen comparators (switches that turn on when VIN is above their own level) turn T1 to T15 on from the bottom as VIN rises, like mercury in a thermometer. The encoder sheets are gates that turn that count into binary: B3 is T8, and B2, B1, B0 use AND, NOT and OR.\n\nWATCH: VIN rises 0.3125 V every 0.5 ms and B3 to B0 count up one code per step.\n\nTRY: set VR to 4 V. The step is now 0.25 V, so VIN = 2.656 V reads 1010 (10), not 1000 (8).",
+   "replace": "The thermometer code T1..T15 turns on"
+  },
+  {
+   "at": [
+    18.5,
+    18.8
+   ],
+   "wrap": 62,
+   "text": "Four sheets hold the ladder and the comparators, left to right and top to bottom: C1 to C4, C5 to C8, C9 to C12 and C13 to C15. The ladder nodes V4, V8, V12 link them together."
   },
   {
    "at": [
     42,
-    3.25
+    18.8
    ],
-   "text": "Each comparator gives T1..T15, on when VIN is\nabove k/16 of 5 V (0.3125 V per step)."
+   "wrap": 62,
+   "text": "Each comparator gives one thermometer line, T1 to T15. Tk is on when VIN is above k/16 of 5 V, which is k times 0.3125 V."
   },
   {
    "at": [
-    61.25,
-    48
+    18.3,
+    33.5
    ],
-   "text": "The two lower right sheets turn T1..T15 into\nthe 4 bits B3..B0, one conversion with no\nclock."
+   "wrap": 52,
+   "text": "This last ladder sheet has only three comparators: a 16th would test 5 V, which VIN never exceeds."
   },
   {
-   "sheet": "Ladder and comparators 1-4",
    "at": [
-    18.25,
+    45.2,
+    51.2
+   ],
+   "wrap": 48,
+   "text": "The encoder takes T2 to T15 and works out B3, B2 and B1 with AND, OR and NOT gates. Open it to see why each bit follows the rule it does."
+  },
+  {
+   "at": [
+    68.7,
+    47.2
+   ],
+   "wrap": 56,
+   "text": "This sheet makes B0: it is 1 whenever the count of comparators that are on is odd."
+  },
+  {
+   "at": [
+    24,
+    9
+   ],
+   "wrap": 80,
+   "text": "WHAT IT DOES: the bottom of the ladder and the comparators for the lowest four levels.\n\nHOW IT WORKS: the same 312 uA flows through RL0 to RL3, so each drops 0.3125 V and the taps are at 0.3125, 0.625, 0.9375 and 1.25 V (V4). Each comparator C1 to C4 compares VIN with its tap and its output (T1 to T4) goes to 5 V when VIN is higher.\n\nWATCH: VIN of 0.469 V is above the first tap only, so T1 is 5 V and T2 to T4 are 0 V. At 0.781 V both T1 and T2 are on.",
+   "sheet": "Ladder and comparators 1-4"
+  },
+  {
+   "at": [
+    -3,
+    38.5
+   ],
+   "wrap": 28,
+   "text": "Four equal 1 kohm resistors share the ladder current, so each drops the same voltage and the taps are evenly spaced.",
+   "sheet": "Ladder and comparators 1-4"
+  },
+  {
+   "at": [
+    24,
+    44.5
+   ],
+   "wrap": 60,
+   "text": "C1 sits at the lowest tap, so it is the first to switch on as VIN rises. C4 compares with V4, 1.25 V.",
+   "sheet": "Ladder and comparators 1-4"
+  },
+  {
+   "at": [
+    24,
+    9.5
+   ],
+   "wrap": 80,
+   "text": "WHAT IT DOES: the next four steps of the ladder and their comparators.\n\nHOW IT WORKS: V4 (1.25 V) comes in from the first sheet at the bottom. RL4 to RL7 add 0.3125 V each, so the taps rise through 1.5625, 1.875 and 2.1875 V up to V8, 2.5 V. C5 to C8 compare VIN with these taps, so T5 turns on above 1.5625 V and T8 above 2.5 V.\n\nWATCH: VIN of 1.719 V is above T5's tap only, so T5 is on and T6 to T8 are off. At 2.656 V all four are on.",
+   "sheet": "Ladder and comparators 5-8"
+  },
+  {
+   "at": [
+    -3,
+    38.5
+   ],
+   "wrap": 28,
+   "text": "These resistors continue the ladder upward from V4. The same current flows, so the steps stay equal.",
+   "sheet": "Ladder and comparators 5-8"
+  },
+  {
+   "at": [
+    24,
+    26
+   ],
+   "wrap": 60,
+   "text": "C5 to C8 each compare VIN with one tap. C8 uses V8, the half-way level: T8 alone decides whether the code is 8 or more, which is why it becomes B3.",
+   "sheet": "Ladder and comparators 5-8"
+  },
+  {
+   "at": [
+    24,
+    9.5
+   ],
+   "wrap": 80,
+   "text": "WHAT IT DOES: the third quarter of the ladder, from V8 (2.5 V) up to V12 (3.75 V), with the comparators for those levels.\n\nHOW IT WORKS: RL8 to RL11 drop 0.3125 V each. C9 to C12 compare VIN with 2.8125, 3.125, 3.4375 and 3.75 V and raise T9 to T12 once VIN is above them.\n\nWATCH: VIN of 3.281 V is above the taps for T9 and T10 only; at 3.906 V all four are on.",
+   "sheet": "Ladder and comparators 9-12"
+  },
+  {
+   "at": [
+    -3,
+    38.5
+   ],
+   "wrap": 28,
+   "text": "The ladder continues: V8 comes in from the second sheet and V12 goes on to the last one.",
+   "sheet": "Ladder and comparators 9-12"
+  },
+  {
+   "at": [
+    24,
+    9.5
+   ],
+   "wrap": 80,
+   "text": "WHAT IT DOES: the top of the ladder and the last three comparators.\n\nHOW IT WORKS: RL12 to RL15 take the ladder from V12 (3.75 V) up to VREF (5 V). C13 to C15 compare VIN with 4.0625, 4.375 and 4.6875 V. The top resistor RL15 only sets the last tap; there is no comparator for 5 V because VIN can never go above it.\n\nWATCH: VIN of 4.219 V turns on only T13; at 4.844 V T13, T14 and T15 are all on.",
+   "sheet": "Ladder and comparators 13-15"
+  },
+  {
+   "at": [
+    -3,
     8
    ],
-   "text": "RL0..RL3 (1 kΩ) are the bottom four resistors\nof the ladder; C1..C4 compare VIN with the\nfirst four taps and give T1..T4."
+   "wrap": 28,
+   "text": "RL15 connects the last tap to VREF, so the ladder has 16 equal steps but only 15 taps.",
+   "sheet": "Ladder and comparators 13-15"
   },
   {
-   "sheet": "Ladder and comparators 5-8",
    "at": [
-    18.25,
-    8
+    5.4,
+    37.6
    ],
-   "text": "RL4..RL7: taps 5 to 8 (V4 to V8 are the ladder\nnodes between sheets). C5..C8 give T5..T8."
+   "wrap": 72,
+   "text": "WHAT IT DOES: makes B3, B2 and B1 from the thermometer code. A binary bit is 1 for certain counts, and each count is the number of comparators that are on.\n\nHOW IT WORKS: B3 is 1 for counts 8 to 15, which is exactly when T8 is on, so B3 = T8. B2 is 1 for counts 4 to 7 and 12 to 15: T4 on but T8 off means 4 to 7 (gate X2), and T12 on means 12 to 15 (OR gate O2 adds it). B1 is 1 for 2-3, 6-7, 10-11 and 14-15: Y1 = T2 AND NOT T4 finds 2-3, Y2 finds 6-7, Y3 finds 10-11 and T14 covers 14-15; the OR gate O1 combines them. The inverters N2 to N14 supply the NOT versions.\n\nWATCH: at VIN = 2.656 V, T1 to T8 are on, so B3 = 1 and B2 = B1 = 0.",
+   "sheet": "Encoder, inverters and B3 to B1"
   },
   {
-   "sheet": "Ladder and comparators 9-12",
-   "at": [
-    18.25,
-    8.25
-   ],
-   "text": "RL8..RL11: taps 9 to 12. C9..C12 give T9..T12."
-  },
-  {
-   "sheet": "Ladder and comparators 13-15",
-   "at": [
-    18.25,
-    8.25
-   ],
-   "text": "RL12..RL15: the top of the ladder, up to VREF.\nC13..C15 give T13..T15."
-  },
-  {
-   "sheet": "Encoder, inverters and B3 to B1",
    "at": [
     14,
     15.25
    ],
-   "text": "N2..N14 invert the even T lines. B3 = T8. B2 =\nT4 AND NOT T8 (X2), OR T12 (O2). B1 = OR4 of\nY1 = T2 AND NOT T4, Y2 = T6 AND NOT T8, Y3 =\nT10 AND NOT T12, and T14."
+   "wrap": 46,
+   "text": "Inverters N2 to N14 make the opposite of the even T lines. The gates below need statements like T4 is on but T8 is not.",
+   "sheet": "Encoder, inverters and B3 to B1"
   },
   {
-   "sheet": "Encoder, B0",
    "at": [
-    21.75,
+    69.3,
+    17.4
+   ],
+   "wrap": 22,
+   "text": "O1 makes B1 high if any of Y1, Y2, Y3 or T14 is high.",
+   "sheet": "Encoder, inverters and B3 to B1"
+  },
+  {
+   "at": [
+    60,
+    46
+   ],
+   "wrap": 26,
+   "text": "B3 is just T8. BF only passes it on.",
+   "sheet": "Encoder, inverters and B3 to B1"
+  },
+  {
+   "at": [
+    27.7,
     15
    ],
-   "text": "Z1..Z13 each pass T(odd) AND NOT T(next even):\na 1 where the thermometer code ends on an odd\nnumber. The OR8 on the other sheet turns them\ninto B0."
+   "wrap": 50,
+   "text": "WHAT IT DOES: finds the odd counts, which are the ones where B0 must be 1.\n\nHOW IT WORKS: the count is exactly k when Tk is on and T(k+1) is off. Each gate Z1 to Z13 checks that for one odd k, so for example Z1 gives T1 AND NOT T2, true only for a count of 1. Count 15 needs no gate, because T15 on already means 15. Q1 to Q13 and T15 go to an 8-input OR gate on the previous sheet, so B0 is high if any of them is.\n\nWATCH: at VIN = 0.469 V (count 1) Q1 is 5 V and B0 is 5 V. At 0.781 V (count 2) every Q is 0 V and B0 is 0.",
+   "sheet": "Encoder, B0"
+  },
+  {
+   "at": [
+    8,
+    33
+   ],
+   "wrap": 70,
+   "text": "Z1 to Z13 each pass T(odd) AND NOT T(next even): a 1 where the thermometer code ends on an odd number.",
+   "sheet": "Encoder, B0"
   }
  ],
  "pipeline-adc-three-1p5bit-stages": [
   {
    "at": [
+    49,
+    21.5
+   ],
+   "wrap": 85,
+   "text": "WHAT IT DOES: converts VIN, between -1 V and +1 V, into three small decisions d1, d2 and d3, each -1, 0 or +1, whose weighted sum (4d1+2d2+d3)/8 volts lands within 1/8 V of VIN. This is a pipeline ADC: every stage settles one more piece of the answer and hands on what is left, so several stages work at once on different samples. (Here VIN is DC, so the sample-and-holds between stages are left out.)\n\nHOW IT WORKS: a stage asks where VIN sits: above +0.25 V (d=+1), below -0.25 V (d=-1), or in the middle (d=0). It then subtracts d times 1 V from twice the input. That leftover, the residue RES = 2xVIN - d x 1 V, is again between -1 V and +1 V, and the doubling magnifies the fine detail so the next stage can judge it. Stage 1 gives the biggest piece (weight 4/8), stage 2 gives 2/8 and stage 3 gives 1/8. Open a stage to see the comparators, switches and amplifier.\n\nWATCH: for VIN = 0.55 V, stage 1 says d1=+1 and RES1 = 0.1 V, stage 2 says d2=0 and RES2 = 0.2 V, stage 3 says d3=0, so the estimate is (4+0+0)/8 = 0.5 V. For -0.9 V all three decide -1: the estimate is -0.875 V.\n\nTRY: set T1 and T2 to 0.4 V. VIN = -0.3 V now gives d1 = 0 instead of -1, but stage 2 absorbs the difference and the estimate is still -0.25 V; every estimate stays within 0.1 V of VIN. The stage tolerates sloppy comparators."
+  },
+  {
+   "at": [
     14.5,
     7
    ],
-   "text": "VIN goes through three identical stages. Each\none outputs two decision lines (DP, DN) and a\nresidue RES that feeds the next stage."
-  },
-  {
-   "at": [
-    28.25,
-    41.25
-   ],
-   "text": "Reference and thresholds: RF1, RF2 are +1 V\nand -1 V (VRP, VRN); THP and THN set the\ncomparator thresholds at ±0.25 V."
-  },
-  {
-   "sheet": "Stage 1",
-   "at": [
-    5.75,
-    4.25
-   ],
-   "text": "CP1 and CN1 compare VIN with +0.25 V and -0.25\nV (DP1, DN1). SP1, SN1 or the series pair ZA1,\nZB1 select +1 V, -1 V or 0."
-  },
-  {
-   "sheet": "Stage 1",
-   "at": [
-    46.5,
-    19.75
-   ],
-   "text": "RG1 and RH1 (10 kΩ) with UA1 make RES1 = 2 x\nVIN - d x 1 V."
-  },
-  {
-   "sheet": "Stage 2",
-   "at": [
-    5.75,
-    4.25
-   ],
-   "text": "Same stage, fed by RES1. CP2 and CN2 compare\nit with ±0.25 V (DP2, DN2) and the switches\npick +1 V, -1 V or 0."
-  },
-  {
-   "sheet": "Stage 2",
-   "at": [
-    46.5,
-    19.75
-   ],
-   "text": "RG2 and RH2 (10 kΩ) with UA2 make RES2 = 2 x\nRES1 - d x 1 V."
-  },
-  {
-   "sheet": "Stage 3",
-   "at": [
-    6,
-    4.25
-   ],
-   "text": "Last stage, fed by RES2. CP3 and CN3 compare\nit with ±0.25 V (DP3, DN3) and the switches\npick +1 V, -1 V or 0."
-  },
-  {
-   "sheet": "Stage 3",
-   "at": [
-    46.5,
-    19.75
-   ],
-   "text": "RG3 and RH3 (10 kΩ) with UA3 make RES3 = 2 x\nRES2 - d x 1 V."
+   "wrap": 48,
+   "text": "RF1 and RF2 supply the references +1 V and -1 V (VRP and VRN) that every stage can subtract from its amplified input."
   },
   {
    "at": [
     13,
     22.5
    ],
-   "text": "d = +1 when DP is high (VIN > +0.25 V), -1 when DN is high\n(VIN < -0.25 V), else 0. Residue RES = 2 x VIN - d x 1 V.\nEstimate = (4 d1 + 2 d2 + d3) / 8 volts: for VIN = 0.55 V, d1\n= 1, RES1 = 0.1, d2 = 0, RES2 = 0.2, d3 = 0: estimate 0.5 V.",
+   "wrap": 40,
+   "text": "VIN, the signal to convert, steps through eight values from -0.9 V to +0.9 V, half a millisecond each.",
    "replace": "d = +1 when DP is high (VIN > "
+  },
+  {
+   "at": [
+    28.25,
+    41.25
+   ],
+   "wrap": 52,
+   "text": "VP and VM are the 5 V and -5 V supplies for the comparators and amplifiers. T1 and T2 set the comparator thresholds at +0.25 V and -0.25 V."
+  },
+  {
+   "at": [
+    34,
+    3.5
+   ],
+   "wrap": 44,
+   "text": "Stage 1: compares VIN with the thresholds, picks a reference and outputs RES1 = 2xVIN - d1 x 1 V."
+  },
+  {
+   "at": [
+    57,
+    3.5
+   ],
+   "wrap": 44,
+   "text": "Stage 2: the same circuit working on RES1. It finds the next piece, d2, and outputs RES2."
+  },
+  {
+   "at": [
+    34,
+    37
+   ],
+   "wrap": 44,
+   "text": "Stage 3: the last piece, d3. Its residue RES3 is what is left unresolved, below 1/8 V of VIN."
+  },
+  {
+   "at": [
+    54.5,
+    15
+   ],
+   "wrap": 46,
+   "text": "WHAT IT DOES: decides the first piece of the answer (d1) and passes on what is left over, amplified.\n\nHOW IT WORKS: comparators CP1 and CN1 compare VIN with +0.25 V and -0.25 V. VIN above +0.25 V makes DP1 high (d=+1), below -0.25 V makes DN1 high (d=-1), and in between both stay low (d=0). The matching switch connects +1 V, -1 V or, through the pair ZA1 and ZB1 (both closed only when DP1 and DN1 are low), 0 V to RG1. UA1 with RG1 and RH1 doubles VIN and subtracts that reference, so RES1 = 2xVIN - d x 1 V. Doubling keeps the leftover inside +-1 V, so the next stage can treat it the same way.\n\nWATCH: VIN = -0.9 V gives d=-1 and RES1 = -1.8+1 = -0.8 V. VIN = -0.55 V gives d=-1 and RES1 = -0.1 V; VIN = 0.1 V gives d=0 and RES1 = 0.2 V.",
+   "sheet": "Stage 1"
+  },
+  {
+   "at": [
+    5.75,
+    4.25
+   ],
+   "wrap": 50,
+   "text": "Comparators CP1 and CN1 ask where the input sits: above +0.25 V raises DP1, below -0.25 V raises DN1, in the middle leaves both low.",
+   "sheet": "Stage 1"
+  },
+  {
+   "at": [
+    22,
+    4.25
+   ],
+   "wrap": 52,
+   "text": "Exactly one reference reaches RG1. SP1 closes when DP1 is high and passes +1 V, SN1 closes when DN1 is high and passes -1 V. ZA1 and ZB1 are in series, so both close only when both comparators are low, and then 0 V passes.",
+   "sheet": "Stage 1"
+  },
+  {
+   "at": [
+    51,
+    4.25
+   ],
+   "wrap": 40,
+   "text": "UA1 with RG1 and RH1 (equal) has gain 2: it doubles the input and subtracts the chosen reference.",
+   "sheet": "Stage 1"
+  },
+  {
+   "at": [
+    46.5,
+    19.75
+   ],
+   "wrap": 24,
+   "text": "RG1 and RH1 (10 kohm) set the gain of 2 and let the reference pull the output down or up.",
+   "sheet": "Stage 1"
+  },
+  {
+   "at": [
+    54.5,
+    15
+   ],
+   "wrap": 46,
+   "text": "WHAT IT DOES: the same circuit as stage 1, now working on the residue RES1. It decides the next piece, d2.\n\nHOW IT WORKS: CP2 and CN2 compare RES1 with +0.25 V and -0.25 V, a switch picks +1 V, -1 V or 0, and UA2 makes RES2 = 2xRES1 - d2 x 1 V. Because RES1 is already the leftover from stage 1 doubled, d2 counts half as much as d1.\n\nWATCH: VIN = -0.9 V arrives as RES1 = -0.8 V, so d2=-1 and RES2 = -0.6 V. VIN = 0.55 V arrives as RES1 = 0.1 V, so d2=0 and RES2 = 0.2 V.",
+   "sheet": "Stage 2"
+  },
+  {
+   "at": [
+    5.75,
+    4.25
+   ],
+   "wrap": 50,
+   "text": "Comparators CP2 and CN2 ask where the input sits: above +0.25 V raises DP2, below -0.25 V raises DN2, in the middle leaves both low.",
+   "sheet": "Stage 2"
+  },
+  {
+   "at": [
+    22,
+    4.25
+   ],
+   "wrap": 52,
+   "text": "Exactly one reference reaches RG2. SP2 closes when DP2 is high and passes +1 V, SN2 closes when DN2 is high and passes -1 V. ZA2 and ZB2 are in series, so both close only when both comparators are low, and then 0 V passes.",
+   "sheet": "Stage 2"
+  },
+  {
+   "at": [
+    51,
+    4.25
+   ],
+   "wrap": 40,
+   "text": "UA2 with RG2 and RH2 (equal) has gain 2: it doubles the input and subtracts the chosen reference.",
+   "sheet": "Stage 2"
+  },
+  {
+   "at": [
+    46.5,
+    19.75
+   ],
+   "wrap": 24,
+   "text": "RG2 and RH2 (10 kohm) set the gain of 2 and let the reference pull the output down or up.",
+   "sheet": "Stage 2"
+  },
+  {
+   "at": [
+    54.5,
+    15
+   ],
+   "wrap": 46,
+   "text": "WHAT IT DOES: the last stage. It decides the final piece, d3, and leaves a residue RES3 that nothing uses; it is the part of VIN the three decisions could not capture.\n\nHOW IT WORKS: CP3 and CN3 compare RES2 with +0.25 V and -0.25 V, a switch picks +1 V, -1 V or 0, and UA3 makes RES3 = 2xRES2 - d3 x 1 V. d3 counts half as much as d2.\n\nWATCH: VIN = -0.9 V arrives as RES2 = -0.6 V, so d3=-1 and RES3 = -0.2 V. VIN = 0.55 V arrives as RES2 = 0.2 V, so d3=0 and RES3 = 0.4 V.",
+   "sheet": "Stage 3"
+  },
+  {
+   "at": [
+    5.75,
+    4.25
+   ],
+   "wrap": 50,
+   "text": "Comparators CP3 and CN3 ask where the input sits: above +0.25 V raises DP3, below -0.25 V raises DN3, in the middle leaves both low.",
+   "sheet": "Stage 3"
+  },
+  {
+   "at": [
+    22,
+    4.25
+   ],
+   "wrap": 52,
+   "text": "Exactly one reference reaches RG3. SP3 closes when DP3 is high and passes +1 V, SN3 closes when DN3 is high and passes -1 V. ZA3 and ZB3 are in series, so both close only when both comparators are low, and then 0 V passes.",
+   "sheet": "Stage 3"
+  },
+  {
+   "at": [
+    51,
+    4.25
+   ],
+   "wrap": 40,
+   "text": "UA3 with RG3 and RH3 (equal) has gain 2: it doubles the input and subtracts the chosen reference.",
+   "sheet": "Stage 3"
+  },
+  {
+   "at": [
+    46.5,
+    19.75
+   ],
+   "wrap": 24,
+   "text": "RG3 and RH3 (10 kohm) set the gain of 2 and let the reference pull the output down or up.",
+   "sheet": "Stage 3"
   }
  ],
  "pwm-dac-second-order-filter-ripple": [
   {
    "at": [
-    -2.75,
-    6.5
+    -15,
+    5.8
    ],
-   "text": "VP is a 20 kHz, 30 % PWM wave (0 or 5 V); its\nmean is 1.5 V."
+   "wrap": 46,
+   "text": "WHAT IT DOES: turns a digital pulse train into a steady voltage, a cheap DAC. VP is 0 or 5 V at 20 kHz, high 30 % of the time, so its average is 1.5 V. A low-pass filter (passes slow changes, blocks fast ones) keeps that average and removes the 20 kHz.\n\nHOW IT WORKS: R1 and C1 (corner 1 kHz) charge a little on each pulse, so V rc sits near 1.5 V but wobbles. The Sallen-Key filter (R2, R3, C2, C3, buffer U1) has the same corner but is second order: C2 feeds the output back into the RC chain, so the cutoff is twice as steep.\n\nWATCH: V rc swings 1.34 to 1.67 V (0.33 V); V sk ripples only 0.013 V, 26 times less, but overshoots to 1.57 V at the start and settles in about 1 ms.\n\nTRY: VP width 25 us (50 % duty): both outputs go to 2.5 V."
+  },
+  {
+   "at": [
+    -1.3,
+    14
+   ],
+   "wrap": 34,
+   "text": "VP is the digital signal: 0 or 5 V, 20 kHz, high for 30 % of each cycle. Its average is 1.5 V, the number the filters should recover."
   },
   {
    "at": [
     14.5,
     11.25
    ],
-   "text": "R1 (15.9 kΩ) and C1 (10 nF): first-order low-\npass at 1 kHz. RC still shows ripple (26 dB\ndown at 20 kHz)."
+   "wrap": 42,
+   "text": "R1 and C1 form a first-order filter. C1 charges and discharges a little with each pulse, so V rc follows the average but keeps a ripple of 0.33 V."
   },
   {
    "at": [
     6,
     30.5
    ],
-   "text": "R2, R3 (10 kΩ), C2 (22.5 nF), C3 (11.25 nF) and\nU1: Sallen-Key low-pass, Butterworth: -3 dB at 1 kHz.\nSK ripple is 52 dB down at 20 kHz."
+   "wrap": 40,
+   "text": "The Sallen-Key stage: R2 and R3 pass the signal on, C3 smooths it, and C2 feeds the output back to sharpen the cutoff. U1 is a buffer, so V sk can drive a load."
   },
   {
    "at": [
     15,
     19
    ],
-   "text": "Mean of both outputs = 5 V x 0.3 = 1.5 V. V rc shows the 20\nkHz ripple, V sk almost none.",
+   "wrap": 58,
+   "text": "Both outputs average 1.5 V, but V rc still shows the 20 kHz ripple and V sk almost none.",
    "replace": "Mean of both outputs = 5 V x 0"
   }
  ],
  "r2r-current-mode-dac-4bit-opamp": [
   {
    "at": [
-    4.75,
-    13.25
+    32.9,
+    27.3
    ],
-   "text": "CNT counts at 1 kHz; Q0..Q3 are the code.\nIV0..IV3 invert each bit."
+   "wrap": 60,
+   "text": "WHAT IT DOES: turns the counter's 4-bit code into a voltage, 0.2 V per count. The output is negative: 0 down to -3.0 V.\n\nHOW IT WORKS: an R-2R ladder (open its sheet) splits the 3.2 V reference into four currents that halve at every leg: 160, 80, 40 and 20 uA, one per bit. A switch pair per bit sends that leg's current either into the op-amp's virtual ground VG (bit = 1) or into real ground (bit = 0). The op-amp holds VG at 0 V by pushing the summed current through RF, so VOUT = -RF x (sum of the leg currents) = -3.2 V x code/16. Both switch positions are at 0 V, so the ladder always sees the same voltages and nothing has to settle when a bit flips. That is the point of current-mode.\n\nWATCH: VOUT steps down 0.2 V every millisecond to -3.0 V at code 15, then returns to 0.\n\nTRY: set VR to 1.6 V. Each count now gives 0.1 V, and code 15 gives -1.5 V.",
+   "replace": "Leg k carries Vref"
   },
   {
    "at": [
-    41,
-    22.25
+    4,
+    11
    ],
-   "text": "Sheets: the R-2R ladder (VREF 3.2 V) and the\nleg switches. Leg currents are Vref / 2R =\n160, 80, 40 and 20 µA."
+   "wrap": 30,
+   "text": "CNT counts the 1 kHz clock into a 4-bit code Q0 (1s) to Q3 (8s). The inverters make NQ0 to NQ3, so every leg switch pair gets a bit and its opposite."
   },
   {
    "at": [
     28.5,
     23.75
    ],
-   "text": "U1 and RF (10 kΩ) sum the leg currents into\nVOUT = -3.2 V x code / 16: 0.2 V per count."
+   "wrap": 42,
+   "text": "U1 keeps VG at 0 V by pushing the summed leg current through RF (10 kohm): VOUT = -RF x I. 160 uA alone gives -1.6 V, the 8s bit's share."
   },
   {
-   "sheet": "R-2R ladder",
+   "at": [
+    41.2,
+    11.6
+   ],
+   "wrap": 40,
+   "text": "The ladder sheet turns VREF into four currents, each half the one before."
+  },
+  {
+   "at": [
+    41,
+    22.25
+   ],
+   "wrap": 40,
+   "text": "The switch sheet sends each current to VG or to ground, depending on its bit."
+  },
+  {
    "at": [
     5,
-    4.25
+    0.5
    ],
-   "text": "R-2R ladder from VREF: RL3..RL0 (20 kΩ) are\nthe 2R legs, RS3..RS1 (10 kΩ) the R rungs, RTM\n(20 kΩ) the termination."
+   "wrap": 90,
+   "text": "WHAT IT DOES: splits VREF into four currents, each half the one before: 160, 80, 40 and 20 uA.\n\nHOW IT WORKS: each 2R leg (RL3 to RL0, 20k) ends at a node held at 0 V, so its current is the voltage at its top divided by 20k. Looking right from any junction the rest of the ladder is equivalent to 20k, so the arriving current splits equally between the leg and the rest. Junction voltages therefore halve at each step (3.2, 1.6, 0.8 and 0.4 V) and so do the leg currents.\n\nWATCH: RL3, RL2, RL1 and RL0 carry 160, 80, 40 and 20 uA.",
+   "sheet": "R-2R ladder"
   },
   {
-   "sheet": "Leg switches",
+   "at": [
+    5,
+    19.4
+   ],
+   "wrap": 52,
+   "text": "Each leg ends at L3 to L0, where the switches send its current to the op-amp or to ground, both at 0 V.",
+   "sheet": "R-2R ladder"
+  },
+  {
+   "at": [
+    27,
+    19.4
+   ],
+   "wrap": 50,
+   "text": "RS3 to RS1 (10k) pass the rest on, and RTM (20k) ends the last section so it too looks like 20k.",
+   "sheet": "R-2R ladder"
+  },
+  {
    "at": [
     6.75,
     1
    ],
-   "text": "SA3..SA0 connect a leg to the op-amp virtual\nground (VG) when its bit is 1, SB3..SB0 to\nground when it is 0. Both sit at 0 V, so the\nladder voltages never move."
+   "wrap": 90,
+   "text": "WHAT IT DOES: lets each bit steer its ladder leg to the op-amp or to ground.\n\nHOW IT WORKS: for bit k, SAk connects leg Lk to VG, the op-amp's virtual ground, while Qk is high; SBk connects Lk to ground while the inverted bit NQk is high. Exactly one of the pair is closed. VG is held at 0 V by the op-amp's feedback and ground is 0 V, so the leg sees 0 V either way: the ladder current does not change when a bit flips, and there is nothing to settle and no glitch from the ladder.\n\nWATCH: at code 0001 SA0 and SB3, SB2 and SB1 are closed; the 20 uA of leg 0 goes to VG and the other legs' currents go to ground.",
+   "sheet": "Leg switches"
+  },
+  {
+   "at": [
+    6.75,
+    16.3
+   ],
+   "wrap": 90,
+   "text": "Top row, SA3 to SA0: closed when the bit is 1, so the leg's current flows into the op-amp.",
+   "sheet": "Leg switches"
+  },
+  {
+   "at": [
+    6.75,
+    19.6
+   ],
+   "wrap": 90,
+   "text": "Bottom row, SB3 to SB0: closed when the bit is 0, so the leg's current is sent to ground instead.",
+   "sheet": "Leg switches"
   }
  ],
  "r2r-dac-8bit-counter-ramp": [
   {
    "at": [
-    -6.25,
-    15.25
+    -9.2,
+    24
    ],
-   "text": "U1 (CD4040) counts the 100 kHz clock; B0..B7\ndrive the ladder."
+   "wrap": 46,
+   "text": "WHAT IT DOES: counts a clock and turns the count into a voltage: a 256-step staircase from 0 to 4.98 V, 19.5 mV per step.\n\nHOW IT WORKS: counter U1 (CD4040) adds one to the 8-bit number B7..B0 on each 100 kHz clock pulse. The R-2R ladder, made of only two values (R = 100k, 2R = 200k), turns the bits into a voltage: from any node, the ladder to its left and to its right each look like 2R, so the voltage halves at each step along it. B7 is worth 2.5 V, B6 1.25 V, down to B0 at 19.5 mV, so VOUT = 5 V x code/256. U2 repeats it so the ladder is not loaded.\n\nWATCH: VOUT climbs one step per 10 us to 4.98 V; the step 127 to 128 is a bit small, 15.5 mV.\n\nTRY: RL7 = 202k (1 % too big): the step at 127 to 128 reverses, by 9.2 mV.",
+   "replace": "R-2R ladder: R = 100 k, 2R = 200 k"
   },
   {
    "at": [
-    -5.75,
-    17
+    -9.2,
+    13
    ],
-   "text": "RL0..RL7 (200 kΩ) are the 2R legs, RS1..RS7\n(100 kΩ) the R rungs, RT (200 kΩ) the\ntermination. Each bit counts half of the one\nabove."
+   "wrap": 46,
+   "text": "U1 counts the 100 kHz clock in binary. B0 is the 1s bit and B7 the 128s bit; the bits drive the ladder."
   },
   {
    "at": [
-    55.5,
-    25.75
+    -9.2,
+    17.5
    ],
-   "text": "U2 buffers the high-impedance ladder. VOUT is\na 256-step staircase, 19.5 mV per step."
+   "wrap": 46,
+   "text": "RL0 to RL7 (200k) are the 2R legs, one per bit. RS1 to RS7 (100k) are the R rungs, and RT (200k) ends the ladder. Each bit counts half as much as the one above it."
+  },
+  {
+   "at": [
+    44,
+    19.5
+   ],
+   "wrap": 26,
+   "text": "U2 repeats the ladder voltage without loading it. VOUT is the 256-step staircase, 19.5 mV per step."
   }
  ],
  "r2r-dac-8bit-msb-resistor-mismatch": [
   {
    "at": [
-    -6.25,
-    15.25
+    -9.2,
+    24
    ],
-   "text": "Same 8-bit ladder as the counter DAC, driven\nby U1 (CD4040) at 100 kHz."
+   "wrap": 46,
+   "text": "WHAT IT DOES: the same 8-bit ladder DAC, but RL7, the top bit's leg, is 0.5 % too large (201k). It shows why the biggest bit's resistor must be the most accurate.\n\nHOW IT WORKS: from 127 (0111 1111) to 128 (1000 0000) the top bit turns on and the seven lower bits turn off. The step should be one LSB (19.5 mV, the smallest step): the top bit's weight (128 LSB) minus the others' (127 LSB), a small difference of two big numbers. A 0.5 % error in the top bit's weight is 0.64 LSB, so it eats most of that LSB: the step shrinks to 3.1 mV, a DNL (differential nonlinearity, how far a step is from 1 LSB) of -0.84 LSB. Other steps stay near 19.6 mV.\n\nWATCH: at about 1.28 ms, mid-staircase, the step 127 to 128 is only 3.1 mV, almost flat.\n\nTRY: RL7 = 202k (1 %): the step reverses, by 9.2 mV. RL7 = 200k: it returns to 15.5 mV.",
+   "replace": "RL7 = 201 k instead of 200 k"
   },
   {
    "at": [
-    55.5,
-    19
+    -9.2,
+    13
    ],
-   "text": "RL7 (the MSB leg) is 201 kΩ instead of 200 kΩ:\n0.5 % high. Step 127 to 128 shrinks from 19.5\nmV to 3.1 mV, DNL about -0.84 LSB. Other steps\nstay near 19.5 mV."
+   "wrap": 46,
+   "text": "The same ladder as the counter DAC, driven by U1 (CD4040) counting the 100 kHz clock."
+  },
+  {
+   "at": [
+    44,
+    17.7
+   ],
+   "wrap": 26,
+   "text": "RL7 is the top bit's 2R leg: 201k instead of 200k, 0.5 % high. That makes the 127 to 128 step 3.1 mV instead of about 19.5 mV."
+  },
+  {
+   "at": [
+    44,
+    21.6
+   ],
+   "wrap": 26,
+   "text": "U2 repeats the ladder voltage without loading it."
   }
  ],
  "resistor-string-dac-3bit-decoder": [
   {
    "at": [
-    4.25,
-    13.25
+    34.2,
+    31.8
    ],
-   "text": "CNT counts the 1 kHz clock (C0..C2); U1\n(74HC138) turns it into one-hot Y0..Y7, active\nlow."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns a 3-bit count into one of eight voltages, 0, 0.625, 1.25 ... 4.375 V, evenly spaced 0.625 V (5 V / 8) apart.\n\nHOW IT WORKS: eight equal 10k resistors in series between VREF (5 V) and ground divide the 5 V into taps from 0 V at the bottom to 4.375 V at the top. The counter CNT counts 0 to 7 on the 1 kHz clock, and the 74HC138 decoder U1 (a chip that turns a 3-bit number into 'one of eight' lines) pulls exactly one of Y0 to Y7 low. Each of the eight analog switches closes when its Y line is low, so exactly one tap is joined to TAP. The follower U2 copies TAP to VOUT, because the string is high-resistance and a load would pull the tap down. The DAC is monotonic by construction: a higher code always picks a tap higher up the string, so the output cannot go down.\n\nWATCH: VOUT climbs 0.625 V every millisecond to 4.375 V, then falls back to 0 as the count wraps.\n\nTRY: set RS3 to 11k. The taps become 0.617, 1.235, 1.852, 2.531 ... V, no longer evenly spaced, but every code is still above the one before it. (VR = 2.5 V halves all steps to 0.3125 V.)",
+   "replace": "The tap k is T0 = 0 V ... T7 ="
   },
   {
    "at": [
-    34.5,
-    32
+    4.25,
+    13.25
    ],
-   "text": "U2 buffers the selected tap TAP into VOUT."
+   "wrap": 34,
+   "text": "CNT counts the 1 kHz clock as a 3-bit number, C0 to C2, 0 to 7. U1 decodes it: exactly one of Y0 to Y7 goes low, the one that matches the count."
+  },
+  {
+   "at": [
+    52.2,
+    17
+   ],
+   "wrap": 28,
+   "text": "U2 copies the selected tap to VOUT. The string has high resistance, so without it a load would pull the tap voltage down."
   },
   {
    "at": [
     48.25,
     5.25
    ],
-   "text": "Two sheets: the string RS0..RS7 (10 kΩ each)\ngives eight taps 0 to 4.375 V, and the switch\ntree S0..S7 picks one."
+   "wrap": 46,
+   "text": "Two sheets: the resistor string makes eight voltages, and the switch tree picks one of them."
   },
   {
-   "sheet": "Resistor string",
    "at": [
-    16.5,
+    49.5,
+    10.75
+   ],
+   "wrap": 30,
+   "text": "The string RS0 to RS7 splits VREF into eight equal steps."
+  },
+  {
+   "at": [
+    49.5,
+    24
+   ],
+   "wrap": 30,
+   "text": "The switches join one tap to TAP, chosen by the decoder outputs Y0 to Y7."
+  },
+  {
+   "at": [
+    22,
     7
    ],
-   "text": "RS0..RS7 (10 kΩ) in series from VREF (5 V) to\nground: taps T1..T7 at 0.625 V steps. T0 is\nground."
-  },
-  {
-   "sheet": "Switch tree",
-   "at": [
-    -3.75,
-    8.25
-   ],
-   "text": "S0..S7 each connect one tap to TAP. Switch k\ncloses when decoder output Yk is low, so\nexactly one is on."
+   "wrap": 90,
+   "text": "WHAT IT DOES: divides VREF into eight equal steps.\n\nHOW IT WORKS: eight equal resistors RS0 to RS7 (10k) sit in series between VREF (5 V) and ground, so the same 62.5 uA flows through all of them and each drops 0.625 V. The junctions between them are the taps, T1 at 0.625 V up to T7 at 4.375 V; T0, the bottom, is ground. Because the resistors are equal the taps are evenly spaced whatever their size, and a small mismatch only nudges a tap instead of making it jump past its neighbour.\n\nWATCH: every resistor shows 625 mV and 62.5 uA.",
+   "sheet": "Resistor string"
   },
   {
    "at": [
-    20.5,
-    33
+    3,
+    14
    ],
-   "text": "The tap k is T0 = 0 V ... T7 = 4.375 V; switch k closes when\ndecoder output Yk is low (control = VCC - Yk).",
-   "replace": "The tap k is T0 = 0 V ... T7 ="
+   "wrap": 40,
+   "text": "The resistors are chained by labels: T1 is the top of RS0 and the bottom of RS1, and so on up to VREF.",
+   "sheet": "Resistor string"
+  },
+  {
+   "at": [
+    -29,
+    7.5
+   ],
+   "wrap": 80,
+   "text": "WHAT IT DOES: connects exactly one of the eight taps to TAP.\n\nHOW IT WORKS: each switch S0 to S7 closes when its control voltage is high, and the control is wired between VCC and the decoder output Yk, which is active low. So switch k closes only when Yk goes low, which is when the count is k. The decoder pulls just one Y low at a time, so exactly one switch is closed. S0 joins ground (T0) to TAP and the others join T1 to T7.\n\nWATCH: with the count at 1, S1 is closed and TAP sits at 0.625 V; the other seven are open.",
+   "sheet": "Switch tree"
   }
  ],
  "sample-and-hold-acquisition-time-error": [
   {
    "at": [
+    5,
+    -5.5
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows why a sample-and-hold (a circuit that grabs the input voltage at one instant and keeps it steady while an ADC measures it) needs enough time to acquire the input. If the switch opens too soon, the hold capacitor has not yet reached the input and the held value is wrong.\n\nHOW IT WORKS: while SAMPLE is high, switch S1 (1 kohm when closed) connects the input to the hold capacitor CH (1 nF). CH charges through S1 like any RC circuit, with a time constant of 1 kohm x 1 nF = 1 us, so after a time t it has covered the fraction 1-e^(-t/tau) of the way to the input. When SAMPLE falls, S1 opens and CH keeps whatever it reached, and U1 repeats that voltage at OUT without draining CH. Each 60 us test first empties CH (input 0 V, switch closed for 15 us), then the input jumps to 2 V and the switch closes for only 1, 2 or 5 us.\n\nWATCH: V out holds 1.264 V after 1 us (a 0.736 V error, 2 V x e^-1), 1.729 V after 2 us (0.271 V) and 1.987 V after 5 us (0.013 V). A 12-bit ADC needs the error below 1/4096 of the range, which takes about 8.3 time constants (ln 4096).\n\nTRY: set S1's ron to 500 ohm. The time constant halves to 0.5 us, and the same three windows now hold 1.729 V, 1.963 V and 1.9999 V.",
+   "replace": "Each 60 us test: acquire 0 V ("
+  },
+  {
+   "at": [
     -6.75,
     8.75
    ],
-   "text": "S1 (1 kΩ) and CH (1 nF) give a 1 µs time\nconstant. V1 jumps by 2 V and SAMPLE opens the\nswitch after 1, 2 or 5 µs."
+   "wrap": 40,
+   "text": "While SAMPLE is high, S1 connects the input to CH and the capacitor charges toward it through 1 kohm. When SAMPLE falls, S1 opens and CH keeps the voltage it reached."
   },
   {
    "at": [
     17.5,
     17.25
    ],
-   "text": "U1 buffers the held voltage CH to OUT. Error\nleft: 2 V x e^(-t/tau) = 0.736, 0.271 and\n0.013 V."
+   "wrap": 44,
+   "text": "U1 repeats the voltage on CH at OUT without drawing current from it, so the held value does not leak away into a load."
   },
   {
    "at": [
-    8.5,
-    25
+    -6.75,
+    22
    ],
-   "text": "Each 60 us test: acquire 0 V (16 us), then the input jumps to\n2 V and the switch closes for 1, 2 or 5 us. V out is the held\nvalue.",
-   "replace": "Each 60 us test: acquire 0 V ("
+   "wrap": 40,
+   "text": "VS is the sampling clock. High means S1 is closed. The window is 1 us, 2 us or 5 us in the three tests."
   }
  ],
  "sar-adc-4bit-flip-flops-and-gates": [
   {
    "at": [
-    34.5,
-    7
+    -20.7,
+    41
    ],
-   "text": "Three sheets: the sequencer, the trial bits\nand the DAC with its comparator. Each clock\ntests one bit, MSB first."
+   "wrap": 88,
+   "text": "WHAT IT DOES: converts VIN (0 to 5 V) into a 4-bit number B3..B0 by successive approximation. It guesses the bits one at a time, biggest first, and a comparator says after each guess whether the guess is too high. Four clocks give four bits.\n\nHOW IT WORKS: START begins a conversion. The sequencer (flip-flops that pass a single 1 down a line, one step per clock) marks which bit is being tried, S3 first. The trial-bit logic sets that bit to 1 and keeps the bits already decided. The DAC, an R-2R ladder, turns B3..B0 into a voltage VDAC, 0.3125 V per count, and the comparator CMP says whether VIN is above it. If yes the bit stays 1; if no, it is cleared at the next clock, and the next bit is tried. It works like finding a number by halving the range each time.\n\nWATCH: for VIN = 3.1 V the trial codes are 1000 (VDAC 2.5 V, VIN above: keep), 1100 (3.75 V, too high: drop), 1010 (3.125 V, still above 3.1: drop) and 1001 (2.81 V: keep). The result 1001 is 9. The next inputs 0.7, 4.8, 2.3, 3.9 and 1.6 V give 2, 15, 7, 12 and 5.\n\nTRY: set the first VIN level to 3.13 V. It is just above 3.125 V, so the third trial 1010 is kept, the last bit is tried again and the result becomes 1010, which is 10.",
+   "replace": "S3..S0 is the one-hot sequence"
   },
   {
-   "sheet": "Sequencer",
    "at": [
-    4,
-    5.25
-   ],
-   "text": "SQ0..SQ3 (D flip-flops) shift a single 1 down\nthe line when START fires: S3, S2, S1, S0 mark\nwhich bit is being tried."
-  },
-  {
-   "sheet": "Trial bits",
-   "at": [
-    -5.25,
+    -20.7,
     8
    ],
-   "text": "For each bit, A: keep the bit if CMP is high,\nH: hold it after its turn, O: or set it when\nthe previous stage is active; BF3..BF0 store\nthe result."
-  },
-  {
-   "sheet": "DAC and comparator",
-   "at": [
-    -3.25,
-    6.25
-   ],
-   "text": "R-2R ladder (RL0..RL3 20 kΩ, RS1..RS3 10 kΩ,\nRT 20 kΩ) turns B3..B0 into a trial voltage;\nU1 compares it with VIN (CMP)."
+   "wrap": 88,
+   "text": "VCLK is the 10 kHz clock for every flip-flop, so each trial takes 100 us. VST makes a START pulse every 0.8 ms to begin a conversion, and VIN holds a different voltage in each 0.8 ms window: 3.1, 0.7, 4.8, 2.3, 3.9 and 1.6 V."
   },
   {
    "at": [
-    5,
-    43
+    38.3,
+    8.7
    ],
-   "text": "S3..S0 is the one-hot sequencer; D(i) = S(i) AND CMP, or B(i)\nheld, or S(i+1) (set the next trial bit). START clears the\nregister. Conversion of each input takes START plus 4 clocks\n(about 0.5 ms); the result B3..B0 is valid until the next\nSTART.",
-   "replace": "S3..S0 is the one-hot sequence"
+   "wrap": 70,
+   "text": "Sequencer: tells the others which bit is under test, by a single 1 shifting down S3, S2, S1, S0."
+  },
+  {
+   "at": [
+    38.3,
+    27.6
+   ],
+   "wrap": 70,
+   "text": "Trial bits: four flip-flops hold the guess B3..B0. After each comparison they keep or clear the bit just tried and set the next one."
+  },
+  {
+   "at": [
+    38.3,
+    47.8
+   ],
+   "wrap": 70,
+   "text": "DAC and comparator: the ladder turns the guess into VDAC, and U1 says whether VIN is above it (CMP)."
+  },
+  {
+   "at": [
+    4,
+    -1
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: marks which bit is being tried, by passing a single 1 down a line of four flip-flops.\n\nHOW IT WORKS: a D flip-flop copies its D input to its output on every clock edge, so SQ0 to SQ3 form a shift register. START is high for one clock, SQ0 copies it to S3 at the next edge, SQ1 copies S3 to S2 one clock later, and so on to S1 and S0. At any moment at most one of S3..S0 is high, and it tells the trial-bit logic which bit is under test. NS3 to NS0 are the inverted copies.\n\nWATCH: after START, S3 rises first and then S2, S1 and S0 follow one clock (100 us) apart; the 1 is gone after S0.",
+   "sheet": "Sequencer"
+  },
+  {
+   "at": [
+    4,
+    15.5
+   ],
+   "wrap": 90,
+   "text": "SQ0 to SQ3 are the four stages of the shift register. Each Q output is both an S signal and the next stage's input.",
+   "sheet": "Sequencer"
+  },
+  {
+   "at": [
+    14.5,
+    26.5
+   ],
+   "wrap": 60,
+   "text": "IS inverts START into NSTART. The trial-bit logic uses NSTART to stop holding old bits, so a new conversion starts from an empty register.",
+   "sheet": "Sequencer"
+  },
+  {
+   "at": [
+    -14.4,
+    8
+   ],
+   "wrap": 56,
+   "text": "WHAT IT DOES: holds the four bits B3..B0, the current guess, and updates them one bit per clock.\n\nHOW IT WORKS: each bit has three gates and a flip-flop BF (it copies D to Q on each clock edge). A = S AND CMP: it is this bit's turn and the comparator says VIN is above the DAC, so keep the bit. H = NS AND B AND NSTART: not its turn, the bit is already 1 and no START: hold it. O ORs A, H and the previous stage's S (START for B3); the previous S is how the next bit is set to 1 as a new trial. If it is a bit's turn and CMP is low, none of the three is high, so the bit is cleared.\n\nWATCH: for VIN = 3.1 V the bits run 1000, 1100, 1010, 1001 and stay at 1001: B2 and B1 are set as trials and cleared again because 3.75 V and 3.125 V are above VIN.",
+   "sheet": "Trial bits"
+  },
+  {
+   "at": [
+    -14.4,
+    21
+   ],
+   "wrap": 56,
+   "text": "The AND gates A and H on the top rows decide whether each bit is kept or held.",
+   "sheet": "Trial bits"
+  },
+  {
+   "at": [
+    -14.4,
+    29.5
+   ],
+   "wrap": 56,
+   "text": "O combines them with the previous stage's S, so the next bit starts at 1.",
+   "sheet": "Trial bits"
+  },
+  {
+   "at": [
+    -14.4,
+    38.5
+   ],
+   "wrap": 56,
+   "text": "BF3 to BF0 store the new guess on the clock edge. B3 to B0 go to the DAC.",
+   "sheet": "Trial bits"
+  },
+  {
+   "at": [
+    -12.4,
+    6.3
+   ],
+   "wrap": 48,
+   "text": "WHAT IT DOES: turns the guess B3..B0 into a voltage VDAC and compares it with VIN.\n\nHOW IT WORKS: an R-2R ladder (a 20k leg per bit, 10k rungs and a 20k end resistor RT) makes each bit worth half the one above: B3 adds 2.5 V, B2 1.25 V, B1 0.625 V and B0 0.3125 V, so VDAC is about 5 V x code/16. Comparator U1 sets CMP high when VIN is above VDAC, and that tells the trial-bit logic to keep the bit it just tried.\n\nWATCH: for VIN = 3.1 V, VDAC (N3) visits 2.50, 3.75, 3.12 and 2.81 V, and CMP goes high, low, low, high.",
+   "sheet": "DAC and comparator"
+  },
+  {
+   "at": [
+    29.3,
+    9.8
+   ],
+   "wrap": 60,
+   "text": "U1 compares VIN with the ladder voltage N3. CMP is high when VIN is higher, which makes the logic keep the bit just tried.",
+   "sheet": "DAC and comparator"
+  },
+  {
+   "at": [
+    29.3,
+    31.9
+   ],
+   "wrap": 60,
+   "text": "The ladder: each bit drives a 20k leg; the 10k rungs and the 20k end resistor RT make each bit worth half the one above it.",
+   "sheet": "DAC and comparator"
   }
  ],
  "sar-adc-8bit-controller-and-r2r-dac": [
   {
    "at": [
-    -5.75,
-    25
+    -10.6,
+    7.6
    ],
-   "text": "U2 is the SAR controller (200 kHz): it tries\nB7 first, then lower bits, and keeps or drops\neach according to CMP. The result R7..R0 is\nlatched after the eighth comparison."
+   "wrap": 52,
+   "text": "WHAT IT DOES: converts VIN (0 to 5 V) into an 8-bit number, 0 to 255, 19.5 mV per code, by successive approximation: it tries one bit at a time, biggest first, and keeps the bit if the guess is not too high. Eight comparisons give eight bits.\n\nHOW IT WORKS: controller U2 (a logic block on a 200 kHz clock) starts with B7 = 1, trial code 10000000. The R-2R ladder turns the code into VDAC (2.5 V) and comparator U1 raises CMP if VIN is above it. CMP high: keep the bit; low: drop it. Then the next bit is tried, halving the range each time. After the eighth comparison the answer is copied to R7..R0. A conversion takes 10 clocks, 50 us.\n\nWATCH: for VIN = 1.30 V the trials are 2.5 V (drop B7), 1.25 V (keep B6), 1.875, 1.563, 1.406, 1.328 V (drop), 1.289 V (keep B1), 1.309 V (drop B0): 01000010 = 66. The next inputs give 190, 20 and 255.\n\nTRY: set the first VIN level to 2.6 V: the result is 133.",
+   "replace": "Controller outputs: trial code"
   },
   {
    "at": [
-    12.75,
-    6.25
+    -10.6,
+    38.5
    ],
-   "text": "R-2R ladder: RL0..RL7 (200 kΩ), RS1..RS7 (100\nkΩ), RT (200 kΩ) turns B7..B0 into VDAC."
+   "wrap": 52,
+   "text": "U2 holds the trial code B7..B0 (sent to the ladder), reads CMP at every clock and keeps or drops the bit just tried. The result register R7..R0 changes only after the eighth comparison, so it shows a steady answer."
+  },
+  {
+   "at": [
+    12.5,
+    11.7
+   ],
+   "wrap": 33,
+   "text": "R-2R ladder: RL (200k) are the 2R legs, RS (100k) the rungs, RT (200k) the end. Each bit counts half as much as the one above, so VDAC = 5 V x code/256."
   },
   {
    "at": [
     45.75,
     52
    ],
-   "text": "U1 compares VIN with VDAC and returns CMP to\nthe controller."
-  },
-  {
-   "at": [
-    5,
-    8
-   ],
-   "text": "Controller outputs: trial code B7..B0 (to the ladder) and\nresult register R7..R0 (updated after the eighth comparison).\nA conversion takes 10 clocks of 200 kHz (50 us). The result\nfor VIN = 1.30 V is floor(1.30 / 5 x 256) = 66.",
-   "replace": "Controller outputs: trial code"
+   "wrap": 46,
+   "text": "U1 compares VIN with VDAC. CMP is high when VIN is higher, which tells U2 to keep the bit it just tried."
   }
  ],
  "sigma-delta-adc-counter-decimator": [
   {
    "at": [
-    6.25,
-    9.25
+    -5,
+    6.0
    ],
-   "text": "R1 and C1 feed U1, an integrator (INT) around\nVM (2.5 V). R2 feeds back the 1-bit result\nfrom FF."
+   "wrap": 46,
+   "text": "WHAT IT DOES: converts VIN (0 to 5 V) into a number by making a fast 1-bit stream (a sigma-delta modulator) and counting it: each ms the 8-bit result is 256 x VIN/5.\n\nHOW IT WORKS: integrator U1 (adds up current into a slow voltage INT) gets a current from VIN through R1 and one from the 1-bit feedback BIT through R2. At each 256 kHz clock tick comparator U2 checks INT and flip-flop FF stores the answer as BIT: INT above 2.5 V makes BIT 5 V, pushing INT down; below, BIT is 0 V and INT rises. So the currents cancel and BIT is low for VIN/5 of the time. Counter U3 counts the low ticks for 256 ticks, then VRS clears it.\n\nWATCH: BIT is high 71 %, 45 % and 18 % of the time at 1, 2.5 and 4 V.\n\nTRY: hold VIN at 2 V: the count settles at 102.",
+   "replace": "Zeros of the bit stream are co"
+  },
+  {
+   "at": [
+    9.4,
+    9.4
+   ],
+   "wrap": 36,
+   "text": "R1 turns VIN into a current into U1 and C1; R2 does the same for the feedback bit BIT. U1 is an integrator around VM (2.5 V), so INT rises when BIT is low and falls when BIT is high."
   },
   {
    "at": [
     26.5,
     38.5
    ],
-   "text": "U2 (comparator) and FF (flip-flop, 256 kHz)\nturn INT into the bit stream BIT."
+   "wrap": 44,
+   "text": "U2 asks every clock tick whether INT is above 2.5 V, and FF holds the answer for the next tick as BIT. That is a 1-bit converter running at 256 kHz."
   },
   {
    "at": [
     31.75,
     18.25
    ],
-   "text": "NK and AG gate the clock so U3 (CD4040) counts\nthe zeros without glitches; VRS clears it\nevery 1 ms (256 clocks). B7..B0 is the result."
-  },
-  {
-   "at": [
-    28.5,
-    26.5
-   ],
-   "text": "Zeros of the bit stream are counted (gated with the inverted\nclock to avoid glitches); RST clears the counter every 1 ms.\nRead B7..B0 at the end of each 1 ms window: about 256 x Vin /\n5 V.",
-   "replace": "Zeros of the bit stream are co"
+   "wrap": 44,
+   "text": "NK and AG pass the clock to U3 only when BIT is low, so U3 counts the zeros. NK inverts the clock so the gating does not glitch. VRS clears U3 every 1 ms."
   }
  ],
  "single-slope-adc-integrator-ramp-counter": [
   {
    "at": [
+    30,
+    32.9
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: measures VIN by timing how long a ramp takes to reach it, a single-slope ADC. The count is 20 per volt, so 1.30, 3.70, 0.40 and 4.90 V give 26, 74, 8 and 98.\n\nHOW IT WORKS: integrator U1 (an op-amp with C1 in its feedback) turns the steady current from -1 V through R1 (100 uA) into a ramp, RAMP, that rises exactly 1 V per millisecond (100 uA into 100 nF). Comparator U2 watches RAMP and VIN, and CMP stays low until RAMP passes VIN. NC and AG let the 20 kHz clock reach counter U3 only while CMP is low, so U3 counts clock pulses for as long as the ramp is below VIN: 20 pulses per ms and 1 ms per volt give N = 20 x VIN. Every 6 ms the pulse VCL clears the counter and, through SR, shorts C1 so the ramp starts again from zero.\n\nWATCH: for VIN = 1.30 V, RAMP crosses it 1.5 ms into the cycle (0.2 ms clear pulse plus 1.3 ms) and CMP goes high; B7..B0 hold 26. The next cycles end at 74, 8 and 98.\n\nTRY: set R1 to 20k. The ramp now rises only 0.5 V per ms, so 1.30 V takes twice as long and the count doubles to 52. The result depends on R1, C1 and the clock, which is the weakness of this converter.",
+   "replace": "RAMP rises 1 V per ms after th"
+  },
+  {
+   "at": [
     6,
     11.25
    ],
-   "text": "VR (-1 V) into R1 (10 kΩ) and C1 (100 nF)\nmakes RAMP climb 1 V per ms. SR resets C1 at\nthe start of each 6 ms cycle."
+   "wrap": 52,
+   "text": "The reference VR (-1 V) pushes 100 uA through R1 into the integrator U1 and C1 (100 nF), so RAMP climbs 1 V per ms. SR shorts C1 at the start of each 6 ms cycle so every ramp starts from 0 V."
   },
   {
    "at": [
     28.5,
-    20.25
+    19.6
    ],
-   "text": "U2 compares RAMP with VIN. While the ramp is\nbelow VIN, AG lets the 20 kHz clock through to\nthe counter U3 (CD4040): 20 counts per volt."
+   "wrap": 72,
+   "text": "U2 compares RAMP with VIN. While the ramp is below VIN, the inverter NC and the AND gate AG let the 20 kHz clock through to the counter U3 (CD4040). When the ramp passes VIN the clock is blocked and U3 holds the count."
   },
   {
    "at": [
-    29.5,
-    30
+    7,
+    40.5
    ],
-   "text": "RAMP rises 1 V per ms after the 0.2 ms clear pulse. The\ncounter counts 20 kHz clocks until RAMP passes VIN: N = 20 x\nVIN.",
-   "replace": "RAMP rises 1 V per ms after th"
+   "wrap": 60,
+   "text": "VCLK is the 20 kHz counting clock, VCL the 6 ms clear pulse, and VIN the voltage to measure: 1.3, 3.7, 0.4 and 4.9 V, one per 6 ms cycle."
   }
  ],
  "thermometer-coded-dac-3bit-unary-current-cells": [
   {
    "at": [
+    -5,
+    29.2
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns a 3-bit code into a voltage, 0.1 V per count, using seven identical 1 mA current cells instead of binary-weighted ones. Code N turns on exactly N cells, so the output is N mA through 100 ohm: 0.1 V x N.\n\nHOW IT WORKS: the counter CNT gives a 3-bit code Q2 Q1 Q0, 0 to 7. The decoder sheet (a few gates) turns it into a thermometer code: seven lines T1 to T7 where code N makes T1 to TN high and the rest low, like mercury in a thermometer. Each cell is a 1 mA current source with two switches. When its T line is high the cell sends its current through RO (OUT); otherwise it sends it through RD (DUMP), where it is thrown away but keeps the load on the sources constant (V dump = 0.7 V minus V out). Each step up in code adds exactly one cell, so the output can never fall, and the big step from code 3 to 4 changes just one cell, where a binary DAC would flip three bits at once, so it glitches less.\n\nWATCH: V out climbs 0.1 V per ms from 0.1 V to 0.7 V (codes 1 to 7) and returns to 0 at code 0, while V dump moves the other way. At code 3 only T1, T2 and T3 are high.\n\nTRY: set RO to 200 ohm. Each cell now gives 0.2 V and code 7 gives 1.4 V.",
+   "replace": "Code N turns on T1..TN"
+  },
+  {
+   "at": [
     -2.5,
     18.25
    ],
-   "text": "CNT counts at 1 kHz. Q0..Q2 are the 3-bit\ncode."
+   "wrap": 34,
+   "text": "CNT counts the 1 kHz clock into a 3-bit code Q0 (1s), Q1 (2s) and Q2 (4s), from 0 to 7. The code goes to the decoder sheet."
   },
   {
    "at": [
-    1.75,
+    -2.8,
     8.75
    ],
-   "text": "RO and RD (100 Ω): V out = 0.1 V x code, V\ndump takes the rest."
+   "wrap": 38,
+   "text": "RO and RD (100 ohm) turn current into voltage. Cells sent to OUT flow through RO, so V out = 0.1 V x code; the rest flows through RD."
   },
   {
    "at": [
-    24,
-    33.75
+    40.1,
+    22.6
    ],
-   "text": "Three sheets: the decoder, then the 1 mA cells\nT1..T7."
+   "wrap": 44,
+   "text": "Decoder: turns Q2 Q1 Q0 into the thermometer lines T1 to T7."
   },
   {
-   "sheet": "Thermometer decoder",
    "at": [
     -10.25,
     8
    ],
-   "text": "Gates turn the code Q2 Q1 Q0 into T1..T7: code\nN turns on exactly T1 to TN."
+   "wrap": 44,
+   "text": "WHAT IT DOES: turns the 3-bit code into seven thermometer lines T1 to T7: code N makes T1 to TN high and the rest low.\n\nHOW IT WORKS: line Tk must be high when the code is k or more, and each gate finds that from the bits. T1 = Q0 OR Q1 OR Q2: any bit set means the code is 1 or more. T2 = Q1 OR Q2. T3 = Q2 OR (Q1 AND Q0), where G3A makes Q1 AND Q0. T4 = Q2 alone, since 4 is the top bit. T5 = Q2 AND (Q1 OR Q0), where G5A makes the OR. T6 = Q2 AND Q1, and T7 = Q2 AND Q1 AND Q0.\n\nWATCH: at code 3 (Q1 and Q0 high) T1, T2 and T3 are high and T4 to T7 are low.",
+   "sheet": "Thermometer decoder"
   },
   {
-   "sheet": "Current cells 1-3",
+   "at": [
+    -10.25,
+    39
+   ],
+   "wrap": 55,
+   "text": "G3A (Q1 AND Q0) and G5A (Q1 OR Q0) are helper gates: T3 and T5 are built on them.",
+   "sheet": "Thermometer decoder"
+  },
+  {
    "at": [
     -4.75,
     8.5
    ],
-   "text": "Each cell is a 1 mA source I1..I3 with two\nswitches: SO sends it to OUT when its T is\nhigh, SD to DUMP when low."
+   "wrap": 36,
+   "text": "WHAT IT DOES: three of the seven 1 mA cells; the other four are on the next two sheets. Each one sends its current to OUT when it is on and to DUMP when it is off.\n\nHOW IT WORKS: current source Ik always pushes 1 mA. While the thermometer line Tk is high, switch SOk is closed and the current goes to OUT, the output resistor RO, while the inverter NTk keeps SDk open. When Tk goes low SOk opens and SDk closes, and the current goes to DUMP instead. Either way each source delivers its 1 mA, so the supply current never changes.\n\nWATCH: at code 1, T1 is high so SO1 carries 1 mA, while SD2 and SD3 carry 1 mA each to DUMP.",
+   "sheet": "Current cells 1-3"
   },
   {
-   "sheet": "Current cells 4-5",
    "at": [
-    3.75,
-    5.75
+    -4.75,
+    34
    ],
-   "text": "Cells 4 and 5, same arrangement: SO to OUT, SD\nto DUMP."
+   "wrap": 36,
+   "text": "NT1 to NT3 invert T, so the second switch SD always does the opposite of SO.",
+   "sheet": "Current cells 1-3"
   },
   {
-   "sheet": "Current cells 6-7",
    "at": [
     3.75,
-    5.75
+    4.7
    ],
-   "text": "Cells 6 and 7, same arrangement: SO to OUT, SD\nto DUMP."
+   "wrap": 90,
+   "text": "WHAT IT DOES: cells 4 and 5, built like cells 1 to 3.\n\nHOW IT WORKS: cell 4 turns on from code 4 (T4 is Q2) and cell 5 from code 5. Once on, each sends its 1 mA to OUT instead of DUMP.\n\nWATCH: V out gains 0.1 V at each of these codes.",
+   "sheet": "Current cells 4-5"
+  },
+  {
+   "at": [
+    3.75,
+    4.7
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: cells 6 and 7, the last two.\n\nHOW IT WORKS: cell 6 turns on from code 6 and cell 7 only at code 7. With all seven on, 7 mA flows through RO and nothing reaches DUMP.\n\nWATCH: at code 7, V out is 0.7 V and V dump is 0 V.",
+   "sheet": "Current cells 6-7"
   }
  ],
  "tracking-adc-up-down-counter": [
   {
    "at": [
+    27,
+    17.4
+   ],
+   "wrap": 24,
+   "text": "WHAT IT DOES: keeps the code B7..B0 equal to VIN as it moves.\n\nHOW IT WORKS: U1 says whether VIN is above VDAC. Every 2 us U2 adds 1 to the code if so, otherwise subtracts 1. The ladder turns the code into VDAC, so VDAC chases VIN.\n\nWATCH: VDAC stays within 32 mV of the sine.\n\nTRY: set VIN freq to 2 kHz. VDAC lags by up to 1.85 V.",
+   "replace": "The counter code (B7..B0) is the conversion"
+  },
+  {
+   "at": [
     4.25,
     39
    ],
-   "text": "U2 is an up/down counter at 500 kHz: it steps\nits code B7..B0 one count toward VIN every\nclock."
+   "wrap": 50,
+   "text": "U2 is an up/down counter on a 500 kHz clock. It counts up when CMP is high and down when low, one step per clock. One step is one LSB, the smallest step of the 8-bit code: 19.5 mV."
   },
   {
    "at": [
     21.75,
     40
    ],
-   "text": "R-2R ladder (RL0..RL7 200 kΩ, RS1..RS7 100 kΩ,\nRT 200 kΩ) turns the code into VDAC."
+   "wrap": 58,
+   "text": "The R-2R ladder (RL0 to RL7 200k, RS1 to RS7 100k, RT 200k) turns the code into VDAC: each bit counts half as much as the one above."
   },
   {
    "at": [
     44.5,
-    18.25
+    17.6
    ],
-   "text": "U1 compares VIN (500 Hz sine) with VDAC; its\noutput CMP sets the counting direction. Slew\nlimit: 19.5 mV per 2 µs = 9.8 V/ms."
+   "wrap": 44,
+   "text": "U1 compares VIN with VDAC: CMP is high when VIN is higher, so U2 counts up. One step per 2 us limits tracking to 9.8 V/ms."
   }
  ]
 }

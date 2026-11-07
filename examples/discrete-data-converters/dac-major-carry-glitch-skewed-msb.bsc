@@ -56,8 +56,9 @@
     {"label":"B3D","kind":"v","at":[27,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,38],"text":"B3D is the MSB 3 us behind the other bits. At the 7 to 8 step V dac dips to about 0 V for those 3 us: the glitch."},
-    {"kind":"text","at":[4,13],"text":"CNT counts at 10 kHz. B0..B2 reach the ladder\ndirectly. B3 goes through RD (10 kΩ), CD (470\npF) and the Schmitt buffer BD, so it arrives 3\nµs late (B3D).","explain":true},
-    {"kind":"text","at":[39.5,17.25],"text":"Ladder: RL0..RL3 (20 kΩ) and RS1..RS3 (10 kΩ)\nwith RT (20 kΩ) as the R-2R network. VDAC is\nthe ladder output, followed by the buffer U2.","explain":true}
+    {"kind":"text","at":[3,-1],"text":"WHAT IT DOES: shows a flaw of real DACs: when the code goes from 7 to 8 every bit flips at\nonce, and a late bit makes the output spike to a wrong value. The 8s bit is slowed on\npurpose.\n\nHOW IT WORKS: CNT counts 0 to 15 at 10 kHz. B0 to B2 go straight to the R-2R ladder, where\neach bit adds a share of 5 V (0.3125 V for the 1s bit, double for each next bit), so VDAC\nis a staircase. B3 detours through RD, CD and Schmitt buffer BD (snaps cleanly between 0\nand 1), arriving about 4 us late. At 7 (0111) to 8 (1000) the ladder sees 0000 for 4 us,\nso VDAC drops from 2.19 V to 0 V before reaching 2.5 V.\n\nWATCH: at 700 us VDAC falls to 0 V; B3D follows 4.1 us later and VDAC jumps to 2.5 V.\n\nTRY: set RD to 1 ohm. The delay shrinks to 17 ns and the dip to only 1.8 V.","explain":true},
+    {"kind":"text","at":[4,12.5],"text":"B3 takes a deliberate detour. RD and CD (10\nkohm and 470 pF) slow its edge, and the\nSchmitt buffer BD turns the slow slope into\na clean edge, B3D, about 4 us late. This\nimitates a DAC whose bits do not switch\ntogether.","explain":true},
+    {"kind":"text","at":[11.5,29],"text":"CNT counts clock pulses and\nshows the count as four\nbits: B0 (1s) to B3 (8s).","explain":true},
+    {"kind":"text","at":[44.2,11.6],"text":"The R-2R ladder: each bit drives\na 20k leg (RL), and 10k links\n(RS) pass the result along to\nthe output. Every bit counts\nhalf as much as the next one,\nwith RT closing the end. U2\ncopies VDAC without loading the\nladder.","explain":true}
   ]
 }

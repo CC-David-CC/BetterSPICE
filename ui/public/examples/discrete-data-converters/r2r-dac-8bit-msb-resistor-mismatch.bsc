@@ -75,8 +75,9 @@
     {"label":"B0","kind":"v","at":[18,32]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,51],"text":"RL7 = 201 k instead of 200 k. Look at V out around the middle of the staircase: the 127 to 128 step is almost flat."},
-    {"kind":"text","at":[-6.25,15.25],"text":"Same 8-bit ladder as the counter DAC, driven\nby U1 (CD4040) at 100 kHz.","explain":true},
-    {"kind":"text","at":[55.5,19],"text":"RL7 (the MSB leg) is 201 kΩ instead of 200 kΩ:\n0.5 % high. Step 127 to 128 shrinks from 19.5\nmV to 3.1 mV, DNL about -0.84 LSB. Other steps\nstay near 19.5 mV.","explain":true}
+    {"kind":"text","at":[-9.2,24],"text":"WHAT IT DOES: the same 8-bit ladder DAC, but\nRL7, the top bit's leg, is 0.5 % too large\n(201k). It shows why the biggest bit's\nresistor must be the most accurate.\n\nHOW IT WORKS: from 127 (0111 1111) to 128\n(1000 0000) the top bit turns on and the seven\nlower bits turn off. The step should be one\nLSB (19.5 mV, the smallest step): the top\nbit's weight (128 LSB) minus the others' (127\nLSB), a small difference of two big numbers. A\n0.5 % error in the top bit's weight is 0.64\nLSB, so it eats most of that LSB: the step\nshrinks to 3.1 mV, a DNL (differential\nnonlinearity, how far a step is from 1 LSB) of\n-0.84 LSB. Other steps stay near 19.6 mV.\n\nWATCH: at about 1.28 ms, mid-staircase, the\nstep 127 to 128 is only 3.1 mV, almost flat.\n\nTRY: RL7 = 202k (1 %): the step reverses, by\n9.2 mV. RL7 = 200k: it returns to 15.5 mV.","explain":true},
+    {"kind":"text","at":[-9.2,13],"text":"The same ladder as the counter DAC, driven by\nU1 (CD4040) counting the 100 kHz clock.","explain":true},
+    {"kind":"text","at":[44,17.7],"text":"RL7 is the top bit's 2R\nleg: 201k instead of 200k,\n0.5 % high. That makes the\n127 to 128 step 3.1 mV\ninstead of about 19.5 mV.","explain":true},
+    {"kind":"text","at":[44,21.6],"text":"U2 repeats the ladder\nvoltage without loading\nit.","explain":true}
   ]
 }
