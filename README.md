@@ -178,6 +178,8 @@ While the repository is private, a copy needs a read-only token in `update.json`
 
 ## What's new
 
+**0.2.3** (Windows). AI agents connect to the BetterSPICE window also when they run under a packaged app such as Claude, and build the circuit there step by step while you watch. An agent that cannot reach the window says so instead of editing a file nobody sees, and its wires go around other parts' pins instead of through them.
+
 **0.2.2.** The first Mac build, for Apple Silicon, with a Full installer that includes the model library. The Part Wizard offers each of its 132 part types only the packages it really comes in. Any other name can still be typed, and an unusual package saved earlier stays visible with a warning.
 
 **0.2.1.** Updates from inside the app, and patch files. The scope no longer shimmers, and a fast switching signal draws about ten times faster: 12 to 120 frames a second on a synchronous buck at 2560 x 1400, measured in headless Chrome. The Windows setups unpack the model library with their own unpacker.
