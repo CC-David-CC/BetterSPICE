@@ -46,10 +46,11 @@
     {"label":"I diode","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[7,19],"text":"One 20-turn winding, tapped at 10 turns: the input goes on the\nbottom end. While M1 is on, only the lower half carries 12 V.","explain":true},
-    {"kind":"text","at":[10,31],"text":"M1 pulls the tap to ground, 40 %\nof the time. R1 (10 ohm) and C2\n(2.2 nF) damp the tap ringing.","explain":true},
-    {"kind":"text","at":[28,17],"text":"When M1 opens, all 20\nturns carry Vout - Vin\nand D1 conducts. R3 / C3\ndamp ringing across D1.","explain":true},
-    {"kind":"text","at":[32,27],"text":"Vout = 12 V x (1 + 0.4 x 2 / 0.6) = 28\nV. RL (28 ohm) draws 1 A. A plain\nboost would give only 20 V.","explain":true},
-    {"kind":"text","at":[21.5,30],"text":"One winding, two sections (10 + 10 turns): input on the bottom\nend, switch on the tap, diode on the top end. On: only the\nlower half is driven. Off: the whole winding discharges into\nthe output, so the gain is 1 + D n / (1 - D) with n = 2.","explain":true}
+    {"kind":"text","at":[43,9.5],"text":"WHAT IT DOES: a boost converter, 12 V to 27.6 V, whose\ninductor is one winding with a tap in the middle: it gets more\nvoltage from the same duty than a plain boost, which would\nmake only 20 V at 40 %.\n\nHOW IT WORKS: M1 pulls the tap to ground for 4 us of every 10\nus, with the 12 V input on the bottom end. Only the lower 10\nturns carry current: 12 V across them ramps the input current\nup from 1.1 A to 4.4 A. The upper half is on the same core, so\nits 10 turns also show 12 V, and the top end (D1's anode) goes\n12 V below ground: D1 is blocked. When M1 opens, the whole\nwinding discharges into the output through D1, and all 20\nturns carry Vout - Vin. As a transformer it multiplies that by\n2, which is why Vout = 12 V x (1 + 0.4 x 2 / 0.6) = 28 V.","explain":true},
+    {"kind":"text","at":[43,25.5],"text":"WATCH: V tap is 0 V while M1 is on and 20 V after it opens\n(not 28 V: the other half of the winding carries the rest). V\nanode is -12 V, then 28 V. I input ramps 1.1 A to 4.4 A, I\ndiode starts at 2.2 A and falls to 1.2 A. V out settles at\n27.6 V after about 3 ms.\n\nTRY: set VG width to 3 us (30 %). V out falls to 22.0 V (12 V\nx (1 + 0.3 x 2 / 0.7) = 22.3 V).","explain":true},
+    {"kind":"text","at":[10,30.5],"text":"M1 pulls the tap to ground for 40\n% of the time. R1 (10 ohm) and C2\n(2.2 nF) damp ringing on the tap.","explain":true},
+    {"kind":"text","at":[28.3,17],"text":"R3 and C3 damp ringing\nacross D1.","explain":true},
+    {"kind":"text","at":[32,27.3],"text":"C1 holds the output. RL\n(28 ohm) draws 27.6 V /\n28 = 1 A.","explain":true},
+    {"kind":"text","at":[8.2,10.5],"text":"One winding in two sections (10 + 10\nturns): input on the bottom end,\nswitch on the tap, diode on the top\nend. On: only the lower half is\ndriven. Off: the whole winding\ndischarges into the output, so the\ngain is 1 + D n / (1 - D) with n =\n2.","explain":true}
   ]
 }

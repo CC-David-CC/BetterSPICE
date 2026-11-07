@@ -55,10 +55,11 @@
     {"label":"I primary","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[6,36],"text":"The primary is the single winding P1 - P2 (24 turns); the secondary has its centre tap on ground.\nVolt-seconds per half cycle: 24 V x 4 us = 96µVs."},
-    {"kind":"text","at":[29,4],"text":"CA and CB (100 uF) split 48 V\ninto a 24 V midpoint; RA and RB\n(1 Mohm) balance them.","explain":true},
-    {"kind":"text","at":[10,15],"text":"M1 and M2 are each on 4 us\nof 10 us. C3 (1 uF) blocks\nDC: the primary sees +-24 V.","explain":true},
-    {"kind":"text","at":[40,26],"text":"24 turns primary, 12 + 12\nsecondary: +-12 V per half,\nrectified by D1 and D2. R3 /\nC5 and R4 / C6 damp ringing.","explain":true},
-    {"kind":"text","at":[62,24],"text":"Vout = 12 V x 0.8 =\n9.6 V before drops,\n2 A into RL (4.7\nohm).","explain":true}
+    {"kind":"text","at":[6,31.2],"text":"WHAT IT DOES: a half-bridge converter, 48 V to 9.2 V: a transformer-isolated supply in\nwhich two switches take turns driving the primary with +24 V and -24 V, and a\ncentre-tapped secondary rectifies both halves.\n\nHOW IT WORKS: CA and CB split the 48 V into two halves, so the point between them sits\nat 24 V. M1 is on for 4 us: SW is at 48 V and the primary, between SW (through the\nblocking capacitor C3) and the 24 V midpoint, sees +24 V. The 12 + 12 turn secondary\nshows 12 V on each half; D1 conducts and puts 12 V on L1. After a 1 us pause, M2 is on\nfor 4 us: SW is at 0 V, the primary sees -24 V, the other half of the secondary is\npositive and D2 conducts: L1 gets another 12 V pulse. L1 sees 12 V for 8 us of every 10\nus, so Vout = 12 V x 0.8 = 9.6 V ideal, 9.2 V measured. Because the core is driven both\nways, it swings +-0.08 T (the volt-seconds per half cycle are 24 V x 4 us = 96 uVs).","explain":true},
+    {"kind":"text","at":[40,31.2],"text":"WATCH: V sw is a 0 V to 48 V square wave and V primary follows it, with a 1 us\ngap at each edge. I primary swings between -1.4 A and +1.4 A and I L1 between\n1.8 A and 2.1 A. V out overshoots to 9.3 V at 1.2 ms and settles at 9.2 V by 3\nms.\n\nTRY: set the width of VGH and VGL to 2.5 us. V out falls to 5.7 V (ideal 12 V\nx 0.5 = 6 V).","explain":true},
+    {"kind":"text","at":[27.8,24.4],"text":"CA and CB (100 uF) split the\n48 V into two 24 V halves, so\nthe midpoint stays at 24 V. RA\nand RB (1 Mohm) hold it there.","explain":true},
+    {"kind":"text","at":[15.3,23],"text":"M1 and M2 each conduct 4 us in\nevery 10 us, taking turns. VGH\nfloats on SW. C3 (1 uF) blocks DC\nso the primary sees +24 V and -24\nV.","explain":true},
+    {"kind":"text","at":[40,26],"text":"T1: 24 turns primary (one\nwinding), 12 + 12 turns secondary\nwith its centre tap on ground: 12\nV per half. D1 and D2 rectify,\nR3/C5 and R4/C6 damp ringing.","explain":true},
+    {"kind":"text","at":[62,24.4],"text":"L1 and C1 average the\npulses: RL (4.7 ohm)\ndraws 2 A.","explain":true}
   ]
 }

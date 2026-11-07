@@ -58,10 +58,12 @@
     {"label":"I half A","kind":"i","part":"T1","pin":0}
   ],
   "graphics": [
-    {"kind":"text","at":[16,27],"text":"The primary centre is on\n24 V; M1 and M2 each\npull one end to ground\nfor 4 us of 10 us,\nalternating.","explain":true},
-    {"kind":"text","at":[15,12],"text":"R1 / C2 and R2 / C5\n(33 ohm, 2.2 nF)\ndamp the drain\nringing.","explain":true},
-    {"kind":"text","at":[29,22],"text":"10 + 10 turns primary, 20 + 20\nsecondary: 48 V per half. Each drain\nreaches 2 x 24 V = 48 V plus the\nleakage spike.","explain":true},
-    {"kind":"text","at":[47,16],"text":"Vout = 48 V x 0.8 =\n38.4 V before drops:\n1 A into RL (38\nohm).","explain":true},
-    {"kind":"text","at":[24,6.5],"text":"Both windings are centre-tapped: the primary centre on the\nsupply, the secondary centre on ground. The dot is at pin A of\neach; the drains swing to 2 x Vin.","explain":true}
+    {"kind":"text","at":[8,40.4],"text":"WHAT IT DOES: a push-pull converter, 24 V to 38.6 V: two switches take turns pulling the\nends of a centre-tapped primary to ground, so the transformer core is driven in both\ndirections from a single supply.\n\nHOW IT WORKS: the primary centre is tied to 24 V (10 + 10 turns). While M1 is on, drain A\nis at 0 V and 24 V is across its half; the other half is on the same core, so drain B is\npushed up to 48 V (2 x 24 V), which is why each drain must stand twice the supply. The\nsecondary is 20 + 20 turns with its centre on ground, so each half shows 48 V: D1 conducts\nand puts 48 V on L1. After a 1 us gap, M2 does the same with the other half, and D2 gives\nL1 another pulse. L1 sees 48 V for 8 us of every 10: Vout = 48 V x 0.8 = 38.4 V ideal,\n38.6 V measured.","explain":true},
+    {"kind":"text","at":[43,40.4],"text":"WATCH: V drain A and V drain B alternate between 0 V and\n48 V, with spikes to 58 V from leakage, and both sit at\n24 V in the 1 us gaps. V out is 38.6 V (42 V at 0.5 ms,\nthen it comes down) and I L1 runs from 0.81 A to 1.19 A.\n\nTRY: set VGA and VGB width to 2.5 us (25 %). V out falls\nto 24.7 V (ideal 48 V x 0.5 = 24 V).","explain":true},
+    {"kind":"text","at":[16,27],"text":"M1 and M2 each pull one\nend of the primary to\nground for 4 us of every\n10 us, taking turns. The\nprimary centre is on 24\nV.","explain":true},
+    {"kind":"text","at":[15,12],"text":"R1/C2 and R2/C5\n(33 ohm, 2.2 nF)\ndamp the ringing\non the drains.","explain":true},
+    {"kind":"text","at":[29,22],"text":"10 + 10 turns primary, 20 +\n20 turns secondary: 48 V per\nhalf. Each drain reaches 2 x\n24 V = 48 V plus the leakage\nspike.","explain":true},
+    {"kind":"text","at":[47,16],"text":"L1 and C1 average\nthe pulses: 38.6 V\ninto RL (38 ohm), 1\nA.","explain":true},
+    {"kind":"text","at":[24,6.5],"text":"Both windings are centre-tapped: the primary centre on the\nsupply, the secondary centre on ground. The dot is at pin\nA of each winding.","explain":true}
   ]
 }

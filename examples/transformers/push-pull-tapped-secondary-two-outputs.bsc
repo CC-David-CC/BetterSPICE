@@ -61,10 +61,12 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[8,16],"text":"M1 and M2 pull the 10 + 10\nturn primary ends to ground\nin turn, 4 us of 10 us each.","explain":true},
-    {"kind":"text","at":[28,13],"text":"R1 / C2 and R2 / C5\n(33 ohm, 2.2 nF)\ndamp the drain\nringing.","explain":true},
-    {"kind":"text","at":[39,15],"text":"High output: the ends of the\nsecondary (+-24 V) through\nD1 and D2 and L1 (100 uH):\n19.2 V before drops, into 15\nohm.","explain":true},
-    {"kind":"text","at":[39,20],"text":"Low output: the taps (+-12\nV) through D3 and D4 and L2\n(47 uH): 9.6 V before drops,\ninto 9 ohm.","explain":true},
-    {"kind":"text","at":[25.5,29.5],"text":"One secondary, four 5-turn sections, centre tap on ground: the\nends (10 turns) feed the high output through D1 / D2, the taps\n(5 turns) feed the low output through D3 / D4. Both outputs\nare open loop: they share the same volts per turn.","explain":true}
+    {"kind":"text","at":[6,36.5],"text":"WHAT IT DOES: a push-pull converter with one secondary winding that gives two outputs at\nonce, 18.8 V and 9.2 V, from the same 24 V supply: the ends of the winding make the high\noutput, the taps in the middle make the low one.\n\nHOW IT WORKS: M1 and M2 take turns pulling the ends of the 10 + 10 turn primary to\nground, 4 us each, so the core is driven both ways. The secondary is four 5-turn\nsections with the centre on ground. While a switch conducts, every turn carries 24 V /\n10 = 2.4 V, so the winding ends, 10 turns from the centre, show 24 V, and the taps, 5\nturns from the centre, show 12 V. D1 and D2 pass the ends to L1, C1 and the 15 ohm load,\nand D3 and D4 pass the taps to L2, C4 and the 9 ohm load. Each output averages its\npulses over 0.8 of the time: 24 V x 0.8 = 19.2 V and 12 V x 0.8 = 9.6 V ideal, 18.8 V\nand 9.2 V measured.","explain":true},
+    {"kind":"text","at":[39,36.5],"text":"WATCH: V drain A swings 0 V to 48 V (spikes to 53 V).\nThe two rectified nodes are pulse trains: 35 V and 24 V\nhigh. V out 18 V is 18.8 V and V out 9 V is 9.2 V after\nabout 1 ms, with I L1 at 1.26 A and I L2 at 1.03 A.\n\nTRY: set RL2 to 4.5 ohm (twice the load on the 9 V\noutput). V out 9 V drops only to 9.1 V and V out 18 V to\n18.8 V: both outputs follow the same volts per turn.","explain":true},
+    {"kind":"text","at":[8,15.6],"text":"M1 and M2 pull the primary ends to\nground in turn, 4 us of 10 us\neach.","explain":true},
+    {"kind":"text","at":[28,13],"text":"R1/C2 and R2/C5\n(33 ohm, 2.2 nF)\ndamp the drain\nringing.","explain":true},
+    {"kind":"text","at":[39,14.5],"text":"High output: the winding\nends (+-24 V) through D1\nand D2 and L1 (100 uH):\n19.2 V ideal, into 15\nohm.","explain":true},
+    {"kind":"text","at":[39,20],"text":"Low output: the taps\n(+-12 V) through D3 and\nD4 and L2 (47 uH): 9.6 V\nideal, into 9 ohm.","explain":true},
+    {"kind":"text","at":[25.5,29.5],"text":"One secondary of four 5-turn sections with its\ncentre on ground. The ends feed the high output\nthrough D1 and D2, the taps the low one through D3\nand D4. Both are open loop.","explain":true}
   ]
 }
