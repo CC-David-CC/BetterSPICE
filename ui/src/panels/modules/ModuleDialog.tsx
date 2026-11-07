@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import * as C from '@/state/circuit';
 import { closeDialog, showToast } from '@/state/ui';
-import { pinNameProblem, MAX_PIN_NAME, type PinSide } from '@/editor/docops';
+import { pinNameProblem, isGroundName, groundPinProblem, MAX_PIN_NAME, type PinSide } from '@/editor/docops';
 import { DIR_NOTE, type PlanRow } from '@/editor/modules';
 import type { PinDir } from '@/engine/types';
 import { buildTopology } from '@/engine/topology';
@@ -33,9 +33,11 @@ export function ModuleDialog() {
     for (const p of doc.power || []) note(p.net, p.at);
     return byName;
   }, [doc]);
+  const hasGround = useMemo(() => buildTopology(doc).hasGround, [doc]);
   const problem = (r: Row): string => {
     const n = r.name.trim(), bad = pinNameProblem(n);
     if (bad) return bad;
+    if (isGroundName(n) && !(r.net === 0 && hasGround)) return groundPinProblem(n);
     if (rows.some(o => o !== r && o.name.trim() === n)) return `Another pin is already called "${n}": the two nets would join.`;
     const nets = clash.get(n);
     if (nets && [...nets].some(x => x !== r.net && insideNets.has(x)) && !/^(gnd|0)$/i.test(n)) return `A net label or flag called "${n}" names another net inside the selection: pick another name.`;

@@ -70,15 +70,20 @@ test('two pins with one name, an empty name or a bus name are refused', () => {
   assert.equal(pinNameProblem('Ä/Ω-1'), null);
 });
 
-test('a pin cannot be called 0, GND or gnd: the engine reads that label as the main ground and the net would be shorted', () => {
-  for (const n of ['0', 'GND', 'gnd', ' Gnd ']) assert.match(pinNameProblem(n), /ground/, n);
-  assert.equal(pinNameProblem('GND2'), null);
-  assert.equal(pinNameProblem('AGND'), null);
+test('a pin on a net that is not the ground cannot be called 0, GND or gnd: the engine reads that label as the main ground and the net would be shorted', () => {
+  assert.equal(D.isGroundName(' Gnd '), true);
+  assert.equal(D.isGroundName('GND2'), false);
   const d0 = chain();
+  // creating: a spec naming a signal net GND is refused, naming the ground net GND is fine
+  const plan = { pins: [] };
+  subcircuitFromSelection(d0, ['R1'], 'S', undefined, plan);
+  const sig = plan.pins[0].net;
+  assert.throws(() => subcircuitFromSelection(d0, ['R1'], 'S', [{ net: sig, name: 'GND' }, ...plan.pins.slice(1).map(p => ({ net: p.net, name: p.name }))]), /ground name/);
   const m = subcircuitFromSelection(d0, ['R1', 'R2'], 'Two').doc;
   const sh = m.sheets[0];
-  assert.throws(() => applyOp(m, { op: 'modpins', sheet: 'S1', pins: sh.pins.map((p, i) => ({ from: p.name, name: i ? 'GND' : p.name })) }), /ground/);
-  // a sheet that already has a pin of that name (a KiCad import) stays editable: only the name check is skipped for it
+  assert.throws(() => applyOp(m, { op: 'modpins', sheet: 'S1', pins: sh.pins.map((p, i) => ({ from: p.name, name: i ? 'GND' : p.name })) }), /ground name/);
+  assert.throws(() => applyOp(m, { op: 'modpins', sheet: 'S1', pins: [...sh.pins.map(p => ({ from: p.name, name: p.name })), { name: '0', tie: sh.doc.wires[0].slice(0, 2) }] }), /ground name/);
+  // a sheet that already has a pin of that name (a KiCad import) stays editable, and a pin on the ground net itself may be called GND
   const old = JSON.parse(JSON.stringify(m)); old.sheets[0].pins[0].name = 'GND'; old.sheets[0].doc.ports = (old.sheets[0].doc.ports || []).map(q => (q.name === sh.pins[0].name ? { ...q, name: 'GND' } : q));
   assert.doesNotThrow(() => applyOp(old, { op: 'modpins', sheet: 'S1', pins: old.sheets[0].pins.map(p => ({ from: p.name, name: p.name, side: 't' })) }));
 });

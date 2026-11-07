@@ -1578,7 +1578,7 @@ export function buildSubcircuit(doc: BscDoc, ids: string[], name: string, shift:
     const sp = specOf(n);
     let nm = topo.netNames.get(n) || (n === 0 ? 'GND' : '');
     const autoName = nm;
-    if (sp) nm = String(sp.name).trim();
+    if (sp) { nm = String(sp.name).trim(); if (isGroundName(nm) && !(n === 0 && topo.hasGround)) throw new Error(groundPinProblem(nm)); }
     else if (!nm || usedNames.has(nm)) { while (usedNames.has('N' + auto)) auto++; nm = nm && !usedNames.has(nm) ? nm : 'N' + auto++; }
     usedNames.add(nm);
     // inner point: a selection point on this net; outer points: where outside things touch it
@@ -1823,6 +1823,9 @@ export function pinTextWidth(left: string[], right: string[]): number {
 }
 /** The names the engine reads as the main ground (hier.rs: the legacy labels `0` and `GND`, any case). */
 export const isGroundName = (raw: string): boolean => /^(gnd|0)$/i.test(String(raw ?? '').trim());
+/** Why a ground name cannot go on a pin whose net is not the ground: that label would tie the net to the main ground and
+ *  change the circuit. (A pin on the ground net itself may be called GND: it only exposes the ground.) */
+export const groundPinProblem = (raw: string): string => `"${String(raw ?? '').trim()}" is a ground name: a pin called that ties its net to the main ground, so the circuit would change. Name the pin something else; only a pin on the ground net itself may be called GND.`;
 /** Why a pin name cannot be used (null: fine). The engine joins nets by these names, so they must stay plain. */
 export function pinNameProblem(raw: string): string | null {
   const n = String(raw ?? '').trim();
@@ -1830,7 +1833,6 @@ export function pinNameProblem(raw: string): string | null {
   if (n.length > MAX_PIN_NAME) return `A pin name can be at most ${MAX_PIN_NAME} characters.`;
   if (/[\u0000-\u001f\u007f]/.test(n)) return 'A pin name cannot hold a line break, a tab or another control character.';
   if (isBusName(n)) return `"${n}" names a bus (a vector like D[0..7]), which never joins a net. Give each pin its own name (D0, D1, ...).`;
-  if (isGroundName(n)) return `"${n}" is a ground name: a pin called that ties its net to the main ground, so the circuit would change. Ground is not a pin; pick another name.`;
   return null;
 }
 
@@ -1929,8 +1931,7 @@ function modpinsOp(doc: BscDoc, op: { sheet: string; pins: ModPinSpec[] }): OpRe
   const specs = op.pins.map(s => ({ ...s, name: String(s.name ?? '').trim() }));
   const seen = new Set<string>(), from = new Set<string>();
   for (const s of specs) {
-    let bad = pinNameProblem(s.name);
-    if (bad && isGroundName(s.name) && oldBy.has(s.name)) bad = null; // a pin that already has that name (KiCad import) stays editable
+    const bad = pinNameProblem(s.name);
     if (bad) throw new Error(bad);
     if (seen.has(s.name)) throw new Error(`Two pins are called "${s.name}": two different nets would join through the name.`);
     seen.add(s.name);
@@ -1956,6 +1957,12 @@ function modpinsOp(doc: BscDoc, op: { sheet: string; pins: ModPinSpec[] }): OpRe
         throw new Error(`Inside ${sh.name} a power flag or global label is called "${s.name}": a pin of that name would join it. Pick another name.`);
       }
       if (s.tie && netAtPoint(child, s.tie) === undefined) throw new Error(`Nothing of ${sh.name} lies at (${s.tie[0]}, ${s.tie[1]}) to tie pin "${s.name}" to.`);
+      // a ground name on a net that is not the ground would short it (the engine reads a label 0 / GND as the main ground)
+      if (isGroundName(s.name) && (!unchanged || s.tie)) {
+        const pts: Pt[] = s.tie ? [s.tie] : s.from !== undefined ? (() => { const t = pinTiePoints(child, s.from!); return [...t.ports, ...t.labels]; })() : [];
+        const gt = topologyOf(child);
+        if (pts.some(q => { const n = netAtPoint(child, q); return n !== undefined && !(n === 0 && gt.hasGround); })) throw new Error(groundPinProblem(s.name));
+      }
       // a name that already labels a net inside joins that net: it must be the net the pin is tied to
       const leaving = renames.has(s.name);
       if (!unchanged && !leaving) {
