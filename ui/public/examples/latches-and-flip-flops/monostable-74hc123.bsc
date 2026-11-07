@@ -46,7 +46,9 @@
     {"label":"RX","kind":"v","at":[26,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[30,29.5],"text":"R1 (22 kohm) and C1 (100 nF) set the pulse:\n0.45 x R x C = about 1 ms.","explain":true},
-    {"kind":"text","at":[10,33.5],"text":"VT sends a 0.1 ms pulse every 4 ms to B; Q goes high\nfor about 1 ms whatever the trigger width. D1 shows Q.","explain":true}
+    {"kind":"text","at":[11,-4],"text":"WHAT IT DOES: a one-shot: each rising edge on the\ntrigger input B makes the output Q go high for a\nfixed time, about 1 ms here, and then drop again. The\nlength is set by R1 and C1, not by how long the\ntrigger lasts.\n\nHOW IT WORKS: R1 and C1 are the timer. Before a\ntrigger C1 is held discharged and Q is low. A rising\nedge on B starts the pulse: Q goes high and C1 is\nreleased, so R1 charges it from VCC with a time\nconstant R1 x C1 = 22 k x 100 nF = 2.2 ms. The chip\nwatches the RX node, and when it has charged to about\n1.9 V (a bit under 40 % of the supply) it ends the\npulse: Q falls, nQ rises, and C1 is discharged again,\nready for the next trigger. Reaching that level takes\nabout 0.45 x R1 x C1 = 0.99 ms. Making R1 or C1\nlarger takes longer.","explain":true},
+    {"kind":"text","at":[30.09,-4],"text":"WATCH: TRIG pulses for 0.1 ms at 1 ms, 5 ms and 9 ms,\nbut Q stays high for 0.988 ms each time. RX drops to\n0.13 V at the trigger, then rises through 1.0 V at\n1.5 ms and 1.7 V at 1.9 ms, and Q falls at 2.0 ms.\n\nTRY: set C1 to 200 nF. The pulse becomes 1.98 ms:\ntwice as long. A wider trigger (VT width 0.3 ms)\nchanges nothing: Q is still 0.988 ms.","explain":true},
+    {"kind":"text","at":[44,10],"text":"R1 charges C1 from VCC; C1\nsits between RX and the\nchip's CEXT pin.","explain":true},
+    {"kind":"text","at":[20,35],"text":"U1 (74HC123): B is the trigger; Q is\nhigh during the pulse, nQ is the\nopposite. RD1 and D1 show Q.","explain":true}
   ]
 }

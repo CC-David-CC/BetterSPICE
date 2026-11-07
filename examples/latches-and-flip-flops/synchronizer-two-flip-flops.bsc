@@ -36,6 +36,10 @@
     {"label":"SYNC","kind":"v","at":[37,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[12,30],"text":"ASYNC (270 Hz) is not tied to CLK (1 kHz). F1 samples it and\nmay go metastable; F2 samples F1 a full period later, so SYNC\nchanges only on a clock edge, one to two cycles after ASYNC.\nD1 shows SYNC.","explain":true}
+    {"kind":"text","at":[12,-7],"text":"WHAT IT DOES: brings a signal that changes at any\nmoment (ASYNC) into a clocked circuit safely. SYNC\nis a copy of ASYNC that only ever changes right\nafter a clock edge.","explain":true},
+    {"kind":"text","at":[12,-3.22],"text":"HOW IT WORKS: a flip-flop samples its input at\neach rising clock edge. If the input changes just\nat that edge, the flip-flop cannot decide cleanly\nand its output can hover between 0 and 1 for a\nshort while (metastability). A single flip-flop\nwould pass that hovering level on to the rest of\nthe circuit. Here F1 takes the risk: it samples\nASYNC. F2 samples F1 one full clock period later,\nby which time F1 has almost always settled to a\nclean 0 or 1. Each stage adds one clock of delay,\nso SYNC follows ASYNC by one to two clock periods.\nThe simulated flip-flops are ideal, so no hovering\nshows here, but the delays do.\nExample: ASYNC rises at 3.70 ms, 0.3 ms before the\nclock edge at 4.0 ms. F1 samples 1 at 4.0 ms and\nS1 goes high. F2 samples S1 at the next edge, 5.0\nms, and SYNC goes high: 1.3 ms after ASYNC. When\nASYNC falls at 5.07 ms, S1 falls at 6.0 ms and\nSYNC at 7.0 ms.","explain":true},
+    {"kind":"text","at":[30.1,-7],"text":"WATCH: ASYNC has a 3.7 ms period and is not locked\nto the 1 ms clock. S1 changes only at clock edges\n(4.0 and 6.0 ms) and SYNC one edge later (5.0 and\n7.0 ms), always whole clock periods apart.\n\nTRY: set VC freq to 500. SYNC now changes only at\nmultiples of 2 ms: it is high from 2.0 to 4.0 ms\nand from 6.0 to 8.0 ms.","explain":true},
+    {"kind":"text","at":[17,10.5],"text":"F1 samples ASYNC. It\nis the stage that\nmay hover.","explain":true},
+    {"kind":"text","at":[29,10.5],"text":"F2 samples S1 a full\nperiod later, so SYNC is\nclean.","explain":true}
   ]
 }

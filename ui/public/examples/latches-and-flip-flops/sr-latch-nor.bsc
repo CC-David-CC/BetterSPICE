@@ -37,6 +37,9 @@
     {"label":"QN","kind":"v","at":[17,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[11,29],"text":"U1, U2 are cross-coupled NOR gates. A pulse on S (1 to 2 ms)\nsets Q, a pulse on R (5 to 6 ms) resets it; between pulses the\nlatch holds. D1 shows Q, D2 shows QN.","explain":true}
+    {"kind":"text","at":[38,4],"text":"WHAT IT DOES: remembers one bit. A pulse on S (set) makes Q high, a pulse on R\n(reset) makes Q low, and between pulses Q keeps its last value. QN is always the\nopposite of Q.\n\nHOW IT WORKS: a NOR gate outputs 1 only when both inputs are 0. The two gates\nfeed each other: Q is NOR(R, QN) and QN is NOR(S, Q). If Q is high it holds QN\nlow, and QN being low is what lets Q stay high, so the loop locks itself in. The\nother state works the same way, so the pair can rest in two states and stays in\nwhichever it is in. A high on S forces QN low, which lets Q go high. A high on R\nforces Q low, which lets QN go high.\nExample: at 1 ms S goes high. U2 now has an input at 1, so QN falls to 0. With\nR=0 and QN=0, U1 sees two 0s, so Q rises to 4.6 V. When S falls at 2 ms nothing\nchanges, because Q=1 holds QN low. At 5 ms R goes high, U1's output Q falls to\n0, U2 sees S=0 and Q=0, so QN rises: reset.\n\nWATCH: R starts high, so Q begins at 0. Q goes high at 1.0 ms and stays there\nafter S falls at 2.0 ms, until R pulses at 5.0 to 6.0 ms. During the hold (2 to\n5 ms) both inputs are low. S=R=1 is not used: it would drive both outputs low.","explain":true},
+    {"kind":"text","at":[38,17.86],"text":"TRY: edit VR so its pulse runs from 1.5 to 2.5 ms, overlapping the S pulse (1 to\n2 ms). While both are high Q and QN are both 0 V (1.8 ms). S falls first, so the\nlatch ends up reset: at 2.2 ms Q is 0 V and QN 4.6 V. That is why S=R=1 is\navoided: the result depends on which input lets go last.","explain":true},
+    {"kind":"text","at":[24,8.5],"text":"U1: NOR(R, QN) gives Q. R\nhigh forces Q low.","explain":true},
+    {"kind":"text","at":[24,23.5],"text":"U2: NOR(S, Q) gives QN. S high\nforces QN low, which lets Q\nrise.","explain":true}
   ]
 }

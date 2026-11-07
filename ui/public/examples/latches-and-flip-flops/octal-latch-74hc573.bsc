@@ -83,6 +83,8 @@
     {"label":"Q4","kind":"v","at":[37,27]}
   ],
   "graphics": [
-    {"kind":"text","at":[56,10],"text":"UC (8.3 kHz) is a fast counter driving D1..D4. LE (1 kHz,\n30 % duty): while LE is high the 74HC573 is transparent and\nQ follows D; when LE falls the outputs freeze. D5..D12\nshow Q1..Q8.","explain":true}
+    {"kind":"text","at":[55,6],"text":"WHAT IT DOES: holds a snapshot of a changing 4-bit\nvalue. While LE (latch enable) is high, the 74HC573 is\ntransparent: each output Q follows its input D. When\nLE goes low the outputs freeze at the value D had at\nthat moment.\n\nHOW IT WORKS: UC is a counter that counts up with\nevery rising edge of an 8.3 kHz clock, so D1 to D4\nchange every 120 us. Each of the eight bits is a latch\nthat is open only while LE is high. LE is high for 0.3\nms of every 1 ms. Inside each burst Q1 to Q4 track the\ncounter, so they flicker. When LE falls, whatever the\ncounter held at that instant is kept until the next\nburst.\nExample: during the first burst Q1 is 4.6 V at 0.05 ms\n(D1=1), 0 V at 0.2 ms (D1=0) and 4.6 V again at 0.29\nms. LE falls at 0.3 ms with the counter at 3 (D1=1,\nD2=1), so Q1 and Q2 stay at 4.6 V while D1 toggles at\n0.4, 0.6 and 0.9 ms. At 1.3 ms LE falls again with the\ncounter at 11, and Q4 is now high too.","explain":true},
+    {"kind":"text","at":[55,21.3],"text":"WATCH: Q1 to Q4 move only inside the LE pulses (0 to\n0.3 ms, 1.0 to 1.3 ms) and are flat in between. D5 to\nD8 are tied to 0, 1, 0, 1, so Q5 to Q8 never change.\nThe eight LEDs on the right show Q1 to Q8.\n\nTRY: set VL duty to 0.9. LE is now high most of the\ntime and Q1 mostly copies D1: it shows D1's 120 us\npulses instead of holding.","explain":true},
+    {"kind":"text","at":[13,43.5],"text":"VL drives LE: 1 kHz, high for 30 %\nof the time. VF clocks counter UC at\n8.3 kHz; its four outputs are the\ndata inputs D1 to D4.","explain":true}
   ]
 }

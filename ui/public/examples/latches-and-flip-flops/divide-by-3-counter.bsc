@@ -38,6 +38,9 @@
     {"label":"Q1","kind":"v","at":[13,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,28],"text":"G1 = NOR(Q0, Q1) feeds D0 and Q0 feeds D1, so the states run\n00, 01, 10 and repeat. Q1 is high for one clock in three:\n3 kHz in, 1 kHz out. D0, D1 show Q0, Q1.","explain":true}
+    {"kind":"text","at":[7,-3],"text":"WHAT IT DOES: divides the clock frequency by 3. A 3 kHz\nclock goes in and Q1 comes out at 1 kHz.\n\nHOW IT WORKS: F0 and F1 are D flip-flops: at each rising\nclock edge each one copies its D input and holds it. F1's D\nis Q0, so Q1 is Q0 delayed by one clock. F0's D is\nNOR(Q0,Q1), which is high only when both outputs are 0. The\ntwo bits therefore walk through three states and come back:\nQ0=1,Q1=0 goes to Q0=0,Q1=1 (the NOR sees Q0=1, so it\noutputs 0, while F1 copies the 1). That goes to both 0 (the\nNOR sees Q1=1 and outputs 0, while F1 copies the 0). With\nboth 0 the NOR outputs 1 and the next edge sets Q0 again. A\ncycle takes 3 clocks, so Q1 is high for one clock in every\nthree.","explain":true},
+    {"kind":"text","at":[28.4,-3],"text":"WATCH: Q0 is high 0 to 0.333 ms, Q1 is high 0.333 to 0.667\nms, then both are low until 1.0 ms and the pattern repeats.\nQ1 is a 333 us pulse every 1.0 ms. The LEDs show it: green\nis Q0, red is Q1.\n\nTRY: set VC freq to 6k. Every pulse is half as long (167 us)\nand Q1 repeats every 500 us: 2 kHz.","explain":true},
+    {"kind":"text","at":[1,20.5],"text":"G1: NOR of Q0 and\nQ1. It is 1 only\nwhen both are 0, and\nthat sets Q0 at the\nnext edge.","explain":true},
+    {"kind":"text","at":[24.2,18.3],"text":"F1 just copies Q0 one\nclock later.","explain":true}
   ]
 }

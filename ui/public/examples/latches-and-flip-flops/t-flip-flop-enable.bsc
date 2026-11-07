@@ -33,6 +33,9 @@
     {"label":"Q","kind":"v","at":[17,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,27.5],"text":"X1 = T xor Q feeds D of FF. While T (125 Hz, high 60 %) is\nhigh the flip-flop toggles on every clock (2 kHz): divide by\n2. While T is low it holds. D1 shows Q.","explain":true}
+    {"kind":"text","at":[6,-4],"text":"WHAT IT DOES: a toggle flip-flop with an enable.\nWhile T is high, Q flips at every clock edge, so Q\nis the clock divided by 2. While T is low, Q\nholds.\n\nHOW IT WORKS: FF is a D flip-flop, which copies D\nto Q at each rising edge of CLK. X1 is an\nexclusive-OR gate that feeds D with T xor Q. When\nT=0, D=Q: the flip-flop copies its own output, so\nnothing changes. When T=1, D is the opposite of Q:\nat every edge Q takes the opposite value and so\nflips.\nExample: with T=1 and Q=0, X1 gives 1, so at the\nnext edge Q goes high. Now T=1 and Q=1 gives 0, so\nat the edge after that Q goes low again. With T=0\nand Q=1 it gives 1 and Q stays high.","explain":true},
+    {"kind":"text","at":[24.1,-4],"text":"WATCH: T is high for 4.8 ms (0 to 4.8 ms of its 8\nms cycle). Q toggles on each 0.5 ms clock edge:\nhigh 0.5 to 1.0 ms, low 1.0 to 1.5 ms, and so on,\na 1 kHz square wave from the 2 kHz clock. At 4.5\nms Q goes high and, since T fell at 4.8 ms, stays\nhigh for the rest of the run.\n\nTRY: set VT duty to 0.3. T is high for only 2.4\nms, so Q toggles at the edges at 0.5, 1.0, 1.5 and\n2.0 ms and then holds at 0 V.","explain":true},
+    {"kind":"text","at":[11.5,16.4],"text":"X1: T xor Q. Feeds D with Q\nwhen T=0 (hold), with not-Q\nwhen T=1 (flip).","explain":true},
+    {"kind":"text","at":[30,20.5],"text":"FF copies D to Q at each\nrising edge of CLK.","explain":true}
   ]
 }
