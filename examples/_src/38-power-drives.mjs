@@ -8,7 +8,7 @@ export default function (def) {
   const MP = (S, id, col, row, d, g, s, p = PM) => S.p(id, 'pmos', col, row, 'r', [d, g, s], p, 'power');
 
   def({ slug: 'spwm-full-bridge-inverter', category: cat, name: 'Sine-PWM full-bridge inverter with LC output filter',
-    description: 'Two comparators compare a 1 kHz sine (and its inverse) with a 200 kHz triangle and drive two complementary P/N MOSFET legs from 12 V. The legs\' averages differ by 9.6 V peak at 1 kHz; the two 100 µH inductors and the 1 µF capacitor remove the switching, leaving a sine across the 16 Ω load that swings both polarities from a single 12 V rail.',
+    description: 'Two comparators compare a 1 kHz sine (and its inverse) with a 200 kHz triangle and drive two complementary P/N MOSFET legs from 12 V. The legs\' averages differ by 9.6 V peak at 1 kHz; the two 100 µH inductors and the 1 µF capacitor remove the switching, leaving a sine across the 16 Ω load that swings both polarities from a single 12 V rail. The two MOSFETs of a leg share one gate, so their thresholds (6.5 V, adding up to more than the rail) leave a gap where both are off; with ordinary 3 V thresholds both conducted for about 30 ns at every edge and the supply peaked at 42 A for a 2.9 W load.',
     sim: { dt: 2e-8, speed: 4e-4, vRange: 14, simulate: { stop: 4e-3, maxStep: 4e-8 } } }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VCC', 12, 0, 0.5);
@@ -17,8 +17,9 @@ export default function (def) {
     S.V('VS2', 'vsin', 'SB', 0, { amp: 2.4, freq: 1000, offset: 6, phase: 180 }, 2.0, 2.3);
     S.p('UA', 'comparator', 2.4, -0.3, 'r', ['SA', 'TRI', 'GA', 'VCC', 0], { tpd: 5e-8 });
     S.p('UB', 'comparator', 2.4, 1.4, 'r', ['SB', 'TRI', 'GB', 'VCC', 0], { tpd: 5e-8 });
-    MP(S, 'MP1', 4.0, -0.7, 'LA', 'GA', 'VCC'); M(S, 'MN1', 4.0, 0.7, 'LA', 'GA', 0);
-    MP(S, 'MP2', 4.0, 2.4, 'LB', 'GB', 'VCC'); M(S, 'MN2', 4.0, 3.8, 'LB', 'GB', 0);
+    const NH = { ...NM, vto: 6.5 }, PH = { ...PM, vto: -6.5 }; // thresholds add up to more than the 12 V rail: no gate voltage turns both on
+    MP(S, 'MP1', 4.0, -0.7, 'LA', 'GA', 'VCC', PH); M(S, 'MN1', 4.0, 0.7, 'LA', 'GA', 0, NH);
+    MP(S, 'MP2', 4.0, 2.4, 'LB', 'GB', 'VCC', PH); M(S, 'MN2', 4.0, 3.8, 'LB', 'GB', 0, NH);
     S.L('L1', 'LA', 'OA', 100e-6, 5.1, -0.0, 'h'); S.L('L2', 'LB', 'OB', 100e-6, 5.1, 3.1, 'h');
     S.C('C1', 'OA', 'OB', 1e-6, 5.9, 1.5, 'v'); S.R('RL', 'OA', 'OB', 16, 6.6, 1.5, 'v');
     S.v('V sine ref', 'SA').v('V leg A', 'LA').v('V leg B', 'LB');

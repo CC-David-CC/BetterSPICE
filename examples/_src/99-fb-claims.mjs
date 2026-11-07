@@ -13,6 +13,8 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // no shoot-through: the supply carries the load (9.5 V peak across 16 ohm = 2.8 W, 0.23 A from 12 V) and nothing like the 42 A peaks of the overlapping version
+  'spwm-full-bridge-inverter': R => { const i = R.win('I(V1)', 2e-3, 4e-3); R.logs.push(`supply current peak ${i.min.toFixed(3)} A, mean ${i.mean.toFixed(3)} A`); return [...(i.min > -1.6 ? [] : [`supply peak ${i.min} A (shoot-through)`]), ...(Math.abs(i.mean) < 0.35 && Math.abs(i.mean) > 0.2 ? [] : [`supply mean ${i.mean} A, expected 0.27`])]; },
   // SEPIC, continuous conduction: Vout = Vin D / (1 - D) = 9 x 0.58 / 0.42 = 12.4 V ideal; 12.2 V with the diode, DCR and switch drops
   'sepic': R => is(R, 'VOUT', 9e-3, 1e-2, 'mean', 12.2, 0.3, 'output at 58 % duty'),
   // bridge: A = 5 x 10 / 20 = 2.5 V, B = 5 x 5.3 / 15.3 = 1.732 V at 40 degrees; 3 x 0.768 = 2.30 V (2.34 V with the real NTC, 5.15 k)

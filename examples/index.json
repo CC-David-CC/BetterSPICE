@@ -1988,7 +1988,7 @@
     "family": "motors",
     "slug": "spwm-full-bridge-inverter",
     "name": "Sine-PWM full-bridge inverter with LC output filter",
-    "description": "Two comparators compare a 1 kHz sine (and its inverse) with a 200 kHz triangle and drive two complementary P/N MOSFET legs from 12 V. The legs' averages differ by 9.6 V peak at 1 kHz; the two 100 µH inductors and the 1 µF capacitor remove the switching, leaving a sine across the 16 Ω load that swings both polarities from a single 12 V rail.",
+    "description": "Two comparators compare a 1 kHz sine (and its inverse) with a 200 kHz triangle and drive two complementary P/N MOSFET legs from 12 V. The legs' averages differ by 9.6 V peak at 1 kHz; the two 100 µH inductors and the 1 µF capacitor remove the switching, leaving a sine across the 16 Ω load that swings both polarities from a single 12 V rail. The two MOSFETs of a leg share one gate, so their thresholds (6.5 V, adding up to more than the rail) leave a gap where both are off; with ordinary 3 V thresholds both conducted for about 30 ns at every edge and the supply peaked at 42 A for a 2.9 W load.",
     "file": "power-and-drives/spwm-full-bridge-inverter.bsc"
   },
   {
