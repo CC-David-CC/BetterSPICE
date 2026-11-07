@@ -1,0 +1,19 @@
+// FB (7 November 2026): numeric checks for the circuits corrected in this round, each against a hand calculation
+// written beside it. behave.mjs merges the `checks` / `acChecks` of every generator; this file defines no circuits.
+export default function () { /* no circuits */ }
+
+const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
+  const w = R.win(net, t0, t1), g = key === 'pp' ? w.max - w.min : key === 'pk' ? Math.max(Math.abs(w.min), Math.abs(w.max)) : w[key];
+  R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`);
+  return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`];
+};
+const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
+
+export const checks = {
+  // 1 V / 10 k = 0.1 mA into 10 nF for 0.5 ms: 5 V peak to peak, centred on 0 from the first cycle (C1 starts at -2.5 V)
+  'integrator': R => [...is(R, 'VOUT', 0, 2e-3, 'pp', 5.0, 0.15, 'triangle peak to peak, first 2 ms'), ...is(R, 'VOUT', 8e-3, 1e-2, 'mean', 0, 0.1, 'triangle mean')],
+};
+export const acChecks = {
+  // low-frequency gain RP / RIN = 100 = 40 dB; corner 1 / (2 pi RP C1) = 15.9 Hz; at 1 kHz 100 / sqrt(1 + (1000 / 15.92)^2) = 1.59 = 4.0 dB
+  'integrator': A => [...A.near('VOUT', 1, 40.0, 0.2, 'gain at 1 Hz'), ...A.near('VOUT', 1000, 4.03, 0.2, 'gain at 1 kHz')],
+};
