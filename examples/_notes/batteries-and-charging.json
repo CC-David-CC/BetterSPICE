@@ -53,7 +53,7 @@
   {
    "at": [
     6.5,
-    8
+    7.5
    ],
    "wrap": 24,
    "text": "B1 is the battery, 3.9 V with 80 mohm inside. D2 only lets it through once USB is gone."
@@ -212,7 +212,7 @@
   },
   {
    "at": [
-    19.5,
+    19,
     11.5
    ],
    "wrap": 26,
@@ -320,7 +320,7 @@
     7
    ],
    "wrap": 88,
-   "text": "WHAT IT DOES: keeps a 100 ohm load powered for a while after the 5 V supply disappears, using a supercapacitor as a small reserve.\n\nHOW IT WORKS: While the rail is present, D1 passes it to the load, and RC (10 ohm) charges the supercapacitor CS from the rail (here it starts at 5 V, so it is already charged). D2 connects the capacitor to the load in the other direction. The load sits at 4.81 V, which is the rail minus the diode drops: both diodes share the current. At 40 ms the rail drops to 0 V. D1 blocks, so the load is not pulled to 0 V, and D2 now feeds the load from CS, which has 1 F stored. The load voltage steps from 4.81 V to 4.79 V and then slides down slowly. A caution: RC connects CS to the dead rail, so the cap also discharges through RC into it: 0.5 A, ten times the load's 48 mA. Total drain 0.55 A from 1 F: the voltage falls 0.55 V per second.\n\nWATCH: V rail falls from 5 V to 0 at 40 ms. V load goes from 4.81 V to 4.79 V and then falls to 4.73 V at 150 ms. V supercap falls from 5.0 V to 4.94 V. I D1 stops; I D2 is 48 mA.\n\nTRY: set RC to 100 ohm. The capacitor drains into the dead rail at 50 mA instead of 0.5 A, and the load voltage falls from 4.788 V to only 4.777 V in the same time."
+   "text": "WHAT IT DOES: keeps a 100 ohm load powered for a while after the 5 V supply disappears, using a supercapacitor as a small reserve.\n\nHOW IT WORKS: While the rail is present, D1 passes it to the load, and D3 with RC (10 ohm) charges the supercapacitor CS from the rail (here it starts at 5 V, so it is already charged). D2 connects the capacitor to the load in the other direction. The load sits at 4.81 V, the rail minus a diode drop, with D1 and D2 sharing the current. At 40 ms the rail drops to 0 V. D1 blocks, so the load is not pulled to 0 V, and D2 now feeds the load from CS, which has 1 F stored. D3 blocks too, so CS cannot drain into the dead rail through RC: the only drain is the load's 48 mA, and 48 mA / 1 F = 48 mV per second. The load voltage steps from 4.81 V to 4.79 V and then slides down very slowly.\n\nWATCH: V rail falls from 5 V to 0 at 40 ms. V load goes from 4.81 V to 4.79 V and then falls only 5 mV, to 4.78 V at 149 ms. V supercap falls from 5.0 V to 4.99 V. I D1 stops; I D2 is 48 mA.\n\nTRY: set CS to 0.1 F. The same 48 mA now takes 0.48 V per second off the capacitor, ten times faster: the load falls from 4.78 V at 41 ms to 4.73 V at 149 ms."
   },
   {
    "at": [
@@ -336,12 +336,12 @@
     22
    ],
    "wrap": 24,
-   "text": "RC (10 ohm) charges the capacitor from the rail. It also lets the capacitor discharge into a dead rail."
+   "text": "RC (10 ohm) and D3 charge the capacitor from the rail. D3 stops the capacitor from discharging back into a dead rail."
   },
   {
    "at": [
-    13,
-    31
+    14.5,
+    30
    ],
    "wrap": 28,
    "text": "CS (1 F) is the supercapacitor: the reserve that D2 passes to the load when the rail has gone."

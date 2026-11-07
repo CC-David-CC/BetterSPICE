@@ -34,6 +34,6 @@
     {"kind":"text","at":[6.5,19],"text":"V1 stands for the\nbattery: 4.2 V falling\nto 3.0 V over 10 s.","explain":true},
     {"kind":"text","at":[9,-1],"text":"R1 and R2 divide the\nbattery by 3 so that it\ncan be compared with a\n1.2 V reference.","explain":true},
     {"kind":"text","at":[17.5,14],"text":"VR is the 1.2 V\nreference. U1 compares\nSENSE with it.","explain":true},
-    {"kind":"text","at":[19.5,11.5],"text":"R3 (1 kohm) limits the LED\ncurrent to about 1.7 mA.","explain":true}
+    {"kind":"text","at":[19,11.5],"text":"R3 (1 kohm) limits the LED\ncurrent to about 1.7 mA.","explain":true}
   ]
 }
