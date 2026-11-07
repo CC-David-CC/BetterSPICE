@@ -34,8 +34,10 @@
     {"label":"FILT","kind":"v","at":[59,26]}
   ],
   "graphics": [
-    {"kind":"text","at":[20.5,14.75],"text":"V1 (200 Hz sine) and V2 (7 kHz interferer) are\nadded into SUM. VC clocks the 8-bit ADC U1 at\n40 kHz.","explain":true},
-    {"kind":"text","at":[32.75,14.75],"text":"U2 turns the samples back into a voltage\n(DACOUT).","explain":true},
-    {"kind":"text","at":[42.75,32.25],"text":"U3 averages 8 consecutive samples (8 taps of\n0.125). The 7 kHz component drops to about\n0.23; the 200 Hz signal passes. FILT is the\nclean result.","explain":true}
+    {"kind":"text","at":[21,5.6],"text":"WHAT IT DOES: samples a slow signal much faster than needed, then averages the samples to\nstrip high-frequency noise. A 200 Hz signal with a 7 kHz interferer is sampled at 40 kHz\n(200 samples per cycle, called oversampling).\n\nHOW IT WORKS: V1 and V2 are in series, so SUM is their sum. ADC U1 measures SUM as an\n8-bit number at each clock edge and DAC U2 turns it back into the staircase DACOUT. Filter\nU3 outputs the average of the last 8 samples. The 200 Hz barely moves in those 200 us and\npasses; the 7 kHz swings through more than a cycle, so its positive and negative parts\ncancel.\n\nWATCH: FILT keeps 2.99 V of the 3.0 V peak to peak of the 200 Hz, but only 0.36 V of the 7\nkHz's 1.6 V.\n\nTRY: V2 freq 5000 with V1 amp 0: 8 samples are exactly one cycle, so FILT goes flat (0.00\nV).","explain":true},
+    {"kind":"text","at":[3,14.5],"text":"V1 is the wanted 200 Hz\nsignal and V2 the 7 kHz\ninterference. They are\nwired in series, so SUM is\nV1 plus V2.","explain":true},
+    {"kind":"text","at":[29,37.3],"text":"U1 measures SUM as an\n8-bit number (19.5 mV\nsteps) at each VC clock\nedge: 40,000 times a\nsecond.","explain":true},
+    {"kind":"text","at":[41,38.5],"text":"U2 turns the numbers back into\na voltage: DACOUT is SUM in 25\nus steps.","explain":true},
+    {"kind":"text","at":[42.75,32.25],"text":"U3 averages the last 8 samples. Slow\nchanges survive, but a signal that\nswings up and down within those 8\nsamples cancels itself out: that is how\nthe 7 kHz is removed. FILT is the\nresult.","explain":true}
   ]
 }

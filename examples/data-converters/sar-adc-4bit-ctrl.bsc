@@ -62,8 +62,9 @@
     {"label":"R3","kind":"v","at":[35,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[12.5,12.25],"text":"U3 compares VIN (a slow ramp) with the trial\nvoltage VDAC.","explain":true},
-    {"kind":"text","at":[18.25,29.25],"text":"U1 is the SAR controller (16 kHz clock): it\ntries the MSB, keeps or drops it from CMP,\nthen tries the next bit. U2 turns the trial\ncode into VDAC.","explain":true},
-    {"kind":"text","at":[44.25,12.25],"text":"R3..R0 (LEDs D10..D13) show the result after\neach 4-comparison conversion.","explain":true}
+    {"kind":"text","at":[11.5,2.8],"text":"WHAT IT DOES: converts the rising VIN into a 4-bit number by successive approximation, a\nbinary search that needs only 4 comparisons. R3..R0 hold the result, 0.3125 V per count.\n\nHOW IT WORKS: controller U1 (16 kHz clock) guesses the biggest bit first, code 1000, which\nDAC U2 turns into 2.5 V, half of full scale. Comparator U3 says whether VIN is above the\nguess (CMP high). If not, the bit is dropped; either way the next bit is set and tested\nwith the same question. Each answer halves the range left, so 4 questions fix 4 bits. A\nconversion takes 6 clocks, 375 us.\n\nWATCH: for VIN = 3.0 V the DAC visits 2.5 V (keep), 3.75 V (drop), 3.125 V (drop), 2.81 V\n(keep): result 1001 = 9. As VIN climbs, the result climbs 0000 to 1111.\n\nTRY: set VI to a constant 3.0 V: every conversion shows those four trials and 1001.","explain":true},
+    {"kind":"text","at":[13,30.8],"text":"U3 asks the question each\ntime: is VIN above the trial\nvoltage VDAC? CMP is high if\nyes. This is the only decision\nthe converter makes.","explain":true},
+    {"kind":"text","at":[37,34.2],"text":"U1 is the controller: it sets one trial bit at a\ntime, starting from the biggest, reads CMP at\neach clock, keeps the bit if CMP is high and\ndrops it if low. Then it moves on. U2 turns the\ntrial code into VDAC.","explain":true},
+    {"kind":"text","at":[44,11.5],"text":"R3 to R0 (LEDs D10 to D13) show the\nfinished result after each\n4-comparison conversion.","explain":true}
   ]
 }

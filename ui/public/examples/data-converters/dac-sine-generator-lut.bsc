@@ -34,8 +34,10 @@
     {"label":"OUT","kind":"v","at":[57,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[8.5,13.25],"text":"VC (16 kHz) clocks the 4-bit counter UC. U1\nturns the count into a 16-step ramp (RAMP).","explain":true},
-    {"kind":"text","at":[29.25,26.5],"text":"U2 is a look-up table: it maps each ramp step\nonto one point of a sine, 16 points per\nperiod, so the sine is 1 kHz.","explain":true},
-    {"kind":"text","at":[38.25,15.75],"text":"An RC filter smooths the steps into OUT.\nChange the table and the waveform changes.","explain":true}
+    {"kind":"text","at":[7,0.3],"text":"WHAT IT DOES: generates a 1 kHz sine wave from a counter, with no oscillator circuit. This\nis direct digital synthesis in miniature: the shape of the wave is stored as numbers, so\nchanging the table changes the wave.\n\nHOW IT WORKS: the 16 kHz clock VC drives the counter UC, which counts 0 to 15 and starts\nover, once per millisecond. The DAC U1 (digital-to-analog converter) turns the count into\na staircase RAMP, 0.3125 V per count. The look-up table U2 is like a drawn curve: given\nthe ramp voltage it returns one point of a sine, so the 16 steps of RAMP become 16 points\nof one sine period, SINE (0.1 to 4.9 V around 2.5 V). The steps are still coarse; R1 and\nC1 are a low-pass filter (corner 7.2 kHz) that lets the 1 kHz sine through but rounds off\nthe 16 kHz stair edges.\n\nWATCH: RAMP climbs in 16 steps and falls back to 0 every millisecond; SINE is the matching\nstepped sine; OUT is a smooth sine, 0.11 to 4.89 V at 1 kHz.\n\nTRY: set VC freq to 8000. Each period now takes twice as long, so OUT is a 500 Hz sine.","explain":true},
+    {"kind":"text","at":[3,25],"text":"VC is the sample clock.\nThe 4-bit counter UC\ncounts its pulses from 0\nto 15 and repeats, so one\ntrip through the table\ntakes 16 clocks.","explain":true},
+    {"kind":"text","at":[19.2,29.5],"text":"U1 turns the count into a\nvoltage, 0.3125 V per\ncount. RAMP is the\nposition within the sine\ncycle.","explain":true},
+    {"kind":"text","at":[29.6,28.8],"text":"U2 is the look-up table: it maps\neach ramp voltage to the sine\nvalue that belongs to that\nposition. A different table gives\na different waveform.","explain":true},
+    {"kind":"text","at":[44,14],"text":"R1 and C1 average out\nthe steps: the 1 kHz\nsine passes, the 16 kHz\nstair edges are rounded\naway.","explain":true}
   ]
 }

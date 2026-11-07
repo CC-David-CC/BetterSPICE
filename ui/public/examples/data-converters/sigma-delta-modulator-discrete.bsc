@@ -51,8 +51,9 @@
     {"label":"AVG","kind":"v","at":[82,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[19.5,6.25],"text":"R1 sums VIN (1 kHz sine) and R2 the fed-back\nbit BITN into the integrator U1 and C1 (INT).","explain":true},
-    {"kind":"text","at":[34.5,14.75],"text":"U2 checks the sign of INT and FF samples it at\n100 kHz. The feedback forces the average of\nBIT to equal VIN.","explain":true},
-    {"kind":"text","at":[67,11.75],"text":"RF (10 kΩ) and CF (22 nF), about 720 Hz,\naverage the bit stream back into AVG.","explain":true}
+    {"kind":"text","at":[60,26],"text":"WHAT IT DOES: turns the 1 kHz sine VIN into a fast stream of single bits\nwhose density of ones follows VIN: this is a sigma-delta modulator, the\nheart of many audio ADCs. A low-pass filter at the end averages the\nstream back into an analog signal, to prove that the bits carry the\ninformation.\n\nHOW IT WORKS: the integrator U1 (an op-amp that adds up current as a\nvoltage, INT) gets a current from VIN through R1 and one from the\nfed-back bit BIT through R2. Every 10 us comparator U2 asks whether INT\nis above 2.5 V and the flip-flop FF stores the answer as BIT (5 V or 0\nV). If INT is high, BIT = 5 V pushes INT back down; if low, BIT = 0 V\nlets it rise. The loop works to keep INT in the middle, so the two\ncurrents cancel on average: the inverted bit BITN is high VIN/5 of the\ntime. A bigger VIN means more ones in BITN.\n\nWATCH: BITN is high 74 % of the time when VIN is 3.7 V and 31 % when it\nis 1.3 V. AVG follows the 1 kHz sine, but its swing is 1.6 V peak to\npeak against 2.4 V for VIN and it lags, because the filter corner (720\nHz) is close to 1 kHz.\n\nTRY: set VC freq to 25000. The bit stream is four times coarser and\nAVG's ripple grows: its swing rises from 1.6 V to 2.0 V peak to peak.","explain":true},
+    {"kind":"text","at":[19.5,2.6],"text":"R1 turns VIN into a current and R2 does the same for the\nfeedback bit BIT. U1 and C1 add up both as INT. VIN above\n2.5 V pushes INT down, a high BIT pushes it down too, and a\nlow BIT lets it rise.","explain":true},
+    {"kind":"text","at":[34.5,11.4],"text":"U2 asks every clock tick whether INT\nis above 2.5 V, and FF holds the\nanswer as BIT until the next tick. A\nhigh INT gives BIT high, which pulls\nINT back down: that is the feedback.","explain":true},
+    {"kind":"text","at":[67,11.2],"text":"RF (10 k) and CF (22 nF),\ncorner about 720 Hz, average\nthe inverted bit stream BITN\nback into the analog signal\nAVG.","explain":true}
   ]
 }

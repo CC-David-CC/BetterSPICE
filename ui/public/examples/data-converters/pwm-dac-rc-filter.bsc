@@ -31,7 +31,8 @@
     {"label":"OUT","kind":"v","at":[48,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[10,10.5],"text":"VC steps 0.2, 0.5 and 0.8 V. U1 makes a 20 kHz\nsquare wave whose duty equals it (20, 50, 80\n%).","explain":true},
-    {"kind":"text","at":[23.5,19.25],"text":"R1, C1 and R2, C2 (4.7 kΩ, 100 nF each)\naverage PWM into OUT = 5 V x duty: about 1,\n2.5 and 4 V.","explain":true}
+    {"kind":"text","at":[10,-4.8],"text":"WHAT IT DOES: makes a steady voltage from a digital pin using only a PWM (pulse-width\nmodulation) signal and two resistor-capacitor filters. The control voltage CTRL (0 to 1 V)\nsets how long the 5 V pulses last in each 50 us cycle, and the filters average the pulses\nto a DC level of 5 V x duty. Here CTRL steps 0.2, 0.5, 0.8 V.\n\nHOW IT WORKS: block U1 makes a 20 kHz square wave that is high for CTRL x 100 % of each\ncycle: 10 us, 25 us and 40 us for the three steps. Each RC stage (4.7k with 100 nF, corner\nabout 340 Hz) lets the capacitor charge a little while the pulse is high and lose a little\nwhile it is low. Since the pulse is much faster than the RC time (0.47 ms), the capacitor\nsits near the average, 5 V x duty, and wobbles only slightly. Two stages in series smooth\nit better than one.\n\nWATCH: OUT settles to 1.00 V, 2.50 V and 4.00 V with 0.003 to 0.015 V of ripple, taking\nabout 4 ms to settle after each step.\n\nTRY: set C1 and C2 to 10 nF. OUT settles faster, but the ripple at 2.5 V grows from 3 mV\nto 164 mV peak to peak: less filtering is quicker but noisier.","explain":true},
+    {"kind":"text","at":[10.5,22],"text":"VC is the control voltage,\nstepping 0.2, 0.5 and 0.8 V.\nU1 turns it into a 20 kHz\npulse train, 5 V high, whose\non-time is the same fraction\nof the cycle: 20 %, 50 %, 80\n%.","explain":true},
+    {"kind":"text","at":[23.5,19.25],"text":"R1 with C1 and R2 with C2 are two low-pass\nfilters in a row. They average the pulses\ninto OUT = 5 V x duty: about 1, 2.5 and 4 V.\nLarger R or C means less ripple but a slower\nresponse.","explain":true}
   ]
 }

@@ -2,245 +2,436 @@
  "adc-oversampling-moving-average": [
   {
    "at": [
-    20.5,
-    14.75
+    21,
+    5.6
    ],
-   "text": "V1 (200 Hz sine) and V2 (7 kHz interferer) are\nadded into SUM. VC clocks the 8-bit ADC U1 at\n40 kHz."
+   "wrap": 90,
+   "text": "WHAT IT DOES: samples a slow signal much faster than needed, then averages the samples to strip high-frequency noise. A 200 Hz signal with a 7 kHz interferer is sampled at 40 kHz (200 samples per cycle, called oversampling).\n\nHOW IT WORKS: V1 and V2 are in series, so SUM is their sum. ADC U1 measures SUM as an 8-bit number at each clock edge and DAC U2 turns it back into the staircase DACOUT. Filter U3 outputs the average of the last 8 samples. The 200 Hz barely moves in those 200 us and passes; the 7 kHz swings through more than a cycle, so its positive and negative parts cancel.\n\nWATCH: FILT keeps 2.99 V of the 3.0 V peak to peak of the 200 Hz, but only 0.36 V of the 7 kHz's 1.6 V.\n\nTRY: V2 freq 5000 with V1 amp 0: 8 samples are exactly one cycle, so FILT goes flat (0.00 V)."
   },
   {
    "at": [
-    32.75,
-    14.75
+    3,
+    14.5
    ],
-   "text": "U2 turns the samples back into a voltage\n(DACOUT)."
+   "wrap": 26,
+   "text": "V1 is the wanted 200 Hz signal and V2 the 7 kHz interference. They are wired in series, so SUM is V1 plus V2."
+  },
+  {
+   "at": [
+    29,
+    37.3
+   ],
+   "wrap": 26,
+   "text": "U1 measures SUM as an 8-bit number (19.5 mV steps) at each VC clock edge: 40,000 times a second."
+  },
+  {
+   "at": [
+    41,
+    38.5
+   ],
+   "wrap": 30,
+   "text": "U2 turns the numbers back into a voltage: DACOUT is SUM in 25 us steps."
   },
   {
    "at": [
     42.75,
     32.25
    ],
-   "text": "U3 averages 8 consecutive samples (8 taps of\n0.125). The 7 kHz component drops to about\n0.23; the 200 Hz signal passes. FILT is the\nclean result."
+   "wrap": 40,
+   "text": "U3 averages the last 8 samples. Slow changes survive, but a signal that swings up and down within those 8 samples cancels itself out: that is how the 7 kHz is removed. FILT is the result."
   }
  ],
  "dac-sine-generator-lut": [
   {
    "at": [
-    8.5,
-    13.25
+    7,
+    0.3
    ],
-   "text": "VC (16 kHz) clocks the 4-bit counter UC. U1\nturns the count into a 16-step ramp (RAMP)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: generates a 1 kHz sine wave from a counter, with no oscillator circuit. This is direct digital synthesis in miniature: the shape of the wave is stored as numbers, so changing the table changes the wave.\n\nHOW IT WORKS: the 16 kHz clock VC drives the counter UC, which counts 0 to 15 and starts over, once per millisecond. The DAC U1 (digital-to-analog converter) turns the count into a staircase RAMP, 0.3125 V per count. The look-up table U2 is like a drawn curve: given the ramp voltage it returns one point of a sine, so the 16 steps of RAMP become 16 points of one sine period, SINE (0.1 to 4.9 V around 2.5 V). The steps are still coarse; R1 and C1 are a low-pass filter (corner 7.2 kHz) that lets the 1 kHz sine through but rounds off the 16 kHz stair edges.\n\nWATCH: RAMP climbs in 16 steps and falls back to 0 every millisecond; SINE is the matching stepped sine; OUT is a smooth sine, 0.11 to 4.89 V at 1 kHz.\n\nTRY: set VC freq to 8000. Each period now takes twice as long, so OUT is a 500 Hz sine."
   },
   {
    "at": [
-    29.25,
-    26.5
+    3,
+    25
    ],
-   "text": "U2 is a look-up table: it maps each ramp step\nonto one point of a sine, 16 points per\nperiod, so the sine is 1 kHz."
+   "wrap": 26,
+   "text": "VC is the sample clock. The 4-bit counter UC counts its pulses from 0 to 15 and repeats, so one trip through the table takes 16 clocks."
   },
   {
    "at": [
-    38.25,
-    15.75
+    19.2,
+    29.5
    ],
-   "text": "An RC filter smooths the steps into OUT.\nChange the table and the waveform changes."
+   "wrap": 26,
+   "text": "U1 turns the count into a voltage, 0.3125 V per count. RAMP is the position within the sine cycle."
+  },
+  {
+   "at": [
+    29.6,
+    28.8
+   ],
+   "wrap": 34,
+   "text": "U2 is the look-up table: it maps each ramp voltage to the sine value that belongs to that position. A different table gives a different waveform."
+  },
+  {
+   "at": [
+    44,
+    14
+   ],
+   "wrap": 24,
+   "text": "R1 and C1 average out the steps: the 1 kHz sine passes, the 16 kHz stair edges are rounded away."
   }
  ],
  "delta-modulator": [
   {
    "at": [
-    17.25,
-    14.75
+    40,
+    29.5
    ],
-   "text": "U1 compares VIN (1 kHz sine) with the\napproximation APPROX."
+   "wrap": 76,
+   "text": "WHAT IT DOES: turns the sine VIN into a stream of single bits, D, and nothing else. Each bit says only whether the signal went up or down since the last sample: this is delta modulation.\n\nHOW IT WORKS: the circuit keeps its own guess of the input, APPROX, a staircase. Comparator U1 checks whether APPROX is above VIN. Flip-flop FF (it copies its input at each clock edge and holds it) samples that answer 50,000 times a second as the bit D. D drives R1, C1 and U2, an integrator (an op-amp that adds up current as a ramp): D high (5 V) makes APPROX fall 0.2 V per sample and D low makes it rise 0.2 V per sample. So the guess always steps toward the input, and the bits are the instructions that rebuild it.\n\nWATCH: APPROX zigzags around VIN, never more than 0.28 V away. D alternates fast, high while APPROX is above VIN.\n\nTRY: set VI freq to 2000. VIN now changes by up to 12.6 V/ms, faster than the 10 V/ms the staircase can climb (0.2 V per 20 us), so APPROX falls behind: the error grows from 0.28 V to 0.58 V. This is slope overload."
+  },
+  {
+   "at": [
+    19.5,
+    12.3
+   ],
+   "wrap": 30,
+   "text": "U1 asks one yes-or-no question: is the approximation APPROX above the input VIN? Its answer is the only information the loop gets."
   },
   {
    "at": [
     28,
-    12.75
+    10.8
    ],
-   "text": "FF samples the comparison at 50 kHz: the 1-bit\nstream D is the digital output."
+   "wrap": 34,
+   "text": "FF samples U1's answer on every clock pulse (50 kHz) and holds it. The held bit D is the whole digital output."
   },
   {
    "at": [
-    40,
-    29
+    40.5,
+    11.2
    ],
-   "text": "R1, C1 and U2 integrate D to step APPROX up or\ndown. It tracks VIN while the slope stays\nbelow the step per sample, otherwise it\noverloads."
+   "wrap": 34,
+   "text": "R1 turns D into a fixed current (100 uA) that U2 and C1 integrate: D high lowers APPROX at 10 V/ms, D low raises it at 10 V/ms, 0.2 V per clock step. APPROX follows VIN while VIN moves less than that per step."
   }
  ],
  "dual-slope-adc": [
   {
    "at": [
-    12,
-    33.25
+    66,
+    8.3
    ],
-   "text": "Phase 1: S1 feeds VI to RI (100 kΩ)\nand CI (10 nF) for a fixed 2 ms.\nPhase 2: S2 feeds VR (-2.5 V); INT\nreturns to zero after 2 ms x VIN /\n2.5 V (0.4, 1.2, 1.92 ms)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: measures VIN by timing how long a reference takes to undo what the input did. The result is a ratio of two times, so errors in the resistor, capacitor and clock cancel out, which is why bench multimeters use it.\n\nHOW IT WORKS: phase 1: S1 connects VIN through RI to integrator U1 and CI (which collect the current as charge), so INT ramps down for exactly 2 ms, at a rate proportional to VIN. Phase 2: S2 connects the -2.5 V reference, so INT ramps back up at a fixed rate until it crosses 0 V; comparator U2 then stops the controller U3's 200 kHz counting. Charge in equals charge out, so phase 2 lasts 2 ms x VIN/2.5 V. S3 then empties CI.\n\nWATCH: phase 2 takes 0.40, 1.2 and 1.92 ms for VIN = 0.5, 1.5, 2.4 V; INT falls to -1.0, -3.0, -4.8 V first. RESULT (count/3 through DAC U4) reads 0.53, 1.56, 2.50 V.\n\nTRY: set RI to 200k. INT falls half as far, but phase 2 takes the same time and RESULT is unchanged."
+  },
+  {
+   "at": [
+    14.5,
+    35
+   ],
+   "wrap": 34,
+   "text": "S1 passes VIN for phase 1 and S2 passes the -2.5 V reference for phase 2. Only one is closed at a time, set by U3."
+  },
+  {
+   "at": [
+    30,
+    21.5
+   ],
+   "wrap": 26,
+   "text": "RI turns the voltage into a current and U1 with CI adds it up as charge, so INT ramps. With VIN it ramps down; with the reference it ramps up. Phase 1 lasts 2 ms."
+  },
+  {
+   "at": [
+    56,
+    24
+   ],
+   "wrap": 30,
+   "text": "U2 watches INT and says when it comes back up to 0 V. That moment ends phase 2, and the time it took is the measurement."
   },
   {
    "at": [
     44.5,
-    35.25
+    39.5
    ],
-   "text": "U3 times phase 2 with a\n200 kHz clock and drives\nS1..S3. U4 shows the count\nas RESULT."
+   "wrap": 36,
+   "text": "U3 times the phases with a 200 kHz clock: 2 ms for phase 1, then it counts the ticks until CMP trips, and drives S1, S2 and S3. U4 shows the count as RESULT."
+  },
+  {
+   "at": [
+    27,
+    33.5
+   ],
+   "wrap": 24,
+   "text": "S3 discharges CI between conversions so each one starts from 0 V."
   }
  ],
  "flash-adc-3bit": [
   {
    "at": [
+    38,
+    30.4
+   ],
+   "wrap": 90,
+   "text": "WHAT IT DOES: converts a voltage from 0 to 5 V into a 3-bit number, 0 to 7, in one step with no clock, by comparing it with every possible level at once. This is the fastest kind of ADC, called a flash ADC, but it needs 7 comparators for 3 bits (2^N-1). The input VIN ramps from 0 to 5 V and B2 B1 B0 count up.\n\nHOW IT WORKS: the ladder sheet divides 5 V into seven reference levels, 0.625 V apart (one LSB, the smallest step 3 bits can show). On the comparators sheet each of seven comparators (a circuit that outputs 1 when VIN is above its reference) checks VIN against one level, so T1 to T7 switch on one after another as VIN rises, like mercury in a thermometer. The encoder sheet is a handful of logic gates that turn that thermometer code into binary: B2 is T4, and B1 and B0 use AND, NOT and OR.\n\nWATCH: while VIN passes 0.3 V, 0.9 V, 1.6 V ... 4.7 V (the middle of each step), T1 to T7 turn on one by one and B2 B1 B0 read 000, 001, 010, 011, 100, 101, 110, 111.\n\nTRY: set VS to 4 V. The ladder now spans 4 V (0.5 V per level), so VIN = 2.2 V already reads 100 instead of 011 and 4.1 V reads 111."
+  },
+  {
+   "at": [
+    22,
+    19.2
+   ],
+   "wrap": 36,
+   "text": "Reference ladder: eight 1 kohm resistors split 5 V into the seven levels the comparators test."
+  },
+  {
+   "at": [
+    45,
+    26.7
+   ],
+   "wrap": 34,
+   "text": "Comparators: seven of them, one per level, all comparing VIN with their level at once."
+  },
+  {
+   "at": [
     10.5,
     18.75
    ],
-   "text": "VI ramps 0 to 5 V into VIN. Three sheets: the\nreference ladder, the seven comparators and\nthe encoder."
+   "wrap": 40,
+   "text": "VI ramps from 0 to 5 V into VIN. VS (5 V) powers the comparators and gates and is the top of the ladder."
   },
   {
    "sheet": "Reference ladder",
    "at": [
-    6.25,
-    4.75
+    4,
+    0.3
    ],
-   "text": "Eight 1 kΩ resistors in series make seven\nreferences REF1..REF7 at k/8 of 5 V (0.625 V\nsteps)."
+   "wrap": 86,
+   "text": "WHAT IT DOES: makes the seven reference voltages that the comparators measure VIN against.\n\nHOW IT WORKS: eight equal 1 kohm resistors RL0 to RL7 are in series from VCC (5 V) to ground, so the same 625 uA flows through all of them and each drops 0.625 V. The junctions between them are the seven references, REF7 at 4.375 V down to REF1 at 0.625 V. The resistors are drawn in two columns joined by the labels; the chain runs from the top of RL0 down through RL1 and so on to RL7 and ground.\n\nWATCH: every resistor shows 625 mV across it and 625 uA through it."
   },
   {
    "sheet": "Comparators",
    "at": [
-    4.5,
-    5.25
+    3,
+    0.5
    ],
-   "text": "C1..C7 compare VIN with REF1..REF7 at once.\nT1..T7 is a thermometer code: on from the\nbottom as VIN rises."
+   "wrap": 86,
+   "text": "WHAT IT DOES: seven comparators, each saying whether VIN is above its own reference.\n\nHOW IT WORKS: comparator Ck has VIN on its + input and REFk on its - input. When VIN is above REFk its output Tk goes high (5 V), otherwise 0 V. All seven look at VIN at the same instant, so T1 to T7 form a thermometer code: all low for the smallest VIN, then T1 switches on, then T2 as well, and so on up to all seven high.\n\nWATCH: at VIN = 1.6 V (above REF1 = 0.625 V and REF2 = 1.25 V, below REF3 = 1.875 V) exactly T1 and T2 are high."
   },
   {
    "sheet": "Encoder",
    "at": [
     4,
-    4.25
+    0.3
    ],
-   "text": "Gates turn T1..T7 into B2 = T4; B1 = T2 AND\nNOT T4, OR T6; B0 = odd T AND NOT next T, OR\nT7. LEDs show them."
+   "wrap": 86,
+   "text": "WHAT IT DOES: turns the thermometer code T1 to T7 into the 3-bit number B2 B1 B0 and shows it on three LEDs.\n\nHOW IT WORKS: the number is how many of T1 to T7 are on. B2 is 1 for 4 or more, which is exactly when T4 is on, so B2 is T4 passed through a buffer. B1 is 1 for 2, 3, 6 and 7: A1 gives T2 AND NOT T4 (2 or 3) and the OR gate O1 adds T6 (6 or 7). B0 is 1 for odd numbers: T1 AND NOT T2 is 1, T3 AND NOT T4 is 3, T5 AND NOT T6 is 5, and T7 is 7, combined by OR gate O0. N2, N4 and N6 make the NOT versions.\n\nWATCH: at VIN = 3.5 V, T1 to T5 are high, so B2 = 1, B1 = 0 and B0 = 1, count 5 (red and green LEDs on)."
   }
  ],
  "pwm-dac-rc-filter": [
   {
    "at": [
     10,
-    10.5
+    -4.8
    ],
-   "text": "VC steps 0.2, 0.5 and 0.8 V. U1 makes a 20 kHz\nsquare wave whose duty equals it (20, 50, 80\n%)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a steady voltage from a digital pin using only a PWM (pulse-width modulation) signal and two resistor-capacitor filters. The control voltage CTRL (0 to 1 V) sets how long the 5 V pulses last in each 50 us cycle, and the filters average the pulses to a DC level of 5 V x duty. Here CTRL steps 0.2, 0.5, 0.8 V.\n\nHOW IT WORKS: block U1 makes a 20 kHz square wave that is high for CTRL x 100 % of each cycle: 10 us, 25 us and 40 us for the three steps. Each RC stage (4.7k with 100 nF, corner about 340 Hz) lets the capacitor charge a little while the pulse is high and lose a little while it is low. Since the pulse is much faster than the RC time (0.47 ms), the capacitor sits near the average, 5 V x duty, and wobbles only slightly. Two stages in series smooth it better than one.\n\nWATCH: OUT settles to 1.00 V, 2.50 V and 4.00 V with 0.003 to 0.015 V of ripple, taking about 4 ms to settle after each step.\n\nTRY: set C1 and C2 to 10 nF. OUT settles faster, but the ripple at 2.5 V grows from 3 mV to 164 mV peak to peak: less filtering is quicker but noisier."
+  },
+  {
+   "at": [
+    10.5,
+    22
+   ],
+   "wrap": 28,
+   "text": "VC is the control voltage, stepping 0.2, 0.5 and 0.8 V. U1 turns it into a 20 kHz pulse train, 5 V high, whose on-time is the same fraction of the cycle: 20 %, 50 %, 80 %."
   },
   {
    "at": [
     23.5,
     19.25
    ],
-   "text": "R1, C1 and R2, C2 (4.7 kΩ, 100 nF each)\naverage PWM into OUT = 5 V x duty: about 1,\n2.5 and 4 V."
+   "wrap": 44,
+   "text": "R1 with C1 and R2 with C2 are two low-pass filters in a row. They average the pulses into OUT = 5 V x duty: about 1, 2.5 and 4 V. Larger R or C means less ripple but a slower response."
   }
  ],
  "ramp-adc-counter": [
   {
    "at": [
-    13,
-    13.25
+    46,
+    37.6
    ],
-   "text": "G1 gates the 16 kHz clock into the 4-bit\ncounter U1. VR clears it every 5 ms."
+   "wrap": 90,
+   "text": "WHAT IT DOES: measures VIN by counting up until a staircase reaches it, a counter (ramp) ADC. The final count is the answer, in steps of 5/16 V: VIN = 3.1 V ends at count 10 (1010), the first step above it (3.125 V).\n\nHOW IT WORKS: the 4-bit counter U1 adds 1 for every clock pulse, and the DAC U2 turns the count into a voltage VDAC, a staircase rising 0.3125 V per count. Comparator U3 compares VDAC with VIN and keeps CMP high while the staircase is below it. The AND gate G1 lets clock pulses through to U1 only while CMP is high, so counting stops exactly when VDAC passes VIN and the count freezes. VR clears the counter every 5 ms to start the next conversion.\n\nWATCH: VDAC climbs and CMP falls at 0.88 ms, when the count reaches 1010; the LEDs D0 to D3 show it. The count then holds until the clear at 5.1 ms.\n\nTRY: set VI to 1.0 V. The staircase stops at count 4 (0100, 1.25 V) instead. VIN must stay below 4.69 V, the top of the staircase, or the count never stops."
+  },
+  {
+   "at": [
+    19.5,
+    13.6
+   ],
+   "wrap": 40,
+   "text": "G1 passes the 16 kHz clock to the counter U1 only while CMP is high, so counting stops by itself when the staircase reaches VIN. VR clears U1 every 5 ms."
   },
   {
    "at": [
     42.75,
     18
    ],
-   "text": "U2 turns the count into a staircase VDAC."
+   "wrap": 30,
+   "text": "U2 turns the count into a staircase voltage VDAC, 0.3125 V per count."
   },
   {
    "at": [
     15.75,
     29
    ],
-   "text": "U3 compares VDAC with VIN (3.1 V). When the\nstaircase reaches VIN, CMP stops the clock;\nQ3..Q0 hold the count in steps of 5/16 V.\nD0..D3 show it."
+   "wrap": 46,
+   "text": "U3 compares VDAC with VIN (3.1 V). While the staircase is lower, CMP is high and the clock runs; once it passes VIN, CMP falls and stops the clock. Q3 to Q0 hold the count and D0 to D3 show it."
   }
  ],
  "sample-and-hold-block": [
   {
    "at": [
-    11.25,
-    9.25
+    9,
+    -0.3
    ],
-   "text": "U1 follows VIN (500 Hz sine) while SAMPLE is\nhigh (5 kHz, 20 % duty) and freezes it while\nSAMPLE is low: OUT is a staircase."
+   "wrap": 88,
+   "text": "WHAT IT DOES: freezes a moving voltage so that it can be measured. A sample-and-hold follows its input while a control signal is high and then holds the last value while it is low. An ADC needs a steady voltage for the time it takes to convert, and the sine here keeps moving, so the output becomes a staircase the ADC could digitise at leisure.\n\nHOW IT WORKS: VS is a 5 kHz sample pulse, high 20 % of each 200 us (40 us). While it is high, U1 passes VIN straight through, so OUT follows the sine. When VS falls, U1 stops following and keeps the voltage that VIN had at that moment. OUT stays there until the next pulse, when it jumps to the new value of VIN. Inside a real one a switch charges a capacitor, which is the next example.\n\nWATCH: OUT follows VIN during each 40 us pulse and is flat for the other 160 us. Held values include 4.31 V, 3.46 V and 2.25 V, each sagging only 15 mV before the next sample (the droop).\n\nTRY: set U1 droop to 5000. The held value now sags 0.77 V in the 160 us instead of 15 mV, like a hold capacitor that leaks."
+  },
+  {
+   "at": [
+    31,
+    14.2
+   ],
+   "wrap": 30,
+   "text": "U1 is the sample-and-hold block. Its ctrl pin is the switch: high means follow in, low means hold the last value on out."
   }
  ],
  "sample-and-hold-switch-opamp": [
   {
    "at": [
-    12,
-    11.75
+    14,
+    0.2
    ],
-   "text": "S1 connects VIN to CH (1 nF) while SAMPLE is\nhigh (5 kHz, 20 % duty). When SAMPLE falls, CH\nkeeps the value."
+   "wrap": 88,
+   "text": "WHAT IT DOES: the textbook sample-and-hold. It grabs the input voltage at one instant and keeps it steady, so that a converter has a still voltage to measure. A 500 Hz sine VIN is sampled by a 5 kHz pulse; OUT is a staircase of the sampled values.\n\nHOW IT WORKS: while SAMPLE is high (40 us of every 200 us), switch S1 connects VIN to the hold capacitor CH (1 nF). S1 has 100 ohm when closed, so CH charges to VIN in well under a microsecond and HOLD follows the sine. When SAMPLE falls, S1 opens, and CH has nowhere to discharge, so its voltage stays at the value VIN had at that moment. The follower U1 (an op-amp whose output copies its + input) reads CH without drawing current from it and drives OUT, so the held value does not leak away into a load.\n\nWATCH: during each pulse HOLD tracks VIN; between pulses HOLD and OUT are flat and sag less than 1 mV: 4.31 V, then 3.46 V, 2.25 V, 1.13 V, 0.54 V.\n\nTRY: set S1's ron to 10k. CH now needs about 10 us to catch up, and since VIN is moving, HOLD ends at 3.529 V where VIN was 3.464 V: a 65 mV error."
   },
   {
    "at": [
-    24.5,
-    27.25
+    20.5,
+    12.8
    ],
-   "text": "U1 is a voltage follower: it reads HOLD\nwithout loading CH, so OUT barely droops."
+   "wrap": 26,
+   "text": "S1 is closed only while SAMPLE is high. It decides when CH may follow VIN and when it must hold."
+  },
+  {
+   "at": [
+    31.5,
+    24.3
+   ],
+   "wrap": 30,
+   "text": "CH stores the voltage as charge. With S1 open nothing can discharge it, so it keeps the sampled value."
+  },
+  {
+   "at": [
+    31.5,
+    28.6
+   ],
+   "wrap": 34,
+   "text": "U1 is a voltage follower: it copies HOLD to OUT without taking any current from CH, so OUT barely droops."
   }
  ],
  "sar-adc-4bit-ctrl": [
   {
    "at": [
-    12.5,
-    12.25
+    11.5,
+    2.8
    ],
-   "text": "U3 compares VIN (a slow ramp) with the trial\nvoltage VDAC."
+   "wrap": 90,
+   "text": "WHAT IT DOES: converts the rising VIN into a 4-bit number by successive approximation, a binary search that needs only 4 comparisons. R3..R0 hold the result, 0.3125 V per count.\n\nHOW IT WORKS: controller U1 (16 kHz clock) guesses the biggest bit first, code 1000, which DAC U2 turns into 2.5 V, half of full scale. Comparator U3 says whether VIN is above the guess (CMP high). If not, the bit is dropped; either way the next bit is set and tested with the same question. Each answer halves the range left, so 4 questions fix 4 bits. A conversion takes 6 clocks, 375 us.\n\nWATCH: for VIN = 3.0 V the DAC visits 2.5 V (keep), 3.75 V (drop), 3.125 V (drop), 2.81 V (keep): result 1001 = 9. As VIN climbs, the result climbs 0000 to 1111.\n\nTRY: set VI to a constant 3.0 V: every conversion shows those four trials and 1001."
   },
   {
    "at": [
-    18.25,
-    29.25
+    13,
+    30.8
    ],
-   "text": "U1 is the SAR controller (16 kHz clock): it\ntries the MSB, keeps or drops it from CMP,\nthen tries the next bit. U2 turns the trial\ncode into VDAC."
+   "wrap": 30,
+   "text": "U3 asks the question each time: is VIN above the trial voltage VDAC? CMP is high if yes. This is the only decision the converter makes."
   },
   {
    "at": [
-    44.25,
-    12.25
+    37,
+    34.2
    ],
-   "text": "R3..R0 (LEDs D10..D13) show the result after\neach 4-comparison conversion."
+   "wrap": 48,
+   "text": "U1 is the controller: it sets one trial bit at a time, starting from the biggest, reads CMP at each clock, keeps the bit if CMP is high and drops it if low. Then it moves on. U2 turns the trial code into VDAC."
+  },
+  {
+   "at": [
+    44,
+    11.5
+   ],
+   "wrap": 36,
+   "text": "R3 to R0 (LEDs D10 to D13) show the finished result after each 4-comparison conversion."
   }
  ],
  "sigma-delta-modulator-discrete": [
   {
    "at": [
-    19.5,
-    6.25
+    60,
+    26
    ],
-   "text": "R1 sums VIN (1 kHz sine) and R2 the fed-back\nbit BITN into the integrator U1 and C1 (INT)."
+   "wrap": 72,
+   "text": "WHAT IT DOES: turns the 1 kHz sine VIN into a fast stream of single bits whose density of ones follows VIN: this is a sigma-delta modulator, the heart of many audio ADCs. A low-pass filter at the end averages the stream back into an analog signal, to prove that the bits carry the information.\n\nHOW IT WORKS: the integrator U1 (an op-amp that adds up current as a voltage, INT) gets a current from VIN through R1 and one from the fed-back bit BIT through R2. Every 10 us comparator U2 asks whether INT is above 2.5 V and the flip-flop FF stores the answer as BIT (5 V or 0 V). If INT is high, BIT = 5 V pushes INT back down; if low, BIT = 0 V lets it rise. The loop works to keep INT in the middle, so the two currents cancel on average: the inverted bit BITN is high VIN/5 of the time. A bigger VIN means more ones in BITN.\n\nWATCH: BITN is high 74 % of the time when VIN is 3.7 V and 31 % when it is 1.3 V. AVG follows the 1 kHz sine, but its swing is 1.6 V peak to peak against 2.4 V for VIN and it lags, because the filter corner (720 Hz) is close to 1 kHz.\n\nTRY: set VC freq to 25000. The bit stream is four times coarser and AVG's ripple grows: its swing rises from 1.6 V to 2.0 V peak to peak."
+  },
+  {
+   "at": [
+    19.5,
+    2.6
+   ],
+   "wrap": 60,
+   "text": "R1 turns VIN into a current and R2 does the same for the feedback bit BIT. U1 and C1 add up both as INT. VIN above 2.5 V pushes INT down, a high BIT pushes it down too, and a low BIT lets it rise."
   },
   {
    "at": [
     34.5,
-    14.75
+    11.4
    ],
-   "text": "U2 checks the sign of INT and FF samples it at\n100 kHz. The feedback forces the average of\nBIT to equal VIN."
+   "wrap": 36,
+   "text": "U2 asks every clock tick whether INT is above 2.5 V, and FF holds the answer as BIT until the next tick. A high INT gives BIT high, which pulls INT back down: that is the feedback."
   },
   {
    "at": [
     67,
-    11.75
+    11.2
    ],
-   "text": "RF (10 kΩ) and CF (22 nF), about 720 Hz,\naverage the bit stream back into AVG."
+   "wrap": 28,
+   "text": "RF (10 k) and CF (22 nF), corner about 720 Hz, average the inverted bit stream BITN back into the analog signal AVG."
   }
  ],
  "weighted-resistor-dac": [
   {
    "at": [
-    8.5,
-    11.75
+    7,
+    -3.5
    ],
-   "text": "UC counts at 1 kHz. B3 (MSB) to B0 each drive\na resistor into the summing node of U1."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns the 4-bit number from the counter into a voltage, by letting each bit push a current into one resistor with a value chosen for that bit. The output is negative, 0 to -9.3 V, and 0.62 V lower for each count.\n\nHOW IT WORKS: each bit is 5 V (1) or 0 V (0). R0 to R3 are 10k, 20k, 40k and 80k, each doubling, so the bit B3 (8s) pushes 5 V/10k = 500 uA, B2 half of that, B1 a quarter and B0 an eighth: each bit adds half the current of the bit above, like its binary weight. All four currents flow into the summing node of the inverting amplifier U1, the - input that U1 holds at 0 V (a virtual ground). U1 then pulls the sum through RF (10k), so VOUT = -RF x total current = -5 V x (b3 + b2/2 + b1/4 + b0/8).\n\nWATCH: VOUT steps down 0.62 V every ms from 0 V at code 0 to -9.34 V at code 15, then returns to 0.\n\nTRY: set RF to 20k. The gain doubles: code 8 (1000) now gives -9.95 V instead of -4.98 V."
   },
   {
    "at": [
-    34.5,
-    19
+    4.5,
+    24
    ],
-   "text": "R0..R3 are 10, 20, 40 and 80 kΩ, so each bit\nadds half the current of the bit above. U1 and\nRF (10 kΩ) give VOUT = -5 V (b3 + b2/2 + b1/4\n+ b0/8)."
+   "wrap": 19,
+   "text": "UC counts the 1 kHz clock as a 4-bit number. B3 (the 8s bit) down to B0 (the 1s bit) each drive one resistor."
+  },
+  {
+   "at": [
+    35,
+    16.5
+   ],
+   "wrap": 40,
+   "text": "R0 to R3 are 10, 20, 40 and 80 kohm, so with 5 V on each the currents are 500, 250, 125 and 62.5 uA: each bit counts half as much as the one above. U1 and RF (10k) turn the sum of the currents into voltage."
   }
  ]
 }
