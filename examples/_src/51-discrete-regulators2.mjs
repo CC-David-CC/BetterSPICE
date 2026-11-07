@@ -50,7 +50,7 @@ export default function (def) {
   });
 
   def({ slug: 'buck-cot-monostable-regulator', category: cat, name: 'Constant on-time buck: comparator and 74HC123 one-shot',
-    description: 'When the divided output drops below 2.5 V a comparator triggers a 74HC123 monostable; its pulse (about 0.45 × 10 kΩ × 470 pF = 2.1 µs) turns the P-channel switch on for a fixed time. There is no clock and no compensation: the off time stretches until the output has sagged again, so the frequency follows the load. 12 V to 5 V.',
+    description: 'When the divided output drops below 2.5 V a comparator triggers a 74HC123 monostable; its pulse (about 0.45 × 10 kΩ × 470 pF = 2.1 µs) turns the P-channel switch on for a fixed time. There is no clock and no compensation: the off time stretches until the output has sagged again. While the inductor current never reaches zero the frequency is set by the on-time and the voltage ratio, Vout / (Vin × ton) = 5 / (12 × 2.1 µs) = 198 kHz, whatever the load (200 kHz at 1 A, 204 kHz at 2 A as simulated); only in discontinuous mode does it follow the load (93 kHz at 0.1 A, 50 Ω), and below about 50 mA (RL above 100 Ω) the output is no longer held at 5 V. 12 V to 5 V.',
     sim: conv(0.004, 14, 1e-7, 2e-4) }, c => {
     const S = sch(c, { W: 13, H: 12, gap: 6, labels: ['VIN', 'GATE', 'VCC', 'QM'] });
     S.DC('V1', 'VIN', 12, 0, 0); S.DC('V5', 'VCC', 5, 0, 1.6);
