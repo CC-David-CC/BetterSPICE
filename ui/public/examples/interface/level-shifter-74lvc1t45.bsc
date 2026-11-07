@@ -36,7 +36,9 @@
     {"label":"B","kind":"v","at":[33,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[8.5,14.75],"text":"VA (3.3 V) powers side A of U1 (74LVC1T45), VB\n(5 V) side B. With DIR high, the 3.3 V logic\non A appears as full 5 V levels on B.","explain":true},
-    {"kind":"text","at":[31.25,28],"text":"RD1 (1 kΩ) and D1 show the 5 V output on B.","explain":true}
+    {"kind":"text","at":[-3.9,14.96],"text":"WHAT IT DOES: translates logic between two supply voltages: 3.3 V logic in, full\n5 V logic out.\n\nHOW IT WORKS: a 3.3 V chip's high is only 3.3 V, which a 5 V chip may not accept\nas high. The 74LVC1T45 has two supply pins. VCCA (3.3 V) powers its A side, VCCB\n(5 V) powers its B side. The DIR pin is tied to VCCA, which is high, and means\nsend from A to B. The chip reads A against levels suited to 3.3 V logic and then\ndrives B between 0 V and VCCB. So the 100 kHz 3.3 V square wave on A comes out\non B at 5 V levels. The LED on B shows the output works as a real 5 V load: 1\nkohm and the LED carry 2.9 mA.\n\nWATCH: A swings 0 to 3.3 V. B swings 0 to 4.96 V about 6 ns later, in the same\nshape and not inverted.\n\nTRY: set VA and VI's high level to 1.8 V. B still swings to 4.96 V, because each\nside's supply sets its own levels. Set VI's high level to 1 V and B never goes\nhigh: 1 V is below what the A side reads as high.","explain":true},
+    {"kind":"text","at":[23.3,30],"text":"VA and VB are the two\nsupplies, one for each side.\nVI is the 3.3 V logic input on\nside A.","explain":true},
+    {"kind":"text","at":[33.5,25],"text":"U1 takes A at VCCA levels\nand drives B at VCCB\nlevels. DIR is tied high,\nso it sends from A to B.","explain":true},
+    {"kind":"text","at":[44.8,20],"text":"D1 and RD1 are a 5 V\nload on B.","explain":true}
   ]
 }

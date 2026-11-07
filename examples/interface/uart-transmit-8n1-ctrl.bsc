@@ -22,7 +22,8 @@
     {"label":"TX","kind":"v","at":[26,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[13,20.25],"text":"U1 shifts out the letter A (0x41) at 9600\nbaud, 104 µs per bit: idle high, start bit\nlow, data bits LSB first (1 0 0 0 0 0 1 0),\nstop bit high.","explain":true},
-    {"kind":"text","at":[27.5,10],"text":"RD1 and D1 show TX.","explain":true}
+    {"kind":"text","at":[17,-1.94],"text":"WHAT IT DOES: sends the letter A (code 0x41) as a UART frame: serial data on one wire\nwith no clock, at 9600 bits per second.\n\nHOW IT WORKS: with no clock wire, both sides agree in advance on the speed, so each bit\nlasts exactly 104 us. The line idles high. A frame begins with a start bit, a low, which\nthe receiver sees as the first falling edge and uses to start timing. Then come eight\ndata bits, least significant first. The letter A is 0x41 = 01000001, so they are 1, 0,\n0, 0, 0, 0, 1, 0. The frame ends with a stop bit, a high, which also puts the line back\nto idle. That makes 10 bits per letter ('8N1' means 8 data bits, no parity bit, 1 stop\nbit). U1 is a small program that stands in for a UART chip, and the LED on the line\nblinks with the data.\n\nWATCH: TX falls at 312 us for the start bit. It is high for the first data bit (417 us\nto 521 us), low for 521 us to 1042 us (five zeros), high 1042 us to 1146 us, low 1146 us\nto 1250 us, and then high again for the stop bit. The whole frame lasts 1.04 ms.\n\nTRY: set U1's fs to 48000. Every bit now lasts 208 us (4800 baud) and the frame takes\n2.08 ms.","explain":true},
+    {"kind":"text","at":[14,20.5],"text":"U1 puts out one bit every 104 us: idle\nhigh, start bit, 8 data bits, stop bit.","explain":true},
+    {"kind":"text","at":[31,16.5],"text":"The LED blinks with\nthe data.","explain":true}
   ]
 }

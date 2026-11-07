@@ -41,7 +41,10 @@
     {"label":"Gate","kind":"v","at":[34,3]}
   ],
   "graphics": [
-    {"kind":"text","at":[0.25,3],"text":"VIN (1 kHz sine, 2.5 V ± 2 V) goes into one\nswitch of U1 (CD4066). VG (200 Hz, 5 V) on C0\nopens and closes it, chopping IN into 2.5 ms\nbursts.","explain":true},
-    {"kind":"text","at":[19.75,17.25],"text":"RL (10 kΩ) loads OUT. The switch's 100 Ω on-\nresistance and RL divide the signal, so OUT is\nabout 1 % below IN. The other three switches\nare tied off.","explain":true}
+    {"kind":"text","at":[2.4,-11.04],"text":"WHAT IT DOES: opens and closes a signal path with a control voltage, like a switch with\nno moving parts. Here a 200 Hz control chops a 1 kHz sine wave into bursts.\n\nHOW IT WORKS: the CD4066 holds four analog switches. Each one connects its two ends when\nits control pin is high and disconnects them when it is low. VIN is a 1 kHz sine riding\non 2.5 V, because the chip can only pass voltages between 0 V and its 5 V supply. VG\nmakes GATE high for 2.5 ms and low for 2.5 ms, so the switch is closed for half of every\n5 ms. While it is closed, the signal reaches OUT through the switch's own 100 ohm, which\nforms a divider with the 10 kohm load RL: 10k/(10k+100) leaves OUT 1 percent smaller\nthan IN. While it is open, RL pulls OUT to 0 V. The other three switches have their\ncontrols tied to ground, so they stay open.\n\nWATCH: V in swings between 0.5 V and 4.5 V all the time. V out follows it during the 2.5\nms bursts (peak 4.45 V, 1 percent lower) and sits at about 0 V in between.\n\nTRY: set RL to 1k. The divider becomes 1k/(1k+100), and the burst peak falls from 4.45 V\nto 4.02 V.","explain":true},
+    {"kind":"text","at":[2,15],"text":"VIN is the\nsignal to be\nswitched: a 1\nkHz sine that\nstays between\n0.5 V and 4.5\nV.","explain":true},
+    {"kind":"text","at":[20.5,18],"text":"U1 holds four switches. Switch\n0 sits between Y0 (the input)\nand Z0 (the output) and\nfollows C0, which is GATE. The\nother three controls are tied\nto ground.","explain":true},
+    {"kind":"text","at":[25.5,9.2],"text":"RL is the load.\nIt pulls OUT to\n0 V when the\nswitch is open,\nand it forms a\ndivider with the\nclosed switch's\n100 ohm.","explain":true},
+    {"kind":"text","at":[31.5,13],"text":"VG is the control. 5 V\ncloses the switch, 0 V\nopens it.","explain":true}
   ]
 }

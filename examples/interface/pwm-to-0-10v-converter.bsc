@@ -39,8 +39,10 @@
     {"label":"OUT","kind":"v","at":[65,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[13,11],"text":"VC is a 0 to 1 V control ramp. U1 turns it\ninto a 10 kHz PWM wave whose duty follows it.","explain":true},
-    {"kind":"text","at":[21.75,19.25],"text":"R1, C1 and R2, C2 (10 kΩ, 100 nF each) average\nthe PWM into a 0 to 5 V level (F2).","explain":true},
-    {"kind":"text","at":[44.25,11.75],"text":"U2 with RF and RG (10 kΩ each) has gain 2: OUT\nis 0 to 10 V.","explain":true}
+    {"kind":"text","at":[7.6,-6.54],"text":"WHAT IT DOES: turns a PWM signal (a fast on and off whose on-time carries the value)\ninto a smooth 0 to 10 V level, the way industrial controllers expect an analog output.\n\nHOW IT WORKS: U1 compares CTRL, a slow 0 to 1 V ramp that stands for the wanted value,\nwith a 10 kHz sawtooth inside it. PWM is 5 V while the sawtooth is below CTRL, so the\nfraction of time it is high equals CTRL: 0.2 V gives 20 percent. Averaging that gives a\nvoltage proportional to the duty. R1 with C1 and R2 with C2 are two RC filters of 1 ms\neach. They let the average through and hold back the 10 kHz pulses, so F2 is 5 V x duty.\nU2 is an op-amp with RF and RG both 10 kohm, giving a gain of 1+RF/RG = 2, which turns 0\nto 5 V into 0 to 10 V.\n\nWATCH: CTRL ramps 0 to 1 V over 0.1 s. At 50 ms the duty is 50 percent: F2 is 2.35 V\nwith 0.05 V of ripple and OUT is 4.70 V. OUT trails the ideal 10 x CTRL line by about\n0.3 V (3 ms of delay) and reaches 9.68 V at 99 ms.\n\nTRY: set R1 and R2 to 1k. The delay shrinks to 0.3 ms, but the ripple on OUT grows from\n0.1 V to 0.39 V peak to peak.","explain":true},
+    {"kind":"text","at":[16.5,22.5],"text":"U1 compares CTRL with a 10 kHz\nsawtooth. PWM is high while the\nsawtooth is below CTRL.","explain":true},
+    {"kind":"text","at":[28,23.5],"text":"R1 and C1 are the first filter. They\naverage the pulses.","explain":true},
+    {"kind":"text","at":[41,23.5],"text":"R2 and C2 are a second filter, so\nless of the 10 kHz ripple gets\nthrough.","explain":true},
+    {"kind":"text","at":[54.2,23],"text":"U2 doubles the voltage: gain\n1+RF/RG = 2, so 0 to 5 V\nbecomes 0 to 10 V.","explain":true}
   ]
 }

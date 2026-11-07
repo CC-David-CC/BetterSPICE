@@ -80,8 +80,9 @@
     {"label":"Q7","kind":"v","at":[33,33]}
   ],
   "graphics": [
-    {"kind":"text","at":[3.75,31.25],"text":"U1 sends 0xA5 in SPI mode 0: CS goes low, MOSI\nchanges while SCK is low, most significant bit\nfirst.","explain":true},
-    {"kind":"text","at":[17.75,14.25],"text":"U2 (74HC164) is the slave: it samples MOSI on\neach rising SCK edge. After eight clocks\nQ0..Q7 hold 10100101.","explain":true},
-    {"kind":"text","at":[37.5,13.25],"text":"RD0..RD7 (330 Ω) and D0..D7 show Q0..Q7.","explain":true}
+    {"kind":"text","at":[48.5,12.96],"text":"WHAT IT DOES: sends one byte, 0xA5, over SPI, a clocked link where the master\nsets each bit on MOSI and a clock pulse on SCK tells the slave to read it.\n\nHOW IT WORKS: in mode 0, SCK idles low and the data line changes only while SCK\nis low, so it is steady when the clock rises. CS goes low at 3 us to say the\nslave is selected. For each of the eight bits the controller U1 puts the next\nbit on MOSI, most significant first, and then raises SCK. U2, a 74HC164 shift\nregister standing in for the slave, copies MOSI into its first output on each\nrising SCK edge and shifts earlier bits along by one. After eight clocks the\nfirst bit sent has travelled to the last output. CS rises again at 38 us. The\n74HC164 has no select pin, so CS is only there to show the framing.\n\nWATCH: SCK pulses eight times from 6 us to 36 us. After the last one the outputs\nread Q7 to Q0 = 1 0 1 0 0 1 0 1, which is 0xA5: Q0 holds the last bit sent and\nQ7 the first.\n\nTRY: in U1's code, change 0xA5 to 0x3C. After eight clocks the outputs read Q7\nto Q0 = 0 0 1 1 1 1 0 0.","explain":true},
+    {"kind":"text","at":[4,31],"text":"U1 is the master. It controls CS, SCK\nand MOSI.","explain":true},
+    {"kind":"text","at":[21,40],"text":"U2 is a shift register standing in for\nthe slave. It reads MOSI on each rising\nSCK.","explain":true},
+    {"kind":"text","at":[47.5,28],"text":"The LEDs and their 330\nohm resistors show the\neight shift register\noutputs, lit where a bit\nis 1.","explain":true}
   ]
 }

@@ -36,8 +36,9 @@
     {"label":"ACKD","kind":"v","at":[21,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[10.5,9.25],"text":"U1 bit-bangs the write: START, address byte\n0x90 (device 0x48, write), data byte 0x5A,\nSTOP.","explain":true},
-    {"kind":"text","at":[24,19.5],"text":"GC drives SCL, GM drives SDA and GS is the\nslave, which pulls SDA low (ACKD) in the ninth\nclock after each byte.","explain":true},
-    {"kind":"text","at":[27.25,13],"text":"R1 and R2 (4.7 kΩ) pull SCL and SDA high.","explain":true}
+    {"kind":"text","at":[53.4,7.86],"text":"WHAT IT DOES: shows what an I2C write looks like on the wires: a START, an\naddress byte, a data byte and a STOP, each byte followed by an acknowledge.\n\nHOW IT WORKS: U1 is a small program that stands in for a microcontroller: every\n2.5 us it sets what SCL, SDA and the acknowledge window do. The open-drain\ndrivers GC and GM can only pull a line low, and R1 and R2 pull it back up, so a\n1 just means let go. START is SDA falling while SCL is high, at 10 us, the only\ntime SDA may change with SCL high. After that every bit is put on SDA while SCL\nis low and read by the slave while SCL is high. The first byte, 0x90, is the 7\nbit address 0x48 followed by a 0 bit that means write; the second is the data\n0x5A. After eight bits the master lets go of SDA and the slave pulls it low\nduring the ninth clock: acknowledge. STOP is SDA rising while SCL is high, at\n207.5 us.\n\nWATCH: SCL runs at 100 kHz. SDA falls at 10 us while SCL is still high (START).\nACKD is high from 100 to 110 us and from 190 to 200 us, and SDA is low in those\nwindows even though the master has let go. SDA rises with SCL high at 207.5 us\n(STOP).\n\nTRY: in U1's code, change 0x5A to 0xFF. The second byte is now all ones, so SDA\nstays high from 110 us to 190 us, and the next low is the acknowledge at 190 us.","explain":true},
+    {"kind":"text","at":[8.5,29.5],"text":"U1 runs the bit sequence. Its three\noutputs drive SCL, SDA and the ACKD\nwindow, one step every 2.5 us.","explain":true},
+    {"kind":"text","at":[27,35.2],"text":"GC and GM are open-drain drivers for SCL\nand SDA. GS is the slave's driver, which\npulls SDA low to acknowledge.","explain":true},
+    {"kind":"text","at":[46.8,8],"text":"R1 and R2 pull the\nlines up to 5 V when\nno driver pulls low.","explain":true}
   ]
 }

@@ -59,8 +59,10 @@
     {"label":"VM","kind":"v","at":[36,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[7.25,3.25],"text":"C1 to C4 (100 nF) are the charge-pump\ncapacitors. U1 (MAX3232) makes VP and VM from\n3.3 V, about ±5.5 V.","explain":true},
-    {"kind":"text","at":[11.5,23],"text":"VT (3.3 V logic, 5 kHz) goes in as TX. The\ndriver inverts it to ±5 V on LINE.","explain":true},
-    {"kind":"text","at":[44.5,32],"text":"RR (3 kΩ) is the RS-232 receiver input. The\nloopback brings LINE back; the receiver\ninverts it again, so RX repeats TX.","explain":true}
+    {"kind":"text","at":[8.2,-8.74],"text":"WHAT IT DOES: converts 3.3 V logic into RS-232 levels, with a positive voltage for 0 and\na negative one for 1, and back again, from a single 3.3 V supply.\n\nHOW IT WORKS: RS-232 needs voltages above and below ground, but the board only has 3.3\nV. The MAX3232 has a charge pump: it uses C1 and C2 as flying capacitors that are\ncharged and then switched in series, so it produces V+ of about 5.4 V and V- of about\n-5.2 V, which C3 and C4 store. The driver uses V+ and V- as its supply, so when TX is\nhigh, LINE goes to -3.6 V and when TX is low LINE goes to +3.5 V, both with a 3 kohm\nload RR. RS-232 inverts the logic. The receiver in the same chip is connected to LINE\nlike a loopback cable, and inverts it again into a 3.3 V logic level RX that repeats TX.\nRB0 to RB3 only tie the flying capacitor pins weakly to ground so the simulator has a\nstarting point.\n\nWATCH: VP sits at about +5.1 V to +5.4 V and VM at about -5.2 V to -5.6 V. LINE is\ninverted relative to TX, and RX repeats TX 0.5 to 0.75 us later.\n\nTRY: set RR to 100k. With a lighter load, the high level of LINE reaches +4.0 V instead\nof +3.5 V.","explain":true},
+    {"kind":"text","at":[12.5,32.5],"text":"U1 is the MAX3232: it makes V+ and\nV-, and has a driver and a receiver.","explain":true},
+    {"kind":"text","at":[31.2,9.5],"text":"C1 and C2 move charge in steps\nto make V+ and V-. C3 and C4\nstore them.","explain":true},
+    {"kind":"text","at":[46,9.2],"text":"RB0 to RB3 tie the pump\npins weakly to ground.\nThey only help the\nsimulator.","explain":true},
+    {"kind":"text","at":[59.8,33],"text":"RR is the 3 kohm load of\na typical RS-232 input.\nIt pulls LINE down from\nthe driver's open level,\nso LINE reads +-3.5 V.","explain":true}
   ]
 }

@@ -50,8 +50,9 @@
     {"label":"SCL 5 V","kind":"v","at":[28,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[0.25,5.75],"text":"M1 (SDA) and M2 (SCL) are the 3.3 V master,\nopen drain. VSDA and VSCL drive their gates.","explain":true},
-    {"kind":"text","at":[17.25,17.25],"text":"U1 (TXS0102) makes each line bidirectional: a\nlow on the 3.3 V side appears as 0 V on the 5\nV side, and the other way.","explain":true},
-    {"kind":"text","at":[20.5,19.75],"text":"M3 is the 5 V device acknowledging: it pulls\nSDA_5V low at 25 µs and the 3.3 V side\nfollows.","explain":true}
+    {"kind":"text","at":[-21.1,1.36],"text":"WHAT IT DOES: lets a 3.3 V I2C master talk to a 5 V I2C device, in both\ndirections on the same two wires.\n\nHOW IT WORKS: an I2C line is open drain: devices only pull it low and a pull-up\nresistor makes the high. A shifter for it therefore has to pass lows in both\ndirections and make each side's high from its own supply. U1 does that. When M1\n(the master pulling SDA low) or M2 (pulling SCL low) pulls the 3.3 V side low,\nU1 pulls the matching 5 V line low too. When M3, the 5 V device, pulls SDA low\nto acknowledge, U1 pulls the 3.3 V side low as well. When nobody pulls, a 10\nkohm pull-up inside U1 on each side takes it to that side's own supply, 3.3 V on\none and 5 V on the other. The direction never needs to be told.\n\nWATCH: SDA 3.3 V and SDA 5 V fall together at 2.0 us (M1) and rise together at\nabout 17 us. At 25 us M3 pulls the 5 V side low, and the 3.3 V side follows\nwithin 10 ns. SCL does the same in short pulses. The low sides read 0 V, the\nhigh sides 3.3 V and 5 V.\n\nTRY: set U1's r_pu (the internal pull-up) to 100k. The 5 V side now takes 1.6 us\nto rise from 0.5 V to 4.5 V instead of 0.15 us.","explain":true},
+    {"kind":"text","at":[19.8,3.2],"text":"U1 joins each 3.3 V line to its 5\nV line. It passes a low in either\ndirection and lifts each side to\nits own supply.","explain":true},
+    {"kind":"text","at":[2,25.5],"text":"M1 and M2 stand for the 3.3 V master\npulling SDA and SCL low. They are\nopen-drain transistors, so they can only\npull low.","explain":true},
+    {"kind":"text","at":[22,17],"text":"M3 stands for the 5 V\ndevice. It pulls SDA low at\n25 us to acknowledge, and U1\ncarries that low back to the\n3.3 V side.","explain":true}
   ]
 }

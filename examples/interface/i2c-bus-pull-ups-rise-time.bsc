@@ -45,8 +45,9 @@
     {"label":"ACK","kind":"v","at":[17,37]}
   ],
   "graphics": [
-    {"kind":"text","at":[19.5,11.25],"text":"VC (100 kHz) drives SCL through open-drain GC;\nGM drives SDA. Open-drain drivers can only\npull low.","explain":true},
-    {"kind":"text","at":[20,37.75],"text":"GS (slave) pulls SDA low during the ninth\nclock (ACK). The wired-AND shows it.","explain":true},
-    {"kind":"text","at":[28.5,17],"text":"R1 and R2 (4.7 kΩ) pull SCL and SDA high. With\nC1 and C2 (100 pF) the rising edges are RC\ncurves, about 1 µs from 10 % to 90 %.","explain":true}
+    {"kind":"text","at":[55.3,7.86],"text":"WHAT IT DOES: shows how an I2C bus makes its high levels, and why its rising\nedges are slow curves while its falling edges are fast.\n\nHOW IT WORKS: I2C devices never push a line high. Each only pulls the line low\nor lets go, which is called open drain (the output transistor connects the line\nto ground or to nothing). R1 and R2 are pull-up resistors: when nobody pulls low\nthey take the line up to 5 V. So a 1 means let go, a 0 means pull low. C1 and C2\nstand for the capacitance of wire and chip pins. Falling edges are fast because\nthe output transistor discharges the capacitance hard. Rising edges are slow\nbecause it must be charged through 4.7 kohm: the 10 to 90 percent rise time is\n2.2 x 4.7k x 100pF = 1 us. SDA has two drivers, the master's and the slave's,\nand the line is low if either pulls low. After eight bits the master lets go and\nthe slave answers by pulling SDA low for the ninth clock: the acknowledge.\n\nWATCH: SCL is a 100 kHz square wave whose rising edge takes 1.03 us from 0.5 V\nto 4.5 V but whose falling edge takes a few ns. SDA is low from 85 us to 95 us\nwhile the master has already let go: that is the slave's acknowledge (the ACK\ntrace).\n\nTRY: set C1 to 400p. The SCL rise takes 4.1 us and SCL no longer reaches 5 V\nbefore it falls (it peaks at 4.65 V).","explain":true},
+    {"kind":"text","at":[43,9.5],"text":"R1 and R2 pull SCL and\nSDA up to 5 V when no\ndriver pulls low.","explain":true},
+    {"kind":"text","at":[22,37],"text":"GC, GM and GS are open-drain drivers:\nthey can only pull a line low or let go.\nGM is the master's SDA driver and GS is\nthe slave's.","explain":true},
+    {"kind":"text","at":[35.8,18],"text":"C1 and C2 stand\nfor wire and pin\ncapacitance (100\npF each). They\nare what the\npull-ups have to\ncharge.","explain":true}
   ]
 }
