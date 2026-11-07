@@ -41,7 +41,9 @@
     {"label":"V port 2","kind":"v","at":[22,31]}
   ],
   "graphics": [
-    {"kind":"text","at":[4.25,13.25],"text":"LA and LB (1.125 µH) with CI1, CA, CB (pi\nsections of 225 pF) are the two quarter-wave\narms of a 10 MHz Wilkinson divider.","explain":true},
-    {"kind":"text","at":[24.5,23],"text":"RI (100 Ω) isolates the ports and carries no\ncurrent when R1 and R2 (50 Ω) are equal. Each\nport gets 0.707 of the input voltage.","explain":true}
+    {"kind":"text","at":[38,10],"text":"WHAT IT DOES: splits one signal into two equal halves, each with half the power, and\nkeeps the two outputs isolated from each other, so what happens at one port does not\ndisturb the other. Dividers like this feed two antennas or amplifiers from one source.\n\nHOW IT WORKS: the signal reaches IN and goes through two identical arms. Each arm is a\nlumped copy (L between two capacitors) of a 70.7 ohm quarter-wave line at 10 MHz,\nwhich delays the signal by 25 ns, a quarter cycle, and turns each 50 ohm port load\ninto 70.7 x 70.7/50 = 100 ohm at IN. Two 100 ohm in parallel are 50 ohm, equal to RS,\nso the input is matched: IN is 1.0 V, half of V1. The arms split the power equally, so\neach port gets 0.707 V, half the power. Both ports have the same voltage at the same\nmoment, so there is no voltage across the isolation resistor RI and it carries no\ncurrent. It only matters when the ports are not equal: then the part of the signal\nthat goes through RI and the part that goes through both arms (half a cycle late,\nupside down) arrive at the other port equal and opposite, and cancel.\n\nWATCH: IN is 1.0 V peak. PORT_1 and PORT_2 are identical at 0.707 V peak, 25 ns behind\nIN. The current in RI is 0.\n\nTRY: set R2 to 25 ohm. PORT_2 falls to 0.47 V and RI now carries 2.4 mA, but PORT_1\nstays at 0.706 V: the fault at one port does not reach the other.","explain":true},
+    {"kind":"text","at":[2,13],"text":"LA, LB and the capacitors CI1, CA and CB\nare the two quarter-wave arms, one to\neach port.","explain":true},
+    {"kind":"text","at":[28,21],"text":"RI (100 ohm) is the\nisolation resistor. It\ncarries current only when\nthe two ports are not\nequal.","explain":true},
+    {"kind":"text","at":[28,9],"text":"R1 and R2 (50 ohm) are\nthe loads at the two\nports.","explain":true}
   ]
 }

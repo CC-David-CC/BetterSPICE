@@ -31,7 +31,8 @@
     {"label":"V IF","kind":"v","at":[24,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[-4,12.25],"text":"VL (1 MHz, 2 V) and VR (1.1 MHz, 0.5 V) are\nadded through RS and applied to D1.","explain":true},
-    {"kind":"text","at":[1.75,25.25],"text":"D1's non-linearity makes sum and difference\nfrequencies (MIXER). RF (1.5 kΩ) and CF (1 nF)\nlow-pass it to the 100 kHz difference (IF).","explain":true}
+    {"kind":"text","at":[28,8],"text":"WHAT IT DOES: the simplest possible mixer: one diode that mixes a 1 MHz local\noscillator (VL) with a 1.1 MHz signal (VR) to make a 100 kHz tone, their difference.\n\nHOW IT WORKS: RS and the two sources add VL and VR into one voltage (SUM), a 1 MHz\nwave with a smaller 1.1 MHz wave riding on it. A resistor would just pass both waves\nunchanged. A diode bends: its current rises faster than its voltage, and part of the\ncurrent follows the square of the voltage. The square of a sum of two sine waves\ncontains, besides each wave on its own, their product, and the product of two sine\nwaves contains the sum (2.1 MHz) and the difference (100 kHz) of their frequencies.\nThe big 2 V local oscillator swings the diode far into its bend so that the small\nsignal is multiplied by it. RM turns the diode current into a voltage (MIXER). RF (1.5\nkohm) and CF (1 nF), with a corner at 106 kHz, let the 100 kHz through and weaken the\nfast terms.\n\nWATCH: MIXER holds many terms: 0.48 V at 1 MHz, 0.28 V at 2 MHz, 0.15 V at the wanted\n100 kHz and a DC level of 0.47 V from the rectifying diode. IF is cleaner but not\nclean: 0.45 V DC, 0.107 V at 100 kHz and 0.05 V of 1 MHz left over. A diode mixer is\ncheap and crude.\n\nTRY: set the amplitude of VL to 0.5 V. The swing no longer reaches the bend of the\ndiode, and the 100 kHz in IF falls from 0.107 V to 0.038 V.","explain":true},
+    {"kind":"text","at":[-3,5],"text":"VL and VR are the oscillator and the\nsignal. RS adds them into one\nvoltage, SUM.","explain":true},
+    {"kind":"text","at":[1,32],"text":"D1 is the mixing part, RM turns its\ncurrent into a voltage and RF with CF\nfilters out everything but the 100 kHz\ndifference.","explain":true}
   ]
 }

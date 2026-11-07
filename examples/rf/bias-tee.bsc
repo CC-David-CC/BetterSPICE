@@ -28,7 +28,8 @@
     {"label":"V line","kind":"v","at":[20,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,11.25],"text":"L1 (100 µH, about 6 kΩ at 10 MHz) feeds 5 V DC\nfrom VDC onto LINE and keeps the RF out of the\nsupply.","explain":true},
-    {"kind":"text","at":[8.5,21.25],"text":"C1 (1 nF, 16 Ω at 10 MHz) passes the RF from\nV1 and RS (50 Ω) and blocks the DC. RL (50 Ω)\nsees 5 V with the 1 V RF on top.","explain":true}
+    {"kind":"text","at":[30,5],"text":"WHAT IT DOES: puts a DC supply voltage onto the same wire as a radio-frequency (RF)\nsignal without either disturbing the other. Bias tees are used, for example, to power\nan antenna amplifier through its own signal cable.\n\nHOW IT WORKS: the signal from V1 and RS (1 V peak, 10 MHz) goes to the line through\nC1. A capacitor passes fast changes but blocks steady voltage: C1 (1 nF) is only 16\nohm at 10 MHz, but nothing at DC, so V1 sees no DC and the supply cannot push current\ninto it. VDC (5 V) joins the same wire through L1. An inductor does the opposite: it\npasses a steady current but resists fast changes, and L1 (100 uH) is 6.3 kohm at 10\nMHz, so almost none of the RF leaks into the supply. LINE therefore carries both the\nDC from VDC and the RF from V1, and the 50 ohm load RL receives both.\n\nWATCH: LINE sits at 5.0 V with a 0.49 V peak RF wave on top (V1's 1 V peak divided\nbetween RS and RL). SOURCE is the clean 1 V RF centred on 0 V. VDC supplies a steady\n100 mA (5 V/50 ohm) and V1 carries no DC at all (its mean current is about 0).\n\nTRY: set C1 to 10 pF. At 10 MHz it is now 1.6 kohm, so little of the signal gets\nthrough: the RF on LINE falls from 0.49 V to 0.03 V peak and the DC level stays at 5.0\nV.","explain":true},
+    {"kind":"text","at":[18,4.5],"text":"L1 is the choke that feeds the DC\nin and keeps the RF out of the\nsupply.","explain":true},
+    {"kind":"text","at":[10,31],"text":"C1 passes the RF from V1 and RS onto the\nline and keeps the DC out of them. RL is\nthe receiving end that gets both.","explain":true}
   ]
 }

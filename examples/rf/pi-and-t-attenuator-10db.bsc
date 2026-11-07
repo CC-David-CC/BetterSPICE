@@ -43,7 +43,8 @@
     {"label":"V out (T)","kind":"v","at":[28,35]}
   ],
   "graphics": [
-    {"kind":"text","at":[-2.5,6],"text":"Pi pad: R1 and R3 (96.2 Ω) to ground, R2 (71.1\nΩ) in series. 10 dB: 1 V in gives 0.316 V out,\nand it still looks like 50 Ω.","explain":true},
-    {"kind":"text","at":[8.5,31.25],"text":"T pad: R4 and R5 (26 Ω) in series, R6 (35.1 Ω)\nto ground. Same 10 dB and 50 Ω match.","explain":true}
+    {"kind":"text","at":[36,6],"text":"WHAT IT DOES: lowers a signal by exactly 10 dB, to 0.316 of the voltage (and one tenth\nof the power), with plain resistors, while still looking like 50 ohm to the source and\nto the load. Both the pi pad (top) and the T pad (bottom) do it. People use them to\ntame a signal that is too strong for the next stage, and to hide a poorly matched load\nfrom a source.\n\nHOW IT WORKS: the signal passes through the pad and part of it is lost as heat in the\nresistors, that is the attenuation. The values are chosen so that two things hold at\nonce. Seen from either end with 50 ohm at the other, the pad is 50 ohm: in the pi pad,\nfor example, R3 (96.2 ohm) in parallel with the 50 ohm load is 32.9 ohm, adding R2\nmakes 104 ohm, and R1 in parallel with that is 50.0 ohm. And the voltage divider\nacross the pad gives 32.9/104 = 0.316 at the output. The T pad gets the same two\nresults with the resistors arranged as a T.\n\nWATCH: SOURCE is 2 V peak and IN_PI and IN_T are 1.0 V (a 50 ohm input, half of 2 V).\nOUT_PI is 0.316 V and OUT_T is 0.316 V. In the AC sweep IN is -6 dB and OUT is -16 dB\nat every frequency from 100 kHz to 1 GHz.\n\nTRY: set the loads RL1 and RL2 to 100 ohm, a bad match. OUT rises to 0.42 V, but IN_PI\nand IN_T barely move, from 1.00 V to 1.03 V: the source still sees nearly 50 ohm.","explain":true},
+    {"kind":"text","at":[-4,6],"text":"Pi pad: R1 and R3 go from each end\nto ground, R2 sits between.","explain":true},
+    {"kind":"text","at":[-2,31],"text":"T pad: R4 and R5 are in series with\nthe signal and R6 goes to ground in\nthe middle.","explain":true}
   ]
 }
