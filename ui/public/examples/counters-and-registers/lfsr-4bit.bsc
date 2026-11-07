@@ -59,6 +59,10 @@
     {"label":"FB","kind":"v","at":[15,28]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,35],"text":"4-bit LFSR: F0..F3 shift right on each clock; G1 = XNOR(Q3,\nQ2) is fed back to F0 (FB). It runs through 15 states (15 ms\nat 1 kHz) in a fixed random-looking order. XNOR feedback\nmakes\nall zeros legal, so it needs no reset.","explain":true}
+    {"kind":"text","at":[3,34],"text":"WHAT IT DOES: makes a pseudo-random bit pattern. It steps through 15 different 4-bit\nstates in an order that looks random but is fixed, and repeats every 15 clocks. Any one\noutput, say Q3, is a stream of 0s and 1s with no obvious pattern, which is how cheap noise\nand code generators are made.\n\nHOW IT WORKS: F0 to F3 are a shift register: on each rising clock edge every bit moves one\nplace along, from F0 toward F3. The only new bit is the one entering F0, and it is not\ncopied from anywhere: it is FB, an XNOR of the last two outputs, Q3 and Q2 (1 when they\nare equal). Because the new bit is always worked out from the old state in the same way,\nthe sequence is fixed. From 0000, Q3 and Q2 are equal, so FB is 1 and the first edge makes\n0001 (shown as Q3 Q2 Q1 Q0). Then 0011, then 0111. Now Q3=0 and Q2=1 are different, so FB\nis 0 and a zero is shifted in: 1110. Then Q3 and Q2 are both 1, FB is 1, and the state is\n1101. The only state it can never reach is 1111: there FB would stay 1 forever. With an\nXOR in this spot it would be 0000 that is the stuck state, so XNOR lets it start from an\nall-zero reset.","explain":true},
+    {"kind":"text","at":[34.3,34],"text":"WATCH: the states at 0.3, 1.3, 2.3 ... ms are 0001, 0011, 0111, 1110, 1101, 1011, 0110,\n1100, 1001, 0010, 0101, 1010, 0100, 1000, 0000 and then 0001 again at 15.3 ms: 15 states,\nnone repeated, and 1111 never appears.\n\nTRY: set VC's freq to 2000. The pattern is the same but now repeats every 7.5 ms.","explain":true},
+    {"kind":"text","at":[21,10],"text":"F0 to F3 are a shift register: each clock moves every bit one\nplace along, from Q0 toward Q3.","explain":true},
+    {"kind":"text","at":[0,21],"text":"G1 (XNOR) makes the\nnew bit FB: 1 when Q3\nand Q2 are equal.","explain":true},
+    {"kind":"text","at":[65,24],"text":"One LED on each of Q0\nto Q3 lights while its\noutput is high, so you\ncan watch the pattern\nmove.","explain":true}
   ]
 }
