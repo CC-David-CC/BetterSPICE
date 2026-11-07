@@ -46,10 +46,10 @@
   "graphics": [
     {"kind":"text","at":[45.7,11.4],"text":"WHAT IT DOES: an inverter whose\noutput can be switched off. With EN\nhigh, OUT is the opposite of IN.\nWith EN low, OUT is connected to\nnothing (high impedance, or Hi-Z),\nso several outputs can share one\nwire and take turns driving it.","explain":true},
     {"kind":"text","at":[45.7,17.4],"text":"HOW IT WORKS: P1 and P2 (PMOS) and\nN2 and N1 (NMOS) are stacked in\nseries between VCC and ground, with\nOUT in the middle. The inner two\ntransistors are the enable: P2's\ngate is the opposite of EN (made by\nGE) and N2's gate is EN, so both are\non when EN is high and both are off\nwhen EN is low. The outer two, P1\nand N1, take IN and do the normal\ninverting job. With EN high and IN\nlow, P1 is on, so OUT goes up to 5\nV. With IN high, N1 is on, so OUT\ngoes down to 0 V. With EN low the\ntop and bottom stacks are cut off\nfrom OUT. RU and RD (1 Mohm each)\nare only there so you can see it:\nthey pull OUT to the middle, 2.5 V.","explain":true},
-    {"kind":"text","at":[45.7,31.4],"text":"WATCH: this run is 2 ms and EN (250\nHz) stays high the whole time, so\nyou see only OUT = NOT IN: 0 V at\n0.1 ms (IN = 5 V), 5 V at 0.3 ms (IN\n= 0). The Hi-Z state does not appear\nin this run.\n\nTRY: set VE freq to 500 so EN goes\nlow at 1 ms. From 1 ms OUT sits at\n2.5 V whatever IN does (2.5 V at 1.2\nms with IN = 5 V and at 1.3 ms with\nIN = 0).","explain":true},
-    {"kind":"text","at":[18.5,21.3],"text":"GE: opposite\nof EN.","explain":true},
+    {"kind":"text","at":[45.7,31.4],"text":"WATCH: this run is 2 ms and EN (500\nHz) is high for the first\nmillisecond and low for the second.\nWhile EN is high OUT = NOT IN: 0 V\nat 0.1 ms (IN = 5 V), 5 V at 0.3 ms\n(IN = 0). From 1 ms, with EN low,\nOUT floats and the two 1 Mohm\nresistors hold it at 2.5 V whatever\nIN does (2.5 V at 1.2 ms with IN = 5\nV and at 1.3 ms with IN = 0).\n\nTRY: set VE freq back to 250 so EN\nstays high the whole run: OUT then\nalways follows NOT IN and the Hi-Z\nstate never appears.","explain":true},
+    {"kind":"text","at":[18,21.3],"text":"GE is EN\ninverted: it\ndrives the\nPMOS enable\nP2, so both\nenable\ntransistors\nare on\ntogether when\nEN is high.","explain":true},
     {"kind":"text","at":[31,13.5],"text":"P1 takes IN; P2 is the\nPMOS enable.","explain":true},
     {"kind":"text","at":[33,31.5],"text":"N2 is the NMOS enable; N1\ntakes IN.","explain":true},
-    {"kind":"text","at":[37,26.5],"text":"RU and RD show the\nfloating level.","explain":true}
+    {"kind":"text","at":[37,27],"text":"RU and RD show the\nfloating level.","explain":true}
   ]
 }

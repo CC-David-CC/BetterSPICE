@@ -46,6 +46,6 @@
     {"kind":"text","at":[46,25.02],"text":"TRY: set VA and VB vhi to 3 V. Y no longer reaches 0 V when it\nshould: it is 0.07 V, 0.22 V and 0.28 V in the first three\ncases, and the supply gives 5 to 10 mA, because the PMOS (VCC\nminus 3 V is 2 V, above their 1 V threshold) stay on while the\nNMOS are on.","explain":true},
     {"kind":"text","at":[19,11],"text":"VA, VB: the\ninputs. VS: 5 V\nsupply.","explain":true},
     {"kind":"text","at":[33,12.5],"text":"PA and PB in series: pull Y\nup only when both inputs are\nlow.","explain":true},
-    {"kind":"text","at":[22,38],"text":"NA and NB in parallel: pull Y down\nwhen either input is high.","explain":true}
+    {"kind":"text","at":[22,39],"text":"NA and NB in parallel: pull Y down\nwhen either input is high.","explain":true}
   ]
 }
