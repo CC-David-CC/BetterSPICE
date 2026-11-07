@@ -171,7 +171,7 @@ export default function (def) {
   });
 
   def({ slug: 'ntc-thermal-shutdown', category: cat, name: 'NTC thermal shutdown with relay',
-    description: 'RT1 (10 kΩ NTC, β 3950) and RB1 divide 12 V; the comparator trips when V sense rises above the 6 V reference, which happens at about 50 °C. RT1 is set to 60 °C, so the comparator output is low, Q1 and the relay are off and the heater load RH is cut. Drag RT1’s ambient temperature (t_amb) below about 48 °C and the relay pulls in again (0.2 V hysteresis).',
+    description: 'RT1 (10 kΩ NTC, β 3950) and RB1 divide 12 V; the comparator trips when V sense rises above the 6 V reference, which happens when the thermistor itself reaches 49.9 °C (hand: 3600 Ω = 10 kΩ · exp(3950 · (1/T − 1/298.15)) gives 323.1 K); the model\'s self-heating (about 10 mW, +5 K) puts that at an ambient t_amb of 45 °C. RT1 is set to 60 °C, so the comparator output is low, Q1 and the relay are off and the heater load RH is cut. Drag RT1’s ambient temperature (t_amb) below about 44 °C and the relay pulls in again (0.2 V hysteresis on V sense: 5.9 V).',
     sim: { dt: 1e-5, speed: 0.05, vRange: 12, simulate: { stop: 0.05, maxStep: 5e-5 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 4, 22, { v: 12 });
     c.label('V12', [2, 4]);
