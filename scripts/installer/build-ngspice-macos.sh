@@ -2,7 +2,7 @@
 # Builds ngspice 47 as a shared library for the Mac app, laid out like vendor/ngspice/bin on the other systems:
 #   <dest>/libngspice.dylib, <dest>/lib/ngspice/*.cm, <dest>/share/ngspice/scripts/spinit
 # Usage: scripts/installer/build-ngspice-macos.sh <dest> [jobs]
-# No OpenMP: Apple's compiler has none, and bundling libomp is one more library to sign. ngspice then evaluates devices on one thread.
+# No OpenMP and no OSDI (which turns OpenMP on): Apple's compiler has no OpenMP, and bundling libomp is one more library to sign. ngspice evaluates devices on one thread, and compiled Verilog-A models do not load.
 set -euo pipefail
 mkdir -p "$1"
 DEST=$(cd "$1" && pwd)
