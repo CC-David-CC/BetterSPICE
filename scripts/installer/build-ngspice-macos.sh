@@ -15,7 +15,7 @@ cd "$WORK"
 rm -rf ngspice-$VER && tar -xzf ngspice-$VER.tar.gz
 cd ngspice-$VER
 mkdir -p release && cd release
-../configure --prefix="$WORK/prefix" --with-ngshared --enable-xspice --enable-cider --enable-osdi \
+../configure --prefix="$WORK/prefix" --with-ngshared --enable-xspice --enable-cider \
   --disable-debug --without-x --with-readline=no --with-fftw3=no CFLAGS="-O2 -fno-math-errno" > configure.log 2>&1 || { tail -30 configure.log; exit 1; }
 make -j"$JOBS" > make.log 2>&1 || { tail -30 make.log; exit 1; }
 make install > /dev/null
@@ -28,5 +28,5 @@ cp "$P"/lib/ngspice/*.cm "$DEST/lib/ngspice/"
 sed '/^[[:space:]]*codemodel[[:space:]]/d' "$P/share/ngspice/scripts/spinit" > "$DEST/share/ngspice/scripts/spinit"
 # install_name_tool breaks a signature; arm64 runs nothing unsigned
 codesign -f -s - "$DEST/libngspice.dylib" "$DEST"/lib/ngspice/*.cm
-echo "ngspice-$VER (built from source, $(date +%F), configure: --with-ngshared --enable-xspice --enable-cider --enable-osdi; no OpenMP)" > "$DEST/VERSION.txt"
+echo "ngspice-$VER (built from source, $(date +%F), configure: --with-ngshared --enable-xspice --enable-cider; no OSDI, no OpenMP)" > "$DEST/VERSION.txt"
 echo "[ngspice] $DEST: $(du -sh "$DEST" | cut -f1)"; otool -L "$DEST/libngspice.dylib"
