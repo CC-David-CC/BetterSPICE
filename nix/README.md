@@ -1,6 +1,6 @@
 # BetterSPICE on NixOS
 
-BetterSPICE 0.2.0 (beta) for Nix and NixOS. The Nix package builds BetterSPICE from source with nixpkgs, so it runs
+BetterSPICE 0.2.1 for Nix and NixOS. The Nix package builds BetterSPICE from source with nixpkgs, so it runs
 on the system's own WebKitGTK 4.1, GTK 3, Mesa and GPU drivers (native hardware rendering), with ngspice from
 nixpkgs (`libngspice`) and the `bspice` command line next to the app.
 
@@ -17,7 +17,7 @@ All of them: the desktop entry with the BetterSPICE icon, the file types `.bsc` 
 
 | File | Use |
 |---|---|
-| `betterspice-flake-0.2.1.tar.gz` (39 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
+| `betterspice-flake-0.2.1.tar.gz` (40 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
 | `betterspice-full-closure-x86_64-linux.nar.zst` (828 MB; 192 store paths, 3.9 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
 | `STORE-PATHS.txt` | the three package paths in that closure (full, app, models) |
 | `run-betterspice-nixos.sh` | fallback: runs the Full AppImage through `appimage-run` |
@@ -169,7 +169,7 @@ terminal also shows WebKitGTK's own messages.
 
 - `nix build .#betterspice-full` from this tarball in an empty folder: wasm (2 min), UI, app and the model library
   package built in about 15 minutes (4 cores, one job). Store paths: see `STORE-PATHS.txt`.
-- `bspice`: `bspice 0.2.0 (engine: linked)`; 644 examples listed; an example simulated; the XSPICE `gain` code model
+- `bspice`: `bspice 0.2.1 (engine: linked)`; 644 examples listed; an example simulated; the XSPICE `gain` code model
   loads in nixpkgs' ngspice 45 (V(out) = 3.0 V from 1.5 V); the TI TLV9062 vendor follower simulated through
   `bspice mcp` with the model library: V(OUT) = 1.00011272134821 V, against 1.00011272134857 V on Windows and in the
   Ubuntu / Arch packages (ngspice 47): a difference of 3.5e-13 V.
