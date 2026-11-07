@@ -46,7 +46,8 @@
     {"label":"I source","kind":"i","part":"RS"}
   ],
   "graphics": [
-    {"kind":"text","at":[4.75,-0.75],"text":"Same 50 Ω, 5 ns ladder (L1..L10, C1..C10)\ndriven through RS (50 Ω), with the far end\nleft open.","explain":true},
-    {"kind":"text","at":[24,13],"text":"The 1 V wave reflects with the same sign: FAR\njumps to 2 V at 5 ns and NEAR rises from 1 V\nto 2 V at 10 ns. A long trace into a CMOS\ninput does this.","explain":true}
+    {"kind":"text","at":[2,-14],"text":"WHAT IT DOES: shows what an open end does to a line: the step bounces back with the\nsame sign, so the far end ends up at twice the incoming voltage.\n\nHOW IT WORKS: the line is the same ten coil-and-capacitor sections as in the matched\ncase (50 ohm, 5 ns), so RS and the line share the 2 V and a 1 V step travels down it,\ncarrying 20 mA. At the open end the current has nowhere to go, but it cannot just\nstop: the last capacitor charges higher and the wave is pushed back toward the source\nwith the same sign. The voltage there is the sum of the incoming and returning waves,\n1 V + 1 V = 2 V. The echo takes another 5 ns to return and lifts NEAR from 1 V to 2 V.\nRS (50 ohm) equals the line, so it absorbs the echo and no second reflection follows.\n\nWATCH: NEAR is 1.0 V from about 1 ns, FAR goes to 2.0 V at about 6 ns (the ripple of\nthe lumped sections gives a peak of 2.2 V), and NEAR goes to 2.0 V at about 11 ns. I\nsource falls from 20 mA to 0 mA as the echo arrives, because nothing is left to\ncharge.\n\nTRY: set RS to 10 ohm. NEAR starts at 1.67 V instead of 1 V, and FAR jumps to about\n3.3 V (3.8 V at the peak of the ripple).","explain":true},
+    {"kind":"text","at":[10,14],"text":"RS (50 ohm) is equal to the line's\nimpedance, so the echo is absorbed when\nit arrives back.","explain":true},
+    {"kind":"text","at":[44,14],"text":"The far end has no load. This is\nwhat a long trace into a gate\ninput looks like.","explain":true}
   ]
 }

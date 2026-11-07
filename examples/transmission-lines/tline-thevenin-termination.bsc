@@ -33,7 +33,8 @@
     {"label":"I rail","kind":"i","part":"RT1"}
   ],
   "graphics": [
-    {"kind":"text","at":[22.5,13.75],"text":"V1 and RS (10 Ω) drive T1 (50 Ω, 3 ns). VCC is\nthe 3.3 V rail that RT1 pulls up to.","explain":true},
-    {"kind":"text","at":[34,25],"text":"RT1 and RT2 (100 Ω each) to VCC and ground\nlook like 50 Ω to the line and bias FAR at\n1.65 V: no ringing. The price is about 30 mA\nfrom VCC when the output is low.","explain":true}
+    {"kind":"text","at":[33,6],"text":"WHAT IT DOES: ends a 50 ohm line with two 100 ohm resistors, one to the 3.3 V rail and\none to ground. Edges are absorbed without ringing, and the line idles at mid-supply,\nat the price of a steady current.\n\nHOW IT WORKS: seen from the line, RT1 and RT2 are in parallel, 100 ohm || 100 ohm = 50\nohm, equal to the line's impedance, so the wave is taken up and nothing returns. At\nthe same time they form a divider that pulls FAR to 1.65 V, halfway, when nothing\ndrives it. The 10 ohm driver pulls against that: when the output is low it holds FAR\nat 0.275 V (the divider 10 ohm to 50 ohm), and when high at 3.025 V. So the signal\nswings from 0.275 V to 3.025 V instead of 0 V to 3.3 V, and a current always flows:\nthe rail supplies 30 mA while the output is low and 2.75 mA while it is high.\n\nWATCH: FAR arrives at 4.3 ns and is flat at 3.025 V, with no overshoot or ringing;\nafter the fall it is flat at 0.275 V. I rail reads 30.25 mA when the output is low and\n2.75 mA when high, 16.5 mA on average.\n\nTRY: set RT1 and RT2 to 1e6 ohm, which removes the termination. FAR now overshoots to\n5.5 V and rings down to 1.83 V.","explain":true},
+    {"kind":"text","at":[0,3],"text":"V1 and RS (10 ohm) are the\ndriver. VCC is the 3.3 V\nrail that RT1 connects to.","explain":true},
+    {"kind":"text","at":[21.5,8.5],"text":"RT1 and RT2 together are\n50 ohm for the wave and a\ndivider for DC.","explain":true}
   ]
 }

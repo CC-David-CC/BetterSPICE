@@ -47,7 +47,8 @@
     {"label":"I source","kind":"i","part":"RS"}
   ],
   "graphics": [
-    {"kind":"text","at":[4.5,-0.75],"text":"RS (50 Ω) drives ten LC sections (L1..L10 25\nnH, C1..C10 10 pF): Z0 = sqrt(L/C) = 50 Ω, 0.5\nns each, 5 ns total.","explain":true},
-    {"kind":"text","at":[24,13],"text":"RL (50 Ω) ends the line, so the 1 V step (half\nof 2 V) goes down once: FAR follows NEAR 5 ns\nlater and nothing comes back.","explain":true}
+    {"kind":"text","at":[2,-14],"text":"WHAT IT DOES: shows a transmission line with 50 ohm at both ends: a step goes down the\nline once and disappears at the far end, with nothing coming back.\n\nHOW IT WORKS: the line is ten sections, each a 25 nH coil in series and a 10 pF\ncapacitor to ground. To pass a step, each coil has to build up its current and each\ncapacitor has to charge, which delays the step by sqrt(LC) = 0.5 ns per section (5 ns\nin all). While the step travels, the line draws a steady current of V/Z0, where Z0 =\nsqrt(L/C) = 50 ohm, so to RS it looks like a 50 ohm resistor and the 2 V is shared in\nhalf: NEAR steps to 1 V. At the far end RL (50 ohm) takes exactly the current the step\ncarries, so there is nothing left to reflect. FAR is a copy of NEAR, 5 ns later.\n\nWATCH: NEAR rises to 1.0 V at about 1 ns and FAR to 1.0 V at about 6 ns (both with a\nripple of a few percent, which comes from the lumped sections). I source stays at 20\nmA, which is 1 V/50 ohm, until the pulse ends.\n\nTRY: set RL to 100 ohm. FAR settles at about 1.34 V and, 10 ns after the step starts,\nan echo of the same sign lifts NEAR from 1 V to about 1.33 V.","explain":true},
+    {"kind":"text","at":[10,14],"text":"RS (50 ohm) is the source resistance. It\nequals the line's impedance, so it also\nabsorbs any echo that returns.","explain":true},
+    {"kind":"text","at":[44,14],"text":"RL (50 ohm) equals sqrt(L/C), so\nthe line finds its own impedance\nat the end and nothing is\nreflected.","explain":true}
   ]
 }

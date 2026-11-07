@@ -47,7 +47,8 @@
     {"label":"Far end","kind":"v","at":[50,4]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,-0.75],"text":"RDRV (10 Ω) is the driver. R1 (39 Ω) makes the\nsource 49 Ω, matching the 50 Ω ladder line, so\nthe wave leaves at 1.65 V (half of 3.3 V).","explain":true},
-    {"kind":"text","at":[24.25,13],"text":"The open end (CIN 5 pF) doubles it to 3.3 V at\nFAR with no ringing. Set R1 to 0.1 Ω to see\nthe unterminated overshoot.","explain":true}
+    {"kind":"text","at":[2,-14],"text":"WHAT IT DOES: shows how one resistor in series with a fast driver stops a line from\nringing at the receiver, without using any steady current.\n\nHOW IT WORKS: the driver (RDRV, 10 ohm) is lower than the line's 50 ohm, so on its own\nit would launch a big wave, and the open end (CIN, 5 pF, takes no current) would\ndouble it to 6 V. R1 (39 ohm) makes the source resistance 49 ohm, equal to the line,\nso only half of the 3.3 V is launched: NEAR steps to 1.67 V. At the open end the wave\ndoubles to the full 3.3 V, and the echo travels back to the source, where the 49 ohm\nmatches the line and absorbs it. So the receiver sees one clean step. The cost is that\nthe line carries half the voltage for the whole round trip, so only the far end gets\nthe full edge.\n\nWATCH: NEAR goes to 1.67 V at about 1.2 ns, stays there for about 11 ns (the round\ntrip), and goes to 3.3 V at about 12 ns. FAR reaches 3.3 V at about 6.5 ns, with a\nsmall overshoot (3.65 V at most) from the lumped sections, and is within 0.1 V of 3.3\nV from about 12 ns.\n\nTRY: set R1 to 0.1 ohm, which takes the series resistor away. FAR now goes to 6.0 V\ninstead of 3.65 V and rings.","explain":true},
+    {"kind":"text","at":[5,14],"text":"RDRV is the driver's own output resistance\n(10 ohm). R1 adds 39 ohm in series, so the\nsource looks like the line's 50 ohm.","explain":true},
+    {"kind":"text","at":[44,14],"text":"CIN is the receiver input. It\ndraws no current, so the end is\nopen and the wave doubles there.","explain":true}
   ]
 }

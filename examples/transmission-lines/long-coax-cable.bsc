@@ -35,7 +35,8 @@
     {"label":"End open","kind":"v","at":[21,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[25.75,7],"text":"Top: 50 m of RG-58 (T0) into a 52 Ω load RL0,\nso it is matched. The step reaches END_MATCHED\n250 ns after launch, smaller and rounded by\ncable loss.","explain":true},
-    {"kind":"text","at":[29.5,19.25],"text":"Bottom: the same cable T1 left open. The step\ndoubles at END_OPEN and the reflection is back\nat SEND_OPEN after 500 ns.","explain":true}
+    {"kind":"text","at":[38,2],"text":"WHAT IT DOES: sends the same 5 V step down 50 m of RG-58 coax twice, once into a\nmatching 52 ohm load (top) and once into an open end (bottom). It shows that a long\ncable is a delay line and that the far end decides what comes back.\n\nHOW IT WORKS: the step needs 250 ns to run down the cable, and until it arrives the\nsource cannot know what is at the far end, so it sees only the cable's characteristic\nimpedance, 52 ohm (the voltage-to-current ratio of a wave on the cable). RS0 and that\n52 ohm share the 5 V, so about 2.6 V is launched. A 52 ohm load takes exactly the\ncurrent the wave carries, so the wave is absorbed and the end settles at 2.49 V. An\nopen end has nowhere to put that current, so the wave is thrown back with the same\nsign: the end doubles to 5 V and, 250 ns later, the reflection lifts the send end to 5\nV too.\n\nWATCH: both far ends stay at 0 until about 260 ns, then rise over about 11 ns (the\ncable loses the fastest part of the 2 ns edge) to 2.49 V and 5.0 V. SEND_OPEN steps\nfrom 2.6 V to 5.0 V at about 510 ns.\n\nTRY: set RL0 to 25 ohm. END_MATCHED settles at 1.61 V, and an inverted reflection\npulls SEND_MATCHED from 2.6 V down to 1.77 V at about 510 ns.","explain":true},
+    {"kind":"text","at":[26,8],"text":"RL0 has the same value as the\ncable impedance, so it uses up the\nwhole wave and nothing returns.","explain":true},
+    {"kind":"text","at":[26,17],"text":"T1 is left open: the end reflects\nall of the wave, as a long wire\ninto a high-impedance input would.","explain":true}
   ]
 }

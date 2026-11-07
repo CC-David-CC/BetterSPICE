@@ -46,7 +46,8 @@
     {"label":"I source","kind":"i","part":"RS"}
   ],
   "graphics": [
-    {"kind":"text","at":[4.25,0],"text":"Same 50 Ω, 5 ns ladder driven through RS (50\nΩ), with the far end shorted.","explain":true},
-    {"kind":"text","at":[24.25,13],"text":"The wave reflects inverted: NEAR sits at 1 V\nfor the 10 ns round trip, then collapses to\nabout 0 V while the source current rises (I\nsource).","explain":true}
+    {"kind":"text","at":[2,-14],"text":"WHAT IT DOES: shows what a short circuit at the end of a line does to a step: the wave\nis reflected upside down and cancels the voltage on the line, while the current\ndoubles.\n\nHOW IT WORKS: the line is the same ten sections as before (50 ohm, 5 ns), so a 1 V\nstep leaves RS with a current of 20 mA. At the shorted end the voltage cannot be\nanything but 0 V, so the wave is reflected with the opposite sign: the returning wave\nis -1 V, and the sum of incoming and returning waves there is 0 V. The returning wave\ncarries a current in the same direction as the incoming one, so the current doubles.\nThe echo needs 5 ns to get back, and as it passes each section it pulls the line\nvoltage down from 1 V to 0 V. When it arrives at the source, RS absorbs it.\n\nWATCH: NEAR is 1.0 V until about 11 ns (the 10 ns round trip after the 1 ns start),\nthen falls to about 0 V. I source rises from 20 mA to about 40 mA at the same time.\n\nTRY: set RS to 100 ohm. The first step is only 0.66 V, and since RS no longer absorbs\nthe echo, NEAR is pushed below zero (it averages about -0.24 V between 12.5 and 15.5\nns) instead of just falling to 0.","explain":true},
+    {"kind":"text","at":[10,14],"text":"RS (50 ohm) equals the line's impedance,\nso it takes the returning echo without\nreflecting it.","explain":true},
+    {"kind":"text","at":[44,14],"text":"The end of the line is wired\nstraight to ground, so the voltage\nthere cannot move from 0 V.","explain":true}
   ]
 }

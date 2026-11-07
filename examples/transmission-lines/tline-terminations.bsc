@@ -44,8 +44,9 @@
     {"label":"Input parallel","kind":"v","at":[23,28]}
   ],
   "graphics": [
-    {"kind":"text","at":[29.25,5.75],"text":"V0, RS0 (10 Ω), T0 (50 Ω, 3 ns), CIN0 (5 pF):\nno termination. IN_NONE overshoots and rings.","explain":true},
-    {"kind":"text","at":[42,17.25],"text":"Series: RS1 (49 Ω) is the driver plus 39 Ω.\nThe half wave doubles at the open end to a\nclean 3.3 V at IN_SERIES.","explain":true},
-    {"kind":"text","at":[51,29.25],"text":"Parallel: RT2 (50 Ω) at the load. IN_PARALLEL\ngets the edge at once, at the cost of static\ncurrent.","explain":true}
+    {"kind":"text","at":[32,2],"text":"WHAT IT DOES: compares three ways of sending the same 3.3 V edge from a 10 ohm driver\ndown a 50 ohm, 3 ns line to a 5 pF input: no termination (top), a series resistor at\nthe driver (middle) and a resistor to ground at the load (bottom).\n\nHOW IT WORKS: the 10 ohm driver and the line launch 2.75 V. Top: the open end doubles\nthat to 5.5 V; the echo reaches the 10 ohm driver, which is lower than the line and so\nreflects it upside down, and IN_NONE steps down to 1.83 V at about 11 ns, then up\nagain, and rings. Middle: RS1 is 49 ohm (10 ohm and a 39 ohm resistor), equal to the\nline, so only 1.65 V is launched, the open end doubles it to exactly 3.3 V, and the\necho is absorbed at the driver. Bottom: RT2 (50 ohm) at the load equals the line and\ntakes the wave, so IN_PARALLEL gets the edge at once and without echo. But RT2 stays\nconnected to ground, so 55 mA flows for as long as the output is high, and the 10 ohm\nand 50 ohm divide the level down to 2.75 V.\n\nWATCH: IN_NONE peaks at 5.8 V, drops to 1.83 V at about 11 ns and keeps ringing.\nIN_SERIES goes to 3.3 V with a peak of 3.34 V and stays. IN_PARALLEL is flat at 2.75\nV, and V2 supplies 55 mA while V1 supplies almost none.\n\nTRY: set RS1 to 30 ohm. It no longer matches the line, so a small version of the\nringing returns: IN_SERIES peaks at 4.2 V and steps down to 3.1 V at about 12 ns.","explain":true},
+    {"kind":"text","at":[-7,6],"text":"RS0 is the driver's 10 ohm\nonly: with an open end the\nwave doubles and rings.","explain":true},
+    {"kind":"text","at":[-7,18],"text":"RS1 is the driver plus 39 ohm:\nthe source is matched to the\nline, so it absorbs the echo.","explain":true},
+    {"kind":"text","at":[-7,30],"text":"RT2 is a 50 ohm resistor to\nground at the load: it absorbs\nthe wave but keeps loading the\ndriver.","explain":true}
   ]
 }

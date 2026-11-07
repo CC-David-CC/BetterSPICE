@@ -34,7 +34,9 @@
     {"label":"V ideal far","kind":"v","at":[22,30]}
   ],
   "graphics": [
-    {"kind":"text","at":[26.25,13],"text":"Top: T1 is 1.5 m of lossy FR4 microstrip\n(about 55 Ω, 9 ns). Skin and dielectric loss\neat the fast edge, so LOSSY_FAR creeps up\nslowly.","explain":true},
-    {"kind":"text","at":[37.25,33.25],"text":"Bottom: lossless line T2 (55 Ω, 8.8 ns) for\ncomparison. IDEAL_FAR steps at once to 3.3 V x\n55/70 x (1 + Gamma) = 2.47 V.","explain":true}
+    {"kind":"text","at":[34,10],"text":"WHAT IT DOES: sends a fast edge down 1.5 m of FR4 circuit-board trace (top) and down a\nlossless line with the same impedance and delay (bottom), to show how a long trace\nblurs a sharp edge.\n\nHOW IT WORKS: a sharp edge is made of many frequencies, and a real trace weakens the\nhigh ones most. At high frequency the current crowds toward the surface of the copper\n(the skin effect), which raises the resistance, and the FR4 absorbs energy from the\nchanging field (dielectric loss, tan delta = 0.02). With the fast components gone, the\nedge arrives smaller and slower. The lossless line T2 shows the clean case: RS2 (15\nohm) and the 55 ohm line share the 3.3 V to launch 2.59 V, and the 50 ohm load\nreflects only -0.048 of it, so IDEAL_FAR shows 2.59 x (1-0.048) = 2.47 V in one step.\nBoth lines take the same 9 ns.\n\nWATCH: both far ends move at about 10 ns. IDEAL_FAR jumps straight to 2.47 V.\nLOSSY_FAR jumps only to 2.07 V and then creeps up: 2.19 V at 12 ns, 2.32 V at 16 ns,\n2.41 V at 25 ns.\n\nTRY: set the length of T1 to 0.5 m. LOSSY_FAR jumps to 2.37 V as soon as the edge\narrives and is at 2.47 V by 12 ns, much closer to the lossless line.","explain":true},
+    {"kind":"text","at":[-2,14],"text":"V1 and RS1 (15 ohm) are\nthe driver of a fast logic\nedge. The same driver\nfeeds the lossless line\nbelow.","explain":true},
+    {"kind":"text","at":[24,13.5],"text":"T1 is the trace: 0.35 mm\nwide copper on 0.2 mm FR4,\n1.5 m long. RT1 (50 ohm) is\nthe load.","explain":true},
+    {"kind":"text","at":[26,35],"text":"T2 is a perfect line with the\nsame 55 ohm, 8.8 ns, but no\nloss. It has the same 50 ohm\nload.","explain":true}
   ]
 }

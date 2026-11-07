@@ -2,335 +2,593 @@
  "long-coax-cable": [
   {
    "at": [
-    25.75,
-    7
+    38,
+    2
    ],
-   "text": "Top: 50 m of RG-58 (T0) into a 52 Ω load RL0,\nso it is matched. The step reaches END_MATCHED\n250 ns after launch, smaller and rounded by\ncable loss."
+   "wrap": 86,
+   "text": "WHAT IT DOES: sends the same 5 V step down 50 m of RG-58 coax twice, once into a matching 52 ohm load (top) and once into an open end (bottom). It shows that a long cable is a delay line and that the far end decides what comes back.\n\nHOW IT WORKS: the step needs 250 ns to run down the cable, and until it arrives the source cannot know what is at the far end, so it sees only the cable's characteristic impedance, 52 ohm (the voltage-to-current ratio of a wave on the cable). RS0 and that 52 ohm share the 5 V, so about 2.6 V is launched. A 52 ohm load takes exactly the current the wave carries, so the wave is absorbed and the end settles at 2.49 V. An open end has nowhere to put that current, so the wave is thrown back with the same sign: the end doubles to 5 V and, 250 ns later, the reflection lifts the send end to 5 V too.\n\nWATCH: both far ends stay at 0 until about 260 ns, then rise over about 11 ns (the cable loses the fastest part of the 2 ns edge) to 2.49 V and 5.0 V. SEND_OPEN steps from 2.6 V to 5.0 V at about 510 ns.\n\nTRY: set RL0 to 25 ohm. END_MATCHED settles at 1.61 V, and an inverted reflection pulls SEND_MATCHED from 2.6 V down to 1.77 V at about 510 ns."
   },
   {
    "at": [
-    29.5,
-    19.25
+    26,
+    8
    ],
-   "text": "Bottom: the same cable T1 left open. The step\ndoubles at END_OPEN and the reflection is back\nat SEND_OPEN after 500 ns."
+   "wrap": 34,
+   "text": "RL0 has the same value as the cable impedance, so it uses up the whole wave and nothing returns."
+  },
+  {
+   "at": [
+    26,
+    17
+   ],
+   "wrap": 34,
+   "text": "T1 is left open: the end reflects all of the wave, as a long wire into a high-impedance input would."
   }
  ],
  "lvds-diff-pair": [
   {
    "at": [
-    26.5,
-    7
+    34,
+    4
    ],
-   "text": "VP and VN drive opposite edges through RP and\nRN (20 Ω each) onto 15 cm of coupled\nmicrostrip T1 (Zdiff about 100 Ω). RT (100 Ω)\nends the pair: the edge arrives once, clean."
+   "wrap": 86,
+   "text": "WHAT IT DOES: sends a differential signal (the information is the voltage difference between two wires, not the voltage on either one) down 15 cm of coupled PCB traces. The top receiver has the correct 100 ohm resistor across it, the bottom one has none.\n\nHOW IT WORKS: VP and VN swing in opposite directions around 1.2 V through RP and RN (20 ohm each, 40 ohm in all). The two close traces act as one line with a differential impedance of 100 ohm (the voltage-to-current ratio of a wave driven with opposite polarity on the pair), so the driver's 0.8 V swing is shared 40:100 and a 0.57 V step is launched. RT (100 ohm) takes exactly the current that wave carries, so nothing is reflected and the receiver sees one clean edge, from -0.28 V to +0.28 V. A 10 kohm RT2 is practically an open end, so the wave bounces back with the same sign and the difference jumps to 0.73 V. The 40 ohm driver is lower than 100 ohm, so when the echo gets back it is reflected with the opposite sign, and the receiver voltage steps down 1.7 ns later (the round trip), up again, and so on until it settles at 0.40 V.\n\nWATCH: V diff ok goes from -0.28 V to +0.28 V at about 2 ns and stays flat. V diff open climbs from -0.40 V to +0.73 V, drops to 0.26 V at about 3.7 ns, rises to 0.46 V at about 5.5 ns and keeps ringing toward 0.40 V.\n\nTRY: set RT to 200 ohm. Half of the wave bounces back as an echo, the receiver edge peaks at 0.43 V and then settles at about 0.32 V."
   },
   {
    "at": [
-    35.75,
+    26,
+    2
+   ],
+   "wrap": 20,
+   "text": "RP and RN are the driver's output resistance. In total (40 ohm) it is lower than the line's 100 ohm, so a wave that comes back to the driver is reflected again."
+  },
+  {
+   "at": [
+    26,
+    10
+   ],
+   "wrap": 22,
+   "text": "RT across the receiver pins is the termination: it equals the pair's 100 ohm, so it absorbs the wave."
+  },
+  {
+   "at": [
+    26,
     23
    ],
-   "text": "RT2 = 10 kΩ is no termination: the wave\ndoubles at the receiver and rings against the\n20 Ω drivers. Compare V diff ok and V diff\nopen."
+   "wrap": 22,
+   "text": "RT2 is 10 kohm, so there is effectively no termination. The same traces now show what a bare receiver does to the signal."
   }
  ],
  "pcb-trace-cmos-ringing": [
   {
    "at": [
-    7.25,
-    13
+    35,
+    0
    ],
-   "text": "V1 and RDRV (15 Ω) are a 3.3 V logic output\ndriving T1: 15 cm of microstrip, about 55 Ω\nand 0.9 ns."
+   "wrap": 86,
+   "text": "WHAT IT DOES: shows why a fast logic edge on a PCB trace makes the input of the next chip overshoot and ring, and how the chip's own protection diodes limit the damage.\n\nHOW IT WORKS: the 15 cm microstrip trace (a copper strip over a ground plane) behaves as a 55 ohm line that takes 0.9 ns to cross, longer than the 0.5 ns edge, so the edge travels along it as a wave. The 15 ohm driver and the line share the 3.3 V, so only 3.3 x 55/70 = 2.6 V is launched (DRV sits at 2.6 V). The CMOS input (CIN, 4 pF, almost no current) cannot take the wave's current, so the wave is reflected with the same sign and the voltage there doubles toward 5 V. D1 starts to conduct when the input goes about one diode drop above the 3.3 V rail and passes the excess to VCC, which stops the rise at 4.07 V. When the echo gets back to the driver (lower in impedance than the line) it bounces again, so the input ripples above and below 3.3 V for a few round trips before it settles.\n\nWATCH: CMOS_IN rises at about 2.2 ns, peaks at 4.1 V, falls back to 3.46 V at 5 ns and a low of 3.04 V at 6.2 ns, and is within 0.1 V of 3.3 V after 12 ns. DRV sits at 2.6 V until the echo arrives at about 3 ns, then steps up to 3.2 V. On the falling edge D2 holds the undershoot at -0.79 V.\n\nTRY: set RDRV to 50 ohm, as if a 35 ohm series resistor had been added at the driver. The launched wave is only 1.7 V, CMOS_IN peaks at 3.44 V, and it is flat at 3.30 V from 9 ns on."
   },
   {
    "at": [
-    4.25,
-    15.5
+    2,
+    15
    ],
-   "text": "CIN (4 pF) is the CMOS input. CMOS_IN\novershoots and rings about every 3.6 ns (4 x\n0.9 ns)."
+   "wrap": 30,
+   "text": "RDRV (15 ohm) is the output resistance of the logic gate. It is lower than the trace's 55 ohm, which is why echoes bounce again at this end."
   },
   {
    "at": [
-    23,
-    -1
+    12.5,
+    15
    ],
-   "text": "D1 and D2 clamp CMOS_IN to VCC and ground."
+   "wrap": 24,
+   "text": "T1 is the PCB trace: 0.3 mm wide, over 0.2 mm of FR4. Its width and height set the 55 ohm, and its length the 0.9 ns delay."
+  },
+  {
+   "at": [
+    20.5,
+    15
+   ],
+   "wrap": 26,
+   "text": "CIN is the input of the next chip. A gate input draws no current, so it acts as an open end."
+  },
+  {
+   "at": [
+    27,
+    15
+   ],
+   "wrap": 24,
+   "text": "D1 and D2 are the chip's protection diodes. They carry current only when the input goes more than a diode drop above 3.3 V or below ground, which limits the overshoot."
   }
  ],
  "quarter-wave-stub": [
   {
    "at": [
-    7.25,
-    13
+    2,
+    -15
    ],
-   "text": "V1 drives a 50 Ω path (RS into RL). T1 is an\nopen stub: 50 Ω, 2.5 ns, a quarter wave at 100\nMHz, so JUNCTION sees a short and that\nfrequency vanishes."
+   "wrap": 86,
+   "text": "WHAT IT DOES: a plain 50 ohm path (RS into RL) with a length of open-ended cable hanging off the middle. At 100 MHz that dangling cable acts as a short circuit and removes the signal, so it is a notch filter made of a piece of cable.\n\nHOW IT WORKS: a wave sent into the stub reaches the open end, is reflected with the same sign, and comes back. The stub takes 2.5 ns each way, so the echo returns 5 ns later, which is half a period of 100 MHz (10 ns). Half a period late means upside down, so the echo cancels the voltage at the junction: the stub is a short to ground there, even though its far end is open. A stub a quarter of a wavelength long does this (the wave travels there and back in half a wavelength). At 200 MHz the 5 ns round trip is a whole period, the echo arrives in step with the signal, and the stub changes nothing.\n\nWATCH: at 100 MHz JUNCTION is nearly 0 V (0.0004 V peak) while STUB_END swings 1 V peak, the largest swing along the stub because an open end cannot hold a current. In the AC sweep the response is flat at -6 dB, half of V1 (RS and RL divide it), except for deep notches at 100, 300 and 500 MHz.\n\nTRY: set the frequency of V1 to 200 MHz. JUNCTION now carries 0.5 V peak, half of V1: the stub is invisible."
   },
   {
    "at": [
-    6.25,
-    16.25
+    10,
+    14
    ],
-   "text": "AC sweep: notches at 100, 300 and 500 MHz."
+   "wrap": 34,
+   "text": "RS and RL make up the 50 ohm path. Without the stub they would pass half of V1 at every frequency."
+  },
+  {
+   "at": [
+    27,
+    6.5
+   ],
+   "wrap": 30,
+   "text": "T1 is the stub: 50 ohm, 2.5 ns, open at the far end. Only its length (delay) matters for where the notch is."
   }
  ],
  "tline-ac-termination": [
   {
    "at": [
-    23.75,
-    13.75
+    26,
+    9
    ],
-   "text": "V1 and RS (10 Ω) send a 3.3 V clock down T1\n(50 Ω, 3 ns)."
+   "wrap": 86,
+   "text": "WHAT IT DOES: carries a 3.3 V clock edge down a 3 ns, 50 ohm line to a CMOS input, ending the line with a resistor in series with a capacitor so the edge is absorbed and does not bounce, while no steady current flows.\n\nHOW IT WORKS: RS (10 ohm) and the line share the 3.3 V, so the edge leaves as a 2.75 V wave. An edge is a very fast change, and a capacitor passes fast changes like a wire, so at the far end the wave sees RT (50 ohm, equal to the line) and is absorbed: FAR gets one clean edge and nothing returns. Slow or constant levels cannot pass the capacitor, so while the clock sits high or low RT draws no current (a plain 50 ohm resistor to ground would draw 3.3 V/60 ohm = 55 mA). The price is that CT charges through RT with a time constant of 50 ohm x 470 pF = 23 ns, so FAR creeps upward while the clock is high.\n\nWATCH: NEAR jumps to 2.75 V at about 1.3 ns. FAR follows 3 ns later (about 4.3 ns) at 2.75 V with no overshoot, then creeps up to 3.1 V. The one small bump (0.4 V, at 10 ns) is the echo of the 4 pF CIN. After the fall FAR dips to -0.41 V because CT still holds charge.\n\nTRY: set CT to 47 pF. Its time constant (2.4 ns) is now shorter than the wave's trip, CT no longer behaves like a wire, and FAR overshoots to 5.2 V."
   },
   {
    "at": [
-    34.75,
-    31.25
+    -6,
+    12
    ],
-   "text": "RT (50 Ω) in series with CT (470 pF) ends the\nline. Edges see 50 Ω and are absorbed, but CT\nblocks DC, so no static current flows."
+   "wrap": 26,
+   "text": "V1 and RS send the clock. The line T1 takes 3 ns end to end."
+  },
+  {
+   "at": [
+    26,
+    30
+   ],
+   "wrap": 30,
+   "text": "RT equals the line's 50 ohm so it absorbs edges, and CT keeps the DC current out. CIN (4 pF) is the receiver input."
   }
  ],
  "tline-capacitive-discontinuity-tdr": [
   {
    "at": [
-    14.5,
-    11.25
+    34,
+    8
    ],
-   "text": "V1 and RS (50 Ω) launch a 1 V step into T1 and\nT2 (50 Ω, 3 ns each), ended by RL (50 Ω).\nNEAR_TDR shows what comes back."
+   "wrap": 86,
+   "text": "WHAT IT DOES: a TDR (time-domain reflectometer) test. A step is sent into a 50 ohm line and the voltage at the sending end (NEAR_TDR) is watched: any spot that is not 50 ohm sends back an echo, and how long the echo takes says how far away the spot is. Here a 10 pF capacitor, like a via pad or a connector, sits half way along.\n\nHOW IT WORKS: V1 and RS launch a 1 V step (2 V shared 50:50). It crosses T1 in 3 ns and reaches CD. A capacitor cannot change its voltage at once, so at that moment CD takes the step's current like a short circuit: the junction starts at 0 V and the wave is reflected upside down. CD then charges through the two 50 ohm lines in parallel (25 ohm), a time constant of 25 ohm x 10 pF = 0.25 ns, so the dip heals quickly and the rest of the step goes on to T2, where RL absorbs it. The echo needs another 3 ns to get back, so NEAR_TDR dips 6 ns after the edge starts.\n\nWATCH: JUNCTION stays at 0 V until 4 ns, then recovers to 0.95 V by 4.8 ns. NEAR_TDR sits at 1.0 V, dips to 0.18 V at 7.1 ns and is back above 0.9 V by 7.6 ns. FAR gets the 1 V step at about 7.2 ns, with a slower edge (0.55 ns from 10% to 90%) than the source's 0.1 ns.\n\nTRY: set CD to 1 pF. The echo is much weaker: NEAR_TDR dips only to 0.75 V."
   },
   {
    "at": [
-    8.75,
-    22
+    0,
+    3
    ],
-   "text": "CD (10 pF) at the junction, like a via pad,\nlooks briefly like a short: NEAR_TDR dips 6 ns\nafter the edge and recovers with tau = 25 Ω x\n10 pF = 0.25 ns."
+   "wrap": 28,
+   "text": "V1 and RS send the test step. RS equals the line's 50 ohm, so any echo that comes back is absorbed here and does not bounce again."
+  },
+  {
+   "at": [
+    9,
+    24
+   ],
+   "wrap": 28,
+   "text": "CD is the discontinuity under test: extra capacitance to ground, as from a via pad or connector."
+  },
+  {
+   "at": [
+    24,
+    31.5
+   ],
+   "wrap": 30,
+   "text": "RL ends the line with 50 ohm, so the far end causes no echo."
   }
  ],
  "tline-diode-clamp-termination": [
   {
    "at": [
-    27.25,
-    15.75
+    28,
+    5
    ],
-   "text": "V1 and RS (10 Ω) drive T1 (50 Ω, 3 ns) into\nCIN (4 pF), with no matching resistor."
+   "wrap": 86,
+   "text": "WHAT IT DOES: protects a receiver from the overshoot of an unterminated line, without a resistor that wastes current: two Schottky diodes at the far end clamp the voltage there to just above 3.3 V and just below 0 V.\n\nHOW IT WORKS: RS (10 ohm) and the line share the 3.3 V, so the edge leaves as a 2.75 V wave. The 4 pF input (CIN) draws no current, so the end is almost open and the wave would reflect with the same sign and double toward 5.5 V. D1 is connected from FAR to VCC (3.3 V). As soon as FAR goes about 0.2 V above 3.3 V, the diode starts to conduct and sends the extra current into the supply, so the voltage cannot rise further. D2 does the same below ground. Schottky diodes are used because their forward drop is small, so the clamp acts early, and they are fast.\n\nWATCH: FAR arrives at about 4.5 ns, rises in one step to 3.5 V, and stays there, because D1 keeps passing current (40 mA at the start) and the voltage only relaxes slowly toward 3.3 V (3.40 V at 25 ns). After the falling edge FAR dips to -0.23 V instead of ringing negative.\n\nTRY: set the saturation current IS of D1 and D2 to 1e-9, which makes them clamp later. FAR now peaks at 3.82 V instead of 3.53 V."
   },
   {
    "at": [
-    36.5,
-    9.25
+    -8,
+    12
    ],
-   "text": "D1 and D2 clamp FAR to VCC (3.3 V) and to\nground: overshoot stops about one diode drop\nbeyond the rails and no static current flows."
+   "wrap": 34,
+   "text": "V1 and RS send the edge. RS (10 ohm) is lower than the line's 50 ohm, so the line sees a nearly open end and needs the clamp."
+  },
+  {
+   "at": [
+    9.5,
+    5
+   ],
+   "wrap": 24,
+   "text": "D1 passes current into VCC if FAR rises above 3.3 V by one diode drop."
+  },
+  {
+   "at": [
+    15,
+    34.5
+   ],
+   "wrap": 34,
+   "text": "D2 passes current from ground into FAR if it drops below 0 V."
   }
  ],
  "tline-impedance-step-50-to-75": [
   {
    "at": [
-    14.5,
-    11
+    34,
+    8
    ],
-   "text": "V1 and RS (50 Ω) launch a 1 V step into T1 (50\nΩ, 3 ns), then T2 (75 Ω, 3 ns) ended by RL (75\nΩ). At the junction Gamma = (75 - 50)/(75 +\n50) = +0.2."
+   "wrap": 86,
+   "text": "WHAT IT DOES: joins a 50 ohm line to a 75 ohm line to show that a change of impedance sends part of a wave back. How much goes back is (Z2-Z1)/(Z2+Z1) = (75-50)/(75+50) = 0.2 of the incoming wave. A TDR view at the sending end (NEAR_TDR) shows the echo.\n\nHOW IT WORKS: V1 and RS launch a 1 V step, which carries 20 mA (1 V/50 ohm) along T1. In any travelling wave voltage = impedance x current, and the joint can have only one voltage and one current. The 75 ohm line asks for more volts per amp than the 50 ohm line gives, so the joint voltage rises to 1.2 V and the current falls to 1.2 V/75 ohm = 16 mA. Both are possible only if a 0.2 V echo travels back toward the source: its current (4 mA, flowing backward) takes the incoming 20 mA down to the 16 mA the 75 ohm line takes. The echo needs 6 ns for the round trip and adds to the 1 V at the source. RL (75 ohm) equals T2, so nothing more is reflected.\n\nWATCH: NEAR_TDR is 1.0 V and steps to 1.2 V at 7 ns, then stays. JUNCTION is 1.2 V from 4 ns, and FAR is 1.2 V from 7 ns.\n\nTRY: set T2 z0 and RL both to 33 ohm. The echo is negative, NEAR_TDR steps down to 0.795 V instead of up to 1.2 V, and FAR also gets only 0.795 V."
   },
   {
    "at": [
-    12.5,
-    24.75
+    0,
+    3
    ],
-   "text": "NEAR_TDR rises from 1 V to 1.2 V 6 ns after\nthe edge. FAR gets 1.2 V and RL absorbs it."
+   "wrap": 28,
+   "text": "V1 and RS send the test step. RS equals T1's 50 ohm, so the echo is absorbed here instead of bouncing."
+  },
+  {
+   "at": [
+    24,
+    31.5
+   ],
+   "wrap": 30,
+   "text": "RL equals T2's 75 ohm, so the far end reflects nothing."
   }
  ],
  "tline-inductive-discontinuity-tdr": [
   {
    "at": [
-    -4,
-    11.25
+    36,
+    8
    ],
-   "text": "V1 and RS (50 Ω) launch a 1 V step into T1 and\nT2 (50 Ω, 3 ns each), ended by RL (50 Ω).\nNEAR_TDR shows what comes back."
+   "wrap": 86,
+   "text": "WHAT IT DOES: a TDR test, like the capacitor one, for the opposite kind of fault: a 10 nH inductor in series with the line, as a long via or a bond wire would add. A step is sent in and the echo at the sending end (NEAR_TDR) shows what the inductor does.\n\nHOW IT WORKS: V1 and RS launch a 1 V step into T1, which reaches LD after 3 ns. An inductor resists a change of current, so at that moment LD passes no current and the line looks cut: it is an open circuit for an instant. The wave bounces back with the same sign, so the echo pushes NEAR_TDR up. Then the current in LD builds up with a time constant of L/(2 x 50 ohm) = 0.1 ns, the open circuit disappears, and the rest of the step goes on to T2 and is absorbed by RL. The echo comes back after 3 ns more, so the bump shows up 6 ns after the edge starts.\n\nWATCH: NEAR_TDR sits at 1.0 V, jumps to 1.63 V at 7.1 ns and is back to 1.01 V by 7.5 ns. FAR still gets the whole 1 V step, but its edge is slower: 0.24 ns from 10% to 90%, against 0.1 ns at the source.\n\nTRY: set LD to 1 nH. The bump shrinks to 1.10 V. With 20 nH it grows to 1.79 V."
   },
   {
    "at": [
-    -4.25,
-    6.75
+    14,
+    3.5
    ],
-   "text": "LD (10 nH) in series, like a long via, first\nlooks like an open: NEAR_TDR bumps up 6 ns\nafter the edge and relaxes with tau = L/(2 x\n50 Ω) = 0.1 ns."
+   "wrap": 30,
+   "text": "LD is the discontinuity under test: a little series inductance in the line."
+  },
+  {
+   "at": [
+    0,
+    3
+   ],
+   "wrap": 28,
+   "text": "V1 and RS send the test step. RS equals the line's 50 ohm, so the echo is absorbed here."
   }
  ],
  "tline-lc-ladder-vs-ideal-delay-line": [
   {
    "at": [
-    24,
-    4
+    8,
+    -7
    ],
-   "text": "Top: eight LC sections (L0..L7 25 nH, C0..C7\n10 pF; 50 Ω, 0.5 ns each) imitate a 4 ns line,\nended by RT1 (50 Ω). Its bandwidth is limited,\nso the edge at LADDER_OUT rounds and rings."
+   "wrap": 86,
+   "text": "WHAT IT DOES: puts a delay line built from eight coil-and-capacitor sections (top) next to an ideal transmission line (bottom). Both are driven with the same 2 V, 0.2 ns edge and ended with 50 ohm. It shows what a lumped copy of a line gets right (the delay) and what it gets wrong (the sharpness of the edge).\n\nHOW IT WORKS: each section is a 25 nH coil in series with a 10 pF capacitor to ground. To pass the step, a coil has to build up its current and a capacitor has to charge, which holds the step back by sqrt(LC) = 0.5 ns per section, so eight sections delay it by 4 ns. The ratio sqrt(L/C) = 50 ohm makes the string look like a 50 ohm line, which RT1 absorbs. But a single section only passes frequencies up to about 1/(pi x sqrt(LC)) = 640 MHz, and a 0.2 ns edge contains faster components than that. They are lost or shifted in time, so the edge is rounded and rings. The ideal line T1 treats every frequency alike, so its edge arrives unchanged.\n\nWATCH: both outputs go to 1 V (half of 2 V). IDEAL_OUT does it in one 0.16 ns edge at about 5.1 ns. LADDER_OUT needs 1.2 ns from 10% to 90% (4.5 to 5.7 ns), overshoots to 1.19 V and rings, and is within a few percent of 1 V after about 7 ns.\n\nTRY: set the rise time of V1 to 2 ns. A slower edge holds fewer fast components, so the ladder's overshoot falls to 1.04 V and its edge (1.73 ns) is almost the same as the ideal line's (1.60 ns)."
   },
   {
    "at": [
-    31.75,
-    24.75
+    27,
+    22.8
    ],
-   "text": "Bottom: ideal line T1 (50 Ω, 4 ns) with RT2\n(50 Ω). IDEAL_OUT keeps the sharp 0.2 ns edge."
+   "wrap": 75,
+   "text": "L0 to L7 and C0 to C7 are the eight sections. RS1 and RT1 are 50 ohm, equal to the sections' sqrt(L/C), so nothing is reflected at either end."
+  },
+  {
+   "at": [
+    52,
+    27.5
+   ],
+   "wrap": 50,
+   "text": "T1 is an ideal 50 ohm line with a 4 ns delay, ended by RT2 and driven through RS2, the same as above, for comparison."
   }
  ],
  "tline-lossy-microstrip-edge-degradation": [
   {
    "at": [
-    26.25,
-    13
+    34,
+    10
    ],
-   "text": "Top: T1 is 1.5 m of lossy FR4 microstrip\n(about 55 Ω, 9 ns). Skin and dielectric loss\neat the fast edge, so LOSSY_FAR creeps up\nslowly."
+   "wrap": 86,
+   "text": "WHAT IT DOES: sends a fast edge down 1.5 m of FR4 circuit-board trace (top) and down a lossless line with the same impedance and delay (bottom), to show how a long trace blurs a sharp edge.\n\nHOW IT WORKS: a sharp edge is made of many frequencies, and a real trace weakens the high ones most. At high frequency the current crowds toward the surface of the copper (the skin effect), which raises the resistance, and the FR4 absorbs energy from the changing field (dielectric loss, tan delta = 0.02). With the fast components gone, the edge arrives smaller and slower. The lossless line T2 shows the clean case: RS2 (15 ohm) and the 55 ohm line share the 3.3 V to launch 2.59 V, and the 50 ohm load reflects only -0.048 of it, so IDEAL_FAR shows 2.59 x (1-0.048) = 2.47 V in one step. Both lines take the same 9 ns.\n\nWATCH: both far ends move at about 10 ns. IDEAL_FAR jumps straight to 2.47 V. LOSSY_FAR jumps only to 2.07 V and then creeps up: 2.19 V at 12 ns, 2.32 V at 16 ns, 2.41 V at 25 ns.\n\nTRY: set the length of T1 to 0.5 m. LOSSY_FAR jumps to 2.37 V as soon as the edge arrives and is at 2.47 V by 12 ns, much closer to the lossless line."
   },
   {
    "at": [
-    37.25,
-    33.25
+    -2,
+    14
    ],
-   "text": "Bottom: lossless line T2 (55 Ω, 8.8 ns) for\ncomparison. IDEAL_FAR steps at once to 3.3 V x\n55/70 x (1 + Gamma) = 2.47 V."
+   "wrap": 26,
+   "text": "V1 and RS1 (15 ohm) are the driver of a fast logic edge. The same driver feeds the lossless line below."
+  },
+  {
+   "at": [
+    24,
+    13.5
+   ],
+   "wrap": 28,
+   "text": "T1 is the trace: 0.35 mm wide copper on 0.2 mm FR4, 1.5 m long. RT1 (50 ohm) is the load."
+  },
+  {
+   "at": [
+    26,
+    35
+   ],
+   "wrap": 30,
+   "text": "T2 is a perfect line with the same 55 ohm, 8.8 ns, but no loss. It has the same 50 ohm load."
   }
  ],
  "tline-low-impedance-driver-open-end": [
   {
    "at": [
-    14.5,
-    10.5
+    27,
+    4
    ],
-   "text": "RS (10 Ω) drives an open 50 Ω, 5 ns line T1.\nThe far end doubles each wave and the near end\nre-reflects it with Gamma = (10 - 50)/(10 +\n50) = -0.67, so FAR steps every 10 ns: 3.3,\n1.1, 2.6 V ... toward 2 V."
+   "wrap": 86,
+   "text": "WHAT IT DOES: shows what happens when a low-impedance driver (10 ohm) feeds a 50 ohm line whose far end is open: the wave bounces between the two ends, each time smaller, so the far end moves in steps up and down toward its final value of 2 V.\n\nHOW IT WORKS: RS and the line share the 2 V, so 2 x 50/60 = 1.67 V is launched. The open end cannot take any current, so the wave is reflected with the same sign, and FAR doubles to 3.33 V. That echo returns after 10 ns (the 5 ns line, there and back) to the 10 ohm driver. A source much lower than the line is almost a fixed voltage, which makes the echo reflect with the opposite sign and a size of (10-50)/(10+50) = -0.67 of its height. That sends a negative wave back, FAR is pulled down to 1.11 V, the next trip reflects it up again, and so on. Each trip is two thirds of the last, so the steps get smaller, and the end approaches the DC value of 2 V.\n\nWATCH: FAR goes to 3.33 V at about 6 ns, then 1.11 V at about 16 ns, 2.59 V at 26 ns, 1.61 V at 36 ns, 2.26 V at 46 ns. NEAR steps up and down by the same rule, between 1.67 V and 2.22 V.\n\nTRY: set RS to 50 ohm, matching the line. There is no echo from the source, FAR is 2.0 V in one step and stays."
+  },
+  {
+   "at": [
+    -7,
+    8
+   ],
+   "wrap": 34,
+   "text": "RS is the driver's output resistance. At 10 ohm it is far below the line's 50 ohm, so it bounces echoes back instead of absorbing them."
+  },
+  {
+   "at": [
+    13,
+    24
+   ],
+   "wrap": 40,
+   "text": "T1 is the line. It is left open at the far end, so there is nothing there to take the wave's current."
   }
  ],
  "tline-matched": [
   {
    "at": [
-    4.5,
-    -0.75
+    2,
+    -14
    ],
-   "text": "RS (50 Ω) drives ten LC sections (L1..L10 25\nnH, C1..C10 10 pF): Z0 = sqrt(L/C) = 50 Ω, 0.5\nns each, 5 ns total."
+   "wrap": 86,
+   "text": "WHAT IT DOES: shows a transmission line with 50 ohm at both ends: a step goes down the line once and disappears at the far end, with nothing coming back.\n\nHOW IT WORKS: the line is ten sections, each a 25 nH coil in series and a 10 pF capacitor to ground. To pass a step, each coil has to build up its current and each capacitor has to charge, which delays the step by sqrt(LC) = 0.5 ns per section (5 ns in all). While the step travels, the line draws a steady current of V/Z0, where Z0 = sqrt(L/C) = 50 ohm, so to RS it looks like a 50 ohm resistor and the 2 V is shared in half: NEAR steps to 1 V. At the far end RL (50 ohm) takes exactly the current the step carries, so there is nothing left to reflect. FAR is a copy of NEAR, 5 ns later.\n\nWATCH: NEAR rises to 1.0 V at about 1 ns and FAR to 1.0 V at about 6 ns (both with a ripple of a few percent, which comes from the lumped sections). I source stays at 20 mA, which is 1 V/50 ohm, until the pulse ends.\n\nTRY: set RL to 100 ohm. FAR settles at about 1.34 V and, 10 ns after the step starts, an echo of the same sign lifts NEAR from 1 V to about 1.33 V."
   },
   {
    "at": [
-    24,
-    13
+    10,
+    14
    ],
-   "text": "RL (50 Ω) ends the line, so the 1 V step (half\nof 2 V) goes down once: FAR follows NEAR 5 ns\nlater and nothing comes back."
+   "wrap": 40,
+   "text": "RS (50 ohm) is the source resistance. It equals the line's impedance, so it also absorbs any echo that returns."
+  },
+  {
+   "at": [
+    44,
+    14
+   ],
+   "wrap": 34,
+   "text": "RL (50 ohm) equals sqrt(L/C), so the line finds its own impedance at the end and nothing is reflected."
   }
  ],
  "tline-open-end": [
   {
    "at": [
-    4.75,
-    -0.75
+    2,
+    -14
    ],
-   "text": "Same 50 Ω, 5 ns ladder (L1..L10, C1..C10)\ndriven through RS (50 Ω), with the far end\nleft open."
+   "wrap": 86,
+   "text": "WHAT IT DOES: shows what an open end does to a line: the step bounces back with the same sign, so the far end ends up at twice the incoming voltage.\n\nHOW IT WORKS: the line is the same ten coil-and-capacitor sections as in the matched case (50 ohm, 5 ns), so RS and the line share the 2 V and a 1 V step travels down it, carrying 20 mA. At the open end the current has nowhere to go, but it cannot just stop: the last capacitor charges higher and the wave is pushed back toward the source with the same sign. The voltage there is the sum of the incoming and returning waves, 1 V + 1 V = 2 V. The echo takes another 5 ns to return and lifts NEAR from 1 V to 2 V. RS (50 ohm) equals the line, so it absorbs the echo and no second reflection follows.\n\nWATCH: NEAR is 1.0 V from about 1 ns, FAR goes to 2.0 V at about 6 ns (the ripple of the lumped sections gives a peak of 2.2 V), and NEAR goes to 2.0 V at about 11 ns. I source falls from 20 mA to 0 mA as the echo arrives, because nothing is left to charge.\n\nTRY: set RS to 10 ohm. NEAR starts at 1.67 V instead of 1 V, and FAR jumps to about 3.3 V (3.8 V at the peak of the ripple)."
   },
   {
    "at": [
-    24,
-    13
+    10,
+    14
    ],
-   "text": "The 1 V wave reflects with the same sign: FAR\njumps to 2 V at 5 ns and NEAR rises from 1 V\nto 2 V at 10 ns. A long trace into a CMOS\ninput does this."
+   "wrap": 40,
+   "text": "RS (50 ohm) is equal to the line's impedance, so the echo is absorbed when it arrives back."
+  },
+  {
+   "at": [
+    44,
+    14
+   ],
+   "wrap": 34,
+   "text": "The far end has no load. This is what a long trace into a gate input looks like."
   }
  ],
  "tline-quarter-wave-transformer": [
   {
    "at": [
-    14.5,
-    11.25
+    34,
+    5
    ],
-   "text": "V1 (2 V, 100 MHz) drives T1 through RS (50 Ω).\nT1 is 70.7 Ω (= sqrt(50 x 100)), 2.5 ns: a\nquarter wave at 100 MHz."
+   "wrap": 86,
+   "text": "WHAT IT DOES: matches a 100 ohm load to a 50 ohm source with a length of line that is a quarter of a wavelength long at 100 MHz, so that the load receives the most power the source can give.\n\nHOW IT WORKS: T1 is 70.7 ohm, the geometric mean sqrt(50 x 100), and takes 2.5 ns to cross, a quarter of the 10 ns period of 100 MHz. Part of the wave is reflected where the 50 ohm source meets the 70.7 ohm line, and part where the line meets the 100 ohm load. The second echo has travelled 5 ns more (half a period), so it arrives upside down compared with the first, and, since the two reflections are equal in size, they cancel. Seen from the source, the quarter-wave line turns the 100 ohm load into 70.7 x 70.7/100 = 50 ohm, equal to RS, so all the power goes in.\n\nWATCH: V source is 2 V peak. V line input is 1.0 V (half of it: the line looks like 50 ohm to RS). V load is 1.414 V peak, which is 10 mW in 100 ohm, the maximum a 2 V source behind 50 ohm can deliver. Connected directly, the 100 ohm load would get only 1.333 V.\n\nTRY: set the frequency of V1 to 200 MHz. The line is now half a wavelength and no longer transforms: V load drops to 1.333 V, the same as a direct connection. At 50 MHz it is 1.372 V."
   },
   {
    "at": [
-    8.5,
-    22.75
+    0,
+    3
    ],
-   "text": "It turns RL (100 Ω) into 50 Ω at the input: no\nreflection, and LOAD gets 1.41 V peak. Away\nfrom 100 MHz the match degrades (AC sweep)."
+   "wrap": 28,
+   "text": "V1 and RS (50 ohm) are the source. The transformer must make the load look like this 50 ohm."
+  },
+  {
+   "at": [
+    23.5,
+    22.5
+   ],
+   "wrap": 30,
+   "text": "RL (100 ohm) is the load to be matched. Without the line it would get 1.333 V."
   }
  ],
  "tline-series-termination": [
   {
    "at": [
-    4,
-    -0.75
+    2,
+    -14
    ],
-   "text": "RDRV (10 Ω) is the driver. R1 (39 Ω) makes the\nsource 49 Ω, matching the 50 Ω ladder line, so\nthe wave leaves at 1.65 V (half of 3.3 V)."
+   "wrap": 86,
+   "text": "WHAT IT DOES: shows how one resistor in series with a fast driver stops a line from ringing at the receiver, without using any steady current.\n\nHOW IT WORKS: the driver (RDRV, 10 ohm) is lower than the line's 50 ohm, so on its own it would launch a big wave, and the open end (CIN, 5 pF, takes no current) would double it to 6 V. R1 (39 ohm) makes the source resistance 49 ohm, equal to the line, so only half of the 3.3 V is launched: NEAR steps to 1.67 V. At the open end the wave doubles to the full 3.3 V, and the echo travels back to the source, where the 49 ohm matches the line and absorbs it. So the receiver sees one clean step. The cost is that the line carries half the voltage for the whole round trip, so only the far end gets the full edge.\n\nWATCH: NEAR goes to 1.67 V at about 1.2 ns, stays there for about 11 ns (the round trip), and goes to 3.3 V at about 12 ns. FAR reaches 3.3 V at about 6.5 ns, with a small overshoot (3.65 V at most) from the lumped sections, and is within 0.1 V of 3.3 V from about 12 ns.\n\nTRY: set R1 to 0.1 ohm, which takes the series resistor away. FAR now goes to 6.0 V instead of 3.65 V and rings."
   },
   {
    "at": [
-    24.25,
-    13
+    5,
+    14
    ],
-   "text": "The open end (CIN 5 pF) doubles it to 3.3 V at\nFAR with no ringing. Set R1 to 0.1 Ω to see\nthe unterminated overshoot."
+   "wrap": 44,
+   "text": "RDRV is the driver's own output resistance (10 ohm). R1 adds 39 ohm in series, so the source looks like the line's 50 ohm."
+  },
+  {
+   "at": [
+    44,
+    14
+   ],
+   "wrap": 34,
+   "text": "CIN is the receiver input. It draws no current, so the end is open and the wave doubles there."
   }
  ],
  "tline-shorted-end": [
   {
    "at": [
-    4.25,
-    0
+    2,
+    -14
    ],
-   "text": "Same 50 Ω, 5 ns ladder driven through RS (50\nΩ), with the far end shorted."
+   "wrap": 86,
+   "text": "WHAT IT DOES: shows what a short circuit at the end of a line does to a step: the wave is reflected upside down and cancels the voltage on the line, while the current doubles.\n\nHOW IT WORKS: the line is the same ten sections as before (50 ohm, 5 ns), so a 1 V step leaves RS with a current of 20 mA. At the shorted end the voltage cannot be anything but 0 V, so the wave is reflected with the opposite sign: the returning wave is -1 V, and the sum of incoming and returning waves there is 0 V. The returning wave carries a current in the same direction as the incoming one, so the current doubles. The echo needs 5 ns to get back, and as it passes each section it pulls the line voltage down from 1 V to 0 V. When it arrives at the source, RS absorbs it.\n\nWATCH: NEAR is 1.0 V until about 11 ns (the 10 ns round trip after the 1 ns start), then falls to about 0 V. I source rises from 20 mA to about 40 mA at the same time.\n\nTRY: set RS to 100 ohm. The first step is only 0.66 V, and since RS no longer absorbs the echo, NEAR is pushed below zero (it averages about -0.24 V between 12.5 and 15.5 ns) instead of just falling to 0."
   },
   {
    "at": [
-    24.25,
-    13
+    10,
+    14
    ],
-   "text": "The wave reflects inverted: NEAR sits at 1 V\nfor the 10 ns round trip, then collapses to\nabout 0 V while the source current rises (I\nsource)."
+   "wrap": 40,
+   "text": "RS (50 ohm) equals the line's impedance, so it takes the returning echo without reflecting it."
+  },
+  {
+   "at": [
+    44,
+    14
+   ],
+   "wrap": 34,
+   "text": "The end of the line is wired straight to ground, so the voltage there cannot move from 0 V."
   }
  ],
  "tline-terminations": [
   {
    "at": [
-    29.25,
-    5.75
+    32,
+    2
    ],
-   "text": "V0, RS0 (10 Ω), T0 (50 Ω, 3 ns), CIN0 (5 pF):\nno termination. IN_NONE overshoots and rings."
+   "wrap": 86,
+   "text": "WHAT IT DOES: compares three ways of sending the same 3.3 V edge from a 10 ohm driver down a 50 ohm, 3 ns line to a 5 pF input: no termination (top), a series resistor at the driver (middle) and a resistor to ground at the load (bottom).\n\nHOW IT WORKS: the 10 ohm driver and the line launch 2.75 V. Top: the open end doubles that to 5.5 V; the echo reaches the 10 ohm driver, which is lower than the line and so reflects it upside down, and IN_NONE steps down to 1.83 V at about 11 ns, then up again, and rings. Middle: RS1 is 49 ohm (10 ohm and a 39 ohm resistor), equal to the line, so only 1.65 V is launched, the open end doubles it to exactly 3.3 V, and the echo is absorbed at the driver. Bottom: RT2 (50 ohm) at the load equals the line and takes the wave, so IN_PARALLEL gets the edge at once and without echo. But RT2 stays connected to ground, so 55 mA flows for as long as the output is high, and the 10 ohm and 50 ohm divide the level down to 2.75 V.\n\nWATCH: IN_NONE peaks at 5.8 V, drops to 1.83 V at about 11 ns and keeps ringing. IN_SERIES goes to 3.3 V with a peak of 3.34 V and stays. IN_PARALLEL is flat at 2.75 V, and V2 supplies 55 mA while V1 supplies almost none.\n\nTRY: set RS1 to 30 ohm. It no longer matches the line, so a small version of the ringing returns: IN_SERIES peaks at 4.2 V and steps down to 3.1 V at about 12 ns."
   },
   {
    "at": [
-    42,
-    17.25
+    -7,
+    6
    ],
-   "text": "Series: RS1 (49 Ω) is the driver plus 39 Ω.\nThe half wave doubles at the open end to a\nclean 3.3 V at IN_SERIES."
+   "wrap": 30,
+   "text": "RS0 is the driver's 10 ohm only: with an open end the wave doubles and rings."
   },
   {
    "at": [
-    51,
-    29.25
+    -7,
+    18
    ],
-   "text": "Parallel: RT2 (50 Ω) at the load. IN_PARALLEL\ngets the edge at once, at the cost of static\ncurrent."
+   "wrap": 30,
+   "text": "RS1 is the driver plus 39 ohm: the source is matched to the line, so it absorbs the echo."
+  },
+  {
+   "at": [
+    -7,
+    30
+   ],
+   "wrap": 30,
+   "text": "RT2 is a 50 ohm resistor to ground at the load: it absorbs the wave but keeps loading the driver."
   }
  ],
  "tline-thevenin-termination": [
   {
    "at": [
-    22.5,
-    13.75
+    33,
+    6
    ],
-   "text": "V1 and RS (10 Ω) drive T1 (50 Ω, 3 ns). VCC is\nthe 3.3 V rail that RT1 pulls up to."
+   "wrap": 86,
+   "text": "WHAT IT DOES: ends a 50 ohm line with two 100 ohm resistors, one to the 3.3 V rail and one to ground. Edges are absorbed without ringing, and the line idles at mid-supply, at the price of a steady current.\n\nHOW IT WORKS: seen from the line, RT1 and RT2 are in parallel, 100 ohm || 100 ohm = 50 ohm, equal to the line's impedance, so the wave is taken up and nothing returns. At the same time they form a divider that pulls FAR to 1.65 V, halfway, when nothing drives it. The 10 ohm driver pulls against that: when the output is low it holds FAR at 0.275 V (the divider 10 ohm to 50 ohm), and when high at 3.025 V. So the signal swings from 0.275 V to 3.025 V instead of 0 V to 3.3 V, and a current always flows: the rail supplies 30 mA while the output is low and 2.75 mA while it is high.\n\nWATCH: FAR arrives at 4.3 ns and is flat at 3.025 V, with no overshoot or ringing; after the fall it is flat at 0.275 V. I rail reads 30.25 mA when the output is low and 2.75 mA when high, 16.5 mA on average.\n\nTRY: set RT1 and RT2 to 1e6 ohm, which removes the termination. FAR now overshoots to 5.5 V and rings down to 1.83 V."
   },
   {
    "at": [
-    34,
-    25
+    0,
+    3
    ],
-   "text": "RT1 and RT2 (100 Ω each) to VCC and ground\nlook like 50 Ω to the line and bias FAR at\n1.65 V: no ringing. The price is about 30 mA\nfrom VCC when the output is low."
+   "wrap": 28,
+   "text": "V1 and RS (10 ohm) are the driver. VCC is the 3.3 V rail that RT1 connects to."
+  },
+  {
+   "at": [
+    21.5,
+    8.5
+   ],
+   "wrap": 26,
+   "text": "RT1 and RT2 together are 50 ohm for the wave and a divider for DC."
   }
  ],
  "tline-unmatched-loads": [
   {
    "at": [
-    25.5,
-    3.25
+    40,
+    2
    ],
-   "text": "Four 50 Ω, 5 ns lines (T0..T3), each driven\nthrough 50 Ω. Incident wave 1 V; Gamma = (ZL -\n50)/(ZL + 50). Open: FAR 2 V. Short: -1."
+   "wrap": 86,
+   "text": "WHAT IT DOES: sends the same 2 V step down four identical 50 ohm, 5 ns lines that end differently (open, short, 25 ohm, 100 ohm), to show how the end resistance decides what comes back. The echo as a fraction of the incoming wave is the reflection coefficient, (RL-50)/(RL+50).\n\nHOW IT WORKS: every line is driven through a 50 ohm resistor, so each carries a 1 V step with a current of 20 mA. At the end, the load must obey Ohm's law, and the difference is made up by an echo. Open: no current can flow, so the wave returns with the same sign (+1) and FAR doubles to 2 V. Short: the voltage must be zero, so the wave returns inverted (-1) and the line voltage goes to 0 V. 25 ohm: the echo is -1/3 of the wave, FAR is 1 V x (1-1/3) = 0.67 V. 100 ohm: the echo is +1/3, FAR is 1.33 V. The echo reaches the source 10 ns after the step started and is absorbed there, because RS equals the line, so each NEAR settles at the same voltage as its FAR.\n\nWATCH: NEAR is 1 V at first for all four. After the round trip it goes to 2.0 V (open), 0 V (short), 0.667 V (25 ohm) and 1.333 V (100 ohm).\n\nTRY: set RL3 to 200 ohm. The echo is +0.6, and FAR_R100 and NEAR_R100 settle at 1.6 V."
   },
   {
    "at": [
-    39,
-    30
+    26,
+    4
    ],
-   "text": "RL2 = 25 Ω: Gamma -1/3, FAR 0.67 V."
+   "wrap": 30,
+   "text": "T0 is left open at the far end."
   },
   {
    "at": [
-    49.5,
-    42
+    26,
+    16
    ],
-   "text": "RL3 = 100 Ω: Gamma +1/3, FAR 1.33 V."
+   "wrap": 30,
+   "text": "T1 has its far end shorted to ground."
+  },
+  {
+   "at": [
+    26,
+    32
+   ],
+   "wrap": 30,
+   "text": "RL2 (25 ohm) is lower than the line, so the echo is inverted."
+  },
+  {
+   "at": [
+    26,
+    44
+   ],
+   "wrap": 30,
+   "text": "RL3 (100 ohm) is higher than the line, so the echo has the same sign."
   }
  ]
 }
