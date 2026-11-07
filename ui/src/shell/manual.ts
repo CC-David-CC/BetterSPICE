@@ -8,7 +8,7 @@ import * as D from '@/agent/desktop';
 const FILE = 'BetterSPICE-User-Manual.pdf';
 
 function add(run: () => void) {
-  register('help.manual', 'User manual (PDF)', 'F1', run, 'Help/User manual', { group: 0 });
+  register('help.manual', 'User manual (PDF)', undefined, run, 'Help/User manual', { group: 0 });
 }
 
 export async function registerManual() {

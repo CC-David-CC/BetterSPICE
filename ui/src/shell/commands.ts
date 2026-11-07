@@ -25,6 +25,8 @@ export interface Command {
   scope?: 'shell' | 'editor' | 'dialog';
   /** handled before the editor's own key handling (capture phase) */
   priority?: boolean | (() => boolean);
+  /** run from a text field without taking focus out of it (the field's text is neither committed nor lost) */
+  keepFocus?: boolean;
 }
 
 const registry = new Map<string, Command>();
@@ -133,6 +135,8 @@ export function installHotkeys(isBlocked: () => boolean, isSuspended: () => bool
     // Esc in a value drop-down (PresetMenu) closes only that menu, which takes the key itself; the capture phase here
     // closed the dialog behind it first
     if (hk === 'Esc' && e.target instanceof Element && e.target.closest('.pi-menu')) return;
+    // the user guide panel reads its own keys (Space and the letters scroll and search there); only F1 is global
+    if (hk !== 'F1' && e.target instanceof Element && e.target.closest('.guide-root')) return;
     const typing = isTyping(e);
     if (typing && !hk.startsWith('Ctrl') && !/^F\d+$/.test(hk) && hk !== 'Esc') return;
     const blocked = isBlocked();
@@ -160,7 +164,7 @@ export function installHotkeys(isBlocked: () => boolean, isSuspended: () => bool
     }
     if (c.enabled && !c.enabled()) { if (c.disabledHint) { e.preventDefault(); showToast(c.disabledHint, 3500); } return; }
     e.preventDefault();
-    if (fromField) (e.target as HTMLElement).blur();
+    if (fromField && !c.keepFocus) (e.target as HTMLElement).blur();
     c.run();
   };
   const onCap = (e: KeyboardEvent) => handle(e, true);

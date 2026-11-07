@@ -180,7 +180,7 @@ const DESC = {
   'analysis.view': 'Switches to the Analysis view (formerly called the waveform viewer).', 'analysis.rerun': 'Repeats the last analysis with its setup.',
   'tools.wizard': 'Builds a part file from a datasheet (' + ref('wizard') + ').', 'tools.symbolEditor': 'Draws a schematic symbol (' + ref('symbols') + ').', 'tools.myParts': 'Opens My parts at the top of the library.',
   'tools.search': 'Jumps to the library search box.', 'tools.clearActivity': 'Empties the Activity tab. The message offers Undo.', 'tools.clearConsole': 'Empties the Console tab, which keeps every <code>log()</code> and <code>print</code> line of every circuit opened in the session. Greyed when it\'s empty. The message offers Undo.',
-  'examples.open': 'Opens the example browser.', 'help.manual': 'Opens this manual (the PDF) in your PDF viewer.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder.',
+  'examples.open': 'Opens the example browser.', 'help.manual': 'Opens this manual (the PDF) in your PDF viewer.', 'help.guide': 'Opens the user guide, this manual inside the app (' + ref('menus#The user guide') + '). With the pointer over something, it opens at the section that explains it.', 'help.shortcuts': 'Every shortcut, with a filter box.', 'help.about': 'Version, engines, ngspice, WebView2, the settings folder.',
 };
 const ORDER = ['File', 'Edit', 'View', 'Place', 'Simulate', 'Analysis', 'Tools', 'Examples', 'Help'];
 // Commands that exist only in development builds are left out.
@@ -198,7 +198,8 @@ function menuRows() {
     }
     if (mn === 'File') rows.push(['Recent: <i>file</i>', '', 'Desktop only. The last 8 circuits.'], ['Clear recent files', '', 'Desktop only. Empties the list. The message offers Undo.']);
     // Help > User manual is offered only where the PDF can be found (desktop, or a server that serves it), so the app's command list may not carry it
-    if (mn === 'Help' && !rows.some(r => /manual/i.test(r[0]))) rows.unshift(['User manual (PDF)', 'F1', DESC['help.manual'] + ' Desktop, and a browser whose server has the manual.']);
+    if (mn === 'Help' && !rows.some(r => /manual/i.test(r[0]))) rows.unshift(['User manual (PDF)', '', DESC['help.manual'] + ' Desktop, and a browser whose server has the manual.']);
+    if (mn === 'Help' && !rows.some(r => /user guide/i.test(r[0]))) rows.unshift(['User guide', 'F1', DESC['help.guide']]);
     if (mn === 'Examples') rows.push(['<i>Category</i> (N)', '', 'One entry per category. Opens the browser on that category.']);
     if (rows.length) out[mn] = rows;
   }
@@ -227,6 +228,25 @@ ${bullets(['Keys are matched by letter, so they work on any keyboard layout. Wit
 <h3>About</h3>
 ${fig('about', 'Help › About BetterSPICE.', 'narrow')}
 <p>About lists the version, the live engine, the ngspice version, WebView2, Tauri, Windows and the settings folder (<code>%APPDATA%\\BetterSPICE</code>). The browser version shows the version and engine only.</p>
+<h3>The user guide</h3>
+<p>The user guide is this manual inside the app: the same text, tables and pictures, made from the same source files as the PDF, so the two cannot differ. It is part of the app, so it works offline, in both themes. Open it with ${m('Help', 'User guide')}, with the <b>F1 help</b> hint at the right end of the status bar, or with ${k('F1')}.</p>
+<h4>F1 opens the section about the thing under the pointer</h4>
+${bullets([
+  'Point at something and press ' + k('F1') + '. A menu or a menu entry, a toolbar button, a library group or tile, the inspector and its fields, a dock tab, a plot, the status bar, or a dialog and its tabs and steps: the guide opens at the section that explains it. Pointing at <b>Run</b> opens ' + ref('live#Run, pause, step and reset') + ', and pointing at the <b>Bode</b> tab opens ' + ref('scope#Bode tab') + '.',
+  'On the schematic, a part opens the entry for its type, for example <b>Resistor</b> or <b>MOSFET (N, P)</b> in ' + ref('dev-passive') + ' and ' + ref('dev-semis') + '. A wire opens ' + ref('drawing#Wires') + ', a net label, power flag or ground opens ' + ref('drawing#Labels, flags and ground') + ', and a module box opens ' + ref('sheets') + '. A diagnostic marker opens its code in the table in ' + ref('diagnostics#Every code, A to Z') + '.',
+  'With the pointer over nothing in particular, ' + k('F1') + ' opens the guide where you left it, at the contents the first time.',
+  'From the keyboard, move to a control with ' + k('Tab') + ' and press ' + k('F1') + ': the guide follows the keyboard focus when you have not moved the pointer since.',
+  'It works while a dialog or menu is open, without closing it: the guide appears in front. In a text or number field, ' + k('F1') + ' leaves the text and the caret alone, and the field keeps what you typed.',
+  'In a pop-out window (a scope, the dock, the Analysis view), ' + k('F1') + ' opens the guide in that window.',
+])}
+<h4>Using the guide</h4>
+${bullets([
+  'The <b>Contents</b> button, and the tree beside the text when the panel is wide, list every chapter. Links in the text jump to the section they name, and <b>Back</b> and <b>Forward</b> (' + k('Alt+Left') + ', ' + k('Alt+Right') + ', or the mouse side buttons) walk your path.',
+  'The search box finds every section that has all the words you type, best first. ' + k('Enter') + ' opens the first. The words are marked in the section you open.',
+  '<b>Find</b> (' + k('Ctrl+F') + ') searches the section you are reading and steps through the matches with ' + k('Enter') + ' and ' + k('Shift+Enter') + '. A click on a picture enlarges it, and another click shrinks it again.',
+  'Three buttons choose where the guide is shown: a <b>floating panel</b> on the right of the window (the default, wide enough to read beside the circuit, and drag its left edge to resize it), a <b>Guide tab</b> in the dock, or its own <b>pop-out window</b>. The panel and the tab are remembered. ' + k('Esc') + ' closes the panel.',
+  '<b>PDF</b> in the guide\'s bar, and ' + m('Help', 'User manual (PDF)') + ', open the printable manual where the PDF is installed.',
+])}
 `;
 };
 const has0 = n => existsSync(path.join(root, 'docs', 'manual', 'img', n + '.jpg'));

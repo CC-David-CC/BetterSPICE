@@ -45,8 +45,13 @@ import { installTestHooks, loadStressDoc } from './testHooks';
 import { registerTaxonomyHotkeys } from '@/panels/library/taxkeys';
 import { openDoc } from './adapters';
 import { registerManual } from './manual';
+import { GuideFloat } from '@/guide/Host';
+import { installGuideKeys } from '@/guide/context';
+import { installTutorial } from '@/tutorial';
+import '@/tutorial/tutorial.css';
 
 registerCoreCommands();
+installGuideKeys();
 // theme attributes change synchronously, before any canvas redraws
 effect(() => { document.documentElement.dataset.ground = theme.value; document.documentElement.dataset.vcolor = voltageColours.value; });
 // window / taskbar title: the open file and an unsaved-changes dot (the desktop window follows document.title)
@@ -54,6 +59,7 @@ effect(() => { document.title = `${docTitle.value}${docSaved.value ? '' : ' •'
 installTestHooks();
 registerTaxonomyHotkeys();
 registerManual().catch(e => console.warn('Help > User manual not offered', e));
+installTutorial();
 loadStressDoc().catch(e => console.error('stress doc failed', e));
 
 function Side() {
@@ -125,6 +131,7 @@ export function App() {
       {m === 'split' && !analysisOut.value ? <div class="split-an"><Resizer v="--split-h" edge="top" min={120} max={() => window.innerHeight - 260} label="the split view" /><AnalysisView /></div> : <Dock />}
       <StatusBar />
       <Popouts />
+      <GuideFloat />
       {/* Ctrl+F6 says which pane has the keys */}
       <span id="pane-live" class="sr-only" aria-live="polite" />
       {/* Modal: focus in, Tab trapped, Enter = primary action, focus back on close */}

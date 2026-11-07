@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
+import { emitGuide } from './guide.mjs';
 import { root, outDir, imgDir, esc, has, CSS, MARK, resetFigures, CROPS } from './lib.mjs';
 import { PARTS, FRONT, VERSION, DATE, INDEX_SEE, INDEX_DEFINED } from './content/index.mjs';
 
@@ -27,9 +28,11 @@ const cssStr = s => '"' + strip(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') +
 const GENERIC = new Set(['about', 'layout', 'tools', 'properties', 'audit', 'examples', 'conventions', 'commands', 'every tool', 'every command', 'every shortcut', 'mouse', 'in plots', 'output formats', 'the bars', 'the tools', 'saving', 'pin list', 'the checks', 'the layout', 'buses', 'graphics', 'selecting', 'editing', 'the scope', 'cursors', 'console', 'activity', 'tabs', 'views', 'searching', 'source filters', 'model rows', 'sliders', 'measurements', 'for debugging', 'browser storage', 'step 1: part type', 'what you did', 'where next', 'before you start', 'the numbers']);
 
 // ------------------------------------------------------------------ assemble
-function assemble(pages) {
-  const PG = id => pages ? (pages[id] ?? '') : '000';
-  const pg = id => `<span class="pg">${PG(id)}</span>`;
+function assemble(pages, guide = false) {
+  // guide: the in-app guide (ui/src/guide) is built from the same sources: no page numbers, no print-sized images
+  const PG = id => guide ? '' : pages ? (pages[id] ?? '') : '000';
+  const pg = id => guide ? '' : `<span class="pg">${PG(id)}</span>`;
+  const units = [];
   const chapters = [];
   let n = 0;
   for (const part of PARTS) for (const ch of part.chapters) { n++; chapters.push({ ...ch, part, num: String(n).padStart(2, '0') }); }
@@ -37,7 +40,7 @@ function assemble(pages) {
   const index = [];
   const ids = new Set(['toc', 'index', 'cover']);
   let termN = 0, keyN = 0, fxN = 0;
-  const units = [];
+  const FU = [];
   // front matter and chapters: numbered, linkable subsections; index marks
   const process = (c, body) => {
     c.subs = [];
@@ -85,7 +88,7 @@ function assemble(pages) {
     });
     return body;
   };
-  for (const f of FRONT) { const c = byKey[f.key]; resetFigures(''); c.html = process(c, f.body()); units.push(c); }
+  for (const f of FRONT) { const c = byKey[f.key]; resetFigures(''); c.html = process(c, f.body()); FU.push(c); }
   // first use of each glossary term in each Reference part is an index entry
   const TERMS = INDEX_DEFINED.map(g => g.term).filter(t => t.length > 3 && !/[<>()]/.test(t)).sort((a, b) => b.length - a.length);
   let fuPart = null, fuSeen = new Set(), fuN = 0;
@@ -125,8 +128,8 @@ function assemble(pages) {
       if (!s) throw new Error(`unknown subsection ${key}`);
       id = s.id; text = label || strip(s.title);
     }
-    if (label === '@page') return `<a class="pgref" href="#${id}">${PG(id)}</a>`;
-    return `<a class="xref" href="#${id}">${text}</a><span class="xp">, p.&nbsp;${PG(id)}</span>`;
+    if (label === '@page') return guide ? `<a class="xref" href="#${id}">${text}</a>` : `<a class="pgref" href="#${id}">${PG(id)}</a>`;
+    return `<a class="xref" href="#${id}">${text}</a>${guide ? '' : `<span class="xp">, p.&nbsp;${PG(id)}</span>`}`;
   });
   const refId = key => { const [ck, sub] = key.split('#'); const c = byKey[ck]; if (!c) throw new Error(`unknown index target ${key}`); return sub ? c.subs.find(x => strip(x.title).toLowerCase() === sub.toLowerCase())?.id : (c.front ? c.key : 's' + c.num); };
 
@@ -148,6 +151,7 @@ function assemble(pages) {
     const c = byKey[f.key];
     head(`fr-${f.key}`, f.title);
     sections.push(`<section class="brk front" id="${f.key}" style="page:fr-${f.key}">${c.html}</section>`);
+    units.push({ key: f.key, front: true, title: f.title, subs: c.subs, html: `<section class="front" id="${f.key}">${c.html}</section>` });
   }
   head('fr-toc', 'Contents');
   let refShown = false;
@@ -169,12 +173,16 @@ function assemble(pages) {
 <p>Everything from here on describes the app as it is, one window or one kind of part at a time. Look things up here. To learn the app, go back to Part I. To get a job done, use Part II. When something is wrong, use Part III.</p>
 <div class="plist">${rparts.map(p => `<a href="#${p.id}"><span class="tn">${p.roman}</span><span>${p.title}</span>${pg(p.id)}</a>`).join('')}</div></div>`);
     }
-    sections.push(`<div class="partpage" id="${part.id}"><div class="pnum"><span>Part</span>${part.roman}</div><h1 class="part">${part.title}</h1><div class="rule"></div><p>${part.blurb}</p>`
-      + `<div class="plist">${pc.map(c => `<a href="#s${c.num}"><span class="tn">${c.num}</span><span>${c.title}</span>${pg('s' + c.num)}</a>`).join('')}</div></div>`);
+    const partHtml = `<div class="partpage" id="${part.id}"><div class="pnum"><span>Part</span>${part.roman}</div><h1 class="part">${part.title}</h1><div class="rule"></div><p>${part.blurb}</p>`
+      + `<div class="plist">${pc.map(c => `<a href="#s${c.num}"><span class="tn">${c.num}</span><span>${c.title}</span>${pg('s' + c.num)}</a>`).join('')}</div></div>`;
+    sections.push(partHtml);
+    units.push({ key: part.id, partPage: true, title: part.title, roman: part.roman, html: partHtml });
     for (const c of pc) {
       head(`ch${c.num}`, `${part.roman}  ${part.title}  ›  ${c.num}  ${c.short ?? c.title}`, part);
       const mini = c.subs.length > 1 && c.minitoc !== false ? `<nav class="minitoc">${c.subs.map(s => `<a href="#${s.id}"><span class="hn">${s.n}</span><span>${s.title}</span>${pg(s.id)}</a>`).join('')}</nav>` : '';
-      sections.push(`<section class="brk${c.kind === 'tutorial' ? ' tut' : ''}" id="s${c.num}" style="page:ch${c.num}"><header class="opener"><div class="eyebrow"><span><b>Part ${part.roman}</b> &nbsp;${part.title}</span>${c.kind ? `<span class="kind">${KIND[c.kind]}</span>` : ''}<a class="back" href="#toc">Contents</a><a href="#index">Index</a></div><div class="num">${c.num}</div><h2>${c.title}</h2>${mini}</header>${c.html}</section>`);
+      const chHtml = `<section class="brk${c.kind === 'tutorial' ? ' tut' : ''}" id="s${c.num}" style="page:ch${c.num}"><header class="opener"><div class="eyebrow"><span><b>Part ${part.roman}</b> &nbsp;${part.title}</span>${c.kind ? `<span class="kind">${KIND[c.kind]}</span>` : ''}<a class="back" href="#toc">Contents</a><a href="#index">Index</a></div><div class="num">${c.num}</div><h2>${c.title}</h2>${mini}</header>${c.html}</section>`;
+      sections.push(chHtml);
+      units.push({ key: c.key, num: c.num, title: c.title, short: c.short ?? c.title, part: part.id, kind: c.kind ?? (part.reference ? 'reference' : ''), subs: c.subs, html: chHtml });
     }
   }
 
@@ -229,30 +237,35 @@ function assemble(pages) {
   <p class="small dim">Every picture was taken from the app by script, not mocked up. Rebuild the manual after a change with <code>node tools/manual/capture.mjs</code> and <code>node tools/manual/build.mjs</code>.</p>
   <div class="backfoot">BetterSPICE &nbsp;&middot;&nbsp; User manual &nbsp;&middot;&nbsp; Version ${VERSION} &nbsp;&middot;&nbsp; ${DATE}</div></section>`;
 
-  let body = resolveRefs(sections.join('\n') + idxSec + BACK);
-  // every diagnostic code in the text links to its entry
-  body = body.replace(/(<a\b[^>]*>[\s\S]*?<\/a>)|<code>([EW]_[A-Z][A-Z_]*)<\/code>/g, (all, a, code) => {
-    if (a) return all;
-    return ids.has(`code-${code}`) ? `<a class="code" href="#code-${code}"><code>${code}</code></a>` : all;
-  });
-  // every table gets an accessible name: a caption (hidden on paper) from the heading above it
-  {
-    let lastHead = '';
-    body = body.replace(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>|<table class="([^"]*)">(?!<caption)/g, (all, h, cls) => {
-      if (h !== undefined) { lastHead = strip(h).replace(/^\d+\.\d+\s*/, ''); return all; }
-      return `<table class="${cls}"><caption class="sr">${esc(lastHead || 'Table')}</caption>`;
+  const finish = src => {
+    let body = resolveRefs(src);
+    // every diagnostic code in the text links to its entry
+    body = body.replace(/(<a\b[^>]*>[\s\S]*?<\/a>)|<code>([EW]_[A-Z][A-Z_]*)<\/code>/g, (all, a, code) => {
+      if (a) return all;
+      return ids.has(`code-${code}`) ? `<a class="code" href="#code-${code}"><code>${code}</code></a>` : all;
     });
-  }
-  // print-sized images: every picture is resampled to about 220 pixels per inch at the width it is printed
-  body = body.replace(/<figure class="([^"]*)"(?: style="max-width:(\d+)mm")?>([\s\S]*?)<\/figure>|<figure(?: style="max-width:(\d+)mm")?>([\s\S]*?)<\/figure>|(<div class="covshot">)([\s\S]*?<\/div>)/g, (all, cls, mw, inner, mw2, inner2, cov, covInner) => {
-    const html = inner ?? inner2 ?? covInner;
-    const c = cls ?? '';
-    let mm = Number(mw ?? mw2) || (cov ? 170 : /half/.test(c) ? 84 : /narrow/.test(c) ? 108 : /menu/.test(c) ? 80 : 174);
-    if (/half/.test(c) && mw) mm = Math.min(Number(mw), 84);
-    const px = Math.round(mm / 25.4 * 220);
-    const out = html.replace(/src="img\/([^"]+?)\.jpg"/g, (m0, f) => `src="img/print/${printImage(f, px)}"`);
-    return all.replace(html, out);
-  });
+    // every table gets an accessible name: a caption (hidden on paper) from the heading above it
+    {
+      let lastHead = '';
+      body = body.replace(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>|<table class="([^"]*)">(?!<caption)/g, (all, h, cls) => {
+        if (h !== undefined) { lastHead = strip(h).replace(/^\d+\.\d+\s*/, ''); return all; }
+        return `<table class="${cls}"><caption class="sr">${esc(lastHead || 'Table')}</caption>`;
+      });
+    }
+    if (guide) return body;
+    // print-sized images: every picture is resampled to about 220 pixels per inch at the width it is printed
+    return body.replace(/<figure class="([^"]*)"(?: style="max-width:(\d+)mm")?>([\s\S]*?)<\/figure>|<figure(?: style="max-width:(\d+)mm")?>([\s\S]*?)<\/figure>|(<div class="covshot">)([\s\S]*?<\/div>)/g, (all, cls, mw, inner, mw2, inner2, cov, covInner) => {
+      const html = inner ?? inner2 ?? covInner;
+      const c = cls ?? '';
+      let mm = Number(mw ?? mw2) || (cov ? 170 : /half/.test(c) ? 84 : /narrow/.test(c) ? 108 : /menu/.test(c) ? 80 : 174);
+      if (/half/.test(c) && mw) mm = Math.min(Number(mw), 84);
+      const px = Math.round(mm / 25.4 * 220);
+      const out = html.replace(/src="img\/([^"]+?)\.jpg"/g, (m0, f) => `src="img/print/${printImage(f, px)}"`);
+      return all.replace(html, out);
+    });
+  };
+  const body = guide ? '' : finish(sections.join('\n') + idxSec + BACK);
+  if (guide) return { units: units.map(u => ({ ...u, html: finish(u.html) })), chapters, ids: [...ids] };
   const css = CSS.replace('${VERSION}', VERSION).replace('${DATE}', DATE) + pageCss;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BetterSPICE User Manual</title><meta name="description" content="User manual for BetterSPICE ${VERSION}"><style>${css}</style></head><body>${body}</body></html>`;
   const kinds = chapters.map(c => ({ num: c.num, title: c.title, kind: c.kind ?? (c.part.reference ? 'reference' : '?'), part: c.part.roman }));
@@ -331,6 +344,10 @@ async function render(browser, html, file) {
   return JSON.parse(py(PAGES_PY, file));
 }
 
+// the in-app guide (ui/public/guide) comes from the same sources; BS_GUIDE_ONLY=1 writes only that (no Chrome, no PDF)
+function writeGuide() { const g = assemble(null, true); makeCrops(); return emitGuide(g, { PARTS, VERSION, DATE }); }
+if (process.env.BS_GUIDE_ONLY) { writeGuide(); process.exit(0); }
+
 const pass1 = path.join(tmp, 'bs_manual1.pdf'), pass2 = path.join(tmp, 'bs_manual2.pdf');
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 900000 });
 let info, b;
@@ -350,6 +367,8 @@ try {
   if (moved.length) { console.log(`${moved.length} destinations moved, third pass`); b = assemble(info.dests); info = await render(browser, b.html, pass2); }
   console.log(`${b.chapters.length} chapters, ${b.chapters.reduce((s, c) => s + c.subs.length, 0)} sections, ${b.indexGroups} index entries`);
 } finally { await browser.close(); }
+
+writeGuide();
 
 // page balance by kind of chapter
 {

@@ -77,6 +77,7 @@ export function StatusBar() {
       <span class="grow" />
       {toolHint.value ? <span class="hint-keys tool-on" role="status">{toolHint.value}</span>
         : <span class="hint-keys">Space run · . step · R C L D place · Ctrl K everything · E examples</span>}
+      <button class="f1-hint" title="Hover anything and press F1: the user guide opens at the section that explains it" onClick={() => runCommand('help.guide')}><kbd>F1</kbd> help</button>
     </footer>
   );
 }

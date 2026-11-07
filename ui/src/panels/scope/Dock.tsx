@@ -35,6 +35,8 @@ import { popouts, homeOf, popOut, dockBack, sendScope, dockOut } from './popout'
 import { TracePicker, type PickItem, type PickRow } from './TracePicker';
 import { TraceChip } from './TraceChip';
 import { ModulePins } from '@/panels/modules/ModulePins';
+import { GuideLazy } from '@/guide/Host';
+import { guideMode } from '@/guide/state';
 
 /** The scope header's "+" list: every net (voltage) and every two-pin part (current) of the circuit, searchable. A
  *  click adds it to this scope; an entry the scope already shows (✓) is removed by a click. */
@@ -363,7 +365,7 @@ const plotData = computed(() => {
 /** Pop-out windows: their content is rendered from here into the other window's document (same state). */
 export function Popouts() {
   return <>{popouts.value.map(p => createPortal(
-    p.kind === 'dock' ? <Dock popout={p.id} /> : p.kind === 'analysis' ? <AnalysisView popout={p.id} /> : p.kind === 'modules' ? <ModulePins popout={p.id} /> : <PopScopes id={p.id} />, p.root))}</>;
+    p.kind === 'dock' ? <Dock popout={p.id} /> : p.kind === 'analysis' ? <AnalysisView popout={p.id} /> : p.kind === 'modules' ? <ModulePins popout={p.id} /> : p.kind === 'guide' ? <GuideLazy place="popout" /> : <PopScopes id={p.id} />, p.root))}</>;
 }
 
 function PopScopes({ id }: { id: number }) {
@@ -408,7 +410,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
   const tabBtn = (id: 'scope' | 'bode' | 'fft', label: string) => (
     <button class={isWave && tab === id ? 'on' : ''} role="tab" aria-selected={isWave && tab === id} title={key(id)} onClick={() => { scopeTab.value = id; dockExtra.value = 'none'; }}>{label}</button>
   );
-  const extraBtn = (id: 'logic' | 'console' | 'diagnostics' | 'activity' | 'modules', label: string, badge?: preact.JSX.Element | null) => (
+  const extraBtn = (id: 'logic' | 'console' | 'diagnostics' | 'activity' | 'modules' | 'guide', label: string, badge?: preact.JSX.Element | null) => (
     <button class={extra === id ? 'on' : ''} role="tab" aria-selected={extra === id} title={key(id)} onClick={() => { dockExtra.value = id; }}>{label}{badge}</button>
   );
   return (
@@ -422,6 +424,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
           {extraBtn('diagnostics', 'Diagnostics', errCount.value ? <span class={'count' + (errOnly.value ? '' : ' warn')}>{errCount.value}</span> : null)}
           {extraBtn('activity', 'Activity', null)}
           {extraBtn('modules', 'Modules', null)}
+          {(guideMode.value === 'dock' || extra === 'guide') && extraBtn('guide', 'Guide', null)}
         </ScrollTabs>
         <span class="legend" />
         {isWave && (
@@ -443,7 +446,7 @@ export function Dock({ popout }: { popout?: number } = {}) {
         {extra === 'activity' && <span class="r dock-meta">{activity.value.length} entries</span>}
       </div>
       <div class="dock-body">
-        {extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'modules' ? <ModulePins /> : extra === 'console' ? <Console /> :
+        {extra === 'logic' ? <div class="logic-host"><LogicAnalyzer /></div> : extra === 'diagnostics' ? <Diagnostics /> : extra === 'activity' ? <Activity /> : extra === 'modules' ? <ModulePins /> : extra === 'guide' ? <GuideLazy place="dock" onClose={() => { dockExtra.value = 'none'; }} /> : extra === 'console' ? <Console /> :
           tab === 'bode' ? <BodeBody /> : tab === 'fft' ? <FftBody /> : <ScopeStack />}
       </div>
     </section>

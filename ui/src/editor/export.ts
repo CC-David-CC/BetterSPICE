@@ -22,6 +22,9 @@ export interface ExportOptions {
 const live = new Set<Editor>();
 export function registerEditor(e: Editor) { live.add(e); return () => live.delete(e); }
 
+/** The mounted editor (the schematic on screen), null when none is mounted. */
+export function mountedEditor(): Editor | null { return (live.values().next().value as Editor | undefined) ?? null; }
+
 /** The mounted editor's view as one canvas (GPU + Canvas2D layers), null when no editor is mounted. */
 export function viewCanvas(): HTMLCanvasElement | null {
   const first = live.values().next().value as Editor | undefined;

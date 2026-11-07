@@ -10,7 +10,7 @@ import { showToast } from '@/state/ui';
 
 export interface Popout {
   id: number;
-  kind: 'dock' | 'scopes' | 'analysis' | 'modules';
+  kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide';
   win: Window;
   /** element in the pop-out document the portal renders into */
   root: HTMLElement;
@@ -27,6 +27,8 @@ export const analysisOut = computed(() => popouts.value.find(p => p.kind === 'an
 export const modulesOut = computed(() => popouts.value.find(p => p.kind === 'modules') ?? null);
 
 let nextId = 1;
+/** called with each new pop-out window (the F1 help follows the pointer in every window: guide/context.ts) */
+export const popoutHooks: ((w: Window) => void)[] = [];
 
 /** Where a scope pane is shown: a pop-out id, or 0 for the dock (main window or whole-dock pop-out). */
 export function homeOf(i: number): number {
@@ -42,12 +44,13 @@ function copyRootAttrs(from: HTMLElement, to: HTMLElement) {
 }
 
 /** Open a pop-out window; `scopes` = scope indices to move into it (kind 'scopes'). Returns its id or null. */
-export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules', scopes: number[] = [], title?: string): number | null {
+export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules' | 'guide', scopes: number[] = [], title?: string): number | null {
   if (kind === 'dock' && dockOut.peek()) { dockOut.peek()!.win.focus(); return dockOut.peek()!.id; }
   if (kind === 'analysis' && analysisOut.peek()) { analysisOut.peek()!.win.focus(); return analysisOut.peek()!.id; }
   if (kind === 'modules' && modulesOut.peek()) { modulesOut.peek()!.win.focus(); return modulesOut.peek()!.id; }
+  if (kind === 'guide') { const g = popouts.peek().find(p => p.kind === 'guide'); if (g) { g.win.focus(); return g.id; } }
   const id = nextId++;
-  const w = kind === 'analysis' ? 1200 : kind === 'dock' ? 1100 : kind === 'modules' ? 900 : 820, h = kind === 'analysis' ? 720 : kind === 'dock' ? 560 : kind === 'modules' ? 640 : Math.min(900, 260 + 220 * Math.max(0, scopes.length - 1));
+  const w = kind === 'analysis' ? 1200 : kind === 'dock' ? 1100 : kind === 'modules' ? 900 : kind === 'guide' ? 980 : 820, h = kind === 'analysis' ? 720 : kind === 'dock' ? 560 : kind === 'modules' ? 640 : kind === 'guide' ? 760 : Math.min(900, 260 + 220 * Math.max(0, scopes.length - 1));
   const left = Math.round((window.screenX || 0) + (window.outerWidth || 1600) - w - 40), top = Math.round((window.screenY || 0) + 120);
   const win = window.open('about:blank', `bs-popout-${id}`, `popup,width=${w},height=${h},left=${left},top=${top}`);
   if (!win) {
@@ -56,7 +59,7 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules', scopes:
   }
   const d = win.document;
   d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'); d.close();
-  d.title = title ?? (kind === 'modules' ? 'BetterSPICE · Module pins' : kind === 'analysis' ? 'BetterSPICE · Analysis (Simulate results)' : kind === 'dock' ? 'BetterSPICE · Scopes and analysis' : `BetterSPICE · ${scopes.length > 1 ? 'Scopes ' + scopes.map(s => s + 1).join(', ') : 'Scope ' + (scopes[0] + 1)}`);
+  d.title = title ?? (kind === 'guide' ? 'BetterSPICE · User guide' : kind === 'modules' ? 'BetterSPICE · Module pins' : kind === 'analysis' ? 'BetterSPICE · Analysis (Simulate results)' : kind === 'dock' ? 'BetterSPICE · Scopes and analysis' : `BetterSPICE · ${scopes.length > 1 ? 'Scopes ' + scopes.map(s => s + 1).join(', ') : 'Scope ' + (scopes[0] + 1)}`);
   copyHead(document, d);
   copyRootAttrs(document.documentElement, d.documentElement);
   d.body.className = 'popout-body';
@@ -73,6 +76,8 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules', scopes:
   const fwd = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (t && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+    // the guide reads the keys it is given (space scrolls, R is a letter); only F1 goes on to the main window
+    if (t && t.closest('.guide-root') && e.key !== 'F1') return;
     const c = new KeyboardEvent(e.type, { key: e.key, code: e.code, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, bubbles: true, cancelable: true });
     window.dispatchEvent(c);
     if (c.defaultPrevented) e.preventDefault();
@@ -83,6 +88,7 @@ export function popOut(kind: 'dock' | 'scopes' | 'analysis' | 'modules', scopes:
   win.addEventListener('pagehide', gone);
   win.addEventListener('beforeunload', gone);
 
+  for (const h of popoutHooks) h(win);
   popouts.value = [...popouts.peek(), { id, kind, win, root }];
   if (kind === 'scopes' && scopes.length) {
     const home = { ...scopeHome.peek() };
