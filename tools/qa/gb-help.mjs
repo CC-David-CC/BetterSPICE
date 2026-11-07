@@ -114,7 +114,32 @@ const press = k => page.keyboard.press(k);
 const click = async sel => { const c = await centre(sel); if (!c) return false; await page.mouse.click(c[0], c[1]); await sleep(150); return true; };
 const openDoc = async (doc, name = 'F1 help test') => { await ev((d, n) => window.__bs.openDocJson(d, n), doc, name); await sleep(500); await ev(() => window.__bs.run('view.fit')); await sleep(400); };
 /** the pop-out window's page: the window is written to after it opens, which can detach the first frame: ask again */
-const findPop = async () => { for (const t of browser.targets()) { if (t.type() !== 'page') continue; let p; try { p = await t.page(); } catch { continue; } if (!p || p === page) continue; try { if (await p.evaluate(() => !!document.querySelector('.popout-root'))) return p; } catch (e) { if (process.env.GB_DEBUG) console.log('findPop', p.url(), e.message.slice(0, 100)); } } return null; };
+/** a page-like handle for a window puppeteer cannot make a Page of (the desktop webview's pop-out): CDP evaluate, key, mouse, screenshot */
+const cdpWrap = new WeakMap();
+function cdpPage(session) {
+  const call = (m, prm) => session.send(m, prm);
+  const evaluate = async (fn, ...args) => { const r = await call('Runtime.evaluate', { expression: `(${fn.toString()}).apply(null, ${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
+  const KEY = { F1: { key: 'F1', code: 'F1', windowsVirtualKeyCode: 112 }, Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 } };
+  return {
+    evaluate, url: () => '',
+    mouse: { move: (x, y) => call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }) },
+    keyboard: { press: async k => { const d = KEY[k] ?? { key: k, code: k }; await call('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...d }); await call('Input.dispatchKeyEvent', { type: 'keyUp', ...d }); } },
+    screenshot: async ({ path: f }) => { const r = await call('Page.captureScreenshot', { format: 'png' }); writeFileSync(f, Buffer.from(r.data, 'base64')); },
+    bringToFront: () => call('Page.bringToFront').catch(() => {}),
+    close: () => call('Runtime.evaluate', { expression: 'window.close()' }),
+  };
+}
+const findPop = async () => {
+  for (const t of browser.targets()) {
+    if (t.type() !== 'page') continue;
+    let p = null;
+    try { p = await t.page(); } catch { /* not attachable as a Page */ }
+    if (p === page) continue;
+    if (!p) { try { p = cdpWrap.get(t) ?? cdpPage(await t.createCDPSession()); cdpWrap.set(t, p); } catch { continue; } }
+    try { if (await p.evaluate(() => !!document.querySelector('.popout-root'))) return p; } catch (e) { if (process.env.GB_DEBUG) console.log('findPop', e.message.slice(0, 100)); }
+  }
+  return null;
+};
 const popRetry = async fn => { let err; for (let i = 0; i < 6; i++) { try { const pg = await findPop(); if (pg) return await fn(pg); } catch (e) { err = e; if (!/detached|closed|Target|context/i.test(e.message)) throw e; } await sleep(400); } throw err ?? new Error('no pop-out window'); };
 const closeExtra = async () => { for (const p of await browser.pages()) if (p !== page) await p.close().catch(() => {}); };
 const resetUi = async () => { await ev(() => window.__bsHelp.close()); for (let i = 0; i < 3; i++) await press('Escape'); await sleep(100); };
