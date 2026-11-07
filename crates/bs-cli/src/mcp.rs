@@ -31,11 +31,11 @@ fn ids_schema() -> Value {
 pub fn tools() -> Vec<Value> {
     vec![
         tool("open_circuit", "Open a .bsc circuit file (or pass `json` with the document). In the app this replaces the open document.", json!({"path": {"type": "string"}, "json": {"type": ["object", "string"]}}), &[]),
-        tool("get_circuit", "The open circuit: parts with pins, wires and labels with their ids, probes, sim settings.", json!({}), &[]),
+        tool("get_circuit", "The open circuit: parts with pins, wires and labels with their ids, probes, sim settings, and the modules (sheet boxes: id, place, size, every pin with its side, point and direction in/out/io, what is inside).", json!({}), &[]),
         tool("save_circuit", "Save the open circuit (to `path`, or its current file).", json!({"path": {"type": "string"}}), &[]),
         tool(
             "apply",
-            "Apply a batch of document ops as one undo step. Ops: {op:'add',part}, {op:'wire',a,b}, {op:'move',ids,dx,dy}, {op:'rotate',ids}, {op:'mirror',ids}, {op:'set',id,key,value}, {op:'del',ids}, {op:'label',name,at}, {op:'probe',probe}; modules (sheet boxes) with the app open: {op:'subcircuit',ids,name,pins?:[{net,name,dir:'in'|'out'|'io',side:'l'|'r'|'t'|'b'}]} and {op:'modpins',sheet:'S1',pins:[{from?,name,dir?,side?,tie?:[x,y]}]} (the whole pin list: add, remove, rename, direction, side, tie to a net inside). A pin's dir is a label for drawing, sorting and monitoring; it never changes the solved circuit. Grid units; pins in docs/DEVICES.md order.",
+            "Apply a batch of document ops as one undo step. Ops: {op:'add',part}, {op:'wire',a,b}, {op:'move',ids,dx,dy}, {op:'rotate',ids}, {op:'mirror',ids}, {op:'set',id,key,value}, {op:'del',ids}, {op:'label',name,at}, {op:'probe',probe}; {op:'pindir',sheet:'S1',pin:'IN1',dir:'in'|'out'|'io'|null} sets a module pin's direction (also headless; 'S1/S2' for a module inside one); modules (sheet boxes) with the app open: {op:'subcircuit',ids,name,pins?:[{net,name,dir:'in'|'out'|'io',side:'l'|'r'|'t'|'b'}]} and {op:'modpins',sheet:'S1',pins:[{from?,name,dir?,side?,tie?:[x,y]}]} (the whole pin list: add, remove, rename, direction, side, tie to a net inside). A pin's dir is a label for drawing, sorting and monitoring; it never changes the solved circuit. Grid units; pins in docs/DEVICES.md order.",
             json!({"ops": {"type": "array", "items": {"type": "object"}}}),
             &["ops"],
         ),

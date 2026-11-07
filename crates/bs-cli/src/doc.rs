@@ -528,8 +528,45 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> Result<OpOutcome, String> {
             }
             Ok(out(format!("Set {key} = {value}"), vec![]))
         }
-        other => Err(format!("Unknown op \"{other}\". Use add, wire, move, rotate, mirror, set, del, label, probe or doc.")),
+        "pindir" => {
+            // a module pin's direction is a label (drawing, sorting, monitoring): it never changes the solved circuit
+            let path = op.get("sheet").and_then(|v| v.as_str()).ok_or_else(|| e("Op pindir needs \"sheet\": the id of a module (\"S1\", or \"S1/S2\" for one inside another) as get_circuit lists them."))?;
+            let pin = op.get("pin").and_then(|v| v.as_str()).ok_or_else(|| e("Op pindir needs \"pin\": the name of a pin of that module."))?;
+            let dir = match op.get("dir") {
+                Some(Value::String(d)) if matches!(d.as_str(), "in" | "out" | "io") => Some(d.clone()),
+                Some(Value::Null) => None,
+                _ => return Err(e("Op pindir needs \"dir\": \"in\", \"out\", \"io\" (both), or null to clear it.")),
+            };
+            let sh = sheet_at(doc, path).ok_or_else(|| format!("There is no module \"{path}\" (get_circuit lists the sheets)."))?;
+            let pins = sh.get_mut("pins").and_then(|v| v.as_array_mut());
+            let p = pins.and_then(|ps| ps.iter_mut().find(|p| p["name"].as_str() == Some(pin))).ok_or_else(|| format!("Module {path} has no pin \"{pin}\"."))?;
+            match &dir {
+                Some(d) => p["dir"] = json!(d),
+                None => {
+                    if let Some(o) = p.as_object_mut() {
+                        o.remove("dir");
+                    }
+                }
+            }
+            Ok(out(format!("Pin {pin} of {path}: {}", dir.as_deref().unwrap_or("no direction")), vec![]))
+        }
+        "modpins" | "subcircuit" => Err(format!("Op {kind} needs the BetterSPICE app open: it edits the box, its wiring and the circuit inside together. Headless mode can set a pin's direction ({{op:'pindir', sheet:'S1', pin:'IN1', dir:'in'|'out'|'io'|null}}) and edit the parts of the circuit.")),
+        other => Err(format!("Unknown op \"{other}\". Use add, wire, move, rotate, mirror, set, del, label, probe, doc or pindir.")),
     }
+}
+
+/// The module `path` ("S1", or "S1/S2" for one inside another) of a document.
+fn sheet_at<'a>(doc: &'a mut Value, path: &str) -> Option<&'a mut Value> {
+    let ids: Vec<&str> = path.split('/').collect();
+    let mut cur = doc;
+    for (k, id) in ids.iter().enumerate() {
+        let sh = cur.get_mut("sheets")?.as_array_mut()?.iter_mut().find(|s| s["id"].as_str() == Some(*id))?;
+        if k + 1 == ids.len() {
+            return Some(sh);
+        }
+        cur = sh.get_mut("doc")?;
+    }
+    None
 }
 
 fn two_pin(ty: &str) -> bool {
@@ -605,7 +642,54 @@ pub fn summary(doc: &Value) -> Value {
     for p in &parts {
         *by_type.entry(p["type"].as_str().unwrap_or("?").to_string()).or_default() += 1;
     }
-    json!({ "name": doc["name"], "counts": { "parts": parts.len(), "wires": wires.len(), "labels": labels.len(), "byType": by_type }, "parts": parts, "wires": wires, "labels": labels, "probes": doc["probes"], "sim": doc["sim"] })
+    let sheets = sheets_summary(doc, "");
+    let mut v = json!({ "name": doc["name"], "counts": { "parts": parts.len(), "wires": wires.len(), "labels": labels.len(), "sheets": sheets.len(), "byType": by_type }, "parts": parts, "wires": wires, "labels": labels, "probes": doc["probes"], "sim": doc["sim"] });
+    if !sheets.is_empty() {
+        v["sheets"] = Value::Array(sheets);
+    }
+    v
+}
+
+/// The modules (sheet boxes) of a document: id, name, place, size, and every pin with its side, its point and its
+/// direction ("in", "out", "io"; a pin with none stored is "io", `dirSet` false), and what is inside (nested modules
+/// are listed with the path of their id, "S1/S2").
+fn sheets_summary(doc: &Value, prefix: &str) -> Vec<Value> {
+    let mut out = vec![];
+    for sh in doc["sheets"].as_array().into_iter().flatten() {
+        let id = sh["id"].as_str().unwrap_or("?");
+        let path = format!("{prefix}{id}");
+        let at = sh.get("at").and_then(pt).unwrap_or([0, 0]);
+        let size = sh.get("size").and_then(pt).unwrap_or([0, 0]);
+        let pins: Vec<Value> = sh["pins"].as_array().into_iter().flatten().map(|p| {
+            let off = p["offset"].as_i64().unwrap_or(0);
+            let at_pin = match p["side"].as_str().unwrap_or("l") {
+                "r" => [at[0] + size[0], at[1] + off],
+                "t" => [at[0] + off, at[1]],
+                "b" => [at[0] + off, at[1] + size[1]],
+                _ => [at[0], at[1] + off],
+            };
+            let stored = p["dir"].as_str().filter(|d| matches!(*d, "in" | "out" | "io"));
+            json!({"name": p["name"], "side": p["side"], "offset": p["offset"], "at": at_pin, "dir": stored.unwrap_or("io"), "dirSet": stored.is_some()})
+        }).collect();
+        let child = sh.get("doc").filter(|d| d.is_object());
+        let mut e = json!({"id": path, "name": sh["name"], "at": at, "size": size, "pins": pins});
+        if let Some(f) = sh.get("file") {
+            e["file"] = f.clone();
+        }
+        match child {
+            Some(c) => {
+                e["inside"] = json!({"parts": c["parts"].as_array().map(|a| a.len()).unwrap_or(0), "wires": c["wires"].as_array().map(|a| a.len()).unwrap_or(0), "ports": c["ports"].as_array().map(|a| a.len()).unwrap_or(0), "sheets": c["sheets"].as_array().map(|a| a.len()).unwrap_or(0)});
+                let nested = sheets_summary(c, &format!("{path}/"));
+                out.push(e);
+                out.extend(nested);
+            }
+            None => {
+                e["inside"] = Value::Null; // a sheet file that is not loaded
+                out.push(e);
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -683,6 +767,45 @@ mod tests {
         let l = d["labels"].as_array().unwrap();
         assert_eq!((l[0]["dir"].as_str(), l[0]["dirHand"].as_bool()), (Some("u"), Some(true)));
         assert!(l[1].get("dir").is_none() && l[2].get("dir").is_none());
+    }
+
+    /// Headless mode lists the modules with their pins and directions, and can set a direction.
+    #[test]
+    fn modules_are_listed_with_directions_and_a_direction_can_be_set() {
+        let mut d = json!({"bsc": 1, "name": "m", "parts": [], "wires": [], "labels": [], "probes": [], "sim": {},
+            "sheets": [{"id": "S1", "name": "Filter", "at": [10, 2], "size": [8, 6],
+                "pins": [{"name": "IN", "side": "l", "offset": 2, "dir": "in"}, {"name": "OUT", "side": "r", "offset": 4}, {"name": "G", "side": "b", "offset": 2, "extra": 7}],
+                "doc": {"bsc": 1, "parts": [{"id": "R1", "type": "res", "pins": [[0, 0], [4, 0]], "p": {"r": 1000}}], "wires": [], "labels": [],
+                    "sheets": [{"id": "S1", "name": "Inner", "at": [0, 0], "size": [8, 6], "pins": [{"name": "A", "side": "t", "offset": 2}], "doc": {"bsc": 1, "parts": [], "wires": [], "labels": []}}]}}]});
+        let v = summary(&d);
+        assert_eq!(v["counts"]["sheets"], 2);
+        let s = v["sheets"].as_array().unwrap();
+        assert_eq!((s[0]["id"].as_str(), s[1]["id"].as_str()), (Some("S1"), Some("S1/S1")));
+        assert_eq!(s[0]["pins"][0]["dir"], "in");
+        assert_eq!(s[0]["pins"][0]["dirSet"], true);
+        assert_eq!((s[0]["pins"][1]["dir"].as_str(), s[0]["pins"][1]["dirSet"].as_bool()), (Some("io"), Some(false)), "no direction stored: both");
+        assert_eq!(s[0]["pins"][1]["at"], json!([18, 6]));
+        assert_eq!(s[0]["pins"][2]["at"], json!([12, 8]));
+        assert_eq!(s[0]["inside"]["parts"], 1);
+        // set, clear, nested, errors; unknown keys of the pin survive
+        apply_ops(&mut d, &[json!({"op": "pindir", "sheet": "S1", "pin": "OUT", "dir": "out"}), json!({"op": "pindir", "sheet": "S1/S1", "pin": "A", "dir": "in"}), json!({"op": "pindir", "sheet": "S1", "pin": "G", "dir": "io"})]).unwrap();
+        assert_eq!(d["sheets"][0]["pins"][1]["dir"], "out");
+        assert_eq!(d["sheets"][0]["doc"]["sheets"][0]["pins"][0]["dir"], "in");
+        assert_eq!(d["sheets"][0]["pins"][2]["extra"], 7);
+        apply_ops(&mut d, &[json!({"op": "pindir", "sheet": "S1", "pin": "IN", "dir": null})]).unwrap();
+        assert!(d["sheets"][0]["pins"][0].get("dir").is_none());
+        for (op, want) in [
+            (json!({"op": "pindir", "sheet": "S9", "pin": "IN", "dir": "in"}), "no module"),
+            (json!({"op": "pindir", "sheet": "S1", "pin": "NOPE", "dir": "in"}), "no pin"),
+            (json!({"op": "pindir", "sheet": "S1", "pin": "IN", "dir": "sideways"}), "\"dir\""),
+            (json!({"op": "modpins", "sheet": "S1", "pins": []}), "app open"),
+            (json!({"op": "subcircuit", "ids": ["R1"]}), "app open"),
+        ] {
+            let e = apply_ops(&mut d, &[op.clone()]).unwrap_err();
+            assert!(e.contains(want), "{op}: {e}");
+        }
+        // a circuit without modules lists none
+        assert!(summary(&empty_doc("t")).get("sheets").is_none());
     }
 
     #[test]

@@ -7,6 +7,7 @@ import { potText } from '../engine/pot';
 import { batteryVoc } from '../engine/sourcewave';
 import { CATALOG, REG_KINDS, symbolDef, symbolBBox, xform, fitOrient, partSymbol, useDocSymbols, findSymbol, type SymDef, type SymState, type SymbolDoc } from './symbols/index';
 import { partOrient, labelId } from './docops';
+import { setBodyBox } from './modplace';
 import { layoutExtras, type ExtraItem } from './extras';
 import { xfmrValueText } from './xfmr';
 
@@ -159,6 +160,9 @@ export function partGeomCached(part: BscPart, idx: number): PartGeom {
   geomCache.set(part, { g, sym });
   return g;
 }
+
+// the placement of module boxes (modplace.ts) tests against the drawn bodies
+setBodyBox(p => { try { const b = partGeom(p, 0).box; return [b[0] / G, b[1] / G, b[2] / G, b[3] / G]; } catch { return null; } }); // (not the cached one: that would take over its index)
 
 export function partGeom(part: BscPart, idx: number): PartGeom {
   const info = CATALOG[part.type];

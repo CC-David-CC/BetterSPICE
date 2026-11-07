@@ -39,6 +39,23 @@ pub fn label_keys(l: &LabelDef) -> Vec<String> {
     }
 }
 
+/// A label name as it goes into a sheet-local join key (`L|<prefix><name>`): `\` and `/` are escaped, so a name that
+/// holds `/` ("S1/X" in sheet M) can never equal the path of an inner net ("X" in sheet M/S1). Names without those
+/// characters are unchanged. The displayed net name keeps the plain text.
+pub fn local_key(prefix: &str, name: &str) -> String {
+    if !name.contains(['/', '\\']) {
+        return format!("L|{prefix}{name}");
+    }
+    let mut k = format!("L|{prefix}");
+    for c in name.chars() {
+        if c == '/' || c == '\\' {
+            k.push('\\');
+        }
+        k.push(c);
+    }
+    k
+}
+
 /// Widest bus whose members are listed (`D[0..1000000]` must not allocate a million names).
 pub const MAX_BUS_WIDTH: u32 = 1024;
 
@@ -122,7 +139,7 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], pin_names: &BTreeSet<String>, 
     let inst = prefix.trim_end_matches('/');
     let named = |name: &str, at: [i32; 2], ground: bool, rank: i64, out: &mut BscFile| {
         let nm = name.trim();
-        let mut keys = vec![Value::String(format!("L|{prefix}{nm}"))];
+        let mut keys = vec![Value::String(local_key(prefix, nm))];
         let is_g = global.contains(nm);
         if is_g {
             keys.push(Value::String(format!("G|{nm}")));
@@ -173,6 +190,15 @@ fn walk(d: &BscFile, prefix: &str, off: [i32; 2], pin_names: &BTreeSet<String>, 
     for sh in &d.sheets {
         let cp = format!("{prefix}{}/", sh.id);
         let cinst = cp.trim_end_matches('/').to_string();
+        if sh.id.contains(['/', ':', '\\']) {
+            // the id is a path element of every part, net and join key inside: one holding the separators would let two
+            // instances share names
+            diags.push(
+                Diag::error(codes::E_MODEL, format!("Sheet id \"{}\" holds a slash, colon or backslash.", sh.id), "Give the sheet an id of letters and digits (S1).".to_string())
+                    .with_at([mv(sh.at)]),
+            );
+            continue;
+        }
         for sp in &sh.pins {
             let mut extra = Map::new();
             extra.insert("keys".into(), serde_json::json!([format!("P|{cinst}:{}", sp.name.trim())]));

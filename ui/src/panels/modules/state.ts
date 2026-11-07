@@ -86,7 +86,13 @@ function lastOpError(): string {
 export function editPins(t: ModuleTarget, pins: ModPinSpec[], summary?: string): string {
   C.clearDocDiags('E_OP');
   const r = C.applyOps({ op: 'modpins', sheet: t.sheet.id, pins }, 'user', { at: t.parentPath, summary });
-  return r === null ? lastOpError() : '';
+  if (r !== null) return '';
+  // null with no rejection filed: the change was already what the module is (nothing to do, no undo step, nothing to say);
+  // a rejection is told once here and by the toast, and does not stay as a "Diagnostics 1" badge on a circuit that is fine
+  if (!C.docDiags.peek().some(d => d.code === 'E_OP')) return '';
+  const msg = lastOpError();
+  C.clearDocDiags('E_OP');
+  return msg;
 }
 /** The pin list as it stands, as specs that change nothing. */
 export const keepAll = (sh: BscSheet): ModPinSpec[] => (sh.pins || []).map(p => ({ from: p.name, name: p.name, offset: p.offset, side: p.side }));
@@ -131,7 +137,7 @@ export async function pickInside(t: ModuleTarget, name: string, done: (err: stri
   C.tool.value = { kind: 'pick', prompt: `Click a wire or pin inside ${t.sheet.name} to tie ${name} to its net`, onPick: p => {
     const cur = moduleTarget.peek() ?? t;
     const err = tiePin({ ...t, parent: cur.parent, sheet: resolveSheet(t) ?? t.sheet }, name, p);
-    if (err) { showToast(err, 5000); done(err); return false; }
+    if (err) { done(err); return false; } // (the rejection is toasted once by the app; the pick stays armed so a better wire can be clicked)
     done('');
     return true;
   } };

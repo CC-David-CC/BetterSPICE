@@ -59,6 +59,7 @@ export function ModuleDialog() {
     } else {
       const l = C.docDiags.peek().filter(d => d.code === 'E_OP');
       setErr(l.length ? l[l.length - 1].message.replace(/^Edit rejected \(\w+\): /, '') : 'The module could not be made.');
+      C.clearDocDiags('E_OP'); // (said here and in the toast; not a lasting badge on a circuit that is fine)
     }
   };
   const sideName: Record<PinSide, string> = { l: 'Left', r: 'Right', t: 'Top', b: 'Bottom' };

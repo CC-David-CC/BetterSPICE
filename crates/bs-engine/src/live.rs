@@ -23,6 +23,9 @@ pub struct Live {
     explicit_budget: bool,
     ro_buf: Vec<(&'static str, f64)>,
     sampler: Option<StepSampler>,
+    /// A topology edit just replaced the engine and no step has been taken since (its first step may start from a poor
+    /// guess: see `advance`).
+    fresh_edit: bool,
 }
 
 /// Scope rows taken inside the step loop, so a row costs a few reads instead of a return to the caller and a refresh of
@@ -144,7 +147,7 @@ impl Live {
             eng.op().map_err(|d| vec![d])?;
         }
         eng.start_tran(live_dt(c));
-        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new() };
+        let mut l = Live { circuit: c.clone(), eng, frame: Frame::default(), sampler: None, stopped: None, clock: None, steps_per_ms: STEPS_PER_MS, explicit_budget: false, ro_buf: Vec::new(), fresh_edit: false };
         l.init_readouts();
         // initial value of every digital channel at t = 0
         l.eng.record_digital();
@@ -202,12 +205,24 @@ impl Live {
         let rej0 = self.eng.rejected;
         let mut n: u64 = 0;
         while self.eng.t < target - 1e-15 * target.abs().max(1e-30) {
-            if let Err(d) = self.eng.step() {
+            let stepped = self.eng.step();
+            // The first step after a topology edit starts from the node voltages carried over by grid point, and for parts that
+            // moved into a module (new ids, new places) a guess that mixes carried and fresh values: a nonlinear part can then
+            // fail to converge or give a singular matrix where the circuit is fine (a transistor stage grouped into a module).
+            // That step is retried once from the document's own start (rest or operating point), as a load would, keeping the time.
+            if stepped.is_err() && self.fresh_edit {
+                self.fresh_edit = false;
+                if self.restart_in_place().is_ok() {
+                    continue;
+                }
+            }
+            if let Err(d) = stepped {
                 self.stopped = Some(d.clone());
                 rep.diags.push(d);
                 rep.stopped = true;
                 break;
             }
+            self.fresh_edit = false;
             if let Some(s) = self.sampler.as_mut() {
                 s.on_step(&self.eng);
             }
@@ -251,6 +266,26 @@ impl Live {
             rep.wall_ms = now - s;
         }
         rep
+    }
+
+    /// Rebuild the engine for the circuit as it is, from the document's start state (rest, or the operating point), at the
+    /// time reached. Nothing is kept but the clock; used when a topology edit's carried-over guess does not solve.
+    fn restart_in_place(&mut self) -> Result<(), ()> {
+        let c = self.circuit.clone();
+        let mut ne = Engine::new(&c).map_err(|_| ())?;
+        if crate::analysis::needs_uic(&c) || starts_at_rest(&c) {
+            ne.uic_start();
+        } else {
+            ne.op().map_err(|_| ())?;
+        }
+        ne.start_tran(live_dt(&c));
+        ne.t = self.eng.t;
+        ne.opts = self.eng.opts.clone();
+        self.eng = ne;
+        self.stopped = None;
+        self.init_readouts();
+        self.eng.record_digital();
+        Ok(())
     }
 
     fn init_readouts(&mut self) {
@@ -534,6 +569,7 @@ impl Live {
         self.circuit = c.clone();
         self.circuit.diags = d;
         self.stopped = None;
+        self.fresh_edit = true;
         self.frame.net_of_point = c.net_of_point.clone();
         self.frame.net_names = c.nets.iter().map(|n| n.name.clone()).collect();
         self.init_readouts();

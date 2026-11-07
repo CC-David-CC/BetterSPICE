@@ -295,3 +295,29 @@ fn pin_direction_is_a_label_only() {
     assert_eq!(out["sheets"][0]["pins"][0]["dir"], "in");
     assert_eq!(out["sheets"][0]["pins"][1]["dir"], "out");
 }
+
+/// A label whose name holds "/" must not join an inner net with the same text path: label "S1/X" in module M and
+/// net "X" in M's nested module S1 are two nets (7 V over 2 k = 3.5 V; 10 V over 2 k = 5 V; they were one at 4.25 V).
+#[test]
+fn slash_in_a_label_name_never_joins_a_path() {
+    let leaf = |v: f64, name: &str| {
+        format!(
+            r#"{{"bsc":1,"parts":[{{"id":"V","type":"vdc","pins":[[4,4],[4,8]],"p":{{"v":{v}}}}},{{"id":"G1","type":"gnd","pins":[[4,10]],"p":{{}}}},{{"id":"R1","type":"res","pins":[[8,2],[12,2]],"p":{{"r":1000}}}},{{"id":"R2","type":"res","pins":[[14,4],[14,8]],"p":{{"r":1000}}}},{{"id":"G2","type":"gnd","pins":[[14,10]],"p":{{}}}}],
+              "wires":[[4,4,4,2],[4,2,8,2],[12,2,14,2],[14,2,14,4],[4,8,4,10],[14,8,14,10]],"labels":[{{"name":"{name}","at":[14,2]}}]"#
+        )
+    };
+    let child = format!("{}}}", leaf(10.0, "X"));
+    let m = format!(r#"{},"sheets":[{{"id":"S1","name":"N","at":[14,2],"size":[8,6],"pins":[],"doc":{child}}}]}}"#, leaf(7.0, "S1/X"));
+    let root = format!(r#"{{"bsc":1,"sheets":[{{"id":"S1","name":"M","at":[2,2],"size":[8,6],"pins":[],"doc":{m}}}]}}"#);
+    let c = load(&root).unwrap_or_else(|d| panic!("{d:#?}"));
+    let op = analysis::op(&c).unwrap();
+    let v = |id: &str| op.node_v[c.part(id).unwrap().nets[0]];
+    assert!((v("S1/R2") - 3.5).abs() < 1e-9, "outer {}", v("S1/R2"));
+    assert!((v("S1/S1/R2") - 5.0).abs() < 1e-9, "inner {}", v("S1/S1/R2"));
+    // net names stay distinct
+    let mut names: Vec<&str> = c.nets.iter().map(|n| n.name.as_str()).collect();
+    let n = names.len();
+    names.sort();
+    names.dedup();
+    assert_eq!(names.len(), n);
+}

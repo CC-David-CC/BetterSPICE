@@ -433,6 +433,7 @@ fn net_names(file: &BscFile, blocks: &[String], nets: &[Net], label_pts: &[usize
         }
     }
     let mut used: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut taken: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let mut out = Vec::with_capacity(nets.len());
     for (id, net) in nets.iter().enumerate() {
         let base = if let Some((_, i)) = best[id] {
@@ -449,9 +450,21 @@ fn net_names(file: &BscFile, blocks: &[String], nets: &[Net], label_pts: &[usize
                 None => format!("N{id}"),
             }
         };
-        let c = used.entry(base.clone()).or_insert(0);
-        *c += 1;
-        out.push(if *c == 1 { base } else { format!("{base}#{c}") });
+        // two nets never share a name, even when a label is itself called "X#2"
+        let mut c = *used.get(&base).unwrap_or(&0);
+        let mut name = base.clone();
+        loop {
+            c += 1;
+            if c > 1 {
+                name = format!("{base}#{c}");
+            }
+            if !taken.contains(&name) {
+                break;
+            }
+        }
+        used.insert(base, c);
+        taken.insert(name.clone());
+        out.push(name);
     }
     out
 }
@@ -508,7 +521,7 @@ pub fn netlist(file: BscFile) -> Circuit {
             let d = gnd_domain(&p.p)?;
             let prefix = p.id.rfind('/').map(|i| &p.id[..=i]).unwrap_or("");
             let mut extra = Map::new();
-            extra.insert("keys".into(), serde_json::json!([format!("G|{d}"), format!("L|{prefix}{d}")]));
+            extra.insert("keys".into(), serde_json::json!([format!("G|{d}"), crate::hier::local_key(prefix, &d)]));
             extra.insert("rank".into(), Value::from(3));
             extra.insert("iso".into(), Value::Bool(true));
             Some(LabelDef { name: d, at: p.pins[0], extra })

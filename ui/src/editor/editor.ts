@@ -1278,6 +1278,8 @@ export class Editor {
       html = `<b>Net ${m ? esc(m[2]) : ''}</b><span>${kind}</span><i>V</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`;
     } else if (h.startsWith('sh:')) {
       const sh = (doc.sheets || []).find(x => 'sh:' + x.id === h);
+      // (a box that is not on this sheet: the hover is left over from before the module was opened)
+      if (!sh) { if (tip.classList.contains('on')) tip.classList.remove('on'); return; }
       html = `<b>${esc(sh ? sh.name : h.slice(3))}</b><span>Module ${esc(h.slice(3))}${sh?.file ? ' · ' + esc(sh.file) : ''} · double-click to open · double-click a pin for its pin window</span>`;
       for (const sp of sh?.pins || []) { const q = sheetPinAt(sh!, sp); const n = f.netOfPoint.get(pkey(q[0], q[1])); const mark = sp.dir === 'in' ? ' (in)' : sp.dir === 'out' ? ' (out)' : ''; html += `<i>${esc(sp.name)}${mark}</i><em>${ev(n === undefined ? NaN : f.nodeV[n], 'V')}</em>`; }
     } else if (h.startsWith('gr:')) {

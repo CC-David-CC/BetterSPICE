@@ -4,7 +4,7 @@
 // the inputs and outputs of every module on the sheet side by side with the gain between a chosen input and output.
 // It lives in the dock (tab "Modules") and can pop out into its own window (panels/scope/popout.ts).
 import { signal } from '@preact/signals';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import * as C from '@/state/circuit';
 import { frameRead, readoutFrame, readoutOverride, scrubTime, running, modulePinLive, floored } from '@/state/sim';
 import { eng } from '@/shell/format';
@@ -126,9 +126,14 @@ function PinLine({ t, r, nets, rm, setRm, run }: { t: ModuleTarget; r: PinRow; n
   const [draft, setDraft] = useState<string | null>(null);
   const name = draft ?? r.name;
   const bad = draft !== null && draft.trim() !== r.name ? pinNameProblem(draft) : null;
+  // (Enter commits and then blurs the field, which commits again: the draft is taken once, here, so a refused name is said once)
+  const latest = useRef<string | null>(null);
+  latest.current = draft;
   const commit = () => {
-    if (draft === null) return;
-    const v = draft.trim();
+    const d = latest.current;
+    if (d === null) return;
+    latest.current = null;
+    const v = d.trim();
     setDraft(null);
     if (v && v !== r.name) run(renamePin(t, r.name, v));
   };

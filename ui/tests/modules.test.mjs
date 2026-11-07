@@ -12,6 +12,8 @@ after(() => vite.close());
 const D = await vite.ssrLoadModule('/src/editor/docops.ts');
 const F = await vite.ssrLoadModule('/src/editor/flatten.ts');
 const T = await vite.ssrLoadModule('/src/engine/topology.ts');
+const P = await vite.ssrLoadModule('/src/editor/modplace.ts');
+await vite.ssrLoadModule('/src/editor/geometry.ts'); // (the drawn body of a part: boxes are placed against it)
 const { applyOp, normalizeDoc, subcircuitFromSelection, sameConnections, pinNameProblem } = D;
 
 const res = (id, a, b, r = 1000) => ({ id, type: 'res', pins: [a, b], p: { r } });
@@ -209,4 +211,106 @@ test('pasting a module gives the copy its own id, name and probes', () => {
   assert.equal(n.sheets[1].name, 'Stage 2');
   const copy = n.probes.find(p => p.modSheet === n.sheets[1].id);
   assert.ok(copy && copy.group.startsWith(n.sheets[1].id + ' '), 'the copied probe belongs to the copy');
+});
+
+/* ------------------------------------------------------------ where the box stands (placement, growth) */
+
+test('a new box stands clear, its wires run straight into the pins, and its name has no wire across it', () => {
+  const d = chain();
+  const m = subcircuitFromSelection(d, ['R2'], 'Stage').doc;
+  const l = [];
+  assert.equal(P.boxIssues(m, m.sheets[0].id, l), 0, l.join('; '));
+  // the pins sit at the height of the wires that arrive: no jog
+  assert.ok(m.wires.every(w => w[1] === w[3]), 'every wire of the row is horizontal: ' + JSON.stringify(m.wires));
+  assert.equal(classes(m), classes(d));
+});
+
+test('boxes made on dense circuits sit on nothing: parts, wires, names, other boxes', () => {
+  // two stages side by side, a load under them, wires between: select each part pair in turn
+  const d = chain();
+  for (const sel of [['R1'], ['R2'], ['R3'], ['R1', 'R2'], ['R2', 'R3'], ['RL'], ['V1', 'R1']]) {
+    const m = subcircuitFromSelection(d, sel, 'Stage').doc, l = [];
+    assert.equal(P.boxIssues(m, m.sheets[m.sheets.length - 1].id, l), 0, sel.join('+') + ': ' + l.join('; '));
+    assert.equal(classes(m), classes(d), sel.join('+') + ': connections');
+  }
+  // a second box beside the first
+  const a = subcircuitFromSelection(d, ['R1'], 'A').doc, b = subcircuitFromSelection(a, ['R3'], 'B').doc;
+  const l = [];
+  assert.equal(P.boxIssues(b, b.sheets[1].id, l), 0, l.join('; '));
+});
+
+test('a long pin name widens the box where there is room, and keeps its size where there is none (it still works)', () => {
+  const tight = subcircuitFromSelection(chain(), ['R2'], 'Filter').doc;
+  const sh = tight.sheets[0], pins = sh.pins.map(p => ({ from: p.name, name: p.name }));
+  const long = 'Output_voltage_to_the_load_stage';
+  pins[1].name = long;
+  const r = applyOp(tight, { op: 'modpins', sheet: sh.id, pins }).doc;
+  assert.equal(r.sheets[0].pins[1].name, long);
+  const l = [];
+  assert.equal(P.boxIssues(r, sh.id, l), 0, l.join('; '));
+  assert.equal(classes(r), classes(chain()));
+  // alone on the sheet: room on both sides, so it widens
+  const lone = normalizeDoc({ bsc: 1, name: 'one', sim: {}, probes: [], parts: [res('R1', [10, 10], [14, 10])], wires: [], labels: [{ name: 'A', at: [10, 10] }, { name: 'B', at: [14, 10] }] });
+  const m = subcircuitFromSelection(lone, ['R1'], 'One').doc;
+  const s1 = m.sheets[0], w0 = s1.size[0];
+  const q = applyOp(m, { op: 'modpins', sheet: s1.id, pins: s1.pins.map((p, i) => ({ from: p.name, name: i ? long : p.name })) }).doc;
+  assert.ok(q.sheets[0].size[0] > w0, `widened ${w0} -> ${q.sheets[0].size[0]}`);
+  assert.equal(P.boxIssues(q, s1.id), 0);
+});
+
+test('a net label whose flag points into a new box is freed to choose another side', () => {
+  const prev = chain();
+  const d = { ...prev, labels: [{ name: 'VIN', at: [0, 0], dir: 'r' }], sheets: [{ id: 'S1', name: 'S', at: [1, -2], size: [8, 6], pins: [], doc: { bsc: 1, name: 'S', sim: {}, parts: [], wires: [], labels: [], probes: [] } }] };
+  const out = D.pinLabelDirs({ ...prev, labels: [{ name: 'VIN', at: [0, 0], dir: 'r' }] }, d, new Map());
+  assert.equal(out.labels[0].dir, undefined);
+});
+
+test('a bus drawn with the selection (line, entries, label) moves into the module with it and leaves nothing behind', () => {
+  const d = normalizeDoc({ bsc: 1, name: 'bus', sim: {}, probes: [],
+    parts: [res('R1', [4, 0], [8, 0]), res('R2', [12, 0], [16, 0]), res('R3', [30, 0], [34, 0])], wires: [[8, 0, 12, 0]],
+    labels: [{ name: 'D0', at: [4, 0] }, { name: 'D1', at: [16, 0] }, { name: 'D[0..1]', at: [10, 6] }, { name: 'D0', at: [30, 0] }],
+    buses: [[2, 6, 18, 6]], busEntries: [{ at: [4, 0], to: [6, 2] }] });
+  const ids = ['R1', 'R2', 'w:8,0,12,0', 'l:D0@4,0', 'l:D1@16,0', 'l:D[0..1]@10,6', 'bu:2,6,18,6', 'be:4,0'];
+  const r = subcircuitFromSelection(d, ids, 'Bits').doc;
+  assert.equal((r.buses || []).length, 0, 'no bus line left in the parent');
+  assert.equal((r.busEntries || []).length, 0, 'no bus entry left');
+  assert.ok(!r.labels.some(l => l.name === 'D[0..1]'), 'no bus label left');
+  const c = r.sheets[0].doc;
+  assert.equal(c.buses.length, 1);
+  assert.equal(c.busEntries.length, 1);
+  assert.ok(c.labels.some(l => l.name === 'D[0..1]'));
+  // the nets are as before
+  assert.equal(classes(r), classes(d));
+  // a bus the selection does not hold stays where it is
+  const r2 = subcircuitFromSelection(d, ids.filter(i => !/^(bu|be):/.test(i) && i !== 'l:D[0..1]@10,6'), 'Bits').doc;
+  assert.equal(r2.buses.length, 1);
+  assert.equal((r2.sheets[0].doc.buses || []).length, 0);
+});
+
+test('pindir sets or clears one pin direction and changes nothing else', () => {
+  const m = subcircuitFromSelection(chain(), ['R2'], 'Stage').doc, sh = m.sheets[0];
+  const a = applyOp(m, { op: 'pindir', sheet: sh.id, pin: sh.pins[1].name, dir: 'out' }).doc;
+  assert.equal(a.sheets[0].pins[1].dir, 'out');
+  assert.equal(a.sheets[0].pins[0].dir, undefined);
+  assert.deepEqual(a.wires, m.wires);
+  assert.deepEqual(a.sheets[0].at, sh.at);
+  const b = applyOp(a, { op: 'pindir', sheet: sh.id, pin: sh.pins[1].name, dir: null }).doc;
+  assert.equal(b.sheets[0].pins[1].dir, undefined);
+  assert.throws(() => applyOp(m, { op: 'pindir', sheet: 'S9', pin: 'x', dir: 'in' }), /no module/);
+  assert.throws(() => applyOp(m, { op: 'pindir', sheet: sh.id, pin: 'nope', dir: 'in' }), /no pin/);
+  assert.equal(classes(a), classes(chain()));
+});
+
+test('a label dropped on a part body goes in with the part; asking for what a pin already is changes nothing; turning only a module is no edit', () => {
+  const d = normalizeDoc({ bsc: 1, name: 'f', sim: {}, probes: [], parts: [res('R1', [4, 0], [12, 0])], wires: [], labels: [{ name: 'OUT', at: [8, 0] }, { name: 'A', at: [4, 0] }, { name: 'B', at: [12, 0] }] });
+  const m = subcircuitFromSelection(d, ['R1', 'l:OUT@8,0'], 'One').doc;
+  assert.ok(!m.labels.some(l => l.name === 'OUT'), 'the dropped label left the parent');
+  assert.ok(m.sheets[0].doc.labels.some(l => l.name === 'OUT'), 'and is inside');
+  const left = subcircuitFromSelection(d, ['R1'], 'One').doc;
+  assert.ok(left.labels.some(l => l.name === 'OUT'), 'not selected: it stays');
+  const sh = m.sheets[0];
+  const same = applyOp(m, { op: 'modpins', sheet: sh.id, pins: sh.pins.map(p => ({ from: p.name, name: p.name, side: p.side, offset: p.offset })) });
+  assert.equal(same.doc, m, 'nothing asked for: the same document');
+  assert.equal(applyOp(m, { op: 'rotate', ids: ['sh:' + sh.id] }).doc, m);
+  assert.equal(applyOp(m, { op: 'mirror', ids: ['sh:' + sh.id] }).doc, m);
 });

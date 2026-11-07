@@ -262,6 +262,17 @@ export function drawBuses(ctx: CanvasRenderingContext2D, doc: BscDoc, busColor: 
   ctx.lineCap = 'square';
 }
 
+/** Characters that fit beside the left and the right pins of a box (pins with a direction), from its width. */
+export function pinNameRoom(sh: BscSheet): { l: number; r: number } {
+  const pins = sh.pins || [], pad = 18, per = 6.2;
+  const len = (side: string) => Math.min(PIN_NAME_DRAWN, Math.max(0, ...pins.filter(p => p.side === side && p.dir).map(p => p.name.length)));
+  const a = len('l'), b = len('r'), total = Math.max(6, Math.floor((sh.size[0] * G - 2 * pad - 8) / per));
+  if (a + b <= total) return { l: Math.max(3, total - b), r: Math.max(3, total - a) };
+  const half = Math.floor(total / 2);
+  if (a <= half) return { l: Math.max(3, a), r: Math.max(3, total - a) };
+  if (b <= half) return { l: Math.max(3, total - b), r: Math.max(3, b) };
+  return { l: Math.max(3, half), r: Math.max(3, total - half) };
+}
 function drawSheet(ctx: CanvasRenderingContext2D, sh: BscSheet, th: ExtraTheme, vcol: (k: string) => string, selected: boolean, lw: number) {
   const x0 = sh.at[0] * G, y0 = sh.at[1] * G, w = sh.size[0] * G, h = sh.size[1] * G;
   ctx.fillStyle = th.bg; ctx.fillRect(x0, y0, w, h);
@@ -273,6 +284,9 @@ function drawSheet(ctx: CanvasRenderingContext2D, sh: BscSheet, th: ExtraTheme, 
   if (sh.file) { ctx.font = `500 10px ${th.font}`; ctx.fillStyle = th.label; ctx.fillText(sh.file, x0, y0 + h + 9); }
   ctx.font = `500 10px ${th.font}`;
   const pins = sh.pins || [];
+  // names beside left and right pins share the width of the box: a name that does not fit ends in an ellipsis (the pin
+  // window shows it whole) instead of running into the names on the other side
+  const sideRoom = pinNameRoom(sh);
   for (const sp of pins) {
     const [gx, gy] = sheetPinAt(sh, sp), x = gx * G, y = gy * G;
     ctx.fillStyle = vcol(pkey(gx, gy)); ctx.fillRect(x - 3, y - 3, 6, 6);
@@ -285,7 +299,7 @@ function drawSheet(ctx: CanvasRenderingContext2D, sh: BscSheet, th: ExtraTheme, 
     let text = sp.name;
     if (dir) {
       // names too long for their place end in an ellipsis (the pin window shows them whole)
-      let room = PIN_NAME_DRAWN;
+      let room = horiz ? Math.min(PIN_NAME_DRAWN, sideRoom[sp.side === 'l' ? 'l' : 'r']) : PIN_NAME_DRAWN;
       if (!horiz) {
         const gaps = pins.filter(o => o !== sp && o.side === sp.side).map(o => Math.abs(o.offset - sp.offset));
         const gap = gaps.length ? Math.min(...gaps) : 8;
