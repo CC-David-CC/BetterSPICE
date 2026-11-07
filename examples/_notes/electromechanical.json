@@ -172,18 +172,26 @@
  "mux-scanner-4051": [
   {
    "at": [
-    57.0,
-    1
+    0.3,
+    -4.5
    ],
-   "wrap": 44,
-   "text": "WHAT IT DOES: shows how a microcontroller can read eight sensors through one input pin. A counter steps an analog multiplexer through its eight positions, so the one output Z shows each tap in turn.\n\nHOW IT WORKS: nine 1 kohm resistors in series from 5 V to ground make a voltage divider with eight taps, at 4.44 V down to 0.56 V in steps of 0.56 V. They stand in for eight sensors. The 74HC161 counter counts the 1 kHz clock pulses, and its three low outputs S0, S1 and S2 are a binary number from 0 to 7. S0 to S2 are the address pins of the 4051, a multiplexer: it closes one of its eight internal switches, the one with that number, joining that tap to Z through about 100 ohm. Each clock pulse adds one to the count, so Z moves to the next tap. After 7 the counter wraps to 0 and the sweep repeats every 8 ms."
+   "wrap": 36,
+   "text": "WHAT IT DOES: shows how a microcontroller can read eight sensors through one input pin. A counter steps an analog multiplexer through its eight positions, so the one output Z shows each tap in turn."
   },
   {
    "at": [
-    57.0,
-    17.3
+    10.7,
+    -4.5
    ],
-   "wrap": 44,
+   "wrap": 90,
+   "text": "HOW IT WORKS: nine 1 kohm resistors in series from 5 V to ground make a voltage divider with eight taps, at 4.44 V down to 0.56 V in steps of 0.56 V. They stand in for eight sensors. The 74HC161 counter counts the 1 kHz clock pulses, and its three low outputs S0, S1 and S2 are a binary number from 0 to 7. S0 to S2 are the address pins of the 4051, a multiplexer: it closes one of its eight internal switches, the one with that number, joining that tap to Z through about 100 ohm. Each clock pulse adds one to the count, so Z moves to the next tap. After 7 the counter wraps to 0 and the sweep repeats every 8 ms."
+  },
+  {
+   "at": [
+    34.8,
+    -4.5
+   ],
+   "wrap": 60,
    "text": "WATCH: V Z is a staircase: 4.40 V, then 3.83, 3.27, 2.72, 2.17, 1.63, 1.09 and 0.55 V, one step per clock pulse, then back to 4.40 V. S0 toggles on every clock, S1 every second clock and S2 every fourth, counting in binary.\n\nTRY: set RZ to 1k. It loads the divider so heavily that Z only reaches 2.26 V at the top and 0.09 V at the bottom."
   },
   {
@@ -392,10 +400,10 @@
  "relay-logic-gates-and-or-not": [
   {
    "at": [
-    52.5,
-    17.36
+    53.1,
+    13
    ],
-   "wrap": 80,
+   "wrap": 72,
    "text": "WHAT IT DOES: builds the three basic logic gates, AND, OR and NOT, out of relays, as logic was done before transistors. The inputs A and B are 12 V or 0 V, and each lamp shows one result.\n\nHOW IT WORKS: a relay is a switch closed by an electromagnet: 12 V across its 400 ohm coil gives 30 mA, which pulls the contact closed. A drives K1, K3 and K5, and B drives K2 and K4. For AND, the contacts of K1 and K2 are in series between 12 V and the lamp, so current only reaches it if both are closed. For OR, K3 and K4 are in parallel, so either one closing is enough. K5 has a normally closed contact, which opens when A energises it, so the NOT lamp is on when A is off.\n\nWATCH: A runs at 12.5 Hz and B at 6.25 Hz, so together they step through all four combinations, 40 ms each, starting with both high. The AND lamp is lit only in the first 40 ms, the OR lamp until 120 ms, and the NOT lamp while A is low (40 to 80 ms and 120 to 160 ms). A lit lamp's node reads 12 V, a dark one about 1.2 V, and each lamp lags its inputs by the 2 to 3 ms the contacts take to move.\n\nTRY: set VA's high level to 8 V. That is below the coil's 9 V pull-in voltage (75 percent of 12 V), so K1, K3 and K5 never close: the AND lamp never lights and the NOT lamp stays on."
   },
   {
@@ -426,7 +434,7 @@
  "relay-self-hold-start-stop": [
   {
    "at": [
-    50.0,
+    50,
     10
    ],
    "wrap": 50,
@@ -434,7 +442,7 @@
   },
   {
    "at": [
-    50.0,
+    50,
     26.3
    ],
    "wrap": 50,
@@ -468,10 +476,10 @@
  "relay-timer-555-monostable": [
   {
    "at": [
-    58.5,
-    5.86
+    59.1,
+    0.5
    ],
-   "wrap": 80,
+   "wrap": 66,
    "text": "WHAT IT DOES: after one short trigger pulse, holds a relay (and lamp) on for a fixed time set by one resistor and one capacitor, here 30 ms.\n\nHOW IT WORKS: the 555 is in monostable (one-shot) mode. While waiting, its output is low and an internal switch holds CA empty. VT pulls TRIGIN low for 1 ms, below one third of the supply, which makes the 555 set OUT high and release CA. RA charges CA from 9 V, so the voltage TH on CA climbs. When TH reaches two thirds of the supply, 6 V, the 555 switches OUT low again and empties CA. Charging to that point takes 1.1 x RA x CA = 29.7 ms. OUT drives K1's coil directly, so the relay closes 3 ms after OUT rises and the lamp lights for the same time. D1 gives the coil a loop for its current when OUT falls. CC keeps noise off the 555's control pin, which would shift the two thirds threshold.\n\nWATCH: TRIGIN dips to 0 V at 10 ms. OUT rises at 10.0 ms and falls at 39.7 ms, a pulse of 29.65 ms, peaking at 7.3 V (a 555's output sits below its supply). TH ramps up to 6 V. The lamp is on from 13.0 ms to 40.0 ms.\n\nTRY: set RA to 54k. The pulse doubles to 59.3 ms."
   },
   {
@@ -485,7 +493,7 @@
   {
    "at": [
     10.8,
-    18
+    18.5
    ],
    "wrap": 15,
    "text": "VT pulls the trigger input low for 1 ms to start the timing."
@@ -554,18 +562,18 @@
  "two-relay-interlock": [
   {
    "at": [
-    58.0,
-    16
+    8.5,
+    4.7
    ],
-   "wrap": 44,
+   "wrap": 90,
    "text": "WHAT IT DOES: stops forward and reverse contactors (relays that switch a motor) from ever being on together, which would short the supply through the motor's reversing contacts.\n\nHOW IT WORKS: K1 (forward) and K2 (reverse) each have a coil and an SPDT contact. Each coil is fed through the other relay's normally closed contact. FWD goes through K2's NC contact to K1's coil, and REV goes through K1's NC contact to K2's coil. If K1 is on, its NC contact is open, so REV cannot reach K2's coil, and pressing REV does nothing. If K2 is on, FWD cannot reach K1 in the same way. Whichever is pressed first wins. D1 and D2 give each coil a loop for turn-off."
   },
   {
    "at": [
-    58.0,
-    30.2
+    33.3,
+    4.7
    ],
-   "wrap": 44,
+   "wrap": 66,
    "text": "WATCH: FWD is high from 5 to 40 ms and REV from 20 to 70 ms. K1 turns on at 5 ms and stays on, so K2 stays off while REV overlaps (20 to 40 ms). When FWD ends and K1 drops out (about 42 ms), K2 takes over because REV is still held, until 70 ms. The green LED shows K1 on and the red shows K2 on.\n\nTRY: make REV press first: set REV to start at 5 ms and FWD at 20 ms. K2 now wins and FWD is ignored until REV is released."
   },
   {
