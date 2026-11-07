@@ -38,7 +38,7 @@
     11.6
    ],
    "wrap": 22,
-   "text": "The LED and its current-limiting resistor."
+   "text": "The LED and its current-limiting resistor flash with OUT."
   }
  ],
  "555-low-duty-astable": [
@@ -210,7 +210,7 @@
     7.91
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: two transistors switch on and off in turn, forever, making two opposite square waves at about 14 Hz. It can drive two LEDs to make a flasher.\n\nHOW IT WORKS: Q1 and Q2 are each connected to the other's base through a capacitor, CA from the collector of Q1 to the base of Q2 and CB from the collector of Q2 to the base of Q1. Suppose Q1 has just turned on. Its collector falls to nearly 0 V, and CA passes that fall to Q2's base, pushing it far below 0 V (V b2 goes to -4.2 V), so Q2 is firmly off. Q2's collector sits at 5 V and charges CB. Meanwhile CA's charge drains out through RB2 (51 k) toward the supply, so the base of Q2 rises slowly. After about 0.69 x RB2 x CA, 35 ms, the base reaches 0.65 V and Q2 starts to conduct. Q2's collector falls, CB passes the fall to Q1's base, and Q1 is switched off. Then the roles swap and RB1 and CB set the other half. Each transistor spends most of its life waiting for its capacitor to recharge.\n\nWATCH: V c1 and V c2 are square waves between 0 V and 5 V, in opposite phase. Their halves last about 33 ms and 37 ms, so they are not exactly equal (RB1 is 47 k and RB2 is 51 k): 14 Hz. V b1 and V b2 dip down to -4.2 V at each turn-off.\n\nTRY: change CA and CB to 2.2u. The capacitors take 2.2 times as long to recharge, so each half lasts about 75 ms and the frequency falls to about 7 Hz."
+   "text": "WHAT IT DOES: two transistors switch on and off in turn, forever, making two opposite square waves at about 14 Hz. It can drive two LEDs to make a flasher.\n\nHOW IT WORKS: Q1 and Q2 are each connected to the other's base through a capacitor, CA from the collector of Q1 to the base of Q2 and CB from the collector of Q2 to the base of Q1. Suppose Q1 has just turned on. Its collector falls to nearly 0 V, and CA passes that fall to Q2's base, pushing it far below 0 V (V b2 goes to -4.2 V), so Q2 is firmly off. Q2's collector sits at 5 V and charges CB. Meanwhile CA's charge drains out through RB2 (51 k) toward the supply, so the base of Q2 rises slowly. After about 0.69 x RB2 x CA, 35 ms, the base reaches 0.65 V and Q2 starts to conduct. Q2's collector falls, CB passes the fall to Q1's base, and Q1 is switched off. Then the roles swap and RB1 and CB set the other half. Each transistor spends most of its life waiting for its capacitor to recharge.\n\nWATCH: V c1 and V c2 are square waves between 0 V and 5 V, in opposite phase. Their halves last about 33 ms and 37 ms, so they are not exactly equal (RB1 is 47 k and RB2 is 51 k): 14 Hz. V b1 and V b2 dip down to -4.2 V at each turn-off.\n\nTRY: change CA and CB to 2.2u. The capacitors take 2.2 times as long to recharge, so each half lasts about 77 ms and the frequency falls to about 6.5 Hz."
   },
   {
    "at": [
@@ -424,11 +424,11 @@
   },
   {
    "at": [
-    9.17,
-    28.52
+    9.2,
+    33.0
    ],
    "wrap": 22,
-   "text": "RL receives the current pulse."
+   "text": "RL receives the pulse when the diac fires: C1 dumps its charge into this 100 ohm load, and the voltage across it is the output pulse."
   }
  ],
  "hartley-oscillator-bjt": [
@@ -594,11 +594,11 @@
   },
   {
    "at": [
-    10.09,
-    10.46
+    10.1,
+    12.5
    ],
    "wrap": 26,
-   "text": "The second RC section."
+   "text": "The second RC section: another phase shift of up to 90 degrees, and another loss of signal."
   },
   {
    "at": [
@@ -606,7 +606,7 @@
     6.31
    ],
    "wrap": 26,
-   "text": "The third RC section."
+   "text": "The third RC section: with it the total shift reaches the 180 degrees needed, at about 620 Hz."
   },
   {
    "at": [
@@ -636,11 +636,11 @@
   },
   {
    "at": [
-    23.04,
-    7.86
+    22.5,
+    6.4
    ],
    "wrap": 24,
-   "text": "The second stage."
+   "text": "The second inverter and its RC filter: it flips when the first stage's ramp crosses its switching point."
   },
   {
    "at": [

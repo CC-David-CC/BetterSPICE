@@ -38,6 +38,6 @@
     {"kind":"text","at":[8.4,20.86],"text":"C1 is the timing\ncapacitor. C2 only filters\nthe control pin and does\nnot affect timing.","explain":true},
     {"kind":"text","at":[8.8,4.58],"text":"RA and RB set\nthe charge and\ndischarge\ntimes of C1.","explain":true},
     {"kind":"text","at":[19.3,5.4],"text":"The 555 compares C1 with\n3 V and 6 V and switches\nOUT and DIS.","explain":true},
-    {"kind":"text","at":[27.4,11.6],"text":"The LED and its\ncurrent-limiting\nresistor.","explain":true}
+    {"kind":"text","at":[27.4,11.6],"text":"The LED and its\ncurrent-limiting\nresistor flash with\nOUT.","explain":true}
   ]
 }

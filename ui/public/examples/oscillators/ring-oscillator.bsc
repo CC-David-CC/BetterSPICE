@@ -35,7 +35,7 @@
   "graphics": [
     {"kind":"text","at":[2,-13.1],"text":"WHAT IT DOES: makes a square wave of about 34 kHz from three inverters in a ring, with\nnothing to start it.\n\nHOW IT WORKS: an inverter turns a high input into a low output and the reverse. Three of\nthem in a loop never settle: each output is the opposite of its input, and going round the\nloop an odd number of times means the last output wants to be the opposite of the first\none's input. So the voltages keep chasing each other round the ring. In a real chip each\ninverter has a small delay and the ring would run at tens of megahertz. Here each inverter\noutput has an RC filter (R1 and C1 and so on, 10 k and 1 nF), which slows each edge to a\ngentle ramp, so each stage takes much longer to respond. Each stage flips when the one\nbefore it reaches its switching point, so the signal goes round the ring at the speed of\nthose RC ramps. The edges never reach the supply rails, they turn round at 0.95 V and 4.05\nV.\n\nWATCH: A, B and C are the same 34 kHz wave, between 0.95 V and 4.05 V, staggered in time:\neach stage inverts the one before it and follows it a little later.\n\nTRY: change C1, C2 and C3 to 2n. The delays double, and the frequency halves to 17 kHz.","explain":true},
     {"kind":"text","at":[8.28,7.86],"text":"Inverter N1 and its RC\nfilter. R1 and C1 slow\nthe edge to a ramp.","explain":true},
-    {"kind":"text","at":[23.04,7.86],"text":"The second stage.","explain":true},
+    {"kind":"text","at":[22.5,6.4],"text":"The second inverter and\nits RC filter: it flips\nwhen the first stage's\nramp crosses its\nswitching point.","explain":true},
     {"kind":"text","at":[36.12,7.86],"text":"The third stage. Its\noutput goes back to the\nfirst stage's input.","explain":true}
   ]
 }
