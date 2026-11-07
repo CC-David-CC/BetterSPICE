@@ -75,7 +75,7 @@ export default function (def) {
   });
 
   def({ slug: 'inductive-load-flyback', category: cat, name: 'Relay coil: flyback diode vs diode + zener',
-    description: 'Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.7 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.',
+    description: 'Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.9 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 40, simulate: { stop: 0.02, maxStep: 2e-6 } } }, c => {
     vert(c, 'VCC', 'vdc', 2, 2, 20, { v: 12 });
     c.wire([2, 2], [22, 2]);

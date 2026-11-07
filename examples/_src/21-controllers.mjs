@@ -38,7 +38,7 @@ export default function (def) {
   const cat = 'Power management';
 
   def({ slug: 'uc3843-boost-12v-to-24v', category: cat, name: 'UC3843 current-mode boost 12 V → 24 V',
-    description: 'U1 (UC3843-class peak-current-mode controller, 100 kHz) turns M1 on at every clock tick and off when the current-sense voltage on RS reaches (COMP − 1.4 V) / 3. Slope compensation (30 mV/µs) keeps the inner loop stable at 50 % duty and 150 ns of leading-edge blanking hides the turn-on spike. The error amplifier compares FB with 2.5 V: R1/R2 set 2.5 × (1 + 86.4k/10k) = 24 V; RC/CC/CP compensate the outer loop. Watch I L1 ramp up and down every cycle and V out settle at 24 V after the 2 ms soft start.',
+    description: 'U1 (UC3843-class peak-current-mode controller, 100 kHz) turns M1 on at every clock tick and off when the current-sense voltage on RS reaches (COMP − 1.4 V) / 3. Slope compensation (30 mV/µs) keeps the inner loop stable at 50 % duty and 150 ns of leading-edge blanking hides the turn-on spike. The error amplifier compares FB with 2.5 V: R1/R2 set 2.5 × (1 + 86.4k/10k) = 24 V; RC/CC/CP compensate the outer loop. Watch I L1 ramp up and down every cycle and V out settle at 24 V after the 2 ms soft start. At the default 0.5 A load the inductor current falls to zero before each clock (discontinuous mode: 4.4 µs on, 4.2 µs falling, 1.4 µs idle), so the duty is 44 %, not the 50 % of 1 − 12 / 24.',
     sim: { dt: 1e-7, speed: 1e-3, vRange: 30, simulate: { stop: 0.01, maxStep: 2e-7 } } }, c => {
     vert(c, 'VIN', 'vdc', 2, 4, 14, { v: 12 }); c.label('VCC', [2, 4]); c.gnd([2, 14]);
     pwm9(c, 'U1', [12, 10], { fsw: 1e5, vref: 2.5, uvlo_on: 8.4, uvlo_off: 7.6, slope: 3e4, ss_time: 2e-3, dmax: 0.9, blanking: 1.5e-7 }, 'cmode');

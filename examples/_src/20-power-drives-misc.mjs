@@ -67,7 +67,7 @@ export default function (def) {
   cat = 'Power management';
 
   def({ slug: 'ams1117-from-usb', category: cat, name: 'AMS1117-3.3 from a USB-C port',
-    description: 'VUSB stands for the host at the other end of the cable. The two 5.1 kΩ resistors on CC1/CC2 tell the host this is a sink, so it turns on 5 V VBUS. The AMS1117-3.3 (1.1 V dropout) makes 3.3 V with its 10 µF / 22 µF capacitors. At 5 ms S1 adds a second load (100 mA → 320 mA): watch the 3.3 V rail dip briefly and recover.',
+    description: 'VUSB stands for the host at the other end of the cable. The two 5.1 kΩ resistors on CC1/CC2 tell the host this is a sink, so it turns on 5 V VBUS. The AMS1117-3.3 (1.1 V dropout) makes 3.3 V with its 10 µF / 22 µF capacitors. At 5 ms S1 adds a second load (100 mA → 320 mA): the 3.3 V rail steps by only 4 mV (3.298 V to 3.294 V, the model\'s output resistance times 0.22 A) and VUSB is a plain 5 V source, the CC resistors do not gate it.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 5, simulate: { stop: 0.01, maxStep: 5e-6 } } }, c => {
     c.sym('J1', 'conn', [6, 10], 'ml', {}, 'usb_c'); // vbus (9,3) gnd (9,5) cc1 (9,7) cc2 (9,9) d+ (9,11) d- (9,13) sbu1 (9,15) sbu2 (9,17) shield (6,20)
     c.gnd([9, 5]);
@@ -91,7 +91,7 @@ export default function (def) {
   });
 
   def({ slug: 'buck-ic-12v-to-3v3-load-step', category: cat, name: 'Buck converter IC 12 V → 3.3 V with a load step',
-    description: 'U1 (an MP1584-class buck with internal switch) soft-starts in 1 ms and regulates FB to 0.8 V, so R1/R2 set 0.8 × (1 + 31.6k/10k) = 3.33 V. D1 catches the inductor current while the switch is off; CBST powers the high-side driver. At 4 ms S1 steps the load from 0.5 A to 0.8 A: V out dips while the inductor current ramps up to the new load, and the regulator brings it back to 3.3 V over a few milliseconds.',
+    description: 'U1 (an MP1584-class buck with internal switch) regulates FB to 0.8 V, so R1/R2 set 0.8 × (1 + 31.6k/10k) = 3.33 V. D1 catches the inductor current while the switch is off; CBST powers the high-side driver. At 4 ms S1 steps the load from 0.5 A to 0.8 A: V out dips while the inductor current ramps up to the new load, and the regulator brings it back to 3.3 V within about 0.5 ms (3.09 V at the lowest, 0.1 ms after the step). The run starts from the regulated DC state, so the 1 ms soft start of U1 is not visible.',
     sim: { dt: 2e-8, speed: 1e-3, vRange: 12, simulate: { stop: 0.008, maxStep: 5e-8 } } }, c => {
     vert(c, 'VIN', 'vdc', 2, 2, 18, { v: 12 });
     c.wire([2, 2], [9, 2], [9, 9], [11, 9]);
@@ -121,7 +121,7 @@ export default function (def) {
   });
 
   def({ slug: 'load-switch-soft-start', category: cat, name: 'Load switch with controlled turn-on',
-    description: 'At 2 ms the ON signal turns on U1, a TPS22918-class load switch. Instead of slamming 5 V onto the 100 µF load capacitor (amps of inrush), it ramps V out over its 1 ms rise time, so the inrush is only C·dV/dt = 100 µF × 5 V / 1 ms = 0.5 A on top of the 0.5 A load. When ON goes low at 6 ms the quick-output-discharge pulls V out down.',
+    description: 'At 2 ms the ON signal turns on U1, a TPS22918-class load switch. Instead of slamming 5 V onto the 100 µF load capacitor (amps of inrush), it ramps V out over its 1 ms rise time, so the inrush is only C·dV/dt = 100 µF × 5 V / 1 ms = 0.5 A on top of the load (0.75 A peak as simulated). When ON goes low at 6 ms V out falls through the 10 Ω load (τ = RL × COUT = 1 ms: 4.99 V to 0.37 V in 2.5 ms); no separate quick-discharge path shows.',
     sim: { dt: 1e-6, speed: 5e-3, vRange: 5, simulate: { stop: 0.009, maxStep: 5e-6 } } }, c => {
     vert(c, 'VIN', 'vdc', 2, 2, 16, { v: 5 });
     c.wire([2, 2], [7, 2], [7, 7]);

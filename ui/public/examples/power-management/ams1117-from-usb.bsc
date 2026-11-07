@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "AMS1117-3.3 from a USB-C port",
   "category": "Power management",
-  "description": "VUSB stands for the host at the other end of the cable. The two 5.1 kΩ resistors on CC1/CC2 tell the host this is a sink, so it turns on 5 V VBUS. The AMS1117-3.3 (1.1 V dropout) makes 3.3 V with its 10 µF / 22 µF capacitors. At 5 ms S1 adds a second load (100 mA → 320 mA): watch the 3.3 V rail dip briefly and recover.",
+  "description": "VUSB stands for the host at the other end of the cable. The two 5.1 kΩ resistors on CC1/CC2 tell the host this is a sink, so it turns on 5 V VBUS. The AMS1117-3.3 (1.1 V dropout) makes 3.3 V with its 10 µF / 22 µF capacitors. At 5 ms S1 adds a second load (100 mA → 320 mA): the 3.3 V rail steps by only 4 mV (3.298 V to 3.294 V, the model's output resistance times 0.22 A) and VUSB is a plain 5 V source, the CC resistors do not gate it.",
   "sim": {"dt":0.000001,"speed":0.005,"vRange":5,"simulate":{"stop":0.01,"maxStep":0.000005}},
   "parts": [
     {"id":"J1","type":"conn","variant":"usb_c","pins":[[9,3],[9,5],[9,7],[9,9],[9,11],[9,13],[9,15],[9,17],[6,20]]},

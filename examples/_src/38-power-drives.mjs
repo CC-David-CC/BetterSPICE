@@ -63,7 +63,7 @@ export default function (def) {
   });
 
   def({ slug: 'triac-lamp-dimmer', category: cat, name: 'Triac phase-control lamp dimmer',
-    description: 'On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.',
+    description: 'On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V rated, 30.3 V on C1 in the simulation) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.',
     sim: SIM(2e-5, 0.1, 190, 8e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vsin', 'LINE', 0, { amp: 170, freq: 60 }, 0, 0.5);

@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Relay coil: flyback diode vs diode + zener",
   "category": "Power and drives",
-  "description": "Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.7 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.",
+  "description": "Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.9 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.",
   "sim": {"dt":0.000001,"speed":0.005,"vRange":40,"simulate":{"stop":0.02,"maxStep":0.000002}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,9],[2,13]],"p":{"v":12}},
@@ -40,6 +40,6 @@
     {"kind":"text","at":[26,2],"text":"WHAT IT DOES: compares two ways of switching off a relay coil (100 mH,\n100 ohm) with a MOSFET: a flyback diode alone (left) and a diode with a\nzener (right).\n\nHOW IT WORKS: a coil resists any change of its current, so when M1 or M2\nopens, the coil forces the same 0.12 A to keep flowing and lifts the\ndrain as high as it has to for that. With no path the drain would shoot\nup and destroy the MOSFET. Left: D1 starts conducting as soon as the\ndrain passes 12 V (12.9 V), giving the current a loop back through the\ncoil. Only 0.9 V is left to push against the coil's resistance, so the\ncurrent dies away slowly, with a time constant of L/R = 1 ms. Right: D2\nand the 24 V zener D3 in series let the drain rise to 37 V before they\nconduct. That higher voltage drives the current down much faster, so it\nreaches zero in 0.45 ms. The price is that M2 must survive 37 V.\n\nWATCH: VG turns both MOSFETs on from 1 ms to 6 ms, and both coils reach\n0.12 A. At 6 ms Drain 1 jumps to 12.9 V and Drain 2 to 37 V. Two ms\nlater coil 1 still carries 10 mA; coil 2 is at zero after 0.45 ms.\n\nTRY: set D3 to 48 V: Drain 2 reaches 61 V and the coil current is gone\nwithin 0.25 ms.","explain":true},
     {"kind":"text","at":[2.6,3],"text":"Coil 1: 100\nmH, 100 ohm,\n0.12 A. D1\nclamps at 12.9\nV: slow decay.","explain":true},
     {"kind":"text","at":[14,15],"text":"Coil 2 adds a 24 V\nzener D3: the drain\nreaches 37 V and the\ncurrent dies faster.","explain":true},
-    {"kind":"text","at":[13,11],"text":"VG (5 V) turns both\nMOSFETs on at 1 ms and\noff at 6 ms.","explain":true}
+    {"kind":"text","at":[13.5,5.5],"text":"VG (5 V) turns both\nMOSFETs on at 1 ms and\noff at 6 ms.","explain":true}
   ]
 }

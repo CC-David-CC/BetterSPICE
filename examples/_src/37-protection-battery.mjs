@@ -7,7 +7,7 @@ export default function (def) {
   let cat = 'Protection';
 
   def({ slug: 'ntc-inrush-current-limiter', category: cat, name: 'NTC thermistor inrush limiter',
-    description: 'A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is in the hundreds of amps.',
+    description: 'A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is 1531 A (170 V over 0.1 Ω, as simulated with the 10 µs edge of the source).',
     sim: SIM(2e-6, 3e-2, 180, 3e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vpulse', 'BUS', 0, { v1: 0, v2: 170, delay: 1e-3, rise: 1e-5, fall: 1e-5, width: 1, period: 2 }, 0, 0.5);

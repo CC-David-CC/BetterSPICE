@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "NTC thermistor inrush limiter",
   "category": "Protection",
-  "description": "A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is in the hundreds of amps.",
+  "description": "A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is 1531 A (170 V over 0.1 Ω, as simulated with the 10 µs edge of the source).",
   "sim": {"dt":0.000002,"speed":0.003,"vRange":180,"simulate":{"stop":0.03,"maxStep":0.000004}},
   "parts": [
     {"id":"V1","type":"vpulse","pins":[[10,15],[10,19]],"p":{"v1":0,"v2":170,"delay":0.001,"rise":0.00001,"fall":0.00001,"width":1,"period":2}},

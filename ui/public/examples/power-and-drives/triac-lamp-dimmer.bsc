@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Triac phase-control lamp dimmer",
   "category": "Power and drives",
-  "description": "On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.",
+  "description": "On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V rated, 30.3 V on C1 in the simulation) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.",
   "sim": {"dt":0.00002,"speed":0.008,"vRange":190,"simulate":{"stop":0.1,"maxStep":0.00004}},
   "parts": [
     {"id":"V1","type":"vsin","pins":[[10,15],[10,19]],"p":{"amp":170,"freq":60}},
@@ -32,7 +32,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[31,7],"text":"WHAT IT DOES: dims a 100 W lamp on the 120 V mains by letting through\nonly the end part of every half-cycle.\n\nHOW IT WORKS: a triac is a switch that a small gate pulse turns on, and\nit then conducts in either direction until its current falls to zero. RV\n(100k) and C1 (100 nF) form a delay: C1 charges slowly from the line\nthrough RV, so its voltage lags behind the line. The diac D1 does not\nconduct at all until about 30 V is across it, then snaps on. When C1\nreaches about 30 V the diac sends a pulse into the triac's gate, so the\ntriac turns on late in the half-cycle, here 4.6 ms after the zero\ncrossing (99 degrees), and the lamp gets the line voltage from then\nuntil the half-cycle ends and the triac switches off by itself. The\ntriac and the diac work in both directions, so both half-cycles are\ntreated alike. Later firing means less lamp power.\n\nWATCH: V lamp is zero for the first 4.6 ms of each half-cycle, then\nequal to the line (168 V at that moment) until the end. The lamp sees 75\nV rms and gets 39 W of the 100 W.\n\nTRY: set RV to 50k: C1 charges twice as fast, the triac fires at 2.8 ms\n(60 degrees) and the lamp gets 79 W. At 200k C1 only reaches 22 V and\nnever 30 V: the lamp stays dark.","explain":true},
-    {"kind":"text","at":[11,12],"text":"V1 is 120 V rms, 60 Hz. RV\n(100k) charges C1 (100 nF): a\ntime constant of 10 ms sets\nthe delay.","explain":true},
+    {"kind":"text","at":[12.5,10.5],"text":"V1 is 120 V rms, 60 Hz. RV\n(100k) charges C1 (100 nF): a\ntime constant of 10 ms sets\nthe delay.","explain":true},
     {"kind":"text","at":[7,21],"text":"When C1 reaches about 30 V the\ndiac D1 breaks over and fires the\ntriac Q1 in either half-cycle.","explain":true},
     {"kind":"text","at":[21,21],"text":"RLAMP: 144 ohm, 100 W.\nLower RV to brighten\nthe lamp.","explain":true}
   ]

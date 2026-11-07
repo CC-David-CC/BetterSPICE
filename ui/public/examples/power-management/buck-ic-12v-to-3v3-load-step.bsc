@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Buck converter IC 12 V → 3.3 V with a load step",
   "category": "Power management",
-  "description": "U1 (an MP1584-class buck with internal switch) soft-starts in 1 ms and regulates FB to 0.8 V, so R1/R2 set 0.8 × (1 + 31.6k/10k) = 3.33 V. D1 catches the inductor current while the switch is off; CBST powers the high-side driver. At 4 ms S1 steps the load from 0.5 A to 0.8 A: V out dips while the inductor current ramps up to the new load, and the regulator brings it back to 3.3 V over a few milliseconds.",
+  "description": "U1 (an MP1584-class buck with internal switch) regulates FB to 0.8 V, so R1/R2 set 0.8 × (1 + 31.6k/10k) = 3.33 V. D1 catches the inductor current while the switch is off; CBST powers the high-side driver. At 4 ms S1 steps the load from 0.5 A to 0.8 A: V out dips while the inductor current ramps up to the new load, and the regulator brings it back to 3.3 V within about 0.5 ms (3.09 V at the lowest, 0.1 ms after the step). The run starts from the regulated DC state, so the 1 ms soft start of U1 is not visible.",
   "sim": {"dt":2e-8,"speed":0.001,"vRange":12,"simulate":{"stop":0.008,"maxStep":5e-8}},
   "parts": [
     {"id":"VIN","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},

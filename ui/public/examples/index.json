@@ -1940,7 +1940,7 @@
     "family": "motors",
     "slug": "inductive-load-flyback",
     "name": "Relay coil: flyback diode vs diode + zener",
-    "description": "Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.7 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.",
+    "description": "Two 100 mH relay coils are switched off together. D1 alone clamps coil 1 at about 12.9 V but lets its current decay slowly (τ = L/R = 1 ms); adding the 24 V zener D3 to coil 2 lets the drain rise to about 37 V and kills the current about three times faster, so the relay releases sooner.",
     "file": "power-and-drives/inductive-load-flyback.bsc"
   },
   {
@@ -2012,7 +2012,7 @@
     "family": "motors",
     "slug": "triac-lamp-dimmer",
     "name": "Triac phase-control lamp dimmer",
-    "description": "On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.",
+    "description": "On each half cycle of the 120 V, 60 Hz line, C1 charges through the 100 kΩ resistor until the diac breaks over (32 V rated, 30.3 V on C1 in the simulation) and fires the triac, which then conducts until the current falls to zero. The lamp (144 Ω, 100 W) therefore receives only the end of each half cycle; a smaller resistor triggers earlier and the lamp is brighter.",
     "file": "power-and-drives/triac-lamp-dimmer.bsc"
   },
   {
@@ -2828,7 +2828,7 @@
     "family": "power",
     "slug": "ams1117-from-usb",
     "name": "AMS1117-3.3 from a USB-C port",
-    "description": "VUSB stands for the host at the other end of the cable. The two 5.1 kΩ resistors on CC1/CC2 tell the host this is a sink, so it turns on 5 V VBUS. The AMS1117-3.3 (1.1 V dropout) makes 3.3 V with its 10 µF / 22 µF capacitors. At 5 ms S1 adds a second load (100 mA → 320 mA): watch the 3.3 V rail dip briefly and recover.",
+    "description": "VUSB stands for the host at the other end of the cable. The two 5.1 kΩ resistors on CC1/CC2 tell the host this is a sink, so it turns on 5 V VBUS. The AMS1117-3.3 (1.1 V dropout) makes 3.3 V with its 10 µF / 22 µF capacitors. At 5 ms S1 adds a second load (100 mA → 320 mA): the 3.3 V rail steps by only 4 mV (3.298 V to 3.294 V, the model's output resistance times 0.22 A) and VUSB is a plain 5 V source, the CC resistors do not gate it.",
     "file": "power-management/ams1117-from-usb.bsc"
   },
   {
@@ -2836,7 +2836,7 @@
     "family": "power",
     "slug": "buck-ic-12v-to-3v3-load-step",
     "name": "Buck converter IC 12 V → 3.3 V with a load step",
-    "description": "U1 (an MP1584-class buck with internal switch) soft-starts in 1 ms and regulates FB to 0.8 V, so R1/R2 set 0.8 × (1 + 31.6k/10k) = 3.33 V. D1 catches the inductor current while the switch is off; CBST powers the high-side driver. At 4 ms S1 steps the load from 0.5 A to 0.8 A: V out dips while the inductor current ramps up to the new load, and the regulator brings it back to 3.3 V over a few milliseconds.",
+    "description": "U1 (an MP1584-class buck with internal switch) regulates FB to 0.8 V, so R1/R2 set 0.8 × (1 + 31.6k/10k) = 3.33 V. D1 catches the inductor current while the switch is off; CBST powers the high-side driver. At 4 ms S1 steps the load from 0.5 A to 0.8 A: V out dips while the inductor current ramps up to the new load, and the regulator brings it back to 3.3 V within about 0.5 ms (3.09 V at the lowest, 0.1 ms after the step). The run starts from the regulated DC state, so the 1 ms soft start of U1 is not visible.",
     "file": "power-management/buck-ic-12v-to-3v3-load-step.bsc"
   },
   {
@@ -2844,7 +2844,7 @@
     "family": "power",
     "slug": "load-switch-soft-start",
     "name": "Load switch with controlled turn-on",
-    "description": "At 2 ms the ON signal turns on U1, a TPS22918-class load switch. Instead of slamming 5 V onto the 100 µF load capacitor (amps of inrush), it ramps V out over its 1 ms rise time, so the inrush is only C·dV/dt = 100 µF × 5 V / 1 ms = 0.5 A on top of the 0.5 A load. When ON goes low at 6 ms the quick-output-discharge pulls V out down.",
+    "description": "At 2 ms the ON signal turns on U1, a TPS22918-class load switch. Instead of slamming 5 V onto the 100 µF load capacitor (amps of inrush), it ramps V out over its 1 ms rise time, so the inrush is only C·dV/dt = 100 µF × 5 V / 1 ms = 0.5 A on top of the load (0.75 A peak as simulated). When ON goes low at 6 ms V out falls through the 10 Ω load (τ = RL × COUT = 1 ms: 4.99 V to 0.37 V in 2.5 ms); no separate quick-discharge path shows.",
     "file": "power-management/load-switch-soft-start.bsc"
   },
   {
@@ -2868,7 +2868,7 @@
     "family": "power",
     "slug": "uc3843-boost-12v-to-24v",
     "name": "UC3843 current-mode boost 12 V → 24 V",
-    "description": "U1 (UC3843-class peak-current-mode controller, 100 kHz) turns M1 on at every clock tick and off when the current-sense voltage on RS reaches (COMP − 1.4 V) / 3. Slope compensation (30 mV/µs) keeps the inner loop stable at 50 % duty and 150 ns of leading-edge blanking hides the turn-on spike. The error amplifier compares FB with 2.5 V: R1/R2 set 2.5 × (1 + 86.4k/10k) = 24 V; RC/CC/CP compensate the outer loop. Watch I L1 ramp up and down every cycle and V out settle at 24 V after the 2 ms soft start.",
+    "description": "U1 (UC3843-class peak-current-mode controller, 100 kHz) turns M1 on at every clock tick and off when the current-sense voltage on RS reaches (COMP − 1.4 V) / 3. Slope compensation (30 mV/µs) keeps the inner loop stable at 50 % duty and 150 ns of leading-edge blanking hides the turn-on spike. The error amplifier compares FB with 2.5 V: R1/R2 set 2.5 × (1 + 86.4k/10k) = 24 V; RC/CC/CP compensate the outer loop. Watch I L1 ramp up and down every cycle and V out settle at 24 V after the 2 ms soft start. At the default 0.5 A load the inductor current falls to zero before each clock (discontinuous mode: 4.4 µs on, 4.2 µs falling, 1.4 µs idle), so the duty is 44 %, not the 50 % of 1 − 12 / 24.",
     "file": "power-management/uc3843-boost-12v-to-24v.bsc"
   },
   {
@@ -2948,7 +2948,7 @@
     "family": "protection",
     "slug": "ntc-inrush-current-limiter",
     "name": "NTC thermistor inrush limiter",
-    "description": "A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is in the hundreds of amps.",
+    "description": "A 170 V DC bus is switched onto a 470 µF reservoir. Top branch: a 10 Ω NTC in series limits the peak current to about 17 A, (over the following seconds the thermistor self-heats and its resistance falls to a fraction of an ohm, which this short run does not reach). Bottom branch: only 0.1 Ω of wiring, so the peak current is 1531 A (170 V over 0.1 Ω, as simulated with the 10 µs edge of the source).",
     "file": "protection/ntc-inrush-current-limiter.bsc"
   },
   {
