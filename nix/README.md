@@ -182,6 +182,8 @@ terminal also shows WebKitGTK's own messages.
   on a second, clean Arch install (192 paths, `nix-store --verify-path` ok); `nix profile add` of the full path then
   ran `bspice` (644 examples, same vendor result). `nix build .#betterspice-full` from the unchanged flake in that
   store finished in 25 seconds with the same output path and built nothing.
+- Updates: the app recognises a Nix install by its path (`/nix/store/...`, platform `linux-nix-x86_64`, read from the app on the virtual
+  display); it has no `update.json` and no patch: an update is a new flake.
 - `run-betterspice-nixos.sh` with a stand-in `appimage-run`: it gets the AppImage next to it or one folder up and
   `WEBKIT_DISABLE_DMABUF_RENDERER=1`; a user's `=0` is kept; a missing AppImage gives a clear message and exit 1.
 - Not tested here: a real GPU, Wayland, NVIDIA, NixOS itself (the tests ran on Arch Linux with Nix installed from its
