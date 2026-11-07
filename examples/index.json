@@ -5084,7 +5084,7 @@
     "family": "power",
     "slug": "flyback-bias-winding-controller-supply",
     "name": "Flyback with a bias winding that powers the controller (start-up resistor, 24 V to 12 V)",
-    "description": "A 24-turn primary, a 12-turn secondary for the 12 V output and a 20-turn bias winding: one turn carries about 1 V (12 V out on 12 turns), so the bias winding gives about 20 V, and the peak charging of the leakage spike lifts the rail to about 22 V once the converter runs. Until then a 22 kΩ start-up resistor from the 24 V input charges the 10 µF bias capacitor; the controller is a 1 kΩ load (about 22 mA at the 22 V rail). Probes show the bias rail climbing from the start-up resistor level to about 22 V over the first 2 ms. Design: DCM, 100 kHz, D = 0.4, 6 W out.",
+    "description": "A 24-turn primary, a 12-turn secondary for the 12 V output and a 20-turn bias winding: one turn carries about 1 V (12 V out on 12 turns), so the bias winding gives about 20 V, and the peak charging of the leakage spike lifts the rail to about 22 V once the converter runs. Until then a 22 kΩ start-up resistor from the 24 V input charges the 10 µF bias capacitor; the controller is a 1 kΩ load (about 22 mA at the 22 V rail). At t = 0 the resistor and the load hold the rail at 1 V (24 V × 1 kΩ / 23 kΩ); the gate source runs from t = 0 here, so the bias winding lifts the rail to 19 V in 0.15 ms and to about 22 V by 2 ms, and R5 then carries only 0.1 mA. Charging 10 µF through 22 kΩ alone would take about 0.15 s, so a real start-up is not shown. Design: DCM, 100 kHz, D = 0.4, 6 W out.",
     "file": "transformers/flyback-bias-winding-controller-supply.bsc"
   },
   {
