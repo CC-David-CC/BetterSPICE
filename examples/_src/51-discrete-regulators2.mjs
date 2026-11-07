@@ -6,11 +6,11 @@ const LED = { color: 'white', rs: 0.5 };
 
 export default function (def) {
   def({ slug: 'buck-synchronous-complementary-switches', category: cat, name: 'Synchronous buck from a complementary P/N MOSFET pair',
-    description: 'P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.',
+    description: 'P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The thresholds (6.5 V, adding up to more than the 12 V rail) leave a gap where both are off; with 3 V thresholds both conducted for about 30 ns at every edge (23 A peaks). The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.',
     sim: conv(0.012, 14, 2e-7, 5e-4) }, c => {
     const S = sch(c, { abs: true, labels: ['GATE', 'VIN'] });
     S.DC('V1', 'VIN', 12, 8, 22);
-    PMOSH(S, 'M1', 15, 20, 'SW', 'GATE', 'VIN'); NMOSX(S, 'M2', 15, 26, 'SW', 'GATE', 0);
+    PMOSH(S, 'M1', 15, 20, 'SW', 'GATE', 'VIN', { ...PM, vto: -6.5 }); NMOSX(S, 'M2', 15, 26, 'SW', 'GATE', 0, { ...NM, vto: 6.5 });
     S.L('L1', 'SW', 'OUT', 33e-6, 22, 23, 'h', { dcr: 0.03 });
     S.C('C1', 'OUT', 0, 100e-6, 28, 27, 'v', { esr: 0.02 }); S.R('RL', 'OUT', 0, 3.3, 32, 27, 'v');
     ctl(S, { out: 'OUT', gate: 'GATE', sup: 'VIN', vout: 3.3, col: 36, row: 23, flip: true });

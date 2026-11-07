@@ -4620,7 +4620,7 @@
     "family": "power",
     "slug": "buck-synchronous-complementary-switches",
     "name": "Synchronous buck from a complementary P/N MOSFET pair",
-    "description": "P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.",
+    "description": "P-channel and N-channel MOSFETs share one gate signal like a CMOS inverter: GATE low turns the PMOS on and connects SW to 12 V, GATE high turns the NMOS on and ties SW to ground, so no diode and no second driver are needed. The thresholds (6.5 V, adding up to more than the 12 V rail) leave a gap where both are off; with 3 V thresholds both conducted for about 30 ns at every edge (23 A peaks). The same op-amp / sawtooth / comparator loop regulates 3.3 V into 3.3 Ω.",
     "file": "discrete-switching-regulators/buck-synchronous-complementary-switches.bsc"
   },
   {
