@@ -1,9 +1,9 @@
 {
 "about":"catalog id -> working replacement (tools/model-index/replace.py; baked as replacedBy by bake.py)",
 "counts":{
-"broken":2798,
+"broken":2699,
 "encrypted":701,
-"replaced_broken":34,
+"replaced_broken":33,
 "replaced_encrypted":1,
 "external bench.json: id not in catalog":435,
 "external bench.json: used (names not comparable)":5,
@@ -12,10 +12,10 @@
 "external conv.json: used (names not comparable)":14,
 "external conv.json: original works now":3,
 "external digital.json: id not in catalog":120,
-"external digital.json: original works now":12,
+"external digital.json: original works now":13,
 "external digital.json: used (pins match by name)":4,
 "external digital.json: pins rejected (pin names differ)":3,
-"external digital.json: used (names not comparable)":3
+"external digital.json: used (names not comparable)":2
 },
 "replacements":{
 "00aee189d3ca13f6":{
@@ -101,13 +101,6 @@
 "kind":"timer",
 "origin":"gh-FOSSEE-eSim",
 "reason":"fails in ngspice; same function, other library (digital), 14 pins, names not comparable, runs unmodified"
-},
-"6086c286088d500a":{
-"id":"984e0a0ce4be7441",
-"mpn":"555/ALD",
-"kind":"timer",
-"origin":"bordodynov",
-"reason":"fails in ngspice; same function, other library (digital), 8 pins, names not comparable, runs unmodified"
 },
 "64083f2f3c2a9962":{
 "id":"90c4160575d51e92",
