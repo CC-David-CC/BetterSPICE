@@ -28,7 +28,7 @@ In BetterSPICE the circuit runs from the moment it has a source and a ground. Wi
 | | | |
 |---|---|---|
 | **1,850 of 1,850** signals within tolerance of ngspice | **169,551** vendor SPICE models from more than 70 manufacturers | **644** example circuits that open and run |
-| **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **4** systems today: Windows, Ubuntu, Arch and NixOS, with a Mac build under way |
+| **144** frames a second on the scope, measured on the Windows app at 1600 x 1000 | **132** part types in the Part Wizard, from a resistor to a stepper driver | **5** systems: Windows, macOS on Apple Silicon, Ubuntu, Arch and NixOS |
 
 **Version 0.2.2 beta.** The accuracy figures are from `bspice verify`, run on 7 November 2026.
 
@@ -166,9 +166,9 @@ BetterSPICE is in beta and this repository is private until the beta ends.
 | Arch Linux | `pacman` package from the installer folder | Patch |
 | AppImage | App-only or Full | Whole file |
 | NixOS | Flake or prebuilt closure, currently 0.2.1 | New flake |
-| macOS, Apple Silicon | Not available yet. The build is under way and no Mac has run it | Planned: whole app |
+| macOS, Apple Silicon | **Full** `.pkg`: the app in Applications and the whole model library, in one install. Or the App-only `.dmg` | The app alone, about 55 MB. The library stays |
 
-The setups are not code-signed yet, so Windows SmartScreen asks once. **Full** packages include the model library, and **App-only** ones can add it later.
+The setups are not code-signed yet, so Windows SmartScreen asks once, and on a Mac you allow the first start in System Settings > Privacy & Security > Open Anyway. **Full** packages include the model library, and **App-only** ones can add it later.
 
 ### Updates
 
@@ -178,13 +178,15 @@ While the repository is private, a copy needs a read-only token in `update.json`
 
 ## What's new
 
-**0.2.2.** The Part Wizard offers each of its 132 part types only the packages it really comes in. Any other name can still be typed, and an unusual package saved earlier stays visible with a warning.
+**0.2.2.** The first Mac build, for Apple Silicon, with a Full installer that includes the model library. The Part Wizard offers each of its 132 part types only the packages it really comes in. Any other name can still be typed, and an unusual package saved earlier stays visible with a warning.
 
 **0.2.1.** Updates from inside the app, and patch files. The scope no longer shimmers, and a fast switching signal draws about ten times faster: 12 to 120 frames a second on a synchronous buck at 2560 x 1400, measured in headless Chrome. The Windows setups unpack the model library with their own unpacker.
 
 **0.2.0 beta.** First beta packages for Windows, Ubuntu, Arch and NixOS, with the vendor model library.
 
 ## Known limits
+
+- The Mac build is new. It is built, installed and tested on GitHub's Mac runners, where the Full installer puts all 207,849 library files in place and a TI vendor model simulates from them, but no one has used it on their own Mac yet. Its ngspice runs on one thread, and the TI follower reads 1.0001127213997085 V, 51 picovolts from the other systems.
 
 - PSpice-encrypted TI models need PSpice for TI, on Windows or under Wine on Linux. Without it they use fitted models, and BetterSPICE says so.
 - Buzzer circuits stop with `E_SINGULAR` at a maximum time step of 5e-7 s or smaller. Use 1e-6 or more.
