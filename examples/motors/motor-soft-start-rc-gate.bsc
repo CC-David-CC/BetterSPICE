@@ -38,8 +38,9 @@
     {"label":"DRAIN","kind":"v","at":[32,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[13,18],"text":"VE switches on at 10 ms. RG\n(10k) and CG (2.2 uF) give\nthe gate a time constant of\n22 ms.","explain":true},
-    {"kind":"text","at":[14,27],"text":"Q1 turns on as the gate passes its 3 V threshold and\nthe drain voltage falls slowly instead of at once.","explain":true},
-    {"kind":"text","at":[23,7],"text":"M1 starts with a voltage\nthat ramps up, so the\nstarting current ramps too\n(stall is 1 A). D1 absorbs\nthe turn-off spike.","explain":true}
+    {"kind":"text","at":[9,-7.8],"text":"WHAT IT DOES: starts a 12 V motor gently instead of putting the full voltage on it at\nonce, by making the MOSFET switch turn on slowly.\n\nHOW IT WORKS: at 10 ms the enable VE jumps to 12 V. It charges CG (2.2 uF) through RG\n(10k), so the gate voltage climbs slowly, with a time constant of 22 ms. Q1 only starts\nto conduct when the gate passes its 3 V threshold, at 16.3 ms, and is fully on by about\n3.7 V. In between it behaves like a resistance falling from infinity to almost nothing,\nso the motor's voltage and current ramp up instead of jumping. Once the motor turns, its\nback-EMF (the voltage a spinning motor generates) pulls the current down to 0.23 A.\n\nWATCH: nothing happens until 16.3 ms; then I motor ramps from 0 to 0.94 A in 1.5 ms and\nfalls as the motor speeds up. The ramp is short: Q1 goes from off to on over only 0.7 V\nof gate swing (3.0 V to 3.7 V).\n\nTRY: set CG to 10 uF: the gate crosses 3 V at 39 ms and the current ramps up over about\n6 ms instead of 1.5 ms.","explain":true},
+    {"kind":"text","at":[13,18],"text":"VE switches on at 10 ms. RG\n(10k) and CG (2.2 uF) give the\ngate a 22 ms time constant.","explain":true},
+    {"kind":"text","at":[14,27],"text":"Q1 conducts only while the gate is between\nabout 3 V and 3.7 V on its way up, so the\ndrain voltage falls over 1.5 ms, not over\nthe whole 22 ms.","explain":true},
+    {"kind":"text","at":[23,7.4],"text":"M1 starts with a voltage that\nramps, so its starting current\nramps too (stall is 1 A). D1\nabsorbs the turn-off spike.","explain":true}
   ]
 }

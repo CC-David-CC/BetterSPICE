@@ -32,8 +32,9 @@
     {"label":"DRAIN","kind":"v","at":[26,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[11,24],"text":"VE pulses Q1's gate to\n3.3 V: 60 ms on, 140 ms\noff, from 20 ms. Q1 is a\nlogic-level NMOS (3.3 V\nis enough).","explain":true},
-    {"kind":"text","at":[29,19],"text":"M1 is a coin vibration motor (3\nV, 9000 rpm, 0.25 A stall). Each\npulse starts with an inrush peak\nthat falls as it speeds up.","explain":true},
-    {"kind":"text","at":[29,10],"text":"D1 (Schottky) carries the\nmotor current when Q1 opens.","explain":true}
+    {"kind":"text","at":[37,6],"text":"WHAT IT DOES: buzzes a small coin vibration motor for 60 ms every 200 ms\n(a haptic pulse), straight from a 3.3 V logic signal.\n\nHOW IT WORKS: Q1 is a logic-level N-channel MOSFET (it conducts well with\nonly 3.3 V on its gate) in series with the motor to ground. When EN goes\nhigh Q1 turns on and the motor sees 3.3 V. A motor at rest generates no\nback-EMF (the voltage a spinning motor produces, in proportion to its\nspeed), so at first it draws a large inrush current, 0.27 A. As it speeds\nup its back-EMF grows and the current falls to 0.085 A after 60 ms. When\nEN falls Q1 turns off; the winding keeps pushing current and D1 (a\nSchottky diode) carries it back into the supply for about 25 us instead of\nletting the drain spike. The off-centre weight keeps the rotor turning for\nabout 0.2 s more while its back-EMF fades.\n\nWATCH: I motor jumps to 0.27 A at 20 ms and decays to 0.085 A at 80 ms,\nthen drops to zero. V drain is 0.05 V while Q1 is on, rises to 4.1 V for\n25 us at turn-off, and then follows the motor's fading back-EMF.\n\nTRY: stretch the pulse to 150 ms (VE width 0.15 with period 0.4): the\ncurrent settles at 56 mA, the motor's no-load current, so the first 60 ms\nare the costly part.","explain":true},
+    {"kind":"text","at":[11,24],"text":"VE pulses Q1's gate to 3.3 V:\n60 ms on, 140 ms off, from 20\nms. Q1 is a logic-level NMOS\n(3.3 V is enough).","explain":true},
+    {"kind":"text","at":[29,19],"text":"M1 is a coin vibration motor\n(3 V, 9000 rpm, 0.25 A stall).\nEach pulse starts with an\ninrush peak that falls as it\nspeeds up.","explain":true},
+    {"kind":"text","at":[29,23.4],"text":"D1 (Schottky), top right,\ncarries the motor current when\nQ1 opens.","explain":true}
   ]
 }

@@ -2,162 +2,239 @@
  "discrete-mosfet-h-bridge-motor": [
   {
    "at": [
-    23,
-    20
+    50,
+    10
    ],
-   "text": "P1 / N1 form one\nCMOS half-bridge on\ngate A: A low puts\nOA at 12 V, A high\nputs it at ground."
+   "wrap": 74,
+   "text": "WHAT IT DOES: drives a DC motor forward, in reverse or braked from a 12 V supply, with two push-pull pairs of MOSFETs and two logic inputs, A and B.\n\nHOW IT WORKS: each side of the bridge is a P-channel MOSFET over an N-channel one with their gates joined (P1 and N1 on A, P2 and N2 on B). A low gate turns the P-channel on and connects the output (OA or OB) to 12 V; a high gate turns the N-channel on and connects it to ground. The motor sits between OA and OB, so the two inputs decide what it sees. A low, B high: OA is 12 V, OB 0 V, current runs left to right and the motor turns forward. A high, B low: the reverse. Both high: both outputs are at ground and the motor is shorted, so a spinning motor works against itself and brakes. As the motor speeds up, its back-EMF (the voltage it generates, in proportion to its speed) cuts the current.\n\nWATCH: 0 to 10 ms brake, nothing moves. 10 to 70 ms forward: I motor jumps to 0.98 A and falls to 0.1 A as the motor spins up. At 70 ms the motor is shorted and generates -0.7 to -0.9 A against itself. From 90 ms reverse: I motor starts at -1.3 A (more than the 1 A stall current, because the motor is still turning the other way) and falls to -0.12 A.\n\nTRY: set M1's tau_mech to 0.1 s (a heavy rotor): it speeds up more slowly, so I motor is still 0.57 A at 70 ms instead of 0.1 A."
   },
   {
    "at": [
-    34,
-    24
+    22.2,
+    19.6
    ],
-   "text": "P2 / N2 are the same on\ngate B. The motor M1\nsits between OA and OB."
+   "wrap": 17,
+   "text": "P1 and N1 form one half of the bridge, driven by A: A low puts OA at 12 V, A high puts it at ground."
   },
   {
    "at": [
     31,
-    13
+    13.4
    ],
-   "text": "A = B = 12 V: brake (0 to 10\nms and 70 to 90 ms). A = 0,\nB = 12 V: forward, 10 to 70\nms. A = 12 V, B = 0:\nreverse, 90 to 150 ms."
+   "wrap": 34,
+   "text": "VA and VB set the pattern: both 12 V = brake (0 to 10 ms, 70 to 90 ms); A 0 V, B 12 V = forward (10 to 70 ms); A 12 V, B 0 V = reverse (90 to 150 ms)."
+  },
+  {
+   "at": [
+    33,
+    32.6
+   ],
+   "wrap": 36,
+   "text": "P2 and N2 are the other half, driven by B. The motor M1 sits between OA and OB."
   }
  ],
  "h-bridge-speed-direction-ramp": [
   {
    "at": [
-    12,
-    16
+    9,
+    -4.7
    ],
-   "text": "U1 is a small program: demand = sin(2 pi t /\n0.1 s). Positive: 20 kHz PWM on IN1, IN2\nlow. Negative: PWM on IN2, IN1 low."
+   "wrap": 88,
+   "text": "WHAT IT DOES: runs a 12 V DC motor smoothly forward, down to a stop and then in reverse, by changing the duty cycle of a 20 kHz PWM signal.\n\nHOW IT WORKS: U1 is a small program that computes a demand d = sin(2 pi t / 0.1 s). While d is positive it puts 20 kHz PWM with duty d on IN1 and holds IN2 low; while d is negative it does the same on IN2 with duty -d. U2 is an H-bridge driver chip: with IN1 high and IN2 low it connects OUT1 to 12 V and OUT2 to ground, and with both inputs low it lets go of the motor. So the motor sees 12 V for the fraction d of every 50 us. The winding smooths the pulses and the motor feels their average, d x 12 V. Each time the pulse ends, the motor's current has nowhere to go but through the bridge's internal diodes: OUT1 dips 0.9 V below ground and OUT2 rises 0.9 V above 12 V for a few microseconds until it is gone.\n\nWATCH: the duty follows the sine: 45 % at 5 ms, 99 % at 20 to 25 ms, 0 at 50 ms, then the pulses move to IN2. I motor peaks at 0.62 A at 20 ms while the motor accelerates, then falls as the speed rises; in reverse the peak is -0.86 A because the motor first has to stop.\n\nTRY: set M1's tau_mech to 0.2 s (a heavy rotor): the speed builds more slowly and the average current at 17 to 23 ms is 0.77 A instead of 0.60 A."
   },
   {
    "at": [
-    16,
-    14
+    13,
+    13.2
    ],
-   "text": "U2 (IN1 / IN2 H-bridge) drives OUT1 and OUT2\nfrom 12 V. The motor voltage is OUT1 - OUT2."
+   "wrap": 30,
+   "text": "U1 is a small program: demand = sin(2 pi t / 0.1 s). Positive: 20 kHz PWM on IN1, IN2 low. Negative: PWM on IN2, IN1 low."
   },
   {
    "at": [
-    16,
-    12
+    22.5,
+    13.2
    ],
-   "text": "M1 (12 V, 3000 rpm, 1 A stall) speeds up, slows down and\nreverses every 100 ms as the duty follows the sine."
+   "wrap": 22,
+   "text": "U2 (an IN1 / IN2 H-bridge) drives OUT1 and OUT2 from 12 V. The motor voltage is OUT1 - OUT2."
+  },
+  {
+   "at": [
+    35,
+    24.8
+   ],
+   "wrap": 26,
+   "text": "M1 (12 V, 3000 rpm, 1 A stall) speeds up, slows and reverses every 100 ms as the duty follows the sine."
   }
  ],
  "motor-soft-start-rc-gate": [
   {
    "at": [
+    9,
+    -7.8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: starts a 12 V motor gently instead of putting the full voltage on it at once, by making the MOSFET switch turn on slowly.\n\nHOW IT WORKS: at 10 ms the enable VE jumps to 12 V. It charges CG (2.2 uF) through RG (10k), so the gate voltage climbs slowly, with a time constant of 22 ms. Q1 only starts to conduct when the gate passes its 3 V threshold, at 16.3 ms, and is fully on by about 3.7 V. In between it behaves like a resistance falling from infinity to almost nothing, so the motor's voltage and current ramp up instead of jumping. Once the motor turns, its back-EMF (the voltage a spinning motor generates) pulls the current down to 0.23 A.\n\nWATCH: nothing happens until 16.3 ms; then I motor ramps from 0 to 0.94 A in 1.5 ms and falls as the motor speeds up. The ramp is short: Q1 goes from off to on over only 0.7 V of gate swing (3.0 V to 3.7 V).\n\nTRY: set CG to 10 uF: the gate crosses 3 V at 39 ms and the current ramps up over about 6 ms instead of 1.5 ms."
+  },
+  {
+   "at": [
     13,
     18
    ],
-   "text": "VE switches on at 10 ms. RG\n(10k) and CG (2.2 uF) give\nthe gate a time constant of\n22 ms."
+   "wrap": 30,
+   "text": "VE switches on at 10 ms. RG (10k) and CG (2.2 uF) give the gate a 22 ms time constant."
   },
   {
    "at": [
     14,
     27
    ],
-   "text": "Q1 turns on as the gate passes its 3 V threshold and\nthe drain voltage falls slowly instead of at once."
+   "wrap": 44,
+   "text": "Q1 conducts only while the gate is between about 3 V and 3.7 V on its way up, so the drain voltage falls over 1.5 ms, not over the whole 22 ms."
   },
   {
    "at": [
     23,
-    7
+    7.4
    ],
-   "text": "M1 starts with a voltage\nthat ramps up, so the\nstarting current ramps too\n(stall is 1 A). D1 absorbs\nthe turn-off spike."
+   "wrap": 34,
+   "text": "M1 starts with a voltage that ramps, so its starting current ramps too (stall is 1 A). D1 absorbs the turn-off spike."
   }
  ],
  "stepper-driver-step-dir-a4988": [
   {
    "at": [
-    13,
-    18
+    9,
+    -0.5
    ],
-   "text": "U1 makes STEP: a 0.2 ms pulse every 5\nms (200 steps/s). DIR is high for the\nfirst 12 steps (60 ms), then low."
+   "wrap": 88,
+   "text": "WHAT IT DOES: moves a bipolar stepper motor one step for every pulse on STEP, with DIR choosing the direction, while the module limits each winding's current by itself.\n\nHOW IT WORKS: U1 sends a 0.2 ms pulse on STEP every 5 ms (200 steps a second) and holds DIR high for the first 12 steps (60 ms), then low. U2 (A4988 style) has two H-bridges, one per winding, and a sequencer: each rising edge on STEP moves it to the next of four states, giving the two windings the currents (+,+), (-,+), (-,-), (+,-) in turn, each +-0.707 A; DIR reverses the order. On 12 V the 2.8 ohm windings would draw over 4 A, so U2 switches its outputs on and off rapidly to hold each winding at 0.707 A (70.7 % of its 1 A limit in full-step mode).\n\nWATCH: I coil 1 and I coil 2 are square waves of +-0.7 A that change sign one after the other at each STEP, 5 ms apart. At 60 ms DIR drops and the order reverses. The 12 V supply gives only 0.25 A on average, far less than the 0.7 A in each winding, because the rapid switching works like a buck converter.\n\nTRY: set U2's ilim to 0.5 A: the coil currents fall to +-0.35 A."
   },
   {
    "at": [
-    12,
-    36
+    9,
+    33.6
    ],
-   "text": "U2 (A4988 style) turns each STEP edge into one step\nand chops the coil current at its 1 A limit. VS (5\nV) is its logic supply, V12 the motor supply."
+   "wrap": 34,
+   "text": "U1 makes STEP: a 0.2 ms pulse every 5 ms (200 steps/s). DIR is high for the first 12 steps (60 ms), then low."
   },
   {
    "at": [
-    18,
-    15
+    9,
+    38
    ],
-   "text": "M1 is a bipolar stepper (2.8\nohm, 3 mH per phase). The two\ncoil currents are 90 degrees\napart; the order flips with DIR."
+   "wrap": 60,
+   "text": "U2 turns each STEP edge into one step of the motor and chops the winding current at its limit. VS (5 V) is its logic supply, V12 the motor supply."
+  },
+  {
+   "at": [
+    36.5,
+    31
+   ],
+   "wrap": 22,
+   "text": "M1 is a bipolar stepper (2.8 ohm, 3 mH per phase). The two coil currents are 90 degrees apart; the order flips with DIR."
   }
  ],
  "stepper-full-step-drive": [
   {
    "at": [
-    13,
-    17
+    9,
+    -1
    ],
-   "text": "U1 steps through four states, 10 ms each (100\nsteps/s): (A+ B+), (A- B+), (A- B-), (A+ B-)."
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a bipolar stepper motor one full step every 10 ms by reversing the current in one winding at a time.\n\nHOW IT WORKS: a bipolar stepper has two windings, A and B, and its rotor turns to line up with the magnetic field they make together. U1 steps through four states, 10 ms each: (A+ B+), (A- B+), (A- B-), (A+ B-). Each step flips only one winding's current and turns the rotor one step. Each winding has its own H-bridge in U2: AIN1 high with AIN2 low pushes current through winding A one way, the opposite inputs the other way. Each winding gets 1 A (12 V / 12 ohm); its 5 mH inductance makes a reversal take about 2 ms.\n\nWATCH: I coil A and I coil B swing between +0.97 A and -0.92 A, one flipping every 10 ms.\n\nTRY: set M1's l_phase to 20 mH: the reversals take much longer, and 2.5 ms after coil A flips it is only at -0.35 A instead of -0.92 A."
+  },
+  {
+   "at": [
+    9,
+    11.6
+   ],
+   "wrap": 56,
+   "text": "U1 steps through four states, 10 ms each (100 steps a second): (A+ B+), (A- B+), (A- B-), (A+ B-)."
   },
   {
    "at": [
     18,
     15
    ],
-   "text": "U2 has two H-bridges, one per coil, from\nV12; VS (5 V) is its logic supply."
+   "wrap": 34,
+   "text": "U2 has two H-bridges, one per coil, from V12. VS (5 V) is its logic supply."
   },
   {
    "at": [
     33,
-    14
+    14.6
    ],
-   "text": "M1: two coils of 12 ohm, rated 1\nA, which is 12 V / 12 ohm. The\ncoil currents are square waves\n90 degrees apart; each state is\none 1.8 degree step."
+   "wrap": 34,
+   "text": "M1: two coils of 12 ohm, rated 1 A, which is 12 V / 12 ohm. Each state moves the rotor one step."
   }
  ],
  "stepper-half-step-drive": [
   {
    "at": [
-    14,
-    16
+    9,
+    -1
    ],
-   "text": "U1 steps through eight states, 10 ms\neach: the full-step states plus four\nin which only one coil is on."
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a bipolar stepper motor half a step at a time, twice as many positions per turn as full-step drive, by adding a state in which only one winding is on.\n\nHOW IT WORKS: U1 steps through eight states, 10 ms each. In four of them both windings carry current and the rotor sits between their poles; in the four between, one winding is off (both its bridge inputs low) and the rotor lines up with the other alone. Alternating them moves the rotor half the distance each time: one electrical cycle takes eight steps (80 ms). One winding makes less field than two, so the torque alternates.\n\nWATCH: each coil current goes +0.9 A, 0, -0.9 A, 0 in turn. The supply current alternates between 1.8 A (two windings) and 0.9 A (one).\n\nTRY: set M1's l_phase to 20 mH: 0.5 ms after winding A switches on, its current is only 0.25 A instead of 0.86 A."
   },
   {
    "at": [
-    19,
-    30
+    9,
+    11.6
    ],
-   "text": "U2 has two H-bridges, one\nper coil. In the half states\none bridge has both inputs\nlow and coasts."
+   "wrap": 56,
+   "text": "U1 steps through eight states, 10 ms each: the full-step states plus four in which only one coil is on."
+  },
+  {
+   "at": [
+    18,
+    15
+   ],
+   "wrap": 34,
+   "text": "U2 has two H-bridges, one per coil. In the half-states one bridge has both inputs low and lets go of its coil."
   },
   {
    "at": [
     35,
     17
    ],
-   "text": "M1 sees 3-level\ncurrents (+1 A, 0,\n-1 A), 0.9 degrees\nper step, 80 ms per\nelectrical cycle."
+   "wrap": 26,
+   "text": "M1 sees three-level currents (+0.9 A, 0, -0.9 A), half a step per state, 80 ms per electrical cycle."
   }
  ],
  "vibration-motor-pulse-driver": [
   {
    "at": [
+    37,
+    6
+   ],
+   "wrap": 74,
+   "text": "WHAT IT DOES: buzzes a small coin vibration motor for 60 ms every 200 ms (a haptic pulse), straight from a 3.3 V logic signal.\n\nHOW IT WORKS: Q1 is a logic-level N-channel MOSFET (it conducts well with only 3.3 V on its gate) in series with the motor to ground. When EN goes high Q1 turns on and the motor sees 3.3 V. A motor at rest generates no back-EMF (the voltage a spinning motor produces, in proportion to its speed), so at first it draws a large inrush current, 0.27 A. As it speeds up its back-EMF grows and the current falls to 0.085 A after 60 ms. When EN falls Q1 turns off; the winding keeps pushing current and D1 (a Schottky diode) carries it back into the supply for about 25 us instead of letting the drain spike. The off-centre weight keeps the rotor turning for about 0.2 s more while its back-EMF fades.\n\nWATCH: I motor jumps to 0.27 A at 20 ms and decays to 0.085 A at 80 ms, then drops to zero. V drain is 0.05 V while Q1 is on, rises to 4.1 V for 25 us at turn-off, and then follows the motor's fading back-EMF.\n\nTRY: stretch the pulse to 150 ms (VE width 0.15 with period 0.4): the current settles at 56 mA, the motor's no-load current, so the first 60 ms are the costly part."
+  },
+  {
+   "at": [
     11,
     24
    ],
-   "text": "VE pulses Q1's gate to\n3.3 V: 60 ms on, 140 ms\noff, from 20 ms. Q1 is a\nlogic-level NMOS (3.3 V\nis enough)."
+   "wrap": 30,
+   "text": "VE pulses Q1's gate to 3.3 V: 60 ms on, 140 ms off, from 20 ms. Q1 is a logic-level NMOS (3.3 V is enough)."
   },
   {
    "at": [
     29,
     19
    ],
-   "text": "M1 is a coin vibration motor (3\nV, 9000 rpm, 0.25 A stall). Each\npulse starts with an inrush peak\nthat falls as it speeds up."
+   "wrap": 30,
+   "text": "M1 is a coin vibration motor (3 V, 9000 rpm, 0.25 A stall). Each pulse starts with an inrush peak that falls as it speeds up."
   },
   {
    "at": [
     29,
-    10
+    23.4
    ],
-   "text": "D1 (Schottky) carries the\nmotor current when Q1 opens."
+   "wrap": 30,
+   "text": "D1 (Schottky), top right, carries the motor current when Q1 opens."
   }
  ]
 }

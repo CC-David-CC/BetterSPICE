@@ -46,8 +46,9 @@
     {"label":"DIR","kind":"v","at":[21,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[13,18],"text":"U1 makes STEP: a 0.2 ms pulse every 5\nms (200 steps/s). DIR is high for the\nfirst 12 steps (60 ms), then low.","explain":true},
-    {"kind":"text","at":[12,36],"text":"U2 (A4988 style) turns each STEP edge into one step\nand chops the coil current at its 1 A limit. VS (5\nV) is its logic supply, V12 the motor supply.","explain":true},
-    {"kind":"text","at":[18,15],"text":"M1 is a bipolar stepper (2.8\nohm, 3 mH per phase). The two\ncoil currents are 90 degrees\napart; the order flips with DIR.","explain":true}
+    {"kind":"text","at":[9,-0.5],"text":"WHAT IT DOES: moves a bipolar stepper motor one step for every pulse on STEP, with DIR\nchoosing the direction, while the module limits each winding's current by itself.\n\nHOW IT WORKS: U1 sends a 0.2 ms pulse on STEP every 5 ms (200 steps a second) and holds\nDIR high for the first 12 steps (60 ms), then low. U2 (A4988 style) has two H-bridges,\none per winding, and a sequencer: each rising edge on STEP moves it to the next of four\nstates, giving the two windings the currents (+,+), (-,+), (-,-), (+,-) in turn, each\n+-0.707 A; DIR reverses the order. On 12 V the 2.8 ohm windings would draw over 4 A, so\nU2 switches its outputs on and off rapidly to hold each winding at 0.707 A (70.7 % of\nits 1 A limit in full-step mode).\n\nWATCH: I coil 1 and I coil 2 are square waves of +-0.7 A that change sign one after the\nother at each STEP, 5 ms apart. At 60 ms DIR drops and the order reverses. The 12 V\nsupply gives only 0.25 A on average, far less than the 0.7 A in each winding, because\nthe rapid switching works like a buck converter.\n\nTRY: set U2's ilim to 0.5 A: the coil currents fall to +-0.35 A.","explain":true},
+    {"kind":"text","at":[9,33.6],"text":"U1 makes STEP: a 0.2 ms pulse\nevery 5 ms (200 steps/s). DIR is\nhigh for the first 12 steps (60\nms), then low.","explain":true},
+    {"kind":"text","at":[9,38],"text":"U2 turns each STEP edge into one step of the motor and chops\nthe winding current at its limit. VS (5 V) is its logic\nsupply, V12 the motor supply.","explain":true},
+    {"kind":"text","at":[36.5,31],"text":"M1 is a bipolar\nstepper (2.8 ohm, 3 mH\nper phase). The two\ncoil currents are 90\ndegrees apart; the\norder flips with DIR.","explain":true}
   ]
 }

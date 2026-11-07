@@ -35,8 +35,9 @@
     {"label":"OUT2","kind":"v","at":[33,23]}
   ],
   "graphics": [
-    {"kind":"text","at":[12,16],"text":"U1 is a small program: demand = sin(2 pi t /\n0.1 s). Positive: 20 kHz PWM on IN1, IN2\nlow. Negative: PWM on IN2, IN1 low.","explain":true},
-    {"kind":"text","at":[16,14],"text":"U2 (IN1 / IN2 H-bridge) drives OUT1 and OUT2\nfrom 12 V. The motor voltage is OUT1 - OUT2.","explain":true},
-    {"kind":"text","at":[16,12],"text":"M1 (12 V, 3000 rpm, 1 A stall) speeds up, slows down and\nreverses every 100 ms as the duty follows the sine.","explain":true}
+    {"kind":"text","at":[9,-4.7],"text":"WHAT IT DOES: runs a 12 V DC motor smoothly forward, down to a stop and then in reverse,\nby changing the duty cycle of a 20 kHz PWM signal.\n\nHOW IT WORKS: U1 is a small program that computes a demand d = sin(2 pi t / 0.1 s).\nWhile d is positive it puts 20 kHz PWM with duty d on IN1 and holds IN2 low; while d is\nnegative it does the same on IN2 with duty -d. U2 is an H-bridge driver chip: with IN1\nhigh and IN2 low it connects OUT1 to 12 V and OUT2 to ground, and with both inputs low\nit lets go of the motor. So the motor sees 12 V for the fraction d of every 50 us. The\nwinding smooths the pulses and the motor feels their average, d x 12 V. Each time the\npulse ends, the motor's current has nowhere to go but through the bridge's internal\ndiodes: OUT1 dips 0.9 V below ground and OUT2 rises 0.9 V above 12 V for a few\nmicroseconds until it is gone.\n\nWATCH: the duty follows the sine: 45 % at 5 ms, 99 % at 20 to 25 ms, 0 at 50 ms, then\nthe pulses move to IN2. I motor peaks at 0.62 A at 20 ms while the motor accelerates,\nthen falls as the speed rises; in reverse the peak is -0.86 A because the motor first\nhas to stop.\n\nTRY: set M1's tau_mech to 0.2 s (a heavy rotor): the speed builds more slowly and the\naverage current at 17 to 23 ms is 0.77 A instead of 0.60 A.","explain":true},
+    {"kind":"text","at":[13,13.2],"text":"U1 is a small program: demand\n= sin(2 pi t / 0.1 s).\nPositive: 20 kHz PWM on IN1,\nIN2 low. Negative: PWM on IN2,\nIN1 low.","explain":true},
+    {"kind":"text","at":[22.5,13.2],"text":"U2 (an IN1 / IN2\nH-bridge) drives OUT1\nand OUT2 from 12 V.\nThe motor voltage is\nOUT1 - OUT2.","explain":true},
+    {"kind":"text","at":[35,24.8],"text":"M1 (12 V, 3000 rpm, 1 A\nstall) speeds up, slows\nand reverses every 100 ms\nas the duty follows the\nsine.","explain":true}
   ]
 }
