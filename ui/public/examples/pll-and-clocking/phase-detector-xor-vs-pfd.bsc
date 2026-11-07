@@ -44,8 +44,9 @@
     {"label":"UAVG","kind":"v","at":[35,30]}
   ],
   "graphics": [
-    {"kind":"text","at":[15.5,20.75],"text":"VR and VS are 10 kHz squares, SIG lagging REF\nby 60 degrees.","explain":true},
-    {"kind":"text","at":[15.5,22.5],"text":"X1 (XOR) is high for a third of each cycle:\nR1, C1 average it to 1.67 V (XAVG), 60/180 of\n5 V.","explain":true},
-    {"kind":"text","at":[21.25,35.75],"text":"U1 (PFD) gives UP pulses for 60/360 of each\ncycle: R2, C2 average it to 0.83 V (UAVG).\nUnlike the XOR it also tells which signal is\nfaster.","explain":true}
+    {"kind":"text","at":[40.5,14.5],"text":"WHAT IT DOES: compares two ways of measuring the phase difference between two\nsignals. REF and SIG are 10 kHz squares and SIG lags REF by 60 degrees, a\nsixth of a cycle. An XOR gate and a phase-frequency detector (PFD) each turn\nthat gap into pulses, and an RC filter averages them into a voltage.\n\nHOW IT WORKS: the XOR output is high whenever REF and SIG differ: the 60\ndegrees after each of REF's two edges, a third of every cycle. R1 and C1\naverage that to 5 V x 1/3 = 1.67 V. The PFD is a small state machine: a rising\nedge on REF raises UP and the next one on SIG clears it, so UP is high for a\nsixth of the cycle and averages 0.83 V. Whether SIG lags or leads, the XOR\npulses are the same width, so it cannot say which is ahead. The PFD can: when\nthe frequencies differ it makes UP pulses or DN pulses depending on which\nsignal is faster.\n\nWATCH: XOR is high a third of each cycle and XAVG climbs toward 1.67 V (1.5 V\nby 3 ms). UP is high a sixth of each cycle and UAVG heads for 0.83 V.\n\nTRY: change VS's phase from -60 to 60, so SIG leads REF. XAVG still settles at\n1.67 V, but UAVG goes to 4.17 V (run 12 ms to let the filters settle). Or set\nVS to 11 kHz or 9 kHz: XAVG is about 2.3 V either way, but UAVG is 0.01 V at\n11 kHz and 2.6 V at 9 kHz.","explain":true},
+    {"kind":"text","at":[4.3,31.4],"text":"VR and VS are the\ntwo 10 kHz inputs.\nSIG lags REF by 60\ndegrees.","explain":true},
+    {"kind":"text","at":[24,20.2],"text":"X1 is high when the inputs\ndiffer. R1 and C1 average its\noutput.","explain":true},
+    {"kind":"text","at":[22.8,35.6],"text":"U1 is the PFD: UP is high from a\nREF edge until the next SIG edge.\nR2 and C2 average UP.","explain":true}
   ]
 }

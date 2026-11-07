@@ -35,7 +35,9 @@
     {"label":"Q","kind":"v","at":[37,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[10.25,10],"text":"VC is a 40 kHz master clock.","explain":true},
-    {"kind":"text","at":[14.25,20],"text":"F0 and F1 form a twisted ring (Q1 feeds Q0\ninverted): divide by four. I and Q are two 10\nkHz squares exactly 90 degrees apart. D1 and\nD2 show them.","explain":true}
+    {"kind":"text","at":[12,0.1],"text":"WHAT IT DOES: makes two 10 kHz clocks, I and Q, from one 40 kHz clock, exactly a quarter\nof a cycle (90 degrees) apart. Quadrature clocks drive mixers and image-reject receivers.\n\nHOW IT WORKS: a D flip-flop copies its D input to its output on each rising clock edge.\nF0's D input is the inverted output of F1, and F1's D input is the output I of F0. Follow\nI and Q through the clock edges: (0,0) becomes (1,0), then (1,1), then (0,1), then back to\n(0,0). The inversion is the twist that keeps the ring from sticking. Four clock edges make\none full pattern, so I and Q run at 40 kHz / 4 = 10 kHz. Q always copies what I was one\nclock period earlier, and one clock period (25 us) is a quarter of the 100 us cycle.\n\nWATCH: I rises at 0 us, Q at 25 us, I falls at 50 us and Q at 75 us. Both are 10 kHz, high\nhalf of the time.\n\nTRY: change VC to 80 kHz. I and Q run at 20 kHz and Q now follows I by 12.5 us, which is\nstill a quarter of a cycle.","explain":true},
+    {"kind":"text","at":[6,20.2],"text":"VC is the 40 kHz master\nclock. Both flip-flops use\nit.","explain":true},
+    {"kind":"text","at":[18,21.2],"text":"F0 makes I. Its D input is F1's\ninverted output.","explain":true},
+    {"kind":"text","at":[30,21.2],"text":"F1 makes Q. It copies I on each\nclock edge, so Q follows I by one\nclock period.","explain":true}
   ]
 }

@@ -29,7 +29,9 @@
     {"label":"OUT2X","kind":"v","at":[31,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[4.75,9.75],"text":"VC is a 10 kHz clock. B1 delays a copy (CLKD)\nby 25 µs, a quarter period.","explain":true},
-    {"kind":"text","at":[18,11],"text":"X1 (XOR) of CLK and CLKD pulses at every edge,\nso OUT2X runs at 20 kHz with 50 % duty. D1\nshows it. Only works over a narrow frequency\nrange.","explain":true}
+    {"kind":"text","at":[6,0.4],"text":"WHAT IT DOES: turns a 10 kHz clock into a 20 kHz clock using one gate and a delay. It is a\ncheap frequency doubler.\n\nHOW IT WORKS: B1 makes a copy of CLK that arrives 25 us late (CLKD). An XOR gate is high\nonly while its two inputs differ. Right after every edge of CLK, rising or falling, the\ndelayed copy has not caught up yet, so the two inputs differ for exactly the delay, 25 us.\nOUT2X therefore pulses high for 25 us after every edge. A 10 kHz clock has two edges in\neach 100 us period, so there are two pulses per period: 20 kHz. The delay is a quarter of\nthe period, which makes each pulse half of the 50 us spacing: 50 % duty.\n\nWATCH: CLKD is CLK shifted 25 us later. OUT2X runs at 20 kHz, high for 25 us and low for\n25 us.\n\nTRY: change B1's tpd to 10u. OUT2X is still 20 kHz, but each pulse is only 10 us wide (20\n% duty). The delay sets the pulse width, and it has to stay shorter than half the clock\nperiod, so this doubler only works over a narrow range of frequencies.","explain":true},
+    {"kind":"text","at":[2.5,21.2],"text":"VC is the 10 kHz clock\nto be doubled.","explain":true},
+    {"kind":"text","at":[12.2,19.6],"text":"B1 is a delay: its output CLKD\nis CLK, 25 us later.","explain":true},
+    {"kind":"text","at":[24,21.4],"text":"X1 is high only when CLK and CLKD\ndiffer, which is the 25 us after\neach edge.","explain":true}
   ]
 }

@@ -35,8 +35,11 @@
     {"label":"CTRL","kind":"v","at":[35,16]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,9.75],"text":"VR is the 10 kHz reference. X1 (XOR) compares\nit with FB, the VCO output divided by 4.","explain":true},
-    {"kind":"text","at":[22.25,21.25],"text":"R1 and C1 average the XOR into CTRL, which\nsteers the VCO U1 (30 kHz + 5 kHz per volt).\nIt locks at 40 kHz, CTRL = 2 V.","explain":true},
-    {"kind":"text","at":[35.25,29],"text":"U2 divides VOUT by 4.","explain":true}
+    {"kind":"text","at":[10,-0.4],"text":"WHAT IT DOES: a clock multiplier. From a 10 kHz reference REF it makes a 40 kHz output\nVOUT that stays locked to REF. This is how a chip makes a fast, stable clock from a slow\none.\n\nHOW IT WORKS: a phase-locked loop (PLL) is a feedback loop that makes an oscillator copy a\nreference. U1 is a VCO (voltage-controlled oscillator): 30 kHz plus 5 kHz per volt on\nCTRL. Divider U2 divides VOUT by 4 to give FB. XOR gate X1 is high while FB and REF\ndiffer, and R1 and C1 average it into CTRL. If the VCO is a little slow, FB falls further\nbehind REF, X1 stays high longer, CTRL rises and the VCO speeds up. If it is too fast, the\nopposite happens. The loop rests where FB is exactly 10 kHz, so VOUT is exactly 4 times\nREF. That needs a VCO of 40 kHz, so CTRL = (40-30)/5 = 2 V, an XOR duty of 40 %.\n\nWATCH: CTRL starts at 5 V, so the VCO starts fast (53 kHz). CTRL falls, rings, and settles\nat 2.00 V by about 8 ms, with 0.06 V of ripple. VOUT is then 40.0 kHz, and FB lags REF by\n72 degrees.\n\nTRY: change VR to 12k. After 60 ms the loop has locked at 48 kHz, with CTRL at 3.6 V.","explain":true},
+    {"kind":"text","at":[6.2,17.8],"text":"VR is the 10 kHz\nreference.","explain":true},
+    {"kind":"text","at":[16.5,19.8],"text":"X1 compares REF with FB. The\nlonger they differ, the higher\nits average.","explain":true},
+    {"kind":"text","at":[21.5,22.8],"text":"R1 and C1 average the XOR's pulses\ninto the control voltage CTRL.","explain":true},
+    {"kind":"text","at":[40.5,21.4],"text":"U1 is the VCO: it runs at 30 kHz + 5\nkHz per volt of CTRL.","explain":true},
+    {"kind":"text","at":[28.5,33.6],"text":"U2 divides VOUT by 4. FB is 10 kHz\nwhen the loop is locked.","explain":true}
   ]
 }
