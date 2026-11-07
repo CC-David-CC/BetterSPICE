@@ -750,6 +750,17 @@ export function mapIds(ids: string[], f: (p: Pt) => Pt): string[] {
   });
 }
 
+/** The monitor's probes follow a module's pins: those of a removed pin go, those of a renamed pin take the new name. */
+function followPinProbes(d: BscDoc, sid: string, removed: string[], renames: Map<string, string>): BscDoc {
+  if (!d.probes?.some(pr => pr.modSheet === sid && typeof pr.modPin === 'string')) return d;
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return { ...d, probes: d.probes.filter(pr => !(pr.modSheet === sid && typeof pr.modPin === 'string' && removed.includes(pr.modPin))).map(pr => {
+    if (pr.modSheet !== sid || typeof pr.modPin !== 'string' || !renames.has(pr.modPin)) return pr;
+    const to = renames.get(pr.modPin)!;
+    return { ...pr, modPin: to, label: String(pr.label).replace(new RegExp(`(\\s)${esc(pr.modPin)}$`), `$1${to.replace(/\$/g, '$$$$')}`) };
+  }) };
+}
+
 /** A port placed, renamed or deleted inside the sheet at `path` shows on the sheet's box in the parent: a port without a
  *  pin there joins nothing, and nothing said so. A renamed port's pin keeps its place (and the wires on it). */
 export function syncSheetPins(root: BscDoc, path: { id: string; name: string }[], before: BscDoc, after: BscDoc): BscDoc {
@@ -765,11 +776,12 @@ export function syncSheetPins(root: BscDoc, path: { id: string; name: string }[]
   if (!parent || !sh0) return root;
   let sh: BscSheet = { ...sh0, pins: [...(sh0.pins || [])] };
   const left = added.slice();
+  const dropped: string[] = [], renamed = new Map<string, string>();
   for (const g of gone) {
     const i = sh.pins.findIndex(p => p.name === g);
     if (i < 0) continue;
     const rn = left.findIndex(n => !sh.pins.some(p => p.name === n));
-    if (rn >= 0) sh.pins[i] = { ...sh.pins[i], name: left.splice(rn, 1)[0] }; else sh.pins.splice(i, 1);
+    if (rn >= 0) { const to = left.splice(rn, 1)[0]; sh.pins[i] = { ...sh.pins[i], name: to }; renamed.set(g, to); } else { sh.pins.splice(i, 1); dropped.push(g); }
   }
   const xs = (after.ports || []).map(p => p.at[0]), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
   for (const name of left) {
@@ -777,7 +789,7 @@ export function syncSheetPins(root: BscDoc, path: { id: string; name: string }[]
     const at = after.ports!.find(p => p.name === name)!.at;
     sh = addSheetPin(parent, sh, name, at[0] > mid ? 'r' : 'l');
   }
-  const nd: BscDoc = { ...parent, sheets: parent.sheets!.map(s => (s.id === sid ? sh : s)) };
+  const nd: BscDoc = followPinProbes({ ...parent, sheets: parent.sheets!.map(s => (s.id === sid ? sh : s)) }, sid, dropped, renamed);
   nd.wires = normalizeWires(nd);
   return replaceAtPath(root, up, nd);
 }
@@ -2036,12 +2048,7 @@ function modpinsOp(doc: BscDoc, op: { sheet: string; pins: ModPinSpec[] }): OpRe
   for (const [, to] of moved) if (busy(to) && !moved.has(pkey(to[0], to[1]))) throw new Error(`A pin of ${sh.name} would land on a wire or part at (${to[0]}, ${to[1]}). Move that first or pick another side.`);
   let nd: BscDoc = { ...doc, sheets: (doc.sheets || []).map(x => (x.id === sid ? nsh : x)) };
   // probes of the monitor follow a rename; those of a removed pin go
-  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  nd = { ...nd, probes: nd.probes.filter(pr => !(pr.modSheet === sid && typeof pr.modPin === 'string' && removed.some(r => r.name === pr.modPin))).map(pr => {
-    if (pr.modSheet !== sid || typeof pr.modPin !== 'string' || !renames.has(pr.modPin)) return pr;
-    const to = renames.get(pr.modPin)!;
-    return { ...pr, modPin: to, label: String(pr.label).replace(new RegExp(`(\\s)${esc(pr.modPin)}$`), `$1${to.replace(/\$/g, '$$$$')}`) };
-  }) };
+  nd = followPinProbes(nd, sid, removed.map(r => r.name), renames);
   nd = rewireMoved(doc, nd, moved, ownNets, oldKeys);
   if (!removed.length && !sameConnections(doc, nd, new Set(), '')) throw new Error(`That change would connect or disconnect something around ${sh.name}, so it was not made. Move the wires near the box first.`);
   const bits: string[] = [];

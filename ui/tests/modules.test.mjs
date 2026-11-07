@@ -88,6 +88,26 @@ test('a pin on a net that is not the ground cannot be called 0, GND or gnd: the 
   assert.doesNotThrow(() => applyOp(old, { op: 'modpins', sheet: 'S1', pins: old.sheets[0].pins.map(p => ({ from: p.name, name: p.name, side: 't' })) }));
 });
 
+test('deleting or renaming a port inside a module takes the monitor probe of that pin with it, as the pin window does', () => {
+  const d0 = chain();
+  const m = subcircuitFromSelection(d0, ['R1', 'R2'], 'Two').doc;
+  const sh = m.sheets[0], names = sh.pins.map(p => p.name);
+  const probe = n => ({ label: 'S1 ' + n, kind: 'v', at: [0, 0], modSheet: 'S1', modPin: n, group: 'S1 IN' });
+  const root = { ...m, probes: names.map(probe) };
+  const child = sh.doc;
+  const path = [{ id: 'S1', name: sh.name }];
+  // a port deleted inside: its pin and its probe go, the other probe stays
+  const gone = D.syncSheetPins(root, path, child, { ...child, ports: child.ports.filter(q => q.name !== names[0]), labels: child.labels.filter(l => l.name !== names[0]) });
+  assert.deepEqual(gone.sheets[0].pins.map(p => p.name), names.slice(1));
+  assert.deepEqual(gone.probes.map(p => p.modPin), names.slice(1));
+  // a port renamed inside: the pin, the probe's pin and its label follow
+  const to = 'RENAMED';
+  const ren = D.syncSheetPins(root, path, child, { ...child, ports: child.ports.map(q => (q.name === names[0] ? { ...q, name: to } : q)), labels: child.labels.map(l => (l.name === names[0] ? { ...l, name: to } : l)) });
+  assert.ok(ren.sheets[0].pins.some(p => p.name === to));
+  assert.equal(ren.probes.find(p => p.modPin === to)?.label, 'S1 ' + to);
+  assert.equal(ren.probes.length, names.length);
+});
+
 test('a net wholly inside the selection can be a pin', () => {
   // R1 and R2 selected together: the net between them is inside
   const d = chain();
