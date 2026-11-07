@@ -10,7 +10,7 @@
   },
   {
    "at": [
-    9.6,
+    7.6,
     11.2
    ],
    "wrap": 20,
@@ -44,7 +44,7 @@
  "digital-pid-motor-speed": [
   {
    "at": [
-    46.0,
+    48,
     1
    ],
    "wrap": 44,
@@ -76,8 +76,8 @@
   },
   {
    "at": [
-    30.4,
-    22.6
+    30.9,
+    23.1
    ],
    "wrap": 26,
    "text": "U1 is the PID: it compares TACH with SETPOINT every millisecond. U2 turns its output (0 to 5 V) into a PWM duty of 0 to 100 %."
@@ -102,8 +102,8 @@
   },
   {
    "at": [
-    9.0,
-    23.4
+    9,
+    23.9
    ],
    "wrap": 40,
    "text": "U1 holds the states and the rules for moving between them. You can edit them in the inspector."
@@ -124,7 +124,7 @@
     -9.2
    ],
    "wrap": 90,
-   "text": "WHAT IT DOES: a PLL (phase-locked loop) that multiplies a 10 kHz reference by 10. FOUT is locked to REF at exactly 100 kHz, edge for edge.\n\nHOW IT WORKS: U3 is a VCO (voltage-controlled oscillator): 80 kHz plus 20 kHz per volt of VCTRL. U4 divides FOUT by 10 to give FB. U1, a phase-frequency detector, compares REF and FB: if FB's rising edge comes after REF's (the VCO is too slow) it raises UP from REF's edge until FB's, and if it comes before, it raises DN. The pulse width is the timing error. Op-amp U2 with its R and C parts is a loop filter that integrates UP minus DN, so VCTRL keeps rising while the VCO is slow and keeps falling while it is fast. It can only stop when the pulses cancel, which means FB sits exactly on REF. That needs a 100 kHz VCO, so VCTRL = (100-80)/20 = 1.0 V.\n\nWATCH: VCTRL starts at 0 V, shoots to 3.5 V and rings. FOUT is within 1 % of 100 kHz after about 1 ms, but VCTRL only settles at 1.00 V after about 14 ms. The run ends at 6 ms, so set the stop time to 20 ms to see it flat. UP pulses are 31 us wide at the start and about 0.2 us once locked.\n\nTRY: set U4's n to 12. After 18 ms FOUT is 120 kHz and VCTRL is 2.0 V."
+   "text": "WHAT IT DOES: a PLL (phase-locked loop) that multiplies a 10 kHz reference by 10. FOUT is locked to REF at exactly 100 kHz, edge for edge.\n\nHOW IT WORKS: U3 is a VCO (voltage-controlled oscillator): 80 kHz plus 20 kHz per volt of VCTRL. U4 divides FOUT by 10 to give FB. U1, a phase-frequency detector, compares REF and FB: if FB's rising edge comes after REF's (the VCO is too slow) it raises UP from REF's edge until FB's, and if it comes before, it raises DN. The pulse width is the timing error. Op-amp U2 with its R and C parts is a loop filter that integrates UP minus DN, so VCTRL keeps rising while the VCO is slow and keeps falling while it is fast. It can only stop when the pulses cancel, which means FB sits exactly on REF. That needs a 100 kHz VCO, so VCTRL = (100-80)/20 = 1.0 V.\n\nWATCH: VCTRL starts at 0 V, shoots to 3.6 V and rings. FOUT is within 1 % of 100 kHz after about 1.5 ms, but VCTRL is only within 20 mV of 1.00 V after about 13 ms. The run is 20 ms, so you see it settle flat. UP pulses are 31 us wide at the start and about 0.2 us once locked.\n\nTRY: set U4's n to 12. After 18 ms FOUT is 120 kHz and VCTRL is 2.0 V."
   },
   {
    "at": [
@@ -154,7 +154,7 @@
  "sar-adc-dac-round-trip": [
   {
    "at": [
-    35.0,
+    38,
     4
    ],
    "wrap": 44,
@@ -170,8 +170,8 @@
   },
   {
    "at": [
-    -6.2,
-    10.5
+    2.3,
+    9
    ],
    "wrap": 26,
    "text": "VIN is the 50 Hz sine. VCLK sets when it is sampled."
@@ -205,7 +205,7 @@
   {
    "at": [
     1,
-    -12.1
+    -12.6
    ],
    "wrap": 90,
    "text": "WHAT IT DOES: powers two rails from a 12 V input safely: nothing starts until the input is high enough, the 5 V rail ramps up gently, and the 3.3 V rail starts only once the 5 V rail is up. Losing the input takes both rails down.\n\nHOW IT WORKS: a UVLO (under-voltage lockout) is a comparator with hysteresis on a supply: its output goes high above an upper threshold and low only below a lower one. U1 watches VIN (on at 9 V, off at 8 V) and raises EN1 only when the input is healthy. A soft-start block U2 then ramps its output to 5 V over 4 ms instead of jumping. U3 and Q1 copy that ramp to RAIL1 with current gain: the op-amp drives the base of Q1 until RAIL1 matches the ramp. U4 watches RAIL1 (on above 4.5 V, off below 4.0 V) and raises EN2, which starts U5's 3.3 V ramp, followed by U6 and Q2 into RAIL2.\n\nWATCH: VIN reaches 9 V at 7.5 ms and EN1 goes high. RAIL1 ramps up and passes 4.5 V at 10.7 ms. EN2 then goes high and RAIL2 reaches 3.3 V by about 13.5 ms. When VIN falls to 8.0 V at 33.3 ms, EN1 drops, RAIL1 collapses within 0.1 ms and EN2 and RAIL2 follow.\n\nTRY: set U2's tss to 8m. RAIL1 ramps twice as slowly, so EN2 comes at 13.9 ms instead of 10.7 ms and RAIL2 is up at 16.6 ms."
@@ -245,7 +245,7 @@
   {
    "at": [
     24.5,
-    19.0
+    20
    ],
    "wrap": 28,
    "text": "U6 and Q2 make RAIL2 the same way, with a 3.3 V ramp from U5."
