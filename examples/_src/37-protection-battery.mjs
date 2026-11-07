@@ -154,7 +154,7 @@ export default function (def) {
   });
 
   def({ slug: 'solar-cell-iv-power-curve', category: cat, name: 'Solar panel I-V and power curve',
-    description: 'A 36-cell panel (Isc 1 A, Voc 21.6 V) loaded by a ramping electronic load: the current is flat (current source region) until the knee near 17 V, then collapses to zero at Voc. Multiplying V by I along the sweep gives the power curve, which peaks at the maximum power point (about 14 W).',
+    description: 'A 36-cell panel (Isc 1 A, Voc 21.6 V) loaded by a ramping electronic load: the current is flat (current source region) until the knee near 17 V, then collapses to zero at Voc. Multiplying V by I along the sweep gives the power curve, which peaks at the maximum power point: 16.2 W at 17.9 V and 0.90 A (a fill factor of 0.75 × 21.6 V × 1 A = 16.2 W).',
     sim: SIM(1e-4, 0.2, 24, 2e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.p('PV', 'solar', 1.2, 0.5, 'v', ['VP', 0], { isc: 1, voc: 0.6, cells: 36, g: 1000, rs: 0.3, rsh: 500, n: 1.3 });

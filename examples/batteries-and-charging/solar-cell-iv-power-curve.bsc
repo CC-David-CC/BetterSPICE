@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Solar panel I-V and power curve",
   "category": "Batteries and charging",
-  "description": "A 36-cell panel (Isc 1 A, Voc 21.6 V) loaded by a ramping electronic load: the current is flat (current source region) until the knee near 17 V, then collapses to zero at Voc. Multiplying V by I along the sweep gives the power curve, which peaks at the maximum power point (about 14 W).",
+  "description": "A 36-cell panel (Isc 1 A, Voc 21.6 V) loaded by a ramping electronic load: the current is flat (current source region) until the knee near 17 V, then collapses to zero at Voc. Multiplying V by I along the sweep gives the power curve, which peaks at the maximum power point: 16.2 W at 17.9 V and 0.90 A (a fill factor of 0.75 × 21.6 V × 1 A = 16.2 W).",
   "sim": {"dt":0.0001,"speed":0.02,"vRange":24,"simulate":{"stop":0.2,"maxStep":0.0002}},
   "parts": [
     {"id":"PV","type":"solar","pins":[[8,9],[8,13]],"p":{"isc":1,"voc":0.6,"cells":36,"g":1000,"rs":0.3,"rsh":500,"n":1.3}},
