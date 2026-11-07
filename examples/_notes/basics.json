@@ -191,7 +191,7 @@
   {
    "at": [
     17,
-    26
+    26.5
    ],
    "wrap": 28,
    "text": "C2 and R2: a fast RC (tau 20 us). The output across R2 is only large while C2 is still charging, right after an edge."
@@ -226,11 +226,19 @@
  "rlc-damping-comparison": [
   {
    "at": [
-    41,
-    9
+    39.6,
+    9.1
    ],
-   "wrap": 88,
-   "text": "WHAT IT DOES: shows the three ways a coil and a capacitor in series can answer a sudden step of voltage: ring and overshoot, creep slowly, or arrive as fast as possible without overshooting. Which one you get depends only on the size of the series resistor.\n\nHOW IT WORKS: V1 steps from 0 V to 1 V. In each branch the capacitor is charged through a resistor and a coil. The coil keeps the current flowing even after the capacitor reaches 1 V, which pushes it above 1 V (overshoot), and then the voltage rings up and down. The resistor takes energy out of that motion. With only 10 ohm (R2) little is lost, so the capacitor overshoots to 1.6 V and rings at about 5 kHz. With 100 ohm (R0) so much is lost that the capacitor just creeps up to 1 V without crossing it. At 63.2 ohm (R1), which is 2 x sqrt(L/C), the damping is critical: just enough to stop the overshoot, the fastest approach with none.\n\nWATCH: UNDERDAMPED peaks at 1.6 V after 0.1 ms and then rings. CRITDAMPED is within 1 % of 1 V after 0.21 ms with no overshoot. OVERDAMPED needs 0.42 ms to get that close.\n\nTRY: change R1 to 20. The critical branch now has too little resistance and overshoots to 1.35 V."
+   "wrap": 48,
+   "text": "WHAT IT DOES: shows the three ways a coil and a capacitor in series can answer a sudden step of voltage: ring and overshoot, creep slowly, or arrive as fast as possible without overshooting. Which one you get depends only on the size of the series resistor.\n\nHOW IT WORKS: V1 steps from 0 V to 1 V. In each branch the capacitor is charged through a resistor and a coil. The coil keeps the current flowing even after the capacitor reaches 1 V, which pushes it above 1 V (overshoot), and then the voltage rings up and down. The resistor takes energy out of that motion. With only 10 ohm (R2) little is lost, so the capacitor overshoots to 1.6 V and rings at about 5 kHz. With 100 ohm (R0) so much is lost that the capacitor just creeps up to 1 V without crossing it. At 63.2 ohm (R1), which is 2 x sqrt(L/C), the damping is critical: just enough to stop the overshoot, the fastest approach with none."
+  },
+  {
+   "at": [
+    39.6,
+    25.2
+   ],
+   "wrap": 36,
+   "text": "WATCH: UNDERDAMPED peaks at 1.6 V after 0.1 ms and then rings. CRITDAMPED is within 1 % of 1 V after 0.21 ms with no overshoot. OVERDAMPED needs 0.42 ms to get that close.\n\nTRY: change R1 to 20. The critical branch now has too little resistance and overshoots to 1.35 V."
   },
   {
    "at": [
