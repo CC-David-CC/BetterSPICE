@@ -41,7 +41,7 @@ export function vmCtl(S, o) { errAmp(S, o); pwm(S, { ...o, col: (o.col ?? 0) + 3
 /** Delay of a logic signal by an RC and a Schmitt buffer (about 80 ns). */
 export function dly(S, id, a, b, col, row) { S.R('RD' + id, a, 'DL' + id, 1000, col, row); S.C('CD' + id, 'DL' + id, 0, 100e-12, col + 0.7, row + 1.6, 'v'); G(S, 'BD' + id, 'buf_st', col + 2.2, row, ['DL' + id, b]); }
 /** Floating gate drive: isolated 10 V source between g and ref, following a 5 V logic signal (gate-drive transformer). */
-export const drv = (S, id, g, ref, x, col, row, gain = 10) => S.p(id, 'vcvs', col, row, 'r', [g, ref, x, 0], { gain });
+export const drv = (S, id, g, ref, x, col, row, gain = 2) => S.p(id, 'vcvs', col, row, 'r', [g, ref, x, 0], { gain });
 
 
 /** Tidy control strip as one rigid block (agent AP): feedback divider, error amplifier, compensation capacitor and, with o.gate, the sawtooth

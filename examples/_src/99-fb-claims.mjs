@@ -1,6 +1,9 @@
 // FB (7 November 2026): numeric checks for the circuits corrected in this round, each against a hand calculation
 // written beside it. behave.mjs merges the `checks` / `acChecks` of every generator; this file defines no circuits.
+import * as sens from './38-sensors.mjs';
+
 export default function () { /* no circuits */ }
+const keep = (mod, slug) => (mod.checks && mod.checks[slug]) || (() => []);
 
 const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
   const w = R.win(net, t0, t1), g = key === 'pp' ? w.max - w.min : key === 'pk' ? Math.max(Math.abs(w.min), Math.abs(w.max)) : w[key];
@@ -13,7 +16,7 @@ export const checks = {
   // SEPIC, continuous conduction: Vout = Vin D / (1 - D) = 9 x 0.58 / 0.42 = 12.4 V ideal; 12.2 V with the diode, DCR and switch drops
   'sepic': R => is(R, 'VOUT', 9e-3, 1e-2, 'mean', 12.2, 0.3, 'output at 58 % duty'),
   // bridge: A = 5 x 10 / 20 = 2.5 V, B = 5 x 5.3 / 15.3 = 1.732 V at 40 degrees; 3 x 0.768 = 2.30 V (2.34 V with the real NTC, 5.15 k)
-  'ntc-bridge-amplifier': R => [...is(R, 'A', 0, 2e-3, 'mean', 2.5, 0.01), ...is(R, 'B', 0, 2e-3, 'mean', 1.72, 0.03), ...is(R, 'OUT', 1e-3, 2e-3, 'mean', 2.34, 0.08)],
+  'ntc-bridge-amplifier': R => [...keep(sens, 'ntc-bridge-amplifier')(R), ...is(R, 'A', 0, 2e-3, 'mean', 2.5, 0.01), ...is(R, 'B', 0, 2e-3, 'mean', 1.72, 0.03), ...is(R, 'OUT', 1e-3, 2e-3, 'mean', 2.34, 0.08)],
   // 3.3 V lines: (3.3 - 1.9 - 0.2 buffer) / 330 = 3.6 mA in the lit LED; two LEDs in series (about 3.8 V) cannot conduct: every other LED below 20 uA
   'charlieplexing-3-pins-6-leds': R => R.each(1 / 6000, 6, (t) => { const i = [[0, 1], [1, 0], [0, 2], [2, 0], [1, 2], [2, 1]].map(([a, b]) => R.v(`I(D${a}${b})`, t)); const on = i.filter(x => x > 2e-3).length, ghost = Math.max(...i.filter(x => x <= 2e-3)); return on === 1 && ghost < 2e-5 ? undefined : `${on} LEDs on, largest other current ${ghost}`; }, { phase: 0.5, t0: 0.4e-3 }),
   // 1 V / 10 k = 0.1 mA into 10 nF for 0.5 ms: 5 V peak to peak, centred on 0 from the first cycle (C1 starts at -2.5 V)
