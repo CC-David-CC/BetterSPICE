@@ -31,7 +31,7 @@ export default function (def) {
   });
 
   def({ slug: 'overvoltage-disconnect-pmos', category: cat, name: 'Overvoltage disconnect (zener-triggered P-MOSFET switch)',
-    description: 'A 15 V Zener clamps the base of Q2; when the input exceeds about 15.7 V the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off. The input ramps 5-25 V and back: the load sees the input until the threshold, then is cut off.',
+    description: 'R2 and a 15 V Zener hold a reference at 15 V, which the base of Q2 follows through R3 (1 kΩ); when the input exceeds 15.9 V (15 V + 0.7 V + the 9 mA of base current in R3) the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off, taking about 9 mA of base current at 25 V (R3 limits it; without R3 the junction carried 1.8 A). The input ramps 5-25 V and back: the load sees the input until 15.9 V, then is cut off, and is reconnected at 15.5 V on the way down.',
     sim: SIM(5e-5, 0.1, 27, 1e-2) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.V('V1', 'vfunc', 'VIN', 0, { wave: 'triangle', freq: 10, vpp: 20, levels: 'custom', offset: 15 }, 0, 0.5);
@@ -39,7 +39,8 @@ export default function (def) {
     S.R('R1', 'G', 0, 100000, 1.3, 2.0, 'v');
     S.R('R2', 'VIN', 'BZ', 1000, 3.3, -1.3, 'v');
     S.D('Z1', 0, 'BZ', zen(15, 5), 3.3, 1.7, 'v', 'zener');
-    P(S, 'Q2', 4.5, -0.2, 'G', 'BZ', 'VIN');
+    S.R('R3', 'BZ', 'BQ', 1000, 3.9, 0.3, 'v'); // base resistor: without it the emitter-base junction sat across IN and the 15 V zener (1.8 A at 25 V)
+    P(S, 'Q2', 4.5, -0.2, 'G', 'BQ', 'VIN');
     S.R('RL', 'OUT', 0, 100, 5.4, 1.5, 'v'); S.C('C1', 'OUT', 0, 10e-6, 6.1, 1.5, 'v');
     S.v('V in', 'VIN').v('V gate', 'G').v('V out', 'OUT');
   });

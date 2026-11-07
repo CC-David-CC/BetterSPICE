@@ -2,39 +2,41 @@
   "bsc": 1,
   "name": "Overvoltage disconnect (zener-triggered P-MOSFET switch)",
   "category": "Protection",
-  "description": "A 15 V Zener clamps the base of Q2; when the input exceeds about 15.7 V the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off. The input ramps 5-25 V and back: the load sees the input until the threshold, then is cut off.",
+  "description": "R2 and a 15 V Zener hold a reference at 15 V, which the base of Q2 follows through R3 (1 kΩ); when the input exceeds 15.9 V (15 V + 0.7 V + the 9 mA of base current in R3) the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off, taking about 9 mA of base current at 25 V (R3 limits it; without R3 the junction carried 1.8 A). The input ramps 5-25 V and back: the load sees the input until 15.9 V, then is cut off, and is reconnected at 15.5 V on the way down.",
   "sim": {"dt":0.00005,"speed":0.01,"vRange":27,"simulate":{"stop":0.1,"maxStep":0.0001}},
   "parts": [
-    {"id":"V1","type":"vfunc","pins":[[8,29],[8,33]],"p":{"wave":"triangle","freq":10,"vpp":20,"levels":"custom","offset":15}},
-    {"id":"M1","type":"pmos","variant":"power","pins":[[15,29],[12,31],[15,33]],"p":{"vto":-2,"kp":0.5,"lambda":0.01,"bodyDiode":1}},
-    {"id":"R1","type":"res","pins":[[8,39],[8,43]],"p":{"r":100000}},
+    {"id":"V1","type":"vfunc","pins":[[8,19],[8,23]],"p":{"wave":"triangle","freq":10,"vpp":20,"levels":"custom","offset":15}},
+    {"id":"M1","type":"pmos","variant":"power","pins":[[15,19],[12,21],[15,23]],"p":{"vto":-2,"kp":0.5,"lambda":0.01,"bodyDiode":1}},
+    {"id":"R1","type":"res","pins":[[8,29],[8,33]],"p":{"r":100000}},
     {"id":"R2","type":"res","pins":[[14,9],[14,13]],"p":{"r":1000}},
-    {"id":"Z1","type":"diode","variant":"zener","pins":[[14,39],[14,43]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":15,"ibv":0.005}},
-    {"id":"Q2","type":"pnp","pins":[[15,19],[12,21],[15,23]],"p":{"is":1.41e-15,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
-    {"id":"RL","type":"res","pins":[[18,39],[18,43]],"p":{"r":100}},
-    {"id":"C1","type":"cap","pins":[[22,39],[22,43]],"p":{"c":0.00001}},
-    {"id":"GND1","type":"gnd","pins":[[8,33]]},
-    {"id":"GND2","type":"gnd","pins":[[8,43]]},
-    {"id":"GND3","type":"gnd","pins":[[14,39]]},
-    {"id":"GND4","type":"gnd","pins":[[18,43]]},
-    {"id":"GND5","type":"gnd","pins":[[22,43]]}
+    {"id":"Z1","type":"diode","variant":"zener","pins":[[14,33],[14,29]],"p":{"is":1e-14,"n":1.5,"rs":5,"bv":15,"ibv":0.005}},
+    {"id":"R3","type":"res","pins":[[18,9],[18,13]],"p":{"r":1000}},
+    {"id":"Q2","type":"pnp","pins":[[25,9],[22,11],[25,13]],"p":{"is":1.41e-15,"bf":180,"br":4.977,"vaf":18.7,"cje":8.06e-12,"cjc":4.95e-12}},
+    {"id":"RL","type":"res","pins":[[24,19],[24,23]],"p":{"r":100}},
+    {"id":"C1","type":"cap","pins":[[28,19],[28,23]],"p":{"c":0.00001}},
+    {"id":"GND1","type":"gnd","pins":[[8,23]]},
+    {"id":"GND2","type":"gnd","pins":[[8,33]]},
+    {"id":"GND3","type":"gnd","pins":[[14,33]]},
+    {"id":"GND4","type":"gnd","pins":[[24,23]]},
+    {"id":"GND5","type":"gnd","pins":[[28,23]]}
   ],
   "wires": [
-    [15,28,15,29], [15,28,18,28], [18,28,18,39], [18,39,22,39], [11,31,12,31], [11,31,11,39],
-    [8,39,11,39], [11,27,11,31], [11,27,16,27], [16,19,16,27], [15,19,16,19], [8,29,10,29],
-    [10,29,10,34], [10,34,15,34], [15,33,15,34], [10,26,10,29], [10,26,15,26], [15,23,15,26],
-    [10,9,10,26], [10,9,14,9], [11,13,14,13], [11,13,11,17], [11,17,11,21], [11,21,12,21],
-    [11,17,24,17], [24,17,24,46], [14,46,24,46], [14,43,14,46]
+    [18,13,20,13], [20,11,20,13], [20,11,22,11], [15,18,15,19], [15,18,24,18], [24,18,24,19],
+    [24,19,28,19], [14,13,16,13], [16,9,16,13], [16,9,18,9], [10,13,14,13], [10,13,10,29],
+    [10,29,14,29], [6,19,8,19], [6,19,6,36], [6,36,16,36], [16,29,16,36], [15,29,16,29],
+    [15,23,15,29], [8,9,8,19], [8,9,14,9], [14,7,14,9], [14,7,26,7], [26,7,26,13],
+    [25,13,26,13], [11,21,12,21], [11,21,11,26], [8,26,11,26], [8,26,8,29], [11,17,11,21],
+    [11,17,27,17], [27,9,27,17], [25,9,27,9]
   ],
   "labels": [
-    {"name":"IN","at":[8,29]},
-    {"name":"GATE","at":[12,31]},
-    {"name":"OUT","at":[15,29]}
+    {"name":"IN","at":[8,19]},
+    {"name":"GATE","at":[12,21]},
+    {"name":"OUT","at":[15,19]}
   ],
   "probes": [
-    {"label":"V in","kind":"v","at":[8,29]},
-    {"label":"V gate","kind":"v","at":[12,31]},
-    {"label":"V out","kind":"v","at":[15,29]}
+    {"label":"V in","kind":"v","at":[8,19]},
+    {"label":"V gate","kind":"v","at":[12,21]},
+    {"label":"V out","kind":"v","at":[15,19]}
   ],
   "graphics": [
     {"kind":"text","at":[27,9.5],"text":"WHAT IT DOES: connects a load to its input as long as the input is below about 16 V, and\ndisconnects it when the input goes higher, so a 5 V to 25 V sweep never reaches the load\nabove the limit.\n\nHOW IT WORKS: M1 is a P-MOSFET switch between IN and OUT. It conducts when its gate is\nlower than its source (IN) by 2 V or more. R1 pulls the gate to ground, so normally V_SG\nequals IN and M1 is fully on: OUT follows IN, 5.015 V at 5.05 V. The Zener Z1 sets the\nbase of Q2 at 15 V through R2. Q2 is a PNP whose emitter is at IN, so it stays off until\nIN is more than 0.7 V above its base, that is above about 15.7 V. Then Q2 conducts and\nconnects the gate to IN: V_SG falls to 0 and M1 turns off. The load is cut off at an\ninput of about 15.8 V going up, and reconnected at about 15.6 V going down; between\nthose points OUT is 0 V.\n\nWATCH: V in is a triangle from 5 V to 25 V every 100 ms. V out follows it to about 15.8\nV at 27 ms, drops to 0 V while V gate follows V in, and returns at 74 ms.\n\nTRY: set Z1 bv to 10 V. The cut-off moves down to 10.8 V in, with reconnection at 10.6\nV.","explain":true},

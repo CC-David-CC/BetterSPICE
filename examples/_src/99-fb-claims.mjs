@@ -14,6 +14,8 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // PNP base current at 25 V in: (25 - 0.7 - 15) V / 1 k = 9.3 mA (measured 9.0 mA), not the 1.8 A of the junction across the zener; cut-off 15.9 V rising
+  'overvoltage-disconnect-pmos': R => { const i = R.win('I(Q2.b)', 0.049, 0.051); R.logs.push(`base current at 25 V: ${(i.min * 1e3).toFixed(2)} mA`); return [...(Math.abs(i.min) > 7e-3 && Math.abs(i.min) < 11e-3 ? [] : [`Q2 base current ${i.min} A at the 25 V peak, expected about 9 mA`]), ...is(R, 'OUT', 0.049, 0.051, 'max', 0, 0.01, 'load cut off at the peak')]; },
   // a totem pole cannot go below 0 V (the pull-down transistor clamps it): no undershoot, which the trapezoidal rule rang to -1.5 V
   'ttl-nand-gate-discrete': R => [...keep(fam, 'ttl-nand-gate-discrete')(R), ...is(R, 'Y', 0, 4e-3, 'min', 0.02, 0.05, 'output low level, no undershoot')],
   // OUT is the inverted copy of IN: it falls 0.74 us after IN rises and rises 0.38 us after IN falls (LED filter 25 ns, tp 48 ns; measured, the real part is about 50 ns)

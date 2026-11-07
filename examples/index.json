@@ -2964,7 +2964,7 @@
     "family": "protection",
     "slug": "overvoltage-disconnect-pmos",
     "name": "Overvoltage disconnect (zener-triggered P-MOSFET switch)",
-    "description": "A 15 V Zener clamps the base of Q2; when the input exceeds about 15.7 V the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off. The input ramps 5-25 V and back: the load sees the input until the threshold, then is cut off.",
+    "description": "R2 and a 15 V Zener hold a reference at 15 V, which the base of Q2 follows through R3 (1 kΩ); when the input exceeds 15.9 V (15 V + 0.7 V + the 9 mA of base current in R3) the PNP turns on, pulls the gate of the series P-MOSFET up to the input and switches it off, taking about 9 mA of base current at 25 V (R3 limits it; without R3 the junction carried 1.8 A). The input ramps 5-25 V and back: the load sees the input until 15.9 V, then is cut off, and is reconnected at 15.5 V on the way down.",
     "file": "protection/overvoltage-disconnect-pmos.bsc"
   },
   {
