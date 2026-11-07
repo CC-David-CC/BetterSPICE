@@ -2,13 +2,13 @@
   "bsc": 1,
   "name": "Integrator: square in, triangle out",
   "category": "Op-amp circuits",
-  "description": "The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets.",
-  "sim": {"dt":0.000001,"speed":0.002,"vRange":4,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":1,"fStop":1000000,"ppd":20}},
+  "description": "The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets; it limits the gain at low frequency to RP/RIN = 100 (+40 dB, corner 16 Hz). The source is a piecewise-linear square that is 0 V at t = 0, so the operating point is 0 V (a pulse that starts at −1 V would saturate the op-amp through that 100× DC gain), and C1 starts charged to the mid-point of the triangle.",
+  "sim": {"dt":0.000001,"speed":0.002,"vRange":4,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":1,"fStop":100000,"ppd":20}},
   "parts": [
-    {"id":"V1","type":"vpulse","pins":[[2,8],[2,12]],"p":{"v1":-1,"v2":1,"width":0.0005,"period":0.001,"rise":0.000001,"fall":0.000001}},
+    {"id":"V1","type":"vpwl","pins":[[2,8],[2,12]],"p":{"points":[[0,0],[0.000001,1],[0.0005,1],[0.000501,-1],[0.001,-1],[0.001001,1]],"r":0.000001}},
     {"id":"RIN","type":"res","pins":[[5,7],[9,7]],"p":{"r":10000}},
     {"id":"U1","type":"opamp","variant":"3pin","pins":[[14,9],[14,7],[20,8]],"p":{"gain":200000,"gbw":3000000,"slew":13000000,"rail":1.5,"rout":50}},
-    {"id":"C1","type":"cap","pins":[[14,4],[18,4]],"p":{"c":1e-8}},
+    {"id":"C1","type":"cap","pins":[[14,4],[18,4]],"p":{"c":1e-8,"ic":-2.5}},
     {"id":"RP","type":"res","pins":[[14,1],[18,1]],"p":{"r":1000000}},
     {"id":"GND1","type":"gnd","pins":[[8,13]]}
   ],

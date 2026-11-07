@@ -70,14 +70,14 @@ export default function (def) {
   });
 
   def({ slug: 'integrator', category: cat, name: 'Integrator: square in, triangle out',
-    description: 'The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets.',
-    sim: S(2e-3, 4, 0.01) }, c => {
-    vert(c, 'V1', 'vpulse', 2, 7, 13, { v1: -1, v2: 1, width: 5e-4, period: 1e-3, rise: 1e-6, fall: 1e-6 });
+    description: 'The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets; it limits the gain at low frequency to RP/RIN = 100 (+40 dB, corner 16 Hz). The source is a piecewise-linear square that is 0 V at t = 0, so the operating point is 0 V (a pulse that starts at −1 V would saturate the op-amp through that 100× DC gain), and C1 starts charged to the mid-point of the triangle.',
+    sim: { ...S(2e-3, 4, 0.01), ac: { source: 'V1', fStart: 1, fStop: 1e5, ppd: 20 } } }, c => {
+    vert(c, 'V1', 'vpwl', 2, 7, 13, { points: [[0, 0], [1e-6, 1], [5e-4, 1], [5.01e-4, -1], [1e-3, -1], [1.001e-3, 1]], r: 1e-6 });
     horz(c, 'RIN', 'res', 7, 2, 12, { r: 10000 });
     c.sym('U1', 'opamp', [17, 8], 'r', OA3, '3pin');
     c.wire([12, 7], [14, 7]);
     c.wire([12, 7], [12, 4], [12, 1]);
-    horz(c, 'C1', 'cap', 4, 12, 20, { c: 10e-9 });
+    horz(c, 'C1', 'cap', 4, 12, 20, { c: 10e-9, ic: -2.5 });
     horz(c, 'RP', 'res', 1, 12, 20, { r: 1e6 });
     c.wire([20, 1], [20, 4], [20, 8]);
     c.wire([20, 8], [24, 8]);

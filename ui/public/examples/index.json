@@ -972,7 +972,7 @@
     "family": "analog",
     "slug": "integrator",
     "name": "Integrator: square in, triangle out",
-    "description": "The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets.",
+    "description": "The capacitor current equals V in / RIN, so the output ramps at −V in/(RIN·C1): a ±1 V, 1 kHz square becomes a 5 V peak-to-peak triangle. RP (1 MΩ) stops the output drifting into the rail from tiny offsets; it limits the gain at low frequency to RP/RIN = 100 (+40 dB, corner 16 Hz). The source is a piecewise-linear square that is 0 V at t = 0, so the operating point is 0 V (a pulse that starts at −1 V would saturate the op-amp through that 100× DC gain), and C1 starts charged to the mid-point of the triangle.",
     "file": "op-amp-circuits/integrator.bsc"
   },
   {

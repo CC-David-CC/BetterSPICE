@@ -3,7 +3,7 @@
   "name": "Transistor astable multivibrator",
   "category": "Oscillators",
   "description": "Two cross-coupled NPN stages: each collector drives the other base through a 1 µF capacitor that recharges through 47 kΩ. The transistors take turns conducting for about 0.69·R·C ≈ 33 and 35 ms (the base resistors are 47 kΩ and 51 kΩ), so the two collectors give complementary square waves at about 15 Hz ideal, 14.2 Hz measured (the 0.65 V base-emitter drop at a 5 V supply lengthens each half-period).",
-  "sim": {"dt":0.00005,"speed":0.05,"vRange":6,"simulate":{"stop":0.4,"maxStep":0.0001}},
+  "sim": {"dt":0.00005,"speed":0.05,"vRange":6,"simulate":{"stop":0.4,"maxStep":0.0001,"method":"gear"}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[8,19],[8,23]],"p":{"v":5}},
     {"id":"RC1","type":"res","pins":[[8,9],[8,13]],"p":{"r":470}},
