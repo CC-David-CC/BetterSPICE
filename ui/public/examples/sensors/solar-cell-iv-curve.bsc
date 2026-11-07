@@ -22,7 +22,7 @@
   ],
   "graphics": [
     {"kind":"text","at":[-8.91,11.36],"text":"WHAT IT DOES: plots how much current a solar cell delivers at each output\nvoltage, from short circuit to open circuit, to find where it delivers most\npower.\n\nHOW IT WORKS: a solar cell is a current source (set by the light) with a diode\nacross it. VT sweeps the cell's terminal voltage from 0 V up to 0.65 V. At low\nvoltage the diode carries nothing, so all of the light current reaches the\noutput: about 100 mA, the short-circuit current. As the voltage approaches 0.5 V\nthe diode starts to conduct and takes more and more of the current, which makes\nthe curve bend at the knee. At 0.6 V the diode takes it all and the output\ncurrent is zero, the open-circuit voltage. Power is voltage x current. At low\nvoltage it is limited by the voltage, near the knee the falling current limits\nit, so there is a peak between, the maximum power point. MPPT converters hold\nthe cell right there.\n\nWATCH: I source is 99 to 100 mA up to 0.4 V, 92 mA at 0.50 V, 53 mA at 0.57 V\nand 0 at about 0.6 V. The power is 43 mW at 0.44 V, 46 mW at 0.51 V (90 mA) and\n39 mW at 0.55 V, so the maximum power point is near 0.5 V.\n\nTRY: set SC's isc to 0.05, half the light. The current at 0.2 V falls from 100\nmA to 50 mA.","explain":true},
-    {"kind":"text","at":[14.93,15.47],"text":"SC is the\ncell: a\ncurrent source\nset by the\nlight, with a\ndiode across\nit.","explain":true},
+    {"kind":"text","at":[14.9,16],"text":"SC is the\ncell: a\ncurrent source\nset by the\nlight, with a\ndiode across\nit.","explain":true},
     {"kind":"text","at":[20.35,11.08],"text":"VT sweeps the cell's\nvoltage from 0 V to 0.65\nV so the current at each\nvoltage is plotted.","explain":true}
   ]
 }

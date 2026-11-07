@@ -38,6 +38,6 @@
     {"kind":"text","at":[10.8,5.58],"text":"RNTC and R1\ndivide VT. As\nRNTC warms, V\nsense rises.","explain":true},
     {"kind":"text","at":[-2.91,10.58],"text":"VT is a slow\nramp standing\nin for\ntemperature.","explain":true},
     {"kind":"text","at":[11.75,18.66],"text":"U1 compares V sense with\nthe 2.5 V reference and\nhas 0.2 V of hysteresis.","explain":true},
-    {"kind":"text","at":[23.37,16.13],"text":"The fan LED and\nits resistor.","explain":true}
+    {"kind":"text","at":[24.9,18.6],"text":"The fan LED and\nits resistor stand\nfor the fan: lit\nwhile the\nthermostat has\nswitched it on.","explain":true}
   ]
 }

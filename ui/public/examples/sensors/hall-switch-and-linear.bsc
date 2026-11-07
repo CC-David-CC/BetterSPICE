@@ -33,7 +33,7 @@
   "graphics": [
     {"kind":"text","at":[0.27,-10.83],"text":"WHAT IT DOES: shows two kinds of Hall sensor reacting to the same magnet: one that gives a\nyes or no, and one that gives a voltage in proportion to the magnetic field.\n\nHOW IT WORKS: a Hall sensor makes a voltage when a magnetic field passes through it. Both\nsensors see 15 mT (the b parameter). U1 is a switch: when the field rises above its\noperate point, 10 mT, its open-drain output turns on and pulls OUT to ground, otherwise\nRPU holds OUT at 5 V. With OUT low, current flows from 5 V through RL and the LED D1 into\nU1, so the LED lights. U1 only lets go again when the field falls below 7 mT. The gap\nbetween 10 mT and 7 mT is hysteresis, and it stops the output flickering when the magnet\nsits near the threshold. U2 is linear: its output rests at 2.5 V and moves 14 mV for every\nmT, so at 15 mT it reads 2.5 V + 0.21 V.\n\nWATCH: Switch out is low at 0.09 V and I LED is 3.1 mA, because 15 mT is above 10 mT.\nLinear out is 2.707 V.\n\nTRY: set b to 5 on both parts. U1 releases, so Switch out goes to 5 V and the LED goes\nout, and Linear out falls to 2.57 V (2.5 V + 5 x 14 mV).","explain":true},
     {"kind":"text","at":[2.35,5.08],"text":"U1 is the switch\ntype. RPU holds\nOUT high until U1\npulls it low.","explain":true},
-    {"kind":"text","at":[21.27,11.53],"text":"The LED lights when U1\npulls OUT low. RL limits\nits current.","explain":true},
+    {"kind":"text","at":[21.3,12],"text":"The LED lights when U1\npulls OUT low. RL limits\nits current.","explain":true},
     {"kind":"text","at":[37.8,2.24],"text":"U2 is the linear\ntype. RLD is a\nload. Its voltage\nfollows the\nfield: 14 mV per\nmT around 2.5 V.","explain":true}
   ]
 }
