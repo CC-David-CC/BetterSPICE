@@ -136,6 +136,25 @@ pub fn cancel() -> bool {
 /// worker process, or are refused when there is none. It used to look cancelled, and the next Simulate hung for good.
 static STUCK: AtomicBool = AtomicBool::new(false);
 
+/// STUCK because ngspice called its exit handler (a fatal error in a netlist it could not even parse, such as an
+/// undefined parameter in a subcircuit header: the raw 74HC00 text), not because a run would not stop.
+static FATAL: AtomicBool = AtomicBool::new(false);
+
+/// After a deck made ngspice call its exit handler the library refuses every command ("cannot recover and awaits to be
+/// reset or detached"). `ngSpice_Reset` does not bring it back (ngspice 47: the next command is an access violation, or
+/// the refusal stays), and a command sent anyway killed the process (0xC0000374 heap corruption, 0xC0000005) in about half
+/// of the attempts: the converted retry of a model whose raw text failed took the whole run down. This process's ngspice
+/// is therefore given up like one that cannot be stopped ([`STUCK`]): later runs go to a worker process, which ends after
+/// answering and is replaced; with no worker a clear error says what to do. True when ngspice had exited.
+fn retire_after_fatal() -> bool {
+    let fatal = shared().exited.lock().map(|mut e| e.take().is_some()).unwrap_or(false);
+    if fatal {
+        FATAL.store(true, Ordering::SeqCst);
+        STUCK.store(true, Ordering::SeqCst);
+    }
+    fatal
+}
+
 /// True when this process's ngspice is stuck in a run it could not stop (see [`STUCK`]): one processor core stays busy
 /// until the process ends. The desktop app can show it.
 pub fn is_stuck() -> bool {
@@ -160,6 +179,13 @@ fn stuck_note() -> &'static str {
 
 /// [`STUCK`] as an error, for callers that need this process's ngspice.
 fn stuck_err() -> NgError {
+    if FATAL.load(Ordering::SeqCst) {
+        return err(
+            "NG_RUN",
+            "ngspice stopped after a fatal error in an earlier netlist (it cannot recover) and cannot run another in this process.",
+            "Restart the program to simulate again (save first). The model or circuit whose text ngspice could not read is named in the earlier error.",
+        );
+    }
     err(
         "NG_RUN",
         "ngspice is still busy with a run it could not stop, so it cannot start another in this process.",
@@ -923,6 +949,8 @@ impl Session {
         let rc = unsafe { (self.ng.circ)(ptrs.as_mut_ptr()) };
         let out = self.take_output();
         let errs = error_reasons(&out);
+        // (the deck's own error below is returned as before; what changes is the run after it)
+        retire_after_fatal();
         if rc != 0 || !errs.is_empty() {
             return Err(NgError {
                 code: "NG_NETLIST",
@@ -948,6 +976,7 @@ impl Session {
     fn check_run_output(&mut self) -> Result<(), NgError> {
         let out = self.take_output();
         let errs = error_reasons(&out);
+        retire_after_fatal();
         if !errs.is_empty() {
             return Err(NgError {
                 code: "NG_RUN",
