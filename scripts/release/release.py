@@ -7,6 +7,7 @@
   publish --version V --commit C --dir DIR [--notes-file F] [--prerelease] [--dry-run]
                           one release, tag betterspice-v<V>: every package found in DIR, app.json and its signature, checked by
                           name against the rules below. A draft until everything has arrived.
+  add --version V --commit C --dir DIR   more packages on a release that is out, and a new signed app.json listing everything in DIR
   delete --tag T          a release and its tag (update test builds)
   list                    the releases on the server
 
@@ -155,6 +156,44 @@ def cmd_publish(a):
     return 0
 
 
+def cmd_add(a):
+    """More packages on a release that is out: the new files first, then a new signed app.json that lists everything in DIR."""
+    tok = write_token()
+    rel = next((r for r in releases(tok) if r['tag_name'] == TAG + a.version), None)
+    if not rel:
+        sys.exit(f'no release {TAG + a.version}')
+    notes = open(a.notes_file, encoding='utf-8').read().strip() if a.notes_file else a.notes
+    m = manifest(a.version, a.commit[:8], a.dir, notes, a.min_from)
+    have = {x['name']: x for x in rel['assets']}
+    up = f"{UPLOADS}/repos/{REPO}/releases/{rel['id']}/assets?name="
+    for p in m['packages']:
+        if p['asset'] in have:
+            if have[p['asset']]['size'] != p['size']:
+                sys.exit(f"{p['asset']} is on the release with another size: not replaced")
+            continue
+        path = os.path.join(a.dir, p['asset'])
+        print(f"uploading {p['asset']} ({p['size'] / 1e6:.1f} MB) ...", flush=True)
+        with open(path, 'rb') as fh:
+            call('POST', up + urllib.parse.quote(p['asset']), tok, fh, 'application/octet-stream', timeout=7200, size=os.path.getsize(path))
+    work = os.path.join(a.dir, '.publish')
+    os.makedirs(work, exist_ok=True)
+    mpath = os.path.join(work, 'app.json')
+    with open(mpath, 'wb') as f:
+        f.write(json.dumps(m, indent=2).encode())
+    sig = sign(a.bs_patch, mpath)
+    # the signature goes last: until then a copy checking finds no signature pair and skips this release for a moment
+    for n in ('app.json.sig', 'app.json', 'SHA256SUMS.txt'):
+        if n in have:
+            call('DELETE', f"{API}/repos/{REPO}/releases/assets/{have[n]['id']}", tok)
+    call('POST', up + 'SHA256SUMS.txt', tok, ('\n'.join(f"{p['sha256']}  {p['asset']}" for p in m['packages']) + '\n').encode(), 'text/plain')
+    call('POST', up + 'app.json', tok, open(mpath, 'rb').read())
+    call('POST', up + 'app.json.sig', tok, sig.encode(), 'text/plain')
+    os.remove(mpath)
+    os.rmdir(work)
+    print(f"{TAG + a.version}: {len(m['packages'])} packages + app.json + signature")
+    return 0
+
+
 def releases(tok):
     return call('GET', f'{API}/repos/{REPO}/releases?per_page=100', tok)
 
@@ -193,11 +232,19 @@ def main():
     p.add_argument('--bs-patch', default='bs-patch')
     p.add_argument('--prerelease', action='store_true')
     p.add_argument('--dry-run', action='store_true')
+    q = sub.add_parser('add')
+    q.add_argument('--version', required=True)
+    q.add_argument('--commit', required=True)
+    q.add_argument('--dir', required=True)
+    q.add_argument('--min-from', default='0.2.0')
+    q.add_argument('--notes', default='')
+    q.add_argument('--notes-file', default='')
+    q.add_argument('--bs-patch', default='bs-patch')
     d = sub.add_parser('delete')
     d.add_argument('--tag', required=True)
     sub.add_parser('list')
     a = ap.parse_args()
-    return {'stage': cmd_stage, 'publish': cmd_publish, 'delete': cmd_delete, 'list': cmd_list}[a.cmd](a) or 0
+    return {'stage': cmd_stage, 'publish': cmd_publish, 'add': cmd_add, 'delete': cmd_delete, 'list': cmd_list}[a.cmd](a) or 0
 
 
 if __name__ == '__main__':

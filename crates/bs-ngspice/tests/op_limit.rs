@@ -27,6 +27,8 @@ fn an_operating_point_that_never_ends_stops_with_a_clear_message() {
     let r = rx.recv_timeout(Duration::from_secs(60)).expect("no answer: the operating point has no time limit");
     match r {
         Ok(()) => eprintln!("this ngspice converged on the deck; nothing to test"),
+        // the Mac build of ngspice gives up on this deck at once ("singular matrix") instead of running on
+        Err(e) if e.code == "NG_RUN" && t0.elapsed() < Duration::from_secs(3) => eprintln!("this ngspice failed on the deck at once ({}); nothing to test", e.message),
         Err(e) => {
             assert_eq!(e.code, "NG_OP_STALLED", "{e:?}");
             assert!(e.message.contains("operating point") && e.message.contains("3 s"), "{e:?}");

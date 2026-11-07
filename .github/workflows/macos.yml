@@ -9,6 +9,10 @@ on:
         description: Run the engine tests
         type: boolean
         default: true
+      update_test:
+        description: Install an older build and let it update itself from the newest published release
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -83,11 +87,11 @@ jobs:
           ls "$APP/Contents/MacOS" "$APP/Contents/Resources"
           test -f "$APP/Contents/Resources/vendor/ngspice/bin/libngspice.dylib"
           "$APP/Contents/MacOS/bspice" --version
-          EX=$(find "$APP/Contents/Resources/examples" -name '*.bsc' | head -1)
+          EX=$(find "$APP/Contents/Resources/examples" -name '*.bsc' -print -quit)
           BSPICE_PORT=1 "$APP/Contents/MacOS/bspice" tran "$EX" | tail -3 || true
           # a normal start: is there a window, does the app stay up?
           mkdir -p shots
-          BSPICE_PORT=1 "$APP/Contents/MacOS/betterspice" > shots/app.log 2>&1 &
+          "$APP/Contents/MacOS/betterspice" > shots/app.log 2>&1 &
           PID=$!
           sleep 25
           kill -0 $PID && echo "the app is still running after 25 s" || echo "THE APP EXITED"
@@ -95,7 +99,7 @@ jobs:
           kill $PID || true
           tail -20 shots/app.log
           # the update path as the app itself runs it (no token here: it should say so and close)
-          BS_UPDATE_AUTOTEST=$PWD/shots/autotest.txt BSPICE_PORT=1 "$APP/Contents/MacOS/betterspice" > /dev/null 2>&1 &
+          BS_UPDATE_AUTOTEST=$PWD/shots/autotest.txt "$APP/Contents/MacOS/betterspice" > /dev/null 2>&1 &
           PID=$!
           sleep 30
           kill $PID 2>/dev/null || true
@@ -108,6 +112,34 @@ jobs:
           cp target/release/bundle/dmg/*.dmg "dist/BetterSPICE-$V-macOS-arm64.dmg"
           (cd dist && shasum -a 256 * | tee SHA256SUMS.txt)
           ls -la dist
+      - name: Update test, an older build updates itself from the newest release
+        if: inputs.update_test
+        env:
+          BS_UPDATE_TOKEN: ${{ github.token }}
+          CI: 'true'
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          OLD=0.2.1
+          sed -i '' "0,/^version = \"$V\"/s//version = \"$OLD\"/" Cargo.toml 2>/dev/null || sed -i '' "s/^version = \"$V\"/version = \"$OLD\"/" Cargo.toml
+          sed -i '' "s/\"version\": \"$V\"/\"version\": \"$OLD\"/" src-tauri/tauri.conf.json
+          (cd src-tauri && ../ui/node_modules/.bin/tauri build --bundles app --config tauri.bundle.json --config tauri.update.json 2>&1 | tail -3)
+          git checkout -- Cargo.toml Cargo.lock src-tauri/tauri.conf.json
+          mkdir -p "$HOME/Applications"
+          rm -rf "$HOME/Applications/BetterSPICE.app"
+          cp -R target/release/bundle/macos/BetterSPICE.app "$HOME/Applications/"
+          INST="$HOME/Applications/BetterSPICE.app"
+          defaults read "$INST/Contents/Info" CFBundleShortVersionString
+          mkdir -p shots
+          LOG=$PWD/shots/update-test.txt
+          rm -f "$LOG"
+          BS_UPDATE_AUTOTEST=$LOG "$INST/Contents/MacOS/betterspice" > shots/update-app.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "restarted as" "$LOG" 2>/dev/null && break; grep -q "^failed" "$LOG" 2>/dev/null && break; sleep 5; done
+          cat "$LOG" || true
+          echo "installed now: $(defaults read "$INST/Contents/Info" CFBundleShortVersionString)"
+          codesign --verify --deep --strict "$INST" && echo "signature of the updated app holds"
+          ls -a "$HOME/Applications"
+          pkill -f "$INST/Contents/MacOS/betterspice" || true
+          grep -q "restarted as $V" "$LOG"
       - uses: actions/upload-artifact@v4
         with:
           name: BetterSPICE-macOS-arm64
