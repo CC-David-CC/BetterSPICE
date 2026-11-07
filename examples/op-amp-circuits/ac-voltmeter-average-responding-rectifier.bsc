@@ -50,9 +50,9 @@
     {"label":"V dc","kind":"v","at":[54,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[12.5,12.5],"text":"U1, D1, D2, R1..R4: precision full-\nwave rectifier; no diode drop, so\nsmall signals are not lost.","explain":true},
-    {"kind":"text","at":[36,28],"text":"R6 and C1 (10 kohm, 2.2 uF)\naverage the rectified wave (RC =\n22 ms).","explain":true},
-    {"kind":"text","at":[38.5,12],"text":"U3: gain 1 + RF / RG = 1.11,\nso the mean reads as the RMS\nof a sine.","explain":true},
-    {"kind":"text","at":[21,28],"text":"Mean of |sin| is 0.637 Vp = 1.273 V for Vp = 2 V; times\n1.1107\n= 1.414 V = Vp / sqrt(2). The filter has a 22 ms time\nconstant.","explain":true}
+    {"kind":"text","at":[-1.5,21.5],"text":"WHAT IT DOES: measures the size of an AC signal and shows it as a steady DC\nvoltage equal to the signal's RMS value (the DC level that would heat a\nresistor as much). A 2 V peak, 1 kHz sine reads 1.414 V.\n\nHOW IT WORKS: in three steps. The rectifier (U1 and U2) flips every negative\nhalf-cycle upside down, so everything is positive and the output is the\nabsolute value of the input. The diodes sit inside the op-amps' feedback\nloops, so the op-amp makes up for their 0.6 V drop and small signals are not\nlost. Next R6 and C1 smooth the humps. Their time constant, 22 ms, is far\nlonger than the 0.5 ms between humps, so C1 cannot follow each one and\nsettles at the average, 0.637 x the peak = 1.273 V. Finally U3 amplifies by\n1+RF/RG = 1.1107. For a sine the RMS is 1.1107 times its average, so the\noutput reads the RMS: 1.414 V.\n\nWATCH: V rect is a train of positive humps up to 2 V, V avg is almost flat\nat 1.27 V, V dc is 1.414 V.\n\nTRY: change V1 to a square wave of +2 V and -2 V (true RMS 2 V). The meter\nnow reads 2.22 V, 11 % too high: it averages and then assumes the wave is a\nsine, so only sines read true.","explain":true},
+    {"kind":"text","at":[1,7.5],"text":"Precision rectifier: U1\nconducts the moment the input\nleaves 0 V, with D1 and D2\nsteering the current by the\ninput's sign, and U2 combines\nthat with the original so that\nboth half-cycles come out\npositive.","explain":true},
+    {"kind":"text","at":[38.5,3.5],"text":"U3 calibrates: it scales\nthe average up by 1.11 so\nthat the reading equals\nRMS for a sine.","explain":true},
+    {"kind":"text","at":[36,28.5],"text":"R6 and C1 average the\nrectified wave. C1 is too\nslow to follow each hump (22\nms against 0.5 ms), so its\nvoltage settles at the mean.","explain":true}
   ]
 }

@@ -23,6 +23,8 @@
     {"label":"I LED","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,15],"text":"P1 makes a variable voltage at WIPER: pos 0 is 9 V, pos 1 is\nground. At pos 0.7 WIPER is 2.07 V and only 0.3 mA reaches the\nLED through R1, so it is dim. At pos 0.1 it is 4.7 mA; above\npos 0.85 the LED is dark.","explain":true}
+    {"kind":"text","at":[4,-11.5],"text":"WHAT IT DOES: P1 is a knob that can pick any voltage between 9 V and 0 V. Here that\nvoltage runs an LED through a resistor, so turning the knob dims or brightens the LED.\n\nHOW IT WORKS: the 10 kohm body of P1 is connected between the 9 V supply and ground. A\nsliding contact, the wiper, touches the body at some point along its length and picks up\nthe voltage there. At pos 0 the wiper is at the 9 V end, at pos 1 it is at the ground\nend, and in between it is proportionally lower. The wiper feeds R1 and the green LED D1.\nAn LED does not conduct until its voltage is about 1.9 V, so what matters is how far the\nwiper is above that: R1 turns the extra voltage into LED current. Moving the wiper\ntoward ground lowers its voltage, which lowers the current and the brightness. Above\nabout pos 0.85 the wiper is too low for the LED to turn on at all.\n\nWATCH: at pos 0.7 the wiper is at 2.07 V and the LED current is 0.31 mA (very dim). At\npos 0.5 the wiper is 2.3 V and the current is 0.87 mA. At pos 0.1 the wiper is 3.7 V and\nthe current is 4.7 mA.\n\nTRY: set P1's pos to 0.1. The LED current rises from 0.31 mA to 4.7 mA, and the LED is\nmuch brighter. At pos 0 it is 17.8 mA.","explain":true},
+    {"kind":"text","at":[21,5],"text":"P1 spreads the 9 V along its\nlength. The wiper (the arrow)\ntakes the voltage from the point\nyou choose, pos 0 near the 9 V end\nand pos 1 near ground.","explain":true},
+    {"kind":"text","at":[21,9.5],"text":"R1 limits the LED's current. D1\nonly lights once the wiper is\nabove its turn-on voltage of about\n1.9 V.","explain":true}
   ]
 }

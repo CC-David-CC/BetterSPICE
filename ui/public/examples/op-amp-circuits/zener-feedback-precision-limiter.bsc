@@ -28,7 +28,7 @@
     {"label":"V out","kind":"v","at":[26,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[9,16],"text":"U1 inverts with gain -RF / R1 = -2. Z1\nand Z2 (5.1 V) back to back across RF\nclamp OUT near +-5.9 V.","explain":true},
-    {"kind":"text","at":[9,25],"text":"Linear up to about 3 V of input; beyond that the zeners\nclamp\nthe output near +-5.9 V (Vz 5.1 V + one forward drop).","explain":true}
+    {"kind":"text","at":[8,-7.8],"text":"WHAT IT DOES: amplifies and inverts the input by 2, but never lets the output go beyond\nabout +5.9 V or -5.9 V. A 5 V peak input (which would give 10 V peaks) is flattened on\nboth peaks.\n\nHOW IT WORKS: R1 (10k) and RF (20k) make an inverting amplifier: the op-amp holds its -\ninput at 0 V, so the current from IN through R1 has to flow through RF, and OUT = -2 x\nIN. Two zener diodes (5.1 V) are wired back to back, in series, across RF. A zener\nblocks current in both directions until the voltage across it reaches its breakdown\nvoltage; the second one of the pair is forward-biased and drops about 0.8 V. So the pair\nis off until about 5.1+0.8 = 5.9 V is across it. Below that the zeners do nothing and\nthe gain is -2. When OUT would go further, the zeners start to conduct and take the\nextra current that RF cannot carry, with hardly any more voltage across them, so OUT\nstops at 5.9 V. They sit inside the feedback loop, so the op-amp, with its low output\nresistance, holds the limit firmly.\n\nWATCH: V in is a 5 V peak sine. V out follows -2 x V in until it reaches 5.9 V (when V\nin reaches about 3 V), then stays flat at +5.9 V or -5.9 V for the rest of each peak.\n\nTRY: set V1 amplitude to 1 V. The output is only 2 V peak, below the limit, so it is a\nclean inverted sine at twice the size.","explain":true},
+    {"kind":"text","at":[12.8,10.2],"text":"Z1 and Z2 set the limit:\nthe pair only conducts\nwhen OUT is about 5.9 V\nfrom the - input. Below\nthat it is invisible.","explain":true}
   ]
 }

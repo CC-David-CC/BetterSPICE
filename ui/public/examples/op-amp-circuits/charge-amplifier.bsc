@@ -26,7 +26,8 @@
     {"label":"V out","kind":"v","at":[26,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[10.5,18],"text":"CS (100 pF) is the sensor: the 1\nV step of V1 pushes 100 pC into\nU1's virtual ground.","explain":true},
-    {"kind":"text","at":[27.5,19],"text":"CF (1 nF) collects that charge:\nOUT = -Q / CF. RF (10 Mohm) bleeds\nCF with tau = 10 ms.","explain":true}
+    {"kind":"text","at":[1.5,5],"text":"WHAT IT DOES: turns a packet of charge from a capacitive\nsensor (a piezo, for example) into a voltage. Here a 1 V step\nacross CS moves 100 pC of charge, and OUT jumps by -0.1 V.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the 1 V\nstep lands entirely across CS and pushes Q = 100 pF x 1 V =\n100 pC through it. That charge cannot enter the op-amp, so it\nends up on CF, and a capacitor's voltage is its charge divided\nby its size: 100 pC/1 nF = 0.1 V. OUT goes to -0.1 V, whatever\ncable or other capacitance is at the input. RF is there so\nthat the output does not drift away forever: it lets the\ncharge on CF leak off, with a time constant RF x CF = 10 ms,\nso the signal slowly returns to 0. That sets the lowest\nfrequency the circuit can follow.\n\nWATCH: at 2 ms OUT drops to -0.1 V and then creeps back toward\n0 (-0.037 V at 12 ms). When V1 falls again at 27 ms the charge\ngoes back, OUT jumps up by 0.1 V to +0.09 V and also decays.\n\nTRY: change CF to 2 nF. The same charge now makes only half\nthe voltage: OUT steps to -0.05 V.","explain":true},
+    {"kind":"text","at":[-0.5,20.5],"text":"CS is the sensor. A step\nacross it forces a packet\nof charge into the\ncircuit.","explain":true},
+    {"kind":"text","at":[27.5,15],"text":"CF collects that charge and\nturns it into a voltage. RF\nslowly drains CF so the output\ncannot drift.","explain":true}
   ]
 }

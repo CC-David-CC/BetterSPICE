@@ -47,9 +47,10 @@
     {"label":"V mid","kind":"v","at":[14,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,33],"text":"Phase 1 (0-5 ms): the op-amp sources 50 mA into RD. Phase 2: it sinks 50 mA from RU. V out stays at 6 V."},
-    {"kind":"text","at":[17.5,11],"text":"R1 and R2 halve the 12 V\nsupply: MID is 6 V. C1\nsmooths it.","explain":true},
-    {"kind":"text","at":[26.5,9.5],"text":"U1 is a follower that can source\nand sink current, so OUT is a low-\nimpedance 6 V ground.","explain":true},
-    {"kind":"text","at":[40,25.5],"text":"SD and RD pull 50 mA from OUT to\nground in phase 1, SU and RU push 50\nmA into it in phase 2.","explain":true}
+    {"kind":"text","at":[8,-3.3],"text":"WHAT IT DOES: makes a \"ground\" halfway between a single 12 V supply and 0 V, a 6 V point\nthat can both supply and absorb large currents, which a plain resistor divider cannot.\n\nHOW IT WORKS: R1 and R2 are equal, so they divide the 12 V in half and MID sits at 6 V.\nBut at 10 kohm each, a load of a few milliamps would pull MID away. U1 is a follower:\nits output is wired to its own - input, so it keeps OUT equal to MID. If a load pulls\nOUT down, U1 sees its - input drop below MID and pushes more current out until they\nmatch; if a load pushes OUT up, U1 absorbs the excess into its 0 V supply pin. The\ndivider only has to hold U1's input, which draws nothing. For the first 5 ms SD switches\nRD (120 ohm) on, so 50 mA flows out of OUT to ground and U1 supplies it. From 5 to 10 ms\nSU switches RU on instead, so 50 mA flows into OUT from the 12 V rail and U1 absorbs it.","explain":true},
+    {"kind":"text","at":[33,-3.3],"text":"WATCH: V out stays at 6.000 V in both phases while the current in U1's\noutput reverses direction. V mid, held by the divider alone, does not\nmove either.\n\nTRY: set RD to 60 ohm. The first phase now draws 100 mA, and V out is\nstill 6.000 V.","explain":true},
+    {"kind":"text","at":[17,10.2],"text":"R1 and R2 halve the 12 V\nsupply, so MID is 6 V. C1\nkeeps it steady.","explain":true},
+    {"kind":"text","at":[22,21],"text":"U1 is a follower: it copies MID to\nOUT, but with an output that can\npush current out (source) or pull it\nin (sink). That makes OUT a\nlow-impedance 6 V ground.","explain":true},
+    {"kind":"text","at":[40,25.5],"text":"SD and RD pull 50 mA out of OUT toward\nground for the first 5 ms. SU and RU\npush 50 mA into OUT from the 12 V rail\nfor the next 5 ms. Each switch is turned\non by its own pulse (VP1, VP2).","explain":true}
   ]
 }

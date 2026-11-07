@@ -44,6 +44,7 @@
     {"label":"V low","kind":"v","at":[26,28]}
   ],
   "graphics": [
-    {"kind":"text","at":[19.5,16],"text":"UH trips when V1 is above VH (3 V), UL\nwhen it is below VL (1 V). The diodes D1\nand D2 OR the two outputs, and RL pulls\nOUT low.","explain":true}
+    {"kind":"text","at":[38,10],"text":"WHAT IT DOES: tells you when the input is outside a window of allowed values: OUT goes\nhigh whenever IN is below 1 V or above 3 V, and stays low while IN is in between. It is\nused for limit checks, such as a supply voltage that must stay within a range.\n\nHOW IT WORKS: two comparators watch IN. UH has IN on its + input and VH (3 V) on its -\ninput, so its output is high only while IN is above 3 V. UL has IN on its - input and VL\n(1 V) on its + input, so its output is high only while IN is below 1 V. The two diodes\njoin the outputs like an OR gate: whichever comparator is high pushes OUT up through its\ndiode, and the diode of the one that is low blocks the current, so a low comparator\ncannot pull OUT down. RL pulls OUT back to 0 V when both are low. OUT reaches 4.45 V\nrather than 5 V because the diode drops about 0.5 V.\n\nWATCH: V in is a triangle between 0 and 4 V at 500 Hz. V out is high from 0 V to 1 V (V\nlow is high), low from 1 V to 3 V, and high again above 3 V (V high is high), so both\nlimits are crossed in every cycle.\n\nTRY: set VH to 2.5 V and VL to 1.5 V. The window shrinks to 1 V wide, and V out is now\nhigh whenever V in is below 1.5 V or above 2.5 V.","explain":true},
+    {"kind":"text","at":[19.5,16],"text":"UH trips when IN is above VH (3 V)\nand UL when it is below VL (1 V).\nD1 and D2 combine them as an OR,\nso that OUT is high when either\none is. RL returns OUT to 0 V.","explain":true}
   ]
 }

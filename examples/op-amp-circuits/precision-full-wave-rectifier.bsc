@@ -38,7 +38,8 @@
     {"label":"V out","kind":"v","at":[43,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[14,12],"text":"U1 and D1, D2: inverting half-wave\nrectifier; the diodes are in the\nloop, so no drop.","explain":true},
-    {"kind":"text","at":[28,19.5],"text":"U2 adds the half-wave signal (R3,\ntwice the weight) and the input\n(R4): the sum is |Vin|.","explain":true}
+    {"kind":"text","at":[47,9],"text":"WHAT IT DOES: turns an AC signal into its absolute value: negative half-cycles\nare flipped upward so that OUT is always positive. It works for small signals\n(100 mV peak) where a plain diode, which needs 0.6 V to conduct, would pass\nnothing.\n\nHOW IT WORKS: stage 1 (U1, D1, D2, R1, R2) is an inverting half-wave rectifier.\nWhen IN is positive, U1's output swings negative and D1 conducts, so X follows\n-IN (gain -1, since R2 = R1). When IN is negative, U1's output swings positive,\nD2 keeps the loop closed and D1 is blocked, so X stays at 0 V. The diodes are\ninside U1's loop, so U1 just moves an extra 0.5 V to overcome them. Stage 2 (U2,\nR3, R4, R5) is a summing inverter: IN arrives with weight 1 (R3), X with weight\n2 (R4 is half of R3), and the sum is inverted: OUT = -(IN+2X). For positive IN,\nX = -IN, so OUT = IN. For negative IN, X = 0, so OUT = -IN. Either way OUT =\n|IN|.\n\nWATCH: V in is a 100 mV peak sine. V x has only negative humps (the positive\nhalf flipped) and is 0 otherwise. V out is a train of positive humps of 100 mV,\ntwo per input cycle.\n\nTRY: set V1 amplitude to 10 mV. The humps are still clean, 10 mV peak: no diode\ndrop to beat.","explain":true},
+    {"kind":"text","at":[8.5,22.5],"text":"U1 with D1 and D2 flips the\npositive half-cycles: when IN is\npositive, D1 passes U1's\ninverted output to X. D1 and D2\nare inside U1's loop, so U1\nswings an extra 0.5 V to\novercome them and X has no diode\ndrop.","explain":true},
+    {"kind":"text","at":[28,19.5],"text":"U2 adds IN (weight 1) and X\n(weight 2) and inverts the sum.\nThe double weight on X turns the\npositive half-cycles back upright\nand the negative half-cycles into\npositive ones, so OUT = |IN|.","explain":true}
   ]
 }

@@ -24,7 +24,7 @@
     {"label":"V out","kind":"v","at":[16,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[12.5,14],"text":"V1 (1 kHz) and V2 (100 kHz) in\nseries are the input.","explain":true},
-    {"kind":"text","at":[12,25],"text":"L1 in series, R1 across the output: fc = R /\n(2 pi L) = 10 kHz. 100 kHz falls to a tenth\nwhile 1 kHz passes.","explain":true}
+    {"kind":"text","at":[8,-5],"text":"WHAT IT DOES: passes a 1 kHz signal and removes the 100 kHz hash riding on it. V1 (1 kHz,\n1 V) and V2 (100 kHz, 0.5 V) are in series, so IN carries the sum.\n\nHOW IT WORKS: an inductor fights any change in its current by building a voltage across\nitself, and the faster the current tries to change the harder it fights. To an alternating\nsignal it acts like a resistor that grows with frequency (reactance 2*pi*f*L). L1 sits in\nseries and R1 is the load. At 1 kHz L1 is only 100 ohm, small next to R1 (1 kohm), so\nnearly the whole input reaches OUT. At 100 kHz L1 is 10 kohm, ten times R1, so L1 takes\nnearly all the voltage and only about a tenth is left over R1. The corner\nfc=R1/(2*pi*L1)=10 kHz is where L1 and R1 are equal: there OUT is 70 % of IN (-3 dB).\n\nWATCH: V out is a 1 kHz sine of 1.0 V peak with only a 50 mV ripple at 100 kHz (the 0.5 V\nhash cut to a tenth). In the AC sweep the gain is -3 dB at 10 kHz and -20 dB at 100 kHz.\n\nTRY: change R1 to 300 ohm. The corner moves down to R1/(2*pi*L1)=3 kHz and the 100 kHz\nhash drops to 15 mV, but the 1 kHz signal falls to 0.95 V because L1 now takes a bigger\nshare of the divider.","explain":true},
+    {"kind":"text","at":[11.5,23.5],"text":"L1 is the filter: it\npasses slow signals with\nlittle loss but resists\nfast ones.","explain":true}
   ]
 }

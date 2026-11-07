@@ -26,7 +26,8 @@
     {"label":"V out","kind":"v","at":[26,7]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,14],"text":"RS (1 kohm) in series with C1\nlimits the gain at high frequency,\nto keep the circuit from ringing.","explain":true},
-    {"kind":"text","at":[18,11.5],"text":"U1 + RF: OUT = -RF C1 dV/dt,\nthe slope of the triangle.","explain":true}
+    {"kind":"text","at":[21.5,9],"text":"WHAT IT DOES: makes an output proportional to how fast the\ninput is changing. A triangle going up and down at 4 V per ms\nbecomes a square wave of -4 V while it rises and +4 V while it\nfalls.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the\ninput voltage lands across C1 and RS. A capacitor passes a\ncurrent proportional to how fast its voltage changes: here 100\nnF x 4 V/ms = 0.4 mA while the triangle rises, and nothing\nwhen it is flat. The current cannot enter the op-amp, so it\ngoes through RF, and U1 moves OUT until RF carries it: OUT =\n-RF x current = -10k x 0.4 mA = -4 V. RS is a small resistor\nin series with the capacitor. Without it the gain would keep\ngrowing with frequency, so any fast edge or noise would make\nthe circuit ring. With RS the gain levels off at RF/RS = 10.\n\nWATCH: V out is a square wave near +/-3.95 V that flips at\neach peak of the triangle. Its edges round off slightly,\nbecause RS x C1 = 0.1 ms.\n\nTRY: change RS to 100 ohm. The output now overshoots to +/-4.4\nV at each corner, because less of the fast edge is held back.","explain":true},
+    {"kind":"text","at":[13,13],"text":"C1 turns the changing input\ninto a current. RS limits\nhow much the circuit\namplifies fast edges.","explain":true},
+    {"kind":"text","at":[22.5,1.5],"text":"RF turns the capacitor's\ncurrent back into a\nvoltage: 10 kohm x 0.4 mA\n= 4 V.","explain":true}
   ]
 }

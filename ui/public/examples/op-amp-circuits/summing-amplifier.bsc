@@ -32,6 +32,7 @@
     {"label":"V out","kind":"v","at":[26,7]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,16],"text":"R1, R2 and R3 (10 kohm) bring V1, V2 and\nV3 to the virtual ground of U1. RF (10\nkohm) makes OUT = -(V1 + V2 + V3).","explain":true}
+    {"kind":"text","at":[2,-13.4],"text":"WHAT IT DOES: adds several voltages together and inverts the sum, like the mixer in\nan audio desk. A sine (V1), a square wave (V2) and a DC level (V3) are mixed into one\noutput.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V (a virtual ground). So each source\nsees only its own 10 kohm resistor to 0 V, and pushes a current of its voltage/10k\ninto that point, regardless of the other sources. All the currents flow into the same\npoint, and the only way out is RF, which turns the total current back into a voltage\nacross itself, upside down: OUT = -RF x (V1/R1 + V2/R2 + V3/R3). With every resistor\n10 kohm, that is -(V1+V2+V3). Making one input resistor smaller gives that input a\nbigger share, because it then pushes more current for the same voltage.\n\nWATCH: V out is the sum, inverted. When the sine is at its peak and the square wave\nis high, V out reaches -2.5 V (-(1+1+0.5)). When the sine is at its bottom and the\nsquare wave is low, V out reaches +0.5 V (-(-1+0+0.5)).\n\nTRY: set R2 to 5 kohm. The square wave now counts double, so V out ranges from -3.5 V\nto +0.5 V.","explain":true},
+    {"kind":"text","at":[8,16],"text":"R1, R2 and R3 each turn a source voltage\ninto a current into the virtual ground of\nU1. RF turns the total current back into a\nvoltage. Because they all meet at one point,\nthe sources do not affect each other.","explain":true}
   ]
 }

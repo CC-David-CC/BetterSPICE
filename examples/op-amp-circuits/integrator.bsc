@@ -26,6 +26,8 @@
     {"label":"V out","kind":"v","at":[24,8]}
   ],
   "graphics": [
-    {"kind":"text","at":[3,-1.5],"text":"RIN (10 kohm) feeds a current V1 / RIN into\nC1 (10 nF), so OUT ramps -V1 / (RIN C1) = 10\nV per ms. RP keeps the output from drifting.","explain":true}
+    {"kind":"text","at":[-5.5,-11.5],"text":"WHAT IT DOES: adds up its input over time. A square wave of +1 V\nand -1 V, which is steady for half a millisecond at a time,\nturns into ramps up and down: a triangle wave 5 V peak to peak.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the input\nvoltage appears across RIN and makes a current of Vin/RIN = 1\nV/10 kohm = 0.1 mA. That current has nowhere to go but into C1,\nand a capacitor fed a steady current changes its voltage at a\nsteady rate: 0.1 mA/10 nF = 10 V per ms. The charge arrives on\nthe - side, so OUT ramps in the opposite direction to the input:\ndown while the input is +1 V, up while it is -1 V. Each half\ncycle is 0.5 ms, so each ramp is 5 V. RP (1 Mohm) lets the\ncapacitor leak slowly, which stops the tiny DC offsets from\nadding up until the output hits the supply.\n\nWATCH: OUT is a triangle with 5 V peak to peak. In the first 10\nms it is not centred on 0: the input is -1 V at the very start,\nso OUT begins pinned near +13 V and RP drains it away with a 10\nms time constant (RP x C1). It is centred after about 50 ms.\n\nTRY: change RIN to 20k. The current halves, so once the output\nhas settled the triangle is only 2.5 V peak to peak.","explain":true},
+    {"kind":"text","at":[-5.5,10.5],"text":"RIN turns the input into\na current. C1\naccumulates it, so OUT\nis a running total.","explain":true},
+    {"kind":"text","at":[13,-3.5],"text":"RP leaks the capacitor slowly\nso that an offset cannot make\nthe output climb for ever.","explain":true}
   ]
 }

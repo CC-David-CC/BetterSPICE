@@ -22,6 +22,8 @@
     {"label":"I LED","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,13],"text":"R1 drops what the LED does not take. D1 sits at about 1.86 V,\nso I = (5 - 1.86) V / 220 ohm = 14 mA. Change V1 or R1 and the\ncurrent follows.","explain":true}
+    {"kind":"text","at":[4,-9.9],"text":"WHAT IT DOES: lights an LED at a safe brightness from a 5 V supply.\n\nHOW IT WORKS: once an LED turns on it behaves almost like a fixed voltage, about 1.86 V\nfor this red one, and has hardly any resistance of its own. Connected straight to 5 V it\nwould draw as much current as the supply could give, and burn out. R1 in series prevents\nthat. It has to take whatever the LED does not: 5 V - 1.86 V = 3.14 V. By Ohm's law,\n3.14 V across 220 ohm drives 3.14/220 = 14 mA, and that same current flows through the\nLED. A bigger R1 gives less current and a dimmer LED.\n\nWATCH: V LED stays at 1.86 V and I LED is 14.3 mA. The other 3.14 V is across R1.\n\nTRY: change R1 to 1k. Now 3.1 V across 1 kohm gives only 3.2 mA: a dimmer LED. Changing\nR1 to 100 ohm gives 31 mA, which is more than a small LED should take.","explain":true},
+    {"kind":"text","at":[17,2.5],"text":"R1 is the current limiter. The LED\nholds about 1.86 V, so R1 gets the\nremaining 3.14 V and sets the\ncurrent at 3.14 V / 220 ohm.","explain":true},
+    {"kind":"text","at":[17,6.5],"text":"D1 is a red LED. Its brightness\nfollows the current through it, so\nit is the current that matters,\nnot the voltage.","explain":true}
   ]
 }

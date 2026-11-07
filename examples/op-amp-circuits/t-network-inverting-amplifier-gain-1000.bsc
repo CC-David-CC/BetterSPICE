@@ -31,7 +31,7 @@
     {"label":"V j","kind":"v","at":[25,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,26],"text":"Gain = -(R2 + R3 + R2 R3 / R4) / R1 = -1020. The leg R4 makes the voltage at J a 1 / 101 attenuated copy... of the output."},
-    {"kind":"text","at":[33.5,11],"text":"R2 and R3 (100 kohm) with R4 (1\nkohm) to ground form a T: the\neffective feedback resistance is\n10.2 Mohm.","explain":true}
+    {"kind":"text","at":[8,-6.4],"text":"WHAT IT DOES: an inverting amplifier with a gain of about -1000 (-1020) built from\nordinary resistors, none bigger than 100 kohm. A plain inverting amplifier with a gain\nof 1000 and a 10 kohm input resistor would need a 10 Mohm feedback resistor, which is\nnoisy, unstable and leaks.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V, so R1 turns the 1 mV input into a\ncurrent of only 0.1 uA. That current has to flow through R2 (100k), which pulls the\njunction J down to -10 mV. R4 (1 kohm) ties J to ground, so it draws 10 uA, a hundred\ntimes the signal current. That 10 uA has to come from somewhere: it is supplied from OUT\nthrough R3 (100k), which needs OUT to sit about 1.0 V below J. So a signal current of\njust 0.1 uA ends up controlling a feedback current of about 10 uA, as if it flowed\nthrough a single resistor of 10.2 Mohm (R2+R3+R2xR3/R4).\n\nWATCH: V in is 1 mV peak. V out is 1.02 V peak, upside down (gain -1020). V j, the\njunction, is 10 mV peak, a 102nd of the output, which is what makes the arrangement\nwork.\n\nTRY: set R4 to 2 kohm. The leg draws half the current, so less feedback current flows\nfor the same output and the gain falls to about -520: V out is 0.52 V peak.","explain":true},
+    {"kind":"text","at":[33.5,11],"text":"R2, R3 and R4 form a T. R4 shrinks\nthe voltage at J to 1/102 of OUT,\nso the large feedback current\nneeded for the gain is made with\nsmall resistors.","explain":true}
   ]
 }

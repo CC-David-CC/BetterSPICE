@@ -57,8 +57,8 @@
     {"label":"V out","kind":"v","at":[27,33]}
   ],
   "graphics": [
-    {"kind":"text","at":[11.5,20],"text":"RIN (10 kohm) with one of RF1..RF4\n(10, 20, 50, 100 kohm): gain -RF /\nRIN.","explain":true},
-    {"kind":"text","at":[34,24],"text":"Switches S1..S4 connect one\nresistor at a time, 3 ms each,\nfrom the pulses VC1..VC4.","explain":true},
-    {"kind":"text","at":[33.5,20],"text":"Gain = -RF / 10k. Controls C1..C4 are one-hot: 10k for 0-3\nms,\n20k for 3-6 ms, 50k, then 100k. The 100 M resistor R0 only\nkeeps the loop closed in the instant between two switches.","explain":true}
+    {"kind":"text","at":[34,3.5],"text":"WHAT IT DOES: an inverting amplifier whose gain can be switched between -1, -2, -5 and\n-10 by choosing which feedback resistor is connected. A 100 mV sine is amplified, and\nevery 3 ms the next gain is selected.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V, so the current from IN through RIN\n(10 kohm) is IN/10k, and all of it has to flow on through whichever RF is connected, to\nOUT. OUT therefore ends up at -IN x RF/10k: a bigger RF gives a bigger gain. The\nswitches S1..S4 each connect one of RF1..RF4 (10k, 20k, 50k, 100k) between the - input\nand OUT, and the pulses VC1..VC4 close them one after the other, 3 ms each, so exactly\none is on at any time. In the instant between two pulses no switch is closed, so the\nloop would be open and OUT would run away; R0 (100 Mohm), permanently across the\namplifier, keeps the loop closed during that gap.\n\nWATCH: V out is an inverted copy of V in whose size steps up every 3 ms: 0.1, 0.2, 0.5\nand 1.0 V peak.\n\nTRY: set RF4 to 200 kohm. In the last 3 ms the gain is -20 and V out reaches 2.0 V peak.","explain":true},
+    {"kind":"text","at":[11.5,20.5],"text":"RIN turns V in into a current.\nWhichever RF is switched in\ncarries that same current to\nOUT and turns it back into a\nvoltage, so the gain is\n-RF/RIN.","explain":true},
+    {"kind":"text","at":[34.5,23.5],"text":"S1..S4 connect one RF at a time,\neach for 3 ms, from the pulses\nVC1..VC4. R0 only closes the loop\nin the instant when none is on.","explain":true}
   ]
 }

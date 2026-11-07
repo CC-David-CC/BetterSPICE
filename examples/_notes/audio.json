@@ -1,199 +1,328 @@
 {
-  "active-buzzer-driver": [
-    {
-      "at": [
-        3,
-        6.5
-      ],
-      "text": "D1 clamps the turn-off\nspike of the buzzer coil\nand protects Q1."
-    },
-    {
-      "at": [
-        18,
-        3
-      ],
-      "text": "BZ1 is an active buzzer: it has its\nown oscillator and only needs 12 V\nDC (30 mA). A 5 V logic pin cannot\nsupply that, so Q1 switches it."
-    },
-    {
-      "at": [
-        18,
-        10
-      ],
-      "text": "VBEEP makes three 100 ms beeps. RB\n(2.2 kohm) feeds Q1 about 2 mA of\nbase current, far more than the 0.15\nmA (30 mA / 200) it needs, so Q1\nsaturates."
-    }
-  ],
-  "audio-envelope-follower": [
-    {
-      "at": [
-        46,
-        17
-      ],
-      "text": "D1 charges C1 to the peak of AM, less one\ndiode drop (0.65 V). R1 discharges it, tau =\n10 kohm x 1 uF = 10 ms: ENV follows the level\nof the tone, not the tone itself."
-    },
-    {
-      "at": [
-        46,
-        31
-      ],
-      "text": "U1 multiplies VA (2 kHz, 2 V peak) by MODV /\n10: AM is the tone with its peak swept between\n0.4 V and 2 V at 10 Hz. VP and VN are U1's\n+-15 V supply."
-    },
-    {
-      "at": [
-        38,
-        37
-      ],
-      "text": "VD (6 V) + VL (4 V peak, 10 Hz) in series\nmake MODV, 2 V to 10 V: the loudness\ncontrol. Raise VL to make the swing deeper."
-    }
-  ],
-  "audio-mixer-three-inputs": [
-    {
-      "at": [
-        22,
-        25
-      ],
-      "text": "V1 (300 Hz, 0.5 V), V2 (1 kHz, 0.3\nV) and V3 (2.3 kHz, 0.2 V) are\nseparate sources. R1, R2, R3 (10\nkohm) each feed a current into U1's\nsumming node."
-    },
-    {
-      "at": [
-        35,
-        25
-      ],
-      "text": "U1 holds that node at virtual ground,\nso the sources do not load each other.\nRF sets the gain per input: -RF / R =\n-1. OUT = -(V1 + V2 + V3)."
-    }
-  ],
-  "class-d-amplifier-half-bridge": [
-    {
-      "at": [
-        32,
-        36
-      ],
-      "text": "VA: 1 kHz audio, 2.5 V +- 1.5 V. VT: 0\nto 5 V triangle at 100 kHz, the carrier\nU1 compares the audio with."
-    },
-    {
-      "at": [
-        44.5,
-        11
-      ],
-      "text": "U1 turns the comparison into PWM, 0 or 12 V,\nwith its duty set by AUDIO. P1 and N1 switch\nthe supply with it, so they lose little\npower. The output is inverted."
-    },
-    {
-      "at": [
-        44,
-        27
-      ],
-      "text": "L1 + C1 is a low-pass filter with its\ncorner at 1 / (2 pi sqrt(L C)) = 15.9\nkHz: it removes the 100 kHz carrier and\nkeeps the audio."
-    },
-    {
-      "at": [
-        58,
-        29
-      ],
-      "text": "CO (100 uF) blocks the 6 V DC of the\nbridge. RL (8 ohm) gets the audio only:\n+-3.6 V peak, a gain of 12 V / 5 V = 2.4\n(inverted)."
-    }
-  ],
-  "diode-soft-limiter": [
-    {
-      "at": [
-        6,
-        20
-      ],
-      "text": "R1 (1 kohm) limits the current into the diodes. D1\nconducts on positive peaks, D2 on negative ones, so OUT is\nheld to about +-0.66 V. Below about 0.5 V they hardly\nconduct and the signal passes unchanged."
-    }
-  ],
-  "headphone-amplifier-buffer": [
-    {
-      "at": [
-        13,
-        22.5
-      ],
-      "text": "U1 is a unity-gain buffer: OUT follows IN and can drive a\nload. RO (47 ohm) isolates U1 from cable capacitance and\nlimits current; RO and RH (32 ohm) divide OUT by 32 / 79 =\n0.41. 1 V peak in gives 0.41 V peak, 2.6 mW average per ear."
-    }
-  ],
-  "jfet-guitar-input-buffer": [
-    {
-      "at": [
-        13,
-        26.5
-      ],
-      "text": "CI (22 nF) couples the pickup to\nthe gate. RG (1 Mohm) holds the\ngate at 0 V DC and is the input\nimpedance; with CI it cuts below 7\nHz."
-    },
-    {
-      "at": [
-        36,
-        12
-      ],
-      "text": "Q1 is a source follower: S follows the\ngate, with a gain of 0.83 and no\ninversion. RS (4.7 kohm) sets about 0.3\nmA of drain current, S rests at 1.5 V."
-    },
-    {
-      "at": [
-        38.5,
-        24.5
-      ],
-      "text": "CO (10 uF) blocks the 1.5 V\nDC at S from RL, the next\nstage (100 kohm)."
-    }
-  ],
-  "lm386-audio-amp": [
-    {
-      "at": [
-        3,
-        3
-      ],
-      "text": "VIN: 15 mV, 1 kHz. C1\ncouples it into IN+; RIN (10\nkohm) loads the input."
-    },
-    {
-      "at": [
-        20,
-        2.5
-      ],
-      "text": "CG (10 uF) across the gain pins\nraises the gain from 20 to 200:\n+-2.7 V at the speaker. COUT blocks\nthe 4.5 V DC at AMPOUT. RZ + CZ keep\nU1 stable."
-    }
-  ],
-  "overdrive-diode-clipping-stage": [
-    {
-      "at": [
-        26,
-        20
-      ],
-      "text": "U1 is non-inverting: gain 1 + RF / RG = 1 +\n100 k / 4.7 k = 22. D1 and D2 across RF\nclamp it: OUT cannot go more than one diode\ndrop beyond the input, so 0.3 V in is\nflattened at +-0.9 V."
-    },
-    {
-      "at": [
-        8,
-        15.5
-      ],
-      "text": "A quiet input stays almost\nclean; a loud one gets flat\ntops: distortion."
-    }
-  ],
-  "speaker-crossover-lc-2way": [
-    {
-      "at": [
-        15.5,
-        14.5
-      ],
-      "text": "L1 + C1: low-pass to the\nwoofer R1 (8 ohm). Corner 1\n/ (2 pi sqrt(L C)) = 3.0\nkHz, Q = 0.71."
-    },
-    {
-      "at": [
-        15,
-        24.5
-      ],
-      "text": "C2 + L2: high-pass to the\ntweeter R2 (8 ohm), same 3.0\nkHz. There each branch is 3\ndB down: 1.41 V of the 2 V\npeak."
-    }
-  ],
-  "tremolo-lfo-multiplier": [
-    {
-      "at": [
-        47,
-        20
-      ],
-      "text": "U1 multiplies AUDIO by LFO / 10, so OUT\n= AUDIO x LFO / 10."
-    },
-    {
-      "at": [
-        38,
-        36
-      ],
-      "text": "VA: 1 kHz tone, 1 V peak. VD (5 V) + VL (4 V\npeak, 8 Hz) make LFO, 1 V to 9 V. OUT swings\nbetween 0.1 V and 0.9 V peak, eight times a\nsecond."
-    }
-  ]
+ "active-buzzer-driver": [
+  {
+   "at": [
+    2,
+    -15
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets a weak 5 V logic signal switch a 12 V buzzer on and off. The logic pin cannot supply the buzzer's 30 mA, so a transistor carries that current and the pin only has to nudge it.\n\nHOW IT WORKS: a transistor turns a small current into its base into a much larger current through its collector and emitter (here about 200 times larger). When BEEP goes to 5 V, RB passes about 2 mA into the base of Q1. The buzzer needs only 30 mA, which takes just 0.15 mA of base current, so Q1 is pushed fully on and acts like a closed switch to ground. That pulls the low end of the buzzer (BZNEG) down to 0.08 V, so the buzzer gets nearly the whole 12 V and its own oscillator makes the tone. When BEEP returns to 0 V the base current stops, Q1 opens, no current can flow through the buzzer and the sound stops.\n\nWATCH: BEEP is 5 V for 100 ms, three times, starting at 50 ms. While it is high the Q1 collector falls from 12 V to 0.08 V and the buzzer current rises from 0 to about 30 mA. While BEEP is low the collector sits at 12 V and no current flows.\n\nTRY: change RB to 47k. The base current drops to about 0.09 mA, too little to saturate Q1, so Q1 stays partly on: the buzzer gets 19 mA and the collector settles at 4.4 V, which leaves the buzzer only 7.6 V."
+  },
+  {
+   "at": [
+    18,
+    3
+   ],
+   "wrap": 36,
+   "text": "BZ1 is an active buzzer: the tone generator is inside it, so all it needs is 12 V of DC. Switching that supply on and off switches the sound on and off."
+  },
+  {
+   "at": [
+    3,
+    4.2
+   ],
+   "wrap": 22,
+   "text": "A buzzer can behave like a coil, which keeps its current flowing when Q1 cuts it off. D1 gives that current a path back to the 12 V rail, so Q1 never sees a voltage spike."
+  },
+  {
+   "at": [
+    18,
+    10
+   ],
+   "wrap": 36,
+   "text": "VBEEP stands in for the logic pin. RB limits the current into the base of Q1 to about 2 mA, ten times what Q1 needs, so Q1 is fully on, like a closed switch."
+  }
+ ],
+ "audio-envelope-follower": [
+  {
+   "at": [
+    36,
+    35
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a fast audio tone into a slow voltage that follows how loud the tone is. That outline of the peaks is called the envelope. Effects such as compressors, auto-wah and noise gates use it to react to loudness.\n\nHOW IT WORKS: VA makes a 2 kHz tone. U1 multiplies it by MODV/10, and MODV is the loudness control: it slides between 2 V and 10 V ten times a second, so AM is the same 2 kHz tone with its peaks swelling from 0.4 V to 2 V and back. D1 lets current pass only one way. Each time AM rises above the voltage on C1, D1 conducts and tops C1 up to the peak, minus about 0.65 V lost across the diode. Between peaks AM falls away, D1 blocks, and C1 cannot give its charge back through D1, so it can only leak away through R1. R1 and C1 take 10 ms to drain (10 kohm x 1 uF). That is twenty times longer than one 0.5 ms tone cycle, so ENV hardly sags between peaks, but much shorter than the 100 ms loudness swing, so ENV can follow the loudness down as well as up.\n\nWATCH: AM is a dense 2 kHz band that swells and shrinks every 100 ms. ENV is a smooth line that rises to about 1.3 V when the tone is loud and falls to about 0.05 V when it is quiet.\n\nTRY: change C1 to 10u. R1 x C1 becomes 100 ms, as slow as the loudness swing itself, so ENV barely falls when the tone gets quieter and only moves between 0.64 V and 1.31 V."
+  },
+  {
+   "at": [
+    46,
+    18
+   ],
+   "wrap": 44,
+   "text": "D1 charges C1 up to each peak of AM, less the diode's drop. R1 drains C1 slowly, so ENV stays near the peak level between peaks and falls when the tone gets quieter."
+  },
+  {
+   "at": [
+    44,
+    31
+   ],
+   "wrap": 40,
+   "text": "U1 multiplies VA (the tone, 2 V peak) by MODV/10. VP and VN give U1 its +-15 V supply."
+  },
+  {
+   "at": [
+    36,
+    50
+   ],
+   "wrap": 34,
+   "text": "VD (a steady 6 V) plus VL (a 4 V peak sine at 10 Hz) in series make MODV, a loudness control that moves between 2 V and 10 V."
+  }
+ ],
+ "audio-mixer-three-inputs": [
+  {
+   "at": [
+    51,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: blends three separate audio signals into one, so they come out together on a single wire. OUT is the sum of the three inputs, turned upside down (inverted).\n\nHOW IT WORKS: the + input of U1 is grounded, and the op-amp pushes its output as far as it needs to keep its - input at the same 0 V. That node is held at 0 V without being connected to ground, so it is called a virtual ground. Each source therefore sees its 10 kohm resistor going to what is effectively ground and pushes a current of voltage / 10 kohm into that node, whatever the other two do, so the sources cannot disturb each other. U1's input draws no current, so the three currents can only go through RF. RF turns that total current into a voltage: OUT = -10 kohm x the total current = -(V1+V2+V3).\n\nWATCH: V1 peaks at 0.5 V, V2 at 0.3 V and V3 at 0.2 V. OUT is all three added together and flipped. It peaks at 0.77 V, not 1.0 V, because the peaks of the three tones seldom line up.\n\nTRY: change R2 to 5k. That channel now gets RF/R2 = 2 times the gain, so OUT = -(V1+2xV2+V3) and its peak rises from 0.77 V to about 0.96 V."
+  },
+  {
+   "at": [
+    22,
+    25
+   ],
+   "wrap": 34,
+   "text": "V1, V2 and V3 are three separate sources at different pitches (300 Hz, 1 kHz and 2.3 kHz). Each pushes its own current through its 10 kohm resistor into the summing node of U1."
+  },
+  {
+   "at": [
+    35,
+    25
+   ],
+   "wrap": 34,
+   "text": "RF sets how loud each channel is: each input is multiplied by -RF/R, here -1. Changing one input resistor changes only that channel's level."
+  }
+ ],
+ "class-d-amplifier-half-bridge": [
+  {
+   "at": [
+    31,
+    34
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a 1 kHz audio signal bigger (about 2.4 times, upside down) and drives an 8 ohm speaker. The two output transistors are only ever fully on or fully off, so they waste very little power.\n\nHOW IT WORKS: U1 compares the audio (1 V to 4 V) with a fast 0 to 5 V triangle wave at 100 kHz. While the audio is above the triangle PWM is 12 V, otherwise 0 V, so the pulses are wide when the audio is high (80 % of each 10 us cycle at the peak) and narrow when it is low (20 %). P1 and N1 copy PWM onto LC at full strength but upside down: PWM high turns N1 on (LC = 0 V), PWM low turns P1 on (LC = 12 V). L1 and C1 smooth the 100 kHz pulses into a slow wave centred on 6 V, and CO blocks that 6 V of DC.\n\nWATCH: PWM is a 0 and 12 V square wave whose pulse width follows AUDIO. LC swings between 2.2 V and 9.8 V, upside down compared with AUDIO. OUT ends up about +-3.7 V, once CO has had a few milliseconds to settle.\n\nTRY: change VA's amplitude to 0.75. The pulse widths vary half as much and OUT falls to about +-2.0 V."
+  },
+  {
+   "at": [
+    24,
+    36
+   ],
+   "wrap": 24,
+   "text": "VA is the audio (1 kHz). VT is the fast 100 kHz triangle that U1 compares it with."
+  },
+  {
+   "at": [
+    48,
+    9.5
+   ],
+   "wrap": 50,
+   "text": "U1 turns that comparison into PWM, 0 or 12 V. P1 and N1 take turns connecting the LC node to 12 V or to ground. A transistor that is fully on or fully off has almost no voltage across it or no current through it, so it wastes almost no power."
+  },
+  {
+   "at": [
+    44,
+    26
+   ],
+   "wrap": 40,
+   "text": "L1 and C1 average the pulses. L1 resists fast changes in current and C1 resists fast changes in voltage, so the 100 kHz pulses are smoothed away and the 1 kHz audio passes (corner at 15.9 kHz)."
+  },
+  {
+   "at": [
+    58,
+    29
+   ],
+   "wrap": 34,
+   "text": "CO blocks the 6 V of DC at LC. RL (8 ohm) gets only the audio swing. The gain is 12 V / 5 V = 2.4, and the output is inverted."
+  }
+ ],
+ "diode-soft-limiter": [
+  {
+   "at": [
+    4,
+    -5.8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: stops a signal from getting larger than about 0.66 V in either direction, so a surprise loud input cannot hurt whatever comes next. Small signals pass through unchanged.\n\nHOW IT WORKS: a silicon diode hardly conducts until the voltage across it reaches about 0.6 V in its forward direction, then it conducts hard and holds about that voltage however much current goes through it. D1 points down to ground, so it turns on when OUT goes above about 0.65 V. D2 points the other way, so it turns on when OUT goes below -0.65 V. While OUT stays between those limits neither diode conducts, no current flows through R1, so OUT is exactly IN. When IN tries to go beyond a limit, the diode turns on and shunts the extra current to ground. That current passes through R1, and the extra voltage appears across R1 instead of at OUT, so OUT stays stuck near the limit.\n\nWATCH: IN is a 2 V peak sine. OUT is the same sine with its tops and bottoms flattened at +-0.66 V. The missing 1.34 V is across R1, which carries up to 1.3 mA while a diode is on.\n\nTRY: change VI's amplitude to 0.3. Now OUT is a perfect copy, 0.3 V peak, because the diodes never turn on. At 1 V the peak is 0.63 V and at 5 V it is only 0.69 V: the output hardly grows."
+  },
+  {
+   "at": [
+    6,
+    19
+   ],
+   "wrap": 60,
+   "text": "R1 sits between the source and the diodes so the diodes have something to push against: it takes up the extra voltage while a diode is on and keeps the current to about 1.3 mA. D1 handles the positive peaks and D2 the negative ones."
+  }
+ ],
+ "headphone-amplifier-buffer": [
+  {
+   "at": [
+    11,
+    0.4
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets a weak signal source drive low-impedance headphones. The op-amp can supply the current the headphones need, which the source could not.\n\nHOW IT WORKS: the output of U1 is wired straight back to its - input. The op-amp pushes OUT up or down until its two inputs match, so OUT copies IN exactly (a gain of 1, called a buffer). The difference is the current: VI only has to feed the + input, which draws almost nothing, while OUT can supply tens of milliamps. RO and the 32 ohm headphones RH are then in series from OUT to ground, and the same current flows through both, so they share OUT in proportion to their size: the headphones get 32/(47+32) = 41 % of it. RO is there for protection. A long cable has capacitance that can make an op-amp oscillate, and RO isolates the output from it. If the plug is shorted, RO also limits the current.\n\nWATCH: IN and OUT overlap exactly, 1 V peak. PHONE is the same shape at 0.41 V peak. The headphone current peaks at 12.7 mA, so 0.41 V x 12.7 mA = 5 mW at the peak.\n\nTRY: change RO to 10. The headphones now get 32/(10+32) = 76 % of OUT: PHONE rises to 0.76 V peak and the current to 24 mA. It is louder, but with less protection."
+  },
+  {
+   "at": [
+    13,
+    22.5
+   ],
+   "wrap": 64,
+   "text": "U1 is a buffer: it copies IN but can supply plenty of current. RO and RH divide the output of the buffer, so only 41 % of it reaches the headphones."
+  }
+ ],
+ "jfet-guitar-input-buffer": [
+  {
+   "at": [
+    10,
+    -3.5
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets a guitar pickup, which can supply only a tiny current, drive an amplifier input. The buffer takes almost no current from the pickup (it looks like 1 Mohm) yet its output can feed a 100 kohm load. The signal comes out slightly smaller (0.83 of the input), the same shape and not flipped.\n\nHOW IT WORKS: the gate of a JFET draws almost no current, so the only load on the pickup is RG, the 1 Mohm resistor that holds the gate at 0 V on average. CI lets the audio through but blocks any DC. The current through a JFET depends on the voltage between its gate and its source: the higher the source is above the gate, the less current flows. Current from the 9 V supply goes through Q1 and then RS to ground, so the source voltage is that current x 4.7 kohm. At rest, 0.3 mA gives 1.5 V. Now suppose the input rises 0.1 V. The gate goes up, so more current flows, so the voltage across RS rises and lifts S almost as far as the gate moved (83 % of it, because the rising S also squeezes the current a little). So S copies the gate, a little smaller, and it can supply plenty of current. CO then passes only the changes in S to RL and blocks the 1.5 V DC.\n\nWATCH: IN swings 0.5 V peak. S moves 0.42 V above and below its resting level of 1.5 V, and OUT is the same wave centred on 0 V.\n\nTRY: change RL to 1k. The buffer cannot supply as much current as such a load takes, so OUT falls to about 0.23 V peak."
+  },
+  {
+   "at": [
+    13,
+    26.5
+   ],
+   "wrap": 30,
+   "text": "CI passes the signal into the gate and blocks DC. RG holds the gate at 0 V so Q1 is biased, and its 1 Mohm is all the pickup sees. CI and RG together let through only frequencies above about 7 Hz."
+  },
+  {
+   "at": [
+    38,
+    10
+   ],
+   "wrap": 28,
+   "text": "Q1 is a source follower: its source S follows the gate. RS sets the resting current (about 0.3 mA) and so the resting level of S (1.5 V)."
+  },
+  {
+   "at": [
+    38.5,
+    24.5
+   ],
+   "wrap": 24,
+   "text": "CO passes the audio on to the next stage, RL (100 kohm), and blocks the 1.5 V DC at S."
+  }
+ ],
+ "lm386-audio-amp": [
+  {
+   "at": [
+    3,
+    -11.8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: boosts a tiny 15 mV signal about 180 times, enough to drive an 8 ohm speaker with +-2.7 V from a 9 V supply.\n\nHOW IT WORKS: the LM386 is a power amplifier chip with a built-in gain of 20. CG connects the two gain pins and so, for audio, bypasses part of the chip's internal feedback, which raises the gain to 200. C1 passes the signal in and blocks DC, and RIN holds the input at 0 V. The output rests at half the supply, 4.5 V, so it can swing up and down equally. COUT lets only the swing reach the speaker, because a steady 4.5 V would only waste power in it. RZ and CZ load the output at high frequencies, where a speaker coil looks like an inductor and can make an amplifier oscillate.\n\nWATCH: V in is 15 mV peak and the speaker gets 2.73 V peak, a gain of about 180. In the AC analysis the gain is about 45 dB around 1 kHz and falls off below about 100 Hz, where COUT and the 8 ohm speaker start to block the signal.\n\nTRY: change CG to 1p, which removes it. The gain falls to the chip's own 20 and the speaker gets only 0.275 V peak."
+  },
+  {
+   "at": [
+    3,
+    21.8
+   ],
+   "wrap": 34,
+   "text": "VIN is the 15 mV, 1 kHz signal. C1 couples it in and blocks DC. RIN gives the input a path to ground."
+  },
+  {
+   "at": [
+    14,
+    21.8
+   ],
+   "wrap": 40,
+   "text": "RZ and CZ keep U1 stable at high frequencies. CBYP smooths the chip's internal bias voltage."
+  },
+  {
+   "at": [
+    19,
+    1.2
+   ],
+   "wrap": 30,
+   "text": "CG joins the gain pins and raises the gain from 20 to 200."
+  },
+  {
+   "at": [
+    19,
+    5
+   ],
+   "wrap": 30,
+   "text": "COUT passes the swing to the speaker and blocks the 4.5 V DC at AMPOUT."
+  }
+ ],
+ "overdrive-diode-clipping-stage": [
+  {
+   "at": [
+    -19,
+    4
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a guitar signal louder and then flattens (clips) the loud parts. That is the crunchy sound of an overdrive pedal: quiet notes stay clean, loud notes get squashed.\n\nHOW IT WORKS: U1 is a non-inverting amplifier. RF and RG feed a fraction of OUT back to the - input, and the op-amp pushes OUT until both inputs match, which makes OUT 1+RF/RG = 22 times IN. D1 and D2 sit across RF, facing opposite ways. A silicon diode does nothing until about 0.6 V is across it, so for small signals the stage amplifies cleanly. Once the voltage across RF (OUT minus the - input) reaches about 0.6 V, one diode conducts and carries away the current that RF would otherwise carry, so OUT cannot rise any higher above the - input. The - input follows IN, so OUT sticks at about IN + 0.6 V. The peaks of a loud wave are flattened while the rest still moves. The flattened shape contains extra higher tones (harmonics) that were not in the guitar, which is what you hear as distortion.\n\nWATCH: IN peaks at 0.3 V. A clean x22 would give 6.6 V, but OUT peaks at only 0.88 V (0.3 V plus the 0.58 V the diode holds) and has flat tops.\n\nTRY: change VI's amplitude to 0.02. Now OUT peaks at 0.44 V, exactly 22 times bigger: a clean sine. At 0.1 V OUT only reaches 0.65 V, where a clean amplifier would give 2.2 V."
+  },
+  {
+   "at": [
+    34,
+    8
+   ],
+   "wrap": 34,
+   "text": "D1 and D2 are the clipper. Below about 0.6 V across RF they do nothing, so a quiet input is amplified 22 times. Above that, they stop the voltage across RF growing, so OUT stays near IN + 0.6 V."
+  },
+  {
+   "at": [
+    14,
+    25
+   ],
+   "wrap": 36,
+   "text": "RG and RF set the gain of 22. A quiet input stays almost clean; a loud one gets flat tops."
+  }
+ ],
+ "speaker-crossover-lc-2way": [
+  {
+   "at": [
+    10,
+    -5.5
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: splits an amplifier's signal between two speakers so each gets only the notes it can play: low notes to the woofer (the big speaker), high notes to the tweeter (the small one). The split is at 3 kHz.\n\nHOW IT WORKS: a coil resists changes in current, and the faster the signal changes, the more it resists, so it passes slow (low) notes and holds back fast (high) ones. A capacitor does the opposite: it passes fast changes easily and blocks slow ones. The woofer branch has L1 in series, which lets the low notes through and holds back the high ones, and C1 across the woofer, which carries off to ground any high notes that get past L1. The tweeter branch swaps the two: C2 in series blocks the low notes, and L2 across the tweeter drains low notes to ground. With 0.6 mH and 4.7 uF, each speaker gets 71 % of the signal at 3 kHz (3 dB less), and above or below that one branch rapidly cuts off while the other passes everything.\n\nWATCH: V1 is a 2 V peak sine at 3 kHz, the crossover frequency itself, so WOOF and TWEET both peak at about 1.41 V (71 % of 2 V). In the AC analysis the woofer curve stays flat and then falls steeply above 3 kHz (-19 dB at 9 kHz), while the tweeter curve rises up to 3 kHz and stays flat.\n\nTRY: change V1's frequency to 300. WOOF is the full 2 V and TWEET only 0.02 V. At 10 kHz it flips: WOOF 0.18 V and TWEET 1.99 V."
+  },
+  {
+   "at": [
+    15.5,
+    14.5
+   ],
+   "wrap": 26,
+   "text": "L1 and C1 form the woofer branch. L1 lets low notes through and holds back high ones, C1 drains what gets past it, so R1 (the woofer, 8 ohm) gets the lows."
+  },
+  {
+   "at": [
+    15,
+    24.5
+   ],
+   "wrap": 26,
+   "text": "C2 and L2 form the tweeter branch, the mirror image: C2 blocks the lows, L2 drains them, so R2 (the tweeter, 8 ohm) gets the highs."
+  }
+ ],
+ "tremolo-lfo-multiplier": [
+  {
+   "at": [
+    36,
+    33
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a steady tone swell and fade eight times a second. This wobble in loudness is the tremolo effect on a guitar amplifier.\n\nHOW IT WORKS: U1 is a multiplier: at every instant its output is its two inputs multiplied together and divided by 10. One input is the 1 kHz tone (AUDIO). The other is the control voltage LFO (a low-frequency oscillator, a slow wave). When LFO is 9 V, OUT is 0.9 times AUDIO; when LFO is 1 V, OUT is only 0.1 times AUDIO. LFO is a slow 8 Hz sine riding on a steady 5 V (VD plus VL), so it glides between 1 V and 9 V and back, and the output level follows it. The pitch of the tone does not change, only its height.\n\nWATCH: AUDIO is a steady 1 V peak, 1 kHz tone. OUT is a 1 kHz tone whose peak grows from 0.1 V to 0.9 V and shrinks again, eight times a second. The outline of OUT's peaks has the same slow wave shape as LFO.\n\nTRY: change VL's amplitude to 1. LFO now only moves between 4 V and 6 V, and OUT between 0.4 V and 0.6 V peak: a shallow wobble."
+  },
+  {
+   "at": [
+    47,
+    20
+   ],
+   "wrap": 36,
+   "text": "U1 multiplies AUDIO by LFO/10, so OUT = AUDIO x LFO/10. VP and VN give it +-15 V to work from."
+  },
+  {
+   "at": [
+    36,
+    46
+   ],
+   "wrap": 36,
+   "text": "VD (5 V steady) plus VL (4 V peak sine at 8 Hz) in series make LFO, which moves between 1 V and 9 V."
+  }
+ ]
 }

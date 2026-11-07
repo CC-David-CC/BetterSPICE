@@ -41,8 +41,12 @@
     {"label":"V lp","kind":"v","at":[43,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[6.5,16.5],"text":"V1: 1 kHz, 0.2 V, at f0. R2, RQ, C1,\nU1: the lossy integrator; RQ sets Q\n= RQ / R = 10.","explain":true},
-    {"kind":"text","at":[30,13.5],"text":"R3, C2, U2: second integrator. LP\nfollows 90 deg behind BP.","explain":true},
-    {"kind":"text","at":[44.5,30],"text":"R4 + R5 + U3: inverter closing the\nloop. The BP output builds up over\nabout 10 cycles.","explain":true}
+    {"kind":"text","at":[8,-2],"text":"WHAT IT DOES: a band-pass filter that picks out a narrow band about 100 Hz wide around 1\nkHz and amplifies it: V1 (0.2 V at 1 kHz) comes out at BP as 2.0 V, ten times larger and\nupside down, and again at LP, 90 degrees behind V1.\n\nHOW IT WORKS: three op-amps in a ring. U1 and U2 are integrators and U3 an inverter. Round\nthe ring, U2 turns BP into LP (a quarter-cycle turn), U3 flips LP upside down (a half\nturn) and U1 turns it another quarter turn into BP. That is one full turn at 1 kHz, so a\nsignal arrives back in step with itself and builds up, like a swing pushed in time; at\nother frequencies it arrives out of step. RQ across C1 is a leak that lets some energy out\non every turn and limits the build-up: Q=RQ/R=10, which is also the gain at 1 kHz.","explain":true},
+    {"kind":"text","at":[33.620000000000005,0],"text":"WATCH: at 1 kHz BP and LP show sines of 2.0 V peak, built up over about ten cycles; BP is\nupside down against V in and LP lags it by 90 degrees. In the AC sweep BP peaks at +20 dB\nwith -3 dB points at 952 Hz and 1051 Hz and falls 20 dB per tenfold either side; LP falls\n40 dB per tenfold above the peak.\n\nTRY: change RQ to 79.5 kohm. The leak doubles, Q falls to 5, BP and LP at 1 kHz fall to\n1.0 V and the band widens to 906 Hz to 1105 Hz.","explain":true},
+    {"kind":"text","at":[6.5,17.5],"text":"V1 drives the ring at 1\nkHz. R1 feeds it to the\nfirst integrator.","explain":true},
+    {"kind":"text","at":[28,9],"text":"U1, R1, C1 and RQ are an\nintegrator: its output is the\nrunning total of its input,\nupside down. For a sine that is\na quarter-cycle turn and a size\nof 1/(2*pi*f*R*C) times the\ninput's: exactly 1 at 1 kHz. RQ\nacross C1 is a leak that limits\nthe build-up and sets Q.","explain":true},
+    {"kind":"text","at":[28,27],"text":"The first integrator is\nU1. Its output is BP.","explain":true},
+    {"kind":"text","at":[38,28],"text":"U2, R3 and C2 are the second\nintegrator: they turn BP\ninto LP, a quarter of a\ncycle on.","explain":true},
+    {"kind":"text","at":[46.5,28.5],"text":"U3, R4 and R5 flip LP\nupside down and send\nit back to the start\nof the ring.","explain":true}
   ]
 }

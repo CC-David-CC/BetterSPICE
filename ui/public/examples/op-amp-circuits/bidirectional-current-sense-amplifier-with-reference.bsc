@@ -36,8 +36,8 @@
     {"label":"V load","kind":"v","at":[12,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[-1,6.5],"text":"RSH (0.1 ohm) is the shunt. VS\nswings from -10 V to +10 V, so the\ncurrent in RL flows both ways.","explain":true},
-    {"kind":"text","at":[12.5,24],"text":"U1 with R1..R4 is a difference amplifier\nof gain R2 / R1 = 20. VR (2.5 V) is its\nreference, so OUT = 2.5 V + 20 x shunt\nvoltage.","explain":true},
-    {"kind":"text","at":[23.5,23],"text":"Vout = 2.5 V + 20 x 0.1 ohm x I. The shunt is at a\ncommon-mode\nvoltage of up to 10 V, which the difference amplifier\nrejects.","explain":true}
+    {"kind":"text","at":[-12.5,7],"text":"WHAT IT DOES: measures a current that can flow either way through\na 0.1 ohm shunt and reports it as a voltage between 0.5 V and 4.5\nV, with 2.5 V meaning no current. That is what a single-supply ADC\nneeds, and it works even though the shunt itself sits at up to +10\nV or -10 V.\n\nHOW IT WORKS: each amp through RSH makes only 0.1 V, a tiny signal\nriding on a level of +/-10 V. The difference amplifier (U1 with R1\nto R4) is built for this: it reacts only to the difference between\nits two inputs, here the two ends of the shunt, and ignores any\nvoltage they share. R2/R1 = 20, so 0.1 V per amp becomes 2 V per\namp. R4 returns to VR (2.5 V) instead of ground, which lifts the\nresult: OUT = 2.5 V + 20 x the shunt voltage. Current one way\npushes OUT above 2.5 V and the other way pushes it below.\n\nWATCH: VS steps -10, -5, 0, 5 and 10 V. The load current follows\n(about -0.99 A to +0.99 A through RSH plus RL), and V out reads\n0.52, 1.51, 2.50, 3.49 and 4.48 V.\n\nTRY: change VR to 1.65 V. Zero current now reads 1.65 V and -1 A\nfalls to -0.33 V, below ground, so the gain would have to be\nlowered to fit a 3.3 V ADC.","explain":true},
+    {"kind":"text","at":[-1,3],"text":"RSH is the shunt. The\ncurrent through it makes\na small voltage, 0.1 V\nper amp. VS swings the\ncurrent both ways.","explain":true},
+    {"kind":"text","at":[23.5,23.5],"text":"U1 with R1 to R4 multiplies only\nthe voltage across RSH by 20. VR\nsets where zero current lands, in\nthe middle of the 0 to 5 V range.","explain":true}
   ]
 }

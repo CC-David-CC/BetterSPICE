@@ -38,8 +38,8 @@
     {"label":"V two","kind":"v","at":[43,29]}
   ],
   "graphics": [
-    {"kind":"text","at":[9.5,8.5],"text":"U1: one non-inverting stage, gain 1 +\n999 k / 1 k = 1000. Its bandwidth is GBW\n/ 1000 = 1 kHz (ONE).","explain":true},
-    {"kind":"text","at":[28,24],"text":"U2 and U3: two stages of gain 31.6 each,\n1 + 30.6 k / 1 k. Total gain is the same\n1000, but each stage keeps 31 kHz of\nbandwidth (TWO).","explain":true},
-    {"kind":"text","at":[16.5,21.5],"text":"Both outputs have gain 1000 at low frequency (1 mV in, 1 V\nout\nat 500 Hz). AC analysis: V one is -3 dB at about 1 kHz, V\ntwo\nat about 20 kHz. Splitting gain across stages buys\nbandwidth.","explain":true}
+    {"kind":"text","at":[30,9],"text":"WHAT IT DOES: shows why a gain of 1000 is better built from two op-amp stages than\none: the same total gain, but 20 kHz of bandwidth instead of 1 kHz.\n\nHOW IT WORKS: an op-amp has only so much gain to spend. With feedback, the gain you\nset times the bandwidth you get is a constant: the gain-bandwidth product, 1 MHz for\nthese op-amps. Ask one stage for 1000 and it keeps only 1 MHz/1000 = 1 kHz of\nbandwidth, above which its gain falls away. Two stages of 31.6 each still multiply to\n1000, but each keeps 1 MHz/31.6 = 31.6 kHz. Two stages in a row each take a little off\nthe top, and the pair is 3 dB down at about 20 kHz. The top amplifier (U1, R1, R2) is\nthe single stage, gain 1+999k/1k = 1000. U2 and U3 are the two stages, each 1+30.6k/1k\n= 31.6.\n\nWATCH: V in is 1 mV at 500 Hz. V one is 0.89 V (already 1 dB short of 1 V) and V two\nis 1.0 V. In the AC analysis V one is 3 dB down at 1 kHz and V two stays flat until\nabout 20 kHz.\n\nTRY: change R1 to 99k. The single stage now has a gain of 100 and keeps 10 kHz: its\nresponse is 3 dB down at 10 kHz.","explain":true},
+    {"kind":"text","at":[27,7],"text":"One stage with all the gain:\n1000 at 1 MHz/1000 = 1 kHz.","explain":true},
+    {"kind":"text","at":[27,24.5],"text":"Two stages, 31.6 each: each\nkeeps 1 MHz/31.6 of bandwidth,\nso the pair still reaches about\n20 kHz.","explain":true}
   ]
 }

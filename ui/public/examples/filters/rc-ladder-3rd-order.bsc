@@ -35,7 +35,7 @@
     {"label":"V out","kind":"v","at":[32,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[12.5,14],"text":"V1 (200 Hz) and V2 (20 kHz, 0.3 V)\nin series are the input.","explain":true},
-    {"kind":"text","at":[2,30],"text":"Three RC sections (1 kohm, 100 nF), each\nloading the last. The slope reaches -60\ndB/decade: 200 Hz loses 1.5 dB, 20 kHz is\ndown 66 dB.","explain":true}
+    {"kind":"text","at":[17.5,2],"text":"WHAT IT DOES: removes the fast 20 kHz sine (V2, 0.3 V) almost completely and\nkeeps the slow 200 Hz one (V1, 1 V), much more strongly than a single RC\nlow-pass. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: each R-C section is the divider of the single RC low-pass: the\ncapacitor to ground resists AC less as the frequency rises (1/(2*pi*f*C)), so\nit drains the fast signal away. Here three sections are in a row. What\nsurvives section 1 is the input to section 2, and what survives that goes into\nsection 3, so each stage shrinks the fast signal again and the shrinking\nmultiplies. Each section also draws current from the one before it, which\npulls the overall corner down to 310 Hz (a single section with the same parts\nhas 1.6 kHz), and the roll-off steepens to 60 dB per decade.\n\nWATCH: OUT carries 0.84 V of the 200 Hz sine (-1.5 dB) and only 0.09 mV of the\n20 kHz one, 66 dB down. Follow the probes at 20 kHz: A has 23 mV, B 1.9 mV and\nOUT 0.09 mV, so each stage cuts the fast signal by a further factor of 13 to\n20.\n\nTRY: change C1, C2 and C3 to 10 nF. Every capacitor now has ten times more\nreactance at a given frequency, the corner rises to 3.1 kHz and the 20 kHz\npart on OUT grows from 0.09 mV to 34 mV.","explain":true},
+    {"kind":"text","at":[8,33.5],"text":"Each R-C pair is one stage: R passes the signal on, C drains\nthe fast part to ground. Stage 2 loads stage 1 and stage 3\nloads stage 2.","explain":true}
   ]
 }

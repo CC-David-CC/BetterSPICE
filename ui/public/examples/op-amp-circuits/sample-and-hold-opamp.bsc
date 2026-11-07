@@ -35,7 +35,8 @@
     {"label":"Clock","kind":"v","at":[8,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[14,16.5],"text":"U1 buffers the input V1. S1 closes\nfor 15 us every 100 us (VCK) and\ncharges CH (1 nF).","explain":true},
-    {"kind":"text","at":[28,16.5],"text":"U2 buffers CH, so OUT holds\nthe last sample until the next\npulse.","explain":true}
+    {"kind":"text","at":[8,-6.8],"text":"WHAT IT DOES: captures (\"samples\") the input voltage for a moment every 100 us and then\nholds it steady at OUT until the next sample, so a smooth sine becomes a staircase of\nsteps.\n\nHOW IT WORKS: U1 is a buffer that copies IN with a low output resistance, so it can\ncharge a capacitor quickly without loading the source. S1 is a switch that closes only\nwhile the clock VCK is high, which is 15 us out of every 100 us. While S1 is closed, U1\ncharges or discharges the hold capacitor CH (1 nF) through the 50 ohm of the switch, a\ntime constant of only 50 ns, so HOLD follows IN closely. When the clock pulse ends, S1\nopens and CH has nowhere to discharge, so it keeps the voltage it had at that instant.\nU2 is a second buffer whose input draws almost no current, so it can read HOLD without\ndraining it, and it gives that steady voltage at OUT.\n\nWATCH: V hold follows V in only during the 15 us pulses and is flat in between. V out\nrepeats it as a staircase with 10 steps per 1 kHz cycle, reaching a peak of 1.95 V when\nV in peaks at 2.0 V (the last sample is taken just before the peak).\n\nTRY: set CH to 100 nF. S1's 50 ohm now needs 5 us to charge it, and a 15 us pulse is\nonly three time constants, so CH never quite reaches the input: the staircase peaks at\nonly 1.90 V and lags the sine.","explain":true},
+    {"kind":"text","at":[14,16.5],"text":"U1 buffers IN so that charging CH\ndoes not load the source. S1 is\nthe sampling switch: it conducts\nonly while VCK is high.","explain":true},
+    {"kind":"text","at":[28,16.5],"text":"CH holds the sampled voltage. U2\nreads it without drawing current,\nso OUT stays put until the next\nsample.","explain":true}
   ]
 }

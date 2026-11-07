@@ -31,8 +31,8 @@
     {"label":"V reset","kind":"v","at":[22,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[10,21.5],"text":"V1 (1 V) through R1 (10 kohm)\ncharges C1 (100 nF): OUT falls 1 V\nper millisecond.","explain":true},
-    {"kind":"text","at":[26.5,13],"text":"S1 shorts C1 for 0.5 ms every\n5 ms: it is the reset pulse\nVR.","explain":true},
-    {"kind":"text","at":[6,16.5],"text":"Slope = -Vin / (R x C) = -1 V per ms. The reset pulse (V\nreset) clears the capacitor every 5 ms.","explain":true}
+    {"kind":"text","at":[27.5,8],"text":"WHAT IT DOES: adds up its input over time, so a steady 1 V\ninput makes a steady ramp, and every 5 ms a switch empties\nthe capacitor so it starts again. The result is a sawtooth\nramping down to -4.5 V.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the 1\nV from V1 pushes a steady 1 V/10 kohm = 0.1 mA through R1.\nThat current can only go into C1, and a capacitor charged at\na steady current rises at a steady rate: 0.1 mA/100 nF = 1 V\nper ms. OUT is the opposite side of C1 from the 0 V node, so\nit goes down by 1 V every millisecond. Left alone it would\ncarry on until the op-amp ran out of range. VR closes S1 for\n0.5 ms every 5 ms and the switch shorts out C1, and the\ncharge drains and OUT returns to 0.\n\nWATCH: V out ramps -1 V per ms, reaches -3.9 V just before V\nreset pulses at 4 ms, falls back to 0 for the 0.5 ms pulse,\nand ramps again, reaching -4.4 V before the second reset at\n9 ms.\n\nTRY: change R1 to 20k. The current halves, so the ramp is\nhalf as steep: -1.95 V at 3.9 ms instead of -3.9 V.","explain":true},
+    {"kind":"text","at":[9,21.5],"text":"V1 is the 1 V input, and\nR1 turns it into a\nsteady current.","explain":true},
+    {"kind":"text","at":[31,24.5],"text":"C1 collects that current and\nturns it into a ramp. S1\nshorts C1 out when VR pulses,\nto start again.","explain":true}
   ]
 }

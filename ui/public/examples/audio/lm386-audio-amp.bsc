@@ -40,7 +40,10 @@
     {"label":"I speaker","kind":"i","part":"LS1"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,3],"text":"VIN: 15 mV, 1 kHz. C1\ncouples it into IN+; RIN (10\nkohm) loads the input.","explain":true},
-    {"kind":"text","at":[20,2.5],"text":"CG (10 uF) across the gain pins\nraises the gain from 20 to 200:\n+-2.7 V at the speaker. COUT blocks\nthe 4.5 V DC at AMPOUT. RZ + CZ keep\nU1 stable.","explain":true}
+    {"kind":"text","at":[3,-11.8],"text":"WHAT IT DOES: boosts a tiny 15 mV signal about 180 times, enough to drive an 8 ohm\nspeaker with +-2.7 V from a 9 V supply.\n\nHOW IT WORKS: the LM386 is a power amplifier chip with a built-in gain of 20. CG\nconnects the two gain pins and so, for audio, bypasses part of the chip's internal\nfeedback, which raises the gain to 200. C1 passes the signal in and blocks DC, and RIN\nholds the input at 0 V. The output rests at half the supply, 4.5 V, so it can swing up\nand down equally. COUT lets only the swing reach the speaker, because a steady 4.5 V\nwould only waste power in it. RZ and CZ load the output at high frequencies, where a\nspeaker coil looks like an inductor and can make an amplifier oscillate.\n\nWATCH: V in is 15 mV peak and the speaker gets 2.73 V peak, a gain of about 180. In the\nAC analysis the gain is about 45 dB around 1 kHz and falls off below about 100 Hz, where\nCOUT and the 8 ohm speaker start to block the signal.\n\nTRY: change CG to 1p, which removes it. The gain falls to the chip's own 20 and the\nspeaker gets only 0.275 V peak.","explain":true},
+    {"kind":"text","at":[3,21.8],"text":"VIN is the 15 mV, 1 kHz signal. C1\ncouples it in and blocks DC. RIN\ngives the input a path to ground.","explain":true},
+    {"kind":"text","at":[14,21.8],"text":"RZ and CZ keep U1 stable at high\nfrequencies. CBYP smooths the chip's\ninternal bias voltage.","explain":true},
+    {"kind":"text","at":[19,1.2],"text":"CG joins the gain pins and\nraises the gain from 20 to\n200.","explain":true},
+    {"kind":"text","at":[19,5],"text":"COUT passes the swing to the\nspeaker and blocks the 4.5 V\nDC at AMPOUT.","explain":true}
   ]
 }

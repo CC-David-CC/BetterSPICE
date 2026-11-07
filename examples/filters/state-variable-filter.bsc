@@ -45,8 +45,11 @@
     {"label":"V lp","kind":"v","at":[12,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[6,11.5],"text":"V1: 1 kHz, 0.1 V, at resonance. U1\nsums V1, the LP feedback (R2) and\nthe BP feedback (RA, RB divider into\n+).","explain":true},
-    {"kind":"text","at":[26.5,19.5],"text":"U2 and U3 are integrators (R 15.9 kohm,\nC 10 nF), f0 = 1 kHz. HP is the output\nof U1, BP of U2, LP of U3.","explain":true},
-    {"kind":"text","at":[12,35],"text":"RA (29 kohm) and RB (1 kohm) set Q = 1 /\n(3 beta) = 10, so BP and LP reach 10\ntimes the input.","explain":true}
+    {"kind":"text","at":[8,-3],"text":"WHAT IT DOES: one input (V1, 0.1 V at 1 kHz) feeds three filters at once: HP passes\nfrequencies above 1 kHz, LP those below it, and BP only a narrow band about 100 Hz wide\naround 1 kHz. At 1 kHz all three outputs are 1.0 V, ten times the input.\n\nHOW IT WORKS: the three stages form a ring. U1 makes HP, U2 integrates it into BP (a\nquarter-cycle turn), U3 integrates that into LP (another quarter turn), and LP returns to\nU1, which flips it (a half turn). The turns add up to one full turn at exactly 1 kHz, so a\nsignal arrives back in step with itself and builds up, like a swing pushed in time; at\nother frequencies it arrives out of step. RA and RB return 1/30 of BP to U1, which takes\nenergy out of the ring and sets Q=1/(3*RB/(RA+RB))=10.","explain":true},
+    {"kind":"text","at":[33.620000000000005,-1],"text":"WATCH: at 1 kHz HP, BP and LP each show a 1.0 V sine, built up over several cycles. In the\nAC sweep BP peaks at +20 dB with -3 dB points at 952 Hz and 1051 Hz; LP falls 40 dB per\ntenfold above the peak; HP is the reverse. The phases against V in are the quarter turns:\nHP -90, BP 0, LP +90 degrees.\n\nTRY: change RA to 9 kohm. Q falls to 3.3, the outputs at 1 kHz fall to 0.33 V, and BP\nwidens to 862 Hz to 1161 Hz.","explain":true},
+    {"kind":"text","at":[11.5,22],"text":"U1 adds the input, the LP\noutput and the HP output,\nand flips the sign. Its\noutput is HP. The ring\nthrough U2 and U3 comes\nback here.","explain":true},
+    {"kind":"text","at":[28,21.5],"text":"U2, R3 and C1 are an integrator: its\noutput is the running total of its\ninput, upside down. For a sine that is\na quarter-cycle turn, and a size of\n1/(2*pi*f*R*C) times the input's:\nexactly 1 at 1 kHz (15.9 kohm, 10 nF),\nbigger below and smaller above.","explain":true},
+    {"kind":"text","at":[47,21.5],"text":"U3, R4 and C2 are a second, identical\nintegrator: they turn BP into LP,\nanother quarter turn.","explain":true},
+    {"kind":"text","at":[25,28],"text":"RA and RB feed 1/30 of BP back to U1. This\nlimits how much the ring builds up, which\nsets Q.","explain":true}
   ]
 }

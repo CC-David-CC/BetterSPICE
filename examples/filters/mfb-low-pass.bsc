@@ -31,7 +31,12 @@
     {"label":"V out","kind":"v","at":[24,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[-0.5,14],"text":"V1 (300 Hz) is the signal, V2 (10\nkHz) the noise, in series at IN.","explain":true},
-    {"kind":"text","at":[15,30.5],"text":"R1, R2, R3, C1 (feedback), C2 (to ground), U1:\ninverting MFB low-pass, gain -1, f0 = 1 kHz, Q\n= 0.71. 10 kHz is down 40 dB.","explain":true}
+    {"kind":"text","at":[37,8],"text":"WHAT IT DOES: passes a 300 Hz signal (V1, 1 V) and removes the 10 kHz noise (V2, 0.3 V) in\nseries with it, with a corner at 1 kHz and a steep fall above it (40 dB for each tenfold\nrise in frequency). It also turns the signal upside down (gain -1).\n\nHOW IT WORKS: the op-amp's + input is grounded, so it pushes OUT up or down until its -\ninput is at 0 V too. Current from IN reaches that point through R1 and R3, so it has to\nleave through the feedback paths, R2 and C1, to OUT. This makes the stage invert, and at\nlow frequency its gain is -R2/R1=-1. The capacitors bring the filtering, because a\ncapacitor's resistance to AC (1/(2*pi*f*C)) falls as the frequency rises. C2 goes to\nground from the node between R1 and R3, so it drains more and more of the signal away\nbefore it reaches R3. C1 sits across the op-amp, from the - input to OUT, and its\nresistance falls as the frequency rises, so the feedback gets stronger and the stage's\ngain falls. Two capacitors give a fall of 40 dB per tenfold rise, twice as steep as a\nsingle RC. The ratio of C1 to C2 (0.22) sets Q=0.71 (Q is the size of the bump at the\ncorner; this value has none).","explain":true},
+    {"kind":"text","at":[37,19.5],"text":"WATCH: V out holds the 300 Hz tone at 0.996 V, upside down against V in, and only 3 mV of\nthe 10 kHz noise, 40 dB down from 0.3 V. In the AC sweep the gain is -3 dB at 1.0 kHz, -19\ndB at 3 kHz and -40 dB at 10 kHz.\n\nTRY: change C1 to 15 nF and C2 to 67.5 nF (both doubled). Each capacitor is half as\nresistive at a given frequency, so the corner halves to 500 Hz, the 10 kHz noise falls to\n1 mV, and the 300 Hz tone drops to 0.94 V because it is now closer to the corner.","explain":true},
+    {"kind":"text","at":[13,11.5],"text":"V1 (the 300 Hz signal)\nand V2 (the 10 kHz\nnoise) are in series,\nso IN carries both.","explain":true},
+    {"kind":"text","at":[16,27.5],"text":"C2 drains fast signals to ground\nfrom the node between R1 and R3,\nbefore they reach the op-amp.","explain":true},
+    {"kind":"text","at":[21,12.5],"text":"R2 feeds OUT back to\nthat node and sets the\ngain of -1 at low\nfrequency.","explain":true},
+    {"kind":"text","at":[28,12.5],"text":"C1 is the second\nfilter part: as the\nfrequency rises it\nfeeds back more and\nmore of OUT to the -\ninput, which lowers\nthe gain.","explain":true},
+    {"kind":"text","at":[27,24],"text":"U1 holds its - input at 0 V\nand pushes OUT up or down to\ndo it, so the stage inverts.","explain":true}
   ]
 }

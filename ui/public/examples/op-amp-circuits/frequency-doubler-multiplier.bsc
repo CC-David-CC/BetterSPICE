@@ -33,7 +33,8 @@
     {"label":"V w","kind":"v","at":[18,17]}
   ],
   "graphics": [
-    {"kind":"text","at":[15.5,22],"text":"U1 multiplies V1 by itself, W\n= X x Y / 10.","explain":true},
-    {"kind":"text","at":[24,10],"text":"VP and VN: +-15 V supply\nfor U1.","explain":true}
+    {"kind":"text","at":[25,6.5],"text":"WHAT IT DOES: turns a 1 kHz sine into a 2 kHz signal\nby multiplying the sine by itself. It also works as\na squarer and as a power detector.\n\nHOW IT WORKS: the multiplier's output is the product\nof its two inputs divided by 10. Both inputs are\nconnected to the same 5 V sine, so W = X x X/10 =\n2.5 x sin squared. The sine squared is never\nnegative, and mathematically it equals half minus\nhalf of cos 2wt. That is a steady half plus a wave\nthat goes round twice per cycle of the input. So\neach input cycle makes two humps of output: the\nfrequency has doubled, sitting on a DC level.\n\nWATCH: V w goes between 0 and 2.5 V twice per\nmillisecond, with an average of 1.25 V (that is the\n1.25 V DC and the 1.25 V peak 2 kHz wave).\n\nTRY: change V1's amplitude to 2 V. The output\nshrinks to a 0 to 0.4 V wave averaging 0.2 V, much\nmore than proportionally: squaring makes small\nsignals smaller still.","explain":true},
+    {"kind":"text","at":[8,6.5],"text":"V1 drives both\nmultiplier inputs\ntogether.","explain":true},
+    {"kind":"text","at":[19,20.5],"text":"The multiplier gives X\ntimes Y over 10. Its\nsupplies are +/-15 V.","explain":true}
   ]
 }

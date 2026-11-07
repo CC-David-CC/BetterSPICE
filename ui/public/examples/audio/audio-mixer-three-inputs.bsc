@@ -38,7 +38,8 @@
     {"label":"OUT","kind":"v","at":[45,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[22,25],"text":"V1 (300 Hz, 0.5 V), V2 (1 kHz, 0.3\nV) and V3 (2.3 kHz, 0.2 V) are\nseparate sources. R1, R2, R3 (10\nkohm) each feed a current into U1's\nsumming node.","explain":true},
-    {"kind":"text","at":[35,25],"text":"U1 holds that node at virtual ground,\nso the sources do not load each other.\nRF sets the gain per input: -RF / R =\n-1. OUT = -(V1 + V2 + V3).","explain":true}
+    {"kind":"text","at":[51,8],"text":"WHAT IT DOES: blends three separate audio signals into one, so they come out together on\na single wire. OUT is the sum of the three inputs, turned upside down (inverted).\n\nHOW IT WORKS: the + input of U1 is grounded, and the op-amp pushes its output as far as\nit needs to keep its - input at the same 0 V. That node is held at 0 V without being\nconnected to ground, so it is called a virtual ground. Each source therefore sees its 10\nkohm resistor going to what is effectively ground and pushes a current of voltage / 10\nkohm into that node, whatever the other two do, so the sources cannot disturb each\nother. U1's input draws no current, so the three currents can only go through RF. RF\nturns that total current into a voltage: OUT = -10 kohm x the total current =\n-(V1+V2+V3).\n\nWATCH: V1 peaks at 0.5 V, V2 at 0.3 V and V3 at 0.2 V. OUT is all three added together\nand flipped. It peaks at 0.77 V, not 1.0 V, because the peaks of the three tones seldom\nline up.\n\nTRY: change R2 to 5k. That channel now gets RF/R2 = 2 times the gain, so OUT =\n-(V1+2xV2+V3) and its peak rises from 0.77 V to about 0.96 V.","explain":true},
+    {"kind":"text","at":[22,25],"text":"V1, V2 and V3 are three separate\nsources at different pitches (300\nHz, 1 kHz and 2.3 kHz). Each\npushes its own current through its\n10 kohm resistor into the summing\nnode of U1.","explain":true},
+    {"kind":"text","at":[35,25],"text":"RF sets how loud each channel is:\neach input is multiplied by -RF/R,\nhere -1. Changing one input\nresistor changes only that\nchannel's level.","explain":true}
   ]
 }

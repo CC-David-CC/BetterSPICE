@@ -29,7 +29,10 @@
     {"label":"V out","kind":"v","at":[24,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[-1,14],"text":"V1 (100 Hz) is the hum, V2 (5 kHz)\nthe signal, in series at IN.","explain":true},
-    {"kind":"text","at":[9.5,30.5],"text":"C1, C2, R1 (feedback), R2 (to ground), U1:\nunity-gain Sallen-Key high-pass, f0 = 1 kHz,\nQ = 0.71.","explain":true}
+    {"kind":"text","at":[38,8],"text":"WHAT IT DOES: keeps a 5 kHz tone (V2, 0.5 V) and removes a 100\nHz hum (V1, 1 V) added to it, with a sharp cutoff at 1 kHz:\nbelow it the gain falls 40 dB for every tenfold drop in\nfrequency. V1 and V2 are in series, so IN carries both.\n\nHOW IT WORKS: U1 is a follower: its output is wired to its -\ninput, so OUT copies the + input exactly. C1 and C2 carry IN\nto the + input and R2 ties that input to ground. A capacitor\nresists slow signals and passes fast ones (1/(2*pi*f*C)). At\nhigh frequency C1 and C2 are nearly wires, so the + input\nequals IN and so does OUT. At low frequency they become big\nresistances, almost no signal reaches the + input, R2 holds it\nat 0 V and OUT follows it down. R1 is the sharpening part: it\nfeeds a copy of OUT back to the junction of C1 and C2. Near\nthe corner that copy lifts the junction, so the signal gets\nthrough slightly more easily and the gain reaches full size\nclose to 1 kHz instead of rising slowly. Below the corner\nthere is nothing left to lift and the gain falls twice as fast\nas a single RC. R2 being twice R1 sets how big the lift is\n(Q=0.71, the flattest case with no bump).","explain":true},
+    {"kind":"text","at":[38,23],"text":"WATCH: V out holds the 5 kHz tone at 0.4995 V peak and only 10\nmV of the 100 Hz hum, 100 times smaller than the 1 V that went\nin (-40 dB). In the AC sweep the gain is -3 dB at 1.0 kHz, -21\ndB at 300 Hz and -40 dB at 100 Hz.\n\nTRY: change R2 to 90 kohm. The lift grows, so the gain peaks\nat +3.6 dB near 560 Hz instead of staying flat, the knee gets\nlooser, and the 100 Hz hum on OUT rises from 10 mV to 41 mV.","explain":true},
+    {"kind":"text","at":[13,23],"text":"C1 and C2 let only fast\nsignals through toward the +\ninput. R2 ties that input to\n0 V, so it sits there when\nthey let nothing through.","explain":true},
+    {"kind":"text","at":[27,11.5],"text":"R1 sends a copy of OUT back to the\nmiddle of C1 and C2. This is the\nlift that sharpens the knee.","explain":true},
+    {"kind":"text","at":[28,26.5],"text":"U1 repeats the + input at OUT and\nsupplies the load's current, so\nthe capacitors and resistors stay\nunloaded.","explain":true}
   ]
 }

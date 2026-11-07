@@ -34,6 +34,7 @@
     {"label":"I load","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[14,14],"text":"U1 drives M1 until the voltage\nacross RS (1 kohm) equals V1: the\ncurrent in RL is V1 / RS, 1 mA per\nvolt.","explain":true}
+    {"kind":"text","at":[29,9],"text":"WHAT IT DOES: makes the current through the load RL proportional to the input\nvoltage, 1 mA per volt, whatever the load is (within what the 12 V supply allows). A\n0 to 5 V ramp gives 0 to 5 mA.\n\nHOW IT WORKS: U1's + input is IN. Its - input is the top of RS, which is called\nSOURCE. The op-amp drives the gate of M1 and raises or lowers it until the - input\nequals the + input, which means the voltage across RS equals IN. RS goes to ground,\nso the current in RS is IN/RS = IN/1k. A MOSFET gate draws no current, so all of that\ncurrent must be flowing through M1's drain, and so through RL as well. The load\ncurrent is therefore set by IN and RS alone. If RL were bigger, M1 would simply let\nthe drain voltage fall further to make the same current flow.\n\nWATCH: V source follows V in exactly. The load current (I load) rises with V in to 5\nmA, and V drain falls from 12 V to 7 V at 5 mA (12 V minus 5 mA across 1 kohm).\n\nTRY: set RL to 5 kohm. The current follows V in up to 2 mA and then flattens: at 2 mA\nthe drain is down to about 2 V (the supply runs out, since 5 kohm x 2 mA = 10 V of 12\nV), so M1 has no voltage left to work with for higher inputs.","explain":true},
+    {"kind":"text","at":[14,14],"text":"U1 drives M1 until the voltage\nacross RS equals V1. RS is the\ncurrent sensor: it turns the\ncurrent back into a voltage\nthat U1 can compare with V1.","explain":true}
   ]
 }

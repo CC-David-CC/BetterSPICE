@@ -32,7 +32,7 @@
     {"label":"V out","kind":"v","at":[12,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[16.5,16],"text":"R1 (10 kohm) and R2 (100 kohm) from\nOUT set the thresholds; the - input of\nU1 is held at 2.5 V by VR.","explain":true},
-    {"kind":"text","at":[9,24],"text":"Rising threshold 2.75 V, falling threshold 2.25 V. V in is\nthe\ntriangle; V out is high between the two crossings.","explain":true}
+    {"kind":"text","at":[29.5,10],"text":"WHAT IT DOES: turns a slowly moving input into a clean 0 V or 5 V output that goes high\nwhen IN rises past 2.75 V and low again only when IN falls below 2.25 V. The 0.5 V gap\nbetween those two thresholds (hysteresis) stops the output from chattering when IN\nlingers near the switching point.\n\nHOW IT WORKS: the comparator output goes high when its + input is above its - input,\nwhich VR holds at 2.5 V. The + input is not wired to IN directly: it sits at the\nmidpoint of R1 (10k, from IN) and R2 (100k, from OUT), so it is made of about 10/11 of\nIN plus 1/11 of OUT. With OUT low (0 V), the + input reaches 2.5 V when IN reaches 2.75\nV, and the output flips high. Now OUT is 5 V and R2 adds a lift of about 0.45 V to the +\ninput, so IN has to fall all the way to 2.25 V before the + input drops back below 2.5\nV. The output flips low, and the lift disappears. The output therefore remembers which\nside it was last on, and a little noise cannot flip it back.\n\nWATCH: V in is a 0 to 5 V triangle at 100 Hz. V out goes high at 2.75 ms (V in = 2.75 V)\nand low again at 7.75 ms, when V in has fallen to 2.25 V.\n\nTRY: set R2 to 50 kohm. More of OUT gets fed back, so the thresholds move apart to 3.0 V\nand 2.0 V, a 1 V band instead of 0.5 V.","explain":true},
+    {"kind":"text","at":[16.5,16],"text":"R1 and R2 are the feedback: they\nfeed a share of OUT into the +\ninput so the switching point\ndepends on the current output.\nThe - input is fixed at 2.5 V by\nVR.","explain":true}
   ]
 }

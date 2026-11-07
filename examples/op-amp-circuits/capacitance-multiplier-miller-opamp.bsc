@@ -36,8 +36,9 @@
     {"label":"V plain","kind":"v","at":[16,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[28,18],"text":"U1 inverts with gain -R2 / R1 = -100. C1\njoins the node between RS and R1 (the\namplifier input) to OUT, so that node\nsees 1 nF x 101 = 101 nF.","explain":true},
-    {"kind":"text","at":[12.5,19],"text":"RS2, R3 and C2 below are the same\nnetwork with a real 1 nF (PLAIN),\nfor comparison.","explain":true},
-    {"kind":"text","at":[15.5,21.5],"text":"V in reaches half of the 0.1 V step with tau = 0.505 ms\n(Ceff\n= 101 nF); V plain, the same network with a real 1 nF, takes\n5\nus.","explain":true}
+    {"kind":"text","at":[-9,2],"text":"WHAT IT DOES: makes a 1 nF capacitor behave like a 101 nF capacitor. The top\ncircuit reacts slowly, as if it had 101 nF; the plain 1 nF capacitor below it\nreacts about 100 times faster.\n\nHOW IT WORKS: U1, R1 and R2 are an inverting amplifier with a gain of -100 (1\nMohm/10 kohm). C1 connects the amplifier's input, IN, to its output. When IN\nrises by 1 mV, OUT falls by 100 mV, so the voltage across C1 changes by 101 mV,\n101 times more than IN moved. A capacitor's current depends on how fast its\nvoltage changes, so C1 draws 101 times the current that a 1 nF capacitor to\nground would, and IN has to supply it. From the source's side that looks exactly\nlike a 101 nF capacitor, but it is a single small capacitor. The source sees RS\nand R1 together, 5 kohm, so the time constant is 5 kohm x 101 nF = 0.5 ms.\n\nWATCH: V1 steps 0.1 V at 0.1 ms. V plain, from the ordinary 1 nF capacitor, is\ndone in about 20 us. V in climbs over about 3 ms, reaching 63 % of its 0.05 V\nfinal value 0.5 ms after the step, and V out ends at -5 V.\n\nTRY: change C1 to 2.2 nF. The multiplied capacitance doubles to 222 nF, and V\nout takes 1.1 ms to reach 63 % of its final value instead of 0.5 ms.","explain":true},
+    {"kind":"text","at":[16,1],"text":"C1 is the capacitor being\nmultiplied. Its far end is not at\nground but at the amplifier's\noutput, which moves 100 times as\nfar in the opposite direction.","explain":true},
+    {"kind":"text","at":[34.5,9],"text":"R1 and R2 give U1 a gain\nof -100, and that gain is\nthe multiplication.","explain":true},
+    {"kind":"text","at":[28,26],"text":"For comparison: the same\nsource and the plain 1 nF\ncapacitor. RS2 and R3 divide\nthe step in half, the same as\nRS and R1 do above.","explain":true}
   ]
 }

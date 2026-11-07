@@ -31,8 +31,9 @@
     {"label":"V set","kind":"v","at":[11,34]}
   ],
   "graphics": [
-    {"kind":"text","at":[14.5,30],"text":"U1 drives the gate of M1 until the\nvoltage across RSN (0.5 ohm) equals\nVSET: constant current whatever VS\ndoes.","explain":true},
-    {"kind":"text","at":[11,11],"text":"VS with RSRC (1 ohm) is the\nsource under test, a triangle\nsweeping 8 to 16 V.","explain":true},
-    {"kind":"text","at":[13.5,33.5],"text":"Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms,\n2\nA afterwards, while V drain moves with the source.","explain":true}
+    {"kind":"text","at":[-18,7],"text":"WHAT IT DOES: draws a fixed current from whatever source is connected, however\nits voltage changes. It tests power supplies and batteries. VSET picks the\ncurrent: 0.5 V gives 1 A, 1.0 V gives 2 A.\n\nHOW IT WORKS: the current that flows through M1 also flows through RSN (0.5\nohm), and RSN turns it into a voltage: 0.5 V per 1 A. The op-amp compares that\nvoltage (SENSE) with VSET and moves M1's gate. If SENSE is below VSET, the\noutput rises and M1 turns on harder; if above, M1 eases off. It settles only\nwhen SENSE equals VSET, so the current is VSET/0.5 ohm. M1 takes up whatever\nvoltage is left, so the source can move freely.\n\nWATCH: VS sweeps 8 to 16 V and V drain follows (6 to 15 V), but V sense stays at\n0.5 V, so the current stays 1.0 A. At 10 ms VSET steps to 1.0 V and the current\nbecomes 2.0 A.\n\nTRY: change RSN to 1 ohm. Each volt on RSN is now only 1 A, so the load draws\n0.5 A and then 1.0 A.","explain":true},
+    {"kind":"text","at":[0,20],"text":"The source under test: a\n8 to 16 V triangle with\n1 ohm of its own\nresistance, so V drain\nis a little below it.","explain":true},
+    {"kind":"text","at":[21,22],"text":"RSN measures the current. U1\nsteers M1 until RSN's\nvoltage equals VSET.","explain":true},
+    {"kind":"text","at":[1,35],"text":"VSET is the dial. It\nsteps from 0.5 V to 1.0\nV.","explain":true}
   ]
 }

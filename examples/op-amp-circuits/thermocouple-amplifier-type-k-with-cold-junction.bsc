@@ -29,8 +29,8 @@
     {"label":"V out","kind":"v","at":[18,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[19.5,15],"text":"VT is the thermocouple (41 uV per\ndegree C). VJ adds 1.025 mV for the\n25 degree C cold junction.","explain":true},
-    {"kind":"text","at":[12,25],"text":"RF (24.3 kohm) and RG (100\nohm): gain 244, so OUT is 10\nmV per degree C.","explain":true},
-    {"kind":"text","at":[11,23],"text":"V out = 244 x 41 uV x T = 10 mV per degree C. Steps of 2 ms:\n25, 50, 100, 150, 200, 300 degrees C hot-junction\ntemperature.","explain":true}
+    {"kind":"text","at":[31,8],"text":"WHAT IT DOES: turns the tiny voltage of a type-K thermocouple (about 41 uV per degree C)\ninto 10 mV per degree C, so 100 degrees reads 1.0 V. It also corrects for the\ntemperature of the point where the thermocouple wires connect to the circuit (the cold\njunction).\n\nHOW IT WORKS: a thermocouple does not measure absolute temperature: it gives a voltage\nproportional to the difference between its hot tip and the terminals where it is\nconnected. Here the terminals are at 25 C, so VT only gives 41 uV x (T - 25). VJ adds\n1.025 mV, which is exactly what a thermocouple would give for 25 degrees, so IN becomes\n41 uV x T, the true temperature from 0 C. U1 then amplifies IN as a non-inverting\namplifier: RF and RG (24.3k and 100 ohm) give a gain of 1+24300/100 = 244, and 244 x 41\nuV = 10 mV per degree.\n\nWATCH: VT steps every 2 ms and V out follows in steps of 0.25, 0.5, 1.0, 1.5, 2.0 and\n3.0 V, for hot junction temperatures of 25, 50, 100, 150, 200 and 300 C.\n\nTRY: set RG to 200 ohm. The gain halves to about 122, so V out is 5 mV per degree and\nthe 100 C step gives 0.50 V instead of 1.0 V.","explain":true},
+    {"kind":"text","at":[19.5,15],"text":"VT is the thermocouple: it only\nknows the temperature above the\nterminals. VJ adds the missing\n1.025 mV for the 25 C terminals,\nso IN corresponds to the true\ntemperature.","explain":true},
+    {"kind":"text","at":[12,25],"text":"RF and RG set the gain:\n1+RF/RG = 244, so each degree\n(41 uV) becomes 10 mV at OUT.","explain":true}
   ]
 }

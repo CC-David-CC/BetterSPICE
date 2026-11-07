@@ -73,9 +73,9 @@
     {"label":"V o1","kind":"v","at":[45,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[22,30],"text":"S1..S4 pick one of RG1..RG4 (5 k, 2.5 k, 1\nk, 500 ohm) in turn, each 3 ms, from the\npulses VC1..VC4. Gain = 1 + 50 k / RG.","explain":true},
-    {"kind":"text","at":[40,20],"text":"U1, U2, RF1, RF2: input stage. The\ninput VD rides on VCM (2.5 V), which\npasses at gain 1.","explain":true},
-    {"kind":"text","at":[56.5,14],"text":"U3 and RA..RD (10 kohm):\ndifference stage, gain 1.","explain":true},
-    {"kind":"text","at":[35.5,25],"text":"Gain = 1 + 50 k / RG: 11, 21, 51, 101 for RG = 5 k, 2.5 k, 1\nk, 500 ohm, selected 3 ms each. The 2.5 V common mode is\nrejected.","explain":true}
+    {"kind":"text","at":[8,4.5],"text":"WHAT IT DOES: amplifies the small difference between two wires (10 mV here) by a gain\nyou can switch between 11, 21, 51 and 101, while ignoring the 2.5 V both wires share.\nThat is what an instrumentation amplifier is for: reading a tiny signal that sits on a\nlarge common voltage.\n\nHOW IT WORKS: U1 and U2 each hold their - input at the voltage of their + input, so the\nwhole difference VD appears across whichever gain resistor RG is switched in. The\ncurrent VD/RG has to come through RF1 and RF2 (50k in total), so the outputs differ by\nVD x (1+50k/RG): a smaller RG gives a bigger gain. The shared 2.5 V appears at both ends\nof RG, drives no current, and passes at a gain of 1. U3 with RA..RD subtracts the two\noutputs, so the shared 2.5 V cancels and the amplified difference remains. S1..S4 switch\nin 5k, 2.5k, 1k and 500 ohm for 3 ms each: gains 11, 21, 51, 101.\n\nWATCH: V out is a 1 kHz sine whose peak steps up every 3 ms: 0.11, 0.21, 0.51, 1.01 V. V\no1 sits near 2.5 V, and that 2.5 V never reaches V out.\n\nTRY: set RG4 to 250 ohm. The last step then has a gain of 201 and V out reaches 2.0 V\npeak.","explain":true},
+    {"kind":"text","at":[22,29.5],"text":"S1..S4 pick one gain resistor\nat a time, each for 3 ms,\ndriven by the pulses VC1..VC4.\nA smaller RG draws more\ncurrent for the same input\ndifference, and that current\nalso has to flow through RF1\nand RF2, which is what raises\nthe gain.","explain":true},
+    {"kind":"text","at":[40,20],"text":"U1, U2, RF1 and RF2 amplify\nthe difference between the\ninputs. The shared 2.5 V is\npassed at a gain of 1, so it\ndoes not grow with the gain.","explain":true},
+    {"kind":"text","at":[56.5,14],"text":"U3 and RA..RD (10 kohm)\nsubtract the two outputs,\nwhich cancels the shared\n2.5 V and leaves the\namplified difference.","explain":true}
   ]
 }

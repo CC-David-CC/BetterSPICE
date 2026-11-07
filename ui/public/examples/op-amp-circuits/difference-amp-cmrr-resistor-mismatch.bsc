@@ -44,8 +44,8 @@
     {"label":"V hum","kind":"v","at":[8,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[17.5,8.5],"text":"U1 (R1..R4, 10 k / 100 k): gain 10\non VD, the 5 V hum VC is\ncancelled.","explain":true},
-    {"kind":"text","at":[16.5,26.5],"text":"U2 is the same but R8 = 99 kohm: 1\n% off. The hum leaks to O2, about\n45 mV.","explain":true},
-    {"kind":"text","at":[8.5,23],"text":"Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted:\n5\nV of 1 kHz hum on both inputs. V O1 (matched) shows a clean\n100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about\n46\nmV on top.","explain":true}
+    {"kind":"text","at":[-12,6.5],"text":"WHAT IT DOES: shows that a difference amplifier is only as good at\nignoring hum as its resistors are well matched. Both amplifiers see\nthe same 10 mV, 100 Hz signal on top of 5 V of 1 kHz hum. The top\none has exact resistors; the bottom one has a single 1 % error.\n\nHOW IT WORKS: a difference amplifier cancels whatever is common to\nits two inputs, but only if the divider on the + side (R3 and R4)\nhas exactly the same ratio as the feedback on the - side (R1 and\nR2). Then a shared voltage is multiplied by +11 on one path and -10\non the other and the two parts cancel to zero. U1 has exact 10 kohm\nand 100 kohm resistors. In U2, R8 is 99k instead of 100k, so the +\npath is slightly weaker than the - path, the cancellation is 0.9 %\nshort, and 5 V x 0.917 % = 46 mV of the hum gets through.\n\nWATCH: both outputs carry the 100 Hz signal at 10 x 10 mV = 0.1 V\npeak. O1 is clean. O2 has a 1 kHz ripple on it and peaks at 0.145 V.\n\nTRY: remove the signal (set VD to 0 V) and look at the hum alone: O1\nhas under 1 uV of it and O2 has 46 mV. Then change R8 to 99.9k: the\nleak falls to 4.5 mV, ten times smaller for a ten times smaller\nerror.","explain":true},
+    {"kind":"text","at":[34.5,13],"text":"U1: exact resistors (10k\nand 100k on both sides),\nso the hum cancels\ncompletely.","explain":true},
+    {"kind":"text","at":[34.5,31],"text":"U2: R8 is 1 % low, which\nunbalances the two sides\nand lets some hum through.","explain":true}
   ]
 }

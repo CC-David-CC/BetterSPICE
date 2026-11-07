@@ -25,6 +25,8 @@
     {"label":"V out","kind":"v","at":[26,18]}
   ],
   "graphics": [
-    {"kind":"text","at":[8.5,11.5],"text":"D1 sits at the input: the current\nthrough it grows exponentially with V1.\nU1 turns that current into a voltage\nacross RF (1 kohm).","explain":true}
+    {"kind":"text","at":[-7.5,1],"text":"WHAT IT DOES: makes an output that grows\nexponentially with the input: each extra 0.1 V at\nthe input multiplies the output by about ten. It\nis the reverse of a log amplifier.\n\nHOW IT WORKS: a diode's current depends\nexponentially on its voltage: a little more\nvoltage gives many times more current. The op-amp\nholds its - input at 0 V (feedback keeps the two\ninputs equal and the + input is grounded), so the\nwhole of V1 lands across D1 and the diode current\nis set exponentially by V1. That current cannot\nenter the op-amp, so it flows on through RF, and\nU1 moves OUT until RF carries it: OUT = -RF x I.\n\nWATCH: V1 ramps 0 to 0.66 V. At first OUT hardly\nmoves (-0.2 mV at 0.2 V, -3.7 mV at 0.33 V), then\nit takes off: -0.6 V at 0.56 V and -4.4 V at 0.65\nV.\n\nTRY: change RF to 2k. The whole curve doubles; at\n0.65 V in OUT is -8.8 V instead of -4.4 V.","explain":true},
+    {"kind":"text","at":[8.5,11.5],"text":"D1 is the exponential part: its\ncurrent multiplies about 10\ntimes for every 0.1 V across it.","explain":true},
+    {"kind":"text","at":[24,6],"text":"RF turns that current into\na voltage. A bigger RF\nscales the whole curve up.","explain":true}
   ]
 }

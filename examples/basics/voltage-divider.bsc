@@ -24,6 +24,8 @@
     {"label":"I load","kind":"i","part":"RL"}
   ],
   "graphics": [
-    {"kind":"text","at":[18,2],"text":"R1 and R2 alone would give 5 V at VOUT. RL = 10 kohm sits\nacross R2 (R2 || RL = 5 kohm), so VOUT drops to 10 V x 5 / 15\n= 3.33 V.","explain":true}
+    {"kind":"text","at":[4,-12.1],"text":"WHAT IT DOES: makes a smaller voltage from a larger one with two resistors, and shows\nthat whatever you connect to the output pulls it down.\n\nHOW IT WORKS: R1 and R2 are in series, so the same current flows through both, and the\n10 V is shared out in proportion to their sizes. With R1 = R2 each takes half and VOUT\nwould be 5 V. But RL is also connected from VOUT to ground, in parallel with R2. Two\nequal resistors in parallel conduct twice as well as one, so they behave like a single 5\nkohm resistor. Now R1 (10 kohm) is in series with only 5 kohm, so the lower part gets\n5/(10+5) of the 10 V = 3.33 V. The load steals some of the current that R2 used to\ncarry, and the output sags. The smaller RL is, the more it sags.\n\nWATCH: V out is 3.33 V, not 5 V. The current through R1 is 0.67 mA; it splits 0.33 mA\nthrough R2 and 0.33 mA through RL.\n\nTRY: change R1 and R2 to 1k. The divider is now much stiffer and the same load only\ndrags VOUT down to 4.76 V. Or change RL to 1k: VOUT collapses to 0.83 V.","explain":true},
+    {"kind":"text","at":[19,3],"text":"R1 and R2 are the divider. On\ntheir own they would give 5 V at\nVOUT.","explain":true},
+    {"kind":"text","at":[19,9],"text":"RL is the load. It sits across R2,\nso together they act like 5 kohm\nand VOUT drops to 3.33 V.","explain":true}
   ]
 }

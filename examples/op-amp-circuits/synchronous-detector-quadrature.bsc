@@ -47,7 +47,8 @@
     {"label":"V avg","kind":"v","at":[42,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[30,22],"text":"Same circuit; V1 is shifted by 90\ndegrees, so the product with the\nreference averages to zero.","explain":true},
-    {"kind":"text","at":[21.5,28],"text":"The switches pass the signal (REF high) or ground the +\ninput\n(REF low): the amplifier then has gain +1 or -1, in step\nwith\nthe reference. The 0.1 s filter keeps the DC part.\nQuadrature:\nV avg = 0 V.","explain":true}
+    {"kind":"text","at":[23,30],"text":"WHAT IT DOES: shows what a synchronous (lock-in) detector does with a signal that is\na quarter of a cycle out of step with its reference: it reports nothing. The detector\nonly measures the part of the signal that is in step with REF, which is how lock-in\namplifiers measure the phase of a signal as well as its size.\n\nHOW IT WORKS: the circuit is the same as the in-phase one. While REF is high, S1 puts\nSIG on U1's + input and the net gain is +1. While REF is low, GN closes S2, which\ngrounds the + input, and the gain is -1. So SIG is multiplied by +1 and -1 in step\nwith REF. Here V1 is shifted by 90 degrees, so REF changes at the moment the signal\nis at its peak. Each half of REF therefore contains half a positive hump and half a\nnegative hump of the signal, one flipped and one not, and the two cancel. RECT is a\nsignal with half of each hump turned upside down, whose average is zero. RF and CF\naverage RECT into AVG.\n\nWATCH: V rect has humps that are half up and half down. V avg stays near 0 V (about\n-0.01 V) although the signal is just as strong as before: it is 1 V, 1 kHz.\n\nTRY: set V1 phase to 0. The signal is now in step with REF and V avg climbs to 0.63\nV.","explain":true},
+    {"kind":"text","at":[30,22],"text":"S1 and S2 (with the inverter GN) make U1\na +1 or a -1 amplifier in step with REF.\nHere the signal is out of step, so the\n+1 and -1 parts of it cancel.","explain":true},
+    {"kind":"text","at":[36,17.5],"text":"RF and CF (0.1 s) average\nRECT: only the DC part gets\nthrough to AVG.","explain":true}
   ]
 }

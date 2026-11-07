@@ -28,6 +28,8 @@
     {"label":"V in−","kind":"v","at":[14,6]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,14],"text":"RIN (1 kohm) and RF (10\nkohm): gain -RF / RIN = -10.","explain":true}
+    {"kind":"text","at":[-5,-11],"text":"WHAT IT DOES: multiplies the input by -10: a 0.5 V sine\ncomes out as a 5 V sine, upside down.\n\nHOW IT WORKS: the + input is grounded, and the op-amp moves\nOUT until the - input is also at 0 V (a virtual ground, a\npoint held at 0 V by feedback without being connected to\nground). So when IN is +0.5 V, RIN has 0.5 V across it and\npasses 0.5 mA, and since that current cannot enter the\nop-amp, it all flows through RF. RF has 10 kohm x 0.5 mA = 5\nV across it, with the - side at 0 V, so OUT must be at -5 V.\nThe gain is -RF/RIN because the same current flows through\nboth, and OUT has to be RF/RIN times the voltage at IN, on\nthe other side of 0 V.\n\nWATCH: V out is a 5 V peak sine opposite to V in, 0.5 V\npeak. V in- (the - input) stays at 0 V all the time, which\nis the virtual ground.\n\nTRY: change RF to 4.7k. The gain is -4.7 and V out is 2.35 V\npeak.","explain":true},
+    {"kind":"text","at":[7.5,9.5],"text":"RIN sets the input\ncurrent, and the\ninput sees 1 kohm.","explain":true},
+    {"kind":"text","at":[19,0.5],"text":"RF carries that current\nto OUT and sets the\ngain.","explain":true}
   ]
 }

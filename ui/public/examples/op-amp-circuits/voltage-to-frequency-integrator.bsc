@@ -42,7 +42,8 @@
     {"label":"V reset","kind":"v","at":[30,13]}
   ],
   "graphics": [
-    {"kind":"text","at":[10,17],"text":"VIN (2 V) charges C1 through R1:\nOUT falls -VIN / (R1 C1) = -2000\nV/s.","explain":true},
-    {"kind":"text","at":[33.5,13],"text":"U2 compares OUT with VTH (3 V) with\nhysteresis; SW then discharges C1, and\nthe cycle repeats about 1000 times a\nsecond.","explain":true}
+    {"kind":"text","at":[42,11],"text":"WHAT IT DOES: turns a DC voltage into a sawtooth wave whose frequency is proportional to\nthat voltage. With VIN at 2 V, OUT repeats about 970 times a second; at 4 V it repeats\nabout twice as fast.\n\nHOW IT WORKS: VIN pushes a current of VIN/R1 = 0.2 mA through R1 into the integrator (U1\nwith C1). The current charges C1, and OUT falls at a steady rate of I/C = 2 V per\nmillisecond (-2000 V/s). U2 watches OUT against a reference of -3 V with hysteresis (a\ngap between its trip points, so it does not chatter). When OUT falls to about -4 V, U2's\noutput goes high and closes SW, which discharges C1 through 20 ohm, so OUT jumps back\nup. U2 keeps SW closed until OUT has risen to about -2 V, and then opens it, and the\nramp starts again. Each cycle is therefore a 2 V fall (from -2 V to -4 V). A bigger VIN\ncharges C1 faster, so the 2 V fall takes less time and the cycles come more often:\nfrequency is proportional to VIN.\n\nWATCH: V out is a sawtooth between about -2 V and -4 V (the first ramp starts from 0 V,\nso it is longer). V reset pulses high briefly at the bottom of each ramp. The period is\nabout 1.03 ms.\n\nTRY: set VIN to 4 V. The ramp is twice as steep, the period halves to about 0.52 ms, and\nthe frequency doubles to about 1.9 kHz.","explain":true},
+    {"kind":"text","at":[10.5,15.2],"text":"R1 turns VIN into a current\nand C1 collects it: that is an\nintegrator, so OUT ramps down\nat a rate proportional to VIN.","explain":true},
+    {"kind":"text","at":[42,26],"text":"U2 closes SW at the bottom of\neach ramp to empty C1. Its\nhysteresis keeps SW closed\nuntil OUT is back near -2 V.","explain":true}
   ]
 }

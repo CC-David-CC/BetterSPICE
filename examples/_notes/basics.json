@@ -1,191 +1,406 @@
 {
-  "capacitor-charge-sharing": [
-    {
-      "at": [
-        19,
-        6.5
-      ],
-      "text": "C1 starts at 10 V (ic), C2 at 0 V. At 1 ms\nVP closes SW (5 ohm on): C1 and C2 equalise\nat 5 V, tau = 5 ohm x 5 uF = 25 us."
-    },
-    {
-      "at": [
-        -4,
-        17
-      ],
-      "text": "Charge is conserved, energy is\nnot: 0.5 mJ before, 0.25 mJ\nafter, the rest lost in SW.\nRA, RB (100 Mohm) only bias\nthe nodes."
-    }
-  ],
-  "lc-tank": [
-    {
-      "at": [
-        4,
-        13
-      ],
-      "text": "C1 starts at 5 V (ic) and swaps its energy with L1 at f = 1 /\n(2 pi sqrt(L C)) = 5.03 kHz, a period of 0.2 ms. R1 is the\ncoil resistance and damps the ringing: tau = 2L/R = 2 ms."
-    }
-  ],
-  "led-current-limit": [
-    {
-      "at": [
-        4,
-        13
-      ],
-      "text": "R1 drops what the LED does not take. D1 sits at about 1.86 V,\nso I = (5 - 1.86) V / 220 ohm = 14 mA. Change V1 or R1 and the\ncurrent follows."
-    }
-  ],
-  "potentiometer-dimmer": [
-    {
-      "at": [
-        4,
-        15
-      ],
-      "text": "P1 makes a variable voltage at WIPER: pos 0 is 9 V, pos 1 is\nground. At pos 0.7 WIPER is 2.07 V and only 0.3 mA reaches the\nLED through R1, so it is dim. At pos 0.1 it is 4.7 mA; above\npos 0.85 the LED is dark."
-    }
-  ],
-  "power-factor-correction-capacitor": [
-    {
-      "at": [
-        23,
-        8
-      ],
-      "text": "V1: 120 V rms, 60 Hz (170 V peak).\nRS (10 mohm) senses I(source)."
-    },
-    {
-      "at": [
-        22,
-        14
-      ],
-      "text": "CP (64 uF) supplies the load\nreactive current locally. SW\nclosed: 3.8 A, in phase with V. SW\nopen: 4.8 A, power factor 0.8\nlagging."
-    },
-    {
-      "at": [
-        18,
-        24
-      ],
-      "text": "R1 + L1: 20 ohm + 40 mH inductive\nload, |Z| = 25 ohm. 120 uF would\novercompensate: the current leads."
-    }
-  ],
-  "rc-charge": [
-    {
-      "at": [
-        4,
-        -1
-      ],
-      "text": "V1 swings 0 to 5 V and drives R1 and C1.\nC1 charges and discharges through R1: tau = R x C = 1 ms."
-    },
-    {
-      "at": [
-        19,
-        4
-      ],
-      "text": "C1 reaches 63 % (3.2 V) after one tau and 99 % after the 5 ms\nof each half cycle. The current peaks at 5 mA on each edge."
-    }
-  ],
-  "rc-integrator-differentiator-square-wave": [
-    {
-      "at": [
-        17,
-        6
-      ],
-      "text": "Integrator: R1 + C1, tau = 50 kohm x 100 nF = 5 ms, ten times\nthe 0.5 ms half period, so INTEGRATED is a small triangle."
-    },
-    {
-      "at": [
-        17,
-        22
-      ],
-      "text": "Differentiator: C2 + R2, tau = 1 kohm x 20 nF = 20 us, far\nbelow the half period. DIFFERENTIATED is a 5 V spike at each\nedge that dies away in about 0.1 ms."
-    }
-  ],
-  "rl-step": [
-    {
-      "at": [
-        4,
-        13
-      ],
-      "text": "V1 steps 0 to 10 V. L1 resists the change in current: I = 100\nmA x (1 - e^(-t/tau)), tau = L/R = 100 mH / 100 ohm = 1 ms.\nWhen V1 drops back to 0, L1 keeps the current going and its\nvoltage reverses."
-    }
-  ],
-  "rlc-damping-comparison": [
-    {
-      "at": [
-        31,
-        10
-      ],
-      "text": "R0 = 100 ohm, above 2 Z0:\noverdamped. Creeps up to 1 V with\nno overshoot."
-    },
-    {
-      "at": [
-        31,
-        16
-      ],
-      "text": "R1 = 63.2 ohm = 2 Z0: critical.\nFastest rise with no overshoot."
-    },
-    {
-      "at": [
-        31,
-        22
-      ],
-      "text": "R2 = 10 ohm: underdamped. Rings at\nabout 5 kHz and overshoots to 1.6\nV."
-    },
-    {
-      "at": [
-        31,
-        29
-      ],
-      "text": "V1 steps 0 to 1 V. All three\nbranches share L = 1 mH, C = 1 uF:\nw0 = 31.6 krad/s, Z0 = sqrt(L/C) =\n31.6 ohm."
-    }
-  ],
-  "rlc-series-resonance": [
-    {
-      "at": [
-        4,
-        13
-      ],
-      "text": "V1 runs at 5.033 kHz, the f0 of R1, L1, C1. At f0 the\nreactances of L1 and C1 cancel, so only R1 limits the current:\n1 V / 33 ohm = 30 mA. VC then peaks at Q x 1 V = 9.6 V (Q =\nsqrt(L/C) / R = 316 / 33)."
-    }
-  ],
-  "superposition": [
-    {
-      "at": [
-        4,
-        14
-      ],
-      "text": "V1 alone (I1 open): MID = 10 V x R2 / (R1 + R2) = 5 V. I1\nalone (V1 shorted): 1 mA into R1 || R2 = 2.5 kohm gives 2.5 V.\nTogether MID = 7.5 V. R3 is in series with an ideal current\nsource and changes nothing at MID."
-    }
-  ],
-  "transformer-impedance-reflection": [
-    {
-      "at": [
-        8,
-        3
-      ],
-      "text": "T1 is 1:3, so RL (900 ohm) looks like 900 / 3^2 = 100 ohm at\nthe primary. RS and that reflected 100 ohm split V1 in half: 5\nV on the primary, 15 V on the secondary (LOAD)."
-    }
-  ],
-  "voltage-divider": [
-    {
-      "at": [
-        18,
-        2
-      ],
-      "text": "R1 and R2 alone would give 5 V at VOUT. RL = 10 kohm sits\nacross R2 (R2 || RL = 5 kohm), so VOUT drops to 10 V x 5 / 15\n= 3.33 V."
-    }
-  ],
-  "wheatstone-bridge-null-detector": [
-    {
-      "at": [
-        -8,
-        24
-      ],
-      "text": "Left bridge: R1/R3 and R2/R4\nare equal dividers, so A = B =\n2.5 V and V balanced (A-B) =\n0."
-    },
-    {
-      "at": [
-        24,
-        12
-      ],
-      "text": "Right bridge: R8 = 1.2 kohm lifts\nD to 2.73 V while C stays 2.5 V,\nso V unbalanced (C-D) = -0.23 V."
-    }
-  ]
+ "capacitor-charge-sharing": [
+  {
+   "at": [
+    8,
+    -6.3
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows what happens when a charged capacitor is connected to an empty one of the same size. They end up sharing the charge, each at half the voltage, and half of the stored energy is lost as heat.\n\nHOW IT WORKS: C1 starts with 10 V across it and C2 starts empty. For the first millisecond the switch SW is open, so nothing happens. At 1 ms VP rises to 5 V, which closes SW (it closes when its control goes above 2.5 V). Now C1 is at a higher voltage than C2, so current flows from C1 through SW into C2. As C2 fills, the voltage difference shrinks, so the current falls, and it stops when both voltages are equal. Charge cannot vanish, it can only move, and both capacitors are 10 uF, so the 100 uC that was on C1 is now shared equally: 5 V each. Energy is not conserved the same way. Before: 0.5 x 10 uF x (10 V)^2 = 0.5 mJ. After: two capacitors at 5 V hold 0.25 mJ. The missing 0.25 mJ is heat in the 5 ohm of SW, and it would be the same for any resistance: a smaller resistor just makes the current bigger and the transfer faster.\n\nWATCH: V C1 sits at 10 V until 1 ms, then falls while V C2 rises, and they meet at 5 V about 0.1 ms later. The switch current jumps to 2 A (10 V / 5 ohm) and dies away to zero.\n\nTRY: change C2 to 30u. The same 100 uC is now shared by 40 uF, so both capacitors settle at 2.5 V."
+  },
+  {
+   "at": [
+    27,
+    11
+   ],
+   "wrap": 34,
+   "text": "SW is a switch that closes when its control input goes above 2.5 V. VP supplies that control: 0 V until 1 ms, then 5 V. While closed, SW has a resistance of 5 ohm, which limits how fast charge moves."
+  },
+  {
+   "at": [
+    9,
+    25
+   ],
+   "wrap": 50,
+   "text": "C1 and C2 are 10 uF each. C1 starts at 10 V, C2 at 0 V. RA and RB (100 Mohm) only give each node a DC path to ground; they carry almost no current."
+  }
+ ],
+ "lc-tank": [
+  {
+   "at": [
+    6,
+    -15
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows a capacitor and a coil passing energy back and forth, like a child on a swing, with the swing slowly dying away. Oscillators and radio tuners get their frequency this way.\n\nHOW IT WORKS: C1 starts charged to 5 V and L1 has no current. C1 pushes current into L1. A coil resists any change in its current, so the current builds up gradually, and C1's voltage falls as it empties. A quarter of a cycle later C1 is empty (0 V) and the current is at its peak, 0.15 A. Now the coil does what coils do: it resists the current stopping, so it keeps pushing the same current, which charges C1 the other way, down to nearly -5 V. Then the roles swap again and the whole thing repeats. One round trip takes 2 x pi x sqrt(L x C) = 0.2 ms, which is 5 kHz. R1 stands for the resistance of the coil's wire. Every round trip a little of the energy is turned into heat in R1, so each swing is a bit smaller than the last.\n\nWATCH: V tank is a wave with a period of 0.2 ms that starts at 5 V. Its peaks shrink: 4.5 V after one cycle, 3.0 V after five. The current in L1 is at its peak whenever the voltage crosses zero.\n\nTRY: change R1 to 30. The extra heat in R1 uses up the energy fast: the voltage dips to only -0.9 V and has died away completely by 4 ms."
+  },
+  {
+   "at": [
+    21,
+    3
+   ],
+   "wrap": 36,
+   "text": "L1 is the coil. Its current can only change gradually, so it takes the energy from C1 and then keeps the current flowing while it hands the energy back."
+  },
+  {
+   "at": [
+    21,
+    7.5
+   ],
+   "wrap": 36,
+   "text": "R1 (1 ohm) stands for the resistance of the coil's wire. It is the only part that uses up energy, so it is why the swings fade."
+  },
+  {
+   "at": [
+    4,
+    12
+   ],
+   "wrap": 40,
+   "text": "C1 holds the energy as voltage (5 V to start). L1 holds it as current. The energy keeps changing between the two."
+  }
+ ],
+ "led-current-limit": [
+  {
+   "at": [
+    4,
+    -9.9
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lights an LED at a safe brightness from a 5 V supply.\n\nHOW IT WORKS: once an LED turns on it behaves almost like a fixed voltage, about 1.86 V for this red one, and has hardly any resistance of its own. Connected straight to 5 V it would draw as much current as the supply could give, and burn out. R1 in series prevents that. It has to take whatever the LED does not: 5 V - 1.86 V = 3.14 V. By Ohm's law, 3.14 V across 220 ohm drives 3.14/220 = 14 mA, and that same current flows through the LED. A bigger R1 gives less current and a dimmer LED.\n\nWATCH: V LED stays at 1.86 V and I LED is 14.3 mA. The other 3.14 V is across R1.\n\nTRY: change R1 to 1k. Now 3.1 V across 1 kohm gives only 3.2 mA: a dimmer LED. Changing R1 to 100 ohm gives 31 mA, which is more than a small LED should take."
+  },
+  {
+   "at": [
+    17,
+    2.5
+   ],
+   "wrap": 34,
+   "text": "R1 is the current limiter. The LED holds about 1.86 V, so R1 gets the remaining 3.14 V and sets the current at 3.14 V / 220 ohm."
+  },
+  {
+   "at": [
+    17,
+    6.5
+   ],
+   "wrap": 34,
+   "text": "D1 is a red LED. Its brightness follows the current through it, so it is the current that matters, not the voltage."
+  }
+ ],
+ "potentiometer-dimmer": [
+  {
+   "at": [
+    4,
+    -11.5
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: P1 is a knob that can pick any voltage between 9 V and 0 V. Here that voltage runs an LED through a resistor, so turning the knob dims or brightens the LED.\n\nHOW IT WORKS: the 10 kohm body of P1 is connected between the 9 V supply and ground. A sliding contact, the wiper, touches the body at some point along its length and picks up the voltage there. At pos 0 the wiper is at the 9 V end, at pos 1 it is at the ground end, and in between it is proportionally lower. The wiper feeds R1 and the green LED D1. An LED does not conduct until its voltage is about 1.9 V, so what matters is how far the wiper is above that: R1 turns the extra voltage into LED current. Moving the wiper toward ground lowers its voltage, which lowers the current and the brightness. Above about pos 0.85 the wiper is too low for the LED to turn on at all.\n\nWATCH: at pos 0.7 the wiper is at 2.07 V and the LED current is 0.31 mA (very dim). At pos 0.5 the wiper is 2.3 V and the current is 0.87 mA. At pos 0.1 the wiper is 3.7 V and the current is 4.7 mA.\n\nTRY: set P1's pos to 0.1. The LED current rises from 0.31 mA to 4.7 mA, and the LED is much brighter. At pos 0 it is 17.8 mA."
+  },
+  {
+   "at": [
+    21,
+    5
+   ],
+   "wrap": 34,
+   "text": "P1 spreads the 9 V along its length. The wiper (the arrow) takes the voltage from the point you choose, pos 0 near the 9 V end and pos 1 near ground."
+  },
+  {
+   "at": [
+    21,
+    9.5
+   ],
+   "wrap": 34,
+   "text": "R1 limits the LED's current. D1 only lights once the wiper is above its turn-on voltage of about 1.9 V."
+  }
+ ],
+ "power-factor-correction-capacitor": [
+  {
+   "at": [
+    39,
+    9
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: lowers the current the supply has to deliver to a motor-like load, without changing the power the load actually uses. Less current means thinner cables and less loss in them. This is called power factor correction.\n\nHOW IT WORKS: the load is R1 in series with the coil L1, like a motor. A coil takes energy from the supply during one part of each cycle and gives it back later, so its current runs about 1.7 ms (of the 16.7 ms cycle) behind the voltage. The supply must carry that to-and-fro energy as well as the power R1 really uses, so the source current is 4.8 A, and only part of it does useful work. A capacitor does the opposite of a coil: its current runs ahead of the voltage. CP is connected in parallel with the load, so CP's current and the coil's current partly cancel in the supply wire, and the energy swings between L1 and CP instead of through the long cables to the source. The load still gets the same 4.8 A through R1 and L1, but the source only has to supply 3.8 A, and that is in step with the voltage.\n\nWATCH: with SW closed, I source is 3.8 A rms (5.4 A peak) and peaks at the same time as V line. I load is 4.8 A either way. I cap is 2.9 A.\n\nTRY: open SW (set closed to 0). The capacitor is disconnected and I source rises to 4.8 A rms (6.8 A peak), and peaks 1.7 ms after the voltage. A 120 uF capacitor overshoots: the current is 4.6 A and now runs ahead of the voltage."
+  },
+  {
+   "at": [
+    23,
+    8
+   ],
+   "wrap": 36,
+   "text": "V1 is the 120 V (rms), 60 Hz mains. RS (10 mohm) is so small it changes nothing; it is there to measure I source."
+  },
+  {
+   "at": [
+    22,
+    14
+   ],
+   "wrap": 36,
+   "text": "CP (64 uF) is the correcting capacitor. SW connects it to the load or disconnects it, so you can compare the two cases."
+  },
+  {
+   "at": [
+    18,
+    24
+   ],
+   "wrap": 36,
+   "text": "R1 and L1 are the load, like a motor: 20 ohm of resistance in series with a 40 mH coil, drawing 4.8 A."
+  }
+ ],
+ "rc-charge": [
+  {
+   "at": [
+    4,
+    -12.1
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows a capacitor charging up and emptying through a resistor, which is what sets the timing in countless circuits: delays, filters, switch debouncing.\n\nHOW IT WORKS: V1 switches between 0 V and 5 V every 5 ms. When it jumps to 5 V, C1 is empty, so the whole 5 V is across R1 and a current of 5 V / 1 kohm = 5 mA flows into C1. As C1 collects charge its voltage rises, so there is less voltage left across R1, so the current falls, so C1 fills more slowly. The curve climbs fast at first, then flattens as it nears 5 V. The time constant, tau = R x C = 1 kohm x 1 uF = 1 ms, is how long it takes to cover 63 % of the remaining gap. After 5 tau the gap is almost gone. When V1 drops back to 0 V the same thing happens in reverse: C1 drains through R1.\n\nWATCH: V C1 reaches 3.15 V one millisecond after the edge and 4.97 V at the end of the 5 ms. The current jumps to 5 mA at each edge and fades to nearly zero.\n\nTRY: change R1 to 4.7k. Now tau is 4.7 ms. In the 5 ms before the edge C1 only reaches 3.2 V, and when V1 falls it only drains down to 1.15 V."
+  },
+  {
+   "at": [
+    19,
+    4
+   ],
+   "wrap": 36,
+   "text": "R1 limits the current into C1. The bigger R1 is, the slower C1 fills."
+  },
+  {
+   "at": [
+    19,
+    7.5
+   ],
+   "wrap": 36,
+   "text": "C1 stores the charge. Its voltage cannot jump, it can only follow the current: that is what makes the curve."
+  }
+ ],
+ "rc-integrator-differentiator-square-wave": [
+  {
+   "at": [
+    27,
+    9
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: sends the same square wave into two RC networks that give opposite results. The top one turns the square wave into a gentle triangle ramp (a running total, called an integral). The bottom one turns it into short spikes at each edge (the rate of change, called a derivative).\n\nHOW IT WORKS: IN is a 1 kHz square wave that is +2.5 V for 0.5 ms and -2.5 V for 0.5 ms. In the top network the output is taken across C1. R1 is large, so C1 charges slowly: its time constant R x C = 5 ms is ten times longer than a half-period. In 0.5 ms the capacitor can only move a small step toward IN, so INTEGRATED climbs while IN is high and falls while IN is low: a triangle. In the bottom network the output is taken across R2. C2 is small and R2 is small, so tau = 1 kohm x 20 nF = 20 us, much shorter than a half-period. At an edge IN jumps by 5 V. C2's voltage cannot jump, so for an instant all 5 V appears across R2: a spike. C2 then charges up within about 0.1 ms, the current stops, and with no current there is no voltage across R2 until the next edge.\n\nWATCH: INTEGRATED is a triangle only about 0.6 V tall that creeps toward the middle as the run goes on. DIFFERENTIATED shows +-5 V spikes at each edge that have gone within 0.06 ms.\n\nTRY: change C1 to 1n. Its time constant becomes 50 us, so C1 follows IN and INTEGRATED becomes a +-2.5 V square wave again. Integration only works when tau is much longer than the signal."
+  },
+  {
+   "at": [
+    17,
+    10
+   ],
+   "wrap": 28,
+   "text": "R1 and C1: a slow RC (tau 5 ms, ten times a half-period). The output across C1 can only creep up and down, which makes a triangle."
+  },
+  {
+   "at": [
+    17,
+    26
+   ],
+   "wrap": 28,
+   "text": "C2 and R2: a fast RC (tau 20 us). The output across R2 is only large while C2 is still charging, right after an edge."
+  }
+ ],
+ "rl-step": [
+  {
+   "at": [
+    4,
+    -14.3
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows that a coil resists a change in current. When a voltage is suddenly switched on, the current does not jump, it climbs gradually.\n\nHOW IT WORKS: V1 steps from 0 V to 10 V. At that instant no current is flowing in L1, and L1 does not allow its current to change suddenly, so the current stays at zero and R1 has no voltage across it. All 10 V is across L1. A voltage across a coil makes its current rise. As the current grows, R1 takes a larger share (current x 100 ohm), which leaves less voltage across L1, so the climb slows down. In the end L1's voltage falls to 0 and only R1 limits the current: 10 V / 100 ohm = 100 mA. The time constant is L/R = 100 mH / 100 ohm = 1 ms: 63 mA after 1 ms, 99 mA after 5 ms. When V1 drops back to 0 V the coil still has 100 mA running and does not let it stop suddenly, so it pushes it through R1 the other way, and the L1 node goes to -100 mA x 100 ohm = -9.9 V before dying away.\n\nWATCH: I L1 is 63 mA at 1 ms and 99 mA at 5 ms. V L1 starts at 10 V and falls to nearly 0 V, then dives to -9.9 V when V1 switches off and decays.\n\nTRY: change R1 to 50. The final current doubles to 200 mA and tau doubles to 2 ms, so I L1 only reaches 183 mA in the 5 ms."
+  },
+  {
+   "at": [
+    19,
+    3
+   ],
+   "wrap": 36,
+   "text": "R1 limits the final current, and with L1 it sets the speed: tau = L/R."
+  },
+  {
+   "at": [
+    19,
+    7
+   ],
+   "wrap": 36,
+   "text": "L1 refuses to let its current change at once. That is why the current is zero at the start and V L1 jumps to -9.9 V when V1 switches off."
+  }
+ ],
+ "rlc-damping-comparison": [
+  {
+   "at": [
+    41,
+    9
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows the three ways a coil and a capacitor in series can answer a sudden step of voltage: ring and overshoot, creep slowly, or arrive as fast as possible without overshooting. Which one you get depends only on the size of the series resistor.\n\nHOW IT WORKS: V1 steps from 0 V to 1 V. In each branch the capacitor is charged through a resistor and a coil. The coil keeps the current flowing even after the capacitor reaches 1 V, which pushes it above 1 V (overshoot), and then the voltage rings up and down. The resistor takes energy out of that motion. With only 10 ohm (R2) little is lost, so the capacitor overshoots to 1.6 V and rings at about 5 kHz. With 100 ohm (R0) so much is lost that the capacitor just creeps up to 1 V without crossing it. At 63.2 ohm (R1), which is 2 x sqrt(L/C), the damping is critical: just enough to stop the overshoot, the fastest approach with none.\n\nWATCH: UNDERDAMPED peaks at 1.6 V after 0.1 ms and then rings. CRITDAMPED is within 1 % of 1 V after 0.21 ms with no overshoot. OVERDAMPED needs 0.42 ms to get that close.\n\nTRY: change R1 to 20. The critical branch now has too little resistance and overshoots to 1.35 V."
+  },
+  {
+   "at": [
+    31,
+    10
+   ],
+   "wrap": 28,
+   "text": "R0 = 100 ohm: more than critical, so the capacitor creeps up to 1 V with no overshoot, but slowly."
+  },
+  {
+   "at": [
+    31,
+    16
+   ],
+   "wrap": 28,
+   "text": "R1 = 63.2 ohm: critical damping. Fastest rise with no overshoot."
+  },
+  {
+   "at": [
+    31,
+    22
+   ],
+   "wrap": 28,
+   "text": "R2 = 10 ohm: too little resistance, so the circuit rings at about 5 kHz and overshoots to 1.6 V."
+  },
+  {
+   "at": [
+    31,
+    29
+   ],
+   "wrap": 28,
+   "text": "V1 steps 0 to 1 V. All three branches use the same L = 1 mH and C = 1 uF; only the resistor differs."
+  }
+ ],
+ "rlc-series-resonance": [
+  {
+   "at": [
+    4,
+    -14.3
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows that a coil and a capacitor in series, driven at just the right frequency (resonance), build a voltage across the capacitor about ten times larger than the source that drives them.\n\nHOW IT WORKS: a coil resists current more the faster the signal changes. A capacitor resists current less the faster the signal changes. At one frequency, 5.03 kHz, the two oppose the current by the same amount but in opposite ways, so they cancel each other out and only R1 (33 ohm) is left to limit the current: 1 V / 33 ohm = 30 mA. That current also flows through C1. At 5 kHz C1 opposes current by 316 ohm, so the voltage across C1 is 30 mA x 316 ohm = 9.6 V, ten times the 1 V source. The source only supplies the energy lost in R1; the rest is swapped between L1 and C1. It takes some cycles to build up, since each swing adds to the last.\n\nWATCH: V C1 starts small and grows over the first few milliseconds until its peaks reach about 9.6 V, 9.6 times V in. The loop current settles at 30 mA peak.\n\nTRY: change V1's frequency to 4000. Away from resonance L1 and C1 no longer cancel, the current drops to 7 mA and V C1 peaks at only 2.6 V. Or change R1 to 100: more resistance, so V C1 peaks at 3.2 V."
+  },
+  {
+   "at": [
+    4,
+    12.5
+   ],
+   "wrap": 30,
+   "text": "R1 (33 ohm) is the only part that uses up energy, so at resonance it alone sets the current: 1 V / 33 ohm = 30 mA. A smaller R1 gives a bigger voltage across C1."
+  },
+  {
+   "at": [
+    11,
+    4.5
+   ],
+   "wrap": 24,
+   "text": "At 5.03 kHz L1 and C1 each oppose the current by 316 ohm, in opposite ways, so they cancel."
+  },
+  {
+   "at": [
+    27,
+    4
+   ],
+   "wrap": 30,
+   "text": "C1 is where the voltage builds up: 30 mA through 316 ohm is 9.6 V."
+  }
+ ],
+ "superposition": [
+  {
+   "at": [
+    4,
+    -12.8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: finds the voltage at MID in a circuit with two sources by asking what each source would do on its own, then adding the two answers.\n\nHOW IT WORKS: in a circuit made only of resistors, the effect of each source simply adds. First, use only V1 and ignore I1 (a current source set to zero current is the same as an open gap). R1 and R2 are 5 kohm each, so they split 10 V in half: MID = 5 V. Next, use only I1 and set V1 to 0 V (a 0 V source is the same as a wire to ground). I1 pushes 1 mA into MID, and from there it can only go to ground through R1 and R2 side by side, which is 2.5 kohm, so MID = 1 mA x 2.5 kohm = 2.5 V. With both on, MID = 5 V + 2.5 V = 7.5 V. R3 changes nothing: it is in series with a current source, which forces 1 mA through it whatever its value.\n\nWATCH: V mid is 7.5 V. I R2 is 1.5 mA: 1.0 mA from V1's divider plus 0.5 mA, half of I1's current.\n\nTRY: set I1 to 0. MID falls to 5 V. Set V1 to 0 instead and MID is 2.5 V. In both cases, what is left is just one source's share."
+  },
+  {
+   "at": [
+    23,
+    3
+   ],
+   "wrap": 34,
+   "text": "R1 and R2 form a divider for V1. They also share I1's current between them."
+  },
+  {
+   "at": [
+    23,
+    8
+   ],
+   "wrap": 34,
+   "text": "I1 is a current source: it pushes exactly 1 mA into MID whatever is connected. R3 is in series with it, so it makes no difference."
+  }
+ ],
+ "transformer-impedance-reflection": [
+  {
+   "at": [
+    8,
+    -6.5
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: shows that a transformer changes the voltage, and also changes how big the load looks to the source. Here a 900 ohm load looks like only 100 ohm from the primary side.\n\nHOW IT WORKS: T1 has three times as many turns on its secondary as on its primary, so the voltage on the secondary is 3 times the voltage on the primary. A transformer does not create power, so with three times the voltage the secondary can only carry one third of the current. Seen from the primary, a load that takes 1/3 of the current at 3 times the voltage looks like a resistor of 900 ohm / 3^2 = 100 ohm. So on the primary side V1, RS and this reflected 100 ohm form a plain voltage divider: RS and 100 ohm are equal, so the primary gets half of V1: 5 V. The secondary has three times that: 15 V across RL.\n\nWATCH: V source is 10 V peak, V primary is 5 V peak and V load is 15 V peak, all in step.\n\nTRY: change RL to 100. It now reflects as 100 / 9 = 11 ohm, so RS now takes almost all of the 10 V: V primary falls to 1.0 V peak and V load to 3.0 V peak. A heavy load pulls the voltage down."
+  },
+  {
+   "at": [
+    25,
+    9
+   ],
+   "wrap": 34,
+   "text": "RS (100 ohm) is the source's own resistance. The primary gets whatever V1 does not drop across it."
+  },
+  {
+   "at": [
+    25,
+    15
+   ],
+   "wrap": 34,
+   "text": "T1 is a 1:3 step-up transformer: secondary voltage = 3 x primary voltage. RL (900 ohm) is the load."
+  }
+ ],
+ "voltage-divider": [
+  {
+   "at": [
+    4,
+    -12.1
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a smaller voltage from a larger one with two resistors, and shows that whatever you connect to the output pulls it down.\n\nHOW IT WORKS: R1 and R2 are in series, so the same current flows through both, and the 10 V is shared out in proportion to their sizes. With R1 = R2 each takes half and VOUT would be 5 V. But RL is also connected from VOUT to ground, in parallel with R2. Two equal resistors in parallel conduct twice as well as one, so they behave like a single 5 kohm resistor. Now R1 (10 kohm) is in series with only 5 kohm, so the lower part gets 5/(10+5) of the 10 V = 3.33 V. The load steals some of the current that R2 used to carry, and the output sags. The smaller RL is, the more it sags.\n\nWATCH: V out is 3.33 V, not 5 V. The current through R1 is 0.67 mA; it splits 0.33 mA through R2 and 0.33 mA through RL.\n\nTRY: change R1 and R2 to 1k. The divider is now much stiffer and the same load only drags VOUT down to 4.76 V. Or change RL to 1k: VOUT collapses to 0.83 V."
+  },
+  {
+   "at": [
+    19,
+    3
+   ],
+   "wrap": 34,
+   "text": "R1 and R2 are the divider. On their own they would give 5 V at VOUT."
+  },
+  {
+   "at": [
+    19,
+    9
+   ],
+   "wrap": 34,
+   "text": "RL is the load. It sits across R2, so together they act like 5 kohm and VOUT drops to 3.33 V."
+  }
+ ],
+ "wheatstone-bridge-null-detector": [
+  {
+   "at": [
+    26,
+    18
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: detects a tiny difference in resistance by comparing two voltage dividers. Strain gauges and temperature sensors use a bridge because it gives an output that is zero when balanced, so even a small change is easy to see and amplify.\n\nHOW IT WORKS: a bridge is two voltage dividers side by side across the same 5 V supply. Each divider gives a voltage at its midpoint. If the two dividers are identical, the midpoints are at the same voltage and the difference between them (the detector reading) is zero. In the left bridge all four resistors are 1 kohm, so each midpoint (A and B) is at 2.5 V and V balanced is 0 V. In the right bridge R8 is 1.2 kohm instead of 1 kohm. R8 now takes a bigger share of the 5 V, so D rises to 5 x 1.2/2.2 = 2.73 V while C stays at 2.5 V, and the difference C-D is -0.23 V.\n\nWATCH: V balanced (A-B) is 0 V. V unbalanced (C-D) is -0.23 V.\n\nTRY: change R8 to 1.01k, only 1 % higher. D moves to 2.512 V and C-D is -12 mV. Changing R8 to 1k gives 0 V again."
+  },
+  {
+   "at": [
+    -8,
+    24
+   ],
+   "wrap": 30,
+   "text": "Left bridge: R1/R3 and R2/R4 are two identical dividers, so A and B are both 2.5 V and nothing shows between them."
+  },
+  {
+   "at": [
+    26,
+    9.5
+   ],
+   "wrap": 36,
+   "text": "Right bridge: R8 is 1.2 kohm, so the right-hand divider no longer matches the left-hand one. D is at 2.73 V, C at 2.5 V."
+  }
+ ]
 }

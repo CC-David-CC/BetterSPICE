@@ -2,652 +2,981 @@
  "4-20ma-current-loop-transmitter": [
   {
    "at": [
-    15.5,
-    7.5
+    8,
+    -7.5
    ],
-   "text": "RA, RB and RC mix V1 (0 to 5 V) with the\n5 V reference VR into the + input of U1:\n0.4 V + 0.32 x Vin."
+   "wrap": 76,
+   "text": "WHAT IT DOES: turns a 0 to 5 V control voltage into a current of 4 to 20 mA that flows round a loop of wire. This is the standard way to send a measurement down a long cable, because a current is not changed by the cable's resistance. 4 mA means \"zero\" and 20 mA means \"full scale\", so a cut wire (0 mA) can be told apart from a real zero.\n\nHOW IT WORKS: RA, RB and RC meet at the op-amp's + input and share out three voltages: the input, a fixed 5 V from VR, and ground. The result is 0.4 V plus 0.32 times the input. The op-amp pushes M1's gate up or down until the voltage across RSN (100 ohm) matches that + input, because only then are its two inputs equal. RSN carries the whole loop current, so loop current = (0.4 V + 0.32 x Vin)/100 ohm: 4 mA at 0 V in, 20 mA at 5 V in. If the receiver's voltage changes, M1 simply takes up the difference and the current stays put.\n\nWATCH: I RLD steps 4, 12 and 20 mA as V in steps 0, 2.5 and 5 V. V drain falls 23, 21 and 19 V as the 250 ohm receiver takes 1, 3 and 5 V out of the 24 V supply, and the current does not care.\n\nTRY: change RLD to 1k. At 5 V in the loop still carries 20 mA; only V drain changes, dropping to 4 V because the receiver now takes 20 V.",
+   "replace": "Loop current = V(SENSE) / 100 "
   },
   {
    "at": [
-    25.5,
+    13,
+    20
+   ],
+   "wrap": 30,
+   "text": "RA, RB and RC mix the three voltages that set the target: V1 (0 to 5 V), a fixed 5 V from VR, and ground. With 0 V in the mix is already at 0.4 V, which is where the 4 mA floor comes from. Each volt of input adds 0.32 V."
+  },
+  {
+   "at": [
+    27,
     18.5
    ],
-   "text": "U1 drives M1 until the voltage across\nRSN (100 ohm) matches that, so the loop\ncurrent is set by RSN alone. VL (24 V)\nand RLD (250 ohm receiver) are the loop."
+   "wrap": 30,
+   "text": "U1 holds RSN's voltage equal to the mix by steering M1. M1 acts as a resistor the op-amp keeps adjusting, so the current stays fixed whatever voltage the loop needs."
   },
   {
    "at": [
-    17.5,
-    25
+    40,
+    19
    ],
-   "text": "Loop current = V(SENSE) / 100 ohm: 4 mA, 12 mA, 20 mA for Vin\n= 0, 2.5, 5 V. 250 ohm is the receiver in the loop.",
-   "replace": "Loop current = V(SENSE) / 100 "
+   "wrap": 24,
+   "text": "RSN turns the loop current into a voltage the op-amp can compare: 100 ohm gives 0.1 V per mA."
+  },
+  {
+   "at": [
+    46,
+    7.5
+   ],
+   "wrap": 24,
+   "text": "VL is the loop's supply. RLD is the receiver: 250 ohm turns 4 to 20 mA back into 1 to 5 V."
   }
  ],
  "4-20ma-receiver-with-fault-detect": [
   {
    "at": [
-    9,
-    12
+    -4.5,
+    -0.5
    ],
-   "text": "IL is the loop current (4 to 20\nmA). RSN (250 ohm) turns it into\n1 to 5 V at SENSE."
+   "wrap": 80,
+   "text": "WHAT IT DOES: reads a 4 to 20 mA current loop and turns it into 0 to 5 V, and also raises a FAULT flag if the loop current falls below 3.6 mA, which means a broken wire or a dead transmitter.\n\nHOW IT WORKS: the loop current flows through RSN (250 ohm), so by Ohm's law SENSE sits at 1 V for 4 mA and 5 V for 20 mA. 1 to 5 V is not the 0 to 5 V we want, so U1 and R1 to R4 form a difference amplifier. R1 and R2 subtract the 1 V that VR1 supplies, and R2/R1 = 1.25 scales what is left, so OUT = 1.25 x (SENSE - 1 V): 0 V at 4 mA, 5 V at 20 mA. The alarm is separate. U2 compares SENSE with VT = 0.9 V, which is what 3.6 mA makes across RSN. While the loop is healthy, SENSE is above 0.9 V and FAULT stays low. If the wire breaks, SENSE falls toward 0 V, the 0.9 V wins and FAULT goes high.\n\nWATCH: IL sweeps 0 to 22 mA and back. V out follows 1.25 x (V sense - 1 V). V fault is high at the start and falls at 0.82 ms, when the current passes 3.6 mA, then goes high again at 9.2 ms on the way down. Below 4 mA V out goes negative (-1.25 V at 0 mA), which a real op-amp on a single 5 V supply could not do.\n\nTRY: change VT to 1.5 V. The alarm now trips below 6 mA, so FAULT stays high until 1.37 ms instead of 0.82 ms.",
+   "replace": "V out = 1.25 x (V(SENSE) - 1 V"
   },
   {
    "at": [
-    27.5,
+    9,
+    22.5
+   ],
+   "wrap": 26,
+   "text": "IL stands for the loop current. RSN turns it into a voltage the circuit can measure: 250 ohm makes 1 V per 4 mA."
+  },
+  {
+   "at": [
+    30,
     12
    ],
-   "text": "U1, R1..R4: difference amplifier, gain R2\n/ R1 = 1.25. VR1 (1 V) removes the live\nzero, so 4 to 20 mA gives 0 to 5 V at OUT."
+   "wrap": 34,
+   "text": "The difference amplifier removes the 1 V that the 4 mA floor leaves behind, because VR1 feeds that 1 V to the other side of U1. The remaining 0 to 4 V is multiplied by R2/R1 = 1.25 to reach 0 to 5 V."
   },
   {
    "at": [
     17.5,
     30.5
    ],
-   "text": "U2 compares SENSE with VT (0.9 V = 3.6\nmA through RSN). FAULT goes high when\nthe loop falls below that: a broken\nwire."
-  },
-  {
-   "at": [
-    4,
-    22
-   ],
-   "text": "V out = 1.25 x (V(SENSE) - 1 V) for 4-20 mA; FAULT goes high\nwhile the loop current is below 3.6 mA.",
-   "replace": "V out = 1.25 x (V(SENSE) - 1 V"
+   "wrap": 30,
+   "text": "U2 is the alarm. VT sets the trip level, 0.9 V = 3.6 mA through RSN. FAULT goes high when SENSE drops below it."
   }
  ],
  "ac-voltmeter-average-responding-rectifier": [
   {
    "at": [
-    12.5,
-    12.5
+    -1.5,
+    21.5
    ],
-   "text": "U1, D1, D2, R1..R4: precision full-\nwave rectifier; no diode drop, so\nsmall signals are not lost."
+   "wrap": 76,
+   "text": "WHAT IT DOES: measures the size of an AC signal and shows it as a steady DC voltage equal to the signal's RMS value (the DC level that would heat a resistor as much). A 2 V peak, 1 kHz sine reads 1.414 V.\n\nHOW IT WORKS: in three steps. The rectifier (U1 and U2) flips every negative half-cycle upside down, so everything is positive and the output is the absolute value of the input. The diodes sit inside the op-amps' feedback loops, so the op-amp makes up for their 0.6 V drop and small signals are not lost. Next R6 and C1 smooth the humps. Their time constant, 22 ms, is far longer than the 0.5 ms between humps, so C1 cannot follow each one and settles at the average, 0.637 x the peak = 1.273 V. Finally U3 amplifies by 1+RF/RG = 1.1107. For a sine the RMS is 1.1107 times its average, so the output reads the RMS: 1.414 V.\n\nWATCH: V rect is a train of positive humps up to 2 V, V avg is almost flat at 1.27 V, V dc is 1.414 V.\n\nTRY: change V1 to a square wave of +2 V and -2 V (true RMS 2 V). The meter now reads 2.22 V, 11 % too high: it averages and then assumes the wave is a sine, so only sines read true.",
+   "replace": "Mean of |sin| is 0.637 Vp = 1."
   },
   {
    "at": [
-    36,
-    28
+    1,
+    7.5
    ],
-   "text": "R6 and C1 (10 kohm, 2.2 uF)\naverage the rectified wave (RC =\n22 ms)."
+   "wrap": 30,
+   "text": "Precision rectifier: U1 conducts the moment the input leaves 0 V, with D1 and D2 steering the current by the input's sign, and U2 combines that with the original so that both half-cycles come out positive."
   },
   {
    "at": [
     38.5,
-    12
+    3.5
    ],
-   "text": "U3: gain 1 + RF / RG = 1.11,\nso the mean reads as the RMS\nof a sine."
+   "wrap": 26,
+   "text": "U3 calibrates: it scales the average up by 1.11 so that the reading equals RMS for a sine."
   },
   {
    "at": [
-    21,
-    28
+    36,
+    28.5
    ],
-   "text": "Mean of |sin| is 0.637 Vp = 1.273 V for Vp = 2 V; times 1.1107\n= 1.414 V = Vp / sqrt(2). The filter has a 22 ms time\nconstant.",
-   "replace": "Mean of |sin| is 0.637 Vp = 1."
+   "wrap": 28,
+   "text": "R6 and C1 average the rectified wave. C1 is too slow to follow each hump (22 ms against 0.5 ms), so its voltage settles at the mean."
   }
  ],
  "analog-computer-damped-oscillator": [
   {
    "at": [
-    4.5,
+    -11.5,
+    4
+   ],
+   "wrap": 64,
+   "text": "WHAT IT DOES: solves the equation for a weight on a spring with friction, using op-amps. X is the weight's position. It starts at 1 V (the weight pulled aside), then swings back and forth at 159 Hz, each peak about half the height of the one before.\n\nHOW IT WORKS: speed is the running total of acceleration, and position is the running total of speed. An integrator (an op-amp with a capacitor in its feedback) is a running-total machine, so U1 turns the acceleration S into the speed V, and U2 turns V into the position X. U3 closes the loop by making S from two things: the spring (the further X is from 0, the harder S pushes it back) and friction (S also pushes against the speed). So the weight is always accelerated toward 0, overshoots, comes back, and loses some of its swing each time.\n\nWATCH: V x peaks at 1 V, then 0.53 V at 6.3 ms and 0.28 V at 12.6 ms. V velocity leads by a quarter cycle, because speed is greatest as X passes 0.\n\nTRY: change RD to 100k. Friction halves, and the second peak is 0.73 V instead of 0.53 V.",
+   "replace": "X is the position (starts at 1"
+  },
+  {
+   "at": [
+    5.5,
     12.5
    ],
-   "text": "U1 + C1: first integrator. Its input\nis the acceleration summed by U3; its\noutput is the velocity V."
+   "wrap": 32,
+   "text": "U1 and C1 keep a running total of the acceleration S. The total is the speed V."
   },
   {
    "at": [
     22.5,
-    12.5
+    11.5
    ],
-   "text": "U2 + C2: second integrator. Its output\nX is the position; the initial\ncondition of C2 makes X start at 1 V."
+   "wrap": 32,
+   "text": "U2 and C2 keep a running total of the speed. The total is the position X. C2 is pre-charged so X starts at 1 V."
   },
   {
    "at": [
     4,
     33
    ],
-   "text": "U3 sums X (through RA) and the inverted\nvelocity W (through RD, 50 kohm). RF /\nRD = 0.2 = 2 zeta, so zeta = 0.1; change\nRD to change the damping."
+   "wrap": 36,
+   "text": "U3 adds the spring term (X, through RA) and the friction term (W, through RD) to make S. A bigger RD means weaker friction."
   },
   {
    "at": [
     23.5,
     32
    ],
-   "text": "U4 (RW1, RW2) inverts the velocity\nV into W for the damping term of\nU3."
-  },
-  {
-   "at": [
-    17,
-    22
-   ],
-   "text": "X is the position (starts at 1 V), V the velocity. X = e^(-100\nt) cos(995 t): peaks 0.53 and 0.28 at 6.3 and 12.6 ms.",
-   "replace": "X is the position (starts at 1"
+   "wrap": 30,
+   "text": "Each integrator flips the sign. U4 flips V once more into W, so that the friction term works against the motion."
   }
  ],
  "antilog-amplifier": [
   {
    "at": [
+    -7.5,
+    1
+   ],
+   "wrap": 50,
+   "text": "WHAT IT DOES: makes an output that grows exponentially with the input: each extra 0.1 V at the input multiplies the output by about ten. It is the reverse of a log amplifier.\n\nHOW IT WORKS: a diode's current depends exponentially on its voltage: a little more voltage gives many times more current. The op-amp holds its - input at 0 V (feedback keeps the two inputs equal and the + input is grounded), so the whole of V1 lands across D1 and the diode current is set exponentially by V1. That current cannot enter the op-amp, so it flows on through RF, and U1 moves OUT until RF carries it: OUT = -RF x I.\n\nWATCH: V1 ramps 0 to 0.66 V. At first OUT hardly moves (-0.2 mV at 0.2 V, -3.7 mV at 0.33 V), then it takes off: -0.6 V at 0.56 V and -4.4 V at 0.65 V.\n\nTRY: change RF to 2k. The whole curve doubles; at 0.65 V in OUT is -8.8 V instead of -4.4 V."
+  },
+  {
+   "at": [
     8.5,
     11.5
    ],
-   "text": "D1 sits at the input: the current\nthrough it grows exponentially with V1.\nU1 turns that current into a voltage\nacross RF (1 kohm)."
+   "wrap": 32,
+   "text": "D1 is the exponential part: its current multiplies about 10 times for every 0.1 V across it."
+  },
+  {
+   "at": [
+    24,
+    6
+   ],
+   "wrap": 26,
+   "text": "RF turns that current into a voltage. A bigger RF scales the whole curve up."
   }
  ],
  "bidirectional-current-sense-amplifier-with-reference": [
   {
    "at": [
-    -1,
-    6.5
+    -12.5,
+    7
    ],
-   "text": "RSH (0.1 ohm) is the shunt. VS\nswings from -10 V to +10 V, so the\ncurrent in RL flows both ways."
+   "wrap": 66,
+   "text": "WHAT IT DOES: measures a current that can flow either way through a 0.1 ohm shunt and reports it as a voltage between 0.5 V and 4.5 V, with 2.5 V meaning no current. That is what a single-supply ADC needs, and it works even though the shunt itself sits at up to +10 V or -10 V.\n\nHOW IT WORKS: each amp through RSH makes only 0.1 V, a tiny signal riding on a level of +/-10 V. The difference amplifier (U1 with R1 to R4) is built for this: it reacts only to the difference between its two inputs, here the two ends of the shunt, and ignores any voltage they share. R2/R1 = 20, so 0.1 V per amp becomes 2 V per amp. R4 returns to VR (2.5 V) instead of ground, which lifts the result: OUT = 2.5 V + 20 x the shunt voltage. Current one way pushes OUT above 2.5 V and the other way pushes it below.\n\nWATCH: VS steps -10, -5, 0, 5 and 10 V. The load current follows (about -0.99 A to +0.99 A through RSH plus RL), and V out reads 0.52, 1.51, 2.50, 3.49 and 4.48 V.\n\nTRY: change VR to 1.65 V. Zero current now reads 1.65 V and -1 A falls to -0.33 V, below ground, so the gain would have to be lowered to fit a 3.3 V ADC.",
+   "replace": "Vout = 2.5 V + 20 x 0.1 ohm x "
   },
   {
    "at": [
-    12.5,
-    24
+    -1,
+    3
    ],
-   "text": "U1 with R1..R4 is a difference amplifier\nof gain R2 / R1 = 20. VR (2.5 V) is its\nreference, so OUT = 2.5 V + 20 x shunt\nvoltage."
+   "wrap": 24,
+   "text": "RSH is the shunt. The current through it makes a small voltage, 0.1 V per amp. VS swings the current both ways."
   },
   {
    "at": [
     23.5,
-    23
+    23.5
    ],
-   "text": "Vout = 2.5 V + 20 x 0.1 ohm x I. The shunt is at a common-mode\nvoltage of up to 10 V, which the difference amplifier rejects.",
-   "replace": "Vout = 2.5 V + 20 x 0.1 ohm x "
+   "wrap": 34,
+   "text": "U1 with R1 to R4 multiplies only the voltage across RSH by 20. VR sets where zero current lands, in the middle of the 0 to 5 V range."
   }
  ],
  "bipolar-to-unipolar-level-shifter": [
   {
    "at": [
-    14,
-    10
+    21.5,
+    7.5
    ],
-   "text": "R1 and R2 (10 kohm) average V1\nwith VR (5 V). U1 buffers that\nmid-point, (Vin + 5 V) / 2."
+   "wrap": 58,
+   "text": "WHAT IT DOES: moves a signal that swings both sides of 0 V (here +/-5 V) into the 0 to 5 V range an ADC accepts: -5 V becomes 0 V, 0 V becomes 2.5 V and +5 V becomes 5 V.\n\nHOW IT WORKS: R1 and R2 are equal, so the junction between them sits exactly halfway between their two far ends: the input and a fixed 5 V from VR. When the input moves 10 V from -5 to +5, the junction moves half of that, 5 V, around a middle of 2.5 V. That is the shift and the halving in one step. Reading the junction directly would draw current through the 10 kohm resistors and spoil it, so U1 is a follower: its output is wired to its - input, so it copies the junction voltage to OUT while taking almost no current from the junction.\n\nWATCH: V in swings 10 V peak to peak, V out swings 5 V centred on 2.5 V and never goes below 0 V.\n\nTRY: change VR to 3.3 V. The output is now (Vin+3.3)/2, centred on 1.65 V, and its bottom falls to -0.85 V, below ground. The reference has to be as large as the input's peak for the swing to fit.",
+   "replace": "Vout = (Vin + 5 V) / 2 : -5 V "
   },
   {
    "at": [
-    8.5,
-    26.5
+    13.5,
+    11.5
    ],
-   "text": "Vout = (Vin + 5 V) / 2 : -5 V in gives 0 V out, +5 V gives 5\nV, 0 V gives 2.5 V.",
-   "replace": "Vout = (Vin + 5 V) / 2 : -5 V "
+   "wrap": 30,
+   "text": "R1 and R2 take the average of the input and VR."
+  },
+  {
+   "at": [
+    23,
+    24
+   ],
+   "wrap": 26,
+   "text": "U1 copies the junction voltage to OUT without loading it, so the ADC cannot disturb the average."
   }
  ],
  "bootstrapped-zener-reference-10v-opamp": [
   {
    "at": [
+    -13.5,
+    7.5
+   ],
+   "wrap": 68,
+   "text": "WHAT IT DOES: makes a very steady 10 V from a supply that wanders (here 12 to 18 V). When the supply moves 6 V, the output moves only 1.5 mV, 0.015 %.\n\nHOW IT WORKS: a zener diode holds a steady voltage (6.2 V) only if the current through it is steady. If a resistor from the supply fed it, every wiggle of the supply would change that current. Here RB feeds the zener from OUT instead: OUT is steady, so the current, (10 V - 6.2 V)/1k = 3.8 mA, is steady and so is the zener voltage. The op-amp multiplies that 6.2 V by 1+R2/R1 = 1.61 to make the 10 V. In effect the output holds up the thing that sets the output. The catch is start-up: with everything at 0 V there is no zener current and nothing to amplify. RSU (100k) trickles a small current from the supply to give it a first push; once OUT rises, RB takes over.\n\nWATCH: SUPPLY goes 15, 12, then 18 V while V out stays at 9.997 V. RB carries 3.79 mA all the time, and RSU only 0.06 to 0.12 mA, which is the small supply effect left.\n\nTRY: change RSU to 1k so the supply feeds the zener directly. The same sweep now moves OUT by 78 mV instead of 1.5 mV, and the level rises to about 10.14 V.",
+   "replace": "Vout = Vz x (1 + R2 / R1). The"
+  },
+  {
+   "at": [
     8,
     6.5
    ],
-   "text": "R1 (10 kohm) and R2 (6.1 kohm) set U1\nto gain 1 + R2 / R1 = 1.61: the 6.2 V\nzener DZ becomes 10 V."
+   "wrap": 34,
+   "text": "R1 and R2 set the amplifier's gain to 1.61, so the zener's 6.2 V becomes 10 V."
   },
   {
    "at": [
-    -2.5,
-    12
+    -8,
+    5
    ],
-   "text": "RSU starts the circuit\nfrom SUPPLY. Once OUT is\nup, RB feeds DZ from OUT."
+   "wrap": 22,
+   "text": "RSU only starts the circuit. RB takes over once OUT is up."
   },
   {
    "at": [
-    10.5,
-    27
+    11,
+    27.5
    ],
-   "text": "Vout = Vz x (1 + R2 / R1). The zener current comes from Vout\nthrough RB, not from the supply: V out hardly follows the\nsupply sweep.",
-   "replace": "Vout = Vz x (1 + R2 / R1). The"
+   "wrap": 34,
+   "text": "The zener DZ is fed through RB from OUT, not from the supply. That keeps its current, and so its voltage, steady."
   }
  ],
  "bridge-instrumentation-amplifier": [
   {
    "at": [
-    10,
-    6.5
+    5.5,
+    -1.5
    ],
-   "text": "VX (5 V) excites the bridge R1..R4\n(350 ohm each). VS (5 mV, 5 Hz) in\none arm unbalances it."
+   "wrap": 88,
+   "text": "WHAT IT DOES: picks a tiny signal, 2.5 mV, out of a strain-gauge bridge and amplifies it to about 0.25 V, although the bridge sits on a 2.5 V level a thousand times bigger.\n\nHOW IT WORKS: VX puts 5 V across two arms of equal resistors, so each midpoint (A on the left, BX on the right) sits at 2.5 V. VS (5 mV) in the right arm stands in for a stretched gauge and moves BX 2.5 mV above and below A. An ordinary amplifier would multiply the 2.5 V along with the 2.5 mV and drown the signal. Here U1 and U2 are linked only by RG, and RG carries current only when A and BX differ, so the difference is multiplied by 1+2x25k/500 = 101 while the shared 2.5 V passes at 1. Then U3 (RA to RD) subtracts the two outputs, which cancels the shared 2.5 V and leaves the signal centred on 0 V.\n\nWATCH: V O1 and V O2 both sit at 2.5 V and move 0.125 V in opposite directions. V out is a clean 5 Hz sine of 0.25 V peak, centred on 0 V.\n\nTRY: change RG to 100 ohm. The gain becomes 1+2x25k/100 = 501, and V out grows to 1.25 V peak.",
+   "replace": "Bridge midpoints sit at 2.5 V "
+  },
+  {
+   "at": [
+    4.5,
+    17.5
+   ],
+   "wrap": 30,
+   "text": "The bridge: a strain gauge is a resistor that changes slightly when stretched. VX feeds two dividers of equal resistors, so both midpoints sit at 2.5 V until VS unbalances one, as a stretched gauge would."
   },
   {
    "at": [
     30,
-    18
+    17.5
    ],
-   "text": "U1 and U2 with RF1, RF2 and RG (500\nohm) amplify only the difference: gain\n1 + 2 x 25 k / 500 = 101."
+   "wrap": 34,
+   "text": "U1 and U2 amplify the difference between A and BX by 101. RG is the only link between them, so it carries current only when the two inputs differ and does not multiply the shared 2.5 V."
   },
   {
    "at": [
     45.5,
     23
    ],
-   "text": "U3 with RA..RD (10 kohm) subtracts\nthe two outputs and removes the\ncommon mode."
-  },
-  {
-   "at": [
-    13,
-    28
-   ],
-   "text": "Bridge midpoints sit at 2.5 V (common mode); the signal on top\nof them is only 2.5 mV. V out is 101 x the difference, around\n0 V: the common mode is gone. Try RG = 100 ohm for gain 501.",
-   "replace": "Bridge midpoints sit at 2.5 V "
+   "wrap": 30,
+   "text": "U3 subtracts the two amplified signals, which removes the 2.5 V they have in common and leaves the signal centred on 0 V."
   }
  ],
  "capacitance-multiplier-miller-opamp": [
   {
    "at": [
-    28,
-    18
+    -9,
+    2
    ],
-   "text": "U1 inverts with gain -R2 / R1 = -100. C1\njoins the node between RS and R1 (the\namplifier input) to OUT, so that node\nsees 1 nF x 101 = 101 nF."
-  },
-  {
-   "at": [
-    12.5,
-    19
-   ],
-   "text": "RS2, R3 and C2 below are the same\nnetwork with a real 1 nF (PLAIN),\nfor comparison."
-  },
-  {
-   "at": [
-    15.5,
-    21.5
-   ],
-   "text": "V in reaches half of the 0.1 V step with tau = 0.505 ms (Ceff\n= 101 nF); V plain, the same network with a real 1 nF, takes 5\nus.",
+   "wrap": 80,
+   "text": "WHAT IT DOES: makes a 1 nF capacitor behave like a 101 nF capacitor. The top circuit reacts slowly, as if it had 101 nF; the plain 1 nF capacitor below it reacts about 100 times faster.\n\nHOW IT WORKS: U1, R1 and R2 are an inverting amplifier with a gain of -100 (1 Mohm/10 kohm). C1 connects the amplifier's input, IN, to its output. When IN rises by 1 mV, OUT falls by 100 mV, so the voltage across C1 changes by 101 mV, 101 times more than IN moved. A capacitor's current depends on how fast its voltage changes, so C1 draws 101 times the current that a 1 nF capacitor to ground would, and IN has to supply it. From the source's side that looks exactly like a 101 nF capacitor, but it is a single small capacitor. The source sees RS and R1 together, 5 kohm, so the time constant is 5 kohm x 101 nF = 0.5 ms.\n\nWATCH: V1 steps 0.1 V at 0.1 ms. V plain, from the ordinary 1 nF capacitor, is done in about 20 us. V in climbs over about 3 ms, reaching 63 % of its 0.05 V final value 0.5 ms after the step, and V out ends at -5 V.\n\nTRY: change C1 to 2.2 nF. The multiplied capacitance doubles to 222 nF, and V out takes 1.1 ms to reach 63 % of its final value instead of 0.5 ms.",
    "replace": "V in reaches half of the 0.1 V"
+  },
+  {
+   "at": [
+    16,
+    1
+   ],
+   "wrap": 34,
+   "text": "C1 is the capacitor being multiplied. Its far end is not at ground but at the amplifier's output, which moves 100 times as far in the opposite direction."
+  },
+  {
+   "at": [
+    34.5,
+    9
+   ],
+   "wrap": 26,
+   "text": "R1 and R2 give U1 a gain of -100, and that gain is the multiplication."
+  },
+  {
+   "at": [
+    28,
+    26
+   ],
+   "wrap": 30,
+   "text": "For comparison: the same source and the plain 1 nF capacitor. RS2 and R3 divide the step in half, the same as RS and R1 do above."
   }
  ],
  "cascaded-stages-vs-single-gain-bandwidth": [
   {
    "at": [
-    9.5,
-    8.5
+    30,
+    9
    ],
-   "text": "U1: one non-inverting stage, gain 1 +\n999 k / 1 k = 1000. Its bandwidth is GBW\n/ 1000 = 1 kHz (ONE)."
-  },
-  {
-   "at": [
-    28,
-    24
-   ],
-   "text": "U2 and U3: two stages of gain 31.6 each,\n1 + 30.6 k / 1 k. Total gain is the same\n1000, but each stage keeps 31 kHz of\nbandwidth (TWO)."
-  },
-  {
-   "at": [
-    16.5,
-    21.5
-   ],
-   "text": "Both outputs have gain 1000 at low frequency (1 mV in, 1 V out\nat 500 Hz). AC analysis: V one is -3 dB at about 1 kHz, V two\nat about 20 kHz. Splitting gain across stages buys bandwidth.",
+   "wrap": 86,
+   "text": "WHAT IT DOES: shows why a gain of 1000 is better built from two op-amp stages than one: the same total gain, but 20 kHz of bandwidth instead of 1 kHz.\n\nHOW IT WORKS: an op-amp has only so much gain to spend. With feedback, the gain you set times the bandwidth you get is a constant: the gain-bandwidth product, 1 MHz for these op-amps. Ask one stage for 1000 and it keeps only 1 MHz/1000 = 1 kHz of bandwidth, above which its gain falls away. Two stages of 31.6 each still multiply to 1000, but each keeps 1 MHz/31.6 = 31.6 kHz. Two stages in a row each take a little off the top, and the pair is 3 dB down at about 20 kHz. The top amplifier (U1, R1, R2) is the single stage, gain 1+999k/1k = 1000. U2 and U3 are the two stages, each 1+30.6k/1k = 31.6.\n\nWATCH: V in is 1 mV at 500 Hz. V one is 0.89 V (already 1 dB short of 1 V) and V two is 1.0 V. In the AC analysis V one is 3 dB down at 1 kHz and V two stays flat until about 20 kHz.\n\nTRY: change R1 to 99k. The single stage now has a gain of 100 and keeps 10 kHz: its response is 3 dB down at 10 kHz.",
    "replace": "Both outputs have gain 1000 at"
+  },
+  {
+   "at": [
+    27,
+    7
+   ],
+   "wrap": 32,
+   "text": "One stage with all the gain: 1000 at 1 MHz/1000 = 1 kHz."
+  },
+  {
+   "at": [
+    27,
+    24.5
+   ],
+   "wrap": 32,
+   "text": "Two stages, 31.6 each: each keeps 1 MHz/31.6 of bandwidth, so the pair still reaches about 20 kHz."
   }
  ],
  "charge-amplifier": [
   {
    "at": [
-    10.5,
-    18
+    1.5,
+    5
    ],
-   "text": "CS (100 pF) is the sensor: the 1\nV step of V1 pushes 100 pC into\nU1's virtual ground."
+   "wrap": 62,
+   "text": "WHAT IT DOES: turns a packet of charge from a capacitive sensor (a piezo, for example) into a voltage. Here a 1 V step across CS moves 100 pC of charge, and OUT jumps by -0.1 V.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the 1 V step lands entirely across CS and pushes Q = 100 pF x 1 V = 100 pC through it. That charge cannot enter the op-amp, so it ends up on CF, and a capacitor's voltage is its charge divided by its size: 100 pC/1 nF = 0.1 V. OUT goes to -0.1 V, whatever cable or other capacitance is at the input. RF is there so that the output does not drift away forever: it lets the charge on CF leak off, with a time constant RF x CF = 10 ms, so the signal slowly returns to 0. That sets the lowest frequency the circuit can follow.\n\nWATCH: at 2 ms OUT drops to -0.1 V and then creeps back toward 0 (-0.037 V at 12 ms). When V1 falls again at 27 ms the charge goes back, OUT jumps up by 0.1 V to +0.09 V and also decays.\n\nTRY: change CF to 2 nF. The same charge now makes only half the voltage: OUT steps to -0.05 V."
+  },
+  {
+   "at": [
+    -0.5,
+    20.5
+   ],
+   "wrap": 26,
+   "text": "CS is the sensor. A step across it forces a packet of charge into the circuit."
   },
   {
    "at": [
     27.5,
-    19
+    15
    ],
-   "text": "CF (1 nF) collects that charge:\nOUT = -Q / CF. RF (10 Mohm) bleeds\nCF with tau = 10 ms."
+   "wrap": 30,
+   "text": "CF collects that charge and turns it into a voltage. RF slowly drains CF so the output cannot drift."
   }
  ],
  "comparator-pwm-modulator": [
   {
    "at": [
-    18,
-    29
+    23,
+    8
    ],
-   "text": "U1 compares the triangle VT with\nCONTROL: PWM is high while CONTROL\nis above the triangle."
+   "wrap": 60,
+   "text": "WHAT IT DOES: turns a steady control voltage into a stream of pulses whose on-time share (duty) is proportional to it: duty = control/5 V. This is the modulator inside every PWM controller.\n\nHOW IT WORKS: the comparator's output is high whenever its + input (CONTROL) is above its - input (TRI), and low otherwise. TRI is a triangle that sweeps from 0 to 5 V every 100 us. With CONTROL at 1 V, the triangle is below 1 V for only a fifth of each cycle, so the output is high for 1/5 of the time. Raise CONTROL and the triangle spends more of the cycle below it, so the pulses get wider. A stream of pulses has an average equal to its high level times its duty, so averaging V pwm gives back the control voltage.\n\nWATCH: CONTROL steps 1, 2.5 and 4 V at 3 ms and 6 ms. V pwm pulses widen to 20 %, 50 % and 80 % of each period, and its average is 1.0, 2.5 and 4.0 V.\n\nTRY: change VT's swing from 5 V to 10 V peak to peak. The triangle is now higher than the same 2.5 V control for more of the cycle, so the duty falls to 25 %.",
+   "replace": "Duty cycle of V pwm = V contro"
   },
   {
    "at": [
-    4.5,
-    15
+    0,
+    15.5
    ],
-   "text": "Duty cycle of V pwm = V control / 5 V: 20 %, 50 %, 80 % in the\nthree 3 ms steps.",
-   "replace": "Duty cycle of V pwm = V contro"
+   "wrap": 20,
+   "text": "VT is the sweeping triangle. VC is the control voltage that decides how wide the pulses are."
+  },
+  {
+   "at": [
+    19.5,
+    24.5
+   ],
+   "wrap": 26,
+   "text": "The comparator turns \"is the control above the triangle?\" into a 0 or 5 V pulse. RL is its load."
   }
  ],
  "comparator-sine-to-pulse-adjustable-duty": [
   {
    "at": [
-    18,
-    21
+    23,
+    8.5
    ],
-   "text": "U1 compares the sine V1 with THR:\nOUT is high while the sine is above\nthe threshold. Moving THR changes\nthe duty."
+   "wrap": 60,
+   "text": "WHAT IT DOES: turns a sine wave into a train of pulses whose width you set with a threshold voltage. The pulse rate stays 1 kHz; only the share of each cycle that is high changes: 50 %, 33 % or 67 %.\n\nHOW IT WORKS: the comparator's output is high while its + input (the sine, IN) is above its - input (the threshold, THR). A sine spends exactly half of each cycle above its own middle, so with THR at the middle (2.5 V) the output is high 50 % of the time. Raise THR by 1 V and only the upper part of each peak is above it, so the pulses get narrower: 33 %. Lower THR by 1 V and most of each cycle is above it, so the pulses widen to 67 %. This is the same idea as the PWM modulator, using a sine instead of a triangle.\n\nWATCH: THR steps from 2.5 V to 3.5 V at 4 ms and to 1.5 V at 8 ms. V out pulses narrow, then widen, with the same 1 ms period.\n\nTRY: change V1's amplitude to 1.5 V. The same 1 V threshold shifts are now closer to the peaks, so the duty becomes 27 % and 73 % instead of 33 % and 67 %.",
+   "replace": "Sine 0.5 V to 4.5 V (offset 2."
   },
   {
    "at": [
-    6.5,
-    26
+    0,
+    19
    ],
-   "text": "Sine 0.5 V to 4.5 V (offset 2.5 V). Threshold 2.5 V: 50 %; 3.5\nV: 33.3 %; 1.5 V: 66.7 %.",
-   "replace": "Sine 0.5 V to 4.5 V (offset 2."
+   "wrap": 22,
+   "text": "V1 is a 1 kHz sine riding on 2.5 V. VT is the threshold, and it steps."
+  },
+  {
+   "at": [
+    11.5,
+    16.5
+   ],
+   "wrap": 26,
+   "text": "The comparator says whether the sine is above the threshold."
   }
  ],
  "comparator-with-hysteresis": [
   {
    "at": [
-    22.5,
-    28
+    27,
+    8
    ],
-   "text": "R1 (10 kohm) and R2 (1 kohm) feed part of\nOUT back to the + input (FB): the\nthresholds sit at +-0.45 V, so the 30 kHz\nnoise on IN cannot make OUT chatter."
+   "wrap": 62,
+   "text": "WHAT IT DOES: lets a comparator ignore noise. A slow triangle with fuzz on it crosses any single threshold several times, and a plain comparator would chatter on every crossing. This one switches exactly once per edge.\n\nHOW IT WORKS: R1 and R2 carry part of OUT back to the + input: 1/11 of it, so +0.45 V when OUT is +5 V and -0.45 V when OUT is -5 V. So the comparator's threshold depends on its own state. IN goes to the - input, which makes the output inverted. With OUT high, the threshold is +0.45 V, and IN must climb past it to flip OUT low. That moves the threshold to -0.45 V, and IN must fall below that to flip it back. The two thresholds are 0.9 V apart, wider than the 0.6 V peak to peak of the 30 kHz noise, so the noise cannot flip it back.\n\nWATCH: V in is the 1 kHz triangle with 30 kHz noise on top. V fb jumps between +0.45 V and -0.45 V each time V out flips. V out switches 6 times in 3 ms, once per triangle edge.\n\nTRY: change R2 to 500 ohm. The thresholds shrink to +/-0.24 V, 0.48 V apart, which is narrower than the noise, and V out now chatters 12 times in the same 3 ms."
   },
   {
    "at": [
-    14,
-    12
+    12.5,
+    30
    ],
-   "text": "V2 adds 0.3 V of 30 kHz noise\nto the 1 kHz triangle V1."
+   "wrap": 26,
+   "text": "R1 and R2 feed 1/11 of OUT back to the + input. That moves the threshold each time the output flips."
+  },
+  {
+   "at": [
+    20,
+    16
+   ],
+   "wrap": 26,
+   "text": "The comparator, running from +/-5 V. IN goes to its - input, so OUT is the opposite of IN."
   }
  ],
  "dc-servo-amplifier-offset-removal": [
   {
    "at": [
-    18.5,
-    23
+    8,
+    -3
    ],
-   "text": "U1, RF, RG: non-inverting amplifier,\ngain 1 + 100 k / 1 k = 101. VO (5\nmV) is the offset it would amplify."
-  },
-  {
-   "at": [
-    32,
-    23
-   ],
-   "text": "U2, RS, CS: integrator (tau = 0.1 s)\nthat watches OUT and feeds its output\nback into the input network through RB,\nuntil the DC is zero."
-  },
-  {
-   "at": [
-    17,
-    26
-   ],
-   "text": "Without the servo V out would be 0.505 V of DC plus the\nsignal. V servo drifts to about -0.5 V and cancels it (time\nconstant 0.1 s).",
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets an amplifier with a gain of 100 boost a small 1 kHz signal without also boosting a 5 mV DC offset, which would put 0.5 V of DC on the output. A slow integrator cancels that DC and leaves the signal alone.\n\nHOW IT WORKS: U1 with RF and RG multiplies everything at its + input by about 100: the 1 mV signal and the 5 mV offset from VO. U2 and CS are an integrator, a running total of what it sees through RS. Any DC left at OUT makes SERVO ramp, and SERVO feeds back to U1's + input through RB and RA in the direction that cancels the offset. The ramp stops only when OUT has no DC left, with SERVO at about -0.5 V (only 1/101 of it reaches U1). The 1 kHz signal is too fast for it (RS x CS = 0.1 s), so it passes untouched.\n\nWATCH: V out starts with 0.5 V of DC under a 0.1 V peak signal. The DC dies away (time constant 0.1 s) while the signal stays. V servo goes from 0 V to -0.5 V.\n\nTRY: change CS to 0.1 uF. The loop is ten times faster: the DC at OUT from 50 to 100 ms is 0.7 mV, against 0.24 V with 1 uF.",
    "replace": "Without the servo V out would "
+  },
+  {
+   "at": [
+    0.5,
+    6.5
+   ],
+   "wrap": 30,
+   "text": "V1 is the 1 kHz signal. VO stands in for the amplifier's own 5 mV offset."
+  },
+  {
+   "at": [
+    21,
+    12.5
+   ],
+   "wrap": 22,
+   "text": "RF and RG set U1's gain: about 100 for everything at its + input."
+  },
+  {
+   "at": [
+    43.5,
+    14
+   ],
+   "wrap": 34,
+   "text": "U2 and CS are the servo: an integrator that keeps adding up any DC found at OUT and returns the opposite through RB. RS x CS = 0.1 s, too slow to react to 1 kHz."
   }
  ],
  "difference-amp-cmrr-resistor-mismatch": [
   {
    "at": [
-    17.5,
-    8.5
+    -12,
+    6.5
    ],
-   "text": "U1 (R1..R4, 10 k / 100 k): gain 10\non VD, the 5 V hum VC is\ncancelled."
-  },
-  {
-   "at": [
-    16.5,
-    26.5
-   ],
-   "text": "U2 is the same but R8 = 99 kohm: 1\n% off. The hum leaks to O2, about\n45 mV."
-  },
-  {
-   "at": [
-    8.5,
-    23
-   ],
-   "text": "Wanted signal: 10 mV at 100 Hz x gain 10 = 100 mV. Unwanted: 5\nV of 1 kHz hum on both inputs. V O1 (matched) shows a clean\n100 Hz sine; V O2 (1 % off) carries a 1 kHz ripple of about 46\nmV on top.",
+   "wrap": 68,
+   "text": "WHAT IT DOES: shows that a difference amplifier is only as good at ignoring hum as its resistors are well matched. Both amplifiers see the same 10 mV, 100 Hz signal on top of 5 V of 1 kHz hum. The top one has exact resistors; the bottom one has a single 1 % error.\n\nHOW IT WORKS: a difference amplifier cancels whatever is common to its two inputs, but only if the divider on the + side (R3 and R4) has exactly the same ratio as the feedback on the - side (R1 and R2). Then a shared voltage is multiplied by +11 on one path and -10 on the other and the two parts cancel to zero. U1 has exact 10 kohm and 100 kohm resistors. In U2, R8 is 99k instead of 100k, so the + path is slightly weaker than the - path, the cancellation is 0.9 % short, and 5 V x 0.917 % = 46 mV of the hum gets through.\n\nWATCH: both outputs carry the 100 Hz signal at 10 x 10 mV = 0.1 V peak. O1 is clean. O2 has a 1 kHz ripple on it and peaks at 0.145 V.\n\nTRY: remove the signal (set VD to 0 V) and look at the hum alone: O1 has under 1 uV of it and O2 has 46 mV. Then change R8 to 99.9k: the leak falls to 4.5 mV, ten times smaller for a ten times smaller error.",
    "replace": "Wanted signal: 10 mV at 100 Hz"
+  },
+  {
+   "at": [
+    34.5,
+    13
+   ],
+   "wrap": 26,
+   "text": "U1: exact resistors (10k and 100k on both sides), so the hum cancels completely."
+  },
+  {
+   "at": [
+    34.5,
+    31
+   ],
+   "wrap": 26,
+   "text": "U2: R8 is 1 % low, which unbalances the two sides and lets some hum through."
   }
  ],
  "difference-amplifier": [
   {
    "at": [
-    10,
+    24.5,
+    -9
+   ],
+   "wrap": 62,
+   "text": "WHAT IT DOES: amplifies only the difference between two inputs by 10 and ignores any voltage they share. VA carries a 50 mV, 1 kHz signal on top of 2 V of 50 Hz hum; VB carries just the hum, as when two wires pick up the same interference. OUT is the 1 kHz signal at 0.5 V with the hum gone.\n\nHOW IT WORKS: each input has its own path to the output. VB goes through R1 to the - input, and feedback R3 makes that path an inverting amplifier with a gain of -10. VA goes through the R2 and R4 divider, which takes off 1/11 of it, to the + input, and the amplifier gives that a gain of 1+R3/R1 = 11. So VA arrives multiplied by 11 x 10/11 = 10. The hum is on both inputs: VA's path gives it +10 and VB's path -10, and the sum is zero. This works only because R3/R1 equals R4/R2.\n\nWATCH: V A and V B both wobble 2 V at 50 Hz, but V out is a clean 0.5 V peak sine at 1 kHz with no 50 Hz. The AC analysis shows a flat gain of 20 dB (x10).\n\nTRY: set VD to 0 V, so only hum remains: V out is then nearly 0. Change R4 to 110k and the hum comes out at 0.17 V peak, because the two paths no longer cancel."
+  },
+  {
+   "at": [
+    10.5,
     15
    ],
-   "text": "R1, R2 and R3, R4 give U1 a gain of R3 /\nR1 = 10 on the difference VA - VB. VCM\nis hum on both inputs, which cancels."
+   "wrap": 30,
+   "text": "R1 and R3 handle VB (gain -10); R2 and R4 handle VA (gain +10)."
+  },
+  {
+   "at": [
+    26,
+    11
+   ],
+   "wrap": 20,
+   "text": "U1 turns the two paths into one output."
   }
  ],
  "differentiator": [
   {
    "at": [
-    4,
-    14
+    21.5,
+    9
    ],
-   "text": "RS (1 kohm) in series with C1\nlimits the gain at high frequency,\nto keep the circuit from ringing."
+   "wrap": 62,
+   "text": "WHAT IT DOES: makes an output proportional to how fast the input is changing. A triangle going up and down at 4 V per ms becomes a square wave of -4 V while it rises and +4 V while it falls.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the input voltage lands across C1 and RS. A capacitor passes a current proportional to how fast its voltage changes: here 100 nF x 4 V/ms = 0.4 mA while the triangle rises, and nothing when it is flat. The current cannot enter the op-amp, so it goes through RF, and U1 moves OUT until RF carries it: OUT = -RF x current = -10k x 0.4 mA = -4 V. RS is a small resistor in series with the capacitor. Without it the gain would keep growing with frequency, so any fast edge or noise would make the circuit ring. With RS the gain levels off at RF/RS = 10.\n\nWATCH: V out is a square wave near +/-3.95 V that flips at each peak of the triangle. Its edges round off slightly, because RS x C1 = 0.1 ms.\n\nTRY: change RS to 100 ohm. The output now overshoots to +/-4.4 V at each corner, because less of the fast edge is held back."
   },
   {
    "at": [
-    18,
-    11.5
+    13,
+    13
    ],
-   "text": "U1 + RF: OUT = -RF C1 dV/dt,\nthe slope of the triangle."
+   "wrap": 28,
+   "text": "C1 turns the changing input into a current. RS limits how much the circuit amplifies fast edges."
+  },
+  {
+   "at": [
+    22.5,
+    1.5
+   ],
+   "wrap": 26,
+   "text": "RF turns the capacitor's current back into a voltage: 10 kohm x 0.4 mA = 4 V."
   }
  ],
  "electronic-load-constant-current": [
   {
    "at": [
-    14.5,
-    30
+    -18,
+    7
    ],
-   "text": "U1 drives the gate of M1 until the\nvoltage across RSN (0.5 ohm) equals\nVSET: constant current whatever VS\ndoes."
-  },
-  {
-   "at": [
-    11,
-    11
-   ],
-   "text": "VS with RSRC (1 ohm) is the\nsource under test, a triangle\nsweeping 8 to 16 V."
-  },
-  {
-   "at": [
-    13.5,
-    33.5
-   ],
-   "text": "Load current = V(SENSE) / 0.5 ohm = 1 A for the first 10 ms, 2\nA afterwards, while V drain moves with the source.",
+   "wrap": 80,
+   "text": "WHAT IT DOES: draws a fixed current from whatever source is connected, however its voltage changes. It tests power supplies and batteries. VSET picks the current: 0.5 V gives 1 A, 1.0 V gives 2 A.\n\nHOW IT WORKS: the current that flows through M1 also flows through RSN (0.5 ohm), and RSN turns it into a voltage: 0.5 V per 1 A. The op-amp compares that voltage (SENSE) with VSET and moves M1's gate. If SENSE is below VSET, the output rises and M1 turns on harder; if above, M1 eases off. It settles only when SENSE equals VSET, so the current is VSET/0.5 ohm. M1 takes up whatever voltage is left, so the source can move freely.\n\nWATCH: VS sweeps 8 to 16 V and V drain follows (6 to 15 V), but V sense stays at 0.5 V, so the current stays 1.0 A. At 10 ms VSET steps to 1.0 V and the current becomes 2.0 A.\n\nTRY: change RSN to 1 ohm. Each volt on RSN is now only 1 A, so the load draws 0.5 A and then 1.0 A.",
    "replace": "Load current = V(SENSE) / 0.5 "
+  },
+  {
+   "at": [
+    0,
+    20
+   ],
+   "wrap": 24,
+   "text": "The source under test: a 8 to 16 V triangle with 1 ohm of its own resistance, so V drain is a little below it."
+  },
+  {
+   "at": [
+    21,
+    22
+   ],
+   "wrap": 28,
+   "text": "RSN measures the current. U1 steers M1 until RSN's voltage equals VSET."
+  },
+  {
+   "at": [
+    1,
+    35
+   ],
+   "wrap": 24,
+   "text": "VSET is the dial. It steps from 0.5 V to 1.0 V."
   }
  ],
  "frequency-doubler-multiplier": [
   {
    "at": [
-    15.5,
-    22
+    25,
+    6.5
    ],
-   "text": "U1 multiplies V1 by itself, W\n= X x Y / 10."
+   "wrap": 52,
+   "text": "WHAT IT DOES: turns a 1 kHz sine into a 2 kHz signal by multiplying the sine by itself. It also works as a squarer and as a power detector.\n\nHOW IT WORKS: the multiplier's output is the product of its two inputs divided by 10. Both inputs are connected to the same 5 V sine, so W = X x X/10 = 2.5 x sin squared. The sine squared is never negative, and mathematically it equals half minus half of cos 2wt. That is a steady half plus a wave that goes round twice per cycle of the input. So each input cycle makes two humps of output: the frequency has doubled, sitting on a DC level.\n\nWATCH: V w goes between 0 and 2.5 V twice per millisecond, with an average of 1.25 V (that is the 1.25 V DC and the 1.25 V peak 2 kHz wave).\n\nTRY: change V1's amplitude to 2 V. The output shrinks to a 0 to 0.4 V wave averaging 0.2 V, much more than proportionally: squaring makes small signals smaller still."
   },
   {
    "at": [
-    24,
-    10
+    8,
+    6.5
    ],
-   "text": "VP and VN: +-15 V supply\nfor U1."
+   "wrap": 24,
+   "text": "V1 drives both multiplier inputs together."
+  },
+  {
+   "at": [
+    19,
+    20.5
+   ],
+   "wrap": 26,
+   "text": "The multiplier gives X times Y over 10. Its supplies are +/-15 V."
   }
  ],
  "gyrator-lc-band-pass-filter": [
   {
    "at": [
-    24.5,
-    8.5
+    -6.5,
+    18.5
    ],
-   "text": "U1, R1, C1, R2 make node A act like\nR1 in series with an inductor L = R1\nR2 C1 = 1 H."
-  },
-  {
-   "at": [
-    12,
-    25
-   ],
-   "text": "RS (10 kohm) and CT (1 uF) with\nthe simulated coil resonate near\n159 Hz: a parallel-resonant band-\npass."
-  },
-  {
-   "at": [
-    5.5,
-    9.5
-   ],
-   "text": "Z(A) = R1 (1 + s R2 C1) / (1 + s R1 C1) is R1 in series with L\n= R1 R2 C1 = 1 H below 16 kHz. f0 = 1 / (2 pi sqrt(L CT)) =\n159 Hz.",
+   "wrap": 68,
+   "text": "WHAT IT DOES: passes a band of frequencies around 160 Hz and weakens everything else, using a capacitor and a circuit that behaves like a 1 henry coil but has no coil in it. A real 1 H inductor would be large, heavy and costly.\n\nHOW IT WORKS: a coil resists changes in current. Here C1 passes current when node A changes. The current makes a voltage across R2 (1 Mohm), and the follower U1 copies that voltage to the far end of R1, so the voltage across R1 lags behind A. The current through R1 therefore builds up slowly after A moves, which is exactly what a coil does. The result is a 1 H inductor (R1 x R2 x C1) in series with R1's 100 ohm. The coil and CT (1 uF) swap energy back and forth at 160 Hz, and RS (10 kohm) feeds the signal in. At resonance they block the current the most, so A is the highest there.\n\nWATCH: in the AC analysis V a peaks at 160 Hz at -6 dB (half). That is because the coil's 100 ohm makes the parallel resonant impedance 10 kohm, the same as RS. It is down to -20 dB at 100 Hz and -26 dB at 400 Hz.\n\nTRY: change CT to 4 uF. The resonance moves down to 79 Hz, half the frequency, because the capacitor is 4 times bigger.",
    "replace": "Z(A) = R1 (1 + s R2 C1) / (1 +"
+  },
+  {
+   "at": [
+    25,
+    7
+   ],
+   "wrap": 36,
+   "text": "R1, C1, R2 and the follower U1 make the coil. U1 copies the voltage on R2 to R1's far end."
+  },
+  {
+   "at": [
+    16,
+    25.5
+   ],
+   "wrap": 26,
+   "text": "CT is the capacitor that resonates with the simulated coil."
   }
  ],
  "gyrator-simulated-inductor": [
   {
    "at": [
-    24.5,
-    22.5
+    1,
+    -1
    ],
-   "text": "C1, R2 and the follower U1 make node\nA look like R1 (100 ohm) in series\nwith L = R1 R2 C1 = 1 H."
+   "wrap": 66,
+   "text": "WHAT IT DOES: makes node A behave like a 1 henry coil in series with 100 ohm, using only op-amp, capacitor and resistors. With CT (1 uF) it forms a resonant circuit near 160 Hz that rings when a square wave hits it.\n\nHOW IT WORKS: C1 passes current whenever the voltage at A changes. That current flows through R2 (1 Mohm) and makes a voltage across it, which the follower U1 copies to the far end of R1. So R1 sees A on one side and a delayed, smoothed copy of A on the other, and the current through R1 builds up slowly after A moves. A current that lags the voltage is just what a coil does. The size works out to L = R1 x R2 x C1 = 100 x 1M x 10 nF = 1 H. At DC C1 blocks, the far end of R1 sits at 0 V and A is joined to ground through 100 ohm: that is the coil's own resistance.\n\nWATCH: V1 steps from 0 to 1 V. V a jumps to 0.09 V, rings at about 160 Hz with the swing shrinking each time, and settles at 10 mV (1 V x 100/(10k+100)). In the AC analysis the resonance is at 160 Hz.\n\nTRY: change R1 to 1k. L becomes 10 H and the ring slows to about 50 Hz. V a now peaks at 0.27 V, and settles at 91 mV."
   },
   {
    "at": [
-    4,
-    22
+    20.5,
+    12.5
    ],
-   "text": "RS (10 kohm) and CT (1 uF) with that\n1 H resonate near 159 Hz. V1 is a 10\nHz square wave, which makes it ring."
+   "wrap": 28,
+   "text": "C1, R2 and U1 are the trick. U1 copies the voltage across R2 to R1's far end."
+  },
+  {
+   "at": [
+    29,
+    4.5
+   ],
+   "wrap": 22,
+   "text": "R1 sets the coil's resistance, and also its size."
+  },
+  {
+   "at": [
+    5,
+    26
+   ],
+   "wrap": 30,
+   "text": "RS and CT: the source drives the coil through RS. CT is the capacitor the coil resonates with."
   }
  ],
  "high-side-current-sense-opamp-mosfet": [
   {
    "at": [
-    21.5,
-    16
+    -12.5,
+    8.5
    ],
-   "text": "RS (0.1 ohm) is the shunt in the 12\nV line. RL1 and RL2 (switched by SW\nat 5 ms) are the load."
-  },
-  {
-   "at": [
-    26.5,
-    8
-   ],
-   "text": "U1 keeps the voltage across RG\n(100 ohm) equal to the shunt\nvoltage by driving M1."
-  },
-  {
-   "at": [
-    28.5,
-    28
-   ],
-   "text": "M1 passes I x 0.1 / 100 into\nRO (4.7 kohm), to ground: 4.7\nV per ampere."
-  },
-  {
-   "at": [
-    25,
-    18.5
-   ],
-   "text": "Iload = 0.5 A, then 1.48 A at 5 ms. Vout = Iload x Rs x Ro /\nRg: 2.35 V then 6.96 V, ground referenced.",
+   "wrap": 62,
+   "text": "WHAT IT DOES: measures a current that flows in the 12 V supply line and reports it as a voltage relative to ground: 4.7 V per amp. The shunt is up at 12 V, but the output is a small voltage a normal ADC can read.\n\nHOW IT WORKS: the current through RS (0.1 ohm) makes a voltage of 0.1 V per amp, but at 12 V, far above ground. U1 compares the two ends of RS: its + input is at the load end and its - input is at the bottom of RG (100 ohm), whose top is at the supply end. U1 moves the P-MOSFET until the voltage across RG equals the voltage across RS. RG then carries 0.1 V/100 ohm = 1 mA per amp. That small current passes through M1 and out to ground through RO (4.7 kohm), making 1 mA x 4.7k = 4.7 V per amp at OUT. So the supply-side voltage has been turned into a ground-referenced current and then a voltage.\n\nWATCH: RL1 draws 0.5 A and V out reads 2.34 V. At 5 ms RL2 switches in to make 1.5 A and V out rises to 6.96 V. V load sags a little, 11.95 to 11.85 V, as the shunt drops more.\n\nTRY: change RO to 2.2k. The scale becomes 2.2 V per amp: 1.1 V at 0.5 A and 3.26 V at 1.5 A.",
    "replace": "Iload = 0.5 A, then 1.48 A at "
+  },
+  {
+   "at": [
+    4.5,
+    19.5
+   ],
+   "wrap": 12,
+   "text": "RS is the shunt in the supply line."
+  },
+  {
+   "at": [
+    29,
+    14
+   ],
+   "wrap": 30,
+   "text": "RG and M1 copy the shunt's voltage into a small current to ground. U1 sets M1 so RG matches RS."
+  },
+  {
+   "at": [
+    31.5,
+    30
+   ],
+   "wrap": 26,
+   "text": "RO turns that current into V out. A bigger RO means a bigger output."
   }
  ],
  "howland-current-source": [
   {
    "at": [
-    11,
-    22.5
+    -14.5,
+    7.5
    ],
-   "text": "U1 with R1..R4 (1 kohm each) is a\nHowland current source: the load\ncurrent is -V1 / 1 kohm, whatever RL\nis."
+   "wrap": 76,
+   "text": "WHAT IT DOES: makes the current through a load follow the input voltage, whatever the load is: I = -Vin/1 kohm. A 2 V peak sine gives a 2 mA peak current through RL, and the same current would flow through a different load.\n\nHOW IT WORKS: R1 and R2 are equal, so the - input sits halfway between IN and OUT, and the op-amp makes that equal to its + input, the load voltage. So OUT = 2 x V(load) - Vin. Now follow the currents into the LOAD node. R3 supplies (OUT - Vload)/R3 = (Vload - Vin)/1k. R4 takes Vload/1k to ground. The difference is what is left for RL: (Vload - Vin)/1k - Vload/1k = -Vin/1k, and the V(load) terms cancel. So the load current depends on Vin only. If RL is larger, V(load) is larger, and the op-amp simply swings OUT further to keep that current constant. This needs R1 = R2 = R3 = R4 to cancel.\n\nWATCH: V in is 2 V peak, I load is 2 mA peak in the opposite direction. V load swings 0.94 V peak and V out swings 3.9 V, much further than the input.\n\nTRY: change RL to 2k. The load current is still 2 mA, but V out now swings 10 V peak, because the op-amp has to push the same current through twice the resistance. Change R4 to 1.1k and the current is off by 4.5 %: it cancels only when the resistors match."
+  },
+  {
+   "at": [
+    13,
+    12.5
+   ],
+   "wrap": 22,
+   "text": "R1 and R2 feed the input to the - side and set its gain."
+  },
+  {
+   "at": [
+    28,
+    22
+   ],
+   "wrap": 26,
+   "text": "R3 and R4 are the output's path to the load. R3 supplies the current, R4 is matched to it so the load voltage cancels out."
   },
   {
    "at": [
     30,
-    35
+    34
    ],
-   "text": "RL (470 ohm) is the load.\n2 V peak gives 2 mA peak\nthrough it."
+   "wrap": 20,
+   "text": "RL is the load. Its current is set, its voltage is not."
   }
  ],
  "instrumentation-amplifier": [
   {
    "at": [
-    17,
-    -0.5
+    27,
+    12
    ],
-   "text": "U1, U2 and R5, RG, R6: gain 1 + 2 x\nR5 / RG = 21 on VD; the hum VCM\npasses at gain 1."
+   "wrap": 66,
+   "text": "WHAT IT DOES: amplifies a small difference between two inputs, here 50 mV at 1 kHz, by 21 and removes the hum that is on both of them (1 V at 50 Hz). The 1.05 V output has no hum. It has high input resistance, so it does not load a delicate source.\n\nHOW IT WORKS: U1 and U2 are the input stage. The only link between their two feedback loops is RG, and RG carries current only when the inputs differ. So U1 and U2 multiply the difference by 1+2xR5/RG = 21, but pass the common hum at 1, because with the same voltage on both inputs RG has nothing across it. Their outputs are the signal, now 21 times larger, plus the hum, still 1 V. The second stage U3 is a plain difference amplifier with four equal 10 kohm resistors: it subtracts the two outputs. The hum is the same in both outputs and cancels. The amplified signal is one half up and one half down, so subtracting adds the halves together and gives the full 21 times the difference.\n\nWATCH: V U1 out has the signal plus 1 V hum: about 1.55 V peak. V out is a clean 1 kHz wave of 1.05 V peak with no 50 Hz.\n\nTRY: change RG to 100 ohm. The gain becomes 201, so V out is 10 V peak, and the hum is still gone."
   },
   {
    "at": [
-    24.5,
-    13
+    3.5,
+    16.5
    ],
-   "text": "U3 (R1..R4, all 10 kohm)\nsubtracts the two outputs and\nremoves the common mode."
+   "wrap": 26,
+   "text": "VD is the signal, VCM the hum on both inputs."
+  },
+  {
+   "at": [
+    17.5,
+    -0.5
+   ],
+   "wrap": 32,
+   "text": "U1, U2, R5, R6 and RG: gain of 21 for the difference, 1 for the shared hum."
+  },
+  {
+   "at": [
+    32.5,
+    5
+   ],
+   "wrap": 28,
+   "text": "U3 with R1 to R4 subtracts the two outputs. That cancels the hum."
   }
  ],
  "integrator-with-reset-switch": [
   {
    "at": [
-    10,
+    27.5,
+    8
+   ],
+   "wrap": 60,
+   "text": "WHAT IT DOES: adds up its input over time, so a steady 1 V input makes a steady ramp, and every 5 ms a switch empties the capacitor so it starts again. The result is a sawtooth ramping down to -4.5 V.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the 1 V from V1 pushes a steady 1 V/10 kohm = 0.1 mA through R1. That current can only go into C1, and a capacitor charged at a steady current rises at a steady rate: 0.1 mA/100 nF = 1 V per ms. OUT is the opposite side of C1 from the 0 V node, so it goes down by 1 V every millisecond. Left alone it would carry on until the op-amp ran out of range. VR closes S1 for 0.5 ms every 5 ms and the switch shorts out C1, and the charge drains and OUT returns to 0.\n\nWATCH: V out ramps -1 V per ms, reaches -3.9 V just before V reset pulses at 4 ms, falls back to 0 for the 0.5 ms pulse, and ramps again, reaching -4.4 V before the second reset at 9 ms.\n\nTRY: change R1 to 20k. The current halves, so the ramp is half as steep: -1.95 V at 3.9 ms instead of -3.9 V.",
+   "replace": "Slope = -Vin / (R x C) = -1 V "
+  },
+  {
+   "at": [
+    9,
     21.5
    ],
-   "text": "V1 (1 V) through R1 (10 kohm)\ncharges C1 (100 nF): OUT falls 1 V\nper millisecond."
+   "wrap": 24,
+   "text": "V1 is the 1 V input, and R1 turns it into a steady current."
   },
   {
    "at": [
-    26.5,
-    13
+    31,
+    24.5
    ],
-   "text": "S1 shorts C1 for 0.5 ms every\n5 ms: it is the reset pulse\nVR."
-  },
-  {
-   "at": [
-    6,
-    16.5
-   ],
-   "text": "Slope = -Vin / (R x C) = -1 V per ms. The reset pulse (V\nreset) clears the capacitor every 5 ms.",
-   "replace": "Slope = -Vin / (R x C) = -1 V "
+   "wrap": 30,
+   "text": "C1 collects that current and turns it into a ramp. S1 shorts C1 out when VR pulses, to start again."
   }
  ],
  "integrator": [
   {
    "at": [
-    3,
-    -1.5
+    -5.5,
+    -11.5
    ],
-   "text": "RIN (10 kohm) feeds a current V1 / RIN into\nC1 (10 nF), so OUT ramps -V1 / (RIN C1) = 10\nV per ms. RP keeps the output from drifting."
+   "wrap": 64,
+   "text": "WHAT IT DOES: adds up its input over time. A square wave of +1 V and -1 V, which is steady for half a millisecond at a time, turns into ramps up and down: a triangle wave 5 V peak to peak.\n\nHOW IT WORKS: the op-amp keeps its - input at 0 V, so the input voltage appears across RIN and makes a current of Vin/RIN = 1 V/10 kohm = 0.1 mA. That current has nowhere to go but into C1, and a capacitor fed a steady current changes its voltage at a steady rate: 0.1 mA/10 nF = 10 V per ms. The charge arrives on the - side, so OUT ramps in the opposite direction to the input: down while the input is +1 V, up while it is -1 V. Each half cycle is 0.5 ms, so each ramp is 5 V. RP (1 Mohm) lets the capacitor leak slowly, which stops the tiny DC offsets from adding up until the output hits the supply.\n\nWATCH: OUT is a triangle with 5 V peak to peak. In the first 10 ms it is not centred on 0: the input is -1 V at the very start, so OUT begins pinned near +13 V and RP drains it away with a 10 ms time constant (RP x C1). It is centred after about 50 ms.\n\nTRY: change RIN to 20k. The current halves, so once the output has settled the triangle is only 2.5 V peak to peak."
+  },
+  {
+   "at": [
+    -5.5,
+    10.5
+   ],
+   "wrap": 24,
+   "text": "RIN turns the input into a current. C1 accumulates it, so OUT is a running total."
+  },
+  {
+   "at": [
+    13,
+    -3.5
+   ],
+   "wrap": 30,
+   "text": "RP leaks the capacitor slowly so that an offset cannot make the output climb for ever."
   }
  ],
  "inverting-amplifier": [
   {
    "at": [
-    8,
-    14
+    -5,
+    -11
    ],
-   "text": "RIN (1 kohm) and RF (10\nkohm): gain -RF / RIN = -10."
+   "wrap": 60,
+   "text": "WHAT IT DOES: multiplies the input by -10: a 0.5 V sine comes out as a 5 V sine, upside down.\n\nHOW IT WORKS: the + input is grounded, and the op-amp moves OUT until the - input is also at 0 V (a virtual ground, a point held at 0 V by feedback without being connected to ground). So when IN is +0.5 V, RIN has 0.5 V across it and passes 0.5 mA, and since that current cannot enter the op-amp, it all flows through RF. RF has 10 kohm x 0.5 mA = 5 V across it, with the - side at 0 V, so OUT must be at -5 V. The gain is -RF/RIN because the same current flows through both, and OUT has to be RF/RIN times the voltage at IN, on the other side of 0 V.\n\nWATCH: V out is a 5 V peak sine opposite to V in, 0.5 V peak. V in- (the - input) stays at 0 V all the time, which is the virtual ground.\n\nTRY: change RF to 4.7k. The gain is -4.7 and V out is 2.35 V peak."
+  },
+  {
+   "at": [
+    7.5,
+    9.5
+   ],
+   "wrap": 20,
+   "text": "RIN sets the input current, and the input sees 1 kohm."
+  },
+  {
+   "at": [
+    19,
+    0.5
+   ],
+   "wrap": 24,
+   "text": "RF carries that current to OUT and sets the gain."
   }
  ],
  "led-current-sink-opamp-npn": [
   {
    "at": [
-    23.5,
-    24
+    -14,
+    9.5
    ],
-   "text": "U1 drives Q1 until the voltage\nacross RE (100 ohm) equals CTL:\nthe LED current is CTL / 100 ohm."
+   "wrap": 70,
+   "text": "WHAT IT DOES: sets the LED current with a control voltage: LED current = Vctl/100 ohm, whatever the LED's own voltage is. 0.5 V and 1 V give 5 mA and 10 mA. The third step, 2 V, aims at 20 mA but cannot reach it (see WATCH).\n\nHOW IT WORKS: the current through the LED has to come back through the NPN and out of its emitter into RE (100 ohm). The op-amp compares RE's voltage (SENSE) with V ctl and drives Q1's base. If SENSE is low it drives harder, so more current flows, until SENSE equals V ctl and the current is Vctl/100. If the LED's voltage changed, Q1 would take up the difference, and the current would stay the same. RLED (150 ohm) only shares the supply voltage between the LED and Q1.\n\nWATCH: V ctl steps 0.5, 1 and 2 V. I RLED is 5 mA and 10 mA for the first two. At 2 V the current stops at 7.7 mA: with 5 V and 150 ohm, 20 mA would use 3 V in RLED, the LED needs about 1.9 V and RE 2 V, which is more than the supply has, so Q1 saturates (V led falls to 2.03 V, hardly above V sense) and the op-amp can no longer hold the current.\n\nTRY: change VS to 12 V. There is now enough voltage for all three steps and I RLED reaches 5, 10 and 19.9 mA.",
+   "replace": "LED current = V(sense) / 100 o"
   },
   {
    "at": [
     18,
-    10
+    9.5
    ],
-   "text": "RLED (150 ohm) from 5 V only takes\nthe excess voltage, so Q1 does not\nget too hot."
+   "wrap": 30,
+   "text": "RLED and the LED: RLED drops the extra supply voltage, so Q1 does not have to."
   },
   {
    "at": [
-    15.5,
-    14.5
+    -2,
+    26
    ],
-   "text": "LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The 150\nohm resistor from the 5 V supply only limits the transistor's\ndissipation.",
-   "replace": "LED current = V(sense) / 100 o"
+   "wrap": 32,
+   "text": "U1 and Q1: the op-amp drives Q1's base until RE's voltage equals V ctl. Q1 is the adjustable valve for the current."
+  },
+  {
+   "at": [
+    23.5,
+    27
+   ],
+   "wrap": 22,
+   "text": "RE measures the current: 100 ohm, 1 V per 10 mA."
   }
  ],
  "log-amplifier": [
   {
    "at": [
-    24.5,
-    6.5
+    1.5,
+    -2
    ],
-   "text": "D1 in the feedback path of U1: OUT\n= -n Vt ln(V1 / (R1 Is)), a log of\nthe input."
+   "wrap": 62,
+   "text": "WHAT IT DOES: makes an output proportional to the logarithm of the input, so every time the input is multiplied by 10, OUT drops by the same step, about 0.1 V. That squeezes a huge range of input into a small output: a 1000-to-1 range (0.01 V to 10 V) spans only about 0.3 V.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V, so R1 carries Vin/10 kohm. That current cannot enter the op-amp and so flows through D1 in the feedback path. A diode's voltage is the opposite of its exponential current: each ten times more current needs only about 0.1 V more voltage. OUT sits that diode voltage below the 0 V input node, so OUT = -(diode voltage), and it falls by 0.1 V for every tenfold increase in the input.\n\nWATCH: V in ramps from 0.01 to 10 V. OUT moves quickly at first, then slowly: -0.38 V at 0.1 V in, -0.48 V at 1 V and -0.58 V at 10 V.\n\nTRY: change R1 to 100k. The input current is ten times smaller, so each OUT value shifts up by one decade of diode voltage, 0.1 V: at 10 V in OUT is -0.48 V instead of -0.58 V."
+  },
+  {
+   "at": [
+    9.5,
+    19.5
+   ],
+   "wrap": 26,
+   "text": "R1 turns the input voltage into a current."
+  },
+  {
+   "at": [
+    19,
+    4.5
+   ],
+   "wrap": 30,
+   "text": "D1 turns that current into a voltage by the opposite law, a logarithm."
   }
  ],
  "lossy-integrator-bounded-dc-gain": [
   {
    "at": [
-    8.5,
-    16
+    1,
+    2
    ],
-   "text": "CF (1.59 nF) integrates; RF (100 kohm)\nacross it limits the DC gain to -RF / R1\n= -10 and puts the corner at 1 kHz."
+   "wrap": 66,
+   "text": "WHAT IT DOES: acts as an integrator for signals above 1 kHz and as a plain amplifier of -10 for slow signals and DC. A plain integrator drifts to its supply limit on any DC offset; this one can't.\n\nHOW IT WORKS: R1 turns the input into a current. In the feedback, CF and RF are in parallel and both take that current. At high frequencies CF is easy to pass current through and RF is a small share, so the circuit acts like an integrator: its gain falls as frequency rises. At low frequencies CF stops passing current, so RF takes it all and the circuit is an inverting amplifier with gain RF/R1 = 10. The crossover is where CF's resistance equals RF, at 1/(2 x pi x 100k x 1.59 nF) = 1 kHz. There the gain is 3 dB down from the maximum and the phase is 135 degrees.\n\nWATCH: V in is 0.1 V at 1 kHz. V out is 0.71 V peak (10 x 0.1 x 0.707, because 1 kHz is the corner) and inverted and delayed. In the AC analysis the gain is +20 dB up to about 100 Hz, 17 dB at 1 kHz and then -20 dB per decade down.\n\nTRY: change RF to 1M. The DC gain is now 100 (40 dB) and the corner moves down to 100 Hz, at which the gain is 37 dB.",
+   "replace": "H(s) = -(Rf / R1) / (1 + s Rf "
   },
   {
    "at": [
-    6.5,
-    12.5
+    1,
+    18.5
    ],
-   "text": "H(s) = -(Rf / R1) / (1 + s Rf Cf): -20 dB... DC gain 20 dB, -3\ndB at 1 kHz, then -20 dB per decade.",
-   "replace": "H(s) = -(Rf / R1) / (1 + s Rf "
+   "wrap": 22,
+   "text": "R1 turns the input into a current."
+  },
+  {
+   "at": [
+    21,
+    2.5
+   ],
+   "wrap": 36,
+   "text": "CF and RF share the feedback. CF acts at high frequencies (integrating), RF at low ones (a fixed gain), so the DC gain cannot grow without limit."
   }
  ],
  "non-inverting-amplifier": [
@@ -687,533 +1016,850 @@
  "opamp-class-ab-output-booster": [
   {
    "at": [
-    30.5,
-    12
+    37,
+    3
    ],
-   "text": "Q1 (NPN) pushes current into RL on the\npositive half, Q2 (PNP) pulls it on the\nnegative half. Both are inside the\nfeedback loop of U1."
-  },
-  {
-   "at": [
-    10,
-    27
-   ],
-   "text": "RF and RG (10 kohm) set the\ngain 1 + RF / RG = 2 from U1's\ninput to OUT."
-  },
-  {
-   "at": [
-    9.5,
-    8.5
-   ],
-   "text": "V drive (op-amp output) jumps across the 1.2 V dead zone of\nthe pair; V out is a clean 1 V sine, gain 1 + RF / RG = 2.",
+   "wrap": 88,
+   "text": "WHAT IT DOES: lets a small op-amp drive an 8 ohm load with 125 mA peaks. The op-amp alone could not supply that much current, so two transistors supply it, while the op-amp still controls the output voltage: a clean sine, twice the input.\n\nHOW IT WORKS: the op-amp output (DRIVE) goes to the bases of both transistors. Each one is an emitter follower, which means its emitter copies its base voltage minus (NPN) or plus (PNP) about 0.6 V, and it can pass a hundred times more current than its base takes. When DRIVE is more than 0.6 V above OUT, Q1 turns on and pushes current from VCC into RL. When DRIVE is more than 0.6 V below OUT, Q2 turns on and pulls current out of RL into VEE. In between, both transistors are off, so on their own they would leave a dead zone about 1.2 V wide around zero where OUT does not move (crossover distortion). The feedback removes it: RF and RG feed half of OUT back to the - input, so U1 changes DRIVE until OUT is exactly twice IN. While OUT lags, U1 sees an error and swings DRIVE quickly across the dead zone.\n\nWATCH: V out is a clean sine of 1 V peak (twice V in). V drive swings to about 1.8 V peak, because it has to sit about 0.8 V beyond OUT to keep a transistor conducting at 125 mA. Q1 carries the positive half cycle and Q2 the negative half.\n\nTRY: change RL to 4 ohm. The load current doubles to 250 mA peak while V out stays 1 V peak, because the extra current comes from the transistors and the feedback keeps the voltage the same.",
    "replace": "V drive (op-amp output) jumps "
+  },
+  {
+   "at": [
+    9,
+    6.5
+   ],
+   "wrap": 38,
+   "text": "Q1 and Q2 do the heavy lifting so that U1 does not have to. Q1 handles the positive half of the wave: it turns on when DRIVE is about 0.6 V above OUT and feeds current from VCC into RL. Q2 handles the negative half, pulling current out of RL into VEE."
+  },
+  {
+   "at": [
+    8.5,
+    31.5
+   ],
+   "wrap": 80,
+   "text": "RF and RG feed half of OUT back to the - input, so the gain is 1+RF/RG = 2. Because the transistors are inside this loop, U1 corrects whatever they do wrong, including the dead zone."
   }
  ],
  "opamp-gbw-slew-limits": [
   {
    "at": [
+    8,
+    -9.1
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: an inverting amplifier of gain -9 built on a deliberately slow op-amp, to show the two ways a real op-amp runs out of speed: it cannot change its output faster than a fixed rate (slew rate), and its gain falls as the frequency rises (gain-bandwidth).\n\nHOW IT WORKS: R1 and RF make the gain: the op-amp holds its - input at 0 V, so the current from IN through R1 has to flow on through RF, and OUT ends up 9 times IN and upside down. Only 1/10 of OUT comes back to the - input, so the op-amp needs 10 times the gain it would at unity. An op-amp's gain drops as frequency rises, and this one has a gain-bandwidth of 1 MHz (gain times frequency stays near 1 MHz), so its gain runs out at 1MHz/10 = 100 kHz: there the closed-loop gain is already 0.71 of its low-frequency value. Separately, U1's output can only move 0.5 V each microsecond. A 0.5 V peak sine at 50 kHz would need OUT to move 1.4 V/us at its steepest, which is too fast, so OUT is dragged along at the maximum rate and becomes a triangle.\n\nWATCH: V out ramps at a constant 0.5 V/us and reaches only about 2.3 V peak instead of the 4.5 V the gain asks for. In the Bode plot the gain is 19 dB (9 times) at 10 kHz and 16 dB at 100 kHz.\n\nTRY: change V1 amplitude to 0.1 V. The steepest slope needed drops to 0.25 V/us, under the limit, so V out is a clean sine of about 0.8 V peak (gain 8 rather than 9, because 50 kHz is already half way to the 100 kHz corner)."
+  },
+  {
+   "at": [
     8.5,
     10.5
    ],
-   "text": "R1 (1 kohm) and RF (9 kohm): inverting\ngain -9, noise gain 10, so the\nbandwidth is GBW / 10 = 100 kHz. U1 is\na slow part: GBW 1 MHz, slew rate 0.5\nV/us."
+   "wrap": 32,
+   "text": "R1 and RF set the gain. RF carries OUT back to the - input, which the op-amp holds at 0 V, so whatever current IN pushes through R1 must also go through RF: OUT = -9 x IN."
+  },
+  {
+   "at": [
+    27,
+    20
+   ],
+   "wrap": 30,
+   "text": "U1 is slow on purpose: gain-bandwidth 1 MHz and slew rate 0.5 V/us. Real general-purpose op-amps have these two limits, only at higher values."
   }
  ],
  "opamp-with-real-supplies": [
   {
    "at": [
-    18,
-    17
+    2,
+    -10.4
    ],
-   "text": "RF and RG: gain 1 + 10 k / 1 k = 11. U1\nnow has +-12 V supplies and 1.5 V of\nheadroom, so the output stops near\n+-10.5 V."
+   "wrap": 88,
+   "text": "WHAT IT DOES: the same gain-of-11 amplifier as the basic non-inverting example, but now the op-amp is powered from real supply rails. It shows what an ideal op-amp hides: the output cannot go beyond the supplies, and the supplies, not the signal source, provide the current.\n\nHOW IT WORKS: IN drives the + input. RF and RG return 1/11 of OUT to the - input, and the op-amp pushes OUT until the two inputs match, so OUT = 11 x IN. But U1's output transistors need about 1.5 V of room below each supply, and U1 also has 100 ohm of output resistance in series with the 2 kohm load. With the rails at +12 V and -12 V, OUT can only reach about 9.8 V either way. V1 is 1.2 V peak, which asks for 13.2 V, so the peaks of the sine are chopped off flat: U1 is already pushing as hard as it can, and feedback cannot ask for more.\n\nWATCH: V out flattens at +9.8 V and -9.8 V. The current probe on VP shows 1.4 mA when the output is near zero (U1 running idle) and about 7 mA at the peaks, because the load current of 5 mA (9.8 V into 2 kohm) comes out of VP or into VN.\n\nTRY: change V1 amplitude to 0.5 V. V out becomes a clean sine of 5.5 V peak with no clipping, and the supply current peaks at about 4.6 mA instead of 7.2 mA."
   },
   {
    "at": [
-    28,
-    3
+    18,
+    17
    ],
-   "text": "VP and VN: the +-12 V\nsupplies. The current U1\ndraws comes from here."
+   "wrap": 36,
+   "text": "RF and RG return 1/11 of OUT to the - input, so the gain is 1+RF/RG = 11 for as long as U1's output has room to follow."
+  },
+  {
+   "at": [
+    37,
+    7.5
+   ],
+   "wrap": 26,
+   "text": "VP and VN are the +12 V and -12 V supplies. U1's own current and all of RL's current flow through them, not through V1."
   }
  ],
  "peak-detector-with-hold-and-reset": [
   {
    "at": [
-    17,
-    16.5
+    47,
+    10
    ],
-   "text": "U1 + D1 charge CH (100 nF) to the\ninput peak. D1 sits in the loop, so\nthere is no diode drop."
+   "wrap": 72,
+   "text": "WHAT IT DOES: remembers the highest value a signal has reached, holds it steady at OUT, and forgets it when a reset pulse arrives so that it can measure the next peak.\n\nHOW IT WORKS: U1 compares IN with PK, the voltage on the hold capacitor CH. While IN is above PK, U1 charges CH through D1 until PK catches up. When IN falls, D1 turns off and CH, with nowhere to discharge, keeps its voltage: the hold. D1 is inside U1's feedback loop, so U1 pays the 0.6 V diode drop itself. U2 copies PK to OUT without drawing current from CH. The reset pulse VRS closes SR, which empties CH, and SG grounds IN at the same time so U1 does not recharge CH meanwhile.\n\nWATCH: PK climbs to about 1.02 V and stays there while IN swings on, even after IN halves at 5 ms. The reset at 8 ms drops PK to 0, then it climbs to about 0.49 V, the new peak.\n\nTRY: set SR ron to 5000 ohm. The 0.4 ms pulse can no longer empty CH (time constant 0.5 ms): PK only falls to about 0.46 V before the new peak takes over.",
+   "replace": "A1 + D1 + CH: peak detector wi"
+  },
+  {
+   "at": [
+    17,
+    15.7
+   ],
+   "wrap": 30,
+   "text": "U1 and D1 charge CH whenever IN is above PK. D1 is inside U1's feedback loop, so U1 pays the diode drop itself. When IN falls, D1 blocks and CH holds the peak."
   },
   {
    "at": [
     38,
     16.5
    ],
-   "text": "U2 buffers the held voltage at\nOUT. SR (a switch) discharges CH\non the reset pulse VRS."
+   "wrap": 30,
+   "text": "U2 copies PK to OUT without loading CH, so a load cannot drain the held peak. SR is the reset switch: while VRS is high it empties CH."
   },
   {
    "at": [
     8.5,
     17
    ],
-   "text": "SA and RA divide the input by 2\nonce VA goes high at 5 ms; SG\ngrounds it during the reset."
+   "wrap": 30,
+   "text": "SA and RA halve IN once VA goes high at 5 ms, to show that PK keeps the old peak."
   },
   {
    "at": [
-    17.5,
-    26
+    27.5,
+    30.5
    ],
-   "text": "A1 + D1 + CH: peak detector with no diode drop. SR resets it,\nSG also grounds the input during the reset. At 5 ms the input\nhalves (SA) and V PK stays at 1 V; after the reset at 8 ms it\nfollows the new, lower peak.",
-   "replace": "A1 + D1 + CH: peak detector wi"
+   "wrap": 34,
+   "text": "SG grounds IN while the reset lasts, so U1 does not fight SR by charging CH again."
   }
  ],
  "peak-to-peak-detector-two-opamp-peaks": [
   {
    "at": [
-    20,
-    4.5
+    8,
+    -1
    ],
-   "text": "U1, D1, C1, U2: positive peak\ndetector. PKB is the held top of\nthe signal."
+   "wrap": 88,
+   "text": "WHAT IT DOES: reports how far a signal swings from its lowest point to its highest point as a steady DC voltage, even when the signal sits on a DC offset.\n\nHOW IT WORKS: the top half (U1, D1, C1, U2) is a precision peak detector. U1 raises its output only while IN is above C1's voltage, charging C1 through D1 until they match; then D1 blocks and C1 holds the highest value IN reached. D1 sits inside U1's feedback loop, so U1 pays the diode drop itself. The bottom half is the same with the diode turned round, so C2 can only be pulled down and holds the lowest value, NKB. U5 with R1..R4 (10 kohm each) subtracts: PP = PKB - NKB. An offset raises both peaks equally, so it cancels. Neither capacitor can discharge, so the readings remember the largest swing so far.",
+   "replace": "PKB (positive peak) settles"
   },
   {
    "at": [
-    20,
-    34
+    33,
+    -1
    ],
-   "text": "U3, D2, C2, U4: the same with the\ndiode reversed, for the negative\npeaks (NKB)."
+   "wrap": 80,
+   "text": "WATCH: IN is a 1 V amplitude sine on 0.3 V of DC, swinging from -0.7 V to +1.3 V. PKB settles at 1.32 V, NKB at -0.71 V, and V pp at 2.03 V (true swing 2.0 V).\n\nTRY: set V1 offset to 1 V. PKB rises to 2.0 V and NKB to 0 V, but V pp stays at 2.0 V."
   },
   {
    "at": [
-    48,
-    13.5
+    21.5,
+    16.5
    ],
-   "text": "U5 with R1..R4 (10 kohm)\nsubtracts: PP = PKB - NKB."
+   "wrap": 38,
+   "text": "Positive peak detector: C1 is charged through D1 only when IN is above C1's voltage, so it holds the top of the wave. U2 reads it without loading it."
+  },
+  {
+   "at": [
+    21.5,
+    20.6
+   ],
+   "wrap": 40,
+   "text": "The same circuit with D2 reversed: C2 can only be pulled down, so it holds the bottom of the wave (NKB)."
+  },
+  {
+   "at": [
+    46.5,
+    15
+   ],
+   "wrap": 30,
+   "text": "U5 and R1..R4 subtract the two held values: PP = PKB - NKB. Whatever both have in common, such as an offset, drops out."
   }
  ],
  "pi-controller-opamp": [
   {
    "at": [
+    8,
+    -7.8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: a controller whose output reacts to an error in two ways: at once, in proportion to the error (P), and by adding up the error over time (I). A 1 V error makes the output jump by -2 V and then keep sliding down at 1000 V per second for as long as the error lasts. That is how a controller removes a steady error: the output keeps moving until the error is gone.\n\nHOW IT WORKS: this is an inverting amplifier, so the op-amp holds its - input at 0 V and the error pushes a current of ERROR/10k through R1 into the feedback path. That current has to flow through RF and CF in series. RF turns it straight into a voltage (20k x 100 uA = 2 V), which is the instant proportional part. CF cannot change its voltage suddenly: the current charges it, and its voltage grows steadily, by I/C = 100 uA / 100 nF = 1000 V per second. The two voltages add at the output. When the error returns to 0, the current stops, so RF's share vanishes at once, but CF keeps the charge it collected, so OUT stays where it was.\n\nWATCH: the error steps to 1 V at 1 ms. V out jumps to -2.1 V, then ramps down to -7.0 V by 6 ms. At 6 ms the error drops to 0, V out jumps up by 2 V to -5.0 V and stays there: CF remembers the accumulated error.\n\nTRY: change CF to 200 nF. The ramp halves to 500 V/s, so V out is only -4.5 V at the end of the step, but the first jump is still -2 V."
+  },
+  {
+   "at": [
     19.5,
     11
    ],
-   "text": "R1 (10 kohm) is the input. RF (20 kohm) in\nseries with CF (100 nF) is the feedback:\nproportional gain -2, plus an integral\nterm."
+   "wrap": 34,
+   "text": "RF in series with CF is the feedback. RF gives the immediate, proportional part (gain -2). CF stores the current as charge, so its voltage keeps growing while any error remains: that is the integral part."
+  },
+  {
+   "at": [
+    8.5,
+    12
+   ],
+   "wrap": 26,
+   "text": "R1 turns the error voltage into a current for the op-amp to pass on to RF and CF."
   }
  ],
  "precision-clamp-opamp": [
   {
    "at": [
-    9.5,
-    16
+    8,
+    -7.8
    ],
-   "text": "Z1 and Z2 (2.7 V zeners) in the\nfeedback loop of U1 (gain -RF / R1 =\n-2) clamp OUT near +-3.5 V."
+   "wrap": 88,
+   "text": "WHAT IT DOES: inverts the input and doubles it, but never lets the output go beyond about +3.5 V or -3.5 V. The peaks are cut off sharply, with no soft rounding.\n\nHOW IT WORKS: R1 (5 kohm) and RF (10 kohm) make an inverting amplifier with gain -RF/R1 = -2: the op-amp holds its - input at 0 V, so the current from IN through R1 has to flow on through RF. Two zener diodes, back to back, are wired in series across RF. A zener blocks current in both directions until the voltage across it reaches its breakdown voltage (2.7 V here), and the second diode of the pair conducts normally at about 0.8 V. So the pair stays off until the voltage across it reaches about 2.7+0.8 = 3.5 V. Below that, the pair does nothing and the gain is -2. When OUT tries to go beyond 3.5 V, the pair starts to conduct and takes over from RF as the route for the current, with hardly any more voltage across it, so OUT stops. Because the zeners are inside the feedback loop, the op-amp's low output resistance gives a firm limit.\n\nWATCH: V in is a 3 V peak sine, which would give 6 V peaks. V out follows it at twice the size, inverted, until it reaches 3.5 V, then stays flat at +3.51 V and -3.51 V for the rest of each peak.\n\nTRY: set V1 amplitude to 1 V. The output peaks at 2 V, below the clamp level, so you get a clean inverted sine at twice the size."
+  },
+  {
+   "at": [
+    9.5,
+    16.5
+   ],
+   "wrap": 32,
+   "text": "Z1 and Z2 are the limit. Back to back, one always conducts forward and the other has to break down, so the pair only conducts when OUT is about 3.5 V away from the - input. Below that it is invisible."
   }
  ],
  "precision-full-wave-rectifier": [
   {
    "at": [
-    14,
-    12
+    47,
+    9
    ],
-   "text": "U1 and D1, D2: inverting half-wave\nrectifier; the diodes are in the\nloop, so no drop."
+   "wrap": 80,
+   "text": "WHAT IT DOES: turns an AC signal into its absolute value: negative half-cycles are flipped upward so that OUT is always positive. It works for small signals (100 mV peak) where a plain diode, which needs 0.6 V to conduct, would pass nothing.\n\nHOW IT WORKS: stage 1 (U1, D1, D2, R1, R2) is an inverting half-wave rectifier. When IN is positive, U1's output swings negative and D1 conducts, so X follows -IN (gain -1, since R2 = R1). When IN is negative, U1's output swings positive, D2 keeps the loop closed and D1 is blocked, so X stays at 0 V. The diodes are inside U1's loop, so U1 just moves an extra 0.5 V to overcome them. Stage 2 (U2, R3, R4, R5) is a summing inverter: IN arrives with weight 1 (R3), X with weight 2 (R4 is half of R3), and the sum is inverted: OUT = -(IN+2X). For positive IN, X = -IN, so OUT = IN. For negative IN, X = 0, so OUT = -IN. Either way OUT = |IN|.\n\nWATCH: V in is a 100 mV peak sine. V x has only negative humps (the positive half flipped) and is 0 otherwise. V out is a train of positive humps of 100 mV, two per input cycle.\n\nTRY: set V1 amplitude to 10 mV. The humps are still clean, 10 mV peak: no diode drop to beat."
+  },
+  {
+   "at": [
+    8.5,
+    22.5
+   ],
+   "wrap": 32,
+   "text": "U1 with D1 and D2 flips the positive half-cycles: when IN is positive, D1 passes U1's inverted output to X. D1 and D2 are inside U1's loop, so U1 swings an extra 0.5 V to overcome them and X has no diode drop."
   },
   {
    "at": [
     28,
     19.5
    ],
-   "text": "U2 adds the half-wave signal (R3,\ntwice the weight) and the input\n(R4): the sum is |Vin|."
+   "wrap": 34,
+   "text": "U2 adds IN (weight 1) and X (weight 2) and inverts the sum. The double weight on X turns the positive half-cycles back upright and the negative half-cycles into positive ones, so OUT = |IN|."
   }
  ],
  "precision-peak-detector": [
   {
    "at": [
-    14,
-    15
+    31,
+    9
    ],
-   "text": "U1 and D1 charge C1 to the peak of V2\n(1 kHz) riding on V1 (5 Hz). R1 (2\nMohm) lets it fall slowly."
+   "wrap": 88,
+   "text": "WHAT IT DOES: reports the height of a signal's peaks, and holds that value between peaks. A fast 1 kHz wave whose size is itself slowly rising and falling becomes a smooth DC level that follows the size (its envelope).\n\nHOW IT WORKS: U1 compares IN with PEAK, the voltage on capacitor C1. When IN is above PEAK, U1's output goes high and D1 passes current into C1 until PEAK catches up. When IN falls, D1 turns off, so C1 can only lose charge through R1 (2 Mohm) which is very slow: R1xC1 = 0.2 s, against a 1 ms wave. D1 is inside U1's feedback loop (PEAK returns to the - input), so U1 simply raises its output by the 0.6 V the diode costs, and PEAK reaches the true peak even though the signal is only 0.5 V.\n\nWATCH: the input is a 0.3 V peak 1 kHz wave riding on a 0.2 V peak 5 Hz wave, so its peaks rise and fall between 0.1 V and 0.5 V five times a second. V peak climbs to about 0.5 V on each swell, then sags slowly, because C1 discharges with a time constant (0.2 s) about as long as the 5 Hz cycle, so it never falls below about 0.25 V.\n\nTRY: set R1 to 200 kohm. The time constant is now 20 ms, so C1 empties fast enough to follow the falling envelope, and V peak dips to about 0.09 V instead of 0.25 V (with some ripple between the 1 kHz peaks)."
+  },
+  {
+   "at": [
+    13,
+    13.2
+   ],
+   "wrap": 36,
+   "text": "U1 and D1 charge C1 up to each peak of V2. D1 sits inside U1's feedback loop, so U1 pays for the diode drop itself. R1 is the slow leak that lets C1 follow the peaks back down."
   }
  ],
  "precision-rectifier": [
   {
    "at": [
+    2,
+    -14.1
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: passes only the negative half of the input, flipped upside down, and outputs 0 for the positive half. It works for small signals where a plain diode (which needs about 0.6 V to start conducting) would fail.\n\nHOW IT WORKS: U1 with R1 and RF is an inverting amplifier of gain -1, with two diodes steering its output. When IN is positive, U1's output swings negative, so D1 conducts and feeds back to the - input: that closes the loop and keeps the - input at 0 V. D2 is reversed for this polarity, so no current reaches VOUT and RL holds it at 0. When IN is negative, U1's output swings positive, D1 turns off and D2 conducts, passing the current to VOUT and back through RF to the - input. The loop now closes through RF, so VOUT = -IN x RF/R1 = -IN, which is positive. In both cases U1 simply moves its output the extra 0.5 V needed to overcome the diodes, which is why the diode drop does not matter.\n\nWATCH: V in is a 2 V peak sine. V out is zero while V in is positive and a positive hump of 2.0 V peak while V in is negative. V op-amp out sits near -0.5 V in the positive half (parked a diode drop below) and runs about 0.5 V above V out in the negative half.\n\nTRY: set RF to 20 kohm. The gain becomes -2, so the humps reach 4.0 V."
+  },
+  {
+   "at": [
     9,
     15
    ],
-   "text": "R1 and RF (10 kohm): U1 inverts. D1\nconducts for positive input, D2 for\nnegative, so OUT is only on one\npolarity."
+   "wrap": 34,
+   "text": "D1 and D2 steer U1's output: D1 closes the loop for positive inputs (so the - input stays at 0 V and nothing reaches VOUT), D2 delivers the current to VOUT for negative inputs. Both are inside the loop, so their drops are corrected by U1."
   }
  ],
  "programmable-gain-instrumentation-amplifier": [
   {
    "at": [
-    22,
-    30
+    8,
+    4.5
    ],
-   "text": "S1..S4 pick one of RG1..RG4 (5 k, 2.5 k, 1\nk, 500 ohm) in turn, each 3 ms, from the\npulses VC1..VC4. Gain = 1 + 50 k / RG."
+   "wrap": 88,
+   "text": "WHAT IT DOES: amplifies the small difference between two wires (10 mV here) by a gain you can switch between 11, 21, 51 and 101, while ignoring the 2.5 V both wires share. That is what an instrumentation amplifier is for: reading a tiny signal that sits on a large common voltage.\n\nHOW IT WORKS: U1 and U2 each hold their - input at the voltage of their + input, so the whole difference VD appears across whichever gain resistor RG is switched in. The current VD/RG has to come through RF1 and RF2 (50k in total), so the outputs differ by VD x (1+50k/RG): a smaller RG gives a bigger gain. The shared 2.5 V appears at both ends of RG, drives no current, and passes at a gain of 1. U3 with RA..RD subtracts the two outputs, so the shared 2.5 V cancels and the amplified difference remains. S1..S4 switch in 5k, 2.5k, 1k and 500 ohm for 3 ms each: gains 11, 21, 51, 101.\n\nWATCH: V out is a 1 kHz sine whose peak steps up every 3 ms: 0.11, 0.21, 0.51, 1.01 V. V o1 sits near 2.5 V, and that 2.5 V never reaches V out.\n\nTRY: set RG4 to 250 ohm. The last step then has a gain of 201 and V out reaches 2.0 V peak.",
+   "replace": "Gain = 1 + 50 k / RG: 11, 21, "
+  },
+  {
+   "at": [
+    22,
+    29.5
+   ],
+   "wrap": 30,
+   "text": "S1..S4 pick one gain resistor at a time, each for 3 ms, driven by the pulses VC1..VC4. A smaller RG draws more current for the same input difference, and that current also has to flow through RF1 and RF2, which is what raises the gain."
   },
   {
    "at": [
     40,
     20
    ],
-   "text": "U1, U2, RF1, RF2: input stage. The\ninput VD rides on VCM (2.5 V), which\npasses at gain 1."
+   "wrap": 30,
+   "text": "U1, U2, RF1 and RF2 amplify the difference between the inputs. The shared 2.5 V is passed at a gain of 1, so it does not grow with the gain."
   },
   {
    "at": [
     56.5,
     14
    ],
-   "text": "U3 and RA..RD (10 kohm):\ndifference stage, gain 1."
-  },
-  {
-   "at": [
-    35.5,
-    25
-   ],
-   "text": "Gain = 1 + 50 k / RG: 11, 21, 51, 101 for RG = 5 k, 2.5 k, 1\nk, 500 ohm, selected 3 ms each. The 2.5 V common mode is\nrejected.",
-   "replace": "Gain = 1 + 50 k / RG: 11, 21, "
+   "wrap": 26,
+   "text": "U3 and RA..RD (10 kohm) subtract the two outputs, which cancels the shared 2.5 V and leaves the amplified difference."
   }
  ],
  "programmable-gain-inverting-amplifier": [
   {
    "at": [
-    11.5,
-    20
-   ],
-   "text": "RIN (10 kohm) with one of RF1..RF4\n(10, 20, 50, 100 kohm): gain -RF /\nRIN."
-  },
-  {
-   "at": [
     34,
-    24
+    3.5
    ],
-   "text": "Switches S1..S4 connect one\nresistor at a time, 3 ms each,\nfrom the pulses VC1..VC4."
+   "wrap": 88,
+   "text": "WHAT IT DOES: an inverting amplifier whose gain can be switched between -1, -2, -5 and -10 by choosing which feedback resistor is connected. A 100 mV sine is amplified, and every 3 ms the next gain is selected.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V, so the current from IN through RIN (10 kohm) is IN/10k, and all of it has to flow on through whichever RF is connected, to OUT. OUT therefore ends up at -IN x RF/10k: a bigger RF gives a bigger gain. The switches S1..S4 each connect one of RF1..RF4 (10k, 20k, 50k, 100k) between the - input and OUT, and the pulses VC1..VC4 close them one after the other, 3 ms each, so exactly one is on at any time. In the instant between two pulses no switch is closed, so the loop would be open and OUT would run away; R0 (100 Mohm), permanently across the amplifier, keeps the loop closed during that gap.\n\nWATCH: V out is an inverted copy of V in whose size steps up every 3 ms: 0.1, 0.2, 0.5 and 1.0 V peak.\n\nTRY: set RF4 to 200 kohm. In the last 3 ms the gain is -20 and V out reaches 2.0 V peak.",
+   "replace": "Gain = -RF / 10k. Controls C1."
   },
   {
    "at": [
-    33.5,
-    20
+    11.5,
+    20.5
    ],
-   "text": "Gain = -RF / 10k. Controls C1..C4 are one-hot: 10k for 0-3 ms,\n20k for 3-6 ms, 50k, then 100k. The 100 M resistor R0 only\nkeeps the loop closed in the instant between two switches.",
-   "replace": "Gain = -RF / 10k. Controls C1."
+   "wrap": 30,
+   "text": "RIN turns V in into a current. Whichever RF is switched in carries that same current to OUT and turns it back into a voltage, so the gain is -RF/RIN."
+  },
+  {
+   "at": [
+    34.5,
+    23.5
+   ],
+   "wrap": 34,
+   "text": "S1..S4 connect one RF at a time, each for 3 ms, from the pulses VC1..VC4. R0 only closes the loop in the instant when none is on."
   }
  ],
  "rail-splitter-virtual-ground": [
   {
    "at": [
-    17.5,
-    11
+    8,
+    -3.3
    ],
-   "text": "R1 and R2 halve the 12 V\nsupply: MID is 6 V. C1\nsmooths it."
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes a \"ground\" halfway between a single 12 V supply and 0 V, a 6 V point that can both supply and absorb large currents, which a plain resistor divider cannot.\n\nHOW IT WORKS: R1 and R2 are equal, so they divide the 12 V in half and MID sits at 6 V. But at 10 kohm each, a load of a few milliamps would pull MID away. U1 is a follower: its output is wired to its own - input, so it keeps OUT equal to MID. If a load pulls OUT down, U1 sees its - input drop below MID and pushes more current out until they match; if a load pushes OUT up, U1 absorbs the excess into its 0 V supply pin. The divider only has to hold U1's input, which draws nothing. For the first 5 ms SD switches RD (120 ohm) on, so 50 mA flows out of OUT to ground and U1 supplies it. From 5 to 10 ms SU switches RU on instead, so 50 mA flows into OUT from the 12 V rail and U1 absorbs it.",
+   "replace": "Phase 1 (0-5 ms): the op-amp sou"
   },
   {
    "at": [
-    26.5,
-    9.5
+    33,
+    -3.3
    ],
-   "text": "U1 is a follower that can source\nand sink current, so OUT is a low-\nimpedance 6 V ground."
+   "wrap": 70,
+   "text": "WATCH: V out stays at 6.000 V in both phases while the current in U1's output reverses direction. V mid, held by the divider alone, does not move either.\n\nTRY: set RD to 60 ohm. The first phase now draws 100 mA, and V out is still 6.000 V."
+  },
+  {
+   "at": [
+    17,
+    10.2
+   ],
+   "wrap": 26,
+   "text": "R1 and R2 halve the 12 V supply, so MID is 6 V. C1 keeps it steady."
+  },
+  {
+   "at": [
+    22,
+    21
+   ],
+   "wrap": 36,
+   "text": "U1 is a follower: it copies MID to OUT, but with an output that can push current out (source) or pull it in (sink). That makes OUT a low-impedance 6 V ground."
   },
   {
    "at": [
     40,
     25.5
    ],
-   "text": "SD and RD pull 50 mA from OUT to\nground in phase 1, SU and RU push 50\nmA into it in phase 2."
+   "wrap": 40,
+   "text": "SD and RD pull 50 mA out of OUT toward ground for the first 5 ms. SU and RU push 50 mA into OUT from the 12 V rail for the next 5 ms. Each switch is turned on by its own pulse (VP1, VP2)."
   }
  ],
  "riaa-phono-preamp-equalization": [
   {
    "at": [
-    7,
-    20
+    30,
+    9
    ],
-   "text": "RIN (1 kohm) and the feedback network R1,\nR2, C2, C3: three time constants shape the\ngain, 39 dB at 20 Hz down to 20 dB at 1\nkHz and 0.5 dB at 20 kHz."
+   "wrap": 88,
+   "text": "WHAT IT DOES: restores the sound of a record. Records are cut with the bass turned down and the treble turned up (so the groove is not too wide for the bass or too noisy for the treble), and this stage does the exact opposite: gain of 100 (40 dB) for the lowest notes, falling to 10 (20 dB) at 1 kHz and to about 1 (0.5 dB) at 20 kHz.\n\nHOW IT WORKS: this is an inverting amplifier whose gain is (feedback impedance)/RIN, so shaping the feedback impedance shapes the gain. At low frequencies the capacitors pass almost no current, so the feedback is just R1 (100 kohm) and the gain is 100. As the frequency rises, C2 (in series with R2) starts to carry current in parallel with R1, which lowers the feedback impedance, so the gain falls. Higher still, C3 (7.5 nF) conducts too and lowers it further. Each capacitor takes over at its own frequency, which gives the three bends of the RIAA curve.\n\nWATCH: V in is 5 mV at 1 kHz and V out is about 50 mV peak, a gain of 10 (20 dB). Open the Bode plot: the gain is 39.4 dB at 20 Hz, 20.1 dB at 1 kHz and 0.5 dB at 20 kHz, which is +19 dB and -19.6 dB relative to 1 kHz.\n\nTRY: set C3 to 1 pF, which removes it. The treble is no longer cut: the gain at 20 kHz stays at 22 dB instead of 0.5 dB, and it is 23 dB at 1 kHz.",
+   "replace": "Time constants: R1 x C3 x ... "
   },
   {
    "at": [
     7,
-    7.5
+    20
    ],
-   "text": "Time constants: R1 x C3 x ... = 3180 / 318 / 75 us (50.05 Hz,\n500.5 Hz, 2122 Hz). Gain at 1 kHz is about 10 (20 dB).",
-   "replace": "Time constants: R1 x C3 x ... "
+   "wrap": 40,
+   "text": "RIN sets the input current. The feedback network of R1, R2, C2 and C3 sets the feedback impedance, which changes with frequency, so the gain does too: large at low frequency, small at high frequency."
   }
  ],
  "sample-and-hold-opamp": [
   {
    "at": [
+    8,
+    -6.8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: captures (\"samples\") the input voltage for a moment every 100 us and then holds it steady at OUT until the next sample, so a smooth sine becomes a staircase of steps.\n\nHOW IT WORKS: U1 is a buffer that copies IN with a low output resistance, so it can charge a capacitor quickly without loading the source. S1 is a switch that closes only while the clock VCK is high, which is 15 us out of every 100 us. While S1 is closed, U1 charges or discharges the hold capacitor CH (1 nF) through the 50 ohm of the switch, a time constant of only 50 ns, so HOLD follows IN closely. When the clock pulse ends, S1 opens and CH has nowhere to discharge, so it keeps the voltage it had at that instant. U2 is a second buffer whose input draws almost no current, so it can read HOLD without draining it, and it gives that steady voltage at OUT.\n\nWATCH: V hold follows V in only during the 15 us pulses and is flat in between. V out repeats it as a staircase with 10 steps per 1 kHz cycle, reaching a peak of 1.95 V when V in peaks at 2.0 V (the last sample is taken just before the peak).\n\nTRY: set CH to 100 nF. S1's 50 ohm now needs 5 us to charge it, and a 15 us pulse is only three time constants, so CH never quite reaches the input: the staircase peaks at only 1.90 V and lags the sine."
+  },
+  {
+   "at": [
     14,
     16.5
    ],
-   "text": "U1 buffers the input V1. S1 closes\nfor 15 us every 100 us (VCK) and\ncharges CH (1 nF)."
+   "wrap": 34,
+   "text": "U1 buffers IN so that charging CH does not load the source. S1 is the sampling switch: it conducts only while VCK is high."
   },
   {
    "at": [
     28,
     16.5
    ],
-   "text": "U2 buffers CH, so OUT holds\nthe last sample until the next\npulse."
+   "wrap": 34,
+   "text": "CH holds the sampled voltage. U2 reads it without drawing current, so OUT stays put until the next sample."
   }
  ],
  "schmitt-trigger-noninverting-comparator-thresholds": [
   {
    "at": [
-    16.5,
-    16
+    29.5,
+    10
    ],
-   "text": "R1 (10 kohm) and R2 (100 kohm) from\nOUT set the thresholds; the - input of\nU1 is held at 2.5 V by VR."
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a slowly moving input into a clean 0 V or 5 V output that goes high when IN rises past 2.75 V and low again only when IN falls below 2.25 V. The 0.5 V gap between those two thresholds (hysteresis) stops the output from chattering when IN lingers near the switching point.\n\nHOW IT WORKS: the comparator output goes high when its + input is above its - input, which VR holds at 2.5 V. The + input is not wired to IN directly: it sits at the midpoint of R1 (10k, from IN) and R2 (100k, from OUT), so it is made of about 10/11 of IN plus 1/11 of OUT. With OUT low (0 V), the + input reaches 2.5 V when IN reaches 2.75 V, and the output flips high. Now OUT is 5 V and R2 adds a lift of about 0.45 V to the + input, so IN has to fall all the way to 2.25 V before the + input drops back below 2.5 V. The output flips low, and the lift disappears. The output therefore remembers which side it was last on, and a little noise cannot flip it back.\n\nWATCH: V in is a 0 to 5 V triangle at 100 Hz. V out goes high at 2.75 ms (V in = 2.75 V) and low again at 7.75 ms, when V in has fallen to 2.25 V.\n\nTRY: set R2 to 50 kohm. More of OUT gets fed back, so the thresholds move apart to 3.0 V and 2.0 V, a 1 V band instead of 0.5 V.",
+   "replace": "Rising threshold 2.75 V, falli"
   },
   {
    "at": [
-    9,
-    24
+    16.5,
+    16
    ],
-   "text": "Rising threshold 2.75 V, falling threshold 2.25 V. V in is the\ntriangle; V out is high between the two crossings.",
-   "replace": "Rising threshold 2.75 V, falli"
+   "wrap": 32,
+   "text": "R1 and R2 are the feedback: they feed a share of OUT into the + input so the switching point depends on the current output. The - input is fixed at 2.5 V by VR."
   }
  ],
  "schmitt-trigger": [
   {
    "at": [
-    19,
-    2.5
+    2,
+    -11.5
    ],
-   "text": "RF and R2 (10 kohm) feed half of VOUT back\nto the + input: the thresholds are +-6.6\nV. V2 adds 5 kHz noise to V1 (100 Hz)."
+   "wrap": 85,
+   "text": "WHAT IT DOES: turns a noisy sine wave into a clean square wave that flips only once per half-cycle, ignoring the noise riding on it. The output flips when IN rises past +6.6 V or falls past -6.6 V.\n\nHOW IT WORKS: RS feeds IN to the - input. The + input (THRESHOLD) is the middle of the divider RF and R2, which is half of OUT, so the level IN has to cross is always half the output voltage. With OUT at +13.3 V the threshold is +6.65 V. When IN rises past it, the - input is above the + input and U1 slams its output to -13.3 V. That moves the threshold to -6.65 V, so IN now has to fall below -6.65 V before OUT can flip back up. The output flips only when IN has travelled the whole 13 V between the two thresholds. The noise (V2, 1.5 V at 5 kHz) is far smaller than that gap, so once a flip has happened the noise cannot carry IN across the new threshold. A plain comparator at 0 V would flip several times while the noisy sine crosses zero.\n\nWATCH: V in is a 10 V peak, 100 Hz sine with fuzz on it. V out flips only 10 times in 50 ms (twice per cycle), each time V in passes V threshold, which jumps between +6.6 V and -6.6 V as the output flips.\n\nTRY: set RF to 300 kohm. Only a small share of OUT now comes back, so the thresholds shrink to +-0.43 V, smaller than the noise, and V out flips 40 times in 50 ms instead of 10, chattering at every zero crossing."
+  },
+  {
+   "at": [
+    22,
+    9
+   ],
+   "wrap": 30,
+   "text": "RF and R2 (10 kohm each) feed half of OUT back to the + input. This is what moves the threshold between +6.6 V and -6.6 V every time the output flips."
+  },
+  {
+   "at": [
+    2.5,
+    17.5
+   ],
+   "wrap": 44,
+   "text": "V1 is the 100 Hz signal. V2 is in series with it and adds 5 kHz noise."
   }
  ],
  "single-supply-ac-amplifier": [
   {
    "at": [
-    19.5,
-    14
+    38,
+    9
    ],
-   "text": "RA and RB (100 kohm) bias the\n+ input at 4.5 V. C1 blocks DC\nfrom V1."
+   "wrap": 82,
+   "text": "WHAT IT DOES: amplifies an AC signal by 11 using a single 9 V supply and no negative rail. The output is an AC wave centred on 0 V again, 11 times bigger than the input.\n\nHOW IT WORKS: with only 0 V and 9 V to work with, an op-amp cannot output a negative voltage, so the signal has to ride on a DC middle level. RA and RB halve the 9 V to 4.5 V, and that sets the + input. C1 lets the AC signal from V1 through but blocks its DC, so the signal is added on top of the 4.5 V. The gain uses RF and R1: for AC, CG (100 uF) acts like a wire, so R1 is effectively grounded and the gain is 1+RF/R1 = 11. For DC, CG blocks current, so no current flows in R1 and the gain is 1: the 4.5 V bias passes unchanged instead of being multiplied by 11, which a 9 V supply could not produce. So OP is the 4.5 V bias with the signal, 11 times bigger, on top. C3 blocks the 4.5 V and passes only the signal to RL.\n\nWATCH: V bias is 4.5 V with a 0.1 V wiggle. V op swings between 3.4 V and 5.6 V around 4.5 V. V out is the same swing without the 4.5 V: 1.1 V peak around 0 V.\n\nTRY: set CG to 1 pF, which removes it. R1 no longer does anything, the gain falls to 1 and V out is only 0.1 V peak."
   },
   {
    "at": [
-    28.5,
-    15
+    8,
+    6
    ],
-   "text": "RF and R1: gain 1 + 100 k / 10 k = 11. CG\n(100 uF) makes DC gain 1, so the 4.5 V\nbias is not amplified. C3 blocks DC to RL."
+   "wrap": 17,
+   "text": "RA and RB hold the + input at 4.5 V, half way between the rails, so the output can swing both ways. C1 blocks V1's DC."
+  },
+  {
+   "at": [
+    29.5,
+    10
+   ],
+   "wrap": 28,
+   "text": "RF and R1 set the gain for the signal: 1+RF/R1 = 11. CG (100 uF) connects R1 to ground for AC only, so the 4.5 V DC bias gets a gain of just 1."
+  },
+  {
+   "at": [
+    26,
+    36.5
+   ],
+   "wrap": 30,
+   "text": "CG makes R1 act as grounded for the signal, but is open for DC."
+  },
+  {
+   "at": [
+    29,
+    32.5
+   ],
+   "wrap": 34,
+   "text": "C3 blocks the 4.5 V DC, so RL only gets the signal."
   }
  ],
  "summing-amplifier": [
   {
    "at": [
+    2,
+    -13.4
+   ],
+   "wrap": 85,
+   "text": "WHAT IT DOES: adds several voltages together and inverts the sum, like the mixer in an audio desk. A sine (V1), a square wave (V2) and a DC level (V3) are mixed into one output.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V (a virtual ground). So each source sees only its own 10 kohm resistor to 0 V, and pushes a current of its voltage/10k into that point, regardless of the other sources. All the currents flow into the same point, and the only way out is RF, which turns the total current back into a voltage across itself, upside down: OUT = -RF x (V1/R1 + V2/R2 + V3/R3). With every resistor 10 kohm, that is -(V1+V2+V3). Making one input resistor smaller gives that input a bigger share, because it then pushes more current for the same voltage.\n\nWATCH: V out is the sum, inverted. When the sine is at its peak and the square wave is high, V out reaches -2.5 V (-(1+1+0.5)). When the sine is at its bottom and the square wave is low, V out reaches +0.5 V (-(-1+0+0.5)).\n\nTRY: set R2 to 5 kohm. The square wave now counts double, so V out ranges from -3.5 V to +0.5 V."
+  },
+  {
+   "at": [
     8,
     16
    ],
-   "text": "R1, R2 and R3 (10 kohm) bring V1, V2 and\nV3 to the virtual ground of U1. RF (10\nkohm) makes OUT = -(V1 + V2 + V3)."
+   "wrap": 44,
+   "text": "R1, R2 and R3 each turn a source voltage into a current into the virtual ground of U1. RF turns the total current back into a voltage. Because they all meet at one point, the sources do not affect each other."
   }
  ],
  "synchronous-detector-in-phase": [
   {
    "at": [
+    23,
+    30
+   ],
+   "wrap": 85,
+   "text": "WHAT IT DOES: picks out a signal of a known frequency and timing from other signals mixed with it, and reports its size as a DC voltage. A 1 kHz signal of 1 V is mixed with a 1.7 kHz interferer of 0.5 V; AVG settles at 0.63 V, the signal's share, while the interferer averages away. This is how a lock-in amplifier pulls weak signals out of noise.\n\nHOW IT WORKS: REF is a 1 kHz square wave, high while the wanted signal is positive. While REF is high, S1 closes and puts SIG on U1's + input; with R1 and R2 the net gain is +1. While REF is low, the inverter GN closes S2 instead, which grounds the + input, so U1 is a plain inverting amplifier with a gain of -1. The stage therefore multiplies SIG by +1 or -1 in step with REF. For the wanted signal, that flips every negative half-cycle upside down: RECT contains only positive humps and its average is not zero, 2/pi x 1 V = 0.64 V. The interferer at 1.7 kHz is not in step with REF, so it is sometimes flipped and sometimes not, and its average over time is zero. RF and CF (0.1 s) average RECT into AVG.\n\nWATCH: V rect is the 1 kHz signal made all positive, with the interferer riding on it. V avg climbs over about 0.3 s and settles near 0.63 V.\n\nTRY: set V1 phase to 60 degrees. The signal no longer changes sign when REF does, the flipping lines up less well, and V avg falls to 0.30 V, about 0.64 x cos(60).",
+   "replace": "The switches pass the signal ("
+  },
+  {
+   "at": [
     30,
     22
    ],
-   "text": "S1 passes the signal to the + input while\nREF is high; S2, through the inverting\ngate GN, grounds it while REF is low. U1\nis then a follower (+1) or an inverter\n(-1)."
+   "wrap": 40,
+   "text": "S1 passes SIG to the + input while REF is high. S2, driven through the inverter GN, grounds it while REF is low. U1 is then a +1 amplifier or a -1 amplifier, in step with REF."
   },
   {
    "at": [
     36,
-    18
+    17.5
    ],
-   "text": "RF (100 kohm) and CF (1 uF):\nAVG averages the rectified\nsignal."
-  },
-  {
-   "at": [
-    21.5,
-    28
-   ],
-   "text": "The switches pass the signal (REF high) or ground the + input\n(REF low): the amplifier then has gain +1 or -1, in step with\nthe reference. The 0.1 s filter keeps the DC part. In phase: V\navg = 0.637 V (2 / pi x 1 V).",
-   "replace": "The switches pass the signal ("
+   "wrap": 30,
+   "text": "RF and CF (0.1 s) average RECT: only the DC part gets through to AVG."
   }
  ],
  "synchronous-detector-quadrature": [
   {
    "at": [
-    30,
-    22
+    23,
+    30
    ],
-   "text": "Same circuit; V1 is shifted by 90\ndegrees, so the product with the\nreference averages to zero."
+   "wrap": 85,
+   "text": "WHAT IT DOES: shows what a synchronous (lock-in) detector does with a signal that is a quarter of a cycle out of step with its reference: it reports nothing. The detector only measures the part of the signal that is in step with REF, which is how lock-in amplifiers measure the phase of a signal as well as its size.\n\nHOW IT WORKS: the circuit is the same as the in-phase one. While REF is high, S1 puts SIG on U1's + input and the net gain is +1. While REF is low, GN closes S2, which grounds the + input, and the gain is -1. So SIG is multiplied by +1 and -1 in step with REF. Here V1 is shifted by 90 degrees, so REF changes at the moment the signal is at its peak. Each half of REF therefore contains half a positive hump and half a negative hump of the signal, one flipped and one not, and the two cancel. RECT is a signal with half of each hump turned upside down, whose average is zero. RF and CF average RECT into AVG.\n\nWATCH: V rect has humps that are half up and half down. V avg stays near 0 V (about -0.01 V) although the signal is just as strong as before: it is 1 V, 1 kHz.\n\nTRY: set V1 phase to 0. The signal is now in step with REF and V avg climbs to 0.63 V.",
+   "replace": "The switches pass the signal ("
   },
   {
    "at": [
-    21.5,
-    28
+    30,
+    22
    ],
-   "text": "The switches pass the signal (REF high) or ground the + input\n(REF low): the amplifier then has gain +1 or -1, in step with\nthe reference. The 0.1 s filter keeps the DC part. Quadrature:\nV avg = 0 V.",
-   "replace": "The switches pass the signal ("
+   "wrap": 40,
+   "text": "S1 and S2 (with the inverter GN) make U1 a +1 or a -1 amplifier in step with REF. Here the signal is out of step, so the +1 and -1 parts of it cancel."
+  },
+  {
+   "at": [
+    36,
+    17.5
+   ],
+   "wrap": 30,
+   "text": "RF and CF (0.1 s) average RECT: only the DC part gets through to AVG."
   }
  ],
  "t-network-inverting-amplifier-gain-1000": [
   {
    "at": [
+    8,
+    -6.4
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: an inverting amplifier with a gain of about -1000 (-1020) built from ordinary resistors, none bigger than 100 kohm. A plain inverting amplifier with a gain of 1000 and a 10 kohm input resistor would need a 10 Mohm feedback resistor, which is noisy, unstable and leaks.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V, so R1 turns the 1 mV input into a current of only 0.1 uA. That current has to flow through R2 (100k), which pulls the junction J down to -10 mV. R4 (1 kohm) ties J to ground, so it draws 10 uA, a hundred times the signal current. That 10 uA has to come from somewhere: it is supplied from OUT through R3 (100k), which needs OUT to sit about 1.0 V below J. So a signal current of just 0.1 uA ends up controlling a feedback current of about 10 uA, as if it flowed through a single resistor of 10.2 Mohm (R2+R3+R2xR3/R4).\n\nWATCH: V in is 1 mV peak. V out is 1.02 V peak, upside down (gain -1020). V j, the junction, is 10 mV peak, a 102nd of the output, which is what makes the arrangement work.\n\nTRY: set R4 to 2 kohm. The leg draws half the current, so less feedback current flows for the same output and the gain falls to about -520: V out is 0.52 V peak.",
+   "replace": "Gain = -(R2 + R3 + R2 R3 / R4)"
+  },
+  {
+   "at": [
     33.5,
     11
    ],
-   "text": "R2 and R3 (100 kohm) with R4 (1\nkohm) to ground form a T: the\neffective feedback resistance is\n10.2 Mohm."
+   "wrap": 34,
+   "text": "R2, R3 and R4 form a T. R4 shrinks the voltage at J to 1/102 of OUT, so the large feedback current needed for the gain is made with small resistors."
   }
  ],
  "thermocouple-amplifier-type-k-with-cold-junction": [
   {
    "at": [
+    31,
+    8
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns the tiny voltage of a type-K thermocouple (about 41 uV per degree C) into 10 mV per degree C, so 100 degrees reads 1.0 V. It also corrects for the temperature of the point where the thermocouple wires connect to the circuit (the cold junction).\n\nHOW IT WORKS: a thermocouple does not measure absolute temperature: it gives a voltage proportional to the difference between its hot tip and the terminals where it is connected. Here the terminals are at 25 C, so VT only gives 41 uV x (T - 25). VJ adds 1.025 mV, which is exactly what a thermocouple would give for 25 degrees, so IN becomes 41 uV x T, the true temperature from 0 C. U1 then amplifies IN as a non-inverting amplifier: RF and RG (24.3k and 100 ohm) give a gain of 1+24300/100 = 244, and 244 x 41 uV = 10 mV per degree.\n\nWATCH: VT steps every 2 ms and V out follows in steps of 0.25, 0.5, 1.0, 1.5, 2.0 and 3.0 V, for hot junction temperatures of 25, 50, 100, 150, 200 and 300 C.\n\nTRY: set RG to 200 ohm. The gain halves to about 122, so V out is 5 mV per degree and the 100 C step gives 0.50 V instead of 1.0 V.",
+   "replace": "V out = 244 x 41 uV x T = 10 m"
+  },
+  {
+   "at": [
     19.5,
     15
    ],
-   "text": "VT is the thermocouple (41 uV per\ndegree C). VJ adds 1.025 mV for the\n25 degree C cold junction."
+   "wrap": 34,
+   "text": "VT is the thermocouple: it only knows the temperature above the terminals. VJ adds the missing 1.025 mV for the 25 C terminals, so IN corresponds to the true temperature."
   },
   {
    "at": [
     12,
     25
    ],
-   "text": "RF (24.3 kohm) and RG (100\nohm): gain 244, so OUT is 10\nmV per degree C."
-  },
-  {
-   "at": [
-    11,
-    23
-   ],
-   "text": "V out = 244 x 41 uV x T = 10 mV per degree C. Steps of 2 ms:\n25, 50, 100, 150, 200, 300 degrees C hot-junction temperature.",
-   "replace": "V out = 244 x 41 uV x T = 10 m"
+   "wrap": 30,
+   "text": "RF and RG set the gain: 1+RF/RG = 244, so each degree (41 uV) becomes 10 mV at OUT."
   }
  ],
  "transimpedance-amplifier-compensated": [
   {
    "at": [
-    17.5,
-    10.5
+    30,
+    9
    ],
-   "text": "RF (100 kohm) turns the diode\ncurrent into -1 V per 10 uA. CF (3.3\npF) cancels the pole from CD (47\npF)."
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns the tiny current of a photodiode (10 uA here) into a voltage you can measure: -1 V for 10 uA, so every microamp becomes -0.1 V.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V, so the diode current has nowhere to go except through RF, and OUT = -I x RF = -10 uA x 100 kohm = -1 V. Holding the input at 0 V also keeps the photodiode at constant voltage, which helps it stay fast and linear. The catch is the diode's own capacitance (CD, 47 pF), which hangs on the - input. Together with RF it works as a low-pass filter in the feedback path, so at high frequency the correction arrives late, and a loop whose correction is late overshoots and rings. CF (3.3 pF) gives fast edges a way round RF, so the feedback is no longer late and the ringing dies away, at the price of slightly slower edges (RF x CF = 0.33 us).\n\nWATCH: IP switches between 0 and 10 uA at 100 kHz. V out steps between 0 and -1 V, overshooting only a little (to about -1.09 V) and settling in well under a microsecond.\n\nTRY: set CF to 1 fF, which removes it. V out now overshoots to -1.6 V and +0.6 V and rings after each edge, without settling cleanly."
   },
   {
    "at": [
-    3,
-    28
+    20.5,
+    10.5
    ],
-   "text": "IP is the photodiode\ncurrent; CD is its\njunction capacitance."
+   "wrap": 34,
+   "text": "RF turns the diode current into a voltage (-1 V per 10 uA). CF lets fast edges bypass RF so that the loop stays well behaved in spite of CD."
+  },
+  {
+   "at": [
+    1,
+    27.5
+   ],
+   "wrap": 30,
+   "text": "IP is the photodiode: it makes a current, which is what the circuit measures. CD is the junction capacitance every photodiode has, which is what makes compensation necessary."
   }
  ],
  "transistor-log-amplifier-npn": [
   {
    "at": [
-    25.5,
-    12
+    37,
+    9
    ],
-   "text": "Q1 has its base at ground and its\ncollector at the virtual ground: Vbe\nis the log of the collector current.\nCF (100 pF) keeps U1 stable."
+   "wrap": 88,
+   "text": "WHAT IT DOES: makes OUT proportional to the logarithm of the input current. Every time the current is ten times bigger, OUT moves by the same step (about 60 mV), so a small output range can cover input currents from 100 nA to 100 uA.\n\nHOW IT WORKS: R1 turns IN into a current of IN/100k. The op-amp holds its - input at 0 V, which is also where Q1's collector and (through ground) base sit, so that whole current is forced into Q1's collector. The op-amp moves Q1's emitter, which is also OUT, until Q1 passes exactly that current. A transistor passes ten times more current for every extra 60 mV across its base-emitter junction (at room temperature), so the emitter ends up at -VBE: ten times more current needs 60 mV more VBE, so OUT goes 60 mV further negative. Equal steps in OUT therefore mean equal ratios in the current. CF (100 pF) stops the loop from ringing when the current steps.\n\nWATCH: V in steps 0.01, 0.1, 1 and 10 V every 3 ms, which is 100 nA, 1 uA, 10 uA and 100 uA. V out steps to -0.427, -0.487, -0.546 and -0.606 V: equal steps of about 60 mV although each input current is ten times the one before.\n\nTRY: set R1 to 10 kohm. Every current is ten times bigger, which is one decade, so every level moves 60 mV more negative: -0.487 V on the first step instead of -0.427 V.",
+   "replace": "CF (100 pF) is needed: without"
   },
   {
    "at": [
-    4.5,
-    9
+    28,
+    12.5
    ],
-   "text": "CF (100 pF) is needed: without it the loop rings at the 100 uA\nstep, as every transistor log amp does. Vout = -Vt x ln(Iin /\nIs): one decade of input current is 59.6 mV of output at room\ntemperature. Compare with the diode version (log-amplifier):\nthe transistor stays logarithmic from 100 nA to 100 uA.",
-   "replace": "CF (100 pF) is needed: without"
+   "wrap": 30,
+   "text": "Q1 is the log element. Its base is grounded and its collector is at the virtual ground, so its base-emitter voltage is set by the current alone, and grows by 60 mV for each tenfold increase."
   }
  ],
  "voltage-controlled-amplifier-multiplier": [
   {
    "at": [
-    15.5,
-    22
+    34,
+    9
    ],
-   "text": "U1 multiplies the 5 kHz tone X\nby the control Y: W = X Y / 10."
+   "wrap": 80,
+   "text": "WHAT IT DOES: sets the size (amplitude) of a 5 kHz tone with a control voltage: a voltage-controlled amplifier, also used as an amplitude modulator.\n\nHOW IT WORKS: U1 is an analog multiplier. Its output W is the voltage on input X times the voltage on input Y, divided by 10 V. X is the 1 V peak 5 kHz tone. Y is a control voltage that slowly rises from 0 V to 10 V and back (a triangle at 100 Hz). When Y is 0 V, W is 0 whatever X does. When Y is 10 V, W = X x 10/10 = X, an unchanged copy of the tone. In between, the tone is scaled by Y/10, so Y alone sets the gain. VP and VN power the chip.\n\nWATCH: W is the 5 kHz tone, with peaks growing from 0 to 1 V as Y rises to 10 V (at 5 ms) and shrinking back to 0. At 2.5 ms and 7.5 ms, when Y is 5 V, it is 0.5 V peak.\n\nTRY: set V1 amplitude to 2 V. W reaches 2 V peak when Y is 10 V: the gain is still Y/10, now applied to a bigger tone."
   },
   {
    "at": [
-    24,
-    10
+    15.5,
+    22
    ],
-   "text": "VP and VN: +-15 V supply\nfor U1."
+   "wrap": 34,
+   "text": "U1 multiplies the tone on X by the control on Y and divides by 10 V: W = XxY/10, so Y of 0 to 10 V sets a gain of 0 to 1."
+  },
+  {
+   "at": [
+    24.8,
+    19.8
+   ],
+   "wrap": 28,
+   "text": "VP and VN (+-15 V) power the multiplier chip."
   }
  ],
  "voltage-follower": [
   {
    "at": [
+    30,
+    10
+   ],
+   "wrap": 85,
+   "text": "WHAT IT DOES: copies a voltage at a gain of exactly 1 but with almost no current drawn from the source, so a weak source can drive a heavy load without sagging. A 10 kohm source feeds a 1 kohm load here.\n\nHOW IT WORKS: OUT is wired straight back to the - input. The op-amp pushes OUT up or down until the - input equals the + input, so OUT = IN. The op-amp's inputs draw almost no current, so no current flows in RS and nothing is lost across it: the + input sees the source's full 1 V, even though RS is large. The 1 kohm load takes its current from U1's output, which is able to supply it, not from the source. Without U1 (the lower circuit), RD and RLD form a divider: RLD gets only 1k/(10k+1k) = 1/11 of the signal.\n\nWATCH: V buffered is 1 V peak, the same as V source. V unbuffered is only 0.091 V peak.\n\nTRY: set RL to 100 ohm. U1 now delivers 10 mA instead of 1 mA and V buffered is still 1 V peak."
+  },
+  {
+   "at": [
     18,
     16.5
    ],
-   "text": "U1 is a unity-gain buffer: RL (1\nkohm) gets all of V1 while the\nsource only sees U1's input."
+   "wrap": 34,
+   "text": "U1 is a unity-gain buffer: the + input takes no current, so RS drops no voltage, and RL gets its current from U1."
   },
   {
    "at": [
     18,
     28.5
    ],
-   "text": "Without U1: RD (10 kohm) and RLD\n(1 kohm) divide the signal to 1/11\n= 0.09."
+   "wrap": 34,
+   "text": "For comparison, with no buffer RD and RLD just divide the signal by 11."
   }
  ],
  "voltage-to-current-converter-mosfet": [
   {
    "at": [
+    29,
+    9
+   ],
+   "wrap": 85,
+   "text": "WHAT IT DOES: makes the current through the load RL proportional to the input voltage, 1 mA per volt, whatever the load is (within what the 12 V supply allows). A 0 to 5 V ramp gives 0 to 5 mA.\n\nHOW IT WORKS: U1's + input is IN. Its - input is the top of RS, which is called SOURCE. The op-amp drives the gate of M1 and raises or lowers it until the - input equals the + input, which means the voltage across RS equals IN. RS goes to ground, so the current in RS is IN/RS = IN/1k. A MOSFET gate draws no current, so all of that current must be flowing through M1's drain, and so through RL as well. The load current is therefore set by IN and RS alone. If RL were bigger, M1 would simply let the drain voltage fall further to make the same current flow.\n\nWATCH: V source follows V in exactly. The load current (I load) rises with V in to 5 mA, and V drain falls from 12 V to 7 V at 5 mA (12 V minus 5 mA across 1 kohm).\n\nTRY: set RL to 5 kohm. The current follows V in up to 2 mA and then flattens: at 2 mA the drain is down to about 2 V (the supply runs out, since 5 kohm x 2 mA = 10 V of 12 V), so M1 has no voltage left to work with for higher inputs."
+  },
+  {
+   "at": [
     14,
     14
    ],
-   "text": "U1 drives M1 until the voltage\nacross RS (1 kohm) equals V1: the\ncurrent in RL is V1 / RS, 1 mA per\nvolt."
+   "wrap": 30,
+   "text": "U1 drives M1 until the voltage across RS equals V1. RS is the current sensor: it turns the current back into a voltage that U1 can compare with V1."
   }
  ],
  "voltage-to-frequency-integrator": [
   {
    "at": [
-    10,
-    17
+    42,
+    11
    ],
-   "text": "VIN (2 V) charges C1 through R1:\nOUT falls -VIN / (R1 C1) = -2000\nV/s."
+   "wrap": 88,
+   "text": "WHAT IT DOES: turns a DC voltage into a sawtooth wave whose frequency is proportional to that voltage. With VIN at 2 V, OUT repeats about 970 times a second; at 4 V it repeats about twice as fast.\n\nHOW IT WORKS: VIN pushes a current of VIN/R1 = 0.2 mA through R1 into the integrator (U1 with C1). The current charges C1, and OUT falls at a steady rate of I/C = 2 V per millisecond (-2000 V/s). U2 watches OUT against a reference of -3 V with hysteresis (a gap between its trip points, so it does not chatter). When OUT falls to about -4 V, U2's output goes high and closes SW, which discharges C1 through 20 ohm, so OUT jumps back up. U2 keeps SW closed until OUT has risen to about -2 V, and then opens it, and the ramp starts again. Each cycle is therefore a 2 V fall (from -2 V to -4 V). A bigger VIN charges C1 faster, so the 2 V fall takes less time and the cycles come more often: frequency is proportional to VIN.\n\nWATCH: V out is a sawtooth between about -2 V and -4 V (the first ramp starts from 0 V, so it is longer). V reset pulses high briefly at the bottom of each ramp. The period is about 1.03 ms.\n\nTRY: set VIN to 4 V. The ramp is twice as steep, the period halves to about 0.52 ms, and the frequency doubles to about 1.9 kHz."
   },
   {
    "at": [
-    33.5,
-    13
+    10.5,
+    15.2
    ],
-   "text": "U2 compares OUT with VTH (3 V) with\nhysteresis; SW then discharges C1, and\nthe cycle repeats about 1000 times a\nsecond."
+   "wrap": 30,
+   "text": "R1 turns VIN into a current and C1 collects it: that is an integrator, so OUT ramps down at a rate proportional to VIN."
+  },
+  {
+   "at": [
+    42,
+    26
+   ],
+   "wrap": 30,
+   "text": "U2 closes SW at the bottom of each ramp to empty C1. Its hysteresis keeps SW closed until OUT is back near -2 V."
   }
  ],
  "wide-band-pass-filter-two-first-order-stages": [
   {
    "at": [
+    8,
+    -8.5
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: passes signals between about 100 Hz and 10 kHz and attenuates those outside, with a wide flat middle. When the pass band covers decades, two simple filters in a row are enough, without a resonant filter.\n\nHOW IT WORKS: stage 1 (C1, R1, U1, R2) is a high-pass filter. C1 is in series with the input, and a capacitor's resistance to a signal falls as the frequency rises. At low frequency C1 passes little current to the op-amp, so little gets through; at high frequency C1 is nearly a wire, and the stage is a plain inverting amplifier with a gain of -R2/R1 = -1. The change happens around 1/(2 pi R1 C1) = 100 Hz. Stage 2 (R3, R4, C2, U2) is a low-pass filter. At low frequency C2 passes no current, so the gain is -R4/R3 = -1. At high frequency C2 becomes a short across the feedback and shorts out R4, so the gain falls toward 0. The change happens around 1/(2 pi R4 C2) = 10 kHz. Between 100 Hz and 10 kHz both stages have a gain of 1, and the two inversions cancel, so the signal comes out the right way up.\n\nWATCH: in the Bode plot the gain is 0 dB from about 1 kHz to 10 kHz, 3 dB down at 100 Hz and at 10 kHz, and 20 dB down a decade outside them (10 Hz and 100 kHz). V mid and V out are both 0.5 V peak at 1 kHz.\n\nTRY: make C2 ten times bigger (15.9 nF). The low-pass corner moves down to 1 kHz, the pass band shrinks to 100 Hz to 1 kHz, and the gain at 1 kHz is already 3 dB down.",
+   "replace": "Stage 1: H = s tau1"
+  },
+  {
+   "at": [
     14,
     16
    ],
-   "text": "C1, R1, U1: high-pass with its\ncorner at 1 / (2 pi R1 C1) = 100\nHz, inverting."
+   "wrap": 34,
+   "text": "Stage 1, the high-pass: C1 blocks low frequencies and lets higher ones through, so the circuit ignores DC and rumble below 100 Hz."
   },
   {
    "at": [
     36,
     16
    ],
-   "text": "R3, R4, C2, U2: low-pass with its\ncorner at 1 / (2 pi R4 C2) = 10\nkHz, inverting."
+   "wrap": 34,
+   "text": "Stage 2, the low-pass: C2 across R4 short-circuits the feedback at high frequencies, so the gain falls above 10 kHz."
   }
  ],
  "window-comparator": [
   {
    "at": [
+    38,
+    10
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: tells you when the input is outside a window of allowed values: OUT goes high whenever IN is below 1 V or above 3 V, and stays low while IN is in between. It is used for limit checks, such as a supply voltage that must stay within a range.\n\nHOW IT WORKS: two comparators watch IN. UH has IN on its + input and VH (3 V) on its - input, so its output is high only while IN is above 3 V. UL has IN on its - input and VL (1 V) on its + input, so its output is high only while IN is below 1 V. The two diodes join the outputs like an OR gate: whichever comparator is high pushes OUT up through its diode, and the diode of the one that is low blocks the current, so a low comparator cannot pull OUT down. RL pulls OUT back to 0 V when both are low. OUT reaches 4.45 V rather than 5 V because the diode drops about 0.5 V.\n\nWATCH: V in is a triangle between 0 and 4 V at 500 Hz. V out is high from 0 V to 1 V (V low is high), low from 1 V to 3 V, and high again above 3 V (V high is high), so both limits are crossed in every cycle.\n\nTRY: set VH to 2.5 V and VL to 1.5 V. The window shrinks to 1 V wide, and V out is now high whenever V in is below 1.5 V or above 2.5 V."
+  },
+  {
+   "at": [
     19.5,
     16
    ],
-   "text": "UH trips when V1 is above VH (3 V), UL\nwhen it is below VL (1 V). The diodes D1\nand D2 OR the two outputs, and RL pulls\nOUT low."
+   "wrap": 34,
+   "text": "UH trips when IN is above VH (3 V) and UL when it is below VL (1 V). D1 and D2 combine them as an OR, so that OUT is high when either one is. RL returns OUT to 0 V."
   }
  ],
  "zener-feedback-precision-limiter": [
   {
    "at": [
-    9,
-    16
+    8,
+    -7.8
    ],
-   "text": "U1 inverts with gain -RF / R1 = -2. Z1\nand Z2 (5.1 V) back to back across RF\nclamp OUT near +-5.9 V."
+   "wrap": 88,
+   "text": "WHAT IT DOES: amplifies and inverts the input by 2, but never lets the output go beyond about +5.9 V or -5.9 V. A 5 V peak input (which would give 10 V peaks) is flattened on both peaks.\n\nHOW IT WORKS: R1 (10k) and RF (20k) make an inverting amplifier: the op-amp holds its - input at 0 V, so the current from IN through R1 has to flow through RF, and OUT = -2 x IN. Two zener diodes (5.1 V) are wired back to back, in series, across RF. A zener blocks current in both directions until the voltage across it reaches its breakdown voltage; the second one of the pair is forward-biased and drops about 0.8 V. So the pair is off until about 5.1+0.8 = 5.9 V is across it. Below that the zeners do nothing and the gain is -2. When OUT would go further, the zeners start to conduct and take the extra current that RF cannot carry, with hardly any more voltage across them, so OUT stops at 5.9 V. They sit inside the feedback loop, so the op-amp, with its low output resistance, holds the limit firmly.\n\nWATCH: V in is a 5 V peak sine. V out follows -2 x V in until it reaches 5.9 V (when V in reaches about 3 V), then stays flat at +5.9 V or -5.9 V for the rest of each peak.\n\nTRY: set V1 amplitude to 1 V. The output is only 2 V peak, below the limit, so it is a clean inverted sine at twice the size.",
+   "replace": "Linear up to about 3 V of inpu"
   },
   {
    "at": [
-    9,
-    25
+    12.8,
+    10.2
    ],
-   "text": "Linear up to about 3 V of input; beyond that the zeners clamp\nthe output near +-5.9 V (Vz 5.1 V + one forward drop).",
-   "replace": "Linear up to about 3 V of inpu"
+   "wrap": 26,
+   "text": "Z1 and Z2 set the limit: the pair only conducts when OUT is about 5.9 V from the - input. Below that it is invisible."
   }
  ],
  "zero-crossing-detector": [
   {
    "at": [
+    21,
+    9
+   ],
+   "wrap": 80,
+   "text": "WHAT IT DOES: tells whether a signal is above or below 0 V: OUT is 5 V while the signal is positive and 0 V while it is negative, so each edge marks a zero crossing. This is a timing reference for phase meters and PLLs.\n\nHOW IT WORKS: a comparator is an amplifier with a huge gain and no feedback. It compares its + input (IN) with its - input (ground). Any difference, even microvolts, pushes its output as far as it can go: to the 5 V supply while IN is above ground and to 0 V while IN is below it. So the 200 mV sine becomes a clean square wave at the same frequency, with edges at the moments the sine crosses 0 V (delayed by 0.5 us, the comparator's response time).\n\nWATCH: V out is high exactly during the positive half-cycles, from 0 to 0.5 ms, 1.0 to 1.5 ms and so on, and low in between.\n\nTRY: set V1 amplitude to 1 mV. V out is still a full 0 to 5 V square wave, because the comparator needs no extra gain. The weakness is that noise near zero can make the output chatter: see the Schmitt trigger examples."
+  },
+  {
+   "at": [
     10,
     15
    ],
-   "text": "U1 compares V1 with ground: OUT is\nhigh while the sine is positive,\nlow while it is negative."
+   "wrap": 30,
+   "text": "U1 compares V1 with ground and goes to the supply or to 0 V, depending on which is higher."
   }
  ]
 }

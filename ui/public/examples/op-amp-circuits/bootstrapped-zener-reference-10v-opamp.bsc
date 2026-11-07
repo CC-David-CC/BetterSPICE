@@ -35,8 +35,9 @@
     {"label":"V supply","kind":"v","at":[8,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,6.5],"text":"R1 (10 kohm) and R2 (6.1 kohm) set U1\nto gain 1 + R2 / R1 = 1.61: the 6.2 V\nzener DZ becomes 10 V.","explain":true},
-    {"kind":"text","at":[-2.5,12],"text":"RSU starts the circuit\nfrom SUPPLY. Once OUT is\nup, RB feeds DZ from OUT.","explain":true},
-    {"kind":"text","at":[10.5,27],"text":"Vout = Vz x (1 + R2 / R1). The zener current comes from Vout\nthrough RB, not from the supply: V out hardly follows the\nsupply sweep.","explain":true}
+    {"kind":"text","at":[-13.5,7.5],"text":"WHAT IT DOES: makes a very steady 10 V from a supply that wanders\n(here 12 to 18 V). When the supply moves 6 V, the output moves only\n1.5 mV, 0.015 %.\n\nHOW IT WORKS: a zener diode holds a steady voltage (6.2 V) only if\nthe current through it is steady. If a resistor from the supply fed\nit, every wiggle of the supply would change that current. Here RB\nfeeds the zener from OUT instead: OUT is steady, so the current, (10\nV - 6.2 V)/1k = 3.8 mA, is steady and so is the zener voltage. The\nop-amp multiplies that 6.2 V by 1+R2/R1 = 1.61 to make the 10 V. In\neffect the output holds up the thing that sets the output. The catch\nis start-up: with everything at 0 V there is no zener current and\nnothing to amplify. RSU (100k) trickles a small current from the\nsupply to give it a first push; once OUT rises, RB takes over.\n\nWATCH: SUPPLY goes 15, 12, then 18 V while V out stays at 9.997 V.\nRB carries 3.79 mA all the time, and RSU only 0.06 to 0.12 mA, which\nis the small supply effect left.\n\nTRY: change RSU to 1k so the supply feeds the zener directly. The\nsame sweep now moves OUT by 78 mV instead of 1.5 mV, and the level\nrises to about 10.14 V.","explain":true},
+    {"kind":"text","at":[8,6.5],"text":"R1 and R2 set the amplifier's gain\nto 1.61, so the zener's 6.2 V\nbecomes 10 V.","explain":true},
+    {"kind":"text","at":[-8,5],"text":"RSU only starts the\ncircuit. RB takes over\nonce OUT is up.","explain":true},
+    {"kind":"text","at":[11,27.5],"text":"The zener DZ is fed through RB\nfrom OUT, not from the supply.\nThat keeps its current, and so its\nvoltage, steady.","explain":true}
   ]
 }

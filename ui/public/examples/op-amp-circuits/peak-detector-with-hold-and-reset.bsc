@@ -54,9 +54,10 @@
     {"label":"V reset","kind":"v","at":[37,24]}
   ],
   "graphics": [
-    {"kind":"text","at":[17,16.5],"text":"U1 + D1 charge CH (100 nF) to the\ninput peak. D1 sits in the loop, so\nthere is no diode drop.","explain":true},
-    {"kind":"text","at":[38,16.5],"text":"U2 buffers the held voltage at\nOUT. SR (a switch) discharges CH\non the reset pulse VRS.","explain":true},
-    {"kind":"text","at":[8.5,17],"text":"SA and RA divide the input by 2\nonce VA goes high at 5 ms; SG\ngrounds it during the reset.","explain":true},
-    {"kind":"text","at":[17.5,26],"text":"A1 + D1 + CH: peak detector with no diode drop. SR resets\nit,\nSG also grounds the input during the reset. At 5 ms the\ninput\nhalves (SA) and V PK stays at 1 V; after the reset at 8 ms\nit\nfollows the new, lower peak.","explain":true}
+    {"kind":"text","at":[47,10],"text":"WHAT IT DOES: remembers the highest value a signal has reached, holds it\nsteady at OUT, and forgets it when a reset pulse arrives so that it can\nmeasure the next peak.\n\nHOW IT WORKS: U1 compares IN with PK, the voltage on the hold capacitor\nCH. While IN is above PK, U1 charges CH through D1 until PK catches up.\nWhen IN falls, D1 turns off and CH, with nowhere to discharge, keeps its\nvoltage: the hold. D1 is inside U1's feedback loop, so U1 pays the 0.6 V\ndiode drop itself. U2 copies PK to OUT without drawing current from CH.\nThe reset pulse VRS closes SR, which empties CH, and SG grounds IN at\nthe same time so U1 does not recharge CH meanwhile.\n\nWATCH: PK climbs to about 1.02 V and stays there while IN swings on,\neven after IN halves at 5 ms. The reset at 8 ms drops PK to 0, then it\nclimbs to about 0.49 V, the new peak.\n\nTRY: set SR ron to 5000 ohm. The 0.4 ms pulse can no longer empty CH\n(time constant 0.5 ms): PK only falls to about 0.46 V before the new\npeak takes over.","explain":true},
+    {"kind":"text","at":[17,15.7],"text":"U1 and D1 charge CH whenever\nIN is above PK. D1 is inside\nU1's feedback loop, so U1 pays\nthe diode drop itself. When IN\nfalls, D1 blocks and CH holds\nthe peak.","explain":true},
+    {"kind":"text","at":[38,16.5],"text":"U2 copies PK to OUT without\nloading CH, so a load cannot\ndrain the held peak. SR is the\nreset switch: while VRS is\nhigh it empties CH.","explain":true},
+    {"kind":"text","at":[8.5,17],"text":"SA and RA halve IN once VA\ngoes high at 5 ms, to show\nthat PK keeps the old peak.","explain":true},
+    {"kind":"text","at":[27.5,30.5],"text":"SG grounds IN while the reset\nlasts, so U1 does not fight SR by\ncharging CH again.","explain":true}
   ]
 }

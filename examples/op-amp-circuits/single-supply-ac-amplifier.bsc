@@ -46,7 +46,10 @@
     {"label":"V op","kind":"v","at":[26,20]}
   ],
   "graphics": [
-    {"kind":"text","at":[19.5,14],"text":"RA and RB (100 kohm) bias the\n+ input at 4.5 V. C1 blocks DC\nfrom V1.","explain":true},
-    {"kind":"text","at":[28.5,15],"text":"RF and R1: gain 1 + 100 k / 10 k = 11. CG\n(100 uF) makes DC gain 1, so the 4.5 V\nbias is not amplified. C3 blocks DC to RL.","explain":true}
+    {"kind":"text","at":[38,9],"text":"WHAT IT DOES: amplifies an AC signal by 11 using a single 9 V supply and no\nnegative rail. The output is an AC wave centred on 0 V again, 11 times bigger than\nthe input.\n\nHOW IT WORKS: with only 0 V and 9 V to work with, an op-amp cannot output a\nnegative voltage, so the signal has to ride on a DC middle level. RA and RB halve\nthe 9 V to 4.5 V, and that sets the + input. C1 lets the AC signal from V1 through\nbut blocks its DC, so the signal is added on top of the 4.5 V. The gain uses RF\nand R1: for AC, CG (100 uF) acts like a wire, so R1 is effectively grounded and\nthe gain is 1+RF/R1 = 11. For DC, CG blocks current, so no current flows in R1 and\nthe gain is 1: the 4.5 V bias passes unchanged instead of being multiplied by 11,\nwhich a 9 V supply could not produce. So OP is the 4.5 V bias with the signal, 11\ntimes bigger, on top. C3 blocks the 4.5 V and passes only the signal to RL.\n\nWATCH: V bias is 4.5 V with a 0.1 V wiggle. V op swings between 3.4 V and 5.6 V\naround 4.5 V. V out is the same swing without the 4.5 V: 1.1 V peak around 0 V.\n\nTRY: set CG to 1 pF, which removes it. R1 no longer does anything, the gain falls\nto 1 and V out is only 0.1 V peak.","explain":true},
+    {"kind":"text","at":[8,6],"text":"RA and RB hold\nthe + input at\n4.5 V, half way\nbetween the\nrails, so the\noutput can swing\nboth ways. C1\nblocks V1's DC.","explain":true},
+    {"kind":"text","at":[29.5,10],"text":"RF and R1 set the gain for\nthe signal: 1+RF/R1 = 11. CG\n(100 uF) connects R1 to\nground for AC only, so the\n4.5 V DC bias gets a gain of\njust 1.","explain":true},
+    {"kind":"text","at":[26,36.5],"text":"CG makes R1 act as grounded\nfor the signal, but is open\nfor DC.","explain":true},
+    {"kind":"text","at":[29,32.5],"text":"C3 blocks the 4.5 V DC, so RL only\ngets the signal.","explain":true}
   ]
 }

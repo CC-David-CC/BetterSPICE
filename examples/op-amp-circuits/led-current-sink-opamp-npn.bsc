@@ -33,8 +33,9 @@
     {"label":"V led","kind":"v","at":[15,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[23.5,24],"text":"U1 drives Q1 until the voltage\nacross RE (100 ohm) equals CTL:\nthe LED current is CTL / 100 ohm.","explain":true},
-    {"kind":"text","at":[18,10],"text":"RLED (150 ohm) from 5 V only takes\nthe excess voltage, so Q1 does not\nget too hot.","explain":true},
-    {"kind":"text","at":[15.5,14.5],"text":"LED current = V(sense) / 100 ohm: 5 mA, 10 mA, 20 mA. The\n150\nohm resistor from the 5 V supply only limits the\ntransistor's\ndissipation.","explain":true}
+    {"kind":"text","at":[-14,9.5],"text":"WHAT IT DOES: sets the LED current with a control voltage: LED current\n= Vctl/100 ohm, whatever the LED's own voltage is. 0.5 V and 1 V give\n5 mA and 10 mA. The third step, 2 V, aims at 20 mA but cannot reach it\n(see WATCH).\n\nHOW IT WORKS: the current through the LED has to come back through the\nNPN and out of its emitter into RE (100 ohm). The op-amp compares RE's\nvoltage (SENSE) with V ctl and drives Q1's base. If SENSE is low it\ndrives harder, so more current flows, until SENSE equals V ctl and the\ncurrent is Vctl/100. If the LED's voltage changed, Q1 would take up\nthe difference, and the current would stay the same. RLED (150 ohm)\nonly shares the supply voltage between the LED and Q1.\n\nWATCH: V ctl steps 0.5, 1 and 2 V. I RLED is 5 mA and 10 mA for the\nfirst two. At 2 V the current stops at 7.7 mA: with 5 V and 150 ohm,\n20 mA would use 3 V in RLED, the LED needs about 1.9 V and RE 2 V,\nwhich is more than the supply has, so Q1 saturates (V led falls to\n2.03 V, hardly above V sense) and the op-amp can no longer hold the\ncurrent.\n\nTRY: change VS to 12 V. There is now enough voltage for all three\nsteps and I RLED reaches 5, 10 and 19.9 mA.","explain":true},
+    {"kind":"text","at":[18,9.5],"text":"RLED and the LED: RLED drops\nthe extra supply voltage, so\nQ1 does not have to.","explain":true},
+    {"kind":"text","at":[-2,26],"text":"U1 and Q1: the op-amp drives\nQ1's base until RE's voltage\nequals V ctl. Q1 is the\nadjustable valve for the\ncurrent.","explain":true},
+    {"kind":"text","at":[23.5,27],"text":"RE measures the\ncurrent: 100 ohm, 1 V\nper 10 mA.","explain":true}
   ]
 }

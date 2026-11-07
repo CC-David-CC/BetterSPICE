@@ -30,8 +30,8 @@
     {"label":"V a","kind":"v","at":[16,14]}
   ],
   "graphics": [
-    {"kind":"text","at":[24.5,8.5],"text":"U1, R1, C1, R2 make node A act like\nR1 in series with an inductor L = R1\nR2 C1 = 1 H.","explain":true},
-    {"kind":"text","at":[12,25],"text":"RS (10 kohm) and CT (1 uF) with\nthe simulated coil resonate near\n159 Hz: a parallel-resonant band-\npass.","explain":true},
-    {"kind":"text","at":[5.5,9.5],"text":"Z(A) = R1 (1 + s R2 C1) / (1 + s R1 C1) is R1 in series with\nL\n= R1 R2 C1 = 1 H below 16 kHz. f0 = 1 / (2 pi sqrt(L CT)) =\n159 Hz.","explain":true}
+    {"kind":"text","at":[-6.5,18.5],"text":"WHAT IT DOES: passes a band of frequencies around 160 Hz and weakens\neverything else, using a capacitor and a circuit that behaves like a\n1 henry coil but has no coil in it. A real 1 H inductor would be\nlarge, heavy and costly.\n\nHOW IT WORKS: a coil resists changes in current. Here C1 passes\ncurrent when node A changes. The current makes a voltage across R2\n(1 Mohm), and the follower U1 copies that voltage to the far end of\nR1, so the voltage across R1 lags behind A. The current through R1\ntherefore builds up slowly after A moves, which is exactly what a\ncoil does. The result is a 1 H inductor (R1 x R2 x C1) in series\nwith R1's 100 ohm. The coil and CT (1 uF) swap energy back and forth\nat 160 Hz, and RS (10 kohm) feeds the signal in. At resonance they\nblock the current the most, so A is the highest there.\n\nWATCH: in the AC analysis V a peaks at 160 Hz at -6 dB (half). That\nis because the coil's 100 ohm makes the parallel resonant impedance\n10 kohm, the same as RS. It is down to -20 dB at 100 Hz and -26 dB\nat 400 Hz.\n\nTRY: change CT to 4 uF. The resonance moves down to 79 Hz, half the\nfrequency, because the capacitor is 4 times bigger.","explain":true},
+    {"kind":"text","at":[25,7],"text":"R1, C1, R2 and the follower U1 make\nthe coil. U1 copies the voltage on\nR2 to R1's far end.","explain":true},
+    {"kind":"text","at":[16,25.5],"text":"CT is the capacitor that\nresonates with the\nsimulated coil.","explain":true}
   ]
 }

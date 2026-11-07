@@ -30,7 +30,9 @@
     {"label":"V filtered","kind":"v","at":[16,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[20,12],"text":"V1 is the 12 V rail, V2 the 20 kHz\nripple (1 V peak to peak) riding\non it: RAW.","explain":true},
-    {"kind":"text","at":[20,26],"text":"C1, L1 and C2 form a pi filter. RD (100\nohm) across L1 damps its resonance at\n1.6 kHz. 20 kHz ripple at FILTERED is\ndown 40 dB. RL (24 ohm) draws 0.5 A.","explain":true}
+    {"kind":"text","at":[26,8],"text":"WHAT IT DOES: cleans a 12 V supply rail that has 20 kHz\nswitching ripple on it, so the load RL (24 ohm, drawing 0.5 A)\ngets a steady voltage. V1 is the 12 V rail and V2 is the ripple\n(1 V peak to peak), added in series: that is RAW.\n\nHOW IT WORKS: it is a capacitor, a coil and a capacitor (a pi\nfilter). A coil resists changes in current, so its resistance to\nAC rises with frequency (2*pi*f*L), and a capacitor's falls\n(1/(2*pi*f*C)). L1 is in series with the load and C2 sits across\nit, so L1 and C2 form a voltage divider that is very uneven for\nfast ripple and not at all for steady voltage. At 20 kHz L1 is\n12.6 ohm and C2 only 0.08 ohm (plus its 0.1 ohm internal\nresistance), so C2 takes about 1/100 of the ripple. At 0 Hz (the\n12 V itself) L1 is just 0.05 ohm of wire and C2 is open, so the\n12 V goes straight through, minus a drop of 0.02 V. C1 on the\ninput side would take the sharp current pulses of a real supply;\nhere V1 and V2 are ideal sources, so removing C1 changes\nnothing.","explain":true},
+    {"kind":"text","at":[26,21.5],"text":"WATCH: V raw swings 11.5 V to 12.5 V; V filtered sits at 11.98 V\nwith only 10 mV peak to peak (-40 dB at 20 kHz). The sweep also\nshows a bump of +14 dB, 5 times, at 1.6 kHz: that is where L1\nand the capacitors resonate, and ripple at that frequency would\nbe made worse, not better.\n\nTRY: change V2's frequency to 1585 Hz. The ripple now sits on\nthe resonance, and V filtered swings from 9.5 V to 14.5 V: five\ntimes the ripple that went in.","explain":true},
+    {"kind":"text","at":[18,12.5],"text":"RD is in parallel with L1, a\nsecond path around the coil.\nAt 100 ohm it changes the\nresonance peak by only 0.4\ndB.","explain":true},
+    {"kind":"text","at":[20,29],"text":"RL is the load. It draws\n0.5 A of DC through L1.","explain":true}
   ]
 }

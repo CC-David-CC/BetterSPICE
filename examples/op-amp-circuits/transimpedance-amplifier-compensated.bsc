@@ -27,7 +27,8 @@
     {"label":"V diode","kind":"v","at":[8,22]}
   ],
   "graphics": [
-    {"kind":"text","at":[17.5,10.5],"text":"RF (100 kohm) turns the diode\ncurrent into -1 V per 10 uA. CF (3.3\npF) cancels the pole from CD (47\npF).","explain":true},
-    {"kind":"text","at":[3,28],"text":"IP is the photodiode\ncurrent; CD is its\njunction capacitance.","explain":true}
+    {"kind":"text","at":[30,9],"text":"WHAT IT DOES: turns the tiny current of a photodiode (10 uA here) into a voltage you can\nmeasure: -1 V for 10 uA, so every microamp becomes -0.1 V.\n\nHOW IT WORKS: the op-amp holds its - input at 0 V, so the diode current has nowhere to\ngo except through RF, and OUT = -I x RF = -10 uA x 100 kohm = -1 V. Holding the input at\n0 V also keeps the photodiode at constant voltage, which helps it stay fast and linear.\nThe catch is the diode's own capacitance (CD, 47 pF), which hangs on the - input.\nTogether with RF it works as a low-pass filter in the feedback path, so at high\nfrequency the correction arrives late, and a loop whose correction is late overshoots\nand rings. CF (3.3 pF) gives fast edges a way round RF, so the feedback is no longer\nlate and the ringing dies away, at the price of slightly slower edges (RF x CF = 0.33\nus).\n\nWATCH: IP switches between 0 and 10 uA at 100 kHz. V out steps between 0 and -1 V,\novershooting only a little (to about -1.09 V) and settling in well under a microsecond.\n\nTRY: set CF to 1 fF, which removes it. V out now overshoots to -1.6 V and +0.6 V and\nrings after each edge, without settling cleanly.","explain":true},
+    {"kind":"text","at":[20.5,10.5],"text":"RF turns the diode current into a\nvoltage (-1 V per 10 uA). CF lets\nfast edges bypass RF so that the\nloop stays well behaved in spite\nof CD.","explain":true},
+    {"kind":"text","at":[1,27.5],"text":"IP is the photodiode: it makes\na current, which is what the\ncircuit measures. CD is the\njunction capacitance every\nphotodiode has, which is what\nmakes compensation necessary.","explain":true}
   ]
 }
