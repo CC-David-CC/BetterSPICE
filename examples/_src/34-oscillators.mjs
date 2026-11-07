@@ -68,7 +68,7 @@ export default function (def) {
   });
 
   def({ slug: 'bjt-monostable-multivibrator', category: cat, name: 'Transistor monostable (one-shot)',
-    description: 'Q2 normally conducts through its 100 kΩ base resistor; a positive-going trigger (VT steps 0 to 5 V, through RT) turns Q1 on, its collector falls and C2 pulls Q2's base negative, and C2 holds Q2 off until it recharges (the trigger must end before the pulse does, here 150 ms against 76 ms): one output pulse per trigger of 0.1 s · ln((5 + 4.25) / (5 − 0.65)) ≈ 75 ms (76 ms measured; the ideal 0.69·R·C is 69 ms, but the base sits 4.25 V below ground at the start, not 5 V, and turns on at 0.65 V).',
+    description: 'Q2 normally conducts through its 100 kΩ base resistor; a positive-going trigger (VT steps 0 to 5 V, through RT) turns Q1 on, its collector falls and C2 pulls Q2\'s base negative, and C2 holds Q2 off until it recharges (the trigger must end before the pulse does, here 150 ms against 76 ms): one output pulse per trigger of 0.1 s · ln((5 + 4.25) / (5 − 0.65)) ≈ 75 ms (76 ms measured; the ideal 0.69·R·C is 69 ms, but the base sits 4.25 V below ground at the start, not 5 V, and turns on at 0.65 V).',
     sim: SIM(1e-4, 0.4, 6, 0.05) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 5, 0, 0.7);
