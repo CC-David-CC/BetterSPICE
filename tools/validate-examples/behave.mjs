@@ -199,7 +199,8 @@ for (const e of list) {
   const errs = diags.filter(d => d.severity === 'error' || d.raw);
   const warns = diags.filter(d => d.severity === 'warning');
   const sim = doc.sim?.simulate || {};
-  const useCsv = process.env.BEHAVE_CSV === '1' || doc.category === 'Discrete switching regulators' || doc.category === 'Discrete data converters';
+  // a long transient as JSON can pass V8's string limit (flyback-bias-winding-controller-supply: 615 MB), which reads as "tran failed"
+  const useCsv = process.env.BEHAVE_CSV === '1' || doc.category === 'Discrete switching regulators' || doc.category === 'Discrete data converters' || doc.category === 'Transformers';
   const csvPath = join(process.env.TMP || '.', 'behave-run.csv');
   const t = run(['tran', file, '--stop', String(sim.stop ?? 1e-3), '--max-step', String(sim.maxStep ?? 1e-6), '--out', useCsv ? csvPath : 'json']);
   let r = null;
