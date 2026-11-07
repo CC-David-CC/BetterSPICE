@@ -30,6 +30,9 @@
     {"label":"V out","kind":"v","at":[26,2]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,12],"text":"C1 (10 uF) and D1 clamp V1 (10 V peak, 1 kHz): CLAMP swings\nfrom -0.8 V to 19.1 V. D2 peak-detects that into C2 (10 uF):\nVOUT = 18.3 V, 2 x 10 V less two diode drops, into RL (10\nk).","explain":true}
+    {"kind":"text","at":[2.39,-12.5],"text":"WHAT IT DOES: turns a 10 V peak sine into about 18.3 V of DC, nearly double the peak, with\ntwo diodes and two capacitors.\n\nHOW IT WORKS: there are two steps. First, C1 and D1 form a clamp. When the input goes\nnegative, D1 turns on and charges C1 to nearly 10 V. When the input goes positive, C1\nkeeps its charge and the input adds to it, so CLAMP swings between about -0.8 V and +19 V:\nthe same sine, shifted up by one peak. Second, D2 and C2 form a peak detector: D2 charges\nC2 to the highest voltage CLAMP reaches, less a diode drop. So C2 ends up holding about 2\nx 10 V less two diode drops. Because C2 and C1 need to fill, the output climbs over\nseveral cycles.\n\nWATCH: V clamp swings between -0.80 V and +19.1 V. V out starts at 0 V and climbs to 18.3\nV in a few ms, with only 0.2 V of ripple.\n\nTRY: change RL to 1k, a load ten times heavier. C2 drains much more between peaks, and V\nout falls to between 15.5 V and 16.9 V.","explain":true},
+    {"kind":"text","at":[8.76,10.66],"text":"C1 and D1 clamp: they\nshift the sine up by one\npeak, so it swings from 0\nV to 20 V.","explain":true},
+    {"kind":"text","at":[15.75,10.86],"text":"D2 and C2 detect the\npeak of the shifted\nwave, giving twice the\ninput peak.","explain":true},
+    {"kind":"text","at":[22.94,5.52],"text":"RL is the\nload.","explain":true}
   ]
 }

@@ -2,309 +2,945 @@
  "bridge-lc-choke-input-filter": [
   {
    "at": [
-    17.2,
-    10.8
+    -15.86,
+    7.11
    ],
-   "text": "D1..D4 rectify the 50 Hz\nsource (20 V peak). L1\n(100 mH) and C1 (470 uF)\nfilter it: OUT about 10.5 V,\nabout 1 V p-p ripple."
+   "wrap": 80,
+   "text": "WHAT IT DOES: turns an alternating voltage into a smooth DC voltage (about 10.5 V) using four diodes, a coil and a capacitor. The coil keeps the diodes' current smooth.\n\nHOW IT WORKS: the four diodes D1 to D4 form a bridge: whichever way the 50 Hz source is pushing, they steer current the same way into RECT, so the voltage at RECT is the AC with the negative half-cycles flipped upward: two humps per cycle, 100 Hz. L1 is a coil, and a coil resists any change in its current, so it lets only the average of those humps through to C1 while the capacitor smooths what is left. Because the current in L1 never stops, the diodes conduct for almost the whole cycle, instead of in short pulses like a capacitor-only filter. The output is close to the average of the humps, which is 0.64 of the peak, less diode drops and the coil's resistance.\n\nWATCH: V rect is a series of rounded humps from about 0 V up to 18 V and just below 0 V, at 100 Hz, averaging 10.9 V. V out is almost flat at 10.5 V with 1 V of ripple (10.05 V to 11.06 V). The diode current is a wide, smooth 0.49 A peak, not a spike.\n\nTRY: change L1 to 10m. The coil is now too small to keep the current flowing, V out rises to an average of 14.1 V, but its ripple grows to 4.9 V peak to peak."
   },
   {
    "at": [
-    13.3,
-    20.5
+    9.1,
+    26.11
    ],
-   "text": "RL (30 R) draws about\n350 mA. The choke keeps\nthe diode current nearly\ncontinuous, unlike a\ncapacitor-input filter."
+   "wrap": 22,
+   "text": "The four-diode bridge: current always flows the same way into RECT."
+  },
+  {
+   "at": [
+    21.68,
+    9.96
+   ],
+   "wrap": 24,
+   "text": "L1 resists changes of current. It lets the average of the humps through and keeps the diode current smooth."
+  },
+  {
+   "at": [
+    18.9,
+    16.52
+   ],
+   "wrap": 24,
+   "text": "C1 smooths what is left. RL (30 ohm) is the load."
   }
  ],
  "bridge-rectifier-filtered": [
   {
    "at": [
-    26,
-    9
+    -13.09,
+    7.11
    ],
-   "text": "D1..D4 rectify the 17 V peak, 50 Hz\nsource: two charging pulses per cycle."
+   "wrap": 70,
+   "text": "WHAT IT DOES: turns the 17 V peak alternating source into about 15 V of steady DC to feed a load.\n\nHOW IT WORKS: the four diodes D1 to D4 form a bridge. When AC1 is positive, current goes through D1 to the load and returns through D4 into AC2. When AC2 is positive, it goes through D2 and returns through D3 into AC1. Either way it passes through the load the same way: the negative half-cycles are flipped upside down. That charges the reservoir capacitor C1 twice per cycle, to the peak less two diode drops (17 V - 1.5 V). Between peaks, only C1 supplies the 330 ohm load, and its voltage sags a little before the next peak tops it up. A bigger capacitor sags less. Since the source has no ground of its own, D3 and D4 tie its negative side to ground.\n\nWATCH: V ac1 and V ac2 swing from -1 V to 16 V, each carrying the AC with a diode drop. V out sits at about 15 V (14.82 V to 15.21 V), with a sawtooth ripple of 0.4 V at 100 Hz. The diode current comes as brief pulses up to 0.63 A, only around each peak.\n\nTRY: change C1 to 220u. With less stored charge, V out sags further between peaks: 13.7 V to 15.3 V, a ripple of 1.6 V."
   },
   {
    "at": [
-    26,
-    14
+    18.75,
+    11.93
    ],
-   "text": "C1 (1000 uF) holds OUT at about 15 V\nwith 0.4 V p-p ripple into RL (330 R).\nD3 and D4 tie the negative rail to\nground, so the source floats."
+   "wrap": 22,
+   "text": "The bridge: D1 and D4 carry current on one half-cycle, D2 and D3 on the other."
+  },
+  {
+   "at": [
+    24.95,
+    15.46
+   ],
+   "wrap": 14,
+   "text": "C1 is the reservoir. It carries the load between the peaks."
+  },
+  {
+   "at": [
+    20.24,
+    18.46
+   ],
+   "wrap": 22,
+   "text": "RL is the load."
   }
  ],
  "bridge-rectifier-transformer": [
   {
    "at": [
-    4,
-    19.5
+    1.05,
+    -11.53
    ],
-   "text": "T1 steps 230 V mains (V1, 325 V peak) down to a 17 V peak\nsecondary. D1..D4 are the bridge: two conduct at a time and\ndrop about 1.6 V. C1 (1000 uF) holds VOUT near 14.5 V (13.9\nto 15.2 V, 100 Hz ripple) under RL (100 R)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns the 230 V mains into about 14.5 V of DC. A transformer steps the voltage down, a bridge of diodes makes it one-way and a capacitor smooths it.\n\nHOW IT WORKS: T1 is a transformer. The mains side, 325 V peak, is stepped down to 17 V peak on the secondary, and the secondary is not connected to the mains, so the circuit is isolated. The four diodes form a bridge: on the half-cycle when A is positive current flows through D1, the load and C1 and back through D4; on the other half-cycle it flows through D2 and D3. The current always goes through the load the same way, so the output is made of positive humps at 100 Hz. C1 charges to the peak each time, less two diode drops of about 1.6 V in all, and holds the load in between.\n\nWATCH: V A swings between -1.1 V and 16.1 V. V out sits between 13.9 V and 15.2 V, an average of 14.55 V with a 1.2 V ripple at 100 Hz. I D1 is a tall, narrow pulse, up to 1.8 A, at each peak, while the load takes 145 mA all the time. I C1 swings between charging at 1.6 A and discharging at 0.15 A.\n\nTRY: change RL to 50. The load now takes 280 mA, twice as much. C1 empties faster between peaks, V out falls to 12.9 V to 15.1 V and the ripple grows to 2.2 V."
+  },
+  {
+   "at": [
+    4.79,
+    8.66
+   ],
+   "wrap": 21,
+   "text": "T1 steps the mains down to a 17 V peak and isolates the output from it."
+  },
+  {
+   "at": [
+    10.59,
+    10.49
+   ],
+   "wrap": 18,
+   "text": "The bridge of four diodes always steers current through the load in the same direction."
+  },
+  {
+   "at": [
+    27.2,
+    8.52
+   ],
+   "wrap": 24,
+   "text": "C1 smooths the output. RL is the 100 ohm load."
   }
  ],
  "center-tap-dual-rail-supply": [
   {
    "at": [
-    26,
-    12
+    -18.24,
+    9.11
    ],
-   "text": "The centre tap of T1 is the ground. D1 and D2\nfeed the positive rail N (C1 1000 uF, R1 470 R)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes two DC supplies at once, +16 V and -16 V around a common ground, from one transformer. Audio amplifiers and op-amp circuits often need such a pair.\n\nHOW IT WORKS: T1 has a centre-tapped secondary: the tap is the ground connection and the two outer ends swing in opposite directions around it. When one end is positive, D1 passes it to the positive rail N and charges C1. When it is negative, D4 pulls the other end's voltage into the negative rail N_2 and charges C2. The other half of the winding does the same on the following half-cycle, with D2 and D3, so each rail is topped up twice per cycle, at 100 Hz. Each rail has its own capacitor and 470 ohm load, so the positive rail is about +16 V and the negative rail about -16 V.\n\nWATCH: V + is a steady 15.96 V (15.82 V to 16.11 V, ripple 0.3 V). V - is the mirror image, -15.96 V. The two rails are equal in size because each takes half the winding's output and each half is loaded the same.\n\nTRY: change R1 to 150. The positive rail now carries three times the current, so it sags and ripples more (15.4 V to 16.3 V, average 15.85 V), while the negative rail hardly changes."
   },
   {
    "at": [
-    26,
-    32
+    5.83,
+    22.76
    ],
-   "text": "D3 and D4 feed the negative rail N_2\n(C2, R2). The halves conduct alternately:\nabout +16 V and -16 V with 0.3 V p-p ripple."
+   "wrap": 21,
+   "text": "The transformer: the grounded centre tap divides the secondary into two halves, one positive and one negative."
+  },
+  {
+   "at": [
+    11.74,
+    28.11
+   ],
+   "wrap": 26,
+   "text": "D1 and D2 feed the positive rail."
+  },
+  {
+   "at": [
+    11.62,
+    41.71
+   ],
+   "wrap": 26,
+   "text": "D3 and D4 feed the negative rail."
+  },
+  {
+   "at": [
+    24.8,
+    20.36
+   ],
+   "wrap": 16,
+   "text": "Each rail has its own reservoir capacitor and load."
   }
  ],
  "cockcroft-walton-x4": [
   {
    "at": [
-    5,
-    12.5
+    -21.55,
+    -0.09
    ],
-   "text": "V1 (10 V peak, 10 kHz) drives four diode-capacitor stages\n(D1..D4, C1..C4, 1 uF). Each stage adds about 2 x 10 V less\nthe diode drops: STAGE_2 reaches 18.8 V and VOUT 37.6 V. RL\nis 1 M, so the load barely loads the pump."
+   "wrap": 70,
+   "text": "WHAT IT DOES: turns a 10 V peak, 10 kHz sine into about 37.6 V of DC, almost 4 times as much, using only diodes and capacitors. No transformer.\n\nHOW IT WORKS: each stage is a diode-capacitor pump. On the negative swing of the input, D1 charges C1 to about 10 V, minus a diode drop. On the positive swing, the input adds to C1's voltage, so the node above C1 reaches about 20 V and D2 passes charge to C2. After a few cycles C2 holds about 19 V. The next stages do the same to C2's voltage: C3 is charged from C2 while the input is low, and its top is lifted by the input and passes charge on to C4. Each stage adds about twice the peak input voltage to the total, minus its diode drops. The charge is delivered only a little at a time on every cycle, so the voltage climbs over several cycles until the diodes stop conducting.\n\nWATCH: V in is a 10 V peak sine. V stage 2 settles at about 18.8 V, and V out rises over the first few ms to 37.6 V, a total of 3.8 times the peak input: each stage adds 2 x 10 V less two diode drops.\n\nTRY: change RL to 100k, a much heavier load than the 1 meg. V out falls to 37.1 V, because each pulse has to deliver more charge to the load."
+  },
+  {
+   "at": [
+    4.77,
+    11.51
+   ],
+   "wrap": 26,
+   "text": "The first stage: D1 charges C1 on the negative swing, and D2 passes the lifted voltage on to C2."
+  },
+  {
+   "at": [
+    14.69,
+    11.31
+   ],
+   "wrap": 22,
+   "text": "The second stage does the same again on top of the first."
+  },
+  {
+   "at": [
+    17,
+    14.02
+   ],
+   "wrap": 22,
+   "text": "RL (1 meg) is the load."
   }
  ],
  "cockcroft-walton-x6": [
   {
    "at": [
-    9.5,
-    22.5
+    4.15,
+    -1.06
    ],
-   "text": "V1 (5 V peak, 5 kHz) drives\nthe ladder: D1..D6 pass charge\nup one stage at a time."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns a 5 V peak, 5 kHz sine into about 25 V of DC, five times as much, with six diodes and six capacitors in a ladder.\n\nHOW IT WORKS: the odd capacitors C1, C3 and C5 connect to the AC input and the even ones C2, C4 and C6 to ground. On the negative swing of the input, D1 charges C1 to nearly 5 V. On the positive swing, the input adds to it, so the node above C1 goes up to about 10 V and D2 passes charge to C2, which holds nearly 10 V. The next pair of diode and capacitors does the same to C2's voltage, and the voltage at the top of the ladder grows by about 10 V - the input's peak to peak - for every two diodes, less their drops. There is a lot of capacitance to charge, so the output climbs slowly: it needs many cycles. With no load, the final voltage would be 6 x 5 V = 30 V minus the diode drops."
   },
   {
    "at": [
-    25,
-    22.5
+    29.17,
+    -1.06
    ],
-   "text": "C1..C6 (22 uF): every stage adds\nabout 2 x 5 V minus a diode drop;\nthe no-load ideal is 30 V."
+   "wrap": 90,
+   "text": "WATCH: V drive is a 5 V peak sine. V N2 (after 2 diodes) settles near 8 V, V N4 near 16 V, and V out is still rising to 24.7 V at the end of the 20 ms run, climbing one stage after another.\n\nTRY: change RL to 10k, a load a hundred times heavier. V out at the end of the run is 24.9 V instead of 25.1 V: the six stages deliver the extra current with only a small loss."
   },
   {
    "at": [
-    34.5,
-    14.5
+    14.45,
+    27.86
    ],
-   "text": "OUT is about 25 V after the 20 ms shown, and\nstill creeping up. Each extra stage adds 2 Vpeak\nbut also output resistance and ripple. RL is 1\nM."
+   "wrap": 28,
+   "text": "The first pair of stages: C1 is lifted by the AC and D2 passes charge up to C2."
+  },
+  {
+   "at": [
+    30.18,
+    27.86
+   ],
+   "wrap": 28,
+   "text": "The second pair repeats on top of C2's voltage."
+  },
+  {
+   "at": [
+    47.23,
+    27.86
+   ],
+   "wrap": 22,
+   "text": "The third pair, and C6 holds the output."
   }
  ],
  "dc-restorer-biased": [
   {
    "at": [
-    22,
-    14
+    -15.26,
+    8.91
    ],
-   "text": "C1 (1 uF) and D1 shift V1's +-3 V\nsquare wave: B1 (2 V) sets the clamped\nlevel. D1 conducts on the negative\npeaks, so OUT swings 1.5 V to 7.6 V."
+   "wrap": 60,
+   "text": "WHAT IT DOES: lifts a square wave that swings from -3 V to +3 V so that it sits between about +1.5 V and +7.5 V instead. It sets where the signal sits, not its size, and the level can be chosen with a bias battery.\n\nHOW IT WORKS: C1 passes the changes of the input but not its DC level. When V in goes low (-3 V), the output side of C1 is pulled below the 2 V bias, D1 turns on and clamps OUT to the bias voltage minus about 0.5 V, and C1 charges to the difference: about 4.5 V. When V in goes high, +6 V higher, C1 keeps its charge, so OUT rises by the same 6 V, and D1 turns off. C1 only discharges slowly through the 100 kohm load, so the level holds. The result is the same square wave, with its bottom parked at the bias level, one diode drop lower.\n\nWATCH: V in swings between -3 V and +3 V. V out has the same 6 V swing, between 1.51 V and 7.56 V.\n\nTRY: set B1 to 0 V. The bottom of the wave now sits at ground, a little below it: V out runs from -0.12 V to 5.94 V."
+  },
+  {
+   "at": [
+    12.61,
+    13.51
+   ],
+   "wrap": 14,
+   "text": "C1 carries the swing across and remembers the DC level."
+  },
+  {
+   "at": [
+    9.36,
+    23.66
+   ],
+   "wrap": 26,
+   "text": "D1 conducts when OUT would go below the bias set by B1, and holds the bottom there."
+  },
+  {
+   "at": [
+    23.2,
+    10.08
+   ],
+   "wrap": 14,
+   "text": "RL is the load. It discharges C1 very slowly."
   }
  ],
  "diode-and-gate": [
   {
    "at": [
-    18,
-    22
+    -22.42,
+    8.91
    ],
-   "text": "R1 (4.7 k) pulls Y up to 5 V. Y is high only when A and B\nare both high; if either input is 0 V its diode pulls Y\ndown to about 0.57 V, a diode drop above 0."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a logic AND with two diodes and a resistor: the output Y is high only while both inputs A and B are high.\n\nHOW IT WORKS: R1 pulls Y up toward the 5 V supply. Each input is connected to Y through a diode, with the diode pointing from Y to the input. If an input is low (0 V), its diode conducts and pulls Y down to a diode drop above that input, 0.58 V. If both inputs are high (5 V), neither diode has anything to conduct, so R1 takes Y up to 5 V. The result is high only when A is high AND B is high. The price of this simple gate is that the low level is not 0 V but 0.58 V, one diode drop, so after several gates the levels worsen.\n\nWATCH: A is a 1 kHz square wave and B a 2 kHz one, so all four combinations appear. Y is at 5.0 V only when both are high, which is a quarter of the time. Every other time it is 0.58 V.\n\nTRY: change R1 to 470. With a pull-up ten times stronger, ten times the current flows in the low diode, and the low level rises from 0.58 V to 0.69 V."
+  },
+  {
+   "at": [
+    10.94,
+    28.11
+   ],
+   "wrap": 21,
+   "text": "D1 and D2 pull Y down whenever their input is low."
+  },
+  {
+   "at": [
+    6.79,
+    14.9
+   ],
+   "wrap": 21,
+   "text": "R1 pulls Y up to 5 V when no diode is pulling it down."
   }
  ],
  "diode-biased-clipper": [
   {
    "at": [
-    22,
-    15
+    -17.91,
+    9.11
    ],
-   "text": "R1 (1 k) limits the diode current.\nD1 clips at B1 + a diode drop =\n3.67 V, D2 at -(B2 + a drop) =\n-2.68 V, so the 10 V peak sine is\nflattened asymmetrically."
+   "wrap": 90,
+   "text": "WHAT IT DOES: flattens the top of a 10 V peak sine at +3.7 V and its bottom at -2.7 V, so it is cut at two different levels.\n\nHOW IT WORKS: R1 is in series with the signal and the diodes branch off to ground through bias batteries. D1 is connected to B1, 3 V: it stays off until OUT is above 3 V plus a diode drop of 0.7 V, and then it conducts and holds OUT there, with the extra voltage dropping across R1. D2 is connected to B2, 2 V on the other side: it stays off until OUT falls below -2 V minus a diode drop, and then holds the bottom at -2.7 V. Between the two levels no diode conducts and OUT follows the input.\n\nWATCH: V in is a 10 V peak, 1 kHz sine. V out has the same shape between -2.7 V and +3.7 V, and flat tops and bottoms outside that range.\n\nTRY: change B1 to 5 V. The top moves up with it: V out now reaches +5.65 V, and the bottom stays at -2.68 V."
+  },
+  {
+   "at": [
+    13.85,
+    12.46
+   ],
+   "wrap": 21,
+   "text": "D1 and B1 set the upper limit: 3 V plus a diode drop."
+  },
+  {
+   "at": [
+    14.23,
+    33.66
+   ],
+   "wrap": 26,
+   "text": "D2 and B2 set the lower limit: -2 V minus a diode drop."
+  },
+  {
+   "at": [
+    12.49,
+    15.28
+   ],
+   "wrap": 19,
+   "text": "R1 takes up the difference between the input and the clipped output."
   }
  ],
  "diode-clamper": [
   {
    "at": [
-    4,
-    12
+    2.39,
+    -11.39
    ],
-   "text": "C1 (10 uF) charges through D1 on the negative half-cycles,\nso OUT is lifted: it swings from -0.63 V to 9.38 V, the same\n10 V p-p shape on a new DC level. RL (100 k) is the load."
+   "wrap": 90,
+   "text": "WHAT IT DOES: moves an alternating signal up so that it never goes below about 0 V: the sine keeps its shape but its whole range changes from -5/+5 V to -0.6/+9.4 V.\n\nHOW IT WORKS: C1 passes the changes of the input but not its DC level. When the input falls below 0 V, D1 turns on and charges C1 to the peak, about 4.4 V (5 V less a diode drop). It stops conducting as soon as the input rises, and C1 keeps its charge as a battery in series with the signal, so the output is the input plus that charge. The bottom of each swing is then stuck at the point where D1 conducts, one diode drop below ground. C1 only discharges slowly through the 100 kohm load, so the shift stays.\n\nWATCH: V in swings -5 V to +5 V. V out is the same sine with the same 10 V swing, shifted up to between -0.63 V and +9.38 V.\n\nTRY: change RL to 1k. The capacitor now discharges much faster between peaks, so the shift is not maintained: V out ranges from -0.83 V to 9.08 V."
+  },
+  {
+   "at": [
+    8.16,
+    3.31
+   ],
+   "wrap": 19,
+   "text": "C1 stores the DC shift. It charges through D1 on the low swings."
+  },
+  {
+   "at": [
+    10.64,
+    10.66
+   ],
+   "wrap": 24,
+   "text": "D1 conducts only when the output would go below ground, and holds the bottom there."
+  },
+  {
+   "at": [
+    23.2,
+    5.08
+   ],
+   "wrap": 14,
+   "text": "RL is the load. It slowly drains C1."
   }
  ],
  "diode-clipper": [
   {
    "at": [
-    4,
-    12
+    2.39,
+    -11.96
    ],
-   "text": "R1 (1 k) limits the current. D1 and D2, antiparallel 1N4148s,\nclip the 5 V peak sine at about +-0.65 V at OUT."
+   "wrap": 90,
+   "text": "WHAT IT DOES: limits a 5 V peak sine to about 0.65 V peak, whatever the input does, which protects whatever comes after it.\n\nHOW IT WORKS: D1 and D2 are two diodes in parallel, pointing in opposite directions, from OUT to ground. A silicon diode conducts only once the voltage across it reaches about 0.65 V, and above that it takes whatever current it takes to hold that voltage: its voltage barely rises. So OUT cannot go beyond +0.65 V (D1 conducts) or below -0.65 V (D2 conducts). R1 sits between the input and OUT and takes up the difference: at the 5 V peak it has 4.35 V across it, so 4.3 mA flows. Between the limits, neither diode conducts and OUT follows the input.\n\nWATCH: V in is a 5 V peak, 1 kHz sine. V out is the same wave, flattened at +0.65 V and -0.65 V. I D1 flows in pulses of 4.3 mA only near the positive peaks.\n\nTRY: change R1 to 100. The diodes now carry ten times the current, so the limits rise a little: V out reaches +/-0.78 V."
+  },
+  {
+   "at": [
+    8.13,
+    3.16
+   ],
+   "wrap": 16,
+   "text": "R1 absorbs the difference between the input and the clipped output."
+  },
+  {
+   "at": [
+    12.64,
+    10.71
+   ],
+   "wrap": 26,
+   "text": "D1 clips the positive peaks and D2 the negative ones, at about 0.65 V."
+  },
+  {
+   "at": [
+    25.2,
+    5.52
+   ],
+   "wrap": 14,
+   "text": "RL is the load."
   }
  ],
  "diode-iv-curve": [
   {
    "at": [
-    18,
-    12
+    -17.92,
+    8.91
    ],
-   "text": "V1: +-1 V, 100 Hz triangle through\nR1 (10 R). Plot I(D1) against V(DIODE):\nflat in reverse, a knee near 0.6 V,\nand 0.75 V at the top of the sweep."
+   "wrap": 70,
+   "text": "WHAT IT DOES: draws a diode's current against its voltage by sweeping through it. This is the curve that explains most of what diodes do.\n\nHOW IT WORKS: V1 is a triangle wave that goes from -1 V to +1 V and back in 10 ms. R1 (10 ohm) limits the current. The current in the diode, I diode, is measured against its voltage, V diode, so use the XY view of V diode on X. A silicon diode's current grows exponentially with the voltage across it: almost nothing below about 0.4 V, then rapidly. The knee near 0.6 V is where the current starts to matter. In reverse, the diode blocks: only a few nanoamps flow. When the current gets large, R1 takes the extra voltage, and V diode rises more slowly than V in.\n\nWATCH: V in sweeps -1 V to 1 V. V diode follows it on the negative side, then stops around 0.74 V on the positive side (-1 V to 0.745 V). I diode is a few nA for negative voltages, 0.1 mA at 0.48 V, 1.2 mA at 0.59 V, and rises steeply to 25 mA at 0.745 V.\n\nTRY: change R1 to 100. The current at the top of the sweep is then only 3.6 mA instead of 25 mA, and V diode reaches only 0.64 V: the diode voltage changes slowly with the current."
+  },
+  {
+   "at": [
+    7.89,
+    18.42
+   ],
+   "wrap": 24,
+   "text": "D1 is the diode under test."
+  },
+  {
+   "at": [
+    11.15,
+    6.4
+   ],
+   "wrap": 24,
+   "text": "R1 limits the current so that the diode is not overloaded."
+  },
+  {
+   "at": [
+    9.15,
+    11.58
+   ],
+   "wrap": 14,
+   "text": "V1 is the triangle sweep, -1 V to +1 V."
   }
  ],
  "diode-limiter-opamp-input": [
   {
    "at": [
-    23.5,
-    16
+    -12.76,
+    9.36
    ],
-   "text": "D1, D2 (1N4148) clamp\nLIMITED at about +-0.69 V\nwhatever V1 does (10 V\npeak). R1 (1 k) keeps\nit near 10 mA."
+   "wrap": 70,
+   "text": "WHAT IT DOES: protects the input of an op-amp (or an ADC) from a signal that is much bigger than it can take, by limiting it to about +/-0.7 V.\n\nHOW IT WORKS: R1 is in series with the input, and D1 and D2 are two diodes in opposite directions from the op-amp's input to ground. When the signal is small, the diodes do nothing. When LIMITED tries to go above +0.65 V, D1 conducts and holds it there, and when it tries to go below -0.65 V, D2 does the same. The rest of the voltage falls across R1: at the 10 V peak of the source, 9.3 V is across R1 and 9.3 mA flows in the diode. R1 limits that current so that the diodes are not harmed. The op-amp is a follower: it just copies LIMITED to its output, with its input drawing almost no current.\n\nWATCH: V in is a 10 V peak, 1 kHz sine. V limited is the same wave clipped at +/-0.69 V, and the diode current peaks at 9.3 mA.\n\nTRY: change R1 to 10k. The diodes now carry less than 1 mA, and V limited is held to +/-0.58 V: a smaller current needs a slightly smaller voltage."
+  },
+  {
+   "at": [
+    11.3,
+    7.4
+   ],
+   "wrap": 24,
+   "text": "R1 limits the current in the diodes to a safe value."
+  },
+  {
+   "at": [
+    20.75,
+    16.92
+   ],
+   "wrap": 26,
+   "text": "D1 and D2 clamp LIMITED to about +/-0.65 V."
+  },
+  {
+   "at": [
+    29.35,
+    12.66
+   ],
+   "wrap": 16,
+   "text": "The op-amp follower only senses LIMITED and draws almost no current."
   }
  ],
  "diode-or-gate": [
   {
    "at": [
-    18,
-    13
+    -14.59,
+    8.91
    ],
-   "text": "Each diode passes its input to Y; RL (10 k)\npulls Y to 0 V. Y is the higher of A and B\nless a diode drop: 4.45 V when either is 5 V."
+   "wrap": 60,
+   "text": "WHAT IT DOES: makes a logic OR with two diodes and a resistor: the output Y is high when A or B (or both) is high.\n\nHOW IT WORKS: each input goes to Y through a diode that points toward Y, and RL pulls Y down to 0 V. If an input is high (5 V), its diode conducts and pushes Y up to 5 V less a diode drop. The other diode, whose input is lower than Y, is reverse-biased and does nothing, so the two inputs do not affect each other. If both inputs are low, nothing pushes Y up and RL holds it at 0 V. Y is therefore equal to the higher of the two inputs, less one diode drop. That is OR.\n\nWATCH: A is a 1 kHz square wave and B a 2 kHz one, so all four combinations appear. Y is 4.45 V whenever either input is 5 V (the diode drop is about 0.55 V), and 0 V only when both are low: high 75 % of the time.\n\nTRY: change RL to 1k. The diode then carries ten times the current, so it drops a little more and the high level falls from 4.45 V to 4.35 V."
+  },
+  {
+   "at": [
+    10.26,
+    28.11
+   ],
+   "wrap": 26,
+   "text": "D1 and D2 each connect one input to Y and stop the other input from pulling it down."
+  },
+  {
+   "at": [
+    16.4,
+    18.08
+   ],
+   "wrap": 14,
+   "text": "RL pulls Y to 0 V when both inputs are low."
   }
  ],
  "diode-reverse-recovery": [
   {
    "at": [
-    18,
-    12
+    -21.82,
+    8.91
    ],
-   "text": "V1: +-5 V square wave, 500 kHz, through R1 (500 R).\nD1 (rectifier, tt = 200 ns): when V1 flips, stored\ncharge lets the current reverse, about -11 mA for\nroughly 115 ns, before D1 turns off."
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows what happens in the instant a diode is switched from conducting to blocking, and why a Schottky diode is better in fast circuits.\n\nHOW IT WORKS: V1 swings between +5 V and -5 V. While it is at +5 V, current flows through each diode, about 8.6 mA through the rectifier D1 and 9.4 mA through the Schottky D2, limited by the 500 ohm resistors. In a normal silicon diode that conducts, a cloud of charge is stored in the junction. When V1 suddenly goes to -5 V, that charge cannot vanish at once. For a short time the diode keeps conducting, but now in the reverse direction, until the charge has been swept out. Its transit time tt is 200 ns, so it takes about that long. A Schottky diode has no such stored charge (it is a metal-to-silicon junction), so it stops almost at once.\n\nWATCH: at 1 us V1 falls. I rect goes from +8.6 mA to -11.4 mA and stays at about -11 mA until about 0.15 us after the edge, then drops to nothing. I schottky shows only a brief spike, of about 10 mA, which is below 0.2 mA 0.1 us later.\n\nTRY: set D1's tt to 2e-8, ten times smaller. The reverse current is already gone 0.1 us after the edge, instead of lasting to about 0.2 us."
   },
   {
    "at": [
-    18,
-    28
+    16.3,
+    12.72
    ],
-   "text": "D2 (Schottky) stores no charge: only its 100 pF\njunction capacitance discharges, a -10 mA spike\nthat decays in about 80 ns."
+   "wrap": 21,
+   "text": "The ordinary rectifier D1 stores charge while it conducts, so it conducts in reverse for about 0.2 us after the switch."
+  },
+  {
+   "at": [
+    10.67,
+    38.71
+   ],
+   "wrap": 26,
+   "text": "The Schottky diode D2 stores almost no charge, so it stops right away."
   }
  ],
  "full-wave-center-tap": [
   {
    "at": [
-    4,
-    12
+    1.93,
+    -12.63
    ],
-   "text": "V1 and V2 are the two halves of the centre-tapped secondary\n(17 V peak each), centre grounded. D1 and D2 conduct in\nturn, so C1 (470 uF) is recharged 100 times a second: VOUT\nis about 15.5 V with 1.3 V p-p ripple into RL (220 R)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns the two halves of a centre-tapped secondary into about 15.5 V of DC, charging the capacitor twice per cycle so that it has half the ripple of a half-wave circuit.\n\nHOW IT WORKS: V1 and V2 are the two halves of the transformer's secondary, joined at the centre tap, which is grounded. When TOP is positive, D1 conducts and charges C1 from V1. Half a cycle later, TOP is negative, so the other end is positive, and D2 conducts and charges C1 from V2. So one diode or the other is delivering current at every peak, twice per cycle (100 Hz). The capacitor C1 only has to supply the 220 ohm load for half as long between charges.\n\nWATCH: V top swings +/-17 V. V out sits near 15.5 V, between 14.88 V and 16.14 V (1.3 V ripple at 100 Hz). I D1 and I D2 are tall pulses of up to 0.87 A, in turn, one every 10 ms.\n\nTRY: change C1 to 100u. It holds less charge, so V out sags much more between pulses: 11.6 V to 16.2 V."
+  },
+  {
+   "at": [
+    -1.29,
+    4.36
+   ],
+   "wrap": 16,
+   "text": "The two halves of the secondary, with the grounded centre tap."
+  },
+  {
+   "at": [
+    5.59,
+    11.11
+   ],
+   "wrap": 26,
+   "text": "D1 and D2 take turns: each conducts on the half-cycle when its end is positive."
+  },
+  {
+   "at": [
+    25.2,
+    4.08
+   ],
+   "wrap": 14,
+   "text": "C1 smooths the output and RL (220 ohm) is the load."
   }
  ],
  "half-wave-rectifier-filtered": [
   {
    "at": [
-    20,
-    12
+    -9.78,
+    8.91
    ],
-   "text": "V1 (12 V peak, 50 Hz) charges C1 (470 uF)\nthrough D1 once per cycle. OUT sits near\n10.3 V with 1.75 V p-p ripple under\nRL (220 R)."
+   "wrap": 60,
+   "text": "WHAT IT DOES: turns a 12 V peak, 50 Hz alternating voltage into a roughly steady 10 V, with one diode and one capacitor.\n\nHOW IT WORKS: D1 passes only the positive half of each cycle, and blocks the negative half. When the input rises above C1's voltage plus a diode drop, current flows through D1 and charges C1, to nearly the peak, 11.15 V. As the input falls away, D1 turns off, and C1 carries the 220 ohm load alone, so its voltage falls gradually. The next peak arrives 20 ms later and tops it up again. That is why the diode carries only brief pulses of current, while the load takes a constant current.\n\nWATCH: V in is a 12 V peak sine. V out jumps up to 11.15 V on each peak, and then falls along a gentle slope to 9.4 V: a sawtooth with 1.8 V of ripple at 50 Hz. I D1 is a narrow pulse of up to 0.95 A once per cycle.\n\nTRY: change RL to 100. The load takes twice the current, so C1 falls further between peaks: V out ranges from 7.75 V to 11.13 V, a ripple of 3.4 V."
+  },
+  {
+   "at": [
+    10.67,
+    13.71
+   ],
+   "wrap": 19,
+   "text": "D1 conducts only when the input is above C1's voltage."
+  },
+  {
+   "at": [
+    7.77,
+    18.4
+   ],
+   "wrap": 22,
+   "text": "C1 stores the charge and carries the load between the peaks."
+  },
+  {
+   "at": [
+    21.2,
+    18.52
+   ],
+   "wrap": 14,
+   "text": "RL (220 ohm) is the load."
   }
  ],
  "half-wave-rectifier": [
   {
    "at": [
-    4,
-    12
+    -13.89,
+    0.11
    ],
-   "text": "D1 charges C1 (100 uF) on the positive peaks only; RL (1 k)\ndrains it in between. OUT is about 13 V with 2.3 V p-p\nripple at 50 Hz. The diode current pulses are short and tall\n(up to 0.25 A)."
+   "wrap": 60,
+   "text": "WHAT IT DOES: turns a 15 V peak, 50 Hz sine into about 13 V of DC with a small ripple, with one diode, a capacitor and nothing else.\n\nHOW IT WORKS: D1 passes current only when the input is higher than the voltage on C1, so it conducts only for a short time around each positive peak, and tops up C1 to about 14.2 V. In the rest of the cycle D1 is reversed and C1 supplies the 1 kohm load by itself, so its voltage falls steadily, by about I x t / C = 13 mA x 20 ms / 100 uF = 2.6 V in the worst case. Then the next peak arrives and charges C1 back up. The longer the capacitor has to carry the load, and the less it can hold, the bigger the ripple.\n\nWATCH: V in is a 15 V peak sine. V out is a sawtooth between 11.9 V and 14.2 V, 50 Hz. I D1 is a short, tall pulse up to 0.25 A once per cycle: the diode is working only briefly, and the load takes 13 mA all the time.\n\nTRY: change C1 to 470u. The capacitor holds 4.7 times more charge, so the ripple falls from 2.3 V to 0.55 V (13.6 V to 14.2 V)."
+  },
+  {
+   "at": [
+    6.07,
+    3.11
+   ],
+   "wrap": 24,
+   "text": "D1 lets current through only on positive peaks."
+  },
+  {
+   "at": [
+    8.73,
+    5.18
+   ],
+   "wrap": 18,
+   "text": "C1 holds the voltage between peaks. Its size sets the ripple."
+  },
+  {
+   "at": [
+    22.8,
+    5.52
+   ],
+   "wrap": 14,
+   "text": "RL (1 kohm) is the load."
   }
  ],
  "led-colors-forward-voltage": [
   {
    "at": [
-    8,
-    23
+    7.05,
+    -4.11
    ],
-   "text": "Each LED: 5 V through 220 R. Forward drops: red 1.86 V,\ngreen 2.18 V, blue 3.10 V, so the currents are 14.3 mA, 12.8\nmA and 8.6 mA: the blue one gets the least."
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows how much voltage three LEDs of different colours need, and how that changes the current in them from the same supply and the same resistors.\n\nHOW IT WORKS: every LED conducts only when the voltage across it reaches its forward voltage, and then its voltage hardly changes whatever the current. This voltage depends on the colour: a red LED drops about 1.9 V, a green about 2.2 V and a blue about 3.1 V, because higher-energy light needs a bigger jump for the charge. The resistor in series takes the rest of the 5 V supply, so its current is (5 V - V LED) / 220 ohm. The red LED leaves the biggest voltage for the resistor and so gets the most current, and blue the least.\n\nWATCH: V red is 1.86 V, V green is 2.18 V and V blue is 3.10 V. The currents are 14.3 mA, 12.8 mA and 8.6 mA. The blue LED has the lowest current because it takes more of the 5 V.\n\nTRY: change RB to 100. The blue LED now carries 18.3 mA, more than the red one at 14.3 mA, and its voltage rises only a little, to 3.17 V."
+  },
+  {
+   "at": [
+    16.2,
+    13.88
+   ],
+   "wrap": 22,
+   "text": "Red LED: the smallest drop (1.86 V), so the most current (14.3 mA)."
+  },
+  {
+   "at": [
+    24.2,
+    14.82
+   ],
+   "wrap": 22,
+   "text": "Green LED: 2.18 V and 12.8 mA."
+  },
+  {
+   "at": [
+    32.2,
+    12.94
+   ],
+   "wrap": 14,
+   "text": "Blue LED: the largest drop (3.10 V) and the smallest current (8.6 mA)."
   }
  ],
  "peak-detector-diode": [
   {
    "at": [
-    20,
-    22
+    -18.37,
+    8.91
    ],
-   "text": "V2 (10 kHz, 2 V) on top of V1 (500 Hz, 2 V)\ngives IN a 0 to 4 V envelope. D1 charges C1\n(100 nF) to each new peak; R1 (100 k, tau 10 ms)\nlets it droop. PEAK follows the envelope about\n0.5 V below the peaks."
+   "wrap": 80,
+   "text": "WHAT IT DOES: measures the envelope, the height of the peaks, of a fast signal: it follows how a 10 kHz signal's amplitude changes, ignoring the 10 kHz wiggle itself.\n\nHOW IT WORKS: V1 and V2 add up to a 10 kHz carrier whose amplitude is itself changing with a 500 Hz sine, from 0 V to 4 V. D1 conducts whenever IN is higher than C1's voltage, and charges C1 to the peak, less a diode drop. Between peaks, D1 turns off and C1 slowly discharges through R1 (100 kohm), with a time constant of R1 x C1 = 10 ms, much longer than the 0.1 ms carrier period, so C1 loses little between peaks. It is also slow compared with the 2 ms swing of the envelope, so V peak mostly holds near the highest peaks and only sags a little when they are smaller.\n\nWATCH: V in is a 10 kHz wave whose peaks swing between 0 V and about 4 V. V peak rises to 3.4 V on the highest peaks and sags to about 2.9 V when they are smaller, with a small ripple at the carrier rate.\n\nTRY: change R1 to 10k. The time constant is now 1 ms, so C1 follows the envelope better but also sags more between peaks: V peak ranges from 0.9 V to 3.4 V."
+  },
+  {
+   "at": [
+    9.87,
+    23.71
+   ],
+   "wrap": 24,
+   "text": "D1 charges C1 to each new peak and stops it discharging back."
+  },
+  {
+   "at": [
+    7.19,
+    28.08
+   ],
+   "wrap": 24,
+   "text": "C1 stores the peak. R1 slowly discharges it so it can follow the signal down."
+  },
+  {
+   "at": [
+    12.35,
+    14.58
+   ],
+   "wrap": 24,
+   "text": "V2 is the 10 kHz carrier riding on V1, a 500 Hz sine, so the carrier's amplitude changes."
   }
  ],
  "polarity-guard-bridge": [
   {
    "at": [
-    22,
-    13
+    -12.95,
+    7.11
    ],
-   "text": "V1 swings +-9 V at 50 Hz: the supply\npolarity flips every 10 ms. D1..D4 steer\nthe positive side to LOAD either way\nround: LOAD sits at 7.5 V, about two\ndiode drops below the input."
+   "wrap": 70,
+   "text": "WHAT IT DOES: lets a DC supply be connected either way round: the circuit always gets the positive voltage, so a reversed battery or plug cannot damage it.\n\nHOW IT WORKS: the four diodes D1 to D4 form a bridge, and each polarity of the supply uses a different pair. With the supply connected one way, +9 V arrives at IN: D1 conducts to the load and D4 returns the current to the other terminal. With the supply reversed, the positive voltage arrives at the other terminal: D2 conducts to the load and D3 returns the current. In both cases the current goes through RL in the same direction, and the load sees only the positive voltage. The price is two diode drops (about 0.75 V each) that are always in the path.\n\nWATCH: the supply flips every 10 ms: V in is +8.25 V for the first polarity and -0.75 V for the other (measured against ground, the supply floats). V load is 7.50 V in both cases, 9 V minus 1.5 V of diode drops.\n\nTRY: change RL to 47. The load now takes 160 mA, and the diodes drop more voltage: V load falls to 7.25 V."
+  },
+  {
+   "at": [
+    12.35,
+    18.15
+   ],
+   "wrap": 16,
+   "text": "D1 and D3 carry the current for one polarity."
+  },
+  {
+   "at": [
+    18.75,
+    12.93
+   ],
+   "wrap": 14,
+   "text": "D2 and D4 carry it for the other polarity."
+  },
+  {
+   "at": [
+    21.2,
+    16.58
+   ],
+   "wrap": 22,
+   "text": "RL is the circuit being protected. It always receives a positive voltage."
   }
  ],
  "rectifier-ripple-vs-capacitance": [
   {
    "at": [
-    29,
-    10.5
+    -15.04,
+    9.11
    ],
-   "text": "CA 100 uF: ripple 5.8 V p-p\n(limited by the 22 ms RC decay)."
+   "wrap": 70,
+   "text": "WHAT IT DOES: shows side by side how the size of the reservoir capacitor sets the ripple on a rectifier's output: three identical circuits with 100 uF, 470 uF and 2200 uF.\n\nHOW IT WORKS: each circuit is a half-wave rectifier: its diode charges the capacitor on the positive peaks, 12 V, and between peaks the capacitor alone supplies the 220 ohm load, so its voltage falls. The load takes about 50 mA, so in the 20 ms between peaks it removes a charge of Q = I x t = 1 mC, and the voltage falls by Q / C. A smaller capacitor falls much further. The ripple is therefore inversely proportional to the capacitance, until the fall is so large that it follows the exponential decay of the RC time constant instead.\n\nWATCH: the three outputs all peak near 11.1 V. V 100uF falls to 5.3 V, a ripple of 5.8 V. V 470uF falls to 9.4 V, a ripple of 1.8 V. V 2.2mF falls only to 10.7 V, a ripple of 0.4 V. The ripple falls in proportion as the capacitance rises.\n\nTRY: change RC to 110, doubling the load on the big capacitor. The charge it loses per cycle doubles and its ripple becomes 0.8 V (10.3 V to 11.1 V)."
   },
   {
    "at": [
-    29,
-    20.5
+    15.62,
+    12.46
    ],
-   "text": "CB 470 uF: ripple 1.8 V p-p."
+   "wrap": 14,
+   "text": "100 uF: small capacitor, large ripple."
   },
   {
    "at": [
-    29,
-    30.5
+    19.68,
+    22.46
    ],
-   "text": "CC 2200 uF: ripple 0.4 V p-p."
+   "wrap": 26,
+   "text": "470 uF: medium."
+  },
+  {
+   "at": [
+    15.25,
+    32.46
+   ],
+   "wrap": 14,
+   "text": "2200 uF: large capacitor, small ripple."
   }
  ],
  "schottky-vs-silicon-drop": [
   {
    "at": [
-    8,
-    23
+    7.05,
+    -5.05
    ],
-   "text": "About 10 mA flows through each diode from 5 V via 470 R.\nDrops: 1N4007 0.72 V, 1N4148 0.69 V, Schottky 0.29 V: why\nthe Schottky suits low-voltage rectifiers and OR-ing."
+   "wrap": 90,
+   "text": "WHAT IT DOES: compares the voltage that three diodes drop when the same current flows through them: a Schottky diode wastes much less than a silicon one.\n\nHOW IT WORKS: each branch is a 470 ohm resistor and a diode from the 5 V supply to ground, so each carries about 9 mA. The current is set mostly by the resistor, because the diode's voltage is nearly constant once it conducts. A silicon diode junction needs about 0.7 V before it conducts, set by the physics of the p-n junction. A Schottky diode is a metal-to-semiconductor junction, with a lower barrier, so it conducts at about 0.3 V. Less voltage lost means less power wasted as heat and more voltage left for the load, which is why Schottky diodes are used in low-voltage rectifiers and in power OR-ing.\n\nWATCH: V rectifier (a 1N4007) is 0.72 V, V signal (a 1N4148) is 0.69 V and V schottky is 0.29 V.\n\nTRY: change all three resistors, RA, RB and RC, to 47. Ten times the current raises each drop: 0.84 V, 0.84 V and 0.36 V. The diode's voltage rises only a little, while the current is ten times higher."
+  },
+  {
+   "at": [
+    16.3,
+    14.82
+   ],
+   "wrap": 22,
+   "text": "A rectifier diode: 0.72 V."
+  },
+  {
+   "at": [
+    24.3,
+    14.82
+   ],
+   "wrap": 22,
+   "text": "A small-signal silicon diode: 0.69 V."
+  },
+  {
+   "at": [
+    32.3,
+    14.82
+   ],
+   "wrap": 14,
+   "text": "A Schottky diode: 0.29 V."
   }
  ],
  "voltage-doubler": [
   {
    "at": [
-    4,
-    12
+    2.39,
+    -12.5
    ],
-   "text": "C1 (10 uF) and D1 clamp V1 (10 V peak, 1 kHz): CLAMP swings\nfrom -0.8 V to 19.1 V. D2 peak-detects that into C2 (10 uF):\nVOUT = 18.3 V, 2 x 10 V less two diode drops, into RL (10\nk)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns a 10 V peak sine into about 18.3 V of DC, nearly double the peak, with two diodes and two capacitors.\n\nHOW IT WORKS: there are two steps. First, C1 and D1 form a clamp. When the input goes negative, D1 turns on and charges C1 to nearly 10 V. When the input goes positive, C1 keeps its charge and the input adds to it, so CLAMP swings between about -0.8 V and +19 V: the same sine, shifted up by one peak. Second, D2 and C2 form a peak detector: D2 charges C2 to the highest voltage CLAMP reaches, less a diode drop. So C2 ends up holding about 2 x 10 V less two diode drops. Because C2 and C1 need to fill, the output climbs over several cycles.\n\nWATCH: V clamp swings between -0.80 V and +19.1 V. V out starts at 0 V and climbs to 18.3 V in a few ms, with only 0.2 V of ripple.\n\nTRY: change RL to 1k, a load ten times heavier. C2 drains much more between peaks, and V out falls to between 15.5 V and 16.9 V."
+  },
+  {
+   "at": [
+    8.76,
+    10.66
+   ],
+   "wrap": 26,
+   "text": "C1 and D1 clamp: they shift the sine up by one peak, so it swings from 0 V to 20 V."
+  },
+  {
+   "at": [
+    15.75,
+    10.86
+   ],
+   "wrap": 24,
+   "text": "D2 and C2 detect the peak of the shifted wave, giving twice the input peak."
+  },
+  {
+   "at": [
+    22.94,
+    5.52
+   ],
+   "wrap": 14,
+   "text": "RL is the load."
   }
  ],
  "zener-double-clipper": [
   {
    "at": [
-    26,
-    11
+    -12.57,
+    7.36
    ],
-   "text": "R1 (1 k) limits the current. Z1 and Z2\n(5.1 V) are back to back: one conducts as\na zener, the other as a diode, so OUT is\nlimited at +-6.2 V and a 12 V peak sine\nbecomes a trapezoid."
+   "wrap": 70,
+   "text": "WHAT IT DOES: limits a signal to about +/-6.2 V with two back-to-back Zener diodes, so a 12 V peak sine turns into a trapezoid.\n\nHOW IT WORKS: a Zener diode conducts like an ordinary diode in the forward direction (about 0.7 V) and, in reverse, conducts once the voltage reaches its breakdown voltage, here 5.1 V, and holds it there. Z1 and Z2 are connected back to back, in series, so whichever way the signal pushes, one is forward and one is in breakdown. For a positive signal, Z1 is in breakdown (5.1 V) and Z2 is forward (0.7 V and more), so OUT can go up to about 6.2 V and no further. For a negative signal, the roles swap. R1 takes the rest of the voltage: at the peak, (12 - 6.2) V across 1 kohm. Below the limit, neither Zener conducts and OUT follows the input.\n\nWATCH: V in is a 12 V peak, 1 kHz sine. V out follows it up to +6.23 V and down to -6.23 V, and is flat at those levels for the rest of each peak.\n\nTRY: change V1's amplitude to 5. The signal is now under the limit, so nothing clips and V out is a plain sine of 4.5 V peak (the divider R1 and RL takes a little)."
+  },
+  {
+   "at": [
+    11.27,
+    5.68
+   ],
+   "wrap": 16,
+   "text": "R1 absorbs the extra voltage when the Zeners conduct."
+  },
+  {
+   "at": [
+    16.56,
+    24.66
+   ],
+   "wrap": 26,
+   "text": "Z1 and Z2 are back to back: one is in breakdown and the other is forward, in each direction."
+  },
+  {
+   "at": [
+    26.8,
+    10.52
+   ],
+   "wrap": 14,
+   "text": "RL is the load."
   }
  ],
  "zener-iv-curve": [
   {
    "at": [
-    18,
-    12
+    -18.77,
+    8.91
    ],
-   "text": "V1: +-10 V, 100 Hz triangle through R1\n(100 R). Plot I(Z1) against V(ZENER):\nalmost no current between the knees;\nforward knee near 0.7 V, breakdown\nat -5.1 V."
+   "wrap": 70,
+   "text": "WHAT IT DOES: draws the current-against-voltage curve of a 5.1 V Zener diode, showing both its ordinary forward knee and its reverse breakdown.\n\nHOW IT WORKS: V1 sweeps from -10 V to +10 V and back in 10 ms, through R1 (100 ohm), which limits the current. In the forward direction, the Zener acts like an ordinary diode and conducts above about 0.7 V. In reverse it blocks, almost no current flows, until the voltage across it reaches the breakdown voltage, about 5.1 V. There, the current suddenly grows and the voltage stays almost fixed, the property that makes a Zener useful as a voltage reference. R1 takes the extra voltage. Use the XY view with V zener on X to see the curve.\n\nWATCH: V in sweeps -10 V to +10 V. V zener goes down to -5.5 V and then stays there while I zener reaches -45 mA; at the positive end it stops at +1.8 V with +82 mA. Between about -5 V and +0.6 V the current is almost zero.\n\nTRY: change R1 to 1k. Currents are ten times smaller (-4.9 mA and +8.9 mA) and the breakdown voltage is a little lower, -5.14 V, because less current needs less voltage."
+  },
+  {
+   "at": [
+    6.49,
+    17.98
+   ],
+   "wrap": 24,
+   "text": "The Zener diode: forward knee at 0.7 V, reverse breakdown at about 5.1 V."
+  },
+  {
+   "at": [
+    11.3,
+    7.12
+   ],
+   "wrap": 24,
+   "text": "R1 limits the current in both directions."
+  },
+  {
+   "at": [
+    9.15,
+    11.58
+   ],
+   "wrap": 14,
+   "text": "V1 is the triangle sweep, -10 V to +10 V."
   }
  ],
  "zener-regulator-load-step": [
   {
    "at": [
-    28,
-    14
+    -12,
+    9.06
    ],
-   "text": "V1 (12 V) feeds Z1 (5.1 V) through RS (330 R).\nEvery 5 ms SW adds RL2, so the load goes from\n2 k to 500 R: the zener current falls from\n17.8 mA to 10.3 mA while OUT only sags from\n5.26 V to 5.19 V."
+   "wrap": 70,
+   "text": "WHAT IT DOES: holds a load at about 5.2 V from a 12 V supply with a resistor and a Zener diode, even when the load current changes in steps.\n\nHOW IT WORKS: RS and the Zener Z1 form a shunt regulator. RS feeds current into the OUT node, where the Zener's breakdown voltage, 5.1 V, holds it nearly constant. The current in RS is roughly constant too, because the voltage across it, 12 V minus 5.2 V, hardly changes. This current has two places to go: the load and the Zener. Every 5 ms, the switch SW, driven by VP, adds a second load RL2. The load current rises by 7.8 mA, the Zener passes about 7.8 mA less, and OUT stays within about 70 mV: the Zener takes up whatever the load does not.\n\nWATCH: with RL2 connected (the first 5 ms of each 10 ms) the load takes 10.4 mA, Z1 passes about 10 mA, and OUT is 5.19 V. With RL2 off, the load takes 2.6 mA, Z1 passes about 18 mA and OUT is 5.26 V: a change of 67 mV for a load step of 7.8 mA.\n\nTRY: change RL1 to 500. The always-on load is four times heavier, so the Zener has less current to spare and the output sits lower: 5.10 V with the extra load on and 5.19 V with it off."
+  },
+  {
+   "at": [
+    10.66,
+    7.12
+   ],
+   "wrap": 24,
+   "text": "RS supplies about 20 mA from the 12 V."
+  },
+  {
+   "at": [
+    7.01,
+    18.82
+   ],
+   "wrap": 14,
+   "text": "The Zener holds OUT at about 5.2 V and takes whatever current the load leaves."
+  },
+  {
+   "at": [
+    18.47,
+    24.86
+   ],
+   "wrap": 28,
+   "text": "RL1 is always connected. SW and VP add RL2 for 5 ms in every 10 ms."
   }
  ],
  "zener-shunt-regulator": [
   {
    "at": [
-    4,
-    12
+    -17.14,
+    0.06
    ],
-   "text": "V1 is 12 V with 2 V p-p ripple (100 Hz). R1 (220 R) and D1\n(5.1 V zener) shunt it to VOUT = 5.25 V with only 60 mV p-p\nripple. RL (470 R) draws 11 mA; make it smaller (below about\n175 R) and the zener drops out of regulation."
+   "wrap": 70,
+   "text": "WHAT IT DOES: makes a steady 5.25 V from a 12 V supply that has 2 V peak to peak of ripple on it, using one resistor and one Zener diode.\n\nHOW IT WORKS: R1 feeds current from the supply to VOUT. The Zener D1, connected backwards, is in breakdown and holds VOUT near 5.1 V (here 5.25 V), however much current flows through it. R1's current is the difference between the supply and VOUT, divided by 220 ohm, about 31 mA, and it splits between the load RL (11 mA) and the Zener (the other 20 mA). When the supply rises by a volt, the extra current down R1, 4.5 mA, goes through the Zener, because the Zener's voltage hardly changes, so VOUT hardly changes, and nor does the load current. In the same way, a fall in the supply takes current away from the Zener and not from the load.\n\nWATCH: V in has a ripple of 2 V peak to peak (11 V to 13 V). V out has only 61 mV of ripple (5.219 V to 5.280 V). I zener swings between 15.2 mA and 23.9 mA, taking up the ripple, while I load stays at about 11.2 mA.\n\nTRY: change RL to 100. The load wants more than R1 can supply above the Zener's current (52 mA vs 31 mA), the Zener stops conducting and V out collapses to 3.4 V to 4.1 V, following the ripple."
+  },
+  {
+   "at": [
+    6.25,
+    -3.32
+   ],
+   "wrap": 24,
+   "text": "R1 carries the current from the supply. The voltage across it takes up the supply's ripple."
+  },
+  {
+   "at": [
+    8.97,
+    3.62
+   ],
+   "wrap": 16,
+   "text": "D1 is in breakdown, holding VOUT steady and taking the current that the load does not."
+  },
+  {
+   "at": [
+    23.2,
+    5.52
+   ],
+   "wrap": 14,
+   "text": "RL is the load."
   }
  ]
 }

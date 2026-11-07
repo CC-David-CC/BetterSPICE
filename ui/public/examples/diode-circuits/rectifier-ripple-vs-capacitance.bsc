@@ -39,8 +39,9 @@
     {"label":"V 2.2mF","kind":"v","at":[16,23]}
   ],
   "graphics": [
-    {"kind":"text","at":[29,10.5],"text":"CA 100 uF: ripple 5.8 V p-p\n(limited by the 22 ms RC decay).","explain":true},
-    {"kind":"text","at":[29,20.5],"text":"CB 470 uF: ripple 1.8 V p-p.","explain":true},
-    {"kind":"text","at":[29,30.5],"text":"CC 2200 uF: ripple 0.4 V p-p.","explain":true}
+    {"kind":"text","at":[-15.04,9.11],"text":"WHAT IT DOES: shows side by side how the size of the reservoir\ncapacitor sets the ripple on a rectifier's output: three identical\ncircuits with 100 uF, 470 uF and 2200 uF.\n\nHOW IT WORKS: each circuit is a half-wave rectifier: its diode charges\nthe capacitor on the positive peaks, 12 V, and between peaks the\ncapacitor alone supplies the 220 ohm load, so its voltage falls. The\nload takes about 50 mA, so in the 20 ms between peaks it removes a\ncharge of Q = I x t = 1 mC, and the voltage falls by Q / C. A smaller\ncapacitor falls much further. The ripple is therefore inversely\nproportional to the capacitance, until the fall is so large that it\nfollows the exponential decay of the RC time constant instead.\n\nWATCH: the three outputs all peak near 11.1 V. V 100uF falls to 5.3 V,\na ripple of 5.8 V. V 470uF falls to 9.4 V, a ripple of 1.8 V. V 2.2mF\nfalls only to 10.7 V, a ripple of 0.4 V. The ripple falls in\nproportion as the capacitance rises.\n\nTRY: change RC to 110, doubling the load on the big capacitor. The\ncharge it loses per cycle doubles and its ripple becomes 0.8 V (10.3 V\nto 11.1 V).","explain":true},
+    {"kind":"text","at":[15.62,12.46],"text":"100 uF: small\ncapacitor,\nlarge ripple.","explain":true},
+    {"kind":"text","at":[19.68,22.46],"text":"470 uF: medium.","explain":true},
+    {"kind":"text","at":[15.25,32.46],"text":"2200 uF: large\ncapacitor,\nsmall ripple.","explain":true}
   ]
 }

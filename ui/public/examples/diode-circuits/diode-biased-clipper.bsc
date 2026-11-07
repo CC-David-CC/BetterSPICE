@@ -30,6 +30,9 @@
     {"label":"V out","kind":"v","at":[16,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[22,15],"text":"R1 (1 k) limits the diode current.\nD1 clips at B1 + a diode drop =\n3.67 V, D2 at -(B2 + a drop) =\n-2.68 V, so the 10 V peak sine is\nflattened asymmetrically.","explain":true}
+    {"kind":"text","at":[-17.91,9.11],"text":"WHAT IT DOES: flattens the top of a 10 V peak sine at +3.7 V and its bottom at -2.7 V, so\nit is cut at two different levels.\n\nHOW IT WORKS: R1 is in series with the signal and the diodes branch off to ground through\nbias batteries. D1 is connected to B1, 3 V: it stays off until OUT is above 3 V plus a\ndiode drop of 0.7 V, and then it conducts and holds OUT there, with the extra voltage\ndropping across R1. D2 is connected to B2, 2 V on the other side: it stays off until OUT\nfalls below -2 V minus a diode drop, and then holds the bottom at -2.7 V. Between the two\nlevels no diode conducts and OUT follows the input.\n\nWATCH: V in is a 10 V peak, 1 kHz sine. V out has the same shape between -2.7 V and +3.7\nV, and flat tops and bottoms outside that range.\n\nTRY: change B1 to 5 V. The top moves up with it: V out now reaches +5.65 V, and the bottom\nstays at -2.68 V.","explain":true},
+    {"kind":"text","at":[13.85,12.46],"text":"D1 and B1 set the\nupper limit: 3 V plus\na diode drop.","explain":true},
+    {"kind":"text","at":[14.23,33.66],"text":"D2 and B2 set the lower\nlimit: -2 V minus a diode\ndrop.","explain":true},
+    {"kind":"text","at":[12.49,15.28],"text":"R1 takes up the\ndifference between\nthe input and the\nclipped output.","explain":true}
   ]
 }

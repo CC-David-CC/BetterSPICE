@@ -27,6 +27,9 @@
     {"label":"V out","kind":"v","at":[16,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[22,14],"text":"C1 (1 uF) and D1 shift V1's +-3 V\nsquare wave: B1 (2 V) sets the clamped\nlevel. D1 conducts on the negative\npeaks, so OUT swings 1.5 V to 7.6 V.","explain":true}
+    {"kind":"text","at":[-15.26,8.91],"text":"WHAT IT DOES: lifts a square wave that swings from -3 V to\n+3 V so that it sits between about +1.5 V and +7.5 V\ninstead. It sets where the signal sits, not its size, and\nthe level can be chosen with a bias battery.\n\nHOW IT WORKS: C1 passes the changes of the input but not its\nDC level. When V in goes low (-3 V), the output side of C1\nis pulled below the 2 V bias, D1 turns on and clamps OUT to\nthe bias voltage minus about 0.5 V, and C1 charges to the\ndifference: about 4.5 V. When V in goes high, +6 V higher,\nC1 keeps its charge, so OUT rises by the same 6 V, and D1\nturns off. C1 only discharges slowly through the 100 kohm\nload, so the level holds. The result is the same square\nwave, with its bottom parked at the bias level, one diode\ndrop lower.\n\nWATCH: V in swings between -3 V and +3 V. V out has the same\n6 V swing, between 1.51 V and 7.56 V.\n\nTRY: set B1 to 0 V. The bottom of the wave now sits at\nground, a little below it: V out runs from -0.12 V to 5.94\nV.","explain":true},
+    {"kind":"text","at":[12.61,13.51],"text":"C1 carries the\nswing across\nand remembers\nthe DC level.","explain":true},
+    {"kind":"text","at":[9.36,23.66],"text":"D1 conducts when OUT would\ngo below the bias set by\nB1, and holds the bottom\nthere.","explain":true},
+    {"kind":"text","at":[23.2,10.08],"text":"RL is the\nload. It\ndischarges C1\nvery slowly.","explain":true}
   ]
 }

@@ -29,6 +29,8 @@
     {"label":"Y","kind":"v","at":[16,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[18,13],"text":"Each diode passes its input to Y; RL (10 k)\npulls Y to 0 V. Y is the higher of A and B\nless a diode drop: 4.45 V when either is 5 V.","explain":true}
+    {"kind":"text","at":[-14.59,8.91],"text":"WHAT IT DOES: makes a logic OR with two diodes and a\nresistor: the output Y is high when A or B (or both) is\nhigh.\n\nHOW IT WORKS: each input goes to Y through a diode that\npoints toward Y, and RL pulls Y down to 0 V. If an input is\nhigh (5 V), its diode conducts and pushes Y up to 5 V less a\ndiode drop. The other diode, whose input is lower than Y, is\nreverse-biased and does nothing, so the two inputs do not\naffect each other. If both inputs are low, nothing pushes Y\nup and RL holds it at 0 V. Y is therefore equal to the\nhigher of the two inputs, less one diode drop. That is OR.\n\nWATCH: A is a 1 kHz square wave and B a 2 kHz one, so all\nfour combinations appear. Y is 4.45 V whenever either input\nis 5 V (the diode drop is about 0.55 V), and 0 V only when\nboth are low: high 75 % of the time.\n\nTRY: change RL to 1k. The diode then carries ten times the\ncurrent, so it drops a little more and the high level falls\nfrom 4.45 V to 4.35 V.","explain":true},
+    {"kind":"text","at":[10.26,28.11],"text":"D1 and D2 each connect one\ninput to Y and stop the\nother input from pulling\nit down.","explain":true},
+    {"kind":"text","at":[16.4,18.08],"text":"RL pulls Y to\n0 V when both\ninputs are\nlow.","explain":true}
   ]
 }

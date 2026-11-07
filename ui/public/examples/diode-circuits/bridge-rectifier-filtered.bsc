@@ -33,7 +33,9 @@
     {"label":"V out","kind":"v","at":[12,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[26,9],"text":"D1..D4 rectify the 17 V peak, 50 Hz\nsource: two charging pulses per cycle.","explain":true},
-    {"kind":"text","at":[26,14],"text":"C1 (1000 uF) holds OUT at about 15 V\nwith 0.4 V p-p ripple into RL (330 R).\nD3 and D4 tie the negative rail to\nground, so the source floats.","explain":true}
+    {"kind":"text","at":[-13.09,7.11],"text":"WHAT IT DOES: turns the 17 V peak alternating source into about 15 V\nof steady DC to feed a load.\n\nHOW IT WORKS: the four diodes D1 to D4 form a bridge. When AC1 is\npositive, current goes through D1 to the load and returns through D4\ninto AC2. When AC2 is positive, it goes through D2 and returns through\nD3 into AC1. Either way it passes through the load the same way: the\nnegative half-cycles are flipped upside down. That charges the\nreservoir capacitor C1 twice per cycle, to the peak less two diode\ndrops (17 V - 1.5 V). Between peaks, only C1 supplies the 330 ohm\nload, and its voltage sags a little before the next peak tops it up. A\nbigger capacitor sags less. Since the source has no ground of its own,\nD3 and D4 tie its negative side to ground.\n\nWATCH: V ac1 and V ac2 swing from -1 V to 16 V, each carrying the AC\nwith a diode drop. V out sits at about 15 V (14.82 V to 15.21 V), with\na sawtooth ripple of 0.4 V at 100 Hz. The diode current comes as brief\npulses up to 0.63 A, only around each peak.\n\nTRY: change C1 to 220u. With less stored charge, V out sags further\nbetween peaks: 13.7 V to 15.3 V, a ripple of 1.6 V.","explain":true},
+    {"kind":"text","at":[18.75,11.93],"text":"The bridge: D1 and D4\ncarry current on one\nhalf-cycle, D2 and D3\non the other.","explain":true},
+    {"kind":"text","at":[24.95,15.46],"text":"C1 is the\nreservoir. It\ncarries the\nload between\nthe peaks.","explain":true},
+    {"kind":"text","at":[20.24,18.46],"text":"RL is the load.","explain":true}
   ]
 }

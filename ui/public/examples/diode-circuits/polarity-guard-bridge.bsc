@@ -29,6 +29,9 @@
     {"label":"V load","kind":"v","at":[12,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[22,13],"text":"V1 swings +-9 V at 50 Hz: the supply\npolarity flips every 10 ms. D1..D4 steer\nthe positive side to LOAD either way\nround: LOAD sits at 7.5 V, about two\ndiode drops below the input.","explain":true}
+    {"kind":"text","at":[-12.95,7.11],"text":"WHAT IT DOES: lets a DC supply be connected either way round: the\ncircuit always gets the positive voltage, so a reversed battery or\nplug cannot damage it.\n\nHOW IT WORKS: the four diodes D1 to D4 form a bridge, and each\npolarity of the supply uses a different pair. With the supply\nconnected one way, +9 V arrives at IN: D1 conducts to the load and D4\nreturns the current to the other terminal. With the supply reversed,\nthe positive voltage arrives at the other terminal: D2 conducts to the\nload and D3 returns the current. In both cases the current goes\nthrough RL in the same direction, and the load sees only the positive\nvoltage. The price is two diode drops (about 0.75 V each) that are\nalways in the path.\n\nWATCH: the supply flips every 10 ms: V in is +8.25 V for the first\npolarity and -0.75 V for the other (measured against ground, the\nsupply floats). V load is 7.50 V in both cases, 9 V minus 1.5 V of\ndiode drops.\n\nTRY: change RL to 47. The load now takes 160 mA, and the diodes drop\nmore voltage: V load falls to 7.25 V.","explain":true},
+    {"kind":"text","at":[12.35,18.15],"text":"D1 and D3 carry\nthe current for\none polarity.","explain":true},
+    {"kind":"text","at":[18.75,12.93],"text":"D2 and D4\ncarry it for\nthe other\npolarity.","explain":true},
+    {"kind":"text","at":[21.2,16.58],"text":"RL is the circuit\nbeing protected. It\nalways receives a\npositive voltage.","explain":true}
   ]
 }

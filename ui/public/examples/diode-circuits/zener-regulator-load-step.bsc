@@ -33,6 +33,9 @@
     {"label":"I Z1","kind":"i","part":"Z1"}
   ],
   "graphics": [
-    {"kind":"text","at":[28,14],"text":"V1 (12 V) feeds Z1 (5.1 V) through RS (330 R).\nEvery 5 ms SW adds RL2, so the load goes from\n2 k to 500 R: the zener current falls from\n17.8 mA to 10.3 mA while OUT only sags from\n5.26 V to 5.19 V.","explain":true}
+    {"kind":"text","at":[-12,9.06],"text":"WHAT IT DOES: holds a load at about 5.2 V from a 12 V supply with a\nresistor and a Zener diode, even when the load current changes in\nsteps.\n\nHOW IT WORKS: RS and the Zener Z1 form a shunt regulator. RS feeds\ncurrent into the OUT node, where the Zener's breakdown voltage, 5.1 V,\nholds it nearly constant. The current in RS is roughly constant too,\nbecause the voltage across it, 12 V minus 5.2 V, hardly changes. This\ncurrent has two places to go: the load and the Zener. Every 5 ms, the\nswitch SW, driven by VP, adds a second load RL2. The load current\nrises by 7.8 mA, the Zener passes about 7.8 mA less, and OUT stays\nwithin about 70 mV: the Zener takes up whatever the load does not.\n\nWATCH: with RL2 connected (the first 5 ms of each 10 ms) the load\ntakes 10.4 mA, Z1 passes about 10 mA, and OUT is 5.19 V. With RL2 off,\nthe load takes 2.6 mA, Z1 passes about 18 mA and OUT is 5.26 V: a\nchange of 67 mV for a load step of 7.8 mA.\n\nTRY: change RL1 to 500. The always-on load is four times heavier, so\nthe Zener has less current to spare and the output sits lower: 5.10 V\nwith the extra load on and 5.19 V with it off.","explain":true},
+    {"kind":"text","at":[10.66,7.12],"text":"RS supplies about 20 mA\nfrom the 12 V.","explain":true},
+    {"kind":"text","at":[7.01,18.82],"text":"The Zener\nholds OUT at\nabout 5.2 V\nand takes\nwhatever\ncurrent the\nload leaves.","explain":true},
+    {"kind":"text","at":[18.47,24.86],"text":"RL1 is always connected. SW\nand VP add RL2 for 5 ms in\nevery 10 ms.","explain":true}
   ]
 }

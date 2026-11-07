@@ -33,6 +33,8 @@
     {"label":"Y","kind":"v","at":[14,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[18,22],"text":"R1 (4.7 k) pulls Y up to 5 V. Y is high only when A and B\nare both high; if either input is 0 V its diode pulls Y\ndown to about 0.57 V, a diode drop above 0.","explain":true}
+    {"kind":"text","at":[-22.42,8.91],"text":"WHAT IT DOES: makes a logic AND with two diodes and a resistor: the output Y is high only\nwhile both inputs A and B are high.\n\nHOW IT WORKS: R1 pulls Y up toward the 5 V supply. Each input is connected to Y through a\ndiode, with the diode pointing from Y to the input. If an input is low (0 V), its diode\nconducts and pulls Y down to a diode drop above that input, 0.58 V. If both inputs are\nhigh (5 V), neither diode has anything to conduct, so R1 takes Y up to 5 V. The result is\nhigh only when A is high AND B is high. The price of this simple gate is that the low\nlevel is not 0 V but 0.58 V, one diode drop, so after several gates the levels worsen.\n\nWATCH: A is a 1 kHz square wave and B a 2 kHz one, so all four combinations appear. Y is\nat 5.0 V only when both are high, which is a quarter of the time. Every other time it is\n0.58 V.\n\nTRY: change R1 to 470. With a pull-up ten times stronger, ten times the current flows in\nthe low diode, and the low level rises from 0.58 V to 0.69 V.","explain":true},
+    {"kind":"text","at":[10.94,28.11],"text":"D1 and D2 pull Y down\nwhenever their input\nis low.","explain":true},
+    {"kind":"text","at":[6.79,14.9],"text":"R1 pulls Y up to 5 V\nwhen no diode is\npulling it down.","explain":true}
   ]
 }

@@ -26,6 +26,9 @@
     {"label":"V peak","kind":"v","at":[16,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[20,22],"text":"V2 (10 kHz, 2 V) on top of V1 (500 Hz, 2 V)\ngives IN a 0 to 4 V envelope. D1 charges C1\n(100 nF) to each new peak; R1 (100 k, tau 10 ms)\nlets it droop. PEAK follows the envelope about\n0.5 V below the peaks.","explain":true}
+    {"kind":"text","at":[-18.37,8.91],"text":"WHAT IT DOES: measures the envelope, the height of the peaks, of a fast signal:\nit follows how a 10 kHz signal's amplitude changes, ignoring the 10 kHz wiggle\nitself.\n\nHOW IT WORKS: V1 and V2 add up to a 10 kHz carrier whose amplitude is itself\nchanging with a 500 Hz sine, from 0 V to 4 V. D1 conducts whenever IN is higher\nthan C1's voltage, and charges C1 to the peak, less a diode drop. Between peaks,\nD1 turns off and C1 slowly discharges through R1 (100 kohm), with a time\nconstant of R1 x C1 = 10 ms, much longer than the 0.1 ms carrier period, so C1\nloses little between peaks. It is also slow compared with the 2 ms swing of the\nenvelope, so V peak mostly holds near the highest peaks and only sags a little\nwhen they are smaller.\n\nWATCH: V in is a 10 kHz wave whose peaks swing between 0 V and about 4 V. V peak\nrises to 3.4 V on the highest peaks and sags to about 2.9 V when they are\nsmaller, with a small ripple at the carrier rate.\n\nTRY: change R1 to 10k. The time constant is now 1 ms, so C1 follows the envelope\nbetter but also sags more between peaks: V peak ranges from 0.9 V to 3.4 V.","explain":true},
+    {"kind":"text","at":[9.87,23.71],"text":"D1 charges C1 to each\nnew peak and stops it\ndischarging back.","explain":true},
+    {"kind":"text","at":[7.19,28.08],"text":"C1 stores the peak. R1\nslowly discharges it so\nit can follow the signal\ndown.","explain":true},
+    {"kind":"text","at":[12.35,14.58],"text":"V2 is the 10 kHz carrier\nriding on V1, a 500 Hz\nsine, so the carrier's\namplitude changes.","explain":true}
   ]
 }

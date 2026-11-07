@@ -26,6 +26,9 @@
     {"label":"I D1","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[4,12],"text":"D1 charges C1 (100 uF) on the positive peaks only; RL (1 k)\ndrains it in between. OUT is about 13 V with 2.3 V p-p\nripple at 50 Hz. The diode current pulses are short and tall\n(up to 0.25 A).","explain":true}
+    {"kind":"text","at":[-13.89,0.11],"text":"WHAT IT DOES: turns a 15 V peak, 50 Hz sine into about 13 V\nof DC with a small ripple, with one diode, a capacitor and\nnothing else.\n\nHOW IT WORKS: D1 passes current only when the input is\nhigher than the voltage on C1, so it conducts only for a\nshort time around each positive peak, and tops up C1 to\nabout 14.2 V. In the rest of the cycle D1 is reversed and C1\nsupplies the 1 kohm load by itself, so its voltage falls\nsteadily, by about I x t / C = 13 mA x 20 ms / 100 uF = 2.6\nV in the worst case. Then the next peak arrives and charges\nC1 back up. The longer the capacitor has to carry the load,\nand the less it can hold, the bigger the ripple.\n\nWATCH: V in is a 15 V peak sine. V out is a sawtooth between\n11.9 V and 14.2 V, 50 Hz. I D1 is a short, tall pulse up to\n0.25 A once per cycle: the diode is working only briefly,\nand the load takes 13 mA all the time.\n\nTRY: change C1 to 470u. The capacitor holds 4.7 times more\ncharge, so the ripple falls from 2.3 V to 0.55 V (13.6 V to\n14.2 V).","explain":true},
+    {"kind":"text","at":[6.07,3.11],"text":"D1 lets current through\nonly on positive peaks.","explain":true},
+    {"kind":"text","at":[8.73,5.18],"text":"C1 holds the\nvoltage between\npeaks. Its size\nsets the ripple.","explain":true},
+    {"kind":"text","at":[22.8,5.52],"text":"RL (1 kohm) is\nthe load.","explain":true}
   ]
 }

@@ -24,6 +24,9 @@
     {"label":"I diode","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[18,12],"text":"V1: +-1 V, 100 Hz triangle through\nR1 (10 R). Plot I(D1) against V(DIODE):\nflat in reverse, a knee near 0.6 V,\nand 0.75 V at the top of the sweep.","explain":true}
+    {"kind":"text","at":[-17.92,8.91],"text":"WHAT IT DOES: draws a diode's current against its voltage by sweeping\nthrough it. This is the curve that explains most of what diodes do.\n\nHOW IT WORKS: V1 is a triangle wave that goes from -1 V to +1 V and\nback in 10 ms. R1 (10 ohm) limits the current. The current in the\ndiode, I diode, is measured against its voltage, V diode, so use the\nXY view of V diode on X. A silicon diode's current grows exponentially\nwith the voltage across it: almost nothing below about 0.4 V, then\nrapidly. The knee near 0.6 V is where the current starts to matter. In\nreverse, the diode blocks: only a few nanoamps flow. When the current\ngets large, R1 takes the extra voltage, and V diode rises more slowly\nthan V in.\n\nWATCH: V in sweeps -1 V to 1 V. V diode follows it on the negative\nside, then stops around 0.74 V on the positive side (-1 V to 0.745 V).\nI diode is a few nA for negative voltages, 0.1 mA at 0.48 V, 1.2 mA at\n0.59 V, and rises steeply to 25 mA at 0.745 V.\n\nTRY: change R1 to 100. The current at the top of the sweep is then\nonly 3.6 mA instead of 25 mA, and V diode reaches only 0.64 V: the\ndiode voltage changes slowly with the current.","explain":true},
+    {"kind":"text","at":[7.89,18.42],"text":"D1 is the diode under\ntest.","explain":true},
+    {"kind":"text","at":[11.15,6.4],"text":"R1 limits the current so\nthat the diode is not\noverloaded.","explain":true},
+    {"kind":"text","at":[9.15,11.58],"text":"V1 is the\ntriangle\nsweep, -1 V to\n+1 V.","explain":true}
   ]
 }

@@ -31,7 +31,8 @@
     {"label":"I schottky","kind":"i","part":"D2"}
   ],
   "graphics": [
-    {"kind":"text","at":[18,12],"text":"V1: +-5 V square wave, 500 kHz, through R1 (500 R).\nD1 (rectifier, tt = 200 ns): when V1 flips, stored\ncharge lets the current reverse, about -11 mA for\nroughly 115 ns, before D1 turns off.","explain":true},
-    {"kind":"text","at":[18,28],"text":"D2 (Schottky) stores no charge: only its 100 pF\njunction capacitance discharges, a -10 mA spike\nthat decays in about 80 ns.","explain":true}
+    {"kind":"text","at":[-21.82,8.91],"text":"WHAT IT DOES: shows what happens in the instant a diode is switched from conducting to\nblocking, and why a Schottky diode is better in fast circuits.\n\nHOW IT WORKS: V1 swings between +5 V and -5 V. While it is at +5 V, current flows through\neach diode, about 8.6 mA through the rectifier D1 and 9.4 mA through the Schottky D2,\nlimited by the 500 ohm resistors. In a normal silicon diode that conducts, a cloud of\ncharge is stored in the junction. When V1 suddenly goes to -5 V, that charge cannot vanish\nat once. For a short time the diode keeps conducting, but now in the reverse direction,\nuntil the charge has been swept out. Its transit time tt is 200 ns, so it takes about that\nlong. A Schottky diode has no such stored charge (it is a metal-to-silicon junction), so\nit stops almost at once.\n\nWATCH: at 1 us V1 falls. I rect goes from +8.6 mA to -11.4 mA and stays at about -11 mA\nuntil about 0.15 us after the edge, then drops to nothing. I schottky shows only a brief\nspike, of about 10 mA, which is below 0.2 mA 0.1 us later.\n\nTRY: set D1's tt to 2e-8, ten times smaller. The reverse current is already gone 0.1 us\nafter the edge, instead of lasting to about 0.2 us.","explain":true},
+    {"kind":"text","at":[16.3,12.72],"text":"The ordinary\nrectifier D1 stores\ncharge while it\nconducts, so it\nconducts in reverse\nfor about 0.2 us\nafter the switch.","explain":true},
+    {"kind":"text","at":[10.67,38.71],"text":"The Schottky diode D2\nstores almost no charge,\nso it stops right away.","explain":true}
   ]
 }

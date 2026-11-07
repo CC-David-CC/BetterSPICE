@@ -36,6 +36,9 @@
     {"label":"V schottky","kind":"v","at":[32,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,23],"text":"About 10 mA flows through each diode from 5 V via 470 R.\nDrops: 1N4007 0.72 V, 1N4148 0.69 V, Schottky 0.29 V: why\nthe Schottky suits low-voltage rectifiers and OR-ing.","explain":true}
+    {"kind":"text","at":[7.05,-5.05],"text":"WHAT IT DOES: compares the voltage that three diodes drop when the same current flows\nthrough them: a Schottky diode wastes much less than a silicon one.\n\nHOW IT WORKS: each branch is a 470 ohm resistor and a diode from the 5 V supply to ground,\nso each carries about 9 mA. The current is set mostly by the resistor, because the diode's\nvoltage is nearly constant once it conducts. A silicon diode junction needs about 0.7 V\nbefore it conducts, set by the physics of the p-n junction. A Schottky diode is a\nmetal-to-semiconductor junction, with a lower barrier, so it conducts at about 0.3 V. Less\nvoltage lost means less power wasted as heat and more voltage left for the load, which is\nwhy Schottky diodes are used in low-voltage rectifiers and in power OR-ing.\n\nWATCH: V rectifier (a 1N4007) is 0.72 V, V signal (a 1N4148) is 0.69 V and V schottky is\n0.29 V.\n\nTRY: change all three resistors, RA, RB and RC, to 47. Ten times the current raises each\ndrop: 0.84 V, 0.84 V and 0.36 V. The diode's voltage rises only a little, while the\ncurrent is ten times higher.","explain":true},
+    {"kind":"text","at":[16.3,14.82],"text":"A rectifier diode:\n0.72 V.","explain":true},
+    {"kind":"text","at":[24.3,14.82],"text":"A small-signal silicon\ndiode: 0.69 V.","explain":true},
+    {"kind":"text","at":[32.3,14.82],"text":"A Schottky\ndiode: 0.29 V.","explain":true}
   ]
 }

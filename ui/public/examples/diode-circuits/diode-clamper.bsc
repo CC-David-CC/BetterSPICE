@@ -25,6 +25,9 @@
     {"label":"V out","kind":"v","at":[20,2]}
   ],
   "graphics": [
-    {"kind":"text","at":[4,12],"text":"C1 (10 uF) charges through D1 on the negative half-cycles,\nso OUT is lifted: it swings from -0.63 V to 9.38 V, the same\n10 V p-p shape on a new DC level. RL (100 k) is the load.","explain":true}
+    {"kind":"text","at":[2.39,-11.39],"text":"WHAT IT DOES: moves an alternating signal up so that it never goes below about 0 V: the\nsine keeps its shape but its whole range changes from -5/+5 V to -0.6/+9.4 V.\n\nHOW IT WORKS: C1 passes the changes of the input but not its DC level. When the input\nfalls below 0 V, D1 turns on and charges C1 to the peak, about 4.4 V (5 V less a diode\ndrop). It stops conducting as soon as the input rises, and C1 keeps its charge as a\nbattery in series with the signal, so the output is the input plus that charge. The bottom\nof each swing is then stuck at the point where D1 conducts, one diode drop below ground.\nC1 only discharges slowly through the 100 kohm load, so the shift stays.\n\nWATCH: V in swings -5 V to +5 V. V out is the same sine with the same 10 V swing, shifted\nup to between -0.63 V and +9.38 V.\n\nTRY: change RL to 1k. The capacitor now discharges much faster between peaks, so the shift\nis not maintained: V out ranges from -0.83 V to 9.08 V.","explain":true},
+    {"kind":"text","at":[8.16,3.31],"text":"C1 stores the DC\nshift. It charges\nthrough D1 on the\nlow swings.","explain":true},
+    {"kind":"text","at":[10.64,10.66],"text":"D1 conducts only when\nthe output would go\nbelow ground, and holds\nthe bottom there.","explain":true},
+    {"kind":"text","at":[23.2,5.08],"text":"RL is the\nload. It\nslowly drains\nC1.","explain":true}
   ]
 }
