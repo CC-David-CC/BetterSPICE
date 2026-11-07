@@ -28,7 +28,7 @@ export default function (def0) {
   def({ slug: 'class-d-amplifier-half-bridge', category: cat, name: 'Class-D audio amplifier (comparator + half-bridge + LC)',
     description: 'A comparator compares the 1 kHz audio with a 100 kHz triangle, producing a PWM signal whose duty cycle follows the audio. A CMOS half-bridge switches the 12 V supply with it (almost no power is lost in the switches) and an LC low-pass filter removes the 100 kHz carrier, leaving an amplified copy of the audio at the 8 Ω load. The output is inverted relative to the input.',
     sim: { dt: 2e-7, speed: 2e-4, vRange: 12, simulate: { stop: 3e-3, maxStep: 5e-7 } } }, L => {
-    L.vdc('V12', 3, 4, 12, 'V12'); L.vdc('VG', 9, 4, 5, 'VCC');
+    L.vdc('V12', 3, 4, 12, 'V12');
     sine(L, 'VA', 15, 4, 'AUDIO', 1.5, 1000, 2.5);
     L.two('VT', 'vfunc', [21, 4], 'd', 4, { wave: 'triangle', freq: 100000, vpp: 5, levels: 'from0' }, undefined, ['TRI', 'GND']);
     L.sym('U1', 'comparator', [34, 20], 'r', {}, undefined, ['AUDIO', 'TRI', 'PWM', 'V12', 'GND']);
