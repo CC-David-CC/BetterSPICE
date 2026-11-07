@@ -144,9 +144,9 @@ export default function (def0) {
   });
 
   def({ slug: 'cmos-tri-state-inverter', category: cat, name: 'CMOS tri-state inverter',
-    description: 'Two extra series transistors turn the inverter into a tri-state output: with EN high it inverts IN, with EN low both the PMOS and NMOS stacks are open and the output floats (here held near mid-rail by two 1 MΩ resistors so you can see it is neither high nor low).',
+    description: 'Two extra series transistors turn the inverter into a tri-state output: with EN high it inverts IN, with EN low both the PMOS and NMOS stacks are open and the output floats (here held near mid-rail by two 1 MΩ resistors so you can see it is neither high nor low). EN is a 500 Hz square wave that starts high: OUT inverts IN for the first 1 ms and floats at about 2.5 V for the second.',
     sim: ms(8, 2000) }, L => {
-    L.vsq('VI', 3, 4, 'IN', 2000); L.vsq('VE', 9, 4, 'EN', 250); L.supply(15, 4);
+    L.vsq('VI', 3, 4, 'IN', 2000); L.vsq('VE', 9, 4, 'EN', 500); L.supply(15, 4);
     L.gate('GE', 'inv', [22, 18], ['EN', 'NEN']);
     pm(L, 'P1', 34, 14, 'IN', 'PA', 'VCC'); pm(L, 'P2', 34, 22, 'NEN', 'OUT', 'PA');
     nm(L, 'N2', 34, 30, 'EN', 'OUT', 'NB'); nm(L, 'N1', 34, 38, 'IN', 'NB', 'GND');

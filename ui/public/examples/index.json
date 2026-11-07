@@ -4076,7 +4076,7 @@
     "family": "logic",
     "slug": "cmos-tri-state-inverter",
     "name": "CMOS tri-state inverter",
-    "description": "Two extra series transistors turn the inverter into a tri-state output: with EN high it inverts IN, with EN low both the PMOS and NMOS stacks are open and the output floats (here held near mid-rail by two 1 MΩ resistors so you can see it is neither high nor low).",
+    "description": "Two extra series transistors turn the inverter into a tri-state output: with EN high it inverts IN, with EN low both the PMOS and NMOS stacks are open and the output floats (here held near mid-rail by two 1 MΩ resistors so you can see it is neither high nor low). EN is a 500 Hz square wave that starts high: OUT inverts IN for the first 1 ms and floats at about 2.5 V for the second.",
     "file": "logic-families/cmos-tri-state-inverter.bsc"
   },
   {
