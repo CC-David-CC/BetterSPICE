@@ -2,166 +2,291 @@
  "battery-level-indicator-comparators": [
   {
    "at": [
-    3.5,
-    8
+    -11,
+    7
    ],
-   "text": "VB is the battery, falling from 12.6 V to 9 V.\nVR (2.5 V) is the shared reference."
+   "wrap": 90,
+   "text": "WHAT IT DOES: a fuel gauge for a 12 V battery, built from three LEDs. As the battery drains from 12.6 V to 9 V, green and yellow are both lit above 11 V, only yellow between 11 V and 10 V, and only red below 10 V.\n\nHOW IT WORKS: a comparator switches its output high or low depending on which of its two inputs is higher. The battery is far above the 2.5 V reference VR, so each comparator sees it through a voltage divider: BAT x 10k/(RT+10k). RT is chosen so that the divider output equals 2.5 V at exactly the battery voltage to detect: 34k gives 11 V, 30k gives 10 V. Above that voltage the divider is above VR and the green and yellow comparators (divider on the + input) switch their LEDs on. The red comparator has its inputs the other way round, so its output goes high when the divider falls below VR, which is when the battery drops under 10 V.\n\nWATCH: BAT falls from 12.6 V to 9 V in 20 ms. OG goes low at 8.9 ms (BAT = 11.0 V). OY goes low and OR high together at 14.4 ms (BAT = 10.0 V). Each lit LED carries about 6 mA.\n\nTRY: change RTG to 38k. The divider now reaches 2.5 V at 2.5 x 48k/10k = 12.0 V, so green goes out at 3.3 ms, when BAT passes 12.0 V, instead of 8.9 ms."
   },
   {
    "at": [
-    24.5,
-    9.25
+    34,
+    18.7
    ],
-   "text": "RTG (34 kΩ) and RBG (10 kΩ) scale 11 V down to\n2.5 V: CG, and the green LED DG, stay on above\n11 V."
+   "wrap": 40,
+   "text": "Green row: 34k over 10k divides BAT by 4.4, so the divider reaches 2.5 V at 11 V. CG switches its output, and the green LED, on above that."
   },
   {
    "at": [
-    26.5,
-    23.25
+    34,
+    32.7
    ],
-   "text": "RTY and RBY (30 kΩ and 10 kΩ) scale 10 V to\n2.5 V: CY and the yellow LED DY stay on above\n10 V."
+   "wrap": 40,
+   "text": "Yellow row: 30k over 10k divides by 4, so it reaches 2.5 V at 10 V. CY works like CG, so yellow stays on above 10 V."
   },
   {
    "at": [
-    26.5,
-    37.25
+    34,
+    46.7
    ],
-   "text": "RTR and RBR (30 kΩ, 10 kΩ) also trip at 10 V,\nbut CR lights the red LED DR when the battery\nis below 10 V."
+   "wrap": 40,
+   "text": "Red row: the same 30k and 10k divider, but CR has its inputs swapped, so its output goes high when the divider is below 2.5 V. Red lights below 10 V."
   }
  ],
  "burglar-alarm-scr-latch": [
   {
    "at": [
-    13.25,
-    11.25
+    11,
+    -12.0
    ],
-   "text": "VL and S1 are the loop wire: while it is\nintact it shorts the gate of Q1 to ground.\nHere it breaks for 2 ms at 5 ms."
+   "wrap": 90,
+   "text": "WHAT IT DOES: a one-shot alarm. While a wire loop is intact the siren is silent. When the loop breaks, even for a split second, the siren comes on and stays on.\n\nHOW IT WORKS: Q1 is an SCR (silicon controlled rectifier, a thyristor). It stays off until a small current is pushed into its gate, then it conducts from anode to cathode and keeps conducting by itself for as long as current flows through it, even after the gate current stops. While the loop is intact, S1 is closed and shorts the gate to ground, so the current RG supplies runs through S1 and not into the gate: GATE stays at 0.03 V. When the loop breaks, S1 opens, RG's current goes into the gate and the SCR fires. The buzzer current (0.5 A) now flows through it and AN drops from 9 V to 1 V. Restoring the loop shorts the gate again, but the SCR no longer needs the gate, so the siren keeps going. Only interrupting the siren current would switch it off again.\n\nWATCH: the loop breaks for 2 ms at 5 ms (LOOPV drops from 5 V to 0). GATE jumps from 0.03 V to 1 V, AN falls from 9 V to 1 V and the siren current climbs to 0.5 A within about 1 ms. At 7 ms the loop is restored and GATE returns to 0.03 V, but the siren current stays at 0.5 A.\n\nTRY: edit VL's points so the loop is open for only 2 microseconds. The alarm still latches: the siren current is 0.5 A at 29 ms."
   },
   {
    "at": [
-    31.5,
-    14
+    13.5,
+    10.6
    ],
-   "text": "RG (330 Ω) then pushes current into the gate:\nthe SCR Q1 fires and its anode current runs\nthe siren BZ1. It stays on after the loop is\nrestored; a thyristor only turns off when its\ncurrent is interrupted."
+   "wrap": 34,
+   "text": "The loop wire: VL is 5 V while the wire is intact, which closes S1 and shorts the gate to ground. VL drops to 0 V when the wire breaks."
+  },
+  {
+   "at": [
+    20.3,
+    5.6
+   ],
+   "wrap": 17,
+   "text": "RG feeds the gate from 9 V. While S1 shorts the gate, this current (27 mA) just flows to ground."
+  },
+  {
+   "at": [
+    35.5,
+    14.0
+   ],
+   "wrap": 34,
+   "text": "Q1 is the latch. Once it fires, the buzzer's current runs through it and holds it on."
   }
  ],
  "led-chaser-555-cd4017": [
   {
    "at": [
-    6.25,
-    21
+    5,
+    29.5
    ],
-   "text": "UA is a 555 astable: R1A (1 kΩ), R2A (100 kΩ)\nand CA (1 µF) set about 7 Hz (1.44 / ((R1A + 2\nR2A) CA)). CCA (10 nF) decouples the control\npin."
+   "wrap": 58,
+   "text": "WHAT IT DOES: ten LEDs light one after another in a ring, so one spot of light seems to chase around the row, about seven steps a second.\n\nHOW IT WORKS: UA is a 555 timer wired as an oscillator, and it makes the clock. CA charges through R1A and R2A up to two thirds of the supply, then discharges through R2A to one third, and the 555 flips its output each time. That gives a square wave CLK at 1.44/((R1A+2xR2A)xCA), about 7.1 Hz. U2 is a CD4017 decade counter: at each rising edge of CLK a single high output moves on by one, Q0 to Q1 up to Q9 and back to Q0, while the other nine stay low. Each output drives its own LED through 680 ohm, so one LED is lit at a time and the light hops on every 141 ms.\n\nWATCH: CLK swings between 0.1 V and 7.3 V at 7.1 Hz. Each Q output goes high for 141 ms in turn, and a full round of ten takes 1.41 s. A lit LED carries about 6 mA.\n\nTRY: change CA to 470n. The clock runs at 15.1 Hz and one round takes 0.66 s."
   },
   {
    "at": [
-    32.75,
-    11
+    6.5,
+    22.2
    ],
-   "text": "U2 (CD4017) moves a single high output along\nQ0..Q9 on each clock, so D0..D9 (680 Ω each)\nlight one after another. Wire Q6 to RESET for\na six-LED sequence."
+   "wrap": 34,
+   "text": "UA makes the clock. R1A, R2A and CA set how fast it ticks. CCA (10 nF) only keeps the 555's control pin steady."
+  },
+  {
+   "at": [
+    34.8,
+    33.2
+   ],
+   "wrap": 20,
+   "text": "U2 is the counter. Each pulse on CLK moves the one high output to the next pin."
   }
  ],
  "led-flasher-555-alternating": [
   {
    "at": [
-    6.5,
-    19.25
+    37,
+    18.5
    ],
-   "text": "UA is a 555 astable: R1A (1 kΩ), R2A (47 kΩ)\nand CA (10 µF) give about 1.5 Hz: 1.44 / ((1\nkΩ + 2 x 47 kΩ) x 10 µF)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: flashes two LEDs, one green and one red, in turn about one and a half times a second. The first test of the 555 chip.\n\nHOW IT WORKS: the 555 keeps capacitor CA swinging between one third (3 V) and two thirds (6 V) of the 9 V supply. While OUT is high, CA charges through R1A and R2A, so ATH rises. At 6 V the 555 flips OUT low and connects DIS to ground, so CA discharges through R2A. At 3 V it flips OUT high again. R2A is 47 times bigger than R1A, so charging and discharging take almost the same time (0.333 s each) and OUT is high half the time. DH sits between OUT and ground, so it lights when OUT is high. DL sits between the supply and OUT, so current flows through it only when OUT is low. RH and RL limit the LED currents.\n\nWATCH: ATH ramps between 3.0 V and 6.0 V. OUT is high for 0.333 s and low for 0.333 s (1.50 Hz) and swings from 0.2 V to 7.2 V: it cannot reach 9 V while it feeds an LED. A lit LED carries 11 to 15 mA.\n\nTRY: change CA to 4.7u. The flash rate doubles to 3.2 Hz."
   },
   {
    "at": [
-    28.5,
-    9.25
+    6.5,
+    22.4
    ],
-   "text": "DH (green) lights while OUT is high; DL (red)\nlights while it is low. RH and RL (470 Ω)\nlimit the current."
+   "wrap": 34,
+   "text": "R1A, R2A and CA set the flash rate: CA charges through both resistors and discharges through R2A."
+  },
+  {
+   "at": [
+    37,
+    32.8
+   ],
+   "wrap": 30,
+   "text": "UA flips OUT each time CA reaches 3 V or 6 V."
+  },
+  {
+   "at": [
+    50.5,
+    6.2
+   ],
+   "wrap": 24,
+   "text": "DL lights when OUT is low."
+  },
+  {
+   "at": [
+    50.5,
+    14.4
+   ],
+   "wrap": 24,
+   "text": "DH lights when OUT is high."
   }
  ],
  "metronome-555-speaker": [
   {
    "at": [
-    6.25,
-    19.25
+    37,
+    22
    ],
-   "text": "UA is a 555 astable at about 1.9 Hz (114 beats\nper minute): R1A (10 kΩ), R2A (33 kΩ), CA (10\nµF). A potentiometer for R2A sets the tempo."
+   "wrap": 90,
+   "text": "WHAT IT DOES: ticks about 1.9 times a second (114 beats per minute). Each pulse from the oscillator makes a click in the speaker.\n\nHOW IT WORKS: the 555 (R1A 10k, R2A 33k, CA 10 uF) makes OUT a square wave at 1.90 Hz, high for 0.30 s and low for 0.23 s. A speaker makes sound from a changing current, and a steady 9 V would only waste power in it, so OUT reaches the speaker through coupling capacitor CO and RS (47 ohm). A capacitor passes changes and blocks steady voltage. Each time OUT steps up or down, a pulse of current of up to 0.11 A flows through the speaker and dies away in about 2 ms while CO charges. A pulse that short is heard as a click. Both edges click, in opposite directions, so each cycle gives a tick and a tock.\n\nWATCH: OUT toggles at 1.9 Hz. At each edge the speaker current jumps to 0.11 A and is nearly zero again after about 3 ms.\n\nTRY: change R2A to 15k. The beat doubles to 3.6 Hz (216 beats per minute). Replace R2A with a potentiometer to set the tempo by hand."
   },
   {
    "at": [
-    35.5,
-    19.25
+    6.5,
+    22.4
    ],
-   "text": "CO (10 µF) couples OUT to the speaker LS\nthrough RS (47 Ω). Each edge pushes charging\ncurrent through the speaker: a click."
+   "wrap": 34,
+   "text": "R1A, R2A and CA set the tempo. A bigger R2A or CA gives a slower beat."
+  },
+  {
+   "at": [
+    38,
+    16.2
+   ],
+   "wrap": 40,
+   "text": "CO lets only the edges of OUT through, as pulses of current. RS limits that current. The speaker LS turns each pulse into a click."
   }
  ],
  "morse-code-practice-oscillator": [
   {
    "at": [
-    10.25,
-    26.25
+    41.5,
+    22.5
    ],
-   "text": "VK is the key line, replaying S O (dots 30 ms,\ndashes 90 ms). While it is low it holds RESET\nof UA low, so the oscillator is silent."
+   "wrap": 90,
+   "text": "WHAT IT DOES: sounds a 625 Hz tone only while the key is pressed. Here the key line replays S O: three dots, then three dashes.\n\nHOW IT WORKS: UA is a 555 oscillator (R1A 4.7k, R2A 22k, CA 47 nF) that makes a 625 Hz square wave. Its RESET pin is wired to the key. While RESET is low the 555 is held off and OUT stays at 0 V, so the speaker is silent. When the key pulls RESET to 9 V the oscillator starts within a microsecond and runs for as long as the key is down. CO couples OUT to the speaker through RS, so each edge of OUT is a pulse of current.\n\nWATCH: KEY gives dots of 30 ms and dashes of 90 ms, with 30 ms between them and 60 ms between letters. OUT shows 19 cycles in each dot, 57 in each dash, and sits at 0.1 V in the gaps.\n\nTRY: change R2A to 10k. The pitch doubles to 1236 Hz. Change CA to 100n instead and it falls to 292 Hz."
   },
   {
    "at": [
-    10.25,
-    31.25
+    15.5,
+    23.6
    ],
-   "text": "UA is a 555 astable at about 630 Hz: R1A (4.7\nkΩ), R2A (22 kΩ), CA (47 nF). CO couples OUT\nto the speaker LS through RS."
+   "wrap": 30,
+   "text": "VK is the key line. While it is low, UA's RESET pin holds the oscillator off. At 9 V it lets it run."
+  },
+  {
+   "at": [
+    21,
+    33.4
+   ],
+   "wrap": 34,
+   "text": "UA is the tone. R1A, R2A and CA set the pitch: a smaller R2A or CA gives a higher tone."
   }
  ],
  "siren-two-555-modulated": [
   {
    "at": [
-    4.25,
-    23
+    5,
+    -7.0
    ],
-   "text": "UA is a slow 555 (about 4 Hz): R1A, R2A (4.7\nkΩ, 33 kΩ), CA (4.7 µF). Its square wave MOD\nfeeds the control pin of UB through RM (22\nkΩ)."
+   "wrap": 90,
+   "text": "WHAT IT DOES: sounds like a two-tone siren. The pitch alternates between about 1584 Hz and 1329 Hz, 4.3 times a second each.\n\nHOW IT WORKS: UA is a slow 555 (R1A, R2A, CA) whose square wave MOD swings between 0.1 V and 7.3 V at 4.3 Hz. UB is a second 555 making the audio tone. A 555 flips when its capacitor reaches an upper threshold, and again at half of that. The upper threshold is set by the control pin, which normally rests at 6 V (two thirds of 9 V). MOD pushes on the control pin through RM, moving that threshold between 5.2 V (MOD low) and 6.2 V (MOD high). A lower threshold means CB has less distance to charge, so UB runs faster. MOD low gives the high note, MOD high the low note. CO couples the result AUD to the speaker.\n\nWATCH: MOD swings from 0.1 V to 7.3 V at 4.3 Hz. While MOD is low AUD runs at 1584 Hz, and while MOD is high at 1329 Hz.\n\nTRY: change RM to 5k, so MOD pulls the control pin harder. The tones move apart to 2003 Hz and 1234 Hz."
   },
   {
    "at": [
-    32.25,
-    33.25
+    4.5,
+    22.6
    ],
-   "text": "UB is a 555 at about 1.4 kHz (R1B 2.2 kΩ, R2B\n10 kΩ, CB 47 nF). MOD shifts its thresholds,\nso the pitch jumps between two tones."
+   "wrap": 34,
+   "text": "UA is the slow 555. Its output MOD changes the tone of UB about four times a second."
+  },
+  {
+   "at": [
+    32.5,
+    33.6
+   ],
+   "wrap": 38,
+   "text": "UB makes the audio tone. RM feeds MOD into its control pin, which moves its switching thresholds and so its pitch."
   },
   {
    "at": [
     55.5,
-    18
+    17.6
    ],
-   "text": "CO couples AUD to the speaker LS through RS."
+   "wrap": 30,
+   "text": "CO couples AUD to the speaker through RS."
   }
  ],
  "ultrasonic-tone-generator-555": [
   {
    "at": [
-    6.5,
-    19.25
+    37,
+    22
    ],
-   "text": "UA is a 555 astable with small timing parts:\nR1A (1 kΩ), R2A (3.3 kΩ), CA (10 nF) give\nabout 19 kHz, above most adults' hearing."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a square wave at 18.7 kHz, above what most adults can hear, and drives a speaker with it. Pest repellers use a tone like this.\n\nHOW IT WORKS: a 555 oscillator with very small timing parts, so that it runs fast. CA (10 nF) charges through R1A and R2A (4.3k in all) up to two thirds of the supply and discharges through R2A (3.3k) down to one third. Each cycle takes only 53 us. CO (100 nF) passes the edges of OUT as pulses of current into the speaker through RS (47 ohm), so the pulses come 18700 times a second.\n\nWATCH: OUT runs at 18.7 kHz: a period of 53 us, high for 30 us and low for 23 us (56 %). The speaker current peaks at about 0.08 A each way.\n\nTRY: change CA to 100n. The frequency falls to 1.88 kHz, which you can hear. Run the simulation for 5 ms to see several cycles."
   },
   {
    "at": [
-    35.5,
-    19.75
+    6.5,
+    22.4
    ],
-   "text": "CO couples OUT to the piezo speaker LS through\nRS (47 Ω)."
+   "wrap": 34,
+   "text": "R1A, R2A and CA are small, so CA charges and discharges in microseconds. That is what sets the 18.7 kHz."
+  },
+  {
+   "at": [
+    38,
+    16.2
+   ],
+   "wrap": 40,
+   "text": "CO passes each edge of OUT as a pulse of current through RS into the speaker LS."
   }
  ],
  "water-level-alarm-darlington": [
   {
    "at": [
-    13.5,
-    7.25
+    11,
+    -8.5
    ],
-   "text": "VW and S1 model the water: it bridges the two\ncontacts with a 20 kΩ path at 5 ms and drops\nagain at 20 ms."
+   "wrap": 90,
+   "text": "WHAT IT DOES: sounds a buzzer when water rises to touch two contacts in a tank, even though water conducts only weakly.\n\nHOW IT WORKS: with the contacts dry there is no path to the base of Q1, so no current flows and the buzzer is silent. When water bridges the contacts (here VW closes S1, a 20k path), a small current flows from 5 V through the water and RB into the base of Q1. Q1 multiplies that current: a base current of 0.2 mA lets about 20 mA flow through the buzzer BZ1, enough to sound it. Q1 is drawn as a Darlington (two transistors in one, which would multiply the gain far more), but in this simulation it behaves like a single transistor with a gain of about 100. D1 gives the buzzer's coil current a path when Q1 switches off, so it does not spike.\n\nWATCH: at 5 ms the water arrives. The base current becomes 0.2 mA, the buzzer current 20 mA, and BZN falls from 5 V to 4.3 V. At 20 ms the water leaves and the current falls back to 0.\n\nTRY: change S1's ron to 1k, as if the contacts were closer together or the water saltier. The buzzer current rises to 0.21 A. With 200k it falls to 2 mA."
+  },
+  {
+   "at": [
+    13.5,
+    10.4
+   ],
+   "wrap": 34,
+   "text": "VW and S1 model the water: it connects the two contacts with a 20k path from 5 ms to 20 ms."
   },
   {
    "at": [
     20,
-    19.25
+    19.4
    ],
-   "text": "RB (1 kΩ) feeds that current to the base of\nthe Darlington Q1; its high gain lets even a\nhigh-resistance path switch the buzzer BZ1. D1\nclamps the turn-off spike."
+   "wrap": 30,
+   "text": "RB limits the base current."
+  },
+  {
+   "at": [
+    47.5,
+    20.4
+   ],
+   "wrap": 34,
+   "text": "Q1 amplifies the tiny base current into the larger buzzer current."
+  },
+  {
+   "at": [
+    53.5,
+    9.4
+   ],
+   "wrap": 24,
+   "text": "D1 catches the buzzer's current when Q1 turns off."
   }
  ]
 }
