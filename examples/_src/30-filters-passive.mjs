@@ -247,14 +247,15 @@ export default function (def) {
   });
 
   def({ slug: 'lc-pi-filter-supply-ripple', category: cat, name: 'CLC pi filter on a 12 V rail',
-    description: 'C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple (resonance near 1.6 kHz, far below the ripple). RD (100 Ω across L1) damps the inductor; watch the ripple fall by about 40 dB (the 12.5 Ω of L1 in parallel with RD against the 0.13 Ω of C2 and its ESR at 20 kHz).',
+    description: 'C1 = 100 µF, L1 = 100 µH and C2 = 100 µF clean a 12 V rail carrying 1 V of 20 kHz switching ripple behind a 0.3 Ω source resistance RS (resonance near 1.6 kHz, far below the ripple). RD (4 Ω across L1) damps the inductor: the 1.6 kHz peak is 3.1 dB instead of 6.1 dB without it (RD of 100 Ω, as in an earlier version, changed nothing: the L1 / C2 resonance has Q = RD / sqrt(L / C) = 100), while the ripple still falls by about 40 dB (hand: L1 || RD about 4 Ω against the 0.13 Ω of C2 and its ESR at 20 kHz, with C1 and RS ahead).',
     ac: ['V2', 100, 1e6], sim: SIM(2e-7, 2e-3, 14) }, c => {
     const S = sch(c, { W: 13 });
     S.V('V1', 'vdc', 'RAW0', 0, { v: 12 }, 0, 0);
-    S.V('V2', 'vsin', 'RAW', 'RAW0', { amp: 0.5, freq: 20000 }, 0, -1);
+    S.V('V2', 'vsin', 'SRC', 'RAW0', { amp: 0.5, freq: 20000 }, 0, -1);
+    S.R('RS', 'SRC', 'RAW', 0.3, 1, -2.2);
     S.C('C1', 'RAW', 0, 100e-6, 1.2, 1, 'v', { esr: 0.1 });
     S.L('L1', 'RAW', 'X', 100e-6, 2, 0, 'h', { dcr: 0.05 });
-    S.R('RD', 'RAW', 'X', 100, 2, -1.2);
+    S.R('RD', 'RAW', 'X', 4, 2, -1.2);
     S.C('C2', 'X', 0, 100e-6, 3, 1, 'v', { esr: 0.1 });
     S.R('RL', 'X', 0, 24, 4, 1, 'v');
     S.v('V raw', 'RAW').v('V filtered', 'X');

@@ -14,6 +14,8 @@ export const checks = {
   'integrator': R => [...is(R, 'VOUT', 0, 2e-3, 'pp', 5.0, 0.15, 'triangle peak to peak, first 2 ms'), ...is(R, 'VOUT', 8e-3, 1e-2, 'mean', 0, 0.1, 'triangle mean')],
 };
 export const acChecks = {
+  // pi filter with RS 0.3, RD 4 ohm: peak 3.1 dB near 1.4 kHz (6.1 dB without RD), -39.9 dB at 20 kHz (hand, nodal solution with the ESRs and the DCR)
+  'lc-pi-filter-supply-ripple': A => [...A.near('FILTERED', 1366, 3.1, 0.4, 'peak near 1.4 kHz'), ...A.near('FILTERED', 2e4, -39.9, 0.6, 'ripple at 20 kHz')],
   // low-frequency gain RP / RIN = 100 = 40 dB; corner 1 / (2 pi RP C1) = 15.9 Hz; at 1 kHz 100 / sqrt(1 + (1000 / 15.92)^2) = 1.59 = 4.0 dB
   'integrator': A => [...A.near('VOUT', 1, 40.0, 0.2, 'gain at 1 Hz'), ...A.near('VOUT', 1000, 4.03, 0.2, 'gain at 1 kHz')],
 };
