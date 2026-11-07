@@ -54,9 +54,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[14,38],"text":"U1 has no oscillator: it\nswitches on when FB drops\nbelow 0.8 V less half its\nband, off above it.","explain":true},
-    {"kind":"text","at":[38,18],"text":"R1 / R2 divide V out to FB:\n0.8 V x (1 + 52.5k / 10k) =\n5.0 V.","explain":true},
-    {"kind":"text","at":[17,15],"text":"S1 is the high-side switch driven by\nGATE; D1 freewheels L1.","explain":true},
-    {"kind":"text","at":[34,24],"text":"The frequency follows L, C, ESR\nand the band: about 26 kHz here,\nwith a 120 mV output ripple.","explain":true}
+    {"kind":"text","at":[28,33.5],"text":"WHAT IT DOES: turns 12 V into 5 V for a 5 ohm load (1 A) with a controller that has no\nclock. U1 just keeps Vout inside a narrow window by switching S1 on when it is a little\nlow and off when it is a little high.\n\nHOW IT WORKS: R1 and R2 scale Vout down to FB, 0.8 V at 5 V. When FB falls below 0.795 V\n(0.8 V minus half of U1's 10 mV band), U1 turns S1 on. SW jumps to 12 V, L1 sees 7 V and\nits current climbs 0.15 A per us. That current is larger than the load takes, so the\nsurplus charges C1 and Vout rises. When FB passes 0.805 V, U1 turns S1 off. L1 keeps its\ncurrent flowing through D1 and now sees -5 V, so the current falls 0.1 A per us, and\nVout drifts down as C1 and L1 feed the load. When FB is back below 0.795 V, S1 goes on\nagain. Nothing sets the frequency: it comes from how fast L1 and C1 move Vout across\nthat window. S1 is on for 15 us of every 38 us, which is 26 kHz.\n\nWATCH: V gate is a 15 us pulse every 38 us. I L1 is a triangle from 0 to 2.2 A (average\n1 A). V out is 5.02 V, swinging between 4.95 V and 5.07 V (120 mV peak to peak). V out\nfirst reaches 5 V after about 1 ms because U1 raises its reference slowly at start-up.\n\nTRY: set U1 vhys to 0.0025 (a band of 2.5 mV instead of 10 mV). V out ripple falls from\n120 mV to 17 mV, and the switching speeds up from 26 kHz to 82 kHz, because the window\nis crossed sooner. With 0.04 the ripple grows to 460 mV and the frequency drops to 11\nkHz.","explain":true},
+    {"kind":"text","at":[18.5,15],"text":"S1 connects SW to 12 V when U1's\nGATE is high, and leaves it\nunconnected the rest of the time. It\nis on 15 us, off 23 us.","explain":true},
+    {"kind":"text","at":[18.5,18.5],"text":"L1 and C1 average SW into 5 V. D1\ngives L1 a path from ground while S1\nis off.","explain":true},
+    {"kind":"text","at":[14,37],"text":"U1 is the controller. It has no\noscillator. It watches FB and turns\nGATE on below 0.795 V and off above\n0.805 V. Reacting to the output\ndirectly is why it answers a load\nchange at once. CSS and RRT are\nwired to its SS and RT pins and make\nno difference here.","explain":true},
+    {"kind":"text","at":[34.5,15],"text":"R1 (52.5k) and R2 (10k)\nscale Vout down: 5 V x 10k /\n62.5k = 0.8 V. This is where\nVout is set.","explain":true}
   ]
 }

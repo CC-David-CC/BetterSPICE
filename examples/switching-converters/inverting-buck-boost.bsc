@@ -30,8 +30,10 @@
     {"label":"I L1","kind":"i","part":"L1"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,9],"text":"M1 on for 5.2 us of 10 us\n(52 %) charges L1 from 12 V.\nVG1 floats on SW.","explain":true},
-    {"kind":"text","at":[13,-1],"text":"M1 off: L1 pushes current from\nground up through D1, so the\noutput node goes below ground.","explain":true},
-    {"kind":"text","at":[13,-3],"text":"|Vout| = Vin x D / (1 - D) = 13 V\nideal, 12.7 V in the run (RL 24 ohm).","explain":true}
+    {"kind":"text","at":[27,-5],"text":"WHAT IT DOES: makes a negative voltage from a positive\nsupply: +12 V in, -12.7 V out. (Buck-boost converters can\nstep up or down; this one inverts.)\n\nHOW IT WORKS: M1 is on for 5.2 us of every 10 us. While it\nis on, SW is at 12 V and L1 goes from SW to ground, so the\nfull 12 V is across L1 and its current ramps up 0.26 A per\nus, from 0.45 A to 1.78 A. D1 is blocked, because SW is\nabove the output, and C1 alone feeds the load. When M1\nturns off, L1's current can't stop. It keeps flowing\ndownward through L1 to ground, and the only way to keep\nthat current going is to drag SW below ground until D1\nconducts. Current then flows from the output node, through\nD1 and L1, to ground: that pulls the output node below\nground, charging C1 negative, and the 12.7 V across L1 now\nramps its current back down. The charge delivered to the\noutput per cycle sets how negative it gets: the ramp up\nand ramp down must cancel, 12 V x 5.2 us = (|Vout|) x 4.8\nus, so |Vout| = Vin x D / (1 - D) = 13 V ideal, 12.7 V\nmeasured. No feedback: the duty alone sets Vout.","explain":true},
+    {"kind":"text","at":[27,10.5],"text":"WATCH: V SW is 12 V while M1 is on and -13 V while it is\noff. I L1 is a triangle between 0.45 A and 1.78 A. I D1 is\nthe falling half of it. V out is -12.74 V with 0.07 V of\nripple after about 10 ms. Start-up is violent: the empty\nC1 lets L1 current climb to 23 A in 0.3 ms, and V out\novershoots to -20 V at 0.7 ms before settling.\n\nTRY: set VG1 width to 3.5 us (35 %). V out falls to -6.8 V\n(ideal -12 V x 0.35 / 0.65 = -6.5 V) and L1 current drops\nto zero for part of each cycle.","explain":true},
+    {"kind":"text","at":[3.5,4],"text":"M1 connects 12 V to SW for 5.2 us\nof every 10 us (52 %). VG1 sits\nbetween the gate and SW, because\nM1's source moves with SW.","explain":true},
+    {"kind":"text","at":[12.5,-4.5],"text":"D1 lets L1's current pull\ncurrent out of the output\nnode when M1 is off, and\nkeeps C1 from discharging\nwhen M1 is on.","explain":true},
+    {"kind":"text","at":[15,13.3],"text":"L1 (47 uH) is the energy store. C1\n(220 uF) holds the negative output,\nwhich pushes 12.7 V / 24 ohm = 0.53\nA through RL.","explain":true}
   ]
 }

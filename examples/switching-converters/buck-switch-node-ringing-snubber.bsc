@@ -34,8 +34,10 @@
     {"label":"V drain","kind":"v","at":[12,9]}
   ],
   "graphics": [
-    {"kind":"text","at":[9,11],"text":"LP is the 20 nH loop\ninductance. M1 hard-\nswitches the 1 A of IL\nagainst D1 each\nmicrosecond.","explain":true},
-    {"kind":"text","at":[14,21],"text":"D1 is slow (tt 10 ns, 0.3\nnF): at turn-on LP and\nthat capacitance ring at\nabout 20 MHz, SW\novershoots to 21 V.","explain":true},
-    {"kind":"text","at":[22,11],"text":"RS 3.3 ohm and\nCS 1 nF damp the\nring (Z0 = 8\nohm). Open SN1\nto see it bare.","explain":true}
+    {"kind":"text","at":[30,9],"text":"WHAT IT DOES: shows why the switching node of a power\nconverter rings, and how a small resistor and capacitor (a\nsnubber) calm it down. M1 switches 1 A taken by the current\nsource IL, and D1 catches that current whenever M1 is off.\n\nHOW IT WORKS: while M1 is off, D1 carries the 1 A from ground\nto SW. When M1 turns on (at 110 ns), the current through LP\nstarts to climb, and D1 hands its current over to M1. But D1\nis slow: it still holds charge from conducting, so for a few\nnanoseconds it keeps conducting backwards, up to -2.8 A, and\nthe current in LP, M1's current, reaches 4.2 A, four times the\nload. Then D1's stored charge is gone, it shuts off suddenly,\nand LP, which still carries 3 A more than IL needs, pushes\nthat extra current into the capacitance at SW (D1's 0.3 nF and\nM1). SW is driven to 21 V, nearly twice the 12 V supply. LP\nand that capacitance then ring back and forth, each swing\nsmaller than the last as the loss in the parts takes the\nenergy. The snubber (RS 3.3 ohm and CS 1 nF) is a second\ncapacitor on SW, three times larger than D1's, in series with\na resistor. It takes the extra current, and RS burns the\nring's energy as heat instead of letting it go back and forth.","explain":true},
+    {"kind":"text","at":[30,25],"text":"WATCH: V sw peaks at 21 V, settles near 12 V within about 60\nns, and V drain peaks at 21 V too. At turn-off, V drain\novershoots to 22.7 V.\n\nTRY: click SN1 open (or set closed to 0). Nothing damps the\nring now: V sw peaks at 60 V, with ringing every 10 ns that is\nstill strong 70 ns later, and at turn-off V drain reaches 31\nV.","explain":true},
+    {"kind":"text","at":[9,10.5],"text":"LP is the 20 nH of\nwiring to M1. A\nchange in its current\nmakes a voltage.","explain":true},
+    {"kind":"text","at":[14,21],"text":"D1 is slow to switch\noff: it holds 10 ns of\ncharge. IL always draws\n1 A out of SW.","explain":true},
+    {"kind":"text","at":[17.5,3.5],"text":"SN1 connects the snubber, RS 3.3 ohm\nin series with CS 1 nF, to SW. Open it\nto see the ringing without it.","explain":true}
   ]
 }

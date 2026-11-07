@@ -32,8 +32,11 @@
     {"label":"I M2","kind":"i","part":"M2"}
   ],
   "graphics": [
-    {"kind":"text","at":[3,4],"text":"M1 is on 4.3 us of 10\nus. VG1 floats on SW.","explain":true},
-    {"kind":"text","at":[16,4],"text":"M2 turns on 100 ns\nafter M1 turns off\nand off 200 ns\nbefore M1 turns on\nagain.","explain":true},
-    {"kind":"text","at":[16,9],"text":"In the dead times\nthe body diode of\nM2 carries L1: SW\ndips just under 0\nV.","explain":true}
+    {"kind":"text","at":[29,-5],"text":"WHAT IT DOES: a buck converter that steps 12 V down to 5.14\nV like the basic one, but replaces the freewheel diode with\na second transistor (M2), so there is almost no voltage lost\nwhile the inductor current flows around the loop.\n\nHOW IT WORKS: M1 is on for 4.3 us of every 10 us. While it\nis on, SW is at 12 V, L1 sees 12 V minus Vout, and its\ncurrent ramps up from 0.71 A to 1.34 A. When M1 turns off,\nL1 keeps its current flowing, and it needs a path from\nground. The basic buck uses a diode, which drops about 0.7\nV: at 1 A that is 0.7 W of heat. Here M2 turns on and gives\nL1 a path with a drop of only 8 mV (1 A x its 10 milliohm\nresistance). Both transistors must never be on together, or\nthey would short the 12 V supply, so M2 waits 100 ns after\nM1 turns off and switches off 200 ns before M1 turns on\nagain. During those gaps, nothing is switched on, and the\ncurrent in L1 goes through the body diode inside M2, pulling\nSW 0.7 V below ground. Vout is about 12 V x 43 % = 5.16 V,\n5.14 V measured.","explain":true},
+    {"kind":"text","at":[29,9.5],"text":"WATCH: V SW is 12 V while M1 is on, about -0.008 V while M2\nis on, and dips to -0.7 V for the short dead times at each\nedge. I M2 is the falling half of I L1, which is a triangle\n0.71 A to 1.34 A. V out is 5.14 V with 20 mV of ripple.\n\nTRY: set VG2 v2 (its high level) to 0, so M2 never turns on\nand the body diode does the job. V out drops from 5.14 V to\n4.76 V, and the efficiency (output power over input power)\nfrom 98.7 % to 91.5 %.","explain":true},
+    {"kind":"text","at":[2.5,4.4],"text":"M1 is on 4.3 us\nof 10 us. VG1\nfloats on SW.","explain":true},
+    {"kind":"text","at":[16,4],"text":"M2 is the low-side\nswitch. VG2 turns\nit on 100 ns after\nM1 turns off and\noff 200 ns before\nM1 turns on again,\nso they never\noverlap.","explain":true},
+    {"kind":"text","at":[16,10.5],"text":"In the dead times\nthe body diode\ninside M2 carries\nL1's current: SW\ndips to -0.7 V.","explain":true},
+    {"kind":"text","at":[19.5,15.5],"text":"L1 (47 uH) and C1 (100 uF) smooth\nthe pulses. RL (5 ohm) draws 5.14\nV / 5 ohm = 1.03 A.","explain":true}
   ]
 }

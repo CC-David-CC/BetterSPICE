@@ -34,8 +34,9 @@
     {"label":"I L2","kind":"i","part":"L2"}
   ],
   "graphics": [
-    {"kind":"text","at":[1,15],"text":"M1 on 5.8 us of 10 us (58 %). L1 charges\nfrom V1 while C1 drives L2.","explain":true},
-    {"kind":"text","at":[11,-1],"text":"C1 (10 uF) averages Vin = 9 V.\nM1 off: L1 and L2 both feed D1,\noutput not inverted.","explain":true},
-    {"kind":"text","at":[17,15],"text":"Vout = Vin x D / (1 - D) = 12.4 V\nideal; 12.2 V in the run. Below 50 %\nduty the output is under Vin.","explain":true}
+    {"kind":"text","at":[2,-16],"text":"WHAT IT DOES: a SEPIC converter turns 9 V into 12.2 V without inverting the output. It\ncan step up or down.\n\nHOW IT WORKS: C1 sits between the switch node SW and L2 and settles at the input\nvoltage, 9 V on average. While M1 is on (5.8 us of 10 us), SW is at 0 V. L1 is across\nthe 9 V input, so its current ramps up 0.19 A to 1.25 A. L2's top end sits about 8.4 V\nbelow ground, held there by C1, so L2 is also across 9 V and ramps up as well, its\ncurrent flowing the other way (0.2 A to -0.8 A), taken out of C1. D1 is blocked, and C2\nsupplies the load. M1 carries the sum of both currents, 2 A at the peak. When M1 turns\noff, L1's current can't stop. It flows through C1 and D1 to the output, which pushes SW\nup to 21.5 V (Vin + Vout). Both inductors now deliver into D1 and the output, and ramp\ndown. Balancing the two ramps gives Vout = Vin x D / (1 - D): 9 V x 0.58 / 0.42 = 12.4 V\nideal, 12.2 V measured.\n\nWATCH: V SW is 0 V (on) or 21.5 V (off). I L1 rises and falls between 0.14 A and 1.29 A,\nand I L2 is a mirror triangle from -1.1 A to 0.07 A. V out is 12.2 V with 0.07 V ripple,\nonce settled (it overshoots to 19 V at 0.5 ms and takes several ms to come down).\n\nTRY: set VG1 width to 4 us (40 %). V out falls to 8.1 V, below the 9 V input, so it\nsteps down. The formula would say 6.0 V, but at this duty the inductor currents touch\nzero each cycle, which pushes the output up.","explain":true},
+    {"kind":"text","at":[2,15.5],"text":"M1 pulls SW to ground for 5.8 us\nof every 10 us (58 %). While it is\non, L1 stores energy from the 9 V\ninput.","explain":true},
+    {"kind":"text","at":[18,15.5],"text":"C1 (10 uF) passes energy from L1 to L2 and\nalso blocks DC, so the output isn't tied to\nthe input. D1 feeds the output only when M1\nis off.","explain":true},
+    {"kind":"text","at":[30,5.5],"text":"C2 holds the output steady\nand RL (24 ohm) draws 12.2\nV / 24 = 0.51 A.","explain":true}
   ]
 }

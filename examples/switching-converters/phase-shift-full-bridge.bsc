@@ -56,9 +56,10 @@
     {"label":"I leakage","kind":"i","part":"LK"}
   ],
   "graphics": [
-    {"kind":"text","at":[7,17],"text":"Left leg MA / MB: 50 % duty\neach, 10 us apart, VGA / VGB\nare floating gate drives.","explain":true},
-    {"kind":"text","at":[14,23],"text":"Right leg MC / MD: the same,\ndelayed by 3 us of 20 us =\n54 degrees. That delay is\nthe control.","explain":true},
-    {"kind":"text","at":[26,24],"text":"LK (5 uH) is the series\nleakage inductance. Power\nflows only while diagonal\nswitches overlap.","explain":true},
-    {"kind":"text","at":[35,9],"text":"D1 to D4 form a bridge rectifier into\nL1 and C1: 8.9 V into 10 ohm.","explain":true}
+    {"kind":"text","at":[26,29.2],"text":"WHAT IT DOES: turns 48 V into 8.9 V through a transformer, and sets the\noutput by shifting the timing of two half-bridges against each other\nrather than by changing a pulse width.\n\nHOW IT WORKS: each leg (MA/MB left, MC/MD right) swings its midpoint\nbetween 48 V and 0 V, on 9 us and off 9 us of each 20 us. The primary of\nT1, through LK, sits between the two midpoints. When MA and MD are on, the\nprimary sees +48 V. When MA and MC are both on, both ends are at 48 V and\nit sees 0 V. So the primary voltage runs +48 V, 0 V, -48 V, 0 V. Power\nmoves only in the +-48 V parts, 2 us of every 10 us here (the right leg\nlags by 3 us, less a 1 us gap between switches). During the 0 V parts LK's\ncurrent just coasts, falling from 1.7 A to 0.4 A. D1 to D4 rectify, and L1\nand C1 average the pulses: 48 V x 4 us / 20 us = 9.6 V ideal.\n\nWATCH: V left leg and V right leg are 48 V square waves, 3 us apart. I LK\nswings between +1.7 A and -1.7 A. V out is 8.92 V, and I L1 runs 0.17 A to\n1.62 A.\n\nTRY: set VGC delay to 5 us and VGD delay to 15 us (lag 5 us): V out rises\nto 17.8 V. With 1.5 us and 11.5 us it falls to 2.2 V.","explain":true},
+    {"kind":"text","at":[7,16.8],"text":"Left leg: MA connects its\nmidpoint to 48 V, MB to ground,\n10 us apart.","explain":true},
+    {"kind":"text","at":[14,22.5],"text":"Right leg: MC and MD do the\nsame, 3 us (54 degrees) later.\nThat lag is the control.","explain":true},
+    {"kind":"text","at":[26,23.8],"text":"LK (5 uH) is the leakage\ninductance in series with T1's\nprimary. It limits how fast\nthe current changes when the\nvoltage steps.","explain":true},
+    {"kind":"text","at":[38.7,12.9],"text":"D1 to D4 rectify. L1\nand C1 smooth the\npulses for RL (10\nohm).","explain":true}
   ]
 }
