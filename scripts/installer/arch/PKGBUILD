@@ -1,0 +1,86 @@
+# Maintainer: BetterSPICE
+#
+# BetterSPICE 0.2.0 (beta) for Arch Linux and derivatives (Manjaro, EndeavourOS, CachyOS, ...).
+#
+# Builds from source against Arch's own WebKitGTK 4.1, GTK 3 and ngspice (libngspice.so), and makes three packages:
+#
+#   betterspice          the desktop app, the `bspice` command line / MCP server, 644 examples, parts, the user manual
+#   betterspice-models   the vendor model library (/usr/share/betterspice/models, about 2.9 GB, 207,000 files)
+#   betterspice-full     nothing but dependencies on the two above: `pacman -U betterspice-full` pulls in everything
+#
+# Files next to this PKGBUILD:
+#   BetterSPICE-0.2.0-src.tar.gz                  the source (in the Arch folder of the installer)
+#   BetterSPICE-0.2.0-beta-Model-Library.zip      the model library (the installer's Model-Library folder; copy or link it here)
+#
+#   makepkg -s                       builds all three (about 25 minutes; needs internet for the Rust crates and npm packages)
+#   sudo pacman -U betterspice-0.2.0-1-x86_64.pkg.tar.zst betterspice-models-0.2.0-1-x86_64.pkg.tar.zst
+#
+# WEBKIT_DISABLE_DMABUF_RENDERER: the app sets it to 1 itself on Linux unless it is already set (src-tauri/src/lib.rs),
+# like every other Linux package of BetterSPICE; `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice` tries the DMA-BUF renderer.
+pkgbase=betterspice
+pkgname=(betterspice betterspice-models betterspice-full)
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='Live circuit simulator: native MNA engine, ngspice accurate runs, datasheet parts, AI control API (beta)'
+arch=(x86_64)
+license=(LicenseRef-proprietary)
+makedepends=(rust rust-wasm nodejs npm unzip pkgconf)
+options=(!lto !debug)
+source=("BetterSPICE-$pkgver-src.tar.gz"
+        "BetterSPICE-$pkgver-beta-Model-Library.zip")
+noextract=("BetterSPICE-$pkgver-beta-Model-Library.zip")
+sha256sums=('47921587498ad8c47933b64510cc9cb29545c8d537ceded998911586c0afbff4'
+            '389b27e5a7b93d82f76a1f8985fc4e426977987c45c8b557ba5fa2af0f2ec014')
+# the wasm-bindgen command line must match the wasm-bindgen crate in Cargo.lock exactly (Arch's package is one release behind)
+_wbver=0.2.129
+
+prepare() {
+  cd "BetterSPICE-$pkgver"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+  cargo install wasm-bindgen-cli --version "=$_wbver" --locked --root "$srcdir/wb"
+  (cd ui && npm ci --no-audit --no-fund)
+}
+
+build() {
+  cd "BetterSPICE-$pkgver"
+  export PATH="$srcdir/wb/bin:$PATH"
+  export CARGO_TARGET_DIR="$PWD/target"
+  # the WASM engine of the live view (scripts/build-wasm.sh does the same, but asks rustup for the wasm32 target;
+  # on Arch it comes from the rust-wasm package)
+  cargo build -p bs-wasm --target wasm32-unknown-unknown --release --locked --features engine
+  wasm-bindgen target/wasm32-unknown-unknown/release/bs_wasm.wasm --out-dir ui/src/engine/wasm/pkg --target web --typescript
+  node ui/node_modules/binaryen/bin/wasm-opt -O3 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext     --enable-mutable-globals --enable-reference-types --enable-multivalue     ui/src/engine/wasm/pkg/bs_wasm_bg.wasm -o ui/src/engine/wasm/pkg/bs_wasm_bg.wasm
+  # the Tauri app: runs `npm run build` (WASM engine + UI) and `cargo build --release --features custom-protocol`;
+  # --bundles deb only to get the installed file tree (usr/...), the .deb itself is not used
+  (cd src-tauri && ../ui/node_modules/.bin/tauri build --bundles deb)
+  # the bspice command line / MCP server
+  cargo build --release --locked -p bs-cli
+}
+
+package_betterspice() {
+  depends=(webkit2gtk-4.1 gtk3 libsoup3 openssl glib2 gcc-libs ngspice xdg-utils)
+  optdepends=('betterspice-models: the vendor SPICE models (or set BSPICE_MODELS to a folder holding catalog/ and library/)'
+              'wine: PSpice for TI, only for Cadence-encrypted TI models')
+  cd "BetterSPICE-$pkgver"
+  cp -a target/release/bundle/deb/BetterSPICE_*/data/usr "$pkgdir/usr"
+  install -Dm755 target/release/bspice "$pkgdir/usr/bin/bspice"
+  rm -rf "$pkgdir/usr/lib/BetterSPICE/vendor"
+  test -f "$pkgdir/usr/bin/betterspice"
+  test -f "$pkgdir/usr/share/mime/packages/betterspice.xml"
+  test -d "$pkgdir/usr/lib/BetterSPICE/examples"
+}
+
+package_betterspice-models() {
+  pkgdesc='BetterSPICE Model library: vendor SPICE models for the BetterSPICE catalog'
+  depends=(betterspice)
+  # 207,000 data files: makepkg's per-file strip / docs / purge passes would take over an hour and have nothing to do
+  options=(!strip !debug !lto !docs !libtool !staticlibs !emptydirs !zipman !purge)
+  install -d "$pkgdir/usr/share/betterspice"
+  unzip -q "$srcdir/BetterSPICE-$pkgver-beta-Model-Library.zip" -d "$pkgdir/usr/share/betterspice"
+  test -f "$pkgdir/usr/share/betterspice/models/catalog/categories.json"
+}
+
+package_betterspice-full() {
+  pkgdesc='BetterSPICE with the vendor model library (installs betterspice and betterspice-models)'
+  depends=("betterspice=$pkgver" "betterspice-models=$pkgver")
+}

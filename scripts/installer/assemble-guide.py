@@ -62,6 +62,9 @@ NOTES = {
     'PSpice-For-TI_setup.exe': "TI's installer (Cadence-encrypted models only)",
     'betterspice-flake-0.2.0.tar.gz': 'NixOS: the flake (source + nix/), build with nix', 'closure-x86_64-linux.nar.zst': 'NixOS: prebuilt betterspice-full (nix-store --import)',
     'STORE-PATHS.txt': 'NixOS: the store paths in the closure', 'run-betterspice-nixos.sh': 'NixOS: run the Full AppImage with appimage-run',
+    'betterspice-0.2.0-1-x86_64.pkg.tar.zst': 'Arch: the app (pacman -U)', 'betterspice-models-0.2.0-1-x86_64.pkg.tar.zst': 'Arch: the vendor model library',
+    'betterspice-full-0.2.0-1-x86_64.pkg.tar.zst': 'Arch: meta package, installs the other two', 'PKGBUILD': 'Arch: rebuild the three packages (makepkg -s)',
+    'BetterSPICE-0.2.0-src.tar.gz': 'Arch: the source the PKGBUILD builds', 'README.md': 'steps for this system',
 }
 
 

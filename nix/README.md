@@ -17,8 +17,8 @@ All of them: the desktop entry with the BetterSPICE icon, the file types `.bsc` 
 
 | File | Use |
 |---|---|
-| `betterspice-flake-0.2.0.tar.gz` (30 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
-| `betterspice-full-closure-x86_64-linux.nar.zst` (844 MB; 192 store paths, 3.9 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
+| `betterspice-flake-0.2.0.tar.gz` (41 MB) | the flake: BetterSPICE's source with `flake.nix`, `flake.lock`, `default.nix` and `nix/` |
+| `betterspice-full-closure-x86_64-linux.nar.zst` (868 MB; 192 store paths, 4.2 GB unpacked) | the built `betterspice-full` and everything it needs (glibc, WebKitGTK, ngspice, the model library), made with `nix-store --export` and compressed with zstd: import it and nothing is built |
 | `STORE-PATHS.txt` | the three package paths in that closure (full, app, models) |
 | `run-betterspice-nixos.sh` | fallback: runs the Full AppImage through `appimage-run` |
 | `README.md` | this file |
@@ -165,17 +165,26 @@ libraries, so the native package above is the better choice for the GPU.
 The app's log is `~/.config/BetterSPICE/betterspice.log` (startup times, errors); starting `betterspice` from a
 terminal also shows WebKitGTK's own messages.
 
-## How it was tested (31 October 2026, WSL Ubuntu 24.04, Nix 2.35.4 single-user, nixpkgs nixos-unstable 1c89083e)
+## How it was tested (7 November 2026, WSL, Nix 2.35.4 single-user as root, sandbox on, nixpkgs nixos-unstable 1c89083e)
 
-- `nix build .#betterspice-full` from this tarball in an empty folder: built wasm, UI, app (about 16 minutes with
-  2 cores); the same store paths come out of `nix-build -A betterspice-full` (default.nix).
-- `bspice`: 531 examples listed; an example simulated (`bspice tran`); XSPICE code model (`gain`) loads in nixpkgs'
-  ngspice 45; the TI TLV9062 vendor circuit simulated through `bspice mcp` with the model library: same waveform as the
-  Ubuntu .deb (ngspice 47). `betterspice` without the library reports the missing library, as it should.
-- The app on a virtual display (Xvfb, software Mesa from nixpkgs linked as `/run/opengl-driver`, as NixOS does): the
-  window loads, WebKitGTK's web process runs with `WEBKIT_DISABLE_DMABUF_RENDERER=1` (or `=0` when set), the control
-  API lists the examples and simulates the vendor circuit in the app. Without `/run/opengl-driver` the web process
-  stops with `EGL_BAD_PARAMETER`.
-- Not tested here: a real GPU, Wayland, NVIDIA, and NixOS itself. Check on the NixOS machine: the window opens, the
-  scope animates smoothly, `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice` (does native DMA-BUF work?), double-click a
-  `.bsc` file, F1 opens the manual.
+- `nix build .#betterspice-full` from this tarball in an empty folder: wasm (2 min), UI, app and the model library
+  package built in about 15 minutes (4 cores, one job). Store paths: see `STORE-PATHS.txt`.
+- `bspice`: `bspice 0.2.0 (engine: linked)`; 644 examples listed; an example simulated; the XSPICE `gain` code model
+  loads in nixpkgs' ngspice 45 (V(out) = 3.0 V from 1.5 V); the TI TLV9062 vendor follower simulated through
+  `bspice mcp` with the model library: V(OUT) = 1.00011272134821 V, against 1.00011272134857 V on Windows and in the
+  Ubuntu / Arch packages (ngspice 47): a difference of 3.5e-13 V.
+- The app on a virtual display (Xvfb, nixpkgs' Mesa linked as `/run/opengl-driver`, as `hardware.graphics.enable`
+  does): the window loads with the welcome card of the guided tours, WebKitGTK's web process runs with
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1`, the control API lists 644 examples, simulates one, and simulates the vendor
+  circuit in the app; F1 opens the in-app guide; "Start Quick intro" starts the 8-step tour. Without
+  `/run/opengl-driver` the window opens but no page is connected (the EGL error described above).
+- The prebuilt closure: `zstd -t` passes; imported with `zstd -dc ... | nix-store --import` into an **empty** Nix store
+  on a second, clean Arch install (192 paths, `nix-store --verify-path` ok); `nix profile add` of the full path then
+  ran `bspice` (644 examples, same vendor result). `nix build .#betterspice-full` from the unchanged flake in that
+  store finished in 25 seconds with the same output path and built nothing.
+- `run-betterspice-nixos.sh` with a stand-in `appimage-run`: it gets the AppImage next to it or one folder up and
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1`; a user's `=0` is kept; a missing AppImage gives a clear message and exit 1.
+- Not tested here: a real GPU, Wayland, NVIDIA, NixOS itself (the tests ran on Arch Linux with Nix installed from its
+  package) and the AppImage under a real `appimage-run`. Check on the NixOS machine: the window opens, the scope
+  animates smoothly, `WEBKIT_DISABLE_DMABUF_RENDERER=0 betterspice` (does native DMA-BUF work?), double-click a
+  `.bsc` file, F1.
