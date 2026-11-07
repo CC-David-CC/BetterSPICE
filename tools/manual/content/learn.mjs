@@ -319,6 +319,48 @@ ${tbl(['You see', 'It means'], [
 <p>Every area is described in detail in ${ref('window')}.</p>
 `;
 
+
+// ------------------------------------------------------------------ the guided tours
+const tours = () => `
+<p class="lead">BetterSPICE teaches itself on a practice circuit. The <b>Quick intro</b> takes about two minutes; the <b>Full tour</b> goes through every part of the app, a chapter at a time. Both ask you to do the thing, with your own mouse and keys.</p>
+<h3>Start a tour</h3>
+<p>The first time BetterSPICE opens on a computer, a welcome card offers both. It shows once. <b>Not now</b> closes it and says where the tours are. They are always under <b>Help</b>: <b>Quick intro</b> and <b>Full tour</b>. The command palette (${k('Ctrl+K')}) finds them too: type <code>tour</code>.</p>
+<h3>What a step looks like</h3>
+<p>The window dims and turns gray everywhere except the part the step is about, which stays at full brightness inside a thin orange outline. A card sits beside it, never on top of it, with a pointer to the thing, a title, a sentence or two, <b>Step N of M</b> and a progress bar. The spotlight follows the real element when you resize the window or open a pane.</p>
+${tbl(['On the card', 'What it does'], [
+  ['<b>Next</b> and <b>Back</b>', 'Move one step on or back. The first step has no Back. ' + k('→') + ' or ' + k('Enter') + ' is Next and ' + k('←') + ' is Back, on a step you only read.'],
+  ['<b>Try it</b> steps', 'Wait for you. The card says <b>Waiting for you</b> until the change is really there (a part placed, a wire joining two pins, a probe added, a run started), then <b>Done</b> and Next. While it waits, only the highlighted area answers clicks.'],
+  ['<b>Do it for me</b>', 'Makes the same change itself, so you can see it done. Ctrl+Z takes it back like any edit.'],
+  ['<b>Skip step</b>', 'Goes on without doing it. Later steps put in what they need themselves, so nothing gets stuck.'],
+  ['<b>Not quite</b>', 'A short correction when you did something else, for example placed a different part.'],
+  ['<b>Skip tutorial</b> or ' + k('Esc'), 'Asks <b>Leave the tour?</b>. ' + k('Esc') + ' first closes a menu, a dialog or a tool you have open, then asks.'],
+])}
+<h3>Your own work is not touched</h3>
+${bullets([
+  'The tour works in its own tab, <b>Practice circuit</b>. Your circuits stay in their tabs, with their unsaved edits, undo history, selection and view, exactly as they were.',
+  'The practice circuit is never saved, never autosaved and never counted as unsaved changes, so closing the window in the middle of a tour asks nothing and leaves nothing behind.',
+  'What the tour changes in the window (the view, hidden panes, the dock tab, run or pause, the timebase, the library search) is put back when it ends.',
+])}
+<h3>The Quick intro</h3>
+<p>Eight steps: find parts in the library, place a resistor (${k('R')}), wire it in, close the loop, add a probe (${k('P')}), run it and read the scope (${k('Space')}, ${k('1')} to ${k('4')}), change a value while it runs, and where to come back to.</p>
+<h3>The Full tour</h3>
+<p>Eleven chapters, listed when you start it. Pick any chapter; the list ticks the ones you finished and <b>Continue</b> takes you back to the step you left, even after you close the app.</p>
+${tbl(['Chapter', 'Covers'], [
+  ['1 The window', 'Menus, toolbar, library, sheet, inspector, dock, the command palette.'],
+  ['2 Drawing and editing', 'Place, move, rotate, name nets, undo, copy and delete.'],
+  ['3 Parts and the library', 'Search, vendor filters, My parts, the Part Wizard, family keys.'],
+  ['4 Models', 'Vendor models, the <b>≠ datasheet</b> note, Assign model, Edit a copy of a model, Quick model.'],
+  ['5 Live simulation and the inspector', 'Pause and step, the timebase, changing a part while it runs, colours and current dots.'],
+  ['6 Probes, scopes and the dock', 'Probes, trace chips, a second scope, the Bode and FFT tabs.'],
+  ['7 Simulate and analysis', 'F5 transient, F7 AC sweep, the other analyses, the Analysis view.'],
+  ['8 Sheets, subcircuits and modules', 'Create a module, open it, the pin window, the Monitor, back up.'],
+  ['9 Digital, control and MCU', 'Gates, the logic analyzer, the Console, controllers.'],
+  ['10 Reports, export and import', 'The report, image and netlist export, KiCad and EasyEDA Pro import.'],
+  ['11 Examples, AI agents and help', 'The examples, working with an AI agent, the shortcut list, Help.'],
+])}
+${tip('Where the steps live.', 'The tours are data in <code>ui/src/tutorial/steps-quick.ts</code> and <code>steps-full.ts</code>: a step names what it points at, what it waits for and what to say. <code>tools/qa/tutorial.mjs</code> does every step with the real mouse and keyboard.')}
+`;
+
 export const LEARN = { id: 'p1', roman: 'I', title: 'Learn', tab: 'Learn', blurb: 'Install, a guided first circuit in two parts, a vendor model, a part of your own, and how BetterSPICE thinks. Read it in order once.', chapters: [
   { key: 'install', title: 'Install and start', kind: 'howto', body: install },
   { key: 't1', title: 'Tutorial 1: Draw an RC filter and watch it run', short: 'Tutorial 1', kind: 'tutorial', body: t1, indexHeadings: false },
@@ -327,4 +369,5 @@ export const LEARN = { id: 'p1', roman: 'I', title: 'Learn', tab: 'Learn', blurb
   { key: 't4', title: 'Tutorial 4: Make a part with the Part Wizard', short: 'Tutorial 4', kind: 'tutorial', body: t4, indexHeadings: false },
   { key: 'concepts', title: 'How BetterSPICE thinks', kind: 'explanation', body: concepts },
   { key: 'tour', title: 'A tour of the window', kind: 'explanation', body: tour },
+  { key: 'tours', title: 'The guided tours', kind: 'explanation', body: tours },
 ] };

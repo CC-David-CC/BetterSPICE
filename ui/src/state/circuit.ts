@@ -820,8 +820,13 @@ function setExample(id: number, on: boolean) {
 /** The active tab holds an opened example (named by its title, "example" instead of "saved"; Save asks where). */
 export function markExample() { setExample(activeDoc.peek(), true); }
 
+/** Tabs of the guided tour's practice circuit (tutorial/practice.ts): never shown as unsaved, never autosaved, so closing
+ *  the window mid-tour neither asks nor leaves a recovery copy. */
+const practiceTabs = new Set<number>();
+export function markPractice(id: number, on: boolean) { if (on) practiceTabs.add(id); else practiceTabs.delete(id); refreshTabInfo(); }
+
 function refreshTabInfo() {
-  const id = activeDoc.peek(), t = titleOf(filePath.peek(), root.peek()), d = dirty.peek(), p = filePath.peek(), nm = root.peek().name || 'untitled';
+  const id = activeDoc.peek(), t = titleOf(filePath.peek(), root.peek()), d = dirty.peek() && !practiceTabs.has(activeDoc.peek()), p = filePath.peek(), nm = root.peek().name || 'untitled';
   const list = docs.peek();
   const cur = list.find(x => x.id === id);
   if (cur && cur.title === t && cur.dirty === d && cur.path === p && cur.name === nm) return;
@@ -868,6 +873,7 @@ export function dirtyDocs(): { title: string; path: string | null; text: string;
     out.push({ title, path, text: serialize(r, true), ...(sheetFiles.length ? { sheetFiles } : {}) });
   };
   for (const t of docs.peek()) {
+    if (practiceTabs.has(t.id)) continue;
     if (t.id === activeDoc.peek()) { if (dirty.peek()) entry(t.title, filePath.peek(), root.peek()); continue; }
     const st = tabStates.get(t.id);
     if (st?.dirty) entry(t.title, st.file, st.root, st.sheetFiles);

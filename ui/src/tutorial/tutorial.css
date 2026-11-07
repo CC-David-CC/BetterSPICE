@@ -1,0 +1,102 @@
+/* Guided tours: the dimmed window with the target cut out, the step card, the chooser cards. Approved look: the
+ * tutorial mockups of 7 November (project notes). Tokens only; flat; no shadows. */
+.tut-root { position: fixed; inset: 0; z-index: 500; font-family: var(--font-sans); color: var(--text); pointer-events: none; -webkit-font-smoothing: antialiased; }
+.tut-dim { position: absolute; inset: 0; pointer-events: auto; background: rgba(6, 6, 6, .5); backdrop-filter: grayscale(1) brightness(.5) contrast(.9); }
+:root[data-ground="light"] .tut-dim { background: rgba(12, 12, 12, .46); backdrop-filter: grayscale(1) brightness(.6) contrast(.92); }
+.tut-dim.plain { background: rgba(6, 6, 6, .62); }
+.tut-shield { position: absolute; pointer-events: auto; }
+.tut-ring { position: absolute; border: 1.5px solid var(--accent); border-radius: 2px; pointer-events: none; }
+.tut-ring::after { content: ""; position: absolute; inset: -5px; border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); border-radius: 3px; }
+.tut-ring.ok { border-color: var(--ok); }
+.tut-ring.ok::after { border-color: color-mix(in srgb, var(--ok) 38%, transparent); }
+.tut-cues { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.tut-spot { fill: color-mix(in srgb, var(--accent) 9%, transparent); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 4; animation: tutPulse 1200ms ease-in-out infinite; }
+.tut-flow { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 7 5; stroke-linecap: square; animation: tutFlow 900ms linear infinite; }
+.tut-pinring { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: 2; }
+@keyframes tutPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes tutFlow { to { stroke-dashoffset: -12; } }
+.tut-tag { position: absolute; height: 20px; padding: 0 8px; display: inline-flex; align-items: center; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; border-radius: 2px; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
+
+.tut-card { position: absolute; width: 344px; background: var(--surface); border: 1px solid var(--rule); border-top: 2px solid var(--accent); pointer-events: auto; display: flex; flex-direction: column; outline: none; }
+.tut-card.shake { animation: tutShake 300ms ease-in-out; }
+@keyframes tutShake { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.tut-notch { position: absolute; width: 16px; height: 9px; pointer-events: none; z-index: 2; overflow: visible; }
+.tut-notch path { stroke-width: 1; shape-rendering: geometricPrecision; }
+.tut-h { display: flex; align-items: center; gap: 10px; padding: 14px 18px 0; min-height: 32px; }
+.tut-pill { margin-left: auto; height: 18px; padding: 0 8px; border: 1px solid var(--accent); color: var(--accent-text); border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; display: inline-flex; align-items: center; white-space: nowrap; }
+.tut-pill.ok { border-color: var(--ok); color: var(--ok); }
+.tut-t { margin: 6px 18px 0; font-size: 19px; line-height: 1.2; font-weight: 700; }
+.tut-b { margin: 8px 18px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.tut-b b { color: var(--text); font-weight: 600; }
+.tut-b kbd, .tut-st kbd, .tut-pts kbd { vertical-align: 1px; }
+.tut-pts { margin: 10px 18px 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.tut-pts li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.tut-pts li b { color: var(--text); font-weight: 600; }
+.tut-pts .n { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.tut-st { margin: 12px 18px 0; padding: 9px 12px; background: var(--ground); border: 1px solid var(--rule); border-left: 2px solid var(--accent); display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
+.tut-st.done { border-left-color: var(--ok); }
+.tut-st.hint { border-left-color: var(--warn); }
+.tut-st b.h { display: block; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.tut-st .s { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.tut-st .s b { color: var(--text); font-weight: 600; }
+.tut-st svg { margin-top: 1px; }
+.tut-st .acts { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.tut-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin: 5px 5px; animation: tutPulse 1200ms ease-in-out infinite; }
+.tut-f { margin-top: 14px; padding: 0 18px 14px; }
+.tut-prog { height: 2px; background: var(--rule); position: relative; }
+.tut-prog i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+.tut-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.tut-count { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tut-row .grow { flex: 1; }
+.tut-quiet { background: none; border: 0; padding: 0 2px; height: 28px; color: var(--muted); font-size: 12px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.tut-quiet:hover { color: var(--text); }
+.tut-ask { margin: 12px 18px 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* the chooser cards (first open, chapter list) */
+.tut-ctr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: calc(100vh - 24px); overflow: auto; }
+.tut-wel { width: min(700px, calc(100vw - 24px)); }
+.tut-wel .tut-h { padding-top: 20px; }
+.tut-wel h1 { margin: 8px 28px 0; font-size: 26px; line-height: 1.15; font-weight: 700; }
+.tut-wel .lead { margin: 10px 28px 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.tut-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 22px 28px 0; }
+@media (max-width: 720px) { .tut-opts { grid-template-columns: 1fr; } }
+.tut-opt { border: 1px solid var(--rule); background: var(--ground); padding: 16px; display: flex; flex-direction: column; gap: 8px; border-radius: 2px; }
+.tut-opt.rec { border-color: var(--accent); }
+.tut-opt .top { display: flex; align-items: center; gap: 10px; }
+.tut-opt h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.tut-opt .meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.tut-opt p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); flex: 1; }
+.tut-opt .btn2 { justify-content: center; margin-top: 6px; }
+.tut-chip { height: 20px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tut-chip.acc { border-color: var(--accent); color: var(--accent-text); }
+.tut-wf { display: flex; align-items: center; gap: 14px; margin: 18px 28px 0; padding: 12px 0 18px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 12.5px; }
+.tut-wf .grow { flex: 1; }
+.tut-wf b { color: var(--text); font-weight: 600; }
+
+.tut-chap { width: min(720px, calc(100vw - 24px)); display: grid; grid-template-columns: 1.18fr 1fr; }
+@media (max-width: 760px) { .tut-chap { grid-template-columns: 1fr; } .tut-side { border-left: 0 !important; border-top: 1px solid var(--rule); } }
+.tut-chap .tut-t { font-size: 22px; }
+.tut-chap ol { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.tut-chap li { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; padding: 0; border-bottom: 1px solid var(--rule); }
+.tut-chap li > button { all: unset; display: contents; }
+.tut-chap li .row { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; padding: 7px 18px; grid-column: 1 / -1; cursor: pointer; }
+.tut-chap li .row:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.tut-chap li .row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.tut-chap li.cur .row { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+.tut-chap li b { display: block; font-size: 13px; font-weight: 600; }
+.tut-chap li small { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+.tut-chap li .m { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.tut-chap li.done b { color: var(--muted); }
+.tut-tick { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--faint); display: flex; align-items: center; justify-content: center; color: var(--on-accent); }
+.tut-tick.done { background: var(--accent); border-color: var(--accent); }
+.tut-tick.cur { border-color: var(--accent); }
+.tut-tick.cur::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.tut-side { border-left: 1px solid var(--rule); display: flex; flex-direction: column; }
+.tut-side .blk { padding: 14px 20px 0; }
+.tut-side p { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.tut-side ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.tut-side ul li { display: grid; grid-template-columns: 14px 1fr; gap: 8px; padding: 0; border: 0; align-items: start; }
+.tut-stat { display: flex; gap: 18px; margin-top: 10px; }
+.tut-stat div { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tut-stat b { display: block; font-size: 22px; letter-spacing: 0; color: var(--text); font-variant-numeric: tabular-nums; font-weight: 700; text-transform: none; }
+.tut-side .tut-f { margin-top: auto; padding-top: 16px; }

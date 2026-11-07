@@ -3,6 +3,8 @@ import { render } from 'preact';
 import './styles/tokens.css';
 import { App } from './shell/App';
 import './agent/bridge'; // AI control API bridge (AG2): lets agents drive this UI
+import { installTutorial } from './tutorial'; // Help > Quick intro / Full tour and the first-open welcome
+import './tutorial/tutorial.css';
 
 // No browser / WebView2 context menu (the white "Back, Reload, Inspect" popup): the app has its own menus. On Windows
 // contextmenu fires after mouseup, by which time our menu may already be under the cursor, so this must be global.
@@ -14,3 +16,4 @@ document.addEventListener('contextmenu', e => {
 }, true);
 
 render(<App />, document.getElementById('app')!);
+installTutorial();
