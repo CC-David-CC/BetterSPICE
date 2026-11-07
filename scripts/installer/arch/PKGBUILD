@@ -10,7 +10,7 @@
 #
 # Files next to this PKGBUILD:
 #   BetterSPICE-0.2.1-src.tar.gz                  the source (in the Arch folder of the installer)
-#   BetterSPICE-0.2.1-Model-Library.zip      the model library (the installer's Model-Library folder; copy or link it here)
+#   BetterSPICE-0.2.1-Model-Library.zip  the model library (the installer's Model-Library folder; copy or link it here)
 #
 #   makepkg -s                       builds all three (about 25 minutes; needs internet for the Rust crates and npm packages)
 #   sudo pacman -U betterspice-0.2.1-1-x86_64.pkg.tar.zst betterspice-models-0.2.1-1-x86_64.pkg.tar.zst
@@ -27,9 +27,9 @@ license=(LicenseRef-proprietary)
 makedepends=(rust rust-wasm nodejs npm unzip pkgconf)
 options=(!lto !debug)
 source=("BetterSPICE-$pkgver-src.tar.gz"
-        "BetterSPICE-$pkgver-beta-Model-Library.zip")
-noextract=("BetterSPICE-$pkgver-beta-Model-Library.zip")
-sha256sums=('47921587498ad8c47933b64510cc9cb29545c8d537ceded998911586c0afbff4'
+        "BetterSPICE-$pkgver-Model-Library.zip")
+noextract=("BetterSPICE-$pkgver-Model-Library.zip")
+sha256sums=('dae830a732962710441cf76dc3c6f310e062db9bd9e2402d2da73ce96d033074'
             '389b27e5a7b93d82f76a1f8985fc4e426977987c45c8b557ba5fa2af0f2ec014')
 # the wasm-bindgen command line must match the wasm-bindgen crate in Cargo.lock exactly (Arch's package is one release behind)
 _wbver=0.2.129
@@ -51,8 +51,9 @@ build() {
   wasm-bindgen target/wasm32-unknown-unknown/release/bs_wasm.wasm --out-dir ui/src/engine/wasm/pkg --target web --typescript
   node ui/node_modules/binaryen/bin/wasm-opt -O3 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext     --enable-mutable-globals --enable-reference-types --enable-multivalue     ui/src/engine/wasm/pkg/bs_wasm_bg.wasm -o ui/src/engine/wasm/pkg/bs_wasm_bg.wasm
   # the Tauri app: runs `npm run build` (WASM engine + UI) and `cargo build --release --features custom-protocol`;
-  # --bundles deb only to get the installed file tree (usr/...), the .deb itself is not used
-  (cd src-tauri && ../ui/node_modules/.bin/tauri build --bundles deb)
+  # --bundles deb only to get the installed file tree (usr/...), the .deb itself is not used;
+  # tauri.update.json adds target/update-stage/update.json (in the source tarball: the repository, no token) beside the app
+  (cd src-tauri && ../ui/node_modules/.bin/tauri build --bundles deb --config tauri.update.json)
   # the bspice command line / MCP server
   cargo build --release --locked -p bs-cli
 }
@@ -76,7 +77,7 @@ package_betterspice-models() {
   # 207,000 data files: makepkg's per-file strip / docs / purge passes would take over an hour and have nothing to do
   options=(!strip !debug !lto !docs !libtool !staticlibs !emptydirs !zipman !purge)
   install -d "$pkgdir/usr/share/betterspice"
-  unzip -q "$srcdir/BetterSPICE-$pkgver-beta-Model-Library.zip" -d "$pkgdir/usr/share/betterspice"
+  unzip -q "$srcdir/BetterSPICE-$pkgver-Model-Library.zip" -d "$pkgdir/usr/share/betterspice"
   test -f "$pkgdir/usr/share/betterspice/models/catalog/categories.json"
 }
 
