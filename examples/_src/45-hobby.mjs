@@ -40,6 +40,7 @@ export default function (def0) {
     astable(L, 'A', [34, 24], 'CLK', { r1: 1000, r2: 100000, c: 1e-6 });
     const n = { clk: 'CLK', clk_inh: 'GND', rst: 'GND', vdd: 'VCC', vss: 'GND' };
     for (let i = 0; i < 10; i++) n['q' + i] = 'Q' + i;
+    n.co = 'CO'; // the carry-out is not used: a name on it says so and keeps it from being reported as unconnected
     L.logic('U2', '4017', [64, 28], n);
     for (let i = 0; i < 10; i++) L.ledh('D' + i, 74, 14 + i * 3.4 | 0, 'Q' + i, ['red', 'yellow', 'green', 'blue', 'orange'][i % 5], 680);
     probes(L, 'CLK', ...Array.from({ length: 10 }, (_, i) => 'Q' + i));
