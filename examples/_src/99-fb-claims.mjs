@@ -10,6 +10,8 @@ const is = (R, net, t0, t1, key, want, tol, what = `${net} ${key}`) => {
 const val = (R, g, want, tol, what) => { R.logs.push(`${what} = ${g.toPrecision(4)} (want ${want} +- ${tol})`); return Math.abs(g - want) <= tol ? [] : [`${what}: ${g.toPrecision(4)}, expected ${want} +- ${tol}`]; };
 
 export const checks = {
+  // 3.3 V lines: (3.3 - 1.9 - 0.2 buffer) / 330 = 3.6 mA in the lit LED; two LEDs in series (about 3.8 V) cannot conduct: every other LED below 20 uA
+  'charlieplexing-3-pins-6-leds': R => R.each(1 / 6000, 6, (t) => { const i = [[0, 1], [1, 0], [0, 2], [2, 0], [1, 2], [2, 1]].map(([a, b]) => R.v(`I(D${a}${b})`, t)); const on = i.filter(x => x > 2e-3).length, ghost = Math.max(...i.filter(x => x <= 2e-3)); return on === 1 && ghost < 2e-5 ? undefined : `${on} LEDs on, largest other current ${ghost}`; }, { phase: 0.5, t0: 0.4e-3 }),
   // 1 V / 10 k = 0.1 mA into 10 nF for 0.5 ms: 5 V peak to peak, centred on 0 from the first cycle (C1 starts at -2.5 V)
   'integrator': R => [...is(R, 'VOUT', 0, 2e-3, 'pp', 5.0, 0.15, 'triangle peak to peak, first 2 ms'), ...is(R, 'VOUT', 8e-3, 1e-2, 'mean', 0, 0.1, 'triangle mean')],
 };

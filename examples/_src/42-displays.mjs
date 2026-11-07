@@ -17,10 +17,10 @@ fn step(s, t, ain) {
   s.n += 1;
 }`;
   def({ slug: 'charlieplexing-3-pins-6-leds', category: cat, name: 'Charlieplexing: 3 pins drive 6 LEDs',
-    description: 'Charlieplexing uses three-state outputs to light n(n−1) LEDs from n pins: three lines carry six LEDs, one in each direction between every pair. For each step one line is driven high, one low and the third is switched to high impedance by its tri-state buffer, so exactly one LED conducts. A controller steps through all six at 6 kHz (the eye sees them all lit).',
+    description: 'Charlieplexing uses three-state outputs to light n(n−1) LEDs from n pins: three lines carry six LEDs, one in each direction between every pair. For each step one line is driven high, one low and the third is switched to high impedance by its tri-state buffer, so exactly one LED conducts. The lines swing 3.3 V on purpose: the released line floats, and two LEDs in series through it (about 2 V each) would conduct a ghost current of 0.5 to 0.9 mA from 5 V, but not from 3.3 V (about 1 µA here). A controller steps through all six at 6 kHz (the eye sees them all lit).',
     sim: sim(1.2e-3, 1.2e-4, 5e-7) }, L => {
-    L.sym('U1', 'ctrl', [20, 24], 'r', { inputs: 1, outputs: 6, fs: 6000, vhi: 5, vref: 5, code: charlieCode }, undefined, ['GND', 'D0', 'D1', 'D2', 'E0', 'E1', 'E2', 'GND']);
-    for (let i = 0; i < 3; i++) L.gate('T' + i, 'tri_buf', [40, 14 + i * 12], ['D' + i, 'E' + i, 'L' + i]);
+    L.sym('U1', 'ctrl', [20, 24], 'r', { inputs: 1, outputs: 6, fs: 6000, vhi: 3.3, vref: 3.3, code: charlieCode }, undefined, ['GND', 'D0', 'D1', 'D2', 'E0', 'E1', 'E2', 'GND']);
+    for (let i = 0; i < 3; i++) L.gate('T' + i, 'tri_buf', [40, 14 + i * 12], ['D' + i, 'E' + i, 'L' + i], { vcc: 3.3 });
     const pairs = [[0, 1], [1, 0], [0, 2], [2, 0], [1, 2], [2, 1]];
     pairs.forEach(([a, b], i) => {
       const x = 56 + (i % 3) * 14, y = 12 + Math.floor(i / 3) * 12;
