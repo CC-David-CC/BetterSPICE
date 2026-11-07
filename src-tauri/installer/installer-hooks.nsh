@@ -19,6 +19,39 @@
 !define BS_TI_URL "https://www.ti.com/tool/PSPICE-FOR-TI"
 !define BS_PSPICE_EXE "C:\Cadence\PSpiceTI\tools\bin\pspice.exe"
 
+; ---- Full installer: the vendor model library. bs-unzip (crates/bs-unzip), not Windows' tar.exe: tar skips the names that
+; don't fit the PC's code page and the paths over 260 characters. A macro of its own so that
+; scripts/installer/qa/full-hook-test.nsi can run this code without touching shortcuts or file types.
+!macro BS_UNPACK_MODELS
+  ${If} ${FileExists} "$INSTDIR\models.zip"
+    DetailPrint "Unpacking the vendor model library into $INSTDIR\models (2.8 GB, a few minutes)..."
+    ; rd with the \\?\ prefix: some vendor files are deeper than MAX_PATH (RMDir /r stops at them)
+    nsExec::Exec 'cmd.exe /c rd /s /q "\\?\$INSTDIR\models"'
+    Pop $0
+    nsExec::ExecToLog '"$INSTDIR\bs-unzip.exe" "$INSTDIR\models.zip" "$INSTDIR"'
+    Pop $0
+    Delete "$INSTDIR\models.zip"
+    Delete "$INSTDIR\bs-unzip.exe"
+    ${If} ${FileExists} "$INSTDIR\models\catalog\categories.json"
+      ; marks the library as part of this install: the uninstaller removes it (never one from the separate setup)
+      FileOpen $1 "$INSTDIR\models\.installed-with-betterspice" w
+      FileWrite $1 "BetterSPICE ${VERSION} Full setup"
+      FileClose $1
+      ${If} $0 == 0
+        DetailPrint "Vendor model library installed"
+      ${Else}
+        DetailPrint "Some model files could not be unpacked (code $0): they are listed above"
+        IfSilent +2
+        MessageBox MB_ICONEXCLAMATION "Some files of the vendor model library could not be unpacked (code $0): the log of this setup lists them. Parts that use them cannot run in Simulate. Check the free disk space (about 3 GB) and run the setup again."
+      ${EndIf}
+    ${Else}
+      DetailPrint "Unpacking the model library failed (code $0): check the free disk space and run the setup again"
+      IfSilent +2
+      MessageBox MB_ICONEXCLAMATION "The vendor model library could not be unpacked (code $0). BetterSPICE works without it, but vendor parts from the library cannot run in Simulate. Check the free disk space (about 3 GB) and run the setup again."
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   ; one icon per file type (the app's icon stays on the shortcuts and the window)
   WriteRegStr SHCTX "Software\Classes\BetterSPICE circuit\DefaultIcon" "" "$INSTDIR\icons\filetypes\bsc.ico"
@@ -46,30 +79,7 @@
     ${EndIf}
   ${EndIf}
 
-  ; ---- Full installer: the vendor model library
-  ${If} ${FileExists} "$INSTDIR\models.zip"
-    DetailPrint "Unpacking the vendor model library into $INSTDIR\models (2.8 GB, a few minutes)..."
-    ; rd with the \\?\ prefix: some vendor files are deeper than MAX_PATH (RMDir /r stops at them)
-    nsExec::Exec 'cmd.exe /c rd /s /q "\\?\$INSTDIR\models"'
-    ${If} ${FileExists} "$SYSDIR\tar.exe"
-      nsExec::ExecToLog '"$SYSDIR\tar.exe" -xf "$INSTDIR\models.zip" -C "$INSTDIR"'
-    ${Else}
-      nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath $\'$INSTDIR\models.zip$\' -DestinationPath $\'$INSTDIR$\' -Force"'
-    ${EndIf}
-    Pop $0
-    Delete "$INSTDIR\models.zip"
-    ${If} ${FileExists} "$INSTDIR\models\catalog\categories.json"
-      ; marks the library as part of this install: the uninstaller removes it (never one from the separate setup)
-      FileOpen $1 "$INSTDIR\models\.installed-with-betterspice" w
-      FileWrite $1 "BetterSPICE ${VERSION} Full setup"
-      FileClose $1
-      DetailPrint "Vendor model library installed"
-    ${Else}
-      DetailPrint "Unpacking the model library failed (code $0): check the free disk space and run the setup again"
-      IfSilent +2
-      MessageBox MB_ICONEXCLAMATION "The vendor model library could not be unpacked (code $0). BetterSPICE works without it, but vendor parts from the library cannot run in Simulate. Check the free disk space (about 3 GB) and run the setup again."
-    ${EndIf}
-  ${EndIf}
+  !insertmacro BS_UNPACK_MODELS
 
   ; ---- PSpice for TI (optional, interactive, never in silent mode)
   IfSilent bs_pspice_done

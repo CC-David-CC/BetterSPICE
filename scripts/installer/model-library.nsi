@@ -1,5 +1,5 @@
 ; BetterSPICE Model library setup (Windows). Built by scripts/installer/build-model-setup.ps1:
-;   makensis /DZIP=<BetterSPICE-Model-Library-x.zip> /DVERSION=x /DOUTFILE=<setup.exe> /DROOT=<repo> model-library.nsi
+;   makensis /DZIP=<BetterSPICE-Model-Library-x.zip> /DUNZIP=<bs-unzip.exe> /DVERSION=x /DOUTFILE=<setup.exe> /DROOT=<repo> model-library.nsi
 ; Unpacks the vendor model files (catalog/, library/, sources/) into <BetterSPICE install folder>\models, where the app
 ; and bspice look for them (crates/bs-models/src/catalog.rs, installed_model_dirs). Per user, no administrator rights.
 Unicode true
@@ -37,7 +37,7 @@ VIAddVersionKey "LegalCopyright" "BetterSPICE contributors; model files by their
 !define MUI_ABORTWARNING
 
 !define MUI_WELCOMEPAGE_TITLE "BetterSPICE Model Library"
-!define MUI_WELCOMEPAGE_TEXT "This adds the vendor SPICE model files behind the BetterSPICE model catalog, so that Simulate can run the vendor parts you place from the library (op-amps, regulators, MOSFETs, diodes and more from 150+ libraries).$\r$\n$\r$\nInstall BetterSPICE first: the models go into its folder, where it looks for them. About 2.8 GB on disk (198,000 files); unpacking takes a few minutes.$\r$\n$\r$\nThe files are the makers' own models, unchanged.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This adds the vendor SPICE model files behind the BetterSPICE model catalog, so that Simulate can run the vendor parts you place from the library (op-amps, regulators, MOSFETs, diodes and more from 150+ libraries).$\r$\n$\r$\nInstall BetterSPICE first: the models go into its folder, where it looks for them. About 2.8 GB on disk (208,000 files); unpacking takes a few minutes.$\r$\n$\r$\nThe files are the makers' own models, unchanged.$\r$\n$\r$\nClick Next to continue."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_DIRECTORYPAGE_TEXT_TOP "The model files go into the models folder inside the BetterSPICE install folder (found for you below). Keep this folder unless you also set the BSPICE_MODELS environment variable to the folder you choose."
 !insertmacro MUI_PAGE_DIRECTORY
@@ -50,6 +50,10 @@ VIAddVersionKey "LegalCopyright" "BetterSPICE contributors; model files by their
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
+  ; /DBS_QA_KEEP_INSTDIR: a test build keeps /D=<folder> even on a PC where BetterSPICE is installed
+  !ifdef BS_QA_KEEP_INSTDIR
+    Return
+  !endif
   ; BetterSPICE's own install folder (Tauri's NSIS writes it to HKCU\Software\<publisher>\<product>)
   ReadRegStr $0 HKCU "Software\BetterSPICE\BetterSPICE" ""
   ${If} $0 == ""
@@ -72,10 +76,6 @@ FunctionEnd
 Section "Model library" SecModels
   SectionIn RO
   SetOutPath "$INSTDIR"
-  ${IfNot} ${FileExists} "$SYSDIR\tar.exe"
-    MessageBox MB_ICONSTOP "This setup needs tar.exe (part of Windows 10 version 1803 and later, and Windows 11). Unpack the BetterSPICE Model-Library zip by hand instead: put its models folder into the BetterSPICE install folder." /SD IDOK
-    Abort
-  ${EndIf}
   ; a previous version: replace its files
   nsExec::Exec 'cmd.exe /c rd /s /q "\\?\$INSTDIR\catalog"'
   nsExec::Exec 'cmd.exe /c rd /s /q "\\?\$INSTDIR\library"'
@@ -83,18 +83,21 @@ Section "Model library" SecModels
   DetailPrint "Copying the model archive..."
   InitPluginsDir
   File "/oname=$PLUGINSDIR\models.zip" "${ZIP}"
+  File "/oname=$PLUGINSDIR\bs-unzip.exe" "${UNZIP}"
   DetailPrint "Unpacking the model files into $INSTDIR (a few minutes)..."
-  nsExec::ExecToLog '"$SYSDIR\tar.exe" -xf "$PLUGINSDIR\models.zip" -C "$INSTDIR" --strip-components=1'
+  ; bs-unzip (crates/bs-unzip), not Windows' tar.exe: tar skips the names that don't fit the PC's code page and the paths
+  ; over 260 characters
+  nsExec::ExecToLog '"$PLUGINSDIR\bs-unzip.exe" "$PLUGINSDIR\models.zip" "$INSTDIR" --strip 1'
   Pop $1
   Delete "$PLUGINSDIR\models.zip"
-  ; tar also returns non-zero for the handful of files whose full path is longer than Windows' 260-character limit
-  ; (deep vendor folders): those few are skipped, the library works. Only a missing catalog is a failure.
+  Delete "$PLUGINSDIR\bs-unzip.exe"
   ${IfNot} ${FileExists} "$INSTDIR\catalog\categories.json"
-    MessageBox MB_ICONSTOP "Unpacking the model files failed (tar exit code $1). Check the free disk space (about 3 GB), then run the setup again." /SD IDOK
+    MessageBox MB_ICONSTOP "Unpacking the model files failed (code $1). Check the free disk space (about 3 GB), then run the setup again." /SD IDOK
     Abort
   ${EndIf}
   ${If} $1 != "0"
-    DetailPrint "tar reported code $1: a few files with paths longer than 260 characters were skipped"
+    DetailPrint "Some model files could not be unpacked (code $1): they are listed above"
+    MessageBox MB_ICONEXCLAMATION "Some model files could not be unpacked (code $1): the log of this setup lists them. Parts that use them cannot run in Simulate. Check the free disk space (about 3 GB) and run the setup again." /SD IDOK
   ${EndIf}
   WriteUninstaller "$INSTDIR\uninstall-model-library.exe"
   ; the unpacked size (about 2.9 GB; walking 200,000 files with GetSize took minutes)
