@@ -88,7 +88,7 @@ export default function (def) {
   });
 
   def({ slug: 'tuned-if-amplifier-10p7mhz', category: cat, name: 'Tuned IF amplifier at 10.7 MHz',
-    description: 'A common-emitter stage with a parallel LC tank load (2.2 µH, 100 pF) resonating at 10.7 MHz: the gain peaks there and falls on both sides (the frequency-response plot shows the 1 MHz-wide band). A 10.7 MHz input of 5 mV amplitude gives about 1.3 V at the output (gain of roughly 270).',
+    description: 'A common-emitter stage with a parallel LC tank load (2.2 µH, 100 pF) resonating at 10.7 MHz: the gain peaks there and falls on both sides (the frequency-response plot shows the band: -3 dB from 10.33 to 10.88 MHz, 0.55 MHz wide, peaking at 10.57 MHz with a gain of 340). A 10.7 MHz input of 5 mV amplitude gives about 1.3 V at the output (gain of roughly 270).',
     ac: ['V1', 3e6, 3e7], sim: SIM(5e-9, 1.5e-6, 12, 1e-7) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('VCC', 'VCC', 9, 0, 0.5);

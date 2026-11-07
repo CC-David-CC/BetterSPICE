@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "RS-485 half-duplex link",
   "category": "Interface",
-  "description": "U1 drives the bus (DE high) with a 500 kbit/s test pattern; U2 listens (nRE low). The driver (2 V into 54 Ω, here 60 Ω of terminations through its 25 Ω output) puts about ±1.1 V of differential signal on A/B, and U2’s receiver turns it back into logic at RX. Watch A − B swing symmetrically around 2.5 V common mode while RX copies TX 50 ns later.",
+  "description": "U1 drives the bus (DE high) with a 500 kbit/s test pattern; U2 listens (nRE low). The driver (2 V into 54 Ω, here 60 Ω of terminations through its 25 Ω output) puts about ±1.1 V of differential signal on A/B, and U2’s receiver turns it back into logic at RX. Watch A − B swing symmetrically around 2.5 V common mode while RX copies TX about 0.11 µs later (measured at the 50 % points; a 3.3 V transceiver is specified at tens of ns).",
   "sim": {"dt":1e-9,"speed":0.000002,"vRange":5,"simulate":{"stop":0.00002,"maxStep":5e-9}},
   "parts": [
     {"id":"U1","type":"rs485","pins":[[7,7],[7,9],[7,11],[7,13],[10,17],[13,9],[13,11],[10,3]],"p":{"vod":2,"tpd":5e-8}},

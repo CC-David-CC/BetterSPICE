@@ -3020,7 +3020,7 @@
     "family": "interface",
     "slug": "rs485-link",
     "name": "RS-485 half-duplex link",
-    "description": "U1 drives the bus (DE high) with a 500 kbit/s test pattern; U2 listens (nRE low). The driver (2 V into 54 Ω, here 60 Ω of terminations through its 25 Ω output) puts about ±1.1 V of differential signal on A/B, and U2’s receiver turns it back into logic at RX. Watch A − B swing symmetrically around 2.5 V common mode while RX copies TX 50 ns later.",
+    "description": "U1 drives the bus (DE high) with a 500 kbit/s test pattern; U2 listens (nRE low). The driver (2 V into 54 Ω, here 60 Ω of terminations through its 25 Ω output) puts about ±1.1 V of differential signal on A/B, and U2’s receiver turns it back into logic at RX. Watch A − B swing symmetrically around 2.5 V common mode while RX copies TX about 0.11 µs later (measured at the 50 % points; a 3.3 V transceiver is specified at tens of ns).",
     "file": "interface/rs485-link.bsc"
   },
   {
@@ -3396,7 +3396,7 @@
     "family": "rf",
     "slug": "tuned-if-amplifier-10p7mhz",
     "name": "Tuned IF amplifier at 10.7 MHz",
-    "description": "A common-emitter stage with a parallel LC tank load (2.2 µH, 100 pF) resonating at 10.7 MHz: the gain peaks there and falls on both sides (the frequency-response plot shows the 1 MHz-wide band). A 10.7 MHz input of 5 mV amplitude gives about 1.3 V at the output (gain of roughly 270).",
+    "description": "A common-emitter stage with a parallel LC tank load (2.2 µH, 100 pF) resonating at 10.7 MHz: the gain peaks there and falls on both sides (the frequency-response plot shows the band: -3 dB from 10.33 to 10.88 MHz, 0.55 MHz wide, peaking at 10.57 MHz with a gain of 340). A 10.7 MHz input of 5 mV amplitude gives about 1.3 V at the output (gain of roughly 270).",
     "file": "rf/tuned-if-amplifier-10p7mhz.bsc"
   },
   {
