@@ -36,7 +36,9 @@
     {"label":"V out","kind":"v","at":[28,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[31,10],"text":"D1 bypasses RB while CT charges: the charge path is RA\nonly (1 k), so OUT is high only about 10 us. Discharge\ngoes through RB (10 k) alone, about 70 us.","explain":true},
-    {"kind":"text","at":[31,16],"text":"Result: about 12.4 kHz at 12 % duty (CT 10 nF). The diode\ndrop makes the high time longer than 0.69 RA CT.","explain":true}
+    {"kind":"text","at":[-16.53,6.27],"text":"WHAT IT DOES: makes a square wave at about 12 kHz that is high for only about 12\n% of each cycle. The plain 555 astable circuit cannot go below 50 %.\n\nHOW IT WORKS: in the usual circuit C charges through RA + RB and discharges\nthrough RB, so the high time is always longer than the low time. Here D1 is\nconnected across RB. While C charges, the current takes the easy way through D1,\nso RB is out of the picture and C charges through RA (1 k) alone, quickly. While\nC discharges, D1 is reversed and blocks, so the current has to go through RB (10\nk) into the 555's DIS pin, which takes much longer. The 555 switches at 1/3 and\n2/3 of the 5 V supply, so C swings between 1.67 V and 3.33 V. The high time is\nshort, the low time is long, so the duty cycle is low. The diode's own 0.6 V\ndrop lowers the level that C charges toward, so the high time is a little longer\nthan a simple formula gives.\n\nWATCH: V cap is a sawtooth from 1.67 V to 3.33 V. V out is high for about 9.6 us\nand low for about 71 us in each 80 us cycle: 12.4 kHz, 12 % high.\n\nTRY: change RB to 20k. The discharge takes twice as long, so the frequency falls\nfrom 12.4 kHz to 6.6 kHz and the duty cycle falls to 6 %.","explain":true},
+    {"kind":"text","at":[16.35,28.87],"text":"D1 gives the charging\ncurrent a path around RB.","explain":true},
+    {"kind":"text","at":[16.3,20.08],"text":"RA (1 k) alone sets the\nshort charge time. RB\n(10 k) alone sets the\nlong discharge time.","explain":true},
+    {"kind":"text","at":[16.57,30.66],"text":"CT1 is the timing\ncapacitor. CC filters\nthe control pin.","explain":true}
   ]
 }

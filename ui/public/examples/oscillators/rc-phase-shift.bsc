@@ -32,6 +32,10 @@
     {"label":"V after 2nd RC","kind":"v","at":[14,5]}
   ],
   "graphics": [
-    {"kind":"text","at":[7,13.5],"text":"C1..C3 with R1..R3 (10 nF, 10 k) shift the phase by 180\ndegrees near 620 Hz (formula 650 Hz). U1 with RF (330 k)\ninverts with gain 33 and makes up the loss.","explain":true}
+    {"kind":"text","at":[6,-13.82],"text":"WHAT IT DOES: makes a sine wave at about 620 Hz from an op-amp and three\nresistor-capacitor sections, with no coil and no other timing part.\n\nHOW IT WORKS: an oscillator needs a signal that comes back round its feedback loop in step\nwith itself and no smaller than it started. U1 is an inverting amplifier, which turns the\nsignal upside down (180 degrees). Each RC section (a capacitor followed by a resistor to\nground) moves the phase of the signal ahead by up to 90 degrees. At one frequency, three\nof them together move it by exactly another 180 degrees, so, after U1's inversion, the\nsignal is back in step. That frequency is about 1 / (2 pi R C sqrt 6) = 650 Hz in theory\n(the op-amp's own delay brings it to about 620 Hz here). The three sections also weaken\nthe signal by a factor of 29, so the amplifier needs a gain of at least 29: RF / R3 = 33.\nAny tiny disturbance grows at this frequency until the op-amp's output clips at about +/-8\nV, which limits it.\n\nWATCH: V out is a 616 Hz wave of about +/-8 V. V after 1st RC and V after 2nd RC are\nsmaller (+/-2.5 V and +/-0.7 V) and each is shifted in time.\n\nTRY: change RF to 250k. The gain of 25 is now below the 29 the loop needs and the\noscillation dies away: V out is only +/-3 mV.","explain":true},
+    {"kind":"text","at":[6.05,10.46],"text":"The first RC\nsection: C1\nand R1 shift\nthe phase and\nweaken the\nsignal.","explain":true},
+    {"kind":"text","at":[10.09,10.46],"text":"The second RC section.","explain":true},
+    {"kind":"text","at":[15.75,6.31],"text":"The third RC section.","explain":true},
+    {"kind":"text","at":[29.35,7.1],"text":"U1 and RF form an\ninverting amplifier with\ngain RF / R3 = 33.","explain":true}
   ]
 }

@@ -43,8 +43,10 @@
     {"label":"V out","kind":"v","at":[32,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[38,12],"text":"Tank: L1 (10 uH) with C1 and C2 (5.1\nnF each) in series resonates at 1\nMHz (sim 1.00 MHz). The C1/C2\ndivider feeds part of the collector\nswing back to the emitter.","explain":true},
-    {"kind":"text","at":[9,26],"text":"R1 47 k and R2 15 k bias the base;\nCB (2.2 nF) grounds it for RF.","explain":true},
-    {"kind":"text","at":[28.5,13.3],"text":"CO (100 pF) takes\nOUT to RL (100 k).","explain":true}
+    {"kind":"text","at":[-19.2,7.91],"text":"WHAT IT DOES: makes a 1 MHz sine wave from a transistor and a tank (a coil and\ncapacitors that resonate at one frequency).\n\nHOW IT WORKS: Q1 is a common-base amplifier: its base is held steady by R1, R2\nand CB, the signal goes in at the emitter and comes out at the collector. L1 is\nits collector load, and L1 with C1 and C2 in series form the tank, resonating at\nabout 1 MHz (L1 = 10 uH, C1 and C2 in series give 2.55 nF). The collector swing\nacross C1 and C2 is divided: the junction between them is the emitter, and so\nthe emitter gets back part of the swing, in phase, which is the positive\nfeedback an oscillator needs. As long as the amplifier's gain times the fraction\nfed back is above 1, oscillation grows. The supply steps on at the start, and\nthe step kicks the tank into ringing. The swing grows until the transistor's own\nlimits hold it steady. CO takes the output sine off the collector.\n\nWATCH: V collector swings from about -1.7 V to 19.3 V around the 9 V supply (the\ntank swings the collector above the supply). V emitter is a smaller swing. V\nout, through CO, is a clean +/-10 V sine at 1.00 MHz.\n\nTRY: change L1 to 40u. Four times the inductance halves the resonant frequency:\nV out now runs at 0.50 MHz.","explain":true},
+    {"kind":"text","at":[4.95,15.3],"text":"Q1 is the amplifier,\nwith its base held\nsteady by R1, R2 and CB.","explain":true},
+    {"kind":"text","at":[32.15,22.73],"text":"C1 and C2 split the\nswing so that part of it\ngoes back to the\nemitter.","explain":true},
+    {"kind":"text","at":[15.64,10.2],"text":"L1 is the coil of the\ntank. With C1 and C2 it\nsets 1 MHz.","explain":true},
+    {"kind":"text","at":[24.79,8.8],"text":"CO and RL take\nthe output\noff.","explain":true}
   ]
 }

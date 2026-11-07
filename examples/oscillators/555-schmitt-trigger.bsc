@@ -32,7 +32,8 @@
     {"label":"V out","kind":"v","at":[20,15]}
   ],
   "graphics": [
-    {"kind":"text","at":[23,9],"text":"Trigger and threshold are tied together: OUT goes\nhigh below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V),\nso 1.7 V of hysteresis cleans up the input.","explain":true},
-    {"kind":"text","at":[23,24],"text":"IN is V1 (1 kHz, +-1.8 V around 2.5 V)\nplus V2 (23 kHz noise, +-0.2 V). OUT is inverted\nand high at 3.3 V.","explain":true}
+    {"kind":"text","at":[-20.84,6.27],"text":"WHAT IT DOES: turns a noisy, slowly changing signal into a clean square wave that does not\nflicker when the input is noisy.\n\nHOW IT WORKS: TRIG and THR are joined, so one input reaches both comparators of the 555.\nThe chip's output goes high when the input falls below 1/3 of the 5 V supply (1.67 V) and\ngoes low when it rises above 2/3 (3.33 V). In between it keeps its last state. This gap of\n1.67 V between the two thresholds is hysteresis. A noisy input crossing a single threshold\nwould switch repeatedly, but here, once the output has switched at one threshold, the\ninput has to travel all the way across the gap to switch it back, so small noise cannot do\nit. The output is inverted: high input, low output.\n\nWATCH: V in is a 1 kHz sine from 0.52 V to 4.48 V with 0.2 V of 23 kHz noise on it. V out\nis a clean inverted square wave between 0.1 V and 3.3 V at 1 kHz, with one edge for each\ncrossing and none from the noise.\n\nTRY: set VCC to 9 V. The thresholds move to 3 V and 6 V, the input never climbs above 6 V,\nand V out stays high at 7.3 V without switching.","explain":true},
+    {"kind":"text","at":[19.3,16.24],"text":"The 555 with\nTRIG and THR\ntied together\nswitches at\n1/3 and 2/3 of\nthe supply.","explain":true},
+    {"kind":"text","at":[6.8,32.86],"text":"V1 is the 1 kHz signal. V2\nadds 0.2 V of 23 kHz noise\non top of it.","explain":true}
   ]
 }

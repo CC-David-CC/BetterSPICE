@@ -42,6 +42,10 @@
     {"label":"V in+","kind":"v","at":[20,8]}
   ],
   "graphics": [
-    {"kind":"text","at":[29,3],"text":"R1 C1 / R2 C2 (10 k, 16 nF)\nset 1 kHz (sim 986 Hz). Gain\n3.5 starts it; D1, D2 shunt\nRF2 to bring it to 3. VOUT\nsettles near 3.2 V peak.","explain":true}
+    {"kind":"text","at":[7.4,-13.55],"text":"WHAT IT DOES: makes a 1 kHz sine wave from an op-amp and a resistor-capacitor network,\nwith diodes holding the amplitude at about 3.2 V peak.\n\nHOW IT WORKS: R1 and C1 in series, with R2 and C2 in parallel to ground, make the Wien\nnetwork. At f = 1 / (2 pi R C) = 1 kHz it gives no phase shift, and it passes exactly one\nthird of the signal to the + input of the op-amp. The op-amp is a non-inverting amplifier\nwith gain 1 + (RF1 + RF2) / RG: it must have gain 3 at least to put the signal back to its\noriginal size. The gain here starts at 3.5, so the 1 kHz signal that starts from C1's\nsmall initial charge grows round the loop. As the signal grows, D1 and D2, across RF2,\nbegin to conduct on the peaks and short out part of RF2, which reduces the gain. The\nsignal stops growing when the average gain has fallen to exactly 3. The amplitude is set\nwhere the diodes reach this balance.\n\nWATCH: V out is a 987 Hz sine of 3.18 V peak. V in+ is a third of that, 1.09 V peak, in\nphase with it.\n\nTRY: change RF1 to 18k. The gain starts higher at 3.8 and the diodes have to work harder\nto bring it back, so V out settles at 9.5 V peak.","explain":true},
+    {"kind":"text","at":[11.99,11.46],"text":"The Wien network: it\npasses only about 1\nkHz without a phase\nshift.","explain":true},
+    {"kind":"text","at":[21.28,17.46],"text":"RF1, RF2 and RG set\nthe amplifier gain,\nwhich starts at 3.5.","explain":true},
+    {"kind":"text","at":[32.15,11.71],"text":"D1 and D2 reduce\nthe gain as the\nswing grows, so\nthe amplitude\nlevels off.","explain":true},
+    {"kind":"text","at":[28.15,6.6],"text":"U1 amplifies. It\nruns from +/-12 V\nsupplies.","explain":true}
   ]
 }

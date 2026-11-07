@@ -28,6 +28,9 @@
     {"label":"V load","kind":"v","at":[16,21]}
   ],
   "graphics": [
-    {"kind":"text","at":[20,14],"text":"R1 (10 M) charges C1 (1 nF) from 150 V, tau = 10 ms.\nG1 fires at about 105 V and drops C1 to about 82 V;\nRL (1 k) sees the discharge pulse. 246 Hz in the sim.","explain":true}
+    {"kind":"text","at":[-19.32,9.36],"text":"WHAT IT DOES: makes a sawtooth wave and a pulse of light about 245 times a second from a\nsingle high-voltage supply, a resistor, a capacitor and a neon lamp: the classic neon\nblinker.\n\nHOW IT WORKS: C1 charges slowly from the 150 V supply through the 10 megohm resistor R1,\nso its voltage rises along a curve toward 150 V. The gas discharge tube G1 is a neon lamp:\na gas that does not conduct below about 105 V, but when the voltage across it reaches\nthat, it breaks down, glows and conducts. Once G1 conducts, C1 discharges through it into\nthe load RL as a pulse. As the capacitor's voltage falls to about 82 V, the gas can no\nlonger keep conducting and the tube goes out, and C1 starts charging again. The two\nvoltages, 105 V to fire and 82 V to extinguish, set the top and bottom of the sawtooth.\nThe time to climb from 82 V back to 105 V, 4 ms, sets the rate.\n\nWATCH: V cap is a sawtooth between 82 V and 105 V at 246 Hz. V load shows a pulse of about\n35 V across RL each time the tube fires.\n\nTRY: change R1 to 5 Meg. C1 charges twice as quickly, so the frequency doubles to 452 Hz.","explain":true},
+    {"kind":"text","at":[8.95,26.8],"text":"R1 charges C1 slowly. R1\nx C1 = 10 ms is the time\nconstant.","explain":true},
+    {"kind":"text","at":[10.6,22.36],"text":"The tube fires at about\n105 V and goes out at\nabout 82 V.","explain":true},
+    {"kind":"text","at":[16.8,30.08],"text":"RL receives\nthe current\npulse as the\ntube fires.","explain":true}
   ]
 }

@@ -34,8 +34,10 @@
     {"label":"I LED","kind":"i","part":"D1"}
   ],
   "graphics": [
-    {"kind":"text","at":[21,3],"text":"RA 1 k, RB 10 k, C1 100 nF set f = 1.44/((RA+2RB)C1):\nabout 680 Hz (sim), OUT high 52 % of the time.\nC1 swings 3 V to 6 V (1/3 to 2/3 of 9 V).","explain":true},
-    {"kind":"text","at":[21,12],"text":"R1 (470 R) limits\nthe LED D1 on OUT.","explain":true},
-    {"kind":"text","at":[18.5,17.5],"text":"C2 (10 nF) decouples\nthe control pin.","explain":true}
+    {"kind":"text","at":[-18.86,2.36],"text":"WHAT IT DOES: blinks an LED about 690 times a second. The 555 timer\nchip makes a square wave from one capacitor, two resistors and nothing\nelse.\n\nHOW IT WORKS: the 555 watches the voltage on C1 with two comparators.\nWhen C1 falls to 1/3 of the 9 V supply (3 V) the 555 turns OUT on and\nstops grounding DIS, so C1 charges from 9 V through RA and RB. When C1\nreaches 2/3 of the supply (6 V) the 555 turns OUT off and connects DIS\nto ground, so C1 now discharges through RB alone into DIS, until it is\nback at 3 V and the cycle starts again. C1 takes about 0.69 x (RA +\nRB) x C1 to charge and 0.69 x RB x C1 to discharge. RB is much bigger\nthan RA, so charging and discharging last almost the same time and OUT\nis high about half of the time. D1 lights while OUT is high and R1\nlimits the LED current.\n\nWATCH: V C1 is a sawtooth between 3.0 V and 6.0 V. V out is a square\nwave at 680 Hz, high 52 % of the time, and I LED pulses of 11 mA,\naveraging 6 mA.\n\nTRY: change C1 to 220n. A bigger capacitor charges and discharges more\nslowly, so the frequency falls from 680 Hz to about 310 Hz.","explain":true},
+    {"kind":"text","at":[8.4,20.86],"text":"C1 is the timing\ncapacitor. C2 only filters\nthe control pin and does\nnot affect timing.","explain":true},
+    {"kind":"text","at":[8.8,4.58],"text":"RA and RB set\nthe charge and\ndischarge\ntimes of C1.","explain":true},
+    {"kind":"text","at":[19.3,5.4],"text":"The 555 compares C1 with\n3 V and 6 V and switches\nOUT and DIS.","explain":true},
+    {"kind":"text","at":[27.4,11.6],"text":"The LED and its\ncurrent-limiting\nresistor.","explain":true}
   ]
 }

@@ -22,6 +22,8 @@
     {"label":"V out","kind":"v","at":[20,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[8,16],"text":"V1: a 50 Hz sawtooth, 0 to 4 V, is the control.\nX1 outputs 5 V pulses at 1 kHz plus 1 kHz per volt:\nfrom 1 kHz up to about 5 kHz at the top of the sweep.","explain":true}
+    {"kind":"text","at":[1.05,16.16],"text":"WHAT IT DOES: shows a voltage-controlled oscillator (VCO), a block whose output frequency\nfollows an input voltage: the basic part of every phase-locked loop and frequency\nsynthesiser.\n\nHOW IT WORKS: X1 is a behavioural block: it makes a 5 V square wave whose frequency is f0\n+ kvco x V(control), here 1 kHz plus 1 kHz for every volt. V1 supplies the control: a ramp\nthat rises from 0 V to 4 V over 20 ms. So the frequency is 1 kHz at the start, and as the\ncontrol voltage rises the square wave speeds up steadily, until it reaches 5 kHz at 4 V.\nNothing inside the block is modelled: it is the behaviour that matters.\n\nWATCH: V control is a ramp from 0 V to 4 V. V out is a 5 V square wave that starts with a\nperiod of about 0.9 ms (1.1 kHz) and ends with a period of 0.2 ms (4.9 kHz), so the pulses\ncrowd together toward the right. Averaged over the second half it is 4.0 kHz.\n\nTRY: change X1's kvco to 500. The same ramp now gives only 500 Hz of change per volt, so\nthe output only speeds up to about 2.9 kHz at the end.","explain":true},
+    {"kind":"text","at":[4.66,5.2],"text":"V1 is the control voltage:\na ramp from 0 V to 4 V in\n20 ms.","explain":true},
+    {"kind":"text","at":[19.3,12.28],"text":"X1 is the VCO:\n1 kHz at 0 V,\nplus 1 kHz for\neach volt.","explain":true}
   ]
 }

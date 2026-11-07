@@ -41,7 +41,9 @@
     {"label":"I charge","kind":"i","part":"CC"}
   ],
   "graphics": [
-    {"kind":"text","at":[31,14],"text":"Q1 (PNP) is a current source: the RB1/RB2 divider puts its\nemitter at 9.1 V and RE (2.9 k) sets about 1 mA, so CC\n(100 nF) charges as a straight ramp instead of an exponential.","explain":true},
-    {"kind":"text","at":[31,22],"text":"U1 discharges CC at 2/3 of 12 V (8 V) and releases it\nat 1/3 (4 V): the ramp runs 3.8 V to 8 V at about 2.3 kHz.","explain":true}
+    {"kind":"text","at":[-18.1,7.91],"text":"WHAT IT DOES: makes a ramp that rises in a straight line, from about 3.8 V to 8 V, over\nand over, about 2,300 times a second.\n\nHOW IT WORKS: in the ordinary 555 oscillator a capacitor charges through a resistor, so\nits voltage curves and slows down as it rises. A straight ramp needs a constant charging\ncurrent. Q1 supplies it: RB1 and RB2 hold Q1's base at a fixed 8.5 V, so the emitter sits\none base-emitter drop above that, and the current in RE is (12 V - 9.1 V) / 2.9 k = about\n1 mA, which Q1 passes on to the capacitor CC whatever its voltage. A constant current into\na capacitor makes its voltage rise steadily, at 1 mA / 100 nF = about 10 V per ms. The 555\nwatches the ramp. At 2/3 of the supply (8 V) it connects DIS to ground and empties CC\nquickly, and when CC is down to 1/3 of the supply it lets go and the ramp starts again.\n\nWATCH: V ramp climbs in a straight line from 3.8 V to 8.0 V and drops back at once. I\ncharge is steady at 0.96 mA. V out is high for most of the cycle and low for the short\ndrop.\n\nTRY: change CC to 47n. The same current fills a smaller capacitor faster, so the ramp is\ntwice as steep and the frequency doubles to 4.6 kHz.","explain":true},
+    {"kind":"text","at":[16.2,12.86],"text":"Q1 is the current\nsource. Its emitter\nresistor RE sets the\ncurrent at about 1\nmA.","explain":true},
+    {"kind":"text","at":[5.93,34.86],"text":"RB1 and RB2 hold Q1's\nbase at a fixed voltage.","explain":true},
+    {"kind":"text","at":[16.15,35.86],"text":"CC is the capacitor that\nis charged. CTL only\nfilters the control pin.","explain":true}
   ]
 }

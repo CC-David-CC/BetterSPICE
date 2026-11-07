@@ -2,304 +2,781 @@
  "555-astable": [
   {
    "at": [
-    21,
-    3
+    -18.86,
+    2.36
    ],
-   "text": "RA 1 k, RB 10 k, C1 100 nF set f = 1.44/((RA+2RB)C1):\nabout 680 Hz (sim), OUT high 52 % of the time.\nC1 swings 3 V to 6 V (1/3 to 2/3 of 9 V)."
+   "wrap": 70,
+   "text": "WHAT IT DOES: blinks an LED about 690 times a second. The 555 timer chip makes a square wave from one capacitor, two resistors and nothing else.\n\nHOW IT WORKS: the 555 watches the voltage on C1 with two comparators. When C1 falls to 1/3 of the 9 V supply (3 V) the 555 turns OUT on and stops grounding DIS, so C1 charges from 9 V through RA and RB. When C1 reaches 2/3 of the supply (6 V) the 555 turns OUT off and connects DIS to ground, so C1 now discharges through RB alone into DIS, until it is back at 3 V and the cycle starts again. C1 takes about 0.69 x (RA + RB) x C1 to charge and 0.69 x RB x C1 to discharge. RB is much bigger than RA, so charging and discharging last almost the same time and OUT is high about half of the time. D1 lights while OUT is high and R1 limits the LED current.\n\nWATCH: V C1 is a sawtooth between 3.0 V and 6.0 V. V out is a square wave at 680 Hz, high 52 % of the time, and I LED pulses of 11 mA, averaging 6 mA.\n\nTRY: change C1 to 220n. A bigger capacitor charges and discharges more slowly, so the frequency falls from 680 Hz to about 310 Hz."
   },
   {
    "at": [
-    21,
-    12
+    8.4,
+    20.86
    ],
-   "text": "R1 (470 R) limits\nthe LED D1 on OUT."
+   "wrap": 26,
+   "text": "C1 is the timing capacitor. C2 only filters the control pin and does not affect timing."
   },
   {
    "at": [
-    18.5,
-    17.5
+    8.8,
+    4.58
    ],
-   "text": "C2 (10 nF) decouples\nthe control pin."
+   "wrap": 14,
+   "text": "RA and RB set the charge and discharge times of C1."
+  },
+  {
+   "at": [
+    19.3,
+    5.4
+   ],
+   "wrap": 24,
+   "text": "The 555 compares C1 with 3 V and 6 V and switches OUT and DIS."
+  },
+  {
+   "at": [
+    27.4,
+    11.6
+   ],
+   "wrap": 22,
+   "text": "The LED and its current-limiting resistor."
   }
  ],
  "555-low-duty-astable": [
   {
    "at": [
-    31,
-    10
+    -16.53,
+    6.27
    ],
-   "text": "D1 bypasses RB while CT charges: the charge path is RA\nonly (1 k), so OUT is high only about 10 us. Discharge\ngoes through RB (10 k) alone, about 70 us."
+   "wrap": 80,
+   "text": "WHAT IT DOES: makes a square wave at about 12 kHz that is high for only about 12 % of each cycle. The plain 555 astable circuit cannot go below 50 %.\n\nHOW IT WORKS: in the usual circuit C charges through RA + RB and discharges through RB, so the high time is always longer than the low time. Here D1 is connected across RB. While C charges, the current takes the easy way through D1, so RB is out of the picture and C charges through RA (1 k) alone, quickly. While C discharges, D1 is reversed and blocks, so the current has to go through RB (10 k) into the 555's DIS pin, which takes much longer. The 555 switches at 1/3 and 2/3 of the 5 V supply, so C swings between 1.67 V and 3.33 V. The high time is short, the low time is long, so the duty cycle is low. The diode's own 0.6 V drop lowers the level that C charges toward, so the high time is a little longer than a simple formula gives.\n\nWATCH: V cap is a sawtooth from 1.67 V to 3.33 V. V out is high for about 9.6 us and low for about 71 us in each 80 us cycle: 12.4 kHz, 12 % high.\n\nTRY: change RB to 20k. The discharge takes twice as long, so the frequency falls from 12.4 kHz to 6.6 kHz and the duty cycle falls to 6 %."
   },
   {
    "at": [
-    31,
-    16
+    16.35,
+    28.87
    ],
-   "text": "Result: about 12.4 kHz at 12 % duty (CT 10 nF). The diode\ndrop makes the high time longer than 0.69 RA CT."
+   "wrap": 26,
+   "text": "D1 gives the charging current a path around RB."
+  },
+  {
+   "at": [
+    16.3,
+    20.08
+   ],
+   "wrap": 24,
+   "text": "RA (1 k) alone sets the short charge time. RB (10 k) alone sets the long discharge time."
+  },
+  {
+   "at": [
+    16.57,
+    30.66
+   ],
+   "wrap": 21,
+   "text": "CT1 is the timing capacitor. CC filters the control pin."
   }
  ],
  "555-monostable": [
   {
    "at": [
-    21,
-    3
+    1.05,
+    -9.66
    ],
-   "text": "V2 pulls TRIG low for 1 ms every 300 ms. OUT then stays\nhigh while C1 (10 uF) charges through R1 (10 k) to\n2/3 of 9 V: about 110 ms (1.1 R C, same in the sim).\nThen C1 is dumped and OUT goes low."
+   "wrap": 90,
+   "text": "WHAT IT DOES: when triggered, makes one clean pulse of fixed length, here 110 ms, whatever the length of the trigger. Used for delays and debouncing.\n\nHOW IT WORKS: in this mode the 555 sits waiting with OUT low and C1 held discharged. A short low pulse on TRIG, below 1/3 of the 9 V supply, sets OUT high and lets go of C1. C1 now charges from the supply through R1. The 555 watches C1, and when it reaches 2/3 of the supply (6 V) it ends the pulse: OUT goes low and C1 is discharged again, ready for the next trigger. The charging time is 1.1 x R1 x C1 = 1.1 x 10k x 10u = 110 ms. It does not depend on the trigger, only on R1 and C1.\n\nWATCH: V trig is high at 9 V and drops to 0 V for 1 ms every 300 ms. At each trigger V out jumps to 7.2 V and stays there for 110 ms. V C1 ramps from 0 to 6 V in that time and then falls back to 0 V.\n\nTRY: change R1 to 20k. C1 takes twice as long to reach 6 V and the pulse becomes 220 ms long."
+  },
+  {
+   "at": [
+    8.95,
+    3.86
+   ],
+   "wrap": 14,
+   "text": "R1 charges C1. The pulse lasts until C1 reaches 6 V: 1.1 x R1 x C1."
+  },
+  {
+   "at": [
+    27.37,
+    11.8
+   ],
+   "wrap": 16,
+   "text": "V2 sends the short low trigger pulse."
+  },
+  {
+   "at": [
+    27.4,
+    8.82
+   ],
+   "wrap": 22,
+   "text": "The LED lights for the length of the pulse."
   }
  ],
  "555-sawtooth-oscillator": [
   {
    "at": [
-    31,
-    14
+    -18.1,
+    7.91
    ],
-   "text": "Q1 (PNP) is a current source: the RB1/RB2 divider puts its\nemitter at 9.1 V and RE (2.9 k) sets about 1 mA, so CC\n(100 nF) charges as a straight ramp instead of an exponential."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a ramp that rises in a straight line, from about 3.8 V to 8 V, over and over, about 2,300 times a second.\n\nHOW IT WORKS: in the ordinary 555 oscillator a capacitor charges through a resistor, so its voltage curves and slows down as it rises. A straight ramp needs a constant charging current. Q1 supplies it: RB1 and RB2 hold Q1's base at a fixed 8.5 V, so the emitter sits one base-emitter drop above that, and the current in RE is (12 V - 9.1 V) / 2.9 k = about 1 mA, which Q1 passes on to the capacitor CC whatever its voltage. A constant current into a capacitor makes its voltage rise steadily, at 1 mA / 100 nF = about 10 V per ms. The 555 watches the ramp. At 2/3 of the supply (8 V) it connects DIS to ground and empties CC quickly, and when CC is down to 1/3 of the supply it lets go and the ramp starts again.\n\nWATCH: V ramp climbs in a straight line from 3.8 V to 8.0 V and drops back at once. I charge is steady at 0.96 mA. V out is high for most of the cycle and low for the short drop.\n\nTRY: change CC to 47n. The same current fills a smaller capacitor faster, so the ramp is twice as steep and the frequency doubles to 4.6 kHz."
   },
   {
    "at": [
-    31,
-    22
+    16.2,
+    12.86
    ],
-   "text": "U1 discharges CC at 2/3 of 12 V (8 V) and releases it\nat 1/3 (4 V): the ramp runs 3.8 V to 8 V at about 2.3 kHz."
+   "wrap": 21,
+   "text": "Q1 is the current source. Its emitter resistor RE sets the current at about 1 mA."
+  },
+  {
+   "at": [
+    5.93,
+    34.86
+   ],
+   "wrap": 24,
+   "text": "RB1 and RB2 hold Q1's base at a fixed voltage."
+  },
+  {
+   "at": [
+    16.15,
+    35.86
+   ],
+   "wrap": 26,
+   "text": "CC is the capacitor that is charged. CTL only filters the control pin."
   }
  ],
  "555-schmitt-trigger": [
   {
    "at": [
-    23,
-    9
+    -20.84,
+    6.27
    ],
-   "text": "Trigger and threshold are tied together: OUT goes\nhigh below VCC/3 (1.7 V) and low above 2VCC/3 (3.3 V),\nso 1.7 V of hysteresis cleans up the input."
+   "wrap": 90,
+   "text": "WHAT IT DOES: turns a noisy, slowly changing signal into a clean square wave that does not flicker when the input is noisy.\n\nHOW IT WORKS: TRIG and THR are joined, so one input reaches both comparators of the 555. The chip's output goes high when the input falls below 1/3 of the 5 V supply (1.67 V) and goes low when it rises above 2/3 (3.33 V). In between it keeps its last state. This gap of 1.67 V between the two thresholds is hysteresis. A noisy input crossing a single threshold would switch repeatedly, but here, once the output has switched at one threshold, the input has to travel all the way across the gap to switch it back, so small noise cannot do it. The output is inverted: high input, low output.\n\nWATCH: V in is a 1 kHz sine from 0.52 V to 4.48 V with 0.2 V of 23 kHz noise on it. V out is a clean inverted square wave between 0.1 V and 3.3 V at 1 kHz, with one edge for each crossing and none from the noise.\n\nTRY: set VCC to 9 V. The thresholds move to 3 V and 6 V, the input never climbs above 6 V, and V out stays high at 7.3 V without switching."
   },
   {
    "at": [
-    23,
-    24
+    19.3,
+    16.24
    ],
-   "text": "IN is V1 (1 kHz, +-1.8 V around 2.5 V)\nplus V2 (23 kHz noise, +-0.2 V). OUT is inverted\nand high at 3.3 V."
+   "wrap": 14,
+   "text": "The 555 with TRIG and THR tied together switches at 1/3 and 2/3 of the supply."
+  },
+  {
+   "at": [
+    6.8,
+    32.86
+   ],
+   "wrap": 26,
+   "text": "V1 is the 1 kHz signal. V2 adds 0.2 V of 23 kHz noise on top of it."
   }
  ],
  "555-voltage-controlled-oscillator": [
   {
    "at": [
-    31,
-    10
+    -19.54,
+    6.27
    ],
-   "text": "Normal astable: RA 10 k, RB 10 k, CT 10 nF, about 4.8 kHz."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a square wave whose frequency follows a control voltage, here between about 3.1 kHz and 6.7 kHz.\n\nHOW IT WORKS: this is the ordinary 555 oscillator with a small change: the control pin (pin 5) can be driven. Normally the 555 flips when CT reaches 2/3 of the supply (8 V) and when it falls to 1/3 (4 V). The control pin sets the upper threshold directly, and the lower threshold is half of it. VM adds a 50 Hz sine of +/-2 V to VB (8 V), so CONTROL moves between 6 V and 10 V. A higher control voltage makes CT charge through RA and RB over a longer range, which takes longer, so the frequency is lower; a lower control voltage shortens it and the frequency rises. The time CT takes to fall from the upper to the lower threshold, through RB, is the same whatever the control voltage, so only the charging time changes.\n\nWATCH: V control is a 50 Hz sine from 6 V to 10 V. V cap swings between thresholds that move with it. V out is a square wave whose pulses are 0.31 ms apart at the control peak, 10 V (3.2 kHz), and 0.15 ms apart at the trough, 6 V (6.7 kHz), averaging 4.8 kHz.\n\nTRY: change VB to 6 V so the control voltage averages 6 V. The average frequency rises from 4.8 kHz to 6.7 kHz."
   },
   {
    "at": [
-    31,
-    24
+    14.18,
+    36.46
    ],
-   "text": "VB (8 V) plus VM (50 Hz, +-2 V) drives the CONTROL pin\nbetween 6 V and 10 V, moving the thresholds, so the\nfrequency swings between about 3.1 and 6.6 kHz."
+   "wrap": 21,
+   "text": "VB sets the average control voltage and VM adds a 50 Hz sine to it."
+  },
+  {
+   "at": [
+    16.3,
+    17.7
+   ],
+   "wrap": 16,
+   "text": "RA, RB and CT charge and discharge as in the plain astable. The charging time depends on the thresholds."
+  },
+  {
+   "at": [
+    25.25,
+    19.86
+   ],
+   "wrap": 21,
+   "text": "U1 is the 555. Its control pin takes CONTROL, which sets the upper threshold."
   }
  ],
  "bjt-astable-multivibrator": [
   {
    "at": [
-    27,
-    12
+    -18.22,
+    7.91
    ],
-   "text": "Q1 and Q2 take turns: each collector drives the other\nbase through CA / CB (1 uF), which recharge through\nRB1 47 k and RB2 51 k, about 0.69 R C = 33 ms per half.\nSim: about 14 Hz."
+   "wrap": 90,
+   "text": "WHAT IT DOES: two transistors switch on and off in turn, forever, making two opposite square waves at about 14 Hz. It can drive two LEDs to make a flasher.\n\nHOW IT WORKS: Q1 and Q2 are each connected to the other's base through a capacitor, CA from the collector of Q1 to the base of Q2 and CB from the collector of Q2 to the base of Q1. Suppose Q1 has just turned on. Its collector falls to nearly 0 V, and CA passes that fall to Q2's base, pushing it far below 0 V (V b2 goes to -4.2 V), so Q2 is firmly off. Q2's collector sits at 5 V and charges CB. Meanwhile CA's charge drains out through RB2 (51 k) toward the supply, so the base of Q2 rises slowly. After about 0.69 x RB2 x CA, 35 ms, the base reaches 0.65 V and Q2 starts to conduct. Q2's collector falls, CB passes the fall to Q1's base, and Q1 is switched off. Then the roles swap and RB1 and CB set the other half. Each transistor spends most of its life waiting for its capacitor to recharge.\n\nWATCH: V c1 and V c2 are square waves between 0 V and 5 V, in opposite phase. Their halves last about 33 ms and 37 ms, so they are not exactly equal (RB1 is 47 k and RB2 is 51 k): 14 Hz. V b1 and V b2 dip down to -4.2 V at each turn-off.\n\nTRY: change CA and CB to 2.2u. The capacitors take 2.2 times as long to recharge, so each half lasts about 75 ms and the frequency falls to about 7 Hz."
   },
   {
    "at": [
-    27,
-    24
+    3.62,
+    22.64
    ],
-   "text": "RC1, RC2 (470 R) are the collector loads.\nC1 and C2 are complementary square waves, 0 to 5 V."
+   "wrap": 14,
+   "text": "Q1 and its resistors. RB1 recharges CB and RC1 is the collector load."
+  },
+  {
+   "at": [
+    23.4,
+    16.8
+   ],
+   "wrap": 19,
+   "text": "Q2 and its resistors. RB2 recharges CA."
+  },
+  {
+   "at": [
+    10.64,
+    35.51
+   ],
+   "wrap": 28,
+   "text": "Each capacitor passes one transistor's collector swing to the other's base. They also set the time."
   }
  ],
  "bjt-bistable-flip-flop": [
   {
    "at": [
-    16,
-    8.3
+    5.93,
+    0.21
    ],
-   "text": "Q1 and Q2 are cross-coupled through RF1 and RF2 (10 k): one\nis on, the other off, and the state is held. A SET pulse at\n20 ms turns Q1 on; a RESET pulse at 60 ms turns Q2 on."
+   "wrap": 90,
+   "text": "WHAT IT DOES: remembers one bit. After a pulse on SET it stays in one state, and after a pulse on RESET it flips to the other and stays there, with nothing needed to hold it.\n\nHOW IT WORKS: Q1 and Q2 are cross-coupled: the collector of each drives the base of the other through a resistor (RF1, RF2). If Q1 is on, its collector is low and pulls Q2's base low through RF1, which keeps Q2 off. Q2's collector is high and feeds Q1's base through RF2, which keeps Q1 on. Both transistors hold each other in place and the state is stable. The opposite state, Q2 on and Q1 off, is just as stable. The pulse on SET goes through RS into Q1's base and turns Q1 on, which makes Q2 turn off, and the circuit stays in that state after the pulse has ended. RESET does the same for Q2."
   },
   {
    "at": [
-    18,
-    22.5
+    30.2,
+    0.21
    ],
-   "text": "C1 low = Q1 on.\nC2 low = Q2 on."
+   "wrap": 90,
+   "text": "WATCH: before 20 ms both collectors sit at 1.34 V, with both transistors half on. This is a balance point that a real circuit cannot hold, and it would fall to one side by itself. The SET pulse at 20 ms makes V c1 go to 0.08 V and V c2 to 4.6 V. The RESET pulse at 60 ms swaps them: V c1 4.6 V and V c2 0.08 V. In between nothing changes.\n\nTRY: set VS's delay to 0.07, so SET comes after RESET. RESET at 60 ms now acts first (V c1 4.6 V, V c2 0.08 V) and the SET pulse at 70 ms flips it back (V c1 0.08 V, V c2 4.6 V): either pulse takes it to its own state, whichever way it was."
+  },
+  {
+   "at": [
+    7.98,
+    10.3
+   ],
+   "wrap": 22,
+   "text": "Q1 and its collector load. Its collector C1 feeds Q2's base."
+  },
+  {
+   "at": [
+    38.8,
+    14.3
+   ],
+   "wrap": 22,
+   "text": "Q2 and its collector load. Its collector C2 feeds Q1's base."
+  },
+  {
+   "at": [
+    22.43,
+    31.76
+   ],
+   "wrap": 26,
+   "text": "RF1 and RF2 are the cross-coupling that holds the state. RG1 and RG2 pull the bases down."
+  },
+  {
+   "at": [
+    11.13,
+    22.96
+   ],
+   "wrap": 16,
+   "text": "SET: a pulse through RS turns Q1 on. RESET (VR and RR) does the same for Q2."
   }
  ],
  "bjt-monostable-multivibrator": [
   {
    "at": [
-    28,
-    14
+    -21.9,
+    7.91
    ],
-   "text": "Q2 normally conducts through RB2 (100 k). A negative\nedge from VT (through RT, C1) turns Q2 off and Q1 on;\nC2 (1 uF) holds Q2 off while it recharges through RB2:\none pulse on OUT, about 76 ms in the sim."
+   "wrap": 90,
+   "text": "WHAT IT DOES: when triggered, makes a single output pulse about 76 ms long, whatever the length of the trigger, and then goes back to waiting.\n\nHOW IT WORKS: at rest Q2 is on, held by base current from the supply through RB2 (100 k), so OUT is low, and Q1 is off, because RB1 pulls its base to ground. C2 sits between Q1's collector and Q2's base. A rising edge on TRIGGER, through RT, turns Q1 on. Q1's collector falls from 5 V to nearly 0 V, and C2, which cannot change its voltage at once, drags Q2's base down with it, so Q2 turns off and OUT rises to 5 V. Now C2 starts to charge through RB2, and Q2's base climbs back up from its negative value toward 5 V. When it reaches 0.65 V after 0.69 x RB2 x C2 or so, Q2 turns on again and OUT falls: the pulse is over. The pulse length depends only on RB2 and C2.\n\nWATCH: V trigger rises at 50 ms. V out goes high at the same instant and falls again at 126 ms, 76 ms later. V c1 drops low for the same time.\n\nTRY: set C2 to 1.5u. The pulse lengthens in proportion, to 114 ms: V out falls at 164 ms. (The pulse must stay shorter than the 150 ms trigger.)"
+  },
+  {
+   "at": [
+    6.87,
+    34.8
+   ],
+   "wrap": 24,
+   "text": "Q1 is turned on by the trigger through RT. RB1 keeps it off otherwise."
+  },
+  {
+   "at": [
+    17,
+    33.66
+   ],
+   "wrap": 24,
+   "text": "C2 and RB2 are the timer. RB2 recharges C2 and the pulse ends when the base of Q2 reaches 0.65 V."
+  },
+  {
+   "at": [
+    26.8,
+    15.3
+   ],
+   "wrap": 16,
+   "text": "Q2 is normally on. OUT is its collector."
   }
  ],
  "clapp-oscillator-bjt": [
   {
    "at": [
-    38,
-    12
+    -17.1,
+    7.91
    ],
-   "text": "Tank: L1 (25 uH) in series with C3\n(100 pF). C1, C2 (1 nF) only tap the\nfeedback, so f is set mostly by L1\nand C3: 3.5 MHz (sim 3.49 MHz, about\n20 V peak)."
+   "wrap": 70,
+   "text": "WHAT IT DOES: makes a sine wave at about 3.5 MHz, very stable, because a small series capacitor sets the frequency.\n\nHOW IT WORKS: this is a Colpitts oscillator. Q1 amplifies, and the tank (a resonant circuit, an inductor with capacitors that rings at one frequency) feeds some of the signal back to Q1's emitter. C1 and C2, each 1 nF, split the swing: the collector swing is divided down and applied to the emitter, which gives positive feedback at just the tank's resonant frequency. The Clapp change is C3, a small capacitor in series with the inductor L1 (25 uH). Because C3 (100 pF) is much smaller than C1 and C2, the total capacitance of the series string is nearly C3 alone, so C3 and L1 set the frequency, and the transistor's changing capacitances, in C1 and C2, matter far less. The supply steps on at the start, which kicks the tank into oscillation, and the swing grows until the transistor limits it. R1 and R2 bias the base, and LRFC lets DC through but blocks the signal.\n\nWATCH: V tank swings about +/-20 V at 3.49 MHz. V collector and V emitter show the same frequency component at smaller amplitudes.\n\nTRY: change L1 to 100u. A tank with four times the inductance resonates at half the frequency: the tank now rings at 1.76 MHz."
   },
   {
    "at": [
-    9,
-    26
+    5.78,
+    15.3
    ],
-   "text": "R1 47 k and R2 15 k bias the base;\nCB (100 nF) grounds it for RF."
+   "wrap": 24,
+   "text": "Q1 is the amplifier. R1 and R2 set its base voltage."
   },
   {
    "at": [
-    13,
-    9.3
+    22.92,
+    32.46
    ],
-   "text": "RFC (1 mH) feeds the\ncollector from VCC and\nblocks the RF."
+   "wrap": 24,
+   "text": "C1 and C2 divide the collector swing to feed back to the emitter. RE sets the DC current."
+  },
+  {
+   "at": [
+    36.6,
+    11.79
+   ],
+   "wrap": 16,
+   "text": "C3 and L1 are the series-tuned tank. C3 is small, so it mostly decides the frequency."
   }
  ],
  "colpitts-oscillator-bjt": [
   {
    "at": [
-    38,
-    12
+    -19.2,
+    7.91
    ],
-   "text": "Tank: L1 (10 uH) with C1 and C2 (5.1\nnF each) in series resonates at 1\nMHz (sim 1.00 MHz). The C1/C2\ndivider feeds part of the collector\nswing back to the emitter."
+   "wrap": 80,
+   "text": "WHAT IT DOES: makes a 1 MHz sine wave from a transistor and a tank (a coil and capacitors that resonate at one frequency).\n\nHOW IT WORKS: Q1 is a common-base amplifier: its base is held steady by R1, R2 and CB, the signal goes in at the emitter and comes out at the collector. L1 is its collector load, and L1 with C1 and C2 in series form the tank, resonating at about 1 MHz (L1 = 10 uH, C1 and C2 in series give 2.55 nF). The collector swing across C1 and C2 is divided: the junction between them is the emitter, and so the emitter gets back part of the swing, in phase, which is the positive feedback an oscillator needs. As long as the amplifier's gain times the fraction fed back is above 1, oscillation grows. The supply steps on at the start, and the step kicks the tank into ringing. The swing grows until the transistor's own limits hold it steady. CO takes the output sine off the collector.\n\nWATCH: V collector swings from about -1.7 V to 19.3 V around the 9 V supply (the tank swings the collector above the supply). V emitter is a smaller swing. V out, through CO, is a clean +/-10 V sine at 1.00 MHz.\n\nTRY: change L1 to 40u. Four times the inductance halves the resonant frequency: V out now runs at 0.50 MHz."
   },
   {
    "at": [
-    9,
-    26
+    4.95,
+    15.3
    ],
-   "text": "R1 47 k and R2 15 k bias the base;\nCB (2.2 nF) grounds it for RF."
+   "wrap": 24,
+   "text": "Q1 is the amplifier, with its base held steady by R1, R2 and CB."
   },
   {
    "at": [
-    28.5,
-    13.3
+    32.15,
+    22.73
    ],
-   "text": "CO (100 pF) takes\nOUT to RL (100 k)."
+   "wrap": 24,
+   "text": "C1 and C2 split the swing so that part of it goes back to the emitter."
+  },
+  {
+   "at": [
+    15.64,
+    10.2
+   ],
+   "wrap": 24,
+   "text": "L1 is the coil of the tank. With C1 and C2 it sets 1 MHz."
+  },
+  {
+   "at": [
+    24.79,
+    8.8
+   ],
+   "wrap": 14,
+   "text": "CO and RL take the output off."
   }
  ],
  "diac-relaxation-oscillator": [
   {
    "at": [
-    19,
-    14
+    -18.89,
+    9.36
    ],
-   "text": "R1 (470 k) charges C1 (22 nF) from 50 V. At 32 V the\ndiac breaks over and dumps C1 into RL (100 R): a pulse\nof about 5 V. C1 falls to about 26 V and it restarts,\n330 times a second."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a sharp pulse of current about 330 times a second from a slowly charging capacitor. This is the trigger circuit in a light dimmer.\n\nHOW IT WORKS: C1 charges slowly from the 50 V supply through R1 (470 k), and V cap rises along a curve. A diac is a two-terminal switch that does not conduct until the voltage across it reaches its breakover voltage, 32 V here. When V cap reaches 32 V, the diac suddenly turns on and C1 dumps its charge through it into the 100 ohm load RL, giving a pulse of voltage across RL. The capacitor falls to about 26 V, the current drops below what keeps the diac on, and the diac switches off again. Then C1 recharges and the cycle repeats. The time between pulses is how long C1 takes to climb from 26 V to 32 V: 3 ms.\n\nWATCH: V cap is a sawtooth between 25.9 V and 32.0 V. V load is a spike of 5.2 V once per cycle and about 0 V otherwise. The spikes are 3.0 ms apart, 330 Hz.\n\nTRY: set R1 to 940k. The capacitor charges half as fast, so the pulses come half as often: 166 Hz."
+  },
+  {
+   "at": [
+    10.15,
+    16.08
+   ],
+   "wrap": 24,
+   "text": "R1 charges C1 slowly. The time to climb from 26 V to 32 V sets the rate."
+  },
+  {
+   "at": [
+    19.6,
+    19.34
+   ],
+   "wrap": 16,
+   "text": "The diac is the switch: it conducts above 32 V and stops below about 26 V."
+  },
+  {
+   "at": [
+    9.17,
+    28.52
+   ],
+   "wrap": 22,
+   "text": "RL receives the current pulse."
   }
  ],
  "hartley-oscillator-bjt": [
   {
    "at": [
-    27,
-    10
+    -22.4,
+    7.36
    ],
-   "text": "Tank: L1 + L2 (5 uH each) in series with CT (2.53 nF),\nabout 1 MHz (sim 1.00 MHz). The tap joins VCC, so the\ntwo ends swing in antiphase; Q1 supplies the extra\n180 degrees."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a sine wave at 1 MHz from a transistor and a tapped coil.\n\nHOW IT WORKS: the tank is two coils, L1 and L2, 5 uH each and in series, with the capacitor CT across the pair, which resonates at about 1 MHz. The point between the two coils, the tap, is connected to the supply, so as the tank swings, the voltage at the collector end and at the other end (FEEDBACK) go in opposite directions, around the supply voltage. Q1 is a common-emitter amplifier, which flips the signal over. CC carries the FEEDBACK end to Q1's base. Because the tank's far end is already upside down compared with the collector, and Q1 flips again, the feedback arrives in step with the original signal, which is the positive feedback needed for oscillation. The supply steps on at the start, and that kicks the tank into ringing. The swing grows until the transistor's limits stop it. RE and CE set the DC current and keep it steady.\n\nWATCH: V collector and V feedback are 1.00 MHz sine waves in opposite phase, both swinging from about 2.4 V to 15.6 V around the 9 V supply. V base is the signal after CC, between -10 V and 3.4 V.\n\nTRY: change CT to 10.1n. Four times the capacitance halves the frequency to 0.50 MHz."
   },
   {
    "at": [
-    27,
-    32
+    18.4,
+    15.96
    ],
-   "text": "R1, R2 bias the base; RE and CE (100 nF)\nset and bypass the emitter."
+   "wrap": 21,
+   "text": "L1 and L2 form the tapped tank coil. The tap, between them, is joined to the supply."
+  },
+  {
+   "at": [
+    22.5,
+    8.45
+   ],
+   "wrap": 14,
+   "text": "CT with L1 and L2 sets the frequency."
+  },
+  {
+   "at": [
+    24.95,
+    34.58
+   ],
+   "wrap": 21,
+   "text": "Q1 is the common-emitter amplifier. It turns the signal over."
+  },
+  {
+   "at": [
+    4.98,
+    32.3
+   ],
+   "wrap": 24,
+   "text": "R1 and R2 bias the base. CC passes the feedback to it."
   }
  ],
  "joule-thief": [
   {
    "at": [
-    27,
-    10
+    -18.58,
+    7.36
    ],
-   "text": "T1's base winding feeds back to keep Q1 on until the\ncurrent peaks; the collapsing field then kicks the\ncollector up to 5 V, above the 1.2 V battery, and\nlights LED1 in pulses about every 0.3 ms.\nR1 (1 k) limits the base current."
+   "wrap": 90,
+   "text": "WHAT IT DOES: lights an LED from a single 1.2 V battery, even though the LED needs about 3 V or more to light.\n\nHOW IT WORKS: T1 is a transformer with two windings, and Q1 is a transistor that switches the current in the primary. Current from the battery through the secondary winding and R1 starts to turn Q1 on. As soon as current begins to flow in the primary, the changing magnetic field induces a voltage in the secondary which drives still more base current into Q1: positive feedback. Q1 turns on hard and the primary current ramps up, storing energy in the transformer's core. When the current can grow no more, the feedback fades and Q1 turns off. The primary's field now collapses, and an inductor will not let its current stop at once, so the voltage at the collector flies up well above the battery, until it reaches the LED's turn-on voltage, about 5 V. The LED conducts and releases the stored energy as a pulse of light. Then the cycle repeats thousands of times a second.\n\nWATCH: V collector is mostly near 0 V and spikes to 5.0 V, about four times the 1.2 V battery, at 3.1 kHz. V base is a pulse around Q1's turn-on. I led is a series of pulses up to 0.26 A and averages 27 mA.\n\nTRY: change V1 to 0.9 V, a battery that is nearly flat. The circuit still runs and still lights the LED: the collector spikes up to 4.5 V and the frequency rises to 4.2 kHz."
+  },
+  {
+   "at": [
+    12.68,
+    14.86
+   ],
+   "wrap": 26,
+   "text": "T1 is the transformer. The primary stores the energy and the secondary supplies the feedback to the base."
+  },
+  {
+   "at": [
+    7.41,
+    21.58
+   ],
+   "wrap": 24,
+   "text": "Q1 is the switch. R1 sets how much base current the feedback gives."
+  },
+  {
+   "at": [
+    24.2,
+    8.38
+   ],
+   "wrap": 14,
+   "text": "The LED conducts only during the spike, when the collector rises above the battery by the LED's voltage."
   }
  ],
  "neon-lamp-relaxation-oscillator": [
   {
    "at": [
-    20,
-    14
+    -19.32,
+    9.36
    ],
-   "text": "R1 (10 M) charges C1 (1 nF) from 150 V, tau = 10 ms.\nG1 fires at about 105 V and drops C1 to about 82 V;\nRL (1 k) sees the discharge pulse. 246 Hz in the sim."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a sawtooth wave and a pulse of light about 245 times a second from a single high-voltage supply, a resistor, a capacitor and a neon lamp: the classic neon blinker.\n\nHOW IT WORKS: C1 charges slowly from the 150 V supply through the 10 megohm resistor R1, so its voltage rises along a curve toward 150 V. The gas discharge tube G1 is a neon lamp: a gas that does not conduct below about 105 V, but when the voltage across it reaches that, it breaks down, glows and conducts. Once G1 conducts, C1 discharges through it into the load RL as a pulse. As the capacitor's voltage falls to about 82 V, the gas can no longer keep conducting and the tube goes out, and C1 starts charging again. The two voltages, 105 V to fire and 82 V to extinguish, set the top and bottom of the sawtooth. The time to climb from 82 V back to 105 V, 4 ms, sets the rate.\n\nWATCH: V cap is a sawtooth between 82 V and 105 V at 246 Hz. V load shows a pulse of about 35 V across RL each time the tube fires.\n\nTRY: change R1 to 5 Meg. C1 charges twice as quickly, so the frequency doubles to 452 Hz."
+  },
+  {
+   "at": [
+    8.95,
+    26.8
+   ],
+   "wrap": 24,
+   "text": "R1 charges C1 slowly. R1 x C1 = 10 ms is the time constant."
+  },
+  {
+   "at": [
+    10.6,
+    22.36
+   ],
+   "wrap": 24,
+   "text": "The tube fires at about 105 V and goes out at about 82 V."
+  },
+  {
+   "at": [
+    16.8,
+    30.08
+   ],
+   "wrap": 14,
+   "text": "RL receives the current pulse as the tube fires."
   }
  ],
  "opamp-relaxation": [
   {
    "at": [
-    16,
-    12
+    -11.85,
+    0.06
    ],
-   "text": "R1, R2 (10 k) set the\nthreshold at half of VOUT\n(+-6.6 V). R (10 k) and\nC1 (100 nF) charge to it:\n451 Hz in the sim."
+   "wrap": 70,
+   "text": "WHAT IT DOES: makes a square wave and a triangle-like wave at about 450 Hz from one op-amp, a capacitor and a few resistors.\n\nHOW IT WORKS: the op-amp compares its two inputs and swings its output to either supply (here about +/-13 V). R1 and R2 are equal and feed back a share of the output to the + input, so THRESHOLD is half of the output voltage: +6.6 V when the output is high and -6.6 V when it is low. The output charges C1 through R (10 k) toward itself. When the output is high, V C1 rises toward 13 V. As soon as it passes the threshold, +6.6 V, the op-amp's inputs cross over and the output flips to -13 V. The threshold jumps to -6.6 V, and C1 now discharges and charges the other way until it passes -6.6 V, and the output flips back. The capacitor goes back and forth between the two thresholds, so each half cycle lasts R x C1 x ln 3 = 1.1 ms.\n\nWATCH: V out is a square wave of +/-13.2 V at 451 Hz. V C1 is an exponential triangle between -6.7 V and +6.7 V. V threshold is the square wave halved.\n\nTRY: change C1 to 220n. The capacitor takes 2.2 times as long to cross, so the frequency falls from 451 Hz to 206 Hz."
+  },
+  {
+   "at": [
+    14.56,
+    14.66
+   ],
+   "wrap": 19,
+   "text": "R charges and discharges C1. R x C1 sets the speed."
+  },
+  {
+   "at": [
+    18.9,
+    10.66
+   ],
+   "wrap": 24,
+   "text": "R1 and R2 feed back half of the output, so the switching threshold is plus or minus half of the output."
+  },
+  {
+   "at": [
+    20.15,
+    7.1
+   ],
+   "wrap": 19,
+   "text": "U1 flips its output whenever C1 crosses the threshold."
   }
  ],
  "rc-phase-shift": [
   {
    "at": [
-    7,
-    13.5
+    6,
+    -13.82
    ],
-   "text": "C1..C3 with R1..R3 (10 nF, 10 k) shift the phase by 180\ndegrees near 620 Hz (formula 650 Hz). U1 with RF (330 k)\ninverts with gain 33 and makes up the loss."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a sine wave at about 620 Hz from an op-amp and three resistor-capacitor sections, with no coil and no other timing part.\n\nHOW IT WORKS: an oscillator needs a signal that comes back round its feedback loop in step with itself and no smaller than it started. U1 is an inverting amplifier, which turns the signal upside down (180 degrees). Each RC section (a capacitor followed by a resistor to ground) moves the phase of the signal ahead by up to 90 degrees. At one frequency, three of them together move it by exactly another 180 degrees, so, after U1's inversion, the signal is back in step. That frequency is about 1 / (2 pi R C sqrt 6) = 650 Hz in theory (the op-amp's own delay brings it to about 620 Hz here). The three sections also weaken the signal by a factor of 29, so the amplifier needs a gain of at least 29: RF / R3 = 33. Any tiny disturbance grows at this frequency until the op-amp's output clips at about +/-8 V, which limits it.\n\nWATCH: V out is a 616 Hz wave of about +/-8 V. V after 1st RC and V after 2nd RC are smaller (+/-2.5 V and +/-0.7 V) and each is shifted in time.\n\nTRY: change RF to 250k. The gain of 25 is now below the 29 the loop needs and the oscillation dies away: V out is only +/-3 mV."
+  },
+  {
+   "at": [
+    6.05,
+    10.46
+   ],
+   "wrap": 14,
+   "text": "The first RC section: C1 and R1 shift the phase and weaken the signal."
+  },
+  {
+   "at": [
+    10.09,
+    10.46
+   ],
+   "wrap": 26,
+   "text": "The second RC section."
+  },
+  {
+   "at": [
+    15.75,
+    6.31
+   ],
+   "wrap": 26,
+   "text": "The third RC section."
+  },
+  {
+   "at": [
+    29.35,
+    7.1
+   ],
+   "wrap": 24,
+   "text": "U1 and RF form an inverting amplifier with gain RF / R3 = 33."
   }
  ],
  "ring-oscillator": [
   {
    "at": [
-    3,
-    6.5
+    2,
+    -13.1
    ],
-   "text": "Three inverters N1..N3 in a\nloop have no stable state,\nso the ring oscillates."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a square wave of about 34 kHz from three inverters in a ring, with nothing to start it.\n\nHOW IT WORKS: an inverter turns a high input into a low output and the reverse. Three of them in a loop never settle: each output is the opposite of its input, and going round the loop an odd number of times means the last output wants to be the opposite of the first one's input. So the voltages keep chasing each other round the ring. In a real chip each inverter has a small delay and the ring would run at tens of megahertz. Here each inverter output has an RC filter (R1 and C1 and so on, 10 k and 1 nF), which slows each edge to a gentle ramp, so each stage takes much longer to respond. Each stage flips when the one before it reaches its switching point, so the signal goes round the ring at the speed of those RC ramps. The edges never reach the supply rails, they turn round at 0.95 V and 4.05 V.\n\nWATCH: A, B and C are the same 34 kHz wave, between 0.95 V and 4.05 V, staggered in time: each stage inverts the one before it and follows it a little later.\n\nTRY: change C1, C2 and C3 to 2n. The delays double, and the frequency halves to 17 kHz."
   },
   {
    "at": [
-    31.5,
-    6
+    8.28,
+    7.86
    ],
-   "text": "R and C after each\ninverter slow the edge:\n34 kHz, nodes swing\n0.9 V to 4.1 V."
+   "wrap": 24,
+   "text": "Inverter N1 and its RC filter. R1 and C1 slow the edge to a ramp."
+  },
+  {
+   "at": [
+    23.04,
+    7.86
+   ],
+   "wrap": 24,
+   "text": "The second stage."
+  },
+  {
+   "at": [
+    36.12,
+    7.86
+   ],
+   "wrap": 24,
+   "text": "The third stage. Its output goes back to the first stage's input."
   }
  ],
  "triangle-square-function-generator": [
   {
    "at": [
-    10.5,
-    11.5
+    -12.19,
+    6.91
    ],
-   "text": "U1 is a Schmitt trigger (SQUARE, +-15 V). It\nflips when the triangle reaches +-(R2/R1) x 15\nV = +-5 V."
+   "wrap": 70,
+   "text": "WHAT IT DOES: makes a square wave and a triangle wave at the same frequency, about 1.6 kHz, from two op-amps.\n\nHOW IT WORKS: U2 is an integrator: an op-amp with a capacitor C1 in its feedback, which turns a constant input into a steadily rising or falling output. U1 is a comparator that flips its output between about +15 V and -15 V when its input crosses zero. Its input is a mix of the two signals. U1 adds a share of SQUARE (through R1) and a share of TRIANGLE (through R2), and flips when the sum crosses zero. When SQUARE is +15 V, R3 feeds the integrator, which makes TRIANGLE ramp downward at a steady rate. The sum reaches zero when TRIANGLE is at -R2/R1 x 15 V = -5 V. Then U1 flips: SQUARE goes to -15 V and TRIANGLE ramps up until it reaches +5 V, where U1 flips again. R1 and R2 set the turning points. The speed of the ramp, set by R3 and C1, then sets the frequency.\n\nWATCH: V square swings +/-15 V and V triangle swings +/-5 V, at 1575 Hz. The square wave flips each time the triangle reaches one of its peaks.\n\nTRY: change R3 to 20k. The integrator ramps at half the speed, so it needs twice as long to go from one threshold to the other: 792 Hz."
   },
   {
    "at": [
-    9,
-    21.5
+    22,
+    20.66
    ],
-   "text": "U2, R3 (10 k) and C1 (47 nF) integrate the square wave into\nthe TRIANGLE. 1.57 kHz in the sim."
+   "wrap": 26,
+   "text": "The integrator: R3 and C1 turn the square wave into a steady ramp."
+  },
+  {
+   "at": [
+    7.62,
+    28.16
+   ],
+   "wrap": 26,
+   "text": "The Schmitt trigger flips when the ramp reaches +/-5 V. R1 and R2 set that level."
   }
  ],
  "vco-block-voltage-to-frequency": [
   {
    "at": [
-    8,
-    16
+    1.05,
+    16.16
    ],
-   "text": "V1: a 50 Hz sawtooth, 0 to 4 V, is the control.\nX1 outputs 5 V pulses at 1 kHz plus 1 kHz per volt:\nfrom 1 kHz up to about 5 kHz at the top of the sweep."
+   "wrap": 90,
+   "text": "WHAT IT DOES: shows a voltage-controlled oscillator (VCO), a block whose output frequency follows an input voltage: the basic part of every phase-locked loop and frequency synthesiser.\n\nHOW IT WORKS: X1 is a behavioural block: it makes a 5 V square wave whose frequency is f0 + kvco x V(control), here 1 kHz plus 1 kHz for every volt. V1 supplies the control: a ramp that rises from 0 V to 4 V over 20 ms. So the frequency is 1 kHz at the start, and as the control voltage rises the square wave speeds up steadily, until it reaches 5 kHz at 4 V. Nothing inside the block is modelled: it is the behaviour that matters.\n\nWATCH: V control is a ramp from 0 V to 4 V. V out is a 5 V square wave that starts with a period of about 0.9 ms (1.1 kHz) and ends with a period of 0.2 ms (4.9 kHz), so the pulses crowd together toward the right. Averaged over the second half it is 4.0 kHz.\n\nTRY: change X1's kvco to 500. The same ramp now gives only 500 Hz of change per volt, so the output only speeds up to about 2.9 kHz at the end."
+  },
+  {
+   "at": [
+    4.66,
+    5.2
+   ],
+   "wrap": 26,
+   "text": "V1 is the control voltage: a ramp from 0 V to 4 V in 20 ms."
+  },
+  {
+   "at": [
+    19.3,
+    12.28
+   ],
+   "wrap": 14,
+   "text": "X1 is the VCO: 1 kHz at 0 V, plus 1 kHz for each volt."
   }
  ],
  "wien-bridge-diode-limited": [
   {
    "at": [
-    15,
-    28
+    -16.47,
+    7.06
    ],
-   "text": "R1 C1 / R2 C2 (10 k, 16 nF) set 1 kHz (sim 990 Hz).\nGain 1 + (RF1 + RF2)/RG = 3.2 starts it; D1, D2 shunt\nRF2 as the swing grows, so it settles at 1.6 V peak."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a clean 1 kHz sine wave whose amplitude is held at about 1.6 V by two diodes, without the op-amp clipping.\n\nHOW IT WORKS: the Wien network, R1 and C1 in series feeding R2 and C2 in parallel, passes one frequency with no phase shift, f = 1 / (2 pi R C) = 1 kHz, and at that frequency it passes only one third of the signal to the op-amp's + input. The op-amp's gain 1 + RF / RG would have to be exactly 3 to put the signal back to its original size. It is slightly above 3 at the start (RF1 + RF2 = 22 k against RG = 10 k gives 3.2), so any tiny signal at 1 kHz grows. As the swing grows, the diodes D1 and D2, which are across part of RF, begin to conduct on the peaks, and they shunt RF2, which lowers the gain. The swing stops growing at the amplitude where the average gain falls to exactly 3. This is a gentle limit, so the sine stays clean instead of being flattened by clipping.\n\nWATCH: V out is a 990 Hz sine of 1.59 V peak. V p, the signal at the + input, is a third of it: 0.54 V peak, in phase.\n\nTRY: change RF1 to 15k. The gain is higher before the diodes start to act, so the signal has to grow bigger for them to bring it back: V out settles at 3.18 V peak."
+  },
+  {
+   "at": [
+    11.34,
+    36.46
+   ],
+   "wrap": 22,
+   "text": "The Wien network passes only 1 kHz in phase, with a loss of 3."
+  },
+  {
+   "at": [
+    24.22,
+    25.11
+   ],
+   "wrap": 28,
+   "text": "RF1 and RF2 set the gain. The diodes across RF2 conduct on large swings and reduce it."
+  },
+  {
+   "at": [
+    22.8,
+    28.6
+   ],
+   "wrap": 24,
+   "text": "RG and U1: the amplifier, gain 1 + RF / RG."
   }
  ],
  "wien-bridge": [
   {
    "at": [
-    29,
-    3
+    7.4,
+    -13.55
    ],
-   "text": "R1 C1 / R2 C2 (10 k, 16 nF)\nset 1 kHz (sim 986 Hz). Gain\n3.5 starts it; D1, D2 shunt\nRF2 to bring it to 3. VOUT\nsettles near 3.2 V peak."
+   "wrap": 90,
+   "text": "WHAT IT DOES: makes a 1 kHz sine wave from an op-amp and a resistor-capacitor network, with diodes holding the amplitude at about 3.2 V peak.\n\nHOW IT WORKS: R1 and C1 in series, with R2 and C2 in parallel to ground, make the Wien network. At f = 1 / (2 pi R C) = 1 kHz it gives no phase shift, and it passes exactly one third of the signal to the + input of the op-amp. The op-amp is a non-inverting amplifier with gain 1 + (RF1 + RF2) / RG: it must have gain 3 at least to put the signal back to its original size. The gain here starts at 3.5, so the 1 kHz signal that starts from C1's small initial charge grows round the loop. As the signal grows, D1 and D2, across RF2, begin to conduct on the peaks and short out part of RF2, which reduces the gain. The signal stops growing when the average gain has fallen to exactly 3. The amplitude is set where the diodes reach this balance.\n\nWATCH: V out is a 987 Hz sine of 3.18 V peak. V in+ is a third of that, 1.09 V peak, in phase with it.\n\nTRY: change RF1 to 18k. The gain starts higher at 3.8 and the diodes have to work harder to bring it back, so V out settles at 9.5 V peak."
+  },
+  {
+   "at": [
+    11.99,
+    11.46
+   ],
+   "wrap": 22,
+   "text": "The Wien network: it passes only about 1 kHz without a phase shift."
+  },
+  {
+   "at": [
+    21.28,
+    17.46
+   ],
+   "wrap": 22,
+   "text": "RF1, RF2 and RG set the amplifier gain, which starts at 3.5."
+  },
+  {
+   "at": [
+    32.15,
+    11.71
+   ],
+   "wrap": 16,
+   "text": "D1 and D2 reduce the gain as the swing grows, so the amplitude levels off."
+  },
+  {
+   "at": [
+    28.15,
+    6.6
+   ],
+   "wrap": 19,
+   "text": "U1 amplifies. It runs from +/-12 V supplies."
   }
  ]
 }

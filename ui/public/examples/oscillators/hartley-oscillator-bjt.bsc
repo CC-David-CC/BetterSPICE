@@ -41,7 +41,10 @@
     {"label":"V base","kind":"v","at":[12,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[27,10],"text":"Tank: L1 + L2 (5 uH each) in series with CT (2.53 nF),\nabout 1 MHz (sim 1.00 MHz). The tap joins VCC, so the\ntwo ends swing in antiphase; Q1 supplies the extra\n180 degrees.","explain":true},
-    {"kind":"text","at":[27,32],"text":"R1, R2 bias the base; RE and CE (100 nF)\nset and bypass the emitter.","explain":true}
+    {"kind":"text","at":[-22.4,7.36],"text":"WHAT IT DOES: makes a sine wave at 1 MHz from a transistor and a tapped coil.\n\nHOW IT WORKS: the tank is two coils, L1 and L2, 5 uH each and in series, with the\ncapacitor CT across the pair, which resonates at about 1 MHz. The point between the two\ncoils, the tap, is connected to the supply, so as the tank swings, the voltage at the\ncollector end and at the other end (FEEDBACK) go in opposite directions, around the supply\nvoltage. Q1 is a common-emitter amplifier, which flips the signal over. CC carries the\nFEEDBACK end to Q1's base. Because the tank's far end is already upside down compared with\nthe collector, and Q1 flips again, the feedback arrives in step with the original signal,\nwhich is the positive feedback needed for oscillation. The supply steps on at the start,\nand that kicks the tank into ringing. The swing grows until the transistor's limits stop\nit. RE and CE set the DC current and keep it steady.\n\nWATCH: V collector and V feedback are 1.00 MHz sine waves in opposite phase, both swinging\nfrom about 2.4 V to 15.6 V around the 9 V supply. V base is the signal after CC, between\n-10 V and 3.4 V.\n\nTRY: change CT to 10.1n. Four times the capacitance halves the frequency to 0.50 MHz.","explain":true},
+    {"kind":"text","at":[18.4,15.96],"text":"L1 and L2 form the\ntapped tank coil. The\ntap, between them, is\njoined to the supply.","explain":true},
+    {"kind":"text","at":[22.5,8.45],"text":"CT with L1 and\nL2 sets the\nfrequency.","explain":true},
+    {"kind":"text","at":[24.95,34.58],"text":"Q1 is the\ncommon-emitter\namplifier. It turns\nthe signal over.","explain":true},
+    {"kind":"text","at":[4.98,32.3],"text":"R1 and R2 bias the base.\nCC passes the feedback\nto it.","explain":true}
   ]
 }

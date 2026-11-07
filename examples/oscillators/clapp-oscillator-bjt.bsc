@@ -43,8 +43,9 @@
     {"label":"V tank","kind":"v","at":[32,11]}
   ],
   "graphics": [
-    {"kind":"text","at":[38,12],"text":"Tank: L1 (25 uH) in series with C3\n(100 pF). C1, C2 (1 nF) only tap the\nfeedback, so f is set mostly by L1\nand C3: 3.5 MHz (sim 3.49 MHz, about\n20 V peak).","explain":true},
-    {"kind":"text","at":[9,26],"text":"R1 47 k and R2 15 k bias the base;\nCB (100 nF) grounds it for RF.","explain":true},
-    {"kind":"text","at":[13,9.3],"text":"RFC (1 mH) feeds the\ncollector from VCC and\nblocks the RF.","explain":true}
+    {"kind":"text","at":[-17.1,7.91],"text":"WHAT IT DOES: makes a sine wave at about 3.5 MHz, very stable, because\na small series capacitor sets the frequency.\n\nHOW IT WORKS: this is a Colpitts oscillator. Q1 amplifies, and the\ntank (a resonant circuit, an inductor with capacitors that rings at\none frequency) feeds some of the signal back to Q1's emitter. C1 and\nC2, each 1 nF, split the swing: the collector swing is divided down\nand applied to the emitter, which gives positive feedback at just the\ntank's resonant frequency. The Clapp change is C3, a small capacitor\nin series with the inductor L1 (25 uH). Because C3 (100 pF) is much\nsmaller than C1 and C2, the total capacitance of the series string is\nnearly C3 alone, so C3 and L1 set the frequency, and the transistor's\nchanging capacitances, in C1 and C2, matter far less. The supply steps\non at the start, which kicks the tank into oscillation, and the swing\ngrows until the transistor limits it. R1 and R2 bias the base, and\nLRFC lets DC through but blocks the signal.\n\nWATCH: V tank swings about +/-20 V at 3.49 MHz. V collector and V\nemitter show the same frequency component at smaller amplitudes.\n\nTRY: change L1 to 100u. A tank with four times the inductance\nresonates at half the frequency: the tank now rings at 1.76 MHz.","explain":true},
+    {"kind":"text","at":[5.78,15.3],"text":"Q1 is the amplifier. R1\nand R2 set its base\nvoltage.","explain":true},
+    {"kind":"text","at":[22.92,32.46],"text":"C1 and C2 divide the\ncollector swing to feed\nback to the emitter. RE\nsets the DC current.","explain":true},
+    {"kind":"text","at":[36.6,11.79],"text":"C3 and L1 are\nthe series-tuned\ntank. C3 is\nsmall, so it\nmostly decides\nthe frequency.","explain":true}
   ]
 }

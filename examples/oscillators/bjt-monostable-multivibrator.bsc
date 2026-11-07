@@ -43,6 +43,9 @@
     {"label":"V out","kind":"v","at":[23,19]}
   ],
   "graphics": [
-    {"kind":"text","at":[28,14],"text":"Q2 normally conducts through RB2 (100 k). A negative\nedge from VT (through RT, C1) turns Q2 off and Q1 on;\nC2 (1 uF) holds Q2 off while it recharges through RB2:\none pulse on OUT, about 76 ms in the sim.","explain":true}
+    {"kind":"text","at":[-21.9,7.91],"text":"WHAT IT DOES: when triggered, makes a single output pulse about 76 ms long, whatever the\nlength of the trigger, and then goes back to waiting.\n\nHOW IT WORKS: at rest Q2 is on, held by base current from the supply through RB2 (100 k),\nso OUT is low, and Q1 is off, because RB1 pulls its base to ground. C2 sits between Q1's\ncollector and Q2's base. A rising edge on TRIGGER, through RT, turns Q1 on. Q1's collector\nfalls from 5 V to nearly 0 V, and C2, which cannot change its voltage at once, drags Q2's\nbase down with it, so Q2 turns off and OUT rises to 5 V. Now C2 starts to charge through\nRB2, and Q2's base climbs back up from its negative value toward 5 V. When it reaches 0.65\nV after 0.69 x RB2 x C2 or so, Q2 turns on again and OUT falls: the pulse is over. The\npulse length depends only on RB2 and C2.\n\nWATCH: V trigger rises at 50 ms. V out goes high at the same instant and falls again at\n126 ms, 76 ms later. V c1 drops low for the same time.\n\nTRY: set C2 to 1.5u. The pulse lengthens in proportion, to 114 ms: V out falls at 164 ms.\n(The pulse must stay shorter than the 150 ms trigger.)","explain":true},
+    {"kind":"text","at":[6.87,34.8],"text":"Q1 is turned on by the\ntrigger through RT. RB1\nkeeps it off otherwise.","explain":true},
+    {"kind":"text","at":[17,33.66],"text":"C2 and RB2 are the\ntimer. RB2 recharges C2\nand the pulse ends when\nthe base of Q2 reaches\n0.65 V.","explain":true},
+    {"kind":"text","at":[26.8,15.3],"text":"Q2 is normally\non. OUT is its\ncollector.","explain":true}
   ]
 }

@@ -36,6 +36,9 @@
     {"label":"V p","kind":"v","at":[15,25]}
   ],
   "graphics": [
-    {"kind":"text","at":[15,28],"text":"R1 C1 / R2 C2 (10 k, 16 nF) set 1 kHz (sim 990 Hz).\nGain 1 + (RF1 + RF2)/RG = 3.2 starts it; D1, D2 shunt\nRF2 as the swing grows, so it settles at 1.6 V peak.","explain":true}
+    {"kind":"text","at":[-16.47,7.06],"text":"WHAT IT DOES: makes a clean 1 kHz sine wave whose amplitude is held at about 1.6 V by two\ndiodes, without the op-amp clipping.\n\nHOW IT WORKS: the Wien network, R1 and C1 in series feeding R2 and C2 in parallel, passes\none frequency with no phase shift, f = 1 / (2 pi R C) = 1 kHz, and at that frequency it\npasses only one third of the signal to the op-amp's + input. The op-amp's gain 1 + RF / RG\nwould have to be exactly 3 to put the signal back to its original size. It is slightly\nabove 3 at the start (RF1 + RF2 = 22 k against RG = 10 k gives 3.2), so any tiny signal at\n1 kHz grows. As the swing grows, the diodes D1 and D2, which are across part of RF, begin\nto conduct on the peaks, and they shunt RF2, which lowers the gain. The swing stops\ngrowing at the amplitude where the average gain falls to exactly 3. This is a gentle\nlimit, so the sine stays clean instead of being flattened by clipping.\n\nWATCH: V out is a 990 Hz sine of 1.59 V peak. V p, the signal at the + input, is a third\nof it: 0.54 V peak, in phase.\n\nTRY: change RF1 to 15k. The gain is higher before the diodes start to act, so the signal\nhas to grow bigger for them to bring it back: V out settles at 3.18 V peak.","explain":true},
+    {"kind":"text","at":[11.34,36.46],"text":"The Wien network\npasses only 1 kHz in\nphase, with a loss of\n3.","explain":true},
+    {"kind":"text","at":[24.22,25.11],"text":"RF1 and RF2 set the gain.\nThe diodes across RF2\nconduct on large swings and\nreduce it.","explain":true},
+    {"kind":"text","at":[22.8,28.6],"text":"RG and U1: the\namplifier, gain 1 + RF /\nRG.","explain":true}
   ]
 }
