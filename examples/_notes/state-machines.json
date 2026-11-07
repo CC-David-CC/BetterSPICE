@@ -68,8 +68,8 @@
   },
   {
    "at": [
-    19.0,
-    22.5
+    19,
+    23
    ],
    "wrap": 32,
    "text": "U1: in0 is OPEN, in1 is SENSOR. Its four states and delays are in its transition table."
@@ -158,7 +158,7 @@
     11.5
    ],
    "wrap": 18,
-   "text": "VR is the REQ button."
+   "text": "VR is the REQ button: a short 5 V pulse each time the pedestrian presses it."
   }
  ],
  "sequence-detector-1011": [
