@@ -2,7 +2,7 @@
  "clock-gating-glitch-free": [
   {
    "at": [
-    9.0,
+    9,
     0
    ],
    "wrap": 62,
@@ -26,7 +26,7 @@
   },
   {
    "at": [
-    9.0,
+    9,
     30
    ],
    "wrap": 36,
@@ -34,7 +34,7 @@
   },
   {
    "at": [
-    37.0,
+    37,
     13
    ],
    "wrap": 40,
@@ -42,7 +42,7 @@
   },
   {
    "at": [
-    27.0,
+    27,
     40.5
    ],
    "wrap": 60,
@@ -50,7 +50,7 @@
   },
   {
    "at": [
-    62.0,
+    62,
     38
    ],
    "wrap": 26,
@@ -60,7 +60,7 @@
  "dff-74hc74": [
   {
    "at": [
-    -2.0,
+    -2,
     12
    ],
    "wrap": 82,
@@ -68,7 +68,7 @@
   },
   {
    "at": [
-    47.0,
+    47,
     13
    ],
    "wrap": 32,
@@ -76,7 +76,7 @@
   },
   {
    "at": [
-    47.0,
+    47,
     33
    ],
    "wrap": 40,
@@ -86,7 +86,7 @@
  "divide-by-3-counter": [
   {
    "at": [
-    7.0,
+    7,
     -3
    ],
    "wrap": 60,
@@ -102,7 +102,7 @@
   },
   {
    "at": [
-    1.0,
+    1,
     20.5
    ],
    "wrap": 20,
@@ -120,7 +120,7 @@
  "gated-d-latch": [
   {
    "at": [
-    9.0,
+    9,
     -2
    ],
    "wrap": 58,
@@ -136,7 +136,7 @@
   },
   {
    "at": [
-    14.0,
+    14,
     8.7
    ],
    "wrap": 30,
@@ -144,7 +144,7 @@
   },
   {
    "at": [
-    26.0,
+    26,
     26.5
    ],
    "wrap": 50,
@@ -154,18 +154,18 @@
  "jk-flip-flop": [
   {
    "at": [
-    9.0,
-    -4
+    8.1,
+    -1.4
    ],
-   "wrap": 70,
+   "wrap": 90,
    "text": "WHAT IT DOES: makes a JK flip-flop out of a plain D flip-flop and three gates. A JK flip-flop has four behaviours at each clock edge: J=0,K=0 holds Q, J=1,K=0 sets Q to 1, J=0,K=1 resets Q to 0, and J=1,K=1 flips (toggles) Q.\n\nHOW IT WORKS: the D flip-flop FF simply copies its D input to Q at each rising edge of CLK. The gates work out what D must be to get the JK behaviour: D = (J and not Q) or (not K and Q). A1 gives 1 only if J=1 and Q=0, so it can only ever set. A2 gives 1 only if Q=1 and K=0, so it keeps Q high unless K says to clear it. O1 ORs the two together. With Q=0, D is just J. With Q=1, D is not K. With J=K=1, D is the opposite of Q, so Q flips at every edge.\nExample, J=1 and K=1: at the edge at 0.5 ms Q is 0, so A1 sees J=1 and not-Q=1 and outputs 1. NK makes K into 0 so A2 outputs 0. O1 gives D=1 and Q goes high. At the edge at 1.0 ms Q=1: now A1 sees not-Q=0 and outputs 0, A2 still outputs 0, so D=0 and Q goes low."
   },
   {
    "at": [
-    33.7,
-    -4
+    32.1,
+    -1.4
    ],
-   "wrap": 70,
+   "wrap": 36,
    "text": "WATCH: J is high 0 to 2 ms and 4 to 6 ms, K is high 0 to 4 ms. From 0 to 2 ms (J=K=1) Q toggles at every edge: 4.6 V for 0.5 ms, 0 V for 0.5 ms. From 2 to 4 ms (J=0,K=1) Q stays at 0. From 4 to 6 ms (J=1,K=0) Q goes high at the 4.5 ms edge and stays. From 6 to 8 ms (J=K=0) it holds the 4.6 V.\n\nTRY: set VC freq to 1k. Toggling is half as fast: Q is high from 1.0 to 2.0 ms, 1 ms per half cycle."
   },
   {
@@ -178,7 +178,7 @@
   },
   {
    "at": [
-    24.0,
+    24,
     28
    ],
    "wrap": 30,
@@ -186,7 +186,7 @@
   },
   {
    "at": [
-    38.0,
+    38,
     28.4
    ],
    "wrap": 34,
@@ -196,7 +196,7 @@
  "master-slave-d-flip-flop": [
   {
    "at": [
-    9.0,
+    9,
     -5
    ],
    "wrap": 85,
@@ -212,7 +212,7 @@
   },
   {
    "at": [
-    14.0,
+    14,
     6.5
    ],
    "wrap": 40,
@@ -220,7 +220,7 @@
   },
   {
    "at": [
-    26.0,
+    26,
     33.5
    ],
    "wrap": 40,
@@ -228,7 +228,7 @@
   },
   {
    "at": [
-    50.0,
+    50,
     33.5
    ],
    "wrap": 40,
@@ -238,23 +238,31 @@
  "monostable-74hc123": [
   {
    "at": [
-    11.0,
-    -4
+    52.4,
+    10
    ],
-   "wrap": 53,
-   "text": "WHAT IT DOES: a one-shot: each rising edge on the trigger input B makes the output Q go high for a fixed time, about 1 ms here, and then drop again. The length is set by R1 and C1, not by how long the trigger lasts.\n\nHOW IT WORKS: R1 and C1 are the timer. Before a trigger C1 is held discharged and Q is low. A rising edge on B starts the pulse: Q goes high and C1 is released, so R1 charges it from VCC with a time constant R1 x C1 = 22 k x 100 nF = 2.2 ms. The chip watches the RX node, and when it has charged to about 1.9 V (a bit under 40 % of the supply) it ends the pulse: Q falls, nQ rises, and C1 is discharged again, ready for the next trigger. Reaching that level takes about 0.45 x R1 x C1 = 0.99 ms. Making R1 or C1 larger takes longer."
+   "wrap": 36,
+   "text": "WHAT IT DOES: a one-shot: each rising edge on the trigger input B makes the output Q go high for a fixed time, about 1 ms here, and then drop again. The length is set by R1 and C1, not by how long the trigger lasts."
   },
   {
    "at": [
-    30.09,
-    -4
+    52.4,
+    16
    ],
-   "wrap": 53,
+   "wrap": 36,
+   "text": "HOW IT WORKS: R1 and C1 are the timer. Before a trigger C1 is held discharged and Q is low. A rising edge on B starts the pulse: Q goes high and C1 is released, so R1 charges it from VCC with a time constant R1 x C1 = 22 k x 100 nF = 2.2 ms. The chip watches the RX node, and when it has charged to about 1.9 V (a bit under 40 % of the supply) it ends the pulse: Q falls, nQ rises, and C1 is discharged again, ready for the next trigger. Reaching that level takes about 0.45 x R1 x C1 = 0.99 ms. Making R1 or C1 larger takes longer."
+  },
+  {
+   "at": [
+    52.4,
+    28.5
+   ],
+   "wrap": 36,
    "text": "WATCH: TRIG pulses for 0.1 ms at 1 ms, 5 ms and 9 ms, but Q stays high for 0.988 ms each time. RX drops to 0.13 V at the trigger, then rises through 1.0 V at 1.5 ms and 1.7 V at 1.9 ms, and Q falls at 2.0 ms.\n\nTRY: set C1 to 200 nF. The pulse becomes 1.98 ms: twice as long. A wider trigger (VT width 0.3 ms) changes nothing: Q is still 0.988 ms."
   },
   {
    "at": [
-    44.0,
+    44,
     10
    ],
    "wrap": 26,
@@ -262,8 +270,8 @@
   },
   {
    "at": [
-    20.0,
-    35
+    20,
+    36
    ],
    "wrap": 36,
    "text": "U1 (74HC123): B is the trigger; Q is high during the pulse, nQ is the opposite. RD1 and D1 show Q."
@@ -272,23 +280,15 @@
  "octal-latch-74hc573": [
   {
    "at": [
-    55.0,
-    6
+    55.4,
+    8.4
    ],
-   "wrap": 54,
-   "text": "WHAT IT DOES: holds a snapshot of a changing 4-bit value. While LE (latch enable) is high, the 74HC573 is transparent: each output Q follows its input D. When LE goes low the outputs freeze at the value D had at that moment.\n\nHOW IT WORKS: UC is a counter that counts up with every rising edge of an 8.3 kHz clock, so D1 to D4 change every 120 us. Each of the eight bits is a latch that is open only while LE is high. LE is high for 0.3 ms of every 1 ms. Inside each burst Q1 to Q4 track the counter, so they flicker. When LE falls, whatever the counter held at that instant is kept until the next burst.\nExample: during the first burst Q1 is 4.6 V at 0.05 ms (D1=1), 0 V at 0.2 ms (D1=0) and 4.6 V again at 0.29 ms. LE falls at 0.3 ms with the counter at 3 (D1=1, D2=1), so Q1 and Q2 stay at 4.6 V while D1 toggles at 0.4, 0.6 and 0.9 ms. At 1.3 ms LE falls again with the counter at 11, and Q4 is now high too."
+   "wrap": 80,
+   "text": "WHAT IT DOES: holds a snapshot of a changing 4-bit value. While LE (latch enable) is high, the 74HC573 is transparent: each output Q follows its input D. When LE goes low the outputs freeze at the value D had at that moment.\n\nHOW IT WORKS: UC is a counter that counts up with every rising edge of an 8.3 kHz clock, so D1 to D4 change every 120 us. Each of the eight bits is a latch that is open only while LE is high. LE is high for 0.3 ms of every 1 ms. Inside each burst Q1 to Q4 track the counter, so they flicker. When LE falls, whatever the counter held at that instant is kept until the next burst.\nExample: during the first burst Q1 is 4.6 V at 0.05 ms (D1=1), 0 V at 0.2 ms (D1=0) and 4.6 V again at 0.29 ms. LE falls at 0.3 ms with the counter at 3 (D1=1, D2=1), so Q1 and Q2 stay at 4.6 V while D1 toggles at 0.4, 0.6 and 0.9 ms. At 1.3 ms LE falls again with the counter at 11, and Q4 is now high too.\n\nWATCH: Q1 to Q4 move only inside the LE pulses (0 to 0.3 ms, 1.0 to 1.3 ms) and are flat in between. D5 to D8 are tied to 0, 1, 0, 1, so Q5 to Q8 never change. The eight LEDs on the right show Q1 to Q8.\n\nTRY: set VL duty to 0.9. LE is now high most of the time and Q1 mostly copies D1: it shows D1's 120 us pulses instead of holding."
   },
   {
    "at": [
-    55.0,
-    21.3
-   ],
-   "wrap": 54,
-   "text": "WATCH: Q1 to Q4 move only inside the LE pulses (0 to 0.3 ms, 1.0 to 1.3 ms) and are flat in between. D5 to D8 are tied to 0, 1, 0, 1, so Q5 to Q8 never change. The eight LEDs on the right show Q1 to Q8.\n\nTRY: set VL duty to 0.9. LE is now high most of the time and Q1 mostly copies D1: it shows D1's 120 us pulses instead of holding."
-  },
-  {
-   "at": [
-    13.0,
+    13,
     43.5
    ],
    "wrap": 36,
@@ -298,23 +298,15 @@
  "octal-register-74hc574": [
   {
    "at": [
-    55.0,
-    6
+    55.4,
+    8.4
    ],
-   "wrap": 54,
-   "text": "WHAT IT DOES: takes a snapshot of a changing 4-bit value on every clock edge. On each rising edge of CLK the 74HC574 copies its eight inputs to its eight outputs and holds them until the next edge.\n\nHOW IT WORKS: UC is a counter that counts up with every rising edge of an 8.3 kHz clock, so D1 to D4 change every 120 us. The register ignores D except at the rising edge of the 1 kHz CLK, so Q1 to Q4 change only once a millisecond. D5 to D8 are tied to 0, 1, 0, 1 and are copied too, so Q5 to Q8 stay fixed. That is the difference from a latch, which follows its input while enabled.\nExample: at the edge at 1.0 ms the counter holds 9 (D4 D3 D2 D1 = 1001), so Q1 and Q4 go high. At 2.0 ms the counter holds 1 (0001), so Q4 falls and Q1 stays. At 3.0 ms it holds 9 again, so Q4 rises. At 4.0 ms it holds 2 (0010), so Q1 falls and Q2 rises."
+   "wrap": 66,
+   "text": "WHAT IT DOES: takes a snapshot of a changing 4-bit value on every clock edge. On each rising edge of CLK the 74HC574 copies its eight inputs to its eight outputs and holds them until the next edge.\n\nHOW IT WORKS: UC is a counter that counts up with every rising edge of an 8.3 kHz clock, so D1 to D4 change every 120 us. The register ignores D except at the rising edge of the 1 kHz CLK, so Q1 to Q4 change only once a millisecond. D5 to D8 are tied to 0, 1, 0, 1 and are copied too, so Q5 to Q8 stay fixed. That is the difference from a latch, which follows its input while enabled.\nExample: at the edge at 1.0 ms the counter holds 9 (D4 D3 D2 D1 = 1001), so Q1 and Q4 go high. At 2.0 ms the counter holds 1 (0001), so Q4 falls and Q1 stays. At 3.0 ms it holds 9 again, so Q4 rises. At 4.0 ms it holds 2 (0010), so Q1 falls and Q2 rises.\n\nWATCH: Q1 stays at 4.6 V from 1.0 to 4.0 ms even though D1 toggles every 120 us. Q4 is high 1 to 2 ms and 3 to 4 ms. All the outputs move together, only at the CLK edges.\n\nTRY: set VC freq to 2k. The outputs now update every 0.5 ms; Q1 first goes high at 0.5 ms and stays high for 3 ms."
   },
   {
    "at": [
-    55.0,
-    19.86
-   ],
-   "wrap": 54,
-   "text": "WATCH: Q1 stays at 4.6 V from 1.0 to 4.0 ms even though D1 toggles every 120 us. Q4 is high 1 to 2 ms and 3 to 4 ms. All the outputs move together, only at the CLK edges.\n\nTRY: set VC freq to 2k. The outputs now update every 0.5 ms; Q1 first goes high at 0.5 ms and stays high for 3 ms."
-  },
-  {
-   "at": [
-    13.0,
+    13,
     43.5
    ],
    "wrap": 36,
@@ -324,23 +316,31 @@
  "ripple-counter-decode-glitch": [
   {
    "at": [
-    4.0,
-    -3
+    66.6,
+    11.4
    ],
-   "wrap": 75,
-   "text": "WHAT IT DOES: counts clock pulses two ways, side by side, and decodes count 0 with a 3-input AND. The ripple counter's decoder (DEC_RIPPLE) produces false spikes; the synchronous counter's decoder (DEC_SYNC) does not.\n\nHOW IT WORKS: in a ripple counter R0 to R2, each stage toggles the next one: R0 toggles on the clock, R1 on R0's change, R2 on R1's. Every stage takes 100 ns to respond, so the bits change one after another, not together. On the way from 1 (001) to 2 (010), Q0 falls first and Q1 rises 100 ns later, so for 100 ns the outputs read 000. GR sees count 0 and its output spikes high. In the synchronous counter S0 to S2 every flip-flop is clocked by the same CLK, and the XOR and AND gates (SX, SA, SX2) work out beforehand which bits must toggle, so all the bits change at the same moment and GS never sees a false 000.\nExample: CLK rises at 16 us. R0's Q0 falls at 16.1 us, so GR's three inputs are all 0 and DEC_RIPPLE goes high. At 16.2 us Q1 rises and DEC_RIPPLE falls: a 0.1 us spike. DEC_SYNC stays low."
+   "wrap": 36,
+   "text": "WHAT IT DOES: counts clock pulses two ways, side by side, and decodes count 0 with a 3-input AND. The ripple counter's decoder (DEC_RIPPLE) produces false spikes; the synchronous counter's decoder (DEC_SYNC) does not."
   },
   {
    "at": [
-    30.35,
-    -3
+    66.6,
+    17.4
    ],
-   "wrap": 75,
+   "wrap": 42,
+   "text": "HOW IT WORKS: in a ripple counter R0 to R2, each stage toggles the next one: R0 toggles on the clock, R1 on R0's change, R2 on R1's. Every stage takes 100 ns to respond, so the bits change one after another, not together. On the way from 1 (001) to 2 (010), Q0 falls first and Q1 rises 100 ns later, so for 100 ns the outputs read 000. GR sees count 0 and its output spikes high. In the synchronous counter S0 to S2 every flip-flop is clocked by the same CLK, and the XOR and AND gates (SX, SA, SX2) work out beforehand which bits must toggle, so all the bits change at the same moment and GS never sees a false 000.\nExample: CLK rises at 16 us. R0's Q0 falls at 16.1 us, so GR's three inputs are all 0 and DEC_RIPPLE goes high. At 16.2 us Q1 rises and DEC_RIPPLE falls: a 0.1 us spike. DEC_SYNC stays low."
+  },
+  {
+   "at": [
+    66.6,
+    33.6
+   ],
+   "wrap": 36,
    "text": "WATCH: DEC_RIPPLE spikes 0.1 us wide at 16.1 us (count 1 to 2) and 48.2 us (3 to 4), where Q0 and Q1 both fall before Q2 rises. Count 0 is a true 16 us pulse at 112 us, and both decoders show it. DEC_SYNC has only that pulse.\n\nTRY: set R1's tpd to 300 ns. The spike at 16.1 us grows to 0.3 us wide and the true pulse starts later (112.5 us). DEC_SYNC does not change."
   },
   {
    "at": [
-    8.0,
+    8,
     45
    ],
    "wrap": 60,
@@ -348,7 +348,7 @@
   },
   {
    "at": [
-    40.0,
+    40,
     45
    ],
    "wrap": 54,
@@ -358,7 +358,7 @@
  "sr-latch-nor": [
   {
    "at": [
-    38.0,
+    38,
     4
    ],
    "wrap": 80,
@@ -366,7 +366,7 @@
   },
   {
    "at": [
-    38.0,
+    38,
     17.86
    ],
    "wrap": 80,
@@ -374,7 +374,7 @@
   },
   {
    "at": [
-    24.0,
+    24,
     8.5
    ],
    "wrap": 28,
@@ -382,7 +382,7 @@
   },
   {
    "at": [
-    24.0,
+    24,
     23.5
    ],
    "wrap": 32,
@@ -392,7 +392,7 @@
  "synchronizer-two-flip-flops": [
   {
    "at": [
-    12.0,
+    12,
     -7
    ],
    "wrap": 50,
@@ -400,7 +400,7 @@
   },
   {
    "at": [
-    12.0,
+    12,
     -3.22
    ],
    "wrap": 50,
@@ -416,7 +416,7 @@
   },
   {
    "at": [
-    17.0,
+    17,
     10.5
    ],
    "wrap": 20,
@@ -424,7 +424,7 @@
   },
   {
    "at": [
-    29.0,
+    29,
     10.5
    ],
    "wrap": 24,
@@ -434,7 +434,7 @@
  "t-flip-flop-enable": [
   {
    "at": [
-    6.0,
+    6,
     -4
    ],
    "wrap": 50,
@@ -450,7 +450,7 @@
   },
   {
    "at": [
-    11.5,
+    12,
     16.4
    ],
    "wrap": 30,
@@ -458,7 +458,7 @@
   },
   {
    "at": [
-    30.0,
+    30,
     20.5
    ],
    "wrap": 30,
@@ -468,7 +468,7 @@
  "toggle-button-debounced": [
   {
    "at": [
-    4.0,
+    4,
     -8
    ],
    "wrap": 55,
@@ -484,7 +484,7 @@
   },
   {
    "at": [
-    3.0,
+    3,
     16.5
    ],
    "wrap": 34,
@@ -492,7 +492,7 @@
   },
   {
    "at": [
-    21.0,
+    21,
     16.5
    ],
    "wrap": 34,
@@ -500,7 +500,7 @@
   },
   {
    "at": [
-    39.0,
+    39,
     19.2
    ],
    "wrap": 34,
