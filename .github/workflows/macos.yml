@@ -103,12 +103,26 @@ jobs:
           LIB="$ROOT/Library/Application Support/BetterSPICE"
           mkdir -p "$ROOT/Applications" "$LIB" "$RUNNER_TEMP/m"
           cp -R target/release/bundle/macos/BetterSPICE.app "$ROOT/Applications/"
-          ditto -x -k "$RUNNER_TEMP/BetterSPICE-Model-Library.zip" "$RUNNER_TEMP/m"
+          # unzip, not ditto: ditto takes the 54 __MACOSX/._* files in some vendor archives for resource forks and drops them
+          unzip -q "$RUNNER_TEMP/BetterSPICE-Model-Library.zip" -d "$RUNNER_TEMP/m"
           mv "$RUNNER_TEMP/m/models" "$LIB/models"
           chmod -R a+rX "$LIB"
           echo "model library: $(find "$LIB/models" -type f | wc -l | tr -d ' ') files, $(du -sh "$LIB/models" | cut -f1)"
+          # every file of the zip is on disk under its own name (3000 names are not ASCII, such as µ)
+          python3 -c "
+          import zipfile, os, sys, unicodedata
+          z = zipfile.ZipFile(sys.argv[1]); base = sys.argv[2]
+          names = [n for n in z.namelist() if not n.endswith('/')]
+          miss = [n for n in names if not (os.path.isfile(os.path.join(base, n[len('models/'):])) or os.path.isfile(os.path.join(base, unicodedata.normalize('NFD', n[len('models/'):]))))]
+          print(len(names), 'files in the zip,', len(miss), 'missing on disk', miss[:5])
+          sys.exit(1 if miss else 0)" "$RUNNER_TEMP/BetterSPICE-Model-Library.zip" "$LIB/models"
           pkgbuild --analyze --root "$ROOT" "$RUNNER_TEMP/comp.plist"
-          /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$RUNNER_TEMP/comp.plist"
+          # the app stays where the installer puts it, even if another copy exists elsewhere on the Mac
+          python3 -c "
+          import plistlib, sys
+          p = sys.argv[1]; c = plistlib.load(open(p, 'rb'))
+          for b in c: b['BundleIsRelocatable'] = False; print('bundle', b.get('RootRelativeBundlePath'))
+          plistlib.dump(c, open(p, 'wb'))" "$RUNNER_TEMP/comp.plist"
           mkdir -p dist
           pkgbuild --root "$ROOT" --component-plist "$RUNNER_TEMP/comp.plist" --identifier app.betterspice.full --version "$V" --install-location / "dist/BetterSPICE-$V-macOS-arm64-Full.pkg"
           ls -la dist
