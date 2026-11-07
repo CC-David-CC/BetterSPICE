@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "NTC thermistor bridge with a differential amplifier",
   "category": "Sensors",
-  "description": "A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature.",
+  "description": "A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature; the amplifier is a rail-to-rail type (output within 0.05 V of the supply rails, not the 1.2 V default, which would hold the output at 1.2 V for every temperature below about 31 degrees).",
   "sim": {"dt":0.00001,"speed":0.0002,"vRange":5,"simulate":{"stop":0.002,"maxStep":0.000025}},
   "parts": [
     {"id":"VS","type":"vdc","pins":[[10,12],[10,16]],"p":{"v":5}},
@@ -10,7 +10,7 @@
     {"id":"R2","type":"res","pins":[[16,20],[16,24]],"p":{"r":10000}},
     {"id":"R3","type":"res","pins":[[22,12],[22,16]],"p":{"r":10000}},
     {"id":"RT","type":"ntc","pins":[[22,20],[22,24]],"p":{"r25":10000,"beta":3950,"t_amb":40}},
-    {"id":"U1","type":"inamp","variant":"fixed","pins":[[28,21],[28,23],[30,27],[34,22],[31,17],[32,27]],"p":{"gain":3}},
+    {"id":"U1","type":"inamp","variant":"fixed","pins":[[28,21],[28,23],[30,27],[34,22],[31,17],[32,27]],"p":{"gain":3,"rail":0.05}},
     {"id":"RD1","type":"res","pins":[[39,22],[42,22]],"p":{"r":4700}},
     {"id":"D1","type":"led","pins":[[42,22],[46,22]],"p":{"color":"green"}},
     {"id":"GND1","type":"gnd","pins":[[10,17]]},

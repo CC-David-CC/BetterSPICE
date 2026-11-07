@@ -25,14 +25,14 @@ export default function (def0) {
   });
 
   def({ slug: 'ntc-bridge-amplifier', category: cat, name: 'NTC thermistor bridge with a differential amplifier',
-    description: 'A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature.',
+    description: 'A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature; the amplifier is a rail-to-rail type (output within 0.05 V of the supply rails, not the 1.2 V default, which would hold the output at 1.2 V for every temperature below about 31 degrees).',
     sim: sim(2e-3, 2e-4) }, L => {
     L.supply(3, 4);
     L.two('R1', 'res', [20, 12], 'd', 4, { r: 10000 }, undefined, ['VCC', 'A']);
     L.two('R2', 'res', [20, 20], 'd', 4, { r: 10000 }, undefined, ['A', 'GND']);
     L.two('R3', 'res', [30, 12], 'd', 4, { r: 10000 }, undefined, ['VCC', 'B']);
     L.two('RT', 'ntc', [30, 20], 'd', 4, { r25: 10000, beta: 3950, t_amb: 40 }, undefined, ['B', 'GND']);
-    L.sym('U1', 'inamp', [48, 22], 'r', { gain: 3 }, 'fixed', ['A', 'B', 'GND', 'OUT', 'VCC', 'GND']);
+    L.sym('U1', 'inamp', [48, 22], 'r', { gain: 3, rail: 0.05 }, 'fixed', ['A', 'B', 'GND', 'OUT', 'VCC', 'GND']);
     L.ledh('D1', 56, 22, 'OUT', 'green', 4700);
     probes(L, 'A', 'B', 'OUT');
   });

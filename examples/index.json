@@ -2308,7 +2308,7 @@
     "family": "sensors",
     "slug": "ntc-bridge-amplifier",
     "name": "NTC thermistor bridge with a differential amplifier",
-    "description": "A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature.",
+    "description": "A Wheatstone bridge of three 10 kΩ resistors and a 10 kΩ NTC thermistor is balanced at 25 degrees. At 40 degrees the NTC drops to about 5.3 kΩ, the bridge unbalances and an instrumentation amplifier with gain 3 turns the difference into a single-ended output of 2.3 V. The bridge makes the output zero at the reference temperature; the amplifier is a rail-to-rail type (output within 0.05 V of the supply rails, not the 1.2 V default, which would hold the output at 1.2 V for every temperature below about 31 degrees).",
     "file": "sensors/ntc-bridge-amplifier.bsc"
   },
   {
