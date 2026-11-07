@@ -24,16 +24,6 @@ function pwm9(c, id, o, p, variant, names) {
   c.gnd([g[0], g[1] + 1]);
 }
 
-/** SS cap and RT resistor to ground from labels SS / RT, in a column at x from y. */
-function ssRt(c, x, y) {
-  c.label('SS', [x, y]);
-  vert(c, 'CSS', 'cap', x, y, y + 6, { c: 1e-7 });
-  c.gnd([x, y + 6]);
-  c.label('RT', [x + 3, y]);
-  vert(c, 'RRT', 'res', x + 3, y, y + 6, { r: 10e3 });
-  c.gnd([x + 3, y + 6]);
-}
-
 export default function (def) {
   const cat = 'Power management';
 
@@ -63,7 +53,6 @@ export default function (def) {
     vert(c, 'CC', 'cap', 4, 26, 32, { c: 1e-8 }); c.gnd([4, 32]);
     c.wire([4, 20], [7, 20]);
     vert(c, 'CP', 'cap', 7, 20, 26, { c: 2.2e-10 }); c.gnd([7, 26]);
-    ssRt(c, 10, 22);
     c.v('V out', [32, 4]).v('GATE', [23, 10]).v('CS', [27, 12]).v('COMP', [4, 20]).i('I L1', 'L1');
   });
 
@@ -91,7 +80,6 @@ export default function (def) {
     tag(c, [40, 10], 1, 0, 'FB');
     c.label('COMP', [4, 20]);
     vert(c, 'CC', 'cap', 4, 20, 26, { c: 6.8e-7 }); c.gnd([4, 26]);
-    ssRt(c, 10, 22);
     c.v('V out', [34, 4]).v('SW', [28, 4]).v('COMP', [4, 20]).i('I L1', 'L1');
   });
 
@@ -126,7 +114,6 @@ export default function (def) {
     tag(c, [58, 20], 1, 0, 'FB');
     c.label('COMP', [4, 20]);
     vert(c, 'CC', 'cap', 4, 20, 26, { c: 1e-6 }); c.gnd([4, 26]);
-    ssRt(c, 10, 22);
     c.v('V out', [52, 14]).v('SW', [46, 14]).v('HO', [30, 13]).v('VB', [27, 7]).i('I L1', 'L1');
   });
 
@@ -151,8 +138,6 @@ export default function (def) {
     pwm9(c, 'U1', [38, 30], { ton: 1e-5, ss_time: 0 }, 'pfc_tm', { fb: 'FBG', cs: 'CSN', rt: 'ZCD', ss: 'SS' });
     c.label('FBG', [32, 21]); c.gnd([32, 21]);
     c.label('CSN', [42, 21]); c.gnd([42, 21]);
-    c.label('SS', [32, 40]);
-    vert(c, 'CSS', 'cap', 32, 40, 46, { c: 1e-7 }); c.gnd([32, 46]);
     c.label('RECT', [44, 4]);
     horz(c, 'L1', 'ind', 4, 44, 50, { l: 5e-4 });
     c.sym('M1', 'nmos', [49, 10], 'r', { vto: 3, kp: 20 }); // d (50,8) g (47,10) s (50,12)
@@ -180,7 +165,6 @@ export default function (def) {
     vert(c, 'CC', 'cap', 2, 26, 32, { c: 1e-8 }); c.gnd([2, 32]);
     c.label('GATE', [5, 26]);
     vert(c, 'RG', 'res', 5, 26, 32, { r: 1e5 }); c.gnd([5, 32]);
-    ssRt(c, 8, 26);
     // floating 12 V high-side supply BOOT - SW
     c.label('BOOT', [24, 4]);
     vert(c, 'VBT', 'vdc', 24, 4, 10, { v: 12 }, { len: 4 }); c.label('SW', [24, 10]);
