@@ -18,7 +18,7 @@ export default function (def) {
   });
 
   def({ slug: 'lm317-constant-current-source', category: cat, name: 'LM317 as a 10 mA constant-current source',
-    description: 'Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at 10.0 mA over the whole sweep; with 12 V in and a 2 V dropout it would only fall once the load passes about 8.75 V, beyond the sweep.',
+    description: 'Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at 10.0 mA over the whole sweep; with 12 V in it would only fall once the load comes within the dropout of the input: about 10.2 V for the model (its dropout is proportional to the current, 0.1 V at 10 mA), about 8.75 V for a real LM317 with its 2 V, both beyond the sweep.',
     sim: SIM(1e-4, 0.04, 14, 4e-3) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 12, 0, 0.5);
@@ -120,7 +120,7 @@ export default function (def) {
   });
 
   def({ slug: 'ldo-load-transient', category: cat, name: 'LDO load-transient response',
-    description: 'A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output dips by about 10 mV and recovers with the loop time constant: the classic output-capacitor selection test.',
+    description: 'A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output drops by about 10 mV (the model\'s 20 mΩ output resistance × 0.48 A) at the same instant and stays there: the ldo model is a static regulator without a loop bandwidth, so C2 and its ESR do not change the dip (10 nF to 10 µF give the same 3.290 V). A real LDO would dip by ΔI·Δt / C2 first and recover with its loop time constant; this model only shows the load regulation.',
     sim: SIM(1e-7, 4e-4, 4, 4e-5) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     S.DC('V1', 'VIN', 5, 0, 0.5);

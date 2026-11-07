@@ -69,7 +69,7 @@ export default function (def) {
   });
 
   def({ slug: 'bridge-7805', category: cat, name: 'Bridge rectifier into a 7805',
-    description: 'A 12 V AC source, bridge and 1000 µF reservoir feed a 7805-style regulator (2 V dropout). The reservoir (inside the bridge drawing, grounded at its foot) ripples by about 0.9 V at 100 Hz (I / (2 f C) with about 90 mA), the 5 V output stays flat as long as the valleys stay above 7 V (here they are at 14.3 V).',
+    description: 'A 12 V AC source, bridge and 1000 µF reservoir feed a 7805-style regulator (a real one needs 2 V of dropout; the model\'s is proportional to the current, 0.13 V at 0.1 A). The reservoir (inside the bridge drawing, grounded at its foot) ripples by about 0.9 V at 100 Hz (I / (2 f C) with about 90 mA), the 5 V output stays flat as long as the valleys stay above the output plus the dropout (7 V for a real part; here they are at 14.3 V).',
     sim: { dt: 1e-5, speed: 2e-2, vRange: 18, simulate: { stop: 0.2, maxStep: 2e-5 } } }, c => {
     vert(c, 'V1', 'vsin', 2, 6, 10, { amp: 17, freq: 50 }, { lead: false });
     c.add('D1', 'diode', [[8, 8], [8, 2]], D1N4007, 'rectifier');

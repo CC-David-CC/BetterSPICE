@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LDO load-transient response",
   "category": "Linear regulators",
-  "description": "A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output dips by about 10 mV and recovers with the loop time constant: the classic output-capacitor selection test.",
+  "description": "A 3.3 V LDO with a 10 µF output capacitor (0.1 Ω ESR) sees the load jump between 20 mA and 500 mA every 100 µs at fast edges. The output drops by about 10 mV (the model's 20 mΩ output resistance × 0.48 A) at the same instant and stays there: the ldo model is a static regulator without a loop bandwidth, so C2 and its ESR do not change the dip (10 nF to 10 µF give the same 3.290 V). A real LDO would dip by ΔI·Δt / C2 first and recover with its loop time constant; this model only shows the load regulation.",
   "sim": {"dt":1e-7,"speed":0.00004,"vRange":4,"simulate":{"stop":0.0004,"maxStep":2e-7}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,9],[8,13]],"p":{"v":5}},

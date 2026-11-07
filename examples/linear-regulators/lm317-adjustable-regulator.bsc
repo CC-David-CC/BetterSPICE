@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LM317 adjustable regulator, 5 V from a swept input",
   "category": "Linear regulators",
-  "description": "R1 = 240 Ω and R2 = 720 Ω set Vout = 1.25 V × (1 + R2/R1) = 5 V. The input ramps 8-18 V and back: the output stays at 5 V (line regulation) as long as the input is 2-3 V above it. The 100 Ω load takes 50 mA.",
+  "description": "R1 = 240 Ω and R2 = 720 Ω set Vout = 1.25 V × (1 + R2/R1) = 5 V. The input ramps 8-18 V and back: the output stays at 5 V (line regulation) as long as the input is above it by the dropout. A real LM317 needs 2 to 3 V; the model's dropout is proportional to the load current (0.07 V at 50 mA), so it holds 5.0 V down to an input of about 5.1 V. The 100 Ω load takes 50 mA.",
   "sim": {"dt":0.0001,"speed":0.004,"vRange":20,"simulate":{"stop":0.04,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vfunc","pins":[[8,15],[8,19]],"p":{"wave":"triangle","freq":50,"vpp":10,"levels":"custom","offset":13}},

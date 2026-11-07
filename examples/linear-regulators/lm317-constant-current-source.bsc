@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "LM317 as a 10 mA constant-current source",
   "category": "Linear regulators",
-  "description": "Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at 10.0 mA over the whole sweep; with 12 V in and a 2 V dropout it would only fall once the load passes about 8.75 V, beyond the sweep.",
+  "description": "Wire R1 = 125 Ω between OUT and ADJ and connect the load from ADJ to ground: the regulator holds 1.25 V across R1, so the current is 1.25 V / 125 Ω = 10 mA whatever the load. A swept voltage source (0-8 V) stands in for the load: the current stays flat at 10.0 mA over the whole sweep; with 12 V in it would only fall once the load comes within the dropout of the input: about 10.2 V for the model (its dropout is proportional to the current, 0.1 V at 10 mA), about 8.75 V for a real LM317 with its 2 V, both beyond the sweep.",
   "sim": {"dt":0.0001,"speed":0.004,"vRange":14,"simulate":{"stop":0.04,"maxStep":0.0002}},
   "parts": [
     {"id":"V1","type":"vdc","pins":[[8,15],[8,19]],"p":{"v":12}},
