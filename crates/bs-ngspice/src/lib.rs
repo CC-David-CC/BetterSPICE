@@ -136,23 +136,38 @@ pub fn cancel() -> bool {
 /// worker process, or are refused when there is none. It used to look cancelled, and the next Simulate hung for good.
 static STUCK: AtomicBool = AtomicBool::new(false);
 
-/// STUCK because ngspice called its exit handler (a fatal error in a netlist it could not even parse, such as an
-/// undefined parameter in a subcircuit header: the raw 74HC00 text), not because a run would not stop.
+/// STUCK because ngspice answered "cannot recover and awaits to be reset or detached" (see [`retire_if_dead`]), not
+/// because a run would not stop.
 static FATAL: AtomicBool = AtomicBool::new(false);
 
-/// After a deck made ngspice call its exit handler the library refuses every command ("cannot recover and awaits to be
-/// reset or detached"). `ngSpice_Reset` does not bring it back (ngspice 47: the next command is an access violation, or
-/// the refusal stays), and a command sent anyway killed the process (0xC0000374 heap corruption, 0xC0000005) in about half
-/// of the attempts: the converted retry of a model whose raw text failed took the whole run down. This process's ngspice
-/// is therefore given up like one that cannot be stopped ([`STUCK`]): later runs go to a worker process, which ends after
-/// answering and is replaced; with no worker a clear error says what to do. True when ngspice had exited.
-fn retire_after_fatal() -> bool {
-    let fatal = shared().exited.lock().map(|mut e| e.take().is_some()).unwrap_or(false);
-    if fatal {
+/// ngspice called its exit handler while loading the last deck (a netlist it could not even parse: an undefined
+/// parameter in a subcircuit header, the raw 74HC00 text). Sometimes it goes on working afterwards (a run that fails
+/// calls the handler too), sometimes it is dead: every command is then refused with "cannot recover and awaits to be
+/// reset or detached", and commands sent to it killed the process (0xC0000374 heap corruption, 0xC0000005) in about half
+/// of the attempts, the converted retry of a model whose raw text failed. The next load therefore sends nothing before
+/// the deck itself and looks at the answer.
+static SUSPECT: AtomicBool = AtomicBool::new(false);
+
+/// Did the answer of the load that followed an exit-handler call say the library is dead? (The same words appear in the
+/// output of the failing deck itself, and the library often goes on working after that: only the next load tells.) `ngSpice_Reset` does not bring it back (ngspice 47: the next command is an
+/// access violation, or the refusal stays), so this process's ngspice is given up like one that cannot be stopped
+/// ([`STUCK`]): [`run_ngspice`] sends the run to a worker process (replaced after it answers), and with no worker a clear
+/// error says what to do.
+fn retire_if_dead(out: &[String]) -> bool {
+    let dead = out.iter().any(|l| l.contains("cannot recover and awaits to be reset"));
+    if dead {
         FATAL.store(true, Ordering::SeqCst);
         STUCK.store(true, Ordering::SeqCst);
     }
-    fatal
+    dead
+}
+
+/// `run_local` for [`run_ngspice`]: a run that found this process's ngspice dead goes to a worker.
+fn or_worker(r: Result<NgWaves, NgError>, netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgError> {
+    match r {
+        Err(e) if e.code == "NG_FATAL" => pool::try_remote_forced(netlist, analysis).unwrap_or_else(|| Err(stuck_err())),
+        r => r,
+    }
 }
 
 /// True when this process's ngspice is stuck in a run it could not stop (see [`STUCK`]): one processor core stays busy
@@ -916,8 +931,15 @@ impl Session {
         if STUCK.load(Ordering::SeqCst) {
             return Err(stuck_err());
         }
-        let _ = self.ng.raw_command("destroy all");
-        let _ = self.ng.raw_command("remcirc");
+        // (after an exit-handler call in the last load: nothing is sent before the deck)
+        let suspect = SUSPECT.swap(false, Ordering::SeqCst);
+        if let Ok(mut e) = shared().exited.lock() {
+            *e = None;
+        }
+        if !suspect {
+            let _ = self.ng.raw_command("destroy all");
+            let _ = self.ng.raw_command("remcirc");
+        }
         self.take_output();
         let lines: Vec<String> = if DECK_SCRIPTS.load(Ordering::SeqCst) {
             LEFT_OUT.store(0, Ordering::SeqCst);
@@ -949,8 +971,18 @@ impl Session {
         let rc = unsafe { (self.ng.circ)(ptrs.as_mut_ptr()) };
         let out = self.take_output();
         let errs = error_reasons(&out);
-        // (the deck's own error below is returned as before; what changes is the run after it)
-        retire_after_fatal();
+        if suspect && retire_if_dead(&out) {
+            return Err(NgError {
+                code: "NG_FATAL",
+                message: "ngspice stopped after a fatal error in an earlier netlist (it cannot recover).".into(),
+                fix: "Restart the program to simulate again (save first).".into(),
+                log: full_log(&out),
+            });
+        }
+        // the handler ran in this load: the next one is sent nothing but its deck
+        if shared().exited.lock().map(|mut e| e.take().is_some()).unwrap_or(false) {
+            SUSPECT.store(true, Ordering::SeqCst);
+        }
         if rc != 0 || !errs.is_empty() {
             return Err(NgError {
                 code: "NG_NETLIST",
@@ -976,7 +1008,6 @@ impl Session {
     fn check_run_output(&mut self) -> Result<(), NgError> {
         let out = self.take_output();
         let errs = error_reasons(&out);
-        retire_after_fatal();
         if !errs.is_empty() {
             return Err(NgError {
                 code: "NG_RUN",
@@ -1206,7 +1237,7 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
     // this process's ngspice is idle, or frees up before its run has gone on for the grace period: run here; a
     // long run in it (another thread's): a worker process when the Threads setting allows one (pool.rs), else wait
     if !pool::enabled() {
-        return run_local(netlist, analysis);
+        return or_worker(run_local(netlist, analysis), netlist, analysis);
     }
     struct Release;
     impl Drop for Release {
@@ -1216,7 +1247,7 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
     }
     if pool::claim_local(false) {
         let _r = Release;
-        return run_local(netlist, analysis);
+        return or_worker(run_local(netlist, analysis), netlist, analysis);
     }
     if let Some(r) = pool::try_remote(netlist, analysis) {
         return r;
@@ -1225,7 +1256,7 @@ pub fn run_ngspice(netlist: &str, analysis: Option<&str>) -> Result<NgWaves, NgE
         return Err(cancelled_err());
     }
     let _r = Release;
-    run_local(netlist, analysis)
+    or_worker(run_local(netlist, analysis), netlist, analysis)
 }
 
 /// `run_ngspice` in this process's ngspice (waits for the session).
