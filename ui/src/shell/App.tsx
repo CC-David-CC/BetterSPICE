@@ -47,8 +47,6 @@ import { openDoc } from './adapters';
 import { registerManual } from './manual';
 import { GuideFloat } from '@/guide/Host';
 import { installGuideKeys } from '@/guide/context';
-import { installTutorial } from '@/tutorial';
-import '@/tutorial/tutorial.css';
 
 registerCoreCommands();
 installGuideKeys();
@@ -59,7 +57,6 @@ effect(() => { document.title = `${docTitle.value}${docSaved.value ? '' : ' •'
 installTestHooks();
 registerTaxonomyHotkeys();
 registerManual().catch(e => console.warn('Help > User manual not offered', e));
-installTutorial();
 loadStressDoc().catch(e => console.error('stress doc failed', e));
 
 function Side() {
