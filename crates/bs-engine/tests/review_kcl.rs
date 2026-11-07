@@ -6,7 +6,7 @@ fn build(kind: &str, var: Option<&str>, n: usize, seed: usize, prm: &str) -> Res
     let mut labels = Vec::new();
     let mut ps = Vec::new();
     let mut x = 0;
-    let mut add = |id: &str, ty: &str, pins: &[String], p: &str, variant: Option<&str>, labels: &mut Vec<String>, ps: &mut Vec<String>, x: &mut i32| {
+    let add = |id: &str, ty: &str, pins: &[String], p: &str, variant: Option<&str>, labels: &mut Vec<String>, ps: &mut Vec<String>, x: &mut i32| {
         let mut pp = Vec::new();
         for pn in pins.iter() {
             *x += 1;
