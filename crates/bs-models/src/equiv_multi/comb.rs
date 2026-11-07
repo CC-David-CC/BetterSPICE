@@ -133,6 +133,12 @@ enum L3 {
 }
 
 fn lvl3(v_dn: f64, v_up: f64, vdd: f64) -> Option<L3> {
+    // A logic level lies between the rails (a diode drop beyond them at most). A gain-1000 amplifier output sits at
+    // +-5000 V for a 5 V input step: above 0.6 vdd, or below 0.4 vdd, but not a logic level, and its 2-input table
+    // (OUT = INP and not INN) made it a `gate` lut2x1 instead of an N-port (equiv_multi's end-to-end test, MYAMP).
+    if !(-0.3 * vdd..=1.3 * vdd).contains(&v_dn) || !(-0.3 * vdd..=1.3 * vdd).contains(&v_up) {
+        return None;
+    }
     if v_dn > 0.6 * vdd && v_up > 0.6 * vdd {
         Some(L3::H)
     } else if v_dn < 0.4 * vdd && v_up < 0.4 * vdd {
@@ -472,6 +478,16 @@ mod tests {
 
     fn names(s: &str) -> Vec<String> {
         s.split_whitespace().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn a_level_beyond_the_rails_is_not_a_logic_level() {
+        assert_eq!(lvl3(5.0, 4.9, 5.0), Some(L3::H));
+        assert_eq!(lvl3(0.0, 0.1, 5.0), Some(L3::L));
+        assert_eq!(lvl3(0.1, 4.9, 5.0), Some(L3::Z));
+        assert_eq!(lvl3(5000.0, 5000.0, 5.0), None);
+        assert_eq!(lvl3(-5000.0, -5000.0, 5.0), None);
+        assert_eq!(lvl3(0.0, 5000.0, 5.0), None);
     }
 
     #[test]
