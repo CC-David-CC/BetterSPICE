@@ -8,7 +8,7 @@ export default function (def) {
   const cat = 'Transistor amplifiers';
 
   def({ slug: 'common-emitter', category: cat, name: 'Common-emitter amplifier (2N3904)',
-    description: 'R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e ≈ −150. A 10 mV input comes out inverted at about 1.5 V; remove CE and the gain drops to RC/RE ≈ 4.7.',
+    description: 'R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e: r_e = 26 mV / 1.4 mA ≈ 19 Ω gives −168 for 3.2 kΩ, and the transistor's output resistance (Early voltage 74 V) takes it to about −158 as simulated. A 10 mV input comes out inverted at about 1.6 V; remove CE and the gain drops to −RC‖RL / (RE + r_e) ≈ −3.1 (the 10 kΩ load is in parallel with RC, so not RC/RE = 4.7).',
     sim: S(2e-3, 12, 0.01) }, c => {
     c.wire([2, 2], [18, 2]); c.wire([2, 18], [26, 18]);
     vert(c, 'VCC', 'vdc', 2, 2, 18, { v: 12 });

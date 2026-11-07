@@ -2,7 +2,7 @@
   "bsc": 1,
   "name": "Common-emitter amplifier (2N3904)",
   "category": "Transistor amplifiers",
-  "description": "R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e ≈ −150. A 10 mV input comes out inverted at about 1.5 V; remove CE and the gain drops to RC/RE ≈ 4.7.",
+  "description": "R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e: r_e = 26 mV / 1.4 mA ≈ 19 Ω gives −168 for 3.2 kΩ, and the transistor's output resistance (Early voltage 74 V) takes it to about −158 as simulated. A 10 mV input comes out inverted at about 1.6 V; remove CE and the gain drops to −RC‖RL / (RE + r_e) ≈ −3.1 (the 10 kΩ load is in parallel with RC, so not RC/RE = 4.7).",
   "sim": {"dt":0.000001,"speed":0.002,"vRange":12,"simulate":{"stop":0.01,"maxStep":0.000001},"ac":{"source":"V1","fStart":10,"fStop":1000000000,"ppd":20}},
   "parts": [
     {"id":"VCC","type":"vdc","pins":[[2,8],[2,12]],"p":{"v":12}},

@@ -83,7 +83,7 @@ export default function (def) {
   });
 
   def({ slug: 'darlington-emitter-follower', category: cat, name: 'Darlington emitter follower',
-    description: 'Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/10 000 of the load current, so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.',
+    description: 'Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/40 000 of the emitter current (1/(β + 1)² for β = 200; simulated: 0.1 µA against 2 to 7.5 mA), so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.',
     ac: ['V1', 10, 1e8], sim: SIM(2e-6, 4e-3, 12) }, c => {
     const S = sch(c, { W: 14, H: 14 });
     supply(S, 12, 0, 1);

@@ -1652,7 +1652,7 @@
     "family": "transistors",
     "slug": "common-emitter",
     "name": "Common-emitter amplifier (2N3904)",
-    "description": "R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e ≈ −150. A 10 mV input comes out inverted at about 1.5 V; remove CE and the gain drops to RC/RE ≈ 4.7.",
+    "description": "R1/R2 bias the base at 2.1 V, RE sets about 1.4 mA, and CE bypasses RE for AC, so the gain is about −RC‖RL / r_e: r_e = 26 mV / 1.4 mA ≈ 19 Ω gives −168 for 3.2 kΩ, and the transistor's output resistance (Early voltage 74 V) takes it to about −158 as simulated. A 10 mV input comes out inverted at about 1.6 V; remove CE and the gain drops to −RC‖RL / (RE + r_e) ≈ −3.1 (the 10 kΩ load is in parallel with RC, so not RC/RE = 4.7).",
     "file": "transistor-amplifiers/common-emitter.bsc"
   },
   {
@@ -1756,7 +1756,7 @@
     "family": "transistors",
     "slug": "darlington-emitter-follower",
     "name": "Darlington emitter follower",
-    "description": "Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/10 000 of the load current, so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.",
+    "description": "Two transistors in cascade give β ≈ β1·β2 and a V_BE of about 1.3 V. The base draws about 1/40 000 of the emitter current (1/(β + 1)² for β = 200; simulated: 0.1 µA against 2 to 7.5 mA), so the 1 kΩ load is driven from a 100 kΩ source: the 235 kΩ bias divider, not the transistors, now sets the input resistance.",
     "file": "transistor-amplifiers/darlington-emitter-follower.bsc"
   },
   {
