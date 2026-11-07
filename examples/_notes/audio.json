@@ -27,7 +27,7 @@
   {
    "at": [
     18,
-    10
+    10.5
    ],
    "wrap": 36,
    "text": "VBEEP stands in for the logic pin. RB limits the current into the base of Q1 to about 2 mA, ten times what Q1 needs, so Q1 is fully on, like a closed switch."
