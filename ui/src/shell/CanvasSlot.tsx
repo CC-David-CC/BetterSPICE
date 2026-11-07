@@ -7,9 +7,9 @@ import { runCommand } from './commands';
 import { placeItem, DRAG_MIME } from '@/panels/library/place';
 import { tool } from '@/state/circuit';
 
-/** A sheet with no parts yet: nothing to diagnose. "No ground" and the JS-engine fallback it triggers made the first
+/** A sheet with no parts yet (and no module box, whose circuit is inside): nothing to diagnose. "No ground" and the JS-engine fallback it triggers made the first
  *  screen of a new circuit look broken. */
-export const emptySheet = computed(() => doc.value.parts.length === 0);
+export const emptySheet = computed(() => doc.value.parts.length === 0 && !(doc.value.sheets?.length));
 /** Diagnostics as the shell shows them (status bar, Diagnostics panel, halt pill): none for an empty sheet. */
 export const shownDiags = computed(() => (emptySheet.value ? [] : diags.value));
 /** Edits have paused for 1.5 s. A pin left open while drawing is normal: the canvas waits that long before it draws the
